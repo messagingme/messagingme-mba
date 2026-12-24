@@ -48,7 +48,7 @@ import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
 import { HorsOffre } from '@/components/HorsOffre';
-import { useFermeture } from '@/lib/use-offre';
+import { useFermeture, useOffre } from '@/lib/use-offre';
 import { agenceDuMarchand } from '@/lib/offre';
 import { PiloterDepuisClaude } from '@/components/PiloterDepuisClaude';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -261,6 +261,8 @@ function AccueilInner({ session }: { session: Session }) {
   const agence = agenceDuMarchand(fermeConsole);
   /** La console est-elle ouverte, verdict connu ? Ce qui en dépend ne se monte pas avant, pour ne rien lire de fermé. */
   const consoleOuverte = fermeConsole === null;
+  // Le Live Chat est permis à cet espace (2026-12-24) : sa carte paraît dans « Canaux et services ».
+  const liveChat = useOffre(session.tenantId)?.chatDuSite === true;
 
   /**
    * Statut du compte, chargé À PART et jamais en `Promise.all` avec le reste. C'était la cause du symptôme
@@ -631,6 +633,7 @@ function AccueilInner({ session }: { session: Session }) {
           rcs={rcs}
           hubspotActif={hubspotActif}
           onHubspotActif={setHubspotActif}
+          liveChat={liveChat}
         />
       )}
 

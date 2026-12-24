@@ -42,7 +42,7 @@ export async function balayerEssais(d: DepsFinEssai, max = 50): Promise<{ lances
   const lances = await d.lancerEnAttente();
   for (const e of lances) {
     // L'essai est lancé en base : une alerte qui échoue (Telegram) ne doit ni le défaire ni retenir les fins qui suivent.
-    const canal = e.parLeChat ? `un premier message est arrivé sur le chat du site de l’espace ${e.tenantId}` : `le numéro de l’espace ${e.tenantId} est connecté`;
+    const canal = e.parLeChat ? `un premier message est arrivé sur le Live Chat de l’espace ${e.tenantId}` : `le numéro de l’espace ${e.tenantId} est connecté`;
     await d.alerter(`Essai ${nom(e.formule)} lancé : ${canal}, essai jusqu’au ${e.finLe.toISOString().slice(0, 10)}.`, e.tenantId)
       .catch((err: unknown) => journaliser('warn', 'essai_lance_alerte_perdue', { tenantId: e.tenantId, err: String(err) }));
   }

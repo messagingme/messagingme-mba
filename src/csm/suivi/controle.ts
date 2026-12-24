@@ -137,7 +137,7 @@ export const REFUS_NORMAUX: ReadonlyArray<{ texte: string; raison: string }> = [
   { texte: REFUS_SANS_NUMERO, raison: 'aucun numéro rattaché à l’espace : un réglage de l’espace' },
   { texte: DEBUT_MBA_NON_CONFIE, raison: 'un STOP, un contact bloqué ou un refus de Meta, que le texte ne distingue pas' },
   { texte: REFUS_MBA_NON_RETIRE, raison: 'Meta n’a pas lâché le contact de la liste de son agent : une panne de Meta' },
-  { texte: REFUS_MBA_HORS_WHATSAPP, raison: 'un visiteur du chat du site : l’équipe prend la suite, l’agent de Meta n’existe que sur WhatsApp' },
+  { texte: REFUS_MBA_HORS_WHATSAPP, raison: 'un visiteur du Live Chat : l’équipe prend la suite, l’agent de Meta n’existe que sur WhatsApp' },
   { texte: REFUS_RCS_INJOIGNABLE, raison: 'la messagerie du contact ne reçoit pas le RCS' },
 ];
 

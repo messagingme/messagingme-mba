@@ -99,7 +99,7 @@ export async function ouvrirEssai(d: DepsEssai, tenantId: string, formule: Formu
   d.invalider(tenantId);
   if (pose) {
     const quand = essai.finLe === null
-      ? `il démarrera à la connexion du numéro${d.chatDuSite?.(tenantId) ? ' ou au premier message du chat du site' : ''}`
+      ? `il démarrera à la connexion du numéro${d.chatDuSite?.(tenantId) ? ' ou au premier message du Live Chat' : ''}`
       : `jusqu'au ${essai.finLe.toISOString().slice(0, 10)}`;
     await d.alerter(`Nouvel essai ${formule === 'solo' ? 'Solo' : 'Pro'} sans carte : espace ${tenantId}, ${quand}.`);
   }

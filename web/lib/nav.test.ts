@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFile } from 'node:fs/promises';
-import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navQuantiBoutique, navSansFactures, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
+import { accesAutorise, arbresNav, cheminDeNav, contientLaCle, fonctionDeLaPage, groupesAOuvrir, navPourOffre, navPourRole, navQuantiBoutique, navSansFactures, navSansHubspot, navSansKlaviyo, navSansWoocommerce, navAvecLiveChat, navSansShopify, ongletDeLaPage, premiereDestination, ECRANS_FREE, ONGLETS, type NavEntree, type Onglet } from './nav';
 
 /**
  * La chaîne d'ancêtres d'une page dans la barre de navigation.
@@ -208,6 +208,15 @@ describe('Quantitatif > Shopify', () => {
     expect(entree(navQuantiBoutique(perf, 'woocommerce'))).toMatchObject({ label: 'WooCommerce', href: '/dashboard/shopify' });
     expect(cles(navQuantiBoutique(perf, 'woocommerce'))).toEqual(cles(perf));
     expect(cles(navQuantiBoutique(perf, null))).toEqual(cles(perf).filter((k) => k !== 'quanti-shopify'));
+  });
+});
+
+describe('navAvecLiveChat : là où le Live Chat est permis, son nom est dans la barre', () => {
+  it('la même entrée, au même endroit, sous un autre nom ; ailleurs, l’arbre ne bouge pas', () => {
+    const arbre = arbresNav((fr) => fr).console;
+    const entree = (items: NavEntree[]): NavEntree | undefined => items.flatMap((e) => [e, ...(e.children ?? [])]).find((e) => e.key === 'widgets');
+    expect(entree(navAvecLiveChat(arbre, true, (fr) => fr))).toEqual({ ...entree(arbre), label: 'Widgets et Live Chat' });
+    expect(navAvecLiveChat(arbre, false, (fr) => fr)).toEqual(arbre);
   });
 });
 
@@ -557,6 +566,14 @@ describe('la barre selon l’offre', () => {
     // Le lien d'une entrée grisée se construit sur sa fonction : sans elle, il mènerait à `/offre?fonction=undefined`.
     for (const i of feuilles(marquee).filter((x) => x.verrouillee)) expect(i.fonction, i.key).toBeTruthy();
     expect(feuilles(marquee).find((i) => i.key === 'contacts')?.fonction).toBe('console');
+  });
+
+  it('🔴 une Free à qui le Live Chat est permis règle ses bulles, et rien d’autre de plus (2026-12-24)', () => {
+    expect(fonctionDeLaPage(toutes(), 'widgets', true)).toBeNull();
+    expect(fonctionDeLaPage(toutes(), 'contacts', true)).toBe('console');
+    const sans = verrouillees(navPourOffre(toutes(), new Set()));
+    expect(verrouillees(navPourOffre(toutes(), new Set(), true)).sort()).toEqual(sans.filter((k) => k !== 'widgets').sort());
+    expect(sans).toContain('widgets');
   });
 
   it('un Pro : le quantitatif s’ouvre ; la Synthèse, l’analyse, Mes tableaux, le RCS, la chaîne et les publicités restent grisés', () => {

@@ -14,7 +14,7 @@ const DATE_B36 = /^[0-9a-z]{1,12}$/;
 
 /** Le HMAC du chat : une clé dérivée de `AUTH_SECRET` par usage, aucune signature d'un usage ne vaut pour un autre. */
 export function signatureDuChat(usage: string, charge: string, secret: string): Buffer {
-  if (!secret) throw new Error('chat du site : secret absent');
+  if (!secret) throw new Error('Live Chat : secret absent');
   return createHmac('sha256', createHmac('sha256', secret).update(usage, 'utf8').digest()).update(charge, 'utf8').digest();
 }
 
@@ -31,7 +31,7 @@ export function visiteurNe(tenantId: string, cle: string, secret: string): strin
 }
 
 export function signerVisiteur(tenantId: string, visiteurId: string, secret: string, le: Date): string {
-  if (!VISITEUR.test(visiteurId)) throw new Error('chat du site : ce n’est pas un visiteur');
+  if (!VISITEUR.test(visiteurId)) throw new Error('Live Chat : ce n’est pas un visiteur');
   const date = le.getTime().toString(36);
   return `${visiteurId}.${date}.${duVisiteur(tenantId, visiteurId, date, secret).toString('base64url')}`;
 }

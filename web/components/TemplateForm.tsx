@@ -16,6 +16,7 @@ import { customFieldsOnly } from '@/lib/fields';
 import { listFlows, createTemplate, updateTemplate, uploadMedia, uploadMediaDepuisMediatheque, getTemplateHints, type TemplateSummary, type TemplateButtonInput, type TemplateHeaderInput, type FlowSummary, type TemplateParamHint, type CreateTemplateInput } from '@/lib/api';
 import { resizeToDataUrl, fileToDataUrl } from '@/lib/image';
 import { isSendableButtonUrl } from '@/lib/partage/button-url';
+import { publiesChezMeta } from '@/lib/partage/formulaire-chez-meta';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { categorieTemplate } from '@/lib/format';
@@ -202,7 +203,7 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
 
   useEffect(() => {
     listFlows(tenantId)
-      .then(({ flows }) => setPubFlows(flows.filter((f) => f.status === 'PUBLISHED')))
+      .then(({ flows }) => setPubFlows(publiesChezMeta(flows)))
       .catch(() => setPubFlows([]));
   }, [tenantId]);
 

@@ -5,7 +5,7 @@ import { LIGNES_DELIEMENT } from '@/lib/partage/gestes-numero';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Toggle } from '@/components/Toggle';
-import { LogoWhatsApp, LogoGoogleMessages, LogoChaineWhatsApp, LogoMeta, LogoHubSpot, LogoShopify } from '@/components/LogosCanaux';
+import { LogoWhatsApp, LogoGoogleMessages, LogoChaineWhatsApp, LogoMeta, LogoHubSpot, LogoShopify, LogoLiveChat } from '@/components/LogosCanaux';
 import { DOT_HEX } from '@/lib/ui';
 import { useT, useLocale } from '@/lib/i18n';
 import { dateHeure } from '@/lib/day';
@@ -15,10 +15,11 @@ import { lireVolumesCanaux, phraseVolume, phrasePublications, type Volume, type 
 import { getConnexionChaine, listerPostsChaine, debrancherChaine, nomDeLaChaine, type ReponseConnexionChaine } from '@/lib/api-chaine';
 import { getEtatPubs, deconnecterPubs, type EtatPubs } from '@/lib/api-pubs';
 import { lireShopify, type EtatShopifyVue } from '@/lib/api-shopify';
+import { listerWidgets } from '@/lib/widgets';
 import type { CanalRcs } from '@/components/RcsChannelCard';
 import type { ConnexionNumero } from '@/lib/connexion-numero';
 import {
-  demandeConfirmation, ligneNumero, ligneRcs, ligneChaine, lignePublicites, ligneHubspot, ligneShopify, nombreDePublications, routeInconnue, teinte,
+  demandeConfirmation, ligneNumero, ligneRcs, ligneChaine, lignePublicites, ligneHubspot, ligneShopify, ligneChat, nombreDePublications, routeInconnue, teinte,
   numeroASurveiller, type Geste, type Ligne, type Teinte,
 } from '@/lib/canaux-services';
 import { Bouton } from '@/components/Bouton';
@@ -46,7 +47,7 @@ import { phraseInclusDans, type FonctionOffre, type VueOffre } from '@/lib/offre
  * admins côté serveur, et deux de ses lectures aussi (les publicités, l'état du compte).
  */
 
-type Service = 'numero' | 'rcs' | 'chaine' | 'publicites' | 'hubspot' | 'shopify';
+type Service = 'numero' | 'rcs' | 'chaine' | 'publicites' | 'hubspot' | 'shopify' | 'chat';
 type Lecture<T> = T | 'echec' | null;
 /** La ligne de chiffre d'une carte : le chiffre, et ce qu'il compte (au survol). */
 interface Chiffre { texte: string; aide: string }
@@ -65,6 +66,8 @@ export function CanauxServices(p: {
   /** L'interrupteur HubSpot de l'espace, tel que l'Accueil l'a lu (`undefined` = API plus ancienne). */
   hubspotActif: boolean | undefined;
   onHubspotActif: (actif: boolean) => void;
+  /** Le Live Chat est permis à cet espace (2026-12-24) ; ailleurs, sa carte n'existe pas. */
+  liveChat: boolean;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -115,6 +118,18 @@ export function CanauxServices(p: {
   }, [p.tenantId]);
   useEffect(() => { void chargerShopify(); }, [chargerShopify]);
 
+  /** Le Live Chat : ouvert dès qu'une bulle allumée l'ouvre. */
+  const [chat, setChat] = useState<Lecture<boolean>>(null);
+  useEffect(() => {
+    if (!p.liveChat) return;
+    let vivant = true;
+    listerWidgets(p.tenantId).then(
+      (r) => { if (vivant) setChat((r.widgets ?? []).some((w) => w.actif && w.chat?.ouvre === 'site')); },
+      (err: unknown) => { if (vivant && !estAnnulation(err)) setChat('echec'); },
+    );
+    return () => { vivant = false; };
+  }, [p.tenantId, p.liveChat]);
+
   /**
    * Envoyés et reçus sur 30 jours, pour les cartes WhatsApp et RCS (Julien, 2026-09-25). 🔴 Tout échec, 404 de
    * routeur compris (la console publiée avant l'API), laisse `null` : la carte n'affiche PAS de chiffre, et
@@ -140,6 +155,7 @@ export function CanauxServices(p: {
     chaine: ligneChaine(chaine === 'echec' ? null : chaine),
     publicites: lignePublicites(pubs === 'echec' ? null : pubs),
     shopify: ligneShopify(shopify),
+    chat: ligneChat(chat),
     hubspot: ligneHubspot({ actif: p.hubspotActif, portailRelie: p.compte ? p.compte.hubspotPortal?.connected === true : undefined, reveil: p.compte?.hubspotPortal?.reveil === true }),
   };
 
@@ -151,7 +167,7 @@ export function CanauxServices(p: {
   }
 
   const serviceDe = (g: Geste): Service =>
-    g.endsWith('_numero') ? 'numero' : g.endsWith('_rcs') ? 'rcs' : g.endsWith('_chaine') ? 'chaine' : g.endsWith('_publicites') ? 'publicites' : g.endsWith('_shopify') ? 'shopify' : 'hubspot';
+    g.endsWith('_numero') ? 'numero' : g.endsWith('_rcs') ? 'rcs' : g.endsWith('_chaine') ? 'chaine' : g.endsWith('_publicites') ? 'publicites' : g.endsWith('_shopify') ? 'shopify' : g.endsWith('_chat') ? 'chat' : 'hubspot';
 
   async function executer(g: Geste): Promise<void> {
     const s = serviceDe(g);
@@ -187,6 +203,7 @@ export function CanauxServices(p: {
         case 'ouvrir_publicites': router.push('/publicites'); break;
         case 'deconnecter_publicites': await deconnecterPubs(p.tenantId); await chargerPubs(); break;
         case 'ouvrir_shopify': router.push('/integrations#integration-shopify'); break;
+        case 'ouvrir_chat': router.push('/widgets'); break;
         case 'allumer_hubspot':
         case 'eteindre_hubspot': {
           const r = await setHubspotActif(p.tenantId, g === 'allumer_hubspot');
@@ -298,6 +315,14 @@ export function CanauxServices(p: {
       : t(`Branchée : ${nom}.`, `Connected: ${nom}.`);
   };
 
+  const phraseChat = (): string => {
+    if (chat === null) return lecture;
+    if (chat === 'echec') return inconnu;
+    return chat
+      ? t('Ouvert : ses messages arrivent dans votre Inbox, comme ceux de WhatsApp.', 'Open: its messages land in your Inbox, like WhatsApp’s.')
+      : t('Fermé. L’allumer ouvre l’écran où il se crée.', 'Closed. Turning it on opens the screen where you create it.');
+  };
+
   // « À terminer » : la même condition que la phrase « Connexion à terminer » de `phrasePubs`.
   const pubsATerminer = pubs !== null && pubs !== 'echec' && pubs !== 'absent' && !!pubs.connexion && !pubs.connexion.comptePubId;
 
@@ -342,6 +367,11 @@ export function CanauxServices(p: {
       // Relié mais signalé par Meta : ambre, comme la santé du compte plus bas (`numeroASurveiller`).
       aTerminer: numeroASurveiller(p.compte),
     },
+    ...(p.liveChat ? [{
+      service: 'chat' as const, titre: 'Live Chat', phrase: phraseChat(),
+      lien: { href: '/widgets', texte: t('Voir mon Live Chat et son code', 'See my Live Chat and its code') },
+      chiffre: chiffreVolume(volumes?.site), Logo: LogoLiveChat,
+    }] : []),
     {
       service: 'rcs', titre: t('Canal RCS', 'RCS channel'), phrase: rcsHorsOffre?.phrase ?? phraseRcs(),
       ...(rcsHorsOffre ? { lien: rcsHorsOffre.lien } : {}),

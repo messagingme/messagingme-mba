@@ -125,8 +125,8 @@ export function OpsActivation({ jeton, miens, onPerdue }: { jeton: string; miens
               <h3 className="text-sm font-semibold text-ink-900">{t('Jusqu’où vont les espaces', 'How far workspaces get')}</h3>
               <p className="mt-1 text-xs text-ink-500">
                 {t(
-                  'Chaque ligne compte les espaces qui ont atteint l’étape, quel que soit l’ordre. L’agent activé, l’automation allumée et le chat ouvert sont datés de leur création. Un numéro déconnecté sort du compte : sa ligne est supprimée.',
-                  'Each line counts the workspaces that reached the step, in any order. The activated agent, the enabled automation and the open chat are dated by their creation. A disconnected number leaves the count: its row is deleted.',
+                  'Chaque ligne compte les espaces qui ont atteint l’étape, quel que soit l’ordre. L’agent activé, l’automation allumée et le Live Chat ouvert sont datés de leur création. Un numéro déconnecté sort du compte : sa ligne est supprimée.',
+                  'Each line counts the workspaces that reached the step, in any order. The activated agent, the enabled automation and the open Live Chat are dated by their creation. A disconnected number leaves the count: its row is deleted.',
                 )}
               </p>
               <ul className="mt-3 space-y-2">

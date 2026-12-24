@@ -99,12 +99,12 @@ export function pageDeLEssai(code: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Essai du chat</title>
+<title>Essai du Live Chat</title>
 <style>body{margin:0;padding:48px 24px;font:16px/1.6 system-ui,sans-serif;color:#1f2937}main{max-width:560px;margin:auto}</style>
 </head>
 <body>
 <main>
-<h1>Essayez votre chat</h1>
+<h1>Essayez votre Live Chat</h1>
 <p>Cette page tient la place de votre site : cliquez sur la bulle et parlez-lui comme un visiteur. Vos messages arrivent dans votre Inbox.</p>
 </main>
 <script src="../../widget/${code}.js" async></script>

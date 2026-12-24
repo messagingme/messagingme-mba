@@ -50,6 +50,10 @@ Tests : chacun de ces points ; un formulaire d'aujourd'hui part à l'identique, 
 
 ## Livraison B : la console
 
+> **B1 est abandonnée et B2 réduite** (Julien, 24 décembre au soir) : l'inscription ne parle pas du chat, l'Accueil n'a que la ligne « Live Chat » de
+> « Canaux et services », et le canal s'appelle « Live Chat » partout (`tests/nom-du-live-chat.test.ts`). L'essai qui clôt : un client qui a son
+> numéro l'allume depuis l'Accueil et répond à son premier visiteur ; un espace neuf s'inscrit sans en lire un mot.
+
 **B1. Le tunnel.** Après la formule : « Où vos clients vous écriront-ils ? » (trois cartes, rien de choisi, la suite montée après la réponse,
 réponse gardée dans l'onglet pour CET espace). « Dans le chat » : nom, couleur, accueil, aperçu vivant dans un cadre (l'adresse de
 l'API entre dans `frame-src`, `web/next.config.mjs`), « Qui répond ? » (le réglage de l'espace, jamais celui du widget), code à copier, envoi au

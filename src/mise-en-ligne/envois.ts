@@ -3256,7 +3256,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   if (g.type === 'publication_formulaire') {
     return [
       neSansMeta(g.formulaire)
-        ? `Le formulaire ${nomSur(g.formulaireNom)} est publié dès votre clic : il pourra s’afficher dans le chat de votre site, et il ne se modifiera plus (pour le changer, on le duplique).`
+        ? `Le formulaire ${nomSur(g.formulaireNom)} est publié dès votre clic : il pourra s’afficher dans votre Live Chat, et il ne se modifiera plus (pour le changer, on le duplique).`
         : `Le formulaire ${nomSur(g.formulaireNom)} est publié chez Meta dès votre clic : il pourra partir vers vos contacts, et il ne se modifiera plus (pour le changer, on le duplique).`,
       ...(g.scenarios.length > 0
         ? [`Les scénarios ${scenariosNommes(g.scenarios)} l’envoient : chaque contact qu’ils atteignent le recevra tel que décrit ici.`]

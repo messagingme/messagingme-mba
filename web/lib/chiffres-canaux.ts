@@ -24,6 +24,8 @@ export interface VolumesCanaux {
   /** `null` = ce canal manque ou a une forme inattendue dans la réponse : sa carte n'affiche pas de chiffre. */
   whatsapp: Volume | null;
   rcs: Volume | null;
+  /** Le Live Chat (2026-12-24), dit seulement là où il a servi. */
+  site?: Volume;
 }
 
 const entierPositif = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
@@ -40,9 +42,10 @@ function lireVolume(v: unknown): Volume | null {
  */
 export function lireVolumesCanaux(r: unknown): VolumesCanaux | null {
   if (r === null || typeof r !== 'object') return null;
-  const { jours, whatsapp, rcs } = r as { jours?: unknown; whatsapp?: unknown; rcs?: unknown };
+  const { jours, whatsapp, rcs, site } = r as { jours?: unknown; whatsapp?: unknown; rcs?: unknown; site?: unknown };
   if (!entierPositif(jours) || jours === 0) return null;
-  const v = { jours, whatsapp: lireVolume(whatsapp), rcs: lireVolume(rcs) };
+  const chat = lireVolume(site);
+  const v = { jours, whatsapp: lireVolume(whatsapp), rcs: lireVolume(rcs), ...(chat ? { site: chat } : {}) };
   return v.whatsapp === null && v.rcs === null ? null : v;
 }
 

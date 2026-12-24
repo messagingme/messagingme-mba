@@ -184,7 +184,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) ; les signaux WhatsApp remontent en événements sur le profil Klaviyo connu de la fiche (lot C) | `src/klaviyo/`, `src/http/klaviyo.ts`, `src/mcp/outils-klaviyo.ts`, `src/signaux/klaviyo.ts`, `src/signaux/travail-klaviyo.ts`, `src/signaux/integration-klaviyo.pg.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
 | **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
-| **Chat du site** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le chat du site »). Fermé à tout espace hors de `CHAT_SITE_ESPACES` | `src/chat-site/`, `src/http/chat-site.ts` | | `contacts` (`visiteur_id`), `conversation_messages` (`contenu`), `widgets` (`ouvre`, `chat`) | `chat-site-entrant` |
+| **Live Chat** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le Live Chat »). Le code l'appelle « chat du site ». Fermé à tout espace hors de `CHAT_SITE_ESPACES` | `src/chat-site/`, `src/http/chat-site.ts` | | `contacts` (`visiteur_id`), `conversation_messages` (`contenu`), `widgets` (`ouvre`, `chat`) | `chat-site-entrant` |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
 | **Serveur MCP et son OAuth** | Claude et les autres clients MCP (ChatGPT, Cursor, VS Code, Lovable) lisent et agissent dans un espace, par une clé d'API ou un jeton OAuth (§ 7) | `src/mcp/`, `src/http/mcp.ts`, `src/oauth/`, `src/http/oauth.ts`, `src/http/oauth-consentement.ts` | `/developers/mcp` | `oauth_autorisations`, `oauth_codes`, `oauth_clients` | `retention-oauth` |
 | **Exploitation** | vue cross-tenant, recharge de crédit, alertes, suppression d'un espace, duplication d'un scénario entre espaces (§ 10) | `src/ops/` | `/ops` | `worker_heartbeat`, `audit_log`, `espaces_supprimes` | `dlq-sweep` |
@@ -1633,7 +1633,7 @@ lever, les valeurs disparaissent de la note, et `tests/agent-memoire.test.ts` le
 vrai moteur).
 
 🔴 **CE QUE LE CONTACT A LU D'UN MODÈLE SE GARDE À L'ENVOI, SANS LIEN NI ADRESSE.** `contenuDuModeleEnvoye`
-(`src/inbox/contenu-modele.ts`) rend le modèle sur les composants mêmes de l'envoi, par le rendu du chat du site
+(`src/inbox/contenu-modele.ts`) rend le modèle sur les composants mêmes de l'envoi, par le rendu du Live Chat
 (`contenuDuModele`), et n'en garde que le texte, l'en-tête, le pied, le genre et le nom du fichier, les libellés des boutons et
 les cartes (`ContenuDuModele`, `web/lib/partage/contenu-modele.ts`). Un bouton tracé porte le jeton du contact : ouvert depuis
 l'Inbox, il compterait un clic qu'il n'a pas fait. Trois écrivains : le bloc d'un scénario (ses deux branches), le moteur des
@@ -1642,7 +1642,7 @@ laisse le nom seul, comme pour un modèle parti avant le 2026-12-24, un texte il
 envoyée. Lu par la bulle (`BulleModele`), la mémoire de l'agent, `get_messages` (`template`), la carte HubSpot et l'analyse des
 conversations (`buildTranscript`, 1 000 caractères par modèle ; 🔴 un fil qui dépasse 6 000 caractères relit ses modèles par leur nom, du plus
 ancien au plus récent et jusqu'à tenir, pour que leur texte ne chasse jamais les mots du client). ⚠️ La
-colonne est aussi celle du chat du site, dont le contenu porte des ADRESSES de fichiers : ces lectures ne la rendent que pour un message de type
+colonne est aussi celle du Live Chat, dont le contenu porte des ADRESSES de fichiers : ces lectures ne la rendent que pour un message de type
 `template`.
 
 🔴 **CE QUI VARIE DANS LE TEMPS SE DIT DANS LES DEUX SENS, À CHAQUE TOUR**, parce que cette mémoire rend au modèle
@@ -2673,10 +2673,16 @@ pour une MACHINE seulement (l'opérateur de l'Inbox n'y est pas soumis), et un �
 `web/lib/api.ts` (`contactIdentity`, le seul vivant), `src/api/sends-build.ts` et `src/campaign/build.ts`.
 Chantier ouvert, pas un acquis.
 
-### Le chat du site : le troisième canal, sous les règles de WhatsApp
+### Le Live Chat : le troisième canal, sous les règles de WhatsApp
 
 `site` est un canal de message et de parcours, comme `whatsapp` et `rcs` (`CANAUX`, `web/lib/partage/canaux.ts`). Il
 s'ouvre par un widget dont `widgets.ouvre` vaut `site`, dans un espace de `CHAT_SITE_ESPACES` (vide : personne).
+
+🔴 **Il s'appelle « Live Chat », en français aussi** (Julien, 2026-12-24) : tout texte de la console, du serveur et des e-mails, et ses
+cinq traductions (`tests/nom-du-live-chat.test.ts`). « Chat du site » n'est que le nom des fichiers et des commentaires.
+
+🔴 **Il s'ajoute à un espace qui a WhatsApp, et le tunnel d'inscription n'en dit pas un mot.** Un espace qui ne veut que lui passe par nous : nous
+l'ajoutons à `CHAT_SITE_ESPACES`. `web/e2e/live-chat.spec.ts` compare le tunnel d'un espace permis à celui d'aujourd'hui, au caractère près.
 
 🔴 **Le canal se lit sur l'ADRESSE, jamais sur un réglage ni sur la fiche.** L'identifiant d'un visiteur (`site_` et
 trente-deux caractères au hasard) est aussi le `wa_id` de son fil et de ses parcours : chaque chemin qui reçoit une adresse
@@ -2754,12 +2760,12 @@ rangements de la réception WhatsApp, avant l'avance.
 `tests/chat-site-panneau.test.ts` et `chat-site-bulle.test.ts` les EXÉCUTENT contre un faux navigateur. Rouvert de lui-même à la page
 suivante du site, le panneau ne prend pas le clavier à la page du client : la bulle dit si la personne vient de l'ouvrir (`geste`).
 
-**La console** montre le chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
+**La console** montre le Live Chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
 `CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Le filtre « Visiteurs du
 site », la condition « est un visiteur du site » et le champ de base suivent un seul drapeau, `visiteurs` de
 `GET /tenants/:t/champs-fiche` (`useVisiteursDuSite`) ; déjà posés dans un segment ou un scénario, ils se voient partout. Le reste se
 lit sur l'adresse :
-- **sans nom, il s'appelle « Visiteur 3f9a »** (`nomSansProfil`, `nomDeLaFiche`), avec une pastille « Site » (`PastilleSite`), réduite à son
+- **sans nom, il s'appelle « Visiteur 3f9a »** (`nomSansProfil`, `nomDeLaFiche`), avec une pastille « Live Chat » (`PastilleSite`), réduite à son
   signe dans la liste de l'Inbox, où un mot prendrait sa place au nom. 🔴 L'Inbox le cherche par ce que l'écran affiche
   (`debutDAdresseCherche`), jamais par les chiffres de son code ;
 - sa conversation n'offre ni modèle, ni fichier, ni RCS, ni l'agent de Meta : le serveur les refuserait ;
@@ -2772,16 +2778,14 @@ programme qui suit `reply_with` et répond par `contact.id` marche sur les deux 
 montée mais pas annoncée : elle n'entre dans la doc, le contrat OpenAPI et le SDK qu'à la mise en vente (`PAS_ENCORE_ANNONCEES`,
 `tests/api-doc-endpoints.test.ts`).
 
-**Un espace peut n'avoir que lui**, sans aucun numéro WhatsApp. Un chat OUVERT (un widget actif dont `ouvre` vaut `site`, là où il est
+**Un espace que nous avons ouvert peut n'avoir que lui**, sans aucun numéro WhatsApp. Un chat OUVERT (un widget actif dont `ouvre` vaut `site`, là où il est
 permis) est alors son canal :
 - l'essai sans carte part à son premier visiteur ou à la connexion du numéro, le premier des deux (`A_UN_CANAL`, `src/offres/essai.pg.ts`) ;
 - l'euro de Crédit IA s'offre à son ouverture (`signalerLeChat`, puis `offrirALOuvertureDuChat`, § le crédit offert), donc l'agent IA
   répond avant même que la balise soit posée ;
-- `get_setup_state` passe à l'étape suivante sans numéro (`chatOuvert`) ; « Bien démarrer » porte `chat`, puis `visiteur` au premier message
-  d'un visiteur, absents ailleurs ; la relance du numéro manquant ne part pas, et « Activation » de `/ops` compte les chats ouverts ;
+- `get_setup_state` passe à l'étape suivante sans numéro (`chatOuvert`) ; sa progression porte `chat`, absent
+  ailleurs ; la relance du numéro manquant ne part pas, et « Activation » de `/ops` compte les chats ouverts ;
 - les volumes de l'Accueil portent `site` dès qu'un message y est passé (`VolumesParCanal`) ;
-- une Free y règle son widget dans la console et y lit où elle en est : l'étape d'offre laisse passer cet espace-là sur les modules
-  `widgets` et `demarrage` (`saufPour`), et la vue de l'offre porte `chatDuSite` pour que l'écran suive ;
 - 🔴 **ses formulaires naissent sans Meta**, sous NOTRE identifiant (`site_` et trente-deux caractères), et se créent, se modifient, se
   dupliquent et se publient ici. `flows.meta_id` (0381) ne se remplit qu'une fois le formulaire publié chez Meta (`porterChezMeta`,
   `POST /tenants/:t/flows/:flowId/whatsapp`), sous le même `ref` : son identifiant chez nous ne change pas, les scénarios non plus. Meta veut
@@ -2789,6 +2793,13 @@ permis) est alors son canal :
   part chez Meta prend `idChezMeta` (`web/lib/partage/formulaire-chez-meta.ts`), tout le reste garde le nôtre, jeton compris. Un envoi
   WhatsApp d'un formulaire absent de Meta est refusé en le nommant ; les listes et les contrôles qui servent à Meta l'écartent
   (`listPubliesChezMeta`, `isPublished`), et « Rafraîchir » ne le compte ni ne l'importe une seconde fois.
+
+**La console suit `VueOffre.chatDuSite`** ; absent, ou sur une API d'avant, elle ne dit rien du Live Chat :
+- « Canaux et services » de l'Accueil a sa carte : ouvert ou fermé, ses messages, et l'interrupteur mène à `/widgets`, où il se règle ;
+- la barre et la page disent « Widgets et Live Chat » (`navAvecLiveChat`). Une Free l'ouvre, elle n'a pas d'autre écran pour le régler : l'étape
+  d'offre laisse passer cet espace-là sur le module `widgets` (`saufPour`), sans « Qui répond ? » ni les scénarios, que son offre n'a pas ;
+- « Formulaires » marque « Live Chat seulement » et porte « Ajouter à WhatsApp » ; sans numéro, ni « Rafraîchir » ni JSON. Un modèle et
+  l'agent de Meta ne listent que `publiesChezMeta`, sous l'identifiant de Meta, celui qu'ils lui donnent.
 
 Le reste est la règle commune. Un visiteur compte dans la limite de contacts, et l'espace plein suit la même règle quel que
 soit le canal (décision de Julien du 2026-12-23) : le contact créé le premier laisse sa place si l'option est cochée. La purge
@@ -6572,7 +6583,7 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
 - 🔴 **La fonction `console`** (Pro, Business et Entreprise, spec offres v2) dit si l'espace se pilote depuis la console. **Le
   serveur la garde par défaut** : chaque module d'espace l'exige sur ses routes sans fonction propre, sauf
   `MODULES_OUVERTS_AU_FREE` (`src/server.ts` : l'offre et ses paiements, le numéro, les clés d'API, le consentement
-  OAuth, le compte, la session, les e-mails de l'utilisateur, le support), et sauf `widgets` et `demarrage` pour un espace à qui le chat du site est
+  OAuth, le compte, la session, les e-mails de l'utilisateur, le support), et sauf `widgets` pour un espace à qui le Live Chat est
   permis (`saufPour`, à son entrée du registre). Un module ajouté naît donc fermé à la Free,
   et une campagne lancée depuis la console ne peut plus échapper au quota de l'API. `/v1` et `/mcp` ne sont pas des
   modules d'espace et restent ouverts. **La console fait de même** : `ECRANS_FREE` (`web/lib/nav.ts` : accueil, clés,
@@ -6634,7 +6645,7 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'offre relue est Free, l'e-mail du retour et l'alerte (la ligne de crédit prise pendant l'essai s'y signale, à résilier
   à la main : le worker n'a pas Stripe). La fin de l'essai date le retour en Free pour la grâce de la purge
   (`FIN_ESSAI_SQL`, `src/inbox/retention.ts`).
-  🔴 **L'essai démarre à la connexion du numéro**, ou au premier visiteur du chat du site (`contacts.visiteur_id`), le premier des deux.
+  🔴 **L'essai démarre à la connexion du numéro**, ou au premier visiteur du Live Chat (`contacts.visiteur_id`), le premier des deux.
   Choisi sans l'un ni l'autre, il attend : sa fin vaut
   `'infinity'`, que `offre_de_l_espace` voit en cours et que la fin, les rappels, la purge et `finisAvecOption` ne
   touchent jamais ; le magasin la rend en `null` (`nullif`, le pilote `pg` la lirait en nombre). En attente, sa formule
@@ -6867,7 +6878,7 @@ le voit, sur le serveur construit : chaque route qui a perdu son `forbidNonAdmin
 🔴 **LES EN-TÊTES DE SÉCURITÉ SONT ENFORÇANTS DES DEUX CÔTÉS** (API depuis le 2026-09-10, CSP de la console depuis
 le 2026-11-03). La surface de l'API est petite et connue (du JSON, deux redirections, des images, deux pages HTML
 d'erreur de lien) : sa CSP est donc fermée, `default-src 'none'`, et elle vit dans `src/http/entetes-securite.ts`. Une route
-change les siens par `config.entetes` (`null` en retire un) : 🔴 la page du chat du site et sa page d'essai seulement, dont la première
+change les siens par `config.entetes` (`null` en retire un) : 🔴 la page du Live Chat et sa page d'essai seulement, dont la première
 s'ouvre dans un cadre chez n'importe qui (`frame-ancestors *`). La
 console est une application Next entière avec le SDK Meta et Google Sign-In : sa CSP (`web/next.config.mjs`) est
 d'abord restée en Report-Only, le temps de lire ce que les vrais navigateurs signalaient (les appels du SDK Meta vers
@@ -7560,7 +7571,7 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   journalise au plus une fois par minute. ⚠️ `/r/:code` et `/m/:code` n'ont PAS ce frein, délibérément : leurs
   codes réels sont très nombreux et cliqués en rafale par des contacts, un tel budget y refuserait des clics réels
   après un redémarrage.
-- **La porte du chat du site** (`src/chat-site/plafonds.ts`), comptée au total des copies : par visiteur, 20 messages par minute et
+- **La porte du Live Chat** (`src/chat-site/plafonds.ts`), comptée au total des copies : par visiteur, 20 messages par minute et
   200 par jour (`CHAT_SITE_MESSAGES_PAR_MINUTE`, `_PAR_JOUR`), dont 10 fichiers (`CHAT_SITE_FICHIERS_PAR_JOUR`) ; par heure et par espace, 20 nouveaux visiteurs d'un même réseau et 200
   en tout (`CHAT_SITE_NOUVEAUX_PAR_RESEAU`, `_PAR_ESPACE`). 0 retire la fenêtre. Les fichiers gardés tiennent dans 500 Mo par espace
   (`CHAT_SITE_FICHIERS_MO`), où 0 ferme l'envoi de fichiers, pas le chat. Au premier message seulement, le défi Turnstile :
@@ -8622,7 +8633,7 @@ Un numéro retiré puis rajouté sous un autre identifiant ne repart donc pas av
 zéro les espaces qui avaient déjà un numéro (pas rétroactif). La création d'un espace n'offre rien : sans preuve,
 l'offre s'y récoltait par script. Les raisons de mouvement sont listées par `RaisonMouvement`
 (`src/agent/credits.ts`), et la lecture les rend telles qu'écrites.
-🔴 **Le même euro s'offre à l'ouverture du chat du site** (`offrirALOuvertureDuChat`), pour qui n'a pas de numéro à faire vérifier : une
+🔴 **Le même euro s'offre à l'ouverture du Live Chat** (`offrirALOuvertureDuChat`), pour qui n'a pas de numéro à faire vérifier : une
 offre par espace quel que soit le canal (la clé primaire, sous l'identifiant `chat:` et l'espace), jamais chez le client d'une agence. Rien n'y
 prouve un vrai client : `CREDIT_OFFERT_CHAT_PAR_JOUR`, par jour de Paris et pour toute la plateforme, comptée sous un verrou, est sa seule borne.
 L'alerte Telegram part avec la dernière offre du jour. Refusée par la borne, l'offre reste due au prochain enregistrement du widget.
@@ -11204,14 +11215,14 @@ avec elle) garde son test de parité.
 | `src/workflow/conditions.ts` -> `sortiesDeCondition`, `famillesDeCondition` | 🔴 les sorties d'un bloc Condition (une par famille, puis « Sinon ») et la lecture de ses familles, compatibilité des blocs d'avant comprise. Aucun lecteur du graphe n'écrit `true` / `false` : voir § 4.3 |
 | `src/crm/identity.ts` -> `waIdOfTarget` | la règle wa_id pour une cible d'envoi |
 | `src/crm/identity.ts` -> `estAdresseDeVisiteur`, `canalDuFil` | 🔴 reconnaître un visiteur du site, à son ADRESSE et à elle seule (§ 5) : ni un réglage, ni la fiche, ni le canal d'un message ne le disent |
-| `web/lib/partage/visiteur.ts` -> `nomSansProfil`, `nomDeLaFiche`, `codeDuVisiteur` | comment s'appelle un contact sans nom : son numéro, ou « Visiteur 3f9a » pour qui vient du chat du site ; le code court va aussi dans l'e-mail à l'équipe |
-| `web/components/PastilleSite.tsx` | la pastille « Site » : elle se rend ou non d'après l'adresse, l'appelant n'a rien à tester ; `signe` pour l'icône seule, sur une ligne serrée |
+| `web/lib/partage/visiteur.ts` -> `nomSansProfil`, `nomDeLaFiche`, `codeDuVisiteur` | comment s'appelle un contact sans nom : son numéro, ou « Visiteur 3f9a » pour qui vient du Live Chat ; le code court va aussi dans l'e-mail à l'équipe |
+| `web/components/PastilleSite.tsx` | la pastille « Live Chat » : elle se rend ou non d'après l'adresse, l'appelant n'a rien à tester ; `signe` pour l'icône seule, sur une ligne serrée |
 | `web/lib/partage/contact-filters.ts` -> `horsVisiteurs` | les mêmes filtres sans les visiteurs du site, pour compter ou lister qui une campagne peut joindre |
 | `src/crm/identity.ts` -> `estVisiteurSql` | la même reconnaissance en SQL, pour exclure les visiteurs d'une lecture (HubSpot) ou n'en lire qu'eux |
 | `src/crm/consentement.ts` -> `estUnStop` | 🔴 ce message est-il une demande d'arrêt ? Faux pour un visiteur. La porte d'un espace plein et l'écriture d'un entrant demandent la même chose |
-| `web/lib/partage/formulaire-du-site.ts` -> `formulaireAffichable` | le chat du site sait-il afficher ce formulaire : une règle pour l'envoi et pour l'avertissement d'un widget |
+| `web/lib/partage/formulaire-du-site.ts` -> `formulaireAffichable` | le Live Chat sait-il afficher ce formulaire : une règle pour l'envoi et pour l'avertissement d'un widget |
 | `web/lib/partage/formulaire-chez-meta.ts` -> `idChezMeta`, `neSansMeta` | 🔴 un formulaire est-il chez Meta, et sous quel identifiant : ce qui part là-bas le demande ici, jamais `flows.id` tel quel |
-| `src/chat-site/jeton.ts` -> `signatureDuChat` | signer pour le chat du site : une clé dérivée de `AUTH_SECRET` par usage (jeton, naissance, fichier, stockage) |
+| `src/chat-site/jeton.ts` -> `signatureDuChat` | signer pour le Live Chat : une clé dérivée de `AUTH_SECRET` par usage (jeton, naissance, fichier, stockage) |
 | `src/chat-site/envois.ts` -> `creerEcrireAuVisiteur`, `creerEnvoisDuSite`, `envoisSelonLAdresse` | 🔴 écrire à un visiteur : le seul écrivain de son fil pour un robot, les envois d'un bloc joués pour lui, et l'aiguillage d'un envoi entre WhatsApp et le site |
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |
 | `src/api/consentement.ts` -> `appliquerConsentement` | le consentement écrit par une machine, et sa ligne d'audit |

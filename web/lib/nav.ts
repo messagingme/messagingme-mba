@@ -191,14 +191,17 @@ function entreeDe(items: NavEntree[], key: string): NavEntree | null {
  */
 export const ECRANS_FREE: readonly string[] = ['accueil', 'api-keys', 'api-docs', 'mcp', 'offre', 'compte', 'support'];
 
-/** La fonction qu'exige un écran : la sienne, sinon `console`, sauf pour les écrans d'une Free. */
-function fonctionEffective(key: string, fonction: FonctionOffre | undefined): FonctionOffre | null {
-  return fonction ?? (ECRANS_FREE.includes(key) ? null : 'console');
+/**
+ * La fonction qu'exige un écran : la sienne, sinon `console`, sauf pour les écrans d'une Free. `chat` : le Live Chat est permis à cet
+ * espace (2026-12-24) ; sa Free règle alors ses bulles, comme son numéro (`saufPour` du module `widgets`, `src/server.ts`).
+ */
+function fonctionEffective(key: string, fonction: FonctionOffre | undefined, chat: boolean): FonctionOffre | null {
+  return fonction ?? (ECRANS_FREE.includes(key) || (chat && key === 'widgets') ? null : 'console');
 }
 
 /** La fonction qu'exige la page `key` (lot 6), `null` pour un écran d'une Free (ouvert à toutes les offres). */
-export function fonctionDeLaPage(items: NavEntree[], key: string): FonctionOffre | null {
-  return fonctionEffective(key, entreeDe(items, key)?.fonction);
+export function fonctionDeLaPage(items: NavEntree[], key: string, chat = false): FonctionOffre | null {
+  return fonctionEffective(key, entreeDe(items, key)?.fonction, chat);
 }
 
 /**
@@ -207,11 +210,11 @@ export function fonctionDeLaPage(items: NavEntree[], key: string): FonctionOffre
  * pour un écran sans fonction propre) : son lien mène à l'offre qui l'ouvre. 🔴 `null` = offre inconnue (API plus
  * ancienne, panne de la lecture) : rien n'est marqué, le serveur reste la barrière.
  */
-export function navPourOffre(items: NavEntree[], ouvertes: ReadonlySet<FonctionOffre> | null): NavEntree[] {
+export function navPourOffre(items: NavEntree[], ouvertes: ReadonlySet<FonctionOffre> | null, chat = false): NavEntree[] {
   if (ouvertes === null) return items;
   return items.map((item) => {
-    if (item.children) return { ...item, children: navPourOffre(item.children, ouvertes) };
-    const fonction = fonctionEffective(item.key, item.fonction);
+    if (item.children) return { ...item, children: navPourOffre(item.children, ouvertes, chat) };
+    const fonction = fonctionEffective(item.key, item.fonction, chat);
     return fonction && !ouvertes.has(fonction) ? { ...item, fonction, verrouillee: true } : item;
   });
 }
@@ -221,6 +224,16 @@ function sansCles(items: NavEntree[], cles: readonly string[]): NavEntree[] {
   return items
     .filter((item) => !cles.includes(item.key))
     .map((item) => (item.children ? { ...item, children: sansCles(item.children, cles) } : item));
+}
+
+/** L'arbre où cette entrée porte un autre libellé, à toute profondeur. */
+function renommer(items: NavEntree[], key: string, label: string): NavEntree[] {
+  return items.map((item) => (item.key === key ? { ...item, label } : item.children ? { ...item, children: renommer(item.children, key, label) } : item));
+}
+
+/** Là où le Live Chat est permis (2026-12-24), une bulle n'ouvre plus seulement WhatsApp : son entrée nomme les deux. */
+export function navAvecLiveChat(items: NavEntree[], permis: boolean, t: Traducteur): NavEntree[] {
+  return permis ? renommer(items, 'widgets', t('Widgets et Live Chat', 'Widgets and Live Chat')) : items;
 }
 
 /** Un marchand ne paie rien chez nous (0367), donc aucune facture : « Facturation » disparaît de sa barre. */
@@ -244,11 +257,7 @@ export function navSansShopify(items: NavEntree[], boutique: boolean): NavEntree
  */
 export function navQuantiBoutique(items: NavEntree[], plateforme: 'shopify' | 'woocommerce' | null): NavEntree[] {
   if (plateforme === null) return sansCles(items, ['quanti-shopify']);
-  if (plateforme === 'shopify') return items;
-  const renommer = (liste: NavEntree[]): NavEntree[] => liste.map((item) => (item.key === 'quanti-shopify'
-    ? { ...item, label: 'WooCommerce' }
-    : item.children ? { ...item, children: renommer(item.children) } : item));
-  return renommer(items);
+  return plateforme === 'shopify' ? items : renommer(items, 'quanti-shopify', 'WooCommerce');
 }
 
 /**

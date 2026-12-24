@@ -104,7 +104,7 @@ describe.skipIf(!url)('« Bien démarrer », en base', () => {
     expect(await store.etat(t1)).toEqual({ numero: true, outil: true, scenarioOuCampagne: true, agent: true, bulle: true });
   });
 
-  it('🔴 le chat du site ouvert : une bulle allumée qui l’ouvre, là où il est permis ; dit alors seulement (2026-12-24)', async () => {
+  it('🔴 le Live Chat ouvert : une bulle allumée qui l’ouvre, là où il est permis ; dit alors seulement (2026-12-24)', async () => {
     const store = new PgDemarrageStore(pool, (t) => t === t1);
     expect(await store.etat(t1)).not.toHaveProperty('chat');
     await pool.query(`update widgets set ouvre = 'site' where tenant_id = any($1::uuid[]) and actif`, [[t1, t2]]);
@@ -112,15 +112,7 @@ describe.skipIf(!url)('« Bien démarrer », en base', () => {
     // L'espace voisin a sa bulle, mais pas la permission ; et sans la permission de personne, personne.
     expect(await store.etat(t2)).not.toHaveProperty('chat');
     expect(await new PgDemarrageStore(pool).etat(t1)).not.toHaveProperty('chat');
-    // Un premier visiteur : le sien, jamais celui d'un autre espace ; et rien sans un chat ouvert.
-    const visiteur = (t: string, fin: string) => pool.query('insert into contacts (tenant_id, visiteur_id) values ($1, $2)', [t, `site_${fin.padStart(32, '0')}`]);
-    await visiteur(t2, 'b');
-    expect(await store.etat(t1)).not.toHaveProperty('visiteur');
-    await visiteur(t1, 'a');
-    expect((await store.etat(t1)).visiteur).toBe(true);
-    expect(await store.etat(t2)).not.toHaveProperty('visiteur');
     await pool.query('update widgets set actif = false where tenant_id = $1', [t1]);
     expect(await store.etat(t1)).not.toHaveProperty('chat');
-    expect(await store.etat(t1)).not.toHaveProperty('visiteur');
   });
 });

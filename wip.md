@@ -18,24 +18,24 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE CHAT DU SITE, TROISIÈME CANAL (LOTS 1 À 3 FAITS ; « LE CHAT SANS WHATSAPP » EN CONSTRUCTION DEPUIS LE 2026-12-24)
+## LE LIVE CHAT, TROISIÈME CANAL (CONSTRUIT, FERMÉ À TOUS ; RESTENT LES ESSAIS RÉELS, PUIS TROIS LOTS)
 
 Un visiteur du site d'un client discute par un widget, dans le même espace et sous les mêmes règles que WhatsApp (conception
 `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). Le lot 1 est le canal, le lot 2 la discussion (le widget, le panneau, la
-porte publique, l'Inbox), le lot 3 les formulaires et les fichiers du visiteur. Tout est fermé hors de `CHAT_SITE_ESPACES`. **En construction :
-le chat pour un client qui n'a pas WhatsApp** (conception et plan `2026-12-24-live-chat-sans-whatsapp`, approuvés par Julien le 2026-12-24) :
-le serveur est fait (l'essai gratuit, l'euro de crédit, les formulaires et la mise en service sans numéro), reste la console (l'inscription,
-l'Accueil, les formulaires), puis l'essai réel : un espace neuf sans numéro, de l'inscription au premier visiteur répondu par l'agent IA. Reste
-aussi, dans cet ordre :
+porte publique, l'Inbox), le lot 3 les formulaires et les fichiers du visiteur ; la console le montre là où il est permis. **Décidé par Julien le
+2026-12-24 au soir** : un client l'ajoute quand il a déjà WhatsApp, le tunnel d'inscription n'en parle pas, un espace qui ne veut que lui
+passe par nous, et il s'appelle « Live Chat ». Tout est fermé hors de `CHAT_SITE_ESPACES`. Reste, dans cet ordre :
 - **l'essai réel du lot 1** : un scénario WhatsApp à boutons, liste, attente et agent IA, rejoué en SANDBOX depuis un téléphone,
   sans aucune différence ;
-- **ouvrir le chat à SANDBOX** (trois réglages de Julien, dans l'ordre de `DEPLOY.md`), puis **l'essai réel du lot 2** : le même
+- **ouvrir le Live Chat à SANDBOX** (trois réglages de Julien, dans l'ordre de `DEPLOY.md`), puis **l'essai réel du lot 2** : le même
   scénario sur la page d'essai, sur un vrai site et sur WhatsApp, une réponse de l'équipe à chacun, d'un iPhone, d'un Android et
   d'un ordinateur ;
 - **l'essai réel du lot 3** : le même formulaire de deux écrans rempli sur le site puis sur WhatsApp laisse la même fiche ; une photo prise
   à l'iPhone et un PDF arrivent dans l'Inbox et s'ouvrent. Un premier client peut alors l'essayer ;
-- **les lots suivants**, dans l'ordre donné par Julien le 2026-12-24 : l'équipe en direct, la mise en vente, puis « Continuer sur WhatsApp » pour les
-  clients qui ont les deux. Une conception chacun, approuvée par Julien.
+- **l'essai réel de la console** : un client qui a son numéro allume le Live Chat depuis l'Accueil, le pose sur un site et répond à son premier
+  visiteur, sans aide ; un espace neuf s'inscrit sans en lire un mot ;
+- **les lots suivants**, dans l'ordre donné par Julien le 2026-12-24 : l'équipe en direct, la mise en vente, puis « Continuer sur WhatsApp ». Une
+  conception chacun, approuvée par Julien.
 
 ## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 2 : OUVERT À TOUTES LES OFFRES ; EN ATTENTE DE L'ESSAI RÉEL)
 

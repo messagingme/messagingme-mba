@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le Live Chat dans la console, sans toucher à l'inscription (fermé à tous)
+
+Livraison B du plan `docs/superpowers/plans/2026-12-24-live-chat-sans-whatsapp.md`, refaite. Sa première version posait une question de plus dans
+le tunnel d'inscription. Julien, devant les captures : « je me rends compte que ça va perturber le tunnel », « on peut développer le live chat
+quand on a déjà un compte WhatsApp », et « appelle pas ça Chat du site mais Live Chat ».
+
+- **Un canal s'ajoute là où les autres se règlent** : sa carte dans « Canaux et services », la page des widgets, les formulaires. Le tunnel est
+  redevenu celui d'avant, à l'octet près, et un essai d'écran compare un espace permis à un espace qui ne l'est pas.
+- **Un espace qui ne veut que lui passe par nous.** Ce que le serveur sait faire sans numéro (l'essai, l'euro de crédit, les formulaires) ne sert
+  donc qu'aux espaces que nous ouvrons. La progression du premier visiteur, qui n'existait que pour l'ancien tunnel, est retirée.
+- **Un nom se tient par un test** : l'ancien vivait à trente-six endroits, du serveur aux e-mails en six langues. Le test lit chaque texte de la
+  console et du serveur, et les cinq dictionnaires.
+- **Un texte neuf peut éteindre la traduction d'un ancien.** Deux français pour un même anglais changent la clé de l'ancien : « Bien démarrer » et
+  « En ligne » s'affichaient en anglais dans cinq langues. `npm run console:langues` le dit ; rendu avec ce lot.
+- **Une grille sans `grid-cols-1` prend au téléphone la largeur de son contenu** : `lg:grid-cols-2` seul laisse sous ce seuil une colonne que rien
+  ne borne. La carte d'un widget sortait ainsi de l'écran de 80 à 130 px, code et aperçu, depuis qu'elle existe. L'essai de largeur du lot l'a vu.
+
 ## 2026-12-24 : l'analyse des conversations lit le texte des templates
 
 Demandé par Julien après l'essai 431. L'analyse ne connaissait un template que par son nom : « oui, ça m'intéresse » se jugeait sans la

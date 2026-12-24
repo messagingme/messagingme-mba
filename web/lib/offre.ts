@@ -157,6 +157,8 @@ export interface VueOffre {
    * route de l'onglet.
    */
   ongletCreditWhatsapp: boolean;
+  /** Le Live Chat est permis à cet espace (2026-12-24) ; absent ailleurs, et sur une API d'avant : la console n'en montre rien. */
+  chatDuSite?: true;
 }
 
 export type StatutAbonnementPro = 'termine' | 'en_retard' | 'resiliation_programmee' | 'essai' | 'actif';
@@ -275,6 +277,7 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
     upgradeUrl: brut.upgradeUrl,
     // La ligne de crédit d'un marchand est à son agence : ses prix et ses recharges ne se montrent pas chez lui.
     ongletCreditWhatsapp: brut.ongletCreditWhatsapp === true && agence?.role !== 'marchand',
+    ...(brut.chatDuSite === true ? { chatDuSite: true as const } : {}),
   };
 }
 

@@ -741,7 +741,7 @@ export function ContactDetail({
         {contact.visiteurId && (
           <>
             <span className="text-ink-500">{t(...LIBELLE_VISITEUR)}</span>
-            <span data-testid="fiche-identifiant-visiteur" className="min-w-0 break-all font-mono text-xs text-ink-900" title={t('Donné à sa première visite du chat de votre site. C’est la clé qui relie ce contact à sa conversation. Non modifiable.', 'Given on their first visit to the chat on your website. It is the key linking this contact to its conversation. Not editable.')}>
+            <span data-testid="fiche-identifiant-visiteur" className="min-w-0 break-all font-mono text-xs text-ink-900" title={t('Donné à sa première visite de votre Live Chat. C’est la clé qui relie ce contact à sa conversation. Non modifiable.', 'Given on their first visit to your Live Chat. It is the key linking this contact to its conversation. Not editable.')}>
               {contact.visiteurId}
             </span>
           </>

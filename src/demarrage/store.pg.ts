@@ -20,21 +20,19 @@ export interface EtatDemarrage {
   bulle: boolean;
   /** Le chat du site ouvert (une bulle active qui l'ouvre, là où il est permis), l'autre canal que le numéro. Absent ailleurs. */
   chat?: true;
-  /** Un premier visiteur a écrit à ce chat, les essais du client compris : sa fiche naît à son premier message. */
-  visiteur?: true;
 }
 
 /**
  * 🔴 CHAQUE `exists` PORTE `tenant_id = $1` : le rôle de l'application possède les tables, la RLS est contournée, ce
  * filtre est le seul contrôle (une fuite cocherait la checklist d'un espace avec les objets d'un autre). Une seule
- * requête, dont les sous-requêtes sont servies par les index `tenant_id` de chaque table (celle du visiteur, par l'index partiel de 0376).
+ * requête, dont les sous-requêtes sont servies par les index `tenant_id` de chaque table.
  */
 export class PgDemarrageStore {
   /** `chatDuSite` : le chat est-il permis à cet espace (`CHAT_SITE_ESPACES`) ? Absent : à personne. */
   constructor(private readonly pool: Pool, private readonly chatDuSite: (tenantId: string) => boolean = () => false) {}
 
   async etat(tenantId: string): Promise<EtatDemarrage> {
-    const res = await this.pool.query<{ numero: boolean; outil: boolean; scenario_ou_campagne: boolean; agent: boolean; bulle: boolean; chat: boolean; visiteur: boolean }>(
+    const res = await this.pool.query<{ numero: boolean; outil: boolean; scenario_ou_campagne: boolean; agent: boolean; bulle: boolean; chat: boolean }>(
       `select
          exists(select 1 from phone_numbers where tenant_id = $1) as numero,
          (exists(select 1 from shopify_boutiques where tenant_id = $1 and etat = 'connectee')
@@ -43,8 +41,7 @@ export class PgDemarrageStore {
            or exists(select 1 from campaigns where tenant_id = $1 and status in ('scheduled', 'running', 'paused', 'completed'))) as scenario_ou_campagne,
          exists(select 1 from agents where tenant_id = $1 and status = 'active') as agent,
          exists(select 1 from widgets where tenant_id = $1 and actif) as bulle,
-         exists(select 1 from widgets where tenant_id = $1 and actif and ouvre = 'site') as chat,
-         exists(select 1 from contacts where tenant_id = $1 and visiteur_id is not null) as visiteur`,
+         exists(select 1 from widgets where tenant_id = $1 and actif and ouvre = 'site') as chat`,
       [tenantId],
     );
     const r = res.rows[0];
@@ -54,7 +51,7 @@ export class PgDemarrageStore {
       scenarioOuCampagne: r?.scenario_ou_campagne === true,
       agent: r?.agent === true,
       bulle: r?.bulle === true,
-      ...(r?.chat === true && this.chatDuSite(tenantId) ? { chat: true as const, ...(r.visiteur ? { visiteur: true as const } : {}) } : {}),
+      ...(r?.chat === true && this.chatDuSite(tenantId) ? { chat: true as const } : {}),
     };
   }
 }

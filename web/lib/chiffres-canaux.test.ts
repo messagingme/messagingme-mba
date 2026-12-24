@@ -5,6 +5,11 @@ import { lireVolumesCanaux, phraseVolume, phrasePublications, agentMetaRepond, l
 const REPONSE = { jours: 30, whatsapp: { envoyes: 1234, recus: 567 }, rcs: { envoyes: 12, recus: 0 } };
 
 describe('lireVolumesCanaux', () => {
+  it('le Live Chat, là où il a servi ; mal formé, il se tait sans emporter les autres (2026-12-24)', () => {
+    expect(lireVolumesCanaux({ ...REPONSE, site: { envoyes: 4, recus: 7 } })).toEqual({ ...REPONSE, site: { envoyes: 4, recus: 7 } });
+    expect(lireVolumesCanaux({ ...REPONSE, site: { envoyes: '4', recus: 7 } })).toEqual(REPONSE);
+  });
+
   it('lit la réponse de la route', () => {
     expect(lireVolumesCanaux(REPONSE)).toEqual(REPONSE);
   });

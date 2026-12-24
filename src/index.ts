@@ -1044,7 +1044,7 @@ async function main(): Promise<void> {
     offrir: async (tenant) => {
       const { offert, dernierDuJour } = await esCredentialsStore.offrirCreditDuChat(tenant, config.CREDIT_OFFERT_CHAT_PAR_JOUR);
       if (dernierDuJour) {
-        void sendTelegram(`[mba-${NOM_API}] Crédit de bienvenue du chat du site : ${config.CREDIT_OFFERT_CHAT_PAR_JOUR} espaces servis aujourd’hui, `
+        void sendTelegram(`[mba-${NOM_API}] Crédit de bienvenue du Live Chat : ${config.CREDIT_OFFERT_CHAT_PAR_JOUR} espaces servis aujourd’hui, `
           + 'la borne du jour est atteinte (CREDIT_OFFERT_CHAT_PAR_JOUR). Si ce ne sont pas de vrais clients, 0 l’éteint.');
       }
       return offert;

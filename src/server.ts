@@ -762,9 +762,9 @@ const fermeAuFree = (): boolean => false;
  * ne sont pas des modules d'espace : ils restent ouverts. La liste se tient aux appels réels des écrans d'une Free
  * (`ECRANS_FREE`, `web/lib/nav.ts`) ; `tests/offres-fonctions.test.ts` la prouve route par route. Elle descend à la route
  * quand un module mêle les deux : de `account`, la Free garde le statut du numéro (l'accueil), pas les écritures HubSpot ;
- * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe. `widgets` et
- * `demarrage` n'y sont pas : ils ne s'ouvrent qu'à une Free à qui le chat du site est permis (2026-12-24), son canal et ce que
- * son Accueil en dit. Cela se lit sur l'espace, pas sur la route (`saufPour`).
+ * d'`admin`, la seule lecture du nom de l'espace (la page de consentement de Claude), pas Compte et équipe. `widgets` n'y est
+ * pas : il ne s'ouvre qu'à une Free à qui le chat du site est permis (2026-12-24), pour l'y régler. Cela se lit sur l'espace, pas
+ * sur la route (`saufPour`).
  */
 export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeModule) => boolean>> = {
   offre: toutLeModule, offrePaiement: toutLeModule, creditPaiement: toutLeModule, embeddedSignup: toutLeModule,
@@ -909,7 +909,7 @@ export function modulesDeRoutes(
   plafond: ReglagesEtDefauts = reglagesEtDefauts(deps),
 ): readonly ModuleMonte[] {
   const { reglages: reglagesPlafond, defauts: defautsPlafond } = plafond;
-  /** Le chat du site est permis à cet espace : sa Free garde la page qui le règle et l'état de sa mise en service. */
+  /** Le chat du site est permis à cet espace : sa Free garde la page qui le règle. */
   const chatPermis = (tenant: string): boolean => deps.widgets !== undefined && chatOuvertA(deps.widgets, tenant);
   return [
     // La réception des webhooks Meta : autorité = la signature du corps, vérifiée dans le module.
@@ -1236,7 +1236,7 @@ export function modulesDeRoutes(
     // La langue et les abonnements d'e-mails de la personne connectée (lot 7), pour « Mon compte ».
     entree('emailsMoi', 'tenant', deps.emailsMoi, (app, d, g) => registerEmailsMoi(app, d, g.auth)),
     // La checklist « Bien démarrer » (plan 2026-11-24-guide-demarrage) : cinq oui/non, admin comme l'Accueil.
-    entree('demarrage', 'tenant', deps.demarrage, (app, d, g) => registerDemarrage(app, d, g.admin), null, null, chatPermis),
+    entree('demarrage', 'tenant', deps.demarrage, (app, d, g) => registerDemarrage(app, d, g.admin)),
     entree('me', 'tenant', deps.me, (app, d, g) => {
       registerMe(app, d, g.auth);
       if (deps.auth) registerEspaces(app, deps.auth, g.auth);

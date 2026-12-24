@@ -32,7 +32,7 @@ import { useTiroirRetour } from '@/lib/use-tiroir-retour';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
-import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansFactures, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
+import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansFactures, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, navAvecLiveChat, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { lireWoo } from '@/lib/api-woocommerce';
@@ -171,6 +171,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     if (vueOffre) window.dispatchEvent(new CustomEvent(MARQUE_ESPACE_EVENT, { detail: vueOffre.agence?.role === 'marchand' ? vueOffre.agence : null }));
   }, [vueOffre]);
   const ouvertes: ReadonlySet<FonctionOffre> | null = vueOffre ? vueOffre.fonctions : null;
+  /** Le Live Chat est permis à cet espace : la barre le nomme, et une Free y règle ses bulles. */
+  const liveChat = vueOffre?.chatDuSite === true;
   const fonctionOuverte = (f: FonctionOffre): boolean => ouvertes === null || ouvertes.has(f);
   /**
    * La fenêtre de bienvenue et « Bien démarrer » (plan 2026-11-24-guide-demarrage) : jamais en Free (sans console), ni pour
@@ -490,11 +492,11 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     ),
     woo === true || active === 'automations-woocommerce',
   );
-  const NAV_DU_CORPS: Record<Onglet, NavEntree[]> = { console: consoleDuCorps, inbox: NAV_INBOX, perf: navQuantiBoutique(NAV_PERF, boutique === true ? 'shopify' : boutiqueWoo === true ? 'woocommerce' : null) };
+  const NAV_DU_CORPS: Record<Onglet, NavEntree[]> = { console: navAvecLiveChat(consoleDuCorps, liveChat, t), inbox: NAV_INBOX, perf: navQuantiBoutique(NAV_PERF, boutique === true ? 'shopify' : boutiqueWoo === true ? 'woocommerce' : null) };
   // 🔴 FILTRÉ PAR RÔLE, PAR LA MÊME FONCTION QUE LA GARDE. Un manager ne doit pas voir une liste de dossiers
   // qui le renverraient tous à l'inbox : une porte annoncée et fermée est pire qu'une porte absente.
   // Puis MARQUÉ PAR L'OFFRE (lot 6) : un écran que l'offre n'ouvre pas reste dans la barre, grisé, et mène à `/offre`.
-  const nav = navPourOffre(navPourRole(NAV_DU_CORPS[onglet], session.role), ouvertes);
+  const nav = navPourOffre(navPourRole(NAV_DU_CORPS[onglet], session.role), ouvertes, liveChat);
   const navBas = navPourOffre(navPourRole(navSansFactures(NAV_ADMIN_BAS, agenceTenante !== null), session.role), ouvertes);
   /** La raison d'un écran grisé : l'offre qui l'ouvre, d'après la grille du serveur. */
   const raisonVerrou = (f: FonctionOffre | undefined): string =>
@@ -673,7 +675,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
    * PAYANT attend (un instant, la lecture est gardée une minute) ; un écran ouvert à toutes les offres s'affiche tout de
    * suite.
    */
-  const fonctionDeCettePage = fonction ?? fonctionDeLaPage([...ARBRES.console, ...ARBRES.inbox, ...ARBRES.perf], active);
+  const fonctionDeCettePage = fonction ?? fonctionDeLaPage([...ARBRES.console, ...ARBRES.inbox, ...ARBRES.perf], active, liveChat);
   const pageEnAttente = fonctionDeCettePage !== null && vueOffre === undefined;
   const pageFermee = fonctionDeCettePage !== null && vueOffre ? !vueOffre.fonctions.has(fonctionDeCettePage) : false;
 

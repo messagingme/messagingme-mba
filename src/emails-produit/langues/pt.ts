@@ -506,7 +506,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Um visitante do seu site ({{contact}}) espera uma resposta: a conversa dele acaba de ser passada para a equipe do espaço {{espace}}.',
-        'Você pode responder a qualquer momento, pelo Claude ou pelo seu aplicativo: o chat do site não tem o limite de 24 horas. Ele vai ler a sua resposta no chat se ainda estiver no site; se não, na próxima visita.',
+        'Você pode responder a qualquer momento, pelo Claude ou pelo seu aplicativo: o Live Chat não tem o limite de 24 horas. Ele vai ler a sua resposta ali se ainda estiver no site; se não, na próxima visita.',
       ].join('\n\n'),
       bouton: 'Abrir a conversa',
     },

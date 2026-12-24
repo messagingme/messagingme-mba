@@ -18,7 +18,8 @@ export type Geste =
   | 'ouvrir_chaine' | 'debrancher_chaine'
   | 'ouvrir_publicites' | 'deconnecter_publicites'
   | 'allumer_hubspot' | 'eteindre_hubspot'
-  | 'ouvrir_shopify';
+  | 'ouvrir_shopify'
+  | 'ouvrir_chat';
 
 /** Les gestes qui ÉTEIGNENT : les seuls qui passent par une confirmation. */
 const EXTINCTIONS: ReadonlySet<Geste> = new Set<Geste>(['delier_numero', 'couper_rcs', 'debrancher_chaine', 'deconnecter_publicites', 'eteindre_hubspot']);
@@ -117,6 +118,14 @@ export function ligneHubspot(p: { actif: boolean | undefined; portailRelie: bool
 export function ligneShopify(etat: { boutique: { etat: 'connectee' | 'coupee' } | null } | 'echec' | 'absent' | null): Ligne {
   if (etat === null || etat === 'echec' || etat === 'absent') return SANS_INTERRUPTEUR;
   return { allume: etat.boutique?.etat === 'connectee', geste: 'ouvrir_shopify' };
+}
+
+/**
+ * LE LIVE CHAT (2026-12-24), là où le serveur le dit permis. Ouvert (une bulle allumée qui l'ouvre) : allumé. Comme Shopify, l'interrupteur
+ * OUVRE son écran dans les deux sens : chaque bulle s'y allume et s'y éteint, avec son code à poser.
+ */
+export function ligneChat(ouvert: boolean | 'echec' | null): Ligne {
+  return typeof ouvert !== 'boolean' ? SANS_INTERRUPTEUR : { allume: ouvert, geste: 'ouvrir_chat' };
 }
 
 /**

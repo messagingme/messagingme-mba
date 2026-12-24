@@ -118,7 +118,7 @@ describe('l’essai démarre à la connexion du numéro (Julien, 2026-12-18)', (
   it('🔴 un espace à qui le chat du site est permis : ni l’alerte ni le refus ne parlent du seul numéro (2026-12-24)', async () => {
     const attend = monter({ numero: false, chat: true });
     await ouvrirEssai(attend.d, T, 'solo');
-    expect(attend.cap.alertes).toEqual([expect.stringContaining('démarrera à la connexion du numéro ou au premier message du chat du site')]);
+    expect(attend.cap.alertes).toEqual([expect.stringContaining('démarrera à la connexion du numéro ou au premier message du Live Chat')]);
     const lance = monter({ essai: { formule: 'solo', debutLe: jours(-1), finLe: jours(6) }, chat: true });
     const refuse = await abandonnerEssai(lance.d, T);
     expect(refuse).toMatchObject({ ok: false, statut: 409, details: { code: 'essai_demarre' } });

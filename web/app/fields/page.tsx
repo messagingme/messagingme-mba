@@ -126,7 +126,7 @@ function FieldsInner({ session }: { session: Session }) {
                 <td className="px-5 py-2.5"><code className="rounded-controle bg-ink-100 px-1.5 py-0.5 font-mono text-xs text-ink-500">{CLE_VISITEUR}</code></td>
                 <td className="px-5 py-2.5 font-medium text-ink-900">
                   {t(...LIBELLE_VISITEUR)}
-                  <div className="text-xs font-normal text-ink-500">{t('Rempli pour qui écrit depuis le chat de votre site, vide pour les autres.', 'Filled in for people who write from the chat on your website, empty for everyone else.')}</div>
+                  <div className="text-xs font-normal text-ink-500">{t('Rempli pour qui écrit depuis votre Live Chat, vide pour les autres.', 'Filled in for people who write from your Live Chat, empty for everyone else.')}</div>
                 </td>
                 <td className="px-5 py-2.5 text-right text-xs text-ink-500">{t('non supprimable', 'not deletable')}</td>
               </tr>

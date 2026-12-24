@@ -260,8 +260,8 @@ export const JOURS_HISTORIQUE = 90;
 
 /** La note du crédit offert, pour le journal d'exploitation (le client lit la raison, pas la note). */
 export const NOTE_CREDIT_OFFERT = 'crédit offert au premier numéro WhatsApp vérifié par Meta';
-/** La note du crédit offert à l'ouverture du chat du site (2026-12-24). */
-export const NOTE_CREDIT_OFFERT_CHAT = 'crédit offert à l’ouverture du chat du site';
+/** La note du crédit offert à l'ouverture du Live Chat (2026-12-24). */
+export const NOTE_CREDIT_OFFERT_CHAT = 'crédit offert à l’ouverture du Live Chat';
 /** La note du complément de crédit offert au passage en Business (spec du 2026-10-27). */
 export const NOTE_COMPLEMENT_BUSINESS = 'complément du crédit offert au passage en Business';
 

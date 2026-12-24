@@ -303,7 +303,7 @@ describe('ce que le site refuse de lui-même, là où Meta aurait tranché', () 
     const cas: Array<[FlowRow | null, string]> = [
       [null, 'ce formulaire n’existe pas dans cet espace'],
       [{ ...FORMULAIRE, status: 'DRAFT' }, 'ce formulaire n’est pas publié'],
-      [{ ...FORMULAIRE, screens: null, fields: [] }, 'le chat du site n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager'],
+      [{ ...FORMULAIRE, screens: null, fields: [] }, 'le Live Chat n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager'],
     ];
     const buttons = [{ type: 'FLOW' as const, text: 'Ouvrir', flowId: 'flow-1' }];
     for (const [formulaire, phrase] of cas) {
@@ -318,7 +318,7 @@ describe('ce que le site refuse de lui-même, là où Meta aurait tranché', () 
 
   it('🔴 un bouton d’appel ou un code à copier, que notre lecture rend comme une réponse rapide', async () => {
     expect(await refus(modele({ buttons: [{ type: 'QUICK_REPLY', text: 'Appeler' }], boutonsNonRelus: true })))
-      .toBe('template « devis » : le chat du site n’affiche pas un de ses boutons (appel, code à copier ou catalogue)');
+      .toBe('template « devis » : le Live Chat n’affiche pas un de ses boutons (appel, code à copier ou catalogue)');
   });
 
   it('un fichier que la médiathèque ne rend pas', async () => {

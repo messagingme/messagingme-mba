@@ -18,7 +18,7 @@ export type ReponsesDuFormulaire = Record<string, string | boolean | string[]>;
 export function formulaireDuSite(f: FlowRow | null): { ref: string | null; ecrans: EcranDuSite[] } | { refus: string } {
   if (f === null) return { refus: 'ce formulaire n’existe pas dans cet espace' };
   if (f.status !== 'PUBLISHED') return { refus: 'ce formulaire n’est pas publié' };
-  if (!formulaireAffichable(f)) return { refus: 'le chat du site n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager' };
+  if (!formulaireAffichable(f)) return { refus: 'le Live Chat n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager' };
   const ecrans: readonly FlowScreenDef[] = f.screens ?? [{ elements: f.fields.map((c) => ({ kind: 'field' as const, ...c })) }];
   return {
     ref: f.ref,

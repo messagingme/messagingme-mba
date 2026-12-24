@@ -12,3 +12,10 @@ export const neSansMeta = (id: string): boolean => id.startsWith(PREFIXE);
 
 /** L'identifiant d'un formulaire chez Meta, `null` s'il n'y est pas. 🔴 `metaId` rempli veut toujours dire « publié chez Meta ». */
 export const idChezMeta = (f: { id: string; metaId?: string }): string | null => f.metaId ?? (neSansMeta(f.id) ? null : f.id);
+
+/** Les formulaires publiés que WhatsApp peut ouvrir, sous leur identifiant chez Meta : ce qu'un modèle ou l'agent de Meta désignent. */
+export const publiesChezMeta = <F extends { id: string; metaId?: string; status: string }>(formulaires: readonly F[]): F[] =>
+  formulaires.flatMap((f) => {
+    const id = f.status === 'PUBLISHED' ? idChezMeta(f) : null;
+    return id === null ? [] : [{ ...f, id }];
+  });

@@ -91,12 +91,14 @@ function saisieDe(b: Brouillon, chat: boolean, phraseSansWhatsapp: string): Sais
   };
 }
 
-export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, agence = null, enCours, onAnnuler, onEnregistrer }: {
+export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, repondeur = true, agence = null, enCours, onAnnuler, onEnregistrer }: {
   tenantId: string;
   /** null = un widget neuf. */
   initial: Widget | null;
-  /** Cet espace peut-il ouvrir le chat sur son site ? Le serveur le dit (`listerWidgets`) ; sinon l'écran n'en montre rien. */
+  /** Le Live Chat est-il permis à cet espace ? Le serveur le dit (`listerWidgets`) ; sinon l'écran n'en montre rien. */
   chat?: boolean;
+  /** « Qui répond » se choisit-il ? Pas en Free, où l'on répond depuis Claude ou par l'API (2026-12-24). */
+  repondeur?: boolean;
   /** L'offre ouvre-t-elle `widget_personnalise` (Business, Entreprise) ? Sinon l'apparence est grisée, standard. */
   personnalisable: boolean;
   /** L'agence qui tient la formule de l'espace (0367) : ni offre nommée ni lien vers les offres. */
@@ -145,7 +147,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
   }, [tenantId, scenario]);
 
   function envoyer(): void {
-    if (pret) void onEnregistrer(saisieDe(b, chat, t('Chat du site, réf. ', 'Website chat, ref. ') + crypto.randomUUID().slice(0, 8)));
+    if (pret) void onEnregistrer(saisieDe(b, chat, t('Live Chat, réf. ', 'Live Chat, ref. ') + crypto.randomUUID().slice(0, 8)));
   }
 
   return (
@@ -182,7 +184,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
               </label>
               <label className="flex items-center gap-2">
                 <input type="radio" name="ouvre" checked={site} onChange={() => maj({ ouvre: 'site' })} data-testid="widget-ouvre-site" />
-                {t('Discuter sur le site', 'Chat on the website')}
+                {t('Ouvrir le Live Chat', 'Open the Live Chat')}
               </label>
             </div>
           </fieldset>
@@ -212,7 +214,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
         </>
         )}
 
-        <fieldset className="mt-4">
+        {repondeur && <fieldset className="mt-4">
           <legend className="mb-1 block text-sm font-medium text-ink-900">{t('Qui répond', 'Who answers')}</legend>
           <div className="space-y-1.5 text-sm text-ink-900">
             <label className="flex items-center gap-2">
@@ -245,7 +247,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
                 )}
                 {formulaire && (
                   <p className="mt-1 text-xs text-alerte-800" data-testid="widget-chat-formulaire">
-                    {t('Ce scénario contient un formulaire que le chat ne sait pas afficher (écrit en JSON, créé dans WhatsApp Manager ou pas publié) : votre équipe prend alors la conversation.', 'This scenario contains a form the chat cannot show (written in JSON, created in WhatsApp Manager or not published): your team then takes over the conversation.')}
+                    {t('Ce scénario contient un formulaire que le Live Chat ne sait pas afficher (écrit en JSON, créé dans WhatsApp Manager ou pas publié) : votre équipe prend alors la conversation.', 'This scenario contains a form the Live Chat cannot show (written in JSON, created in WhatsApp Manager or not published): your team then takes over the conversation.')}
                   </p>
                 )}
               </div>
@@ -253,7 +255,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
             {/* Le choix grisé « Un agent IA (à venir) » a disparu (lot 5) : un agent IA répond désormais par le répondeur
                 de l'espace (« Le répondeur automatique », ou le réglage de l'espace), et le serveur refuse `agent`. */}
           </div>
-        </fieldset>
+        </fieldset>}
 
         {!personnalisable && agence !== null && (
           <p className="mt-4 text-xs text-ink-500" data-testid="widget-apparence-agence">
@@ -363,8 +365,8 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
         <p className="mt-2 text-xs text-ink-500">
           {site
             ? t(
-              'La bulle ouvre le chat sur votre site, au téléphone comme à l’ordinateur. La conversation arrive dans votre Inbox.',
-              'The bubble opens the chat on your website, on phones and computers alike. The conversation lands in your Inbox.',
+              'La bulle ouvre le Live Chat sur votre site, au téléphone comme à l’ordinateur. La conversation arrive dans votre Inbox.',
+              'The bubble opens the Live Chat on your website, on phones and computers alike. The conversation lands in your Inbox.',
             )
             : t(
               'Sur un téléphone, la bulle ouvre WhatsApp avec le message déjà écrit. Sur un ordinateur, elle montre un QR code à scanner.',

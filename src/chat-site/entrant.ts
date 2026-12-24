@@ -145,10 +145,10 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
   /** L'étiquette de source, puis le scénario du widget, par le runner des automations et toutes ses gardes. */
   const arriver = async (messageDeclencheur: string): Promise<boolean> => {
     if (widget === null) return false;
-    await tenter('chat du site : étiquette de source non posée:', () => deps.poserEtiquette(tenantId, visiteurId, etiquetteDuWidget(widget.code)));
+    await tenter('Live Chat : étiquette de source non posée:', () => deps.poserEtiquette(tenantId, visiteurId, etiquetteDuWidget(widget.code)));
     if (workflowId === null) return false;
     let partis = 0;
-    await tenter('chat du site : scénario du widget non démarré:', async () => {
+    await tenter('Live Chat : scénario du widget non démarré:', async () => {
       // Le mot-clé de l'automation du widget est SA phrase : c'est elle qu'on lui donne, pas ce que le visiteur a écrit.
       partis = await deps.demarrerScenario(tenantId, widget, workflowId, { ...m, messageId: messageDeclencheur, body: widget.phrase });
     });

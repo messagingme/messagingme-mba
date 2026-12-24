@@ -76,7 +76,7 @@ function fichierDuComposant(c: Composant | undefined): FichierDuSite | null {
 }
 
 /** Le refus d'une réponse qui n'est pas un texte (pièce jointe, message au format de Meta) : le panneau ne l'affiche pas encore. */
-export const PHRASE_FORMAT_DU_SITE = 'dans le chat du site, seul un texte peut partir pour l’instant';
+export const PHRASE_FORMAT_DU_SITE = 'dans le Live Chat, seul un texte peut partir pour l’instant';
 
 /**
  * Un modèle WhatsApp rendu en message ordinaire : son texte et ses boutons, avec les valeurs de CET envoi. Elles se lisent
@@ -107,7 +107,7 @@ export function contenuDuModele(modele: AffichageDuModele, components: readonly 
 
   const cartes = modele.carousel?.cards ?? [];
   // Lu comme une réponse rapide (`TemplateSummary.boutonsNonRelus`) : l'afficher ainsi ferait répondre au lieu d'appeler.
-  if (modele.boutonsNonRelus) return { refus: 'le chat du site n’affiche pas un de ses boutons (appel, code à copier ou catalogue)' };
+  if (modele.boutonsNonRelus) return { refus: 'le Live Chat n’affiche pas un de ses boutons (appel, code à copier ou catalogue)' };
 
   const fichier = fichierDuComposant(composants.find((c) => c.type === 'header'));
   const premiers = boutons(modele.buttons ?? [], (i) => `btn:${i}`, (i) => suffixes.get(i));

@@ -2432,7 +2432,7 @@ function ScenarioSendPanel({
     <Modale titre={t('Lancer un scénario', 'Start a scenario')} onClose={onClose}>
       <p className="mt-1 text-xs text-ink-500">
         {visiteur
-          ? t('Le scénario s’affiche dans le chat de votre site. Si la personne l’a quitté, elle le verra en y revenant.', 'The scenario shows in the chat on your website. If they have left it, they will see it when they come back.')
+          ? t('Le scénario s’affiche dans votre Live Chat. Si la personne a quitté votre site, elle le verra en y revenant.', 'The scenario shows in your Live Chat. If the person has left your website, they will see it when they come back.')
           : windowOpen
           ? t('Le contact a écrit il y a moins de 24 h : tous vos scénarios peuvent partir.', 'The contact wrote less than 24h ago: any of your scenarios can run.')
           : t('Fenêtre de 24 h fermée : seuls les scénarios qui ouvrent par un template ou par un message RCS peuvent partir.', '24-hour window closed: only scenarios opening with a template or an RCS message can run.')}

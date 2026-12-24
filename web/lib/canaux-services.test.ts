@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  demandeConfirmation, ligneNumero, ligneRcs, ligneChaine, lignePublicites, ligneHubspot, ligneShopify, nombreDePublications, routeInconnue, teinte, numeroASurveiller, type Geste,
+  demandeConfirmation, ligneNumero, ligneRcs, ligneChaine, lignePublicites, ligneHubspot, ligneShopify, ligneChat, nombreDePublications, routeInconnue, teinte, numeroASurveiller, type Geste,
 } from './canaux-services';
 
 describe('ligneNumero', () => {
@@ -98,6 +98,17 @@ describe('ligneShopify', () => {
   });
   it('lecture en cours, échouée ou route absente : pas d’interrupteur', () => {
     for (const e of [null, 'echec', 'absent'] as const) expect(ligneShopify(e)).toEqual({ allume: null, geste: null });
+  });
+});
+
+describe('ligneChat (2026-12-24)', () => {
+  it('ouvert ou non, l’interrupteur mène à son écran, sans confirmation : rien ne s’éteint d’ici', () => {
+    expect(ligneChat(true)).toEqual({ allume: true, geste: 'ouvrir_chat' });
+    expect(ligneChat(false)).toEqual({ allume: false, geste: 'ouvrir_chat' });
+    expect(demandeConfirmation('ouvrir_chat')).toBe(false);
+  });
+  it('lecture en cours ou échouée : pas d’interrupteur', () => {
+    for (const e of [null, 'echec'] as const) expect(ligneChat(e)).toEqual({ allume: null, geste: null });
   });
 });
 

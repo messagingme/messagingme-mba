@@ -12,7 +12,7 @@
  */
 export const ETAPES_ACTIVATION = [
   { cle: 'numero', fr: 'Numéro relié', en: 'Number connected', borneBasse: false },
-  { cle: 'chat', fr: 'Chat du site ouvert', en: 'Site chat open', borneBasse: true },
+  { cle: 'chat', fr: 'Live Chat ouvert', en: 'Live Chat open', borneBasse: true },
   { cle: 'agent', fr: 'Agent IA actif', en: 'AI agent active', borneBasse: true },
   { cle: 'scenario', fr: 'Scénario publié', en: 'Scenario published', borneBasse: false },
   { cle: 'automation', fr: 'Automation allumée', en: 'Automation on', borneBasse: true },

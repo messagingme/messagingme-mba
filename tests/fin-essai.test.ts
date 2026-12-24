@@ -40,7 +40,7 @@ describe('le lancement de l’essai à la connexion du numéro (2026-12-18)', ()
   it('🔴 lancé par le chat du site : l’alerte ne parle pas d’un numéro que l’espace n’a pas (2026-12-24)', async () => {
     const { d, cap } = monter({ lances: [{ tenantId: T1, formule: 'solo', finLe: FIN, parLeChat: true }] });
     await balayerEssais(d);
-    expect(cap.alertes).toEqual([`Essai Solo lancé : un premier message est arrivé sur le chat du site de l’espace ${T1}, essai jusqu’au 2026-12-31.`]);
+    expect(cap.alertes).toEqual([`Essai Solo lancé : un premier message est arrivé sur le Live Chat de l’espace ${T1}, essai jusqu’au 2026-12-31.`]);
   });
 });
 

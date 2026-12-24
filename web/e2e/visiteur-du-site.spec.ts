@@ -67,7 +67,7 @@ test.describe('Un visiteur du site', () => {
     await monter(page, { chat: true, envois });
     await page.goto('/inbox');
     await expect(page.getByTestId('open-contact-c-site')).toHaveText('Visiteur 3f9a');
-    await expect(page.getByTestId('inbox-ligne-c-site').getByRole('img', { name: 'Site' })).toBeVisible();
+    await expect(page.getByTestId('inbox-ligne-c-site').getByRole('img', { name: 'Live Chat' })).toBeVisible();
     await expect(page.getByTestId('open-contact-c-wa')).toHaveText('+33600000002');
     await expect(page.getByTestId('inbox-ligne-c-wa').getByTestId('pastille-site')).toHaveCount(0);
 
@@ -79,7 +79,7 @@ test.describe('Un visiteur du site', () => {
     for (const absent of ['inbox-joindre-fichier', 'inbox-open-rcs', 'inbox-rendre-la-main']) await expect(page.getByTestId(absent), absent).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Envoyer un template' })).toHaveCount(0);
     await page.getByTestId('inbox-open-scenario').click();
-    await expect(page.getByText('Le scénario s’affiche dans le chat de votre site.')).toBeVisible();
+    await expect(page.getByText('Le scénario s’affiche dans votre Live Chat.')).toBeVisible();
     await page.keyboard.press('Escape');
     await saisie.fill('Bonjour, je regarde');
     await page.getByTestId('bouton-envoyer').click();

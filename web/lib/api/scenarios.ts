@@ -70,6 +70,8 @@ export interface FlowScreenInput {
 }
 export interface FlowSummary {
   id: string;
+  /** Son identifiant chez Meta, d'un formulaire né sans WhatsApp puis ajouté (2026-12-24) : `idChezMeta` le lit, jamais ce champ seul. */
+  metaId?: string;
   name: string;
   status: 'DRAFT' | 'PUBLISHED';
   /** Champs dérivés (kind='field') — pour l'aperçu de la liste. */
@@ -121,6 +123,10 @@ export function duplicateFlow(tenantId: string, flowId: string): Promise<{ id: s
 }
 export function publishFlow(tenantId: string, flowId: string): Promise<{ id: string; status: string }> {
   return request(`/tenants/${tenantId}/flows/${flowId}/publish`, { method: 'POST' });
+}
+/** « Ajouter à WhatsApp » : crée et publie chez Meta un formulaire né sur le site seul (2026-12-24). */
+export function ajouterFormulaireAWhatsapp(tenantId: string, flowId: string): Promise<{ id: string; metaId: string }> {
+  return request(`/tenants/${tenantId}/flows/${encodeURIComponent(flowId)}/whatsapp`, { method: 'POST' });
 }
 /** Supprime un formulaire : un DRAFT est supprimé, un PUBLISHED est déprécié côté Meta (immuable). */
 export function deleteFlow(tenantId: string, flowId: string): Promise<{ id: string; deleted: boolean }> {

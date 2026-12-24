@@ -286,7 +286,7 @@ async function creerIciOuChezMeta(
   deps: Pick<FlowRouteDeps, 'meta' | 'persistance'>, wabaId: string | null, idIci: string | null, local: Omit<FormulaireLocal, 'id'>,
 ): Promise<{ id: string; status: string }> {
   if (!wabaId) {
-    if (idIci === null) throw new Error('formulaire sans compte WhatsApp ni chat du site');
+    if (idIci === null) throw new Error('formulaire sans compte WhatsApp ni Live Chat');
     await deps.persistance.create({ ...local, id: idIci });
     return { id: idIci, status: 'DRAFT' };
   }

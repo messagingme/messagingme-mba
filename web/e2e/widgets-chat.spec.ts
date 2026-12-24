@@ -9,7 +9,7 @@ const LE = '2026-12-24T10:00:00.000Z';
 const ESSAI = 'https://api.exemple.fr/chat/w8k2p/essai';
 const REGLAGE = { nom: 'Boutique X', accueil: 'Que cherchez-vous ?', phrases: ['Un devis'], whatsapp: false, confidentialite: null };
 const WIDGET = {
-  id: '0b0e6f3e-7a55-4c57-9d3b-3a5d5c0f8a11', code: 'w8k2p', nom: 'Accueil du site', phrase: 'Chat du site, réf. 1a2b3c4d', devenir: null, workflowId: null,
+  id: '0b0e6f3e-7a55-4c57-9d3b-3a5d5c0f8a11', code: 'w8k2p', nom: 'Accueil du site', phrase: 'Live Chat, réf. 1a2b3c4d', devenir: null, workflowId: null,
   couleur: '#25d366', position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true, maxParHeure: null, createdAt: LE, updatedAt: LE,
   adresseScript: 'https://api.exemple.fr/widget/w8k2p.js', balise: '<script async></script>', waMeUrl: null, scenarioSupprime: false,
 };
@@ -44,7 +44,7 @@ async function monter(page: Page, o: { chat?: true; widgets?: unknown[] } = {}):
   return envoyes;
 }
 
-test.describe('Widgets : le chat sur le site', () => {
+test.describe('Widgets : le Live Chat', () => {
   test('🔴 un espace où le chat est fermé (ou une API d’avant) : l’écran n’en montre rien, et n’en envoie rien', async ({ page }) => {
     const envoyes = await monter(page);
     await page.getByTestId('widget-nouveau').click();
@@ -83,7 +83,7 @@ test.describe('Widgets : le chat sur le site', () => {
     await expect(page.getByTestId('widget-formulaire')).toHaveCount(0);
     expect(envoyes).toHaveLength(1);
     expect(envoyes[0]).toMatchObject({ nom: 'Accueil', ouvre: 'site', chat: { ...REGLAGE, phrases: ['Un devis'] } });
-    expect((envoyes[0] as { phrase: string }).phrase).toMatch(/^Chat du site, réf\. [0-9a-f]{8}$/);
+    expect((envoyes[0] as { phrase: string }).phrase).toMatch(/^Live Chat, réf\. [0-9a-f]{8}$/);
   });
 
   test('🔴 un formulaire que le chat ne sait pas afficher : l’écran prévient, pour lui seul et pour le chat seul', async ({ page }) => {
@@ -112,7 +112,7 @@ test.describe('Widgets : le chat sur le site', () => {
     await monter(page, { chat: true, widgets: [{ ...WIDGET, chat }, { ...WIDGET, id: 'w2', code: 'eteint', actif: false, chat }] });
     const carte = page.getByTestId('widget-w8k2p');
     await expect(carte.getByTestId('widget-voir-le-chat')).toHaveAttribute('href', ESSAI);
-    await expect(carte).not.toContainText('Chat du site, réf.');
+    await expect(carte).not.toContainText('Live Chat, réf.');
     await expect(carte.getByTestId('widget-sans-numero')).toHaveCount(0);
     await expect(page.getByTestId('widget-eteint').getByTestId('widget-voir-le-chat')).toHaveCount(0);
   });

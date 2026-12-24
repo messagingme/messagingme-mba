@@ -29,15 +29,17 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   `platform.openai.com/plugins` (MCPs, Connect), posé par Julien sur le conteneur `mba-api` SEULEMENT, en clair (il est
   public : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut). Vide, la route n'existe pas (404).
   Le dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
-- **Le chat du site** (`src/chat-site/`, lot 2) : trois réglages, posés par Julien sur le conteneur `mba-api` SEULEMENT (l'API seule
+- **Le Live Chat** (`src/chat-site/`) : trois réglages, posés par Julien sur le conteneur `mba-api` SEULEMENT (l'API seule
   les lit), dans cet ordre :
   1. chez Cloudflare (Turnstile, le widget qui sert déjà l'inscription, « Settings », « Hostname Management »), l'adresse de l'API
-     (`api.messagingme.app`) ajoutée. Rien à faire si `messagingme.app` y est : un domaine couvre ses sous-domaines ;
+     (`api.messagingme.app`) ajoutée. Rien à faire si `messagingme.app` y est : un domaine couvre ses sous-domaines. L'espace d'une
+     agence sert son panneau sur l'API au nom neutre : ce domaine-là s'y ajoute avant de lui ouvrir le Live Chat ;
   2. `TURNSTILE_SITE_KEY`, la clé PUBLIQUE de ce widget (la même que `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dans Vercel). 🔴 Posée avant
      le premier geste, le défi échoue chez chaque visiteur : personne n'écrit. Absente alors qu'un espace est ouvert, le démarrage
      écrit `chat_site_sans_defi` et seuls les plafonds tiennent ;
   3. `CHAT_SITE_ESPACES`, les identifiants des espaces ouverts, séparés par des virgules. Vide : fermé à tous. Un identifiant illisible
-     empêche l'API de démarrer.
+     empêche l'API de démarrer. C'est aussi par là, et par là seulement, qu'un espace SANS numéro WhatsApp a le Live Chat : il s'ajoute
+     au nôtre à la demande, jamais par l'inscription (Julien, 2026-12-24).
   **Refermer** : retirer l'espace de la liste. Sa bulle repasse sur WhatsApp en deux minutes, ses panneaux ouverts disent « indisponible »,
   ses conversations restent dans l'Inbox. **Revenir à une image d'avant** : la même chose pour les bulles ; les messages déjà en file
   attendent (`chat-site-entrant`), le worker d'avant ne les lit pas.

@@ -29,7 +29,7 @@ describe('un formulaire né sans WhatsApp, pour le chat du site (2026-12-24)', (
     const p = await proposer(m.deps, T, CSM, publier(SITE));
     if (!p.ok) throw new Error(p.erreur);
     expect(p.valeur.recapitulatif[0]).toBe(
-      'Le formulaire « Inscription » est publié dès votre clic : il pourra s’afficher dans le chat de votre site, et il ne se modifiera plus (pour le changer, on le duplique).',
+      'Le formulaire « Inscription » est publié dès votre clic : il pourra s’afficher dans votre Live Chat, et il ne se modifiera plus (pour le changer, on le duplique).',
     );
     expect(p.valeur.recapitulatif.join(' ')).not.toContain('Meta');
     const publie = await accepter(m.deps, T, p.valeur.id, ADMIN);

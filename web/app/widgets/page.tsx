@@ -13,7 +13,7 @@ import { WidgetApercu } from '@/components/WidgetApercu';
 import { WidgetFormulaire } from '@/components/WidgetFormulaire';
 import type { Session } from '@/lib/session';
 import { listWorkflows, type WorkflowSummary } from '@/lib/api';
-import { erreurDeChargement, estAnnulation } from '@/lib/http';
+import { ApiError, erreurDeChargement, estAnnulation } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { useOffre } from '@/lib/use-offre';
 import { agenceDuMarchand } from '@/lib/offre';
@@ -55,11 +55,19 @@ function WidgetsInner({ session }: { session: Session }) {
   // serveur tranche de toute façon.
   const vueOffre = useOffre(session.tenantId);
   const personnalisable = !vueOffre || vueOffre.fonctions.has('widget_personnalise');
+  const liveChat = vueOffre?.chatDuSite === true;
 
   const charger = useCallback(async () => {
     setErreur(null);
     try {
-      const [w, s] = await Promise.all([listerWidgets(session.tenantId), listWorkflows(session.tenantId)]);
+      const [w, s] = await Promise.all([
+        listerWidgets(session.tenantId),
+        // Une Free règle son Live Chat (2026-12-24) sans les scénarios, que son offre n'a pas.
+        listWorkflows(session.tenantId).catch((err: unknown) => {
+          if (err instanceof ApiError && err.status === 402) return { workflows: [] };
+          throw err;
+        }),
+      ]);
       // Lecture défensive au bord du réseau : une 200 sans le champ attendu poserait `undefined` dans un état typé
       // tableau, et le premier `.map` démonterait l'écran.
       setWidgets(Array.isArray(w?.widgets) ? w.widgets : []);
@@ -134,12 +142,18 @@ function WidgetsInner({ session }: { session: Session }) {
     <div className="mx-auto max-w-liste space-y-6 px-4 py-8">
       <header>
         <p className={kickerCls}>{t('Votre site', 'Your website')}</p>
-        <TitrePage className="mt-1">{t('Widget WhatsApp', 'WhatsApp widget')}</TitrePage>
+        {/* Le même titre que l'entrée de la barre (`navAvecLiveChat`). Une Free, qui n'a pas d'Inbox, lit aussi cette page. */}
+        <TitrePage className="mt-1">{liveChat ? t('Widgets et Live Chat', 'Widgets and Live Chat') : t('Widget WhatsApp', 'WhatsApp widget')}</TitrePage>
         <IntroPage>
-          {t(
-            'Une bulle WhatsApp sur votre site : le visiteur clique, WhatsApp s’ouvre avec un message déjà écrit, et la conversation arrive dans votre Inbox.',
-            'A WhatsApp bubble on your website: the visitor clicks, WhatsApp opens with a message already typed, and the conversation lands in your Inbox.',
-          )}
+          {liveChat
+            ? t(
+              'Une bulle sur votre site : le visiteur clique et vous écrit, dans le Live Chat ou sur WhatsApp. Ses messages arrivent avec ceux de vos autres canaux.',
+              'A bubble on your website: the visitor clicks and writes to you, in the Live Chat or on WhatsApp. Their messages arrive with those of your other channels.',
+            )
+            : t(
+              'Une bulle WhatsApp sur votre site : le visiteur clique, WhatsApp s’ouvre avec un message déjà écrit, et la conversation arrive dans votre Inbox.',
+              'A WhatsApp bubble on your website: the visitor clicks, WhatsApp opens with a message already typed, and the conversation lands in your Inbox.',
+            )}
         </IntroPage>
       </header>
 
@@ -153,6 +167,7 @@ function WidgetsInner({ session }: { session: Session }) {
           initial={edition.mode === 'creation' ? null : edition.widget}
           scenarios={scenarios}
           personnalisable={personnalisable}
+          repondeur={!vueOffre || vueOffre.fonctions.has('console')}
           agence={agenceDuMarchand(vueOffre)}
           enCours={enCours}
           onAnnuler={() => { setEdition(null); setErreur(null); }}
@@ -244,10 +259,10 @@ function CarteWidget({ widget: w, scenarios, personnalisable, badge, onModifier,
           <h2 className="text-base font-semibold text-ink-900">{w.nom}</h2>
           {site && (
             <p className="mt-0.5 text-sm text-ink-900">
-              {t('Ouvre le chat sur votre site.', 'Opens the chat on your website.')}{' '}
+              {t('Ouvre le Live Chat sur votre site.', 'Opens the Live Chat on your website.')}{' '}
               {w.actif && (
                 <a href={site.essai} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline" data-testid="widget-voir-le-chat">
-                  {t('Voir le chat', 'See the chat')}
+                  {t('Voir le Live Chat', 'See the Live Chat')}
                 </a>
               )}
             </p>
@@ -282,7 +297,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, badge, onModifier,
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-3">
           <div>
             <p className="text-sm font-medium text-ink-900">{t('Le code à coller sur votre site', 'The code to paste on your website')}</p>

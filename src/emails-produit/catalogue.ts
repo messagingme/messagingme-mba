@@ -1685,7 +1685,7 @@ export const CATALOGUE = [
     categorie: 'transfert',
     aide: LIGNES_AIDE.inbox,
     nom: 'Un visiteur du site attend l’équipe',
-    quand: 'Comme « Une conversation attend l’équipe », pour un visiteur qui écrit depuis le chat du site.',
+    quand: 'Comme « Une conversation attend l’équipe », pour un visiteur qui écrit depuis le Live Chat.',
     variables: {
       contact: { description: 'Le nom du visiteur, ou le code court qui le désigne dans la console', forme: 'texte', exemple: '4f1c' },
       lien_conversation: { description: 'La conversation dans l’Inbox ; vide si l’offre ne l’ouvre pas', forme: 'lien', exemple: 'https://console.messagingme.app/inbox?c=exemple&e=exemple' },
@@ -1695,15 +1695,15 @@ export const CATALOGUE = [
         sujet: 'Un visiteur de votre site attend votre équipe : {{contact}}',
         corps: 'Bonjour,\n\nUn visiteur de votre site ({{contact}}) attend une réponse : sa conversation vient d’être confiée à '
           + 'l’équipe de l’espace {{espace}}.\n\nVous pouvez lui répondre à tout moment, depuis Claude ou depuis votre '
-          + 'application : le chat du site n’a pas la limite des 24 heures. Il lira votre réponse dans le chat s’il est encore '
+          + 'application : le Live Chat n’a pas la limite des 24 heures. Il y lira votre réponse s’il est encore '
           + 'sur votre site, sinon à son prochain passage.',
         bouton: { libelle: 'Ouvrir la conversation', lien: '{{lien_conversation}}' },
       },
       en: {
         sujet: 'A visitor of your website is waiting for your team: {{contact}}',
         corps: 'Hello,\n\nA visitor of your website ({{contact}}) is waiting for a reply: their conversation has just been '
-          + 'handed to the {{espace}} workspace team.\n\nYou can reply at any time, from Claude or from your application: the '
-          + 'website chat has no 24-hour limit. They will read your reply in the chat if they are still on your website, or on '
+          + 'handed to the {{espace}} workspace team.\n\nYou can reply at any time, from Claude or from your application: '
+          + 'Live Chat has no 24-hour limit. They will read your reply there if they are still on your website, or on '
           + 'their next visit.',
         bouton: { libelle: 'Open the conversation', lien: '{{lien_conversation}}' },
       },

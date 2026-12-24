@@ -6,7 +6,7 @@ import { MAX_ACCUEIL_CHAT, MAX_NOM_CHAT, MAX_PHRASE_CHAT, MAX_PHRASES_CHAT, type
 import { inputCls } from '@/lib/ui';
 
 /**
- * Le réglage du chat sur le site, dans le formulaire d'un widget dont la bulle l'ouvre. Il dit d'abord ce qui change avec WhatsApp :
+ * Le réglage du Live Chat, dans le formulaire d'un widget dont la bulle l'ouvre. Il dit d'abord ce qui change avec WhatsApp :
  * personne n'est identifié. Rien n'est bloqué pour autant, c'est le client qui sait ce que rendent ses appels.
  */
 export function WidgetChat({ reglage: r, onChange }: { reglage: ReglageDuChat; onChange: (r: ReglageDuChat) => void }) {
@@ -22,7 +22,7 @@ export function WidgetChat({ reglage: r, onChange }: { reglage: ReglageDuChat; o
           'On your website, nobody is identified: what a visitor writes does not prove who they are. A call to your tools that uses the contact’s number is therefore not made.',
         )}
       </p>
-      <Field label={t('Nom affiché en haut du chat', 'Name shown at the top of the chat')}>
+      <Field label={t('Nom affiché en haut du Live Chat', 'Name shown at the top of the Live Chat')}>
         <input
           value={r.nom ?? ''}
           onChange={(e) => maj({ nom: e.target.value })}
@@ -79,7 +79,7 @@ export function WidgetChat({ reglage: r, onChange }: { reglage: ReglageDuChat; o
         {t('Proposer aussi WhatsApp', 'Offer WhatsApp too')}
       </label>
       <p className="mt-1 text-xs text-ink-500">
-        {t('Un lien sous le chat, si un numéro WhatsApp est relié à cet espace.', 'A link below the chat, if a WhatsApp number is linked to this workspace.')}
+        {t('Un lien sous le Live Chat, si un numéro WhatsApp est relié à cet espace.', 'A link below the Live Chat, if a WhatsApp number is linked to this workspace.')}
       </p>
     </div>
   );

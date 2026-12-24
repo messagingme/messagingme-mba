@@ -16,6 +16,7 @@ import {
   type MbaMessageInteractif, type MbaStatus,
 } from '@/lib/api-mba';
 import { listFlows } from '@/lib/api/scenarios';
+import { publiesChezMeta } from '@/lib/partage/formulaire-chez-meta';
 import { slugSkillTitle, slugSkillTitleFrappe } from '@/lib/mba-skills';
 import { NON_ENREGISTRE } from '@/lib/api-csm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -67,7 +68,7 @@ export function MbaMessagesInteractifsPanel({ tenantId, phoneNumberId, status, i
     setFormulaires(null);
     try {
       const r = await listFlows(tenantId);
-      setFormulaires((r.flows ?? []).filter((f) => f.status === 'PUBLISHED').map((f) => ({ id: f.id, nom: f.name })));
+      setFormulaires(publiesChezMeta(r.flows ?? []).map((f) => ({ id: f.id, nom: f.name })));
     } catch {
       setFormulaires('erreur');
     }

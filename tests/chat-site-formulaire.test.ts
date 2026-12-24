@@ -45,7 +45,7 @@ describe('un formulaire que le chat affiche', () => {
     const refus = (f: FlowRow | null) => (formulaireDuSite(f) as { refus?: string }).refus;
     expect(refus(null)).toBe('ce formulaire n’existe pas dans cet espace');
     expect(refus(ligne([{ elements: [champ('Nom', 'text')] }], { status: 'DRAFT' }))).toBe('ce formulaire n’est pas publié');
-    const ailleurs = 'le chat du site n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager';
+    const ailleurs = 'le Live Chat n’affiche pas un formulaire écrit en JSON ou créé dans WhatsApp Manager';
     expect(refus(ligne(null))).toBe(ailleurs);
     expect(refus(ligne(null, { fields: [{ label: 'Ville', key: 'ville', type: 'dropdown', required: false }] }))).toBe(ailleurs);
   });

@@ -6,7 +6,7 @@ import { FlowBuilder } from '@/components/FlowBuilder';
 import { FlowJsonEditeur } from '@/components/FlowJsonEditeur';
 import { FlowScreen, fromFlowElements } from '@/components/FlowScreen';
 import type { Session } from '@/lib/session';
-import { listFlows, publishFlow, duplicateFlow, deleteFlow, refreshFlows, getFlowJson, type FlowSummary } from '@/lib/api';
+import { ajouterFormulaireAWhatsapp, getDemarrage, listFlows, publishFlow, duplicateFlow, deleteFlow, refreshFlows, getFlowJson, type FlowSummary } from '@/lib/api';
 import { messageRafraichissement } from '@/lib/flows-refresh';
 import { useT } from '@/lib/i18n';
 import { Bouton } from '@/components/Bouton';
@@ -17,6 +17,8 @@ import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { idChezMeta } from '@/lib/partage/formulaire-chez-meta';
+import { useOffre } from '@/lib/use-offre';
 
 export default function FlowsPage() {
   return <AppShell active="flows">{(session) => <FlowsInner session={session} />}</AppShell>;
@@ -33,6 +35,19 @@ function FlowsInner({ session }: { session: Session }) {
   const [preview, setPreview] = useState<FlowSummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  /** Le formulaire en route vers WhatsApp : Meta le crée puis le publie, quelques secondes. */
+  const [ajout, setAjout] = useState<string | null>(null);
+  // Un espace que nous avons ouvert avec le seul Live Chat (2026-12-24) : sans numéro, il n'y a rien à relire ni à écrire chez Meta.
+  const chatPermis = useOffre(session.tenantId)?.chatDuSite === true;
+  const [numero, setNumero] = useState(false);
+  useEffect(() => {
+    if (!chatPermis) return;
+    let vivant = true;
+    // Illisible : l'écran d'avant, et le serveur juge.
+    void getDemarrage(session.tenantId).then((e) => { if (vivant) setNumero(e?.numero ?? true); });
+    return () => { vivant = false; };
+  }, [session.tenantId, chatPermis]);
+  const whatsapp = !chatPermis || numero;
   const t = useT();
   const confirmer = useConfirmation();
 
@@ -70,10 +85,26 @@ function FlowsInner({ session }: { session: Session }) {
     }
   }
 
+  async function ajouterAWhatsapp(f: FlowSummary) {
+    setError(null);
+    setNote(null);
+    setAjout(f.id);
+    try {
+      await ajouterFormulaireAWhatsapp(session.tenantId, f.id);
+      await load();
+      setNote(t(`« ${f.name} » s’ouvre maintenant aussi dans WhatsApp : dans vos scénarios, et dans un template.`, `“${f.name}” now opens on WhatsApp too: in your scenarios, and in a template.`));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Ajout à WhatsApp impossible', 'Could not add it to WhatsApp'));
+    } finally {
+      setAjout(null);
+    }
+  }
+
   async function publish(f: FlowSummary) {
     // Le nom est interpolé DANS la phrase traduite : la découper en morceaux concaténés laissait les
     // guillemets français et le « ? » final dans la version anglaise.
-    if (!(await confirmer({ titre: t('Publier le formulaire', 'Publish the form'), message: t(`Publier le formulaire « ${f.name} » ?\nUn formulaire publié ne peut plus être modifié (irréversible côté Meta). Pour changer les champs, il faudra « Dupliquer pour modifier ».`,
+    if (!(await confirmer({ titre: t('Publier le formulaire', 'Publish the form'), message: idChezMeta(f) === null ? t(`Publier le formulaire « ${f.name} » ?\nUn formulaire publié ne peut plus être modifié. Pour changer les champs, il faudra « Dupliquer pour modifier ».`,
+        `Publish the form “${f.name}”?\nA published form can no longer be edited. To change the fields, you will need to “Duplicate to edit”.`) : t(`Publier le formulaire « ${f.name} » ?\nUn formulaire publié ne peut plus être modifié (irréversible côté Meta). Pour changer les champs, il faudra « Dupliquer pour modifier ».`,
         `Publish the form “${f.name}”?\nA published form can no longer be edited (irreversible on the Meta side). To change the fields, you will need to “Duplicate to edit”.`), confirmer: t('Publier', 'Publish') }))) return;
     setError(null);
     const prev = flows;
@@ -122,7 +153,8 @@ function FlowsInner({ session }: { session: Session }) {
 
   async function remove(f: FlowSummary) {
     const msg = f.status === 'PUBLISHED'
-      ? t(`Supprimer le formulaire publié « ${f.name} » ?\nUn formulaire publié ne se supprime pas chez Meta : il est déprécié (retiré de l’usage). S’il est encore rattaché à un template, Meta peut refuser.`,
+      ? idChezMeta(f) === null ? t(`Supprimer le formulaire publié « ${f.name} » ?\nUn scénario qui l’envoie ne pourra plus l’ouvrir.`,
+          `Delete the published form “${f.name}”?\nA scenario that sends it will no longer be able to open it.`) : t(`Supprimer le formulaire publié « ${f.name} » ?\nUn formulaire publié ne se supprime pas chez Meta : il est déprécié (retiré de l’usage). S’il est encore rattaché à un template, Meta peut refuser.`,
           `Delete the published form “${f.name}”?\nA published form cannot be deleted on Meta: it is deprecated (removed from use). If it is still attached to a template, Meta may refuse.`)
       : t(`Supprimer le brouillon « ${f.name} » ?`, `Delete the draft “${f.name}”?`);
     if (!(await confirmer({ titre: t('Supprimer le formulaire', 'Delete the form'), message: msg, confirmer: t('Supprimer', 'Delete') }))) return;
@@ -143,7 +175,7 @@ function FlowsInner({ session }: { session: Session }) {
     <div className="space-y-6">
       <div>
         <TitrePage>{t('Formulaires', 'Forms')}</TitrePage>
-        <IntroPage>{t('Le client remplit le formulaire dans WhatsApp et chaque réponse se range dans sa fiche ; publié, un formulaire s’attache à un template par un bouton « Flow ».', 'The customer fills in the form inside WhatsApp and each answer lands in their record; once published, a form is attached to a template through a “Flow” button.')}</IntroPage>
+        <IntroPage>{chatPermis ? t('Le client remplit le formulaire dans WhatsApp ou dans votre Live Chat, et chaque réponse se range dans sa fiche.', 'The customer fills in the form on WhatsApp or in your Live Chat, and each answer goes to their contact record.') : t('Le client remplit le formulaire dans WhatsApp et chaque réponse se range dans sa fiche ; publié, un formulaire s’attache à un template par un bouton « Flow ».', 'The customer fills in the form inside WhatsApp and each answer lands in their record; once published, a form is attached to a template through a “Flow” button.')}</IntroPage>
       </div>
       {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
       {note && <p data-testid="flows-note-rafraichissement" className="rounded-controle bg-brand-50 px-3 py-2 text-sm text-ink-900">{note}</p>}
@@ -200,23 +232,23 @@ function FlowsInner({ session }: { session: Session }) {
           compteur disparaît avec elle : il n'a de sens qu'en face de la liste. */}
       {!creating && !editing && !enJson && (
         <div data-testid={TESTID_CSM.formulairesListe}>
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between gap-3">
             <span className="text-sm font-semibold text-ink-900">{t('Formulaires', 'Forms')} ({flows.length})</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {/* La liste vient de NOTRE base : un formulaire créé dans WhatsApp Manager, ou publié là-bas,
                   n'arrive ici que par cette réconciliation. */}
-              <Bouton variante="secondaire" enCours={refreshing}
+              {whatsapp && <Bouton variante="secondaire" enCours={refreshing}
                 onClick={() => void refresh()}
                 disabled={refreshing}
                 title={t('Relit les formulaires du compte WhatsApp Manager et met la liste à jour', 'Fetches the forms from the WhatsApp Manager account and updates the list')}
               >
                 {refreshing ? t('Rafraîchissement…', 'Refreshing…') : t('Rafraîchir', 'Refresh')}
-              </Bouton>
+              </Bouton>}
               {/* Le compte-rendu du rafraîchissement parle de la LISTE : le laisser au-dessus du constructeur
                   en ferait un message sans objet. */}
-              <Bouton variante="secondaire" onClick={() => { setNote(null); setEnJson({ mode: 'create', name: '', json: '' }); }}
+              {whatsapp && <Bouton variante="secondaire" onClick={() => { setNote(null); setEnJson({ mode: 'create', name: '', json: '' }); }}
                 title={t('Écrire le Flow JSON de Meta : listes qui changent selon une réponse, conditions, plusieurs chemins', 'Write Meta’s Flow JSON: lists that change with an answer, conditions, several paths')}
-              >{t('Créer en JSON', 'Create in JSON')}</Bouton>
+              >{t('Créer en JSON', 'Create in JSON')}</Bouton>}
               <Bouton onClick={() => { setNote(null); setCreating(true); }}><Icone nom="ajouter" />{t('Créer un formulaire', 'Create a form')}</Bouton>
             </div>
           </div>
@@ -226,7 +258,7 @@ function FlowsInner({ session }: { session: Session }) {
             <p className="px-4 py-10 text-center text-sm text-ink-500">{t("Aucun formulaire pour l’instant.", 'No forms yet.')}</p>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {flows.map((f) => <FlowCard key={f.id} flow={f} onPreview={() => setPreview(f)} onEdit={() => { setNote(null); setEditing(f); }} onPublish={() => publish(f)} onDuplicate={() => duplicate(f)} onDelete={() => remove(f)} onJson={(modifier) => void ouvrirJson(f, modifier)} />)}
+              {flows.map((f) => <FlowCard key={f.id} flow={f} ajoutEnCours={ajout === f.id} onWhatsapp={whatsapp ? () => void ajouterAWhatsapp(f) : null} onPreview={() => setPreview(f)} onEdit={() => { setNote(null); setEditing(f); }} onPublish={() => publish(f)} onDuplicate={() => duplicate(f)} onDelete={() => remove(f)} onJson={(modifier) => void ouvrirJson(f, modifier)} />)}
             </div>
           )}
         </div>
@@ -237,8 +269,11 @@ function FlowsInner({ session }: { session: Session }) {
 }
 
 /** Carte de la galerie : miniature du vrai écran WhatsApp (peek du haut), nom dessous, statut + actions. */
-function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete, onJson }: {
+function FlowCard({ flow: f, ajoutEnCours, onWhatsapp, onPreview, onEdit, onPublish, onDuplicate, onDelete, onJson }: {
   flow: FlowSummary;
+  /** Porte sur WhatsApp un formulaire publié sur le site seul ; `null` sans numéro. */
+  onWhatsapp: (() => void) | null;
+  ajoutEnCours: boolean;
   onPreview: () => void; onEdit: () => void; onPublish: () => void; onDuplicate: () => void; onDelete: () => void;
   /** Ouvre son JSON : `true` pour le modifier (brouillon sans structure ici), `false` pour en créer une copie. */
   onJson: (modifier: boolean) => void;
@@ -246,6 +281,7 @@ function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete
   const t = useT();
   // Miniature = écran 1 seulement (crop) ; pas de resolveLabel -> pas de badge de condition dans la miniature.
   const first = f.screens && f.screens.length > 0 ? f.screens[0] : undefined;
+  const surWhatsapp = idChezMeta(f) !== null;
   return (
     <div data-testid={TESTID_CSM.formulaireCarte(f.id)} className="flex flex-col rounded-carte border border-ink-200 bg-white p-3 transition-colors duration-150 hover:border-brand-300">
       <button onClick={onPreview} title={t("Voir l’aperçu", 'View preview')} className="mb-2 block overflow-hidden rounded-carte border border-ink-100 bg-ink-50">
@@ -261,7 +297,17 @@ function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete
           ? <span className="shrink-0 rounded-full bg-succes-50 px-2 py-0.5 text-xs font-medium text-succes-700">{t('Publié', 'Published')}</span>
           : <span className="shrink-0 rounded-full bg-alerte-50 px-2 py-0.5 text-xs font-medium text-alerte">{t('Brouillon', 'Draft')}</span>}
       </div>
+      {!surWhatsapp && (
+        <span data-testid={`formulaire-site-${f.id}`} className="mt-2 inline-flex items-center gap-1 self-start rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
+          <Icone nom="message" taille="petite" />{t('Live Chat seulement', 'Live Chat only')}
+        </span>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        {!surWhatsapp && f.status === 'PUBLISHED' && onWhatsapp && (
+          <button onClick={onWhatsapp} disabled={ajoutEnCours} data-testid={`formulaire-whatsapp-${f.id}`} className="font-medium text-brand-600 hover:text-brand-700 disabled:opacity-60">
+            {ajoutEnCours ? t('Ajout à WhatsApp…', 'Adding to WhatsApp…') : t('Ajouter à WhatsApp', 'Add to WhatsApp')}
+          </button>
+        )}
         {f.status === 'DRAFT' ? (
           <>
             {first
@@ -272,7 +318,7 @@ function FlowCard({ flow: f, onPreview, onEdit, onPublish, onDuplicate, onDelete
         ) : (
           <button onClick={onDuplicate} className="font-medium text-brand-600 hover:text-brand-700" title={t('Un formulaire publié est immuable : on en crée une copie modifiable', 'A published form is immutable: an editable copy is created')}>{t('Dupliquer', 'Duplicate')}</button>
         )}
-        <button onClick={() => onJson(false)} className="font-medium text-brand-600 hover:text-brand-700" title={t('Voir son Flow JSON et en créer un nouveau formulaire', 'View its Flow JSON and create a new form from it')}>JSON</button>
+        {surWhatsapp && <button onClick={() => onJson(false)} className="font-medium text-brand-600 hover:text-brand-700" title={t('Voir son Flow JSON et en créer un nouveau formulaire', 'View its Flow JSON and create a new form from it')}>JSON</button>}
         <button onClick={onDelete} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</button>
       </div>
     </div>

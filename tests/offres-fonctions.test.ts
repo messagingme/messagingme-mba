@@ -257,18 +257,17 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     expect(await ouvertes(chez(true))).toEqual(free);
   });
 
-  it('🔴 la page des widgets s’ouvre à la Free là où le chat du site est permis, et là seulement : c’est son canal, comme le numéro (2026-12-24)', async () => {
+  it('🔴 la page des widgets s’ouvre à la Free là où le Live Chat est permis, et là seulement : elle n’a pas d’autre écran pour le régler (2026-12-24)', async () => {
     const statuts = async (nom: string, permis: string) => {
       const m = modulesDeRoutes(
         { widgets: { gestion: bouchon(), numero: bouchon(), baseApi: '', chatDuSite: (t: string) => t === permis }, demarrage: bouchon() } as never, usage,
       ).find((x) => x.nom === nom)!;
       return new Set((await appeler(m, source('base'))).map((r) => r.statut === 402));
     };
-    // Et où il en est (« Bien démarrer ») : son Accueil le lui dit, à la place du numéro.
-    for (const nom of ['widgets', 'demarrage']) {
-      expect(await statuts(nom, 't1'), nom).toEqual(new Set([false]));
-      expect(await statuts(nom, 't2'), nom).toEqual(new Set([true]));
-    }
+    expect(await statuts('widgets', 't1')).toEqual(new Set([false]));
+    expect(await statuts('widgets', 't2')).toEqual(new Set([true]));
+    // Rien d'autre ne s'ouvre avec elle.
+    expect(await statuts('demarrage', 't1')).toEqual(new Set([true]));
   });
 
   it('🔴 un Pro passe la console : un module sans fonction propre ne le refuse jamais', async () => {

@@ -3,6 +3,11 @@
 Conception approuvée par Julien le 24 décembre 2026 (« Oui, construis »). Elle prolonge [la conception du chat](2026-12-23-live-chat-site-design.md), dont les
 décisions valent ici. Elle passe devant les trois autres lots : l'équipe en direct, la mise en vente, puis « Continuer sur WhatsApp ».
 
+> **Changé par Julien le 24 décembre au soir, devant les captures de la console.** L'inscription ne parle pas du chat : ni question, ni étape. Un
+> client l'ajoute quand il a déjà WhatsApp, et un espace qui ne veut que lui passe par nous, qui l'ouvrons à la main. Il s'appelle « Live
+> Chat », en français aussi. Ne valent plus : le point 1, et du point 4 « Votre chat » et « Ajouter WhatsApp ». Le reste vaut pour un espace que
+> nous avons ouvert sans numéro.
+
 ## Pourquoi
 
 Julien, le 24 décembre : « il y aura des clients qui n'auront juste pas branché le canal WhatsApp ».

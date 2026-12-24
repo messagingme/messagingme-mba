@@ -139,7 +139,7 @@ const depuisLu = z.coerce.number().int().positive().max(8.64e15);
 
 export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, debit: CompteurDebit): void {
   const connus = new ClesResolues(1000);
-  const avertirBudget = avertissementBorne('chat du site : budget des codes jamais vus épuisé (CODES_INCONNUS_PAR_MINUTE), des codes inconnus sont refusés');
+  const avertirBudget = avertissementBorne('Live Chat : budget des codes jamais vus épuisé (CODES_INCONNUS_PAR_MINUTE), des codes inconnus sont refusés');
   const portes = cacheCourt<Porte | null>(DUREE_MS);
   const pages = cacheCourt<string>(DUREE_MS);
   const ouvrirFichier = creerOuvreurDeFichiers(deps);

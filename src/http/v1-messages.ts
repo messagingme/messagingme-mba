@@ -265,7 +265,7 @@ export function registerV1Messages(app: FastifyInstance, deps: V1MessagesRouteDe
     const destination = await jusquAuFil(req, reply, tenantId, cles, false);
     if (destination === null) return reply;
     if (destination.etat !== 'fil' || !estAdresseDeVisiteur(destination.waId)) {
-      return refuser(reply, 400, 'invalid_recipient', 'cette personne n’écrit pas depuis le chat de votre site : répondez-lui par POST /v1/messages/whatsapp');
+      return refuser(reply, 400, 'invalid_recipient', 'cette personne n’écrit pas depuis votre Live Chat : répondez-lui par POST /v1/messages/whatsapp');
     }
     return envoyerEtRepondre(reply, destination, () => repondreDansLaFenetre(deps.repondre, tenantId, destination.conversationId, text, null, 'api'));
   });

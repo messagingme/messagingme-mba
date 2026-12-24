@@ -26,6 +26,7 @@ import { PanneauExtraireJson } from '@/components/PanneauExtraireJson';
 import { sortiesDuBloc, type EmailRecipientData, type RFNode } from '@/lib/workflow-canevas';
 import { essayerFonctionJs, getTemplateHints, listerMediatheque, listSortiesFormulaire, type EssaiJs, type SortieDeFormulaire, type TemplateParamHint } from '@/lib/api';
 import { ApiError } from '@/lib/http';
+import { idChezMeta } from '@/lib/partage/formulaire-chez-meta';
 import { rangementDuBloc } from '@/lib/partage/rangement-formulaire';
 import { PROFILE_NAME_SAVE_KEY } from '@/lib/flow-mapping';
 import { SourceDeVariable } from '@/components/SourceDeVariable';
@@ -1086,7 +1087,7 @@ export function ConfigPanel({
             {/* Changer de formulaire EFFACE le rangement : ses clés désignaient les éléments de l'ancien. */}
             <select value={(d.flowId as string) ?? ''} onChange={(e) => { const f = flows.find((x) => x.id === e.target.value); onPatch({ flowId: e.target.value, flowName: f?.name ?? '', cta: (f?.cta ?? '') || 'Envoyer', rangement: {} }); }} className={`${cls} bg-white`}>
               <option value="">{t('Choisir…', 'Choose…')}</option>
-              {flows.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+              {flows.map((f) => <option key={f.id} value={f.id}>{idChezMeta(f) === null ? t(`${f.name} (Live Chat seulement)`, `${f.name} (Live Chat only)`) : f.name}</option>)}
             </select>
             {flows.length === 0 && <p className="mt-1 text-xs text-ink-500">{t('Aucun formulaire publié : créez-en un dans Contenu > WhatsApp > Formulaires.', 'No published form: create one in Content > WhatsApp > Forms.')}</p>}
           </div>

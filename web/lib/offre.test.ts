@@ -51,6 +51,13 @@ const BASE = {
   upgradeUrl: 'https://console.test/offre',
 };
 
+describe('le Live Chat (2026-12-24) : la clé qui ouvre sa carte de l’Accueil, son entrée de la barre et les formulaires sans WhatsApp', () => {
+  it('🔴 permis seulement quand l’API dit `true` ; absent, ou autre chose : la console d’avant', () => {
+    expect(lireVueOffre({ ...BASE, chatDuSite: true })).toMatchObject({ chatDuSite: true });
+    for (const autre of [undefined, false, 'true', 1, null]) expect(lireVueOffre({ ...BASE, chatDuSite: autre }), String(autre)).not.toHaveProperty('chatDuSite');
+  });
+});
+
 describe('🔴 l’espace d’un marchand (0367) : aucun prix, aucune offre à vendre, « voyez avec » son agence', () => {
   const PRIX = {
     prixPro: { moisCentimes: 4900, anCentimes: 49000 }, prixSolo: { moisCentimes: 1500, anCentimes: 15000 }, prixSiege: { moisCentimes: 1000, anCentimes: 10000 },
