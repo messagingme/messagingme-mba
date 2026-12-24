@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: 53654a
+source_empreinte: b1a661
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -24,6 +24,8 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
 - Il vous dit d'abord ce que votre formule permet : pour une demande qu'elle n'ouvre pas, la plus petite formule qui
   l'ouvre et son prix, ou « sur devis ». Il ne vous propose ni un besoin ni une option (des rendez-vous, un budget) que
   vous n'avez pas évoqués.
+- Votre demande n'est pas claire, ou sort de l'ordinaire ? Dites-la comme elle vient : il redit ce qu'il a compris, puis
+  vous pose une question ouverte.
 - Il mène une campagne de bout en bout : le message, la suite de ses boutons s'il en a, puis les audiences qu'il vous
   propose, chacune avec son nombre de contacts au plus et affinée par votre boutique ou Klaviyo quand ils sont branchés,
   et le coût estimé (ce que votre ligne de crédit paiera, ou le prix de Meta pour des numéros français). Rien ne part avant votre clic sur « Envoyer à N contacts », qu'il entoure. Une campagne, un segment ou une étiquette
@@ -42,10 +44,10 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
 - HubSpot, Shopify et WooCommerce, une fois branchés : il règle les messages automatiques de votre boutique, les
   automations HubSpot, les champs importés et la synchro, puis entoure ce qu'il a changé. Allumer un message qui part à vos
   clients attend votre accord ; pour une boutique, il vaut aussi votre attestation que ses clients ont accepté vos
-  messages. Brancher ou débrancher un outil reste votre geste ; pour débrancher, il entoure où cliquer.
+  messages. Brancher ou débrancher un outil reste votre geste : il entoure où cliquer.
 - Le reste de votre espace : les actions, les limites et la connaissance d'un agent IA, vos connecteurs et serveurs MCP,
-  les essais de vos webhooks sortants, les groupes de l'équipe, votre chaîne et vos widgets. Ce qui remplace un texte,
-  importe les outils d'un serveur MCP, allume un widget ou le bouton d'un lien de chaîne attend votre accord ; publier sur
+  les événements et les essais de vos webhooks sortants, les groupes de l'équipe, votre chaîne et vos widgets. Ce qui
+  remplace un texte ou les événements d'un webhook, met ce webhook en pause, importe les outils d'un serveur MCP, allume un widget ou le bouton d'un lien de chaîne attend votre accord ; publier sur
   la chaîne et délier le numéro attendent votre clic.
 - Votre abonnement et vos crédits : il change de formule, recharge un crédit, prend l'option Ligne de crédit, ajoute un
   utilisateur, prépare la résiliation. C'est toujours vous qui payez : le bouton « Ouvrir la page de Stripe » s'affiche sous
@@ -69,8 +71,8 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
   la publication emporte autre chose (un e-mail, un appel). Dès votre clic sur un bouton qu'il a préparé, il le sait et
   passe à la suite, sans que vous ayez à le relancer.
 - Il ne supprime rien de lui-même, ne vide aucune valeur sans votre accord, ne connecte aucun compte, ne vous demande ni clé ni mot de passe, et n'écrit à aucun
-  contact sans votre clic. Pour supprimer une campagne, un segment, un agent IA, un groupe ou un widget par exemple, ou
-  arrêter une campagne, il ouvre l'écran et entoure le bouton exact : c'est vous qui cliquez. Pour répondre à un contact ou
+  contact sans votre clic. Pour supprimer (un scénario, un modèle, un contact, une campagne par exemple), donner ou couper
+  un accès, ou arrêter une campagne, il ouvre l'écran et entoure le bouton exact : c'est vous qui cliquez. Pour répondre à un contact ou
   lui envoyer un fichier, il ouvre sa conversation et entoure la barre de réponse ou le trombone.
 
 **4. Les cas particuliers.** Quatre moments où le CSM s'y prend autrement :
@@ -78,8 +80,8 @@ une automation attend votre clic, sur la page qu'il ouvre ; la retouche d'un age
 - Un essai : quand il vous fait cliquer « Essayer » sur un appel d'un connecteur, il lit lui-même le résultat.
 - Le numéro WhatsApp : il ouvre « Connecter WhatsApp » et vous accompagne question par question ; c'est vous qui
   répondez.
-- Ce qui reste votre geste (supprimer, brancher un compte, coller une clé, donner un accès) : il ouvre l'écran et vous
-  dit le geste exact, d'après la fiche d'aide.
+- Ce qui reste votre geste (supprimer, brancher un compte, coller une clé, donner un accès) : il ouvre l'écran et
+  entoure le bouton exact.
 - Ce qu'aucun outil ne fait, ou ce que vous lui demandez : avec votre accord, il écrit à l'équipe Messaging Me, votre
   besoin joint ; le bouton « Prendre rendez-vous avec l'équipe » s'affiche quand l'équipe en propose.
 

@@ -491,6 +491,19 @@ describe('🔴 la méthode commune aux deux CSM (parité des deux CSM, lot 2)', 
     }
   });
 
+  // Essai du 2026-12-24 : « ils répondent pas, faut les relancer, pas ceux qui ont dit non » avait rendu « devis ou paniers ? ».
+  it('🔴 une demande floue s’ouvre par UNE question ouverte, elle ne se range pas de force dans un besoin', () => {
+    for (const [nom, m] of VARIANTES) {
+      const entretien = partie(m, 'Mener l’entretien').replace(/\s+/g, ' ');
+      expect(entretien, nom).toContain('**Une demande floue ne se range pas de force**');
+      expect(entretien, nom).toMatch(/ce que vous avez compris, puis posez UNE question ouverte/);
+    }
+    // La console porte le détail ; la compétence de Claude Code tient sous 20 000 caractères.
+    const console_ = partie(methode('console'), 'Mener l’entretien').replace(/\s+/g, ' ');
+    expect(console_).toContain('Des choix proposés finissent par « autre chose »');
+    expect(console_).toContain('est une règle du projet : notez-la, ne la redemandez pas');
+  });
+
   // Lot 2 bis (décision de Julien du 2026-12-18) : l'étape 3 commandait « deux ou trois niveaux, chacun en entier », et
   // la phrase de l'étape 1 ne départageait pas contre elle (banc du 17 : non tenu dans 6 séances sur 11).
   it('🔴 proposer ce qui répond : le plus petit niveau en entier, une phrase sur ce qui existe au-dessus, le reste sur demande', () => {

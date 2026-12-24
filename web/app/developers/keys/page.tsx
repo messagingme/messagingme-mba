@@ -222,7 +222,7 @@ function KeysInner({ session }: { session: Session }) {
                   </td>
                   <td className="px-5 py-2.5 text-right">
                     {!k.revokedAt && (
-                      <button onClick={() => { void revoke(k); }} className="text-xs text-danger-600 hover:underline">
+                      <button onClick={() => { void revoke(k); }} data-testid={TESTID_CSM.cleApiRevoquer(k.id)} className="text-xs text-danger-600 hover:underline">
                         {t('Révoquer', 'Revoke')}
                       </button>
                     )}
@@ -380,7 +380,7 @@ function ApplicationsAutorisees({ tenantId, apresRevocation }: { tenantId: strin
                 <td className="px-5 py-2.5 text-ink-500">{fmt(a.creeLe)}</td>
                 <td className="px-5 py-2.5 text-ink-500">{a.dernierUsageLe ? fmt(a.dernierUsageLe) : t('jamais', 'never')}</td>
                 <td className="px-5 py-2.5 text-right">
-                  <button onClick={() => { void revoke(a); }} className="text-xs text-danger-600 hover:underline" data-testid={`revoquer-${a.id}`}>
+                  <button onClick={() => { void revoke(a); }} className="text-xs text-danger-600 hover:underline" data-testid={TESTID_CSM.applicationRevoquer(a.id)}>
                     {t('Révoquer', 'Revoke')}
                   </button>
                 </td>

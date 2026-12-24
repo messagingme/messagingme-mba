@@ -45,7 +45,7 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 // Le pied de liste est PARTAGÉ avec l'audience d'une campagne (`web/components/Pagination.tsx`) : une seule
 // pagination dans la console, donc une seule échelle de tailles.
 import { Pagination, type TaillePage } from '@/components/Pagination';
-import { estIdCsm, TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CONTACTS_COCHES_MAX, estIdCsm, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 export default function ContactsPage() {
   // Suspense : useSearchParams (`?segment=` d'un segment que le CSM montre, `?contact=` d'une fiche qu'il a écrite) exige une
@@ -193,6 +193,28 @@ function ContactsInner({ session }: { session: Session }) {
   const filtersKey = useMemo(() => JSON.stringify(filters), [filters]);
   useEffect(() => { setSelection(selectionVide()); setPage(0); }, [filtersKey]);
 
+  /**
+   * 🔴 LES CONTACTS QUE L'ADRESSE COCHE (`?selection=`, 2026-12-24) : le CSM les montre à supprimer, cochés et NOMMÉS dans la
+   * barre d'action, car ils peuvent être sur une autre page de la liste. Lus un par un dans CET espace : un contact inconnu ou
+   * déjà supprimé n'est pas coché. Rien ne se supprime d'ici : « Action », « Supprimer » et le mot à taper restent à la personne.
+   */
+  const selectionDeLAdresse = params.get('selection');
+  const selectionLue = useRef<string | null>(null);
+  const [cochesDuCsm, setCochesDuCsm] = useState<Contact[]>([]);
+  useEffect(() => {
+    if (selectionDeLAdresse === null) { selectionLue.current = null; return; }
+    if (selectionLue.current === selectionDeLAdresse) return;
+    const demande = selectionDeLAdresse;
+    selectionLue.current = demande;
+    const ids = [...new Set(demande.split(','))].filter(estIdCsm).slice(0, CONTACTS_COCHES_MAX);
+    void Promise.all(ids.map((id) => getContact(session.tenantId, id).then((r) => (r?.contact?.id === id ? r.contact : null), () => null))).then((lus) => {
+      const trouves = lus.filter((c): c is Contact => c !== null);
+      if (selectionLue.current !== demande || trouves.length === 0) return;
+      setCochesDuCsm(trouves);
+      setSelection({ ...selectionVide(), selected: new Set(trouves.map((c) => c.id)) });
+    });
+  }, [selectionDeLAdresse, session.tenantId]);
+
   // Définitions user fields + tags existants (fiche + filtres + actions) : chargés une fois.
   useEffect(() => {
     listUserFields(session.tenantId).then(({ fields }) => setUserFields(fields)).catch(() => setUserFields([]));
@@ -218,7 +240,15 @@ function ContactsInner({ session }: { session: Session }) {
   function toggleRow(id: string) { setSelection((current) => basculerContact(current, id)); }
   function toggleHeader() { setSelection((current) => basculerLignesAffichees(current, loadedIds)); }
   function selectAllMatching() { setSelection(selectionTout()); }
-  function clearSelection() { setSelection(selectionVide()); }
+  function clearSelection() {
+    setSelection(selectionVide());
+    // L'adresse qui cochait part avec la sélection : un rechargement ne recoche rien, et le même lien du CSM recoche.
+    if (selectionDeLAdresse === null) return;
+    const reste = new URLSearchParams(params.toString());
+    reste.delete('selection');
+    const suite = reste.toString();
+    router.replace(`${window.location.pathname}${suite === '' ? '' : `?${suite}`}`, { scroll: false });
+  }
 
   // Cible d'action : par ids cochés, OU par filtres + exclusions (jamais un payload massif d'UUID).
   const currentTarget = () => cibleContacts(selection, filters);
@@ -341,6 +371,14 @@ function ContactsInner({ session }: { session: Session }) {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-carte border border-brand-200 bg-brand-50/50 px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-3 text-sm text-ink-900">
             <span className="font-medium">{t(`${selectedCount} sélectionné(s)`, `${selectedCount} selected`)}</span>
+            {!selection.toutFiltre && cochesDuCsm.some((c) => selection.selected.has(c.id)) && (
+              <span className="min-w-0 break-words text-ink-500" data-testid="contacts-coches-noms">
+                {cochesDuCsm.filter((c) => selection.selected.has(c.id)).map((c) => (c.visiteurId ? nomDeLaFiche(c, t) : c.profileName ?? c.phoneE164 ?? c.bsuid ?? c.id)).join(', ')}
+                {/* Cochés en plus à la main : comptés, jamais tus. */}
+                {selectedCount > cochesDuCsm.filter((c) => selection.selected.has(c.id)).length
+                  && ` + ${selectedCount - cochesDuCsm.filter((c) => selection.selected.has(c.id)).length}`}
+              </span>
+            )}
             {!selection.toutFiltre && moreThanLoaded && allLoadedChecked && (
               <button onClick={selectAllMatching} className="text-brand-600 hover:underline" data-testid="contacts-select-all-matching">
                 {active
@@ -353,7 +391,7 @@ function ContactsInner({ session }: { session: Session }) {
           <div className="relative">
             <Bouton
               onClick={() => setMenuOpen((o) => !o)}
-              data-testid="contacts-action"
+              data-testid={TESTID_CSM.contactsAction}
             >
               {t('Action', 'Action')}<Icone nom="deplier" taille="petite" />
             </Bouton>

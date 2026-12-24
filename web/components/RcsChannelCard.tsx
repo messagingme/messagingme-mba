@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getRcsChannel, activateRcsChannel, deactivateRcsChannel, type RcsChannelInfo, type RcsChannelState } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { inputCls } from '@/lib/ui';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { Bouton } from '@/components/Bouton';
 import { Icone } from '@/components/Icone';
 import { Nd } from '@/components/Nd';
@@ -192,7 +193,7 @@ export function RcsChannelCard({ rcs, isAdmin }: { rcs: CanalRcs; isAdmin: boole
           {!actif && !ouvert && (
             <Bouton
               onClick={() => rcs.ouvrirActivation()}
-              data-testid="rcs-channel-activate"
+              data-testid={TESTID_CSM.rcsActiver}
             >
               {t('Activer le RCS', 'Enable RCS')}
             </Bouton>

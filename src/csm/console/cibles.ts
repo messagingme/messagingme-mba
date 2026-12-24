@@ -1,7 +1,7 @@
 import {
-  CHEMIN_CSM, cleDEtiquette, cleDObjetASupprimer, cleDOutilDAgent, cleDeSuppression, estCleSure, estIdCsm, GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM,
-  TESTID_DES_REPERES, type CibleConsole, type CreationDeLaPersonne, type FonctionHubspotCsm, type GenreAgentMeta, type GenreASupprimer, type OngletAgentCsm,
-  type OngletAgentMeta, type TypeObjetCsm,
+  CHEMIN_CSM, cleDEtiquette, cleDObjetASupprimer, cleDOutilDAgent, cleDeReglageReserve, cleDeSuppression, CONTACTS_COCHES_MAX, estCleSure, estIdCsm,
+  GENRES_AGENT_META, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, type CibleConsole, type CreationDeLaPersonne, type FonctionHubspotCsm,
+  type GenreAgentMeta, type GenreASupprimer, type GenreReserve, type OngletAgentCsm, type OngletAgentMeta, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
 
@@ -523,6 +523,8 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   update_mcp_tool: (args) => ligne(CHEMIN_CSM.connecteursMcp, TESTID_CSM.outilMcp, uuid(minuscules(args.tool_id))),
   // Un essai ou un rejeu se lit dans le journal de son adresse, que la page ouvre ; un seul envoi, par l'adresse qu'il rend.
   send_test_event: (args) => adresseSortante(uuid(minuscules(args.adresse_id))),
+  // Ses événements, sa pause ou sa description se lisent sur sa ligne, son journal fermé ; son secret reste à la personne.
+  update_webhook_endpoint: (args) => ligne(CHEMIN_CSM.adressesSortantes, TESTID_CSM.adresseSortante, uuid(minuscules(args.adresse_id))),
   replay_failed_deliveries: (args) => adresseSortante(uuid(minuscules(args.endpoint_id))),
   replay_webhook_delivery: (_args, v) => adresseSortante(uuid(lu(v, 'endpoint_id'))),
   create_group: (_args, v) => ligne(CHEMIN_CSM.equipe, TESTID_CSM.groupe, uuid(lu(v, 'id'))),
@@ -614,16 +616,18 @@ export interface BoutonDExclusion {
   ecran: string;
   /** L'objet que l'appel désigne (un uuid, ou la clé d'une étiquette), ou `null` s'il ne s'y lit pas. */
   cle: (args: Record<string, unknown>) => string | null;
+  /** Le mot du bouton quand il dépend de l'appel (« Révoquer » ou « Réactiver » un membre) ; absent, `libelle`. */
+  libelleSelon?: (args: Record<string, unknown>) => string;
   /** L'outil qui donne l'identifiant de l'objet quand l'appel ne le porte pas. */
   lecture: string;
   /** Ce que le geste emporte, ou quand le bouton se montre : ce que le CSM dit avec lui. */
   note: string;
   /**
-   * Un outil PERMIS dont un seul geste est sans retour (l'arrêt de `control_campaign`) : l'argument et la valeur qui le
-   * désignent. Ce geste seul est une exclusion, le reste de l'outil passe ; absent, l'outil entier en est une
-   * (`jamaisDansLaConsole`).
+   * Un outil PERMIS dont un seul geste ne l'est pas (l'arrêt de `control_campaign`, le secret neuf de
+   * `update_webhook_endpoint`) : l'argument et la valeur qui le désignent. Ce geste seul est une exclusion, le reste de
+   * l'outil passe ; absent, l'outil entier en est une (`jamaisDansLaConsole`).
    */
-  seulement?: { argument: string; valeur: string };
+  seulement?: { argument: string; valeur: string | boolean };
   /** Pourquoi ce geste n'est jamais fait par le CSM, quand ce n'est pas la raison commune des exclusions. */
   raison?: string;
 }
@@ -643,13 +647,47 @@ const suppressionDeLAgentMeta = (
 });
 
 /** La suppression d'un objet de l'espace (lot 11) : son bouton, sur sa ligne, par son genre et son identifiant. */
-const suppression = (genre: GenreASupprimer, argument: string, ecran: string, lecture: string, note: string): BoutonDExclusion => ({
-  libelle: 'Supprimer', objet: 'objet_supprimer', ecran, lecture, note,
+const suppression = (
+  genre: GenreASupprimer, argument: string, ecran: string, lecture: string, note: string, libelle = 'Supprimer',
+): BoutonDExclusion => ({
+  libelle, objet: 'objet_supprimer', ecran, lecture, note,
   cle: (args) => {
     const id = uuid(minuscules(args[argument]));
     return id === null ? null : cleDObjetASupprimer(genre, id);
   },
 });
+
+/** Celle d'un objet que nomme une clé, pas un uuid (le nom d'un modèle, la clé d'un champ, le code d'un fichier, un formulaire de Meta). */
+const suppressionParCle = (genre: GenreASupprimer, argument: string, ecran: string, lecture: string, note: string): BoutonDExclusion => ({
+  libelle: 'Supprimer', objet: 'objet_supprimer', ecran, lecture, note,
+  cle: (args) => {
+    const c = cle(args[argument]);
+    return c === null ? null : cle(cleDObjetASupprimer(genre, c));
+  },
+});
+
+/** Un réglage que la personne fait elle-même (un accès, un secret) : son bouton ou son champ, par son genre et son objet. */
+const reserve = (genre: GenreReserve, argument: string, ecran: string, lecture: string, libelle: string, note: string): BoutonDExclusion => ({
+  libelle, objet: 'reglage_reserve', ecran, lecture, note,
+  cle: (args) => {
+    const id = uuid(minuscules(args[argument]));
+    return id === null ? null : cleDeReglageReserve(genre, id);
+  },
+});
+
+/** Des contacts à supprimer (`contact_ids`) : cochés d'avance dans la liste ; une étiquette, un accord ou plus de cinq se cochent à la main. */
+const contactsASupprimer: BoutonDExclusion = {
+  libelle: 'Action', objet: 'objet_supprimer', ecran: CHEMIN_CSM.contacts, lecture: 'find_contacts',
+  cle: (args) => {
+    // `oldest` n'en vise qu'une partie : les cocher tous montrerait plus que la demande.
+    if (args.oldest !== undefined) return null;
+    const ids = Array.isArray(args.contact_ids) ? args.contact_ids.map(minuscules) : [];
+    return ids.length > 0 && ids.length <= CONTACTS_COCHES_MAX && ids.every(estIdCsm) ? cleDObjetASupprimer('contacts', ids.join('_')) : null;
+  },
+  note: 'jusqu’à cinq contacts désignés par `contact_ids`, la console les coche d’avance et les nomme au-dessus de la liste ; pour'
+    + ' davantage, la personne les filtre (une étiquette, par exemple) et coche la case en tête de liste ; puis « Action »,'
+    + ' « Supprimer », et le mot à taper ; leurs conversations et leurs messages partent avec eux, sans retour',
+};
 
 /** Débrancher un outil (lot 10) : son bouton, à une place fixe. L'appel ne porte aucun argument, la clé est l'outil lui-même. */
 const debranchement = (outil: string, libelle: string, lecture: string, note: string): BoutonDExclusion => ({
@@ -677,6 +715,98 @@ const TYPES_DU_TROMBONE: ReadonlySet<unknown> = new Set(['image', 'video', 'docu
  * le bon endroit, surtout pour un geste demandé »). Les exclusions des familles cartographiées y entrent avec leur lot.
  */
 export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> = {
+  // Les gestes dont le bouton manquait (2026-12-24) : le CSM ouvrait l'écran, sans savoir le nommer.
+  delete_scenario: suppression('scenario', 'scenario', CHEMIN_CSM.scenarios, 'list_scenarios',
+    'dans le menu ⋯ de sa ligne, que la console ouvre ; refusé tant qu’une automation (Shopify comprise), une campagne programmée,'
+      + ' une publicité, un widget, un lien de chaîne, le répondeur de l’espace ou un « Aller à » s’en sert, et l’écran dit lequel ; sans retour'),
+  delete_automation: suppression('automation', 'automation_id', CHEMIN_CSM.automations, 'list_automations',
+    'ses événements ne lancent plus rien, son scénario reste ; pour l’arrêter seulement, vous pouvez l’éteindre vous-même (update_automation)'),
+  delete_incoming_webhook: suppression('webhook', 'webhook_id', CHEMIN_CSM.webhooks, 'list_incoming_webhooks',
+    'son adresse cesse de répondre, et l’outil qui l’appelle encore reçoit une erreur ; les contacts qu’il a créés restent ; sans retour'),
+  erase_incoming_webhook_payload: suppression('contenu', 'webhook_id', CHEMIN_CSM.webhooks, 'list_incoming_webhooks',
+    'sous « Ce que votre outil a envoyé », dans le détail du webhook ; le lien n’existe que si un contenu a été reçu, et le prochain'
+      + ' appel en garde un neuf', 'oublier ce contenu'),
+  delete_whatsapp_form: suppressionParCle('formulaire', 'form_id', CHEMIN_CSM.formulaires, 'list_whatsapp_forms',
+    'un brouillon disparaît ; un formulaire publié est retiré chez Meta pour de bon'),
+  delete_email_template: suppression('email', 'template_id', CHEMIN_CSM.modelesEmail, 'list_email_templates',
+    'un scénario qui l’envoie s’arrêterait sur ce bloc sans envoyer'),
+  delete_rcs_message: suppression('rcs', 'id', CHEMIN_CSM.messagesRcs, 'list_rcs_messages', 'les scénarios gardent leur propre copie'),
+  delete_scenario_report: suppression('tableau', 'report', CHEMIN_CSM.tableaux, 'list_scenario_reports',
+    'dès le clic, sans confirmation : dites-le ; le tableau part pour toute l’équipe, le scénario et ses chiffres restent'),
+  delete_ad_draft: suppression('pub', 'draft_id', CHEMIN_CSM.publicites, 'list_ad_drafts', 
+    'dès le clic, sans confirmation : dites-le ; le brouillon et son visuel partent ; rien n’existait chez Meta'),
+  delete_template: suppressionParCle('modele', 'name', CHEMIN_CSM.modeles, 'list_templates',
+    'le modèle part chez Meta dans toutes ses langues, sans retour ; refusé tant qu’une campagne active s’en sert, mais pas pour'
+      + ' un scénario publié ni une automation Shopify, qui échoueraient ensuite sans prévenir : vérifiez-le d’abord ; approuvé, son'
+      + ' nom ne peut pas resservir pendant 30 jours'),
+  delete_field: suppressionParCle('champ', 'key', CHEMIN_CSM.champs, 'list_fields',
+    'le champ quitte les écrans et les listes de variables ; les valeurs déjà écrites sur les fiches sont gardées, cachées'),
+  delete_media: suppressionParCle('media', 'code', CHEMIN_CSM.medias, 'list_media',
+    'refusé tant qu’un scénario, un message RCS ou une campagne s’en sert, et l’écran dit lequel'),
+  erase_conversation_messages: suppression('conversation', 'conversation_id', CHEMIN_CSM.inbox, 'list_conversations',
+    'en haut de la conversation (au téléphone, dans son menu), réservé aux administrateurs ; tous ses messages partent sans retour, et la fenêtre de 24 heures se'
+      + ' ferme jusqu’au prochain message du contact', 'Effacer le contenu'),
+  delete_knowledge: {
+    libelle: 'Supprimer cette fiche', objet: 'objet_supprimer', ecran: CHEMIN_CSM.agents, lecture: 'list_knowledge',
+    cle: (args) => {
+      const [a, f] = [uuid(minuscules(args.agent_id)), uuid(minuscules(Array.isArray(args.ids) ? args.ids[0] : undefined))];
+      return a === null || f === null ? null : cleDObjetASupprimer('connaissance', cleDOutilDAgent(a, f));
+    },
+    note: 'une croix, à droite du titre de la fiche que la console déplie, qui supprime dès le clic, sans confirmation : dites-le ; pour plusieurs fiches (la première est dépliée), leurs'
+      + ' cases à cocher, puis le bouton rouge « Supprimer les fiches cochées », avec leur nombre ; l’agent ne s’en sert plus aussitôt',
+  },
+  delete_contacts: contactsASupprimer,
+  prepare_contacts_deletion: contactsASupprimer,
+  revoke_api_key: suppression('cle', 'key_id', CHEMIN_CSM.clesApi, 'list_api_keys',
+    'l’application qui s’en sert ne peut plus appeler l’API, tout de suite et sans retour', 'Révoquer'),
+  revoke_authorized_app: suppression('application', 'authorization_id', CHEMIN_CSM.clesApi, 'list_authorized_apps',
+    'dans « Applications autorisées » ; ses clés et ses webhooks s’arrêtent avec elle', 'Révoquer'),
+  // L'équipe : un accès est à la personne, jamais au CSM.
+  remove_member: suppression('membre', 'member_id', CHEMIN_CSM.equipe, 'list_members',
+    'sans retour, il faudrait l’inviter de nouveau ; jamais son propre compte ; « Révoquer », à côté, coupe l’accès sans rien supprimer'),
+  rename_member: reserve('nom', 'member_id', CHEMIN_CSM.equipe, 'list_members', 'prénom', 'un champ, sur la ligne du membre : il s’enregistre en le quittant'),
+  set_member_role: reserve('role', 'member_id', CHEMIN_CSM.equipe, 'list_members', 'Rôle',
+    'un menu, sur la ligne du membre (« Admin », « Manager », « Agent ») ; les rôles se règlent à partir de l’offre Business, avant'
+      + ' elle chacun est administrateur ; jamais son propre rôle'),
+  set_member_disabled: {
+    ...reserve('acces', 'member_id', CHEMIN_CSM.equipe, 'list_members', 'Révoquer', 'la personne ne peut plus se connecter, rien n’est supprimé ; « Réactiver » lui rend l’accès'),
+    libelleSelon: (args) => (args.disabled === false ? 'Réactiver' : 'Révoquer'),
+  },
+  set_incoming_webhook_secret: {
+    libelle: 'Générer un secret', objet: 'reglage_reserve', ecran: CHEMIN_CSM.webhooks, lecture: 'list_incoming_webhooks',
+    cle: (args) => {
+      const id = uuid(minuscules(args.webhook_id));
+      return id === null ? null : cleDeReglageReserve(args.secret === false ? 'retrait' : 'secret', id);
+    },
+    libelleSelon: (args) => (args.secret === false ? 'Retirer le secret' : 'Générer un secret'),
+    note: '« Régénérer le secret » quand il en existe déjà un ; il ne s’affiche qu’une fois, sur cet écran, à coller dans l’outil'
+      + ' qui appelle, en-tête X-Webhook-Secret, jamais dans cette conversation',
+  },
+  update_webhook_endpoint: {
+    ...reserve('signature', 'adresse_id', CHEMIN_CSM.adressesSortantes, 'list_webhook_endpoints', 'Renouveler le secret',
+      'le secret neuf ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation ; l’ancien signe encore 24 heures'),
+    seulement: { argument: 'rotate_secret', valeur: true },
+    raison: 'avec `rotate_secret: true`, rend un secret : jamais par la main du CSM (ses événements, sa description, sa pause et sa'
+      + ' reprise restent les vôtres)',
+  },
+  update_email_account: reserve('boite', 'account_id', CHEMIN_CSM.boitesEmail, 'list_email_accounts', 'Modifier',
+    'son nom, l’adresse d’envoi, le serveur et le mot de passe se changent là, jamais dans cette conversation'),
+  // Brancher un outil : la fenêtre du tiers, ou une clé, que la personne saisit elle-même.
+  connect_shopify: creation('shopify', 'Brancher la boutique', 'get_shopify_state',
+    'l’adresse de la boutique, l’identifiant et le secret de son app, puis l’attestation à cocher ; la carte donne le pas à pas'),
+  connect_woocommerce: creation('woocommerce', 'Brancher la boutique', 'get_woocommerce_state',
+    'l’adresse de la boutique, au-dessus du bouton ; son WordPress s’ouvre, elle s’y connecte en administrateur et clique « Approuver »'),
+  connect_klaviyo: creation('klaviyo', 'Brancher Klaviyo', 'get_klaviyo_state',
+    'une clé privée créée dans Klaviyo, collée là, et l’attestation à cocher ; la carte lie le guide ; « Remplacer la clé » si'
+      + ' Klaviyo a refusé la précédente ; un compte déjà branché ne montre plus ce bouton'),
+  connect_hubspot: creation('hubspot', 'Connecter HubSpot', 'get_hubspot_state',
+    'la fenêtre de HubSpot s’ouvre, un administrateur du portail y accepte les accès ; un portail déjà relié ne montre plus ce bouton'),
+  connect_rcs_channel: creation('rcs', 'Activer le RCS', 'get_rcs_channel',
+    'sur la carte « Canal RCS » de l’Accueil, puis la clé du canal, donnée par le fournisseur RCS ; un canal actif ne montre plus ce bouton'),
+  connect_channel: creation('chaine', 'Saisissez ses identifiants', 'get_channel_state',
+    'l’organisation, la chaîne, la clé d’API et le secret ; « Changer les identifiants » si la chaîne est déjà connectée'),
+  disconnect_rcs_channel: debranchement('rcs', 'Couper', 'get_rcs_channel',
+    'l’interrupteur du canal RCS, sur l’Accueil, puis « Couper » dans la fenêtre qui s’ouvre ; sa clé s’oublie, et plus aucun message RCS ne part'),
   delete_campaign: {
     libelle: 'Supprimer', objet: 'campagne_supprimer', ecran: CHEMIN_CSM.campagnes, cle: (args) => uuid(args.campaign_id),
     lecture: 'list_campaigns',
@@ -751,8 +881,7 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
     'l’interrupteur de la synchro, sur l’Accueil, ouvre la fenêtre qui porte ce bouton (synchro en pause ou espace sans numéro,'
       + ' le bouton est sur la carte) ; tous les numéros de l’espace cessent de se synchroniser. Pour une pause seulement, vous'
       + ' pouvez la mettre vous-même (set_hubspot_sync)'),
-  // L'agent IA, les connecteurs, les webhooks sortants, l'équipe, le widget, le numéro et la chaîne (lot 11). ⚠️
-  // `delete_knowledge` n'y est pas : son « Supprimer » n'existe qu'une fois la fiche ouverte.
+  // L'agent IA, les connecteurs, les webhooks sortants, l'équipe, le widget, le numéro et la chaîne (lot 11).
   delete_agent: suppression('agent', 'agent_id', CHEMIN_CSM.agents, 'list_agents',
     'ses conversations, ses outils et sa connaissance partent avec lui, sans retour, et les blocs de scénario qui s’en servent'
       + ' ne répondent plus ; pour l’arrêter seulement, vous pouvez le désactiver vous-même (activate_agent)'),
@@ -786,6 +915,15 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
 };
 
 /**
+ * Les exclusions sans bouton à entourer, chacune avec sa raison. 🔴 Toute autre exclusion en a un (`tests/csm-cibles.test.ts`) :
+ * trente-quatre en manquaient sans que rien ne le dise (2026-12-24).
+ */
+export const EXCLUSIONS_SANS_BOUTON: Readonly<Record<string, string>> = {
+  start_whatsapp_connection: 'le numéro se branche sur la page « Connecter WhatsApp », que le CSM ouvre et mène question par question (objet `tunnel`)',
+  watch_whatsapp_connection: 'l’attente de ce même branchement : la page transmet elle-même chaque étape au CSM',
+};
+
+/**
  * Un appel d'un outil permis que ses ARGUMENTS rendent sans retour (`seulement` de `BOUTONS_DES_EXCLUSIONS` : l'arrêt
  * d'une campagne) : refusé comme une exclusion, jamais appelé, en console comme en suivi.
  */
@@ -802,15 +940,16 @@ export interface BoutonMontre {
 }
 
 /**
- * Le bouton de cette exclusion pour cet appel, ou `null` : une exclusion dont le bouton n'est pas encore cartographié, ou
+ * Le bouton de cette exclusion pour cet appel, ou `null` : une exclusion sans bouton (`EXCLUSIONS_SANS_BOUTON`), ou
  * l'appel d'un outil permis que ses arguments ne rendent pas sans retour (une pause n'a pas de bouton d'exclusion).
  */
 export function boutonDeLExclusion(outil: string, args: Record<string, unknown>): BoutonMontre | null {
   // `send_message` sans fichier (un texte, des boutons) se fait dans la barre de réponse : le trombone serait le mauvais endroit.
   if (outil === 'send_message' && !TYPES_DU_TROMBONE.has(lu(args, 'message', 'type'))) return boutonDeLExclusion('reply_in_open_window', args);
-  const bouton = Object.hasOwn(BOUTONS_DES_EXCLUSIONS, outil) ? BOUTONS_DES_EXCLUSIONS[outil] : undefined;
-  if (bouton === undefined) return null;
-  if (bouton.seulement !== undefined && !exclusionParSesArguments(outil, args)) return null;
+  const base = Object.hasOwn(BOUTONS_DES_EXCLUSIONS, outil) ? BOUTONS_DES_EXCLUSIONS[outil] : undefined;
+  if (base === undefined) return null;
+  if (base.seulement !== undefined && !exclusionParSesArguments(outil, args)) return null;
+  const bouton = base.libelleSelon === undefined ? base : { ...base, libelle: base.libelleSelon(args) };
   const c = bouton.cle(args);
   return c === null
     ? { cible: page(bouton.ecran), lien: null, bouton }

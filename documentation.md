@@ -9210,20 +9210,26 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   `aSonEcran` ; `suivi`, rien hors de sa liste et du bouton du oui). 🔴 **Une exclusion n'est jamais appelée** : un
   outil entier (`jamaisDansLaConsole`), ou le geste sans retour d'un outil permis que ses arguments désignent
   (`seulement` de `BOUTONS_DES_EXCLUSIONS` : l'arrêt définitif d'une campagne au fil de l'eau, `control_campaign` avec
-  `action: 'stop'`, que la console fait confirmer ; sa pause, sa déprogrammation et sa reprise restent permises). Dans
-  la console, son refus ouvre l'écran où la personne la fait et entoure EXACTEMENT son bouton quand il est cartographié
-  (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts` : l'entrée du fil porte `emmener` et `montrer`, comme une
+  `action: 'stop'`, que la console fait confirmer, sa pause, sa déprogrammation et sa reprise restant permises ; le secret
+  neuf d'un webhook sortant, `update_webhook_endpoint` avec `rotate_secret: true`, ses événements, sa pause et son nom restant
+  permis). Dans
+  la console, son refus ouvre l'écran où la personne la fait et entoure EXACTEMENT son bouton. 🔴 Chaque exclusion en a un, ou
+  dit pourquoi elle n'en a pas (`EXCLUSIONS_SANS_BOUTON`, le branchement du numéro, mené sur sa page) : un outil exclu ajouté au
+  catalogue sans l'un ni l'autre rend `tests/csm-cibles.test.ts` rouge (`BOUTONS_DES_EXCLUSIONS`, `src/csm/console/cibles.ts` : l'entrée du fil porte `emmener` et `montrer`, comme une
   action), et donne au CSM le lien du geste à écrire tel quel (les objets `campagne_supprimer`, `campagne_arreter`,
   `segment_supprimer`, `etiquette_supprimer`, `hubspot_automation_supprimer`, `integration_debrancher`, dont la clé est
   l'outil lui-même (ou `numero`, `chaine`), `agent_meta_supprimer` pour les six suppressions de l'agent de Meta, sa clé
-  portant le genre et l'identifiant de Meta, et `objet_supprimer` pour celles d'un agent IA, de ses actions, des connecteurs,
-  des serveurs MCP, des webhooks sortants, des groupes, des boîtes d'envoi et des widgets, `<genre>_<uuid>`, et `creation` pour
-  l'encadré où la personne crée elle-même un webhook sortant, une clé d'API, un membre ou un serveur MCP ; et, pour écrire à
+  portant le genre et l'identifiant de Meta, `objet_supprimer` pour toute autre suppression, révocation ou effacement
+  (`<genre>_<identifiant>`, les genres de `SUPPRIMER`), `reglage_reserve` pour un réglage qui touche à un accès ou à un secret
+  (`RESERVES`), et `creation` pour l'encadré où la personne crée ou branche elle-même (`CREER`) ; un bouton qui n'existe pas à
+  l'arrivée sur son écran est amené par l'adresse : `/workflows?id=…&menu=1` ouvre le menu ⋯ d'un scénario, `/webhooks?webhook=…`
+  son détail, `/agents?…&fiche=…` une fiche de connaissance, `/contacts?selection=…` coche jusqu'à `CONTACTS_COCHES_MAX` contacts,
+  nommés dans la barre d'action ; et, pour écrire à
   un contact, `conversation_joindre`, le trombone de SA conversation, que donne `send_message` pour un fichier, et
   `conversation_repondre`, sa barre de réponse, que donnent `reply_in_open_window` et un `send_message` sans fichier ;
   `conversation_modele`, son bouton « Envoyer un template », fenêtre ouverte ou fermée, pour qui l'envoie sans le CSM ; l'Inbox
   suit chaque lien `?c=` neuf même déjà ouverte, et l'adresse l'oublie dès que la personne choisit une autre conversation) ; un objet que l'appel ne désigne pas (un segment par son nom) n'ouvre que
-  l'écran, et le refus dit où lire son identifiant. Sans bouton cartographié, le refus garde la consigne de la faire
+  l'écran, et le refus dit où lire son identifiant. Sans bouton, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
   🔴 Le CSM l'appelle quand même : c'est l'appel, refusé avant de partir, qui entoure le bon endroit, là où `emmener` n'entoure

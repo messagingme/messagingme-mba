@@ -1059,7 +1059,7 @@ function AutomationsInner({ session }: { session: Session }) {
                   </td>
                   <td className="whitespace-nowrap px-4 py-2 text-right">
                     <button type="button" onClick={() => ouvrirEdition(a)} data-testid={`automation-modifier-${a.id}`} className="mr-3 text-xs text-brand-600 hover:underline">{t('Modifier', 'Edit')}</button>
-                    <BoutonConfirme question={t(`Supprimer « ${a.name} » ?`, `Delete "${a.name}"?`)} onConfirme={() => { void remove(a); }} libelleConfirmer={t('Supprimer', 'Delete')} className="text-xs text-danger hover:underline">{t('Supprimer', 'Delete')}</BoutonConfirme>
+                    <BoutonConfirme question={t(`Supprimer « ${a.name} » ?`, `Delete "${a.name}"?`)} onConfirme={() => { void remove(a); }} libelleConfirmer={t('Supprimer', 'Delete')} testId={TESTID_CSM.automationSupprimer(a.id)} className="text-xs text-danger hover:underline">{t('Supprimer', 'Delete')}</BoutonConfirme>
                   </td>
                 </tr>
               ))}

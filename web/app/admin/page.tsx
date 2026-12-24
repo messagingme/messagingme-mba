@@ -242,7 +242,7 @@ function AdminInner({ session }: { session: Session }) {
                         </span>
                       ) : (
                       <input
-                        data-testid={`membre-nom-${u.id}`}
+                        data-testid={TESTID_CSM.membreNom(u.id)}
                         defaultValue={u.name ?? ''}
                         onBlur={(e) => { void renommer(u, e.target.value); }}
                         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
@@ -254,6 +254,7 @@ function AdminInner({ session }: { session: Session }) {
                     </td>
                     <td className={`px-5 py-3 ${u.disabled ? 'text-ink-400' : 'text-ink-500'}`}>{u.email}</td>
                     <td className="px-5 py-3">
+                      <span className="inline-flex" data-testid={TESTID_CSM.membreRole(u.id)}>
                       {tousAdmins || ((deLAgence || chezUneAgence) && u.role === 'admin') ? (
                         <span className="text-sm text-ink-900" data-testid="role-administrateur">{t('Administrateur', 'Administrator')}</span>
                       ) : (
@@ -269,6 +270,7 @@ function AdminInner({ session }: { session: Session }) {
                         <option value="agent">{t('Agent', 'Agent')}</option>
                       </select>
                       )}
+                      </span>
                     </td>
                     <td className="px-5 py-3">
                       {u.disabled ? (
@@ -317,6 +319,7 @@ function AdminInner({ session }: { session: Session }) {
                         )}
                         <button
                           onClick={() => toggleDisabled(u)}
+                          data-testid={TESTID_CSM.membreAcces(u.id)}
                           disabled={isSelf}
                           title={isSelf ? t('Vous ne pouvez pas révoquer votre propre compte', 'You cannot revoke your own account') : ''}
                           className="text-ink-500 hover:text-ink-900 disabled:cursor-not-allowed disabled:text-ink-400"
@@ -325,6 +328,7 @@ function AdminInner({ session }: { session: Session }) {
                         </button>
                         <button
                           onClick={() => removeUser(u)}
+                          data-testid={TESTID_CSM.membreSupprimer(u.id)}
                           disabled={isSelf}
                           title={isSelf ? t('Vous ne pouvez pas supprimer votre propre compte', 'You cannot delete your own account') : t('Suppression définitive', 'Permanent deletion')}
                           className="text-danger hover:text-danger-500 disabled:cursor-not-allowed disabled:text-ink-400"

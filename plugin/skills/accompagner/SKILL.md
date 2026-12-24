@@ -24,7 +24,7 @@ disent comme des étapes.
   (`nom_espace`) ; avant d’écrire, relisez-le et appelez `list_members` : l’espace relié peut changer d’une séance à
   l’autre. Sans les outils de Messaging Me (le serveur pas encore autorisé), suivez d’abord la compétence
   `mise-en-service`, qui le fait autoriser.
-- **Après une coupure** (une séance, une construction ou une correction interrompue), relisez l’espace avant
+- **Après une coupure** (séance, construction ou correction interrompue), relisez l’espace avant
   de rien rejouer : ce qui existe (`list_scenarios`, `list_automations`, `get_calendly_state` si le besoin passe par
   Calendly), et les boutons qui attendent un clic (`boutons_en_attente` de `get_setup_state`, ceux de tout l’espace) :
   redonnez celui qui porte ce que vous prépariez, vérifié par `get_go_live`, plutôt que d’en préparer un autre ; si vous
@@ -79,6 +79,7 @@ disent comme des étapes.
    Reconnaissez le besoin du catalogue à ses déclencheurs, puis posez celles de ses questions que ses mots laissent
    ouvertes, une seule à la fois, sans sous-questions. Quand le besoin s’appuie sur un outil qu’elle a déjà (son agenda), demandez lequel et avec quelle offre,
    notez-le dans la fiche, et lisez sa ligne dans « Les outils du client » avant de rien proposer.
+   **Une demande floue ne se range pas de force** : redites ce que vous avez compris, puis posez UNE question ouverte.
    Ne devinez rien de ce qu’elle sait : l’adresse de son site, les pages à donner, son outil, le réglage d’un tiers.
    **Ne rien pousser** : un besoin se reconnaît à ce qu’elle dit ; une option accessoire (des rendez-vous, un budget)
    ne se dit que quand elle la soulève.
@@ -93,7 +94,7 @@ disent comme des étapes.
    sa raison quand c’est lui qui aurait répondu.
 4. **Faire choisir** quand plusieurs niveaux lui sont présentés : elle choisit, pas vous. Sinon, son oui porte sur le plan.
 5. **Annoncer le plan**, en clair : ce que vous créerez, les étiquettes et les champs que vous poserez, et
-   ce que cessera de faire un objet existant que vous reprenez (une automation, un scénario, un agent) ; sinon,
+   ce que cessera de faire un objet existant que vous reprenez ; sinon,
    créez-en un second. Un « oui » suffit pour construire en brouillon ; aucun outil qui écrit avant ce oui.
 6. **Exécuter sans redemander.** Construisez tout le plan en brouillon (`create_scenario`, `update_scenario`) ; ne
    reposez pas une question déjà tranchée.
@@ -113,7 +114,7 @@ disent comme des étapes.
    changer ses permissions, ni d’allumer à la main ce que le bouton allume. Un brouillon changé après le bouton en
    demande un nouveau : l’ancien est refusé au clic. De même, un nouveau bouton qui règle le répondeur remplace
    l’ancien, ce que sa page dit : donnez toujours le dernier. Ce clic vaut accord ;
-   aucun outil ne clique, et vous ne cliquez jamais à la place de la personne. Un niveau sans bouton agit dès le oui
+   aucun outil ne clique, et vous jamais à sa place. Un niveau sans bouton agit dès le oui
    de la conversation : le plan le dit, avant ce oui.
 9. **Finir la mise en service, et dire quand c’est actif.** `get_go_live` dit si le clic a eu lieu et le résultat
    de chaque action : dites « c’est actif » quand il le dit, pas avant.

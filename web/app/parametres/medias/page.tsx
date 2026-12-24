@@ -15,6 +15,7 @@ import { poids, phraseUtilisations, phrasesDuDepot, utilisationsDuRefus, type Bi
 import { refusAvantEnvoi, typesAcceptes } from '@/lib/champ-fichier';
 import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { useChargement } from '@/lib/use-chargement';
+import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * LA MÉDIATHÈQUE (spec `docs/superpowers/specs/2026-10-14-medias-message-rapide-design.md`, lot B) : ce que pèsent les
@@ -217,7 +218,7 @@ function MediasInner({ session }: { session: Session }) {
                   <td className="px-5 py-3 text-right">
                     {/* La suppression est réservée aux admins côté serveur ; un autre membre ne voit pas un bouton qui lui serait refusé. */}
                     {session.role === 'admin' && (
-                      <button onClick={() => void supprimer(f)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
+                      <button onClick={() => void supprimer(f)} data-testid={TESTID_CSM.mediaSupprimer(f.code)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
                     )}
                   </td>
                 </tr>

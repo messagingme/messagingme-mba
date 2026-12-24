@@ -35,10 +35,14 @@ import { TESTID_CSM } from '@/lib/partage/cibles-console';
  * calculent sur le nombre de fiches (« la base est vide », et « la base est remplie mais l'outil de
  * recherche n'est pas actif »). Sans ce rappel, remplir la base laisse « la base est vide » à l'écran.
  */
-export function AgentConnaissance({ tenantId, agentId, onChange, urlSuggeree }: {
+export function AgentConnaissance({ tenantId, agentId, onChange, urlSuggeree, ficheDemandee = null, onFicheRepliee }: {
   tenantId: string; agentId: string; onChange?: () => void;
   /** L'adresse que le client a donnée à l'assistant de construction. `null` quand il n'en a donné aucune. */
   urlSuggeree?: string | null;
+  /** La fiche que l'adresse déplie (`?fiche=`) : le CSM y montre sa croix, qui n'existe qu'une fois la fiche ouverte. */
+  ficheDemandee?: string | null;
+  /** La fiche de l'adresse est repliée : l'adresse la quitte, le même lien du CSM la rouvrira. */
+  onFicheRepliee?: () => void;
 }) {
   const t = useT();
   const [fiches, setFiches] = useState<FicheConnaissance[] | null>(null);
@@ -49,7 +53,8 @@ export function AgentConnaissance({ tenantId, agentId, onChange, urlSuggeree }: 
   const [coches, setCoches] = useState<Set<string>>(new Set());
   /** La fiche dépliée, s'il y en a une. Une seule à la fois : c'est un tableau qu'on parcourt, pas un
    *  formulaire géant. */
-  const [ouverte, setOuverte] = useState<string | null>(null);
+  const [ouverte, setOuverte] = useState<string | null>(ficheDemandee);
+  useEffect(() => { if (ficheDemandee !== null) setOuverte(ficheDemandee); }, [ficheDemandee]);
   const [bilan, setBilan] = useState<string | null>(null);
   /** Les pages qu'un import n'a pas eu le temps de lire (un site lent), proposées d'un nouveau clic. */
   const [restantes, setRestantes] = useState<{ url: string; pages: string[] } | null>(null);
@@ -260,7 +265,10 @@ export function AgentConnaissance({ tenantId, agentId, onChange, urlSuggeree }: 
                         if (v) n.add(f.id); else n.delete(f.id);
                         return n;
                       })}
-                      onOuvrir={() => setOuverte((o) => (o === f.id ? null : f.id))}
+                      onOuvrir={() => {
+                        setOuverte((o) => (o === f.id ? null : f.id));
+                        if (ouverte === f.id && ficheDemandee === f.id) onFicheRepliee?.();
+                      }}
                       onSave={(patch) => agir(async () => { await patchFiche(tenantId, agentId, f.id, patch); return null; })}
                       onDelete={() => agir(async () => { await deleteFiche(tenantId, agentId, f.id); return null; })}
                     />
@@ -708,7 +716,7 @@ function Fiche({ fiche, busy, onSave, onDelete }: {
           onBlur={() => { if (titre.trim() !== '' && titre !== fiche.titre) onSave({ titre }); }}
         />
         <button
-          data-testid={`kb-supprimer-${fiche.id}`}
+          data-testid={TESTID_CSM.connaissanceSupprimer(fiche.id)}
           disabled={busy}
           onClick={onDelete}
           title={t('Supprimer cette fiche', 'Delete this entry')}

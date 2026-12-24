@@ -319,7 +319,7 @@ function FlowCard({ flow: f, ajoutEnCours, onWhatsapp, onPreview, onEdit, onPubl
           <button onClick={onDuplicate} className="font-medium text-brand-600 hover:text-brand-700" title={t('Un formulaire publié est immuable : on en crée une copie modifiable', 'A published form is immutable: an editable copy is created')}>{t('Dupliquer', 'Duplicate')}</button>
         )}
         {surWhatsapp && <button onClick={() => onJson(false)} className="font-medium text-brand-600 hover:text-brand-700" title={t('Voir son Flow JSON et en créer un nouveau formulaire', 'View its Flow JSON and create a new form from it')}>JSON</button>}
-        <button onClick={onDelete} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</button>
+        <button onClick={onDelete} data-testid={TESTID_CSM.formulaireSupprimer(f.id)} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</button>
       </div>
     </div>
   );

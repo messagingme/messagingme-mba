@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './aide/test';
+import { TESTID_CSM } from '../lib/partage/cibles-console';
 
 /**
  * LA CONSOLE AU TÉLÉPHONE (Julien, 2026-12-23) : l'entête ne montre que l'Inbox, la liste des conversations arrive en
@@ -140,7 +141,7 @@ test.describe('Au téléphone', () => {
     expect(fil.y).toBeLessThanOrEqual(56);
     expect(fil.width).toBe(TELEPHONE.width);
     expect(fil.height).toBeGreaterThan(TELEPHONE.height * 0.7);
-    for (const id of ['toggle-traduction', 'assignment-select', 'ranger-dans', 'inbox-rendre-la-main', 'conversation-effacer']) {
+    for (const id of ['toggle-traduction', 'assignment-select', 'ranger-dans', 'inbox-rendre-la-main', TESTID_CSM.conversationEffacer('c1')]) {
       await expect(page.getByTestId(id), id).toBeHidden();
     }
     await expect(page.getByTestId('inbox-detail')).toHaveCount(0);
@@ -152,7 +153,7 @@ test.describe('Au téléphone', () => {
     await page.getByTestId('zone-saisie').fill('');
 
     await page.getByTestId('fil-menu').click();
-    for (const id of ['toggle-traduction', 'assignment-select', 'ranger-dans', 'inbox-rendre-la-main', 'conversation-effacer']) {
+    for (const id of ['toggle-traduction', 'assignment-select', 'ranger-dans', 'inbox-rendre-la-main', TESTID_CSM.conversationEffacer('c1')]) {
       await expect(page.getByTestId(id), id).toBeInViewport({ ratio: 1 });
     }
     await expect(page.getByTestId('inbox-detail-resume')).toHaveText('Demande les horaires du samedi.');

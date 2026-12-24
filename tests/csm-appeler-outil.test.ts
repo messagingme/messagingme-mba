@@ -186,11 +186,17 @@ describe('🔴 appeler un outil sous la politique de la séance (tâche 1.3)', (
     const qui = await jouer(m, [
       { nom: 'appeler_outil', args: { nom: 'delete_contacts', arguments: { tag: 'import-erreur' } } },
       { nom: 'delete_contacts', args: { tag: 'import-erreur' } },
+      { nom: 'appeler_outil', args: { nom: 'start_whatsapp_connection', arguments: {} } },
     ]);
-    for (const e of await sorties(m, qui)) {
-      expect(e).toMatchObject({ outil: 'delete_contacts', erreur: true, resultat: expect.stringContaining('jamais par la main du CSM') });
-      expect(e.resultat).toContain('emmener');
+    const [indirect, direct, numero] = await sorties(m, qui);
+    // Une étiquette ne désigne pas de fiches à cocher : la liste s'ouvre, rien n'est entouré, et le refus dit comment faire.
+    for (const e of [indirect, direct]) {
+      expect(e).toMatchObject({ outil: 'delete_contacts', erreur: true, resultat: expect.stringContaining('jamais par la main du CSM'), emmener: '/contacts', montrer: null });
+      expect(e!.resultat).toContain('la personne les filtre (une étiquette, par exemple)');
     }
+    // Le branchement du numéro n'a pas de bouton à montrer d'ici (`EXCLUSIONS_SANS_BOUTON`) : le CSM ouvre l'écran lui-même.
+    expect(numero).toMatchObject({ outil: 'start_whatsapp_connection', erreur: true, resultat: expect.stringContaining('jamais par la main du CSM') });
+    expect(numero!.resultat).toContain('emmener');
     expect(m.appelsOutils).toEqual([]);
   });
 

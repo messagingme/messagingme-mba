@@ -85,7 +85,10 @@ export const PARCOURS_DE_LA_CAMPAGNE = [
     + 'avec `opt_in` à `opted_in` pour un modèle marketing : seuls ceux-là le recevront ; ce compte est un maximum, il '
     + 'garde les contacts qui ont dit STOP ou sont injoignables, et un segment enregistré ne se combine à rien : le '
     + 'récapitulatif de la campagne dira qui en est laissé de côté), et laissez-la choisir : c’est la question qui '
-    + 'départage, pas une option poussée. Des inactifs se comptent avec la date depuis laquelle l’activité est suivie '
+    + 'départage, pas une option poussée. Ceux qui n’ont pas répondu à un envoi : la même audience, plus `inactive_for_days` '
+    + 'au nombre de jours depuis cet envoi, le jour entamé compté ; qui a répondu depuis, un « non » compris, ou cliqué un '
+    + 'lien de vos messages, en sort de lui-même. Pour les envois suivants, la sortie « Pas de réponse » du bloc modèle les relance toute seule, dans un '
+    + 'parcours. Des inactifs se comptent avec la date depuis laquelle l’activité est suivie '
     + '(« activity_complete_since » de `find_contacts`), dite avec le nombre : sur un espace ouvert depuis peu, un contact dont '
     + 'l’activité d’avant n’est pas connue y compte, et le nombre peut être gonflé. Une étiquette ou un segment enregistré vient en complément, dit par ce qu’il '
     + 'regroupe (« vos clients Premium »), jamais par sa seule clé. Une audience qu’elle veut garder s’enregistre sous un nom '
@@ -266,6 +269,7 @@ export const CAMPAGNE: Besoin = {
     'Annoncer notre nouvelle offre à nos clients sur WhatsApp.',
     'Envoyer un message à tous mes clients qui ont déjà acheté.',
     'Relancer les clients qui ne sont pas revenus depuis longtemps.',
+    'Relancer ceux qui n’ont pas répondu à mon dernier message, sauf ceux qui ont dit non.',
     'Envoyer une promotion à mes segments Klaviyo sur WhatsApp.',
     'Une campagne avec un bouton, et une suite selon la réponse du client.',
   ],

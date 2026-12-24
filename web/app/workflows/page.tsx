@@ -92,6 +92,13 @@ function WorkflowsInner({ session }: { session: Session }) {
    */
   const scenarioMontre = searchParams.get('id');
   useElementMontre(dossiers, scenarioMontre, workflows.some((w) => w.id === scenarioMontre), visibles.some((w) => w.id === scenarioMontre));
+  /**
+   * Son menu ⋯ aussi, quand l'adresse le demande (`&menu=1`) : le CSM y montre « Supprimer », qui n'existe que menu ouvert. Une
+   * fois par adresse, la ligne à l'écran : refermé, il ne se rouvre pas.
+   */
+  const menuDemande = searchParams.get('menu') === '1' ? scenarioMontre : null;
+  const ligneDuMenuVisible = menuDemande !== null && visibles.some((w) => w.id === menuDemande);
+  useEffect(() => { if (ligneDuMenuVisible) setMenuFor(menuDemande); }, [ligneDuMenuVisible, menuDemande]);
   /** Le lien de test d'un scénario de la liste (son menu « Tester le scénario »). */
   const test = useTestDeScenario(session.tenantId);
 
@@ -107,6 +114,13 @@ function WorkflowsInner({ session }: { session: Session }) {
   }, [session.tenantId, t]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Le menu demandé vit dans la liste : l'éditeur ouvert se referme (son brouillon part à la fermeture), sauf saisie en cours.
+  useEffect(() => {
+    if (menuDemande === null || editing === null || saisieDansLaPage()) return;
+    setEditing(null);
+    void load();
+  }, [menuDemande]);
 
   // Deep-link ?open=<id> (depuis Contenu > Blocs, un e-mail, une automation Shopify, le CSM qui fait publier un scénario) :
   // ouvre le scénario une fois la liste chargée, une seule fois par identifiant (pas de ré-ouverture après un retour manuel
@@ -429,7 +443,8 @@ function WorkflowsInner({ session }: { session: Session }) {
                   <td className="px-5 py-3 text-right">
                     <div className="flex items-center justify-end gap-3">
                       <button onClick={() => open(w)} className="font-medium text-brand-600 hover:text-brand-700">{t('Ouvrir', 'Open')}</button>
-                      <div className="relative">
+                      {/* Menu fermé, le repère de « Supprimer » est sur le ⋯ qui l'ouvre (`TESTID_CSM.scenarioSupprimer`). */}
+                      <div className="relative" data-testid={menuFor === w.id ? undefined : TESTID_CSM.scenarioSupprimer(w.id)}>
                         <button
                           onClick={() => setMenuFor((m) => (m === w.id ? null : w.id))}
                           disabled={busy}
@@ -462,7 +477,7 @@ function WorkflowsInner({ session }: { session: Session }) {
                                 <button onClick={() => { setMenuFor(null); setADeplacer([w.id]); }} data-testid={`workflow-deplacer-${w.id}`} className="block w-full px-4 py-2 text-left hover:bg-ink-50">{t('Déplacer vers…', 'Move to…')}</button>
                               )}
                               <div className="my-1 border-t border-ink-100" />
-                              <button onClick={() => remove(w)} className="block w-full px-4 py-2 text-left text-danger hover:bg-danger-50">{t('Supprimer', 'Delete')}</button>
+                              <button onClick={() => remove(w)} data-testid={TESTID_CSM.scenarioSupprimer(w.id)} className="block w-full px-4 py-2 text-left text-danger hover:bg-danger-50">{t('Supprimer', 'Delete')}</button>
                             </div>
                           </>
                         )}

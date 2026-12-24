@@ -282,7 +282,7 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
           <Bouton variante="secondaire" taille="petite" onClick={() => { void agir(() => modifierAdresseEvenements(tenantId, a.id, { active: !a.active })); }}>
             {a.active ? t('Mettre en pause', 'Pause') : t('Réactiver', 'Resume')}
           </Bouton>
-          <Bouton variante="secondaire" taille="petite" onClick={() => { void tourner(); }}>{t('Renouveler le secret', 'Rotate secret')}</Bouton>
+          <Bouton variante="secondaire" taille="petite" data-testid={TESTID_CSM.adresseSortanteSecret(a.id)} onClick={() => { void tourner(); }}>{t('Renouveler le secret', 'Rotate secret')}</Bouton>
           <Bouton variante="secondaire" taille="petite" data-testid="evt-journal" onClick={basculer}>{ouvert ? t('Masquer le journal', 'Hide log') : t('Journal', 'Log')}</Bouton>
           <Bouton variante="discret" taille="petite" data-testid={TESTID_CSM.adresseSortanteSupprimer(a.id)} onClick={() => { void supprimer(); }}>{t('Supprimer', 'Delete')}</Bouton>
         </div>

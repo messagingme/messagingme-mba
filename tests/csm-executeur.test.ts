@@ -181,6 +181,7 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     chaine: { liens: { list: async (t: string) => dans(t, { id: OBJET, phrase: 'Je veux un devis' }) } },
     appelsApi: { requetes: { parId: async (t: string, id: string) => dans(t, { id: OBJET, label: 'Suivi colis' }).find((r) => r.id === id) ?? null } },
     widgets: { gestion: { widgets: { lister: async (t: string) => dans(t, { id: OBJET, nom: 'Site' }) } } },
+    evenements: { gestion: { adresses: { lire: async (t: string, id: string) => dans(t, { id: OBJET, description: 'Production', url: 'https://app.client.fr' }).find((x) => x.id === id) ?? null } } },
     agentMeta: { repo: numero, meta: { mbaClientForTenant: async (t: string) => { expect(t).toBe('esp'); return client; } } },
     mbaOutils: {
       repo: numero,
@@ -199,7 +200,7 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     set_hubspot_line: ['line_id', OBJET, 'Devis envoyé'],
     update_knowledge: ['fiche_id', OBJET, 'Nos horaires'], set_agent_action: ['action_id', OBJET, 'Demande de devis'],
     update_mcp_tool: ['tool_id', OBJET, 'Chercher un dossier'], import_mcp_tools: ['server_id', OBJET, 'Notre CRM'],
-    update_connector_call: ['call_id', OBJET, 'Suivi colis'],
+    update_connector_call: ['call_id', OBJET, 'Suivi colis'], update_webhook_endpoint: ['adresse_id', OBJET, 'Production'],
   };
   /** Ce que l'appel porte en plus : l'agent, ou le serveur, où l'objet se cherche. */
   const PARENT: Record<string, Record<string, string>> = {

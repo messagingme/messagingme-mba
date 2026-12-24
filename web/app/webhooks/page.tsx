@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { ArbreJson } from '@/components/ArbreJson';
 import type { Session } from '@/lib/session';
@@ -23,7 +24,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
 import { erreurDeChargement } from '@/lib/http';
-import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
  * Tools > Webhooks : recevoir un JSON d'un outil tiers, en tirer des champs de contact, et déclencher un
@@ -34,7 +35,12 @@ import { TESTID_CSM } from '@/lib/partage/cibles-console';
  * a rien à mapper, d'où l'encart d'attente plutôt qu'un formulaire vide.
  */
 export default function WebhooksPage() {
-  return <AppShell active="webhooks">{(session) => <WebhooksInner session={session} />}</AppShell>;
+  // Suspense : useSearchParams (`?webhook=`, le webhook que le CSM montre) l'exige au build (Next 15).
+  return (
+    <AppShell active="webhooks">
+      {(session) => <Suspense fallback={null}><WebhooksInner session={session} /></Suspense>}
+    </AppShell>
+  );
 }
 
 /** Destination d'une règle : le téléphone, le nom, ou un champ de contact. */
@@ -51,6 +57,11 @@ function WebhooksInner({ session }: { session: Session }) {
   const [champs, setChamps] = useState<UserFieldDef[]>([]);
   const [scenarios, setScenarios] = useState<WorkflowSummary[]>([]);
   const [ouvert, setOuvert] = useState<string | null>(null);
+  // Le CSM montre son secret ou le dernier contenu reçu, qui n'existent que dans le détail : l'adresse l'ouvre. Et elle le
+  // referme : « Supprimer », qu'il montre à `/webhooks`, n'existe que dans la liste.
+  const router = useRouter();
+  const webhookDemande = useSearchParams().get('webhook');
+  useEffect(() => { setOuvert(webhookDemande); }, [webhookDemande]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nouveau, setNouveau] = useState('');
@@ -133,7 +144,11 @@ function WebhooksInner({ session }: { session: Session }) {
           hook={courant}
           champs={champs}
           scenarios={scenarios}
-          onFerme={() => setOuvert(null)}
+          onFerme={() => {
+            setOuvert(null);
+            // L'adresse suit : le même lien du CSM le rouvre.
+            if (webhookDemande !== null) router.replace(CHEMIN_CSM.webhooks, { scroll: false });
+          }}
           onChange={load}
           onErreur={setError}
         />
@@ -208,7 +223,7 @@ function Liste({
                 <td className="px-5 py-2.5 text-ink-500">{quand(w.lastReceivedAt)}</td>
                 <td className="px-5 py-2.5 text-ink-500">{w.contactsCreated}</td>
                 <td className="px-5 py-2.5 text-right">
-                  <button onClick={() => { void onSupprimer(w); }} className="text-xs text-danger-600 hover:underline">{t('Supprimer', 'Delete')}</button>
+                  <button onClick={() => { void onSupprimer(w); }} data-testid={TESTID_CSM.webhookSupprimer(w.id)} className="text-xs text-danger-600 hover:underline">{t('Supprimer', 'Delete')}</button>
                 </td>
               </tr>
             ))}
@@ -388,11 +403,11 @@ function Detail({
             </div>
           )}
           <div className="mt-2 flex gap-2">
-            <Bouton variante="secondaire" onClick={() => { void genererSecret(); }}>
+            <Bouton variante="secondaire" data-testid={TESTID_CSM.webhookSecret(hook.id)} onClick={() => { void genererSecret(); }}>
               {hook.hasSecret ? t('Régénérer le secret', 'Regenerate secret') : t('Générer un secret', 'Generate a secret')}
             </Bouton>
             {hook.hasSecret && (
-              <Bouton variante="secondaire" onClick={() => { void retirerSecret(); }}>
+              <Bouton variante="secondaire" data-testid={TESTID_CSM.webhookSecretRetirer(hook.id)} onClick={() => { void retirerSecret(); }}>
                 {t('Retirer le secret', 'Remove secret')}
               </Bouton>
             )}
@@ -420,7 +435,7 @@ function Detail({
             <p className="text-xs text-ink-500">
               {t('Reçu le', 'Received on')} {hook.lastReceivedAt ? `${formatDate(hook.lastReceivedAt, locale, { day: '2-digit', month: '2-digit' })} ${hourMin(hook.lastReceivedAt, locale)}` : <Nd />}
               {' · '}
-              <button onClick={() => { void oublierPayload(); }} className="text-ink-500 underline hover:text-ink-900">
+              <button onClick={() => { void oublierPayload(); }} data-testid={TESTID_CSM.webhookOublier(hook.id)} className="text-ink-500 underline hover:text-ink-900">
                 {t('oublier ce contenu', 'forget this content')}
               </button>
             </p>

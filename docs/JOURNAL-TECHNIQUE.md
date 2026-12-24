@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le CSM entoure chaque geste laissé à la personne, et ouvre une demande floue
+
+Question de Julien : « tous les écrans s'ouvrent avec les bonnes flèches ? ». Non : sur les gestes que le CSM laisse à la personne, une
+trentaine ouvrait l'écran sans que rien ne soit entouré, et sans que le CSM connaisse le nom du bouton. Plan
+`docs/superpowers/plans/2026-12-24-fleches-et-demandes-floues.md`. En direct, sans migration, une relecture.
+
+- **Rien ne signalait le manque** : la table des boutons était vérifiée ligne par ligne, jamais comparée au catalogue. Un test part
+  désormais du catalogue : une exclusion a son bouton, ou dit pourquoi elle n'en a pas (deux, le branchement du numéro).
+- **Un bouton qui n'existe pas à l'arrivée sur son écran** (menu fermé, détail replié, fiche pliée, contacts pas cochés) est amené par
+  l'adresse. Les contacts cochés d'avance sont nommés dans la barre : ils peuvent être sur une autre page de la liste.
+- **Un geste envoyé vers un écran qui n'existe pas** : changer les événements d'un webhook sortant se faisait « sur sa page », qui ne le permet
+  pas. Le CSM le fait lui-même ; seul le secret neuf reste à la personne. Événements remplacés et pause passent par l'accord du panneau.
+- **La demande floue** : « ils répondent pas, faut les relancer, pas ceux qui ont dit non » avait rendu « devis ou paniers ? ». La méthode
+  demande de redire ce qui est compris, puis une question ouverte. La version de Claude Code est plus courte : sa compétence tient sous
+  20 000 caractères, qu'elle frôlait déjà.
+
 ## 2026-12-24 : une agence suit ce qu'elle paie, client par client, et tout ce qui s'est passé sur son compte
 
 Julien : « il faut vraiment qu'on soit carré sur la facturation pour les agences, que tout soit simple et ultra lisible », avec de quoi

@@ -233,7 +233,7 @@ function RcsMessagesInner({ session }: { session: Session }) {
                               {t('Modifier', 'Edit')}
                             </span>
                           )}
-                          <BoutonConfirme question={t(`Supprimer « ${m.name} » ?`, `Delete "${m.name}"?`)} onConfirme={() => void supprimer(m)} libelleConfirmer={t('Supprimer', 'Delete')} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</BoutonConfirme>
+                          <BoutonConfirme question={t(`Supprimer « ${m.name} » ?`, `Delete "${m.name}"?`)} onConfirme={() => void supprimer(m)} testId={TESTID_CSM.messageRcsSupprimer(m.id)} libelleConfirmer={t('Supprimer', 'Delete')} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</BoutonConfirme>
                         </div>
                       </td>
                     </tr>

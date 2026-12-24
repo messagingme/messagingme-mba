@@ -115,18 +115,18 @@ describe('🔴 les outils de séance chercher_outils et lire_outil, dans le pas'
     const m = monter();
     const qui = await ouvrir(m);
     m.reponses.push(reponse(null, [{ nom: 'chercher_outils', args: { mots: 'delete tag' } }]),
-      reponse(null, [{ nom: 'chercher_outils', args: { mots: 'delete contacts' } }]),
+      reponse(null, [{ nom: 'chercher_outils', args: { mots: 'start whatsapp connection' } }]),
       reponse(null, [{ nom: 'chercher_outils', args: { mots: 'control campaign' } }]), reponse('Trouvé.'));
     await ecrireMessage(m.deps, qui, 'Supprimez', null);
     await tour(m, qui);
-    const [etiquettes, contacts, campagnes] = (await filDe(m, qui)).filter((e) => e.role === 'outil')
+    const [etiquettes, numero, campagnes] = (await filDe(m, qui)).filter((e) => e.role === 'outil')
       .map((e) => JSON.parse(e.role === 'outil' ? e.resultat ?? '' : '') as { outils: Array<Record<string, unknown>> });
     expect(etiquettes!.outils.find((o) => o.nom === 'delete_tag')).toMatchObject({
       a_faire_faire: true, ecran: false, geste: { ecran: '/tags', bouton: 'Supprimer' },
     });
     expect(etiquettes!.outils.find((o) => o.nom === 'delete_tag')!.geste).not.toHaveProperty('si');
-    expect(contacts!.outils.find((o) => o.nom === 'delete_contacts')).toMatchObject({ a_faire_faire: true });
-    expect(contacts!.outils.find((o) => o.nom === 'delete_contacts')).not.toHaveProperty('geste');
+    expect(numero!.outils.find((o) => o.nom === 'start_whatsapp_connection')).toMatchObject({ a_faire_faire: true });
+    expect(numero!.outils.find((o) => o.nom === 'start_whatsapp_connection')).not.toHaveProperty('geste');
     // Un outil permis dont UN geste est sans retour : l'outil reste dans la main du CSM, son arrêt se fait faire.
     expect(campagnes!.outils.find((o) => o.nom === 'control_campaign')).toMatchObject({
       a_faire_faire: false, ecran: true, geste: { ecran: '/campaigns', bouton: 'Arrêter', si: { action: 'stop' } },
@@ -162,8 +162,8 @@ describe('🔴 un outil à faire faire dont la console sait montrer le bouton s�
     const attendus = Object.keys(BOUTONS_DES_EXCLUSIONS).filter((n) => jamaisDansLaConsole(n)).sort();
     expect(dits).toEqual(attendus);
     expect(dits).toContain('create_webhook_endpoint');
-    // Sans bouton cartographié, l'appel ne montre rien : `emmener` reste le chemin.
-    expect(dits).not.toContain('delete_contacts');
+    // Sans bouton (`EXCLUSIONS_SANS_BOUTON`), l'appel ne montre rien : `emmener` reste le chemin.
+    expect(dits).not.toContain('start_whatsapp_connection');
   });
 
   it('la consigne et la description d’appeler_outil disent la même chose', () => {

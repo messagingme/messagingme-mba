@@ -435,7 +435,7 @@ export function CanauxServices(p: {
                 </div>
                 {l.allume !== null && (
                   <Toggle
-                    testid={service === 'chaine' ? TESTID_CSM.chaineDeconnecter : `canal-${service}-toggle`}
+                    testid={service === 'chaine' ? TESTID_CSM.chaineDeconnecter : service === 'rcs' ? TESTID_CSM.rcsDeconnecter : `canal-${service}-toggle`}
                     checked={l.allume}
                     onChange={() => actionner(l.geste)}
                     disabled={l.geste === null || occupe(service)}

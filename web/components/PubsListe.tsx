@@ -201,7 +201,7 @@ export function PubsListe({
                   </Bouton>
                   <Bouton variante="secondaire" taille="petite"
                     type="button" onClick={() => void jeterBrouillon(b.id)}
-                    data-testid={`pub-brouillon-jeter-${b.id}`}
+                    data-testid={TESTID_CSM.pubBrouillonSupprimer(b.id)}
                   >
                     {t('Supprimer', 'Delete')}
                   </Bouton>

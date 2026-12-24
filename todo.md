@@ -119,6 +119,13 @@ Ce que les relectures du devis et des fichiers ont laissé :
   modifié désactive les boutons, donc un clic direct se perd ; un PDF de 10 Mo dépasse 60 s sous 1,4 Mbit/s.
 - **Ouvrir une page pendant l'envoi de plusieurs PDF** n'en montre plus l'avancée.
 
+## 🟡 Le CSM entoure chaque geste laissé à la personne : ce que la relecture a laissé (2026-12-24, aucun rouge)
+
+- **Un tableau dont le scénario ne se charge plus n'a pas de bouton « Supprimer »** (`web/app/dashboard/tableaux/page.tsx`,
+  antérieur au lot) : le CSM y envoie la personne, et rien n'y est entouré.
+- **Trois suppressions partent dès le clic, sans confirmation** (un tableau, un brouillon de publicité, une fiche de
+  connaissance, antérieur au lot) : le CSM le dit désormais ; à voir s'il faut une confirmation, comme ailleurs.
+
 ## 🟡 La parité des deux CSM, lot 9 : ce qui reste (2026-12-22, aucun rouge)
 
 - **Une FAQ de plus de cinquante questions demande un accord par tranche de cinquante** (`import_meta_agent_faq`, la borne
@@ -136,8 +143,6 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Trois repères de la chaîne peuvent manquer** (`src/csm/console/cibles.ts`) : un lien qu'aucune publication ne porte n'a pas
   de ligne à entourer ; un lien créé ou une activation demandée alors que l'état de la chaîne ne s'y prête pas n'ouvre que
   l'écran. Le panneau dit alors qu'il ne trouve pas l'élément.
-- **Une fiche de connaissance se supprime sans que le CSM entoure son bouton** : « Supprimer » n'existe qu'une fois la fiche
-  ouverte (`delete_knowledge`, `BOUTONS_DES_EXCLUSIONS`).
 - **Un premier import d'un serveur MCP demande un accord alors qu'il ne peut rien retirer** (`import_mcp_tools`) : la console
   ne confirme que si un agent perd un outil. Les arguments ne le disent pas, il faudrait lire l'aperçu.
 
@@ -951,9 +956,6 @@ Ce que la relecture du premier lot de cartographie (les campagnes, 2026-12-17) a
 Ce que la relecture du lot 2 (les savoirs et la méthode, 2026-12-17) a laissé, plan
 `docs/superpowers/plans/2026-12-16-parite-des-deux-csm-lot-2.md` :
 
-- **La famille « équipe » à cartographier** : le bouton d'invitation de « Compte & équipe » (`/admin`) entouré, et
-  `invite_member` montré comme un geste de la personne (une exclusion, aujourd'hui « à faire faire » sans bouton
-  entouré ; `emmener` ne connaît cet écran que par sa description).
 - **Deux marges au bord** : `plugin/skills/accompagner/SKILL.md` tient à quelques dizaines de caractères de son plafond
   de 20 000 (`tests/csm-methode.test.ts`), et le socle plus les outils de séance font exactement 30, la borne de
   `tests/csm-console.test.ts`. Le prochain ajout à la méthode commune ou aux outils de séance devra d'abord faire de la

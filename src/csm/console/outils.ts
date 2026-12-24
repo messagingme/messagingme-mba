@@ -45,7 +45,9 @@ import { aSonEcran } from './cibles';
 
 const NOMS_JAMAIS = new Set([
   'prepare_contacts_deletion', 'invite_member', 'rename_member', 'remove_member', 'set_member_role', 'set_member_disabled',
-  'create_api_key', 'create_webhook_endpoint', 'update_webhook_endpoint', 'set_incoming_webhook_secret',
+  // `update_webhook_endpoint` est permis, hors son secret neuf (`rotate_secret`, `BOUTONS_DES_EXCLUSIONS`) : aucun écran ne change
+  // les événements d'une adresse, la personne était envoyée faire un geste qui n'existe pas (2026-12-24).
+  'create_api_key', 'create_webhook_endpoint', 'set_incoming_webhook_secret',
   'create_mcp_server', 'update_email_account',
   // Écrire à un contact sans le clic d'un admin (le banc du lot 3 les refuse déjà au CSM, `permissions.deny`).
   'send_message', 'reply_in_open_window',

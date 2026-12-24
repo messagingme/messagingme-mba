@@ -173,6 +173,8 @@ export const ECRITURES_QUI_REMPLACENT_UN_CONTENU: ReadonlySet<string> = new Set(
   // listes ou le corps d'un appel de connecteur : une clé que la personne y a mise à la main se lit masquée, et l'outil refuse
   // de la réécrire, donc une liste rendue sans elle l'efface (relecture du lot).
   'update_knowledge', 'set_agent_action', 'update_mcp_tool', 'import_mcp_tools', 'update_connector_call',
+  // 2026-12-24 : les événements d'un webhook sortant, ou sa pause, dont les événements ne partent jamais.
+  'update_webhook_endpoint',
 ]);
 
 /**
@@ -227,6 +229,8 @@ export function ecraseDesValeurs(outil: string, args: Readonly<Record<string, un
   if (outil === 'update_scenario_report') return args.measures !== undefined;
   // L'attestation retirée éteint les deux messages ; donnée, elle ne remplace rien (`atteste`).
   if (outil === 'set_woocommerce_automation') return args.customers_consent_attested !== undefined && !atteste(args);
+  // Reprise ou renommée, l'adresse ne perd rien.
+  if (outil === 'update_webhook_endpoint') return args.types !== undefined || (args.active !== undefined && args.active !== true);
   return ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(outil);
 }
 

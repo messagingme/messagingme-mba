@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: a05bca
+traduit_de: 8ea5af
 ---
 # Get guided in the console
 
@@ -19,6 +19,8 @@ chosen solution.
 
 - It first tells you what your plan allows: for a request your plan does not cover, the smallest plan that covers it and
   its price, or "on quote". It suggests no need and no option (appointments, a budget) you have not brought up.
+- Is your request unclear, or out of the ordinary? Say it as it comes: the assistant restates what it understood, then
+  asks you one open question.
 - It runs a campaign end to end: the message, what follows its buttons if it has any, then the audiences it suggests,
   each with its maximum count and refined by your store or Klaviyo when they are connected, and the estimated cost (what
   your credit line will pay, or Meta's price for French numbers). Nothing goes out before you click the "Envoyer à N contacts" button, which it highlights. A campaign, segment or tag it prepares or
@@ -37,9 +39,10 @@ chosen solution.
 - HubSpot, Shopify and WooCommerce, once connected: it sets your store's automatic messages, the HubSpot automations, the
   imported fields and the sync, then highlights what it changed. Turning on a message that goes out to your customers
   waits for your consent; for a store, it also counts as your attestation that its customers agreed to receive your
-  messages. Connecting or disconnecting a tool remains yours to do; to disconnect, it highlights where to click.
-- The rest of your workspace: an AI agent's actions, limits and knowledge, your connectors and MCP servers, the tests of
-  your outgoing webhooks, the team's groups, your channel and your widgets. Replacing a text, importing an MCP server's
+  messages. Connecting or disconnecting a tool remains yours to do: it highlights where to click.
+- The rest of your workspace: an AI agent's actions, limits and knowledge, your connectors and MCP servers, the events and
+  the tests of your outgoing webhooks, the team's groups, your channel and your widgets. Replacing a text or a webhook's
+  events, pausing that webhook, importing an MCP server's
   tools, turning on a widget or a channel link's button waits for your consent; posting on the channel and unlinking the
   number wait for your click.
 - Your subscription and your credits: it changes your plan, tops up a credit, takes the Credit line option, adds a user,
@@ -63,8 +66,8 @@ automation waits for your click, on the page it opens; a change to an agent alre
   (an e-mail, a call). As soon as you click a button it prepared, it knows and moves on to what follows, without you
   having to prompt it.
 - It removes nothing on its own, empties no value without your consent, connects no account, asks you for no key or
-  password, and writes to no contact without your click. To delete a campaign, a segment, an AI agent, a group or a
-  widget for example, or to stop a campaign, it opens the screen and highlights the exact button: you are the one who
+  password, and writes to no contact without your click. To delete (a scenario, a template, a contact, a
+  campaign for example), give or cut an access, or stop a campaign, it opens the screen and highlights the exact button: you are the one who
   clicks. To reply to a contact or send them a file, it opens their conversation and highlights the reply bar or the
   paperclip.
 
@@ -73,7 +76,7 @@ automation waits for your click, on the page it opens; a change to an agent alre
 - A test: when it has you click "Try" on a connector call, it reads the result itself.
 - The WhatsApp number: it opens "Connect WhatsApp" and guides you question by question; you are the one who answers.
 - What remains yours to do (deleting, connecting an account, pasting a key, giving access): it opens the screen and
-  tells you the exact step, from the help article.
+  highlights the exact button.
 - What no tool does, or what you ask it to: with your consent, it writes to the Messaging Me team, your need attached;
   the "Book a meeting with the team" button shows when the team offers meetings.
 

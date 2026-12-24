@@ -169,7 +169,7 @@ function SegmentsKlaviyo({ tenantId }: { tenantId: string }) {
   };
 
   const formulaire = (refusee: boolean) => (
-    <div className="space-y-3" data-testid="klaviyo-cle-formulaire">
+    <div className="space-y-3" data-testid={TESTID_CSM.klaviyoBrancher}>
       <label className="block text-sm text-ink-900">
         {t('Clé privée Klaviyo', 'Klaviyo private key')}
         <input

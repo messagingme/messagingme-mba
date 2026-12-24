@@ -55,11 +55,11 @@ describe('les outils MCP des webhooks sortants', () => {
     expect(parCle).not.toContain('send_test_event');
   });
 
-  it('🔴 la personne de la console (son CSM, sans autorisation OAuth) ne crée ni ne modifie une adresse', async () => {
+  it('🔴 la personne de la console (son CSM, sans autorisation OAuth) ne crée pas une adresse, et n’en renouvelle pas le secret', async () => {
     const { d, creees } = deps();
     const console = { userId: 'u1', autorisationId: null };
     await expect(outil('create_webhook_endpoint').executer(d, T, { url: 'https://app.client.fr/hook' }, console)).rejects.toThrow(/page Webhooks/);
-    await expect(outil('update_webhook_endpoint').executer(d, T, { id: '11111111-1111-4111-8111-111111111111', active: false }, console)).rejects.toThrow(/page Webhooks/);
+    await expect(outil('update_webhook_endpoint').executer(d, T, { adresse_id: '11111111-1111-4111-8111-111111111111', active: false, rotate_secret: true }, console)).rejects.toThrow(/page Webhooks/);
     expect(creees).toEqual([]);
   });
 
@@ -325,6 +325,17 @@ describe('modifier et supprimer une adresse depuis Claude (marche arrière, tâc
     await expect(outil('update_webhook_endpoint').executer(d, T, { adresse_id: A, active: true }, { userId: 'u1', autorisationId: 'aut-1' }))
       .rejects.toThrow(/Limite de votre offre atteinte : 1 adresse de webhook sortant/);
     expect(ecrits).toEqual([]);
+  });
+
+  it('🔴 le CSM de la console règle une adresse (ses événements, sa pause, son nom), au nom de la personne ; un secret demandé avec n’écrit RIEN', async () => {
+    const { d, ecrits, tournes, audit } = avecAdresse();
+    const console = { userId: 'u1', autorisationId: null };
+    await outil('update_webhook_endpoint').executer(d, T, { adresse_id: A, types: ['message.received'], active: false }, console);
+    expect(ecrits).toHaveLength(1);
+    expect(audit.at(-1)).toMatchObject({ action: 'evenements.adresse_modifiee', userId: 'u1' });
+    await expect(outil('update_webhook_endpoint').executer(d, T, { adresse_id: A, active: true, rotate_secret: true }, console)).rejects.toThrow(/page Webhooks/);
+    expect(ecrits).toHaveLength(1);
+    expect(tournes).toEqual([]);
   });
 
   it('🔴 l’URL ne se modifie pas : refusée par le serveur AVANT l’outil, avec le chemin (supprimer puis recréer) ; une saisie vide aussi', async () => {

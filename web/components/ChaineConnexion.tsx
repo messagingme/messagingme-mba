@@ -190,14 +190,16 @@ function Connectee({
         >
           {busy ? t('Test en cours…', 'Testing…') : t('Tester la connexion', 'Test connection')}
         </Bouton>
-        <button
-          type="button"
-          onClick={() => setEdition((v) => !v)}
-          className="text-sm font-medium text-brand-600 hover:text-brand-700"
-          data-testid="chaine-modifier"
-        >
-          {edition ? t('Annuler', 'Cancel') : t('Changer les identifiants', 'Change credentials')}
-        </button>
+        <span className="inline-flex" data-testid={TESTID_CSM.chaineIdentifiants}>
+          <button
+            type="button"
+            onClick={() => setEdition((v) => !v)}
+            className="text-sm font-medium text-brand-600 hover:text-brand-700"
+            data-testid="chaine-modifier"
+          >
+            {edition ? t('Annuler', 'Cancel') : t('Changer les identifiants', 'Change credentials')}
+          </button>
+        </span>
         {message ? (
           <span
             className={`text-sm ${message.ton === 'ok' ? 'text-succes-600' : 'text-danger'}`}
@@ -405,14 +407,16 @@ function EtatVide({
           </Bouton>
           <p className="mt-4 border-t border-ink-100 pt-4 text-sm text-ink-500">
             {t('Votre chaîne existe déjà ?', 'Already have a channel?')}{' '}
-            <button
-              type="button"
-              onClick={() => setSaisie(true)}
-              className="font-medium text-brand-600 hover:text-brand-700"
-              data-testid="chaine-saisir-identifiants"
-            >
-              {t('Saisissez ses identifiants', 'Enter its credentials')}
-            </button>
+            <span className="inline-flex" data-testid={TESTID_CSM.chaineIdentifiants}>
+              <button
+                type="button"
+                onClick={() => setSaisie(true)}
+                className="font-medium text-brand-600 hover:text-brand-700"
+                data-testid="chaine-saisir-identifiants"
+              >
+                {t('Saisissez ses identifiants', 'Enter its credentials')}
+              </button>
+            </span>
           </p>
         </div>
       )}

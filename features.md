@@ -3002,6 +3002,10 @@ avant d'être mis en ligne.
   attend, et le « voir » y mène ensuite. Ce qu'il vient de faire reste entouré : un écran seulement nommé dans son résumé
   s'ouvre à votre clic, jamais de lui-même.
 - **Une question à la fois** : il ne pose qu'une question par message, et attend la réponse.
+- **Une demande floue ou tordue, il l'ouvre au lieu de la deviner** (2026-12-24) : quand plusieurs besoins pourraient y
+  répondre, ou aucun, il redit en une phrase ce qu'il a compris, puis pose une question ouverte sur votre situation, au lieu
+  de vous ramener à deux choix ; s'il en propose, le dernier est « autre chose ». Ce que vous avez déjà dit (« pas ceux qui
+  ont dit non ») est noté, et n'est pas redemandé.
 - **L'offre d'abord, et rien de poussé** : avant de rien concevoir, il lit ce que l'offre de l'espace permet. Une demande
   qu'elle n'ouvre pas, il vous le dit tout de suite, avec la plus petite offre qui l'ouvre (même deux crans au-dessus) et
   son prix, ou « sur devis ». Il ne vous propose ni un besoin ni une option (des rendez-vous, un budget) que vous n'avez
@@ -3077,15 +3081,16 @@ avant d'être mis en ligne.
   messages) ; remplacer
   le premier message d'une automation ; changer la liste des champs importés de HubSpot ; « Créer des tâches dans HubSpot »,
   qui vaut pour tout votre portail ; retirer une attestation, ce qui éteint les messages de la boutique. Éteindre est
-  direct. Brancher un outil, le débrancher ou supprimer une automation HubSpot reste votre geste : pour débrancher (Shopify,
-  WooCommerce, Klaviyo, HubSpot) et pour supprimer, il entoure exactement où cliquer.
+  direct. Brancher un outil, le débrancher (Shopify, WooCommerce, Klaviyo, HubSpot) ou supprimer une automation HubSpot reste
+  votre geste : il entoure exactement où cliquer.
 - **Le reste de l'espace qui n'engage aucune dépense, il le règle aussi** (2026-12-23) : les actions, les limites et les
-  fiches de connaissance d'un agent IA, les appels de vos connecteurs, les outils de vos serveurs MCP, les essais et les
-  rejeux de vos webhooks sortants, les groupes de l'équipe, le nom de l'espace, les e-mails que vous recevez de nous, l'essai
+  fiches de connaissance d'un agent IA, les appels de vos connecteurs, les outils de vos serveurs MCP, les événements, la
+  pause, les essais et les rejeux de vos webhooks sortants, les groupes de l'équipe, le nom de l'espace, les e-mails que vous recevez de nous, l'essai
   d'une boîte d'envoi, les liens de votre chaîne et vos widgets. Il ouvre l'écran et entoure la ligne ; un webhook essayé ou
   rejoué s'ouvre sur son journal. Attendent votre accord dans le panneau, qui nomme l'objet : remplacer le texte d'une fiche
   de connaissance, la consigne ou les champs d'une action, « Quand ne pas l'appeler » d'un outil MCP, les en-têtes, les
-  paramètres, les données ou le corps d'un appel de connecteur ; importer un serveur MCP, ce qui peut retirer un outil à vos
+  paramètres, les données ou le corps d'un appel de connecteur ; changer les événements d'un webhook sortant ou le mettre en
+  pause (ce qui arrive pendant la pause ne part pas plus tard) ; importer un serveur MCP, ce qui peut retirer un outil à vos
   agents ; allumer le bouton d'un lien de chaîne ou la bulle d'un widget. Une publication de la chaîne et un numéro délié ou
   relié attendent votre clic, sur la page qu'il prépare. Supprimer un agent, une action, un connecteur, un
   serveur MCP, un webhook sortant, un groupe, une boîte d'envoi ou un widget, et déconnecter le numéro ou la chaîne, reste
@@ -3100,6 +3105,16 @@ avant d'être mis en ligne.
   accord dans le panneau : changer de formule quand vous en payez déjà une (l'accord dit la formule, sa période et son prix ;
   vers le Pro, la différence est prélevée aussitôt au prorata), et garder ou rendre votre numéro fourni à la fin du Pro. Il marque aussi un modèle « Un document par
   destinataire ».
+- **Tout ce qui reste votre geste a son bouton entouré** (2026-12-24) : ce qui efface, ce qui donne ou coupe un accès et ce
+  qui sort un secret, il ne le fait jamais lui-même. Demandez-le : il ouvre l'écran là où le bouton existe et l'entoure, sous
+  son mot exact. Supprimer un scénario (son menu ⋯ s'ouvre tout seul), une automation, un webhook entrant ou son dernier
+  contenu reçu, un formulaire, un modèle WhatsApp ou d'e-mail, un message RCS, un tableau, un brouillon de publicité, un
+  champ, un fichier, une fiche de connaissance (il la déplie), effacer une conversation, révoquer une clé d'API ou une
+  application ; renommer un membre, changer son rôle, couper ou rendre son accès, le supprimer ; le secret d'un webhook, une
+  boîte d'envoi ; brancher Shopify, WooCommerce, Klaviyo, HubSpot, le RCS ou la chaîne. Pour supprimer des contacts, il en
+  coche jusqu'à cinq d'avance et les nomme au-dessus de la liste ; au-delà, il vous dit comment les filtrer et les cocher.
+  Rien ne part sans votre clic, et la confirmation de l'écran reste là où il en demande une ; un tableau, un brouillon de
+  publicité et une fiche de connaissance partent dès le clic, et il vous le dit.
 - **Répondre à un contact, ou lui envoyer un fichier, reste votre geste, et il vous montre où** (2026-12-24) : demandez
   « comment envoyer mon devis en PDF à ce client ? » en le nommant, il ouvre sa conversation dans l'Inbox et entoure le
   trombone « Joindre un fichier » ; pour un texte, la barre de réponse, avec le texte qu'il vous propose dans le panneau. Il

@@ -195,7 +195,7 @@ function FieldsInner({ session }: { session: Session }) {
                   <td className="px-5 py-3 text-right">
                     <div className="flex items-center justify-end gap-3">
                       {savingKey === f.key && <span className="text-xs text-ink-400">…</span>}
-                      <button onClick={() => void remove(f)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
+                      <button onClick={() => void remove(f)} data-testid={TESTID_CSM.champSupprimer(f.key)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
                     </div>
                   </td>
                 </tr>

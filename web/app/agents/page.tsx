@@ -511,6 +511,8 @@ function Ecran({ tenantId }: { tenantId: string }) {
                 tenantId={tenantId}
                 agentId={ouvert.id}
                 urlSuggeree={urlSuggeree}
+                ficheDemandee={params.get('fiche')}
+                onFicheRepliee={() => aller(ouvert.id, 'connaissance')}
                 onChange={() => rafraichirManques(ouvert.id)}
               />
             )}

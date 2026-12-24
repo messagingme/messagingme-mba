@@ -221,6 +221,39 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   delete_widget: ['Je vous montre le bouton qui supprime le widget', 'Showing you the button that deletes the widget'],
   disconnect_number: ['Je vous montre le bouton qui déconnecte le numéro', 'Showing you the button that disconnects the number'],
   disconnect_channel: ['Je vous montre où déconnecter la chaîne', 'Showing you where to disconnect the channel'],
+  // Les derniers gestes de la personne à recevoir leur bouton (2026-12-24).
+  update_webhook_endpoint: ['Je règle votre webhook sortant', 'Adjusting your outgoing webhook'],
+  delete_scenario: ['Je vous montre le bouton qui supprime le scénario', 'Showing you the button that deletes the scenario'],
+  delete_automation: ['Je vous montre le bouton qui supprime l’automation', 'Showing you the button that deletes the automation'],
+  delete_incoming_webhook: ['Je vous montre le bouton qui supprime le webhook entrant', 'Showing you the button that deletes the incoming webhook'],
+  erase_incoming_webhook_payload: ['Je vous montre où effacer le dernier contenu reçu', 'Showing you where to erase the last content received'],
+  delete_whatsapp_form: ['Je vous montre le bouton qui supprime le formulaire', 'Showing you the button that deletes the form'],
+  delete_email_template: ['Je vous montre le bouton qui supprime le modèle d’e-mail', 'Showing you the button that deletes the email template'],
+  delete_rcs_message: ['Je vous montre le bouton qui supprime le message RCS', 'Showing you the button that deletes the RCS message'],
+  delete_scenario_report: ['Je vous montre le bouton qui supprime le tableau', 'Showing you the button that deletes the report'],
+  delete_ad_draft: ['Je vous montre le bouton qui supprime le brouillon de publicité', 'Showing you the button that deletes the ad draft'],
+  delete_template: ['Je vous montre le bouton qui supprime le modèle', 'Showing you the button that deletes the template'],
+  delete_field: ['Je vous montre le bouton qui supprime le champ', 'Showing you the button that deletes the field'],
+  delete_media: ['Je vous montre le bouton qui supprime le fichier', 'Showing you the button that deletes the file'],
+  erase_conversation_messages: ['Je vous montre le bouton qui efface la conversation', 'Showing you the button that erases the conversation'],
+  delete_knowledge: ['Je vous montre où supprimer la fiche de connaissance', 'Showing you where to delete the knowledge entry'],
+  delete_contacts: ['Je vous montre où supprimer ces contacts', 'Showing you where to delete these contacts'],
+  prepare_contacts_deletion: ['Je vous montre où supprimer ces contacts', 'Showing you where to delete these contacts'],
+  revoke_api_key: ['Je vous montre le bouton qui révoque la clé', 'Showing you the button that revokes the key'],
+  revoke_authorized_app: ['Je vous montre le bouton qui révoque l’application', 'Showing you the button that revokes the app'],
+  remove_member: ['Je vous montre le bouton qui supprime le membre', 'Showing you the button that removes the member'],
+  rename_member: ['Je vous montre où renommer le membre', 'Showing you where to rename the member'],
+  set_member_role: ['Je vous montre où changer son rôle', 'Showing you where to change their role'],
+  set_member_disabled: ['Je vous montre où couper ou rendre son accès', 'Showing you where to cut or restore their access'],
+  set_incoming_webhook_secret: ['Je vous montre où régler le secret du webhook', 'Showing you where to set the webhook’s secret'],
+  update_email_account: ['Je vous montre où modifier la boîte d’envoi', 'Showing you where to edit the mailbox'],
+  connect_shopify: ['Je vous montre où brancher votre boutique Shopify', 'Showing you where to connect your Shopify store'],
+  connect_woocommerce: ['Je vous montre où brancher votre boutique WooCommerce', 'Showing you where to connect your WooCommerce store'],
+  connect_klaviyo: ['Je vous montre où brancher Klaviyo', 'Showing you where to connect Klaviyo'],
+  connect_hubspot: ['Je vous montre où connecter HubSpot', 'Showing you where to connect HubSpot'],
+  connect_rcs_channel: ['Je vous montre où activer le RCS', 'Showing you where to turn on RCS'],
+  connect_channel: ['Je vous montre où connecter la chaîne', 'Showing you where to connect the channel'],
+  disconnect_rcs_channel: ['Je vous montre où couper le RCS', 'Showing you where to turn off RCS'],
 };
 
 /**
@@ -332,6 +365,10 @@ const ECRASEMENTS: Readonly<Record<string, readonly [string, string]>> = {
     'Cette modification remplace en entier les paramètres, les en-têtes, les données ou le corps de cet appel, sans retour arrière : une clé que vous y aviez mise à la main serait perdue. Elle attend votre accord :',
     'This change replaces the whole parameters, headers, data or body of this call, with no way back: a key you typed there yourself would be lost. It waits for your consent:',
   ],
+  update_webhook_endpoint: [
+    'Cette modification remplace les événements que ce webhook sortant reçoit, ou le met en pause : ce qui arrive pendant une pause ne lui sera pas envoyé plus tard. Elle attend votre accord :',
+    'This change replaces the events this outgoing webhook receives, or pauses it: what happens during a pause will not be sent later. It waits for your consent:',
+  ],
 };
 /** Les outils qui règlent une automation d'une boutique ou de HubSpot (lot 10) : leur accord la nomme, elle ne change pas de nom. */
 const MESSAGES_AUTOMATIQUES: ReadonlySet<string> = new Set(['set_shopify_message', 'set_woocommerce_automation', 'set_hubspot_line']);
@@ -438,6 +475,7 @@ const VERBES_DU_BOUTON_MONTRE: Readonly<Record<string, readonly [string, string]
   // Ce que la personne crée elle-même (essai 417).
   create_webhook_endpoint: ['Je vous montre où créer l’adresse', 'Showing you where to create the address'],
   create_api_key: ['Je vous montre où créer la clé', 'Showing you where to create the key'],
+  update_webhook_endpoint: ['Je vous montre où renouveler le secret', 'Showing you where to rotate the secret'],
   invite_member: ['Je vous montre où inviter un membre', 'Showing you where to invite a member'],
   create_mcp_server: ['Je vous montre où déclarer le serveur MCP', 'Showing you where to declare the MCP server'],
   // Écrire à un contact : la personne envoie, dans l'Inbox.

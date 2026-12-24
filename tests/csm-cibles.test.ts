@@ -7,7 +7,7 @@ import { contexte } from '../src/csm/console/executeur';
 import { ECRITURES_MCP } from '../src/csm/console/pas';
 import {
   BOUTONS_DES_EXCLUSIONS, boutonDeLExclusion, CIBLES_DES_ECRITURES, cibleDeLEcriture, ECRITURES_A_CARTOGRAPHIER, ECRITURES_SANS_CIBLE,
-  ESSAI_DANS_LA_CONSOLE, exclusionParSesArguments, GESTES_DES_ECRITURES, gesteDeLEcriture, ouiDeLEcriture,
+  ESSAI_DANS_LA_CONSOLE, exclusionParSesArguments, EXCLUSIONS_SANS_BOUTON, GESTES_DES_ECRITURES, gesteDeLEcriture, ouiDeLEcriture,
 } from '../src/csm/console/cibles';
 import { ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import {
@@ -16,7 +16,7 @@ import {
 } from '../src/csm/console/fil';
 import { monter, ouvrir, reponse, tour } from './csm-fixtures';
 import {
-  CHEMIN_CSM, cleDEtiquette, estCleSure, estUnGeste, lieLAppel, mentionSansOuverture, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
+  CHEMIN_CSM, cleDEtiquette, CONTACTS_COCHES_MAX, estCleSure, estUnGeste, lieLAppel, mentionSansOuverture, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
 } from '../web/lib/partage/cibles-console';
 import { ECRANS_CONSOLE } from '../web/lib/partage/ecrans-console';
 import type { EntreeLue } from '../web/lib/partage/tunnel-csm';
@@ -1340,6 +1340,16 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     delete_group: { group_id: ID }, delete_email_account: { account_id: ID }, delete_widget: { widget_id: ID }, disconnect_number: {}, disconnect_channel: {},
     // Ce que la personne crée elle-même (essai 417) : l'encadré, à une place fixe.
     create_webhook_endpoint: {}, create_api_key: {}, invite_member: {}, create_mcp_server: {},
+    // Les gestes dont le bouton manquait encore (2026-12-24).
+    delete_scenario: { scenario: ID }, delete_automation: { automation_id: ID }, delete_incoming_webhook: { webhook_id: ID },
+    erase_incoming_webhook_payload: { webhook_id: ID }, delete_whatsapp_form: { form_id: '123' }, delete_email_template: { template_id: ID },
+    delete_rcs_message: { id: ID }, delete_scenario_report: { report: ID }, delete_ad_draft: { draft_id: ID }, delete_template: { name: 'relance_devis' },
+    delete_field: { key: 'ville' }, delete_media: { code: 'k7Q2' }, erase_conversation_messages: { conversation_id: ID },
+    delete_knowledge: { agent_id: ID, ids: [ID] }, delete_contacts: { contact_ids: [ID] }, prepare_contacts_deletion: { contact_ids: [ID] },
+    revoke_api_key: { key_id: ID }, revoke_authorized_app: { authorization_id: ID }, remove_member: { member_id: ID },
+    rename_member: { member_id: ID, name: 'Léa' }, set_member_role: { member_id: ID, role: 'agent' }, set_member_disabled: { member_id: ID, disabled: true },
+    set_incoming_webhook_secret: { webhook_id: ID }, update_webhook_endpoint: { adresse_id: ID, rotate_secret: true }, update_email_account: { account_id: ID },
+    connect_shopify: {}, connect_woocommerce: {}, connect_klaviyo: {}, connect_hubspot: {}, connect_rcs_channel: {}, connect_channel: {}, disconnect_rcs_channel: {},
     // Écrire à un contact : dans sa conversation de l'Inbox.
     send_message: { conversation_id: ID, message: { type: 'document' } }, reply_in_open_window: { conversation_id: ID, text: 'Bonjour' },
   };
@@ -1350,12 +1360,19 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     disconnect_number: 'Déconnecter le numéro', disconnect_channel: 'Débrancher',
     create_webhook_endpoint: 'Créer l’adresse', create_api_key: 'Créer la clé', invite_member: 'Inviter', create_mcp_server: 'Déclarer un serveur MCP',
     send_message: 'Joindre un fichier', reply_in_open_window: 'Envoyer',
+    erase_incoming_webhook_payload: 'oublier ce contenu', erase_conversation_messages: 'Effacer le contenu', delete_knowledge: 'Supprimer cette fiche',
+    delete_contacts: 'Action', prepare_contacts_deletion: 'Action', revoke_api_key: 'Révoquer', revoke_authorized_app: 'Révoquer',
+    rename_member: 'prénom', set_member_role: 'Rôle', set_member_disabled: 'Révoquer', set_incoming_webhook_secret: 'Générer un secret',
+    update_webhook_endpoint: 'Renouveler le secret', update_email_account: 'Modifier', connect_shopify: 'Brancher la boutique',
+    connect_woocommerce: 'Brancher la boutique', connect_klaviyo: 'Brancher Klaviyo', connect_hubspot: 'Connecter HubSpot',
+    connect_rcs_channel: 'Activer le RCS', connect_channel: 'Saisissez ses identifiants', disconnect_rcs_channel: 'Couper',
   };
 
   it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
     for (const nom of Object.keys(EXCLUSIONS_DE_LA_FAMILLE)) expect(Object.hasOwn(BOUTONS_DES_EXCLUSIONS, nom), nom).toBe(true);
-    const schemas = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, { enum?: unknown[] }> } }>)
+    const schemas = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, { type?: string; enum?: unknown[] }> } }>)
       .map((o) => [o.nom, o.entree?.properties ?? {}]));
+    expect(Object.keys(EXCLUSIONS_DE_LA_FAMILLE).sort()).toEqual(Object.keys(BOUTONS_DES_EXCLUSIONS).sort());
     for (const [nom, b] of Object.entries(BOUTONS_DES_EXCLUSIONS)) {
       expect(schemas.has(nom), nom).toBe(true);
       if (b.seulement === undefined) {
@@ -1364,7 +1381,70 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
       }
       // Un outil permis : son argument et sa valeur existent dans son schéma, sinon le geste ne serait jamais reconnu.
       expect(jamaisDansLaConsole(nom), nom).toBe(false);
-      expect(schemas.get(nom)![b.seulement.argument]?.enum, nom).toContain(b.seulement.valeur);
+      const argument = schemas.get(nom)![b.seulement.argument];
+      if (typeof b.seulement.valeur === 'boolean') expect(argument?.type, nom).toBe('boolean');
+      else expect(argument?.enum, nom).toContain(b.seulement.valeur);
+    }
+  });
+
+  it('🔴 AUCUNE exclusion du catalogue sans bouton à montrer, sauf celles qui disent pourquoi (trente-quatre en manquaient, 2026-12-24)', () => {
+    const exclus = (OUTILS as ReadonlyArray<{ nom: string }>).map((o) => o.nom).filter(jamaisDansLaConsole);
+    expect(exclus.length).toBeGreaterThan(50);
+    expect(exclus.filter((n) => !Object.hasOwn(BOUTONS_DES_EXCLUSIONS, n)).sort()).toEqual(Object.keys(EXCLUSIONS_SANS_BOUTON).sort());
+    for (const [nom, raison] of Object.entries(EXCLUSIONS_SANS_BOUTON)) expect(raison.length, nom).toBeGreaterThan(40);
+    const panneau = readFileSync(join(WEB, 'components', 'PanneauCsm.tsx'), 'utf8');
+    const muets = Object.keys(BOUTONS_DES_EXCLUSIONS).filter((n) => !new RegExp(`\\n  ${n}: \\['[^'\\n]+', '[^'\\n]+'\\],`).test(panneau));
+    expect(muets, 'sans libellé au panneau').toEqual([]);
+  });
+
+  it('🔴 les gestes qui manquaient : l’objet de CET appel, son écran ouvert là où le bouton existe, le mot de l’écran', () => {
+    const HAUT = ID.toUpperCase();
+    for (const [nom, args, cle, chemin, testid] of [
+      ['delete_scenario', { scenario: HAUT }, `objet_supprimer:scenario_${ID}`, `/workflows?id=${ID}&menu=1`, `scenario-supprimer-${ID}`],
+      ['delete_automation', { automation_id: ID }, `objet_supprimer:automation_${ID}`, '/automations', `automation-supprimer-${ID}`],
+      ['delete_incoming_webhook', { webhook_id: ID }, `objet_supprimer:webhook_${ID}`, '/webhooks', `webhook-supprimer-${ID}`],
+      ['erase_incoming_webhook_payload', { webhook_id: ID }, `objet_supprimer:contenu_${ID}`, `/webhooks?webhook=${ID}`, `webhook-oublier-${ID}`],
+      ['delete_template', { name: 'relance_devis_2' }, 'objet_supprimer:modele_relance_devis_2', '/templates?id=relance_devis_2', 'modele-supprimer-relance_devis_2'],
+      ['delete_field', { key: 'date_rdv' }, 'objet_supprimer:champ_date_rdv', '/fields', 'champ-supprimer-date_rdv'],
+      ['delete_knowledge', { agent_id: HAUT, ids: [OUI.toUpperCase(), ID] }, `objet_supprimer:connaissance_${ID}_${OUI}`, `/agents?id=${ID}&tab=connaissance&fiche=${OUI}`, `kb-supprimer-${OUI}`],
+      ['delete_contacts', { contact_ids: [HAUT, OUI] }, `objet_supprimer:contacts_${ID}_${OUI}`, `/contacts?selection=${ID},${OUI}`, 'contacts-action'],
+      ['erase_conversation_messages', { conversation_id: ID }, `objet_supprimer:conversation_${ID}`, `/inbox?c=${ID}`, `conversation-effacer-${ID}`],
+      ['remove_member', { member_id: ID }, `objet_supprimer:membre_${ID}`, '/admin', `membre-supprimer-${ID}`],
+      ['set_member_role', { member_id: ID, role: 'agent' }, `reglage_reserve:role_${ID}`, '/admin', `membre-role-${ID}`],
+      ['update_webhook_endpoint', { adresse_id: ID, rotate_secret: true }, `reglage_reserve:signature_${ID}`, '/developers/evenements', `evt-secret-${ID}`],
+      ['connect_klaviyo', {}, 'creation:klaviyo', '/integrations#integration-klaviyo', 'klaviyo-cle-formulaire'],
+      ['connect_channel', {}, 'creation:chaine', '/chaine', 'chaine-identifiants-ouvrir'],
+      ['disconnect_rcs_channel', {}, 'integration_debrancher:rcs', '/accueil', 'canal-rcs-toggle'],
+    ] as ReadonlyArray<readonly [string, Record<string, unknown>, string, string, string]>) {
+      const m = boutonDeLExclusion(nom, args)!;
+      expect(m.cible, nom).toEqual({ chemin, testid });
+      expect(m.lien, nom).toBe(`objet:${cle}`);
+    }
+    // Le mot suit l'appel : rendre un accès, retirer un secret.
+    expect(boutonDeLExclusion('set_member_disabled', { member_id: ID, disabled: false })?.bouton.libelle).toBe('Réactiver');
+    expect(boutonDeLExclusion('set_incoming_webhook_secret', { webhook_id: ID, secret: false }))
+      .toMatchObject({ bouton: { libelle: 'Retirer le secret' }, cible: { chemin: `/webhooks?webhook=${ID}`, testid: `webhook-secret-retirer-${ID}` } });
+  });
+
+  it('🔴 supprimer des contacts : cinq cochés d’avance au plus, la clé tient dans un lien ; au-delà ou par étiquette, la liste seule', () => {
+    const cinq = Array.from({ length: CONTACTS_COCHES_MAX }, (_, i) => `${ID.slice(0, -1)}${i}`);
+    const plein = boutonDeLExclusion('delete_contacts', { contact_ids: cinq })!;
+    expect(plein.cible).toEqual({ chemin: `/contacts?selection=${cinq.join(',')}`, testid: 'contacts-action' });
+    expect(zoneCsm(plein.lien!)).toEqual({ ...plein.cible, objet: true });
+    for (const args of [{ contact_ids: [...cinq, OUI] }, { contact_ids: [] }, { contact_ids: [ID, '"]<x>'] }, { contact_ids: [ID, OUI], oldest: 1 }, { tags: ['vip'] }, {}]) {
+      expect(boutonDeLExclusion('delete_contacts', args), JSON.stringify(args)).toMatchObject({ cible: { chemin: '/contacts', testid: null }, lien: null });
+    }
+  });
+
+  it('🔴 un webhook sortant se règle par le CSM, sauf son secret ; ses événements remplacés et sa pause attendent l’accord', () => {
+    expect(exclusionParSesArguments('update_webhook_endpoint', { adresse_id: ID, rotate_secret: true })).toBe(true);
+    for (const args of [{ adresse_id: ID, types: ['message.received'] }, { adresse_id: ID, active: false }]) {
+      expect(exclusionParSesArguments('update_webhook_endpoint', args)).toBe(false);
+      expect(raisonDAccord('update_webhook_endpoint', [], args), JSON.stringify(args)).toBe('ecrasement');
+      expect(cibleDeLEcriture('update_webhook_endpoint', args, {})).toEqual({ chemin: '/developers/evenements', testid: `evt-adresse-${ID}` });
+    }
+    for (const args of [{ adresse_id: ID, active: true }, { adresse_id: ID, description: 'Production', rotate_secret: false }]) {
+      expect(raisonDAccord('update_webhook_endpoint', [], args), JSON.stringify(args)).toBeNull();
     }
   });
 
@@ -1462,8 +1542,8 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     // Une étiquette au nom piégé : sa clé dérivée, jamais le nom.
     expect(boutonDeLExclusion('delete_tag', { tag: '"]<x>' })?.lien).toMatch(/^objet:etiquette_supprimer:[A-Za-z0-9][A-Za-z0-9_-]*$/);
     expect(boutonDeLExclusion('delete_tag', {})).toMatchObject({ cible: { chemin: '/tags', testid: null }, lien: null });
-    // Une exclusion d'une famille pas encore cartographiée n'a pas de bouton : son refus reste celui d'avant.
-    expect(boutonDeLExclusion('delete_contacts', { tag: 'x' })).toBeNull();
+    // Une exclusion sans bouton (`EXCLUSIONS_SANS_BOUTON`) : son refus reste celui d'avant.
+    expect(boutonDeLExclusion('start_whatsapp_connection', {})).toBeNull();
   });
 
   it('chaque clé que le bouton lit dans les arguments existe dans le schéma de son outil', () => {

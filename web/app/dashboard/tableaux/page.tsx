@@ -368,7 +368,7 @@ function TableauxInner({ session }: { session: Session }) {
                   <Bouton variante="secondaire"
                     type="button"
                     onClick={() => void supprimer()}
-                    data-testid="tableau-supprimer"
+                    data-testid={TESTID_CSM.tableauSupprimer(ouvertId)}
                   >
                     {t('Supprimer', 'Delete')}
                   </Bouton>

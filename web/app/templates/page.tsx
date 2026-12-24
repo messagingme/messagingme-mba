@@ -284,7 +284,7 @@ function TemplatesInner({ session }: { session: Session }) {
                         {rangeable && (
                           <button onClick={() => setADeplacer([tpl.name])} data-testid={`template-deplacer-${tpl.name}-${tpl.language}`} className="font-medium text-brand-600 hover:text-brand-700">{t('Déplacer vers…', 'Move to…')}</button>
                         )}
-                        <button onClick={() => remove(tpl)} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</button>
+                        <button onClick={() => remove(tpl)} data-testid={TESTID_CSM.modeleSupprimer(tpl.name)} className="font-medium text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</button>
                       </div>
                     </td>
                   </tr>

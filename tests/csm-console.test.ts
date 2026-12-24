@@ -184,12 +184,14 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
     for (const nom of ['erase_conversation_messages', 'erase_incoming_webhook_payload', 'delete_contacts', 'delete_field',
       'prepare_contacts_deletion', 'disconnect_number', 'revoke_api_key', 'connect_shopify', 'connect_hubspot',
       'invite_member', 'rename_member', 'remove_member', 'set_member_role', 'set_member_disabled', 'create_api_key',
-      'create_webhook_endpoint', 'update_webhook_endpoint', 'set_incoming_webhook_secret', 'create_mcp_server',
+      'create_webhook_endpoint', 'set_incoming_webhook_secret', 'create_mcp_server',
       'update_email_account', 'send_message', 'reply_in_open_window', 'start_whatsapp_connection', 'watch_whatsapp_connection']) {
       expect(NOMS_MCP.has(nom), `${nom} existe au serveur`).toBe(true);
       expect(jamaisDansLaConsole(nom), nom).toBe(true);
     }
     expect(jamaisDansLaConsole('create_scenario')).toBe(false);
+    // Un webhook sortant se règle, hors son secret neuf, qu'`exclusionParSesArguments` refuse (`csm-cibles.test.ts`).
+    expect(jamaisDansLaConsole('update_webhook_endpoint')).toBe(false);
   });
 
   it('couvrent chaque outil que nomme un niveau que la console mène (ce qu’il fait, son test, ses prérequis)', () => {

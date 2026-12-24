@@ -264,6 +264,40 @@ export const TESTID_CSM = {
   declarerServeurMcp: 'mcp-declarer',
   /** Les « Supprimer » que la personne clique elle-même, chacun sur la ligne de son objet. */
   agentSupprimer: (id: string): string => `agent-supprimer-${id}`,
+  // Les boutons de la personne qui manquaient encore (2026-12-24). 🔴 Celui d'un scénario vit dans son menu ⋯ : menu fermé, c'est
+  // le ⋯ qui porte le repère ; ouvert (`CHEMIN_CSM.scenarioMenu` l'ouvre), c'est « Supprimer » lui-même.
+  scenarioSupprimer: (id: string): string => `scenario-supprimer-${id}`,
+  automationSupprimer: (id: string): string => `automation-supprimer-${id}`,
+  webhookSupprimer: (id: string): string => `webhook-supprimer-${id}`,
+  webhookSecret: (id: string): string => `webhook-secret-generer-${id}`,
+  webhookSecretRetirer: (id: string): string => `webhook-secret-retirer-${id}`,
+  webhookOublier: (id: string): string => `webhook-oublier-${id}`,
+  formulaireSupprimer: (id: string): string => `formulaire-supprimer-${id}`,
+  modeleEmailSupprimer: (id: string): string => `modele-email-supprimer-${id}`,
+  messageRcsSupprimer: (id: string): string => `rcs-message-supprimer-${id}`,
+  tableauSupprimer: (id: string): string => `tableau-supprimer-${id}`,
+  pubBrouillonSupprimer: (id: string): string => `pub-brouillon-jeter-${id}`,
+  modeleSupprimer: (nom: string): string => `modele-supprimer-${nom}`,
+  champSupprimer: (cle: string): string => `champ-supprimer-${cle}`,
+  mediaSupprimer: (code: string): string => `media-supprimer-${code}`,
+  conversationEffacer: (id: string): string => `conversation-effacer-${id}`,
+  connaissanceSupprimer: (id: string): string => `kb-supprimer-${id}`,
+  /** Le bouton « Action » de la barre des contacts cochés, où vit leur « Supprimer ». */
+  contactsAction: 'contacts-action',
+  cleApiRevoquer: (id: string): string => `cle-api-revoquer-${id}`,
+  applicationRevoquer: (id: string): string => `revoquer-${id}`,
+  /** Un membre de l'équipe : son nom et son rôle, qui se règlent sur sa ligne, son accès et sa suppression. */
+  membreNom: (id: string): string => `membre-nom-${id}`,
+  membreRole: (id: string): string => `membre-role-${id}`,
+  membreAcces: (id: string): string => `membre-acces-${id}`,
+  membreSupprimer: (id: string): string => `membre-supprimer-${id}`,
+  adresseSortanteSecret: (id: string): string => `evt-secret-${id}`,
+  boiteEmailModifier: (id: string): string => `boite-email-modifier-${id}`,
+  klaviyoBrancher: 'klaviyo-cle-formulaire',
+  hubspotConnecter: 'integration-hubspot-connecter',
+  rcsActiver: 'rcs-channel-activate',
+  rcsDeconnecter: 'canal-rcs-toggle',
+  chaineIdentifiants: 'chaine-identifiants-ouvrir',
   outilSupprimer: (id: string): string => `outil-retirer-${id}`,
   connecteurSupprimer: (id: string): string => `source-supprimer-${id}`,
   appelSupprimer: (id: string): string => `requete-supprimer-${id}`,
@@ -345,6 +379,8 @@ export const TESTID_DES_REPERES = {
   boutonDuOui: repereCsm('mettre_en_ligne')!.testid,
   quiRepond: repereCsm('choisir_repondeur')!.testid,
   activerNumero: repereCsm('activer_numero')!.testid,
+  brancherShopify: repereCsm('brancher_shopify')!.testid,
+  brancherWoocommerce: repereCsm('brancher_woocommerce')!.testid,
 } as const;
 
 /** Où le CSM emmène, et ce qu'il y entoure (`null` : la page seule, rien de plus précis ne s'y désigne). */
@@ -386,6 +422,8 @@ export const CHEMIN_CSM = {
   accueil: '/accueil',
   agents: '/agents',
   agent: (id: string, onglet?: OngletAgentCsm): string => `/agents?id=${enc(id)}${onglet === undefined ? '' : `&tab=${onglet}`}`,
+  /** Une fiche de connaissance d'un agent IA, dépliée (`&fiche=`) : sa croix n'existe qu'une fois la fiche ouverte. */
+  connaissance: (agent: string, fiche: string): string => `/agents?id=${enc(agent)}&tab=connaissance&fiche=${enc(fiche)}`,
   scenarios: '/workflows',
   /**
    * Un scénario, sa ligne (`?id=`, parité des deux CSM, lot 8) : la liste s'ouvre sur « Tous » quand le dossier retenu par le
@@ -394,9 +432,13 @@ export const CHEMIN_CSM = {
   scenario: (id: string): string => `/workflows?id=${enc(id)}`,
   /** L'éditeur d'un scénario, ouvert par son identifiant (`?open=`, que la liste des scénarios relit). */
   scenarioOuvert: (id: string): string => `/workflows?open=${enc(id)}`,
+  /** Un scénario, sa ligne et son menu ⋯ ouvert (`&menu=1`), où se trouve « Supprimer ». */
+  scenarioMenu: (id: string): string => `/workflows?id=${enc(id)}&menu=1`,
   miseEnLigne: (id: string): string => `${PAGE_DU_OUI}?id=${enc(id)}`,
   automations: '/automations',
   webhooks: '/webhooks',
+  /** Un webhook entrant, son détail ouvert (`?webhook=`) : son secret et le dernier contenu reçu n'existent que là. */
+  webhook: (id: string): string => `/webhooks?webhook=${enc(id)}`,
   formulaires: '/flows',
   widgets: '/widgets',
   modeles: '/templates',
@@ -428,6 +470,8 @@ export const CHEMIN_CSM = {
    * (`?contact=`), même hors de la page de la liste affichée.
    */
   contact: (id: string): string => `${CONTACTS}?contact=${enc(id)}`,
+  /** Des contacts cochés dans la liste (`?selection=`, des uuid séparés d'une virgule), et nommés dans la barre d'action. */
+  contactsCoches: (ids: readonly string[]): string => `${CONTACTS}?selection=${ids.map(enc).join(',')}`,
   // Les réglages de la famille des contacts, des champs et de l'Inbox (lot 7), dérivés de la carte.
   securiteIa: ecranDeLaCarte('securite-ia'),
   consentement: ecranDeLaCarte('securite-consentement'),
@@ -457,6 +501,7 @@ export const CHEMIN_CSM = {
   /** Une adresse de webhook sortant, son journal ouvert (`?adresse=`, que la page relit). */
   adresseSortante: (id: string): string => `${ADRESSES_SORTANTES}?adresse=${enc(id)}`,
   equipe: '/admin',
+  clesApi: ecranDeLaCarte('api-keys'),
   compte: '/compte',
   boitesEmail: ecranDeLaCarte('email-accounts'),
   chaine: ecranDeLaCarte('chaine'),
@@ -471,19 +516,29 @@ const DEBRANCHER: Readonly<Record<string, CibleConsole>> = {
   // Lot 11 : le numéro et la chaîne, sur l'Accueil.
   numero: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.numeroDeconnecter },
   chaine: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.chaineDeconnecter },
+  rcs: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.rcsDeconnecter },
 };
 
 /**
- * Où la personne crée elle-même ce que le CSM ne crée jamais (un secret, un accès), par sa clé : l'encadré à remplir (essai
- * 417 : « créez votre webhook sortant » n'entourait que l'entrée du menu).
+ * Où la personne crée ou branche elle-même ce que le CSM ne crée ni ne branche jamais (un secret, un accès, un outil), par sa
+ * clé : l'encadré à remplir (essai 417 : « créez votre webhook sortant » n'entourait que l'entrée du menu).
  */
 const CREER = {
   webhook_sortant: { chemin: CHEMIN_CSM.adressesSortantes, testid: TESTID_CSM.creerAdresseSortante },
-  cle_api: { chemin: ecranDeLaCarte('api-keys'), testid: TESTID_CSM.creerCleApi },
+  cle_api: { chemin: CHEMIN_CSM.clesApi, testid: TESTID_CSM.creerCleApi },
   membre: { chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.inviterMembre },
   serveur_mcp: { chemin: CHEMIN_CSM.connecteursMcp, testid: TESTID_CSM.declarerServeurMcp },
+  shopify: { chemin: integration('shopify'), testid: TESTID_DES_REPERES.brancherShopify },
+  woocommerce: { chemin: integration('woocommerce'), testid: TESTID_DES_REPERES.brancherWoocommerce },
+  klaviyo: { chemin: integration('klaviyo'), testid: TESTID_CSM.klaviyoBrancher },
+  hubspot: { chemin: integration('hubspot'), testid: TESTID_CSM.hubspotConnecter },
+  rcs: { chemin: CHEMIN_CSM.accueil, testid: TESTID_CSM.rcsActiver },
+  chaine: { chemin: CHEMIN_CSM.chaine, testid: TESTID_CSM.chaineIdentifiants },
 } as const satisfies Readonly<Record<string, CibleConsole>>;
 export type CreationDeLaPersonne = keyof typeof CREER;
+
+/** Ce que la clé d'un lien (`CLE_SURE_MOTIF`, 200 caractères) porte d'identifiants de contacts. */
+export const CONTACTS_COCHES_MAX = 5;
 
 /**
  * Où se supprime chaque objet que la personne supprime elle-même (lot 11), par son genre : l'écran, et LE bouton sur la ligne.
@@ -502,9 +557,56 @@ const SUPPRIMER = {
   groupe: (id) => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.groupeSupprimer(id) }),
   boite: (id) => ({ chemin: CHEMIN_CSM.boitesEmail, testid: TESTID_CSM.boiteEmailSupprimer(id) }),
   widget: (id) => ({ chemin: CHEMIN_CSM.widgets, testid: TESTID_CSM.widgetSupprimer(id) }),
+  scenario: (id) => ({ chemin: CHEMIN_CSM.scenarioMenu(id), testid: TESTID_CSM.scenarioSupprimer(id) }),
+  automation: (id) => ({ chemin: CHEMIN_CSM.automations, testid: TESTID_CSM.automationSupprimer(id) }),
+  webhook: (id) => ({ chemin: CHEMIN_CSM.webhooks, testid: TESTID_CSM.webhookSupprimer(id) }),
+  contenu: (id) => ({ chemin: CHEMIN_CSM.webhook(id), testid: TESTID_CSM.webhookOublier(id) }),
+  formulaire: (id) => ({ chemin: CHEMIN_CSM.formulaires, testid: TESTID_CSM.formulaireSupprimer(id) }),
+  email: (id) => ({ chemin: CHEMIN_CSM.modelesEmail, testid: TESTID_CSM.modeleEmailSupprimer(id) }),
+  rcs: (id) => ({ chemin: CHEMIN_CSM.messagesRcs, testid: TESTID_CSM.messageRcsSupprimer(id) }),
+  tableau: (id) => ({ chemin: CHEMIN_CSM.tableau(id), testid: TESTID_CSM.tableauSupprimer(id) }),
+  pub: (id) => ({ chemin: CHEMIN_CSM.publicites, testid: TESTID_CSM.pubBrouillonSupprimer(id) }),
+  modele: (nom) => ({ chemin: CHEMIN_CSM.modele(nom), testid: TESTID_CSM.modeleSupprimer(nom) }),
+  champ: (cle) => ({ chemin: CHEMIN_CSM.champs, testid: TESTID_CSM.champSupprimer(cle) }),
+  media: (code) => ({ chemin: CHEMIN_CSM.medias, testid: TESTID_CSM.mediaSupprimer(code) }),
+  conversation: (id) => ({ chemin: CHEMIN_CSM.conversation(id), testid: TESTID_CSM.conversationEffacer(id) }),
+  cle: (id) => ({ chemin: CHEMIN_CSM.clesApi, testid: TESTID_CSM.cleApiRevoquer(id) }),
+  application: (id) => ({ chemin: CHEMIN_CSM.clesApi, testid: TESTID_CSM.applicationRevoquer(id) }),
+  membre: (id) => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.membreSupprimer(id) }),
+  // Une fiche de connaissance vit dans son agent, comme une action : la paire de leurs identifiants.
+  connaissance: (paire) => {
+    const p = paireDIds(paire);
+    return p === null ? { chemin: CHEMIN_CSM.agents, testid: null } : { chemin: CHEMIN_CSM.connaissance(p[0], p[1]), testid: TESTID_CSM.connaissanceSupprimer(p[1]) };
+  },
+  // Un à `CONTACTS_COCHES_MAX` contacts, cochés d'avance : leurs identifiants liés d'un `_`.
+  contacts: (liste) => {
+    const ids = liste.split('_');
+    return ids.length <= CONTACTS_COCHES_MAX && ids.every(estIdCsm) ? { chemin: CHEMIN_CSM.contactsCoches(ids), testid: TESTID_CSM.contactsAction } : { chemin: CHEMIN_CSM.contacts, testid: null };
+  },
 } as const satisfies Readonly<Record<string, (id: string) => CibleConsole>>;
 export type GenreASupprimer = keyof typeof SUPPRIMER;
 export const cleDObjetASupprimer = (genre: GenreASupprimer, id: string): string => `${genre}_${id}`;
+
+/** Les réglages que la personne fait elle-même (un accès, un secret), par leur genre et l'identifiant de leur objet. */
+const RESERVES = {
+  nom: (id) => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.membreNom(id) }),
+  role: (id) => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.membreRole(id) }),
+  acces: (id) => ({ chemin: CHEMIN_CSM.equipe, testid: TESTID_CSM.membreAcces(id) }),
+  secret: (id) => ({ chemin: CHEMIN_CSM.webhook(id), testid: TESTID_CSM.webhookSecret(id) }),
+  retrait: (id) => ({ chemin: CHEMIN_CSM.webhook(id), testid: TESTID_CSM.webhookSecretRetirer(id) }),
+  signature: (id) => ({ chemin: CHEMIN_CSM.adressesSortantes, testid: TESTID_CSM.adresseSortanteSecret(id) }),
+  boite: (id) => ({ chemin: CHEMIN_CSM.boitesEmail, testid: TESTID_CSM.boiteEmailModifier(id) }),
+} as const satisfies Readonly<Record<string, (id: string) => CibleConsole>>;
+export type GenreReserve = keyof typeof RESERVES;
+export const cleDeReglageReserve = (genre: GenreReserve, id: string): string => `${genre}_${id}`;
+
+/** La cible d'une clé `<genre>_<id>` dans une table de genres ; un genre inconnu ou une clé sans identifiant ne vise rien. */
+function cibleParGenre(table: Readonly<Record<string, (id: string) => CibleConsole>>, cle: string): CibleConsole {
+  const coupe = cle.indexOf('_');
+  const genre = cle.slice(0, Math.max(coupe, 0));
+  const id = cle.slice(coupe + 1);
+  return Object.hasOwn(table, genre) && id !== '' ? table[genre]!(id) : { chemin: CHEMIN_CSM.accueil, testid: null };
+}
 
 /**
  * Les objets que le CSM nomme dans son texte, `[phrase](objet:type:id)` (un uuid, ou la clé d'un champ), et ce que chacun désigne : la
@@ -673,28 +775,30 @@ export const OBJETS_CSM = {
       + ' personne, jamais le vôtre',
     cible: (id: string): CibleConsole => ({ chemin: CHEMIN_CSM.automationsHubspot, testid: TESTID_CSM.hubspotAutomationSupprimer(id) }),
   },
-  // Un seul type pour les suppressions de l'agent IA, des connecteurs, des webhooks sortants, de l'équipe et des widgets (lot 11).
+  // Un seul type pour toutes les suppressions des objets de l'espace (lot 11, puis 2026-12-24) : la consigne liste chaque type.
   objet_supprimer: {
-    quoi: 'le bouton « Supprimer » d’un agent IA, d’une de ses actions, d’un système ou d’un appel des connecteurs, d’un serveur'
-      + ' MCP, d’une adresse de webhook sortant, d’un groupe, d’une boîte d’envoi ou d’un widget, sur sa ligne, par la clé que le'
-      + ' refus de l’outil `delete_*` vous donne : un geste de la personne, jamais le vôtre',
-    cible: (cle: string): CibleConsole => {
-      const coupe = cle.indexOf('_');
-      const genre = cle.slice(0, Math.max(coupe, 0));
-      const id = cle.slice(coupe + 1);
-      return Object.hasOwn(SUPPRIMER, genre) && id !== '' ? SUPPRIMER[genre as GenreASupprimer](id) : { chemin: CHEMIN_CSM.accueil, testid: null };
-    },
+    quoi: 'le bouton qui supprime, efface ou révoque un objet de l’espace (un scénario, un template, un agent IA, une clé d’API, un'
+      + ' membre, un contact…), sur sa ligne, par la clé que le refus de l’outil `delete_*`, `erase_*`, `revoke_*` ou `remove_member`'
+      + ' vous donne : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => cibleParGenre(SUPPRIMER, cle),
+  },
+  reglage_reserve: {
+    quoi: 'le bouton ou le champ d’un réglage réservé à la personne (le nom, le rôle ou l’accès d’un membre, le secret d’un webhook,'
+      + ' une boîte d’envoi), par la clé que le refus de l’outil vous donne : un geste de la personne, jamais le vôtre',
+    cible: (cle: string): CibleConsole => cibleParGenre(RESERVES, cle),
   },
   integration_debrancher: {
     quoi: 'le bouton qui débranche un outil, par sa clé : « Débrancher » sur la carte de `shopify`, `woocommerce` ou `klaviyo` ;'
       + ' pour `hubspot`, l’interrupteur de l’Accueil, qui propose « Déconnexion complète » ; pour `numero`, « Déconnecter le'
-      + ' numéro », et pour `chaine`, l’interrupteur de la chaîne, sur l’Accueil : un geste de la personne, jamais le vôtre',
+      + ' numéro », et pour `chaine` ou `rcs`, l’interrupteur du canal, sur l’Accueil : un geste de la personne, jamais le vôtre',
     cible: (cle: string): CibleConsole => (Object.hasOwn(DEBRANCHER, cle) ? DEBRANCHER[cle]! : { chemin: ecranDeLaCarte('integrations'), testid: null }),
   },
   creation: {
-    quoi: 'l’encadré où la personne crée elle-même ce que vous ne créez pas, par sa clé : `webhook_sortant` (« Nouvelle adresse »,'
-      + ' Webhooks sortants), `cle_api` (« Nouvelle clé », Clés d’API), `membre` (« Inviter un membre », Compte et équipe),'
-      + ' `serveur_mcp` (« Déclarer un serveur MCP », Connecteurs MCP) : un geste de la personne, jamais le vôtre',
+    quoi: 'l’encadré où la personne crée ou branche elle-même ce que vous ne créez ni ne branchez, par sa clé : `webhook_sortant`'
+      + ' (« Nouvelle adresse », Webhooks sortants), `cle_api` (« Nouvelle clé », Clés d’API), `membre` (« Inviter un membre »,'
+      + ' Compte et équipe), `serveur_mcp` (« Déclarer un serveur MCP », Connecteurs MCP), `shopify`, `woocommerce`, `klaviyo` ou'
+      + ' `hubspot` (leur carte, Tools > Intégrations), `rcs` (Canal RCS, sur l’Accueil), `chaine` (Chaîne) : un geste de la'
+      + ' personne, jamais le vôtre',
     cible: (cle: string): CibleConsole => (Object.hasOwn(CREER, cle) ? CREER[cle as CreationDeLaPersonne] : { chemin: CHEMIN_CSM.accueil, testid: null }),
   },
   tunnel: {
@@ -714,7 +818,7 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
  * genre et l'identifiant de Meta (lot 9 de la parité), un outil à débrancher par son nom (lot 10).
  */
 const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>([
-  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer', 'creation',
+  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer', 'reglage_reserve', 'creation',
 ]);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */
@@ -735,7 +839,7 @@ const OBJETS_SUR_LE_CHEMIN: ReadonlySet<string> = new Set<TypeObjetCsm>(['tunnel
 const OBJETS_GESTES: ReadonlySet<string> = new Set<TypeObjetCsm>([
   'connecteur_cle', 'connecteur_cle_enregistrer', 'connecteur_activer', 'appel_essayer', 'appel_valeurs', 'appel_enregistrer',
   'agent_outil_activer', 'campagne_supprimer', 'campagne_arreter', 'segment_supprimer', 'etiquette_supprimer',
-  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer', 'creation',
+  'agent_meta_supprimer', 'hubspot_automation_supprimer', 'integration_debrancher', 'objet_supprimer', 'reglage_reserve', 'creation',
   'conversation_joindre', 'conversation_repondre', 'conversation_modele',
 ]);
 

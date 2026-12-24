@@ -281,7 +281,7 @@ export function ReglageHubspot({ tenantId }: { tenantId: string }) {
             {t('Après la connexion, revenez ici : vous choisirez ce que vous branchez entre Messaging Me et HubSpot.', 'After connecting, come back here: you will choose what you connect between Messaging Me and HubSpot.')}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Bouton type="button" data-testid="integration-hubspot-connecter" onClick={() => void ouvrir()} disabled={enCours}>
+            <Bouton type="button" data-testid={TESTID_CSM.hubspotConnecter} onClick={() => void ouvrir()} disabled={enCours}>
               {t('Connecter HubSpot', 'Connect HubSpot')}
             </Bouton>
             <a href="/tuto-hubspot" target="_blank" rel="noopener noreferrer" data-testid="integration-hubspot-tuto" className="text-sm text-brand-600 hover:underline">

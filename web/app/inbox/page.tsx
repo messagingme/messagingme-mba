@@ -1974,7 +1974,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
               répondre librement à ce contact tant qu'il n'a pas réécrit. */}
           {session.role === 'admin' && (
             <button
-              data-testid="conversation-effacer"
+              data-testid={TESTID_CSM.conversationEffacer(conversation.id)}
               onClick={() => { void effacer(); }}
               disabled={effacement}
               className="rounded-controle border border-ink-300 px-2 py-0.5 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger-50 disabled:opacity-50"

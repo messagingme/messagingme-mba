@@ -249,7 +249,7 @@ function EmailAccountsInner({ session }: { session: Session }) {
                         </button>
                       )}
                       <button onClick={() => startTest(a.id)} className="text-brand-600 hover:underline">{t('Tester', 'Test')}</button>
-                      <button onClick={() => startEdit(a)} className="text-ink-500 hover:text-ink-900">{t('Modifier', 'Edit')}</button>
+                      <button data-testid={TESTID_CSM.boiteEmailModifier(a.id)} onClick={() => startEdit(a)} className="text-ink-500 hover:text-ink-900">{t('Modifier', 'Edit')}</button>
                       <button data-testid={TESTID_CSM.boiteEmailSupprimer(a.id)} onClick={() => void remove(a)} className="text-danger hover:text-danger-500">{t('Supprimer', 'Delete')}</button>
                     </div>
                   </td>

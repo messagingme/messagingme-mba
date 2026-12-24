@@ -147,6 +147,10 @@ const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
   import_mcp_tools: async (d, t, a) => (await d.serveursMcpApi.mcp.listerServeurs(t)).find((s) => s.id === uuidDe(a.server_id))?.label,
   set_channel_link: async (d, t, a) => (await d.chaine.liens.list(t)).find((l) => l.id === uuidDe(a.link_id))?.phrase,
   update_connector_call: async (d, t, a) => (uuidDe(a.call_id) === '' ? null : (await d.appelsApi.requetes.parId(t, uuidDe(a.call_id)))?.label),
+  update_webhook_endpoint: async (d, t, a) => {
+    const adresse = uuidDe(a.adresse_id) === '' ? null : await d.evenements.gestion.adresses.lire(t, uuidDe(a.adresse_id));
+    return adresse === null ? null : adresse.description || adresse.url;
+  },
   update_widget: async (d, t, a) => (await d.widgets.gestion.widgets.lister(t)).find((w) => w.id === uuidDe(a.widget_id))?.nom,
 };
 

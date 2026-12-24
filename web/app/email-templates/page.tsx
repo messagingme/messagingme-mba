@@ -249,7 +249,7 @@ function EmailTemplatesInner({ session }: { session: Session }) {
                   <td className="px-5 py-3 text-right">
                     <div className="flex items-center justify-end gap-3">
                       <button onClick={() => startEdit(m)} className="text-ink-500 hover:text-ink-900">{t('Modifier', 'Edit')}</button>
-                      <BoutonConfirme question={t(`Supprimer « ${m.name} » ?`, `Delete "${m.name}"?`)} onConfirme={() => void remove(m)} libelleConfirmer={t('Supprimer', 'Delete')} className="text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</BoutonConfirme>
+                      <BoutonConfirme question={t(`Supprimer « ${m.name} » ?`, `Delete "${m.name}"?`)} onConfirme={() => void remove(m)} testId={TESTID_CSM.modeleEmailSupprimer(m.id)} libelleConfirmer={t('Supprimer', 'Delete')} className="text-danger hover:text-danger-700">{t('Supprimer', 'Delete')}</BoutonConfirme>
                     </div>
                   </td>
                 </tr>
