@@ -13,6 +13,12 @@ const RESERVES = new Set([
   'mta-sts', 'ops', 'send', 'smtp', 'static', 'status', 'support', 'test', 'webhook', 'webhooks', 'widget', 'www',
 ]);
 
+/**
+ * 🔴 La marque part en ligne sans relecture : ni son nom ni son adresse ne se font passer pour WhatsApp, pour Meta ou pour nous.
+ * Le reste se retire après coup dans `/ops`.
+ */
+const USURPE = /whats\s*-?app|facebook|instagram|messaging\s*-?me|^meta$/i;
+
 const canal = (v: number): number => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 /** Le contraste WCAG d'une couleur `#rrggbb` avec le blanc : un bouton porte un texte blanc sur elle. */
 export function contrasteSurBlanc(couleur: string): number {
@@ -22,18 +28,19 @@ export function contrasteSurBlanc(couleur: string): number {
 export const CONTRASTE_MIN = 4.5;
 
 /**
- * Ce que l'agence propose. `logo` absent : le logo proposé reste ; `null` : plus de logo. Chaque message est lu tel quel par
+ * Ce que l'agence publie. `logo` absent : le logo d'avant reste ; `null` : plus de logo. Chaque message est lu tel quel par
  * l'agence sous son formulaire.
  */
 export const saisieMarque = z.object({
   nom: z.string().trim().min(1, 'Donnez le nom à afficher.').max(60, 'Le nom affiché tient en 60 caractères.')
-    .refine((v) => !/[\p{Cc}<>]/u.test(v), 'Le nom affiché contient un caractère interdit.'),
+    .refine((v) => !/[\p{Cc}<>]/u.test(v), 'Le nom affiché contient un caractère interdit.')
+    .refine((v) => !USURPE.test(v), 'Ce nom est celui d’une autre marque : prenez celui de votre agence.'),
   couleur: z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'La couleur s’écrit comme #0066aa.')
     .refine((v) => contrasteSurBlanc(v) >= CONTRASTE_MIN, 'Cette couleur est trop claire : un texte blanc ne s’y lit pas. Prenez-en une plus foncée.'),
   emailSupport: z.string().trim().toLowerCase().max(254, 'L’e-mail de support est trop long.').pipe(z.email('L’e-mail de support n’est pas une adresse valide.')),
   sousDomaine: z.string().trim().toLowerCase()
     .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, 'L’adresse prend de 3 à 40 lettres sans accent, chiffres ou tirets, sans tiret au début ni à la fin.')
-    .refine((v) => !v.startsWith('xn--') && !RESERVES.has(v), 'Cette adresse est réservée : choisissez-en une autre.'),
+    .refine((v) => !v.startsWith('xn--') && !RESERVES.has(v) && !USURPE.test(v), 'Cette adresse est réservée : choisissez-en une autre.'),
   logo: z.string().nullable().optional(),
 }).strict();
 export type SaisieMarque = z.infer<typeof saisieMarque>;

@@ -47,11 +47,11 @@ export const changerFormuleClient = (tenantId: string, clientId: string, formule
 export const inviterChezClient = (tenantId: string, clientId: string, email: string, nom: string): Promise<{ emailSent?: boolean }> =>
   ecrire(`/tenants/${tenantId}/clients/${clientId}/invitations`, 'POST', { email, ...(nom === '' ? {} : { nom }) });
 
-/** La marque de l'agence (0377). `version` change à chaque envoi : la même des deux côtés, c'est que la proposition est en ligne. */
+/** La marque de l'agence (0377). `version` change à chaque envoi : la même des deux côtés, c'est que la dernière saisie est en ligne. */
 export interface VersionMarque { nom: string; couleur: string; emailSupport: string; sousDomaine: string; logo: string | null; version: string; le: string; par: string | null }
 export interface MarqueAgence { proposee: VersionMarque | null; validee: VersionMarque | null; domaine: string | null }
 export const lireMarque = (tenantId: string): Promise<MarqueAgence> => request<MarqueAgence>(`/tenants/${tenantId}/clients/marque`);
-export const proposerMarque = (tenantId: string, m: Pick<VersionMarque, 'nom' | 'couleur' | 'emailSupport' | 'sousDomaine' | 'logo'>): Promise<Omit<MarqueAgence, 'domaine'>> =>
+export const publierMarque = (tenantId: string, m: Pick<VersionMarque, 'nom' | 'couleur' | 'emailSupport' | 'sousDomaine' | 'logo'>): Promise<Omit<MarqueAgence, 'domaine'>> =>
   ecrire(`/tenants/${tenantId}/clients/marque`, 'PUT', m);
 
 export interface AgenceOps {
@@ -66,8 +66,5 @@ export const lireAgencesOps = (sessionOps: string): Promise<{ agences: AgenceOps
 /** Ouvre l'agence sur l'espace, ou la règle. L'avertissement dit un abonnement resté vivant chez Stripe. */
 export const reglerAgenceOps = (sessionOps: string, tenantId: string, corps: ReglageAgence): Promise<{ avertissement: string | null }> =>
   appelOps(sessionOps, `/ops/agences/${encodeURIComponent(tenantId)}`, { method: 'PUT', corps });
-/** Met en ligne la version relue ; 409 si l'agence l'a changée entre-temps. */
-export const validerMarqueOps = (sessionOps: string, tenantId: string, version: string, note: string): Promise<unknown> =>
-  appelOps(sessionOps, `/ops/agences/${encodeURIComponent(tenantId)}/marque/validation`, { method: 'POST', corps: { version, note } });
 export const retirerMarqueOps = (sessionOps: string, tenantId: string, note: string): Promise<unknown> =>
   appelOps(sessionOps, `/ops/agences/${encodeURIComponent(tenantId)}/marque/retrait`, { method: 'POST', corps: { note } });

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
-  lireAgencesOps, offreDeLaFormule, reglerAgenceOps, retirerMarqueOps, validerMarqueOps, type AgenceOps, type ReglageAgence, type VersionMarque,
+  lireAgencesOps, offreDeLaFormule, reglerAgenceOps, retirerMarqueOps, type AgenceOps, type ReglageAgence, type VersionMarque,
 } from '@/lib/api/clients';
 import { lireEspacesDuplicationOps, type EspaceDuplicationOps } from '@/lib/api/compte';
 import { ApiError } from '@/lib/http';
@@ -20,8 +20,8 @@ const PLAFOND_FREE = 20;
 /**
  * L'ONGLET « AGENCES » DE `/ops` (0367) : ouvrir une agence sur un espace existant, régler son nom et son plafond de clients
  * en Free, la suspendre (tous ses clients passent en Free) et la reprendre. Chaque écriture porte une note, que le serveur
- * signe de l'adresse de l'exploitant ; la note se vide après chaque geste. La marque qu'une agence propose (0377) s'y relit et
- * s'y met en ligne : rien n'en est servi avant.
+ * signe de l'adresse de l'exploitant ; la note se vide après chaque geste. La marque qu'une agence publie (0377) s'y regarde et
+ * s'y retire ; la suspendre l'empêche de la republier.
  */
 export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () => void }) {
   const t = useT();
@@ -144,8 +144,7 @@ export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () =>
                 onClick: (note) => regler(a.tenantId, { nom: a.nom, plafondFree: a.plafondFree, suspendue: !suspendue, note }),
               }} />
             {(a.marque?.proposee || a.marque?.validee) && (
-              <MarqueARelire key={`${a.marque.proposee?.version ?? ''}|${a.marque.validee?.version ?? ''}`} proposee={a.marque.proposee} validee={a.marque.validee} domaine={domaine} testid={`ops-marque-${a.tenantId}`}
-                onValider={(version, note) => surMarque(() => validerMarqueOps(jeton, a.tenantId, version, note), t(`Marque de « ${a.nom} » validée.`, `“${a.nom}” brand approved.`))}
+              <MarqueEnLigne key={`${a.marque.proposee?.version ?? ''}|${a.marque.validee?.version ?? ''}`} proposee={a.marque.proposee} validee={a.marque.validee} domaine={domaine} testid={`ops-marque-${a.tenantId}`}
                 onRetirer={(note) => surMarque(() => retirerMarqueOps(jeton, a.tenantId, note), t(`Marque de « ${a.nom} » retirée.`, `“${a.nom}” brand withdrawn.`))} />
             )}
           </section>
@@ -203,19 +202,19 @@ function Reglage({ nom: nomInitial, plafondFree, bouton, testid, onValider, seco
   );
 }
 
-/** La marque proposée, celle qui est en ligne, et les deux gestes. La version validée est celle affichée ici, jamais une plus récente. */
-function MarqueARelire({ proposee, validee, domaine, testid, onValider, onRetirer }: {
+/** La marque en ligne, une saisie qui n'a pas pu y passer, et son retrait. */
+function MarqueEnLigne({ proposee, validee, domaine, testid, onRetirer }: {
   proposee: VersionMarque | null; validee: VersionMarque | null; domaine: string | null; testid: string;
-  onValider: (version: string, note: string) => Promise<boolean>; onRetirer: (note: string) => Promise<boolean>;
+  onRetirer: (note: string) => Promise<boolean>;
 }) {
   const t = useT();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const noteOk = note.trim().length >= 3;
   const attend = proposee !== null && proposee.version !== validee?.version;
-  const jouer = async (geste: () => Promise<boolean>): Promise<void> => {
+  const retirer = async (): Promise<void> => {
     setBusy(true);
-    if (await geste()) setNote('');
+    if (await onRetirer(note.trim())) setNote('');
     setBusy(false);
   };
   const vue = (titre: string, m: VersionMarque) => (
@@ -231,25 +230,20 @@ function MarqueARelire({ proposee, validee, domaine, testid, onValider, onRetire
     <div className="mt-5 border-t border-ink-100 pt-4" data-testid={testid}>
       <h3 className="text-sm font-semibold text-ink-900">{t('Marque', 'Brand')}</h3>
       <div className="mt-2 flex flex-wrap gap-3">
-        {validee && vue(t('Validée', 'Approved'), validee)}
-        {attend && vue(t('À valider', 'To approve'), proposee)}
+        {validee && vue(t('En ligne', 'Live'), validee)}
+        {attend && vue(t('Pas en ligne', 'Not live'), proposee)}
       </div>
-      <div className="mt-3 flex flex-wrap items-end gap-3">
-        <label className="min-w-[12rem] flex-1 text-xs font-medium text-ink-500">
-          {t('Note (obligatoire)', 'Note (required)')}
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className={`${inputCls} mt-1`} data-testid={`${testid}-note`} />
-        </label>
-        {attend && (
-          <Bouton type="button" disabled={!noteOk || busy} enCours={busy} onClick={() => { void jouer(() => onValider(proposee.version, note.trim())); }} data-testid={`${testid}-valider`}>
-            {t('Valider la marque', 'Approve the brand')}
-          </Bouton>
-        )}
-        {validee && (
-          <Bouton type="button" variante="secondaire" disabled={!noteOk || busy} onClick={() => { void jouer(() => onRetirer(note.trim())); }} data-testid={`${testid}-retirer`}>
+      {validee && (
+        <div className="mt-3 flex flex-wrap items-end gap-3">
+          <label className="min-w-[12rem] flex-1 text-xs font-medium text-ink-500">
+            {t('Note (obligatoire)', 'Note (required)')}
+            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className={`${inputCls} mt-1`} data-testid={`${testid}-note`} />
+          </label>
+          <Bouton type="button" variante="secondaire" disabled={!noteOk || busy} enCours={busy} onClick={() => { void retirer(); }} data-testid={`${testid}-retirer`}>
             {t('Retirer la marque', 'Withdraw the brand')}
           </Bouton>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

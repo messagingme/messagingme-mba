@@ -102,6 +102,14 @@ fil passe à l'équipe et l'alerte Telegram part. Le worker n'écrivait que « s
 - **La règle** : après un QR code, l'essai qui compte est une RÉPONSE envoyée, jamais « le compte est relié » ni « le numéro
   s'affiche ».
 
+## 2026-12-24 : une agence publie sa marque sans attendre personne
+
+Décision de Julien : l'inscription d'une agence se fait en libre-service. La validation d'une marque dans `/ops` disparaît.
+
+- **La table ne change pas** : les deux états restent, l'enregistrement joue les deux gestes à la suite, l'adresse ouverte entre les deux.
+- **Ce qui remplace la relecture** : des noms refusés d'office, une alerte à l'équipe quand un nom, une adresse ou un logo change, et le
+  retrait après coup.
+
 ## 2026-12-24 : la console, les e-mails et le support au nom de l'agence
 
 Lot 2 de la marque blanche, étapes 3 et 4. Le client d'une agence ne lit plus notre nom dans la console, dans ses e-mails de

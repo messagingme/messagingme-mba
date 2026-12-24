@@ -8,7 +8,7 @@ export interface VersionMarque {
   nom: string; couleur: string; emailSupport: string; sousDomaine: string;
   logo: string | null;
   version: string; le: string;
-  /** Qui a validé ; `null` sur une proposition, dont l'auteur est au journal de l'agence. */
+  /** Qui l'a mise en ligne ; `null` sur une proposition, dont l'auteur est au journal de l'agence. */
   par: string | null;
 }
 export interface MarqueAgence { proposee: VersionMarque | null; validee: VersionMarque | null }
@@ -40,8 +40,9 @@ export const FICHIER_LOGO = /^([0-9a-f]{32})\.(png|jpg)$/;
 const FRAICHEUR_MS = 30_000;
 
 /**
- * LA MARQUE D'UNE AGENCE (0377). 🔴 Elle habille, elle n'autorise jamais : aucune de ses lectures n'ouvre un espace. Seule la
- * version validée sort d'ici vers le public ; la proposition ne se lit que par l'agence et par `/ops`.
+ * LA MARQUE D'UNE AGENCE (0377). 🔴 Elle habille, elle n'autorise jamais : aucune de ses lectures n'ouvre un espace. L'agence
+ * la publie elle-même (2026-12-24) : `proposer` écrit sa saisie, `valider` la met en ligne une fois son adresse ouverte. Seule
+ * la version en ligne (`validee`) sort d'ici vers le public ; une saisie dont l'adresse ne s'ouvre pas reste `proposee`.
  */
 export class PgMarquesStore {
   private servies: { le: number; lues: Promise<MarqueServie[]> } | null = null;
@@ -56,24 +57,26 @@ export class PgMarquesStore {
     return par;
   }
 
-  /** Écrit la proposition de l'agence. Un `logo` absent garde celui de la proposition en cours. */
-  async proposer(agenceId: string, m: Omit<SaisieMarque, 'logo'>, logo: { bytes: Buffer; mime: MimeLogo } | null | undefined): Promise<void> {
-    await this.pool.query(
+  /** Écrit la saisie de l'agence et rend sa version. Un `logo` absent garde celui de la saisie d'avant. */
+  async proposer(agenceId: string, m: Omit<SaisieMarque, 'logo'>, logo: { bytes: Buffer; mime: MimeLogo } | null | undefined): Promise<string> {
+    const { rows } = await this.pool.query<{ version: string }>(
       `insert into agences_marques as a (agence_id, etat, nom, couleur, email_support, sous_domaine, logo, logo_mime, logo_code)
        values ($1, 'proposee', $2, $3, $4, $5, $6, $7, $8)
        on conflict (agence_id, etat) do update set nom = excluded.nom, couleur = excluded.couleur, email_support = excluded.email_support,
          sous_domaine = excluded.sous_domaine, version = gen_random_uuid(), le = now(),
          logo = case when $9::boolean then a.logo else excluded.logo end,
          logo_mime = case when $9::boolean then a.logo_mime else excluded.logo_mime end,
-         logo_code = case when $9::boolean then a.logo_code else excluded.logo_code end`,
+         logo_code = case when $9::boolean then a.logo_code else excluded.logo_code end
+       returning version`,
       [agenceId, m.nom, m.couleur, m.emailSupport, m.sousDomaine, logo?.bytes ?? null, logo?.mime ?? null,
         logo ? randomBytes(16).toString('hex') : null, logo === undefined],
     );
+    return rows[0]!.version;
   }
 
   /**
-   * Met en service la proposition que l'exploitant a sous les yeux. 🔴 `version` la nomme : si l'agence l'a changée entre-temps,
-   * rien n'est validé, sinon un logo jamais relu partirait en ligne.
+   * Met en ligne la saisie que `version` nomme. 🔴 Changée entre-temps par un autre onglet, rien n'est mis en ligne : l'adresse
+   * ouverte chez Vercel ne serait pas la sienne.
    */
   async valider(tenantId: string, version: string, par: string): Promise<'ok' | 'inconnu' | 'changee' | 'prise'> {
     try {
@@ -95,15 +98,6 @@ export class PgMarquesStore {
       if ((err as { code?: string; constraint?: string }).constraint === 'agences_marques_sous_domaine_idx') return 'prise';
       throw err;
     }
-  }
-
-  /** Le sous-domaine de cette version de la proposition, `null` si l'agence l'a changée ou n'existe pas. */
-  async sousDomainePropose(tenantId: string, version: string): Promise<string | null> {
-    const r = await this.pool.query<{ sous_domaine: string }>(
-      `select m.sous_domaine from agences_marques m join agences g on g.id = m.agence_id
-        where g.tenant_id = $1 and m.etat = 'proposee' and m.version = $2`, [tenantId, version],
-    );
-    return r.rows[0]?.sous_domaine ?? null;
   }
 
   /** Retire la marque servie : les pages de l'agence redeviennent neutres. La proposition reste. */

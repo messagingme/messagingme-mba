@@ -17,7 +17,7 @@ const [AGENCE, AUTRE_AGENCE, MARCHAND, MARCHAND_DE_L_AUTRE, DIRECT, INVENTE] = [
 /** Qui appartient à qui : l'espace marchand et l'espace de son agence. */
 const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_AUTRE]: AUTRE_AGENCE };
 
-function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
+function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise' } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
     id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null,
   }]));
@@ -26,6 +26,9 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
   const audit: Array<{ tenantId: string; action: string; detail: Record<string, unknown> | undefined }> = [];
   const remontees: string[] = [];
   const marques: unknown[] = [];
+  /** Les gestes de la marque, dans leur ordre. */
+  const gestes: string[] = [];
+  let [proposee, validee]: Array<VersionMarque | null> = [null, null];
   const prevenus: string[] = [];
   const invalides: string[] = [];
   const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
@@ -49,9 +52,20 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
       reglerIa: async (id, client, ia) => { ecrits.push(`ia ${id} ${client} ${JSON.stringify(ia)}`); return { avant: 'aucune' }; },
     },
     marques: {
-      deAgences: async (ids) => new Map(ids.map((id) => [id, { proposee: marques.length === 0 ? null : { version: 'v1' } as VersionMarque, validee: null }])),
-      proposer: async (id, m, logo) => { marques.push([id, m, logo]); },
+      deAgences: async (ids) => new Map(ids.map((id) => [id, { proposee, validee }])),
+      proposer: async (id, m, logo) => {
+        marques.push([id, m, logo]);
+        proposee = { ...m, logo: logo === undefined ? proposee?.logo ?? null : logo && 'png', version: `v${marques.length}`, le: '', par: null };
+        return proposee.version;
+      },
+      valider: async (t, version, par) => {
+        gestes.push(`valider ${t} ${version} ${par}`);
+        if (o.validation) return o.validation;
+        validee = proposee;
+        return 'ok';
+      },
     },
+    ouvrirAdresse: async (nom) => { gestes.push(`ouvrir ${nom}`); return o.ouverture ?? true; },
     domaineAgences: 'agences.exemple',
     prevenir: (t) => { prevenus.push(t); },
     invitation: {
@@ -70,7 +84,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number } = {}) {
     invaliderOffre: (t) => { invalides.push(t); },
     remonterCle: (t) => { remontees.push(t); },
   };
-  return { deps, ecrits, invites, audit, invalides, remontees, marques, prevenus };
+  return { deps, ecrits, invites, audit, invalides, remontees, marques, gestes, prevenus };
 }
 
 /** Le module, monté PAR LE REGISTRE (étape d'espace comprise), pour la session de l'espace `espace`. */
@@ -78,7 +92,7 @@ async function app(deps: ClientsAgenceRouteDeps, espace: string) {
   const f = Fastify({ logger: false });
   const routes: Array<{ methode: string; chemin: string }> = [];
   f.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD') routes.push({ methode: m, chemin: r.path }); });
-  const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: espace, userId: 'u1', role: 'admin' }; };
+  const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: espace, userId: 'u1', role: 'admin', email: 'paul@agence.test' }; };
   const module = modulesDeRoutes({ clientsAgence: deps } as never, new GardeUsageMemoire(120, 0, () => Date.now(), 0)).find((m) => m.nom === 'clientsAgence')!;
   module.monte(f, { ...gardesOuvertes, auth: session, admin: session, encadrement: session, adminOuLien: session });
   await f.ready();
@@ -223,7 +237,7 @@ describe('les clients d’une agence', () => {
     await a.f.close();
   });
 
-  it('🔴 proposer sa marque : chez elle seule, l’équipe prévenue une fois tant qu’elle attend, un logo absent gardé et `null` retiré', async () => {
+  it('🔴 publier sa marque : en ligne sans relecture, l’adresse ouverte d’abord et une seule fois, l’équipe prévenue de ce qui change', async () => {
     const m = monter();
     const a = await app(m.deps, AGENCE);
     const png = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64')}`;
@@ -233,9 +247,26 @@ describe('les clients d’une agence', () => {
     expect(m.marques).toEqual([
       [`g-${AGENCE}`, MARQUE, undefined], [`g-${AGENCE}`, MARQUE, null], [`g-${AGENCE}`, MARQUE, { bytes: expect.any(Buffer), mime: 'image/png' }],
     ]);
-    expect(m.prevenus).toHaveLength(1);
-    expect(m.audit.map((e) => [e.tenantId, e.action])[0]).toEqual([AGENCE, 'agence.marque_proposee']);
+    expect(m.gestes).toEqual(['ouvrir paul.agences.exemple', ...[1, 2, 3].map((n) => `valider ${AGENCE} v${n} paul@agence.test`)]);
+    expect(m.prevenus).toHaveLength(2); // la première mise en ligne, puis le logo ; pas la marque réenregistrée à l'identique
+    expect(m.audit.map((e) => [e.tenantId, e.action])).toEqual([1, 2, 3].map(() => [AGENCE, 'agence.marque_publiee']));
     await a.f.close();
+  });
+
+  it('🔴 une adresse qui ne s’ouvre pas, prise ou changée ailleurs : 409, rien au journal, et jamais en ligne avant l’adresse', async () => {
+    const fermee = monter({ ouverture: false });
+    const a = await app(fermee.deps, AGENCE);
+    const res = await appeler(a, PROPOSER, AGENCE);
+    expect([res.statusCode, res.json().code, fermee.gestes, fermee.audit]).toEqual([409, 'adresse_non_ouverte', ['ouvrir paul.agences.exemple'], []]);
+    expect(fermee.prevenus).toHaveLength(1);
+    await a.f.close();
+    for (const [validation, statut, code] of [['prise', 409, 'sous_domaine_pris'], ['changee', 409, 'marque_changee'], ['inconnu', 404, undefined]] as const) {
+      const m = monter({ validation });
+      const b = await app(m.deps, AGENCE);
+      const r = await appeler(b, PROPOSER, AGENCE);
+      expect([r.statusCode, r.json().code, m.audit, m.prevenus]).toEqual([statut, code, [], []]);
+      await b.f.close();
+    }
   });
 
   it('🔴 une marque fausse est refusée en 400 avec sa phrase, rien n’est écrit', async () => {
@@ -246,7 +277,8 @@ describe('les clients d’une agence', () => {
     for (const [champ, phrase] of [
       [{ nom: ' ' }, /nom/], [{ nom: '<b>Paul</b>' }, /interdit/], [{ couleur: 'rouge' }, /couleur/], [{ couleur: '#ffd000' }, /trop claire/],
       [{ emailSupport: 'paul' }, /e-mail/], [{ sousDomaine: 'api' }, /réservée/], [{ sousDomaine: 'WWW' }, /réservée/], [{ sousDomaine: '-paul' }, /tiret/],
-      [{ sousDomaine: 'paul.autre' }, /lettres/], [{ sousDomaine: 'xn--paul' }, /réservée/], [{ logo: svg }, /PNG ou JPEG/], [{ logo: svgDeguise }, /PNG ou JPEG/],
+      [{ sousDomaine: 'paul.autre' }, /lettres/], [{ sousDomaine: 'xn--paul' }, /réservée/], [{ sousDomaine: 'whatsapp-aide' }, /réservée/],
+      [{ sousDomaine: 'meta' }, /réservée/], [{ nom: 'Support Whats App' }, /autre marque/], [{ nom: 'Messaging Me' }, /autre marque/], [{ logo: svg }, /PNG ou JPEG/], [{ logo: svgDeguise }, /PNG ou JPEG/],
     ] as const) {
       const res = await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, ...champ });
       expect(res.statusCode, JSON.stringify(champ)).toBe(400);

@@ -4,7 +4,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Squelette } from '@/components/Squelette';
-import { lireMarque, proposerMarque, type MarqueAgence as Marque, type VersionMarque } from '@/lib/api/clients';
+import { lireMarque, publierMarque, type MarqueAgence as Marque, type VersionMarque } from '@/lib/api/clients';
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { dataUrlBase64Length, resizeToDataUrl } from '@/lib/image';
@@ -17,8 +17,8 @@ const COTES_LOGO = [480, 240] as const;
 const LOGO_MAX_BASE64 = (512 * 1024 * 4) / 3;
 
 /**
- * L'ONGLET « MA MARQUE » D'UNE AGENCE (0377) : ce que ses clients verront à la place de notre nom. Elle propose, notre équipe
- * valide, et ce qui est en ligne ne bouge pas entre-temps. Les règles (adresse libre, couleur lisible, vrai logo) sont au serveur.
+ * L'ONGLET « MA MARQUE » D'UNE AGENCE (0377) : ce que ses clients verront à la place de notre nom. Elle l'enregistre et la
+ * marque est en ligne, sans attendre personne. Les règles (adresse libre, couleur lisible, vrai logo) sont au serveur.
  */
 export function MarqueAgence({ tenantId, nomAgence }: { tenantId: string; nomAgence: string }) {
   const t = useT();
@@ -41,22 +41,29 @@ export function MarqueAgence({ tenantId, nomAgence }: { tenantId: string; nomAge
   return (
     <div className="space-y-4">
       {enLigne ? (
-        <MbaNotice kind="success" testid="marque-etat">{t('Votre marque est validée.', 'Your brand is approved.')}</MbaNotice>
+        <MbaNotice kind="success" testid="marque-etat">
+          {t('Votre marque est en ligne.', 'Your brand is live.')}
+          {marque.domaine && (
+            <a href={`https://${marque.validee!.sousDomaine}.${marque.domaine}`} target="_blank" rel="noreferrer" className="ml-1 font-medium underline">
+              {`${marque.validee!.sousDomaine}.${marque.domaine}`}
+            </a>
+          )}
+        </MbaNotice>
       ) : marque.proposee && (
         <MbaNotice kind="warning" testid="marque-etat">
           {marque.validee
-            ? t('Vos changements attendent notre validation. En attendant, votre marque d’avant reste en place.', 'Your changes are awaiting our approval. Until then, your previous brand stays in place.')
-            : t('Votre marque attend notre validation.', 'Your brand is awaiting our approval.')}
+            ? t('Vos derniers changements ne sont pas en ligne : votre marque d’avant reste en place. Enregistrez de nouveau pour les publier.', 'Your latest changes are not live: your previous brand stays in place. Save again to publish them.')
+            : t('Votre marque n’est pas encore en ligne. Enregistrez de nouveau pour la publier.', 'Your brand is not live yet. Save again to publish it.')}
         </MbaNotice>
       )}
       <Formulaire key={marque.proposee?.version ?? 'neuve'} tenantId={tenantId} nomAgence={nomAgence} depart={marque.proposee} domaine={marque.domaine}
-        onEnvoyee={(m) => setMarque({ ...m, domaine: marque.domaine })} />
+        onPubliee={(m) => setMarque({ ...m, domaine: marque.domaine })} />
     </div>
   );
 }
 
-function Formulaire({ tenantId, nomAgence, depart, domaine, onEnvoyee }: {
-  tenantId: string; nomAgence: string; depart: VersionMarque | null; domaine: string | null; onEnvoyee: (m: Omit<Marque, 'domaine'>) => void;
+function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
+  tenantId: string; nomAgence: string; depart: VersionMarque | null; domaine: string | null; onPubliee: (m: Omit<Marque, 'domaine'>) => void;
 }) {
   const t = useT();
   const [nom, setNom] = useState(depart?.nom ?? nomAgence);
@@ -85,7 +92,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onEnvoyee }: {
     setBusy(true);
     setErreur(null);
     try {
-      onEnvoyee(await proposerMarque(tenantId, { nom, couleur, emailSupport, sousDomaine, logo }));
+      onPubliee(await publierMarque(tenantId, { nom, couleur, emailSupport, sousDomaine, logo }));
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t('Une erreur est survenue', 'Something went wrong'));
       setBusy(false);
@@ -97,7 +104,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onEnvoyee }: {
     <form className="grid gap-5 lg:grid-cols-[1fr_18rem]" onSubmit={(e) => { void envoyer(e); }} data-testid="marque-formulaire">
       <div className={`${cardCls} space-y-4`}>
         <p className="text-sm text-ink-500">
-          {t('Ce que vos clients verront à la place de notre nom. Nous relisons votre marque avant de la mettre en ligne.', 'What your clients will see instead of our name. We review your brand before it goes live.')}
+          {t('Ce que vos clients verront à la place de notre nom. Vos changements sont en ligne dès que vous enregistrez.', 'What your clients will see instead of our name. Your changes go live as soon as you save.')}
         </p>
         <div>
           <label htmlFor="marque-nom" className={libelle}>{t('Nom affiché', 'Displayed name')}</label>
@@ -132,7 +139,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onEnvoyee }: {
           </div>
         </div>
         {erreur && <MbaNotice kind="error" testid="marque-refus">{erreur}</MbaNotice>}
-        <Bouton type="submit" enCours={busy} disabled={!complet || busy} data-testid="marque-envoyer">{t('Envoyer pour validation', 'Submit for approval')}</Bouton>
+        <Bouton type="submit" enCours={busy} disabled={!complet || busy} data-testid="marque-envoyer">{t('Enregistrer et mettre en ligne', 'Save and publish')}</Bouton>
       </div>
       <aside className={`${cardCls} self-start text-center`} aria-label={t('Aperçu', 'Preview')} data-testid="marque-apercu">
         <ApercuMarque nom={nom} logo={logo} couleur={couleur} bouton={t('Se connecter', 'Log in')} />
@@ -141,7 +148,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onEnvoyee }: {
   );
 }
 
-/** Le logo, ou à défaut le nom, et un bouton à la couleur : la même vue pour l'agence qui propose et l'exploitant qui valide. */
+/** Le logo, ou à défaut le nom, et un bouton à la couleur : la même vue pour l'agence et pour l'exploitation. */
 export function ApercuMarque({ nom, logo, couleur, bouton }: { nom: string; logo: string | null; couleur: string; bouton: string }) {
   return (
     <>

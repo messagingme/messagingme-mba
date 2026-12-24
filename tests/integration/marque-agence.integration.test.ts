@@ -67,8 +67,8 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
 
   it('🔴 une version que l’agence a changée depuis la relecture ne se valide pas', async () => {
     const a = await agence();
-    await marques.proposer(a.id, marque('Avant', 'change'), null);
-    const { version } = (await de(a.id)).proposee!;
+    const version = await marques.proposer(a.id, marque('Avant', 'change'), null);
+    expect((await de(a.id)).proposee!.version).toBe(version);
     await marques.proposer(a.id, marque('Après', 'change'), PNG);
     expect(await marques.valider(a.tenantId, version, 'ops')).toBe('changee');
     expect((await de(a.id)).validee).toBeNull();
@@ -134,8 +134,6 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     await marques.proposer(a.id, marque('Adresse', 'adresse'), null);
     expect(await lire()).toEqual(['https://connexion.agences.invalid', ...NEUTRE]);
     const { version } = (await de(a.id)).proposee!;
-    expect(await marques.sousDomainePropose(a.tenantId, version)).toBe(`adresse-${suffixe}`);
-    expect(await marques.sousDomainePropose(marchand, version)).toBeNull();
     expect(await marques.valider(a.tenantId, version, 'ops@itest.invalid')).toBe('ok');
     expect(await lire()).toEqual([`https://adresse-${suffixe}.agences.invalid`, ...NEUTRE]);
     await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });

@@ -180,11 +180,10 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'agence.formule_changee': ['Formule changée par l’agence', 'Plan changed by the agency'],
   'agence.client_invite': ['Client invité dans son espace', 'Client invited to their workspace'],
   'agence.ia_reglee': ['IA d’un client réglée par l’agence', 'Client’s AI set by the agency'],
-  'agence.marque_proposee': ['Marque de l’agence proposée', 'Agency brand submitted'],
+  'agence.marque_publiee': ['Marque de l’agence mise en ligne', 'Agency brand published'],
   // Les gestes de Messaging Me dans l'espace : l'acteur est l'adresse de l'exploitant, jamais sa note libre.
   'ops.offre_posee': ['Offre posée par Messaging Me', 'Plan set by Messaging Me'],
   'ops.agence_reglee': ['Compte agence réglé par Messaging Me', 'Agency account set by Messaging Me'],
-  'ops.marque_validee': ['Marque de l’agence validée par Messaging Me', 'Agency brand approved by Messaging Me'],
   'ops.marque_retiree': ['Marque de l’agence retirée par Messaging Me', 'Agency brand withdrawn by Messaging Me'],
   'ops.scenario_duplique': ['Scénario dupliqué depuis un autre espace par Messaging Me', 'Scenario duplicated from another workspace by Messaging Me'],
   'ops.verrou': ['Espace verrouillé ou déverrouillé par Messaging Me', 'Workspace locked or unlocked by Messaging Me'],

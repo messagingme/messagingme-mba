@@ -30,7 +30,7 @@ import { useOffre } from '@/lib/use-offre';
 /**
  * LES CLIENTS D'UNE AGENCE (0367) : l'agence crée l'espace de chacun, choisit sa formule, invite son client et entre dans
  * son espace. Chaque administrateur de l'agence est membre de tous : c'est le serveur qui l'y met, à la création du client
- * comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie. « Ma marque » (0377) propose ce
+ * comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie. « Ma marque » (0377) publie ce
  * que ses clients verront à la place de notre nom.
  */
 export default function ClientsPage() {

@@ -7653,22 +7653,24 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 - **Les clés de modèle des marchands** suivent la poche de l'agence (`margeDeCle`, `marchandsACle`) : remontées à sa recharge, au
   réglage du marchand, et au balayage horaire.
 - **`/ops`** refuse sur un marchand une recharge de Crédit IA et la pose d'une Entreprise ou d'un Business (`gere_par_agence`).
-- 🔴 **La marque d'une agence** (`agences_marques`, 0377) existe en deux versions : `proposee`, écrite par l'agence dans « Clients »
-  > « Ma marque », et `validee`, que seul `/ops` pose. Rien d'autre que la version validée d'une agence à jour ne sort vers le
-  public (`src/agences/marque.pg.ts`), et la validation NOMME la version relue : une proposition changée entre-temps est refusée.
+- 🔴 **La marque d'une agence** (`agences_marques`, 0377) se publie par l'agence elle-même dans « Clients » > « Ma marque », sans relecture : sa saisie
+  (`proposee`), puis la version en ligne (`validee`) une fois l'adresse ouverte. Seule la version en ligne d'une agence à jour sort
+  vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms
+  de WhatsApp, de Meta et le nôtre refusés), l'équipe est prévenue d'un nom, d'une adresse ou d'un logo neufs, et `/ops` retire
+  une marque ; pour qu'elle ne soit pas republiée, il suspend l'agence.
   La marque habille, elle n'autorise jamais : aucune garde ne la lit. Le logo est un PNG ou un JPEG jugé sur ses octets, jamais un
-  SVG. `GET /marque?hote=` répond pareil à une adresse inventée, à une marque en attente et à une agence suspendue. Les adresses
+  SVG. `GET /marque?hote=` répond pareil à une adresse inventée, à une marque retirée et à une agence suspendue. Les adresses
   d'agence vivent sous `DOMAINE_AGENCES` ; vide, aucune n'existe. Une copie du serveur garde les marques servies une demi-minute.
 - 🔴 **Les adresses d'un espace** se demandent à `AdressesDesEspaces` (`src/agences/adresses.ts`), jamais à `APP_URL` ni à
   `PUBLIC_API_URL`, dès qu'une personne de l'espace ou un de ses contacts les reçoit : invitation, retour de Meta et de WooCommerce,
   liens tracés `/r/`, fichiers `/m/`, webhooks `/w/`, widgets, lien d'une pièce. L'espace d'un marchand vit sous `DOMAINE_AGENCES`
-  (`<agence>.` pour la console, `connexion.` sans marque validée, `api.` pour l'API) ; tout autre espace, l'agence comprise, garde
+  (`<agence>.` pour la console, `connexion.` sans marque en ligne, `api.` pour l'API) ; tout autre espace, l'agence comprise, garde
   les nôtres. `api.<domaine>` ne se retire plus après le premier message envoyé. Le CORS et les rapports CSP acceptent toute page
   `https://<un nom>.<domaine>` sans lire la base : le domaine est à nous, et un marchand entre encore quand la marque de son agence
   est retirée. Un mot de passe perdu ramène à la console d'où il a été demandé, si c'est une adresse OUVERTE (`consoleDeLaPage`), à la
   neutre sinon : l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton.
-- 🔴 **Valider une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
-  elle ne s'ouvre pas, rien n'est validé. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
+- 🔴 **Publier une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
+  elle ne s'ouvre pas, la saisie est gardée et rien ne change en ligne. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
   `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et
   `connexion.<domaine>` est ouverte à la main dans le projet (aucun code ne l'ouvre). Côté console, `NEXT_PUBLIC_DOMAINE_AGENCES`, figée au build, choisit l'API neutre (`baseDeLaPage`,
   `web/lib/http.ts`) et la politique de sécurité des pages d'agence (`web/next.config.mjs`) : elle porte la même valeur.
@@ -7682,7 +7684,7 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   support. Une signature illisible retient l'e-mail, jamais un repli à notre nom. Le domaine se fait autoriser chez Resend AVANT de
   poser `DOMAINE_AGENCES`, sinon ces envois sont refusés. Un e-mail de compte neuf entre dans `tests/signature-agence.test.ts`.
 - **Le support d'un marchand** (formulaire, tunnel de connexion, CSM) part à l'adresse de support de son agence ; sans marque
-  validée, il nous arrive, marqué « client d'agence ».
+  en ligne, il nous arrive, marqué « client d'agence ».
 - **Un refus d'offre (402)** chez un marchand se réécrit en un seul point, un crochet `preSerialization` de `src/server.ts` : la phrase
   qui donne notre page de l'offre tombe, « Voyez avec votre agence » la remplace.
 - **Le lien d'une conversation** se compose sans attendre : `AdressesDesEspaces.suivre` charge la console de chaque marchand au

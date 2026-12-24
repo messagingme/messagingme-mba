@@ -3733,10 +3733,9 @@ async function main(): Promise<void> {
     },
     // La suppression définitive d'un espace (RC8).
     opsSuppression: suppressionEspace,
-    // Les agences (0367) : ouvrir, régler, suspendre.
+    // Les agences (0367) : ouvrir, régler, suspendre, retirer une marque.
     opsAgences: {
       agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
-      ouvrirAdresse: (nom) => ouvrirAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
       invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
     // La duplication d'un scénario entre espaces (lot 1).
     opsDuplication: duplicationScenario,
@@ -4342,6 +4341,7 @@ async function main(): Promise<void> {
     // Les espaces marchands d'une agence (0367) : la MÊME invitation que Compte & équipe.
     clientsAgence: {
       agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
+      ouvrirAdresse: (nom) => ouvrirAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
       prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); }, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
       invaliderOffre: (tenant) => offres.invalider(tenant),
       remonterCle: (tenant) => {

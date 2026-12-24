@@ -5,7 +5,7 @@ import type { PgMarquesStore } from '../agences/marque.pg';
 import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence, type ReglageIa } from '../agences/store.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { AuditAction } from '../audit/store.pg';
-import type { Guard } from '../auth/middleware';
+import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { corpsDuRefus, refus, type Refus } from '../lib/issue';
 import { MESSAGE_NOM_ESPACE_INVALIDE, nomEspace } from '../user/nom-espace';
 import { espaceVerifie, estUuid } from './scope';
@@ -17,11 +17,13 @@ import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
  */
 export interface ClientsAgenceRouteDeps {
   agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'reglerIa'>;
-  /** La marque de l'agence (0377) : elle la propose, `/ops` la valide. */
-  marques: Pick<PgMarquesStore, 'deAgences' | 'proposer'>;
+  /** La marque de l'agence (0377) : elle la publie elle-même, `/ops` peut la retirer. */
+  marques: Pick<PgMarquesStore, 'deAgences' | 'proposer' | 'valider'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
   domaineAgences: string;
-  /** Prévenir l'équipe (Telegram) : une marque attend sa validation. */
+  /** Ouvre `<agence>.<domaine>` sur la console (`src/agences/vercel.ts`). Sans domaine, rien à ouvrir : jamais appelée. */
+  ouvrirAdresse(nom: string): Promise<boolean>;
+  /** Prévenir l'équipe (Telegram) : une marque neuve est en ligne, ou son adresse ne s'ouvre pas. */
   prevenir(texte: string): void;
   /** L'invitation de Compte & équipe, la même : même compte en attente, même lien, même e-mail. */
   invitation: Omit<DepsInvitation, 'audit'>;
@@ -48,6 +50,9 @@ const corpsInvitation = z.object({ email: z.string(), nom: z.string().optional()
 const FORMULES_LUES = FORMULES_AGENCE.join(', ');
 
 const INCONNU = refus(404, 'client introuvable');
+const ADRESSE_FERMEE = refus(409, 'Votre marque est enregistrée, mais son adresse ne s’ouvre pas encore. Réessayez dans quelques minutes : si rien ne change, écrivez-nous, nous sommes prévenus.', { code: 'adresse_non_ouverte' });
+const ADRESSE_PRISE = refus(409, 'Cette adresse est déjà celle d’une autre agence : choisissez-en une autre.', { code: 'sous_domaine_pris' });
+const MARQUE_CHANGEE = refus(409, 'Votre marque vient d’être modifiée dans une autre fenêtre : rechargez la page.', { code: 'marque_changee' });
 const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
   if (r === 'suspendue') return refus(409, 'Votre compte agence est suspendu : vos clients se consultent, rien ne se modifie. Écrivez-nous.', { code: 'agence_suspendue' });
   if (r === 'plafond_free') return refus(409, `Vous avez atteint votre limite de ${plafondFree} clients en Free : choisissez une autre formule.`, { code: 'plafond_free', max: plafondFree });
@@ -58,8 +63,9 @@ const refuser = (reply: FastifyReply, r: Refus) => reply.code(r.statut).send(cor
 /** Ce que l'étape a vérifié, et que chaque route reçoit. */
 interface Contexte { tenant: string; agence: Agence; clientId: string }
 
-export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceRouteDeps, garde: Guard): void {
+export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceRouteDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const journal = makeJournal(deps.audit);
+  const lourd = gardeEtendue(garde, limiteCouteuse);
 
   /**
    * 🔴 LE SEUL POSEUR DES ROUTES DU MODULE. Avant chaque handler : l'espace de la session a une agence, et `:clientId`, s'il
@@ -70,9 +76,10 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   const poser = (
     method: 'GET' | 'POST' | 'PATCH' | 'PUT', suite: string,
     handler: (c: Contexte, req: FastifyRequest, reply: FastifyReply) => Promise<unknown>,
+    options: { preHandler: Guard } = { preHandler: garde },
   ): void => {
     app.route({
-      method, url: `/tenants/:tenantId/clients${suite}`, preHandler: garde,
+      method, url: `/tenants/:tenantId/clients${suite}`, ...options,
       handler: async (req, reply) => {
         const tenant = espaceVerifie(req);
         const { clientId } = req.params as { clientId?: string };
@@ -95,11 +102,15 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     clients: (await deps.agences.marchands([agence.id])).get(agence.id) ?? [],
   }));
 
-  /** Ce que l'agence a proposé, et ce qui est en ligne. */
+  /** Ce que l'agence a enregistré, et ce qui est en ligne. */
   poser('GET', '/marque', async ({ agence }, _req, reply) => reply.code(200).send({
     ...(await deps.marques.deAgences([agence.id])).get(agence.id)!, domaine: deps.domaineAgences || null,
   }));
 
+  /**
+   * L'agence publie sa marque, sans relecture. 🔴 L'adresse s'ouvre AVANT la mise en ligne : une marque servie envoie les
+   * invitations vers elle, une adresse fermée les rendrait mortes. Une route lourde : chaque adresse neuve entre chez Vercel.
+   */
   poser('PUT', '/marque', async ({ tenant, agence }, req, reply) => {
     const lu = saisieMarque.safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: lu.error.issues[0]!.message });
@@ -108,12 +119,24 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     if (typeof logo === 'string') return reply.code(400).send({ error: logo });
     const lire = async () => (await deps.marques.deAgences([agence.id])).get(agence.id)!;
     const avant = await lire();
-    await deps.marques.proposer(agence.id, marque, logo);
-    await journal(tenant, req, 'agence.marque_proposee', { kind: 'tenant', id: tenant }, { sousDomaine: marque.sousDomaine, couleur: marque.couleur });
-    // Une marque qui attendait déjà a déjà prévenu : dix envois ne font pas dix alertes.
-    if (avant.proposee === null || avant.proposee.version === avant.validee?.version) deps.prevenir(`L’agence « ${agence.nom} » a déposé sa marque : à valider dans /ops, onglet Agences.`);
-    return reply.code(200).send(await lire());
-  });
+    const version = await deps.marques.proposer(agence.id, marque, logo);
+    const adresse = deps.domaineAgences === '' ? marque.sousDomaine : `${marque.sousDomaine}.${deps.domaineAgences}`;
+    if (deps.domaineAgences !== '' && avant.validee?.sousDomaine !== marque.sousDomaine && !(await deps.ouvrirAdresse(adresse))) {
+      deps.prevenir(`L’adresse ${adresse} de l’agence « ${agence.nom} » ne s’ouvre pas chez Vercel (la raison est au journal) : sa marque attend.`);
+      return refuser(reply, ADRESSE_FERMEE);
+    }
+    const r = await deps.marques.valider(tenant, version, req.auth!.email);
+    if (r === 'inconnu') return refuser(reply, INCONNU);
+    if (r === 'changee') return refuser(reply, MARQUE_CHANGEE);
+    if (r === 'prise') return refuser(reply, ADRESSE_PRISE);
+    await journal(tenant, req, 'agence.marque_publiee', { kind: 'tenant', id: tenant }, { sousDomaine: marque.sousDomaine, couleur: marque.couleur });
+    // La même marque réenregistrée ne prévient pas ; un nom, une adresse ou un logo neufs, si : l'équipe les regarde après coup.
+    const apres = await lire();
+    if ((['nom', 'sousDomaine', 'logo'] as const).some((c) => avant.validee?.[c] !== apres.validee?.[c])) {
+      deps.prevenir(`L’agence « ${agence.nom} » a mis sa marque en ligne : ${marque.nom}, ${adresse}. À regarder dans /ops, onglet Agences.`);
+    }
+    return reply.code(200).send(apres);
+  }, lourd);
 
   poser('POST', '', async (c, req, reply) => {
     const lu = corpsCreation.safeParse(req.body);

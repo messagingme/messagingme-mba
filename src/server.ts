@@ -1030,7 +1030,7 @@ export function modulesDeRoutes(
     entree('settings', 'tenant', deps.settings, (app, d, g) => registerSettings(app, d, g.admin, g.encadrement)),
     entree('admin', 'tenant', deps.admin, (app, d, g) => registerUsers(app, d, g.admin)),
     // Les espaces marchands d'une agence (0367) : ses administrateurs, et 404 pour tout autre espace.
-    entree('clientsAgence', 'tenant', deps.clientsAgence, (app, d, g) => registerClientsAgence(app, d, g.admin)),
+    entree('clientsAgence', 'tenant', deps.clientsAgence, (app, d, g) => registerClientsAgence(app, d, g.admin, g.limiteCouteuse)),
     // Les groupes de l'Inbox : admins seulement, et l'offre en Business et Entreprise, posée ici et nulle part ailleurs.
     entree('groupes', 'tenant', deps.groupes, (app, d, g) => registerGroupes(app, d, g.admin), toutes('groupes')),
     entree('flows', 'tenant', deps.flows, (app, d, g) => registerFlows(app, d, g.admin), ecritures('scenarios')),

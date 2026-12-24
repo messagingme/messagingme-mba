@@ -21,11 +21,8 @@ beforeAll(async () => {
   await s.close();
 });
 
-const VERSION = '33333333-2222-4333-8444-555555555555';
-const RETIRER = 'retrait';
-function monter(o: { abonnementVivant?: boolean; avant?: Agence; validation?: 'ok' | 'inconnu' | 'changee' | 'prise'; ouverture?: boolean } = {}) {
+function monter(o: { abonnementVivant?: boolean; avant?: Agence; sansAgence?: boolean } = {}) {
   const marques: unknown[] = [];
-  const ouvertes: string[] = [];
   const regles: unknown[] = [];
   const invalides: string[] = [];
   const traces: Array<{ tenantId: string; email: string | null; action: string; detail: Record<string, unknown> | undefined }> = [];
@@ -43,16 +40,13 @@ function monter(o: { abonnementVivant?: boolean; avant?: Agence; validation?: 'o
     },
     marques: {
       deAgences: async (ids) => new Map(ids.map((id) => [id, { proposee: null, validee: null }])),
-      sousDomainePropose: async (_t, version) => (version === VERSION && o.validation === undefined ? 'paul' : null),
-      valider: async (t, version, par) => { marques.push([t, version, par]); return o.validation ?? 'ok'; },
-      retirer: async (t) => { marques.push([t, RETIRER]); return 'ok'; },
+      retirer: async (t) => { if (o.sansAgence) return 'inconnu'; marques.push(t); return 'ok'; },
     },
     domaineAgences: 'agences.exemple',
-    ouvrirAdresse: async (nom) => { ouvertes.push(nom); return o.ouverture ?? true; },
     invaliderOffre: (t) => { invalides.push(t); },
     audit: async (tenantId, acteur, action, _cible, detail) => { traces.push({ tenantId, email: acteur.email, action, detail }); },
   };
-  return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsAgences: deps }), regles, invalides, traces, marques, ouvertes };
+  return { server: buildServer({ queue: new FakeQueue(), auth: acces.auth, opsAgences: deps }), regles, invalides, traces, marques };
 }
 const regler = (m: ReturnType<typeof monter>, tenant: string, corps: unknown, headers = ops) =>
   m.server.inject({ method: 'PUT', url: `/ops/agences/${tenant}`, headers, payload: corps as object });
@@ -109,30 +103,21 @@ describe('les agences dans /ops', () => {
     await m.server.close();
   });
 
-  it('🔴 valider une marque : la version relue, sous l’adresse de l’exploitant ; changée ou prise, 409 et aucune trace', async () => {
-    const url = `/ops/agences/${T1}/marque/validation`;
+  it('🔴 une marque se retire avec une note, signée de l’exploitant ; elle ne se valide plus ici', async () => {
     const m = monter();
-    const envoyer = (s: ReturnType<typeof monter>, u: string, payload: object, headers = ops) => s.server.inject({ method: 'POST', url: u, headers, payload });
-    for (const corps of [{ note: 'vue' }, { version: 'x', note: 'vue' }, { version: VERSION }, { version: VERSION, note: ' ' }]) expect((await envoyer(m, url, corps)).statusCode).toBe(400);
-    for (const u of [url, `/ops/agences/${T1}/marque/retrait`]) expect((await envoyer(m, u, { version: VERSION, note: 'vue' }, {})).statusCode).toBe(401);
-    expect(m.marques).toEqual([]);
-    expect((await envoyer(m, url, { version: VERSION, note: 'logo relu' })).statusCode).toBe(200);
-    expect((await envoyer(m, `/ops/agences/${T1}/marque/retrait`, { note: 'demandé' })).statusCode).toBe(200);
-    expect(m.ouvertes).toEqual(['paul.agences.exemple']);
-    expect(m.marques).toEqual([[T1, VERSION, ADRESSE_OPS], [T1, RETIRER]]);
-    expect(m.traces.map((t) => [t.email, t.action])).toEqual([[ADRESSE_OPS, 'ops.marque_validee'], [ADRESSE_OPS, 'ops.marque_retiree']]);
+    const envoyer = (s: ReturnType<typeof monter>, geste: string, payload: object, headers = ops) =>
+      s.server.inject({ method: 'POST', url: `/ops/agences/${T1}/marque/${geste}`, headers, payload });
+    for (const corps of [{}, { note: ' ' }, { note: 'vue', autre: 1 }]) expect((await envoyer(m, 'retrait', corps)).statusCode).toBe(400);
+    expect((await envoyer(m, 'retrait', { note: 'demandé' }, {})).statusCode).toBe(401);
+    expect((await envoyer(m, 'validation', { version: INCONNU, note: 'vue' })).statusCode).toBe(404);
+    expect([m.marques, m.traces]).toEqual([[], []]);
+    expect((await envoyer(m, 'retrait', { note: 'demandé' })).statusCode).toBe(200);
+    expect([m.marques, m.traces.map((t) => [t.email, t.action])]).toEqual([[T1], [[ADRESSE_OPS, 'ops.marque_retiree']]]);
     await m.server.close();
-    // L'adresse ne s'ouvre pas : rien n'est validé, sinon les invitations partiraient vers une adresse morte.
-    const fermee = monter({ ouverture: false });
-    const refusee = await envoyer(fermee, url, { version: VERSION, note: 'vue' });
-    expect([refusee.statusCode, refusee.json().code, fermee.marques, fermee.traces]).toEqual([409, 'adresse_non_ouverte', [], []]);
-    await fermee.server.close();
-    for (const [validation, statut] of [['changee', 409], ['prise', 409], ['inconnu', 404]] as const) {
-      const r = monter({ validation });
-      expect((await envoyer(r, url, { version: VERSION, note: 'vue' })).statusCode, validation).toBe(statut);
-      expect(r.traces).toEqual([]);
-      await r.server.close();
-    }
+    const sans = monter({ sansAgence: true });
+    expect((await envoyer(sans, 'retrait', { note: 'demandé' })).statusCode).toBe(404);
+    expect(sans.traces).toEqual([]);
+    await sans.server.close();
   });
 
   it('🔴 un réglage incomplet, sans note ou avec un champ inconnu : 400, rien n’est écrit', async () => {

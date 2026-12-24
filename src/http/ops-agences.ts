@@ -11,16 +11,14 @@ import { estUuid } from './scope';
 /**
  * LES AGENCES, DANS `/ops` (0367) : les lire toutes avec leurs espaces, en ouvrir une sur un espace existant, la régler, la
  * suspendre (tous ses espaces passent en Free) et la reprendre (chacun retrouve sa formule). Même autorité, même note
- * obligatoire et même ligne de journal signée que l'offre d'un espace (`src/http/ops-offre.ts`). Leur marque (0377) s'y valide
- * ou s'y retire : rien de ce qu'une agence propose n'est servi avant.
+ * obligatoire et même ligne de journal signée que l'offre d'un espace (`src/http/ops-offre.ts`). Leur marque (0377), que
+ * chaque agence publie seule, s'y lit et s'y retire ; pour empêcher une agence de la republier, on la suspend.
  */
 export interface OpsAgencesDeps {
   agences: Pick<PgAgencesStore, 'toutes' | 'marchands' | 'regler'>;
-  marques: Pick<PgMarquesStore, 'deAgences' | 'sousDomainePropose' | 'valider' | 'retirer'>;
+  marques: Pick<PgMarquesStore, 'deAgences' | 'retirer'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
   domaineAgences: string;
-  /** Ouvre `<agence>.<domaine>` sur la console (`src/agences/vercel.ts`). Sans domaine, rien à ouvrir : jamais appelée. */
-  ouvrirAdresse(nom: string): Promise<boolean>;
   /** Le cache de l'offre de CETTE copie : la suspension y vaut tout de suite, en moins de 30 s ailleurs. */
   invaliderOffre(tenantId: string): void;
   audit: AuditSink;
@@ -34,9 +32,7 @@ const corpsSchema = z.object({
   note: z.string().trim().min(MIN_NOTE).max(1000),
 }).strict();
 
-const note = z.string().trim().min(MIN_NOTE).max(1000);
-const corpsValidation = z.object({ version: z.uuid(), note }).strict();
-const corpsRetrait = z.object({ note }).strict();
+const corpsRetrait = z.object({ note: z.string().trim().min(MIN_NOTE).max(1000) }).strict();
 
 export function registerOpsAgences(app: FastifyInstance, deps: OpsAgencesDeps, garde: PreHandler): void {
   const opts = { preHandler: garde };
@@ -78,26 +74,6 @@ export function registerOpsAgences(app: FastifyInstance, deps: OpsAgencesDeps, g
   });
 
   const SANS_AGENCE = { error: 'cet espace n’est pas celui d’une agence' };
-
-  app.post('/ops/agences/:tenantId/marque/validation', opts, async (req, reply) => {
-    const { tenantId } = req.params as { tenantId: string };
-    if (!estUuid(tenantId)) return reply.code(404).send(SANS_AGENCE);
-    const lu = corpsValidation.safeParse(req.body);
-    if (!lu.success) return reply.code(400).send({ error: `version (celle de la marque relue) et note (${MIN_NOTE} caractères au moins) requises` });
-    const par = auteurOps(req);
-    // 🔴 L'adresse d'abord : une marque en service envoie les invitations vers elle, une adresse fermée les rendrait mortes.
-    const sousDomaine = await deps.marques.sousDomainePropose(tenantId, lu.data.version);
-    if (sousDomaine !== null && deps.domaineAgences !== '' && !(await deps.ouvrirAdresse(`${sousDomaine}.${deps.domaineAgences}`))) {
-      return reply.code(409).send({ error: 'l’adresse de cette agence n’a pas pu s’ouvrir chez Vercel (accès ou DNS, la raison est au journal) : rien n’est validé', code: 'adresse_non_ouverte' });
-    }
-    const r = await deps.marques.valider(tenantId, lu.data.version, par);
-    if (r === 'inconnu') return reply.code(404).send(SANS_AGENCE);
-    if (r === 'changee') return reply.code(409).send({ error: 'l’agence a modifié sa marque depuis : rechargez et relisez-la', code: 'marque_changee' });
-    if (r === 'prise') return reply.code(409).send({ error: 'cette adresse est déjà celle d’une autre agence', code: 'sous_domaine_pris' });
-    journaliser('warn', 'ops_marque_validee', { tenantId, version: lu.data.version, par, note: lu.data.note, at: new Date().toISOString() });
-    await tracer(tenantId, par, 'ops.marque_validee', { version: lu.data.version });
-    return reply.code(200).send({ ok: true });
-  });
 
   app.post('/ops/agences/:tenantId/marque/retrait', opts, async (req, reply) => {
     const { tenantId } = req.params as { tenantId: string };
