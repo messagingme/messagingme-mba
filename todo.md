@@ -20,6 +20,16 @@ de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-
   code), sa purge (`effacerNumeros`), `suivi` et le tag des fiches à qui l'aide avait écrit (`src/application/aide-connexion.ts`). Garder
   l'origine `aide_connexion` au CHECK tant que la file en porte.
 
+## 🟡 Un webhook entrant qui dépasse son plafond horaire perd des envois sans le dire (relevé chez Odalys, 2026-12-22)
+
+Chaque automation, webhook entrant compris, démarre au plus `AUTOMATION_MAX_FIRES_PER_HOUR` scénarios par heure (compteur par
+automation, `src/automation/runner.ts`). Au-delà, l'appel répond quand même que le scénario est publié, rien ne part, et seul
+notre journal le dit. Un client qui branche son CRM perd des messages sans comprendre. Odalys s'en protège en s'espaçant.
+- **Prévenir le client** : dire le dépassement (réponse de l'appel, écran du webhook, alerte), avec le nombre perdu.
+- **Rendre le plafond réglable par webhook** : la colonne `max_fires_per_hour` existe (publicités et widget s'en servent), ni
+  l'écran des webhooks ni l'outil MCP ne l'exposent. Le défaut général reste : il borne une erreur de réglage.
+- Même plafond, même silence, côté relances Calendly : voir « Pilote Calendly du CSM, lot A ».
+
 ## Les agences : ce qui reste après la console à leur nom (2026-12-24)
 
 - **L'alerte de passage à l'équipe** ne part pas chez le client d'une agence : les e-mails du produit l'excluent tous. La lui
