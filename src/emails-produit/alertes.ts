@@ -255,6 +255,32 @@ export function creerOptionArretee(d: { emettre: Emettre; pageNumero: string }):
   };
 }
 
+/**
+ * L'abonnement d'une AGENCE (0380) : son renouvellement refusé, une fois par facture, avec le jour où ses clients passeront en
+ * Free ; puis sa suspension, une fois par abonnement. Aucune ne lève.
+ */
+export function creerAlertesAgence(d: { emettre: Emettre; pageAgence: string }): {
+  refus(tenantId: string, factureId: string, coupure: Date): Promise<void>;
+  suspension(tenantId: string, abonnementId: string): Promise<void>;
+} {
+  const emettre = async (e: Parameters<Emettre>[0]): Promise<void> => {
+    try {
+      await d.emettre(e);
+    } catch (err) {
+      journaliser('error', 'alerte_agence_impossible', { err, tenantId: e.tenantId, cle: e.cle });
+    }
+  };
+  return {
+    refus: (tenantId, factureId, coupure) => emettre({
+      cle: 'paiement_refuse_agence', tenantId, occasion: `facture:${factureId}`, a: 'admins',
+      valeurs: { date_coupure: coupure.toISOString(), lien_agence: d.pageAgence },
+    }),
+    suspension: (tenantId, abonnementId) => emettre({
+      cle: 'agence_suspendue', tenantId, occasion: `agence:${abonnementId}`, a: 'admins', valeurs: { lien_agence: d.pageAgence },
+    }),
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Les limites du Free
 // ---------------------------------------------------------------------------------------------------------------

@@ -64,6 +64,7 @@ async function monter(page: Page, o: { agence?: unknown; offre?: 'free' | 'solo'
     if (chemin.endsWith('/agents/solde')) {
       return json({ soldeMicroEur: null, illimite: false, consommationDuMoisMicroEur: 0, plafondAtteint: false, agence: o.ia ?? null });
     }
+    if (chemin.endsWith('/clients/marque')) return json({ proposee: null, validee: null, domaine: null });
     if (chemin.startsWith('/tenants/t-agence/clients/')) {
       const { formule } = req.postDataJSON() as { formule: string };
       clients = clients.map((c) => ({ ...(c as object), formule }));

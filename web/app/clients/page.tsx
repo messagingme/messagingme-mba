@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import { Bouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
+import { DemarrageAgence } from '@/components/DemarrageAgence';
 import { MarqueAgence } from '@/components/MarqueAgence';
 import { MbaNotice } from '@/components/MbaNotice';
 import { MbaTabs } from '@/components/MbaTabs';
@@ -120,6 +121,7 @@ function Clients({ session }: { session: Session }) {
         <TitrePage>{t('Clients', 'Clients')}</TitrePage>
         <p className="mt-4 text-sm text-ink-500" data-testid="clients-reserve">
           {t('Cette page est réservée aux agences.', 'This page is for agencies only.')}
+          <Link href="/agence" className="ml-1 font-medium text-brand-600 hover:underline">{t('Ouvrir mon agence', 'Open my agency')}</Link>
         </p>
       </div>
     );
@@ -139,6 +141,7 @@ function Clients({ session }: { session: Session }) {
               'Your clients’ AI is deducted from your AI credit. If it runs out, it stops for all of them.')}
             <Link href="/offre?tab=credit" className="ml-1 font-medium text-brand-600 hover:underline">{t('Voir mon Crédit IA', 'See my AI credit')}</Link>
           </p>
+          <Link href="/agence" className="text-sm font-medium text-brand-600 hover:underline" data-testid="clients-abonnement">{t('Mon abonnement agence', 'My agency subscription')}</Link>
         </div>
         {donnees && !suspendue && onglet === 'clients' && (
           <Bouton onClick={() => { setFait(null); setCreer(true); }} data-testid="clients-creer">{t('Créer un client', 'Create a client')}</Bouton>
@@ -152,12 +155,18 @@ function Clients({ session }: { session: Session }) {
       {onglet === 'marque' && donnees && !suspendue ? <MarqueAgence tenantId={session.tenantId} nomAgence={donnees.agence.nom} /> : <>
       {suspendue && (
         <MbaNotice kind="warning" testid="clients-suspendue">
-          {t('Votre compte agence est suspendu : les espaces de vos clients sont en Free, et rien ne se modifie ici. Écrivez-nous depuis le Support.',
-            'Your agency account is suspended: your clients’ workspaces are on Free, and nothing can be changed here. Write to us from Support.')}
+          {t('Votre compte agence est suspendu : les espaces de vos clients sont en Free, et rien ne se modifie ici.',
+            'Your agency account is suspended: your clients’ workspaces are on Free, and nothing can be changed here.')}
+          <Link href="/agence" className="ml-1 font-medium underline">{t('Voir mon abonnement', 'See my subscription')}</Link>
         </MbaNotice>
       )}
       {erreur && <MbaNotice kind="error" testid="clients-erreur">{erreur}</MbaNotice>}
       {fait && <MbaNotice kind="success" testid="clients-fait">{fait}</MbaNotice>}
+
+      {donnees && !suspendue && (
+        <DemarrageAgence tenantId={session.tenantId} clients={donnees.clients} onMarque={() => setOnglet('marque')}
+          onCreer={() => { setFait(null); setCreer(true); }} onEntrer={(c) => { void entrer(c); }} />
+      )}
 
       {chargement && donnees === null ? <Squelette forme="carte" /> : donnees && (donnees.clients.length === 0 ? (
         <p className="rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-500" data-testid="clients-vide">

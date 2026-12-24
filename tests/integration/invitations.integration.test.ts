@@ -165,7 +165,7 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     expect(nee?.password_hash).toBeNull();
     // Née chez l'invitant, dans la langue par défaut.
     expect(nee?.langue).toBe('fr');
-    const lien = await users.demanderInscription({ email: v, langue: 'en', offrePro: false, application: false, pubFbc: null, pubFbp: null, provenance: null }, JOUR);
+    const lien = await users.demanderInscription({ email: v, langue: 'en', offrePro: false, offreAgence: false, application: false, pubFbc: null, pubFbp: null, provenance: null }, JOUR);
     const r = await users.confirmerInscription(lien, { workspaceName: 'Espace de la victime', name: null, passwordHash: 'scrypt$v6$clic' });
     expect(r.statut).toBe('cree');
     if (r.statut !== 'cree') throw new Error('attendu : cree');
@@ -183,7 +183,7 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
 
   it('🔴 une identité qui a un compte ouvert (Google, sans mot de passe) ne se rattache pas au clic', async () => {
     const v = adresse('google7');
-    const lien = await users.demanderInscription({ email: v, langue: 'fr', offrePro: false, application: false, pubFbc: null, pubFbp: null, provenance: null }, JOUR);
+    const lien = await users.demanderInscription({ email: v, langue: 'fr', offrePro: false, offreAgence: false, application: false, pubFbc: null, pubFbp: null, provenance: null }, JOUR);
     await espace('Espace Google 7', v, null);
     expect(await users.confirmerInscription(lien, { workspaceName: 'Espace du clic', name: null, passwordHash: 'scrypt$v7$tiers' }))
       .toEqual({ statut: 'adresse_connue' });

@@ -107,7 +107,7 @@ import { creerEmetteurEmails, FILE_EMAILS_PRODUIT } from './emails-produit/emiss
 import { PgConversionsMetaStore } from './pub/conversions-meta.pg';
 import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerEmetteurConversions } from './pub/emission';
-import { creerAlerteCreditBas, creerAlertesCreditWhatsapp, creerOptionArretee, creerOptionSansDroit, creerPaiementRefuse, creerPrevenirEquipe } from './emails-produit/alertes';
+import { creerAlerteCreditBas, creerAlertesAgence, creerAlertesCreditWhatsapp, creerOptionArretee, creerOptionSansDroit, creerPaiementRefuse, creerPrevenirEquipe } from './emails-produit/alertes';
 import { PgBudgetMetaStore } from './budget-meta/budget.pg';
 import { creerAlertesBudgetMeta } from './budget-meta/alertes';
 import { creerDernierEntrant } from './budget-meta/fenetre';
@@ -426,6 +426,8 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
    * chez Meta). Le webhook l'envoie, dans l'API.
    */
   const optionArretee = creerOptionArretee({ emettre: (e) => emetteurEmails.emettre(e), pageNumero: `${console_}/connecter-whatsapp` });
+  /** L'abonnement d'une agence (0380), refusé puis suspendu : le webhook les envoie dans l'API, la passe des agences dans le worker. */
+  const alertesAgence = creerAlertesAgence({ emettre: (e) => emetteurEmails.emettre(e), pageAgence: `${console_}/agence` });
   /**
    * La conversation passée à l'équipe (lot 7, livraison B) : appelée par les TROIS chemins d'un robot qui passe la main
    * (agent IA et passation de l'agent de Meta dans le worker, bloc d'un scénario dans l'exécuteur), seulement quand la
@@ -904,7 +906,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver,
     wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,
     connexionsPub, connexionPub, publicites, clientPubs, clientCreationPubs, workflowRuntime, fil, alerteCredit, offres, quotaModeles,
-    emailsProduit, emetteurEmails, envoisResend, paiementRefuse, optionSansDroit, optionArretee, prevenirEquipe, lienConversation,
+    emailsProduit, emetteurEmails, envoisResend, paiementRefuse, optionSansDroit, optionArretee, alertesAgence, prevenirEquipe, lienConversation,
     conversionsMeta, emetteurConversions,
     comptesApplication, clientApplication, envoiApplication,
     magasinObjets, issueEvenement,

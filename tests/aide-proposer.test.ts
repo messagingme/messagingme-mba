@@ -123,6 +123,8 @@ const SECTIONS_SANS_FICHE: ReadonlyMap<string, 'interne' | 'integrateurs' | 'auc
   ['Exploitation `/ops` (interne, hors console client)', 'interne'],
   ["Plafonds d'usage (visible seulement si on force)", 'interne'],
   ['À venir / hors périmètre', 'interne'],
+  // L'offre agence n'est pas encore en vente : ses fiches paraissent avec sa page de la vitrine, qui retirera cette ligne.
+  ['Les agences', 'interne'],
   // La mesure de NOTRE site public, pas un écran de la console ; la bannière qui la demande est dans la fiche du pixel.
   ["La mesure d'audience de la vitrine et de l'inscription", 'interne'],
   // Une rubrique de notre site public, pas un écran de la console : elle se lit sur la vitrine, rien à y faire.

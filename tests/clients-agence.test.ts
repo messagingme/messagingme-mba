@@ -19,7 +19,7 @@ const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_A
 
 function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise' } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
-    id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null,
+    id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false,
   }]));
   const ecrits: string[] = [];
   const invites: Array<{ tenant: string; email: string; role: string }> = [];
@@ -28,7 +28,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: bool
   const marques: unknown[] = [];
   /** Les gestes de la marque, dans leur ordre. */
   const gestes: string[] = [];
-  let [proposee, validee]: Array<VersionMarque | null> = [null, null];
+  let [proposee, validee]: [VersionMarque | null, VersionMarque | null] = [null, null];
   const prevenus: string[] = [];
   const invalides: string[] = [];
   const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
@@ -92,7 +92,7 @@ async function app(deps: ClientsAgenceRouteDeps, espace: string) {
   const f = Fastify({ logger: false });
   const routes: Array<{ methode: string; chemin: string }> = [];
   f.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD') routes.push({ methode: m, chemin: r.path }); });
-  const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: espace, userId: 'u1', role: 'admin', email: 'paul@agence.test' }; };
+  const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: espace, userId: 'u1', role: 'admin' }; };
   const module = modulesDeRoutes({ clientsAgence: deps } as never, new GardeUsageMemoire(120, 0, () => Date.now(), 0)).find((m) => m.nom === 'clientsAgence')!;
   module.monte(f, { ...gardesOuvertes, auth: session, admin: session, encadrement: session, adminOuLien: session });
   await f.ready();
@@ -247,7 +247,7 @@ describe('les clients d’une agence', () => {
     expect(m.marques).toEqual([
       [`g-${AGENCE}`, MARQUE, undefined], [`g-${AGENCE}`, MARQUE, null], [`g-${AGENCE}`, MARQUE, { bytes: expect.any(Buffer), mime: 'image/png' }],
     ]);
-    expect(m.gestes).toEqual(['ouvrir paul.agences.exemple', ...[1, 2, 3].map((n) => `valider ${AGENCE} v${n} paul@agence.test`)]);
+    expect(m.gestes).toEqual(['ouvrir paul.agences.exemple', ...[1, 2, 3].map((n) => `valider ${AGENCE} v${n} u1`)]);
     expect(m.prevenus).toHaveLength(2); // la première mise en ligne, puis le logo ; pas la marque réenregistrée à l'identique
     expect(m.audit.map((e) => [e.tenantId, e.action])).toEqual([1, 2, 3].map(() => [AGENCE, 'agence.marque_publiee']));
     await a.f.close();

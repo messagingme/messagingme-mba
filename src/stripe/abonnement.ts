@@ -26,8 +26,8 @@ export interface DepsAbonnement extends DepsPaiement {
  * D'où l'on vient, donc où Stripe renvoie : la page du lien de Claude Code, celle de la console, ou (lot 4, un
  * réabonnement demandé à Claude) une page publique qui dit « paiement reçu, retournez dans Claude ».
  */
-export type RetourAbonnement = 'brancher' | 'console' | 'claude' | 'offre';
-const PAGE: Readonly<Record<RetourAbonnement, string>> = { brancher: '/brancher', console: '/connecter-whatsapp', claude: '/paiement-recu', offre: '/offre' };
+export type RetourAbonnement = 'brancher' | 'console' | 'claude' | 'offre' | 'agence';
+const PAGE: Readonly<Record<RetourAbonnement, string>> = { brancher: '/brancher', console: '/connecter-whatsapp', claude: '/paiement-recu', offre: '/offre', agence: '/agence' };
 
 /** Ce que le portail et le client de l'espace lisent : le numéro (`DepsAbonnement`) et le Pro (`DepsPro`) le partagent. */
 export type DepsPortail = Pick<DepsAbonnement, 'stripe' | 'clients' | 'payeurAutorise' | 'urlConsole'>;

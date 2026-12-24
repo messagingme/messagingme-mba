@@ -52,6 +52,13 @@ test.describe('Inscription venue du choix du Pro', () => {
     expect(appels.filter((a) => a.chemin === '/auth/google')).toHaveLength(1);
   });
 
+  test('🔴 venue de la page des agences, par Google, une agence neuve va à son abonnement (0380)', async ({ page }) => {
+    await monter(page, (chemin) => (chemin === '/auth/google' ? { status: 201, body: { ...SESSION_ADMIN, isNew: true } } : undefined));
+    await page.goto('/signup?offre=agence');
+    await page.getByTestId('google-simule').click();
+    await page.waitForURL('**/agence', { timeout: 15_000 });
+  });
+
   test('par Google, un compte qui existait déjà arrive comme d’habitude', async ({ page }) => {
     await monter(page, (chemin) => (chemin === '/auth/google' ? { body: { ...SESSION_ADMIN, isNew: false } } : undefined));
     await page.goto('/signup?offre=pro');

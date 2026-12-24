@@ -324,7 +324,7 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
     const estEtapeVisibilite = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeVisibilite';
     // 0367 : l'étape d'achat (« rien ne s'achète chez un marchand ») prend la place de celle de l'offre, qu'elle appelle
     // ensuite, sur les seules ÉCRITURES des modules qui vendent. Même poseur, même rang : après l'isolation.
-    const MODULES_QUI_VENDENT = ['offrePaiement', 'creditPaiement', 'creditWhatsapp', 'numeroFourni', 'abonnementNumero'];
+    const MODULES_QUI_VENDENT = ['offrePaiement', 'creditPaiement', 'creditWhatsapp', 'numeroFourni', 'abonnementNumero', 'agence'];
     const estEtapeAchats = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeAchatsDuModule';
     const fautes: string[] = [];
     for (const r of s.routes) {

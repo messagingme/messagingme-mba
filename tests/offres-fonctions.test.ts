@@ -187,6 +187,8 @@ const OUVERTS_AU_FREE = [
   'apiKeys', 'oauthConsentement', 'account', 'admin', 'me', 'emailsMoi', 'support',
   // La liste des clients d'une agence suspendue, donc en Free (0367) : elle se lit, rien ne s'y modifie.
   'clientsAgence',
+  // Devenir une agence se fait depuis un espace neuf, en Free (0380).
+  'agence',
   // La page du oui (B8) : la suppression de contacts par Claude, seul chemin d'une Free au-delà de sa limite.
   'misesEnLigne',
 ];

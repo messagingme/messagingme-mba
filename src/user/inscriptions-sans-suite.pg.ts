@@ -77,8 +77,8 @@ export class PgInscriptionsSansSuite {
   async reserver(demandeId: string, relance: 1 | 2, dureeLienMs: number): Promise<RelanceReservee | null> {
     const jeton = randomBytes(32).toString('base64url');
     const r = await this.pool.query<{ id: string; email: string; langue: Langue }>(
-      `insert into inscriptions_attente (jeton_hash, email, langue, offre_pro, application, pub_fbc, pub_fbp, provenance, expire_le, relance)
-       select $2::text, email, langue, offre_pro, false, pub_fbc, pub_fbp, provenance,
+      `insert into inscriptions_attente (jeton_hash, email, langue, offre_pro, offre_agence, application, pub_fbc, pub_fbp, provenance, expire_le, relance)
+       select $2::text, email, langue, offre_pro, offre_agence, false, pub_fbc, pub_fbp, provenance,
               now() + make_interval(secs => $3::double precision / 1000), $4::smallint
          from inscriptions_attente where id = $1
        on conflict (lower(email), relance) where relance is not null do nothing
@@ -110,10 +110,10 @@ export class PgInscriptionsSansSuite {
   /** `/ops` : une ligne par adresse sans compte, à sa dernière demande, la plus récente d'abord. */
   async lister(): Promise<VueAdressesSansSuite> {
     const r = await this.pool.query<{
-      email: string; demandee_le: Date; langue: string; offre_pro: boolean; application: boolean; provenance: string | null; relances: string[];
+      email: string; demandee_le: Date; langue: string; offre_pro: boolean; offre_agence: boolean; application: boolean; provenance: string | null; relances: string[];
     }>(
-      `select d.email, d.demandee_le, d.langue, d.offre_pro, d.application, d.provenance, r.relances
-         from (select distinct on (lower(email)) lower(email) as adresse, email, cree_le as demandee_le, langue, offre_pro, application, provenance
+      `select d.email, d.demandee_le, d.langue, d.offre_pro, d.offre_agence, d.application, d.provenance, r.relances
+         from (select distinct on (lower(email)) lower(email) as adresse, email, cree_le as demandee_le, langue, offre_pro, offre_agence, application, provenance
                  from inscriptions_attente where relance is null order by lower(email), cree_le desc) d
         cross join lateral (select coalesce(json_agg(x.cree_le order by x.relance), '[]'::json) as relances
                               from inscriptions_attente x where lower(x.email) = d.adresse and x.relance is not null) r
@@ -125,7 +125,7 @@ export class PgInscriptionsSansSuite {
     return {
       tronquee: r.rows.length > LIMITE_ADRESSES_SANS_SUITE,
       adresses: r.rows.slice(0, LIMITE_ADRESSES_SANS_SUITE).map((l) => ({
-        email: l.email, demandeeLe: l.demandee_le.toISOString(), langue: l.langue, offrePro: l.offre_pro,
+        email: l.email, demandeeLe: l.demandee_le.toISOString(), langue: l.langue, offrePro: l.offre_pro, offreAgence: l.offre_agence,
         application: l.application, provenance: l.provenance, relances: l.relances.map((d) => new Date(d).toISOString()),
       })),
     };

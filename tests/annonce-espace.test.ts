@@ -14,7 +14,7 @@ function fausseBase(o: { doublon?: boolean; relance?: number } = {}) {
       query: async (sql: string) => {
         journal.push(sql.trim().split(/\s+/).slice(0, 3).join(' '));
         if (/from inscriptions_attente/i.test(sql)) {
-          return { rows: [{ email: 'lien@b.fr', langue: 'fr', offre_pro: false, application: false, pub_fbc: null, pub_fbp: null, provenance: 'google.com | /tarifs/', relance: o.relance ?? null }], rowCount: 1 };
+          return { rows: [{ email: 'lien@b.fr', langue: 'fr', offre_pro: false, offre_agence: false, application: false, pub_fbc: null, pub_fbp: null, provenance: 'google.com | /tarifs/', relance: o.relance ?? null }], rowCount: 1 };
         }
         // Le clic d'un lien relit, verrouillée, l'identité de l'adresse (lot identité C) : aucune ici, elle y naît.
         if (/from identities[\s\S]*for update/i.test(sql)) return { rows: [], rowCount: 0 };

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getAuthConfig, loginWithGoogle, isLoginChoice, type LoginChoice } from '@/lib/api';
-import { arriveeDUnNouvelEspace, saveSession, pageDArrivee } from '@/lib/session';
+import { arriveeDUnNouvelEspace, saveSession, pageDArrivee, type OffreVoulue } from '@/lib/session';
 import { avecDemande } from '@/lib/oauth';
 import { useT } from '@/lib/i18n';
 import { useChezNous } from '@/lib/marque-contexte';
@@ -62,8 +62,8 @@ function loadGis(): Promise<void> {
  * `separateur` (vrai par défaut) : le « ou » qui sépare le bouton d'une autre façon d'entrer, posée au-dessus. La page
  * de consentement l'éteint quand Google est la seule façon offerte.
  *
- * `pro` (inscription venue du choix du Pro, `?offre=pro`) : un espace que Google vient de créer va souscrire le Pro au
- * lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude.
+ * `offre` (inscription venue du choix du Pro ou des agences, `?offre=`) : un espace que Google vient de créer va la souscrire
+ * au lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude.
  *
  * L'ACCORD (pixel Meta, lot 3) part avec le jeton (`accordSiEspaceNeuf`) et ne se garde qu'au retour, si l'espace vient de
  * naître. 🔴 Une page sans `surJeton` porte donc toujours `MentionConditions`, qui le dit : à côté, ou par `mention`, sous le
@@ -74,7 +74,7 @@ interface PropsGoogle {
   onChoix?: (c: LoginChoice) => void;
   surJeton?: (idToken: string) => void;
   separateur?: boolean;
-  pro?: boolean;
+  offre?: OffreVoulue | null;
   mention?: ReactNode;
 }
 
@@ -83,7 +83,7 @@ export function GoogleButton(props: PropsGoogle) {
   return useChezNous() ? <BoutonGoogle {...props} /> : null;
 }
 
-function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, pro = false, mention }: PropsGoogle) {
+function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, offre = null, mention }: PropsGoogle) {
   const router = useRouter();
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -95,8 +95,8 @@ function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, pro = fal
   const surJetonRef = useRef(surJeton);
   surJetonRef.current = surJeton;
   // Lu par le rappel de Google, installé une fois : la page le pose après son montage, une ref le voit à jour.
-  const proRef = useRef(pro);
-  proRef.current = pro;
+  const offreRef = useRef(offre);
+  offreRef.current = offre;
   // null = pas encore su ; '' = Google désactivé -> pas de bouton ; sinon le client_id.
   const [clientId, setClientId] = useState<string | null>(null);
 
@@ -148,7 +148,7 @@ function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, pro = fal
                 }
                 // Nouvel espace -> le tunnel de la Base (lot 19), ou la souscription du Pro s'il l'a choisi, comme le signup
                 // email ; sinon inbox (agent) / accueil (admin).
-                router.replace(res.isNew ? arriveeDUnNouvelEspace(proRef.current) : pageDArrivee(res.user.role));
+                router.replace(res.isNew ? arriveeDUnNouvelEspace(offreRef.current) : pageDArrivee(res.user.role));
               })
               .catch((err) => onErrorRef.current?.(err instanceof Error ? err.message : t('Connexion Google impossible', 'Google sign-in failed')));
           },

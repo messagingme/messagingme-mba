@@ -80,6 +80,7 @@ import { registerAccount } from './http/account';
 import { registerMe } from './http/me';
 import { registerDemarrage, type DemarrageRouteDeps } from './http/demarrage';
 import { registerEspaces } from './http/espaces';
+import { registerAgence, type AgenceRouteDeps } from './http/agence';
 import { registerClientsAgence, type ClientsAgenceRouteDeps } from './http/clients-agence';
 import { registerOpsAgences, type OpsAgencesDeps } from './http/ops-agences';
 import { etapeAchats, type AchatsDuModule } from './agences/achats';
@@ -405,6 +406,8 @@ export interface ServerDeps {
   settings?: SettingsRouteDeps;
   /** Gestion des comptes (onglet Admin), réservé aux admins. */
   admin?: UsersRouteDeps;
+  /** Devenir une agence et payer son abonnement (0380, page `/agence`). */
+  agence?: AgenceRouteDeps;
   /** Les espaces marchands d'une agence (0367, onglet « Clients »), réservés aux admins de l'agence. */
   clientsAgence?: ClientsAgenceRouteDeps;
   /** Les groupes de l'Inbox (Compte & équipe), réservés aux admins, en Business et Entreprise (lot 2, migration 0334). */
@@ -770,6 +773,8 @@ export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeMod
   misesEnLigne: toutLeModule,
   account: (r) => r.chemin === '/tenants/:tenantId/account-status',
   admin: (r) => r.chemin === '/tenants/:tenantId/nom' && r.methodes.every((m) => m === 'GET' || m === 'HEAD'),
+  // Devenir une agence, ou payer celle que son impayé a suspendue : deux états en Free.
+  agence: toutLeModule,
   // Une agence suspendue passe en Free : elle voit encore ses clients, elle n'y touche plus (0367).
   clientsAgence: (r) => r.chemin === '/tenants/:tenantId/clients' && r.methodes.every((m) => m === 'GET' || m === 'HEAD'),
 };
@@ -1029,6 +1034,8 @@ export function modulesDeRoutes(
     entree('stats', 'tenant', deps.stats, (app, d, g) => registerStats(app, d, g.admin), fonctionDesStatistiques),
     entree('settings', 'tenant', deps.settings, (app, d, g) => registerSettings(app, d, g.admin, g.encadrement)),
     entree('admin', 'tenant', deps.admin, (app, d, g) => registerUsers(app, d, g.admin)),
+    // Un achat : refusé dans l'espace d'un client d'agence, comme les autres.
+    entree('agence', 'tenant', deps.agence, (app, d, g) => registerAgence(app, d, g.admin, g.limiteCouteuse), null, {}),
     // Les espaces marchands d'une agence (0367) : ses administrateurs, et 404 pour tout autre espace.
     entree('clientsAgence', 'tenant', deps.clientsAgence, (app, d, g) => registerClientsAgence(app, d, g.admin, g.limiteCouteuse)),
     // Les groupes de l'Inbox : admins seulement, et l'offre en Business et Entreprise, posée ici et nulle part ailleurs.

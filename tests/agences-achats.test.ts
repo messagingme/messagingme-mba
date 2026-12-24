@@ -34,7 +34,7 @@ const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?:
 
 /** Les modules qui vendent, et ce que l'espace marchand y garde : toute autre écriture lui est refusée. */
 const MODULES_QUI_VENDENT: Record<string, readonly string[]> = {
-  creditPaiement: [], creditWhatsapp: [], abonnementNumero: [], offrePaiement: [],
+  creditPaiement: [], creditWhatsapp: [], abonnementNumero: [], offrePaiement: [], agence: [],
   // Relier par QR code son propre numéro ne se paie pas.
   numeroFourni: ['POST /application/relier'],
 };

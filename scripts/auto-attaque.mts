@@ -387,6 +387,13 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
       finir: async () => null, chezStripe: async () => null, resilier: async () => false,
       finDeDroit: async () => 'sans_packs' as const, invalider: () => undefined, alerter: async () => undefined,
     },
+    // L'abonnement d'une agence (0380) : aucun ne se résout, aucune agence ne s'ouvre, rien n'est relu chez Stripe.
+    agence: {
+      enregistrer: async () => ({ etat: 'doublon' as const }), majStatut: async () => null, noter: async () => null, finir: async () => null,
+      ouvrir: async () => 'marchand' as const, aligner: async () => ({ suspendues: [], reprises: [] }), chezStripe: async () => null,
+      resilier: async () => false, invalider: () => undefined, prevenirRefus: async () => undefined,
+      prevenirSuspension: async () => undefined, alerter: async () => undefined,
+    },
   } satisfies StripeWebhookRouteDeps,
   // Le pont du code (lot 3a) : un VRAI secret aussi, et une réserve vide. Une signature fausse ou absente doit tomber
   // avant la réserve (sonde 12).

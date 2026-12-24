@@ -125,7 +125,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
       deps.prevenir(`L’adresse ${adresse} de l’agence « ${agence.nom} » ne s’ouvre pas chez Vercel (la raison est au journal) : sa marque attend.`);
       return refuser(reply, ADRESSE_FERMEE);
     }
-    const r = await deps.marques.valider(tenant, version, req.auth!.email);
+    const r = await deps.marques.valider(tenant, version, req.auth!.userId);
     if (r === 'inconnu') return refuser(reply, INCONNU);
     if (r === 'changee') return refuser(reply, MARQUE_CHANGEE);
     if (r === 'prise') return refuser(reply, ADRESSE_PRISE);

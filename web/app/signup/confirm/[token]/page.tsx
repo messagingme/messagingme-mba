@@ -58,7 +58,7 @@ export default function ConfirmerInscriptionPage({ params }: { params: Promise<{
       setRetourOnglet(true);
       return;
     }
-    router.replace(arriveeDUnNouvelEspace(inscription?.offre === 'pro'));
+    router.replace(arriveeDUnNouvelEspace(inscription?.offre ?? null));
   }
 
   async function onSubmit(e: React.FormEvent) {

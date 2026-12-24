@@ -692,6 +692,57 @@ export const CATALOGUE = [
       },
     },
   },
+  // L'abonnement d'une agence (0380) : le refus, puis la suspension.
+  {
+    cle: 'paiement_refuse_agence',
+    categorie: 'service',
+    nom: 'Paiement refusé : abonnement agence',
+    quand: 'Le paiement du renouvellement de l’abonnement d’une agence échoue. Une fois par facture.',
+    variables: {
+      date_coupure: { description: 'Le jour où les clients de l’agence passeront en Free sans paiement', forme: 'date', exemple: '2027-01-07T10:00:00.000Z' },
+      lien_agence: { description: 'La page Agence de la console', forme: 'lien', exemple: 'https://console.messagingme.app/agence' },
+    },
+    textes: {
+      fr: {
+        sujet: 'Le paiement de votre abonnement agence a échoué',
+        corps: 'Bonjour,\n\nLe paiement du renouvellement de l’abonnement agence de l’espace {{espace}} a échoué. Notre '
+          + 'prestataire de paiement va réessayer dans les prochains jours.\n\nSans paiement, les espaces de vos clients '
+          + 'passeront en Free le {{date_coupure}}. Rien ne sera effacé. Mettez à jour votre carte depuis la page « Agence » '
+          + 'de la console.',
+        bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_agence}}' },
+      },
+      en: {
+        sujet: 'The payment for your agency subscription failed',
+        corps: 'Hello,\n\nThe renewal payment for the agency subscription of the {{espace}} workspace failed. Our payment '
+          + 'provider will try again over the next few days.\n\nWithout payment, your clients’ workspaces will move to Free on '
+          + '{{date_coupure}}. Nothing will be deleted. Update your card from the “Agency” page of the console.',
+        bouton: { libelle: 'Update my card', lien: '{{lien_agence}}' },
+      },
+    },
+  },
+  {
+    cle: 'agence_suspendue',
+    categorie: 'service',
+    nom: 'Agence suspendue',
+    quand: 'L’abonnement d’une agence a pris fin, ou reste impayé depuis quatorze jours : ses clients passent en Free. Une fois par abonnement.',
+    variables: { lien_agence: { description: 'La page Agence de la console', forme: 'lien', exemple: 'https://console.messagingme.app/agence' } },
+    textes: {
+      fr: {
+        sujet: 'Votre compte agence est suspendu',
+        corps: 'Bonjour,\n\nL’abonnement agence de l’espace {{espace}} n’est plus payé : les espaces de vos clients sont en '
+          + 'Free, avec ses limites.\n\nRien n’est effacé. Dès que vous payez à nouveau, chaque client retrouve sa formule, '
+          + 'sans rien refaire.',
+        bouton: { libelle: 'Reprendre mon abonnement', lien: '{{lien_agence}}' },
+      },
+      en: {
+        sujet: 'Your agency account is suspended',
+        corps: 'Hello,\n\nThe agency subscription of the {{espace}} workspace is no longer paid: your clients’ workspaces are '
+          + 'on Free, with its limits.\n\nNothing is deleted. As soon as you pay again, each client gets their plan back, with '
+          + 'nothing to redo.',
+        bouton: { libelle: 'Resume my subscription', lien: '{{lien_agence}}' },
+      },
+    },
+  },
   // Le Solo (spec du 2026-12-16, lot 2) : le texte de son jumeau, au nom de sa formule.
   {
     cle: 'paiement_refuse_solo',

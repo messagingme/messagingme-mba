@@ -841,6 +841,14 @@ export const schema = z.object({
   STRIPE_PRIX_SOLO_MOIS: z.string().default(''),
   STRIPE_PRIX_SOLO_AN: z.string().default(''),
   /**
+   * Les trois prix mensuels d'une agence (0380, `PRIX_AGENCE_HT_CENTIMES`) : son abonnement, un client en Solo, un client en
+   * Pro, relus chez Stripe avant chaque écriture. Posés ensemble ou pas du tout (garde plus bas), dans l'API ET le worker, qui
+   * porte les clients sur la facture ; vides : l'offre agence n'est pas en vente.
+   */
+  STRIPE_PRIX_AGENCE: z.string().default(''),
+  STRIPE_PRIX_AGENCE_SOLO: z.string().default(''),
+  STRIPE_PRIX_AGENCE_PRO: z.string().default(''),
+  /**
    * Les prix du siège du Pro (spec offres v2, livraison 7) : un utilisateur de plus que les 3 inclus, 15 € HT par mois et
    * 150 € HT par an, relus chez Stripe avant chaque achat (`PRIX_SIEGE_HT_CENTIMES`). Posés ensemble ou pas du tout (garde
    * plus bas) ; vides : les sièges ne sont pas en vente, le refus d'une invitation renvoie à l'Entreprise.
@@ -1104,6 +1112,12 @@ export const schema = z.object({
     // Les deux prix du Solo vont ensemble, pour la même raison que ceux du Pro.
     if ((c.STRIPE_PRIX_SOLO_MOIS === '') !== (c.STRIPE_PRIX_SOLO_AN === '')) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [c.STRIPE_PRIX_SOLO_MOIS === '' ? 'STRIPE_PRIX_SOLO_MOIS' : 'STRIPE_PRIX_SOLO_AN'], message: 'STRIPE_PRIX_SOLO_MOIS et STRIPE_PRIX_SOLO_AN se posent ensemble (ou aucun des deux)' });
+    }
+    // Les trois prix d'une agence vont ensemble : sans ceux de ses clients, leur espace ne lui serait jamais facturé.
+    const prixAgence = ['STRIPE_PRIX_AGENCE', 'STRIPE_PRIX_AGENCE_SOLO', 'STRIPE_PRIX_AGENCE_PRO'] as const;
+    const prixAgenceVides = prixAgence.filter((k) => c[k] === '');
+    if (prixAgenceVides.length > 0 && prixAgenceVides.length < prixAgence.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [prixAgenceVides[0]!], message: `${prixAgence.join(', ')} se posent ensemble (ou aucun) : ${prixAgenceVides.join(', ')} manque(nt)` });
     }
     // Les deux prix du siège vont ensemble : un Pro annuel ne pourrait pas acheter le sien, ou un mensuel le sien.
     if ((c.STRIPE_PRIX_SIEGE_MOIS === '') !== (c.STRIPE_PRIX_SIEGE_AN === '')) {

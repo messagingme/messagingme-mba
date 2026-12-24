@@ -214,6 +214,9 @@ import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerClientConversions, creerTravailConversion, reprendreLesConversions } from './pub/envoi';
 import { adressesPubliques } from './lib/adresses-publiques';
 import { AdressesDesEspaces } from './agences/adresses';
+import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
+import { porterLesClients } from './stripe/agence';
+import { estCleLive, FetchTransportStripe } from './stripe/client';
 import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { creerPierreTombale } from './ops/espaces-supprimes.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
@@ -329,7 +332,7 @@ export async function demarrerWorker(): Promise<void> {
     journalAppels, credits, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, metaFactory, connexionsPub, connexionPub,
     publicites, clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
     reglagesCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp,
-    emailsProduit, emetteurEmails, envoisResend, prevenirEquipe, lienConversation, quotaModeles, comptesApplication, clientApplication,
+    emailsProduit, emetteurEmails, envoisResend, alertesAgence, prevenirEquipe, lienConversation, quotaModeles, comptesApplication, clientApplication,
     magasinObjets, conversionsMeta, issueEvenement, metaCredentials,
   } = construireSocle({ pool, queue, config });
   // Chaque alerte Telegram qui cite un espace par son uuid le cite aussi par « Nom » (code) (2026-11-19).
@@ -2109,6 +2112,19 @@ export async function demarrerWorker(): Promise<void> {
       return r.demandees + r.finies + r.closes;
     }, { enEchec: echecDeBalayage('historique-whatsapp', 'sweeper:historique-whatsapp', 'import de l’historique WhatsApp') });
   }
+
+  /**
+   * Les abonnements des agences (0380, `src/stripe/agence.ts`) : toutes les dix minutes, les clients en Solo et en Pro dont le
+   * numéro est relié portés sur la facture de leur agence, puis les agences suspendues ou rouvertes d'après leurs paiements.
+   */
+  const abonnementsAgence = new PgAbonnementsAgenceStore(pool);
+  taches.programmer('abonnements-agence', 10 * 60_000, () => porterLesClients({
+    stripe: config.STRIPE_SECRET_KEY === '' ? null : { cle: config.STRIPE_SECRET_KEY, livemode: estCleLive(config.STRIPE_SECRET_KEY), transport: new FetchTransportStripe() },
+    prix: { agence: config.STRIPE_PRIX_AGENCE, solo: config.STRIPE_PRIX_AGENCE_SOLO, pro: config.STRIPE_PRIX_AGENCE_PRO },
+    abonnements: abonnementsAgence,
+    prevenirSuspension: (tenant, abonnementId) => alertesAgence.suspension(tenant, abonnementId),
+    alerter: alert,
+  }).then((r) => r.portes + r.suspendues + r.reprises), { immediat: true, enEchec: echecDeBalayage('abonnements-agence', 'sweeper:abonnements-agence', 'passe des abonnements d’agence') });
 
   taches.programmer('abonnements-numero', 15 * 60_000, () => balayerAbonnements({
     aSurveiller: () => abonnementsDuNumero.aSurveiller(),

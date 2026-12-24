@@ -12,6 +12,7 @@ import { arriveeCourante } from '../arrivee';
 import type { ChampPub } from '../pub';
 import { request, ApiError, langueDeLEcran } from '../http';
 import type { Langue } from '../locale';
+import type { OffreVoulue } from '../session';
 import { estCorpsCodeRefuse } from '../second-facteur';
 
 export interface LoginResult {
@@ -77,7 +78,7 @@ export function estLienEnvoye(r: unknown): r is LienEnvoye {
  */
 export function signup(input: {
   workspaceName?: string; email: string; password?: string; name?: string; pub?: ChampPub;
-  langue?: Langue; offre?: 'pro'; application?: boolean; fbc?: string; fbp?: string; turnstile?: string;
+  langue?: Langue; offre?: OffreVoulue; application?: boolean; fbc?: string; fbp?: string; turnstile?: string;
 }): Promise<EtapeSecondFacteur | SuiteConnexion | LienEnvoye> {
   return request<EtapeSecondFacteur | SuiteConnexion | LienEnvoye>('/auth/signup', { method: 'POST', body: JSON.stringify({ ...input, provenance: arriveeCourante().provenance }) });
 }
@@ -91,7 +92,7 @@ export function codeDuRefus(err: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 /** Ce que la confirmation rend avec la session : d'où venait la demande, pour l'arrivée après le clic. */
-export interface SuiteInscription { offre: 'pro' | null; application: boolean; langue: Langue }
+export interface SuiteInscription { offre: OffreVoulue | null; application: boolean; langue: Langue }
 /**
  * Le clic sur le lien d'inscription : le nom de l'espace, le nom, le mot de passe et l'accord se choisissent ici.
  * En mode `etape` : aucune session n'existe encore pour CE compte, et un refus (400 lien mort, 409 adresse connue)

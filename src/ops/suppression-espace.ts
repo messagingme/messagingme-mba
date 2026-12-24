@@ -53,10 +53,10 @@ export interface ClientStripe {
 export interface AbonnementStripe {
   id: string;
   /**
-   * L'abonnement du numéro fourni (lot 3c), celui de l'offre Pro (lot 6), l'option du Crédit WhatsApp (lot 4a) ou les packs
-   * de contacts du Business (2026-11-26).
+   * L'abonnement du numéro fourni (lot 3c), celui de l'offre Pro (lot 6), l'option du Crédit WhatsApp (lot 4a), les packs
+   * de contacts du Business (2026-11-26) ou l'abonnement d'une agence (0380).
    */
-  produit: 'numero' | 'offre' | 'option_credit_whatsapp' | 'packs_contacts_business';
+  produit: 'numero' | 'offre' | 'option_credit_whatsapp' | 'packs_contacts_business' | 'agence';
   statut: string;
   livemode: boolean;
   /** Stripe le facture encore : c'est lui qu'il faut résilier à la main. */

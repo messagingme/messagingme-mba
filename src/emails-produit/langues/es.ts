@@ -188,6 +188,24 @@ export const ES: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Actualizar mi tarjeta',
     },
+    paiement_refuse_agence: {
+      sujet: 'El pago de su suscripción de agencia ha fallado',
+      corps: [
+        'Hola,',
+        'El pago de la renovación de la suscripción de agencia del espacio {{espace}} ha fallado. Nuestro proveedor de pagos volverá a intentarlo en los próximos días.',
+        'Sin el pago, los espacios de sus clientes pasarán al plan Free el {{date_coupure}}. No se borrará nada. Actualice su tarjeta desde la página «Agencia» de la consola.',
+      ].join('\n\n'),
+      bouton: 'Actualizar mi tarjeta',
+    },
+    agence_suspendue: {
+      sujet: 'Su cuenta de agencia está suspendida',
+      corps: [
+        'Hola,',
+        'La suscripción de agencia del espacio {{espace}} ya no está pagada: los espacios de sus clientes están en el plan Free, con sus límites.',
+        'No se borra nada. En cuanto vuelva a pagar, cada cliente recupera su plan, sin rehacer nada.',
+      ].join('\n\n'),
+      bouton: 'Reanudar mi suscripción',
+    },
     paiement_refuse_solo: {
       sujet: 'El pago de su plan Solo ha fallado',
       corps: [

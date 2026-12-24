@@ -102,6 +102,18 @@ fil passe à l'équipe et l'alerte Telegram part. Le worker n'écrivait que « s
 - **La règle** : après un QR code, l'essai qui compte est une RÉPONSE envoyée, jamais « le compte est relié » ni « le numéro
   s'affiche ».
 
+## 2026-12-24 : une agence s'inscrit, paie et ouvre seule
+
+Décision de Julien : aucune validation de notre part. La page `/agence` vend l'abonnement, le webhook de Stripe ouvre l'agence, et
+« Clients » montre quatre étapes de démarrage.
+
+- **L'état de l'agence se déduit de ses abonnements** au lieu de se décider dans chaque événement : un événement en retard, rejoué ou
+  dans le désordre ne peut ni suspendre ni rouvrir à tort.
+- **Les clients se portent sur la facture par une passe**, pas au moment où un numéro se relie : la connexion ne dépend pas de Stripe,
+  et une panne se rattrape seule dix minutes plus tard.
+- **La suspension garde son auteur** (`suspendue_par`) : sans lui, un paiement rouvrait une agence que nous avions fermée.
+- **L'intention voyage de la vitrine à l'espace neuf** (`signup?offre=agence`), par l'e-mail, le lien et Google.
+
 ## 2026-12-24 : une agence publie sa marque sans attendre personne
 
 Décision de Julien : l'inscription d'une agence se fait en libre-service. La validation d'une marque dans `/ops` disparaît.

@@ -596,9 +596,9 @@ export class PgUserStore {
   async demanderInscription(demande: DemandeInscription, ttlMs: number): Promise<string> {
     const jeton = randomBytes(32).toString('base64url');
     await this.pool.query(
-      `insert into inscriptions_attente (jeton_hash, email, langue, offre_pro, application, pub_fbc, pub_fbp, expire_le, provenance)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [sha256Hex(jeton), demande.email, demande.langue, demande.offrePro, demande.application, demande.pubFbc, demande.pubFbp, new Date(Date.now() + ttlMs), demande.provenance],
+      `insert into inscriptions_attente (jeton_hash, email, langue, offre_pro, application, pub_fbc, pub_fbp, expire_le, provenance, offre_agence)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [sha256Hex(jeton), demande.email, demande.langue, demande.offrePro, demande.application, demande.pubFbc, demande.pubFbp, new Date(Date.now() + ttlMs), demande.provenance, demande.offreAgence],
     );
     return jeton;
   }
@@ -672,10 +672,10 @@ export class PgUserStore {
       if (adresse === undefined) return { statut: 'lien_invalide' } as const;
       await client.query(`select id from inscriptions_attente where lower(email) = lower($1) order by id for update`, [adresse]);
       const d = await client.query<{
-        email: string; langue: Langue; offre_pro: boolean; application: boolean; pub_fbc: string | null; pub_fbp: string | null;
+        email: string; langue: Langue; offre_pro: boolean; offre_agence: boolean; application: boolean; pub_fbc: string | null; pub_fbp: string | null;
         provenance: string | null; relance: number | null;
       }>(
-        `select email, langue, offre_pro, application, pub_fbc, pub_fbp, provenance, relance from inscriptions_attente
+        `select email, langue, offre_pro, offre_agence, application, pub_fbc, pub_fbp, provenance, relance from inscriptions_attente
           where jeton_hash = $1 and expire_le > now()`,
         [hash],
       );
@@ -717,7 +717,7 @@ export class PgUserStore {
       );
       await client.query(`delete from inscriptions_attente where lower(email) = lower($1)`, [demande.email]);
       return {
-        statut: 'cree', tenantId, userId, email: demande.email, langue: demande.langue, offrePro: demande.offre_pro,
+        statut: 'cree', tenantId, userId, email: demande.email, langue: demande.langue, offrePro: demande.offre_pro, offreAgence: demande.offre_agence,
         application: demande.application, pubFbc: demande.pub_fbc, pubFbp: demande.pub_fbp,
         provenance: demande.provenance, relance: demande.relance, identiteNeuve,
       } as const;

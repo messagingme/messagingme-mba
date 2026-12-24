@@ -280,7 +280,6 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   // Les agences et leurs espaces marchands (0367).
   'GET /ops/agences': OPS,
   'PUT /ops/agences/:tenantId': OPS,
-  'POST /ops/agences/:tenantId/marque/validation': OPS,
   'POST /ops/agences/:tenantId/marque/retrait': OPS,
   'GET /ops/duplication/espaces': OPS,
   'GET /ops/duplication/espaces/:tenantId/scenarios': OPS,

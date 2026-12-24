@@ -3,7 +3,7 @@ import {
   creerTraitementAbonnements, FENETRE_ARRET_JOURS, type DepsTraitementAbonnements, type EvenementStripeVerifie,
 } from '../src/stripe/traitement-abonnements';
 import type { IssueFinDeDroitOption } from '../src/stripe/option-credit-whatsapp';
-import { stripeNumeroInerte, stripeOptionInerte, stripePacksBusinessInerte, stripeProInerte } from './routes-inertes';
+import { stripeAgenceInerte, stripeNumeroInerte, stripeOptionInerte, stripePacksBusinessInerte, stripeProInerte } from './routes-inertes';
 
 const TENANT = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
 
@@ -16,7 +16,7 @@ function creer(over: Partial<DepsTraitementAbonnements> = {}) {
     numero: stripeNumeroInerte,
     pro: stripeProInerte,
     option: stripeOptionInerte,
-    packsBusiness: stripePacksBusinessInerte,
+    packsBusiness: stripePacksBusinessInerte, agence: stripeAgenceInerte,
     paiementRefuse: async () => {},
     signalerPro: async () => {},
     signalerConversion: async () => {},

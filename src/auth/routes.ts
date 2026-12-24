@@ -561,7 +561,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
       await apresEntree(deps.pub, { adresse: r.email, corps, nouvelle: true, identiteNeuve: r.identiteNeuve, prouvee: true, requete: req });
     }
     const suite = await apresLeMotDePasse(deps, etape, { actif: facteur.secret !== null, obligatoire: facteur.obligatoire });
-    return reply.code(201).send({ ...suite, inscription: { offre: r.offrePro ? 'pro' : null, application: r.application, langue: r.langue } });
+    return reply.code(201).send({ ...suite, inscription: { offre: r.offreAgence ? 'agence' : r.offrePro ? 'pro' : null, application: r.application, langue: r.langue } });
   });
 
   // Mot de passe perdu : 200 générique (anti-énumération), un lien si le compte existe ; 429 au-delà des plafonds.

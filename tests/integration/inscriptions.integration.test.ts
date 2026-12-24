@@ -23,7 +23,7 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
   afterAll(async () => { await pool.end(); });
 
   const demande = (email: string, autre: Partial<DemandeInscription> = {}): DemandeInscription => ({
-    email, langue: 'fr', offrePro: false, application: false, pubFbc: null, pubFbp: null, provenance: null, ...autre,
+    email, langue: 'fr', offrePro: false, offreAgence: false, application: false, pubFbc: null, pubFbp: null, provenance: null, ...autre,
   });
   const nettoyer = async (email: string): Promise<void> => {
     await pool.query(

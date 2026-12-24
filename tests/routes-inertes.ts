@@ -1184,6 +1184,22 @@ export const stripePacksBusinessInerte: StripeWebhookRouteDeps['packsBusiness'] 
   alerter: async () => {},
 };
 
+/** L'abonnement d'agence (0380), pour les montages du webhook qui n'en parlent pas : chaque écriture LÈVE. */
+export const stripeAgenceInerte: StripeWebhookRouteDeps['agence'] = {
+  enregistrer: neDevraitPasEtreAppelee('stripe.agence.enregistrer'),
+  majStatut: neDevraitPasEtreAppelee('stripe.agence.majStatut'),
+  noter: neDevraitPasEtreAppelee('stripe.agence.noter'),
+  finir: neDevraitPasEtreAppelee('stripe.agence.finir'),
+  ouvrir: neDevraitPasEtreAppelee('stripe.agence.ouvrir'),
+  aligner: neDevraitPasEtreAppelee('stripe.agence.aligner'),
+  chezStripe: neDevraitPasEtreAppelee('stripe.agence.chezStripe'),
+  resilier: neDevraitPasEtreAppelee('stripe.agence.resilier'),
+  invalider: () => {},
+  prevenirRefus: async () => {},
+  prevenirSuspension: async () => {},
+  alerter: async () => {},
+};
+
 /**
  * Le statut d'un message, l'envoi au format de Meta et les modèles (lot 13), pour les montages qui n'en parlent pas :
  * aucun message connu, aucun modèle, un espace sans compte WhatsApp, et chaque geste qui écrit LÈVE (un test qui envoie

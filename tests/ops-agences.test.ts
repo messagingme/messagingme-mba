@@ -26,7 +26,7 @@ function monter(o: { abonnementVivant?: boolean; avant?: Agence; sansAgence?: bo
   const regles: unknown[] = [];
   const invalides: string[] = [];
   const traces: Array<{ tenantId: string; email: string | null; action: string; detail: Record<string, unknown> | undefined }> = [];
-  const agence: Agence = { id: 'g1', tenantId: T1, nom: 'Agence', plafondFree: 20, suspendueLe: null };
+  const agence: Agence = { id: 'g1', tenantId: T1, nom: 'Agence', plafondFree: 20, suspendueLe: null, suspendueParPaiement: false };
   const deps: OpsAgencesDeps = {
     agences: {
       toutes: async () => [{ ...agence, espace: 'Espace de l’agence', abonnementVivant: o.abonnementVivant ?? false }],
@@ -74,7 +74,7 @@ describe('les agences dans /ops', () => {
   });
 
   it('🔴 suspendre : tracé sous l’adresse de l’exploitant, et le cache de l’offre vidé pour l’agence ET ses marchands', async () => {
-    const m = monter({ avant: { id: 'g1', tenantId: T1, nom: 'Agence', plafondFree: 20, suspendueLe: null } });
+    const m = monter({ avant: { id: 'g1', tenantId: T1, nom: 'Agence', plafondFree: 20, suspendueLe: null, suspendueParPaiement: false } });
     const { resultat: res, lignes } = await capturerJournal(() => regler(m, T1, { ...REGLAGE, suspendue: true }));
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ suspendueLe: '2026-12-22T00:00:00.000Z', avertissement: null });

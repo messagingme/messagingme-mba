@@ -57,6 +57,7 @@ export function OpsInscriptionsSansSuite({ jeton }: { jeton: string }) {
                     <div className="text-xs text-ink-500">
                       {estLangue(a.langue) ? NOMS_LANGUES[a.langue] : a.langue}
                       {a.offrePro && ` · ${t('voulait le Pro', 'wanted Pro')}`}
+                      {a.offreAgence && ` · ${t('voulait ouvrir une agence', 'wanted to open an agency')}`}
                       {a.application && ` · ${t('depuis une application (Claude)', 'from an application (Claude)')}`}
                     </div>
                   </td>

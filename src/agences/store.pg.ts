@@ -10,7 +10,10 @@ import { alignerMembres } from './membres.pg';
 export const FORMULES_AGENCE = ['base', 'solo', 'pro'] as const;
 export type FormuleAgence = (typeof FORMULES_AGENCE)[number];
 
-export interface Agence { id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null }
+export interface Agence { id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null;
+  /** Suspendue par son impayé (0380) : son paiement la rouvre. Sinon, c'est nous, dans `/ops`. */
+  suspendueParPaiement: boolean;
+}
 
 /** L'état du numéro d'un marchand, tel que notre base le connaît (Meta n'est pas appelé). `null` = aucun numéro. */
 export interface NumeroDuMarchand { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null }
@@ -41,9 +44,11 @@ const ABONNEMENT_VIVANT_SQL = 'exists (select 1 from abonnements_offre a where a
 
 export type RefusAgence = 'suspendue' | 'plafond_free' | 'inconnu';
 
-interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null }
+interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null; suspendue_par: 'ops' | 'paiement' | null }
+const LIGNE = 'id, tenant_id, nom, plafond_free, suspendue_le, suspendue_par';
 const versAgence = (r: LigneAgence): Agence => ({
   id: r.id, tenantId: r.tenant_id, nom: r.nom, plafondFree: r.plafond_free, suspendueLe: r.suspendue_le?.toISOString() ?? null,
+  suspendueParPaiement: r.suspendue_le !== null && r.suspendue_par === 'paiement',
 });
 
 /**
@@ -57,7 +62,7 @@ export class PgAgencesStore {
   /** L'agence dont `tenantId` est l'espace (`null` : aucune), et si `clientId` est un de ses marchands. */
   async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean } | null> {
     const r = await this.pool.query<LigneAgence & { est_client: boolean }>(
-      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le,
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par,
               exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client
          from agences g where g.tenant_id = $1`,
       [tenantId, clientId],
@@ -104,7 +109,7 @@ export class PgAgencesStore {
   /** Toutes les agences, pour `/ops` : leur espace, et un abonnement payé encore vivant chez Stripe. */
   async toutes(): Promise<AgencePourOps[]> {
     const { rows } = await this.pool.query<LigneAgence & { espace: string; abonnement_vivant: boolean }>(
-      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
          from agences g join tenants t on t.id = g.tenant_id order by lower(g.nom), g.id`,
     );
     return rows.map((r) => ({ ...versAgence(r), espace: r.espace, abonnementVivant: r.abonnement_vivant }));
@@ -124,13 +129,16 @@ export class PgAgencesStore {
       if (!t) return 'inconnu';
       if (t.agence_id !== null) return 'marchand';
       const avant = (await client.query<LigneAgence>(
-        'select id, tenant_id, nom, plafond_free, suspendue_le from agences where tenant_id = $1 for update', [tenantId],
+        `select ${LIGNE} from agences where tenant_id = $1 for update`, [tenantId],
       )).rows[0];
       const apres = (await client.query<LigneAgence>(
-        `insert into agences (tenant_id, nom, plafond_free, suspendue_le) values ($1, $2, $3, case when $4::boolean then now() end)
+        // Une agence que le paiement a suspendue le reste à ce titre : la régler ici n'empêche pas son paiement de la rouvrir.
+        `insert into agences (tenant_id, nom, plafond_free, suspendue_le, suspendue_par)
+         values ($1, $2, $3, case when $4::boolean then now() end, case when $4::boolean then 'ops' end)
          on conflict (tenant_id) do update set nom = excluded.nom, plafond_free = excluded.plafond_free,
-           suspendue_le = case when $4::boolean then coalesce(agences.suspendue_le, now()) end
-         returning id, tenant_id, nom, plafond_free, suspendue_le`,
+           suspendue_le = case when $4::boolean then coalesce(agences.suspendue_le, now()) end,
+           suspendue_par = case when $4::boolean then coalesce(agences.suspendue_par, 'ops') end
+         returning ${LIGNE}`,
         [tenantId, r.nom, r.plafondFree, r.suspendue],
       )).rows[0]!;
       return { avant: avant ? versAgence(avant) : null, apres: versAgence(apres), abonnementVivant: t.abonnement_vivant };
@@ -140,7 +148,7 @@ export class PgAgencesStore {
   /** L'agence, sa ligne verrouillée jusqu'à la fin de la transaction ; un refus si elle est suspendue. */
   private async verrouiller(client: PoolClient, agenceId: string): Promise<LigneAgence | RefusAgence> {
     const g = (await client.query<LigneAgence>(
-      'select id, tenant_id, nom, plafond_free, suspendue_le from agences where id = $1 for update', [agenceId],
+      `select ${LIGNE} from agences where id = $1 for update`, [agenceId],
     )).rows[0];
     if (!g) return 'inconnu';
     return g.suspendue_le === null ? g : 'suspendue';

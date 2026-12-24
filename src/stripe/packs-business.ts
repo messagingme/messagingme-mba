@@ -266,10 +266,16 @@ export async function packsBusinessChezStripe(
  * vivant, et prélèverait encore au règlement d'une facture en retard. Sans remboursement. Rend `true` quand il est résilié,
  * RELU au besoin ; `false` sinon, l'équipe prévenue. Ne lève jamais sur une erreur de Stripe : la fin s'écrit quand même.
  */
-export async function resilierPacksChezStripe(d: Pick<DepsPacksBusiness, 'stripe' | 'alerter'>, abonnementId: string): Promise<boolean> {
+export const resilierPacksChezStripe = (d: Pick<DepsPacksBusiness, 'stripe' | 'alerter'>, abonnementId: string): Promise<boolean> =>
+  resilierImpaye(d, abonnementId, 'Packs de contacts du Business');
+
+/** Le même geste pour tout abonnement à part (`quoi` le nomme dans l'alerte) : les packs, l'agence (0380). */
+export async function resilierImpaye(
+  d: { stripe: { cle: string; livemode: boolean; transport: TransportStripe } | null; alerter(texte: string): Promise<void> }, abonnementId: string, quoi: string,
+): Promise<boolean> {
   const s = d.stripe;
   if (s === null) {
-    await d.alerter(`Packs de contacts du Business ${abonnementId} impayés : Stripe n'est pas configuré dans cette copie, l'abonnement est à résilier à la main, sans remboursement.`);
+    await d.alerter(`${quoi} ${abonnementId}, impayé : Stripe n'est pas configuré dans cette copie, l'abonnement est à résilier à la main, sans remboursement.`);
     return false;
   }
   try {
@@ -279,8 +285,8 @@ export async function resilierPacksChezStripe(d: Pick<DepsPacksBusiness, 'stripe
     if (!(err instanceof StripeError)) throw err;
     const relu = await statutRelu(s, abonnementId);
     if (relu === 'canceled') return true;
-    journaliser('error', 'packs_business_resiliation_impaye_impossible', { abonnement: abonnementId, status: err.status, code: err.code, relu, err: err.message });
-    await d.alerter(`Packs de contacts du Business ${abonnementId} impayés : Stripe n'a pas résilié l'abonnement (${err.status ?? 'réseau'}${err.code ? `, ${err.code}` : ''} ; relu : ${relu ?? 'illisible'}). À résilier à la main, sans remboursement. ${lienTableauStripe('subscriptions', abonnementId, s.livemode)}`);
+    journaliser('error', 'stripe_resiliation_impaye_impossible', { abonnement: abonnementId, status: err.status, code: err.code, relu, err: err.message });
+    await d.alerter(`${quoi} ${abonnementId}, impayé : Stripe n'a pas résilié l'abonnement (${err.status ?? 'réseau'}${err.code ? `, ${err.code}` : ''} ; relu : ${relu ?? 'illisible'}). À résilier à la main, sans remboursement. ${lienTableauStripe('subscriptions', abonnementId, s.livemode)}`);
     return false;
   }
 }

@@ -25,6 +25,8 @@ export interface AdresseSansSuite {
   demandeeLe: string;
   langue: string;
   offrePro: boolean;
+  /** Venue de la page des agences ; absente d'une API d'avant la 0380. */
+  offreAgence?: boolean;
   /** La demande venait de la connexion d'une application (Claude Code). */
   application: boolean;
   provenance: string | null;

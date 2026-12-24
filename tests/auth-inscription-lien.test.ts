@@ -73,7 +73,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
         for (const x of cap.demandes) if (x.email === d.email) x.vivante = false;
         mfa.ajouterCompte({ userId: 'uNeuf', tenantId: 'tNeuf', role: 'admin', email: d.email });
         return {
-          statut: 'cree', tenantId: 'tNeuf', userId: 'uNeuf', email: d.email, langue: d.langue, offrePro: d.offrePro,
+          statut: 'cree', tenantId: 'tNeuf', userId: 'uNeuf', email: d.email, langue: d.langue, offrePro: d.offrePro, offreAgence: d.offreAgence,
           application: d.application, pubFbc: d.pubFbc, pubFbp: d.pubFbp, provenance: d.provenance, relance: null, identiteNeuve: cap.identiteNeuve,
         };
       },
@@ -126,7 +126,7 @@ describe('🔴 la demande : une adresse inconnue ne crée rien, un lien part', (
     expect(cap.crees).toEqual([]);
     expect(cap.demandes).toHaveLength(1);
     const { jeton, vivante: _vivante, ...gardee } = cap.demandes[0]!;
-    expect(gardee).toEqual({ email: 'neuve@x.fr', langue: 'en', offrePro: true, application: true, pubFbc: 'fb.1.1793300000000.formulaire', pubFbp: 'fb.1.1793300000000.p', provenance: 'google.com | /tarifs/' });
+    expect(gardee).toEqual({ email: 'neuve@x.fr', langue: 'en', offrePro: true, offreAgence: false, application: true, pubFbc: 'fb.1.1793300000000.formulaire', pubFbp: 'fb.1.1793300000000.p', provenance: 'google.com | /tarifs/' });
     // Rien de l'accord publicitaire à la demande : il se donne au clic.
     expect(p.notes).toEqual([]);
     // Ni la réponse ni le journal ne portent le jeton.

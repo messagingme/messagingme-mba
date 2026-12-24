@@ -39,6 +39,7 @@ export function lireDemande(email: string, corps: Record<string, unknown>): Dema
     email,
     langue: langueOuFrancais(corps.langue),
     offrePro: corps.offre === 'pro',
+    offreAgence: corps.offre === 'agence',
     application: corps.application === true,
     // L'étape de l'adresse les envoie à plat ; une console d'avant le lot, dans le champ `pub` de la case cochée.
     pubFbc: identifiantMeta(corps.fbc) ?? identifiantMeta(pub.fbc),

@@ -188,6 +188,24 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
+    paiement_refuse_agence: {
+      sujet: 'Die Zahlung für Ihr Agentur-Abonnement ist fehlgeschlagen',
+      corps: [
+        'Guten Tag,',
+        'Die Zahlung für die Verlängerung des Agentur-Abonnements des Arbeitsbereichs {{espace}} ist fehlgeschlagen. Unser Zahlungsdienstleister versucht es in den nächsten Tagen erneut.',
+        'Ohne Zahlung wechseln die Arbeitsbereiche Ihrer Kunden am {{date_coupure}} in den Free-Tarif. Es wird nichts gelöscht. Aktualisieren Sie Ihre Karte auf der Seite „Agentur“ der Konsole.',
+      ].join('\n\n'),
+      bouton: 'Meine Karte aktualisieren',
+    },
+    agence_suspendue: {
+      sujet: 'Ihr Agenturkonto ist gesperrt',
+      corps: [
+        'Guten Tag,',
+        'Das Agentur-Abonnement des Arbeitsbereichs {{espace}} wird nicht mehr bezahlt: Die Arbeitsbereiche Ihrer Kunden sind im Free-Tarif, mit dessen Limits.',
+        'Es wird nichts gelöscht. Sobald Sie wieder bezahlen, erhält jeder Kunde seinen Tarif zurück, ohne dass Sie etwas tun müssen.',
+      ].join('\n\n'),
+      bouton: 'Mein Abonnement fortsetzen',
+    },
     paiement_refuse_solo: {
       sujet: 'Die Zahlung für Ihren Solo-Tarif ist fehlgeschlagen',
       corps: [

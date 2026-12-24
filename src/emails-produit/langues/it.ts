@@ -188,6 +188,24 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Aggiorna la mia carta',
     },
+    paiement_refuse_agence: {
+      sujet: 'Il pagamento del suo abbonamento agenzia non è riuscito',
+      corps: [
+        'Buongiorno,',
+        'Il pagamento del rinnovo dell’abbonamento agenzia dello spazio {{espace}} non è riuscito. Il nostro fornitore di servizi di pagamento riproverà nei prossimi giorni.',
+        'Senza pagamento, gli spazi dei suoi clienti passeranno al piano Free il {{date_coupure}}. Nulla sarà cancellato. Aggiorni la sua carta dalla pagina «Agenzia» della console.',
+      ].join('\n\n'),
+      bouton: 'Aggiorna la mia carta',
+    },
+    agence_suspendue: {
+      sujet: 'Il suo account agenzia è sospeso',
+      corps: [
+        'Buongiorno,',
+        'L’abbonamento agenzia dello spazio {{espace}} non è più pagato: gli spazi dei suoi clienti sono nel piano Free, con i suoi limiti.',
+        'Nulla viene cancellato. Appena paga di nuovo, ogni cliente ritrova il suo piano, senza rifare nulla.',
+      ].join('\n\n'),
+      bouton: 'Riprendi il mio abbonamento',
+    },
     paiement_refuse_solo: {
       sujet: 'Il pagamento del suo piano Solo non è riuscito',
       corps: [

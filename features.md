@@ -3170,6 +3170,20 @@ qui répond aux clients, la relance Calendly.
 - **Un défaut ne se dit qu'une fois** : le contrôle de la semaine ne redit pas ce que l'e-mail du lendemain a déjà dit, et
   une correction n'est jamais corrigée à son tour.
 
+## Les agences
+
+Une agence donne à chacun de ses clients un espace WhatsApp à son nom. Elle s'inscrit et paie seule, sans attendre notre accord.
+
+- **L'ouverture** (page « Ouvrir mon agence ») : l'offre et ses prix, le paiement, puis l'agence s'ouvre en quelques secondes. Un
+  espace qui paie déjà une formule garde la sienne, et l'agence s'ouvre dans un nouvel espace.
+- **Les prix** : 150 € HT par mois, avec toute la formule Pro pour l'agence. Par client : 0 € en Free (20 au plus), 10 € en Solo,
+  30 € en Pro. Un client n'est facturé qu'une fois son numéro connecté, au prorata sur la facture suivante.
+- **Les quatre étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, connecter son numéro, ajouter du
+  Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
+- **Un impayé** : un e-mail dit la date, quatorze jours plus tard, où les clients passeront en Free. Leurs contacts et leurs
+  réglages sont gardés, et le paiement remet tout en place.
+- L'offre ne se propose que lorsqu'elle est en vente ; d'ici là, la page l'annonce.
+
 ## L'aide de la console (bouton flottant, sur tous les écrans)
 
 Un bouton rond en bas à droite de chaque écran connecté ouvre un panneau de discussion (sur l'Inbox et à côté du CSM, il

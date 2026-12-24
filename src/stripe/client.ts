@@ -282,9 +282,9 @@ export interface DemandeAbonnement {
   idempotence: string;
   /**
    * Ce qui est vendu (lot 6, B1) : le numéro fourni, le Pro, l'option du Crédit WhatsApp (lot 4a), ou les packs de
-   * contacts du Business (2026-11-26). Le webhook route l'abonnement sur cette métadonnée.
+   * contacts du Business (2026-11-26), ou l'abonnement d'une agence (0380). Le webhook route l'abonnement sur cette métadonnée.
    */
-  produit: 'numero' | 'pro' | 'option_credit_whatsapp' | 'packs_contacts_business';
+  produit: 'numero' | 'pro' | 'option_credit_whatsapp' | 'packs_contacts_business' | 'agence';
   /** La quantité de la ligne (les places de l'option, les packs du Business) ; 1 par défaut. */
   quantite?: number;
   /** `false` ferme le champ « code promo » (l'option : une place offerte ferait envoyer des messages payés au partenaire). */
@@ -832,6 +832,27 @@ export async function changerLigneAbonnement(transport: TransportStripe, o: {
     lignes: versLignes(a.items.data),
     urlFacture: f && typeof f !== 'string' ? (f.hosted_invoice_url ?? null) : null,
   };
+}
+
+/** Une ligne à écrire : la quantité d'une ligne existante (0 la retire), ou une ligne neuve à un prix. */
+export type LignePosee = { id: string; quantite: number } | { prix: string; quantite: number };
+
+/**
+ * Écrit PLUSIEURS lignes d'un abonnement d'un coup (l'agence et ses clients, 0380), et rend celles que Stripe a gardées. Le
+ * prorata va sur la facture SUIVANTE (`create_prorations`) : rien n'est prélevé sur le coup, donc rien n'attend un paiement.
+ */
+export async function poserLignesAbonnement(transport: TransportStripe, o: {
+  cle: string; abonnementId: string; lignes: readonly LignePosee[]; idempotence: string;
+}): Promise<LigneAbonnement[]> {
+  const champs: Record<string, string> = { proration_behavior: 'create_prorations' };
+  o.lignes.forEach((l, i) => {
+    champs['id' in l ? `items[${i}][id]` : `items[${i}][price]`] = 'id' in l ? l.id : l.prix;
+    if (l.quantite === 0) champs[`items[${i}][deleted]`] = 'true';
+    else champs[`items[${i}][quantity]`] = String(l.quantite);
+  });
+  const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, champs, { cle: o.cle, idempotence: o.idempotence }, abonnementLuSchema);
+  if (a.id !== o.abonnementId) throw new StripeError('siege', 200, null, null, 'reponse pour un autre abonnement');
+  return versLignes(a.items.data);
 }
 
 /** Le mode d'une clé, lu sur son préfixe (vérifié au démarrage, `src/config.ts`). */
