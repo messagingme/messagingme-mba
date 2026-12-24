@@ -20,10 +20,6 @@
     "en": "Since 1&nbsp;October&nbsp;2026, a reply sent through the WhatsApp API within the 24-hour window is no longer always free. What Meta charges, what stays free, and how to keep the bill under control."
   },
   {
-    "fr": "Mis à jour le 18&nbsp;décembre&nbsp;2026",
-    "en": "Updated on 18&nbsp;December&nbsp;2026"
-  },
-  {
     "fr": "Ce qui a changé le 1er&nbsp;octobre&nbsp;2026",
     "en": "What changed on 1&nbsp;October&nbsp;2026"
   },
@@ -60,8 +56,8 @@
     "en": "Conversations opened from a"
   },
   {
-    "fr": "&nbsp;: les messages sont offerts pendant 72&nbsp;heures.",
-    "en": " ad: messages are free for 72&nbsp;hours."
+    "fr": "&nbsp;: les messages sont offerts jusqu’à 7&nbsp;jours, si vous répondez dans les 24&nbsp;heures.",
+    "en": " ad: messages are free for up to 7&nbsp;days, if you reply within 24&nbsp;hours."
   },
   {
     "fr": "L’application WhatsApp Business",
@@ -104,8 +100,8 @@
     "en": "Let the AI agent settle simple questions in one reply, and hand over to your team for the rest."
   },
   {
-    "fr": "Faire venir vos prospects par une publicité Click-to-WhatsApp, pour profiter des 72&nbsp;heures offertes.",
-    "en": "Bring in your prospects with a Click-to-WhatsApp ad, to use the 72 free hours."
+    "fr": "Faire venir vos prospects par une publicité Click-to-WhatsApp, pour profiter des messages offerts, jusqu’à 7&nbsp;jours.",
+    "en": "Bring in your prospects with a Click-to-WhatsApp ad, to get free messages for up to 7&nbsp;days."
   },
   {
     "fr": "Fixer un",
@@ -168,8 +164,8 @@
     "en": "How can I pay less?"
   },
   {
-    "fr": "Répondez en moins de messages, profitez des 72 heures offertes après une publicité Click-to-WhatsApp, et fixez un budget mensuel des messages.",
-    "en": "Reply in fewer messages, use the 72 free hours after a Click-to-WhatsApp ad, and set a monthly message budget."
+    "fr": "Répondez en moins de messages, profitez des messages offerts jusqu’à 7 jours après une publicité Click-to-WhatsApp, et fixez un budget mensuel des messages.",
+    "en": "Reply in fewer messages, use the free messages, for up to 7 days after a Click-to-WhatsApp ad, and set a monthly message budget."
   },
   {
     "fr": "Ce que Meta facture depuis octobre 2026, ce qui reste offert, et comment payer moins.",

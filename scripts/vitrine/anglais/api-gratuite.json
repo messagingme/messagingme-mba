@@ -1,37 +1,5 @@
 [
   {
-    "fr": "Ce qui est vraiment gratuit, en gardant l’application WhatsApp Business et WhatsApp Web.",
-    "en": "What is really free, while keeping the WhatsApp Business app and WhatsApp Web."
-  },
-  {
-    "fr": "API WhatsApp gratuite : ce qui est vraiment gratuit",
-    "en": "Free WhatsApp API: what is really free"
-  },
-  {
-    "fr": "API WhatsApp gratuite&nbsp;: ce qui est vraiment gratuit, et ce qui ne l’est pas.",
-    "en": "Free WhatsApp API: what is really free, and what is not."
-  },
-  {
-    "fr": "Brancher votre logiciel à WhatsApp sans abonnement, en gardant votre numéro dans l’application WhatsApp Business et sur WhatsApp Web&nbsp;: c’est possible. Ce qui est offert, ce que Meta facture, et ce qui change dans l’application.",
-    "en": "Connect your software to WhatsApp with no subscription, while keeping your number in the WhatsApp Business app and on WhatsApp Web: it can be done. What is free, what Meta charges, and what changes in the app."
-  },
-  {
-    "fr": "Mis à jour le 21&nbsp;décembre&nbsp;2026",
-    "en": "Updated on 21&nbsp;December&nbsp;2026"
-  },
-  {
-    "fr": "Ce qui est gratuit",
-    "en": "What is free"
-  },
-  {
-    "fr": "La formule Free de Messaging&nbsp;Me",
-    "en": "The Messaging&nbsp;Me Free plan"
-  },
-  {
-    "fr": "&nbsp;: gratuite, sans limite de durée, pilotée depuis votre logiciel par l’API ou depuis votre assistant IA.",
-    "en": ": free, with no time limit, driven from your software through the API or from your AI assistant."
-  },
-  {
     "fr": "Les messages que vous tapez dans l’application",
     "en": "The messages you type in the"
   },
@@ -50,14 +18,6 @@
   {
     "fr": "Les messages que vos clients vous envoient.",
     "en": "The messages your customers send you."
-  },
-  {
-    "fr": "Les 72&nbsp;heures",
-    "en": "The 72&nbsp;hours"
-  },
-  {
-    "fr": "qui suivent le message d’un prospect venu d’une publicité Click-to-WhatsApp.",
-    "en": " after a message from a prospect who came from a Click-to-WhatsApp ad."
   },
   {
     "fr": "Les modèles, ces messages approuvés par Meta qui vous permettent d’écrire en premier, comme un rappel de rendez-vous ou une confirmation de commande, sont facturés à chaque message livré, selon le pays de la personne. Les réponses envoyées par l’API au-delà de 1&nbsp;000 par mois le sont aussi&nbsp;: le détail est dans notre guide de la",
@@ -132,10 +92,6 @@
     "en": "Is the WhatsApp API free?"
   },
   {
-    "fr": "L’accès l’est : la formule Free de Messaging Me est gratuite et sans limite de durée. Meta facture en revanche les modèles, et les réponses au-delà de 1 000 par mois et par numéro.",
-    "en": "Access is: the Messaging Me Free plan is free with no time limit. Meta, however, charges for templates, and for replies beyond 1,000 a month per number."
-  },
-  {
     "fr": "Peut-on garder WhatsApp Web avec l’API ?",
     "en": "Can I keep WhatsApp Web with the API?"
   },
@@ -164,11 +120,239 @@
     "en": "The official WhatsApp API"
   },
   {
-    "fr": "Brancher votre logiciel à WhatsApp sans abonnement, en gardant l’application WhatsApp Business et WhatsApp Web : ce qui est gratuit, ce que Meta facture.",
-    "en": "Connect your software to WhatsApp with no subscription, keeping the WhatsApp Business app and WhatsApp Web: what is free, and what Meta charges."
-  },
-  {
     "fr": "API WhatsApp gratuite",
     "en": "Free WhatsApp API"
+  },
+  {
+    "fr": "API WhatsApp gratuite : 5 offres officielles comparées",
+    "en": "Free WhatsApp API: 5 official free plans compared"
+  },
+  {
+    "fr": "Meta en direct, AiSensy, Kapso, Messaging Me, SendZen : ce que contient chaque offre WhatsApp gratuite, sa limite, et ce que Meta facture en plus.",
+    "en": "Meta direct, AiSensy, Kapso, Messaging Me, SendZen: what each free WhatsApp plan includes, where it stops, and what Meta charges on top."
+  },
+  {
+    "fr": "API WhatsApp gratuite&nbsp;: les offres officielles comparées, et ce que Meta facture.",
+    "en": "Free WhatsApp API: the official free plans compared, and what Meta charges."
+  },
+  {
+    "fr": "Oui, il existe une API WhatsApp officielle, hébergée et gratuite. La formule Free de Messaging&nbsp;Me coûte 0&nbsp;€ par mois, sans limite de durée, pour 100&nbsp;contacts et 1&nbsp;000&nbsp;modèles envoyés par mois. D’autres fournisseurs ont la leur, avec d’autres limites. Dans tous les cas, Meta facture à part une partie des messages.",
+    "en": "Yes, there is an official WhatsApp API that is hosted and free. The Messaging&nbsp;Me Free plan costs €0 a month, with no time limit, for 100&nbsp;contacts and 1,000&nbsp;templates sent a month. Other providers have their own, with other limits. In every case, Meta charges separately for some of the messages."
+  },
+  {
+    "fr": "Mis à jour le 24&nbsp;décembre&nbsp;2026",
+    "en": "Updated on 24&nbsp;December&nbsp;2026"
+  },
+  {
+    "fr": "Quels fournisseurs officiels ont une formule gratuite&nbsp;?",
+    "en": "Which official providers have a free plan?"
+  },
+  {
+    "fr": "Ces cinq offres passent par l’API officielle de Meta et coûtent 0&nbsp;€ par mois. Messaging&nbsp;Me est la nôtre. La liste n’est pas exhaustive&nbsp;; prix et limites relevés le 24&nbsp;décembre&nbsp;2026.",
+    "en": "These five offers run on Meta’s official API and cost €0 a month. Messaging&nbsp;Me is ours. The list is not exhaustive; prices and limits checked on 24&nbsp;December&nbsp;2026."
+  },
+  {
+    "fr": "Offre",
+    "en": "Plan"
+  },
+  {
+    "fr": "Ce que vous avez à 0&nbsp;€",
+    "en": "What you get for €0"
+  },
+  {
+    "fr": "La limite",
+    "en": "The limit"
+  },
+  {
+    "fr": "Premier prix payant",
+    "en": "First paid price"
+  },
+  {
+    "fr": "Meta, en direct",
+    "en": "Meta, direct"
+  },
+  {
+    "fr": "L’accès à l’API et un numéro de test",
+    "en": "Access to the API and a test number"
+  },
+  {
+    "fr": "Vous développez et hébergez tout vous-même",
+    "en": "You build and host everything yourself"
+  },
+  {
+    "fr": "Aucun abonnement",
+    "en": "No subscription"
+  },
+  {
+    "fr": "Un tableau de bord pour répondre, sans plafond de contacts",
+    "en": "A dashboard to reply from, with no cap on contacts"
+  },
+  {
+    "fr": "Une seule personne, sans campagnes ni envoi de modèles par l’API",
+    "en": "One person only, with no campaigns and no templates sent through the API"
+  },
+  {
+    "fr": "45&nbsp;$ par mois",
+    "en": "$45 a month"
+  },
+  {
+    "fr": "L’API, une boîte de réception partagée et des agents IA",
+    "en": "The API, a shared inbox and AI agents"
+  },
+  {
+    "fr": "2&nbsp;000&nbsp;messages par mois, envoyés et reçus, sur un numéro",
+    "en": "2,000&nbsp;messages a month, sent and received, on one number"
+  },
+  {
+    "fr": "25&nbsp;$ par mois",
+    "en": "$25 a month"
+  },
+  {
+    "fr": "L’API, le SDK et le serveur MCP, sans limite de durée",
+    "en": "The API, the SDK and the MCP server, with no time limit"
+  },
+  {
+    "fr": "100&nbsp;contacts et 1&nbsp;000&nbsp;modèles par mois, sans console",
+    "en": "100&nbsp;contacts and 1,000&nbsp;templates a month, with no console"
+  },
+  {
+    "fr": "15&nbsp;€ par mois",
+    "en": "€15 a month"
+  },
+  {
+    "fr": "SendZen, Gratuit",
+    "en": "SendZen, Free"
+  },
+  {
+    "fr": "L’API, pour deux utilisateurs",
+    "en": "The API, for two users"
+  },
+  {
+    "fr": "375&nbsp;modèles, sur un numéro",
+    "en": "375&nbsp;templates, on one number"
+  },
+  {
+    "fr": "35&nbsp;€ par mois",
+    "en": "€35 a month"
+  },
+  {
+    "fr": "Twilio et Gupshup n’ont pas d’abonnement, mais facturent chaque message en plus de Meta&nbsp;: 0,005&nbsp;$ chez Twilio, 0,001&nbsp;$ chez Gupshup. 360dialog commence à 49&nbsp;€ par numéro et par mois.",
+    "en": "Twilio and Gupshup have no subscription, but charge for each message on top of Meta: $0.005 at Twilio, $0.001 at Gupshup. 360dialog starts at €49 per number per month."
+  },
+  {
+    "fr": "Sources&nbsp;: les pages de tarifs de",
+    "en": "Sources: the pricing pages of"
+  },
+  {
+    "fr": "et",
+    "en": "and"
+  },
+  {
+    "fr": "Laquelle choisir&nbsp;?",
+    "en": "Which one should you choose?"
+  },
+  {
+    "fr": "&nbsp;: l’API de Meta en direct, sans intermédiaire.",
+    "en": ": Meta’s API direct, with no intermediary."
+  },
+  {
+    "fr": "Beaucoup de contacts, peu de messages",
+    "en": "Many contacts, few messages"
+  },
+  {
+    "fr": "&nbsp;: Kapso, qui compte les messages et n’affiche pas de plafond de contacts.",
+    "en": ": Kapso, which counts messages and shows no cap on contacts."
+  },
+  {
+    "fr": "Peu de contacts, beaucoup d’échanges",
+    "en": "Few contacts, many exchanges"
+  },
+  {
+    "fr": "&nbsp;: Messaging&nbsp;Me, qui compte les contacts et n’a pas de quota mensuel de réponses.",
+    "en": ": Messaging&nbsp;Me, which counts contacts and has no monthly quota on replies."
+  },
+  {
+    "fr": "Répondre à la main, sans développer",
+    "en": "Replying by hand, without building anything"
+  },
+  {
+    "fr": "&nbsp;: AiSensy, avec son tableau de bord.",
+    "en": ": AiSensy, with its dashboard."
+  },
+  {
+    "fr": "Ce que Meta ne facture pas",
+    "en": "What Meta does not charge for"
+  },
+  {
+    "fr": "Ces messages restent gratuits chez Meta, quelle que soit l’offre choisie.",
+    "en": "Meta keeps these messages free, whichever plan you choose."
+  },
+  {
+    "fr": "Les messages envoyés après un clic sur une publicité Click-to-WhatsApp",
+    "en": "Messages sent after a click on a Click-to-WhatsApp ad"
+  },
+  {
+    "fr": ", jusqu’à 7&nbsp;jours, si vous répondez au prospect dans les 24&nbsp;heures.",
+    "en": ", for up to 7&nbsp;days, if you reply to the prospect within 24&nbsp;hours."
+  },
+  {
+    "fr": "Et les API gratuites non officielles&nbsp;?",
+    "en": "What about unofficial free APIs?"
+  },
+  {
+    "fr": "Elles relient votre numéro par un QR code, comme WhatsApp Web. Meta ne valide aucun modèle et n’envoie aucune facture, mais WhatsApp peut suspendre le numéro.",
+    "en": "They link your number with a QR code, like WhatsApp Web. Meta approves no template and sends no bill, but WhatsApp can suspend the number."
+  },
+  {
+    "fr": "Evolution API, OpenWA et WAHA",
+    "en": "Evolution API, OpenWA and WAHA"
+  },
+  {
+    "fr": "&nbsp;: des logiciels gratuits, à installer et à tenir à jour sur votre propre serveur. Evolution API sait aussi passer par l’API officielle, et demande une activation en ligne.",
+    "en": ": free software to install and keep up to date on your own server. Evolution API can also run on the official API, and requires online activation."
+  },
+  {
+    "fr": "&nbsp;: un service hébergé, gratuit pour 3&nbsp;discussions, puis à partir de 12&nbsp;$ par mois.",
+    "en": ": a hosted service, free for 3&nbsp;chats, then from $12 a month."
+  },
+  {
+    "fr": "Les règles de WhatsApp et les deux voies côte à côte sont dans notre guide",
+    "en": "WhatsApp’s rules and both routes side by side are in our guide"
+  },
+  {
+    "fr": "Evolution API, Z-API ou l’API officielle",
+    "en": "Evolution API, Z-API or the official API"
+  },
+  {
+    "fr": ". Sources&nbsp;:",
+    "en": ". Sources:"
+  },
+  {
+    "fr": "&nbsp;: 100&nbsp;contacts, ceux qui vous écrivent compris. Une fois l’espace plein, un nouveau client qui vous écrit n’y entre pas, et un e-mail vous prévient.",
+    "en": ": 100&nbsp;contacts, including the people who write to you. Once the workspace is full, a new customer who writes to you does not come in, and an email warns you."
+  },
+  {
+    "fr": "Pas de console",
+    "en": "No console"
+  },
+  {
+    "fr": "&nbsp;: tout se pilote depuis votre logiciel ou votre assistant IA. La console s’ouvre avec la formule Solo, à 15&nbsp;€ par mois.",
+    "en": ": everything is driven from your software or your AI assistant. The console opens with the Solo plan, at €15 a month."
+  },
+  {
+    "fr": "L’accès peut l’être : Meta en direct, AiSensy, Kapso, Messaging Me et SendZen ont une offre à 0 €, chacune avec sa limite. Meta facture en revanche les modèles, et les réponses au-delà de 1 000 par mois et par numéro.",
+    "en": "Access can be: Meta direct, AiSensy, Kapso, Messaging Me and SendZen have a €0 plan, each with its own limit. Meta, however, charges for templates, and for replies beyond 1,000 a month per number."
+  },
+  {
+    "fr": "Une API WhatsApp non officielle est-elle risquée ?",
+    "en": "Is an unofficial WhatsApp API risky?"
+  },
+  {
+    "fr": "Oui. Elle pilote votre numéro par une session WhatsApp Web, ce que les conditions de WhatsApp n’autorisent pas, et le compte peut être suspendu. L’API officielle suit les règles écrites par Meta pour les entreprises.",
+    "en": "Yes. It drives your number through a WhatsApp Web session, which WhatsApp’s terms do not allow, and the account can be suspended. The official API follows the rules Meta wrote for businesses."
+  },
+  {
+    "fr": "Les offres gratuites comparées, et ce que Meta facture.",
+    "en": "The free plans compared, and what Meta charges."
   }
 ]

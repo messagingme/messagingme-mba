@@ -4,7 +4,6 @@
  {"fr":"Facturation WhatsApp","pt":"Nova cobrança do WhatsApp"},
  {"fr":"WhatsApp facture désormais les réponses&nbsp;: ce qui change.","pt":"A nova cobrança do WhatsApp: as respostas agora são pagas."},
  {"fr":"Depuis le 1er&nbsp;octobre&nbsp;2026, une réponse envoyée par l’API WhatsApp dans la fenêtre de 24&nbsp;heures n’est plus toujours gratuite. Ce que Meta facture, ce qui reste offert, et comment garder la facture sous contrôle.","pt":"Desde 1º de outubro de 2026, uma resposta enviada pela API do WhatsApp dentro da janela de 24 horas nem sempre é gratuita. O que a Meta cobra, o que segue grátis e como manter a conta sob controle."},
- {"fr":"Mis à jour le 18&nbsp;décembre&nbsp;2026","pt":"Atualizado em 18 de dezembro de 2026"},
  {"fr":"Ce qui a changé le 1er&nbsp;octobre&nbsp;2026","pt":"O que mudou em 1º de outubro de 2026"},
  {"fr":"Jusqu’au 30&nbsp;septembre&nbsp;2026, répondre à un client qui vous avait écrit était gratuit pendant 24&nbsp;heures. Depuis le 1er&nbsp;octobre, Meta facture aussi ces réponses, qu’il appelle messages de service, au-delà d’une franchise mensuelle.","pt":"Até 30 de setembro de 2026, responder a um cliente que tinha escrito para você era grátis durante 24 horas. Desde 1º de outubro, a Meta também cobra essas respostas, que ela chama de mensagens de serviço, acima de uma franquia mensal."},
  {"fr":"Les modèles, ces messages approuvés par Meta qui vous permettent d’écrire en premier, restent facturés à chaque message livré, selon leur catégorie&nbsp;: marketing, utilitaire ou authentification.","pt":"Os modelos, as mensagens aprovadas pela Meta que permitem escrever primeiro, continuam cobrados a cada mensagem entregue, conforme a categoria: marketing, utilidade ou autenticação."},
@@ -14,7 +13,7 @@
  {"fr":"Les 1&nbsp;000 premières réponses de chaque mois","pt":"As primeiras 1.000 respostas de cada mês"},
  {"fr":", pour chaque numéro. Ce qui n’est pas utilisé ne se reporte pas.","pt":", para cada número. O que não for usado não acumula para o mês seguinte."},
  {"fr":"Les conversations ouvertes par une publicité","pt":"As conversas abertas por um anúncio"},
- {"fr":"&nbsp;: les messages sont offerts pendant 72&nbsp;heures.","pt":": as mensagens são grátis durante 72 horas."},
+ {"fr":"&nbsp;: les messages sont offerts jusqu’à 7&nbsp;jours, si vous répondez dans les 24&nbsp;heures.","pt":": as mensagens são grátis por até 7 dias, se você responder em 24 horas."},
  {"fr":"&nbsp;: seule l’API est concernée.","pt":": só a API é cobrada."},
  {"fr":"Les administrations et les associations","pt":"Os órgãos públicos e as organizações sem fins lucrativos"},
  {"fr":"que Meta a reconnues&nbsp;: leurs réponses restent gratuites jusqu’au 31&nbsp;décembre&nbsp;2027.","pt":" reconhecidos pela Meta: as respostas deles seguem grátis até 31 de dezembro de 2027."},
@@ -24,7 +23,7 @@
  {"fr":"Comment payer moins","pt":"Como pagar menos"},
  {"fr":"Répondre en un message plutôt qu’en trois&nbsp;: chaque message livré compte.","pt":"Responder em uma mensagem em vez de três: cada mensagem entregue conta."},
  {"fr":"Laisser l’agent IA régler les questions simples en une réponse, et passer la main à votre équipe pour le reste.","pt":"Deixar o agente de IA resolver as perguntas simples em uma resposta e passar a conversa para a sua equipe no resto."},
- {"fr":"Faire venir vos prospects par une publicité Click-to-WhatsApp, pour profiter des 72&nbsp;heures offertes.","pt":"Trazer seus leads por um anúncio Click-to-WhatsApp, para aproveitar as 72 horas grátis."},
+ {"fr":"Faire venir vos prospects par une publicité Click-to-WhatsApp, pour profiter des messages offerts, jusqu’à 7&nbsp;jours.","pt":"Trazer seus leads por um anúncio Click-to-WhatsApp, para aproveitar as mensagens grátis por até 7 dias."},
  {"fr":"Fixer un","pt":"Definir um"},
  {"fr":"budget mensuel des messages","pt":"orçamento mensal de mensagens"},
  {"fr":", pour ne jamais dépasser ce que vous avez prévu.","pt":", para nunca gastar mais do que o previsto."},
@@ -40,6 +39,6 @@
  {"fr":"Un message qui n’arrive pas est-il facturé ?","pt":"Uma mensagem que não chega é cobrada?"},
  {"fr":"Non. Meta facture un message à sa livraison : un message qui échoue ne coûte rien.","pt":"Não. A Meta cobra uma mensagem quando ela é entregue: uma mensagem que falha não custa nada."},
  {"fr":"Comment payer moins ?","pt":"Como pagar menos?"},
- {"fr":"Répondez en moins de messages, profitez des 72 heures offertes après une publicité Click-to-WhatsApp, et fixez un budget mensuel des messages.","pt":"Responda em menos mensagens, aproveite as 72 horas grátis depois de um anúncio Click-to-WhatsApp e defina um orçamento mensal de mensagens."},
+ {"fr":"Répondez en moins de messages, profitez des messages offerts jusqu’à 7 jours après une publicité Click-to-WhatsApp, et fixez un budget mensuel des messages.","pt":"Responda em menos mensagens, aproveite as mensagens grátis por até 7 dias depois de um anúncio Click-to-WhatsApp e defina um orçamento mensal de mensagens."},
  {"fr":"Ce que Meta facture depuis octobre 2026, ce qui reste offert, et comment payer moins.","pt":"O que a Meta cobra desde outubro de 2026, o que segue grátis e como pagar menos."}
 ]

@@ -1,6 +1,6 @@
 ---
 slug: launch-a-click-to-whatsapp-ad
-traduit_de: 4defe4
+traduit_de: 917438
 description: Launch a Click-to-WhatsApp ad from Messaging Me: the ad account, the visual, the audiences, who answers, and the results funnel.
 ---
 # Launch an ad that opens a WhatsApp conversation
@@ -93,8 +93,8 @@ Each ad chooses it, and it is one or the other:
   person, the person stays with them, their message lands in their Inbox and the scenario does not start;
 - **the automatic responder**: the one you chose on the Home screen, in “Who answers the customer” (Meta’s agent,
   an AI agent or a scenario). Offered only if it is not your team. A prospect’s conversation is handed to it from
-  their first message, and it answers. Its replies are still billed, even during the 72 free hours that follow a
-  click: per token for Meta’s agent, on your AI credit for an AI agent.
+  their first message, and it answers. Its replies are still billed, even during the free period that follows a
+  click (7 days at most): per token for Meta’s agent, on your AI credit for an AI agent.
 
 ⚠️ If it is not offered, the screen says why, and the two reasons are not confused: either your workspace has no
 automatic responder (your team answers), or **we could not read it** (in that case, reload the page). We would

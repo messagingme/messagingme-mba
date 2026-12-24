@@ -105,7 +105,7 @@ Chaque publicité le choisit, et c'est l'un ou l'autre :
   à cette personne, elle reste à lui, son message arrive dans son Inbox et le scénario ne part pas ;
 - **le répondeur automatique** : celui que vous avez choisi sur l'Accueil, dans « Qui répond au client » (l'agent
   de Meta, un agent IA ou un scénario). Proposé seulement si ce n'est pas votre équipe. La conversation d'un prospect lui est confiée dès son premier message, et il y répond. Ses
-  réponses restent facturées, même pendant les 72 heures gratuites qui suivent un clic : au jeton pour l'agent
+  réponses restent facturées, même pendant la période gratuite qui suit un clic (7 jours au plus) : au jeton pour l'agent
   de Meta, sur votre crédit IA pour un agent IA.
 
 ⚠️ S'il n'est pas proposé, l'écran dit pourquoi, et les deux raisons ne se confondent pas : soit votre espace

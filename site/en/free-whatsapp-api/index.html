@@ -6,8 +6,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Free WhatsApp API: what is really free</title>
-<meta name="description" content="Connect your software to WhatsApp with no subscription, keeping the WhatsApp Business app and WhatsApp Web: what is free, and what Meta charges.">
+<title>Free WhatsApp API: 5 official free plans compared</title>
+<meta name="description" content="Meta direct, AiSensy, Kapso, Messaging Me, SendZen: what each free WhatsApp plan includes, where it stops, and what Meta charges on top.">
 <link rel="canonical" href="https://app.messagingme.fr/en/free-whatsapp-api/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/api-whatsapp-gratuite/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/free-whatsapp-api/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
-<meta property="og:title" content="Free WhatsApp API: what is really free">
-<meta property="og:description" content="Connect your software to WhatsApp with no subscription, keeping the WhatsApp Business app and WhatsApp Web: what is free, and what Meta charges.">
+<meta property="og:title" content="Free WhatsApp API: 5 official free plans compared">
+<meta property="og:description" content="Meta direct, AiSensy, Kapso, Messaging Me, SendZen: what each free WhatsApp plan includes, where it stops, and what Meta charges on top.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -65,7 +65,15 @@
      "name": "Is the WhatsApp API free?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Access is: the Messaging Me Free plan is free with no time limit. Meta, however, charges for templates, and for replies beyond 1,000 a month per number."
+      "text": "Access can be: Meta direct, AiSensy, Kapso, Messaging Me and SendZen have a €0 plan, each with its own limit. Meta, however, charges for templates, and for replies beyond 1,000 a month per number."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Is an unofficial WhatsApp API risky?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. It drives your number through a WhatsApp Web session, which WhatsApp’s terms do not allow, and the account can be suspended. The official API follows the rules Meta wrote for businesses."
      }
     },
     {
@@ -354,22 +362,51 @@
 <main class="confiance-page guide-page">
   <section class="cadre f-une-large confiance-une">
     <div>
-      <h1><a class="f-surtitre confiance-retour" href="/en/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> Free WhatsApp API: what is really free, and what is not.</h1>
-      <p class="chapeau">Connect your software to WhatsApp with no subscription, while keeping your number in the WhatsApp Business app and on WhatsApp Web: it can be done. What is free, what Meta charges, and what changes in the app.</p>
-      <p class="guide-date">Updated on 21&nbsp;December&nbsp;2026</p>
+      <h1><a class="f-surtitre confiance-retour" href="/en/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> Free WhatsApp API: the official free plans compared, and what Meta charges.</h1>
+      <p class="chapeau">Yes, there is an official WhatsApp API that is hosted and free. The Messaging&nbsp;Me Free plan costs €0 a month, with no time limit, for 100&nbsp;contacts and 1,000&nbsp;templates sent a month. Other providers have their own, with other limits. In every case, Meta charges separately for some of the messages.</p>
+      <p class="guide-date">Updated on 24&nbsp;December&nbsp;2026</p>
     </div>
   </section>
 
   <div class="f-bloc bande-claire confiance-clair">
   <div class="cadre confiance-detail">
-    <section id="gratuit" aria-labelledby="gratuit-titre">
-      <h2 id="gratuit-titre">What is free</h2>
+    <section id="comparatif" aria-labelledby="comparatif-titre">
+      <h2 id="comparatif-titre">Which official providers have a free plan?</h2>
+      <p>These five offers run on Meta’s official API and cost €0 a month. Messaging&nbsp;Me is ours. The list is not exhaustive; prices and limits checked on 24&nbsp;December&nbsp;2026.</p>
+      <div class="confiance-tableau">
+        <table>
+          <thead><tr><th scope="col">Plan</th><th scope="col">What you get for €0</th><th scope="col">The limit</th><th scope="col">First paid price</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Meta, direct</th><td>Access to the API and a test number</td><td>You build and host everything yourself</td><td>No subscription</td></tr>
+            <tr><th scope="row">AiSensy, Free Forever</th><td>A dashboard to reply from, with no cap on contacts</td><td>One person only, with no campaigns and no templates sent through the API</td><td>$45 a month</td></tr>
+            <tr><th scope="row">Kapso, Free</th><td>The API, a shared inbox and AI agents</td><td>2,000&nbsp;messages a month, sent and received, on one number</td><td>$25 a month</td></tr>
+            <tr><th scope="row">Messaging&nbsp;Me, Free</th><td>The API, the SDK and the MCP server, with no time limit</td><td>100&nbsp;contacts and 1,000&nbsp;templates a month, with no console</td><td>€15 a month</td></tr>
+            <tr><th scope="row">SendZen, Free</th><td>The API, for two users</td><td>375&nbsp;templates, on one number</td><td>€35 a month</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Twilio and Gupshup have no subscription, but charge for each message on top of Meta: $0.005 at Twilio, $0.001 at Gupshup. 360dialog starts at €49 per number per month.</p>
+      <p>Sources: the pricing pages of <a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing" rel="nofollow">Meta</a>, <a href="https://aisensy.com/pricing/usd" rel="nofollow">AiSensy</a>, <a href="https://kapso.com/pricing" rel="nofollow">Kapso</a>, <a href="/en/pricing/">Messaging&nbsp;Me</a>, <a href="https://www.sendzen.io/pricing" rel="nofollow">SendZen</a>, <a href="https://www.twilio.com/en-us/whatsapp/pricing" rel="nofollow">Twilio</a>, <a href="https://www.gupshup.ai/isv-partners/whatsapp-api/pricing" rel="nofollow">Gupshup</a> and <a href="https://360dialog.com/pricing" rel="nofollow">360dialog</a>.</p>
+    </section>
+
+    <section id="choisir" aria-labelledby="choisir-titre">
+      <h2 id="choisir-titre">Which one should you choose?</h2>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The Messaging&nbsp;Me Free plan</strong>: free, with no time limit, driven from your software through the API or from your AI assistant.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>You build and host everything yourself</strong>: Meta’s API direct, with no intermediary.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Many contacts, few messages</strong>: Kapso, which counts messages and shows no cap on contacts.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Few contacts, many exchanges</strong>: Messaging&nbsp;Me, which counts contacts and has no monthly quota on replies.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Replying by hand, without building anything</strong>: AiSensy, with its dashboard.</li>
+      </ul>
+    </section>
+
+    <section id="gratuit" aria-labelledby="gratuit-titre">
+      <h2 id="gratuit-titre">What Meta does not charge for</h2>
+      <p>Meta keeps these messages free, whichever plan you choose.</p>
+      <ul class="confiance-liste">
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The messages you type in the</strong>  WhatsApp Business app, even once the API is connected.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The first 1,000 replies</strong>  sent through the API each month, for each number, within 24&nbsp;hours of a customer’s message.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The messages your customers send you.</strong></li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The 72&nbsp;hours</strong>  after a message from a prospect who came from a Click-to-WhatsApp ad.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Messages sent after a click on a Click-to-WhatsApp ad</strong>, for up to 7&nbsp;days, if you reply to the prospect within 24&nbsp;hours.</li>
       </ul>
     </section>
 
@@ -377,6 +414,16 @@
       <h2 id="payant-titre">What Meta bills</h2>
       <p>Templates, the Meta-approved messages that let you write first, such as an appointment reminder or an order confirmation, are charged for each message delivered, according to the person’s country. Replies sent through the API beyond 1,000 a month are charged too: the details are in our guide to <a href="/en/whatsapp-message-pricing/">WhatsApp reply pricing</a>.</p>
       <p>When you keep the app, Meta charges the card on your Meta Business account. Messaging&nbsp;Me takes nothing on these messages on the Free plan.</p>
+    </section>
+
+    <section id="non-officiel" aria-labelledby="non-officiel-titre">
+      <h2 id="non-officiel-titre">What about unofficial free APIs?</h2>
+      <p>They link your number with a QR code, like WhatsApp Web. Meta approves no template and sends no bill, but WhatsApp can suspend the number.</p>
+      <ul class="confiance-liste">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Evolution API, OpenWA and WAHA</strong>: free software to install and keep up to date on your own server. Evolution API can also run on the official API, and requires online activation.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>GREEN-API</strong>: a hosted service, free for 3&nbsp;chats, then from $12 a month.</li>
+      </ul>
+      <p>WhatsApp’s rules and both routes side by side are in our guide <a href="/en/evolution-api-z-api/">Evolution API, Z-API or the official API</a>. Sources: <a href="https://github.com/evolution-foundation/evolution-api" rel="nofollow">Evolution API</a>, <a href="https://github.com/rmyndharis/OpenWA" rel="nofollow">OpenWA</a>, <a href="https://waha.devlike.pro/" rel="nofollow">WAHA</a> and <a href="https://green-api.com/en" rel="nofollow">GREEN-API</a>.</p>
     </section>
 
     <section id="whatsapp-web" aria-labelledby="whatsapp-web-titre">
@@ -402,6 +449,8 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Your software sends and receives messages through the REST API, the SDK or the MCP server.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>What you type in the app also shows in the conversation on the API side.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Your data is hosted in the European Union.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The limit</strong>: 100&nbsp;contacts, including the people who write to you. Once the workspace is full, a new customer who writes to you does not come in, and an email warns you.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>No console</strong>: everything is driven from your software or your AI assistant. The console opens with the Solo plan, at €15 a month.</li>
       </ul>
       <div class="appels">
         <a class="bouton bouton-plein" href="/en/get-started/">Get started for free</a>
@@ -415,7 +464,8 @@
     <div class="cadre">
       <h2 class="f-titre">Frequently asked questions.</h2>
       <div class="dev-faq">
-        <details><summary>Is the WhatsApp API free?</summary><p>Access is: the Messaging Me Free plan is free with no time limit. Meta, however, charges for templates, and for replies beyond 1,000 a month per number.</p></details>
+        <details><summary>Is the WhatsApp API free?</summary><p>Access can be: Meta direct, AiSensy, Kapso, Messaging Me and SendZen have a €0 plan, each with its own limit. Meta, however, charges for templates, and for replies beyond 1,000 a month per number.</p></details>
+        <details><summary>Is an unofficial WhatsApp API risky?</summary><p>Yes. It drives your number through a WhatsApp Web session, which WhatsApp’s terms do not allow, and the account can be suspended. The official API follows the rules Meta wrote for businesses.</p></details>
         <details><summary>Can I keep WhatsApp Web with the API?</summary><p>Yes. Meta unlinks your linked devices when you connect, then you link up to four again. Only the WhatsApp apps for Windows and for Wear OS are not supported.</p></details>
         <details><summary>Do I have to import my chat history?</summary><p>No. Messaging Me does not bring over your contacts or past conversations: they stay in the app.</p></details>
         <details><summary>What do I lose in the WhatsApp Business app?</summary><p>Broadcast lists become read-only, and disappearing messages, view once and live location are turned off in one-to-one chats.</p></details>

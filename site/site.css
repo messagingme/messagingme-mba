@@ -2311,7 +2311,7 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 /* Les pages de détail : un retour vers le centre, des sections courtes, des tableaux. */
 .confiance-retour{color:var(--action-ink);text-decoration:none}
 .confiance-retour:hover{text-decoration:underline}
-.confiance-detail{padding:8px 0 88px}
+.confiance-detail{padding:8px var(--g) 88px}
 .confiance-detail section{max-width:900px;margin:0 0 56px}
 .confiance-detail h2{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:clamp(1.35rem,2.4vw,1.7rem);line-height:1.2;letter-spacing:-.02em}
 .confiance-detail h2 .confiance-ic{flex:none}
