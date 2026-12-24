@@ -63,7 +63,7 @@ export function OptionsAgence({ tenantId, options, finDuMois, rienAPayer, euros,
     <section className="space-y-3" data-testid="agence-options">
       <h2 className="text-base font-semibold text-ink-900">{t('Options', 'Options')}</h2>
       {erreur && <MbaNotice kind="error" testid="options-erreur">{erreur}</MbaNotice>}
-      <ul className="divide-y divide-ink-100 rounded-card border border-ink-200 bg-white">
+      <ul className="divide-y divide-ink-100 rounded-carte border border-ink-200 bg-white">
         {options.map((o) => (
           <li key={o.option} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-4" data-testid={`option-${o.option}`}>
             <div className="min-w-0 flex-1 basis-64">

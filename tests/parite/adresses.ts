@@ -190,7 +190,9 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
 
   // Devenir une agence et poser sa carte (agence)
   'GET /agence': CLAUDE_LOT_4,
+  'GET /agence/historique': CLAUDE_LOT_4,
   'POST /agence/ouvrir': CLAUDE_LOT_4,
+  'POST /agence/options': CLAUDE_LOT_4,
   'POST /agence/paiement': CLAUDE_LOT_4,
   'POST /agence/portail': CLAUDE_LOT_4,
   // Les clients d'une agence (clientsAgence)
