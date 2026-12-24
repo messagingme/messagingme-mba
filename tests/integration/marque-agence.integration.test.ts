@@ -193,4 +193,31 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
     expect(await adresses.signature(marchand)).toMatchObject({ nom: 'Agence', couleur: null, logo: null, support: null });
   });
+
+  it('🔴 le domaine propre (0383) : un par agence, sa marque et ses seuls espaces ; retiré, il ne vaut plus rien', async () => {
+    const [a, b] = [await agence(), await agence()];
+    const D = `app.${suffixe}.invalid`;
+    const cible = `propre-${suffixe}.agences.invalid`;
+    await marques.proposer(a.id, marque('Propre', 'propre'), null);
+    expect(await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops@itest.invalid')).toBe('ok');
+    expect(await agences.poserDomainePropre(a.id, D)).toEqual({ avant: null });
+    expect(await agences.poserDomainePropre(b.id, D)).toBe('pris');
+    expect([await agences.domainePropre(a.id), await agences.domainePropre(b.id)]).toEqual([D, null]);
+    expect(await new PgMarquesStore(pool).duDomainePropre(D)).toMatchObject({ agenceId: a.id, nom: 'Propre' });
+
+    const monter = () => new AdressesDesEspaces(pool, { APP_URL: 'https://console.nous.invalid', PUBLIC_API_URL: 'https://api.nous.invalid', DOMAINE_AGENCES: 'agences.invalid' });
+    const { tenantId: marchand } = await new PgUserStore(pool).createTenantWithAdmin('itest-0383', { email: `propre.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
+    espaces.unshift(marchand);
+    await pool.query(`update tenants set agence_id = $2, formule_agence = 'base', formule_agence_le = now() where id = $1`, [marchand, a.id]);
+    const adresses = monter();
+    expect([await adresses.console(marchand), await adresses.consoleDeLaPage(`https://${D}`)]).toEqual([`https://${cible}`, `https://${cible}`]);
+    expect(await adresses.estDomainePropre(`https://${D}`)).toBe(true);
+    expect([...await adresses.espacesDeLaPage(`https://${D}`, [marchand, a.tenantId, b.tenantId])].sort()).toEqual([marchand, a.tenantId].sort());
+    expect(await adresses.signatureDeLaConsole(await adresses.consoleDeLaPage(`https://${D}`))).toMatchObject({ nom: 'Propre' });
+
+    expect(await agences.poserDomainePropre(a.id, null)).toEqual({ avant: D });
+    const apres = monter();
+    expect([await apres.console(marchand), await apres.estDomainePropre(`https://${D}`)]).toEqual([`https://${cible}`, false]);
+    await expect(pool.query('update agences set domaine_propre = $2 where id = $1', [a.id, D.toUpperCase()])).rejects.toThrow(/agences_domaine_propre_chk/);
+  });
 });

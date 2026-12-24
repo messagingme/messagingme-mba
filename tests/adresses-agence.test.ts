@@ -2,7 +2,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AdressesDesEspaces, originesDesAgences } from '../src/agences/adresses';
-import { ouvrirAdresse } from '../src/agences/vercel';
+import { meneA, saisieDomaine } from '../src/agences/domaine-propre';
+import { fermerAdresse, ouvrirAdresse } from '../src/agences/vercel';
 import { extraireRapports } from '../src/csp/rapports';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
@@ -14,13 +15,16 @@ const MARCHAND = '11111111-2222-4333-8444-555555555555';
 const SANS_MARQUE = '21111111-2222-4333-8444-555555555555';
 const DIRECT = '31111111-2222-4333-8444-555555555555';
 
-function monter(domaine: string, o: { panne?: () => boolean } = {}) {
+function monter(domaine: string, o: { panne?: () => boolean; propre?: boolean } = {}) {
   let lectures = 0;
   let t = 0;
   const pool = {
     query: async (sql: string, params?: [string]) => {
       lectures += 1;
       if (o.panne?.()) throw new Error('base muette');
+      if (sql.startsWith('select g.domaine_propre')) {
+        return { rows: o.propre ? [{ domaine_propre: 'app.paul.fr', sous_domaine: 'paul' }, { domaine_propre: 'app.sans-marque.fr', sous_domaine: null }] : [] };
+      }
       const rows = [{ id: MARCHAND, sous_domaine: 'paul' }, { id: SANS_MARQUE, sous_domaine: null }];
       if (sql.startsWith('select 1')) return { rows: params?.[0] === 'paul' ? [{}] : [] };
       return { rows: params ? rows.filter((r) => r.id === params[0].toLowerCase()) : rows };
@@ -75,6 +79,44 @@ describe('les adresses d’un espace', () => {
   });
 });
 
+describe('le domaine propre d’une agence (0383)', () => {
+  const PROPRE = 'https://app.paul.fr';
+  it('🔴 aucun jeton n’y part jamais, même son DNS bon : l’agence le tient, et ce jeton ouvre tous les espaces de la personne', async () => {
+    const { adresses } = monter(DOMAINE, { propre: true });
+    expect(await adresses.consoleDeLaPage(PROPRE)).toBe('https://paul.agences.exemple');
+    expect(await adresses.consoleDeLaPage('https://app.sans-marque.fr')).toBe('https://connexion.agences.exemple');
+    expect([await adresses.console(MARCHAND), await adresses.racine(MARCHAND)]).toEqual(['https://paul.agences.exemple', 'https://api.agences.exemple']);
+  });
+
+  it('🔴 seule son origine exacte est reconnue ; une base muette, ou aucun domaine d’agences, ne reconnaît rien', async () => {
+    const { adresses } = monter(DOMAINE, { propre: true });
+    expect(await adresses.estDomainePropre(PROPRE)).toBe(true);
+    for (const o of ['http://app.paul.fr', 'https://app.paul.fr:8443', 'https://app.paul.fr.hostile.test', 'https://x.app.paul.fr', 'https://paul.fr', 'null', '']) expect(await adresses.estDomainePropre(o), o).toBe(false);
+    expect(await monter(DOMAINE, { propre: true, panne: () => true }).adresses.estDomainePropre(PROPRE)).toBe(false);
+    const sans = monter('', { propre: true });
+    expect([await sans.adresses.estDomainePropre(PROPRE), await sans.adresses.consoleDeLaPage(PROPRE), sans.lectures()]).toEqual([false, 'https://console.nous.test', 0]);
+  });
+
+  it('🔴 la saisie : un sous-domaine de SON site, ni le nôtre, ni le neutre, ni une adresse IP, ni un domaine nu', () => {
+    const lire = (domaine: string) => saisieDomaine(DOMAINE).safeParse({ domaine }).data?.domaine;
+    expect(lire(' App.Paul.fr ')).toBe('app.paul.fr');
+    for (const d of ['paul.fr', 'x.messagingme.app', 'x.app.messagingme.fr', 'x.agences.exemple', 'x.y.vercel.app', 'a.b.localhost', '10.0.0.1', 'https://app.paul.fr', 'app.paul.fr/x', 'app..fr', '-a.paul.fr', '*.paul.fr', 'app.paul.fr:80', '']) expect(lire(d), d).toBeUndefined();
+  });
+
+  it('🔴 le CNAME mène à SON adresse neutre, pas à celle d’une autre ; une résolution qui échoue est un non', async () => {
+    const cible = 'paul.agences.exemple';
+    expect(await meneA('app.paul.fr', cible, async () => ['Paul.agences.exemple.'])).toBe(true);
+    for (const noms of [['marie.agences.exemple'], ['cname.vercel-dns.com'], []]) expect(await meneA('app.paul.fr', cible, async () => noms)).toBe(false);
+    expect(await meneA('app.paul.fr', cible, async () => { throw new Error('ENODATA'); })).toBe(false);
+    vi.useFakeTimers();
+    try {
+      const muet = meneA('app.paul.fr', cible, () => new Promise(() => {}));
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(await muet).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 const ETRANGERES = [
   'http://paul.agences.exemple', 'https://agences.exemple', 'https://paul.agences.exemple.hostile.test', 'https://paulagences.exemple',
   'https://a.paul.agences.exemple', 'https://paul.agencesXexemple', 'https://paul.agences.exemple:8443', 'https://hostile.test/.agences.exemple', 'null', '',
@@ -92,7 +134,10 @@ describe('les pages d’une agence appellent l’API', () => {
     const lire = async (domaine: string, origin: string) => {
       const app = buildServer({
         queue: new FakeQueue(), corsOrigins: ['https://console.nous.test'],
-        marquePublique: { domaineAgences: domaine, marques: { duSousDomaine: async () => null, logo: async () => null } },
+        marquePublique: {
+          domaineAgences: domaine, marques: { duSousDomaine: async () => null, duDomainePropre: async () => null, logo: async () => null },
+          estDomainePropre: async (o) => { if (o === 'https://panne.fr') throw new Error('base muette'); return o === 'https://app.paul.fr'; },
+        },
       });
       const r = await app.inject({ method: 'GET', url: '/marque', headers: { origin } });
       await app.close();
@@ -103,6 +148,10 @@ describe('les pages d’une agence appellent l’API', () => {
     expect(await lire(DOMAINE, 'https://console.nous.test')).toBe('https://console.nous.test');
     expect(await lire(DOMAINE, 'https://paul.agences.exemple.hostile.test')).toBeUndefined();
     expect(await lire('', 'https://paul.agences.exemple')).toBeUndefined();
+    // Le domaine propre d'une agence (0383), lu en base à la demande ; en panne, il attend, et nos adresses passent.
+    expect(await lire(DOMAINE, 'https://app.paul.fr')).toBe('https://app.paul.fr');
+    for (const o of ['https://app.marie.fr', 'https://panne.fr']) expect(await lire(DOMAINE, o), o).toBeUndefined();
+    expect(await lire('', 'https://app.paul.fr')).toBeUndefined();
   });
 
   it('un rapport CSP d’une page d’agence compte, celui d’une page étrangère non', () => {
@@ -114,7 +163,7 @@ describe('les pages d’une agence appellent l’API', () => {
 
 describe('la politique de sécurité de la console', () => {
   afterEach(() => { vi.unstubAllEnvs(); });
-  type Regle = { source: string; has?: Array<{ type: string; value: string }>; headers: Array<{ key: string; value: string }> };
+  type Regle = { source: string; missing?: Array<{ type: string; value: string }>; headers: Array<{ key: string; value: string }> };
   const regles = async (domaine: string): Promise<Regle[]> => {
     vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.nous.test');
     vi.stubEnv('NEXT_PUBLIC_DOMAINE_AGENCES', domaine);
@@ -125,17 +174,18 @@ describe('la politique de sécurité de la console', () => {
 
   it('🔴 sous une adresse d’agence, elle nomme l’API neutre et jamais la nôtre ; ailleurs, rien ne change', async () => {
     const avec = await regles(DOMAINE);
-    const agence = avec.findIndex((r) => r.has !== undefined);
+    const agence = avec.findIndex((r) => r.missing !== undefined);
     const mesure = avec.filter((r) => r.source === '/mesure.html');
-    expect([mesure.length, mesure[1]!.has, csp(mesure[1]!).includes('nous.test'), avec.at(-1)]).toEqual([2, avec[agence]!.has, false, mesure[1]]);
+    expect([mesure.length, mesure[1]!.missing, csp(mesure[1]!).includes('nous.test'), avec.at(-1)]).toEqual([2, avec[agence]!.missing, false, mesure[1]]);
     expect(agence, 'après la règle générale, sinon elle ne gagne pas').toBeGreaterThan(avec.findIndex((r) => r.source === '/:path*'));
     expect(csp(avec[agence]!)).toContain("connect-src 'self' https://api.agences.exemple ");
     expect(csp(avec[agence]!)).toContain('report-uri https://api.agences.exemple/csp-rapports');
     expect(csp(avec[agence]!)).not.toContain('nous.test');
-    const hote = new RegExp(`^${avec[agence]!.has![0]!.value}$`);
-    expect(['paul.agences.exemple', 'agences.exemple', 'paul.agencesXexemple', 'console.nous.test'].map((h) => hote.test(h))).toEqual([true, false, false, false]);
+    const hote = new RegExp(`^${avec[agence]!.missing![0]!.value}$`);
+    // La règle vaut partout où l'hôte n'est PAS un des nôtres.
+    expect(['paul.agences.exemple', 'app.paul.fr', 'console.messagingme.app', 'localhost'].map((h) => !hote.test(h))).toEqual([true, true, false, false]);
     const sans = await regles('');
-    expect(sans.some((r) => r.has !== undefined)).toBe(false);
+    expect(sans.some((r) => r.missing !== undefined)).toBe(false);
     expect(csp(sans[0]!)).toBe(csp(avec[0]!));
     expect(csp(sans[0]!)).toContain("connect-src 'self' https://api.nous.test ");
   });
@@ -174,6 +224,22 @@ describe('ouvrir l’adresse chez Vercel', () => {
     for (const r of cas) expect((await jouer(r)).ok).toBe(false);
     expect(await ouvrirAdresse({ ...acces, jeton: '' }, 'paul.agences.exemple', (() => { throw new Error('appel interdit'); }) as never)).toBe(false);
     expect(lignes).toHaveLength(6);
+    expect(lignes.join()).not.toContain('jeton-d-essai');
+  });
+
+  it('un domaine quitté sort du projet ; un refus ou une coupure va au journal, sans jamais lever', async () => {
+    const lignes: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((l: unknown) => { lignes.push(String(l)); });
+    const appels: string[] = [];
+    const fermer = (statut: number | Error) => fermerAdresse(acces, 'app.paul.fr', (async (url: string, init: RequestInit) => {
+      appels.push(`${init.method} ${url}`);
+      if (statut instanceof Error) throw statut;
+      return new Response('{}', { status: statut });
+    }) as never);
+    await fermer(200); await fermer(404);
+    expect([appels[0], lignes]).toEqual(['DELETE https://api.vercel.com/v9/projects/prj_1/domains/app.paul.fr?teamId=team_1', []]);
+    await fermer(403); await fermer(new Error('réseau coupé'));
+    expect(lignes).toHaveLength(2);
     expect(lignes.join()).not.toContain('jeton-d-essai');
   });
 });

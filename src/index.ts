@@ -80,7 +80,7 @@ import { auNomDe, type Signature } from './agences/signature';
 import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { AdressesDesEspaces, originesDesAgences } from './agences/adresses';
 import { PgMarquesStore } from './agences/marque.pg';
-import { ouvrirAdresse } from './agences/vercel';
+import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
 import { agenceChezStripe, agenceEnVente, ouvrirPaiementAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
@@ -427,7 +427,7 @@ import { creerGelMembres, roleEffectif } from './offres/membres';
 import { commissionPour } from './offres/commission';
 import { inclutLeNumero, surFinDeLOffreManuelle, surFinDuPro, surNumeroPayePendantLEssai, surPassageEnPro, type DepsNumeroInclus } from './offres/numero-inclus';
 import { contratOpenapi } from './api/openapi';
-import { creerAccompagnementConnexionNumeroMcp } from './mcp/connexion-numero';
+import { adresseDuLien, creerAccompagnementConnexionNumeroMcp } from './mcp/connexion-numero';
 import { lireEtatDuCompte } from './http/account';
 import { activerNumero, demanderCodeNumero } from './account/connexion-numero';
 
@@ -3124,12 +3124,18 @@ async function main(): Promise<void> {
       configId: config.META_ES_CONFIG_ID,
       appId: config.META_APP_ID,
       graphVersion: config.META_GRAPH_VERSION,
-      lienRedirection: (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean }) => (
-        config.META_ES_CONFIG_ID === '' || config.AUTH_SECRET === '' ? null : adresseDeMeta({
+      lienDePage: async (e: { tenantId: string; userId: string; coexistence: boolean }) => adresseDuLien(
+        await adresses.console(e.tenantId),
+        await signLienNumero({ tenantId: e.tenantId, userId: e.userId, mode: e.coexistence ? 'coexistence' : 'apporte' }, config.AUTH_SECRET),
+      ).replace('#', '?retour=console#'),
+      lienRedirection: async (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean; origine?: string }) => {
+        if (config.META_ES_CONFIG_ID === '' || config.AUTH_SECRET === '') return null;
+        const depuis = e.origine !== undefined && await adresses.estDomainePropre(e.origine) ? e.origine : null;
+        return adresseDeMeta({
           appId: config.META_APP_ID, configId: config.META_ES_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION,
-          adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, e), coexistence: e.coexistence,
-        })
-      ),
+          adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, { ...e, depuis }), coexistence: e.coexistence,
+        });
+      },
       // La fenêtre du partenaire (lot E du Crédit WhatsApp) : l'identifiant de la solution, seulement à l'espace que sa
       // règle désigne, la connexion faite par elle signalée à Julien, et refusée chez nous aussi (relecture, jaune 1).
       solutionDuPartenaire: (tenant: string) => solutionDuPartenaire(fenetreDuPartenaire, tenant),
@@ -4412,6 +4418,7 @@ async function main(): Promise<void> {
     clientsAgence: {
       agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
       ouvrirAdresse: (nom) => ouvrirAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
+      fermerAdresse: (nom) => fermerAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
       prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); }, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
       invaliderOffre: (tenant) => offres.invalider(tenant),
       remonterCle: (tenant) => {
@@ -5101,7 +5108,7 @@ async function main(): Promise<void> {
     opsPages: { store: new PgOpsPagesStore(pool) },
     // Les pages de proposition (2026-12-22) : `/ops` les écrit, la page privée de la vitrine les lit avec son mot de passe.
     opsPropositions: propositions,
-    marquePublique: { marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES },
+    marquePublique: { marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES, estDomainePropre: adresses.estDomainePropre },
     propositionsPubliques: { propositions, secret: config.AUTH_SECRET, alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); } },
     resendWebhook: {
       secret: config.RESEND_WEBHOOK_SECRET,

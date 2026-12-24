@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { meneA, saisieDomaine } from '../agences/domaine-propre';
 import { lireLogo, saisieMarque } from '../agences/marque';
 import type { PgMarquesStore } from '../agences/marque.pg';
 import { FORMULES_AGENCE, type Agence, type PgAgencesStore, type RefusAgence, type ReglageIa } from '../agences/store.pg';
@@ -16,13 +17,17 @@ import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
  * marchands. Administrateurs seulement.
  */
 export interface ClientsAgenceRouteDeps {
-  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'reglerIa'>;
+  agences: Pick<PgAgencesStore, 'contexte' | 'marchands' | 'creerMarchand' | 'changerFormule' | 'reglerIa' | 'domainePropre' | 'poserDomainePropre'>;
   /** La marque de l'agence (0377) : elle la publie elle-même, `/ops` peut la retirer. */
   marques: Pick<PgMarquesStore, 'deAgences' | 'proposer' | 'valider'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
   domaineAgences: string;
   /** Ouvre `<agence>.<domaine>` sur la console (`src/agences/vercel.ts`). Sans domaine, rien à ouvrir : jamais appelée. */
   ouvrirAdresse(nom: string): Promise<boolean>;
+  /** Ferme un domaine propre quitté. Au mieux : un échec est au journal, la console n'y reconnaît déjà plus l'agence. */
+  fermerAdresse(nom: string): Promise<void>;
+  /** Le DNS de ce domaine mène-t-il à cette adresse ? (`src/agences/domaine-propre.ts`) */
+  meneA?: typeof meneA;
   /** Prévenir l'équipe (Telegram) : une marque neuve est en ligne, ou son adresse ne s'ouvre pas. */
   prevenir(texte: string): void;
   /** L'invitation de Compte & équipe, la même : même compte en attente, même lien, même e-mail. */
@@ -52,6 +57,10 @@ const FORMULES_LUES = FORMULES_AGENCE.join(', ');
 const INCONNU = refus(404, 'client introuvable');
 const ADRESSE_FERMEE = refus(409, 'Votre marque est enregistrée, mais son adresse ne s’ouvre pas encore. Réessayez dans quelques minutes : si rien ne change, écrivez-nous, nous sommes prévenus.', { code: 'adresse_non_ouverte' });
 const ADRESSE_PRISE = refus(409, 'Cette adresse est déjà celle d’une autre agence : choisissez-en une autre.', { code: 'sous_domaine_pris' });
+const MARQUE_D_ABORD = refus(409, 'Mettez d’abord votre marque en ligne : votre domaine mène à l’adresse qu’elle vous donne.', { code: 'marque_absente' });
+const DOMAINE_PRIS = refus(409, 'Ce domaine est déjà celui d’une autre agence.', { code: 'domaine_pris' });
+const DNS_ABSENT = refus(409, 'L’enregistrement n’est pas encore visible. Vérifiez-le chez votre hébergeur de domaine, puis réessayez : il met de quelques minutes à une heure.', { code: 'dns_absent' });
+const DOMAINE_FERME = refus(409, 'L’enregistrement est bon, mais votre domaine ne s’ouvre pas encore. Réessayez dans quelques minutes : si rien ne change, écrivez-nous, nous sommes prévenus.', { code: 'domaine_non_ouvert' });
 const MARQUE_CHANGEE = refus(409, 'Votre marque vient d’être modifiée dans une autre fenêtre : rechargez la page.', { code: 'marque_changee' });
 const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
   if (r === 'suspendue') return refus(409, 'Votre compte agence est suspendu : vos clients se consultent, rien ne se modifie. Écrivez-nous.', { code: 'agence_suspendue' });
@@ -74,7 +83,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
    * `clientId` que d'ici : il ne peut pas lire celui de l'adresse sans contrôle.
    */
   const poser = (
-    method: 'GET' | 'POST' | 'PATCH' | 'PUT', suite: string,
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', suite: string,
     handler: (c: Contexte, req: FastifyRequest, reply: FastifyReply) => Promise<unknown>,
     options: { preHandler: Guard } = { preHandler: garde },
   ): void => {
@@ -105,6 +114,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   /** Ce que l'agence a enregistré, et ce qui est en ligne. */
   poser('GET', '/marque', async ({ agence }, _req, reply) => reply.code(200).send({
     ...(await deps.marques.deAgences([agence.id])).get(agence.id)!, domaine: deps.domaineAgences || null,
+    domainePropre: deps.domaineAgences === '' ? null : await deps.agences.domainePropre(agence.id),
   }));
 
   /**
@@ -138,6 +148,42 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
       deps.prevenir(`L’agence « ${agence.nom} » a mis sa marque en ligne : ${marque.nom}, ${adresse}. À regarder dans /ops, onglet Agences.`);
     }
     return reply.code(200).send(apres);
+  }, lourd);
+
+  /**
+   * Le domaine propre de l'agence (0383), écrit seulement une fois son DNS lu et son nom ouvert : une adresse rangée est une
+   * adresse qui marche. L'adresse neutre reste ouverte à côté.
+   */
+  poser('PUT', '/domaine', async ({ tenant, agence }, req, reply) => {
+    if (deps.domaineAgences === '') return refuser(reply, INCONNU);
+    const lu = saisieDomaine(deps.domaineAgences).safeParse(req.body);
+    if (!lu.success) return reply.code(400).send({ error: lu.error.issues[0]!.message });
+    const { domaine } = lu.data;
+    const servie = (await deps.marques.deAgences([agence.id])).get(agence.id)!.validee;
+    if (servie === null) return refuser(reply, MARQUE_D_ABORD);
+    const cible = `${servie.sousDomaine}.${deps.domaineAgences}`;
+    if (!(await (deps.meneA ?? meneA)(domaine, cible))) return refuser(reply, DNS_ABSENT);
+    if (!(await deps.ouvrirAdresse(domaine))) {
+      deps.prevenir(`Le domaine ${domaine} de l’agence « ${agence.nom} » ne s’ouvre pas chez Vercel, alors que son DNS est bon (la raison est au journal).`);
+      return refuser(reply, DOMAINE_FERME);
+    }
+    const r = await deps.agences.poserDomainePropre(agence.id, domaine);
+    if (r === 'pris') return refuser(reply, DOMAINE_PRIS);
+    if (r.avant !== null && r.avant !== domaine) await deps.fermerAdresse(r.avant);
+    if (r.avant !== domaine) {
+      await journal(tenant, req, 'agence.domaine_ouvert', { kind: 'tenant', id: tenant }, { domaine });
+      deps.prevenir(`L’agence « ${agence.nom} » ouvre sa console sous ${domaine}.`);
+    }
+    return reply.code(200).send({ domainePropre: domaine });
+  }, lourd);
+
+  poser('DELETE', '/domaine', async ({ tenant, agence }, req, reply) => {
+    const r = await deps.agences.poserDomainePropre(agence.id, null);
+    if (r !== 'pris' && r.avant !== null) {
+      await deps.fermerAdresse(r.avant);
+      await journal(tenant, req, 'agence.domaine_retire', { kind: 'tenant', id: tenant }, { domaine: r.avant });
+    }
+    return reply.code(200).send({ domainePropre: null });
   }, lourd);
 
   poser('POST', '', async (c, req, reply) => {

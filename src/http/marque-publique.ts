@@ -8,17 +8,20 @@ import { FICHIER_LOGO, type PgMarquesStore } from '../agences/marque.pg';
  * agence suspendue se répondent pareil, sinon la route dirait quelles agences existent.
  */
 export interface MarquePubliqueDeps {
-  marques: Pick<PgMarquesStore, 'duSousDomaine' | 'logo'>;
+  marques: Pick<PgMarquesStore, 'duSousDomaine' | 'duDomainePropre' | 'logo'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucune adresse n'en est une. */
   domaineAgences: string;
+  /** Cette origine est-elle le domaine propre d'une agence (`AdressesDesEspaces.estDomainePropre`) ? Le CORS la laisse alors entrer. */
+  estDomainePropre(origine: string): Promise<boolean>;
 }
 
 export function registerMarquePublique(app: FastifyInstance, deps: MarquePubliqueDeps): void {
   app.get('/marque', async (req, reply) => {
     const { hote } = req.query as { hote?: unknown };
-    const sousDomaine = typeof hote === 'string' ? sousDomaineDe(hote, deps.domaineAgences) : null;
-    const m = sousDomaine === null ? null : await deps.marques.duSousDomaine(sousDomaine);
-    // Ni l'agence ni son sous-domaine : la page n'en a pas besoin.
+    const lu = typeof hote === 'string' && deps.domaineAgences !== '' ? hote.trim().toLowerCase() : '';
+    const sousDomaine = sousDomaineDe(lu, deps.domaineAgences);
+    const m = sousDomaine !== null ? await deps.marques.duSousDomaine(sousDomaine) : lu === '' ? null : await deps.marques.duDomainePropre(lu);
+    // Ni l'agence ni son sous-domaine : la page n'en a pas besoin. Son domaine propre, si : `/brancher` y ramène.
     const publique = m && (({ agenceId: _a, sousDomaine: _s, ...reste }) => reste)(m);
     return reply.header('cache-control', 'public, max-age=60').code(200).send({ marque: publique });
   });

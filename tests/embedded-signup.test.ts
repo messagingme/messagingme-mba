@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
+import Fastify, { type FastifyRequest } from 'fastify';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
-import { connecterParRedirection, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
+import { connecterParRedirection, registerEmbeddedSignup, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import type { MetaInscriptionDep } from '../src/account/connexion-numero';
+import { monterAvecEtapeEspace } from '../src/http/scope';
 import { TenantConflictError, SecondNumeroRefuseError } from '../src/account/es-store.pg';
 import { capturerJournal } from './journal';
 import { metaInscriptionInerte, signupInerte } from './routes-inertes';
@@ -132,6 +134,26 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
     const sans = app();
     expect((await sans.server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(503);
     await sans.server.close();
+  });
+
+  it('🔴 par=page : la page du lien, pour l’espace et le membre de la SESSION, jamais pour un agent ni un autre espace', async () => {
+    const { deps, server } = app();
+    const demandes: unknown[] = [];
+    deps.lienDePage = async (e) => { demandes.push(e); return 'https://paul.agences.exemple/brancher#jeton'; };
+    const lire = (espace: string, jeton: string) => server.inject({ method: 'GET', url: `/tenants/${espace}/embedded-signup/lien?par=page&coexistence=1`, ...h(jeton) });
+    const res = await lire('t1', adminTok);
+    expect([res.statusCode, res.json()]).toEqual([200, { url: 'https://paul.agences.exemple/brancher#jeton' }]);
+    expect([(await lire('t1', agentTok)).statusCode, (await lire('t2', adminTok)).statusCode]).toEqual([403, 403]);
+    expect(demandes).toEqual([{ tenantId: 't1', userId: 'u1', coexistence: true }]);
+    await server.close();
+    // Le lien d'un administrateur en règle (`viaLien`, posé par `adminOuLien`) : il ne se redonne pas une heure.
+    const parLien = Fastify();
+    const garde = async (req: FastifyRequest): Promise<void> => { req.auth = { userId: 'u1', tenantId: 't1', role: 'admin', viaLien: true }; };
+    monterAvecEtapeEspace(parLien, () => registerEmbeddedSignup(parLien, deps, garde, garde));
+    const refus = await parLien.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien?par=page' });
+    expect([refus.statusCode, refus.json()]).toEqual([403, { error: 'Ce lien ne peut pas en ouvrir un autre.' }]);
+    expect(demandes).toHaveLength(1);
+    await parLien.close();
   });
 
   it('🔴 au retour, l’échange du code redonne l’adresse de retour, et la connexion se trace marquée « redirection »', async () => {

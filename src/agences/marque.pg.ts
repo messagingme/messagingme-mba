@@ -17,7 +17,7 @@ export interface VersionMarque {
 export interface MarqueAgence { proposee: VersionMarque | null; validee: VersionMarque | null }
 
 /** La marque servie : validée, d'une agence à jour. */
-export interface MarqueServie extends MarquePublique { agenceId: string; sousDomaine: string }
+export interface MarqueServie extends MarquePublique { agenceId: string; sousDomaine: string; domainePropre: string | null }
 
 interface Ligne {
   agence_id: string; etat: 'proposee' | 'validee'; nom: string; couleur: string; email_support: string; sous_domaine: string;
@@ -150,11 +150,11 @@ export class PgMarquesStore {
   private async toutes(): Promise<MarqueServie[]> {
     const t = this.maintenant();
     if (this.servies !== null && t - this.servies.le < FRAICHEUR_MS) return this.servies.lues;
-    const lues = this.pool.query<LignePublique & { agence_id: string; sous_domaine: string }>(
-      `select m.agence_id, m.sous_domaine, ${PUBLIQUES_SQL}
+    const lues = this.pool.query<LignePublique & { agence_id: string; sous_domaine: string; domaine_propre: string | null }>(
+      `select m.agence_id, m.sous_domaine, g.domaine_propre, ${PUBLIQUES_SQL}
          from agences_marques m join agences g on g.id = m.agence_id
         where m.etat = 'validee' and g.suspendue_le is null`,
-    ).then(({ rows }) => rows.map((r) => ({ agenceId: r.agence_id, sousDomaine: r.sous_domaine, ...marquePublique(r) })));
+    ).then(({ rows }) => rows.map((r) => ({ agenceId: r.agence_id, sousDomaine: r.sous_domaine, domainePropre: r.domaine_propre, ...marquePublique(r) })));
     const garde = { le: t, lues };
     this.servies = garde;
     lues.catch(() => { if (this.servies === garde) this.servies = null; });
@@ -164,6 +164,11 @@ export class PgMarquesStore {
   /** La marque servie sous ce sous-domaine. */
   async duSousDomaine(sousDomaine: string): Promise<MarqueServie | null> {
     return (await this.toutes()).find((m) => m.sousDomaine === sousDomaine) ?? null;
+  }
+
+  /** La marque servie sous le domaine propre d'une agence (0383). */
+  async duDomainePropre(hote: string): Promise<MarqueServie | null> {
+    return (await this.toutes()).find((m) => m.domainePropre === hote) ?? null;
   }
 
   /** Le logo ou l'icône d'une marque servie, par le code de son adresse. Agence suspendue : aucun, comme sa marque. */

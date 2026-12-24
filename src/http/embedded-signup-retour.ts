@@ -14,7 +14,7 @@ import type { IssueRetour } from '../../web/lib/partage/parcours-connexion';
  * L'espace voyage dans `state`, signé et daté : c'est lui qui autorise la route de retour (classe `code-url`), aucune session n'y arrive.
  */
 
-/** Ce que porte `state` : l'espace, le membre, la coexistence, le lien de Claude Code, le Oui à l'import des anciennes conversations, l'échéance (ms) et un aléa. */
+/** Ce que porte `state` : l'espace, le membre, la coexistence, le lien de Claude Code, le Oui à l'import des anciennes conversations, l'échéance (ms), un aléa, et le domaine propre d'où l'on part. */
 export interface EtatRedirection {
   t: string;
   u: string;
@@ -23,6 +23,7 @@ export interface EtatRedirection {
   h?: true;
   e: number;
   n: string;
+  o?: string;
 }
 
 /** Combien de temps un départ vers Meta reste valable : le parcours de Meta, coexistence comprise, tient dans ce délai. */
@@ -34,11 +35,11 @@ const sceau = (secret: string, charge: string): Buffer => createHmac('sha256', s
 
 /** Signe l'état d'un départ vers Meta. `maintenant` est injecté pour les tests. */
 export function signerEtat(
-  secret: string, e: { tenantId: string; userId: string; coexistence: boolean; viaLien: boolean; historique?: boolean }, maintenant = Date.now(),
+  secret: string, e: { tenantId: string; userId: string; coexistence: boolean; viaLien: boolean; historique?: boolean; depuis?: string | null }, maintenant = Date.now(),
 ): string {
   const etat: EtatRedirection = {
     t: e.tenantId, u: e.userId, c: e.coexistence, ...(e.viaLien ? { l: true as const } : {}), ...(e.historique ? { h: true as const } : {}),
-    e: maintenant + DUREE_ETAT_REDIRECTION_MS, n: randomBytes(9).toString('base64url'),
+    e: maintenant + DUREE_ETAT_REDIRECTION_MS, n: randomBytes(9).toString('base64url'), ...(e.depuis ? { o: e.depuis } : {}),
   };
   const charge = enB64(JSON.stringify(etat));
   return `${charge}.${enB64(sceau(secret, charge))}`;
@@ -62,7 +63,8 @@ export function lireEtat(secret: string, texte: unknown, maintenant = Date.now()
   }
   const o = e as Partial<EtatRedirection> | null;
   if (!o || typeof o !== 'object' || typeof o.t !== 'string' || !UUID.test(o.t) || typeof o.u !== 'string' || o.u === ''
-    || typeof o.c !== 'boolean' || typeof o.e !== 'number' || typeof o.n !== 'string' || (o.l !== undefined && o.l !== true) || (o.h !== undefined && o.h !== true)) return null;
+    || typeof o.c !== 'boolean' || typeof o.e !== 'number' || typeof o.n !== 'string' || (o.l !== undefined && o.l !== true) || (o.h !== undefined && o.h !== true)
+    || (o.o !== undefined && typeof o.o !== 'string')) return null;
   if (o.e < maintenant) return null;
   return o as EtatRedirection;
 }
@@ -140,7 +142,8 @@ export function registerEmbeddedSignupRetour(app: FastifyInstance, deps: Embedde
     const q = (req.query ?? {}) as Record<string, unknown>;
     const etat = lireEtat(deps.secret, q['state']);
     if (!etat) return reply.redirect(versLa(console_)('lien_invalide'), 303);
-    const vers = versLa(await deps.consoleDe(etat.t).catch(() => console_));
+    // Partie du domaine propre d'une agence, la personne y revient : sa session n'est ouverte que là.
+    const vers = versLa(etat.o ?? await deps.consoleDe(etat.t).catch(() => console_));
     let autorise = false;
     try {
       autorise = await deps.autorise(etat.t, etat.u);

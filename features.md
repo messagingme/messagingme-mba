@@ -3187,6 +3187,9 @@ Une agence donne à chacun de ses clients un espace WhatsApp à son nom. Elle s'
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase
   de la page de connexion, son mot dans l'e-mail d'invitation, sa page d'aide derrière le bouton « Aide », son e-mail de support et
   l'adresse web de ses clients. En ligne dès l'enregistrement.
+- **Son propre domaine** (`app.son-agence.fr`, au choix) : elle copie un enregistrement chez l'hébergeur de son domaine, clique sur
+  « Vérifier et ouvrir », et ses clients entrent par là. Son adresse de départ marche toujours : les invitations et les mots de
+  passe oubliés y passent, et sur ordinateur la connexion d'un numéro aussi, à la marque de l'agence.
 - **Un impayé** : un e-mail dit la date, quatorze jours plus tard, où les clients passeront en Free. Leurs contacts et leurs
   réglages sont gardés, et le paiement remet tout en place.
 - L'offre ne se propose que lorsqu'elle est en vente ; d'ici là, la page l'annonce.

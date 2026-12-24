@@ -18,7 +18,7 @@ const [AGENCE, AUTRE_AGENCE, MARCHAND, MARCHAND_DE_L_AUTRE, DIRECT, INVENTE] = [
 /** Qui appartient à qui : l'espace marchand et l'espace de son agence. */
 const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_AUTRE]: AUTRE_AGENCE };
 
-function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise' } = {}) {
+function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
     id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false,
   }]));
@@ -31,6 +31,7 @@ function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: bool
   const gestes: string[] = [];
   let [proposee, validee]: [VersionMarque | null, VersionMarque | null] = [null, null];
   const prevenus: string[] = [];
+  let domainePropre: string | null = null;
   const invalides: string[] = [];
   const formules = new Map<string, 'base' | 'solo' | 'pro'>([[MARCHAND, 'solo'], [MARCHAND_DE_L_AUTRE, 'pro']]);
   const deps: ClientsAgenceRouteDeps = {
@@ -51,6 +52,14 @@ function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: bool
         return { avant };
       },
       reglerIa: async (id, client, ia) => { ecrits.push(`ia ${id} ${client} ${JSON.stringify(ia)}`); return { avant: 'aucune' }; },
+      domainePropre: async () => domainePropre,
+      poserDomainePropre: async (id, d) => {
+        if (o.pris) return 'pris';
+        gestes.push(`ranger ${id} ${d ?? '-'}`);
+        const avant = domainePropre;
+        domainePropre = d;
+        return { avant };
+      },
     },
     marques: {
       deAgences: async (ids) => new Map(ids.map((id) => [id, { proposee, validee }])),
@@ -67,6 +76,8 @@ function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: bool
       },
     },
     ouvrirAdresse: async (nom) => { gestes.push(`ouvrir ${nom}`); return o.ouverture ?? true; },
+    fermerAdresse: async (nom) => { gestes.push(`fermer ${nom}`); },
+    meneA: async (d, c) => { gestes.push(`dns ${d} ${c}`); return o.dns ?? true; },
     domaineAgences: 'agences.exemple',
     prevenir: (t) => { prevenus.push(t); },
     invitation: {
@@ -103,6 +114,8 @@ async function app(deps: ClientsAgenceRouteDeps, espace: string) {
 const MARQUE = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@agence.test', sousDomaine: 'paul', accueil: null, invitation: null, menuFonce: false, lienAide: null };
 const CORPS: Record<string, unknown> = {
   'PUT /tenants/:tenantId/clients/marque': MARQUE,
+  'PUT /tenants/:tenantId/clients/domaine': { domaine: 'app.paul.fr' },
+  'DELETE /tenants/:tenantId/clients/domaine': undefined,
   'POST /tenants/:tenantId/clients': { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } },
   'PUT /tenants/:tenantId/clients/:clientId/ia': { mode: 'budget', euros: 20 },
   'PATCH /tenants/:tenantId/clients/:clientId': { formule: 'pro' },
@@ -310,6 +323,46 @@ describe('les clients d’une agence', () => {
     expect(m.invites).toEqual([{ tenant: MARCHAND, email: 'chef@exemple.test', role: 'admin' }]);
     expect(m.audit.map((e) => e.tenantId).sort()).toEqual([AGENCE, MARCHAND].sort());
     expect((await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'deja@exemple.test' })).statusCode).toBe(409);
+    await a.f.close();
+  });
+
+  const DOMAINE = { methode: 'PUT', chemin: '/tenants/:tenantId/clients/domaine' };
+  const RETIRER = { methode: 'DELETE', chemin: '/tenants/:tenantId/clients/domaine' };
+  it('🔴 le domaine propre ne se range qu’une fois son DNS lu vers l’adresse de CETTE agence, puis ouvert ; en changer ferme l’ancien', async () => {
+    const m = monter();
+    const a = await app(m.deps, AGENCE);
+    const poser = async (domaine: string) => (await appeler(a, DOMAINE, AGENCE, '', { domaine }));
+    expect((await poser('app.paul.fr')).json()).toMatchObject({ code: 'marque_absente' });
+    expect((await appeler(a, PROPOSER, AGENCE, '', MARQUE)).statusCode).toBe(200);
+    m.gestes.length = 0;
+    expect((await poser('app.paul.fr')).json()).toEqual({ domainePropre: 'app.paul.fr' });
+    expect(m.gestes).toEqual(['dns app.paul.fr paul.agences.exemple', 'ouvrir app.paul.fr', `ranger g-${AGENCE} app.paul.fr`]);
+    expect((await poser('chat.paul.fr')).statusCode).toBe(200);
+    expect(m.gestes.at(-1)).toBe('fermer app.paul.fr');
+    expect((await poser('chat.paul.fr')).statusCode).toBe(200);
+    expect((await appeler(a, RETIRER, AGENCE)).json()).toEqual({ domainePropre: null });
+    expect(m.gestes.at(-1)).toBe('fermer chat.paul.fr');
+    expect((await appeler(a, RETIRER, AGENCE)).statusCode).toBe(200);
+    expect(m.audit.map((e) => e.action).filter((x) => x.startsWith('agence.domaine'))).toEqual(['agence.domaine_ouvert', 'agence.domaine_ouvert', 'agence.domaine_retire']);
+    await a.f.close();
+  });
+
+  it('🔴 un DNS absent, un domaine pris, un nom qui ne s’ouvre pas ou qui n’est pas à elle : rien n’est rangé, et le refus dit quoi faire', async () => {
+    for (const [o, code, domaine] of [[{ dns: false }, 'dns_absent', 'app.paul.fr'], [{ pris: true }, 'domaine_pris', 'app.paul.fr'], [{}, undefined, 'x.messagingme.app']] as const) {
+      const m = monter(o);
+      const a = await app(m.deps, AGENCE);
+      await appeler(a, PROPOSER, AGENCE, '', MARQUE);
+      const r = await appeler(a, DOMAINE, AGENCE, '', { domaine });
+      expect([r.statusCode, r.json().code]).toEqual([code ? 409 : 400, code]);
+      expect(m.gestes.filter((g) => g.startsWith('ranger'))).toEqual([]);
+      await a.f.close();
+    }
+    const m = monter();
+    const a = await app({ ...m.deps, ouvrirAdresse: async (n) => n !== 'app.paul.fr' }, AGENCE);
+    await appeler(a, PROPOSER, AGENCE, '', MARQUE);
+    expect((await appeler(a, DOMAINE, AGENCE, '', { domaine: 'app.paul.fr' })).json()).toMatchObject({ code: 'domaine_non_ouvert' });
+    expect(m.gestes.some((g) => g.startsWith('ranger'))).toBe(false);
+    expect(m.prevenus.at(-1)).toContain('app.paul.fr');
     await a.f.close();
   });
 

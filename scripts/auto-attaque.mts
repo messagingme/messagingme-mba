@@ -431,7 +431,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   // La page de proposition d'un client : les vraies règles sur un magasin qui n'en connaît aucune, et le VRAI secret, sans quoi
   // la vérification de son jeton n'est jamais exercée. Aucun mot de passe n'ouvre rien.
   // La marque d'une adresse d'agence : aucune n'est validée, aucun logo n'existe.
-  marquePublique: { marques: { duSousDomaine: async () => null, logo: async () => null }, domaineAgences: 'agences.invalid' },
+  marquePublique: { marques: { duSousDomaine: async () => null, duDomainePropre: async () => null, logo: async () => null }, domaineAgences: 'agences.invalid', estDomainePropre: async () => false },
   propositionsPubliques: {
     propositions: new Propositions({
       store: inconnu('propositionsPubliques'),

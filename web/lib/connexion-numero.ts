@@ -7,6 +7,7 @@ import { ouvrirFenetreMeta, prechargerFbSdk, SdkFacebookIndisponible } from '@/l
 import { estTelephone } from '@/lib/conseil-ordinateur';
 import { DELAI_FENETRE_BLOQUEE_MS, DELAI_TOUJOURS_LA_MS, optionsFenetreMeta } from '@/lib/fenetre-meta';
 import { issueSansCode, lireEcranDeFermetureEs, lireErreurEs, lireFermetureEs, lireMessageEs, retenirMessageEs, type MessageEs } from '@/lib/message-es';
+import { estDomainePropre } from '@/lib/marque';
 import type { SignalEtape } from './partage/parcours-connexion';
 import { useT } from '@/lib/i18n';
 
@@ -107,7 +108,7 @@ export function optionsDeRenouvellement(compte: { coexistence?: boolean } | null
 export function useConnexionNumero(
   tenantId: string,
   /** L'autorité des appels : la session de la console (`apiDeLaSession`) ou le lien de Claude Code (`apiDuLien`, lot 3c). */
-  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'lienRedirection'>,
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'lienRedirection' | 'lienDePage'>,
   onConnected: (avertissements: string[]) => void,
 ): ConnexionNumero {
   const t = useT();
@@ -249,6 +250,19 @@ export function useConnexionNumero(
     // Un clic, une ouverture : le secours par redirection après un script bloqué n'est pas une reprise du client.
     ouvertureRef.current += 1;
     if (redirigeable && redirectionPossible()) { await partirChezMeta(o.historique === true); return; }
+    // Meta n'ouvre sa fenêtre que depuis les adresses que nous lui avons déclarées : sous le domaine propre d'une agence, l'onglet
+    // passe par la page du lien, à l'adresse neutre de l'agence.
+    if (apiRef.current.lienDePage && estDomainePropre(window.location.hostname)) {
+      setBusy(true);
+      setError(null);
+      try {
+        window.location.assign((await apiRef.current.lienDePage(o.coexistence === true)).url);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('Une erreur est survenue', 'Something went wrong'));
+        setBusy(false);
+      }
+      return;
+    }
     optionsRef.current = o;
     setBusy(true);
     setError(null);

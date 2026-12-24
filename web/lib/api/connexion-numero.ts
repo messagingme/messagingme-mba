@@ -31,6 +31,8 @@ export interface ApiConnexionNumero {
    * seulement : Meta renvoie le client sur `/connecter-whatsapp`, que la page du lien de Claude Code ne peut pas suivre.
    */
   lienRedirection?(o: { coexistence: boolean; historique: boolean }): Promise<{ url: string }>;
+  /** La page du lien sous une adresse que Meta connaît : depuis le domaine propre d'une agence, sur ordinateur. */
+  lienDePage?(coexistence: boolean): Promise<{ url: string }>;
   obtenir(): Promise<{ numero: string }>;
   lire(): Promise<NumeroFourniEtat>;
   remplacer(): Promise<{ numero: string }>;
@@ -78,6 +80,7 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
     // `keepalive` : la page quittée fenêtre ouverte (`fenetre_quittee`) part au déchargement ; une étape pèse quelques octets.
     signalerEtape: (signal) => request(`/tenants/${tenantId}/embedded-signup/etape`, { method: 'POST', body: JSON.stringify(signal), keepalive: true }),
     lienRedirection: (o) => request(`/tenants/${tenantId}/embedded-signup/lien?coexistence=${o.coexistence ? '1' : '0'}${o.historique ? '&historique=1' : ''}`),
+    lienDePage: (coexistence) => request(`/tenants/${tenantId}/embedded-signup/lien?par=page&coexistence=${coexistence ? '1' : '0'}`),
     obtenir: () => obtenirNumeroFourni(tenantId),
     lire: () => lireNumeroFourni(tenantId),
     remplacer: () => remplacerNumeroFourni(tenantId),

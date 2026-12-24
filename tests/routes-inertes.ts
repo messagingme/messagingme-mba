@@ -305,7 +305,7 @@ export const historiqueContactInerte: Pick<ContactsRouteDeps['contactHistory'], 
   resumeContact: async () => null,
 };
 
-export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'numeroCoupe' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'derniereEtapeFenetre' | 'numeroAide' | 'lienRedirection' | 'propositionHistorique' | 'comptesDAutresEspaces'> = {
+export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconnexion' | 'deconnecterNumero' | 'retirerCompteApplication' | 'leverCoupure' | 'noterHistorique' | 'numeroCoupe' | 'enCoexistence' | 'solutionDuPartenaire' | 'connexionParLaLigne' | 'fenetreRefusee' | 'alerter' | 'derniereEtapeFenetre' | 'numeroAide' | 'lienRedirection' | 'propositionHistorique' | 'comptesDAutresEspaces' | 'lienDePage'> = {
   audit: journalMuet,
   // « Déconnecter le numéro » a son propre fichier (`tests/numero-deconnexion.test.ts`) : ailleurs, ces deux-là LÈVENT,
   // pour qu'un chemin d'inscription qui se mettrait à les appeler se voie.
@@ -335,6 +335,7 @@ export const signupInerte: Pick<EmbeddedSignupRouteDeps, 'audit' | 'bilanDeconne
   lienRedirection: () => null,
   // L'import des anciennes conversations : pas de question à poser (ses tests, `tests/embedded-signup.test.ts`).
   propositionHistorique: async () => null,
+  lienDePage: async () => 'https://console.test/brancher#jeton',
   comptesDAutresEspaces: async () => new Set<string>(),
 };
 

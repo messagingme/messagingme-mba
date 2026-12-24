@@ -126,9 +126,14 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
   /**
    * L'adresse de la boîte de dialogue de Meta pour un départ par redirection, l'état signé dedans (`adresseDeMeta`,
    * `signerEtat`, `src/http/embedded-signup-retour.ts`) ; `null` quand la redirection n'est pas configurée (pas de
-   * secret, d'adresse de retour ou de configuration Meta).
+   * secret, d'adresse de retour ou de configuration Meta). `origine` : la page d'où part la demande.
    */
-  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean }): string | null;
+  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean; origine?: string }): string | null | Promise<string | null>;
+  /**
+   * La page `/brancher` de cet espace, sous une adresse que Meta connaît : d'où un ORDINATEUR connecte son numéro quand la console est
+   * ouverte sous le domaine propre d'une agence (0383), que Meta refuse. Le même jeton d'une heure que le lien de Claude Code.
+   */
+  lienDePage(e: { tenantId: string; userId: string; coexistence: boolean }): Promise<string>;
 
   // ----- L'import des anciennes conversations (plan 2026-12-24-import-historique-whatsapp-lot-2) -----
 
@@ -551,9 +556,14 @@ export function registerEmbeddedSignup(
     const tenant = espaceVerifie(req);
     const userId = req.auth?.userId;
     if (!userId) return reply.code(401).send({ error: 'session requise' });
-    const q = (req.query ?? {}) as { coexistence?: unknown; historique?: unknown };
-    const url = deps.lienRedirection({
-      tenantId: tenant, userId, viaLien: req.auth?.viaLien === true, coexistence: q.coexistence === '1', historique: q.historique === '1',
+    const q = (req.query ?? {}) as { coexistence?: unknown; historique?: unknown; par?: unknown };
+    const coexistence = q.coexistence === '1';
+    // 🔴 Jamais par le lien lui-même : il se redonnerait une heure à chaque appel.
+    if (q.par === 'page' && req.auth?.viaLien === true) return reply.code(403).send({ error: 'Ce lien ne peut pas en ouvrir un autre.' });
+    if (q.par === 'page') return reply.code(200).send({ url: await deps.lienDePage({ tenantId: tenant, userId, coexistence }) });
+    const origine = req.headers.origin;
+    const url = await deps.lienRedirection({
+      tenantId: tenant, userId, viaLien: req.auth?.viaLien === true, coexistence, historique: q.historique === '1', ...(origine === undefined ? {} : { origine }),
     });
     if (url === null) return reply.code(503).send({ error: 'connexion par redirection non configurée' });
     return reply.code(200).send({ url });

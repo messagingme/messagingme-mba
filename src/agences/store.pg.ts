@@ -70,6 +70,25 @@ export class PgAgencesStore {
     return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client } : null;
   }
 
+  /** Le domaine propre de l'agence (0383), ou `null`. */
+  async domainePropre(agenceId: string): Promise<string | null> {
+    return (await this.pool.query<{ domaine_propre: string | null }>('select domaine_propre from agences where id = $1', [agenceId])).rows[0]?.domaine_propre ?? null;
+  }
+
+  /** L'écrit, DÉJÀ vérifié par l'appelant, ou le retire. `pris` : c'est celui d'une autre agence. Rend celui d'avant. */
+  async poserDomainePropre(agenceId: string, domaine: string | null): Promise<{ avant: string | null } | 'pris'> {
+    try {
+      return await enTransaction(this.pool, async (client) => {
+        const avant = (await client.query<{ domaine_propre: string | null }>('select domaine_propre from agences where id = $1 for update', [agenceId])).rows[0];
+        await client.query('update agences set domaine_propre = $2 where id = $1', [agenceId, domaine]);
+        return { avant: avant?.domaine_propre ?? null };
+      });
+    } catch (err) {
+      if ((err as { constraint?: string }).constraint === 'agences_domaine_propre_idx') return 'pris';
+      throw err;
+    }
+  }
+
   /** Les espaces marchands de ces agences, par nom, rangés par agence. UNE requête, quel que soit leur nombre. */
   async marchands(agenceIds: readonly string[]): Promise<Map<string, EspaceMarchand[]>> {
     const { rows } = await this.pool.query<{

@@ -43,3 +43,15 @@ export async function ouvrirAdresse(acces: AccesVercel, nom: string, aller: type
     return fermee('injoignable', { err });
   }
 }
+
+/** Le nom quitte le projet de la console. Jamais d'exception : ce qui reste ouvert n'affiche plus aucune marque. */
+export async function fermerAdresse(acces: AccesVercel, nom: string, aller: typeof fetch = fetch): Promise<void> {
+  try {
+    const r = await aller(`https://api.vercel.com/v9/projects/${encodeURIComponent(acces.projet)}/domains/${encodeURIComponent(nom)}?teamId=${encodeURIComponent(acces.equipe)}`, {
+      method: 'DELETE', headers: { authorization: `Bearer ${acces.jeton}` }, signal: AbortSignal.timeout(DELAI_MS),
+    });
+    if (!r.ok && r.status !== 404) journaliser('error', 'adresse_agence_non_fermee', { nom, statut: r.status });
+  } catch (err) {
+    journaliser('error', 'adresse_agence_non_fermee', { nom, err });
+  }
+}

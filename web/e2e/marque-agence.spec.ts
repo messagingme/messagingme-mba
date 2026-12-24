@@ -47,6 +47,41 @@ test('🔴 l’agence publie sa marque : son logo part en PNG, un refus du serve
     icone: expect.stringMatching(/^data:image\/png;base64,/), accueil: 'Bienvenue chez Paul', invitation: 'À demain !', menuFonce: true, lienAide: 'https://paul.test/aide' });
 });
 
+test('🔴 son propre domaine : l’enregistrement à copier, un DNS pas encore visible, puis ouvert, et retiré après confirmation', async ({ page }) => {
+  const envois: string[] = [];
+  let pret = false;
+  await page.addInitScript(() => window.localStorage.setItem('mba.session', JSON.stringify({ token: 'j', email: 'paul@e2e.test', role: 'admin', tenantId: 't-agence' })));
+  await page.route('**/api/backend/**', async (route) => {
+    const req = route.request();
+    const chemin = new URL(req.url()).pathname.replace('/api/backend', '');
+    const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (chemin === '/tenants/t-agence/clients') return json({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: false }, clients: [] });
+    if (chemin === '/tenants/t-agence/clients/marque') return json({ proposee: V1, validee: V1, domaine: 'agences.exemple', domainePropre: null });
+    if (chemin === '/tenants/t-agence/clients/domaine') {
+      envois.push(`${req.method()} ${req.postData() ?? ''}`.trim());
+      if (req.method() === 'DELETE') return json({ domainePropre: null });
+      return pret ? json({ domainePropre: 'app.paul.fr' }) : json({ error: 'L’enregistrement n’est pas encore visible.', code: 'dns_absent' }, 409);
+    }
+    return json({});
+  });
+  await page.goto('/clients');
+  await page.getByRole('tab', { name: 'Ma marque' }).click();
+  const bloc = page.getByTestId('domaine-propre');
+  await expect(bloc.getByTestId('domaine-ouvrir')).toBeDisabled();
+  await bloc.getByLabel('L’adresse que vos clients ouvriront').fill('App.paul.fr');
+  await expect(bloc.getByTestId('domaine-dns')).toContainText('app.paul.fr');
+  await expect(bloc.getByTestId('domaine-dns')).toContainText('paul.agences.exemple');
+  await bloc.getByTestId('domaine-ouvrir').click();
+  await expect(bloc.getByTestId('domaine-refus')).toContainText('pas encore visible');
+  pret = true;
+  await bloc.getByTestId('domaine-ouvrir').click();
+  await expect(bloc.getByRole('link', { name: 'app.paul.fr' })).toHaveAttribute('href', 'https://app.paul.fr');
+  await bloc.getByRole('button', { name: 'Retirer mon domaine' }).click();
+  await page.getByTestId('confirmation-oui').click();
+  await expect(bloc.getByTestId('domaine-ouvrir')).toBeVisible();
+  expect(envois).toEqual(['PUT {"domaine":"app.paul.fr"}', 'PUT {"domaine":"app.paul.fr"}', 'DELETE']);
+});
+
 test('🔴 /ops voit la marque en ligne et la retire, avec une note ; rien ne s’y valide', async ({ page }) => {
   const envois: unknown[] = [];
   let marque: unknown = { proposee: V1, validee: V1 };

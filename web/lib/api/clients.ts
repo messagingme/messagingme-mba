@@ -53,10 +53,14 @@ export interface SaisieMarque {
   accueil: string | null; invitation: string | null; menuFonce: boolean; lienAide: string | null;
 }
 export interface VersionMarque extends SaisieMarque { version: string; le: string; par: string | null }
-export interface MarqueAgence { proposee: VersionMarque | null; validee: VersionMarque | null; domaine: string | null }
+export interface MarqueAgence { proposee: VersionMarque | null; validee: VersionMarque | null; domaine: string | null; domainePropre?: string | null }
 export const lireMarque = (tenantId: string): Promise<MarqueAgence> => request<MarqueAgence>(`/tenants/${tenantId}/clients/marque`);
 export const publierMarque = (tenantId: string, m: SaisieMarque): Promise<Omit<MarqueAgence, 'domaine'>> =>
   ecrire(`/tenants/${tenantId}/clients/marque`, 'PUT', m);
+/** Le domaine propre de l'agence (0383) : le serveur lit son DNS et l'ouvre, ou dit ce qui manque. */
+export const ouvrirDomaine = (tenantId: string, domaine: string): Promise<{ domainePropre: string }> =>
+  ecrire(`/tenants/${tenantId}/clients/domaine`, 'PUT', { domaine });
+export const retirerDomaine = (tenantId: string): Promise<unknown> => request(`/tenants/${tenantId}/clients/domaine`, { method: 'DELETE' });
 
 export interface AgenceOps {
   id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null;

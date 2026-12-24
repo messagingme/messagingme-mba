@@ -57,7 +57,7 @@ const lienEnEntier = (url: string): string => 'Écris ce lien EN ENTIER à la pe
   + 'donne rien, et un bloc de code le couperait dans un terminal. Dis-lui de garder la page ouverte jusqu’au bout. ';
 
 /** L'adresse du lien de connexion : la page `/brancher` de la console, le jeton après le `#` (jamais envoyé au serveur). */
-const adresseDuLien = (urlConsole: string, jeton: string): string => `${urlConsole.replace(/\/+$/, '')}/brancher#${jeton}`;
+export const adresseDuLien = (urlConsole: string, jeton: string): string => `${urlConsole.replace(/\/+$/, '')}/brancher#${jeton}`;
 
 /**
  * LE FILET DU LIEN (onboarding du 2026-11-07) : tant que rien n'a bougé, chaque réponse de l'attente redit d'écrire le

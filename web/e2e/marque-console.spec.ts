@@ -95,11 +95,38 @@ test('🔴 ce que l’agence a réglé en plus : la phrase de la connexion, le m
   await expect(page.getByTestId('aide-guide')).toHaveAttribute('href', 'https://paul.test/aide');
 });
 
+test('🔴 sous le domaine propre d’une agence, la même console : sa marque et l’API neutre', async ({ page }) => {
+  const PROPRE = 'http://app.paul.localhost:3000';
+  const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+  const reponse = await page.goto(`${PROPRE}/login`);
+  expect(await reponse!.text()).not.toMatch(/Messaging Me/);
+  expect(reponse!.headers()['content-security-policy']).toContain(`connect-src 'self' ${API} `);
+  await expect(page).toHaveTitle('Agence Paul');
+  await expect(page.locator('body')).not.toContainText(NOTRE_NOM);
+  expect(demandes).toEqual(['/marque']);
+});
+
+test('🔴 le numéro relié sous l’adresse neutre, le retour mène au domaine que l’agence a prouvé, jamais à la page d’où vient l’onglet', async ({ page }) => {
+  await api(page, API, { marque: { ...MARQUE, domainePropre: 'app.paul.test' } });
+  await page.route(`${API}/**/connexion-numero*`, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' },
+    body: JSON.stringify({ etat: { fourni: null, code: null, connecte: { chiffres: '441235619343', aActiver: false }, abonnement: null }, empreinte: '0123456789abcdef' }),
+  }));
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const jeton = `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: 'aaaaaaaa-0000-4000-8000-000000000001', userId: 'u-1', mode: 'apporte', exp: 4102444800 })}.signature`;
+  await page.goto(`${PAUL}/brancher?retour=console#${jeton}`, { referer: 'https://hostile.test/' });
+  await expect(page.getByTestId('brancher-retour')).toHaveAttribute('href', 'https://app.paul.test');
+  await expect(page.locator('main')).not.toContainText('Claude');
+});
+
 test('🔴 nos propres pages ne s’ouvrent pas sous l’adresse d’une agence', async ({ request }) => {
   for (const chemin of ['/ops', '/signup', '/demarrer', '/developers/api/quickstart', '/developers/mcp', '/tuto-hubspot', '/llms.txt']) {
     const r = await request.get(`http://127.0.0.1:3000${chemin}`, { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 });
     expect([r.status(), r.headers().location], chemin).toEqual([307, '/accueil']);
   }
+  expect((await request.get('http://127.0.0.1:3000/signup', { headers: { host: 'app.paul.fr' }, maxRedirects: 0 })).headers().location).toBe('/accueil');
+  // Et chez nous, rien ne bouge.
+  for (const host of ['console.messagingme.app', '127.0.0.1:3000']) expect((await request.get('http://127.0.0.1:3000/signup', { headers: { host }, maxRedirects: 0 })).status(), host).toBe(200);
   expect((await request.get('http://127.0.0.1:3000/icon.svg', { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 })).headers().location).toBe('/icone-neutre.svg');
 });
 

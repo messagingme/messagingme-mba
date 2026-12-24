@@ -135,6 +135,18 @@ numéro est sous restriction depuis la coupure du matin, qui a suivi un premier 
   prouve l'adresse corrigée, pas le jeton. Celui-là ne se verra qu'à la première notification, puis à la prochaine restriction.
 - Pendant la restriction, le téléphone lui-même envoyait encore : seuls les appareils reliés étaient bridés.
 
+## 2026-12-24 : la console des clients d'une agence sous le domaine de l'agence
+
+`app.son-agence.fr` ouvre la console de ses clients (migration 0383, avant le code), sans geste de notre part.
+
+- **Un seul enregistrement, deux rôles** : le CNAME mène à l'adresse neutre de l'agence, donc il branche le domaine ET prouve à qui il est.
+  Un CNAME vers « chez nous » aurait laissé une autre agence prendre un domaine dont le DNS venait d'être posé.
+- **Un premier jet y envoyait les liens à jeton, si le DNS était encore bon au moment de l'envoi** : la relecture a montré que cela ne
+  protège pas de l'agence elle-même, qui tient ce DNS et peut le basculer avant le clic. Un mot de passe perdu ou une invitation part
+  donc toujours à l'adresse neutre.
+- **La console se définit par NOS adresses, plus par celles des agences** : le build ne peut pas connaître un domaine saisi demain. Un
+  hôte inconnu tombe donc sur la console neutre.
+
 ## 2026-12-24 : une agence personnalise toute la console de ses clients
 
 En plus du nom, du logo et de la couleur : l'icône de l'onglet, le menu à sa couleur, la phrase de la page de connexion, son mot dans

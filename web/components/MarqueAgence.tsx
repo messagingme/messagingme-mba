@@ -2,9 +2,10 @@
 
 import { useCallback, useState, type FormEvent } from 'react';
 import { Bouton } from '@/components/Bouton';
+import { useConfirmation } from '@/components/Confirmation';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Squelette } from '@/components/Squelette';
-import { lireMarque, publierMarque, type MarqueAgence as Marque, type VersionMarque } from '@/lib/api/clients';
+import { lireMarque, ouvrirDomaine, publierMarque, retirerDomaine, type MarqueAgence as Marque, type VersionMarque } from '@/lib/api/clients';
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { dataUrlBase64Length, resizeToDataUrl } from '@/lib/image';
@@ -59,8 +60,79 @@ export function MarqueAgence({ tenantId, nomAgence }: { tenantId: string; nomAge
         </MbaNotice>
       )}
       <Formulaire key={marque.proposee?.version ?? 'neuve'} tenantId={tenantId} nomAgence={nomAgence} depart={marque.proposee} domaine={marque.domaine}
-        onPubliee={(m) => setMarque({ ...m, domaine: marque.domaine })} />
+        onPubliee={(m) => setMarque({ ...m, domaine: marque.domaine, domainePropre: marque.domainePropre })} />
+      {/* `undefined` : une API d'avant 0383, qui n'a pas la route. */}
+      {marque.domaine && marque.validee && marque.domainePropre !== undefined && (
+        <DomainePropre tenantId={tenantId} cible={`${marque.validee.sousDomaine}.${marque.domaine}`} ouvert={marque.domainePropre}
+          onChange={(domainePropre) => setMarque({ ...marque, domainePropre })} />
+      )}
     </div>
+  );
+}
+
+/** Le domaine propre : l'agence copie un enregistrement chez son hébergeur, puis le serveur le lit et ouvre l'adresse. */
+function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string; cible: string; ouvert: string | null; onChange: (d: string | null) => void }) {
+  const t = useT();
+  const confirmer = useConfirmation();
+  const [domaine, setDomaine] = useState('');
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const propre = domaine.trim().toLowerCase();
+  const jouer = async (geste: () => Promise<string | null>): Promise<void> => {
+    setBusy(true);
+    setErreur(null);
+    try {
+      onChange(await geste());
+    } catch (err) {
+      setErreur(err instanceof Error ? err.message : t('Une erreur est survenue', 'Something went wrong'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const retirer = async (): Promise<void> => {
+    if (!(await confirmer({
+      titre: t('Retirer votre domaine ?', 'Remove your domain?'),
+      message: t(`${ouvert} n’ouvrira plus la console. Vos clients y entreront par ${cible}.`, `${ouvert} will no longer open the console. Your clients will enter through ${cible}.`),
+      confirmer: t('Retirer', 'Remove'),
+    }))) return;
+    await jouer(async () => { await retirerDomaine(tenantId); return null; });
+  };
+
+  return (
+    <section className={`${cardCls} space-y-4`} data-testid="domaine-propre">
+      <h3 className="text-sm font-semibold text-ink-900">{t('Votre propre domaine', 'Your own domain')}</h3>
+      {ouvert ? (
+        <>
+          <p className="text-sm text-ink-500">
+            {t('Vos clients entrent par', 'Your clients enter through')} <a href={`https://${ouvert}`} target="_blank" rel="noreferrer" className="font-medium text-brand-600 underline">{ouvert}</a>.
+            {' '}{t('S’il vient d’être ouvert, il répond dans la minute.', 'If you just opened it, it answers within a minute.')}
+          </p>
+          <p className="text-sm text-ink-500">
+            {t(`L’adresse ${cible} marche toujours : gardez l’enregistrement en place chez votre hébergeur.`, `The address ${cible} still works: keep the record in place at your provider.`)}
+            {' '}{t('Les invitations et les mots de passe oubliés passent par elle.', 'Invitations and forgotten passwords go through it.')}
+          </p>
+          <Bouton type="button" variante="secondaire" enCours={busy} disabled={busy} onClick={() => { void retirer(); }}>{t('Retirer mon domaine', 'Remove my domain')}</Bouton>
+        </>
+      ) : (
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (propre !== '' && !busy) void jouer(async () => (await ouvrirDomaine(tenantId, propre)).domainePropre); }}>
+          <div>
+            <label htmlFor="domaine-nom" className="mb-1 block text-xs font-medium text-ink-500">{t('L’adresse que vos clients ouvriront', 'The address your clients will open')}</label>
+            <input id="domaine-nom" className={inputCls} value={domaine} maxLength={253} autoCapitalize="none" spellCheck={false} placeholder="app.votre-agence.fr" onChange={(e) => setDomaine(e.target.value)} />
+          </div>
+          <div>
+            <p className="text-sm text-ink-900">{t('Chez l’hébergeur de votre domaine, ajoutez cet enregistrement :', 'At your domain provider, add this record:')}</p>
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-controle bg-ink-50 p-3 text-sm" data-testid="domaine-dns">
+              <dt className="text-ink-500">{t('Type', 'Type')}</dt><dd className="font-mono">CNAME</dd>
+              <dt className="text-ink-500">{t('Nom', 'Name')}</dt><dd className="break-all font-mono">{propre || 'app.votre-agence.fr'}</dd>
+              <dt className="text-ink-500">{t('Cible', 'Target')}</dt><dd className="break-all font-mono">{cible}</dd>
+            </dl>
+            <p className="mt-2 text-xs text-ink-500">{t('Sur Cloudflare, laissez le nuage gris. L’enregistrement met de quelques minutes à une heure à se voir.', 'On Cloudflare, keep the cloud grey. The record takes from a few minutes to an hour to show.')}</p>
+          </div>
+          <Bouton type="submit" enCours={busy} disabled={busy || propre === ''} data-testid="domaine-ouvrir">{t('Vérifier et ouvrir', 'Check and open')}</Bouton>
+        </form>
+      )}
+      {erreur && <MbaNotice kind="error" testid="domaine-refus">{erreur}</MbaNotice>}
+    </section>
   );
 }
 

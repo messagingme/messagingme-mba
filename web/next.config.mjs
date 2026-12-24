@@ -24,7 +24,7 @@ const origineApi = /^https?:\/\//.test(brute) ? new URL(brute).origin : null;
 const rapportsCsp = `${brute.replace(/\/+$/, '') || '/api/backend'}/csp-rapports`;
 
 /**
- * LE DOMAINE DES AGENCES (marque blanche), vide sans elles. Sous `<agence>.<domaine>`, la politique nomme l'API neutre à la
+ * LE DOMAINE DES AGENCES (marque blanche), vide sans elles. Hors de nos adresses, la politique nomme l'API neutre à la
  * place de la nôtre, comme `BASE` (`lib/http.ts`) : sinon chaque appel y serait bloqué.
  */
 const domaineAgences = process.env.NEXT_PUBLIC_DOMAINE_AGENCES ?? '';
@@ -32,7 +32,11 @@ if (domaineAgences !== '' && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domaineAgences)
   throw new Error('NEXT_PUBLIC_DOMAINE_AGENCES : un nom de domaine nu est attendu');
 }
 const apiNeutre = `https://api.${domaineAgences}`;
-const pageDAgence = [{ type: 'host', value: `(?<agence>[a-z0-9-]+)\\.${domaineAgences.replaceAll('.', '\\.')}` }];
+/**
+ * NOS adresses (`NOS_HOTES`, `lib/marque.ts`) : une règle d'agence vaut partout AILLEURS (`missing`), son domaine propre compris, que ce
+ * build ne peut pas connaître.
+ */
+const chezNous = [{ type: 'host', value: '(?:localhost|127\\.0\\.0\\.1|(?:[a-z0-9-]+\\.)*messagingme\\.app|[a-z0-9-]+\\.vercel\\.app)' }];
 
 const nextConfig = {
   // Build autonome pour un conteneur léger (server.js + deps minimales).
@@ -127,7 +131,7 @@ const nextConfig = {
     }, ...(domaineAgences === '' ? [] : [{
       // Après la règle générale : Next garde la dernière valeur d'un même en-tête.
       source: '/:path*',
-      has: pageDAgence,
+      missing: chezNous,
       headers: [{ key: 'Content-Security-Policy', value: politique(apiNeutre, `${apiNeutre}/csp-rapports`) }],
     }]), {
       source: '/mesure.html',
@@ -137,7 +141,7 @@ const nextConfig = {
       ],
     }, ...(domaineAgences === '' ? [] : [{
       source: '/mesure.html',
-      has: pageDAgence,
+      missing: chezNous,
       headers: [{ key: 'Content-Security-Policy', value: politiqueDeMesure(`${apiNeutre}/csp-rapports`) }],
     }])];
   },
@@ -165,8 +169,8 @@ const nextConfig = {
       // les documentations publiques. Et notre icône, que chaque page appelle.
       ...(domaineAgences === '' ? [] : [
         ...['/ops', '/signup', '/demarrer', '/paiement-recu', '/tuto-hubspot', '/tuto-salesforce', '/developers/api/:reste*', '/developers/mcp', '/llms:reste(.*)']
-          .map((source) => ({ source, has: pageDAgence, destination: '/accueil', permanent: false })),
-        { source: '/icon.svg', has: pageDAgence, destination: '/icone-neutre.svg', permanent: false },
+          .map((source) => ({ source, missing: chezNous, destination: '/accueil', permanent: false })),
+        { source: '/icon.svg', missing: chezNous, destination: '/icone-neutre.svg', permanent: false },
       ]),
     ];
   },

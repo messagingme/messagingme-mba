@@ -42,6 +42,8 @@ export class AdressesDesEspaces {
   private readonly notreConsole: string;
   private readonly neutre: string | null;
   private lus: { le: number; marchands: Promise<Map<string, string | null>> } | null = null;
+  /** Le domaine propre de chaque agence (0383), vers le sous-domaine de sa marque servie. */
+  private propresLus: { le: number; propres: Promise<Map<string, string | null>> } | null = null;
 
   constructor(
     private readonly pool: Pick<Pool, 'query'>,
@@ -63,6 +65,26 @@ export class AdressesDesEspaces {
     return rows[0] === undefined ? this.notreConsole : this.neutreConsole(rows[0].sous_domaine);
   };
 
+  /** Le sous-domaine servi sous ce domaine propre (`null` : aucune marque en ligne), ou `undefined` : ce n'en est pas un. */
+  private async sousDomainePropre(origine: string): Promise<string | null | undefined> {
+    const hote = /^https:\/\/([a-z0-9.-]+)$/.exec(origine)?.[1];
+    return hote === undefined ? undefined : (await this.propres()).get(hote);
+  }
+
+  /**
+   * Cette origine est-elle le domaine propre d'une agence ? Pour le CORS. 🔴 Une base muette répond NON : les domaines propres
+   * attendent, nos adresses et les adresses neutres n'en dépendent pas.
+   */
+  readonly estDomainePropre = async (origine: string): Promise<boolean> => (await this.sousDomainePropre(origine).catch(() => undefined)) !== undefined;
+
+  /** Le sous-domaine neutre que cette page représente, ou `null` : ce n'est pas la page d'une agence. */
+  private async nomDeLaPage(origine: string | undefined): Promise<string | null> {
+    if (this.neutre === null || origine === undefined || origine === this.notreConsole) return null;
+    if (originesDesAgences(this.config.DOMAINE_AGENCES)!.test(origine)) return sousDomaineDeLaPage(origine);
+    const propre = await this.sousDomainePropre(origine);
+    return propre === undefined ? null : propre ?? CONSOLE_NEUTRE;
+  }
+
   /** La même, `null` pour un espace qui n'est pas celui d'un marchand. */
   readonly consoleDuMarchand = async (tenantId: string): Promise<string | null> => {
     const carte = await this.marchands();
@@ -73,11 +95,15 @@ export class AdressesDesEspaces {
    * La console d'où vient cette demande sans session (mot de passe perdu). 🔴 L'origine est écrite par l'appelant : elle choisit
    * parmi les adresses OUVERTES, jamais tout nom du domaine, sinon un jeton partirait vers une adresse que personne ne tient.
    * Un nom qu'aucune agence ne porte (marque retirée, adresse changée) ramène à la console neutre, jamais à la nôtre.
+   *
+   * 🔴 Depuis un domaine PROPRE, l'adresse neutre de l'agence : son DNS est à elle, un jeton qui y partirait serait à elle aussi, et il
+   * ouvre TOUS les espaces de la personne, chez nous comme chez une autre agence.
    */
   async consoleDeLaPage(origine: string | undefined): Promise<string> {
-    if (this.neutre === null || origine === undefined || !originesDesAgences(this.config.DOMAINE_AGENCES)!.test(origine)) return this.notreConsole;
-    const { rows } = await this.pool.query(PORTEE_SQL, [sousDomaineDeLaPage(origine)]);
-    return rows.length > 0 ? origine : this.neutreConsole(null);
+    const nom = await this.nomDeLaPage(origine);
+    if (nom === null) return this.notreConsole;
+    const { rows } = await this.pool.query(PORTEE_SQL, [nom]);
+    return this.neutreConsole(rows.length > 0 ? nom : null);
   }
 
   /**
@@ -87,13 +113,14 @@ export class AdressesDesEspaces {
    * personne ouvre ses autres espaces depuis leur adresse.
    */
   async espacesDeLaPage(origine: string | undefined, tenantIds: readonly string[]): Promise<ReadonlySet<string>> {
-    if (this.neutre === null || origine === undefined || !originesDesAgences(this.config.DOMAINE_AGENCES)!.test(origine)) return new Set(tenantIds);
+    const nom = await this.nomDeLaPage(origine);
+    if (nom === null) return new Set(tenantIds);
     const { rows } = await this.pool.query<{ id: string }>(
       `select t.id from tenants t
          left join agences g on g.tenant_id = t.id
          left join agences_marques m on m.agence_id = coalesce(t.agence_id, g.id) and m.etat = 'validee'
         where t.id = any($1::uuid[]) and (m.sous_domaine = $2 or (t.agence_id is not null and not exists (${PORTEE_SQL.replace('$1', '$2')})))`,
-      [[...tenantIds], sousDomaineDeLaPage(origine)],
+      [[...tenantIds], nom],
     );
     return new Set(rows.map((r) => r.id));
   }
@@ -187,5 +214,20 @@ export class AdressesDesEspaces {
     this.lus = garde;
     marchands.catch(() => { if (this.lus === garde) this.lus = null; });
     return marchands;
+  }
+
+  /** Les domaines propres, gardés une demi-minute : chaque appel d'une de leurs pages les demande. Une lecture ratée n'est pas gardée. */
+  private async propres(): Promise<Map<string, string | null>> {
+    if (this.neutre === null) return new Map();
+    const t = this.maintenant();
+    if (this.propresLus !== null && t - this.propresLus.le < FRAICHEUR_MS) return this.propresLus.propres;
+    const propres = this.pool.query<{ domaine_propre: string; sous_domaine: string | null }>(
+      `select g.domaine_propre, m.sous_domaine from agences g
+         left join agences_marques m on m.agence_id = g.id and m.etat = 'validee' where g.domaine_propre is not null`,
+    ).then(({ rows }) => new Map(rows.map((r) => [r.domaine_propre, r.sous_domaine] as const)));
+    const garde = { le: t, propres };
+    this.propresLus = garde;
+    propres.catch(() => { if (this.propresLus === garde) this.propresLus = null; });
+    return propres;
   }
 }

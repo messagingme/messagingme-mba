@@ -183,6 +183,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'agence.client_invite': ['Client invité dans son espace', 'Client invited to their workspace'],
   'agence.ia_reglee': ['IA d’un client réglée par l’agence', 'Client’s AI set by the agency'],
   'agence.marque_publiee': ['Marque de l’agence mise en ligne', 'Agency brand published'],
+  'agence.domaine_ouvert': ['Domaine de l’agence ouvert', 'Agency domain opened'],
+  'agence.domaine_retire': ['Domaine de l’agence retiré', 'Agency domain removed'],
   // Les gestes de Messaging Me dans l'espace : l'acteur est l'adresse de l'exploitant, jamais sa note libre.
   'ops.offre_posee': ['Offre posée par Messaging Me', 'Plan set by Messaging Me'],
   'ops.agence_reglee': ['Compte agence réglé par Messaging Me', 'Agency account set by Messaging Me'],
