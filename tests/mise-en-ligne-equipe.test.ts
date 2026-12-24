@@ -94,7 +94,7 @@ function monterEquipe() {
       invitation: {
         createInviteToken: async () => 'jeton-brut',
         sendEmail: async (m) => { envoyes.push({ to: m.to, subject: m.subject, text: m.text }); },
-        consoleDe: async () => 'https://console.example',
+        consoleDe: async () => 'https://console.example', signatureDe: async () => null,
       },
     },
   };

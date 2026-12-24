@@ -20,6 +20,9 @@ de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-
 - **« Recharger » dans `/ops` > Crédits** : un bouton pour ajouter du Crédit IA à une agence sans passer par une commande.
 - **Claude, le CSM et le bot d'aide** citent encore notre nom chez un marchand (lot 4), comme la page `/brancher` et la recette
   Shopify du plugin. Les webhooks posés chez Calendly gardent l'adresse de notre API.
+- **WooCommerce, une boutique branchée avant que son adresse change** : la relecture pose deux webhooks neufs et laisse les deux
+  anciens ; le nom de la clé à révoquer se recalcule avec le nom du jour. Garder l'adresse et le nom du branchement.
+- **Un ancien lien vers notre console** montre notre marque au client d'une agence jusqu'à la lecture de son offre.
 
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 

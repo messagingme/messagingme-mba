@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { emailInvitation, emailReinitialisation } from '../src/auth/emails-compte';
 import { AdressesDesEspaces } from '../src/agences/adresses';
-import { couleurDesBoutons, expediteur, refusChezLAgence, type Signature } from '../src/agences/signature';
+import { expediteur, refusChezLAgence, type Signature } from '../src/agences/signature';
 import { creerEnvoisResend } from '../src/support/resend';
 import { LANGUES } from '../web/lib/partage/langues';
 
@@ -9,7 +9,7 @@ import { LANGUES } from '../web/lib/partage/langues';
  * AUCUN E-MAIL DU CLIENT D'UNE AGENCE NE PORTE NOTRE NOM (marque blanche, lot 2), en-têtes compris. Un e-mail de compte neuf
  * envoyé à une personne d'un espace entre ici.
  */
-const PAUL: Signature = { nom: 'Paul & <Fils>', couleur: '#ffee00', logo: 'https://api.agences.exemple/marque/logo/a.png', support: 'aide@paul.exemple', domaine: 'agences.exemple' };
+const PAUL: Signature = { nom: 'Paul & <Fils>', couleur: '#0066aa', logo: 'https://api.agences.exemple/marque/logo/a.png', support: 'aide@paul.exemple', domaine: 'agences.exemple' };
 const NEUTRE: Signature = { nom: 'Agence Paul', couleur: null, logo: null, support: null, domaine: 'agences.exemple' };
 const NOUS = /messaging ?me|engage ?me/i;
 const invitation = { inviterName: 'Paul', inviterEmail: 'paul@paul.exemple', workspaceName: 'Boutique Marie', role: 'admin', acceptUrl: 'https://paul.agences.exemple/invite/j' };
@@ -23,6 +23,7 @@ describe('les e-mails de compte, au nom d’une agence', () => {
           expect(tout, `${langue} ${m.subject}`).not.toMatch(NOUS);
           expect(tout).not.toMatch(/google/i);
           expect(m.html).not.toContain('<Fils>');
+          expect(m.html).toContain(s === PAUL ? '#0066aa' : '#374151');
           expect(m.html).toContain(s === PAUL ? 'Paul &amp; &lt;Fils&gt;' : 'Agence Paul');
         }
       }
@@ -46,11 +47,6 @@ describe('les e-mails de compte, au nom d’une agence', () => {
       ['Messaging Me <nous@messagingme.exemple>', undefined],
     ]);
     expect(expediteur({ ...PAUL, nom: 'A" <pirate@x.exemple>\r\nBcc: z' })).toBe('"A   pirate@x.exemple   Bcc: z" <ne-pas-repondre@agences.exemple>');
-  });
-
-  it('un bouton se lit sur une couleur trop claire, foncée', () => {
-    expect(couleurDesBoutons(PAUL)).toMatch(/^#[0-9a-f]{6}$/);
-    expect(couleurDesBoutons(PAUL)).not.toBe('#ffee00');
   });
 });
 

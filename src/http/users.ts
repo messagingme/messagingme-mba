@@ -34,7 +34,7 @@ export interface UsersRouteDeps {
   /** Envoi de l'email d'invitation (Resend). Absent -> l'invitation est créée mais aucun email n'est envoyé. */
   sendEmail?(input: { to: string; subject: string; text: string; html?: string; signature?: Signature | null }): Promise<void>;
   /** Au nom de qui part l'invitation : l'agence qui tient l'espace, ou `null`. Une lecture ratée retient l'e-mail, pas l'invitation. */
-  signatureDe?(tenantId: string): Promise<Signature | null>;
+  signatureDe(tenantId: string): Promise<Signature | null>;
   mfa: {
     /**
      * Réinitialise le second facteur d'un membre (téléphone perdu, codes de secours épuisés). `autres_espaces` =
@@ -155,7 +155,7 @@ export async function inviterMembre(
     let emailSent = false;
     // Une adresse illisible n'annule pas l'invitation : le lien se copie ensuite depuis l'écran.
     const laConsole = await deps.consoleDe(tenant).catch(() => '');
-    const signature = deps.signatureDe ? await deps.signatureDe(tenant).catch(() => undefined) : null;
+    const signature = await deps.signatureDe(tenant).catch(() => undefined);
     if (deps.sendEmail && laConsole && signature !== undefined) {
       // Personnalisation au mieux : le nom et l'adresse de l'invitant, l'espace, et la langue de la personne invitée. Une
       // panne de lecture ne bloque jamais l'invitation : formulation générique, en français.

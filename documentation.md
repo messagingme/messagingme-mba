@@ -7628,8 +7628,8 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   (`<agence>.` pour la console, `connexion.` sans marque validée, `api.` pour l'API) ; tout autre espace, l'agence comprise, garde
   les nôtres. `api.<domaine>` ne se retire plus après le premier message envoyé. Le CORS et les rapports CSP acceptent toute page
   `https://<un nom>.<domaine>` sans lire la base : le domaine est à nous, et un marchand entre encore quand la marque de son agence
-  est retirée. Un mot de passe perdu ramène à la console d'où il a été demandé, si c'est une adresse OUVERTE (`consoleDeLaPage`) :
-  l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton.
+  est retirée. Un mot de passe perdu ramène à la console d'où il a été demandé, si c'est une adresse OUVERTE (`consoleDeLaPage`), à la
+  neutre sinon : l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton.
 - 🔴 **Valider une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
   elle ne s'ouvre pas, rien n'est validé. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
   `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et

@@ -600,13 +600,13 @@ export const documentsInertes: DepsEnvoiPublic['documents'] = {
   places: { prendre: neDevraitPasEtreAppelee('documents.places.prendre') },
 };
 
-export const membresInertes: Pick<UsersRouteDeps, 'audit' | 'createInviteToken' | 'lienInvitation' | 'mfa' | 'consoleDe' | 'opsEmails'> = {
+export const membresInertes: Pick<UsersRouteDeps, 'audit' | 'createInviteToken' | 'lienInvitation' | 'mfa' | 'consoleDe' | 'signatureDe' | 'opsEmails'> = {
   audit: journalMuet,
   createInviteToken: neDevraitPasEtreAppelee('createInviteToken'),
   lienInvitation: neDevraitPasEtreAppelee('lienInvitation'),
   mfa: { reinitialiserDansEspace: neDevraitPasEtreAppelee('reinitialiserDansEspace') },
   // Absente : aucun e-mail d'invitation ne partait. Une adresse vide produit le même saut.
-  consoleDe: async () => '',
+  consoleDe: async () => '', signatureDe: async () => null,
   // Personne n'est exploitant : la réinitialisation n'est de toute façon pas appelée ici.
   opsEmails: [],
 };
@@ -783,7 +783,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       setRole: neDevraitPasEtreAppelee('envois.equipe.setRole'), setDisabled: neDevraitPasEtreAppelee('envois.equipe.setDisabled'),
       deleteUser: neDevraitPasEtreAppelee('envois.equipe.deleteUser'), roleDInvitation: neDevraitPasEtreAppelee('envois.equipe.roleDInvitation'),
     },
-    invitation: { createInviteToken: neDevraitPasEtreAppelee('envois.equipe.createInviteToken'), consoleDe: async () => 'https://console.example' },
+    invitation: { createInviteToken: neDevraitPasEtreAppelee('envois.equipe.createInviteToken'), consoleDe: async () => 'https://console.example', signatureDe: async () => null },
   },
   numero: {
     delierNumero: neDevraitPasEtreAppelee('envois.numero.delierNumero'), relierNumero: neDevraitPasEtreAppelee('envois.numero.relierNumero'),

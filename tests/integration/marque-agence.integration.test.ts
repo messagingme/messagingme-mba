@@ -164,7 +164,8 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     const ouverts = async (o: string | undefined) => [...await adresses.espacesDeLaPage(o, tous)].sort();
     expect(await ouverts(`https://habille-${suffixe}.agences.invalid`)).toEqual([marchand, a.tenantId].sort());
     expect(await ouverts('https://connexion.agences.invalid')).toEqual([marchand]);
-    expect(await ouverts('https://autre.agences.invalid')).toEqual([]);
+    // Une marque retirée ou une adresse changée : la page répond encore, le marchand y entre.
+    expect(await ouverts('https://autre.agences.invalid')).toEqual([marchand]);
     for (const o of [undefined, 'https://console.nous.invalid']) expect(await ouverts(o)).toEqual([...tous].sort());
 
     // Au nom de qui on écrit : la marque servie, l'agence elle-même et un client direct gardant le nôtre.

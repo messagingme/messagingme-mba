@@ -17,6 +17,10 @@ const MARCHANDS_SQL = `select t.id, m.sous_domaine from tenants t
 const MARQUE_COLS = 'm.nom, m.couleur, m.email_support, m.logo_code, m.logo_mime';
 interface LigneMarque { nom: string | null; couleur: string | null; email_support: string | null; logo_code: string | null; logo_mime: MimeLogo | null }
 
+/** Une agence porte-t-elle ce sous-domaine ? `connexion` est réservé : aucune ne le porte jamais. */
+const PORTEE_SQL = "select 1 from agences_marques p where p.etat = 'validee' and p.sous_domaine = $1";
+const sousDomaineDeLaPage = (origine: string): string => origine.slice('https://'.length).split('.')[0]!;
+
 /**
  * Les pages de la console servies sous le domaine des agences, ou `null` sans lui. 🔴 Le domaine est à nous, donc aucun de ses
  * noms n'appartient à un tiers : la règle ne lit pas la base, et un marchand entre encore quand la marque de son agence est
@@ -66,30 +70,30 @@ export class AdressesDesEspaces {
   };
 
   /**
-   * La console d'où vient cette demande sans session (mot de passe perdu), sinon la nôtre. 🔴 L'origine est écrite par
-   * l'appelant : elle choisit parmi les adresses OUVERTES, jamais tout nom du domaine, sinon un jeton partirait vers une adresse
-   * que personne ne tient.
+   * La console d'où vient cette demande sans session (mot de passe perdu). 🔴 L'origine est écrite par l'appelant : elle choisit
+   * parmi les adresses OUVERTES, jamais tout nom du domaine, sinon un jeton partirait vers une adresse que personne ne tient.
+   * Un nom qu'aucune agence ne porte (marque retirée, adresse changée) ramène à la console neutre, jamais à la nôtre.
    */
   async consoleDeLaPage(origine: string | undefined): Promise<string> {
     if (this.neutre === null || origine === undefined || !originesDesAgences(this.config.DOMAINE_AGENCES)!.test(origine)) return this.notreConsole;
-    const ouvertes = new Set([null, ...(await this.marchands()).values()].map((s) => this.neutreConsole(s)));
-    return ouvertes.has(origine) ? origine : this.notreConsole;
+    const { rows } = await this.pool.query(PORTEE_SQL, [sousDomaineDeLaPage(origine)]);
+    return rows.length > 0 ? origine : this.neutreConsole(null);
   }
 
   /**
    * Parmi ces espaces, ceux qui s'ouvrent sous l'adresse d'où l'on se connecte. Chez nous, tous ; chez une agence, les siens et
-   * ceux de ses marchands ; sous l'adresse neutre, ceux de tous les marchands. ⚠️ Un tri d'affichage, pas une garde : la même
+   * ceux de ses marchands ; sous un nom qu'aucune agence ne porte (l'adresse neutre, une marque retirée, une adresse changée), ceux
+   * de tous les marchands : la page répond encore, et y refuser un bon mot de passe les enfermerait dehors. ⚠️ Un tri d'affichage, pas une garde : la même
    * personne ouvre ses autres espaces depuis leur adresse.
    */
   async espacesDeLaPage(origine: string | undefined, tenantIds: readonly string[]): Promise<ReadonlySet<string>> {
     if (this.neutre === null || origine === undefined || !originesDesAgences(this.config.DOMAINE_AGENCES)!.test(origine)) return new Set(tenantIds);
-    const sousDomaine = origine.slice('https://'.length).split('.')[0]!;
     const { rows } = await this.pool.query<{ id: string }>(
       `select t.id from tenants t
          left join agences g on g.tenant_id = t.id
          left join agences_marques m on m.agence_id = coalesce(t.agence_id, g.id) and m.etat = 'validee'
-        where t.id = any($1::uuid[]) and (m.sous_domaine = $2 or ($2 = $3 and t.agence_id is not null))`,
-      [[...tenantIds], sousDomaine, CONSOLE_NEUTRE],
+        where t.id = any($1::uuid[]) and (m.sous_domaine = $2 or (t.agence_id is not null and not exists (${PORTEE_SQL.replace('$1', '$2')})))`,
+      [[...tenantIds], sousDomaineDeLaPage(origine)],
     );
     return new Set(rows.map((r) => r.id));
   }
@@ -135,7 +139,7 @@ export class AdressesDesEspaces {
     const { rows } = await this.pool.query<LigneMarque>(
       `select ${MARQUE_COLS} from agences_marques m join agences g on g.id = m.agence_id
         where m.etat = 'validee' and g.suspendue_le is null and m.sous_domaine = $1`,
-      [laConsole.slice('https://'.length).split('.')[0]!],
+      [sousDomaineDeLaPage(laConsole)],
     );
     return this.signatureDe(rows[0] ?? null, 'Console');
   }

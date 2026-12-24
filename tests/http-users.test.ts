@@ -70,7 +70,7 @@ function app(over: Partial<Omit<UsersRouteDeps, 'users'>> & { users?: Partial<Me
     },
     createInviteToken: async () => 'INVITE_RAW',
     sendEmail: async (e) => { cap.emails.push(e.text); cap.emailObjs.push(e); },
-    consoleDe: async () => 'https://mba.messagingme.app',
+    consoleDe: async () => 'https://mba.messagingme.app', signatureDe: async () => null,
     ...reste,
   };
   return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, admin: deps }), cap };
@@ -350,6 +350,19 @@ describe('users route — invitation', () => {
     expect(sent.html!.toLowerCase()).not.toContain('uchat');
     expect(sent.subject).toContain('Acme Corp');
   });
+  it('🔴 chez le client d’une agence, l’invitation est signée par elle ; si on ne sait pas qui signe, aucun e-mail ne part', async () => {
+    const signature = { nom: 'Agence Paul', couleur: '#0066aa', logo: null, support: 'aide@paul.exemple', domaine: 'agences.exemple' };
+    const signee = app({ signatureDe: async (t) => (t === 't1' ? signature : null) });
+    await signee.server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'new@b.fr', role: 'agent' } });
+    expect(signee.cap.emailObjs).toEqual([expect.objectContaining({ signature, subject: expect.stringContaining('Agence Paul') })]);
+    expect(JSON.stringify(signee.cap.emailObjs)).not.toContain('Messaging Me');
+    await signee.server.close();
+    const muette = app({ signatureDe: async () => { throw new Error('base muette'); } });
+    const res = await muette.server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'new@b.fr', role: 'agent' } });
+    expect([res.statusCode, res.json().emailSent, muette.cap.emailObjs]).toEqual([201, false, []]);
+    await muette.server.close();
+  });
+
   it('🔴 l’invitation part dans la langue de la personne INVITÉE, pas dans celle de qui l’invite', async () => {
     const { server, cap } = app();
     await server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'es@demo.test', role: 'agent' } });

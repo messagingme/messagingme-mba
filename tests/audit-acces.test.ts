@@ -108,7 +108,7 @@ describe('les actions sur les COMPTES laissent une trace', () => {
       ...membresInertes,
       audit: h.audit,
       users: { ...membresDepInertes, list: async () => [], setRole: async () => 'ok', setDisabled: async () => 'ok', deleteUser: async () => 'ok' },
-      consoleDe: async () => 'https://console.test',
+      consoleDe: async () => 'https://console.test', signatureDe: async () => null,
       lienInvitation: async () => 'JETON_SECRET',
     }, gardeQuiPose));
     await app.ready();

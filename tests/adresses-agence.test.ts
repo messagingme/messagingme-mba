@@ -18,10 +18,11 @@ function monter(domaine: string, o: { panne?: () => boolean } = {}) {
   let lectures = 0;
   let t = 0;
   const pool = {
-    query: async (_sql: string, params?: [string]) => {
+    query: async (sql: string, params?: [string]) => {
       lectures += 1;
       if (o.panne?.()) throw new Error('base muette');
       const rows = [{ id: MARCHAND, sous_domaine: 'paul' }, { id: SANS_MARQUE, sous_domaine: null }];
+      if (sql.startsWith('select 1')) return { rows: params?.[0] === 'paul' ? [{}] : [] };
       return { rows: params ? rows.filter((r) => r.id === params[0].toLowerCase()) : rows };
     },
   };
@@ -50,10 +51,11 @@ describe('les adresses d’un espace', () => {
     expect([sans.lectures(), sans.adresses.racines]).toEqual([0, ['https://api.nous.test']]);
   });
 
-  it('🔴 mot de passe perdu : l’origine ne choisit qu’une adresse ouverte, jamais un nom libre du domaine', async () => {
+  it('🔴 mot de passe perdu : l’origine ne choisit qu’une adresse ouverte ; un nom libre du domaine ramène à la console neutre', async () => {
     const { adresses } = monter(DOMAINE);
     for (const o of ['https://paul.agences.exemple', 'https://connexion.agences.exemple']) expect(await adresses.consoleDeLaPage(o)).toBe(o);
-    for (const o of ['https://libre.agences.exemple', 'https://api.agences.exemple', 'https://hostile.test', undefined]) {
+    for (const o of ['https://libre.agences.exemple', 'https://api.agences.exemple']) expect(await adresses.consoleDeLaPage(o)).toBe('https://connexion.agences.exemple');
+    for (const o of ['https://hostile.test', undefined]) {
       expect(await adresses.consoleDeLaPage(o), String(o)).toBe('https://console.nous.test');
     }
     expect(await monter('').adresses.consoleDeLaPage('https://paul.agences.exemple')).toBe('https://console.nous.test');

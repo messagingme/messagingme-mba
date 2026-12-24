@@ -1,4 +1,3 @@
-import { echelleDe } from '../../web/lib/marque';
 import type { MessageResend } from '../support/resend';
 
 /**
@@ -30,11 +29,8 @@ export function signerParLAgence(message: MessageResend, s: Signature): MessageR
   return { ...message, from: expediteur(s), ...(message.replyTo === undefined && s.support !== null ? { replyTo: s.support } : {}) };
 }
 
-/** La couleur des boutons, assez foncée pour un texte blanc (`echelleDe`), en hexadécimal : Outlook ne lit pas `rgb()`. */
-export function couleurDesBoutons(s: Signature): string {
-  if (s.couleur === null) return '#374151';
-  return `#${echelleDe(s.couleur)[600]!.split(' ').map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`;
-}
+/** La couleur des boutons, sous un texte blanc : celle de l'agence s'y lit, `saisieMarque` refuse une couleur trop claire. */
+export const couleurDesBoutons = (s: Signature): string => s.couleur ?? '#374151';
 
 /**
  * Un refus d'offre, chez le client d'une agence : elle tient sa formule, il n'achète rien ici. La phrase qui donne NOTRE page de

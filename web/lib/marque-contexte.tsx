@@ -29,7 +29,8 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
       const agence = (e as CustomEvent<AgenceTenante | null>).detail;
       setTenante(agence && { nom: agence.nom, marque: lireMarque(agence.marque, BASE) });
     };
-    window.addEventListener(MARQUE_ESPACE_EVENT, changer);
+    // Sans domaine d'agence, la console reste la nôtre pour tous, le marchand compris : rien ne change au déploiement.
+    if (DOMAINE_AGENCES !== '') window.addEventListener(MARQUE_ESPACE_EVENT, changer);
     let vivant = true;
     if (!estAdresseDAgence(window.location.hostname)) setPage(NOUS);
     else {
@@ -41,6 +42,9 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
     }
     return () => { vivant = false; window.removeEventListener(MARQUE_ESPACE_EVENT, changer); };
   }, []);
+
+  // La page de connexion n'a plus d'espace ouvert : l'adresse seule y décide, jamais la marque de la personne d'avant.
+  useEffect(() => { if (chemin === '/login') setTenante(null); }, [chemin]);
 
   const vue = useMemo<MarqueAffichee>(() => {
     const v = tenante === null ? page : { nom: tenante.marque?.nom ?? tenante.nom, marque: tenante.marque, sue: true };

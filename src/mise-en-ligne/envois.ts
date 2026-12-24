@@ -218,7 +218,7 @@ export interface DepsEnvoisAuOui {
     users: Pick<MembresDep, 'list' | 'createPending' | 'getById' | 'getTenantName' | 'setRole' | 'setDisabled' | 'deleteUser'> & {
       roleDInvitation(tenantId: string, role: string): Promise<string>;
     };
-    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe'>;
+    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'>;
   };
   /**
    * Les gestes du numéro (B10, livraison 6d) : les MÊMES fonctions que l'Accueil (`depsEmbeddedSignup`, `src/index.ts`),
