@@ -5419,7 +5419,7 @@ async function main(): Promise<void> {
         paroleDe: async (tenant) => ((await adresses.consoleDuMarchand(tenant)) === null ? null : adresses.parole(tenant)),
         // Une agence gère ses clients par Claude : les MÊMES gestes et la MÊME facture que ses pages « Clients » et « Facturation ».
         agence: {
-          gestes: depsClientsAgence, historique: depsAgence.historique,
+          gestes: depsClientsAgence, historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
           facturation: (tenant, payeur) => vueDeLAgence(depsAgence, tenant, payeur),
         },
         // L'offre de l'espace (lot 6) : la même vue que la console, pour l'outil `get_plan`, et le MÊME paiement du Pro que
