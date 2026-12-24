@@ -25,6 +25,7 @@ import { EncartOffre } from './EncartOffre';
 import { EssaiTermine } from './EssaiTermine';
 import { Icone } from './Icone';
 import { VoileTiroir } from './Flottant';
+import { useTiroirRetour } from '@/lib/use-tiroir-retour';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
 import { repeterAvecGigue } from '@/lib/poll';
@@ -118,7 +119,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   const router = useRouter();
   const t = useT();
   const [session, setSession] = useState<Session | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const tiroir = useTiroirRetour();
   const [unread, setUnread] = useState(0);
   /** L'espace a-t-il une boutique Shopify (connectée ou coupée) ? `null` tant que ce n'est pas lu : l'entrée reste cachée. */
   const [boutique, setBoutique] = useState<boolean | null>(null);
@@ -541,7 +542,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           <Link
             key={item.key}
             href={`/offre?fonction=${item.fonction}`}
-            onClick={() => setDrawerOpen(false)}
+            replace={tiroir.ouvert}
+            onClick={(e) => tiroir.suivre(e, `/offre?fonction=${item.fonction}`)}
             title={raisonVerrou(item.fonction)}
             data-testid={`nav-verrou-${item.key}`}
             className={`flex items-center rounded-controle text-sm text-ink-400 transition-colors duration-150 hover:bg-ink-100 ${niveau === 1 ? 'gap-2.5 px-3 py-2' : 'gap-2 px-3 py-1.5'}`}
@@ -558,7 +560,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
           <Link
             key={item.key}
             href={item.href!}
-            onClick={() => setDrawerOpen(false)}
+            replace={tiroir.ouvert}
+            onClick={(e) => tiroir.suivre(e, item.href!)}
             data-nav={item.key}
             // L'entrée qu'entoure un lien d'écran du CSM (`objet:ecran:<clé>`, essai 371) : sa clé est celle de la carte.
             data-testid={TESTID_CSM.entreeDuMenu(item.key)}
@@ -712,7 +715,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
     <div className={`flex flex-col bg-surface-subtle ${fullBleed ? 'min-h-screen lg:h-screen lg:overflow-hidden' : 'min-h-screen'}`}>
       {/* À côté du CSM ouvert, l'entête passe au-dessus de son volet (`z-40`) : sinon ses menus (Aide, langue, compte)
           s'ouvriraient derrière lui sous 1280 px. Pas au-dessus du tiroir du téléphone, qui couvre l'entête. */}
-      <header className={`sticky top-0 ${panneauCsm && !drawerOpen ? 'z-[41]' : 'z-30'} flex h-14 shrink-0 items-center border-b border-ink-200 bg-white`}>
+      <header className={`sticky top-0 ${panneauCsm && !tiroir.ouvert ? 'z-[41]' : 'z-30'} flex h-14 shrink-0 items-center border-b border-ink-200 bg-white`}>
         {/**
           * 🔴 LA ZONE DE GAUCHE FAIT EXACTEMENT LA LARGEUR DE LA COLONNE LATÉRALE (`w-60`, soit 240 px), ET
           * C'EST CE QUI ALIGNE LES ONGLETS SUR SA FIN (2026-09-17, Julien : « console doit demarrer au
@@ -737,7 +740,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
             (relecture du 2026-12-22 : « Console » était coupé à 390 px). */}
         <div className="flex h-full shrink-0 items-center gap-1 px-2 sm:gap-2 sm:px-4 lg:w-60">
           {avecTiroir && (
-            <button className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100 lg:hidden" onClick={() => setDrawerOpen(true)} aria-label={t('Ouvrir le menu', 'Open menu')}>
+            <button className="rounded-controle p-1.5 text-ink-500 hover:bg-ink-100 lg:hidden" onClick={tiroir.ouvrir} aria-label={t('Ouvrir le menu', 'Open menu')}>
               <Icone nom="menu" taille="grande" />
             </button>
           )}
@@ -807,9 +810,9 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       )}
 
       {/* Tiroir du téléphone (z-40, sous les modales z-50) : les sections, puis le menu de celle où l'on est. */}
-      {drawerOpen && avecTiroir && (
+      {tiroir.ouvert && avecTiroir && (
         <>
-          <VoileTiroir onClose={() => setDrawerOpen(false)} />
+          <VoileTiroir onClose={tiroir.fermer} />
           <div data-testid="tiroir-navigation" className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r border-ink-200 bg-white lg:hidden">
             {ongletsVisibles.length > 1 && (
               <nav aria-label={t('Sections', 'Sections')} className="shrink-0 space-y-0.5 px-2 py-3">
@@ -817,7 +820,8 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
                   <Link
                     key={o.cle}
                     href={o.href}
-                    onClick={() => setDrawerOpen(false)}
+                    replace
+                    onClick={(e) => tiroir.suivre(e, o.href)}
                     data-testid={`tiroir-onglet-${o.cle}`}
                     title={o.verrouille ? raisonVerrou(o.verrouille) : undefined}
                     aria-current={onglet === o.cle ? 'page' : undefined}

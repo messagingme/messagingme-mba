@@ -240,6 +240,46 @@ test.describe('Au téléphone', () => {
     await expect(page).toHaveURL(/\/compte$/);
   });
 
+  test('🔴 le retour du téléphone ferme le menu de la console, sans quitter la page', async ({ page }) => {
+    const entrees = await noterLesEntrees(page);
+    await monter(page);
+    await page.goto('/compte');
+    await page.goto('/inbox');
+    const menu = page.getByTestId('tiroir-navigation');
+    const ouvrirLeMenu = async (): Promise<void> => {
+      await page.getByRole('button', { name: 'Ouvrir le menu' }).click();
+      await expect(menu).toBeVisible();
+    };
+
+    await ouvrirLeMenu();
+    await page.goBack();
+    await expect(page, 'le retour a quitté la page').toHaveURL(/\/inbox$/);
+    await expect(menu).toHaveCount(0);
+    await expect(ligne(page, 'Léa Durand')).toBeVisible();
+
+    // Un double appui à côté du menu ne recule qu'une fois ; choisir l'écran où l'on est ne fait que le fermer.
+    await ouvrirLeMenu();
+    await page.getByRole('button', { name: 'Fermer le menu' }).evaluate((voile: HTMLElement) => { voile.click(); voile.click(); });
+    await expect(menu).toHaveCount(0);
+    await ouvrirLeMenu();
+    await page.getByTestId('tiroir-onglet-inbox').click();
+    await expect(menu).toHaveCount(0);
+    await expect(page).toHaveURL(/\/inbox$/);
+
+    // L'écran choisi prend la place du menu : un retour ramène à l'Inbox, le suivant à la page d'avant.
+    await ouvrirLeMenu();
+    await page.getByTestId('tiroir-onglet-perf').click();
+    await expect(page).toHaveURL(/\/performance$/);
+    await expect(menu).toHaveCount(0);
+    expect(await entrees()).toEqual(['click', 'click', 'click', 'click']);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/inbox$/);
+    await expect(menu).toHaveCount(0);
+    await expect(ligne(page, 'Léa Durand')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/compte$/);
+  });
+
   test('la fiche reste à portée quand le détail ne se charge pas : le nom l’ouvre', async ({ page }) => {
     await monter(page);
     await page.route(/\/detail$/, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"panne"}' }));

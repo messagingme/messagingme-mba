@@ -299,6 +299,9 @@ seule avec ses dossiers dans un tiroir, et une conversation prend tout l'écran,
   entrée d'historique (`pushState`), que le retour consomme, et la fiche ou le menu la leur. Rien n'est posé pour un lien
   direct (`?c=`) : le retour y ramène à la page d'où l'on vient. Le menu des dossiers n'en posait pas : vu en essayant la
   console en ligne, corrigé le soir même par la même entrée que la fiche.
+- **Le menu burger quittait la page de la même façon** (corrigé le 24, `web/lib/use-tiroir-retour.ts`). Ses liens naviguent en
+  `replace` : l'écran choisi prend la place de l'entrée du menu, sans quoi il faudrait deux retours pour revenir à la page
+  d'avant. Choisir l'écran où l'on est déjà ne fait que fermer le menu.
 - **Une entrée d'historique se pose sous le doigt, jamais dans `popstate`** (relecture) : la première version reposait la
   sienne en fermant le menu, et Chrome sur Android saute les entrées qu'aucun geste n'a posées, donc un second retour aurait
   quitté la console. `goBack()` de Playwright ne le voit pas : le test lit de quel événement chaque entrée est née.
