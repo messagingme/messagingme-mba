@@ -36,6 +36,11 @@ export const FONCTIONS = [
   // Les groupes de l'Inbox et leurs règles d'affectation et de visibilité (2026-12-02, décision de Julien) : là où les
   // rôles existent, donc en Business et en Entreprise ; en Pro, tout membre est administrateur (`roleEffectif`).
   'groupes',
+  // HubSpot (spec Business, lot 2) : Business et Entreprise. `crm` garde Salesforce, Dynamics et Batch, l'Entreprise seule.
+  'hubspot',
+  // `analyse` calcule et montre l'analyse d'une conversation (Business et Entreprise) ; s'en servir ailleurs (automations,
+  // ciblage d'une audience, chiffres de l'écran d'analyse) reste à l'Entreprise.
+  'analyse_avancee',
 ] as const;
 export type Fonction = (typeof FONCTIONS)[number];
 
@@ -127,11 +132,12 @@ const MO = 1024 * 1024;
  * Le Pro resserré (spec offres v2, livraison 5, puis spec Business) : la console, l'Inbox, les scénarios, les statistiques,
  * l'e-mail et les assistants de configuration (décision de Julien du 2026-11-20 : un Pro arrivait sur l'écran de son agent
  * IA devant un cadenas, l'assistant de construction en étant l'onglet d'entrée ; celui du MBA reste derrière l'écran du
- * MBA, fermé en Pro). L'agent de Meta, l'assistant d'aide et le widget personnalisable font le Business ; l'analyse, les
- * publicités, les chaînes, le CRM, le RCS et le Performance Lab, l'Entreprise.
+ * MBA, fermé en Pro). L'agent de Meta, l'assistant d'aide, le widget personnalisable, les groupes, HubSpot et l'analyse
+ * de chaque conversation font le Business ; l'analyse qui sert ailleurs (`analyse_avancee`), les publicités, les chaînes,
+ * les autres CRM, le RCS et le Performance Lab, l'Entreprise.
  */
 const FONCTIONS_PRO: readonly Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes'];
+const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse'];
 
 export const DROITS: Readonly<Record<Offre, Droits>> = {
   base: {

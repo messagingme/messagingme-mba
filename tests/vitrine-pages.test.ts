@@ -7,8 +7,8 @@ import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../src/stripe/option-credit-whatsapp';
 import { schema } from '../src/config';
 import { JUMELLES } from '../scripts/vitrine/anglais';
-import { OUTILS } from '../src/mcp/outils';
-import { ROUTES_V1 } from '../src/api/openapi/registre';
+import { nombreOutilsMcp, nombrePointsApi } from '../web/lib/outils-par-formule';
+import type { FormuleChoisie } from '../web/lib/questions-numero';
 import { lire, parAttribut, texte } from './vitrine-lecture';
 
 /**
@@ -22,11 +22,12 @@ const PAGES = { fr: 'tarifs/index.html', en: 'en/pricing/index.html' } as const;
 
 /**
  * Les outils MCP et les points d'API qu'une offre OUVRE (demande de Julien du 2026-11-13, « pour bien différencier ») :
- * comptés sur le catalogue du serveur MCP (la `fonction` de chaque outil) et sur le registre de l'API publique (la
- * `fonction` qui ferme une route), jamais écrits à la main. Un outil ou une route qui arrive change le chiffre attendu.
+ * le compte des cartes du tunnel et du tableau de la doc, émis depuis le serveur et tenu par `outils-par-formule.test.ts`.
+ * Un outil ou une route qui arrive change le chiffre attendu.
  */
-const outilsMcp = (o: Offre): number => OUTILS.filter((t) => t.fonction === null || DROITS[o].fonctions.has(t.fonction)).length;
-const pointsApi = (o: Offre): number => ROUTES_V1.filter((r) => r.fonction === undefined || DROITS[o].fonctions.has(r.fonction)).length;
+const formule = (o: Offre): FormuleChoisie => (o === 'base' ? 'free' : o);
+const outilsMcp = (o: Offre): number => nombreOutilsMcp(formule(o));
+const pointsApi = (o: Offre): number => nombrePointsApi(formule(o));
 
 const ATTENDU: Record<string, number> = {
   'base.envois-modeles-mois': DROITS.base.limites.envoisModelesMois ?? NaN,

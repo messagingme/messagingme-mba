@@ -49,10 +49,15 @@ export const phraseDOffre = (offre: Exclude<Offre, 'base'>): string => ` Plan: $
 export const sansPhraseDOffre = (description: string): string =>
   description.replace(/ Plan: (?:Solo|Pro|Business|Enterprise) or above\.$/, '');
 
+/**
+ * ⚠️ Lire, éteindre et déconnecter HubSpot restent ouverts à toute la console (`src/mcp/outils-hubspot.ts`) : un espace redescendu
+ * d'offre doit pouvoir le faire. Mais RELIER un portail demande `hubspot` : c'est cette offre qu'on annonce, sinon les tarifs et
+ * le tableau du tunnel promettraient cinq outils HubSpot à un Solo qui n'a aucun portail à y brancher (2026-12-24).
+ */
 export function offreDeLOutil(nom: NomOutilMcp): Offre {
   const outil = OUTILS.find((o) => o.nom === nom);
   if (!outil) throw new Error(`offres-outils : ${nom} n'est pas au catalogue du serveur MCP`);
-  return offreDeLaFonction(outil.fonction);
+  return offreDeLaFonction(outil.fonction === 'console' && /_hubspot(_|$)/.test(nom) ? 'hubspot' : outil.fonction);
 }
 
 /**

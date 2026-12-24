@@ -412,10 +412,10 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
                   'Pro unlocks the console (the Inbox, scenarios, statistics) and lifts the contact, sending and automation limits.'))
               : suivante === 'business'
                 // Le Business (spec Business) : posé par Messaging Me à la demande, jamais payé en ligne ; la carte mène au Support.
-                ? t(`Le Business ajoute le Meta Business Agent, les assistants de configuration, l’assistant d’aide, le widget personnalisable, les rôles de l’équipe, l’accompagnement de la mise en route et le support prioritaire${vue.prixBusiness ? `, pour ${euros(vue.prixBusiness.moisCentimes)} HT par mois` : ''}. Essai de 14 jours sur demande.`,
-                  `Business adds the Meta Business Agent, the setup assistants, the help assistant, the customisable widget, team roles, onboarding and priority support${vue.prixBusiness ? `, for ${euros(vue.prixBusiness.moisCentimes)} excl. VAT a month` : ''}. 14-day trial on request.`)
-                : t('L’Entreprise ajoute l’analyse des conversations, les publicités et les chaînes WhatsApp, le RCS, les connecteurs CRM, le Performance Lab et une équipe à votre mesure, sur devis.',
-                  'Enterprise adds conversation analysis, WhatsApp ads and channels, RCS, CRM connectors, the Performance Lab and a team sized for you, on quote.')}
+                ? t(`Le Business ajoute le Meta Business Agent, les assistants de configuration, l’assistant d’aide, le widget personnalisable, les rôles de l’équipe, HubSpot, l’analyse de chaque conversation, l’accompagnement de la mise en route et le support prioritaire${vue.prixBusiness ? `, pour ${euros(vue.prixBusiness.moisCentimes)} HT par mois` : ''}. Essai de 14 jours sur demande.`,
+                  `Business adds the Meta Business Agent, the setup assistants, the help assistant, the customisable widget, team roles, HubSpot, the analysis of each conversation, onboarding and priority support${vue.prixBusiness ? `, for ${euros(vue.prixBusiness.moisCentimes)} excl. VAT a month` : ''}. 14-day trial on request.`)
+                : t('L’Entreprise ajoute les publicités et les chaînes WhatsApp, le RCS, Salesforce, Dynamics et Batch, le Performance Lab et une équipe à votre mesure, sur devis.',
+                  'Enterprise adds WhatsApp ads and channels, RCS, Salesforce, Dynamics and Batch, the Performance Lab and a team sized for you, on quote.')}
           </p>
           {suivante === 'pro' && retour === 'recu' ? null : suivante === 'pro' && vue.prixPro && !proIndisponible && essaiPropose ? (
             // L'essai sans carte remplace le paiement (2026-12-17) : le serveur ouvrirait l'essai de toute façon.

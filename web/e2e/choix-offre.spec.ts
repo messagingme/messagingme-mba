@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './aide/test';
 import { mockAccueil } from './support/accueil';
+import { nombreOutilsMcp, nombrePointsApi } from '../lib/outils-par-formule';
 
 /**
  * LA FORMULE D'ABORD (lot 3b, Julien, 2026-11-09) : le premier écran d'un espace neuf en Free
@@ -327,6 +328,37 @@ test('🔴 au survol, le détail chiffré de la formule, lu dans la grille de l�
   await expect(page.getByTestId('formule-detail-pro')).toHaveCSS('opacity', '0');
 });
 
+test('🔴 les outils MCP et les points d’API de chaque formule, et leur tableau sans quitter le tunnel (Julien, 2026-12-24)', async ({ page }) => {
+  await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  const plus = nombreOutilsMcp('solo') - nombreOutilsMcp('free');
+  expect(plus).toBeGreaterThan(0);
+  // Sans rien survoler : Claude Code reste dans le Solo, et y fait plus (Julien, 2026-12-24).
+  await expect(page.getByTestId('formule-outils-avantage')).toHaveText(`Claude Code : ${nombreOutilsMcp('solo')} outils contre ${nombreOutilsMcp('free')}`);
+  await expect(page.getByTestId('carte-offre-solo')).not.toContainText('sans IDE');
+  await page.getByTestId('carte-offre-solo').hover();
+  const detail = page.getByTestId('formule-detail-solo');
+  await expect(detail).toHaveCSS('opacity', '1');
+  await expect(detail).toContainText(`Outils MCP+${plus}${nombreOutilsMcp('solo')}`);
+  await expect(detail).toContainText(`${nombrePointsApi('solo')}`);
+  await page.getByTestId('formule-outils-mcp-solo').click();
+  const fenetre = page.getByTestId('fenetre-outils');
+  await expect(fenetre.getByRole('columnheader')).toHaveText(['Free', 'Solo', 'Pro', 'Business', 'Entreprise']);
+  const FORMULES = ['free', 'solo', 'pro', 'business', 'entreprise'] as const;
+  await expect(fenetre.getByTestId('outils-total-mcp').getByRole('cell')).toHaveText(FORMULES.map((f) => String(nombreOutilsMcp(f))));
+  await expect(fenetre.getByTestId('outils-total-api').getByRole('cell')).toHaveText(FORMULES.map((f) => String(nombrePointsApi(f))));
+  // Une famille s'ouvre sur ses outils, rangés sous la plus petite formule qui les ouvre.
+  await expect(fenetre.getByText('list_hubspot_lines')).toHaveCount(0);
+  await fenetre.getByRole('button', { name: 'HubSpot' }).click();
+  await expect(fenetre.getByText('list_hubspot_lines')).toBeVisible();
+  await expect(fenetre.getByText('Dès Business')).toBeVisible();
+  await page.screenshot({ path: 'test-results/outils-par-formule.png' });
+  await page.keyboard.press('Escape');
+  await expect(fenetre).toHaveCount(0);
+  await expect(page.getByTestId('carte-offre-solo')).toBeVisible();
+  await expect(page).toHaveURL(/connecter-whatsapp/);
+});
+
 // Deux largeurs qui se cassent autrement : un petit téléphone (une carte et le bord de la suivante), un téléphone couché ou
 // une tablette (deux cartes et le bord de la troisième).
 for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], ['une tablette', { width: 768, height: 1024 }]] as const) {
@@ -338,8 +370,21 @@ for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], 
       const voir = page.getByTestId('formule-voir-detail-free');
       await voir.tap();
       await expect(page.getByTestId('formule-detail-free')).toHaveCSS('opacity', '1');
+      // Le tableau des outils s'ouvre au doigt et tient dans l'écran : ses colonnes défilent dans leur cadre.
+      await page.getByTestId('formule-outils-mcp-free').tap();
+      const fenetre = page.getByTestId('fenetre-outils');
+      await fenetre.getByRole('button', { name: 'HubSpot' }).tap();
+      const outil = await fenetre.getByText('list_hubspot_lines').boundingBox();
+      expect(outil!.x + outil!.width).toBeLessThanOrEqual(viewport.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+      await page.screenshot({ path: `test-results/outils-par-formule-${viewport.width}.png` });
+      await page.getByTestId('modale-fermer').tap();
       await voir.tap();
       await expect(page.getByTestId('formule-detail-free')).toHaveCSS('opacity', '0');
+      // Le détail fermé ne se voit pas : l'appui à sa place tombe sur la liste, il n'ouvre rien.
+      const ligne = (await page.getByTestId('formule-outils-mcp-free').boundingBox())!;
+      await page.touchscreen.tap(ligne.x + 10, ligne.y + ligne.height / 2);
+      await expect(fenetre).toHaveCount(0);
       for (const langue of ['en', 'es', 'pt', 'de', 'it', 'tr', 'fr']) {
         await page.getByTestId(`choix-langue-${langue}`).tap();
         await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${langue}`));
@@ -392,7 +437,7 @@ test('le Solo hors vente : pas de carte', async ({ page }) => {
   await expect(page.getByTestId('carte-offre-solo')).toHaveCount(0);
   // Pro se dit alors par rapport à Free : « Tout Solo » nommerait une formule que l'écran ne montre pas.
   await expect(page.getByTestId('carte-offre-pro')).toContainText('Tout Free, et en plus :');
-  await expect(page.getByTestId('carte-offre-pro')).toContainText('La console complète');
+  await expect(page.getByTestId('carte-offre-pro')).toContainText('Toute la console Messaging Me');
 });
 
 test('🔴 l’essai sans carte (2026-12-17) : « Essayer Pro 14 jours » n’ouvre aucune page de Stripe, la carte devient l’étape 1, sa fin dite', async ({ page }) => {

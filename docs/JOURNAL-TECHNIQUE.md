@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le Business ouvre HubSpot et l'analyse des conversations, et les outils se comptent par formule
+
+Plan `docs/superpowers/plans/2026-12-24-business-hubspot-analyse-et-outils-par-formule.md`. Aucune migration.
+
+- **La vitrine promettait au Business ce que le code lui refusait**, depuis la fin octobre : HubSpot et l'analyse. Aucun espace
+  n'était en Business, donc personne ne l'a vu. Une ligne d'offre sans `data-fonction` est une promesse qu'aucun test ne tient.
+- **Deux fonctions en faisaient quatre.** `crm` mêlait HubSpot à Salesforce et Batch ; `analyse` mêlait calculer l'analyse et s'en
+  servir ailleurs. Ouvrir l'une ouvrait l'autre : on les a scindées avant de toucher à la grille.
+- **Le Business paie son analyse**, l'Entreprise non. L'accès au crédit se lit avant l'appel, le débit suit l'enregistrement et ne se
+  rejoue jamais : une analyse offerte coûte une fraction de centime, une analyse payée deux fois coûte la confiance.
+- **Un prix manquant refuse le démarrage.** Changer `LLM_MODEL` sans son prix aurait débité zéro, en silence.
+- **La console arrive avant l'API** : une grille sans `hubspot` est celle d'une API d'avant, et `crm` y vaut encore HubSpot. Sans cette
+  lecture, une Entreprise perdait sa carte HubSpot entre le push et le déploiement.
+- **Le nombre d'outils par formule se dérive** des gardes du serveur (`npm run offres:outils`) : un test refuse la table périmée, et la
+  page des tarifs, la carte du tunnel et le tableau lisent le même compte.
+- **Ouvert n'est pas annonçable** : cinq outils HubSpot restent ouverts à la console pour qu'un espace redescendu puisse tout éteindre.
+  Comptés dès le Solo, ils promettaient HubSpot à qui ne peut pas le relier. L'annonce suit l'offre qui relie, le serveur ne change pas.
+- **La relecture** : aucun rouge, douze jaunes. Celui qui comptait : la console laissait le Business cibler par l'analyse, que rien ne
+  gardait depuis toujours, faute de données à cibler. Une garde absente ne se voit que le jour où ce qu'elle protège existe.
+- **Un avantage dit par ce qu'il évite retire ce qui reste** : « la console complète, sans IDE ni code » faisait croire que Claude Code
+  s'arrêtait au Free. La carte Solo dit la console Messaging Me complète, et ce que Claude Code y gagne (Julien, sur capture).
+- **Un faux qui lève ne garde rien là où le code avale les erreurs** : « une Entreprise n'est pas débitée » était écrit ainsi, et le
+  test restait vert quand on la débitait. Trouvé en retirant chaque garde du lot : une absence se compte, elle ne se fait pas lever.
+
 ## 2026-12-24 : un numéro restreint par WhatsApp ne répond qu'avec le jeton du contact
 
 L'adresse corrigée (l'entrée suivante), la réponse est bien partie à 12 h 36, et WhatsApp l'a refusée dans l'accusé : 463. Le

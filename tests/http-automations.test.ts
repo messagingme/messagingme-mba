@@ -504,7 +504,7 @@ describe('routes automations', () => {
 
 /**
  * LE PRO RESSERRÉ (spec offres v2, livraison 5) : les déclencheurs nés d'une analyse ne se créent qu'en Entreprise, la
- * seule offre où l'analyse tourne. Un Pro qui en créerait un aurait une automation qui ne part jamais.
+ * seule offre où elle les déclenche. Un Pro ou un Business qui en créerait un aurait une automation qui ne part jamais.
  */
 describe('les déclencheurs nés d’une analyse demandent l’offre qui l’ouvre', () => {
   const ANALYSE = [
@@ -518,7 +518,7 @@ describe('les déclencheurs nés d’une analyse demandent l’offre qui l’ouv
     for (const d of ANALYSE) {
       const res = await server.inject({ method: 'POST', url: '/tenants/t1/automations', ...h(adminTok), payload: { ...VALID, ...d } });
       expect(res.statusCode, d.triggerKind).toBe(402);
-      expect(res.json(), d.triggerKind).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'analyse' });
+      expect(res.json(), d.triggerKind).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'analyse_avancee' });
       expect(res.json<{ error: string }>().error).toMatch(/Passez en Entreprise/);
     }
     expect(cap.created).toEqual([]);

@@ -70,7 +70,9 @@ describe('lireCibleMcp', () => {
   it('🔴 l’analyse hors Entreprise : refusée avec le lien de l’offre', async () => {
     const { d } = deps();
     const args = { analysis: [{ field: 'analyse_sentiment', op: 'in', value: 'negatif' }] };
-    await expect(lireCibleMcp(args, PRO, d, T, { identifiants: true })).rejects.toThrow(corpsRefusFonction('analyse').error);
+    await expect(lireCibleMcp(args, PRO, d, T, { identifiants: true })).rejects.toThrow(corpsRefusFonction('analyse_avancee').error);
+    // Le Business analyse ses conversations, mais ne cible pas par elles (spec Business, lot 2).
+    await expect(lireCibleMcp(args, DROITS.business.fonctions, d, T, { identifiants: true })).rejects.toThrow(corpsRefusFonction('analyse_avancee').error);
     expect(await lireCibleMcp(args, ENTREPRISE, d, T, { identifiants: true }))
       .toEqual({ filters: { fieldFilters: [{ key: 'analyse_sentiment', op: 'in', value: 'negatif' }] }, excludeIds: [] });
   });

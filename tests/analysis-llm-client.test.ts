@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { AnthropicClient } from '../src/analysis/llm-client';
+import { coutDollars } from '../src/analysis/cout';
 import { LlmApiError } from '../src/llm/errors';
 import type { HttpTransport, HttpResponse } from '../src/meta/http';
 
@@ -20,17 +21,29 @@ describe('AnthropicClient', () => {
   it('poste au bon endpoint avec x-api-key + version, renvoie le texte', async () => {
     const t = new FakeTransport(() => ok('RÉPONSE'));
     const out = await new AnthropicClient('sk-test', 'claude-haiku-4-5', 1024, t).complete({ system: 'S', user: 'U' });
-    expect(out).toBe('RÉPONSE');
+    expect(out.texte).toBe('RÉPONSE');
+    expect(out.coutDollars).toBeNull();
     expect(t.calls[0]!.url).toContain('/v1/messages');
     expect(t.calls[0]!.headers['x-api-key']).toBe('sk-test');
     expect(t.calls[0]!.headers['anthropic-version']).toBeTruthy();
     expect(t.calls[0]!.body).toMatchObject({ model: 'claude-haiku-4-5', system: 'S', messages: [{ role: 'user', content: 'U' }] });
   });
 
+  it('🔴 le coût : les jetons rendus au prix public du modèle, daté ou non ; illisible sans usage ou sans prix', async () => {
+    const usage = { input_tokens: 2_000, output_tokens: 300 };
+    const t = () => new FakeTransport(() => ({ status: 200, json: { content: [{ type: 'text', text: 'x' }], stop_reason: 'end_turn', usage } }));
+    const cout = async (modele: string) => (await new AnthropicClient('k', modele, 10, t()).complete({ system: 's', user: 'u' })).coutDollars;
+    // 2 000 × 1 $ + 300 × 5 $, par million.
+    expect(await cout('claude-haiku-4-5')).toBeCloseTo(0.0035, 9);
+    expect(await cout('claude-haiku-4-5-20251001')).toBeCloseTo(0.0035, 9);
+    expect(await cout('un-modele-sans-prix')).toBeNull();
+    expect(coutDollars('claude-haiku-4-5', { input_tokens: 'beaucoup', output_tokens: 3 })).toBeNull();
+  });
+
   it('429 -> rejoué par withRetry puis succès', async () => {
     const t = new FakeTransport((n) => (n === 0 ? { status: 429, json: { error: { message: 'rate' } } } : ok('OK')));
     const out = await new AnthropicClient('k', 'm', 10, t).complete({ system: 's', user: 'u' });
-    expect(out).toBe('OK');
+    expect(out.texte).toBe('OK');
     expect(t.calls.length).toBeGreaterThanOrEqual(2);
   });
 

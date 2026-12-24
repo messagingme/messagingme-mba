@@ -2,7 +2,7 @@
 description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: 9b096e
+source_empreinte: 5ee06a
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -81,11 +81,12 @@ Pro.
 **Ce que Pro, Business et Entreprise ajoutent.** Pro ouvre la console : l'Inbox, les scénarios, les
 statistiques, l'e-mail et l'assistant qui construit votre agent IA, avec plus de contacts. Il compte trois utilisateurs, tous administrateurs : au-delà, chaque
 utilisateur en plus se paie, et son prix s'affiche quand vous invitez le membre, avant que rien ne soit facturé. La
-page Offre en retire un, sans remboursement, une fois le membre en trop désactivé. Le Business ajoute le Meta Business
-Agent, l'assistant d'aide, des widgets personnalisables et sans limite de nombre, et les rôles de l'équipe
+page Offre en retire un, sans remboursement, une fois le membre en trop désactivé. Le Business ajoute HubSpot,
+l'analyse de chaque conversation (payée sur votre crédit IA), le Meta Business Agent, l'assistant d'aide, des widgets
+personnalisables et sans limite de nombre, et les rôles de l'équipe
 (administrateur, manager, agent), avec cinq utilisateurs, l'accompagnement de la mise en route et le support
-prioritaire ; un utilisateur de plus s'y demande au Support. Les publicités, les chaînes, le RCS, Salesforce et Batch,
-et le Performance Lab complet demandent l'Entreprise.
+prioritaire ; un utilisateur de plus s'y demande au Support. Les publicités, les chaînes, le RCS, Salesforce, Dynamics et
+Batch, l'analyse dans les automations, le ciblage et les statistiques, et le Performance Lab complet demandent l'Entreprise.
 
 **Ce que compte la limite de contacts.** Quelle que soit votre offre, tous vos contacts comptent, ceux qui vous
 écrivent les premiers compris. Quand votre espace est plein, créer ou importer un contact est refusé, et un nouveau

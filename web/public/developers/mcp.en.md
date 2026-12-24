@@ -106,6 +106,48 @@ For a client that cannot do OAuth, or a script.
 - **The setup tools are missing in Claude Code.** A server added by hand with a key hides the plugin’s one: remove it (`claude mcp remove mba`, or the name you gave it).
 - **The plugin does not update itself.** In Claude Code: /plugin, Marketplaces tab, messagingme, “Update marketplace”.
 
+<a id="par-formule"></a>
+
+## The tools, plan by plan
+
+An MCP tool is something Claude Code, Codex or ChatGPT does for you. An API endpoint does the same from your code.
+
+|  | Free | Solo | Pro | Business | Enterprise |
+| --- | --- | --- | --- | --- | --- |
+| MCP tools | 147 | 251 | 251 | 311 | 346 |
+| Setup and plan | 27 | 27 | 27 | 31 | 31 |
+| WhatsApp number | 12 | 12 | 12 | 12 | 12 |
+| AI agent | 23 | 42 | 42 | 42 | 42 |
+| Agent knowledge | 7 | 7 | 7 | 7 | 7 |
+| Meta Business Agent | 0 | 0 | 0 | 41 | 41 |
+| Conversations | 6 | 14 | 14 | 14 | 16 |
+| Templates | 8 | 8 | 8 | 8 | 8 |
+| Contacts and campaigns | 30 | 65 | 65 | 65 | 65 |
+| Chat bubble | 4 | 4 | 4 | 4 | 4 |
+| Shopify store | 13 | 13 | 13 | 13 | 13 |
+| Klaviyo | 0 | 4 | 4 | 4 | 4 |
+| HubSpot | 0 | 0 | 0 | 15 | 15 |
+| WhatsApp channel | 0 | 0 | 0 | 0 | 9 |
+| Ads | 0 | 0 | 0 | 0 | 12 |
+| RCS | 0 | 0 | 0 | 0 | 7 |
+| WooCommerce store | 7 | 7 | 7 | 7 | 7 |
+| Calendly | 0 | 1 | 1 | 1 | 1 |
+| Google Sheets | 0 | 1 | 1 | 1 | 1 |
+| Webhooks | 8 | 15 | 15 | 15 | 15 |
+| Email | 0 | 8 | 8 | 8 | 8 |
+| WhatsApp forms | 0 | 8 | 8 | 8 | 8 |
+| Automations | 0 | 4 | 4 | 4 | 4 |
+| Statistics | 2 | 11 | 11 | 11 | 16 |
+| API endpoints | 34 | 38 | 38 | 38 | 40 |
+| Contacts | 8 | 8 | 8 | 8 | 8 |
+| Messages | 2 | 2 | 2 | 2 | 3 |
+| Conversations | 5 | 5 | 5 | 5 | 5 |
+| Sends | 4 | 4 | 4 | 4 | 4 |
+| Templates | 3 | 3 | 3 | 3 | 3 |
+| Scenarios | 0 | 4 | 4 | 4 | 4 |
+| Outgoing webhooks | 10 | 10 | 10 | 10 | 10 |
+| Catalogs | 2 | 2 | 2 | 2 | 3 |
+
 <a id="outils"></a>
 
 ## What the assistant can do

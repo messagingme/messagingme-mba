@@ -120,6 +120,7 @@ describe('le convertisseur', () => {
     const sortie = md('<div><span class="sr-only">Copié</span><button>Copier</button><span data-md="ignorer">mobile</span><p>reste</p></div>');
     expect(sortie).not.toMatch(/Copi|mobile/);
     expect(sortie).toContain('reste');
+    expect(md('<table><tbody><tr><th><button data-md="garder">HubSpot</button></th><td>15</td></tr></tbody></table>')).toContain('| HubSpot | 15 |');
     expect(md('<div data-encadre="note"><p>Note</p><div><p>dedans</p></div></div>')).toContain('> **Note**\n>\n> dedans');
   });
 

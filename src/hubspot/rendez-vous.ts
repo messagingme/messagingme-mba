@@ -30,7 +30,7 @@ export interface DepsRendezVous {
   };
   /** « Automations HubSpot » de Tools > Intégrations (`lireChoixHubspot(t).automations`), relue à chaque passage. */
   automationsBranchees(tenantId: string): Promise<boolean>;
-  /** L'offre de l'espace : `crm` relie HubSpot. */
+  /** L'offre de l'espace : `hubspot` relie HubSpot. */
   fonctions(tenantId: string): Promise<ReadonlySet<Fonction>>;
   /** Fuseau de l'espace : une date sans fuseau est une heure murale. */
   timeZone(tenantId: string): Promise<string>;
@@ -52,7 +52,7 @@ export async function balayerRendezVous(d: DepsRendezVous): Promise<number> {
   let partis = 0;
   for (const tenantId of await d.lignes.tenantsAvecRendezVous()) {
     try {
-      if (!(await d.automationsBranchees(tenantId)) || !(await d.fonctions(tenantId)).has('crm')) continue;
+      if (!(await d.automationsBranchees(tenantId)) || !(await d.fonctions(tenantId)).has('hubspot')) continue;
       const timeZone = await d.timeZone(tenantId);
       for (const ligne of await d.lignes.rendezVousAllumes(tenantId)) {
         try {

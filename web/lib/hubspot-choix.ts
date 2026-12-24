@@ -25,11 +25,11 @@ export function etapeHubspot(p: { lecture: 'en_cours' | 'ok' | 'echec'; relie: b
 /** La fonction d'offre qu'il faut pour ALLUMER une ligne. Éteindre n'en demande jamais. */
 export const FONCTION_REQUISE: Partial<Record<keyof ChoixHubspot, FonctionOffre>> = {
   analyse: 'analyse',
-  listes: 'crm',
+  listes: 'hubspot',
   reponse: 'inbox',
   modeles: 'inbox',
-  workflows: 'crm',
-  automations: 'crm',
+  workflows: 'hubspot',
+  automations: 'hubspot',
 };
 
 /** La ligne est-elle fermée par l'offre ? `fonctions` absente (offre inconnue) : tout est ouvert, le serveur tranche. */

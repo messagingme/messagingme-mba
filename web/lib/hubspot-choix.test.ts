@@ -3,7 +3,8 @@ import { etapeHubspot, fermeeParLOffre, phraseDeLOffre, choixParDefaut, choixAct
 import type { TenantSettings } from './api';
 import type { FonctionOffre, VueOffre } from './offre';
 
-const ENTREPRISE = new Set<FonctionOffre>(['analyse', 'crm', 'inbox']);
+const BUSINESS = new Set<FonctionOffre>(['analyse', 'hubspot', 'inbox']);
+const ENTREPRISE = new Set<FonctionOffre>([...BUSINESS, 'crm', 'analyse_avancee']);
 const PRO = new Set<FonctionOffre>(['inbox']);
 const VIDE = {} as TenantSettings;
 
@@ -31,11 +32,13 @@ describe('etapeHubspot (lot 1bis)', () => {
 });
 
 describe('fermeeParLOffre', () => {
-  it('l’analyse et les listes demandent l’Entreprise, la tâche immédiate rien', () => {
+  it('l’analyse et les listes demandent une offre qui ouvre HubSpot et l’analyse, la tâche immédiate rien', () => {
     expect(fermeeParLOffre('analyse', PRO)).toBe(true);
     expect(fermeeParLOffre('listes', PRO)).toBe(true);
     expect(fermeeParLOffre('passage', PRO)).toBe(false);
-    expect(fermeeParLOffre('analyse', ENTREPRISE)).toBe(false);
+    for (const offre of [BUSINESS, ENTREPRISE]) {
+      for (const champ of ['analyse', 'listes', 'workflows', 'automations'] as const) expect(fermeeParLOffre(champ, offre), champ).toBe(false);
+    }
   });
   it('offre inconnue : rien n’est fermé ici, le serveur tranche', () => {
     expect(fermeeParLOffre('analyse', null)).toBe(false);
@@ -79,7 +82,7 @@ describe('les correctifs de la relecture du lot 1bis', () => {
 
 describe('lot 3 : « Répondre aux clients depuis HubSpot » (décision D)', () => {
   const FREE = new Set<FonctionOffre>(['aide']);
-  const vue = { grille: { free: { fonctions: FREE }, pro: { fonctions: PRO }, entreprise: { fonctions: ENTREPRISE } } } as unknown as VueOffre;
+  const vue = { grille: { free: { fonctions: FREE }, pro: { fonctions: PRO }, business: { fonctions: BUSINESS }, entreprise: { fonctions: ENTREPRISE } } } as unknown as VueOffre;
   const t = (fr: string) => fr;
   it('🔴 ouverte par l’offre qui ouvre l’Inbox : Pro suffit, Free la ferme', () => {
     expect(fermeeParLOffre('reponse', PRO)).toBe(false);
@@ -95,7 +98,7 @@ describe('lot 3 : « Répondre aux clients depuis HubSpot » (décision D)', () 
   });
   it('la raison d’une ligne fermée nomme l’offre qui l’ouvre, d’après la grille du serveur', () => {
     expect(phraseDeLOffre(vue, 'reponse', t)).toBe('Inclus dans l’offre Pro.');
-    expect(phraseDeLOffre(vue, 'analyse', t)).toBe('Inclus dans l’offre Entreprise.');
+    expect(phraseDeLOffre(vue, 'analyse', t)).toBe('Inclus dans l’offre Business.');
     expect(phraseDeLOffre(vue, 'passage', t)).toBe('Pas dans votre offre.');
   });
 });

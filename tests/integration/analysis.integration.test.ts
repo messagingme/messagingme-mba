@@ -350,6 +350,28 @@ describe.skipIf(!url)('PgConversationAnalysisStore (Supabase)', () => {
     }
   });
 
+  it('🔴 spec Business, lot 2 : le Business est réclamé comme l’Entreprise ; sans crédit, écartée jusqu’au prochain message, jamais une déjà rouverte', async () => {
+    const store = new PgConversationAnalysisStore(pool);
+    const business = (await pool.query<{ id: string }>(`insert into tenants (name, offre_business) values ('itest-analysis-business', true) returning id`)).rows[0]!.id;
+    try {
+      const conv = (await pool.query<{ id: string }>(
+        `insert into conversations (tenant_id, wa_id, last_message_at, last_preview, analysis_status)
+         values ($1, '33600100052', now() - interval '60 minutes', 'x', 'pending') returning id`, [business],
+      )).rows[0]!.id;
+      await message(conv, 'in');
+      expect((await store.claimForAnalysis(25 * 60 * 1000, 1000)).map((c) => c.conversationId)).toContain(conv);
+      const statut = () => pool.query<{ analysis_status: string }>(`select analysis_status from conversations where id = $1`, [conv]).then((r) => r.rows[0]!.analysis_status);
+      await store.markSansCredit(conv);
+      expect(await statut()).toBe('hors_offre');
+      // Un message arrivé pendant le job l'a remise en attente : l'écarter la perdrait jusqu'au message d'après.
+      await pool.query(`update conversations set analysis_status = 'pending' where id = $1`, [conv]);
+      await store.markSansCredit(conv);
+      expect(await statut()).toBe('pending');
+    } finally {
+      await pool.query('delete from tenants where id = $1', [business]);
+    }
+  });
+
   it('🔴 lot 6, C : un nouveau message rouvre une conversation `hors_offre` (entrant comme sortant)', async () => {
     const inbox = new PgInboxStore(pool);
     const waId = '33600100052';

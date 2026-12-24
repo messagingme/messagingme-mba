@@ -27,7 +27,7 @@ const put = (tok: string, body: unknown) => ({
   headers: { 'content-type': 'application/json', authorization: `Bearer ${tok}` },
 });
 const TOUT = { analyse: true, passage: true, injoignable: true, reponse: false, listes: false, taches: true };
-const ENTREPRISE: ReadonlySet<Fonction> = new Set<Fonction>(['analyse', 'crm', 'inbox']);
+const ENTREPRISE: ReadonlySet<Fonction> = new Set<Fonction>(['analyse', 'hubspot', 'inbox']);
 
 interface Banc {
   ecrits: Array<{ t: string; c: ChoixHubspotEcrit }>;
@@ -97,7 +97,7 @@ describe('PUT /tenants/:t/hubspot/choix (lot 1bis)', () => {
     const refus = await server.inject(put(adminTok, { ...TOUT, analyse: true }));
     expect(refus.statusCode).toBe(402);
     expect(refus.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'analyse' });
-    expect((await server.inject(put(adminTok, { ...TOUT, analyse: false, listes: true }))).json()).toMatchObject({ fonction: 'crm' });
+    expect((await server.inject(put(adminTok, { ...TOUT, analyse: false, listes: true }))).json()).toMatchObject({ fonction: 'hubspot' });
     expect(b.ecrits).toHaveLength(0);
     const eteint = await server.inject(put(adminTok, { ...TOUT, analyse: false, listes: false }));
     expect(eteint.statusCode).toBe(200);
@@ -214,7 +214,7 @@ describe('PUT .../hubspot/choix : « Envoyer des modèles depuis HubSpot » (sou
   });
 
   it('🔴 ALLUMER les modèles sans l’Inbox dans l’offre : 402 ; un booléen attendu', async () => {
-    const { server, b } = app({ fonctions: new Set<Fonction>(['analyse', 'crm']), avant: { analyse: true, reponse: true, listes: false, modeles: false } });
+    const { server, b } = app({ fonctions: new Set<Fonction>(['analyse', 'hubspot']), avant: { analyse: true, reponse: true, listes: false, modeles: false } });
     const refus = await server.inject(put(adminTok, { ...TOUT, reponse: true, modeles: true }));
     expect(refus.statusCode).toBe(402);
     expect(refus.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'inbox' });
@@ -238,7 +238,7 @@ describe('PUT .../hubspot/choix : « Workflows HubSpot : envoyer des modèles Wh
     const { server, b } = app({ fonctions: new Set<Fonction>(['analyse', 'inbox']) });
     const refus = await server.inject(put(adminTok, { ...TOUT, workflows: true }));
     expect(refus.statusCode).toBe(402);
-    expect(refus.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'crm' });
+    expect(refus.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'hubspot' });
     expect((await server.inject(put(adminTok, { ...TOUT, workflows: 'oui' }))).statusCode).toBe(400);
     expect(b.ecrits).toHaveLength(0);
     await server.close();
@@ -290,7 +290,7 @@ describe('PUT .../hubspot/choix : « Automations HubSpot : lancer un scénario q
     const { server, b } = app({ fonctions: new Set<Fonction>(['analyse', 'inbox']) });
     const refus = await server.inject(put(adminTok, { ...TOUT, automations: true }));
     expect(refus.statusCode).toBe(402);
-    expect(refus.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'crm' });
+    expect(refus.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'hubspot' });
     expect((await server.inject(put(adminTok, { ...TOUT, automations: 'oui' }))).statusCode).toBe(400);
     expect(b.ecrits).toHaveLength(0);
     await server.close();

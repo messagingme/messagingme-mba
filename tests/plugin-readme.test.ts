@@ -46,7 +46,7 @@ describe('la source', () => {
     // La section avait vieilli en silence : ni l'agent qui déclenche votre code, ni les heures d'ouverture, ni les
     // chiffres n'y étaient. Une famille d'outils ajoutée sans ligne rend désormais la CI rouge.
     const cites = new Set(CONSTRUIRE.flatMap((f) => f.capacites.flatMap((c) => c.outils ?? [])));
-    for (const f of FAMILLES_OUTILS) expect(f.outils.some((o) => cites.has(o)), f.titre).toBe(true);
+    for (const f of FAMILLES_OUTILS) expect(f.outils.some((o) => cites.has(o)), f.titre.en).toBe(true);
   });
 
   it('une ligne qui mène à un outil le cite parmi les siens', () => {

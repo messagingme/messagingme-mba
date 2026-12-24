@@ -244,6 +244,16 @@ describe('gardes de config en production', () => {
   });
 });
 
+describe('l’analyse des conversations a un prix connu', () => {
+  // Un Business la paie sur son Crédit IA : un modèle sans prix (`src/analysis/cout.ts`) serait gratuit en silence.
+  const analyse = (modele: string) => schema.safeParse({ ...prodEnv, CONVERSATION_ANALYSIS_ENABLED: 'true', LLM_API_KEY: 'k', LLM_MODEL: modele });
+  it('🔴 un modèle sans prix est refusé, celui de la production passe', () => {
+    asProd();
+    expect(errPaths(analyse('un-modele-sans-prix'))).toContain('LLM_MODEL');
+    expect(errPaths(analyse('claude-haiku-4-5'))).not.toContain('LLM_MODEL');
+  });
+});
+
 describe('budget de connexions Postgres', () => {
   it('les plafonds sont BORNÉS par défaut : sans eux, pg et pg-boss prennent 10 chacun, au-delà du pooler', () => {
     const c = schema.parse({});

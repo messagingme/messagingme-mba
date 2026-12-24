@@ -116,7 +116,7 @@ const COMME_LE_NIVEAU_1 = 'Le parcours de la campagne est celui du niveau 1, dan
  * L'audience et la campagne, les mêmes outils aux trois niveaux, dans l'ordre du parcours : les outils branchés lus, puis
  * lus d'abord quand ils ne l'ont jamais été (parité des deux CSM, lot 5 : la synchronisation, ou l'aperçu puis l'import),
  * avant de compter. ⚠️ `import_hubspot_list` n'y entre pas : l'offre d'un niveau se dérive de ses outils, et HubSpot est
- * réservé à l'Entreprise (fonction `crm`) ; nommé par le parcours, il reste appelable, et son refus dit l'offre.
+ * réservé au Business et à l'Entreprise (fonction `hubspot`) ; nommé par le parcours, il reste appelable, et son refus dit l'offre.
  */
 const OUTILS_DE_L_AUDIENCE = [
   'get_shopify_state', 'get_woocommerce_state', 'get_klaviyo_state', 'resume_shopify_store', 'sync_shopify_customer_tags',

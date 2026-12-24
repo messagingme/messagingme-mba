@@ -288,7 +288,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + '(get_shopify_state, get_woocommerce_state): we know an order only because the store sends it. Without a store, '
       + 'the orders criteria are refused: target by countries, activity or tags instead, and say so to the person. '
       + `Returns the total and up to ${MAX_CONTACTS_TROUVES} contacts per call (offset reads the next ones) with their country, and their `
-      + 'latest analysis on the Enterprise plan. At least one criterion is required: there is no "everyone" target. '
+      + 'latest analysis on the Business and Enterprise plans. At least one criterion is required: there is no "everyone" target. '
       + 'To keep a target, save its criteria under a name (create_saved_segment) and target them again with saved_segment, '
       + 'or tag its contacts to freeze who they are now (tag_contacts). A topic is not filterable: to target the '
       + 'contacts who talked about something, read their conversations (list_conversations, get_messages) and tag them.',

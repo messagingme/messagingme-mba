@@ -8,10 +8,10 @@ import { DROITS, type Offre } from '../src/offres/offres';
  * la fonction `analyse` dans la GRILLE, pas un nom d'offre écrit en dur dans le SQL. Si la grille change, la réclamation suit.
  */
 describe('les offres sans analyse', () => {
-  it('🔴 dérivées de la grille : aujourd’hui la Base, le Solo, le Pro et le Business (son analyse arrive au lot 2, payée sur son crédit)', () => {
+  it('🔴 dérivées de la grille : aujourd’hui la Base, le Solo et le Pro (le Business analyse, payé sur son crédit)', () => {
     const attendues = (Object.keys(DROITS) as Offre[]).filter((o) => !DROITS[o].fonctions.has('analyse'));
     expect([...OFFRES_SANS_ANALYSE]).toEqual(attendues);
-    expect([...OFFRES_SANS_ANALYSE]).toEqual(['base', 'solo', 'pro', 'business']);
+    expect([...OFFRES_SANS_ANALYSE]).toEqual(['base', 'solo', 'pro']);
   });
 
   it('🔴 la réclamation les lit en paramètre, sans nom d’offre en dur', () => {

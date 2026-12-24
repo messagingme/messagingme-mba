@@ -327,8 +327,8 @@ plans : [campagnes](docs/superpowers/plans/2026-10-20-campagnes-depuis-claude.md
 Spec : [docs/superpowers/specs/2026-10-16-offres-v2-design.md](docs/superpowers/specs/2026-10-16-offres-v2-design.md),
 validée par Julien ; plan : [docs/superpowers/plans/2026-10-16-offres-v2.md](docs/superpowers/plans/2026-10-16-offres-v2.md)
 (huit livraisons). La Free se pilote par l'API et le MCP (console fermée sauf le numéro, les clés
-et l'offre), le Pro gagne les sièges payants et un essai de 14 jours avec carte, l'Entreprise seule ouvre l'analyse, les
-publicités, les chaînes, le CRM et le RCS, et promet la connexion SSO. Aucun client n'est en Pro (sonde du 2026-10-16) :
+et l'offre), le Pro gagne les sièges payants et un essai de 14 jours avec carte, l'Entreprise seule ouvre les
+publicités, les chaînes, Salesforce et le RCS (HubSpot et l'analyse des conversations dès le Business, 2026-12-24), et promet la connexion SSO. Aucun client n'est en Pro (sonde du 2026-10-16) :
 aucune transition.
 
 - **Livraison 1, la grille additive** : en production (`b10ba2ff`, migration 0240). La fonction `console` existe mais ne

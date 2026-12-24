@@ -91,10 +91,10 @@ function AutomationsInner({ session }: { session: Session }) {
   const champsAnalyse = useChampsFiltrables(session.tenantId);
   const champsDevient = champsPourOperateurs(champsAnalyse, OPERATEURS_DEVIENT);
   const champsFiltresAnalyse = champsPourOperateurs(champsAnalyse, OPERATEURS_CONVERSATION_ANALYSEE);
-  // Les déclencheurs nés d'une analyse ne se créent qu'où l'analyse tourne (spec offres v2, livraison 5 ; le serveur
+  // Les déclencheurs nés d'une analyse sont à l'Entreprise seule, même si le Business analyse (`analyse_avancee` ; le serveur
   // refuse en 402) : grisés ailleurs, avec l'offre qui l'ouvre. Celui d'une automation existante reste choisi.
-  const analyseFermee = useFermeture(session.tenantId, 'analyse');
-  const offreAnalyse = analyseFermee ? offreQuiOuvre(analyseFermee, 'analyse') : null;
+  const analyseFermee = useFermeture(session.tenantId, 'analyse_avancee');
+  const offreAnalyse = analyseFermee ? offreQuiOuvre(analyseFermee, 'analyse_avancee') : null;
   const suffixeAnalyse = analyseFermee && offreAnalyse
     ? ` (${t(`offre ${nomDeLOffre(offreAnalyse, t)}`, `${nomDeLOffre(offreAnalyse, t)} plan`)})` : '';
   const analyseGrisee = (kind: AutomationTriggerKind) => analyseFermee != null && triggerKind !== kind;

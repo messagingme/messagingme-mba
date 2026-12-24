@@ -37,7 +37,7 @@ const AUTOMATION_DE_LA_SOURCE: Partial<Record<SourceVente, string>> = {
  *
  * L'OFFRE : un espace sans la fonction `statistiques` (le Free) ne lit que l'essentiel de `get_message_stats`, sur la
  * fenêtre de sa conservation (30 jours) ; le découpage entre Pro et Entreprise se fait par la fonction de l'outil
- * (décision de Julien du 2026-10-13) : `get_conversation_insights` demande l'analyse, donc l'Entreprise (spec offres v2).
+ * (décision de Julien du 2026-10-13) : `get_conversation_insights` demande `analyse_avancee`, donc l'Entreprise (spec offres v2).
  * Les chiffres de la livraison 7f-1 (lot 1 du CSM virtuel, B10) prennent la fonction que l'offre applique à leur route
  * (`fonctionDesStatistiques`, puis la console fermée en Free) : `console` pour les statistiques par modèle et les échecs
  * par code, `statistiques` pour la performance, le ROI et la joignabilité. Ils lisent le câblage de la route (`route`).
@@ -477,7 +477,7 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('get_conversation_insights'),
-    fonction: 'analyse',
+    fonction: 'analyse_avancee',
     description:
       'What the analysis understood of the period\'s conversations: the number of analyzed conversations, sentiment '
       + '(positive, neutral, negative), intents, resolved conversations, who handled them, suggested actions and the '

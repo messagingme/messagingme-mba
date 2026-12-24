@@ -1803,6 +1803,8 @@ export async function demarrerWorker(): Promise<void> {
         console.error('signal « conversation analysée » ignoré (best-effort):', messageDe(err));
       }
       try {
+        // Le Business analyse mais n'en déclenche rien : une automation restée d'une Entreprise redescendue ne part pas.
+        if (!(await offres.offreDe(stored.tenantId)).droits.fonctions.has('analyse_avancee')) return;
         // L'analyse identifie une conversation ; le moteur de scénario raisonne par wa_id.
         const ctx = await inboxStore.getConversationContext(stored.conversationId, stored.tenantId);
         if (!ctx) return;
@@ -1835,6 +1837,13 @@ export async function demarrerWorker(): Promise<void> {
         llm: llmClient,
         onAnalyzed, // push connecteur, signaux et automations (voir ci-dessus)
         model: { provider: 'anthropic', model: config.LLM_MODEL },
+        facturation: {
+          surSonCredit: async (t) => (await offres.offreDe(t)).offre !== 'entreprise',
+          acces: (t) => accesCreditIa.acces(t),
+          commissionPour: commissionDeLEspace,
+          tauxEurParDollar: config.EUR_PER_USD,
+          debiter: async (t, montant, note) => { await credits.debiter(t, montant, { note }); },
+        },
       }),
       // Les deux options vont ensemble : `groupConcurrency` seul est un no-op tant que `concurrency` vaut 1.
       { concurrency: config.ANALYZE_CONVERSATION_CONCURRENCY, groupConcurrency: 1 },

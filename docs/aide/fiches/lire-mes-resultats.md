@@ -28,7 +28,7 @@ part ; et cette fiche couvre **toute la vie de la campagne**, pas la période ch
 qu'elle puisse différer de la ligne du tableau. Les échecs sont montrés séparément.
 
 **La ligne « Coût de l'IA »** additionne tout ce que votre crédit IA a payé sur la période (les réponses des agents
-IA, leurs essais, la mise en fiches de la connaissance, la transcription des vocaux, la traduction), détaillé sous le
+IA, leurs essais, la mise en fiches de la connaissance, la transcription des vocaux, la traduction, et l'analyse des conversations en offre Business), détaillé sous le
 total, plus une estimation du MBA, le répondeur de Meta, au prix public : sa facture chez Meta fait foi.
 
 À droite, le **nuage « urgence et satisfaction »** place une conversation par point, la satisfaction en

@@ -278,6 +278,15 @@ describe('GET /champs-fiche', () => {
     expect(champs.at(-1)!.cle).toBe('ville');
   });
 
+  it('🔴 sans le ciblage par l’analyse (Business et dessous), ses champs restent décrits et ne se filtrent plus (2026-12-24)', async () => {
+    const vus: string[] = [];
+    const res = await lire({ analyseCiblable: async (t) => { vus.push(t); return false; } });
+    const analyse = res.json<{ champs: Champ[] }>().champs.filter((c) => c.provenance === 'analyse');
+    expect(analyse.length).toBeGreaterThan(5);
+    expect(analyse.filter((c) => c.operateurs.length > 0)).toEqual([]);
+    expect(vus).toEqual(['t1']);
+  });
+
   it('🔴 un champ perso qui porterait une clé réservée n’y entre pas : il se confondrait avec le champ fixe', async () => {
     const res = await lire({
       fields: {

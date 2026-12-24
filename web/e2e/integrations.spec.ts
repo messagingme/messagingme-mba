@@ -7,7 +7,7 @@ import { test, expect, type Page } from './aide/test';
  */
 const ADMIN = { token: 'e2e-token', email: 'admin@e2e.test', role: 'admin', tenantId: 't-e2e' };
 
-// Une vue d'offre minimale (forme de `accueil-bienvenue.spec.ts`) : seule l'Entreprise ouvre les connecteurs CRM.
+// Une vue d'offre minimale (forme de `accueil-bienvenue.spec.ts`) : HubSpot dès le Business, Salesforce et Dynamics à l'Entreprise.
 const SANS_CRM = ['inbox', 'scenarios', 'statistiques', 'email', 'console'];
 const LIMITES = {
   utilisateurs: 3, admins: null, contacts: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
@@ -15,14 +15,15 @@ const LIMITES = {
 };
 const GRILLE = {
   free: { fonctions: [], limites: LIMITES }, pro: { fonctions: SANS_CRM, limites: LIMITES },
-  entreprise: { fonctions: [...SANS_CRM, 'crm'], limites: LIMITES },
+  business: { fonctions: [...SANS_CRM, 'hubspot'], limites: LIMITES },
+  entreprise: { fonctions: [...SANS_CRM, 'hubspot', 'crm'], limites: LIMITES },
 };
-const VUE_OFFRE = (o: 'pro' | 'entreprise') => ({
+const VUE_OFFRE = (o: 'pro' | 'business' | 'entreprise') => ({
   offre: o, fonctions: GRILLE[o].fonctions, limites: LIMITES, grille: GRILLE, upgradeUrl: 'https://console.e2e.test/offre',
   usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 },
 });
 
-async function monter(page: Page, role = 'admin', offre?: 'pro' | 'entreprise') {
+async function monter(page: Page, role = 'admin', offre?: 'pro' | 'business' | 'entreprise') {
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), { ...ADMIN, role });
   await page.route('**/api/backend/**', async (route) => {
     const chemin = new URL(route.request().url()).pathname;
@@ -52,16 +53,27 @@ test('🔴 « Intégrations » est la première entrée de Tools, et la page por
   await expect(page.getByTestId('integration-hubspot')).toBeVisible();
 });
 
-test('🔴 en Pro, HubSpot, Salesforce et Dynamics 365 disent qu’ils sont dans l’offre Entreprise, sans carte', async ({ page }) => {
+test('🔴 en Pro, HubSpot dit l’offre Business, Salesforce et Dynamics 365 l’Entreprise, sans carte', async ({ page }) => {
   await monter(page, 'admin', 'pro');
   await page.goto('/integrations');
-  for (const cle of ['hubspot', 'salesforce', 'dynamics']) {
+  for (const [cle, fonction, offre] of [['hubspot', 'hubspot', 'Business'], ['salesforce', 'crm', 'Entreprise'], ['dynamics', 'crm', 'Entreprise']] as const) {
+    const volet = page.getByTestId(`volet-${cle}`);
+    await volet.locator('summary').click();
+    await expect(volet.getByTestId(`hors-offre-${fonction}`)).toContainText(`Inclus dans l’offre ${offre}.`);
+  }
+  await expect(page.getByTestId('integration-hubspot')).toHaveCount(0);
+  await expect(page.getByTestId('integration-contact-dynamics')).toHaveCount(0);
+});
+
+test('🔴 en Business, HubSpot a sa carte ; Salesforce et Dynamics 365 restent à l’Entreprise (2026-12-24)', async ({ page }) => {
+  await monter(page, 'admin', 'business');
+  await page.goto('/integrations#integration-hubspot');
+  await expect(page.getByTestId('integration-hubspot')).toBeVisible();
+  for (const cle of ['salesforce', 'dynamics']) {
     const volet = page.getByTestId(`volet-${cle}`);
     await volet.locator('summary').click();
     await expect(volet.getByTestId('hors-offre-crm')).toContainText('Inclus dans l’offre Entreprise.');
   }
-  await expect(page.getByTestId('integration-hubspot')).toHaveCount(0);
-  await expect(page.getByTestId('integration-contact-dynamics')).toHaveCount(0);
 });
 
 test('🔴 en Entreprise, Salesforce sans app et Dynamics 365 proposent de nous écrire, objet prérempli ; HubSpot a sa carte', async ({ page }) => {

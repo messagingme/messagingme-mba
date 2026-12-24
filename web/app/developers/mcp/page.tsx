@@ -4,10 +4,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CadreDoc } from '@/components/doc-api/CadreDoc';
 import { ApiOuMcp, Bloc, C, Encadre, EnTetePage, Etapes, Liste, Section, Sous, Tableau } from '@/components/doc-api/elements';
+import { OutilsParFormule } from '@/components/OutilsParFormule';
 import { useT } from '@/lib/i18n';
 import { OUTILS_MCP } from '@/lib/mcp-outils';
 import { FAMILLES_OUTILS } from '@/lib/partage/familles-outils';
 import { listApiKeys } from '@/lib/api';
+import { useMarque } from '@/lib/marque-contexte';
 import { BASE } from '@/lib/http';
 import { COMMANDE_DEMARRAGE, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '@/lib/demarrer';
 import type { Session } from '@/lib/session';
@@ -45,6 +47,8 @@ export default function McpPage() {
 
 function McpInner({ session }: { session: Session | null }) {
   const t = useT();
+  const { nom, sue } = useMarque();
+  const chezUneAgence = sue && nom !== null;
   const [etatCle, setEtatCle] = useState<EtatCle>(null);
   const tenantId = session?.tenantId;
 
@@ -263,6 +267,13 @@ function McpInner({ session }: { session: Session | null }) {
         </Liste>
       </Section>
 
+      {/* Nos formules, pas celles d'une agence : son client ne les choisit pas. */}
+      {!chezUneAgence && (
+        <Section id="par-formule" titre={t('Les outils, formule par formule', 'The tools, plan by plan')}>
+          <OutilsParFormule />
+        </Section>
+      )}
+
       <Section id="outils" titre={t('Ce que l’assistant peut faire', 'What the assistant can do')}>
         <p>
           {t(
@@ -271,8 +282,8 @@ function McpInner({ session }: { session: Session | null }) {
           )}
         </p>
         {FAMILLES_OUTILS.map((f) => (
-          <div key={f.titre} className="space-y-3">
-            <Sous>{t(f.titreFr, f.titre)}</Sous>
+          <div key={f.titre.en} className="space-y-3">
+            <Sous>{t(f.titre.fr, f.titre.en)}</Sous>
             {/* Les noms d'outils, en police fixe, ne se coupent pas : sur mobile, le tableau défile dans son cadre
                 plutôt que de faire déborder la page entière (vu par l'e2e de la CI, 16 px). */}
             <Tableau

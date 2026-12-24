@@ -341,11 +341,12 @@ export const metaInscriptionInerte: Pick<MetaInscriptionDep, 'wabasForToken' | '
   surApplication: async () => false,
 };
 
-export const champsInertes: Pick<FieldsRouteDeps, 'tenantCode' | 'contacts'> = {
+export const champsInertes: Pick<FieldsRouteDeps, 'tenantCode' | 'contacts' | 'analyseCiblable'> = {
   // Absent : réponse sans `tenantCode`. Une chaîne vide produit la même réponse.
   tenantCode: async () => '',
   // Absente : relevé vide.
   contacts: { fieldUsage: async () => ({ total: 0, parChamp: {} }) },
+  analyseCiblable: async () => true,
 };
 
 /** `takeControl` absente : l'état local du fil ne bougeait pas. */

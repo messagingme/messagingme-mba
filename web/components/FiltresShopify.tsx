@@ -171,7 +171,7 @@ function BoutonsSansCommande({ segments, onChange, comptes }: {
 /**
  * LA COMMANDE FACE À LA DERNIÈRE CONVERSATION (segments Shopify enrichis, lot 7b, formule Entreprise) : la dernière
  * conversation analysée de la fiche, datée de son dernier message, face à ses commandes payées. Offerte quand l'API
- * l'annonce (`analyseCommandes` : une boutique ET la fonction `analyse`) ; posée, elle reste visible pour être retirée.
+ * l'annonce (`analyseCommandes` : une boutique ET la fonction `analyse_avancee`) ; posée, elle reste visible pour être retirée.
  * Dans le volet Shopify (Julien, 2026-11-26 : elle ne marche qu'avec une boutique), à côté des boutons « sans
  * commander », de la même famille.
  */

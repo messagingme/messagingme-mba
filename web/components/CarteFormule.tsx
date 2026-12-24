@@ -5,6 +5,7 @@ import { Icone } from '@/components/Icone';
 import { useLocale, useT } from '@/lib/i18n';
 import { fmtNum } from '@/lib/format';
 import type { LigneOffre } from '@/lib/offre';
+import { nombreOutilsMcp, nombrePointsApi } from '@/lib/outils-par-formule';
 import { CARTES_OFFRE, type FormuleChoisie } from '@/lib/questions-numero';
 
 /**
@@ -19,7 +20,9 @@ import { CARTES_OFFRE, type FormuleChoisie } from '@/lib/questions-numero';
  * Les couleurs sont celles du logo : le vert et le bleu de ses chevrons pour Free et Solo, le marine de sa bulle pour Pro.
  *
  * 🔴 AUCUNE LIMITE RECOPIÉE : utilisateurs, contacts, envois, historique et widgets viennent de la grille que rend l'API
- * (`vue.grille`). Une ligne qu'elle ne porte pas ne se montre pas.
+ * (`vue.grille`). Une ligne qu'elle ne porte pas ne se montre pas. Les outils MCP et les points d'API (Julien, 2026-12-24,
+ * « pour montrer la diff entre free et solo ») viennent de la table émise depuis le serveur (`formule-des-outils.ts`), avec ce
+ * que la formule ajoute à la précédente ; y toucher ouvre le tableau des outils, formule par formule (`surOutils`).
  *
  * Au survol de la carte, ses chiffres prennent la place de la liste : les deux partagent la même cellule, donc la carte ne
  * change pas de taille et le bouton ne bouge pas. Une place réservée sous la liste laissait un grand vide au repos et poussait
@@ -61,7 +64,7 @@ function Outil({ src, nom }: { src: string; nom: string }) {
   );
 }
 
-export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille, sansCarte, nomTransition }: {
+export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille, sansCarte, nomTransition, surOutils }: {
   carte: Carte;
   /** Ses chiffres, dans la grille de l'API ; absente (une API d'avant cette formule), la carte n'en montre aucun. */
   ligne: LigneOffre | undefined;
@@ -74,6 +77,8 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
   sansCarte: boolean;
   /** La carte choisie glisse vers l'étape 1 : le nom de transition qu'elles partagent (`ChoixOffre`). */
   nomTransition?: string;
+  /** Ouvre le tableau des outils, formule par formule. */
+  surOutils: () => void;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -99,7 +104,8 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
     business: t('Tout Pro, et en plus :', 'Everything in Pro, plus:'),
     entreprise: t('Tout Business, et en plus :', 'Everything in Business, plus:'),
   };
-  const laConsole = <strong key="console" className="font-semibold text-ink-900">{t('La console complète, sans IDE ni code', 'The full console, no IDE and no code')}</strong>;
+  // Jamais « sans IDE ni code » (Julien, 2026-12-24) : on lirait que Claude Code s'arrête à la formule Free, alors qu'il reste dans toutes.
+  const laConsole = <strong key="console" className="font-semibold text-ink-900">{t('Toute la console Messaging Me', 'The full Messaging Me console')}</strong>;
   const apports: Record<FormuleChoisie, ReadonlyArray<ReactNode | null>> = {
     free: [
       t('Ou votre IDE (Cursor, VS Code…)', 'Or your IDE (Cursor, VS Code…)'),
@@ -107,6 +113,9 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
     ],
     solo: [
       laConsole,
+      <button key="outils" type="button" onClick={surOutils} tabIndex={ouvert ? -1 : 0} data-testid="formule-outils-avantage" className="text-left underline decoration-dotted underline-offset-4">
+        {t(`Claude Code : ${n(nombreOutilsMcp('solo'))} outils contre ${n(nombreOutilsMcp('free'))}`, `Claude Code: ${n(nombreOutilsMcp('solo'))} tools instead of ${n(nombreOutilsMcp('free'))}`)}
+      </button>,
       t('L’Inbox, pour répondre à vos clients', 'The Inbox, to reply to your customers'),
       t('Des scénarios qui répondent à votre place', 'Scenarios that reply for you'),
       t('Des agents IA, créés en discutant', 'AI agents, built by chatting'),
@@ -136,7 +145,13 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
     ],
   };
 
-  const chiffres: Array<{ cle: string; libelle: string; valeur: string }> = l ? [
+  // La carte d'avant, à laquelle cette formule se compare ; Free n'en a pas.
+  const precedente: Partial<Record<FormuleChoisie, FormuleChoisie>> = { solo: 'free', pro: soloEnVente ? 'solo' : 'free', business: 'pro', entreprise: 'business' };
+  const avant = precedente[offre];
+  const outils = (compte: (f: FormuleChoisie) => number): { valeur: string; plus: number; tableau: true } =>
+    ({ valeur: n(compte(offre)), plus: avant ? compte(offre) - compte(avant) : 0, tableau: true });
+
+  const chiffres: Array<{ cle: string; libelle: string; valeur: string; plus?: number; tableau?: true }> = l ? [
     { cle: 'contacts', libelle: t('Contacts', 'Contacts'), valeur: nombre(l.contacts) },
     { cle: 'utilisateurs', libelle: t('Utilisateurs', 'Users'), valeur: nombre(l.utilisateurs) },
     { cle: 'modeles', libelle: t('Modèles par mois', 'Templates a month'), valeur: nombre(l.envoisModelesMois) },
@@ -147,6 +162,8 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
       // Pendant l'essai du Pro, le numéro se paie (`PRIX_NUMERO_FOURNI.pro`).
       ? (offre === 'pro' && pastille ? t('Inclus après l’essai', 'Included after the trial') : t('Inclus', 'Included'))
       : t('3,50 € par mois', '€3.50 a month') },
+    { cle: 'mcp', libelle: t('Outils MCP', 'MCP tools'), ...outils(nombreOutilsMcp) },
+    { cle: 'api', libelle: t('Points d’API', 'API endpoints'), ...outils(nombrePointsApi) },
   ] : [];
 
   /** Ce que la pastille dit en tête : la durée de Free, l'essai de Solo et de Pro, l'accompagnement des deux dernières. */
@@ -201,14 +218,21 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
             <div
               data-testid={`formule-detail-${offre}`}
               aria-hidden={!ouvert}
-              className={`col-start-1 row-start-1 transition-opacity duration-200 motion-reduce:transition-none ${ouvert ? '' : 'opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:opacity-100'}`}
+              className={`col-start-1 row-start-1 transition-opacity duration-200 motion-reduce:transition-none ${ouvert ? '' : 'pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:opacity-100'}`}
             >
               <p className="pr-20 text-sm font-semibold text-ink-900">{t(`${nom} en chiffres`, `${nom} in numbers`)}</p>
               <dl className="mt-1.5 divide-y divide-ink-900/10 text-sm">
                 {chiffres.map((c) => (
-                  <div key={c.cle} className="flex items-baseline justify-between gap-3 py-[3px]">
-                    <dt className="text-ink-700">{c.libelle}</dt>
-                    <dd className="text-right font-semibold text-ink-900">{c.valeur}</dd>
+                  <div key={c.cle} className="relative flex items-baseline justify-between gap-3 py-[3px] [@media(hover:hover)_and_(pointer:fine)]:py-px">
+                    <dt className="text-ink-700">
+                      {/* Toute la ligne s'appuie (`after:inset-0`). Fermé, le détail ne se voit qu'à la souris : hors du parcours au clavier. */}
+                      {c.tableau
+                        ? <button type="button" onClick={surOutils} tabIndex={ouvert ? 0 : -1} data-testid={`formule-outils-${c.cle}-${offre}`} className="text-left underline decoration-dotted underline-offset-4 after:absolute after:inset-0">{c.libelle}</button>
+                        : c.libelle}
+                    </dt>
+                    <dd className="text-right font-semibold text-ink-900">
+                      {c.plus ? <span className={`mr-1.5 text-xs font-bold ${teinte.coche}`}>+{n(c.plus)}</span> : null}{c.valeur}
+                    </dd>
                   </div>
                 ))}
               </dl>

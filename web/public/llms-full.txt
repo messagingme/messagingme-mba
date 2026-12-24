@@ -4431,7 +4431,7 @@ Chaque adresse choisit ses types. Les accusés de livraison sont décochés par 
 | `message.failed` | Un de vos messages n’a pas pu être livré. (décoché par défaut) | contact, channel, message_id, origin, send_id, reason, meta_code |
 | `link.clicked` | Le contact a cliqué un lien suivi. | contact, link, template, destination |
 | `contact.opted_out` | Le contact s’est désabonné (STOP, fiche, action en masse, API). | contact, channel, source |
-| `conversation.analyzed` | L’analyse d’une conversation est prête (offre Entreprise). | contact, conversation_id, intent, sentiment, satisfaction, urgency, resolved, topic, action_suggestion, handled_by, exchanges_count, summary |
+| `conversation.analyzed` | L’analyse d’une conversation est prête (offres Business et Entreprise). | contact, conversation_id, intent, sentiment, satisfaction, urgency, resolved, topic, action_suggestion, handled_by, exchanges_count, summary |
 | `contact.risk_changed` | Le risque de désengagement d’un contact a changé de niveau (calcul de nuit). | contact, level, previous_level, score, reasons |
 | `template.status_changed` | Meta a tranché sur un de vos modèles (approuvé, refusé, en pause, désactivé). Aucune donnée de contact. | template, status, reason |
 | `agent.action` | Un agent IA a déclenché une de vos actions en pleine conversation (une fois par jour, par contact et par action) : les champs recueillis sont dans fields. (décoché par défaut) | contact, conversation_id, agent, action, fields, channel |
@@ -5637,6 +5637,48 @@ Pour un client qui ne sait pas faire OAuth, ou un script.
 - **Les outils de mise en service manquent dans Claude Code.** Un serveur ajouté à la main avec une clé masque celui du plugin : retirez-le (`claude mcp remove mba`, ou le nom que vous lui avez donné).
 - **Le plugin ne se met pas à jour tout seul.** Dans Claude Code : /plugin, onglet Marketplaces, messagingme, « Update marketplace ».
 
+<a id="par-formule"></a>
+
+## Les outils, formule par formule
+
+Un outil MCP est un geste que Claude Code, Codex ou ChatGPT fait pour vous. Un point d’API fait la même chose depuis votre code.
+
+|  | Free | Solo | Pro | Business | Entreprise |
+| --- | --- | --- | --- | --- | --- |
+| Outils MCP | 147 | 251 | 251 | 311 | 346 |
+| Mise en service et offre | 27 | 27 | 27 | 31 | 31 |
+| Numéro WhatsApp | 12 | 12 | 12 | 12 | 12 |
+| Agent IA | 23 | 42 | 42 | 42 | 42 |
+| Connaissance de l’agent IA | 7 | 7 | 7 | 7 | 7 |
+| Meta Business Agent | 0 | 0 | 0 | 41 | 41 |
+| Conversations | 6 | 14 | 14 | 14 | 16 |
+| Modèles | 8 | 8 | 8 | 8 | 8 |
+| Contacts et campagnes | 30 | 65 | 65 | 65 | 65 |
+| Bulle WhatsApp | 4 | 4 | 4 | 4 | 4 |
+| Boutique Shopify | 13 | 13 | 13 | 13 | 13 |
+| Klaviyo | 0 | 4 | 4 | 4 | 4 |
+| HubSpot | 0 | 0 | 0 | 15 | 15 |
+| Chaîne WhatsApp | 0 | 0 | 0 | 0 | 9 |
+| Publicités | 0 | 0 | 0 | 0 | 12 |
+| RCS | 0 | 0 | 0 | 0 | 7 |
+| Boutique WooCommerce | 7 | 7 | 7 | 7 | 7 |
+| Calendly | 0 | 1 | 1 | 1 | 1 |
+| Google Sheets | 0 | 1 | 1 | 1 | 1 |
+| Webhooks | 8 | 15 | 15 | 15 | 15 |
+| E-mail | 0 | 8 | 8 | 8 | 8 |
+| Formulaires WhatsApp | 0 | 8 | 8 | 8 | 8 |
+| Automations | 0 | 4 | 4 | 4 | 4 |
+| Statistiques | 2 | 11 | 11 | 11 | 16 |
+| Points d’API | 34 | 38 | 38 | 38 | 40 |
+| Contacts | 8 | 8 | 8 | 8 | 8 |
+| Messages | 2 | 2 | 2 | 2 | 3 |
+| Conversations | 5 | 5 | 5 | 5 | 5 |
+| Envois | 4 | 4 | 4 | 4 | 4 |
+| Modèles | 3 | 3 | 3 | 3 | 3 |
+| Scénarios | 0 | 4 | 4 | 4 | 4 |
+| Webhooks sortants | 10 | 10 | 10 | 10 | 10 |
+| Catalogues | 2 | 2 | 2 | 2 | 3 |
+
 <a id="outils"></a>
 
 ## Ce que l’assistant peut faire
@@ -5755,7 +5797,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | import_site | mcp:write connexion OAuth requise | Importer les pages d’un site en connaissance ; une page relue remplace ses fiches. |
 | import_document_text | mcp:write connexion OAuth requise | Importer le texte d’un document sous son nom, rangé comme un document déposé. |
 
-### Agent de Meta
+### Meta Business Agent
 
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
@@ -6083,7 +6125,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | update_automation | mcp:write connexion OAuth requise | Modifier une automation ; l’allumer, ou changer une automation allumée, se fait au clic d’un admin. |
 | delete_automation | mcp:write connexion OAuth requise | Supprimer une automation ; son scénario reste. |
 
-### Chiffres
+### Statistiques
 
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |

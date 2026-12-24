@@ -3,6 +3,7 @@ import { PLAFOND_DESTINATAIRES_DEFAUT } from './campaign/plafond';
 import { PLAFOND_API_DEFAUT } from './auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from './api/quotas';
 import { DELAI_PARCOURS_TIENT_LE_FIL_MS } from './inbox/parcours-tient-le-fil';
+import { prixConnu } from './analysis/cout';
 
 /** Une liste d'espaces, leurs identifiants séparés par des virgules. Vide : aucun. 🔴 Illisible : refusée au chargement. */
 const listeDEspaces = (nom: string) => z.string().default('').refine(
@@ -1024,6 +1025,9 @@ export const schema = z.object({
       }
       if (c.LLM_MODEL === '') {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['LLM_MODEL'], message: 'LLM_MODEL requis quand CONVERSATION_ANALYSIS_ENABLED=true (ex. claude-haiku-4-5)' });
+      } else if (!prixConnu(c.LLM_MODEL)) {
+        // Sans prix, l'analyse d'un Business serait gratuite en silence.
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['LLM_MODEL'], message: `LLM_MODEL=${c.LLM_MODEL} : son prix manque à src/analysis/cout.ts, l'y ajouter d'abord` });
       }
     }
     /**

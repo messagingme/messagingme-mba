@@ -347,7 +347,7 @@ describe('saved_segment dans la cible commune', () => {
       const p = outil('find_contacts').executer(pro.deps, T, { saved_segment: 'Mécontents' }, null);
       await refuse(p, 'plan_required', /« Mécontents »/);
       // Le refus garde l'adresse de l'offre à proposer.
-      await expect(p).rejects.toMatchObject({ precisions: { action: corpsRefusFonction('analyse').upgradeUrl } });
+      await expect(p).rejects.toMatchObject({ precisions: { action: corpsRefusFonction('analyse_avancee').upgradeUrl } });
       expect(pro.lus).toEqual([]);
     });
 

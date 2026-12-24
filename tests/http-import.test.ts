@@ -242,12 +242,14 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
     await app.close();
   });
 
-  it('🔴 GET des segments : sans la fonction analyse (le Pro), la commande face à la dernière analyse n’est pas annoncée', async () => {
-    const app = inject(new FakeContacts(), new FakeFields(), undefined, undefined, undefined, undefined, DROITS.pro.fonctions);
-    const res = await app.inject({ method: 'GET', url: '/tenants/t1/contacts/segments', headers: { authorization: `Bearer ${token}` } });
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).not.toHaveProperty('analyseCommandes');
-    expect(res.json()).toMatchObject({ segmentsShopify: true });
+  it('🔴 GET des segments : sans l’analyse avancée (le Pro, le Business), la commande face à la dernière analyse n’est pas annoncée', async () => {
+    for (const offre of ['pro', 'business'] as const) {
+      const app = inject(new FakeContacts(), new FakeFields(), undefined, undefined, undefined, undefined, DROITS[offre].fonctions);
+      const res = await app.inject({ method: 'GET', url: '/tenants/t1/contacts/segments', headers: { authorization: `Bearer ${token}` } });
+      expect(res.statusCode, offre).toBe(200);
+      expect(res.json(), offre).not.toHaveProperty('analyseCommandes');
+      expect(res.json(), offre).toMatchObject({ segmentsShopify: true });
+    }
   });
 
   it('🔴 WooCommerce (lot 3) : ses critères de commande, mais ni collections, ni étiquettes, ni segments Shopify', async () => {

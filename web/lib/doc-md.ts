@@ -11,7 +11,8 @@ import type { Bilingue } from './api-exemples';
  *
  * Ce module est PUR : il reçoit le HTML statique d'une page (React côté serveur) et rend du Markdown. Le convertisseur
  * ne connaît que les balises de nos composants de doc : une balise inconnue le fait ÉCHOUER au lieu d'être perdue en
- * silence. `data-md="ignorer"` retire un sous-arbre (boutons Copier, doublons pour mobile), `data-md="legende"` est la
+ * silence. `data-md="ignorer"` retire un sous-arbre (boutons Copier, doublons pour mobile), `data-md="garder"` garde le texte
+ * d'un bouton (la ligne d'un tableau qui se déplie), `data-md="legende"` est la
  * légende d'un bloc de code, `data-encadre` un encadré.
  *
  * ⚠️ AUCUN IMPORT DE VALEUR : lu par la suite de la console ET par la suite racine.
@@ -25,7 +26,7 @@ interface Element { tag: string; attrs: Record<string, string>; enfants: Noeud[]
 
 const VIDES = new Set(['br', 'hr', 'img', 'input', 'meta', 'link', 'wbr']);
 const BLOCS = new Set(['section', 'div', 'header', 'nav', 'aside', 'main', 'article', 'details', 'summary', 'footer']);
-const INLINES = new Set(['span', 'code', 'a', 'strong', 'b', 'em', 'i', 'br', 'small', 'abbr', 'kbd']);
+const INLINES = new Set(['span', 'code', 'a', 'strong', 'b', 'em', 'i', 'br', 'small', 'abbr', 'kbd', 'button']);
 const IGNORES = new Set(['button', 'svg', 'script', 'style']);
 
 const ENTITES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -70,7 +71,7 @@ export function cheminMd(href: string, langue: Langue): string {
 interface Contexte { langue: Langue; pagesDoc: ReadonlySet<string> }
 
 function ignore(el: Element): boolean {
-  return IGNORES.has(el.tag) || el.attrs['data-md'] === 'ignorer' || /(^|\s)sr-only(\s|$)/.test(el.attrs.class ?? '') || el.attrs['aria-hidden'] === 'true';
+  return (IGNORES.has(el.tag) && el.attrs['data-md'] !== 'garder') || el.attrs['data-md'] === 'ignorer' || /(^|\s)sr-only(\s|$)/.test(el.attrs.class ?? '') || el.attrs['aria-hidden'] === 'true';
 }
 
 function lien(href: string, ctx: Contexte): string {
@@ -117,7 +118,7 @@ function noeudsEnLigne(noeuds: Noeud[], ctx: Contexte): string[] {
       case 'strong': case 'b': return `**${enLigne(n.enfants, ctx).trim()}**`;
       case 'em': case 'i': return `_${enLigne(n.enfants, ctx).trim()}_`;
       case 'br': return '  \n';
-      case 'span': case 'small': case 'abbr': case 'kbd': {
+      case 'span': case 'small': case 'abbr': case 'kbd': case 'button': {
         // La légende d'un bloc de code, en italique ; un `span` affiché en bloc (la phrase sous un lien) se détache.
         if (n.attrs['data-md'] === 'legende') return `_${nettoyer(texteBrut(n))}_`;
         const texte = enLigne(n.enfants, ctx);

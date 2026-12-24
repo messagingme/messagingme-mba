@@ -40,7 +40,7 @@ export interface HubspotEventRouteDeps {
   secret: string;
   /** La ligne « Automations HubSpot » de l'espace (`lireChoixHubspot(t).automations`, migration 0270). */
   automationsBranchees(tenantId: string): Promise<boolean>;
-  /** Les fonctions de l'offre de l'espace : `crm` relie HubSpot (la garde des actions de workflow, `gardesEspace`). */
+  /** Les fonctions de l'offre de l'espace : `hubspot` relie HubSpot (la garde des actions de workflow, `gardesEspace`). */
   fonctions(tenantId: string): Promise<ReadonlySet<Fonction>>;
   /**
    * Les lignes d'étape ALLUMÉES de l'espace (rayon `hubspot`) qui correspondent : l'étape, et le pipeline quand les deux
@@ -98,7 +98,7 @@ export function registerHubspotEvents(app: FastifyInstance, deps: HubspotEventRo
     }
 
     // Lot 6b : l'offre qui relie HubSpot, comme pour les actions de workflow (`gardesEspace`). Un 200, le connecteur ne rejoue pas.
-    if (!(await deps.fonctions(tenantId)).has('crm')) return reply.code(200).send({ ok: true, triggered: false, reason: 'hors offre' });
+    if (!(await deps.fonctions(tenantId)).has('hubspot')) return reply.code(200).send({ ok: true, triggered: false, reason: 'hors offre' });
 
     // Numéro normalisé avec la même fonction que l'import CSV et l'import de liste : un contact doit être
     // reconnu à l'identique quel que soit le chemin par lequel son numéro arrive.

@@ -43,6 +43,14 @@ test.describe('Developers : le serveur MCP', () => {
     await expect(page.getByTestId('mcp-copier')).toBeVisible();
   });
 
+  test('🔴 le tableau des outils par formule est public, à l’adresse où mènent les tarifs de la vitrine', async ({ page }) => {
+    await page.route('**/api/backend/**', (route) => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
+    await page.goto('/developers/mcp#par-formule');
+    const tableau = page.getByTestId('outils-par-formule');
+    await expect(tableau).toBeInViewport();
+    await expect(tableau.getByTestId('outils-total-mcp').getByRole('cell').last()).toHaveText(String(OUTILS_MCP.length));
+  });
+
   test('🔴 sans session, la doc MCP est PUBLIQUE : elle s’affiche au lieu de renvoyer au login', async ({ page }) => {
     // Aucune session : l'intégrateur arrive de la vitrine, sans compte. La vérification des clés ne tourne
     // pas (il n'y a pas d'espace), donc aucun avertissement, et aucun appel ne doit être nécessaire.

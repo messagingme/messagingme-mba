@@ -1,5 +1,6 @@
 import { FetchTransport, withRetry, parseRetryAfter, type HttpTransport, HTTP_TIMEOUT_MODELE_MS } from '../meta/http';
 import { LlmApiError } from '../llm/errors';
+import { coutDollars } from './cout';
 
 /** Prompt structuré (system + user) attendu par un LLM de chat. */
 export interface LlmPrompt {
@@ -7,9 +8,15 @@ export interface LlmPrompt {
   user: string;
 }
 
-/** Contrat minimal d'un client LLM : une complétion texte. Une seule implémentation existe (Anthropic). */
+/** Une complétion : le texte, et ce que l'appel a coûté en dollars (`null` si l'usage est illisible). */
+export interface LlmReponse {
+  texte: string;
+  coutDollars: number | null;
+}
+
+/** Contrat minimal d'un client LLM. Une seule implémentation existe (Anthropic). */
 export interface LlmClient {
-  complete(prompt: LlmPrompt): Promise<string>;
+  complete(prompt: LlmPrompt): Promise<LlmReponse>;
 }
 
 /**
@@ -28,7 +35,7 @@ export class AnthropicClient implements LlmClient {
     private readonly transport: HttpTransport = new FetchTransport(HTTP_TIMEOUT_MODELE_MS),
   ) {}
 
-  async complete(prompt: LlmPrompt): Promise<string> {
+  async complete(prompt: LlmPrompt): Promise<LlmReponse> {
     return withRetry(async () => {
       const res = await this.transport.post(
         AnthropicClient.URL,
@@ -45,13 +52,13 @@ export class AnthropicClient implements LlmClient {
         const msg = (res.json as { error?: { message?: string } } | null)?.error?.message ?? `HTTP ${res.status}`;
         throw new LlmApiError(res.status, msg, retryable, parseRetryAfter(res.headers));
       }
-      const body = res.json as { content?: Array<{ type?: string; text?: string }>; stop_reason?: string } | null;
+      const body = res.json as { content?: Array<{ type?: string; text?: string }>; stop_reason?: string; usage?: { input_tokens?: unknown; output_tokens?: unknown } } | null;
       if (body?.stop_reason === 'refusal') {
         // Refus des classifieurs de sûreté (HTTP 200) : contenu non exploitable, terminal.
         throw new LlmApiError(200, 'refus du modèle (safety)', false);
       }
-      const text = body?.content?.find((b) => b.type === 'text')?.text ?? '';
-      return text;
+      const texte = body?.content?.find((b) => b.type === 'text')?.text ?? '';
+      return { texte, coutDollars: coutDollars(this.model, body?.usage) };
     });
   }
 }

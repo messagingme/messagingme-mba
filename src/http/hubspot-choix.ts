@@ -67,13 +67,13 @@ export const corpsChoixHubspot = z.object({
 /** Ce que l'offre doit ouvrir pour ALLUMER une fonction. Éteindre, ou laisser allumé ce qui l'était, n'est jamais refusé. */
 const FONCTION_REQUISE: ReadonlyArray<['analyse' | 'listes' | 'reponse' | 'modeles' | 'workflows' | 'automations', Fonction]> = [
   ['analyse', 'analyse'],
-  ['listes', 'crm'],
+  ['listes', 'hubspot'],
   ['reponse', 'inbox'],
   ['modeles', 'inbox'],
   // Les workflows envoient par l'offre qui relie HubSpot (décision 8 du cadrage) ; la route d'envoi relit l'offre à chaque fois.
-  ['workflows', 'crm'],
+  ['workflows', 'hubspot'],
   // Les automations « deal » : la même offre qui relie HubSpot (décision 5).
-  ['automations', 'crm'],
+  ['automations', 'hubspot'],
 ];
 
 /** Le corps du choix tel que la route le lit ; l'outil `set_hubspot_features` le remplit de l'état en vigueur. */

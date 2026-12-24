@@ -2,10 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { CarteFormule, TEINTES } from '@/components/CarteFormule';
 import { Icone } from '@/components/Icone';
+import { Modale } from '@/components/Modale';
+import { Squelette } from '@/components/Squelette';
 import { useT } from '@/lib/i18n';
 import { abandonnerEssai, demarrerEssai, payerPro } from '@/lib/api/offre';
 import { ApiError, erreurDeChargement } from '@/lib/http';
@@ -37,6 +40,8 @@ import { CARTES_OFFRE, QUESTION_OFFRE, type FormuleChoisie } from '@/lib/questio
 export const NOM_TRANSITION = 'etape-formule';
 /** Le temps où les autres cartes s'effacent et la choisie glisse, avant de devenir l'étape 1. */
 const SORTIE_MS = 450;
+/** Le tableau porte les phrases de tous les outils : chargé quand on l'ouvre, il ne pèse pas sur le premier écran. */
+const OutilsParFormule = dynamic(() => import('@/components/OutilsParFormule').then((m) => m.OutilsParFormule), { loading: () => <Squelette /> });
 
 export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
   tenantId: string; vue: VueOffre; surFree: () => void;
@@ -50,6 +55,7 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
   /** La formule choisie (Free, ou un essai ouvert), le temps de son effet : les autres cartes s'effacent, la sienne glisse (`decalage`, en px). */
   const [partie, setPartie] = useState<{ offre: FormuleChoisie; decalage: number } | null>(null);
   const rail = useRef<HTMLDivElement>(null);
+  const [outilsOuverts, setOutilsOuverts] = useState(false);
   /** Le carrousel a défilé vers Business et Entreprise : le bouton ramène alors aux premières. */
   const [defile, setDefile] = useState(false);
   const essai = vue.essai?.possible === true;
@@ -203,12 +209,18 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
                 pastille={pastille}
                 sansCarte={sansCarte && (c.offre === 'pro' || c.offre === 'solo')}
                 nomTransition={choisie ? NOM_TRANSITION : undefined}
+                surOutils={() => setOutilsOuverts(true)}
               />
               <div className={`mt-3 transition-opacity duration-300 ${choisie ? 'opacity-0' : ''}`}>{geste(c.offre)}</div>
             </div>
           );
         })}
       </div>
+      {outilsOuverts && (
+        <Modale titre={t('Les outils, formule par formule', 'The tools, plan by plan')} taille="large" testId="fenetre-outils" onClose={() => setOutilsOuverts(false)}>
+          <OutilsParFormule />
+        </Modale>
+      )}
       {erreur && <p className="mt-3 rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{erreur}</p>}
     </section>
   );

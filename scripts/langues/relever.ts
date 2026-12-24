@@ -17,7 +17,7 @@ export interface Texte { fr: string; fichiers: string[] }
 const HORS = [
   /^app\/ops\//, /^app\/developers\//, /^components\/Ops[A-Z]/, /^components\/proposition\//, /^components\/(Doc|doc)/, /^e2e\//, /\.test\.tsx?$/, /\.d\.ts$/,
   /^lib\/(api-champs|api-doc-|api-exemples|doc-|erreurs-gestes|erreurs-meta|evenements-dictionnaire|exemples-code|locale|mcp-outils|ops-|registre-vitrine|signaux-dictionnaire)/,
-  /^lib\/partage\/(familles-outils|langues)/,
+  /^lib\/partage\/langues/,
 ];
 /**
  * Les fichiers du SERVEUR dont l'écran affiche les textes tels quels, dans leurs deux langues : l'état du numéro (page

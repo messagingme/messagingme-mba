@@ -39,7 +39,7 @@ function monter(o: {
       },
     },
     automationsBranchees: async () => o.branchees ?? true,
-    fonctions: async () => new Set<Fonction>(o.fonctions ?? ['crm', 'scenarios']),
+    fonctions: async () => new Set<Fonction>(o.fonctions ?? ['hubspot', 'scenarios']),
     timeZone: async () => 'Europe/Paris',
     servir: o.servir ?? (async (t, e) => { servis.push({ t, e }); return 'envoye'; }),
     toleranceMinutes: 60,

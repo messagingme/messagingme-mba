@@ -65,7 +65,7 @@ export const CLES_SEGMENT = {
   /**
    * Segments Shopify enrichis, lot 7b (Entreprise) : la dernière commande payée au regard de la DERNIÈRE conversation
    * analysée, datée de son dernier message (`analyse_fenetre_fin`, jamais `analyse_le`), l'une des
-   * `RAPPORTS_ANALYSE_COMMANDE`. Il demande une boutique et la fonction `analyse`.
+   * `RAPPORTS_ANALYSE_COMMANDE`. Il demande une boutique et la fonction `analyse_avancee`.
    */
   commandeVsAnalyse: 'segment_commande_vs_analyse',
 } as const;
@@ -222,8 +222,8 @@ export interface SuiviSegmentsVue {
    */
   segmentsKlaviyo?: boolean;
   /**
-   * L'API sait cibler la dernière commande face à la dernière analyse (lot 7b), ET l'espace a la fonction `analyse` et
-   * une boutique. 🔴 Absent d'une API plus ancienne (elle refuserait la clé) ou d'un espace sans l'analyse (le critère y
+   * L'API sait cibler la dernière commande face à la dernière analyse (lot 7b), ET l'espace a la fonction
+   * `analyse_avancee` et une boutique. 🔴 Absent d'une API plus ancienne (elle refuserait la clé) ou d'un espace sans l'analyse (le critère y
    * lirait des analyses d'une ancienne offre) : la console ne le propose pas.
    */
   analyseCommandes?: boolean;

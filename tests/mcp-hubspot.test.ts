@@ -85,7 +85,7 @@ function monter(o: Options = {}) {
   const numeros = new FauxNumeros();
   if (!o.sansNumero) numeros.n.set('pn-1', { tenant: T, relie: o.valideLe === null ? false : true, pause: null });
   numeros.n.set('pn-autre', { tenant: AUTRE, relie: true, pause: null });
-  const fonctions = new Set<Fonction>(o.fonctions ?? ['console', 'inbox', 'crm', 'analyse']);
+  const fonctions = new Set<Fonction>(o.fonctions ?? ['console', 'inbox', 'hubspot', 'analyse']);
 
   const hubspot: DepsHubspotMcp = {
     connecteur: o.sansConnecteur ? null : {

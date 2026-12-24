@@ -30,7 +30,7 @@ import { etapeHubspot, fermeeParLOffre, phraseDeLOffre, choixParDefaut, choixAct
  * « Automations HubSpot » (lot 3a du 2026-11-02, décision 5) : éteinte par défaut, allumée par la migration 0270 pour un
  * espace qui a déjà une automation « deal » ; l'étape de choix la propose telle que les réglages la disent.
  * La raison d'une ligne fermée se lit dans la grille du serveur (`phraseInclusDans`) : la réponse vient avec Pro,
- * l'analyse et les listes avec Entreprise.
+ * l'analyse et les listes avec Business.
  *
  * ⚠️ ADMIN SEULEMENT : cette carte ne vit que dans la page des administrateurs, et la route est gardée par `g.admin`.
  */

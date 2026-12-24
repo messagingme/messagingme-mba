@@ -12,7 +12,7 @@ import { DROITS, type Offre } from '../offres/offres';
 
 /**
  * Les offres qui n'ouvrent pas l'analyse des conversations, lues dans la grille (J9 de la relecture de C) : la réclamation
- * les passe en paramètre plutôt qu'un nom d'offre écrit en dur. Aujourd'hui, la Base seule.
+ * les passe en paramètre plutôt qu'un nom d'offre écrit en dur. Aujourd'hui, la Free, le Solo et le Pro.
  */
 export const OFFRES_SANS_ANALYSE: readonly Offre[] = (Object.keys(DROITS) as Offre[]).filter((o) => !DROITS[o].fonctions.has('analyse'));
 
@@ -50,7 +50,7 @@ export class PgConversationAnalysisStore {
    * Réclame en lot les conversations inactives encore `pending` -> `queued`. Les fils de test sont exclus : ni analyse
    * LLM, ni poussée vers HubSpot.
    *
-   * 🔴 L'ANALYSE EST ÉTEINTE HORS DE SON OFFRE (lot 6, livraison C ; la Base et le Pro depuis la spec offres v2) : la
+   * 🔴 L'ANALYSE EST ÉTEINTE HORS DE SON OFFRE (lot 6, livraison C ; ouverte au Business et à l'Entreprise) : la
    * conversation d'un tel espace passe en `hors_offre` au lieu de `queued`, l'offre lue en SQL (`offre_de_l_espace`, une
    * fois par conversation), et n'est pas rendue. Un nouveau message la remet en `pending` (`PgInboxStore`) ; passer dans
    * l'offre qui l'ouvre n'analyse donc jamais le passé en rafale.
@@ -211,6 +211,15 @@ export class PgConversationAnalysisStore {
   /** Marque l'échec d'analyse (sortie LLM structurellement invalide : on ne rejoue pas en boucle). */
   async markFailed(conversationId: string): Promise<void> {
     await this.pool.query(`update conversations set analysis_status = 'failed' where id = $1`, [conversationId]);
+  }
+
+  /**
+   * Le Crédit IA de l'espace est épuisé : écartée comme hors de l'offre, le prochain message la remet en `pending`. Un message arrivé
+   * PENDANT le job n'y suffit pas (la réception ne remet en attente qu'une conversation sortie de `queued`) : il attend le suivant.
+   * Ne pas le rattraper ici comme `markDone` : sans crédit, la conversation tournerait en boucle.
+   */
+  async markSansCredit(conversationId: string): Promise<void> {
+    await this.pool.query(`update conversations set analysis_status = 'hors_offre' where id = $1 and analysis_status = 'queued'`, [conversationId]);
   }
 
   /**

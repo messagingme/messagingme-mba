@@ -26,9 +26,11 @@ const ATTENDU: Record<string, string> = {
   rcsMessages: 'rcs', rcsChannel: 'rcs',
   // La médiathèque sert le bloc « message rapide » des scénarios autant que le RCS : le Pro y dépose (spec médias, § 2.3).
   rcsMedia: 'scenarios',
-  integrationBatch: 'crm', salesforce: 'crm', hubspotImport: 'crm', hubspotInstall: 'crm', hubspotPipelines: 'crm', hubspotChamps: 'crm',
+  integrationBatch: 'crm', salesforce: 'crm',
+  // HubSpot (spec Business, lot 2) : le Business aussi ; Salesforce et Batch restent à l'Entreprise.
+  hubspotImport: 'hubspot', hubspotInstall: 'hubspot', hubspotPipelines: 'hubspot', hubspotChamps: 'hubspot',
   // Automation > HubSpot (menu « Scénario », lot 6b) : les lignes d'étape, de rendez-vous et de workflow.
-  hubspotLignes: 'crm',
+  hubspotLignes: 'hubspot',
   inbox: 'inbox', stats: 'partagé', flows: 'scenarios (écritures)', workflows: 'scenarios (écritures)',
   mbaPublication: 'agent_meta', mbaOutils: 'agent_meta', mba: 'agent_meta',
   // L'assistant du MBA suit l'agent de Meta (Business), celui de l'agent IA suit les assistants (Pro, 2026-11-20).
@@ -133,6 +135,21 @@ describe('les fonctions gardées par l’offre', () => {
     const medias = await appeler(gardes().find((m) => m.nom === 'rcsMedia')!, source('pro'));
     expect(medias.length).toBeGreaterThan(0);
     for (const r of medias) expect(r.statut, `${r.methode} ${r.chemin}`).not.toBe(402);
+  });
+
+  it('🔴 spec Business, lot 2 : un Business relie HubSpot en entier ; Salesforce et Batch restent à l’Entreprise', async () => {
+    for (const nom of ['hubspotInstall', 'hubspotImport', 'hubspotChamps', 'hubspotPipelines', 'hubspotLignes']) {
+      const routes = await appeler(gardes().find((m) => m.nom === nom)!, source('business'));
+      expect(routes.length, nom).toBeGreaterThan(0);
+      for (const r of routes) expect(r.statut, `${r.methode} ${r.chemin}`).not.toBe(402);
+      // Et pas une offre plus bas : le Pro et le Solo ont la console, pas HubSpot.
+      for (const offre of ['pro', 'solo'] as const) {
+        for (const r of await appeler(gardes().find((m) => m.nom === nom)!, source(offre))) expect(r.statut, `${offre} ${r.methode} ${r.chemin}`).toBe(402);
+      }
+    }
+    for (const nom of ['salesforce', 'integrationBatch']) {
+      for (const r of await appeler(gardes().find((m) => m.nom === nom)!, source('business'))) expect(r.statut, `${r.methode} ${r.chemin}`).toBe(402);
+    }
   });
 
   it('🔴 un espace Entreprise passe tout', async () => {

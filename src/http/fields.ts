@@ -27,6 +27,8 @@ export interface FieldsRouteDeps {
   };
   /** L'espace reçoit-il des visiteurs de son site (son chat est ouvert) ? Absent = non, la console n'en parle nulle part. */
   visiteursDuSite?(tenantId: string): boolean;
+  /** L'offre ouvre-t-elle le ciblage par l'analyse (`analyse_avancee`, l'Entreprise) ? Le Business a l'analyse, pas ce ciblage. */
+  analyseCiblable(tenantId: string): Promise<boolean>;
 }
 
 /** L'issue d'une création de champ : le champ, ou un refus avec son statut et sa phrase. */
@@ -145,8 +147,11 @@ export function registerFields(app: FastifyInstance, deps: FieldsRouteDeps, gard
    */
   app.get('/tenants/:tenantId/champs-fiche', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const champs = champsDeLaFiche(await deps.fields.list(tenant)).map((c) => ({
-      cle: c.cle, libelle: c.libelle, provenance: c.provenance, type: c.type, operateurs: operateursDuChamp(c),
+    const [persos, ciblable] = await Promise.all([deps.fields.list(tenant), deps.analyseCiblable(tenant)]);
+    const champs = champsDeLaFiche(persos).map((c) => ({
+      cle: c.cle, libelle: c.libelle, provenance: c.provenance, type: c.type,
+      // Fermé par l'offre, un champ d'analyse reste décrit et ne se filtre plus : la console ne le propose alors nulle part.
+      operateurs: c.provenance === 'analyse' && !ciblable ? [] : operateursDuChamp(c),
     }));
     return reply.code(200).send({ champs, ...(deps.visiteursDuSite?.(tenant) ? { visiteurs: true } : {}) });
   });

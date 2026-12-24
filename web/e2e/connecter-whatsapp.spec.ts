@@ -159,8 +159,11 @@ test('🔴 « Utilisez-vous l’application WhatsApp Business ? » : l’iPhone 
   const [r, i] = [await question.getByTestId('question-application-oui').boundingBox(), await iphone.boundingBox()];
   expect(r !== null && i !== null && i.x > r.x + r.width).toBe(true);
   await page.setViewportSize({ width: 375, height: 812 });
-  const [r2, i2] = [await question.getByTestId('question-application-oui').boundingBox(), await iphone.boundingBox()];
-  expect(r2 !== null && i2 !== null && i2.y > r2.y).toBe(true);
+  // D'un seul regard, et répété : mesurés l'un après l'autre, un défilement ou une mise en page en cours les décalait (instable en CI).
+  await expect.poll(() => question.evaluate((q) => {
+    const y = (id: string): number => q.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().y;
+    return y('iphone-whatsapp-business') - y('question-application-oui');
+  })).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
 

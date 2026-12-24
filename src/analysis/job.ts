@@ -1,4 +1,8 @@
-import { analyzeConversation, InvalidLlmOutputError, type AnalysisContext } from './analyzer';
+import type { AccesCreditIa } from '../agent/acces-credit';
+import { prixClientMicroEur } from '../agent/devise';
+import { NOTE_ANALYSE } from '../agent/natures-credit';
+import { journaliser } from '../lib/journal';
+import { analyzeConversation, InvalidLlmOutputError, type AnalyseEtCout, type AnalysisContext } from './analyzer';
 import type { LlmClient } from './llm-client';
 import type { OnConversationAnalyzed } from './events';
 import type { ConversationAnalysis } from './schema';
@@ -11,6 +15,23 @@ export interface AnalyzeStore {
   save(conversationId: string, tenantId: string, a: ConversationAnalysis, model: { provider: string; model: string }, windowEnd: string | null): Promise<CopieFiche | null>;
   markDone(conversationId: string): Promise<void>;
   markFailed(conversationId: string): Promise<void>;
+  /** Pas de crédit pour la payer : écartée, reprise au prochain message (l'état `hors_offre`). */
+  markSansCredit(conversationId: string): Promise<void>;
+}
+
+/**
+ * 🔴 QUI PAIE L'ANALYSE (décision de Julien, spec Business, lot 2) : le Business sur son Crédit IA, au prix client ; sans
+ * crédit, la conversation n'est pas analysée. L'Entreprise n'est ni gardée ni débitée : elle reste à nos frais. Requise :
+ * un câblage qui l'oublierait analyserait gratuitement, sans un mot.
+ */
+export interface FacturationAnalyse {
+  /** L'espace paie-t-il ses analyses ? Faux pour une Entreprise. */
+  surSonCredit(tenantId: string): Promise<boolean>;
+  /** L'accès au Crédit IA (`PgAccesCreditIaStore.acces`), celui de son agence pour un marchand. */
+  acces(tenantId: string): Promise<AccesCreditIa>;
+  commissionPour(tenantId: string): Promise<number>;
+  tauxEurParDollar: number;
+  debiter(tenantId: string, montantMicroEur: number, note: string): Promise<void>;
 }
 
 export interface AnalyzeJobDeps {
@@ -18,6 +39,21 @@ export interface AnalyzeJobDeps {
   llm: LlmClient;
   onAnalyzed: OnConversationAnalyzed;
   model: { provider: string; model: string };
+  facturation: FacturationAnalyse;
+}
+
+/**
+ * Le débit, APRÈS l'écriture de l'analyse : une analyse perdue reste à nos frais, et un débit qui échoue se journalise sans
+ * faire rejouer (donc repayer) l'appel. Un coût illisible ne débite rien.
+ */
+async function facturer(f: FacturationAnalyse, tenantId: string, conversationId: string, coutDollars: number | null): Promise<void> {
+  try {
+    if (coutDollars === null) throw new Error('coût de l’analyse illisible');
+    const montant = prixClientMicroEur(coutDollars, f.tauxEurParDollar, await f.commissionPour(tenantId));
+    if (montant > 0) await f.debiter(tenantId, montant, NOTE_ANALYSE);
+  } catch (err) {
+    journaliser('error', 'analyse_debit_impossible', { err, tenantId, conversationId, coutDollars });
+  }
 }
 
 /**
@@ -40,9 +76,15 @@ export async function analyzeConversationJob(data: unknown, deps: AnalyzeJobDeps
     return;
   }
 
-  let analysis: ConversationAnalysis;
+  const surSonCredit = await deps.facturation.surSonCredit(tenantId);
+  if (surSonCredit && (await deps.facturation.acces(tenantId)) !== 'ok') {
+    await deps.store.markSansCredit(conversationId);
+    return;
+  }
+
+  let resultat: AnalyseEtCout;
   try {
-    analysis = await analyzeConversation(ctx, { llm: deps.llm });
+    resultat = await analyzeConversation(ctx, { llm: deps.llm });
   } catch (err) {
     if (err instanceof InvalidLlmOutputError) {
       await deps.store.markFailed(conversationId);
@@ -54,6 +96,7 @@ export async function analyzeConversationJob(data: unknown, deps: AnalyzeJobDeps
   // La copie rendue par `save` part avec l'événement, UN seul point d'appel, direct : un rejeu recopie la même
   // analyse (l'ancienne copie vaut la nouvelle), donc ne fait naître aucun « devient » ; un crash entre les deux
   // lignes perd une transition sans jamais la doubler.
-  const copieFiche = await deps.store.save(conversationId, tenantId, analysis, deps.model, ctx.windowEnd ?? null);
-  await deps.onAnalyzed({ ...analysis, conversationId, tenantId, copieFiche });
+  const copieFiche = await deps.store.save(conversationId, tenantId, resultat.analyse, deps.model, ctx.windowEnd ?? null);
+  if (surSonCredit) await facturer(deps.facturation, tenantId, conversationId, resultat.coutDollars);
+  await deps.onAnalyzed({ ...resultat.analyse, conversationId, tenantId, copieFiche });
 }

@@ -512,6 +512,8 @@ function AccueilInner({ session }: { session: Session }) {
 
   // Ouvre le lien d'install/re-consentement HubSpot : le MÊME geste que la carte de Tools > Intégrations.
   const { ouvrir: openHubspotInstall, enCours: installPending } = useInstallationHubspot(session.tenantId, isAdmin);
+  // Hors de l'offre (Free, Solo, Pro), la route refuse : l'offre qui l'ouvre prend la place du bouton (spec Business, lot 2).
+  const fermeHubspot = useFermeture(session.tenantId, 'hubspot');
 
   /**
    * La connexion d'un numéro et le canal RCS, créés UNE fois ici et partagés par leur carte ET par
@@ -1027,7 +1029,8 @@ function AccueilInner({ session }: { session: Session }) {
                       {t('Quoi faire dans HubSpot après la connexion ? (tuto)', 'What to do in HubSpot after connecting? (guide)')}
                     </a>
                   </div>
-                  {isAdmin && (
+                  {isAdmin && fermeHubspot && <HorsOffre fonction="hubspot" vue={fermeHubspot} className="shrink-0" />}
+                  {isAdmin && fermeHubspot === null && (
                     <Bouton
                       type="button"
                       onClick={() => void openHubspotInstall()}

@@ -42,7 +42,7 @@ function app(over: Partial<HubspotEventRouteDeps> & { lignes?: LigneHubspot[] } 
   const deps: HubspotEventRouteDeps = {
     secret: SECRET,
     automationsBranchees: async () => true,
-    fonctions: async () => new Set<Fonction>(['crm', 'scenarios']),
+    fonctions: async () => new Set<Fonction>(['hubspot', 'scenarios']),
     etapesAllumees: async (t, pipelineId, stageId) => { questions.push(`${t}/${pipelineId}/${stageId}`); return lignes; },
     estBloque: async () => false,
     resoudreFiche: async (tenantId, e164) => { fiches.push({ tenantId, e164 }); journal.push('fiche'); return { ok: true, contactId: 'c1', cree: true }; },

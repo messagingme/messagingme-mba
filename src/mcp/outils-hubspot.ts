@@ -102,13 +102,13 @@ const FONCTIONS = [
   ['workflows', 'workflows'], ['automations', 'automations'], ['stop', 'stop'], ['lists', 'listes'],
 ] as const;
 
-const DESCRIPTION_FONCTIONS = 'analysis (each conversation\'s contact record and analysis pushed to HubSpot; Enterprise plan), handover '
+const DESCRIPTION_FONCTIONS = 'analysis (each conversation\'s contact record and analysis pushed to HubSpot; Business and Enterprise plans), handover '
   + '(a HubSpot task as soon as a customer asks for a human), unreachable (the contact flagged when WhatsApp cannot reach '
   + 'them), reply (people of the HubSpot portal answer customers from the contact card; Pro plan and above), templates '
   + '(from the card, templates when the 24-hour window is closed, billed by Meta; only with reply), workflows (the '
-  + 'HubSpot workflow action that sends a template or starts a scenario; Enterprise), automations (the deal-stage and '
-  + 'meeting automations of the workspace; Enterprise), stop (a WhatsApp STOP ticks the WhatsApp unsubscribed box of '
-  + 'the HubSpot record, a resubscription unticks it) and lists (HubSpot lists as a campaign audience; Enterprise)';
+  + 'HubSpot workflow action that sends a template or starts a scenario; Business and Enterprise), automations (the deal-stage and '
+  + 'meeting automations of the workspace; Business and Enterprise), stop (a WhatsApp STOP ticks the WhatsApp unsubscribed box of '
+  + 'the HubSpot record, a resubscription unticks it) and lists (HubSpot lists as a campaign audience; Business and Enterprise)';
 
 export const OUTILS_HUBSPOT: OutilMcp[] = [
   {
@@ -164,7 +164,7 @@ export const OUTILS_HUBSPOT: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('connect_hubspot'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Gives the link that connects the merchant\'s HubSpot portal to the workspace, or makes it authorize again (missing '
       + 'scopes, inbox_scopes_missing in get_hubspot_state). An administrator of the HubSpot portal opens it logged in to '
@@ -214,15 +214,15 @@ export const OUTILS_HUBSPOT: OutilMcp[] = [
     entree: {
       type: 'object',
       properties: {
-        analysis: { type: 'boolean', description: 'Push each conversation\'s contact record and analysis to HubSpot (Enterprise).' },
+        analysis: { type: 'boolean', description: 'Push each conversation\'s contact record and analysis to HubSpot (Business and Enterprise).' },
         handover: { type: 'boolean', description: 'A HubSpot task as soon as a customer asks for a human.' },
         unreachable: { type: 'boolean', description: 'Flag the contact in HubSpot when WhatsApp cannot reach them.' },
         reply: { type: 'boolean', description: 'People of the portal answer customers from the HubSpot card (Pro and above).' },
         templates: { type: 'boolean', description: 'From the card, templates when the window is closed (billed by Meta); only with reply.' },
-        workflows: { type: 'boolean', description: 'The HubSpot workflow action that sends a template or starts a scenario (Enterprise).' },
-        automations: { type: 'boolean', description: 'The deal-stage and meeting automations of the workspace (Enterprise).' },
+        workflows: { type: 'boolean', description: 'The HubSpot workflow action that sends a template or starts a scenario (Business and Enterprise).' },
+        automations: { type: 'boolean', description: 'The deal-stage and meeting automations of the workspace (Business and Enterprise).' },
         stop: { type: 'boolean', description: 'A WhatsApp STOP ticks the unsubscribed box of the HubSpot record.' },
-        lists: { type: 'boolean', description: 'HubSpot lists as a campaign audience (Enterprise).' },
+        lists: { type: 'boolean', description: 'HubSpot lists as a campaign audience (Business and Enterprise).' },
         create_tasks: { type: 'boolean', description: 'A setting of the WHOLE portal, which also changes it for the other workspaces linked to it: true creates HubSpot tasks, false only writes properties. Sent only when given.' },
       },
       additionalProperties: false,
@@ -446,7 +446,7 @@ function sourceDe(brut: unknown, i: number): SourcePremierMessage {
 export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
   {
     ...ficheOutilMcp('list_hubspot_lines'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Reads the HubSpot automations of the workspace, as Scenario > Automation > HubSpot shows them: connected (the number '
       + 'syncs with a linked portal), automations_off and workflows_off (the automations and workflows switches of '
@@ -465,7 +465,7 @@ export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('get_hubspot_deal_stages'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'The deal pipelines of the linked HubSpot portal and their stages (id, label, closed), to choose the stage of a '
       + 'deal_stage automation (create_hubspot_line). connected false: no portal is linked (connect_hubspot).',
@@ -488,7 +488,7 @@ export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('create_hubspot_line'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Creates a HubSpot automation, OFF, as Scenario > Automation > HubSpot does: its scenario is created and published at '
       + 'once, with its first template still to set (set_hubspot_line). family deal_stage: a deal reaching a stage '
@@ -537,7 +537,7 @@ export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('set_hubspot_line'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Sets the first message of a HubSpot automation and/or turns it on or off, as Scenario > Automation > HubSpot and its '
       + 'scenario builder do. template and language: an APPROVED template (create_template, then get_template_status); a '
@@ -616,7 +616,7 @@ export const OUTILS_HUBSPOT_LIGNES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('delete_hubspot_line'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Deletes a HubSpot automation, as Scenario > Automation > HubSpot does: the line is gone and its journeys stop; its '
       + 'scenario stays, out of every list. To pause it instead, set_hubspot_line with active false.',
@@ -711,7 +711,7 @@ function rechercheDe(args: Record<string, unknown>): string | undefined {
 export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
   {
     ...ficheOutilMcp('get_hubspot_fields'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Reads the HubSpot fields imported into the workspace, as Tools > Integrations > HubSpot shows them: chosen (the '
       + 'properties of the contact (object contact) and of the deal (deal), and the computed fields (computed), that the '
@@ -747,7 +747,7 @@ export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('set_hubspot_fields'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Sets the HubSpot fields imported into the workspace, as Tools > Integrations > HubSpot does: fields is the WHOLE list '
       + '(get_hubspot_fields gives the current one: add to it or remove from it, then send it all), '
@@ -797,11 +797,11 @@ export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('list_hubspot_lists'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'The HubSpot lists of the linked portal (id, name, size, processing_type), to import one as contacts '
       + '(import_hubspot_list); query filters them by name. available false says why they cannot be read: lists_off (the '
-      + 'lists feature is off: set_hubspot_features with lists true, Enterprise plan), paused (the HubSpot sync of a '
+      + 'lists feature is off: set_hubspot_features with lists true, Business and Enterprise plans), paused (the HubSpot sync of a '
       + 'number is paused: set_hubspot_sync with active true resumes it, for each paused number) or not_linked (no portal is linked: connect_hubspot). reconsent_required: '
       + 'the portal must allow the reading of its lists (connect_hubspot with grant lists gives the link, reconsent_url '
       + 'too).',
@@ -827,7 +827,7 @@ export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('import_hubspot_list'),
-    fonction: 'crm',
+    fonction: 'hubspot',
     description:
       'Imports the contacts of a HubSpot list into the workspace, as the console does: each contact of the list with a '
       + 'phone gets a record (a number already in the workspace is updated), tagged "HubSpot: <list name>" and opted in, '
@@ -891,7 +891,7 @@ export const OUTILS_HUBSPOT_DONNEES: OutilMcp[] = [
         if (corps.error === 'reconsent_required') {
           throw new RefusOutil('Le portail doit autoriser la lecture de ses listes : connect_hubspot avec grant lists donne le lien, qu’un administrateur du portail approuve.', 'conflict', { cause: 'reconsent_required', ...(corps.reconsentUrl ? { action: corps.reconsentUrl } : {}) });
         }
-        if (r.statut === 409) throw new RefusOutil('Les listes HubSpot sont éteintes dans cet espace : set_hubspot_features avec lists true les allume (offre Entreprise).', 'conflict', { cause: 'lists_off' });
+        if (r.statut === 409) throw new RefusOutil('Les listes HubSpot sont éteintes dans cet espace : set_hubspot_features avec lists true les allume (offres Business et Entreprise).', 'conflict', { cause: 'lists_off' });
         throw new RefusOutil(corps.error, 'invalid_args');
       }
       const v = r.valeur;

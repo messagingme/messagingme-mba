@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 9234df
+traduit_de: f5a5fd
 ---
 # Choose my plan
 
@@ -73,11 +73,11 @@ pack and no credit line: for these, move to Pro.
 **What Pro, Business and Enterprise add.** Pro opens the console: the Inbox, scenarios, statistics, email and the
 assistant that builds your AI agent, with more contacts. It includes three users, all administrators: beyond that, each extra user is paid for, and its price is
 shown when you invite the member, before anything is billed. The Plan page removes one, without a refund, once the
-extra member is deactivated. Business adds the Meta Business Agent, the help assistant, the
-customisable widgets with no limit on their number, and team roles (administrator, manager, agent), with five users,
+extra member is deactivated. Business adds HubSpot, the analysis of each conversation (paid from your AI credit), the
+Meta Business Agent, the help assistant, the customisable widgets with no limit on their number, and team roles (administrator, manager, agent), with five users,
 onboarding and priority support;
-an extra user is requested through Support. Ads, channels, RCS, Salesforce and Batch, and the full Performance Lab
-require Enterprise.
+an extra user is requested through Support. Ads, channels, RCS, Salesforce, Dynamics and Batch, analysis in automations, targeting and statistics, and the full
+Performance Lab require Enterprise.
 
 **What the contact limit counts.** Whatever your plan, all your contacts count, including those who write to you
 first. When your workspace is full, creating or importing a contact is refused, and a new customer who writes to you

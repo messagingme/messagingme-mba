@@ -407,7 +407,7 @@ export const CATALOGUE_MCP = {
   set_hubspot_inbox: { scope: 'mcp:write', exigePersonne: true },
   set_hubspot_sync: { scope: 'mcp:write', exigePersonne: true },
   disconnect_hubspot: { scope: 'mcp:write', exigePersonne: true },
-  // Les automations HubSpot (livraison 7.9) : l'écran Automation > HubSpot, l'Entreprise seule, au nom d'une personne.
+  // Les automations HubSpot (livraison 7.9) : l'écran Automation > HubSpot, dès le Business, au nom d'une personne.
   list_hubspot_lines: { scope: 'mcp:read', exigePersonne: true },
   get_hubspot_deal_stages: { scope: 'mcp:read', exigePersonne: true },
   create_hubspot_line: { scope: 'mcp:write', exigePersonne: true },

@@ -99,7 +99,7 @@ function Integrations({ tenantId }: { tenantId: string }) {
             pas. L'Accueil renvoie ici (`#integration-hubspot`) quand il est éteint. */}
         <VoletIntegration cle="hubspot" logo="/logos/hubspot.svg" nom="HubSpot"
           resume={t('Fiches, conversations, modèles et workflows reliés à votre CRM.', 'Records, conversations, templates and workflows linked to your CRM.')}>
-          <ConnecteurSurDemande tenantId={tenantId} nom="HubSpot">
+          <ConnecteurSurDemande tenantId={tenantId} nom="HubSpot" fonction="hubspot">
             <ReglageHubspot tenantId={tenantId} />
           </ConnecteurSurDemande>
         </VoletIntegration>
@@ -107,11 +107,11 @@ function Integrations({ tenantId }: { tenantId: string }) {
             ligne « Inclus dans l'offre Entreprise » (`ConnecteurSurDemande`). */}
         <VoletIntegration cle="salesforce" logo="/logos/salesforce.svg" nom="Salesforce"
           resume={t('Les conversations WhatsApp dans votre org Salesforce.', 'WhatsApp conversations in your Salesforce org.')}>
-          <ReglageSalesforce tenantId={tenantId} siAbsente={<ConnecteurSurDemande tenantId={tenantId} nom="Salesforce" sujet="salesforce" />} />
+          <ReglageSalesforce tenantId={tenantId} siAbsente={<ConnecteurSurDemande tenantId={tenantId} nom="Salesforce" fonction="crm" sujet="salesforce" />} />
         </VoletIntegration>
         <VoletIntegration cle="dynamics" logo="/logos/dynamics-365.svg" nom="Dynamics 365"
           resume={t('Les conversations WhatsApp dans Microsoft Dynamics 365.', 'WhatsApp conversations in Microsoft Dynamics 365.')}>
-          <ConnecteurSurDemande tenantId={tenantId} nom="Dynamics 365" sujet="dynamics" />
+          <ConnecteurSurDemande tenantId={tenantId} nom="Dynamics 365" fonction="crm" sujet="dynamics" />
         </VoletIntegration>
         {/* Les outils d'automatisation sans code (2026-11-20) : ce volet oriente vers les écrans existants, sens par sens. */}
         <VoletIntegration cle="automatisation" logo={['/logos/make.svg', '/logos/n8n.svg', '/logos/zapier.svg']} nom="Make, n8n, Zapier"

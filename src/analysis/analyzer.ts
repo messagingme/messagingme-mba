@@ -21,21 +21,31 @@ export interface AnalysisContext {
   windowEnd?: string | null;
 }
 
+/** L'analyse, et ce que ses appels ont coûté en dollars, rejeu compris (`null` si l'un d'eux est illisible). */
+export interface AnalyseEtCout {
+  analyse: ConversationAnalysis;
+  coutDollars: number | null;
+}
+
 /**
  * Analyse une conversation (IO injectée) : transcript et prompt, appel au LLM, validation, un rejeu avec rappel sur
  * JSON invalide, puis fusion avec les faits déterministes (handled_by, exchanges_count). Lève InvalidLlmOutputError
  * (terminal) après deux sorties invalides.
  */
-export async function analyzeConversation(ctx: AnalysisContext, deps: { llm: LlmClient }): Promise<ConversationAnalysis> {
+export async function analyzeConversation(ctx: AnalysisContext, deps: { llm: LlmClient }): Promise<AnalyseEtCout> {
   const transcript = buildTranscript(ctx.messages);
   const prompt = buildPrompt(transcript);
 
-  let out = parseLlmOutput(await deps.llm.complete(prompt));
+  let reponse = await deps.llm.complete(prompt);
+  let coutDollars = reponse.coutDollars;
+  let out = parseLlmOutput(reponse.texte);
   if (!out) {
     const corrective = { system: prompt.system, user: `${prompt.user}\n\nRAPPEL : réponds UNIQUEMENT par l'objet JSON valide demandé, rien d'autre.` };
-    out = parseLlmOutput(await deps.llm.complete(corrective));
+    reponse = await deps.llm.complete(corrective);
+    coutDollars = coutDollars === null || reponse.coutDollars === null ? null : coutDollars + reponse.coutDollars;
+    out = parseLlmOutput(reponse.texte);
   }
   if (!out) throw new InvalidLlmOutputError();
 
-  return { ...out, handled_by: deduceHandledBy(ctx.signals), exchanges_count: countExchanges(ctx.messages) };
+  return { analyse: { ...out, handled_by: deduceHandledBy(ctx.signals), exchanges_count: countExchanges(ctx.messages) }, coutDollars };
 }

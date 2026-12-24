@@ -368,9 +368,9 @@ describe('get_revenue_stats (plan 2026-10-30, lot 2)', () => {
 
 describe('le catalogue', () => {
   it('🔴 les trois outils du Pro sont réservés à leur fonction de l’offre, en lecture, sans personne requise', () => {
-    // Spec offres v2 : ce que l'analyse a compris suit la fonction `analyse` (l'Entreprise seule, à la livraison 5), pas
+    // Spec offres v2 : ce que l'analyse a compris suit la fonction `analyse_avancee` (l'Entreprise seule), pas
     // les statistiques, sinon un Pro sans analyse recevrait des chiffres vides.
-    const attendue: Record<string, string> = { get_campaign_stats: 'statistiques', get_conversation_insights: 'analyse', get_ai_stats: 'statistiques' };
+    const attendue: Record<string, string> = { get_campaign_stats: 'statistiques', get_conversation_insights: 'analyse_avancee', get_ai_stats: 'statistiques' };
     for (const nom of Object.keys(attendue)) {
       const o = OUTILS_CHIFFRES.find((x) => x.nom === nom)!;
       expect(o.fonction, nom).toBe(attendue[nom]);

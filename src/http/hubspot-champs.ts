@@ -124,7 +124,7 @@ export async function poserListeChampsHubspot(
   }
 }
 
-/** `GET /tenants/:tenantId/hubspot/champs` et `PUT` (admin, offre `crm` posée au montage), sur les deux fonctions ci-dessus. */
+/** `GET /tenants/:tenantId/hubspot/champs` et `PUT` (admin, offre `hubspot` posée au montage), sur les deux fonctions ci-dessus. */
 export function registerHubspotChamps(app: FastifyInstance, deps: HubspotChampsRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
 

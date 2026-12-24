@@ -350,8 +350,8 @@ ils le règlent, comme Developers. Aucune adresse n'a changé.
   (`/parametres#integration-shopify`, dans des e-mails déjà partis ou un favori) ouvre la même carte dans Intégrations.
   **Depuis le 2026-11-20** (demande de Julien), un **volet replié par outil** : Shopify, Batch, HubSpot, Salesforce et
   **Dynamics 365**, chacun avec son logo, son nom et ce qu'il fait ; sa carte de réglage se déplie dedans. Une ancre
-  (`#integration-hubspot`…) ouvre son volet. **HubSpot, Salesforce et Dynamics 365 sont réservés à l'offre Entreprise** :
-  en Free, Pro et Business, leur volet dit « Inclus dans l'offre Entreprise » ; en Entreprise, HubSpot a sa carte, et
+  (`#integration-hubspot`…) ouvre son volet. **HubSpot est au Business et à l'Entreprise, Salesforce et Dynamics 365 à
+  l'Entreprise** : ailleurs, leur volet dit « Inclus dans l'offre … », avec l'offre qui l'ouvre. HubSpot a sa carte ;
   Salesforce (tant que son app n'est pas sur l'instance) comme Dynamics 365 un bouton « Nous contacter », qui ouvre le
   Support avec l'objet prérempli. Un dernier volet, **Make, n8n, Zapier**, n'ajoute aucune mécanique : il oriente, sens par
   sens, vers ce qui existe. Recevoir : un webhook entrant (Tools > Webhooks) ou notre API avec une clé. Envoyer : tous les
@@ -608,7 +608,10 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   l'accueil. Son premier écran souhaite la bienvenue (la mascotte, une main qui salue), propose la langue sous le titre,
   puis pose **la formule** (2026-11-10, refait le 2026-12-23) : une couleur par carte, les prix sur une même ligne, ce que
   chaque formule ajoute à la précédente, et ses chiffres au survol ou sous « Le détail » (au doigt) ; Free montre d'où elle se pilote (Claude Code, Codex, un
-  IDE, par notre MCP ou une clé API). Free continue, « Essayer Pro 14 jours » ouvre l'essai gratuit sans carte ni page de Stripe (2026-12-17) : la
+  IDE, par notre MCP ou une clé API). Deux de ces chiffres disent le nombre d'outils MCP et de points d'API, avec ce que la
+  formule en ajoute (2026-12-24) ; y toucher ouvre, sans quitter le tunnel, **le tableau des outils par formule** : une ligne
+  par famille, qui se déplie sur ses outils rangés par la première formule qui les ouvre. Le même tableau est public, dans
+  la doc MCP (`/developers/mcp#par-formule`), où mènent les chiffres de la page Tarifs. Free continue, « Essayer Pro 14 jours » ouvre l'essai gratuit sans carte ni page de Stripe (2026-12-17) : la
   carte choisie devient l'étape 1, « Formule Pro, essai gratuit jusqu'au 31 décembre », et le numéro suit ; sans essai
   à prendre, « Passer en Pro » ouvre la page de Stripe, mensuelle, puis ramène au numéro. Business et Entreprise mènent
   au formulaire de contact, leur sujet prérempli. Le
@@ -3555,7 +3558,7 @@ scénario, comment importer des contacts.
   espace sans portail relié.
   Valider allume aussi la synchronisation du numéro principal : avant, une installation ne branchait rien. Ensuite,
   chaque choix se change d'un interrupteur. Ce que l'offre n'ouvre pas dit l'offre qui l'ouvre (« Inclus dans
-  l'offre Pro » pour la réponse, « Inclus dans l'offre Entreprise » pour l'analyse et les listes) et ne s'allume pas
+  l'offre Pro » pour la réponse, « Inclus dans l'offre Business » pour l'analyse et les listes) et ne s'allume pas
   (il s'éteint toujours). Si « Créer des tâches » n'a pas pu être appliqué chez HubSpot, la carte
   le dit ; si son état n'a pas pu être lu, la ligne est grisée. Les espaces qui synchronisaient déjà un numéro avant
   ce jour gardent exactement ce qu'ils avaient, sans étape de choix. La carte
@@ -6543,9 +6546,10 @@ du 2026-10-27.
   le widget personnalisable (couleur, position, libellé, avatar ; ailleurs la bulle garde l'apparence standard, le
   réglage enregistré restant en base) et les rôles de l'équipe, avec cinq utilisateurs, dix euros de crédit IA offerts et
   un support prioritaire. Un écran fermé en Pro propose la fiche d'aide qui fait la même chose pas à pas quand il en
-  existe une (l'aide). **L'Entreprise** ajoute l'analyse des conversations, les publicités Click-to-WhatsApp, les chaînes
-  WhatsApp (le Pro resserré, spec offres v2, livraison 5), le RCS, les connecteurs CRM (Batch, HubSpot, Salesforce) et
-  le Performance Lab complet, avec une équipe à sa mesure. Un espace descendu de l'Entreprise au Pro garde ses publicités et ses chaînes,
+  existe une (l'aide). Depuis le 2026-12-24, le Business a aussi **HubSpot** (l'app en entier) et **l'analyse de chaque
+  conversation**, payée sur son Crédit IA. **L'Entreprise** ajoute l'analyse dans les automations, le ciblage et les
+  statistiques, les publicités Click-to-WhatsApp, les chaînes WhatsApp (le Pro resserré, spec offres v2, livraison 5), le
+  RCS, Salesforce, Dynamics et Batch, et le Performance Lab complet, avec une équipe à sa mesure. Un espace descendu de l'Entreprise au Pro garde ses publicités et ses chaînes,
   mais leurs automations se taisent, comme en Free. Côté statistiques : l'accueil, les coûts de chaque campagne et le
   journal des erreurs restent ouverts à tous ; le Quantitatif est au Pro ; la Synthèse, l'analyse des
   conversations et « Mes tableaux » sont à l'Entreprise.
@@ -6747,10 +6751,11 @@ du 2026-10-27.
   - la **commission sur le crédit IA** : 100 % en Free (10 € de crédit y paient 5 € de consommation des modèles,
     décision de Julien du 2026-10-22), 20 % en Pro, 10 % en Entreprise (ou celle négociée au devis),
     au tarif affiché comme au montant décompté ;
-  - l'**analyse des conversations** ne tourne qu'en Entreprise : ailleurs, la fiche d'un contact dit « analyse
-    disponible en Entreprise ». Y passer n'analyse pas le passé : une conversation est analysée au premier nouveau
+  - l'**analyse des conversations** tourne en Business et en Entreprise : ailleurs, la fiche d'un contact dit « analyse
+    disponible en Business ». En Business, chaque analyse se paie sur le **Crédit IA** (la carte des coûts la montre à part) ;
+    sans crédit, la conversation n'est pas analysée, et elle le sera au premier message reçu après la recharge. Y passer n'analyse pas le passé : une conversation est analysée au premier nouveau
     message, et la fiche le dit (« analysée au prochain message »). Les déclencheurs d'automation nés d'une analyse
-    (conversation analysée, une analyse qui change) ne se créent qu'en Entreprise : ailleurs, ils sont
+    (conversation analysée, une analyse qui change), le ciblage par analyse et la Synthèse restent à l'Entreprise : ces déclencheurs sont ailleurs
     grisés avec l'offre qui les ouvre, et le serveur les refuse ; une automation qui en a déjà un reste modifiable ;
   - la **conservation** : celle de la grille en Free, en Pro et en Business, une durée plus courte ne s'appliquant que 30
     jours après l'entrée dans l'offre par le haut (voir les conversations, plus haut) ; en Entreprise, celle de `/ops` ;
@@ -7787,12 +7792,12 @@ la synchro en pause et la reprend, et déconnecte, comme Tools > Intégrations >
   et de rendez-vous continuent. La reprise rattrape les analyses manquées.
 - **La déconnexion** : l'espace est délié du portail, comme la « Déconnexion complète » de l'Accueil ; se reconnecter
   redemande l'accord dans HubSpot.
-- **Les automations HubSpot** (Entreprise) : Claude les liste, en crée (une étape de vente, un rendez-vous, ou un scénario
+- **Les automations HubSpot** (Business et Entreprise) : Claude les liste, en crée (une étape de vente, un rendez-vous, ou un scénario
   qu'un workflow HubSpot lance), pose leur premier message, les allume, les éteint et les supprime, comme l'écran
   Automation > HubSpot. Le premier message est un modèle approuvé, Service ou Marketing, chaque
   variable prise sur la fiche (les propriétés HubSpot importées, le nom, le téléphone, un texte fixe ou la date) ; la suite
   du scénario reste celle du builder, et un modèle qui déplacerait ses branches est refusé.
-- **Les champs importés** (Entreprise) : Claude lit les champs HubSpot que les workflows écrivent sur les fiches (avec
+- **Les champs importés** (Business et Entreprise) : Claude lit les champs HubSpot que les workflows écrivent sur les fiches (avec
   le nom du champ de la fiche, que ses modèles et ses automations utilisent), cherche parmi les propriétés du portail, et
   pose la liste entière, comme Tools > Intégrations > HubSpot. Chaque champ choisi devient un champ de l'espace ; un champ
   retiré n'est plus rempli, et reste sur les fiches.
@@ -7819,7 +7824,7 @@ plus), en séries par jour, semaine ou mois.
 - ✅ **Dans le Pro et l'Entreprise** : `get_campaign_stats` (les campagnes de la période avec leur coût estimé, leurs
   clics et les erreurs de Meta, ou l'entonnoir d'une campagne) et `get_ai_stats` (le coût des tours d'agent IA sur le
   crédit, la traduction n'y étant pas, les messages écrits par l'IA, les demandes ouvertes pour l'équipe et les
-  actions déclenchées). **Dans l'Entreprise seule**, où l'analyse tourne : `get_conversation_insights` (sentiment,
+  actions déclenchées). **Dans l'Entreprise seule** : `get_conversation_insights` (sentiment,
   intentions, résolution, sujets, et la satisfaction et l'urgence moyennes sur 12 mois). Hors de leur offre, ils
   refusent avec le lien de l'offre qui les ouvre.
 - ✅ **Toute clé de lecture les lit** (`mcp:read`), sans personne connectée : une application peut aussi en faire un

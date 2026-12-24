@@ -14,7 +14,7 @@ import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
 import { PastilleSite } from '@/components/PastilleSite';
 import { estAdresseDeVisiteur } from '@/lib/partage/visiteur';
-import { useFermeture } from '@/lib/use-offre';
+import { useFermeture, useOffre } from '@/lib/use-offre';
 import { nomDeLOffre, offreQuiOuvre, type VueOffre } from '@/lib/offre';
 
 /**
@@ -33,6 +33,8 @@ export function ContactHistoryPanel({ tenantId, contactId }: { tenantId: string;
   const [history, setHistory] = useState<ContactHistory | null>(null);
   // L'analyse des conversations est-elle hors de l'offre de l'espace (lot 6, C) ? Elle décide du libellé de `hors_offre`.
   const analyseFermee = useFermeture(tenantId, 'analyse');
+  // Un Business paie ses analyses sur son Crédit IA : sans crédit, une conversation est écartée sous le même état.
+  const surLeCredit = useOffre(tenantId)?.offre === 'business';
   /**
    * Le bilan est CHARGÉ À PART, et son échec est SILENCIEUX (il reste `null`).
    *
@@ -126,7 +128,7 @@ export function ContactHistoryPanel({ tenantId, contactId }: { tenantId: string;
           <p className="text-sm text-ink-500">{t('Aucune conversation avec ce contact.', 'No conversation with this contact.')}</p>
         ) : (
           <ul className="space-y-2">
-            {history.conversations.map((c) => <ConversationRow key={c.conversationId} conv={c} stamp={stamp} analyseFermee={analyseFermee} />)}
+            {history.conversations.map((c) => <ConversationRow key={c.conversationId} conv={c} stamp={stamp} analyseFermee={analyseFermee} surLeCredit={surLeCredit} />)}
           </ul>
         )}
       </section>
@@ -236,9 +238,11 @@ function DeliveryBadge({ send, stamp }: { send: ContactSend; stamp: (iso: string
  * `analyseFermee` : l'offre de l'espace si elle ferme l'analyse, `null` si elle l'ouvre (ou si elle est inconnue),
  * `undefined` tant qu'elle n'est pas lue (`useFermeture`).
  */
-function ConversationRow({ conv, stamp, analyseFermee }: { conv: ContactConversation; stamp: (iso: string) => string; analyseFermee: VueOffre | null | undefined }) {
+function ConversationRow({ conv, stamp, analyseFermee, surLeCredit }: {
+  conv: ContactConversation; stamp: (iso: string) => string; analyseFermee: VueOffre | null | undefined; surLeCredit: boolean;
+}) {
   const t = useT();
-  // L'offre qui ouvre l'analyse, lue dans la grille du serveur : l'Entreprise depuis la spec offres v2 (livraison 5).
+  // L'offre qui ouvre l'analyse, lue dans la grille du serveur : le Business depuis la spec Business (lot 2).
   const ouvrePar = analyseFermee ? offreQuiOuvre(analyseFermee, 'analyse') : null;
   return (
     <li className="rounded-carte border border-ink-200 bg-white px-3 py-2.5 text-sm">
@@ -288,7 +292,9 @@ function ConversationRow({ conv, stamp, analyseFermee }: { conv: ContactConversa
           {conv.analysisStatus === 'failed' ? t('analyse en échec', 'analysis failed')
             : conv.analysisStatus === 'hors_offre'
               ? (analyseFermee === null
-                ? t('analysée au prochain message', 'analyzed at the next message')
+                ? (surLeCredit
+                  ? t('analysée au prochain message, si votre Crédit IA le permet', 'analyzed at the next message, if your AI credit allows it')
+                  : t('analysée au prochain message', 'analyzed at the next message'))
                 : ouvrePar
                   ? t(`analyse disponible en ${nomDeLOffre(ouvrePar, t)}`, `analysis available in ${nomDeLOffre(ouvrePar, t)}`)
                   : t('analyse non comprise dans votre offre', 'analysis not included in your plan'))

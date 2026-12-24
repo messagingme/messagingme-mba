@@ -53,7 +53,7 @@ export interface ContactsListeDep extends ContactStore {
 
 export interface ImportRouteDeps extends ImportDeps {
   contacts: ContactsListeDep;
-  /** Les fonctions de l'offre de l'espace : le critère « commande et dernière analyse » (lot 7b) exige `analyse`. */
+  /** Les fonctions de l'offre de l'espace : le critère « commande et dernière analyse » (lot 7b) exige `analyse_avancee`. */
   fonctions(tenantId: string): Promise<ReadonlySet<Fonction>>;
   /**
    * Les collections lues des produits achetés et l'état de leur lecture (segments Shopify enrichis, lot 6a), pour le
@@ -340,8 +340,8 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
     const { boutique } = await deps.contacts.suiviSegments(tenantId);
     // Les pastilles des deux boutons prêts (lot 4) : seulement avec une boutique, sans quoi le volet n'est pas là.
     const boutons = boutique === null ? undefined : await comptesDesBoutons(deps.contacts, tenantId);
-    // La dernière commande face à la dernière analyse (lot 7b) : annoncée seulement avec une boutique ET la fonction `analyse`.
-    const analyseCommandes = boutique !== null && (await deps.fonctions(tenantId)).has('analyse');
+    // La dernière commande face à la dernière analyse (lot 7b) : annoncée seulement avec une boutique ET la fonction `analyse_avancee`.
+    const analyseCommandes = boutique !== null && (await deps.fonctions(tenantId)).has('analyse_avancee');
     // Les critères propres à Shopify (collections, étiquettes, segments Shopify) : pas pour une boutique WooCommerce (lot 3).
     const shopifySeul = boutique?.plateforme !== 'woocommerce';
     const vue: SuiviSegmentsVue = {

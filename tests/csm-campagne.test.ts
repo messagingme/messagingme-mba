@@ -212,7 +212,7 @@ describe('🔴 les outils branchés, lus d’abord quand ils ne l’ont jamais �
     for (const n of campagne.niveaux) {
       dansLOrdre(n, 'get_shopify_state', 'resume_shopify_store', 'sync_shopify_customer_tags', 'sync_klaviyo_segments', 'find_contacts');
       for (const [apercu, ecriture] of APERCUS.slice(0, 3)) dansLOrdre(n, 'get_klaviyo_state', apercu, ecriture, 'find_contacts');
-      // La fonction `crm` de HubSpot ferait passer chaque niveau à l'Entreprise : nommé par le parcours, jamais dans ses outils.
+      // La fonction `hubspot` ferait passer chaque niveau au Business : nommé par le parcours, jamais dans ses outils.
       expect(n.outils, n.titre).not.toContain('import_hubspot_list');
       expect(offreDeLaCarte({ outils: n.outils }), n.titre).toBe(offreDeLaCarte({ outils: n.outils.filter((o) => !/^(sync|preview|import|resume)_/.test(o)) }));
     }

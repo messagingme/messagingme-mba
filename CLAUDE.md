@@ -372,7 +372,7 @@ un pointeur qui dit seulement OÙ EST QUOI, non.
   (`TRADUCTION_MODELE`, `google/gemini-2.5-flash`) et les **tours d'agent** tombent sur le **crédit prépayé
   du client** : ils passent par `gateway`, celui qui porte le résolveur de clé PAR ESPACE. Depuis le lot 6 (C), le
   crédit du client paie AUSSI, mais l'appel part sur NOTRE clé et son coût est débité : la **recherche** dans la
-  connaissance (ajoutée au tour), la **vectorisation** de ses fiches et la **transcription** d'un vocal de l'Inbox (la
+  connaissance (ajoutée au tour), la **vectorisation** de ses fiches, l'**analyse** des conversations d'un Business (l'Entreprise reste à nos frais) et la **transcription** d'un vocal de l'Inbox (la
   décision du 2026-09-09, « on le paie nous-mêmes », est remplacée par la spec du lot 6). Sur **notre** clé
   maison et à nos frais (`gatewayAide`, construit SANS résolveur) : le **bot d'aide** de la console, la transcription
   du pont des codes, et depuis le 2026-09-14 les **DEUX assistants de configuration** (Meta Business Agent et agent

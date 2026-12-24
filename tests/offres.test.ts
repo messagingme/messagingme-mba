@@ -44,15 +44,15 @@ const GRILLE: Record<Offre, Limites> = {
 // Spec Business (sous-lot B) : le Pro perd encore l'agent de Meta et l'assistant d'aide, qui passent au Business avec le
 // widget personnalisable. Les assistants de configuration sont revenus au Pro le 2026-11-20 (décision de Julien).
 const PRO: Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise', 'groupes'];
-const ENTREPRISE_SEULE: Fonction[] = ['analyse', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'];
+const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse'];
+const ENTREPRISE_SEULE: Fonction[] = ['analyse_avancee', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'];
 
 describe('la grille des offres', () => {
   it.each(['base', 'solo', 'pro', 'business', 'entreprise'] as const)('les limites de %s sont celles de la spec', (offre) => {
     expect(DROITS[offre].limites).toEqual(GRILLE[offre]);
   });
 
-  it('🔴 le Business ouvre ce qu’ouvre le Pro, plus l’agent de Meta, l’aide et le widget personnalisable, et rien de ce qui reste à l’Entreprise', () => {
+  it('🔴 le Business ouvre ce qu’ouvre le Pro, plus l’agent de Meta, l’aide, le widget personnalisable, les groupes, HubSpot et l’analyse, et rien de ce qui reste à l’Entreprise', () => {
     expect([...DROITS.pro.fonctions].sort()).toEqual([...PRO].sort());
     expect([...DROITS.business.fonctions].sort()).toEqual([...PRO, ...BUSINESS_EN_PLUS].sort());
     for (const f of ENTREPRISE_SEULE) expect(DROITS.business.fonctions.has(f)).toBe(false);
@@ -128,10 +128,12 @@ describe('les refus nomment l’offre qui lève la limite ou ouvre la fonction (
     expect(corpsRefusFonction('inbox').error).toMatch(/Passez en Pro/);
   });
 
-  it('🔴 le Pro resserré : l’analyse, les publicités et les chaînes renvoient à l’Entreprise ; les 1 000 contacts du Pro au Business, les 5 000 du Business à l’Entreprise', () => {
-    for (const f of ['analyse', 'publicites', 'chaines'] as const) {
+  it('🔴 le Pro resserré : les publicités, les chaînes et les autres CRM renvoient à l’Entreprise, HubSpot et l’analyse au Business ; les 1 000 contacts du Pro au Business, les 5 000 du Business à l’Entreprise', () => {
+    for (const f of ['analyse_avancee', 'crm', 'publicites', 'chaines'] as const) {
       expect(corpsRefusFonction(f).error, f).toMatch(/Passez en Entreprise/);
     }
+    // Spec Business, lot 2 : HubSpot et l'analyse de chaque conversation s'ouvrent au Business.
+    for (const f of ['hubspot', 'analyse'] as const) expect(corpsRefusFonction(f).error, f).toMatch(/Passez en Business/);
     expect(phraseLimite('contacts', DROITS.pro.limites.contacts!)).toMatch(/1.000 contacts.*Passez en Business/);
     expect(phraseLimite('contacts', DROITS.business.limites.contacts!)).toMatch(/5.000 contacts.*Passez en Entreprise/);
     expect(phraseLimite('contacts', DROITS.base.limites.contacts!)).toMatch(/Passez en Pro/);

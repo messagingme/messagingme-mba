@@ -191,7 +191,7 @@ export const PAGES_DOC = [
     // Les trois chemins et les sections (audit du 2026-10-31), puis une ancre par outil, son nom : « Ce que vous pouvez
     // construire », sur la vitrine, mène chaque capacité à son outil. Dérivée du catalogue : un outil ajouté a son ancre
     // sans qu'on y pense.
-    ancres: ['api-ou-mcp', 'plugin', 'oauth', 'cle', 'limites', 'acces', 'outils', ...(Object.keys(CATALOGUE_MCP) as NomOutilMcp[])],
+    ancres: ['api-ou-mcp', 'plugin', 'oauth', 'cle', 'limites', 'acces', 'par-formule', 'outils', ...(Object.keys(CATALOGUE_MCP) as NomOutilMcp[])],
   },
 ] as const satisfies readonly PageDoc[];
 

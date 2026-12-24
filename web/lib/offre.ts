@@ -16,6 +16,7 @@ import { lireMarque, type Marque } from './marque';
 export const FONCTIONS_OFFRE = [
   'inbox', 'scenarios', 'statistiques', 'agent_meta', 'aide', 'assistants', 'analyse', 'publicites', 'email', 'chaines',
   'crm', 'rcs', 'performance_lab', 'console', 'widget_personnalise', 'groupes',
+  'hubspot', 'analyse_avancee',
 ] as const;
 export type FonctionOffre = (typeof FONCTIONS_OFFRE)[number];
 
@@ -237,8 +238,15 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
   // 🔴 Même parade pour l'apparence du widget (rouge 1 de la relecture de B) : une API d'avant le Business ne la garde pas,
   // et la console grisée enverrait l'apparence standard, que cette API écrirait à la place du réglage d'une Entreprise.
   const apiSansWidget = !presentes.some((o) => grille[o]!.fonctions.has('widget_personnalise'));
+  // 🔴 Même parade pour HubSpot et l'analyse avancée (spec Business, lot 2) : une API d'avant leur scission les range sous `crm`
+  // et `analyse`. Lues à leur place, sinon une Entreprise perdrait HubSpot entre la publication de la console et celle de l'API.
+  const apiSansHubspot = !presentes.some((o) => grille[o]!.fonctions.has('hubspot'));
   const ouvertes: readonly FonctionOffre[] = [...(apiSansConsole ? ['console' as const] : []), ...(apiSansWidget ? ['widget_personnalise' as const] : [])];
-  const ouvrir = (f: ReadonlySet<FonctionOffre>): ReadonlySet<FonctionOffre> => (ouvertes.length > 0 ? new Set([...f, ...ouvertes]) : f);
+  const ouvrir = (f: ReadonlySet<FonctionOffre>): ReadonlySet<FonctionOffre> => new Set<FonctionOffre>([
+    ...f, ...ouvertes,
+    ...(apiSansHubspot && f.has('crm') ? ['hubspot' as const] : []),
+    ...(apiSansHubspot && f.has('analyse') ? ['analyse_avancee' as const] : []),
+  ]);
   for (const o of presentes) grille[o] = { ...grille[o]!, fonctions: ouvrir(grille[o]!.fonctions) };
   const agence = lireAgence(brut.agence);
   // 🔴 AUCUN PRIX NE SORT D'ICI POUR UNE AGENCE NI SON MARCHAND : ils ne paient pas la grille publique, et tout écran qui
@@ -503,10 +511,12 @@ export function libelleFonction(f: FonctionOffre, t: (fr: string, en: string) =>
     aide: ['Assistant d’aide', 'Help assistant'],
     assistants: ['Assistants de configuration', 'Setup assistants'],
     analyse: ['Analyse des conversations', 'Conversation analysis'],
+    analyse_avancee: ['L’analyse dans les automations, le ciblage et les statistiques', 'Analysis in automations, targeting and statistics'],
     publicites: ['Publicités', 'Ads'],
     email: ['E-mail', 'Email'],
     chaines: ['Chaînes', 'Channels'],
-    crm: ['Connecteurs CRM', 'CRM connectors'],
+    hubspot: ['HubSpot', 'HubSpot'],
+    crm: ['Salesforce, Dynamics et Batch', 'Salesforce, Dynamics and Batch'],
     rcs: ['RCS', 'RCS'],
     performance_lab: ['Performance Lab', 'Performance Lab'],
     console: ['Console complète', 'Full console'],

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { analyzeConversation, InvalidLlmOutputError, type AnalysisContext } from '../src/analysis/analyzer';
-import type { LlmClient, LlmPrompt } from '../src/analysis/llm-client';
+import type { LlmClient, LlmPrompt, LlmReponse } from '../src/analysis/llm-client';
 
 const validJson = JSON.stringify({
   sentiment: 'neutre', intent: 'information', topic: 'horaires', resolved: true,
@@ -9,11 +9,12 @@ const validJson = JSON.stringify({
 
 class ScriptedLlm implements LlmClient {
   calls = 0;
-  constructor(private readonly outputs: string[]) {}
-  async complete(_p: LlmPrompt): Promise<string> {
+  constructor(private readonly outputs: string[], private readonly couts: Array<number | null> = [0.001, 0.002]) {}
+  async complete(_p: LlmPrompt): Promise<LlmReponse> {
     const o = this.outputs[this.calls] ?? '';
+    const coutDollars = this.couts[this.calls] ?? null;
     this.calls += 1;
-    return o;
+    return { texte: o, coutDollars };
   }
 }
 
@@ -28,16 +29,20 @@ const ctx: AnalysisContext = {
 describe('analyzeConversation', () => {
   it('valide direct -> analyse + faits déterministes (handled_by, exchanges_count)', async () => {
     const llm = new ScriptedLlm([validJson]);
-    const a = await analyzeConversation(ctx, { llm });
+    const { analyse: a, coutDollars } = await analyzeConversation(ctx, { llm });
     expect(llm.calls).toBe(1);
+    expect(coutDollars).toBe(0.001);
     expect(a).toMatchObject({ intent: 'information', handled_by: 'humain', exchanges_count: 1 });
   });
 
   it('invalide puis valide -> retry 1x réussit', async () => {
     const llm = new ScriptedLlm(['pas du json', validJson]);
-    const a = await analyzeConversation(ctx, { llm });
+    const { analyse: a, coutDollars } = await analyzeConversation(ctx, { llm });
     expect(llm.calls).toBe(2);
     expect(a.intent).toBe('information');
+    // Le rejeu se paie aussi : le coût est celui des deux appels, et illisible si l'un des deux l'est.
+    expect(coutDollars).toBeCloseTo(0.003, 9);
+    expect((await analyzeConversation(ctx, { llm: new ScriptedLlm(['pas du json', validJson], [0.001, null]) })).coutDollars).toBeNull();
   });
 
   it('invalide x2 -> InvalidLlmOutputError (pas de 3e essai)', async () => {

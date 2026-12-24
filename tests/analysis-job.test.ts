@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeConversationJob, type AnalyzeStore } from '../src/analysis/job';
+import { analyzeConversationJob, type AnalyzeStore, type FacturationAnalyse } from '../src/analysis/job';
 import type { AnalysisContext } from '../src/analysis/analyzer';
-import type { LlmClient } from '../src/analysis/llm-client';
+import type { LlmClient, LlmReponse } from '../src/analysis/llm-client';
+import { NOTE_ANALYSE } from '../src/agent/natures-credit';
+import type { AccesCreditIa } from '../src/agent/acces-credit';
 import type { AnalyseTerminee, StoredConversationAnalysis } from '../src/analysis/events';
 import type { ConversationAnalysis } from '../src/analysis/schema';
 
@@ -11,21 +13,24 @@ const validJson = JSON.stringify({
 });
 
 class Llm implements LlmClient {
-  constructor(private readonly out: string | Error) {}
-  async complete(): Promise<string> {
+  constructor(private readonly out: string | Error, private readonly cout: number | null = 0.004) {}
+  appels = 0;
+  async complete(): Promise<LlmReponse> {
+    this.appels += 1;
     if (this.out instanceof Error) throw this.out;
-    return this.out;
+    return { texte: this.out, coutDollars: this.cout };
   }
 }
 
-interface Cap { saved: Array<{ id: string; a: ConversationAnalysis; windowEnd: string | null }>; failed: string[]; done: string[] }
+interface Cap { saved: Array<{ id: string; a: ConversationAnalysis; windowEnd: string | null }>; failed: string[]; done: string[]; sansCredit: string[] }
 function fakeStore(ctx: AnalysisContext | null): { store: AnalyzeStore; cap: Cap } {
-  const cap: Cap = { saved: [], failed: [], done: [] };
+  const cap: Cap = { saved: [], failed: [], done: [], sansCredit: [] };
   const store: AnalyzeStore = {
     getContext: async () => ctx,
     save: async (id, _t, a, _m, windowEnd) => { cap.saved.push({ id, a, windowEnd }); return null; },
     markDone: async (id) => { cap.done.push(id); },
     markFailed: async (id) => { cap.failed.push(id); },
+    markSansCredit: async (id) => { cap.sansCredit.push(id); },
   };
   return { store, cap };
 }
@@ -34,11 +39,19 @@ const windowEnd = '2026-01-01 00:00:00.123456+00'; // borne = chaîne texte time
 const ctx: AnalysisContext = { messages: [{ direction: 'in', body: 'devis ?', type: 'text' }], signals: { hasHumanOutbound: false }, windowEnd };
 const model = { provider: 'anthropic', model: 'm' };
 
+/** Une Entreprise. ⚠️ Un `debiter` qui lèverait ne prouverait rien, le job avale l'échec d'un débit : son absence se compte plus bas. */
+const entreprise: FacturationAnalyse = {
+  surSonCredit: async () => false,
+  acces: async () => { throw new Error('l’accès d’une Entreprise ne se lit pas ici'); },
+  commissionPour: async () => 10, tauxEurParDollar: 1,
+  debiter: async () => {},
+};
+
 describe('analyzeConversationJob', () => {
   it('succès -> save + onAnalyzed appelés', async () => {
     const { store, cap } = fakeStore(ctx);
     const analyzed: StoredConversationAnalysis[] = [];
-    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async (a) => { analyzed.push(a); }, model });
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async (a) => { analyzed.push(a); }, model, facturation: entreprise });
     expect(cap.saved.map((s) => s.id)).toEqual(['c1']);
     expect(cap.saved[0]!.windowEnd).toEqual(windowEnd); // borne de fenêtre transmise à save (course d'analyse)
     expect(analyzed[0]).toMatchObject({ conversationId: 'c1', tenantId: 't1', intent: 'demande_devis' });
@@ -53,18 +66,18 @@ describe('analyzeConversationJob', () => {
     const copie = { contactId: 'k1', waId: '33611', avant: null, apres };
     const recus: AnalyseTerminee[] = [];
     await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, {
-      store: { ...store, save: async () => copie }, llm: new Llm(validJson), onAnalyzed: async (a) => { recus.push(a); }, model,
+      store: { ...store, save: async () => copie }, llm: new Llm(validJson), onAnalyzed: async (a) => { recus.push(a); }, model, facturation: entreprise,
     });
     expect(recus[0]?.copieFiche).toBe(copie);
     // Et `null` quand rien n'a été recopié : jamais `undefined`, qui se lirait comme une copie oubliée.
     const recus2: AnalyseTerminee[] = [];
-    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async (a) => { recus2.push(a); }, model });
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async (a) => { recus2.push(a); }, model, facturation: entreprise });
     expect(recus2[0]?.copieFiche).toBeNull();
   });
 
   it('JSON invalide x2 -> markFailed, PAS de rethrow, pas de save', async () => {
     const { store, cap } = fakeStore(ctx);
-    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm('nope'), onAnalyzed: async () => {}, model });
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm('nope'), onAnalyzed: async () => {}, model, facturation: entreprise });
     expect(cap.failed).toEqual(['c1']);
     expect(cap.saved).toHaveLength(0);
   });
@@ -72,21 +85,21 @@ describe('analyzeConversationJob', () => {
   it('erreur réseau LLM (retryable) -> rethrow (pg-boss retry), pas de markFailed', async () => {
     const { store, cap } = fakeStore(ctx);
     const err = Object.assign(new Error('down'), { retryable: true });
-    await expect(analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(err), onAnalyzed: async () => {}, model })).rejects.toThrow('down');
+    await expect(analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(err), onAnalyzed: async () => {}, model, facturation: entreprise })).rejects.toThrow('down');
     expect(cap.failed).toHaveLength(0);
     expect(cap.saved).toHaveLength(0);
   });
 
   it('contexte vide (rien de nouveau) -> markDone, aucun appel LLM/save', async () => {
     const { store, cap } = fakeStore({ messages: [], signals: { hasHumanOutbound: false } });
-    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model });
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model, facturation: entreprise });
     expect(cap.done).toEqual(['c1']);
     expect(cap.saved).toHaveLength(0);
   });
 
   it('conversation disparue -> no-op', async () => {
     const { store, cap } = fakeStore(null);
-    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model });
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model, facturation: entreprise });
     expect(cap.saved).toHaveLength(0);
     expect(cap.done).toHaveLength(0);
     expect(cap.failed).toHaveLength(0);
@@ -94,6 +107,76 @@ describe('analyzeConversationJob', () => {
 
   it('payload sans conversationId -> throw', async () => {
     const { store } = fakeStore(ctx);
-    await expect(analyzeConversationJob({}, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model })).rejects.toThrow(/manquant/);
+    await expect(analyzeConversationJob({}, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model, facturation: entreprise })).rejects.toThrow(/manquant/);
+  });
+});
+
+/**
+ * 🔴 QUI PAIE L'ANALYSE (spec Business, lot 2, décision de Julien) : le Business sur son Crédit IA au prix client, sans
+ * crédit pas d'analyse ; l'Entreprise à nos frais.
+ */
+describe('l’analyse d’un Business se paie sur son Crédit IA', () => {
+  function monter(o: { acces?: AccesCreditIa; cout?: number | null; debit?: () => Promise<void>; surSonCredit?: boolean; save?: AnalyzeStore['save'] } = {}) {
+    const { store: base, cap } = fakeStore(ctx);
+    const store: AnalyzeStore = { ...base, save: o.save ?? base.save };
+    const llm = new Llm(validJson, o.cout === undefined ? 0.004 : o.cout);
+    const debits: Array<[string, number, string]> = [];
+    const analysees: string[] = [];
+    const facturation: FacturationAnalyse = {
+      surSonCredit: async () => o.surSonCredit ?? true,
+      acces: async () => o.acces ?? 'ok',
+      commissionPour: async () => 15,
+      tauxEurParDollar: 0.92,
+      debiter: async (t, m, note) => { await o.debit?.(); debits.push([t, m, note]); },
+    };
+    const jouer = () => analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, {
+      store, llm, onAnalyzed: async (a) => { analysees.push(a.conversationId); }, model, facturation,
+    });
+    return { cap, llm, debits, analysees, jouer };
+  }
+
+  it('🔴 débitée une fois, au prix client, après l’écriture', async () => {
+    const m = monter();
+    await m.jouer();
+    // 0,004 $ à 0,92 = 3 680 micro-euros, + 15 % = 4 232.
+    expect(m.debits).toEqual([['t1', 4_232, NOTE_ANALYSE]]);
+    expect(m.cap.saved).toHaveLength(1);
+    expect(m.analysees).toEqual(['c1']);
+  });
+
+  it.each(['epuise', 'agence', 'plafond'] as const)('🔴 sans crédit (%s) : aucun appel au modèle, conversation écartée jusqu’au prochain message', async (acces) => {
+    const m = monter({ acces });
+    await m.jouer();
+    expect(m.llm.appels).toBe(0);
+    expect(m.cap).toMatchObject({ sansCredit: ['c1'], saved: [], failed: [], done: [] });
+    expect(m.debits).toEqual([]);
+    expect(m.analysees).toEqual([]);
+  });
+
+  it('🔴 une Entreprise n’est jamais débitée, même sans crédit : son analyse reste à nos frais', async () => {
+    const m = monter({ surSonCredit: false, acces: 'epuise' });
+    await m.jouer();
+    expect(m.analysees).toEqual(['c1']);
+    expect(m.debits).toEqual([]);
+  });
+
+  it('🔴 une analyse que la base n’a pas gardée n’est pas débitée : le rejeu la repaierait', async () => {
+    const m = monter({ save: async () => { throw new Error('base muette'); } });
+    await expect(m.jouer()).rejects.toThrow('base muette');
+    expect(m.debits).toEqual([]);
+  });
+
+  it('🔴 un débit qui échoue ne fait ni rejouer ni perdre l’analyse', async () => {
+    const m = monter({ debit: async () => { throw new Error('base muette'); } });
+    await expect(m.jouer()).resolves.toBeUndefined();
+    expect(m.cap.saved).toHaveLength(1);
+    expect(m.analysees).toEqual(['c1']);
+  });
+
+  it('un coût illisible ne débite rien, l’analyse reste', async () => {
+    const m = monter({ cout: null });
+    await m.jouer();
+    expect(m.debits).toEqual([]);
+    expect(m.analysees).toEqual(['c1']);
   });
 });

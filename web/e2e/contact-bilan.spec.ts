@@ -27,9 +27,10 @@ const OFFRE_BASE = {
   // La lecture de la console exige les trois offres de la grille (`lireVueOffre`) ; seules leurs fonctions comptent ici.
   grille: {
     free: { fonctions: [], limites: LIMITES_BASE },
-    // Le Pro resserré (spec offres v2, livraison 5) : l'analyse est à l'Entreprise seule.
+    // L'analyse de chaque conversation commence au Business (spec Business, lot 2).
     pro: { fonctions: [], limites: LIMITES_BASE },
-    entreprise: { fonctions: ['analyse'], limites: LIMITES_BASE },
+    business: { fonctions: ['analyse', 'hubspot'], limites: LIMITES_BASE },
+    entreprise: { fonctions: ['analyse', 'hubspot'], limites: LIMITES_BASE },
   },
   upgradeUrl: 'https://console.e2e.test/offre',
 };
@@ -79,18 +80,23 @@ test.describe('Le bilan d’un contact', () => {
     await expect(page.getByTestId('contact-bilan-cout')).toHaveText('n/d');
   });
 
-  test('🔴 une conversation d’un espace sans l’analyse dit « analyse disponible en Entreprise », l’offre de la grille qui l’ouvre, pas « pas encore analysée »', async ({ page }) => {
+  test('🔴 une conversation d’un espace sans l’analyse dit « analyse disponible en Business », l’offre de la grille qui l’ouvre, pas « pas encore analysée »', async ({ page }) => {
     // « Pas encore » promettrait une analyse qui ne viendra pas : l'offre Base n'analyse pas les conversations.
     await ouvrir(page, BILAN, [HORS_OFFRE], OFFRE_BASE);
-    await expect(page.getByText(/analyse disponible en Entreprise|analysis available in Enterprise/)).toBeVisible();
+    await expect(page.getByText(/analyse disponible en Business|analysis available in Business/)).toBeVisible();
     await expect(page.getByText(/pas encore analysée|not analyzed yet/)).toHaveCount(0);
   });
 
   test('🔴 J8 : passé dans l’offre qui l’ouvre, la même conversation dit qu’elle sera analysée au prochain message', async ({ page }) => {
-    // Sans route d'offre, la console lit tout ouvert : le cas d'un espace en Pro ou en Entreprise.
+    // Sans route d'offre, la console lit tout ouvert : le cas d'un espace en Entreprise.
     await ouvrir(page, BILAN, [HORS_OFFRE]);
     await expect(page.getByText(/analysée au prochain message|analyzed at the next message/)).toBeVisible();
     await expect(page.getByText(/analyse disponible en|analysis available in/)).toHaveCount(0);
+  });
+
+  test('🔴 en Business, la même conversation dit que son analyse dépend du Crédit IA (2026-12-24)', async ({ page }) => {
+    await ouvrir(page, BILAN, [HORS_OFFRE], { ...OFFRE_BASE, offre: 'business', fonctions: ['analyse', 'hubspot'] });
+    await expect(page.getByText('analysée au prochain message, si votre Crédit IA le permet')).toBeVisible();
   });
 
   test('🔴 le bilan en PANNE ne fait pas disparaître l’historique', async ({ page }) => {

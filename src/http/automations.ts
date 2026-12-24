@@ -76,8 +76,8 @@ export interface AutomationRouteDeps {
    */
   graphesPublies(tenantId: string, ids: readonly string[]): Promise<Map<string, WorkflowGraph>>;
   /**
-   * L'offre de l'espace ouvre-t-elle l'analyse des conversations (l'Entreprise seule depuis la spec offres v2, livraison
-   * 5) ? Un déclencheur né d'une analyse ne se crée pas sans elle : l'automation ne partirait jamais.
+   * L'offre de l'espace ouvre-t-elle les automations nées d'une analyse (`analyse_avancee`, l'Entreprise seule) ? Le
+   * Business analyse ses conversations mais n'en déclenche rien : l'automation ne partirait jamais (`src/worker.ts`).
    */
   analyseOuverte(tenantId: string): Promise<boolean>;
   /**
@@ -411,7 +411,7 @@ export async function creerAutomation(
   const input = { ...parsed.input, rayon: RAYON_DE_L_ECRAN } as AutomationInput;
   // Lot 6 : le changement d'étape d'un deal se crée sous Automation > HubSpot, plus ici.
   if (input.triggerKind === 'hubspot_deal_stage') return refus(400, REFUS_ETAPE_DE_DEAL);
-  if (DECLENCHEURS_D_ANALYSE.has(input.triggerKind) && !(await deps.analyseOuverte(tenant))) return refusFonction('analyse');
+  if (DECLENCHEURS_D_ANALYSE.has(input.triggerKind) && !(await deps.analyseOuverte(tenant))) return refusFonction('analyse_avancee');
   // 🔴 Le scénario ciblé doit appartenir à l'espace, sinon une automation d'un client démarrerait le scénario
   // d'un autre.
   if (!(await deps.scenarioDuRayon(input.workflowId, tenant, input.rayon))) return refus(400, SCENARIO_INCONNU);
@@ -463,7 +463,7 @@ export async function jugerModificationAutomation(
   if (versAnalyseFermee || kindDemande === 'hubspot_deal_stage') {
     const avant = courant ?? await deps.automations.getById(id, tenant, RAYON_DE_L_ECRAN);
     if (!avant) return refus(404, AUTOMATION_INCONNUE);
-    if (avant.triggerKind !== kindDemande) return versAnalyseFermee ? refusFonction('analyse') : refus(400, REFUS_ETAPE_DE_DEAL);
+    if (avant.triggerKind !== kindDemande) return versAnalyseFermee ? refusFonction('analyse_avancee') : refus(400, REFUS_ETAPE_DE_DEAL);
   }
   // Lot 6b (décision 8) : la bascule a éteint les automations « changement d'étape » du Builder, et rien ne les rallume :
   // l'étape se règle sous Automation > HubSpot, où le circuit l'envoie. `courant` est relu quand le corps allume sans

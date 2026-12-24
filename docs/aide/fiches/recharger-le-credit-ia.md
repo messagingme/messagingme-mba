@@ -7,7 +7,9 @@ source_empreinte: 236c73
 
 Le crédit IA est le crédit prépayé de votre espace. Il paie **vos agents IA**, à chaque échange avec leur modèle et
 à chaque recherche dans leur base de connaissance (en conversation comme dans l'onglet Tester), **la préparation de
-vos fiches de connaissance**, et **la traduction et la transcription des conversations de l'Inbox**. Le tarif est
+vos fiches de connaissance**, **la traduction et la transcription des conversations de l'Inbox**, et, avec l'offre
+Business, **l'analyse de vos conversations** (sans crédit, une conversation n'est pas analysée ; elle le sera à son prochain
+message, une fois le crédit rechargé). Le tarif est
 celui de votre offre, affiché dans l'onglet Modèle d'un agent. Vous le trouvez dans **Paramètres >
 Offre**, onglet **Crédit IA** ; l'écran est réservé aux administrateurs.
 
@@ -39,7 +41,7 @@ l'historique affiche ces montants sans signe « moins », puisque votre solde ne
 
 **L'historique** liste ce qui a fait bouger le solde sur les quatre-vingt-dix derniers jours, en clair : achat de
 crédit, crédit offert, recharge manuelle, consommation IA du jour (les échanges des agents, leurs recherches, la
-préparation des fiches et les transcriptions d'une journée, regroupés en une ligne) et traductions du jour.
+préparation des fiches, les transcriptions et les analyses d'une journée, regroupés en une ligne) et traductions du jour.
 
 **Vos factures.** Chaque achat de l'historique porte un lien **Facture** : il ouvre dans un nouvel onglet la
 facture de ce paiement, hébergée par Stripe, que vous pouvez consulter et télécharger en PDF. Si elle ne peut pas

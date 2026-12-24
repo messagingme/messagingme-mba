@@ -1082,8 +1082,8 @@ export function modulesDeRoutes(
     entree('misesEnLigne', 'tenant', deps.misesEnLigne, (app, d, g) => registerMisesEnLigne(app, d, g.admin)),
     entree('automations', 'tenant', deps.automations, (app, d, g) => registerAutomations(app, d, g.auth)),
     // Automation > HubSpot (lot 6b) : `auth` comme l'écran Automation, écritures fermées dans la route par `forbidNonAdmin`.
-    // HubSpot est une fonction de l'offre (`crm`), comme les autres écrans HubSpot.
-    entree('hubspotLignes', 'tenant', deps.hubspotLignes, (app, d, g) => registerHubspotLignes(app, d, g.auth), toutes('crm')),
+    // HubSpot est une fonction de l'offre (`hubspot`, Business et Entreprise), comme les autres écrans HubSpot.
+    entree('hubspotLignes', 'tenant', deps.hubspotLignes, (app, d, g) => registerHubspotLignes(app, d, g.auth), toutes('hubspot')),
     // `auth` et non `admin` : les écrans de la chaîne se lisent avec un compte agent, et les six
     // ecritures sont fermees dans la route par `forbidNonAdmin`.
     entree('channelsMe', 'tenant', deps.channelsMe, (app, d, g) => registerChannelsMeRoutes(app, d, g.auth), toutes('chaines')),
@@ -1106,12 +1106,12 @@ export function modulesDeRoutes(
     entree('offrePaiement', 'tenant', deps.offrePaiement, (app, d, g) => registerOffrePaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {
       agenceRefuse: ['POST /offre/paiement', 'POST /offre/essai'],
     }),
-    entree('hubspotImport', 'tenant', deps.hubspotImport, (app, d, g) => registerHubspotImport(app, d, g.admin), toutes('crm')),
-    entree('hubspotInstall', 'tenant', deps.hubspotInstall, (app, d, g) => registerHubspotInstall(app, d, g.admin), toutes('crm')),
+    entree('hubspotImport', 'tenant', deps.hubspotImport, (app, d, g) => registerHubspotImport(app, d, g.admin), toutes('hubspot')),
+    entree('hubspotInstall', 'tenant', deps.hubspotInstall, (app, d, g) => registerHubspotInstall(app, d, g.admin), toutes('hubspot')),
     entree('hubspotChoix', 'tenant', deps.hubspotChoix, (app, d, g) => registerHubspotChoix(app, d, g.admin)),
     entree('hubspotInbox', 'tenant', deps.hubspotInbox, (app, d, g) => registerHubspotInbox(app, d, g.admin)),
-    entree('hubspotChamps', 'tenant', deps.hubspotChamps, (app, d, g) => registerHubspotChamps(app, d, g.admin), toutes('crm')),
-    entree('hubspotPipelines', 'tenant', deps.hubspotPipelines, (app, d, g) => registerHubspotPipelines(app, d, g.admin), toutes('crm')),
+    entree('hubspotChamps', 'tenant', deps.hubspotChamps, (app, d, g) => registerHubspotChamps(app, d, g.admin), toutes('hubspot')),
+    entree('hubspotPipelines', 'tenant', deps.hubspotPipelines, (app, d, g) => registerHubspotPipelines(app, d, g.admin), toutes('hubspot')),
     entree('mba', 'tenant', deps.mba, (app, d, g) => registerMba(app, d, g.admin), toutes('agent_meta')),
     entree('email', 'tenant', deps.email, (app, d, g) => registerEmailRoutes(app, d, g.admin, g.limiteCouteuse), toutes('email')),
     entree('apiKeys', 'tenant', deps.apiKeys, (app, d, g) => registerApiKeys(app, d, g.admin)),

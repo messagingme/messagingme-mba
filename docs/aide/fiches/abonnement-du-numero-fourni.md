@@ -1,7 +1,7 @@
 ---
 ecran: accueil
 source_section: Accueil (1re entrée du menu)
-source_empreinte: 67309a
+source_empreinte: 6e1bb7
 ---
 # L'abonnement du numéro fourni : coupure, réabonnement, restitution
 

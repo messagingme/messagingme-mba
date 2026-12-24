@@ -100,7 +100,7 @@ function app(o: Options = {}) {
   const lire = <T>(quoi: string, v: T) => async (t: string): Promise<T> => { lus.push([quoi, t]); return v; };
   const deps: HubspotWorkflowDeps = {
     secret: SECRET,
-    fonctions: lire('fonctions', new Set<Fonction>(o.fonctions ?? ['crm'])),
+    fonctions: lire('fonctions', new Set<Fonction>(o.fonctions ?? ['hubspot'])),
     workflowsBranches: lire('reglage', o.branche ?? true),
     ligneHubspot: lire('ligne', o.ligne ?? 'reliee'),
     filiere: lire('filiere', o.filiere === undefined ? 'api' : o.filiere),
@@ -163,7 +163,7 @@ describe('les deux routes de l’action de workflow : la porte', () => {
     const { server, lus, envois } = app({ fonctions: ['inbox'] });
     const res = await server.inject(appel(route, corpsDe(route)));
     expect(res.statusCode).toBe(402);
-    expect(res.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'crm' });
+    expect(res.json()).toMatchObject({ code: 'plan_feature_unavailable', fonction: 'hubspot' });
     expect(lus).toEqual([['fonctions', T1]]);
     expect(envois).toEqual([]);
     await server.close();
@@ -420,7 +420,7 @@ describe('les valeurs et la clé de l’action', () => {
  * tenue par un opérateur n'est jamais lancée (décision 3), et chaque refus ne fait rien partir ni compter.
  */
 const LANCEMENT = { tenantId: T1, telephone: '06 12 34 56 78', scenario: 'scn_relance', valeurs: ['Julien', 'D-1002'], workflowId: '1234567' };
-const AVEC_SCENARIOS: Fonction[] = ['crm', 'scenarios'];
+const AVEC_SCENARIOS: Fonction[] = ['hubspot', 'scenarios'];
 
 describe('l’action « Lancer un scénario » : les deux routes', () => {
   it.each(['scenarios', 'scenario'] as const)('🔴 %s : signature absente ou d’un autre secret, 401, rien n’est lu ni lancé', async (route) => {
@@ -446,7 +446,7 @@ describe('l’action « Lancer un scénario » : les deux routes', () => {
   });
 
   it('une offre sans scénarios : la liste est vide, l’espace reste nommé, les scénarios ne sont pas lus', async () => {
-    const { server, lus } = app({ fonctions: ['crm'] });
+    const { server, lus } = app({ fonctions: ['hubspot'] });
     const res = await server.inject(appel('scenarios', { tenantId: T1 }));
     expect(res.json()).toEqual({ espace: 'Mutuelle Exemple', scenarios: [] });
     expect(lus.map(([q]) => q)).not.toContain('scenarios');
@@ -535,7 +535,7 @@ describe('l’action « Lancer un scénario » : les deux routes', () => {
 
   it('les refus du contact et de l’offre : leur issue, rien ne part', async () => {
     const cas: Array<[Fonction[], Record<string, unknown>, string]> = [
-      [['crm'], LANCEMENT, 'hors_offre'],
+      [['hubspot'], LANCEMENT, 'hors_offre'],
       [AVEC_SCENARIOS, { ...LANCEMENT, telephone: '' }, 'sans_numero'],
       [AVEC_SCENARIOS, { ...LANCEMENT, telephone: '01 99 00 00 01' }, 'fixe'],
       [AVEC_SCENARIOS, { ...LANCEMENT, valeurs: ['Julien'] }, 'valeur_invalide'],
@@ -581,7 +581,7 @@ describe('l’action « Lancer un scénario (transaction) »', () => {
   ] };
   const LIEN = 'https://meetings-eu1.hubspot.com/cedric-weiss';
   /** Un espace dont l'offre a les scénarios (sinon `hors_offre`, garde commune). */
-  const appT = (o: Options = {}) => app({ fonctions: ['crm', 'scenarios'], ...o });
+  const appT = (o: Options = {}) => app({ fonctions: ['hubspot', 'scenarios'], ...o });
   /** La forme groupée du contrat (lot 2 du 2026-11-02) : chaque propriété choisie présente, `''` quand HubSpot la rend vide. */
   const LANCEMENT = {
     tenantId: T1, telephone: '06 12 34 56 78', scenario: 'scn_relance', workflowId: '1234567',

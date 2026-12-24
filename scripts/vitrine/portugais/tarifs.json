@@ -112,20 +112,20 @@
     "pt": "<li><strong>1 agente de IA</strong>, pago por token consumido, com o modelo que você escolher</li>"
   },
   {
-    "contexte": "<li><strong><span data-offre=\"base.outils-mcp\">147</span> outils MCP</strong> et <span data-offre=\"base.points-api\">34</span> points d’API</li>",
-    "pt": "<li><strong><span data-offre=\"base.outils-mcp\">147</span> ferramentas MCP</strong> e <span data-offre=\"base.points-api\">34</span> endpoints de API</li>"
+    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"base.outils-mcp\">147</span> outils MCP</strong> et <span data-offre=\"base.points-api\">34</span> points d’API</a></li>",
+    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"base.outils-mcp\">147</span> ferramentas MCP</strong> e <span data-offre=\"base.points-api\">34</span> endpoints de API</a></li>"
   },
   {
-    "contexte": "<li><strong><span data-offre=\"pro.outils-mcp\">256</span> outils MCP</strong> et <span data-offre=\"pro.points-api\">38</span> points d’API</li>",
-    "pt": "<li><strong><span data-offre=\"pro.outils-mcp\">256</span> ferramentas MCP</strong> e <span data-offre=\"pro.points-api\">38</span> endpoints de API</li>"
+    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"pro.outils-mcp\">251</span> outils MCP</strong> et <span data-offre=\"pro.points-api\">38</span> points d’API</a></li>",
+    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"pro.outils-mcp\">251</span> ferramentas MCP</strong> e <span data-offre=\"pro.points-api\">38</span> endpoints de API</a></li>"
   },
   {
-    "contexte": "<li><strong><span data-offre=\"business.outils-mcp\">301</span> outils MCP</strong> et <span data-offre=\"business.points-api\">38</span> points d’API</li>",
-    "pt": "<li><strong><span data-offre=\"business.outils-mcp\">301</span> ferramentas MCP</strong> e <span data-offre=\"business.points-api\">38</span> endpoints de API</li>"
+    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"business.outils-mcp\">311</span> outils MCP</strong> et <span data-offre=\"business.points-api\">38</span> points d’API</a></li>",
+    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"business.outils-mcp\">311</span> ferramentas MCP</strong> e <span data-offre=\"business.points-api\">38</span> endpoints de API</a></li>"
   },
   {
-    "contexte": "<li><strong><span data-offre=\"entreprise.outils-mcp\">346</span> outils MCP</strong> et <span data-offre=\"entreprise.points-api\">40</span> points d’API</li>",
-    "pt": "<li><strong><span data-offre=\"entreprise.outils-mcp\">346</span> ferramentas MCP</strong> e <span data-offre=\"entreprise.points-api\">40</span> endpoints de API</li>"
+    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"entreprise.outils-mcp\">346</span> outils MCP</strong> et <span data-offre=\"entreprise.points-api\">40</span> points d’API</a></li>",
+    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"entreprise.outils-mcp\">346</span> ferramentas MCP</strong> e <span data-offre=\"entreprise.points-api\">40</span> endpoints de API</a></li>"
   },
   {
     "contexte": "<li><strong><span data-offre=\"base.widgets\">1</span> widget WhatsApp</strong> à installer sur votre site ou votre app</li>",
@@ -176,8 +176,8 @@
     "pt": "A Meta, diretamente da sua empresa, na forma de pagamento do seu Business Manager, conforme a própria tabela de preços por país e por categoria de mensagem, exceto com a linha de crédito (plano Pro ou Business), pré-paga na Messaging Me, sem cartão na Meta."
   },
   {
-    "fr": "Les réponses de vos agents IA, la préparation et la recherche de leur connaissance, la traduction et la transcription des conversations se paient sur un crédit prépayé, à l’usage. Vous le rechargez par carte, quand vous voulez.",
-    "pt": "As respostas dos seus agentes de IA, a preparação e a busca no conhecimento deles, a tradução e a transcrição das conversas são pagas com um crédito pré-pago, conforme o uso. Você recarrega com cartão, quando quiser."
+    "fr": "Les réponses de vos agents IA, la préparation et la recherche de leur connaissance, la traduction et la transcription des conversations se paient sur un crédit prépayé, à l’usage, comme l’analyse des conversations en formule Business. Vous le rechargez par carte, quand vous voulez.",
+    "pt": "As respostas dos seus agentes de IA, a preparação e a busca no conhecimento deles, a tradução e a transcrição das conversas são pagas com um crédito pré-pago, conforme o uso, assim como a análise das conversas no plano Business. Você recarrega com cartão, quando quiser."
   },
   {
     "fr": "Non. La formule Free est gratuite et sans limite de durée : vous installez le plugin dans Claude Code, votre espace se crée quand vous l’autorisez, puis vous reliez votre numéro et vous branchez votre application.",
@@ -340,8 +340,8 @@
     "pt": "O Performance Lab completo"
   },
   {
-    "fr": "Analyse des conversations",
-    "pt": "Análise das conversas"
+    "fr": "L’analyse au service de vos automations, de votre ciblage et de vos statistiques",
+    "pt": "A análise a serviço das suas automações, da sua segmentação e das suas estatísticas"
   },
   {
     "fr": "Shopify depuis la console",
@@ -440,8 +440,8 @@
     "pt": "<li><strong><span data-offre=\"solo.conservation-jours\">30</span> dias</strong> de histórico de conversas</li>"
   },
   {
-    "contexte": "<li><strong><span data-offre=\"solo.outils-mcp\">256</span> outils MCP</strong> et <span data-offre=\"solo.points-api\">38</span> points d’API</li>",
-    "pt": "<li><strong><span data-offre=\"solo.outils-mcp\">256</span> ferramentas MCP</strong> e <span data-offre=\"solo.points-api\">38</span> endpoints de API</li>"
+    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"solo.outils-mcp\">251</span> outils MCP</strong> et <span data-offre=\"solo.points-api\">38</span> points d’API</a></li>",
+    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"solo.outils-mcp\">251</span> ferramentas MCP</strong> e <span data-offre=\"solo.points-api\">38</span> endpoints de API</a></li>"
   },
   {
     "contexte": "<li><strong><span data-offre=\"solo.widgets\">1</span> widget WhatsApp</strong>, sans la mention Messaging Me</li>",

@@ -31,7 +31,7 @@ import type { EtatLigneHubspot } from './hubspot-conversation';
  * l'exécution, le numéro lu dans la propriété choisie par le client) ; ici, on décide.
  *
  * Les gardes de l'ESPACE répondent en erreur définitive (le connecteur en fait « non branché ») : l'offre qui relie
- * HubSpot (`crm`, 402), le réglage « Workflows HubSpot » (403), la ligne reliée et la filière (409). Celles de l'ENVOI
+ * HubSpot (`hubspot`, 402), le réglage « Workflows HubSpot » (403), la ligne reliée et la filière (409). Celles de l'ENVOI
  * répondent 200 avec une `issue` d'un jeu fermé, que le connecteur montre dans l'historique du workflow. Ce qui doit être
  * RELANCÉ par HubSpot (décision 6) rend 429 ou 503 avec `Retry-After`, jamais 409 : le plafond par minute, une clé en vol,
  * une lecture chez Meta en panne.
@@ -210,8 +210,8 @@ export function registerHubspotWorkflow(app: FastifyInstance, deps: HubspotWorkf
 
   /** Les gardes de l'espace, dans l'ordre : l'offre, le réglage. `false` : la réponse est déjà partie. */
   async function gardesEspace(reply: FastifyReply, tenantId: string): Promise<boolean> {
-    if (!(await deps.fonctions(tenantId)).has('crm')) {
-      reply.code(402).send(corpsRefusFonction('crm'));
+    if (!(await deps.fonctions(tenantId)).has('hubspot')) {
+      reply.code(402).send(corpsRefusFonction('hubspot'));
       return false;
     }
     if (!(await deps.workflowsBranches(tenantId))) {

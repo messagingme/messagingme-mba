@@ -4925,13 +4925,19 @@ Restent, dans l'ordre proposé :
 La vitrine les dit déjà inclus dans le Business, sans « bientôt » (décision de Julien du 2026-10-27) : chaque jour sans
 eux est une promesse publique en attente.
 
-- **Lot 2, les fonctions du Business** : l'analyse par conversation sur le crédit IA du client (prix client, commission du
-  Business ; l'Entreprise reste sur notre clé avec un plafond mensuel), HubSpot seul (la fonction `crm` se scinde : HubSpot
-  au Business, Salesforce et Batch à l'Entreprise ; la garde du bouton « Connecter HubSpot »), Mes tableaux (une fonction
-  propre, 4 tableaux en Business). À la livraison, les lignes de la carte Business prennent leur marque `data-fonction`.
-  ⚠️ La fiche d'aide HubSpot dit déjà « Avec l'offre Business », comme la vitrine (décision de Julien, 2026-10-28) :
-  jusqu'à la scission, un Business qui connecte HubSpot reçoit un refus d'offre (`crm`). À la livraison, le cas HubSpot
-  de `tests/aide-fiches-format.test.ts` redevient dérivé de `DROITS`.
+- **Lot 2, ce qui reste** (HubSpot et l'analyse des conversations sont ouverts depuis le 2026-12-24) : « Mes tableaux »,
+  sous une fonction propre, 4 tableaux en Business (la vitrine les y promet encore sans que le code les ouvre) ; et le
+  plafond mensuel de l'analyse d'une Entreprise, qui reste sur notre clé (choix de la spec : 10 000 par espace, réglable).
+- **L'analyse d'une conversation, les jaunes de la relecture du 2026-12-24** : un refus durable du modèle se retente toutes les
+  quinze minutes sans fin (à marquer `failed`) ; une conversation dont le numéro change de groupe pendant un repêchage peut
+  s'analyser, donc se débiter, deux fois ; un espace redescendu avec une analyse en file la paie encore ; la garde
+  `analyse_avancee` du worker n'a pas de test.
+- **Les cinq outils HubSpot ouverts à la console** (état, réglages, Inbox, synchro, déconnexion) s'annoncent « Plan: Solo or above »
+  dans `tools/list` et « Business » dans le tableau : passer l'annonce par `offreDeLOutil`. Et le clic à la souris sur « Outils MCP »
+  d'une carte au survol pose le focus dans un bloc `aria-hidden`.
+- **L'analyse sur un modèle plus récent et moins cher** (relevé le 2026-12-24) : elle tourne sur Claude Haiku 4.5 ; un
+  modèle plus récent d'Anthropic coûte nettement moins par jeton. À comparer sur de vraies conversations avant de changer
+  `LLM_MODEL`, son prix ajouté d'abord à `src/analysis/cout.ts`.
 - **Lot 3, l'e-mail aller-retour** : la réponse à un e-mail de scénario revient dans la conversation, l'équipe répond par
   e-mail depuis l'Inbox (fournisseur de réception à choisir, webhook signé, STOP sur le nouveau chemin d'envoi).
 - **La réserve de numéros fournis, les jaunes de la relecture du 2026-10-28** (plan

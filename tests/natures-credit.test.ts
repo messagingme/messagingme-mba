@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  NATURES_IA, NOTE_ACCOMPAGNEMENT, NOTE_ESSAI, NOTE_TRANSCRIPTION, natureDuMouvement, noteVectorisation, ventilationVide,
+  NATURES_IA, NOTE_ACCOMPAGNEMENT, NOTE_ANALYSE, NOTE_ESSAI, NOTE_TRANSCRIPTION, natureDuMouvement, noteVectorisation, ventilationVide,
 } from '../src/agent/natures-credit';
 
 describe('la nature d’un débit du crédit IA', () => {
@@ -18,6 +18,7 @@ describe('la nature d’un débit du crédit IA', () => {
     expect(natureDuMouvement('conso', noteVectorisation(37))).toBe('connaissance');
     expect(natureDuMouvement('conso', NOTE_TRANSCRIPTION)).toBe('transcription');
     expect(natureDuMouvement('conso', NOTE_ACCOMPAGNEMENT)).toBe('accompagnement');
+    expect(natureDuMouvement('conso', NOTE_ANALYSE)).toBe('analyse');
     expect(natureDuMouvement('traduction', null)).toBe('traduction');
   });
 
@@ -32,6 +33,7 @@ describe('la nature d’un débit du crédit IA', () => {
   it('les notes gardent les textes déjà écrits au journal (sinon les anciens débits changeraient de nature)', () => {
     expect(NOTE_ESSAI).toEqual({ formulaire: 'essai depuis la console', mcp: 'essai depuis le serveur MCP' });
     expect(NOTE_TRANSCRIPTION).toBe('transcription d’un vocal');
+    expect(NOTE_ANALYSE).toBe('analyse d’une conversation');
     expect(noteVectorisation(1)).toBe('vectorisation de 1 fiche de connaissance');
     expect(noteVectorisation(3)).toBe('vectorisation de 3 fiches de connaissance');
   });

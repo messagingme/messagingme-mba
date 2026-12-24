@@ -204,31 +204,32 @@ test.describe('Tools > Intégrations > HubSpot : le choix des fonctions (lot 1bi
 });
 
 // La grille du serveur, réduite à ce que l'écran lit : la réponse vient avec l'Inbox (Pro), l'analyse et les listes avec
-// Entreprise (`console-free.spec.ts` porte la grille complète).
+// Business (`console-free.spec.ts` porte la grille complète).
 const limites = { utilisateurs: null, admins: null, contacts: null, envoisModelesMois: null, automations: null, suppressionsJour: null, adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 10, badge: false, numeroInclus: true };
 const GRILLE = {
   free: { fonctions: ['aide'], limites },
   pro: { fonctions: ['inbox', 'console'], limites },
-  entreprise: { fonctions: ['inbox', 'console', 'analyse', 'crm'], limites },
+  business: { fonctions: ['inbox', 'console', 'analyse', 'hubspot'], limites },
+  entreprise: { fonctions: ['inbox', 'console', 'analyse', 'hubspot', 'analyse_avancee', 'crm'], limites },
 };
-const offre = (o: 'pro' | 'entreprise', fonctions = GRILLE[o].fonctions) => ({
+const offre = (o: 'pro' | 'business' | 'entreprise', fonctions = GRILLE[o].fonctions) => ({
   offre: o, fonctions, limites, usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 }, grille: GRILLE,
   upgradeUrl: 'https://console.e2e.test/offre',
 });
 
 test.describe('Paramètres > Intégrations > HubSpot : « Répondre aux clients depuis HubSpot » (lot 3)', () => {
-  // HubSpot n’est plus ouvert qu’à l’Entreprise dans la console (2026-11-20, demande de Julien) : une offre AVEC `crm` mais
+  // HubSpot est ouvert dès le Business (2026-12-24, décision de Julien) : une offre AVEC `hubspot` mais
   // sans une fonction garde le cas que ces tests exerçaient en Pro, la ligne par ligne.
-  test('🔴 avec HubSpot mais sans l’analyse : la réponse s’allume, l’analyse dit l’offre qui l’ouvre (Entreprise)', async ({ page }) => {
+  test('🔴 avec HubSpot mais sans l’analyse : la réponse s’allume, l’analyse dit l’offre qui l’ouvre (Business)', async ({ page }) => {
     const trace = await parametres(page, {
       reglages: CHOIX_FAIT,
       compte: { hasNumber: false, hubspotPortal: { ...PORTAIL, routingMode: 'mm_routing' } },
-      offre: offre('entreprise', ['inbox', 'console', 'crm']),
+      offre: offre('entreprise', ['inbox', 'console', 'hubspot']),
     });
     const reponse = page.getByTestId('integration-hubspot-reponse-toggle');
     await expect(page.getByTestId('integration-hubspot-reponse')).toContainText('Jamais à un contact qui a dit STOP');
     await expect(reponse).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('integration-hubspot-analyse-offre')).toHaveText('Inclus dans l’offre Entreprise.');
+    await expect(page.getByTestId('integration-hubspot-analyse-offre')).toHaveText('Inclus dans l’offre Business.');
     await expect(page.getByTestId('integration-hubspot-reponse-offre')).toHaveCount(0);
     await reponse.click();
     await expect.poll(() => trace.puts.length, { timeout: 10_000 }).toBe(1);
@@ -240,7 +241,7 @@ test.describe('Paramètres > Intégrations > HubSpot : « Répondre aux clients 
     const trace = await parametres(page, {
       reglages: { ...CHOIX_FAIT, hubspotReponse: true },
       compte: { hasNumber: false, hubspotPortal: { ...PORTAIL, routingMode: 'mm_routing' } },
-      offre: offre('entreprise', ['console', 'crm']),
+      offre: offre('entreprise', ['console', 'hubspot']),
     });
     const reponse = page.getByTestId('integration-hubspot-reponse-toggle');
     await expect(page.getByTestId('integration-hubspot-reponse-offre')).toHaveText('Inclus dans l’offre Pro.');
@@ -318,13 +319,13 @@ test.describe('Paramètres > Intégrations > HubSpot : « Workflows HubSpot : en
     expect(envoye.champs.every((c) => !('libelle' in c))).toBe(true);
   });
 
-  test('🔴 une offre sans HubSpot (Pro) : aucune carte, le volet dit l’offre qui l’ouvre (Entreprise)', async ({ page }) => {
+  test('🔴 une offre sans HubSpot (Pro) : aucune carte, le volet dit l’offre qui l’ouvre (Business)', async ({ page }) => {
     const trace = await parametres(page, {
       reglages: CHOIX_FAIT,
       compte: { hasNumber: false, hubspotPortal: { ...PORTAIL, routingMode: 'mm_routing' } },
       offre: offre('pro'),
     });
-    await expect(page.getByTestId('volet-hubspot').getByTestId('hors-offre-crm')).toContainText('Inclus dans l’offre Entreprise.');
+    await expect(page.getByTestId('volet-hubspot').getByTestId('hors-offre-hubspot')).toContainText('Inclus dans l’offre Business.');
     await expect(page.getByTestId('integration-hubspot')).toHaveCount(0);
     expect(trace.puts).toHaveLength(0);
   });

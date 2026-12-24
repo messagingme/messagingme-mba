@@ -148,6 +148,20 @@ describe('lireVueOffre', () => {
     expect(v!.fonctions.has('widget_personnalise')).toBe(true);
   });
 
+  it('🔴 spec Business, lot 2 : une API d’avant la scission de `crm` garde HubSpot et l’analyse avancée à l’Entreprise, et à elle seule', () => {
+    // Sinon la console, publiée avant l’API, ferme HubSpot à une Entreprise le temps du déploiement.
+    const avant = FONCTIONS_OFFRE.filter((f) => f !== 'hubspot' && f !== 'analyse_avancee');
+    const v = lireVueOffre({ ...BASE, offre: 'entreprise', fonctions: avant, grille: { ...BASE.grille, entreprise: { fonctions: avant, limites: limites(null) } } })!;
+    for (const f of ['hubspot', 'analyse_avancee'] as const) {
+      expect(v.fonctions.has(f), f).toBe(true);
+      expect(v.grille.entreprise.fonctions.has(f), f).toBe(true);
+      expect(v.grille.pro.fonctions.has(f), f).toBe(false);
+    }
+    // Une API d’après la scission : un `crm` sans `hubspot` ne l’ouvre plus.
+    const apres = lireVueOffre({ ...BASE, fonctions: ['crm'], grille: { ...BASE.grille, entreprise: { fonctions: [...FONCTIONS_OFFRE], limites: limites(null) } } })!;
+    expect(apres.fonctions.has('hubspot')).toBe(false);
+  });
+
   it('une API qui connaît la fonction console : la Free ne l’a pas, le Pro et l’Entreprise l’ont', () => {
     const v = lireVueOffre({ ...BASE, grille: { ...BASE.grille, pro: { fonctions: [...PRO, 'console'], limites: limites(null) } } });
     expect(v!.fonctions.has('console')).toBe(false);

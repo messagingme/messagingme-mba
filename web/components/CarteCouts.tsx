@@ -49,14 +49,16 @@ const NATURES_AFFICHEES = [
   { cle: 'transcription', fr: 'Transcription des vocaux', en: 'Voice message transcription' },
   { cle: 'traduction', fr: 'Traduction des conversations', en: 'Conversation translation' },
   { cle: 'accompagnement', fr: 'Accompagnement dans la console', en: 'Onboarding assistant' },
+  { cle: 'analyse', fr: 'Analyse des conversations', en: 'Conversation analysis' },
   { cle: 'autre', fr: 'Autres', en: 'Other' },
 ] as const satisfies ReadonlyArray<{ cle: keyof NonNullable<CoutIa['parNature']>; fr: string; en: string }>;
 
 /**
- * Les parts qui ne s'affichent que non nulles : « Autres », et l'accompagnement dans la console (lot 4 du CSM), qui ne
- * coûte au crédit qu'une fois l'enveloppe offerte épuisée, et qu'une API plus ancienne ne rend pas encore (absente : 0).
+ * Les parts qui ne s'affichent que non nulles : « Autres », l'accompagnement dans la console (lot 4 du CSM), qui ne coûte au
+ * crédit qu'une fois l'enveloppe offerte épuisée, et l'analyse, que seul un Business paie sur son crédit. Une API plus
+ * ancienne ne les rend pas encore (absentes : 0).
  */
-const PARTS_SI_NON_NULLES: ReadonlySet<string> = new Set(['autre', 'accompagnement']);
+const PARTS_SI_NON_NULLES: ReadonlySet<string> = new Set(['autre', 'accompagnement', 'analyse']);
 
 /**
  * Le chiffre de la ligne « Coût de l'IA » : le crédit débité, plus le MBA estimé quand il y en a. 🔴 Avec le MBA, le

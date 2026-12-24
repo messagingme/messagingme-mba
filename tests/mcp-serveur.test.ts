@@ -1444,14 +1444,14 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // Le RCS (lot 7 du CSM, livraison 7.6) : l'Entreprise seule, comme ses routes.
   get_rcs_channel: 'rcs', connect_rcs_channel: 'rcs', disconnect_rcs_channel: 'rcs', list_rcs_messages: 'rcs',
   create_rcs_message: 'rcs', update_rcs_message: 'rcs', delete_rcs_message: 'rcs',
-  // HubSpot (lot 7 du CSM, livraison 7.8) : le Pro et au-delà comme ses routes, et le lien d'installation l'Entreprise seule
-  // (`crm`), comme sa route ; allumer une fonction juge en plus la sienne (`set_hubspot_features`).
-  get_hubspot_state: 'console', connect_hubspot: 'crm', set_hubspot_features: 'console', set_hubspot_inbox: 'console',
+  // HubSpot (lot 7 du CSM, livraison 7.8) : le Pro et au-delà comme ses routes, et le lien d'installation le Business et
+  // l'Entreprise (`hubspot`), comme sa route ; allumer une fonction juge en plus la sienne (`set_hubspot_features`).
+  get_hubspot_state: 'console', connect_hubspot: 'hubspot', set_hubspot_features: 'console', set_hubspot_inbox: 'console',
   set_hubspot_sync: 'console', disconnect_hubspot: 'console',
-  // Les automations HubSpot (livraison 7.9) : l'Entreprise seule, comme leurs routes.
-  list_hubspot_lines: 'crm', get_hubspot_deal_stages: 'crm', create_hubspot_line: 'crm', set_hubspot_line: 'crm', delete_hubspot_line: 'crm',
-  // Les champs importés et les listes (livraison 7.10) : l'Entreprise seule, comme leurs routes.
-  get_hubspot_fields: 'crm', set_hubspot_fields: 'crm', list_hubspot_lists: 'crm', import_hubspot_list: 'crm',
+  // Les automations HubSpot (livraison 7.9) : le Business et l'Entreprise, comme leurs routes.
+  list_hubspot_lines: 'hubspot', get_hubspot_deal_stages: 'hubspot', create_hubspot_line: 'hubspot', set_hubspot_line: 'hubspot', delete_hubspot_line: 'hubspot',
+  // Les champs importés et les listes (livraison 7.10) : le Business et l'Entreprise, comme leurs routes.
+  get_hubspot_fields: 'hubspot', set_hubspot_fields: 'hubspot', list_hubspot_lists: 'hubspot', import_hubspot_list: 'hubspot',
   // La chaîne WhatsApp (livraison 7.11) : la fonction du menu Chaîne, comme ses routes.
   get_channel_state: 'chaines', connect_channel: 'chaines', disconnect_channel: 'chaines', list_channel_links: 'chaines',
   create_channel_link: 'chaines', set_channel_link: 'chaines', list_channel_posts: 'chaines', prepare_channel_post: 'chaines',
@@ -1479,8 +1479,8 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   get_message_media: 'inbox',
   erase_conversation_messages: 'inbox',
   // Les chiffres du Pro (2026-10-13) : la fonction statistiques ; get_message_stats reste ouvert (l'essentiel en Free).
-  // Ce que l'analyse a compris suit la fonction analyse (spec offres v2).
-  get_campaign_stats: 'statistiques', get_conversation_insights: 'analyse', get_ai_stats: 'statistiques',
+  // Ce que l'analyse a compris suit la fonction `analyse_avancee` (l'Entreprise).
+  get_campaign_stats: 'statistiques', get_conversation_insights: 'analyse_avancee', get_ai_stats: 'statistiques',
   // Les chiffres du reste de la console (CSM, B10, livraison 7f-1) : la fonction que l'offre applique à leur route. Les
   // statistiques par modèle, les échecs par code et le journal d'audit, la console (fermée en Free) ; la performance, le ROI
   // et la joignabilité, les statistiques.

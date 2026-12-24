@@ -21,7 +21,7 @@ const AUTORISES: Record<string, string> = {
   'src/ops/suppression-espace.pg.ts': 'le bilan avant la suppression d’un espace, un affichage',
 };
 
-/** Les six chemins qui décidaient sur le solde avant le lot B : chacun lit l'accès, jamais le solde. */
+/** Les chemins qui consomment de l'IA sur le crédit de l'espace : chacun lit l'accès, jamais le solde. */
 const DECIDEURS = [
   'src/agent/run-turn.ts',
   'src/agent/essai.ts',
@@ -29,6 +29,7 @@ const DECIDEURS = [
   'src/traduction/traduire.ts',
   'src/inbox/transcrire.ts',
   'src/agent/knowledge.pg.ts',
+  'src/analysis/job.ts',
 ];
 
 const RACINE = resolve(__dirname, '..');
@@ -55,7 +56,7 @@ describe('qui lit le solde du Crédit IA', () => {
     expect(lecteurs).toEqual(Object.keys(AUTORISES).sort());
   });
 
-  it('🔴 les six chemins qui consomment de l’IA lisent l’accès (`acces_credit_ia`), et aucun le solde', () => {
+  it('🔴 les chemins qui consomment de l’IA lisent l’accès (`acces_credit_ia`), et aucun le solde', () => {
     for (const f of DECIDEURS) {
       const texte = lire(f);
       expect(texte, f).not.toMatch(LIT_LE_SOLDE);

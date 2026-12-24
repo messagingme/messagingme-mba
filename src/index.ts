@@ -2737,8 +2737,8 @@ async function main(): Promise<void> {
     // Le menu du déclencheur « action de l'agent IA » (plan du 2026-10-13).
     actionsDeLEspace: (tenant) => new PgActionsAgent(pool).listerDeLEspace(tenant),
     champsDeLEspace: (tenant) => fieldStore.list(tenant),
-    // Les déclencheurs nés d'une analyse ne se créent qu'où l'analyse tourne (spec offres v2, livraison 5).
-    analyseOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse'),
+    // Les déclencheurs nés d'une analyse sont à l'Entreprise seule, même si le Business analyse (spec Business, lot 2).
+    analyseOuverte: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse_avancee'),
     // Les trois déclencheurs Calendly, seulement là où un compte est branché (plan du 2026-12-04). Le magasin entier.
     calendlyBranche: (tenant) => calendlyStore.espaceABranchement(tenant),
     // La relance Calendly (spec du 2026-12-06) : le bloc d'invitation, dans le publié ou le brouillon d'un scénario du Builder
@@ -4586,6 +4586,7 @@ async function main(): Promise<void> {
       tenantCode: (tenant) => resolveTenantCode(pool, tenant),
       contacts: contactStore,
       visiteursDuSite: (tenant) => espacesDuChat.has(tenant),
+      analyseCiblable: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('analyse_avancee'),
     },
     contacts: {
       contacts: contactStore,

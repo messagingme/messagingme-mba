@@ -34,7 +34,7 @@ import type { SuiviSegments } from '../crm/segments';
  * - une cible sans critère est REFUSÉE (la console appelle « tous les contacts » une cible vide, et une campagne
  *   construite dessus partirait à tout l'espace) ;
  * - ce qui dépasse un plafond est refusé, jamais tronqué (un filtre jeté élargit l'audience) ;
- * - l'analyse exige la fonction `analyse` (l'Entreprise), avec le lien de l'offre.
+ * - l'analyse exige la fonction `analyse_avancee` (l'Entreprise), avec le lien de l'offre.
  * Les critères de base du mini-CRM (B10, livraison 5b) : l'exclusion d'étiquettes, le préfixe et les chiffres du numéro,
  * le nom, les injoignables, le risque et les champs personnalisés. 🔴 Là où `buildContactFilters` JETTE une valeur mal
  * formée (une étiquette vide, une joignabilité inconnue, un opérateur de champ inconnu qui retombe sur `eq`), la cible la
@@ -518,7 +518,7 @@ export async function lireCibleMcp(
   const filtresAnalyse = Array.isArray(analyse) ? analyse : [];
   if (filtresAnalyse.length > MAX_FIELD_FILTERS) throw new RefusOutil(`paramètre « analysis » : ${MAX_FIELD_FILTERS} filtres au plus`, 'invalid_args');
   // Le rapport à la dernière analyse (lot 7b) lit l'analyse : la même fonction que les filtres d'analyse.
-  if ((filtresAnalyse.length > 0 || present(args.order_vs_analysis)) && !fonctions.has('analyse')) throw new RefusOutil(corpsRefusFonction('analyse').error, 'plan_required', { cause: 'plan_feature_unavailable', action: corpsRefusFonction('analyse').upgradeUrl });
+  if ((filtresAnalyse.length > 0 || present(args.order_vs_analysis)) && !fonctions.has('analyse_avancee')) throw new RefusOutil(corpsRefusFonction('analyse_avancee').error, 'plan_required', { cause: 'plan_feature_unavailable', action: corpsRefusFonction('analyse_avancee').upgradeUrl });
   const fieldFilters = filtresAnalyse.map((f: unknown) => {
     const { field, op, value } = (f !== null && typeof f === 'object' ? f : {}) as { field?: unknown; op?: unknown; value?: unknown };
     // Seuls les champs de la dernière analyse : un champ personnalisé n'est pas annoncé, donc pas accepté.
