@@ -1626,8 +1626,8 @@ contact : une réponse du modèle qui la recopie, en tête ou plus loin, la perd
 `alerter` le signale ; un tour de démarrage dont le bloc agent suit le modèle sans attente lit un historique qui finit
 par elle. ⚠️ La garde reconnaît la note telle qu'elle est écrite, en français, à la casse et aux blancs près (le crochet
 ouvrant n'est facultatif qu'en tête de la réponse : « une note, pas un message vocal » reste une phrase) ; une
-paraphrase ou une traduction lui échappe. ⚠️ Le corps du fil ne change pas : l'écran, l'analyse (`texteDuMessage`,
-`src/analysis/engine.ts`, qui décrit le libellé à sa façon) et l'export le lisent. ⚠️ Le libellé du moteur des campagnes
+paraphrase ou une traduction lui échappe. ⚠️ Le corps du fil ne change pas : l'écran, l'export et, pour un modèle sans texte gardé, l'analyse
+(`texteDuMessage`, `src/analysis/engine.ts`, qui décrit le libellé à sa façon) le lisent. ⚠️ Le libellé du moteur des campagnes
 (`src/campaign/engine.ts`) est le seul endroit où la mémoire trouve des valeurs : un format changé là ne fait rien
 lever, les valeurs disparaissent de la note, et `tests/agent-memoire.test.ts` le voit (il fait écrire le libellé par le
 vrai moteur).
@@ -1639,7 +1639,9 @@ les cartes (`ContenuDuModele`, `web/lib/partage/contenu-modele.ts`). Un bouton t
 l'Inbox, il compterait un clic qu'il n'a pas fait. Trois écrivains : le bloc d'un scénario (ses deux branches), le moteur des
 campagnes (le texte lu une fois par exécution), l'envoi d'un opérateur. Elle tourne après l'accord de Meta, donc ne lève jamais : `null`
 laisse le nom seul, comme pour un modèle parti avant le 2026-12-24, un texte illisible chez Meta ou lu dans une autre langue que celle
-envoyée. Lu par la bulle (`BulleModele`), la mémoire de l'agent, `get_messages` (`template`) et la carte HubSpot. ⚠️ La
+envoyée. Lu par la bulle (`BulleModele`), la mémoire de l'agent, `get_messages` (`template`), la carte HubSpot et l'analyse des
+conversations (`buildTranscript`, 1 000 caractères par modèle ; 🔴 un fil qui dépasse 6 000 caractères relit ses modèles par leur nom, du plus
+ancien au plus récent et jusqu'à tenir, pour que leur texte ne chasse jamais les mots du client). ⚠️ La
 colonne est aussi celle du chat du site, dont le contenu porte des ADRESSES de fichiers : ces lectures ne la rendent que pour un message de type
 `template`.
 

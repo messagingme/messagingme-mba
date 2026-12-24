@@ -10,7 +10,7 @@ import type { ContenuDuModele } from '../../web/lib/partage/contenu-modele';
  * des campagnes (une campagne, un envoi à une personne par Claude ou par `POST /v1/sends`, Shopify, HubSpot),
  * « [template] nom » pour un opérateur de l'Inbox. Lu tel quel, dans la bouche de l'agent, il était recopié : la
  * première réponse de l'agent après un modèle de scénario commençait par « Template « essai_9a_format_complet » »
- * (essai réel R2, 2026-12-03). Le corps du fil, lui, ne change pas : l'écran, l'analyse et l'export le lisent.
+ * (essai réel R2, 2026-12-03). Le corps du fil, lui, ne change pas : l'écran et l'export le lisent.
  *
  * L'agent reçoit une mention, qui n'est pas un texte à recopier. Elle porte ce que le contact a lu, que le fil garde depuis
  * le 2026-12-24 (`contenuDuModeleEnvoye`) ; d'un modèle parti avant, ou dont le texte était illisible à l'envoi, les seules
@@ -75,7 +75,7 @@ export function valeursEnDonnee(valeurs: string, max = VALEURS_MAX): string {
 }
 
 /** Ce que le contact a lu, d'un bloc : l'en-tête, le fichier joint, le corps, les cartes, le pied, puis ce qu'il pouvait toucher. */
-function texteDuModele(m: ContenuDuModele): string {
+export function texteDuModele(m: ContenuDuModele): string {
   const boutons = [...(m.boutons ?? []), ...(m.cartes ?? []).flatMap((c) => c.boutons)];
   const joint = m.fichier && { image: 'image jointe', video: 'vidéo jointe', document: 'document joint' }[m.fichier.genre];
   return [

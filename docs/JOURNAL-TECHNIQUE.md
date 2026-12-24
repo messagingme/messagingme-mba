@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : l'analyse des conversations lit le texte des templates
+
+Demandé par Julien après l'essai 431. L'analyse ne connaissait un template que par son nom : « oui, ça m'intéresse » se jugeait sans la
+question. En direct, sans agent (trois fichiers, réversible, sans migration), une relecture.
+
+- **Mesuré avant** : moins de 2 % des fils dépassent déjà le plafond de 6 000 caractères. Coût : environ 100 jetons d'entrée par template,
+  3 à 4 % d'une analyse médiane ; le plafond ne bouge pas.
+- **Le plafond coupe le DÉBUT du fil** : un long template y aurait chassé la demande du client. Un fil qui déborde relit donc ses templates par leur
+  nom. La relecture a vu que la première version les retirait TOUS, y compris celui auquel le client répond après des campagnes muettes : ils
+  cèdent du plus ancien au plus récent.
+- **Laissé au backlog** : la transcription d'un vocal, que l'analyse lit encore `[audio]`, et la réponse qui suit une analyse, lue sans ce qui précède.
+
 ## 2026-12-24 : notre numéro WhatsApp dans l'e-mail d'aide à la connexion
 
 Accord de Julien, une fois l'assistant éprouvé en vrai. Le numéro n'était montré que dans la console, et l'e-mail d'aide s'adresse

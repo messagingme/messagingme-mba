@@ -1809,9 +1809,13 @@ valeurs extraites (`extraireDuPayload`), pour les deux formats, avec un test de 
 
 ## 🟡 L'agent IA voit ce qui est vraiment parti, et dit l'outil qu'il ne peut plus appeler (B10, livraison 9f) : ce qui reste (2026-12-03)
 
-- **Le texte reçu d'un template (gardé depuis le 2026-12-24) n'est pas encore lu partout** : l'analyse des conversations
-  (`texteDuMessage`, `src/analysis/engine.ts`), l'Inbox de HubSpot (`src/hubspot/inbox.ts`), `GET /v1/conversations` et l'export
-  de l'historique n'en voient que le nom. Le brancher dans l'analyse allonge chaque demande au modèle : à mesurer avant.
+- **Le texte reçu d'un template (gardé depuis le 2026-12-24) n'est pas encore lu partout** : l'Inbox de HubSpot
+  (`src/hubspot/inbox.ts`), `GET /v1/conversations` et l'export de l'historique n'en voient que le nom.
+- **L'analyse des conversations lit `[audio]` d'un vocal transcrit** : `getContext` (`src/analysis/store.pg.ts`) ne rend pas
+  `transcription`, que la mémoire de l'agent lit. À citer pour ce qu'elle est (un vocal), avec la même règle de débordement.
+- **Une réponse qui arrive APRÈS une analyse se lit sans ce qui la précède** : la fenêtre part de `analyzed_at`, donc « Oui » tapé le
+  lendemain d'une question déjà analysée est tout ce que le modèle voit. Rendre aussi les derniers messages d'avant la fenêtre, marqués
+  comme déjà analysés.
 - **Un fil plein de templates longs peut faire perdre au CSM ses messages les plus récents** : `get_messages` rend du plus
   ancien au plus récent et `tronquer` (`src/csm/console/fil.ts`) coupe la fin à 24 000 caractères.
 - **L'outil enchaîné dont une étape vise un scénario supprimé ou vide n'est pas signalé** (`enchainer`, une étape

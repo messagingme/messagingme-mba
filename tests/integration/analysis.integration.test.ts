@@ -156,6 +156,17 @@ describe.skipIf(!url)('PgConversationAnalysisStore (Supabase)', () => {
     expect(ctx!.signals).toEqual({ hasHumanOutbound: true });
   });
 
+  it('getContext : un modèle envoyé porte ce que le client a lu ; le contenu d’un message du chat du site ne sort pas', async () => {
+    const store = new PgConversationAnalysisStore(pool);
+    const conv = await insertConv('33600100022');
+    const ligne = `insert into conversation_messages (conversation_id, direction, type, body, contenu, created_at) values ($1, $2, $3, $4, $5::jsonb, now() - make_interval(mins => $6))`;
+    await pool.query(ligne, [conv, 'out', 'template', 'Template « relance »', JSON.stringify({ texte: 'Votre devis expire demain.' }), 3]);
+    await pool.query(ligne, [conv, 'out', 'text', 'Notre plaquette', JSON.stringify({ texte: 'Notre plaquette', boutons: [{ texte: 'Voir', url: 'https://exemple.fr/r/jeton' }] }), 2]);
+    await pool.query(ligne, [conv, 'in', 'text', 'Oui', null, 1]);
+    const ctx = await store.getContext(conv);
+    expect(ctx!.messages.map((m) => m.modele)).toEqual([{ texte: 'Votre devis expire demain.' }, null, null]);
+  });
+
   it('🔴 getContext : une réponse de Claude signée d’une personne (origine mcp, OAuth) n’est PAS humaine', async () => {
     const store = new PgConversationAnalysisStore(pool);
     const conv = await insertConv('33600100021');

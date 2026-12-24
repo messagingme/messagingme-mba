@@ -2963,7 +2963,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 - ✅ **Conversations (analyse)** (2026-07-17, page **Analyse des conversations** depuis le 2026-07-20, renommée ainsi le 2026-09-17) : lecture de l'**analyse automatique des
   conversations** (une IA classe chaque conversation où le client a écrit : depuis le 2026-12-08, une campagne, une
   notification ou un scénario restés sans réponse ne sont pas analysés, et une réaction seule ne compte pas comme une
-  réponse ; quand le client répond, l'analyse lit aussi les messages auxquels il répond). **Quanti** : donut du **sentiment** (positif / neutre /
+  réponse ; quand le client répond, l'analyse lit aussi les messages auxquels il répond, et depuis le 2026-12-24 le texte
+  d'un template tel qu'il l'a reçu : « oui, ça m'intéresse » se juge en sachant à quoi il répond). **Quanti** : donut du **sentiment** (positif / neutre /
   négatif), barres par **intention** (demande de devis, SAV, réclamation, information, prise de RDV, achat,
   suivi de commande, retour ou échange, autre ; les trois de commerce en ligne depuis le 2026-09-25, et les
   conversations analysées avant cette date gardent leur intention d'origine, elles ne sont pas reclassées) et par
