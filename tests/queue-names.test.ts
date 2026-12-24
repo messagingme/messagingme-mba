@@ -27,6 +27,7 @@ import { FILE_GOOGLE_SHEETS } from '../src/google/travail';
 import { FILE_WOO_BRANCHEMENT } from '../src/woocommerce/finalisation';
 import { FILE_REPRISE_WOO } from '../src/woocommerce/reprise';
 import { FILE_CONVERSIONS_META } from '../src/pub/conversions-meta';
+import { FILE_ENTRANT_SITE } from '../src/chat-site/entrant';
 
 /**
  * Garde-fou anti-drift : /ops, pg-boss et le worker doivent voir la MÊME liste de files. Si on ajoute une file
@@ -79,6 +80,7 @@ describe('queue names (source unique)', () => {
       if (name === 'FILE_GOOGLE_SHEETS') return FILE_GOOGLE_SHEETS;
       if (name === 'FILE_WOO_BRANCHEMENT') return FILE_WOO_BRANCHEMENT;
       if (name === 'FILE_REPRISE_WOO') return FILE_REPRISE_WOO;
+      if (name === 'FILE_ENTRANT_SITE') return FILE_ENTRANT_SITE;
       throw new Error(`constante de file inconnue du test : ${name} (ajoute sa résolution ici)`);
     });
     const worked = [...new Set([...literals, ...resolved])];
@@ -119,6 +121,7 @@ describe('queue names (source unique)', () => {
       FILE_GOOGLE_SHEETS,
       FILE_WOO_BRANCHEMENT,
       FILE_REPRISE_WOO,
+      FILE_ENTRANT_SITE,
     };
     const resolus = new Set([...literals, ...viaConst.map((n) => RESOLUTION[n] ?? n)]);
     for (const q of BASE_QUEUES) {

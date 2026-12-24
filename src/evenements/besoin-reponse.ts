@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { canalDuFil } from '../crm/identity';
 import type { ContactDuSignal } from '../signaux/types';
 import type { LigneEnvoi } from './distribution';
 import type { JobEnvoi } from './envoi';
@@ -9,7 +10,8 @@ export { PRIORITE_BESOIN_REPONSE };
 /**
  * « MON APPLICATION RÉPOND » (lot 12, livraison B) : la remise d'un message entrant que personne ne tient, en mode
  * `application`, le confie à l'application du client par l'événement `conversation.needs_reply`, envoyé à l'adresse
- * DÉSIGNÉE (elle n'a pas à s'y abonner). L'application répond par `POST /v1/messages/whatsapp`, sans prendre le fil.
+ * DÉSIGNÉE (elle n'a pas à s'y abonner). L'application répond par `POST /v1/messages/whatsapp` (`/v1/messages/site` pour un
+ * visiteur du chat du site), sans prendre le fil.
  *
  * Aucun repli (décision de Julien du 2026-10-08) : si l'application ne répond pas, rien ne se passe, et les réessais de
  * l'envoi se lisent au journal. Seule une adresse qui ne PEUT pas recevoir (supprimée, en pause, gelée par l'offre)
@@ -68,19 +70,20 @@ export function creerDemandeALApplication(deps: DepsDemandeALApplication): Deman
       const id = idDeLaDemande(o.messageDeclencheur);
       // Le texte enregistré d'abord : la fin de parcours passe un contenu vide, et le message, lui, en a un.
       const texte = message?.text ?? (o.contenu.trim() === '' ? null : o.contenu);
+      const canal = canalDuFil(waId);
       const corps = JSON.stringify(enveloppe({
         id, type: TYPE_BESOIN_REPONSE, le: (deps.maintenant?.() ?? new Date()).toISOString(), tenantId,
         data: {
           // La fiche de TOUS les événements (`contactPublic`), jamais recopiée : sa copie ici a manqué `conversation_url`.
           contact: fiche === null ? null : contactPublic(fiche),
           conversation_id: conversationId,
-          channel: 'whatsapp',
+          channel: canal,
           message_id: o.messageDeclencheur,
           message_type: message?.type ?? null,
           text: texte,
           transcription: message?.transcription ?? null,
           form_response: message?.formulaire ?? null,
-          reply_with: { method: 'POST', path: '/v1/messages/whatsapp' },
+          reply_with: { method: 'POST', path: canal === 'site' ? '/v1/messages/site' : '/v1/messages/whatsapp' },
         },
       }));
       const envoiId = await deps.creerEnvoiNeuf({

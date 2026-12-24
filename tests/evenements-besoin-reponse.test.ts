@@ -50,6 +50,13 @@ describe('la demande de réponse à l’application', () => {
     expect(PRIORITE_BESOIN_REPONSE).toBeGreaterThan(1);
   });
 
+  it('🔴 un visiteur du site : le canal est « site », et l’application répond par la route du site', async () => {
+    const b = banc();
+    await b.demande.demander(T, 'site_0123456789abcdef0123456789abcdef', { adresseId: A, messageDeclencheur: 'site:1', contenu: 'Bonjour' });
+    // Le contact y est désigné comme ailleurs (`contact.id`) : c'est lui que la route attend.
+    expect(JSON.parse(b.lignes[0]!.corps).data).toMatchObject({ contact: { id: C }, channel: 'site', reply_with: { method: 'POST', path: '/v1/messages/site' } });
+  });
+
   it('🔴 un message redélivré par Meta garde le même identifiant d’événement : il ne part pas deux fois', async () => {
     const un = banc();
     await un.demande.demander(T, '33611111111', { adresseId: A, messageDeclencheur: 'wamid.1', contenu: 'x' });

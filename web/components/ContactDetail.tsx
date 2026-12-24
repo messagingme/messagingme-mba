@@ -39,6 +39,9 @@ import { Icone } from '@/components/Icone';
 import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { PastilleSite } from '@/components/PastilleSite';
+import { LIBELLE_VISITEUR } from '@/lib/partage/champs';
+import { nomDeLaFiche } from '@/lib/partage/visiteur';
 
 // text porte les DEUX langues [fr, en] (résolu au rendu via t(...badge.text)) : cette const vit au niveau
 // module, où useT() est inappelable. opt-in / opt-out sont identiques dans les deux langues.
@@ -635,8 +638,8 @@ export function ContactDetail({
 
   return (
     <Modale
-      titre={contact.profileName ?? contactIdentity(contact) ?? '-'}
-      sousTitre={<span className="font-mono">{contactIdentity(contact) ?? '-'}</span>}
+      titre={nomDeLaFiche(contact, t)}
+      sousTitre={contact.visiteurId ? <PastilleSite waId={contact.visiteurId} /> : <span className="font-mono">{contactIdentity(contact) ?? '-'}</span>}
       onClose={onClose}
       aCoteDuPanneau={ouverteParLeCsm}
       actions={(
@@ -699,7 +702,9 @@ export function ContactDetail({
       {/* L'enveloppe nomme le contact (lot 7 de la parité) : le CSM y entoure le nom ou un champ de base qu'il a écrit. */}
       <div data-testid={TESTID_CSM.ficheBase(contact.id)}>
       <div data-testid="fiche-champs-base" className="mt-4 grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2 text-sm">
-        <span className="text-ink-500" title={t('Le nom affiché dans WhatsApp : chaque message du contact le met à jour.', 'The name shown in WhatsApp: each message from the contact updates it.')}>{t('Nom WhatsApp', 'WhatsApp name')}</span>
+        {contact.visiteurId
+          ? <span className="text-ink-500">{t('Nom affiché', 'Display name')}</span>
+          : <span className="text-ink-500" title={t('Le nom affiché dans WhatsApp : chaque message du contact le met à jour.', 'The name shown in WhatsApp: each message from the contact updates it.')}>{t('Nom WhatsApp', 'WhatsApp name')}</span>}
         <EditableField value={contact.profileName ?? ''} busy={busy} onSave={(v) => apply({ profileName: v.trim() === '' ? null : v.trim() })} />
         <span className="text-ink-500">{t('Prénom', 'First name')}</span>
         <EditableField value={fieldValue(contact, 'prenom') ?? ''} type="text" busy={busy} onSave={(v) => saveSocleField('prenom', v)} onDelete={() => apply({ removeFields: ['prenom'] })} />
@@ -731,6 +736,16 @@ export function ContactDetail({
         <span className="font-mono text-ink-900" title={t("Dérivé du numéro (chiffres seuls) ou du BSUID. C’est la clé qui relie ce contact à sa conversation et à ses parcours. Non modifiable.", "Derived from the number (digits only) or the BSUID. It is the key linking this contact to its conversation and journeys. Not editable.")}>
           {waIdDuContact(contact) ?? <span className="font-sans text-ink-500">{t('aucun', 'none')}</span>}
         </span>
+        {/* Au contraire des deux précédents, affiché seulement quand il existe (Julien, 2026-12-23 : « un champ de base qui
+            s'active quand on a le cas ») : le chat du site ne concerne qu'une partie des espaces. */}
+        {contact.visiteurId && (
+          <>
+            <span className="text-ink-500">{t(...LIBELLE_VISITEUR)}</span>
+            <span data-testid="fiche-identifiant-visiteur" className="min-w-0 break-all font-mono text-xs text-ink-900" title={t('Donné à sa première visite du chat de votre site. C’est la clé qui relie ce contact à sa conversation. Non modifiable.', 'Given on their first visit to the chat on your website. It is the key linking this contact to its conversation. Not editable.')}>
+              {contact.visiteurId}
+            </span>
+          </>
+        )}
         {/* L'IDENTIFIANT API : la valeur que l'API publique appelle `contactId` (spec du 2026-09-24, § 10).
             Toujours affiché, avec un bouton Copier : c'est ce qu'un intégrateur vient chercher ici. */}
         <span className="text-ink-500">{t('Identifiant API', 'API ID')}</span>

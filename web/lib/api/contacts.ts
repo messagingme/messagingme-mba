@@ -23,6 +23,8 @@ export interface Contact {
    * Il sert à retrouver la fiche, jamais d'adresse d'envoi.
    */
   externalId?: string | null;
+  /** L'identifiant d'un visiteur du chat du site, qui n'a ni numéro ni compte WhatsApp. Absent pour tous les autres. */
+  visiteurId?: string;
   profileName: string | null;
   optInStatus: string;
   fields: Record<string, unknown>;

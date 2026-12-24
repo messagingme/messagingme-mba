@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { ControlOwner } from '../inbox/store.pg';
 import { MEDIA_EXPIRE_SQL } from '../inbox/media-entrant';
 import { canalLu } from '../../web/lib/partage/canaux';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import {
   encoderCurseur, idPublic, lireIdPublic, responsableDe, STATUTS_MESSAGE,
   type ConversationV1, type DepotConversationsV1, type MessageV1, type PageV1, type Reprise, type StatutMessage,
@@ -24,7 +25,7 @@ const DERNIER_ENTRANT_SQL = `(select m.created_at from conversation_messages m
    where m.conversation_id = c.id and m.direction = 'in' and m.channel = 'whatsapp'
    order by m.created_at desc limit 1)`;
 
-const SELECT_CONVERSATIONS_SQL = `select c.id, c.control_owner, c.last_direction, c.last_message_at,
+const SELECT_CONVERSATIONS_SQL = `select c.id, c.wa_id, c.control_owner, c.last_direction, c.last_message_at,
        to_char(c.last_message_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as curseur,
        (c.archived_at is not null) as archivee,
        (c.archived_at is null and ${A_TRAITER_V1_SQL}) as a_traiter,
@@ -34,7 +35,7 @@ const SELECT_CONVERSATIONS_SQL = `select c.id, c.control_owner, c.last_direction
   left join contacts ct on ct.id = c.contact_id`;
 
 interface LigneConversation {
-  id: string; control_owner: ControlOwner; last_direction: string | null; last_message_at: Date; curseur: string;
+  id: string; wa_id: string; control_owner: ControlOwner; last_direction: string | null; last_message_at: Date; curseur: string;
   archivee: boolean; a_traiter: boolean; dernier_entrant: Date | null;
   contact_id: string | null; phone_e164: string | null; profile_name: string | null; external_id: string | null;
   bsuid: string | null;
@@ -43,7 +44,10 @@ interface LigneConversation {
 const FENETRE_MS = 24 * 60 * 60 * 1000;
 
 function conversationDeLigne(r: LigneConversation, maintenant: number): ConversationV1 {
-  const finFenetre = r.dernier_entrant === null ? null : r.dernier_entrant.getTime() + FENETRE_MS;
+  // Le chat du site n'a pas de fenêtre : on peut toujours y répondre, ce que « au moins jusqu'à demain » dit sans changer le
+  // contrat (`null` y veut dire « fermée »).
+  const depuis = estAdresseDeVisiteur(r.wa_id) ? maintenant : r.dernier_entrant?.getTime() ?? null;
+  const finFenetre = depuis === null ? null : depuis + FENETRE_MS;
   return {
     id: r.id,
     contact: { id: r.contact_id, phone: r.phone_e164, name: r.profile_name, externalId: r.external_id, bsuid: r.bsuid },

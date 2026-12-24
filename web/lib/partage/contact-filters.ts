@@ -1,3 +1,4 @@
+import { CLE_VISITEUR } from './champs';
 import type { NiveauRisque } from './risque';
 
 /** Contrat des critères partagé par la console et le serveur. Les lectures SQL et les validations d'entrées
@@ -11,6 +12,22 @@ export function isContactFieldOp(v: unknown): v is ContactFieldOp {
 
 export const OPERATEURS_FICHE_SEULS = ['in', 'gte', 'lte', 'is_true', 'is_false', 'newer_than_days'] as const;
 export type OperateurFicheSeul = (typeof OPERATEURS_FICHE_SEULS)[number];
+
+/**
+ * « EST UN VISITEUR DU SITE » : l'identifiant du visiteur (`CLE_VISITEUR`) rempli (seulement eux), vide (sauf eux), ou égal
+ * (la fiche ouverte depuis une conversation du site). 🔴 Sous une clé réservée, comme les segments et pour la même raison : un
+ * serveur plus ancien la chercherait dans les champs perso et ne trouverait personne, là où il jetterait un membre neuf et
+ * viserait tout l'espace.
+ */
+export const OPERATEURS_VISITEUR = ['not_empty', 'empty', 'eq'] as const satisfies readonly ContactFieldOp[];
+
+/**
+ * Les mêmes critères, sans les visiteurs du site : l'audience d'une campagne. Sans numéro ni compte WhatsApp, aucune ne leur
+ * écrit (`buildRecipients` les écarte) ; comptés, ils feraient annoncer plus de destinataires qu'il n'en partira.
+ */
+export const horsVisiteurs = (f: ContactFilters): ContactFilters => ({
+  ...f, fieldFilters: [{ key: CLE_VISITEUR, op: 'empty', value: '' }, ...(f.fieldFilters ?? [])],
+});
 
 /**
  * `segment` : un critère de segment (commandes, activité, pays), sous une clé réservée et sa valeur en JSON
@@ -41,7 +58,7 @@ export interface ContactFilters {
 
 /**
  * Des filtres qui SÉLECTIONNENT quelqu'un : un critère posé, autre qu'une exclusion. Une exclusion seule (« tous sauf » :
- * des étiquettes, les injoignables connus, un champ qui « ne contient pas ») viserait presque tout l'espace. Une règle,
+ * des étiquettes, les injoignables connus, les visiteurs du site, un champ qui « ne contient pas ») viserait presque tout l'espace. Une règle,
  * deux portes : la cible d'un outil MCP (`src/mcp/cible.ts`) et l'enregistrement d'un segment (`src/http/segments-enregistres.ts`).
  * Un préfixe ou des chiffres de numéro qui ne portent AUCUN chiffre ne sélectionnent rien de précis non plus (relecture de
  * la livraison 7g-5) : le SQL ignore des chiffres sans chiffre (tout l'espace) et lit le préfixe `+` comme « tous les
@@ -53,7 +70,7 @@ export function filtresQuiSelectionnent(f: ContactFilters): boolean {
   return filtersActive({
     ...f, tagsExclude: undefined, joignabiliteWhatsApp: undefined,
     phonePrefix: avecUnChiffre(f.phonePrefix), phoneContains: avecUnChiffre(f.phoneContains),
-    fieldFilters: f.fieldFilters?.filter((x) => x.op !== 'not_contains'),
+    fieldFilters: f.fieldFilters?.filter((x) => x.op !== 'not_contains' && !(x.key.trim() === CLE_VISITEUR && x.op === 'empty')),
   });
 }
 

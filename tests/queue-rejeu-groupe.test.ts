@@ -40,9 +40,10 @@ async function file(nom: string, echecs: number) {
 
 describe('🔴 le rejeu dans le groupe', () => {
   it('les messages reçus, et eux seuls, se rejouent sur place : 1 s puis 3 s, 4 s au plus (décision de Julien)', () => {
-    expect(Object.keys(REJEU_DANS_LE_GROUPE_MS).sort()).toEqual(['application-entrant', 'webhook']);
-    for (const f of ['webhook', 'application-entrant']) expect(rejeuDansLeGroupe(f)).toEqual([1_000, 3_000]);
-    for (const f of BASE_QUEUES.filter((x) => x !== 'webhook' && x !== 'application-entrant')) expect(rejeuDansLeGroupe(f), f).toEqual([]);
+    const recus = ['application-entrant', 'chat-site-entrant', 'webhook'];
+    expect(Object.keys(REJEU_DANS_LE_GROUPE_MS).sort()).toEqual(recus);
+    for (const f of recus) expect(rejeuDansLeGroupe(f)).toEqual([1_000, 3_000]);
+    for (const f of BASE_QUEUES.filter((x) => !recus.includes(x))) expect(rejeuDansLeGroupe(f), f).toEqual([]);
   });
 
   it('une panne passagère se rattrape sur place, après 1 s, sans rendre la main à pg-boss', async () => {

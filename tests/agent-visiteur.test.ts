@@ -26,6 +26,8 @@ const V = 'site_0123456789abcdef0123456789abcdef';
 
 const NUMERO: VariableDeclaree = { nom: 'tel', type: 'string', origine: { type: 'fiche', cle: 'wa_id' } };
 const NOM: VariableDeclaree = { nom: 'nom', type: 'string', origine: { type: 'fiche', cle: 'nom' } };
+const EMAIL: VariableDeclaree = { nom: 'email', type: 'string', origine: { type: 'champ', cle: 'email' } };
+const REFERENCE: VariableDeclaree = { nom: 'ref', type: 'string', origine: { type: 'fiche', cle: 'external_id' } };
 
 function appelHttp(variables: VariableDeclaree[]) {
   const partis: string[] = [];
@@ -43,7 +45,7 @@ function appelHttp(variables: VariableDeclaree[]) {
       marquerEpreuve: async () => {},
     },
     requetes: { parId: async () => requete },
-    fiche: { ficheDuContact: async () => ({ nom: 'Camille' }) },
+    fiche: { ficheDuContact: async () => ({ nom: 'Camille', external_id: null }) },
     transportHttp: creerTransportConnecteurHttp({
       fetch: (async (url: string) => {
         partis.push(String(url));
@@ -52,9 +54,9 @@ function appelHttp(variables: VariableDeclaree[]) {
       verifierResolution: async () => ({ ok: true }),
     }),
   });
-  const pour = (waId: string): Promise<Awaited<ReturnType<typeof appel>>> => {
+  const pour = (waId: string, champs: Record<string, unknown> = {}): Promise<Awaited<ReturnType<typeof appel>>> => {
     const p: AppelConnecteur = {
-      tenantId: 't1', waId, contact: null, requestId: 'rq1', maxBytes: 16_384, args: {}, signal: AbortSignal.timeout(5_000),
+      tenantId: 't1', waId, contact: { nom: 'Camille', tags: [], champs }, requestId: 'rq1', maxBytes: 16_384, args: {}, signal: AbortSignal.timeout(5_000),
       fichiers: null, journal: null, lecture: { nature: 'integre', champs: null },
     };
     return appel(p);
@@ -75,6 +77,20 @@ describe('un appel API pour un visiteur (agent IA et bloc « Appel HTTP » d’u
     }
   });
 
+  it('🔴 l’e-mail ou la référence du client, VIDES, arrêtent l’appel ; donnés par le visiteur, ils partent', async () => {
+    for (const v of [EMAIL, REFERENCE]) {
+      const b = appelHttp([{ ...v, requis: false }]);
+      const r = await b.pour(V);
+      expect(r).toMatchObject({ ok: false, contenu: { erreur: expect.stringContaining(v.nom) } });
+      expect(b.partis).toEqual([]);
+      // Sur WhatsApp, c'est la case « requise » qui décide, comme avant.
+      expect((await b.pour(W)).contenu).toEqual({ total: 3 });
+    }
+    const b = appelHttp([EMAIL]);
+    await b.pour(V, { email: 'camille@exemple.fr' });
+    expect(b.partis).toEqual(['https://api.client.fr/v1/commandes?email=camille%40exemple.fr']);
+  });
+
   it('un appel qui ne l’utilise pas part, comme sur WhatsApp', async () => {
     const b = appelHttp([NOM]);
     expect((await b.pour(V)).contenu).toEqual({ total: 3 });
@@ -83,20 +99,23 @@ describe('un appel API pour un visiteur (agent IA et bloc « Appel HTTP » d’u
 });
 
 describe('un outil d’un serveur MCP pour un visiteur', () => {
-  const outil = (contactPath: string): OutilDefini => ({
+  const outil = (param: OutilDefini['params']): OutilDefini => ({
     ...SANS_MCP, ...AUCUN_GESTE(), id: 'to1', tenantId: 't1', origin: 'mcp', nePasUtiliser: '', name: 'commandes', description: 'd',
-    params: [{ name: 'client', type: 'string', source: 'contact', contactPath }], binding: {}, sourceId: 'src1', requestId: null,
+    params: param, binding: {}, sourceId: 'src1', requestId: null,
     nature: 'integre', outputPaths: [], risk: 'read', timeoutMs: 5_000, maxBytes: 16_384, autonome: false,
   });
-  const jouer = async (contactPath: string, waId: string) => {
+  const jouer = async (contactPath: string, waId: string, o: { champ?: string; champs?: Record<string, unknown> } = {}) => {
     const recus: unknown[] = [];
     const deps: ToolExecutorDeps = {
-      catalogue: { byName: async () => outil(contactPath), listActifs: async () => [] },
+      catalogue: {
+        byName: async () => outil([{ name: 'client', type: 'string', ...(o.champ ? { source: 'champ', cle: o.champ } : { source: 'contact', contactPath }) }]),
+        listActifs: async () => [],
+      },
       journal: JOURNAL_MUET, sessions: { compterAppel: async () => {} }, executerGeste: GESTE_MUET,
       resolveurs: { mcp: async ({ args }) => { recus.push(args); return { contenu: { ok: true } }; } },
     };
     const ctx: ContexteAppel = {
-      tenantId: 't1', agentId: 'ag1', sessionId: 's1', runId: 'r1', workflowId: 'wf1', waId, contact: { nom: 'Camille', tags: [], champs: {} },
+      tenantId: 't1', agentId: 'ag1', sessionId: 's1', runId: 'r1', workflowId: 'wf1', waId, contact: { nom: 'Camille', tags: [], champs: o.champs ?? {} },
       contactInconnu: 'tous', appelsRestants: 5, budgetRestantMicroEur: 10_000, deadline: Date.now() + 30_000,
     };
     return { r: await executeTool({ name: 'commandes', argumentsJson: '{}' }, ctx, deps), recus };
@@ -108,6 +127,14 @@ describe('un outil d’un serveur MCP pour un visiteur', () => {
     expect(JSON.stringify(visiteur.r.contenu)).toContain('numéro WhatsApp');
     expect(visiteur.recus).toEqual([]);
     expect((await jouer('wa_id', W)).recus).toEqual([{ client: W }]);
+  });
+
+  it('🔴 cloué à l’e-mail que le visiteur n’a pas donné, il est refusé ; donné, il part ; un autre champ vide ne l’arrête pas', async () => {
+    const vide = await jouer('', V, { champ: 'email' });
+    expect([vide.r.status, vide.recus]).toEqual(['refuse', []]);
+    expect((await jouer('', V, { champ: 'email', champs: { email: 'c@exemple.fr' } })).recus).toEqual([{ client: 'c@exemple.fr' }]);
+    expect((await jouer('', W, { champ: 'email' })).recus).toEqual([{ client: null }]);
+    expect((await jouer('', V, { champ: 'ville' })).recus).toEqual([{ client: null }]);
   });
 
   it('un outil cloué au nom part', async () => {

@@ -44,6 +44,8 @@ function WidgetsInner({ session }: { session: Session }) {
   const [widgets, setWidgets] = useState<Widget[]>([]);
   // La limite de l'offre, lue avec la liste (`null` : sans limite, Business et Entreprise) ; le serveur tranche.
   const [limite, setLimite] = useState<number | null>(null);
+  // Le chat sur le site, que le serveur n'ouvre qu'à certains espaces : ailleurs, l'écran n'en montre rien et n'en envoie rien.
+  const [chat, setChat] = useState(false);
   const [scenarios, setScenarios] = useState<WorkflowSummary[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -62,6 +64,7 @@ function WidgetsInner({ session }: { session: Session }) {
       // tableau, et le premier `.map` démonterait l'écran.
       setWidgets(Array.isArray(w?.widgets) ? w.widgets : []);
       setLimite(typeof w?.limite === 'number' ? w.limite : null);
+      setChat(w?.chat === true);
       setScenarios(Array.isArray(s?.workflows) ? s.workflows : []);
     } catch (err) {
       if (estAnnulation(err)) return;
@@ -145,6 +148,8 @@ function WidgetsInner({ session }: { session: Session }) {
       {edition !== null ? (
         <WidgetFormulaire
           key={`${edition.mode === 'creation' ? 'creation' : edition.widget.id}-${personnalisable}`}
+          tenantId={session.tenantId}
+          chat={chat}
           initial={edition.mode === 'creation' ? null : edition.widget}
           scenarios={scenarios}
           personnalisable={personnalisable}
@@ -210,6 +215,9 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
 }) {
   const t = useT();
   const [copie, setCopie] = useState(false);
+  // La bulle ouvre-t-elle le chat sur le site ? `parWhatsapp` : quelque chose y mène encore à WhatsApp, donc au message pré-rempli.
+  const site = w.chat?.ouvre === 'site' ? w.chat : null;
+  const parWhatsapp = site === null || (site.reglage.whatsapp && w.waMeUrl !== null);
 
   // `mba` : le répondeur automatique de l'espace, l'agent de Meta ou l'agent IA désigné (lot 5). `agent`, que le serveur
   // refuse désormais à l'écriture, n'existe qu'en base : il répond comme le réglage de l'espace, et se dit comme lui.
@@ -231,9 +239,21 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink-900">{w.nom}</h2>
-          <p className="mt-0.5 text-sm text-ink-500">
-            {t('Message : ', 'Message: ')}<span className="text-ink-900">{w.phrase}</span>
-          </p>
+          {site && (
+            <p className="mt-0.5 text-sm text-ink-900">
+              {t('Ouvre le chat sur votre site.', 'Opens the chat on your website.')}{' '}
+              {w.actif && (
+                <a href={site.essai} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline" data-testid="widget-voir-le-chat">
+                  {t('Voir le chat', 'See the chat')}
+                </a>
+              )}
+            </p>
+          )}
+          {parWhatsapp && (
+            <p className="mt-0.5 text-sm text-ink-500">
+              {t('Message : ', 'Message: ')}<span className="text-ink-900">{w.phrase}</span>
+            </p>
+          )}
           {w.scenarioSupprime ? (
             <p className="mt-1 text-sm text-danger-700" data-testid="widget-scenario-supprime">
               {t('Scénario supprimé : ce widget ne démarre plus rien. ', 'Scenario deleted: this widget no longer starts anything. ')}
@@ -276,7 +296,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
           {!w.actif && (
             <p className="text-sm text-ink-500">{t('Éteint : la balise reste posée, la bulle n’apparaît plus.', 'Off: the tag stays in place, the bubble no longer appears.')}</p>
           )}
-          <QrDuLien lien={w.waMeUrl} />
+          {parWhatsapp && <QrDuLien lien={w.waMeUrl} />}
         </div>
         {/* Hors offre, la bulle telle que le site la sert : l'apparence standard (spec Business). */}
         <WidgetApercu
@@ -285,7 +305,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, onModifier, onBasc
           libelle={personnalisable ? w.libelle : APPARENCE_STANDARD.libelle}
           avatarUrl={personnalisable ? w.avatarUrl : APPARENCE_STANDARD.avatarUrl}
           badge={w.badge}
-          grisee={w.waMeUrl === null}
+          grisee={site === null && w.waMeUrl === null}
         />
       </div>
     </li>

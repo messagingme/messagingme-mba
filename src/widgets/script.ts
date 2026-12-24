@@ -125,7 +125,7 @@ const ICONE = 'M12 2C6.48 2 2 6.03 2 11c0 2.4 1.05 4.58 2.77 6.2L4 22l4.98-1.77C
  * La feuille de style, CONSTANTE. La couleur du client se pose par `style.backgroundColor`, que le navigateur
  * refuse si la valeur n'est pas une couleur ; le coin, par une table fermée.
  */
-const CSS = [
+export const CSS = [
   ':host{all:initial}',
   '.boite{display:flex;flex-direction:column;align-items:flex-end;gap:8px;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2937}',
   '.boite.gauche{align-items:flex-start}',
@@ -145,22 +145,8 @@ const CSS = [
   '.badge{margin:0;font-size:11px;color:#6b7280}',
 ].join('');
 
-/**
- * Le corps du script, une constante : aucune valeur n'y est concaténée, tout ce qui varie est lu dans `D`.
- *
- * - Il attend `DOMContentLoaded` si la page se charge encore : la balise est posée en `async`, elle peut
- *   s'exécuter avant que `body` existe.
- * - Shadow DOM FERMÉ : le style du site ne casse pas la bulle, celui de la bulle ne fuit pas sur le site, et le
- *   site ne peut pas atteindre ses nœuds par `shadowRoot`.
- * - 🔴 L'ombre ne protège pas l'HÔTE : vu du site, c'est un `div` vide, que masque un thème qui cache les `div:empty`
- *   (celui de la boutique d'essai Shopify, mesuré le 2026-10-30 : `display: none`, bulle invisible). Son `display` se
- *   pose donc en ligne et en `important`, ce qu'aucune feuille du site ne bat.
- * - Tactile (`pointer: coarse`) : le clic suit le lien, WhatsApp s'ouvre sur le téléphone. Ordinateur : le clic
- *   ouvre un panneau avec le QR code et le lien, ouvert dans un nouvel onglet.
- * - Grisée : un `span` sans lien ni gestionnaire de clic, avec `title` et `aria-label`.
- */
-const CORPS = `var CSS = ${JSON.stringify(CSS)};
-var ICONE = ${JSON.stringify(ICONE)};
+/** Ce que la bulle du chat du site reprend (`src/chat-site/bulle.ts`) : le dessin, les coins, la langue, le tactile. */
+export const FONCTIONS_BULLE = `var ICONE = ${JSON.stringify(ICONE)};
 var COINS = { bas_droite: ['bottom', 'right'], bas_gauche: ['bottom', 'left'], haut_droite: ['top', 'right'], haut_gauche: ['top', 'left'] };
 function icone() {
   var ns = 'http://www.w3.org/2000/svg';
@@ -186,7 +172,29 @@ function langue() {
 function tactile() {
   return typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 }
-function monter() {
+`;
+
+/** Le départ : la balise est posée en `async`, elle peut s'exécuter avant que `body` existe. */
+export const DEPART = `if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monter);
+else monter();
+`;
+
+/**
+ * Le corps du script, une constante : aucune valeur n'y est concaténée, tout ce qui varie est lu dans `D`.
+ *
+ * - Il attend `DOMContentLoaded` si la page se charge encore : la balise est posée en `async`, elle peut
+ *   s'exécuter avant que `body` existe.
+ * - Shadow DOM FERMÉ : le style du site ne casse pas la bulle, celui de la bulle ne fuit pas sur le site, et le
+ *   site ne peut pas atteindre ses nœuds par `shadowRoot`.
+ * - 🔴 L'ombre ne protège pas l'HÔTE : vu du site, c'est un `div` vide, que masque un thème qui cache les `div:empty`
+ *   (celui de la boutique d'essai Shopify, mesuré le 2026-10-30 : `display: none`, bulle invisible). Son `display` se
+ *   pose donc en ligne et en `important`, ce qu'aucune feuille du site ne bat.
+ * - Tactile (`pointer: coarse`) : le clic suit le lien, WhatsApp s'ouvre sur le téléphone. Ordinateur : le clic
+ *   ouvre un panneau avec le QR code et le lien, ouvert dans un nouvel onglet.
+ * - Grisée : un `span` sans lien ni gestionnaire de clic, avec `title` et `aria-label`.
+ */
+const CORPS = `var CSS = ${JSON.stringify(CSS)};
+${FONCTIONS_BULLE}function monter() {
   if (!document.body || typeof document.body.attachShadow !== 'function') return;
   var T = TEXTES[langue()];
   var coin = Object.prototype.hasOwnProperty.call(COINS, D.position) ? COINS[D.position] : COINS.bas_droite;
@@ -276,6 +284,4 @@ function monter() {
   }
   document.body.appendChild(hote);
 }
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', monter);
-else monter();
-`;
+${DEPART}`;

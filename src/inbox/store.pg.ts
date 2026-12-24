@@ -18,7 +18,8 @@ import { dureeConservationSql } from './retention';
 import { DROITS, GRACE_RETOUR_BASE_JOURS } from '../offres/offres';
 import { FENETRE_SERVICE_MS } from '../workflow/engine';
 import type { EcritureDuFil } from './fil';
-import { canalDuFil, estAdresseDeVisiteur, PREFIXE_VISITEUR } from '../crm/identity';
+import { canalDuFil, estAdresseDeVisiteur, estVisiteurSql } from '../crm/identity';
+import { debutDAdresseCherche } from '../../web/lib/partage/visiteur';
 import type { ContenuDuSite } from '../chat-site/contenu';
 import { canalLu, type Canal } from '../../web/lib/partage/canaux';
 import {
@@ -1212,14 +1213,20 @@ export class PgInboxStore implements InboxStore {
       params.push(motifLitteral(recherche));
       const texte = `$${params.length}`;
       // Le numéro, sur ses seuls chiffres dès que le texte en porte trois (« +33 6 12 » trouve 33612…), sinon tel quel.
-      // L'identifiant d'un visiteur du site se cherche tel quel, et les chiffres au hasard qu'il porte ne sont pas un numéro.
-      const chiffres = estAdresseDeVisiteur(recherche) ? '' : recherche.replace(/\D/g, '');
-      let numero = `c.wa_id ilike ${texte}`;
+      const chiffres = recherche.replace(/\D/g, '');
+      let adresse = `c.wa_id ilike ${texte}`;
       if (chiffres.length >= 3) {
         params.push(`%${chiffres}%`);
-        numero = `(c.wa_id like $${params.length} and left(c.wa_id, ${PREFIXE_VISITEUR.length}) <> '${PREFIXE_VISITEUR}')`;
+        adresse = `c.wa_id like $${params.length}`;
       }
-      where.push(`(ct.profile_name ilike ${texte} or ${numero} or c.last_preview ilike ${texte})`);
+      // Un visiteur du site, par le nom que la liste lui donne : les chiffres au hasard de son identifiant ne sont pas un numéro.
+      adresse = `(${adresse} and not ${estVisiteurSql('c.wa_id')})`;
+      const debut = debutDAdresseCherche(recherche);
+      if (debut !== null) {
+        params.push(debut);
+        adresse = `(${adresse} or starts_with(c.wa_id, $${params.length}))`;
+      }
+      where.push(`(ct.profile_name ilike ${texte} or ${adresse} or c.last_preview ilike ${texte})`);
     }
     if (opts.depuis !== undefined) {
       params.push(opts.depuis);
@@ -2091,7 +2098,7 @@ export class PgInboxStore implements InboxStore {
 
   /**
    * Ce que l'e-mail « une conversation attend votre équipe » lit (lot 7, livraison B) : la conversation, le nom de profil
-   * du contact, et son dernier message WhatsApp. Scopé à l'espace, la fiche jointe dans le même espace. `null` si la
+   * du contact, et son dernier message WhatsApp, ou écrit dans le chat du site. Scopé à l'espace, la fiche jointe dans le même espace. `null` si la
    * conversation n'existe pas dans cet espace.
    */
   async contexteDuPassage(tenantId: string, waId: string): Promise<{
@@ -2100,7 +2107,7 @@ export class PgInboxStore implements InboxStore {
     const res = await this.pool.query<{ id: string; wa_id: string; profile_name: string | null; dernier_in: Date | null }>(
       `select c.id, c.wa_id, ct.profile_name,
               (select max(m.created_at) from conversation_messages m
-                where m.conversation_id = c.id and m.direction = 'in' and m.channel = 'whatsapp') as dernier_in
+                where m.conversation_id = c.id and m.direction = 'in' and m.channel in ('whatsapp', 'site')) as dernier_in
          from conversations c
          left join contacts ct on ct.id = c.contact_id and ct.tenant_id = c.tenant_id
         where c.tenant_id = $1 and c.wa_id = $2`,

@@ -56,7 +56,7 @@ function ligne(sur: Partial<WidgetRow> = {}): WidgetRow {
   return {
     id: randomUUID(), tenantId: 't1', code: newTrackingCode(), nom: 'Site vitrine', phrase: 'Bonjour, je viens du site',
     devenir: null, agentId: null, workflowId: null, couleur: '#25d366', position: 'bas_droite', libelle: null,
-    avatarUrl: null, badge: true, actif: true, maxParHeure: null,
+    avatarUrl: null, badge: true, actif: true, maxParHeure: null, ouvre: 'whatsapp', chat: null,
     createdAt: '2026-10-02T10:00:00.000Z', updatedAt: '2026-10-02T10:00:00.000Z',
     ...sur,
   };

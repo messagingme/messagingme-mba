@@ -27,6 +27,17 @@ describe('🔴 la vérification Turnstile échoue FERMÉ', () => {
     expect(await creerVerificateurTurnstile('secret', async () => { throw new Error('réseau'); }).verifier('jeton', null)).toBe(false);
   });
 
+  it('🔴 le chat du site sait si le jeton est refusé ou si Cloudflare se tait', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const juger = (rep: () => Promise<{ ok: boolean; json(): Promise<unknown> }>) => creerVerificateurTurnstile('secret', rep).verifierAvecPanne('jeton', null);
+    expect(await juger(reponse(true, { success: true }))).toBe('accepte');
+    expect(await juger(reponse(true, { success: false }))).toBe('refuse');
+    expect(await creerVerificateurTurnstile('secret', vi.fn()).verifierAvecPanne('', null)).toBe('refuse');
+    expect(await juger(reponse(true, { autre: 1 }))).toBe('muet');
+    expect(await juger(reponse(false, { success: false }))).toBe('muet');
+    expect(await juger(async () => { throw new Error('réseau'); })).toBe('muet');
+  });
+
   it('un jeton vide ou trop long ne part même pas chez Cloudflare', async () => {
     const fetchImpl = vi.fn();
     const v = creerVerificateurTurnstile('secret', fetchImpl);

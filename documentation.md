@@ -184,7 +184,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) ; les signaux WhatsApp remontent en événements sur le profil Klaviyo connu de la fiche (lot C) | `src/klaviyo/`, `src/http/klaviyo.ts`, `src/mcp/outils-klaviyo.ts`, `src/signaux/klaviyo.ts`, `src/signaux/travail-klaviyo.ts`, `src/signaux/integration-klaviyo.pg.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
 | **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
-| **Chat du site** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le chat du site »). Aucune porte n'y fait encore entrer personne | `src/chat-site/` | | `contacts` (`visiteur_id`), `conversation_messages` (`contenu`) | |
+| **Chat du site** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le chat du site »). Fermé à tout espace hors de `CHAT_SITE_ESPACES` | `src/chat-site/`, `src/http/chat-site.ts` | | `contacts` (`visiteur_id`), `conversation_messages` (`contenu`), `widgets` (`ouvre`, `chat`) | `chat-site-entrant` |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
 | **Serveur MCP et son OAuth** | Claude et les autres clients MCP (ChatGPT, Cursor, VS Code, Lovable) lisent et agissent dans un espace, par une clé d'API ou un jeton OAuth (§ 7) | `src/mcp/`, `src/http/mcp.ts`, `src/oauth/`, `src/http/oauth.ts`, `src/http/oauth-consentement.ts` | `/developers/mcp` | `oauth_autorisations`, `oauth_codes`, `oauth_clients` | `retention-oauth` |
 | **Exploitation** | vue cross-tenant, recharge de crédit, alertes, suppression d'un espace, duplication d'un scénario entre espaces (§ 10) | `src/ops/` | `/ops` | `worker_heartbeat`, `audit_log`, `espaces_supprimes` | `dlq-sweep` |
@@ -2654,8 +2654,8 @@ Chantier ouvert, pas un acquis.
 
 ### Le chat du site : le troisième canal, sous les règles de WhatsApp
 
-`site` est un canal de message et de parcours, comme `whatsapp` et `rcs` (`CANAUX`, `web/lib/partage/canaux.ts`). ⚠️
-Aucune porte n'y fait encore entrer personne : ni widget, ni route publique, donc aucun visiteur en production.
+`site` est un canal de message et de parcours, comme `whatsapp` et `rcs` (`CANAUX`, `web/lib/partage/canaux.ts`). Il
+s'ouvre par un widget dont `widgets.ouvre` vaut `site`, dans un espace de `CHAT_SITE_ESPACES` (vide : personne).
 
 🔴 **Le canal se lit sur l'ADRESSE, jamais sur un réglage ni sur la fiche.** L'identifiant d'un visiteur (`site_` et
 trente-deux caractères au hasard) est aussi le `wa_id` de son fil et de ses parcours : chaque chemin qui reçoit une adresse
@@ -2692,6 +2692,48 @@ Ce qui change pour un visiteur, et rien d'autre :
   (`REFUS_VISITEUR_SANS_NUMERO`), que la donnée soit requise ou non : il partirait sans clé, au risque de rendre les
   commandes de tout le monde.
 - **Ni campagne ni envoi de l'API ne le vise** : on n'écrit pas le premier à quelqu'un qui a fermé la page.
+
+**La porte** (`src/http/chat-site.ts`, `/chat/:code`, classe `code-url`) est la seule entrée d'un visiteur, et la seule page
+de l'API qu'un autre site peut mettre dans un cadre.
+- 🔴 L'espace vient du WIDGET (le code de l'adresse), le visiteur de son JETON signé, présenté dans `x-chat-jeton`, jamais du
+  corps. Le jeton (`src/chat-site/jeton.ts`) signe l'espace sans l'écrire, n'expire pas, et le navigateur le garde dans le
+  stockage du site du client : `AUTH_SECRET` changé, chaque visiteur redevient un inconnu.
+- 🔴 L'identifiant d'un visiteur DÉRIVE d'une clé tirée par son navigateur (`visiteurNe`) : un premier message renvoyé, sa réponse
+  perdue, reste d'une seule personne et n'arrive qu'une fois.
+- La porte n'écrit ni fiche ni conversation : elle compte, vérifie, puis enfile dans `chat-site-entrant`. Une réponse touchée se
+  retrouve dans le message qu'on a montré (`reponseProposee`), son texte aussi.
+- Un visiteur dont la fiche a été effacée repart à neuf (410) ; une fiche de moins de dix minutes peut n'être pas encore écrite.
+- **Un fichier** s'ouvre par une adresse signée pour lui seul, une demi-heure au plus (`src/chat-site/fichiers.ts`). La médiathèque se
+  lit par plages, au bucket ; une adresse du client ou de Meta passe par le téléchargement gardé des en-têtes de modèle.
+
+**La réception** (`src/chat-site/entrant.ts`, worker) rejoue l'ordre de `handleWebhookJob` avec les MÊMES fonctions : déjà reçu,
+espace plein, `processInbound`, automations, avance, remise. Le widget remplace la phrase de WhatsApp : son scénario part à
+chaque nouvelle VISITE (aucun parcours n'attend, rien d'écrit depuis 24 heures), par le runner des automations et ses gardes. Quand
+le panneau montrait déjà le premier message du scénario (`src/chat-site/ouverture.ts` : des boutons ou une question, sans donnée de
+la fiche ni fichier), le scénario part d'abord et le geste du visiteur en est la réponse. 🔴 L'avance commune du worker
+(`avanceDesParcours`) lit le canal sur l'adresse : `'whatsapp'` écrit en dur y ferait taire chaque réponse d'un visiteur.
+
+**Le panneau et la bulle** sont du JavaScript simple, sans construction, servis par l'API : `src/chat-site/panneau.client.js` et
+`panneau.css` écrits dans la page (leur empreinte est dans sa CSP), `src/chat-site/bulle.ts` servie par la balise du widget.
+🔴 Tout texte y entre par `textContent`, un lien n'est suivi qu'en `http` ou `https`, et ce qui varie passe par `enJson`.
+`tests/chat-site-panneau.test.ts` et `chat-site-bulle.test.ts` les EXÉCUTENT contre un faux navigateur.
+
+**La console** montre le chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
+`CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Le filtre « Visiteurs du
+site », la condition « est un visiteur du site » et le champ de base suivent un seul drapeau, `visiteurs` de
+`GET /tenants/:t/champs-fiche` (`useVisiteursDuSite`) ; déjà posés dans un segment ou un scénario, ils se voient partout. Le reste se
+lit sur l'adresse :
+- **sans nom, il s'appelle « Visiteur 3f9a »** (`nomSansProfil`, `nomDeLaFiche`), avec une pastille « Site » (`PastilleSite`). 🔴 L'Inbox
+  le cherche par ce que l'écran affiche (`debutDAdresseCherche`), jamais par les chiffres de son code ;
+- sa conversation n'offre ni modèle, ni fichier, ni RCS, ni l'agent de Meta : le serveur les refuserait ;
+- 🔴 **l'audience d'une campagne se lit sans les visiteurs** (`horsVisiteurs`), la liste comme les comptes du récapitulatif : le
+  serveur les écarte à l'envoi, un compte qui les garderait promettrait des messages qui ne partiront pas.
+
+**L'application d'un client** (« Mon application répond ») lui répond par `POST /v1/messages/site`, là où l'événement
+`conversation.needs_reply` renvoie pour lui (`reply_with`). Mêmes clés et même réponse que `POST /v1/messages/whatsapp` : un
+programme qui suit `reply_with` et répond par `contact.id` marche sur les deux canaux. Un contact WhatsApp y est refusé. ⚠️ La route est
+montée mais pas annoncée : elle n'entre dans la doc, le contrat OpenAPI et le SDK qu'à la mise en vente (`PAS_ENCORE_ANNONCEES`,
+`tests/api-doc-endpoints.test.ts`).
 
 Le reste est la règle commune. Un visiteur compte dans la limite de contacts, et l'espace plein suit la même règle quel que
 soit le canal (décision de Julien du 2026-12-23) : le contact créé le premier laisse sa place si l'option est cochée. La purge
@@ -3893,7 +3935,8 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   CHECK à SENS UNIQUE sur `agent_id` et `workflow_id`, écrits `coalesce(devenir = 'x', false)` parce qu'un CHECK qui
   vaut NULL est satisfait. Les deux clés étrangères sont en `on delete set null` : un scénario supprimé rend le
   widget INERTE sans le détruire. `widgets_phrase_key` rend la phrase unique par espace, à la casse et aux espaces
-  près.
+  près. `ouvre` (0379, `whatsapp` ou `site`) dit ce que la bulle ouvre, `chat` porte le réglage du panneau (`lireReglageDuChat` : ce
+  qui ne se lit pas prend son défaut).
 - `widget_tirs` (0201) : l'anti-rebond et le plafond horaire du scénario d'un widget, clé `(widget_id, wa_id)`. Il
   porte un numéro : 🔴 la purge RGPD l'efface par TOUS les identifiants de la personne (`waIdsDeLaPersonne` : ses
   fils, les chiffres de sa fiche, son BSUID et son identifiant de visiteur), parce que la rétention efface les fils et
@@ -5030,7 +5073,7 @@ La cadence de polling se règle **par file**, sur la latence réellement utile, 
 
 | Latence | Cadence | Files |
 |---|---|---|
-| conversationnelle (quelqu'un attend) | 2 s | `webhook`, `agent-turn` |
+| conversationnelle (quelqu'un attend) | 2 s | `webhook`, `chat-site-entrant`, `agent-turn` |
 | interactive (l'opérateur regarde l'écran) | 5 s | `campaign-run`, `automation-event`, `evenements-distribution`, `evenements-envoi` (l'application d'un client attend) |
 | de fond (personne n'attend) | 30 s | `webhook-status`, `analyze-conversation`, `push-analysis`, `hubspot-catchup`, `optout-poussee`, `hubspot-stop`, les files d'adaptateur de signaux (`signaux-batch`, `signaux-klaviyo`, et toute future `signaux-*`) |
 | dépôt inspecté, consommé par personne | 60 s | toute DLQ |
@@ -5308,8 +5351,9 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
     réservées, pas les destinataires), plus rien ce jour-là. ⚠️ Le compte précède la réservation sans verrou : deux
     passages simultanés au bord du plafond peuvent le dépasser de peu, ce qui est accepté. Un espace dont l'offre
     n'ouvre pas l'Inbox (`inboxOuverte`, la Free) reçoit `transfert_equipe_free` : répondre depuis Claude ou
-    l'application, le bouton vers l'offre ; une offre illisible garde l'e-mail ordinaire. 🔴 Le plafond compte les DEUX
-    clés (`CLES_TRANSFERT`), sinon la version Free y échapperait.
+    l'application, le bouton vers l'offre ; une offre illisible garde l'e-mail ordinaire. Pour un visiteur du site,
+    `transfert_equipe_site` : son nom ou le code que l'Inbox affiche, sans numéro ni fin de fenêtre. 🔴 Le plafond compte
+    les TROIS clés (`CLES_TRANSFERT`), sinon une version y échapperait.
 - **Le passage à l'équipe dans HubSpot** (`push-handoff`, `src/analysis/push-handoff.ts`). `prevenirEquipe` est la
   composition de l'e-mail ci-dessus (inchangé, avec son filtre du quart d'heure) et d'un enfilement `push-handoff`
   `{ tenantId, waId }` (`composerPassageEquipe`), posé seulement quand `HUBSPOT_SERVICE_URL` est configuré. 🔴 L'enfilement
@@ -6750,7 +6794,9 @@ le voit, sur le serveur construit : chaque route qui a perdu son `forbidNonAdmin
 
 🔴 **LES EN-TÊTES DE SÉCURITÉ SONT ENFORÇANTS DES DEUX CÔTÉS** (API depuis le 2026-09-10, CSP de la console depuis
 le 2026-11-03). La surface de l'API est petite et connue (du JSON, deux redirections, des images, deux pages HTML
-d'erreur de lien) : sa CSP est donc fermée, `default-src 'none'`, et elle vit dans `src/http/entetes-securite.ts`. La
+d'erreur de lien) : sa CSP est donc fermée, `default-src 'none'`, et elle vit dans `src/http/entetes-securite.ts`. Une route
+change les siens par `config.entetes` (`null` en retire un) : 🔴 la page du chat du site et sa page d'essai seulement, dont la première
+s'ouvre dans un cadre chez n'importe qui (`frame-ancestors *`). La
 console est une application Next entière avec le SDK Meta et Google Sign-In : sa CSP (`web/next.config.mjs`) est
 d'abord restée en Report-Only, le temps de lire ce que les vrais navigateurs signalaient (les appels du SDK Meta vers
 `www.facebook.com` et `connect.facebook.net` pendant la connexion d'un numéro, invisibles des e2e), puis bloque.
@@ -7442,6 +7488,12 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   journalise au plus une fois par minute. ⚠️ `/r/:code` et `/m/:code` n'ont PAS ce frein, délibérément : leurs
   codes réels sont très nombreux et cliqués en rafale par des contacts, un tel budget y refuserait des clics réels
   après un redémarrage.
+- **La porte du chat du site** (`src/chat-site/plafonds.ts`), comptée au total des copies : par visiteur, 20 messages par minute et
+  200 par jour (`CHAT_SITE_MESSAGES_PAR_MINUTE`, `_PAR_JOUR`) ; par heure et par espace, 20 nouveaux visiteurs d'un même réseau et 200
+  en tout (`CHAT_SITE_NOUVEAUX_PAR_RESEAU`, `_PAR_ESPACE`). 0 retire la fenêtre. Au premier message seulement, le défi Turnstile :
+  🔴 Cloudflare muet, il PASSE (`verifierAvecPanne`), tenu par ces plafonds, là où l'inscription et la connexion refusent. Un navigateur
+  qui n'obtient aucune preuve (bloqueur, réseau d'entreprise) ne peut pas envoyer ce premier message : le panneau le dit. Les codes
+  jamais vus partagent le budget ci-dessus, et chaque visiteur relit au plus à un rythme local à la copie.
 - La règle qui les unit : un limiteur consulté AVANT la base sur une clé choisie par l'appelant, avec une table
   bornée, se remplit de clés inventées, et le vrai client, dont l'entrée expire à chaque fenêtre, revient comme
   une clé neuve et se fait refuser. La protection devient un moyen de couper un client.
@@ -10985,6 +11037,12 @@ avec elle) garde son test de parité.
 | `src/workflow/conditions.ts` -> `sortiesDeCondition`, `famillesDeCondition` | 🔴 les sorties d'un bloc Condition (une par famille, puis « Sinon ») et la lecture de ses familles, compatibilité des blocs d'avant comprise. Aucun lecteur du graphe n'écrit `true` / `false` : voir § 4.3 |
 | `src/crm/identity.ts` -> `waIdOfTarget` | la règle wa_id pour une cible d'envoi |
 | `src/crm/identity.ts` -> `estAdresseDeVisiteur`, `canalDuFil` | 🔴 reconnaître un visiteur du site, à son ADRESSE et à elle seule (§ 5) : ni un réglage, ni la fiche, ni le canal d'un message ne le disent |
+| `web/lib/partage/visiteur.ts` -> `nomSansProfil`, `nomDeLaFiche`, `codeDuVisiteur` | comment s'appelle un contact sans nom : son numéro, ou « Visiteur 3f9a » pour qui vient du chat du site ; le code court va aussi dans l'e-mail à l'équipe |
+| `web/components/PastilleSite.tsx` | la pastille « Site » : elle se rend ou non d'après l'adresse, l'appelant n'a rien à tester |
+| `web/lib/partage/contact-filters.ts` -> `horsVisiteurs` | les mêmes filtres sans les visiteurs du site, pour compter ou lister qui une campagne peut joindre |
+| `src/crm/identity.ts` -> `estVisiteurSql` | la même reconnaissance en SQL, pour exclure les visiteurs d'une lecture (HubSpot) ou n'en lire qu'eux |
+| `src/crm/consentement.ts` -> `estUnStop` | 🔴 ce message est-il une demande d'arrêt ? Faux pour un visiteur. La porte d'un espace plein et l'écriture d'un entrant demandent la même chose |
+| `src/chat-site/jeton.ts` -> `signatureDuChat` | signer pour le chat du site : une clé dérivée de `AUTH_SECRET` par usage (jeton, naissance, fichier, stockage) |
 | `src/chat-site/envois.ts` -> `creerEcrireAuVisiteur`, `creerEnvoisDuSite`, `envoisSelonLAdresse` | 🔴 écrire à un visiteur : le seul écrivain de son fil pour un robot, les envois d'un bloc joués pour lui, et l'aiguillage d'un envoi entre WhatsApp et le site |
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |
 | `src/api/consentement.ts` -> `appliquerConsentement` | le consentement écrit par une machine, et sa ligne d'audit |

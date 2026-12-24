@@ -41,6 +41,7 @@ describe.skipIf(!url)('la gestion des widgets (Postgres réel)', () => {
   const brut = (p: string): WidgetInput => ({
     nom: 'itest-widget-gestion', phrase: p, devenir: null, agentId: null, workflowId: null, couleur: '#25d366',
     position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true, maxParHeure: null,
+    ouvre: 'whatsapp', chat: null,
   });
   const widgetsDe = async (tenant: string) =>
     (await pool.query<{ phrase: string; workflow_id: string | null }>(

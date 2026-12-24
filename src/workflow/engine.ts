@@ -1013,6 +1013,11 @@ export interface WalkOptions {
    */
   mbaActif?: boolean;
   /**
+   * Le canal ne rend aucun accusé : sur le chat du site, un modèle écrit est un modèle livré. Le parcours n'attend donc pas,
+   * sur un modèle dont « En cas d'échec » est branché, un accusé qui ne viendra jamais.
+   */
+  sansAccuse?: boolean;
+  /**
    * La suite « Puis, sans attendre » d'un message rapide à boutons : le parcours s'arrête AVANT le premier bloc qui
    * attendrait (`passeSansAttente`), sans l'envoyer, et son repos est alors `done`. Posée par `walk` lui-même, jamais
    * par un appelant : le curseur reste sur le message, c'est lui qui attend la réponse.
@@ -1167,7 +1172,7 @@ export function walk(graph: WorkflowGraph, startNodeId: string, ctx?: EvalContex
       if (delai > 0) return { actions, rest: { status: 'waiting', nodeId: current, timeoutInMs: delai } };
       // Sortie « En cas d'échec » branchée (Julien, 2026-11-20) : le parcours attend sur le template l'accusé de Meta.
       // `failed` le fait partir par cette sortie, `delivered` (ou `read`) par la suite libre (`WorkflowExecutor.templateLivre`).
-      if (node.type === 'template' && a && aSortieNonLivre(graph, current)) return { actions, rest: { status: 'waiting', nodeId: current } };
+      if (node.type === 'template' && a && opts?.sansAccuse !== true && aSortieNonLivre(graph, current)) return { actions, rest: { status: 'waiting', nodeId: current } };
       // Sans MBA : seul un message rapide sans bouton continue. Avec MBA : toute étape qui n'offre pas de choix
       // continue, l'agent de Meta répondant à sa place.
       const continuer = !etapeOffreUnChoix(a) && (opts?.mbaActif === true || opts?.evenement === true || a?.kind === 'sendQuickMessage');

@@ -483,6 +483,15 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Pro planını görüntüle',
     },
+    transfert_equipe_site: {
+      sujet: 'Sitenizin bir ziyaretçisi ekibinizi bekliyor: {{contact}}',
+      corps: [
+        'Merhaba,',
+        'Sitenizin bir ziyaretçisi ({{contact}}) yanıt bekliyor: konuşması az önce {{espace}} çalışma alanının ekibine devredildi.',
+        'Claude’dan ya da kendi uygulamanızdan istediğiniz zaman yanıt verebilirsiniz: site sohbetinde 24 saat sınırı yoktur. Hâlâ sitenizdeyse yanıtınızı sohbette okur, değilse bir sonraki ziyaretinde.',
+      ].join('\n\n'),
+      bouton: 'Konuşmayı aç',
+    },
     bienvenue: {
       sujet: 'Messaging Me’ye hoş geldiniz',
       corps: [

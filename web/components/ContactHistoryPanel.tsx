@@ -12,6 +12,8 @@ import { toCsv, downloadCsv } from '@/lib/csv';
 import { Bouton } from '@/components/Bouton';
 import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
+import { PastilleSite } from '@/components/PastilleSite';
+import { estAdresseDeVisiteur } from '@/lib/partage/visiteur';
 import { useFermeture } from '@/lib/use-offre';
 import { nomDeLOffre, offreQuiOuvre, type VueOffre } from '@/lib/offre';
 
@@ -244,7 +246,7 @@ function ConversationRow({ conv, stamp, analyseFermee }: { conv: ContactConversa
         <div className="min-w-0">
           <p className="truncate text-ink-900">{conv.lastPreview ?? <span className="text-ink-500">{t('(sans aperçu)', '(no preview)')}</span>}</p>
           <p className="text-xs text-ink-500">
-            {conv.messagesCount} {t('message(s)', 'message(s)')} · <span className="font-mono">{conv.waId}</span>
+            {conv.messagesCount} {t('message(s)', 'message(s)')} · {estAdresseDeVisiteur(conv.waId) ? <PastilleSite waId={conv.waId} /> : <span className="font-mono">{conv.waId}</span>}
           </p>
         </div>
         <span className="shrink-0 text-xs text-ink-500">{stamp(conv.lastMessageAt)}</span>

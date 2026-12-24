@@ -9,10 +9,11 @@ import { PgChannelsMeLinkStore } from '../channels-me/link-store.pg';
 import { PgWorkflowStore, etatDuScenario, type EtatScenario } from '../workflow/store.pg';
 import { PgWidgetStore, type DevenirWidget, type PositionWidget, type WidgetInput, type WidgetRow } from './store.pg';
 import {
-  APPARENCE_STANDARD, COULEUR_PAR_DEFAUT, MAX_LIBELLE_WIDGET, MAX_NOM_WIDGET, MAX_PHRASE_WIDGET, POSITIONS_WIDGET,
+  APPARENCE_STANDARD, COULEUR_PAR_DEFAUT, estAdresseWeb, lireReglageDuChat, MAX_ACCUEIL_CHAT, MAX_LIBELLE_WIDGET, MAX_NOM_CHAT, MAX_NOM_WIDGET,
+  MAX_PHRASE_CHAT, MAX_PHRASE_WIDGET, MAX_PHRASES_CHAT, OUVERTURES_WIDGET, POSITIONS_WIDGET, type OuvertureWidget, type ReglageDuChat,
 } from '../../web/lib/partage/widgets';
 import { enConflitAvec, phrasesEnConflit } from './phrases';
-import { adresseDuScript, baliseDuScript, lienDuWidget, type NumeroDuWidget } from './adresses';
+import { adresseDEssai, adresseDuScript, baliseDuScript, lienDuWidget, type NumeroDuWidget } from './adresses';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction } from '../offres/refus';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { Offre } from '../offres/offres';
@@ -102,9 +103,28 @@ const CHAMPS = {
  */
 export const saisieDeModification = z.object(CHAMPS).partial().strict();
 export const saisieDeCreation = z.object(CHAMPS).partial().required({ nom: true, phrase: true }).strict();
-type Saisie = z.infer<typeof saisieDeModification>;
 /** Les champs qu'une saisie peut porter, la même liste pour la route et pour les outils MCP. */
-export type ChampWidget = keyof Saisie;
+export type ChampWidget = keyof z.infer<typeof saisieDeModification>;
+
+/**
+ * Le chat sur le site (0379), que la console règle en plus, pour les seuls espaces où il est ouvert (`DepsWidgets.chatDuSite`). ⚠️ Hors de
+ * `CHAMPS`, que lisent les outils de Claude : le chat n'est annoncé nulle part avant sa mise en vente. Partout ailleurs, ces deux clés
+ * restent des clés inconnues.
+ */
+const CHAMPS_DU_CHAT = {
+  ouvre: z.enum(OUVERTURES_WIDGET).optional(),
+  chat: z.object({
+    nom: texteFacultatif(MAX_NOM_CHAT),
+    accueil: texteFacultatif(MAX_ACCUEIL_CHAT),
+    phrases: z.array(z.string().trim().min(1).max(MAX_PHRASE_CHAT)).max(MAX_PHRASES_CHAT),
+    whatsapp: z.boolean(),
+    confidentialite: texteFacultatif(MAX_AVATAR_URL).refine((v) => v === null || estAdresseWeb(v)),
+  }).strict().optional(),
+};
+/** La saisie de la console là où le chat est ouvert (exportées pour la parité des champs, `tests/parite/champs.ts`). */
+export const saisieDeModificationAvecChat = saisieDeModification.extend(CHAMPS_DU_CHAT);
+export const saisieDeCreationAvecChat = saisieDeCreation.extend(CHAMPS_DU_CHAT);
+type Saisie = z.infer<typeof saisieDeModificationAvecChat>;
 
 /** Ce qu'il faut savoir d'un champ refusé pour corriger sa saisie, sans lire le code. */
 const AIDE_DES_CHAMPS: Readonly<Record<string, string>> = {
@@ -118,12 +138,19 @@ const AIDE_DES_CHAMPS: Readonly<Record<string, string>> = {
   avatarUrl: 'l’avatar (une adresse qui commence par https://)',
   actif: 'actif (vrai ou faux)',
   maxParHeure: `le plafond horaire (un entier de 1 à ${MAX_PAR_HEURE_WIDGET}, ou null)`,
+  ouvre: 'ce que la bulle ouvre (« whatsapp » ou « site »)',
+  chat: 'le réglage du chat',
+  'chat.nom': `le nom affiché en haut du chat (${MAX_NOM_CHAT} caractères au plus)`,
+  'chat.accueil': `le message d’accueil (${MAX_ACCUEIL_CHAT} caractères au plus)`,
+  'chat.phrases': `les phrases proposées (${MAX_PHRASES_CHAT} au plus, ${MAX_PHRASE_CHAT} caractères chacune)`,
+  'chat.confidentialite': 'le lien vers votre confidentialité (une adresse qui commence par https://)',
 };
 
 function messageDeSaisie(erreur: z.ZodError): string {
   const premier = erreur.issues[0];
   if (premier?.code === 'unrecognized_keys') return `Champ inconnu : ${premier.keys.join(', ')}.`;
-  const aide = AIDE_DES_CHAMPS[String(premier?.path[0] ?? '')];
+  const chemin = premier?.path ?? [];
+  const aide = AIDE_DES_CHAMPS[chemin.slice(0, 2).join('.')] ?? AIDE_DES_CHAMPS[String(chemin[0] ?? '')];
   return aide ? `Valeur invalide pour ${aide}.` : 'Corps de requête invalide.';
 }
 
@@ -311,6 +338,8 @@ async function preparer(
       badge: courant?.badge ?? true,
       actif: s.actif ?? courant?.actif ?? true,
       maxParHeure: s.maxParHeure !== undefined ? s.maxParHeure : (courant?.maxParHeure ?? null),
+      ouvre: s.ouvre ?? courant?.ouvre ?? 'whatsapp',
+      chat: s.chat ?? courant?.chat ?? null,
     },
   };
 }
@@ -326,8 +355,8 @@ function estPhraseDejaPrise(err: unknown): boolean {
     && 'constraint' in err && err.constraint === 'widgets_phrase_key';
 }
 
-export async function creerWidget(deps: DepsGestionWidgets, tenantId: string, corps: unknown): Promise<Issue<WidgetRow>> {
-  const lu = saisieDeCreation.safeParse(corps ?? {});
+export async function creerWidget(deps: DepsGestionWidgets, tenantId: string, corps: unknown, chatDuSite = false): Promise<Issue<WidgetRow>> {
+  const lu = (chatDuSite ? saisieDeCreationAvecChat : saisieDeCreation).safeParse(corps ?? {});
   if (!lu.success) return refus(400, messageDeSaisie(lu.error));
   const [existants, { offre, droits }] = await Promise.all([deps.widgets.lister(tenantId), deps.offres.offreDe(tenantId)]);
   // ⚠️ Deux créations simultanées peuvent passer à 4 et finir à 6 : un dépassement d'un widget, sans conséquence,
@@ -347,10 +376,10 @@ export async function creerWidget(deps: DepsGestionWidgets, tenantId: string, co
 
 /** Une modification PARTIELLE : un champ absent garde sa valeur, `null` efface un champ facultatif. */
 export async function modifierWidget(
-  deps: DepsGestionWidgets, tenantId: string, id: string, corps: unknown,
+  deps: DepsGestionWidgets, tenantId: string, id: string, corps: unknown, chatDuSite = false,
 ): Promise<Issue<WidgetRow>> {
   if (!estUuid(id)) return refus(404, WIDGET_INCONNU);
-  const lu = saisieDeModification.safeParse(corps ?? {});
+  const lu = (chatDuSite ? saisieDeModificationAvecChat : saisieDeModification).safeParse(corps ?? {});
   if (!lu.success) return refus(400, messageDeSaisie(lu.error));
   // `lister` et non une lecture par identifiant : elle porte aussi les AUTRES widgets, contre lesquels la phrase se
   // compare, et c'est elle qui permet d'exclure le widget lui-même de cette comparaison.
@@ -405,13 +434,20 @@ export interface VueWidget {
    * du 2026-10-02). Le widget pose encore son étiquette, mais ne démarre plus rien.
    */
   scenarioSupprime: boolean;
+  /** Le chat sur le site, présent là seulement où il est ouvert (`DepsWidgets.chatDuSite`). */
+  chat?: {
+    ouvre: OuvertureWidget;
+    reglage: ReglageDuChat;
+    /** La page où le client parle à son chat avant de le poser. */
+    essai: string;
+  };
 }
 
 /**
  * Champ par champ, sans étaler la ligne : `tenantId` et `agentId` n'ont rien à faire dans ce que l'écran ou un
  * assistant reçoit, et un champ ajouté demain à `WidgetRow` ne doit pas sortir sans qu'on l'ait décidé ici.
  */
-export function vueDuWidget(w: WidgetRow, baseApi: string, numero: NumeroDuWidget | null): VueWidget {
+export function vueDuWidget(w: WidgetRow, baseApi: string, numero: NumeroDuWidget | null, chatDuSite = false): VueWidget {
   const adresseScript = adresseDuScript(baseApi, w.code);
   return {
     id: w.id,
@@ -433,6 +469,7 @@ export function vueDuWidget(w: WidgetRow, baseApi: string, numero: NumeroDuWidge
     balise: baliseDuScript(adresseScript),
     waMeUrl: lienDuWidget(numero, w.phrase),
     scenarioSupprime: w.devenir === 'scenario' && w.workflowId === null,
+    ...(chatDuSite ? { chat: { ouvre: w.ouvre, reglage: lireReglageDuChat(w.chat), essai: adresseDEssai(baseApi, w.code) } } : {}),
   };
 }
 
@@ -449,7 +486,11 @@ export interface DepsWidgets {
    * l'outil ne la recomposent : l'écran et l'assistant reçoivent l'adresse et la balise prêtes à copier.
    */
   baseApi: string;
+  /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Absent : fermé. */
+  chatDuSite?(tenantId: string): boolean;
 }
+
+export const chatOuvertA = (deps: DepsWidgets, tenantId: string): boolean => deps.chatDuSite?.(tenantId) === true;
 
 /**
  * La mise en vue des widgets d'un espace. 🔴 Le numéro est lu AVANT toute écriture : lu après, sa panne rendrait une
@@ -457,14 +498,14 @@ export interface DepsWidgets {
  */
 export async function miseEnVue(deps: DepsWidgets, tenantId: string): Promise<(w: WidgetRow) => VueWidget> {
   const numero = await deps.numero(tenantId);
-  return (w) => vueDuWidget(w, deps.baseApi, numero);
+  return (w) => vueDuWidget(w, deps.baseApi, numero, chatOuvertA(deps, tenantId));
 }
 
 /** La liste d'un espace telle que la console et le MCP la rendent, avec la limite qui s'applique à la création. */
-export async function listerEnVue(deps: DepsWidgets, tenantId: string): Promise<{ widgets: VueWidget[]; limite: number | null }> {
+export async function listerEnVue(deps: DepsWidgets, tenantId: string): Promise<{ widgets: VueWidget[]; limite: number | null; chat?: true }> {
   const [widgets, vue, { droits }] = await Promise.all([
     deps.gestion.widgets.lister(tenantId), miseEnVue(deps, tenantId), deps.gestion.offres.offreDe(tenantId),
   ]);
   // `null` : sans limite (Business, Entreprise).
-  return { widgets: widgets.map(vue), limite: droits.limites.widgets };
+  return { widgets: widgets.map(vue), limite: droits.limites.widgets, ...(chatOuvertA(deps, tenantId) ? { chat: true } : {}) };
 }

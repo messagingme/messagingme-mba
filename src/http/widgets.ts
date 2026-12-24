@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Guard } from '../auth/middleware';
 import {
-  creerWidget, listerEnVue, miseEnVue, modifierWidget, supprimerWidget, type DepsWidgets,
+  chatOuvertA, creerWidget, listerEnVue, miseEnVue, modifierWidget, supprimerWidget, type DepsWidgets,
 } from '../widgets/gestion';
 import { espaceVerifie } from './scope';
 import { corpsDuRefus } from '../lib/issue';
@@ -28,7 +28,7 @@ export function registerWidgets(app: FastifyInstance, deps: WidgetsRouteDeps, ga
   app.post(base, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const vue = await miseEnVue(deps, tenant);
-    const r = await creerWidget(deps.gestion, tenant, req.body);
+    const r = await creerWidget(deps.gestion, tenant, req.body, chatOuvertA(deps, tenant));
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(201).send({ widget: vue(r.valeur) });
   });
@@ -36,7 +36,7 @@ export function registerWidgets(app: FastifyInstance, deps: WidgetsRouteDeps, ga
   app.patch<{ Params: { id: string } }>(`${base}/:id`, opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const vue = await miseEnVue(deps, tenant);
-    const r = await modifierWidget(deps.gestion, tenant, req.params.id, req.body);
+    const r = await modifierWidget(deps.gestion, tenant, req.params.id, req.body, chatOuvertA(deps, tenant));
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(200).send({ widget: vue(r.valeur) });
   });

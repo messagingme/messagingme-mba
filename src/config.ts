@@ -4,6 +4,16 @@ import { PLAFOND_API_DEFAUT } from './auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from './api/quotas';
 import { DELAI_PARCOURS_TIENT_LE_FIL_MS } from './inbox/parcours-tient-le-fil';
 
+/** Une liste d'espaces, leurs identifiants séparés par des virgules. Vide : aucun. 🔴 Illisible : refusée au chargement. */
+const listeDEspaces = (nom: string) => z.string().default('').refine(
+  (v) => v.split(',').map((e) => e.trim()).filter((e) => e !== '').every((e) => z.string().uuid().safeParse(e).success),
+  { message: `${nom} : des identifiants d’espace (uuid) séparés par des virgules` },
+);
+
+/** Les espaces d'une `listeDEspaces`. */
+export const espacesDe = (liste: string): ReadonlySet<string> =>
+  new Set(liste.split(',').map((e) => e.trim().toLowerCase()).filter((e) => e !== ''));
+
 /** Exporté pour les tests : `config` est parsé à l'import, donc inutilisable pour vérifier les fail-fast ;
  *  le schéma, lui, se parse à la demande. */
 export const schema = z.object({
@@ -218,10 +228,18 @@ export const schema = z.object({
    * coexistence (`src/historique-whatsapp/`, lot 1) : leurs identifiants, séparés par des virgules. Vide : aucun. Lue par
    * l'API seule. 🔴 Une valeur illisible est refusée au chargement : l'import ne se demande qu'une fois par connexion.
    */
-  HISTORIQUE_WHATSAPP_ESPACES: z.string().default('').refine(
-    (v) => v.split(',').map((e) => e.trim()).filter((e) => e !== '').every((e) => z.string().uuid().safeParse(e).success),
-    { message: 'HISTORIQUE_WHATSAPP_ESPACES : des identifiants d’espace (uuid) séparés par des virgules' },
-  ),
+  HISTORIQUE_WHATSAPP_ESPACES: listeDEspaces('HISTORIQUE_WHATSAPP_ESPACES'),
+  /**
+   * Les espaces à qui le chat du site est ouvert (`src/chat-site/`, lot 2) : leurs identifiants, séparés par des virgules. Vide :
+   * fermé à tous. Lue par l'API seule.
+   */
+  CHAT_SITE_ESPACES: listeDEspaces('CHAT_SITE_ESPACES'),
+  /** Ce qu'un visiteur du site envoie au plus, par minute et par jour (UTC). 0 retire la fenêtre. */
+  CHAT_SITE_MESSAGES_PAR_MINUTE: z.coerce.number().int().min(0).default(20),
+  CHAT_SITE_MESSAGES_PAR_JOUR: z.coerce.number().int().min(0).default(200),
+  /** Combien de nouveaux visiteurs un espace reçoit au plus par heure, depuis un même réseau et en tout. 0 retire la fenêtre. */
+  CHAT_SITE_NOUVEAUX_PAR_RESEAU: z.coerce.number().int().min(0).default(20),
+  CHAT_SITE_NOUVEAUX_PAR_ESPACE: z.coerce.number().int().min(0).default(200),
   /** Alerte Telegram du worker (erreurs pg-boss, échecs de balayage). Lue dans l'environnement : le conteneur
    *  worker n'a pas accès au config.json de l'hôte utilisé par les crons ops. Vide -> aucune alerte. */
   TELEGRAM_BOT_TOKEN: z.string().default(''),
@@ -443,6 +461,12 @@ export const schema = z.object({
    * sans jeton et elle est refusée (`DEPLOY.md`).
    */
   TURNSTILE_SECRET_KEY: z.string().default(''),
+  /**
+   * La clé PUBLIQUE du même widget Turnstile, pour le panneau du chat, que l'API sert elle-même (la console a la sienne, figée à son
+   * build). Il faut les deux, et l'adresse de l'API dans la liste des domaines du widget chez Cloudflare. Vide -> pas de défi, les
+   * plafonds seuls.
+   */
+  TURNSTILE_SITE_KEY: z.string().default(''),
   /**
    * Le total horaire des demandes de lien d'inscription au-delà duquel tout est refusé (lot identité B) ; une alerte
    * Telegram part bien avant, à 30. 0 le désactive : le levier d'urgence d'une campagne qui amènerait des centaines
@@ -1198,6 +1222,11 @@ const constantes = {
    * nombre demande de refaire cette arithmétique.
    */
   WEBHOOK_CONCURRENCY: 8,
+  /**
+   * Messages du chat du site traités en parallèle (`chat-site-entrant`), un seul par visiteur. À part des entrants de WhatsApp :
+   * une rafale venue d'une page publique ne prend pas leur place. Un job dure le temps de quelques requêtes ; à mesurer au lot 6.
+   */
+  CHAT_SITE_CONCURRENCY: 4,
   /**
    * Accusés de Meta traités en parallèle (`webhook-status`), un seul par contact : le receveur pose la même clé de
    * groupe que pour les entrants (`cleDeContact`, numéro et contact), donc deux accusés d'un même contact ne tournent

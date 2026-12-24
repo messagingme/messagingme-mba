@@ -34,7 +34,7 @@ import { corpsRequete as creationAppel, patchSchema as patchAppel, testSchema as
 import { ajoutConnecteurSchema } from '../../src/http/agent-tools';
 import { creationSchema as creationServeurMcp, proposeSchema as proposeOutilMcp, reglageSchema as reglageOutilMcp } from '../../src/http/agent-mcp';
 import { saisieAchatWhatsapp } from '../../src/stripe/achat-whatsapp';
-import { saisieDeCreation as creationWidget, saisieDeModification as modificationWidget } from '../../src/widgets/gestion';
+import { saisieDeCreationAvecChat as creationWidget, saisieDeModificationAvecChat as modificationWidget } from '../../src/widgets/gestion';
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../../src/http/import';
 import { corpsCleKlaviyo, corpsSegmentsKlaviyo } from '../../src/http/klaviyo';
@@ -86,6 +86,8 @@ const GRAPHE_PAR_LA_RECETTE = 'le graphe de la console (ses blocs, leurs positio
   + 'tenu, dans les deux sens, par les tests de la recette (tests/workflow-recette*.test.ts, tests/mcp-outils-scenarios.test.ts)';
 /** Le schéma l'accepte, le service le refuse (`DEVENIR_AGENT_A_VENIR`, décision de Julien du 2026-10-02). */
 const DEVENIR_AGENT = { valeurs: ['agent'], raison: 'refusé par le service tant que le devenir « agent IA » est à venir (décision du 2026-10-02)' };
+/** Le chat sur le site (lot 2 de `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). */
+const CHAT_DU_SITE = 'le chat sur le site, ouvert aux seuls espaces de CHAT_SITE_ESPACES : Claude ne le règle ni ne l’annonce avant sa mise en vente (lot 6)';
 /** Les contacts (B10, livraison 8c-3). */
 const BSUID_ABSENT = '🔴 donné pour un numéro déjà connu, il remplacerait celui de la fiche (l’upsert le pose par-dessus) et y '
   + 'rattacherait les messages d’une autre personne : la console seule le saisit, get_contact le lit (B10, livraison 7g-1)';
@@ -392,8 +394,8 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'DELETE /workflows/:id/programmation': SANS_CORPS,
 
   // Les widgets
-  'POST /widgets': { schema: creationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },
-  'PATCH /widgets/:id': { schema: modificationWidget, valeursAbsentes: { devenir: DEVENIR_AGENT } },
+  'POST /widgets': { schema: creationWidget, absents: { ouvre: CHAT_DU_SITE, chat: CHAT_DU_SITE }, valeursAbsentes: { devenir: DEVENIR_AGENT } },
+  'PATCH /widgets/:id': { schema: modificationWidget, absents: { ouvre: CHAT_DU_SITE, chat: CHAT_DU_SITE }, valeursAbsentes: { devenir: DEVENIR_AGENT } },
   // Supprimer une bulle (B10, livraison 7e-2).
   'DELETE /widgets/:id': SANS_CORPS,
 

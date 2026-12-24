@@ -3,11 +3,16 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { getEnrichment, getEtatPassage } from '../../src/analysis/enrichment';
+import { PgPassagesHubspot } from '../../src/analysis/passages-hubspot';
+import { PgConversationsV1 } from '../../src/api/conversations-v1.pg';
 import { creerEcrireAuVisiteur } from '../../src/chat-site/envois';
 import { PgContactStore, type RemplacementFait } from '../../src/crm/contact-store.pg';
+import { PgInboxHubspotStore } from '../../src/hubspot/inbox';
+import { PgATraiterHubspot } from '../../src/inbox/a-traiter-hubspot.pg';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 import { PgTrackedLinkStore } from '../../src/links/tracked-links.pg';
 import { PgRcsMediaStore } from '../../src/rcs/media-store.pg';
+import { PgBoutonApresParcours } from '../../src/workflow/bouton-apres-parcours.pg';
 
 /**
  * UN VISITEUR DU SITE, DE SA NAISSANCE À SON EFFACEMENT, sur une vraie base (lot 1 du chat du site, plan du 2026-12-23). Il se
@@ -69,10 +74,14 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
     expect(fiche.rows).toEqual([{ phone_e164: null, bsuid: null, visiteur_id: V, profile_name: 'Léa', opt_in_status: 'unknown', ne_entrant: true }]);
     // Le même identifiant dans un autre espace n'y est personne.
     expect(await contacts.findIdByWaId(voisin, V)).toBeNull();
-    // Un lien tracé vers un visiteur part anonyme, même quand les seuls chiffres de son identifiant sont le numéro d'un contact.
+    // Un lien suivi porte SON jeton, jamais celui du contact dont le numéro est dans son identifiant ; inconnu, il part anonyme.
     const liens = new PgTrackedLinkStore(pool);
     expect(await liens.jetonPourE164(t, `site_${'abc'.repeat(7)}${W}`, () => 'jeton-itest')).toBeNull();
     expect(await liens.jetonPourE164(t, `+${W}`, () => 'jeton-itest')).toBe('jeton-itest');
+    expect(await liens.jetonPourE164(t, V, () => 'jeton-itest-visiteur')).toBe('jeton-itest-visiteur');
+    expect(await liens.jetonPourE164(voisin, V, () => 'jeton-itest-voisin')).toBeNull();
+    expect((await pool.query('select id, jeton_public from contacts where tenant_id = $1 order by jeton_public', [t])).rows)
+      .toEqual([{ id: client, jeton_public: 'jeton-itest' }, { id: visiteur, jeton_public: 'jeton-itest-visiteur' }]);
   });
 
   it('🔴 ses messages sont écrits « site », même quand l’appelant ne dit rien ou se trompe', async () => {
@@ -102,6 +111,40 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
     expect(await getEtatPassage(pool, t, V)).toBeNull();
     expect(await getEnrichment(pool, await fil(W))).toMatchObject({ contactE164: `+${W}` });
     expect(await getEtatPassage(pool, t, W)).toMatchObject({ contactE164: `+${W}` });
+
+    // Les deux attendent l'équipe : la relance et l'Inbox de HubSpot ne prennent que le client ; la page « Messaging Me », qui
+    // lit nos conversations, montre les deux, et dit qu'on peut répondre au visiteur même un mois plus tard.
+    await pool.query(
+      `insert into tenant_settings (tenant_id, hubspot_choix_valide_le) values ($1, now()) on conflict (tenant_id) do update set hubspot_choix_valide_le = now()`, [t]);
+    const entrees = new PgInboxHubspotStore(pool);
+    await entrees.brancher(t, '77');
+    await pool.query(`update tenant_settings set hubspot_inbox_branche_le = now() - interval '1 hour' where tenant_id = $1`, [t]);
+    await pool.query(`update conversations set control_owner = 'app_human', last_message_at = now() - interval '20 minutes' where tenant_id = $1`, [t]);
+    expect(await entrees.aFaireEntrer(t, 50)).toEqual([await fil(W)]);
+    expect((await new PgPassagesHubspot(pool).relancesDues(10, 500)).filter((r) => r.tenantId === t).map((r) => r.conversationId)).toEqual([await fil(W)]);
+    const dansUnMois = Date.now() + 30 * 86_400_000;
+    const page = await new PgATraiterHubspot(pool, () => dansUnMois).lister(t, 50);
+    expect(new Map(page.lignes.map((l) => [l.conversationId, l.fenetreOuverte]))).toEqual(new Map([[await fil(V), true], [await fil(W), false]]));
+    await entrees.debrancher(t);
+  });
+
+  it('🔴 pour l’application du client, on peut toujours lui répondre, et l’e-mail à l’équipe voit son dernier message', async () => {
+    await ecrit(V, 'site:itest-15');
+    await ecrit(W, 'site:itest-16');
+    const api = new PgConversationsV1(pool, () => Date.parse('2099-01-01T00:00:00Z'));
+    expect((await api.lire(t, await fil(V)))?.windowExpiresAt).toBe('2099-01-02T00:00:00.000Z');
+    expect((await api.lire(t, await fil(W)))?.windowExpiresAt).toBeNull();
+    expect(await inbox.contexteDuPassage(t, V)).toEqual({ conversationId: await fil(V), nom: null, waId: V, dernierEntrantLe: expect.any(Date) });
+  });
+
+  it('un bouton touché après la fin du scénario retrouve le bloc et le modèle qui l’ont affiché', async () => {
+    const scenario = (await pool.query<{ id: string }>(`insert into workflows (tenant_id, name) values ($1, 'itest-ancien-bouton') returning id`, [t])).rows[0]!.id;
+    const ecrire = creerEcrireAuVisiteur(inbox);
+    const { messageId } = await ecrire(t, V, { texte: 'Notre offre', boutons: [{ id: 'btn:0', texte: 'Je la prends' }] }, 'scenario', 'offre_rentree');
+    await pool.query(
+      `insert into workflow_node_events (tenant_id, workflow_id, node_id, wa_id, kind, meta_message_id) values ($1, $2, 'offre', $3, 'sent', $4)`, [t, scenario, V, messageId]);
+    expect(await new PgBoutonApresParcours(pool).contexteDuClic(t, V, messageId, 'btn:0', 120_000))
+      .toMatchObject({ workflowId: scenario, nodeId: 'offre', modele: 'offre_rentree', parcoursEnCours: false, prisRecemment: false });
   });
 
   it('sa conversation n’a pas de fenêtre de 24 heures ; celle d’un contact WhatsApp muet reste fermée, dans la même lecture', async () => {
@@ -130,12 +173,43 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
     expect(annonces).toEqual([`refus ${W}`, `levée ${W}`]);
   });
 
-  it('la loupe de l’Inbox le trouve par son identifiant, et une recherche de numéro ne le ramène pas', async () => {
-    await ecrit(V, 'site:itest-8');
-    await ecrit(W, 'site:itest-9');
-    const trouves = async (recherche: string): Promise<string[]> => (await inbox.listConversations(t, { recherche })).map((c) => c.waId);
-    expect(await trouves(V)).toEqual([V]);
+  it('la loupe de l’Inbox le trouve par ce qu’on lit de lui, et une recherche de numéro ne le ramène pas', async () => {
+    const autre = 'site_1a24000000000000000000000000abcd';
+    for (const [i, waId] of [V, W, autre].entries()) await ecrit(waId, `site:itest-loupe-${i}`);
+    const trouves = async (recherche: string): Promise<string[]> => (await inbox.listConversations(t, { recherche })).map((c) => c.waId).sort();
+    for (const texte of [V, 'Visiteur abcd', 'visitor ABCD', 'abcd']) expect(await trouves(texte), texte).toEqual([V]);
+    // Trois chiffres dans son code : c'est toujours son code, pas un numéro.
+    for (const texte of ['Visiteur 1a24', '1a24']) expect(await trouves(texte), texte).toEqual([autre]);
+    expect(await trouves('visiteur')).toEqual([autre, V]);
     expect(await trouves('633000001')).toEqual([W]);
+  });
+
+  it('« est un visiteur du site » : seulement eux, sauf eux, un seul, et la condition d’un scénario le lit', async () => {
+    const [v, w] = [await ecrit(V, 'site:itest-critere-1'), await ecrit(W, 'site:itest-critere-2')];
+    const trouves = async (op: 'not_empty' | 'empty' | 'eq', value = '') => {
+      const filtres = { fieldFilters: [{ key: 'visiteur_id', op, value }] };
+      const ids = (await contacts.query(t, filtres)).map((c) => c.id);
+      expect(await contacts.count(t, filtres), op).toBe(ids.length);
+      return ids;
+    };
+    expect(await trouves('not_empty')).toEqual([v]);
+    expect(await trouves('empty')).toEqual([w]);
+    expect(await trouves('eq', V)).toEqual([v]);
+
+    expect(await contacts.getById(t, v)).toMatchObject({ visiteurId: V, phoneE164: null });
+    expect(await contacts.getById(t, w)).not.toHaveProperty('visiteurId');
+    expect((await contacts.getContactStateByWaId(t, V))?.visiteurId).toBe(V);
+    expect((await contacts.getContactStateByWaId(t, W))?.visiteurId ?? null).toBeNull();
+    await contacts.setBlocked(t, v, true, null);
+    expect(await contacts.listBlocked(t)).toMatchObject([{ id: v, visiteurId: V }]);
+  });
+
+  it('ses mots ne sont jamais relus comme un refus possible : il n’a rien à arrêter', async () => {
+    await inbox.recordInbound(t, entrant(V, 'site:itest-refus-1', 'arrêtez de m’écrire'));
+    await inbox.recordInbound(t, entrant(W, 'site:itest-refus-2', 'arrêtez de m’écrire'));
+    const lus = await contacts.messagesARelire(t);
+    expect(lus.messages.map((m) => m.waId)).toEqual([W]);
+    expect(lus.scannes).toBe(1);
   });
 
   describe('🔴 la limite de contacts : les règles de WhatsApp, quel que soit le canal d’entrée', () => {
@@ -178,6 +252,18 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
       await remplir(V, W);
       const nouveau = `site_${'c'.repeat(32)}`;
       expect(await plein.inconnusRefuses(t, [V, nouveau])).toEqual({ waIds: new Set([nouveau]), limite: 2 });
+      expect(await restants()).toEqual([W, V].sort());
+    });
+
+    it('🔴 demander s’il reste une place n’efface personne, et répond ce que la porte fera', async () => {
+      const nouveau = `site_${'c'.repeat(32)}`;
+      expect(await plein.aUnePlace(t, nouveau)).toBe(true);
+      await remplir(V, W);
+      expect(await plein.aUnePlace(t, nouveau)).toBe(true); // l'option : le plus ancien ne partira qu'à son arrivée
+      await option(false);
+      expect(await plein.aUnePlace(t, nouveau)).toBe(false);
+      expect(await plein.aUnePlace(t, V)).toBe(true);
+      expect(traces).toEqual([]);
       expect(await restants()).toEqual([W, V].sort());
     });
 

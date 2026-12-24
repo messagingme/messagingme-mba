@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { estVisiteurSql } from '../crm/identity';
 import { journaliser } from '../lib/journal';
 import type { IssueCloture } from '../crm/hubspot-service';
 import { REPONSE_DE_L_EQUIPE_SQL } from '../inbox/origine';
@@ -104,14 +105,15 @@ export class PgPassagesHubspot implements PassagesHubspot {
     const res = await this.pool.query<{ tenant_id: string; wa_id: string; id: string; depuis: Date }>(
       // Seulement les espaces qui ont choisi HubSpot (`hubspot_choix_valide_le`) et gardé la tâche immédiate. Le
       // message du client a moins de 24 h : au-delà, la fenêtre est fermée et la carte ne peut plus répondre.
-      // L'attente d'une fin de parcours (`release_mba_apres_message`) n'est pas l'équipe.
+      // L'attente d'une fin de parcours (`release_mba_apres_message`) n'est pas l'équipe. Un visiteur du site n'a pas de fiche
+      // chez HubSpot : son escalade n'y a pas créé de tâche, il n'y a rien à relancer.
       `select c.tenant_id, c.wa_id, c.id, c.last_message_at as depuis
          from conversations c
          join tenant_settings s on s.tenant_id = c.tenant_id
         where s.hubspot_choix_valide_le is not null and coalesce(s.hubspot_passage, true)
           and c.control_owner = 'app_human' and c.escaladee_le is null and c.release_mba_apres_message is null
           and c.traitee_le is null and c.archived_at is null
-          and c.last_direction = 'in'
+          and c.last_direction = 'in' and not ${estVisiteurSql('c.wa_id')}
           and c.last_message_at <= now() - make_interval(mins => $1)
           and c.last_message_at > now() - interval '24 hours'
           and not exists (select 1 from passages_hubspot p

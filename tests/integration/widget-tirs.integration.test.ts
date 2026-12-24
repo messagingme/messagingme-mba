@@ -30,7 +30,7 @@ describe.skipIf(!url)('PgWidgetTirsStore (Postgres réel)', () => {
   const widget = (): WidgetInput => ({
     nom: 'itest-tirs', phrase: `itest tirs ${randomUUID()}`, devenir: null, agentId: null, workflowId: null,
     couleur: '#25d366', position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true,
-    maxParHeure: null,
+    maxParHeure: null, ouvre: 'whatsapp', chat: null,
   });
 
   beforeAll(async () => {

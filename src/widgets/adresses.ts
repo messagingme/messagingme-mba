@@ -19,7 +19,22 @@ export const ROUTE_SCRIPT = '/widget/:code.js';
  * préfixe du proxy, qui relaie tout chemin vers l'API.
  */
 export function adresseDuScript(base: string, code: string): string {
-  return `${base.replace(/\/+$/, '')}${ROUTE_SCRIPT.replace(':code', code)}`;
+  return surLaBase(base, ROUTE_SCRIPT, code);
+}
+const surLaBase = (base: string, route: string, code: string): string => `${base.replace(/\/+$/, '')}${route.replace(':code', code)}`;
+
+/** Le panneau du chat du site (`src/http/chat-site.ts`), à côté du script : la bulle l'ouvre dans un cadre. */
+export const ROUTE_PANNEAU = '/chat/:code';
+
+/** L'adresse du panneau d'un widget, sur la même base que son script. */
+export function adresseDuPanneau(base: string, code: string): string {
+  return surLaBase(base, ROUTE_PANNEAU, code);
+}
+
+/** Une page à nous qui porte la balise du widget : le client parle à son chat avant de le poser sur son site. */
+export const ROUTE_ESSAI = `${ROUTE_PANNEAU}/essai`;
+export function adresseDEssai(base: string, code: string): string {
+  return surLaBase(base, ROUTE_ESSAI, code);
 }
 
 /**

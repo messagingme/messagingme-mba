@@ -33,7 +33,7 @@ export interface ContactsDep extends ContactsEditionOperateur {
    * l'Inbox.
    */
   setBlocked(tenantId: string, contactId: string, bloque: boolean, parUserId: string | null): Promise<boolean>;
-  listBlocked(tenantId: string): Promise<Array<{ id: string; profileName: string | null; phoneE164: string | null; blockedAt: string }>>;
+  listBlocked(tenantId: string): Promise<Array<{ id: string; profileName: string | null; phoneE164: string | null; visiteurId?: string; blockedAt: string }>>;
   /**
    * Les contacts qui ont demandé à ne plus être contactés. Requise : « aucun désabonné » et « la liste n'est pas
    * branchée » sont deux situations opposées, et le compilateur interdit la seconde.

@@ -3,7 +3,7 @@ import './charger-env';
 import { PgActionsAgent } from './agent/actions.pg';
 import { messagesInteractifsDuFormulaire } from './mba/messages-interactifs';
 import { buildServer } from './server';
-import { config } from './config';
+import { config, espacesDe } from './config';
 import { adressesPubliques } from './lib/adresses-publiques';
 import { lireJetonDesinscription } from './emails-produit/desinscription';
 import { lireJetonPiece } from './workflow/piece-lien';
@@ -229,8 +229,12 @@ import { ChannelsMeClient } from './channels-me/client';
 import { creerPublicationChannelsMe, type PublicationChannelsMeDeps } from './channels-me/publication';
 import type { ChannelsMeRouteDeps } from './http/channels-me';
 import type { PubsRouteDeps } from './http/pubs';
-import { PgWidgetStore } from './widgets/store.pg';
+import { PgWidgetStore, type WidgetRow } from './widgets/store.pg';
 import { qrSvg } from './widgets/qr';
+import type { DepsPresentation } from './widgets/presentation';
+import { adresseDuPanneau } from './widgets/adresses';
+import { cleDeStockage } from './chat-site/jeton';
+import { PgLectureDuSite } from './chat-site/lecture.pg';
 import { retirerLeCompteApplication, servirLeCreditSiRelie, type DepsConnexionApplication } from './application/connexion';
 import { conflitDansLEspace } from './widgets/phrases';
 import { gestionDesWidgetsEnBase, type DepsWidgets } from './widgets/gestion';
@@ -1019,6 +1023,8 @@ async function main(): Promise<void> {
     ecrirePremier: (demande) => enfilerPremierMessage(depsPremier, demande),
   } satisfies DepsRepondre;
 
+  /** Les espaces où le chat du site est ouvert : son réglage dans la console, sa bulle et sa porte. */
+  const espacesDuChat = espacesDe(config.CHAT_SITE_ESPACES);
   /**
    * Les widgets WhatsApp, pour leurs DEUX portes : l'écran de la console et les outils MCP (lot 5 du widget). Un seul
    * objet, donc un seul numéro (celui du script public : le lien `wa.me` montré est celui que la bulle ouvrira) et une
@@ -1028,6 +1034,7 @@ async function main(): Promise<void> {
     gestion: gestionDesWidgetsEnBase(pool, offres),
     numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant),
     baseApi: adressesApi.avecPrefixe,
+    chatDuSite: (tenant) => espacesDuChat.has(tenant),
   };
 
   /**
@@ -3028,6 +3035,21 @@ async function main(): Promise<void> {
     // Ces cas d'usage et l'accès au compte Meta sont possédés par `src/pubs/acces-publicitaire.ts`.
     ...accesPublicitaire,
   };
+  // Ce qu'un widget montre, sa bulle comme le panneau de son chat. Le badge et l'apparence suivent l'offre : le badge en Base
+  // (lot 6) ; l'apparence personnalisée en Business et en Entreprise (spec Business, `widget_personnalise`).
+  const presentationDesWidgets: DepsPresentation = {
+    numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant),
+    qrSvg,
+    presentationDeLOffre: async (tenant) => {
+      const { droits } = await offres.offreDe(tenant);
+      return { badge: droits.limites.badge, apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
+    },
+  };
+  // Une seule règle pour la bulle, qui mène au chat, et pour sa porte.
+  const ouvreLeChat = (w: WidgetRow): boolean => w.actif && w.ouvre === 'site' && espacesDuChat.has(w.tenantId);
+  if (espacesDuChat.size > 0 && !(turnstile && config.TURNSTILE_SITE_KEY)) {
+    journaliser('warn', 'chat_site_sans_defi', { raison: 'TURNSTILE_SECRET_KEY ou TURNSTILE_SITE_KEY vide : le premier message d’un visiteur n’a pas de défi, les plafonds seuls le tiennent' });
+  }
   // La connexion par redirection, sur téléphone (2026-12-21) : l'adresse où Meta renvoie l'onglet, déclarée dans l'app Meta
   // (« Valid OAuth Redirect URIs ») et redonnée telle quelle à l'échange du code.
   const adresseRetourEs = `${adressesApi.avecPrefixe}/embedded-signup/retour`;
@@ -3037,7 +3059,7 @@ async function main(): Promise<void> {
     contacts: contactStore,
     conservationJours: (tenant) => inboxStore.conservationJours(tenant, config.CONVERSATION_RETENTION_DAYS),
   });
-  const espacesHistorique = new Set(config.HISTORIQUE_WHATSAPP_ESPACES.split(',').map((e) => e.trim().toLowerCase()).filter((e) => e !== ''));
+  const espacesHistorique = espacesDe(config.HISTORIQUE_WHATSAPP_ESPACES);
   const depsEmbeddedSignup: NonNullable<DepsServeur['embeddedSignup']> = (() => {
     const esClient = new MetaEmbeddedSignupClient(
       config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION, config.META_STOCKAGE_LOCAL,
@@ -3811,15 +3833,38 @@ async function main(): Promise<void> {
     // que l'écran Accueil affiche, et son état (délié ou non) décide de la bulle grisée.
     widgetPublic: {
       widgets: widgetStore,
-      numero: (tenant) => phoneStatusStore.getPhoneNumber(tenant),
-      qrSvg,
+      ...presentationDesWidgets,
       budgetInconnus: new RateLimiter(config.CODES_INCONNUS_PAR_MINUTE, 60_000),
-      // Le badge et l'apparence suivent l'offre : le badge en Base (lot 6) ; l'apparence personnalisée en Business et en
-      // Entreprise (spec Business, `widget_personnalise`).
-      presentationDeLOffre: async (tenant) => {
-        const { droits } = await offres.offreDe(tenant);
-        return { badge: droits.limites.badge, apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
+      chat: async (w) => (ouvreLeChat(w)
+        ? { page: adresseDuPanneau(adressesApi.avecPrefixe, w.code), cle: cleDeStockage(w.tenantId, config.AUTH_SECRET) }
+        : null),
+    },
+    // Le chat du site (lot 2), que cette bulle ouvre quand le widget le demande. Un message du visiteur part au worker
+    // (`chat-site-entrant`) ; la porte ne lit que son fil.
+    chatSite: {
+      widgets: widgetStore,
+      ...presentationDesWidgets,
+      ouvre: ouvreLeChat,
+      // 🔴 Celui que le widget peut lancer, et lui seul : montrer le premier message d'un autre promettrait une suite qui ne part pas.
+      scenario: async (tenant, id) => {
+        const wf = await workflowStore.getById(id, tenant);
+        return etatDuScenario(wf) === 'ok' ? wf!.graph : null;
       },
+      lecture: new PgLectureDuSite(pool),
+      contacts: contactStore,
+      queue,
+      secret: config.AUTH_SECRET,
+      defi: turnstile && config.TURNSTILE_SITE_KEY ? { cleDuSite: config.TURNSTILE_SITE_KEY, verificateur: turnstile } : null,
+      plafonds: {
+        messagesParMinute: config.CHAT_SITE_MESSAGES_PAR_MINUTE,
+        messagesParJour: config.CHAT_SITE_MESSAGES_PAR_JOUR,
+        nouveauxParReseau: config.CHAT_SITE_NOUVEAUX_PAR_RESEAU,
+        nouveauxParEspace: config.CHAT_SITE_NOUVEAUX_PAR_ESPACE,
+      },
+      budgetInconnus: new RateLimiter(config.CODES_INCONNUS_PAR_MINUTE, 60_000),
+      lectures: new RateLimiter(180, 60_000),
+      mediatheque: rcsMediaStore,
+      telecharger: telechargerEnteteProduction,
     },
     // Les mêmes widgets, côté console : l'objet que les outils MCP reçoivent aussi (`v1.mcp`).
     widgets: widgetsDeLaConsole,
@@ -4511,6 +4556,7 @@ async function main(): Promise<void> {
       fields: fieldStore,
       tenantCode: (tenant) => resolveTenantCode(pool, tenant),
       contacts: contactStore,
+      visiteursDuSite: (tenant) => espacesDuChat.has(tenant),
     },
     contacts: {
       contacts: contactStore,

@@ -74,12 +74,17 @@ interface Monde {
   porte?: ReturnType<typeof porteEnMemoire>;
   /** Le dernier message reçu de la personne sur son fil ; absent : elle n'a jamais écrit (le fil vient d'un envoi). */
   dernierEntrant?: string;
+  /** La fiche est celle d'un visiteur du chat du site : c'est son adresse que le fil porte, pas un numéro. */
+  visiteur?: boolean;
 }
+
+const VISITEUR = 'site_0123456789abcdef0123456789abcdef';
 
 const MONDE: Monde = { fiche: { id: C1 }, conversation: 'conv-1', sansFil: false, fenetreOuverte: true, desabonne: false, numeroDeLEspace: 'pn1', numeroDelie: false };
 
 function app(over: Partial<Monde> = {}) {
   const m: Monde = { ...MONDE, ...over };
+  const adresse = m.visiteur ? VISITEUR : '33612345678';
   let journalEchecsRestants = m.journalEchecs ?? 0;
   const envois: Array<{ to: string; text: string }> = [];
   // Les envois au format de Meta (`POST /v1/messages`) : ce qui part chez Meta, tel quel.
@@ -96,7 +101,7 @@ function app(over: Partial<Monde> = {}) {
     inbox: {
       getConversationContext: async (id, tenant) => {
         contextesLus.push(id);
-        return tenant === 't1' && id === m.conversation ? { waId: '33612345678', lastInboundAt: m.dernierEntrant ?? null, windowOpen: m.fenetreOuverte } : null;
+        return tenant === 't1' && id === m.conversation ? { waId: adresse, lastInboundAt: m.dernierEntrant ?? null, windowOpen: m.fenetreOuverte } : null;
       },
       recordOutbound: async (_id, body, _msgId, origine, type, _cat, _name, sender) => {
         if (journalEchecsRestants-- > 0) throw new Error('base indisponible');
@@ -156,7 +161,7 @@ function app(over: Partial<Monde> = {}) {
           filDuContact: async (tenant, contactId) => {
             filsCherches.push(contactId);
             if (tenant !== 't1' || contactId !== C1 || m.conversation === null) return { etat: 'injoignable' };
-            return m.sansFil ? { etat: 'sans_fil', waId: '33612345678' } : { etat: 'fil', conversationId: m.conversation, waId: '33612345678' };
+            return m.sansFil ? { etat: 'sans_fil', waId: adresse } : { etat: 'fil', conversationId: m.conversation, waId: adresse };
           },
         },
       },
@@ -676,6 +681,60 @@ describe('POST /v1/messages/whatsapp sur un numéro relié par QR code', () => {
       const res = await post(server, { contactId: C1, text: 'Bonjour', ...corps });
       expect([res.statusCode, res.json().code], JSON.stringify(corps)).toEqual([400, 'invalid_body']);
     }
+    await server.close();
+  });
+});
+
+/**
+ * `POST /v1/messages/site` (chat du site, lot 2) : l'application d'un client répond à un visiteur de son site. Les mêmes clés, les mêmes
+ * gardes et la même réponse que la route WhatsApp : un programme qui répond à l'événement par `contact.id` à l'adresse `reply_with` marche
+ * sur les deux canaux sans rien changer.
+ */
+describe('POST /v1/messages/site', () => {
+  const URL_SITE = '/v1/messages/site';
+  const REPONSE = { contactId: C1, text: 'Bonjour, je regarde' };
+
+  it('🔴 à un visiteur : 200, le texte s’écrit dans son fil sans rien demander à Meta, et le canal rendu est `site`', async () => {
+    // Sans numéro WhatsApp non plus : le chat du site n'en a pas besoin.
+    const { server, envois, enregistres, prises, resolutions } = app({ visiteur: true, numeroDeLEspace: null });
+    const res = await post(server, REPONSE, VALID, URL_SITE);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ messageId: expect.stringMatching(/^site:/), conversationId: 'conv-1', channel: 'site', journal: 'recorded' });
+    expect(envois).toEqual([]);
+    expect(enregistres).toEqual([{ body: 'Bonjour, je regarde', origine: 'api', auteur: null, type: 'text' }]);
+    expect(prises).toEqual([VISITEUR]);
+    expect(resolutions).toEqual([{ tenant: 't1', cles: { contactId: C1 }, creer: 'jamais' }]);
+    await server.close();
+  });
+
+  it('🔴 à un contact WhatsApp : refusé, rien ne part (la réponse sortirait sur un canal que l’appelant n’a pas demandé)', async () => {
+    const { server, envois, enregistres } = app();
+    const res = await post(server, REPONSE, VALID, URL_SITE);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ code: 'invalid_recipient', error: expect.stringContaining('/v1/messages/whatsapp') });
+    expect([envois, enregistres]).toEqual([[], []]);
+    await server.close();
+  });
+
+  it('les gardes de la route WhatsApp : fiche inconnue, bloquée, corps, droit ; et le quota d’une application qui répond', async () => {
+    const cas: Array<[Partial<Monde>, unknown, string, number, string]> = [
+      [{ visiteur: true, fiche: null }, REPONSE, VALID, 404, 'unknown_contact'],
+      [{ visiteur: true, conversation: null }, REPONSE, VALID, 409, 'blocked_contact'],
+      [{ visiteur: true, desabonne: true }, REPONSE, VALID, 409, 'opted_out'],
+      [{ visiteur: true }, { ...REPONSE, consent: 'opted_in' }, VALID, 400, 'invalid_body'],
+      [{ visiteur: true }, { contactId: C1 }, VALID, 400, 'invalid_body'],
+      [{ visiteur: true }, REPONSE, NOSCOPE, 403, 'missing_scope'],
+    ];
+    for (const [monde, corps, cle, statut, code] of cas) {
+      const { server, envois, enregistres } = app(monde);
+      const res = await post(server, corps, cle, URL_SITE);
+      expect([res.statusCode, (res.json() as { code: string }).code]).toEqual([statut, code]);
+      expect([envois, enregistres], code).toEqual([[], []]);
+      await server.close();
+    }
+    const { server, usage } = app({ visiteur: true, modeApplication: true });
+    await post(server, REPONSE, VALID, URL_SITE);
+    expect((await usage.compteurs()).map((c) => c.operation)).toEqual(['messages.reponse_application']);
     await server.close();
   });
 });

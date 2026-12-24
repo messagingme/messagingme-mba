@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { estDemandeArret, SOURCE_STOP_WHATSAPP } from '../src/crm/consentement';
+import { estDemandeArret, estUnStop, SOURCE_STOP_WHATSAPP } from '../src/crm/consentement';
 import { processInbound, type DepsEntrants, type InboxStore, type InboundMessage } from '../src/webhooks/inbound';
 import { aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 
@@ -68,6 +68,13 @@ describe('le prédicat de demande d’arrêt', () => {
     // large (« stop » n'importe où) est refusée, malgré le cas « je voudrais me désabonner » qu'elle raterait.
     expect(estDemandeArret('merci, je vous rappelle si je veux stopper')).toBe(false);
     expect(estDemandeArret('Stop, plus de messages')).toBe(true);
+  });
+
+  it('🔴 un message TEXTE d’un client désabonne ; ni un bouton, ni un visiteur du site, à qui rien ne part une fois parti', () => {
+    const m = { waId: '33600000001', type: 'text', body: 'STOP' };
+    expect(estUnStop(m)).toBe(true);
+    expect(estUnStop({ ...m, type: 'interactive', body: 'Stopper la simulation' })).toBe(false);
+    expect(estUnStop({ ...m, waId: `site_${'a'.repeat(32)}` })).toBe(false);
   });
 });
 

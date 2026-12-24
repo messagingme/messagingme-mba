@@ -58,6 +58,10 @@ interface Options {
    * montrant les vingt premiers, et aucun test ne le verrait.
    */
   pages?: number;
+  /** Le chat du site est ouvert dans l'espace : ses visiteurs y sont des contacts. */
+  visiteurs?: boolean;
+  /** Le paramètre `fields` de chaque lecture de contacts (la liste et les comptes), dans l'ordre. */
+  lues?: Array<string | null>;
 }
 
 /** `n` contacts nommes « Contact 1 », « Contact 2 »..., pour les cas de pagination. */
@@ -92,6 +96,8 @@ async function monter(page: Page, sur: Options = {}): Promise<void> {
     if (chemin.endsWith('/campaign-drafts') && sur.brouillon) {
       return json({ drafts: [{ id: 'd1', name: 'Reprise', updatedAt: '2026-11-20T10:00:00.000Z', state: { assistant: 1, audience: sur.brouillon } }] });
     }
+    if (chemin.endsWith('/champs-fiche') && sur.visiteurs) return json({ champs: [], visiteurs: true });
+    if (/\/contacts(\/count)?$/.test(chemin)) sur.lues?.push(url.searchParams.get('fields'));
     if (chemin.endsWith('/contacts/count')) return json({ total: sur.pages ?? sur.total ?? CONTACTS.length });
     if (chemin.endsWith('/contacts')) {
       if (sur.pages === undefined) return json({ contacts: CONTACTS });
@@ -151,6 +157,19 @@ test('vider bascule sur une selection ligne a ligne', async ({ page }) => {
   await expect(page.getByTestId('audience-compte')).toHaveText(/0 contacts retenus/);
   await page.getByTestId('destinataires-liste').getByRole('checkbox').nth(1).check();
   await expect(page.getByTestId('audience-compte')).toHaveText(/1 contacts retenus/);
+});
+
+/** Ses visiteurs sont dans le mini-CRM, et aucune campagne ne leur écrit : un compte qui les garderait promettrait des envois en trop. */
+test('🔴 un espace ou le chat du site est ouvert : la liste et les comptes se demandent sans ses visiteurs', async ({ page }) => {
+  const lues: Array<string | null> = [];
+  await monter(page, { visiteurs: true, lues });
+  const sans = JSON.stringify([{ key: 'visiteur_id', op: 'empty', value: '' }]);
+  await expect.poll(() => lues.slice(-2)).toEqual([sans, sans]);
+  await expect(page.getByTestId('filtre-joignabilite')).toBeVisible();
+  await expect(page.getByTestId('filtre-visiteurs')).toHaveCount(0);
+  lues.length = 0;
+  await page.goto('/campaigns/nouvelle?etape=recap&canal=whatsapp');
+  await expect.poll(() => lues.at(-1)).toBe(sans);
 });
 
 /** La case d'en-tête décoche tout d'un coup, puis recoche les lignes affichées (demande de Julien, 2026-10-30). */

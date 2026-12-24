@@ -1,4 +1,5 @@
 import type { AutomationEvent } from '../automation/match';
+import { canalDuFil } from '../crm/identity';
 import type { EntrantRattache } from './rattachement';
 import type { RoutageDuMessage } from '../pubs/routage';
 import { messageDe } from '../lib/erreur';
@@ -62,7 +63,7 @@ export async function processTriggers(
       const partis = await deps.run(
         tenantId,
         {
-          kind: 'message', waId: m.waId, body: m.body, isNewContact, channel: 'whatsapp', messageId: m.messageId,
+          kind: 'message', waId: m.waId, body: m.body, isNewContact, channel: canalDuFil(m.waId), messageId: m.messageId,
           ...(m.referral ? { adId: m.referral.adId } : {}),
           ...(route?.campagneId ? { campagneId: route.campagneId } : {}),
         },

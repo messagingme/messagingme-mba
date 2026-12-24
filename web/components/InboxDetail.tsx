@@ -11,6 +11,8 @@ import {
 import { Icone } from '@/components/Icone';
 import { Squelette } from '@/components/Squelette';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { PastilleSite } from '@/components/PastilleSite';
+import { estAdresseDeVisiteur, nomSansProfil } from '@/lib/partage/visiteur';
 
 /**
  * LE PANNEAU DÉTAIL D'UNE CONVERSATION (cadrage du 2026-09-28) : la moitié basse de la colonne des conversations,
@@ -131,7 +133,8 @@ function Contenu({ detail, onOuvrirFiche, t, locale }: {
     <>
       <div data-testid="inbox-detail-identite" className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="min-w-0 break-words font-semibold text-ink-900">{nomComplet || `+${i.waId}`}</span>
+          <span className="min-w-0 break-words font-semibold text-ink-900">{nomComplet || t(...nomSansProfil(i.waId))}</span>
+          <PastilleSite waId={i.waId} />
           {i.desabonne && (
             <span data-testid="inbox-detail-desabonne" className="rounded-full bg-alerte-100 px-1.5 py-px text-xs font-medium text-alerte-800">
               {t('désabonné', 'unsubscribed')}
@@ -144,7 +147,7 @@ function Contenu({ detail, onOuvrirFiche, t, locale }: {
           )}
         </div>
         <p className="break-words text-xs text-ink-500">
-          {i.telephone ?? `+${i.waId}`}
+          {i.telephone ?? (estAdresseDeVisiteur(i.waId) ? null : `+${i.waId}`)}
           {i.email ? <span className="block">{i.email}</span> : null}
         </p>
         {/* Les étiquettes du contact, par l'identifiant de la conversation : le CSM les entoure après en avoir posé une

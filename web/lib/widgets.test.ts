@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 // Le socle HTTP est remplacé : ce module n'en a besoin que pour ses appels, que ces tests n'exercent pas.
 vi.mock('./http', () => ({ request: () => Promise.resolve({}) }));
 
-import { CLES_DE_SAISIE, ecartsDeSaisie, saisieDuWidget, sansApparence, type Widget } from './widgets';
+import { CLES_DE_SAISIE, ecartsDeSaisie, reglageSaisi, saisieDuWidget, sansApparence, type Widget } from './widgets';
 
 /**
  * Ce que le formulaire envoie à la modification : l'ÉCART, et rien d'autre. C'est ce qui laisse modifier la couleur
@@ -17,6 +17,11 @@ const WIDGET: Widget = {
   adresseScript: 'https://api.exemple.test/widget/k7m2p3q4r5s6.js',
   balise: '<script src="https://api.exemple.test/widget/k7m2p3q4r5s6.js" async></script>',
   waMeUrl: null, scenarioSupprime: true,
+};
+
+const CHAT: NonNullable<Widget['chat']> = {
+  ouvre: 'site', essai: 'https://api.exemple.test/chat/k7m2p3q4r5s6/essai',
+  reglage: { nom: 'Boutique', accueil: null, phrases: ['Un devis'], whatsapp: true, confidentialite: null },
 };
 
 describe('ecartsDeSaisie', () => {
@@ -34,12 +39,40 @@ describe('ecartsDeSaisie', () => {
     expect(ecartsDeSaisie(avant, { ...avant, libelle: null })).toEqual({ libelle: null });
   });
 
+  it('le chat sur le site : rien de changé ne part pas, un champ retouché renvoie tout le réglage, et la bulle seule part seule', () => {
+    const avant = saisieDuWidget({ ...WIDGET, chat: CHAT });
+    expect(ecartsDeSaisie(avant, saisieDuWidget({ ...WIDGET, chat: { ...CHAT, reglage: { ...CHAT.reglage, phrases: ['Un devis'] } } }))).toEqual({});
+    expect(ecartsDeSaisie(avant, { ...avant, chat: { ...CHAT.reglage, phrases: ['Un devis', 'Ma commande'] } }))
+      .toEqual({ chat: { ...CHAT.reglage, phrases: ['Un devis', 'Ma commande'] } });
+    expect(ecartsDeSaisie(avant, { ...avant, ouvre: 'whatsapp' })).toEqual({ ouvre: 'whatsapp' });
+  });
+
   it('la liste des clés couvre toute la saisie : une clé oubliée ne partirait jamais', () => {
     expect([...CLES_DE_SAISIE].sort()).toEqual(Object.keys(saisieDuWidget(WIDGET)).sort());
   });
 });
 
+describe('reglageSaisi : le réglage du chat tel qu’il part', () => {
+  it('un champ vidé vaut « rien », et une phrase laissée vide n’existe pas', () => {
+    expect(reglageSaisi({ nom: '  ', accueil: ' Bonjour ', phrases: ['', ' Un devis ', ''], whatsapp: false, confidentialite: '' }))
+      .toEqual({ nom: null, accueil: 'Bonjour', phrases: ['Un devis'], whatsapp: false, confidentialite: null });
+  });
+
+  it('🔴 une adresse qui ne se lit pas part quand même : le serveur la refuse et le dit, le formulaire ne la perd pas en silence', () => {
+    const avant = saisieDuWidget({ ...WIDGET, chat: CHAT });
+    expect(ecartsDeSaisie(avant, { ...avant, chat: { ...CHAT.reglage, confidentialite: 'boutique.fr/confidentialite' } }))
+      .toEqual({ chat: { ...CHAT.reglage, confidentialite: 'boutique.fr/confidentialite' } });
+  });
+});
+
 describe('saisieDuWidget', () => {
+  /** Une API d'avant le chat, ou un espace où il est fermé, refuse ces deux champs par leur nom : ils ne partent que s'il les a rendus. */
+  it('🔴 le chat sur le site n’entre dans la saisie que si le serveur l’a rendu', () => {
+    expect(saisieDuWidget(WIDGET)).not.toHaveProperty('ouvre');
+    expect(saisieDuWidget(WIDGET)).not.toHaveProperty('chat');
+    expect(saisieDuWidget({ ...WIDGET, chat: CHAT })).toMatchObject({ ouvre: 'site', chat: CHAT.reglage });
+  });
+
   it('le devenir « agent » (refusé par le serveur, absent de l’écran) ne se saisit pas : le formulaire part du réglage de l’espace', () => {
     expect(saisieDuWidget({ ...WIDGET, devenir: 'agent' }).devenir).toBeNull();
   });

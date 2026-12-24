@@ -5,7 +5,7 @@
  */
 
 import { FLOW_REF_KEY } from '../meta/flow-json';
-import { estDemandeArret } from '../crm/consentement';
+import { estUnStop } from '../crm/consentement';
 import { asArray, asRecord } from './json';
 import { valeurEffective } from './change';
 import { expediteurDuMessage } from './parse';
@@ -358,7 +358,6 @@ export interface DepsEntrants {
  *  1. après l'upsert : `setOptInByWaId` n'écrit que sur une fiche existante, et un contact inconnu dont le
  *     premier message est STOP serait sinon créé `opted_in` juste après ;
  *  2. avant tout ce qui envoie : le handler appelle `processInbound` avant l'avance et les automations.
- * Un bouton porte son libellé dans `body` : « Stopper la simulation » ne doit désabonner personne.
  *
  * Rend les messages (`messageId`) qui ont rouvert leur conversation (« Traité » ou Archivé retiré, `recordInbound`) :
  * la remise « personne ne suit » en tire une demande pour l'équipe qui tient encore le fil.
@@ -375,7 +374,7 @@ export async function processInbound(
     if (upsertContact) {
       await tenter('processInbound: auto-création contact ignorée:', () => upsertContact(tenantId, m));
     }
-    if (m.type === 'text' && estDemandeArret(m.body)) {
+    if (estUnStop(m)) {
       try {
         const touche = await optOut(tenantId, m.waId, m.messageId);
         if (!touche) {

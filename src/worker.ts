@@ -78,6 +78,8 @@ import { creerNoteurEnvois } from './campaign/envois.pg';
 import { alimenterCampagnesWebhook, type WebhookFeedDeps } from './campaign/webhook-feed';
 import { assignerReponse } from './inbox/assignation-campagne';
 import { arriveeParWidget } from './widgets/arrivee';
+import { canalDuFil } from './crm/identity';
+import { FILE_ENTRANT_SITE, depsEntrantDuSite, lireJobEntrantDuSite, traiterEntrantDuSite } from './chat-site/entrant';
 import { relanceurDeCampagnes } from './campaign/enqueue';
 import { plafondDuCanal, plafondLePlusBas } from './campaign/pacing';
 import { flagContactUnreachable, flagSelonLeChoix, pousserHandoff, cloreHandoff, pousserMessagesInbox, affecterInbox, etatsInbox, poserStopHubspot } from './crm/hubspot-service';
@@ -598,7 +600,8 @@ export async function demarrerWorker(): Promise<void> {
     advance: avanceDuParcours({
       trouverEnAttente: (t, w) => runStore.findWaitingByWaId(t, w),
       peutAgir: (t, w) => fil.peutAgir(t, w),
-      avancer: (t, w, m, bp, entrant) => workflowExecutor.advance(t, w, m, bp, 'whatsapp', entrant),
+      // 🔴 Le canal se lit sur l'adresse : « whatsapp » en dur, l'exécuteur écarterait chaque réponse d'un visiteur du site.
+      avancer: (t, w, m, bp, entrant) => workflowExecutor.advance(t, w, m, bp, canalDuFil(w), entrant),
       // L'ancien bouton d'un modèle dont le parcours est fini rejoue sa branche (MUTAC, 2026-12-17), par l'entrée des
       // lancements : le gel hors offre et le rayon s'y appliquent comme à tout démarrage.
       boutonApresParcours: creerBoutonApresParcours({
@@ -1180,6 +1183,31 @@ export async function demarrerWorker(): Promise<void> {
       priseDeMain: fil.prisEnEcrivant,
     });
   }, { concurrency: config.WEBHOOK_CONCURRENCY, groupConcurrency: 1 });
+
+  /**
+   * Les messages écrits sur un site, dans le panneau du chat (`src/chat-site/entrant.ts`) : la même porte d'un espace plein, la
+   * même ingestion, les mêmes automations, la même avance et la même remise que WhatsApp. Groupe = le visiteur.
+   */
+  const entrantsDuSite = depsEntrantDuSite(pool, {
+    dejaRecu: dejaRecuDansLEspace,
+    espacesPleins,
+    inbox: inboxStore,
+    entrants: {
+      upsertContact: (tenant, m) => contactStore.upsertFromInbound(tenant, m.waId, m.profileName),
+      optOut: optOutEntrant,
+      detenteur: fil,
+    },
+    parcoursEnAttente: async (t, w) => (await runStore.findWaitingByWaId(t, w)) !== null,
+    avance: avanceDesParcours,
+    remise: { remettre: (...entrant) => fil.remettreSiPersonneNeSuit(...entrant) },
+    etiquettes,
+    runner: automationRunnerDeps,
+  });
+  await queue.work(FILE_ENTRANT_SITE, async (data) => {
+    const job = lireJobEntrantDuSite(data);
+    if (!job) { journaliser('error', 'chat_site_entrant_illisible', {}); return; }
+    await traiterEntrantDuSite(job, entrantsDuSite);
+  }, { concurrency: config.CHAT_SITE_CONCURRENCY, groupConcurrency: 1 });
 
   /**
    * Les premiers messages de la filière application (plan 2026-10-23, tâche 2) : chacun part à son créneau, réclamé avant

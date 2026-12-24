@@ -5,6 +5,33 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le chat du site, lot 2, un visiteur peut discuter (fermé à tous)
+
+La porte et la réception, le panneau et la bulle, puis la console et l'API (plan
+`docs/superpowers/plans/2026-12-23-live-chat-lot-2-discuter.md`, livraisons 2A et 2B). Rien n'est visible : `CHAT_SITE_ESPACES` est
+vide, et les écrans se taisent tant que l'API ne dit pas l'espace ouvert. Aucune migration, 0379 étant partie avec le lot 1.
+
+- **L'avance du worker aurait fait taire le chat** : elle écrivait `'whatsapp'` en dur, l'exécuteur aurait écarté chaque réponse d'un
+  visiteur, puis l'aurait dite prise par le parcours. Aucun test ne l'aurait vu, le faux exécuteur ne regardant pas ce mot : la suite
+  d'intégration monte donc la réception sur le vrai socle (`tests/aide/reception-du-site.ts`).
+- **Le jeton vit chez le site du client, pas dans notre cadre** : Safari efface le stockage d'un cadre tiers dès qu'on le ferme. La bulle le
+  garde et le rend au panneau, chacun vérifiant l'origine de l'autre.
+- **Un premier message renvoyé aurait fait deux personnes** si le serveur tirait l'identifiant : il dérive d'une clé que le navigateur
+  garde tant que le visiteur n'est pas né.
+- **Cloudflare muet laisse passer**, à l'inverse de l'inscription, qui a Google pour autre porte : une panne de Turnstile fermerait sinon le
+  chat de tous les clients. Les plafonds tiennent seuls le temps de la panne. Relevé par la relecture : un navigateur qui ne charge pas
+  Turnstile n'envoie rien, lui, et le panneau le lui dit ; l'accepter sans preuve viderait le défi de son sens.
+- **Une image ne présente aucun en-tête** : un fichier s'ouvre par une adresse signée pour lui seul, une demi-heure au plus, et jamais par
+  celle où nous le lisons. Ses plages d'octets ne sont pas un confort : sans elles, un iPhone ne lit aucune vidéo.
+- **« Visiteur 1a24 » ne se trouvait pas dans la loupe de l'Inbox** : trois chiffres d'un code pris au hasard suffisent à passer pour un
+  début de numéro. Un visiteur se cherche donc par le nom que l'écran lui donne, et jamais par ses chiffres.
+- **L'audience d'une campagne aurait promis trop de monde** : le serveur écarte les visiteurs à l'envoi, mais l'écran les comptait. La
+  liste et les trois comptes du récapitulatif se demandent désormais sans eux, dans un espace où le chat est ouvert.
+- **La route de réponse de l'application a perdu la clé prévue** (`visitorId`) : l'événement porte déjà `contact.id`, et la reprendre
+  telle quelle laisse un programme écrit pour WhatsApp répondre au site sans une ligne de plus.
+- **Les jaunes de la relecture du lot 1** sont levés dans ce lot : l'e-mail à l'équipe, HubSpot qui n'accueille pas un visiteur, le canal dit
+  à l'application du client, l'ancien bouton d'un modèle, le clic sur un lien suivi, un modèle sans bouton.
+
 ## 2026-12-23 : une adresse laissée à l'inscription est gardée, relancée, et comptée par Meta
 
 Demande de Julien, après l'inscription en un geste du même jour : l'e-mail est « le seul truc qu'on gagne en formule Free ». Une

@@ -1,4 +1,5 @@
 import { carouselButtonHandle } from '../../web/lib/partage/carousel-handle';
+import { boutonDeListe, boutonsDeReponse, lignesDeListe } from '../meta/client';
 import type { TemplateButton } from '../meta/templates';
 import type { AffichageDuModele } from '../workflow/envois-bloc';
 
@@ -32,6 +33,23 @@ export interface FichierDuSite { type: 'image' | 'video' | 'document'; adresse: 
 
 /** Une réponse (elle porte son identifiant) ou un lien (il s'ouvre, rien ne revient au parcours). */
 export type BoutonDuSite = { texte: string; id: string } | { texte: string; lien: string };
+
+/** Un message et ses boutons de réponse, coupés et numérotés comme sur WhatsApp. */
+export const contenuAvecReponses = (texte: string, boutons: readonly { text: string }[], fichier?: FichierDuSite): ContenuDuSite => ({
+  texte, ...(fichier ? { fichier } : {}), boutons: boutonsDeReponse(boutons).map((b) => ({ id: b.id, texte: b.title })),
+});
+
+/** Une question et son menu, coupés et numérotés comme sur WhatsApp ; sans ligne remplie, la question seule. */
+export function contenuDeQuestion(texte: string, libelle: string, rows: readonly { title: string; description?: string }[]): ContenuDuSite {
+  const lignes = lignesDeListe(rows).map((l) => ({ id: l.id, titre: l.title, ...(l.description ? { description: l.description } : {}) }));
+  return lignes.length === 0 ? { texte } : { texte, liste: { bouton: boutonDeListe(libelle), lignes } };
+}
+
+/** Le texte de la réponse que ce message propose sous cet identifiant (un bouton, une ligne) ; null : il ne la propose pas. */
+export function reponseDe(contenu: ContenuDuSite, id: string): string | null {
+  for (const b of [...(contenu.boutons ?? []), ...(contenu.cartes ?? []).flatMap((c) => c.boutons)]) if ('id' in b && b.id === id) return b.texte;
+  return contenu.liste?.lignes.find((l) => l.id === id)?.titre ?? null;
+}
 
 /** Un paramètre d'un composant d'envoi, tel que `buildTemplateComponents` (`src/meta/template-components.ts`) le pose. */
 type Media = { id?: string; filename?: string };

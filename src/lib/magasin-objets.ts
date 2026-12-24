@@ -9,8 +9,8 @@ import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, List
  */
 export interface MagasinObjets {
   deposer(cle: string, octets: Buffer, type: string): Promise<void>;
-  /** Le contenu en flux, ou null si l'objet n'existe pas. */
-  lireFlux(cle: string): Promise<Readable | null>;
+  /** Le contenu en flux (une `plage` seulement, bornes comprises), ou null si l'objet n'existe pas. */
+  lireFlux(cle: string, plage?: PlageOctets): Promise<Readable | null>;
   /** Le contenu entier, ou null si l'objet n'existe pas : pour ce qui part chez Meta (16 Mo au plus). */
   lireOctets(cle: string): Promise<Buffer | null>;
   /** Réussit aussi sur une clé absente : une purge interrompue se rejoue. */
@@ -18,6 +18,9 @@ export interface MagasinObjets {
   /** Efface tout ce qui commence par le préfixe et rend le nombre d'objets effacés. */
   effacerPrefixe(prefixe: string): Promise<number>;
 }
+
+/** Une plage d'octets, bornes comprises, telle que HTTP et S3 l'écrivent : une vidéo se lit par morceaux. */
+export interface PlageOctets { debut: number; fin: number }
 
 export interface ConfigObjets {
   pointAcces: string;
@@ -61,9 +64,9 @@ export function creerMagasinObjets(c: ConfigObjets | null): MagasinObjets | null
     requestHandler: { connectionTimeout: 5_000, requestTimeout: 60_000 },
   });
   const Bucket = c.bucket;
-  const lire = async (cle: string) => {
+  const lire = async (cle: string, plage?: PlageOctets) => {
     try {
-      return await s3.send(new GetObjectCommand({ Bucket, Key: cle }));
+      return await s3.send(new GetObjectCommand({ Bucket, Key: cle, ...(plage ? { Range: `bytes=${plage.debut}-${plage.fin}` } : {}) }));
     } catch (err) {
       // `NoSuchKey` chez AWS ; un stockage compatible peut ne rendre qu'un 404 sans ce nom. Mais un bucket introuvable
       // (nom faux) n'est pas un fichier absent : il lève, comme le dépôt, au lieu de rendre des 404 muets.
@@ -80,8 +83,8 @@ export function creerMagasinObjets(c: ConfigObjets | null): MagasinObjets | null
     deposer: async (cle, octets, type) => {
       await s3.send(new PutObjectCommand({ Bucket, Key: cle, Body: octets, ContentType: type, ContentLength: octets.length }));
     },
-    lireFlux: async (cle) => {
-      const r = await lire(cle);
+    lireFlux: async (cle, plage) => {
+      const r = await lire(cle, plage);
       return r ? (r.Body as Readable) : null;
     },
     lireOctets: async (cle) => {

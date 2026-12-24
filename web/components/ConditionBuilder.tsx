@@ -8,7 +8,7 @@ import { SYSTEM_FIELDS } from '@/lib/fields';
 import { Icone } from '@/components/Icone';
 import { EditeurFiltreAnalyse } from '@/components/EditeurFiltreAnalyse';
 import { estFiltreAnalyse, filtreAnalyseParDefaut, type ChampFiltrable } from '@/lib/champs-fiche';
-import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
+import { useChampsFiltrables, useVisiteursDuSite } from '@/lib/use-champs-filtrables';
 import { nomDeLangue } from '@/lib/langue-nom';
 import {
   MAX_FAMILLES, ecrireFamilles, famillesDeCondition, nomDeFamille, nouveauCodeDeFamille, poigneeDeFamille,
@@ -25,7 +25,7 @@ export type Clause =
   | { kind: 'weekday'; op: 'is_weekday' | 'is_weekend' | 'is_one_of'; days?: number[] }
   | { kind: 'business_hours'; op: 'within' | 'outside' }
   | { kind: 'time_of_day'; op: 'before' | 'after'; time: string }
-  | { kind: 'identity'; op: 'has_phone' | 'has_bsuid' | 'has_email' }
+  | { kind: 'identity'; op: 'has_phone' | 'has_bsuid' | 'has_email' | 'has_visitor_id' }
   | { kind: 'optin'; value: 'opted_in' | 'opted_out' | 'unknown' }
   // Les champs SYSTÈME (RC5) : proposés dans la liste des champs, sous l'intitulé « Système ».
   | { kind: 'dernier_message_recu'; op: string; value?: string; amount?: number; unit?: TimeUnit }
@@ -81,6 +81,7 @@ export function ConditionBuilder({ tenantId, group, onChange, fields, tags, nomS
   const t = useT();
   const sortie = nomSortie ?? t('Si réunie', 'If met');
   const champsAnalyse = useChampsFiltrables(tenantId);
+  const visiteursDuSite = useVisiteursDuSite(tenantId);
   const clauses = Array.isArray(group.clauses) ? group.clauses : [];
   const match = group.match === 'any' ? 'any' : 'all';
 
@@ -155,7 +156,7 @@ export function ConditionBuilder({ tenantId, group, onChange, fields, tags, nomS
               </select>
               {kindOf(c, champsAnalyse) === 'analyse' && c.kind === 'field'
                 ? <EditeurFiltreAnalyse champs={champsAnalyse} filtre={{ key: c.key, op: c.op, value: c.value ?? '' }} onChange={(f) => patch(i, { kind: 'field', ...f })} sel={sel} inp={inp} />
-                : <ClauseOperands c={c} i={i} patch={patch} allFields={allFields} changeField={changeField} tags={tags} sel={sel} inp={inp} />}
+                : <ClauseOperands c={c} i={i} patch={patch} allFields={allFields} changeField={changeField} tags={tags} visiteursDuSite={visiteursDuSite} sel={sel} inp={inp} />}
             </div>
             <button type="button" onClick={() => remove(i)} className="shrink-0 pt-1.5 text-ink-400 hover:text-danger" aria-label={t('Retirer', 'Remove')}><Icone nom="fermer" taille="petite" /></button>
           </div>
@@ -177,10 +178,10 @@ function defaultFieldClause(key: string, type: UserFieldKind): Clause {
   return { kind: 'field', key, op: 'contains', value: '' };
 }
 
-function ClauseOperands({ c, i, patch, allFields, changeField, tags, sel, inp }: {
+function ClauseOperands({ c, i, patch, allFields, changeField, tags, visiteursDuSite, sel, inp }: {
   c: Clause; i: number; patch: (i: number, c: Clause) => void;
   allFields: { key: string; label: string; type: UserFieldKind }[];
-  changeField: (i: number, key: string) => void; tags: string[]; sel: string; inp: string;
+  changeField: (i: number, key: string) => void; tags: string[]; visiteursDuSite: boolean; sel: string; inp: string;
 }) {
   const t = useT();
 
@@ -230,10 +231,12 @@ function ClauseOperands({ c, i, patch, allFields, changeField, tags, sel, inp }:
   }
   if (c.kind === 'identity') {
     return (
-      <select value={c.op} onChange={(e) => patch(i, { ...c, op: e.target.value as 'has_phone' | 'has_bsuid' | 'has_email' })} className={sel}>
+      <select value={c.op} onChange={(e) => patch(i, { ...c, op: e.target.value as typeof c.op })} className={sel}>
         <option value="has_phone">{t('a un numéro de téléphone', 'has a phone number')}</option>
         <option value="has_email">{t('a un email', 'has an email')}</option>
         <option value="has_bsuid">{t('a un identifiant WhatsApp (BSUID)', 'has a WhatsApp id (BSUID)')}</option>
+        {/* Proposé là où le chat du site est ouvert ; déjà posé, il se voit partout. */}
+        {(visiteursDuSite || c.op === 'has_visitor_id') && <option value="has_visitor_id">{t('est un visiteur du site', 'is a website visitor')}</option>}
       </select>
     );
   }

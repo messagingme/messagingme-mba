@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { POSSESSEUR_WIDGET, type AutomationRow } from '../automation/match';
 import { runAutomations, type AutomationRunnerDeps } from '../automation/runner';
+import { canalDuFil } from '../crm/identity';
 import type { PoseEtiquette } from '../crm/poser-etiquette';
 import type { InboundMessage } from '../webhooks/inbound';
 import { tenter } from '../lib/tenter';
@@ -119,7 +120,7 @@ export function demarrageParLeRunner(
   return (tenantId, widget, workflowId, m) => runAutomations(
     tenantId,
     // `isNewContact` n'entre pas dans la correspondance d'un mot-clé : faux, plutôt qu'un signal qu'on n'a pas.
-    { kind: 'message', waId: m.waId, body: m.body, isNewContact: false, channel: 'whatsapp', messageId: m.messageId },
+    { kind: 'message', waId: m.waId, body: m.body, isNewContact: false, channel: canalDuFil(m.waId), messageId: m.messageId },
     {
       ...runner,
       automations: {

@@ -9,7 +9,8 @@ import { Icone } from '@/components/Icone';
 import { Bouton } from '@/components/Bouton';
 import { EditeurFiltreAnalyse, type FiltreAnalyseValide } from '@/components/EditeurFiltreAnalyse';
 import { estFiltreAnalyse, filtreAnalyseParDefaut } from '@/lib/champs-fiche';
-import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
+import { useChampsFiltrables, useVisiteursDuSite } from '@/lib/use-champs-filtrables';
+import { CLE_VISITEUR } from '@/lib/partage/champs';
 import { useSegments } from '@/lib/use-segments';
 import { FiltresAchatsActivite } from '@/components/FiltresAchatsActivite';
 import { FiltresShopify } from '@/components/FiltresShopify';
@@ -27,10 +28,12 @@ import { SegmentsEnregistres } from '@/components/SegmentsEnregistres';
  * tags (possède ET/OU + ne possède pas), champs perso répétables (contient / ne contient pas / égal / vide /
  * rempli), un contrôle Email dédié, les champs de la dernière analyse (lot 2b « Tout sur la fiche »), l'activité
  * (segments, 2026-10-31 : `FiltresAchatsActivite`), le volet Shopify (commandes de la boutique, 2026-11-21 :
- * `FiltresShopify`) et le volet Klaviyo (les segments Klaviyo suivis, 2026-12-04 : `FiltresKlaviyo`).
+ * `FiltresShopify`), le volet Klaviyo (les segments Klaviyo suivis, 2026-12-04 : `FiltresKlaviyo`) et les visiteurs du chat
+ * du site, dans un espace où il est ouvert.
  */
 export function ContactFilterPanel({
-  tenantId, filters, onChange, userFields, tagSuggestions, onClear, lignes, voletShopifyOuvert = false, segmentDemande, onSegmentApplique,
+  tenantId, filters, onChange, userFields, tagSuggestions, onClear, lignes, voletShopifyOuvert = false, sansVisiteurs = false, segmentDemande,
+  onSegmentApplique,
 }: {
   /** L'espace, pour lire la liste des champs de la fiche : elle seule dit quels filtres d'analyse l'API sait appliquer. */
   tenantId: string;
@@ -47,6 +50,8 @@ export function ContactFilterPanel({
   lignes: readonly unknown[];
   /** L'onglet « Shopify » de l'audience d'une campagne ouvre le volet Shopify ; le mini-CRM le laisse replié. */
   voletShopifyOuvert?: boolean;
+  /** L'audience d'une campagne : aucune n'écrit à un visiteur du site, le critère ne s'y propose pas. Posé par un segment, il se voit. */
+  sansVisiteurs?: boolean;
   /** Le segment enregistré que la page demande d'appliquer (`?segment=` des contacts), rendu par `onSegmentApplique`. */
   segmentDemande?: string | null;
   onSegmentApplique?: () => void;
@@ -78,17 +83,19 @@ export function ContactFilterPanel({
   const rmTag = (x: string) => set({ tags: tags.filter((v) => v !== x) });
   const rmTagEx = (x: string) => set({ tagsExclude: tagsExclude.filter((v) => v !== x) });
 
-  // Filtres de champ, en quatre groupes : les champs perso (lignes génériques), la dernière analyse (sa section),
-  // l'email (contrôle dédié) et les achats et l'activité (clés réservées `segment_*`). Chaque écriture les recompose
-  // tous : n'en réécrire qu'un effacerait les autres.
+  // Filtres de champ, en cinq groupes : les champs perso (lignes génériques), la dernière analyse (sa section),
+  // l'email et les visiteurs du site (un contrôle chacun), les achats et l'activité (clés réservées `segment_*`). Chaque
+  // écriture les recompose tous : n'en réécrire qu'un effacerait les autres.
   const tous = filters.fieldFilters ?? [];
+  const visiteurRow = tous.find((f) => f.key === CLE_VISITEUR);
   const segmentRows = tous.filter((f) => estCleSegment(f.key));
   const analyseRows = tous.filter((f) => f.key !== 'email' && !estCleSegment(f.key) && estFiltreAnalyse(f, champsAnalyse));
-  const fieldRows = tous.filter((f) => f.key !== 'email' && !estCleSegment(f.key) && !estFiltreAnalyse(f, champsAnalyse));
+  const fieldRows = tous.filter((f) => f.key !== 'email' && f !== visiteurRow && !estCleSegment(f.key) && !estFiltreAnalyse(f, champsAnalyse));
   const emailRow = tous.find((f) => f.key === 'email');
   const ecrireFiltres = (
     rows: ContactFieldFilter[], analyse: ContactFieldFilter[], email: ContactFieldFilter | undefined, segments: ContactFieldFilter[] = segmentRows,
-  ) => set({ fieldFilters: [...rows, ...analyse, ...(email ? [email] : []), ...segments] });
+    visiteur: ContactFieldFilter | undefined = visiteurRow,
+  ) => set({ fieldFilters: [...rows, ...analyse, ...(email ? [email] : []), ...segments, ...(visiteur ? [visiteur] : [])] });
   const setFieldFilters = (rows: ContactFieldFilter[], email: ContactFieldFilter | undefined) => ecrireFiltres(rows, analyseRows, email);
   const addAnalyse = () => { const c = champsAnalyse[0]; if (c) ecrireFiltres(fieldRows, [...analyseRows, filtreAnalyseParDefaut(c)], emailRow); };
   const updAnalyse = (i: number, f: FiltreAnalyseValide) => ecrireFiltres(fieldRows, analyseRows.map((r, j) => (j === i ? f : r)), emailRow);
@@ -105,6 +112,11 @@ export function ContactFilterPanel({
   const emailMode: '' | 'not_empty' | 'empty' | 'eq' = emailRow ? (emailRow.op === 'not_contains' ? '' : (emailRow.op as 'not_empty' | 'empty' | 'eq')) : '';
   const setEmail = (m: '' | 'not_empty' | 'empty' | 'eq', value = emailRow?.value ?? '') =>
     setFieldFilters(fieldRows, m === '' ? undefined : { key: 'email', op: m, value: m === 'eq' ? value : '' });
+
+  const visiteursDuSite = useVisiteursDuSite(tenantId);
+  const montrerVisiteurs = visiteurRow !== undefined || (visiteursDuSite && !sansVisiteurs);
+  const setVisiteurs = (op: string) =>
+    set({ fieldFilters: [...tous.filter((f) => f !== visiteurRow), ...(op === 'not_empty' || op === 'empty' ? [{ key: CLE_VISITEUR, op, value: '' } as const] : [])] });
 
   const opLabels: Record<ContactFieldOp, string> = {
     contains: t('contient', 'contains'),
@@ -182,6 +194,14 @@ export function ContactFilterPanel({
                 {n === 'inconnu' ? t('inconnu (rien de délivré sur 90 jours)', 'unknown (nothing delivered in 90 days)') : t(...BADGE_NIVEAU_RISQUE[n].text)}
               </option>
             ))}
+          </select>
+        </label>}
+        {montrerVisiteurs && <label className="flex flex-col gap-1 text-xs text-ink-500">
+          {t('Visiteurs du site', 'Website visitors')}
+          <select value={visiteurRow?.op ?? ''} onChange={(e) => setVisiteurs(e.target.value)} className={`${inputClsAuto} bg-white`} data-testid="filtre-visiteurs">
+            <option value="">{t('tous les contacts', 'all contacts')}</option>
+            <option value="not_empty">{t('seulement eux', 'only them')}</option>
+            <option value="empty">{t('sauf eux', 'except them')}</option>
           </select>
         </label>}
         <label className="flex flex-col gap-1 text-xs text-ink-500">

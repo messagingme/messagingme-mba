@@ -1,7 +1,7 @@
 'use client';
 
 import { request } from './http';
-import type { PositionWidget } from './partage/widgets';
+import type { OuvertureWidget, PositionWidget, ReglageDuChat } from './partage/widgets';
 
 /**
  * Les widgets WhatsApp d'un espace : la bulle que le client pose sur son site (lot 4 de
@@ -58,6 +58,8 @@ export interface Widget {
   waMeUrl: string | null;
   /** Devenir « scénario » dont le scénario a été supprimé : le widget ne démarre plus rien. */
   scenarioSupprime: boolean;
+  /** Le chat sur le site, pour les seuls espaces où il est ouvert. `essai` : la page où lui parler avant de le poser. */
+  chat?: { ouvre: OuvertureWidget; reglage: ReglageDuChat; essai: string };
 }
 
 /**
@@ -75,6 +77,9 @@ export interface SaisieWidget {
   avatarUrl: string | null;
   actif: boolean;
   maxParHeure: number | null;
+  /** 🔴 Ces deux-là seulement si le serveur dit le chat ouvert (`listerWidgets`) : partout ailleurs, il les refuse par leur nom. */
+  ouvre?: OuvertureWidget;
+  chat?: ReglageDuChat;
 }
 
 /** Les champs de l'apparence d'une bulle, que `widget_personnalise` ouvre (spec Business). */
@@ -112,6 +117,19 @@ export function saisieDuWidget(w: Widget): SaisieWidget {
     avatarUrl: w.avatarUrl,
     actif: w.actif,
     maxParHeure: w.maxParHeure,
+    ...(w.chat ? { ouvre: w.chat.ouvre, chat: w.chat.reglage } : {}),
+  };
+}
+
+/**
+ * Le réglage du chat tel qu'il part : un champ vidé vaut « rien », une phrase vide n'existe pas. Une adresse qui ne se lit pas part
+ * quand même : c'est au serveur de la refuser, et de le dire.
+ */
+export function reglageSaisi(r: ReglageDuChat): ReglageDuChat {
+  const texte = (v: string | null): string | null => v?.trim() || null;
+  return {
+    nom: texte(r.nom), accueil: texte(r.accueil), phrases: r.phrases.map((p) => p.trim()).filter((p) => p !== ''),
+    whatsapp: r.whatsapp, confidentialite: texte(r.confidentialite),
   };
 }
 
@@ -125,13 +143,20 @@ export function ecartsDeSaisie(avant: SaisieWidget, apres: SaisieWidget): Partia
   for (const cle of CLES_DE_SAISIE) {
     if (apres[cle] !== avant[cle]) Object.assign(ecarts, { [cle]: apres[cle] });
   }
+  if (apres.ouvre !== avant.ouvre) ecarts.ouvre = apres.ouvre;
+  // Le réglage du chat est un objet : il se compare par son contenu, et part entier.
+  const contenu = (c: ReglageDuChat | undefined): string | undefined => c && JSON.stringify(reglageSaisi(c));
+  if (contenu(apres.chat) !== contenu(avant.chat)) ecarts.chat = apres.chat;
   return ecarts;
 }
 
 // --- Les quatre appels --------------------------------------------------------------------------------
 
-/** `limite` est celle de l'offre, dite par le serveur (`null` : sans limite) : l'écran l'affiche, il ne la décide pas. */
-export function listerWidgets(tenantId: string): Promise<{ widgets: Widget[]; limite: number | null }> {
+/**
+ * `limite` est celle de l'offre, dite par le serveur (`null` : sans limite) : l'écran l'affiche, il ne la décide pas. `chat` : le chat
+ * sur le site est ouvert à cet espace, l'écran en propose le réglage.
+ */
+export function listerWidgets(tenantId: string): Promise<{ widgets: Widget[]; limite: number | null; chat?: true }> {
   return request(base(tenantId));
 }
 

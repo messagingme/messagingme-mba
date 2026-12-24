@@ -34,6 +34,19 @@ Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide
 sur `meta_message_id` ne filtre pas l'espace ; le bail n'a pas de jeton de garde ; un compte 360dialog dans la liste écrirait
 une erreur par minute ; le passage à plusieurs lots (plus de 500 fils) n'est pas exercé par un test.
 
+## 🟡 Le chat du site : ce que les relectures ont laissé (2026-12-24, aucun rouge)
+
+- **Le plafond horaire d'un widget atteint** : le panneau montre encore la première question de son scénario, qui ne part plus. La
+  réponse touchée arrive seule à qui répond, sans la question dans le fil (`traiterEntrantDuSite`).
+- **Un worker en retard de plus de dix minutes** : la porte croit effacée une fiche qui n'est pas encore née (`NAISSANCE_MS`), et le
+  visiteur repart d'une conversation neuve.
+- **Un appel API dont la clé vit dans un autre champ** qu'`external_id` ou `email` part sans elle pour un visiteur, comme sur WhatsApp
+  (`designeLaPersonne`).
+- **Un jeton venu d'un autre onglet** : un message déjà en route peut arriver deux fois.
+- **Au lot 6, avec l'API et Claude** : l'analyse d'une conversation et le clic sur un lien suivi partent vers l'application du client
+  sans dire « site » ; un scénario ou un segment qui porte le critère « visiteur du site » ne se relit pas par Claude, et la raison
+  donnée trompe ; `list_blocked_contacts` n'y montre ni nom ni numéro ; l'identifiant du visiteur manque à l'export des contacts.
+
 ## 🟡 Les pages de proposition créées depuis `/ops` : ce qui reste (2026-12-22, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-22-pages-devis.md`.

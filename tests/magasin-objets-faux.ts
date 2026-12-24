@@ -15,10 +15,10 @@ export function magasinFaux(echouer: (op: 'deposer' | 'lire' | 'effacer', cle: s
       lever('deposer', cle);
       objets.set(cle, { octets: Buffer.from(octets), type });
     },
-    lireFlux: async (cle) => {
+    lireFlux: async (cle, plage) => {
       lever('lire', cle);
       const o = objets.get(cle);
-      return o ? Readable.from([o.octets]) : null;
+      return o ? Readable.from([plage ? o.octets.subarray(plage.debut, plage.fin + 1) : o.octets]) : null;
     },
     lireOctets: async (cle) => {
       lever('lire', cle);

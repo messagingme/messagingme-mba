@@ -1,4 +1,4 @@
-import { estDemandeArret } from '../crm/consentement';
+import { estUnStop } from '../crm/consentement';
 import { journaliser } from '../lib/journal';
 import { asArray, asRecord } from './json';
 import { extractInbound, type InboundContactUpsert, type InboundMessage, type InboundOptOut } from './inbound';
@@ -77,8 +77,7 @@ export async function messagesEcartes(
     let unClientEcarte = false;
     for (const m of messages) {
       if (!refus.waIds.has(m.waId)) continue;
-      // Le mot-clé des messages texte seulement, comme `processInbound` : un bouton porte son libellé dans `body`.
-      const estStop = m.type === 'text' && estDemandeArret(m.body);
+      const estStop = estUnStop(m);
       // 🔴 Un STOP qui ne s'écrit pas n'est PAS écarté (relecture du lot) : il passe par le chemin commun, qui refait sa
       // fiche et son refus et garde son message. Écarté, il serait perdu sans trace, et un import le croirait consentant.
       if (estStop && !(await retenirLeStop(tenantId, m, stop))) continue;

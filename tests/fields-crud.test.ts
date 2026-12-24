@@ -297,6 +297,14 @@ describe('GET /champs-fiche', () => {
     }
   });
 
+  it('« est un visiteur du site » ne s’annonce qu’à un espace où le chat est ouvert', async () => {
+    const espaces: string[] = [];
+    const ouvert = await lire({ visiteursDuSite: (t) => { espaces.push(t); return true; } });
+    expect(ouvert.json()).toMatchObject({ visiteurs: true });
+    expect(espaces).toEqual(['t1']);
+    for (const ferme of [await lire(), await lire({ visiteursDuSite: () => false })]) expect(ferme.json()).not.toHaveProperty('visiteurs');
+  });
+
   it('réservée aux admins, comme la liste des champs perso', async () => {
     const { server } = app();
     const res = await server.inject({ method: 'GET', url: '/tenants/t1/champs-fiche', ...h(agentTok) });

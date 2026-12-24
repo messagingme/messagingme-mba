@@ -178,8 +178,9 @@ Dans la voie retenue, trois choix techniques (choix de Claude) :
 - **Contre les robots** : Turnstile au premier message, puis des plafonds partagés entre les copies de l'API, chacun
   réglable et coupé à 0 : 20 messages par minute et 200 par jour pour un visiteur, 20 nouveaux visiteurs par heure pour un
   réseau, 200 par heure pour un espace. Au-delà, le panneau demande de réessayer plus tard. Un jeton refusé par Cloudflare
-  est refusé ; si Cloudflare ne répond pas, le message passe, tenu par les plafonds (la vérification d'aujourd'hui confond
-  les deux cas).
+  est refusé ; si Cloudflare ne répond pas à notre serveur, le message passe, tenu par les plafonds (la vérification
+  d'aujourd'hui confond les deux cas). Sans preuve du tout, le navigateur n'ayant rien obtenu, il ne part pas : le laisser passer
+  viderait le défi de son sens.
 - **Le lot 2 commence par un essai** : Turnstile dans un cadre posé sur un autre site, sa documentation ne dit pas s'il y
   fonctionne. S'il échoue, un petit calcul demandé au navigateur et vérifié par notre serveur le remplace.
 

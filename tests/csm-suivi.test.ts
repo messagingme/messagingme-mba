@@ -12,7 +12,7 @@ import { RAISON_BUDGET_CAMPAGNE } from '../src/campaign/engine';
 import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
 import { LimiteOffreError } from '../src/offres/refus';
 import { refusDeModeleIllisible } from '../src/campaign/guardrails';
-import { REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
+import { REFUS_MBA_HORS_WHATSAPP, REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
 
 /**
  * LE CONTRÔLE DU SUIVI APRÈS SÉANCE (CSM virtuel, lot 6, livraison 6.1) : les objets d'une mise en ligne, ce qui n'est pas
@@ -107,6 +107,9 @@ describe('ce qui n’est pas un défaut', () => {
     expect(commun.length).toBeGreaterThan(DEBUT_MBA_NON_CONFIE.length);
     expect(estUnRefusNormal(commun)).toBe(true);
     expect(estUnRefusNormal(MBA_ETEINT)).toBe(false);
+    // Le même scénario sert WhatsApp et le chat du site : sur le site, l'équipe prend la suite, il n'y a rien à corriger.
+    expect(estUnRefusNormal(REFUS_MBA_HORS_WHATSAPP)).toBe(true);
+    expect(WIRING).toContain('REFUS_MBA_HORS_WHATSAPP');
   });
 
   it('nos pannes passagères et celles de Meta, et les codes de Meta de la vie normale ; un modèle en pause, non', () => {

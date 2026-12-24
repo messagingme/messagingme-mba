@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NomEvenement, Signal, SignalComplet } from '../signaux/types';
 import { FLOW_REF_KEY } from '../meta/flow-json';
+import type { Canal } from '../../web/lib/partage/canaux';
 
 /**
  * Le contrat des webhooks sortants (lot 12, spec `docs/superpowers/specs/2026-10-08-webhooks-sortants-design.md`) :
@@ -253,6 +254,8 @@ export interface ActionAgentEmise {
   nom: string;
   /** Les champs recueillis, par code ; un champ que le contact n'a pas donné est absent. */
   champs: Readonly<Record<string, string | number>>;
+  /** Où l'agent parle à ce contact. */
+  canal: Canal;
 }
 
 /** Le contenu de `agent.action`. Le seul constructeur : le contrat OpenAPI fait passer sa sortie dans son schéma. */
@@ -263,6 +266,6 @@ export function donneesActionAgent(a: ActionAgentEmise): Record<string, unknown>
     agent: { id: a.agentId },
     action: { id: a.actionId, name: a.nom },
     fields: { ...a.champs },
-    channel: 'whatsapp',
+    channel: a.canal,
   };
 }

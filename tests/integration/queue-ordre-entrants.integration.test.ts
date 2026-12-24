@@ -8,7 +8,7 @@ const url = process.env.DATABASE_URL ?? '';
 
 /**
  * 🔴 L'ORDRE DES MESSAGES REÇUS D'UN CONTACT APRÈS UNE PANNE (incident 8, 2026-12-01), sur un vrai Postgres et le vrai
- * pg-boss, avec les réglages de production des deux files (8 boucles, un job à la fois par groupe). Un contact envoie
+ * pg-boss, avec les réglages de production des files d'entrants (8 boucles, un job à la fois par groupe). Un contact envoie
  * trois messages, le premier échoue. Avant le rejeu dans le groupe, `webhook` les traitait dans l'ordre 2, 3, puis 1.
  * Chaque cas a son schéma pg-boss : ses files, ses boucles et ses jobs ne voient rien des autres tests.
  */
@@ -24,9 +24,9 @@ describe.skipIf(!url)('🔴 l’ordre des messages reçus après une panne (Post
   const dort = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
   /** Rend l'ordre de traitement des messages 1, 2, 3 d'un même contact, le 1er échouant `echecs` fois. */
-  async function rejouer(file: 'webhook' | 'application-entrant', echecs: number, attendus: number): Promise<{ journal: string[]; essais1: number }> {
+  async function rejouer(file: 'webhook' | 'application-entrant' | 'chat-site-entrant', echecs: number, attendus: number): Promise<{ journal: string[]; essais1: number }> {
     // Un schéma neuf à chaque passage : aucun job d'un passage précédent (resté en rejeu) ne s'y mêle.
-    const schema = `itest_ordre_${file.replace('-', '_')}_${echecs}_${Date.now()}`;
+    const schema = `itest_ordre_${file.replaceAll('-', '_')}_${echecs}_${Date.now()}`;
     schemas.push(schema);
     const worker = new PgBossQueue(url, schema, { max: 2, ecouteNotifications: true, supervise: false });
     const producteur = new PgBossQueue(url, schema, { max: 1 });
@@ -45,7 +45,7 @@ describe.skipIf(!url)('🔴 l’ordre des messages reçus après une panne (Post
     return { journal, essais1 };
   }
 
-  for (const file of ['webhook', 'application-entrant'] as const) {
+  for (const file of ['webhook', 'application-entrant', 'chat-site-entrant'] as const) {
     it(`${file} : une panne passagère du 1er message ne fait passer personne devant lui`, async () => {
       const { journal, essais1 } = await rejouer(file, 1, 3);
       expect(journal).toEqual(['1', '2', '3']);

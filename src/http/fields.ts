@@ -25,6 +25,8 @@ export interface FieldsRouteDeps {
     /** Combien de fiches ont chaque champ rempli. Un relevé vide : le sélecteur se contente de ne rien afficher. */
     fieldUsage(tenantId: string): Promise<{ total: number; parChamp: Record<string, number> }>;
   };
+  /** L'espace reçoit-il des visiteurs de son site (son chat est ouvert) ? Absent = non, la console n'en parle nulle part. */
+  visiteursDuSite?(tenantId: string): boolean;
 }
 
 /** L'issue d'une création de champ : le champ, ou un refus avec son statut et sa phrase. */
@@ -138,14 +140,15 @@ export function registerFields(app: FastifyInstance, deps: FieldsRouteDeps, gard
    * LA LISTE UNIQUE DES CHAMPS DE LA FICHE (`src/crm/champs-fiche.ts`), avec les opérateurs de filtre de chacun
    * (vides pour un champ qui ne se filtre pas ainsi). Route à part, délibérément : `/user-fields` alimente dix
    * écrans, dont les variables de message, qui ne doivent pas recevoir l'analyse (décisions 9 et 10 de la spec). La
-   * carte des colonnes n'en sort jamais.
+   * carte des colonnes n'en sort jamais. `visiteurs` : le chat du site est ouvert ici, donc « est un visiteur du site » et
+   * « Identifiant du visiteur » ont un sens ; la console ne les montre qu'à cette condition.
    */
   app.get('/tenants/:tenantId/champs-fiche', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const champs = champsDeLaFiche(await deps.fields.list(tenant)).map((c) => ({
       cle: c.cle, libelle: c.libelle, provenance: c.provenance, type: c.type, operateurs: operateursDuChamp(c),
     }));
-    return reply.code(200).send({ champs });
+    return reply.code(200).send({ champs, ...(deps.visiteursDuSite?.(tenant) ? { visiteurs: true } : {}) });
   });
 
   app.get('/tenants/:tenantId/user-fields', opts, async (req, reply) => {

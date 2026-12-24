@@ -9,6 +9,13 @@
  * de ces pages ; aucun `script-src` n'est ouvert, elles n'ont pas de JavaScript.
  */
 
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** Les en-têtes ci-dessous que CETTE route remplace, ou retire (`null`) : `src/chat-site/page.ts`, dans un cadre par nature. */
+    entetes?: Readonly<Record<string, string | null>>;
+  }
+}
+
 /**
  * Figé et testé, parce qu'une CSP se relâche par petites touches : chaque directive doit se justifier par un chemin
  * réel de l'API, et `tests/entetes-securite.test.ts` interdit `script-src 'unsafe-inline'` et `default-src *`.

@@ -1,4 +1,5 @@
 import type { Canal } from '../../web/lib/partage/canaux';
+import { PREFIXE_VISITEUR, estAdresseDeVisiteur } from '../../web/lib/partage/visiteur';
 
 /**
  * Identité d'un contact, côté serveur : un numéro (E.164), un BSUID (business-scoped user id, quand le client n'a pas
@@ -13,11 +14,10 @@ import type { Canal } from '../../web/lib/partage/canaux';
  * adresse sait donc quoi faire, sans que son appelant ait à y penser : écrire à un visiteur, c'est écrire dans son panneau.
  * Un numéro n'a que des chiffres et un BSUID ne commence jamais ainsi : l'API, l'import et la console refusent ce préfixe.
  */
-export const PREFIXE_VISITEUR = 'site_';
+export { PREFIXE_VISITEUR, estAdresseDeVisiteur };
 
-export function estAdresseDeVisiteur(adresse: string): boolean {
-  return adresse.trim().startsWith(PREFIXE_VISITEUR);
-}
+/** Le même jugement dans une requête, sur la colonne ou le paramètre qui porte l'adresse. */
+export const estVisiteurSql = (adresse: string): string => `left(${adresse}, ${PREFIXE_VISITEUR.length}) = '${PREFIXE_VISITEUR}'`;
 
 /** Le canal d'un fil : `site` pour un visiteur, quoi que passe l'appelant ; sinon celui qu'il donne, WhatsApp par défaut. */
 export function canalDuFil(waId: string, sinon: Canal = 'whatsapp'): Canal {

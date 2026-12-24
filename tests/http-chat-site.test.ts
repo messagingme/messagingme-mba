@@ -1,0 +1,413 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { RateLimiter } from '../src/auth/rate-limit';
+import type { JugementDuDefi } from '../src/auth/turnstile';
+import type { ContenuDuSite } from '../src/chat-site/contenu';
+import { FILE_ENTRANT_SITE, lireJobEntrantDuSite } from '../src/chat-site/entrant';
+import { signerVisiteur, visiteurNe } from '../src/chat-site/jeton';
+import type { MessageDuPanneau } from '../src/chat-site/lecture.pg';
+import { CSP_API } from '../src/http/entetes-securite';
+import type { ChatSiteRouteDeps } from '../src/http/chat-site';
+import { buildServer } from '../src/server';
+import type { WidgetRow } from '../src/widgets/store.pg';
+import type { WorkflowGraph } from '../src/workflow/graph';
+import { FakeQueue } from './fake-queue';
+
+/**
+ * LA PORTE DU CHAT DU SITE (`src/http/chat-site.ts`), montée par le vrai serveur : le navigateur de n'importe quel visiteur l'appelle.
+ * 🔴 L'espace vient du widget, le visiteur de son jeton signé, et ce que dit le navigateur ne vaut rien sans l'un des deux.
+ */
+const T = 'bbbbbbbb-2222-4222-8222-000000000002';
+const VOISIN = 'cccccccc-3333-4333-8333-000000000003';
+const CODE = 'k7m2p3q4r5s6';
+const SECRET = 's'.repeat(40);
+const CLE = 'c'.repeat(32);
+const NUMERO = 'n0'.repeat(8);
+const V = visiteurNe(T, CLE, SECRET);
+const jeton = (tenantId = T, le = new Date()): string => signerVisiteur(tenantId, V, SECRET, le);
+const VIEUX = new Date(Date.now() - 3_600_000);
+
+const widget = (autre: Partial<WidgetRow> = {}): WidgetRow => ({
+  id: 'aaaaaaaa-1111-4111-8111-000000000001', tenantId: T, code: CODE, nom: 'Nom interne', phrase: 'Bonjour', devenir: null,
+  agentId: null, workflowId: null, couleur: '#123abc', position: 'bas_gauche', libelle: null, avatarUrl: null, badge: true, actif: true,
+  maxParHeure: null, ouvre: 'site', createdAt: '', updatedAt: '',
+  chat: { nom: 'Boutique', accueil: 'Bonjour, que cherchez-vous ?', phrases: ['Un devis'], whatsapp: true, confidentialite: 'https://boutique.test/vie-privee' },
+  ...autre,
+});
+
+/** Un scénario dont le premier bloc offre deux boutons. */
+const SCENARIO = 'dddddddd-4444-4444-8444-000000000004';
+const graphe = (premier = 'Un devis'): WorkflowGraph => ({
+  nodes: [{ id: 'a', type: 'quick_message', position: { x: 0, y: 0 }, data: { body: 'Que cherchez-vous ?', quickReplies: [premier, 'Ma commande'] } }], edges: [],
+});
+
+let app: FastifyInstance | undefined;
+afterEach(async () => { await app?.close(); app = undefined; });
+
+interface Reglages {
+  widget?: WidgetRow | null;
+  graphe?: ReturnType<typeof graphe>;
+  defi?: JugementDuDefi;
+  place?: boolean;
+  fiche?: string | null;
+  fil?: { messages: MessageDuPanneau[]; robot: boolean; existe: boolean };
+  propose?: string | null;
+  contenu?: ContenuDuSite | null;
+  plafonds?: Partial<ChatSiteRouteDeps['plafonds']>;
+  budget?: RateLimiter;
+  lectures?: RateLimiter;
+  telecharger?: ChatSiteRouteDeps['telecharger'];
+  mediatheque?: ChatSiteRouteDeps['mediatheque'];
+  ouvre?: boolean;
+}
+function monter(r: Reglages = {}) {
+  const queue = new FakeQueue();
+  const w = r.widget === undefined ? widget() : r.widget;
+  const lecture = {
+    fil: vi.fn(async (_t: string, _v: string, _d: Date | null) => r.fil ?? { messages: [], robot: true, existe: true }),
+    reponseProposee: vi.fn(async (_t: string, _v: string, _m: string, _i: string) => r.propose ?? null),
+    marquerLus: vi.fn(async (_t: string, _v: string, _i: readonly string[]) => {}),
+    contenuEnvoye: vi.fn(async (_t: string, _m: string) => r.contenu ?? null),
+  };
+  const parCode = vi.fn(async (code: string) => (code === w?.code ? w : null));
+  const verifierAvecPanne = vi.fn(async (_j: string, _ip: string | null) => r.defi ?? 'accepte');
+  const contacts = { aUnePlace: vi.fn(async (_t: string, _v: string) => r.place ?? true), findIdByWaId: vi.fn(async (_t: string, _v: string) => (r.fiche === undefined ? 'fiche-1' : r.fiche)) };
+  app = buildServer({
+    queue: new FakeQueue(),
+    chatSite: {
+      widgets: { parCode }, ouvre: (x) => (r.ouvre ?? true) && x.actif && x.ouvre === 'site',
+      scenario: async (tenant, id) => (tenant === T && id === SCENARIO ? r.graphe ?? graphe() : null),
+      numero: async () => ({ displayPhoneNumber: '+44 1887 593342', delieLe: null }) as never,
+      qrSvg: async () => '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+      presentationDeLOffre: async () => ({ badge: true, apparencePersonnalisee: true }),
+      lecture, contacts, queue, secret: SECRET,
+      defi: r.defi === undefined ? null : { cleDuSite: '0xCLE', verificateur: { verifierAvecPanne } },
+      plafonds: { messagesParMinute: 0, messagesParJour: 0, nouveauxParReseau: 0, nouveauxParEspace: 0, ...r.plafonds },
+      budgetInconnus: r.budget ?? new RateLimiter(0, 60_000), lectures: r.lectures ?? new RateLimiter(0, 60_000),
+      mediatheque: r.mediatheque ?? { ouvrirPourVisiteur: async () => null },
+      telecharger: r.telecharger ?? (async () => ({ refus: 'pas de réseau dans un test' })),
+    },
+  });
+  return { app, queue, lecture, parCode, verifierAvecPanne, contacts };
+}
+
+const premier = { numero: NUMERO, texte: 'bonjour', appui: null, ouvertureVue: false, naissance: { cle: CLE, defi: 'preuve' } };
+const suivant = { ...premier, naissance: null };
+const poster = (corps: unknown, entetes: Record<string, string> = {}, code = CODE) =>
+  app!.inject({ method: 'POST', url: `/chat/${code}/messages`, payload: corps as object, headers: entetes });
+const lire = (entetes: Record<string, string> = {}, requete = '', code = CODE) =>
+  app!.inject({ method: 'GET', url: `/chat/${code}/messages${requete}`, headers: entetes });
+const connu = (le?: Date, tenantId?: string) => ({ 'x-chat-jeton': jeton(tenantId, le) });
+const refus = (r: { statusCode: number; json(): unknown }) => [r.statusCode, (r.json() as { code?: string }).code];
+
+describe('la page du panneau', () => {
+  it('🔴 elle seule se met dans le cadre d’un autre site ; ni l’essai, ni un refus, ni les autres routes', async () => {
+    monter();
+    const page = await app!.inject({ method: 'GET', url: `/chat/${CODE}` });
+    expect(page.statusCode).toBe(200);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.headers['x-frame-options']).toBeUndefined();
+    const csp = String(page.headers['content-security-policy']);
+    expect(csp).toContain('frame-ancestors *');
+    expect(csp).toMatch(/script-src 'sha256-[\w+/=]+' https:\/\/challenges\.cloudflare\.com;/);
+    expect(csp).not.toMatch(/unsafe-inline|unsafe-eval/);
+    expect(page.headers['x-content-type-options']).toBe('nosniff');
+
+    const essai = await app!.inject({ method: 'GET', url: `/chat/${CODE}/essai` });
+    expect(essai.body).toContain(`<script src="../../widget/${CODE}.js" async></script>`);
+    expect([essai.headers['x-frame-options'], String(essai.headers['content-security-policy'])]).toEqual(['DENY', expect.stringContaining("frame-ancestors 'none'")]);
+    expect(String(essai.headers['content-security-policy'])).not.toMatch(/script-src[^;]*unsafe/);
+    for (const url of [`/chat/${CODE}/messages`, '/health', '/nulle-part']) {
+      const r = await app!.inject({ method: 'GET', url });
+      expect([r.headers['x-frame-options'], r.headers['content-security-policy']], url).toEqual(['DENY', CSP_API]);
+    }
+  });
+
+  it('🔴 les empreintes de ses en-têtes sont celles du script et du style qu’elle porte', async () => {
+    monter();
+    const page = await app!.inject({ method: 'GET', url: `/chat/${CODE}` });
+    const { createHash } = await import('node:crypto');
+    const empreinte = (re: RegExp) => `'sha256-${createHash('sha256').update(re.exec(page.body)![1]!, 'utf8').digest('base64')}'`;
+    const csp = String(page.headers['content-security-policy']);
+    expect(csp).toContain(`script-src ${empreinte(/<script>([\s\S]*?)<\/script>/)}`);
+    expect(csp).toContain(`style-src ${empreinte(/<style>([\s\S]*?)<\/style>/)}`);
+  });
+
+  it('elle porte le réglage du client et rien d’interne ; un texte hostile n’en sort pas', async () => {
+    monter({ widget: widget({ chat: { nom: 'X</script><script>alert(1)</script>', accueil: null, phrases: [], whatsapp: true, confidentialite: null } }) });
+    const { body } = await app!.inject({ method: 'GET', url: `/chat/${CODE}` });
+    expect(body.match(/<\/script>/g)).toHaveLength(2);
+    const config = JSON.parse(/<script type="application\/json" id="config">(.*)<\/script>/.exec(body)![1]!) as Record<string, unknown>;
+    expect(config).toEqual({
+      ouvert: true, nom: 'X</script><script>alert(1)</script>', accueil: null, phrases: [], ouverture: null, couleur: '#123abc', badge: true,
+      whatsapp: { lien: expect.stringContaining('https://wa.me/441887593342'), qr: expect.stringContaining('<svg') }, confidentialite: null, defi: null,
+    });
+    expect(body).not.toMatch(/Nom interne|bbbbbbbb-2222|aaaaaaaa-1111/);
+  });
+
+  it('le premier message du scénario du widget s’y montre déjà, avec ses boutons', async () => {
+    monter({ widget: widget({ devenir: 'scenario', workflowId: SCENARIO }), defi: 'accepte' });
+    const { body } = await app!.inject({ method: 'GET', url: `/chat/${CODE}` });
+    const config = JSON.parse(/id="config">(.*)<\/script>/.exec(body)![1]!) as Record<string, unknown>;
+    expect(config).toMatchObject({ ouverture: { texte: 'Que cherchez-vous ?', boutons: [{ id: 'btn:0', texte: 'Un devis' }, { id: 'btn:1', texte: 'Ma commande' }] }, defi: '0xCLE' });
+  });
+
+  it('🔴 un code inconnu, un widget éteint, un widget qui ouvre WhatsApp, un espace sans chat : la même absence partout', async () => {
+    const absences = [{ widget: null }, { widget: widget({ actif: false }) }, { widget: widget({ ouvre: 'whatsapp' }) }, { ouvre: false }] as const;
+    const pages = new Set<string>();
+    for (const r of absences) {
+      const { queue, lecture } = monter(r);
+      const page = await app!.inject({ method: 'GET', url: `/chat/${CODE}` });
+      expect([page.statusCode, page.headers['cache-control']]).toEqual([404, 'no-store']);
+      pages.add(page.body);
+      expect(refus(await poster(premier))).toEqual([404, 'indisponible']);
+      expect(refus(await lire(connu()))).toEqual([404, 'indisponible']);
+      expect(refus(await app!.inject({ method: 'GET', url: `/chat/${CODE}/essai` }))).toEqual([404, 'indisponible']);
+      expect(refus(await app!.inject({ method: 'GET', url: `/chat/${CODE}/fichiers/x` }))).toEqual([404, 'indisponible']);
+      expect([queue.enqueued.length, lecture.fil.mock.calls.length]).toEqual([0, 0]);
+      await app!.close();
+    }
+    expect(pages.size).toBe(1);
+  });
+
+  it('un code mal formé ne touche pas la base, et les codes inventés ont un budget qui ne ferme pas les vrais', async () => {
+    const { parCode } = monter({ budget: new RateLimiter(2, 60_000) });
+    await lire(connu(), '', 'PAS-UN-CODE');
+    expect(parCode).not.toHaveBeenCalled();
+    expect((await lire(connu())).statusCode).toBe(200);
+    await lire(connu(), '', '0123456789ab');
+    await lire(connu(), '', '0123456789ac');
+    expect(parCode).toHaveBeenCalledTimes(2);
+    expect((await lire(connu())).statusCode).toBe(200);
+  });
+});
+
+describe('un premier message', () => {
+  it('🔴 un visiteur naît : son message part au worker, et il reçoit la preuve de qui il est', async () => {
+    const { queue } = monter();
+    const r = await poster(premier);
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.json()).toEqual({ id: `site:${V}:${NUMERO}`, jeton: expect.any(String) });
+    expect(queue.enqueued).toEqual([{ name: FILE_ENTRANT_SITE, opts: { groupId: V }, data: {
+      tenantId: T, code: CODE, visiteurId: V, messageId: `site:${V}:${NUMERO}`, texte: 'bonjour', appui: null, ouvertureVue: false, recuLe: expect.any(String),
+    } }]);
+    // Ce que la porte écrit, le worker le relit.
+    expect(lireJobEntrantDuSite(JSON.parse(JSON.stringify(queue.enqueued[0]!.data)))).not.toBeNull();
+    // Le jeton rendu ouvre bien SA conversation, et ne se rend qu'une fois.
+    const suite = await poster({ ...suivant, numero: `${NUMERO}b` }, { 'x-chat-jeton': (r.json() as { jeton: string }).jeton });
+    expect(suite.json()).toEqual({ id: `site:${V}:${NUMERO}b` });
+  });
+
+  it('🔴 renvoyé parce que sa réponse s’est perdue : la même personne, le même message', async () => {
+    const { queue } = monter();
+    await poster(premier);
+    await poster(premier);
+    expect(new Set(queue.enqueued.map((e) => (e.data as { messageId: string }).messageId)).size).toBe(1);
+  });
+
+  it('🔴 le défi : refusé, rien ne part ; Cloudflare muet, le message passe ; au premier message seulement', async () => {
+    const a = monter({ defi: 'refuse' });
+    expect(refus(await poster(premier, { 'cf-connecting-ip': '203.0.113.7' }))).toEqual([403, 'defi']);
+    expect(a.verifierAvecPanne).toHaveBeenCalledWith('preuve', '203.0.113.7');
+    expect(a.queue.enqueued).toHaveLength(0);
+    expect((await poster(suivant, connu())).statusCode).toBe(200);
+    expect(a.verifierAvecPanne).toHaveBeenCalledTimes(1);
+    await app!.close();
+    const b = monter({ defi: 'muet' });
+    expect((await poster(premier)).statusCode).toBe(200);
+    expect(b.queue.enqueued).toHaveLength(1);
+  });
+
+  it('les plafonds : un réseau qui amène trop de visiteurs, un visiteur qui écrit trop', async () => {
+    const { queue } = monter({ plafonds: { nouveauxParReseau: 1, messagesParMinute: 2 } });
+    const autre = (cle: string) => ({ ...premier, naissance: { cle: cle.repeat(32), defi: '' } });
+    expect((await poster(premier)).statusCode).toBe(200);
+    expect(refus(await poster(autre('d')))).toEqual([429, 'trop']);
+    expect((await poster(autre('d'), { 'cf-connecting-ip': '198.51.100.9' })).statusCode).toBe(200);
+    expect((await poster(suivant, connu())).statusCode).toBe(200);
+    expect(refus(await poster(suivant, connu()))).toEqual([429, 'trop']);
+    expect(queue.enqueued).toHaveLength(3);
+  });
+
+  it('🔴 espace plein : le panneau le dit, et le message part quand même au worker, dont la porte prévient l’équipe', async () => {
+    const { queue, contacts } = monter({ place: false });
+    expect(refus(await poster(premier))).toEqual([404, 'indisponible']);
+    expect(contacts.aUnePlace).toHaveBeenCalledWith(T, V);
+    expect(queue.enqueued).toHaveLength(1);
+  });
+
+  it('ce qui ne se lit pas est refusé : texte vide, trop long, numéro ou clé fantaisistes', async () => {
+    const { queue } = monter();
+    for (const faux of [
+      null, {}, { ...premier, texte: '  ' }, { ...premier, texte: '\u0000' }, { ...premier, texte: 'x'.repeat(4097) }, { ...premier, numero: 'a:b' },
+      { ...premier, numero: 'x' }, { ...premier, naissance: { cle: 'x', defi: '' } }, { ...premier, appui: { id: "btn:0'", message: null } },
+      { ...premier, appui: { id: 'btn:0', message: 'wamid.x' } },
+    ]) expect(refus(await poster(faux)), JSON.stringify(faux)?.slice(0, 80)).toEqual([400, 'requete']);
+    expect(queue.enqueued).toHaveLength(0);
+  });
+
+  it('un caractère nul ou une moitié d’emoji ne fait pas échouer la base : retirés', async () => {
+    const { queue } = monter();
+    expect((await poster({ ...premier, texte: 'a\u0000b\ud83d' })).statusCode).toBe(200);
+    expect((queue.enqueued[0]!.data as { texte: string }).texte).toBe('ab\ufffd');
+  });
+});
+
+describe('le jeton', () => {
+  it('🔴 celui d’un autre espace, retouché ou absent ne lit rien et n’écrit au nom de personne', async () => {
+    const { queue, lecture } = monter();
+    for (const entetes of [connu(undefined, VOISIN), { 'x-chat-jeton': `${jeton()}a` }, { 'x-chat-jeton': V }, {}]) {
+      expect(refus(await lire(entetes as Record<string, string>))).toEqual([410, 'conversation_effacee']);
+      expect(refus(await poster(suivant, entetes as Record<string, string>))).toEqual([410, 'conversation_effacee']);
+    }
+    expect([queue.enqueued.length, lecture.fil.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  it('🔴 une fiche effacée ne renaît pas sous son ancien jeton ; un jeton tout neuf attend que la fiche naisse', async () => {
+    const { queue } = monter({ fiche: null, fil: { messages: [], robot: false, existe: false } });
+    expect(refus(await poster(suivant, connu(VIEUX)))).toEqual([410, 'conversation_effacee']);
+    expect(refus(await lire(connu(VIEUX)))).toEqual([410, 'conversation_effacee']);
+    expect(queue.enqueued).toHaveLength(0);
+    expect((await poster(suivant, connu())).statusCode).toBe(200);
+    expect((await lire(connu())).json()).toEqual({ messages: [], robot: false });
+  });
+
+  it('une conversation purgée dont la fiche demeure se lit vide', async () => {
+    monter({ fil: { messages: [], robot: false, existe: false } });
+    expect((await lire(connu(VIEUX))).json()).toEqual({ messages: [], robot: false });
+  });
+});
+
+describe('une réponse touchée', () => {
+  const surMessage = { ...suivant, texte: 'ce que dit le navigateur', appui: { id: 'btn:0', message: 'site:7f3b0c1e-55aa-4b7e-9f0d-2f6a1b9c8d7e' } };
+
+  it('🔴 se retrouve dans ce qu’on lui a montré : le texte est le nôtre, et une réponse qu’on ne propose pas est refusée', async () => {
+    const a = monter({ propose: 'Oui' });
+    expect((await poster(surMessage, connu())).statusCode).toBe(200);
+    expect(a.lecture.reponseProposee).toHaveBeenCalledWith(T, V, surMessage.appui.message, 'btn:0');
+    expect(a.queue.enqueued[0]!.data).toMatchObject({ texte: 'Oui', appui: surMessage.appui });
+    await app!.close();
+    const b = monter({ propose: null });
+    expect(refus(await poster(surMessage, connu()))).toEqual([409, 'appui']);
+    expect(b.queue.enqueued).toHaveLength(0);
+  });
+
+  const surOuverture = (texte: string) => ({ ...premier, texte, appui: { id: 'btn:0', message: null }, ouvertureVue: true });
+  const avecScenario = { widget: widget({ devenir: 'scenario', workflowId: SCENARIO }) };
+
+  it('sur le premier message du scénario, encore à écrire', async () => {
+    const { queue } = monter(avecScenario);
+    expect((await poster(surOuverture('Un devis'))).statusCode).toBe(200);
+    expect(queue.enqueued[0]!.data).toMatchObject({ texte: 'Un devis', appui: { id: 'btn:0', message: null }, ouvertureVue: true });
+  });
+
+  it('🔴 le scénario a changé entre l’affichage et l’appui : ce qu’il a touché reste ce qu’il dit, sans être une réponse', async () => {
+    const { queue } = monter({ ...avecScenario, graphe: graphe('Un rendez-vous') });
+    expect((await poster(surOuverture('Un devis'))).statusCode).toBe(200);
+    expect(queue.enqueued[0]!.data).toMatchObject({ texte: 'Un devis', appui: null, ouvertureVue: false });
+    await app!.close();
+    // Le widget ne lance plus de scénario : rien n'était à l'écran que nous puissions rejouer.
+    const sans = monter();
+    expect((await poster(surOuverture('Un devis'))).statusCode).toBe(200);
+    expect(sans.queue.enqueued[0]!.data).toMatchObject({ texte: 'Un devis', appui: null, ouvertureVue: false });
+  });
+});
+
+describe('relire', () => {
+  const le = new Date('2026-12-24T09:00:00.000Z');
+  const fil = {
+    existe: true, robot: true,
+    messages: [
+      { id: `site:${V}:1`, de: 'visiteur' as const, contenu: { texte: 'bonjour' }, le, lu: true },
+      { id: 'site:7f3b0c1e-55aa-4b7e-9f0d-2f6a1b9c8d7e', de: 'site' as const, le, lu: false, contenu: { texte: 'Voici', fichier: { type: 'image' as const, adresse: 'https://cdn.exemple.test/secret.png' } } },
+    ],
+  };
+
+  it('🔴 son fil : aucune adresse de fichier n’en sort, et ce qu’il vient de voir est « lu »', async () => {
+    const { lecture } = monter({ fil });
+    const r = await lire(connu());
+    expect(r.headers['cache-control']).toBe('no-store');
+    expect(r.body).not.toContain('exemple.test');
+    expect(r.json()).toEqual({ robot: true, messages: [
+      { id: `site:${V}:1`, de: 'visiteur', contenu: { texte: 'bonjour' }, le: le.getTime() },
+      { id: fil.messages[1]!.id, de: 'site', contenu: { texte: 'Voici', fichier: { type: 'image', adresse: expect.stringMatching(/^7f3b0c1e-.*\.0\./) } }, le: le.getTime() },
+    ] });
+    expect(lecture.fil).toHaveBeenCalledWith(T, V, null);
+    expect(lecture.marquerLus).toHaveBeenCalledWith(T, V, [fil.messages[1]!.id]);
+  });
+
+  it('la suite seulement, avec dix secondes de recouvrement ; une date illisible relit tout', async () => {
+    const { lecture } = monter();
+    await lire(connu(), `?depuis=${le.getTime()}`);
+    await lire(connu(), '?depuis=hier');
+    await lire(connu(), '?depuis=99999999999999999999');
+    expect(lecture.fil.mock.calls.map((c) => c[2]?.getTime() ?? null)).toEqual([le.getTime() - 10_000, null, null]);
+  });
+
+  it('une boucle de relectures est arrêtée, sans freiner un autre visiteur', async () => {
+    monter({ lectures: new RateLimiter(1, 60_000) });
+    expect((await lire(connu())).statusCode).toBe(200);
+    expect(refus(await lire(connu()))).toEqual([429, 'trop']);
+    const autre = signerVisiteur(T, `site_${'9'.repeat(32)}`, SECRET, new Date());
+    expect((await lire({ 'x-chat-jeton': autre })).statusCode).toBe(200);
+  });
+});
+
+describe('un fichier', () => {
+  const MESSAGE = 'site:7f3b0c1e-55aa-4b7e-9f0d-2f6a1b9c8d7e';
+  const octets = Buffer.from('0123456789');
+  const video: ContenuDuSite = { texte: '', fichier: { type: 'video', adresse: 'https://api.exemple.test/m/0123456789abcdefghjkmnpqrs.mp4', nom: 'démo.mp4' } };
+  const image: ContenuDuSite = { texte: '', fichier: { type: 'image', adresse: 'https://cdn.exemple.test/a.png' } };
+  const nomDe = async (): Promise<string> => {
+    const r = (await lire(connu())).json() as { messages: { contenu: ContenuDuSite }[] };
+    return r.messages[0]!.contenu.fichier!.adresse;
+  };
+  const filAvec = (contenu: ContenuDuSite) => ({ existe: true, robot: false, messages: [{ id: MESSAGE, de: 'site' as const, contenu, le: new Date(), lu: true }] });
+  const ouvrir = (nom: string, range?: string) => app!.inject({ method: 'GET', url: `/chat/${CODE}/fichiers/${nom}`, headers: range ? { range } : {} });
+
+  it('🔴 une vidéo se lit par plages, sans quoi un iPhone ne la lit pas', async () => {
+    const plages: unknown[] = [];
+    const ouvrirPourVisiteur = vi.fn(async (_t: string, _c: string) => ({
+      mime: 'video/mp4' as const, nom: 'démo.mp4', taille: 10, lire: async (p: { debut: number; fin: number }) => { plages.push(p); return octets.subarray(p.debut, p.fin + 1); },
+    }));
+    const { lecture } = monter({ fil: filAvec(video), contenu: video, mediatheque: { ouvrirPourVisiteur } });
+    const nom = await nomDe();
+    const tout = await ouvrir(nom);
+    expect([tout.statusCode, tout.body, tout.headers['content-length'], tout.headers['accept-ranges'], tout.headers['content-type']]).toEqual([200, '0123456789', '10', 'bytes', 'video/mp4']);
+    expect([tout.headers['x-content-type-options'], tout.headers['cache-control'], tout.headers['x-frame-options']]).toEqual(['nosniff', 'private, max-age=900', 'DENY']);
+    const debut = await ouvrir(nom, 'bytes=0-1');
+    expect([debut.statusCode, debut.body, debut.headers['content-range'], debut.headers['content-length']]).toEqual([206, '01', 'bytes 0-1/10', '2']);
+    const trop = await ouvrir(nom, 'bytes=10-');
+    expect([trop.statusCode, trop.headers['content-range']]).toEqual([416, 'bytes */10']);
+    expect(plages).toEqual([{ debut: 0, fin: 9 }, { debut: 0, fin: 1 }]);
+    expect(ouvrirPourVisiteur).toHaveBeenCalledWith(T, '0123456789abcdefghjkmnpqrs');
+    expect(lecture.contenuEnvoye).toHaveBeenCalledWith(T, MESSAGE);
+  });
+
+  it('un fichier hors de la médiathèque se télécharge une fois pour toutes ses plages, sous son type', async () => {
+    const telecharger = vi.fn(async (_f: string, _u: string) => ({ octets, mime: 'image/png' }));
+    monter({ fil: filAvec(image), contenu: image, telecharger });
+    const nom = await nomDe();
+    const [a, b] = await Promise.all([ouvrir(nom), ouvrir(nom, 'bytes=2-3')]);
+    expect([a!.statusCode, a!.headers['content-disposition'], b!.statusCode, b!.body]).toEqual([200, expect.stringMatching(/^inline;/), 206, '23']);
+    await ouvrir(nom);
+    expect(telecharger.mock.calls).toEqual([['IMAGE', 'https://cdn.exemple.test/a.png']]);
+  });
+
+  it('🔴 un nom retouché, un message effacé, un fichier illisible ou une base en panne : la même absence, jamais une 500', async () => {
+    const { lecture } = monter({ fil: filAvec(image), contenu: image });
+    const nom = await nomDe();
+    expect(refus(await ouvrir(nom))).toEqual([404, 'indisponible']);
+    expect(lecture.contenuEnvoye).toHaveBeenCalledTimes(1);
+    expect(refus(await ouvrir(nom.replace('.0.', '.1.')))).toEqual([404, 'indisponible']);
+    expect(lecture.contenuEnvoye).toHaveBeenCalledTimes(1);
+    lecture.contenuEnvoye.mockResolvedValueOnce(null);
+    expect(refus(await ouvrir(nom))).toEqual([404, 'indisponible']);
+    const muet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    lecture.contenuEnvoye.mockRejectedValueOnce(new Error('base en panne'));
+    expect(refus(await ouvrir(nom))).toEqual([404, 'indisponible']);
+    expect(muet.mock.calls.flat().join(' ')).not.toContain(nom);
+    muet.mockRestore();
+  });
+});

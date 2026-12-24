@@ -33,6 +33,8 @@ import { Bouton } from '@/components/Bouton';
 import { TitrePage } from '@/components/TitrePage';
 import { BandeauPackContacts } from '@/components/BandeauPackContacts';
 import { Icone } from '@/components/Icone';
+import { PastilleSite } from '@/components/PastilleSite';
+import { nomDeLaFiche } from '@/lib/partage/visiteur';
 import { Modale } from '@/components/Modale';
 import { VoileMenu } from '@/components/Flottant';
 import { Squelette } from '@/components/Squelette';
@@ -850,7 +852,10 @@ function ContactsTable({ contacts, loading, onSelect, isRowChecked, onToggleRow,
                 <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" checked={checked} onChange={() => onToggleRow(c.id)} aria-label={t('Sélectionner', 'Select')} className="h-4 w-4 rounded-controle border-ink-300 text-brand-600 focus:ring-brand-400" />
                 </td>
-                <td className="cursor-pointer px-4 py-2.5 font-medium text-ink-900" onClick={() => onSelect(c)}>{c.profileName ?? <span className="font-normal text-ink-500">-</span>}</td>
+                <td className="cursor-pointer px-4 py-2.5 font-medium text-ink-900" onClick={() => onSelect(c)}>
+                  {c.visiteurId ? nomDeLaFiche(c, t) : c.profileName ?? <span className="font-normal text-ink-500">-</span>}
+                  <PastilleSite waId={c.visiteurId} className="ml-1.5" />
+                </td>
                 <td className="cursor-pointer px-4 py-2.5" onClick={() => onSelect(c)}>{fieldValue(c, 'prenom') ?? <span className="text-ink-500">-</span>}</td>
                 <td className="cursor-pointer px-4 py-2.5 font-mono text-xs" onClick={() => onSelect(c)}>{c.phoneE164 ?? <span className="text-ink-500">-</span>}</td>
                 <td className="cursor-pointer px-4 py-2.5 font-mono text-xs" onClick={() => onSelect(c)}>

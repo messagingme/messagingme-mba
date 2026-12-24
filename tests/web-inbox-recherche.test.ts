@@ -22,6 +22,12 @@ describe('la loupe de l’Inbox (`correspond`)', () => {
     expect(correspond(ligne({ profileName: null, lastPreview: null }), 'marie')).toBe(false);
     expect(correspond(ligne({ profileName: null, lastPreview: null }), '345')).toBe(true);
   });
+  it('un visiteur du site se trouve par le nom que la liste lui donne, jamais par les chiffres de son identifiant', () => {
+    const visiteur = ligne({ waId: 'site_1a240633000001abcdef0123456789ab', profileName: null });
+    for (const texte of ['Visiteur 1a24', 'visitor 1A24', '1a24', 'visiteur', 'commande']) expect(correspond(visiteur, texte), texte).toBe(true);
+    expect(correspond(visiteur, '0633000001')).toBe(false);
+    expect(correspond(ligne(), 'visiteur')).toBe(false);
+  });
   it('vide ou blanc : tout correspond', () => {
     expect(correspond(ligne(), '   ')).toBe(true);
   });

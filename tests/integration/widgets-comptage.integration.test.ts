@@ -61,6 +61,7 @@ describe.skipIf(!url)('le comptage des messages reçus, hors arrivées par un wi
   const brut = (phrase: string): WidgetInput => ({
     nom: 'itest-widgets-comptage', phrase, devenir: null, agentId: null, workflowId: null, couleur: '#25d366',
     position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true, maxParHeure: null,
+    ouvre: 'whatsapp', chat: null,
   });
 
   /** Le compte des deux gardes : celle d'un widget, puis celle d'un lien de chaîne. */

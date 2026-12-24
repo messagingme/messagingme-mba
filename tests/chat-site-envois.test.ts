@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { creerEcrireAuVisiteur, creerEnvoisDuSite, envoisSelonLAdresse, type DepsEnvoisDuSite } from '../src/chat-site/envois';
+import { ouvertureAffichable } from '../src/chat-site/ouverture';
+import { actionOf } from '../src/workflow/engine';
+import type { WorkflowNode } from '../src/workflow/graph';
 import { creerEnvoisDeBloc, type AffichageDuModele, type ClientDesEnvois, type DepsEnvoisDeBloc, type EnvoisDeBloc, type TplInfo } from '../src/workflow/envois-bloc';
 import { buildWorkflowRuntime } from '../src/workflow/wiring';
 import type { WorkflowExecutorDeps } from '../src/workflow/executor';
@@ -162,6 +165,46 @@ describe('un bloc, joué vers WhatsApp puis vers le site', () => {
   });
 });
 
+/**
+ * L'OUVERTURE : le panneau montre le premier message d'un scénario AVANT que le visiteur n'ait écrit, donc avant qu'il ne
+ * parte. Au premier geste, ce message s'écrit dans le fil : ce que le visiteur a vu doit être ce qui s'y écrit.
+ */
+describe('le premier message d’un scénario, montré avant de partir', () => {
+  const noeud = (type: WorkflowNode['type'], data: Record<string, unknown>): WorkflowNode => ({ id: 'n1', type, data } as WorkflowNode);
+  const graphe = (n: WorkflowNode, suite: WorkflowNode[] = []) => ({
+    nodes: [...suite, n], edges: suite.map((s) => ({ id: `e-${s.id}`, source: 'n1', target: s.id })),
+  });
+
+  it.each([
+    ['des boutons, une case vide comprise', noeud('quick_message', { body: ' Que cherchez-vous ? ', quickReplies: ['Un devis', '', 'Rien'] })],
+    ['une question à menu', noeud('question', { body: 'Quelle ville ?', buttonLabel: 'Les villes', rows: [{ title: 'Paris', description: 'et sa région' }, { title: '' }, { title: 'Lyon' }] })],
+    ['une question libre', noeud('question', { body: 'Comment vous appelez-vous ?' })],
+  ])('%s : ce que le panneau montre est ce que le scénario écrira', async (_nom, n) => {
+    const montre = ouvertureAffichable(graphe(n, [{ id: 'n2', type: 'inbox', data: {} } as WorkflowNode]));
+    const a = actionOf(n);
+    const m = monter();
+    if (a?.kind === 'sendQuickMessage') await m.envois.sendQuickMessage(T, VISITEUR, a.body, a.buttons);
+    if (a?.kind === 'sendQuestion') await m.envois.sendQuestion(T, VISITEUR, a.body, a.buttonLabel, a.rows);
+    expect(montre).not.toBeNull();
+    expect(montre).toEqual(m.contenu());
+  });
+
+  it.each([
+    ['🔴 une donnée de la fiche, qui n’existe pas encore', noeud('quick_message', { body: 'Bonjour {{prenom}}', quickReplies: ['Oui'] })],
+    ['🔴 une donnée de la fiche dans une ligne du menu', noeud('question', { body: 'Bonjour', rows: [{ title: 'Oui {{prenom}}' }] })],
+    ['un fichier, dont l’adresse se signe pour un visiteur', noeud('quick_message', { body: 'La gamme', quickReplies: ['Oui'], imageUrl: IMAGE })],
+    ['un texte seul : le scénario continue après lui', noeud('quick_message', { body: 'Bonjour' })],
+    ['un modèle à bouton, qui se lit chez Meta', noeud('template', { templateName: 'devis', language: 'fr', templateButtons: [{ type: 'QUICK_REPLY', text: 'Oui' }] })],
+    ['un formulaire', noeud('flow', { flowId: '12', body: 'Vos coordonnées' })],
+    ['un bloc qui n’écrit rien', noeud('tag', { tag: 'site' })],
+    ['un bloc vide', noeud('question', { body: ' ' })],
+  ])('%s : rien à montrer, l’accueil du widget s’affiche', (_nom, n) => {
+    expect(ouvertureAffichable(graphe(n))).toBeNull();
+  });
+
+  it('un scénario vide', () => { expect(ouvertureAffichable({ nodes: [], edges: [] })).toBeNull(); });
+});
+
 describe('ce que WhatsApp refuse est refusé au visiteur, dans les mêmes mots', () => {
   const CAS: Array<[string, Partial<DepsEnvoisDeBloc>, (e: EnvoisDeBloc, waId: string) => Promise<unknown>]> = [
     ['un message sans texte', {}, (e, w) => e.sendQuickMessage(T, w, ' ', [])],
@@ -228,10 +271,10 @@ describe('ce que le site refuse de lui-même, là où Meta aurait tranché', () 
 });
 
 describe('ce qu’un envoi écrit dans le fil', () => {
-  it('🔴 jamais un modèle ni une catégorie : ils font les chiffres de coût, et un message du site ne se paie pas', async () => {
+  it('🔴 jamais le type d’un modèle ni sa catégorie : ils font les chiffres de coût, et un message du site ne se paie pas ; son nom, si', async () => {
     const m = monter();
     await m.envois.sendTemplate(T, VISITEUR, 'devis', 'fr', []);
-    expect(m.fil).toEqual([[T, VISITEUR, { body: 'Bonjour', messageId: expect.any(String), type: 'text', origine: 'scenario', contenu: { texte: 'Bonjour' } }]]);
+    expect(m.fil).toEqual([[T, VISITEUR, { body: 'Bonjour', messageId: expect.any(String), type: 'text', templateName: 'devis', origine: 'scenario', contenu: { texte: 'Bonjour' } }]]);
     expect(m.deps.inboxStore.recordOutboundByWaId).not.toHaveBeenCalled();
   });
 

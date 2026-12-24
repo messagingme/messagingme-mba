@@ -58,7 +58,7 @@ describe('l’API de Meta', () => {
   });
 
   it('l’enveloppe d’un message de Meta ne s’écrit que dans son client', () => {
-    expect(sources.filter(({ texte }) => texte.includes("{ messaging_product: 'whatsapp'")).map(({ f }) => f).sort()).toEqual([
+    expect(sources.filter(({ texte }) => /\{\s*messaging_product: 'whatsapp'/.test(texte)).map(({ f }) => f).sort()).toEqual([
       'src/mba/client.ts', // rendre la main à l'agent de Meta, jamais un message (un visiteur n'y arrive pas : `tests/fil-visiteur.test.ts`)
       'src/meta/client.ts',
       'src/meta/embedded-signup.ts', // relier un numéro
@@ -68,7 +68,7 @@ describe('l’API de Meta', () => {
 
 describe('le RCS et l’application WhatsApp Business', () => {
   it('le fournisseur RCS n’est appelé que par `RcsSender`, qui saute un visiteur (`tests/canaux.test.ts`)', () => {
-    expect(sources.filter(({ texte }) => /provider\.send\(/.test(texte)).map(({ f }) => f)).toEqual(['src/rcs/sender.ts']);
+    expect(sources.filter(({ texte }) => /provider\.send\(/i.test(texte)).map(({ f }) => f)).toEqual(['src/rcs/sender.ts']);
   });
 
   it('l’application refuse un visiteur sans rien demander au service de connexions', async () => {

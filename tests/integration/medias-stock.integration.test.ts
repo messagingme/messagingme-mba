@@ -62,6 +62,24 @@ describe.skipIf(!url)('le stock de la médiathèque', () => {
     expect((await store.lister(t)).map((m) => m.code)).toEqual([media.code]);
   });
 
+  it('🔴 un visiteur du site lit un fichier par plages, en base comme au bucket ; d’un autre espace, seule une image, sans son nom', async () => {
+    const octets = fichier(1000, 7);
+    for (const s of [store, new PgRcsMediaStore(pool, magasinFaux().magasin)]) {
+      const { media } = await s.deposer(t, { code: newMediaCode(), mime: 'image/png', bytes: octets, nom: 'visuel.png' }, null);
+      const ouvert = (await s.ouvrirPourVisiteur(t, media.code))!;
+      expect(ouvert).toMatchObject({ mime: 'image/png', nom: 'visuel.png', taille: 1000 });
+      const plage = await ouvert.lire({ debut: 6, fin: 9 });
+      expect(Buffer.isBuffer(plage) ? plage : await lireTout(plage!)).toEqual(octets.subarray(6, 10));
+      expect(await s.ouvrirPourVisiteur(autre, media.code)).toMatchObject({ mime: 'image/png', nom: null, taille: 1000 });
+      await pool.query('delete from rcs_media where code = $1', [media.code]);
+    }
+    const pdf = newMediaCode();
+    await pool.query(`insert into rcs_media (code, tenant_id, bytes, mime, taille, nom) values ($1, $2, $3, 'application/pdf', 4, 'Devis')`, [pdf, t, Buffer.from('%PDF')]);
+    expect(await store.ouvrirPourVisiteur(t, pdf)).toMatchObject({ mime: 'application/pdf', nom: 'Devis' });
+    expect(await store.ouvrirPourVisiteur(autre, pdf)).toBeNull();
+    expect(await store.ouvrirPourVisiteur(t, newMediaCode())).toBeNull();
+  });
+
   it('🔴 au-delà du quota, le dépôt est refusé par la limite de l’offre et rien n’est écrit', async () => {
     await deposer(t, fichier(600, 1), 1000);
     await expect(deposer(t, fichier(500, 2), 1000)).rejects.toBeInstanceOf(LimiteOffreError);

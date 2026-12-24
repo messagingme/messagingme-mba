@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { classifyWaId } from '../crm/identity';
+import { classifyWaId, estVisiteurSql } from '../crm/identity';
 import { e164DepuisSaisie } from '../crm/phone';
 import { journaliser } from '../lib/journal';
 import type { OrigineMessage } from '../inbox/origine';
@@ -305,6 +305,8 @@ export class PgInboxHubspotStore implements InboxHubspotStore, MarqueurReponsesI
         where c.tenant_id = $1
           and c.is_test is not true
           and ${ATTEND_UN_HUMAIN_SQL}
+          -- Un visiteur du site n'a ni numéro ni e-mail : HubSpot ne saurait pas à qui ranger sa conversation.
+          and not ${estVisiteurSql('c.wa_id')}
           and greatest(c.last_message_at, c.escaladee_le) >= coalesce(s.hubspot_inbox_branche_le, '-infinity'::timestamptz)
           and not exists (select 1 from inbox_hubspot_entrees e where e.conversation_id = c.id and e.sortie_le is null)
         order by c.last_message_at asc

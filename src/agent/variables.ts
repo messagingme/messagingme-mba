@@ -142,6 +142,15 @@ export function porteLeNumero(origine: OrigineVariable): boolean {
 }
 
 /**
+ * Cette variable DÉSIGNE-t-elle la personne chez le client, par son e-mail ou sa référence ? Un visiteur du site ne les a pas
+ * tant qu'il ne les a pas données : VIDES, elles arrêtent l'appel comme si elles étaient requises, pour la raison du dessus.
+ * Données par lui, elles partent, comme sur WhatsApp.
+ */
+export function designeLaPersonne(origine: OrigineVariable): boolean {
+  return (origine.type === 'fiche' && origine.cle === 'external_id') || (origine.type === 'champ' && origine.cle === 'email');
+}
+
+/**
  * Résout une variable. Rend `null` quand la valeur n'existe pas (contact inconnu, champ jamais rempli) :
  * c'est l'appelant qui décide si l'absence est acceptable. Jamais de valeur par défaut inventée, sinon le
  * système du client répondrait faux et l'agent le répéterait avec assurance.

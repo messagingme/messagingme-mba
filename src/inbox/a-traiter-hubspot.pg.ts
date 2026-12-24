@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { A_TRAITER_SQL } from './store.pg';
 import { FENETRE_SERVICE_MS } from '../workflow/engine';
 import { matchWaIdPredicat } from '../crm/contact-store.pg';
+import { estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * LES CONVERSATIONS QUI ATTENDENT UN HUMAIN, POUR LA PAGE « MESSAGING ME » DE HUBSPOT (lot 4 de la reprise humaine, plan
@@ -128,7 +129,8 @@ export class PgATraiterHubspot {
           apercu: r.last_preview === null ? null : Array.from(r.last_preview).slice(0, APERCU_MAX).join(''),
           attendDepuis: r.attend_depuis.toISOString(),
           motif: r.escaladee ? 'escalade' : 'message',
-          fenetreOuverte: fin !== null && fin.getTime() > maintenant,
+          // Le chat du site n'a pas de fenêtre : comme la carte (`getConversationContext`), la page propose toujours de répondre.
+          fenetreOuverte: estAdresseDeVisiteur(r.wa_id) || (fin !== null && fin.getTime() > maintenant),
           finFenetre: fin ? fin.toISOString() : null,
           affecteA: r.assigned_to,
           // Le groupe qui la garde (0334) : la règle d'écriture en dépend (`peutEcrire`), la carte n'en affiche rien.

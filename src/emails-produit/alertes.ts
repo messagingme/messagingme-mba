@@ -3,6 +3,7 @@ import type { EmetteurEmails } from './emission';
 import { CONTACTS_PAR_PACK, DROITS, PRIX_PACK_CONTACTS_HT_CENTIMES, type Offre } from '../offres/offres';
 import { jourDans } from '../repondeur/alerte-credit';
 import { SEUIL_CREDIT_WHATSAPP_BAS_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
+import { codeDuVisiteur, estAdresseDeVisiteur } from '../../web/lib/partage/visiteur';
 
 /**
  * LES ALERTES DE LA LIVRAISON B (lot 7, spec `docs/superpowers/specs/2026-10-14-emails-produit-design.md`) : ce qui
@@ -568,7 +569,7 @@ export interface ContextePassage {
   /** Le nom du profil WhatsApp du contact, `null` s'il n'en a pas. */
   nom: string | null;
   waId: string;
-  /** Le dernier message WhatsApp du contact, `null` s'il n'a jamais écrit. */
+  /** Le dernier message du contact, sur WhatsApp ou dans le chat du site, `null` s'il n'a jamais écrit. */
   dernierEntrantLe: Date | null;
 }
 
@@ -609,14 +610,17 @@ export function creerPrevenirEquipe(d: {
       }
       // Une offre illisible garde l'e-mail d'aujourd'hui, comme le cache des offres se replie sur l'Entreprise.
       const avecInbox = await d.inboxOuverte(tenantId).catch(() => true);
-      const contact = c.nom?.trim() || numeroMasque(c.waId);
+      // Un visiteur du site n'a ni numéro à masquer ni fenêtre de 24 heures : son code court, et sa version de l'e-mail.
+      const visiteur = estAdresseDeVisiteur(c.waId);
+      const contact = c.nom?.trim() || (visiteur ? codeDuVisiteur(c.waId) : numeroMasque(c.waId));
       const finFenetre = new Date(c.dernierEntrantLe.getTime() + FENETRE_MS).toISOString();
+      const lienConversation = avecInbox ? d.lienConversation(tenantId, c.conversationId) : '';
       await d.emettre({
         tenantId, a: 'admins',
         // Le message qui attend : deux passages pour le même message n'envoient qu'un e-mail.
         occasion: `attente:${c.conversationId}:${c.dernierEntrantLe.toISOString()}`,
-        ...(avecInbox
-          ? { cle: 'transfert_equipe', valeurs: { contact, fin_fenetre: finFenetre, lien_conversation: d.lienConversation(tenantId, c.conversationId) } }
+        ...(visiteur ? { cle: 'transfert_equipe_site', valeurs: { contact, lien_conversation: lienConversation } } : avecInbox
+          ? { cle: 'transfert_equipe', valeurs: { contact, fin_fenetre: finFenetre, lien_conversation: lienConversation } }
           : { cle: 'transfert_equipe_free', valeurs: { contact, fin_fenetre: finFenetre, lien_offre: d.lienOffre } }),
       });
     } catch (err) {

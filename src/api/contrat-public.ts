@@ -45,6 +45,12 @@ export const schemaMessageWhatsapp = z.strictObject({
   consentSource: z.preprocess(videEnAbsent, z.string().trim().min(1).max(MAX_OPT_IN_SOURCE).optional()),
 });
 
+/** `POST /v1/messages/site` : un texte à un visiteur du chat du site. Pas de `consent` : c'est lui qui a ouvert la conversation. */
+export const schemaMessageSite = z.strictObject({
+  ...schemaClesFiche.shape,
+  text: z.string().min(1).max(TEXTE_MAX_CARACTERES),
+});
+
 export const schemaMessageRcs = z.strictObject({
   ...schemaClesFiche.shape,
   text: z.string().trim().min(1).max(RCS_TEXTE_MAX),

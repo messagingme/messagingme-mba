@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { EXTENSION, type MimeFichier } from '../medias/fichier';
 import { enTransaction } from '../db/transaction';
 import { LimiteOffreError } from '../offres/refus';
-import { prefixeEspace, type MagasinObjets } from '../lib/magasin-objets';
+import { prefixeEspace, type MagasinObjets, type PlageOctets } from '../lib/magasin-objets';
 import { texteDe } from '../lib/erreur';
 import { oublierFichierDeLaMediatheque } from '../meta/memoire-medias.pg';
 
@@ -294,6 +294,27 @@ export class PgRcsMediaStore {
       [tenantId, code],
     );
     return rows[0] ?? null;
+  }
+
+  /**
+   * Le même fichier, prêt à être servi au visiteur du site : son type, son poids et son nom d'abord, puis ses octets par la plage que
+   * son navigateur demande. Au bucket c'est un flux : une vidéo ne passe jamais en entier par la mémoire de l'API.
+   */
+  async ouvrirPourVisiteur(tenantId: string, code: string): Promise<{
+    mime: MimeFichier; nom: string | null; taille: number; lire(plage: PlageOctets): Promise<Buffer | Readable | null>;
+  } | null> {
+    const { rows } = await this.pool.query<{ bytes: Buffer | null; cle_objet: string | null; mime: MimeFichier; taille: number; nom: string | null }>(
+      `select bytes, cle_objet, mime, taille, case when tenant_id = $1 then nom end as nom from rcs_media
+        where code = $2 and (tenant_id = $1 or mime like 'image/%') and ${SERVI}`,
+      [tenantId, code],
+    );
+    const r = rows[0];
+    if (!r) return null;
+    const enBase = r.bytes;
+    return {
+      mime: r.mime, nom: r.nom, taille: enBase?.length ?? r.taille,
+      lire: async (plage) => enBase?.subarray(plage.debut, plage.fin + 1) ?? this.auBucket(r.cle_objet!).lireFlux(r.cle_objet!, plage),
+    };
   }
 
   /**

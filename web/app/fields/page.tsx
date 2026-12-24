@@ -13,6 +13,8 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { useChargement } from '@/lib/use-chargement';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { CLE_VISITEUR, LIBELLE_VISITEUR } from '@/lib/partage/champs';
+import { useVisiteursDuSite } from '@/lib/use-champs-filtrables';
 
 export default function FieldsPage() {
   return <AppShell active="fields">{(session) => <FieldsInner session={session} />}</AppShell>;
@@ -93,6 +95,7 @@ function FieldsInner({ session }: { session: Session }) {
   }
 
   const custom = customFieldsOnly(fields);
+  const visiteursDuSite = useVisiteursDuSite(session.tenantId);
 
   return (
     <div className="max-w-formulaire space-y-6">
@@ -117,6 +120,17 @@ function FieldsInner({ session }: { session: Session }) {
                 <td className="px-5 py-2.5 text-right text-xs text-ink-500">{t('non supprimable', 'not deletable')}</td>
               </tr>
             ))}
+            {/* Le champ qui s'active quand on a le cas (Julien, 2026-12-23) : un espace où le chat du site est ouvert. */}
+            {visiteursDuSite && (
+              <tr data-testid="champ-visiteur">
+                <td className="px-5 py-2.5"><code className="rounded-controle bg-ink-100 px-1.5 py-0.5 font-mono text-xs text-ink-500">{CLE_VISITEUR}</code></td>
+                <td className="px-5 py-2.5 font-medium text-ink-900">
+                  {t(...LIBELLE_VISITEUR)}
+                  <div className="text-xs font-normal text-ink-500">{t('Rempli pour qui écrit depuis le chat de votre site, vide pour les autres.', 'Filled in for people who write from the chat on your website, empty for everyone else.')}</div>
+                </td>
+                <td className="px-5 py-2.5 text-right text-xs text-ink-500">{t('non supprimable', 'not deletable')}</td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

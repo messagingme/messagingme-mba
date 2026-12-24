@@ -283,6 +283,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   // Le script de la bulle WhatsApp : aucun widget ne se résout, donc ni numéro ni QR ne sont jamais demandés. Son
   // budget des codes jamais vus est un vrai limiteur désactivé, pour la raison écrite sur `inconnuSaufLimiteurs`.
   widgetPublic: inconnuSaufLimiteurs('widgetPublic', ['budgetInconnus']),
+  // Le chat que cette bulle ouvre : aucun widget ne se résout, donc aucun fil ne se lit et rien n'entre dans la file.
+  chatSite: inconnuSaufLimiteurs('chatSite', ['budgetInconnus', 'lectures']),
   // Avant toute session : aucun compte n'existe, et le secret de session est celui des jetons fabriqués ici.
   // La liste d'exploitation nomme une adresse dont l'identité n'a aucun facteur actif : une session
   // d'exploitation bien signée doit quand même tomber, sur la relecture du facteur à chaque requête.

@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { prefixeE164 } from './phone';
 import { enTransaction } from '../db/transaction';
 import { PEREMPTION_WHATSAPP_MS } from '../../web/lib/partage/joignabilite';
+import { CLE_VISITEUR } from '../../web/lib/partage/champs';
 import type { ContactFilters, BulkTarget } from '../../web/lib/partage/contact-filters';
 export { CONTACT_FIELD_OPS, isContactFieldOp } from '../../web/lib/partage/contact-filters';
 export type { ContactFieldOp, ContactFieldFilter, ContactFilters, BulkTarget } from '../../web/lib/partage/contact-filters';
 import type { NiveauRisque, RaisonRisque } from '../engagement/risque';
 import type { ContactStore, ContactUpsert, ContactDeLot, LotContacts } from './import';
-import { classifyWaId, estAdresseDeVisiteur, waIdOf } from './identity';
+import { classifyWaId, estAdresseDeVisiteur, estVisiteurSql, waIdOf } from './identity';
 import { messageDe } from '../lib/erreur';
 import { journaliser } from '../lib/journal';
 import type { LigneDeLaListe } from '../mba/liste';
@@ -22,7 +23,7 @@ import { refusDesEtiquettesShopify, refusDesSegmentsShopify } from '../shopify/e
 import { refusDesSegmentsKlaviyo } from '../klaviyo/garde';
 import { COLONNES_ANALYSE_FICHE, analyseDeLaLigne, type AnalyseDeFiche, type LigneAnalyseFiche } from '../analysis/fiche';
 import { LimiteOffreError } from '../offres/refus';
-import { droitsDe, estOffre, OFFRES_CONTACTS_INACTIFS, offreRemplaceLesAnciens, type LimiteContacts } from '../offres/offres';
+import { droitsDe, estOffre, OFFRES_CONTACTS_INACTIFS, offreRemplaceLesAnciens, type LimiteContacts, type Offre } from '../offres/offres';
 import { PACKS_BUSINESS_VIVANTS_SQL } from '../offres/packs-business.pg';
 import {
   affectationsDUpsert, ecritureDuConsentement, issueDeLaTransition, type AutoriteParWaId, type CompteDeLEcriture,
@@ -69,6 +70,8 @@ export interface ContactRow {
   phoneE164: string | null;
   /** Identité BSUID (business-scoped user id) quand le contact n'a pas de numéro. */
   bsuid: string | null;
+  /** L'identifiant d'un visiteur du chat du site, et lui seul : la clé manque chez tous les autres. */
+  visiteurId?: string;
   /**
    * L'identifiant de l'outil du client, posé par l'API publique ; `null` = aucun. Il sert à retrouver la fiche et
    * à réécrire dans l'outil qui l'a donné, jamais d'adresse d'envoi.
@@ -477,6 +480,33 @@ export class PgContactStore implements ContactStore {
    * entrer aussi : une limite commerciale ne coupe jamais la réception.
    */
   async inconnusRefuses(tenantId: string, waIds: readonly string[]): Promise<{ waIds: ReadonlySet<string>; limite: number } | null> {
+    const plein = await this.inconnusSansPlace(tenantId, waIds);
+    if (plein === null) return null;
+    const { refuses, max, offre, remplace } = plein;
+    if (remplace) {
+      try {
+        await this.faireDeLaPlace(tenantId, { max, offre }, { waIds: [...new Set(waIds)] }, 0, 'entrant');
+      } catch (err) {
+        journaliser('error', 'contacts_remplacement_entrant_impossible', { tenantId, inconnus: refuses.length, erreur: messageDe(err) });
+      }
+      return null;
+    }
+    return { waIds: new Set(refuses), limite: max };
+  }
+
+  /**
+   * Un inconnu de plus entrerait-il ? La même lecture que la porte, SANS son geste : elle n'efface jamais personne. Le chat du
+   * site la pose avant de répondre à un visiteur, qui est devant son écran (`src/http/chat-site.ts`).
+   */
+  async aUnePlace(tenantId: string, waId: string): Promise<boolean> {
+    const plein = await this.inconnusSansPlace(tenantId, [waId]);
+    return plein === null || plein.remplace;
+  }
+
+  /** Les inconnus pour qui il ne reste pas de place, et la limite ; null : tous entrent. `remplace` : le plus ancien peut laisser la sienne. */
+  private async inconnusSansPlace(
+    tenantId: string, waIds: readonly string[],
+  ): Promise<{ refuses: string[]; max: number; offre: Offre; remplace: boolean } | null> {
     if (!this.limiteContacts || waIds.length === 0) return null;
     const limite = await this.limiteContacts(tenantId);
     if (limite === null) return null;
@@ -519,15 +549,7 @@ export class PgContactStore implements ContactStore {
     const refuses = uniques.filter((w) => !connus.has(w)).slice(Math.max(0, max - (ligne?.comptees ?? 0)));
     if (refuses.length === 0) return null;
     // Le Business et l'Entreprise : le Pro et la Free n'ont pas l'option.
-    if (ligne?.remplacer === true && offreRemplaceLesAnciens(offreLue)) {
-      try {
-        await this.faireDeLaPlace(tenantId, { max, offre: offreLue }, { waIds: uniques }, 0, 'entrant');
-      } catch (err) {
-        journaliser('error', 'contacts_remplacement_entrant_impossible', { tenantId, inconnus: refuses.length, erreur: messageDe(err) });
-      }
-      return null;
-    }
-    return { waIds: new Set(refuses), limite: max };
+    return { refuses, max, offre: offreLue, remplace: ligne?.remplacer === true && offreRemplaceLesAnciens(offreLue) };
   }
 
   /**
@@ -740,7 +762,7 @@ export class PgContactStore implements ContactStore {
    *  supprimé est introuvable pour le serveur MCP (`contactParTelephone`). Jamais destinataire d'un envoi. */
   async findByPhone(tenantId: string, phoneE164: string): Promise<ContactRow | null> {
     const res = await this.pool.query(
-      `select id, phone_e164, bsuid, external_id, profile_name, opt_in_status, fields, tags, created_at, blocked_at,
+      `select id, phone_e164, bsuid, visiteur_id, external_id, profile_name, opt_in_status, fields, tags, created_at, blocked_at,
               whatsapp_joignable, whatsapp_joignable_le, ${PgContactStore.COLONNES_RISQUE}
        from contacts where tenant_id = $1 and phone_e164 = $2 and deleted_at is null limit 1`,
       [tenantId, phoneE164],
@@ -1081,9 +1103,9 @@ export class PgContactStore implements ContactStore {
   async getContactStateByWaId(
     tenantId: string,
     waId: string,
-  ): Promise<{ fields: Record<string, unknown>; tags: string[]; optIn: string; name: string | null; phone: string | null; bsuid: string | null; analyse: AnalyseDeFiche | null } | null> {
-    const res = await this.pool.query<{ phone_e164: string | null; bsuid: string | null; profile_name: string | null; opt_in_status: string; fields: Record<string, unknown> | null; tags: string[] | null } & LigneAnalyseFiche>(
-      `select phone_e164, bsuid, profile_name, opt_in_status, fields, tags, ${COLONNES_ANALYSE_FICHE.join(', ')}
+  ): Promise<{ fields: Record<string, unknown>; tags: string[]; optIn: string; name: string | null; phone: string | null; bsuid: string | null; visiteurId?: string | null; analyse: AnalyseDeFiche | null } | null> {
+    const res = await this.pool.query<{ phone_e164: string | null; bsuid: string | null; visiteur_id: string | null; profile_name: string | null; opt_in_status: string; fields: Record<string, unknown> | null; tags: string[] | null } & LigneAnalyseFiche>(
+      `select phone_e164, bsuid, visiteur_id, profile_name, opt_in_status, fields, tags, ${COLONNES_ANALYSE_FICHE.join(', ')}
          from contacts where tenant_id = $1
          ${MATCH_BY_WAID_SQL}`,
       [tenantId, waId],
@@ -1091,7 +1113,7 @@ export class PgContactStore implements ContactStore {
     const r = res.rows[0];
     // La dernière analyse voyage À CÔTÉ des champs, jamais dedans : la fonction JS d'un scénario reçoit `fields`.
     return r
-      ? { fields: r.fields ?? {}, tags: r.tags ?? [], optIn: r.opt_in_status, name: r.profile_name, phone: r.phone_e164, bsuid: r.bsuid, analyse: analyseDeLaLigne(r) }
+      ? { fields: r.fields ?? {}, tags: r.tags ?? [], optIn: r.opt_in_status, name: r.profile_name, phone: r.phone_e164, bsuid: r.bsuid, visiteurId: r.visiteur_id, analyse: analyseDeLaLigne(r) }
       : null;
   }
 
@@ -1247,15 +1269,16 @@ export class PgContactStore implements ContactStore {
   }
 
   /** Contacts bloqués du tenant, du plus récemment bloqué au plus ancien (écran des paramètres). */
-  async listBlocked(tenantId: string): Promise<Array<{ id: string; profileName: string | null; phoneE164: string | null; blockedAt: string }>> {
-    const res = await this.pool.query<{ id: string; profile_name: string | null; phone_e164: string | null; blocked_at: Date }>(
-      `select id, profile_name, phone_e164, blocked_at from contacts
+  async listBlocked(tenantId: string): Promise<Array<{ id: string; profileName: string | null; phoneE164: string | null; visiteurId?: string; blockedAt: string }>> {
+    const res = await this.pool.query<{ id: string; profile_name: string | null; phone_e164: string | null; visiteur_id: string | null; blocked_at: Date }>(
+      `select id, profile_name, phone_e164, visiteur_id, blocked_at from contacts
         where tenant_id = $1 and deleted_at is null and blocked_at is not null
         order by blocked_at desc`,
       [tenantId],
     );
     return res.rows.map((r) => ({
-      id: r.id, profileName: r.profile_name, phoneE164: r.phone_e164, blockedAt: r.blocked_at.toISOString(),
+      id: r.id, profileName: r.profile_name, phoneE164: r.phone_e164, ...(r.visiteur_id ? { visiteurId: r.visiteur_id } : {}),
+      blockedAt: r.blocked_at.toISOString(),
     }));
   }
 
@@ -1293,7 +1316,8 @@ export class PgContactStore implements ContactStore {
    * Les messages entrants récents de contacts pas encore désabonnés, pour que la règle élargie les relise. La règle
    * n'est pas appliquée ici : elle vit dans `src/crm/consentement.ts`, et une seconde version en SQL divergerait.
    * Le plafond compte les messages scannés, pas les résultats : l'appelant doit dire quand il mord, sans quoi des
-   * refus plus anciens manqueraient à une liste qui paraît complète. Un message sans fiche contact est gardé.
+   * refus plus anciens manqueraient à une liste qui paraît complète. Un message sans fiche contact est gardé ; celui d'un
+   * visiteur du site, non : aucune campagne ne peut l'atteindre, il n'a rien à arrêter.
    */
   async messagesARelire(
     tenantId: string,
@@ -1316,6 +1340,7 @@ export class PgContactStore implements ContactStore {
           and m.body is not null and btrim(m.body) <> ''
           and m.created_at >= now() - make_interval(days => $2::int)
           and (ct.id is null or (ct.opt_in_status <> 'opted_out' and ct.deleted_at is null))
+          and not ${estVisiteurSql('cv.wa_id')}
         order by m.created_at desc
         limit $3`,
       [tenantId, Math.min(Math.max(1, jours), 365), Math.min(Math.max(1, limite), 5000)],
@@ -1676,7 +1701,7 @@ export class PgContactStore implements ContactStore {
   }
 
   private static rowToContact(r: {
-    id: string; external_id?: string | null; phone_e164: string | null; bsuid: string | null; profile_name: string | null;
+    id: string; external_id?: string | null; phone_e164: string | null; bsuid: string | null; visiteur_id?: string | null; profile_name: string | null;
     opt_in_status: string; fields: Record<string, unknown>; tags: string[] | null; created_at: Date; blocked_at?: Date | null;
     whatsapp_joignable?: boolean | null; whatsapp_joignable_le?: Date | null;
     risque_niveau?: NiveauRisque | null; risque_score?: number | null; risque_raisons?: RaisonRisque[] | null; risque_calcule_le?: Date | null;
@@ -1685,7 +1710,8 @@ export class PgContactStore implements ContactStore {
       id: r.id,
       // `?? null`, pour la même raison que `whatsappJoignable` juste en dessous.
       externalId: r.external_id ?? null,
-      phoneE164: r.phone_e164, bsuid: r.bsuid, profileName: r.profile_name, optInStatus: r.opt_in_status,
+      phoneE164: r.phone_e164, bsuid: r.bsuid, ...(r.visiteur_id ? { visiteurId: r.visiteur_id } : {}),
+      profileName: r.profile_name, optInStatus: r.opt_in_status,
       fields: r.fields, tags: r.tags ?? [], createdAt: r.created_at.toISOString(),
       blockedAt: r.blocked_at ? r.blocked_at.toISOString() : null,
       // `?? null`, jamais `undefined` : un `undefined` disparaîtrait du corps JSON, et l'écran lirait une clé absente
@@ -1696,7 +1722,7 @@ export class PgContactStore implements ContactStore {
     };
   }
   private static readonly SELECT_ONE =
-    `select id, phone_e164, bsuid, external_id, profile_name, opt_in_status, fields, tags, created_at, blocked_at,
+    `select id, phone_e164, bsuid, visiteur_id, external_id, profile_name, opt_in_status, fields, tags, created_at, blocked_at,
             whatsapp_joignable, whatsapp_joignable_le, ${PgContactStore.COLONNES_RISQUE}
        from contacts where id = $1 and tenant_id = $2 and deleted_at is null`;
 
@@ -1836,7 +1862,7 @@ export class PgContactStore implements ContactStore {
       id: string; phone_e164: string | null; bsuid: string | null; profile_name: string | null;
       opt_in_status: string; fields: Record<string, unknown>; tags: string[] | null; created_at: Date;
     }>(
-      `select id, phone_e164, bsuid, external_id, profile_name, opt_in_status, fields, tags, created_at, blocked_at,
+      `select id, phone_e164, bsuid, visiteur_id, external_id, profile_name, opt_in_status, fields, tags, created_at, blocked_at,
               whatsapp_joignable, whatsapp_joignable_le, ${PgContactStore.COLONNES_RISQUE}
        from contacts where ${where}
        order by created_at desc, id desc limit ${limitRef} offset ${offsetRef}`,
@@ -2715,6 +2741,13 @@ export function buildContactWhere(tenantId: string, f: ContactFilters): { where:
     // Commandes, dépense, dernière commande, activité, pays (`src/crm/segments.ts`) : chaque sous-requête porte
     // `tenant_id = $1`. Avant le jsonb : une clé réservée n'est jamais un champ perso.
     if (estCleSegment(key)) { clauses.push(clauseSegment(key, String(ff.value ?? ''), add)); continue; }
+    // « Est un visiteur du site » : une colonne aussi. Un opérateur sans sens ici ne vise personne, jamais tout le monde.
+    if (key === CLE_VISITEUR) {
+      const id = String(ff.value ?? '').trim();
+      clauses.push(ff.op === 'not_empty' ? 'visiteur_id is not null' : ff.op === 'empty' ? 'visiteur_id is null'
+        : ff.op === 'eq' && id !== '' ? `visiteur_id = ${add(id)}` : 'false');
+      continue;
+    }
     // Une clé de la dernière analyse va à SA colonne, par la carte fermée de `filtre-fiche` : jamais au jsonb, où un
     // champ perso homonyme ne peut plus naître (clés réservées) mais pourrait exister d'avant.
     if (estCleFiltrable(key)) { clauses.push(clauseFiltreFiche(key, ff.op, ff.value, add)); continue; }

@@ -34,7 +34,10 @@ export interface ConversationV1 {
   contact: ContactDuFil;
   lastMessageAt: string;
   lastDirection: 'in' | 'out' | null;
-  /** La fin de la fenêtre de 24 h ouverte par le dernier message WhatsApp du contact, `null` si elle est fermée. */
+  /**
+   * La fin de la fenêtre de 24 h ouverte par le dernier message WhatsApp du contact, `null` si elle est fermée. Un visiteur du
+   * site n'en a pas : la date est toujours à 24 h d'ici.
+   */
   windowExpiresAt: string | null;
   handledBy: Responsable;
   /** Le fil est dans « À traiter » : la balle est dans le camp de l'équipe. */

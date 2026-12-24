@@ -39,6 +39,8 @@ describe.skipIf(!url)('PgWidgetStore (Postgres réel)', () => {
     badge: true,
     actif: true,
     maxParHeure: null,
+    ouvre: 'whatsapp',
+    chat: null,
     ...sur,
   });
 
@@ -118,6 +120,23 @@ describe.skipIf(!url)('PgWidgetStore (Postgres réel)', () => {
     const ailleurs = await store.creer(autreTenantId, widget({ phrase }));
     expect(ici.phrase).toBe(ailleurs.phrase);
     expect(ici.code).not.toBe(ailleurs.code);
+  });
+
+  it('ce que la bulle ouvre et le réglage du chat s’écrivent, se relisent, et se modifient', async () => {
+    const chat = { nom: 'Boutique', accueil: 'Bonjour', phrases: ['Où est ma commande ?'], whatsapp: false, confidentialite: null };
+    const w = await store.creer(tenantId, widget({ ouvre: 'site', chat }));
+    expect(w).toMatchObject({ ouvre: 'site', chat });
+    expect(await store.parCode(w.code)).toMatchObject({ ouvre: 'site', chat });
+    const { id, code: _code, tenantId: _t, createdAt: _c, updatedAt: _u, ...saisie } = w;
+    expect(await store.modifier(tenantId, id, { ...saisie, ouvre: 'whatsapp', chat: null })).toMatchObject({ ouvre: 'whatsapp', chat: null });
+    await expect(pool.query(`update widgets set ouvre = 'ailleurs' where id = $1`, [id])).rejects.toThrow(/widgets_ouvre_chk/);
+  });
+
+  it('une bulle d’avant ouvre WhatsApp, et n’a pas de réglage du chat', async () => {
+    const { rows } = await pool.query<{ code: string }>(
+      `insert into widgets (tenant_id, code, nom, phrase) values ($1, $2, 'itest-avant', $3) returning code`,
+      [tenantId, randomUUID().slice(0, 12), `itest avant ${randomUUID()}`]);
+    expect(await store.parCode(rows[0]!.code)).toMatchObject({ ouvre: 'whatsapp', chat: null });
   });
 
   it('🔴 supprimer le scénario met workflow_id à null SANS détruire le widget', async () => {

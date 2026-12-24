@@ -2,7 +2,7 @@ import type { ActionGardee } from '../../mise-en-ligne/mise-en-ligne';
 import { MESSAGE_GRILLE_ABSENTE, MESSAGE_PLACE_MANQUANTE, MESSAGE_REFUS_CREDIT } from '../../credit-whatsapp/refus';
 import { RAISON_BUDGET_CAMPAGNE } from '../../campaign/engine';
 import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../../meta/numero-delie';
-import { REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../../workflow/executor';
+import { REFUS_MBA_HORS_WHATSAPP, REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../../workflow/executor';
 import { texteDe } from '../../lib/erreur';
 
 /**
@@ -137,6 +137,7 @@ export const REFUS_NORMAUX: ReadonlyArray<{ texte: string; raison: string }> = [
   { texte: REFUS_SANS_NUMERO, raison: 'aucun numéro rattaché à l’espace : un réglage de l’espace' },
   { texte: DEBUT_MBA_NON_CONFIE, raison: 'un STOP, un contact bloqué ou un refus de Meta, que le texte ne distingue pas' },
   { texte: REFUS_MBA_NON_RETIRE, raison: 'Meta n’a pas lâché le contact de la liste de son agent : une panne de Meta' },
+  { texte: REFUS_MBA_HORS_WHATSAPP, raison: 'un visiteur du chat du site : l’équipe prend la suite, l’agent de Meta n’existe que sur WhatsApp' },
   { texte: REFUS_RCS_INJOIGNABLE, raison: 'la messagerie du contact ne reçoit pas le RCS' },
 ];
 

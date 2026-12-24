@@ -14,6 +14,8 @@ import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { useChargement } from '@/lib/use-chargement';
 import { cleDEtiquette, TESTID_CSM } from '@/lib/partage/cibles-console';
+import { PastilleSite } from '@/components/PastilleSite';
+import { nomSansProfil } from '@/lib/partage/visiteur';
 
 export default function TagsPage() {
   return <AppShell active="tags">{(session) => <TagsInner session={session} />}</AppShell>;
@@ -183,8 +185,8 @@ function TagContactsModal({ tenantId, tag, onClose }: { tenantId: string; tag: s
           <div className="divide-y divide-ink-100">
             {contacts.map((c) => (
               <div key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="truncate font-medium text-ink-900">{c.profileName ?? (fieldValue(c, 'prenom') ?? '-')}</span>
-                <span className="shrink-0 font-mono text-xs text-ink-500">{c.phoneE164 ?? '-'}</span>
+                <span className="truncate font-medium text-ink-900">{c.profileName ?? (fieldValue(c, 'prenom') ?? (c.visiteurId ? t(...nomSansProfil(c.visiteurId)) : '-'))}</span>
+                {c.visiteurId ? <PastilleSite waId={c.visiteurId} /> : <span className="shrink-0 font-mono text-xs text-ink-500">{c.phoneE164 ?? '-'}</span>}
               </div>
             ))}
           </div>

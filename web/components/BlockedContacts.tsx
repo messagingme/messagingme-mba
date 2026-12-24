@@ -6,6 +6,7 @@ import { cardCls } from '@/lib/ui';
 import { formatDate } from '@/lib/day';
 import { listBlockedContacts, setContactBlocked, type BlockedContact } from '@/lib/api';
 import { Bouton } from '@/components/Bouton';
+import { nomDeLaFiche } from '@/lib/partage/visiteur';
 
 /**
  * Contacts bloqués : la SEULE porte de sortie d'un blocage.
@@ -68,7 +69,7 @@ export function BlockedContacts({ tenantId }: { tenantId: string }) {
         {contacts.map((c) => (
           <li key={c.id} className="flex items-center justify-between gap-3 rounded-controle border border-ink-200 px-3 py-2">
             <span className="min-w-0">
-              <span className="block truncate text-sm text-ink-900">{c.profileName ?? c.phoneE164 ?? c.id}</span>
+              <span className="block truncate text-sm text-ink-900">{c.visiteurId ? nomDeLaFiche(c, t) : c.profileName ?? c.phoneE164 ?? c.id}</span>
               <span className="block text-xs text-ink-500">
                 {t('bloqué le ', 'blocked on ')}{formatDate(c.blockedAt, locale)}
               </span>

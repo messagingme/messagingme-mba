@@ -130,8 +130,9 @@ describe('le détenteur du fil se déduit du `field` de chaque entrant', () => {
     // Le type exige une valeur, pas la bonne : une fermeture vide compilerait.
     const worker = readFileSync(resolve(__dirname, '../src/worker.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    // Les deux files d'entrants : `webhook` (Meta) et `application-entrant` (filière application, 2026-10-22).
-    expect(worker.match(/^\s*detenteur: fil,\s*$/gm)).toHaveLength(2);
+    // Les trois files d'entrants : `webhook` (Meta), `application-entrant` (filière application, 2026-10-22) et
+    // `chat-site-entrant` (chat du site, 2026-12-24).
+    expect(worker.match(/^\s*detenteur: fil,\s*$/gm)).toHaveLength(3);
   });
 
   it('🔴 un échec de correction n’empêche PAS d’enregistrer le message', async () => {

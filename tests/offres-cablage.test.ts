@@ -48,7 +48,7 @@ describe('le câblage de l’offre', () => {
     expect(api).toMatch(/effacement: \{ contacts: contactStore, suppressionsDuJour: quotaSuppressions, listeDeLAgent, enVol: travauxEnVol \},/);
   });
 
-  it('🔴 la porte d’une Free pleine (2026-10-25) : le worker la pose sur les deux files d’entrants, sur le magasin des contacts', () => {
+  it('🔴 la porte d’une Free pleine (2026-10-25) : le worker la pose sur chaque file d’entrants, sur le magasin des contacts', () => {
     const worker = lire('worker.ts');
     expect(worker).toMatch(/refuses: \(t, waIds\) => contactStore\.inconnusRefuses\(t, waIds\),/);
     expect(worker).toMatch(/prevenir: creerAlerteEspacePlein\(\{/);
@@ -56,6 +56,8 @@ describe('le câblage de l’offre', () => {
       const bloc = worker.slice(worker.indexOf(file));
       expect(bloc.slice(0, bloc.indexOf('}, { concurrency')), file).toMatch(/^\s+espacesPleins,$/m);
     }
+    // Le chat du site la reçoit par son assemblage, que joue le test d'intégration.
+    expect(worker).toMatch(/const entrantsDuSite = depsEntrantDuSite\(pool, \{\s+dejaRecu: dejaRecuDansLEspace,\s+espacesPleins,/);
   });
 
   it('🔴 la console, Claude, l’exploitation et le badge lisent la MÊME offre en cache', () => {

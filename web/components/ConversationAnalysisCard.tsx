@@ -29,6 +29,7 @@ import { danger, ink, succes } from '@/lib/couleurs';
 import { Icone } from '@/components/Icone';
 import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
+import { estAdresseDeVisiteur, nomSansProfil } from '@/lib/partage/visiteur';
 
 /**
  * Plafond de lignes ramenées quand on ouvre une liste pour l'exporter.
@@ -282,6 +283,10 @@ function BoutonCsv({ rows, nom }: { rows: AnalyzedConversation[]; nom: string })
   );
 }
 
+/** De qui est la conversation : son nom, sinon son adresse, « Visiteur » et son code pour qui est venu par le chat du site. */
+const nomDe = (c: AnalyzedConversation, t: (fr: string, en: string) => string): string =>
+  c.profileName ?? (estAdresseDeVisiteur(c.waId) ? t(...nomSansProfil(c.waId)) : c.waId);
+
 /**
  * La FICHE d'une conversation : tout ce que le tableau montre, plus le résumé, plus les infos extraites.
  *
@@ -303,8 +308,8 @@ function FicheConversation({ c, onClose }: { c: AnalyzedConversation; onClose: (
   );
   return (
     <Modale
-      titre={c.profileName ?? c.waId}
-      sousTitre={`${formatDate(c.analyzedAt, locale, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${hourMin(c.analyzedAt, locale)} · ${c.waId}`}
+      titre={nomDe(c, t)}
+      sousTitre={`${formatDate(c.analyzedAt, locale, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${hourMin(c.analyzedAt, locale)} · ${estAdresseDeVisiteur(c.waId) ? t('Site', 'Website') : c.waId}`}
       onClose={onClose}
     >
       <div className="space-y-4" data-testid="fiche-conversation">
@@ -446,7 +451,7 @@ function ListeParAction({ tenantId, range, action, onClose }: {
                       <td className="whitespace-nowrap px-2 py-2 text-ink-500">
                         {formatDate(r.analyzedAt, locale, { day: '2-digit', month: '2-digit', year: '2-digit' })} {hourMin(r.analyzedAt, locale)}
                       </td>
-                      <td className="px-2 py-2 font-medium text-ink-900">{r.profileName ?? r.waId}</td>
+                      <td className="px-2 py-2 font-medium text-ink-900">{nomDe(r, t)}</td>
                       <td className="px-2 py-2 text-ink-500">{r.topic}</td>
                       <td className="px-2 py-2">
                         <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${sentimentBadge(r.sentiment)}`}>{sentimentLabel(r.sentiment, t)}</span>
@@ -606,7 +611,7 @@ function QualiTable({ tenantId, range, sujet, onSujet, intentionInitiale, journe
                     <td className={`${td} whitespace-nowrap text-ink-500`}>
                       {formatDate(r.analyzedAt, locale, { day: '2-digit', month: '2-digit', year: '2-digit' })} {hourMin(r.analyzedAt, locale)}
                     </td>
-                    <td className={`${td} font-medium text-ink-900`}>{r.profileName ?? r.waId}</td>
+                    <td className={`${td} font-medium text-ink-900`}>{nomDe(r, t)}</td>
                     <td className={td}>
                       <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ${sentimentBadge(r.sentiment)}`}>
                         {sentimentLabel(r.sentiment, t)}

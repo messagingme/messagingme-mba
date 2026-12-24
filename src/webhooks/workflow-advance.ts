@@ -1,3 +1,4 @@
+import { canalDuFil } from '../crm/identity';
 import { messageDe, texteDe } from '../lib/erreur';
 import type { EntrantRattache } from './rattachement';
 import type { EntrantAvance } from '../workflow/executor';
@@ -152,9 +153,8 @@ export async function processWorkflowAdvance(
       // Best-effort, et à la fin : un journal d'échec qui ferait échouer le traitement qu'il observe serait
       // une très mauvaise idée.
       if (deps.journaliserEchec) {
-        // Le canal est connu ici : la réception de Meta et celle de la filière application, donc WhatsApp. Repli si
-        // l'erreur n'a pas porté le sien.
-        const contexte = { canal: 'whatsapp', ...contexteDeLAvance(err) };
+        // Repli si l'erreur n'a pas porté le canal du parcours : celui du fil (WhatsApp, ou le chat du site).
+        const contexte = { canal: canalDuFil(m.waId), ...contexteDeLAvance(err) };
         await deps.journaliserEchec({ tenantId, waId: m.waId, messageId: m.messageId, erreur, ...contexte }).catch((e: unknown) => {
           // eslint-disable-next-line no-console
           console.error('processWorkflowAdvance: échec NON journalisé:', messageDe(e));

@@ -483,6 +483,15 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Vedi il piano Pro',
     },
+    transfert_equipe_site: {
+      sujet: 'Un visitatore del suo sito attende il suo team: {{contact}}',
+      corps: [
+        'Buongiorno,',
+        'Un visitatore del suo sito ({{contact}}) attende una risposta: la sua conversazione è stata appena passata al team dello spazio {{espace}}.',
+        'Può rispondergli in qualsiasi momento, da Claude o dalla sua applicazione: la chat del sito non ha il limite delle 24 ore. Leggerà la sua risposta nella chat se è ancora sul sito, altrimenti alla prossima visita.',
+      ].join('\n\n'),
+      bouton: 'Apri la conversazione',
+    },
     bienvenue: {
       sujet: 'Le diamo il benvenuto in Messaging Me',
       corps: [

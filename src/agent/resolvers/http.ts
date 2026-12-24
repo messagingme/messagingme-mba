@@ -6,7 +6,7 @@ import { construireCible } from '../http-cible';
 import { jetonsOAuth, type FournisseurJetons } from '../jeton-oauth';
 import { assemblerAppel, lireValeurJson, porteUnFichier, type ValeurVariable } from '../requete-http';
 import { materialiserFormulaire, type LecteurFichier } from '../corps-formulaire';
-import { porteLeNumero, REFUS_VISITEUR_SANS_NUMERO, resoudreVariable, type ValeurResolue } from '../variables';
+import { designeLaPersonne, porteLeNumero, REFUS_VISITEUR_SANS_NUMERO, resoudreVariable, type ValeurResolue } from '../variables';
 import type { CleFicheFixe } from '../../crm/champs-fiche';
 import { estAdresseDeVisiteur } from '../../crm/identity';
 import { transportConnecteurHttp, type TransportConnecteurHttp } from '../transport-connecteur-http';
@@ -208,7 +208,8 @@ export function creerAppelConnecteur(deps: DepsResolveurHttp): (p: AppelConnecte
     }
 
     // 3bis. 🔴 Un visiteur du site : l'appel qui utilise le numéro ne part pas, requis ou non (`REFUS_VISITEUR_SANS_NUMERO`).
-    if (estAdresseDeVisiteur(ctx.waId) && requete.variables.some((v) => porteLeNumero(v.origine))) {
+    const visiteur = estAdresseDeVisiteur(ctx.waId);
+    if (visiteur && requete.variables.some((v) => porteLeNumero(v.origine))) {
       return { ok: false, contenu: { erreur: REFUS_VISITEUR_SANS_NUMERO }, erreur: 'visiteur du site : pas de numéro WhatsApp' };
     }
 
@@ -244,8 +245,10 @@ export function creerAppelConnecteur(deps: DepsResolveurHttp): (p: AppelConnecte
     const variablesJson = new Set(requete.variables.filter((v) => v.type === 'json').map((v) => v.nom));
 
     // 4bis. Les variables obligatoires. Sans l'identifiant, « les commandes de ce contact » interroge la
-    // mauvaise ressource, ou toutes. C'est `requis` qui tranche, réglé par le client requête par requête.
-    const absentes = requete.variables.filter((v) => v.requis === true && (valeurs[v.nom] === null || valeurs[v.nom] === undefined));
+    // mauvaise ressource, ou toutes. C'est `requis` qui tranche, réglé par le client requête par requête ; 🔴 sauf pour un
+    // visiteur du site, que rien d'autre n'identifie : ce qui désigne la personne lui est toujours demandé.
+    const absentes = requete.variables.filter((v) => (v.requis === true || (visiteur && designeLaPersonne(v.origine)))
+      && (valeurs[v.nom] === null || valeurs[v.nom] === undefined));
     if (absentes.length > 0) {
       const noms = absentes.map((v) => v.nom).sort().join(', ');
       return {

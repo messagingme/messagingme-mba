@@ -271,15 +271,17 @@ export class PgTrackedLinkStore {
    * Les deux formes de stockage du numéro passent par `in ($2, $3)` et non par une fonction sur la colonne, qui
    * rendrait inutilisable l'index unique (tenant_id, phone_e164). Même leçon que `isOptedOut`.
    * `null` = numéro inconnu : le lien part anonyme plutôt que l'envoi n'échoue.
+   *
+   * 🔴 Un visiteur du site se cherche par son IDENTIFIANT : les chiffres au hasard qu'il porte pourraient être le numéro de
+   * quelqu'un d'autre.
    */
   async jetonPourE164(tenantId: string, e164: string, fabriquer: () => string): Promise<string | null> {
-    // 🔴 Un visiteur du site n'a pas de numéro : les chiffres de son identifiant pourraient être ceux de quelqu'un d'autre.
-    if (estAdresseDeVisiteur(e164)) return null;
+    const visiteur = estAdresseDeVisiteur(e164);
     const nu = e164.replace(/[^0-9]/g, '');
     const lire = async (): Promise<{ id: string; jeton: string | null } | null> => {
       const res = await this.pool.query<{ id: string; jeton_public: string | null }>(
-        `select id, jeton_public from contacts where tenant_id = $1 and phone_e164 in ($2, $3) limit 1`,
-        [tenantId, `+${nu}`, nu],
+        `select id, jeton_public from contacts where tenant_id = $1 and ${visiteur ? 'visiteur_id = $2' : 'phone_e164 in ($2, $3)'} limit 1`,
+        visiteur ? [tenantId, e164.trim()] : [tenantId, `+${nu}`, nu],
       );
       const r = res.rows[0];
       return r ? { id: r.id, jeton: r.jeton_public } : null;

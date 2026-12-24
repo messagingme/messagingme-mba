@@ -40,7 +40,7 @@ import { PgMemoireDesMedias } from '../meta/memoire-medias.pg';
 import { PgRcsMediaStore } from '../rcs/media-store.pg';
 import { telechargerEnteteProduction } from '../api/entete-par-url';
 import type { OutboundCarouselCard } from '../meta/template-components';
-import { WorkflowExecutor } from './executor';
+import { REFUS_MBA_HORS_WHATSAPP, WorkflowExecutor } from './executor';
 import { creerLancements } from './lancements';
 import { creerEnvoisDeBloc, type DepsEnvoisDeBloc, type TplInfo } from './envois-bloc';
 import { creerEcrireAuVisiteur, creerEnvoisDuSite, envoisSelonLAdresse } from '../chat-site/envois';
@@ -575,7 +575,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
         erreur: issue === 'mba_eteint'
           ? 'bloc « Envoyer au MBA » : l’agent de Meta est éteint, la conversation est passée à l’équipe'
           : issue === 'hors_whatsapp'
-          ? 'bloc « Envoyer au MBA » : l’agent de Meta ne répond que sur WhatsApp, la conversation du site est passée à l’équipe'
+          ? REFUS_MBA_HORS_WHATSAPP
           : 'bloc « Envoyer au MBA » : le contact n’a pas pu être confié à l’agent de Meta (contact désabonné ou bloqué, aucun numéro, ou refus de Meta), la conversation est passée à l’équipe',
       }).catch(() => {});
     },

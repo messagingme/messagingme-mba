@@ -301,7 +301,7 @@ export async function listCiblesAffectables(tenantId: string): Promise<{ membres
 export function setContactBlocked(tenantId: string, contactId: string, blocked: boolean): Promise<{ contactId: string; blocked: boolean }> {
   return request(`/tenants/${tenantId}/contacts/${contactId}/blocked`, { method: 'PATCH', body: JSON.stringify({ blocked }) });
 }
-export interface BlockedContact { id: string; profileName: string | null; phoneE164: string | null; blockedAt: string }
+export interface BlockedContact { id: string; profileName: string | null; phoneE164: string | null; visiteurId?: string; blockedAt: string }
 
 /**
  * Un contact qui a demandé à ne plus être contacté.

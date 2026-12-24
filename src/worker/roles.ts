@@ -64,6 +64,8 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   'mba-retrait-stop': 'principal',
   // Les messages reçus par la filière application (2026-10-22) : un client attend la réponse derrière.
   'application-entrant': 'principal',
+  // Les messages écrits sur un site (chat du site, lot 2) : le visiteur attend devant le panneau.
+  'chat-site-entrant': 'principal',
   // Les premiers messages de la filière application (2026-10-23) : une commande payée, un panier, attendent derrière.
   'application-premier-message': 'principal',
   // Le ménage des modèles Shopify remplacés (2026-10-23) : un appel à Meta par modèle, rare, à côté de l'activation.

@@ -1,12 +1,18 @@
 import type { ParamOutil } from './llm/tool-schema';
 import { champDuContact } from './champs-contact';
+import { designeLaPersonne, REFUS_VISITEUR_SANS_NUMERO } from './variables';
 
 /** Le champ de la fiche d'où vient un paramètre `contact`. */
 const cheminContact = (p: ParamOutil): string => p.contactPath ?? p.name;
 
-/** Un paramètre de cet outil est-il cloué au numéro de celui qui écrit ? */
-export function cloueAuNumero(params: readonly ParamOutil[]): boolean {
-  return params.some((p) => p.source === 'contact' && cheminContact(p) === 'wa_id');
+/**
+ * 🔴 Pourquoi cet outil ne part pas pour un VISITEUR DU SITE, ou `null` : il est cloué au numéro de celui qui écrit
+ * (`REFUS_VISITEUR_SANS_NUMERO`), ou à un e-mail que ce visiteur n'a pas donné (`designeLaPersonne`).
+ */
+export function refusPourUnVisiteur(params: readonly ParamOutil[], args: Readonly<Record<string, unknown>>): string | null {
+  if (params.some((p) => p.source === 'contact' && cheminContact(p) === 'wa_id')) return REFUS_VISITEUR_SANS_NUMERO;
+  const vide = params.find((p) => p.source === 'champ' && designeLaPersonne({ type: 'champ', cle: p.cle ?? '' }) && (args[p.name] ?? '') === '');
+  return vide ? `information manquante sur la personne, qui écrit depuis le site : ${vide.name}` : null;
 }
 
 /**

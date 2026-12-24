@@ -128,6 +128,7 @@ import type { WebhookEntrantRouteDeps } from './http/webhook-entrant';
 import { registerWebhooksAdmin } from './http/webhooks-admin';
 import type { WebhooksAdminRouteDeps } from './http/webhooks-admin';
 import type { LinksRouteDeps } from './http/links';
+import { registerChatSite, type ChatSiteRouteDeps } from './http/chat-site';
 import { registerWidgetPublic, type WidgetPublicRouteDeps } from './http/widget-public';
 import { registerWidgets, type WidgetsRouteDeps } from './http/widgets';
 import { registerMba } from './http/mba';
@@ -585,6 +586,8 @@ export interface ServerDeps {
    * d'un visiteur du site client qui le charge. L'espace vient du widget retrouvé par son code, jamais de l'URL.
    */
   widgetPublic?: WidgetPublicRouteDeps;
+  /** Le chat du site (`/chat/:code`), appelé par le navigateur d'un visiteur. L'espace vient du widget, le visiteur de son jeton signé. */
+  chatSite?: ChatSiteRouteDeps;
   /** Les widgets WhatsApp d'un espace, côté console (lister, créer, modifier, supprimer), réservé aux admins. */
   widgets?: WidgetsRouteDeps;
   /**
@@ -935,6 +938,8 @@ export function modulesDeRoutes(
     // Le script de la bulle WhatsApp : public aussi (le navigateur d'un visiteur le charge depuis le site d'un
     // client), autorisé par le code opaque de l'URL. Une balise posée est une porte à sens unique.
     entree('widgetPublic', 'code-url', deps.widgetPublic, (app, d) => registerWidgetPublic(app, d)),
+    // Le chat que cette bulle ouvre : la page de son panneau, l'envoi, la relecture, les fichiers.
+    entree('chatSite', 'code-url', deps.chatSite, (app, d) => registerChatSite(app, d, debit)),
     // Réception des webhooks entrants : publique aussi (l'appelant est un outil tiers), montée avant les gardes.
     entree('webhookEntrant', 'code-url', deps.webhookEntrant, (app, d) => registerWebhookEntrant(app, d)),
     // Rappels du fournisseur RCS : publique aussi (l'appelant est smsmode), autorisée par le code opaque de
@@ -1301,8 +1306,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
    * couvre toute réponse, y compris celles qu'un hook antérieur rend directement (refus de plafond de débit,
    * préalable CORS).
    */
-  app.addHook('onSend', async (_req, reply, payload) => {
-    for (const [nom, valeur] of Object.entries(ENTETES_SECURITE_API)) reply.header(nom, valeur);
+  app.addHook('onSend', async (req, reply, payload) => {
+    // Une route remplace un en-tête ou le retire (`null`) par son option `config.entetes` : le panneau du chat, que le site d'un
+    // client met dans un cadre (`src/chat-site/page.ts`).
+    for (const [nom, valeur] of Object.entries({ ...ENTETES_SECURITE_API, ...req.routeOptions.config?.entetes })) {
+      if (valeur === null) reply.removeHeader(nom);
+      else reply.header(nom, valeur);
+    }
     return payload;
   });
 

@@ -1,3 +1,5 @@
+import { estAdresseDeVisiteur } from './identity';
+
 /**
  * Le consentement d'un contact, côté reconnaissance : « cette personne demande-t-elle à ne plus rien recevoir ? ».
  * Vit ici, à côté de l'écriture qu'il commande (`setOptInByWaId`), pour que WhatsApp et RCS l'appliquent pareil.
@@ -70,6 +72,14 @@ export type VerdictArret = 'arret' | 'peut_etre' | 'non';
 export function classerDemandeArret(texte: string | null): VerdictArret {
   if (estDemandeArret(texte)) return 'arret';
   return estPeutEtreUnArret(texte) ? 'peut_etre' : 'non';
+}
+
+/**
+ * Ce message désabonne-t-il qui l'écrit ? Les messages TEXTE seulement : un bouton porte son libellé dans son texte, et « Stopper la
+ * simulation » ne désabonne personne. Sur le chat du site, « stop » est un mot ordinaire : rien n'y est envoyé à qui est parti.
+ */
+export function estUnStop(m: { waId: string; type: string; body: string | null }): boolean {
+  return m.type === 'text' && !estAdresseDeVisiteur(m.waId) && estDemandeArret(m.body);
 }
 
 /** La valeur écrite dans `contacts.opt_in_source` quand le refus vient d'un message WhatsApp entrant. */

@@ -1,7 +1,8 @@
 import { NIVEAUX_RISQUE, type NiveauRisque } from '../engagement/risque';
 // Depuis le module partagé, jamais par `./contact-store.pg` qui le réexporte : ce magasin importe `FiltreContactInvalide`
 // d'ici (le refus d'un critère de collection, lot 6a), et le passage par lui ferait un cycle d'imports.
-import { isContactFieldOp, type ContactFieldFilter, type ContactFilters } from '../../web/lib/partage/contact-filters';
+import { CLE_VISITEUR } from '../../web/lib/partage/champs';
+import { OPERATEURS_VISITEUR, isContactFieldOp, type ContactFieldFilter, type ContactFilters } from '../../web/lib/partage/contact-filters';
 import { champFiche } from './champs-fiche';
 import { estCleFiltrable, estOperateurFicheSeul, lireFiltreFiche } from './filtre-fiche';
 import { paysConnu, paysPrincipalDe } from './segments';
@@ -65,6 +66,14 @@ export function normalizeFieldFilters(raw: unknown[]): ContactFieldFilter[] {
       if (estCleSegment(key)) {
         if (f.op !== OP_SEGMENT) throw new FiltreContactInvalide(`filtre « ${NOMS_SEGMENT[key]} » : l’opérateur « segment » est attendu`);
         return { key, op: OP_SEGMENT, value: JSON.stringify(lireSegment(key, f.value)) };
+      }
+      if (key === CLE_VISITEUR) {
+        const op = OPERATEURS_VISITEUR.find((o) => o === f.op);
+        const value = op === 'eq' ? texteFiltre(f.value) : '';
+        if (op === undefined || value === undefined) {
+          throw new FiltreContactInvalide('filtre « identifiant du visiteur » : rempli, vide, ou égal à un identifiant donné');
+        }
+        return { key, op, value: value.slice(0, MAX_FIELD_VALUE) };
       }
       if (f.op === OP_SEGMENT) throw new FiltreContactInvalide(`opérateur « segment » réservé aux critères d’achats, d’activité et de pays`);
       if (estCleFiltrable(key)) {

@@ -179,6 +179,99 @@ describe('ce qui n’existe que sur WhatsApp ne retient pas un visiteur', () => 
     expect(client.versLeRobotDeMeta).toEqual([`fil rendu ${CLIENT}`, `message transmis ${CLIENT}`]);
   });
 
+  it('🔴 un modèle sans bouton, selon qui répond aux clients : les mêmes blocs sur les deux canaux', async () => {
+    const graphe: WorkflowGraph = {
+      nodes: [n('offre', 'template', { templateName: 'offre_rentree', language: 'fr' }), n('etiquette', 'tag', { tag: 'relancé' })],
+      edges: [e('offre', 'etiquette')],
+    };
+    for (const [actif, attendu] of [[true, ['modèle offre_rentree', 'étiquette relancé']], [false, ['modèle offre_rentree']]] as const) {
+      for (const waId of [CLIENT, VISITEUR]) {
+        const p = monter(graphe, { mbaActifPour: async () => actif, isWindowOpen: async () => true });
+        await p.demarrer(waId);
+        expect(p.trace.filter((x) => !x.startsWith('mesure')).sort(), `${waId} ${actif}`).toEqual([...attendu].sort());
+      }
+    }
+  });
+
+  it('🔴 « En cas d’échec » branché : aucun accusé ne vient du site, le visiteur ne l’attend pas', async () => {
+    const graphe: WorkflowGraph = {
+      nodes: [
+        n('offre', 'template', { templateName: 'offre_rentree', language: 'fr' }), n('rate', 'tag', { tag: 'raté' }), n('suite', 'tag', { tag: 'suite' }),
+      ],
+      edges: [e('offre', 'rate', 'non_livre'), e('offre', 'suite')],
+    };
+    const jouer = async (waId: string, actif: boolean) => {
+      const p = monter(graphe, { mbaActifPour: async () => actif, isWindowOpen: async () => true });
+      await p.demarrer(waId);
+      return p;
+    };
+    const etiquettes = (p: { trace: string[] }) => p.trace.filter((x) => x.startsWith('étiquette'));
+    expect(etiquettes(await jouer(VISITEUR, true))).toEqual(['étiquette suite']);
+    // Le témoin : un client WhatsApp attend, lui, que Meta dise si le modèle est livré.
+    expect(etiquettes(await jouer(CLIENT, true))).toEqual([]);
+    // Quand personne d'autre ne répond, les deux attendent la réponse du contact, comme sur tout modèle.
+    const p = await jouer(VISITEUR, false);
+    expect(etiquettes(p)).toEqual([]);
+    await p.ex.advance('t1', VISITEUR, 'm1', null);
+    expect(etiquettes(p)).toEqual(['étiquette suite']);
+  });
+
+  it('un formulaire que le site n’affiche pas passe la conversation à l’équipe, qui que ce soit qui réponde aux clients', async () => {
+    const graphe: WorkflowGraph = {
+      nodes: [
+        n('accueil', 'quick_message', { body: 'Bonjour', quickReplies: ['Un devis'] }),
+        n('devis', 'flow', { flowId: '12', body: 'Vos coordonnées', cta: 'Remplir' }), n('merci', 'tag', { tag: 'rempli' }),
+      ],
+      edges: [e('accueil', 'devis', 'btn:0'), e('devis', 'merci')],
+    };
+    for (const actif of [true, false]) {
+      const p = monter(graphe, { mbaActifPour: async () => actif, sendFlow: async () => 'le chat du site n’affiche pas encore les formulaires' });
+      await p.demarrer(VISITEUR);
+      await p.ex.advance('t1', VISITEUR, 'm1', 'btn:0');
+      expect(p.trace.at(-1), String(actif)).toBe('équipe');
+      expect(p.trace, String(actif)).not.toContain('étiquette rempli');
+    }
+  });
+
+  it('un clic sur un lien suivi du modèle prend sa sortie, sur le canal du visiteur', async () => {
+    const graphe: WorkflowGraph = {
+      nodes: [
+        n('offre', 'template', { templateName: 'offre_rentree', language: 'fr', templateButtons: [{ type: 'URL', text: 'Voir', url: 'https://exemple.fr/{{1}}' }] }),
+        n('vu', 'tag', { tag: 'a cliqué' }),
+      ],
+      edges: [e('offre', 'vu', 'clic:btn:0')],
+    };
+    for (const waId of [CLIENT, VISITEUR]) {
+      const p = monter(graphe, { isWindowOpen: async () => true });
+      await p.demarrer(waId);
+      expect(await p.ex.lienTraceClique('t1', waId, 'ab12cd34ef56', { templateName: 'offre_rentree', langue: 'fr', cardIndex: null, buttonIndex: 0 }), waId).toBe(true);
+      expect(p.trace, waId).toContain('étiquette a cliqué');
+    }
+  });
+
+  it('🔴 un bloc agent IA ouvre sa session et prend la parole, comme sur WhatsApp', async () => {
+    const graphe: WorkflowGraph = {
+      nodes: [n('accueil', 'quick_message', { body: 'Bonjour', quickReplies: ['Une question'] }), n('ia', 'agent', { agentId: 'agent-1' })],
+      edges: [e('accueil', 'ia', 'btn:0')],
+    };
+    const jouer = async (waId: string) => {
+      const tours: unknown[] = [];
+      const p = monter(graphe, {
+        isWindowOpen: async () => true,
+        agentSessions: { byRun: async () => null, open: async (s: { agentId: string; nodeId: string }) => ({ id: `session ${s.agentId} ${s.nodeId}`, tours: 0 }) } as unknown as WorkflowExecutorDeps['agentSessions'],
+        enqueueAgentTurn: async ({ waId: _w, ...tour }) => { tours.push(tour); },
+      });
+      await p.demarrer(waId);
+      await p.ex.advance('t1', waId, 'm1', 'btn:0');
+      return { tours, etat: p.etat() };
+    };
+    const [client, visiteur] = [await jouer(CLIENT), await jouer(VISITEUR)];
+    expect(client.tours).toEqual([expect.objectContaining({ sessionId: 'session agent-1 ia', raison: 'demarrage' })]);
+    expect(visiteur.tours).toEqual(client.tours);
+    expect([client.etat?.channel, visiteur.etat?.channel]).toEqual(['whatsapp', 'site']);
+    expect(visiteur.etat).toMatchObject({ status: 'waiting', currentNode: 'ia' });
+  });
+
   it('🔴 le message que le scénario finit sans lui répondre va au répondeur de l’espace, comme sur WhatsApp', async () => {
     const graphe: WorkflowGraph = {
       nodes: [n('accueil', 'quick_message', { body: 'Bonjour', quickReplies: ['Un devis'] }), n('etiquette', 'tag', { tag: 'autre demande' })],

@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { newTrackingCode } from '../ids/code';
-import type { PositionWidget } from '../../web/lib/partage/widgets';
+import { lireReglageDuChat, type OuvertureWidget, type PositionWidget, type ReglageDuChat } from '../../web/lib/partage/widgets';
 
 /**
  * Les widgets WhatsApp d'un espace (migration 0200) : la bulle que le client pose sur son site.
@@ -43,6 +43,10 @@ export interface WidgetInput {
   actif: boolean;
   /** Plafond horaire propre au widget. null = plafond global de l'instance, pas « zéro ». */
   maxParHeure: number | null;
+  /** Ce que la bulle ouvre (0379). Requis, comme `chat` : `modifier` réécrit tout, un oubli remettrait un chat sur WhatsApp. */
+  ouvre: OuvertureWidget;
+  /** Le réglage du panneau du chat. null = jamais réglé. */
+  chat: ReglageDuChat | null;
 }
 
 /**
@@ -61,11 +65,11 @@ export interface WidgetRow extends WidgetInput {
 
 /** Liste tenue à la main : une colonne ajoutée ici doit l'être aussi dans `WidgetBrut` et `versWidget`. */
 const COLS = `id, tenant_id, code, nom, phrase, devenir, agent_id, workflow_id, couleur, position, libelle,
-  avatar_url, badge, actif, max_par_heure, created_at, updated_at`;
+  avatar_url, badge, actif, max_par_heure, ouvre, chat, created_at, updated_at`;
 
 /**
- * Forme brute d'une ligne `widgets`. Les deux unions (`devenir`, `position`) ne sont pas un pari sur la
- * donnée : les CHECK `widgets_devenir_chk` et `widgets_position_chk` empêchent d'écrire toute autre valeur.
+ * Forme brute d'une ligne `widgets`. Les trois unions (`devenir`, `position`, `ouvre`) ne sont pas un pari sur la donnée : les
+ * CHECK `widgets_devenir_chk`, `widgets_position_chk` et `widgets_ouvre_chk` empêchent d'écrire toute autre valeur.
  */
 interface WidgetBrut {
   id: string;
@@ -83,6 +87,8 @@ interface WidgetBrut {
   badge: boolean;
   actif: boolean;
   max_par_heure: number | null;
+  ouvre: OuvertureWidget;
+  chat: unknown;
   created_at: Date;
   updated_at: Date;
 }
@@ -104,16 +110,18 @@ function versWidget(r: WidgetBrut): WidgetRow {
     badge: r.badge,
     actif: r.actif,
     maxParHeure: r.max_par_heure,
+    ouvre: r.ouvre,
+    chat: r.chat === null ? null : lireReglageDuChat(r.chat),
     createdAt: r.created_at.toISOString(),
     updatedAt: r.updated_at.toISOString(),
   };
 }
 
-/** Les valeurs de `WidgetInput`, de `$3` à `$14`, dans l'ordre que `creer` et `modifier` partagent. */
+/** Les valeurs de `WidgetInput`, de `$3` à `$16`, dans l'ordre que `creer` et `modifier` partagent. */
 function valeurs(w: WidgetInput): unknown[] {
   return [
     w.nom, w.phrase, w.devenir, w.agentId, w.workflowId, w.couleur, w.position, w.libelle, w.avatarUrl,
-    w.badge, w.actif, w.maxParHeure,
+    w.badge, w.actif, w.maxParHeure, w.ouvre, w.chat,
   ];
 }
 
@@ -129,8 +137,8 @@ export class PgWidgetStore {
   async creer(tenantId: string, w: WidgetInput): Promise<WidgetRow> {
     const { rows } = await this.pool.query<WidgetBrut>(
       `insert into widgets (tenant_id, code, nom, phrase, devenir, agent_id, workflow_id, couleur, position,
-                            libelle, avatar_url, badge, actif, max_par_heure)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                            libelle, avatar_url, badge, actif, max_par_heure, ouvre, chat)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        returning ${COLS}`,
       [tenantId, newTrackingCode(), ...valeurs(w)],
     );
@@ -170,7 +178,8 @@ export class PgWidgetStore {
     const { rows } = await this.pool.query<WidgetBrut>(
       `update widgets
           set nom = $3, phrase = $4, devenir = $5, agent_id = $6, workflow_id = $7, couleur = $8, position = $9,
-              libelle = $10, avatar_url = $11, badge = $12, actif = $13, max_par_heure = $14, updated_at = now()
+              libelle = $10, avatar_url = $11, badge = $12, actif = $13, max_par_heure = $14, ouvre = $15, chat = $16,
+              updated_at = now()
         where tenant_id = $1 and id = $2
        returning ${COLS}`,
       [tenantId, id, ...valeurs(w)],

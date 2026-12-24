@@ -1,0 +1,578 @@
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContenuDuSite } from '../src/chat-site/contenu';
+import type { ConfigDuPanneau } from '../src/chat-site/page';
+import { Document, Fenetre, Noeud } from './aide/faux-navigateur';
+
+/**
+ * LE PANNEAU DU CHAT, EXÉCUTÉ (`src/chat-site/panneau.client.js`) dans un faux navigateur, contre un faux serveur qui garde le fil
+ * comme le vrai : un message envoyé s'y relit, sous l'identifiant qu'il a reçu ici.
+ */
+const SOURCE = readFileSync(new URL('../src/chat-site/panneau.client.js', import.meta.url), 'utf8');
+const CHEMIN = '/chat/k7m2p3q4r5s6';
+const SITE = 'https://boutique.test';
+const V = `site_${'a'.repeat(32)}`;
+
+type Corps = { numero: string; texte: string; appui: { id: string; message: string | null } | null; ouvertureVue: boolean; naissance: { cle: string; defi: string } | null };
+type Message = { id: string; de: 'site' | 'visiteur'; contenu: ContenuDuSite; le: number };
+type Reponse = { statut?: number; corps: Record<string, unknown> } | 'panne';
+
+const CONFIG: ConfigDuPanneau = {
+  ouvert: true, nom: 'Boutique', accueil: 'Que cherchez-vous ?', phrases: ['Un devis', 'Ma commande'], ouverture: null, couleur: '#123abc',
+  badge: true, whatsapp: null, confidentialite: null, defi: null,
+};
+const OUVERTURE: ContenuDuSite = { texte: 'Quel projet ?', boutons: [{ id: 'btn:0', texte: 'Cuisine' }, { id: 'btn:1', texte: 'Salle de bain' }] };
+
+beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-12-24T09:00:00.000Z') }); });
+afterEach(() => { vi.useRealTimers(); });
+
+function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tactile?: boolean; seul?: boolean } = {}) {
+  const page = new Document();
+  const config = new Noeud('script');
+  config.textContent = JSON.stringify({ ...CONFIG, ...o.config });
+  page.parId.set('config', config);
+  const parent = new Fenetre();
+  const fenetre = new Fenetre();
+  Object.assign(fenetre, { parent: o.seul ? fenetre : parent, matchMedia: () => ({ matches: o.tactile ?? false }) });
+
+  const serveur = {
+    messages: [] as Message[], robot: false,
+    /** Ce que rend le prochain envoi, à la place de la règle ordinaire. */
+    envois: [] as Array<Reponse | ((c: Corps) => Reponse)>,
+    relectures: [] as Reponse[],
+    dire: (id: string, contenu: ContenuDuSite) => { serveur.messages.push({ id: `site:${id}`, de: 'site', contenu, le: Date.now() }); },
+    recevoir: (c: Corps): Reponse => {
+      const id = `site:${V}:${c.numero}`;
+      if (!serveur.messages.some((m) => m.id === id)) serveur.messages.push({ id, de: 'visiteur', contenu: { texte: c.texte }, le: Date.now() });
+      return { corps: { id, ...(c.naissance ? { jeton: `jeton-${c.naissance.cle.slice(0, 4)}` } : {}) } };
+    },
+  };
+  const posts: { corps: Corps; jeton: string }[] = [];
+  const gets: { url: string; jeton: string }[] = [];
+  const fetch = async (url: string, options: { method?: string; headers: Record<string, string>; body?: string }) => {
+    const jeton = options.headers['x-chat-jeton']!;
+    let r: Reponse;
+    if (options.method === 'POST') {
+      expect(url).toBe(`${CHEMIN}/messages`);
+      const corps = JSON.parse(options.body!) as Corps;
+      posts.push({ corps, jeton });
+      const prevu = serveur.envois.shift() ?? serveur.recevoir;
+      r = typeof prevu === 'function' ? prevu(corps) : prevu;
+    } else {
+      gets.push({ url, jeton });
+      const depuis = /\?depuis=(\d+)$/.exec(url)?.[1];
+      r = serveur.relectures.shift()
+        ?? { corps: { messages: serveur.messages.filter((m) => depuis === undefined || m.le > Number(depuis) - 10_000), robot: serveur.robot } };
+    }
+    if (r === 'panne') throw new TypeError('Failed to fetch');
+    const { statut = 200, corps } = r;
+    return { ok: statut < 300, status: statut, json: async () => JSON.parse(JSON.stringify(corps)) as unknown };
+  };
+  new Function('document', 'window', 'navigator', 'location', 'fetch', SOURCE)(
+    page, fenetre, { languages: o.langues ?? ['fr-FR'], language: 'fr-FR' }, { pathname: CHEMIN }, fetch,
+  );
+
+  const p = {
+    page, parent, fenetre, serveur, posts, gets,
+    /** Ce que la bulle dit au panneau, puis de quoi laisser les réponses arriver. */
+    bulle: async (data: Record<string, unknown>, de: { source?: unknown; origin?: string } = {}) => {
+      fenetre.recevoir('message', { data, source: parent, origin: SITE, ...de });
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    attendre: (ms: number) => vi.advanceTimersByTimeAsync(ms),
+    /** Les textes du fil, dans l'ordre, les siens précédés de « > ». */
+    fil: () => page.body.parClasse('bulle').map((n) => (n.parent?.className === 'moi' ? '> ' : '') + n.textContent),
+    boutons: () => page.body.parClasse('choix').flatMap((n) => n.enfants),
+    toucher: async (texte: string) => {
+      page.body.parTag('button').filter((b) => b.textContent === texte).at(-1)!.cliquer();
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    champ: page.body.parTag('textarea')[0]!,
+    ecrire: async (texte: string) => {
+      page.body.parTag('textarea')[0]!.value = texte;
+      page.body.parTag('form')[0]!.recevoir('submit');
+      await vi.advanceTimersByTimeAsync(0);
+    },
+    suites: () => page.body.parClasse('suite').map((n) => n.textContent),
+    etat: () => page.body.parClasse('etat').filter((n) => n.hidden !== true).map((n) => n.textContent).join(),
+    points: () => page.body.parClasse('points')[0]!.hidden !== true,
+    /** Ce que le panneau a dit à la bulle. */
+    dits: () => parent.recus.map((r) => r.message),
+  };
+  return p;
+}
+type Panneau = ReturnType<typeof panneau>;
+const ouvert = async (o: Parameters<typeof panneau>[0] = {}, jeton: string | null = null): Promise<Panneau> => {
+  const p = panneau(o);
+  await p.bulle({ mm: 'ouvrir', jeton });
+  return p;
+};
+
+describe('à l’ouverture', () => {
+  it('🔴 rien ne part avant un geste : ni message, ni relecture ; l’accueil et les phrases du client sont là', async () => {
+    const p = panneau();
+    expect(p.dits()).toEqual([{ mm: 'pret' }]);
+    expect(p.fil()).toEqual([]);
+    await p.bulle({ mm: 'ouvrir', jeton: null });
+    await p.attendre(60_000);
+    expect(p.fil()).toEqual(['Que cherchez-vous ?']);
+    expect(p.boutons().map((b) => b.textContent)).toEqual(['Un devis', 'Ma commande']);
+    expect([p.posts, p.gets]).toEqual([[], []]);
+    expect(p.dits()).toEqual([{ mm: 'pret' }]);
+  });
+
+  it('sans réglage, un accueil par défaut, dans la langue du navigateur', async () => {
+    const vide = { nom: null, accueil: null, phrases: [] };
+    expect((await ouvert({ config: vide })).fil()).toEqual(['Bonjour, comment pouvons-nous vous aider ?']);
+    const anglais = await ouvert({ config: vide, langues: ['de-DE'] });
+    expect([anglais.fil(), anglais.page.documentElement.lang, anglais.page.title]).toEqual([['Hello, how can we help you?'], 'en', 'Chat']);
+  });
+
+  it('celui qui revient retrouve sa conversation, sans les phrases d’accueil', async () => {
+    const p = panneau();
+    p.serveur.recevoir({ numero: 'n1', texte: 'bonjour', appui: null, ouvertureVue: false, naissance: null });
+    p.serveur.dire('a', { texte: 'Bonjour !' });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect(p.gets).toEqual([{ url: `${CHEMIN}/messages`, jeton: 'j1' }]);
+    expect(p.fil()).toEqual(['Que cherchez-vous ?', '> bonjour', 'Bonjour !']);
+    expect(p.boutons()).toEqual([]);
+  });
+
+  it('🔴 il n’écoute que la page qui l’héberge', async () => {
+    const p = panneau();
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' }, { source: new Fenetre() });
+    expect([p.fil(), p.gets]).toEqual([[], []]);
+  });
+
+  it('un chat indisponible le dit, et ne laisse rien écrire', async () => {
+    const p = panneau({ config: { ouvert: false } });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect([p.etat(), p.page.body.parTag('form')[0]!.hidden, p.gets]).toEqual(['Le chat est momentanément indisponible.', true, []]);
+  });
+
+  it('ouvert seul dans un onglet, sans bulle : il s’ouvre de lui-même et n’a personne à qui parler', async () => {
+    const p = panneau({ seul: true });
+    await p.attendre(0);
+    expect(p.fil()).toEqual(['Que cherchez-vous ?']);
+    expect(p.page.body.parClasse('fermer')).toEqual([]);
+    await p.ecrire('bonjour');
+    expect([p.posts.length, p.fenetre.recus, p.parent.recus]).toEqual([1, [], []]);
+  });
+
+  it('WhatsApp : un QR code sur ordinateur, un lien sur un téléphone', async () => {
+    const whatsapp = { lien: 'https://wa.me/441887593342', qr: '<svg></svg>' };
+    const ordi = await ouvert({ config: { whatsapp } });
+    expect(ordi.page.body.parTag('img').map((n) => n.src)).toEqual([`data:image/svg+xml,${encodeURIComponent('<svg></svg>')}`]);
+    const telephone = await ouvert({ config: { whatsapp }, tactile: true });
+    expect(telephone.page.body.parTag('img')).toEqual([]);
+    expect(telephone.page.body.parTag('a').map((n) => [n.textContent, n.href, n.rel])).toEqual([['Vous préférez WhatsApp ?', whatsapp.lien, 'noopener noreferrer']]);
+  });
+});
+
+describe('🔴 rien de ce qui vient d’ailleurs ne s’exécute', () => {
+  const H = '<img src=x onerror=alert(1)>';
+
+  it('noms, textes, boutons, listes, cartes, fichiers : du texte, et aucun lien hors du web', async () => {
+    const p = panneau({ config: { nom: H, accueil: H, phrases: [H], confidentialite: 'javascript:alert(1)' } });
+    p.serveur.dire('a', {
+      titre: H, texte: `${H} javascript:alert(1)`, pied: H, fichier: { type: 'document', adresse: '"><script>', nom: H },
+      boutons: [{ id: 'btn:0', texte: H }, { texte: 'Piège', lien: 'javascript:alert(1)' }, { texte: 'Site', lien: 'https://exemple.test/' }],
+    });
+    p.serveur.dire('b', { texte: H, liste: { bouton: H, lignes: [{ id: 'row:0', titre: H, description: H }] } });
+    p.serveur.dire('c', { texte: '', cartes: [{ texte: H, fichier: { type: 'document', adresse: 'x' }, boutons: [{ texte: H, lien: 'data:text/html,x' }] }] });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect(p.page.body.tous().filter((n) => n.tag === 'img' || n.tag === 'script')).toEqual([]);
+    expect(p.page.body.parTag('a').map((n) => n.href)).toEqual([`${CHEMIN}/fichiers/%22%3E%3Cscript%3E`, 'https://exemple.test/', `${CHEMIN}/fichiers/x`]);
+    expect(p.page.body.textContent).toContain(H);
+    expect(p.page.title).toBe(H);
+  });
+
+  it('une couleur qui n’en est pas une ne se pose pas', async () => {
+    const p = await ouvert({ config: { couleur: 'red;background:url(//x)' } });
+    expect(p.page.body.parClasse('tete')[0]!.style.backgroundColor).toBe('#1f2937');
+  });
+
+  it('le fichier n’écrit jamais de HTML, et rien n’y ferme la page qui le porte', () => {
+    expect(SOURCE).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\b|new Function/);
+    expect(SOURCE).not.toMatch(/<\/script|<!--/i);
+  });
+
+  it('les mises en forme de WhatsApp et les liens d’un texte', async () => {
+    const p = panneau();
+    p.serveur.dire('a', { texte: 'Le *devis* est prêt (voir https://exemple.test/d_1_a.pdf). 3*4*5 et _à bientôt_' });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    const bulle = p.page.body.parClasse('bulle')[1]!;
+    expect(bulle.textContent).toBe('Le devis est prêt (voir https://exemple.test/d_1_a.pdf). 3*4*5 et à bientôt');
+    expect([...bulle.parTag('strong'), ...bulle.parTag('em')].map((n) => n.textContent)).toEqual(['devis', 'à bientôt']);
+    expect(bulle.parTag('a').map((n) => [n.href, n.target, n.rel])).toEqual([['https://exemple.test/d_1_a.pdf', '_blank', 'noopener noreferrer']]);
+  });
+});
+
+describe('écrire', () => {
+  it('🔴 le premier message fait naître le visiteur ; sa preuve va à la seule page qui l’héberge, et porte la suite', async () => {
+    const p = await ouvert();
+    await p.ecrire('  bonjour ');
+    expect(p.posts).toEqual([{ jeton: '', corps: { numero: expect.stringMatching(/^[0-9a-f]{32}$/), texte: 'bonjour', appui: null, ouvertureVue: false, naissance: { cle: expect.stringMatching(/^[0-9a-f]{32}$/), defi: '' } } }]);
+    expect(p.parent.recus.at(-1)).toEqual({ message: { mm: 'jeton', jeton: expect.any(String) }, pour: SITE });
+    expect([p.fil(), p.suites(), p.champ.value, p.boutons()]).toEqual([['Que cherchez-vous ?', '> bonjour'], ['Envoyé'], '', []]);
+    await p.ecrire('encore');
+    expect(p.posts[1]).toEqual({ jeton: p.parent.recus.at(-1)!.message.jeton, corps: expect.objectContaining({ texte: 'encore', naissance: null }) });
+    // Relus, les siens ne se doublent pas.
+    await p.attendre(3000);
+    expect(p.fil()).toEqual(['Que cherchez-vous ?', '> bonjour', '> encore']);
+  });
+
+  it('🔴 deux messages tapés vite partent l’un après l’autre : un seul visiteur naît', async () => {
+    const p = await ouvert();
+    await Promise.all([p.ecrire('un'), p.ecrire('deux')]);
+    await p.attendre(10);
+    expect(p.posts.map((x) => [x.corps.texte, x.corps.naissance === null])).toEqual([['un', false], ['deux', true]]);
+  });
+
+  it('Entrée envoie, Maj+Entrée et la saisie d’un accent ou d’un idéogramme non ; un message vide ne part pas', async () => {
+    const p = await ouvert();
+    p.champ.value = 'bonjour';
+    p.champ.recevoir('keydown', { key: 'Enter', shiftKey: true });
+    p.champ.recevoir('keydown', { key: 'Enter', isComposing: true });
+    await p.attendre(0);
+    expect(p.posts).toHaveLength(0);
+    p.champ.recevoir('keydown', { key: 'Enter' });
+    await p.attendre(0);
+    await p.ecrire('   ');
+    expect(p.posts).toHaveLength(1);
+  });
+
+  it('🔴 une réponse perdue se redemande sous le même numéro et la même clé : il n’arrive qu’une fois', async () => {
+    const p = await ouvert();
+    p.serveur.envois = [(c) => { p.serveur.recevoir(c); return 'panne'; }];
+    await p.ecrire('bonjour');
+    await p.attendre(1500);
+    expect(p.posts).toHaveLength(2);
+    expect(p.posts[1]!.corps).toEqual(p.posts[0]!.corps);
+    await p.attendre(3000);
+    expect([p.fil(), p.suites()]).toEqual([['Que cherchez-vous ?', '> bonjour'], ['Envoyé']]);
+  });
+
+  it('une panne qui dure se dit, et « Réessayer » renvoie le même message', async () => {
+    const p = await ouvert();
+    p.serveur.envois = ['panne', { statut: 502, corps: {} }];
+    await p.ecrire('bonjour');
+    await p.attendre(1500);
+    expect(p.suites()).toEqual(['Message non envoyé. Réessayer']);
+    await p.toucher('Réessayer');
+    expect(p.suites()).toEqual(['Envoyé']);
+    expect(new Set(p.posts.map((x) => x.corps.numero)).size).toBe(1);
+  });
+
+  it('trop de messages : dit, sans insister', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.envois = [{ statut: 429, corps: { code: 'trop' } }];
+    await p.ecrire('bonjour');
+    await p.attendre(5000);
+    expect(p.posts).toHaveLength(1);
+    expect(p.suites()).toEqual(['Trop de messages pour l’instant : réessayez dans quelques minutes. Réessayer']);
+  });
+
+  it('le chat s’est fermé entre-temps : il le dit et ne laisse plus écrire', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.envois = [{ statut: 404, corps: { code: 'indisponible' } }];
+    await p.ecrire('bonjour');
+    expect([p.etat(), p.page.body.parTag('form')[0]!.hidden]).toEqual(['Le chat est momentanément indisponible.', true]);
+    const lus = p.gets.length;
+    await p.attendre(60_000);
+    expect(p.gets).toHaveLength(lus);
+  });
+
+  it('le même, appris en relisant', async () => {
+    const p = panneau();
+    p.serveur.relectures = [{ statut: 404, corps: { code: 'indisponible' } }];
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    await p.attendre(60_000);
+    expect([p.etat(), p.page.body.parTag('form')[0]!.hidden, p.gets.length]).toEqual(['Le chat est momentanément indisponible.', true, 1]);
+  });
+});
+
+describe('toucher une réponse', () => {
+  it('une phrase proposée part comme un message', async () => {
+    const p = await ouvert();
+    await p.toucher('Un devis');
+    expect(p.posts[0]!.corps).toMatchObject({ texte: 'Un devis', appui: null, ouvertureVue: false });
+    expect(p.boutons()).toEqual([]);
+  });
+
+  it('🔴 un second appui, sur elle ou sur sa voisine, n’envoie rien', async () => {
+    const p = panneau();
+    p.serveur.dire('a', { texte: 'Lequel ?', boutons: [{ id: 'btn:0', texte: 'Oui' }, { id: 'btn:1', texte: 'Non' }] });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    for (const b of p.boutons()) { b.cliquer(); b.cliquer(); }
+    await p.attendre(5000);
+    expect(p.posts.map((x) => x.corps.appui)).toEqual([{ id: 'btn:0', message: 'site:a' }]);
+    expect(p.boutons().map((b) => [b.disabled, b.className])).toEqual([[true, 'pris'], [true, '']]);
+  });
+
+  it('une ligne de menu et le bouton d’une carte portent leur identifiant et leur message', async () => {
+    const p = panneau();
+    p.serveur.dire('a', { texte: 'Où ?', liste: { bouton: 'Les villes', lignes: [{ id: 'row:0', titre: 'Lyon', description: 'et autour' }] } });
+    p.serveur.dire('b', { texte: '', cartes: [{ texte: 'La rouge', fichier: { type: 'image', adresse: 'x' }, boutons: [{ id: 'card:0:btn:0', texte: 'Je la veux' }] }] });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    for (const b of p.boutons()) b.cliquer();
+    await p.attendre(10);
+    expect(p.posts.map((x) => [x.corps.texte, x.corps.appui])).toEqual([['Lyon', { id: 'row:0', message: 'site:a' }], ['Je la veux', { id: 'card:0:btn:0', message: 'site:b' }]]);
+  });
+
+  it('une réponse qui n’est plus proposée se dit, sans « Réessayer »', async () => {
+    const p = panneau();
+    p.serveur.dire('a', { texte: 'Lequel ?', boutons: [{ id: 'btn:0', texte: 'Oui' }] });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    p.serveur.envois = [{ statut: 409, corps: { code: 'appui' } }];
+    await p.toucher('Oui');
+    expect(p.suites()).toEqual(['Cette réponse n’est plus disponible : écrivez votre message. ']);
+  });
+});
+
+describe('le premier message du scénario, montré avant d’être envoyé', () => {
+  const ecritPar = (p: Panneau) => { p.serveur.envois = [(c) => { p.serveur.dire('ouverture', OUVERTURE); return p.serveur.recevoir(c); }]; };
+
+  it('🔴 il remplace l’accueil, et n’est pas doublé quand le serveur l’a écrit', async () => {
+    const p = await ouvert({ config: { ouverture: OUVERTURE } });
+    expect([p.fil(), p.boutons().map((b) => b.textContent), p.gets]).toEqual([['Quel projet ?'], ['Cuisine', 'Salle de bain'], []]);
+    ecritPar(p);
+    await p.toucher('Cuisine');
+    expect(p.posts[0]!.corps).toMatchObject({ texte: 'Cuisine', appui: { id: 'btn:0', message: null }, ouvertureVue: true });
+    await p.attendre(3000);
+    expect(p.fil()).toEqual(['Quel projet ?', '> Cuisine']);
+  });
+
+  it('il écrit au lieu de toucher : le message y répond, et un appui plus tard porte le vrai identifiant', async () => {
+    const p = await ouvert({ config: { ouverture: OUVERTURE } });
+    ecritPar(p);
+    await p.ecrire('une question d’abord');
+    expect(p.posts[0]!.corps).toMatchObject({ appui: null, ouvertureVue: true });
+    await p.attendre(3000);
+    expect(p.fil()).toEqual(['Quel projet ?', '> une question d’abord']);
+    await p.toucher('Cuisine');
+    expect(p.posts[1]!.corps).toMatchObject({ appui: { id: 'btn:0', message: 'site:ouverture' }, ouvertureVue: false });
+  });
+
+  it('celui qui revient ne la revoit pas en double : son fil la porte déjà', async () => {
+    const p = panneau({ config: { ouverture: OUVERTURE } });
+    p.serveur.dire('ouverture', OUVERTURE);
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect(p.fil()).toEqual(['Quel projet ?']);
+  });
+});
+
+describe('🔴 la conversation effacée, ou reprise ailleurs', () => {
+  it('effacée pendant qu’il écrit : un visiteur neuf, son texte rendu, et la bulle oublie l’ancien', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.envois = [{ statut: 410, corps: { code: 'conversation_effacee' } }];
+    await p.ecrire('mon texte');
+    expect([p.champ.value, p.etat(), p.fil()]).toEqual(['mon texte', 'Votre conversation précédente n’existe plus.', ['Que cherchez-vous ?']]);
+    expect(p.dits()).toContainEqual({ mm: 'oublier' });
+    await p.ecrire('mon texte');
+    expect(p.posts[1]).toMatchObject({ jeton: '', corps: { naissance: { cle: expect.any(String) } } });
+    expect(p.etat()).toBe('');
+  });
+
+  it('effacée pendant qu’il lit', async () => {
+    const p = panneau();
+    p.serveur.relectures = [{ statut: 410, corps: { code: 'conversation_effacee' } }];
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect([p.fil(), p.boutons().length, p.dits().at(-1)]).toEqual([['Que cherchez-vous ?'], 2, { mm: 'oublier' }]);
+    await p.attendre(60_000);
+    expect(p.gets).toHaveLength(1);
+  });
+
+  it('« Nouvelle conversation » : deux visiteurs, deux clés, et rien de l’ancienne', async () => {
+    const p = await ouvert();
+    await p.ecrire('bonjour');
+    await p.toucher('Nouvelle conversation');
+    expect([p.fil(), p.dits().at(-1)]).toEqual([['Que cherchez-vous ?'], { mm: 'oublier' }]);
+    await p.ecrire('autre chose');
+    expect(new Set(p.posts.map((x) => x.corps.naissance?.cle)).size).toBe(2);
+  });
+
+  it('🔴 la réponse d’une conversation oubliée ne se pose pas dans la suivante', async () => {
+    const p = panneau();
+    p.serveur.dire('ancien', { texte: 'ancien secret' });
+    const premiere = p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    p.page.body.parTag('button').find((b) => b.textContent === 'Nouvelle conversation')!.cliquer();
+    await premiere;
+    await p.attendre(5000);
+    expect(p.fil()).toEqual(['Que cherchez-vous ?']);
+  });
+
+  it('un onglet voisin a ouvert la conversation : celui-ci la rejoint, et ce qu’il écrivait y part', async () => {
+    const p = await ouvert();
+    p.serveur.envois = ['panne', 'panne'];
+    void p.ecrire('écrit ici');
+    await p.attendre(10);
+    p.serveur.dire('voisin', { texte: 'dit dans l’autre onglet' });
+    p.serveur.envois = [];
+    await p.bulle({ mm: 'ouvrir', jeton: 'voisin' });
+    await p.attendre(3000);
+    expect(p.fil()).toEqual(expect.arrayContaining(['dit dans l’autre onglet', '> écrit ici']));
+    expect(p.fil().filter((t) => t === '> écrit ici')).toHaveLength(1);
+    expect(p.posts.at(-1)).toMatchObject({ jeton: 'voisin', corps: { texte: 'écrit ici', naissance: null } });
+  });
+});
+
+describe('relire', () => {
+  it('🔴 ni fermé, ni caché : aucune relecture ne part ; rouvert, il relit tout de suite', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.ecrire('bonjour');
+    await p.bulle({ mm: 'fermer' });
+    const lus = p.gets.length;
+    await p.attendre(60_000);
+    // Revenir sur l'onglet du site ne relit rien non plus tant que le chat y est fermé.
+    p.page.recevoir('visibilitychange');
+    await p.attendre(0);
+    expect(p.gets).toHaveLength(lus);
+    // Rouvert, il garde ce qui s'est dit, et le relit depuis là où il en était.
+    p.fenetre.recevoir('message', { data: { mm: 'ouvrir', jeton: 'j1' }, source: p.parent, origin: SITE });
+    expect(p.fil()).toEqual(['Que cherchez-vous ?', '> bonjour']);
+    await p.attendre(0);
+    expect(p.gets).toHaveLength(lus + 1);
+    expect(p.gets.map((g) => g.url.includes('?depuis='))).toEqual([false, ...Array<boolean>(lus).fill(true)]);
+    p.page.hidden = true;
+    await p.attendre(60_000);
+    expect(p.gets.length).toBeLessThanOrEqual(lus + 2);
+    const caches = p.gets.length;
+    await p.attendre(60_000);
+    expect(p.gets).toHaveLength(caches);
+    p.page.hidden = false;
+    p.page.recevoir('visibilitychange');
+    await p.attendre(0);
+    expect(p.gets).toHaveLength(caches + 1);
+  });
+
+  it('plus vite quand une réponse est attendue, plus lentement dans le silence', async () => {
+    const p = await ouvert({}, 'j1');
+    const pendant = async (ms: number) => { const n = p.gets.length; await p.attendre(ms); return p.gets.length - n; };
+    await p.ecrire('bonjour');
+    expect(await pendant(7000)).toBeGreaterThanOrEqual(9);
+    expect(await pendant(60_000)).toBeLessThanOrEqual(31);
+    await p.attendre(5 * 60_000);
+    expect(await pendant(60_000)).toBeLessThanOrEqual(6);
+  });
+
+  it('un serveur qui dit « trop » ou qui tombe est laissé tranquille, puis la suite arrive', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.relectures = [{ statut: 429, corps: { code: 'trop' } }, 'panne'];
+    await p.attendre(2000);
+    const n = p.gets.length;
+    await p.attendre(29_000);
+    expect(p.gets).toHaveLength(n);
+    p.serveur.dire('a', { texte: 'enfin' });
+    await p.attendre(12_000);
+    expect(p.fil()).toContain('enfin');
+  });
+
+  it('les trois points : seulement si un robot répond, tant que rien n’arrive, quarante-cinq secondes au plus', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.robot = true;
+    await p.attendre(2100);
+    expect(p.points()).toBe(false);
+    await p.ecrire('bonjour');
+    await p.attendre(800);
+    expect(p.points()).toBe(true);
+    p.serveur.dire('a', { texte: 'Bonjour !' });
+    await p.attendre(2100);
+    expect(p.points()).toBe(false);
+    await p.ecrire('et encore');
+    await p.attendre(60_000);
+    expect(p.points()).toBe(false);
+    p.serveur.robot = false;
+    await p.ecrire('une personne ?');
+    await p.attendre(800);
+    expect(p.points()).toBe(false);
+  });
+
+  it('l’adresse d’un fichier se renouvelle, sauf sur ce qui est déjà affiché', async () => {
+    const p = panneau();
+    const image = (adresse: string): ContenuDuSite => ({ texte: '', fichier: { type: 'image', adresse, nom: 'Plan' } });
+    p.serveur.dire('a', image('a.1'));
+    p.serveur.dire('b', image('b.1'));
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    const [a, b] = p.page.body.parTag('img');
+    expect([a!.src, a!.alt]).toEqual([`${CHEMIN}/fichiers/a.1`, 'Plan']);
+    a!.naturalWidth = 300;
+    p.serveur.messages[0]!.contenu = image('a.2');
+    p.serveur.messages[1]!.contenu = image('b.2');
+    await p.attendre(11 * 60_000);
+    expect([a!.src, b!.src]).toEqual([`${CHEMIN}/fichiers/a.1`, `${CHEMIN}/fichiers/b.2`]);
+  });
+
+  it('il lisait plus haut : un message qui arrive ne le ramène pas en bas ; en bas, il suit', async () => {
+    const p = await ouvert({}, 'j1');
+    const fil = p.page.body.parClasse('fil')[0]!;
+    Object.assign(fil, { scrollHeight: 2000, clientHeight: 400, scrollTop: 100 });
+    fil.recevoir('scroll');
+    p.serveur.dire('a', { texte: 'nouveau' });
+    await p.attendre(2100);
+    expect(fil.scrollTop).toBe(100);
+    fil.scrollTop = 1600;
+    fil.recevoir('scroll');
+    p.serveur.dire('b', { texte: 'encore' });
+    await p.attendre(2100);
+    expect(fil.scrollTop).toBe(2000);
+  });
+});
+
+describe('le défi de Cloudflare, au premier message seulement', () => {
+  function avecTurnstile(p: Panneau) {
+    const t = { render: vi.fn((_n: unknown, _o: Record<string, unknown>) => 'cadre-1'), reset: vi.fn(), remove: vi.fn() };
+    p.fenetre.turnstile = t;
+    (p.fenetre.mmDefi as () => void)();
+    const o = t.render.mock.calls[0]![1] as { sitekey: string; callback(j: string): void; 'error-callback'(): void; 'expired-callback'(): void };
+    return { ...t, ...o };
+  }
+  const scripts = (p: Panneau) => p.page.head.enfants.map((n) => String(n.src).split('?')[0]);
+
+  it('🔴 son script ne se charge que si le chat s’ouvre, et pour qui n’a pas encore de conversation', async () => {
+    const p = panneau({ config: { defi: '0xCLE' } });
+    expect(scripts(p)).toEqual([]);
+    await p.bulle({ mm: 'ouvrir', jeton: null });
+    expect(scripts(p)).toEqual(['https://challenges.cloudflare.com/turnstile/v0/api.js']);
+    expect(scripts(await ouvert({ config: { defi: '0xCLE' } }, 'j1'))).toEqual([]);
+    expect(scripts(await ouvert())).toEqual([]);
+  });
+
+  it('le message attend la preuve, la porte une fois, puis le défi s’en va', async () => {
+    const p = await ouvert({ config: { defi: '0xCLE' } });
+    await p.ecrire('bonjour');
+    expect(p.posts).toHaveLength(0);
+    const t = avecTurnstile(p);
+    expect(t.sitekey).toBe('0xCLE');
+    t.callback('preuve-1');
+    await p.attendre(0);
+    expect(p.posts.map((x) => x.corps.naissance?.defi)).toEqual(['preuve-1']);
+    expect(t.remove).toHaveBeenCalledWith('cadre-1');
+  });
+
+  it('refusée, une preuve ne resert pas : une nouvelle est demandée, puis le refus se dit', async () => {
+    const p = await ouvert({ config: { defi: '0xCLE' } });
+    const t = avecTurnstile(p);
+    t.callback('usée');
+    p.serveur.envois = [{ statut: 403, corps: { code: 'defi' } }, { statut: 403, corps: { code: 'defi' } }];
+    await p.ecrire('bonjour');
+    expect(t.reset).toHaveBeenCalledWith('cadre-1');
+    await p.attendre(1500);
+    t.callback('neuve');
+    await p.attendre(0);
+    expect(p.posts.map((x) => x.corps.naissance?.defi)).toEqual(['usée', 'neuve']);
+    expect(p.suites()).toEqual(['La vérification anti-robot n’a pas abouti. Réessayer']);
+  });
+
+  it('un bloqueur empêche Cloudflare de se charger : le message le dit au lieu d’attendre sans fin', async () => {
+    const p = await ouvert({ config: { defi: '0xCLE' } });
+    p.page.head.enfants[0]!.recevoir('error');
+    await p.ecrire('bonjour');
+    p.page.head.enfants[0]!.recevoir('error');
+    await p.attendre(1500);
+    p.page.head.enfants[0]!.recevoir('error');
+    await p.attendre(0);
+    expect(p.posts).toHaveLength(0);
+    expect(p.suites()).toEqual(['La vérification anti-robot n’a pas abouti. Réessayer']);
+  });
+});

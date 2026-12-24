@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { champsFiltrablesDe, estFiltreAnalyse, filtreAnalyseParDefaut } from '../web/lib/champs-fiche';
+import { avecVisiteursDe, champsFiltrablesDe, estFiltreAnalyse, filtreAnalyseParDefaut } from '../web/lib/champs-fiche';
 import { lireFiltreFiche, estCleFiltrable, operateursDuChamp } from '../src/crm/filtre-fiche';
 import { CHAMPS_FICHE_FIXES } from '../src/crm/champs-fiche';
 
@@ -32,6 +32,13 @@ describe('champsFiltrablesDe', () => {
   it('un champ à choix sans valeurs est écarté : l’écran ne saurait rien proposer', () => {
     const r = { champs: [{ cle: 'analyse_sentiment', libelle: ['s', 's'], type: { nature: 'choix' }, operateurs: ['in'] }] };
     expect(champsFiltrablesDe(r)).toEqual([]);
+  });
+});
+
+describe('avecVisiteursDe', () => {
+  it('oui seulement si l’API le dit ; une réponse d’avant, refusée ou d’une autre forme, non', () => {
+    expect(avecVisiteursDe({ champs: [], visiteurs: true })).toBe(true);
+    for (const r of [reponseDuServeur(), { visiteurs: 'oui' }, {}, null, undefined, 'x']) expect(avecVisiteursDe(r)).toBe(false);
   });
 });
 

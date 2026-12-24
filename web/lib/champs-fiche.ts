@@ -58,18 +58,19 @@ export function champsFiltrablesDe(reponse: unknown): ChampFiltrable[] {
   return Array.isArray(champs) ? champs.map(champFiltrableLu).filter((c): c is ChampFiltrable => c !== null) : [];
 }
 
-const enCours = new Map<string, Promise<ChampFiltrable[]>>();
+/** L'espace reçoit-il des visiteurs de son site ? Une API d'avant ne le dit pas, un refus non plus : on n'en parle pas. */
+export const avecVisiteursDe = (reponse: unknown): boolean => (reponse as { visiteurs?: unknown } | null | undefined)?.visiteurs === true;
+
+const enCours = new Map<string, Promise<unknown>>();
 
 /**
- * Les champs filtrables d'un espace, lus une fois par session d'écran (plusieurs blocs Condition d'un scénario
- * les demandent en même temps). Un échec rend une liste vide et n'est pas gardé : l'appel suivant réessaie.
+ * La réponse de la route, lue une fois par session d'écran (plusieurs blocs Condition d'un scénario la demandent en même
+ * temps). Un échec rend `null` et n'est pas gardé : l'appel suivant réessaie.
  */
-export function chargerChampsFiltrables(tenantId: string): Promise<ChampFiltrable[]> {
+export function chargerLaFicheDecrite(tenantId: string): Promise<unknown> {
   const deja = enCours.get(tenantId);
   if (deja) return deja;
-  const p = request<unknown>(`/tenants/${tenantId}/champs-fiche`)
-    .then(champsFiltrablesDe)
-    .catch(() => { enCours.delete(tenantId); return [] as ChampFiltrable[]; });
+  const p = request<unknown>(`/tenants/${tenantId}/champs-fiche`).catch(() => { enCours.delete(tenantId); return null; });
   enCours.set(tenantId, p);
   return p;
 }

@@ -29,7 +29,7 @@ export type Clause =
   | { kind: 'weekday'; op: 'is_weekday' | 'is_weekend' | 'is_one_of'; days?: Weekday[] }
   | { kind: 'business_hours'; op: 'within' | 'outside' }
   | { kind: 'time_of_day'; op: 'before' | 'after'; time: string } // 'HH:MM'
-  | { kind: 'identity'; op: 'has_phone' | 'has_bsuid' | 'has_email' }
+  | { kind: 'identity'; op: 'has_phone' | 'has_bsuid' | 'has_email' | 'has_visitor_id' }
   /**
    * Les champs SYSTÈME (RC5) : ce que la plateforme sait du contact sans qu'il l'ait saisi. Les deux premiers coûtent
    * une lecture, faite seulement si un bloc les teste (`besoinsDesClauses`) ; absents, ils valent VIDE, jamais une
@@ -59,6 +59,8 @@ export interface EvalContext {
   name: string | null;
   phone: string | null;
   bsuid: string | null;
+  /** L'identifiant d'un visiteur du chat du site. Absent ou `null` = ce n'en est pas un. */
+  visiteurId?: string | null;
   now: Date;
   timeZone: string; // IANA, ex. 'Europe/Paris'
   businessHours: BusinessHours;
@@ -263,6 +265,7 @@ function evaluateClause(c: Clause, ctx: EvalContext): boolean {
     case 'identity':
       if (c.op === 'has_phone') return !!(ctx.phone && ctx.phone.trim() !== '');
       if (c.op === 'has_bsuid') return !!(ctx.bsuid && ctx.bsuid.trim() !== '');
+      if (c.op === 'has_visitor_id') return !!ctx.visiteurId;
       return !!strOrNull(ctx.fields.email);
   }
 }

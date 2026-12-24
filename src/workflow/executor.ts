@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { walk, entryNode, nextNode, nextNodeByHandle, nextNodeSansHandle, aSortieNonLivre, etapeOffreUnChoix, actionOf, waitMode, problemeLienBouton, lienPourLeContact, pauseEnSecondes, questionRows, valeurPourCible, delaiSansReponseMs } from './engine';
-import type { WalkStep } from './engine';
+import type { WalkOptions, WalkStep } from './engine';
 import type { WorkflowAction, WalkRest, WorkflowButton, SendEmailAction, QuestionRow, LienBouton, LienAEnvoyer, ActionSheets } from './engine';
 import type { WorkflowGraph, WorkflowNode, WorkflowNodeType } from './graph';
 import { CHAMP_MAINTENANT } from '../../web/lib/partage/fonction-js';
@@ -36,7 +36,7 @@ import { classerPiece, mentionDePiece, reglagesQuestion } from './question-piece
 import type { PgPiecesQuestion } from './pieces-question.pg';
 import { SORTIE_FICHIER, type GenrePiece } from '../../web/lib/partage/question-piece';
 import { MESURE_STOP } from '../../web/lib/partage/mesure-stop';
-import { estDemandeArret } from '../crm/consentement';
+import { estUnStop } from '../crm/consentement';
 import { sousActions } from '../../web/lib/partage/actions-bloc';
 import { extraireDuJson } from '../../web/lib/partage/extraire-json';
 import type { UserFieldType } from '../crm/types';
@@ -635,6 +635,9 @@ export const REFUS_RCS_INJOIGNABLE = "le contact n'est pas joignable en RCS";
  */
 export const REFUS_MBA_NON_RETIRE =
   "le contact n'a pas pu être retiré de la liste de l'agent de Meta : le scénario n'a pas démarré, l'agent aurait répondu à sa place dès la première réponse du contact.";
+/** Le bloc « Envoyer au MBA » d'un parcours qui vit dans le chat du site : la suite revient à l'équipe, et c'est la vie normale d'un scénario commun aux deux canaux. */
+export const REFUS_MBA_HORS_WHATSAPP =
+  'bloc « Envoyer au MBA » : l’agent de Meta ne répond que sur WhatsApp, la conversation du site est passée à l’équipe';
 export const REFUS_FIL_TENU_AUTOMATIQUE =
   "la conversation est tenue par un opérateur (ou par MBA) : ce déclenchement automatique n'écrit pas dedans. Rends la main depuis l'Inbox pour la rouvrir.";
 
@@ -1679,6 +1682,14 @@ export class WorkflowExecutor {
   }
 
   /**
+   * Comment la marche traite un bloc qui n'offre aucun choix. 🔴 Le réglage de l'ESPACE, visiteur du site compris : un même
+   * scénario passe par les mêmes blocs sur les deux canaux. À qui rendre la main ensuite est une autre question (`mbaActif`).
+   */
+  private async optionsDeMarche(tenantId: string, waId: string): Promise<Pick<WalkOptions, 'mbaActif' | 'sansAccuse'>> {
+    return { mbaActif: await this.deps.mbaActifPour(tenantId), sansAccuse: estAdresseDeVisiteur(waId) };
+  }
+
+  /**
    * Range la réponse à un bloc Question dans le champ qu'il a choisi (spec du 2026-11-02). Une pièce acceptée : la
    * mention, notée d'abord avec son message, puis écrite dans le champ ; une ligne du menu : son titre, si la case est
    * cochée ; un texte écrit : le texte. Rien d'autre, et un fichier refusé ne touche pas au champ. N'échoue jamais vers
@@ -1792,7 +1803,7 @@ export class WorkflowExecutor {
     for (let i = 0; i < MAX_RCS_ENCHAINES; i++) {
       // `attendreLesAppels` : ce chemin sait reprendre un parcours endormi (réveil court), donc une Condition qui suit un
       // Appel API ou une Fonction JS lira la valeur rangée, pas celle d'avant l'appel (plan `2026-11-11-appel-api-puis-condition.md`).
-      const r = walk(graph, depart, ctx, { mbaActif: await this.mbaActif(tenantId, waId), attendreLesAppels, evenement });
+      const r = walk(graph, depart, ctx, { ...await this.optionsDeMarche(tenantId, waId), attendreLesAppels, evenement });
       actions.push(...r.actions);
       if (r.rest.status !== 'rcs_send') return { actions, rest: r.rest, canal };
 
@@ -2465,7 +2476,7 @@ export class WorkflowExecutor {
     if (run.evenement === null && !(await this.deps.mayAct(tenantId, waId))) return false;
     // eslint-disable-next-line no-console
     console.log(`workflow ${run.workflowId}: ${waId} a clique sur le lien ${code} du bloc ${node.id}, le parcours prend « ${handle} »`);
-    await this.advance(tenantId, waId, `clic:${code}`, handle, 'whatsapp',
+    await this.advance(tenantId, waId, `clic:${code}`, handle, canalDuFil(waId),
       { reaction: false, clicLien: { bloc: { workflowId: run.workflowId, nodeId: node.id } } });
     return true;
   }
@@ -2540,7 +2551,7 @@ export class WorkflowExecutor {
     }
     const canal: RunChannel = attente.run.channel ?? 'whatsapp';
     const ctx = await this.buildCtx(tenantId, waId, input.graphe);
-    const { actions, rest } = walk(input.graphe, input.noeudId, ctx, { mbaActif: await this.mbaActif(tenantId, waId) });
+    const { actions, rest } = walk(input.graphe, input.noeudId, ctx, await this.optionsDeMarche(tenantId, waId));
     const refusDeRepos: Partial<Record<WalkRest['status'], string>> = {
       agent_turn: 'ce bloc redonne la main a un agent, impossible depuis un agent',
       inbox: 'ce bloc remonte la conversation a un humain, utilisez l outil d escalade',
@@ -2789,7 +2800,7 @@ export class WorkflowExecutor {
     // payload est le JSON de la réponse, jusqu'à 2 000 caractères, qui s'affichait comme un « choix » illisible.
     // La pièce attendue par un bloc Question (spec du 2026-11-02), reconnue par son type réel : acceptée, elle prend
     // la sortie « Fichier reçu », se mesure sous elle, et ne retombe JAMAIS sur la branche prévue pour le texte.
-    // Un STOP écrit (la règle même qui désabonne, `estDemandeArret`, sur un message texte seulement) se mesure sous
+    // Un STOP écrit (la règle même qui désabonne, `estUnStop`) se mesure sous
     // `MESURE_STOP` : compté dans « A répondu (sans cliquer) », un refus passait pour un engagement (Julien, 2026-11-26).
     const pieceAcceptee = courant?.type === 'question' && !sortieAgent ? pieceAttendue(courant, entrant) : null;
     if (run.currentNode && courant?.type !== 'rcs_message' && !sortieAgent && !signalDeBloc(entrant)) {
@@ -2798,7 +2809,7 @@ export class WorkflowExecutor {
         tenantId, run.workflowId, run.currentNode, waId,
         aClique ? 'reply_button' : 'reply_text',
         entrant.formulaire === true ? SORTIE_FORMULAIRE_REMPLI : aClique ? buttonPayload : pieceAcceptee !== null ? SORTIE_FICHIER
-          : estDemandeArret(entrant.texte ?? null) ? MESURE_STOP : undefined,
+          : estUnStop({ waId, type: 'text', body: entrant.texte ?? null }) ? MESURE_STOP : undefined,
       );
     }
     // La réponse rangée dans le champ du bloc, AVANT le routage : le bloc suivant (Appel API, Condition) la lit.

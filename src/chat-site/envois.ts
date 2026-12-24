@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { estAdresseDeVisiteur } from '../crm/identity';
 import type { PgInboxStore } from '../inbox/store.pg';
 import { genreParAdresse, type MimeFichier } from '../medias/fichier';
-import { boutonDeListe, boutonsDeReponse, lignesDeListe, type EnTeteMedia } from '../meta/client';
+import type { EnTeteMedia } from '../meta/client';
 import { codeDeMediatheque, typeEnTete } from '../meta/template-media';
 import type { SendResult } from '../meta/types';
 import { creerEnvoisDeBloc, type ClientDesEnvois, type DepsEnvoisDeBloc, type EnvoisDeBloc } from '../workflow/envois-bloc';
-import { REFUS_FORMULAIRE, contenuDuModele, type ContenuDuSite, type FichierDuSite } from './contenu';
+import { REFUS_FORMULAIRE, contenuAvecReponses, contenuDeQuestion, contenuDuModele, type ContenuDuSite, type FichierDuSite } from './contenu';
 
 /**
  * ÉCRIRE À UN VISITEUR DU SITE. Rien ne part vers un tiers : envoyer, c'est écrire le message dans son fil, d'où son panneau
@@ -17,14 +17,17 @@ import { REFUS_FORMULAIRE, contenuDuModele, type ContenuDuSite, type FichierDuSi
  * maillons qui touchent Meta : le client, et la préparation des fichiers (une adresse au lieu d'un dépôt chez Meta).
  */
 
-/** Écrit un message dans le fil d'un visiteur et rend son identifiant. */
-export type EcrireAuVisiteur = (tenant: string, waId: string, contenu: ContenuDuSite, origine: 'scenario' | 'ia') => Promise<SendResult>;
+/**
+ * Écrit un message dans le fil d'un visiteur et rend son identifiant. `modele` : le modèle dont il est l'affichage. Sans lui, un
+ * bouton de ce message touché une fois le parcours fini ne retrouverait pas sa branche (`bouton-apres-parcours.ts`).
+ */
+export type EcrireAuVisiteur = (tenant: string, waId: string, contenu: ContenuDuSite, origine: 'scenario' | 'ia', modele?: string) => Promise<SendResult>;
 
 export function creerEcrireAuVisiteur(inbox: Pick<PgInboxStore, 'recordOutboundByWaId'>): EcrireAuVisiteur {
-  return async (tenant, waId, contenu, origine) => {
+  return async (tenant, waId, contenu, origine, modele) => {
     // L'unicité de `meta_message_id` est commune à tous les espaces et à tous les canaux : un tirage, jamais un compteur.
     const messageId = `site:${randomUUID()}`;
-    await inbox.recordOutboundByWaId(tenant, waId, { body: contenu.texte, messageId, type: 'text', origine, contenu });
+    await inbox.recordOutboundByWaId(tenant, waId, { body: contenu.texte, messageId, type: 'text', ...(modele ? { templateName: modele } : {}), origine, contenu });
     return { messageId };
   };
 }
@@ -42,7 +45,7 @@ const fichier = (e: EnTeteMedia): FichierDuSite => ({ type: e.type, adresse: e.i
 
 /** Le client des envois d'un bloc, pour un visiteur : chaque méthode écrit ce que WhatsApp aurait affiché. */
 function clientDuSite(tenant: string, ecrire: EcrireAuVisiteur, lireModele: DepsEnvoisDeBloc['templateVarInfo']): ClientDesEnvois {
-  const envoyer = (waId: string, contenu: ContenuDuSite): Promise<SendResult> => ecrire(tenant, waId, contenu, 'scenario');
+  const envoyer = (waId: string, contenu: ContenuDuSite, modele?: string): Promise<SendResult> => ecrire(tenant, waId, contenu, 'scenario', modele);
   const sendTemplate: ClientDesEnvois['sendTemplate'] = async (waId, spec) => {
     const lu = await lireModele(tenant, spec.name, spec.language);
     // Meta refuserait un modèle qui n'existe pas dans cette langue : le repli de la lecture sur le nom seul ne s'affiche pas.
@@ -50,7 +53,7 @@ function clientDuSite(tenant: string, ecrire: EcrireAuVisiteur, lireModele: Deps
     if (lu.nonEnvoyable !== null) throw new NonAffichable(lu.nonEnvoyable);
     const contenu = contenuDuModele(lu.affichage, spec.components ?? []);
     if ('refus' in contenu) throw new NonAffichable(contenu.refus);
-    return envoyer(waId, contenu);
+    return envoyer(waId, contenu, spec.name);
   };
   return {
     sendTemplate,
@@ -58,20 +61,11 @@ function clientDuSite(tenant: string, ecrire: EcrireAuVisiteur, lireModele: Deps
     sendMarketing: async () => { throw new Error('un visiteur du site ne reçoit rien par la Marketing Messages API'); },
     sendText: (waId, texte) => envoyer(waId, { texte }),
     sendMedia: (waId, media, legende) => envoyer(waId, { texte: legende ?? '', fichier: fichier(media) }),
-    sendInteractive: (waId, texte, boutons, media) => envoyer(waId, {
-      texte, ...(media ? { fichier: fichier(media) } : {}),
-      boutons: boutonsDeReponse(boutons).map((b) => ({ id: b.id, texte: b.title })),
-    }),
+    sendInteractive: (waId, texte, boutons, media) => envoyer(waId, contenuAvecReponses(texte, boutons, media && fichier(media))),
     sendCtaUrl: (waId, texte, lien, media) => envoyer(waId, {
       texte, ...(media ? { fichier: fichier(media) } : {}), boutons: [{ texte: lien.texte.trim(), lien: lien.url.trim() }],
     }),
-    sendList: (waId, texte, libelle, lignes) => envoyer(waId, {
-      texte,
-      liste: {
-        bouton: boutonDeListe(libelle),
-        lignes: lignesDeListe(lignes).map((l) => ({ id: l.id, titre: l.title, ...(l.description ? { description: l.description } : {}) })),
-      },
-    }),
+    sendList: (waId, texte, libelle, lignes) => envoyer(waId, contenuDeQuestion(texte, libelle, lignes)),
     sendFlowMessage: async () => { throw new Error(REFUS_FORMULAIRE); }, // jamais appelée : `sendFlow` refuse avant (ci-dessous)
     signalerSaisie: async () => {}, // l'indicateur de WhatsApp porte sur un message reçu par Meta
   };

@@ -6,6 +6,8 @@ import { fmtNum } from '@/lib/format';
 import { DEBIT_MAX, DEBIT_MIN, type EtageAssistant } from '@/lib/campagne-chaine';
 import { audienceEnFiltres, auFilDeLEau, libelleAudience } from '@/lib/audience';
 import { nbRetenus } from '@/lib/selection-contacts';
+import { horsVisiteurs } from '@/lib/partage/contact-filters';
+import { useVisiteursDuSite } from '@/lib/use-champs-filtrables';
 import {
   LIBELLE_CANAL, champEmailEffectif, repartitionPrevue,
   type MesuresAudience,
@@ -463,7 +465,9 @@ function useMesuresAudience(
   const [sansAdresse, setSansAdresse] = useState<number | null>(null);
 
   const selection = etat.audience.selection;
-  const filtres = etat.audience.filtres;
+  // Sans les visiteurs du chat du site, comme la liste de l'étape Audience : aucune campagne ne leur écrit.
+  const visiteursDuSite = useVisiteursDuSite(tenantId);
+  const filtres = useMemo(() => (visiteursDuSite ? horsVisiteurs(etat.audience.filtres) : etat.audience.filtres), [visiteursDuSite, etat.audience.filtres]);
   const tries = useMemo(() => [...chaine].sort((a, b) => a.rang - b.rang), [chaine]);
   // ⚠️ LA JOIGNABILITÉ MÉMORISÉE EST CELLE DE WHATSAPP, ET D'ELLE SEULE (migration 0133). Un premier
   // étage RCS n'a donc rien à compter : l'appliquer quand même ferait basculer un chiffre mesuré sur un

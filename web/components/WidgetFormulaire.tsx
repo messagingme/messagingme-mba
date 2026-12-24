@@ -1,16 +1,17 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '@/lib/i18n';
 import { inputCls, cardCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { Field } from '@/components/Field';
 import { WidgetApercu } from '@/components/WidgetApercu';
-import type { WorkflowSummary } from '@/lib/api';
-import type { SaisieWidget, Widget } from '@/lib/widgets';
+import { WidgetChat } from '@/components/WidgetChat';
+import { getWorkflow, type WorkflowSummary } from '@/lib/api';
+import { reglageSaisi, type SaisieWidget, type Widget } from '@/lib/widgets';
 import {
-  APPARENCE_STANDARD, COULEUR_PAR_DEFAUT, MAX_LIBELLE_WIDGET, MAX_NOM_WIDGET, MAX_PHRASE_WIDGET, POSITIONS_WIDGET,
-  type PositionWidget,
+  APPARENCE_STANDARD, COULEUR_PAR_DEFAUT, lireReglageDuChat, MAX_LIBELLE_WIDGET, MAX_NOM_WIDGET, MAX_PHRASE_WIDGET, POSITIONS_WIDGET,
+  type OuvertureWidget, type PositionWidget, type ReglageDuChat,
 } from '@/lib/partage/widgets';
 import { NON_ENREGISTRE } from '@/lib/api-csm';
 
@@ -39,6 +40,8 @@ interface Brouillon {
   avatarUrl: string;
   actif: boolean;
   maxParHeure: string;
+  ouvre: OuvertureWidget;
+  chat: ReglageDuChat;
 }
 
 /**
@@ -59,14 +62,20 @@ function brouillonDe(w: Widget | null, personnalisable: boolean): Brouillon {
     avatarUrl: a ? '' : (w?.avatarUrl ?? ''),
     actif: w?.actif ?? true,
     maxParHeure: w?.maxParHeure === null || w?.maxParHeure === undefined ? '' : String(w.maxParHeure),
+    ouvre: w?.chat?.ouvre ?? 'whatsapp',
+    chat: w?.chat?.reglage ?? lireReglageDuChat(null),
   };
 }
 
-function saisieDe(b: Brouillon): SaisieWidget {
+/** `chat` : l'espace peut ouvrir le chat sur son site ; sinon rien n'en part, le serveur le refuserait par son nom. */
+function saisieDe(b: Brouillon, chat: boolean, phraseSansWhatsapp: string): SaisieWidget {
   const plafond = b.maxParHeure.trim();
   return {
+    ...(chat ? { ouvre: b.ouvre, chat: reglageSaisi(b.chat) } : {}),
     nom: b.nom.trim(),
-    phrase: b.phrase.trim(),
+    // Le message pré-rempli désigne le widget jusque dans le chat. Sans WhatsApp personne ne le lit, et l'écran ne le demande pas :
+    // il en part un quand même, que rien d'autre ne contient.
+    phrase: b.phrase.trim() || phraseSansWhatsapp,
     devenir: b.devenir === 'espace' ? null : b.devenir,
     workflowId: b.devenir === 'scenario' && b.workflowId !== '' ? b.workflowId : null,
     couleur: b.couleur,
@@ -81,9 +90,12 @@ function saisieDe(b: Brouillon): SaisieWidget {
   };
 }
 
-export function WidgetFormulaire({ initial, scenarios, personnalisable, agence = null, enCours, onAnnuler, onEnregistrer }: {
+export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, agence = null, enCours, onAnnuler, onEnregistrer }: {
+  tenantId: string;
   /** null = un widget neuf. */
   initial: Widget | null;
+  /** Cet espace peut-il ouvrir le chat sur son site ? Le serveur le dit (`listerWidgets`) ; sinon l'écran n'en montre rien. */
+  chat?: boolean;
   /** L'offre ouvre-t-elle `widget_personnalise` (Business, Entreprise) ? Sinon l'apparence est grisée, standard. */
   personnalisable: boolean;
   /** L'agence qui tient la formule de l'espace (0367) : ni offre nommée ni lien vers les offres. */
@@ -107,13 +119,35 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
   // Un widget devenu inerte : son scénario a été supprimé. Le formulaire le dit à côté du choix, sans l'imposer :
   // laissé tel quel, le devenir ne part pas dans la modification (`ecartsDeSaisie`), et le reste s'enregistre.
   const scenarioSupprime = initial?.scenarioSupprime === true && b.devenir === 'scenario' && b.workflowId === '';
-  const pret = b.nom.trim() !== '' && b.phrase.trim() !== ''
+  const site = chat && b.ouvre === 'site';
+  // Le chat sans WhatsApp : rien n'y mène à WhatsApp, donc aucun message pré-rempli à écrire.
+  const sansWhatsapp = site && !b.chat.whatsapp;
+  const pret = b.nom.trim() !== '' && (sansWhatsapp || b.phrase.trim() !== '')
     && (b.devenir !== 'scenario' || b.workflowId !== '' || scenarioSupprime);
+
+  // Le scénario choisi contient-il un formulaire, que le chat n'affiche pas encore ? La liste ne porte pas les blocs.
+  const [formulaire, setFormulaire] = useState(false);
+  const scenario = site && b.devenir === 'scenario' ? b.workflowId : '';
+  useEffect(() => {
+    let vivant = true;
+    setFormulaire(false);
+    if (scenario !== '') {
+      getWorkflow(tenantId, scenario).then(
+        ({ workflow }) => { if (vivant) setFormulaire((workflow?.graph?.nodes ?? []).some((n) => n.type === 'flow')); },
+        () => { /* l'avertissement manque, rien d'autre : l'enregistrement est jugé par le serveur */ },
+      );
+    }
+    return () => { vivant = false; };
+  }, [tenantId, scenario]);
+
+  function envoyer(): void {
+    if (pret) void onEnregistrer(saisieDe(b, chat, t('Chat du site, réf. ', 'Website chat, ref. ') + crypto.randomUUID().slice(0, 8)));
+  }
 
   return (
     <form
       className={`${cardCls} grid gap-6 lg:grid-cols-2`}
-      onSubmit={(e) => { e.preventDefault(); if (pret) void onEnregistrer(saisieDe(b)); }}
+      onSubmit={(e) => { e.preventDefault(); envoyer(); }}
       data-testid="widget-formulaire"
       {...(modifie ? { [NON_ENREGISTRE]: 'oui' } : {})}
     >
@@ -134,6 +168,25 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
         </Field>
         <p className="mt-1 text-xs text-ink-500">{t('Pour vous y retrouver : le visiteur ne le voit pas.', 'For you to find your way: visitors do not see it.')}</p>
 
+        {chat && (
+          <fieldset className="mt-4">
+            <legend className="mb-1 block text-sm font-medium text-ink-900">{t('Quand on clique sur la bulle', 'When someone clicks the bubble')}</legend>
+            <div className="space-y-1.5 text-sm text-ink-900">
+              <label className="flex items-center gap-2">
+                <input type="radio" name="ouvre" checked={!site} onChange={() => maj({ ouvre: 'whatsapp' })} data-testid="widget-ouvre-whatsapp" />
+                {t('Ouvrir WhatsApp', 'Open WhatsApp')}
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name="ouvre" checked={site} onChange={() => maj({ ouvre: 'site' })} data-testid="widget-ouvre-site" />
+                {t('Discuter sur le site', 'Chat on the website')}
+              </label>
+            </div>
+          </fieldset>
+        )}
+        {site && <WidgetChat reglage={b.chat} onChange={(r) => maj({ chat: r })} />}
+
+        {!sansWhatsapp && (
+        <>
         <Field label={t('Message pré-rempli', 'Pre-filled message')}>
           <textarea
             value={b.phrase}
@@ -152,6 +205,8 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
           )}
           {' '}<span className="tabular-nums">{b.phrase.trim().length}/{MAX_PHRASE_WIDGET}</span>
         </p>
+        </>
+        )}
 
         <fieldset className="mt-4">
           <legend className="mb-1 block text-sm font-medium text-ink-900">{t('Qui répond', 'Who answers')}</legend>
@@ -182,6 +237,11 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
                 {scenarioSupprime && (
                   <p className="mt-1 text-xs text-danger-700" data-testid="widget-scenario-supprime">
                     {t('Scénario supprimé : ce widget ne démarre plus rien. Choisissez-en un autre.', 'Scenario deleted: this widget no longer starts anything. Choose another one.')}
+                  </p>
+                )}
+                {formulaire && (
+                  <p className="mt-1 text-xs text-alerte-800" data-testid="widget-chat-formulaire">
+                    {t('Ce scénario contient un formulaire : le chat ne l’affiche pas, votre équipe prend alors la conversation.', 'This scenario contains a form: the chat does not show it, and your team then takes over the conversation.')}
                   </p>
                 )}
               </div>
@@ -262,10 +322,15 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
           />
         </Field>
         <p className="mt-1 text-xs text-ink-500">
-          {t(
-            'La phrase est publique : n’importe qui peut l’envoyer en rafale. Ce plafond borne les scénarios démarrés par ce widget.',
-            'The message is public: anyone can send it repeatedly. This limit caps the scenarios started by this widget.',
-          )}
+          {site
+            ? t(
+              'Votre site est public : n’importe qui peut y écrire en rafale. Ce plafond borne les scénarios démarrés par ce widget.',
+              'Your website is public: anyone can write there repeatedly. This limit caps the scenarios started by this widget.',
+            )
+            : t(
+              'La phrase est publique : n’importe qui peut l’envoyer en rafale. Ce plafond borne les scénarios démarrés par ce widget.',
+              'The message is public: anyone can send it repeatedly. This limit caps the scenarios started by this widget.',
+            )}
         </p>
 
         <label className="mt-4 flex items-center gap-2 text-sm text-ink-900">
@@ -289,12 +354,18 @@ export function WidgetFormulaire({ initial, scenarios, personnalisable, agence =
           libelle={b.libelle.trim() === '' ? null : b.libelle.trim()}
           avatarUrl={b.avatarUrl.trim().startsWith('https://') ? b.avatarUrl.trim() : null}
           badge={initial?.badge ?? true}
+          chat={site ? reglageSaisi(b.chat) : null}
         />
         <p className="mt-2 text-xs text-ink-500">
-          {t(
-            'Sur un téléphone, la bulle ouvre WhatsApp avec le message déjà écrit. Sur un ordinateur, elle montre un QR code à scanner.',
-            'On a phone, the bubble opens WhatsApp with the message already typed. On a computer, it shows a QR code to scan.',
-          )}
+          {site
+            ? t(
+              'La bulle ouvre le chat sur votre site, au téléphone comme à l’ordinateur. La conversation arrive dans votre Inbox.',
+              'The bubble opens the chat on your website, on phones and computers alike. The conversation lands in your Inbox.',
+            )
+            : t(
+              'Sur un téléphone, la bulle ouvre WhatsApp avec le message déjà écrit. Sur un ordinateur, elle montre un QR code à scanner.',
+              'On a phone, the bubble opens WhatsApp with the message already typed. On a computer, it shows a QR code to scan.',
+            )}
         </p>
       </div>
     </form>

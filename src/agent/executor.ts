@@ -4,8 +4,7 @@ import type { JournalAppels, OrigineOutil, OutilDefini, StatutAppel, ToolCatalog
 import type { ParamOutil } from './llm/tool-schema';
 import { lireCibleOutilAgent, paramsEffectifs } from './outils-maison';
 import { lanceUnScenario } from './enchainement';
-import { cloueAuNumero, completerArguments } from './completer-arguments';
-import { REFUS_VISITEUR_SANS_NUMERO } from './variables';
+import { completerArguments, refusPourUnVisiteur } from './completer-arguments';
 import { estAdresseDeVisiteur } from '../crm/identity';
 import { tenter } from '../lib/tenter';
 import { messageDe, texteDe } from '../lib/erreur';
@@ -308,9 +307,9 @@ export async function executeTool(
 
   // 4. Compléter. 🔴 C'est ici que le modèle perd la main sur la cible : l'injection écrit en dernier, après
   // les arguments du modèle (`completerArguments`, partagé avec le relais de l'agent de Meta).
-  // 🔴 Un visiteur du site n'a pas de numéro à y mettre : l'outil ne part pas (`REFUS_VISITEUR_SANS_NUMERO`).
-  if (estAdresseDeVisiteur(ctx.waId) && cloueAuNumero(params)) return refuser(outil, 'refuse', REFUS_VISITEUR_SANS_NUMERO);
   const args = completerArguments(params, argsModele, ctx);
+  const refusSite = estAdresseDeVisiteur(ctx.waId) ? refusPourUnVisiteur(params, args) : null;
+  if (refusSite !== null) return refuser(outil, 'refuse', refusSite);
 
   // 5. Journaliser avant l'appel, jamais après (raison sur `JournalAppels.ouvrir`).
   const journalId = await ouvrirJournal(outil, rediger(argsModele));

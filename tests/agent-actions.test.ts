@@ -188,6 +188,14 @@ describe('le déclenchement : une fois par jour, et rien de perdu', () => {
     expect(journal).toContain('annuler:res-1');
   });
 
+  it('le webhook dit par quel canal parle le contact : WhatsApp, ou le chat du site', async () => {
+    const canaux: unknown[] = [];
+    const { d } = deps();
+    const noter: DepsDeclencherAction = { ...d, distribuer: async (_t, e) => { canaux.push(e.data.channel); return 1; } };
+    for (const waId of [INPUT.waId, `site_${'a'.repeat(32)}`]) await declencherAction(noter, { ...INPUT, waId });
+    expect(canaux).toEqual(['whatsapp', 'site']);
+  });
+
   it('sans conversation pour ce contact : rien n’est réservé', async () => {
     const { d, journal } = deps({ conversation: null });
     expect(await declencherAction(d, INPUT)).toBe('aucune_conversation');

@@ -1,13 +1,14 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { journaliser } from '../lib/journal';
-import { lienDuWidget, ROUTE_SCRIPT } from '../widgets/adresses';
+import { ROUTE_SCRIPT } from '../widgets/adresses';
 import { ClesResolues, avertissementBorne, type RateLimiter } from '../auth/rate-limit';
 import type { WidgetRow } from '../widgets/store.pg';
-import type { PhoneNumberRecord } from '../account/types';
-import { construireScript, SCRIPT_INERTE, type ConfigScript } from '../widgets/script';
+import { presenterWidget, type DepsPresentation, type PresentationDuWidget } from '../widgets/presentation';
+import { construireScript, SCRIPT_INERTE } from '../widgets/script';
+import { construireBulleDuChat } from '../chat-site/bulle';
 import { cacheCourt } from '../lib/cache-court';
-import { APPARENCE_STANDARD } from '../../web/lib/partage/widgets';
+import { lireReglageDuChat } from '../../web/lib/partage/widgets';
 
 /**
  * Le script de la bulle WhatsApp : `GET /widget/<code>.js`, la balise que le client colle sur son site (lot 2 de
@@ -21,25 +22,19 @@ import { APPARENCE_STANDARD } from '../../web/lib/partage/widgets';
  *  4. Rien de secret dans le script : il est construit champ par champ (`construireScript`), jamais depuis la ligne.
  */
 
-export interface WidgetPublicRouteDeps {
+export interface WidgetPublicRouteDeps extends DepsPresentation {
   /** Le widget d'un code, `null` s'il n'existe pas. Sans espace : c'est lui qui le rend (`PgWidgetStore.parCode`). */
   widgets: { parCode(code: string): Promise<WidgetRow | null> };
-  /** Le numéro principal de l'espace (`PgPhoneStatusStore.getPhoneNumber`), `null` s'il n'en a aucun. */
-  numero(tenantId: string): Promise<PhoneNumberRecord | null>;
-  /** Le QR code d'un lien, en SVG (`src/widgets/qr.ts`). */
-  qrSvg(lien: string): Promise<string>;
+  /**
+   * Le chat du site : ce que la bulle ouvre à la place de WhatsApp, ou `null` (le widget ouvre WhatsApp, ou son espace n'a pas le
+   * chat). L'adresse du panneau, et la clé sous laquelle la bulle range le jeton de son visiteur.
+   */
+  chat?(widget: WidgetRow): Promise<{ page: string; cle: string } | null>;
   /**
    * Le budget commun des codes jamais vus, pris avant la base (`CODES_INCONNUS_PAR_MINUTE`). Requis : il se
    * désactive par la configuration (0), pas en oubliant une dépendance.
    */
   budgetInconnus: RateLimiter;
-  /**
-   * Ce que l'offre de l'espace impose au rendu. Le badge (lot 6, `droits.limites.badge`) : « Propulsé par Messaging Me »
-   * n'est affiché que si le widget le porte ET que l'offre l'impose (la Base). L'apparence (spec Business, la fonction
-   * `widget_personnalise`) : sans elle, la bulle prend l'apparence standard, le réglage enregistré restant en base.
-   * Requise : les fixtures disent leur hypothèse.
-   */
-  presentationDeLOffre(tenantId: string): Promise<{ badge: boolean; apparencePersonnalisee: boolean }>;
 }
 
 /**
@@ -74,19 +69,6 @@ function repondre(reply: FastifyReply, script: string, cache: string): FastifyRe
 }
 
 export function registerWidgetPublic(app: FastifyInstance, deps: WidgetPublicRouteDeps): void {
-  /**
-   * Une dépendance qui lève garde le badge et l'apparence standard : les afficher à tort coûte moins que les retirer à tort.
-   * ⚠️ Une panne de la LECTURE de l'offre n'arrive plus jusqu'ici : le cache la rend ouverte (`OffresEnCache`), donc sans
-   * badge et avec l'apparence de la ligne le temps de la panne.
-   */
-  const presentationDeLOffre = async (tenantId: string): Promise<{ badge: boolean; apparencePersonnalisee: boolean }> => {
-    try {
-      return await deps.presentationDeLOffre(tenantId);
-    } catch (err) {
-      journaliser('error', 'widget_offre_illisible', { err, tenantId });
-      return { badge: true, apparencePersonnalisee: false };
-    }
-  };
   // Les codes déjà résolus par ce process échappent au budget des codes jamais vus (`ClesResolues`), comme
   // `/w/:code`. Un widget ÉTEINT y entre aussi : son code existe, et la balise d'un widget éteint reste posée sur un
   // site qui peut être très fréquenté ; chacune de ses vues aurait sinon entamé le budget de tous les autres.
@@ -121,45 +103,23 @@ export function registerWidgetPublic(app: FastifyInstance, deps: WidgetPublicRou
     // Éteint : le client garde sa balise, la bulle disparaît, et la réponse est la même que pour un code inconnu.
     if (!widget.actif) return SCRIPT_INERTE;
 
-    let numero: PhoneNumberRecord | null;
+    let p: PresentationDuWidget;
     try {
-      numero = await deps.numero(widget.tenantId);
-    } catch (err) {
-      journaliser('error', 'widget_numero_illisible', { err, code, tenantId: widget.tenantId });
-      throw new RenduPassager();
+      p = await presenterWidget(deps, widget);
+    } catch {
+      throw new RenduPassager(); // le numéro ne se lit pas, déjà journalisé
     }
-
-    // 🔴 GRISÉE SEULEMENT SANS NUMÉRO OU SUR UN NUMÉRO DÉLIÉ, JAMAIS SUR `health_status` À `BLOCKED` : la règle et
-    // sa mesure sont dans `lienDuWidget`, que la console lit aussi pour annoncer une bulle grisée.
-    const lien = lienDuWidget(numero, widget.phrase);
-
-    const presentation = await presentationDeLOffre(widget.tenantId);
-    // Hors `widget_personnalise`, l'apparence standard (spec Business) ; la ligne garde son réglage.
-    const apparence = presentation.apparencePersonnalisee ? widget : APPARENCE_STANDARD;
-    let config: ConfigScript;
-    if (lien === null) {
-      config = { etat: 'grise', position: apparence.position };
-    } else {
-      let svgQr: string | null = null;
-      try {
-        svgQr = await deps.qrSvg(lien);
-      } catch (err) {
-        // Le panneau garde le lien : une bulle sans QR vaut mieux qu'une bulle absente.
-        journaliser('error', 'widget_qr_echoue', { err, code, tenantId: widget.tenantId });
-      }
-      // Champ par champ, sans spread : voir l'en-tête de `src/widgets/script.ts`.
-      config = {
-        etat: 'servi',
-        lien,
-        svgQr,
-        couleur: apparence.couleur,
-        position: apparence.position,
-        libelle: apparence.libelle,
-        avatarUrl: apparence.avatarUrl,
-        badge: widget.badge && presentation.badge,
-      };
+    const chat = await deps.chat?.(widget) ?? null;
+    // Champ par champ, sans spread : voir l'en-tête de `src/widgets/script.ts`.
+    const bulle = { couleur: p.couleur, position: p.position, libelle: p.libelle, avatarUrl: p.avatarUrl, badge: p.badge };
+    if (chat !== null) {
+      // Le chat ne passe pas par Meta : il marche sans numéro. WhatsApp n'y est que le secours d'un cadre que le site bloque.
+      const secours = lireReglageDuChat(widget.chat).whatsapp;
+      return construireBulleDuChat({ page: chat.page, cle: chat.cle, lien: secours ? p.lien : null, svgQr: secours ? p.svgQr : null, ...bulle });
     }
-    return construireScript(config);
+    return construireScript(p.lien === null
+      ? { etat: 'grise', position: p.position }
+      : { etat: 'servi', lien: p.lien, svgQr: p.svgQr, ...bulle });
   }
 
   // Le chemin vit à côté de `adresseDuScript`, qui fabrique l'adresse que la console et le MCP distribuent.

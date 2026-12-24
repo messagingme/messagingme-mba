@@ -41,6 +41,8 @@ function widgetComplet(autre: Partial<WidgetRow> = {}): WidgetRow {
     badge: true,
     actif: true,
     maxParHeure: 987654,
+    ouvre: 'whatsapp',
+    chat: null,
     createdAt: '2026-10-01T10:11:12.000Z',
     updatedAt: '2026-10-01T13:14:15.000Z',
     ...autre,

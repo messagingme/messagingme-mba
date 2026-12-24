@@ -51,7 +51,7 @@ function widget(sur: Partial<WidgetRow> = {}): WidgetRow {
     id: 'w1', tenantId: T, code: CODE, nom: 'Site vitrine', phrase: PHRASE,
     devenir: null, agentId: null, workflowId: null,
     couleur: '#25d366', position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true,
-    maxParHeure: null, createdAt: '2026-10-02T08:00:00.000Z', updatedAt: '2026-10-02T08:00:00.000Z',
+    maxParHeure: null, ouvre: 'whatsapp', chat: null, createdAt: '2026-10-02T08:00:00.000Z', updatedAt: '2026-10-02T08:00:00.000Z',
     ...sur,
   };
 }
@@ -683,7 +683,7 @@ describe('l’assemblage de production (`arriveeParWidget`), sur un faux pool', 
     const brut = {
       id: 'w1', tenant_id: T, code: CODE, nom: 'Site vitrine', phrase: PHRASE, devenir: 'scenario', agent_id: null,
       workflow_id: 'wf1', couleur: '#25d366', position: 'bas_droite', libelle: null, avatar_url: null, badge: true,
-      actif: true, max_par_heure: null, created_at: new Date(), updated_at: new Date(),
+      actif: true, max_par_heure: null, ouvre: 'whatsapp', chat: null, created_at: new Date(), updated_at: new Date(),
     };
     const pool = {
       query: async (sql: string, params: unknown[] = []) => {

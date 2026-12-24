@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ContactFilterPanel } from '@/components/ContactFilterPanel';
 import { contactIdentity, queryContacts, countContacts, type Contact, type ContactFilters, type UserFieldDef } from '@/lib/api';
 import { filtersActive } from '@/lib/contact-filters';
+import { horsVisiteurs } from '@/lib/partage/contact-filters';
+import { useVisiteursDuSite } from '@/lib/use-champs-filtrables';
 import { useT } from '@/lib/i18n';
 import { basculerContact, basculerLignesAffichees, estRetenu, nbRetenus, selectionTout, selectionVide, type SelectionContacts } from '@/lib/selection-contacts';
 import { Bouton } from '@/components/Bouton';
@@ -89,6 +91,12 @@ export function useContactsFiltres(opts: {
   onReduite?: (n: number | null) => void;
 }): PageDeContacts {
   const { tenantId, filtres, actif } = opts;
+  /**
+   * Un espace où le chat du site est ouvert compte aussi ses visiteurs, à qui aucune campagne n'écrit : la liste et le total se
+   * demandent sans eux. ⚠️ Hors de l'ENSEMBLE plus bas : cette réponse arrive après les filtres, et un ensemble neuf jetterait
+   * la sélection d'un brouillon repris.
+   */
+  const visiteursDuSite = useVisiteursDuSite(tenantId);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   /**
@@ -138,9 +146,10 @@ export function useContactsFiltres(opts: {
       const seq = ++seqRef.current;
       void (async () => {
         try {
+          const vises = visiteursDuSite ? horsVisiteurs(filtres) : filtres;
           const [q, c] = await Promise.all([
-            queryContacts(tenantId, filtres, { limit: taille, offset: page * taille }),
-            countContacts(tenantId, filtres),
+            queryContacts(tenantId, vises, { limit: taille, offset: page * taille }),
+            countContacts(tenantId, vises),
           ]);
           if (seq !== seqRef.current || !vivantRef.current) return; // réponse périmée ou écran quitté
           // Normalisé AVANT d'entrer dans l'état. Une réponse 200 sans le champ `contacts` (version d'API
@@ -200,7 +209,7 @@ export function useContactsFiltres(opts: {
     }, delai);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantId, filtres, actif, page, taille]);
+  }, [tenantId, filtres, actif, page, taille, visiteursDuSite]);
 
   /**
    * CHANGER DE TAILLE REPART DE LA PREMIÈRE PAGE, comme dans le mini-CRM : passer de 100 à 20 sur la page 4
@@ -264,6 +273,7 @@ export function ListeDestinataires({
           onClear={() => onFiltres({})}
           lignes={contacts}
           voletShopifyOuvert={voletShopifyOuvert}
+          sansVisiteurs
         />
       </div>
 

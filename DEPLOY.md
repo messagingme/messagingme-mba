@@ -29,6 +29,18 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   `platform.openai.com/plugins` (MCPs, Connect), posé par Julien sur le conteneur `mba-api` SEULEMENT, en clair (il est
   public : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut). Vide, la route n'existe pas (404).
   Le dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
+- **Le chat du site** (`src/chat-site/`, lot 2) : trois réglages, posés par Julien sur le conteneur `mba-api` SEULEMENT (l'API seule
+  les lit), dans cet ordre :
+  1. chez Cloudflare, l'adresse de l'API (`api.messagingme.app`) ajoutée aux noms d'hôte du widget Turnstile qui sert déjà
+     l'inscription ;
+  2. `TURNSTILE_SITE_KEY`, la clé PUBLIQUE de ce widget (la même que `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dans Vercel). 🔴 Posée avant
+     le premier geste, le défi échoue chez chaque visiteur : personne n'écrit. Absente alors qu'un espace est ouvert, le démarrage
+     écrit `chat_site_sans_defi` et seuls les plafonds tiennent ;
+  3. `CHAT_SITE_ESPACES`, les identifiants des espaces ouverts, séparés par des virgules. Vide : fermé à tous. Un identifiant illisible
+     empêche l'API de démarrer.
+  **Refermer** : retirer l'espace de la liste. Sa bulle repasse sur WhatsApp en deux minutes, ses panneaux ouverts disent « indisponible »,
+  ses conversations restent dans l'Inbox. **Revenir à une image d'avant** : la même chose pour les bulles ; les messages déjà en file
+  attendent (`chat-site-entrant`), le worker d'avant ne les lit pas.
 - **Les conversions de nos publicités** (pixel, lot 2, `src/pub/`), allumées : `META_PIXEL_ID` (public,
   `430064039366684`) et `META_CAPI_TOKEN` vivent dans `/opt/messagingme/.env.prod` SEULEMENT (seuls les workers
   envoient ; l'API réserve sans elles). Un seul des deux : éteint, sans refus au démarrage. 🔴 `META_CAPI_TOKEN` est une

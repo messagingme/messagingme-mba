@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { BORNES_ACTION, type ChampAction } from './outils-maison';
 import { TYPE_ACTION_AGENT, donneesActionAgent, idEvenement, type ContactPublic, type TypeAbonnable } from '../evenements/types';
 import { jourDans } from '../repondeur/alerte-credit';
+import { canalDuFil } from '../crm/identity';
 
 /**
  * LES ACTIONS DE L'AGENT IA (plan `docs/superpowers/plans/2026-10-13-actions-agent.md`, décisions de Julien du
@@ -142,6 +143,7 @@ export async function declencherAction(
       le: maintenant.toISOString(),
       data: donneesActionAgent({
         contact, conversationId, agentId: input.agentId, actionId: input.actionId, nom: input.nom, champs: input.champs,
+        canal: canalDuFil(waId),
       }),
       contactId: contact?.id ?? null,
     });

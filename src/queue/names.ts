@@ -7,7 +7,7 @@
  * Les files travaillées par le worker. `analyze-conversation` et `push-analysis` ne sont enregistrées que si la
  * fonction est activée, mais la file existe côté /ops même désactivée : on les liste inconditionnellement.
  */
-export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments', 'signaux-klaviyo', 'google-sheets', 'woocommerce-branchement', 'woocommerce-reprise'] as const;
+export const BASE_QUEUES = ['webhook', 'webhook-status', 'campaign-run', 'analyze-conversation', 'push-analysis', 'hubspot-catchup', 'push-handoff', 'automation-event', 'agent-turn', 'optout-poussee', 'hubspot-stop', 'signaux-batch', 'evenements-distribution', 'evenements-envoi', 'emails-produit', 'application-entrant', 'shopify-oubli-modele', 'application-premier-message', 'shopify-preuve-utm', 'conversions-meta', 'agent-evenement-issue', 'shopify-sans-whatsapp', 'shopify-reprise', 'shopify-collections', 'shopify-etiquettes', 'mba-retrait-stop', 'audience-push', 'klaviyo-segments', 'signaux-klaviyo', 'google-sheets', 'woocommerce-branchement', 'woocommerce-reprise', 'chat-site-entrant'] as const;
 
 /**
  * Le nom de la DLQ d'une file, défini une seule fois : `PgBossQueue.ensure()` l'importe pour la créer, donc le nom
@@ -36,6 +36,7 @@ export const ALL_QUEUES: string[] = BASE_QUEUES.flatMap((q) => [q, dlqName(q)]);
  *   cochés (décochés par défaut), et partent en priorité basse.
  * - `emails-produit` (lot 7) : une alerte ou un e-mail à un admin ; quelques secondes ne se ressentent pas -> 10 s.
  * - `application-entrant` (filière application, plan 2026-10-22) : un message reçu, le même chemin que `webhook` -> 2 s.
+ * - `chat-site-entrant` (chat du site, lot 2) : un message écrit par un visiteur qui regarde le panneau -> 2 s.
  * - `push-handoff` (reprise humaine dans HubSpot, 2026-10-23) : la tâche d'un client qui attend un humain doit arriver
  *   dans HubSpot en moins d'une minute, mais pas à la seconde ; le volume est celui des escalades -> 10 s.
  */
@@ -57,6 +58,7 @@ export const QUEUE_POLLING_SECONDS: Record<(typeof BASE_QUEUES)[number], number>
   'evenements-envoi': 5,
   'emails-produit': 10,
   'application-entrant': 2,
+  'chat-site-entrant': 2,
   // Le ménage des modèles Shopify remplacés (2026-10-23) : un travail différé d'un quart d'heure, personne n'attend.
   'shopify-oubli-modele': 60,
   'shopify-preuve-utm': 60,
@@ -125,6 +127,7 @@ export const FILES_NOTIFIEES: Record<(typeof BASE_QUEUES)[number], boolean> = {
   'evenements-envoi': true, // idem, et un réessai différé n'est pris qu'à son heure (`startAfter`)
   'emails-produit': false, // un e-mail à un admin : personne ne regarde l'horloge à la seconde (lot 7)
   'application-entrant': true, // un message reçu par la filière application : un contact attend sa réponse (plan 2026-10-22)
+  'chat-site-entrant': true, // un message écrit sur le site : le visiteur regarde le panneau (chat du site, lot 2)
   'shopify-oubli-modele': false, // le ménage des modèles remplacés, différé d'un quart d'heure : personne n'attend (2026-10-23)
   'shopify-preuve-utm': false, // la preuve par UTM d'une vente, relue 30 minutes après la commande : personne n'attend (2026-10-28)
   'application-premier-message': false, // un premier message part à son créneau (`startAfter`), qu'aucun réveil n'avance (2026-10-23)
@@ -320,6 +323,7 @@ export const DELAI_REJEU_VIDAGE_SECONDES = 10;
 export const REJEU_DANS_LE_GROUPE_MS: Partial<Record<(typeof BASE_QUEUES)[number], readonly number[]>> = {
   webhook: [1_000, 3_000],
   'application-entrant': [1_000, 3_000],
+  'chat-site-entrant': [1_000, 3_000],
 };
 
 /** Les attentes du rejeu dans le groupe d'une file ; aucune (liste vide) pour une file hors de `REJEU_DANS_LE_GROUPE_MS`. */

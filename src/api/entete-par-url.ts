@@ -126,21 +126,26 @@ export async function telechargerOctets(
  * « lourde » de l'usage (`estLourde`), qui vaut 1 par copie et qu'un téléchargement de 20 s prendrait aux envois.
  */
 export const PLACES_TELECHARGEMENT = 3;
-let enCours = 0;
 
-/** Les places de la copie : `prendre` rend la fonction qui la rend, ou `null` quand toutes sont prises. */
-export const placesDeTelechargement = {
-  prendre(): (() => void) | null {
-    if (enCours >= PLACES_TELECHARGEMENT) return null;
-    enCours += 1;
-    let rendue = false;
-    return () => {
-      if (rendue) return;
-      rendue = true;
-      enCours -= 1;
-    };
-  },
-};
+/** `max` places : `prendre` rend la fonction qui la rend, ou `null` quand toutes sont prises. */
+export function creerPlaces(max: number): { prendre(): (() => void) | null } {
+  let enCours = 0;
+  return {
+    prendre() {
+      if (enCours >= max) return null;
+      enCours += 1;
+      let rendue = false;
+      return () => {
+        if (rendue) return;
+        rendue = true;
+        enCours -= 1;
+      };
+    },
+  };
+}
+
+/** Les places de la copie. */
+export const placesDeTelechargement = creerPlaces(PLACES_TELECHARGEMENT);
 
 /**
  * 🔴 Le téléchargement de production : `fetchPublic` et `resolutionPublique`, câblés ICI et non par l'appelant, qui ne

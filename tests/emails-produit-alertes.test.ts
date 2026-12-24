@@ -801,8 +801,33 @@ describe('la conversation passée à l’équipe', () => {
     }
   });
 
+  it('🔴 un visiteur du site : sa version, sans fenêtre de 24 heures ni numéro, et sans lien vers une Inbox que l’offre n’ouvre pas', async () => {
+    const V = 'site_4f1c0633000001abcdef0123456789ab';
+    const avec = prevenir(contexte({ waId: V, nom: null }));
+    await avec.p('t1', V);
+    expect(avec.e.emissions).toEqual([{
+      cle: 'transfert_equipe_site', tenantId: 't1', a: 'admins', occasion: 'attente:conv-1:2026-10-14T09:58:00.000Z',
+      valeurs: { contact: '4f1c', lien_conversation: 'https://c/inbox?c=conv-1&e=t1' },
+    }]);
+    const sans = prevenir(contexte({ waId: V, nom: 'Léa' }), 0, false);
+    await sans.p('t1', V);
+    expect(sans.e.emissions.map((x) => [x.cle, x.valeurs])).toEqual([['transfert_equipe_site', { contact: 'Léa', lien_conversation: '' }]]);
+    const m = modeleDe('transfert_equipe_site')!;
+    expect(m.categorie).toBe('transfert');
+    for (const l of ['fr', 'en'] as const) {
+      const { html, text } = rendre(m, m.textes[l], { contact: 'Léa', lien_conversation: '', espace: 'A', _fuseau: 'Europe/Paris' }, l);
+      expect(html, l).not.toContain(m.textes[l].bouton!.libelle);
+      expect(text, l).toMatch(/Claude/);
+      expect(text, l).not.toMatch(/WhatsApp Business|modèle|template/);
+    }
+    // Le plafond du jour vaut aussi pour lui.
+    const plein = prevenir(contexte({ waId: V }), PLAFOND_TRANSFERTS_JOUR);
+    await plein.p('t1', V);
+    expect(plein.e.emissions).toEqual([]);
+  });
+
   it('les deux e-mails de transfert bornent la règle des 24 heures : un numéro relié par l’application WhatsApp Business n’en a pas (lot 3)', () => {
-    for (const cle of CLES_TRANSFERT) {
+    for (const cle of ['transfert_equipe', 'transfert_equipe_free'] as const) {
       const m = modeleDe(cle)!;
       expect(m.textes.fr.corps, cle).toMatch(/l’application WhatsApp Business n’a pas cette limite/);
       expect(m.textes.en.corps, cle).toMatch(/WhatsApp Business app has no such limit/);
@@ -816,14 +841,14 @@ describe('la conversation passée à l’équipe', () => {
     expect(e.emissions.map((x) => x.cle)).toEqual(['transfert_equipe']);
   });
 
-  it('🔴 le plafond du jour vaut pour les deux versions : la Free n’y échappe pas', async () => {
-    expect(CLES_TRANSFERT).toEqual(['transfert_equipe', 'transfert_equipe_free']);
+  it('🔴 le plafond du jour vaut pour toutes les versions : la Free n’y échappe pas', async () => {
+    expect(CLES_TRANSFERT).toEqual(['transfert_equipe', 'transfert_equipe_free', 'transfert_equipe_site']);
     const au = prevenir(contexte(), PLAFOND_TRANSFERTS_JOUR, false);
     await au.p('t1', '33612345678');
     expect(au.e.emissions).toHaveLength(0);
   });
 
-  it('🔴 et le compte du jour lit bien les DEUX clés : ce que la requête envoie à la base', async () => {
+  it('🔴 et le compte du jour lit bien TOUTES les clés : ce que la requête envoie à la base', async () => {
     // Le test ci-dessus donne un compte tout fait : il resterait vert si la requête ne comptait plus qu'une clé. Celui-ci
     // lit les paramètres que le VRAI dépôt envoie (le test d'intégration, en CI, les exécute contre Postgres).
     const requetes: Array<{ sql: string; params: unknown[] }> = [];
@@ -831,7 +856,7 @@ describe('la conversation passée à l’équipe', () => {
     expect(await new PgEmailsProduitStore(pool).transfertsDuJour('t1')).toBe(3);
     expect(requetes).toHaveLength(1);
     expect(requetes[0]!.sql).toMatch(/cle = any\(\$2::text\[\]\)/);
-    expect(requetes[0]!.params).toEqual(['t1', ['transfert_equipe', 'transfert_equipe_free']]);
+    expect(requetes[0]!.params).toEqual(['t1', ['transfert_equipe', 'transfert_equipe_free', 'transfert_equipe_site']]);
   });
 
   it('🔴 au-delà de dix passages dans la journée, plus aucun e-mail (décision du 2026-10-14)', async () => {

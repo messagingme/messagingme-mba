@@ -1,4 +1,5 @@
 import { dayKey } from './day';
+import { debutDAdresseCherche, estAdresseDeVisiteur } from './partage/visiteur';
 
 /**
  * La loupe et les jours de la liste de l'Inbox (demande de Julien, 2026-11-26). Purs, testés par
@@ -17,7 +18,8 @@ export interface LigneRecherchable {
 /**
  * La conversation correspond-elle au texte de la loupe ? La MÊME règle que le serveur (`recherche` de
  * `listConversations`, `src/inbox/store.pg.ts`) : nom, numéro ou aperçu du dernier message, sans casse ; un numéro
- * tapé avec espaces ou « + » se compare sur ses chiffres dès qu'il en porte trois.
+ * tapé avec espaces ou « + » se compare sur ses chiffres dès qu'il en porte trois. Un visiteur du site n'a pas de numéro :
+ * il se trouve par le nom que la liste lui donne (`debutDAdresseCherche`).
  *
  * Appliquée AUSSI à l'écran, sur la page reçue : un serveur qui ne connaît pas encore `?q=` rend la liste entière,
  * et la loupe montrerait alors des conversations qui ne correspondent pas. Redondante une fois l'API déployée.
@@ -26,8 +28,10 @@ export function correspond(c: LigneRecherchable, texte: string): boolean {
   const q = texte.trim().slice(0, 80).toLowerCase();
   if (q === '') return true;
   const chiffres = q.replace(/\D/g, '');
-  const numero = chiffres.length >= 3 ? c.waId.includes(chiffres) : c.waId.toLowerCase().includes(q);
-  return numero
+  const debut = debutDAdresseCherche(q);
+  const adresse = estAdresseDeVisiteur(c.waId) ? debut !== null && c.waId.startsWith(debut)
+    : chiffres.length >= 3 ? c.waId.includes(chiffres) : c.waId.toLowerCase().includes(q);
+  return adresse
     || (c.profileName ?? '').toLowerCase().includes(q)
     || (c.lastPreview ?? '').toLowerCase().includes(q);
 }

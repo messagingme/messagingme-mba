@@ -22,3 +22,52 @@ export type PositionWidget = (typeof POSITIONS_WIDGET)[number];
 export const APPARENCE_STANDARD: {
   readonly couleur: string; readonly position: PositionWidget; readonly libelle: null; readonly avatarUrl: null;
 } = { couleur: COULEUR_PAR_DEFAUT, position: 'bas_droite', libelle: null, avatarUrl: null };
+
+/** Ce que la bulle ouvre (la colonne `ouvre`, 0379) : WhatsApp, ou le chat sur le site même. */
+export const OUVERTURES_WIDGET = ['whatsapp', 'site'] as const;
+export type OuvertureWidget = (typeof OUVERTURES_WIDGET)[number];
+
+/** Le réglage du panneau du chat (la colonne `chat`, 0379). */
+export interface ReglageDuChat {
+  /** Le nom en tête du panneau. */
+  nom: string | null;
+  /** Le premier texte que le visiteur lit, avant tout message. */
+  accueil: string | null;
+  /** Des questions toutes faites, à toucher au lieu d'écrire. */
+  phrases: string[];
+  /** Proposer aussi de continuer sur WhatsApp. */
+  whatsapp: boolean;
+  /** L'adresse de la page « confidentialité » du site du client. */
+  confidentialite: string | null;
+}
+export const MAX_NOM_CHAT = 40;
+export const MAX_ACCUEIL_CHAT = 300;
+export const MAX_PHRASES_CHAT = 3;
+export const MAX_PHRASE_CHAT = 60;
+
+const texteBorne = (v: unknown, max: number): string | null =>
+  (typeof v === 'string' ? v.trim().slice(0, max).trim() : '') || null;
+
+/** Une adresse qu'un navigateur ouvre : `javascript:` et `data:` s'exécuteraient au clic d'un visiteur. */
+export function estAdresseWeb(v: string): boolean {
+  if (!/^https?:\/\//i.test(v)) return false;
+  try {
+    return new URL(v).hostname !== '';
+  } catch {
+    return false;
+  }
+}
+
+/** Le réglage relu de la base, où rien ne garantit sa forme : un champ qui ne se lit pas vaut son défaut, et rien n'échoue. */
+export function lireReglageDuChat(v: unknown): ReglageDuChat {
+  const o = (typeof v === 'object' && v !== null ? v : {}) as Record<string, unknown>;
+  const lien = typeof o.confidentialite === 'string' ? o.confidentialite.trim() : '';
+  return {
+    nom: texteBorne(o.nom, MAX_NOM_CHAT),
+    accueil: texteBorne(o.accueil, MAX_ACCUEIL_CHAT),
+    phrases: (Array.isArray(o.phrases) ? o.phrases : [])
+      .map((p) => texteBorne(p, MAX_PHRASE_CHAT)).filter((p): p is string => p !== null).slice(0, MAX_PHRASES_CHAT),
+    whatsapp: o.whatsapp !== false,
+    confidentialite: estAdresseWeb(lien) ? lien : null,
+  };
+}

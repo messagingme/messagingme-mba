@@ -35,6 +35,14 @@ const cleSans = (droit: string): string => cleApiDeTest(`doc_sans_${droit.replac
 const cleSeul = (droit: string): string => cleApiDeTest(`doc_seul_${droit.replace(':', '_')}`);
 const UUID = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
 
+/**
+ * Les routes montées que la doc n'annonce pas encore, chacune avec sa raison. 🔴 Jamais un oubli : une route qui sert à tout le monde se
+ * documente dans le lot qui la monte.
+ */
+const PAS_ENCORE_ANNONCEES: Readonly<Record<string, string>> = {
+  'POST /v1/messages/site': 'le chat du site n’est ouvert qu’à quelques espaces : la route s’annonce à sa mise en vente (lot 6 de la spec 2026-12-23)',
+};
+
 /** Le module `v1` du registre, monté seul, avec des services vides : seules ses routes et ses gardes comptent. */
 async function monterV1() {
   const cles = new FaussesCles();
@@ -86,7 +94,7 @@ describe('🔴 l’index des endpoints est l’API que le serveur monte', () => 
   it('🔴 méthodes et chemins : exactement les routes /v1 montées, dans les deux sens', async () => {
     const { app, routes } = await monterV1();
     expect(routes.length, 'garde de la garde : le module v1 doit monter des routes').toBeGreaterThan(0);
-    expect([...new Set(routes)].sort()).toEqual(ENDPOINTS.map(cleEndpoint).sort());
+    expect([...new Set(routes)].sort()).toEqual([...ENDPOINTS.map(cleEndpoint), ...Object.keys(PAS_ENCORE_ANNONCEES)].sort());
     await app.close();
   });
 

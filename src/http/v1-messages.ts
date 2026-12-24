@@ -6,9 +6,11 @@ import {
 } from '../inbox/repondre';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
 import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
+import { canalDuFil, estAdresseDeVisiteur } from '../crm/identity';
+import type { Canal } from '../../web/lib/partage/canaux';
 import type { DemandePremierMessage, RefusPremier } from '../application/premier-message';
 import { apercuDuMessage, corpsPourMeta, schemaMessageMeta } from '../api/message-meta';
-import { schemaMessageWhatsapp } from '../api/contrat-public';
+import { schemaMessageSite, schemaMessageWhatsapp } from '../api/contrat-public';
 import { compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { STATUT_PAR_CODE, refuser, type CodeApi } from '../api/erreurs';
 import { STATUT_REFUS_OFFRE, adresseOffre } from '../offres/refus';
@@ -23,7 +25,8 @@ import type { EtatJournalSortant } from '../inbox/journal-sortant';
 /**
  * API publique /v1 des messages dans la fenêtre de service de 24 h : `POST /v1/messages/whatsapp`, un texte, à une
  * fiche (`contactId`, `externalId`, `phone` ou `bsuid`), et `POST /v1/messages` (lot 13, domaine 2), le corps de Meta
- * tel quel (`src/api/message-meta.ts`). Les deux partagent leurs étapes. Le pendant RCS vit dans `v1-messages-rcs.ts`.
+ * tel quel (`src/api/message-meta.ts`). Les deux partagent leurs étapes, et `POST /v1/messages/site` aussi (la réponse à un
+ * visiteur du chat du site, annoncée à sa mise en vente). Le pendant RCS vit dans `v1-messages-rcs.ts`.
  * 🔴 Aucune logique d'envoi à elles : la fenêtre, le désabonnement, l'envoi et la trace dans l'Inbox vivent dans
  * `repondreAvec` (`src/inbox/repondre.ts`), partagé avec la console et le MCP.
  * La fiche bloquée est écartée par `filDuContact` (même fragment `CIBLE_DU_CONTACT_SQL` que le mini-CRM). Le fil
@@ -81,7 +84,11 @@ export const INCONNUE_POUR_UN_MESSAGE = 'aucune fiche pour cette personne : un m
 export interface ReponseMessageSimple {
   messageId: string;
   conversationId: string | null;
-  channel: 'whatsapp' | 'rcs';
+  /**
+   * Le canal par lequel la réponse est partie. ⚠️ Comme `MessageV1.channel`, le contrat public n'annonce pas encore `site` : d'ici la
+   * mise en vente du chat, seul un espace où il est ouvert en lit un, et il y est bien rendu `site`, jamais « whatsapp ».
+   */
+  channel: Exclude<Canal, 'site'>;
   journal: EtatJournalSortant;
 }
 
@@ -154,7 +161,10 @@ export function registerV1Messages(app: FastifyInstance, deps: V1MessagesRouteDe
    * numéro délié sort du point de passage des envois en exception : on l'attrape ici pour lui donner sa phrase (le
    * gestionnaire commun de `/v1` le traduirait aussi, depuis le lot 17).
    */
-  const envoyerEtRepondre = async (reply: FastifyReply, conversationId: string | null, envoi: () => Promise<ResultatReponse>): Promise<FastifyReply> => {
+  const envoyerEtRepondre = async (
+    reply: FastifyReply, fil: Extract<Destination, { etat: 'fil' }> | null, envoi: () => Promise<ResultatReponse>,
+  ): Promise<FastifyReply> => {
+    const conversationId = fil?.conversationId ?? null;
     let res: ResultatReponse;
     try {
       res = await envoi();
@@ -179,7 +189,8 @@ export function registerV1Messages(app: FastifyInstance, deps: V1MessagesRouteDe
         status: 'queued', id: res.differe.id, scheduledAt: res.differe.prevuLe, conversationId, channel: 'whatsapp',
       } satisfies ReponseMessageEnFile);
     }
-    return reply.code(200).send({ messageId: res.messageId, conversationId, channel: 'whatsapp', journal: res.journal } satisfies ReponseMessageSimple);
+    const channel = (fil ? canalDuFil(fil.waId) : 'whatsapp') as ReponseMessageSimple['channel'];
+    return reply.code(200).send({ messageId: res.messageId, conversationId, channel, journal: res.journal } satisfies ReponseMessageSimple);
   };
 
   app.post('/v1/messages/whatsapp', opts, async (req, reply) => {
@@ -211,7 +222,7 @@ export function registerV1Messages(app: FastifyInstance, deps: V1MessagesRouteDe
     const { conversationId } = destination;
     // Hors des 24 heures sur la filière application, `repondreDansLaFenetre` passe par la porte avec ceci ; sinon, ignoré.
     const horsFenetre: HorsFenetre = { origine: 'api', consentement, cle: cle(destination.waId) };
-    return envoyerEtRepondre(reply, conversationId, () => repondreDansLaFenetre(deps.repondre, tenantId, conversationId, text, null, 'api', null, horsFenetre));
+    return envoyerEtRepondre(reply, destination, () => repondreDansLaFenetre(deps.repondre, tenantId, conversationId, text, null, 'api', null, horsFenetre));
   });
 
   /**
@@ -237,7 +248,26 @@ export function registerV1Messages(app: FastifyInstance, deps: V1MessagesRouteDe
     if (destination.etat !== 'fil') return refuser(reply, 422, 'window_closed', FENETRE_FERMEE);
     const { conversationId } = destination;
     const message = { corps: corpsPourMeta(contenu), trace: apercuDuMessage(contenu), type: contenu.type };
-    return envoyerEtRepondre(reply, conversationId, () => repondreAvecUnMessage(deps.repondre, deps.envoyerMessage, tenantId, conversationId, message, null, 'api'));
+    return envoyerEtRepondre(reply, destination, () => repondreAvecUnMessage(deps.repondre, deps.envoyerMessage, tenantId, conversationId, message, null, 'api'));
+  });
+
+  /**
+   * `POST /v1/messages/site` : un texte à un visiteur du chat du site, là où l'événement « besoin de réponse » renvoie pour lui
+   * (`reply_with`). Les mêmes clés que les autres routes : un programme qui répond par `contact.id` marche sur les deux canaux.
+   * 🔴 Un contact WhatsApp y est refusé : sa réponse sortirait, facturée, sur un canal que l'appelant n'a pas demandé.
+   */
+  app.post('/v1/messages/site', opts, async (req, reply) => {
+    if (!req.auth) return refuser(reply, 401, 'unauthorized', 'clé d’API requise');
+    const tenantId = req.auth.tenantId;
+    const lu = schemaMessageSite.safeParse(req.body);
+    if (!lu.success) return refuser(reply, 400, 'invalid_body', messageDeForme(lu.error));
+    const { text, ...cles } = lu.data;
+    const destination = await jusquAuFil(req, reply, tenantId, cles, false);
+    if (destination === null) return reply;
+    if (destination.etat !== 'fil' || !estAdresseDeVisiteur(destination.waId)) {
+      return refuser(reply, 400, 'invalid_recipient', 'cette personne n’écrit pas depuis le chat de votre site : répondez-lui par POST /v1/messages/whatsapp');
+    }
+    return envoyerEtRepondre(reply, destination, () => repondreDansLaFenetre(deps.repondre, tenantId, destination.conversationId, text, null, 'api'));
   });
 }
 

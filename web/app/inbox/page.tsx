@@ -73,6 +73,9 @@ import { TitrePage } from '@/components/TitrePage';
 import { Icone } from '@/components/Icone';
 import { VoileTiroir } from '@/components/Flottant';
 import { useEcranEtroit } from '@/lib/ecran-etroit';
+import { PastilleSite } from '@/components/PastilleSite';
+import { CLE_VISITEUR } from '@/lib/partage/champs';
+import { estAdresseDeVisiteur, nomSansProfil } from '@/lib/partage/visiteur';
 import { useFermerDehors } from '@/lib/use-fermer-dehors';
 import { useConfirmation } from '@/components/Confirmation';
 import { Modale } from '@/components/Modale';
@@ -955,8 +958,9 @@ function InboxInner({ session }: { session: Session }) {
                         title={t('Voir la fiche du contact', 'View contact record')}
                         className="truncate text-left hover:underline lg:pointer-events-auto"
                       >
-                        {c.profileName ?? `+${c.waId}`}
+                        {c.profileName ?? t(...nomSansProfil(c.waId))}
                       </button>
+                      <PastilleSite waId={c.waId} className="ml-1.5" />
                       {/* 🔴 LE STATUT DE CHAQUE LIGNE (demande de Julien, 2026-12-01) : « À traiter », « Urgent », « Traité »,
                           « Signalé », « Archivé », tous ceux du menu de dossiers sauf « Tout », qui n'en est pas un. Remplace
                           les deux seules pastilles d'avant (« Traité », 2026-09-19, et « Urgent », 2026-10-06), qui
@@ -1053,7 +1057,8 @@ function InboxInner({ session }: { session: Session }) {
  * extrait. Une seconde fiche écrite ici aurait divergé au premier champ ajouté.
  *
  * Le contact est retrouvé par son numéro via la recherche existante : l'Inbox connaît le `waId`, pas
- * l'identifiant de contact, et une route dédiée pour cette seule traduction n'aurait rien apporté.
+ * l'identifiant de contact, et une route dédiée pour cette seule traduction n'aurait rien apporté. Un visiteur du site l'est
+ * par son identifiant, le filtre « est un visiteur du site ».
  */
 function FicheContact({ session, waId, onClose, filOuvert }: {
   session: Session; waId: string; onClose: () => void;
@@ -1065,6 +1070,7 @@ function FicheContact({ session, waId, onClose, filOuvert }: {
   const [userFields, setUserFields] = useState<UserFieldDef[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [etat, setEtat] = useState<'chargement' | 'absent' | 'ok' | 'erreur'>('chargement');
+  const visiteur = estAdresseDeVisiteur(waId);
 
   useEffect(() => {
     let vivant = true;
@@ -1073,7 +1079,7 @@ function FicheContact({ session, waId, onClose, filOuvert }: {
       // Les référentiels sont chargés en même temps mais indépendamment : sans eux la fiche s'affiche quand
       // même, seulement moins complète. Les rendre bloquants ferait échouer l'ouverture pour un détail.
       const [c, f, g] = await Promise.allSettled([
-        queryContacts(session.tenantId, { phoneContains: waId }, { limit: 1 }),
+        queryContacts(session.tenantId, visiteur ? { fieldFilters: [{ key: CLE_VISITEUR, op: 'eq', value: waId }] } : { phoneContains: waId }, { limit: 1 }),
         listUserFields(session.tenantId),
         listTags(session.tenantId),
       ]);
@@ -1086,7 +1092,7 @@ function FicheContact({ session, waId, onClose, filOuvert }: {
       setEtat(trouve ? 'ok' : 'absent');
     })().catch(() => { if (vivant) setEtat('erreur'); });
     return () => { vivant = false; };
-  }, [session.tenantId, waId]);
+  }, [session.tenantId, waId, visiteur]);
 
   if (etat === 'chargement') {
     return <div className="rounded-carte border border-ink-200 bg-white p-4"><Squelette forme="fil" lignes={4} /></div>;
@@ -1095,14 +1101,14 @@ function FicheContact({ session, waId, onClose, filOuvert }: {
     return (
       <div className="rounded-carte border border-ink-200 bg-white p-4 text-sm text-ink-500">
         <div className="mb-2 flex items-center justify-between">
-          <span className="font-medium text-ink-900">{`+${waId}`}</span>
+          <span className="font-medium text-ink-900">{t(...nomSansProfil(waId))}</span>
           <button onClick={onClose} className="text-xs text-ink-500 hover:text-ink-900">{t('Fermer', 'Close')}</button>
         </div>
         {/* Un fil peut exister sans fiche : une conversation ouverte par un numéro jamais importé dans le
             mini-CRM. On le dit, au lieu d'afficher une fiche vide qui laisserait croire à une erreur. */}
-        {etat === 'absent'
-          ? t('Aucune fiche pour ce numéro dans le mini-CRM.', 'No contact record for this number in the mini-CRM.')
-          : t('Fiche indisponible pour le moment.', 'Contact record unavailable right now.')}
+        {etat !== 'absent' ? t('Fiche indisponible pour le moment.', 'Contact record unavailable right now.')
+          : visiteur ? t('Aucune fiche pour ce visiteur dans le mini-CRM.', 'No contact record for this visitor in the mini-CRM.')
+            : t('Aucune fiche pour ce numéro dans le mini-CRM.', 'No contact record for this number in the mini-CRM.')}
       </div>
     );
   }
@@ -1409,6 +1415,11 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   const menuRef = useRef<HTMLDivElement>(null);
   useFermerDehors(menuRef, menuOuvert, () => onMenu(false));
   const { locale, langue } = useLocale();
+  /**
+   * Quelqu'un du chat du site. On lui répond quand on veut : la fenêtre de 24 h, les modèles, le RCS et l'agent de Meta
+   * n'existent que pour un numéro, l'écran ne les lui propose donc pas (le serveur les refuse de toute façon).
+   */
+  const visiteur = estAdresseDeVisiteur(conversation.waId);
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   const [windowOpen, setWindowOpen] = useState(true);
   // Qui détient le fil. Sans cette information, l'opérateur voit le scénario se taire sans comprendre
@@ -1752,7 +1763,10 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
    * bouton rouge, mais « vous ne pourrez plus répondre librement à cette personne » ne s'attend pas du tout.
    */
   async function effacer() {
-    const question = t(
+    const question = visiteur ? t(
+      'Effacer tous les messages de cette conversation ?\n\nC’est irréversible.',
+      'Erase all messages in this conversation?\n\nThis cannot be undone.',
+    ) : t(
       'Effacer tous les messages de cette conversation ?\n\nC’est irréversible.\n\nEt la fenêtre de 24 h se calcule sur le dernier message reçu : après l’effacement, elle sera fermée, donc vous ne pourrez plus répondre librement à ce contact tant qu’il n’aura pas réécrit.',
       'Erase all messages in this conversation?\n\nThis cannot be undone.\n\nAnd the 24h window is computed from the last received message: after erasing, it will be closed, so you will not be able to reply freely to this contact until they write again.',
     );
@@ -1765,7 +1779,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       // relâche le curseur, sinon le delta repartirait d'un message qui n'existe plus.
       setMessages([]);
       synchroRef.current = apresEffacement(synchroRef.current);
-      setWindowOpen(false);
+      setWindowOpen(visiteur);
       onSent();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Effacement impossible', 'Erase failed'));
@@ -1802,7 +1816,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
     }
   }
 
-  const nom = conversation.profileName ?? `+${conversation.waId}`;
+  const nom = conversation.profileName ?? t(...nomSansProfil(conversation.waId));
   return (
     <div className="flex h-full flex-col bg-white lg:rounded-carte lg:border lg:border-ink-200">
       {/* ⚠️ `flex-wrap` sur l'en-tête et sur son groupe de droite : un 13 pouces laisse environ 700 px à
@@ -1819,7 +1833,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
         </button>
         <div className="min-w-0 max-lg:flex-1 max-lg:truncate max-lg:[&>span:not(:first-child)]:hidden">
           <span className="text-sm font-semibold">{nom}</span>
-          <span className="ml-2 font-mono text-xs text-ink-500">+{conversation.waId}</span>
+          {visiteur ? <PastilleSite waId={conversation.waId} className="ml-2" /> : <span className="ml-2 font-mono text-xs text-ink-500">+{conversation.waId}</span>}
           {/* 🔴 UNE PASTILLE PAR STATUT, DANS L'EN-TÊTE (Julien, 2026-11-10 : « quand on met Traité, il faut qu'on voie
               un badge, sinon on a l'impression qu'il ne s'est rien passé »). Le menu « Ranger dans… » retombe sur son
               libellé après chaque geste : c'est ici que le geste se voit, tout de suite (`apresRangement`), même quand la
@@ -1855,8 +1869,9 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                 <Icone nom="fermer" />
               </button>
             </div>
-            <p className="font-mono text-xs text-ink-500">+{conversation.waId}</p>
+            {!visiteur && <p className="font-mono text-xs text-ink-500">+{conversation.waId}</p>}
             <div className="mt-2 flex flex-wrap gap-1.5">
+              <PastilleSite waId={conversation.waId} />
               {pastillesStatut(conversation, dossier).map((p) => (
                 <PastilleDeStatut key={p} statut={p} testId={`fil-tiroir-${p}`} />
               ))}
@@ -1923,7 +1938,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             le même appel, et c'est ce qui laissait l'agent de Meta répondre juste après un clic sur
             « Reprendre la main ».
           */}
-          {(controlOwner !== 'app_workflow' || mbaActif) && (
+          {(controlOwner !== 'app_workflow' || (mbaActif && !visiteur)) && (
             <Bouton variante="secondaire" taille="petite" enCours={releasing}
               onClick={() => { void basculerLeFil(); }}
               disabled={releasing}
@@ -2132,14 +2147,16 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
         // ne tiennent pas sur 358 px, et la rangée débordait de l'écran.
         <div key="fenetre-ouverte" data-testid={TESTID_CSM.conversationRepondre(conversation.id)}
           className="flex flex-wrap items-center gap-2 border-t border-ink-100 p-3 sm:flex-nowrap">
-          <button
-            onClick={() => setShowTemplate(true)}
-            title={t('Envoyer un template', 'Send a template')}
-            aria-label={t('Envoyer un template', 'Send a template')}
-            className="shrink-0 rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
-          >
-            <Icone nom="modele" />
-          </button>
+          {!visiteur && (
+            <button
+              onClick={() => setShowTemplate(true)}
+              title={t('Envoyer un template', 'Send a template')}
+              aria-label={t('Envoyer un template', 'Send a template')}
+              className="shrink-0 rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
+            >
+              <Icone nom="modele" />
+            </button>
+          )}
           <button
             onClick={() => setShowScenario(true)}
             title={t('Lancer un scénario', 'Start a scenario')}
@@ -2149,18 +2166,20 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           >
             <Icone nom="scenario" />
           </button>
-          <span data-testid={TESTID_CSM.conversationJoindre(conversation.id)} className="inline-flex shrink-0 rounded-controle">
-            <button
-              onClick={() => setShowPieceJointe(true)}
-              title={t('Joindre un fichier', 'Attach a file')}
-              data-testid="inbox-joindre-fichier"
-              aria-label={t('Joindre un fichier', 'Attach a file')}
-              className="rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
-            >
-              <Icone nom="piece" />
-            </button>
-          </span>
-          {rcsEnabled && (
+          {!visiteur && (
+            <span data-testid={TESTID_CSM.conversationJoindre(conversation.id)} className="inline-flex shrink-0 rounded-controle">
+              <button
+                onClick={() => setShowPieceJointe(true)}
+                title={t('Joindre un fichier', 'Attach a file')}
+                data-testid="inbox-joindre-fichier"
+                aria-label={t('Joindre un fichier', 'Attach a file')}
+                className="rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
+              >
+                <Icone nom="piece" />
+              </button>
+            </span>
+          )}
+          {rcsEnabled && !visiteur && (
             <button
               onClick={() => setShowRcs(true)}
               title={t('Envoyer un message RCS', 'Send an RCS message')}
@@ -2175,7 +2194,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
             value={text}
             onChange={(e) => ecrire(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !busy) void send(); }}
-            placeholder={t('Répondre (fenêtre de service 24 h)…', 'Reply (24h service window)…')}
+            placeholder={visiteur ? t('Répondre au visiteur…', 'Reply to the visitor…') : t('Répondre (fenêtre de service 24 h)…', 'Reply (24h service window)…')}
             data-testid="zone-saisie"
             className="order-first min-w-0 flex-1 basis-full rounded-controle sm:order-none sm:basis-auto border border-ink-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 max-lg:text-base"
           />
@@ -2299,6 +2318,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           session={session}
           conversationId={conversation.id}
           windowOpen={windowOpen}
+          visiteur={visiteur}
           onClose={() => setShowScenario(false)}
           onSent={async () => { setShowScenario(false); await load(); onSent(); }}
         />
@@ -2329,12 +2349,15 @@ function ScenarioSendPanel({
   session,
   conversationId,
   windowOpen,
+  visiteur,
   onClose,
   onSent,
 }: {
   session: Session;
   conversationId: string;
   windowOpen: boolean;
+  /** Quelqu'un du chat du site : aucune fenêtre à annoncer, le scénario s'affiche là-bas. */
+  visiteur: boolean;
   onClose: () => void;
   onSent: () => void | Promise<void>;
 }) {
@@ -2382,7 +2405,9 @@ function ScenarioSendPanel({
   return (
     <Modale titre={t('Lancer un scénario', 'Start a scenario')} onClose={onClose}>
       <p className="mt-1 text-xs text-ink-500">
-        {windowOpen
+        {visiteur
+          ? t('Le scénario s’affiche dans le chat de votre site. Si la personne l’a quitté, elle le verra en y revenant.', 'The scenario shows in the chat on your website. If they have left it, they will see it when they come back.')
+          : windowOpen
           ? t('Le contact a écrit il y a moins de 24 h : tous vos scénarios peuvent partir.', 'The contact wrote less than 24h ago: any of your scenarios can run.')
           : t('Fenêtre de 24 h fermée : seuls les scénarios qui ouvrent par un template ou par un message RCS peuvent partir.', '24-hour window closed: only scenarios opening with a template or an RCS message can run.')}
       </p>
