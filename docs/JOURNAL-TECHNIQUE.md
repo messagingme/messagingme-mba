@@ -50,9 +50,12 @@ numéro est sous restriction depuis la coupure du matin, qui a suivi un premier 
 - **Le correctif** : ranger le jeton à son arrivée et le joindre à chaque réponse. Repris des
   règles de Baileys 7 plutôt que d'y monter : la montée touche les clés, l'historique et les identifiants masqués, elle attend.
 - **Un refus après coup ne se voyait nulle part** : le fil montre la réponse comme partie. Une alerte Telegram le dit maintenant.
-- **Pas encore prouvé en vrai** : l'essai 428 se rejoue après le déploiement, avec un téléphone qui n'a pas écrit cette semaine
-  (le jeton ne se redonne que la semaine suivante). Un nouveau QR code n'y aide pas : il efface les jetons rangés, et la relecture
-  a montré que l'historique du téléphone n'est jamais lu avec nos options. La voie écrite pour lui a été retirée.
+- **Un nouveau QR code n'y aide pas** : il efface les jetons rangés, et la relecture a montré que l'historique du téléphone n'est
+  jamais lu avec nos options. La voie écrite pour lui a été retirée.
+- **L'essai réel a réussi à 14 h 47** : question posée, réponse reçue sur le téléphone, partie six secondes après. ⚠️ La restriction
+  était alors LEVÉE (`RESTRICT_ALL_COMPANIONS`, six heures pile après la coupure) et aucun jeton n'avait encore été rangé : l'essai
+  prouve l'adresse corrigée, pas le jeton. Celui-là ne se verra qu'à la première notification, puis à la prochaine restriction.
+- Pendant la restriction, le téléphone lui-même envoyait encore : seuls les appareils reliés étaient bridés.
 
 ## 2026-12-24 : après un QR code, l'assistant WhatsApp ne pouvait plus répondre
 

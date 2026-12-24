@@ -6,6 +6,14 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 La filière application et le jeton du contact : ce qui reste (2026-12-24, aucun rouge)
+
+- **Monter à Baileys 7** : il range et joint le jeton lui-même, et donne l'état de la restriction. À faire à part : la montée
+  touche les clés, l'historique et les identifiants masqués. `src/application/transport/jetons.ts` disparaît alors.
+- Un message redemandé par le téléphone du contact repart sans jeton (`sendMessagesAgain`) : refusé pendant une restriction.
+- Les jetons périmés ne sont jamais purgés, ni ceux d'un contact effacé (vrai aussi des correspondances d'identifiants).
+- L'alerte Telegram d'une réponse refusée n'a pas de plafond : une par refus.
+
 ## 🟡 L'aide WhatsApp n'écrit plus en premier : ce qui reste à retirer (2026-12-24)
 
 - **À partir du 2027-01-24, quand les derniers numéros laissés sont effacés** : la table `aides_connexion` (migration de retrait, APRÈS le
