@@ -8,7 +8,7 @@ export { CONTACT_FIELD_OPS, isContactFieldOp } from '../../web/lib/partage/conta
 export type { ContactFieldOp, ContactFieldFilter, ContactFilters, BulkTarget } from '../../web/lib/partage/contact-filters';
 import type { NiveauRisque, RaisonRisque } from '../engagement/risque';
 import type { ContactStore, ContactUpsert, ContactDeLot, LotContacts } from './import';
-import { classifyWaId, waIdOf } from './identity';
+import { classifyWaId, estAdresseDeVisiteur, waIdOf } from './identity';
 import { messageDe } from '../lib/erreur';
 import { journaliser } from '../lib/journal';
 import type { LigneDeLaListe } from '../mba/liste';
@@ -274,7 +274,7 @@ const FICHE_ACTIVE = ficheActive('x');
  * ligne, rien n'est choisi. Les conversations récentes se lisent UNE fois, puis s'excluent par égalité : les chiffres du
  * numéro et le BSUID, la décomposition de `matchWaIdPredicat` (sa forme `'+' || wa_id` est comprise dans celle des
  * chiffres). Elle laisse Postgres faire une jointure par hachage, au lieu d'évaluer le prédicat pour chaque couple
- * contact et conversation récente.
+ * contact et conversation récente. L'identifiant de visiteur y est la troisième égalité, pour la même raison.
  * 🔴 Et la fiche garde sa propre date d'activité (`derniere_activite_le`, dernier message reçu ou clic, 0273), qui survit
  * à la purge des conversations : un contact qui a écrit depuis X jours reste, même quand sa conversation est partie plus
  * tôt (une conservation plus courte avant, celle du Pro d'un espace passé en Business ; relecture du lot).
@@ -290,7 +290,8 @@ function contactsInactifsSql(reglage: string, colonnes: string): string {
        and x.created_at < now() - make_interval(days => g.jours)
        and (x.derniere_activite_le is null or x.derniere_activite_le < now() - make_interval(days => g.jours))
        and not exists (select 1 from recentes r where r.wa_id = regexp_replace(x.phone_e164, '[^0-9]', '', 'g'))
-       and not exists (select 1 from recentes r where r.wa_id = x.bsuid)`;
+       and not exists (select 1 from recentes r where r.wa_id = x.bsuid)
+       and not exists (select 1 from recentes r where r.wa_id = x.visiteur_id)`;
 }
 
 /**
@@ -320,16 +321,25 @@ export interface InactifsPurges {
 }
 
 /**
- * Résolution d'un contact à partir d'un `wa_id` : E.164 exact (`'+' || wa_id`), sinon chiffres nus, sinon BSUID ;
- * un seul contact, préférence à la correspondance exacte. Attend `$1` = tenant, `$2` = wa_id, derrière un
- * `where tenant_id = $1`. Règle de routage des messages entrants : une seule écriture, sinon les copies divergent.
+ * Résolution d'un contact à partir d'un `wa_id` : E.164 exact (`'+' || wa_id`), sinon chiffres nus, sinon BSUID, sinon
+ * identifiant de visiteur du site ; un seul contact, préférence à la correspondance exacte. Attend `$1` = tenant, `$2` =
+ * wa_id, derrière un `where tenant_id = $1`. Règle de routage des messages entrants : une seule écriture, sinon les copies
+ * divergent.
+ * 🔴 Chacune des quatre branches a SON index sur l'espace (0001, 0096, 0376) : Postgres les combine. Une seule sans index, et
+ * chaque message balaie `contacts` (`tests/integration/schema-indexes.integration.test.ts` lit le plan d'exécution).
  */
 export function matchWaIdPredicat(contact: string, waId: string): string {
-  return `(${contact}phone_e164 = '+' || ${waId} or regexp_replace(${contact}phone_e164, '[^0-9]', '', 'g') = ${waId} or ${contact}bsuid = ${waId})`;
+  return `(${contact}phone_e164 = '+' || ${waId} or regexp_replace(${contact}phone_e164, '[^0-9]', '', 'g') = ${waId} or ${contact}bsuid = ${waId} or ${contact}visiteur_id = ${waId})`;
 }
 
 export const MATCH_BY_WAID_SQL = `and ${matchWaIdPredicat('', '$2')}
        order by (phone_e164 = '+' || $2) desc limit 1`;
+
+/**
+ * Cette adresse s'annonce-t-elle à un système tiers (le STOP poussé chez le client, HubSpot) ? 🔴 Jamais un visiteur du site :
+ * personne d'autre ne connaît son identifiant, et aucun envoi ne peut l'atteindre.
+ */
+const sAnnonce = (w: string | null): w is string => typeof w === 'string' && w.trim() !== '' && !estAdresseDeVisiteur(w);
 
 /** Mutation d'une action en masse. Valeur de champ déjà validée et canonicalisée en amont (route). */
 export interface BulkEdits {
@@ -526,7 +536,7 @@ export class PgContactStore implements ContactStore {
    */
   private async annoncer(tenantId: string, waIds: Array<string | null>, messageDuStop?: string): Promise<void> {
     if (!this.annoncerDesabonnement) return;
-    const propres = waIds.filter((w): w is string => typeof w === 'string' && w.trim() !== '');
+    const propres = waIds.filter(sAnnonce);
     if (propres.length === 0) return;
     try {
       await this.annoncerDesabonnement(tenantId, propres, messageDuStop);
@@ -539,7 +549,7 @@ export class PgContactStore implements ContactStore {
   /** Annonce un réabonnement (un STOP levé), sans jamais lever non plus : le consentement est déjà enregistré. */
   private async annoncerLeve(tenantId: string, waIds: Array<string | null>): Promise<void> {
     if (!this.annoncerReabonnement) return;
-    const propres = waIds.filter((w): w is string => typeof w === 'string' && w.trim() !== '');
+    const propres = waIds.filter(sAnnonce);
     if (propres.length === 0) return;
     try {
       await this.annoncerReabonnement(tenantId, propres);
@@ -697,7 +707,7 @@ export class PgContactStore implements ContactStore {
     }
 
     // Après l'écriture (une instruction, donc validée), jamais avant.
-    if (aReabonner.length > 0) await this.annoncerLeve(lot.tenantId, aReabonner.map((p) => waIdOf(p, null)));
+    if (aReabonner.length > 0) await this.annoncerLeve(lot.tenantId, aReabonner.map((p) => waIdOf(p, null, null)));
 
     // Un numéro en double n'est « créé » qu'à sa première apparition, les suivantes sont des mises à jour : sinon
     // un fichier qui répète cinq fois un contact annoncerait cinq créations.
@@ -881,7 +891,7 @@ export class PgContactStore implements ContactStore {
     if (r.garde) return 'refuse';
     if (!r.ecrite) return 'inchange';
     // Après l'écriture, jamais avant : ce qui part vers le système du client décrit ce qui est enregistré.
-    if (r.passe) await this.annoncer(tenantId, [waIdOf(r.phone_e164, r.bsuid)]);
+    if (r.passe) await this.annoncer(tenantId, [waIdOf(r.phone_e164, r.bsuid, null)]);
     return 'change';
   }
 
@@ -957,31 +967,31 @@ export class PgContactStore implements ContactStore {
   }
 
   /**
-   * Crée ou rafraîchit une fiche depuis un message entrant, le `wa_id` classé en numéro ou BSUID (`classifyWaId`).
+   * Crée ou rafraîchit une fiche depuis un message entrant, le `wa_id` classé en numéro, BSUID ou visiteur (`classifyWaId`).
    * Ne fait jamais régresser l'opt-in (`unknown` à la création, source 'inbound', sauf une personne effacée en STOP :
    * la liste de refus la fait naître `opted_out`) et ne met à jour que le nom de profil (jamais écrasé par null).
    * Best-effort, à appeler isolé : ne doit pas casser l'inbox. Ne vérifie aucune limite : l'inconnu qu'un espace plein
    * refuse est écarté AVANT par la réception (`inconnusRefuses`), et son seul STOP passe encore par ici.
    */
   async upsertFromInbound(tenantId: string, waId: string, profileName: string | null): Promise<'created' | 'updated' | 'skipped'> {
-    const { phoneE164, bsuid } = classifyWaId(waId);
-    if (!phoneE164 && !bsuid) return 'skipped';
-    // Deux index uniques partiels distincts (phone / bsuid) -> le ON CONFLICT doit cibler le bon.
-    const conflict = phoneE164
-      ? 'on conflict (tenant_id, phone_e164) where phone_e164 is not null'
-      : 'on conflict (tenant_id, bsuid) where bsuid is not null';
+    const { phoneE164, bsuid, visiteurId } = classifyWaId(waId);
+    if (!phoneE164 && !bsuid && !visiteurId) return 'skipped';
+    // Trois index uniques partiels distincts (phone / bsuid / visiteur) -> le ON CONFLICT doit cibler le bon.
+    const cle = phoneE164 ? 'phone_e164' : bsuid ? 'bsuid' : 'visiteur_id';
+    const conflict = `on conflict (tenant_id, ${cle}) where ${cle} is not null`;
     // Écrire ne lève pas un STOP : la personne qui revient naît en STOP si elle l'avait dit avant d'être effacée.
     const neuf = colonnesNeuves('refus', `'unknown'`, `'inbound'`, 'false');
     const res = await this.pool.query<{ created: boolean }>(
       `with ${cteRefus({ espace: '$1::uuid', empreintes: '$5', tel: '$2', bsuid: '$3' })}
        insert into contacts (tenant_id, phone_e164, bsuid, profile_name, opt_in_status, opt_in_source, ne_entrant,
-                             opt_out_at, rcs_optout_at)
-       select $1::uuid, $2::text, $3::text, $4::text, ${neuf.statut}, ${neuf.source}, true, ${neuf.optOutAt}, ${neuf.rcsOptoutAt}
+                             opt_out_at, rcs_optout_at, visiteur_id)
+       select $1::uuid, $2::text, $3::text, $4::text, ${neuf.statut}, ${neuf.source}, true, ${neuf.optOutAt}, ${neuf.rcsOptoutAt},
+              $6::text
          from refus
        ${conflict}
        do update set profile_name = coalesce(excluded.profile_name, contacts.profile_name), updated_at = now()
        returning (xmax = 0) as created`,
-      [tenantId, phoneE164 ?? null, bsuid ?? null, profileName, empreintesDeLaFiche(tenantId, { phoneE164, bsuid })],
+      [tenantId, phoneE164 ?? null, bsuid ?? null, profileName, empreintesDeLaFiche(tenantId, { phoneE164, bsuid }), visiteurId ?? null],
     );
     return res.rows[0]?.created ? 'created' : 'updated';
   }
@@ -1102,8 +1112,11 @@ export class PgContactStore implements ContactStore {
    * 🔴 Ce contact a-t-il demandé à ne plus être contacté ? Méthode la plus étroite possible, sur le chemin de
    * chaque envoi automatique (ne pas ramener le jsonb des champs pour lire un mot). Un contact inconnu n'est pas
    * désabonné : c'est le cas ordinaire d'un premier contact.
+   * 🔴 Un visiteur du site ne l'est JAMAIS : un STOP arrête ce qu'on enverrait sur un téléphone, et rien ne part vers lui. Se
+   * taire laisserait sans réponse quelqu'un qui écrit devant son écran. Le blocage, lui, vaut (`machineSeTaitParWaId`).
    */
   async estDesabonneParWaId(tenantId: string, waId: string): Promise<boolean> {
+    if (estAdresseDeVisiteur(waId)) return false;
     const res = await this.pool.query<{ opt_in_status: string }>(
       `select opt_in_status from contacts where tenant_id = $1 ${MATCH_BY_WAID_SQL}`,
       [tenantId, waId],
@@ -1349,18 +1362,18 @@ export class PgContactStore implements ContactStore {
   }
 
   /**
-   * `wa_id` d'un contact (numéro en chiffres nus, sinon BSUID), réciproque de `findIdByWaId`, quand un événement
-   * part d'une fiche. null = contact absent, ou sans identité joignable.
+   * `wa_id` d'un contact (numéro en chiffres nus, sinon BSUID, sinon visiteur), réciproque de `findIdByWaId`, quand un
+   * événement part d'une fiche. null = contact absent, ou sans identité joignable.
    */
   async waIdOfContact(tenantId: string, contactId: string): Promise<string | null> {
-    const res = await this.pool.query<{ phone_e164: string | null; bsuid: string | null }>(
-      `select phone_e164, bsuid from contacts where id = $1 and tenant_id = $2 and deleted_at is null`,
+    const res = await this.pool.query<{ phone_e164: string | null; bsuid: string | null; visiteur_id: string | null }>(
+      `select phone_e164, bsuid, visiteur_id from contacts where id = $1 and tenant_id = $2 and deleted_at is null`,
       [contactId, tenantId],
     );
     const r = res.rows[0];
     if (!r) return null;
-    // Règle de routage WhatsApp = `waIdOf` (crm/identity), la définition de référence : une copie divergerait.
-    return waIdOf(r.phone_e164, r.bsuid);
+    // Règle de routage = `waIdOf` (crm/identity), la définition de référence : une copie divergerait.
+    return waIdOf(r.phone_e164, r.bsuid, r.visiteur_id);
   }
 
   /**
@@ -1769,10 +1782,10 @@ export class PgContactStore implements ContactStore {
     // Après le `commit`, jamais dans la transaction : on n'annonce que ce qui est enregistré, pas un refus qu'un
     // `rollback` viendrait d'annuler. Et seulement un vrai passage à `opted_out`.
     if (ecrit.passe) {
-      await this.annoncer(tenantId, [waIdOf(contact.phoneE164, contact.bsuid)]);
+      await this.annoncer(tenantId, [waIdOf(contact.phoneE164, contact.bsuid, null)]);
     }
     // Un STOP levé depuis la fiche s'annonce de même, après le `commit`.
-    if (ecrit.leve) await this.annoncerLeve(tenantId, [waIdOf(contact.phoneE164, contact.bsuid)]);
+    if (ecrit.leve) await this.annoncerLeve(tenantId, [waIdOf(contact.phoneE164, contact.bsuid, null)]);
     return {
       contact,
       addedTags: edits.addTags.filter((t) => !avant.has(t) && apres.has(t)),
@@ -2043,7 +2056,7 @@ export class PgContactStore implements ContactStore {
     );
     const compte = res.rows[0];
     if (compte && compte.passes.length > 0) {
-      await this.annoncer(tenantId, compte.passes.map((p) => waIdOf(p.phone_e164, p.bsuid)));
+      await this.annoncer(tenantId, compte.passes.map((p) => waIdOf(p.phone_e164, p.bsuid, null)));
     }
     return { affected: compte?.ecrites ?? 0, stopsGardes: compte?.gardes ?? 0 };
   }
@@ -2197,11 +2210,11 @@ export class PgContactStore implements ContactStore {
     const purger = async (): Promise<BilanPurge> => {
       // Numéros des contacts visés, lus avant l'anonymisation : le cache RCS est indexé en E.164 (`+33…`), pas en wa_id.
       const cibles = await client.query<{
-        phone_e164: string | null; bsuid: string | null; opt_in_status: string; opt_out_at: Date | null; rcs_optout_at: Date | null;
+        phone_e164: string | null; bsuid: string | null; visiteur_id: string | null; opt_in_status: string; opt_out_at: Date | null; rcs_optout_at: Date | null;
       }>(
         // `for update` : un STOP qui arrive pendant la purge attend qu'elle finisse, ou bien il est lu ici. Sans verrou, la
         // purge lisait l'état d'avant, le STOP s'écrivait sur la fiche, puis l'anonymisation l'emportait sans entrée de refus.
-        `select phone_e164, bsuid, opt_in_status, opt_out_at, rcs_optout_at from contacts where tenant_id = $1 and id = any($2::uuid[])
+        `select phone_e164, bsuid, visiteur_id, opt_in_status, opt_out_at, rcs_optout_at from contacts where tenant_id = $1 and id = any($2::uuid[])
           for update`,
         [tenantId, ids],
       );
@@ -2266,11 +2279,11 @@ export class PgContactStore implements ContactStore {
       const convIds = fils.rows.map((r) => r.id);
       const waIds = fils.rows.map((r) => r.wa_id);
       // 🔴 TOUS LES IDENTIFIANTS DE LA PERSONNE, par lesquels chaque table qui porte un `wa_id` est visée plus bas : les
-      // numéros de ses fils, les chiffres de sa fiche ET son BSUID, les trois formes que `matchWaIdPredicat` rattache à une
-      // fiche. La rétention efface les fils et garde la fiche : un jeu tiré des seuls fils laissait, à une demande
-      // d'effacement tardive, le numéro (revue finale du widget, 2026-10-03) ou le BSUID (2026-11-06).
-      const bsuids = cibles.rows.map((r) => r.bsuid).filter((b): b is string => b !== null);
-      const waIdsDeLaPersonne = [...new Set([...waIds, ...waIdsDuNumero, ...bsuids])];
+      // numéros de ses fils, les chiffres de sa fiche, son BSUID ET son identifiant de visiteur, tout ce que
+      // `matchWaIdPredicat` rattache à une fiche. La rétention efface les fils et garde la fiche : un jeu tiré des seuls fils
+      // laissait, à une demande d'effacement tardive, le numéro (revue finale du widget, 2026-10-03) ou le BSUID (2026-11-06).
+      const autresAdresses = cibles.rows.flatMap((r) => [r.bsuid, r.visiteur_id]).filter((a): a is string => typeof a === 'string');
+      const waIdsDeLaPersonne = [...new Set([...waIds, ...waIdsDuNumero, ...autresAdresses])];
 
       // Les ventes attribuées (migration 0261) : le numéro de commande retrouve la personne chez Shopify, il part ; le
       // montant, la devise et la source restent, pour qu'un chiffre déjà lu ne change pas.
@@ -2419,7 +2432,7 @@ export class PgContactStore implements ContactStore {
 
       const res = await client.query(
         `update contacts
-            set phone_e164 = 'anon:' || gen_random_uuid(), bsuid = null, profile_name = null,
+            set phone_e164 = 'anon:' || gen_random_uuid(), bsuid = null, visiteur_id = null, profile_name = null,
                 fields = '{}'::jsonb, deleted_at = coalesce(deleted_at, now()), anonymized_at = now(),
                 -- Le JETON PUBLIC part avec le reste (migration 0106) : il designe cette personne dans des
                 -- URL qui circulent encore. Le garder laisserait un identifiant vivant apres l effacement,

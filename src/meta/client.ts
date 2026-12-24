@@ -64,6 +64,33 @@ function enTeteMeta(e: EnTeteMedia): { type: EnTeteMedia['type'] } & Partial<Rec
   return { type: e.type, [e.type]: objet };
 }
 
+/**
+ * Les boutons de réponse d'un message libre, dans les limites de WhatsApp (3 boutons, 20 caractères). Numérotés AVANT que les
+ * titres vides tombent : `btn:<i>` désigne toujours la branche de l'éditeur. Lus aussi par le chat du site
+ * (`src/chat-site/envois.ts`), qui affiche les mêmes boutons sous les mêmes identifiants.
+ */
+export function boutonsDeReponse(buttons: readonly { text: string }[]): { id: string; title: string }[] {
+  return buttons
+    .map((b, i) => ({ id: `btn:${i}`, title: b.text.trim().slice(0, 20) }))
+    .filter((b) => b.title !== '')
+    .slice(0, 3);
+}
+
+/** Les lignes d'une liste, dans les limites de WhatsApp (10 lignes, 24 et 72 caractères) : même contrat que `boutonsDeReponse`. */
+export function lignesDeListe(rows: readonly { title: string; description?: string }[]): { id: string; title: string; description?: string }[] {
+  return rows
+    .map((r, i) => ({
+      id: `row:${i}`,
+      title: String(r.title ?? '').trim().slice(0, 24),
+      ...(r.description && r.description.trim() !== '' ? { description: r.description.trim().slice(0, 72) } : {}),
+    }))
+    .filter((r) => r.title !== '')
+    .slice(0, 10);
+}
+
+/** Le bouton qui ouvre une liste, dans la limite de WhatsApp. */
+export const boutonDeListe = (libelle: string): string => libelle.trim().slice(0, 20) || 'Choisir';
+
 export class MetaClient {
   private readonly transport: HttpTransport;
   private readonly token: string;
@@ -179,17 +206,13 @@ export class MetaClient {
    * pas de l'accessibilité de notre hébergement au moment où Meta va le chercher.
    */
   async sendInteractive(to: string, body: string, buttons: { text: string }[], enTete?: EnTeteMedia): Promise<SendResult> {
-    const replyButtons = buttons
-      .map((b, i) => ({ type: 'reply' as const, reply: { id: `btn:${i}`, title: b.text.trim().slice(0, 20) } }))
-      .filter((b) => b.reply.title !== '')
-      .slice(0, 3);
     return this.envoyer(to, {
       type: 'interactive',
       interactive: {
         type: 'button',
         ...(enTete ? { header: enTeteMeta(enTete) } : {}),
         body: { text: body },
-        action: { buttons: replyButtons },
+        action: { buttons: boutonsDeReponse(buttons).map((reply) => ({ type: 'reply' as const, reply })) },
       },
     });
   }
@@ -227,22 +250,14 @@ export class MetaClient {
     buttonLabel: string,
     rows: { title: string; description?: string }[],
   ): Promise<SendResult> {
-    const lignes = rows
-      .map((r, i) => ({
-        id: `row:${i}`,
-        title: String(r.title ?? '').trim().slice(0, 24),
-        ...(r.description && r.description.trim() !== '' ? { description: r.description.trim().slice(0, 72) } : {}),
-      }))
-      .filter((r) => r.title !== '')
-      .slice(0, 10);
     return this.envoyer(to, {
       type: 'interactive',
       interactive: {
         type: 'list',
         body: { text: body.slice(0, 4096) },
         action: {
-          button: buttonLabel.trim().slice(0, 20) || 'Choisir',
-          sections: [{ rows: lignes }],
+          button: boutonDeListe(buttonLabel),
+          sections: [{ rows: lignesDeListe(rows) }],
         },
       },
     });

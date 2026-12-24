@@ -40,6 +40,7 @@ import { estDemandeArret } from '../crm/consentement';
 import { sousActions } from '../../web/lib/partage/actions-bloc';
 import { extraireDuJson } from '../../web/lib/partage/extraire-json';
 import type { UserFieldType } from '../crm/types';
+import { canalDuFil, estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * Résultat d'un démarrage : `true` = parti, une chaîne = pas parti, avec la raison exacte (pour que la
@@ -105,10 +106,11 @@ const TOUJOURS_WHATSAPP: ReadonlySet<string> = new Set(['sendTemplate', 'sendFlo
  *
  * Même règle que `apply` : modèle, formulaire et question partent toujours par WhatsApp ; un message rapide
  * suit le canal du parcours, qui ne change en cours de liste que par un envoi WhatsApp (déjà compté ici).
- * Un e-mail seul, un RCS seul, des actions seules : « non », le scénario tourne sur un numéro délié.
+ * Un e-mail seul, un RCS seul, des actions seules : « non », le scénario tourne sur un numéro délié. « Non » aussi pour tout
+ * parcours du chat du site, modèle compris : ses messages s'écrivent dans le fil du visiteur (`src/chat-site/envois.ts`).
  */
 export function envoieParWhatsApp(steps: readonly WalkStep[], canalEntrant: RunChannel): boolean {
-  return steps.some(({ action: a }) => TOUJOURS_WHATSAPP.has(a.kind) || (a.kind === 'sendQuickMessage' && canalEntrant === 'whatsapp'));
+  return canalEntrant !== 'site' && steps.some(({ action: a }) => TOUJOURS_WHATSAPP.has(a.kind) || (a.kind === 'sendQuickMessage' && canalEntrant === 'whatsapp'));
 }
 
 /**
@@ -1012,6 +1014,7 @@ export class WorkflowExecutor {
        * (comme après un refus du Crédit WhatsApp) : un « Marketing, puis message rapide » n'enverrait sinon que la suite,
        * orpheline. Les étiquettes et les champs se posent encore. La décision vient du chemin (le paramètre), jamais de
        * `sendTemplate`, que les campagnes et l'API empruntent pour un modèle qu'elles ont trié sur leur propre règle.
+       * Jamais sur le chat du site : le modèle s'affiche à quelqu'un qui est en train d'écrire, il ne va le chercher nulle part.
        */
       if (refusMarketing && EST_UN_ENVOI.has(a.kind)) {
         await this.mesurer(tenantId, workflowId, nodeId, waId, 'failed');
@@ -1020,7 +1023,7 @@ export class WorkflowExecutor {
       // Le premier modèle de la liste consomme l'exemption, qu'il soit Marketing ou non : le SUIVANT est gardé.
       const ouverture = a.kind === 'sendTemplate' && ouvertureAExempter;
       if (a.kind === 'sendTemplate') ouvertureAExempter = false;
-      if (exigeAccordMarketing !== false && a.kind === 'sendTemplate' && !ouverture) {
+      if (exigeAccordMarketing !== false && a.kind === 'sendTemplate' && !ouverture && !estAdresseDeVisiteur(waId)) {
         const categorie = await this.deps.categorieDuModele(tenantId, a.templateName, a.language);
         if (categorie === null || categorie === 'marketing') {
           accord ??= await this.deps.aAccordMarketing(tenantId, waId);
@@ -1179,8 +1182,8 @@ export class WorkflowExecutor {
         const rate = typeof dit === 'string' && dit !== '';
         // Un template, un formulaire ou une question partent par WhatsApp et y ramènent le parcours (c'est ainsi
         // qu'on bascule de canal). Pour la question, l'oublier gèlerait le parcours : la réponse arriverait par
-        // WhatsApp sur un run marqué `rcs`, et la garde d'étanchéité l'ignorerait.
-        if (!rate && (a.kind === 'sendTemplate' || a.kind === 'sendFlow' || a.kind === 'sendQuestion')) canal = 'whatsapp';
+        // WhatsApp sur un run marqué `rcs`, et la garde d'étanchéité l'ignorerait. Le parcours d'un visiteur du site y reste.
+        if (!rate && (a.kind === 'sendTemplate' || a.kind === 'sendFlow' || a.kind === 'sendQuestion')) canal = canalDuFil(waId);
         if (rate) {
           if (refus === null) refus = dit;
           // Le STOP en RCS est une règle, comme le STOP WhatsApp : il reste hors du journal.
@@ -1670,9 +1673,9 @@ export class WorkflowExecutor {
    * câblée -> parcours terminé, jamais la sortie « envoyé ». Les actions des walks successifs sont
    * accumulées : l'appelant les applique en un lot.
    */
-  /** L'agent est-il allumé pour ce tenant ? */
-  private async mbaActif(tenantId: string): Promise<boolean> {
-    return this.deps.mbaActifPour(tenantId);
+  /** L'agent de Meta est-il le répondeur de ce contact ? Jamais d'un visiteur du site : il ne parle que sur WhatsApp. */
+  private async mbaActif(tenantId: string, waId: string): Promise<boolean> {
+    return !estAdresseDeVisiteur(waId) && this.deps.mbaActifPour(tenantId);
   }
 
   /**
@@ -1724,7 +1727,7 @@ export class WorkflowExecutor {
    * ferait échouer un envoi déjà parti.
    */
   private async rendreLaMainAMba(tenantId: string, waId: string, opts: { transmettre?: string } = {}): Promise<void> {
-    if (!(await this.mbaActif(tenantId))) {
+    if (!(await this.mbaActif(tenantId, waId))) {
       // Aucun appel Meta si l'agent n'est pas le répondeur (éteint, ou en veille, RC6). Le message « à côté », lui, va au
       // répondeur du mode (lot 5, RC6) ; sans message, le fil reste aux robots, et c'est le prochain message du contact
       // qui relance le répondeur.
@@ -1789,7 +1792,7 @@ export class WorkflowExecutor {
     for (let i = 0; i < MAX_RCS_ENCHAINES; i++) {
       // `attendreLesAppels` : ce chemin sait reprendre un parcours endormi (réveil court), donc une Condition qui suit un
       // Appel API ou une Fonction JS lira la valeur rangée, pas celle d'avant l'appel (plan `2026-11-11-appel-api-puis-condition.md`).
-      const r = walk(graph, depart, ctx, { mbaActif: await this.mbaActif(tenantId), attendreLesAppels, evenement });
+      const r = walk(graph, depart, ctx, { mbaActif: await this.mbaActif(tenantId, waId), attendreLesAppels, evenement });
       actions.push(...r.actions);
       if (r.rest.status !== 'rcs_send') return { actions, rest: r.rest, canal };
 
@@ -2158,16 +2161,16 @@ export class WorkflowExecutor {
     // `sendKey` aléatoire : le run n'existe pas encore en base. Ce qui protège d'un double envoi ici, c'est le
     // claim atomique du destinataire côté campagne, pas l'idempotence RBM.
     const { actions: marchees, rest, canal: apresWalk } = await this.walkResolved(tenantId, contact.waId, graph, startNodeId, ctx, opts.politique.publieLesEtiquettes, randomUUID(),
-      'whatsapp', undefined, (opts.evenement ?? null) !== null);
+      canalDuFil(contact.waId), undefined, (opts.evenement ?? null) !== null);
     // Départ `deja_envoye` : le template du bloc de départ est DÉJÀ parti (le moteur de campagne l'a envoyé, Meta l'a
     // accepté) ; seule sa suite part d'ici.
     const actions = opts.dejaEnvoye ? sansLEnvoiDuBloc(marchees, startNodeId) : marchees;
     // Garde fenêtre 24 h : sans `fenetreLevee`, un message de session en ouverture serait rejeté par Meta
     // (131047). `POST /campaigns` refuse déjà un tel scénario ; ceci est le filet à l'exécution. Le bloc agent
     // ne produit aucune action mais écrit du texte libre : on teste aussi le repos, sinon l'agent enverrait hors
-    // fenêtre après que le modèle a été payé.
+    // fenêtre après que le modèle a été payé. Le chat du site n'a pas de fenêtre : on écrit à un visiteur quand on veut.
     const ouvreParUnAgent = rest.status === 'agent_turn';
-    if (!opts.fenetreLevee && (ouvreParUnAgent || actions.some((e) => e.action.kind === 'sendFlow' || e.action.kind === 'sendQuickMessage' || e.action.kind === 'sendQuestion'))) {
+    if (!opts.fenetreLevee && !estAdresseDeVisiteur(contact.waId) && (ouvreParUnAgent || actions.some((e) => e.action.kind === 'sendFlow' || e.action.kind === 'sendQuickMessage' || e.action.kind === 'sendQuestion'))) {
       // eslint-disable-next-line no-console
       console.error(`workflow ${workflowId}: ouverture par un message de session (flow/message rapide/question/agent) hors fenêtre 24 h, run non démarré pour ${contact.waId}`);
       return ouvreParUnAgent
@@ -2411,7 +2414,7 @@ export class WorkflowExecutor {
     const attente = await this.templateQuiAttend(tenantId, waId, bloc);
     if (!attente) return false;
     if (etapeOffreUnChoix(actionOf(attente.node)) || delaiSansReponseMs(attente.node) > 0) return false;
-    if (attente.run.evenement === null && !(await this.mbaActif(tenantId))) return false;
+    if (attente.run.evenement === null && !(await this.mbaActif(tenantId, waId))) return false;
     await this.advance(tenantId, waId, `${wamid}:livre`, null, 'whatsapp',
       { reaction: false, messageCite: wamid, livraison: { issue: 'livre', bloc } });
     return true;
@@ -2537,7 +2540,7 @@ export class WorkflowExecutor {
     }
     const canal: RunChannel = attente.run.channel ?? 'whatsapp';
     const ctx = await this.buildCtx(tenantId, waId, input.graphe);
-    const { actions, rest } = walk(input.graphe, input.noeudId, ctx, { mbaActif: await this.mbaActif(tenantId) });
+    const { actions, rest } = walk(input.graphe, input.noeudId, ctx, { mbaActif: await this.mbaActif(tenantId, waId) });
     const refusDeRepos: Partial<Record<WalkRest['status'], string>> = {
       agent_turn: 'ce bloc redonne la main a un agent, impossible depuis un agent',
       inbox: 'ce bloc remonte la conversation a un humain, utilisez l outil d escalade',
@@ -2610,8 +2613,8 @@ export class WorkflowExecutor {
    *   3. sinon le scénario n'a rien prévu pour cette réponse : on clôt le run et l'agent reprend la parole
    *      (la 1re arête enverrait « non merci » dans la branche du bouton « Oui »).
    *
-   * `canalRetour` = le tuyau d'où vient le retour. Défaut `whatsapp` : la porte Meta
-   * (webhooks/workflow-advance.ts) ne reçoit que du WhatsApp ; les portes RCS le passent explicitement.
+   * `canalRetour` = le tuyau d'où vient le retour. Défaut : celui de l'adresse, le chat du site pour un visiteur, WhatsApp
+   * sinon (la porte Meta, webhooks/workflow-advance.ts, ne reçoit que du WhatsApp) ; les portes RCS le passent explicitement.
    *
    * `entrant.reaction` = le message est une réaction (un emoji, ou son retrait), lu sur son TYPE par la porte Meta.
    * Sur un bloc agent, elle ne réveille pas l'agent ; ailleurs, elle n'est jamais transmise comme un message « à
@@ -2622,7 +2625,7 @@ export class WorkflowExecutor {
    * formulaire de WhatsApp Manager, qui n'a pas notre `_ref` (décision de Julien du 2026-10-15).
    */
   async advance(
-    tenantId: string, waId: string, messageId: string, boutonRecu: string | null = null, canalRetour: RunChannel = 'whatsapp',
+    tenantId: string, waId: string, messageId: string, boutonRecu: string | null = null, canalRetour: RunChannel = canalDuFil(waId),
     entrant: EntrantAvance = { reaction: false },
   ): Promise<boolean | void> {
     const leDernier = await this.deps.runs.findWaitingByWaId(tenantId, waId);
@@ -2916,10 +2919,10 @@ export class WorkflowExecutor {
         // balayage la rendrait aux robots sans que personne n'ait répondu.
         await this.deps.escalateToHuman(tenantId, waId, null, sansSource, run.workflowId, true);
       } else {
-        // (a) : son message part aussi chez l'agent de Meta, qui y répond. Seulement un vrai message WhatsApp :
+        // (a) : son message part aussi chez l'agent de Meta, qui y répond. Seulement un vrai message du contact :
         // cette branche reçoit aussi des réactions et des rapports RCS, qui ne sont pas des messages du client. Une
         // réaction se reconnaît à son type : une réaction sans identifiant de message visé n'a pas de `buttonPayload`.
-        const unMessage = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && !signalDeBloc(entrant);
+        const unMessage = buttonPayload === null && canalRetour !== 'rcs' && !entrant.reaction && !signalDeBloc(entrant);
         await this.rendreLaMainAMba(tenantId, waId, unMessage ? { transmettre: messageId } : {});
       }
       return;
@@ -3006,7 +3009,7 @@ export class WorkflowExecutor {
        * part quand même. Une détection incomplète laisse l'agent parler, jamais l'inverse.
        */
       const aLuLaSaisie = aRecueilliLaSaisie(graph, actions);
-      const sansReponse = buttonPayload === null && canalRetour === 'whatsapp' && !entrant.reaction && partis === 0 && !aLuLaSaisie;
+      const sansReponse = buttonPayload === null && canalRetour !== 'rcs' && !entrant.reaction && partis === 0 && !aLuLaSaisie;
       await this.rendreLaMainAMba(tenantId, waId, sansReponse ? { transmettre: messageId } : {});
     }
     // Transition fraîche vers un bloc agent (distincte de la branche du haut, où le run y était déjà) : la

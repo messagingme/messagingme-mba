@@ -11,6 +11,7 @@ import { messagingTarget, type SendResult, type TemplateSpec } from '../meta/typ
 import { carouselSendBlocker, headerMediaSendBlocker } from '../meta/template-components';
 import { FLOW_ENTRY_SCREEN } from '../meta/flow-json';
 import type { OutboundCarouselCard } from '../meta/template-components';
+import type { TemplateSummary } from '../meta/templates';
 import type { PgTrackedLinkStore } from '../links/tracked-links.pg';
 import type { PgTemplateHintStore } from '../crm/template-hints.pg';
 import type { PgContactStore } from '../crm/contact-store.pg';
@@ -38,6 +39,9 @@ import { jetonDeFormulaire } from '../../web/lib/partage/rangement-formulaire';
  */
 export type EnvoisDeBloc = Pick<WorkflowExecutorDeps, 'sendTemplate' | 'sendQuickMessage' | 'sendQuestion' | 'sendFlow' | 'signalerSaisie'>;
 
+/** Ce que le destinataire d'un template lit : le chat du site l'affiche lui-même, là où Meta le garde pour WhatsApp. */
+export type AffichageDuModele = Pick<TemplateSummary, 'body' | 'headerText' | 'footer' | 'buttons' | 'boutonsNonRelus' | 'carousel'>;
+
 /**
  * Ce que la lecture d'un template chez Meta rend (`templateVarInfo`, mise en cache dans le câblage et partagée
  * avec les campagnes et l'API publique).
@@ -61,9 +65,11 @@ export type TplInfo = {
   category?: string;
   /**
    * Pourquoi aucun envoi de ce template ne peut partir (`raisonNonEnvoyable`), `null` s'il le peut. Seule
-   * l'API publique le lit (`verdictModele`) : le worker juge ses propres visuels à l'envoi.
+   * l'API publique et le chat du site le lisent : le worker juge ses propres visuels à l'envoi.
    */
   nonEnvoyable: string | null;
+  /** Lu par le chat du site seul (`src/chat-site/envois.ts`), qui refuse un modèle sans lui. */
+  affichage?: AffichageDuModele;
 };
 
 /** Le nom sous lequel un PDF arrive chez le contact : le sien, avec l'extension que WhatsApp lit pour l'icône. */

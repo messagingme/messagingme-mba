@@ -1674,13 +1674,13 @@ describe('POST .../send-file', () => {
   const PDF = 'https://api.example/m/0123456789abcdefghjkmnpqrs.pdf';
   const url = '/tenants/t1/conversations/c1/send-file';
 
-  function banc(o: { fenetre?: boolean; filiere?: 'api' | 'application'; depot?: null } = {}) {
+  function banc(o: { waId?: string; fenetre?: boolean; filiere?: 'api' | 'application'; depot?: null } = {}) {
     const depots: Array<[string, string]> = [];
     const envois: Array<[string, string, string, Record<string, unknown>]> = [];
     const traces: Array<[string, string, string | null, string, string | undefined, string | null | undefined]> = [];
     const a = app({
       inbox: {
-        getConversationContext: async (id) => (id === 'c1' ? { waId: '33611', windowOpen: o.fenetre ?? true, lastInboundAt: '2026-07-06T00:00:00.000Z' } : null),
+        getConversationContext: async (id) => (id === 'c1' ? { waId: o.waId ?? '33611', windowOpen: o.fenetre ?? true, lastInboundAt: '2026-07-06T00:00:00.000Z' } : null),
         recordOutbound: async (id, body, msgId, origine, type, _c, _n, sender) => { traces.push([id, body, msgId, origine, type, sender]); },
       },
       application: { filiere: async () => o.filiere ?? 'api', envoyer: async () => { throw new Error('pas d’envoi par l’application'); } },
@@ -1717,6 +1717,15 @@ describe('POST .../send-file', () => {
     const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF } });
     expect(res.statusCode).toBe(422);
     expect(res.json()).toMatchObject({ code: 'window_closed' });
+    expect([depots, envois]).toEqual([[], []]);
+    await a.close();
+  });
+
+  it('🔴 un visiteur du site : 422 unsupported_on_site_chat, et son fichier n’est jamais déposé chez Meta', async () => {
+    const { a, depots, envois } = banc({ waId: 'site_0123456789abcdef0123456789abcdef' });
+    const res = await a.inject({ method: 'POST', url, ...auth(), payload: { fichier: PDF } });
+    expect(res.statusCode).toBe(422);
+    expect(res.json()).toMatchObject({ code: 'unsupported_on_site_chat' });
     expect([depots, envois]).toEqual([[], []]);
     await a.close();
   });

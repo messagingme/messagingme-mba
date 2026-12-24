@@ -42,7 +42,8 @@ import { telechargerEnteteProduction } from '../api/entete-par-url';
 import type { OutboundCarouselCard } from '../meta/template-components';
 import { WorkflowExecutor } from './executor';
 import { creerLancements } from './lancements';
-import { creerEnvoisDeBloc, type TplInfo } from './envois-bloc';
+import { creerEnvoisDeBloc, type DepsEnvoisDeBloc, type TplInfo } from './envois-bloc';
+import { creerEcrireAuVisiteur, creerEnvoisDuSite, envoisSelonLAdresse } from '../chat-site/envois';
 import { creerMarqueurCalendly } from '../calendly/marque';
 import { PgCalendlyStore } from '../calendly/store.pg';
 import { creerReveilCourt } from './reveil-court';
@@ -50,7 +51,7 @@ import { buildRcsStack } from '../rcs/factory';
 import { urlRappelRcs } from '../rcs/callback';
 import { adressesPubliques } from '../lib/adresses-publiques';
 import { estUuid } from '../http/scope';
-import { waIdOfTarget } from '../crm/identity';
+import { estAdresseDeVisiteur, waIdOfTarget } from '../crm/identity';
 import { PgRcsAgentStore } from '../rcs/store.pg';
 import { PgTrackedLinkStore } from '../links/tracked-links.pg';
 import { TraceurLiensRcs } from '../links/traceur-rcs';
@@ -324,6 +325,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
       ...(tpl.carousel ? { carousel: tpl.carousel } : {}),
       ...(media ? { headerFormat: media } : {}),
       ...(tpl.headerMediaUrl ? { headerMediaUrl: tpl.headerMediaUrl } : {}),
+      affichage: tpl,
     };
     tplVarCache.set(key, { at: Date.now(), ...info });
     return info;
@@ -351,14 +353,20 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     espaceABranchement: (tenant) => calendlyPourMarque.espaceABranchement(tenant),
     ficheDuWaId: (tenant, waId) => contactStore.findIdByWaId(tenant, waId),
   });
-  const envois = creerEnvoisDeBloc({
+  const depsEnvois: DepsEnvoisDeBloc = {
     dryRun, clientWhatsApp, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact,
     trackedLinks, hintStore, contactStore, varsDuContact, inboxStore, ecranDEntree,
     marquerLienDeBouton: (tenant, waId, url) => marqueurCalendly.parWaId(tenant, waId, url),
     // Le jeton du contact attribue le clic ; sa lecture en échec rend un lien anonyme, jamais un envoi raté.
     tracerLienDeBouton: async (tenant, waId, url) =>
       traceurLiens.tracerAdresse(tenant, url, (await trackedLinks.jetonPourE164(tenant, waId, fabriquerJeton).catch(() => null)) ?? undefined),
-  });
+  };
+  // Les mêmes envois vers un visiteur du site : ils écrivent dans son fil, sans rien demander à Meta (`src/chat-site/envois.ts`).
+  const ecrireAuVisiteur = creerEcrireAuVisiteur(inboxStore);
+  const envois = envoisSelonLAdresse(creerEnvoisDeBloc(depsEnvois), creerEnvoisDuSite(depsEnvois, {
+    ecrire: ecrireAuVisiteur,
+    ficheDuFichier: (tenant, code) => mediatheque.ficheServie(tenant, code),
+  }));
 
   // Contexte d'évaluation du contact (état CRM + fuseau/horaires du tenant). Partagé par les blocs `condition`
   // d'un scénario et le filtre `conditionGroup` d'une automation : une seule définition, même sémantique.
@@ -566,6 +574,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
         tenantId: tenant, waId, workflowId, runId: null, messageId: null, canal: null,
         erreur: issue === 'mba_eteint'
           ? 'bloc « Envoyer au MBA » : l’agent de Meta est éteint, la conversation est passée à l’équipe'
+          : issue === 'hors_whatsapp'
+          ? 'bloc « Envoyer au MBA » : l’agent de Meta ne répond que sur WhatsApp, la conversation du site est passée à l’équipe'
           : 'bloc « Envoyer au MBA » : le contact n’a pas pu être confié à l’agent de Meta (contact désabonné ou bloqué, aucun numéro, ou refus de Meta), la conversation est passée à l’équipe',
       }).catch(() => {});
     },
@@ -666,8 +676,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
       sheetChoisie: async (t, id) => (await new PgConnexionsGoogle(pool).sheet(t, id)) !== null,
       contact: async (t, waId) => {
         const etat = await contactStore.getContactStateByWaId(t, waId);
-        // Sans téléphone (un contact connu par son seul identifiant Meta), aucune ligne ne pourrait se retrouver : rien.
-        return etat?.phone ? { telephone: etat.phone, champs: etat.fields } : null;
+        return etat ? { telephone: etat.phone, champs: etat.fields } : null;
       },
       resume: async (t, waId) => (await contactStore.analyseEtResumeParWaId(t, waId))?.resume ?? null,
       nomEspace: async (t) => (await pool.query<{ name: string }>('select name from tenants where id = $1', [t])).rows[0]?.name ?? '',
@@ -736,8 +745,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
         : run.evenement.origine.startsWith(prefixeHubspot()) ? parcoursHubspotEncoreVoulu(lignesHubspotPourParcours, tenant, run.evenement.origine)
           : run.evenement.origine.startsWith('woocommerce:') ? parcoursWooEncoreVoulu(wooPourParcours, tenant, run.evenement.origine)
             : parcoursShopifyEncoreVoulu(shopifyPourParcours, tenant, run.evenement.origine),
-    // Modèle, message rapide, question et formulaire : `src/workflow/envois-bloc.ts`, étalés tels quels. Leur
-    // contrat est tenu par le type de retour de `creerEnvoisDeBloc` ; une clé réécrite APRÈS cet étalement le
+    // Modèle, message rapide, question et formulaire : `src/workflow/envois-bloc.ts` et `src/chat-site/envois.ts`, étalés tels
+    // quels. Leur contrat est tenu par le type de retour (`EnvoisDeBloc`) ; une clé réécrite APRÈS cet étalement le
     // remplacerait sans erreur de compilation, seuls les tests du vrai câblage le voient.
     ...envois,
     // Node « Envoi de mail » : `apply` enveloppe cet appel d'un try/catch best-effort, rien ici ne doit faire
@@ -754,6 +763,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
    */
   const envoyerTexteAgent = async (tenant: string, waId: string, texte: string): Promise<string | void> => {
     if (dryRun) return; // DRY_RUN : aucun appel Meta
+    // Un visiteur du site, quelle que soit la filière de l'espace : ni numéro ni application, le message s'écrit dans son fil.
+    if (estAdresseDeVisiteur(waId)) { await ecrireAuVisiteur(tenant, waId, { texte }, 'ia'); return; }
     let messageId: string;
     // La filière application : par le service de connexions, sans numéro de Meta.
     if ((await application.filiere(tenant)) === 'application') {

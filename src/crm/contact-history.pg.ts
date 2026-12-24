@@ -139,12 +139,12 @@ export interface ContactHistory {
 }
 
 /**
- * Les deux identités d'une ligne de `contacts` (`digits`, `bsuid`), préfixées par `<alias>.` s'il y en a un. UN seul
+ * Les identités d'une ligne de `contacts` (`digits`, `bsuid`, `visiteur_id`), préfixées par `<alias>.` s'il y en a un. UN seul
  * texte, cité par `CONTACT_IDENTITES_SQL` (un contact désigné par `$2`) et par `filDeLaFicheSql` (chaque ligne d'une
  * requête) : recopiée, la dérivation divergerait en silence et les deux ne rattacheraient plus les mêmes fils.
  */
 const identitesDeLaFiche = (f: string): string => `nullif(regexp_replace(coalesce(${f}phone_e164, ''), '[^0-9]', '', 'g'), '') as digits,
-                nullif(${f}bsuid, '') as bsuid`;
+                nullif(${f}bsuid, '') as bsuid, ${f}visiteur_id as visiteur_id`;
 
 /**
  * Les identités d'un contact, dérivées en SQL (`$1` = tenant, `$2` = contact), à poser en CTE `ct`.
@@ -161,7 +161,7 @@ export const CONTACT_IDENTITES_SQL = `select id,
  * (le résumé d'une conversation absente de la liste). À citer, jamais à réécrire.
  */
 export const CONVERSATION_DU_CONTACT_SQL =
-  `(c.contact_id = ct.id or c.wa_id = any(array_remove(array[ct.digits, ct.bsuid], null)))`;
+  `(c.contact_id = ct.id or c.wa_id = any(array_remove(array[ct.digits, ct.bsuid, ct.visiteur_id], null)))`;
 
 /**
  * LE FIL D'UNE FICHE, en sous-requête scalaire sur la ligne `<alias>` de `contacts` (`lien_conversation`, plan

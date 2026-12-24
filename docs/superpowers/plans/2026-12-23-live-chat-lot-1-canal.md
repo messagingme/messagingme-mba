@@ -54,7 +54,8 @@ espace ne partagent pas un identifiant, deux espaces oui (intégration).
 - `CLE_VISITEUR = 'visiteur_id'`, réservée comme `CLE_LIEN_CONVERSATION`, hors de `SYSTEM_FIELD_KEYS`.
 
 **Ce que ça fait**
-- `messagingTarget` et l'envoi RCS lèvent sur un visiteur. Import, API et console refusent un `bsuid` en `site_`.
+- `messagingTarget` lève sur un visiteur, et l'envoi RCS le rend « injoignable » (`not_rcs_reachable`) sans appeler le
+  fournisseur. Import, API et console refusent un `bsuid` en `site_`.
 - Le magasin des contacts : prédicat commun, naissance depuis un entrant, purge (fils, webhooks, documents, échecs), contacts
   inactifs, lecture de l'adresse d'une fiche.
 - Le magasin des messages écrit `site` dès que l'adresse est celle d'un visiteur, quoi que passe l'appelant.
@@ -74,13 +75,15 @@ l'adresse du numéro ; un inventaire automatique des envois (`tests/visiteur-che
 **Interfaces produites**
 - `ContenuDuSite` : `texte`, et selon le message `fichier`, `pied`, `boutons`, `liste`, `cartes`. Les identifiants de bouton et
   de ligne sont ceux de WhatsApp (`btn:<i>`, `row:<i>`, `card:<c>:btn:<b>`), l'index d'origine gardé.
-- `creerEnvoisDuSite(deps): EnvoisDeBloc` et `texteAuVisiteur(…)` ; `envoisSelonLAdresse(whatsapp, site): EnvoisDeBloc`.
+- `creerEcrireAuVisiteur(inbox): EcrireAuVisiteur` ; `creerEnvoisDuSite(whatsapp, deps): EnvoisDeBloc`, qui rejoue
+  `creerEnvoisDeBloc` avec un client qui écrit dans le fil ; `envoisSelonLAdresse(whatsapp, site): EnvoisDeBloc`.
 - `recordOutboundByWaId` reçoit `contenu?`.
 
 **Ce que ça fait** : envoyer, c'est écrire en base, et une écriture qui échoue est un envoi qui échoue. Mêmes refus que sur
 WhatsApp (texte vide, bouton de lien, variable sans valeur, template introuvable ou non approuvé). Un formulaire est refusé par
-son nom jusqu'au lot 3. Une réponse de l'équipe, de l'API ou de Claude à un visiteur est refusée par son nom jusqu'au lot 2.
-« Effacer le contenu », la purge et l'export couvrent `contenu` comme `body`.
+son nom jusqu'au lot 3. Une réponse en texte de l'équipe, de l'API ou de Claude s'écrit dans le fil du visiteur ; un fichier, un
+message au format de Meta ou un modèle est refusé par son nom. « Effacer le contenu » et la purge emportent `contenu` avec la
+ligne.
 
 **Tests** : une paire par bloc, WhatsApp et site, mêmes boutons, mêmes refus ; écriture qui échoue = refus ; DRY_RUN n'écrit rien.
 
@@ -118,7 +121,7 @@ numéro, comparé tel quel. **Test** : deux passages du même visiteur, une seul
 
 1. Une fiche reliée plus tard (numéro ET identifiant) recevrait ses campagnes dans le panneau : `waIdOf` (tâche 2).
 2. Un visiteur effacé pendant que son parcours dort : le parcours part avec la fiche (tâche 2, purge).
-3. Un opérateur répond à un visiteur avant le lot 2 : un refus en clair, jamais un appel à Meta (tâche 3).
+3. Un opérateur envoie un fichier ou un modèle à un visiteur : un refus en clair, jamais un appel à Meta (tâche 3).
 4. Le prédicat élargi perd son index et chaque message WhatsApp balaie la table : lire le plan d'exécution (tâche 2, base).
 5. Un visiteur bloqué pendant que l'agent réfléchit : il ne reçoit rien (tâche 5).
 
@@ -135,6 +138,7 @@ téléphone de Julien. Aucune différence.
 
 1. La migration seule sur `main`, CI verte, `deploy-scaleway.yml` avec `migration=avant`, puis relue en base : colonnes,
    contrainte, `indisvalid`, plan d'exécution du prédicat élargi.
-2. Le code, CI verte, `migration=aucune`.
+2. Le code, CI verte, `migration=avant` : 0379 part avec lui, deux colonnes de `widgets` que seul le lot 2 lira et dont son code ne
+   peut pas se passer (la réception les nommera).
 
 **Retour arrière** : l'image d'avant. L'ancien code ignore les deux colonnes et la contrainte relâchée.

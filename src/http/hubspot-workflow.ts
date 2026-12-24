@@ -362,7 +362,7 @@ export function registerHubspotWorkflow(app: FastifyInstance, deps: HubspotWorkf
 
     // 🔴 Décision 3 : jamais vers une conversation qu'un opérateur tient, jugé AVANT la clé et les plafonds pour que
     // l'historique du workflow le dise. Le moteur le revérifie au démarrage (`workflow_hubspot`, `sauf_operateur`).
-    const waId = waIdOf(e164, null);
+    const waId = waIdOf(e164, null, null);
     if (waId !== null && (await deps.conseillerEnMain(tenantId, waId))) return issue('conseiller_en_main');
 
     // Le scénario jugé comme la liste le juge, avant la clé : un scénario dépublié, ou dont l'ouverture est devenue une
@@ -446,7 +446,7 @@ export function registerHubspotWorkflow(app: FastifyInstance, deps: HubspotWorkf
 
     const declares = await deps.champsDeclares(tenantId);
     // Le PDF propre au contact est recopié AVANT : la fiche ne reçoit que son code (`recopierDocumentRecu`).
-    const recus = await recopierDocumentRecu(deps.documents, tenantId, waIdOf(g.e164, null) ?? g.e164, champs, declares);
+    const recus = await recopierDocumentRecu(deps.documents, tenantId, waIdOf(g.e164, null, null) ?? g.e164, champs, declares);
     const champsFiche = champsDeFiche(recus, declares, tenantId);
     // La fiche telle qu'elle sera après l'écriture : ses champs, moins ceux qu'on retire, plus ceux qu'on pose. Un lead
     // inconnu n'a pas encore de fiche (le cœur la crée) : sa vue n'a que son numéro et les champs reçus.

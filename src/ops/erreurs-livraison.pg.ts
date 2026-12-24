@@ -4,6 +4,7 @@ import { RECIPIENT_FAILED_SQL, INSTANT_ECHEC_SQL, codeMeta } from '../campaign/e
 import { STATS_TZ } from '../stats/range';
 import { PgEchecsMessagesStore } from '../delivery/echecs-messages.pg';
 import { messageDe } from '../lib/erreur';
+import type { Canal } from '../../web/lib/partage/canaux';
 
 /**
  * Le journal des erreurs de livraison : ce que Meta nous a répondu quand un message n'est pas parti, ou n'est
@@ -50,7 +51,7 @@ export interface ErreurLivraison {
    * de scénario, agent), `canal` son tuyau. Absents sur les trois autres origines.
    */
   origineMessage?: string | null;
-  canal?: 'whatsapp' | 'rcs';
+  canal?: Canal;
 }
 
 export interface FiltreErreurs {

@@ -4,6 +4,7 @@ import { forbidNonAdmin, gardeEtendue } from '../auth/middleware';
 import type { Guard, PreHandler } from '../auth/middleware';
 import type { ContactRow, ContactFilters, BulkTarget, BulkEdits, IssueActionEnMasse, LigneAExporter, CertificatEffacement } from '../crm/contact-store.pg';
 import { e164DepuisSaisie } from '../crm/phone';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import type { UserFieldDef } from '../crm/types';
 import type { ContactHistory, ContactSend, ResumeContact } from '../crm/contact-history.pg';
 import type { CoutContact, NiveauEngagement } from '../stats/cost';
@@ -310,7 +311,8 @@ export const saisieDeContact = z.object({
   tags: z.array(z.unknown()).catch([]),
   // 🔴 Opt-in par défaut : saisir un numéro à la main suppose qu'on l'a obtenu de la personne.
   optIn: z.boolean().optional().transform((accord) => accord !== false),
-  bsuid: z.string().trim().min(1).optional().catch(undefined).transform((bsuid) => bsuid?.slice(0, 200)),
+  // L'identifiant d'un visiteur du site n'est pas un BSUID : ignoré, comme une valeur illisible.
+  bsuid: z.string().trim().min(1).refine((v) => !estAdresseDeVisiteur(v)).optional().catch(undefined).transform((bsuid) => bsuid?.slice(0, 200)),
 });
 
 /**

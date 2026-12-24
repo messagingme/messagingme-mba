@@ -9,6 +9,7 @@ import type { DemarreurScenario } from '../repondeur/scenario';
 import type { DemandeALApplication } from '../evenements/besoin-reponse';
 import { leMbaRepond, modeEffectif, reglagesSousLOffre, type ModeRepondeur, type ReglageDuRepondeur } from '../repondeur/mode';
 import type { SourceOffres } from '../offres/offre.pg';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { journaliser } from '../lib/journal';
 import type { RepondeurDeLaReponse } from '../campaign/etages';
 
@@ -67,6 +68,11 @@ import type { RepondeurDeLaReponse } from '../campaign/etages';
  * le fil. Une seconde exception, la campagne (plan du 2026-10-30, migration 0263) : l'étage auquel un message est la
  * première réponse peut DÉSIGNER son répondeur, l'agent de Meta (allumé, même en veille) ou un agent IA, qui remplace le
  * mode pour ce seul message, après les mêmes gardes (`DepsControleDuFil.campagnes`).
+ *
+ * 🔴 UN VISITEUR DU SITE SUIT LE MÊME RÉGLAGE (décision de Julien du 2026-12-23 : « Qui répond » vaut quel que soit le
+ * canal d'entrée). Une différence, imposée par Meta : son agent ne parle que sur WhatsApp. Pour lui, les réglages se
+ * lisent donc avec cet agent éteint (`reglagesDe`, le levier de `sousLOffre`), et `confier` refuse. Un numéro absent,
+ * délié ou suspendu ne retient pas ses robots non plus : rien de ce qu'on lui écrit ne passe par ce numéro.
  *
  * Deux courses sont assumées entre la lecture du détenteur et l'appel à Meta (balayage, client que personne ne
  * suit, lead publicitaire) : un « Reprendre la main » cliqué pendant l'appel, que répare un second clic ; et, sur un
@@ -308,10 +314,11 @@ export class AgentDeMetaGardeLeFil extends Error {
 
 /**
  * Ce que le bloc « Envoyer au MBA » a fait. `confie` : l'agent de Meta tient le contact et a été prévenu ;
- * `mba_eteint` : la frise le dit et l'équipe le tient ; `non_confie` : contact muet, fil de test, aucun numéro, ou
- * Meta a refusé l'ajout, et l'équipe le tient.
+ * `mba_eteint` : la frise le dit et l'équipe le tient ; `hors_whatsapp` : un visiteur du site, à qui l'agent de Meta ne
+ * parle pas, et l'équipe le tient ; `non_confie` : contact muet, fil de test, aucun numéro, ou Meta a refusé l'ajout,
+ * et l'équipe le tient.
  */
-export type IssueEnvoiAuMba = 'confie' | 'mba_eteint' | 'non_confie';
+export type IssueEnvoiAuMba = 'confie' | 'mba_eteint' | 'hors_whatsapp' | 'non_confie';
 
 /**
  * Ce qu'une reprise pour un scénario a donné. `false` = Meta a refusé de céder le fil ; `'operateur'` = un
@@ -520,19 +527,24 @@ export const CAUSE_REOUVERTURE = automatique('le contact réécrit après « Tra
  */
 type IssueConfier =
   | { sorte: 'confie'; numero: string; ajoute: boolean; rendu: boolean }
-  | { sorte: 'agent_eteint' | 'aucun_numero' | 'conversation_de_test' | 'contact_muet' };
+  | { sorte: 'hors_whatsapp' | 'agent_eteint' | 'aucun_numero' | 'conversation_de_test' | 'contact_muet' };
 
 export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
   const { depot } = deps;
 
-  /** Les réglages de l'espace SOUS SON OFFRE (`reglagesSousLOffre`) : la seule lecture des réglages de ce module. */
-  const reglagesDe = (tenantId: string) => reglagesSousLOffre(deps, tenantId);
-  const mbaAllume = async (tenantId: string): Promise<boolean> => (await reglagesDe(tenantId)).mbaEnabled;
+  /**
+   * Les réglages de l'espace SOUS SON OFFRE (`reglagesSousLOffre`), pour ce contact : la seule lecture des réglages de ce
+   * module. L'agent de Meta s'y lit éteint pour un visiteur du site. `null` : la question ne porte sur aucun contact.
+   */
+  const reglagesDe = async (tenantId: string, waId: string | null) => {
+    const r = await reglagesSousLOffre(deps, tenantId);
+    return waId !== null && estAdresseDeVisiteur(waId) ? { ...r, mbaEnabled: false } : r;
+  };
 
   /**
    * Confier la conversation à l'agent : le contact sur sa liste, puis `release`, dans cet ordre (rendu sans être sur
-   * la liste, le fil irait à un agent qui ne parle pas à ce contact). Agent éteint, aucun numéro, ou fil de test sur
-   * un chemin automatique (règle 5) : rien. Lève si Meta refuse l'ajout.
+   * la liste, le fil irait à un agent qui ne parle pas à ce contact). Visiteur du site, agent éteint, aucun numéro, ou
+   * fil de test sur un chemin automatique (règle 5) : rien. Lève si Meta refuse l'ajout.
    *
    * 🔴 Un `release` refusé APRÈS la liste ne lève pas : c'est la liste qui décide si l'agent parle, et `release`
    * n'est utile que quand nous tenons le fil. Meta le refuse quand son agent le tient déjà, ce qui arrive après tout
@@ -546,7 +558,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     // Un geste qui n'est pas automatique DIT s'il garde le consentement : l'oublier ne compile pas (relecture du lot 5).
     o: { automatique: true; faireDeLaPlace: boolean } | { automatique: false; faireDeLaPlace: boolean; consentement: boolean },
   ): Promise<IssueConfier> => {
-    if (!(await mbaAllume(tenantId))) return { sorte: 'agent_eteint' };
+    if (estAdresseDeVisiteur(waId)) return { sorte: 'hors_whatsapp' };
+    if (!(await reglagesDe(tenantId, waId)).mbaEnabled) return { sorte: 'agent_eteint' };
     if (o.automatique && await depot.estConversationDeTest(tenantId, waId)) {
       // eslint-disable-next-line no-console
       console.log(`remise à l’agent de Meta ignorée pour ${waId} : conversation de TEST, le fil reste à l’app`);
@@ -628,7 +641,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
       // confié) : le rendre au répondeur, c'est le lui REPRENDRE, comme « Reprendre la main » (le retrait de la liste).
       // Sinon il le garde chez Meta et répond au prochain message pendant que notre colonne dit l'inverse (relecture du
       // lot 6, décision de Julien du 2026-10-24). La frise écrit alors `prise_mba`, signée de l'auteur du geste.
-      if (!leMbaRepond(await reglagesDe(tenantId))) {
+      if (!leMbaRepond(await reglagesDe(tenantId, waId))) {
         if (!(await deps.liste.retirer(tenantId, waId))) throw new AgentDeMetaGardeLeFil();
         await depot.setControlOwner(tenantId, waId, 'app_workflow', { par, effacerEscalade: true });
         return 'app_workflow';
@@ -637,7 +650,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
       return 'app_workflow';
     }
     // Éteint, ou allumé en veille (RC6) : le fil revient aux robots, et le prochain message relance le répondeur du mode.
-    if (!leMbaRepond(await reglagesDe(tenantId))) {
+    if (!leMbaRepond(await reglagesDe(tenantId, waId))) {
       await depot.setControlOwner(tenantId, waId, 'app_workflow', { par, effacerEscalade: true });
       return 'app_workflow';
     }
@@ -656,7 +669,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     },
 
     async tenuParLApplication(tenantId, waId) {
-      if (modeEffectif(await reglagesDe(tenantId)) !== 'application') return false;
+      if (modeEffectif(await reglagesDe(tenantId, waId)) !== 'application') return false;
       if ((await depot.getControlOwner(tenantId, waId)) !== 'app_workflow') return false;
       // `app_workflow` désigne AUSSI un parcours qui attend la réponse du contact : celui-là, une réponse par l'API le
       // coupe (elle prend le fil), comme avant ce mode ; sinon deux voix parleraient au client. 🔴 Sauf un parcours
@@ -666,7 +679,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     },
 
     async enModeApplication(tenantId) {
-      return modeEffectif(await reglagesDe(tenantId)) === 'application';
+      return modeEffectif(await reglagesDe(tenantId, null)) === 'application';
     },
 
     async reprendreLaMain(tenantId, waId, par) {
@@ -702,7 +715,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     },
 
     async remettreSiPersonneNeSuit(tenantId, waId, contenu, entree) {
-      const reglages = await reglagesDe(tenantId);
+      const reglages = await reglagesDe(tenantId, waId);
+      const surLeSite = estAdresseDeVisiteur(waId);
       const mode = modeEffectif(reglages);
       const fil = await depot.etatDuFil(tenantId, waId);
       const tenuParLEquipe = fil.owner === 'app_human';
@@ -744,7 +758,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
       // 🔴 Le numéro bloqué (lot 4 : suspendu faute de paiement) : ni le répondeur, qui ne pourrait pas répondre et dont
       // le tour serait payé, ni l'agent de Meta, qui répondrait par Meta sur un numéro impayé. Comme sans numéro : rien
       // n'est écrit, le message reste dans l'Inbox.
-      if (await deps.numeros.numeroBloque(tenantId)) return laisserALEquipe();
+      if (!surLeSite && await deps.numeros.numeroBloque(tenantId)) return laisserALEquipe();
       /**
        * Un client que personne ne prendra attend l'équipe : `app_human` et une demande, comme un client que l'agent de
        * Meta n'a pas pu prendre. `only` exclut `app_human` : un opérateur qui a pris le fil entre-temps le garde, sans
@@ -769,7 +783,8 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
         if (await depot.estConversationDeTest(tenantId, waId)) { await laisserALEquipe(); return false; }
         // Un contact désabonné ou bloqué n'est jamais confié à une machine : elle lui parlerait.
         if (await muet()) { await laisserALEquipe(); return false; }
-        const peutEnvoyer = (await deps.numeros.getTenantPhoneNumberId(tenantId)) !== null || await deps.numeros.applicationReliee(tenantId);
+        const peutEnvoyer = surLeSite
+          || (await deps.numeros.getTenantPhoneNumberId(tenantId)) !== null || await deps.numeros.applicationReliee(tenantId);
         if (!peutEnvoyer) { await laisserALEquipe(); return false; }
         return true;
       };
@@ -1051,7 +1066,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
       }
       if (issue.sorte !== 'confie') {
         await aLEquipe();
-        return 'non_confie';
+        return issue.sorte === 'hors_whatsapp' ? 'hors_whatsapp' : 'non_confie';
       }
       await depot.setControlOwner(tenantId, waId, 'mba', { par, only: ['app_workflow', 'mba'], effacerEscalade: true });
       // Le dernier message du contact, pour que l'agent y réponde tout de suite : c'est la promesse du bloc.
@@ -1076,7 +1091,7 @@ export function creerControleDuFil(deps: DepsControleDuFil): ControleDuFil {
     async remettreLeClicHorsParcours(tenantId, waId, messageDeclencheur, entree) {
       // La voie que prendra la remise : le répondeur que désigne la campagne, sinon le mode de l'espace (sous l'offre).
       const designe = await deps.campagnes.repondeurDeLaReponse(tenantId, waId);
-      const voie: ModeRepondeur = designe?.cible ?? modeEffectif(await reglagesDe(tenantId));
+      const voie: ModeRepondeur = designe?.cible ?? modeEffectif(await reglagesDe(tenantId, waId));
       if (!VOIES_QUI_COEXISTENT.has(voie)) return 'ne_coexiste_pas';
       // L'entrée réelle (relecture de 5b) : une réouverture rouvre la demande de l'équipe qui tient le fil, et une
       // redélivrance de Meta ne relance pas le robot.

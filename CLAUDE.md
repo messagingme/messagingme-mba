@@ -408,9 +408,9 @@ un pointeur qui dit seulement OÙ EST QUOI, non.
   `tests/web-formes.test.ts` et `tests/web-icones.test.ts` refusent le reste. Seule exception de largeur : une page qui
   déplie un scénario (automations Shopify et HubSpot) passe `pleineLargeur` à `AppShell`, jamais une troisième
   classe. Un e2e qui confirmait par `page.on('dialog')` passe par `e2e/aide/confirmation.ts`.
-- **Discipline anti-tailor-made** : inbox minimal borné, pas de multicanal/segments avancés/A-B testing.
-  (Un **constructeur de Flow** riche EXISTE désormais, cf `features.md` : formulaires de collecte, pas un
-  workflow builder générique.)
+- **Discipline anti-tailor-made** : inbox minimal borné, ni segments avancés ni A-B testing ; le constructeur de Flow reste un
+  outil de collecte, jamais un workflow builder. Trois canaux de conversation : WhatsApp, RCS et le chat du site, qui se
+  reconnaît à l'ADRESSE (`site_…`), jamais à un réglage (`documentation.md` § 5).
 - 🔴 **UNE FICHE D'AIDE PUBLIQUE (`publique: oui`) EST UNE PAGE DE LA VITRINE** : retouchée, `npm run vitrine:aide` dans le même commit, sa version `en/` retraduite, puis `aide:charger` en production après le push ; renommée, ses deux anciennes adresses redirigent dans `site/vercel.json` (aucun test ne l'exige, un lien déjà donné tomberait en 404) ; une capture se refait par `npm run aide:captures` (`documentation.md`, modules partagés).
 - 🔴 **TOUTE BORNE QU'ON APPLIQUE À LA SORTIE D'UN MODÈLE EST ANNONCÉE DANS LE SCHÉMA QU'ON LUI ENVOIE**
   (2026-09-17). Deux schémas coexistent dès qu'on impose une sortie structurée : celui qu'on ANNONCE et celui

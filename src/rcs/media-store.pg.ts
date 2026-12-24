@@ -283,6 +283,20 @@ export class PgRcsMediaStore {
   }
 
   /**
+   * Le type et le nom d'un fichier SANS ses octets, pour le chat du site, dans les conditions où un envoi WhatsApp le lirait :
+   * un fichier de cet espace, ou l'image d'un autre, publique par son code (un scénario dupliqué garde celles de l'espace
+   * d'origine). Le nom ne sort que de son propre espace.
+   */
+  async ficheServie(tenantId: string, code: string): Promise<{ mime: MimeFichier; nom: string | null } | null> {
+    const { rows } = await this.pool.query<{ mime: MimeFichier; nom: string | null }>(
+      `select mime, case when tenant_id = $1 then nom end as nom from rcs_media
+        where code = $2 and (tenant_id = $1 or mime like 'image/%') and ${SERVI}`,
+      [tenantId, code],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
    * Le fichier derrière un code, sans espace (route publique, appelée par l'opérateur), vivant ou supprimé depuis moins
    * de la grâce. null = code inconnu ou purgé : 404, sans dire si le code a existé. Au bucket, c'est un FLUX : la
    * connexion à la base est rendue dès la fiche lue, et l'image ne passe jamais en entier par la mémoire.

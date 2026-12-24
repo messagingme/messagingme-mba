@@ -1,4 +1,5 @@
 import type { ControlOwner } from '../inbox/store.pg';
+import type { Canal } from '../../web/lib/partage/canaux';
 
 /**
  * LA LECTURE DES FILS PAR L'API (lot 13, domaine 1, spec `docs/superpowers/specs/2026-10-08-api-complete-design.md` § 3) :
@@ -46,7 +47,12 @@ export interface MessageV1 {
   id: string;
   conversationId: string;
   direction: 'in' | 'out';
-  channel: 'whatsapp' | 'rcs';
+  /**
+   * Le canal du message, tel qu'il est écrit en base. ⚠️ Le contrat public (`messageV1`, `src/api/openapi/reponses.ts`)
+   * n'annonce pas encore `site` : il l'ajoute à la mise en vente du chat. D'ici là, seul un espace où le chat est ouvert en
+   * lit un, et il y est bien rendu `site`, jamais « whatsapp ».
+   */
+  channel: Exclude<Canal, 'site'>;
   type: string | null;
   text: string | null;
   /** Le `payload` d'un bouton touché par le contact. */

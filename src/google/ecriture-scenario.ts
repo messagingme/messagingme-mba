@@ -1,6 +1,7 @@
 import type { ActionSheets } from '../workflow/engine';
 import type { JournalAppels } from '../agent/catalog';
 import type { TravailSheets } from './travail';
+import { estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * L'ÉCRITURE DANS GOOGLE SHEETS, AU PASSAGE D'UN PARCOURS (intégration Google Sheets, tâche 5 du plan
@@ -18,8 +19,8 @@ export interface DepsEcritureSheetsScenario {
   aLaConsole(tenantId: string): Promise<boolean>;
   /** La Sheet est-elle choisie DANS cet espace (Tools > Intégrations > Google Sheets) ? */
   sheetChoisie(tenantId: string, spreadsheetId: string): Promise<boolean>;
-  /** Le téléphone du contact en E.164 et les valeurs de ses champs, `null` pour un contact inconnu. */
-  contact(tenantId: string, waId: string): Promise<{ telephone: string; champs: Record<string, unknown> } | null>;
+  /** Le téléphone du contact en E.164 (`null` : sa fiche n'en porte pas) et les valeurs de ses champs, `null` pour un inconnu. */
+  contact(tenantId: string, waId: string): Promise<{ telephone: string | null; champs: Record<string, unknown> } | null>;
   /** Le résumé de la dernière analyse de la conversation, `null` sans analyse. */
   resume(tenantId: string, waId: string): Promise<string | null>;
   nomEspace(tenantId: string): Promise<string>;
@@ -71,6 +72,10 @@ export function creerEcritureSheetsScenario(deps: DepsEcritureSheetsScenario) {
     const contact = await deps.contact(tenantId, waId);
     // Un contact supprimé pendant le parcours : rien à écrire, et rien à dire.
     if (contact === null) return;
+    // La clé de sa ligne : son téléphone, ou l'identifiant d'un visiteur du site, qui n'en a pas. Sans l'un ni l'autre (un
+    // contact connu par son seul identifiant Meta), aucune ligne ne pourrait se retrouver : rien.
+    const cle = contact.telephone ?? (estAdresseDeVisiteur(waId) ? waId : null);
+    if (cle === null) return;
     const maintenant = (deps.maintenant ?? (() => new Date()))();
     const calculs = new Set(action.colonnes.flatMap((c) => (c.source.type === 'calcul' ? [c.source.valeur] : [])));
     const resume = calculs.has('resume') ? (await deps.resume(tenantId, waId)) ?? '' : '';
@@ -80,18 +85,18 @@ export function creerEcritureSheetsScenario(deps: DepsEcritureSheetsScenario) {
       const s = c.source;
       if (s.type === 'texte') return s.valeur;
       if (s.type === 'champ') return texteDe(contact.champs[s.cle]);
-      if (s.valeur === 'telephone') return contact.telephone;
+      if (s.valeur === 'telephone') return cle;
       if (s.valeur === 'resume') return resume;
       if (s.valeur === 'nom_espace') return nomEspace;
       return date;
     };
     const cellules = new Map<string, string>(action.colonnes.map((c) => [c.entete, valeur(c)]));
     // Les colonnes de repérage, toujours écrites : la ligne doit pouvoir se retrouver au prochain passage.
-    cellules.set(action.colonneTelephone, contact.telephone);
+    cellules.set(action.colonneTelephone, cle);
     if (action.colonneEspace !== null) cellules.set(action.colonneEspace, nomEspace);
     await deps.enfiler({
       tenantId, workflowId: ou.workflowId, nodeId: ou.nodeId, spreadsheetId: action.spreadsheetId, sheetNom: sheet, onglet: action.onglet,
-      mode: action.mode, colonneTelephone: action.colonneTelephone, colonneEspace: action.colonneEspace, telephone: contact.telephone,
+      mode: action.mode, colonneTelephone: action.colonneTelephone, colonneEspace: action.colonneEspace, telephone: cle,
       nomEspace, cellules: [...cellules].map(([entete, v]) => ({ entete, valeur: v })), premierEssai: maintenant.toISOString(), reports: 0,
     });
   };

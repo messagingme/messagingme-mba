@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { config } from '../config';
 import { normalizePhone } from '../crm/phone';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { validateFieldValue, canonicalizeFieldValue, ensureFieldByKey, refusSaisieJson, type UserFieldStore } from '../crm/fields';
 import { normaliserDate, raisonDateLisible } from '../crm/date-iso';
 import { resolveFieldKey } from '../ids/resolve';
@@ -280,7 +281,8 @@ export async function upsertContactsFromApi(
     }
 
     const name = typeof item.name === 'string' && item.name.trim() !== '' ? item.name.trim().slice(0, 200) : null;
-    const bsuid = typeof item.bsuid === 'string' && item.bsuid.trim() !== '' ? item.bsuid.trim().slice(0, 200) : null;
+    // L'identifiant d'un visiteur du site n'est pas un BSUID : ignoré, comme une valeur qui n'en est pas un.
+    const bsuid = typeof item.bsuid === 'string' && item.bsuid.trim() !== '' && !estAdresseDeVisiteur(item.bsuid) ? item.bsuid.trim().slice(0, 200) : null;
     aEcrire.push({
       index: i,
       upsert: {

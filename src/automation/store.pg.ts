@@ -319,13 +319,13 @@ export class PgAutomationStore {
     cap = 500,
   ): Promise<Array<{ waId: string; valeur: string; dejaTirePour: string | null }>> {
     const res = await this.pool.query<{ wa_id: string; valeur: string; fired_for: string | null }>(
-      `select coalesce(regexp_replace(c.phone_e164, '[^0-9]', '', 'g'), c.bsuid) as wa_id,
+      `select coalesce(regexp_replace(c.phone_e164, '[^0-9]', '', 'g'), c.bsuid, c.visiteur_id) as wa_id,
               c.fields->>$3 as valeur,
               f.fired_for
          from contacts c
          left join automation_fires f
            on f.automation_id = $2
-          and f.wa_id = coalesce(regexp_replace(c.phone_e164, '[^0-9]', '', 'g'), c.bsuid)
+          and f.wa_id = coalesce(regexp_replace(c.phone_e164, '[^0-9]', '', 'g'), c.bsuid, c.visiteur_id)
         where c.tenant_id = $1
           and c.deleted_at is null
           and c.blocked_at is null

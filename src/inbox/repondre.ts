@@ -13,6 +13,9 @@
  *   4. la prise du fil et le journal, après l'envoi et en best-effort : un échec d'état ne doit jamais faire
  *      croire à un message perdu.
  */
+import { randomUUID } from 'node:crypto';
+import type { Canal } from '../../web/lib/partage/canaux';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import type { OrigineMessage } from './origine';
 import { auteurDeLEnvoi, type AuteurDuChangement } from './evenements';
 import { journaliserEnvoiAccepte, type EtatJournalSortant } from './journal-sortant';
@@ -39,7 +42,7 @@ export interface ConversationsRepondre {
     templateName?: string | null,
     senderUserId?: string | null,
     /** Canal de la bulle. Absent -> WhatsApp. */
-    channel?: 'whatsapp' | 'rcs',
+    channel?: Canal,
     /**
      * Ce que l'opérateur avait écrit avant de faire traduire. `body`, lui, porte ce qui est parti. Absent -> les
      * deux sont la même chose, ce qui est le cas de tout envoi non traduit.
@@ -93,6 +96,8 @@ export type RefusReponse =
   | { motif: 'application_indisponible'; raison: RaisonClient }
   /** Filière application : seul le texte part (un média ou des boutons attendent un lot suivant). */
   | { motif: 'format_non_pris_en_charge' }
+  /** Un visiteur du site : seul un texte s'affiche dans son panneau (`PHRASE_FORMAT_DU_SITE`). */
+  | { motif: 'format_du_site' }
   /** Filière application, hors des 24 heures : la porte « écrire en premier » a refusé le message. */
   | { motif: 'premier_message'; refus: RefusPremier };
 
@@ -204,7 +209,10 @@ async function repondreAvec(
 ): Promise<ResultatReponse> {
   const ctx = await deps.inbox.getConversationContext(conversationId, tenantId);
   if (ctx === null) return { refus: { motif: 'conversation_inconnue' } };
-  const application = (await deps.application.filiere(tenantId)) === 'application';
+  // 🔴 Un visiteur du site : lui répondre, c'est écrire dans son fil. Ni numéro, ni filière, ni fenêtre (lue ouverte).
+  const surLeSite = estAdresseDeVisiteur(ctx.waId);
+  if (surLeSite && envoi.texteApplication === undefined) return { refus: { motif: 'format_du_site' } };
+  const application = !surLeSite && (await deps.application.filiere(tenantId)) === 'application';
   if (application && envoi.texteApplication === undefined) return { refus: { motif: 'format_non_pris_en_charge' } };
   if (!application && !ctx.windowOpen) return { refus: { motif: 'fenetre_fermee' } };
 
@@ -242,7 +250,14 @@ async function repondreAvec(
   }
 
   let messageId: string;
-  if (application) {
+  const inscrire = (): Promise<void> => deps.inbox.recordOutbound(
+    conversationId, envoi.trace, messageId, origine, envoi.type, null, null, auteur, surLeSite ? 'site' : 'whatsapp', redactionOrigine,
+  );
+  if (surLeSite) {
+    messageId = `site:${randomUUID()}`;
+    // Écrire EST envoyer : une panne lève ici, avant la prise du fil, au lieu de passer pour une trace perdue.
+    await inscrire();
+  } else if (application) {
     const r = await deps.application.envoyer(tenantId, ctx.waId, envoi.texteApplication!);
     if (!r.ok) return { refus: { motif: 'application_indisponible', raison: r.raison } };
     messageId = r.messageId;
@@ -259,7 +274,6 @@ async function repondreAvec(
   // l'écarterait de la conversation, et le message suivant du client irait à « À traiter » au lieu de lui revenir.
   const laisserALApplication = origine === 'api' && await deps.filTenuParLApplication(tenantId, ctx.waId).catch(() => false);
   if (!laisserALApplication) await deps.takeControl(tenantId, ctx.waId, auteurDeLEnvoi(origine, auteur)).catch(() => {});
-  const journal = await journaliserEnvoiAccepte(tenantId, conversationId, messageId, () =>
-    deps.inbox.recordOutbound(conversationId, envoi.trace, messageId, origine, envoi.type, null, null, auteur, 'whatsapp', redactionOrigine));
+  const journal = surLeSite ? 'recorded' : await journaliserEnvoiAccepte(tenantId, conversationId, messageId, inscrire);
   return { messageId, journal };
 }

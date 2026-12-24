@@ -548,7 +548,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       if (phone === null) throw new RefusOutil('numéro illisible : donnez-le au format international (+33612345678)', 'invalid_args');
       const c = await deps.contacts.findByPhone(tenantId, phone);
       if (!c) throw new RefusOutil('aucun contact avec ce numéro dans cet espace', 'not_found');
-      const waId = waIdOf(c.phoneE164, c.bsuid);
+      const waId = waIdOf(c.phoneE164, c.bsuid, null);
       const d = waId ? await deps.deroule.lire(tenantId, ligne.id, waId) : { parcours: [], passages: [] };
       // Un bloc se nomme par le scénario : celui d'un parcours de test vit dans le brouillon, les autres dans le publié.
       const blocs = new Map([...(ligne.draftGraph?.nodes ?? []), ...ligne.graph.nodes].map((n) => [n.id, {

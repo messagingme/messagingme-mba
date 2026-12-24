@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { DateRange } from '../stats/range';
 import { STATS_TZ, BOUNDS_CTE } from '../stats/range';
 import { valeursDeLaFiche } from './champs-url';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
 
@@ -272,6 +273,8 @@ export class PgTrackedLinkStore {
    * `null` = numéro inconnu : le lien part anonyme plutôt que l'envoi n'échoue.
    */
   async jetonPourE164(tenantId: string, e164: string, fabriquer: () => string): Promise<string | null> {
+    // 🔴 Un visiteur du site n'a pas de numéro : les chiffres de son identifiant pourraient être ceux de quelqu'un d'autre.
+    if (estAdresseDeVisiteur(e164)) return null;
     const nu = e164.replace(/[^0-9]/g, '');
     const lire = async (): Promise<{ id: string; jeton: string | null } | null> => {
       const res = await this.pool.query<{ id: string; jeton_public: string | null }>(

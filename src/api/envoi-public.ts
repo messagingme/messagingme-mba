@@ -458,7 +458,7 @@ async function resoudreDestinataires(
 async function fenetresParContact(deps: DepsEnvoiPublic, tenantId: string, contacts: ContactEnvoi[]): Promise<Map<string, boolean>> {
   const waIdParContact = new Map<string, string>();
   for (const c of contacts) {
-    const w = waIdOf(c.phone_e164, c.bsuid);
+    const w = waIdOf(c.phone_e164, c.bsuid, null); // jamais un visiteur : `trierDestinataires` l'écarte (`no_phone`)
     if (w) waIdParContact.set(c.id, w);
   }
   const parWaId = await deps.inbox.getWindowOpenByWaIds(tenantId, [...new Set(waIdParContact.values())]);

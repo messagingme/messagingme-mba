@@ -87,7 +87,7 @@ describe('PgRisqueStore.declenchablesDepuis (le plafond du jour)', () => {
     expect(sql).toContain(`where c.tenant_id = $1 and c.deleted_at is null and c.risque_niveau = 'eleve'`);
     expect(sql).toContain('c.risque_calcule_le >= $2');
     expect(sql).toContain(`not (c.risque_raisons && array['stop', 'bloque']::text[])`);
-    expect(sql).toContain(`(coalesce(c.phone_e164, '') <> '' or c.bsuid is not null)`);
+    expect(sql).toContain(`(coalesce(c.phone_e164, '') <> '' or c.bsuid is not null or c.visiteur_id is not null)`);
   });
 });
 

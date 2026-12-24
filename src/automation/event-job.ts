@@ -1,6 +1,7 @@
 import type { AutomationEvent } from './match';
 import { estDeclencheurCalendly } from '../../web/lib/partage/automations';
 import type { ExecuteurSql } from '../queue/queue';
+import { estCanal } from '../../web/lib/partage/canaux';
 
 /**
  * File `automation-event` : le pont entre les processus. L'API peut poser un tag, mais seul le worker sait
@@ -126,8 +127,8 @@ export function parseAutomationEventJob(raw: unknown): AutomationEventJob | null
     // `message` passe par la file pour le RCS, dont les entrants arrivent dans le processus API. Le canal est
     // exigé, sans défaut : supposer WhatsApp ferait croire la fenêtre de service ouverte sur un message RCS
     // (131047).
-    const channel = e.channel === 'rcs' || e.channel === 'whatsapp' ? e.channel : null;
-    if (channel === null) return null;
+    const channel = e.channel;
+    if (!estCanal(channel)) return null;
     return {
       tenantId: j.tenantId,
       event: {

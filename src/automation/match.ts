@@ -3,6 +3,7 @@ import type { AnalyseDeFiche } from '../analysis/fiche';
 import { estCleFiltrable, evaluerFiltreFiche, lireFiltreFiche, type FiltreFiche } from '../crm/filtre-fiche';
 import type { TypeDeLancementAutomatisme } from '../workflow/lancements';
 import type { Rayon } from '../workflow/rayon';
+import type { Canal } from '../../web/lib/partage/canaux';
 import {
   AUTOMATION_TRIGGER_KINDS, OPERATEURS_CONVERSATION_ANALYSEE, OPERATEURS_DEVIENT, estDeclencheurCalendly, type AutomationTriggerKind,
   type DeclencheurCalendly,
@@ -152,7 +153,7 @@ export type AutomationEvent =
    *  = campagne inconnue.
    *  `messageId` : l'identifiant du message reçu, que le parcours démarré inscrit comme déjà reçu et sur lequel une pause
    *  en secondes affiche « en train d'écrire… ». */
-  | { kind: 'message'; waId: string; body: string | null; isNewContact: boolean; channel: 'whatsapp' | 'rcs'; adId?: string; campagneId?: string; messageId?: string }
+  | { kind: 'message'; waId: string; body: string | null; isNewContact: boolean; channel: Canal; adId?: string; campagneId?: string; messageId?: string }
   | { kind: 'tag_added'; waId: string; tag: string }
   /**
    * Une conversation vient d'être analysée. `sentiment` et `resolved` restent à la racine : les automations

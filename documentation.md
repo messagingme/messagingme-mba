@@ -184,6 +184,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) ; les signaux WhatsApp remontent en événements sur le profil Klaviyo connu de la fiche (lot C) | `src/klaviyo/`, `src/http/klaviyo.ts`, `src/mcp/outils-klaviyo.ts`, `src/signaux/klaviyo.ts`, `src/signaux/travail-klaviyo.ts`, `src/signaux/integration-klaviyo.pg.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
 | **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
+| **Chat du site** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le chat du site »). Aucune porte n'y fait encore entrer personne | `src/chat-site/` | | `contacts` (`visiteur_id`), `conversation_messages` (`contenu`) | |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
 | **Serveur MCP et son OAuth** | Claude et les autres clients MCP (ChatGPT, Cursor, VS Code, Lovable) lisent et agissent dans un espace, par une clé d'API ou un jeton OAuth (§ 7) | `src/mcp/`, `src/http/mcp.ts`, `src/oauth/`, `src/http/oauth.ts`, `src/http/oauth-consentement.ts` | `/developers/mcp` | `oauth_autorisations`, `oauth_codes`, `oauth_clients` | `retention-oauth` |
 | **Exploitation** | vue cross-tenant, recharge de crédit, alertes, suppression d'un espace, duplication d'un scénario entre espaces (§ 10) | `src/ops/` | `/ops` | `worker_heartbeat`, `audit_log`, `espaces_supprimes` | `dlq-sweep` |
@@ -936,7 +937,8 @@ journal `connecteur.modifie` dit `adresseDuJetonChangee` et l'hôte du jeton qua
 rapide » dit l'INTENTION, pas le tuyau : WhatsApp et RCS savent tous deux le faire. Un bloc RCS réellement
 envoyé fait passer le parcours en `rcs`, un template le ramène à `whatsapp`, un message rapide suit le canal
 courant. Un bloc RCS **sauté** (opt-out, agent absent) ne bascule rien : le repli « non joignable » est
-WhatsApp, et le faire partir en RCS chez un contact qu'on vient de constater injoignable n'aurait aucun sens.
+WhatsApp, et le faire partir en RCS chez un contact qu'on vient de constater injoignable n'aurait aucun sens. Le
+parcours d'un visiteur du site, lui, est sur `site` du début à la fin (§ 5).
 
 🔴 **Les variables d'un template envoyé par un bloc : le bloc d'abord, le template ensuite, la campagne au-dessus.**
 Le premier template d'un scénario lancé en campagne reçoit ses valeurs déjà résolues par contact (`paramMapping`,
@@ -961,7 +963,8 @@ aucune fenêtre, c'est une règle de WhatsApp et pas du monde). Après une atten
 un message rapide, une question ou un formulaire seront refusés. Cette règle a **trois détenteurs** :
 `besoinsFenetre` (reprise), la garde de `runFrom` (ouverture à froid) et `ouvertureApi` (API publique,
 `src/workflow/ouverture-api.ts`, qui juge ce qui part en PREMIER depuis l'entrée ou depuis le bloc visé). Un
-« Aller à » vers un autre scénario passe par la deuxième : le parcours d'arrivée est un démarrage (voir plus bas).
+« Aller à » vers un autre scénario passe par la deuxième : le parcours d'arrivée est un démarrage (voir plus bas). Le chat
+du site n'a pas de fenêtre (§ 5).
 
 🔴 **Un démarrage de parcours a un TYPE, et le type décide de tous ses réglages** (`src/workflow/lancements.ts`).
 `TypeDeLancement` est une liste fermée : Inbox, agent de Meta (scénario, bloc), agent IA (scénario), automatisme
@@ -1650,7 +1653,8 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   décision de Julien du 2026-11-20) : un inconnu qui écrit au numéro lui arrive directement chez Meta.
   La contrainte « une seule voix » de 0209 est supprimée (0217).
 - **Le mode qui s'applique** (`modeEffectif`) : un mode dont la cible a disparu (agent supprimé ou désactivé,
-  scénario supprimé, agent de Meta éteint, adresse supprimée) se lit `equipe`, et la carte de l'Accueil le dit. 🔴 Les CHECK de 0217 sont
+  scénario supprimé, agent de Meta éteint, adresse supprimée) se lit `equipe`, et la carte de l'Accueil le dit. Le mode
+  vaut quel que soit le canal d'entrée ; pour un visiteur du site, l'agent de Meta se lit éteint (§ 5). 🔴 Les CHECK de 0217 sont
   À SENS UNIQUE (une cible n'existe que dans son mode, jamais l'inverse) : refuser un mode `agent` sans agent ferait
   échouer la suppression d'un agent (leçon de 0144). Désactiver l'agent répondeur remet sa cible à nul et garde le
   mode (`oublierRepondeurSi`), d'où l'avertissement.
@@ -1726,7 +1730,7 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   suivante, qui lui arrive directement : un message du client que NOUS avons reçu, relayé à l'agent, échoue chez Meta ;
   le parcours se termine SANS second rendu, et remplace un parcours en cours. Agent de Meta éteint : la frise le dit
   (`mba_indisponible`, 0217), le fil passe à l'équipe avec une demande, et une ligne entre au journal des échecs de
-  scénario. ⚠️ Si le scénario vient d'envoyer un message, le `release` peut être annulé par Meta (l'envoi prend le
+  scénario. Un visiteur du site va à l'équipe de même, la ligne seule disant pourquoi (`hors_whatsapp`). ⚠️ Si le scénario vient d'envoyer un message, le `release` peut être annulé par Meta (l'envoi prend le
   fil) ; c'est la liste qui décide si l'agent parle.
 - **Un scénario système caché par espace pour ancre** (§ 5), et un graphe construit à CHAQUE démarrage depuis la
   fiche de l'agent (`grapheDuRepondeur`, `src/repondeur/graphe.ts`), figé dans le parcours (type de lancement
@@ -2282,7 +2286,8 @@ proposent en plus `lien_conversation` (option `avecLienConversation` de `emailVa
 🔴 **Le modèle ne choisit jamais une cible.** Sur un connecteur API client, l'adresse est figée sur la source,
 le gabarit est écrit par un administrateur, et `construireCible` vérifie que l'URL finale reste SOUS l'adresse
 de base, segment par segment, après encodage. Le `wa_id` vient du TOUR, pas de la projection du contact : la
-projection part chez le fournisseur de modèle et ne porte donc pas le numéro.
+projection part chez le fournisseur de modèle et ne porte donc pas le numéro. 🔴 Un visiteur du site n'a pas de numéro :
+l'appel ou l'outil qui l'utilise est refusé pour lui (§ 5).
 
 🔴 **Ce que le modèle remplit pour un connecteur se LIT sur sa requête, il ne se recopie pas** (2026-10-08). Les
 paramètres d'un outil de connecteur sont les variables « décidée par l'agent » de SA requête, relues à chaque
@@ -2607,11 +2612,13 @@ registre avec les vraies gardes, sans base) : `tests/scope-tenant.test.ts` exige
 d'un module `tenant` finisse par l'étape, une seule fois et derrière au moins une garde, qu'aucune autre ne la
 porte, et qu'une session d'un autre espace y soit refusée avant le handler, sans un seul appel de dépendance.
 
-### Identité d'un contact : un numéro OU un BSUID
+### Identité d'un contact : un numéro, un BSUID ou un visiteur du site
 
-`src/crm/identity.ts` : `waIdOf(phone, bsuid)` est la clé de routage WhatsApp, `classifyWaId(waId)` la lit à
-l'envers (7 à 15 chiffres -> numéro, sinon BSUID). `contacts` porte `phone_e164` **ou** `bsuid`, contrainte
-« au moins un », deux index uniques partiels.
+`src/crm/identity.ts` : `waIdOf(phone, bsuid, visiteurId)` est l'adresse d'une fiche, la clé de routage de tout le
+produit ; `classifyWaId(waId)` la lit à l'envers (7 à 15 chiffres -> numéro, `site_` -> visiteur, sinon BSUID).
+`contacts` porte `phone_e164`, `bsuid` ou `visiteur_id` (0374), contrainte « au moins un », trois index uniques
+partiels. Le numéro d'abord : une fiche qui porte aussi un identifiant de visiteur est un contact WhatsApp. 🔴 Le troisième
+paramètre de `waIdOf` est requis : une lecture qui oublierait `visiteur_id` rendrait un visiteur sans adresse, en silence.
 
 🔴 **Un utilisateur qui masque son numéro n'envoie QUE son BSUID** : le message entrant arrive sans `from`, le bloc
 `contacts` sans `wa_id`, et seuls `from_user_id` et `contacts[].user_id` le désignent. L'expéditeur se lit par
@@ -2625,7 +2632,9 @@ est la colonne `phone_number_id`.
 
 ⚠️ **Trois formats coexistent et se confondent facilement** : le fil porte un `wa_id` SANS `+`
 (`33612345678`), la fiche un E.164 (`+33612345678`), et le cache de joignabilité RCS a pour clé l'E.164. La
-correspondance passe par le prédicat partagé `MATCH_BY_WAID_SQL`, jamais par une égalité directe.
+correspondance passe par le prédicat partagé `MATCH_BY_WAID_SQL`, jamais par une égalité directe. 🔴 Chacune de ses quatre
+branches a son index sur l'espace (0001, 0096, 0376) : une seule sans index, et chaque message reçu balaierait `contacts`
+(`tests/integration/schema-indexes.integration.test.ts` lit le plan d'exécution).
 
 ⚠️ **Il n'y a PAS de colonne `contacts.email`, délibérément** : l'adresse vit dans le jsonb `contacts.fields`, sous une
 clé que le client nomme lui-même (« email », « mail »...), et l'étage e-mail d'une campagne désigne cette clé
@@ -2640,6 +2649,52 @@ pour une MACHINE seulement (l'opérateur de l'Inbox n'y est pas soumis), et un �
 ⚠️ **La règle d'AFFICHAGE « numéro sinon BSUID » n'est PAS factorisée** : elle est réécrite à la main dans
 `web/lib/api.ts` (`contactIdentity`, le seul vivant), `src/api/sends-build.ts` et `src/campaign/build.ts`.
 Chantier ouvert, pas un acquis.
+
+### Le chat du site : le troisième canal, sous les règles de WhatsApp
+
+`site` est un canal de message et de parcours, comme `whatsapp` et `rcs` (`CANAUX`, `web/lib/partage/canaux.ts`). ⚠️
+Aucune porte n'y fait encore entrer personne : ni widget, ni route publique, donc aucun visiteur en production.
+
+🔴 **Le canal se lit sur l'ADRESSE, jamais sur un réglage ni sur la fiche.** L'identifiant d'un visiteur (`site_` et
+trente-deux caractères au hasard) est aussi le `wa_id` de son fil et de ses parcours : chaque chemin qui reçoit une adresse
+sait quoi faire (`estAdresseDeVisiteur`, `canalDuFil`), aucun appelant n'a à y penser. L'API, l'import et la console
+refusent ce préfixe dans l'identifiant WhatsApp d'un contact. ⚠️ Ces caractères contiennent parfois un vrai numéro, celui de
+quelqu'un d'autre : la lecture d'un numéro (`src/crm/phone.ts`), la recherche de l'Inbox et le jeton d'un lien tracé
+(`jetonPourE164`) écartent donc l'adresse d'un visiteur avant d'y chercher des chiffres.
+
+🔴 **Écrire à un visiteur, c'est écrire dans son fil**, d'où son panneau le relit. Rien ne part chez un tiers : une écriture
+en échec est un envoi en échec, jamais une trace perdue. Un bloc passe par les envois de WhatsApp (`creerEnvoisDeBloc`),
+joués avec un client qui écrit au lieu d'appeler Meta (`src/chat-site/envois.ts`) : mêmes refus, mêmes variables, mêmes
+identifiants de réponse (`btn:`, `row:`, `card:`). `conversation_messages.contenu` (0375, `ContenuDuSite`) porte le
+message tel qu'il s'affiche ; `body` en garde le texte, que lisent l'Inbox et l'agent IA. Un modèle s'affiche en message
+ordinaire, avec les valeurs de cet envoi. Refusés par leur nom : un formulaire, et un modèle qui porte un bouton
+d'appel, un code à copier ou un catalogue. L'équipe, l'API et Claude lui répondent par `repondreAvec`, en texte seulement
+(`format_du_site` sinon).
+
+🔴 **Trois sorties seulement mènent à une personne, et chacune refuse un visiteur à sa racine** : l'API de Meta
+(`messagingTarget` lève, avant tout appel), le RCS (`RcsSender.sendTo` rend `not_rcs_reachable`) et l'application WhatsApp
+Business (`jidDuWaId` ne rend rien). `tests/visiteur-chemins.test.ts` les lit dans le code : une méthode d'envoi ajoutée à
+`MetaClient` y entre seule.
+
+Ce qui change pour un visiteur, et rien d'autre :
+- **Pas de fenêtre de 24 heures.** `getWindowOpenByWaIds` et `getConversationContext` la rendent ouverte, donc leurs
+  lecteurs n'ont pas d'exception à porter ; seules la portent les gardes qui ne lisent pas la base (l'ouverture à froid et
+  l'accord marketing de l'exécuteur).
+- **« STOP » est un mot ordinaire** (`estDesabonneParWaId` rend faux) : un STOP arrête ce qu'on enverrait sur un téléphone,
+  et rien ne part vers lui. Le blocage, lui, vaut.
+- **L'agent de Meta se lit éteint** (`reglagesDe`, `src/inbox/fil.ts`), parce qu'il ne parle que sur WhatsApp : « Qui
+  répond » s'applique tel quel, et le mode `mba` y vaut `equipe`.
+- **Un numéro absent, délié ou suspendu, ou un Crédit WhatsApp à sec, ne retient pas ses robots** : rien de ce qu'on lui
+  écrit ne passe par ce numéro.
+- 🔴 **Personne ne l'a identifié.** La consigne de l'agent IA le dit, et un appel ou un outil qui utilise le numéro est refusé
+  (`REFUS_VISITEUR_SANS_NUMERO`), que la donnée soit requise ou non : il partirait sans clé, au risque de rendre les
+  commandes de tout le monde.
+- **Ni campagne ni envoi de l'API ne le vise** : on n'écrit pas le premier à quelqu'un qui a fermé la page.
+
+Le reste est la règle commune. Un visiteur compte dans la limite de contacts, et l'espace plein suit la même règle quel que
+soit le canal (décision de Julien du 2026-12-23) : le contact créé le premier laisse sa place si l'option est cochée. La purge
+RGPD et « Effacer le contenu » suppriment ses messages, `contenu` compris. Une ligne Google Sheets se retrouve par son
+identifiant, faute de numéro.
 
 ### Les tables, par domaine
 
@@ -3076,8 +3131,8 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   y entre, sinon ses données deviennent exportables. `toCsv` (`web/lib/csv.ts`) préfixe d'une apostrophe un texte
   qu'un tableur lirait comme une formule, pour TOUS les exports de la console.
   🔴 **Toute table qui porte un `wa_id` est visée par UN jeu, `waIdsDeLaPersonne`** (`purgeMany`) : les numéros des
-  fils de la personne, les chiffres de sa fiche ET son BSUID, les trois formes que `matchWaIdPredicat` rattache à une
-  fiche. La rétention efface les fils et garde la fiche : un jeu tiré des seuls fils laissait le numéro, ou le BSUID, à
+  fils de la personne, les chiffres de sa fiche, son BSUID ET son identifiant de visiteur, tout ce que `matchWaIdPredicat`
+  rattache à une fiche. La rétention efface les fils et garde la fiche : un jeu tiré des seuls fils laissait le numéro, ou le BSUID, à
   une demande d'effacement tardive. Une table ajoutée qui porte un `wa_id` entre dans ce jeu, sous `tenant_id = $1`.
   🔴 **Les PDF recopiés de HubSpot (`documents_contact`, 0291) sont MARQUÉS, pas effacés, par la purge** : numéro et nom
   vidés, `a_effacer_le` posé, dans sa transaction. L'objet au bucket part au balayage suivant de la rétention générale
@@ -3839,7 +3894,8 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   près.
 - `widget_tirs` (0201) : l'anti-rebond et le plafond horaire du scénario d'un widget, clé `(widget_id, wa_id)`. Il
   porte un numéro : 🔴 la purge RGPD l'efface par TOUS les identifiants de la personne (`waIdsDeLaPersonne` : ses
-  fils, les chiffres de sa fiche et son BSUID), parce que la rétention efface les fils et garde la fiche.
+  fils, les chiffres de sa fiche, son BSUID et son identifiant de visiteur), parce que la rétention efface les fils et
+  garde la fiche.
 - 🔴 **Un seul point de passage pour écrire : `src/widgets/gestion.ts`**, appelé par la route de la console
   (`src/http/widgets.ts`, réservée aux admins, lecture comprise) ET par les outils MCP (`create_widget`,
   `update_widget`, `list_widgets`, `list_scenarios`). Ses contrôles, que la base ne fait pas : la limite de widgets
@@ -3874,9 +3930,9 @@ base ; les appelants ne refont ni ces défauts ni cette compatibilité.
   `processTriggers` (`new_contact`, mots-clés) ne lit pas ce drapeau : une automation partirait des jours plus tard.
 - `workflow_advance_failures` (0108) : le journal des échecs de scénario, lu dans Sécurité > Journal des erreurs
   (origine `scenario`), seul domicile de ces échecs. Il porte le numéro tel que l'exécuteur le tient (`waId` : chiffres
-  nus, ou BSUID), que la lecture rattache à la fiche par `matchWaIdPredicat`. ⚠️ **Purgé** : balayage du worker sur
+  nus, BSUID ou visiteur), que la lecture rattache à la fiche par `matchWaIdPredicat`. ⚠️ **Purgé** : balayage du worker sur
   `AVANCE_ECHECS_RETENTION_DAYS`. 🔴 La purge RGPD efface les lignes de la personne par `waIdsDeLaPersonne` (ses fils,
-  les chiffres de sa fiche ET son BSUID, les trois formes que la lecture reconnaît) : une personne sans numéro dont la
+  les chiffres de sa fiche, son BSUID et son identifiant de visiteur, ce que la lecture reconnaît) : une personne sans numéro dont la
   rétention a effacé le fil n'est plus désignée que par son BSUID. Il reçoit aussi le refus de démarrage d'une automation
   (`journaliserRefusDeDepart` du lanceur, `enregistrerRefusDeDepart`, « automation « nom » : raison »), sauf la liste
   fermée des refus normaux de `src/automation/refus-de-depart.ts` (STOP, accord marketing, fil tenu, parcours d'événement
@@ -6252,7 +6308,7 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   (Tarifs, pages développeurs, Shopify, cas d'usage, README et FAQ du plugin) la suivent, tenus par
   `tests/vitrine-contacts-origines.test.ts`.
 - 🔴 **La porte d'un espace plein** (`src/webhooks/espace-plein.ts`) : quand les fiches actives d'un espace remplissent
-  sa limite (une Entreprise comprise, depuis le 2026-11-25, si une limite est posée dans `/ops`), le message d'un inconnu (aucune fiche active ne porte son `wa_id`, numéro ou BSUID) n'entre pas, sur les trois
+  sa limite (une Entreprise comprise, depuis le 2026-11-25, si une limite est posée dans `/ops`), le message d'un inconnu (aucune fiche active ne porte son `wa_id`, numéro, BSUID ou visiteur) n'entre pas, sur les trois
   portes : la file `webhook` (Meta et 360dialog), juste après l'écart des numéros déliés et avant le journal brut, et la
   file `application-entrant`, avant l'ingestion commune. `PgContactStore.inconnusRefuses` décide, en une requête par
   espace et par lot (rien n'est lu sans limite) ; les places qui restent vont aux premiers inconnus du lot. 🔴 Elle
@@ -6292,7 +6348,8 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   créée il y a plus de X jours dont aucune conversation n'a de message depuis X jours (`last_message_at`, que l'envoi d'une
   campagne avance aussi). Un seul choix, `contactsInactifsSql` (`src/crm/contact-store.pg.ts`), lu par l'aperçu
   (`compterInactifs`) et la purge (`purgerInactifs`) : les conversations récentes lues une fois, puis exclues par égalité
-  sur les chiffres du numéro et sur le BSUID, la décomposition de `matchWaIdPredicat` qui permet une jointure par hachage.
+  sur les chiffres du numéro, le BSUID et l'identifiant de visiteur, la décomposition de `matchWaIdPredicat` qui permet une
+  jointure par hachage.
   `purgerInactifs` prend le verrou de `faireDeLaPlace` (`contacts-place:<espace>`) et relit le réglage et l'offre DANS la
   requête qui choisit : une règle éteinte ou un espace redescendu ne purge plus rien dès le lot suivant. Puis `purgerDans`,
   la purge existante. Le balayage (`src/crm/contacts-inactifs.ts`) enchaîne des lots de 50 par espace (la lecture des fils
@@ -10848,7 +10905,8 @@ tenue alignée par un test de parité. Rangé côté console parce que c'est le 
 alias `@/`, ni paquet, ni `../`), et l'image de l'API le copie dès que `src/` l'importe, faute de quoi l'API ne
 démarre plus. ⚠️ Depuis `web/lib`, la console l'importe en RELATIF : des tests du serveur lisent `web/lib`, et le
 serveur ne connaît pas l'alias. Ce qu'il porte : les champs d'adresse (`champs-url`), l'URL de bouton envoyable
-(`button-url`), l'identifiant de bouton de carrousel, la joignabilité WhatsApp, les types et la forme des événements
+(`button-url`), l'identifiant de bouton de carrousel, les canaux d'une conversation (`canaux` : la liste et la lecture d'une ligne de la
+base ; un canal inconnu n'y est jamais rangé en WhatsApp), la joignabilité WhatsApp, les types et la forme des événements
 d'une conversation, les modes du répondeur et son mode effectif, les niveaux et codes du risque, les bornes et le
 parseur de durée de la vidéo publicitaire, le parcours d'ouverture d'un scénario
 (`ouverture-scenario`, commun au moteur et à la console ; leurs lectures d'un bloc configuré et des sorties de
@@ -10901,11 +10959,13 @@ avec elle) garde son test de parité.
 | `src/agent/setup/tour-entretien.ts` -> `creerTourEntretien` | un tour de l'entretien de configuration d'un agent : chargement, budget, contexte, appel du modèle, validation de la proposition, progression des questions, fusion des réponses, synthèse finale, comptabilisation, persistance, import différé du site retenu. `src/http/agent-setup.ts` traduit l'issue |
 | `src/agent/mcp/rafraichissement.ts` -> `creerRafraichissementMcp` | l'aperçu et l'import d'un serveur MCP externe, par la même préparation : source, type, connexion, catalogue, plan de changement, adresses publiques, écriture transactionnelle |
 | `src/email/resolver.ts` -> `EmailAccountResolver.prepareSend` | l'envoi SMTP d'une boîte : une fonction d'envoi prête, sans exposer à l'appelant le mot de passe déchiffré ni le transport ; partagé par la route de la console et les scénarios, son cache invalidé à chaque écriture de compte |
-| `src/crm/contact-store.pg.ts` -> `MATCH_BY_WAID_SQL` | résoudre un contact par `wa_id` (E.164 exact, chiffres nus, BSUID) |
+| `src/crm/contact-store.pg.ts` -> `MATCH_BY_WAID_SQL` | résoudre un contact par `wa_id` (E.164 exact, chiffres nus, BSUID, visiteur du site) |
 | `src/crm/contact-store.pg.ts` -> `ficheActive` | 🔴 ce que compte la limite de contacts (toutes les fiches actives, dans toutes les offres, 2026-11-25) et son prédicat SQL : les gardes du magasin et `PgOffresStore.usage` le lisent, jamais une copie |
 | `src/workflow/engine.ts` -> `cibleDuSaut`, `blocDuCode` ; `src/workflow/aller-a.ts` | 🔴 où mène un « Aller à » : dans le graphe joué d'abord, ailleurs par `resoudreBloc`. `aller-a.ts` porte ce qui lit plusieurs scénarios : `MAX_SAUTS_SANS_PAUSE` et `refusDePublication`. Voir § 4.3 |
 | `src/workflow/conditions.ts` -> `sortiesDeCondition`, `famillesDeCondition` | 🔴 les sorties d'un bloc Condition (une par famille, puis « Sinon ») et la lecture de ses familles, compatibilité des blocs d'avant comprise. Aucun lecteur du graphe n'écrit `true` / `false` : voir § 4.3 |
 | `src/crm/identity.ts` -> `waIdOfTarget` | la règle wa_id pour une cible d'envoi |
+| `src/crm/identity.ts` -> `estAdresseDeVisiteur`, `canalDuFil` | 🔴 reconnaître un visiteur du site, à son ADRESSE et à elle seule (§ 5) : ni un réglage, ni la fiche, ni le canal d'un message ne le disent |
+| `src/chat-site/envois.ts` -> `creerEcrireAuVisiteur`, `creerEnvoisDuSite`, `envoisSelonLAdresse` | 🔴 écrire à un visiteur : le seul écrivain de son fil pour un robot, les envois d'un bloc joués pour lui, et l'aiguillage d'un envoi entre WhatsApp et le site |
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |
 | `src/api/consentement.ts` -> `appliquerConsentement` | le consentement écrit par une machine, et sa ligne d'audit |
 | `src/api/erreurs.ts` | `STATUT_PAR_CODE` et `refuser` : la forme `{ error, code }` des erreurs de `/v1/contacts`, `/v1/sends`, `/v1/messages/whatsapp`, `/v1/messages/rcs`, des catalogues et de la garde de clé ; tout nouveau refus de l'API publique passe par là. 🔴 Toute réponse d'erreur JSON sous `/v1` porte un `code` de cette table : ce qu'aucune route ne nomme, le gestionnaire commun de `src/server.ts` le nomme (une erreur de Meta classée par `src/api/refus-meta.ts`, le même classement que les routes : `meta_auth_failed`, `rate_limited` si elle est passagère, sinon `meta_rejected` avec `metaCode` ; `internal_error` pour une panne ; `invalid_body` pour un refus de forme de Fastify ; `route_not_found` par la portée `/v1`) ; hors `/v1`, la console garde `{ error }` seul (`tests/v1-erreurs-code.test.ts`, dans les deux sens). ⚠️ Deux refus du routeur de Fastify passent avant tout gestionnaire et gardent leur code `FST_ERR_…` (adresse mal encodée, paramètre de plus de 500 caractères) : `todo.md` |

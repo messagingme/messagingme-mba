@@ -1,3 +1,5 @@
+import { estAdresseDeVisiteur } from '../crm/identity';
+
 export interface SendResult {
   messageId: string;
 }
@@ -21,8 +23,11 @@ export interface MarketingParams {
  * Résout l'identité d'un destinataire en champ Meta : un numéro va dans `to`, un BSUID dans `recipient`.
  * Numéro = E.164 avec `+`, ou chiffres nus <= 15 (wa_id). BSUID = 16 chiffres et plus, ou alphanumérique.
  * Cohérent avec `classifyWaId` côté CRM. Source unique de routage pour tous les envois de template.
+ * 🔴 Lève sur un visiteur du site : il partirait en `recipient`, comme un BSUID. Rien ne lui passe par Meta, ses messages
+ * s'écrivent dans son panneau (`src/chat-site/envois.ts`) ; arriver ici est une faute de câblage, jamais un envoi.
  */
 export function messagingTarget(identity: string): { to: string } | { recipient: string } {
+  if (estAdresseDeVisiteur(identity)) throw new Error('un visiteur du site ne reçoit rien par WhatsApp');
   const t = identity.trim();
   const isPhone = /^\+\d+$/.test(t) || /^\d{1,15}$/.test(t);
   return isPhone ? { to: t } : { recipient: t };

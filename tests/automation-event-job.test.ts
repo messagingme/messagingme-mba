@@ -86,6 +86,11 @@ describe('parseAutomationEventJob', () => {
       .toEqual({ tenantId: 't1', event: { kind: 'message', waId: '33611', body: 'rdv', isNewContact: true, channel: 'rcs' } });
   });
 
+  it('un message du chat du site garde son canal en file', () => {
+    const job = { tenantId: 't1', event: { kind: 'message', waId: 'site_0123456789abcdef0123456789abcdef', body: 'rdv', isNewContact: true, channel: 'site' } };
+    expect(parseAutomationEventJob(job)).toEqual(job);
+  });
+
   it('🔴 la publicité d origine SURVIT au passage en file', () => {
     // Sans ça, un message venu d'une pub perdrait son origine entre l'API et le worker, et le déclencheur
     // « publicité » ne partirait jamais. Meta ne renvoie pas cette information une seconde fois.

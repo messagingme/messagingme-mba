@@ -3,6 +3,7 @@ import type { Reachability } from './reachability';
 import type { SendResult } from '../meta/types';
 import { normaliserPostbacks } from './schema';
 import { elaguerBoutonsInvalides } from './variables';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { messageDe } from '../lib/erreur';
 
 export interface RcsOptoutStore {
@@ -46,6 +47,8 @@ export class RcsSender {
     messageId: string,
     jeton?: string,
   ): Promise<RcsSendOutcome> {
+    // 🔴 Même refus que `messagingTarget` : un visiteur du site n'a pas de téléphone, et rien ne se demande au fournisseur.
+    if (estAdresseDeVisiteur(e164)) return { skipped: 'not_rcs_reachable' };
     if (await this.optout.isOptedOut(tenantId, e164)) return { skipped: 'rcs_optout' };
     // Vérification préalable seulement si le provider sait la faire : chez smsmode, la demander écrirait
     // « joignable » en cache pour tout le monde et rendrait muette la sortie « non joignable » du bloc.

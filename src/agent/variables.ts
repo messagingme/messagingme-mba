@@ -128,6 +128,20 @@ export function formatMaintenant(instant: Date, fuseau: string): string {
 }
 
 /**
+ * 🔴 SUR LE SITE, PERSONNE N'EST IDENTIFIÉ. Sur WhatsApp, le numéro prouve qui écrit : un appel cherche « les commandes de ce
+ * contact » avec lui. Un visiteur n'en a pas, et l'appel partirait sans clé, au risque de rendre celles de tout le monde. Un
+ * appel ou un outil qui utilise le numéro est donc REFUSÉ pour un visiteur, que la donnée soit cochée « requise » ou non.
+ * La phrase repart au modèle, qui peut la dire à la personne. Deux gardes la rendent : `creerAppelConnecteur` (agent IA et
+ * scénario) et `executeTool` (les outils d'un serveur MCP).
+ */
+export const REFUS_VISITEUR_SANS_NUMERO = 'cette recherche a besoin du numéro WhatsApp de la personne, qui écrit depuis le site : son numéro n’est pas connu';
+
+/** Cette variable porte-t-elle le numéro de celui qui écrit ? */
+export function porteLeNumero(origine: OrigineVariable): boolean {
+  return origine.type === 'fiche' && origine.cle === 'wa_id';
+}
+
+/**
  * Résout une variable. Rend `null` quand la valeur n'existe pas (contact inconnu, champ jamais rempli) :
  * c'est l'appelant qui décide si l'absence est acceptable. Jamais de valeur par défaut inventée, sinon le
  * système du client répondrait faux et l'agent le répéterait avec assurance.

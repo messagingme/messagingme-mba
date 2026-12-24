@@ -18,6 +18,16 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## LE CHAT DU SITE, TROISIÈME CANAL (CONCEPTION APPROUVÉE LE 2026-12-23, SIX LOTS ; LOT 1 FAIT)
+
+Un visiteur du site d'un client discute par un widget, dans le même espace et sous les mêmes règles que WhatsApp (conception
+`docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). Le lot 1, le canal, n'ouvre aucune porte. Reste, dans cet ordre :
+- **l'essai réel du lot 1** : un scénario WhatsApp à boutons, liste, attente et agent IA, rejoué en SANDBOX depuis un téléphone,
+  sans aucune différence ;
+- **le lot 2, discuter** : le widget, le panneau, la porte publique et ses plafonds, l'affichage dans l'Inbox ;
+- **le lot 3**, les formulaires et les fichiers, à la fin duquel un premier client peut l'essayer ;
+- **les lots 4 à 6**, l'équipe en direct, relier la même personne, la mise en vente : une conception chacun, approuvée par Julien.
+
 ## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 1 EN PRODUCTION ET FERMÉ À TOUS ; EN ATTENTE D'UN NUMÉRO D'ESSAI)
 
 Reprendre, à la connexion en coexistence, les anciennes conversations de l'application, à partir du Solo (conception

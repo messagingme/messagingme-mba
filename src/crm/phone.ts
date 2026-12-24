@@ -1,6 +1,7 @@
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { parsePhoneNumberFromString as lireAvecTypes } from 'libphonenumber-js/max';
 import type { CountryCode } from 'libphonenumber-js';
+import { estAdresseDeVisiteur } from './identity';
 
 /**
  * Les types de numéro que WhatsApp ne porte pas, partout : une ligne fixe, un numéro de service (gratuit, à coût
@@ -27,12 +28,16 @@ export interface PhoneResult {
   error?: string;
 }
 
-/** Normalise un numéro en E.164 (défaut FR : 06/07/+33/0033, espaces/points tolérés). */
+/**
+ * Normalise un numéro en E.164 (défaut FR : 06/07/+33/0033, espaces/points tolérés).
+ * 🔴 L'identifiant d'un visiteur du site n'est jamais un numéro : la bibliothèque en cherche un DANS le texte, et ses
+ * trente-deux caractères au hasard en contiennent parfois un (`site_…0612345678…`), celui d'un autre contact.
+ */
 export function normalizePhone(raw: string, defaultCountry: CountryCode = 'FR'): PhoneResult {
   // Robuste aux valeurs non-string (l'API publique ne doit pas jeter).
   const trimmed = (typeof raw === 'string' ? raw : String(raw ?? '')).trim();
   if (!trimmed) return { error: 'numéro vide' };
-  const parsed = parsePhoneNumberFromString(trimmed, defaultCountry);
+  const parsed = estAdresseDeVisiteur(trimmed) ? undefined : parsePhoneNumberFromString(trimmed, defaultCountry);
   if (!parsed || !parsed.isValid()) return { error: `numéro invalide: ${raw}` };
   return { e164: parsed.number };
 }

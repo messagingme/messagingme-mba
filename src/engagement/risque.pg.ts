@@ -141,7 +141,7 @@ export class PgRisqueStore {
                 c.analyse_intention, c.analyse_sentiment, c.analyse_resolue, c.analyse_satisfaction,
                 c.analyse_le as fiche_analyse_le,
                 nullif(regexp_replace(coalesce(c.phone_e164, ''), '[^0-9]', '', 'g'), '') as digits,
-                nullif(c.bsuid, '') as bsuid
+                nullif(c.bsuid, '') as bsuid, c.visiteur_id
            from contacts c
           where c.tenant_id = $1 and c.id = any($2::uuid[]) and c.deleted_at is null
        ),
@@ -150,7 +150,7 @@ export class PgRisqueStore {
            from cible ct join conversations v on v.tenant_id = $1 and v.contact_id = ct.id
          union
          select w.id, ct.id
-           from cible ct join conversations w on w.tenant_id = $1 and w.wa_id = any(array_remove(array[ct.digits, ct.bsuid], null))
+           from cible ct join conversations w on w.tenant_id = $1 and w.wa_id = any(array_remove(array[ct.digits, ct.bsuid, ct.visiteur_id], null))
        ),
        envois as (
          select r.contact_id,
@@ -226,7 +226,7 @@ export class PgRisqueStore {
     if (lignes.length === 0) return [];
     const parId = new Map(lignes.map((l) => [l.contactId, l.risque]));
     const valeurs = lignes.map((l) => ({ id: l.contactId, niveau: l.risque.niveau, score: l.risque.score, raisons: l.risque.raisons }));
-    const res = await this.pool.query<{ id: string; ancien: NiveauRisque | null; phone_e164: string | null; bsuid: string | null }>(
+    const res = await this.pool.query<{ id: string; ancien: NiveauRisque | null; phone_e164: string | null; bsuid: string | null; visiteur_id: string | null }>(
       `with v as (
          select * from jsonb_to_recordset($2::jsonb) as v(id uuid, niveau text, score smallint, raisons text[])
        ),
@@ -242,7 +242,7 @@ export class PgRisqueStore {
               risque_calcule_le = case when a.risque_niveau is distinct from v.niveau then $3 else c.risque_calcule_le end
          from v join avant a on a.id = v.id
         where c.tenant_id = $1 and c.id = v.id
-       returning c.id, a.risque_niveau as ancien, c.phone_e164, c.bsuid`,
+       returning c.id, a.risque_niveau as ancien, c.phone_e164, c.bsuid, c.visiteur_id`,
       [tenantId, JSON.stringify(valeurs), calculeLe],
     );
     const transitions: TransitionRisque[] = [];
@@ -250,7 +250,7 @@ export class PgRisqueStore {
       const risque = parId.get(r.id);
       if (!risque || r.ancien === risque.niveau) continue;
       transitions.push({
-        contactId: r.id, waId: waIdOf(r.phone_e164, r.bsuid), ancien: r.ancien, nouveau: risque.niveau,
+        contactId: r.id, waId: waIdOf(r.phone_e164, r.bsuid, r.visiteur_id), ancien: r.ancien, nouveau: risque.niveau,
         score: risque.score, raisons: risque.raisons,
       });
     }
@@ -270,7 +270,7 @@ export class PgRisqueStore {
         where c.tenant_id = $1 and c.deleted_at is null and c.risque_niveau = 'eleve'
           and c.risque_calcule_le >= $2
           and not (c.risque_raisons && array['stop', 'bloque']::text[])
-          and (coalesce(c.phone_e164, '') <> '' or c.bsuid is not null)`,
+          and (coalesce(c.phone_e164, '') <> '' or c.bsuid is not null or c.visiteur_id is not null)`,
       [tenantId, depuis],
     );
     return res.rows[0]?.n ?? 0;

@@ -107,7 +107,7 @@ export function registerHubspotEvents(app: FastifyInstance, deps: HubspotEventRo
 
     // `waIdOf` est la règle partagée (crm/identity.ts) : la redériver ici créerait un second contact pour la
     // même personne le jour où l'une des deux versions changerait.
-    const waId = waIdOf(e164, null);
+    const waId = waIdOf(e164, null, null);
     if (!waId) return reply.code(200).send({ ok: true, triggered: false, reason: 'numéro inexploitable' });
 
     // 🔴 Aucune ligne allumée sur l'étape : on ne crée rien et on n'écrit rien (sinon chaque changement d'étape de chaque

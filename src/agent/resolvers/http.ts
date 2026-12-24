@@ -6,8 +6,9 @@ import { construireCible } from '../http-cible';
 import { jetonsOAuth, type FournisseurJetons } from '../jeton-oauth';
 import { assemblerAppel, lireValeurJson, porteUnFichier, type ValeurVariable } from '../requete-http';
 import { materialiserFormulaire, type LecteurFichier } from '../corps-formulaire';
-import { resoudreVariable, type ValeurResolue } from '../variables';
+import { porteLeNumero, REFUS_VISITEUR_SANS_NUMERO, resoudreVariable, type ValeurResolue } from '../variables';
 import type { CleFicheFixe } from '../../crm/champs-fiche';
+import { estAdresseDeVisiteur } from '../../crm/identity';
 import { transportConnecteurHttp, type TransportConnecteurHttp } from '../transport-connecteur-http';
 
 /**
@@ -204,6 +205,11 @@ export function creerAppelConnecteur(deps: DepsResolveurHttp): (p: AppelConnecte
     }
     if (source.status !== 'active') {
       return { ok: false, contenu: { erreur: 'ce connecteur n’est pas actif' }, erreur: `source ${source.status}` };
+    }
+
+    // 3bis. 🔴 Un visiteur du site : l'appel qui utilise le numéro ne part pas, requis ou non (`REFUS_VISITEUR_SANS_NUMERO`).
+    if (estAdresseDeVisiteur(ctx.waId) && requete.variables.some((v) => porteLeNumero(v.origine))) {
+      return { ok: false, contenu: { erreur: REFUS_VISITEUR_SANS_NUMERO }, erreur: 'visiteur du site : pas de numéro WhatsApp' };
     }
 
     // 4. Les valeurs. Celles du modèle viennent de `args`, déjà validées ; les autres sont calculées ici,

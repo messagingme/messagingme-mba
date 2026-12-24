@@ -124,6 +124,17 @@ describe('les trois modes', () => {
     expect(s.etat.lignes).toHaveLength(4);
   });
 
+  it('🔴 un visiteur du site qui repasse retrouve sa ligne : deux passages, une seule ligne', async () => {
+    // Son identifiant contient les chiffres du numéro de Marc : la ligne de Marc ne doit pas bouger.
+    const v = 'site_abcdef0612345678abcdefabcdefabcd';
+    const s = fausseSheet([ENTETES, ['06 12 34 56 78', 'Marc', 'rappelé', '']]);
+    const m = monter(s);
+    const passage = (nom: string) => travail({ telephone: v, cellules: [{ entete: 'Téléphone', valeur: v }, { entete: 'Nom', valeur: nom }] });
+    expect(await ecrireLigne(m.deps, passage('Léa'), MAINTENANT)).toBe('ecrit');
+    expect(await ecrireLigne(m.deps, passage('Léa M.'), MAINTENANT)).toBe('ecrit');
+    expect(s.etat.lignes).toEqual([ENTETES, ['06 12 34 56 78', 'Marc', 'rappelé', ''], [v, 'Léa M.']]);
+  });
+
   it('mettre à jour : rien pour un contact sans ligne, sa ligne sinon', async () => {
     const s = fausseSheet([ENTETES]);
     const m = monter(s);

@@ -11,6 +11,7 @@
 import { request } from '../http';
 import { teteCsv } from '../csv';
 import type { RisqueContact } from '../risque';
+import type { Canal } from '../partage/canaux';
 
 export interface Contact {
   id: string;
@@ -353,7 +354,7 @@ export interface ErreurLivraison {
   origine: 'envoi' | 'livraison' | 'scenario' | 'message';
   /** Ligne `message` : un message LIBRE n'est pas arrivé. D'où il venait (colonne origin), et son canal. */
   origineMessage?: string | null;
-  canal?: 'whatsapp' | 'rcs';
+  canal?: Canal;
   at: string | null;
 }
 

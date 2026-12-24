@@ -347,7 +347,7 @@ async function copierSurLaFiche(
 
   const avantCols = COLONNES_ANALYSE_FICHE.map((k) => `a.${k}`).join(', ');
   const res = await client.query<LigneAnalyseFiche & {
-    id: string; phone_e164: string | null; bsuid: string | null; apres_le: Date; apres_fenetre_fin: Date;
+    id: string; phone_e164: string | null; bsuid: string | null; visiteur_id: string | null; apres_le: Date; apres_fenetre_fin: Date;
   }>(
     `with avant as (
        select c.id, ${COLONNES_ANALYSE_FICHE.map((k) => `c.${k}`).join(', ')}
@@ -362,7 +362,7 @@ async function copierSurLaFiche(
        from avant a
       where c.tenant_id = $1 and c.id = a.id
         and (c.analyse_fenetre_fin is null or c.analyse_fenetre_fin <= $12::timestamptz)
-     returning c.id, c.phone_e164, c.bsuid, c.analyse_le as apres_le, c.analyse_fenetre_fin as apres_fenetre_fin,
+     returning c.id, c.phone_e164, c.bsuid, c.visiteur_id, c.analyse_le as apres_le, c.analyse_fenetre_fin as apres_fenetre_fin,
                ${avantCols}`,
     [tenantId, contactId, conversationId, a.intent, a.sentiment, a.satisfaction ?? null, a.urgence ?? null,
       a.resolved, a.topic, a.handled_by, a.action_suggestion, windowEnd],
@@ -371,7 +371,7 @@ async function copierSurLaFiche(
   if (!r) return null;
   return {
     contactId: r.id,
-    waId: waIdOf(r.phone_e164, r.bsuid),
+    waId: waIdOf(r.phone_e164, r.bsuid, r.visiteur_id),
     avant: analyseDeLaLigne(r),
     apres: {
       intention: a.intent, sentiment: a.sentiment, satisfaction: a.satisfaction ?? null, urgence: a.urgence ?? null,

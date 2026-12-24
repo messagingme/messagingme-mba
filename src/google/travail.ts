@@ -22,8 +22,8 @@ export const schemaTravailSheets = z.object({
   mode: z.enum(MODES_SHEETS),
   colonneTelephone: z.string().min(1).max(200),
   colonneEspace: z.string().min(1).max(200).nullable(),
-  /** Le téléphone du contact en E.164 : la clé de sa ligne. */
-  telephone: z.string().min(2).max(32),
+  /** La clé de la ligne du contact : son téléphone en E.164, ou l'identifiant d'un visiteur du site (37 caractères). */
+  telephone: z.string().min(2).max(64),
   nomEspace: z.string().max(500),
   /** Une valeur par en-tête, figée au passage, colonnes de repérage comprises. */
   cellules: z.array(z.object({ entete: z.string().min(1).max(200), valeur: z.string().max(50_000) })).min(1).max(40),

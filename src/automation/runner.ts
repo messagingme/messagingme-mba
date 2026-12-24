@@ -237,8 +237,8 @@ export async function runAutomations(
 
   // La fenêtre de service 24 h n'est prouvée ouverte que par un message entrant WhatsApp : le scénario peut
   // alors ouvrir par un message rapide ou un formulaire. Un message RCS ne passe pas par Meta et n'ouvre aucune
-  // fenêtre : sans le test du canal, le message rapide partirait en 131047.
-  const windowOpen = ev.kind === 'message' && ev.channel === 'whatsapp';
+  // fenêtre : sans le test du canal, le message rapide partirait en 131047. Le chat du site, lui, n'a pas de fenêtre.
+  const windowOpen = ev.kind === 'message' && ev.channel !== 'rcs';
 
   let started = 0;
   for (const a of permises) {
@@ -327,9 +327,9 @@ export async function runAutomations(
         waId: ev.waId,
         blocDeDepart: a.startNodeId,
         fenetreOuverte: windowOpen,
-        // Le message WhatsApp qui déclenche : le parcours naît en l'ayant reçu, et une pause en secondes l'utilise pour
+        // Le message qui déclenche : le parcours naît en l'ayant reçu, et une pause en secondes l'utilise, sur WhatsApp, pour
         // « en train d'écrire… ». Un message RCS n'est pas un identifiant de Meta.
-        messageDeclencheur: ev.kind === 'message' && ev.channel === 'whatsapp' ? ev.messageId ?? null : null,
+        messageDeclencheur: ev.kind === 'message' && ev.channel !== 'rcs' ? ev.messageId ?? null : null,
       });
       // `false` ou une chaîne = pas parti ; tester la simple vérité JS compterait une chaîne comme un succès, et
       // l'anti-rebond avalerait la prochaine vraie demande. Tout le reste = parti, comme le moteur de campagne.

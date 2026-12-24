@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { CountryCode } from 'libphonenumber-js';
 import { normalizePhone } from '../crm/phone';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { estUuid } from '../http/scope';
 import type { ClesNormalisees, FicheIdentite, NeeDe, PgContactStore } from '../crm/contact-store.pg';
 import { LimiteOffreError, adresseOffre } from '../offres/refus';
@@ -72,6 +73,8 @@ export function normaliserCles(
   const phone = propre(cles.phone);
   const bsuid = propre(cles.bsuid);
   if (!contactId && !externalId && !phone && !bsuid) return { ok: false, code: 'invalid_recipient' };
+  // 🔴 L'identifiant d'un visiteur du site n'est pas un BSUID : accepté comme tel, il ferait du visiteur un contact WhatsApp.
+  if (bsuid && estAdresseDeVisiteur(bsuid)) return { ok: false, code: 'invalid_recipient' };
   let phoneE164: string | undefined;
   if (phone) {
     const p = normalizePhone(phone, pays);

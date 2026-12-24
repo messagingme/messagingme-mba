@@ -107,7 +107,7 @@ export function estCdnDeMeta(url: string): boolean {
 }
 
 /** La forme d'en-tête que WhatsApp accepte pour un type de fichier, ou null (refus). */
-function typeEnTete(mime: string): FichierPrepare['type'] | null {
+export function typeEnTete(mime: string): FichierPrepare['type'] | null {
   if (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/gif') return 'image';
   if (mime === 'video/mp4') return 'video';
   if (mime === 'application/pdf') return 'document';

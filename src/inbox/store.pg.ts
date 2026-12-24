@@ -18,6 +18,9 @@ import { dureeConservationSql } from './retention';
 import { DROITS, GRACE_RETOUR_BASE_JOURS } from '../offres/offres';
 import { FENETRE_SERVICE_MS } from '../workflow/engine';
 import type { EcritureDuFil } from './fil';
+import { canalDuFil, estAdresseDeVisiteur, PREFIXE_VISITEUR } from '../crm/identity';
+import type { ContenuDuSite } from '../chat-site/contenu';
+import { canalLu, type Canal } from '../../web/lib/partage/canaux';
 import {
   CAUSE_MESSAGE_DU_CONTACT, HISTORIQUE_MAX, acteurSql, automatique, borner, colonnesAuteur,
   type AuteurDuChangement, type DetailConversation, type EvenementConversation, type QuiEvenement, type TypeEvenement,
@@ -232,7 +235,7 @@ export interface ConversationMessage {
   senderName?: string | null;
   /** Canal de cette bulle : le fil est unique par contact, c'est le message qui porte le tuyau emprunté.
    *  Optionnel : les faux de test qui omettent le champ restent valides (traités en WhatsApp). */
-  channel?: 'whatsapp' | 'rcs';
+  channel?: Canal;
   /**
    * Ce message porte-t-il un fichier chez Meta ? Un booléen, jamais l'identifiant : seul le serveur s'en sert
    * (l'URL de Meta exige notre jeton), l'écran doit seulement savoir s'il propose le fichier.
@@ -347,8 +350,7 @@ function messageDeLigne(r: LigneMessage): ConversationMessage {
     curseur: r.curseur,
     metaMessageId: r.meta_message_id,
     senderName: r.sender_name,
-    // `channel` null en base (message ancien) -> WhatsApp.
-    channel: r.channel === 'rcs' ? 'rcs' : 'whatsapp',
+    channel: canalLu(r.channel),
     aMedia: r.a_media === true,
     mediaExpire: r.media_expire === true,
     mediaNom: r.media_nom,
@@ -366,18 +368,18 @@ export interface EmpreinteDuFil { detenteur: string | null; changeLe: string | n
 
 /**
  * Le `wa_id` d'un contact qui peut avoir un fil (`$1` = l'espace, `$2` = le contact) : actif, non bloqué,
- * chiffres nus de son téléphone sinon son bsuid. Un fragment pour `ouvrirConversationDuContact` et
- * `filDuContact`, qui doivent chercher le fil sous la même clé.
+ * chiffres nus de son téléphone, sinon son bsuid, sinon son identifiant de visiteur (l'ordre de `waIdOf`). Un fragment
+ * pour `ouvrirConversationDuContact` et `filDuContact`, qui doivent chercher le fil sous la même clé.
  */
 const CIBLE_DU_CONTACT_SQL = `cible as (
-         select coalesce(nullif(regexp_replace(coalesce(c.phone_e164, ''), '[^0-9]', '', 'g'), ''), c.bsuid) as wa_id
+         select coalesce(nullif(regexp_replace(coalesce(c.phone_e164, ''), '[^0-9]', '', 'g'), ''), c.bsuid, c.visiteur_id) as wa_id
            from contacts c
           where c.id = $2::uuid and c.tenant_id = $1 and c.deleted_at is null and c.blocked_at is null
        )`;
 
 /**
  * Le fil d'un contact, cherché sans être créé (`PgInboxStore.filDuContact`). `injoignable` : fiche inconnue de
- * l'espace, supprimée, bloquée, ou sans identité WhatsApp. `sans_fil` : joignable, mais aucun fil n'existe. `waId` : la
+ * l'espace, supprimée, bloquée, ou sans adresse. `sans_fil` : joignable, mais aucun fil n'existe. `waId` : la
  * clé du fil (`CIBLE_DU_CONTACT_SQL`), que la filière application passe à la porte « écrire en premier » (plan 2026-10-23, tâche 4).
  */
 export type FilDuContact =
@@ -1032,10 +1034,11 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
-   * `channel` : le fil est unique par contact, c'est la bulle qui porte le tuyau. Absent -> WhatsApp. Rend
-   * `rouverte` : ce message vient de sortir la conversation de « Traité » ou d'Archivé (l'événement `rouverte`).
+   * `channel` : le fil est unique par contact, c'est la bulle qui porte le tuyau. Absent -> WhatsApp, et toujours `site` sur
+   * le fil d'un visiteur (`canalDuFil`). Rend `rouverte` : ce message vient de sortir la conversation de « Traité » ou
+   * d'Archivé (l'événement `rouverte`).
    */
-  async recordInbound(tenantId: string, m: InboundMessage, channel: 'whatsapp' | 'rcs' = 'whatsapp'): Promise<{ rouverte: boolean }> {
+  async recordInbound(tenantId: string, m: InboundMessage, channel: Canal = 'whatsapp'): Promise<{ rouverte: boolean }> {
     const preview = m.body ?? m.buttonPayload ?? `[${m.type}]`;
     // Un message du contact rouvre la conversation (hors d'Archivé, plus « Traité ») : seul chemin qui le fait.
     // Une réaction (👍) sort seulement d'Archivé, sans retirer « Traité » ni changer qui a parlé en dernier.
@@ -1049,7 +1052,7 @@ export class PgInboxStore implements InboxStore {
       `insert into conversation_messages (conversation_id, direction, type, body, button_payload, meta_message_id, channel, media_id, media_mime, media_nom)
        values ($1, 'in', $2, $3, $4, $5, $6, $7, $8, $9)
        on conflict (meta_message_id) where meta_message_id is not null do nothing`,
-      [conversationId, m.type, m.body, m.buttonPayload, m.messageId, channel, m.media?.id ?? null, m.media?.mime ?? null, m.media?.nom ?? null],
+      [conversationId, m.type, m.body, m.buttonPayload, m.messageId, canalDuFil(m.waId, channel), m.media?.id ?? null, m.media?.mime ?? null, m.media?.nom ?? null],
     );
     // Un message redélivré par Meta (même identifiant) n'est pas une nouvelle activité.
     if ((ecrit.rowCount ?? 0) > 0) await this.noterActivite(tenantId, conversationId);
@@ -1080,22 +1083,24 @@ export class PgInboxStore implements InboxStore {
   /**
    * Journalise un envoi sortant automatisé (template de campagne ou de scénario) par wa_id : upsert la
    * conversation et insère le message 'out' avec `sender_user_id = null` (pas de pastille agent). Idempotent
-   * sur `meta_message_id`. À appeler en best-effort : un échec de journal ne doit pas casser l'envoi Meta.
+   * sur `meta_message_id`. À appeler en best-effort : un échec de journal ne doit pas casser l'envoi Meta. 🔴 Sauf vers un
+   * visiteur du site, où écrire EST envoyer (`src/chat-site/envois.ts`) : `contenu` porte alors ce que son panneau affiche.
    */
   async recordOutboundByWaId(
     tenantId: string,
     waId: string,
-    msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; channel?: 'whatsapp' | 'rcs'; origine: OrigineMessage },
+    msg: { body: string; messageId: string | null; type?: string; templateCategory?: string | null; templateName?: string | null; channel?: Canal; origine: OrigineMessage; contenu?: ContenuDuSite },
   ): Promise<void> {
     // Un envoi automatisé ne rouvre rien : une campagne ferait sinon remonter tous les contacts rangés ou traités.
     const { id: conversationId } = await this.upsertConversationByWaId(tenantId, waId, msg.body, { archive: false, traite: false }, 'out');
     await this.pool.query(
       // `origine` est obligatoire : c'est la seule chose qui distingue un envoi de scénario d'une réponse d'agent
       // IA, et le type l'exige pour que l'oubli ne compile pas.
-      `insert into conversation_messages (conversation_id, direction, type, body, meta_message_id, template_category, template_name, sender_user_id, channel, origin)
-       values ($1, 'out', $2, $3, $4, $5, $6, null, $7, $8)
+      `insert into conversation_messages (conversation_id, direction, type, body, meta_message_id, template_category, template_name, sender_user_id, channel, origin, contenu)
+       values ($1, 'out', $2, $3, $4, $5, $6, null, $7, $8, $9)
        on conflict (meta_message_id) where meta_message_id is not null do nothing`,
-      [conversationId, msg.type ?? 'template', msg.body, msg.messageId, msg.templateCategory ?? null, msg.templateName ?? null, msg.channel ?? 'whatsapp', msg.origine],
+      [conversationId, msg.type ?? 'template', msg.body, msg.messageId, msg.templateCategory ?? null, msg.templateName ?? null, canalDuFil(waId, msg.channel), msg.origine,
+       msg.contenu ? JSON.stringify(msg.contenu) : null],
     );
   }
 
@@ -1207,11 +1212,12 @@ export class PgInboxStore implements InboxStore {
       params.push(motifLitteral(recherche));
       const texte = `$${params.length}`;
       // Le numéro, sur ses seuls chiffres dès que le texte en porte trois (« +33 6 12 » trouve 33612…), sinon tel quel.
-      const chiffres = recherche.replace(/\D/g, '');
+      // L'identifiant d'un visiteur du site se cherche tel quel, et les chiffres au hasard qu'il porte ne sont pas un numéro.
+      const chiffres = estAdresseDeVisiteur(recherche) ? '' : recherche.replace(/\D/g, '');
       let numero = `c.wa_id ilike ${texte}`;
       if (chiffres.length >= 3) {
         params.push(`%${chiffres}%`);
-        numero = `c.wa_id like $${params.length}`;
+        numero = `(c.wa_id like $${params.length} and left(c.wa_id, ${PREFIXE_VISITEUR.length}) <> '${PREFIXE_VISITEUR}')`;
       }
       where.push(`(ct.profile_name ilike ${texte} or ${numero} or c.last_preview ilike ${texte})`);
     }
@@ -2109,7 +2115,7 @@ export class PgInboxStore implements InboxStore {
    * Contexte pour répondre : wa_id et état de la fenêtre de service 24 h, ouverte si le dernier message entrant
    * WhatsApp a moins de 24 h (hors fenêtre, Meta refuse le texte libre en 131047). null si conversation absente
    * ou d'un autre tenant. `channel = 'whatsapp'` est indispensable : le fil mêle RCS et WhatsApp, et une
-   * réponse RCS n'ouvre pas la fenêtre de Meta.
+   * réponse RCS n'ouvre pas la fenêtre de Meta. Le chat du site n'en a pas : elle s'y lit toujours ouverte.
    */
   async getConversationContext(
     conversationId: string,
@@ -2130,7 +2136,7 @@ export class PgInboxStore implements InboxStore {
     const r = res.rows[0];
     if (!r) return null;
     const lastIn = r.last_in;
-    const windowOpen = !!lastIn && Date.now() - lastIn.getTime() < FENETRE_SERVICE_MS;
+    const windowOpen = estAdresseDeVisiteur(r.wa_id) || (!!lastIn && Date.now() - lastIn.getTime() < FENETRE_SERVICE_MS);
     /**
      * `langueContact` : la langue apprise du contact, `null` tant qu'on n'a rien appris. `null` n'est pas
      * « français » : le bouton de traduction sortante nommerait sinon une mauvaise cible.
@@ -2141,11 +2147,11 @@ export class PgInboxStore implements InboxStore {
   /**
    * Fenêtre de service 24 h pour un lot de wa_id (cible node de /v1/sends), même règle que
    * `getConversationContext`, en une requête. Un wa_id sans entrant est absent de la map : l'appelant le
-   * traite comme fermé.
+   * traite comme fermé. Un visiteur du site y est toujours ouvert.
    */
   async getWindowOpenByWaIds(tenantId: string, waIds: string[]): Promise<Map<string, boolean>> {
-    const out = new Map<string, boolean>();
-    if (waIds.length === 0) return out;
+    const out = new Map<string, boolean>(waIds.filter(estAdresseDeVisiteur).map((w) => [w, true]));
+    if (out.size === waIds.length) return out;
     const res = await this.pool.query<{ wa_id: string; last_in: Date | null }>(
       `select c.wa_id, max(m.created_at) filter (where m.direction = 'in' and m.channel = 'whatsapp') as last_in
        from conversations c
@@ -2542,7 +2548,7 @@ export class PgInboxStore implements InboxStore {
     templateCategory: string | null = null,
     templateName: string | null = null,
     senderUserId: string | null = null,
-    channel: 'whatsapp' | 'rcs' = 'whatsapp',
+    channel: Canal = 'whatsapp',
     /**
      * Ce que l'opérateur a écrit avant de faire traduire. `body` porte ce qui est parti (le client l'a reçu, la
      * trace doit y correspondre) ; `last_preview` aussi, pour que la liste et le fil s'accordent.

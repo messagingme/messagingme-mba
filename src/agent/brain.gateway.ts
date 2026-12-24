@@ -13,6 +13,7 @@ import { SORTIE_PLAFOND, SORTIE_SANS_SOURCE } from '../../web/lib/partage/sortie
 import { messagesDuContact, phraseSansSource } from './sans-source';
 import { prixClientMicroEur } from './devise';
 import { sansNoteRecopiee } from './memoire';
+import { estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * Le cerveau réel : la boucle qui transforme un historique en une décision, partagée par le bac à sable et
@@ -296,6 +297,7 @@ async function boucler(
         annoncerIa,
         contenu: agent.contenu,
         contactConnu: contact !== null,
+        surLeSite: estAdresseDeVisiteur(tour.waId),
         peutPasserLaMain: peutPasserLaMain(agent.outilsActifs, agent.sorties),
         equipe: agent.equipe,
       }),

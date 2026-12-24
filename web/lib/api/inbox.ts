@@ -10,6 +10,7 @@
 
 import { request, requestBlob } from '../http';
 import type { Langue } from '../partage/langues';
+import type { Canal } from '../partage/canaux';
 import { lireDetail, type DetailConversation } from '../inbox-detail';
 import type { ReponseEnvoiInteractif } from '../partage/journal-sortant';
 
@@ -134,7 +135,7 @@ export interface InboxMessage {
   senderName?: string | null;
   /** Canal de CETTE bulle : le fil est unique par contact, c'est le message qui porte le tuyau emprunté.
    *  Absent (message d'avant la migration 0056) = WhatsApp. */
-  channel?: 'whatsapp' | 'rcs';
+  channel?: Canal;
   /** Ce message porte un fichier chez Meta (migration 0125). Le serveur ne rend PAS son identifiant :
    *  celui-ci ne sert qu'a aller chercher les octets, et l'ecran n'en ferait rien. */
   aMedia?: boolean;

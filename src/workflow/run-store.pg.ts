@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { WorkflowGraph } from './graph';
 import { parseGraph } from './graph';
+import { canalLu, type Canal } from '../../web/lib/partage/canaux';
 import { evenementValide, lireEvenement, sansVariables, type EvenementDuParcours } from './evenement';
 
 /** Le nom de l'index unique de 0298 : une seule place d'événement active par contact. */
@@ -70,7 +71,7 @@ function runDeLigne(r: LigneRun): WorkflowRunRow {
     // La fiche du parcours : un « Aller à » vers un autre scénario la transmet au parcours qu'il démarre (RC5).
     contactId: r.contact_id,
     currentNode: r.current_node, status: r.status, lastMessageId: r.last_message_id,
-    channel: r.channel ?? 'whatsapp', grapheFige: relireGrapheFige(r.graphe_fige, r.id), exigeAccordMarketing: accordExigeDe(r),
+    channel: canalLu(r.channel), grapheFige: relireGrapheFige(r.graphe_fige, r.id), exigeAccordMarketing: accordExigeDe(r),
     neEnMasse: r.ne_en_masse === true,
     evenement: lireEvenement(r.evenement, r.id),
   };
@@ -83,7 +84,7 @@ type LigneReclamee = Omit<LigneRun, 'status'>;
 function ligneReclamee(r: LigneReclamee, statut: 'sleeping' | 'waiting'): WorkflowRunRow {
   return {
     id: r.id, workflowId: r.workflow_id, tenantId: r.tenant_id, waId: r.wa_id, contactId: r.contact_id,
-    currentNode: r.current_node, status: statut, lastMessageId: r.last_message_id, channel: r.channel ?? 'whatsapp', grapheFige: parseGraph(r.graphe_fige),
+    currentNode: r.current_node, status: statut, lastMessageId: r.last_message_id, channel: canalLu(r.channel), grapheFige: parseGraph(r.graphe_fige),
     exigeAccordMarketing: accordExigeDe(r),
     neEnMasse: r.ne_en_masse === true,
     evenement: lireEvenement(r.evenement, r.id),
@@ -97,9 +98,10 @@ export type RunStatus = 'waiting' | 'inbox' | 'done' | 'sleeping';
  * Canal sur lequel la conversation se poursuit, porté par le run et non par le bloc : un message rapide
  * existe en WhatsApp comme en RCS, et l'envoyer en WhatsApp après un échange RCS serait refusé par Meta
  * (fenêtre de 24 h). Un envoi RCS met le parcours sur `rcs`, un envoi de template le remet sur `whatsapp`
- * (c'est ainsi qu'on bascule volontairement). Tout le reste suit.
+ * (c'est ainsi qu'on bascule volontairement). Tout le reste suit. 🔴 Le parcours d'un visiteur du site, lui, est sur `site`
+ * du début à la fin (`canalDuFil`) : aucun bloc ne l'en sort.
  */
-export type RunChannel = 'whatsapp' | 'rcs';
+export type RunChannel = Canal;
 
 export interface WorkflowRunRow {
   id: string;

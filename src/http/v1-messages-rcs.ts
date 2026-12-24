@@ -86,7 +86,7 @@ export function registerV1MessagesRcs(app: FastifyInstance, deps: V1MessagesRcsR
     // L'ordre : la fiche existe, porte un numéro, n'est pas bloquée. Le reste est dans `envoyerRcsLibre`.
     const etat = await deps.contacts.etatPourEnvoi(tenantId, fiche.contactId);
     if (!etat) return refuser(reply, 404, 'unknown_contact', INCONNUE_POUR_UN_MESSAGE);
-    const waId = waIdOf(etat.phoneE164, null);
+    const waId = waIdOf(etat.phoneE164, null, null);
     if (!waId) return refuser(reply, 422, 'no_phone', MESSAGE_RCS.no_phone);
     if (etat.bloque) return refuser(reply, 409, 'blocked_contact', 'cette fiche est bloquée');
 

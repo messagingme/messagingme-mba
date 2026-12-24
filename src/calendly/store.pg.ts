@@ -384,12 +384,12 @@ function ficheSur(client: PoolClient, tenantId: string, contactId: string): Fich
       );
     },
     async waId() {
-      const res = await client.query<{ phone_e164: string | null; bsuid: string | null }>(
-        `select phone_e164, bsuid from contacts where tenant_id = $1 and id = $2 and deleted_at is null`,
+      const res = await client.query<{ phone_e164: string | null; bsuid: string | null; visiteur_id: string | null }>(
+        `select phone_e164, bsuid, visiteur_id from contacts where tenant_id = $1 and id = $2 and deleted_at is null`,
         [tenantId, contactId],
       );
       const r = res.rows[0];
-      return r ? waIdOf(r.phone_e164, r.bsuid) : null;
+      return r ? waIdOf(r.phone_e164, r.bsuid, r.visiteur_id) : null;
     },
     transaction: { executeSql: (text, values) => client.query(text, values) },
   };

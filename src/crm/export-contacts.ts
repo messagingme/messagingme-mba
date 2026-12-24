@@ -27,7 +27,7 @@ export function valeurExportee(ligne: LigneAExporter, cle: string): string | nul
     case 'name': return ligne.profileName;
     case 'phone': return ligne.phoneE164;
     case 'bsuid': return ligne.bsuid;
-    case 'wa_id': return waIdOf(ligne.phoneE164, ligne.bsuid);
+    case 'wa_id': return waIdOf(ligne.phoneE164, ligne.bsuid, null); // un visiteur du site n'a pas de WhatsApp ID
     case 'opt_in': return ligne.optInStatus;
     case 'external_id': return ligne.externalId;
     case 'created_at': return ligne.createdAt;

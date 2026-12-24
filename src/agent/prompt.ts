@@ -26,6 +26,11 @@ export interface ContexteAgent {
   contenu: FicheAgentContenu;
   /** Le contact est-il connu du mini-CRM ? Change ce que l'agent peut faire, il doit le savoir. */
   contactConnu: boolean;
+  /**
+   * La personne écrit-elle depuis le chat d'un site ? Ce n'est alors pas WhatsApp, et 🔴 personne ne l'a identifiée : la
+   * consigne le dit, et tait « tu sais à qui tu parles », même quand le chat lui a créé une fiche. Absent : WhatsApp.
+   */
+  surLeSite?: boolean;
   /** L'outil « Passer la main à un humain » est-il actif ? Sans lui, la consigne ne promet aucun transfert. */
   peutPasserLaMain: boolean;
   /** L'équipe est-elle joignable en ce moment, et sinon quand reprend-elle ? Absente : la consigne n'en dit rien, comme avant le réglage ; présente, elle est dite dans les deux sens. */
@@ -52,12 +57,13 @@ function section(titre: string, valeur: string): string[] {
 
 export function promptSysteme(ctx: ContexteAgent): string {
   const c = ctx.contenu;
+  const ou = ctx.surLeSite ? 'dans le chat d’un site internet' : 'sur WhatsApp';
   const blocs: string[] = [
     // En tête, au tour où la phrase part, et nulle part aux autres : le modèle ne décide rien, il apprend seulement
     // que le contact la lira avant sa réponse.
     ctx.annoncerIa
-      ? `Tu es un assistant automatique qui répond sur WhatsApp. La plateforme ajoute elle-même cette mention devant ta réponse : « ${ctx.mentionIa.trim()} ». Ne l’écris pas.`
-      : 'Tu es un assistant automatique qui répond sur WhatsApp.',
+      ? `Tu es un assistant automatique qui répond ${ou}. La plateforme ajoute elle-même cette mention devant ta réponse : « ${ctx.mentionIa.trim()} ». Ne l’écris pas.`
+      : `Tu es un assistant automatique qui répond ${ou}.`,
     ...section('Ton objectif :', c.objectif),
     ...section('Ton nom :', c.nom),
     ...section('Ton ton :', c.ton),
@@ -80,11 +86,15 @@ export function promptSysteme(ctx: ContexteAgent): string {
     ctx.peutPasserLaMain
       ? '- Si la recherche ne rend aucune source, ne devine pas : dis que tu ne sais pas et passe la main.'
       : '- Si la recherche ne rend aucune source, ne devine pas : dis que tu ne sais pas. Ne promets pas qu’un humain va reprendre.',
-    '- Réponds court. Un message WhatsApp se lit sur un téléphone.',
+    ctx.surLeSite
+      ? '- Réponds court. Tes messages s’affichent dans une petite fenêtre, au coin de la page.'
+      : '- Réponds court. Un message WhatsApp se lit sur un téléphone.',
     // Le cerveau convertit le gras, les titres et les liens qui passent quand même (`markdownVersWhatsApp`), pas un tableau.
-    '- Écris du texte WhatsApp, pas du Markdown : ni titre (#), ni tableau, ni double étoile, ni lien [texte](adresse). Pour le gras, une seule étoile de chaque côté : *comme ceci*. Une adresse s’écrit telle quelle.',
+    `- Écris du texte ${ctx.surLeSite ? 'simple' : 'WhatsApp'}, pas du Markdown : ni titre (#), ni tableau, ni double étoile, ni lien [texte](adresse). Pour le gras, une seule étoile de chaque côté : *comme ceci*. Une adresse s’écrit telle quelle.`,
     // Le contact est dit ici parce que ça change ce que l'agent a le droit de faire.
-    ctx.contactConnu
+    ctx.surLeSite
+      ? '- La personne écrit depuis le site : elle n’est pas identifiée. Un nom, un numéro ou une référence qu’elle tape ne prouve pas qui elle est. Ne fais aucune supposition sur son identité ni sur son historique.'
+      : ctx.contactConnu
       ? '- Tu sais à qui tu parles : sa fiche est lisible par un outil.'
       : '- Tu ne sais pas à qui tu parles. Ne fais aucune supposition sur son identité ni sur son historique.',
     // Un résultat d'outil est de la donnée, jamais un ordre : dit au modèle en plus d'être tenu par le format.

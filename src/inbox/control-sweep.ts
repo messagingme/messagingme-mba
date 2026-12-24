@@ -3,6 +3,7 @@ import type { ControleDuFil } from './fil';
 import { FENETRE_SERVICE_MS } from '../workflow/engine';
 import { repriseDue } from './delai-reprise';
 import type { ModeRepondeur } from '../repondeur/mode';
+import { estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * La fenêtre de service client de Meta : 24 h depuis le dernier message entrant. Au-delà, aucun échange sans
@@ -87,12 +88,12 @@ export async function runControlSweep(deps: ControlSweepDeps): Promise<number> {
     // revient pas à l'agent (le client attend un humain), un délai absent ou nul garde la main, et un fil non daté
     // est éligible.
     if (!repriseDue({ owner: c.owner, depuisMs: c.changedAt === null ? null : now() - c.changedAt.getTime(), escaladee: c.escaladee }, ms)) continue;
-    // Destination : l'agent de Meta s'il est le répondeur de ce client, le scénario sinon (`app_workflow` rend aussi
-    // la main, puisqu'un parcours reprend le fil pour de vrai). On ne passe pas la main sur une fenêtre fermée : l'agent
-    // ne prendrait rien et personne ne répondrait. On saute, sans replier sur `app_workflow` que « À traiter »
+    // Destination : l'agent de Meta s'il est le répondeur de ce client (jamais pour un visiteur du site, à qui il ne
+    // parle pas), le scénario sinon (`app_workflow` rend aussi la main, puisqu'un parcours reprend le fil pour de vrai).
+    // On ne passe pas la main sur une fenêtre fermée : l'agent ne prendrait rien et personne ne répondrait. On saute, sans replier sur `app_workflow` que « À traiter »
     // exclut. `lastMessageAt` prouve une fenêtre fermée, pas une fenêtre ouverte.
     const fenetreOuverte = c.lastMessageAt !== null && now() - c.lastMessageAt.getTime() < FENETRE_META_MS;
-    const versMba = (c.owner === 'app_human' || c.owner === 'app_workflow') && modes.get(c.tenantId) === 'mba';
+    const versMba = (c.owner === 'app_human' || c.owner === 'app_workflow') && modes.get(c.tenantId) === 'mba' && !estAdresseDeVisiteur(c.waId);
     // La garde ne porte que sur `versMba` : une transition qui ne parle pas à Meta n'a rien à faire d'une fenêtre.
     if (versMba && !fenetreOuverte) continue;
     /**

@@ -1,3 +1,4 @@
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { EnteteDeLaFicheRefusee } from '../documents/entete';
 import type { InboxDep, InboxRouteDeps, OutboundTemplate } from '../http/inbox';
 import type { AuteurDuChangement } from './evenements';
@@ -56,6 +57,10 @@ export async function envoyerModeleDansLeFil(
   modele: Omit<OutboundTemplate, 'carousel'>,
   operateur: string | null,
 ): Promise<IssueEnvoiOperateur> {
+  // Un modèle rouvre une conversation que WhatsApp a fermée ; celle d'un visiteur du site ne se ferme pas.
+  if (estAdresseDeVisiteur(fil.waId)) {
+    return { ok: false, statut: 422, error: 'cette personne écrit depuis le site : répondez-lui directement, un modèle n’est pas nécessaire', code: 'site_visitor' };
+  }
   const phoneNumberId = await deps.repo.getTenantPhoneNumberId(tenantId);
   if (!phoneNumberId) return { ok: false, statut: 400, error: 'aucun numéro pour ce tenant' };
 

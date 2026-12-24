@@ -1,6 +1,14 @@
 import type { ParamOutil } from './llm/tool-schema';
 import { champDuContact } from './champs-contact';
 
+/** Le champ de la fiche d'où vient un paramètre `contact`. */
+const cheminContact = (p: ParamOutil): string => p.contactPath ?? p.name;
+
+/** Un paramètre de cet outil est-il cloué au numéro de celui qui écrit ? */
+export function cloueAuNumero(params: readonly ParamOutil[]): boolean {
+  return params.some((p) => p.source === 'contact' && cheminContact(p) === 'wa_id');
+}
+
 /**
  * COMPLÉTER LES ARGUMENTS D'UN OUTIL : ceux du modèle, PUIS les valeurs que le runtime pose lui-même (la fiche du contact,
  * un champ personnalisé, une constante). Un seul point de passage pour l'exécuteur d'un agent IA (`executerOutil`, étape
@@ -22,7 +30,7 @@ export function completerArguments(
   const args: Record<string, unknown> = { ...argsModele };
   for (const p of params) {
     if (p.source === 'contact') {
-      const chemin = p.contactPath ?? p.name;
+      const chemin = cheminContact(p);
       args[p.name] = chemin === 'wa_id' ? ctx.waId : (ctx.contact ? (ctx.contact[chemin] ?? null) : null);
     } else if (p.source === 'champ') {
       // Un champ personnalisé que le modèle n'a pas à fournir : il cloue un identifiant (e-mail, référence) à la fiche du

@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { classifyWaId } from '../crm/identity';
+import { classifyWaId, estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * Faits d'identité et de canal nécessaires au connecteur CRM, par conversation (il ne lit jamais notre base).
@@ -31,8 +31,9 @@ interface Row {
 }
 
 /**
- * Construit l'enrichissement d'une conversation, `null` si elle n'existe plus. `whatsappLine` = premier numéro de
- * l'espace (suffisant tant qu'un espace n'a qu'un numéro).
+ * Construit l'enrichissement d'une conversation, `null` si elle n'existe plus, ou si c'est celle d'un visiteur du site : sans
+ * numéro, HubSpot n'aurait aucune fiche où la ranger, et rien n'en part (`getEtatPassage` suit la même règle).
+ * `whatsappLine` = premier numéro de l'espace (suffisant tant qu'un espace n'a qu'un numéro).
  * `last_inbound_at` est restreint au canal WhatsApp : il pilote la fenêtre de 24 h, et un tap RCS laisserait croire
  * au commercial qu'il peut répondre en texte libre (refus 131047). Un autre canal aurait son propre champ.
  */
@@ -51,8 +52,8 @@ export async function getEnrichment(pool: Pool, conversationId: string): Promise
      where c.id = $1`,
     [conversationId],
   );
-  if ((res.rowCount ?? 0) === 0) return null;
-  const r = res.rows[0]!;
+  const r = res.rows[0];
+  if (!r || estAdresseDeVisiteur(r.contact_e164)) return null;
   return {
     contactE164: e164DuWaId(r.contact_e164),
     profileName: r.profile_name ?? null,
@@ -100,7 +101,7 @@ export async function getEtatPassage(pool: Pool, tenantId: string, waId: string)
     [tenantId, waId],
   );
   const r = res.rows[0];
-  if (!r) return null;
+  if (!r || estAdresseDeVisiteur(r.wa_id)) return null;
   return {
     conversationId: r.id,
     contactE164: e164DuWaId(r.wa_id),

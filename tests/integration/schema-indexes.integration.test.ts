@@ -117,6 +117,15 @@ describe.skipIf(!url)('index des chemins chauds (migration 0096)', () => {
     expect(plan).toContain('contacts_tenant_waid_digits_idx');
   });
 
+  it('🔴 chacune de ses quatre branches a SON index : une seule sans lui, et chaque message balaierait les contacts', async () => {
+    const plan = await planDe(pool, `select id from contacts where tenant_id = $1 and ${matchWaIdPredicat('', '$2')}`, [tenantId, '33600000042']);
+    expect(plan).not.toContain('Seq Scan');
+    expect([...plan.matchAll(/Bitmap Index Scan on (\w+)/g)].map((m) => m[1]).sort()).toEqual([
+      expect.stringMatching(/^contacts_tenant_bsuid_uidx$/), expect.stringMatching(/^contacts_tenant_phone_(uidx|prefix_idx)$/),
+      'contacts_tenant_visiteur_uidx', 'contacts_tenant_waid_digits_idx',
+    ]);
+  });
+
   it('🔴 le planificateur CHOISIT l’index text_pattern_ops pour le préfixe téléphone', async () => {
     // Le `like` ancré ne peut PAS se servir d'un btree ordinaire hors collation C : c'est tout l'objet de
     // l'opclass. Si quelqu'un recrée cet index sans `text_pattern_ops`, ce test le dit.

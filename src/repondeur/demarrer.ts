@@ -4,6 +4,7 @@ import type { Lancements } from '../workflow/lancements';
 import type { SystemeScenario } from '../workflow/store.pg';
 import { grapheDuRepondeur } from './graphe';
 import { journaliser } from '../lib/journal';
+import { estAdresseDeVisiteur } from '../crm/identity';
 
 /**
  * LE DÉMARREUR DU RÉPONDEUR (lot 5, spec `docs/superpowers/specs/2026-10-04-repondeur-par-defaut-design.md`, § 5) :
@@ -79,8 +80,9 @@ export function creerDemarreurRepondeur(deps: DepsDemarreurRepondeur): Demarreur
       if (acces === 'agence') return 'ia_agence';
       if (acces === 'plafond') return 'plafond_ia';
       // Le Crédit WhatsApp, de même : un numéro de la ligne de crédit à sec ne porterait pas la réponse. Rien ne démarre,
-      // la conversation va à l'équipe. L'agent de Meta n'y est pas soumis : sa facture est à part, chez Meta.
-      if (await deps.creditWhatsapp.bloque(tenantId)) return 'credit_whatsapp_epuise';
+      // la conversation va à l'équipe. L'agent de Meta n'y est pas soumis : sa facture est à part, chez Meta. Un visiteur
+      // du site non plus : sa réponse ne passe pas par ce numéro.
+      if (!estAdresseDeVisiteur(waId) && await deps.creditWhatsapp.bloque(tenantId)) return 'credit_whatsapp_epuise';
       const workflowId = await deps.scenarios.assurerScenarioSysteme(tenantId, 'repondeur');
       const issue = await deps.lancements.lancer({
         type: 'repondeur', tenantId, workflowId, waId,

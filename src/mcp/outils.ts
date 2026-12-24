@@ -16,6 +16,7 @@ import {
   type ConversationsRepondre, type DepsRepondre, type RefusReponse, type ResultatReponse,
 } from '../inbox/repondre';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phraseMessageEnFile, phrasePremierMessage } from '../application/envoi';
+import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
 import { journaliser } from '../lib/journal';
 import type { AuditSink } from '../audit/journal';
 import { apercuDuMessage, corpsPourMeta, schemaContenuMeta } from '../api/message-meta';
@@ -1805,6 +1806,7 @@ async function reponseOuRefus(envoi: () => Promise<ResultatReponse>): Promise<Ex
   if (res.refus.motif === 'aucun_numero') throw new RefusOutil('aucun numéro WhatsApp rattaché à cet espace', 'conflict');
   if (res.refus.motif === 'application_indisponible') throw new RefusOutil(phraseApplicationIndisponible(res.refus.raison), 'unavailable');
   if (res.refus.motif === 'format_non_pris_en_charge') throw new RefusOutil(`${PHRASE_FORMAT_APPLICATION} : utilisez reply_in_open_window`, 'unsupported');
+  if (res.refus.motif === 'format_du_site') throw new RefusOutil(`${PHRASE_FORMAT_DU_SITE} : utilisez reply_in_open_window`, 'unsupported');
   // Hors des 24 heures sur la filière application : la porte « écrire en premier » a refusé, sa phrase dit pourquoi.
   if (res.refus.motif === 'premier_message') throw new RefusOutil(phrasePremierMessage(res.refus.refus, 'mcp'), 'window_closed');
   // 🔴 Une machine ne parle pas à quelqu'un qui a dit STOP. Le message donne la raison et l'issue (un opérateur peut

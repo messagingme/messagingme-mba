@@ -17,6 +17,7 @@ import { decoderCurseur, encoderCurseur } from '../api/conversations-v1';
 import { empreinteCorps } from '../api/idempotence';
 import type { IdempotencyClaim } from '../api/idempotency-store.pg';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
+import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
 import { TEXTE_MAX_CARACTERES } from '../traduction/traduire';
 import { envoyerModeleDansLeFil } from '../inbox/envoi-operateur';
 import { VALEUR_ACCEPTEE } from '../api/modele-envoi';
@@ -250,6 +251,7 @@ function refusDeReponse(r: RefusReponse): { statut: number; corps: { error: stri
     case 'contact_desabonne': return { statut: 409, corps: { error: 'Ce contact a demandé à ne plus recevoir de messages.', code: 'contact_desabonne' } };
     case 'application_indisponible': return { statut: 409, corps: { error: phraseApplicationIndisponible(r.raison), code: 'whatsapp_app_unavailable' } };
     case 'format_non_pris_en_charge': return { statut: 422, corps: { error: PHRASE_FORMAT_APPLICATION, code: 'unsupported_on_whatsapp_app' } };
+    case 'format_du_site': return { statut: 422, corps: { error: PHRASE_FORMAT_DU_SITE, code: 'unsupported_on_site_chat' } };
     case 'premier_message': return { statut: 409, corps: { error: phrasePremierMessage(r.refus, 'api'), code: 'first_message_refused' } };
   }
 }

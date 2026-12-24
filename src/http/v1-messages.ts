@@ -5,6 +5,7 @@ import {
   type DepsRepondre, type HorsFenetre, type RefusReponse, type ResultatReponse,
 } from '../inbox/repondre';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
+import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
 import type { DemandePremierMessage, RefusPremier } from '../application/premier-message';
 import { apercuDuMessage, corpsPourMeta, schemaMessageMeta } from '../api/message-meta';
 import { schemaMessageWhatsapp } from '../api/contrat-public';
@@ -263,6 +264,8 @@ function refuserLaReponse(reply: FastifyReply, refus: RefusReponse): FastifyRepl
         return refuser(reply, 409, 'number_unlinked', phraseApplicationIndisponible(refus.raison));
       case 'format_non_pris_en_charge':
         return refuser(reply, 400, 'invalid_body', `type : ${PHRASE_FORMAT_APPLICATION} (POST /v1/messages/whatsapp)`);
+      case 'format_du_site':
+        return refuser(reply, 400, 'invalid_body', `type : ${PHRASE_FORMAT_DU_SITE} (POST /v1/messages/whatsapp)`);
       case 'premier_message':
         return refuserLePremier(reply, refus.refus);
       default: {

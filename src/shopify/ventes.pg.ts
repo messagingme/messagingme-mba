@@ -55,7 +55,7 @@ interface LigneTouche { source: SourceVente; le: Date; campaign_id: string | nul
  *   jamais une, bien qu'elles partagent l'origine `campagne` : elles se reconnaissent par leur nom (`attribution.ts`,
  *   `PREFIXE_ENVOI_API`, `PREFIXE_LIGNE_HUBSPOT`) ;
  * - les MESSAGES du fil du contact, pour le scénario (`scenario`), l'agent IA (`ia`) et l'agent de Meta (`mba`). Le fil
- *   se trouve par son `wa_id` (chiffres du numéro, ou BSUID), la règle de `matchWaIdPredicat`, par l'index unique. Un
+ *   se trouve par son `wa_id` (chiffres du numéro, BSUID ou visiteur), la règle de `matchWaIdPredicat`, par l'index unique. Un
  *   message du scénario d'une LIGNE Shopify est une touche de son automation (`ligneDuMessage`, décision 32).
  * « Livré » = `delivered` ou `read`. En filière `application`, aucun accusé n'arrive jamais : parti sans échec suffit.
  * Une campagne qui lance un scénario n'a pas d'accusé non plus (identifiant de message synthétique) : partie suffit.
@@ -65,7 +65,7 @@ export const TOUCHES = `
     select v.id from conversations v
      where v.tenant_id = $1 and v.wa_id in (
        select x from contacts c,
-              lateral (values (regexp_replace(coalesce(c.phone_e164, ''), '[^0-9]', '', 'g')), (c.bsuid)) as t(x)
+              lateral (values (regexp_replace(coalesce(c.phone_e164, ''), '[^0-9]', '', 'g')), (c.bsuid), (c.visiteur_id)) as t(x)
         where c.tenant_id = $1 and c.id = $2 and x is not null and x <> ''
      )
   )

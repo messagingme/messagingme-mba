@@ -229,7 +229,7 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
     // Même normalisation que l'import CSV, l'API publique et le connecteur HubSpot : un contact doit être
     // reconnu à l'identique quel que soit le chemin par lequel son numéro arrive.
     const e164 = normalizePhone(ex.telephone, 'FR').e164;
-    const waId = e164 ? waIdOf(e164, null) : null;
+    const waId = e164 ? waIdOf(e164, null, null) : null;
     if (!e164 || !waId) {
       compte.raison = 'téléphone inexploitable';
       return reply.code(200).send(await fini(false));

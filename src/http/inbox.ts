@@ -23,6 +23,8 @@ import { makeJournal, type AuditSink } from '../audit/journal';
 import { repondreAvecUnMessage, repondreDansLaFenetre, type ConversationsRepondre, type DepsRepondre, type ResultatReponse } from '../inbox/repondre';
 import { FichierNonPrepare, LEGENDE_MAX, messageDePieceJointe, type PreparerFichier } from '../inbox/fichier-joint';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
+import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { envoyerModeleDansLeFil, envoyerRcsDansLeFil, type IssueEnvoiOperateur } from '../inbox/envoi-operateur';
 import {
   estCodeLangue, estLangueConsole, TEXTE_MAX_CARACTERES, type CauseSansTraduction, type Traduction,
@@ -1065,6 +1067,7 @@ export function registerInbox(
       if (res.refus.motif === 'format_non_pris_en_charge') {
         return reply.code(422).send({ error: PHRASE_FORMAT_APPLICATION, code: 'unsupported_on_whatsapp_app' });
       }
+      if (res.refus.motif === 'format_du_site') return reply.code(422).send({ error: PHRASE_FORMAT_DU_SITE, code: 'unsupported_on_site_chat' });
       // Inatteignable (un opérateur répond toujours directement, la porte « écrire en premier » ne sert que les machines),
       // écrit pour la même raison que le refus d'opt-out.
       if (res.refus.motif === 'premier_message') {
@@ -1127,6 +1130,7 @@ export function registerInbox(
 
     const ctx = await deps.inbox.getConversationContext(conversationId, tenant);
     if (ctx === null) return repondreAuResultat(reply, tenant, { refus: { motif: 'conversation_inconnue' } });
+    if (estAdresseDeVisiteur(ctx.waId)) return repondreAuResultat(reply, tenant, { refus: { motif: 'format_du_site' } });
     if ((await deps.application.filiere(tenant)) === 'application') return repondreAuResultat(reply, tenant, { refus: { motif: 'format_non_pris_en_charge' } });
     if (!ctx.windowOpen) return repondreAuResultat(reply, tenant, { refus: { motif: 'fenetre_fermee' } });
 

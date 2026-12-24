@@ -90,6 +90,16 @@ describe('runAutomations : le message déclencheur suit le parcours', () => {
     expect(vus).toEqual(['wamid.K']);
   });
 
+  it('🔴 un mot-clé écrit dans le chat du site aussi, et le parcours peut ouvrir par un message libre', async () => {
+    const surLeSite: AutomationEvent = { ...MSG, waId: 'site_0123456789abcdef0123456789abcdef', channel: 'site', messageId: 'site:1' };
+    const { deps, vus } = declencheurs([auto()]);
+    await runAutomations('t1', surLeSite, deps);
+    expect(vus).toEqual(['site:1']);
+    const { deps: d, trace } = make([auto()]);
+    await runAutomations('t1', surLeSite, d);
+    expect(trace.started.map((s) => s.windowOpen)).toEqual([true]);
+  });
+
   it('en RCS, ou sans identifiant, rien n’est transmis', async () => {
     const rcs = declencheurs([auto()]);
     await runAutomations('t1', { ...MSG, channel: 'rcs', messageId: 'rcs-1' }, rcs.deps);

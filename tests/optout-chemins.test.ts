@@ -113,6 +113,13 @@ const CLASSEMENT: Record<string, { verdict: Verdict; pourquoi: string }> = {
       + 'suivant l’appel : `this.deps.sendTemplate`, `sendQuickMessage`, `sendQuestion` et `sendFlow` n’ont aucun '
       + 'autre appelant dans `src/`.',
   },
+  'src/chat-site/envois.ts': {
+    verdict: 'exempte',
+    pourquoi: 'Le chat du site (lot 1, 2026-12-23) : un message y est écrit dans le fil, rien ne part sur un téléphone. Un STOP '
+      + 'demande qu’on n’écrive plus sur un téléphone ; se taire laisserait sans réponse quelqu’un qui écrit devant son écran. Le '
+      + 'BLOCAGE, lui, vaut : les quatre envois d’un bloc ne sont appelés que par `WorkflowExecutor.apply`, après la même garde '
+      + 'que WhatsApp, et `machineSeTaitParWaId` y rend vrai pour un visiteur bloqué, jamais pour un visiteur qui a tapé STOP.',
+  },
   'src/workflow/wiring.ts': {
     verdict: 'bloque',
     pourquoi: 'La réponse d’un agent IA : `envoyerTexteAgent` appelle `client.sendText` DIRECTEMENT, sans passer '

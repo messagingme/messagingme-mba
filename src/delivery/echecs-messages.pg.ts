@@ -3,6 +3,7 @@ import { matchWaIdPredicat } from '../crm/contact-store.pg';
 import { STATS_TZ } from '../stats/range';
 import type { ErreurLivraison, FiltreErreurs } from '../ops/erreurs-livraison.pg';
 import { messageDe } from '../lib/erreur';
+import { canalLu, type Canal } from '../../web/lib/partage/canaux';
 
 /**
  * Les échecs de livraison des messages libres (réponse de l'Inbox, RCS libre, API, bloc de scénario) : les statuts
@@ -33,7 +34,7 @@ export interface EchecSansMessage {
   messageId: string;
   tenantId: string;
   waId: string;
-  canal: 'whatsapp' | 'rcs';
+  canal: Canal;
   code: number | null;
   motif: string | null;
 }
@@ -166,7 +167,7 @@ export class PgEchecsMessagesStore {
         origine: 'message' as const,
         at: r.at.toISOString(),
         origineMessage: r.origine,
-        canal: r.canal === 'rcs' ? 'rcs' as const : 'whatsapp' as const,
+        canal: canalLu(r.canal),
       }));
     } catch (err) {
       // eslint-disable-next-line no-console

@@ -225,7 +225,7 @@ export async function enfilerPremierMessage(d: DepsPremierMessage, demande: Dema
   // lecture internationale échoue, et un numéro étranger mal saisi (`+65 1234 567`) devenait un mobile français, à qui le
   // message partait avec un consentement écrit à tort. Les chiffres lus doivent être ceux demandés, sans retouche.
   const e164 = /^[0-9]{8,15}$/.test(m.telephone) ? (normalizePhone(`+${m.telephone}`).e164 ?? null) : null;
-  const waId = e164 && e164 === `+${m.telephone}` ? waIdOf(e164, null) : null;
+  const waId = e164 && e164 === `+${m.telephone}` ? waIdOf(e164, null, null) : null;
   if (!e164 || !waId || jidDuWaId(waId) === null) return refus('sans_telephone');
   // Le contact a écrit (ou le balayage de l'aide l'a déposée), sa fiche existe : elle n'est jamais créée ici (une place de
   // l'offre). Aucune fiche à ce numéro, c'est que personne ne nous a écrit d'ici : ce serait écrire en premier.

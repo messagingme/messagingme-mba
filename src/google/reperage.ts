@@ -1,3 +1,4 @@
+import { estAdresseDeVisiteur } from '../crm/identity';
 import { normalizePhone } from '../crm/phone';
 
 /**
@@ -8,6 +9,8 @@ import { normalizePhone } from '../crm/phone';
  * 🔴 Un téléphone écrit à la main sous une autre forme retrouve sa ligne : « 06 12 34 56 78 », « +33 6 12 34 56 78 », le
  * nombre 33612345678, ou un 06 dont la Sheet a mangé le zéro (612345678), passent tous par `normalizePhone(…, 'FR')`,
  * comme le téléphone de la fiche.
+ *
+ * Un visiteur du site n'a pas de numéro : son identifiant s'écrit tel quel dans cette colonne, et c'est lui sa clé.
  */
 
 /** Le texte d'une cellule lue en valeur brute : un nombre entier redevient ses chiffres, jamais une écriture scientifique. */
@@ -18,10 +21,14 @@ export function texteDeCellule(v: unknown): string {
   return '';
 }
 
-/** Un téléphone de la Sheet en E.164, ou null. Des chiffres seuls que la France refuse se relisent avec leur indicatif. */
+/**
+ * Un téléphone de la Sheet en E.164 (l'identifiant d'un visiteur, tel quel), ou null. Des chiffres seuls que la France refuse
+ * se relisent avec leur indicatif.
+ */
 export function telephoneDeCellule(v: unknown): string | null {
   const texte = texteDeCellule(v).trim();
   if (texte === '') return null;
+  if (estAdresseDeVisiteur(texte)) return texte;
   const direct = normalizePhone(texte, 'FR').e164;
   if (direct) return direct;
   const chiffres = texte.replace(/[\s.\-()]/g, '');
@@ -53,7 +60,7 @@ export function positionsDesEntetes(
 export function trouverLigne(
   colonneTelephone: readonly unknown[], colonneEspace: readonly unknown[] | null, telephone: string, espace: string | null,
 ): { ligne: number; doublons: number } | null {
-  const cible = normalizePhone(telephone, 'FR').e164 ?? null;
+  const cible = telephoneDeCellule(telephone);
   if (cible === null) return null;
   const nomEspace = espace?.trim() ?? null;
   let premiere: number | null = null;

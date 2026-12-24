@@ -255,7 +255,7 @@ export function numeroDAide(saisi: string): string | null {
   const international = saisi.replace(/^00/, '+');
   if (!international.startsWith('+')) return null;
   const e164 = normalizePhone(international).e164;
-  return e164 ? waIdOf(e164, null) : null;
+  return e164 ? waIdOf(e164, null, null) : null;
 }
 
 /**

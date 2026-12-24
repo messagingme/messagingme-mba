@@ -5,6 +5,35 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : le chat du site, lot 1, le produit sait parler à un visiteur (migrations 0374 à 0376, 0379)
+
+Demande de Julien : que les conversations puissent aussi vivre sur le site du client, par un widget, dans le même espace et sous
+les mêmes règles que WhatsApp (conception `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`, six lots ; plan
+`docs/superpowers/plans/2026-12-23-live-chat-lot-1-canal.md`). Ce premier lot n'ouvre aucune porte. Un scénario, un agent IA, la
+remise à qui répond et l'Inbox savent désormais quoi faire d'un visiteur, et rien ne part vers lui chez Meta ni en RCS.
+
+- **Une règle proposée, refusée par Julien, et le lot en est plus petit** : dans un espace plein, le visiteur anonyme aurait laissé
+  sa place avant les autres. « Les mêmes règles pour supprimer : la plus ancienne conversation, peu importe le canal
+  d'entrée. » La règle d'avant n'a pas bougé d'une ligne.
+- **Le canal se lit sur l'adresse** : un drapeau passé d'appel en appel aurait demandé à chaque appelant d'y penser, alors que
+  l'identifiant du visiteur est déjà ce que tout le produit se passe.
+- **Les envois d'un bloc n'ont pas de jumeau** : ceux de WhatsApp, joués avec un client qui écrit dans le fil au lieu d'appeler
+  Meta. Quatre fonctions à part auraient laissé deux copies des mêmes refus à tenir alignées.
+- **Un identifiant tiré au hasard contient parfois un vrai numéro**, et la bibliothèque qui lit les numéros en cherche un DANS le
+  texte : un visiteur pouvait passer pour un autre contact, jusque dans un lien suivi. Écarté à la racine, à la lecture d'un numéro.
+- **Une recherche de commande sans numéro rend celles de tout le monde** : sur WhatsApp, le numéro prouve qui écrit. Un appel qui
+  l'utilise est donc refusé pour un visiteur, même quand la donnée n'est pas cochée « requise ».
+- **Un test vert qui ne prouvait rien** : celui du lien suivi passait aussi sans la garde, l'identifiant choisi portant d'autres
+  chiffres que ceux du numéro. Chaque garde du lot a donc été retirée une par une, tests à l'appui, sans toucher aux fichiers.
+- **Migrations** : 0374 (`contacts.visiteur_id`, la contrainte d'identité relâchée), 0375 (`conversation_messages.contenu`) et 0376
+  (l'index, hors transaction), poussées SEULES et appliquées avant le code (`6bf482947`, déploiement 51429710433) : la règle qui
+  relie un message à sa fiche et la purge les nomment. Un OU de quatre branches dont une sans index aurait fait balayer `contacts` à
+  chaque message reçu ; relu en production sur l'espace le plus gros, les quatre index servent, 0,1 ms.
+- **0379 part avec ce lot, qui ne la lit pas** : `widgets.ouvre` et `widgets.chat`, pour le lot 2. La liste des widgets d'un espace se
+  lit à chaque message texte reçu, son code ne peut donc arriver sur `main` qu'une fois la base prête.
+- **La relecture** n'a trouvé aucun rouge. Ses jaunes, qui ne mordent que la porte ouverte, sont une tâche du lot 2 ; le seul à lever
+  avant ce déploiement, un espace qui aurait déjà un champ « visiteur_id », est levé : aucun en production.
+
 ## 2026-12-23 : le premier écran du tunnel, moins austère, et la formule Solo enfin comparée à la Free
 
 Demande de Julien, capture à l'appui : des cartes plus hautes, au même gabarit, chacune sa couleur, les prix sur une ligne, le

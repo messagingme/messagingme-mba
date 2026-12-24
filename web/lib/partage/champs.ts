@@ -82,6 +82,14 @@ export const CLE_LIEN_CONVERSATION = 'lien_conversation';
 export const LIBELLE_LIEN_CONVERSATION: readonly [string, string] = ['Lien de la conversation', 'Conversation link'];
 
 /**
+ * L'IDENTIFIANT D'UN VISITEUR DU SITE (`contacts.visiteur_id`, chat ouvert par un widget) : vide pour tout contact qui a un
+ * numéro ou un BSUID. Hors de `SYSTEM_FIELD_KEYS` et réservé pour les mêmes raisons que le lien de la conversation : seul
+ * notre serveur en tire un, ni l'API, ni un import, ni un scénario ne l'écrit.
+ */
+export const CLE_VISITEUR = 'visiteur_id';
+export const LIBELLE_VISITEUR: readonly [string, string] = ['Identifiant du visiteur', 'Visitor ID'];
+
+/**
  * Les champs SOCLE : des champs de base rangés dans `contacts.fields`, que le serveur MATÉRIALISE à la première
  * écriture (avec ce libellé et ce type). Ils n'existent donc pas dans `user_fields` tant que personne ne les a
  * remplis : la fiche contact leur donne une ligne dédiée, toujours affichée, même vide.

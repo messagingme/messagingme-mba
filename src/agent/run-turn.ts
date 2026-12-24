@@ -11,6 +11,7 @@ import type { SendRefusal } from '../workflow/executor';
 import type { RunState } from '../workflow/run-store.pg';
 import type { SortiesMuettes } from '../workflow/branche-humain';
 import { messageDe } from '../lib/erreur';
+import { estAdresseDeVisiteur } from '../crm/identity';
 
 /** Ce que `runTurn` a besoin de savoir du run, et rien de plus. */
 export interface EtatRun {
@@ -298,9 +299,10 @@ export async function runTurn(job: AgentTurnJob, deps: RunTurnDeps): Promise<Res
 
   /**
    * 3ter. Le numéro bloqué (lot 4), de la même façon : sa réponse ne partirait pas, donc ni modèle ni débit. La session
-   * reste ouverte et le parcours attend : une fois l'abonnement renouvelé, le prochain message relance l'agent.
+   * reste ouverte et le parcours attend : une fois l'abonnement renouvelé, le prochain message relance l'agent. Un
+   * visiteur du site n'est pas concerné : sa réponse ne passe pas par ce numéro.
    */
-  if (await deps.numeroBloque(job.tenantId)) {
+  if (!estAdresseDeVisiteur(job.waId) && await deps.numeroBloque(job.tenantId)) {
     const repos = reposApresReponse(job.nodeId, fiche.inactiviteMinutes);
     await poserEcheance(job, repos, maintenant, deps);
     await finirLeTour(job, session.id, deps);

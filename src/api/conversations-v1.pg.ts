@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import type { ControlOwner } from '../inbox/store.pg';
 import { MEDIA_EXPIRE_SQL } from '../inbox/media-entrant';
+import { canalLu } from '../../web/lib/partage/canaux';
 import {
   encoderCurseur, idPublic, lireIdPublic, responsableDe, STATUTS_MESSAGE,
   type ConversationV1, type DepotConversationsV1, type MessageV1, type PageV1, type Reprise, type StatutMessage,
@@ -88,7 +89,7 @@ function messageDeLigne(r: LigneMessage): MessageV1 {
     id: idPublic(r.meta_message_id, r.id),
     conversationId: r.conversation_id,
     direction: r.direction,
-    channel: r.channel === 'rcs' ? 'rcs' : 'whatsapp',
+    channel: canalLu(r.channel) as MessageV1['channel'],
     type: r.type,
     text: r.body,
     buttonPayload: r.button_payload,

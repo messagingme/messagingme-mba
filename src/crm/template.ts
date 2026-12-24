@@ -139,7 +139,7 @@ function valueOf(source: ParamSource, c: ResolvableContact, opts?: ResolveOpts):
         case 'bsuid':
           return c.bsuid;
         case 'wa_id':
-          return waIdOf(c.phone_e164, c.bsuid);
+          return waIdOf(c.phone_e164, c.bsuid, null); // un visiteur du site n'a pas de WhatsApp ID
       }
       return undefined;
     case 'field':
