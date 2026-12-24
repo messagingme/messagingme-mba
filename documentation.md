@@ -5796,6 +5796,8 @@ de la vitrine à son premier numéro : `/login`, `/signup`, `/signup/confirm`, `
 - **La provenance** : `src`, « source | page d'entrée », composée par la vitrine (ou par `lib/arrivee.ts` sur une arrivée
   directe), passée dans le corps des créations, lue par `lireProvenance` (`src/auth/provenance.ts` : texte non fiable, une valeur
   invalide est ignorée, jamais refusée), gardée dans `tenants.provenance` par `inscriptions_attente.provenance` (0369).
+  L'adresse d'inscription écrite dans la doc et `llms-full*.txt`, que lisent les assistants IA, porte `?src=documentation` :
+  `/ops` dit alors « Venu de documentation » au lieu de « direct » (`lib/arrivee.test.ts`).
 - **La console ne pose aucune question** : ni barre de cookies, ni case de partage avec Meta. Le clic qui crée l'espace vaut accord
   aux deux usages (`accepterEnEntrant`, `lib/mesure.ts` : « Créer mon espace » de `/signup` et de `/signup/confirm`, Google de
   `/signup` et de `/autoriser` sans espace ouvert). 🔴 Un bouton qui l'appelle porte TOUJOURS la ligne qui le dit

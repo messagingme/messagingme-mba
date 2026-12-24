@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { adresseSansArrivee, lireArrivee } from './arrivee';
 
@@ -31,6 +32,14 @@ describe('lireArrivee : la provenance', () => {
     expect(lireArrivee('', 'https://www.google.com/search?q=secret', '/login').provenance).toBe('www.google.com | /login');
     expect(lireArrivee('', '', '/login').provenance).toBe('direct | /login');
     expect(lireArrivee('', 'https://console.messagingme.app/login', '/signup', 'https://console.messagingme.app').provenance).toBe('direct | /signup');
+  });
+
+  it('un inscrit venu de la documentation, que lisent les assistants IA, se dit « documentation » et non « direct »', () => {
+    for (const f of ['llms-full.txt', 'llms-full.en.txt', 'developers/api/quickstart.md', 'developers/api/quickstart.en.md']) {
+      const adresses = readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8').match(/https:\/\/console\.messagingme\.app\/signup[^`\s)]*/g) ?? [];
+      expect(adresses.length, f).toBeGreaterThan(0);
+      for (const a of adresses) expect(lireArrivee(new URL(a).search, '', '/signup').provenance, f).toBe('documentation');
+    }
   });
 
   it('🔴 le jeton d’un lien n’y entre jamais, ni ce que le serveur refuserait', () => {

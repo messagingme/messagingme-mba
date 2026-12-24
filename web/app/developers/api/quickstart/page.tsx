@@ -32,7 +32,7 @@ function Demarrer() {
 
       <Section id="espace" titre={t('1. Créer son espace et brancher son numéro', '1. Create your workspace and connect your number')}>
         <p>
-          {t('Inscrivez-vous sur ', 'Sign up at ')}<C>https://console.messagingme.app/signup</C>
+          {t('Inscrivez-vous sur ', 'Sign up at ')}<C>https://console.messagingme.app/signup?src=documentation</C>
           {t(
             '. La console enchaîne : connecter un numéro WhatsApp (le vôtre, par la fenêtre de Meta, ou un numéro fourni), puis une page qui donne les deux commandes qui installent le plugin Claude Code, la clé de votre application, et /messagingme:demarrer, qui lance la mise en service.',
             '. The console chains the steps: connect a WhatsApp number (yours, through Meta’s window, or a provided number), then a page with the two commands that install the Claude Code plugin, your application’s key, and /messagingme:demarrer, which starts the setup.',
