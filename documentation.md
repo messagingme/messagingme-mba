@@ -7629,13 +7629,28 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   les nôtres. `api.<domaine>` ne se retire plus après le premier message envoyé. Le CORS et les rapports CSP acceptent toute page
   `https://<un nom>.<domaine>` sans lire la base : le domaine est à nous, et un marchand entre encore quand la marque de son agence
   est retirée. Un mot de passe perdu ramène à la console d'où il a été demandé, si c'est une adresse OUVERTE (`consoleDeLaPage`) :
-  l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton. ⚠️ Portent encore `APP_URL` chez un
-  marchand : le lien d'une conversation (`src/lib/lien-conversation.ts`) et la page de l'offre dans un refus (`adresseOffre`).
+  l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton.
 - 🔴 **Valider une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
   elle ne s'ouvre pas, rien n'est validé. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
   `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et
   `connexion.<domaine>` est ouverte à la main dans le projet (aucun code ne l'ouvre). Côté console, `NEXT_PUBLIC_DOMAINE_AGENCES`, figée au build, choisit l'API neutre (`baseDeLaPage`,
   `web/lib/http.ts`) et la politique de sécurité des pages d'agence (`web/next.config.mjs`) : elle porte la même valeur.
+- 🔴 **La console d'une agence ne dit jamais notre nom.** `MarqueProvider` (`web/lib/marque-contexte.tsx`) lit la marque de l'adresse,
+  puis celle de l'espace ouvert, et `useT` comme `dire` remplacent notre nom par celui de l'agence : c'est le seul endroit, un texte
+  écrit hors de `t(...)` y échappe et `tests/web-marque-agence.test.ts` le refuse. `useTEcranTiers` garde notre nom quand le texte
+  cite un écran de Meta ou de HubSpot, où notre application le porte. `useChezNous` ferme ce qui n'existe que chez nous :
+  inscription libre, Google (connexion, Gmail, Sheets), mesure des pages d'entrée, centre d'aide, liens vers nos sites, délais promis.
+- 🔴 **Un e-mail à une personne d'un marchand porte une `Signature`** (`src/agences/signature.ts`, donnée par
+  `AdressesDesEspaces.signature`) : nom, logo et couleur de l'agence, expéditeur `ne-pas-repondre@DOMAINE_AGENCES`, réponses à son
+  support. Une signature illisible retient l'e-mail, jamais un repli à notre nom. Le domaine se fait autoriser chez Resend AVANT de
+  poser `DOMAINE_AGENCES`, sinon ces envois sont refusés. Un e-mail de compte neuf entre dans `tests/signature-agence.test.ts`.
+- **Le support d'un marchand** (formulaire, tunnel de connexion, CSM) part à l'adresse de support de son agence ; sans marque
+  validée, il nous arrive, marqué « client d'agence ».
+- **Un refus d'offre (402)** chez un marchand se réécrit en un seul point, un crochet `preSerialization` de `src/server.ts` : la phrase
+  qui donne notre page de l'offre tombe, « Voyez avec votre agence » la remplace.
+- **Le lien d'une conversation** se compose sans attendre : `AdressesDesEspaces.suivre` charge la console de chaque marchand au
+  démarrage de l'API et du worker, puis toutes les demi-minutes. Une première lecture ratée empêche le démarrage.
+- **La boutique WooCommerce d'un marchand** ne voit que le nom de l'agence et l'API neutre (`nomDuProduit`, `racinePublique`).
 - **Une agence qui a des marchands ne se supprime pas** : refusée avant tout geste chez un tiers, ses marchands nommés.
 - **La console** lit le rôle de l'espace dans `VueOffre.agence` (`web/lib/offre.ts`). `lireVueOffre` y coupe les prix d'une agence et
   d'un marchand, donc un écran de vente se ferme de lui-même ; `offreQuiOuvre` rend `null` chez un marchand, et `agenceDuMarchand`

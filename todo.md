@@ -13,6 +13,14 @@ de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-
   l'origine `aide_connexion` au CHECK tant que la file en porte.
 - **Notre numéro WhatsApp dans l'e-mail d'aide à la connexion** : une idée, pas décidée. Le même `numeroMontre`, sinon rien.
 
+## Les agences : ce qui reste après la console à leur nom (2026-12-24)
+
+- **L'alerte de passage à l'équipe** ne part pas chez le client d'une agence : les e-mails du produit l'excluent tous. La lui
+  envoyer au nom de l'agence (`Signature`), les e-mails de vente restant exclus.
+- **« Recharger » dans `/ops` > Crédits** : un bouton pour ajouter du Crédit IA à une agence sans passer par une commande.
+- **Claude, le CSM et le bot d'aide** citent encore notre nom chez un marchand (lot 4), comme la page `/brancher` et la recette
+  Shopify du plugin. Les webhooks posés chez Calendly gardent l'adresse de notre API.
+
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 
 Le lot 1 est en production et fermé à tous (`HISTORIQUE_WHATSAPP_ESPACES` vide). 🔴 Dans cet ordre :

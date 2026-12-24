@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : la console, les e-mails et le support au nom de l'agence
+
+Lot 2 de la marque blanche, étapes 3 et 4. Le client d'une agence ne lit plus notre nom dans la console, dans ses e-mails de
+compte, dans un refus d'offre ni dans sa boutique WooCommerce. Rien ne change tant que `DOMAINE_AGENCES` est vide.
+
+- **Un seul endroit remplace le nom** : la fonction de traduction, plutôt que des centaines de textes retouchés. Un inventaire
+  refuse le nom écrit en dur ; il a trouvé l'adresse d'application à coller chez Shopify.
+- **Citer un écran tiers garde notre nom** : Meta et HubSpot montrent notre application, un nom changé enverrait chercher un bouton
+  qui n'existe pas.
+- **Les webhooks posés chez WooCommerce** portaient notre nom et l'adresse de notre API, visibles dans les réglages du marchand.
+- **Le refus d'offre se réécrit à la sortie du serveur** : une soixantaine d'endroits refusent, et tous ne connaissent pas l'espace.
+- **Reste au lot 4** : les réponses du CSM et du bot d'aide, et la recette Shopify du plugin, citent encore notre nom.
+
 ## 2026-12-23 : les adresses d'une agence, console et API sous un domaine neutre
 
 Lot 2 de la marque blanche, étape 2. Le client d'une agence entre par l'adresse de son agence, et ce que ses contacts reçoivent
