@@ -386,6 +386,7 @@ de Meta.
   section : l'**Inbox**, avec son nombre de non lues. **Console** et **Performance Lab** passent en tête du menu burger, au-dessus
   des écrans de la section où l'on est ; ce menu existe désormais sur l'Inbox aussi. Un opérateur, qui n'a que l'Inbox, n'a
   pas de menu : il serait vide. Sur ordinateur (à partir de 1024 px), les trois onglets restent en haut.
+  **Le retour du téléphone ferme ce menu sans quitter la page** (2026-12-24), et un écran choisi dedans se quitte d'un seul retour.
 - ✅ **La barre a TROIS niveaux**, portés par Contenu (Contenu > WhatsApp > Templates) et par Scénario (Scénario >
   Automation > Shopify). « AI Agent » en a eu un
   troisième (MBA > guide / paramètres) du 2026-09-01 au 2026-09-29 ; il est redevenu plat avec le retrait du guide.
@@ -2197,7 +2198,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
     effacer, puis le détail (résumé, étiquettes, historique, « Ouvrir la fiche »). La fiche s'ouvre devant la conversation, et son bouton « Ouvrir la conversation » y ramène.
     « Traduire en… », sous le champ de réponse, n'apparaît qu'avec un texte à traduire.
   - **Un appui n'importe où sur la ligne ouvre la conversation**, le nom compris (sur ordinateur, le nom ouvre la fiche).
-  - **Le retour du téléphone** (geste ou bouton) ferme la fiche ou le menu, puis la conversation, sans quitter l'Inbox.
+  - **Le retour du téléphone** (geste ou bouton) ferme la fiche ou le menu, puis la conversation, sans quitter l'Inbox. Il ferme
+    aussi le menu de dossiers.
   - Sur ordinateur, rien ne change.
 
 - **LE DOSSIER « LE CLIENT A RÉPONDU »** (2026-12-18, en ligne ; retour d'un client qui envoie des campagnes en

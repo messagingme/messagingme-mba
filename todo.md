@@ -136,8 +136,6 @@ Ce que les relectures du devis et des fichiers ont laissé :
 
 ## 🟡 La console au téléphone : ce que la relecture a laissé (2026-12-23, aucun rouge)
 
-- **À essayer sur de vrais appareils** : sur Android, deux retours de suite depuis le menu d'une conversation ; sur iPhone, le
-  clavier ouvert dans une conversation (la barre du haut peut sortir de l'écran pendant la frappe).
 - **Un brouillon non envoyé est perdu** en revenant à la liste (comme sur ordinateur en changeant de conversation, mais le geste
   est plus fréquent au téléphone), et une erreur d'envoi arrivée après le retour ne se voit pas.
 - Les bandeaux « observation » et « abonnement du numéro » restent cachés sous une conversation ouverte ; seul « session
