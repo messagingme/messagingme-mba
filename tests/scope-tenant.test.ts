@@ -323,7 +323,9 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
     // vérifié, et jamais pour une offre qui refuse.
     const estEtapeVisibilite = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeVisibilite';
     // 0367 : l'étape d'achat (« rien ne s'achète chez un marchand ») prend la place de celle de l'offre, qu'elle appelle
-    // ensuite, sur les seules ÉCRITURES des modules qui vendent. Même poseur, même rang : après l'isolation.
+    // ensuite, sur les seules ÉCRITURES des modules qui vendent. Même poseur, même rang : après l'isolation. Une lecture n'y passe que
+    // nommée ici : la facture d'une recharge de ligne est au nom de l'agence (0386).
+    const LECTURES_QUI_MONTRENT_UN_ACHAT = ['GET /tenants/:tenantId/credit/factures/:sessionId'];
     const MODULES_QUI_VENDENT = ['offrePaiement', 'creditPaiement', 'creditWhatsapp', 'numeroFourni', 'abonnementNumero', 'agence'];
     const estEtapeAchats = (f: unknown): boolean => typeof f === 'function' && f.name === 'etapeAchatsDuModule';
     const fautes: string[] = [];
@@ -335,7 +337,8 @@ describe('🔴 sur le serveur construit : chaque route :tenantId refuse une sess
       const chaine = visibilites === 1 && estEtapeVisibilite(toute.at(-1)) ? toute.slice(0, -1) : toute;
       const n = chaine.filter((f) => f === etapeEspace).length;
       const achats = chaine.filter(estEtapeAchats).length;
-      const achatJuste = achats === 0 || (achats === 1 && MODULES_QUI_VENDENT.includes(r.module) && r.methode !== 'GET' && r.methode !== 'HEAD');
+      const achatJuste = achats === 0 || (achats === 1 && MODULES_QUI_VENDENT.includes(r.module)
+        && ((r.methode !== 'GET' && r.methode !== 'HEAD') || LECTURES_QUI_MONTRENT_UN_ACHAT.includes(`${r.methode} ${r.chemin}`)));
       const offres = chaine.filter(estEtapeOffre).length + achats;
       const attendue = r.acces === 'tenant' && porteUnEspace(r);
       const enDernier = chaine.at(-1) === etapeEspace || (chaine.at(-2) === etapeEspace && (estEtapeOffre(chaine.at(-1)) || estEtapeAchats(chaine.at(-1))) && offres === 1);

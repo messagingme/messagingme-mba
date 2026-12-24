@@ -20,6 +20,7 @@ trentaine ouvrait l'écran sans que rien ne soit entouré, et sans que le CSM co
 - **La demande floue** : « ils répondent pas, faut les relancer, pas ceux qui ont dit non » avait rendu « devis ou paniers ? ». La méthode
   demande de redire ce qui est compris, puis une question ouverte. La version de Claude Code est plus courte : sa compétence tient sous
   20 000 caractères, qu'elle frôlait déjà.
+
 ## 2026-12-24 : une agence paie les messages de ses clients par une ligne de crédit (migration 0386)
 
 Julien : « si on vend la ligne de crédit, il faut qu'on envoie le bon lien d'embedding ». Le client d'une agence se connecte donc par la
