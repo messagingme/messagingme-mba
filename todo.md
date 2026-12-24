@@ -4212,6 +4212,13 @@ au lot suivant ; rien ne bloque.
 - **Une redélivrance par Meta APRÈS que le parcours a quitté le bloc Formulaire** retombe sur le seul réglage du
   formulaire : un élément que le bloc rangeait ailleurs y est aussi écrit. Limite acceptée, à fermer si elle se voit.
 
+## 🟡 Les films des e-mails d'aide : ce qui reste à tourner, par Julien (2026-12-23)
+
+Les films en ligne sont montés avec la matière existante. La liste détaillée est au plan
+`docs/superpowers/plans/2026-12-23-films-des-emails-d-aide.md`, « À filmer » : le dernier écran de Meta sur ordinateur, le
+parcours sur un iPhone, l'interface de Meta en anglais, la fenêtre de Meta qui ne s'ouvre pas, « Pas de message de Facebook
+Business ? », poser sa carte chez Meta, et le numéro fourni en une minute (qui échoue sur ce chemin reçoit un e-mail sans film).
+
 ## 🟡 Le lot 4b de l'aide à la connexion : ce qu'il laisse (2026-11-11)
 
 - **Les modes op C, D et E** n'existent pas encore : la consigne de `start_whatsapp_connection` ne cite que A (garder

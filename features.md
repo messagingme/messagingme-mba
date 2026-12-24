@@ -5503,7 +5503,8 @@ boîte par sous-menu.
 - ✅ **La section « E-mails »** (lot 7, 2026-10-14) : chaque e-mail que le produit envoie aux espaces, avec ses
   chiffres du mois (envoyés, échecs, ouverts, cliqués), un interrupteur, et ses textes français et anglais à modifier
   (sujet, texte, bouton, avec les variables proposées), un aperçu et un essai envoyé à sa propre adresse. Une note dit
-  pourquoi chaque changement ; une variable inconnue est refusée avant d'être enregistrée.
+  pourquoi chaque changement ; une variable inconnue est refusée avant d'être enregistrée. **Les sept langues s'y lisent
+  et s'y essaient** (2026-12-24) ; seuls le français et l'anglais s'y réécrivent. « Modifier » amène au texte, sous les listes.
 - ✅ **L'alarme du quota Resend** (2026-12-15) : au-delà du quota de son offre (en Free, 100 e-mails par jour et 3 000 par
   mois, pour tout le compte), Resend refuse sans prévenir personne. Une alerte Telegram part à 80 % du jour ou du mois,
   puis à chaque refus de Resend (quota, débit, clé ou domaine, panne), au plus une par sujet et par demi-heure ; le lien
