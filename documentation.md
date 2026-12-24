@@ -7695,7 +7695,7 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   sans aucun abonnement n'est jamais touchée. Ouverte seule (`agences.libre_service`) et sans abonnement vivant, elle n'invite
   personne et ne donne ni Solo ni Pro (`carte_requise`) : une invitation porte sa marque à quelqu'un, la carte dit qui l'envoie.
 - 🔴 **Les clients d'une agence se comptent en base, jamais dans un compteur** : ceux en Solo ou en Pro dont le numéro est relié. La
-  minuterie `abonnements-agence` du worker porte l'écart sur l'abonnement, après avoir relu Stripe, un AJOUT au prorata (`estUnAjout`, 🔴 une baisse ne crée aucun avoir) sur la facture
+  minuterie `abonnements-agence` du worker porte l'écart sur l'abonnement, après avoir relu Stripe, un AJOUT au prorata (`duCeMois`, 🔴 une baisse attend le dernier jour du mois payé et ne crée aucun avoir : un client parti puis revenu ne paie pas deux fois) sur la facture
   suivante (sauf le premier client payant : Stripe facture ce jour-là le passage de 0 € à un prix, et y recale la période) : relier un
   numéro n'attend jamais un paiement. Rien ne s'ajoute à un abonnement en retard. `premier`, `solo` et `pro`
   de la table sont ce que Stripe a confirmé. Le premier est celui dont le numéro est relié ET la formule choisie depuis le plus

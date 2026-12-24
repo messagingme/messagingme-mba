@@ -1282,7 +1282,7 @@ async function main(): Promise<void> {
         },
         oauth: { resoudreAcces: async () => null },
         contacts: bidon(),
-        mcp: { agentIa: inconnu('mcp.agentIa') },
+        mcp: { agentIa: inconnu('mcp.agentIa'), paroleDe: async () => null },
       },
     };
     const serveurMcp = buildServer(d);

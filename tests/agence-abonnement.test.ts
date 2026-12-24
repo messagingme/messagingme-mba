@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { totalMensuelCentimes } from '../src/agences/prix';
+import { duCeMois, totalMensuelCentimes } from '../src/agences/prix';
 import type { AbonnementAgence, AFacturer } from '../src/agences/abonnement.pg';
 import { ouvrirPaiementAgence, porterLesClients, PRODUIT_AGENCE, refusDevenirAgence, type AgenceChezStripe, type DepsPaiementAgence, type DepsPasseAgences } from '../src/stripe/agence';
 import type { ReponseStripe, TransportStripe } from '../src/stripe/client';
@@ -21,9 +21,12 @@ const TARIF = {
 };
 const voulus = (premier: AFacturer['voulu']['premier'], solo = 0, pro = 0): AFacturer['voulu'] => ({ premier, solo, pro });
 type Ligne = [id: string, prix: string, quantite: number];
+/** Le mois payé court jusqu'au 31 janvier ; la passe tourne le 1er, ou le dernier jour. */
+const FIN_DU_MOIS = new Date('2027-01-31T12:00:00Z');
+const DERNIER_JOUR = new Date('2027-01-30T18:00:00Z');
 const abonnement = (lignes: Ligne[], statut = 'active') => ({
   id: 'sub_a', status: statut, latest_invoice: 'in_1',
-  items: { data: lignes.map(([id, prix, quantity]) => ({ id, quantity, price: { id: prix, unit_amount: 1 } })) },
+  items: { data: lignes.map(([id, prix, quantity]) => ({ id, quantity, current_period_end: FIN_DU_MOIS.getTime() / 1000, price: { id: prix, unit_amount: 1 } })) },
 });
 
 class FauxStripe implements TransportStripe {
@@ -41,7 +44,7 @@ class FauxStripe implements TransportStripe {
     for (let i = 0; champs[`items[${i}][id]`] ?? champs[`items[${i}][price]`]; i += 1) {
       const id = champs[`items[${i}][id]`];
       const quantity = Number(champs[`items[${i}][quantity]`]);
-      if (id === undefined) a.items.data.push({ id: `si_${i}`, quantity, price: { id: champs[`items[${i}][price]`]!, unit_amount: 1 } });
+      if (id === undefined) a.items.data.push({ id: `si_${i}`, quantity, current_period_end: FIN_DU_MOIS.getTime() / 1000, price: { id: champs[`items[${i}][price]`]!, unit_amount: 1 } });
       else if (champs[`items[${i}][deleted]`] === 'true') a.items.data = a.items.data.filter((l) => l.id !== id);
       else a.items.data.find((l) => l.id === id)!.quantity = quantity;
     }
@@ -127,14 +130,14 @@ describe('poser sa carte', () => {
 });
 
 describe('porter les clients sur la facture', () => {
-  async function passer(lignes: Ligne[], voulu: AFacturer['voulu'], o: { statut?: string; objets?: Record<string, unknown>; plus?: AFacturer[]; suspendues?: Array<{ tenantId: string; nom: string; abonnementId: string }> } = {}) {
+  async function passer(lignes: Ligne[], voulu: AFacturer['voulu'], o: { statut?: string; le?: Date; objets?: Record<string, unknown>; plus?: AFacturer[]; suspendues?: Array<{ tenantId: string; nom: string; abonnementId: string }> } = {}) {
     const transport = new FauxStripe({ ...TARIF, sub_a: abonnement(lignes, o.statut), ...(o.objets ?? {}) });
     const notes: unknown[] = [];
     const finis: unknown[] = [];
     const alertes: string[] = [];
     const prevenus: string[] = [];
     const d: DepsPasseAgences = {
-      stripe: stripe(transport), prix: PRIX, now: () => new Date('2027-01-01T00:00:00Z'),
+      stripe: stripe(transport), prix: PRIX, now: () => o.le ?? new Date('2027-01-01T00:00:00Z'),
       abonnements: {
         aFacturer: async () => [...(o.plus ?? []), { abonnementId: 'sub_a', tenantId: T1, livemode: true, voulu }],
         noter: async (id, lu) => { notes.push([id, lu.premier, lu.solo, lu.pro]); return null; },
@@ -162,8 +165,8 @@ describe('porter les clients sur la facture', () => {
     expect(notes).toEqual([['sub_a', 'pro', 0, 1]]);
   });
 
-  it('🔴 le premier parti, le suivant prend sa place au prix normal : jamais deux prix normaux', async () => {
-    const { transport, notes } = await passer([AGENCE, ['si_1', 'price_s1', 1], ['si_p', 'price_p', 1]], voulus('pro'));
+  it('🔴 le premier parti, le suivant prend sa place au prix normal le mois d’après : jamais deux prix normaux', async () => {
+    const { transport, notes } = await passer([AGENCE, ['si_1', 'price_s1', 1], ['si_p', 'price_p', 1]], voulus('pro'), { le: DERNIER_JOUR });
     expect(transport.posts.map((p) => p.corps)).toEqual([{
       proration_behavior: 'none', 'items[0][id]': 'si_1', 'items[0][deleted]': 'true', 'items[1][price]': 'price_p1', 'items[1][quantity]': '1',
       'items[2][id]': 'si_p', 'items[2][deleted]': 'true',
@@ -183,9 +186,46 @@ describe('porter les clients sur la facture', () => {
     ['un client retiré', voulus('pro', 0, 1), { 'items[0][id]': 'si_p', 'items[0][quantity]': '1' }],
     ['un client passé de Pro à Solo', voulus('pro', 1, 1), { 'items[0][price]': 'price_s', 'items[0][quantity]': '1', 'items[1][id]': 'si_p', 'items[1][quantity]': '1' }],
     ['le dernier client parti', voulus(null), { 'items[0][id]': 'si_1', 'items[0][deleted]': 'true', 'items[1][id]': 'si_p', 'items[1][deleted]': 'true' }],
-  ])('🔴 un mois entamé est dû : %s ne crée aucun avoir', async (_quoi, voulu, lignes) => {
-    const { transport } = await passer([AGENCE, ['si_1', 'price_p1', 1], ['si_p', 'price_p', 2]], voulu);
+  ])('🔴 un mois entamé est dû : %s se porte le dernier jour, sans avoir', async (_quoi, voulu, lignes) => {
+    const payees: Ligne[] = [AGENCE, ['si_1', 'price_p1', 1], ['si_p', 'price_p', 2]];
+    const avant = await passer(payees, voulu);
+    expect(avant.transport.posts).toEqual([]);
+    expect(avant.notes).toEqual([['sub_a', 'pro', 0, 2]]);
+    const { transport } = await passer(payees, voulu, { le: DERNIER_JOUR });
     expect(transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'none', ...lignes }]);
+  });
+
+  it('🔴 un client parti puis revenu dans le mois ne paie pas deux fois, même seul client de l’agence', async () => {
+    const payees: Ligne[] = [AGENCE, ['si_1', 'price_p1', 1]];
+    const parti = await passer(payees, voulus(null), { le: new Date('2027-01-10T00:00:00Z') });
+    expect(parti.transport.posts).toEqual([]);
+    const revenu = await passer((parti.transport.objets.sub_a as ReturnType<typeof abonnement>).items.data.map((l): Ligne => [l.id, l.price.id, l.quantity]), voulus('pro'), { le: new Date('2027-01-12T00:00:00Z') });
+    expect(revenu.transport.posts).toEqual([]);
+  });
+
+  it('🔴 un départ et un ajout ensemble : l’ajout seul, sans rien rendre ; la baisse attend le dernier jour', async () => {
+    // Le premier (Pro) s'en va, deux clients en Solo arrivent : une place payée se reprend, une seule est neuve.
+    const lignes: Ligne[] = [AGENCE, ['si_1', 'price_p1', 1], ['si_s', 'price_s', 1]];
+    const { transport } = await passer(lignes, voulus('solo', 2), { le: DERNIER_JOUR });
+    expect(transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'create_prorations', 'items[0][id]': 'si_s', 'items[0][quantity]': '2' }]);
+  });
+
+  it('🔴 le mois dû ne baisse jamais, couvre toujours les clients présents, et ne se paie qu’une fois', () => {
+    const etats = (['solo', 'pro', null] as const).flatMap((premier) => (premier === null ? [voulus(null)] : [0, 1, 2].flatMap((solo) => [0, 1, 2].map((pro) => voulus(premier, solo, pro)))));
+    const pros = (q: AFacturer['voulu']) => q.pro + Number(q.premier === 'pro');
+    const tous = (q: AFacturer['voulu']) => q.solo + q.pro + Number(q.premier !== null);
+    for (const paye of etats) {
+      for (const voulu of etats) {
+        const du = duCeMois(paye, voulu);
+        const cas = JSON.stringify({ paye, voulu, du });
+        expect(Math.min(du.solo, du.pro), cas).toBeGreaterThanOrEqual(0);
+        expect(pros(du), cas).toBe(Math.max(pros(paye), pros(voulu)));
+        expect(tous(du), cas).toBe(Math.max(tous(paye), tous(voulu)));
+        expect(du === paye || totalMensuelCentimes(du) > totalMensuelCentimes(paye), cas).toBe(true);
+        expect(duCeMois(du, voulu), cas).toBe(du);
+        expect(duCeMois(du, paye), cas).toBe(du);
+      }
+    }
   });
 
   it('🔴 une réponse perdue ne facture pas deux fois : ce que Stripe porte déjà se note, sans rien écrire', async () => {
@@ -196,7 +236,7 @@ describe('porter les clients sur la facture', () => {
   });
 
   it('une ligne en double chez Stripe est retirée', async () => {
-    const { transport } = await passer([AGENCE, ['si_1', 'price_s', 2], ['si_2', 'price_s', 1]], voulus(null, 2));
+    const { transport } = await passer([AGENCE, ['si_1', 'price_s', 2], ['si_2', 'price_s', 1]], voulus(null, 2), { le: DERNIER_JOUR });
     expect(transport.posts[0]!.corps).toEqual({ proration_behavior: 'none', 'items[0][id]': 'si_2', 'items[0][deleted]': 'true' });
   });
 
@@ -258,7 +298,7 @@ describe('le webhook', () => {
   } = {}) {
     const journal: string[] = [];
     const alertes: string[] = [];
-    const relu = o.relu === undefined ? { statut: 'active', premier: null, solo: 0, pro: 0, finPrevueLe: null, lignes: [] } : o.relu;
+    const relu = o.relu === undefined ? { statut: 'active', premier: null, solo: 0, pro: 0, finPrevueLe: null, periodeFin: null, lignes: [] } : o.relu;
     const agence: DepsTraitementAbonnements['agence'] = {
       enregistrer: async (a) => {
         journal.push(`enregistrer ${a.tenantId}`);
@@ -339,7 +379,7 @@ describe('le webhook', () => {
   });
 
   it('🔴 un impayé abandonné par Stripe est résilié chez lui, puis fini chez nous', async () => {
-    const { envoyer, journal } = monter({ connu: true, relu: { statut: 'unpaid', premier: null, solo: 0, pro: 0, finPrevueLe: null, lignes: [] } });
+    const { envoyer, journal } = monter({ connu: true, relu: { statut: 'unpaid', premier: null, solo: 0, pro: 0, finPrevueLe: null, periodeFin: null, lignes: [] } });
     await envoyer('customer.subscription.updated', ABONNEMENT);
     expect(journal).toEqual(['resilier', 'finir impaye', `aligner ${T1}`, 'invalider']);
   });

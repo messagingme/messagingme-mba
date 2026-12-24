@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AFacturer, PgAbonnementsAgenceStore, Quantites } from '../agences/abonnement.pg';
-import { estUnAjout, PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
+import { duCeMois, PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
 import type { Config } from '../config';
 import type { VerrousCourts } from '../db/verrous-courts';
 import { refus, type Issue, type Refus } from '../lib/issue';
@@ -23,7 +23,9 @@ import type { StripeConfigure } from './paiement';
  * Solo ou Pro (`carteRequise`, `src/http/clients-agence.ts`). 🔴 LES QUANTITÉS SE RECALCULENT depuis la base
  * (`PgAbonnementsAgenceStore.aFacturer`), jamais un compteur : la passe du worker (`porterLesClients`) porte l'écart chez Stripe,
  * au prorata sur la facture suivante. Relier un numéro n'attend donc jamais un paiement. 🔴 UN MOIS ENTAMÉ EST DÛ (Julien, 24
- * décembre 2026) : un client retiré ou une formule baissée ne rend rien, la facture baisse au mois suivant.
+ * décembre 2026) : un client retiré ou une formule baissée ne rend rien, et sa ligne reste jusqu'au dernier jour du mois payé.
+ * Retirée tout de suite, un client parti puis revenu (Meta coupe son numéro, il le relie) paierait deux fois ; et la dernière ligne
+ * payante partie, son retour ferait repartir un mois plein : Stripe facture aussitôt un abonnement qui passe de 0 € à un prix.
  */
 
 /** La marque de l'abonnement d'agence sur la session et l'abonnement : le webhook l'aiguille sur elle. */
@@ -133,7 +135,7 @@ export async function ouvrirPaiementAgence(d: DepsPaiementAgence, tenantId: stri
 // Relire, pour le webhook
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface AgenceChezStripe extends Quantites { statut: string; finPrevueLe: Date | null; lignes: LigneAbonnement[] }
+export interface AgenceChezStripe extends Quantites { statut: string; finPrevueLe: Date | null; periodeFin: Date | null; lignes: LigneAbonnement[] }
 
 const somme = (lignes: readonly LigneAbonnement[], prix: string): number => lignes.filter((l) => l.prix === prix).reduce((n, l) => n + l.quantite, 0);
 
@@ -143,7 +145,7 @@ const quantites = (l: readonly LigneAbonnement[], prix: PrixAgence): Quantites =
 
 async function relire(s: Configure, prix: PrixAgence, abonnementId: string): Promise<AgenceChezStripe> {
   const a = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId });
-  return { statut: a.statut, finPrevueLe: a.finPrevueLe, lignes: a.lignes, ...quantites(a.lignes, prix) };
+  return { statut: a.statut, finPrevueLe: a.finPrevueLe, periodeFin: a.periodeFin, lignes: a.lignes, ...quantites(a.lignes, prix) };
 }
 
 /**
@@ -186,6 +188,9 @@ function lignesPour(lignes: readonly LigneAbonnement[], prix: string, voulu: num
   return premiere.quantite === voulu ? trop : [{ id: premiere.id, quantite: voulu }, ...trop];
 }
 
+/** Une baisse se porte dans les dernières vingt-quatre heures du mois payé : la passe a la journée pour la poser avant le renouvellement. */
+const BAISSE_AVANT_LA_FIN_MS = 86_400_000;
+
 /** Un abonnement : lu chez Stripe d'abord, écrit seulement s'il diffère. Rejouable : une réponse perdue se relit au tour suivant. */
 async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<boolean> {
   const lu = await relire(s, d.prix, a.abonnementId);
@@ -203,8 +208,12 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
     d.alerter(`agence-sans-ligne:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) n'a plus sa ligne à 0 € chez Stripe : à régler à la main.`);
     return false;
   }
-  const { premier, solo, pro } = a.voulu;
-  const lignes = ([
+  // Un ajout se paie tout de suite, au prorata ; une baisse attend la fin du mois payé, sans avoir. Jamais les deux d'un même geste.
+  const du = duCeMois(lu, a.voulu);
+  const ajout = du !== lu;
+  const finDuMois = lu.periodeFin === null || lu.periodeFin.getTime() - (d.now ?? (() => new Date()))().getTime() <= BAISSE_AVANT_LA_FIN_MS;
+  const { premier, solo, pro } = ajout || !finDuMois ? du : a.voulu;
+  const lignes = !ajout && !finDuMois ? [] : ([
     [d.prix.premier.solo, premier === 'solo' ? 1 : 0], [d.prix.premier.pro, premier === 'pro' ? 1 : 0], [d.prix.solo, solo], [d.prix.pro, pro],
   ] as const).flatMap(([prix, voulu]) => lignesPour(lu.lignes, prix, voulu));
   if (lignes.length === 0) {
@@ -215,7 +224,7 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
     d.alerter('agence-prix', 'Les prix de l’offre agence ne sont pas ceux attendus chez Stripe : les clients des agences ne sont plus portés sur leur facture.');
     return false;
   }
-  const apres = await poserLignesAbonnement(s.transport, { cle: s.cle, abonnementId: a.abonnementId, lignes, prorata: estUnAjout(lu, a.voulu), idempotence: `agence-lignes-${randomUUID()}` });
+  const apres = await poserLignesAbonnement(s.transport, { cle: s.cle, abonnementId: a.abonnementId, lignes, prorata: ajout, idempotence: `agence-lignes-${randomUUID()}` });
   await d.abonnements.noter(a.abonnementId, { ...quantites(apres, d.prix), finPrevueLe: lu.finPrevueLe });
   return true;
 }

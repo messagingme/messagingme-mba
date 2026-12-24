@@ -655,13 +655,17 @@ const abonnementLuSchema = z.object({
  */
 export async function lireAbonnementStripe(transport: TransportStripe, o: { cle: string; abonnementId: string }): Promise<{
   statut: string; lignes: LigneAbonnement[]; derniereFacture: string | null; finPrevueLe: Date | null; remise: boolean;
+  /** La fin du mois payé, celle du prochain renouvellement. */
+  periodeFin: Date | null;
   /** La fin prévue a été posée à une date précise (`cancel_at` seul), pas par « Résilier » (`changerFinAbonnement`). */
   finDatee: boolean;
 }> {
   const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, null, { cle: o.cle }, abonnementLuSchema);
   if (a.id !== o.abonnementId) throw new StripeError('siege', 200, null, null, 'reponse pour un autre abonnement');
   const f = a.latest_invoice;
+  const fins = a.items.data.map((l) => l.current_period_end).filter((v): v is number => typeof v === 'number');
   return {
+    periodeFin: fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null,
     statut: a.status, lignes: versLignes(a.items.data), derniereFacture: f ? (typeof f === 'string' ? f : f.id) : null,
     finPrevueLe: finPrevueDe(a), finDatee: finPrevueDe(a) !== null && a.cancel_at_period_end !== true, remise: (a.discounts?.length ?? 0) > 0,
   };

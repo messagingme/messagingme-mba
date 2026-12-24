@@ -63,6 +63,10 @@ et leurs sources citent nos formules, nos prix et notre site.
   ne part plus qu'avec le badge.
 - **Un mois entamé est dû** (Julien, le même jour) : retirer un client créait un avoir chez Stripe. Seul un ajout se paie dans le mois en
   cours. Le premier client qui part et le suivant qui prend son prix normal n'est pas un ajout, même si la facture monte.
+- **La relecture a trouvé deux défauts, corrigés avant la publication.** Sans avoir, un client parti puis revenu dans le mois payait
+  deux fois, et un numéro coupé par Meta suffit à le faire partir : une baisse attend maintenant le dernier jour du mois payé
+  (`duCeMois`). Et deux motifs de `parole.ts` lisaient un long texte sans espace en temps quadratique (50 s pour 100 000 caractères),
+  ce qui aurait figé l'API de tous : chaque motif est linéaire, tenu par un test de durée.
 
 ## 2026-12-24 : l'espace d'une agence devient gratuit, elle ne paie que ses clients
 

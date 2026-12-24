@@ -11,15 +11,18 @@ export interface Parole {
 }
 
 const NOTRE_NOM = /Messaging ?Me\b/g;
-/** Une adresse à nous, site ou e-mail, avec ou sans `https://`. */
-const NOTRE_ADRESSE = String.raw`(?:https?:\/\/)?[\w.@-]*messagingme\.[a-z]+[^\s()»"\\]*`;
-const LIEN_A_NOUS = new RegExp(String.raw`\[([^\]]*)\]\(${NOTRE_ADRESSE}\)`, 'g');
-const ENTRE_PARENTHESES = new RegExp(String.raw`\s*\((?:${NOTRE_ADRESSE}|[^()]*€[^()]*)\)`, 'g');
+/**
+ * Une adresse à nous, site ou e-mail, avec ou sans `https://`. 🔴 Ces motifs lisent des données de la boutique (une charge de webhook,
+ * un message) : chacun doit rester LINÉAIRE, sinon un long texte fige l'API de tous les espaces (`tests/agences-parole.test.ts`).
+ */
+const NOTRE_ADRESSE = String.raw`(?:https?:\/\/)?(?<![\w.@-])[\w.@-]{0,200}messagingme\.[a-z][^\s()»"\\]*`;
+const LIEN_A_NOUS = new RegExp(String.raw`\[([^[\]]*)\]\(${NOTRE_ADRESSE}\)`, 'g');
+const ENTRE_PARENTHESES = new RegExp(String.raw`(?<!\s)\s*\((?:${NOTRE_ADRESSE}|[^()€]*€[^()]*)\)`, 'g');
 /** Ce que l'agence tient à la place de la personne : les numéros que nous fournissons, la ligne de crédit, nos pages de paiement. */
 const CE_QUE_L_AGENCE_TIENT = String.raw`(?:num[ée]ros?|numbers?)\s[^.]{0,30}?fournis?\b|\bvous\s(?:en\s)?fourni(?:t|ssons)|provided\s(?:by|number)|\bwe\s(?:can\s)?provide`
   + String.raw`|ligne\sde\scrédit|credit\sline|page\sOffre|Offer\spage|Paramètres\s>\sOffre|Settings\s>\s(?:Offer|Plan)|Stripe`;
 /** La même ligne de crédit, en incise : l'incise part, la phrase qui dit de poser sa carte chez Meta reste. */
-const INCISE = /(?:,\s(?:sauf\savec\sla\sligne\sde\scrédit|(?:except|unless)[^.,]*credit\sline)|\s:\sla\sligne\sde\scrédit\sn|:\sthe\scredit\sline\sis\snot)[^.*]*(?=[.*])/g;
+const INCISE = /(?:,\s(?:sauf\savec\sla\sligne\sde\scrédit|(?:except|unless)[^.,]*credit\sline)|\s:\sla\sligne\sde\scrédit\sn|:\sthe\scredit\sline\sis\snot)[^.*]{0,400}(?=[.*])/g;
 /** Une phrase à taire : un prix, notre adresse, une commande de notre plugin, ou ce que l'agence tient. */
 const A_TAIRE = new RegExp(String.raw`€|\+44|/messagingme:|${CE_QUE_L_AGENCE_TIENT}|${NOTRE_ADRESSE}`, 'i');
 
@@ -39,7 +42,7 @@ export function dire(texte: string, p: Parole | null): string {
 export function source(texte: string, p: Parole | null): string {
   if (p === null) return texte;
   const sans = texte.replaceAll(p.notreConsole, () => p.console).replace(LIEN_A_NOUS, '$1').replace(ENTRE_PARENTHESES, '').replace(INCISE, '')
-    .split(/(\n{2,}|\n(?=\s*(?:[-*]|\d+\.) |\*\*))/)
+    .split(/(\n{2,}|\n(?=[ \t]*(?:[-*]|\d+\.) |\*\*))/)
     .map((bloc) => (A_TAIRE.test(bloc) ? (bloc.match(/[\s\S]+?(?:[.!?…][»)*]*(?=\s|$)|$)/g) ?? []).filter((phrase) => !A_TAIRE.test(phrase)).join('') : bloc))
     .join('');
   return dire(sans, p);

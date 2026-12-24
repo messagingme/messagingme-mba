@@ -35,6 +35,19 @@ describe('dire et source', () => {
     expect(dire('Messaging Me', { ...PAUL, nom: 'Paul $& Co' })).toBe('Paul $& Co');
   });
 
+  it('🔴 un texte de 200 000 caractères se lit en un instant : la boucle est celle de tous les espaces', () => {
+    const suites = ['a', '[', '(', '(€', ' ', '\n ', '.', 'messagingme.a', '[a](messagingme.', ', sauf avec la ligne de crédit', '1. ', 'https://', '€ ', '![', ')'];
+    const debut = Date.now();
+    for (const [tete, s] of suites.flatMap((x) => [['', x], ['(', x]] as const)) {
+      const long = tete + s.repeat(Math.ceil(200_000 / s.length));
+      const avant = Date.now();
+      dire(long, PAUL);
+      source(long, PAUL);
+      expect(Date.now() - avant, JSON.stringify([tete, s])).toBeLessThan(2_000);
+    }
+    expect(Date.now() - debut).toBeLessThan(10_000);
+  });
+
   it('source : la phrase du prix part, ses voisines et la liste restent', () => {
     expect(source('Ouvrez Offre. La formule coûte 49 € par mois,\nou moins à l’an. Puis validez.\n\n- Un (15 € HT par mois) point.\n- 3,50 € par mois.\n- Deux.', PAUL))
       .toBe('Ouvrez Offre. Puis validez.\n\n- Un point.\n\n- Deux.');

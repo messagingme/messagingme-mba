@@ -3185,7 +3185,8 @@ espace d'agence est gratuit.
   payant au prix normal, 15 € en Solo ou 49 € en Pro ; les suivants à 10 € en Solo et 30 € en Pro. Un client n'est facturé qu'une
   fois son numéro connecté : le premier ce jour-là, les suivants au prorata sur la facture suivante. Le premier est celui qui paie depuis le plus longtemps ; s'il part, le
   suivant prend sa place. **Un mois entamé est dû** : retirer un client, baisser sa formule ou résilier ne rembourse rien, la facture
-  baisse au mois suivant.
+  baisse au mois suivant. Sa place reste payée jusque-là : un client qui revient dans le mois, ou un autre à la même formule, ne coûte
+  rien de plus.
 - **La carte** : sans elle, l'agence règle sa marque et crée des clients en Free. Il la faut pour inviter un client ou lui donner Solo
   ou Pro. Rien n'est débité le jour où elle la pose.
 - **Son espace, « Messaging Me for Agencies »** : quatre onglets (Clients, Ma marque, Facturation, Équipe), et rien de la console d'une
