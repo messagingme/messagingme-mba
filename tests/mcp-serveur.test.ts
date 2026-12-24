@@ -1495,9 +1495,9 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   retry_campaign_recipient: 'console',
   // Les segments enregistrés (CSM, B10, livraison 7g-5) : la fonction console, comme la liste des contacts qui les montre.
   list_saved_segments: 'console', create_saved_segment: 'console', update_saved_segment: 'console', delete_saved_segment: 'console',
-  // Le Performance Lab (lot 7 du CSM, livraison 7.12) : la fonction de leurs routes.
-  list_analyzed_conversations: 'performance_lab', get_scenario_stats: 'performance_lab', list_scenario_reports: 'performance_lab',
-  create_scenario_report: 'performance_lab', update_scenario_report: 'performance_lab', delete_scenario_report: 'performance_lab',
+  // Le Performance Lab (lot 7 du CSM, livraison 7.12) : la fonction de leurs routes ; « Mes tableaux » dès le Business.
+  list_analyzed_conversations: 'performance_lab', get_scenario_stats: 'tableaux', list_scenario_reports: 'tableaux',
+  create_scenario_report: 'tableaux', update_scenario_report: 'tableaux', delete_scenario_report: 'tableaux',
   // Les publicités (lot 7 du CSM, livraison 7.14) : la fonction de leurs routes.
   get_ads_state: 'publicites', list_ads: 'publicites', get_ad: 'publicites', pause_ad: 'publicites', set_ad_archived: 'publicites',
   list_ad_audiences: 'publicites', list_segment_audiences: 'publicites', list_ad_drafts: 'publicites', get_ad_draft: 'publicites',

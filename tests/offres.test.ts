@@ -12,29 +12,29 @@ const MO = 1024 * 1024;
  */
 const GRILLE: Record<Offre, Limites> = {
   base: {
-    utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+    utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
     stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
   },
   // Le Solo (spec du 2026-12-16) : les limites de la Free, sauf 250 contacts, 50 % de commission, sans badge, 25 Mo.
   solo: {
-    utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+    utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
     stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
   },
   pro: {
-    utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, envoisModelesMois: null, automations: null, suppressionsJour: null,
+    utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 60, commissionPct: 20, badge: false, numeroInclus: true,
     stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, modelesJour: 2000, reponsesJour: 2000,
   },
   // Le Business (spec du 2026-10-27) : posé à la main dans /ops ; ses limites invisibles sont un choix de Claude relu.
   business: {
-    utilisateurs: 5, admins: null, contacts: 5000, widgets: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
+    utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux: 4, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: 10, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 15, badge: false, numeroInclus: true,
     stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, modelesJour: 5000, reponsesJour: 5000,
   },
   entreprise: {
-    utilisateurs: null, admins: null, contacts: null, widgets: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
+    utilisateurs: null, admins: null, contacts: null, widgets: null, tableaux: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: null, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 10, badge: false, numeroInclus: true,
     stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, modelesJour: null, reponsesJour: null,
   },
@@ -44,7 +44,7 @@ const GRILLE: Record<Offre, Limites> = {
 // Spec Business (sous-lot B) : le Pro perd encore l'agent de Meta et l'assistant d'aide, qui passent au Business avec le
 // widget personnalisable. Les assistants de configuration sont revenus au Pro le 2026-11-20 (décision de Julien).
 const PRO: Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse'];
+const BUSINESS_EN_PLUS: Fonction[] = ['agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux'];
 const ENTREPRISE_SEULE: Fonction[] = ['analyse_avancee', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'];
 
 describe('la grille des offres', () => {
@@ -52,7 +52,7 @@ describe('la grille des offres', () => {
     expect(DROITS[offre].limites).toEqual(GRILLE[offre]);
   });
 
-  it('🔴 le Business ouvre ce qu’ouvre le Pro, plus l’agent de Meta, l’aide, le widget personnalisable, les groupes, HubSpot et l’analyse, et rien de ce qui reste à l’Entreprise', () => {
+  it('🔴 le Business ouvre ce qu’ouvre le Pro, plus l’agent de Meta, l’aide, le widget personnalisable, les groupes, HubSpot, l’analyse et « Mes tableaux », et rien de ce qui reste à l’Entreprise', () => {
     expect([...DROITS.pro.fonctions].sort()).toEqual([...PRO].sort());
     expect([...DROITS.business.fonctions].sort()).toEqual([...PRO, ...BUSINESS_EN_PLUS].sort());
     for (const f of ENTREPRISE_SEULE) expect(DROITS.business.fonctions.has(f)).toBe(false);
@@ -116,6 +116,10 @@ describe('les refus nomment l’offre qui lève la limite ou ouvre la fonction (
     expect(phraseLimite('clesApi', DROITS.business.limites.clesApi!)).toMatch(/20 clés d’API actives.*Passez en Entreprise/);
   });
 
+  it('🔴 les 4 tableaux du Business renvoient à l’Entreprise, et la phrase dit d’en supprimer un', () => {
+    expect(phraseLimite('tableaux', DROITS.business.limites.tableaux!, { offre: 'business' })).toMatch(/4 tableaux enregistrés \(il en faut moins de 4 .*Passez en Entreprise/);
+  });
+
   it('une limite réglée sur devis (absente de la grille) renvoie à un échange, jamais au Pro', () => {
     const p = phraseLimite('contacts', 123_456);
     expect(p).toMatch(/Contactez-nous/);
@@ -133,7 +137,7 @@ describe('les refus nomment l’offre qui lève la limite ou ouvre la fonction (
       expect(corpsRefusFonction(f).error, f).toMatch(/Passez en Entreprise/);
     }
     // Spec Business, lot 2 : HubSpot et l'analyse de chaque conversation s'ouvrent au Business.
-    for (const f of ['hubspot', 'analyse'] as const) expect(corpsRefusFonction(f).error, f).toMatch(/Passez en Business/);
+    for (const f of ['hubspot', 'analyse', 'tableaux'] as const) expect(corpsRefusFonction(f).error, f).toMatch(/Passez en Business/);
     expect(phraseLimite('contacts', DROITS.pro.limites.contacts!)).toMatch(/1.000 contacts.*Passez en Business/);
     expect(phraseLimite('contacts', DROITS.business.limites.contacts!)).toMatch(/5.000 contacts.*Passez en Entreprise/);
     expect(phraseLimite('contacts', DROITS.base.limites.contacts!)).toMatch(/Passez en Pro/);

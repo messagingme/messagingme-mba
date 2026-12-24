@@ -41,6 +41,9 @@ export const FONCTIONS = [
   // `analyse` calcule et montre l'analyse d'une conversation (Business et Entreprise) ; s'en servir ailleurs (automations,
   // ciblage d'une audience, chiffres de l'écran d'analyse) reste à l'Entreprise.
   'analyse_avancee',
+  // « Mes tableaux » : les tableaux enregistrés d'un scénario et ses compteurs bloc par bloc (spec Business, lot 2). Business
+  // (4 tableaux, `Limites.tableaux`) et Entreprise ; `performance_lab` garde la Synthèse et l'écran d'analyse, l'Entreprise seule.
+  'tableaux',
 ] as const;
 export type Fonction = (typeof FONCTIONS)[number];
 
@@ -65,6 +68,12 @@ export interface Limites {
    * refusée (`creerWidget`).
    */
   widgets: number | null;
+  /**
+   * Les tableaux enregistrés de « Mes tableaux » (spec Business) : 4 en Business, sans limite en Entreprise, 0 là où la
+   * fonction `tableaux` est fermée. Seule la création est refusée (`PgWorkflowReportStore.save`) : un espace au-dessus
+   * garde les siens, et les modifie.
+   */
+  tableaux: number | null;
   /** Modèles (messages à l'initiative de l'entreprise) par mois civil de Paris ; un message dans la fenêtre ne compte pas. */
   envoisModelesMois: number | null;
   /** Automations du client ; celles que possède un lien, une publicité ou un widget ne comptent pas. */
@@ -132,18 +141,18 @@ const MO = 1024 * 1024;
  * Le Pro resserré (spec offres v2, livraison 5, puis spec Business) : la console, l'Inbox, les scénarios, les statistiques,
  * l'e-mail et les assistants de configuration (décision de Julien du 2026-11-20 : un Pro arrivait sur l'écran de son agent
  * IA devant un cadenas, l'assistant de construction en étant l'onglet d'entrée ; celui du MBA reste derrière l'écran du
- * MBA, fermé en Pro). L'agent de Meta, l'assistant d'aide, le widget personnalisable, les groupes, HubSpot et l'analyse
- * de chaque conversation font le Business ; l'analyse qui sert ailleurs (`analyse_avancee`), les publicités, les chaînes,
- * les autres CRM, le RCS et le Performance Lab, l'Entreprise.
+ * MBA, fermé en Pro). L'agent de Meta, l'assistant d'aide, le widget personnalisable, les groupes, HubSpot, l'analyse de
+ * chaque conversation et « Mes tableaux » font le Business ; l'analyse qui sert ailleurs (`analyse_avancee`), les
+ * publicités, les chaînes, les autres CRM, le RCS et le reste du Performance Lab, l'Entreprise.
  */
 const FONCTIONS_PRO: readonly Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse'];
+const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux'];
 
 export const DROITS: Readonly<Record<Offre, Droits>> = {
   base: {
     fonctions: new Set<Fonction>(),
     limites: {
-      utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+      utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
       stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
     },
@@ -157,7 +166,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
   solo: {
     fonctions: new Set<Fonction>(FONCTIONS_PRO),
     limites: {
-      utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+      utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
       stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
     },
@@ -166,7 +175,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     fonctions: new Set<Fonction>(FONCTIONS_PRO),
     limites: {
       // Tous administrateurs (spec du 2026-10-27, `roleEffectif`) : plus de limite d'administrateurs à part.
-      utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, envoisModelesMois: null, automations: null, suppressionsJour: null,
+      utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 60, commissionPct: 20, badge: false, numeroInclus: true,
       stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, modelesJour: 2000, reponsesJour: 2000,
     },
@@ -178,7 +187,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
   business: {
     fonctions: new Set<Fonction>(FONCTIONS_BUSINESS),
     limites: {
-      utilisateurs: 5, admins: null, contacts: 5000, widgets: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
+      utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux: 4, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: 10, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 15, badge: false, numeroInclus: true,
       stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, modelesJour: 5000, reponsesJour: 5000,
     },
@@ -186,7 +195,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
   entreprise: {
     fonctions: new Set<Fonction>(FONCTIONS),
     limites: {
-      utilisateurs: null, admins: null, contacts: null, widgets: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
+      utilisateurs: null, admins: null, contacts: null, widgets: null, tableaux: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: null, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 10, badge: false, numeroInclus: true,
       stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, modelesJour: null, reponsesJour: null,
     },

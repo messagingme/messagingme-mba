@@ -120,8 +120,8 @@
     "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"pro.outils-mcp\">251</span> ferramentas MCP</strong> e <span data-offre=\"pro.points-api\">38</span> endpoints de API</a></li>"
   },
   {
-    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"business.outils-mcp\">311</span> outils MCP</strong> et <span data-offre=\"business.points-api\">38</span> points d’API</a></li>",
-    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"business.outils-mcp\">311</span> ferramentas MCP</strong> e <span data-offre=\"business.points-api\">38</span> endpoints de API</a></li>"
+    "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"business.outils-mcp\">316</span> outils MCP</strong> et <span data-offre=\"business.points-api\">38</span> points d’API</a></li>",
+    "pt": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"business.outils-mcp\">316</span> ferramentas MCP</strong> e <span data-offre=\"business.points-api\">38</span> endpoints de API</a></li>"
   },
   {
     "contexte": "<li><a href=\"https://console.messagingme.app/developers/mcp#par-formule\"><strong><span data-offre=\"entreprise.outils-mcp\">346</span> outils MCP</strong> et <span data-offre=\"entreprise.points-api\">40</span> points d’API</a></li>",
@@ -308,8 +308,8 @@
     "pt": "Tudo o que o Free oferece, mais:"
   },
   {
-    "fr": "Des tableaux de bord personnalisés",
-    "pt": "Dashboards personalizados"
+    "contexte": "<li data-fonction=\"business:tableaux\"><span data-offre=\"business.tableaux\">4</span> tableaux de bord personnalisés</li>",
+    "pt": "<li data-fonction=\"business:tableaux\"><span data-offre=\"business.tableaux\">4</span> dashboards personalizados</li>"
   },
   {
     "fr": "Tout ce que fait Pro, plus&nbsp;:",

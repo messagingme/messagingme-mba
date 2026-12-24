@@ -5,6 +5,7 @@ import { NomDeTableauDejaPris, type MesureRetenue, type WorkflowReport } from '.
 import type { WorkflowRow } from '../src/workflow/store.pg';
 import type { AnalyzedConversationRow, AnalyzedConversationsFilter } from '../src/stats/conversation-stats.pg';
 import type { DateRange } from '../src/stats/range';
+import { LimiteOffreError } from '../src/offres/refus';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { WORKFLOW_NODE_TYPES } from '../web/lib/partage/blocs';
 import {
@@ -307,6 +308,15 @@ describe('les tableaux de Mes tableaux', () => {
     }
   });
 
+  it('🔴 la limite de l’offre (4 en Business) est un refus dit, avec le lien de l’offre', async () => {
+    const m = monter();
+    vi.spyOn(m.tableaux, 'save').mockRejectedValueOnce(new LimiteOffreError(T, 'tableaux', 4, { offre: 'business' }));
+    await expect(m.appeler('create_scenario_report', { scenario: SCN, name: 'Cinquième', measures: ['n1|sent'] })).rejects.toMatchObject({
+      code: 'plan_limit', message: expect.stringMatching(/4 tableaux enregistrés/), precisions: { cause: 'plan_limit_reached', action: expect.stringMatching(/\/offre$/) },
+    });
+    expect(outil('create_scenario_report').description).toContain('A Business workspace keeps 4 reports at most');
+  });
+
   it('renomme sans toucher aux mesures, remplace les mesures, change de scénario avec ses mesures', async () => {
     const m = monter();
     const cree = await m.appeler('create_scenario_report', { scenario: SCN, name: 'Relance', measures: ['n1|sent', 'n1|read'] });
@@ -355,9 +365,10 @@ describe('ce que les outils déclarent', () => {
     for (const type of BLOCS_QUI_ENVOIENT) expect(WORKFLOW_NODE_TYPES as readonly string[]).toContain(type);
   });
 
-  it('la fonction de l’Entreprise de leurs routes, une lecture sans personne, des écritures signées', () => {
-    for (const nom of ['list_analyzed_conversations', 'get_scenario_stats', 'list_scenario_reports', 'create_scenario_report', 'update_scenario_report', 'delete_scenario_report']) {
-      expect([nom, outil(nom).fonction]).toEqual([nom, 'performance_lab']);
+  it('la fonction de leurs routes (Mes tableaux dès le Business, l’analyse à l’Entreprise), une lecture sans personne, des écritures signées', () => {
+    expect(outil('list_analyzed_conversations').fonction).toBe('performance_lab');
+    for (const nom of ['get_scenario_stats', 'list_scenario_reports', 'create_scenario_report', 'update_scenario_report', 'delete_scenario_report']) {
+      expect([nom, outil(nom).fonction]).toEqual([nom, 'tableaux']);
     }
     expect(outil('create_scenario_report').annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false, openWorldHint: false });
     expect(outil('update_scenario_report').annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true, openWorldHint: false });

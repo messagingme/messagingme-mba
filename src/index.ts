@@ -634,7 +634,7 @@ async function main(): Promise<void> {
   const authTokenStore = new PgAuthTokenStore(pool);
   const apiKeyStore = new PgApiKeyStore(pool);
   const oauthStore = new PgOauthStore(pool);
-  const reportStore = new PgWorkflowReportStore(pool);
+  const reportStore = new PgWorkflowReportStore(pool, offresSansCache);
   const cspRapports = new PgCspRapportsStore(pool);
   // L'email de l'acteur est résolu ICI, une fois, et écrit en clair dans le journal : une jointure sur `users`
   // rendrait l'historique illisible au premier départ d'un collaborateur.

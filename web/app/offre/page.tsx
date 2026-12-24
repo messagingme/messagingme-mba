@@ -129,8 +129,8 @@ function fonctionDemandee(): FonctionOffre | null {
 
 /** Les limites montrées dans la grille, dans cet ordre. Les webhooks sortants y entrent avec leur écran (lot 12). */
 const LIGNES_LIMITES = [
-  'utilisateurs', 'contacts', 'envoisModelesMois', 'automations', 'widgets', 'adressesWebhook', 'journalWebhooksJours',
-  'stockageOctets', 'conservationJours', 'numeroInclus', 'badge',
+  'utilisateurs', 'contacts', 'envoisModelesMois', 'automations', 'widgets', 'tableaux', 'adressesWebhook',
+  'journalWebhooksJours', 'stockageOctets', 'conservationJours', 'numeroInclus', 'badge',
 ] as const satisfies ReadonlyArray<keyof LimitesOffre>;
 
 /**
@@ -253,6 +253,7 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
     envoisModelesMois: t('Modèles envoyés par mois', 'Templates sent per month'),
     automations: t('Automations allumées', 'Active automations'),
     widgets: t('Widgets WhatsApp', 'WhatsApp widgets'),
+    tableaux: t('Tableaux de bord enregistrés', 'Saved dashboards'),
     adressesWebhook: t('Adresses de webhook sortant actives', 'Active outgoing webhook addresses'),
     journalWebhooksJours: t('Journal des webhooks sortants', 'Outgoing webhook log'),
     stockageOctets: t('Fichiers de la médiathèque', 'Media library files'),
@@ -266,6 +267,8 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
     if (typeof v === 'boolean') return v ? t('Oui', 'Yes') : t('Non', 'No');
     if (v === undefined) return '';
     if (v === null) return t('Sans limite', 'Unlimited');
+    // Une offre sans la fonction : « Aucun », jamais « 0 ».
+    if (k === 'tableaux' && v === 0) return t('Aucun', 'None');
     if (k === 'stockageOctets') return v === 0 ? t('Aucun', 'None') : `${Math.round(v / (1024 * 1024))} Mo`;
     if (k === 'conservationJours') return v === 0 ? t('Sans limite', 'Unlimited') : t(`${v} jours`, `${v} days`);
     if (k === 'journalWebhooksJours') return t(`${v} jours`, `${v} days`);
@@ -412,10 +415,10 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
                   'Pro unlocks the console (the Inbox, scenarios, statistics) and lifts the contact, sending and automation limits.'))
               : suivante === 'business'
                 // Le Business (spec Business) : posé par Messaging Me à la demande, jamais payé en ligne ; la carte mène au Support.
-                ? t(`Le Business ajoute le Meta Business Agent, les assistants de configuration, l’assistant d’aide, le widget personnalisable, les rôles de l’équipe, HubSpot, l’analyse de chaque conversation, l’accompagnement de la mise en route et le support prioritaire${vue.prixBusiness ? `, pour ${euros(vue.prixBusiness.moisCentimes)} HT par mois` : ''}. Essai de 14 jours sur demande.`,
-                  `Business adds the Meta Business Agent, the setup assistants, the help assistant, the customisable widget, team roles, HubSpot, the analysis of each conversation, onboarding and priority support${vue.prixBusiness ? `, for ${euros(vue.prixBusiness.moisCentimes)} excl. VAT a month` : ''}. 14-day trial on request.`)
-                : t('L’Entreprise ajoute les publicités et les chaînes WhatsApp, le RCS, Salesforce, Dynamics et Batch, le Performance Lab et une équipe à votre mesure, sur devis.',
-                  'Enterprise adds WhatsApp ads and channels, RCS, Salesforce, Dynamics and Batch, the Performance Lab and a team sized for you, on quote.')}
+                ? t(`Le Business ajoute le Meta Business Agent, les assistants de configuration, l’assistant d’aide, le widget personnalisable, les rôles de l’équipe, HubSpot, l’analyse de chaque conversation, des tableaux de bord personnalisés, l’accompagnement de la mise en route et le support prioritaire${vue.prixBusiness ? `, pour ${euros(vue.prixBusiness.moisCentimes)} HT par mois` : ''}. Essai de 14 jours sur demande.`,
+                  `Business adds the Meta Business Agent, the setup assistants, the help assistant, the customisable widget, team roles, HubSpot, the analysis of each conversation, custom dashboards, onboarding and priority support${vue.prixBusiness ? `, for ${euros(vue.prixBusiness.moisCentimes)} excl. VAT a month` : ''}. 14-day trial on request.`)
+                : t('L’Entreprise ajoute les publicités et les chaînes WhatsApp, le RCS, Salesforce, Dynamics et Batch, le Performance Lab complet et une équipe à votre mesure, sur devis.',
+                  'Enterprise adds WhatsApp ads and channels, RCS, Salesforce, Dynamics and Batch, the full Performance Lab and a team sized for you, on quote.')}
           </p>
           {suivante === 'pro' && retour === 'recu' ? null : suivante === 'pro' && vue.prixPro && !proIndisponible && essaiPropose ? (
             // L'essai sans carte remplace le paiement (2026-12-17) : le serveur ouvrirait l'essai de toute façon.

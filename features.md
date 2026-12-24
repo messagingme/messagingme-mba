@@ -2917,7 +2917,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Question qui attend un fichier, « **a envoyé un fichier** » (depuis le 2026-11-03), et « **a répondu STOP** »
   (depuis le 2026-11-26 : un STOP ne se compte plus dans « a répondu sans cliquer », ni comme interaction dans le coût
   d'une campagne ; ceux d'avant y restent). Le tableau se
-  nomme, s'enregistre et se rouvre. Rendu en **histogramme** : un groupe de barres par bloc dans l'ordre du
+  nomme, s'enregistre et se rouvre. En offre Business, quatre tableaux se gardent (l'écran dit combien il en reste, ou
+  combien en supprimer pour en créer un autre, et un espace descendu de l'Entreprise garde les siens) ; en Entreprise, sans limite. Rendu en
+  **histogramme** : un groupe de barres par bloc dans l'ordre du
   parcours, barres jointives à l'intérieur d'un bloc, un espace entre les blocs, une seule ligne d'abscisse et
   une couleur par nature de mesure.
   ⚠️ **Les mesures démarrent à la mise en service du suivi** (2026-08-19, ~15 h 30) : une période antérieure
@@ -2932,7 +2934,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   ferait de notre domaine un redirecteur ouvert) et une page Calendly, qui garde la marque de sa fiche. Comme pour
   un bloc RCS, la maille est l'adresse : deux blocs vers la même page affichent le même total. Un message envoyé
   avant cette date portait l'adresse en direct, ses clics ne se comptent pas.
-- ✅ **Le Performance Lab depuis Claude** (2026-12-09, Entreprise, lot 7 du CSM, livraison 7.12) : Claude lit les
+- ✅ **Le Performance Lab depuis Claude** (2026-12-09, lot 7 du CSM, livraison 7.12 ; les compteurs et les tableaux dès le
+  Business depuis le 2026-12-24, la liste des conversations analysées à l'Entreprise) : Claude lit les
   compteurs d'un scénario bloc par bloc sur une période (les mêmes que Mes tableaux, chacun avec sa clé), la liste des
   conversations analysées (filtrable comme la table Quali : sentiment, intention, action suggérée, sujet ; 50 au plus)
   et, avec la synthèse de l'analyse, le damier satisfaction x urgence. Il enregistre, renomme, remplace et supprime un
@@ -6577,13 +6580,13 @@ du 2026-10-27.
   le widget personnalisable (couleur, position, libellé, avatar ; ailleurs la bulle garde l'apparence standard, le
   réglage enregistré restant en base) et les rôles de l'équipe, avec cinq utilisateurs, dix euros de crédit IA offerts et
   un support prioritaire. Un écran fermé en Pro propose la fiche d'aide qui fait la même chose pas à pas quand il en
-  existe une (l'aide). Depuis le 2026-12-24, le Business a aussi **HubSpot** (l'app en entier) et **l'analyse de chaque
-  conversation**, payée sur son Crédit IA. **L'Entreprise** ajoute l'analyse dans les automations, le ciblage et les
+  existe une (l'aide). Depuis le 2026-12-24, le Business a aussi **HubSpot** (l'app en entier), **l'analyse de chaque
+  conversation**, payée sur son Crédit IA, et **quatre tableaux de bord personnalisés** (« Mes tableaux »). **L'Entreprise** ajoute l'analyse dans les automations, le ciblage et les
   statistiques, les publicités Click-to-WhatsApp, les chaînes WhatsApp (le Pro resserré, spec offres v2, livraison 5), le
   RCS, Salesforce, Dynamics et Batch, et le Performance Lab complet, avec une équipe à sa mesure. Un espace descendu de l'Entreprise au Pro garde ses publicités et ses chaînes,
   mais leurs automations se taisent, comme en Free. Côté statistiques : l'accueil, les coûts de chaque campagne et le
-  journal des erreurs restent ouverts à tous ; le Quantitatif est au Pro ; la Synthèse, l'analyse des
-  conversations et « Mes tableaux » sont à l'Entreprise.
+  journal des erreurs restent ouverts à tous ; le Quantitatif est au Pro ; « Mes tableaux » est au Business (quatre tableaux
+  gardés, 2026-12-24) et à l'Entreprise (sans limite) ; la Synthèse et l'écran d'analyse des conversations sont à l'Entreprise.
 - ✅ **Le Solo** (en vente depuis le 2026-12-16, spec `2026-12-16-offre-solo-design.md`) ouvre la console comme le Pro,
   pour un seul utilisateur : l'Inbox, les scénarios, les statistiques, l'e-mail et l'assistant qui construit l'agent IA,
   avec les limites de la Free, sauf trois : 250 contacts, une médiathèque, et un widget sans la mention Messaging Me. Le

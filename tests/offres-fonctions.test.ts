@@ -37,7 +37,7 @@ const ATTENDU: Record<string, string> = {
   mbaAssistant: 'agent_meta', agentSetup: 'assistants', aide: 'aide',
   // Le CSM de la console (lot 4, décision de Julien du 2026-12-09) : un assistant, comme celui de l'agent IA (Pro et au-delà).
   csm: 'assistants',
-  pubs: 'publicites', workflowReports: 'performance_lab', channelsMe: 'chaines', email: 'email',
+  pubs: 'publicites', workflowReports: 'tableaux', channelsMe: 'chaines', email: 'email',
   // Les groupes de l'Inbox (Compte & équipe, plan du 2026-12-02) : Business et Entreprise, où les rôles existent.
   groupes: 'groupes',
   // Klaviyo (lot B, décision de Julien du 2026-12-04) : Pro et au-delà, la console elle-même, aucune fonction propre.
@@ -149,6 +149,16 @@ describe('les fonctions gardées par l’offre', () => {
     }
     for (const nom of ['salesforce', 'integrationBatch']) {
       for (const r of await appeler(gardes().find((m) => m.nom === nom)!, source('business'))) expect(r.statut, `${r.methode} ${r.chemin}`).toBe(402);
+    }
+  });
+
+  it('🔴 spec Business, lot 2 : un Business ouvre « Mes tableaux » en entier, le Pro et le Solo non', async () => {
+    const tableaux = () => gardes().find((m) => m.nom === 'workflowReports')!;
+    const routes = await appeler(tableaux(), source('business'));
+    expect(routes.length).toBeGreaterThan(0);
+    for (const r of routes) expect(r.statut, `${r.methode} ${r.chemin}`).not.toBe(402);
+    for (const offre of ['pro', 'solo'] as const) {
+      for (const r of await appeler(tableaux(), source(offre))) expect(r.statut, `${offre} ${r.methode} ${r.chemin}`).toBe(402);
     }
   });
 
@@ -294,15 +304,16 @@ const PARTAGE_DES_STATISTIQUES: Record<string, Fonction | null> = {
   '/stats/cost/messages': 'statistiques',
   '/stats/cost/ia': 'statistiques',
   '/stats/cost/campaigns/:campaignId': 'statistiques',
-  // L'Entreprise : l'analyse des conversations (et le nuage de la Synthèse), « Mes tableaux ».
+  // L'Entreprise : l'analyse des conversations (et le nuage de la Synthèse).
   '/stats/conversations': 'performance_lab',
   '/stats/conversations/jours': 'performance_lab',
   '/stats/conversations/nuage': 'performance_lab',
   '/stats/conversations/list': 'performance_lab',
-  '/stats/workflow/:workflowId': 'performance_lab',
+  // Le Business : les compteurs de « Mes tableaux » (spec Business, lot 2).
+  '/stats/workflow/:workflowId': 'tableaux',
 };
 
-describe('le partage des statistiques (décision de Julien du 2026-10-07 : Pro le quantitatif, Entreprise le reste)', () => {
+describe('le partage des statistiques (décisions de Julien : Pro le quantitatif, Business « Mes tableaux », Entreprise le reste)', () => {
   const f = (chemin: string) => fonctionDesStatistiques({ methodes: ['GET'], chemin: `/tenants/:tenantId${chemin}` });
 
   it('🔴 chaque route du module a sa ligne, et la garde la classe comme elle', () => {

@@ -538,7 +538,7 @@ describe('la barre selon l’offre', () => {
       inbox: 'inbox', workflows: 'scenarios', flows: 'scenarios', 'mba-settings': 'agent_meta', publicites: 'publicites',
       'email-templates': 'email', 'email-accounts': 'email', chaine: 'chaines', 'rcs-messages': 'rcs',
       'quanti-messages': 'statistiques', 'quanti-couts': 'statistiques', 'quanti-funnel': 'statistiques', 'quanti-performance': 'statistiques',
-      'perf-synthese': 'performance_lab', 'dashboard-quali': 'performance_lab', 'dashboard-tableaux': 'performance_lab',
+      'perf-synthese': 'performance_lab', 'dashboard-quali': 'performance_lab', 'dashboard-tableaux': 'tableaux',
     };
     for (const [cle, f] of Object.entries(attendu)) expect(fonctionDeLaPage(toutes(), cle), cle).toBe(f);
     // Les écrans d'une Free (spec offres v2) sont ouverts à toutes les offres, et eux seuls.

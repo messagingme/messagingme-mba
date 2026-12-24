@@ -162,6 +162,17 @@ describe('lireVueOffre', () => {
     expect(apres.fonctions.has('hubspot')).toBe(false);
   });
 
+  it('🔴 spec Business, lot 2 : une API d’avant la fonction `tableaux` garde « Mes tableaux » à l’Entreprise, et à elle seule', () => {
+    const avant = FONCTIONS_OFFRE.filter((f) => f !== 'tableaux');
+    const v = lireVueOffre({ ...BASE, offre: 'entreprise', fonctions: avant, grille: { ...BASE.grille, entreprise: { fonctions: avant, limites: limites(null) } } })!;
+    expect([v.fonctions, v.grille.entreprise.fonctions, v.grille.pro.fonctions].map((f) => f.has('tableaux'))).toEqual([true, true, false]);
+    expect(v.limites.tableaux).toBeUndefined();
+    // Une API d’après : le Performance Lab n’ouvre plus les tableaux, et la limite du Business se lit.
+    const apres = lireVueOffre({ ...BASE, fonctions: ['performance_lab'], limites: { ...limites(null), tableaux: 4 } })!;
+    expect(apres.fonctions.has('tableaux')).toBe(false);
+    expect(apres.limites.tableaux).toBe(4);
+  });
+
   it('une API qui connaît la fonction console : la Free ne l’a pas, le Pro et l’Entreprise l’ont', () => {
     const v = lireVueOffre({ ...BASE, grille: { ...BASE.grille, pro: { fonctions: [...PRO, 'console'], limites: limites(null) } } });
     expect(v!.fonctions.has('console')).toBe(false);

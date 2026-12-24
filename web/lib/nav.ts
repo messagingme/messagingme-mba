@@ -572,8 +572,8 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
      * prendra sa propre adresse »). Elle ne fait pas d aiguillage : elle porte ce que les sous-onglets ne
      * montrent nulle part, donc elle n ajoute un clic a personne.
      */
-    // Le partage de l'onglet entre les offres (décision de Julien du 2026-10-07) : le Quantitatif au Pro, le reste à
-    // l'Entreprise. Le serveur garde les mêmes écrans route par route (`fonctionDesStatistiques`, `src/offres/etape.ts`).
+    // Le partage de l'onglet entre les offres (décisions de Julien du 2026-10-07 et du 2026-12-24) : le Quantitatif au Pro,
+    // Mes tableaux au Business, le reste à l'Entreprise. Le serveur garde les mêmes écrans route par route (`fonctionDesStatistiques`, `src/offres/etape.ts`).
     { key: 'perf-synthese', href: '/performance', label: t('Synthèse', 'Summary'), fonction: 'performance_lab' },
     { key: 'quantitatif', label: t('Quantitatif', 'Quantitative'), children: [
       { key: 'quanti-messages', href: '/dashboard', label: t('Messages & contacts', 'Messages & contacts'), fonction: 'statistiques' },
@@ -606,7 +606,7 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
      * `messagingme-mba` et le produit s'appelle Messaging Me.
      */
     { key: 'dashboard-quali', href: '/dashboard/quali', label: t('Analyse des conversations', 'Conversation analysis'), fonction: 'performance_lab' },
-    { key: 'dashboard-tableaux', href: '/dashboard/tableaux', label: t('Mes tableaux', 'My reports'), fonction: 'performance_lab' },
+    { key: 'dashboard-tableaux', href: '/dashboard/tableaux', label: t('Mes tableaux', 'My reports'), fonction: 'tableaux' },
   ];
 
   // ⚠️ IL N'Y A PLUS DE NAV PROPRE A L'AGENT depuis le 2026-09-08, et ce n'est pas un oubli : un compte

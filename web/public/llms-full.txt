@@ -5649,7 +5649,7 @@ Un outil MCP est un geste que Claude Code, Codex ou ChatGPT fait pour vous. Un p
 
 |  | Free | Solo | Pro | Business | Entreprise |
 | --- | --- | --- | --- | --- | --- |
-| Outils MCP | 147 | 251 | 251 | 311 | 346 |
+| Outils MCP | 147 | 251 | 251 | 316 | 346 |
 | Mise en service et offre | 27 | 27 | 27 | 31 | 31 |
 | Numéro WhatsApp | 12 | 12 | 12 | 12 | 12 |
 | Agent IA | 23 | 42 | 42 | 42 | 42 |
@@ -5672,7 +5672,7 @@ Un outil MCP est un geste que Claude Code, Codex ou ChatGPT fait pour vous. Un p
 | E-mail | 0 | 8 | 8 | 8 | 8 |
 | Formulaires WhatsApp | 0 | 8 | 8 | 8 | 8 |
 | Automations | 0 | 4 | 4 | 4 | 4 |
-| Statistiques | 2 | 11 | 11 | 11 | 16 |
+| Statistiques | 2 | 11 | 11 | 16 | 16 |
 | Points d’API | 34 | 38 | 38 | 38 | 40 |
 | Contacts | 8 | 8 | 8 | 8 | 8 |
 | Messages | 2 | 2 | 2 | 2 | 3 |

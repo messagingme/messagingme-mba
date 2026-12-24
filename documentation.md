@@ -5515,12 +5515,15 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   panne : rien ne part, la mise en ligne reste à reprendre). Un bouton resté éteint se dit (`post_publie_bouton_eteint`).
   Le même post préparé deux fois par la même personne rend le MÊME bouton (`proposer`). Le bouton d'un lien s'allume et
   s'éteint en direct.
-- **Le Performance Lab depuis Claude** (lot 7 du CSM, livraison 7.12, `src/mcp/outils-performance-lab.ts`, fonction
-  `performance_lab` comme ses routes) : `list_analyzed_conversations` (`listAnalyzed`, ses filtres sur les MÊMES
+- **Le Performance Lab depuis Claude** (lot 7 du CSM, livraison 7.12, `src/mcp/outils-performance-lab.ts`, les
+  fonctions de leurs routes : `performance_lab`, l'Entreprise, pour `list_analyzed_conversations` ; `tableaux`, le Business et
+  l'Entreprise, pour les autres) : `list_analyzed_conversations` (`listAnalyzed`, ses filtres sur les MÊMES
   énumérations que la route, 50 au plus), `get_scenario_stats` (`getWorkflowNodeCounts` du câblage de la route des
   statistiques, chaque compteur avec sa clé `bloc|nature[|choix]`) et les tableaux de Mes tableaux, `list_scenario_reports`,
   `create_scenario_report`, `update_scenario_report` et `delete_scenario_report`, au nom d'une personne, sur le MÊME
-  magasin que leur route (`PgWorkflowReportStore`, `DepsMcp.tableaux`). Le scénario se lit par `getById` de l'éditeur,
+  magasin que leur route (`PgWorkflowReportStore`, `DepsMcp.tableaux`), qui tient aussi la limite de l'offre
+  (`Limites.tableaux` : 4 en Business, sans limite en Entreprise) sur la création seule, dans l'insertion même : l'écran,
+  l'outil et le CSM y passent, le refus est un 402 `plan_limit_reached` et un espace au-dessus garde et modifie les siens. Le scénario se lit par `getById` de l'éditeur,
   tous rayons, comme l'écran ; un identifiant inconnu est un refus. Une clé de mesure gardée est vérifiée contre le graphe
   PUBLIÉ (le bloc existe et envoie, `BLOCS_QUI_ENVOIENT`, tenue égale à `estMesurable` de la console par un test ; la
   nature est connue ; un choix pour un clic, aucun ailleurs, sauf le fichier reçu et le STOP d'une réponse) ; le libellé

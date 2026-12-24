@@ -36,15 +36,16 @@ const estLecture = (methodes: readonly string[]): boolean => methodes.every((m) 
 export const ecritures = (f: Fonction): FonctionDeRoute => (r) => (estLecture(r.methodes) ? null : f);
 
 /**
- * LE MODULE DES STATISTIQUES (décision de Julien du 2026-10-07 : Pro le quantitatif, Entreprise la Synthèse, l'analyse
- * des conversations et « Mes tableaux »). Il sert le Performance Lab ET des écrans de tous les jours, d'où un partage
+ * LE MODULE DES STATISTIQUES (décisions de Julien : Pro le quantitatif, Entreprise la Synthèse et l'analyse des
+ * conversations, le 2026-10-07 ; Business « Mes tableaux », le 2026-12-24). Il sert le Performance Lab ET des écrans de tous les jours, d'où un partage
  * route par route, d'après l'ÉCRAN qui la lit :
  *  - ouvert à toutes les offres : ce que lisent l'accueil (les volumes, la vue d'ensemble, les modèles, la courbe des
  *    coûts), la page Campagnes (le coût de chaque campagne) et le journal des erreurs du centre de Sécurité. 🔴 Une route
  *    lue AUSSI par un écran payant (`/stats` nourrit « Messages & contacts ») reste ouverte : c'est la console qui grise
  *    l'écran, et fermer la route casserait l'accueil d'une Base ;
- *  - Entreprise (`performance_lab`) : l'analyse des conversations (`/stats/conversations...`) et les compteurs de
- *    « Mes tableaux » (`/stats/workflow/...`) ; les tableaux eux-mêmes sont un autre module (`workflowReports`) ;
+ *  - Entreprise (`performance_lab`) : l'analyse des conversations (`/stats/conversations...`) ;
+ *  - Business (`tableaux`) : les compteurs de « Mes tableaux » (`/stats/workflow/...`) ; les tableaux eux-mêmes sont un
+ *    autre module (`workflowReports`) ;
  *  - Pro (`statistiques`) : le reste, le quantitatif (entonnoir, page Performance, coûts détaillés).
  * La table complète, route par route avec son écran, est tenue par `tests/offres-fonctions.test.ts`.
  */
@@ -55,8 +56,7 @@ const STATISTIQUES_OUVERTES: ReadonlySet<string> = new Set([
 export const fonctionDesStatistiques: FonctionDeRoute = (r) => {
   const chemin = r.chemin.replace(/^\/tenants\/:tenantId/, '');
   if (STATISTIQUES_OUVERTES.has(chemin) || chemin === '/stats/errors' || chemin.startsWith('/stats/errors/')) return null;
-  if (chemin === '/stats/conversations' || chemin.startsWith('/stats/conversations/') || chemin.startsWith('/stats/workflow/')) {
-    return 'performance_lab';
-  }
+  if (chemin === '/stats/conversations' || chemin.startsWith('/stats/conversations/')) return 'performance_lab';
+  if (chemin.startsWith('/stats/workflow/')) return 'tableaux';
   return 'statistiques';
 };

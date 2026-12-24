@@ -16,7 +16,7 @@ import { lireMarque, type Marque } from './marque';
 export const FONCTIONS_OFFRE = [
   'inbox', 'scenarios', 'statistiques', 'agent_meta', 'aide', 'assistants', 'analyse', 'publicites', 'email', 'chaines',
   'crm', 'rcs', 'performance_lab', 'console', 'widget_personnalise', 'groupes',
-  'hubspot', 'analyse_avancee',
+  'hubspot', 'analyse_avancee', 'tableaux',
 ] as const;
 export type FonctionOffre = (typeof FONCTIONS_OFFRE)[number];
 
@@ -42,7 +42,7 @@ export type LimiteNombre = (typeof LIMITES_NOMBRE)[number];
  * comme toutes les limites de l'API (spec offres v2). 🔴 Une limite neuve va ICI, jamais dans `LIMITES_NOMBRE` : absente
  * d'une API plus ancienne, elle rendrait la vue illisible, donc tout ouvert, Free comprise.
  */
-export const LIMITES_TOLERANTES = ['stockageOctets', 'clesApi', 'appelsMinute', 'appelsHeure', 'modelesJour', 'reponsesJour', 'widgets'] as const;
+export const LIMITES_TOLERANTES = ['stockageOctets', 'clesApi', 'appelsMinute', 'appelsHeure', 'modelesJour', 'reponsesJour', 'widgets', 'tableaux'] as const;
 type LimiteTolerante = (typeof LIMITES_TOLERANTES)[number];
 
 /**
@@ -241,11 +241,14 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
   // 🔴 Même parade pour HubSpot et l'analyse avancée (spec Business, lot 2) : une API d'avant leur scission les range sous `crm`
   // et `analyse`. Lues à leur place, sinon une Entreprise perdrait HubSpot entre la publication de la console et celle de l'API.
   const apiSansHubspot = !presentes.some((o) => grille[o]!.fonctions.has('hubspot'));
+  // 🔴 Même parade pour « Mes tableaux » (spec Business) : une API d'avant leur fonction propre les range sous `performance_lab`.
+  const apiSansTableaux = !presentes.some((o) => grille[o]!.fonctions.has('tableaux'));
   const ouvertes: readonly FonctionOffre[] = [...(apiSansConsole ? ['console' as const] : []), ...(apiSansWidget ? ['widget_personnalise' as const] : [])];
   const ouvrir = (f: ReadonlySet<FonctionOffre>): ReadonlySet<FonctionOffre> => new Set<FonctionOffre>([
     ...f, ...ouvertes,
     ...(apiSansHubspot && f.has('crm') ? ['hubspot' as const] : []),
     ...(apiSansHubspot && f.has('analyse') ? ['analyse_avancee' as const] : []),
+    ...(apiSansTableaux && f.has('performance_lab') ? ['tableaux' as const] : []),
   ]);
   for (const o of presentes) grille[o] = { ...grille[o]!, fonctions: ouvrir(grille[o]!.fonctions) };
   const agence = lireAgence(brut.agence);
@@ -519,6 +522,7 @@ export function libelleFonction(f: FonctionOffre, t: (fr: string, en: string) =>
     crm: ['Salesforce, Dynamics et Batch', 'Salesforce, Dynamics and Batch'],
     rcs: ['RCS', 'RCS'],
     performance_lab: ['Performance Lab', 'Performance Lab'],
+    tableaux: ['Tableaux de bord personnalisés', 'Custom dashboards'],
     console: ['Console complète', 'Full console'],
     widget_personnalise: ['Widget personnalisable', 'Customisable widget'],
     groupes: ['Groupes et règles d’affectation', 'Groups and assignment rules'],

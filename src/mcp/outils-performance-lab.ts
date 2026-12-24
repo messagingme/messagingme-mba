@@ -10,6 +10,8 @@ import { ACTIONS, INTENTS, SENTIMENTS } from '../analysis/schema';
 import type { AnalyzedConversationRow, AnalyzedConversationsFilter } from '../stats/conversation-stats.pg';
 import { NomDeTableauDejaPris, type MesureRetenue, type WorkflowReport } from '../workflow/reports.pg';
 import type { WorkflowReportsRouteDeps } from '../http/workflow-reports';
+import { DROITS } from '../offres/offres';
+import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
 import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
 import type { WorkflowRow } from '../workflow/store.pg';
 import type { NodeEventCount } from '../workflow/node-events.pg';
@@ -20,10 +22,11 @@ import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulai
 
 /**
  * LE PERFORMANCE LAB DEPUIS CLAUDE (lot 7 du CSM virtuel, livraison 7.12, plan
- * `docs/superpowers/plans/2026-12-09-csm-lot7-statistiques-et-tableaux.md`) : les lectures de l'Entreprise que
+ * `docs/superpowers/plans/2026-12-09-csm-lot7-statistiques-et-tableaux.md`) : les lectures que
  * `get_conversation_insights` ne sert pas (la liste des conversations analysées, les compteurs d'un scénario bloc par
- * bloc) et les tableaux enregistrés d'Analytics > Mes tableaux. Fonction `performance_lab`, comme leurs routes
- * (`fonctionDesStatistiques`, et le module `workflowReports` monté sous `toutes('performance_lab')`).
+ * bloc) et les tableaux enregistrés d'Analytics > Mes tableaux. Mêmes fonctions que leurs routes (`fonctionDesStatistiques`,
+ * et le module `workflowReports` monté sous `toutes('tableaux')`) : `performance_lab` (Entreprise) pour la liste des
+ * conversations analysées, `tableaux` (Business et Entreprise) pour le reste.
  * - Les MÊMES lectures que la console : `listAnalyzed` et `getWorkflowNodeCounts` du câblage de la route des statistiques
  *   (`chiffres`), et le MÊME magasin des tableaux (`tableaux`, celui de leur route).
  * - Le scénario se lit par `getById` de l'éditeur, TOUS rayons, comme l'écran Mes tableaux (`listWorkflows(..., 'tous')`) :
@@ -201,7 +204,7 @@ const vueTableau = (t: WorkflowReport): Record<string, unknown> => ({
   updated_at: t.updatedAt,
 });
 
-/** L'écriture d'un tableau par le magasin de la route, ses refus traduits : un nom pris, un tableau disparu. */
+/** L'écriture d'un tableau par le magasin de la route, ses refus traduits : un nom pris, un tableau disparu, la limite de l'offre. */
 async function enregistrer(
   deps: DepsMcp, tenantId: string, input: { id?: string; workflowId: string; name: string; mesures: MesureRetenue[] },
 ): Promise<WorkflowReport> {
@@ -211,6 +214,10 @@ async function enregistrer(
     return t;
   } catch (e) {
     if (e instanceof NomDeTableauDejaPris) throw new RefusOutil('un tableau porte déjà ce nom dans cet espace : choisissez-en un autre', 'conflict');
+    if (e instanceof LimiteOffreError) {
+      const l = corpsRefusLimite(e);
+      throw new RefusOutil(l.error, 'plan_limit', { cause: l.code, action: l.upgradeUrl });
+    }
     throw e;
   }
 }
@@ -300,7 +307,7 @@ export const OUTILS_PERFORMANCE_LAB: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('get_scenario_stats'),
-    fonction: 'performance_lab',
+    fonction: 'tableaux',
     description: 'The counters of a scenario over the period, block by block, as Analytics > My reports reads them: for '
       + 'each block that recorded something (block_id, type), its measures: kind (sent, failed, delivered, read, '
       + 'reply_text: a written answer, reply_button: a button tapped, url_click: a traced link clicked), choice (the button '
@@ -329,7 +336,7 @@ export const OUTILS_PERFORMANCE_LAB: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('list_scenario_reports'),
-    fonction: 'performance_lab',
+    fonction: 'tableaux',
     description: 'The saved reports of Analytics > My reports, the most recently changed first: each with its id, name, '
       + 'scenario_id and the measures it keeps (key, kind, choice), never figures: get_scenario_stats reads the counters '
       + 'of its scenario over any period, and the keys say which ones the report shows.',
@@ -341,11 +348,12 @@ export const OUTILS_PERFORMANCE_LAB: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('create_scenario_report'),
-    fonction: 'performance_lab',
+    fonction: 'tableaux',
     description: 'Saves a report in Analytics > My reports, as Save does there: a scenario, a name unique in the '
       + 'workspace, and the measures to show, by their keys (get_scenario_stats). The whole team sees it in the console, '
       + 'which draws the bars over the period it chooses. It keeps a selection, never figures, and changes nothing in the '
-      + 'scenario.',
+      + `scenario. A Business workspace keeps ${DROITS.business.limites.tableaux} reports at most: beyond, delete one first (delete_scenario_report) or change `
+      + 'one (update_scenario_report).',
     // Un tableau de plus à chaque appel, ou le refus du nom déjà pris : pas idempotente. Rien ne sort de l'espace.
     annotations: ecriture('Save a report', false, false),
     entree: {
@@ -365,7 +373,7 @@ export const OUTILS_PERFORMANCE_LAB: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('update_scenario_report'),
-    fonction: 'performance_lab',
+    fonction: 'tableaux',
     description: 'Changes a saved report of Analytics > My reports. Only the fields provided change: name renames; '
       + 'measures replace ALL the measures of the report (list_scenario_reports shows the current keys); scenario moves '
       + 'the report to another scenario and needs its measures, since keys name blocks of one scenario. Same checks as '
@@ -407,7 +415,7 @@ export const OUTILS_PERFORMANCE_LAB: OutilMcp[] = [
   },
   {
     ...ficheOutilMcp('delete_scenario_report'),
-    fonction: 'performance_lab',
+    fonction: 'tableaux',
     description: 'Deletes a saved report of Analytics > My reports for the whole team. Only the selection goes: a report '
       + 'keeps no figures, and the scenario and its counters stay. It cannot be undone.',
     // Supprimer deux fois ne supprime rien de plus (le second appel ne trouve plus le tableau) ; rien ne sort de l'espace.

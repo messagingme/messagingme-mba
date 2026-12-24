@@ -11,6 +11,7 @@ import {
 import type { Session } from '@/lib/session';
 import { useT, useLocale } from '@/lib/i18n';
 import { presetRange } from '@/lib/range';
+import { useOffre } from '@/lib/use-offre';
 import { cardCls, inputClsAuto } from '@/lib/ui';
 import { ScenarioCanvas } from '@/components/ScenarioCanvas';
 import { TableauHistogramme } from '@/components/TableauHistogramme';
@@ -71,6 +72,8 @@ function TableauxInner({ session }: { session: Session }) {
   const [ouvertId, setOuvertId] = useState('');
   const [nom, setNom] = useState('');
   const [etat, setEtat] = useState<string | null>(null);
+  /** Les tableaux que l'offre permet (4 en Business), dits avant de composer : le serveur refuse la création au-delà. */
+  const max = useOffre(session.tenantId)?.limites.tableaux ?? null;
 
   useEffect(() => {
     // Les trois rayons (Julien, 2026-11-26) : un scénario d'automation Shopify ou HubSpot se mesure comme un autre.
@@ -234,6 +237,13 @@ function TableauxInner({ session }: { session: Session }) {
             <option value="">{t('Nouveau tableau', 'New report')}</option>
             {tableaux.map((tb) => <option key={tb.id} value={tb.id}>{tb.name}</option>)}
           </select>
+          {max !== null && (
+            <p className="mt-2 text-xs text-ink-500" data-testid="tableaux-limite">
+              {tableaux.length >= max
+                ? t(`Votre formule garde ${max} tableaux : supprimez-en ${tableaux.length - max + 1} pour en créer un autre.`, `Your plan keeps ${max} reports: delete ${tableaux.length - max + 1} to create another.`)
+                : t(`${tableaux.length} sur ${max} tableaux enregistrés.`, `${tableaux.length} of ${max} reports saved.`)}
+            </p>
+          )}
         </section>
       )}
 

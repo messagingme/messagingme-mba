@@ -1089,7 +1089,7 @@ export function modulesDeRoutes(
     entree('contacts', 'tenant', deps.contacts, (app, d, g) => registerContacts(app, d, g.admin, g.encadrement, g.limiteCouteuse)),
     entree('segmentsEnregistres', 'tenant', deps.segmentsEnregistres, (app, d, g) => registerSegmentsEnregistres(app, d, g.admin)),
     entree('workflows', 'tenant', deps.workflows, (app, d, g) => registerWorkflows(app, d, g.admin, g.limiteCouteuse), ecritures('scenarios')),
-    entree('workflowReports', 'tenant', deps.workflowReports, (app, d, g) => registerWorkflowReports(app, d, g.admin), toutes('performance_lab')),
+    entree('workflowReports', 'tenant', deps.workflowReports, (app, d, g) => registerWorkflowReports(app, d, g.admin), toutes('tableaux')),
     // Le oui de mise en ligne (CSM, B2) : `admin`, la seule porte du clic, qu'aucun jeton OAuth n'ouvre. Pas de garde d'offre
     // au module : chaque action vérifie la sienne (la proposition refuse un répondeur hors de l'offre).
     entree('misesEnLigne', 'tenant', deps.misesEnLigne, (app, d, g) => registerMisesEnLigne(app, d, g.admin)),

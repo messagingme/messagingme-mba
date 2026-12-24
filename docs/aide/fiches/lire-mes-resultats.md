@@ -1,7 +1,7 @@
 ---
 ecran: perf-synthese
 source_section: Analytics (menu Analytics)
-source_empreinte: d56411
+source_empreinte: f599d5
 ---
 # Lire mes résultats dans le Performance Lab
 
@@ -93,7 +93,8 @@ ou HubSpot : il s'affiche tel que vous l'avez
 dessiné, et un clic sur un bloc de message choisit ce que vous voulez compter (envoyés, lus, chaque choix
 cliqué, le clic sur un lien, « a répondu sans cliquer », « a répondu STOP », et « a envoyé un fichier » sur une
 question qui attend un fichier). Un STOP se compte à part : il n'entre pas dans « a répondu sans cliquer ». Le tableau se nomme, s'enregistre et se rouvre,
-rendu en histogramme.
+rendu en histogramme. En offre Business, quatre tableaux se gardent à la fois : l'écran dit combien il en reste, ou
+combien en supprimer pour en créer un autre. En Entreprise, leur nombre est sans limite.
 
 Le bouton de lien d'un message rapide se mesure lui aussi, depuis le 15 décembre 2026 : « a cliqué sur le lien », sous
 son libellé. Deux boutons n'ont pas cette mesure, parce que leur adresse part telle quelle : une adresse qui contient

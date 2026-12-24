@@ -34,6 +34,10 @@ async function monter(page: import('@playwright/test').Page, o: {
   reports?: unknown[]; adresse?: string;
   /** Combien de millisecondes la lecture des compteurs traîne. */
   lenteur?: number;
+  /** L'offre de l'espace ; absente, elle est inconnue et rien n'est grisé. */
+  offre?: unknown;
+  /** L'écran fermé par l'offre : son contenu ne s'affiche pas. */
+  ferme?: boolean;
 } = {}) {
   const sauvegardes: Array<Record<string, unknown>> = [];
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
@@ -48,6 +52,7 @@ async function monter(page: import('@playwright/test').Page, o: {
       }
       return json({ reports: o.reports ?? [] });
     }
+    if (o.offre !== undefined && url.endsWith('/offre')) return json(o.offre);
     if (url.includes('/stats/workflow/')) {
       await new Promise((r) => setTimeout(r, o.lenteur ?? 0));
       return json({ counts: COUNTS });
@@ -59,7 +64,7 @@ async function monter(page: import('@playwright/test').Page, o: {
     return json({});
   });
   await page.goto(o.adresse ?? '/dashboard/tableaux');
-  await expect(page.getByTestId('tableaux-scenario')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId(o.ferme ? 'encart-offre' : 'tableaux-scenario')).toBeVisible({ timeout: 15_000 });
   return { sauvegardes };
 }
 
@@ -309,6 +314,48 @@ test.describe('CSM : le tableau que l’adresse désigne', () => {
     await monter(page, { reports: REPORTS, adresse: CHEMIN_CSM.tableau('11111111-1111-4111-8111-111111111111') });
     await expect(page.getByTestId('tableaux-enregistres')).toHaveValue('');
     await expect(page.locator('[data-testid^="tableau-ouvert-"]')).toHaveCount(0);
+  });
+});
+
+/** Une vue d'offre où « Mes tableaux » ouvre au Business (4 tableaux), comme le serveur la rend. */
+const PRO_F = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
+const BUSINESS_F = [...PRO_F, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux'];
+const limitesDe = (tableaux: number | null) => ({
+  utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux, envoisModelesMois: null, automations: null, suppressionsJour: null,
+  adressesWebhook: 10, journalWebhooksJours: 30, conservationJours: 90, badge: false, numeroInclus: true,
+});
+const GRILLE_OFFRE = {
+  free: { fonctions: [], limites: limitesDe(0) }, pro: { fonctions: PRO_F, limites: limitesDe(0) },
+  business: { fonctions: BUSINESS_F, limites: limitesDe(4) },
+  entreprise: { fonctions: [...BUSINESS_F, 'analyse_avancee', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'], limites: limitesDe(null) },
+};
+const vueOffre = (offre: 'pro' | 'business' | 'entreprise') => ({
+  offre, ...GRILLE_OFFRE[offre], usage: { envoisModelesMois: null, contacts: 10, automations: 1, membres: 2 },
+  grille: GRILLE_OFFRE, upgradeUrl: 'https://console.e2e.test/offre',
+});
+const enregistres = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `rp${i}`, workflowId: 'wf-1', name: `Tableau ${i}`, mesures: [], updatedAt: '2026-12-24T10:00:00.000Z' }));
+
+test.describe('Mes tableaux selon la formule (2026-12-24)', () => {
+  test('🔴 le Business ouvre la page et dit combien de tableaux il reste ; plein, il dit d’en supprimer un', async ({ page }) => {
+    await monter(page, { offre: vueOffre('business'), reports: enregistres(3) });
+    await expect(page.getByTestId('tableaux-limite')).toHaveText('3 sur 4 tableaux enregistrés.');
+    await expect(page.getByTestId('nav-verrou-dashboard-tableaux')).toHaveCount(0);
+    await expect(page.getByTestId('nav-verrou-perf-synthese')).toHaveCount(1);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await monter(page, { offre: vueOffre('business'), reports: enregistres(4) });
+    await expect(page.getByTestId('tableaux-limite')).toHaveText('Votre formule garde 4 tableaux : supprimez-en 1 pour en créer un autre.');
+  });
+
+  test('l’Entreprise n’a pas de limite à dire', async ({ page }) => {
+    await monter(page, { offre: vueOffre('entreprise'), reports: enregistres(6) });
+    await expect(page.getByTestId('tableaux-enregistres')).toBeVisible();
+    await expect(page.getByTestId('tableaux-limite')).toHaveCount(0);
+  });
+
+  test('🔴 en Pro, l’écran est fermé et mène au Business', async ({ page }) => {
+    await monter(page, { offre: vueOffre('pro'), ferme: true });
+    await expect(page.getByTestId('encart-offre')).toContainText('Business');
+    await expect(page.getByTestId('encart-offre')).toContainText('Tableaux de bord personnalisés');
   });
 });
 

@@ -1,4 +1,7 @@
 import type { Pool } from 'pg';
+import type { SourceOffres } from '../offres/offre.pg';
+import type { Offre } from '../offres/offres';
+import { LimiteOffreError } from '../offres/refus';
 
 /**
  * Les tableaux enregistrés d'Analytics > Mes tableaux. Un tableau est une sélection (scénario, nom, mesures),
@@ -28,7 +31,8 @@ export class NomDeTableauDejaPris extends Error {
 }
 
 export class PgWorkflowReportStore {
-  constructor(private readonly pool: Pool) {}
+  /** @param offres l'offre de l'espace, dont la limite de tableaux garde la création. Requise : un câblage qui l'oublie ne compile pas. */
+  constructor(private readonly pool: Pool, private readonly offres: SourceOffres) {}
 
   async list(tenantId: string): Promise<WorkflowReport[]> {
     const res = await this.pool.query<Ligne>(
@@ -43,12 +47,18 @@ export class PgWorkflowReportStore {
    * Crée un tableau, ou met à jour celui dont l'`id` est fourni (un seul chemin d'écriture, pour ne pas diverger
    * sur la validation ou le scope tenant). `id` inconnu ou d'un autre espace -> null, jamais une création sous
    * un id imposé par l'appelant.
+   *
+   * 🔴 La limite de l'offre (`Limites.tableaux`, 4 en Business) se tient ICI, sur la création seule : l'écran, l'outil MCP et
+   * le CSM y passent tous. Atteinte, elle lève `LimiteOffreError` (402). Un espace au-dessus garde ses tableaux et les
+   * modifie. ⚠️ Comptée dans l'insertion, sans verrou : deux créations simultanées à la dernière place peuvent passer
+   * toutes les deux, ce qu'une limite commerciale tolère (comme `verifierPlaceAutomation`).
    */
   async save(
     tenantId: string,
     input: { id?: string; workflowId: string; name: string; mesures: MesureRetenue[] },
   ): Promise<WorkflowReport | null> {
     const params = [tenantId, input.workflowId, input.name, JSON.stringify(input.mesures)];
+    const limite = input.id ? null : await this.limite(tenantId);
     try {
       const res = input.id
         ? await this.pool.query<Ligne>(
@@ -59,11 +69,13 @@ export class PgWorkflowReportStore {
           )
         : await this.pool.query<Ligne>(
             `insert into workflow_reports (tenant_id, workflow_id, name, mesures)
-             values ($1, $2, $3, $4::jsonb)
+             select $1::uuid, $2::uuid, $3::text, $4::jsonb
+              where $5::int is null or (select count(*) from workflow_reports where tenant_id = $1::uuid) < $5::int
              returning id, workflow_id, name, mesures, updated_at`,
-            params,
+            [...params, limite?.max ?? null],
           );
       const r = res.rows[0];
+      if (!r && limite !== null) throw new LimiteOffreError(tenantId, 'tableaux', limite.max, { offre: limite.offre });
       return r ? versReport(r) : null;
     } catch (err) {
       // 23505 = unicité (tenant_id, name) : une erreur de saisie, pas une panne. En 500, Cloudflare remplacerait
@@ -71,6 +83,12 @@ export class PgWorkflowReportStore {
       if ((err as { code?: string }).code === '23505') throw new NomDeTableauDejaPris();
       throw err;
     }
+  }
+
+  /** La limite de tableaux de l'offre de l'espace ; `null` sans limite. */
+  private async limite(tenantId: string): Promise<{ max: number; offre: Offre } | null> {
+    const { offre, droits } = await this.offres.offreDe(tenantId);
+    return droits.limites.tableaux === null ? null : { max: droits.limites.tableaux, offre };
   }
 
   /** Renvoie true si un tableau a bien été supprimé (false = inconnu ou hors de cet espace). */

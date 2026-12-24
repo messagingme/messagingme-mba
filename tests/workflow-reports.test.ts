@@ -5,6 +5,7 @@ import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import { NomDeTableauDejaPris } from '../src/workflow/reports.pg';
 import type { WorkflowReportsRouteDeps } from '../src/http/workflow-reports';
+import { LimiteOffreError } from '../src/offres/refus';
 
 /**
  * Les tableaux ENREGISTRÉS d'Analytics > Mes tableaux.
@@ -85,6 +86,14 @@ describe('enregistrer un tableau', () => {
     const res = await server.inject({ method: 'POST', url, ...h(adminTok), payload: { workflowId: 'wf1', name: 'Entonnoir', mesures: REPORT.mesures } });
     expect(res.statusCode).toBe(409);
     expect(res.json<{ error: string }>().error).toContain('nom');
+    await server.close();
+  });
+
+  it('🔴 la limite de l’offre (4 tableaux en Business) sort en 402 avec sa phrase, pas en 500', async () => {
+    const { server } = app({ save: async () => { throw new LimiteOffreError('t1', 'tableaux', 4, { offre: 'business' }); } });
+    const res = await server.inject({ method: 'POST', url, ...h(adminTok), payload: { workflowId: 'wf1', name: 'Cinquième', mesures: REPORT.mesures } });
+    expect(res.statusCode).toBe(402);
+    expect(res.json()).toMatchObject({ code: 'plan_limit_reached', limite: 'tableaux', max: 4, error: expect.stringContaining('4 tableaux enregistrés') });
     await server.close();
   });
 

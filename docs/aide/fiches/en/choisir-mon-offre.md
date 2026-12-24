@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: f5a5fd
+traduit_de: fd668c
 ---
 # Choose my plan
 
@@ -74,7 +74,7 @@ pack and no credit line: for these, move to Pro.
 assistant that builds your AI agent, with more contacts. It includes three users, all administrators: beyond that, each extra user is paid for, and its price is
 shown when you invite the member, before anything is billed. The Plan page removes one, without a refund, once the
 extra member is deactivated. Business adds HubSpot, the analysis of each conversation (paid from your AI credit), the
-Meta Business Agent, the help assistant, the customisable widgets with no limit on their number, and team roles (administrator, manager, agent), with five users,
+Meta Business Agent, the help assistant, four custom dashboards (Performance Lab > My reports; no limit on Enterprise), the customisable widgets with no limit on their number, and team roles (administrator, manager, agent), with five users,
 onboarding and priority support;
 an extra user is requested through Support. Ads, channels, RCS, Salesforce, Dynamics and Batch, analysis in automations, targeting and statistics, and the full
 Performance Lab require Enterprise.

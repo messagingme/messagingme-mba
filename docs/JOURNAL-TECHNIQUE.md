@@ -61,6 +61,16 @@ document ? ». Plan : `docs/superpowers/plans/2026-12-24-template-lisible-dans-l
 - **L'agent IA lit ce texte dans sa note**, en donnée et borné, jamais comme un message qu'il aurait écrit lui-même.
 - **Laissé au backlog** : l'analyse des conversations, l'Inbox de HubSpot, l'API publique et l'export n'en voient que le nom.
 
+## 2026-12-24 : le Business ouvre « Mes tableaux », quatre tableaux au plus
+
+Plan `docs/superpowers/plans/2026-12-24-business-mes-tableaux.md`. Aucune migration.
+
+- **La dernière promesse sans code du Business** : la page Tarifs annonçait des tableaux de bord personnalisés que seule
+  l'Entreprise pouvait ouvrir. La ligne porte maintenant ses marques de test : l'offre ne peut plus dériver sans rougir la CI.
+- **La limite se compte dans l'insertion du magasin**, pas dans la route : l'écran, l'outil MCP et le CSM écrivent tous par lui, et
+  trois contrôles recopiés auraient fini par compter trois choses. Le magasin exige la source des offres à la construction.
+- **Seule la création est refusée** : un espace descendu de l'Entreprise avec dix tableaux les garde, les modifie et les supprime.
+
 ## 2026-12-24 : un espace né d'un outil d'IA paraît dans l'onglet Connexions de /ops
 
 Un espace créé le matin depuis la page d'autorisation d'une plateforme d'IA tierce ne paraissait pas dans « Connexions » : l'onglet

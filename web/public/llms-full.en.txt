@@ -5648,7 +5648,7 @@ An MCP tool is something Claude Code, Codex or ChatGPT does for you. An API endp
 
 |  | Free | Solo | Pro | Business | Enterprise |
 | --- | --- | --- | --- | --- | --- |
-| MCP tools | 147 | 251 | 251 | 311 | 346 |
+| MCP tools | 147 | 251 | 251 | 316 | 346 |
 | Setup and plan | 27 | 27 | 27 | 31 | 31 |
 | WhatsApp number | 12 | 12 | 12 | 12 | 12 |
 | AI agent | 23 | 42 | 42 | 42 | 42 |
@@ -5671,7 +5671,7 @@ An MCP tool is something Claude Code, Codex or ChatGPT does for you. An API endp
 | Email | 0 | 8 | 8 | 8 | 8 |
 | WhatsApp forms | 0 | 8 | 8 | 8 | 8 |
 | Automations | 0 | 4 | 4 | 4 | 4 |
-| Statistics | 2 | 11 | 11 | 11 | 16 |
+| Statistics | 2 | 11 | 11 | 16 | 16 |
 | API endpoints | 34 | 38 | 38 | 38 | 40 |
 | Contacts | 8 | 8 | 8 | 8 | 8 |
 | Messages | 2 | 2 | 2 | 2 | 3 |

@@ -83,6 +83,7 @@ const ATTENDU: Record<string, number> = {
   'business.siege-mois': PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois / 100,
   'business.adresses-webhook': DROITS.business.limites.adressesWebhook ?? NaN,
   'business.conservation-jours': DROITS.business.limites.conservationJours,
+  'business.tableaux': DROITS.business.limites.tableaux ?? NaN,
   'business.credit-offert-euros': schema.shape.CREDIT_OFFERT_BUSINESS_MICRO_EUR.parse(undefined) / 1_000_000,
   // L'option Crédit WhatsApp (lot 3v-2d), sur les cartes Pro et Business : le prix que Stripe doit porter.
   'option-wa.prix-mois': PRIX_OPTION_WA_HT_CENTIMES / 100,

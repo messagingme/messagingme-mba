@@ -4920,8 +4920,7 @@ Restent, dans l'ordre proposé :
 La vitrine les dit déjà inclus dans le Business, sans « bientôt » (décision de Julien du 2026-10-27) : chaque jour sans
 eux est une promesse publique en attente.
 
-- **Lot 2, ce qui reste** (HubSpot et l'analyse des conversations sont ouverts depuis le 2026-12-24) : « Mes tableaux »,
-  sous une fonction propre, 4 tableaux en Business (la vitrine les y promet encore sans que le code les ouvre) ; et le
+- **Lot 2, ce qui reste** (HubSpot, l'analyse des conversations et « Mes tableaux » sont ouverts depuis le 2026-12-24) : le
   plafond mensuel de l'analyse d'une Entreprise, qui reste sur notre clé (choix de la spec : 10 000 par espace, réglable).
 - **L'analyse d'une conversation, les jaunes de la relecture du 2026-12-24** : un refus durable du modèle se retente toutes les
   quinze minutes sans fin (à marquer `failed`) ; une conversation dont le numéro change de groupe pendant un repêchage peut
