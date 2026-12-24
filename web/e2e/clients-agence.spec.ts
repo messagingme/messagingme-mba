@@ -293,7 +293,7 @@ test.describe('L’espace d’une agence', () => {
     await expect(page.getByTestId('client-ligne-t-marie')).toContainText('Votre client, avec sa carte chez Meta');
     await expect(page.getByTestId('client-ligne-a-cote-t-marie')).toBeVisible();
     await page.getByTestId('client-ligne-arreter-t-marie').click();
-    await expect(page.getByRole('dialog')).toContainText('sans rien payer');
+    await expect(page.getByTestId('confirmation-message')).toContainText('sans rien payer');
   });
 
   test('🔴 de retour du paiement, la fiche du client s’ouvre et le dit ; la ligne arrêtée annonce son dernier jour', async ({ page }) => {
