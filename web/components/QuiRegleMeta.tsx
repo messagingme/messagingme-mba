@@ -221,8 +221,8 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
 
   const etat = vue?.etat;
   const agence = agenceDuMarchand(vueOffre);
-  /** Chez un marchand, la ligne de crédit se prend par son agence : tant qu'elle ne paie pas, il n'a que la carte chez Meta. */
-  const ligneParLAgence = agence !== null && (etat === 'free' || etat === 'essai' || etat === 'a_prendre' || etat === 'arretee');
+  /** Chez un marchand, la ligne de crédit se prend par son agence : tant qu'elle ne paie pas, il n'a que la carte chez Meta. Un état pas encore lu, ou illisible, y compte : jamais notre prix. */
+  const ligneParLAgence = agence !== null && (etat === undefined || etat === 'free' || etat === 'essai' || etat === 'a_prendre' || etat === 'arretee');
   const lignePayee = etat === 'en_attente' || etat === 'active';
   // Payée, pas encore arrivée : l'écran attend le webhook, la prise reste fermée. Tout état hors d'une ligne payée, une
   // option reprise (`arretee`) comprise, que le webhook relance (jaune 1 de la relecture du lot B).

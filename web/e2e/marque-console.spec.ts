@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './aide/test';
+import { FONCTIONS_OFFRE, lireVueOffre } from '../lib/offre';
 
 /**
  * LA CONSOLE SOUS L'ADRESSE D'UNE AGENCE (marque blanche, lot 2). `*.localhost` mène à cette machine dans Chromium : la page est
@@ -11,10 +12,14 @@ const PAUL = 'http://paul.agences.localhost:3000';
 const API = 'https://api.agences.localhost';
 const MARQUE = { nom: 'Agence Paul', couleur: '#8a1c5b', emailSupport: 'aide@paul.test', logo: null };
 const NOTRE_NOM = /messaging ?me/i;
-const LIMITES = { membres: 1, contacts: 500, envoisModelesMois: 1000, automations: 3 };
-const LIGNE = { fonctions: ['console', 'assistants', 'traduction'], limites: LIMITES };
+const LIMITES = {
+  utilisateurs: 5, admins: 5, contacts: 10000, envoisModelesMois: null, automations: null, suppressionsJour: null, adressesWebhook: 5,
+  journalWebhooksJours: 30, conservationJours: 365, badge: false, numeroInclus: false,
+};
+// Tout ouvert : un écran fermé par l'offre ne montrerait rien, donc ne prouverait rien.
+const LIGNE = { fonctions: [...FONCTIONS_OFFRE], limites: LIMITES };
 const offre = (agence: unknown) => ({
-  offre: 'solo', agence, ...LIGNE, usage: { envoisModelesMois: 3, contacts: 10, automations: 1, membres: 1 },
+  offre: 'pro', agence, ...LIGNE, usage: { envoisModelesMois: 3, contacts: 10, automations: 1, membres: 1 },
   grille: { free: LIGNE, solo: LIGNE, pro: LIGNE, entreprise: LIGNE }, upgradeUrl: 'https://console.e2e.test/offre',
 });
 
@@ -23,7 +28,7 @@ async function api(page: Page, base: string, o: { marque?: unknown; agence?: unk
   await page.route(`${base}/**`, async (route) => {
     const chemin = new URL(route.request().url()).pathname.replace('/api/backend', '');
     demandes.push(chemin);
-    const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(b) });
+    const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': '*' }, body: JSON.stringify(b) });
     if (chemin === '/marque') return json({ marque: o.marque ?? null });
     if (chemin.endsWith('/offre')) return json(offre(o.agence ?? null));
     return json({});
@@ -32,6 +37,10 @@ async function api(page: Page, base: string, o: { marque?: unknown; agence?: unk
 }
 const session = (page: Page, tenantId = 't-marie') => page.addInitScript((t) => window.localStorage.setItem('mba.session', JSON.stringify({ token: 'j', email: 'marie@e2e.test', role: 'admin', tenantId: t })), tenantId);
 const accent = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand-600').trim());
+
+test('l’offre factice est lisible par la console, sinon tout ce qui suit jugerait des écrans vides', () => {
+  expect(lireVueOffre(offre({ role: 'marchand', nom: 'Agence Paul', marque: MARQUE }))?.agence?.role).toBe('marchand');
+});
 
 test('🔴 la connexion : la marque de l’agence, ni la nôtre, ni Google, ni inscription ; la page appelle l’API neutre', async ({ page }) => {
   const demandes = await api(page, API, { marque: MARQUE });
@@ -58,12 +67,16 @@ test('🔴 sans marque validée, la page est neutre, jamais la nôtre', async ({
 for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templates', '/automations', '/agents', '/integrations', '/widgets', '/offre', '/admin', '/compte', '/support', '/securite', '/connecter-whatsapp', '/webhooks', '/developers/keys', '/developers/evenements']) {
   test(`🔴 ${chemin} : un marchand n’y lit jamais notre nom, ni n’y suit un lien vers nos sites`, async ({ page }) => {
     await session(page);
-    await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+    const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
     await page.goto(`${PAUL}${chemin}`);
     await expect(page.getByRole('img', { name: 'Agence Paul' }).first()).toBeAttached();
     await page.waitForLoadState('networkidle');
+    // Les appels portant la session ont abouti : sans eux, l'écran serait vide et ne prouverait rien.
+    expect(demandes.some((d) => d.endsWith('/offre'))).toBe(true);
     expect(await page.locator('body').innerText()).not.toMatch(NOTRE_NOM);
     expect(await page.locator('a[href*="messagingme"]:visible').count()).toBe(0);
+    // Ni aucun de nos prix : c'est son agence qui lui vend, même quand un état ne se lit pas (`{}` ici).
+    expect(await page.locator('body').innerText()).not.toMatch(/\d\s*€/);
     await expect(page).toHaveTitle('Agence Paul');
   });
 }
