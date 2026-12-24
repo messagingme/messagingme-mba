@@ -1,0 +1,53 @@
+import { nomDeLOffre, type NomOffre } from './offre';
+import { ACTIONS_JOURNAL } from './partage/actions-journal';
+import type { ActionHistoriqueAgence, LigneHistoriqueAgence } from './partage/historique-agence';
+
+type T = (fr: string, en: string) => string;
+export interface Formats { t: T; euros: (centimes: number) => string; jour: (iso: string) => string }
+
+const nombre = (v: unknown): number => (typeof v === 'number' ? v : 0);
+const formule = (v: unknown, t: T): string => (v === 'base' ? nomDeLOffre('free', t) : v === 'solo' || v === 'pro' ? nomDeLOffre(v as NomOffre, t) : String(v ?? ''));
+
+function ia(d: Record<string, unknown>, f: Formats): string {
+  if (d.ia === 'budget') {
+    const somme = f.euros(nombre(d.euros) * 100);
+    return f.t(`IA : budget de ${somme} donné`, `AI: budget of ${somme} given`);
+  }
+  return d.ia === 'illimite' ? f.t('IA : sans limite', 'AI: no limit') : f.t('IA : arrêtée', 'AI: turned off');
+}
+
+/** Ce qui s'est passé, en une phrase : la même à l'écran, dans le CSV et dans le PDF. Une action inconnue se lit par son libellé du journal. */
+export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'detail' | 'microEur'>, f: Formats): string {
+  const { t, euros, jour } = f;
+  const d = l.detail;
+  const somme = euros(nombre(l.microEur) / 10_000);
+  const phrases: Partial<Record<ActionHistoriqueAgence, () => string>> = {
+    'agence.carte_enregistree': () => t('Carte enregistrée', 'Card saved'),
+    'agence.abonnement_change': () => t(`Abonnement : ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} par mois, HT`,
+      `Subscription: ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} per month, excl. VAT`),
+    'agence.resiliation_prevue': () => t(`Abonnement résilié, il s’arrête le ${jour(String(d.le))}`, `Subscription cancelled, it ends on ${jour(String(d.le))}`),
+    'agence.resiliation_retiree': () => t('Résiliation annulée, l’abonnement continue', 'Cancellation withdrawn, the subscription continues'),
+    'agence.abonnement_fini': () => (d.raison === 'impaye' ? t('Abonnement arrêté, impayé', 'Subscription stopped, unpaid') : t('Abonnement arrêté', 'Subscription ended')),
+    'agence.facture_payee': () => t('Facture d’abonnement payée', 'Subscription invoice paid'),
+    'agence.paiement_refuse': () => t('Paiement refusé', 'Payment declined'),
+    'agence.suspendue': () => t('Impayé : vos clients sont passés en Free', 'Unpaid: your clients moved to Free'),
+    'agence.rouverte': () => t('Paiement reçu : vos clients retrouvent leur formule', 'Payment received: your clients get their plans back'),
+    'agence.client_cree': () => t(`Client ajouté, en ${formule(d.formule, t)}`, `Client added, on ${formule(d.formule, t)}`),
+    'agence.formule_changee': () => t(`Formule : ${formule(d.formuleAvant, t)} → ${formule(d.formule, t)}`, `Plan: ${formule(d.formuleAvant, t)} → ${formule(d.formule, t)}`),
+    'agence.ia_reglee': () => ia(d, f),
+    'agence.marque_publiee': () => t('Marque mise en ligne', 'Brand published'),
+    'agence.domaine_ouvert': () => t(`Domaine ouvert : ${String(d.domaine)}`, `Domain opened: ${String(d.domaine)}`),
+    'agence.domaine_retire': () => t(`Domaine retiré : ${String(d.domaine)}`, `Domain removed: ${String(d.domaine)}`),
+    'credit.achat': () => t(`Crédit IA acheté : ${somme}`, `AI credit bought: ${somme}`),
+    'credit.recharge': () => t(`Crédit IA ajouté par Messaging Me : ${somme}`, `AI credit added by Messaging Me: ${somme}`),
+    'credit.offert': () => t(`Crédit IA offert : ${somme}`, `Free AI credit: ${somme}`),
+  };
+  const libelle = ACTIONS_JOURNAL[l.action];
+  return phrases[l.action as ActionHistoriqueAgence]?.() ?? (libelle ? t(...libelle) : l.action);
+}
+
+/** La somme d'une ligne, en euros : une facture payée (TTC), un Crédit IA. `null` ailleurs. */
+export function sommeHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'detail' | 'microEur'>): number | null {
+  if (l.microEur !== null) return l.microEur / 1_000_000;
+  return l.action === 'agence.facture_payee' ? nombre(l.detail.centimes) / 100 : null;
+}

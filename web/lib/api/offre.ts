@@ -123,8 +123,8 @@ export async function demarrerPro(tenantId: string): Promise<{ paye: boolean }> 
 
 export type StatutFacture = 'payee' | 'a_regler' | 'impayee' | 'annulee';
 /** Ce que la facture vend ; une valeur inconnue (API plus récente) se lit `autre`, avec le libellé de Stripe. */
-export type ObjetFacture = 'pro' | 'numero' | 'option_ligne_credit' | 'recharge_ligne_credit' | 'recharge_credit_ia' | 'autre';
-const OBJETS_FACTURE: readonly string[] = ['pro', 'numero', 'option_ligne_credit', 'recharge_ligne_credit', 'recharge_credit_ia'];
+export type ObjetFacture = 'pro' | 'numero' | 'option_ligne_credit' | 'recharge_ligne_credit' | 'recharge_credit_ia' | 'agence' | 'autre';
+const OBJETS_FACTURE: readonly string[] = ['pro', 'numero', 'option_ligne_credit', 'recharge_ligne_credit', 'recharge_credit_ia', 'agence'];
 
 /** Une facture de l'espace, telle que le serveur la rend (`src/stripe/gestion-pro.ts`). Les adresses sont `https`. */
 export interface FactureEspace {
@@ -134,6 +134,8 @@ export interface FactureEspace {
   objet: ObjetFacture;
   libelle: string | null;
   totalCentimes: number;
+  /** Hors taxe ; `null` : une API plus ancienne, ou Stripe ne le dit pas. */
+  totalHtCentimes: number | null;
   devise: string;
   statut: StatutFacture;
   urlPage: string | null;
@@ -165,7 +167,8 @@ export async function lireFactures(tenantId: string): Promise<{ factures: Factur
     const objet = typeof o.objet === 'string' && OBJETS_FACTURE.includes(o.objet) ? o.objet as ObjetFacture : 'autre';
     return [{
       id: o.id, numero: typeof o.numero === 'string' ? o.numero : null, le: o.le, objet,
-      libelle: typeof o.libelle === 'string' ? o.libelle : null, totalCentimes: o.totalCentimes, devise: o.devise,
+      libelle: typeof o.libelle === 'string' ? o.libelle : null, totalCentimes: o.totalCentimes,
+      totalHtCentimes: typeof o.totalHtCentimes === 'number' ? o.totalHtCentimes : null, devise: o.devise,
       statut: o.statut as StatutFacture, urlPage: httpsOuNul(o.urlPage), urlPdf: httpsOuNul(o.urlPdf),
     }];
   });

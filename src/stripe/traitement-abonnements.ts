@@ -171,7 +171,7 @@ export interface DepsTraitementAbonnements {
    * L'abonnement d'une agence (0380, `src/stripe/agence.ts`) : il porte sa carte et ses clients ; impayé, il la suspend au bout
    * de quatorze jours ; repayé, il la rouvre. Personne n'intervient. 🔴 Aiguillé AVANT le numéro, comme les packs.
    */
-  agence: Pick<PgAbonnementsAgenceStore, 'enregistrer' | 'majStatut' | 'noter' | 'finir' | 'ouvrir' | 'aligner'> & {
+  agence: Pick<PgAbonnementsAgenceStore, 'enregistrer' | 'majStatut' | 'noter' | 'finir' | 'ouvrir' | 'aligner' | 'facturePayee'> & {
     /** `agenceChezStripe` : `null` quand rien ne se relit (pas en vente, ou un refus durable, l'équipe prévenue). */
     chezStripe(abonnementId: string): Promise<AgenceChezStripe | null>;
     /** Un impayé que Stripe abandonne en `unpaid` reste vivant chez lui. Ne lève jamais sur Stripe. */
@@ -1240,6 +1240,8 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       await g.ouvrir(paye.tenantId);
       await aligner(paye.tenantId);
     }
+    // 0 € : la carte posée sans client à payer, rien à raconter.
+    if (lu.data.amount_paid) await g.facturePayee(paye?.tenantId ?? meta.data.tenant_id, { id: lu.data.id, centimes: lu.data.amount_paid });
     return ACQUITTE;
   }
 

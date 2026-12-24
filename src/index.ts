@@ -83,6 +83,7 @@ import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
+import { historiqueDeLAgence } from './agences/historique.pg';
 import { agenceChezStripe, agenceEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
@@ -4322,6 +4323,7 @@ async function main(): Promise<void> {
           finir: (abonnementId, raison, finiLe) => abonnementsAgence.finir(abonnementId, raison, finiLe),
           ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
           aligner: (tenant) => abonnementsAgence.aligner(tenant),
+          facturePayee: (tenant, facture) => abonnementsAgence.facturePayee(tenant, facture),
           chezStripe: (abonnementId) => agenceChezStripe({ ...agenceDeLaConsole, alerter: (texte) => siegesDeLaConsole.alerter(texte) }, abonnementId),
           // Le même geste que les packs : résilier un impayé abandonné, relu, l'équipe prévenue si Stripe refuse.
           resilier: (abonnementId) => resilierImpaye({ stripe: agenceDeLaConsole.stripe, alerter: (texte) => siegesDeLaConsole.alerter(texte) }, abonnementId, 'Abonnement d’agence'),
@@ -4414,6 +4416,8 @@ async function main(): Promise<void> {
       ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
       prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
       abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),
+      clientsFactures: (tenant) => abonnementsAgence.clientsFactures(tenant),
+      historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
       refus: (tenant) => refusDevenirAgence(agenceDeLaConsole, tenant),
       payer: (tenant, payeur) => ouvrirPaiementAgence(agenceDeLaConsole, tenant, payeur),
       portail: (tenant, payeur) => ouvrirPortail(agenceDeLaConsole, tenant, 'agence', payeur),

@@ -2,6 +2,7 @@ import '../../src/charger-env';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
 import { PgAbonnementsAgenceStore } from '../../src/agences/abonnement.pg';
+import { historiqueDeLAgence } from '../../src/agences/historique.pg';
 import { PgAgencesStore } from '../../src/agences/store.pg';
 import { pgSsl } from '../../src/db/ssl';
 
@@ -176,5 +177,77 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     await store.majStatut(sub, 'actif', fin);
     expect(await store.majStatut(sub, 'en_retard', null, fin)).toBeNull();
     expect((await store.deLEspace((await store.majStatut(sub, 'actif', null))!.tenantId))?.statut).toBe('actif');
+  });
+
+  const histoire = async (t: string, periode = {}) => (await historiqueDeLAgence(pool, t, periode)).entries;
+
+  it('🔴 chaque changement laisse UNE ligne à l’historique de l’agence, et un événement rejoué, aucune', async () => {
+    const { t, sub } = await agencePayee();
+    const q = { premier: 'solo' as const, solo: 1, pro: 0, finPrevueLe: null };
+    const fin = new Date('2027-02-01T10:00:00Z');
+    for (const _ of [1, 2]) {
+      await store.noter(sub, q);
+      await store.facturePayee(t, { id: 'in_itest1', centimes: 3_000 });
+      await store.majStatut(sub, 'actif', null);
+    }
+    for (const _ of [1, 2]) await store.noter(sub, { ...q, finPrevueLe: fin });
+    for (const _ of [1, 2]) await store.noter(sub, q);
+    for (const _ of [1, 2]) await store.majStatut(sub, 'en_retard', null);
+    await enRetardDepuis(sub, 15);
+    for (const _ of [1, 2]) await store.aligner(t);
+    await store.majStatut(sub, 'actif', null);
+    for (const _ of [1, 2]) await store.aligner(t);
+    for (const _ of [1, 2]) await store.finir(sub, 'resiliation', new Date());
+    await store.aligner(t);
+    const lues = await histoire(t);
+    expect(lues.map((l) => l.action).reverse()).toEqual([
+      'agence.carte_enregistree', 'agence.abonnement_change', 'agence.facture_payee', 'agence.resiliation_prevue', 'agence.resiliation_retiree',
+      'agence.paiement_refuse', 'agence.suspendue', 'agence.rouverte', 'agence.abonnement_fini', 'agence.suspendue',
+    ]);
+    const de = (action: string) => lues.find((l) => l.action === action)!;
+    expect(de('agence.abonnement_change').detail).toEqual({ premier: 'solo', solo: 1, pro: 0, centimes: 2_500, centimesAvant: 0 });
+    expect(de('agence.facture_payee')).toMatchObject({ detail: { centimes: 3_000 }, client: null, par: null });
+    expect(new Date(String(de('agence.resiliation_prevue').detail.le))).toEqual(fin);
+    expect(de('agence.abonnement_fini').detail).toEqual({ raison: 'resiliation' });
+  });
+
+  it('🔴 l’historique réunit l’agence, les numéros de ses clients et son Crédit IA ; jamais ceux d’une autre, ni l’adresse de notre équipe', async () => {
+    const { t, agence } = await agencePayee();
+    const autre = await agencePayee();
+    const [marie, chezLAutre] = [await client(agence, 'solo', 'relie'), await client(autre.agence, 'pro', 'relie')];
+    const noter = (tenant: string, action: string, cible: string, canal: string, le: string) => pool.query(
+      `insert into audit_log (tenant_id, action, target_kind, target_id, detail, canal, actor_email, at) values ($1, $2, 'tenant', $3, '{"wabaId":"w"}', $4, $5, $6)`,
+      [tenant, action, cible, canal, `${canal}@itest.test`, le],
+    );
+    await noter(t, 'agence.client_cree', marie, 'console', '2026-12-01T10:00:00Z');
+    await noter(marie, 'numero.connecte', marie, 'console', '2026-12-02T10:00:00Z');
+    await noter(marie, 'contact.created', marie, 'console', '2026-12-02T11:00:00Z');
+    await noter(t, 'ops.agence_reglee', t, 'ops', '2026-12-03T10:00:00Z');
+    await noter(chezLAutre, 'numero.connecte', chezLAutre, 'console', '2026-12-04T10:00:00Z');
+    await pool.query(`insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, at) values ($1, 20000000, 'achat', '2026-12-05T10:00:00Z'), ($1, -5000, 'conso', '2026-12-05T11:00:00Z')`, [t]);
+    const decembre = { depuis: new Date('2026-12-01T00:00:00Z'), jusqua: new Date('2026-12-06T00:00:00Z') };
+    const nom = { id: marie, nom: 'Client' };
+    expect((await histoire(t, decembre)).map(({ id: _id, at: _at, ...l }) => l)).toEqual([
+      { action: 'credit.achat', client: null, detail: {}, microEur: 20_000_000, par: null },
+      { action: 'ops.agence_reglee', client: null, detail: { wabaId: 'w' }, microEur: null, par: null },
+      { action: 'numero.connecte', client: nom, detail: {}, microEur: null, par: 'console@itest.test' },
+      { action: 'agence.client_cree', client: nom, detail: { wabaId: 'w' }, microEur: null, par: 'console@itest.test' },
+    ]);
+    // La page suivante repart après la dernière ligne lue ; un espace qui n'est pas une agence n'a pas d'historique.
+    const lues = await histoire(t, decembre);
+    expect((await histoire(t, { ...decembre, avant: { at: lues[1]!.at, id: lues[1]!.id } })).map((l) => l.action)).toEqual(['numero.connecte', 'agence.client_cree']);
+    expect(await histoire(marie)).toEqual([]);
+  });
+
+  it('🔴 les clients payés sont ceux que la facture compte, le premier au prix normal, sans ceux d’une autre agence', async () => {
+    const { t, agence } = await agencePayee();
+    await client((await agencePayee()).agence, 'pro', 'relie', 50);
+    await client(agence, 'base', 'relie', 9);
+    await client(agence, 'pro', 'delie', 8);
+    const marie = await client(agence, 'pro', 'relie', 5);
+    const zoe = await client(agence, 'solo', 'relie', 2);
+    expect((await store.clientsFactures(t)).map(({ id, formule, premier }) => ({ id, formule, premier }))).toEqual([
+      { id: marie, formule: 'pro', premier: true }, { id: zoe, formule: 'solo', premier: false },
+    ]);
   });
 });

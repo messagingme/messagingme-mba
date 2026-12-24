@@ -14,6 +14,8 @@ async function monter(o: { enVente?: boolean; refus?: AgenceRouteDeps['refus']; 
     enVente: async () => o.enVente ?? true,
     agence: async () => null,
     abonnement: async () => null,
+    clientsFactures: async () => [],
+    historique: async () => { throw new Error('ouvrir une agence ne lit pas son historique'); },
     refus: o.refus ?? (async () => null),
     ouvrir: async (t) => { gestes.push(`ouvrir ${t}`); return o.ouvrir ?? 'ouverte'; },
     prevenir: () => { gestes.push('prevenir'); },
@@ -48,5 +50,39 @@ describe('ouvrir son agence', () => {
     const pris = await monter({ ouvrir: 'marchand' });
     expect([pris.statut, pris.corps.code]).toEqual([ESPACE_MARCHAND.statut, 'espace_marchand']);
     expect(pris.gestes).not.toContain('agence.ouverte');
+  });
+});
+
+describe('la facturation d’une agence', () => {
+  const lire = async (chemin: string, o: Partial<AgenceRouteDeps>) => {
+    const app = Fastify({ logger: false });
+    const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: T1, userId: 'u1', role: 'admin' }; };
+    monterAvecEtapeEspace(app, () => registerAgence(app, { ...inerte, ...o }, session));
+    await app.ready();
+    const res = await app.inject({ method: 'GET', url: `/tenants/${T1}/agence${chemin}` });
+    await app.close();
+    return { statut: res.statusCode, corps: res.json<Record<string, unknown>>() };
+  };
+  const inerte: AgenceRouteDeps = {
+    enVente: async () => true, agence: async () => null, abonnement: async () => null, refus: async () => null, clientsFactures: async () => [],
+    historique: async () => ({ entries: [], suite: null }), ouvrir: async () => 'ouverte', prevenir: () => {}, invaliderOffre: () => {}, audit: async () => {},
+    payer: async () => refus(503, 'non'), portail: async () => refus(503, 'non'),
+  };
+
+  it('🔴 chaque client payé, avec SON prix : le premier au prix normal, les suivants au tarif agence', async () => {
+    const depuis = new Date('2026-12-02T10:00:00Z');
+    const r = await lire('', { clientsFactures: async () => [
+      { id: 'a', nom: 'Marie', formule: 'pro', premier: true, depuis }, { id: 'b', nom: 'Zoé', formule: 'pro', premier: false, depuis }, { id: 'c', nom: 'Léa', formule: 'solo', premier: false, depuis },
+    ] });
+    expect((r.corps.clients as Array<{ centimes: number }>).map((c) => c.centimes)).toEqual([4_900, 3_000, 1_000]);
+  });
+
+  it('🔴 l’historique est celui de l’espace de la session, sur la période demandée ; une date illisible est refusée', async () => {
+    const demandes: unknown[] = [];
+    const historique: AgenceRouteDeps['historique'] = async (t, p) => { demandes.push([t, p]); return { entries: [], suite: null }; };
+    expect((await lire('/historique?depuis=2026-12-01T00:00:00.000Z', { historique })).statut).toBe(200);
+    expect(demandes).toEqual([[T1, { depuis: new Date('2026-12-01T00:00:00Z') }]]);
+    expect((await lire('/historique?depuis=hier', { historique })).statut).toBe(400);
+    expect(demandes).toHaveLength(1);
   });
 });

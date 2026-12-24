@@ -4,16 +4,21 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bouton, classesBouton } from '@/components/Bouton';
+import { BoutonPdf } from '@/components/BoutonPdf';
 import { CoquilleAgence } from '@/components/CoquilleAgence';
+import { FacturesEspace } from '@/components/FacturesEspace';
+import { HistoriqueAgence } from '@/components/HistoriqueAgence';
 import { MbaNotice } from '@/components/MbaNotice';
 import { OngletCreditIA } from '@/components/OngletCreditIA';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
-import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type PrixAgence, type VueAgence } from '@/lib/api/agence';
+import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type ClientPaye, type PrixAgence, type VueAgence } from '@/lib/api/agence';
+import { downloadCsv, toCsv } from '@/lib/csv';
 import { dayLabel } from '@/lib/day';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
+import { nomDeLOffre } from '@/lib/offre';
 import type { Session } from '@/lib/session';
 import { cardCls } from '@/lib/ui';
 import { useChargement } from '@/lib/use-chargement';
@@ -21,7 +26,8 @@ import { relireOffre } from '@/lib/use-offre';
 
 /**
  * DEVENIR UNE AGENCE (0380), sans payer (0384) : un clic ouvre l'espace d'agence. Ouvert, c'est son onglet « Facturation » : sa
- * carte (la page se relit seule le temps que Stripe confirme), ce que coûtent ses clients, puis le Crédit IA qui paie leur IA.
+ * carte (la page se relit seule le temps que Stripe confirme), ce que coûte chacun de ses clients ce mois-ci, ses factures, tout ce
+ * qui s'est passé sur son compte, puis le Crédit IA qui paie leur IA. Le mois, les factures et l'historique s'exportent.
  * Suspendue par un impayé, l'agence règle ou reprend ici.
  */
 export default function AgencePage() {
@@ -147,7 +153,7 @@ function Agence({ session }: { session: Session }) {
             <>
               {retour === 'recu' && enRegle && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre carte est enregistrée : vous pouvez inviter vos clients.', 'Your card is saved: you can invite your clients.')}</MbaNotice>}
               {carteRequise && !attend && retour !== 'recu' && (vue.enVente ? <Carte prix={vue.prix} euros={euros} enCours={enCours} onClick={() => { void versStripe(payerAgence); }} /> : <Bientot />)}
-              {a && vivant && <Abonnement a={a} prix={vue.prix} euros={euros} jour={jour} />}
+              {a && vivant && <CeMois a={a} clients={vue.clients} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
                 {retour === 'recu' && enRegle && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
@@ -158,6 +164,8 @@ function Agence({ session }: { session: Session }) {
                   </Bouton>
                 )}
               </div>
+              <FacturesEspace tenantId={tenantId} agence />
+              <HistoriqueAgence tenantId={tenantId} euros={euros} />
               {/* `useSearchParams` impose une frontière Suspense au build (règle de Next 15). */}
               <section id="credit" className="space-y-3 pt-2">
                 <h2 className="text-base font-semibold text-ink-900">{t('Crédit IA', 'AI credit')}</h2>
@@ -219,8 +227,8 @@ function Carte({ prix, euros, enCours, onClick }: { prix: PrixAgence; euros: (ce
       <div>
         <h2 className="text-base font-semibold text-ink-900">{t('Votre carte', 'Your card')}</h2>
         <p className="mt-1 text-sm text-ink-700">
-          {t('Elle vous permet d’inviter vos clients et de leur donner Solo ou Pro. Rien n’est débité aujourd’hui : un client compte à partir du jour où son numéro WhatsApp est connecté.',
-            'It lets you invite your clients and give them Solo or Pro. Nothing is charged today: a client counts from the day their WhatsApp number is connected.')}
+          {t('Elle vous permet d’inviter vos clients et de leur donner Solo ou Pro. Rien n’est débité aujourd’hui : un client compte à partir du jour où son numéro WhatsApp est connecté. Tout mois entamé est dû.',
+            'It lets you invite your clients and give them Solo or Pro. Nothing is charged today: a client counts from the day their WhatsApp number is connected. Any month started is due.')}
         </p>
       </div>
       <Grille prix={prix} euros={euros} />
@@ -269,41 +277,87 @@ function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) =>
       </div>
       <Grille prix={prix} euros={euros} />
       <p className="text-sm text-ink-500">
-        {t('Un client n’est facturé qu’une fois son numéro WhatsApp connecté. Vous fixez vous-même vos prix. 20 clients en Free au plus.',
-          'A client is only billed once their WhatsApp number is connected. You set your own prices. 20 clients on Free at most.')}
+        {t('Un client n’est facturé qu’une fois son numéro WhatsApp connecté. Tout mois entamé est dû. Vous fixez vous-même vos prix. 20 clients en Free au plus.',
+          'A client is only billed once their WhatsApp number is connected. Any month started is due. You set your own prices. 20 clients on Free at most.')}
       </p>
     </div>
   );
 }
 
-function Abonnement({ a, prix, euros, jour }: {
-  a: AbonnementAgence; prix: PrixAgence; euros: (centimes: number) => string; jour: (iso: string) => string;
+/**
+ * CE MOIS-CI : ce que chaque client coûte. Une place déjà payée que plus aucun client n'occupe se lit à part : elle sert au prochain,
+ * jusqu'à la fin du mois. ⚠️ Le total suit Stripe, porté toutes les dix minutes ; un client qui vient de se connecter compte tout de suite.
+ */
+function CeMois({ a, clients, euros, jour }: {
+  a: AbonnementAgence; clients: ClientPaye[] | undefined; euros: (centimes: number) => string; jour: (iso: string) => string;
 }) {
   const t = useT();
-  const nom = a.premier === 'pro' ? 'Pro' : 'Solo';
-  const lignes: Array<[string, number]> = [
-    ...(a.premier !== null ? [[t(`Votre premier client, en ${nom}`, `Your first client, on ${nom}`), prix.premier[a.premier]] as [string, number]] : []),
-    ...(a.solo > 0 ? [[t(`Clients suivants en Solo : ${a.solo}`, `Next clients on Solo: ${a.solo}`), a.solo * prix.solo] as [string, number]] : []),
-    ...(a.pro > 0 ? [[t(`Clients suivants en Pro : ${a.pro}`, `Next clients on Pro: ${a.pro}`), a.pro * prix.pro] as [string, number]] : []),
-  ];
+  const lignes = clients ?? [];
+  const du = lignes.reduce((n, c) => n + c.centimes, 0);
+  const libre = clients === undefined ? 0 : Math.max(0, a.totalCentimes - du);
+  const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Facturé depuis le', 'Billed since'), t('Par mois, HT', 'Per month, excl. VAT')];
+  const placeLibre = t('Place déjà payée, libre pour un autre client', 'Place already paid, free for another client');
+
+  function exporter(): void {
+    const corps = [
+      ...lignes.map((c) => [c.nom, nomDeLOffre(c.formule, t), c.depuis.slice(0, 10), (c.centimes / 100).toFixed(2)]),
+      ...(libre > 0 ? [[placeLibre, '', '', (libre / 100).toFixed(2)]] : []),
+    ];
+    downloadCsv(`${t('clients-du-mois', 'clients-this-month')}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([...entetes.slice(0, 3), `${entetes[3]} (EUR)`], corps));
+  }
+
   return (
-    <div className={cardCls} data-testid="agence-abonnement">
-      <dl className="space-y-1 text-sm text-ink-700">
-        {lignes.map(([libelle, montant]) => (
-          <div key={libelle} className="flex justify-between gap-4"><dt>{libelle}</dt><dd className="tabular-nums">{euros(montant)}</dd></div>
-        ))}
-        <div className={`flex justify-between gap-4 font-semibold text-ink-900 ${lignes.length > 0 ? 'border-t border-ink-100 pt-2' : ''}`}>
-          <dt>{t('Par mois, HT', 'Per month, excl. VAT')}</dt><dd className="tabular-nums" data-testid="agence-total">{euros(a.totalCentimes)}</dd>
-        </div>
-      </dl>
-      <p className="mt-3 text-sm text-ink-500">
+    <section id="agence-ce-mois" className={cardCls} data-testid="agence-abonnement">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="text-base font-semibold text-ink-900">{t('Ce mois-ci', 'This month')}</h2>
+        {lignes.length > 0 && (
+          <div className="sans-impression flex gap-2">
+            <Bouton variante="secondaire" taille="petite" onClick={exporter} data-testid="mois-csv">CSV</Bouton>
+            <BoutonPdf zone="agence-ce-mois" />
+          </div>
+        )}
+      </div>
+      {lignes.length + libre > 0 && (
+        <table className="mt-3 w-full text-left text-sm" data-testid="agence-mois">
+          <thead className="text-xs text-ink-500">
+            <tr>{entetes.map((e, i) => <th key={e} className={`py-2 font-medium ${i === 3 ? 'text-right' : 'pr-4'}`}>{e}</th>)}</tr>
+          </thead>
+          <tbody className="divide-y divide-ink-100 border-t border-ink-100">
+            {lignes.map((c) => (
+              <tr key={c.id}>
+                <th scope="row" className="py-2 pr-4 font-medium text-ink-900">
+                  {c.nom}
+                  {c.premier && <span className="ml-2 text-xs font-normal text-ink-500">{t('premier client, prix normal', 'first client, normal price')}</span>}
+                </th>
+                <td className="py-2 pr-4 text-ink-700">{nomDeLOffre(c.formule, t)}</td>
+                <td className="py-2 pr-4 text-ink-700">{jour(c.depuis)}</td>
+                <td className="py-2 text-right tabular-nums text-ink-900">{euros(c.centimes)}</td>
+              </tr>
+            ))}
+            {libre > 0 && (
+              <tr data-testid="agence-place-libre">
+                <th scope="row" colSpan={3} className="py-2 pr-4 font-normal text-ink-500">{placeLibre}</th>
+                <td className="py-2 text-right tabular-nums text-ink-500">{euros(libre)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-3 flex justify-between gap-4 border-t border-ink-100 pt-3 text-sm font-semibold text-ink-900">
+        <span>{t('Total du mois, HT', 'Total for the month, excl. VAT')}</span>
+        <span className="tabular-nums" data-testid="agence-total">{euros(Math.max(a.totalCentimes, du))}</span>
+      </p>
+      <p className="mt-3 text-sm text-ink-700">
         {a.finPrevueLe !== null
           ? t(`Votre abonnement s’arrête le ${jour(a.finPrevueLe)} : vos clients passeront en Free.`, `Your subscription ends on ${jour(a.finPrevueLe)}: your clients will move to Free.`)
-          : lignes.length === 0
+          : du + a.totalCentimes === 0
             ? t('Aucun client à payer pour l’instant.', 'No client to pay for yet.')
             : a.periodeFin !== null && t(`Prochaine facture le ${jour(a.periodeFin)}.`, `Next invoice on ${jour(a.periodeFin)}.`)}
-        {' '}{t('Votre premier client connecté est facturé ce jour-là, chaque mois. Les clients ajoutés ensuite sont comptés au prorata sur la facture suivante.', 'Your first connected client is invoiced that day, every month. Clients added later are prorated on the next invoice.')}
       </p>
-    </div>
+      <p className="mt-1 text-sm text-ink-500" data-testid="agence-regle">
+        {t('Tout mois entamé est dû : un client qui s’arrête n’est pas remboursé, sa place reste à vous jusqu’à la prochaine facture. Un client ajouté en cours de mois est compté au prorata sur la facture suivante.',
+          'Any month started is due: a client who stops is not refunded, their place stays yours until the next invoice. A client added during the month is counted pro rata on the next invoice.')}
+      </p>
+    </section>
   );
 }

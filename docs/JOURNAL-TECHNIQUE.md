@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-24 : une agence suit ce qu'elle paie, client par client, et tout ce qui s'est passé sur son compte
+
+Julien : « il faut vraiment qu'on soit carré sur la facturation pour les agences, que tout soit simple et ultra lisible », avec de quoi
+suivre les transactions, les ajouts, les annulations, et tout exporter.
+
+- **Aucune table de plus** : le journal des actions portait déjà les gestes de l'agence et les numéros de ses clients, et le Crédit IA ses
+  mouvements. Seul manquait ce que Stripe décide (carte, abonnement, factures, refus, suspension), écrit maintenant au même endroit.
+- **La ligne s'écrit dans la requête qui change l'état**, pas à côté : Stripe redit ses événements, et une trace posée par l'appelant
+  se serait répétée à chaque passe.
+- **La place payée que personne n'occupe a sa ligne** : depuis que rien ne se rembourse, le total du mois peut dépasser la somme des
+  clients, et un écart que l'écran n'explique pas se lit comme une erreur de facture.
+- **L'export dit ce qui est à l'écran**, période et client compris ; au-delà de 2 000 lignes il se refuse et demande une période plus courte.
+
 ## 2026-12-24 : le Live Chat dans la console, sans toucher à l'inscription (fermé à tous)
 
 Livraison B du plan `docs/superpowers/plans/2026-12-24-live-chat-sans-whatsapp.md`, refaite. Sa première version posait une question de plus dans

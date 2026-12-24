@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
-import { DELAI_IMPAYE_AGENCE_JOURS } from './prix';
+import type { AuditAction } from '../audit/store.pg';
+import { DELAI_IMPAYE_AGENCE_JOURS, PRIX_AGENCE_HT_CENTIMES } from './prix';
 
 export type RaisonFinAgence = 'resiliation' | 'impaye';
 /** Ce que l'agence paie : la formule de son premier client payant (au prix normal), et combien de suivants dans chacune. */
@@ -23,6 +24,9 @@ export type IssueEnregistrementAgence = { etat: 'enregistre'; tenantId: string; 
 /** Un abonnement dont les quantités de Stripe ne sont plus celles de la base, ou à relire. */
 export interface AFacturer { abonnementId: string; tenantId: string; livemode: boolean; voulu: Quantites }
 
+/** Un client payant de l'agence, son numéro relié : `premier` au prix normal, facturé depuis `depuis`. */
+export interface ClientFacture { id: string; nom: string; formule: 'solo' | 'pro'; premier: boolean; depuis: Date }
+
 export interface AgenceAlignee { tenantId: string; nom: string; abonnementId: string }
 
 interface Ligne {
@@ -41,13 +45,30 @@ const A_JOUR_SQL = `exists (
    where a.tenant_id = g.tenant_id
      and (a.fini_le is null or a.fin_raison = 'impaye')
      and (a.en_retard_le is null or a.en_retard_le > now() - interval '${DELAI_IMPAYE_AGENCE_JOURS} days'))`;
+/**
+ * Les clients que l'agence `g` paie : en Solo ou en Pro, leur numéro relié. Le premier, au prix normal, est celui qui paie depuis le
+ * plus longtemps (son numéro relié ET sa formule choisie) : un client ajouté ou qui change de formule passe donc toujours après les
+ * autres, au tarif agence.
+ */
+const CLIENTS_FACTURES_SQL = `select c.*, row_number() over (order by c.depuis, c.id) as rang
+  from (select t.id, t.name as nom, t.formule_agence as formule, greatest(min(p.created_at), t.formule_agence_le) as depuis
+          from tenants t join phone_numbers p on p.tenant_id = t.id and p.delie_le is null
+         where t.agence_id = g.id and t.formule_agence in ('solo', 'pro')
+         group by t.id) c`;
+/** Une ligne du journal de l'agence, écrite par le système dans la requête qui la justifie : l'un ne va pas sans l'autre. */
+const tracer = (action: AuditAction, detail: string, depuis: string): string =>
+  `insert into audit_log (tenant_id, action, target_kind, target_id, detail, canal)
+   select tenant_id, '${action}', 'tenant', tenant_id::text, ${detail}, 'systeme' from ${depuis}`;
+/** Le total du mois en centimes, aux prix du jour : la ligne du journal garde le montant d'alors. */
+const CENTIMES_SQL = (a: string): string => `case ${a}.premier when 'solo' then ${PRIX_AGENCE_HT_CENTIMES.premier.solo} when 'pro' then ${PRIX_AGENCE_HT_CENTIMES.premier.pro} else 0 end
+  + ${a}.solo * ${PRIX_AGENCE_HT_CENTIMES.solo} + ${a}.pro * ${PRIX_AGENCE_HT_CENTIMES.pro}`;
 const DERNIER_SQL = `(select a.stripe_subscription_id from abonnements_agence a where a.tenant_id = g.tenant_id
                        order by a.fini_le is null desc, a.cree_le desc limit 1)`;
 
 /**
  * L'ABONNEMENT D'UNE AGENCE (0380) : il l'ouvre, la suspend et la rouvre sans nous. 🔴 Rien ne compte à la main : les quantités
  * sont celles que Stripe a confirmées (`noter`), et l'état de l'agence se déduit de ses abonnements (`aligner`), que l'événement
- * de Stripe arrive en retard, deux fois ou dans le désordre.
+ * de Stripe arrive en retard, deux fois ou dans le désordre. Chaque changement laisse sa ligne au journal de l'agence.
  */
 export class PgAbonnementsAgenceStore {
   constructor(private readonly pool: Pool) {}
@@ -57,11 +78,14 @@ export class PgAbonnementsAgenceStore {
     for (let essai = 0; ; essai += 1) {
       try {
         const res = await this.pool.query<{ tenant_id: string; fini_le: Date | null; nouveau: boolean }>(
-          `insert into abonnements_agence as a (stripe_subscription_id, tenant_id, livemode, premier, solo, pro, periode_fin)
-           values ($1, $2, $3, $4, $5, $6, $7)
-           on conflict (stripe_subscription_id) do update
-             set periode_fin = greatest(a.periode_fin, excluded.periode_fin), maj_le = now()
-           returning tenant_id, fini_le, (xmax = 0) as nouveau`,
+          `with a as (
+             insert into abonnements_agence as a (stripe_subscription_id, tenant_id, livemode, premier, solo, pro, periode_fin)
+             values ($1, $2, $3, $4, $5, $6, $7)
+             on conflict (stripe_subscription_id) do update
+               set periode_fin = greatest(a.periode_fin, excluded.periode_fin), maj_le = now()
+             returning tenant_id, fini_le, (xmax = 0) as nouveau),
+           trace as (${tracer('agence.carte_enregistree', `'{}'::jsonb`, 'a where nouveau')})
+           select * from a`,
           [a.abonnementId, a.tenantId, a.livemode, a.premier, a.solo, a.pro, a.periodeFin],
         );
         const l = res.rows[0]!;
@@ -84,12 +108,16 @@ export class PgAbonnementsAgenceStore {
    */
   async majStatut(abonnementId: string, statut: 'actif' | 'en_retard', periodeFin: Date | null, finFactureEchouee: Date | null = null): Promise<AbonnementAgence | null> {
     const res = await this.pool.query<Ligne>(
-      `update abonnements_agence
-          set statut = $2, periode_fin = greatest(periode_fin, $3),
-              en_retard_le = case when $2 = 'en_retard' then coalesce(en_retard_le, now()) end, maj_le = now()
-        where stripe_subscription_id = $1 and fini_le is null
-          and not ($2 = 'en_retard' and $4::timestamptz is not null and periode_fin is not null and periode_fin >= $4::timestamptz)
-        returning ${COLONNES}`,
+      `with avant as (select statut from abonnements_agence where stripe_subscription_id = $1),
+            a as (
+              update abonnements_agence
+                 set statut = $2, periode_fin = greatest(periode_fin, $3),
+                     en_retard_le = case when $2 = 'en_retard' then coalesce(en_retard_le, now()) end, maj_le = now()
+               where stripe_subscription_id = $1 and fini_le is null
+                 and not ($2 = 'en_retard' and $4::timestamptz is not null and periode_fin is not null and periode_fin >= $4::timestamptz)
+               returning ${COLONNES}),
+            trace as (${tracer('agence.paiement_refuse', `'{}'::jsonb`, `a where a.statut = 'en_retard' and (select statut from avant) = 'actif'`)})
+       select * from a`,
       [abonnementId, statut, periodeFin, finFactureEchouee],
     );
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
@@ -98,9 +126,18 @@ export class PgAbonnementsAgenceStore {
   /** Ce que Stripe a rendu, RELU : les clients facturés et la fin prévue. */
   async noter(abonnementId: string, lu: Quantites & { finPrevueLe: Date | null }): Promise<AbonnementAgence | null> {
     const res = await this.pool.query<Ligne>(
-      `update abonnements_agence set premier = $2, solo = $3, pro = $4, fin_prevue_le = $5, verifie_le = now(), maj_le = now()
-        where stripe_subscription_id = $1 and fini_le is null
-        returning ${COLONNES}`,
+      `with avant as (select premier, solo, pro, fin_prevue_le from abonnements_agence where stripe_subscription_id = $1),
+            a as (
+              update abonnements_agence set premier = $2, solo = $3, pro = $4, fin_prevue_le = $5, verifie_le = now(), maj_le = now()
+               where stripe_subscription_id = $1 and fini_le is null
+               returning ${COLONNES}),
+            trace as (${tracer('agence.abonnement_change',
+              `jsonb_build_object('premier', a.premier, 'solo', a.solo, 'pro', a.pro, 'centimes', ${CENTIMES_SQL('a')}, 'centimesAvant', ${CENTIMES_SQL('v')})`,
+              'a, avant v where (a.premier, a.solo, a.pro) is distinct from (v.premier, v.solo, v.pro)')}),
+            fin as (${tracer('agence.resiliation_prevue', `jsonb_build_object('le', a.fin_prevue_le)`,
+              'a, avant v where a.fin_prevue_le is not null and v.fin_prevue_le is null')}),
+            reprise as (${tracer('agence.resiliation_retiree', `'{}'::jsonb`, 'a, avant v where a.fin_prevue_le is null and v.fin_prevue_le is not null')})
+       select * from a`,
       [abonnementId, lu.premier, lu.solo, lu.pro, lu.finPrevueLe],
     );
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
@@ -112,11 +149,14 @@ export class PgAbonnementsAgenceStore {
    */
   async finir(abonnementId: string, raison: RaisonFinAgence, finiLe: Date): Promise<AbonnementAgence | null> {
     const res = await this.pool.query<Ligne>(
-      `update abonnements_agence
-          set statut = 'resilie', fini_le = $3, fin_raison = case when en_retard_le is null then $2 else 'impaye' end,
-              en_retard_le = case when $2 = 'impaye' then coalesce(en_retard_le, $3) else en_retard_le end, maj_le = now()
-        where stripe_subscription_id = $1 and fini_le is null
-        returning ${COLONNES}`,
+      `with a as (
+         update abonnements_agence
+            set statut = 'resilie', fini_le = $3, fin_raison = case when en_retard_le is null then $2 else 'impaye' end,
+                en_retard_le = case when $2 = 'impaye' then coalesce(en_retard_le, $3) else en_retard_le end, maj_le = now()
+          where stripe_subscription_id = $1 and fini_le is null
+          returning ${COLONNES}),
+       trace as (${tracer('agence.abonnement_fini', `jsonb_build_object('raison', fin_raison)`, 'a')})
+       select * from a`,
       [abonnementId, raison, finiLe],
     );
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
@@ -128,6 +168,26 @@ export class PgAbonnementsAgenceStore {
       `select ${COLONNES} from abonnements_agence where tenant_id = $1 order by fini_le is null desc, cree_le desc limit 1`, [tenantId],
     );
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
+  }
+
+  /** Une facture d'abonnement payée, au journal de l'agence, une seule fois : Stripe redit parfois le même événement. TTC, en centimes. */
+  async facturePayee(tenantId: string, facture: { id: string; centimes: number }): Promise<void> {
+    await this.pool.query(
+      `insert into audit_log (tenant_id, action, target_kind, target_id, detail, canal)
+       select t.id, 'agence.facture_payee', 'facture', $2::text, jsonb_build_object('centimes', $3::int), 'systeme' from tenants t
+        where t.id = $1 and not exists (
+          select 1 from audit_log j where j.tenant_id = t.id and j.target_kind = 'facture' and j.target_id = $2::text and j.action = 'agence.facture_payee')`,
+      [tenantId, facture.id, facture.centimes],
+    );
+  }
+
+  /** Les clients que cette agence paie en ce moment, le premier d'abord. */
+  async clientsFactures(tenantId: string): Promise<ClientFacture[]> {
+    const { rows } = await this.pool.query<{ id: string; nom: string; formule: 'solo' | 'pro'; rang: string; depuis: Date }>(
+      `select c.id, c.nom, c.formule, c.rang, c.depuis from agences g cross join lateral (${CLIENTS_FACTURES_SQL}) c where g.tenant_id = $1 order by c.rang`,
+      [tenantId],
+    );
+    return rows.map((r) => ({ id: r.id, nom: r.nom, formule: r.formule, premier: Number(r.rang) === 1, depuis: r.depuis }));
   }
 
   /** Ouvre l'agence de cet espace, à son nom, en libre-service. L'espace du client d'une agence n'en devient pas une. */
@@ -149,17 +209,19 @@ export class PgAbonnementsAgenceStore {
    * touchée, ni celle que nous avons suspendue.
    */
   async aligner(tenantId: string | null): Promise<{ suspendues: AgenceAlignee[]; reprises: AgenceAlignee[] }> {
-    const lire = async (sql: string): Promise<AgenceAlignee[]> => {
+    const lire = async (action: AuditAction, sql: string): Promise<AgenceAlignee[]> => {
       const res = await this.pool.query<{ tenant_id: string; nom: string; abonnement: string }>(
-        `${sql} and ($1::uuid is null or g.tenant_id = $1::uuid) returning g.tenant_id, g.nom, ${DERNIER_SQL} as abonnement`, [tenantId],
+        `with a as (${sql} and ($1::uuid is null or g.tenant_id = $1::uuid) returning g.tenant_id, g.nom, ${DERNIER_SQL} as abonnement),
+              trace as (${tracer(action, `'{}'::jsonb`, 'a')})
+         select * from a`, [tenantId],
       );
       return res.rows.map((r) => ({ tenantId: r.tenant_id, nom: r.nom, abonnementId: r.abonnement }));
     };
-    const suspendues = await lire(
+    const suspendues = await lire('agence.suspendue',
       `update agences g set suspendue_le = now(), suspendue_par = 'paiement'
         where g.suspendue_le is null and exists (select 1 from abonnements_agence a where a.tenant_id = g.tenant_id) and not ${A_JOUR_SQL}`,
     );
-    const reprises = await lire(
+    const reprises = await lire('agence.rouverte',
       `update agences g set suspendue_le = null, suspendue_par = null
         where g.suspendue_le is not null and g.suspendue_par = 'paiement' and ${A_JOUR_SQL}`,
     );
@@ -169,8 +231,7 @@ export class PgAbonnementsAgenceStore {
   /**
    * Les abonnements à porter chez Stripe : les clients en Solo et en Pro dont le numéro est relié, quand ils diffèrent de ce que
    * Stripe a confirmé, et chaque abonnement une fois par jour. Ni en retard, ni d'une agence suspendue : rien ne s'ajoute à une
-   * facture qui ne se paie pas. Le premier, au prix normal, est celui qui paie depuis le plus longtemps (son numéro relié ET sa
-   * formule choisie) : un client ajouté ou qui change de formule passe donc toujours après les autres, au tarif agence.
+   * facture qui ne se paie pas.
    */
   async aFacturer(): Promise<AFacturer[]> {
     const res = await this.pool.query<{ id: string; tenant_id: string; livemode: boolean } & Quantites>(
@@ -181,10 +242,7 @@ export class PgAbonnementsAgenceStore {
           select max(c.formule) filter (where c.rang = 1) as premier,
                  count(*) filter (where c.rang > 1 and c.formule = 'solo')::int as solo,
                  count(*) filter (where c.rang > 1 and c.formule = 'pro')::int as pro
-            from (select t.formule_agence as formule, row_number() over (order by greatest(min(p.created_at), t.formule_agence_le), t.id) as rang
-                    from tenants t join phone_numbers p on p.tenant_id = t.id and p.delie_le is null
-                   where t.agence_id = g.id and t.formule_agence in ('solo', 'pro')
-                   group by t.id) c) v
+            from (${CLIENTS_FACTURES_SQL}) c) v
         where a.fini_le is null and a.statut = 'actif' and g.suspendue_le is null
           and (a.premier is distinct from v.premier or a.solo <> v.solo or a.pro <> v.pro or a.verifie_le is null or a.verifie_le < now() - interval '1 day')
         order by a.verifie_le nulls first

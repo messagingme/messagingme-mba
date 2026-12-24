@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { changerFinAbonnement, LECTURE_AVANT_ENVOI, lireAbonnementStripe, listerFacturesStripe, StripeError, terminerEssaiStripe } from './client';
 import type { DepsPaiement } from './paiement';
+import { PRODUIT_AGENCE } from './agence';
 import { PRODUIT_OPTION_WA } from './option-credit-whatsapp';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
@@ -249,7 +250,7 @@ export const FACTURES_MONTREES = 24;
  * métadonnées, un achat ponctuel (recharge du crédit IA ou de la ligne de crédit) sur le prix de sa ligne. `autre` : rien de
  * reconnu, l'écran garde le libellé de Stripe.
  */
-export type ObjetFacture = 'pro' | 'numero' | 'option_ligne_credit' | 'recharge_ligne_credit' | 'recharge_credit_ia' | 'autre';
+export type ObjetFacture = 'pro' | 'numero' | 'option_ligne_credit' | 'recharge_ligne_credit' | 'recharge_credit_ia' | 'agence' | 'autre';
 export type StatutFacture = 'payee' | 'a_regler' | 'impayee' | 'annulee';
 
 export interface FactureEspace {
@@ -261,6 +262,8 @@ export interface FactureEspace {
   libelle: string | null;
   /** TTC, en centimes (négatif pour un avoir). */
   totalCentimes: number;
+  /** Hors taxe, `null` quand Stripe ne le dit pas. */
+  totalHtCentimes: number | null;
   devise: string;
   statut: StatutFacture;
   urlPage: string | null;
@@ -271,6 +274,7 @@ const STATUTS: Readonly<Record<string, StatutFacture>> = { paid: 'payee', open: 
 
 function objetDe(prix: DepsGestionPro['prixAchats'], produit: string | null, prixLigne: string | null): ObjetFacture {
   if (produit === 'pro' || produit === 'numero') return produit;
+  if (produit === PRODUIT_AGENCE) return 'agence';
   if (produit === PRODUIT_OPTION_WA) return 'option_ligne_credit';
   if (prixLigne !== null && prix.ligneCredit.includes(prixLigne)) return 'recharge_ligne_credit';
   if (prixLigne !== null && prix.creditIa.includes(prixLigne)) return 'recharge_credit_ia';
@@ -298,7 +302,7 @@ export async function facturesDeLEspace(
       const objet = objetDe(d.prixAchats, f.produit, f.prix);
       return [{
         id: f.id, numero: f.numero, le: f.creeLe.toISOString(), objet, libelle: f.libelle, totalCentimes: f.totalCentimes,
-        devise: f.devise, statut, urlPage: f.urlPage, urlPdf: f.urlPdf,
+        totalHtCentimes: f.totalHtCentimes, devise: f.devise, statut, urlPage: f.urlPage, urlPdf: f.urlPdf,
       }];
     });
     return { ok: true, valeur: { factures, plusSurStripe: r.plus } };

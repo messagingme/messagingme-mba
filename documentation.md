@@ -7712,6 +7712,11 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   de la table sont ce que Stripe a confirmé. Le premier est celui dont le numéro est relié ET la formule choisie depuis le plus
   longtemps (`aFacturer`) : un client ajouté ou qui change de formule passe après les autres, et l'écran « Clients » calcule son prix
   sur cette règle (`prixDuClient`).
+- 🔴 **L'historique du compte d'une agence ne se recopie nulle part** (`historiqueDeLAgence`, `src/agences/historique.pg.ts`) : il se relit au
+  journal de son espace, à celui de ses clients pour leur numéro, et dans les mouvements de Crédit IA. Ce que Stripe décide s'écrit au
+  journal dans la requête qui le range (`tracer`, `src/agences/abonnement.pg.ts`), et seulement quand quelque chose change : un événement
+  rejoué ne laisse pas de seconde ligne. Une action de plus s'ajoute à `web/lib/partage/historique-agence.ts`, et sa phrase à
+  `web/lib/historique-agence.ts`.
 - 🔴 **La marque d'une agence** (`agences_marques`, 0377) se publie par l'agence elle-même dans « Ma marque », sans relecture : sa saisie
   (`proposee`), puis la version en ligne (`validee`) une fois l'adresse ouverte. Seule la version en ligne d'une agence à jour sort
   vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms

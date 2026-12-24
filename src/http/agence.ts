@@ -1,10 +1,13 @@
 import type { FastifyInstance } from 'fastify';
+import type { PageHistoriqueAgence } from '../../web/lib/partage/historique-agence';
 import { DELAI_IMPAYE_AGENCE_JOURS, PRIX_AGENCE_HT_CENTIMES, totalMensuelCentimes } from '../agences/prix';
-import type { AbonnementAgence } from '../agences/abonnement.pg';
+import type { AbonnementAgence, ClientFacture } from '../agences/abonnement.pg';
+import type { PeriodeHistoriqueAgence } from '../agences/historique.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import { corpsDuRefus, type Issue, type Refus } from '../lib/issue';
 import { AGENCE_INDISPONIBLE, ESPACE_MARCHAND } from '../stripe/agence';
+import { lirePeriodeDuJournal, type PeriodeDuJournal } from './contacts';
 import { espaceVerifie } from './scope';
 
 /**
@@ -22,6 +25,10 @@ export interface AgenceRouteDeps {
   /** Prévenir l'équipe (Telegram) : une agence vient de s'ouvrir. */
   prevenir(texte: string): void;
   abonnement(tenantId: string): Promise<AbonnementAgence | null>;
+  /** Les clients que l'agence paie en ce moment, le premier d'abord. */
+  clientsFactures(tenantId: string): Promise<ClientFacture[]>;
+  /** `historiqueDeLAgence` : vide pour un espace qui n'est pas une agence. */
+  historique(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<PageHistoriqueAgence>;
   /** `refusDevenirAgence` (`src/stripe/agence.ts`). */
   refus(tenantId: string): Promise<Refus | null>;
   payer(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
@@ -40,8 +47,8 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
 
   app.get('/tenants/:tenantId/agence', { preHandler: garde }, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const [enVente, agence, a, non] = await Promise.all([
-      deps.enVente(req.auth?.userId ?? ''), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant),
+    const [enVente, agence, a, non, clients] = await Promise.all([
+      deps.enVente(req.auth?.userId ?? ''), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant), deps.clientsFactures(tenant),
     ]);
     if (agence !== null) deps.invaliderOffre(tenant);
     return reply.code(200).send({
@@ -54,8 +61,19 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
         // Le jour de la suspension, tant que l'impayé court.
         coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,
       },
+      clients: clients.map((c) => ({
+        id: c.id, nom: c.nom, formule: c.formule, premier: c.premier, depuis: c.depuis.toISOString(),
+        centimes: c.premier ? PRIX_AGENCE_HT_CENTIMES.premier[c.formule] : PRIX_AGENCE_HT_CENTIMES[c.formule],
+      })),
       refus: non && corpsDuRefus(non),
     });
+  });
+
+  /** Tout ce qui s'est passé sur son compte, page par page : l'écran les enchaîne pour montrer et exporter la période. */
+  app.get('/tenants/:tenantId/agence/historique', { preHandler: garde }, async (req, reply) => {
+    const lu = lirePeriodeDuJournal(req.query as PeriodeDuJournal);
+    if (!lu.ok) return reply.code(400).send({ error: lu.erreur });
+    return reply.code(200).send(await deps.historique(espaceVerifie(req), lu.valeur));
   });
 
   app.post('/tenants/:tenantId/agence/ouvrir', lourd, async (req, reply) => {

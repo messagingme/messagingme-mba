@@ -308,6 +308,7 @@ describe('le webhook', () => {
       noter: async () => { journal.push('noter'); return o.connu ? ligne() : null; },
       finir: async (_id, raison) => { journal.push(`finir ${raison}`); return o.connu ? ligne({ statut: 'resilie' }) : null; },
       ouvrir: async (t) => { journal.push(`ouvrir ${t}`); return o.ouverture ?? 'ouverte'; },
+      facturePayee: async (t, f) => { journal.push(`facture ${t} ${f.id} ${f.centimes}`); },
       aligner: async (t) => { journal.push(`aligner ${t}`); return { suspendues: o.suspend ? [{ tenantId: T1, nom: 'Paul', abonnementId: 'sub_a' }] : [], reprises: [] }; },
       chezStripe: async () => relu,
       resilier: async () => { journal.push('resilier'); return true; },
@@ -370,6 +371,17 @@ describe('le webhook', () => {
     const { envoyer, journal } = monter({ connu: true, ouverture: 'existante' });
     await envoyer('invoice.paid', FACTURE);
     expect(journal).toEqual(['statut actif', `ouvrir ${T1}`, `aligner ${T1}`, 'invalider']);
+  });
+
+  it('🔴 une facture payée va à l’historique de l’agence, la première comprise ; à 0 €, rien', async () => {
+    for (const connu of [true, false]) {
+      const { envoyer, journal } = monter({ connu });
+      await envoyer('invoice.paid', { ...FACTURE, amount_paid: 7_800 });
+      expect(journal.at(-1), String(connu)).toBe(`facture ${T1} in_1 7800`);
+    }
+    const vide = monter({ connu: true });
+    await vide.envoyer('invoice.paid', { ...FACTURE, amount_paid: 0 });
+    expect(vide.journal.filter((l) => l.startsWith('facture'))).toEqual([]);
   });
 
   it('🔴 une simple modification n’ouvre jamais une agence : seul un paiement l’enregistre', async () => {

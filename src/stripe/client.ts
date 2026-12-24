@@ -474,6 +474,7 @@ const factureListeeSchema = z.object({
   created: z.number().int(),
   status: z.string().nullable().optional(),
   total: z.number().int(),
+  total_excluding_tax: z.number().int().nullable().optional(),
   currency: z.string(),
   hosted_invoice_url: z.string().nullable().optional(),
   invoice_pdf: z.string().nullable().optional(),
@@ -498,6 +499,8 @@ export interface FactureStripe {
   /** `draft`, `open`, `paid`, `uncollectible`, `void`, ou une valeur future. */
   statut: string | null;
   totalCentimes: number;
+  /** Le même total hors taxe, `null` quand Stripe ne le dit pas. */
+  totalHtCentimes: number | null;
   devise: string;
   urlPage: string | null;
   urlPdf: string | null;
@@ -535,7 +538,7 @@ export async function listerFacturesStripe(transport: TransportStripe, o: { cle:
     const f = lu.data;
     factures.push({
       id: f.id, numero: f.number ?? null, creeLe: new Date(f.created * 1000), statut: f.status ?? null,
-      totalCentimes: f.total, devise: f.currency, urlPage: https(f.hosted_invoice_url), urlPdf: https(f.invoice_pdf),
+      totalCentimes: f.total, totalHtCentimes: f.total_excluding_tax ?? null, devise: f.currency, urlPage: https(f.hosted_invoice_url), urlPdf: https(f.invoice_pdf),
       produit: f.parent?.subscription_details?.metadata?.produit ?? null,
       libelle: f.lines?.data[0]?.description ?? null,
       prix: prixDeLigne(f.lines?.data[0]?.pricing?.price_details?.price),

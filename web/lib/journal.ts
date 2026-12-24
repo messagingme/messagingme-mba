@@ -48,7 +48,7 @@ export function lignesJournalCsv(entries: readonly AuditEntry[], l: LibellesJour
 }
 
 /** Une page du journal telle que l'API la rend : `suite` est absente sur une API d'avant le lot J3. */
-export interface PageJournal { entries: AuditEntry[]; suite?: { at: string; id: string } | null }
+export interface PageJournal<L = AuditEntry> { entries: L[]; suite?: { at: string; id: string } | null }
 
 /**
  * Les bornes d'une période choisie au calendrier (`AAAA-MM-JJ`, l'heure locale de l'écran) : `depuis` le début du premier
@@ -76,10 +76,10 @@ export function bornesDePeriode(du: string, au: string): { depuis?: string; jusq
  * présenté comme complet. 🔴 Une API qui ne rend pas `suite` (d'avant le lot J3) ignore aussi la période : un export
  * de période y rendrait les dernières lignes sous le nom de la période demandée, donc il est refusé (`ancienne`).
  */
-export async function lireToutLeJournal(
-  lire: (avant?: { at: string; id: string }) => Promise<PageJournal>,
+export async function lireToutLeJournal<L>(
+  lire: (avant?: { at: string; id: string }) => Promise<PageJournal<L>>,
   o: { periode: boolean; plafondPages: number },
-): Promise<{ entries: AuditEntry[]; tronque: boolean } | { ancienne: true }> {
+): Promise<{ entries: L[]; tronque: boolean } | { ancienne: true }> {
   const premiere = await lire();
   if (premiere.suite === undefined) return o.periode ? { ancienne: true } : { entries: premiere.entries, tronque: false };
   const entries = [...premiere.entries];

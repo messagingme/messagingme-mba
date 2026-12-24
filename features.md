@@ -3195,7 +3195,15 @@ espace d'agence est gratuit.
 - **Un client** : « Gérer » réunit sa formule, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais.
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
-- **La facturation** : la carte, ce que coûtent ses clients et le Crédit IA qui paie leur IA.
+- **La facturation**, sur une seule page :
+  - **Ce mois-ci** : une ligne par client payé, avec sa formule, le jour depuis lequel il est facturé et son prix ; à part, la place déjà
+    payée que plus personne n'occupe ; puis le total.
+  - **Ses factures**, chacune avec son PDF et son montant hors taxe et TTC.
+  - **L'historique du compte** : clients ajoutés, formules changées, numéros connectés ou retirés, abonnement, paiements, refus,
+    résiliation, Crédit IA. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
+    arrière.
+  - Le mois et l'historique s'exportent en CSV et en PDF, la liste des factures en CSV.
+  - La carte, et le Crédit IA qui paie l'IA de ses clients.
 - **Les cinq étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, poser sa carte, connecter le numéro
   de ce client, ajouter du Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase

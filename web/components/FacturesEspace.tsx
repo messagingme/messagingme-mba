@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Bouton } from '@/components/Bouton';
 import { Squelette } from '@/components/Squelette';
 import { useT, useLocale } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { erreurDeChargement } from '@/lib/http';
+import { portailAgence } from '@/lib/api/agence';
+import { downloadCsv, toCsv } from '@/lib/csv';
 import { lireFactures, portailPro, type FactureEspace, type StatutFacture } from '@/lib/api/offre';
 
 /**
@@ -16,7 +19,7 @@ import { lireFactures, portailPro, type FactureEspace, type StatutFacture } from
  * lecture qui échoue chez Stripe se dit, la page reste.
  * 🔴 Chaque lien s'ouvre dans un nouvel onglet, sans `opener` : la page de Stripe n'a pas à pouvoir piloter la console.
  */
-export function FacturesEspace({ tenantId }: { tenantId: string }) {
+export function FacturesEspace({ tenantId, agence = false }: { tenantId: string; agence?: boolean }) {
   const t = useT();
   const { locale } = useLocale();
   const [etat, setEtat] = useState<{ factures: FactureEspace[]; plusSurStripe: boolean } | null | undefined>(undefined);
@@ -38,7 +41,7 @@ export function FacturesEspace({ tenantId }: { tenantId: string }) {
   async function ouvrirPortail(): Promise<void> {
     setPortail(true);
     try {
-      window.location.assign((await portailPro(tenantId)).url);
+      window.location.assign((await (agence ? portailAgence : portailPro)(tenantId)).url);
     } catch (err) {
       setPortail(false);
       setErreur(erreurDeChargement(err, t));
@@ -63,6 +66,7 @@ export function FacturesEspace({ tenantId }: { tenantId: string }) {
     option_ligne_credit: t('Option ligne de crédit', 'Credit line option'),
     recharge_ligne_credit: t('Recharge de la ligne de crédit', 'Credit line top-up'),
     recharge_credit_ia: t('Recharge du crédit IA', 'AI credit top-up'),
+    agence: t('Vos clients', 'Your clients'),
   };
   const objet = (f: FactureEspace): string => (f.objet === 'autre' ? (f.libelle ?? t('Facture', 'Invoice')) : OBJETS[f.objet]);
   const STATUTS: Record<StatutFacture, { libelle: string; classes: string }> = {
@@ -71,13 +75,27 @@ export function FacturesEspace({ tenantId }: { tenantId: string }) {
     impayee: { libelle: t('Impayée', 'Unpaid'), classes: 'bg-danger-50 text-danger-700' },
     annulee: { libelle: t('Annulée', 'Void'), classes: 'bg-ink-100 text-ink-700' },
   };
+  function exporter(factures: FactureEspace[]): void {
+    const entetes = [t('Date', 'Date'), t('Numéro', 'Number'), t('Objet', 'For'), t('Total HT', 'Total excl. VAT'), t('Total TTC', 'Total incl. VAT'), t('Devise', 'Currency'), t('État', 'Status'), 'PDF'];
+    const somme = (centimes: number | null): string => (centimes === null ? '' : (centimes / 100).toFixed(2));
+    downloadCsv(`${t('factures', 'invoices')}.csv`, toCsv(entetes, factures.map((f) => [
+      f.le.slice(0, 10), f.numero ?? '', objet(f), somme(f.totalHtCentimes), somme(f.totalCentimes), f.devise.toUpperCase(), STATUTS[f.statut].libelle, f.urlPdf ?? '',
+    ])));
+  }
   const lien = 'text-xs font-medium text-brand-600 hover:underline';
 
   return (
     <section className="rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-factures">
-      <h2 className="text-sm font-semibold text-ink-900">{t('Vos factures', 'Your invoices')}</h2>
+      <div className="flex items-start justify-between gap-3">
+        <h2 className={`font-semibold text-ink-900 ${agence ? 'text-base' : 'text-sm'}`}>{t('Vos factures', 'Your invoices')}</h2>
+        {etat && etat.factures.length > 0 && (
+          <Bouton variante="secondaire" taille="petite" onClick={() => exporter(etat.factures)} data-testid="offre-factures-csv">CSV</Bouton>
+        )}
+      </div>
       <p className="mt-1 text-xs text-ink-500">
-        {t('Abonnement, numéro, ligne de crédit et crédit IA, montants TTC. Chaque facture s’ouvre sur la page de Stripe, avec son PDF.',
+        {agence ? t('Vos clients et votre Crédit IA, montants TTC. Chaque facture s’ouvre sur la page de Stripe, avec son PDF.',
+          'Your clients and your AI credit, amounts incl. VAT. Each invoice opens on Stripe’s page, with its PDF.')
+          : t('Abonnement, numéro, ligne de crédit et crédit IA, montants TTC. Chaque facture s’ouvre sur la page de Stripe, avec son PDF.',
           'Subscription, number, credit line and AI credit, amounts incl. VAT. Each invoice opens on Stripe’s page, with its PDF.')}
       </p>
       {etat === undefined && <Squelette forme="carte" className="mt-3" />}

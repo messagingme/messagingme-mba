@@ -8,8 +8,25 @@ const SESSION = { token: 'jeton-agence', email: 'paul@e2e.test', role: 'admin', 
 const PRIX = { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } };
 const NEUVE = { enVente: true, prix: PRIX, agence: null, abonnement: null, refus: null };
 const ABONNEMENT = { statut: 'actif', premier: 'solo', solo: 2, pro: 1, totalCentimes: 6_500, periodeFin: '2027-01-24T10:00:00.000Z', finPrevueLe: null, coupureLe: null };
+const PAYES = [
+  { id: 't-marie', nom: 'Boutique Marie', formule: 'solo', premier: true, depuis: '2026-12-02T10:00:00.000Z', centimes: 1_500 },
+  { id: 't-zoe', nom: 'Café Zoé', formule: 'pro', premier: false, depuis: '2026-12-10T10:00:00.000Z', centimes: 3_000 },
+  { id: 't-lea', nom: 'Léa Mode', formule: 'solo', premier: false, depuis: '2026-12-11T10:00:00.000Z', centimes: 1_000 },
+];
+const FACTURE = {
+  id: 'in_1', numero: 'MM-0007', le: '2026-12-02T10:00:00.000Z', objet: 'agence', libelle: null, totalCentimes: 1_800, totalHtCentimes: 1_500, devise: 'eur',
+  statut: 'payee', urlPage: 'https://invoice.stripe.com/i/1', urlPdf: 'https://pay.stripe.com/invoice/1/pdf',
+};
+const ligne = (id: string, at: string, action: string, o: object = {}) => ({ id, at, action, client: null, detail: {}, microEur: null, par: null, ...o });
+const MARIE_ICI = { id: 't-marie', nom: 'Boutique Marie' };
+const HISTORIQUE = [
+  ligne('h4', '2026-12-10T10:00:00.000Z', 'agence.client_cree', { client: { id: 't-zoe', nom: 'Café Zoé' }, detail: { formule: 'pro' }, par: 'paul@e2e.test' }),
+  ligne('h3', '2026-12-05T10:00:00.000Z', 'credit.achat', { microEur: 20_000_000 }),
+  ligne('h2', '2026-12-02T10:01:00.000Z', 'agence.facture_payee', { detail: { centimes: 1_800 } }),
+  ligne('h1', '2026-12-02T10:00:00.000Z', 'agence.formule_changee', { client: MARIE_ICI, detail: { formuleAvant: 'base', formule: 'solo' }, par: 'paul@e2e.test' }),
+];
 const SANS_CARTE = { ...NEUVE, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: true } };
-const OUVERTE = { ...NEUVE, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, abonnement: ABONNEMENT };
+const OUVERTE = { ...NEUVE, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, abonnement: ABONNEMENT, clients: PAYES };
 const limites = { utilisateurs: 3, admins: 1, contacts: 5000, envoisModelesMois: null, automations: null, suppressionsJour: 10, adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 90, commissionPct: 50, badge: false, numeroInclus: false };
 const GRILLE = { free: { fonctions: [], limites }, solo: { fonctions: ['console'], limites }, pro: { fonctions: ['console'], limites }, entreprise: { fonctions: ['console'], limites } };
 const MARIE = {
@@ -20,6 +37,7 @@ const MARIE = {
 async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; marque?: unknown; solde?: number; role?: 'agence'; carteRequise?: boolean } = {}) {
   let role = o.role;
   const ecritures: string[] = [];
+  const lectures: string[] = [];
   const vues = [...(o.vues ?? [NEUVE])];
   await page.addInitScript((s) => { window.localStorage.setItem('mba.session', JSON.stringify(s)); }, SESSION);
   await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Stripe</h1>' }));
@@ -30,6 +48,8 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
     if (req.method() !== 'GET') ecritures.push(`${req.method()} ${chemin}`);
     if (chemin.endsWith('/agence/paiement') || chemin.endsWith('/agence/portail')) return json({ url: 'https://checkout.stripe.com/c/1' });
     if (chemin.endsWith('/agence/ouvrir')) { role = 'agence'; return json({ ouverte: true }); }
+    if (chemin.endsWith('/agence/historique')) { lectures.push(new URL(req.url()).search); return json({ entries: HISTORIQUE, suite: null }); }
+    if (chemin.endsWith('/offre/factures')) return json({ factures: [FACTURE], plusSurStripe: false });
     // Chaque lecture avance d'une vue ; la dernière reste.
     if (chemin.endsWith('/agence')) return json(vues.length > 1 ? vues.shift() : vues[0]);
     if (chemin.endsWith('/clients')) return json({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: false, carteRequise: o.carteRequise ?? false }, clients: o.clients ?? [] });
@@ -42,7 +62,7 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
     if (chemin.endsWith('/me')) return json({ email: SESSION.email, name: 'Paul', role: 'admin' });
     return json({});
   });
-  return { ecritures };
+  return { ecritures, lectures };
 }
 
 test.describe('Ouvrir son agence', () => {
@@ -74,7 +94,7 @@ test.describe('Ouvrir son agence', () => {
     await expect(page.getByTestId('agence-attente')).toBeVisible();
     await expect(page.getByTestId('agence-payer')).toHaveCount(0);
     await expect(page.getByTestId('agence-ouverte')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('agence-abonnement')).toContainText('Votre premier client, en Solo');
+    await expect(page.getByTestId('agence-mois').getByRole('row').nth(1)).toHaveText(/Boutique Marie.*premier client.*Solo.*15\s€/);
     await expect(page.getByTestId('agence-total')).toContainText(/65\s€/);
     await expect(page.getByTestId('agence-clients')).toBeVisible();
   });
@@ -116,6 +136,50 @@ test.describe('Ouvrir son agence', () => {
     await page.goto('/agence');
     await expect(page.getByTestId('agence-bientot')).toBeVisible();
     await expect(page.getByTestId('agence-ouvrir')).toHaveCount(0);
+  });
+});
+
+test.describe('La facturation de l’agence', () => {
+  const telecharger = async (page: Page, bouton: string) => {
+    const [fichier] = await Promise.all([page.waitForEvent('download'), page.getByTestId(bouton).click()]);
+    const morceaux: Buffer[] = [];
+    for await (const m of await fichier.createReadStream()) morceaux.push(m as Buffer);
+    return Buffer.concat(morceaux).toString('utf8');
+  };
+
+  test('🔴 ce mois-ci : chaque client, son prix, la place déjà payée, et la règle du mois entamé', async ({ page }) => {
+    await monter(page, { vues: [{ ...OUVERTE, clients: PAYES.slice(0, 2) }], role: 'agence' });
+    await page.goto('/agence');
+    await expect(page.getByTestId('agence-mois').getByRole('row')).toHaveCount(4);
+    await expect(page.getByTestId('agence-place-libre')).toHaveText(/déjà payée.*20\s€/);
+    await expect(page.getByTestId('agence-total')).toHaveText(/65\s€/);
+    await expect(page.getByTestId('agence-regle')).toContainText('Tout mois entamé est dû');
+    const csv = await telecharger(page, 'mois-csv');
+    expect(csv).toContain('Café Zoé,Pro,2026-12-10,30.00');
+    expect(csv).toContain('20.00');
+  });
+
+  test('🔴 ses factures : hors taxe et TTC dans le CSV, chacune avec son PDF', async ({ page }) => {
+    await monter(page, { vues: [OUVERTE], role: 'agence' });
+    await page.goto('/agence');
+    await expect(page.getByTestId('offre-facture')).toHaveText(/Vos clients.*MM-0007.*18,00\s€.*Payée/);
+    expect(await telecharger(page, 'offre-factures-csv')).toContain('2026-12-02,MM-0007,Vos clients,15.00,18.00,EUR,Payée,https://pay.stripe.com/invoice/1/pdf');
+  });
+
+  test('🔴 l’historique : une phrase par ligne, par client et par période, et l’export dit ce qui est à l’écran', async ({ page }) => {
+    const { lectures } = await monter(page, { vues: [OUVERTE], role: 'agence' });
+    await page.goto('/agence');
+    const lignes = page.getByTestId('historique-lignes').getByRole('row');
+    await expect(lignes).toHaveCount(5);
+    await expect(lignes.nth(1)).toHaveText(/Client ajouté, en Pro.*Café Zoé.*paul@e2e\.test/);
+    await expect(lignes.nth(3)).toHaveText(/Facture d’abonnement payée.*18\s€/);
+    await page.getByTestId('historique-client').selectOption('t-marie');
+    await expect(lignes).toHaveCount(2);
+    const csv = await telecharger(page, 'historique-csv');
+    expect(csv).toContain('Formule : Free → Solo,Boutique Marie,,paul@e2e.test');
+    expect(csv).not.toContain('Café Zoé');
+    await page.getByTestId('historique-du').fill('2026-12-01');
+    await expect.poll(() => lectures.some((l) => l.includes('depuis=2026-'))).toBe(true);
   });
 });
 
