@@ -15,7 +15,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgenceInerte, mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -77,6 +77,7 @@ function app(
   const traces: Traces = { contexte: [], envois: [], listes: [], journal: [], poses: [], declarees: [], publiees: [] };
   const mcp: CablageMcp = {
     paroleDe: async () => null,
+    agence: mcpAgenceInerte,
     budgetMessages: budgetMessagesMuet,
     estDesabonne: jamaisDesabonne,
     inbox: {

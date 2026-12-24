@@ -9,10 +9,12 @@ import { PREFIXE_ACCES } from '../oauth/jetons';
 import { preciserRoute } from '../ops/latence-http';
 import { rattacherAuBudgetDeLEspace } from '../db/budget-requete';
 import type { Parole } from '../agences/parole';
+import { traiterPourUneAgence } from '../mcp/agence';
 import { reponseDuMarchand } from '../mcp/marchand';
+import { NOMS_OUTILS_AGENCE, type DepsAgenceMcp } from '../mcp/outils-agence';
 
 /** Les noms du catalogue, figé dans le code : seuls eux deviennent un motif de mesure. */
-const NOMS_OUTILS: ReadonlySet<string> = new Set(OUTILS.map((o) => o.nom));
+const NOMS_OUTILS: ReadonlySet<string> = new Set([...OUTILS.map((o) => o.nom), ...NOMS_OUTILS_AGENCE]);
 
 /** L'outil qu'appelle un message `tools/call`, s'il est du catalogue ; `null` pour tout autre message ou nom. */
 export function outilAppele(message: object): string | null {
@@ -38,7 +40,7 @@ export function outilAppele(message: object): string | null {
  */
 export function registerMcp(
   app: FastifyInstance, deps: DepsMcp, prehandlers: PreHandler[], usage: ApiUsageGuard, adresses: AdressesOauth | null,
-  paroleDe: (tenantId: string) => Promise<Parole | null>,
+  paroleDe: (tenantId: string) => Promise<Parole | null>, agence: DepsAgenceMcp,
 ): void {
   /**
    * Un crochet de route, et pas la garde : la garde sert aussi `/v1` et le relais. Il voit aussi le 401 rendu par
@@ -57,7 +59,8 @@ export function registerMcp(
   const opts = { preHandler: prehandlers, onSend: annoncerConnexion };
 
   app.post('/mcp', opts, async (req, reply) => {
-    // 🔴 L'espace vient de la clé ou du jeton résolu, jamais d'un paramètre : impossible de désigner l'espace d'un autre.
+    // 🔴 L'espace vient de la clé ou du jeton résolu, jamais d'un paramètre : impossible de désigner l'espace d'un autre. Seule exception,
+    // la personne d'une agence chez un de SES clients, que la base vérifie à chaque appel (`src/mcp/agence.ts`).
     const tenantId = req.auth?.tenantId;
     if (!tenantId) return reply.code(401).send({ error: 'clé d’API requise' });
     // 🔴 Les appels MCP d'un espace partagent un seul budget de connexions (`src/db/budget-requete.ts`, incident 18) :
@@ -92,7 +95,9 @@ export function registerMcp(
     if (outil !== null) preciserRoute(req, `/mcp tools/call:${outil}`);
 
     const parole = await paroleDe(tenantId);
-    const brute = await traiterMessage(deps, ctx, corps);
+    const { personne } = ctx;
+    const dUneAgence = personne !== null && (await deps.offres.offreDe(tenantId)).agence?.role === 'agence';
+    const brute = dUneAgence ? await traiterPourUneAgence(deps, agence, { ...ctx, personne }, corps) : await traiterMessage(deps, ctx, corps);
     const reponse = parole === null ? brute : reponseDuMarchand(corps, brute, parole);
     // Notification : rien à répondre. 202 avec un corps vide, pas un 200 avec `null`, qu'un client lirait
     // comme une réponse malformée.

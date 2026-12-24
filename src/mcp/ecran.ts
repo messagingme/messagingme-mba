@@ -117,3 +117,22 @@ export function lire(resultat: unknown, ...chemin: readonly string[]): unknown {
 
 /** L'adresse complète d'un écran de la console. */
 export const adresseEcran = (chemin: string): string => `${config.APP_URL.replace(/\/+$/, '')}${chemin}`;
+
+/** Le même écran, dans CET espace : la page y entre d'abord (`web/app/ouvrir`). `agence` : l'espace de l'agence, où l'écran sait revenir. */
+export const lienDansLEspace = (agence: string, espace: string, chemin: string): string =>
+  adresseEcran(`/ouvrir?${new URLSearchParams({ e: espace, de: agence, vers: chemin }).toString()}`);
+
+/** Les pages qui demandent une session. Toute autre adresse à nous porte son propre jeton, et part telle quelle. */
+const PAGES_DE_SESSION: ReadonlySet<string> = new Set([...Object.values(LISTES), '/mise-en-ligne', '/clients', '/agence', '/support', '/dashboard'].map((c) => c.split(/[/?]/)[1]!));
+
+/** Un texte d'outil dont chaque lien d'écran s'ouvre dans CET espace. */
+export function liensDansLEspace(texte: string, agence: string, espace: string): string {
+  const base = adresseEcran('/');
+  if (!texte.includes(base)) return texte;
+  const motif = new RegExp(`${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^\\s"'\\\\<>()]*`, 'g');
+  return texte.replace(motif, (adresse) => {
+    const fin = /[.,;:!?»]*$/.exec(adresse)![0];
+    const chemin = adresse.slice(base.length - 1, adresse.length - fin.length);
+    return PAGES_DE_SESSION.has(chemin.split(/[/?#]/)[1]!) ? lienDansLEspace(agence, espace, chemin) + fin : adresse;
+  });
+}

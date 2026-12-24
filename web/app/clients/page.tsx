@@ -80,6 +80,15 @@ function retourDeRecharge(): { client: string; issue: 'recu' | 'abandon' } | nul
   return client !== null && (issue === 'recu' || issue === 'abandon') ? { client, issue } : null;
 }
 
+/** Le changement de formule que Claude a préparé (`set_client_plan`, `src/mcp/outils-agence.ts`) : la page l'ouvre, la personne confirme. */
+function formulePreparee(): { client: string; formule: FormuleAgence } | null {
+  if (typeof window === 'undefined') return null;
+  const p = new URLSearchParams(window.location.search);
+  const formule = FORMULES_AGENCE.find((f) => f === p.get('formule'));
+  const client = p.get('client');
+  return client !== null && formule !== undefined ? { client, formule } : null;
+}
+
 /** Ce que la page lit. Seule la liste est exigée : une autre lecture ratée retire son chiffre, jamais la page. */
 interface Donnees extends ClientsAgence { marque: MarqueAgence | null; credit: CreditIaConsole | null; facture: VueAgence | null }
 
@@ -93,7 +102,8 @@ function Clients({ session }: { session: Session }) {
   const [reservee, setReservee] = useState(false);
   const [creer, setCreer] = useState(false);
   const [recharge] = useState(retourDeRecharge);
-  const [fiche, setFiche] = useState<string | null>(recharge?.client ?? null);
+  const [fiche, setFiche] = useState<string | null>(() => (
+    typeof window === 'undefined' || formulePreparee() !== null ? null : new URLSearchParams(window.location.search).get('client')));
   const [invite, setInvite] = useState<ClientAgence | null>(null);
   const [regleIa, setRegleIa] = useState<ClientAgence | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
@@ -159,6 +169,16 @@ function Clients({ session }: { session: Session }) {
       setEnCours(null);
     }
   }
+
+  // Une fois la liste lue, et une seule : l'adresse perd sa demande, recharger la page ne la repose pas.
+  useEffect(() => {
+    const demande = donnees === null ? null : formulePreparee();
+    if (demande === null) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const c = clients.find((x) => x.id === demande.client);
+    if (c && c.formule !== demande.formule) void changerFormule(c, demande.formule);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- l'adresse vidée, seul le premier passage agit
+  }, [donnees]);
 
   const euros = (montant: number): string =>
     new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR', maximumFractionDigits: Number.isInteger(montant) ? 0 : 2 }).format(montant);

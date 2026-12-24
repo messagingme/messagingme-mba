@@ -6,6 +6,7 @@ import { pgSsl } from '../../src/db/ssl';
 import { PgAgencesStore } from '../../src/agences/store.pg';
 import { PgUserAuthStore } from '../../src/auth/store';
 import { signSession, verifySession } from '../../src/auth/token';
+import { PgMisesEnLigne } from '../../src/mise-en-ligne/store.pg';
 import { PgOffresStore } from '../../src/offres/offre.pg';
 import { PgEssaisStore } from '../../src/offres/essai.pg';
 import { PgSuppressionEspaceStore } from '../../src/ops/suppression-espace.pg';
@@ -73,6 +74,49 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     // Et l'écriture relit l'appartenance : elle ne tient pas qu'à la route.
     for (const id of [mb, d.tenantId, a.tenantId]) expect(await agences.changerFormule(a.id, id, 'pro')).toBe('inconnu');
     expect(await offreDe(mb)).toBe('solo');
+  });
+
+  it('🔴 par Claude, une personne de l’agence n’entre que chez SES clients, avec le compte qu’elle y a, tant qu’elle l’a', async () => {
+    const [a, b, d] = [await agence(), await agence(), await direct()];
+    const [ma, mb] = [await client(a.id, 'solo', 'Boutique de A'), await client(b.id)];
+    const chezLui = (await users.list(ma)).find((u) => u.email === a.email)!.id;
+    expect(await agences.entrer(a.tenantId, ma, a.userId)).toEqual({ id: ma, nom: 'Boutique de A', userId: chezLui });
+    expect((await agences.entrer(a.tenantId, ma.toUpperCase(), a.userId))?.id).toBe(ma);
+    for (const id of [mb, d.tenantId, a.tenantId, b.tenantId, randomUUID()]) expect(await agences.entrer(a.tenantId, id, a.userId), id).toBeNull();
+    // Une personne d'ailleurs, ou d'une autre agence, au nom de celle-ci ; un marchand au nom du sien.
+    for (const u of [b.userId, d.userId, chezLui, randomUUID()]) expect(await agences.entrer(a.tenantId, ma, u), u).toBeNull();
+    expect(await agences.entrer(ma, ma, chezLui)).toBeNull();
+    // Son compte chez le client coupé, l'espace suspendu, elle-même retirée de l'agence : elle n'entre plus.
+    const pose = async (sql: string, id: string): Promise<void> => { await pool.query(sql, [id]); };
+    await pose('update users set disabled_at = now() where id = $1', chezLui);
+    expect(await agences.entrer(a.tenantId, ma, a.userId)).toBeNull();
+    await pose('update users set disabled_at = null where id = $1', chezLui);
+    await pose(`update tenants set status = 'locked' where id = $1`, ma);
+    expect(await agences.entrer(a.tenantId, ma, a.userId)).toBeNull();
+    await pose(`update tenants set status = 'active' where id = $1`, ma);
+    await pose('update users set disabled_at = now() where id = $1', a.userId);
+    expect(await agences.entrer(a.tenantId, ma, a.userId)).toBeNull();
+  });
+
+  it('🔴 le oui que l’agence prépare chez son client s’exécute sous SON autorisation, et s’arrête quand elle est révoquée ; celle d’une autre agence ne vaut rien', async () => {
+    const [a, b] = [await agence(), await agence()];
+    const m = await client(a.id);
+    const chezLui = (await users.list(m)).find((u) => u.email === a.email)!.id;
+    const ouis = new PgMisesEnLigne(pool);
+    const autorisation = async (tenant: string, user: string): Promise<string> => (await pool.query<{ id: string }>(
+      `insert into oauth_autorisations (tenant_id, user_id, client_id, scopes, resource) values ($1, $2, 'https://claude.ai/itest', '{mcp:write}', 'https://api.test/mcp') returning id`, [tenant, user],
+    )).rows[0]!.id;
+    const essayer = async (autorisationId: string, avant: () => Promise<unknown> = async () => {}): Promise<boolean | undefined> => {
+      const empreinte = randomUUID();
+      const { id } = await ouis.inserer(m, { proposeePar: chezLui, autorisationId, libelle: 'itest', recapitulatif: ['itest'], actions: [{ type: 'repondeur', scenario: randomUUID(), nom: 'itest', delaiS: 86_400 }], empreinte, expireLe: new Date(Date.now() + 60_000) });
+      expect(await ouis.accepter(m, id, chezLui, empreinte)).toBe('ok');
+      await avant();
+      return (await ouis.reclamer(m, id, randomUUID(), 60))?.accesValide;
+    };
+    const sienne = await autorisation(a.tenantId, a.userId);
+    expect(await essayer(sienne)).toBe(true);
+    expect(await essayer(await autorisation(b.tenantId, b.userId))).toBe(false);
+    expect(await essayer(sienne, () => pool.query('update oauth_autorisations set revoque_le = now() where id = $1', [sienne]))).toBe(false);
   });
 
   it('un client ouvert a sa formule, les gens de l’agence, et sa ligne dans la liste', async () => {

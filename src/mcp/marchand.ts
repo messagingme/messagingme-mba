@@ -15,12 +15,16 @@ const NOTRE_PROSE: ReadonlySet<string> = new Set([
 
 type Dite = (texte: string) => string;
 
-function parcourir<T>(valeur: T, dite: Dite): T {
+export function parcourir<T>(valeur: T, dite: Dite): T {
   if (typeof valeur === 'string') return dite(valeur) as T;
   if (Array.isArray(valeur)) return valeur.map((v) => parcourir(v, dite)) as T;
   if (typeof valeur !== 'object' || valeur === null) return valeur;
   return Object.fromEntries(Object.entries(valeur).map(([k, v]) => [k, parcourir(v, dite)])) as T;
 }
+
+/** Le texte sans les phrases qui portent une de ces adresses. */
+export const sansLesPhrases = (texte: string, adresses: readonly string[]): string =>
+  (texte.match(/[\s\S]+?(?:[.!?](?=\s|$)|$)/g) ?? []).filter((phrase) => !adresses.some((o) => phrase.includes(o))).join('').trim();
 
 /**
  * Une phrase qui renvoie à notre page de l'offre renvoie à l'agence ; l'adresse seule devient celle de l'aide, d'où la demande part à
@@ -31,8 +35,7 @@ function vers(p: Parole): Dite {
   return (texte) => {
     if (!offres.some((o) => texte.includes(o))) return dire(texte, p);
     if (/^\S+$/.test(texte)) return `${p.console}/support`;
-    const gardees = (texte.match(/[\s\S]+?(?:[.!?](?=\s|$)|$)/g) ?? []).filter((phrase) => !offres.some((o) => phrase.includes(o)));
-    return dire(`${gardees.join('').trim()} Voyez avec ${p.nom}, qui tient la formule de cet espace.`.trim(), p);
+    return dire(`${sansLesPhrases(texte, offres)} Voyez avec ${p.nom}, qui tient la formule de cet espace.`.trim(), p);
   };
 }
 

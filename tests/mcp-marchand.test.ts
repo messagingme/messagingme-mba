@@ -1,3 +1,4 @@
+import { mcpAgenceInerte } from './routes-inertes';
 import { describe, expect, it } from 'vitest';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { registerMcp } from '../src/http/mcp';
@@ -24,7 +25,7 @@ async function demander(parole: Parole | null, method: string): Promise<string> 
     Object.assign(req, { auth: { tenantId: 't1' }, apiScopes: ['mcp:read', 'mcp:write'], apiPersonne: { userId: 'u1', autorisationId: null } });
   };
   const deps = bouchon() as DepsMcp;
-  registerMcp(app, deps, [garde], new GardeUsageMemoire(), null, async (t) => (t === 't1' ? parole : null));
+  registerMcp(app, deps, [garde], new GardeUsageMemoire(), null, async (t) => (t === 't1' ? parole : null), mcpAgenceInerte);
   const r = await app.inject({ method: 'POST', url: '/mcp', payload: { jsonrpc: '2.0', id: 1, method } });
   await app.close();
   return r.body;

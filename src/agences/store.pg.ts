@@ -4,9 +4,9 @@ import type { ModeIaAgence } from '../agent/acces-credit';
 import { enTransaction } from '../db/transaction';
 import { LIGNE_PAYEE_SQL, LIGNE_SERVIE_SQL } from './ligne';
 import { codeDEspace } from '../ids/code';
-import { OCCUPE_UNE_PLACE_SQL } from '../offres/membres';
+import { OCCUPE_UNE_PLACE_SQL, roleAdminEffectifSql } from '../offres/membres';
 import { insererEspace } from '../user/store.pg';
-import { alignerMembres } from './membres.pg';
+import { alignerMembres, MEME_PERSONNE } from './membres.pg';
 
 /** Les formules qu'une agence donne à un marchand, sous leur nom interne (`base` est la Free). */
 export const FORMULES_AGENCE = ['base', 'solo', 'pro'] as const;
@@ -87,6 +87,26 @@ export class PgAgencesStore {
       'select g.tenant_id, t.name as client from tenants t join agences g on g.id = t.agence_id where t.id = $1', [clientId],
     );
     return rows[0] ? { tenantId: rows[0].tenant_id, client: rows[0].client } : null;
+  }
+
+  /**
+   * Le compte d'administrateur que `userId`, membre de l'espace `tenantId`, a chez ce client de SON agence (`alignerMembres` le pose) ;
+   * `null` : pas un de ses clients, espace suspendu, ou plus d'accès. 🔴 L'isolation de Claude chez les clients d'une agence tient dans
+   * cette seule requête (`src/mcp/agence.ts`) : l'agence, le client et la personne s'y vérifient ensemble, à chaque appel.
+   */
+  async entrer(tenantId: string, clientId: string, userId: string): Promise<{ id: string; nom: string; userId: string } | null> {
+    const { rows } = await this.pool.query<{ id: string; nom: string; user_id: string }>(
+      `select t.id, t.name as nom, c.id as user_id
+         from agences g
+         join tenants t on t.agence_id = g.id and t.id = $2::uuid and t.status <> 'locked'
+         join users m on m.tenant_id = g.tenant_id and m.id = $3::uuid and m.disabled_at is null and not m.invitation_en_attente
+         join users c on c.tenant_id = t.id and ${MEME_PERSONNE('c', 'm')}
+          and c.disabled_at is null and not c.invitation_en_attente and ${roleAdminEffectifSql('c')}
+        where g.tenant_id = $1
+        order by c.membre_agence desc, c.id limit 1`,
+      [tenantId, clientId, userId],
+    );
+    return rows[0] ? { id: rows[0].id, nom: rows[0].nom, userId: rows[0].user_id } : null;
   }
 
   /** Le domaine propre de l'agence (0383), ou `null`. */

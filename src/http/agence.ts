@@ -53,36 +53,43 @@ const corpsOption = z.object({ option: z.enum(OPTIONS_AGENCE), prise: z.boolean(
 
 const jour = (d: Date | null): string | null => d?.toISOString() ?? null;
 
+/** Le compte d'une agence et son mois en cours : la page « Facturation », et `get_agency_billing` (`src/mcp/outils-agence.ts`). */
+export async function vueDeLAgence(deps: AgenceRouteDeps, tenant: string, payeur: string) {
+  const [enVente, agence, a, non, clients] = await Promise.all([
+    deps.enVente(payeur), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant), deps.clientsFactures(tenant),
+  ]);
+  const mois = moisDeLAgence(a === null || a.finiLe !== null ? RIEN_DE_PAYE : a, clients, agence?.options ?? []);
+  return {
+    enVente,
+    prix: PRIX_AGENCE_HT_CENTIMES,
+    agence: agence && { nom: agence.nom, suspendue: agence.suspendue, parNous: agence.parNous, carteRequise: agence.carteRequise },
+    // Celles en vente, et celles qu'elle a encore. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin du mois payé.
+    options: OPTIONS_AGENCE.map((option) => ({
+      option, centimes: PRIX_AGENCE_HT_CENTIMES.options[option], enVente: deps.optionsEnVente.includes(option),
+      prise: agence?.options.includes(option) === true, payee: a !== null && a.finiLe === null && a.options.includes(option),
+    })).filter((o) => o.enVente || o.prise || o.payee),
+    abonnement: a && {
+      statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: mois.totalCentimes, libreCentimes: mois.libreCentimes,
+      lignesFiniesCentimes: mois.lignesFinies * PRIX_AGENCE_HT_CENTIMES.ligne,
+      periodeFin: jour(a.periodeFin), finPrevueLe: jour(a.finPrevueLe),
+      // Le jour de la suspension, tant que l'impayé court.
+      coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,
+    },
+    clients: mois.clients.map((c) => ({ ...c, depuis: c.depuis.toISOString() })),
+    refus: non && corpsDuRefus(non),
+  };
+}
+export type VueDeLAgence = Awaited<ReturnType<typeof vueDeLAgence>>;
+
 export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, garde: Guard, limiteCouteuse?: PreHandler): void {
   const lourd = gardeEtendue(garde, limiteCouteuse);
   const journal = makeJournal(deps.audit);
 
   app.get('/tenants/:tenantId/agence', { preHandler: garde }, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const [enVente, agence, a, non, clients] = await Promise.all([
-      deps.enVente(req.auth?.userId ?? ''), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant), deps.clientsFactures(tenant),
-    ]);
-    if (agence !== null) deps.invaliderOffre(tenant);
-    const mois = moisDeLAgence(a === null || a.finiLe !== null ? RIEN_DE_PAYE : a, clients, agence?.options ?? []);
-    return reply.code(200).send({
-      enVente,
-      prix: PRIX_AGENCE_HT_CENTIMES,
-      agence: agence && { nom: agence.nom, suspendue: agence.suspendue, parNous: agence.parNous, carteRequise: agence.carteRequise },
-      // Celles en vente, et celles qu'elle a encore. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin du mois payé.
-      options: OPTIONS_AGENCE.map((option) => ({
-        option, centimes: PRIX_AGENCE_HT_CENTIMES.options[option], enVente: deps.optionsEnVente.includes(option),
-        prise: agence?.options.includes(option) === true, payee: a !== null && a.finiLe === null && a.options.includes(option),
-      })).filter((o) => o.enVente || o.prise || o.payee),
-      abonnement: a && {
-        statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: mois.totalCentimes, libreCentimes: mois.libreCentimes, 
-        lignesFiniesCentimes: mois.lignesFinies * PRIX_AGENCE_HT_CENTIMES.ligne,
-        periodeFin: jour(a.periodeFin), finPrevueLe: jour(a.finPrevueLe),
-        // Le jour de la suspension, tant que l'impayé court.
-        coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,
-      },
-      clients: mois.clients.map((c) => ({ ...c, depuis: c.depuis.toISOString() })),
-      refus: non && corpsDuRefus(non),
-    });
+    const vue = await vueDeLAgence(deps, tenant, req.auth?.userId ?? '');
+    if (vue.agence !== null) deps.invaliderOffre(tenant);
+    return reply.code(200).send(vue);
   });
 
   /** Tout ce qui s'est passé sur son compte, page par page : l'écran les enchaîne pour montrer et exporter la période. */

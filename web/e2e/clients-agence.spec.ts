@@ -307,6 +307,27 @@ test.describe('L’espace d’une agence', () => {
     await expect(page.getByTestId('client-ligne-fin-t-marie')).toContainText('24 janv');
   });
 
+  test('🔴 la formule préparée par Claude s’ouvre avec son prix, et ne change qu’au clic', async ({ page }) => {
+    const { ecritures } = await monter(page);
+    await page.goto('/clients?client=t-marie&formule=pro');
+    await expect(page.getByTestId('confirmation')).toContainText('Passer Boutique Marie en Pro');
+    await expect(page.getByTestId('confirmation-message')).toContainText('€');
+    expect(ecritures).toEqual([]);
+    // L'adresse a perdu la demande : recharger ne la repose pas.
+    expect(new URL(page.url()).search).toBe('');
+    await page.getByTestId('confirmation-oui').click();
+    await expect.poll(() => ecritures.map((e) => [e.methode, e.chemin, e.corps])).toEqual([['PATCH', '/tenants/t-agence/clients/t-marie', { formule: 'pro' }]]);
+  });
+
+  test('un lien de Claude vers la ligne d’un client ouvre sa fiche ; un client inconnu n’ouvre rien', async ({ page }) => {
+    await monter(page, { ligneEnVente: true, clients: [{ ...boulangerie, formule: 'pro' }] });
+    await page.goto('/clients?client=t-marie');
+    await expect(page.getByTestId('client-ligne-t-marie')).toBeVisible();
+    await page.goto('/clients?client=t-inconnu&formule=pro');
+    await expect(page.getByTestId('client-t-marie')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('🔴 « Ouvrir » mène dans l’espace du client, un bandeau le dit et ramène à la liste', async ({ page }) => {
     await monter(page);
     await page.goto('/clients');

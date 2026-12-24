@@ -148,7 +148,7 @@ describe('les outils de Claude et du CSM', () => {
     const appelants = (motif: RegExp): string[] => fichiers.filter((x) => motif.test(x.texte)).map((x) => x.f).sort();
     // La garde est dans `traiterMessage`, avant le seul appel d'un outil du catalogue.
     expect(appelants(/\boutil\.executer\(/)).toEqual(['src/mcp/serveur.ts']);
-    expect(appelants(/\btraiterMessage\(/)).toEqual(['src/csm/console/executeur.ts', 'src/http/mcp.ts', 'src/mcp/serveur.ts']);
+    expect(appelants(/\btraiterMessage\(/)).toEqual(['src/csm/console/executeur.ts', 'src/http/mcp.ts', 'src/mcp/agence.ts', 'src/mcp/serveur.ts']);
     // Le catalogue n'est importé en valeur que par qui l'annonce ou le compte : un fichier neuf ici se relit.
     expect(appelants(/import \{[^}]*\bOUTILS\b[^}]*\} from/)).toEqual(CATALOGUE);
   });

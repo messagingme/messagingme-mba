@@ -252,7 +252,10 @@ export class PgMisesEnLigne {
           ${ADMIN_ACTIF('m.acceptee_par')} as clic_valide,
           (${ADMIN_ACTIF('m.proposee_par')}
             and (m.autorisation_id is null or exists (select 1 from oauth_autorisations a
-                  where a.id = m.autorisation_id and a.tenant_id = m.tenant_id and a.revoque_le is null))) as acces_valide`,
+                  where a.id = m.autorisation_id and a.revoque_le is null
+                    -- Proposée par l'agence de cet espace, l'autorisation est celle de l'espace de l'agence (src/mcp/agence.ts).
+                    and (a.tenant_id = m.tenant_id or a.tenant_id = (
+                      select g.tenant_id from tenants t join agences g on g.id = t.agence_id where t.id = m.tenant_id))))) as acces_valide`,
       [id, tenantId, jeton, Math.max(1, Math.ceil(bailS))],
     );
     const l = r.rows[0];

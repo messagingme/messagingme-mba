@@ -1,6 +1,7 @@
 import type { AuditSink } from '../src/audit/journal';
 import { aucunePubDeRoute } from './pubs-fixtures';
 import { REGLES_PAR_DEFAUT } from '../src/inbox/assignment';
+import type { DepsAgenceMcp } from '../src/mcp/outils-agence';
 import type { GroupesMcpDep } from '../src/mcp/outils-groupes';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
 import type { PgWorkflowStore } from '../src/workflow/store.pg';
@@ -100,6 +101,20 @@ export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal
   hubspotPortal: async () => ({ connected: false }),
   // Aucun import des anciennes conversations demandé.
   etatHistorique: async () => null,
+};
+
+/** Les gestes d'une agence par Claude : un espace qui n'en est pas une ne les atteint jamais (`tests/mcp-agence.test.ts` monte les vrais). */
+export const mcpAgenceInerte: DepsAgenceMcp = {
+  gestes: {
+    agences: {
+      contexte: neDevraitPasEtreAppelee('agence.contexte'), creerMarchand: neDevraitPasEtreAppelee('agence.creerMarchand'),
+      changerFormule: neDevraitPasEtreAppelee('agence.changerFormule'), choisirLigne: neDevraitPasEtreAppelee('agence.choisirLigne'),
+      reglerIa: neDevraitPasEtreAppelee('agence.reglerIa'), marchands: neDevraitPasEtreAppelee('agence.marchands'), entrer: neDevraitPasEtreAppelee('agence.entrer'),
+    },
+    ligne: { enVente: false, numeroAvecCarte: neDevraitPasEtreAppelee('ligne.numeroAvecCarte'), recharger: neDevraitPasEtreAppelee('ligne.recharger') },
+    audit: async () => {}, invaliderOffre: () => {}, remonterCle: () => {},
+  },
+  facturation: neDevraitPasEtreAppelee('agence.facturation'), historique: neDevraitPasEtreAppelee('agence.historique'),
 };
 
 export const aideInerte: Pick<AideRouteDeps, 'recap' | 'budget' | 'paroleDe'> = {

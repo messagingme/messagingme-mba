@@ -75,6 +75,8 @@ export interface ContexteMcp {
    * le CSM de la console).
    */
   sansVente?: boolean;
+  /** Le catalogue de cet appel, à la place de `OUTILS` : les gestes d'une agence (`src/mcp/agence.ts`). */
+  outils?: readonly OutilMcp[];
 }
 
 function ok(id: string | number, result: unknown): ReponseRpc {

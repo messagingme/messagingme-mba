@@ -10,7 +10,7 @@ import { deriveTenantCode, makeCode } from '../ids/code';
 /** Un membre qui compte dans l'équipe de l'agence `espace` : actif, et son invitation acceptée. */
 const DANS_L_EQUIPE = (m: string, espace: string): string => `${m}.tenant_id = ${espace} and ${m}.disabled_at is null and not ${m}.invitation_en_attente`;
 /** La même personne dans deux espaces : la même identité, ou la même adresse pour un compte sans identité. */
-const MEME_PERSONNE = (a: string, b: string): string => `(${a}.identity_id = ${b}.identity_id or lower(${a}.email) = lower(${b}.email))`;
+export const MEME_PERSONNE = (a: string, b: string): string => `(${a}.identity_id = ${b}.identity_id or lower(${a}.email) = lower(${b}.email))`;
 
 /**
  * Aligne les comptes « agence » de tous les espaces marchands sur l'équipe de l'agence : ajoute, réactive, désactive, ne

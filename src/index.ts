@@ -85,6 +85,9 @@ import { PgAgencesStore } from './agences/store.pg';
 import { alignerLesLignes } from './agences/ligne';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
 import { historiqueDeLAgence } from './agences/historique.pg';
+import { vueDeLAgence, type AgenceRouteDeps } from './http/agence';
+import type { ClientsAgenceRouteDeps } from './http/clients-agence';
+import type { DepsAgenceMcp } from './mcp/outils-agence';
 import { agenceChezStripe, agenceEnVente, optionsEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
@@ -3718,6 +3721,46 @@ async function main(): Promise<void> {
   /** L'exécuteur des outils du CSM que `buildServer` remet au suivi (6.2), sur le câblage MCP de la séance de la console. */
   let outilsDuSuivi: ExecuteurOutilsCsm | null = null;
 
+  // Devenir une agence, sans payer (0384), puis poser sa carte : elle, seul le webhook de Stripe l'enregistre.
+  const depsAgence: AgenceRouteDeps = {
+    enVente: async (payeur) => agenceEnVente(agenceDeLaConsole) && await agenceDeLaConsole.payeurAutorise(payeur),
+    agence: async (tenant) => {
+      const c = await agencesStore.contexte(tenant, null);
+      return c && {
+        nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, parNous: c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement,
+        carteRequise: c.carteRequise, options: c.agence.options,
+      };
+    },
+    optionsEnVente: optionsEnVente(agenceDeLaConsole.prix),
+    choisirOption: (tenant, option, prise) => abonnementsAgence.choisirOption(tenant, option, prise),
+    ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
+    prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
+    abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),
+    clientsFactures: (tenant) => abonnementsAgence.clientsFactures(tenant),
+    historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
+    refus: (tenant) => refusDevenirAgence(agenceDeLaConsole, tenant),
+    payer: (tenant, payeur) => ouvrirPaiementAgence(agenceDeLaConsole, tenant, payeur),
+    portail: (tenant, payeur) => ouvrirPortail(agenceDeLaConsole, tenant, 'agence', payeur),
+    invaliderOffre: (tenant) => offres.invalider(tenant),
+    audit: auditSink,
+  };
+  // Les espaces marchands d'une agence (0367) : la MÊME invitation que Compte & équipe.
+  const depsClientsAgence: ClientsAgenceRouteDeps & DepsAgenceMcp['gestes'] = {
+    agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
+    ouvrirAdresse: (nom) => ouvrirAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
+    fermerAdresse: (nom) => fermerAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
+    prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); }, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
+    invaliderOffre: (tenant) => offres.invalider(tenant),
+    remonterCle: (tenant) => {
+      if (provisionCle) void travauxEnVol.suivre(remonterPlafondApresRecharge(provisionCle, tenant));
+    },
+    ligne: {
+      enVente: config.STRIPE_PRIX_AGENCE_LIGNE !== '' && fenetreDuPartenaire.solutionId !== '',
+      numeroAvecCarte: (client) => numeroAvecCarte(fenetreDuPartenaire, client),
+      recharger: (tenant, client, corps, payeur) => ouvrirAchatCreditWhatsapp(achatCreditWhatsapp, client, corps, payeur, 'console', tenant),
+    },
+  };
+
   const app = buildServer({
     /**
      * 🔴 Le compteur des plafonds de débit, PARTAGÉ par toutes les copies de l'API (migration 0186). Oublié,
@@ -4410,45 +4453,8 @@ async function main(): Promise<void> {
       // Un admin d'espace ne réinitialise jamais le facteur d'une adresse d'exploitation (audit du 2026-11-04).
       opsEmails,
     },
-    // Devenir une agence, sans payer (0384), puis poser sa carte : elle, seul le webhook de Stripe l'enregistre.
-    agence: {
-      enVente: async (payeur) => agenceEnVente(agenceDeLaConsole) && await agenceDeLaConsole.payeurAutorise(payeur),
-      agence: async (tenant) => {
-        const c = await agencesStore.contexte(tenant, null);
-        return c && {
-          nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, parNous: c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement,
-          carteRequise: c.carteRequise, options: c.agence.options,
-        };
-      },
-      optionsEnVente: optionsEnVente(agenceDeLaConsole.prix),
-      choisirOption: (tenant, option, prise) => abonnementsAgence.choisirOption(tenant, option, prise),
-      ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
-      prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
-      abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),
-      clientsFactures: (tenant) => abonnementsAgence.clientsFactures(tenant),
-      historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
-      refus: (tenant) => refusDevenirAgence(agenceDeLaConsole, tenant),
-      payer: (tenant, payeur) => ouvrirPaiementAgence(agenceDeLaConsole, tenant, payeur),
-      portail: (tenant, payeur) => ouvrirPortail(agenceDeLaConsole, tenant, 'agence', payeur),
-      invaliderOffre: (tenant) => offres.invalider(tenant),
-      audit: auditSink,
-    },
-    // Les espaces marchands d'une agence (0367) : la MÊME invitation que Compte & équipe.
-    clientsAgence: {
-      agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
-      ouvrirAdresse: (nom) => ouvrirAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
-      fermerAdresse: (nom) => fermerAdresse({ jeton: config.VERCEL_JETON, projet: config.VERCEL_PROJET, equipe: config.VERCEL_EQUIPE }, nom),
-      prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); }, invitation: { users: userStore, ...invitationDeLaConsole }, audit: auditSink,
-      invaliderOffre: (tenant) => offres.invalider(tenant),
-      remonterCle: (tenant) => {
-        if (provisionCle) void travauxEnVol.suivre(remonterPlafondApresRecharge(provisionCle, tenant));
-      },
-      ligne: {
-        enVente: config.STRIPE_PRIX_AGENCE_LIGNE !== '' && fenetreDuPartenaire.solutionId !== '',
-        numeroAvecCarte: (client) => numeroAvecCarte(fenetreDuPartenaire, client),
-        recharger: (tenant, client, corps, payeur) => ouvrirAchatCreditWhatsapp(achatCreditWhatsapp, client, corps, payeur, 'console', tenant),
-      },
-    },
+    agence: depsAgence,
+    clientsAgence: depsClientsAgence,
     // Les groupes de l'Inbox : le magasin passé entier, ses méthodes lisent `this`.
     groupes: { groupes: groupesStore, audit: auditSink },
     // Le CSM de la console (lot 4 du CSM virtuel) : `depsCsm`, plus haut ; absent, les routes n'existent pas.
@@ -5411,6 +5417,11 @@ async function main(): Promise<void> {
       mcp: {
         // La carte des marchands d'abord : nos propres clients ne coûtent aucune lecture de plus.
         paroleDe: async (tenant) => ((await adresses.consoleDuMarchand(tenant)) === null ? null : adresses.parole(tenant)),
+        // Une agence gère ses clients par Claude : les MÊMES gestes et la MÊME facture que ses pages « Clients » et « Facturation ».
+        agence: {
+          gestes: depsClientsAgence, historique: depsAgence.historique,
+          facturation: (tenant, payeur) => vueDeLAgence(depsAgence, tenant, payeur),
+        },
         // L'offre de l'espace (lot 6) : la même vue que la console, pour l'outil `get_plan`, et le MÊME paiement du Pro que
         // la page de l'offre, pour `subscribe_pro` (spec offres v2), qui revient sur la page publique « paiement reçu ».
         offre: {
