@@ -33,14 +33,15 @@ import { join, relative } from 'node:path';
  *
  * La liste se lit donc dans `src/meta/client.ts`. Ajouter une méthode d'envoi au client élargit
  * automatiquement le balayage, ce qui est exactement ce qu'on veut : c'est le client qui définit ce que
- * « envoyer » veut dire, pas ce fichier. `sendTo` s'y ajoute à la main, c'est le sender de canal (RCS),
- * qui n'est pas une méthode du client Meta.
+ * « envoyer » veut dire, pas ce fichier. Deux s'y ajoutent à la main, qui ne sont pas des méthodes du client Meta :
+ * `sendTo`, le sender de canal (RCS), et `relayMessage`, l'envoi de la filière application (Baileys) depuis qu'une
+ * réponse y porte le jeton du contact.
  */
 function methodesDEnvoi(): RegExp {
   const client = readFileSync(new URL('../src/meta/client.ts', import.meta.url), 'utf8');
   const noms = [...client.matchAll(/^\s*async (send[A-Za-z]+)\s*\(/gm)].map((m) => m[1]!);
   if (noms.length < 5) throw new Error('aucune méthode d’envoi lue dans le client Meta : le balayage ne garde plus rien');
-  return new RegExp(`\\.(${[...new Set([...noms, 'sendTo'])].join('|')})\\s*\\(`);
+  return new RegExp(`\\.(${[...new Set([...noms, 'sendTo', 'relayMessage'])].join('|')})\\s*\\(`);
 }
 const METHODES = methodesDEnvoi();
 
