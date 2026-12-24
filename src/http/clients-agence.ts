@@ -38,7 +38,7 @@ export interface ClientsAgenceRouteDeps extends DepsGestesAgence {
   invitation: Omit<DepsInvitation, 'audit'>;
 }
 
-const corpsInvitation = z.object({ email: z.string(), nom: z.string().optional() }).strict();
+export const corpsInvitation = z.object({ email: z.string(), nom: z.string().optional() }).strict();
 
 const ADRESSE_FERMEE = refus(409, 'Votre marque est enregistrée, mais son adresse ne s’ouvre pas encore. Réessayez dans quelques minutes : si rien ne change, écrivez-nous, nous sommes prévenus.', { code: 'adresse_non_ouverte' });
 const ADRESSE_PRISE = refus(409, 'Cette adresse est déjà celle d’une autre agence : choisissez-en une autre.', { code: 'sous_domaine_pris' });

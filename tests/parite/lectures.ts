@@ -113,6 +113,14 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
   // Les étiquettes : celle à supprimer passe dans la requête.
   'DELETE /tags': { tag: outil('delete_tag', 'tag') },
 
+  // L'historique d'une agence : la période, et la page suivante.
+  'GET /agence/historique': {
+    depuis: outil('get_agency_history', 'from'),
+    jusqua: outil('get_agency_history', 'to'),
+    avantAt: outil('get_agency_history', 'before_at'),
+    avantId: outil('get_agency_history', 'before_id'),
+  },
+
   // Les webhooks sortants : le journal des envois d'une adresse, page par page.
   'GET /evenements/adresses/:adresseId/envois': {
     avant: outil('get_webhook_deliveries', 'before'),

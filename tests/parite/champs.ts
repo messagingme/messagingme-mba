@@ -45,6 +45,8 @@ import {
   corpsAttestation as corpsAttestationWoo, corpsDemande as corpsDemandeWoo, corpsLigne as corpsLigneWoo, corpsRattrapageWoo,
 } from '../../src/http/woocommerce';
 import { saisieFicheOperateur } from '../../src/crm/editer-fiche-operateur';
+import { corpsCreation as creationClient, corpsFormule as formuleClient, corpsLigne as ligneClient, ia as iaClient } from '../../src/agences/gestes';
+import { corpsInvitation as invitationClient } from '../../src/http/clients-agence';
 import type { Correspondance } from './schemas';
 
 /**
@@ -74,6 +76,7 @@ export type Corps =
   | ({ readonly schema: z.ZodType } & Correspondance);
 
 const SANS_CORPS: Corps = { sansCorps: true };
+const MODES_IA_EN_ANGLAIS = { valeurs: ['aucune', 'illimite'], raison: 'l’outil les annonce sous leurs noms anglais, « none » et « unlimited »' };
 const PAR_LA_PAGE: Corps = { parLaPage: true };
 /**
  * Le graphe d'un scénario de la console (B10, livraison 8c-5) ne se compare pas champ à champ : les outils prennent une
@@ -627,6 +630,20 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /workflows': { schema: corpsCreationScenario, noms: { name: 'nom' }, absents: { graph: GRAPHE_PAR_LA_RECETTE } },
   'PATCH /workflows/:id': { schema: corpsModificationScenario, noms: { name: 'nom' }, absents: { graph: GRAPHE_PAR_LA_RECETTE } },
   'DELETE /workflows/:id': SANS_CORPS,
+
+  // Les clients d'une agence (`src/mcp/outils-agence.ts`) : les mêmes gestes, sous leurs noms anglais.
+  'POST /clients': {
+    schema: creationClient, noms: { nom: 'name', ia: '', 'ia.mode': 'ai_mode', 'ia.euros': 'ai_budget_eur' },
+    absents: { formule: 'Claude crée toujours en Free : une formule payante passe par set_client_plan, où la personne lit le prix et confirme' },
+    valeursAbsentes: { 'ia.mode': MODES_IA_EN_ANGLAIS },
+  },
+  'PATCH /clients/:clientId': {
+    schema: formuleClient, noms: { formule: 'plan' }, valeursAbsentes: { formule: { valeurs: ['base'], raison: 'l’outil l’annonce sous son nom public, « free »' } },
+  },
+  'PUT /clients/:clientId/ia': { schema: iaClient, noms: { mode: 'ai_mode', euros: 'ai_budget_eur' }, valeursAbsentes: { mode: MODES_IA_EN_ANGLAIS } },
+  'PUT /clients/:clientId/ligne': { schema: ligneClient, noms: { prise: 'active' } },
+  'POST /clients/:clientId/ligne/recharge': { schema: saisieAchatWhatsapp, noms: { offre: 'amount' } },
+  'POST /clients/:clientId/invitations': { schema: invitationClient, noms: { nom: 'name' } },
   // Publier : rien dans le corps ; le brouillon publié est celui que montre la mise en ligne (`propose_go_live`).
   'POST /workflows/:id/publish': SANS_CORPS,
 

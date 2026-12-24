@@ -37,16 +37,16 @@ export interface Contexte { tenant: string; agence: Agence; clientId: string; ca
 const formule = z.enum(FORMULES_AGENCE);
 /** Un budget se donne en euros entiers : 1 € au moins, ce qu'il faut pour ouvrir la clé de modèle de l'espace. */
 export const BUDGET_IA_MAX_EUROS = 10_000;
-const ia = z.discriminatedUnion('mode', [
+export const ia = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('aucune') }).strict(),
   z.object({ mode: z.literal('illimite') }).strict(),
   z.object({ mode: z.literal('budget'), euros: z.number().int().min(1).max(BUDGET_IA_MAX_EUROS) }).strict(),
 ]);
 const reglageDe = (l: z.infer<typeof ia>): ReglageIa => (l.mode === 'budget' ? { mode: 'budget', montantMicroEur: l.euros * 1_000_000 } : l);
 const ATTENDU_IA = `ia requise : { mode: "aucune" }, { mode: "illimite" } ou { mode: "budget", euros: un nombre entier de 1 à ${BUDGET_IA_MAX_EUROS} }`;
-const corpsCreation = z.object({ nom: nomEspace, formule, ia }).strict();
-const corpsFormule = z.object({ formule }).strict();
-const corpsLigne = z.object({ prise: z.boolean() }).strict();
+export const corpsCreation = z.object({ nom: nomEspace, formule, ia }).strict();
+export const corpsFormule = z.object({ formule }).strict();
+export const corpsLigne = z.object({ prise: z.boolean() }).strict();
 const FORMULES_LUES = FORMULES_AGENCE.join(', ');
 
 export const CLIENT_INCONNU = refus(404, 'client introuvable');

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
-import { OUTILS } from '../src/mcp/outils';
 import { ADRESSES } from './parite/adresses';
+import { TOUS_LES_OUTILS } from './parite/outils';
 import { CHAMPS, ECARTS, type Corps } from './parite/champs';
 import { aplatir, ecarts, type Champ } from './parite/schemas';
 
@@ -24,7 +24,7 @@ function entreeDesOutils(cle: string): Map<string, Champ> {
   const noms = d !== undefined && 'outils' in d ? d.outils : [];
   const fusion = new Map<string, Champ>();
   for (const nom of noms) {
-    const outil = OUTILS.find((o) => o.nom === nom);
+    const outil = TOUS_LES_OUTILS.find((o) => o.nom === nom);
     if (outil !== undefined) for (const [k, v] of aplatir(outil.entree, { formes: true })) if (!fusion.has(k)) fusion.set(k, v);
   }
   return fusion;

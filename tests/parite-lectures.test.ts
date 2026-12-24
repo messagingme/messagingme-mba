@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { OUTILS } from '../src/mcp/outils';
 import { estUuid } from '../src/http/scope';
 import { CONTACT_FILTER_QUERY_KEYS } from '../web/lib/partage/contact-filters';
 import { appelerLesRoutes, lecturesDeConsole, type LecturesDeRoute } from './parite/inventaire';
 import { ADRESSES } from './parite/adresses';
+import { TOUS_LES_OUTILS } from './parite/outils';
 import { LECTURES } from './parite/lectures';
 
 /**
@@ -118,7 +118,7 @@ describe('parité des lectures : chaque clé lue par une route servie par un out
       for (const [k, l] of Object.entries(decisions)) {
         if (!('outil' in l)) continue;
         if (!outils.includes(l.outil)) fautes.push(`${cle} ?${k} : ${l.outil} ne sert pas cette route dans tests/parite/adresses.ts`);
-        const proprietes = Object.keys(OUTILS.find((o) => o.nom === l.outil)?.entree.properties ?? {});
+        const proprietes = Object.keys(TOUS_LES_OUTILS.find((o) => o.nom === l.outil)?.entree.properties ?? {});
         if (l.arguments.length === 0) fautes.push(`${cle} ?${k} : aucun argument nommé`);
         for (const a of l.arguments) if (!proprietes.includes(a)) fautes.push(`${cle} ?${k} : ${l.outil} n’a pas d’argument ${a}`);
       }
