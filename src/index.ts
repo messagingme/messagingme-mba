@@ -76,6 +76,8 @@ import { QuotaSuppressions, creerModelesDuLancement } from './offres/compteurs';
 import { PgOffresStore } from './offres/offre.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { PgEssaisStore } from './offres/essai.pg';
+import { auNomDe, type Signature } from './agences/signature';
+import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { AdressesDesEspaces, originesDesAgences } from './agences/adresses';
 import { PgMarquesStore } from './agences/marque.pg';
 import { ouvrirAdresse } from './agences/vercel';
@@ -869,8 +871,8 @@ async function main(): Promise<void> {
 
   // Envoi d'email auth (liens reset/invitation) : seulement si Resend est configuré, sinon undefined.
   const sendAuthEmail = envoisResend
-    ? async ({ to, subject, text, html, tags }: { to: string; subject: string; text: string; html?: string; tags?: Array<{ name: string; value: string }> }) => {
-        await envoisResend.produit({ to, subject, text, ...(html ? { html } : {}), ...(tags && tags.length > 0 ? { tags } : {}) });
+    ? async ({ to, subject, text, html, tags, signature }: { to: string; subject: string; text: string; html?: string; tags?: Array<{ name: string; value: string }>; signature?: Signature | null }) => {
+        await envoisResend.produit({ to, subject, text, ...(html ? { html } : {}), ...(tags && tags.length > 0 ? { tags } : {}) }, signature);
       }
     : undefined;
   // L'invitation d'un membre (B10, livraison 6c) : le MÊME lien et le MÊME e-mail pour Compte & équipe et pour le oui
@@ -878,8 +880,9 @@ async function main(): Promise<void> {
   const invitationDeLaConsole = {
     createInviteToken: (userId: string) => authTokenStore.create('invite', userId, config.INVITE_TOKEN_TTL_MS),
     consoleDe: adresses.console,
+    signatureDe: adresses.signature,
     ...(sendAuthEmail ? { sendEmail: sendAuthEmail } : {}),
-  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe'>;
+  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'>;
   // Le défi anti-robot : la demande d'un lien d'inscription (lot identité B) et le filet plein d'un essai de mot de passe
   // (lot E de l'audit). Sans clé secrète, aucun défi, et un filet plein REFUSE la connexion du titulaire.
   const turnstile = config.TURNSTILE_SECRET_KEY ? creerVerificateurTurnstile(config.TURNSTILE_SECRET_KEY) : undefined;
@@ -2156,7 +2159,8 @@ async function main(): Promise<void> {
     sonder: (adresse) => sonderBoutique(adresse),
     supprimerWebhook: (adresse, cles, id) => supprimerWebhookWoo(adresse, cles, id),
     chiffrementPret,
-    baseApi: config.PUBLIC_API_URL,
+    baseApi: adresses.racinePublique,
+    nomDuProduit: adresses.nomDuProduit,
     baseConsole: adresses.console,
   };
   /**
@@ -2388,10 +2392,11 @@ async function main(): Promise<void> {
       listerNosWebhooks: (adresse, cles, url) => listerNosWebhooks(adresse, cles, url),
       creerWebhook: (adresse, cles, w) => creerWebhookWoo(adresse, cles, w),
       reactiverWebhook: (adresse, cles, id) => reactiverWebhookWoo(adresse, cles, id),
+      nomDuProduit: adresses.nomDuProduit,
     },
     traiter: (b, c, maintenant) => traiterCommandeWoo(traitementWoo, b, c, maintenant),
     emails: emetteurEmails,
-    baseApi: config.PUBLIC_API_URL,
+    baseApi: adresses.racinePublique,
     pageIntegrations: `${config.APP_URL.trim().replace(/\/+$/, '')}/integrations`,
   };
   let relectureWooEnCours = false;
@@ -3328,13 +3333,26 @@ async function main(): Promise<void> {
         message,
       ].join('\n');
       if (envoisResend === null) throw new Error('Resend non configuré');
+      const jointes = piecesJointes && piecesJointes.length > 0 ? { piecesJointes } : {};
+      // Le client d'une agence écrit à SON agence (marque blanche, lot 2). Sans marque servie, donc sans adresse d'elle, nous
+      // recevons sa demande. Une lecture en panne lève : l'écran le dit, rien ne part au mauvais endroit.
+      const signature = await adresses.signature(tenantId);
+      if (signature?.support) {
+        const espace = await opsStore.getTenantName(tenantId).catch(() => null);
+        await envoisResend.produit({
+          to: signature.support, subject: auNomDe(`[Support] ${espace ?? tenantId} : ${subject}`, signature),
+          text: auNomDe(`Espace : ${espace ?? tenantId}\nDe : ${email ?? 'adresse inconnue'}\n\n${message}`, signature),
+          ...(email ? { replyTo: email } : {}), ...jointes,
+        }, signature);
+        return;
+      }
       await envoisResend.support({
         to: config.SUPPORT_TO,
-        subject: `[Support MBA] ${subject}`,
+        subject: `[Support MBA] ${signature === null ? '' : `[client d’agence, ${signature.nom}] `}${subject}`,
         text,
         ...(email ? { replyTo: email } : {}),
         // Les captures de « Écrivez-nous » : Resend refuse-t-il une pièce jointe, tout l'envoi échoue, et l'écran le dit.
-        ...(piecesJointes && piecesJointes.length > 0 ? { piecesJointes } : {}),
+        ...jointes,
       });
     },
   };
@@ -3722,6 +3740,7 @@ async function main(): Promise<void> {
      */
     alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
     mesureLatence,
+    ...(config.DOMAINE_AGENCES === '' ? {} : { consoleDuMarchand: adresses.consoleDuMarchand }),
     mesureEspaces,
     /**
      * 🔴 Surveillance de `/ops`, qui ouvre la lecture de toutes les conversations de tous les clients alors
@@ -3778,6 +3797,7 @@ async function main(): Promise<void> {
       tokens: authTokenStore,
       appUrl: config.APP_URL,
       consoleDeLaPage: (origine) => adresses.consoleDeLaPage(origine),
+      signatureDeLaConsole: (laConsole) => adresses.signatureDeLaConsole(laConsole),
       espacesDeLaPage: (origine, espaces) => adresses.espacesDeLaPage(origine, espaces),
       resetTtlMs: config.RESET_TOKEN_TTL_MS,
       // Se connecter avec Google : client public (bouton front) + vérif serveur du jeton ID + liaison par email.
@@ -5697,6 +5717,7 @@ async function main(): Promise<void> {
       journal: (ligne) => console.warn(ligne),
     });
   });
+  await adresses.suivre(poserConsoleDesEspaces);
   await app.listen({ port: config.PORT, host: '0.0.0.0' });
   // eslint-disable-next-line no-console
   console.log(`messagingme-mba api en écoute sur :${config.PORT}`);

@@ -51,7 +51,7 @@ function monter(o: {
     sonder: async (adresse) => { journal.sondes.push(adresse); return o.sonde ?? { ok: true, adresse, nom: 'Boutique' }; },
     supprimerWebhook: async (_a, _c, id) => { journal.suppressions.push(id); return o.suppression ?? { ok: true }; },
     chiffrementPret: o.branchable ?? true,
-    baseApi: `${API}/`,
+    baseApi: async () => `${API}/`, nomDuProduit: async () => 'Messaging Me',
     baseConsole: async () => CONSOLE,
     now: () => MAINTENANT,
   };
@@ -117,10 +117,10 @@ describe('demanderBranchement', () => {
   });
 
   it('nomApplicationWoo : le nom de l’espace, espaces resserrés, coupé à 60 caractères ; sans nom, « Messaging Me »', () => {
-    expect(nomApplicationWoo('  Mon   espace ')).toBe('Messaging Me, espace « Mon espace »');
-    expect(nomApplicationWoo('x'.repeat(80))).toBe(`Messaging Me, espace « ${'x'.repeat(60)} »`);
-    expect(nomApplicationWoo(null)).toBe('Messaging Me');
-    expect(nomApplicationWoo('   ')).toBe('Messaging Me');
+    expect(nomApplicationWoo('  Mon   espace ', 'Messaging Me')).toBe('Messaging Me, espace « Mon espace »');
+    expect(nomApplicationWoo('x'.repeat(80), 'Messaging Me')).toBe(`Messaging Me, espace « ${'x'.repeat(60)} »`);
+    expect(nomApplicationWoo(null, 'Messaging Me')).toBe('Messaging Me');
+    expect(nomApplicationWoo('   ', 'Messaging Me')).toBe('Messaging Me');
   });
 });
 

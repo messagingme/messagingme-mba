@@ -1,5 +1,8 @@
 import type { Pool } from 'pg';
 import { adressesPubliques, type AdressesPubliques } from '../lib/adresses-publiques';
+import type { MimeLogo } from './marque';
+import { marquePublique } from './marque.pg';
+import type { Signature } from './signature';
 
 /** L'adresse d'un espace, sans barre finale. */
 export type AdresseParEspace = (tenantId: string) => Promise<string>;
@@ -10,6 +13,9 @@ const FRAICHEUR_MS = 30_000;
 const MARCHANDS_SQL = `select t.id, m.sous_domaine from tenants t
   left join agences_marques m on m.agence_id = t.agence_id and m.etat = 'validee'
  where t.agence_id is not null`;
+
+const MARQUE_COLS = 'm.nom, m.couleur, m.email_support, m.logo_code, m.logo_mime';
+interface LigneMarque { nom: string | null; couleur: string | null; email_support: string | null; logo_code: string | null; logo_mime: MimeLogo | null }
 
 /**
  * Les pages de la console servies sous le domaine des agences, ou `null` sans lui. 🔴 Le domaine est à nous, donc aucun de ses
@@ -53,6 +59,12 @@ export class AdressesDesEspaces {
     return rows[0] === undefined ? this.notreConsole : this.neutreConsole(rows[0].sous_domaine);
   };
 
+  /** La même, `null` pour un espace qui n'est pas celui d'un marchand. */
+  readonly consoleDuMarchand = async (tenantId: string): Promise<string | null> => {
+    const carte = await this.marchands();
+    return carte.has(tenantId.toLowerCase()) ? this.neutreConsole(carte.get(tenantId.toLowerCase()) ?? null) : null;
+  };
+
   /**
    * La console d'où vient cette demande sans session (mot de passe perdu), sinon la nôtre. 🔴 L'origine est écrite par
    * l'appelant : elle choisit parmi les adresses OUVERTES, jamais tout nom du domaine, sinon un jeton partirait vers une adresse
@@ -80,6 +92,60 @@ export class AdressesDesEspaces {
       [[...tenantIds], sousDomaine, CONSOLE_NEUTRE],
     );
     return new Set(rows.map((r) => r.id));
+  }
+
+  /**
+   * La console de chaque espace sans attendre, relue toutes les trente secondes. Un marchand créé depuis moins longtemps n'a
+   * encore ni numéro ni conversation : aucun lien ne part avant que la carte le connaisse. Une relecture ratée garde la carte
+   * d'avant ; la première, elle, LÈVE : le processus ne démarre pas en donnant notre adresse aux clients des agences.
+   */
+  async suivre(poser: (consoleDe: (tenantId: string) => string) => void): Promise<void> {
+    if (this.neutre === null) return;
+    let carte = await this.marchands();
+    poser((t) => {
+      const sousDomaine = carte.get(t.toLowerCase());
+      return sousDomaine === undefined ? this.notreConsole : this.neutreConsole(sousDomaine);
+    });
+    setInterval(() => { this.marchands().then((c) => { carte = c; }, () => {}); }, FRAICHEUR_MS).unref();
+  }
+
+  /**
+   * Au nom de qui écrire à une personne de cet espace. `null` : au nôtre. 🔴 Lue à chaque fois, comme `console`, et LÈVE sur une
+   * panne : l'appelant n'écrit alors rien, plutôt qu'un e-mail à notre nom chez le client d'une agence.
+   */
+  readonly signature = async (tenantId: string): Promise<Signature | null> => {
+    if (this.neutre === null) return null;
+    const { rows } = await this.pool.query<{ agence: string } & LigneMarque>(
+      `select g.nom as agence, ${MARQUE_COLS} from tenants t join agences g on g.id = t.agence_id
+         left join agences_marques m on m.agence_id = g.id and m.etat = 'validee' and g.suspendue_le is null
+        where t.id = $1::uuid`, [tenantId],
+    );
+    return rows[0] === undefined ? null : this.signatureDe(rows[0], rows[0].agence);
+  };
+
+  /** Le nom sous lequel le produit se présente à cet espace : dans l'administration de sa boutique, par exemple. */
+  readonly nomDuProduit = async (tenantId: string): Promise<string> => (await this.signature(tenantId))?.nom ?? 'Messaging Me';
+
+  /** `racine`, mais vide tant que l'instance n'a pas d'adresse publique : l'appelant s'abstient alors, au lieu de donner un repli. */
+  readonly racinePublique: AdresseParEspace = async (tenantId) => (this.config.PUBLIC_API_URL.trim() === '' ? '' : this.racine(tenantId));
+
+  /** La même, d'après l'adresse rendue par `consoleDeLaPage` (mot de passe perdu : l'espace n'est pas connu). */
+  async signatureDeLaConsole(laConsole: string): Promise<Signature | null> {
+    if (this.neutre === null || laConsole === this.notreConsole) return null;
+    const { rows } = await this.pool.query<LigneMarque>(
+      `select ${MARQUE_COLS} from agences_marques m join agences g on g.id = m.agence_id
+        where m.etat = 'validee' and g.suspendue_le is null and m.sous_domaine = $1`,
+      [laConsole.slice('https://'.length).split('.')[0]!],
+    );
+    return this.signatureDe(rows[0] ?? null, 'Console');
+  }
+
+  private signatureDe(l: LigneMarque | null, nomSansMarque: string): Signature {
+    const m = l === null || l.nom === null ? null : marquePublique({ ...l, nom: l.nom, couleur: l.couleur!, email_support: l.email_support! });
+    return {
+      nom: m?.nom ?? nomSansMarque, couleur: m?.couleur ?? null, support: m?.emailSupport ?? null,
+      logo: m?.logo ? `${this.neutre}${m.logo}` : null, domaine: this.config.DOMAINE_AGENCES,
+    };
   }
 
   private neutreConsole(sousDomaine: string | null): string {

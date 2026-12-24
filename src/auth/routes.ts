@@ -13,6 +13,7 @@ import type { GoogleIdentity } from './google';
 import { DuplicateEmailError } from '../user/store.pg';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
 import { journaliser } from '../lib/journal';
+import type { Signature } from '../agences/signature';
 import { journaliserMotDePasse, marquerConnexion, type ComptesAuthDep, type JournalCompte } from './comptes';
 import { entrerParGoogle } from './entree-google';
 import { compterEssai, empreinteTentative, FILET_PAR_ADRESSE, verifierTentative, type ReglageEssais } from './tentatives';
@@ -70,7 +71,7 @@ export interface AuthRouteDeps extends MfaDeps {
    * Envoi d'e-mail (Resend) pour les liens. Absent : forgot-password répond 200 sans rien envoyer, et la demande du lien
    * d'inscription rend 503. `tags` : l'étiquette Resend que le webhook lit (lien d'inscription).
    */
-  sendEmail?(input: { to: string; subject: string; text: string; html?: string; tags?: Array<{ name: string; value: string }> }): Promise<void>;
+  sendEmail?(input: { to: string; subject: string; text: string; html?: string; tags?: Array<{ name: string; value: string }>; signature?: Signature | null }): Promise<void>;
   /**
    * Le défi Cloudflare Turnstile : celui de la demande d'inscription (lot identité B), et celui qu'exige le filet par
    * adresse d'un essai de mot de passe (lot E de l'audit). Absent (clé secrète non posée) : pas de défi, les plafonds
@@ -85,6 +86,8 @@ export interface AuthRouteDeps extends MfaDeps {
   appUrl?: string;
   /** La console d'où vient la demande (`AdressesDesEspaces.consoleDeLaPage`) : un mot de passe perdu y ramène. Absente : `appUrl`. */
   consoleDeLaPage?(origine: string | undefined): Promise<string>;
+  /** Au nom de qui écrire, d'après cette console (`AdressesDesEspaces.signatureDeLaConsole`). Absente : au nôtre. */
+  signatureDeLaConsole?(laConsole: string): Promise<Signature | null>;
   /** Ceux de ces espaces que la page d'où l'on se connecte ouvre (`AdressesDesEspaces.espacesDeLaPage`). Absente : tous. */
   espacesDeLaPage?(origine: string | undefined, tenantIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** Durée de validité d'un lien de reset (ms). */
@@ -577,12 +580,13 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
         const compte = await deps.comptes.compteAReinitialiser(email); // null si inconnue, sans mdp ou tout révoqué
         if (compte) {
           const laConsole = (await deps.consoleDeLaPage?.(req.headers.origin)) ?? deps.appUrl;
+          const signature = (await deps.signatureDeLaConsole?.(laConsole)) ?? null;
           const raw = await deps.tokens.create('reset', compte.id, deps.resetTtlMs ?? 60 * 60 * 1000);
           journaliserMotDePasse(deps, compte.id, 'mot_de_passe.lien_demande');
           // Envoi en fire-and-forget : la réponse ne dépend pas de la latence de Resend, qui trahirait une adresse
           // connue. Son échec s'écrit au journal, comme celui du lien d'inscription (2026-12-15 : il se perdait sans
           // trace) ; la réponse, elle, ne change pas. La ligne porte l'erreur de Resend, jamais le jeton.
-          void deps.sendEmail({ to: email, ...emailReinitialisation(compte.langue, `${laConsole}/reset/${raw}`) })
+          void deps.sendEmail({ to: email, ...emailReinitialisation(compte.langue, `${laConsole}/reset/${raw}`, signature), signature })
             .catch((err: unknown) => { journaliser('error', 'reinitialisation_envoi_echec', { err }); });
         }
       } catch {

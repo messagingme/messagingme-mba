@@ -5,6 +5,7 @@ import { EcrireSurWhatsApp } from '@/components/AideParWhatsApp';
 import { Icone } from '@/components/Icone';
 import { TOUJOURS_LA } from '@/lib/fenetre-meta';
 import { useLocale, useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { captureDe, MODE_OPERATOIRE, morceauxDeConsigne, NOM_DU_CAS, type CasModeOperatoire, type Repere } from '@/lib/partage/mode-operatoire';
 
 /**
@@ -32,6 +33,7 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
   numeroAide?: string | null;
 }) {
   const t = useT();
+  const chezNous = useChezNous();
   const { locale } = useLocale();
   const l = locale === 'en' ? 'en' : 'fr';
   const ecrans = MODE_OPERATOIRE[cas];
@@ -74,7 +76,7 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
               <p className="mt-1">
                 {qr && t(TOUJOURS_LA.autre.fr, TOUJOURS_LA.autre.en)}
                 <button type="button" onClick={onEcrire} data-testid="toujours-la-ecrire" className="font-semibold text-brand-600 hover:underline">
-                  {t('Écrivez-nous (réponse sous 4 h ouvrées)', 'Write to us (reply within 4 business hours)')}
+                  {chezNous ? t('Écrivez-nous (réponse sous 4 h ouvrées)', 'Write to us (reply within 4 business hours)') : t('Écrivez-nous', 'Write to us')}
                 </button>
               </p>
             )}
@@ -108,7 +110,7 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
         <p className="border-t border-ink-200 px-4 py-3 text-xs text-ink-700">
           {t('Bloqué ? ', 'Stuck? ')}
           <button type="button" onClick={onEcrire} data-testid="mode-operatoire-ecrire" className="font-semibold text-brand-600 hover:underline">
-            {t('Écrivez-nous (réponse sous 4 h ouvrées)', 'Write to us (reply within 4 business hours)')}
+            {chezNous ? t('Écrivez-nous (réponse sous 4 h ouvrées)', 'Write to us (reply within 4 business hours)') : t('Écrivez-nous', 'Write to us')}
           </button>
           {fenetreOuverte && t(' : la fenêtre de Meta passera derrière.', ': Meta’s window will go behind.')}
         </p>

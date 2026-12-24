@@ -53,9 +53,9 @@ export const adresseRetourConsoleWoo = (baseConsole: string): string => `${sansB
 export const adresseReceptionWoo = (baseApi: string, reception: string): string => `${sansBarreFinale(baseApi)}/woocommerce/webhooks/${reception}`;
 
 /** Le nom de l'application sur l'écran « Approuver », qui devient aussi celui de la clé chez WooCommerce. */
-export function nomApplicationWoo(nomEspace: string | null): string {
+export function nomApplicationWoo(nomEspace: string | null, produit: string): string {
   const nom = (nomEspace ?? '').replace(/\s+/g, ' ').trim().slice(0, NOM_ESPACE_MAX);
-  return nom === '' ? 'Messaging Me' : `Messaging Me, espace « ${nom} »`;
+  return nom === '' ? produit : `${produit}, espace « ${nom} »`;
 }
 
 /** L'empreinte SHA-256 d'un jeton : seule elle est gardée en base. */
@@ -71,9 +71,10 @@ export interface DepsGestionWoo {
   supprimerWebhook(adresse: string, cles: ClesWoo, id: number): Promise<{ ok: true } | RefusWoo>;
   /** `ENCRYPTION_KEY` sait chiffrer : sans elle, aucune clé de boutique ne peut être gardée. Sondé au câblage. */
   chiffrementPret: boolean;
-  /** `PUBLIC_API_URL` : le retour de WooCommerce, la page de retour de Claude Code et nos webhooks s'en dérivent. */
-  baseApi: string;
-  /** `APP_URL` : le retour de la porte console. */
+  /** L'API vue par cet espace (`racinePublique`) : le retour de WooCommerce, la page de retour de Claude Code et nos webhooks s'en dérivent. */
+  baseApi: AdresseParEspace;
+  /** Le nom du produit pour cet espace : celui de l'agence chez un marchand. */
+  nomDuProduit(tenantId: string): Promise<string>;
   /** La console de l'espace, où la boutique ramène. */
   baseConsole: AdresseParEspace;
   now?: () => number;
@@ -85,7 +86,7 @@ export interface DemandeWoo { lien: string; expireLe: string; adresse: string }
 export async function demanderBranchement(
   deps: DepsGestionWoo, tenantId: string, saisie: { adresse: unknown }, par: string | null, origine: OrigineWoo,
 ): Promise<IssueWoo<DemandeWoo>> {
-  if (!wooBranchable(deps.chiffrementPret, deps.baseApi)) {
+  if (!wooBranchable(deps.chiffrementPret, await deps.baseApi(tenantId))) {
     return refus(503, 'Le branchement d’une boutique WooCommerce n’est pas configuré sur cette instance.');
   }
   const saisie1 = adresseBoutique(saisie.adresse);
@@ -102,10 +103,10 @@ export async function demanderBranchement(
   await deps.store.ouvrirAutorisation(tenantId, { empreinte: empreinteJeton(jeton), adresse, origine, par, expireLe });
   const lien = lienAutorisation({
     adresse,
-    nomApp: nomApplicationWoo(await deps.store.nomEspace(tenantId)),
+    nomApp: nomApplicationWoo(await deps.store.nomEspace(tenantId), await deps.nomDuProduit(tenantId)),
     jeton,
-    retour: origine === 'console' ? adresseRetourConsoleWoo(await deps.baseConsole(tenantId)) : adresseRetourWoo(deps.baseApi),
-    rappel: adresseRappelWoo(deps.baseApi),
+    retour: origine === 'console' ? adresseRetourConsoleWoo(await deps.baseConsole(tenantId)) : adresseRetourWoo(await deps.baseApi(tenantId)),
+    rappel: adresseRappelWoo(await deps.baseApi(tenantId)),
   });
   journaliser('info', 'woocommerce_branchement_demande', { tenantId, origine });
   return { ok: true, valeur: { lien, expireLe: expireLe.toISOString(), adresse } };
@@ -174,7 +175,7 @@ export async function etatWoo(deps: DepsGestionWoo, tenantId: string): Promise<E
   ]);
   const maintenant = (deps.now ?? Date.now)();
   return {
-    branchable: wooBranchable(deps.chiffrementPret, deps.baseApi),
+    branchable: wooBranchable(deps.chiffrementPret, await deps.baseApi(tenantId)),
     boutique: boutique === null ? null : { ...boutique, webhooksOk: boutique.etat === 'connectee' && boutique.webhooks.length >= 2 },
     demande: demande === null ? null : {
       ...demande,
@@ -201,7 +202,7 @@ export async function couperWoo(deps: DepsGestionWoo, tenantId: string): Promise
     }
   }
   const changee = await deps.store.couper(tenantId, 'débranchée depuis Messaging Me');
-  return { ok: true, valeur: { dejaCoupee: !changee, cleARevoquer: nomApplicationWoo(await deps.store.nomEspace(tenantId)) } };
+  return { ok: true, valeur: { dejaCoupee: !changee, cleARevoquer: nomApplicationWoo(await deps.store.nomEspace(tenantId), await deps.nomDuProduit(tenantId)) } };
 }
 
 /** L'attestation du consentement des clients : la phrase de Shopify (elle ne nomme aucune plateforme), historisée. */

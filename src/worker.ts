@@ -213,6 +213,8 @@ import { FILE_EMAILS_PRODUIT } from './emails-produit/emission';
 import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerClientConversions, creerTravailConversion, reprendreLesConversions } from './pub/envoi';
 import { adressesPubliques } from './lib/adresses-publiques';
+import { AdressesDesEspaces } from './agences/adresses';
+import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { creerPierreTombale } from './ops/espaces-supprimes.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { commissionPour } from './offres/commission';
@@ -306,6 +308,9 @@ export async function demarrerWorker(): Promise<void> {
     console.warn('[pg-boss:worker] avertissement', msg);
     alert('pgboss-avertissement', `avertissement pg-boss : ${msg}`);
   });
+  // Avant toute file : un lien de conversation part d'ici (HubSpot, webhooks sortants, e-mails).
+  const adresses = new AdressesDesEspaces(pool, config);
+  await adresses.suivre(poserConsoleDesEspaces);
   await queue.start();
 
   /**
@@ -764,8 +769,9 @@ export async function demarrerWorker(): Promise<void> {
       listerNosWebhooks: (adresse, cles, url) => listerNosWebhooks(adresse, cles, url),
       creerWebhook: (adresse, cles, w) => creerWebhook(adresse, cles, w),
       reactiverWebhook: (adresse, cles, id) => reactiverWebhook(adresse, cles, id),
-      envoyerEmail: envoisResend ? (message) => envoisResend.produit(message) : null,
-      baseApi: config.PUBLIC_API_URL,
+      envoyerEmail: envoisResend ? async (tenantId, message) => envoisResend.produit(message, await adresses.signature(tenantId)) : null,
+      baseApi: adresses.racinePublique,
+      nomDuProduit: adresses.nomDuProduit,
     }, job.data);
   });
 

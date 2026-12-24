@@ -21,10 +21,10 @@ function monter(o: {
   autorisation?: AutorisationRecue | null; reglages?: { ok: true; devise: string | null; email: string | null } | RefusWoo;
   connexion?: IssueConnexionWoo; presents?: WebhookWoo[]; creation?: (topic: string) => { ok: true; id: number } | RefusWoo;
   email?: 'sans_resend' | 'leve'; avisDejaPris?: boolean; vue?: VueBoutiqueWoo; duJour?: number; finirLeve?: boolean;
-  sonde?: string; reactivation?: { ok: true } | RefusWoo; baseApi?: string;
+  sonde?: string; reactivation?: { ok: true } | RefusWoo; baseApi?: string; produit?: string;
 } = {}) {
   const journal = {
-    finies: [] as (string | null)[], connexions: [] as unknown[], crees: [] as { topic: string; url: string; secret: string }[],
+    finies: [] as (string | null)[], connexions: [] as unknown[], crees: [] as { nom: string; topic: string; url: string; secret: string }[],
     notes: [] as number[][], emails: [] as { to: string; subject: string; text: string }[], reglages: [] as unknown[], reactives: [] as number[],
   };
   let finirLeve = o.finirLeve ?? false;
@@ -52,12 +52,13 @@ function monter(o: {
     listerNosWebhooks: async () => ({ ok: true, webhooks: o.presents ?? [] }),
     creerWebhook: async (_a, _c, w) => { journal.crees.push(w); return o.creation ? o.creation(w.topic) : { ok: true, id: 100 + journal.crees.length }; },
     reactiverWebhook: async (_a, _c, id) => { journal.reactives.push(id); return o.reactivation ?? { ok: true }; },
-    envoyerEmail: o.email === 'sans_resend' ? null : async (m) => {
+    envoyerEmail: o.email === 'sans_resend' ? null : async (_t, m) => {
       if (o.email === 'leve') throw new Error('Resend en panne');
       journal.emails.push({ to: m.to, subject: m.subject, text: m.text });
       return { id: 'r1' };
     },
-    baseApi: o.baseApi ?? 'https://api.messagingme.app',
+    baseApi: async () => o.baseApi ?? 'https://api.messagingme.app',
+    nomDuProduit: async () => o.produit ?? 'Messaging Me',
   };
   return { deps, journal };
 }
@@ -175,15 +176,25 @@ describe('finaliserBranchement', () => {
   });
 });
 
+describe('chez le client d’une agence', () => {
+  it('🔴 la boutique ne voit que le nom de l’agence : ses webhooks, leur adresse et l’e-mail de sécurité', async () => {
+    const { deps, journal } = monter({ produit: 'Agence Paul', baseApi: 'https://api.agences.exemple' });
+    expect(await finaliserBranchement(deps, { tenantId: T, empreinte: E })).toBe('branchee');
+    expect(journal.crees.map((w) => w.nom)).toEqual(['Agence Paul (order.created)', 'Agence Paul (order.updated)']);
+    expect(JSON.stringify([journal.crees, journal.emails])).not.toMatch(/messaging ?me/i);
+    expect(journal.emails).toHaveLength(1);
+  });
+});
+
 describe('messageAvisWoo', () => {
   it('nomme la boutique, l’espace, la date, et le geste pour révoquer la clé, en français et en anglais', () => {
     const le = new Date('2026-12-05T10:00:00Z');
-    const fr = messageAvisWoo('fr', { adresse: ADRESSE, nomEspace: 'Démo', le });
+    const fr = messageAvisWoo('fr', { adresse: ADRESSE, nomEspace: 'Démo', produit: 'Messaging Me', le });
     expect(fr.subject).toBe('Votre boutique WooCommerce a été branchée à Messaging Me');
     expect(fr.text).toContain(`La boutique ${ADRESSE} a été branchée à l’espace « Démo » de Messaging Me le 5 décembre 2026 à 11:00.`);
     expect(fr.text).toContain('WooCommerce > Réglages > Avancé > API REST, supprimez la clé « Messaging Me, espace « Démo » ».');
-    const en = messageAvisWoo('en', { adresse: ADRESSE, nomEspace: null, le });
-    expect(messageAvisWoo('fr', { adresse: ADRESSE, nomEspace: 'x'.repeat(500), le }).text).not.toContain('x'.repeat(61));
+    const en = messageAvisWoo('en', { adresse: ADRESSE, nomEspace: null, produit: 'Messaging Me', le });
+    expect(messageAvisWoo('fr', { adresse: ADRESSE, nomEspace: 'x'.repeat(500), produit: 'Messaging Me', le }).text).not.toContain('x'.repeat(61));
     expect(en.text).toContain('WooCommerce > Settings > Advanced > REST API, delete the key « Messaging Me ».');
     expect(`${fr.text}${en.text}`).not.toMatch(/[–—]/);
   });

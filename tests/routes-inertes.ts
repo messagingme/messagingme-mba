@@ -1713,7 +1713,7 @@ export const mcpWoocommerceInerte: Pick<DepsMcp, 'woocommerce'> = {
       sonder: neDevraitPasEtreAppelee('woocommerce.sonder'),
       supprimerWebhook: neDevraitPasEtreAppelee('woocommerce.supprimerWebhook'),
       chiffrementPret: true,
-      baseApi: 'https://api.exemple.fr',
+      baseApi: async () => 'https://api.exemple.fr', nomDuProduit: async () => 'Messaging Me',
       baseConsole: async () => 'https://console.exemple.fr',
     },
     lignes: {

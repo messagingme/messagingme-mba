@@ -167,7 +167,16 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect(await ouverts('https://autre.agences.invalid')).toEqual([]);
     for (const o of [undefined, 'https://console.nous.invalid']) expect(await ouverts(o)).toEqual([...tous].sort());
 
+    // Au nom de qui on écrit : la marque servie, l'agence elle-même et un client direct gardant le nôtre.
+    const signee = { nom: 'Habillée', couleur: '#0066aa', support: 'aide@agence.invalid', logo: expect.stringMatching(/^https:\/\/api\.agences\.invalid\/marque\/logo\/[0-9a-f]{32}\.png$/), domaine: 'agences.invalid' };
+    expect(await adresses.signature(marchand)).toEqual(signee);
+    for (const t of [direct, a.tenantId]) expect(await adresses.signature(t)).toBeNull();
+    expect(await adresses.signatureDeLaConsole(`https://habille-${suffixe}.agences.invalid`)).toEqual(signee);
+    expect(await adresses.signatureDeLaConsole('https://connexion.agences.invalid')).toMatchObject({ nom: 'Console', support: null });
+    expect(await adresses.signatureDeLaConsole('https://console.nous.invalid')).toBeNull();
+
     await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });
     expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
+    expect(await adresses.signature(marchand)).toMatchObject({ nom: 'Agence', couleur: null, logo: null, support: null });
   });
 });

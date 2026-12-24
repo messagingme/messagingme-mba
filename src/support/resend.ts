@@ -1,4 +1,5 @@
 import { envoyerTelegram } from '../ops/telegram';
+import { signerParLAgence, type Signature } from '../agences/signature';
 import { creerVeilleResend, lireCompteurs, SANS_COMPTEURS, type VeilleResend } from './resend-veille';
 
 /** Le transport HTTP minimal de Resend (POST /emails), partagé par tous les e-mails de l'application. */
@@ -44,8 +45,8 @@ export type MessageResend = Omit<SendEmailInput, 'from'>;
  * un `this`, contrairement aux méthodes d'une instance.
  */
 export interface EnvoisResend {
-  /** E-mails d'authentification et du produit, signés « Messaging Me ». */
-  produit: (message: MessageResend) => Promise<{ id: string }>;
+  /** E-mails d'authentification et du produit, signés « Messaging Me », ou par l'agence qui tient l'espace. */
+  produit: (message: MessageResend, signature?: Signature | null) => Promise<{ id: string }>;
   /** Messages adressés à l'équipe depuis le support de la console ou la vitrine. */
   support: (message: MessageResend) => Promise<{ id: string }>;
 }
@@ -132,7 +133,7 @@ export const DELAI_RESEND_MS = 30_000;
 export function creerEnvoisResend(apiKey: string, supportFrom: string, fetchImpl: FetchLike = fetch, veille: VeilleResend = veilleTelegram()): EnvoisResend {
   const client = new ResendClient(apiKey, (url, init) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(DELAI_RESEND_MS) }), undefined, veille);
   return {
-    produit: (message) => client.send({ ...message, from: `Messaging Me <${supportFrom}>` }),
+    produit: (message, signature) => client.send(signature ? signerParLAgence(message, signature) : { ...message, from: `Messaging Me <${supportFrom}>` }),
     support: (message) => client.send({ ...message, from: supportFrom }),
   };
 }

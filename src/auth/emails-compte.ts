@@ -1,5 +1,6 @@
 import { libelleInvitant } from '../../web/lib/partage/invitation';
 import type { Langue } from '../../web/lib/partage/langues';
+import { auNomDe, type Signature } from '../agences/signature';
 import { escapeHtml } from '../crm/render';
 import { renderBrandedEmail } from '../support/email-templates';
 
@@ -139,27 +140,43 @@ const INVITATION: Readonly<Record<Langue, TextesInvitation>> = {
   },
 };
 
+/** Dans un corps HTML déjà échappé, le nom de l'agence (saisi par elle) s'échappe aussi. */
+const enHtml = (html: string, s: Signature | null): string => auNomDe(html, s && { ...s, nom: escapeHtml(s.nom) });
+
+/** Chez une agence, on entre par mot de passe : Google n’y est pas proposé (`GoogleButton`). */
+const SANS_GOOGLE: Readonly<Record<Langue, { entrer: string; lien: string }>> = {
+  fr: { entrer: 'Le bouton ci-dessous ouvre l’invitation : vous y entrez avec un mot de passe.', lien: 'Ouvrez ce lien pour rejoindre l’espace :' },
+  en: { entrer: 'The button below opens the invitation: you join with a password.', lien: 'Open this link to join the workspace:' },
+  es: { entrer: 'El botón de abajo abre la invitación: puede entrar con una contraseña.', lien: 'Abra este enlace para unirse al espacio:' },
+  pt: { entrer: 'O botão abaixo abre o convite: você entra com uma senha.', lien: 'Abra este link para entrar no espaço:' },
+  de: { entrer: 'Die Schaltfläche unten öffnet die Einladung: Sie treten mit einem Passwort bei.', lien: 'Öffnen Sie diesen Link, um dem Arbeitsbereich beizutreten:' },
+  it: { entrer: 'Il pulsante qui sotto apre l’invito: può entrare con una password.', lien: 'Apra questo link per entrare nello spazio:' },
+  tr: { entrer: 'Aşağıdaki düğme daveti açar: bir parolayla katılırsınız.', lien: 'Çalışma alanına katılmak için bu bağlantıyı açın:' },
+};
+
 /** L'invitation d'un membre. L'appel reste neutre (« Rejoindre l'espace ») : la page demande, selon l'adresse, Google ou un mot de passe. */
-export function emailInvitation(langue: Langue, i: Invitation): EmailCompte {
-  const t = INVITATION[langue];
+export function emailInvitation(langue: Langue, i: Invitation, signature: Signature | null = null): EmailCompte {
+  const t = signature === null ? INVITATION[langue] : { ...INVITATION[langue], ...SANS_GOOGLE[langue] };
+  const n = (texte: string): string => auNomDe(texte, signature);
   const qui = libelleInvitant(i.inviterName, i.inviterEmail);
   const espace = (i.workspaceName ?? '').trim();
   const role = t.roles[i.role] ?? i.role;
   const gras = (v: string) => (v ? `<strong>${escapeHtml(v)}</strong>` : '');
-  const titre = t.titre(espace);
+  const titre = n(t.titre(espace));
   return {
     subject: titre,
-    text: `${t.accroche(qui, espace)}\n\n${t.lien}\n${i.acceptUrl}\n\n${t.duree}`,
+    text: `${n(t.accroche(qui, espace))}\n\n${t.lien}\n${i.acceptUrl}\n\n${t.duree}`,
     html: renderBrandedEmail({
       langue,
       title: titre,
-      bodyHtml: `<p style="margin:0 0 14px 0;">${t.accroche(gras(qui), gras(espace))}</p>\n`
+      bodyHtml: `<p style="margin:0 0 14px 0;">${enHtml(t.accroche(gras(qui), gras(espace)), signature)}</p>\n`
         + `<p style="margin:0 0 14px 0;">${t.role(gras(role))} ${t.entrer}</p>`,
       ctaLabel: t.bouton,
       ctaUrl: i.acceptUrl,
-      preheader: t.accroche(qui, espace),
+      preheader: n(t.accroche(qui, espace)),
       footnote: t.duree,
-      pied: t.pied,
+      pied: n(t.pied),
+      signature,
     }),
   };
 }
@@ -226,14 +243,15 @@ const REINITIALISATION: Readonly<Record<Langue, TextesReinitialisation>> = {
 };
 
 /** Le mot de passe oublié. Aucune valeur saisie n'y entre, seulement notre lien. */
-export function emailReinitialisation(langue: Langue, lien: string): EmailCompte {
+export function emailReinitialisation(langue: Langue, lien: string, signature: Signature | null = null): EmailCompte {
   const t = REINITIALISATION[langue];
+  const sujet = auNomDe(t.sujet, signature);
   return {
-    subject: t.sujet,
+    subject: sujet,
     text: `${t.corps}\n\n${lien}\n\n${t.duree}\n${t.ignorer}`,
     html: renderBrandedEmail({
-      langue, title: t.sujet, bodyHtml: `<p>${escapeHtml(t.corps)}</p><p>${escapeHtml(t.ignorer)}</p>`,
-      ctaLabel: t.bouton, ctaUrl: lien, preheader: t.duree, footnote: t.duree, pied: t.pied,
+      langue, title: sujet, bodyHtml: `<p>${escapeHtml(t.corps)}</p><p>${escapeHtml(t.ignorer)}</p>`,
+      ctaLabel: t.bouton, ctaUrl: lien, preheader: t.duree, footnote: t.duree, pied: auNomDe(t.pied, signature), signature,
     }),
   };
 }

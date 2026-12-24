@@ -59,7 +59,7 @@ function monter() {
       sonder: async (adresse) => ({ ok: true, adresse, nom: 'Boutique' }),
       supprimerWebhook: async () => ({ ok: true }),
       chiffrementPret: true,
-      baseApi: 'https://api.messagingme.app',
+      baseApi: async () => 'https://api.messagingme.app', nomDuProduit: async () => 'Messaging Me',
       baseConsole: async () => 'https://console.messagingme.app',
     },
     // Les lignes (lot 2) : un numéro relié par QR code, pour que l'interrupteur et l'attestation s'arrêtent avant Meta ;

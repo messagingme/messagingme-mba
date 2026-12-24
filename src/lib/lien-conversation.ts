@@ -23,9 +23,16 @@ export function lienConversation(base: string, tenantId: string, conversationId:
 }
 
 /**
+ * La console de chaque espace, lisible sans attendre : les lectures de fiches composent ces liens ligne par ligne. Celle de
+ * l'instance tant que rien n'est posé ; `AdressesDesEspaces.suivre` y met celle de l'agence pour ses marchands (marque blanche).
+ */
+let consoleDe: (tenantId: string) => string = () => config.APP_URL;
+export const poserConsoleDesEspaces = (f: (tenantId: string) => string): void => { consoleDe = f; };
+
+/**
  * L'adresse sur la console de CETTE instance (`APP_URL`, la base des liens d'e-mail) : celle que le socle câble pour
  * les e-mails, HubSpot et le connecteur, et que les lectures de fiche posent dans `lien_conversation`.
  */
 export function lienConversationConsole(tenantId: string, conversationId: string): string {
-  return lienConversation(config.APP_URL, tenantId, conversationId);
+  return lienConversation(consoleDe(tenantId), tenantId, conversationId);
 }

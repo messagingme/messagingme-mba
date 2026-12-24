@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { DuplicateEmailError } from '../user/store.pg';
 import type { UserRow, UserMutation } from '../user/store.pg';
+import type { Signature } from '../agences/signature';
 import type { Guard } from '../auth/middleware';
 import { verifyPassword } from '../auth/password';
 import { RateLimiter } from '../auth/rate-limit';
@@ -31,7 +32,9 @@ export interface UsersRouteDeps {
    */
   lienInvitation(tenantId: string, userId: string): Promise<string | null | { refus: 'compte_agence' }>;
   /** Envoi de l'email d'invitation (Resend). Absent -> l'invitation est créée mais aucun email n'est envoyé. */
-  sendEmail?(input: { to: string; subject: string; text: string; html?: string }): Promise<void>;
+  sendEmail?(input: { to: string; subject: string; text: string; html?: string; signature?: Signature | null }): Promise<void>;
+  /** Au nom de qui part l'invitation : l'agence qui tient l'espace, ou `null`. Une lecture ratée retient l'e-mail, pas l'invitation. */
+  signatureDe?(tenantId: string): Promise<Signature | null>;
   mfa: {
     /**
      * Réinitialise le second facteur d'un membre (téléphone perdu, codes de secours épuisés). `autres_espaces` =
@@ -108,7 +111,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const nomEspaceSchema = z.object({ nom: nomEspace });
 
 /** Ce qu'une invitation demande : le dépôt des membres, le lien, l'e-mail, l'adresse de la console, le journal. */
-export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe'> & {
+export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'> & {
   users: Pick<MembresDep, 'createPending' | 'getById' | 'getTenantName'>; audit: AuditSink | undefined;
 };
 /** Un compte tenu par l'agence de l'espace (0367) : le même refus pour chaque geste de Compte & équipe et de Claude. */
@@ -152,7 +155,8 @@ export async function inviterMembre(
     let emailSent = false;
     // Une adresse illisible n'annule pas l'invitation : le lien se copie ensuite depuis l'écran.
     const laConsole = await deps.consoleDe(tenant).catch(() => '');
-    if (deps.sendEmail && laConsole) {
+    const signature = deps.signatureDe ? await deps.signatureDe(tenant).catch(() => undefined) : null;
+    if (deps.sendEmail && laConsole && signature !== undefined) {
       // Personnalisation au mieux : le nom et l'adresse de l'invitant, l'espace, et la langue de la personne invitée. Une
       // panne de lecture ne bloque jamais l'invitation : formulation générique, en français.
       const [inviteur, workspaceName, invite] = await Promise.all([
@@ -164,9 +168,9 @@ export async function inviterMembre(
         inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl: `${laConsole}/invite/${raw}`,
         // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
         role: user.role,
-      });
+      }, signature);
       try {
-        await deps.sendEmail({ to: email, ...mail });
+        await deps.sendEmail({ to: email, ...mail, signature });
         emailSent = true;
       } catch {
         // L'invitation (compte + lien) est déjà créée ; l'admin pourra ré-inviter si l'email a échoué.

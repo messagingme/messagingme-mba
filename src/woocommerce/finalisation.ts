@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { journaliser } from '../lib/journal';
 import type { ClesWoo, RefusWoo, WebhookWoo } from './api';
 import { adresseReceptionWoo, nomApplicationWoo, PHRASE_AILLEURS, PHRASE_AUTRE_PLATEFORME } from './gestion';
+import type { AdresseParEspace } from '../agences/adresses';
 import type { PgWooStore } from './store.pg';
 import type { MessageResend } from '../support/resend';
 
@@ -39,9 +40,11 @@ export interface DepsFinalisationWoo {
   listerNosWebhooks(adresse: string, cles: ClesWoo, url: string): Promise<{ ok: true; webhooks: WebhookWoo[] } | RefusWoo>;
   creerWebhook(adresse: string, cles: ClesWoo, w: { nom: string; topic: string; url: string; secret: string }): Promise<{ ok: true; id: number } | RefusWoo>;
   reactiverWebhook(adresse: string, cles: ClesWoo, id: number): Promise<{ ok: true } | RefusWoo>;
-  /** `envoisResend.produit` ; `null` = Resend absent de l'instance : l'e-mail est sauté, rien n'échoue. */
-  envoyerEmail: ((m: MessageResend) => Promise<{ id: string }>) | null;
-  baseApi: string;
+  /** `envoisResend.produit`, au nom de l'agence chez un marchand ; `null` = Resend absent de l'instance : l'e-mail est sauté, rien n'échoue. */
+  envoyerEmail: ((tenantId: string, m: MessageResend) => Promise<{ id: string }>) | null;
+  /** L'API vue par cet espace (`racinePublique`), et le nom du produit pour lui : la boutique les voit tous les deux. */
+  baseApi: AdresseParEspace;
+  nomDuProduit(tenantId: string): Promise<string>;
 }
 
 export type IssueFinalisation = 'branchee' | 'deja_finie' | 'introuvable' | 'cles_refusees' | 'boutique_ailleurs' | 'autre_plateforme';
@@ -74,9 +77,10 @@ export async function finaliserBranchement(deps: DepsFinalisationWoo, job: JobBr
   const acces = await deps.store.acces(tenantId);
   // Sans adresse publique de l'API, nos webhooks n'auraient pas d'adresse : la boutique reste branchée, sans eux, et
   // l'état le dit (moins de deux webhooks).
-  if (acces !== null && deps.baseApi.trim() === '') journaliser('error', 'woocommerce_sans_adresse_publique', { tenantId });
-  if (acces !== null && deps.baseApi.trim() !== '') {
-    const { ids } = await reprendreNosWebhooks(deps, tenantId, a.adresse, cles, adresseReceptionWoo(deps.baseApi, acces.reception), acces.secretWebhooks);
+  const baseApi = await deps.baseApi(tenantId);
+  if (acces !== null && baseApi.trim() === '') journaliser('error', 'woocommerce_sans_adresse_publique', { tenantId });
+  if (acces !== null && baseApi.trim() !== '') {
+    const { ids } = await reprendreNosWebhooks(deps, tenantId, a.adresse, cles, adresseReceptionWoo(baseApi, acces.reception), acces.secretWebhooks);
     await deps.store.noterWebhooks(tenantId, ids);
   }
 
@@ -87,7 +91,7 @@ export async function finaliserBranchement(deps: DepsFinalisationWoo, job: JobBr
 }
 
 /** Ce que la reprise de nos webhooks appelle chez la boutique (`src/woocommerce/api.ts`, liés par le câblage). */
-export type DepsWebhooksWoo = Pick<DepsFinalisationWoo, 'listerNosWebhooks' | 'creerWebhook' | 'reactiverWebhook'>;
+export type DepsWebhooksWoo = Pick<DepsFinalisationWoo, 'listerNosWebhooks' | 'creerWebhook' | 'reactiverWebhook' | 'nomDuProduit'>;
 
 /**
  * NOS DEUX WEBHOOKS, REPRIS (la finalisation, puis la relecture de sûreté du lot 2) : un des nôtres présent et actif est
@@ -112,7 +116,7 @@ export async function reprendreNosWebhooks(
         continue;
       }
     }
-    const cree = await deps.creerWebhook(adresse, cles, { nom: `Messaging Me (${topic})`, topic, url, secret });
+    const cree = await deps.creerWebhook(adresse, cles, { nom: `${await deps.nomDuProduit(tenantId)} (${topic})`, topic, url, secret });
     if (cree.ok) ids.push(cree.id);
     else journaliser('warn', 'woocommerce_webhook_non_cree', { tenantId, topic, cause: cree.cause });
   }
@@ -130,11 +134,12 @@ async function envoyerAvis(deps: DepsFinalisationWoo, tenantId: string, par: str
     journaliser('warn', 'woocommerce_avis_borne', { tenantId });
     return;
   }
+  const produit = await deps.nomDuProduit(tenantId);
   if (!(await deps.store.reserverAvis(tenantId))) return;
   try {
     const nomEspace = await deps.store.nomEspace(tenantId);
-    const m = messageAvisWoo(await deps.store.langueDe(tenantId, par), { adresse: b.adresse, nomEspace, le: new Date(b.brancheeLe) });
-    await deps.envoyerEmail({ to: b.email, ...m, cleIdempotence: `woocommerce-avis-${tenantId}-${b.brancheeLe}` });
+    const m = messageAvisWoo(await deps.store.langueDe(tenantId, par), { adresse: b.adresse, nomEspace, produit, le: new Date(b.brancheeLe) });
+    await deps.envoyerEmail(tenantId, { to: b.email, ...m, cleIdempotence: `woocommerce-avis-${tenantId}-${b.brancheeLe}` });
   } catch (err) {
     journaliser('warn', 'woocommerce_avis_non_envoye', { tenantId, erreur: String(err) });
   }
@@ -142,32 +147,32 @@ async function envoyerAvis(deps: DepsFinalisationWoo, tenantId: string, par: str
 
 /** Le texte de l'e-mail de sécurité : la boutique, l'espace, la date, et le geste pour révoquer la clé. */
 export function messageAvisWoo(
-  langue: 'fr' | 'en', p: { adresse: string; nomEspace: string | null; le: Date },
+  langue: 'fr' | 'en', p: { adresse: string; nomEspace: string | null; produit: string; le: Date },
 ): { subject: string; text: string } {
-  const cle = nomApplicationWoo(p.nomEspace);
-  const espace = (p.nomEspace ?? '').replace(/\s+/g, ' ').trim().slice(0, NOM_ESPACE_MAX) || 'Messaging Me';
+  const cle = nomApplicationWoo(p.nomEspace, p.produit);
+  const espace = (p.nomEspace ?? '').replace(/\s+/g, ' ').trim().slice(0, NOM_ESPACE_MAX) || p.produit;
   if (langue === 'en') {
     const date = p.le.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
     return {
-      subject: 'Your WooCommerce store was connected to Messaging Me',
+      subject: `Your WooCommerce store was connected to ${p.produit}`,
       text: [
         'Hello,', '',
-        `The store ${p.adresse} was connected to the « ${espace} » workspace of Messaging Me on ${date} (Paris time).`, '',
+        `The store ${p.adresse} was connected to the « ${espace} » workspace of ${p.produit} on ${date} (Paris time).`, '',
         'If you made this connection, there is nothing to do.', '',
         `Otherwise, revoke the access now: in your WordPress, WooCommerce > Settings > Advanced > REST API, delete the key « ${cle} ».`, '',
-        'The Messaging Me team',
+        `The ${p.produit} team`,
       ].join('\n'),
     };
   }
   const date = p.le.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
   return {
-    subject: 'Votre boutique WooCommerce a été branchée à Messaging Me',
+    subject: `Votre boutique WooCommerce a été branchée à ${p.produit}`,
     text: [
       'Bonjour,', '',
-      `La boutique ${p.adresse} a été branchée à l’espace « ${espace} » de Messaging Me le ${date}.`, '',
+      `La boutique ${p.adresse} a été branchée à l’espace « ${espace} » de ${p.produit} le ${date}.`, '',
       'Si vous êtes à l’origine de ce branchement, vous n’avez rien à faire.', '',
       `Sinon, révoquez l’accès dès maintenant : dans votre WordPress, WooCommerce > Réglages > Avancé > API REST, supprimez la clé « ${cle} ».`, '',
-      'L’équipe Messaging Me',
+      `L’équipe ${p.produit}`,
     ].join('\n'),
   };
 }

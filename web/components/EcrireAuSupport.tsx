@@ -7,6 +7,7 @@ import { Icone } from '@/components/Icone';
 import { Modale } from '@/components/Modale';
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { reduireImage, type CaptureReduite } from '@/lib/reduire-image';
 import { CAPTURES_MAX, MESSAGE_MAX, type ContexteDeclare, type DemandeSupportConnexion } from '@/lib/support-connexion';
 import { inputCls } from '@/lib/ui';
@@ -42,6 +43,8 @@ export function EcrireAuSupport({ envoyer, contexte, onClose }: {
   onClose(): void;
 }) {
   const t = useT();
+  // Le délai est NOTRE promesse : chez une agence, c'est elle qui répond.
+  const chezNous = useChezNous();
   const [message, setMessage] = useState('');
   const [captures, setCaptures] = useState<CaptureReduite[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -118,7 +121,9 @@ export function EcrireAuSupport({ envoyer, contexte, onClose }: {
       <Modale titre={t('Écrivez-nous', 'Write to us')} taille="moyenne" testId="support-connexion" onClose={onClose}
         pied={<Bouton type="button" onClick={onClose} data-testid="support-connexion-fermer">{t('Fermer', 'Close')}</Bouton>}>
         <p data-testid="support-connexion-envoye" role="status" className="text-sm text-ink-900">
-          {t('Message envoyé. Nous vous répondons sous 4 h ouvrées, à ', 'Message sent. We will reply within 4 business hours, at ')}
+          {chezNous
+            ? t('Message envoyé. Nous vous répondons sous 4 h ouvrées, à ', 'Message sent. We will reply within 4 business hours, at ')
+            : t('Message envoyé. Nous vous répondons à ', 'Message sent. We will reply at ')}
           <strong className="font-semibold">{envoye.adresse ?? t('l’adresse de votre compte', 'your account’s address')}</strong>.
         </p>
       </Modale>
@@ -129,7 +134,9 @@ export function EcrireAuSupport({ envoyer, contexte, onClose }: {
   return (
     <Modale
       titre={t('Écrivez-nous', 'Write to us')}
-      sousTitre={<><strong className="font-semibold text-ink-900">{t(DELAI_REPONSE.fr, DELAI_REPONSE.en)}</strong>{t(', à l’adresse de votre compte.', ', at your account’s address.')}</>}
+      sousTitre={chezNous
+        ? <><strong className="font-semibold text-ink-900">{t(DELAI_REPONSE.fr, DELAI_REPONSE.en)}</strong>{t(', à l’adresse de votre compte.', ', at your account’s address.')}</>
+        : t('Réponse à l’adresse de votre compte.', 'Reply at your account’s address.')}
       taille="moyenne"
       testId="support-connexion"
       // Un clic à côté ne doit pas coûter un message déjà écrit ni des captures déjà posées.

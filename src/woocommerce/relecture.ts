@@ -1,3 +1,4 @@
+import type { AdresseParEspace } from '../agences/adresses';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
 import type { Emission } from '../emails-produit/emission';
@@ -34,7 +35,7 @@ export interface DepsRelectureWoo {
   traiter(b: BoutiqueWoo, c: CommandeWoo, maintenant: number): Promise<ServiceWoo[]>;
   emails: { emettre(e: Emission): Promise<unknown> };
   /** `PUBLIC_API_URL` : l'adresse de nos webhooks. Vide, ils ne sont pas repris. */
-  baseApi: string;
+  baseApi: AdresseParEspace;
   /** La page Intégrations de la console, pour l'e-mail des clés refusées. */
   pageIntegrations: string;
 }
@@ -80,9 +81,10 @@ async function relireUne(deps: DepsRelectureWoo, b: BoutiqueARelire, maintenant:
     bilan.pannes += 1;
     return;
   }
-  if (deps.baseApi.trim() !== '') {
+  const baseApi = await deps.baseApi(b.tenantId);
+  if (baseApi.trim() !== '') {
     const w = await reprendreNosWebhooks(
-      deps.webhooks, b.tenantId, b.adresse, b.cles, adresseReceptionWoo(deps.baseApi, b.reception), b.secretWebhooks, { creerSansListe: false },
+      deps.webhooks, b.tenantId, b.adresse, b.cles, adresseReceptionWoo(baseApi, b.reception), b.secretWebhooks, { creerSansListe: false },
     );
     if (w.refus !== null && CLES_REFUSEES.has(w.refus.cause)) {
       await couperPourCles(deps, b, w.refus, bilan);

@@ -142,6 +142,7 @@ import { monterAvecEtapeEspace } from './http/scope';
 import { etapeOffre, toutes, ecritures, fonctionDesStatistiques, type FonctionDeRoute } from './offres/etape';
 import { DROITS } from './offres/offres';
 import type { SourceOffres } from './offres/offre.pg';
+import { porteUneOffre, refusChezLAgence } from './agences/signature';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from './offres/refus';
 import { makeRequireApiKey, requireScope } from './auth/api-key';
 import { RateLimiter } from './auth/rate-limit';
@@ -255,6 +256,8 @@ export interface ServerDeps {
    * (`src/ops/latence-http.ts`). Absente (tests) : rien n'est mesuré.
    */
   mesureLatence?: MesureLatenceHttp;
+  /** La console d'un marchand d'agence, `null` pour tout autre espace (`AdressesDesEspaces.consoleDuMarchand`). Absente : aucune agence. */
+  consoleDuMarchand?: (tenantId: string) => Promise<string | null>;
   /**
    * La charge par espace authentifié (`src/ops/http-espaces.ts`, incident 12) : qui appelait, pas seulement quelle
    * route. Mesurée au même instant que la latence, sous la même marque. Absente (tests) : rien n'est mesuré.
@@ -1301,6 +1304,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
    * fasse pas attendre la console. Posé tôt, avant toute garde : l'authentification lit aussi la base.
    */
   poserBudgetDeConnexions(app, config.DB_CONNEXIONS_PAR_REQUETE);
+
+  /**
+   * Un refus d'offre (402) chez le client d'une agence ne vend pas nos formules et ne donne pas notre adresse. Ici et pas dans les
+   * soixante endroits qui refusent : ils ne connaissent pas tous l'espace. L'espace est celui de la SESSION ou de la clé.
+   */
+  const consoleDuMarchand = deps.consoleDuMarchand;
+  if (consoleDuMarchand) {
+    app.addHook('preSerialization', async (req, reply, corps: unknown) => {
+      if (reply.statusCode !== STATUT_REFUS_OFFRE || !req.auth || !porteUneOffre(corps)) return corps;
+      const laConsole = await consoleDuMarchand(req.auth.tenantId).catch(() => null);
+      return laConsole === null ? corps : refusChezLAgence(corps, laConsole);
+    });
+  }
 
   /**
    * Les en-têtes de sécurité, sur chaque réponse. `onSend` est le dernier point du cycle avant l'envoi : il

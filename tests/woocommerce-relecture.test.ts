@@ -107,11 +107,11 @@ function monter(m: Monde): DepsRelectureWoo {
     webhooks: {
       listerNosWebhooks: async () => (m.refusWebhooks ?? { ok: true, webhooks: m.nosWebhooks }),
       reactiverWebhook: async (_a, _c, id) => { m.reactives.push(id); return { ok: true }; },
-      creerWebhook: async (_a, _c, w) => { m.crees.push(w.topic); return { ok: true, id: 99 }; },
+      creerWebhook: async (_a, _c, w) => { m.crees.push(w.topic); return { ok: true, id: 99 }; }, nomDuProduit: async () => 'Messaging Me',
     },
     traiter: (b: BoutiqueWoo, c: CommandeWoo, maintenant: number): Promise<ServiceWoo[]> => traiterCommandeWoo(traitement, b, c, maintenant),
     emails: { emettre: async (e) => { m.emails.push(e); return {}; } },
-    baseApi: 'https://api.exemple.fr',
+    baseApi: async () => 'https://api.exemple.fr',
     pageIntegrations: 'https://console.exemple.fr/integrations',
   };
 }

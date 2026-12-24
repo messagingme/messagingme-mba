@@ -1,3 +1,4 @@
+import { couleurDesBoutons, type Signature } from '../agences/signature';
 import { escapeHtml } from '../crm/render';
 import type { Langue } from '../../web/lib/partage/langues';
 
@@ -60,6 +61,8 @@ export interface BrandedEmailInput {
   lienAide?: { libelle: string; url: string };
   /** Le film qui montre le geste, entre le corps et le bouton. Tout est échappé. Absent : rien ne change. */
   film?: FilmDansEmail;
+  /** L'agence qui signe (marque blanche) : sa couleur, son logo et son nom à la place des nôtres. Absente ou `null` : rien ne change. */
+  signature?: Signature | null;
 }
 
 /** La phrase au-dessus du lien écrit en clair, sous chaque bouton. */
@@ -83,7 +86,9 @@ export function renderBrandedEmail(input: BrandedEmailInput): string {
   const safeTitle = escapeHtml(title);
   const pre = preheader ? escapeHtml(preheader) : '';
   const foot = footnoteBlock(footnote);
-  const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), SECOURS[input.langue]) : '';
+  const s = input.signature ?? null;
+  const [accent1, accent2, accent3] = s === null ? [NAVY, BLUE, GREEN] : Array<string>(3).fill(couleurDesBoutons(s)) as [string, string, string];
+  const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), SECOURS[input.langue], s === null ? BLUE : accent1) : '';
   const film = input.film ? blocFilm(input.film) : '';
   const aide = input.lienAide ? blocAide(escapeHtml(input.lienAide.libelle), escapeHtml(input.lienAide.url)) : '';
   const desinscription = input.desinscription
@@ -109,9 +114,9 @@ ${pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hid
           <td style="padding:0;font-size:0;line-height:0;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td width="33.33%" height="6" style="height:6px;background-color:${NAVY};font-size:0;line-height:0;">&nbsp;</td>
-                <td width="33.33%" height="6" style="height:6px;background-color:${BLUE};font-size:0;line-height:0;">&nbsp;</td>
-                <td width="33.34%" height="6" style="height:6px;background-color:${GREEN};font-size:0;line-height:0;">&nbsp;</td>
+                <td width="33.33%" height="6" style="height:6px;background-color:${accent1};font-size:0;line-height:0;">&nbsp;</td>
+                <td width="33.33%" height="6" style="height:6px;background-color:${accent2};font-size:0;line-height:0;">&nbsp;</td>
+                <td width="33.34%" height="6" style="height:6px;background-color:${accent3};font-size:0;line-height:0;">&nbsp;</td>
               </tr>
             </table>
           </td>
@@ -121,13 +126,7 @@ ${pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hid
           <td style="padding:28px 32px 8px 32px;background-color:${CARD_BG};">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td valign="middle" style="padding-right:12px;">
-                  <img src="${LOGO_URL}" width="48" height="24" alt="Messaging Me" style="display:block;border:0;outline:none;text-decoration:none;width:48px;height:24px;" />
-                </td>
-                <td valign="middle">
-                  <div style="font-family:${FONT};font-size:18px;line-height:20px;font-weight:700;color:${NAVY};letter-spacing:-0.2px;">Messaging Me</div>
-                </td>
-              </tr>
+${enTete(s)}              </tr>
             </table>
           </td>
         </tr>
@@ -155,14 +154,28 @@ ${film}${bouton}${aide}
 </html>`;
 }
 
+/** Le logo et le nom, en tête. Celui d'une agence garde ses proportions (sa taille n'est pas connue) : la hauteur seule est fixée. */
+function enTete(s: Signature | null): string {
+  const logo = s === null
+    ? `<img src="${LOGO_URL}" width="48" height="24" alt="Messaging Me" style="display:block;border:0;outline:none;text-decoration:none;width:48px;height:24px;" />`
+    : s.logo === null ? null : `<img src="${escapeHtml(s.logo)}" height="32" alt="" style="display:block;border:0;outline:none;text-decoration:none;height:32px;width:auto;max-width:180px;" />`;
+  return `${logo === null ? '' : `                <td valign="middle" style="padding-right:12px;">
+                  ${logo}
+                </td>
+`}                <td valign="middle">
+                  <div style="font-family:${FONT};font-size:18px;line-height:20px;font-weight:700;color:${NAVY};letter-spacing:-0.2px;">${s === null ? 'Messaging Me' : escapeHtml(s.nom)}</div>
+                </td>
+`;
+}
+
 /** Le bouton (en table, pas de <button>) et son repli en lien clair. Les trois valeurs arrivent échappées. */
-function blocBouton(safeCtaLabel: string, safeCtaUrl: string, secours: string): string {
+function blocBouton(safeCtaLabel: string, safeCtaUrl: string, secours: string, couleur: string): string {
   return `        <!-- Bouton CTA (table-based) -->
         <tr>
           <td style="padding:20px 32px 8px 32px;">
             <table role="presentation" cellpadding="0" cellspacing="0" border="0">
               <tr>
-                <td align="center" style="border-radius:10px;background-color:${BLUE};">
+                <td align="center" style="border-radius:10px;background-color:${couleur};">
                   <a href="${safeCtaUrl}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:${FONT};font-size:15px;line-height:18px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px;">${safeCtaLabel}</a>
                 </td>
               </tr>
@@ -172,7 +185,7 @@ function blocBouton(safeCtaLabel: string, safeCtaUrl: string, secours: string): 
         <!-- Repli lien en clair -->
         <tr>
           <td style="padding:12px 32px 24px 32px;">
-            <p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">${secours}<br /><a href="${safeCtaUrl}" target="_blank" style="color:${BLUE};text-decoration:underline;word-break:break-all;">${safeCtaUrl}</a></p>
+            <p style="margin:0;font-family:${FONT};font-size:12px;line-height:18px;color:${MUTED};">${secours}<br /><a href="${safeCtaUrl}" target="_blank" style="color:${couleur};text-decoration:underline;word-break:break-all;">${safeCtaUrl}</a></p>
           </td>
         </tr>`;
 }

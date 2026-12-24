@@ -29,7 +29,7 @@ const GROUPE: Groupe = { id: G1, nom: 'Sinistres', regle: 'aucune', conversation
 
 interface Trace { action: string; target: { kind: string; id: string }; detail: Record<string, unknown> | undefined }
 
-function app(opts: { offre?: Offre; groupes?: Partial<GroupesDep> } = {}) {
+function app(opts: { offre?: Offre; groupes?: Partial<GroupesDep>; consoleDuMarchand?: (t: string) => Promise<string | null> } = {}) {
   const appels: Array<[string, ...unknown[]]> = [];
   const journal: Trace[] = [];
   const groupes: GroupesDep = {
@@ -55,6 +55,7 @@ function app(opts: { offre?: Offre; groupes?: Partial<GroupesDep> } = {}) {
     queue: new FakeQueue(),
     auth: { users: noUsers, secret: SECRET },
     groupes: deps,
+    ...(opts.consoleDuMarchand ? { consoleDuMarchand: opts.consoleDuMarchand } : {}),
     offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
   });
   return { server, appels, journal };
@@ -67,6 +68,17 @@ describe('groupes : qui y a accès', () => {
     expect((await server.inject({ method: 'POST', url: '/tenants/t1/groupes', payload: { nom: 'X' }, ...h(role) })).statusCode).toBe(403);
     expect(appels).toEqual([]);
     await server.close();
+  });
+
+  it('🔴 le refus d’une offre, chez le client d’une agence : ni notre formule, ni notre adresse ; ailleurs, inchangé', async () => {
+    for (const [console_, attendu] of [['https://paul.agences.exemple', /Voyez avec votre agence\.$/], [null, /Passez en .* : https?:\/\/.*\/offre$/]] as const) {
+      const { server } = app({ offre: 'pro', consoleDuMarchand: async (t) => (t === 't1' ? console_ : null) });
+      const corps = (await server.inject({ method: 'GET', url: '/tenants/t1/groupes', ...h('admin') })).json() as { error: string; code: string; upgradeUrl: string };
+      expect(corps.error).toMatch(attendu);
+      expect(corps.code).toBe('plan_feature_unavailable');
+      if (console_ !== null) expect([corps.upgradeUrl, corps.error.includes('Passez')]).toEqual([`${console_}/offre`, false]);
+      await server.close();
+    }
   });
 
   it('🔴 en Pro, la fonction est fermée (402), même pour un admin', async () => {
