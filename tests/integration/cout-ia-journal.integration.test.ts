@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgStatsStore } from '../../src/stats/store.pg';
-import { NOTE_ESSAI, NOTE_ACCOMPAGNEMENT, NOTE_TRANSCRIPTION, noteVectorisation } from '../../src/agent/natures-credit';
+import { NOTE_ESSAI, NOTE_ACCOMPAGNEMENT, NOTE_ANALYSE, NOTE_TRANSCRIPTION, noteVectorisation } from '../../src/agent/natures-credit';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -54,6 +54,7 @@ describe.skipIf(!url)('PgStatsStore : le coût de l’IA au journal du crédit (
     await mouvement(tenant, -3_000, 'conso', noteVectorisation(4), '2026-03-11T11:00:00Z');
     await mouvement(tenant, -9_000, 'conso', NOTE_TRANSCRIPTION, '2026-03-12T12:00:00Z');
     await mouvement(tenant, -4_000, 'conso', NOTE_ACCOMPAGNEMENT, '2026-03-12T12:30:00Z'); // le CSM de la console, sur le crédit
+    await mouvement(tenant, -2_000, 'conso', NOTE_ANALYSE, '2026-03-12T12:45:00Z'); // une conversation analysée en Business
     await mouvement(tenant, -11_000, 'traduction', null, '2026-03-12T13:00:00Z', { jour: '2026-03-12' });
     await mouvement(tenant, -1_000, 'conso', 'une porte inconnue', '2026-03-12T14:00:00Z');
     // Écartés : recharges, achats, crédit offert ; hors période ; autre espace.
@@ -67,9 +68,9 @@ describe.skipIf(!url)('PgStatsStore : le coût de l’IA au journal du crédit (
     const c = await store.consommationIa(tenant, PLAGE, 50);
     expect(c.parNature).toEqual({
       agent: 150_000, essai: 27_000, connaissance: 3_000, transcription: 9_000, traduction: 11_000, accompagnement: 4_000,
-      autre: 1_000,
+      analyse: 2_000, autre: 1_000,
     });
-    expect(c.coutMicroEur).toBe(205_000);
+    expect(c.coutMicroEur).toBe(207_000);
   });
 
   it('compte les messages ÉCRITS par le MBA sur la période, et seulement eux', async () => {
