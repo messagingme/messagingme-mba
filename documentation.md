@@ -7721,6 +7721,19 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   facture par la même passe et la même règle que les clients, et finit avec l'abonnement (`finir`) : une carte reposée ne la reprend pas. Un prix par option (`STRIPE_PRIX_AGENCE_SUPPORT`, `_WIDGET`), dans l'API ET
   le worker : vide, elle n'est pas en vente ; posé dans l'API seule, elle se prendrait sans se facturer, et le worker alerte. Une option
   de plus : la liste, son prix (`PRIX_AGENCE_HT_CENTIMES.options`), sa variable, son texte (`OptionsAgence`), et qui la lit.
+- 🔴 **Claude chez les clients d'une agence : la seule exception à « l'espace vient du jeton »** (`src/mcp/agence.ts`). Une personne connectée à
+  l'espace d'une agence par OAuth passe par `traiterPourUneAgence` : chaque outil de la console y exige `client`, l'id d'un client ou `agency`,
+  retiré des arguments avant l'outil. L'espace servi est celui que `PgAgencesStore.entrer` rend : agence, client et compte de la personne chez lui,
+  vérifiés ensemble en une requête, à chaque appel ; rien n'est gardé d'un appel à l'autre. L'outil agit avec le compte que la personne a CHEZ le
+  client, et la trace est au journal du client. Une clé d'API n'y entre pas. `list_clients` et les autres outils d'agence
+  (`src/mcp/outils-agence.ts`) sont hors du catalogue `OUTILS` : le CSM, la doc générée et le plugin ne les voient pas. Ils appellent les mêmes gestes
+  que l'écran (`src/agences/gestes.ts`).
+- **Ce que Claude ne fait pas pour une agence** : changer une formule ou une ligne (il rend `confirm_url`, la page « Clients » ouverte sur la
+  confirmation), acheter chez un client (`OUTILS_DE_VENTE`), y créer une clé ou un webhook (dans sa console). Un lien d'écran passe par `/ouvrir`
+  (`lienDansLEspace`), qui bascule la session du navigateur avant d'ouvrir la page ; 🔴 `vers` n'y est suivi que s'il reste dans la console
+  (`web/lib/lien-espace.ts`). Une page à jeton (`/brancher`) garde son lien : son jeton dit déjà l'espace.
+- 🔴 **Une mise en ligne préparée par l'agence chez son client** garde l'autorisation OAuth de l'espace de l'AGENCE : `acces_valide`
+  (`src/mise-en-ligne/store.pg.ts`) l'accepte de l'agence de cet espace, et d'aucun autre.
 - 🔴 **La ligne de crédit d'un client d'agence est une PLACE, lue à un seul endroit** (0386, `LIGNE_PAYEE_SQL`, `src/agences/ligne.ts`) : le
   client est en Pro, son agence n'est pas suspendue, et `tenants.agence_ligne_jusqu_au` est à venir (`infinity` : prise ; une date : arrêtée,
   payée jusque-là). `PgOptionsCreditStore.enCours` la rend à côté de l'option d'un client direct : la fenêtre du partenaire, l'état de la ligne et la garde

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { OUTILS } from '../src/mcp/outils';
+import { NOMS_OUTILS_AGENCE } from '../src/mcp/outils-agence';
 import { routesDeConsole, type RouteDeConsole } from './parite/inventaire';
 import { ADRESSES, type Decision } from './parite/adresses';
 
@@ -55,8 +56,8 @@ describe('parité des adresses : chaque route de console ouverte au Pro a son ou
       + 'au Business et à l’Entreprise.').toEqual([]);
   });
 
-  it('🔴 chaque outil nommé existe dans le catalogue MCP', () => {
-    const connus = new Set(OUTILS.map((o) => o.nom));
+  it('🔴 chaque outil nommé existe dans le catalogue MCP, ou parmi ceux d’une agence', () => {
+    const connus = new Set<string>([...OUTILS.map((o) => o.nom), ...NOMS_OUTILS_AGENCE]);
     const inconnus = Object.entries(ADRESSES).flatMap(([cle, d]) =>
       'outils' in d ? d.outils.filter((o) => !connus.has(o)).map((o) => `${cle} : ${o}`) : []);
     expect(inconnus).toEqual([]);

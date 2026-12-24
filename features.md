@@ -3216,6 +3216,11 @@ espace d'agence est gratuit.
   Business. Tant qu'elle court, la formule du client reste en Pro.
 - **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais.
+- **Gérer ses clients avec Claude** : l'agence branche Claude (ou ChatGPT, Cursor…) une fois, sur son propre espace, et y travaille pour tous ses
+  clients, chaque demande nommant le sien : lister ses clients et leur état, en créer un, régler son IA, relire la facture et l'historique, et faire
+  chez lui tout ce que Claude fait dans un espace (connecter le numéro, écrire un modèle, monter un scénario, répondre, inviter). Ce qui change la
+  facture (une formule, une ligne de crédit) ne se fait jamais d'ici : Claude donne une page où l'agence lit le prix et confirme. Une boutique
+  n'est ouverte que par son agence, et un lien donné par Claude s'ouvre dans la console du bon client.
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
 - **La facturation**, sur une seule page :
   - **Ce mois-ci** : une ligne par client payé, avec sa formule, le jour depuis lequel il est facturé et son prix, et une autre pour sa

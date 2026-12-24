@@ -38,8 +38,9 @@ const lot7 = (quoi: string): Decision => exclue(`${quoi} : offre Business ou Ent
 const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu exprès du lot 1');
 /** La séance du CSM de la console (lot 4) : c'est le CSM lui-même, que Claude Code est déjà ; aucun outil ne la mène. */
 const CSM_DE_LA_CONSOLE = exclue('la séance du CSM de la console (lot 4) : Claude Code est lui-même le CSM, il n’a pas à en ouvrir une');
-/** L'onglet « Clients » d'une agence (0367) : ses outils arrivent avec la livraison qui ouvre Claude aux agences. */
-const CLAUDE_LOT_4 = exclue('les espaces marchands d’une agence. Claude : lot 4 du plan des agences ; d’ici là, l’onglet « Clients » de la console');
+/** Une agence : ses outils sont à part (`src/mcp/outils-agence.ts`), et ce qui l'engage auprès de nous reste à sa page « Facturation ». */
+const ENGAGE_L_AGENCE = humain('l’agence ouvre son compte, pose sa carte et choisit ses options elle-même ; get_agency_billing lui en donne la page');
+const MARQUE_D_AGENCE = humain('la marque et le domaine d’une agence : un logo se choisit à l’écran, sur la page « Ma marque »');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 
 /** Les deux raisons qui laissent un bloc à l'éditeur, et aucune autre (`RESTE_A_L_EDITEUR`). */
@@ -189,24 +190,26 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /abonnement-numero': outil('get_number_subscription'),
 
   // Devenir une agence et poser sa carte (agence)
-  'GET /agence': CLAUDE_LOT_4,
-  'GET /agence/historique': CLAUDE_LOT_4,
-  'POST /agence/ouvrir': CLAUDE_LOT_4,
-  'POST /agence/options': CLAUDE_LOT_4,
-  'POST /agence/paiement': CLAUDE_LOT_4,
-  'POST /agence/portail': CLAUDE_LOT_4,
+  'GET /agence': outil('get_agency_billing'),
+  'GET /agence/historique': outil('get_agency_history'),
+  'POST /agence/ouvrir': ENGAGE_L_AGENCE,
+  'POST /agence/options': ENGAGE_L_AGENCE,
+  'POST /agence/paiement': ENGAGE_L_AGENCE,
+  'POST /agence/portail': ENGAGE_L_AGENCE,
   // Les clients d'une agence (clientsAgence)
-  'GET /clients': CLAUDE_LOT_4,
-  'POST /clients': CLAUDE_LOT_4,
-  'GET /clients/marque': CLAUDE_LOT_4,
-  'PUT /clients/marque': CLAUDE_LOT_4,
-  'PUT /clients/domaine': CLAUDE_LOT_4,
-  'DELETE /clients/domaine': CLAUDE_LOT_4,
-  'PATCH /clients/:clientId': CLAUDE_LOT_4,
-  'PUT /clients/:clientId/ia': CLAUDE_LOT_4,
-  'PUT /clients/:clientId/ligne': CLAUDE_LOT_4,
-  'POST /clients/:clientId/ligne/recharge': CLAUDE_LOT_4,
-  'POST /clients/:clientId/invitations': CLAUDE_LOT_4,
+  'GET /clients': outil('list_clients'),
+  'POST /clients': outil('create_client'),
+  'GET /clients/marque': MARQUE_D_AGENCE,
+  'PUT /clients/marque': MARQUE_D_AGENCE,
+  'PUT /clients/domaine': MARQUE_D_AGENCE,
+  'DELETE /clients/domaine': MARQUE_D_AGENCE,
+  // L'outil prépare, la page « Clients » montre le prix et confirme.
+  'PATCH /clients/:clientId': outil('set_client_plan'),
+  'PUT /clients/:clientId/ia': outil('set_client_ai'),
+  'PUT /clients/:clientId/ligne': outil('set_client_credit_line'),
+  'POST /clients/:clientId/ligne/recharge': outil('top_up_client_credit_line'),
+  // L'invitation d'un client, dans son espace (`client`).
+  'POST /clients/:clientId/invitations': outil('invite_member'),
 
   // La séance (me)
   'GET /me': ecran('l’identité de la séance (personne, espace, rôle)'),
