@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { OptionAgence } from '../../web/lib/partage/options-agence';
 import type { ModeIaAgence } from '../agent/acces-credit';
 import { enTransaction } from '../db/transaction';
 import { codeDEspace } from '../ids/code';
@@ -13,6 +14,8 @@ export type FormuleAgence = (typeof FORMULES_AGENCE)[number];
 export interface Agence { id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null;
   /** Suspendue par son impayé (0380) : son paiement la rouvre. Sinon, c'est nous, dans `/ops`. */
   suspendueParPaiement: boolean;
+  /** Celles qu'elle a prises (0385) ; une option arrêtée, encore payée, se lit sur son abonnement. */
+  options: OptionAgence[];
 }
 
 /** L'état du numéro d'un marchand, tel que notre base le connaît (Meta n'est pas appelé). `null` = aucun numéro. */
@@ -44,11 +47,11 @@ const ABONNEMENT_VIVANT_SQL = 'exists (select 1 from abonnements_offre a where a
 
 export type RefusAgence = 'suspendue' | 'plafond_free' | 'inconnu';
 
-interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null; suspendue_par: 'ops' | 'paiement' | null }
-const LIGNE = 'id, tenant_id, nom, plafond_free, suspendue_le, suspendue_par';
+interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null; suspendue_par: 'ops' | 'paiement' | null; options: OptionAgence[] }
+const LIGNE = 'id, tenant_id, nom, plafond_free, suspendue_le, suspendue_par, options';
 const versAgence = (r: LigneAgence): Agence => ({
   id: r.id, tenantId: r.tenant_id, nom: r.nom, plafondFree: r.plafond_free, suspendueLe: r.suspendue_le?.toISOString() ?? null,
-  suspendueParPaiement: r.suspendue_le !== null && r.suspendue_par === 'paiement',
+  suspendueParPaiement: r.suspendue_le !== null && r.suspendue_par === 'paiement', options: r.options,
 });
 
 /**
@@ -65,7 +68,7 @@ export class PgAgencesStore {
    */
   async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean; carteRequise: boolean } | null> {
     const r = await this.pool.query<LigneAgence & { est_client: boolean; carte_requise: boolean }>(
-      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par,
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, g.options,
               exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client,
               g.libre_service and not exists (select 1 from abonnements_agence a where a.tenant_id = g.tenant_id and a.fini_le is null) as carte_requise
          from agences g where g.tenant_id = $1`,
@@ -132,7 +135,7 @@ export class PgAgencesStore {
   /** Toutes les agences, pour `/ops` : leur espace, et un abonnement payé encore vivant chez Stripe. */
   async toutes(): Promise<AgencePourOps[]> {
     const { rows } = await this.pool.query<LigneAgence & { espace: string; abonnement_vivant: boolean }>(
-      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, g.options, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
          from agences g join tenants t on t.id = g.tenant_id order by lower(g.nom), g.id`,
     );
     return rows.map((r) => ({ ...versAgence(r), espace: r.espace, abonnementVivant: r.abonnement_vivant }));

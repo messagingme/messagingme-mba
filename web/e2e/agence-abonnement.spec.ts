@@ -38,6 +38,7 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
   let role = o.role;
   const ecritures: string[] = [];
   const lectures: string[] = [];
+  const corps: unknown[] = [];
   const vues = [...(o.vues ?? [NEUVE])];
   await page.addInitScript((s) => { window.localStorage.setItem('mba.session', JSON.stringify(s)); }, SESSION);
   await page.route('https://checkout.stripe.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Stripe</h1>' }));
@@ -47,6 +48,7 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (req.method() !== 'GET') ecritures.push(`${req.method()} ${chemin}`);
     if (chemin.endsWith('/agence/paiement') || chemin.endsWith('/agence/portail')) return json({ url: 'https://checkout.stripe.com/c/1' });
+    if (chemin.endsWith('/agence/options')) { corps.push(req.postDataJSON()); return json({}); }
     if (chemin.endsWith('/agence/ouvrir')) { role = 'agence'; return json({ ouverte: true }); }
     if (chemin.endsWith('/agence/historique')) { lectures.push(new URL(req.url()).search); return json({ entries: HISTORIQUE, suite: null }); }
     if (chemin.endsWith('/offre/factures')) return json({ factures: [FACTURE], plusSurStripe: false });
@@ -62,7 +64,7 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
     if (chemin.endsWith('/me')) return json({ email: SESSION.email, name: 'Paul', role: 'admin' });
     return json({});
   });
-  return { ecritures, lectures };
+  return { ecritures, lectures, corps };
 }
 
 test.describe('Ouvrir son agence', () => {
@@ -157,6 +159,33 @@ test.describe('La facturation de l’agence', () => {
     const csv = await telecharger(page, 'mois-csv');
     expect(csv).toContain('Café Zoé,Pro,2026-12-10,30.00');
     expect(csv).toContain('20.00');
+  });
+
+  test('🔴 une option : son prix et la règle avant de confirmer, son montant dans le mois, puis sa fin quand elle est arrêtée', async ({ page }) => {
+    const option = (o: object) => ({ option: 'support', centimes: 10_000, enVente: true, prise: false, payee: false, ...o });
+    const vue = (o: object) => ({ ...OUVERTE, options: [option(o)] });
+    const { corps } = await monter(page, { vues: [vue({}), vue({ prise: true }), { ...vue({ payee: true }), abonnement: { ...ABONNEMENT, totalCentimes: 16_500 } }], role: 'agence' });
+    await page.goto('/agence');
+    const geste = page.getByTestId('option-support-geste');
+    const total = page.getByTestId('agence-total');
+    await expect(page.getByTestId('option-support')).toContainText(/100\s€ HT par mois/);
+    await expect(total).toHaveText(/^65\s€/);
+    await geste.click();
+    await expect(page.getByTestId('confirmation-message')).toContainText(/100\s€ HT par mois.*Tout mois entamé est dû/);
+    await page.getByTestId('confirmation-non').click();
+    expect(corps).toEqual([]);
+    await geste.click();
+    await page.getByTestId('confirmation-oui').click();
+    // Prise à l'instant, Stripe ne la compte pas encore : le total, si.
+    await expect(total).toHaveText(/^165\s€/);
+    await expect(page.getByTestId('mois-option-support')).toBeVisible();
+    await expect(geste).toHaveText('Arrêter');
+    await geste.click();
+    await expect(page.getByTestId('confirmation-message')).toContainText('24 janv');
+    await page.getByTestId('confirmation-oui').click();
+    await expect(page.getByTestId('option-support-fin')).toContainText('24 janv');
+    await expect(total).toHaveText(/^165\s€/);
+    expect(corps).toEqual([{ option: 'support', prise: true }, { option: 'support', prise: false }]);
   });
 
   test('🔴 ses factures : hors taxe et TTC dans le CSV, chacune avec son PDF', async ({ page }) => {

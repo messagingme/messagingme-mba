@@ -5,6 +5,7 @@ import { DROITS, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './o
 import { automationComptee } from './automations';
 import { OCCUPE_UNE_PLACE_SQL } from './membres';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
+import { optionActiveSql } from '../agences/options';
 import { PUBLIQUES, marquePublique, type LignePublique, type MarquePublique } from '../agences/marque.pg';
 import { SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
 
@@ -39,7 +40,9 @@ export interface OffreEspace {
 
 /** `marque` : celle de l'agence, validée et servie (0377), dont la console d'un marchand s'habille ; `null` sans elle. */
 /** `suspendue` : une agence suspendue ne pilote plus rien, son espace n'est plus que celui de sa propre offre. */
-export type AgenceDeLEspace = { role: 'agence'; suspendue: boolean } | { role: 'marchand'; nom: string; marque?: MarquePublique | null } | null;
+/** `supportPrioritaire`, `nomSousLeWidget` : ses options (`src/agences/options.ts`). Sans la seconde, le widget d'un marchand ne porte aucun nom. */
+export type AgenceDeLEspace = { role: 'agence'; suspendue: boolean; supportPrioritaire: boolean }
+  | { role: 'marchand'; nom: string; marque?: MarquePublique | null; nomSousLeWidget: string | null } | null;
 
 export interface SourceOffres {
   offreDe(tenantId: string): Promise<OffreEspace>;
@@ -57,6 +60,7 @@ export class PgOffresStore implements SourceOffres {
       entreprise_commission_pct: number | null; conservation: number | null; dernier_fini: Date | null;
       sieges: number | null; packs_contacts: number | null; periodicite: 'mois' | 'an' | null; business_utilisateurs: number | null;
       business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; agence_suspendue: boolean | null;
+      agence_support: boolean | null; agence_widget: boolean | null;
       marque: LignePublique | null;
     }>(
       `select offre_de_l_espace($1::uuid) as offre,
@@ -75,6 +79,8 @@ export class PgOffresStore implements SourceOffres {
               (select json_build_object(${PUBLIQUES.map((c) => `'${c}', m.${c}`).join(', ')})
                  from tenants t join agences g on g.id = t.agence_id join agences_marques m on m.agence_id = g.id
                 where t.id = $1::uuid and m.etat = 'validee' and g.suspendue_le is null) as marque,
+              (select ${optionActiveSql('g', 'widget')} from tenants t join agences g on g.id = t.agence_id where t.id = $1::uuid) as agence_widget,
+              (select ${optionActiveSql('g', 'support')} from agences g where g.tenant_id = $1::uuid) as agence_support,
               (select g.suspendue_le is not null from agences g where g.tenant_id = $1::uuid) as agence_suspendue`,
       [tenantId],
     );
@@ -99,9 +105,10 @@ export class PgOffresStore implements SourceOffres {
         ? { utilisateurs: l?.business_utilisateurs ?? null, conservationJours: null, contacts: l?.business_contacts ?? null }
         : null,
     pro?.sieges ?? 0, pro?.packsContacts ?? business?.packsContacts ?? 0);
+    const marque = l?.marque ? marquePublique(l.marque) : null;
     const agence: AgenceDeLEspace = l?.agence_du_marchand != null
-      ? { role: 'marchand', nom: l.agence_du_marchand, marque: l.marque && marquePublique(l.marque) }
-      : l?.agence_suspendue != null ? { role: 'agence', suspendue: l.agence_suspendue } : null;
+      ? { role: 'marchand', nom: l.agence_du_marchand, marque, nomSousLeWidget: l.agence_widget ? marque?.nom ?? l.agence_du_marchand : null }
+      : l?.agence_suspendue != null ? { role: 'agence', suspendue: l.agence_suspendue, supportPrioritaire: l.agence_support === true } : null;
     // L'équipe d'une agence pilote ses clients (0384) : elle ne se compte pas, quelle que soit la formule de son propre espace.
     if (agence?.role === 'agence' && !agence.suspendue) Object.assign(droits.limites, { utilisateurs: null, admins: null });
     return {

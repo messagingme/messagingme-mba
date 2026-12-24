@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContenuDuSite } from '../src/chat-site/contenu';
 import { validerReponse, type EcranDuSite } from '../src/chat-site/formulaire';
-import type { ConfigDuPanneau } from '../src/chat-site/page';
+import { pageDuPanneau, type ConfigDuPanneau } from '../src/chat-site/page';
 import { ACCEPTE, POIDS_MAX } from '../src/chat-site/pieces';
 import type { FlowElement, FlowFieldEl, FlowFieldType } from '../src/meta/flow-json';
 import { Document, Fenetre, Noeud } from './aide/faux-navigateur';
@@ -22,7 +22,7 @@ type Reponse = { statut?: number; corps: Record<string, unknown> } | 'panne';
 
 const CONFIG: ConfigDuPanneau = {
   ouvert: true, nom: 'Boutique', accueil: 'Que cherchez-vous ?', phrases: ['Un devis', 'Ma commande'], ouverture: null, couleur: '#123abc',
-  badge: true, whatsapp: null, confidentialite: null, defi: null, fichiers: { accepte: ACCEPTE, max: POIDS_MAX },
+  badge: 'Messaging Me', whatsapp: null, confidentialite: null, defi: null, fichiers: { accepte: ACCEPTE, max: POIDS_MAX },
 };
 const OUVERTURE: ContenuDuSite = { texte: 'Quel projet ?', boutons: [{ id: 'btn:0', texte: 'Cuisine' }, { id: 'btn:1', texte: 'Salle de bain' }] };
 
@@ -134,6 +134,7 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
     },
     etat: () => page.body.parClasse('etat').filter((n) => n.hidden !== true).map((n) => n.textContent).join(),
     points: () => page.body.parClasse('points')[0]!.hidden !== true,
+    badge: () => page.body.parClasse('badge').map((n) => n.textContent),
     /** Ce que le panneau a dit à la bulle. */
     dits: () => parent.recus.map((r) => r.message),
   };
@@ -157,6 +158,13 @@ describe('à l’ouverture', () => {
     expect(p.boutons().map((b) => b.textContent)).toEqual(['Un devis', 'Ma commande']);
     expect([p.posts, p.gets]).toEqual([[], []]);
     expect(p.dits()).toEqual([{ mm: 'pret' }]);
+  });
+
+  it('🔴 le nom au bas du chat est celui qu’on lui donne ; sans badge, la page n’en porte aucun, pas même le nôtre dans son code', () => {
+    const dit = (badge: string | null) => panneau({ config: { badge } }).badge();
+    expect(dit('Agence Paul')).toEqual(['Propulsé par Agence Paul']);
+    expect(dit(null)).toEqual([]);
+    expect(pageDuPanneau({ ...CONFIG, badge: null })).not.toMatch(/messaging me/i);
   });
 
   it('sans réglage, un accueil par défaut, dans la langue du navigateur', async () => {

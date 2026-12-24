@@ -10,15 +10,17 @@ import { FacturesEspace } from '@/components/FacturesEspace';
 import { HistoriqueAgence } from '@/components/HistoriqueAgence';
 import { MbaNotice } from '@/components/MbaNotice';
 import { OngletCreditIA } from '@/components/OngletCreditIA';
+import { OptionsAgence } from '@/components/OptionsAgence';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
-import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type ClientPaye, type PrixAgence, type VueAgence } from '@/lib/api/agence';
+import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type ClientPaye, type PrixAgence, type VueAgence, type VueOptionAgence } from '@/lib/api/agence';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { dayLabel } from '@/lib/day';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { nomDeLOffre } from '@/lib/offre';
+import { titreOption } from '@/lib/options-agence';
 import type { Session } from '@/lib/session';
 import { cardCls } from '@/lib/ui';
 import { useChargement } from '@/lib/use-chargement';
@@ -26,7 +28,7 @@ import { relireOffre } from '@/lib/use-offre';
 
 /**
  * DEVENIR UNE AGENCE (0380), sans payer (0384) : un clic ouvre l'espace d'agence. Ouvert, c'est son onglet « Facturation » : sa
- * carte (la page se relit seule le temps que Stripe confirme), ce que coûte chacun de ses clients ce mois-ci, ses factures, tout ce
+ * carte (la page se relit seule le temps que Stripe confirme), ce que coûte chacun de ses clients ce mois-ci, ses options, ses factures, tout ce
  * qui s'est passé sur son compte, puis le Crédit IA qui paie leur IA. Le mois, les factures et l'historique s'exportent.
  * Suspendue par un impayé, l'agence règle ou reprend ici.
  */
@@ -153,7 +155,7 @@ function Agence({ session }: { session: Session }) {
             <>
               {retour === 'recu' && enRegle && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre carte est enregistrée : vous pouvez inviter vos clients.', 'Your card is saved: you can invite your clients.')}</MbaNotice>}
               {carteRequise && !attend && retour !== 'recu' && (vue.enVente ? <Carte prix={vue.prix} euros={euros} enCours={enCours} onClick={() => { void versStripe(payerAgence); }} /> : <Bientot />)}
-              {a && vivant && <CeMois a={a} clients={vue.clients} euros={euros} jour={jour} />}
+              {a && vivant && <CeMois a={a} clients={vue.clients} options={vue.options ?? []} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
                 {retour === 'recu' && enRegle && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
@@ -164,6 +166,9 @@ function Agence({ session }: { session: Session }) {
                   </Bouton>
                 )}
               </div>
+              {a && vivant && (vue.options ?? []).length > 0 && (
+                <OptionsAgence tenantId={tenantId} options={vue.options ?? []} finDuMois={a.periodeFin === null ? null : jour(a.periodeFin)} euros={euros} relire={charger} />
+              )}
               <FacturesEspace tenantId={tenantId} agence />
               <HistoriqueAgence tenantId={tenantId} euros={euros} />
               {/* `useSearchParams` impose une frontière Suspense au build (règle de Next 15). */}
@@ -288,19 +293,23 @@ function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) =>
  * CE MOIS-CI : ce que chaque client coûte. Une place déjà payée que plus aucun client n'occupe se lit à part : elle sert au prochain,
  * jusqu'à la fin du mois. ⚠️ Le total suit Stripe, porté toutes les dix minutes ; un client qui vient de se connecter compte tout de suite.
  */
-function CeMois({ a, clients, euros, jour }: {
-  a: AbonnementAgence; clients: ClientPaye[] | undefined; euros: (centimes: number) => string; jour: (iso: string) => string;
+function CeMois({ a, clients, options, euros, jour }: {
+  a: AbonnementAgence; clients: ClientPaye[] | undefined; options: VueOptionAgence[]; euros: (centimes: number) => string; jour: (iso: string) => string;
 }) {
   const t = useT();
   const lignes = clients ?? [];
-  const du = lignes.reduce((n, c) => n + c.centimes, 0);
-  const libre = clients === undefined ? 0 : Math.max(0, a.totalCentimes - du);
+  const somme = (quoi: Array<{ centimes: number }>): number => quoi.reduce((n, l) => n + l.centimes, 0);
+  const dues = options.filter((o) => o.prise || o.payee);
+  const du = somme(lignes) + somme(dues);
+  // Une option à peine prise n'est pas encore dans le total de Stripe : elle ne doit pas cacher une place libre.
+  const libre = clients === undefined ? 0 : Math.max(0, a.totalCentimes - somme(lignes) - somme(options.filter((o) => o.payee)));
   const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Facturé depuis le', 'Billed since'), t('Par mois, HT', 'Per month, excl. VAT')];
   const placeLibre = t('Place déjà payée, libre pour un autre client', 'Place already paid, free for another client');
 
   function exporter(): void {
     const corps = [
       ...lignes.map((c) => [c.nom, nomDeLOffre(c.formule, t), c.depuis.slice(0, 10), (c.centimes / 100).toFixed(2)]),
+      ...dues.map((o) => [titreOption(o.option, t), t('Option', 'Option'), '', (o.centimes / 100).toFixed(2)]),
       ...(libre > 0 ? [[placeLibre, '', '', (libre / 100).toFixed(2)]] : []),
     ];
     downloadCsv(`${t('clients-du-mois', 'clients-this-month')}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([...entetes.slice(0, 3), `${entetes[3]} (EUR)`], corps));
@@ -310,14 +319,14 @@ function CeMois({ a, clients, euros, jour }: {
     <section id="agence-ce-mois" className={cardCls} data-testid="agence-abonnement">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-base font-semibold text-ink-900">{t('Ce mois-ci', 'This month')}</h2>
-        {lignes.length > 0 && (
+        {lignes.length + dues.length > 0 && (
           <div className="sans-impression flex gap-2">
             <Bouton variante="secondaire" taille="petite" onClick={exporter} data-testid="mois-csv">CSV</Bouton>
             <BoutonPdf zone="agence-ce-mois" />
           </div>
         )}
       </div>
-      {lignes.length + libre > 0 && (
+      {lignes.length + dues.length + libre > 0 && (
         <table className="mt-3 w-full text-left text-sm" data-testid="agence-mois">
           <thead className="text-xs text-ink-500">
             <tr>{entetes.map((e, i) => <th key={e} className={`py-2 font-medium ${i === 3 ? 'text-right' : 'pr-4'}`}>{e}</th>)}</tr>
@@ -334,6 +343,14 @@ function CeMois({ a, clients, euros, jour }: {
                 <td className="py-2 text-right tabular-nums text-ink-900">{euros(c.centimes)}</td>
               </tr>
             ))}
+            {dues.map((o) => (
+              <tr key={o.option} data-testid={`mois-option-${o.option}`}>
+                <th scope="row" className="py-2 pr-4 font-medium text-ink-900">{titreOption(o.option, t)}</th>
+                <td className="py-2 pr-4 text-ink-700">{t('Option', 'Option')}</td>
+                <td className="py-2 pr-4 text-ink-700" />
+                <td className="py-2 text-right tabular-nums text-ink-900">{euros(o.centimes)}</td>
+              </tr>
+            ))}
             {libre > 0 && (
               <tr data-testid="agence-place-libre">
                 <th scope="row" colSpan={3} className="py-2 pr-4 font-normal text-ink-500">{placeLibre}</th>
@@ -345,7 +362,7 @@ function CeMois({ a, clients, euros, jour }: {
       )}
       <p className="mt-3 flex justify-between gap-4 border-t border-ink-100 pt-3 text-sm font-semibold text-ink-900">
         <span>{t('Total du mois, HT', 'Total for the month, excl. VAT')}</span>
-        <span className="tabular-nums" data-testid="agence-total">{euros(Math.max(a.totalCentimes, du))}</span>
+        <span className="tabular-nums" data-testid="agence-total">{euros(clients === undefined ? a.totalCentimes : du + libre)}</span>
       </p>
       <p className="mt-3 text-sm text-ink-700">
         {a.finPrevueLe !== null

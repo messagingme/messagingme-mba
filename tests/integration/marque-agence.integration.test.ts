@@ -163,10 +163,10 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     await pool.query(`update tenants set agence_id = $2, formule_agence = 'base', formule_agence_le = now() where id = $1`, [marchand, a.id]);
     const offres = new PgOffresStore(pool);
     await marques.proposer(a.id, { ...marque('Habillée', 'habille'), accueil: 'Bienvenue', invitation: 'À demain !', menuFonce: true, lienAide: 'https://paul.invalid/aide' }, PNG, JPG);
-    expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
+    expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null, nomSousLeWidget: null });
     expect(await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops@itest.invalid')).toBe('ok');
     expect((await offres.offreDe(marchand)).agence).toEqual({
-      role: 'marchand', nom: 'Agence',
+      role: 'marchand', nom: 'Agence', nomSousLeWidget: null,
       marque: { nom: 'Habillée', couleur: '#0066aa', emailSupport: 'aide@agence.invalid', logo: expect.stringMatching(/^\/marque\/logo\/[0-9a-f]{32}\.png$/),
         icone: expect.stringMatching(/^\/marque\/logo\/[0-9a-f]{32}\.jpg$/), accueil: 'Bienvenue', menuFonce: true, lienAide: 'https://paul.invalid/aide' },
     });
@@ -193,7 +193,7 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect(await adresses.signatureDeLaConsole('https://console.nous.invalid')).toBeNull();
 
     await agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue: true });
-    expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
+    expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null, nomSousLeWidget: null });
     expect(await adresses.signature(marchand)).toMatchObject({ nom: 'Agence', couleur: null, logo: null, support: null });
   });
 

@@ -9,7 +9,7 @@ import { Document, Fenetre, magasin, type Noeud } from './aide/faux-navigateur';
 const NOUS = 'https://api.exemple.test';
 const B: BulleDuChat = {
   page: `${NOUS}/chat/k7m2p3q4r5s6`, cle: 'mm-chat-abc', lien: 'https://wa.me/441887593342', svgQr: '<svg></svg>',
-  couleur: '#123abc', position: 'bas_gauche', libelle: 'Une question ?', avatarUrl: null, badge: true,
+  couleur: '#123abc', position: 'bas_gauche', libelle: 'Une question ?', avatarUrl: null, badge: 'Messaging Me',
 };
 
 beforeEach(() => { vi.useFakeTimers(); });

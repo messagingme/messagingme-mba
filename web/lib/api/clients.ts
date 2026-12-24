@@ -2,6 +2,7 @@
 
 import { request } from '../http';
 import type { NomOffre } from '../offre';
+import type { OptionAgence } from '../partage/options-agence';
 import { appelOps } from './compte';
 
 /**
@@ -67,6 +68,8 @@ export const retirerDomaine = (tenantId: string): Promise<unknown> => request(`/
 
 export interface AgenceOps {
   id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null;
+  /** Absent d'une API plus ancienne. */
+  options?: OptionAgence[];
   espace: string; abonnementVivant: boolean; clients: ClientAgence[];
   /** Absente d'une API d'avant la 0377. */
   marque?: Omit<MarqueAgence, 'domaine'> | null;

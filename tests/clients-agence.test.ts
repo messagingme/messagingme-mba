@@ -20,7 +20,7 @@ const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_A
 
 function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
-    id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false,
+    id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false, options: [],
   }]));
   const ecrits: string[] = [];
   const invites: Array<{ tenant: string; email: string; role: string }> = [];

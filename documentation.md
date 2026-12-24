@@ -7712,6 +7712,12 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   de la table sont ce que Stripe a confirmé. Le premier est celui dont le numéro est relié ET la formule choisie depuis le plus
   longtemps (`aFacturer`) : un client ajouté ou qui change de formule passe après les autres, et l'écran « Clients » calcule son prix
   sur cette règle (`prixDuClient`).
+- 🔴 **Une option d'agence vaut dès qu'elle est prise, et finit le mois payé** (0385, `web/lib/partage/options-agence.ts`) : `support` et
+  `widget`. `agences.options` dit celles qu'elle a prises, `abonnements_agence.options` celles que Stripe facture ; elle est ACTIVE si l'une
+  des deux la porte et que l'agence n'est pas suspendue (`optionActiveSql`, `src/agences/options.ts`, lu par l'offre de l'espace). Elle se
+  facture par la même passe et la même règle que les clients, et finit avec l'abonnement (`finir`) : une carte reposée ne la reprend pas. Un prix par option (`STRIPE_PRIX_AGENCE_SUPPORT`, `_WIDGET`), dans l'API ET
+  le worker : vide, elle n'est pas en vente ; posé dans l'API seule, elle se prendrait sans se facturer, et le worker alerte. Une option
+  de plus : la liste, son prix (`PRIX_AGENCE_HT_CENTIMES.options`), sa variable, son texte (`OptionsAgence`), et qui la lit.
 - 🔴 **L'historique du compte d'une agence ne se recopie nulle part** (`historiqueDeLAgence`, `src/agences/historique.pg.ts`) : il se relit au
   journal de son espace, à celui de ses clients pour leur numéro, et dans les mouvements de Crédit IA. Ce que Stripe décide s'écrit au
   journal dans la requête qui le range (`tracer`, `src/agences/abonnement.pg.ts`), et seulement quand quelque chose change : un événement

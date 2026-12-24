@@ -190,6 +190,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'agence.rouverte': ['Agence rouverte par son paiement', 'Agency reopened by its payment'],
   'agence.paiement_ouvert': ['Page de carte de l’agence ouverte chez Stripe', 'Agency card page opened at Stripe'],
   'agence.portail_ouvert': ['Abonnement agence ouvert chez Stripe', 'Agency subscription opened at Stripe'],
+  'agence.option_prise': ['Option prise par l’agence', 'Option taken by the agency'],
+  'agence.option_arretee': ['Option arrêtée par l’agence', 'Option stopped by the agency'],
   'agence.client_cree': ['Espace client créé par l’agence', 'Client workspace created by the agency'],
   'agence.formule_changee': ['Formule changée par l’agence', 'Plan changed by the agency'],
   'agence.client_invite': ['Client invité dans son espace', 'Client invited to their workspace'],

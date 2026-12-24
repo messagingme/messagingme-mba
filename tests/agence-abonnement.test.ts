@@ -12,14 +12,15 @@ import { stripeAgenceInerte, stripeNumeroInerte, stripeOptionInerte, stripePacks
  * (`tests/integration/agence-abonnement.integration.test.ts`).
  */
 const T1 = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
-const PRIX = { agence: 'price_a', solo: 'price_s', pro: 'price_p', premier: { solo: 'price_s1', pro: 'price_p1' } };
+const PRIX = { agence: 'price_a', solo: 'price_s', pro: 'price_p', premier: { solo: 'price_s1', pro: 'price_p1' }, options: { support: 'price_sup', widget: '' } };
 const prixStripe = (id: string, montant: number, o: Record<string, unknown> = {}) =>
   ({ id, unit_amount: montant, currency: 'eur', recurring: { interval: 'month', interval_count: 1 }, ...o });
 const TARIF = {
   price_a: prixStripe('price_a', 0), price_s: prixStripe('price_s', 1_000), price_p: prixStripe('price_p', 3_000),
   price_s1: prixStripe('price_s1', 1_500), price_p1: prixStripe('price_p1', 4_900),
+  price_sup: prixStripe('price_sup', 10_000),
 };
-const voulus = (premier: AFacturer['voulu']['premier'], solo = 0, pro = 0): AFacturer['voulu'] => ({ premier, solo, pro });
+const voulus = (premier: AFacturer['voulu']['premier'], solo = 0, pro = 0, options: AFacturer['voulu']['options'] = []): AFacturer['voulu'] => ({ premier, solo, pro, options });
 type Ligne = [id: string, prix: string, quantite: number];
 /** Le mois payé court jusqu'au 31 janvier ; la passe tourne le 1er, ou le dernier jour. */
 const FIN_DU_MOIS = new Date('2027-01-31T12:00:00Z');
@@ -114,7 +115,7 @@ describe('poser sa carte', () => {
     ['une agence que nous avons suspendue', { suspendueParNous: async () => true }, 'agence_suspendue'],
     ['une agence dont la carte est là', { abonnements: { deLEspace: async () => vivant } }, 'deja_agence'],
     ['une Entreprise', { offreDe: async () => ({ offre: 'entreprise', agence: null }) }, 'offre_manuelle'],
-    ['une offre sans prix posés', { prix: { agence: '', solo: '', pro: '', premier: PRIX.premier } }, 'agence_indisponible'],
+    ['une offre sans prix posés', { prix: { ...PRIX, agence: '', solo: '', pro: '' } }, 'agence_indisponible'],
     ['une offre sans le prix normal du premier client', { prix: { ...PRIX, premier: { solo: 'price_s1', pro: '' } } }, 'agence_indisponible'],
   ])('🔴 refuse %s, sans rien créer chez Stripe', async (_nom, o, code) => {
     const { d, transport } = monter(o);
@@ -122,7 +123,7 @@ describe('poser sa carte', () => {
     expect(transport.posts).toEqual([]);
   });
 
-  it.each(['price_a', 'price_s', 'price_p', 'price_s1', 'price_p1'])('🔴 un seul des cinq prix faux chez Stripe (%s), et rien ne se vend', async (faux) => {
+  it.each(['price_a', 'price_s', 'price_p', 'price_s1', 'price_p1', 'price_sup'])('🔴 un seul des prix faux chez Stripe (%s), et rien ne se vend', async (faux) => {
     const { d, transport } = monter({}, { [faux]: prixStripe(faux, 300) });
     expect(await ouvrirPaiementAgence(d, T1, 'u1')).toMatchObject({ ok: false, statut: 422, details: { code: 'prix_incoherent' } });
     expect(session(transport)).toBeUndefined();
@@ -210,8 +211,26 @@ describe('porter les clients sur la facture', () => {
     expect(transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'create_prorations', 'items[0][id]': 'si_s', 'items[0][quantity]': '2' }]);
   });
 
+  it('🔴 une option prise s’ajoute tout de suite, sans toucher aux clients ; arrêtée, elle reste jusqu’au dernier jour du mois payé', async () => {
+    const clients: Ligne[] = [AGENCE, ['si_1', 'price_p1', 1]];
+    const prise = await passer(clients, voulus('pro', 0, 0, ['support']));
+    expect(prise.transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'create_prorations', 'items[0][price]': 'price_sup', 'items[0][quantity]': '1' }]);
+    const payees: Ligne[] = [...clients, ['si_o', 'price_sup', 1]];
+    expect((await passer(payees, voulus('pro'))).transport.posts).toEqual([]);
+    const fin = await passer(payees, voulus('pro'), { le: DERNIER_JOUR });
+    expect(fin.transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'none', 'items[0][id]': 'si_o', 'items[0][deleted]': 'true' }]);
+  });
+
+  it('🔴 une option dont le prix manque ici ne se facture pas, l’équipe est prévenue, et les clients se facturent quand même', async () => {
+    const { transport, alertes } = await passer([AGENCE], voulus('solo', 0, 0, ['widget']));
+    expect(transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'create_prorations', 'items[0][price]': 'price_s1', 'items[0][quantity]': '1' }]);
+    expect(alertes).toEqual(['agence-option-sans-prix:sub_a']);
+  });
+
   it('🔴 le mois dû ne baisse jamais, couvre toujours les clients présents, et ne se paie qu’une fois', () => {
-    const etats = (['solo', 'pro', null] as const).flatMap((premier) => (premier === null ? [voulus(null)] : [0, 1, 2].flatMap((solo) => [0, 1, 2].map((pro) => voulus(premier, solo, pro)))));
+    const options = [[], ['support'], ['widget'], ['support', 'widget']] as AFacturer['voulu']['options'][];
+    const etats = options.flatMap((o) => (['solo', 'pro', null] as const).flatMap((premier) => (premier === null ? [voulus(null, 0, 0, o)]
+      : [0, 1, 2].flatMap((solo) => [0, 1, 2].map((pro) => voulus(premier, solo, pro, o))))));
     const pros = (q: AFacturer['voulu']) => q.pro + Number(q.premier === 'pro');
     const tous = (q: AFacturer['voulu']) => q.solo + q.pro + Number(q.premier !== null);
     for (const paye of etats) {
@@ -221,6 +240,7 @@ describe('porter les clients sur la facture', () => {
         expect(Math.min(du.solo, du.pro), cas).toBeGreaterThanOrEqual(0);
         expect(pros(du), cas).toBe(Math.max(pros(paye), pros(voulu)));
         expect(tous(du), cas).toBe(Math.max(tous(paye), tous(voulu)));
+        expect(new Set(du.options), cas).toEqual(new Set([...paye.options, ...voulu.options]));
         expect(du === paye || totalMensuelCentimes(du) > totalMensuelCentimes(paye), cas).toBe(true);
         expect(duCeMois(du, voulu), cas).toBe(du);
         expect(duCeMois(du, paye), cas).toBe(du);
@@ -251,7 +271,7 @@ describe('porter les clients sur la facture', () => {
   it('🔴 un worker sans les prix de l’agence le dit, dès qu’une agence est à facturer', async () => {
     const alertes: string[] = [];
     const passe = (aFacturer: AFacturer[]) => porterLesClients({
-      stripe: null, prix: { agence: '', solo: '', pro: '', premier: { solo: '', pro: '' } }, prevenirSuspension: async () => {}, alerter: (cle) => { alertes.push(cle); },
+      stripe: null, prix: { agence: '', solo: '', pro: '', premier: { solo: '', pro: '' }, options: { support: '', widget: '' } }, prevenirSuspension: async () => {}, alerter: (cle) => { alertes.push(cle); },
       abonnements: { aFacturer: async () => aFacturer, noter: async () => null, finir: async () => null, aligner: async () => ({ suspendues: [], reprises: [] }) },
     });
     await passe([]);
@@ -291,14 +311,14 @@ describe('porter les clients sur la facture', () => {
 describe('le webhook', () => {
   const META = { tenant_id: T1, produit: PRODUIT_AGENCE };
   const ligne = (o: Partial<AbonnementAgence> = {}): AbonnementAgence => ({
-    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
+    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, options: [], enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
   });
   function monter(o: {
     relu?: AgenceChezStripe | null; connu?: boolean; issue?: 'fini' | 'doublon'; ouverture?: 'ouverte' | 'existante' | 'marchand'; suspend?: boolean;
   } = {}) {
     const journal: string[] = [];
     const alertes: string[] = [];
-    const relu = o.relu === undefined ? { statut: 'active', premier: null, solo: 0, pro: 0, finPrevueLe: null, periodeFin: null, lignes: [] } : o.relu;
+    const relu = o.relu === undefined ? { statut: 'active', premier: null, solo: 0, pro: 0, options: [], finPrevueLe: null, periodeFin: null, lignes: [] } : o.relu;
     const agence: DepsTraitementAbonnements['agence'] = {
       enregistrer: async (a) => {
         journal.push(`enregistrer ${a.tenantId}`);
@@ -391,7 +411,7 @@ describe('le webhook', () => {
   });
 
   it('🔴 un impayé abandonné par Stripe est résilié chez lui, puis fini chez nous', async () => {
-    const { envoyer, journal } = monter({ connu: true, relu: { statut: 'unpaid', premier: null, solo: 0, pro: 0, finPrevueLe: null, periodeFin: null, lignes: [] } });
+    const { envoyer, journal } = monter({ connu: true, relu: { statut: 'unpaid', premier: null, solo: 0, pro: 0, options: [], finPrevueLe: null, periodeFin: null, lignes: [] } });
     await envoyer('customer.subscription.updated', ABONNEMENT);
     expect(journal).toEqual(['resilier', 'finir impaye', `aligner ${T1}`, 'invalider']);
   });

@@ -29,7 +29,7 @@ export interface SupportRouteDeps {
    * La demande est-elle prioritaire (spec Business : le support d'un espace Business est prioritaire) ? Le sujet le dit à
    * l'équipe. Une lecture qui lève n'empêche jamais l'envoi : la demande part telle quelle.
    */
-  prioritaire(tenantId: string): Promise<boolean>;
+  prioritaire(tenantId: string): Promise<'Business' | 'Agence' | null>;
   /**
    * « Écrivez-nous » pendant la connexion du numéro (`POST …/support/connexion`, lot 4 du tunnel, 2026-12-18). Ce que le
    * SERVEUR lit lui-même pour l'équipe, jamais pris du corps : le nom de l'espace (le sujet), son état (l'offre et la
@@ -85,7 +85,7 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
     // Reply-to résolu en base depuis le compte authentifié, jamais lu dans le corps (sinon n'importe qui ferait
     // répondre l'équipe à l'adresse de son choix). Une panne de lookup prive seulement l'envoi de son reply-to.
     const email = userId ? await deps.getUserEmail(userId).catch(() => null) : null;
-    const prioritaire = await deps.prioritaire(tenant).catch(() => false);
+    const prioritaire = await deps.prioritaire(tenant).catch(() => null);
     const sujet = lu.data.subject.slice(0, SUBJECT_MAX);
 
     try {
@@ -93,7 +93,7 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
         tenantId: tenant,
         userId,
         email,
-        subject: prioritaire ? `[Prioritaire, Business] ${sujet}` : sujet,
+        subject: prioritaire ? `[Prioritaire, ${prioritaire}] ${sujet}` : sujet,
         message: lu.data.message.slice(0, MESSAGE_MAX),
       });
       return reply.code(200).send({ ok: true });
@@ -146,7 +146,7 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
     // Tout ce qui suit est lu par le serveur. Une lecture en panne ne retient pas la demande : l'équipe sait ce qui manque.
     const [email, prioritaire, nom, etat, historique] = await Promise.all([
       userId ? deps.getUserEmail(userId).catch(() => null) : null,
-      deps.prioritaire(tenant).catch(() => false),
+      deps.prioritaire(tenant).catch(() => null),
       deps.nomDeLEspace(tenant).catch(() => null),
       deps.etatDeLEspace(tenant).catch(() => 'indisponible (la lecture de l’état a échoué)'),
       deps.historiqueDeConnexion(tenant).catch(() => null),
@@ -158,7 +158,7 @@ export function registerSupport(app: FastifyInstance, deps: SupportRouteDeps, ga
         tenantId: tenant,
         userId,
         email,
-        subject: prioritaire ? `[Prioritaire, Business] ${sujet}` : sujet,
+        subject: prioritaire ? `[Prioritaire, ${prioritaire}] ${sujet}` : sujet,
         message: texteConnexion({ message: lu.data.message, contexte: lu.data.contexte, captures: piecesJointes.length, etat, historique }),
         piecesJointes,
       });

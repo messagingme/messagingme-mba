@@ -84,7 +84,7 @@ import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
 import { historiqueDeLAgence } from './agences/historique.pg';
-import { agenceChezStripe, agenceEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
+import { agenceChezStripe, agenceEnVente, optionsEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
@@ -3097,8 +3097,9 @@ async function main(): Promise<void> {
     qrSvg,
     presentationDeLOffre: async (tenant) => {
       const { droits, agence } = await offres.offreDe(tenant);
-      // Le badge porte notre nom : jamais chez le client d'une agence, dont les visiteurs ne le connaissent pas.
-      return { badge: droits.limites.badge && agence?.role !== 'marchand', apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
+      // Notre nom jamais chez le client d'une agence, dont les visiteurs ne le connaissent pas : le sien, si elle en a pris l'option.
+      const badge = agence?.role === 'marchand' ? agence.nomSousLeWidget : droits.limites.badge ? 'Messaging Me' : null;
+      return { badge, apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
     },
   };
   // Une seule règle pour la bulle, qui mène au chat, et pour sa porte.
@@ -3371,8 +3372,11 @@ async function main(): Promise<void> {
     }),
     audit: auditSink,
     numeroWhatsApp: numeroAide,
-    // Le support d'un Business est prioritaire (spec Business) : l'offre en cache suffit, le sujet le dit à l'équipe.
-    prioritaire: async (tenant) => (await offres.offreDe(tenant)).offre === 'business',
+    // Le support d'un Business est prioritaire (spec Business), celui d'une agence aussi quand elle en a pris l'option : le sujet le dit.
+    prioritaire: async (tenant) => {
+      const { offre, agence } = await offres.offreDe(tenant);
+      return offre === 'business' ? 'Business' : agence?.role === 'agence' && agence.supportPrioritaire ? 'Agence' : null;
+    },
     sendSupport: async ({ tenantId, userId, email, subject, message, piecesJointes }) => {
       const text = [
         'Nouveau message de support (console MBA)',
@@ -4410,9 +4414,11 @@ async function main(): Promise<void> {
         const c = await agencesStore.contexte(tenant, null);
         return c && {
           nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, parNous: c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement,
-          carteRequise: c.carteRequise,
+          carteRequise: c.carteRequise, options: c.agence.options,
         };
       },
+      optionsEnVente: optionsEnVente(agenceDeLaConsole.prix),
+      choisirOption: (tenant, option, prise) => abonnementsAgence.choisirOption(tenant, option, prise),
       ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
       prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
       abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),

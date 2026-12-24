@@ -20,10 +20,10 @@ export interface BulleDuChat {
   position: PositionWidget;
   libelle: string | null;
   avatarUrl: string | null;
-  badge: boolean;
+  badge: string | null;
 }
 
-const textes = (badge: boolean) => {
+const textes = (badge: string | null) => {
   const { fr, en } = textesServis(badge);
   return {
     fr: { ...fr, ouvrir: 'Ouvrir le chat', titre: 'Chat', indisponible: 'Le chat est momentanément indisponible' },
@@ -36,7 +36,7 @@ const DELAI_DU_CADRE_MS = 8000;
 
 export function construireBulleDuChat(b: BulleDuChat): string {
   const donnees = {
-    page: b.page, cle: b.cle, lien: b.lien, qr: b.svgQr, couleur: b.couleur, position: b.position, libelle: b.libelle, avatar: b.avatarUrl, badge: b.badge,
+    page: b.page, cle: b.cle, lien: b.lien, qr: b.svgQr, couleur: b.couleur, position: b.position, libelle: b.libelle, avatar: b.avatarUrl, badge: b.badge !== null,
   };
   return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(textes(b.badge))};\n${CORPS}})();\n`;
 }

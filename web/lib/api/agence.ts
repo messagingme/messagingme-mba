@@ -2,6 +2,7 @@
 
 import { request } from '../http';
 import type { PageHistoriqueAgence } from '../partage/historique-agence';
+import type { OptionAgence } from '../partage/options-agence';
 
 /** DEVENIR UNE AGENCE (0380) : la page `/agence`. Les montants sont en centimes, hors taxe, et viennent du serveur. */
 export interface AbonnementAgence {
@@ -20,6 +21,8 @@ export interface AbonnementAgence {
 export interface PrixAgence { solo: number; pro: number; premier: { solo: number; pro: number } }
 /** Un client que l'agence paie : `premier`, au prix normal ; `centimes`, ce qu'il coûte par mois, hors taxe. */
 export interface ClientPaye { id: string; nom: string; formule: 'solo' | 'pro'; premier: boolean; depuis: string; centimes: number }
+/** Une option, au mois, hors taxe. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin du mois payé. */
+export interface VueOptionAgence { option: OptionAgence; centimes: number; enVente: boolean; prise: boolean; payee: boolean }
 export interface VueAgence {
   enVente: boolean;
   prix: PrixAgence;
@@ -28,6 +31,8 @@ export interface VueAgence {
   abonnement: AbonnementAgence | null;
   /** Absent d'une API plus ancienne. */
   clients?: ClientPaye[];
+  /** Celles en vente et celles qu'elle a. Absent d'une API plus ancienne. */
+  options?: VueOptionAgence[];
   /** Pourquoi cet espace ne peut pas être une agence. */
   refus: { error: string; code?: string } | null;
 }
@@ -37,6 +42,8 @@ export const ouvrirAgence = (tenantId: string): Promise<unknown> => request(`/te
 /** La page de Stripe où l'agence pose sa carte : 0 € ce jour-là. */
 export const payerAgence = (tenantId: string): Promise<{ url: string }> => request(`/tenants/${tenantId}/agence/paiement`, { method: 'POST', body: '{}' });
 export const portailAgence = (tenantId: string): Promise<{ url: string }> => request(`/tenants/${tenantId}/agence/portail`, { method: 'POST', body: '{}' });
+export const choisirOptionAgence = (tenantId: string, option: OptionAgence, prise: boolean): Promise<unknown> =>
+  request(`/tenants/${tenantId}/agence/options`, { method: 'POST', body: JSON.stringify({ option, prise }) });
 
 /** Une page de l'historique du compte, la plus récente d'abord. */
 export function lireHistoriqueAgence(tenantId: string, o: { depuis?: string; jusqua?: string; avant?: { at: string; id: string } }): Promise<PageHistoriqueAgence> {

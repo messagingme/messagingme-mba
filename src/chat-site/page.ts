@@ -18,7 +18,8 @@ export interface ConfigDuPanneau {
   /** Le premier message du scénario du widget, montré avant que le visiteur n'ait rien dit (`src/chat-site/ouverture.ts`). */
   ouverture: ContenuDuSite | null;
   couleur: string;
-  badge: boolean;
+  /** Le nom au bas du panneau (« Propulsé par … ») ; `null` : aucun. */
+  badge: string | null;
   /** « Vous préférez WhatsApp ? » : le lien et son QR code ; `null` : le client ne le propose pas, ou n'a pas de numéro. */
   whatsapp: { lien: string; qr: string | null } | null;
   confidentialite: string | null;
@@ -78,7 +79,7 @@ export function pageDuPanneau(config: ConfigDuPanneau): string {
 
 /** Ce que rend un code sans chat : inconnu, éteint, qui ouvre WhatsApp, ou d'un espace sans chat. La page ne dit pas lequel. */
 export const PAGE_INDISPONIBLE = pageDuPanneau({
-  ouvert: false, nom: null, accueil: null, phrases: [], ouverture: null, couleur: '#1f2937', badge: false, whatsapp: null, confidentialite: null, defi: null, fichiers: null,
+  ouvert: false, nom: null, accueil: null, phrases: [], ouverture: null, couleur: '#1f2937', badge: null, whatsapp: null, confidentialite: null, defi: null, fichiers: null,
 });
 
 /**

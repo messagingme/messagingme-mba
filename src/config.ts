@@ -856,6 +856,12 @@ export const schema = z.object({
   STRIPE_PRIX_AGENCE_SOLO: z.string().default(''),
   STRIPE_PRIX_AGENCE_PRO: z.string().default(''),
   /**
+   * Les options d'une agence, au mois (0385, `PRIX_AGENCE_HT_CENTIMES.options`) : le support prioritaire, et son nom sous le widget de
+   * ses clients. Un prix vide : cette option n'est pas en vente. Chacun dans l'API ET le worker, et jamais sans les trois ci-dessus.
+   */
+  STRIPE_PRIX_AGENCE_SUPPORT: z.string().default(''),
+  STRIPE_PRIX_AGENCE_WIDGET: z.string().default(''),
+  /**
    * Les prix du siège du Pro (spec offres v2, livraison 7) : un utilisateur de plus que les 3 inclus, 15 € HT par mois et
    * 150 € HT par an, relus chez Stripe avant chaque achat (`PRIX_SIEGE_HT_CENTIMES`). Posés ensemble ou pas du tout (garde
    * plus bas) ; vides : les sièges ne sont pas en vente, le refus d'une invitation renvoie à l'Entreprise.
@@ -1125,6 +1131,10 @@ export const schema = z.object({
     const prixAgenceVides = prixAgence.filter((k) => c[k] === '');
     if (prixAgenceVides.length > 0 && prixAgenceVides.length < prixAgence.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [prixAgenceVides[0]!], message: `${prixAgence.join(', ')} se posent ensemble (ou aucun) : ${prixAgenceVides.join(', ')} manque(nt)` });
+    }
+    const optionsAgence = (['STRIPE_PRIX_AGENCE_SUPPORT', 'STRIPE_PRIX_AGENCE_WIDGET'] as const).filter((k) => c[k] !== '');
+    if (optionsAgence.length > 0 && c.STRIPE_PRIX_AGENCE === '') {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [optionsAgence[0]!], message: `${optionsAgence.join(', ')} demande(nt) ${prixAgence.join(', ')}` });
     }
     // Les deux prix du siège vont ensemble : un Pro annuel ne pourrait pas acheter le sien, ou un mensuel le sien.
     if ((c.STRIPE_PRIX_SIEGE_MOIS === '') !== (c.STRIPE_PRIX_SIEGE_AN === '')) {

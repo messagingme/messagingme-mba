@@ -1,5 +1,6 @@
 import Fastify, { type FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
+import type { AbonnementAgence } from '../src/agences/abonnement.pg';
 import { registerAgence, type AgenceRouteDeps } from '../src/http/agence';
 import { monterAvecEtapeEspace } from '../src/http/scope';
 import { refus } from '../src/lib/issue';
@@ -13,6 +14,8 @@ async function monter(o: { enVente?: boolean; refus?: AgenceRouteDeps['refus']; 
   const deps: AgenceRouteDeps = {
     enVente: async () => o.enVente ?? true,
     agence: async () => null,
+    optionsEnVente: [],
+    choisirOption: async () => { throw new Error('ouvrir une agence ne prend aucune option'); },
     abonnement: async () => null,
     clientsFactures: async () => [],
     historique: async () => { throw new Error('ouvrir une agence ne lit pas son historique'); },
@@ -54,19 +57,20 @@ describe('ouvrir son agence', () => {
 });
 
 describe('la facturation d’une agence', () => {
-  const lire = async (chemin: string, o: Partial<AgenceRouteDeps>) => {
+  const lire = async (chemin: string, o: Partial<AgenceRouteDeps>, corps?: object) => {
     const app = Fastify({ logger: false });
     const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: T1, userId: 'u1', role: 'admin' }; };
     monterAvecEtapeEspace(app, () => registerAgence(app, { ...inerte, ...o }, session));
     await app.ready();
-    const res = await app.inject({ method: 'GET', url: `/tenants/${T1}/agence${chemin}` });
+    const url = `/tenants/${T1}/agence${chemin}`;
+    const res = await app.inject(corps === undefined ? { method: 'GET', url } : { method: 'POST', url, payload: corps });
     await app.close();
     return { statut: res.statusCode, corps: res.json<Record<string, unknown>>() };
   };
   const inerte: AgenceRouteDeps = {
     enVente: async () => true, agence: async () => null, abonnement: async () => null, refus: async () => null, clientsFactures: async () => [],
     historique: async () => ({ entries: [], suite: null }), ouvrir: async () => 'ouverte', prevenir: () => {}, invaliderOffre: () => {}, audit: async () => {},
-    payer: async () => refus(503, 'non'), portail: async () => refus(503, 'non'),
+    payer: async () => refus(503, 'non'), portail: async () => refus(503, 'non'), optionsEnVente: ['support'], choisirOption: async () => true,
   };
 
   it('🔴 chaque client payé, avec SON prix : le premier au prix normal, les suivants au tarif agence', async () => {
@@ -84,5 +88,42 @@ describe('la facturation d’une agence', () => {
     expect(demandes).toEqual([[T1, { depuis: new Date('2026-12-01T00:00:00Z') }]]);
     expect((await lire('/historique?depuis=hier', { historique })).statut).toBe(400);
     expect(demandes).toHaveLength(1);
+  });
+
+  const AGENCE = { nom: 'Paul', suspendue: false, parNous: false, carteRequise: false, options: [] };
+  const abonnement = (o: Partial<AbonnementAgence> = {}): AbonnementAgence => ({
+    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', premier: null, solo: 0, pro: 0, options: [],
+    enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
+  });
+
+  it('🔴 ses options : celles en vente, et une arrêtée se lit encore tant que le mois est payé', async () => {
+    const options = async (o: Partial<AgenceRouteDeps>) => (await lire('', o)).corps.options;
+    expect(await options({ agence: async () => AGENCE })).toEqual([{ option: 'support', centimes: 10_000, enVente: true, prise: false, payee: false }]);
+    expect(await options({ optionsEnVente: [], agence: async () => AGENCE, abonnement: async () => abonnement({ options: ['widget'] }) }))
+      .toEqual([{ option: 'widget', centimes: 900, enVente: false, prise: false, payee: true }]);
+    expect(await options({ optionsEnVente: [], agence: async () => AGENCE, abonnement: async () => abonnement({ options: ['widget'], finiLe: new Date() }) })).toEqual([]);
+  });
+
+  it('🔴 une option ne se prend qu’en vente, avec une carte, dans une agence ouverte ; elle s’arrête toujours, et chaque geste se trace une fois', async () => {
+    const gestes: unknown[] = [];
+    const base: Partial<AgenceRouteDeps> = {
+      agence: async () => AGENCE, abonnement: async () => abonnement(),
+      choisirOption: async (t, option, prise) => { gestes.push([t, option, prise]); return gestes.length < 3; },
+      audit: async (_t, _a, action, _c, detail) => { gestes.push([action, detail]); },
+    };
+    const code = async (corps: object, o: Partial<AgenceRouteDeps> = {}) => { const r = await lire('/options', { ...base, ...o }, corps); return [r.statut, r.corps.code]; };
+    const PRISE = { option: 'support', prise: true };
+    expect(await code({ option: 'widget', prise: true })).toEqual([503, 'option_indisponible']);
+    expect(await code(PRISE, { abonnement: async () => null })).toEqual([409, 'carte_requise']);
+    expect(await code(PRISE, { abonnement: async () => abonnement({ finiLe: new Date() }) })).toEqual([409, 'carte_requise']);
+    expect(await code(PRISE, { agence: async () => null })).toEqual([409, 'agence_fermee']);
+    expect(await code(PRISE, { agence: async () => ({ ...AGENCE, suspendue: true }) })).toEqual([409, 'agence_fermee']);
+    expect((await code({ option: 'tout', prise: true }))[0]).toBe(400);
+    expect(gestes).toEqual([]);
+    expect((await code(PRISE))[0]).toBe(200);
+    expect(gestes).toEqual([[T1, 'support', true], ['agence.option_prise', { option: 'support' }]]);
+    // Un second clic ne change rien, donc ne trace rien ; arrêter n'attend ni la vente ni la carte.
+    expect((await code({ option: 'widget', prise: false }, { abonnement: async () => null }))[0]).toBe(200);
+    expect(gestes.slice(2)).toEqual([[T1, 'widget', false]]);
   });
 });

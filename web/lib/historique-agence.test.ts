@@ -16,6 +16,7 @@ describe('l’historique d’une agence, en phrases', () => {
     expect(phrase('agence.formule_changee', { formuleAvant: 'base', formule: 'pro' })).toBe('Formule : Free → Pro');
     expect(phrase('agence.resiliation_prevue', { le: '2027-02-01T10:00:00+00:00' })).toBe('Abonnement résilié, il s’arrête le 2027-02-01');
     expect(phrase('agence.ia_reglee', { ia: 'budget', euros: 20 })).toBe('IA : budget de 20 € donné');
+    expect(phrase('agence.option_prise', { option: 'support' })).toBe('Option ajoutée : Support prioritaire');
     expect(phrase('credit.achat', {}, 20_000_000)).toBe('Crédit IA acheté : 20 €');
     expect(phrase('action.de.demain')).toBe('action.de.demain');
   });

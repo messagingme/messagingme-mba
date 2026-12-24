@@ -14,7 +14,7 @@ function encreSur(couleur: string): string {
  * L'APERÇU DE LA BULLE, sur une page de site esquissée : ce que le visiteur verra dans le coin de l'écran.
  *
  * Il suit la MISE EN PAGE du script servi (`src/widgets/script.ts`) : la pastille (avatar et libellé) à côté de la
- * bulle, du côté opposé au bord ; « Propulsé par Messaging Me » sous la bulle, ou au-dessus quand elle est en haut.
+ * bulle, du côté opposé au bord ; « Propulsé par … » sous la bulle, ou au-dessus quand elle est en haut.
  * Ce n'est pas le script lui-même : il s'exécute dans un Shadow DOM sur la page du client, et le monter ici
  * poserait une vraie bulle par-dessus la console.
  *
@@ -26,7 +26,8 @@ export function WidgetApercu({ couleur, position, libelle, avatarUrl, badge, gri
   position: PositionWidget;
   libelle: string | null;
   avatarUrl: string | null;
-  badge: boolean;
+  /** Le nom écrit sous la bulle ; `null` : aucun. */
+  badge: string | null;
   /** La bulle d'un espace sans numéro relié : grise, sans pastille, comme le script la sert. */
   grisee?: boolean;
   /** Le chat que la bulle ouvre sur le site, montré ouvert ; `null` : elle ouvre WhatsApp. */
@@ -85,7 +86,7 @@ export function WidgetApercu({ couleur, position, libelle, avatarUrl, badge, gri
             <Icone nom="message" taille="grande" className="text-white" />
           </span>
         </div>
-        {badge && !grisee && <p className="text-xs text-ink-500">{t('Propulsé par Messaging Me', 'Powered by Messaging Me')}</p>}
+        {badge !== null && !grisee && <p className="text-xs text-ink-500">{t(`Propulsé par ${badge}`, `Powered by ${badge}`)}</p>}
       </div>
     </div>
   );

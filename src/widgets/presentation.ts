@@ -14,7 +14,8 @@ export interface PresentationDuWidget {
   position: PositionWidget;
   libelle: string | null;
   avatarUrl: string | null;
-  badge: boolean;
+  /** Le nom à écrire (« Propulsé par … ») ; `null` : aucun. */
+  badge: string | null;
 }
 
 export interface DepsPresentation {
@@ -23,12 +24,12 @@ export interface DepsPresentation {
   /** Le QR code d'un lien, en SVG (`src/widgets/qr.ts`). */
   qrSvg(lien: string): Promise<string>;
   /**
-   * Ce que l'offre de l'espace impose au rendu. Le badge (lot 6, `droits.limites.badge`) : « Propulsé par Messaging Me »
-   * n'est affiché que si le widget le porte ET que l'offre l'impose (la Base). L'apparence (spec Business, la fonction
+   * Ce que l'offre de l'espace impose au rendu. Le badge (lot 6, `droits.limites.badge`) : « Propulsé par … » n'est
+   * affiché que si le widget le porte ET que l'offre donne un nom (le nôtre en Base ; chez le client d'une agence, le sien ou aucun). L'apparence (spec Business, la fonction
    * `widget_personnalise`) : sans elle, la bulle prend l'apparence standard, le réglage enregistré restant en base.
    * Requise : les fixtures disent leur hypothèse.
    */
-  presentationDeLOffre(tenantId: string): Promise<{ badge: boolean; apparencePersonnalisee: boolean }>;
+  presentationDeLOffre(tenantId: string): Promise<{ badge: string | null; apparencePersonnalisee: boolean }>;
 }
 
 /** Lève quand le numéro ne se lit pas, déjà journalisé : l'appelant ne montre rien plutôt qu'une bulle fausse. */
@@ -51,7 +52,7 @@ export async function presenterWidget(deps: DepsPresentation, widget: WidgetRow)
    * ⚠️ Une panne de la LECTURE de l'offre n'arrive plus jusqu'ici : le cache la rend ouverte (`OffresEnCache`), donc sans
    * badge et avec l'apparence de la ligne le temps de la panne.
    */
-  let offre = { badge: true, apparencePersonnalisee: false };
+  let offre: { badge: string | null; apparencePersonnalisee: boolean } = { badge: 'Messaging Me', apparencePersonnalisee: false };
   try {
     offre = await deps.presentationDeLOffre(tenantId);
   } catch (err) {
@@ -69,5 +70,5 @@ export async function presenterWidget(deps: DepsPresentation, widget: WidgetRow)
       journaliser('error', 'widget_qr_echoue', { err, code, tenantId });
     }
   }
-  return { lien, svgQr, couleur, position, libelle, avatarUrl, badge: widget.badge && offre.badge };
+  return { lien, svgQr, couleur, position, libelle, avatarUrl, badge: widget.badge ? offre.badge : null };
 }

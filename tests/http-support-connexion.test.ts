@@ -75,7 +75,7 @@ describe('POST /tenants/:tenantId/support/connexion', () => {
   });
 
   it('🔴 un Business part marqué prioritaire ; sans nom d’espace lisible, le sujet porte son identifiant', async () => {
-    const { app, cap, poster } = monter({ prioritaire: async () => true, nomDeLEspace: async () => { throw new Error('base'); } });
+    const { app, cap, poster } = monter({ prioritaire: async () => 'Business', nomDeLEspace: async () => { throw new Error('base'); } });
     expect((await poster({ message: 'Bloqué' })).statusCode).toBe(200);
     expect(cap.envois[0]!.subject).toBe('[Prioritaire, Business] [Connexion du numéro] t1');
     // Un nom d'espace sans fin ne fait pas un sujet sans fin.

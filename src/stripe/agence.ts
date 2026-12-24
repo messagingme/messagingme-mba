@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
 import type { AFacturer, PgAbonnementsAgenceStore, Quantites } from '../agences/abonnement.pg';
 import { duCeMois, PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
 import type { Config } from '../config';
@@ -17,7 +18,7 @@ import type { StripeConfigure } from './paiement';
 /**
  * L'ABONNEMENT D'UNE AGENCE (0380, gratuit depuis la 0384) : une ligne à 0 €, qui porte sa carte, et une par client en Solo ou en
  * Pro dont le numéro est relié. Le premier est au prix normal (15 € ou 49 €, les prix de nos formules), les suivants au tarif
- * agence (10 € ou 30 €). Un abonnement À PART, sur le modèle des packs du Business (`./packs-business`).
+ * agence (10 € ou 30 €) ; puis une par option prise (`OPTIONS_AGENCE`), aux mêmes règles. Un abonnement À PART, sur le modèle des packs du Business (`./packs-business`).
  *
  * 🔴 PERSONNE NE VALIDE RIEN : l'agence s'ouvre seule, sans carte ; la carte s'exige avant d'inviter un client ou de lui donner
  * Solo ou Pro (`carteRequise`, `src/http/clients-agence.ts`). 🔴 LES QUANTITÉS SE RECALCULENT depuis la base
@@ -31,12 +32,14 @@ import type { StripeConfigure } from './paiement';
 /** La marque de l'abonnement d'agence sur la session et l'abonnement : le webhook l'aiguille sur elle. */
 export const PRODUIT_AGENCE = 'agence';
 
-/** Les cinq prix : la ligne à 0 €, les deux du tarif agence, et ceux de nos formules pour le premier client. */
-export interface PrixAgence { agence: string; solo: string; pro: string; premier: { solo: string; pro: string } }
+/** Les cinq prix : la ligne à 0 €, les deux du tarif agence, et ceux de nos formules pour le premier client. `options` : vide, l'option n'est pas en vente. */
+export interface PrixAgence { agence: string; solo: string; pro: string; premier: { solo: string; pro: string }; options: Record<OptionAgence, string> }
 /** Le même câblage pour l'API et le worker : l'un vend, l'autre facture, sur les mêmes prix. */
-export const prixAgence = (c: Pick<Config, 'STRIPE_PRIX_AGENCE' | 'STRIPE_PRIX_AGENCE_SOLO' | 'STRIPE_PRIX_AGENCE_PRO' | 'STRIPE_PRIX_SOLO_MOIS' | 'STRIPE_PRIX_PRO_MOIS'>): PrixAgence => ({
+export const prixAgence = (c: Pick<Config, 'STRIPE_PRIX_AGENCE' | 'STRIPE_PRIX_AGENCE_SOLO' | 'STRIPE_PRIX_AGENCE_PRO' | 'STRIPE_PRIX_SOLO_MOIS' | 'STRIPE_PRIX_PRO_MOIS'
+  | 'STRIPE_PRIX_AGENCE_SUPPORT' | 'STRIPE_PRIX_AGENCE_WIDGET'>): PrixAgence => ({
   agence: c.STRIPE_PRIX_AGENCE, solo: c.STRIPE_PRIX_AGENCE_SOLO, pro: c.STRIPE_PRIX_AGENCE_PRO,
   premier: { solo: c.STRIPE_PRIX_SOLO_MOIS, pro: c.STRIPE_PRIX_PRO_MOIS },
+  options: { support: c.STRIPE_PRIX_AGENCE_SUPPORT, widget: c.STRIPE_PRIX_AGENCE_WIDGET },
 });
 type Configure = { cle: string; livemode: boolean; transport: TransportStripe };
 
@@ -44,15 +47,19 @@ type Configure = { cle: string; livemode: boolean; transport: TransportStripe };
 export const agenceEnVente = (d: { stripe: unknown; prix: PrixAgence }): boolean =>
   d.stripe !== null && [d.prix.agence, d.prix.premier.solo, d.prix.premier.pro].every((p) => p !== '');
 
+/** Les options en vente : celles qui ont leur prix. */
+export const optionsEnVente = (prix: PrixAgence): OptionAgence[] => OPTIONS_AGENCE.filter((o) => prix.options[o] !== '');
+
 export const AGENCE_INDISPONIBLE = refus(503, 'L’offre agence n’est pas encore en vente.', { code: 'agence_indisponible' });
 export const ESPACE_MARCHAND = refus(409, 'Cet espace est celui d’un client d’agence.', { code: 'espace_marchand' });
 const PRIX_INCOHERENT = refus(422, 'L’offre agence est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.', { code: 'prix_incoherent' });
 
-/** 🔴 Les cinq prix relus chez Stripe AVANT d'écrire : le bon montant HT, en euros, au mois. Sinon rien n'est créé. */
+/** 🔴 Les prix relus chez Stripe AVANT d'écrire, ceux des options en vente compris : le bon montant HT, en euros, au mois. Sinon rien n'est créé. */
 async function prixJustes(s: Configure, prix: PrixAgence): Promise<boolean> {
-  const { premier, ...suivants } = PRIX_AGENCE_HT_CENTIMES;
+  const { premier, options, ...suivants } = PRIX_AGENCE_HT_CENTIMES;
   const attendus: Array<[string, number]> = [
     [prix.agence, suivants.agence], [prix.solo, suivants.solo], [prix.pro, suivants.pro], [prix.premier.solo, premier.solo], [prix.premier.pro, premier.pro],
+    ...optionsEnVente(prix).map((o): [string, number] => [prix.options[o], options[o]]),
   ];
   const lus = await Promise.all(attendus.map(async ([id, attendu]) => {
     const p = await lirePrixStripe(s.transport, { cle: s.cle, prix: id });
@@ -141,6 +148,7 @@ const somme = (lignes: readonly LigneAbonnement[], prix: string): number => lign
 
 const quantites = (l: readonly LigneAbonnement[], prix: PrixAgence): Quantites => ({
   premier: somme(l, prix.premier.pro) > 0 ? 'pro' : somme(l, prix.premier.solo) > 0 ? 'solo' : null, solo: somme(l, prix.solo), pro: somme(l, prix.pro),
+  options: optionsEnVente(prix).filter((o) => somme(l, prix.options[o]) > 0),
 });
 
 async function relire(s: Configure, prix: PrixAgence, abonnementId: string): Promise<AgenceChezStripe> {
@@ -208,14 +216,20 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
     d.alerter(`agence-sans-ligne:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) n'a plus sa ligne à 0 € chez Stripe : à régler à la main.`);
     return false;
   }
+  // Une option prise dont ce worker n'a pas le prix ne se facture pas : il est posé dans l'API seule, ou il a été retiré.
+  const vendues = optionsEnVente(d.prix);
+  const sansPrix = a.voulu.options.filter((o) => !vendues.includes(o));
+  if (sansPrix.length > 0) d.alerter(`agence-option-sans-prix:${a.abonnementId}`, `L'agence ${a.tenantId} a pris une option que ce worker ne sait pas facturer, son prix Stripe manque : ${sansPrix.join(', ')}.`);
+  const voulu: Quantites = { ...a.voulu, options: a.voulu.options.filter((o) => vendues.includes(o)) };
   // Un ajout se paie tout de suite, au prorata ; une baisse attend la fin du mois payé, sans avoir. Jamais les deux d'un même geste.
-  const du = duCeMois(lu, a.voulu);
+  const du = duCeMois(lu, voulu);
   const ajout = du !== lu;
   const finDuMois = lu.periodeFin === null || lu.periodeFin.getTime() - (d.now ?? (() => new Date()))().getTime() <= BAISSE_AVANT_LA_FIN_MS;
-  const { premier, solo, pro } = ajout || !finDuMois ? du : a.voulu;
+  const { premier, solo, pro, options } = ajout || !finDuMois ? du : voulu;
   const lignes = !ajout && !finDuMois ? [] : ([
     [d.prix.premier.solo, premier === 'solo' ? 1 : 0], [d.prix.premier.pro, premier === 'pro' ? 1 : 0], [d.prix.solo, solo], [d.prix.pro, pro],
-  ] as const).flatMap(([prix, voulu]) => lignesPour(lu.lignes, prix, voulu));
+    ...vendues.map((o) => [d.prix.options[o], options.includes(o) ? 1 : 0] as const),
+  ] as const).flatMap(([prix, n]) => lignesPour(lu.lignes, prix, n));
   if (lignes.length === 0) {
     await d.abonnements.noter(a.abonnementId, lu);
     return false;

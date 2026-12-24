@@ -16,6 +16,9 @@ suivre les transactions, les ajouts, les annulations, et tout exporter.
   se serait répétée à chaque passe.
 - **La place payée que personne n'occupe a sa ligne** : depuis que rien ne se rembourse, le total du mois peut dépasser la somme des
   clients, et un écart que l'écran n'explique pas se lit comme une erreur de facture.
+- **Deux options au mois** (0385), sur le même abonnement : le support prioritaire, 100 € (Julien), et le nom de l'agence sous le widget de
+  ses clients, 9 € (proposé). Le badge du widget et du chat passe d'un oui ou non à un NOM : le nôtre, celui de l'agence, ou aucun. Le
+  code du chat ne porte donc plus le nôtre chez le client d'une agence.
 - **L'export dit ce qui est à l'écran**, période et client compris ; au-delà de 2 000 lignes il se refuse et demande une période plus courte.
 
 ## 2026-12-24 : le Live Chat dans la console, sans toucher à l'inscription (fermé à tous)

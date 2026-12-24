@@ -204,10 +204,10 @@ describe('la veille de la porte de sortie (2026-12-15)', () => {
 });
 
 describe('routes support', () => {
-  it('🔴 spec Business : la demande d’un espace Business part marquée prioritaire ; ailleurs, ou si l’offre est illisible, telle quelle', async () => {
+  it('🔴 spec Business : la demande d’un espace Business, ou d’une agence au support prioritaire, part marquée ; ailleurs, ou si l’offre est illisible, telle quelle', async () => {
     const captures: Array<{ subject: string }> = [];
-    for (const [prioritaire, attendu] of [[async () => true, '[Prioritaire, Business] Bug'], [async () => false, 'Bug'],
-      [async () => { throw new Error('offre illisible'); }, 'Bug']] as const) {
+    for (const [prioritaire, attendu] of [[async () => 'Business', '[Prioritaire, Business] Bug'], [async () => 'Agence', '[Prioritaire, Agence] Bug'], [async () => null, 'Bug'],
+      [async () => { throw new Error('offre illisible'); }, 'Bug']] as Array<[SupportRouteDeps['prioritaire'], string]>) {
       const a = app({ sendSupport: async (i) => { captures.push(i); }, prioritaire });
       const res = await a.inject({ method: 'POST', url: '/tenants/t1/support', ...h(token), payload: { subject: 'Bug', message: 'ça casse' } });
       expect(res.statusCode).toBe(200);

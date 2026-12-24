@@ -91,7 +91,7 @@ function saisieDe(b: Brouillon, chat: boolean, phraseSansWhatsapp: string): Sais
   };
 }
 
-export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, repondeur = true, agence = null, enCours, onAnnuler, onEnregistrer }: {
+export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, repondeur = true, agence = null, badge, enCours, onAnnuler, onEnregistrer }: {
   tenantId: string;
   /** null = un widget neuf. */
   initial: Widget | null;
@@ -103,6 +103,8 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
   personnalisable: boolean;
   /** L'agence qui tient la formule de l'espace (0367) : ni offre nommée ni lien vers les offres. */
   agence?: string | null;
+  /** Le nom que l'offre écrit sous la bulle (`nomSousLeWidget`). */
+  badge: string | null;
   scenarios: WorkflowSummary[];
   enCours: boolean;
   onAnnuler: () => void;
@@ -359,7 +361,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
           position={b.position}
           libelle={b.libelle.trim() === '' ? null : b.libelle.trim()}
           avatarUrl={b.avatarUrl.trim().startsWith('https://') ? b.avatarUrl.trim() : null}
-          badge={agence === null && (initial?.badge ?? true)}
+          badge={initial?.badge === false ? null : badge}
           chat={site ? reglageSaisi(b.chat) : null}
         />
         <p className="mt-2 text-xs text-ink-500">

@@ -126,7 +126,7 @@ describe.skipIf(!url)('0367 : l’offre des agences et de leurs marchands', () =
     expect(await store.offreDe(t)).toMatchObject({ offre: 'base', agence: { role: 'agence', suspendue: false } });
     expect(await store.offreDe(m)).toMatchObject({ offre: 'solo', agence: { role: 'marchand', nom: 'Agence' } });
     await suspendre(a, new Date());
-    expect((await store.offreDe(t)).agence).toEqual({ role: 'agence', suspendue: true });
+    expect((await store.offreDe(t)).agence).toEqual({ role: 'agence', suspendue: true, supportPrioritaire: false });
     expect(await store.offreDe(m)).toMatchObject({ offre: 'base', agence: { role: 'marchand', nom: 'Agence' } });
     expect((await store.offreDe(await espace())).agence).toBeNull();
     expect((await store.offreDe('00000000-0000-4000-8000-000000000000')).agence).toBeNull();

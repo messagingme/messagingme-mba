@@ -16,7 +16,7 @@ import { listWorkflows, type WorkflowSummary } from '@/lib/api';
 import { ApiError, erreurDeChargement, estAnnulation } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { useOffre } from '@/lib/use-offre';
-import { agenceDuMarchand } from '@/lib/offre';
+import { agenceDuMarchand, nomSousLeWidget } from '@/lib/offre';
 import { cardCls, kickerCls } from '@/lib/ui';
 import {
   creerWidget, ecartsDeSaisie, listerWidgets, modifierWidget, saisieDuWidget, sansApparence, supprimerWidget,
@@ -169,6 +169,7 @@ function WidgetsInner({ session }: { session: Session }) {
           personnalisable={personnalisable}
           repondeur={!vueOffre || vueOffre.fonctions.has('console')}
           agence={agenceDuMarchand(vueOffre)}
+          badge={nomSousLeWidget(vueOffre)}
           enCours={enCours}
           onAnnuler={() => { setEdition(null); setErreur(null); }}
           onEnregistrer={enregistrer}
@@ -208,7 +209,7 @@ function WidgetsInner({ session }: { session: Session }) {
               widget={w}
               scenarios={scenarios}
               personnalisable={personnalisable}
-              badge={agenceDuMarchand(vueOffre) === null}
+              badge={nomSousLeWidget(vueOffre)}
               onModifier={() => { setErreur(null); setEdition({ mode: 'modification', widget: w }); }}
               onBasculer={() => { void basculer(w); }}
               onSupprimer={() => { void supprimer(w); }}
@@ -225,8 +226,8 @@ function CarteWidget({ widget: w, scenarios, personnalisable, badge, onModifier,
   scenarios: WorkflowSummary[];
   /** L'offre ouvre-t-elle `widget_personnalise` ? Sinon l'aperçu montre l'apparence standard, celle que le site sert. */
   personnalisable: boolean;
-  /** Faux chez le client d'une agence : le badge porte notre nom, le serveur l'y tait. */
-  badge: boolean;
+  /** Le nom que l'offre écrit sous la bulle ; `null` : aucun. */
+  badge: string | null;
   onModifier: () => void;
   onBasculer: () => void;
   onSupprimer: () => void;
@@ -322,7 +323,7 @@ function CarteWidget({ widget: w, scenarios, personnalisable, badge, onModifier,
           position={personnalisable ? w.position : APPARENCE_STANDARD.position}
           libelle={personnalisable ? w.libelle : APPARENCE_STANDARD.libelle}
           avatarUrl={personnalisable ? w.avatarUrl : APPARENCE_STANDARD.avatarUrl}
-          badge={badge && w.badge}
+          badge={w.badge ? badge : null}
           grisee={site === null && w.waMeUrl === null}
         />
       </div>

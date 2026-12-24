@@ -241,7 +241,7 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
 
   it('🔴 l’espace d’une agence en Free garde son équipe et la lecture de son Crédit IA, rien d’autre ; suspendue, plus rien', async () => {
     const chez = (suspendue: boolean): SourceOffres =>
-      ({ offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: { role: 'agence', suspendue } }) });
+      ({ offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: { role: 'agence', suspendue, supportPrioritaire: false } }) });
     const ouvertes = async (offres: SourceOffres): Promise<string[]> => {
       const r: string[] = [];
       for (const m of modulesDEspace()) for (const x of await appeler(m, offres)) if (x.statut !== 402) r.push(`${m.nom} ${x.methode} ${x.chemin}`);

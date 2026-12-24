@@ -8,6 +8,7 @@ import { lireEspacesDuplicationOps, type EspaceDuplicationOps } from '@/lib/api/
 import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { nomDeLOffre } from '@/lib/offre';
+import { titreOption } from '@/lib/options-agence';
 import { cardCls, inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { ApercuMarque } from '@/components/MarqueAgence';
@@ -122,6 +123,7 @@ export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () =>
               {a.nom} <span className="font-normal text-ink-500">({a.espace})</span>
               {suspendue && <span className="ml-2 rounded-full bg-danger-50 px-2 py-0.5 text-xs font-medium text-danger-700">{t('Suspendue', 'Suspended')}</span>}
             </h2>
+            {(a.options ?? []).length > 0 && <p className="mt-1 text-sm text-ink-700">{t('Options :', 'Options:')} {(a.options ?? []).map((o) => titreOption(o, t)).join(', ')}</p>}
             {a.abonnementVivant && (
               <p className="mt-1 text-sm text-alerte-700">{t('Un abonnement payé est encore vivant chez Stripe sur cet espace.', 'A paid subscription is still live at Stripe on this workspace.')}</p>
             )}

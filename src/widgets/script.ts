@@ -28,7 +28,8 @@ export interface ScriptServi {
   position: PositionWidget;
   libelle: string | null;
   avatarUrl: string | null;
-  badge: boolean;
+  /** Le nom sous la bulle (« Propulsé par … ») ; `null` : aucun. */
+  badge: string | null;
 }
 
 /**
@@ -64,7 +65,7 @@ export const TEXTES_BULLE = {
     qr: 'QR code WhatsApp',
     ordinateur: 'Ouvrir WhatsApp sur cet ordinateur',
     discuter: 'Discuter sur WhatsApp',
-    badge: 'Propulsé par Messaging Me',
+    badge: 'Propulsé par',
   },
   en: {
     indisponible: 'WhatsApp messaging temporarily unavailable',
@@ -72,13 +73,15 @@ export const TEXTES_BULLE = {
     qr: 'WhatsApp QR code',
     ordinateur: 'Open WhatsApp on this computer',
     discuter: 'Chat on WhatsApp',
-    badge: 'Powered by Messaging Me',
+    badge: 'Powered by',
   },
 } as const;
 
-/** Le texte du badge ne part qu'avec le badge : sinon notre nom se lirait dans le code source du site d'un client d'agence. */
-export const textesServis = (badge: boolean): Record<keyof typeof TEXTES_BULLE, Record<keyof typeof TEXTES_BULLE.fr, string>> =>
-  (badge ? TEXTES_BULLE : { fr: { ...TEXTES_BULLE.fr, badge: '' }, en: { ...TEXTES_BULLE.en, badge: '' } });
+/** Le nom du badge ne part qu'avec le badge : le code source du site d'un client d'agence ne porte jamais le nôtre. */
+export const textesServis = (badge: string | null): Record<keyof typeof TEXTES_BULLE, Record<keyof typeof TEXTES_BULLE.fr, string>> => {
+  const { fr, en } = TEXTES_BULLE;
+  return { fr: { ...fr, badge: badge === null ? '' : `${fr.badge} ${badge}` }, en: { ...en, badge: badge === null ? '' : `${en.badge} ${badge}` } };
+};
 
 /** Le texte de la bulle grisée, en `title` et `aria-label` seulement : aucun texte visible au premier lot. */
 export const TEXTE_INDISPONIBLE = TEXTES_BULLE.fr.indisponible;
@@ -113,10 +116,10 @@ export function construireScript(config: ConfigScript): string {
       couleur: config.couleur,
       libelle: config.libelle,
       avatar: config.avatarUrl,
-      badge: config.badge,
+      badge: config.badge !== null,
     }
     : { etat: config.etat, position: config.position };
-  return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(textesServis(config.etat === 'servi' && config.badge))};\n${CORPS}})();\n`;
+  return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(textesServis(config.etat === 'servi' ? config.badge : null))};\n${CORPS}})();\n`;
 }
 
 /**

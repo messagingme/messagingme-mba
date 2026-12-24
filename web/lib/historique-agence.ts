@@ -1,4 +1,5 @@
 import { nomDeLOffre, type NomOffre } from './offre';
+import { titreOption } from './options-agence';
 import { ACTIONS_JOURNAL } from './partage/actions-journal';
 import type { ActionHistoriqueAgence, LigneHistoriqueAgence } from './partage/historique-agence';
 
@@ -7,6 +8,8 @@ export interface Formats { t: T; euros: (centimes: number) => string; jour: (iso
 
 const nombre = (v: unknown): number => (typeof v === 'number' ? v : 0);
 const formule = (v: unknown, t: T): string => (v === 'base' ? nomDeLOffre('free', t) : v === 'solo' || v === 'pro' ? nomDeLOffre(v as NomOffre, t) : String(v ?? ''));
+
+const option = (v: unknown, t: T): string => (v === 'support' || v === 'widget' ? titreOption(v, t) : String(v ?? ''));
 
 function ia(d: Record<string, unknown>, f: Formats): string {
   if (d.ia === 'budget') {
@@ -32,6 +35,8 @@ export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'deta
     'agence.paiement_refuse': () => t('Paiement refusé', 'Payment declined'),
     'agence.suspendue': () => t('Impayé : vos clients sont passés en Free', 'Unpaid: your clients moved to Free'),
     'agence.rouverte': () => t('Paiement reçu : vos clients retrouvent leur formule', 'Payment received: your clients get their plans back'),
+    'agence.option_prise': () => t(`Option ajoutée : ${option(d.option, t)}`, `Option added: ${option(d.option, t)}`),
+    'agence.option_arretee': () => t(`Option arrêtée : ${option(d.option, t)}`, `Option stopped: ${option(d.option, t)}`),
     'agence.client_cree': () => t(`Client ajouté, en ${formule(d.formule, t)}`, `Client added, on ${formule(d.formule, t)}`),
     'agence.formule_changee': () => t(`Formule : ${formule(d.formuleAvant, t)} → ${formule(d.formule, t)}`, `Plan: ${formule(d.formuleAvant, t)} → ${formule(d.formule, t)}`),
     'agence.ia_reglee': () => ia(d, f),

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { registerWidgetPublic, type WidgetPublicRouteDeps } from '../src/http/widget-public';
-import { construireScript, SCRIPT_INERTE, TEXTE_INDISPONIBLE, TEXTES_BULLE, type ConfigScript } from '../src/widgets/script';
+import { construireScript, SCRIPT_INERTE, TEXTE_INDISPONIBLE, TEXTES_BULLE, type ScriptServi } from '../src/widgets/script';
 import { qrSvg } from '../src/widgets/qr';
 import { RateLimiter } from '../src/auth/rate-limit';
 import { modulesDeRoutes } from '../src/server';
@@ -95,7 +95,7 @@ async function monter(options: {
     qrSvg: qr,
     // Désactivé par défaut : seul le cas du budget le règle.
     budgetInconnus: options.budget ?? new RateLimiter(0, 60_000),
-    presentationDeLOffre: options.presentation ?? (async () => ({ badge: true, apparencePersonnalisee: true })),
+    presentationDeLOffre: options.presentation ?? (async () => ({ badge: 'Messaging Me', apparencePersonnalisee: true })),
   });
   await app.ready();
   return { app, parCode, qr };
@@ -171,7 +171,7 @@ describe('🔴 des valeurs hostiles ressortent sérialisées et inertes', () => 
   });
 
   it('🔴 le badge suit l’offre : affiché en Base, retiré en Pro, même si le widget le porte en base', async () => {
-    for (const [offre, attendu] of [[true, true], [false, false]] as const) {
+    for (const [offre, attendu] of [['Messaging Me', true], [null, false]] as const) {
       const vus: string[] = [];
       const { app } = await monter({ presentation: async (t) => { vus.push(t); return { badge: offre, apparencePersonnalisee: true }; } });
       const { body } = await charger(app);
@@ -184,23 +184,23 @@ describe('🔴 des valeurs hostiles ressortent sérialisées et inertes', () => 
   });
 
   it('🔴 un widget dont la colonne dit « sans badge » reste sans badge, même en Base', async () => {
-    const { app } = await monter({ widget: { ...widgetComplet(), badge: false }, presentation: async () => ({ badge: true, apparencePersonnalisee: true }) });
+    const { app } = await monter({ widget: { ...widgetComplet(), badge: false }, presentation: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: true }) });
     expect(donnees((await charger(app)).body).badge).toBe(false);
     await app.close();
   });
 
   it('🔴 spec Business : hors offre, la bulle prend l’apparence standard (vert, en bas à droite, ni libellé ni avatar) ; le réglage enregistré reste', async () => {
-    const { app } = await monter({ presentation: async () => ({ badge: true, apparencePersonnalisee: false }) });
+    const { app } = await monter({ presentation: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: false }) });
     const d = donnees((await charger(app)).body);
     expect(d).toMatchObject({ couleur: '#25d366', position: 'bas_droite', libelle: null, avatar: null });
     await app.close();
-    const libre = await monter({ presentation: async () => ({ badge: false, apparencePersonnalisee: true }) });
+    const libre = await monter({ presentation: async () => ({ badge: null, apparencePersonnalisee: true }) });
     expect(donnees((await charger(libre.app)).body)).toMatchObject({ couleur: '#123abc', position: 'bas_gauche', libelle: 'Une question ?' });
     await libre.app.close();
   });
 
   it('🔴 spec Business : une bulle grisée hors offre se pose aussi en bas à droite', async () => {
-    const { app } = await monter({ numero: async () => null, presentation: async () => ({ badge: true, apparencePersonnalisee: false }) });
+    const { app } = await monter({ numero: async () => null, presentation: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: false }) });
     expect(donnees((await charger(app)).body)).toMatchObject({ etat: 'grise', position: 'bas_droite' });
     await app.close();
   });
@@ -214,7 +214,7 @@ describe('🔴 des valeurs hostiles ressortent sérialisées et inertes', () => 
   it('le script généré n’écrit jamais de HTML', () => {
     const servi = construireScript({
       etat: 'servi', lien: 'https://wa.me/1?text=a', svgQr: '<svg></svg>', couleur: '#25d366', position: 'bas_droite',
-      libelle, avatarUrl, badge: true,
+      libelle, avatarUrl, badge: 'Messaging Me',
     });
     const grise = construireScript({ etat: 'grise', position: 'haut_gauche' });
     for (const script of [servi, grise]) {
@@ -227,7 +227,7 @@ describe('🔴 des valeurs hostiles ressortent sérialisées et inertes', () => 
   it('exécutés, le libellé arrive dans textContent et l’avatar dans img.src, tels quels', () => {
     const page = executer(construireScript({
       etat: 'servi', lien: 'https://wa.me/1?text=a', svgQr: null, couleur: '#123abc', position: 'bas_droite',
-      libelle, avatarUrl, badge: false,
+      libelle, avatarUrl, badge: null,
     }));
     const noeuds = page.noeuds();
     expect(noeuds.find((n) => n.tag === 'span' && n.textContent === libelle)).toBeDefined();
@@ -406,7 +406,7 @@ describe('🔴 le chemin exact /widget/<code>.js', () => {
     app.addHook('onRoute', (r) => { chemins.push(r.url); });
     const parCode = vi.fn(async () => widgetComplet());
     registerWidgetPublic(app, {
-      widgets: { parCode }, numero: async () => NUMERO_SAIN, qrSvg, budgetInconnus: new RateLimiter(0, 60_000), presentationDeLOffre: async () => ({ badge: true, apparencePersonnalisee: true }),
+      widgets: { parCode }, numero: async () => NUMERO_SAIN, qrSvg, budgetInconnus: new RateLimiter(0, 60_000), presentationDeLOffre: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: true }),
     });
     await app.ready();
     expect(chemins).toContain('/widget/:code.js');
@@ -524,9 +524,9 @@ function executer(script: string, options: { tactile?: boolean; etatDocument?: s
   return { body, noeuds: () => tous(body).slice(1), ecouteursDocument };
 }
 
-const SERVI: ConfigScript = {
+const SERVI: ScriptServi = {
   etat: 'servi', lien: 'https://wa.me/441887593342?text=Bonjour', svgQr: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
-  couleur: '#123abc', position: 'bas_gauche', libelle: 'Une question ?', avatarUrl: null, badge: true,
+  couleur: '#123abc', position: 'bas_gauche', libelle: 'Une question ?', avatarUrl: null, badge: 'Messaging Me',
 };
 
 describe('le script exécuté', () => {
@@ -578,7 +578,7 @@ describe('le script exécuté', () => {
   });
 
   it('sans badge demandé, aucun badge', () => {
-    const page = executer(construireScript({ ...SERVI, badge: false }));
+    const page = executer(construireScript({ ...SERVI, badge: null }));
     expect(page.noeuds().some((n) => n.className === 'badge')).toBe(false);
   });
 

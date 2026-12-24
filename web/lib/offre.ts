@@ -86,8 +86,8 @@ export interface VueOffre {
    * L'espace d'une agence, ou celui d'un marchand dont son agence tient la formule et les achats (`nom`, 0367). `null` pour
    * un client direct, et sur une API d'avant les agences.
    */
-  /** `suspendue` : elle lit ses clients, elle ne pilote plus rien. */
-  agence: { role: 'agence'; suspendue: boolean } | ({ role: 'marchand' } & AgenceTenante) | null;
+  /** `suspendue` : elle lit ses clients, elle ne pilote plus rien. `nomSousLeWidget` : `null`, les widgets du marchand ne portent aucun nom. */
+  agence: { role: 'agence'; suspendue: boolean } | ({ role: 'marchand'; nomSousLeWidget: string | null } & AgenceTenante) | null;
   fonctions: ReadonlySet<FonctionOffre>;
   limites: LimitesOffre;
   usage: UsageOffre;
@@ -284,12 +284,19 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
 function lireAgence(v: unknown): VueOffre['agence'] {
   if (!estObjet(v)) return null;
   if (v.role === 'agence') return { role: 'agence', suspendue: v.suspendue === true };
-  return v.role === 'marchand' && typeof v.nom === 'string' ? { role: 'marchand', nom: v.nom, marque: lireMarque(v.marque, '') } : null;
+  return v.role === 'marchand' && typeof v.nom === 'string' ? {
+    role: 'marchand', nom: v.nom, marque: lireMarque(v.marque, ''), nomSousLeWidget: typeof v.nomSousLeWidget === 'string' ? v.nomSousLeWidget : null,
+  } : null;
 }
 
 /** Le nom de l'agence qui tient cet espace ; `null` ailleurs, ou tant que l'offre n'est pas lue. */
 export function agenceDuMarchand(vue: VueOffre | null | undefined): string | null {
   return vue?.agence?.role === 'marchand' ? vue.agence.nom : null;
+}
+
+/** Le nom écrit sous un widget de cet espace, quand son offre en impose un : le nôtre, ou chez le client d'une agence le sien, ou aucun. */
+export function nomSousLeWidget(vue: VueOffre | null | undefined): string | null {
+  return vue?.agence?.role === 'marchand' ? vue.agence.nomSousLeWidget : 'Messaging Me';
 }
 
 const estPeriodicite = (v: unknown): v is 'mois' | 'an' => v === 'mois' || v === 'an';

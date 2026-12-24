@@ -3199,9 +3199,12 @@ espace d'agence est gratuit.
   - **Ce mois-ci** : une ligne par client payé, avec sa formule, le jour depuis lequel il est facturé et son prix ; à part, la place déjà
     payée que plus personne n'occupe ; puis le total.
   - **Ses factures**, chacune avec son PDF et son montant hors taxe et TTC.
-  - **L'historique du compte** : clients ajoutés, formules changées, numéros connectés ou retirés, abonnement, paiements, refus,
+  - **L'historique du compte** : clients ajoutés, formules changées, options, numéros connectés ou retirés, abonnement, paiements, refus,
     résiliation, Crédit IA. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
     arrière.
+  - **Ses options**, au mois, HT : le support prioritaire (100 €), et son nom sous le widget WhatsApp de ses clients (« Propulsé par » et
+    le nom de sa marque, 9 €), qui n'en porte aucun sans elle. Prise d'un clic, une option vaut tout de suite ; arrêtée, elle reste
+    jusqu'à la fin du mois payé.
   - Le mois et l'historique s'exportent en CSV et en PDF, la liste des factures en CSV.
   - La carte, et le Crédit IA qui paie l'IA de ses clients.
 - **Les cinq étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, poser sa carte, connecter le numéro

@@ -9,7 +9,7 @@ import type { AuditAction } from './actions-journal';
 export const ACTIONS_DE_L_AGENCE = [
   'agence.ouverte', 'agence.carte_enregistree', 'agence.abonnement_change', 'agence.resiliation_prevue', 'agence.resiliation_retiree',
   'agence.abonnement_fini', 'agence.facture_payee', 'agence.paiement_refuse', 'agence.suspendue', 'agence.rouverte',
-  'agence.client_cree', 'agence.client_invite', 'agence.formule_changee', 'agence.ia_reglee',
+  'agence.option_prise', 'agence.option_arretee', 'agence.client_cree', 'agence.client_invite', 'agence.formule_changee', 'agence.ia_reglee',
   'agence.marque_publiee', 'agence.domaine_ouvert', 'agence.domaine_retire', 'ops.agence_reglee', 'ops.marque_retiree',
 ] as const satisfies readonly AuditAction[];
 

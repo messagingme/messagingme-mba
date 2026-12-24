@@ -561,7 +561,7 @@ export const analysesInertes: Pick<AnalysesDep, 'getNuageQualitatif' | 'joursAna
 };
 
 export const supportInerte: Pick<SupportRouteDeps, 'getUserEmail' | 'prioritaire' | 'nomDeLEspace' | 'etatDeLEspace' | 'historiqueDeConnexion' | 'numeroWhatsApp'> = {
-  prioritaire: async () => false,
+  prioritaire: async () => null,
   // Absente : pas de reply-to.
   getUserEmail: async () => null,
   // « Écrivez-nous » pendant la connexion (lot 4 du tunnel) : un espace sans nom lu, sans état ni étape.

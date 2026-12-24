@@ -20,7 +20,7 @@
       appui: 'Cette réponse n’est plus disponible : écrivez votre message.', conversation_effacee: 'Votre conversation précédente n’existe plus.',
       points: 'Une réponse arrive', choix: 'Réponses proposées', document: 'Ouvrir le document', whatsapp: 'Vous préférez WhatsApp ?',
       qr: 'QR code WhatsApp, à scanner avec votre téléphone', ordinateur: 'Ouvrir WhatsApp sur cet ordinateur',
-      confidentialite: 'Confidentialité', badge: 'Propulsé par Messaging Me',
+      confidentialite: 'Confidentialité', badge: 'Propulsé par ',
       rempli: 'Formulaire envoyé', retour: 'Écran précédent', fermer_formulaire: 'Fermer le formulaire', facultatif: 'facultatif', choisir: 'Choisir',
       une_case: 'Cochez au moins une case.', chiffres: 'Des chiffres', au_telephone: 'Un numéro de téléphone', une_adresse: 'nom@exemple.fr',
       formulaire: 'Une réponse ne suit pas le formulaire.', corriger: 'Corriger', pas_ouvert: 'Le formulaire ne s’est pas ouvert : réessayez.',
@@ -39,7 +39,7 @@
       appui: 'This answer is no longer available: write your message.', conversation_effacee: 'Your previous conversation no longer exists.',
       points: 'An answer is coming', choix: 'Suggested answers', document: 'Open the document', whatsapp: 'Prefer WhatsApp?',
       qr: 'WhatsApp QR code, to scan with your phone', ordinateur: 'Open WhatsApp on this computer',
-      confidentialite: 'Privacy', badge: 'Powered by Messaging Me',
+      confidentialite: 'Privacy', badge: 'Powered by ',
       rempli: 'Form sent', retour: 'Previous screen', fermer_formulaire: 'Close the form', facultatif: 'optional', choisir: 'Choose',
       une_case: 'Tick at least one box.', chiffres: 'Digits', au_telephone: 'A phone number', une_adresse: 'name@example.com',
       formulaire: 'An answer does not follow the form.', corriger: 'Correct', pas_ouvert: 'The form did not open: try again.',
@@ -205,7 +205,7 @@
     ajouter(bas, ' ');
     bas.appendChild(lien(T.confidentialite, C.confidentialite));
   }
-  if (C.badge) bas.appendChild(el('div', 'badge', T.badge));
+  if (C.badge) bas.appendChild(el('div', 'badge', T.badge + C.badge));
   for (const n of [tete, fil, etat, zoneDuDefi, saisie, bas]) document.body.appendChild(n);
 
   // ------------------------------------------------------------------------------------------------ la conversation

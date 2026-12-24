@@ -19,8 +19,8 @@ import { ADMIN, CSM, T, monter } from './mise-en-ligne-fixtures';
  * 🔴 RIEN NE S'ACHÈTE CHEZ UN MARCHAND (0367), par aucune des trois portes : les routes, relevées sur le registre ; les
  * outils de Claude et du CSM ; le « oui » d'une mise en ligne. Un client direct, lui, passe partout comme avant.
  */
-const MARCHAND: AgenceDeLEspace = { role: 'marchand', nom: 'Agence Dupont' };
-const AGENCE: AgenceDeLEspace = { role: 'agence', suspendue: false };
+const MARCHAND: AgenceDeLEspace = { role: 'marchand', nom: 'Agence Dupont', nomSousLeWidget: null };
+const AGENCE: AgenceDeLEspace = { role: 'agence', suspendue: false, supportPrioritaire: false };
 const PHRASE = 'C’est votre agence qui gère les achats de cet espace. Voyez avec Agence Dupont.';
 const source = (agence: AgenceDeLEspace, offre: Offre = 'pro'): SourceOffres =>
   ({ offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence }) });

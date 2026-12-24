@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { agenceDuMarchand, constatDuRefus, estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin, essaiTermine, essaiTerminePour, essaiTermineRecent } from './offre';
+import { agenceDuMarchand, nomSousLeWidget, constatDuRefus, estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin, essaiTermine, essaiTerminePour, essaiTermineRecent } from './offre';
 
 describe('raisonAttenteOption : pourquoi l’option Ligne de crédit attend, dit pareil par l’onglet et la carte', () => {
   const fr = (f: string): string => f;
@@ -79,6 +79,10 @@ describe('🔴 l’espace d’un marchand (0367) : aucun prix, aucune offre à v
     const v = lireVueOffre({ ...BASE, ...PRIX, agence: { role: 'marchand', nom: 'Agence Paul' } })!;
     expect(prix(v)).toEqual([null, null, null, null, null, false]);
     expect(agenceDuMarchand(v)).toBe('Agence Paul');
+    // Sous ses widgets : aucun nom, ou celui de l'agence quand elle en a pris l'option. Jamais le nôtre.
+    expect(nomSousLeWidget(v)).toBeNull();
+    expect(nomSousLeWidget(lireVueOffre({ ...BASE, agence: { role: 'marchand', nom: 'Agence Paul', nomSousLeWidget: 'Paul & Co' } }))).toBe('Paul & Co');
+    expect(nomSousLeWidget(lireVueOffre(BASE))).toBe('Messaging Me');
     expect(offreQuiOuvre(v, 'inbox')).toBeNull();
     expect(phraseInclusDans(v, 'inbox', fr)).toBe('Pas dans votre formule. Voyez avec Agence Paul.');
   });

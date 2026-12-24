@@ -105,7 +105,7 @@ function monter(r: Reglages = {}) {
       scenario: async (tenant, id) => (tenant === T && id === SCENARIO ? r.graphe ?? graphe() : null),
       numero: async () => ({ displayPhoneNumber: '+44 1887 593342', delieLe: null }) as never,
       qrSvg: async () => '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
-      presentationDeLOffre: async () => ({ badge: true, apparencePersonnalisee: true }),
+      presentationDeLOffre: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: true }),
       formulaire: async (tenant, id) => (tenant === T && id === FORMULAIRE.id ? (r.formulaire === undefined ? FORMULAIRE : r.formulaire) : null),
       lecture, contacts, queue, secret: SECRET,
       defi: r.defi === undefined ? null : { cleDuSite: '0xCLE', verificateur: { verifierAvecPanne } },
@@ -167,7 +167,7 @@ describe('la page du panneau', () => {
     expect(body.match(/<\/script>/g)).toHaveLength(2);
     const config = JSON.parse(/<script type="application\/json" id="config">(.*)<\/script>/.exec(body)![1]!) as Record<string, unknown>;
     expect(config).toEqual({
-      ouvert: true, nom: 'X</script><script>alert(1)</script>', accueil: null, phrases: [], ouverture: null, couleur: '#123abc', badge: true,
+      ouvert: true, nom: 'X</script><script>alert(1)</script>', accueil: null, phrases: [], ouverture: null, couleur: '#123abc', badge: 'Messaging Me',
       whatsapp: { lien: expect.stringContaining('https://wa.me/441887593342'), qr: expect.stringContaining('<svg') }, confidentialite: null, defi: null, fichiers: { accepte: ACCEPTE, max: POIDS_MAX },
     });
     expect(body).not.toMatch(/Nom interne|bbbbbbbb-2222|aaaaaaaa-1111/);
