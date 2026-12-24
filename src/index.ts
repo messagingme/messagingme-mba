@@ -3702,6 +3702,7 @@ async function main(): Promise<void> {
     appUrl: config.APP_URL,
     // La page de réservation de l'équipe, sous une demande au Support (4.6 a) ; vide ou invalide : aucun bouton.
     lienRendezVous: lienRendezVousCsm,
+    paroleDe: adresses.parole,
     // La personne est là : toute écriture qui a son écran passe (parité des deux CSM, lot 1, `PolitiqueCsm`).
     politique: { mode: 'console' },
     journaliser: (message: string, detail: Record<string, unknown>) => journaliser('error', message, detail),
@@ -4485,6 +4486,7 @@ async function main(): Promise<void> {
      * intervertir facturerait l'aide au crédit du client, en silence (gardé par `tests/aide-cablage.test.ts`).
      */
     aide: {
+      paroleDe: adresses.parole,
       /**
        * 🔴 L'enveloppe mensuelle des deux assistants : chaque question y entre (décision de Julien du 2026-11-17),
        * même compteur et même plafond, puisque c'est notre clé qui paie.

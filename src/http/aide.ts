@@ -8,6 +8,7 @@ import type { RecapTexte } from '../aide/recap-rendu';
 import { resoudre } from '../aide/carte';
 import { lireFicheAide } from '../aide/fiche-disque';
 import { reserverBudget, solderReservation, type BudgetAssistantDeps } from '../assistant/budget';
+import { dire, ficheServie, source, type Parole } from '../agences/parole';
 import { addDays, todayParis } from '../stats/range';
 import { texteDe } from '../lib/erreur';
 
@@ -26,6 +27,8 @@ export interface AideRouteDeps {
   repondre?(q: QuestionAide, cout: CoutAide): Promise<ReponseAide>;
   /** 🔴 Requis : sur notre clé, rien d'autre ne borne la dépense d'un espace sur le mois. */
   budget: BudgetAssistantDeps;
+  /** Au nom de qui répondre à cet espace (`AdressesDesEspaces.parole`). */
+  paroleDe(tenantId: string): Promise<Parole | null>;
   /** Le récap du jour. Toujours câblé en production. Voir `RecapRouteDeps`. */
   recap: RecapRouteDeps;
 }
@@ -115,6 +118,7 @@ export function registerAide(app: FastifyInstance, deps: AideRouteDeps, garde: G
         reponse: e.reponse.slice(0, REPONSE_MAX_CARACTERES),
       }));
 
+    const parole = await deps.paroleDe(tenant);
     // Réservée juste avant les appels payés, soldée sur chaque sortie au coût de ceux qui ont abouti.
     const reservation = await reserverBudget(deps.budget, tenant);
     if (!reservation) {
@@ -123,7 +127,7 @@ export function registerAide(app: FastifyInstance, deps: AideRouteDeps, garde: G
     const cout: CoutAide = { dollars: 0 };
     let r: ReponseAide;
     try {
-      r = await deps.repondre({ question, role, langue, ecranCourant, historique }, cout);
+      r = await deps.repondre({ question, role, langue, parole, ecranCourant, historique }, cout);
     } catch (err) {
       // Journaliser avant de masquer : sinon une panne du Gateway et une faute de programmation rendraient le même
       // message.
@@ -187,11 +191,12 @@ export function registerAide(app: FastifyInstance, deps: AideRouteDeps, garde: G
    * ni plafond de cette route : le plafond par utilisateur de la garde suffit. La clé est validée par `lireFicheAide`.
    */
   app.get('/tenants/:tenantId/aide/fiches/:cle', opts, async (req, reply) => {
-    espaceVerifie(req);
+    const tenant = espaceVerifie(req);
     const { cle } = req.params as { cle: string };
     const langue = (req.query as { langue?: unknown }).langue === 'en' ? 'en' : 'fr';
-    const fiche = await lireFicheAide(cle, langue);
+    const parole = await deps.paroleDe(tenant);
+    const fiche = ficheServie(cle, parole) ? await lireFicheAide(cle, langue) : null;
     if (!fiche) return reply.code(404).send({ error: 'fiche introuvable' });
-    return reply.code(200).send(fiche);
+    return reply.code(200).send({ titre: dire(fiche.titre, parole), corps: source(fiche.corps, parole) });
   });
 }

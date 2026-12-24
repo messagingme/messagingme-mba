@@ -57,8 +57,11 @@ const enCode = (noms: readonly string[]): string => noms.map((n) => `\`${n}\``).
  */
 export type CibleCsm = 'claude_code' | 'console';
 
-/** La méthode, en Markdown : le texte que la consigne du CSM porte avant la fiche de besoin et le catalogue. */
-export function methode(cible: CibleCsm = 'claude_code'): string {
+/**
+ * La méthode, en Markdown : le texte que la consigne du CSM porte avant la fiche de besoin et le catalogue. `vend` à faux : l'espace
+ * d'un client d'agence, qui n'achète rien ici.
+ */
+export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
   const M = NOMS_DES_MODES;
   const cc = cible === 'claude_code';
   return [
@@ -286,29 +289,34 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       '  serveurs MCP, les essais et les rejeux des webhooks sortants, les groupes, le nom de l’espace, la chaîne et les widgets',
       '  se règlent par vous. Une publication de la chaîne et un numéro délié ou relié partent au clic que l’outil prépare.',
       // Lot 12 : l'argent et l'abonnement. La personne paie toujours elle-même, chez Stripe ou d'un clic qui dit le montant.
-      '- L’argent et l’abonnement passent par vous, à sa demande : changer de formule, recharger un crédit, prendre l’option',
+      ...(vend ? ['- L’argent et l’abonnement passent par vous, à sa demande : changer de formule, recharger un crédit, prendre l’option',
       '  Ligne de crédit, ajouter ou retirer un utilisateur, des contacts ou un numéro, démarrer, résilier ou garder le Pro,',
       '  choisir ce que devient son numéro. Dites le prix avant d’appeler l’outil. Elle paie toujours elle-même : sur la page',
       `  de Stripe, que le bouton « ${LIBELLE_PAGE_STRIPE.fr} » du panneau ouvre (n’en écrivez jamais l’adresse), ou d’un clic`,
-      '  sur la page que l’outil prépare.',
+      '  sur la page que l’outil prépare.'] : []),
     ]),
-    '- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
-    '  « c’est fait ».',
+    ...(vend ? ['- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
+      '  « c’est fait ».'] : []),
     '',
     '## L’offre d’un niveau',
     '',
     // L'offre et ses limites d'abord (parité des deux CSM, décision 16) : la plus petite offre qui ouvre la demande, même deux
     // crans au-dessus ; une offre au plus au-dessus ne borne plus que ce qu'une recette propose d'elle-même.
-    '- **L’offre et ses limites d’abord**, avant de concevoir : l’offre de l’espace (`offre` de `get_setup_state`) et',
-    '  ses limites (`get_plan`). Chaque niveau du catalogue porte son offre et son prix.',
-    '- Une demande au-dessus de l’offre de l’espace se répond par la plus petite offre qui l’ouvre, même deux crans au-dessus,',
+    ...(vend ? ['- **L’offre et ses limites d’abord**, avant de concevoir : l’offre de l’espace (`offre` de `get_setup_state`) et',
+      '  ses limites (`get_plan`). Chaque niveau du catalogue porte son offre et son prix.',
+'- Une demande au-dessus de l’offre de l’espace se répond par la plus petite offre qui l’ouvre, même deux crans au-dessus,',
     '  avec son prix ou « sur devis » ; ce qu’une recette propose d’elle-même reste à une offre au plus au-dessus, celle qui',
     // L'essai sans carte (2026-12-17, Solo 7 jours, Pro 14 jours) : `subscribe_pro` l'ouvre à l'espace qui n'a jamais eu ni
     // offre payée ni essai, sans page de paiement ; sinon il rend le paiement, comme avant.
     '  suit la sienne, avec son prix. Rien ne se construit au-dessus avant l’offre ouverte : pour le Solo et le Pro,',
     '  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon la page de paiement ; le Business et',
-    '  l’Entreprise se demandent à Messaging Me (`contact_support`). `get_plan` dit quand l’offre a changé.',
-    '- Un prix de Messaging Me ne se dit que si le catalogue le donne. Un prix de Meta se dit lu dans l’outil',
+    '  l’Entreprise se demandent à Messaging Me (`contact_support`). `get_plan` dit quand l’offre a changé.'] : [
+      '- **L’offre d’abord**, avant de concevoir : celle de l’espace (`offre` de `get_setup_state`). Chaque niveau du catalogue',
+      '  porte la sienne.',
+      '- Une demande au-dessus de l’offre de l’espace : c’est son agence qui l’ouvre. Dites-le, proposez de le lui demander',
+      '  (`contact_support`, la demande lui arrive), et ne construisez rien au-dessus avant.']),
+    vend ? '- Un prix de Messaging Me ne se dit que si le catalogue le donne. Un prix de Meta se dit lu dans l’outil'
+      : '- Le seul prix que vous dites est celui de Meta, lu dans l’outil',
     '  (`list_templates`, ou `create_template` pour sa catégorie), comme le prix de Meta et non le nôtre, avec la date de',
     '  sa grille, et pour la catégorie que Meta a gardée : avant son verdict, « s’il reste en utilitaire » ; s’il le',
     cc ? '  reclasse, redites-le. La compétence `regles-whatsapp` dit le reste.'
@@ -366,9 +374,9 @@ export function methode(cible: CibleCsm = 'claude_code'): string {
       // Lot 2 bis : après une réponse de la FAQ, le banc du 17 relevait une recette ou un chiffrage proposés (faq_cout).
       '  ni recette ni autre sujet ne suivent la réponse, mais ce qu’elle demande de faire se poursuit. Un budget de messages au plafond :',
       '  plus aucun message facturé ne part et une campagne s’arrête, à dire avant un budget serré.',
-      '  Sans réponse, dites que vous ne savez pas. « Pourquoi un numéro britannique ? » se répond par la FAQ',
+      ...(vend ? ['  Sans réponse, dites que vous ne savez pas. « Pourquoi un numéro britannique ? » se répond par la FAQ',
       `  (\`numero-britannique\`) ; n’en dites pas le fond vous-même, et la fiche d’aide sur le numéro fourni par Messaging Me`,
-      `  (${AIDE_NUMERO_FOURNI.fr}) en dit plus.`,
+      `  (${AIDE_NUMERO_FOURNI.fr}) en dit plus.`] : ['  Sans réponse, dites que vous ne savez pas.']),
     ]),
   ].join('\n');
 }

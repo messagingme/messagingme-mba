@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import { registerAide } from '../src/http/aide';
 import { monterAvecEtapeEspace } from '../src/http/scope';
 import type { CoutAide, QuestionAide, ReponseAide } from '../src/aide/repondre';
+import type { Parole } from '../src/agences/parole';
 import { RESERVATION_MICRO_EUR, type BudgetAssistantDeps } from '../src/assistant/budget';
 import { aideInerte } from './routes-inertes';
 import { DepensesMemoire, budgetEnMemoire } from './aide/depenses';
@@ -25,7 +26,7 @@ const vide: ReponseAide = { sait: false, texte: '', sources: [], ecrans: [] };
  * annonçant dans son titre qu'il gardait le contraire. Relevé par mutation le 2026-09-11.
  */
 function app(
-  over: { repondre?: (q: QuestionAide, cout: CoutAide) => Promise<ReponseAide>; budget?: BudgetAssistantDeps } = {},
+  over: { repondre?: (q: QuestionAide, cout: CoutAide) => Promise<ReponseAide>; budget?: BudgetAssistantDeps; parole?: Parole } = {},
   auth: { tenantId: string; role: string } | null = { tenantId: 't1', role: 'admin' },
 ) {
   let userId = 'u1';
@@ -35,6 +36,7 @@ function app(
   };
   monterAvecEtapeEspace(server, () => registerAide(server, {
     ...aideInerte, ...(over.repondre ? { repondre: over.repondre } : {}), ...(over.budget ? { budget: over.budget } : {}),
+    ...(over.parole ? { paroleDe: async (t: string) => (t === 't1' ? over.parole! : null) } : {}),
   }, garde as never));
   return Object.assign(server, { changerUtilisateur: (u: string) => { userId = u; } });
 }
@@ -199,6 +201,19 @@ describe('route d’aide : une fiche citée', () => {
     expect(en.titre).not.toBe('Le bloc Message rapide');
     const sansTraduction = await app().inject(get('recharger-le-credit-ia', 'en'));
     expect(sansTraduction.statusCode).toBe(200);
+  });
+
+  it('🔴 chez le client d’une agence : sous le nom de l’agence, sans prix, et nos fiches de vente n’existent pas', async () => {
+    const parole: Parole = { nom: 'Agence Paul', console: 'https://paul.neutre.example', notreConsole: 'https://console.messagingme.app' };
+    const repondre = vi.fn().mockResolvedValue(vide);
+    const a = app({ repondre, parole });
+    const f = (await a.inject(get('se-faire-accompagner'))).json() as { titre: string; corps: string };
+    expect(`${f.titre} ${f.corps}`).not.toMatch(/Messaging ?Me|messagingme|€/i);
+    expect(f.corps).toContain('Agence Paul');
+    expect((await a.inject(get('choisir-mon-offre'))).statusCode).toBe(404);
+    await a.inject(post({ question: 'q' }));
+    expect(repondre.mock.calls[0]![0]).toMatchObject({ parole });
+    expect((await app().inject(get('choisir-mon-offre'))).statusCode).toBe(200);
   });
 
   it('🔴 une clé qui sort du dossier ou qui n’existe pas : 404, sans lire autre chose', async () => {

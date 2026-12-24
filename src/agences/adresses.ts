@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { adressesPubliques, type AdressesPubliques } from '../lib/adresses-publiques';
 import { PUBLIQUES_SQL, marquePublique, type LignePublique } from './marque.pg';
+import type { Parole } from './parole';
 import type { Signature } from './signature';
 
 /** L'adresse d'un espace, sans barre finale. */
@@ -152,6 +153,12 @@ export class AdressesDesEspaces {
         where t.id = $1::uuid`, [tenantId],
     );
     return rows[0] === undefined ? null : this.signatureDe(rows[0], rows[0].agence);
+  };
+
+  /** Au nom de qui l'aide et l'assistant de la console parlent à cet espace. LÈVE sur une panne, comme `signature`. */
+  readonly parole = async (tenantId: string): Promise<Parole | null> => {
+    const [s, laConsole] = await Promise.all([this.signature(tenantId), this.console(tenantId)]);
+    return s === null ? null : { nom: s.nom, console: laConsole, notreConsole: this.notreConsole };
   };
 
   /** Le nom sous lequel le produit se présente à cet espace : dans l'administration de sa boutique, par exemple. */

@@ -43,6 +43,19 @@ fermé, donc pour personne aujourd'hui.
   le retrait chez Meta et les scénarios concernés quand Claude donnait l'identifiant de là-bas. Un faux de store plus indulgent que la base
   laissait passer le deuxième : c'est l'essai sur la base qui l'a vu échouer.
 
+## 2026-12-24 : chez le client d'une agence, l'aide et l'assistant parlent au nom de l'agence
+
+La console d'une agence ne disait plus notre nom, sauf quand le bot d'aide ou le CSM écrivaient : leurs textes ne passent pas par `t(...)`,
+et leurs sources citent nos formules, nos prix et notre site.
+
+- **Un prix qu'un modèle n'a pas lu, il ne le répète pas** : les phrases qui en portent un sont retirées de ce qu'il lit, au lieu de lui
+  interdire de les dire. Ce qu'il écrit n'est pas filtré sur les prix : ceux de Meta et du catalogue du marchand y ont leur place.
+- **Le retrait se fait à la phrase, pas à la fiche** : écarter chaque fiche qui porte un « € » aurait privé le marchand de « Connecter mon
+  numéro WhatsApp ». Seules celles dont c'est le sujet n'existent pas pour lui.
+- **Vérifié par ses textes entiers** : un test relit toutes les fiches servies, dans les deux langues, la FAQ, les règles, la consigne et chaque
+  recette. C'est lui qui a trouvé la commande du plugin, qui porte notre nom sans l'écrire en toutes lettres.
+- **Notre page de rendez-vous** s'affichait sous une demande au Support, alors que cette demande part à l'agence : elle n'y est plus.
+
 ## 2026-12-24 : l'espace d'une agence devient gratuit, elle ne paie que ses clients
 
 Julien : « pour appâter les agences il faut leur faire gratuit, et juste leur faire payer les espaces de leurs clients », puis « le prix

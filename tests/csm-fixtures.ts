@@ -190,6 +190,7 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
     seances, budget, outils, nomDuModele: 'anthropic/claude-sonnet-5.5', appUrl: 'https://console.example',
     // 4.6 a : sans page de réservation par défaut ; un test la pose sur `deps`.
     lienRendezVous: null,
+    paroleDe: async () => null,
     maintenant: () => horloge,
     journaliser: (m) => { journal.push(m); },
     modele: {

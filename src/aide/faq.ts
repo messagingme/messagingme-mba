@@ -390,10 +390,10 @@ export const FAQ: readonly EntreeFaq[] = [
  * entrée sous son identifiant et sa question, sans réponse. Un refus le rend aussi : le CSM choisit une entrée qui existe,
  * jamais une réponse approchée.
  */
-export function indexDeLaFaq(): string {
+export function indexDeLaFaq(servie: (id: string) => boolean = () => true): string {
   return [
     'La FAQ de Messaging Me, une entrée par ligne : son identifiant, puis sa question.',
-    ...FAQ.map((e) => `- \`${e.id}\` : ${e.question.fr}`),
+    ...FAQ.filter((e) => servie(e.id)).map((e) => `- \`${e.id}\` : ${e.question.fr}`),
   ].join('\n');
 }
 

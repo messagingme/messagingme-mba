@@ -21,6 +21,7 @@ import {
   ouiDeLEcriture, type BoutonMontre,
 } from './cibles';
 import { OUTILS } from '../../mcp/outils';
+import { achatDeLOutil } from '../../mcp/vente';
 import {
   demandeLEssai, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
@@ -32,6 +33,7 @@ import { pageDeStripeServie } from '../../../web/lib/partage/page-stripe';
 import { pageDeRendezVous } from '../../../web/lib/partage/rendez-vous';
 import { NOMS_OFFRES } from '../../offres/offre-des-outils';
 import { entreeDeLaFaq, indexDeLaFaq } from '../../aide/faq';
+import { dire, entreeServie, ficheServie, source, type Parole } from '../../agences/parole';
 import { reglesPourLaConsole } from '../../aide/regles-whatsapp';
 import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fiche-disque';
 
@@ -80,6 +82,8 @@ export interface DepsPasCsm {
    * sans bouton de rendez-vous, et l'équipe en propose un en réponse. Requise, pour qu'un câblage oublié ne compile pas.
    */
   lienRendezVous: string | null;
+  /** Au nom de qui le CSM parle à cet espace (`AdressesDesEspaces.parole`) : `null`, au nôtre. */
+  paroleDe: (tenantId: string) => Promise<Parole | null>;
   maintenant?: () => Date;
   journaliser: (message: string, detail: Record<string, unknown>) => void;
 }
@@ -578,6 +582,10 @@ export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogu
   return politiqueRefuse === null ? { refus: null, nom, args } : { refus: politiqueRefuse };
 }
 
+/** Chez le client d'une agence, un outil qui vend refuserait toujours (`refusDAchat`) : le CSM ne le voit pas. */
+const outilsVus = (outils: readonly OutilExpose[], parole: Parole | null): OutilExpose[] =>
+  outils.filter((o) => parole === null || achatDeLOutil(o.name, {}) === null);
+
 /** Les noms du catalogue de `tools/list` (gardé par l'exécuteur pour la vie du processus). */
 async function nomsDuCatalogue(deps: DepsPasCsm): Promise<ReadonlySet<string>> {
   return new Set((await deps.outils.catalogue()).map((o) => o.name));
@@ -609,7 +617,8 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   }
   const res = avecSaPageStripe(nom, avecSaCible(nom, args, r));
   // Partie, et l'équipe propose des rendez-vous : le panneau montre le bouton sous la demande, le modèle le dit sans adresse.
-  const rendezVous = escalade && !res.erreur ? pageDeRendezVous(deps.lienRendezVous) : null;
+  // Chez le client d'une agence, la demande est partie à l'agence : notre page de réservation n'y a pas sa place.
+  const rendezVous = escalade && !res.erreur && await deps.paroleDe(qui.tenantId) === null ? pageDeRendezVous(deps.lienRendezVous) : null;
   return rendezVous === null ? res : { ...res, texte: `${LIGNE_RENDEZ_VOUS}\n${res.texte}`, rendezVous };
 }
 
@@ -694,12 +703,13 @@ const texteDeLIndexDesFiches = (index: ReadonlyArray<FicheIndexee>): string => [
  * schéma (sa forme, sa longueur) : une clé hors du format n'arrive jamais ici, et ne touche pas au disque. Un disque
  * illisible n'arrête pas la séance : le CSM continue sans la fiche, et le journal le dit.
  */
-async function lireUneFiche(deps: DepsPasCsm, qui: AppelantCsm, cle: string | undefined): Promise<ResultatDuPas> {
+async function lireUneFiche(deps: DepsPasCsm, qui: AppelantCsm, cle: string | undefined, parole: Parole | null): Promise<ResultatDuPas> {
+  const index = async (): Promise<string> => source(texteDeLIndexDesFiches((await indexDesFiches()).filter((f) => ficheServie(f.cle, parole))), parole);
   try {
-    if (cle === undefined) return { texte: texteDeLIndexDesFiches(await indexDesFiches()), erreur: false, ecran: null };
-    const f = await lireFicheAide(cle, 'fr');
-    if (f !== null) return { texte: `# ${f.titre}\n\n${f.corps}`, erreur: false, ecran: null };
-    return refus(`Pas une fiche d’aide : ${cle}. Passez la clé exacte d’une fiche de l’index :\n${texteDeLIndexDesFiches(await indexDesFiches())}`);
+    if (cle === undefined) return { texte: await index(), erreur: false, ecran: null };
+    const f = ficheServie(cle, parole) ? await lireFicheAide(cle, 'fr') : null;
+    if (f !== null) return { texte: source(`# ${f.titre}\n\n${f.corps}`, parole), erreur: false, ecran: null };
+    return refus(`Pas une fiche d’aide : ${cle}. Passez la clé exacte d’une fiche de l’index :\n${await index()}`);
   } catch (err) {
     deps.journaliser('csm_fiche_illisible', { err, tenantId: qui.tenantId, seanceId: qui.seanceId, cle: cle ?? null });
     return refus('Les fiches d’aide n’ont pas pu être lues : continuez sans elles.');
@@ -709,6 +719,8 @@ async function lireUneFiche(deps: DepsPasCsm, qui: AppelantCsm, cle: string | un
 async function outilDeSeance(
   deps: DepsPasCsm, qui: AppelantCsm, nom: NomOutilDeSeance, args: Record<string, unknown>,
 ): Promise<ResultatDuPas> {
+  const parole = await deps.paroleDe(qui.tenantId);
+  const faq = (): string => source(indexDeLaFaq((id) => entreeServie(id, parole)), parole);
   switch (nom) {
     case 'noter_besoin': {
       const lu = ARGS_DE_SEANCE.noter_besoin.safeParse(args);
@@ -718,12 +730,12 @@ async function outilDeSeance(
     case 'lire_besoin': {
       const lu = ARGS_DE_SEANCE.lire_besoin.safeParse(args);
       if (!lu.success) return refus(`Besoin inconnu : ${erreursDe(lu.error.issues)}.`);
-      return { texte: besoinPourLaConsole(lu.data.besoin) ?? 'Besoin inconnu.', erreur: false, ecran: null };
+      return { texte: source(besoinPourLaConsole(lu.data.besoin, { vend: parole === null }) ?? 'Besoin inconnu.', parole), erreur: false, ecran: null };
     }
     case 'lire_outils_du_client': {
       const lu = ARGS_DE_SEANCE.lire_outils_du_client.safeParse(args);
       if (!lu.success) return refus(`Famille inconnue : ${erreursDe(lu.error.issues)}.`);
-      return { texte: famillePourLaConsole(lu.data.famille), erreur: false, ecran: null };
+      return { texte: source(famillePourLaConsole(lu.data.famille), parole), erreur: false, ecran: null };
     }
     case 'emmener': {
       const lu = ARGS_DE_SEANCE.emmener.safeParse(args);
@@ -750,7 +762,7 @@ async function outilDeSeance(
     case 'chercher_outils': {
       const lu = ARGS_DE_SEANCE.chercher_outils.safeParse(args);
       if (!lu.success) return refus(`Recherche refusée : ${erreursDe(lu.error.issues)}.`);
-      const trouves = chercherOutils(lu.data.mots, await deps.outils.catalogue());
+      const trouves = chercherOutils(lu.data.mots, outilsVus(await deps.outils.catalogue(), parole));
       const consigne = trouves.length === 0
         ? 'Aucun outil ne répond à ces mots : essayez d’autres mots-clés, en anglais.'
         : 'Lisez un outil (lire_outil) avant de l’appeler (appeler_outil).';
@@ -762,7 +774,7 @@ async function outilDeSeance(
     case 'lire_outil': {
       const lu = ARGS_DE_SEANCE.lire_outil.safeParse(args);
       if (!lu.success) return refus(`Nom illisible : ${erreursDe(lu.error.issues)}.`);
-      const o = (await deps.outils.catalogue()).find((x) => x.name === lu.data.nom);
+      const o = outilsVus(await deps.outils.catalogue(), parole).find((x) => x.name === lu.data.nom);
       if (o === undefined) return refus(`Outil inconnu du catalogue : ${lu.data.nom}. Cherchez-le par chercher_outils.`);
       return { texte: lectureDeLOutil(o), erreur: false, ecran: null };
     }
@@ -773,23 +785,23 @@ async function outilDeSeance(
       // Un identifiant hors de la liste (une question posée en clair comprise) : le schéma le refuse, et l'index revient.
       if (!lu.success) {
         return refus(`Pas une entrée de la FAQ : passez l’identifiant exact d’une entrée de l’index, jamais une question en `
-          + `clair ; sans entrée qui réponde, dites que la FAQ n’en parle pas. ${erreursDe(lu.error.issues)}.\n${indexDeLaFaq()}`);
+          + `clair ; sans entrée qui réponde, dites que la FAQ n’en parle pas. ${erreursDe(lu.error.issues)}.\n${faq()}`);
       }
-      if (lu.data.identifiant === undefined) return { texte: indexDeLaFaq(), erreur: false, ecran: null };
-      const entree = entreeDeLaFaq(lu.data.identifiant);
-      return entree === null ? refus(`Pas une entrée de la FAQ.\n${indexDeLaFaq()}`) : { texte: entree, erreur: false, ecran: null };
+      if (lu.data.identifiant === undefined) return { texte: faq(), erreur: false, ecran: null };
+      const entree = entreeServie(lu.data.identifiant, parole) ? entreeDeLaFaq(lu.data.identifiant) : null;
+      return entree === null ? refus(`Pas une entrée de la FAQ.\n${faq()}`) : { texte: source(entree, parole), erreur: false, ecran: null };
     }
     case 'lire_regles': {
       const lu = ARGS_DE_SEANCE.lire_regles.safeParse(args);
       if (!lu.success) return refus(`Thème inconnu : ${erreursDe(lu.error.issues)}. Passez l’identifiant d’un thème :\n${reglesPourLaConsole()}`);
-      return { texte: reglesPourLaConsole(lu.data.theme), erreur: false, ecran: null };
+      return { texte: source(reglesPourLaConsole(lu.data.theme), parole), erreur: false, ecran: null };
     }
     case 'lire_fiche': {
       const lu = ARGS_DE_SEANCE.lire_fiche.safeParse(args);
       if (!lu.success) {
         return refus(`Clé de fiche illisible, rien n’est lu : ${erreursDe(lu.error.issues)}. L’index des fiches et leurs clés : \`lire_fiche\` sans clé.`);
       }
-      return lireUneFiche(deps, qui, lu.data.cle);
+      return lireUneFiche(deps, qui, lu.data.cle, parole);
     }
   }
 }
@@ -800,12 +812,12 @@ async function outilDeSeance(
  * les schémas des outils compris (relecture de la 4.2 : l'état de la séance, écrit ici au centime, les faisait réécrire à
  * chaque pas au prix fort).
  */
-export function consigneDuPas(maintenant: Date): string {
+export function consigneDuPas(maintenant: Date, parole: Parole | null = null): string {
   const jour = maintenant.toISOString().slice(0, 10);
   // Essai 426 : « Julien a écrit ce matin (8h12 UTC) », alors qu'il était 9 h 12. L'écart est donné : le modèle ne le devine pas.
   const aParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' })
     .formatToParts(new Date(`${jour}T12:00:00Z`)).find((p) => p.type === 'timeZoneName')?.value;
-  return `${consigneDeLaConsole()}\n\nNous sommes le ${jour} (UTC). Les outils rendent les heures en UTC ; aujourd’hui, Paris est à`
+  return `${source(consigneDeLaConsole({ vend: parole === null }), parole)}\n\nNous sommes le ${jour} (UTC). Les outils rendent les heures en UTC ; aujourd’hui, Paris est à`
     + ` ${aParis}. Dites toujours l’heure du fuseau de l’espace (Paris, sauf si \`get_business_hours\` en donne un autre), jamais`
     + ' celle d’UTC.';
 }
@@ -821,8 +833,9 @@ async function appelerLeModele(
     await ecrire({ fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte: TEXTE_ARRET, appels: [], le: le() }] });
     return { issue: 'ok', suite: false };
   }
+  const parole = await deps.paroleDe(seance.tenantId);
   const messages: ChatMessage[] = [
-    { role: 'system', content: consigneDuPas(maintenantDe(deps)), cache_control: { type: 'ephemeral' } },
+    { role: 'system', content: consigneDuPas(maintenantDe(deps), parole), cache_control: { type: 'ephemeral' } },
     ...filVersMessages(seance.fil),
   ];
   const voie = await voieDuPas(deps.budget, seance.tenantId);
@@ -831,7 +844,7 @@ async function appelerLeModele(
   const debut = Date.now();
   let outils: OutilExpose[] = [];
   try {
-    outils = [...await deps.outils.lister(), ...outilsDeSeanceExposes()];
+    outils = [...outilsVus(await deps.outils.lister(), parole), ...outilsDeSeanceExposes()];
     reponse = await deps.modele.completer({
       tenantId: AUCUN_ESPACE_PAYEUR,
       modele: deps.nomDuModele,
@@ -866,6 +879,7 @@ async function appelerLeModele(
       if (r.texte !== null) texte = r.texte;
     }
   }
+  if (texte !== null) texte = dire(texte, parole);
   await ecrire({
     fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte, appels, le: le(), usage }],
     pasDepuisMessage: seance.pasDepuisMessage + 1,

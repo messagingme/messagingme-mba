@@ -3,6 +3,7 @@ import { parse as secureJsonParse } from 'secure-json-parse';
 import { ficheEstPertinente } from '../agent/knowledge';
 import type { RechercheSemantique } from '../agent/resolvers/connaissance';
 import type { ChatMessage, OutilExpose, ReponseChat } from '../agent/llm/chat-client';
+import { dire, ficheServie, source, type Parole } from '../agences/parole';
 import { carteVisiblePar, resoudre, type EcranAide } from './carte';
 import { MORCEAU_MAX, type DepotAide, type FicheAide } from './fiches';
 
@@ -20,6 +21,8 @@ export interface QuestionAide {
   /** Le rôle de la personne, qui décide des écrans qu'on a le droit de lui montrer. */
   role: string;
   langue: 'fr' | 'en';
+  /** Au nom de qui répondre : `null`, au nôtre ; sinon l'agence qui tient l'espace, sans nos prix ni nos fiches de vente. */
+  parole: Parole | null;
   /** La clé de l'écran où elle se trouve, pour que l'aide soit contextuelle sans qu'elle le demande. */
   ecranCourant: string | null;
   /**
@@ -191,8 +194,9 @@ async function verdict(
 }
 
 /** Le bloc de données donné au modèle, délimité. */
-function blocFiches(fiches: FicheAide[]): string {
+function blocFiches(fiches: FicheAide[], parole: Parole | null): string {
   return fiches
+    .map((f) => ({ ...f, titre: dire(f.titre, parole), corps: source(f.corps, parole) }))
     .map((f, i) => `<<<FICHE ${i + 1}>>>\nTITRE : ${f.titre}\nÉCRAN : ${f.ecran ?? 'aucun'}\n`
       + `${f.corps.length > CORPS_MAX ? `${f.corps.slice(0, CORPS_MAX)}...` : f.corps}\n<<<FIN FICHE ${i + 1}>>>`)
     .join('\n\n');
@@ -203,12 +207,14 @@ function consigne(q: QuestionAide, ecrans: EcranAide[]): string {
     + (e.chemin.length ? ` (dans ${e.chemin.join(' > ')})` : '')).join('\n');
   const ici = q.ecranCourant ? `La personne est actuellement sur l'écran « ${q.ecranCourant} ».` : '';
   return [
-    'Tu es l’aide en ligne de la console Messaging Me, qui sert à parler aux clients par WhatsApp.',
+    dire('Tu es l’aide en ligne de la console Messaging Me, qui sert à parler aux clients par WhatsApp.', q.parole),
     'Tu réponds à un utilisateur de la console qui ne sait pas comment faire quelque chose.',
     '',
     `RÉPONDS EN ${q.langue === 'en' ? 'ANGLAIS' : 'FRANÇAIS'}, brièvement, en expliquant les étapes dans l’ordre.`,
     'Appuie-toi UNIQUEMENT sur les fiches qui te sont données. Si elles ne répondent pas, dis-le simplement.',
     'N’invente aucune fonctionnalité, aucun bouton, aucun écran.',
+    q.parole === null ? '' : 'Cet espace est tenu par une agence, dont tu portes le nom. La personne n’achète rien ici : pour un prix, une '
+      + 'formule, un crédit, une facture ou l’éditeur de la console, dis-lui de voir avec son agence.',
     // Le 2026-09-29, le bot a répondu « je vous renvoie vers la fiche … (cliquez sur le lien) » : la réponse doit
     // se suffire. L'écran cite et ouvre ensuite les fiches utilisées, sans que le modèle ait à en parler.
     'RÉPONDS TOI-MÊME avec le contenu des fiches. Ne renvoie JAMAIS vers une fiche, un article, une documentation '
@@ -240,7 +246,8 @@ export function creerRepondeur(deps: DepsAide): (q: QuestionAide, cout?: CoutAid
     if (question === '') return rien;
 
     const large = deps.recherche !== null;
-    const lexicales = await deps.depot.chercher(question, large ? deps.recherche!.candidats : CANDIDATS_LEXICAUX);
+    const servies = (fiches: FicheAide[]): FicheAide[] => fiches.filter((f) => ficheServie(f.cle, q.parole));
+    const lexicales = servies(await deps.depot.chercher(question, large ? deps.recherche!.candidats : CANDIDATS_LEXICAUX));
     let candidates = lexicales;
     if (deps.recherche && deps.depot.chercherParVecteur) {
       try {
@@ -248,7 +255,7 @@ export function creerRepondeur(deps: DepsAide): (q: QuestionAide, cout?: CoutAid
         cout.dollars += vectorise.coutDollars;
         const [vecteur] = vectorise.vecteurs;
         if (vecteur) {
-          candidates = fusionner(lexicales, await deps.depot.chercherParVecteur(vecteur, deps.recherche.candidats));
+          candidates = fusionner(lexicales, servies(await deps.depot.chercherParVecteur(vecteur, deps.recherche.candidats)));
         }
       } catch {
         // Rappel vectoriel indisponible : on garde le lexical.
@@ -267,7 +274,7 @@ export function creerRepondeur(deps: DepsAide): (q: QuestionAide, cout?: CoutAid
     const precedente = q.historique?.at(-1)?.question?.trim() ?? '';
     if (retenues.length === 0 && precedente !== '') {
       const elargie = `${precedente} ${question}`.slice(0, QUESTION_MAX_CARACTERES);
-      const rattrapees = await deps.depot.chercher(elargie, large ? deps.recherche!.candidats : CANDIDATS_LEXICAUX);
+      const rattrapees = servies(await deps.depot.chercher(elargie, large ? deps.recherche!.candidats : CANDIDATS_LEXICAUX));
       retenues = (deps.recherche ? await verdict(rattrapees, elargie, deps.recherche, cout)
         : rattrapees.filter(ficheEstPertinente));
       retenues = places(retenues);
@@ -285,7 +292,7 @@ export function creerRepondeur(deps: DepsAide): (q: QuestionAide, cout?: CoutAid
         modele: deps.modele,
         messages: [
           { role: 'system', content: consigne(q, permis) },
-          { role: 'user', content: `FICHES DU MODE D’EMPLOI :\n\n${blocFiches(retenues)}` },
+          { role: 'user', content: `FICHES DU MODE D’EMPLOI :\n\n${blocFiches(retenues, q.parole)}` },
           // Le fil de la conversation, borné, rejoué tel quel.
           ...(q.historique ?? []).slice(-MAX_ECHANGES).flatMap((e): ChatMessage[] => [
             { role: 'user', content: e.question },
@@ -320,11 +327,11 @@ export function creerRepondeur(deps: DepsAide): (q: QuestionAide, cout?: CoutAid
 
     return {
       sait: true,
-      texte: valide.data.reponse.trim(),
+      texte: dire(valide.data.reponse.trim(), q.parole),
       // Deux morceaux d'une même fiche (`<clé>#<n>`) sont une seule source : elle se cite une fois.
       sources: [...new Map(retenues.map((f) => {
         const cle = f.cle.replace(/#\d+$/, '');
-        return [cle, { cle, titre: f.titre }] as const;
+        return [cle, { cle, titre: dire(f.titre, q.parole) }] as const;
       })).values()],
       ecrans: resoudre(valide.data.ecrans ?? [], q.role),
     };

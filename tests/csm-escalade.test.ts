@@ -144,6 +144,15 @@ describe('4.6 a : une demande au Support depuis la console', () => {
     expect(sortieDe(await filDe(m, qui), 'noter_besoin').rendez_vous).toBeNull();
   });
 
+  it('🔴 chez le client d’une agence, notre page de réservation ne s’affiche pas : la demande est partie à l’agence', async () => {
+    const m = monter();
+    m.deps.lienRendezVous = PAGE;
+    m.deps.paroleDe = async () => ({ nom: 'Agence Paul', console: 'https://paul.neutre.example', notreConsole: 'https://console.example' });
+    const sortie = sortieDe(await filDe(m, await demander(m)), 'contact_support');
+    expect(sortie).toMatchObject({ erreur: false, rendez_vous: null });
+    expect(sortie.resultat).not.toContain(LIGNE_RENDEZ_VOUS);
+  });
+
   it('🔴 refusée par l’outil, ou la page posée sans https : aucun bouton', async () => {
     const refusee = monter();
     refusee.deps.lienRendezVous = PAGE;

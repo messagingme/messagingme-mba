@@ -33,7 +33,7 @@ function deps(over: Partial<DepsAide> = {}): DepsAide {
   };
 }
 
-const question = { question: 'comment lancer une campagne', role: 'admin', langue: 'fr' as const, ecranCourant: null };
+const question = { question: 'comment lancer une campagne', role: 'admin', langue: 'fr' as const, parole: null, ecranCourant: null };
 
 describe('répondeur d’aide', () => {
   it('🔴 aucune fiche pertinente : il ne sait pas, et il n’appelle même pas le modèle', async () => {

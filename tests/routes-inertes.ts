@@ -102,7 +102,9 @@ export const compteInerte: Pick<AccountRouteDeps, 'photoNumero' | 'hubspotPortal
   etatHistorique: async () => null,
 };
 
-export const aideInerte: Pick<AideRouteDeps, 'recap' | 'budget'> = {
+export const aideInerte: Pick<AideRouteDeps, 'recap' | 'budget' | 'paroleDe'> = {
+  // Un espace à nous ; un test du client d'une agence pose le sien.
+  paroleDe: async () => null,
   recap: { calculer: neDevraitPasEtreAppelee('recap.calculer') },
   // L'enveloppe toujours ouverte : un test qui la ferme le dit.
   budget: { depenses: { lire: async () => 0, ajouter: async () => {}, reserver: async () => true }, plafondEuros: 2, tauxEurParDollar: 1 },

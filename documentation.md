@@ -7745,6 +7745,12 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   poser `DOMAINE_AGENCES`, sinon ces envois sont refusés. Un e-mail de compte neuf entre dans `tests/signature-agence.test.ts`.
 - **Le support d'un marchand** (formulaire, tunnel de connexion, CSM) part à l'adresse de support de son agence ; sans marque
   en ligne, il nous arrive, marqué « client d'agence ».
+- 🔴 **L'aide et le CSM parlent au nom de l'agence** (`src/agences/parole.ts`, `Parole` donnée par `AdressesDesEspaces.parole`, `null` chez
+  nous). Ce que le modèle LIT passe par `source` (consigne, recettes, FAQ, règles, fiches : les phrases qui portent un prix, notre adresse,
+  un numéro fourni ou la ligne de crédit tombent), ce qu'il ÉCRIT par `dire` (le nom et l'adresse de la console). Un prix écrit par le
+  modèle n'est pas retiré : ceux de Meta et du catalogue du marchand sont légitimes. Les fiches et les questions qui ne parlent que de nos
+  offres n'existent pas pour lui (`FICHES_TUES`, `ficheServie`, `entreeServie`), et la méthode du CSM ne vend rien (`vend: false`). Une
+  source neuve du CSM ou du bot passe par `source` ; `tests/agences-parole.test.ts` relit toutes celles d'aujourd'hui, dans les deux langues.
 - **Un refus d'offre (402)** chez un marchand se réécrit en un seul point, un crochet `preSerialization` de `src/server.ts` : la phrase
   qui donne notre page de l'offre tombe, « Voyez avec votre agence » la remplace.
 - **Le lien d'une conversation** se compose sans attendre : `AdressesDesEspaces.suivre` charge la console de chaque marchand au

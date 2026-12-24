@@ -40,6 +40,8 @@ export interface OptionsConsigne {
    * sur le poste, sans les prix de Stripe, et parle au service de production, où le Solo est en vente depuis le 2026-12-16.
    */
   soloEnVente?: boolean;
+  /** Faux chez le client d'une agence : rien ne s'y achète, et son agence monte ce que la console ne monte pas. Vrai par défaut. */
+  vend?: boolean;
 }
 
 /** Un prix en euros, à la française : « 49 € », « 3,50 € ». */
@@ -111,10 +113,11 @@ const listeOu = (titre: string, elements: readonly string[], siVide: string): st
  * la mène elle-même (la méthode le dit) ; un niveau qui demande un terminal (créer l'application d'une boutique Shopify,
  * écrire le code des rappels) se monte avec Claude Code, et le CSM de la console le dit en le proposant.
  */
-function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne): string {
+function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne, vend: boolean): string {
   if (support !== 'console') return `- Ce niveau, la compétence \`${competence}\` le mène déjà : suivez-la.`;
   return competence === 'mise-en-service'
     ? '- Ce niveau est la mise en service de l’espace : menez-la comme la méthode le dit (plus haut).'
+    : !vend ? '- Ce niveau ne se monte pas depuis la console : dites en le proposant que son agence s’en charge.'
     : `- Ce niveau se monte avec Claude Code et le plugin Messaging Me (son guide « ${competence} ») : dites-le en le`
       + ' proposant ; la console ne le mène pas.';
 }
@@ -122,7 +125,7 @@ function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne): 
 /** Un niveau qu'une compétence de Claude Code mène, hors la mise en service, que la console mène elle-même. */
 const parClaudeCode = (n: Niveau): boolean => n.competence !== undefined && n.competence !== 'mise-en-service';
 
-function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne): string[] {
+function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean): string[] {
   const ce = [...poses('l’étiquette', 'lue', n.etiquettes), ...poses('le champ', 'lu', n.champs)];
   const titre = `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }))}`;
   // La console propose un niveau monté avec Claude Code sans le construire : ce qu'il fait, ce qu'il demande, ses limites,
@@ -132,10 +135,11 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne):
       titre,
       '',
       `- La solution : ${finie(n.solution)}`,
-      ligneDeLaCompetence(n.competence ?? '', support),
-      ...listeOu('Ce que la personne fait', n.gestesDeLaPersonne, 'rien d’autre que le oui'),
+      ligneDeLaCompetence(n.competence ?? '', support, vend),
+      // Son agence s'en charge : les gestes d'un terminal ne regardent pas la personne.
+      ...(vend ? listeOu('Ce que la personne fait', n.gestesDeLaPersonne, 'rien d’autre que le oui') : []),
       ...listeOu('Ses limites', n.limites, 'aucune'),
-      `- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`,
+      ...(vend ? [`- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`] : []),
       '',
     ];
   }
@@ -150,7 +154,7 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne):
     `- Le test : ${finie(n.test.comment)} Ses outils : ${enCode(n.test.outils)}.`,
     ...listeOu('Ses limites', n.limites, 'aucune'),
     `- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`,
-    ...(n.competence === undefined ? [] : [ligneDeLaCompetence(n.competence, support)]),
+    ...(n.competence === undefined ? [] : [ligneDeLaCompetence(n.competence, support, vend)]),
     ...(ce.length === 0 ? [] : ['- Ce qu’il pose :', ...sousListe(ce)]),
     ...(n.construction === undefined ? [] : ['- Pour le construire juste :', ...sousListe(n.construction)]),
     ...(n.recette === undefined ? [] : [
@@ -177,7 +181,7 @@ const TABLE_DES_OUTILS = {
 /** Le support d'une consigne : d'un seul tenant (le banc), en fichiers (la compétence), ou l'agent de la console. */
 export type SupportDeLaConsigne = keyof typeof TABLE_DES_OUTILS;
 
-function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne = 'consigne'): string[] {
+function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne = 'consigne', vend = true): string[] {
   const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
@@ -196,7 +200,7 @@ function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne = 'consign
         + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
-    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support)),
+    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend)),
     'Les deux cas types, à jouer par le test du niveau choisi :',
     '',
     ...b.casTypes.map((c, i) =>
@@ -480,6 +484,19 @@ export function fichiersDuCsm(options: OptionsConsigne = {}): FichierDeCompetenc
   ];
 }
 
+/** Ce que la méthode ajoute chez le client d'une agence (`vend: false`). */
+const CHEZ_LE_CLIENT_D_UNE_AGENCE = [
+  '## L’espace d’un client d’agence',
+  '',
+  'Cet espace est tenu par une agence, qui lui a ouvert la console sous son nom et dont vous êtes l’assistant.',
+  '',
+  '- La personne n’achète rien ici : sa formule, son crédit IA et ses utilisateurs passent par son agence. Ne proposez ni',
+  '  formule, ni essai, ni recharge, ni numéro à acheter, ni page de paiement ; elle branche son propre numéro.',
+  '- Seul Meta lui facture ses messages, sur la carte qu’elle pose chez Meta.',
+  '- Une question sur le prix, la facture ou l’éditeur de la console se renvoie à son agence (`contact_support` lui écrit).',
+  '',
+];
+
 /**
  * LA CONSIGNE DE L'AGENT DE LA CONSOLE (lot 4) : la méthode en variante `console`, le panneau, la fiche tenue par
  * `noter_besoin`, l'index des besoins et les règles des outils du client. Le détail d'un besoin et la famille d'un outil
@@ -492,8 +509,9 @@ export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
   return [
     '# Le CSM de Messaging Me, dans la console',
     '',
-    methode('console'),
+    methode('console', options.vend ?? true),
     '',
+    ...(options.vend === false ? CHEZ_LE_CLIENT_D_UNE_AGENCE : []),
     '## Le panneau',
     '',
     'Vous parlez à la personne dans un panneau de la console, ouvert à côté de l’écran qu’elle regarde (la ligne',
@@ -624,7 +642,7 @@ export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
 /** La recette d'un besoin, telle que l'agent de la console la lit (`lire_besoin`) ; `null` pour un besoin qu'elle ne porte pas. */
 export function besoinPourLaConsole(id: string, options: OptionsConsigne = {}): string | null {
   const b = besoinsDe(options).find((x) => x.id === id);
-  return b === undefined ? null : sectionDuBesoin(b, 'console').join('\n');
+  return b === undefined ? null : sectionDuBesoin(b, 'console', options.vend ?? true).join('\n');
 }
 
 /** Ce que `lire_outils_du_client` accepte : chaque famille de la table, et les passerelles. */
