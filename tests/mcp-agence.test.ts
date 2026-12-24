@@ -93,8 +93,11 @@ describe('🔴 L’isolation : l’espace servi est celui que la base rend', () 
     const m = monter();
     for (const o of outilsDeLAgence(mcpAgenceInerte).filter((x) => 'client' in x.entree.properties)) {
       for (const client of [D_UNE_AUTRE, DIRECT, AGENCE, 'agency', '', undefined]) {
-        const r = await m.appeler(o.nom, { client, plan: 'pro', active: true, ai_mode: 'none', amount: 'wa_50' });
+        // Seulement ses arguments à lui : une clé inconnue le refuserait avant qu'il regarde le client.
+        const siens = Object.fromEntries(Object.entries({ plan: 'pro', active: true, ai_mode: 'none', amount: 'wa_50' }).filter(([k]) => k in o.entree.properties));
+        const r = await m.appeler(o.nom, { ...(client === undefined ? {} : { client }), ...siens });
         expect(r.isError, `${o.nom} ${String(client)}`).toBe(true);
+        if (typeof client === 'string' && client.length === 36) expect(r.structuredContent?.code, `${o.nom} ${client}`).toBe('not_found');
       }
     }
     expect([m.ecrits, m.journal]).toEqual([[], []]);

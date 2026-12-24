@@ -79,8 +79,10 @@ const aConfirmer = (tenantId: string, clientId: string, geste: Record<string, st
 });
 
 export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
-  const contexte = async (tenantId: string, client: unknown, ecrit: boolean): Promise<Contexte> =>
-    valeurOuRefus(await contexteDuGeste(d.gestes.agences, tenantId, client === undefined ? undefined : String(client), ecrit));
+  const contexte = async (tenantId: string, client: string | undefined, ecrit: boolean): Promise<Contexte> =>
+    valeurOuRefus(await contexteDuGeste(d.gestes.agences, tenantId, client, ecrit));
+  /** Un geste SUR un client : absent, il n'en désigne aucun, et le geste est refusé comme pour un inconnu. */
+  const chez = (tenantId: string, client: unknown): Promise<Contexte> => contexte(tenantId, String(client ?? ''), true);
   const par = (userId: string) => ({ auth: { userId } });
   const ecran = () => '/clients';
   const outils: Array<OutilMcp & { nom: (typeof NOMS_OUTILS_AGENCE)[number] }> = [
@@ -118,7 +120,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
       description: 'Decides how much AI a client may use, paid from the agency\'s AI credit: none, a budget in euros, or unlimited. Effective right away.',
       entree: { type: 'object', required: ['client', 'ai_mode'], properties: { client: CLIENT_ID, ...IA } },
       async executer(_deps, tenantId, args, personne) {
-        const c = await contexte(tenantId, args.client, true);
+        const c = await chez(tenantId, args.client);
         const r = valeurOuRefus(await reglerIaDuClient(d.gestes, c, par(signataire(personne)), iaDe(args)));
         return { client: r.id, ai_mode: NOM_DE_MODE[r.ia] };
       },
@@ -131,7 +133,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
       async executer(_deps, tenantId, args) {
         const formule = typeof args.plan === 'string' && Object.hasOwn(FORMULES, args.plan) ? FORMULES[args.plan]! : null;
         if (formule === null) throw new RefusOutil(`plan : ${Object.keys(FORMULES).join(', ')}`, 'invalid_args');
-        const c = await contexte(tenantId, args.client, true);
+        const c = await chez(tenantId, args.client);
         if (c.carteRequise && formule !== 'base') throw refusAvecLaPage(tenantId);
         const actuel = (await d.gestes.agences.marchands([c.agence.id])).get(c.agence.id)?.find((m) => m.id === c.clientId);
         if (actuel?.formule === formule) return { deja_fait: true, plan: args.plan };
@@ -146,7 +148,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
       entree: { type: 'object', required: ['client', 'active'], properties: { client: CLIENT_ID, active: { type: 'boolean', description: 'true: take it. false: stop it.' } } },
       async executer(_deps, tenantId, args) {
         if (typeof args.active !== 'boolean') throw new RefusOutil('active : true ou false', 'invalid_args');
-        const c = await contexte(tenantId, args.client, true);
+        const c = await chez(tenantId, args.client);
         const actuel = (await d.gestes.agences.marchands([c.agence.id])).get(c.agence.id)?.find((m) => m.id === c.clientId);
         if ((actuel?.ligne.etat === 'prise') === args.active) return { deja_fait: true, active: args.active };
         if (args.active) {
@@ -166,7 +168,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
         properties: { client: CLIENT_ID, amount: { type: 'string', enum: [...OFFRES_WHATSAPP], description: 'The amount in euros, excluding VAT: wa_50 is 50 €.' } },
       },
       async executer(deps, tenantId, args, personne) {
-        const c = await contexte(tenantId, args.client, true);
+        const c = await chez(tenantId, args.client);
         await plafondCouteux(deps, tenantId);
         return valeurOuRefus(await d.gestes.ligne.recharger(tenantId, c.clientId, { offre: args.amount }, signataire(personne)));
       },

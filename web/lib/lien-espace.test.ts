@@ -10,7 +10,7 @@ describe('le lien qui ouvre un espace à une page', () => {
   });
 
   it('🔴 refuse tout ce qui sortirait de la console', () => {
-    for (const vers of ['https://ailleurs.test/', '//ailleurs.test/x', '/\\ailleurs.test', '/\t/ailleurs.test', 'javascript:alert(1)', 'accueil', '']) expect(lire(vers), vers).toBeNull();
+    for (const vers of ['https://ailleurs.test/', '//ailleurs.test/x', '/\\ailleurs.test', '/\t/ailleurs.test', '/.//ailleurs.test/login', '/x/..//ailleurs.test/login', '/%2e//ailleurs.test', '/.\\/ailleurs.test', 'javascript:alert(1)', 'accueil', '']) expect(lire(vers), vers).toBeNull();
     expect(lireLienEspace('?vers=%2Faccueil', ORIGINE)).toBeNull();
   });
 });

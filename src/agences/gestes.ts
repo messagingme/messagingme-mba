@@ -7,9 +7,8 @@ import { MESSAGE_NOM_ESPACE_INVALIDE, nomEspace } from '../user/nom-espace';
 import { FORMULES_AGENCE, type Agence, type FormuleAgence, type PgAgencesStore, type RefusAgence, type ReglageIa } from './store.pg';
 
 /**
- * CE QU'UNE AGENCE FAIT D'UN CLIENT, écrit une fois pour ses trois portes : l'onglet « Clients » (`src/http/clients-agence.ts`),
- * Claude (`src/mcp/outils-agence.ts`) et le « oui » qu'il prépare (`src/mise-en-ligne/agence.ts`). Les refus, leurs phrases et les
- * lignes de journal sont donc les mêmes partout.
+ * CE QU'UNE AGENCE FAIT D'UN CLIENT, écrit une fois pour ses deux portes : l'onglet « Clients » (`src/http/clients-agence.ts`),
+ * et Claude (`src/mcp/outils-agence.ts`). Les refus, leurs phrases et les lignes de journal sont donc les mêmes partout.
  */
 export interface DepsGestesAgence {
   agences: Pick<PgAgencesStore, 'contexte' | 'creerMarchand' | 'changerFormule' | 'choisirLigne' | 'reglerIa'>;

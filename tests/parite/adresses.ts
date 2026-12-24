@@ -208,7 +208,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PUT /clients/:clientId/ia': outil('set_client_ai'),
   'PUT /clients/:clientId/ligne': outil('set_client_credit_line'),
   'POST /clients/:clientId/ligne/recharge': outil('top_up_client_credit_line'),
-  // L'invitation d'un client, dans son espace (`client`).
+  // Dans l'espace du client (`client`). ⚠️ Sans le mot de l'agence dans l'e-mail, ni la carte exigée, comme l'écran Équipe du client.
   'POST /clients/:clientId/invitations': outil('invite_member'),
 
   // La séance (me)

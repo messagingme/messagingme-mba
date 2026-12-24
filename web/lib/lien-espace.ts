@@ -6,14 +6,17 @@ const PAGES_D_AGENCE: ReadonlySet<string> = new Set(['clients', 'agence', 'admin
 /** Un lien « ouvrir CET espace, à CETTE page » (`lienDansLEspace`, `src/mcp/ecran.ts`). `de` : l'espace de l'agence qui l'a reçu. */
 export interface LienEspace { espace: string; de: string | null; vers: string }
 
-/** 🔴 `vers` vient de l'adresse : seulement un chemin de la console. `//ailleurs` ou `/\ailleurs` sortiraient d'elle. */
+/**
+ * 🔴 `vers` vient de l'adresse : seulement un chemin de la console. `//ailleurs` et `/\ailleurs` en sortent, et `/.//ailleurs` aussi, une
+ * fois ses points résolus : c'est le chemin RENDU qui se juge.
+ */
 export function lireLienEspace(recherche: string, origine: string): LienEspace | null {
   const p = new URLSearchParams(recherche);
   const [espace, vers] = [p.get('e'), p.get('vers')];
   if (!espace || !vers?.startsWith('/')) return null;
   try {
     const u = new URL(vers, origine);
-    return u.origin === origine ? { espace, de: p.get('de'), vers: u.pathname + u.search + u.hash } : null;
+    return u.origin === origine && !u.pathname.startsWith('//') ? { espace, de: p.get('de'), vers: u.pathname + u.search + u.hash } : null;
   } catch {
     return null;
   }

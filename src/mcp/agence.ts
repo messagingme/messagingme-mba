@@ -82,16 +82,16 @@ export async function traiterPourUneAgence(
     return refuser('Chez un client, cet accès se crée dans sa console.', 'unsupported', { action: lienDansLEspace(ctx.tenantId, chez.id, DANS_SA_CONSOLE[nom]!) });
   }
   const r = await traiterMessage(deps, { ...ctx, tenantId: chez.id, personne: { userId: chez.userId, autorisationId: ctx.personne.autorisationId } }, appel);
-  return dansLEspace(deSaFormule(r, chez.nom), ctx.tenantId, chez.id);
+  return dansLEspace(deSaFormule(r, chez.nom, ctx.sansVente === true), ctx.tenantId, chez.id);
 }
 
 type Resultat = { content?: Array<{ type: string; text?: string }>; structuredContent?: { code?: CodeRefus; message?: string; cause?: string }; isError?: boolean };
 
 /** Une fonction ou une place que la formule du client n'a pas : c'est l'agence qui la change, pas la page de l'offre. */
-function deSaFormule(r: ReponseRpc, nom: string): ReponseRpc {
+function deSaFormule(r: ReponseRpc, nom: string, sansVente: boolean): ReponseRpc {
   const cause = r !== null && 'result' in r ? (r.result as Resultat).structuredContent : undefined;
   if (r === null || !('result' in r) || cause?.code === undefined || !REFUS_DE_FORMULE.has(cause.code)) return r;
-  const texte = `${sansLesPhrases(cause.message ?? '', [adresseOffre()])} Pour ${nom}, set_client_plan prépare le changement de formule.`.trim();
+  const texte = `${sansLesPhrases(cause.message ?? '', [adresseOffre()])} ${sansVente ? `La formule de ${nom} se règle dans la console de l’agence` : `Pour ${nom}, set_client_plan prépare le changement de formule`}.`.trim();
   return { ...r, result: { ...rendreRefus(texte, cause.code, cause.cause === undefined ? {} : { cause: cause.cause }), isError: true } };
 }
 
