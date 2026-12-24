@@ -20,6 +20,20 @@ trentaine ouvrait l'écran sans que rien ne soit entouré, et sans que le CSM co
 - **La demande floue** : « ils répondent pas, faut les relancer, pas ceux qui ont dit non » avait rendu « devis ou paniers ? ». La méthode
   demande de redire ce qui est compris, puis une question ouverte. La version de Claude Code est plus courte : sa compétence tient sous
   20 000 caractères, qu'elle frôlait déjà.
+## 2026-12-24 : une agence gère ses clients par Claude
+
+Julien : « y a pas de raison qu'ils aient pas le droit eux aussi de gérer leurs clients par claude code ». L'agence branche Claude une fois, sur son
+propre espace, et y travaille pour tous ses clients. Sans migration, une relecture dédiée à l'isolation.
+
+- **Nommer le client à chaque appel, jamais « changer de client ».** Le serveur est sans état : une bascule retenue ferait écrire au mauvais endroit
+  dès que deux conversations tournent. `client` est donc exigé de chaque outil, et l'espace servi est résolu en une requête, à chaque fois.
+- **La personne, pas la clé.** Les gens d'une agence ont un vrai compte chez chaque client : l'outil agit avec celui-là, la trace est au journal du
+  client, et une personne retirée de l'agence perd tout le jour même. Une clé d'API n'y entre pas.
+- **Rien ne s'achète depuis Claude.** Une formule ou une ligne de crédit rend une page de la console, ouverte sur la confirmation, avec le prix.
+- **Un lien d'écran change d'espace avant de s'ouvrir** (`/ouvrir`). La relecture y a trouvé une redirection ouverte : une adresse comme `/.//ailleurs`
+  se lit « même origine » et sort pourtant de la console. Le contrôle porte maintenant sur le chemin une fois normalisé.
+- **Prouvé en base** : cinq mutations du SQL (l'agence, l'arrêt de l'espace, la personne, son compte chez le client, l'autorisation d'une mise en
+  ligne) rendent chacune le banc rouge.
 
 ## 2026-12-24 : une agence paie les messages de ses clients par une ligne de crédit (migration 0386)
 
