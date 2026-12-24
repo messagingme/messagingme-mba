@@ -174,7 +174,10 @@ describe('🔴 des valeurs hostiles ressortent sérialisées et inertes', () => 
     for (const [offre, attendu] of [[true, true], [false, false]] as const) {
       const vus: string[] = [];
       const { app } = await monter({ presentation: async (t) => { vus.push(t); return { badge: offre, apparencePersonnalisee: true }; } });
-      expect(donnees((await charger(app)).body).badge).toBe(attendu);
+      const { body } = await charger(app);
+      expect(donnees(body).badge).toBe(attendu);
+      // Sans badge, notre nom ne se lit pas non plus dans le code source du site : un client d'agence n'a pas à le voir.
+      expect(/messaging ?me/i.test(body)).toBe(attendu);
       expect(vus).toEqual([widgetComplet().tenantId]);
       await app.close();
     }

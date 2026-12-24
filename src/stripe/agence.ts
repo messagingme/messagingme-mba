@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AFacturer, PgAbonnementsAgenceStore, Quantites } from '../agences/abonnement.pg';
-import { PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
+import { estUnAjout, PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
 import type { Config } from '../config';
 import type { VerrousCourts } from '../db/verrous-courts';
 import { refus, type Issue, type Refus } from '../lib/issue';
@@ -22,7 +22,8 @@ import type { StripeConfigure } from './paiement';
  * 🔴 PERSONNE NE VALIDE RIEN : l'agence s'ouvre seule, sans carte ; la carte s'exige avant d'inviter un client ou de lui donner
  * Solo ou Pro (`carteRequise`, `src/http/clients-agence.ts`). 🔴 LES QUANTITÉS SE RECALCULENT depuis la base
  * (`PgAbonnementsAgenceStore.aFacturer`), jamais un compteur : la passe du worker (`porterLesClients`) porte l'écart chez Stripe,
- * au prorata sur la facture suivante. Relier un numéro n'attend donc jamais un paiement.
+ * au prorata sur la facture suivante. Relier un numéro n'attend donc jamais un paiement. 🔴 UN MOIS ENTAMÉ EST DÛ (Julien, 24
+ * décembre 2026) : un client retiré ou une formule baissée ne rend rien, la facture baisse au mois suivant.
  */
 
 /** La marque de l'abonnement d'agence sur la session et l'abonnement : le webhook l'aiguille sur elle. */
@@ -214,7 +215,7 @@ async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<
     d.alerter('agence-prix', 'Les prix de l’offre agence ne sont pas ceux attendus chez Stripe : les clients des agences ne sont plus portés sur leur facture.');
     return false;
   }
-  const apres = await poserLignesAbonnement(s.transport, { cle: s.cle, abonnementId: a.abonnementId, lignes, idempotence: `agence-lignes-${randomUUID()}` });
+  const apres = await poserLignesAbonnement(s.transport, { cle: s.cle, abonnementId: a.abonnementId, lignes, prorata: estUnAjout(lu, a.voulu), idempotence: `agence-lignes-${randomUUID()}` });
   await d.abonnements.noter(a.abonnementId, { ...quantites(apres, d.prix), finPrevueLe: lu.finPrevueLe });
   return true;
 }

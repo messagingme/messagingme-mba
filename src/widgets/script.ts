@@ -48,7 +48,7 @@ export type ConfigScript = ScriptServi | ScriptGrise;
  * est éteint », et un code inventé n'apprend rien. Un commentaire, donc rien ne s'exécute. Court, et il le reste :
  * l'auto-attaque le compare octet pour octet, sur un corps qu'elle tronque à 300 caractères.
  */
-export const SCRIPT_INERTE = '/* Messaging Me : aucune bulle à afficher pour ce code. */\n';
+export const SCRIPT_INERTE = '/* Aucune bulle à afficher pour ce code. */\n';
 
 /**
  * Les textes de la bulle, en français et en anglais (2026-10-20, pour la page de cas « bulle sur un site Lovable » et sa
@@ -75,6 +75,10 @@ export const TEXTES_BULLE = {
     badge: 'Powered by Messaging Me',
   },
 } as const;
+
+/** Le texte du badge ne part qu'avec le badge : sinon notre nom se lirait dans le code source du site d'un client d'agence. */
+export const textesServis = (badge: boolean): Record<keyof typeof TEXTES_BULLE, Record<keyof typeof TEXTES_BULLE.fr, string>> =>
+  (badge ? TEXTES_BULLE : { fr: { ...TEXTES_BULLE.fr, badge: '' }, en: { ...TEXTES_BULLE.en, badge: '' } });
 
 /** Le texte de la bulle grisée, en `title` et `aria-label` seulement : aucun texte visible au premier lot. */
 export const TEXTE_INDISPONIBLE = TEXTES_BULLE.fr.indisponible;
@@ -112,7 +116,7 @@ export function construireScript(config: ConfigScript): string {
       badge: config.badge,
     }
     : { etat: config.etat, position: config.position };
-  return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(TEXTES_BULLE)};\n${CORPS}})();\n`;
+  return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(textesServis(config.etat === 'servi' && config.badge))};\n${CORPS}})();\n`;
 }
 
 /**

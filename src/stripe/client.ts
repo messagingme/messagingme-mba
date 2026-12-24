@@ -838,13 +838,14 @@ export async function changerLigneAbonnement(transport: TransportStripe, o: {
 export type LignePosee = { id: string; quantite: number } | { prix: string; quantite: number };
 
 /**
- * Écrit PLUSIEURS lignes d'un abonnement d'un coup (l'agence et ses clients, 0380), et rend celles que Stripe a gardées. Le
- * prorata va sur la facture SUIVANTE (`create_prorations`) : rien n'est prélevé sur le coup, donc rien n'attend un paiement.
+ * Écrit PLUSIEURS lignes d'un abonnement d'un coup (l'agence et ses clients, 0380), et rend celles que Stripe a gardées. Avec
+ * `prorata`, il va sur la facture SUIVANTE (`create_prorations`) : rien n'est prélevé sur le coup, donc rien n'attend un paiement.
+ * Sans lui, aucun avoir : la prochaine facture change, le mois entamé reste dû.
  */
 export async function poserLignesAbonnement(transport: TransportStripe, o: {
-  cle: string; abonnementId: string; lignes: readonly LignePosee[]; idempotence: string;
+  cle: string; abonnementId: string; lignes: readonly LignePosee[]; prorata: boolean; idempotence: string;
 }): Promise<LigneAbonnement[]> {
-  const champs: Record<string, string> = { proration_behavior: 'create_prorations' };
+  const champs: Record<string, string> = { proration_behavior: o.prorata ? 'create_prorations' : 'none' };
   o.lignes.forEach((l, i) => {
     champs['id' in l ? `items[${i}][id]` : `items[${i}][price]`] = 'id' in l ? l.id : l.prix;
     if (l.quantite === 0) champs[`items[${i}][deleted]`] = 'true';

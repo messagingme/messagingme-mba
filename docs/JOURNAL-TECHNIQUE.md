@@ -59,6 +59,10 @@ et leurs sources citent nos formules, nos prix et notre site.
   l'agence. 🔴 Sur les données de la boutique, on ne retire que ce qui cite notre page de l'offre : retirer tout prix aurait effacé les siens,
   et une base de connaissance relue puis réenregistrée les aurait perdus.
 - L'e-mail d'essai d'une boîte s'appelait « Test MessagingMe » : il porte un titre sans nom, pour tout le monde.
+- **La bulle posée sur le site d'une boutique** n'affichait plus « Propulsé par Messaging Me », mais le texte restait dans son code source : il
+  ne part plus qu'avec le badge.
+- **Un mois entamé est dû** (Julien, le même jour) : retirer un client créait un avoir chez Stripe. Seul un ajout se paie dans le mois en
+  cours. Le premier client qui part et le suivant qui prend son prix normal n'est pas un ajout, même si la facture monte.
 
 ## 2026-12-24 : l'espace d'une agence devient gratuit, elle ne paie que ses clients
 

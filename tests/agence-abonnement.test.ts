@@ -165,7 +165,7 @@ describe('porter les clients sur la facture', () => {
   it('🔴 le premier parti, le suivant prend sa place au prix normal : jamais deux prix normaux', async () => {
     const { transport, notes } = await passer([AGENCE, ['si_1', 'price_s1', 1], ['si_p', 'price_p', 1]], voulus('pro'));
     expect(transport.posts.map((p) => p.corps)).toEqual([{
-      proration_behavior: 'create_prorations', 'items[0][id]': 'si_1', 'items[0][deleted]': 'true', 'items[1][price]': 'price_p1', 'items[1][quantity]': '1',
+      proration_behavior: 'none', 'items[0][id]': 'si_1', 'items[0][deleted]': 'true', 'items[1][price]': 'price_p1', 'items[1][quantity]': '1',
       'items[2][id]': 'si_p', 'items[2][deleted]': 'true',
     }]);
     expect(notes).toEqual([['sub_a', 'pro', 0, 0]]);
@@ -179,6 +179,15 @@ describe('porter les clients sur la facture', () => {
     expect(notes).toEqual([['sub_a', 'pro', 0, 3]]);
   });
 
+  it.each([
+    ['un client retiré', voulus('pro', 0, 1), { 'items[0][id]': 'si_p', 'items[0][quantity]': '1' }],
+    ['un client passé de Pro à Solo', voulus('pro', 1, 1), { 'items[0][price]': 'price_s', 'items[0][quantity]': '1', 'items[1][id]': 'si_p', 'items[1][quantity]': '1' }],
+    ['le dernier client parti', voulus(null), { 'items[0][id]': 'si_1', 'items[0][deleted]': 'true', 'items[1][id]': 'si_p', 'items[1][deleted]': 'true' }],
+  ])('🔴 un mois entamé est dû : %s ne crée aucun avoir', async (_quoi, voulu, lignes) => {
+    const { transport } = await passer([AGENCE, ['si_1', 'price_p1', 1], ['si_p', 'price_p', 2]], voulu);
+    expect(transport.posts.map((p) => p.corps)).toEqual([{ proration_behavior: 'none', ...lignes }]);
+  });
+
   it('🔴 une réponse perdue ne facture pas deux fois : ce que Stripe porte déjà se note, sans rien écrire', async () => {
     const { transport, notes, r } = await passer([AGENCE, ['si_1', 'price_s1', 1], ['si_s', 'price_s', 2]], voulus('solo', 2));
     expect(transport.posts).toEqual([]);
@@ -188,7 +197,7 @@ describe('porter les clients sur la facture', () => {
 
   it('une ligne en double chez Stripe est retirée', async () => {
     const { transport } = await passer([AGENCE, ['si_1', 'price_s', 2], ['si_2', 'price_s', 1]], voulus(null, 2));
-    expect(transport.posts[0]!.corps).toEqual({ proration_behavior: 'create_prorations', 'items[0][id]': 'si_2', 'items[0][deleted]': 'true' });
+    expect(transport.posts[0]!.corps).toEqual({ proration_behavior: 'none', 'items[0][id]': 'si_2', 'items[0][deleted]': 'true' });
   });
 
   it.each([['canceled', 'resiliation'], ['unpaid', 'impaye']])('🔴 fini chez Stripe (%s) sans que l’événement nous parvienne : fini chez nous (%s)', async (statut, raison) => {

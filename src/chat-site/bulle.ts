@@ -1,5 +1,5 @@
 import type { PositionWidget } from '../../web/lib/partage/widgets';
-import { CSS, DEPART, enJson, FONCTIONS_BULLE, TEXTES_BULLE } from '../widgets/script';
+import { CSS, DEPART, enJson, FONCTIONS_BULLE, textesServis } from '../widgets/script';
 
 /**
  * LA BULLE QUI OUVRE LE CHAT SUR LE SITE MÊME, servie par la même balise que celle de WhatsApp (`src/http/widget-public.ts`), avec
@@ -23,10 +23,13 @@ export interface BulleDuChat {
   badge: boolean;
 }
 
-const TEXTES = {
-  fr: { ...TEXTES_BULLE.fr, ouvrir: 'Ouvrir le chat', titre: 'Chat', indisponible: 'Le chat est momentanément indisponible' },
-  en: { ...TEXTES_BULLE.en, ouvrir: 'Open the chat', titre: 'Chat', indisponible: 'The chat is temporarily unavailable' },
-} as const;
+const textes = (badge: boolean) => {
+  const { fr, en } = textesServis(badge);
+  return {
+    fr: { ...fr, ouvrir: 'Ouvrir le chat', titre: 'Chat', indisponible: 'Le chat est momentanément indisponible' },
+    en: { ...en, ouvrir: 'Open the chat', titre: 'Chat', indisponible: 'The chat is temporarily unavailable' },
+  };
+};
 
 /** Combien de temps attendre que le panneau dise « prêt » : un site qui interdit les cadres étrangers n'en dit rien. */
 const DELAI_DU_CADRE_MS = 8000;
@@ -35,7 +38,7 @@ export function construireBulleDuChat(b: BulleDuChat): string {
   const donnees = {
     page: b.page, cle: b.cle, lien: b.lien, qr: b.svgQr, couleur: b.couleur, position: b.position, libelle: b.libelle, avatar: b.avatarUrl, badge: b.badge,
   };
-  return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(TEXTES)};\n${CORPS}})();\n`;
+  return `(function () {\n'use strict';\nvar D = ${enJson(donnees)};\nvar TEXTES = ${enJson(textes(b.badge))};\n${CORPS}})();\n`;
 }
 
 /** Au téléphone, le panneau prend tout l'écran : il porte lui-même son bouton de fermeture. */
