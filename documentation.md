@@ -7698,6 +7698,8 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms
   de WhatsApp, de Meta et le nôtre refusés), l'équipe est prévenue d'un nom, d'une adresse ou d'un logo neufs, et `/ops` retire
   une marque ; pour qu'elle ne soit pas republiée, il suspend l'agence.
+  Le mot de l'e-mail d'invitation ne porte aucun lien (`saisieMarque`) : l'e-mail part de notre domaine. L'icône passe par la même
+  route que le logo. Une colonne publique de plus s'ajoute à `PUBLIQUES`, que lisent la page de connexion, l'offre et les e-mails.
   La marque habille, elle n'autorise jamais : aucune garde ne la lit. Le logo est un PNG ou un JPEG jugé sur ses octets, jamais un
   SVG. `GET /marque?hote=` répond pareil à une adresse inventée, à une marque retirée et à une agence suspendue. Les adresses
   d'agence vivent sous `DOMAINE_AGENCES` ; vide, aucune n'existe. Une copie du serveur garde les marques servies une demi-minute.

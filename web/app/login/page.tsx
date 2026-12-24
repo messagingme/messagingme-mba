@@ -12,7 +12,7 @@ import { MesureEntree } from '@/components/MesureEntree';
 import { MentionConditions } from '@/components/MentionConditions';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { useT } from '@/lib/i18n';
-import { useChezNous } from '@/lib/marque-contexte';
+import { useChezNous, useMarque } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
 import { EtapesSecondFacteur } from '@/components/SecondFacteur';
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const t = useT();
   // Sous l'adresse d'une agence : ni inscription libre, ni notre accroche (ni Google, ni mesure : leurs composants s'en chargent).
   const chezNous = useChezNous();
+  const accueil = useMarque().marque?.accueil;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -110,6 +111,7 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           <h1><LogoComplet className="mx-auto mb-4 h-8 w-auto" /></h1>
           {chezNous && <p className="mt-1 text-balance text-sm text-ink-500">{t('La plateforme conversationnelle qui comprend chaque conversation.', 'The conversational platform that understands every conversation.')}</p>}
+          {accueil && <p className="mt-1 text-balance text-sm text-ink-500" data-testid="accueil-agence">{accueil}</p>}
         </div>
 
         {etape ? (

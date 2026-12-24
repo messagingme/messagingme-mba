@@ -802,7 +802,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       <div className={`lg:flex ${fullBleed ? 'min-h-0 flex-1' : 'flex-1'}`}>
       {/* Sidebar desktop */}
       {avecBarreLaterale && (
-        <aside className="hidden w-60 shrink-0 border-r border-ink-200 bg-white lg:block">
+        <aside className="menu-marque hidden w-60 shrink-0 border-r border-ink-200 bg-white lg:block">
           {/* Hauteur réelle (et pas seulement collante) : sans elle, la colonne flex ne s'étire pas et le
               bloc bas se colle sous la dernière entrée au lieu de descendre. */}
           <div className="sticky top-14 h-[calc(100vh-3.5rem)]">{SidebarInner}</div>
@@ -813,7 +813,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
       {tiroir.ouvert && avecTiroir && (
         <>
           <VoileTiroir onClose={tiroir.fermer} />
-          <div data-testid="tiroir-navigation" className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r border-ink-200 bg-white lg:hidden">
+          <div data-testid="tiroir-navigation" className="menu-marque fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r border-ink-200 bg-white lg:hidden">
             {ongletsVisibles.length > 1 && (
               <nav aria-label={t('Sections', 'Sections')} className="shrink-0 space-y-0.5 px-2 py-3">
                 {ongletsVisibles.map((o) => (

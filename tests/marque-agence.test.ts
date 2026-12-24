@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { contrasteSurBlanc, sousDomaineDe } from '../src/agences/marque';
+import { contrasteSurBlanc, saisieMarque, sousDomaineDe } from '../src/agences/marque';
 import { PgMarquesStore } from '../src/agences/marque.pg';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
@@ -7,7 +7,7 @@ import { FakeQueue } from './fake-queue';
 /** LA MARQUE D'UNE ADRESSE D'AGENCE (0377), par la route publique. La base : `tests/integration/marque-agence.integration.test.ts`. */
 const LOGO = { bytes: Buffer.from([0x89, 0x50]), mime: 'image/png' as const };
 const CODE = 'a'.repeat(32);
-const PAUL = { agenceId: 'g1', nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', logo: `${CODE}.png` };
+const PAUL = { agenceId: 'g1', nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', logo: `/marque/logo/${CODE}.png`, icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: null };
 
 function monter(domaineAgences = 'agences.exemple') {
   const lus: string[] = [];
@@ -31,7 +31,7 @@ describe('la marque d’une adresse d’agence', () => {
     const m = monter();
     const lire = async (q: string) => (await m.server.inject({ method: 'GET', url: `/marque${q}` }));
     expect((await lire('?hote=Paul.agences.exemple')).json()).toEqual({
-      marque: { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: `/marque/logo/${CODE}.png` },
+      marque: { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: `/marque/logo/${CODE}.png`, icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: null },
     });
     const vides = new Set<string>();
     for (const q of ['', '?hote=', '?hote=marie.agences.exemple', '?hote=paul.autre.exemple', '?hote=agences.exemple', '?hote=x.paul.agences.exemple', '?hote=a&hote=b']) {
@@ -65,6 +65,20 @@ describe('la marque d’une adresse d’agence', () => {
     expect(contrasteSurBlanc('#777777')).toBeCloseTo(4.48, 2);
     expect(sousDomaineDe('paul.agences.exemple', 'agences.exemple')).toBe('paul');
     expect(sousDomaineDe('paulagences.exemple', 'agences.exemple')).toBeNull();
+  });
+
+  it('🔴 le mot de l’invitation ne porte aucun lien, le lien d’aide est une adresse https, et un texte vide n’en est pas un', () => {
+    const base = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul' };
+    const lire = (plus: object) => saisieMarque.safeParse({ ...base, ...plus });
+    expect(lire({}).data).toMatchObject({ accueil: null, invitation: null, menuFonce: false, lienAide: null });
+    expect(lire({ accueil: '  ', invitation: 'Bonjour,\nvotre espace est prêt. À demain !', lienAide: 'https://wa.me/33600000000' }).data)
+      .toMatchObject({ accueil: null, invitation: 'Bonjour,\nvotre espace est prêt. À demain !', lienAide: 'https://wa.me/33600000000' });
+    for (const invitation of ['Cliquez sur https://hostile.test', 'Voyez www.hostile.test', 'Allez sur hostile.test/x', 'Validez sur connexion-espace.com', 'connexion-espace.com?id=1',
+      'connexion-espace.com:8443/x', 'Écrivez à aide@pirate.com', 'Voyez éspace-été.fr', 'Voyez hostile。com', 'x\u200b', '\u202Emoc.elitsoh']) expect(lire({ invitation }).success, invitation).toBe(false);
+    for (const lienAide of ['http://paul.test', 'javascript:alert(1)', 'paul.test', 'https://']) expect(lire({ lienAide }).success, lienAide).toBe(false);
+    for (const nom of ['paul.fr', 'Pa\u200bul', 'Agence\nPaul']) expect(lire({ nom }).success, nom).toBe(false);
+    for (const nom of ['Agence J. Paul', 'Paul & Fils 2.0', 'L’Été']) expect(lire({ nom }).success, nom).toBe(true);
+    for (const accueil of ['<b>x</b>', 'x'.repeat(161)]) expect(lire({ accueil }).success).toBe(false);
   });
 
   it('🔴 les marques servies se lisent une fois par demi-minute, et une lecture ratée n’est pas gardée', async () => {

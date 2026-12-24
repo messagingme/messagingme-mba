@@ -113,6 +113,8 @@ export const nomEspaceSchema = z.object({ nom: nomEspace });
 /** Ce qu'une invitation demande : le dépôt des membres, le lien, l'e-mail, l'adresse de la console, le journal. */
 export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'> & {
   users: Pick<MembresDep, 'createPending' | 'getById' | 'getTenantName'>; audit: AuditSink | undefined;
+  /** L'agence invite elle-même : son mot part avec l'e-mail. Absent : un membre de l'espace en invite un autre, le mot n'est pas le sien. */
+  motDeLAgence?: true;
 };
 /** Un compte tenu par l'agence de l'espace (0367) : le même refus pour chaque geste de Compte & équipe et de Claude. */
 export const REFUS_COMPTE_AGENCE = refus(409, 'Ce compte est celui de l’agence qui gère cet espace : elle seule peut le modifier.', { code: 'compte_agence' });
@@ -168,7 +170,7 @@ export async function inviterMembre(
         inviterName: inviteur?.name, inviterEmail: inviteur?.email, workspaceName, acceptUrl: `${laConsole}/invite/${raw}`,
         // Le rôle ENREGISTRÉ (`user.role`) : en Pro, le store inscrit un administrateur quel que soit le rôle demandé.
         role: user.role,
-      }, signature);
+      }, signature && !deps.motDeLAgence ? { ...signature, invitation: null } : signature);
       try {
         await deps.sendEmail({ to: email, ...mail, signature });
         emailSent = true;

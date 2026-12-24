@@ -163,13 +163,15 @@ export function emailInvitation(langue: Langue, i: Invitation, signature: Signat
   const role = t.roles[i.role] ?? i.role;
   const gras = (v: string) => (v ? `<strong>${escapeHtml(v)}</strong>` : '');
   const titre = n(t.titre(espace));
+  const mot = signature?.invitation ?? '';
   return {
     subject: titre,
-    text: `${n(t.accroche(qui, espace))}\n\n${t.lien}\n${i.acceptUrl}\n\n${t.duree}`,
+    text: `${n(t.accroche(qui, espace))}\n\n${mot && `${mot}\n\n`}${t.lien}\n${i.acceptUrl}\n\n${t.duree}`,
     html: renderBrandedEmail({
       langue,
       title: titre,
       bodyHtml: `<p style="margin:0 0 14px 0;">${enHtml(t.accroche(gras(qui), gras(espace)), signature)}</p>\n`
+        + (mot && `<p style="margin:0 0 14px 0;">${escapeHtml(mot).replaceAll('\n', '<br>')}</p>\n`)
         + `<p style="margin:0 0 14px 0;">${t.role(gras(role))} ${t.entrer}</p>`,
       ctaLabel: t.bouton,
       ctaUrl: i.acceptUrl,

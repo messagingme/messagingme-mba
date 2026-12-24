@@ -56,6 +56,7 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
     if (!vue.sue) return;
     const racine = document.documentElement;
     if (vue.nom === null) delete racine.dataset.marque; else racine.dataset.marque = 'agence';
+    if (vue.marque?.menuFonce) racine.dataset.menu = 'fonce'; else delete racine.dataset.menu;
     const echelle = vue.marque ? echelleDe(vue.marque.couleur) : null;
     for (const n of [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]) {
       if (echelle) racine.style.setProperty(`--brand-${n}`, echelle[n]!); else racine.style.removeProperty(`--brand-${n}`);
@@ -66,7 +67,7 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!vue.sue) return;
     const titre = vue.nom ?? 'Messaging Me';
-    const icone = vue.nom === null ? '/icon.svg' : vue.marque?.logo ?? '/icone-neutre.svg';
+    const icone = vue.nom === null ? '/icon.svg' : vue.marque?.icone ?? vue.marque?.logo ?? '/icone-neutre.svg';
     const poser = (): void => {
       if (document.title !== titre) document.title = titre;
       const lien = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

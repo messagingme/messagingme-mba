@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { contrasteSurBlanc, echelleDe, estAdresseDAgence, lireMarque, nommer } from './marque';
 
-const PAUL = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: '/marque/logo/a.png' };
+const PAUL = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: '/marque/logo/a.png', icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: 'https://paul.test/aide' };
 
 describe('la marque d’une agence', () => {
   it('🔴 chez nous, un texte passe tel quel ; chez une agence, son nom remplace le nôtre, y compris un nom à « $ »', () => {
@@ -20,6 +20,9 @@ describe('la marque d’une agence', () => {
   it('🔴 une marque lue du serveur : le logo vient de NOTRE route, jamais d’ailleurs ; une réponse incomplète n’en est pas une', () => {
     expect(lireMarque(PAUL, 'https://api.agences.exemple')).toEqual({ ...PAUL, logo: 'https://api.agences.exemple/marque/logo/a.png' });
     expect(lireMarque({ ...PAUL, logo: 'https://hostile.test/x.png' }, '')!.logo).toBeNull();
+    expect(lireMarque({ ...PAUL, lienAide: 'javascript:alert(1)' }, '')!.lienAide).toBeNull();
+    // L'API d'avant 0382 ne rend pas ces champs : la marque reste lisible.
+    expect(lireMarque({ nom: 'Agence Paul', couleur: '#0066aa' }, '')).toMatchObject({ icone: null, accueil: null, menuFonce: false, lienAide: null });
     for (const v of [null, undefined, 'x', {}, { ...PAUL, nom: '' }, { ...PAUL, couleur: 'red;} body{display:none' }]) expect(lireMarque(v, '')).toBeNull();
   });
 

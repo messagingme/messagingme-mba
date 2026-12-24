@@ -13,6 +13,8 @@ import { useChargement } from '@/lib/use-chargement';
 
 /** Le plus grand côté du logo envoyé. Un PNG de photo dépasse le poids que le serveur accepte : à 240 px, aucun ne le peut. */
 const COTES_LOGO = [480, 240] as const;
+/** Une icône d'onglet s'affiche en 32 pixels : 128 suffisent à un écran dense, et tiennent toujours sous sa limite. */
+const COTE_ICONE = 128;
 /** 512 Ko, en caractères base64 (`LOGO_MAX`, `src/agences/marque.ts`). */
 const LOGO_MAX_BASE64 = (512 * 1024 * 4) / 3;
 
@@ -71,16 +73,24 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
   const [emailSupport, setEmail] = useState(depart?.emailSupport ?? '');
   const [sousDomaine, setSousDomaine] = useState(depart?.sousDomaine ?? '');
   const [logo, setLogo] = useState<string | null>(depart?.logo ?? null);
+  const [icone, setIcone] = useState<string | null>(depart?.icone ?? null);
+  const [accueil, setAccueil] = useState(depart?.accueil ?? '');
+  const [invitation, setInvitation] = useState(depart?.invitation ?? '');
+  const [menuFonce, setMenuFonce] = useState(depart?.menuFonce ?? false);
+  const [lienAide, setLienAide] = useState(depart?.lienAide ?? '');
   const [erreur, setErreur] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const complet = nom.trim() !== '' && emailSupport.trim() !== '' && sousDomaine.trim() !== '';
 
-  const choisirLogo = async (fichier: File | undefined): Promise<void> => {
+  const reduireLogo = async (fichier: File): Promise<void> => {
+    const grand = await resizeToDataUrl(fichier, COTES_LOGO[0], 1, 'image/png');
+    setLogo(dataUrlBase64Length(grand) <= LOGO_MAX_BASE64 ? grand : await resizeToDataUrl(fichier, COTES_LOGO[1], 1, 'image/png'));
+  };
+  const choisir = async (fichier: File | undefined, prendre: (f: File) => Promise<void>): Promise<void> => {
     if (!fichier) return;
     setErreur(null);
     try {
-      const grand = await resizeToDataUrl(fichier, COTES_LOGO[0], 1, 'image/png');
-      setLogo(dataUrlBase64Length(grand) <= LOGO_MAX_BASE64 ? grand : await resizeToDataUrl(fichier, COTES_LOGO[1], 1, 'image/png'));
+      await prendre(fichier);
     } catch {
       setErreur(t('Cette image ne se lit pas. Essayez un fichier PNG ou JPEG.', 'This image cannot be read. Try a PNG or JPEG file.'));
     }
@@ -92,7 +102,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
     setBusy(true);
     setErreur(null);
     try {
-      onPubliee(await publierMarque(tenantId, { nom, couleur, emailSupport, sousDomaine, logo }));
+      onPubliee(await publierMarque(tenantId, { nom, couleur, emailSupport, sousDomaine, logo, icone, accueil, invitation, menuFonce, lienAide }));
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t('Une erreur est survenue', 'Something went wrong'));
       setBusy(false);
@@ -113,11 +123,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
         <div>
           <span className={libelle}>{t('Logo', 'Logo')}</span>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="cursor-pointer rounded-controle focus-within:ring-2 focus-within:ring-brand-500">
-              <span className="inline-flex min-h-11 items-center rounded-controle border border-brand-600 px-3 text-sm font-semibold text-brand-600">{t('Choisir un logo', 'Choose a logo')}</span>
-              <input type="file" accept="image/*" data-testid="marque-logo" className="sr-only"
-                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void choisirLogo(f); }} />
-            </label>
+            <ChoisirImage libelle={t('Choisir un logo', 'Choose a logo')} testid="marque-logo" onChoix={(f) => { void choisir(f, reduireLogo); }} />
             {logo && <Bouton type="button" variante="secondaire" onClick={() => setLogo(null)}>{t('Retirer le logo', 'Remove the logo')}</Bouton>}
           </div>
           <p className="mt-1 text-xs text-ink-500">{t('De préférence sur fond transparent. Sans logo, votre nom s’affiche.', 'Preferably on a transparent background. Without a logo, your name is shown.')}</p>
@@ -138,22 +144,66 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
             {domaine && <span className="shrink-0 text-sm text-ink-500" data-testid="marque-domaine">.{domaine}</span>}
           </div>
         </div>
+        <div className="space-y-4 border-t border-ink-100 pt-4">
+          <h3 className="text-sm font-semibold text-ink-900">{t('Pour aller plus loin', 'Going further')}</h3>
+          <div>
+            <span className={libelle}>{t('Icône de l’onglet du navigateur', 'Browser tab icon')}</span>
+            <div className="flex flex-wrap items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element -- une data URL, que l'optimiseur d'images ne sait pas servir */}
+              {icone && <img src={icone} alt={t('Votre icône', 'Your icon')} className="h-8 w-8 object-contain" />}
+              <ChoisirImage libelle={t('Choisir une icône', 'Choose an icon')} testid="marque-icone"
+                onChoix={(f) => { void choisir(f, async (x) => setIcone(await resizeToDataUrl(x, COTE_ICONE, 1, 'image/png'))); }} />
+              {icone && <Bouton type="button" variante="secondaire" onClick={() => setIcone(null)}>{t('Retirer l’icône', 'Remove the icon')}</Bouton>}
+            </div>
+            <p className="mt-1 text-xs text-ink-500">{t('Une image carrée. Sans elle, votre logo s’affiche.', 'A square image. Without it, your logo is shown.')}</p>
+          </div>
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-ink-900">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand-600" checked={menuFonce} onChange={(e) => setMenuFonce(e.target.checked)} data-testid="marque-menu" />
+            {t('Le menu de gauche prend votre couleur', 'The left menu takes your color')}
+          </label>
+          <div>
+            <label htmlFor="marque-accueil" className={libelle}>{t('Phrase d’accueil de la page de connexion', 'Welcome line on the login page')}</label>
+            <input id="marque-accueil" className={inputCls} value={accueil} maxLength={160} onChange={(e) => setAccueil(e.target.value)}
+              placeholder={t('Vos conversations WhatsApp, au même endroit', 'Your WhatsApp conversations, in one place')} />
+          </div>
+          <div>
+            <label htmlFor="marque-invitation" className={libelle}>{t('Votre mot dans l’e-mail d’invitation', 'Your message in the invitation email')}</label>
+            <textarea id="marque-invitation" className={inputCls} rows={3} value={invitation} maxLength={400} onChange={(e) => setInvitation(e.target.value)}
+              placeholder={t('Bonjour, voici votre espace WhatsApp. Je vous appelle demain pour relier votre numéro.', 'Hello, here is your WhatsApp workspace. I will call you tomorrow to connect your number.')} />
+          </div>
+          <div>
+            <label htmlFor="marque-aide" className={libelle}>{t('Votre page d’aide, ou votre lien WhatsApp', 'Your help page, or your WhatsApp link')}</label>
+            <input id="marque-aide" type="url" className={inputCls} value={lienAide} maxLength={500} placeholder="https://" onChange={(e) => setLienAide(e.target.value)} />
+            <p className="mt-1 text-xs text-ink-500">{t('Vos clients l’ouvrent avec le bouton « Aide ».', 'Your clients open it from the “Help” button.')}</p>
+          </div>
+        </div>
         {erreur && <MbaNotice kind="error" testid="marque-refus">{erreur}</MbaNotice>}
         <Bouton type="submit" enCours={busy} disabled={!complet || busy} data-testid="marque-envoyer">{t('Enregistrer et mettre en ligne', 'Save and publish')}</Bouton>
       </div>
       <aside className={`${cardCls} self-start text-center`} aria-label={t('Aperçu', 'Preview')} data-testid="marque-apercu">
-        <ApercuMarque nom={nom} logo={logo} couleur={couleur} bouton={t('Se connecter', 'Log in')} />
+        <ApercuMarque nom={nom} logo={logo} couleur={couleur} accueil={accueil} bouton={t('Se connecter', 'Log in')} />
       </aside>
     </form>
   );
 }
 
-/** Le logo, ou à défaut le nom, et un bouton à la couleur : la même vue pour l'agence et pour l'exploitation. */
-export function ApercuMarque({ nom, logo, couleur, bouton }: { nom: string; logo: string | null; couleur: string; bouton: string }) {
+function ChoisirImage({ libelle, testid, onChoix }: { libelle: string; testid: string; onChoix: (f: File | undefined) => void }) {
+  return (
+    <label className="cursor-pointer rounded-controle focus-within:ring-2 focus-within:ring-brand-500">
+      <span className="inline-flex min-h-11 items-center rounded-controle border border-brand-600 px-3 text-sm font-semibold text-brand-600">{libelle}</span>
+      <input type="file" accept="image/*" data-testid={testid} className="sr-only"
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; onChoix(f); }} />
+    </label>
+  );
+}
+
+/** Le logo, ou à défaut le nom, la phrase d'accueil et un bouton à la couleur : la même vue pour l'agence et pour l'exploitation. */
+export function ApercuMarque({ nom, logo, couleur, accueil, bouton }: { nom: string; logo: string | null; couleur: string; accueil?: string | null; bouton: string }) {
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- une data URL, que l'optimiseur d'images ne sait pas servir */}
       {logo ? <img src={logo} alt={nom} className="mx-auto max-h-16 max-w-full object-contain" /> : <p className="truncate text-lg font-semibold text-ink-900">{nom}</p>}
+      {accueil && <p className="mt-2 text-balance break-words text-sm text-ink-500">{accueil}</p>}
       <span className="mt-4 block rounded-controle px-3 py-2 text-sm font-semibold text-white" style={{ backgroundColor: couleur }}>{bouton}</span>
     </>
   );

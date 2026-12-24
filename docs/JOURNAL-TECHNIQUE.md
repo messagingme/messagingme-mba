@@ -135,6 +135,16 @@ numéro est sous restriction depuis la coupure du matin, qui a suivi un premier 
   prouve l'adresse corrigée, pas le jeton. Celui-là ne se verra qu'à la première notification, puis à la prochaine restriction.
 - Pendant la restriction, le téléphone lui-même envoyait encore : seuls les appareils reliés étaient bridés.
 
+## 2026-12-24 : une agence personnalise toute la console de ses clients
+
+En plus du nom, du logo et de la couleur : l'icône de l'onglet, le menu à sa couleur, la phrase de la page de connexion, son mot dans
+l'e-mail d'invitation, et sa propre page derrière « Aide » (migration 0382, avant le code).
+
+- **Le mot de l'agence n'accepte aucun lien** : l'e-mail part de notre domaine d'envoi, un lien libre en ferait un outil
+  d'hameçonnage. Il est échappé dans le HTML.
+- **L'icône suit la règle du logo** : PNG ou JPEG lus dans leurs octets, jamais un SVG, servie par un code tiré au sort.
+- **Le menu coloré cache nos adresses, pas celles de l'agence** : son lien d'aide reste visible là où nos liens disparaissent.
+
 ## 2026-12-24 : après un QR code, l'assistant WhatsApp ne pouvait plus répondre
 
 À 11 h 54, première question posée à l'assistant après le QR code de 11 h 36 : la réponse est rédigée, l'envoi échoue en 0,15 s, le

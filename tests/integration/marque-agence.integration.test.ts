@@ -25,7 +25,7 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
   const espaces: string[] = [];
   const PNG = { bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]), mime: 'image/png' as const };
   const JPG = { bytes: Buffer.from([0xff, 0xd8, 0xff]), mime: 'image/jpeg' as const };
-  const marque = (nom: string, sousDomaine: string) => ({ nom, couleur: '#0066aa', emailSupport: 'aide@agence.invalid', sousDomaine: `${sousDomaine}-${suffixe}` });
+  const marque = (nom: string, sousDomaine: string) => ({ nom, couleur: '#0066aa', emailSupport: 'aide@agence.invalid', sousDomaine: `${sousDomaine}-${suffixe}`, accueil: null, invitation: null, menuFonce: false, lienAide: null });
 
   async function agence(): Promise<{ tenantId: string; id: string }> {
     const { tenantId } = await new PgUserStore(pool).createTenantWithAdmin('itest-0377', { email: `chef.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
@@ -34,6 +34,8 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     if (typeof r === 'string') throw new Error(r);
     return { tenantId, id: r.apres.id };
   }
+  /** Le code d'une image servie, lu dans son adresse. */
+  const codeDe = (adresse: string | null) => FICHIER_LOGO.exec(adresse!.slice('/marque/logo/'.length))![1]!;
   const de = async (id: string) => (await marques.deAgences([id])).get(id)!;
   const servie = async (sousDomaine: string) => { horloge += 60_000; return marques.duSousDomaine(`${sousDomaine}-${suffixe}`); };
 
@@ -56,7 +58,7 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect(await marques.valider(a.tenantId, relue.version, 'ops@itest.invalid')).toBe('ok');
     const enLigne = (await servie('paul'))!;
     expect(enLigne).toMatchObject({ agenceId: a.id, nom: 'Paul' });
-    const code = FICHIER_LOGO.exec(enLigne.logo!)![1]!;
+    const code = codeDe(enLigne.logo);
     expect(await marques.logo(code)).toEqual(PNG);
 
     await marques.proposer(a.id, marque('Paul neuf', 'paul'), JPG);
@@ -85,6 +87,18 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect((await servie('logo'))!.logo).toBeNull();
   });
 
+  it('🔴 l’icône se sert comme le logo, chacune sous son adresse ; absente de la saisie, elle reste', async () => {
+    const a = await agence();
+    await marques.proposer(a.id, marque('Icône', 'icone'), PNG, JPG);
+    await marques.proposer(a.id, marque('Icône', 'icone'), undefined, undefined);
+    await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops');
+    const m = (await servie('icone'))!;
+    expect(await marques.logo(codeDe(m.icone))).toEqual(JPG);
+    expect(await marques.logo(codeDe(m.logo))).toEqual(PNG);
+    await marques.proposer(a.id, marque('Icône', 'icone'), undefined, null);
+    expect((await de(a.id)).proposee).toMatchObject({ icone: null, logo: expect.stringMatching(/^data:image\/png/) });
+  });
+
   it('🔴 deux agences proposent la même adresse : la première validée la garde, et la seconde garde ce qu’elle avait en ligne', async () => {
     const [a, b] = [await agence(), await agence()];
     await marques.proposer(a.id, marque('Une', 'dispute'), null);
@@ -102,7 +116,7 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     await marques.proposer(a.id, marque('Suspendue', 'arret'), PNG);
     await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops');
     const regler = (suspendue: boolean) => agences.regler(a.tenantId, { nom: 'Agence', plafondFree: 20, suspendue });
-    const code = FICHIER_LOGO.exec((await servie('arret'))!.logo!)![1]!;
+    const code = codeDe((await servie('arret'))!.logo);
     await regler(true);
     expect(await servie('arret')).toBeNull();
     expect(await marques.logo(code)).toBeNull();
@@ -148,12 +162,13 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     espaces.unshift(direct);
     await pool.query(`update tenants set agence_id = $2, formule_agence = 'base', formule_agence_le = now() where id = $1`, [marchand, a.id]);
     const offres = new PgOffresStore(pool);
-    await marques.proposer(a.id, marque('Habillée', 'habille'), PNG);
+    await marques.proposer(a.id, { ...marque('Habillée', 'habille'), accueil: 'Bienvenue', invitation: 'À demain !', menuFonce: true, lienAide: 'https://paul.invalid/aide' }, PNG, JPG);
     expect((await offres.offreDe(marchand)).agence).toEqual({ role: 'marchand', nom: 'Agence', marque: null });
     expect(await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops@itest.invalid')).toBe('ok');
     expect((await offres.offreDe(marchand)).agence).toEqual({
       role: 'marchand', nom: 'Agence',
-      marque: { nom: 'Habillée', couleur: '#0066aa', emailSupport: 'aide@agence.invalid', logo: expect.stringMatching(/^\/marque\/logo\/[0-9a-f]{32}\.png$/) },
+      marque: { nom: 'Habillée', couleur: '#0066aa', emailSupport: 'aide@agence.invalid', logo: expect.stringMatching(/^\/marque\/logo\/[0-9a-f]{32}\.png$/),
+        icone: expect.stringMatching(/^\/marque\/logo\/[0-9a-f]{32}\.jpg$/), accueil: 'Bienvenue', menuFonce: true, lienAide: 'https://paul.invalid/aide' },
     });
     expect((await offres.offreDe(direct)).agence).toBeNull();
 
@@ -167,7 +182,7 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     for (const o of [undefined, 'https://console.nous.invalid']) expect(await ouverts(o)).toEqual([...tous].sort());
 
     // Au nom de qui on écrit : la marque servie, l'agence elle-même et un client direct gardant le nôtre.
-    const signee = { nom: 'Habillée', couleur: '#0066aa', support: 'aide@agence.invalid', logo: expect.stringMatching(/^https:\/\/api\.agences\.invalid\/marque\/logo\/[0-9a-f]{32}\.png$/), domaine: 'agences.invalid' };
+    const signee = { nom: 'Habillée', couleur: '#0066aa', support: 'aide@agence.invalid', logo: expect.stringMatching(/^https:\/\/api\.agences\.invalid\/marque\/logo\/[0-9a-f]{32}\.png$/), invitation: 'À demain !', domaine: 'agences.invalid' };
     expect(await adresses.signature(marchand)).toEqual(signee);
     for (const t of [direct, a.tenantId]) expect(await adresses.signature(t)).toBeNull();
     expect(await adresses.signatureDeLaConsole(`https://habille-${suffixe}.agences.invalid`)).toEqual(signee);

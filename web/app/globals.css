@@ -42,9 +42,32 @@ body {
   }
 }
 
-/* Chez une agence, aucun lien ne mène à nos sites (aide, tarifs, conditions) : ils portent notre nom. */
-html[data-marque='agence'] a[href*='messagingme'] {
+/* Chez une agence, aucun lien ne mène à nos sites (aide, tarifs, conditions) : ils portent notre nom. Nos adresses seulement :
+   le lien d'un client dont le nom ressemble au nôtre reste. */
+html[data-marque='agence'] :is(a[href^='https://messagingme.'], a[href*='.messagingme.'], a[href*='@messagingme.']) {
   display: none;
+}
+
+/* Le menu de gauche à la couleur de l'agence (0382). Ses lignes gardent leurs classes : seules leurs teintes changent ici. */
+html[data-menu='fonce'] .menu-marque {
+  background-color: rgb(var(--brand-900));
+  border-color: transparent;
+}
+html[data-menu='fonce'] .menu-marque :is(a, button, span, div, p):not([class*=' bg-']) {
+  color: rgb(var(--brand-100));
+  border-color: rgb(var(--brand-700));
+}
+/* Une entrée verrouillée par l'offre reste plus pâle que les autres. */
+html[data-menu='fonce'] .menu-marque :is(a, button, span, div, p):is(.text-ink-400, .text-ink-400 *):not([class*=' bg-']) {
+  color: rgb(var(--brand-300));
+}
+html[data-menu='fonce'] .menu-marque :is(a, button):hover,
+html[data-menu='fonce'] .menu-marque .bg-brand-50 {
+  background-color: rgb(var(--brand-700));
+  color: #fff;
+}
+html[data-menu='fonce'] .menu-marque .bg-brand-50 * {
+  color: #fff;
 }
 
 /*

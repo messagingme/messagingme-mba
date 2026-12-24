@@ -5,6 +5,8 @@ import { octetsDepuisDataUrl, typeImage } from '../rcs/image';
 
 /** Le logo part dans chaque page et chaque e-mail ; l'écran le réduit avant l'envoi. */
 export const LOGO_MAX = 512 * 1024;
+/** Une icône d'onglet s'affiche en 32 pixels. Les deux ensemble tiennent dans le corps d'une requête (1 Mo). */
+export const ICONE_MAX = 128 * 1024;
 export type MimeLogo = 'image/png' | 'image/jpeg';
 
 /** Des noms que nos propres services portent ou porteront sur le domaine des agences. */
@@ -27,13 +29,26 @@ export function contrasteSurBlanc(couleur: string): number {
 }
 export const CONTRASTE_MIN = 4.5;
 
+/** Contrôle, format et largeur nulle (`src/user/nom-espace.ts`) : un texte invisible ou à l'envers. Le retour à la ligne reste permis. */
+const INVISIBLE = /(?!\n)[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0]/u;
+/**
+ * 🔴 Une messagerie rend CLIQUABLE un nom de domaine nu (« connexion-espace.com »), sans `https` ni barre. Le nom et le mot de l'agence
+ * partent dans des e-mails de NOTRE domaine d'envoi : aucun `mot.mot` n'y entre, quitte à refuser « prêt.Merci » sans espace.
+ */
+const LIEN = /https?:|www[.。．｡]|[\p{L}\p{N}-]{2,}[.。．｡]\p{L}{2,}/iu;
+
+/** Un texte facultatif : vide, il n'y en a pas. */
+const facultatif = (max: number, trop: string) => z.string().trim().max(max, trop)
+  .refine((v) => !INVISIBLE.test(v), 'Ce texte contient un caractère interdit.').nullable().default(null).transform((v) => v || null);
+
 /**
  * Ce que l'agence publie. `logo` absent : le logo d'avant reste ; `null` : plus de logo. Chaque message est lu tel quel par
  * l'agence sous son formulaire.
  */
 export const saisieMarque = z.object({
   nom: z.string().trim().min(1, 'Donnez le nom à afficher.').max(60, 'Le nom affiché tient en 60 caractères.')
-    .refine((v) => !/[\p{Cc}<>]/u.test(v), 'Le nom affiché contient un caractère interdit.')
+    .refine((v) => !INVISIBLE.test(v) && !v.includes('\n'), 'Le nom affiché contient un caractère interdit.')
+    .refine((v) => !LIEN.test(v), 'Le nom affiché ne porte pas d’adresse de site : écrivez « Paul », pas « paul.fr ».')
     .refine((v) => !USURPE.test(v), 'Ce nom est celui d’une autre marque : prenez celui de votre agence.'),
   couleur: z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'La couleur s’écrit comme #0066aa.')
     .refine((v) => contrasteSurBlanc(v) >= CONTRASTE_MIN, 'Cette couleur est trop claire : un texte blanc ne s’y lit pas. Prenez-en une plus foncée.'),
@@ -42,15 +57,23 @@ export const saisieMarque = z.object({
     .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, 'L’adresse prend de 3 à 40 lettres sans accent, chiffres ou tirets, sans tiret au début ni à la fin.')
     .refine((v) => !v.startsWith('xn--') && !RESERVES.has(v) && !USURPE.test(v), 'Cette adresse est réservée : choisissez-en une autre.'),
   logo: z.string().nullable().optional(),
+  icone: z.string().nullable().optional(),
+  accueil: facultatif(160, 'La phrase d’accueil tient en 160 caractères.'),
+  invitation: facultatif(400, 'Le mot de l’invitation tient en 400 caractères.')
+    .refine((v) => v === null || !LIEN.test(v), 'Le mot de l’invitation ne porte ni lien, ni adresse de site, ni e-mail : l’e-mail a déjà le bouton pour entrer.'),
+  menuFonce: z.boolean().default(false),
+  lienAide: facultatif(500, 'Le lien d’aide est trop long.')
+    .refine((v) => v === null || (v.startsWith('https://') && z.url().safeParse(v).success), 'Le lien d’aide est une adresse complète, qui commence par https://'),
 }).strict();
 export type SaisieMarque = z.infer<typeof saisieMarque>;
 
-/** Le logo d'une data URL, jugé sur ses OCTETS, ou la phrase du refus. */
-export function lireLogo(dataUrl: string): { bytes: Buffer; mime: MimeLogo } | string {
+/** Le logo, ou l'icône, d'une data URL, jugé sur ses OCTETS, ou la phrase du refus. */
+export function lireLogo(dataUrl: string, quoi: 'Le logo' | 'L’icône' = 'Le logo'): { bytes: Buffer; mime: MimeLogo } | string {
   const bytes = octetsDepuisDataUrl(dataUrl);
   const mime = bytes === null ? null : typeImage(bytes);
-  if (bytes === null || (mime !== 'image/png' && mime !== 'image/jpeg')) return 'Le logo doit être une image PNG ou JPEG.';
-  if (bytes.length > LOGO_MAX) return 'Le logo est trop lourd : 512 Ko au plus.';
+  if (bytes === null || (mime !== 'image/png' && mime !== 'image/jpeg')) return `${quoi} doit être une image PNG ou JPEG.`;
+  if (quoi === 'Le logo' && bytes.length > LOGO_MAX) return 'Le logo est trop lourd : 512 Ko au plus.';
+  if (quoi === 'L’icône' && bytes.length > ICONE_MAX) return 'L’icône est trop lourde : 128 Ko au plus.';
   return { bytes, mime };
 }
 

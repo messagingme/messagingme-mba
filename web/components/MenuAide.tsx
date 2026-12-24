@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useLocale, useT } from '@/lib/i18n';
-import { useChezNous } from '@/lib/marque-contexte';
+import { useChezNous, useMarque } from '@/lib/marque-contexte';
 import { pageCommentFaire } from '@/lib/comment-faire';
 import { useFermerDehors } from '@/lib/use-fermer-dehors';
 import { Icone } from '@/components/Icone';
@@ -21,13 +21,14 @@ const LIGNE = 'flex w-full items-center gap-2.5 rounded-controle px-2.5 py-2 tex
 export function MenuAide({ ecran, csm, onCsm, onQuestion }: { ecran: string; csm: boolean | null; onCsm: () => void; onQuestion: (() => void) | null }) {
   const { locale } = useLocale();
   const t = useT();
-  // Notre centre d'aide porte notre nom : il ne se montre pas chez une agence (son aide à elle : lot 4).
+  // Notre centre d'aide porte notre nom : chez une agence, c'est sa page à elle qui s'ouvre, si elle en a une.
   const chezNous = useChezNous();
+  const lienAgence = useMarque().marque?.lienAide ?? null;
   const [ouvert, setOuvert] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useFermerDehors(ref, ouvert, () => setOuvert(false));
-  const guide = pageCommentFaire(ecran, locale) ?? t('https://app.messagingme.fr/aide/', 'https://app.messagingme.fr/en/help/');
-  if (!chezNous && csm === null && !onQuestion) return null; // le menu n'aurait plus aucune ligne
+  const guide = chezNous ? pageCommentFaire(ecran, locale) ?? t('https://app.messagingme.fr/aide/', 'https://app.messagingme.fr/en/help/') : lienAgence;
+  if (guide === null && csm === null && !onQuestion) return null; // le menu n'aurait plus aucune ligne
   return (
     <div className="relative shrink-0" ref={ref}>
       <button type="button" onClick={() => setOuvert((o) => !o)} data-testid="menu-aide" data-visite={onQuestion ? 'aide' : undefined}
@@ -41,7 +42,7 @@ export function MenuAide({ ecran, csm, onCsm, onQuestion }: { ecran: string; csm
       {ouvert && (
         // Au téléphone, décalé vers la droite, au-delà de la planète : aligné sur le bouton, il sortait par la gauche à 360 px.
         <div role="menu" className="absolute -right-16 top-full z-40 mt-2 w-64 rounded-carte border border-ink-200 bg-white p-1 shadow-mm-md sm:right-0">
-          {chezNous && <a role="menuitem" href={guide} target="_blank" rel="noopener" onClick={() => setOuvert(false)} data-testid="aide-guide"
+          {guide !== null && <a role="menuitem" href={guide} target="_blank" rel="noopener" onClick={() => setOuvert(false)} data-testid="aide-guide"
             aria-label={t('Guide et mode d’emploi (nouvel onglet)', 'Guide and how-tos (opens in a new tab)')} className={LIGNE}>
             <Icone nom="connaissance" taille="nav" className="text-ink-500" />
             {t('Guide et mode d’emploi', 'Guide and how-tos')}

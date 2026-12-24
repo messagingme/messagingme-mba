@@ -1,7 +1,6 @@
 import type { Pool } from 'pg';
 import { adressesPubliques, type AdressesPubliques } from '../lib/adresses-publiques';
-import type { MimeLogo } from './marque';
-import { marquePublique } from './marque.pg';
+import { PUBLIQUES_SQL, marquePublique, type LignePublique } from './marque.pg';
 import type { Signature } from './signature';
 
 /** L'adresse d'un espace, sans barre finale. */
@@ -14,8 +13,9 @@ const MARCHANDS_SQL = `select t.id, m.sous_domaine from tenants t
   left join agences_marques m on m.agence_id = t.agence_id and m.etat = 'validee'
  where t.agence_id is not null`;
 
-const MARQUE_COLS = 'm.nom, m.couleur, m.email_support, m.logo_code, m.logo_mime';
-interface LigneMarque { nom: string | null; couleur: string | null; email_support: string | null; logo_code: string | null; logo_mime: MimeLogo | null }
+const MARQUE_COLS = `${PUBLIQUES_SQL}, m.invitation`;
+/** Une jointure à gauche : tout est `null` quand l'agence n'a aucune marque servie. */
+type LigneMarque = (LignePublique & { invitation: string | null }) | { nom: null };
 
 /** Une agence porte-t-elle ce sous-domaine ? `connexion` est réservé : aucune ne le porte jamais. */
 const PORTEE_SQL = "select 1 from agences_marques p where p.etat = 'validee' and p.sous_domaine = $1";
@@ -145,10 +145,10 @@ export class AdressesDesEspaces {
   }
 
   private signatureDe(l: LigneMarque | null, nomSansMarque: string): Signature {
-    const m = l === null || l.nom === null ? null : marquePublique({ ...l, nom: l.nom, couleur: l.couleur!, email_support: l.email_support! });
+    const m = l === null || l.nom === null ? null : { ...marquePublique(l), invitation: l.invitation };
     return {
       nom: m?.nom ?? nomSansMarque, couleur: m?.couleur ?? null, support: m?.emailSupport ?? null,
-      logo: m?.logo ? `${this.neutre}${m.logo}` : null, domaine: this.config.DOMAINE_AGENCES,
+      logo: m?.logo ? `${this.neutre}${m.logo}` : null, invitation: m?.invitation ?? null, domaine: this.config.DOMAINE_AGENCES,
     };
   }
 

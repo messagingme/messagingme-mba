@@ -1,3 +1,4 @@
+import { inviterMembre } from '../src/http/users';
 import { describe, it, expect } from 'vitest';
 import Fastify, { type FastifyRequest } from 'fastify';
 import type { VersionMarque } from '../src/agences/marque.pg';
@@ -53,9 +54,9 @@ function monter(o: { suspendue?: boolean; plafondFree?: number; ouverture?: bool
     },
     marques: {
       deAgences: async (ids) => new Map(ids.map((id) => [id, { proposee, validee }])),
-      proposer: async (id, m, logo) => {
-        marques.push([id, m, logo]);
-        proposee = { ...m, logo: logo === undefined ? proposee?.logo ?? null : logo && 'png', version: `v${marques.length}`, le: '', par: null };
+      proposer: async (id, m, logo, icone) => {
+        marques.push([id, m, logo, ...(icone === undefined ? [] : [icone])]);
+        proposee = { ...m, logo: logo === undefined ? proposee?.logo ?? null : logo && 'png', icone: icone === undefined ? proposee?.icone ?? null : icone && 'png', version: `v${marques.length}`, le: '', par: null };
         return proposee.version;
       },
       valider: async (t, version, par) => {
@@ -99,7 +100,7 @@ async function app(deps: ClientsAgenceRouteDeps, espace: string) {
   return { f, routes };
 }
 /** Un corps juste pour chaque écriture : un refus vient de l'isolation, jamais de la forme. */
-const MARQUE = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@agence.test', sousDomaine: 'paul' };
+const MARQUE = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@agence.test', sousDomaine: 'paul', accueil: null, invitation: null, menuFonce: false, lienAide: null };
 const CORPS: Record<string, unknown> = {
   'PUT /tenants/:tenantId/clients/marque': MARQUE,
   'POST /tenants/:tenantId/clients': { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } },
@@ -253,6 +254,18 @@ describe('les clients d’une agence', () => {
     await a.f.close();
   });
 
+  it('l’icône et les textes partent avec la marque, et l’équipe est prévenue d’un mot changé', async () => {
+    const m = monter();
+    const a = await app(m.deps, AGENCE);
+    const png = `data:image/png;base64,${Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]).toString('base64')}`;
+    const plus = { accueil: 'Bienvenue', invitation: 'À demain !', menuFonce: true, lienAide: 'https://paul.test/aide' };
+    expect((await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, ...plus, icone: png })).statusCode).toBe(200);
+    expect(m.marques).toEqual([[`g-${AGENCE}`, { ...MARQUE, ...plus }, undefined, { bytes: expect.any(Buffer), mime: 'image/png' }]]);
+    expect((await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, ...plus, invitation: 'À jeudi !' })).statusCode).toBe(200);
+    expect(m.prevenus).toHaveLength(2);
+    await a.f.close();
+  });
+
   it('🔴 une adresse qui ne s’ouvre pas, prise ou changée ailleurs : 409, rien au journal, et jamais en ligne avant l’adresse', async () => {
     const fermee = monter({ ouverture: false });
     const a = await app(fermee.deps, AGENCE);
@@ -273,12 +286,14 @@ describe('les clients d’une agence', () => {
     const m = monter();
     const a = await app(m.deps, AGENCE);
     const svg = `data:image/svg+xml;base64,${Buffer.from('<svg onload="x()"/>').toString('base64')}`;
+    const iconeLourde = `data:image/png;base64,${Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(128 * 1024)]).toString('base64')}`;
     const svgDeguise = `data:image/png;base64,${Buffer.from('<svg onload="x()"/>').toString('base64')}`;
     for (const [champ, phrase] of [
       [{ nom: ' ' }, /nom/], [{ nom: '<b>Paul</b>' }, /interdit/], [{ couleur: 'rouge' }, /couleur/], [{ couleur: '#ffd000' }, /trop claire/],
       [{ emailSupport: 'paul' }, /e-mail/], [{ sousDomaine: 'api' }, /réservée/], [{ sousDomaine: 'WWW' }, /réservée/], [{ sousDomaine: '-paul' }, /tiret/],
       [{ sousDomaine: 'paul.autre' }, /lettres/], [{ sousDomaine: 'xn--paul' }, /réservée/], [{ sousDomaine: 'whatsapp-aide' }, /réservée/],
       [{ sousDomaine: 'meta' }, /réservée/], [{ nom: 'Support Whats App' }, /autre marque/], [{ nom: 'Messaging Me' }, /autre marque/], [{ logo: svg }, /PNG ou JPEG/], [{ logo: svgDeguise }, /PNG ou JPEG/],
+      [{ icone: svgDeguise }, /icône doit être/], [{ icone: iconeLourde }, /icône est trop lourde/], [{ invitation: 'https://x.test' }, /lien/], [{ lienAide: 'http://x.test' }, /https/],
     ] as const) {
       const res = await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, ...champ });
       expect(res.statusCode, JSON.stringify(champ)).toBe(400);
@@ -295,6 +310,20 @@ describe('les clients d’une agence', () => {
     expect(m.invites).toEqual([{ tenant: MARCHAND, email: 'chef@exemple.test', role: 'admin' }]);
     expect(m.audit.map((e) => e.tenantId).sort()).toEqual([AGENCE, MARCHAND].sort());
     expect((await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'deja@exemple.test' })).statusCode).toBe(409);
+    await a.f.close();
+  });
+
+  it('le mot de l’agence part quand ELLE invite, jamais quand un membre du client en invite un autre', async () => {
+    const m = monter();
+    const envois: string[] = [];
+    const invitation = {
+      ...m.deps.invitation, sendEmail: async (e: { text: string }) => { envois.push(e.text); },
+      signatureDe: async () => ({ nom: 'Agence Paul', couleur: null, logo: null, support: null, domaine: 'agences.exemple', invitation: 'Je vous appelle demain.' }),
+    };
+    const a = await app({ ...m.deps, invitation }, AGENCE);
+    expect((await appeler(a, INVITER, AGENCE, MARCHAND)).statusCode).toBe(201);
+    expect((await inviterMembre({ ...invitation, audit: undefined }, MARCHAND, { email: 'collegue@exemple.test', role: 'agent', nom: '' }, {})).ok).toBe(true);
+    expect(envois.map((t) => t.includes('Je vous appelle demain.'))).toEqual([true, false]);
     await a.f.close();
   });
 });

@@ -12,6 +12,8 @@ export interface Signature {
   logo: string | null;
   /** Où répond une personne, et où va une demande de support. */
   support: string | null;
+  /** Le mot de l'agence dans l'e-mail d'invitation, sans mise en forme. */
+  invitation?: string | null;
   /** Le domaine neutre : jamais une adresse à nous dans l'en-tête. */
   domaine: string;
 }

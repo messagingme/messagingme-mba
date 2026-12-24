@@ -114,12 +114,14 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   poser('PUT', '/marque', async ({ tenant, agence }, req, reply) => {
     const lu = saisieMarque.safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: lu.error.issues[0]!.message });
-    const { logo: saisi, ...marque } = lu.data;
-    const logo = typeof saisi === 'string' ? lireLogo(saisi) : saisi;
+    const { logo: logoSaisi, icone: iconeSaisie, ...marque } = lu.data;
+    const logo = typeof logoSaisi === 'string' ? lireLogo(logoSaisi) : logoSaisi;
     if (typeof logo === 'string') return reply.code(400).send({ error: logo });
+    const icone = typeof iconeSaisie === 'string' ? lireLogo(iconeSaisie, 'L’icône') : iconeSaisie;
+    if (typeof icone === 'string') return reply.code(400).send({ error: icone });
     const lire = async () => (await deps.marques.deAgences([agence.id])).get(agence.id)!;
     const avant = await lire();
-    const version = await deps.marques.proposer(agence.id, marque, logo);
+    const version = await deps.marques.proposer(agence.id, marque, logo, icone);
     const adresse = deps.domaineAgences === '' ? marque.sousDomaine : `${marque.sousDomaine}.${deps.domaineAgences}`;
     if (deps.domaineAgences !== '' && avant.validee?.sousDomaine !== marque.sousDomaine && !(await deps.ouvrirAdresse(adresse))) {
       deps.prevenir(`L’adresse ${adresse} de l’agence « ${agence.nom} » ne s’ouvre pas chez Vercel (la raison est au journal) : sa marque attend.`);
@@ -132,7 +134,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     await journal(tenant, req, 'agence.marque_publiee', { kind: 'tenant', id: tenant }, { sousDomaine: marque.sousDomaine, couleur: marque.couleur });
     // La même marque réenregistrée ne prévient pas ; un nom, une adresse ou un logo neufs, si : l'équipe les regarde après coup.
     const apres = await lire();
-    if ((['nom', 'sousDomaine', 'logo'] as const).some((c) => avant.validee?.[c] !== apres.validee?.[c])) {
+    if ((['nom', 'sousDomaine', 'logo', 'icone', 'accueil', 'invitation', 'lienAide'] as const).some((c) => avant.validee?.[c] !== apres.validee?.[c])) {
       deps.prevenir(`L’agence « ${agence.nom} » a mis sa marque en ligne : ${marque.nom}, ${adresse}. À regarder dans /ops, onglet Agences.`);
     }
     return reply.code(200).send(apres);
@@ -180,7 +182,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     // Le marchand administre son espace. Une limite de sa formule lève, et la route la rend comme Compte & équipe.
     const lu = lireInvitation({ email: corps.data.email, role: 'admin', ...(corps.data.nom === undefined ? {} : { name: corps.data.nom }) });
     if (!lu.ok) return refuser(reply, lu);
-    const r = await inviterMembre({ ...deps.invitation, audit: deps.audit }, c.clientId, lu.valeur, req);
+    const r = await inviterMembre({ ...deps.invitation, audit: deps.audit, motDeLAgence: true }, c.clientId, lu.valeur, req);
     if (!r.ok) return refuser(reply, r);
     // Le journal du marchand porte déjà l'invitation (`inviterMembre`) ; celui de l'agence, ici.
     await journal(c.tenant, req, 'agence.client_invite', { kind: 'tenant', id: c.clientId }, { emailSent: r.valeur.emailSent });

@@ -1,7 +1,7 @@
 import { test, expect } from './aide/test';
 
 /** LA MARQUE D'UNE AGENCE (0377) : elle la publie seule dans « Clients », l'exploitation la regarde et peut la retirer dans `/ops`. Les règles sont au serveur. */
-const V1 = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', logo: null, version: 'v1', le: '2026-12-23T10:00:00Z', par: null };
+const V1 = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', logo: null, icone: null, accueil: null, invitation: null, menuFonce: false, lienAide: null, version: 'v1', le: '2026-12-23T10:00:00Z', par: null };
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 test('🔴 l’agence publie sa marque : son logo part en PNG, un refus du serveur garde la saisie, et elle est en ligne tout de suite', async ({ page }) => {
@@ -33,11 +33,18 @@ test('🔴 l’agence publie sa marque : son logo part en PNG, un refus du serve
   await page.getByTestId('marque-envoyer').click();
   await expect(page.getByTestId('marque-refus')).toContainText('réservée');
   await page.getByLabel('Adresse de la console de vos clients').fill('paul');
+  await page.getByTestId('marque-icone').setInputFiles({ name: 'icone.png', mimeType: 'image/png', buffer: PIXEL });
+  await page.getByTestId('marque-menu').check();
+  await page.getByLabel('Phrase d’accueil de la page de connexion').fill('Bienvenue chez Paul');
+  await expect(page.getByTestId('marque-apercu')).toContainText('Bienvenue chez Paul');
+  await page.getByLabel('Votre mot dans l’e-mail d’invitation').fill('À demain !');
+  await page.getByLabel('Votre page d’aide, ou votre lien WhatsApp').fill('https://paul.test/aide');
   await page.getByTestId('marque-envoyer').click();
   await expect(page.getByTestId('marque-etat')).toContainText('en ligne');
   await expect(page.getByTestId('marque-etat').getByRole('link')).toHaveAttribute('href', 'https://paul.agences.exemple');
   expect(envois.map((e) => e.sousDomaine)).toEqual(['api', 'paul']);
-  expect(envois[1]).toMatchObject({ nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: expect.stringMatching(/^data:image\/png;base64,/) });
+  expect(envois[1]).toMatchObject({ nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: expect.stringMatching(/^data:image\/png;base64,/),
+    icone: expect.stringMatching(/^data:image\/png;base64,/), accueil: 'Bienvenue chez Paul', invitation: 'À demain !', menuFonce: true, lienAide: 'https://paul.test/aide' });
 });
 
 test('🔴 /ops voit la marque en ligne et la retire, avec une note ; rien ne s’y valide', async ({ page }) => {

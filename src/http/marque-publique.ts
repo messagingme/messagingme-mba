@@ -18,9 +18,9 @@ export function registerMarquePublique(app: FastifyInstance, deps: MarquePubliqu
     const { hote } = req.query as { hote?: unknown };
     const sousDomaine = typeof hote === 'string' ? sousDomaineDe(hote, deps.domaineAgences) : null;
     const m = sousDomaine === null ? null : await deps.marques.duSousDomaine(sousDomaine);
-    return reply.header('cache-control', 'public, max-age=60').code(200).send({
-      marque: m && { nom: m.nom, couleur: m.couleur, emailSupport: m.emailSupport, logo: m.logo && `/marque/logo/${m.logo}` },
-    });
+    // Ni l'agence ni son sous-domaine : la page n'en a pas besoin.
+    const publique = m && (({ agenceId: _a, sousDomaine: _s, ...reste }) => reste)(m);
+    return reply.header('cache-control', 'public, max-age=60').code(200).send({ marque: publique });
   });
 
   app.get('/marque/logo/:fichier', async (req, reply) => {

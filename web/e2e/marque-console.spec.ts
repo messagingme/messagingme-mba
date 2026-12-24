@@ -81,6 +81,20 @@ for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templat
   });
 }
 
+test('🔴 ce que l’agence a réglé en plus : la phrase de la connexion, le menu à sa couleur, et « Aide » vers sa page', async ({ page }) => {
+  const plus = { ...MARQUE, accueil: 'Bienvenue chez Paul', menuFonce: true, lienAide: 'https://paul.test/aide' };
+  await api(page, API, { marque: plus, agence: { role: 'marchand', nom: 'Agence Paul', marque: plus } });
+  await page.goto(`${PAUL}/login`);
+  await expect(page.getByTestId('accueil-agence')).toHaveText('Bienvenue chez Paul');
+  await session(page);
+  await page.goto(`${PAUL}/contacts`);
+  // La 900 de sa couleur, sous une ligne claire.
+  await expect(page.locator('aside.menu-marque')).toHaveCSS('background-color', 'rgb(44, 9, 29)');
+  await expect(page.locator('aside.menu-marque a').first()).toHaveCSS('color', /rgb\((2[0-9]{2}), (2[0-9]{2}|19\d), (2[0-9]{2})\)/);
+  await page.getByTestId('menu-aide').click();
+  await expect(page.getByTestId('aide-guide')).toHaveAttribute('href', 'https://paul.test/aide');
+});
+
 test('🔴 nos propres pages ne s’ouvrent pas sous l’adresse d’une agence', async ({ request }) => {
   for (const chemin of ['/ops', '/signup', '/demarrer', '/developers/api/quickstart', '/developers/mcp', '/tuto-hubspot', '/llms.txt']) {
     const r = await request.get(`http://127.0.0.1:3000${chemin}`, { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 });

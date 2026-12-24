@@ -220,10 +220,14 @@ function MarqueEnLigne({ proposee, validee, domaine, testid, onRetirer }: {
   const vue = (titre: string, m: VersionMarque) => (
     <div className="w-64 rounded-controle border border-ink-200 p-3">
       <p className="mb-3 text-xs font-medium text-ink-500">{titre}</p>
-      <div className="text-center"><ApercuMarque nom={m.nom} logo={m.logo} couleur={m.couleur} bouton={t('Se connecter', 'Log in')} /></div>
+      <div className="text-center"><ApercuMarque nom={m.nom} logo={m.logo} couleur={m.couleur} accueil={m.accueil} bouton={t('Se connecter', 'Log in')} /></div>
       <p className="mt-3 break-words text-sm text-ink-900">{m.nom}</p>
       <p className="break-words text-xs text-ink-500">{m.sousDomaine}{domaine ? `.${domaine}` : ''}</p>
       <p className="break-words text-xs text-ink-500">{m.emailSupport}</p>
+      {/* eslint-disable-next-line @next/next/no-img-element -- une data URL */}
+      {m.icone && <img src={m.icone} alt={t('Icône', 'Icon')} className="mt-2 h-6 w-6 object-contain" />}
+      {m.invitation && <p className="mt-2 whitespace-pre-line break-words text-xs text-ink-700">{m.invitation}</p>}
+      {m.lienAide && <p className="mt-1 break-all text-xs text-ink-500">{m.lienAide}</p>}
     </div>
   );
   return (

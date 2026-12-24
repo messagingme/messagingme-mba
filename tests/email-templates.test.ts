@@ -64,6 +64,14 @@ describe('emailInvitation', () => {
   const rendre = (i: Invitation): string => emailInvitation('fr', i).html;
   const acceptUrl = 'https://mba.messagingme.app/invite/INVITE_RAW';
 
+  it('🔴 le mot de l’agence entre dans l’e-mail, échappé, et dans sa version texte', () => {
+    const signature = { nom: 'Agence Paul', couleur: null, logo: null, support: null, domaine: 'agences.test', invitation: 'Bonjour,\nà <demain> & merci' };
+    const mail = emailInvitation('fr', { inviterName: 'Paul', inviterEmail: 'paul@exemple.fr', workspaceName: 'Boutique', acceptUrl, role: 'admin' }, signature);
+    expect(mail.html).toContain('Bonjour,<br>à &lt;demain&gt; &amp; merci');
+    expect(mail.text).toContain('Bonjour,\nà <demain> & merci');
+    expect(rendre({ inviterName: 'Julien', inviterEmail: 'julien@exemple.fr', workspaceName: 'Acme', acceptUrl, role: 'agent' })).not.toContain('Bonjour');
+  });
+
   it('personnalise avec le nom ET l\'adresse de l\'invitant, l\'espace et le lien de l\'invitation, au vouvoiement', () => {
     const html = rendre({ inviterName: 'Julien', inviterEmail: 'julien@exemple.fr', workspaceName: 'Acme Corp', acceptUrl, role: 'agent' });
     // Lot identité C : un nom se choisit librement, l'adresse montrée à côté fait voir une usurpation.

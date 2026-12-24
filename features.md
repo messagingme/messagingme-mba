@@ -3184,6 +3184,9 @@ Une agence donne à chacun de ses clients un espace WhatsApp à son nom. Elle s'
   30 € en Pro. Un client n'est facturé qu'une fois son numéro connecté, au prorata sur la facture suivante.
 - **Les quatre étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, connecter son numéro, ajouter du
   Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
+- **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase
+  de la page de connexion, son mot dans l'e-mail d'invitation, sa page d'aide derrière le bouton « Aide », son e-mail de support et
+  l'adresse web de ses clients. En ligne dès l'enregistrement.
 - **Un impayé** : un e-mail dit la date, quatorze jours plus tard, où les clients passeront en Free. Leurs contacts et leurs
   réglages sont gardés, et le paiement remet tout en place.
 - L'offre ne se propose que lorsqu'elle est en vente ; d'ici là, la page l'annonce.

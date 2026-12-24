@@ -4,7 +4,11 @@
  * Trois cas. Chez nous (`null`), rien ne change. Sous l'adresse d'une agence, ou dans l'espace d'un de ses marchands, sa
  * marque. Et tant qu'on ne sait pas, ou si elle n'en a pas de validée, une console NEUTRE : jamais la nôtre à sa place.
  */
-export interface Marque { nom: string; couleur: string; emailSupport: string; logo: string | null }
+export interface Marque {
+  nom: string; couleur: string; emailSupport: string; logo: string | null; icone: string | null;
+  /** La phrase de la page de connexion ; le menu à la couleur de l'agence ; sa page d'aide. */
+  accueil: string | null; menuFonce: boolean; lienAide: string | null;
+}
 
 /** Figé au build, comme toute variable `NEXT_PUBLIC_*`. Vide : aucune agence n'a d'adresse, rien ne change. */
 export const DOMAINE_AGENCES = process.env.NEXT_PUBLIC_DOMAINE_AGENCES ?? '';
@@ -19,9 +23,12 @@ export function estAdresseDAgence(hote: string, domaine: string = DOMAINE_AGENCE
 export function lireMarque(v: unknown, base: string): Marque | null {
   const m = v as Partial<Record<keyof Marque, unknown>> | null | undefined;
   if (typeof m?.nom !== 'string' || m.nom === '' || typeof m.couleur !== 'string' || !/^#[0-9a-f]{6}$/i.test(m.couleur)) return null;
+  const image = (x: unknown): string | null => (typeof x === 'string' && x.startsWith('/marque/logo/') ? `${base}${x}` : null);
   return {
     nom: m.nom, couleur: m.couleur, emailSupport: typeof m.emailSupport === 'string' ? m.emailSupport : '',
-    logo: typeof m.logo === 'string' && m.logo.startsWith('/marque/logo/') ? `${base}${m.logo}` : null,
+    logo: image(m.logo), icone: image(m.icone),
+    accueil: typeof m.accueil === 'string' && m.accueil !== '' ? m.accueil : null, menuFonce: m.menuFonce === true,
+    lienAide: typeof m.lienAide === 'string' && m.lienAide.startsWith('https://') ? m.lienAide : null,
   };
 }
 
