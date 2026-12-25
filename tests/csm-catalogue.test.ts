@@ -394,14 +394,17 @@ describe('la table des outils du client', () => {
   it('🔴 la relance d’un devis avec son PDF nomme des paramètres que ses outils prennent, et un champ que le niveau déclare', () => {
     const besoin = CATALOGUE.find((b) => b.id === 'relance_devis_panier') as BesoinEcrit;
     const parametres = (nom: string): string[] => Object.keys(OUTILS.find((o) => o.nom === nom)!.entree.properties);
-    const [simple, programmee, branchee] = besoin.niveaux.map((n) => (n.construction ?? []).join(' '));
+    const [simple, programmee] = besoin.niveaux.map((n) => (n.construction ?? []).join(' '));
     expect(parametres('create_template')).toEqual(expect.arrayContaining(['per_recipient_document', 'document_from_field']));
     expect(parametres('send_template_to_contact')).toEqual(expect.arrayContaining(['document_url', 'document_filename']));
     for (const nom of ['per_recipient_document', 'document_url', 'document_filename']) expect(simple).toContain(nom);
-    for (const [i, texte] of [[1, programmee], [2, branchee]] as const) {
-      expect(texte).toContain('document_from_field à « pdf_du_devis »');
-      expect(besoin.niveaux[i]!.champs.map((c) => c.nom)).toContain('pdf_du_devis');
-    }
+    expect(programmee).toContain('document_from_field à « pdf_du_devis »');
+    expect(besoin.niveaux[1]!.champs.map((c) => c.nom)).toContain('pdf_du_devis');
+    // 🔴 Jamais par le webhook (rouge de la relecture) : il n'efface pas un champ, un devis sans PDF enverrait celui d'avant. Et la
+    // personne, elle, sait qu'une date notée seule fait repartir l'ancien.
+    expect(besoin.niveaux[2]!.outils).toContain('create_incoming_webhook');
+    expect(JSON.stringify(besoin.niveaux[2])).not.toContain('pdf_du_devis');
+    expect(besoin.niveaux[1]!.limites.join(' ')).toMatch(/nouvelle date notée sans changer le PDF ferait repartir celui du devis précédent/);
   });
 
   it('🔴 un besoin qui dépend d’un outil du client trouve sa famille dans la table', () => {

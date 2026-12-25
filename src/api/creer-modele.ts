@@ -70,7 +70,7 @@ export type IssueMarque = 'posee' | 'retiree' | 'inchangee' | 'champ_de_fiche';
  * Pose ou retire la marque « un document par destinataire » d'un modèle (la position 0 de ses indices,
  * `SOURCE_DOCUMENT_API`), sans toucher aux sources de ses variables ni rien envoyer à Meta. Le store REMPLACE toutes les
  * sources d'un modèle : elles sont relues, puis réécrites avec ou sans la position 0.
- * 🔴 `champ_de_fiche` : la position 0 porte le champ de fiche choisi dans la console (le document vient d'un scénario).
+ * 🔴 `champ_de_fiche` : la position 0 porte un champ de la fiche (choisi dans la console, ou `document_from_field`).
  * Elle n'est ni écrasée ni retirée d'ici : ce modèle est déjà « un document par destinataire », réglé ailleurs.
  */
 export async function marquerDocumentParDestinataire(
@@ -230,7 +230,7 @@ export async function marquerModele(
   }
   const issue = await marquerDocumentParDestinataire(deps.modeles.indices, tenantId, name, e.language, e.perRecipientDocument);
   if (issue === 'champ_de_fiche') {
-    return { refus: { statut: 422, code: 'template_rejected', message: 'ce modèle prend déjà son document sur un champ de la fiche du contact, choisi dans la console : il ne part que d’un scénario, et ce réglage se change dans la console' } };
+    return { refus: { statut: 422, code: 'template_rejected', message: 'ce modèle prend déjà son document sur un champ de la fiche du contact : ce réglage se change dans la console (Modèles)' } };
   }
   return { name, language: e.language, perRecipientDocument: e.perRecipientDocument };
 }

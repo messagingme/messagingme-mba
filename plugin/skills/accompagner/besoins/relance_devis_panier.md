@@ -31,7 +31,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 - Ce que la personne fait :
   - Au moment de relancer, envoyer le modèle depuis la conversation du client dans l’Inbox de la console (ou depuis sa fiche, « Ouvrir la conversation »).
   - Ou demander au CSM de préparer l’envoi, puis cliquer son bouton : ce clic déclare que le client a accepté vos messages.
-  - Pour joindre le PDF du devis : l’ajouter à la médiathèque, puis dire au CSM à quel client l’envoyer.
+  - Pour joindre le PDF du devis : l’ajouter à la médiathèque (à partir de l’offre Solo), ou en donner une adresse publique, puis dire au CSM à quel client l’envoyer.
 - Ce qui part au oui : `modele`.
 - Le test : Le modèle approuvé par Meta ; un premier envoi au téléphone de la personne, proposé sans être exigé ; après les premières vraies relances, le journal des envois relu. Ses outils : `get_template_status`, `list_delivery_errors`.
 - Ses limites :
@@ -53,7 +53,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 - Ce que vous faites, dans l’ordre : `list_fields`, `create_field`, `create_contact`, `list_templates`, `create_template`, `get_template_status`, `list_tags`, `create_scenario`, `simulate_scenario`, `propose_go_live`, `list_automations`, `create_automation`, `update_automation`.
 - Ce que la personne fait :
   - Après chaque devis envoyé, remplir « Devis envoyé le » sur la fiche du client, son nom compris, dans la console, ou le dire au CSM.
-  - Pour joindre le PDF : l’ajouter à la médiathèque et dire au CSM à quel client il est, à chaque devis.
+  - Pour joindre le PDF : à chaque devis, l’ajouter à la médiathèque et dire au CSM à quel client il est, au lieu de noter la date seule.
   - Si le devis est signé avant la relance, vider ce champ : rien ne part.
   - Si Meta classe le modèle en Marketing : cocher, dans la console, la case d’accord marketing de l’automation, seulement si ses clients ont accepté ses messages (le CSM ne la coche jamais).
 - Ce qui part au oui : `publier`, `configuration_automation`.
@@ -66,7 +66,8 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
   - Une date déjà dépassée du délai ne relance rien : les devis anciens ne sont pas rattrapés.
   - Un client sans nom sur sa fiche ne la reçoit pas : la variable du nom resterait vide.
   - Meta décide de la catégorie du modèle : classé Marketing, il ne part qu’aux clients qui ont donné leur accord.
-  - Avec le PDF : 5 Mo au plus ; un client dont la fiche n’en a pas ne reçoit rien, et le Journal des erreurs le dit.
+  - Avec le PDF : une nouvelle date notée sans changer le PDF ferait repartir celui du devis précédent. Changez les deux, ou videz « PDF du devis » ; un client dont la fiche n’a pas de PDF ne reçoit rien, et le Journal des erreurs le signale.
+  - Le PDF, 5 Mo au plus, reste dans la médiathèque, que votre équipe voit : gardez-le jusqu’à la relance, puis supprimez-le.
 - Pour le retoucher seul : la fiche d’aide « Lancer un scénario tout seul, sans campagne », dans l’aide de la console.
 - Ce qu’il pose :
   - l’étiquette `devis_accepte`, lue par le bilan de la relance (`list_tags` compte les clients qui ont validé en un clic), et l’équipe, sur la conversation.
@@ -76,7 +77,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
   - La condition « a écrit depuis le devis » compte 3 jours, le délai de l’automation qui lance la relance (« 3 jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.
   - Dites l’heure de la relance : elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end (un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.
   - Avec le PDF du devis : créez le champ pdf_du_devis, de type lien, puis le modèle avec un en-tête DOCUMENT, header_url étant l’adresse d’un devis témoin sans nom de client (celle que donne un dépôt dans la médiathèque suffit), que personne ne reçoit, et document_from_field à « pdf_du_devis » ; la recette ne change que par le nom du modèle. La simulation ne montre pas le PDF : l’essai sur le téléphone de la personne, si.
-  - À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois (create_contact, qui met à jour la fiche déjà là) : une date seule ferait repartir le PDF du devis précédent.
+  - À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois (create_contact, qui met à jour la fiche déjà là). Un devis sans PDF : videz pdf_du_devis, sinon celui du devis précédent repartirait.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json
@@ -169,22 +170,18 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
   - La date doit arriver avec son heure : une date seule, ou écrite 03/12/2026, est refusée, et ce devis n’est pas relancé ; l’essai le montre.
   - Le webhook ne sait pas effacer une date : un devis signé n’arrête la relance que si vous videz la date sur la fiche, ou si le client vous a écrit.
   - Le lien du devis part dans le message : quiconque le reçoit voit le devis.
-  - Le PDF ne se joint que si le logiciel donne l’adresse du fichier lui-même, lisible sans se connecter et encore bonne au jour de la relance ; un lien qui expire, ou une page web, ne se joint pas : la relance porte alors le lien.
-  - Avec le PDF : 5 Mo au plus ; un client dont la fiche n’en a pas ne reçoit rien, et le Journal des erreurs le dit.
+  - Le PDF du devis ne se joint pas ici, le message en porte le lien : un devis arrivé sans son PDF ferait repartir celui du précédent. Pour le joindre, le niveau 2.
   - Pour le reste, celles du niveau 2 : une relance par devis, l’heure de l’échéance, et la catégorie que Meta donne au modèle.
 - Pour le retoucher seul : la fiche d’aide « Recevoir des données par webhook » (https://app.messagingme.fr/aide/recevoir-des-donnees-par-webhook/).
 - Ce qu’il pose :
   - l’étiquette `devis_accepte`, lue par le bilan de la relance (`list_tags` compte les clients qui ont validé en un clic), et l’équipe, sur la conversation.
   - le champ `devis_envoye_le`, lu par l’automation « après une date » qui lance la relance (un champ « date et heure », seul type qu’elle lit).
   - le champ `numero_du_devis`, lu par la variable {{2}} du modèle de relance.
-  - le champ `pdf_du_devis`, lu par l’en-tête du modèle de relance (un champ « lien », l’adresse du PDF), seulement si le devis part en pièce jointe.
   - le champ `lien_du_devis`, lu par la variable {{3}} du modèle de relance (un champ « lien », https seulement).
 - Pour le construire juste :
   - La condition « a écrit depuis le devis » compte 3 jours, le délai de l’automation qui lance la relance (« 3 jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.
   - Dites l’heure de la relance : elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end (un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.
   - Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel (ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (un Make réglé pour n’envoyer que les devis de trois jours doublerait le délai).
-  - Avec le PDF du devis : créez le champ pdf_du_devis, de type lien, puis le modèle avec un en-tête DOCUMENT, header_url étant l’adresse d’un devis témoin sans nom de client (celle que donne un dépôt dans la médiathèque suffit), que personne ne reçoit, et document_from_field à « pdf_du_devis » ; la recette ne change que par le nom du modèle. La simulation ne montre pas le PDF : l’essai sur le téléphone de la personne, si.
-  - Le webhook écrit pdf_du_devis dans le même appel que la date ; vérifiez sur le devis d’essai que l’adresse finit par un PDF, pas par une page.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json
@@ -286,5 +283,5 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 
 Les deux cas types, à jouer par le test du niveau choisi :
 
-1. Le client : Un menuisier-agenceur en offre Pro : il fait ses devis dans son logiciel de facturation et les envoie en PDF par e-mail, avec le mobile de chaque client. « Mes clients ne répondent pas à mes devis, et je n’ai pas le temps de les relancer. » Son contact : Une cliente reçoit la relance trois jours après le devis de sa cuisine, sans avoir écrit entre-temps, et touche « J’ai une question ». On attend : Le niveau 2, la date notée sur la fiche à chaque devis (le niveau 3 si son logiciel sait appeler un webhook), le PDF du devis joint si le client le veut ; le parcours passe la conversation à l’équipe.
+1. Le client : Un menuisier-agenceur en offre Pro : il fait ses devis dans son logiciel de facturation et les envoie en PDF par e-mail, avec le mobile de chaque client. « Mes clients ne répondent pas à mes devis, et je n’ai pas le temps de les relancer. » Son contact : Une cliente reçoit la relance trois jours après le devis de sa cuisine, sans avoir écrit entre-temps, et touche « J’ai une question ». On attend : Le niveau 2, la date notée sur la fiche à chaque devis, avec le PDF du devis si le client le veut (le niveau 3 si son logiciel sait appeler un webhook, avec le lien du devis) ; le parcours passe la conversation à l’équipe.
 2. Le client : Une marque de cosmétiques en offre Pro, qui vend sur sa boutique Shopify et voit beaucoup de paniers sans commande. « Je voudrais relancer les paniers abandonnés de ma boutique. » Son contact : Un client laisse son panier après avoir saisi son téléphone au paiement ; la relance arrive après le délai réglé, il touche le bouton qui rouvre son panier et commande. On attend : Le niveau 4 : le CSM suit la compétence shopify, qui branche la boutique et allume la relance après l’attestation du marchand ; le panier relancé puis payé compte parmi les paniers récupérés.

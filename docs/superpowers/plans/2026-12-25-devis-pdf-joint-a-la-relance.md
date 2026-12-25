@@ -14,8 +14,9 @@ déposé dans la médiathèque n'a pas d'adresse publique : il ne pouvait partir
    du code que HubSpot y pose. Le PDF est recopié pour ce contact au moment de l'envoi, 5 Mo au plus, par la recopie de l'API. Refus nommé
    au Journal des erreurs, jamais le fichier d'exemple à la place.
 3. **`create_template` prend `document_from_field`**, le choix que l'écran Modèles offre déjà : la clé d'un champ de type lien.
-4. **La recette** : la question « avec le PDF du devis ? », et la façon de le joindre aux niveaux 1 (envoi préparé), 2 (le champ
-   `pdf_du_devis` noté avec la date) et 3 (rempli par le webhook).
+4. **La recette** : la question « avec le PDF du devis ? », et la façon de le joindre aux niveaux 1 (envoi préparé) et 2 (le champ
+   `pdf_du_devis` noté avec la date). Pas au niveau 3 : un webhook n'efface jamais un champ, un devis arrivé sans son PDF ferait repartir
+   celui du précédent (rouge de la relecture) ; la relance y garde le lien du devis.
 
 Partent avec lui les deux correctifs du CSM qui attendaient : la question posée en notant la fiche ne se répète plus, et « remplir l'encadré
 d'abord, cliquer son bouton en dernier ».
@@ -35,7 +36,7 @@ et recevoir sur le téléphone de Julien le modèle avec SON devis, pas le PDF d
 - `tests/entete-par-url.test.ts`, `tests/documents-recopie.test.ts` : la médiathèque de l'espace d'abord, un fichier d'un autre espace refusé,
   le nom gardé, la borne de 5 Mo.
 - `tests/workflow-envois-bloc.test.ts` : une adresse sur la fiche est recopiée puis envoyée ; refusée, rien ne part ; un code `doc_…` comme avant.
-- `tests/mcp-modeles-format.test.ts` : `document_from_field` enregistré, et ses refus. `tests/csm-catalogue.test.ts` : la recette.
+- `tests/mcp-serveur.test.ts` : `document_from_field` enregistré, et ses refus. `tests/csm-catalogue.test.ts` : la recette.
 
 ## Déploiement
 

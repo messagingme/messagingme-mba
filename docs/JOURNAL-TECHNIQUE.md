@@ -15,8 +15,10 @@ La recette « Relancer un devis » du CSM envoyait un texte, quand beaucoup de c
   se donne par son adresse.
 - **Le cache des fichiers d'un bloc aurait envoyé l'ancien devis.** Il garde sept jours ce qu'il a lu à une adresse, ce qui convient à une image
   de campagne et trahit un devis refait sous la même adresse. Celui de la fiche se recopie donc à chaque envoi.
-- **La date et le PDF s'écrivent ensemble.** Une date notée sans son PDF ferait partir le devis précédent, encore sur la fiche : la recette le dit
-  au CSM au lieu de l'espérer.
+- 🔴 **Un champ qui porte un document vieillit sans le dire.** Vu par la relecture : au niveau branché, un second devis que le logiciel envoie sans
+  son PDF met la date à jour et laisse l'ancien fichier, puisqu'un webhook n'efface jamais rien ; la relance serait partie avec le mauvais prix. Le
+  PDF ne se joint donc qu'aux niveaux où le CSM l'écrit avec la date, et la personne lit que l'ancien repart si elle note la date seule. Le chemin
+  HubSpot, lui, vide le champ quand le PDF ne vient pas : c'est la règle à reprendre avant de l'ouvrir au webhook.
 - **Partent avec lui deux correctifs du CSM** : la question qu'il pose en notant la fiche d'un besoin n'est plus reposée au tour suivant, et l'encadré
   d'une création dit de remplir d'abord et de cliquer en dernier (essai 435 : le bouton grisé se faisait cliquer avant la clé).
 

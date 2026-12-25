@@ -318,6 +318,11 @@ Ce que les relectures du devis et des fichiers ont laissé :
   le même bloc en cours de parcours l'envoie : lire la fiche sur ce chemin aussi.
 - **`POST /v1/templates` ne prend pas `document_from_field`** (2026-12-25) : l'écran Modèles, Claude et le CSM choisissent le
   champ de la fiche qui porte le PDF, pas l'API publique.
+- **Le PDF de la fiche, ce que la relecture a laissé** (2026-12-25, aucun rouge) : le webhook entrant n'efface pas un champ de
+  document quand sa valeur manque (d'où le PDF absent du niveau « Branchée » de la relance de devis ; HubSpot, lui, le vide) ;
+  un refus d'automation se rejoue chaque minute pendant une heure, et relit donc le PDF à chaque fois ; le PDF se prépare avant
+  le contrôle des variables ; un fichier de la médiathèque cité par une fiche se supprime sans avertissement ; un fichier trop
+  lourd est lu en entier avant d'être refusé ; une valeur de champ tient en 1 000 caractères, moins qu'une longue adresse signée.
 - **Un PDF de bloc non préparé dans une campagne** échoue avec la raison d'un document recopié (« gardé 30 jours »,
   `DocumentDuDestinataireAbsent`) : une raison à lui.
 

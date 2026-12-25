@@ -1068,7 +1068,8 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   **scénario** : une campagne, l'Inbox et la carte HubSpot le refusent (son fichier d'exemple partirait à tous), et
   rien ne part à un contact dont la fiche n'a pas de document. Depuis le 2026-12-25, ce champ accepte aussi **l'adresse
   d'un PDF**, 5 Mo au plus : celle d'un fichier de la médiathèque, ou une adresse publique qui dure ; le PDF est relu à
-  chaque envoi, et un refus (fichier absent, trop lourd, pas un PDF) se dit au Journal des erreurs. Claude et le CSM de la
+  chaque envoi, et un refus (fichier absent, trop lourd, pas un PDF) se dit au Journal des erreurs. L'adresse se change, ou
+  se vide, à chaque nouveau document : sinon l'ancien repart. Claude et le CSM de la
   console créent un tel modèle, sur un champ de type lien.
 - ✅ **En-tête Document : le PDF donné à chaque envoi, par l'API ou par Claude** (2026-12-18). Un modèle à en-tête
   Document se marque « un document par destinataire » (par l'API, à sa création ou plus tard, ou en le demandant à

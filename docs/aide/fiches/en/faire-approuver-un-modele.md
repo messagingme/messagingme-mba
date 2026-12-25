@@ -1,7 +1,7 @@
 ---
 description: Create a WhatsApp message template and get it approved by Meta: the text, the variables, the validity period, the language, then submission.
 slug: get-a-template-approved
-traduit_de: e997f1
+traduit_de: ee31f1
 ---
 # Create a template and get it approved
 
@@ -28,8 +28,10 @@ refused, from the Inbox, a campaign or a scenario.
 
 **A PDF your scenarios send on their own**, such as the quote attached to its reminder: when creating the template,
 choose **the contact record’s PDF** in “Document sent”, then the field that holds it, of type link. For each customer,
-write the address of their PDF in it: that of a file in your media library, or a public address that lasts. A contact
-whose field is empty receives nothing. The console’s assistant sets all of this up with you.
+write the address of their PDF in it: that of a file in your media library, or a public address that lasts. For each new
+document, change this address or empty the field, otherwise the old PDF goes out again; a contact whose field is empty
+receives nothing. The console’s assistant sets all of this up with you. One exception: such a template cannot be the first
+message of a HubSpot, Shopify or WooCommerce automation.
 
 **2. Personalise with variables.** Write a variable between double curly braces: when the message goes out, it is
 replaced by what is in the contact’s record.
