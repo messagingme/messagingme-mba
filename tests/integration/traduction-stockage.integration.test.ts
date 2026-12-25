@@ -83,7 +83,7 @@ describe.skipIf(!url)('traduction : ce qu\'on garde, et de quel cote (Postgres)'
     expect(r.traduction).toBeNull();
   });
 
-  it('🔴 la langue de traduction est BORNEE a nos sept langues de console (0368)', async () => {
+  it('🔴 la langue de traduction est BORNEE a nos langues de console (0368, 0391)', async () => {
     // Le néerlandais est une langue parfaitement valide pour un CONTACT, et c'est exactement pour ça qu'il faut vérifier
     // qu'il est refusé ICI : une traduction rangée dans une langue que la console ne demande jamais ne serait pas reconnue
     // comme « déjà traduite », et se repaierait à chaque ouverture, en silence.

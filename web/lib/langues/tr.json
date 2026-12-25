@@ -4876,7 +4876,7 @@
  "The chosen webhook address was deleted: your messages go to the team.": "Seçilen webhook adresi silindi: mesajlarınız ekibe gidiyor.",
  "The code": "Kod",
  "The code Claude writes for you calls the API with this key. It goes in the MESSAGINGME_API_KEY variable, in a .env file git does not track, never in the code.": "Claude’un sizin için yazdığı kod, API’yi bu anahtarla çağırır. Anahtar, git’in izlemediği bir .env dosyasındaki MESSAGINGME_API_KEY değişkenine konur, asla kodun içine yazılmaz.",
- "The code does not arrive? Get another one": "Kod gelmiyor mu? Yeni bir kod alın",
+ "The code does not arrive? Get another one": "Kod gelmiyor mu? Başka bir numara alın",
  "The code shows within seconds on this page, in the “The code will appear here” box under your number: enter it in the Meta window.": "Kod saniyeler içinde bu sayfada, numaranızın altındaki “Kod burada görünecek” kutusunda belirir: Meta penceresine girin.",
  "The code to paste on your website": "Web sitenize yapıştıracağınız kod",
  "The code will appear here": "Kod burada görünecek",

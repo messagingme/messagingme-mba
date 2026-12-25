@@ -30,7 +30,7 @@ import { Icone } from './Icone';
 import { VoileTiroir } from './Flottant';
 import { useTiroirRetour } from '@/lib/use-tiroir-retour';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
-import { useT } from '@/lib/i18n';
+import { HorsZoneLangue, ZoneLangue, useT } from '@/lib/i18n';
 import { ATTENDENT_EVENT, notifier, sonner, useCloche, vientDEntrer } from '@/lib/guet';
 import { nomSansProfil } from '@/lib/partage/visiteur';
 import { repeterAvecGigue, repeterHorsPage } from '@/lib/poll';
@@ -105,12 +105,7 @@ const KLAVIYO_PAR_ESPACE = new Map<string, boolean>();
 /** Une boutique WooCommerce branchée par espace (l'entrée Scénario > Automation > WooCommerce), lue une fois par chargement. */
 const WOO_PAR_ESPACE = new Map<string, boolean>();
 
-/**
- * Coquille commune : garde d'auth + RBAC, SIDEBAR gauche (nav rôle-aware) + header (menu Compte à droite)
- * + contenu pleine largeur. RBAC : seule l'inbox est ouverte à l'agent ; tout le reste exige admin (la
- * vraie autorité reste le serveur, on évite juste d'afficher une page interdite).
- */
-export function AppShell({ active, fullBleed = false, pleineLargeur = false, fonction, children }: {
+interface PropsCoquille {
   active: Tab;
   fullBleed?: boolean;
   /**
@@ -125,7 +120,19 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
    */
   fonction?: FonctionOffre;
   children: (session: Session) => React.ReactNode;
-}) {
+}
+
+/** En arabe, la coquille reste en anglais et de gauche à droite ; le contenu de la page suit sa zone (`ZoneLangue`, dans `<main>`). */
+export function AppShell(props: PropsCoquille) {
+  return <HorsZoneLangue><Coquille {...props} /></HorsZoneLangue>;
+}
+
+/**
+ * Coquille commune : garde d'auth + RBAC, SIDEBAR gauche (nav rôle-aware) + header (menu Compte à droite)
+ * + contenu pleine largeur. RBAC : seule l'inbox est ouverte à l'agent ; tout le reste exige admin (la
+ * vraie autorité reste le serveur, on évite juste d'afficher une page interdite).
+ */
+function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, children }: PropsCoquille) {
   const router = useRouter();
   const t = useT();
   const [session, setSession] = useState<Session | null>(null);
@@ -919,15 +926,18 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         <BandeauAgence session={session} vue={vueOffre} />
         {/* L'abonnement du numéro fourni (lot 4) : en retard, suspendu ou fin prévue, sur toutes les pages, pour tous les
             membres (la suspension coupe aussi les réponses de l'Inbox). */}
-        <BandeauAbonnement tenantId={session.tenantId} admin={session.role === 'admin'} />
+        <ZoneLangue><BandeauAbonnement tenantId={session.tenantId} admin={session.role === 'admin'} /></ZoneLangue>
         {/* L'essai gratuit sans carte (2026-12-17) : sa fin et où payer, sur toutes les pages, l'offre déjà lue. */}
-        <BandeauEssai vue={vueOffre} admin={session.role === 'admin'}
-          pageFermee={pageFermee && fonctionDeCettePage !== null && essaiTerminePour(vueOffre, fonctionDeCettePage) !== null} />
+        <ZoneLangue>
+          <BandeauEssai vue={vueOffre} admin={session.role === 'admin'}
+            pageFermee={pageFermee && fonctionDeCettePage !== null && essaiTerminePour(vueOffre, fonctionDeCettePage) !== null} />
+        </ZoneLangue>
         {/* La conversion (Crédit WhatsApp, lot C) : un administrateur d'un Pro ou d'un Business qui a l'onglet Crédit
             WhatsApp (l'option en vente, ou une ligne), l'offre déjà lue : hors vente, aucune lecture de plus (jaune 8). */}
         {session.role === 'admin' && (vueOffre?.offre === 'pro' || vueOffre?.offre === 'business') && vueOffre.ongletCreditWhatsapp
           && agenceTenante === null && <BandeauLigneCredit tenantId={session.tenantId} />}
         <main key={versionContenu} className={fullBleed ? 'w-full flex-1 lg:flex lg:min-h-0 lg:flex-col' : `mx-auto w-full ${pleineLargeur ? '' : 'max-w-liste '}flex-1 px-4 py-8 sm:px-6`}>
+          <ZoneLangue>
           {/* La page fermée : après un essai sans carte terminé, l'écran qui le dit et fait payer (2026-12-18) ; sinon le
               verrou ordinaire. */}
           {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage
@@ -935,6 +945,7 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
               ? <EssaiTermine tenantId={session.tenantId} vue={vueOffre} admin={session.role === 'admin'} />
               : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} />)
             : children(session)}
+          </ZoneLangue>
         </main>
       </div>
       {/* 🔴 LE PANNEAU DU CSM, UNE SEULE INSTANCE : au-delà de 1280 px une colonne collante à droite (l'écran se resserre),
@@ -962,8 +973,10 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
         ouvert={bulleOuverte} setOuvert={setBulleOuverte} />
       {/* L'accueil d'un nouveau membre : jamais en Free (sans console) ni pour une session d'observation. */}
       {bienvenue && bienDemarrerOuvert && (
-        <AccueilBienvenue tenantId={session.tenantId} admin={session.role === 'admin'} fonctionOuverte={fonctionOuverte}
-          onFermer={() => { bienvenueFermeeIci = true; setBienvenue(false); }} />
+        <ZoneLangue partout>
+          <AccueilBienvenue tenantId={session.tenantId} admin={session.role === 'admin'} fonctionOuverte={fonctionOuverte}
+            onFermer={() => { bienvenueFermeeIci = true; setBienvenue(false); }} />
+        </ZoneLangue>
       )}
       {visite && <VisiteConsole onFin={() => setVisite(false)} />}
       {/* La carte qui accompagne un parcours (plan 2026-11-24-guide-demarrage, lot 3) : ses écrans sont d'administrateur.

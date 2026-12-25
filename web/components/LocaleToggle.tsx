@@ -27,14 +27,14 @@ export function LocaleToggle({ onChoisir }: { onChoisir?: (l: Langue) => void })
         <Icone nom="planete" taille="nav" />
       </button>
       {ouvert && (
-        <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-44 rounded-carte border border-ink-200 bg-white p-1 shadow-mm-md">
+        <div role="menu" className="absolute end-0 top-full z-40 mt-2 w-44 rounded-carte border border-ink-200 bg-white p-1 shadow-mm-md">
           {LANGUES.map((l) => (
             <button key={l} type="button" role="menuitemradio" aria-checked={langue === l} lang={l} data-testid={`langue-console-${l}`}
               onClick={() => { setLangue(l); setOuvert(false); onChoisir?.(l); }}
-              className={`flex w-full items-center gap-2.5 rounded-controle px-2.5 py-2 text-left text-sm text-ink-900 transition-colors duration-150 hover:bg-brand-50 ${langue === l ? 'font-semibold' : ''}`}>
+              className={`flex w-full items-center gap-2.5 rounded-controle px-2.5 py-2 text-start text-sm text-ink-900 transition-colors duration-150 hover:bg-brand-50 ${langue === l ? 'font-semibold' : ''}`}>
               <Drapeau langue={l} className="h-[15px] w-[22px]" />
               {NOMS_LANGUES[l]}
-              {langue === l && <Icone nom="valide" taille="petite" className="ml-auto text-brand-600" />}
+              {langue === l && <Icone nom="valide" taille="petite" className="ms-auto text-brand-600" />}
             </button>
           ))}
         </div>

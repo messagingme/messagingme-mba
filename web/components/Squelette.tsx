@@ -40,7 +40,7 @@ export function Squelette({ forme = 'lignes', lignes = 3, className = '' }: {
       {forme === 'fil' ? (
         <div className="space-y-3">
           {Array.from({ length: lignes }, (_, i) => (
-            <div key={i} className={`h-9 ${i % 2 === 0 ? 'w-3/5' : 'ml-auto w-2/5'} rounded-carte bg-ink-100`} />
+            <div key={i} className={`h-9 ${i % 2 === 0 ? 'w-3/5' : 'ms-auto w-2/5'} rounded-carte bg-ink-100`} />
           ))}
         </div>
       ) : forme === 'carte' ? (

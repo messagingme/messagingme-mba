@@ -1357,7 +1357,7 @@ export interface ModeleEmailOps {
   variables: Array<{ nom: string; description: string; forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' | 'cause_coupure' }>;
   actif: boolean;
   interrupteur: { par: string; le: string } | null;
-  /** Les cinq autres langues se lisent et s'essaient ; absentes tant que l'API ne les rend pas. */
+  /** Les autres langues se lisent et s'essaient ; absentes tant que l'API ne les rend pas. */
   textes: Record<'fr' | 'en', TextesEmailOps> & Partial<Record<Langue, TextesEmailOps>>;
   chiffres: ChiffresEmailOps;
 }

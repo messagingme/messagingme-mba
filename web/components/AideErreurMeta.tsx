@@ -20,7 +20,7 @@ export function AideErreurMeta({ code, garder }: {
     <div data-testid="aide-erreur-meta" data-code={aide.code} className="mt-4 rounded-carte border border-alerte-200 bg-alerte-50 p-4 text-sm text-ink-900">
       <p className="font-semibold">{t(aide.titre.fr, aide.titre.en)}</p>
       <p className="mt-1 text-ink-700">{t(aide.cause.fr, aide.cause.en)}</p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-700">
+      <ul className="mt-2 list-disc space-y-1 ps-5 text-ink-700">
         {aide.sorties.map((s) => <li key={s.fr}>{t(s.fr, s.en)}</li>)}
       </ul>
       {aide.gardeLApplication === true && garder && (

@@ -24,6 +24,7 @@ const PHRASES: Readonly<Record<string, string>> = {
   pl: 'Nie mam tej informacji. Przekazuję pytanie naszemu zespołowi.',
   ro: 'Nu am această informație. Transmit întrebarea echipei noastre.',
   tr: 'Bu bilgi bende yok. Soruyu ekibimize iletiyorum.',
+  id: 'Saya tidak memiliki informasi itu. Saya meneruskan pertanyaannya ke tim kami.',
   ru: 'У меня нет этой информации. Я передаю вопрос нашей команде.',
   ar: 'ليست لديّ هذه المعلومة. سأحيل السؤال إلى فريقنا.',
   zh: '我没有这方面的信息。我会把这个问题转给我们的团队。',

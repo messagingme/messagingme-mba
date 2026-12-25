@@ -1,7 +1,7 @@
 import { couleurDesBoutons, type Signature } from '../agences/signature';
 import { escapeHtml } from '../crm/render';
 import type { AssistantDansEmail } from '../emails-produit/assistant';
-import type { Langue } from '../../web/lib/partage/langues';
+import { sensDe, type Langue } from '../../web/lib/partage/langues';
 
 /**
  * Gabarits d'email HTML à la marque, en fonctions pures. `renderBrandedEmail` rend un shell générique : tables et
@@ -78,6 +78,8 @@ const SECOURS: Readonly<Record<Langue, string>> = {
   de: 'Wenn die Schaltfläche nicht funktioniert, kopieren Sie diesen Link in Ihren Browser:',
   it: 'Se il pulsante non funziona, copi questo link nel suo browser:',
   tr: 'Düğme çalışmazsa bu bağlantıyı tarayıcınıza kopyalayın:',
+  id: 'Jika tombol tidak berfungsi, salin tautan ini ke browser Anda:',
+  ar: 'إذا لم يعمل الزر، فانسخ هذا الرابط في متصفحك:',
 };
 
 /**
@@ -91,6 +93,8 @@ export function renderBrandedEmail(input: BrandedEmailInput): string {
   const pre = preheader ? escapeHtml(preheader) : '';
   const foot = footnoteBlock(footnote);
   const s = input.signature ?? null;
+  // Aussi sur la table du corps : Gmail retire <html>, et l'e-mail arabe s'y lirait de gauche à droite.
+  const dir = sensDe(input.langue) === 'rtl' ? ' dir="rtl"' : '';
   const [accent1, accent2, accent3] = s === null ? [NAVY, BLUE, GREEN] : Array<string>(3).fill(couleurDesBoutons(s)) as [string, string, string];
   const bouton = ctaLabel && ctaUrl ? blocBouton(escapeHtml(ctaLabel), escapeHtml(ctaUrl), SECOURS[input.langue], s === null ? BLUE : accent1) : '';
   const film = input.film ? blocFilm(input.film) : '';
@@ -101,7 +105,7 @@ export function renderBrandedEmail(input: BrandedEmailInput): string {
     : '';
 
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="${input.langue}">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${input.langue}"${dir}>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -110,7 +114,7 @@ export function renderBrandedEmail(input: BrandedEmailInput): string {
 </head>
 <body style="margin:0;padding:0;background-color:${PAGE_BG};">
 ${pre ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${pre}</div>` : ''}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${PAGE_BG};">
+<table role="presentation"${dir} width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${PAGE_BG};">
   <tr>
     <td align="center" style="padding:24px 12px;">
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background-color:${CARD_BG};border:1px solid ${BORDER};border-radius:14px;overflow:hidden;">
@@ -222,7 +226,7 @@ function blocAssistant(a: AssistantDansEmail): string {
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
               <tr>
                 <td style="padding:12px 16px;border-radius:10px;background-color:${ENCADRE_BG};">
-                  <p style="margin:0;font-family:${FONT};font-size:15px;line-height:22px;color:${INK};">${escapeHtml(a.invite)} <a href="${escapeHtml(a.url)}" target="_blank" style="color:${NAVY};font-weight:700;text-decoration:underline;white-space:nowrap;">${escapeHtml(a.numero)}</a></p>
+                  <p style="margin:0;font-family:${FONT};font-size:15px;line-height:22px;color:${INK};">${escapeHtml(a.invite)} <a dir="ltr" href="${escapeHtml(a.url)}" target="_blank" style="color:${NAVY};font-weight:700;text-decoration:underline;white-space:nowrap;">${escapeHtml(a.numero)}</a></p>
                   <p style="margin:4px 0 0 0;font-family:${FONT};font-size:13px;line-height:18px;color:${INK};">${escapeHtml(a.precision)}</p>
                 </td>
               </tr>

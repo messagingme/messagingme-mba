@@ -33,7 +33,7 @@ export function BandeauEssai({ vue, admin, pageFermee = false }: {
           </span>
           {admin && (
             <Link href="/offre#payer" data-testid="bandeau-essai-payer"
-              className="ml-auto rounded-controle bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-ink-700">
+              className="ms-auto rounded-controle bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-ink-700">
               {t(`Reprendre la formule ${nomFini}`, `Resume the ${nomFini} plan`)}
             </Link>
           )}
@@ -57,7 +57,7 @@ export function BandeauEssai({ vue, admin, pageFermee = false }: {
         </span>
         {admin && (
           <Link href="/offre#payer" data-testid="bandeau-essai-payer"
-            className="ml-auto rounded-controle bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-ink-700">
+            className="ms-auto rounded-controle bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-ink-700">
             {t(`Payer la formule ${nom}`, `Pay for the ${nom} plan`)}
           </Link>
         )}

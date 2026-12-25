@@ -11,7 +11,7 @@ import { GoogleButton, RetourGoogle } from '@/components/GoogleButton';
 import { MesureEntree } from '@/components/MesureEntree';
 import { MentionConditions } from '@/components/MentionConditions';
 import { LocaleToggle } from '@/components/LocaleToggle';
-import { useT } from '@/lib/i18n';
+import { useT, ZoneLangue } from '@/lib/i18n';
 import { useChezNous, useMarque } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
@@ -103,8 +103,8 @@ export default function LoginPage() {
 
   return (
     <>
-    <main className="relative flex min-h-screen items-center justify-center px-4">
-      <div className="absolute right-4 top-4">
+    <ZoneLangue><main className="relative flex min-h-screen items-center justify-center px-4">
+      <div className="absolute end-4 top-4">
         <LocaleToggle />
       </div>
       <div className="w-full max-w-sm">
@@ -136,7 +136,7 @@ export default function LoginPage() {
                     onClick={() => { void entrer(w.tenantId); }}
                     disabled={loading}
                     data-testid={`espace-${w.tenantId}`}
-                    className="flex w-full items-center justify-between rounded-carte border border-ink-200 px-4 py-3 text-left transition-colors duration-150 hover:border-brand-500 hover:bg-brand-50 disabled:opacity-50"
+                    className="flex w-full items-center justify-between rounded-carte border border-ink-200 px-4 py-3 text-start transition-colors duration-150 hover:border-brand-500 hover:bg-brand-50 disabled:opacity-50"
                   >
                     <span className="text-sm font-medium text-ink-900">{w.tenantName}</span>
                     <span className="text-xs text-ink-500">{w.role}</span>
@@ -203,7 +203,7 @@ export default function LoginPage() {
         </form>
         )}
       </div>
-    </main>
+    </main></ZoneLangue>
     <MesureEntree page="/login" />
     </>
   );

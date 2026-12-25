@@ -20,6 +20,9 @@ const DESSINS: Record<Langue, React.ReactNode> = {
   pt: <><path fill="#009C3B" d="M0 0h24v16H0z" /><path fill="#FFDF00" d="m12 1.8 9.6 6.2-9.6 6.2L2.4 8z" /><circle cx="12" cy="8" r="3.3" fill="#002776" /></>,
   de: <><path fill="#FFCE00" d="M0 0h24v16H0z" /><path fill="#D00" d="M0 0h24v10.67H0z" /><path fill="#000" d="M0 0h24v5.33H0z" /></>,
   it: <><path fill="#fff" d="M0 0h24v16H0z" /><path fill="#009246" d="M0 0h8v16H0z" /><path fill="#CE2B37" d="M16 0h8v16h-8z" /></>,
+  id: <><path fill="#fff" d="M0 0h24v16H0z" /><path fill="#CE1126" d="M0 0h24v8H0z" /></>,
+  // L'arabe porte le drapeau des Émirats, notre marché dans la région : il se lit à cette taille, sans écriture.
+  ar: <><path fill="#fff" d="M0 0h24v16H0z" /><path fill="#00732F" d="M0 0h24v5.33H0z" /><path fill="#000" d="M0 10.67h24V16H0z" /><path fill="#F00" d="M0 0h6v16H0z" /></>,
   tr: (
     <>
       <path fill="#E30A17" d="M0 0h24v16H0z" /><circle cx="8" cy="8" r="4" fill="#fff" /><circle cx="9" cy="8" r="3.2" fill="#E30A17" />

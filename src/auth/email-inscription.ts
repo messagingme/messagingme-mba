@@ -89,6 +89,24 @@ const TEXTES: Readonly<Record<Langue, TextesInscription>> = {
     bouton: 'Çalışma alanımı oluştur',
     pied: 'Messaging Me, WhatsApp için konuşma platformu.',
   },
+  id: {
+    sujet: 'Konfirmasi alamat Anda untuk membuat ruang kerja Messaging Me',
+    titre: 'Buat ruang kerja Messaging Me Anda',
+    corps: 'Ada permintaan pembuatan ruang kerja Messaging Me dengan alamat ini. Untuk membuat ruang kerja Anda, buka tautan ini: di sana Anda memilih namanya dan kata sandi Anda.',
+    duree: `Tautan berlaku selama ${HEURES_LIEN_INSCRIPTION} jam dan hanya dapat dipakai sekali.`,
+    ignorer: 'Jika Anda tidak membuat permintaan ini, abaikan pesan ini: tidak ada yang akan dibuat.',
+    bouton: 'Buat ruang kerja saya',
+    pied: 'Messaging Me, platform percakapan untuk WhatsApp.',
+  },
+  ar: {
+    sujet: 'أكّد عنوانك لإنشاء مساحة عملك على Messaging Me',
+    titre: 'أنشئ مساحة عملك على Messaging Me',
+    corps: 'تلقّينا طلبًا لإنشاء مساحة عمل على Messaging Me بهذا العنوان. لإنشاء مساحة عملك، افتح هذا الرابط: ستختار فيه اسمها وكلمة مرورك.',
+    duree: `الرابط صالح لمدة ${HEURES_LIEN_INSCRIPTION} ساعة ويُستخدم مرة واحدة فقط.`,
+    ignorer: 'إذا لم تكن أنت من قدّم هذا الطلب، فتجاهل هذه الرسالة: لن يُنشأ أي شيء.',
+    bouton: 'إنشاء مساحة عملي',
+    pied: 'Messaging Me، منصة المحادثات على WhatsApp.',
+  },
 };
 
 /** Le lien de la page qui consomme le jeton : jeton dans le chemin, comme `/reset`, éprouvé par les messageries. */
@@ -219,6 +237,34 @@ const RELANCES: Readonly<Record<Langue, { 1: TextesRelance; 2: TextesRelance; du
     },
     duree: `Bağlantı ${JOURS_LIEN_RELANCE} gün geçerlidir ve yalnızca bir kez kullanılabilir.`,
     ignorer: 'Bu siz değil miydiniz? Bu mesajın altındaki “Bu e-postaları artık alma” bağlantısına tıklayın: adresiniz silinir.',
+  },
+  id: {
+    1: {
+      sujet: 'Ruang kerja Messaging Me Anda menunggu, tinggal satu klik',
+      titre: 'Tinggal satu klik',
+      corps: 'Anda meninggalkan alamat untuk membuat ruang kerja Messaging Me, tetapi ruang kerja itu belum dibuka. Buka tautan ini, pilih namanya dan kata sandi Anda, lalu semuanya siap. Memulai itu gratis, tanpa kartu kredit.',
+    },
+    2: {
+      sujet: 'Pengingat terakhir: ruang kerja Messaging Me Anda belum dibuka',
+      titre: 'Masih ingin mencobanya?',
+      corps: 'Ruang kerja Messaging Me Anda masih belum dibuka. Untuk membalas pelanggan di WhatsApp, sendiri atau dengan agen AI, cukup buka tautan ini. Memulai itu gratis, tanpa kartu kredit. Ini pesan terakhir kami tentang hal ini.',
+    },
+    duree: `Tautan berlaku selama ${JOURS_LIEN_RELANCE} hari dan hanya dapat dipakai sekali.`,
+    ignorer: 'Bukan Anda? Klik “Berhenti menerima email ini” di bagian bawah pesan ini: alamat Anda akan dihapus.',
+  },
+  ar: {
+    1: {
+      sujet: 'مساحة عملك على Messaging Me بانتظارك، بقيت نقرة واحدة',
+      titre: 'بقيت نقرة واحدة',
+      corps: 'تركت عنوانك لإنشاء مساحة عمل على Messaging Me، لكنها لم تُفتح بعد. افتح هذا الرابط، واختر اسمها وكلمة مرورك، وستكون جاهزة. البدء مجاني، من دون بطاقة مصرفية.',
+    },
+    2: {
+      sujet: 'تذكير أخير: مساحة عملك على Messaging Me لم تُفتح بعد',
+      titre: 'هل ما زلت ترغب في التجربة؟',
+      corps: 'مساحة عملك على Messaging Me لم تُفتح حتى الآن. للرد على عملائك عبر WhatsApp، بنفسك أو بمساعدة وكيل ذكاء اصطناعي، يكفي أن تفتح هذا الرابط. البدء مجاني، من دون بطاقة مصرفية. هذه آخر رسالة نرسلها إليك بهذا الشأن.',
+    },
+    duree: `الرابط صالح لمدة ${JOURS_LIEN_RELANCE} أيام ويُستخدم مرة واحدة فقط.`,
+    ignorer: 'لم تكن أنت؟ انقر على «إيقاف استلام هذه الرسائل» في أسفل هذه الرسالة: سيُحذف عنوانك.',
   },
 };
 

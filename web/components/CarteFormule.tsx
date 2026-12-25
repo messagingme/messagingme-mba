@@ -113,7 +113,7 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
     ],
     solo: [
       laConsole,
-      <button key="outils" type="button" onClick={surOutils} tabIndex={ouvert ? -1 : 0} data-testid="formule-outils-avantage" className="text-left underline decoration-dotted underline-offset-4">
+      <button key="outils" type="button" onClick={surOutils} tabIndex={ouvert ? -1 : 0} data-testid="formule-outils-avantage" className="text-start underline decoration-dotted underline-offset-4">
         {t(`Claude Code : ${n(nombreOutilsMcp('solo'))} outils contre ${n(nombreOutilsMcp('free'))}`, `Claude Code: ${n(nombreOutilsMcp('solo'))} tools instead of ${n(nombreOutilsMcp('free'))}`)}
       </button>,
       t('L’Inbox, pour répondre à vos clients', 'The Inbox, to reply to your customers'),
@@ -200,7 +200,7 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
       <div data-ouvert={ouvert} className={`relative grid px-5 pb-5 pt-4 transition-colors duration-200 ${teinte.survol}`}>
         {/* Un lecteur d'écran ne lit que ce qui se voit sans souris : la liste, ou les chiffres une fois ouverts. */}
         <div aria-hidden={ouvert} className={`col-start-1 row-start-1 transition-opacity duration-200 motion-reduce:transition-none ${ouvert ? 'opacity-0' : chiffres.length > 0 ? '[@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:opacity-0' : ''}`}>
-          <p className={`text-sm font-semibold text-ink-900 ${chiffres.length > 0 ? 'pr-20' : ''}`}>{enPlusDe[offre]}</p>
+          <p className={`text-sm font-semibold text-ink-900 ${chiffres.length > 0 ? 'pe-20' : ''}`}>{enPlusDe[offre]}</p>
           {offre === 'free' && (
             <p className="mt-2.5 flex flex-wrap gap-2">
               <Outil src="/logos/claude-code.svg" nom="Claude Code" />
@@ -220,18 +220,18 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
               aria-hidden={!ouvert}
               className={`col-start-1 row-start-1 transition-opacity duration-200 motion-reduce:transition-none ${ouvert ? '' : 'pointer-events-none opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:pointer-events-auto [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:opacity-100'}`}
             >
-              <p className="pr-20 text-sm font-semibold text-ink-900">{t(`${nom} en chiffres`, `${nom} in numbers`)}</p>
+              <p className="pe-20 text-sm font-semibold text-ink-900">{t(`${nom} en chiffres`, `${nom} in numbers`)}</p>
               <dl className="mt-1.5 divide-y divide-ink-900/10 text-sm">
                 {chiffres.map((c) => (
                   <div key={c.cle} className="relative flex items-baseline justify-between gap-3 py-[3px] [@media(hover:hover)_and_(pointer:fine)]:py-px">
                     <dt className="text-ink-700">
                       {/* Toute la ligne s'appuie (`after:inset-0`). Fermé, le détail ne se voit qu'à la souris : hors du parcours au clavier. */}
                       {c.tableau
-                        ? <button type="button" onClick={surOutils} tabIndex={ouvert ? 0 : -1} data-testid={`formule-outils-${c.cle}-${offre}`} className="text-left underline decoration-dotted underline-offset-4 after:absolute after:inset-0">{c.libelle}</button>
+                        ? <button type="button" onClick={surOutils} tabIndex={ouvert ? 0 : -1} data-testid={`formule-outils-${c.cle}-${offre}`} className="text-start underline decoration-dotted underline-offset-4 after:absolute after:inset-0">{c.libelle}</button>
                         : c.libelle}
                     </dt>
-                    <dd className="text-right font-semibold text-ink-900">
-                      {c.plus ? <span className={`mr-1.5 text-xs font-bold ${teinte.coche}`}>+{n(c.plus)}</span> : null}{c.valeur}
+                    <dd className="text-end font-semibold text-ink-900">
+                      {c.plus ? <span className={`me-1.5 text-xs font-bold ${teinte.coche}`}>+{n(c.plus)}</span> : null}{c.valeur}
                     </dd>
                   </div>
                 ))}
@@ -241,7 +241,7 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
                 bouton s'efface, il ne ferait plus rien de visible. */}
             <button
               type="button" aria-expanded={ouvert} onClick={() => setOuvert((v) => !v)} data-testid={`formule-voir-detail-${offre}`}
-              className="absolute right-2 top-1.5 rounded-controle px-3 py-2.5 text-xs font-semibold text-ink-700 underline decoration-dotted underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:opacity-0"
+              className="absolute end-2 top-1.5 rounded-controle px-3 py-2.5 text-xs font-semibold text-ink-700 underline decoration-dotted underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:pointer-events-none [@media(hover:hover)_and_(pointer:fine)]:group-hover/carte:opacity-0"
             >
               {ouvert ? t('Fermer', 'Close') : t('Le détail', 'Details')}
             </button>

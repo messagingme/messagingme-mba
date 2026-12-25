@@ -188,7 +188,7 @@ export function EcrireAuSupport({ envoyer, contexte, onClose }: {
                     onClick={() => retirer(i)}
                     data-testid="support-connexion-retirer"
                     aria-label={`${t('Retirer la capture', 'Remove screenshot')} ${i + 1}`}
-                    className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-ink-200 bg-white text-ink-700 shadow hover:bg-ink-50"
+                    className="absolute -end-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full border border-ink-200 bg-white text-ink-700 shadow hover:bg-ink-50"
                   >
                     <Icone nom="fermer" />
                   </button>
@@ -216,7 +216,7 @@ export function EcrireAuSupport({ envoyer, contexte, onClose }: {
           <p className="mt-2">
             {t('Pour vous répondre sans vous faire répéter, votre message part avec :', 'So we can answer without asking you again, your message goes with:')}
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-5">
+          <ul className="mt-2 list-disc space-y-1 ps-5">
             {JOINT.map((ligne) => <li key={ligne.fr}>{t(ligne.fr, ligne.en)}</li>)}
           </ul>
           <p className="mt-2 font-medium text-ink-900">

@@ -11,6 +11,7 @@ import pt from './langues/pt.json';
 import de from './langues/de.json';
 import it_ from './langues/it.json';
 import tr from './langues/tr.json';
+import id from './langues/id.json';
 
 /**
  * Les aides pures de l'onglet « Outils » de l'agent de Meta (spec 2026-09-21-outils-maison-mba, § 9).
@@ -125,7 +126,7 @@ describe('le nom technique et les consignes', () => {
     expect(TEXTES_PAR_TYPE.tag.quand[0]).toContain(PLACEHOLDER);
   });
 
-  it.each(Object.entries({ es, pt, de, it: it_ }))('🔴 et dans la consigne traduite (%s) : sa marque est reconnue', (_langue, dico) => {
+  it.each(Object.entries({ es, pt, de, it: it_, id }))('🔴 et dans la consigne traduite (%s) : sa marque est reconnue', (_langue, dico) => {
     const traduire = creerTraducteur(dico);
     for (const x of Object.values(TEXTES_PAR_TYPE)) expect(consigneIncomplete(traduire(x.quand[0], x.quand[1]))).toBe(true);
   });
@@ -147,8 +148,8 @@ describe('le nom technique et les consignes', () => {
 describe('le titre proposé d’un outil « Enregistrer une information »', () => {
   it('🔴 est reconnu dans chaque langue, sinon il resterait sur le premier champ choisi', () => {
     const [fr, en] = titreDuChamp('Ville');
-    const titres = [fr, en, ...[es, pt, de, it_, tr].map((d) => creerTraducteur(d)(fr, en))];
-    expect(new Set(titres).size).toBe(7);
+    const titres = [fr, en, ...[es, pt, de, it_, tr, id].map((d) => creerTraducteur(d)(fr, en))];
+    expect(new Set(titres).size).toBe(8);
     expect(titres.filter((x) => !estTitreDeChamp(x))).toEqual([]);
     expect(estTitreDeChamp('Noter la ville')).toBe(false);
   });

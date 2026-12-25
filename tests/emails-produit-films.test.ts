@@ -95,7 +95,7 @@ describe('quel film pour quel blocage', () => {
     expect(inconnu.html.indexOf(o.video.fr)).toBeLessThan(inconnu.html.indexOf('Reprendre la connexion</a>'));
   });
 
-  it('🔴 en sept langues : le film anglais hors du français, et l’e-mail le dit', () => {
+  it('🔴 dans chaque langue : le film anglais hors du français, et l’e-mail le dit', () => {
     for (const l of LANGUES) for (const m of modeles.filter((x) => x.film)) {
       const r = rendu(m.cle, l);
       expect(r.text, `${m.cle} ${l}`).toContain(m.film!.ordinateur.video[l === 'fr' ? 'fr' : 'en']);
@@ -113,7 +113,7 @@ describe('quel film pour quel blocage', () => {
 describe('le dernier bouton de Meta', () => {
   it('🔴 se nomme, jamais par sa couleur : le bouton bleu est parfois celui qui ajoute une carte', () => {
     for (const l of LANGUES) {
-      for (const c of CLES_AIDE_CONNEXION) expect(rendu(c, l).text, `${c} ${l}`).not.toMatch(/bouton bleu|blue button|botón azul|botão azul|blauen Button|pulsante blu|mavi düğme/i);
+      for (const c of CLES_AIDE_CONNEXION) expect(rendu(c, l).text, `${c} ${l}`).not.toMatch(/bouton bleu|blue button|botón azul|botão azul|blauen Button|pulsante blu|mavi düğme|tombol biru|الزر الأزرق/i);
       for (const c of ['aide_connexion_perdue', 'aide_connexion_code']) expect(rendu(c, l).text, `${c} ${l}`).toContain('Continue to feature setup');
     }
   });

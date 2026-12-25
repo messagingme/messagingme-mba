@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './aide/test';
 import { pasDeDebordement } from './aide/largeur';
-import { LANGUES } from '../lib/partage/langues';
+import { LANGUES } from '../lib/locale';
 
 /**
  * L'ÉQUIPE EN DIRECT (`docs/superpowers/specs/2026-12-24-live-chat-lot-4-equipe-en-direct-design.md`), côté console : la cloche de l'Inbox,
@@ -183,7 +183,7 @@ test.describe('La cloche de l’Inbox', () => {
     expect(etat.appels.filter((a) => a !== '')).toEqual([]);
   });
 
-  test('l’en-tête de la liste tient sur une ligne, dans les sept langues, du téléphone à l’ordinateur', async ({ page }) => {
+  test('l’en-tête de la liste tient sur une ligne, dans chaque langue, du téléphone à l’ordinateur', async ({ page }) => {
     const etat: Etat = { count: 0, attente: null, appels: [] };
     await monter(page, etat);
     for (const langue of LANGUES) {

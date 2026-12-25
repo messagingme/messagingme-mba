@@ -2,7 +2,7 @@ import { causeDeCoupure } from '../meta/raison-coupure';
 import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
 import { renderBrandedEmail, type FilmDansEmail } from '../support/email-templates';
-import { BALISES, type Langue } from '../../web/lib/partage/langues';
+import { BALISES, sensDe, type Langue } from '../../web/lib/partage/langues';
 import { assistantEcrit, CLE_ASSISTANT, NUMERO_EXEMPLE } from './assistant';
 import { variablesDe, type ModeleEmail, type TexteEmail } from './catalogue';
 import { CLE_APPAREIL, CLE_VOIE, dureeLisible, SANS_APPLICATION, TELEPHONE, type FilmEmail, type FilmsDuModele } from './films';
@@ -71,10 +71,20 @@ export const PHRASES: Record<Langue, { pied: string; desinscription: string; des
     desinscription: 'Bu e-postaları artık alma',
     desinscriptionTexte: 'Bu e-postaları artık almamak için:',
   },
+  id: {
+    pied: 'Messaging Me, platform percakapan untuk WhatsApp. Anda menerima email ini sebagai administrator ruang kerja Anda.',
+    desinscription: 'Berhenti menerima email ini',
+    desinscriptionTexte: 'Berhenti menerima email ini:',
+  },
+  ar: {
+    pied: 'Messaging Me، منصة المحادثات على WhatsApp. تصلك هذه الرسالة بصفتك مسؤولًا عن مساحة عملك.',
+    desinscription: 'إيقاف استلام هذه الرسائل',
+    desinscriptionTexte: 'لإيقاف استلام هذه الرسائل:',
+  },
 };
 
 /**
- * Les mots du film. Il n'existe qu'en français et en anglais : les cinq autres langues reçoivent l'anglais, et le lien le dit.
+ * Les mots du film. Il n'existe qu'en français et en anglais : toutes les autres langues reçoivent l'anglais, et le lien le dit.
  * `autre` mène au même geste, fait depuis l'autre appareil ; `siApplication` s'écrit quand le chemin de la personne n'est pas connu.
  */
 const MOTS_FILM: Record<Langue, { voir: string; siApplication: string; autre: { telephone: string; ordinateur: string } }> = {
@@ -85,6 +95,8 @@ const MOTS_FILM: Record<Langue, { voir: string; siApplication: string; autre: { 
   de: { voir: 'Video ansehen (auf Englisch, {duree})', siApplication: 'Sie behalten Ihre WhatsApp Business App? Video ansehen (auf Englisch, {duree})', autre: { telephone: 'Sie nutzen ein Telefon? Das Video für Telefone', ordinateur: 'Sie nutzen einen Computer? Das Video für Computer' } },
   it: { voir: 'Guarda il video (in inglese, {duree})', siApplication: 'Mantiene la sua app WhatsApp Business? Guarda il video (in inglese, {duree})', autre: { telephone: 'È su un telefono? Il video per telefono', ordinateur: 'È su un computer? Il video per computer' } },
   tr: { voir: 'Videoyu izleyin (İngilizce, {duree})', siApplication: 'WhatsApp Business uygulamanızı kullanmaya devam mı ediyorsunuz? Videoyu izleyin (İngilizce, {duree})', autre: { telephone: 'Telefonda mısınız? Telefon için video', ordinateur: 'Bilgisayarda mısınız? Bilgisayar için video' } },
+  id: { voir: 'Tonton video (dalam bahasa Inggris, {duree})', siApplication: 'Tetap memakai aplikasi WhatsApp Business Anda? Tonton video (dalam bahasa Inggris, {duree})', autre: { telephone: 'Anda memakai ponsel? Video untuk ponsel', ordinateur: 'Anda memakai komputer? Video untuk komputer' } },
+  ar: { voir: 'شاهد الفيديو (بالإنجليزية، {duree})', siApplication: 'هل ستحتفظ بتطبيق WhatsApp Business؟ شاهد الفيديو (بالإنجليزية، {duree})', autre: { telephone: 'هل تستخدم هاتفًا؟ الفيديو الخاص بالهاتف', ordinateur: 'هل تستخدم حاسوبًا؟ الفيديو الخاص بالحاسوب' } },
 };
 
 /**
@@ -153,6 +165,8 @@ function valeursEcrites(m: ModeleEmail, valeurs: Valeurs, langue: Langue): Map<s
     else if (v.forme === 'date_heure') ecrites.set(nom, dateHeureLisible(brute, langue, fuseau));
     else if (v.forme === 'cause_coupure') ecrites.set(nom, causeDeCoupure(brute)[langue]);
     else if (v.forme === 'euros') ecrites.set(nom, eurosLisibles(brute, langue));
+    // Un numéro de téléphone dans une phrase arabe : isolé de gauche à droite, sinon son « + » et ses groupes s'inversent.
+    else if (sensDe(langue) === 'rtl' && brute.startsWith('+')) ecrites.set(nom, `\u2066${brute}\u2069`);
     else ecrites.set(nom, brute);
   }
   return ecrites;

@@ -41,7 +41,7 @@ function Demarrer({ session }: { session: Session }) {
       <section className="mt-6 rounded-carte border border-ink-200 bg-white p-5" data-testid="demarrer-numero">
         <h2 className="text-base font-semibold text-ink-900">{t('Votre numéro WhatsApp', 'Your WhatsApp number')}</h2>
         {connecte ? (
-          <p className="mt-1 text-sm text-ink-500">{t('Connecté', 'Connected')} : {compte?.number ?? ''}</p>
+          <p className="mt-1 text-sm text-ink-500">{t('Connecté', 'Connected')} : <bdi dir="ltr">{compte?.number ?? ''}</bdi></p>
         ) : (
           <>
             <p className="mt-1 text-sm text-ink-500">

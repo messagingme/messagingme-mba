@@ -19,6 +19,8 @@ export const MOTS_ASSISTANT: Readonly<Record<Langue, { invite: string; precision
   de: { invite: 'Brauchen Sie Hilfe? Schreiben Sie uns auf WhatsApp:', precision: 'Unser KI-Assistent antwortet Ihnen und liest Ihre Screenshots.', message: 'Hallo, ich kann meine WhatsApp-Nummer nicht mit Messaging Me verbinden.' },
   it: { invite: 'Ha bisogno di aiuto? Ci scriva su WhatsApp:', precision: 'Il nostro assistente IA le risponde e legge i suoi screenshot.', message: 'Buongiorno, non riesco a collegare il mio numero WhatsApp a Messaging Me.' },
   tr: { invite: 'Yardıma mı ihtiyacınız var? Bize WhatsApp’tan yazın:', precision: 'Yapay zeka asistanımız size yanıt verir ve ekran görüntülerinizi okur.', message: 'Merhaba, WhatsApp numaramı Messaging Me’ye bağlayamıyorum.' },
+  id: { invite: 'Perlu bantuan? Tulis kepada kami di WhatsApp:', precision: 'Asisten AI kami menjawab Anda, dan membaca tangkapan layar Anda.', message: 'Halo, saya tidak dapat menghubungkan nomor WhatsApp saya ke Messaging Me.' },
+  ar: { invite: 'هل تحتاج إلى مساعدة؟ راسلنا على WhatsApp:', precision: 'يجيبك مساعدنا بالذكاء الاصطناعي ويقرأ لقطات شاشتك.', message: 'مرحبًا، لا أستطيع ربط رقم WhatsApp الخاص بي بـ Messaging Me.' },
 };
 
 export interface AssistantDansEmail { invite: string; numero: string; url: string; precision: string }

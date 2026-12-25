@@ -57,7 +57,7 @@ export function BandeauAbonnement({ tenantId, admin }: { tenantId: string; admin
   const ton = e.etat === 'suspendu'
     ? 'border-danger-200 bg-danger-50 text-danger-700'
     : e.etat === 'en_retard' ? 'border-alerte-300 bg-alerte-50 text-alerte-900' : 'border-ink-200 bg-ink-50 text-ink-700';
-  const bouton = 'ml-auto rounded-controle px-3 py-1.5 text-xs font-semibold transition-colors duration-150 disabled:opacity-60';
+  const bouton = 'ms-auto rounded-controle px-3 py-1.5 text-xs font-semibold transition-colors duration-150 disabled:opacity-60';
 
   return (
     <div className={`shrink-0 border-b px-4 py-2 sm:px-6 ${ton}`} data-testid={TESTID_CSM.bandeauDuNumero} data-etat={e.etat}>

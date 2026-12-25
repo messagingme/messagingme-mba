@@ -431,6 +431,6 @@ describe('🔴 ce que la parité compare', () => {
     expect(json(corpsEnvoiModele).get('language')).toMatchObject({ minLength: 1 });
     expect(json(corpsEnvoiModele).get('bodyParams[]')?.types).toEqual(new Set(['string']));
     expect(json(corpsLancementScenario).get('workflowId')).toMatchObject({ minLength: 1 });
-    expect(json(corpsTranscription).get('traduire')?.enum).toEqual(['fr', 'en', 'es', 'pt', 'de', 'it', 'tr']);
+    expect(json(corpsTranscription).get('traduire')?.enum).toEqual(['fr', 'en', 'es', 'pt', 'de', 'it', 'tr', 'id', 'ar']);
   });
 });

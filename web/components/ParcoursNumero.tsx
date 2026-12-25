@@ -52,7 +52,7 @@ export function EncadreChezMeta({ prerequis }: { prerequis: ReadonlyArray<{ read
   return (
     <div data-testid="prerequis-meta" className="mt-6 rounded-carte border border-ink-200 bg-ink-50 p-5">
       <div className="text-sm font-semibold text-ink-900">{t('Avant de commencer, chez Meta', 'Before you start, at Meta')}</div>
-      <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-700">
+      <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm text-ink-700">
         {prerequis.map((e) => <li key={e.fr}>{t(e.fr, e.en)}</li>)}
       </ol>
     </div>
@@ -644,7 +644,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             reponses={(['oui', 'non', 'nsp'] as const).map((r) => ({ cle: r, libelle: QUESTION_COMPTE[r], choisir: () => repondreA({ question: 'compte', reponse: r }) }))}
             aCote={(
               // À côté des réponses (Julien, 2026-12-17) : ce qu'est un compte Meta Business, dans sa fenêtre (lot 2).
-              <button type="button" data-testid="compte-meta-quoi" onClick={() => setFenetreCompte(true)} className="ml-1 text-sm font-semibold text-ink-900 underline">
+              <button type="button" data-testid="compte-meta-quoi" onClick={() => setFenetreCompte(true)} className="ms-1 text-sm font-semibold text-ink-900 underline">
                 {t('Qu’est-ce qu’un compte Meta Business ?', 'What is a Meta Business account?')}
               </button>
             )}
@@ -766,7 +766,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           {/* Les étapes à venir, grisées (Julien, 2026-11-17, lot 4) : après le paiement, le numéro et son code, puis la
               fenêtre de Meta. La première, en cours : obtenir le numéro quand il n'y a rien à payer. Au retour de Stripe,
               le paiement est fait et le numéro arrive : la deuxième passe en cours. */}
-          <ol data-testid="etapes-a-venir" className="mt-4 list-decimal space-y-1 pl-5 text-sm">
+          <ol data-testid="etapes-a-venir" className="mt-4 list-decimal space-y-1 ps-5 text-sm">
             <li className={paiementRecu ? 'text-ink-500 line-through' : 'font-semibold text-ink-900'} aria-current={paiementRecu ? undefined : 'step'}>
               {abonnement === undefined || abonne || inclus ? t(ETAPES_A_VENIR.obtenir.fr, ETAPES_A_VENIR.obtenir.en) : t(ETAPES_A_VENIR.payer.fr, ETAPES_A_VENIR.payer.en)}
             </li>
@@ -805,7 +805,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
               )}
             </div>
             {/* Les mêmes étapes que celles que Claude redit (`src/mcp/outils-numero.ts`) : une seule source. */}
-            <ol data-testid="etapes-numero-fourni" className="mt-4 list-decimal space-y-1 pl-5 text-sm text-ink-700">
+            <ol data-testid="etapes-numero-fourni" className="mt-4 list-decimal space-y-1 ps-5 text-sm text-ink-700">
               {(dansApplication ? ETAPES_COMPTE_FOURNI : ETAPES_NUMERO_FOURNI).map((e) => (
                 // L'étape de l'appel (`insiste`), en gras : celle où tout se joue (lot 2c).
                 <li key={e.fr} className={'insiste' in e && e.insiste ? 'font-semibold text-ink-900' : undefined} data-insiste={'insiste' in e && e.insiste ? '' : undefined}>
@@ -814,9 +814,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
               ))}
             </ol>
             {!dansApplication && (
-              <p data-testid="si-seul-text-message" className="mt-2 pl-5 text-xs text-ink-500">{t(SI_SEUL_TEXT_MESSAGE.fr, SI_SEUL_TEXT_MESSAGE.en)}</p>
+              <p data-testid="si-seul-text-message" className="mt-2 ps-5 text-xs text-ink-500">{t(SI_SEUL_TEXT_MESSAGE.fr, SI_SEUL_TEXT_MESSAGE.en)}</p>
             )}
-            {lienVideo && <div className="pl-5">{lienVideo}</div>}
+            {lienVideo && <div className="ps-5">{lienVideo}</div>}
             <div className="mt-4">
               {/* Mis dans l'application (plan 2026-10-31) : une fois le compte créé, la même fenêtre qu'en coexistence. */}
               {!dansApplication ? boutonFenetre : !application ? boutonCoexistence() : !qrDemande ? (
@@ -955,9 +955,9 @@ function Bulle({ declencheur, testid, children, auDessus = false }: { declencheu
         id={id}
         hidden={!ouverte}
         data-testid={`${testid}-bulle`}
-        className={`absolute left-0 z-20 w-72 max-w-[80vw] ${auDessus ? 'bottom-full pb-2' : 'top-full pt-2'}`}
+        className={`absolute start-0 z-20 w-72 max-w-[80vw] ${auDessus ? 'bottom-full pb-2' : 'top-full pt-2'}`}
       >
-        <span className="block rounded-carte border border-ink-200 bg-white p-3 text-left text-xs font-normal text-ink-700 shadow-lg">
+        <span className="block rounded-carte border border-ink-200 bg-white p-3 text-start text-xs font-normal text-ink-700 shadow-lg">
           {children}
         </span>
       </span>

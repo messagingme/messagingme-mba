@@ -37,7 +37,7 @@ describe('« Live Chat », et rien d’autre', () => {
   });
 
   it('le nom ne se traduit pas', () => {
-    for (const langue of ['de', 'es', 'it', 'pt', 'tr']) {
+    for (const langue of ['de', 'es', 'id', 'it', 'pt', 'tr']) {
       const entrees = Object.entries(JSON.parse(readFileSync(join(RACINE, `web/lib/langues/${langue}.json`), 'utf8')) as Record<string, string>);
       expect(entrees.filter(([cle]) => AUTRE_NOM.test(cle)), langue).toEqual([]);
       const nommees = entrees.filter(([cle]) => cle.includes('Live Chat'));

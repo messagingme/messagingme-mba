@@ -402,7 +402,7 @@ function ClauseOperands({ c, i, patch, allFields, changeField, tags, visiteursDu
 }
 
 /** Les langues proposées d'office : celles qu'on rencontre le plus. Toute autre se tape (code ISO 639-1). */
-const LANGUES_COURANTES = ['fr', 'en', 'es', 'de', 'it', 'pt', 'tr', 'nl', 'ar'];
+const LANGUES_COURANTES = ['fr', 'en', 'es', 'de', 'it', 'pt', 'tr', 'id', 'nl', 'ar'];
 
 /**
  * La langue à comparer, par son code ISO 639-1 (c'est ce que la traduction apprend), avec son nom en clair à côté pour

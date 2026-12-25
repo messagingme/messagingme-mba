@@ -12,11 +12,11 @@ import { causeDeCoupure } from '../src/meta/raison-coupure';
 import { LANGUES, type Langue } from '../web/lib/partage/langues';
 
 /**
- * LES E-MAILS EN SEPT LANGUES (plan 2026-12-22-console-six-langues, dernier lot) : chaque e-mail du catalogue est traduit
- * dans les cinq langues neuves, sans perdre une variable, un paragraphe ou son bouton, et part entier dans la langue de la
+ * LES E-MAILS DANS CHAQUE LANGUE (plan 2026-12-22-console-six-langues, dernier lot) : chaque e-mail du catalogue est traduit
+ * dans les langues neuves, sans perdre une variable, un paragraphe ou son bouton, et part entier dans la langue de la
  * personne. 🔴 Une traduction qui manquerait envoie l'anglais ENTIER, jamais un e-mail à moitié traduit.
  */
-const NEUVES = ['es', 'pt', 'de', 'it', 'tr'] as const;
+const NEUVES = ['es', 'pt', 'de', 'it', 'tr', 'id', 'ar'] as const;
 const T = '22222222-2222-4222-8222-222222222222';
 const modeles = CATALOGUE as readonly ModeleEmail[];
 const paragraphes = (corps: string) => corps.split(/\n\s*\n/).length;
@@ -59,6 +59,19 @@ describe.each(NEUVES)('les e-mails du produit en %s', (l) => {
     const dico = JSON.parse(readFileSync(join(__dirname, '..', 'web', 'lib', 'langues', `${l}.json`), 'utf8')) as Record<string, string>;
     for (const r of ['PRIMARY_INACTIVITY', 'COMPANION_INACTIVITY', 'BUSINESS_DOWNGRADE', 'CHANGE_NUMBER', 'ACCOUNT_DISCONNECTED', 'USER_RE_REGISTERED', 'INCONNUE']) {
       expect(causeDeCoupure(r)[l], r).toBe(dico[causeDeCoupure(r).en]);
+    }
+  });
+});
+
+describe('l’e-mail en arabe', () => {
+  it('🔴 se lit de droite à gauche, son numéro isolé de gauche à droite ; aucun autre ne change de sens', () => {
+    const m = (CATALOGUE as readonly ModeleEmail[]).find((x) => x.cle === 'coexistence_coupee')!;
+    const de = (l: Langue) => rendre(m, texteDOrigine(m, l).texte, { ...valeursExemple(m), numero: '+966 50 123 4567' }, l);
+    expect(de('ar').html).toMatch(/<html[^>]*dir="rtl"/);
+    expect(de('ar').text).toContain('\u2066+966 50 123 4567\u2069');
+    for (const l of LANGUES.filter((x) => x !== 'ar')) {
+      expect(de(l).html, l).not.toContain('rtl');
+      expect(de(l).text, l).not.toMatch(/[\u2066\u2069]/);
     }
   });
 });

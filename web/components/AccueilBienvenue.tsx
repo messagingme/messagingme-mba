@@ -84,7 +84,7 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
         </p>
         {/* Dans le flux sur un téléphone (il recouvrirait la fin du texte), à droite du bandeau au-delà. Notre film montre notre nom : pas chez une agence. */}
         {nom === null && <button type="button" data-testid="accueil-film-lire" onClick={() => setEnLecture(true)}
-          className="mt-4 flex items-center gap-2 rounded-full bg-white py-2 pl-2 pr-4 text-sm font-semibold text-navy-800 shadow-mm-md hover:bg-brand-50 sm:absolute sm:bottom-6 sm:right-6 sm:mt-0">
+          className="mt-4 flex items-center gap-2 rounded-full bg-white py-2 ps-2 pe-4 text-sm font-semibold text-navy-800 shadow-mm-md hover:bg-brand-50 sm:absolute sm:bottom-6 sm:end-6 sm:mt-0">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white"><Icone nom="ecouter" taille="petite" /></span>
           {t('Le film, 1 min', 'The film, 1 min')}
         </button>}
@@ -122,7 +122,7 @@ export function AccueilBienvenue({ tenantId, admin, fonctionOuverte, onFermer }:
                     <p className="text-xs text-ink-500">{t(e.detail.fr, e.detail.en)}</p>
                   </div>
                   {!e.faite && (
-                    <div className="flex w-full flex-wrap items-center gap-2 pl-10 sm:w-auto sm:pl-0">
+                    <div className="flex w-full flex-wrap items-center gap-2 ps-10 sm:w-auto sm:ps-0">
                       <span className="text-xs text-ink-500">{t(`${e.minutes} min`, `${e.minutes} min`)}</span>
                       {e.gestes.map((g) => (
                         <button key={g.cle} type="button" data-testid={`accueil-geste-${g.cle}`}

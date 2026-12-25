@@ -18,6 +18,8 @@ const CAUSES: ReadonlyMap<string, CauseCoupure> = new Map([
     de: 'Die WhatsApp Business-App wurde auf Ihrem Telefon seit etwa zwei Wochen nicht geöffnet.',
     it: 'L’app WhatsApp Business non viene aperta sul telefono da circa due settimane.',
     tr: 'WhatsApp Business uygulaması yaklaşık iki haftadır telefonunuzda açılmadı.',
+    id: 'Aplikasi WhatsApp Business belum dibuka di ponsel Anda selama sekitar dua minggu.',
+    ar: 'لم يُفتح تطبيق WhatsApp Business على هاتفك منذ أسبوعين تقريبًا.',
   }],
   ['COMPANION_INACTIVITY', {
     fr: 'Un appareil lié à votre compte WhatsApp est resté inactif environ 30 jours.',
@@ -27,6 +29,8 @@ const CAUSES: ReadonlyMap<string, CauseCoupure> = new Map([
     de: 'Ein mit Ihrem WhatsApp-Konto verknüpftes Gerät war etwa 30 Tage lang inaktiv.',
     it: 'Un dispositivo collegato al suo account WhatsApp è rimasto inattivo per circa 30 giorni.',
     tr: 'WhatsApp hesabınıza bağlı bir cihaz yaklaşık 30 gün etkin olmadı.',
+    id: 'Perangkat yang tertaut ke akun WhatsApp Anda tidak aktif selama sekitar 30 hari.',
+    ar: 'ظلّ جهاز مرتبط بحسابك على WhatsApp غير نشط لمدة 30 يومًا تقريبًا.',
   }],
   ['BUSINESS_DOWNGRADE', {
     fr: 'Le numéro a été enregistré dans l’application WhatsApp ordinaire. Vérifiez qu’il est de nouveau dans WhatsApp Business avant de continuer.',
@@ -36,6 +40,8 @@ const CAUSES: ReadonlyMap<string, CauseCoupure> = new Map([
     de: 'Die Nummer wurde in der normalen WhatsApp-App registriert. Prüfen Sie, ob sie wieder in WhatsApp Business ist, bevor Sie fortfahren.',
     it: 'Il numero è stato registrato nell’app WhatsApp normale. Verifichi che sia di nuovo in WhatsApp Business prima di continuare.',
     tr: 'Numara standart WhatsApp uygulamasına kaydedildi. Devam etmeden önce WhatsApp Business’a geri döndüğünü kontrol edin.',
+    id: 'Nomor ini didaftarkan di aplikasi WhatsApp biasa. Pastikan nomor sudah kembali ke WhatsApp Business sebelum melanjutkan.',
+    ar: 'سُجِّل الرقم في تطبيق WhatsApp العادي. تأكّد من أنه عاد إلى WhatsApp Business قبل المتابعة.',
   }],
   ['CHANGE_NUMBER', {
     fr: 'Le numéro de votre compte WhatsApp a été changé dans l’application. Écrivez-nous depuis la page Support avant de continuer.',
@@ -45,6 +51,8 @@ const CAUSES: ReadonlyMap<string, CauseCoupure> = new Map([
     de: 'Die Nummer Ihres WhatsApp-Kontos wurde in der App geändert. Schreiben Sie uns über die Seite „Support“, bevor Sie fortfahren.',
     it: 'Il numero del suo account WhatsApp è stato cambiato nell’app. Ci scriva dalla pagina Assistenza prima di continuare.',
     tr: 'WhatsApp hesabınızın numarası uygulamada değiştirildi. Devam etmeden önce Destek sayfasından bize yazın.',
+    id: 'Nomor akun WhatsApp Anda telah diganti di aplikasi. Hubungi kami dari halaman Dukungan sebelum melanjutkan.',
+    ar: 'تغيّر رقم حسابك على WhatsApp في التطبيق. راسلنا من صفحة الدعم قبل المتابعة.',
   }],
   ['ACCOUNT_DISCONNECTED', {
     fr: 'Le compte WhatsApp a été supprimé, ou déconnecté par WhatsApp.',
@@ -54,6 +62,8 @@ const CAUSES: ReadonlyMap<string, CauseCoupure> = new Map([
     de: 'Das WhatsApp-Konto wurde gelöscht oder von WhatsApp getrennt.',
     it: 'L’account WhatsApp è stato eliminato, o disconnesso da WhatsApp.',
     tr: 'WhatsApp hesabı silindi veya WhatsApp tarafından bağlantısı kesildi.',
+    id: 'Akun WhatsApp telah dihapus, atau diputus oleh WhatsApp.',
+    ar: 'حُذف حساب WhatsApp، أو فصله WhatsApp.',
   }],
   ['USER_RE_REGISTERED', {
     fr: 'Le numéro a été enregistré de nouveau dans l’application, par exemple sur un nouveau téléphone.',
@@ -63,6 +73,8 @@ const CAUSES: ReadonlyMap<string, CauseCoupure> = new Map([
     de: 'Die Nummer wurde in der App erneut registriert, zum Beispiel auf einem neuen Telefon.',
     it: 'Il numero è stato registrato di nuovo nell’app, per esempio su un nuovo telefono.',
     tr: 'Numara uygulamada yeniden kaydedildi, örneğin yeni bir telefonda.',
+    id: 'Nomor ini didaftarkan lagi di aplikasi, misalnya di ponsel baru.',
+    ar: 'سُجِّل الرقم مجددًا في التطبيق، على هاتف جديد مثلًا.',
   }],
 ]);
 
@@ -75,6 +87,8 @@ const CAUSE_INCONNUE: CauseCoupure = {
   de: 'Das passiert zum Beispiel, wenn die App etwa zwei Wochen lang nicht geöffnet wird oder wenn die Nummer in die normale WhatsApp-App wechselt.',
   it: 'Succede per esempio quando l’app non viene aperta per circa due settimane, o quando il numero passa all’app WhatsApp normale.',
   tr: 'Bu, örneğin uygulama yaklaşık iki hafta açılmadığında veya numara standart WhatsApp uygulamasına geçtiğinde olur.',
+  id: 'Ini terjadi misalnya saat aplikasi tidak dibuka selama sekitar dua minggu, atau saat nomor pindah ke aplikasi WhatsApp biasa.',
+  ar: 'يحدث ذلك مثلًا عندما لا يُفتح التطبيق لمدة أسبوعين تقريبًا، أو عندما ينتقل الرقم إلى تطبيق WhatsApp العادي.',
 };
 
 export function causeDeCoupure(raison: string | null | undefined): CauseCoupure {

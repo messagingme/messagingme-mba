@@ -4,8 +4,24 @@
  * i18n.tsx le ré-exporte pour que les composants continuent d'importer { Locale } depuis '@/lib/i18n'.
  */
 import { nommerIci } from './marque';
-import { BALISES, LANGUES, baseDe, estLangue, langueDuPays, type Langue } from './partage/langues';
-export { LANGUES, baseDe, estLangue, langueDuPays, type Langue };
+import { BALISES, LANGUES as TOUTES, baseDe, estLangue as estUneLangue, estPartielle, langueDuPays as langueDuPaysParmiToutes, type Langue } from './partage/langues';
+export { baseDe, estPartielle, type Langue };
+
+/**
+ * 🔴 PAS ENCORE proposées : cette console se publie au push, et l'API d'avant refuserait ces langues (la base aussi, avant 0391).
+ * À retirer une fois l'API déployée, avec les tests qui attendent neuf langues (plan 2026-12-25-console-indonesien-arabe).
+ */
+const PAS_ENCORE: ReadonlySet<Langue> = new Set<Langue>(['id', 'ar']);
+export const LANGUES: readonly Langue[] = TOUTES.filter((l) => !PAS_ENCORE.has(l));
+export const estLangue = (v: unknown): v is Langue => estUneLangue(v) && !PAS_ENCORE.has(v);
+export const langueDuPays = (pays: string | null | undefined): Langue | null => {
+  const l = langueDuPaysParmiToutes(pays);
+  return estLangue(l) ? l : null;
+};
+
+/** Les pages écrites dans une langue partielle (l'arabe) : les pages sans session et le tunnel du numéro. */
+const PAGES_DE_L_ARRIVEE = /^\/(signup|login|forgot|reset|invite|brancher|demarrer|connecter-whatsapp)(\/|$)/;
+export const pageDeLArrivee = (chemin: string | null): boolean => PAGES_DE_L_ARRIVEE.test(chemin ?? '');
 
 /**
  * LA LANGUE DE BASE : celle dans laquelle chaque texte est écrit dans le code, `t('fr', 'en')`. 🔴 Les autres langues
@@ -30,6 +46,7 @@ export const ici = (fr: string, en: string): string => dire(baseDe(affichee.lang
 /** Chaque langue nommée dans SA langue : c'est ainsi qu'on la reconnaît dans une liste. */
 export const NOMS_LANGUES: Readonly<Record<Langue, string>> = {
   fr: 'Français', en: 'English', es: 'Español', pt: 'Português', de: 'Deutsch', it: 'Italiano', tr: 'Türkçe',
+  id: 'Indonesia', ar: 'العربية',
 };
 
 /** Clé de persistance de la langue CHOISIE (un clic, un lien `?lang=`). */
@@ -49,7 +66,7 @@ export function langueDeLAdresse(recherche: string): Langue | null {
 }
 
 /**
- * LA LANGUE DU NAVIGATEUR si c'est l'une des nôtres, `null` sinon (« nl », « ar », ou rien de dit).
+ * LA LANGUE DU NAVIGATEUR si c'est l'une des nôtres, `null` sinon (« nl », « pl », ou rien de dit).
  * `navigator.language` est la PREMIÈRE langue de `navigator.languages`, celle que la personne a mise en tête.
  */
 export function langueDuNavigateur(langue: string | null | undefined): Langue | null {
@@ -71,12 +88,17 @@ export interface SourcesDeLangue {
  * mémorisé, la langue du navigateur, le pays de l'IP, puis l'ANGLAIS (décision de Julien, 2026-12-22 : « quand on ne sait
  * pas, l'anglais »). Le navigateur et le pays ne sont JAMAIS mémorisés : seul un choix explicite s'impose ensuite.
  *
+ * 🔴 Un navigateur en ARABE cède au pays quand celui-ci s'ouvre dans une autre de nos langues : au Maroc, en Algérie, en
+ * Tunisie, une console entière en français vaut mieux qu'un tunnel en arabe suivi d'une console en anglais.
+ *
  * `demanderPays` : rien n'a tranché avant le pays, et il n'a pas été demandé.
  */
 export function langueInitiale(o: SourcesDeLangue): { langue: Langue; memoriser: boolean; demanderPays: boolean } {
   const choisie = estLangue(o.memorisee) ? o.memorisee : null;
-  const sue = choisie ?? langueDuNavigateur(o.navigateur) ?? langueDuPays(o.pays);
-  const demanderPays = sue === null && o.pays === null;
+  const navigateur = langueDuNavigateur(o.navigateur);
+  const ferme = navigateur !== null && !estPartielle(navigateur) ? navigateur : null;
+  const sue = choisie ?? ferme ?? langueDuPays(o.pays) ?? navigateur;
+  const demanderPays = choisie === null && ferme === null && o.pays === null;
   const parLAdresse = langueDeLAdresse(o.recherche);
   if (parLAdresse) return { langue: parLAdresse, memoriser: true, demanderPays: false };
   return { langue: sue ?? 'en', memoriser: false, demanderPays };

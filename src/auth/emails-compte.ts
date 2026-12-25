@@ -138,6 +138,34 @@ const INVITATION: Readonly<Record<Langue, TextesInvitation>> = {
     duree: 'Bu davet bağlantısı 7 gün geçerlidir.',
     pied: 'Messaging Me, WhatsApp için konuşma platformu. Bu mesajı beklemiyorsanız dikkate almayın.',
   },
+  id: {
+    accroche: (qui, espace) => (qui && espace ? `${qui} mengundang Anda bergabung ke ruang kerja ${espace} di Messaging Me.`
+      : espace ? `Anda diundang bergabung ke ruang kerja ${espace} di Messaging Me.`
+        : qui ? `${qui} mengundang Anda bergabung ke ruang kerjanya di Messaging Me.`
+          : 'Anda diundang bergabung ke sebuah ruang kerja di Messaging Me.'),
+    titre: (espace) => (espace ? `Bergabunglah dengan ${espace} di Messaging Me` : 'Bergabunglah dengan tim Anda di Messaging Me'),
+    role: (role) => `Peran Anda di tim: ${role}.`,
+    roles: { admin: 'administrator', manager: 'manajer', agent: 'agen' },
+    entrer: 'Tombol di bawah membuka undangan: Anda bergabung dengan Google atau dengan kata sandi.',
+    lien: 'Buka tautan ini untuk bergabung ke ruang kerja, dengan Google atau dengan kata sandi:',
+    bouton: 'Bergabung ke ruang kerja',
+    duree: 'Tautan undangan ini berlaku selama 7 hari.',
+    pied: 'Messaging Me, platform percakapan untuk WhatsApp. Jika Anda tidak menunggu pesan ini, abaikan saja.',
+  },
+  ar: {
+    accroche: (qui, espace) => (qui && espace ? `تلقّيت دعوة من ${qui} للانضمام إلى مساحة العمل ${espace} على Messaging Me.`
+      : espace ? `أنت مدعوّ للانضمام إلى مساحة العمل ${espace} على Messaging Me.`
+        : qui ? `تلقّيت دعوة من ${qui} للانضمام إلى مساحة العمل على Messaging Me.`
+          : 'أنت مدعوّ للانضمام إلى مساحة عمل على Messaging Me.'),
+    titre: (espace) => (espace ? `انضمّ إلى ${espace} على Messaging Me` : 'انضمّ إلى فريقك على Messaging Me'),
+    role: (role) => `دورك في الفريق: ${role}.`,
+    roles: { admin: 'مسؤول', manager: 'مدير', agent: 'موظف خدمة العملاء' },
+    entrer: 'يفتح الزر أدناه الدعوة: يمكنك الدخول بحساب Google أو بكلمة مرور.',
+    lien: 'افتح هذا الرابط للانضمام إلى مساحة العمل، بحساب Google أو بكلمة مرور:',
+    bouton: 'الانضمام إلى مساحة العمل',
+    duree: 'رابط الدعوة هذا صالح لمدة 7 أيام.',
+    pied: 'Messaging Me، منصة المحادثات على WhatsApp. إذا لم تكن تنتظر هذه الرسالة، فتجاهلها.',
+  },
 };
 
 /** Dans un corps HTML déjà échappé, le nom de l'agence (saisi par elle) s'échappe aussi. */
@@ -152,6 +180,8 @@ const SANS_GOOGLE: Readonly<Record<Langue, { entrer: string; lien: string }>> = 
   de: { entrer: 'Die Schaltfläche unten öffnet die Einladung: Sie treten mit einem Passwort bei.', lien: 'Öffnen Sie diesen Link, um dem Arbeitsbereich beizutreten:' },
   it: { entrer: 'Il pulsante qui sotto apre l’invito: può entrare con una password.', lien: 'Apra questo link per entrare nello spazio:' },
   tr: { entrer: 'Aşağıdaki düğme daveti açar: bir parolayla katılırsınız.', lien: 'Çalışma alanına katılmak için bu bağlantıyı açın:' },
+  id: { entrer: 'Tombol di bawah membuka undangan: Anda bergabung dengan kata sandi.', lien: 'Buka tautan ini untuk bergabung ke ruang kerja:' },
+  ar: { entrer: 'يفتح الزر أدناه الدعوة: يمكنك الدخول بكلمة مرور.', lien: 'افتح هذا الرابط للانضمام إلى مساحة العمل:' },
 };
 
 /** L'invitation d'un membre. L'appel reste neutre (« Rejoindre l'espace ») : la page demande, selon l'adresse, Google ou un mot de passe. */
@@ -241,6 +271,22 @@ const REINITIALISATION: Readonly<Record<Langue, TextesReinitialisation>> = {
     duree: 'Bağlantı 1 saat geçerlidir.',
     ignorer: 'Bu isteği siz yapmadıysanız bu mesajı dikkate almayın: parolanız değişmez.',
     pied: 'Messaging Me, WhatsApp için konuşma platformu.',
+  },
+  id: {
+    sujet: 'Atur ulang kata sandi Messaging Me Anda',
+    corps: 'Anda meminta pengaturan ulang kata sandi. Buka tautan ini untuk memilih kata sandi baru.',
+    bouton: 'Pilih kata sandi baru',
+    duree: 'Tautan berlaku selama 1 jam.',
+    ignorer: 'Jika Anda tidak membuat permintaan ini, abaikan pesan ini: kata sandi Anda tidak berubah.',
+    pied: 'Messaging Me, platform percakapan untuk WhatsApp.',
+  },
+  ar: {
+    sujet: 'أعد تعيين كلمة مرورك على Messaging Me',
+    corps: 'طلبت إعادة تعيين كلمة مرورك. افتح هذا الرابط لاختيار كلمة مرور جديدة.',
+    bouton: 'اختيار كلمة مرور جديدة',
+    duree: 'الرابط صالح لمدة ساعة واحدة.',
+    ignorer: 'إذا لم تكن أنت من قدّم هذا الطلب، فتجاهل هذه الرسالة: لن تتغيّر كلمة مرورك.',
+    pied: 'Messaging Me، منصة المحادثات على WhatsApp.',
   },
 };
 

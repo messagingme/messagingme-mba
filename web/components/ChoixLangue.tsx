@@ -18,13 +18,13 @@ export function ChoixLangue({ onChoisir, enLigne = false }: { onChoisir?: (l: La
   const { langue, setLangue } = useLocale();
   if (enLigne) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-labelledby="choix-langue-titre" data-testid="choix-langue">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5" role="group" aria-labelledby="choix-langue-titre" data-testid="choix-langue">
         <p id="choix-langue-titre" className="text-sm font-semibold text-ink-900">{t('Choisissez votre langue', 'Choose your language')}</p>
-        <div className="flex flex-wrap gap-1.5 max-sm:grid max-sm:w-full max-sm:grid-cols-7">
+        <div className="flex flex-wrap gap-1 max-sm:grid max-sm:gap-1.5 max-sm:w-full max-sm:grid-cols-5">
           {LANGUES.map((l) => (
             <button key={l} type="button" lang={l} data-testid={`choix-langue-${l}`} aria-pressed={langue === l}
               onClick={() => { setLangue(l); onChoisir?.(l); }}
-              className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors duration-150 max-sm:h-10 max-sm:justify-center max-sm:px-0 ${langue === l ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-700 hover:border-ink-300 hover:bg-ink-50'}`}>
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-medium transition-colors duration-150 max-sm:h-10 max-sm:justify-center max-sm:px-0 ${langue === l ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 bg-white text-ink-700 hover:border-ink-300 hover:bg-ink-50'}`}>
               <Drapeau langue={l} className="h-[14px] w-[21px]" />
               <span className="max-sm:sr-only">{NOMS_LANGUES[l]}</span>
             </button>
@@ -35,8 +35,8 @@ export function ChoixLangue({ onChoisir, enLigne = false }: { onChoisir?: (l: La
   }
   return (
     <div className="px-6 pb-4 pt-5" role="group" aria-labelledby="choix-langue-titre" data-testid="choix-langue">
-      <p id="choix-langue-titre" className="pr-8 text-sm font-semibold text-ink-900">{t('Choisissez votre langue', 'Choose your language')}</p>
-      <div className="mt-3 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+      <p id="choix-langue-titre" className="pe-8 text-sm font-semibold text-ink-900">{t('Choisissez votre langue', 'Choose your language')}</p>
+      <div className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
         {LANGUES.map((l) => (
           <button key={l} type="button" lang={l} data-testid={`choix-langue-${l}`} aria-pressed={langue === l}
             onClick={() => { setLangue(l); onChoisir?.(l); }}

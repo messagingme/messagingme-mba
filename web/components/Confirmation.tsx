@@ -5,7 +5,7 @@ import '@/lib/arrivee';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { useT } from '@/lib/i18n';
+import { useT, ZoneLangue } from '@/lib/i18n';
 import { Bouton } from '@/components/Bouton';
 import { Modale } from '@/components/Modale';
 
@@ -135,6 +135,7 @@ export function ConfirmationProvider({ children }: { children: React.ReactNode }
     <ContexteConfirmation.Provider value={demander}>
       {children}
       {enCours && (
+        <ZoneLangue>
         <Modale
           titre={enCours.titre}
           taille="petite"
@@ -153,6 +154,7 @@ export function ConfirmationProvider({ children }: { children: React.ReactNode }
         >
           <p className="whitespace-pre-line text-sm text-ink-900" data-testid="confirmation-message">{enCours.message}</p>
         </Modale>
+        </ZoneLangue>
       )}
     </ContexteConfirmation.Provider>
   );

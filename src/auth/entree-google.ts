@@ -28,6 +28,8 @@ const NOMS_ESPACE: Readonly<Record<Langue, { de(nom: string): string; sansNom: s
   it: { de: (nom) => `Spazio di ${nom}`, sansNom: 'Il mio spazio' },
   // Le nom reste nu : un suffixe turc collé à un nom propre dépend de sa dernière voyelle.
   tr: { de: (nom) => `${nom} çalışma alanı`, sansNom: 'Çalışma alanım' },
+  id: { de: (nom) => `Ruang kerja ${nom}`, sansNom: 'Ruang kerja saya' },
+  ar: { de: (nom) => `مساحة عمل ${nom}`, sansNom: 'مساحة عملي' },
 };
 
 /** Le nom de l'espace qu'une adresse inconnue crée par Google, dans la langue de l'écran où elle s'est connectée. */

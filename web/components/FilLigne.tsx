@@ -63,8 +63,8 @@ export function EtapeTunnel({ testid, numero, statut, titre, detail, children, n
           <div className={`text-sm font-semibold ${statut === 'a_venir' ? 'text-ink-500' : 'text-ink-900'}`}>{titre}</div>
         </div>
       </div>
-      {detail && <div className="mt-2 pl-10 text-sm text-ink-700">{detail}</div>}
-      {children && <div className="mt-3 pl-10">{children}</div>}
+      {detail && <div className="mt-2 ps-10 text-sm text-ink-700">{detail}</div>}
+      {children && <div className="mt-3 ps-10">{children}</div>}
     </li>
   );
 }

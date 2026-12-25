@@ -83,7 +83,7 @@ describe('/ops/emails', () => {
     await server.close();
   });
 
-  it('🔴 les sept langues se lisent et se voient en aperçu ; `/ops` ne réécrit que le français et l’anglais', async () => {
+  it('🔴 toutes les langues se lisent et se voient en aperçu ; `/ops` ne réécrit que le français et l’anglais', async () => {
     const { server, ecrits } = monterOps();
     const liste = (await server.inject({ method: 'GET', url: '/ops/emails', headers: ops }))
       .json<{ modeles: Array<{ cle: string; textes: Record<string, { origine: TexteEmail; modifie: unknown }> }> }>();
@@ -144,7 +144,7 @@ describe('/ops/emails', () => {
     const res = await server.inject({ method: 'POST', url: '/ops/emails/numero_libere/essai', headers: ops, payload: { langue: 'en' } });
     expect(res.statusCode).toBe(200);
     expect(envois).toEqual([{ to: ADRESSE_OPS, subject: '[Essai] Your WhatsApp number has been released' }]);
-    for (const l of ['es', 'pt', 'de', 'it', 'tr'] as const) {
+    for (const l of ['es', 'pt', 'de', 'it', 'tr', 'id', 'ar'] as const) {
       expect((await server.inject({ method: 'POST', url: '/ops/emails/numero_libere/essai', headers: ops, payload: { langue: l } })).statusCode).toBe(200);
       expect(envois.at(-1)).toEqual({ to: ADRESSE_OPS, subject: `[Essai] ${TRADUCTIONS[l].emails.numero_libere!.sujet}` });
     }

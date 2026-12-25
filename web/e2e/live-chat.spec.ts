@@ -1,7 +1,7 @@
 import { test, expect, type Page } from './aide/test';
 import { pasDeDebordement } from './aide/largeur';
 import { mockAccueil } from './support/accueil';
-import { LANGUES } from '../lib/partage/langues';
+import { LANGUES } from '../lib/locale';
 
 /**
  * LE LIVE CHAT DANS LA CONSOLE (Julien, 2026-12-24) : un canal de plus pour qui a déjà WhatsApp, jamais une question du tunnel d'inscription.

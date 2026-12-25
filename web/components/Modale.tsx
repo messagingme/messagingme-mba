@@ -187,7 +187,7 @@ export function Modale({
             onClick={onClose}
             data-testid={testIdFermer}
             aria-label={t('Fermer', 'Close')}
-            className="sans-impression absolute right-3 top-3 z-10 rounded-controle p-1 text-ink-400 transition-colors duration-150 hover:bg-ink-50 hover:text-ink-900"
+            className="sans-impression absolute end-3 top-3 z-10 rounded-controle p-1 text-ink-400 transition-colors duration-150 hover:bg-ink-50 hover:text-ink-900"
           ><Icone nom="fermer" /></button>
         )}
         <div className={`min-h-0 flex-1 ${taille === 'plein' ? 'overflow-auto p-3' : sansEntete ? 'overflow-y-auto' : 'overflow-y-auto px-5 py-4'}`}>{children}</div>

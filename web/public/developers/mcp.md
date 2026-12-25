@@ -318,7 +318,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | list_conversations | mcp:read | Les conversations, la plus active en premier, sur une période si besoin, par dossier (urgentes, signalées, traitées, archivées), par membre, par groupe ou par recherche, avec le contact de chacune. |
 | get_conversation | mcp:read | Le détail d’un fil, à qui ou à quel groupe il est confié, et surtout si la fenêtre de 24 h est ouverte. |
-| get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin ; les messages reçus traduits dans l’une des sept langues de la console si on le demande, sur le crédit IA. |
+| get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin ; les messages reçus traduits dans l’une des langues de la console si on le demande, sur le crédit IA. |
 | reply_in_open_window | mcp:write | Répondre, uniquement si la fenêtre de 24 h est ouverte ; sur un numéro relié par QR code, hors de la fenêtre, la réponse à un client qui a écrit part en file ; ce numéro n’écrit jamais en premier. |
 | send_message | mcp:write | Envoyer dans la fenêtre de 24 h une image, un document, un lieu, des boutons, une liste ou un bouton lien, au format de Meta ; un fichier de la médiathèque se donne par son adresse. |
 | control_conversation | mcp:write | Prendre la main sur un fil, ou la rendre au répondeur automatique, qui répondra au message suivant. |

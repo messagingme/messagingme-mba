@@ -2,6 +2,7 @@
 
 import { Logo } from '@/components/Logo';
 import { LocaleToggle } from '@/components/LocaleToggle';
+import { ZoneLangue } from '@/lib/i18n';
 import { TitrePage } from '@/components/TitrePage';
 
 /**
@@ -24,8 +25,8 @@ export function CadreSansCompte({
 }) {
   const guide = largeur === 'formulaire';
   return (
-    <main className={guide ? 'relative flex min-h-screen justify-center px-4 py-10' : 'relative flex min-h-screen items-center justify-center px-4 py-8'}>
-      <div className="absolute right-4 top-4">
+    <ZoneLangue><main className={guide ? 'relative flex min-h-screen justify-center px-4 py-10' : 'relative flex min-h-screen items-center justify-center px-4 py-8'}>
+      <div className="absolute end-4 top-4">
         <LocaleToggle />
       </div>
       <div className={guide ? 'w-full max-w-formulaire' : 'w-full max-w-sm'}>
@@ -36,6 +37,6 @@ export function CadreSansCompte({
         </div>
         {children}
       </div>
-    </main>
+    </main></ZoneLangue>
   );
 }

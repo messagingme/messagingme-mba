@@ -8,7 +8,7 @@ import { Squelette } from '@/components/Squelette';
 import { ParcoursNumero } from '@/components/ParcoursNumero';
 import { MesureEntree } from '@/components/MesureEntree';
 import { noterEtape } from '@/lib/mesure';
-import { useT } from '@/lib/i18n';
+import { useT, ZoneLangue } from '@/lib/i18n';
 import { useMarque } from '@/lib/marque-contexte';
 import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
 import { apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
@@ -79,8 +79,8 @@ export default function BrancherPage() {
 
   return (
     <>
-    <main className="relative flex min-h-screen items-start justify-center px-4 py-12">
-      <div className="absolute right-4 top-4"><LocaleToggle /></div>
+    <ZoneLangue><main className="relative flex min-h-screen items-start justify-center px-4 py-12">
+      <div className="absolute end-4 top-4"><LocaleToggle /></div>
       <div className="w-full max-w-formulaire">
         <Logo className="mx-auto mb-6 h-9 w-auto" />
         <TitrePage>{t('Connecter WhatsApp', 'Connect WhatsApp')}</TitrePage>
@@ -135,7 +135,7 @@ export default function BrancherPage() {
           </p>
         )}
       </div>
-    </main>
+    </main></ZoneLangue>
     {lien && !refuse && <MesureEntree page="/brancher" />}
     </>
   );

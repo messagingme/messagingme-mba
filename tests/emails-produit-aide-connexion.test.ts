@@ -126,7 +126,7 @@ describe('l’encadré de notre assistant WhatsApp', () => {
     expect(await de(async () => { throw new Error('base injoignable'); })).not.toHaveProperty(CLE_ASSISTANT);
   });
 
-  it('🔴 les quatre e-mails le montrent dans les sept langues, sous le bouton, le message déjà écrit', () => {
+  it('🔴 les quatre e-mails le montrent dans chaque langue, sous le bouton, le message déjà écrit', () => {
     for (const cle of CLES_AIDE_CONNEXION) for (const l of LANGUES) {
       const { html, text } = ecrit(cle, l, { [CLE_ASSISTANT]: NUMERO });
       const lien = `https://wa.me/33612345678?text=${encodeURIComponent(MOTS_ASSISTANT[l].message)}`;

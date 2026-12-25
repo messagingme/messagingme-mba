@@ -200,7 +200,7 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     fonction: null,
     description:
       'The e-mail preferences of the person connected, as their My account page shows them; they are the person\'s, in '
-      + 'every workspace of their address: the language of the e-mails (language: fr, en, es, pt, de, it or tr), the information e-mails '
+      + `every workspace of their address: the language of the e-mails (language: ${LANGUES.join(', ')}), the information e-mails `
       + '(information_emails: welcome, tips, recap, offers) and the e-mails warning that a conversation waits for the team '
       + '(team_alerts). The service e-mails (security, invoices) are always sent.',
     annotations: lecture('Read my e-mail preferences'),
@@ -217,7 +217,7 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     fonction: null,
     description:
       'Sets the e-mail preferences of the person connected, as their My account page does (they are the person\'s, in '
-      + 'every workspace of their address): language (fr, en, es, pt, de, it or tr), information_emails (false stops the welcome, tips, '
+      + `every workspace of their address): language (${LANGUES.join(', ')}), information_emails (false stops the welcome, tips, `
       + 'recap and offers e-mails; receiving them again is a consent the person gives on their My account page, never '
       + 'from here) and team_alerts (the e-mails warning that a conversation waits for the team), each optional, at least '
       + 'one given; what is omitted stays. Returns the preferences read again.',

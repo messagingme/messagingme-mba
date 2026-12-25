@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './aide/test';
-import { LANGUES } from '../lib/partage/langues';
+import { LANGUES } from '../lib/locale';
 
 /**
  * UN VISITEUR DU SITE DANS LA CONSOLE (lot 2 de `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). Il arrive dans la même

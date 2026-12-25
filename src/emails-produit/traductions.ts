@@ -1,14 +1,16 @@
 import { baseDe, type Langue } from '../../web/lib/partage/langues';
 import { LIGNES_AIDE, type CleEmail, type LigneAide, type ModeleEmail, type TexteEmail } from './catalogue';
+import { AR } from './langues/ar';
 import { DE } from './langues/de';
 import { ES } from './langues/es';
+import { ID } from './langues/id';
 import { IT } from './langues/it';
 import { PT } from './langues/pt';
 import { TR } from './langues/tr';
 
 /**
- * LES E-MAILS DU PRODUIT DANS LES CINQ LANGUES AJOUTÉES LE 2026-12-22. Le français et l'anglais restent au catalogue,
- * et `/ops` ne réécrit qu'eux : un texte réécrit là ne change donc pas les cinq autres.
+ * LES E-MAILS DU PRODUIT DANS LES LANGUES AJOUTÉES DEPUIS LE 2026-12-22. Le français et l'anglais restent au catalogue,
+ * et `/ops` ne réécrit qu'eux : un texte réécrit là ne change donc pas les autres.
  *
  * 🔴 UN E-MAIL SANS TRADUCTION PART EN ANGLAIS, EN ENTIER (cadre, dates et désinscription compris) : ajouter un e-mail au
  * catalogue n'attend personne, et personne ne reçoit un message à moitié traduit.
@@ -21,7 +23,7 @@ export interface TraductionsEmails {
   readonly aide: Readonly<Partial<Record<keyof typeof LIGNES_AIDE, { readonly libelle: string; readonly page?: string }>>>;
 }
 
-export const TRADUCTIONS: Readonly<Record<Exclude<Langue, 'fr' | 'en'>, TraductionsEmails>> = { es: ES, pt: PT, de: DE, it: IT, tr: TR };
+export const TRADUCTIONS: Readonly<Record<Exclude<Langue, 'fr' | 'en'>, TraductionsEmails>> = { es: ES, pt: PT, de: DE, it: IT, tr: TR, id: ID, ar: AR };
 
 const CLES_AIDE = Object.keys(LIGNES_AIDE) as Array<keyof typeof LIGNES_AIDE>;
 

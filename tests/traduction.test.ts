@@ -436,7 +436,7 @@ describe('traducteur : ce qui part au modele', () => {
 
 describe('estLangueConsole', () => {
   it('n accepte que les langues de la console', () => {
-    for (const l of ['fr', 'en', 'es', 'pt', 'de', 'it', 'tr']) expect(estLangueConsole(l), l).toBe(true);
+    for (const l of ['fr', 'en', 'es', 'pt', 'de', 'it', 'tr', 'id', 'ar']) expect(estLangueConsole(l), l).toBe(true);
     // 'nl' est une langue parfaitement valide pour un CONTACT, et c'est pour ca qu'il faut verifier
     // qu'elle est refusee ici : la colonne `traduction_langue` ne l'accepterait pas non plus.
     expect(estLangueConsole('nl')).toBe(false);

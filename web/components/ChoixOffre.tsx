@@ -163,17 +163,20 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
   const defiler = () => {
     const r = rail.current;
     const pas = (r?.querySelector('[data-carte-offre]')?.getBoundingClientRect().width ?? 0) + ecart;
-    if (r) r.scrollTo({ left: defile ? 0 : r.scrollLeft + Math.max(1, Math.floor((r.clientWidth + ecart) / pas)) * pas });
+    if (!r) return;
+    const avance = Math.max(1, Math.floor((r.clientWidth + ecart) / pas)) * pas;
+    // De droite à gauche (l'arabe), la suite du rail est du côté négatif.
+    r.scrollTo({ left: defile ? 0 : r.scrollLeft + (getComputedStyle(r).direction === 'rtl' ? -avance : avance) });
   };
   return (
     <section data-testid="choix-offre" className="mt-6">
       <div className={`flex flex-wrap items-baseline gap-x-4 gap-y-1 transition-opacity duration-300 motion-reduce:transition-none ${partie ? 'opacity-0' : ''}`}>
         <h2 className="text-lg font-semibold text-ink-900">{t(QUESTION_OFFRE.texte.fr, QUESTION_OFFRE.texte.en)}</h2>
         <p className="text-sm"><a href={t(QUESTION_OFFRE.tarifs.fr, QUESTION_OFFRE.tarifs.en)} target="_blank" rel="noopener" className="font-semibold text-ink-900 underline" data-testid="offre-comparer">{t(QUESTION_OFFRE.precision.fr, QUESTION_OFFRE.precision.en)}</a></p>
-        <button type="button" onClick={defiler} disabled={partie !== null} data-testid="offre-defiler" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-900 underline max-sm:hidden sm:ml-auto">
-          {defile && <Icone nom="precedent" taille="petite" />}
+        <button type="button" onClick={defiler} disabled={partie !== null} data-testid="offre-defiler" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-900 underline max-sm:hidden sm:ms-auto">
+          {defile && <Icone nom="precedent" taille="petite" className="rtl:-scale-x-100" />}
           {defile ? t('Revenir aux premières formules', 'Back to the first plans') : t('Voir Business et Entreprise', 'See Business and Enterprise')}
-          {!defile && <Icone nom="suivant" taille="petite" />}
+          {!defile && <Icone nom="suivant" taille="petite" className="rtl:-scale-x-100" />}
         </button>
       </div>
       {/* Le carrousel : chaque formule en colonne, la carte et son geste dessous ; Business et Entreprise hors du cadre, à
@@ -182,7 +185,7 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
       <div
         ref={rail}
         data-testid="offre-carrousel"
-        onScroll={({ currentTarget: r }) => { setDefile(r.scrollLeft > 0 && r.scrollLeft >= r.scrollWidth - r.clientWidth - 40); }}
+        onScroll={({ currentTarget: r }) => { const x = Math.abs(r.scrollLeft); setDefile(x > 0 && x >= r.scrollWidth - r.clientWidth - 40); }}
         style={{ ['--largeur' as string]: `calc((100% - ${(visibles - 1) * ecart}px) / ${visibles})` }}
         className={`-mx-1 mt-3 scroll-px-1 px-1 pb-2 grid auto-cols-[max(var(--largeur),17.5rem)] grid-flow-col grid-rows-[auto_1fr_auto] snap-x snap-mandatory gap-x-4 scroll-smooth max-sm:auto-cols-[86%] motion-reduce:scroll-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${partie ? 'overflow-hidden' : 'overflow-x-auto'}`}
       >

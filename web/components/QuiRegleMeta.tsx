@@ -392,10 +392,10 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
 
   // La carte chez Meta : sur Connecter WhatsApp elle ouvre le guide, sauf un numéro connecté dont l'option n'est pas arrêtée.
   const boutonCarte = lieu === 'accueil' ? (
-    <Link href="/connecter-whatsapp" data-testid="carte-meta-choisir" className={classesBouton('secondaire', 'normale', 'w-full whitespace-normal py-3 text-left')}>{t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}</Link>
+    <Link href="/connecter-whatsapp" data-testid="carte-meta-choisir" className={classesBouton('secondaire', 'normale', 'w-full whitespace-normal py-3 text-start')}>{t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}</Link>
   ) : !connecte ? (
     // Les deux réponses à égalité tant que rien n'est choisi ; la ligne de crédit passe en gris une fois la carte prise.
-    <Bouton type="button" className="w-full whitespace-normal py-3 text-left" variante={carteActive || carte === null ? 'principal' : 'secondaire'} aria-pressed={carteActive} disabled={fenetreOuverte} onClick={choisirCarte} data-testid="carte-meta-choisir">
+    <Bouton type="button" className="w-full whitespace-normal py-3 text-start" variante={carteActive || carte === null ? 'principal' : 'secondaire'} aria-pressed={carteActive} disabled={fenetreOuverte} onClick={choisirCarte} data-testid="carte-meta-choisir">
       {t(QUESTION_PAIEMENT.carte.titre.fr, QUESTION_PAIEMENT.carte.titre.en)}
     </Bouton>
   ) : etat === 'arretee' && admin ? (
@@ -434,7 +434,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
           (2026-12-17), chacun ouvre sa fenêtre, qui garde le lien de la fiche. */}
       <p data-testid="carte-meta-liens" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {QUESTION_PAIEMENT.carte.liens.map((l) => (
-          <button key={l.href.fr} type="button" onClick={() => setFenetreAide(l.fenetre)} className="text-left font-semibold text-ink-900 underline">
+          <button key={l.href.fr} type="button" onClick={() => setFenetreAide(l.fenetre)} className="text-start font-semibold text-ink-900 underline">
             {t(l.libelle.fr, l.libelle.en)}
           </button>
         ))}
@@ -457,7 +457,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
     </div>
   );
   const gesteLigne = grisee ? (
-    <Bouton type="button" className="w-full whitespace-normal py-3 text-left" variante="secondaire" disabled data-testid="carte-credit-wa-grisee">
+    <Bouton type="button" className="w-full whitespace-normal py-3 text-start" variante="secondaire" disabled data-testid="carte-credit-wa-grisee">
       {t(QUESTION_PAIEMENT.credit.titre.fr, QUESTION_PAIEMENT.credit.titre.en)}
     </Bouton>
   ) : action;

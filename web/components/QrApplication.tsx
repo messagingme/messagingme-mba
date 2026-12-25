@@ -51,7 +51,7 @@ export function QrApplication({ api }: { api: ApiConnexionNumero }) {
   if (etat?.relie) return null;
   return (
     <div data-testid="qr-application" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-700">
+      <ol className="list-decimal space-y-1 ps-5 text-sm text-ink-700">
         {ETAPES_RELIER_APPLICATION.map((e) => <li key={e.fr}>{tMeta(e.fr, e.en)}</li>)}
       </ol>
       <div className="mt-4 flex flex-col items-center gap-3">

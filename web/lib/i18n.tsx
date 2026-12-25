@@ -1,10 +1,11 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { usePathname } from 'next/navigation';
 
 /**
  * i18n léger, sans dépendance : chaque chaîne porte son français et son anglais AU POINT D'APPEL via
- * `t('texte FR', 'EN text')`. Les autres langues (es, pt, de, it, tr) ont un dictionnaire dans `lib/langues/`, cherché
+ * `t('texte FR', 'EN text')`. Les autres langues (es, pt, de, it, tr, id, ar) ont un dictionnaire dans `lib/langues/`, cherché
  * par le texte anglais et chargé seulement quand la langue est choisie ; un texte absent s'affiche en ANGLAIS
  * (`lib/dictionnaire.ts`). Rien à faire donc en ajoutant un texte : `npm run console:langues` dit ce qui reste à traduire.
  *
@@ -13,11 +14,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
  * La langue à l'ouverture suit `langueInitiale` (`lib/locale.ts`), la même règle que les messages d'erreur de `http.ts`.
  */
 import {
-  LOCALE_STORAGE_KEY, PAYS_STORAGE_KEY, adresseSansLangue, baseDe, langueInitiale, poserLangueAffichee, sourcesDeLangue,
+  LOCALE_STORAGE_KEY, PAYS_STORAGE_KEY, adresseSansLangue, baseDe, estPartielle, langueInitiale, pageDeLArrivee, poserLangueAffichee, sourcesDeLangue,
   type Langue, type Locale, type Traduire,
 } from './locale';
 import { creerTraducteur, type Dictionnaire } from './dictionnaire';
 import { nommer } from './marque';
+import { sensDe } from './partage/langues';
 import { useMarque } from './marque-contexte';
 export type { Langue, Locale } from './locale';
 
@@ -28,6 +30,8 @@ const DICTIONNAIRES: Record<Exclude<Langue, 'fr' | 'en'>, () => Promise<{ defaul
   de: () => import('./langues/de.json'),
   it: () => import('./langues/it.json'),
   tr: () => import('./langues/tr.json'),
+  id: () => import('./langues/id.json'),
+  ar: () => import('./langues/ar.json'),
 };
 
 interface Etat { langue: Langue; traduire: Traduire | null }
@@ -36,13 +40,16 @@ interface LocaleCtx {
   locale: Locale;
   setLangue: (l: Langue) => void;
   traduire: Traduire | null;
+  /** Le dictionnaire chargé, même là où une langue partielle s'écrit en anglais : `ZoneLangue` le remet. */
+  dictionnaire: Traduire | null;
 }
-const Ctx = createContext<LocaleCtx>({ langue: 'fr', locale: 'fr', setLangue: () => {}, traduire: null });
+const Ctx = createContext<LocaleCtx>({ langue: 'fr', locale: 'fr', setLangue: () => {}, traduire: null, dictionnaire: null });
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   // Défaut 'fr' au 1er rendu (identique serveur/client -> pas de mismatch d'hydratation). La langue retenue est
   // appliquée APRÈS le montage (effet client), au prix d'un bref flash du français pour une console dans une autre langue.
   const [etat, setEtat] = useState<Etat>({ langue: 'fr', traduire: null });
+  const chemin = usePathname();
   const derniere = useRef(0);
 
   /** Une langue à dictionnaire s'affiche une fois celui-ci arrivé (un seul changement à l'écran) ; en échec, en anglais. */
@@ -50,11 +57,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     const tour = ++derniere.current;
     const poser = (dico: Dictionnaire | null): void => {
       if (tour !== derniere.current) return; // une autre langue a été choisie entre-temps
-      const traduire = dico ? creerTraducteur(dico) : null;
-      poserLangueAffichee(langue, traduire);
-      setEtat({ langue, traduire });
-      // <html lang> suit (le layout SSR pose lang="fr") : sans ça, une console en espagnol se déclarerait française.
-      try { document.documentElement.lang = langue === 'pt' ? 'pt-BR' : langue; } catch { /* edge */ }
+      setEtat({ langue, traduire: dico ? creerTraducteur(dico) : null });
     };
     if (langue === 'fr' || langue === 'en') poser(null);
     else void DICTIONNAIRES[langue]().then((m) => poser(m.default), () => poser(null));
@@ -89,9 +92,19 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     appliquer(l);
   }, [appliquer]);
 
+  // Une langue partielle ne s'affiche que sur les pages de l'arrivée ; ailleurs, l'anglais, `langue` restant celle choisie.
+  const affichee: Langue = estPartielle(etat.langue) && !pageDeLArrivee(chemin) ? 'en' : etat.langue;
+  const traduire = affichee === etat.langue ? etat.traduire : null;
+  // Au rendu et non dans un effet : les fonctions ordinaires (`dire`, `balise`) sont appelées par les enfants DE CE rendu.
+  if (typeof window !== 'undefined') poserLangueAffichee(affichee, traduire);
+  useEffect(() => {
+    // <html lang> suit (le layout SSR pose lang="fr") : sans ça, une console en espagnol se déclarerait française.
+    document.documentElement.lang = affichee === 'pt' ? 'pt-BR' : affichee;
+  }, [affichee]);
+
   const valeur = useMemo<LocaleCtx>(() => ({
-    langue: etat.langue, locale: baseDe(etat.langue), setLangue, traduire: etat.traduire,
-  }), [etat, setLangue]);
+    langue: etat.langue, locale: baseDe(etat.langue), setLangue, traduire, dictionnaire: etat.traduire,
+  }), [etat, setLangue, traduire]);
   return <Ctx.Provider value={valeur}>{children}</Ctx.Provider>;
 }
 
@@ -100,7 +113,28 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
  * `lib/doc-md.test.ts`). L'écran ne s'en sert jamais : il passe par `LocaleProvider`.
  */
 export function LocaleFixe({ locale, children }: { locale: Locale; children?: ReactNode }) {
-  return <Ctx.Provider value={{ langue: locale, locale, setLangue: () => {}, traduire: null }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ langue: locale, locale, setLangue: () => {}, traduire: null, dictionnaire: null }}>{children}</Ctx.Provider>;
+}
+
+/**
+ * LE CONTENU D'UNE PAGE, dans la langue de la personne et dans SON SENS DE LECTURE. Seul l'arabe y change quelque chose : la
+ * coquille (menu, entête) reste en anglais et de gauche à droite, le contenu des pages de l'arrivée passe en arabe, de droite
+ * à gauche. `partout` : la fenêtre de bienvenue, qui s'ouvre sur l'Accueil. 🔴 Le `div` est toujours là (`contents`, sans
+ * effet sur la mise en page) : l'ajouter au changement de langue remonterait la page et perdrait la saisie.
+ */
+export function ZoneLangue({ partout = false, children }: { partout?: boolean; children?: ReactNode }) {
+  const ctx = useContext(Ctx);
+  const chemin = usePathname();
+  const active = estPartielle(ctx.langue) && (partout || pageDeLArrivee(chemin));
+  const valeur = useMemo(() => (active ? { ...ctx, traduire: ctx.dictionnaire } : ctx), [active, ctx]);
+  return <Ctx.Provider value={valeur}><div className="contents" {...(active ? { dir: sensDe(ctx.langue), lang: ctx.langue } : {})}>{children}</div></Ctx.Provider>;
+}
+
+/** La coquille autour de cette zone : en anglais pour une langue partielle, même sur une page de l'arrivée. */
+export function HorsZoneLangue({ children }: { children?: ReactNode }) {
+  const ctx = useContext(Ctx);
+  const valeur = useMemo(() => (estPartielle(ctx.langue) ? { ...ctx, traduire: null } : ctx), [ctx]);
+  return <Ctx.Provider value={valeur}>{children}</Ctx.Provider>;
 }
 
 export function useLocale(): LocaleCtx {

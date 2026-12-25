@@ -15,7 +15,8 @@ import { join, resolve } from 'node:path';
 import { releverTextes } from './langues/relever';
 
 const RACINE = resolve(import.meta.dirname, '..');
-const NEUVES = ['es', 'pt', 'de', 'it', 'tr'] as const;
+/** L'arabe n'y est que pour l'inscription et le tunnel du numéro (`estPartielle`) : ses manques ailleurs sont voulus. */
+const NEUVES = ['es', 'pt', 'de', 'it', 'tr', 'id', 'ar'] as const;
 const chemin = (l: string): string => join(RACINE, 'web', 'lib', 'langues', `${l}.json`);
 const lire = (f: string): Record<string, string> => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) as Record<string, string> : {});
 

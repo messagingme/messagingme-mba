@@ -71,17 +71,17 @@ export function OutilsParFormule() {
         <span data-md="ignorer">{' '}{t('Un nombre en couleur : la formule en ajoute. Touchez une ligne pour voir ses outils.', 'A number in colour: the plan adds some. Tap a row to see its tools.')}</span>
       </p>
       <div className="overflow-x-auto rounded-controle border border-ink-200">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-start text-sm">
           <thead>
             <tr>
-              <td className="sticky left-0 z-10 bg-white px-3 py-2" />
+              <td className="sticky start-0 z-10 bg-white px-3 py-2" />
               {FORMULES.map((f) => <th key={f} scope="col" className={`px-2 py-2 text-center text-xs font-bold sm:px-3 sm:text-sm ${TEINTES[f].tete}`}>{nomDe(f)}</th>)}
             </tr>
           </thead>
           {parties.map((p) => (
             <tbody key={p.cle}>
               <tr className="border-t border-ink-200 bg-ink-50" data-testid={`outils-total-${p.cle}`}>
-                <th scope="row" className="sticky left-0 z-10 bg-ink-50 px-3 py-2 font-bold text-ink-900">{p.titre}</th>
+                <th scope="row" className="sticky start-0 z-10 bg-ink-50 px-3 py-2 font-bold text-ink-900">{p.titre}</th>
                 {nombres(p.familles.flatMap((f) => f.outils), true)}
               </tr>
               {p.familles.map((f) => {
@@ -89,12 +89,12 @@ export function OutilsParFormule() {
                 return (
                   <Fragment key={f.cle}>
                     <tr className="border-t border-ink-100">
-                      <th scope="row" className="sticky left-0 z-10 bg-white p-0 font-normal">
+                      <th scope="row" className="sticky start-0 z-10 bg-white p-0 font-normal">
                         <button
                           type="button" data-md="garder" aria-expanded={depliee} onClick={() => setOuverte(depliee ? null : f.cle)}
-                          className="flex w-full min-w-[8.5rem] items-center gap-1.5 px-3 py-2 text-left text-ink-900 hover:underline"
+                          className="flex w-full min-w-[8.5rem] items-center gap-1.5 px-3 py-2 text-start text-ink-900 hover:underline"
                         >
-                          <Icone nom="deplier" taille="petite" className={`shrink-0 text-ink-400 transition-transform duration-150 motion-reduce:transition-none ${depliee ? '' : '-rotate-90'}`} />
+                          <Icone nom="deplier" taille="petite" className={`shrink-0 text-ink-400 transition-transform duration-150 motion-reduce:transition-none ${depliee ? '' : '-rotate-90 rtl:rotate-90'}`} />
                           {f.titre}
                         </button>
                       </th>
@@ -104,7 +104,7 @@ export function OutilsParFormule() {
                       <tr>
                         <td colSpan={FORMULES.length + 1} className="bg-ink-50 p-0">
                           {/* Collé au cadre, pas au tableau : au téléphone, le texte tient dans l'écran quand les colonnes défilent. */}
-                          <div className="sticky left-0 w-[min(100%,calc(100vw-4.75rem))] space-y-4 px-3 py-3">
+                          <div className="sticky start-0 w-[min(100%,calc(100vw-4.75rem))] space-y-4 px-3 py-3">
                             {FORMULES.map((formule) => {
                               const siens = f.outils.filter((o) => o.formule === formule);
                               return siens.length > 0 && (

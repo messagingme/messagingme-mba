@@ -280,7 +280,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
               ? t('Meta a coupé la liaison avec votre application WhatsApp Business', 'Meta cut the link with your WhatsApp Business app')
               : t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}
           </div>
-          <p className="mt-1 text-sm text-ink-500">{compte?.number ?? ''}</p>
+          <p className="mt-1 text-sm text-ink-500"><bdi dir="ltr">{compte?.number ?? ''}</bdi></p>
           {!coupee && <RepriseHistorique etat={compte?.historiqueWhatsapp} />}
           {coupee && compte?.coexistenceCoupureCause && (
             <p data-testid="cause-coupure" className="mt-2 text-sm text-ink-700">{t(compte.coexistenceCoupureCause.fr, compte.coexistenceCoupureCause.en)}</p>

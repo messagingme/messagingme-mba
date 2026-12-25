@@ -60,7 +60,7 @@ export function estUnTelephone(agent: string | null | undefined): boolean {
   return !!agent && !/iPad|Windows|Macintosh|CrOS/.test(agent) && /iPhone|Android|Linux/.test(agent);
 }
 
-/** « 1 min 48 », « 44 s » : la même écriture dans les sept langues. */
+/** « 1 min 48 », « 44 s » : la même écriture dans toutes les langues. */
 export function dureeLisible(secondes: number): string {
   const m = Math.floor(secondes / 60);
   const s = secondes % 60;

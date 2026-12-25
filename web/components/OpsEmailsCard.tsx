@@ -14,7 +14,7 @@ import { Bouton } from '@/components/Bouton';
 /**
  * LA SECTION « E-MAILS » DE /ops (lot 7, spec `docs/superpowers/specs/2026-10-14-emails-produit-design.md`) : les
  * e-mails que le produit envoie aux clients, leurs chiffres du mois, un interrupteur chacun, leurs textes français et
- * anglais, l'aperçu et l'essai. Les cinq autres langues se lisent et s'essaient : `/ops` ne réécrit que les deux premières.
+ * anglais, l'aperçu et l'essai. Les autres langues se lisent et s'essaient : `/ops` ne réécrit que les deux premières.
  *
  * L'écran ne décide de rien : le serveur refuse une variable inconnue (et la nomme), exige la note, signe de l'adresse
  * de l'exploitant. Silencieux et masqué si l'API n'a pas encore la route (une console publiée avant l'API).
