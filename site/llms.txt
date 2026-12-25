@@ -210,6 +210,12 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 - [The API call block](https://app.messagingme.fr/en/help/api-call-block/) : Runs a call you set up in Tools > API connectors, and stores its answer in a contact field.
 - [Le bloc Extraire du JSON](https://app.messagingme.fr/aide/bloc-extraire-du-json/) : Lit des valeurs dans un champ JSON, la réponse d'un Appel API, et les range dans d'autres champs, une ligne par valeur.
 - [The Extract from JSON block](https://app.messagingme.fr/en/help/extract-from-json-block/) : Reads values in a JSON field, the answer of an API call, and stores them in other fields, one line per value.
+- [Lancer mon agence](https://app.messagingme.fr/aide/lancer-mon-agence/) : Vous êtes une agence ? Donnez à chacun de vos clients un espace WhatsApp à votre nom. Vous ouvrez votre agence seul, et votre premier client est prêt en quelques minutes.
+- [Launch my agency](https://app.messagingme.fr/en/help/launch-my-agency/) : Are you an agency? Give each of your clients a WhatsApp workspace under your name. You open your agency on your own, and your first client is ready in a few minutes.
+- [Gérer les clients de mon agence](https://app.messagingme.fr/aide/gerer-les-clients-de-mon-agence/) : Votre espace d'agence s'ouvre sur la liste de vos clients. En haut : combien ils sont, ce que vous payez par mois et le crédit qu'il vous reste.
+- [Manage my agency’s clients](https://app.messagingme.fr/en/help/manage-my-agency-clients/) : Your agency space opens on the list of your clients. At the top: how many they are, what you pay per month and the credit you have left.
+- [Mettre un client en route](https://app.messagingme.fr/aide/mettre-un-client-en-route/) : Quatre messages à copier et à envoyer à votre client, dans l'ordre. Ils parlent de « votre espace », jamais de nous : signez-les de votre nom.
+- [Get a client started](https://app.messagingme.fr/en/help/get-a-client-started/) : Four messages to copy and send to your client, in order. They say “your workspace”, never our name: sign them with yours.
 - [Installer le plugin et relier votre espace](https://app.messagingme.fr/developpeurs/installer-le-plugin/) : Deux commandes, une autorisation, et Claude Code ou Codex pilote votre WhatsApp. L’espace se crée à l’autorisation, avec Google ou votre adresse e-mail.
 - [Install the plugin and link your workspace](https://app.messagingme.fr/en/developers/install-the-plugin/) : Two commands, one authorization, and Claude Code or Codex runs your WhatsApp. The workspace is created at authorization, with Google or your email address.
 - [Connecter votre numéro WhatsApp depuis Claude](https://app.messagingme.fr/developpeurs/connecter-son-numero/) : Claude vous donne un lien : la page pose quelques questions, puis ouvre la fenêtre de Meta. Claude suit la connexion et vous dit quand le numéro est prêt.
@@ -310,6 +316,8 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 
 - [Les tarifs](https://app.messagingme.fr/tarifs/) : les formules Free (gratuite, pilotée depuis votre application ou votre IA), Pro (pour une équipe dans la console), Business (pour une équipe qui grandit, à 349 € par mois) et Entreprise (sur devis). Ce que chaque offre comprend, le crédit IA et ce que Meta facture.
 - [Pricing](https://app.messagingme.fr/en/pricing/) : the same page in English.
+- [Agences : WhatsApp en marque blanche](https://app.messagingme.fr/agences/) : une agence donne à chacun de ses clients un espace WhatsApp à son nom, son logo et sa couleur. L’espace d’agence est gratuit. Elle paie par client, une fois son numéro connecté, par mois HT : le premier à 15 € (Solo) ou 49 € (Pro), les suivants à 10 € ou 30 €, et 0 € en formule Free. Elle s’inscrit et ouvre seule.
+- [Agencies: white-label WhatsApp](https://app.messagingme.fr/en/agencies/) : the same page in English.
 
 ## Livre blanc
 
@@ -344,6 +352,7 @@ O plano Free é gratuito, sem limite de tempo, para 100 contatos; a Meta cobra a
 
 - [Plataforma WhatsApp Business e RCS](https://app.messagingme.fr/pt/) : WhatsApp e RCS, campanhas e atendimento ao cliente em um só console. Você escolhe quem responde, e cada conversa é qualificada para o seu CRM.
 - [Preços: Free, Solo, Pro, Business e mensagens WhatsApp](https://app.messagingme.fr/pt/precos/) : Os preços da Messaging Me: Free gratuito, Solo para controlar sozinho no console, Pro, Business, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.
+- [Agências: WhatsApp white label](https://app.messagingme.fr/pt/agencias/) : Uma agência dá a cada cliente um espaço WhatsApp com o seu nome, o seu logo e a sua cor. O espaço de agência é gratuito. Ela paga por cliente, quando o número dele está conectado, por mês sem impostos: o primeiro 15 € no Solo ou 49 € no Pro, os seguintes 10 € ou 30 €, e 0 € no Free.
 - [Desenvolvedores: API, MCP, plugin e SDK](https://app.messagingme.fr/pt/desenvolvedores/) : A documentação da API do WhatsApp, o servidor MCP, o plugin do Claude Code e o SDK TypeScript da Messaging Me, em um só lugar.
 - [API oficial do WhatsApp Business: preço e primeiro envio](https://app.messagingme.fr/pt/api-oficial-whatsapp/) : API oficial do WhatsApp, da Meta: o que é, quanto custa, se existe versão gratuita e seu primeiro envio pela API REST, pelo SDK ou pelo servidor MCP.
 - [Coexistência WhatsApp: manter o app e usar a API](https://app.messagingme.fr/pt/coexistencia-whatsapp/) : Mantenha seu app WhatsApp Business e conecte a API no mesmo número: o que você ganha, o que muda e quando escolher um número dedicado.

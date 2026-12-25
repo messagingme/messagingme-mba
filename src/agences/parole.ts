@@ -58,7 +58,7 @@ export function source(texte: string, p: Parole | null): string {
 /** Les fiches d'aide qui parlent de nos offres, de nos paiements, de nos numéros ou de nos agences : le client d'une agence n'en a pas l'usage. */
 export const FICHES_TUES: ReadonlySet<string> = new Set([
   'choisir-mon-offre', 'recharger-le-credit-ia', 'recharger-le-credit-whatsapp', 'payer-ses-messages-sans-carte-chez-meta',
-  'numero-fourni-par-messaging-me', 'utiliser-l-aide-de-la-console',
+  'numero-fourni-par-messaging-me', 'lancer-mon-agence', 'gerer-les-clients-de-mon-agence', 'mettre-un-client-en-route', 'utiliser-l-aide-de-la-console',
   'abonnement-du-numero-fourni',
 ]);
 /** `cle` : le nom de la fiche, ou celui d'un de ses morceaux (`<fiche>#<n>`). */

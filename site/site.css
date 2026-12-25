@@ -2347,6 +2347,7 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .confiance-detail .api-etapes .adresse{margin:8px 0 12px;font-size:1rem;color:var(--code-ink)}
 .confiance-tableau td:first-child{font-weight:700}
 .confiance-detail section.confiance-large{max-width:none}
+.confiance-detail section > .bt-fenetre{margin-top:24px}
 .confiance-large .confiance-tableau table{min-width:780px}
 /* Le Centre de confiance sur fond clair (2026-11-12, demande de Julien : « dur à lire » en sombre), comme l'aide : le
    héros reste sombre, tout le contenu passe dans une bande claire. Le schéma et l'appel final restent des cartes sombres

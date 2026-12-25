@@ -92,6 +92,8 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/evolution-api-z-api/': '/en/evolution-api-z-api/',
   // La page produit de l'API (lot 3) : dans Ressources, juste après la documentation développeurs.
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
+  // L'offre marque blanche (2026-12-24) : la page des agences, qui mène à l'inscription (`signup?offre=agence`).
+  '/agences/': '/en/agencies/',
   // Les outils gratuits (2026-12-15) : lien wa.me, QR code et bulle, calculés dans le navigateur.
   '/outils/lien-whatsapp/': '/en/tools/whatsapp-link/',
   // Une page par recherche (2026-12-15, volumes OpenSEO : « qr code whatsapp » 720, « widget whatsapp » 90), même outil.
@@ -127,7 +129,7 @@ export const GENEREES: readonly string[] = Object.keys(JUMELLES).filter((p) => !
  * Les noms qu'une page traduite garde exprès (un prénom, un client, ce qu'une capture française montre) : le détecteur de
  * français ne les lit pas.
  */
-export const FRANCAIS_VOULU: readonly string[] = ['Léa', 'Mieux Assuré', 'Ski et spa', 'Alpe d’Huez'];
+export const FRANCAIS_VOULU: readonly string[] = ['Léa', 'Mieux Assuré', 'Ski et spa', 'Alpe d’Huez', 'Boréale'];
 
 /** Une entrée d'un dictionnaire, dans la langue `K` (`en`, `pt`) : un fragment entier, ou un extrait exact. */
 export type EntreeDe<K extends string> = ({ fr: string } | { contexte: string }) & { [k in K]: string };

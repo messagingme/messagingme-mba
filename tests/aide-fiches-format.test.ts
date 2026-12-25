@@ -257,6 +257,10 @@ describe('les fiches publiques', () => {
     'bloc-agent-ia': ['construire-un-scenario', 15],
     'bloc-appel-api': ['construire-un-scenario', 16],
     'bloc-extraire-du-json': ['construire-un-scenario', 17],
+    // L'offre marque blanche (2026-12-24) : ouvrir son agence, puis gérer ses clients.
+    'lancer-mon-agence': ['agences', 1],
+    'gerer-les-clients-de-mon-agence': ['agences', 2],
+    'mettre-un-client-en-route': ['agences', 3],
   };
   /** Les neuf écrans qui portent « Comment faire », et leur page. */
   const COMMENT_FAIRE: Record<string, string> = {
@@ -299,13 +303,14 @@ describe('les fiches publiques', () => {
   it('les pages sans capture et sans mention d’offre sont celles prévues', () => {
     expect(publiques.filter((f) => !f.publication.captures).map((f) => f.cle).sort())
       .toEqual(['brancher-make-n8n-ou-zapier', 'ce-qu-il-faut-chez-meta', 'creer-une-publicite',
-        'ecrire-dans-google-sheets', 'envoyer-un-message-rcs', 'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'poser-une-bulle-whatsapp-sur-mon-site',
+        'ecrire-dans-google-sheets', 'envoyer-un-message-rcs', 'gerer-les-clients-de-mon-agence',
+        'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route', 'poser-une-bulle-whatsapp-sur-mon-site',
         'publier-sur-ma-chaine-whatsapp']);
     // Connecter son numéro et garder son application se font depuis Claude Code (Free) ou l'Accueil, ouvert à la
     // Free (`ECRANS_FREE`, `MODULES_OUVERTS_AU_FREE`) : aucune offre à dire.
     expect(publiques.filter((f) => !f.publication.offre).map((f) => f.cle).sort())
       .toEqual(['ce-qu-il-faut-chez-meta', 'changer-le-nom-et-la-photo-de-mon-numero', 'choisir-mon-offre',
-        'connecter-mon-numero-whatsapp', 'garder-mon-application-whatsapp-business', 'la-fenetre-de-24-heures',
+        'connecter-mon-numero-whatsapp', 'garder-mon-application-whatsapp-business', 'gerer-les-clients-de-mon-agence', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route',
         'numero-fourni-par-messaging-me']);
   });
 

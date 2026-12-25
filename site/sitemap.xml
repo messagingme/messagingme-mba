@@ -12,6 +12,7 @@
   <url><loc>https://app.messagingme.fr/developpeurs/compte-meta-business/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/demarrer/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/tarifs/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/agences/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/integrations/</loc><lastmod>2026-10-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/contact/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/</loc><lastmod>2026-12-25</lastmod></url>
@@ -26,6 +27,7 @@
   <url><loc>https://app.messagingme.fr/en/developers/meta-business-account/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/get-started/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/pricing/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/agencies/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/integrations/</loc><lastmod>2026-10-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/confiance/</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/trust/</loc><lastmod>2026-11-12</lastmod></url>
@@ -65,6 +67,7 @@
   <url><loc>https://app.messagingme.fr/en/evolution-api-z-api/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/precos/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/agencias/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/desenvolvedores/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/api-oficial-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/coexistencia-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
@@ -184,6 +187,9 @@
   <url><loc>https://app.messagingme.fr/pt/ajuda/bloco-agente-de-ia/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ajuda/bloco-chamada-de-api/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ajuda/bloco-extrair-do-json/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/ajuda/abrir-minha-agencia/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/ajuda/gerenciar-os-clientes-da-minha-agencia/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/ajuda/colocar-um-cliente-no-ar/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/confiance/rgpd/</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/trust/gdpr/</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://app.messagingme.fr/confiance/ia/</loc><lastmod>2026-11-12</lastmod></url>
@@ -294,6 +300,9 @@
   <url><loc>https://app.messagingme.fr/aide/bloc-agent-ia/</loc></url>
   <url><loc>https://app.messagingme.fr/aide/bloc-appel-api/</loc></url>
   <url><loc>https://app.messagingme.fr/aide/bloc-extraire-du-json/</loc></url>
+  <url><loc>https://app.messagingme.fr/aide/lancer-mon-agence/</loc></url>
+  <url><loc>https://app.messagingme.fr/aide/gerer-les-clients-de-mon-agence/</loc></url>
+  <url><loc>https://app.messagingme.fr/aide/mettre-un-client-en-route/</loc></url>
   <url><loc>https://app.messagingme.fr/developpeurs/installer-le-plugin/</loc></url>
   <url><loc>https://app.messagingme.fr/developpeurs/connecter-son-numero/</loc></url>
   <url><loc>https://app.messagingme.fr/developpeurs/brancher-sa-boutique-shopify/</loc></url>
@@ -360,6 +369,9 @@
   <url><loc>https://app.messagingme.fr/en/help/ai-agent-block/</loc></url>
   <url><loc>https://app.messagingme.fr/en/help/api-call-block/</loc></url>
   <url><loc>https://app.messagingme.fr/en/help/extract-from-json-block/</loc></url>
+  <url><loc>https://app.messagingme.fr/en/help/launch-my-agency/</loc></url>
+  <url><loc>https://app.messagingme.fr/en/help/manage-my-agency-clients/</loc></url>
+  <url><loc>https://app.messagingme.fr/en/help/get-a-client-started/</loc></url>
   <url><loc>https://app.messagingme.fr/en/developers/install-the-plugin/</loc></url>
   <url><loc>https://app.messagingme.fr/en/developers/connect-your-number/</loc></url>
   <url><loc>https://app.messagingme.fr/en/developers/connect-your-shopify-store/</loc></url>

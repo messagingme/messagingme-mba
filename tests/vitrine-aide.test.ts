@@ -34,8 +34,8 @@ describe('le centre d’aide de la vitrine', () => {
     // « Cibler un segment Klaviyo » (lot B, le même jour) ; 51 avec « Brancher Calendly » (le même jour) ; 52 avec
     // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour) ; 53 avec « Écrire dans Google Sheets »
     // (intégration Google Sheets, 2026-12-05) ; 54 avec « Brancher ma boutique WooCommerce » (2026-12-07) ; 55 avec
-    // « Se faire accompagner dans la console » (CSM de la console, 2026-12-10).
-    expect(centre.length).toBe(55);
+    // « Se faire accompagner dans la console » (CSM de la console, 2026-12-10) ; 58 avec les trois guides d'une agence (2026-12-24).
+    expect(centre.length).toBe(58);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
@@ -291,7 +291,7 @@ describe('le centre d’aide de la vitrine', () => {
     }
     expect(centre.filter((p) => !p.publication.offre).map((p) => p.cle).sort())
       .toEqual(['ce-qu-il-faut-chez-meta', 'changer-le-nom-et-la-photo-de-mon-numero', 'choisir-mon-offre',
-        'connecter-mon-numero-whatsapp', 'garder-mon-application-whatsapp-business', 'la-fenetre-de-24-heures',
+        'connecter-mon-numero-whatsapp', 'garder-mon-application-whatsapp-business', 'gerer-les-clients-de-mon-agence', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route',
         'numero-fourni-par-messaging-me']);
   });
 

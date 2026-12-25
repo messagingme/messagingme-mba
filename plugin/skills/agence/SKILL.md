@@ -48,7 +48,8 @@ first one.
 
 The agency tops up a credit, for the amount it wants, and everything it pays is taken from it: its clients' plans, their credit
 lines, its options and the AI. `get_agency_billing` gives the credit left, each thing paid with its next charge date, and what is
-missing for the coming month (`manque`); `get_agency_history` what happened on the account. Each client has their own month: taken
+missing for the coming month (`manque`); with `from` and `to`, also what each client cost over that period, AI included (`couts`).
+`get_agency_history` gives what happened on the account. Each client has their own month: taken
 on April 10, charged for the whole month, then again on May 10. A month that has started is due in full, and the client keeps the
 plan until it ends: say it before the user lowers a client's plan or stops a credit line. When the credit is short on that day,
 that client moves to Free, with nothing deleted, and gets their plan back within a minute of the top-up. The top-up, the invoices

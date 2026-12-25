@@ -41,6 +41,8 @@ export const NOMS_RUBRIQUES: Readonly<Record<Rubrique, Readonly<Record<Langue, s
   'parler-aux-clients': { fr: 'Parler aux clients', en: 'Talk to customers' },
   // Une fiche par bloc du constructeur (spec `2026-11-17-fiches-par-bloc-design.md`), dans l'ordre de la palette.
   'construire-un-scenario': { fr: 'Construire un scénario', en: 'Build a scenario' },
+  // L'offre marque blanche (2026-12-24) : ce qu'une agence fait pour ses clients.
+  agences: { fr: 'Gérer une agence', en: 'Run an agency' },
 };
 
 /**
