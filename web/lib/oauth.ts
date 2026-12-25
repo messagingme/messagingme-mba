@@ -248,8 +248,8 @@ export function messageRevocation(a: AutorisationOauth, t: Traduire): string {
     'If one of these webhooks answers your customers, their messages will go to your team, and events sent during the pause will not be resent.',
   )}`;
   return `${debut} ${liaison}${parties.join(t(' et ', ' and '))}. ${t(
-    'L’application qui s’en sert cessera de fonctionner ; pour la garder en marche, créez d’abord de quoi les remplacer, dans la console ou depuis une autre connexion de Claude.',
-    'The application that uses them will stop working; to keep it running, first create their replacements, in the console or from another Claude connection.',
+    'L’application qui s’en sert cessera de fonctionner ; pour la garder en marche, créez d’abord de quoi les remplacer, dans la console ou depuis une autre IA connectée.',
+    'The application that uses them will stop working; to keep it running, first create their replacements, in the console or from another connected AI.',
   )}${repondeur}`;
 }
 

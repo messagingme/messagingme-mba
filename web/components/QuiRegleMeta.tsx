@@ -653,8 +653,12 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
 }
 
 /** « J’utilise un numéro existant » par la ligne : la même suite dans la console et sur la page du lien (`ParcoursDuLien`). */
-export function NumeroExistantParLaLigne(props: Parameters<typeof BoutonParLaLigne>[0]) {
+export function NumeroExistantParLaLigne({ surLaPageDuLien = false, ...props }: Parameters<typeof BoutonParLaLigne>[0] & {
+  /** La page du lien n'a pas la carte « Je mettrai un moyen de paiement… » : sa phrase renvoie à la console. */
+  surLaPageDuLien?: boolean;
+}) {
   const t = useT();
+  const application = surLaPageDuLien ? QUESTION_LIGNE_NUMERO.applicationParLeLien : QUESTION_LIGNE_NUMERO.application;
   return (
     <>
       {/* Ce qu'il faut chez Meta, comme sur les autres voies : sans la carte, et son numéro à lui (jaune du lot 4a-3). */}
@@ -662,7 +666,7 @@ export function NumeroExistantParLaLigne(props: Parameters<typeof BoutonParLaLig
       <div data-testid="ligne-numero-mien-suite" className="mt-4 rounded-carte border border-ink-200 bg-white p-5">
         <p className="text-sm text-ink-700" data-testid="ligne-numero-application">
           <span className="font-semibold text-ink-900">{t(ISSUE_API.garder.fr, ISSUE_API.garder.en)}</span>{' '}
-          {t(QUESTION_LIGNE_NUMERO.application.fr, QUESTION_LIGNE_NUMERO.application.en)}
+          {t(application.fr, application.en)}
         </p>
         <div className="mt-3"><BoutonParLaLigne {...props} /></div>
       </div>

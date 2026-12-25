@@ -54,8 +54,8 @@ function identifiant(args: Record<string, unknown>, cle: string): string {
   return v;
 }
 
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 
 /** Ce que la marque d'un nom d'application veut dire, dit pareil par les deux lectures. */
 const MARQUE = 'marque says how its name is known: epingle, a client Messaging Me knows (Claude, Claude Code); domaine, '
@@ -150,7 +150,7 @@ export const OUTILS_COMPTE: OutilMcp[] = [
       + 'with its id, its name (client), marque and hote (' + MARQUE + '), who authorized it and when, its last use, its scopes, '
       + 'whether its access still lives (connectee: false for an application that ended its access but whose creations '
       + 'still live), what it created that still lives (API keys, webhook addresses), and courante: true for the '
-      + 'connection Claude uses now. revoke_authorized_app prepares revoking one.',
+      + 'connection you use now. revoke_authorized_app prepares revoking one.',
     annotations: lecture('Read the authorized applications'),
     entree: { type: 'object', properties: {} },
     async executer(deps, tenantId, _args, personne) {
@@ -175,8 +175,8 @@ export const OUTILS_COMPTE: OutilMcp[] = [
     description:
       'Prepares revoking an application authorized in the workspace (its id: list_authorized_apps), as the console '
       + 'Authorized applications page does: at the click, its next call is refused and it must ask for a new authorization, '
-      + 'and what it created is cut with it (its API keys, its webhook addresses). Revoking the connection Claude uses '
-      + 'now (courante) cuts Claude off: it must then be reconnected. ' + QUE_PREPARE,
+      + 'and what it created is cut with it (its API keys, its webhook addresses). Revoking the connection you use '
+      + 'now (courante) cuts you off until the person connects you again. ' + QUE_PREPARE,
     annotations: ecriture('Prepare revoking an authorized application', false, false),
     entree: {
       type: 'object',

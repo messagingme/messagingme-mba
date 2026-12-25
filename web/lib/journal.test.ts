@@ -20,7 +20,7 @@ const LIB = {
   oui: 'oui',
   non: 'non',
   systeme: 'Système',
-  canal: (c: string) => ({ api: 'API', mcp: 'Claude' } as Record<string, string>)[c] ?? c,
+  canal: (c: string) => ({ api: 'API', mcp: 'IA connectée' } as Record<string, string>)[c] ?? c,
 };
 
 describe('lignesJournalCsv', () => {
@@ -32,7 +32,7 @@ describe('lignesJournalCsv', () => {
 
   it('🔴 l’origine (canal, IP, navigateur) part dans le CSV, le canal par son libellé, vide sur une ligne d’avant la migration 0351', () => {
     const [ligne] = lignesJournalCsv([entree({ canal: 'mcp', ip: '203.0.113.9', agentUtilisateur: 'Navigateur/1.0' })], LIB);
-    expect(ligne!.slice(6)).toEqual(['Claude', '203.0.113.9', 'Navigateur/1.0']);
+    expect(ligne!.slice(6)).toEqual(['IA connectée', '203.0.113.9', 'Navigateur/1.0']);
   });
 
   it('🔴 garde la date en ISO BRUT : un CSV se trie, « 19/08/26 » ne se trie pas', () => {

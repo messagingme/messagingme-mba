@@ -269,7 +269,7 @@ async function contactInconnuResserre(
   if (!agent) throw new RefusOutil(AGENT_INTROUVABLE, 'not_found');
   if (OUVERTURE_CONTACT_INCONNU[v] > OUVERTURE_CONTACT_INCONNU[agent.contactInconnu]) {
     const ou = await ouSOuvreLeContactInconnu(deps, tenantId, agentId);
-    throw new RefusOutil(`unknown_contact : depuis Claude, le contact inconnu ne fait que se resserrer, et cet agent est à `
+    throw new RefusOutil(`unknown_contact : depuis une IA connectée, le contact inconnu ne fait que se resserrer, et cet agent est à `
       + `« ${agent.contactInconnu} ». L’ouvrir à « ${v} » ${ou.phrase}.`, 'invalid_args', ou.precisions);
   }
   return { valeur: v, lu: agent.contactInconnu };
@@ -892,7 +892,7 @@ export const OUTILS_AGENT: OutilMcp[] = [
       'Chooses WHO ANSWERS THE CUSTOMER in the workspace: a new contact, and any incoming message that no scenario, '
       + 'keyword or human handles. 🔴 A ROBOT that would answer customers on its own (mode "agent", "scenario" or "mba") '
       + 'is PREPARED: this call changes nothing, it returns the summary and go_live, and the change happens only when an '
-      + 'administrator clicks the button of the go_live link in the console (Claude cannot click it): show the summary, '
+      + 'administrator clicks the button of the go_live link in the console (the person clicks it, never you): show the summary, '
       + 'then give the link. A new preparation replaces the buttons still waiting that set the responder (go_live state '
       + '"remplacee"), those of '
       + 'propose_go_live included. mode "equipe" and mode "application" change at once, like a choice already in place. '

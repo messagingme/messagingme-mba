@@ -73,8 +73,8 @@ export type DepsGestionOffreMcp = Pick<OffrePaiementRouteDeps, 'factures' | 'tar
 
 /** Les quantités de l'offre, sous leur nom d'argument. */
 const ARTICLES: Readonly<Record<string, ObjetQuantite>> = { seats: 'sieges', contact_packs: 'packs', credit_line_places: 'places' };
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 
 export const OUTILS_OFFRE: OutilMcp[] = [
   {

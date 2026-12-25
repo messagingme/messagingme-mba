@@ -664,7 +664,7 @@ export const OUTILS_FICHES: OutilMcp[] = [
     ...ficheOutilMcp('export_contact_history'),
     fonction: null,
     description: 'The sends of a contact, up to 5,000 (campaign, template or scenario, status, dates), for a GDPR access '
-      + 'request. The export is recorded in the audit log under the user\'s name, as made through Claude: the count, '
+      + 'request. The export is recorded in the audit log under the user\'s name, as made through a connected AI: the count, '
       + 'never the content. ' + LOURDE,
     annotations: lecture('Export a contact history'),
     entree: { type: 'object', properties: { ...FICHE }, required: ['contact_id'], additionalProperties: false },
@@ -744,7 +744,7 @@ export const OUTILS_FICHES: OutilMcp[] = [
       + `contact list. Returns count (the contacts of the frozen target), sample (${FICHES_DE_L_APERCU} of them at most: name, `
       + 'masked number), a summary (how many contacts change, how many keep their STOP, how many already have this consent) '
       + 'and go_live, the button of its yes: the link of the console page where an administrator of the workspace clicks it. '
-      + 'NOTHING CHANGES BEFORE THAT CLICK, which Claude cannot give: show the sample and the summary, then give the link. '
+      + 'NOTHING CHANGES BEFORE THAT CLICK, which the person gives, never you: show the sample and the summary, then give the link. '
       + 'consent "opted_in" declares, on the user\'s behalf and under their responsibility, that every person of the target '
       + 'agreed to receive marketing messages; a contact already opted out keeps their STOP, a STOP being never lifted in '
       + 'bulk. consent "opted_out" excludes them from every campaign, scheduled ones included; each one is announced like a '

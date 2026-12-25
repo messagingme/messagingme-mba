@@ -107,7 +107,7 @@ export function EssaiTermine({ tenantId, vue, admin }: { tenantId: string; vue: 
       {erreur && <p className="mt-3 text-sm text-danger" data-testid="essai-termine-erreur">{erreur}</p>}
       <div className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 border-t border-ink-100 pt-4 text-sm">
         <Link href="/accueil" className="text-ink-700 underline hover:text-ink-900" data-testid="essai-termine-free">
-          {t('Continuer en formule Free, depuis Claude Code', 'Carry on with the Free plan, from Claude Code')}
+          {t('Continuer en formule Free, depuis votre IA', 'Carry on with the Free plan, from your AI')}
         </Link>
         <Link href="/offre" className={classesBouton('discret', 'petite')} data-testid="essai-termine-offres">
           {t('Comparer les formules', 'Compare plans')}

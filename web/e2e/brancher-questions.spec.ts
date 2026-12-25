@@ -169,6 +169,12 @@ test.describe('sur un téléphone', () => {
     await ouvrir(page, '/brancher', {}, { mode: 'coexistence' });
     await expect(page.getByTestId('conseil-ordinateur')).toContainText('Demandez à votre IA, depuis votre ordinateur');
   });
+
+  test('🔴 venu de la console d’une agence : rouvrir sa console sur l’ordinateur, jamais « votre IA »', async ({ page }) => {
+    await ouvrir(page, '/brancher', {}, { mode: 'coexistence' }, '?retour=console');
+    await expect(page.getByTestId('conseil-ordinateur')).toContainText('Ouvrez votre console sur votre ordinateur et recommencez-y la connexion');
+    await expect(page.getByTestId('conseil-ordinateur')).not.toContainText('votre IA');
+  });
 });
 
 test.describe('la ligne de crédit déjà payée', () => {
@@ -181,7 +187,9 @@ test.describe('la ligne de crédit déjà payée', () => {
     for (const r of ['mien', 'notre']) await expect(page.getByTestId(`ligne-numero-${r}`)).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('prerequis-meta')).toHaveCount(0);
     await page.getByTestId('ligne-numero-mien').click();
-    await expect(page.getByTestId('ligne-numero-application')).toContainText('vous leur répondrez là (la console ou votre IA)');
+    await expect(page.getByTestId('ligne-numero-application')).toContainText('vous leur répondrez là (la console ou votre IA). Pour garder l’application, Meta se règle par carte : ce choix se fait dans la console, page Connecter WhatsApp.');
+    // Ni la carte de la question du paiement, ni un numéro de chez nous : cette page ne les propose pas là.
+    await expect(page.getByTestId('ligne-numero-application')).not.toContainText('un numéro de chez nous');
     await page.getByTestId('carte-credit-wa-connecter-ligne').click();
     await expect.poll(() => demandes(page)).toEqual([FENETRES.ligne]);
     // La fenêtre ouverte, l'autre réponse ne démonte pas la connexion en cours.

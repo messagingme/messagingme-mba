@@ -80,7 +80,7 @@ export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
     fonction: 'scenarios',
     description: 'The published versions of a scenario, most recent first (50 at most): numero, publiee_le, blocs (its '
       + 'number of blocks) and en_ligne (the version that is live). Every publication makes a version, from the console, '
-      + 'the API or Claude; moving blocks around does not. To go back to one, propose_go_live with the action "restaurer".',
+      + 'the API or a connected AI; moving blocks around does not. To go back to one, propose_go_live with the action "restaurer".',
     annotations: lecture('List the versions of a scenario'),
     entree: {
       type: 'object',

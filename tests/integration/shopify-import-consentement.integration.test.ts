@@ -101,7 +101,7 @@ describe.skipIf(!url)('le consentement d’un import de clients Shopify, dans le
     // Créées : la neuve, l'effacée et celle du STOP ; rétablie : l'ancienne supprimée ; la présente n'est pas comptée.
     expect(r).toMatchObject({ ok: true, valeur: { importes: 3, retablis: 1, restent: 0 } });
     expect(audits).toEqual([{ importes: 3, retablis: 1, consentement: 'declare' }]);
-    const source = 'import Shopify, déclaré dans Claude par u1';
+    const source = 'import Shopify, déclaré dans une IA connectée par u1';
     expect(await fiche(e.t, e.neuf)).toMatchObject({ opt_in_status: 'opted_in', opt_in_source: source, tags: ['Shopify'] });
     expect(await fiche(e.t, e.present)).toMatchObject({ opt_in_status: 'unknown', opt_in_source: null, tags: [], profile_name: 'Présente' });
     expect(await fiche(e.t, e.ancienne)).toMatchObject({ opt_in_status: 'opted_in', opt_in_source: source, tags: ['Shopify'] });

@@ -80,7 +80,7 @@ export const QUITTE_MBA = 'L’agent de Meta cesse de répondre aux conversation
   + 'Allumé, il reste disponible pour le bloc « Envoyer au MBA » de vos scénarios et pour les campagnes qui le choisissent.';
 
 const MODIFIE = 'qui répond au client, ou ce qui vous a été montré, a changé depuis votre clic : ce bouton n’a rien fait. '
-  + 'Demandez à Claude un nouveau bouton.';
+  + 'Demandez à votre IA un nouveau bouton.';
 
 /** Un délai en heures, dit en jours au-delà de deux jours ronds : « 24 heures », « 3 jours ». */
 export const heures = (s: number): string => {

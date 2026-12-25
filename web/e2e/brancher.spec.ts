@@ -30,7 +30,7 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     const req = route.request();
     const chemin = new URL(req.url()).pathname;
     s.autorisations.push(req.headers().authorization ?? '(aucune)');
-    if (o.refus401) return route.fulfill(json({ error: 'lien révoqué : redemandez-en un à Claude' }, 401));
+    if (o.refus401) return route.fulfill(json({ error: 'lien révoqué : redemandez-en un à votre IA' }, 401));
     if (o.refus403) return route.fulfill(json({ error: 'réservé aux admins de l’espace' }, 403));
     // La solution du partenaire (lot 3v-2b) : la configuration ne la rend qu'à un espace qui a payé l'option, sans numéro.
     if (chemin.endsWith('/embedded-signup/config')) return route.fulfill(json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...(o.solution ? { solutionId: o.solution } : {}), ...(o.historique ? { historique: o.historique } : {}) }));

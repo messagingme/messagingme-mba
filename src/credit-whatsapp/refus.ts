@@ -32,7 +32,7 @@ export const MESSAGE_REFUS_CREDIT: Record<MotifRefusCredit, string> = {
   solde: 'Ligne de crédit épuisée : ce message n’est pas parti. Un administrateur peut recharger la ligne de crédit depuis Paramètres > Offre.',
   // Révision du 2026-11-04 (décision 4) : à l'arrêt de l'option, tout se gèle ; les deux façons de repartir.
   ligne_inactive: 'La ligne de crédit n’est pas active sur ce numéro : ce message n’est pas parti. Si votre option Ligne de crédit est arrêtée, reprenez-la depuis Paramètres > Offre, ou connectez votre numéro avec votre carte chez Meta.',
-  budget: 'Budget mensuel des messages WhatsApp atteint : ce message n’est pas parti. Un administrateur peut relever le budget en le demandant à Claude, sinon les envois reprennent le 1er du mois.',
+  budget: 'Budget mensuel des messages WhatsApp atteint : ce message n’est pas parti. Un administrateur peut relever le budget en le demandant à votre IA, sinon les envois reprennent le 1er du mois.',
 };
 
 /** Le statut HTTP de chaque motif : ce qui se règle en payant (recharger, relever son budget) est un 402. */

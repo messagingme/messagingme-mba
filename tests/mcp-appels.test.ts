@@ -153,7 +153,7 @@ describe('les appels des systèmes connectés depuis Claude (CSM, B10, livraison
       { ...base, valeurs_test: { password: 'x' } },
     ]) {
       await expect(outil('create_connector_call').executer(deps, T, args, MOI), JSON.stringify(args))
-        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par Claude/) });
+        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par l’IA/) });
     }
     await expect(outil('update_connector_call').executer(deps, T, { call_id: APPEL_GET, entetes: [{ nom: 'Authorization-Token', valeur: 'x' }] }, MOI))
       .rejects.toMatchObject({ code: 'invalid_args' });

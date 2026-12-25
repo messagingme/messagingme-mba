@@ -186,7 +186,7 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
       const prioritaire = await s.prioritaire(tenantId).catch(() => null);
       const contexte = await contexteDeLEspace(deps, tenantId);
       // Qui a écrit : sans autorisation OAuth, c'est l'assistant de la console (son CSM), pas Claude (essai 373).
-      const auteur = personne.autorisationId === null ? 'l’assistant IA de la console' : 'Claude';
+      const auteur = personne.autorisationId === null ? 'l’assistant IA de la console' : 'une IA connectée';
       try {
         await s.sendSupport({
           tenantId,

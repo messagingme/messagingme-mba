@@ -39,7 +39,7 @@ export function registerOauthConsentement(
    */
   app.post('/tenants/:tenantId/oauth/autoriser', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    if (adresses === null) return reply.code(404).send({ error: 'la connexion de Claude n’est pas configurée sur cette instance' });
+    if (adresses === null) return reply.code(404).send({ error: 'la connexion d’une IA n’est pas configurée sur cette instance' });
     const lu = z.object({ demande: z.string().min(1) }).safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: 'demande requise' });
     const lue = await lireDemande(adresses, lu.data.demande, deps.secret);

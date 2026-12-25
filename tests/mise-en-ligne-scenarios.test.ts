@@ -92,7 +92,7 @@ describe('supprimer un scénario fait dans la console, au oui (CSM, B10, livrais
       'Les outils d’agent qui le visent ne pourront plus le lancer, chaque appel sera refusé : « lancer_relance » de l’agent IA « Léa », « relancer » de l’agent de Meta.',
       'Son lien d’essai ne lance plus rien.',
       'Une application qui le lance par son code (scn_t1_relance) ou par son nom, par l’API, Make ou Zapier, reçoit une erreur.',
-      'La suppression ne se rattrape pas : un scénario refait aurait un autre code, et ses blocs d’autres codes. Claude vous a montré lequel dans la conversation, avant de vous envoyer ici.',
+      'La suppression ne se rattrape pas : un scénario refait aurait un autre code, et ses blocs d’autres codes. Votre IA vous a montré lequel dans la conversation, avant de vous envoyer ici.',
     ]);
     // L'action nomme le scénario, que la page lie.
     expect(r.valeur.actions).toEqual([expect.objectContaining({ type: 'suppression_scenario', nom: 'le scénario « Relance panier »', scenario: S1 })]);

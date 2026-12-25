@@ -99,7 +99,7 @@ describe('le consentement posé en masse, au oui (CSM, B10, livraison 7g-4)', ()
     const page = r.valeur.recapitulatif.join('\n');
     expect(page).toMatch(/^2 contacts passent en opt-out dès votre clic : ils sont exclus de toute campagne, y compris de celles déjà programmées/);
     expect(page).toMatch(/à l’appel « Prévenir le CRM », prévenu à chaque désabonnement[\s\S]*ne se rattrape pas/);
-    expect(page).toContain(`Un désabonnement posé en masse ne se lève plus en masse, ni depuis Claude : il compte comme un STOP, et ${QUI_LEVE}`);
+    expect(page).toContain(`Un désabonnement posé en masse ne se lève plus en masse, ni depuis votre IA : il compte comme un STOP, et ${QUI_LEVE}`);
     expect(page).toMatch(/La sélection a été figée/);
     expect(contacts.ecritures).toEqual([]);
     const clic = await accepter(m.deps, T, r.valeur.id, ADMIN);
@@ -125,11 +125,11 @@ describe('le consentement posé en masse, au oui (CSM, B10, livraison 7g-4)', ()
     expect(r.valeur.libelle).toBe('Passer 1 contact en opt-in');
     expect(r.valeur.recapitulatif).toEqual([
       '1 contact passe en opt-in dès votre clic : il devient destinataire de vos campagnes marketing.',
-      'Ce clic confirme son accord, déclaré dans Claude par celle ou celui qui a préparé ce bouton, sous la responsabilité de '
+      'Ce clic confirme son accord, déclaré dans votre IA par celle ou celui qui a préparé ce bouton, sous la responsabilité de '
         + 'l’espace : à n’utiliser que si vous détenez une preuve de ce consentement.',
-      `1 contact garde son STOP : un STOP ne se lève pas en masse, ni depuis Claude ; ${QUI_LEVE}`,
+      `1 contact garde son STOP : un STOP ne se lève pas en masse, ni depuis votre IA ; ${QUI_LEVE}`,
       '1 autre contact de la sélection y était déjà.',
-      'La sélection a été figée quand Claude a préparé ce bouton : un contact entré depuis dans ses critères n’est pas touché, '
+      'La sélection a été figée quand votre IA a préparé ce bouton : un contact entré depuis dans ses critères n’est pas touché, '
         + 'et si l’un de ceux-ci change de consentement avant votre clic, le clic n’écrit rien.',
     ]);
     // Un accord ne s'annonce à personne : l'appel prévenu n'est ni nommé, ni gardé (un réglage changé ne le rend pas caduc).
@@ -180,7 +180,7 @@ describe('le consentement posé en masse, au oui (CSM, B10, livraison 7g-4)', ()
     const r = await proposer(m.deps, T, CSM, consentement([A, B, C], 'opted_in'));
     if (!r.ok) throw new Error(r.erreur);
     const page = r.valeur.recapitulatif.join('\n');
-    expect(page).toContain(`2 contacts gardent leur STOP : un STOP ne se lève pas en masse, ni depuis Claude ; ${QUI_LEVE}`);
+    expect(page).toContain(`2 contacts gardent leur STOP : un STOP ne se lève pas en masse, ni depuis votre IA ; ${QUI_LEVE}`);
     expect(page).not.toMatch(/répondu STOP/);
   });
 

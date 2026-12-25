@@ -6,6 +6,31 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 « Votre IA » à la place de « Claude » : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 2.
+
+- **La source de consentement d'un envoi au oui dit toujours « déclaré dans Claude par … »** (`src/mise-en-ligne/envois.ts`,
+  `corpsIndividuel`) : elle entre dans l'empreinte de la clé d'idempotence, et la réécrire ferait repartir un envoi repris de
+  part et d'autre d'un déploiement. À changer seulement avec une parade (une version dans la clé, ou un déploiement fait
+  quand aucune mise en ligne acceptée de moins de 24 heures ne porte un envoi). L'import Shopify, sans clé, dit déjà « une
+  IA connectée ».
+- **Le titre de l'accueil Free dit « Piloter votre espace depuis votre IA », au-dessus des trois gestes qui installent le
+  plugin de Claude Code** (`web/app/accueil/page.tsx`, `PiloterDepuisClaude`, et `EncartOffre.tsx` qui y mène) : un client
+  venu par une autre IA suit des étapes qui ne sont pas les siennes. Le lot 4 prévoit les onglets par IA.
+- **« Branchée par Claude Code » s'affiche pour toute IA** (`web/components/ReglageShopify.tsx`) : `origine ===
+  'claude_code'` vaut pour tout appel MCP qui n'est pas le CSM (`src/mcp/via.ts`). La page propose aussi de rebrancher
+  sur place, personne n'est bloqué.
+- **Trois exceptions de `tests/mots-ia.test.ts` sont trop larges** : `ReglageShopify.tsx` et `ShopifyBrancher.tsx` exemptés
+  en entier pour une phrase chacun, et l'extrait « Claude Code » de `CarteFormule.tsx`. Une exception par phrase suffit.
+- **Les exceptions du lot 4 deviendront mortes** quand il passera (`web/app/developers/**`, la doc) : le test le dira, il
+  faudra les retirer. `features.md`, `documentation.md` et `web/app/developers/api/sends/page.tsx` citent encore
+  « par Claude » et « en le demandant à Claude ».
+- **Quelqu'un venu de la console d'une agence lit « demandez à votre IA de le résilier »** s'il rend un numéro fourni sur
+  `/brancher?retour=console` : il n'a pas d'IA, il vient de sa console.
+- **Les traductions des e-mails et de la console n'ont pas été relues par un natif**, l'arabe et l'indonésien d'abord.
+  L'arabe de la console n'a pas reçu les textes neufs (affichés en anglais).
+
 ## 🟡 Le quota de `/mcp` et la porte OAuth : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, « Le quota, à part » et « La porte d'entrée, à part ».

@@ -25,7 +25,7 @@ const ERREUR = '(#132000) Number of parameters does not match the expected numbe
 const RECAPITULATIF = [
   'Le destinataire en échec de la campagne « Soldes » reçoit à nouveau le modèle « promo » (fr), avec ses variables relues sur sa fiche, dès votre clic.',
   `Son échec : ${ERREUR}`,
-  'Si une variable manque toujours sur sa fiche, rien ne part, et le clic le dit. Claude vous a montré lequel dans la '
+  'Si une variable manque toujours sur sa fiche, rien ne part, et le clic le dit. Votre IA vous a montré lequel dans la '
     + 'conversation, avant de vous envoyer ici. Un message parti ne se rattrape pas.',
 ];
 

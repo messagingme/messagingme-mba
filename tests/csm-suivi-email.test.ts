@@ -284,8 +284,8 @@ describe('🔴 les quatre modèles (décision 4)', () => {
     const claude = modele('suivi_sans_correction_claude').textes;
     const ouverture = (cle: string, l: Langue): string => modele(cle).textes[l].corps.split('{{defauts}}')[0]!;
     for (const l of LANGUES) expect(ouverture('suivi_sans_correction_claude', l), l).toBe(ouverture('suivi_sans_correction', l));
-    expect(claude.fr.corps).toMatch(/\{\{defauts\}\}\n\nDemandez la correction à Claude : il la préparera avec vous, et vous la mettrez en ligne d’un clic\.$/);
-    expect(claude.en.corps).toMatch(/\{\{defauts\}\}\n\nAsk Claude for the fix: it will prepare it with you, and you will put it live in one click\.$/);
+    expect(claude.fr.corps).toMatch(/\{\{defauts\}\}\n\nDemandez la correction à votre IA : elle la préparera avec vous, et vous la mettrez en ligne d’un clic\.$/);
+    expect(claude.en.corps).toMatch(/\{\{defauts\}\}\n\nAsk your AI for the fix: it will prepare it with you, and you will put it live in one click\.$/);
     for (const l of LANGUES) expect(`${claude[l].sujet} ${claude[l].corps}`, l).not.toMatch(/console/i);
   });
 
@@ -299,8 +299,8 @@ describe('🔴 les quatre modèles (décision 4)', () => {
       suivi_sans_credit: { fr: [/crédit IA épuisé/, /Recharger le crédit IA/], en: [/AI credit used up/, /Top up AI credit/] },
       suivi_sans_correction: { fr: [/Reprenez-la dans la console/, /Ouvrir la console/], en: [/Pick it up in the console/, /Open the console/] },
       suivi_sans_correction_claude: {
-        fr: [/Une correction à demander à Claude dans l’espace Atelier/, /Demandez la correction à Claude/],
-        en: [/A fix to ask Claude for in the Atelier workspace/, /Ask Claude for the fix/],
+        fr: [/Une correction à demander à votre IA dans l’espace Atelier/, /Demandez la correction à votre IA/],
+        en: [/A fix to ask your AI for in the Atelier workspace/, /Ask your AI for the fix/],
       },
     };
     const emissions: Record<string, Emission> = {

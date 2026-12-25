@@ -177,14 +177,14 @@ async function ceQueCeFormatPerdrait(
 ): Promise<string | null> {
   if (existant.buttons?.some((b) => b.type === 'FLOW')) {
     return 'ce modèle porte un bouton Flow, que ce format ne sait pas renvoyer : la correction le supprimerait. Il ne se '
-      + 'corrige pas depuis Claude';
+      + 'corrige pas depuis une IA connectée';
   }
   for (const b of existant.buttons ?? []) {
     if (b.type !== 'URL' || !/\{\{\s*\d+\s*\}\}/.test(b.url ?? '')) continue;
     const code = codeDuLienTrace(b.url ?? '');
     if (code !== null && await notreCode(code)) continue;
     return 'ce modèle porte un bouton de lien qui prend une variable ({{1}}), que ce format ne sait pas renvoyer : la '
-      + 'correction le changerait, et les envois qui la remplissent échoueraient. Il ne se corrige pas depuis Claude';
+      + 'correction le changerait, et les envois qui la remplissent échoueraient. Il ne se corrige pas depuis une IA connectée';
   }
   return null;
 }
@@ -626,7 +626,7 @@ export const OUTILS_MODELES: OutilMcp[] = [
     description:
       'Prepares sending an APPROVED WhatsApp template to ONE person, even outside the 24-hour window, and returns its '
       + 'summary (recapitulatif) and go_live, the button of its yes: the link of the console page where an administrator '
-      + 'of the workspace clicks its send button. NOTHING IS SENT BEFORE THAT CLICK, which Claude cannot give: show '
+      + 'of the workspace clicks its send button. NOTHING IS SENT BEFORE THAT CLICK, which the person gives, never you: show '
       + 'the summary, then give the link. The click sends once, through the same path as POST /v1/sends: STOP, number '
       + 'unlinked or suspended, the plan\'s monthly templates. A template that is not approved, or a missing variable, is '
       + 'refused here, before the button. The click declares, on the user\'s behalf and under their responsibility, that '

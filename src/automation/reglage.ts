@@ -65,7 +65,7 @@ export function refusPorteeAttestee(actuel: AutomationRow, apres: ReglageAutomat
     || actuel.workflowId !== apres.workflowId;
   return change
     ? 'cette automation porte une attestation d’accord marketing, donnée pour son déclencheur et son scénario : ils ne '
-      + 'changent pas depuis Claude. Dans la console (Automation), décochez la case, changez-les, puis faites recocher la '
+      + 'changent pas depuis une IA connectée. Dans la console (Automation), décochez la case, changez-les, puis faites recocher la '
       + 'case par l’admin qui atteste.'
     : null;
 }

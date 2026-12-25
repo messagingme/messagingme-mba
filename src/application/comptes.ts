@@ -35,8 +35,8 @@ export type Filiere = FiliereNumero;
  * le geste se nomme par le bouton de la page (`COEXISTENCE_BOUTON`, `web/lib/fenetre-meta.ts`). Par le lien de Claude
  * (lot 5 du 2026-11-17) : l'Accueil de la console n'a plus ce bouton, et seul ce lien relie un numéro déjà relié par QR code.
  */
-export const RELIER_EN_COEXISTENCE = 'passez ce même numéro sur l’API officielle de WhatsApp : demandez-le à Claude, puis, sur la '
-  + 'page qu’il vous donne, appuyez sur « Ouvrir la fenêtre de Meta ».';
+export const RELIER_EN_COEXISTENCE = 'passez ce même numéro sur l’API officielle de WhatsApp : demandez-le à votre IA, puis, sur la '
+  + 'page qu’elle vous donne, appuyez sur « Ouvrir la fenêtre de Meta ».';
 
 /** Pourquoi un compte ne peut pas être préparé. */
 export type RefusPreparation =

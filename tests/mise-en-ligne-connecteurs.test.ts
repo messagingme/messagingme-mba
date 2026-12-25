@@ -19,7 +19,7 @@ const OAUTH = '00000000-0000-4000-8000-0000000000c3';
 const SERVEUR_MCP = '00000000-0000-4000-8000-0000000000c2';
 const ZOHO: ConfigOAuth = { tokenUrl: 'https://accounts.zoho.eu/oauth/v2/token', clientId: '1000.ABC', username: '', scope: 'ZohoCRM.modules.ALL', prefixe: 'Zoho-oauthtoken' };
 const FIN = 'Vérifiez que ce sont bien les adresses que vous ou votre prestataire avez données : le nom de chaque serveur y est '
-  + 'écrit comme le réseau le lit (une lettre d’un autre alphabet y apparaît en « xn-- »). Claude vous a montré ce changement '
+  + 'écrit comme le réseau le lit (une lettre d’un autre alphabet y apparaît en « xn-- »). Votre IA vous a montré ce changement '
   + 'dans la conversation, avant de vous envoyer ici.';
 
 const vue = (over: Partial<SourceVue> = {}): SourceVue => ({

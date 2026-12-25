@@ -132,7 +132,7 @@ describe('relier depuis la page du lien', () => {
     expect(await relierApplication(banc({ compte: compte('relie') }).d, T)).toMatchObject({ ok: false, statut: 409 });
     const rien = await relierApplication(banc().d, T);
     expect(rien).toMatchObject({ ok: false, statut: 409 });
-    expect(rien.ok ? '' : rien.erreur).toMatch(/Claude/);
+    expect(rien.ok ? '' : rien.erreur).toMatch(/votre IA/);
   });
 
   it('sans service de connexions, un refus 503 lisible', async () => {

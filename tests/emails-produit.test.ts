@@ -83,7 +83,7 @@ describe('le catalogue', () => {
     expect(m.aide?.page).toBe(AIDE_DEPANNAGE);
     for (const l of LANGUES) {
       expect(m.textes[l].bouton?.lien, l).toBe(AIDE_GUIDE[l]);
-      expect(m.textes[l].corps, l).toMatch(l === 'fr' ? /« Connecter WhatsApp ».*Claude/s : /“Connect WhatsApp”.*Claude/s);
+      expect(m.textes[l].corps, l).toMatch(l === 'fr' ? /« Connecter WhatsApp ».*votre IA/s : /“Connect WhatsApp”.*your AI/s);
     }
   });
 

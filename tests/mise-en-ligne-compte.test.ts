@@ -246,7 +246,7 @@ describe('révoquer une application autorisée au oui (CSM, B10, livraison 6b)',
     const { m, autorisations } = monterCompte();
     const r = await proposer(m.deps, T, CSM, [{ type: 'revocation_application', autorisation: APPLI, courante: true }]);
     if (!r.ok) throw new Error(r.erreur);
-    expect(r.valeur.recapitulatif).toContain('C’est la connexion par laquelle Claude a préparé ce bouton : Claude devra être reconnecté, et les autres boutons qu’il a préparés et que personne n’a encore cliqués ne serviront plus.');
+    expect(r.valeur.recapitulatif).toContain('C’est la connexion par laquelle votre IA a préparé ce bouton : elle devra être reconnectée, et les autres boutons qu’elle a préparés et que personne n’a encore cliqués ne serviront plus.');
     const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
     expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'revoquee' } }] });
     expect(autorisations.revoquees).toEqual([APPLI]);

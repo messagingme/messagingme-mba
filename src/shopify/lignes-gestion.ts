@@ -68,7 +68,7 @@ export const PHRASE_SHOPIFY_QR_CODE = 'Sur un numéro relié par QR code, les me
  * et Claude Code : elle dit où cocher, et ce que Claude doit faire (poser la question au marchand, jamais répondre pour lui).
  */
 export const PHRASE_ATTESTATION_REQUISE = 'Avant d’allumer une automation Shopify, le marchand atteste que les clients de sa boutique '
-  + 'ont accepté de recevoir ses messages WhatsApp : la case en tête de Scénario > Automation > Shopify, ou depuis Claude Code, '
+  + 'ont accepté de recevoir ses messages WhatsApp : la case en tête de Scénario > Automation > Shopify, ou depuis votre IA, '
   + 'customers_consent_attested à vrai, une fois que le marchand l’a confirmé lui-même. (La case n’apparaît pas : rechargez la page.)';
 
 /**

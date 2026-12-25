@@ -8,7 +8,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının yapay zeka kredisi bitti. Otomatik yanıtlayıcı dahil yapay zeka temsilcileriniz artık yanıt vermiyor: üstlenecekleri mesajlar, ekibiniz için Inbox’taki “İşlem bekleyen” bölümüne düşüyor.',
-        'Yeniden çalışmaları için konsoldan ya da Claude’a isteyerek kredi yükleyin.',
+        'Yeniden çalışmaları için konsoldan ya da yapay zekânızdan isteyerek kredi yükleyin.',
         'Bu uyarı günde en fazla bir kez gönderilir.',
       ].join('\n\n'),
       bouton: 'Yapay zeka kredisi yükle',
@@ -18,7 +18,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanına sağlanan WhatsApp numarasının aboneliği sona erdi: gönderimleri durduruldu (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API).',
-        'Numara, {{date_liberation}} tarihine kadar çalışma alanınız için ayrılmış durumda. Numarayı korumak için bu tarihten önce konsolun “WhatsApp’ı bağla” sayfasından yeniden abone olun ya da Claude’dan isteyin: aynı numarayı, hiçbir şeyi yeniden ayarlamadan geri alırsınız.',
+        'Numara, {{date_liberation}} tarihine kadar çalışma alanınız için ayrılmış durumda. Numarayı korumak için bu tarihten önce konsolun “WhatsApp’ı bağla” sayfasından yeniden abone olun ya da yapay zekânızdan isteyin: aynı numarayı, hiçbir şeyi yeniden ayarlamadan geri alırsınız.',
         'Bu tarihten sonra numara serbest bırakılır ve geri verilemez.',
       ].join('\n\n'),
       bouton: '“WhatsApp’ı bağla” sayfasını aç',
@@ -28,7 +28,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanına sağlanan WhatsApp numarasının abonelik yenilemesi 7 gündür ödenmedi: gönderimleri durduruldu (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API).',
-        'Faturayı konsolun “WhatsApp’ı bağla” sayfasından (“Aboneliğimi yönet”) ödeyin ya da Claude’dan isteyin: ödeme yapılır yapılmaz gönderimler devam eder.',
+        'Faturayı konsolun “WhatsApp’ı bağla” sayfasından (“Aboneliğimi yönet”) ödeyin ya da yapay zekânızdan isteyin: ödeme yapılır yapılmaz gönderimler devam eder.',
       ].join('\n\n'),
       bouton: '“WhatsApp’ı bağla” sayfasını aç',
     },
@@ -37,7 +37,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanına sağlanan WhatsApp numarasının aboneliği sona erdi ve numara {{date_liberation}} tarihinde serbest bırakılacak: çalışma alanınızdan çıkacak ve geri verilemeyecek.',
-        'Numarayı korumak için bu tarihten önce konsolun “WhatsApp’ı bağla” sayfasından yeniden abone olun ya da Claude’dan isteyin.',
+        'Numarayı korumak için bu tarihten önce konsolun “WhatsApp’ı bağla” sayfasından yeniden abone olun ya da yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: '“WhatsApp’ı bağla” sayfasını aç',
     },
@@ -92,7 +92,7 @@ export const TR: TraductionsEmails = {
         'Merhaba,',
         'Meta, {{espace}} çalışma alanının {{numero}} numarası için WhatsApp Business uygulamanız ile Messaging Me arasındaki bağlantıyı kesti. {{cause}}',
         'O zamandan beri Messaging Me üzerinden hiçbir mesaj gitmiyor (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API) ve devam eden WhatsApp kampanyaları duraklatıldı.',
-        'Bağlantıyı yeniden kurmak için telefonunuzda WhatsApp Business uygulamasını açın, ardından konsolun “WhatsApp’ı bağla” sayfasından ilk seferki gibi uygulamayı koruyarak yeniden bağlayın ya da Claude’dan isteyin. Bağlantı geri gelir gelmez kampanyalar devam eder. Meta bu sırada yeni bir WhatsApp hesabı oluşturursa şablonlarınızı kontrol edin, ardından kampanyalarınızı kendiniz yeniden başlatın.',
+        'Bağlantıyı yeniden kurmak için telefonunuzda WhatsApp Business uygulamasını açın, ardından konsolun “WhatsApp’ı bağla” sayfasından ilk seferki gibi uygulamayı koruyarak yeniden bağlayın ya da yapay zekânızdan isteyin. Bağlantı geri gelir gelmez kampanyalar devam eder. Meta bu sırada yeni bir WhatsApp hesabı oluşturursa şablonlarınızı kontrol edin, ardından kampanyalarınızı kendiniz yeniden başlatın.',
       ].join('\n\n'),
       bouton: '“WhatsApp’ı bağla” sayfasını aç',
     },
@@ -101,7 +101,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının ücretsiz {{formule}} planı denemesi {{date_fin_essai}} tarihinde bitiyor.',
-        '{{formule}} planını korumak için konsolun “Plan” sayfasından ödeme yapın ya da Claude’dan isteyin. Aksi hâlde çalışma alanınız bu tarihte Free planına döner: hiçbir şey silinmez ve planı ödediğinizde her şey yeniden açılır.',
+        '{{formule}} planını korumak için konsolun “Plan” sayfasından ödeme yapın ya da yapay zekânızdan isteyin. Aksi hâlde çalışma alanınız bu tarihte Free planına döner: hiçbir şey silinmez ve planı ödediğinizde her şey yeniden açılır.',
       ].join('\n\n'),
       bouton: '{{formule}} planını öde',
     },
@@ -110,7 +110,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının ücretsiz {{formule}} planı denemesi sona erdi: çalışma alanınız Free planına döndü. Hiçbir şey silinmedi.',
-        '{{formule}} planına geri dönmek için konsolun “Plan” sayfasından ödeme yapın ya da Claude’dan isteyin: her şey hemen yeniden açılır.',
+        '{{formule}} planına geri dönmek için konsolun “Plan” sayfasından ödeme yapın ya da yapay zekânızdan isteyin: her şey hemen yeniden açılır.',
       ].join('\n\n'),
       bouton: '{{formule}} planını öde',
     },
@@ -120,7 +120,7 @@ export const TR: TraductionsEmails = {
         'Merhaba,',
         '{{espace}} çalışma alanının Pro planı {{date_fin_pro}} tarihinde bitiyor. Sağladığımız WhatsApp numarası bu plana dahildi.',
         'Bu tarihte numaranız sizde kalır: aylık ücreti KDV hariç 3,50 € olur ve Pro planınızla aynı karttan tahsil edilir; hiçbir şeyi yeniden ayarlamanız gerekmez.',
-        'Numarayı geri vermek isterseniz bunu konsolun “Plan” sayfasından seçin ya da Claude’dan isteyin: gönderimleri Pro planının bitiminde durur, numara 7 gün sonra serbest bırakılır.',
+        'Numarayı geri vermek isterseniz bunu konsolun “Plan” sayfasından seçin ya da yapay zekânızdan isteyin: gönderimleri Pro planının bitiminde durur, numara 7 gün sonra serbest bırakılır.',
       ].join('\n\n'),
       bouton: '“Plan” sayfasını aç',
     },
@@ -129,7 +129,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının yapay zeka kredisi 0,50 € altına düştü: kalan {{solde}}. Kredi sıfırlandığında, otomatik yanıtlayıcı dahil yapay zeka temsilcileriniz yanıt vermeyi bırakır ve mesajlar Inbox’taki “İşlem bekleyen” bölümüne düşer.',
-        'Kesintisiz devam etmeleri için konsoldan ya da Claude’a isteyerek şimdi kredi yükleyin.',
+        'Kesintisiz devam etmeleri için konsoldan ya da yapay zekânızdan isteyerek şimdi kredi yükleyin.',
       ].join('\n\n'),
       bouton: 'Yapay zeka kredisi yükle',
     },
@@ -138,7 +138,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının kredi hattı bakiyesi 10 € altına düştü: kalan {{solde}}. Bakiye sıfırlandığında, müşterilerinize verilen yanıtlar dahil numaranızdan hiçbir WhatsApp mesajı gitmez ve kampanyalarınız duraklatılır.',
-        'Mesajlarınızın gitmeye devam etmesi için konsoldan ya da Claude’a isteyerek şimdi kredi yükleyin.',
+        'Mesajlarınızın gitmeye devam etmesi için konsoldan ya da yapay zekânızdan isteyerek şimdi kredi yükleyin.',
       ].join('\n\n'),
       bouton: 'Kredi hattına yükleme yap',
     },
@@ -147,7 +147,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının kredi hattı bitti. Müşterilerinize verilen yanıtlar dahil numaranızdan artık hiçbir WhatsApp mesajı gitmiyor: kampanyalarınız duraklatıldı ve otomatik yanıtlayıcının üstleneceği konuşmalar Inbox’taki “İşlem bekleyen” bölümüne düşüyor.',
-        'Konsoldan ya da Claude’a isteyerek kredi hattına yükleme yapın: kampanyalarınız kendiliğinden devam eder.',
+        'Konsoldan ya da yapay zekânızdan isteyerek kredi hattına yükleme yapın: kampanyalarınız kendiliğinden devam eder.',
         'Bu uyarı günde en fazla bir kez gönderilir.',
       ].join('\n\n'),
       bouton: 'Kredi hattına yükleme yap',
@@ -157,7 +157,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının WhatsApp mesajları, KDV hariç {{budget}} tutarındaki aylık bütçesinin %80 seviyesine ulaştı (Meta’nın en yüksek tarifesiyle hesaplanır). Bütçeye ulaşıldığında Messaging Me, Meta’nın ücretlendirdiği mesajları ayın 1’ine kadar göndermez. Az önce yazan bir müşteriye verilen yanıt gibi Meta’nın ücretlendirmediği mesajlar gitmeye devam eder.',
-        'Bütçeyi artırmak için Claude’dan isteyin.',
+        'Bütçeyi artırmak için yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -166,7 +166,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, KDV hariç {{budget}} tutarındaki aylık WhatsApp mesaj bütçesine ulaştı. Messaging Me, Meta’nın ücretlendirdiği mesajları ayın 1’ine kadar artık göndermiyor: kampanyalarınız burada durur ve kalan alıcılara gönderim yapılmaz. Az önce yazan bir müşteriye verilen yanıt gibi Meta’nın ücretlendirmediği mesajlar gitmeye devam eder.',
-        'Bütçeyi artırmak için Claude’dan isteyin. Bu uyarı ayda ve bütçe tutarı başına en fazla bir kez gönderilir.',
+        'Bütçeyi artırmak için yapay zekânızdan isteyin. Bu uyarı ayda ve bütçe tutarı başına en fazla bir kez gönderilir.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -175,7 +175,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanına sağlanan WhatsApp numarasının yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
-        'Ödeme yapılmazsa numaranın gönderimleri {{date_coupure}} tarihinde durur (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API). Kartınızı konsolun “WhatsApp’ı bağla” sayfasından (“Aboneliğimi yönet”) güncelleyin ya da Claude’dan isteyin.',
+        'Ödeme yapılmazsa numaranın gönderimleri {{date_coupure}} tarihinde durur (Inbox yanıtları, kampanyalar, senaryolar, yapay zeka temsilcileri ve API). Kartınızı konsolun “WhatsApp’ı bağla” sayfasından (“Aboneliğimi yönet”) güncelleyin ya da yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
@@ -184,7 +184,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının Pro planı yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
-        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da Claude’dan isteyin.',
+        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
@@ -230,7 +230,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının Solo planı yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
-        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da Claude’dan isteyin.',
+        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
@@ -239,7 +239,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının Pro planı yenileme ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
-        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner ve Kredi hattı seçeneği de onunla birlikte durur: seçeneğe bağlı numaraların WhatsApp mesajları, müşterilerinize verilen yanıtlar dahil, kesilir. Kredi hattı bakiyesi korunur. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da Claude’dan isteyin.',
+        'Ödeme yapılmazsa çalışma alanı, sınırlarıyla birlikte Free planına döner ve Kredi hattı seçeneği de onunla birlikte durur: seçeneğe bağlı numaraların WhatsApp mesajları, müşterilerinize verilen yanıtlar dahil, kesilir. Kredi hattı bakiyesi korunur. Kartınızı konsolun “Plan” sayfasından güncelleyin ya da yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
@@ -357,7 +357,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, size ilk yazanlar dahil, Free planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
-        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}) ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}) ya da artık ihtiyaç duymadığınız kişileri silmesini yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Pro planına geç',
     },
@@ -366,7 +366,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, size ilk yazanlar dahil, Solo planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
-        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}) ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+        'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}) ya da artık ihtiyaç duymadığınız kişileri silmesini yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Pro planına geç',
     },
@@ -374,7 +374,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Free çalışma alanınızda çok fazla kişi var',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanında {{contacts}} kişi var; Free planının sınırı ise {{limite}} (size ilk yazanlar dahil). Sınıra dönmek için en az {{a_supprimer}} kişiyi, yer açmak için de birkaç kişiyi daha silmesini Claude’dan isteyin: çalışma alanı sınırının üzerinde olduğu sürece bu silmelerde günlük üst sınır yoktur.',
+        '{{espace}} çalışma alanında {{contacts}} kişi var; Free planının sınırı ise {{limite}} (size ilk yazanlar dahil). Sınıra dönmek için en az {{a_supprimer}} kişiyi, yer açmak için de birkaç kişiyi daha silmesini yapay zekânızdan isteyin: çalışma alanı sınırının üzerinde olduğu sürece bu silmelerde günlük üst sınır yoktur.',
         'Çalışma alanı dolu olduğu sürece hiçbir kişi oluşturulamaz ya da içe aktarılamaz ve size yazan yeni bir müşteri Messaging Me’ye girmez (mesajı burada kaydedilmez ve yapay zeka temsilcileriniz ona yanıt vermez). Mevcut kişileriniz eskisi gibi size yazar ve mesajlarınızı alır.',
         'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}).',
       ].join('\n\n'),
@@ -384,7 +384,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Solo çalışma alanınızda çok fazla kişi var',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanında {{contacts}} kişi var; Solo planının sınırı ise {{limite}} (size ilk yazanlar dahil). Sınıra dönmek için en az {{a_supprimer}} kişiyi, yer açmak için de birkaç kişiyi daha silmesini Claude’dan isteyin: çalışma alanı sınırının üzerinde olduğu sürece bu silmelerde günlük üst sınır yoktur.',
+        '{{espace}} çalışma alanında {{contacts}} kişi var; Solo planının sınırı ise {{limite}} (size ilk yazanlar dahil). Sınıra dönmek için en az {{a_supprimer}} kişiyi, yer açmak için de birkaç kişiyi daha silmesini yapay zekânızdan isteyin: çalışma alanı sınırının üzerinde olduğu sürece bu silmelerde günlük üst sınır yoktur.',
         'Çalışma alanı dolu olduğu sürece hiçbir kişi oluşturulamaz ya da içe aktarılamaz ve size yazan yeni bir müşteri Messaging Me’ye girmez (mesajı burada kaydedilmez ve yapay zeka temsilcileriniz ona yanıt vermez). Mevcut kişileriniz eskisi gibi size yazar ve mesajlarınızı alır.',
         'Hemen Pro planına geçerek kişi sınırınızı yükseltin (Pro planının sınırı: {{limite_pro}}).',
       ].join('\n\n'),
@@ -449,7 +449,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Yeni bir müşteri size WhatsApp’tan yazdı, ancak {{espace}} çalışma alanı, planının izin verdiği {{limite}} kişiye zaten ulaşmış durumda: mesajı Messaging Me’ye girmedi. Ne kaydı ne de konuşması var ve yapay zeka temsilcileriniz ona yanıt vermedi.',
-        'Tüm müşterilerinizi karşılamak için bir üst plana geçin ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+        'Tüm müşterilerinizi karşılamak için bir üst plana geçin ya da artık ihtiyaç duymadığınız kişileri silmesini yapay zekânızdan isteyin.',
         'Bu uyarı günde en fazla bir kez gönderilir.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
@@ -459,7 +459,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Yeni bir müşteri size WhatsApp’tan yazdı, ancak {{espace}} çalışma alanı, Business planınızın izin verdiği {{limite}} kişiye zaten ulaşmış durumda: mesajı Messaging Me’ye girmedi. Ne kaydı ne de konuşması var ve yapay zeka temsilcileriniz ona yanıt vermedi.',
-        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin (aylık KDV hariç {{prix_pack_mois}} €) ya da artık ihtiyaç duymadığınız kişileri silmesini Claude’dan isteyin.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin (aylık KDV hariç {{prix_pack_mois}} €) ya da artık ihtiyaç duymadığınız kişileri silmesini yapay zekânızdan isteyin.',
         'Bu uyarı günde en fazla bir kez gönderilir.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
@@ -515,7 +515,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{contact}} ile olan konuşma az önce {{espace}} çalışma alanının ekibine devredildi: kişi yanıt bekliyor.',
-        'Yanıt bekleyen konuşmaları Claude’a sorarak Claude’dan ya da kendi uygulamanızdan yanıt verin. Her iki durumda da şu ana kadar serbestçe yanıt verebilirsiniz: {{fin_fenetre}}. Sonrasında onaylı bir şablon gerekir (WhatsApp Business uygulaması üzerinden bağlanan bir numarada bu sınır yoktur).',
+        'Yanıt bekleyen konuşmaları yapay zekânıza sorarak oradan ya da kendi uygulamanızdan yanıt verin. Her iki durumda da şu ana kadar serbestçe yanıt verebilirsiniz: {{fin_fenetre}}. Sonrasında onaylı bir şablon gerekir (WhatsApp Business uygulaması üzerinden bağlanan bir numarada bu sınır yoktur).',
         'Ekipçe yanıt vermek için konsolun Inbox’ı Pro planına dahildir.',
       ].join('\n\n'),
       bouton: 'Pro planını görüntüle',
@@ -525,7 +525,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Sitenizin bir ziyaretçisi ({{contact}}) yanıt bekliyor: konuşması az önce {{espace}} çalışma alanının ekibine devredildi.',
-        'Claude’dan ya da kendi uygulamanızdan istediğiniz zaman yanıt verebilirsiniz: Live Chat’te 24 saat sınırı yoktur. Hâlâ sitenizdeyse yanıtınızı orada okur, değilse bir sonraki ziyaretinde.',
+        'Yapay zekânızdan ya da kendi uygulamanızdan istediğiniz zaman yanıt verebilirsiniz: Live Chat’te 24 saat sınırı yoktur. Hâlâ sitenizdeyse yanıtınızı orada okur, değilse bir sonraki ziyaretinde.',
       ].join('\n\n'),
       bouton: 'Konuşmayı aç',
     },
@@ -534,7 +534,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanınız hazır. Hizmete almak için üç adım yeterli: WhatsApp numaranızı bağlayın, müşterilerinize yanıt vermesi için web sitenizden bir yapay zeka temsilcisi oluşturun ve web sitenize WhatsApp balonunu ekleyin.',
-        'Her şey konsoldan ya da Claude’a isteyerek yapılabilir: her adımı bilir ve kaldığınız yerden devam eder.',
+        'Her şey konsoldan ya da yapay zekânızdan isteyerek yapılabilir: her adımı bilir ve kaldığınız yerden devam eder.',
       ].join('\n\n'),
       bouton: 'Konsolu aç',
     },
@@ -543,7 +543,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının henüz bir WhatsApp numarası yok. İlk adım budur: numara olmadan müşterileriniz size yazamaz.',
-        'Konsolun “WhatsApp’ı bağla” sayfasından kendi numaranızı bağlayın ya da birkaç dakikada sağlanan bir numara alın; Claude’dan da isteyebilirsiniz. Rehber, birkaç soruyla sizi doğru yola götürür.',
+        'Konsolun “WhatsApp’ı bağla” sayfasından kendi numaranızı bağlayın ya da birkaç dakikada sağlanan bir numara alın; yapay zekânızdan da isteyebilirsiniz. Rehber, birkaç soruyla sizi doğru yola götürür.',
       ].join('\n\n'),
       bouton: 'Yolumu bul',
     },
@@ -552,7 +552,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının WhatsApp numarası bağlı, ancak otomatik yanıtlayıcı yok: her mesaj ekibinizden birinin yanıt vermesini bekliyor.',
-        'Birkaç dakikada web sitenizden bir yapay zeka temsilcisi oluşturun ya da Claude’dan isteyin: müşterileriniz günün her saatinde yanıt alır.',
+        'Birkaç dakikada web sitenizden bir yapay zeka temsilcisi oluşturun ya da yapay zekânızdan isteyin: müşterileriniz günün her saatinde yanıt alır.',
       ].join('\n\n'),
       bouton: 'Yapay zeka temsilcisi oluştur',
     },
@@ -561,7 +561,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının WhatsApp numarası bir haftadır hizmette, ancak henüz hiç mesaj almadı ve göndermedi.',
-        'Müşterilerinizin size yazması için web sitenize WhatsApp balonunu ekleyin ya da numaranızı paylaşın. Claude balonu oluşturup yapıştırılacak kodu size verebilir.',
+        'Müşterilerinizin size yazması için web sitenize WhatsApp balonunu ekleyin ya da numaranızı paylaşın. Yapay zekânız balonu oluşturup yapıştırılacak kodu size verebilir.',
       ].join('\n\n'),
       bouton: 'WhatsApp balonunu ekle',
     },
@@ -606,7 +606,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Shopify, {{boutique}} mağazasının bir müşterisinin talebini iletti: hakkında tuttuğunuz verileri öğrenmek istiyor. Müşterinin adını da içeren talep, mağazanızın yönetim panelinde.',
-        '{{espace}} çalışma alanındaki kaydını, konsolun kişilerinde telefon numarasıyla ya da Claude Code’dan get_contact aracıyla bulabilirsiniz. Müşteriye yanıt vermek size düşer.',
+        '{{espace}} çalışma alanındaki kaydını, konsolun kişilerinde telefon numarasıyla ya da yapay zekânızdan get_contact aracıyla bulabilirsiniz. Müşteriye yanıt vermek size düşer.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -632,7 +632,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'WhatsApp, {{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarasını kapattı: Messaging Me üzerinden artık mesaj gitmiyor ve gelmiyor.',
-        'WhatsApp’ın kapattığı bir numara yeniden bağlanamaz. Bundan sonrasını Claude Code’da Claude’a sorun: başka bir numara ya da bir Meta Business hesabıyla resmî WhatsApp API.',
+        'WhatsApp’ın kapattığı bir numara yeniden bağlanamaz. Bundan sonrasını yapay zekânıza sorun: başka bir numara ya da bir Meta Business hesabıyla resmî WhatsApp API.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -640,7 +640,7 @@ export const TR: TraductionsEmails = {
       sujet: 'WhatsApp, numaranızdan giden bir mesajı reddetti',
       corps: [
         'Merhaba,',
-        'WhatsApp, {{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarasının ilk olarak yazdığı bir mesajı reddetti. Bu numaranın ilk mesajları (Shopify, Claude, API) 72 saat askıya alındı.',
+        'WhatsApp, {{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarasının ilk olarak yazdığı bir mesajı reddetti. Bu numaranın ilk mesajları (Shopify, yapay zekânız, API) 72 saat askıya alındı.',
         'Size yazan müşterilere verilen yanıtlar gitmeye devam ediyor.',
       ].join('\n\n'),
       bouton: null,
@@ -650,7 +650,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{numero}} numarası artık {{espace}} çalışma alanına bağlı değil: Messaging Me cihazı telefondan kaldırıldı (WhatsApp Business, Linked devices). Messaging Me üzerinden artık mesaj gitmiyor ve gelmiyor.',
-        'Yeniden bağlamak için Claude Code’da Claude’dan yeni bir bağlantı adresi isteyin: QR kodunu taramak yeterlidir.',
+        'Yeniden bağlamak için yapay zekânızdan yeni bir bağlantı adresi isteyin: QR kodunu taramak yeterlidir.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -659,7 +659,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanına WhatsApp Business uygulaması üzerinden bağlanan {{numero}} numarası {{jours}} gündür hiç mesaj almadı ve göndermedi: bağlantısı uyku moduna alındı. Numara uyku modundayken aldığı mesajlar Messaging Me’ye ulaşmaz.',
-        'Uyandırmak için Claude Code’da Claude’dan yeni bir bağlantı adresi isteyin.',
+        'Uyandırmak için yapay zekânızdan yeni bir bağlantı adresi isteyin.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -690,17 +690,17 @@ export const TR: TraductionsEmails = {
         'Merhaba,',
         '{{espace}} çalışma alanındaki bir yayına almanın ardından yaptığımız kontrol, planlandığı gibi çalışmayanları buldu:',
         '{{defauts}}',
-        'Konsolun yapay zeka yardımcısı düzeltmeyi tek başına hazırlayamadı. Konsolda yardımcıyla birlikte ele alın (her ekranın sağ üstündeki “Yardım”, ardından “Rehberlik al”) ya da Claude’dan isteyin.',
+        'Konsolun yapay zeka yardımcısı düzeltmeyi tek başına hazırlayamadı. Konsolda yardımcıyla birlikte ele alın (her ekranın sağ üstündeki “Yardım”, ardından “Rehberlik al”) ya da yapay zekânızdan isteyin.',
       ].join('\n\n'),
       bouton: 'Konsolu aç',
     },
     suivi_sans_correction_claude: {
-      sujet: '{{espace}} çalışma alanı için Claude’dan istenecek bir düzeltme',
+      sujet: '{{espace}} çalışma alanı için yapay zekânızdan istenecek bir düzeltme',
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanındaki bir yayına almanın ardından yaptığımız kontrol, planlandığı gibi çalışmayanları buldu:',
         '{{defauts}}',
-        'Düzeltmeyi Claude’dan isteyin: sizinle birlikte hazırlar, siz de tek tıkla yayına alırsınız.',
+        'Düzeltmeyi yapay zekânızdan isteyin: sizinle birlikte hazırlar, siz de tek tıkla yayına alırsınız.',
       ].join('\n\n'),
       bouton: null,
     },

@@ -271,7 +271,7 @@ describe('get_template_stats : les modèles envoyés et la facture de Meta', () 
     // compte WhatsApp, ou quand Meta ne répond pas (`src/stats/chiffrage.ts`) ; les envois comptent les modèles de toute
     // origine, et seul l'échec d'un envoi de campagne en est retiré (`envoisTemplateFacturables`, `src/stats/store.pg.ts`).
     const d = outil('get_template_stats').description;
-    for (const morceau of ['code 10', 'that the client pays itself', 'no WhatsApp account', 'does not answer', 'scenarios, Inbox, API and Claude', 'left out for campaigns only']) {
+    for (const morceau of ['code 10', 'that the client pays itself', 'no WhatsApp account', 'does not answer', 'scenarios, Inbox, API and a connected AI', 'left out for campaigns only']) {
       expect(d, morceau).toContain(morceau);
     }
     expect(d).not.toContain('campaigns and Inbox');

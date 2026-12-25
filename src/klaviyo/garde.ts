@@ -29,12 +29,12 @@ export async function refusDesSegmentsKlaviyo(pool: Pick<Pool, 'query'>, tenantI
     const s = connus.get(id);
     if (!s) {
       return `${CRITERE} : le segment ${id} n’est pas connu de cet espace. Les segments se lisent une fois Klaviyo branché `
-        + '(Tools > Intégrations > Klaviyo, ou connect_klaviyo depuis Claude).';
+        + '(Tools > Intégrations > Klaviyo, ou connect_klaviyo depuis votre IA).';
     }
     if (s.absent) return `${CRITERE} : le segment « ${s.nom} » n’existe plus dans votre compte Klaviyo.`;
     if (!s.suivi) {
       return `${CRITERE} : le segment « ${s.nom} » n’est pas suivi. Choisissez-le dans Tools > Intégrations > Klaviyo, ou par `
-        + 'sync_klaviyo_segments depuis Claude, puis réessayez quand il a été lu.';
+        + 'sync_klaviyo_segments depuis votre IA, puis réessayez quand il a été lu.';
     }
     if (!s.lu) return `${CRITERE} : les profils du segment « ${s.nom} » n’ont pas encore été lus. Réessayez quand la synchronisation a abouti.`;
   }

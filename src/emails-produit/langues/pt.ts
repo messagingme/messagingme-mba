@@ -8,7 +8,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O crédito de IA do espaço {{espace}} está esgotado. Seus agentes de IA, inclusive o atendimento automático, não respondem mais: as mensagens que eles teriam atendido chegam em “A tratar” na Inbox, para a sua equipe.',
-        'Recarregue o crédito para que eles voltem a responder, pelo console ou pedindo ao Claude.',
+        'Recarregue o crédito para que eles voltem a responder, pelo console ou pedindo à sua IA.',
         'Este alerta é enviado no máximo uma vez por dia.',
       ].join('\n\n'),
       bouton: 'Recarregar o crédito de IA',
@@ -18,7 +18,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'A assinatura do número do WhatsApp fornecido ao espaço {{espace}} terminou: os envios dele estão interrompidos (respostas da Inbox, campanhas, cenários, agentes de IA e API).',
-        'O número fica reservado para o seu espaço até {{date_liberation}}. Para mantê-lo, assine de novo antes dessa data na página “Conectar o WhatsApp” do console, ou peça ao Claude: você recupera o mesmo número, sem precisar configurar nada de novo.',
+        'O número fica reservado para o seu espaço até {{date_liberation}}. Para mantê-lo, assine de novo antes dessa data na página “Conectar o WhatsApp” do console, ou peça à sua IA: você recupera o mesmo número, sem precisar configurar nada de novo.',
         'Depois dessa data, o número será liberado e não poderá mais ser recuperado.',
       ].join('\n\n'),
       bouton: 'Abrir “Conectar o WhatsApp”',
@@ -28,7 +28,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'A renovação da assinatura do número do WhatsApp fornecido ao espaço {{espace}} está há 7 dias sem pagamento: os envios dele estão interrompidos (respostas da Inbox, campanhas, cenários, agentes de IA e API).',
-        'Pague a fatura na página “Conectar o WhatsApp” do console (“Gerenciar minha assinatura”), ou peça ao Claude: os envios são retomados assim que ela for paga.',
+        'Pague a fatura na página “Conectar o WhatsApp” do console (“Gerenciar minha assinatura”), ou peça à sua IA: os envios são retomados assim que ela for paga.',
       ].join('\n\n'),
       bouton: 'Abrir “Conectar o WhatsApp”',
     },
@@ -37,7 +37,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'A assinatura do número do WhatsApp fornecido ao espaço {{espace}} terminou, e o número será liberado em {{date_liberation}}: ele sairá do seu espaço e não poderá mais ser recuperado.',
-        'Para mantê-lo, assine de novo antes dessa data na página “Conectar o WhatsApp” do console, ou peça ao Claude.',
+        'Para mantê-lo, assine de novo antes dessa data na página “Conectar o WhatsApp” do console, ou peça à sua IA.',
       ].join('\n\n'),
       bouton: 'Abrir “Conectar o WhatsApp”',
     },
@@ -92,7 +92,7 @@ export const PT: TraductionsEmails = {
         'Olá,',
         'A Meta cortou o vínculo entre seu app WhatsApp Business e a Messaging Me para o número {{numero}} do espaço {{espace}}. {{cause}}',
         'Desde então, nenhuma mensagem é enviada pela Messaging Me (respostas da Inbox, campanhas, cenários, agentes de IA e API), e as campanhas do WhatsApp em andamento estão em pausa.',
-        'Para restabelecer o vínculo, abra o app WhatsApp Business no celular e conecte o número de novo mantendo o app, na página “Conectar o WhatsApp” do console, como na primeira vez, ou peça ao Claude. As campanhas são retomadas assim que o vínculo é refeito. Se a Meta criar uma nova conta do WhatsApp nessa ocasião, verifique seus modelos e depois retome você mesmo suas campanhas.',
+        'Para restabelecer o vínculo, abra o app WhatsApp Business no celular e conecte o número de novo mantendo o app, na página “Conectar o WhatsApp” do console, como na primeira vez, ou peça à sua IA. As campanhas são retomadas assim que o vínculo é refeito. Se a Meta criar uma nova conta do WhatsApp nessa ocasião, verifique seus modelos e depois retome você mesmo suas campanhas.',
       ].join('\n\n'),
       bouton: 'Abrir “Conectar o WhatsApp”',
     },
@@ -101,7 +101,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O teste grátis do plano {{formule}} do espaço {{espace}} termina em {{date_fin_essai}}.',
-        'Para manter o plano {{formule}}, pague-o na página “Plano” do console, ou peça ao Claude. Caso contrário, seu espaço voltará ao plano Free nessa data: nada é apagado, e o pagamento do plano reabre tudo.',
+        'Para manter o plano {{formule}}, pague-o na página “Plano” do console, ou peça à sua IA. Caso contrário, seu espaço voltará ao plano Free nessa data: nada é apagado, e o pagamento do plano reabre tudo.',
       ].join('\n\n'),
       bouton: 'Pagar o plano {{formule}}',
     },
@@ -110,7 +110,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O teste grátis do plano {{formule}} do espaço {{espace}} terminou: seu espaço voltou ao plano Free. Nada foi apagado.',
-        'Para ter o plano {{formule}} de volta, pague-o na página “Plano” do console, ou peça ao Claude: tudo é reaberto na hora.',
+        'Para ter o plano {{formule}} de volta, pague-o na página “Plano” do console, ou peça à sua IA: tudo é reaberto na hora.',
       ].join('\n\n'),
       bouton: 'Pagar o plano {{formule}}',
     },
@@ -120,7 +120,7 @@ export const PT: TraductionsEmails = {
         'Olá,',
         'O plano Pro do espaço {{espace}} termina em {{date_fin_pro}}. O número do WhatsApp que nós fornecemos estava incluído nele.',
         'Nessa data, você fica com o número: ele passará a custar 3,50 € sem impostos por mês, cobrados no mesmo cartão do seu plano Pro, sem precisar configurar nada de novo.',
-        'Se preferir devolvê-lo, escolha essa opção na página “Plano” do console, ou peça ao Claude: os envios dele vão parar no fim do plano Pro, e ele será liberado 7 dias depois.',
+        'Se preferir devolvê-lo, escolha essa opção na página “Plano” do console, ou peça à sua IA: os envios dele vão parar no fim do plano Pro, e ele será liberado 7 dias depois.',
       ].join('\n\n'),
       bouton: 'Abrir a página “Plano”',
     },
@@ -129,7 +129,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O crédito de IA do espaço {{espace}} caiu abaixo de 0,50 €: restam {{solde}}. Quando ele chegar a zero, seus agentes de IA, inclusive o atendimento automático, vão parar de responder, e as mensagens irão para “A tratar” na Inbox.',
-        'Recarregue agora, pelo console ou pedindo ao Claude, para que eles continuem sem interrupção.',
+        'Recarregue agora, pelo console ou pedindo à sua IA, para que eles continuem sem interrupção.',
       ].join('\n\n'),
       bouton: 'Recarregar o crédito de IA',
     },
@@ -138,7 +138,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O saldo da linha de crédito do espaço {{espace}} caiu abaixo de 10 €: restam {{solde}}. Quando ele chegar a zero, nenhuma mensagem do WhatsApp sairá mais do seu número, nem mesmo as respostas aos seus clientes, e suas campanhas entrarão em pausa.',
-        'Recarregue agora, pelo console ou pedindo ao Claude, para que suas mensagens continuem sendo enviadas.',
+        'Recarregue agora, pelo console ou pedindo à sua IA, para que suas mensagens continuem sendo enviadas.',
       ].join('\n\n'),
       bouton: 'Recarregar a linha de crédito',
     },
@@ -147,7 +147,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'A linha de crédito do espaço {{espace}} está esgotada. Nenhuma mensagem do WhatsApp sai mais do seu número, nem mesmo as respostas aos seus clientes: suas campanhas estão em pausa, e as conversas que o atendimento automático teria atendido chegam em “A tratar” na Inbox.',
-        'Recarregue a linha de crédito, pelo console ou pedindo ao Claude: suas campanhas são retomadas sozinhas.',
+        'Recarregue a linha de crédito, pelo console ou pedindo à sua IA: suas campanhas são retomadas sozinhas.',
         'Este alerta é enviado no máximo uma vez por dia.',
       ].join('\n\n'),
       bouton: 'Recarregar a linha de crédito',
@@ -157,7 +157,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'As mensagens do WhatsApp do espaço {{espace}} atingiram 80% do orçamento mensal de {{budget}} sem impostos, contadas pela tarifa mais alta da Meta. Quando o orçamento for atingido, a Messaging Me deixará de enviar as mensagens que a Meta cobra, até o dia 1º do mês seguinte. As mensagens que a Meta não cobra, como uma resposta a um cliente que acabou de escrever, continuarão sendo enviadas.',
-        'Para aumentar o orçamento, peça ao Claude.',
+        'Para aumentar o orçamento, peça à sua IA.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -166,7 +166,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} atingiu o orçamento mensal de {{budget}} sem impostos para as mensagens do WhatsApp. A Messaging Me não envia mais as mensagens que a Meta cobra, até o dia 1º do mês seguinte: suas campanhas param aí, e os destinatários que faltavam não recebem a mensagem. As mensagens que a Meta não cobra, como uma resposta a um cliente que acabou de escrever, continuam sendo enviadas.',
-        'Para aumentar o orçamento, peça ao Claude. Este alerta é enviado no máximo uma vez por mês e por valor de orçamento.',
+        'Para aumentar o orçamento, peça à sua IA. Este alerta é enviado no máximo uma vez por mês e por valor de orçamento.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -175,7 +175,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O pagamento da renovação do número do WhatsApp fornecido ao espaço {{espace}} falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
-        'Sem pagamento, os envios do número vão parar em {{date_coupure}} (respostas da Inbox, campanhas, cenários, agentes de IA e API). Atualize seu cartão na página “Conectar o WhatsApp” do console (“Gerenciar minha assinatura”), ou peça ao Claude.',
+        'Sem pagamento, os envios do número vão parar em {{date_coupure}} (respostas da Inbox, campanhas, cenários, agentes de IA e API). Atualize seu cartão na página “Conectar o WhatsApp” do console (“Gerenciar minha assinatura”), ou peça à sua IA.',
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
@@ -184,7 +184,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O pagamento da renovação do plano Pro do espaço {{espace}} falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
-        'Sem pagamento, o espaço voltará ao plano Free, com os limites dele. Atualize seu cartão na página “Plano” do console, ou peça ao Claude.',
+        'Sem pagamento, o espaço voltará ao plano Free, com os limites dele. Atualize seu cartão na página “Plano” do console, ou peça à sua IA.',
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
@@ -230,7 +230,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O pagamento da renovação do plano Solo do espaço {{espace}} falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
-        'Sem pagamento, o espaço voltará ao plano Free, com os limites dele. Atualize seu cartão na página “Plano” do console, ou peça ao Claude.',
+        'Sem pagamento, o espaço voltará ao plano Free, com os limites dele. Atualize seu cartão na página “Plano” do console, ou peça à sua IA.',
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
@@ -239,7 +239,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O pagamento da renovação do plano Pro do espaço {{espace}} falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
-        'Sem pagamento, o espaço voltará ao plano Free, com os limites dele, e a opção Linha de crédito vai parar junto: as mensagens do WhatsApp dos números da opção deixarão de ser enviadas, inclusive as respostas aos seus clientes. O saldo da linha de crédito é mantido. Atualize seu cartão na página “Plano” do console, ou peça ao Claude.',
+        'Sem pagamento, o espaço voltará ao plano Free, com os limites dele, e a opção Linha de crédito vai parar junto: as mensagens do WhatsApp dos números da opção deixarão de ser enviadas, inclusive as respostas aos seus clientes. O saldo da linha de crédito é mantido. Atualize seu cartão na página “Plano” do console, ou peça à sua IA.',
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
@@ -357,7 +357,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} atingiu os {{limite}} contatos que o plano Free permite, incluindo os que escreveram para você primeiro: não é mais possível criar nem importar contatos, e um novo cliente que escreve para você não entra mais na Messaging Me (a mensagem dele não é registrada, e seus agentes de IA não respondem a ele).',
-        'Passe para o Pro para gerenciar até {{limite_pro}}, na hora, ou exclua os contatos de que não precisa mais, pedindo ao Claude.',
+        'Passe para o Pro para gerenciar até {{limite_pro}}, na hora, ou exclua os contatos de que não precisa mais, pedindo à sua IA.',
       ].join('\n\n'),
       bouton: 'Passar para o Pro',
     },
@@ -366,7 +366,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} atingiu os {{limite}} contatos que o plano Solo permite, incluindo os que escreveram para você primeiro: não é mais possível criar nem importar contatos, e um novo cliente que escreve para você não entra mais na Messaging Me (a mensagem dele não é registrada, e seus agentes de IA não respondem a ele).',
-        'Passe para o Pro para gerenciar até {{limite_pro}}, na hora, ou exclua os contatos de que não precisa mais, pedindo ao Claude.',
+        'Passe para o Pro para gerenciar até {{limite_pro}}, na hora, ou exclua os contatos de que não precisa mais, pedindo à sua IA.',
       ].join('\n\n'),
       bouton: 'Passar para o Pro',
     },
@@ -374,7 +374,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Seu espaço Free tem contatos demais',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem {{contacts}} contatos, para um limite de {{limite}} no plano Free (incluindo os que escreveram para você primeiro). Exclua pelo menos {{a_supprimer}} deles para voltar ao limite, e mais alguns para abrir espaço, pedindo ao Claude: enquanto o espaço estiver acima do limite, essas exclusões não têm teto por dia.',
+        'O espaço {{espace}} tem {{contacts}} contatos, para um limite de {{limite}} no plano Free (incluindo os que escreveram para você primeiro). Exclua pelo menos {{a_supprimer}} deles para voltar ao limite, e mais alguns para abrir espaço, pedindo à sua IA: enquanto o espaço estiver acima do limite, essas exclusões não têm teto por dia.',
         'Enquanto o espaço estiver cheio, nenhum contato pode ser criado ou importado, e um novo cliente que escreve para você não entra na Messaging Me (a mensagem dele não é registrada, e seus agentes de IA não respondem a ele). Seus contatos atuais escrevem para você e recebem suas mensagens como antes.',
         'Passe para o Pro para gerenciar até {{limite_pro}}, na hora.',
       ].join('\n\n'),
@@ -384,7 +384,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Seu espaço Solo tem contatos demais',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem {{contacts}} contatos, para um limite de {{limite}} no plano Solo (incluindo os que escreveram para você primeiro). Exclua pelo menos {{a_supprimer}} deles para voltar ao limite, e mais alguns para abrir espaço, pedindo ao Claude: enquanto o espaço estiver acima do limite, essas exclusões não têm teto por dia.',
+        'O espaço {{espace}} tem {{contacts}} contatos, para um limite de {{limite}} no plano Solo (incluindo os que escreveram para você primeiro). Exclua pelo menos {{a_supprimer}} deles para voltar ao limite, e mais alguns para abrir espaço, pedindo à sua IA: enquanto o espaço estiver acima do limite, essas exclusões não têm teto por dia.',
         'Enquanto o espaço estiver cheio, nenhum contato pode ser criado ou importado, e um novo cliente que escreve para você não entra na Messaging Me (a mensagem dele não é registrada, e seus agentes de IA não respondem a ele). Seus contatos atuais escrevem para você e recebem suas mensagens como antes.',
         'Passe para o Pro para gerenciar até {{limite_pro}}, na hora.',
       ].join('\n\n'),
@@ -449,7 +449,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Um novo cliente escreveu para você no WhatsApp, mas o espaço {{espace}} já tem os {{limite}} contatos que o plano permite: a mensagem não entrou na Messaging Me. Esse cliente não tem registro nem conversa, e seus agentes de IA não responderam a ele.',
-        'Passe para o plano superior para receber todos os seus clientes, ou exclua os contatos de que não precisa mais, pedindo ao Claude.',
+        'Passe para o plano superior para receber todos os seus clientes, ou exclua os contatos de que não precisa mais, pedindo à sua IA.',
         'Este alerta é enviado no máximo uma vez por dia.',
       ].join('\n\n'),
       bouton: 'Ver os planos',
@@ -459,7 +459,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Um novo cliente escreveu para você no WhatsApp, mas o espaço {{espace}} já tem os {{limite}} contatos que o seu plano Business permite: a mensagem não entrou na Messaging Me. Esse cliente não tem registro nem conversa, e seus agentes de IA não responderam a ele.',
-        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês, em um clique na página Plano, ou exclua os contatos de que não precisa mais, pedindo ao Claude.',
+        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês, em um clique na página Plano, ou exclua os contatos de que não precisa mais, pedindo à sua IA.',
         'Este alerta é enviado no máximo uma vez por dia.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
@@ -515,7 +515,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'A conversa com {{contact}} acaba de ser passada para a equipe do espaço {{espace}}: o contato espera uma resposta.',
-        'Responda pelo Claude, pedindo a ele as conversas que esperam uma resposta, ou pelo seu aplicativo. Nos dois casos, a resposta é livre até {{fin_fenetre}}; depois disso, é preciso um modelo aprovado (um número vinculado pelo app WhatsApp Business não tem esse limite).',
+        'Responda pela sua IA, pedindo a ela as conversas que esperam uma resposta, ou pelo seu aplicativo. Nos dois casos, a resposta é livre até {{fin_fenetre}}; depois disso, é preciso um modelo aprovado (um número vinculado pelo app WhatsApp Business não tem esse limite).',
         'A Inbox do console, para responder em equipe, faz parte do plano Pro.',
       ].join('\n\n'),
       bouton: 'Ver o plano Pro',
@@ -525,7 +525,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Um visitante do seu site ({{contact}}) espera uma resposta: a conversa dele acaba de ser passada para a equipe do espaço {{espace}}.',
-        'Você pode responder a qualquer momento, pelo Claude ou pelo seu aplicativo: o Live Chat não tem o limite de 24 horas. Ele vai ler a sua resposta ali se ainda estiver no site; se não, na próxima visita.',
+        'Você pode responder a qualquer momento, pela sua IA ou pelo seu aplicativo: o Live Chat não tem o limite de 24 horas. Ele vai ler a sua resposta ali se ainda estiver no site; se não, na próxima visita.',
       ].join('\n\n'),
       bouton: 'Abrir a conversa',
     },
@@ -534,7 +534,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Seu espaço {{espace}} está pronto. Três etapas o colocam em funcionamento: conectar seu número do WhatsApp, construir um agente de IA a partir do seu site para que ele responda aos seus clientes, e colocar o botão do WhatsApp no seu site.',
-        'Tudo pode ser feito pelo console, ou pedindo ao Claude: ele conhece cada etapa e retoma de onde você parou.',
+        'Tudo pode ser feito pelo console, ou pedindo à sua IA: ela conhece cada etapa e retoma de onde você parou.',
       ].join('\n\n'),
       bouton: 'Abrir o console',
     },
@@ -543,7 +543,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} ainda não tem um número do WhatsApp. É a primeira etapa: sem número, seus clientes não podem escrever para você.',
-        'Conecte seu próprio número, ou escolha um número fornecido pela Messaging Me em poucos minutos, na página “Conectar o WhatsApp” do console, ou peça ao Claude. O guia leva você ao caminho certo, em poucas perguntas.',
+        'Conecte seu próprio número, ou escolha um número fornecido pela Messaging Me em poucos minutos, na página “Conectar o WhatsApp” do console, ou peça à sua IA. O guia leva você ao caminho certo, em poucas perguntas.',
       ].join('\n\n'),
       bouton: 'Encontrar meu caminho',
     },
@@ -552,7 +552,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O número do WhatsApp do espaço {{espace}} está conectado, mas não há nenhum atendimento automático em funcionamento: cada mensagem espera que alguém da sua equipe responda.',
-        'Construa um agente de IA a partir do seu site em poucos minutos, ou peça ao Claude: seus clientes terão uma resposta a qualquer hora.',
+        'Construa um agente de IA a partir do seu site em poucos minutos, ou peça à sua IA: seus clientes terão uma resposta a qualquer hora.',
       ].join('\n\n'),
       bouton: 'Construir um agente de IA',
     },
@@ -561,7 +561,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O número do WhatsApp do espaço {{espace}} está em serviço há uma semana, mas ainda não recebeu nem enviou nenhuma mensagem.',
-        'Para que seus clientes escrevam para você, coloque o botão do WhatsApp no seu site, ou compartilhe seu número. O Claude pode criar o botão e passar o código para você colar.',
+        'Para que seus clientes escrevam para você, coloque o botão do WhatsApp no seu site, ou compartilhe seu número. Sua IA pode criar o botão e passar o código para você colar.',
       ].join('\n\n'),
       bouton: 'Colocar o botão do WhatsApp',
     },
@@ -606,7 +606,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O Shopify nos encaminha a solicitação de um cliente da loja {{boutique}} que quer conhecer os dados que você tem sobre ele. A solicitação, com o nome do cliente, está no painel de administração da sua loja.',
-        'No espaço {{espace}}, o registro dele pode ser encontrado pelo número de telefone nos contatos do console, ou no Claude Code com a ferramenta get_contact. Cabe a você responder a ele.',
+        'No espaço {{espace}}, o registro dele pode ser encontrado pelo número de telefone nos contatos do console, ou na sua IA com a ferramenta get_contact. Cabe a você responder a ele.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -632,7 +632,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O WhatsApp desativou o número {{numero}}, vinculado ao espaço {{espace}} pelo app WhatsApp Business: nenhuma mensagem sai nem chega mais pela Messaging Me.',
-        'Um número desativado pelo WhatsApp não pode mais ser vinculado. Pergunte ao Claude, no Claude Code, como continuar: outro número, ou a API oficial do WhatsApp com uma conta Meta Business.',
+        'Um número desativado pelo WhatsApp não pode mais ser vinculado. Pergunte à sua IA como continuar: outro número, ou a API oficial do WhatsApp com uma conta Meta Business.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -640,7 +640,7 @@ export const PT: TraductionsEmails = {
       sujet: 'O WhatsApp recusou uma mensagem do seu número',
       corps: [
         'Olá,',
-        'O WhatsApp recusou uma primeira mensagem do número {{numero}}, vinculado ao espaço {{espace}} pelo app WhatsApp Business. As primeiras mensagens desse número (Shopify, Claude, a API) ficam suspensas por 72 horas.',
+        'O WhatsApp recusou uma primeira mensagem do número {{numero}}, vinculado ao espaço {{espace}} pelo app WhatsApp Business. As primeiras mensagens desse número (Shopify, sua IA, a API) ficam suspensas por 72 horas.',
         'As respostas aos clientes que escrevem para você continuam sendo enviadas.',
       ].join('\n\n'),
       bouton: null,
@@ -650,7 +650,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O número {{numero}} não está mais vinculado ao espaço {{espace}}: o aparelho Messaging Me foi removido pelo celular (WhatsApp Business, Aparelhos conectados). Nenhuma mensagem sai nem chega mais pela Messaging Me.',
-        'Para vinculá-lo de novo, peça ao Claude, no Claude Code, um novo link de conexão: basta escanear o QR code.',
+        'Para vinculá-lo de novo, peça à sua IA um novo link de conexão: basta escanear o QR code.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -659,7 +659,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O número {{numero}}, vinculado ao espaço {{espace}} pelo app WhatsApp Business, não recebe nem envia nenhuma mensagem há {{jours}} dias: a conexão dele foi colocada em repouso. Enquanto ele estiver em repouso, as mensagens que recebe não chegam à Messaging Me.',
-        'Para reativá-lo, peça ao Claude, no Claude Code, um novo link de conexão.',
+        'Para reativá-lo, peça à sua IA um novo link de conexão.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -690,17 +690,17 @@ export const PT: TraductionsEmails = {
         'Olá,',
         'Depois de uma publicação no espaço {{espace}}, nosso acompanhamento encontrou o que não funciona como previsto:',
         '{{defauts}}',
-        'O assistente de IA do console não conseguiu preparar a correção sozinho. Retome-a no console com o assistente (“Ajuda” e depois “Receber orientação”, no canto superior direito de cada tela), ou peça ao Claude.',
+        'O assistente de IA do console não conseguiu preparar a correção sozinho. Retome-a no console com o assistente (“Ajuda” e depois “Receber orientação”, no canto superior direito de cada tela), ou peça à sua IA.',
       ].join('\n\n'),
       bouton: 'Abrir o console',
     },
     suivi_sans_correction_claude: {
-      sujet: 'Uma correção a pedir ao Claude no espaço {{espace}}',
+      sujet: 'Uma correção a pedir à sua IA no espaço {{espace}}',
       corps: [
         'Olá,',
         'Depois de uma publicação no espaço {{espace}}, nosso acompanhamento encontrou o que não funciona como previsto:',
         '{{defauts}}',
-        'Peça a correção ao Claude: ele vai prepará-la com você, e você a publicará em um clique.',
+        'Peça a correção à sua IA: ela vai prepará-la com você, e você a publicará em um clique.',
       ].join('\n\n'),
       bouton: null,
     },

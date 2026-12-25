@@ -265,7 +265,7 @@ export const OUTILS_CHAINE: OutilMcp[] = [
       + 'formatting *bold*, _italic_, ~strikethrough~ is sent as is), image_url (a public https address, optional) and '
       + 'link_id (optional: its "Chat" button, whose wa.me link is added under the text; the link\'s scenario must have a '
       + 'published version). The post goes to EVERY subscriber of the channel and cannot be taken back: nothing leaves '
-      + 'before an administrator clicks the button of go_live in the console (Claude cannot click it). Show the summary '
+      + 'before an administrator clicks the button of go_live in the console (the person clicks it, never you). Show the summary '
       + '(the exact text that will go out), then give the link. At the click, the post is published and its link\'s '
       + 'button turned on. A click resumed after an outage first re-reads the channel: a post already there is not posted '
       + 'again (its button and its trace are repaired). If Channels Me did not answer in time, nothing is retried: check '

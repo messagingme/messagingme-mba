@@ -109,7 +109,7 @@ describe('les e-mails de l’abonnement du numéro', () => {
     const fini = await rendus(E, 'suspension_mail');
     expect(fini.text).toContain('13 octobre 2026');
     expect(fini.text).toContain('https://console.exemple/connecter-whatsapp');
-    expect(fini.text).toContain('Claude');
+    expect(fini.text).toContain('votre IA');
     const impaye = await rendus({ ...E, finiLe: null, liberationLe: null }, 'suspension_mail');
     expect(impaye.text).toMatch(/impayé|pas été payé/);
     expect(impaye.text).not.toContain('libéré');

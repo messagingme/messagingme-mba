@@ -21,10 +21,10 @@ export interface DepsConnexionApplication {
   qrEnImage(texte: string): Promise<string>;
 }
 
-const SANS_NUMERO = 'Aucun numéro à relier pour cet espace : redemandez le lien à Claude, dans Claude Code, avec votre numéro.';
+const SANS_NUMERO = 'Aucun numéro à relier pour cet espace : redemandez un lien à votre IA.';
 const SERVICE_FERME = 'La connexion de l’application WhatsApp Business n’est pas disponible pour le moment : réessayez dans un instant.';
 const DEJA_RELIE = 'Ce numéro est déjà relié à cet espace : il n’y a rien à relier.';
-const BANNI = 'WhatsApp a coupé ce numéro : il ne peut plus être relié. Demandez à Claude la suite (un autre numéro, ou l’API WhatsApp).';
+const BANNI = 'WhatsApp a coupé ce numéro : il ne peut plus être relié. Demandez à votre IA la suite (un autre numéro, ou l’API WhatsApp).';
 
 /** Un compte qu'on rouvre tel quel (son QR code, ou sa session endormie) ; les autres se préparent de nouveau. */
 const ROUVRABLES: ReadonlySet<StatutCompte> = new Set(['en_attente', 'sommeil']);

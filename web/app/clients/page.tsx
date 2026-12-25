@@ -50,7 +50,7 @@ const messageDe = (err: unknown, t: Traduire): string => (err instanceof Error ?
 function detailFormule(f: FormuleAgence, vue: VueOffre | null | undefined, t: Traduire): string {
   const l = vue?.grille[offreDeLaFormule(f)]?.limites;
   const acces = f === 'base'
-    ? t('Votre client pilote son espace depuis Claude, sans la console complète.', 'Your client runs their workspace from Claude, without the full console.')
+    ? t('Votre client pilote son espace depuis son IA, sans la console complète.', 'Your client runs their workspace from their AI, without the full console.')
     : t('Votre client a la console : l’Inbox, les campagnes, les scénarios.', 'Your client has the console: the Inbox, campaigns, scenarios.');
   if (l?.contacts == null || l.utilisateurs == null) return acces;
   const n = fmtNum(l.contacts, 'fr');

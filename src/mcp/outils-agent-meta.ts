@@ -455,10 +455,10 @@ const CIBLE_OUTIL_MBA: ProprieteEntree = {
  * il se crée (et attend l'envoi), il ne se recible pas et ne se rallume pas. Claude ne sait pas s'il est déjà envoyé.
  */
 const CIBLES_QUI_ENVOIENT: ReadonlySet<string> = new Set(['bloc', 'scenario']);
-const RECIBLAGE_PAR_LA_CONSOLE = 'depuis Claude, un outil qui envoie au client (bloc ou scénario) ne change pas de cible, et un '
+const RECIBLAGE_PAR_LA_CONSOLE = 'depuis une IA connectée, un outil qui envoie au client (bloc ou scénario) ne change pas de cible, et un '
   + 'outil ne devient pas un tel outil : déjà envoyé chez Meta, il agirait aussitôt dans les conversations. Créez un autre outil '
   + '(add_meta_agent_tool), qui attend l’envoi, ou changez la cible dans l’onglet Outils de la console';
-const RALLUMAGE_PAR_LA_CONSOLE = 'depuis Claude, un outil qui envoie au client (bloc ou scénario) ne se rallume pas : déjà envoyé '
+const RALLUMAGE_PAR_LA_CONSOLE = 'depuis une IA connectée, un outil qui envoie au client (bloc ou scénario) ne se rallume pas : déjà envoyé '
   + 'chez Meta, il enverrait aussitôt. Rallumez-le dans l’onglet Outils de la console';
 
 /** Les clés de chaque forme de la cible : une clé d'une autre forme est refusée, jamais ignorée en silence. */
@@ -542,8 +542,8 @@ async function outilApres(deps: DepsMcp, tenantId: string, id: string): Promise<
 
 // ---------- Livraison 7.5 : leur envoi chez Meta, au oui d'un admin ----------
 
-const QUE_PREPARE_ICI = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE_ICI = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 const CHANGEMENTS: Readonly<Record<Geste['type'], string>> = {
   connecteur_creer: 'create_connector', connecteur_modifier: 'update_connector', connecteur_supprimer: 'delete_connector',
   outil_creer: 'create_tool', outil_modifier: 'update_tool', outil_supprimer: 'delete_tool',
@@ -1268,8 +1268,8 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       + 'default, or the default responder is gone), it would BECOME the workspace default responder and answer EVERY '
       + 'customer who writes, replies to templates included: that is PREPARED, like set_default_responder in mode "mba". '
       + 'This call then changes nothing, at Meta or here: it returns the summary and go_live, and the agent is switched on '
-      + 'and answers only when an administrator clicks the button of the go_live link in the console (Claude cannot click '
-      + 'it): show the summary, then give the link; it is refused when the agent cannot be switched on (no connected '
+      + 'and answers only when an administrator clicks the button of the go_live link in the console (the person clicks it, '
+      + 'never you): show the summary, then give the link; it is refused when the agent cannot be switched on (no connected '
       + 'number, or not opened by Meta). With another default responder (an AI agent, a scenario, an application), '
       + 'switching it on happens at once: it stays on standby and only takes the conversations a scenario sends it (its '
       + 'Send to MBA block). Switching it off happens at once: when it is the default responder, the conversations go back '

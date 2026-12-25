@@ -23,8 +23,8 @@ export interface DepsGestesNumeroMcp {
   numeroDeLEspace(tenantId: string): Promise<{ fournisseur?: string } | null>;
 }
 
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 
 export const OUTILS_GESTES_NUMERO: OutilMcp[] = [
   {

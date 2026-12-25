@@ -74,7 +74,7 @@ export const AUCUNE_BOUTIQUE_ETIQUETTES = 'Aucune boutique Shopify n’est branc
 export const BOUTIQUE_COUPEE_ETIQUETTES = 'La boutique Shopify est coupée : rebranchez-la pour synchroniser les étiquettes de ses clients.';
 const BOUTIQUE_CHANGEE = 'La boutique Shopify a changé pendant la synchronisation des étiquettes : elle reprendra à la prochaine demande.';
 export const SYNCHRO_ETEINTE = 'La synchronisation des étiquettes Shopify est éteinte : allumez-la d’abord (carte Shopify, ou '
-  + 'sync_shopify_customer_tags depuis Claude).';
+  + 'sync_shopify_customer_tags depuis votre IA).';
 /** Le droit qui manque : la phrase dit comment l'ajouter. */
 export const SANS_READ_CUSTOMERS = 'Pour lire les étiquettes de vos clients, l’app Messaging Me de la boutique doit avoir le droit '
   + 'read_customers : ajoutez-le à ses portées, publiez sa nouvelle version, puis réinstallez-la sur la boutique pour l’accepter '

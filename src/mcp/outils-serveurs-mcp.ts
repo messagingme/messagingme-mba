@@ -103,7 +103,7 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
     fonction: 'console',
     description: 'Declares an MCP server WITHOUT a key that AI agents may call: its name and the address of its MCP point. '
       + 'A server that needs a key, in a header or in its address, is declared in the console (MCP connectors page), its '
-      + 'key with it: a key never goes through Claude, and none is added to a server afterwards. Then preview_mcp_import '
+      + 'key with it: a key never goes through you, and none is added to a server afterwards. Then preview_mcp_import '
       + 'shows its tools.',
     annotations: ecriture('Declare an MCP server', false, false),
     entree: {
@@ -122,7 +122,7 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
       // voit pas : la description la renvoie à la console.
       const cles = clesDeLAdresse(args.base_url);
       if (cles.length > 0) {
-        throw new RefusOutil(`une clé ne passe jamais par Claude : un serveur dont l’adresse porte une clé se déclare dans la console ; refusé : ${cles.join(', ')}`,
+        throw new RefusOutil(`une clé ne passe jamais par l’IA : un serveur dont l’adresse porte une clé se déclare dans la console ; refusé : ${cles.join(', ')}`,
           'invalid_args', { action: page() });
       }
       const corps = { label: args.label, baseUrl: args.base_url, authKind: 'none' };
@@ -132,7 +132,7 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
   {
     ...ficheOutilMcp('delete_mcp_server'),
     fonction: 'console',
-    description: 'Deletes an MCP server, for good, with its imported tools and their settings. From Claude, refused while '
+    description: 'Deletes an MCP server, for good, with its imported tools and their settings. From here, refused while '
       + 'an agent has one of its tools, enabled or not: detaching a tool from an agent is done in the console.',
     annotations: ecriture('Delete an MCP server', true, false),
     entree: { type: 'object', properties: { server_id: SERVEUR_ID }, required: ['server_id'], additionalProperties: false },
@@ -207,19 +207,19 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
     description: 'Changes an imported tool, as the MCP connectors page does: where each listed parameter takes its value '
       + '(modele, the agent fills it; contact, an attribute of the contact; champ, a custom field; fixe, a constant), its '
       + 'risk, and when not to call it. Only the fields provided change, and among the parameters only those listed. A '
-      + 'tool an agent already has, enabled or not, only changes its risk and when not to call it from Claude: its '
-      + 'parameters decide what goes to the server, and they are set in the console. Its risk only goes up from Claude, '
+      + 'tool an agent already has, enabled or not, only changes its risk and when not to call it from here: its '
+      + 'parameters decide what goes to the server, and they are set in the console. Its risk only goes up from here, '
       + 'and raising it to irreversible withdraws the agents\' autonomy on it; lowering it is done in the console. Giving '
       + 'ne_pas_utiliser to an irreversible tool withdraws it too, from every agent where it acts on its own (it was given '
       + 'for the former words): the result names them, and giving it back stays a click in the console. A key '
-      + 'never goes through Claude: a fixed value named like a secret is refused, and one set in the console is changed there.',
+      + 'never goes through you: a fixed value named like a secret is refused, and one set in the console is changed there.',
     annotations: ecriture('Update an imported MCP tool', true, false),
     entree: {
       type: 'object',
       properties: {
         server_id: SERVEUR_ID,
         tool_id: OUTIL_ID,
-        risk: { type: 'string', enum: [...RISQUES], description: 'Its risk, raised only from Claude.' },
+        risk: { type: 'string', enum: [...RISQUES], description: 'Its risk, only raised from here.' },
         ne_pas_utiliser: { type: 'string', maxLength: 2000, description: 'When the agent must not call it.' },
         params: {
           type: 'array', maxItems: 100, description: 'The parameters to change, by name; the others stay as they are.',
@@ -256,7 +256,7 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
       // 🔴 Règle 3 : une valeur fixe au nom de secret, refusée.
       const secrets = listes.filter(estSecretFixe).map((p) => String(p.name));
       if (secrets.length > 0) {
-        throw new RefusOutil(`une clé ne passe jamais par Claude : elle se règle sur la page Connecteurs MCP de la console ; refusé : ${secrets.join(', ')}`,
+        throw new RefusOutil(`une clé ne passe jamais par l’IA : elle se règle sur la page Connecteurs MCP de la console ; refusé : ${secrets.join(', ')}`,
           'invalid_args', { action: page() });
       }
       // L'outil, relu sur ce serveur de l'espace : il doit y être.
@@ -267,7 +267,7 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
         // 🔴 Règle 4 : un outil en service ne change pas de paramètres depuis Claude.
         if (outil.utilisePar.length > 0) {
           throw new RefusOutil(`« ${outil.name} » sert déjà ${outil.utilisePar.join(', ')} : ses paramètres décident de ce qui part chez le serveur, `
-            + 'ils se règlent dans la console ; depuis Claude, un outil en service ne change que son risque (vers le haut) et quand ne pas l’appeler',
+            + 'ils se règlent dans la console ; depuis une IA connectée, un outil en service ne change que son risque (vers le haut) et quand ne pas l’appeler',
           'forbidden', { action: page() });
         }
         const actuels = new Map(outil.params.map((p) => [p.name, p]));
@@ -279,13 +279,13 @@ export const OUTILS_SERVEURS_MCP: OutilMcp[] = [
         // 🔴 Règle 3 : une clé posée dans la console ne se retire pas depuis Claude.
         const clesPosees = noms.filter((n) => estSecretFixe(actuels.get(n)!));
         if (clesPosees.length > 0) {
-          throw new RefusOutil(`${clesPosees.join(', ')} porte une clé posée dans la console : elle s’y change, jamais depuis Claude`, 'forbidden', { action: page() });
+          throw new RefusOutil(`${clesPosees.join(', ')} porte une clé posée dans la console : elle s’y change, jamais depuis une IA connectée`, 'forbidden', { action: page() });
         }
       }
       const nouveau = RISQUES.indexOf(corps.risk as typeof RISQUES[number]);
       // 🔴 Règle 2 : un risque inconnu (-1) est laissé au refus de la route ; un risque connu plus bas que l'actuel est refusé ici.
       if (nouveau !== -1 && nouveau < RISQUES.indexOf(outil.risk)) {
-        throw new RefusOutil(`le risque de « ${outil.name} » ne descend pas depuis Claude (${outil.risk}) : un outil moins risqué `
+        throw new RefusOutil(`le risque de « ${outil.name} » ne descend pas depuis une IA connectée (${outil.risk}) : un outil moins risqué `
           + 'se passe d’autonomie, et l’autonomie se donne dans la console ; abaissez-le sur la page Connecteurs MCP', 'forbidden', { action: page() });
       }
       // 🔴 Quand ne pas l'appeler est la garde d'un outil : la réécrire sur un outil irréversible fait tomber son autonomie

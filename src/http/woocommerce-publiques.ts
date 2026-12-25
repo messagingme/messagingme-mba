@@ -22,11 +22,11 @@ const PAGE = (titre: string, texte: string): string => `<!DOCTYPE html>
 
 export const PAGE_REUSSIE = PAGE(
   'Votre boutique est branchée',
-  'WordPress a donné l’accès à Messaging Me. Revenez à Claude Code : il vérifie le branchement et vous dit la suite.',
+  'WordPress a donné l’accès à Messaging Me. Revenez à votre IA : elle vérifie le branchement et vous dit la suite.',
 );
 export const PAGE_ECHOUEE = PAGE(
   'Le branchement n’a pas abouti',
-  'L’accès n’a pas été donné, ou le lien avait expiré. Revenez à Claude Code et demandez un nouveau lien.',
+  'L’accès n’a pas été donné, ou le lien avait expiré. Revenez à votre IA et demandez-lui un nouveau lien.',
 );
 
 export function registerWooPubliques(app: FastifyInstance, deps: WooPubliquesRouteDeps): void {

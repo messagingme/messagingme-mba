@@ -61,7 +61,7 @@ describe('signalerContactPerdu', () => {
   it('par le lien de Claude Code : l’alerte et la trace le disent', async () => {
     const { d, cap } = deps();
     await signalerContactPerdu(d, T, lien);
-    expect(cap.alertes[0]).toContain('lien de Claude Code');
+    expect(cap.alertes[0]).toContain('lien de l’IA');
     expect(cap.audits[0]?.detail).toEqual({ via: 'lien_claude_code' });
   });
 

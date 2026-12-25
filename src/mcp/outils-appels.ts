@@ -175,7 +175,7 @@ const NOM_DE_SECRET = /secret|token|jeton|password|passwd|passphrase|pwd|mot.?de
 const CLE_EN_CAMEL = /[a-z0-9](Key|Cle|Clef)(?![a-z])/;
 export const estNomDeSecret = (nom: string): boolean => NOM_DE_SECRET.test(nom) || CLE_EN_CAMEL.test(nom);
 export const VALEUR_MASQUEE = '••••';
-const REFUS_CLE = 'une clé ne passe jamais par Claude : elle se déclare sur le système (mode en-tête ou jeton, '
+const REFUS_CLE = 'une clé ne passe jamais par l’IA : elle se déclare sur le système (mode en-tête ou jeton, '
   + 'create_connector_system) et la personne la colle sur la page Connecteurs API ; refusé dans cet appel : ';
 
 /** Les noms de secret qu'un appel porterait : en-têtes, paramètres, champs de corps, variables fixes, valeurs d'essai. */
@@ -290,7 +290,7 @@ export const OUTILS_APPELS: OutilMcp[] = [
     description: 'Changes a saved call, checked on its state after the change. Only the fields provided change, what is '
       + 'omitted is not touched; a list or the body given replaces the whole list or body. A call in service (used by a '
       + 'tool of an agent, an API Call block or the opt-out push, which all read it at each use) changes only its label, '
-      + 'output_paths and valeurs_test from Claude: the rest changes in the console. Its system never changes from Claude. '
+      + 'output_paths and valeurs_test from here: the rest changes in the console. Its system never changes from here. '
       + 'A key never goes into a call: a header, parameter or value named like a secret is refused.',
     annotations: ecriture('Update a connector call', true, false),
     entree: {

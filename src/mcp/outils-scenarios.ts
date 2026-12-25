@@ -676,7 +676,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
   {
     ...ficheOutilMcp('update_scenario'),
     fonction: 'scenarios',
-    description: 'Replaces a WHOLE scenario. Without brouillon, only a scenario created through the API or by Claude, '
+    description: 'Replaces a WHOLE scenario. Without brouillon, only a scenario created through the API or by a connected AI, '
       + 'and it is published. With brouillon: true, any scenario of the Builder, the console\'s included, as long as a '
       + 'recipe can say it: only its draft changes. Pass the empreinte read by get_scenario (the draft\'s when it has one, '
       + 'otherwise the published one): if the scenario changed in the meantime (in the console too), the call is refused '
@@ -722,7 +722,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
   {
     ...ficheOutilMcp('rename_scenario'),
     fonction: 'scenarios',
-    description: 'Renames a scenario of the Builder, made in the console or by Claude, published or not, at once, as the '
+    description: 'Renames a scenario of the Builder, made in the console or by a connected AI, published or not, at once, as the '
       + 'pencil of the console Scenarios list does: only its name changes; its id, its scn_ code, what it sends and its '
       + `draft stay. The name is unique in the workspace (case and edge spaces ignored), ${NOM_SCENARIO_MAX} characters at most. `
       + 'An application that starts it BY ITS NAME through POST /v1/sends (target scenario) no longer finds it until it '
@@ -758,7 +758,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
     description: 'Deletes a scenario. One created by create_scenario or through the API is deleted at once ({ id, supprime: '
       + 'true }). Any other (made in the console, or a copy made by duplicate_scenario, which is a console scenario) is NOT '
       + 'deleted here: the tool prepares its deletion and returns supprime false, its summary (recapitulatif) and go_live, '
-      + 'the button of its yes: the link of the console page where an administrator clicks it (Claude cannot), after reading '
+      + 'the button of its yes: the link of the console page where an administrator clicks it (never you), after reading '
       + 'what the deletion cuts (the contacts in progress in it, the AI agent tools that target it, its test link, the draft '
       + 'campaigns and draft ads that name it, an application that starts it by its code or name). Show the summary, then '
       + 'give the link; get_go_live with go_live_id then tells what was done. Either way it is refused, the refusal naming '
@@ -796,7 +796,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
     description:
       'Prepares starting a published scenario for ONE person, even outside the 24-hour window, and returns its summary '
       + '(recapitulatif) and go_live, the button of its yes: the link of the console page where an administrator of the '
-      + 'workspace clicks its start button. NOTHING IS SENT BEFORE THAT CLICK, which Claude cannot give: '
+      + 'workspace clicks its start button. NOTHING IS SENT BEFORE THAT CLICK, which the person gives, never you: '
       + 'show the summary, then give the link. The click sends once, through the same path as POST /v1/sends: STOP, number '
       + 'unlinked or suspended, the plan\'s monthly templates. The scenario must open with an APPROVED template (or an RCS '
       + 'message); one that opens with a quick message, a question, a form or an AI agent is refused here, as it needs the '

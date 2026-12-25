@@ -40,8 +40,8 @@ export interface DepsWebhooksEntrantsMcp {
 }
 
 const WEBHOOK: ProprieteEntree = { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The webhook id (list_incoming_webhooks).' };
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 /** Le plafond d'une référence de champ (`cibleValide`), plus son préfixe `field:`. */
 const CIBLE_MAX = 106;
 
@@ -233,7 +233,7 @@ export const OUTILS_WEBHOOKS_ENTRANTS: OutilMcp[] = [
       + 'starts a scenario or feeds a campaign sends messages at every call: while it is active and does so after the '
       + 'change, every change but its name (starting a scenario, turning it on, what it files, whom it creates, the '
       + 'consent, the anti-bounce delay) is prepared, and nothing changes before an administrator clicks the button of '
-      + 'go_live in the console (Claude cannot click it): show the summary, then give the link. Stopping it (enabled '
+      + 'go_live in the console (the person clicks it, never you): show the summary, then give the link. Stopping it (enabled '
       + 'false), removing its scenario (scenario_id null) or renaming it changes at once, like any setting of a webhook '
       + 'that sends nothing. The scenario should start with an approved template: the contact may not have written '
       + 'recently. Returns the webhook, or the summary and go_live.',
@@ -316,7 +316,7 @@ export const OUTILS_WEBHOOKS_ENTRANTS: OutilMcp[] = [
       + 'it at once where the caller sends it (the tool\'s header, or the application\'s environment, never the code). A '
       + 'website form often cannot send a header: then leave the webhook without a secret. secret false prepares '
       + 'removing it, since the address alone then opens the door; nothing changes before an administrator clicks the '
-      + 'button of go_live in the console (Claude cannot click it). Returns the secret, or the summary and go_live.',
+      + 'button of go_live in the console (the person clicks it, never you). Returns the secret, or the summary and go_live.',
     annotations: ecriture('Set an incoming webhook secret', false, false),
     entree: {
       type: 'object',

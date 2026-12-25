@@ -156,7 +156,7 @@ export const CATALOGUE = [
         sujet: 'Crédit IA épuisé : vos agents IA ne répondent plus',
         corps: 'Bonjour,\n\nLe crédit IA de l’espace {{espace}} est épuisé. Vos agents IA, dont le répondeur automatique, ne '
           + 'répondent plus : les messages qu’ils auraient pris arrivent dans « À traiter » de l’Inbox, pour votre équipe.\n\n'
-          + 'Rechargez le crédit pour qu’ils reprennent, depuis la console ou en le demandant à Claude.\n\nCette alerte part une '
+          + 'Rechargez le crédit pour qu’ils reprennent, depuis la console ou en le demandant à votre IA.\n\nCette alerte part une '
           + 'fois par jour au plus.',
         bouton: { libelle: 'Recharger le crédit IA', lien: '{{lien_credit}}' },
       },
@@ -164,7 +164,7 @@ export const CATALOGUE = [
         sujet: 'AI credit used up: your AI agents no longer reply',
         corps: 'Hello,\n\nThe AI credit of the {{espace}} workspace is used up. Your AI agents, including the automatic '
           + 'responder, no longer reply: the messages they would have taken go to “To handle” in the Inbox, for your team.\n\n'
-          + 'Top up the credit so they start again, from the console or by asking Claude.\n\nThis alert is sent at most once '
+          + 'Top up the credit so they start again, from the console or by asking your AI.\n\nThis alert is sent at most once '
           + 'a day.',
         bouton: { libelle: 'Top up AI credit', lien: '{{lien_credit}}' },
       },
@@ -182,7 +182,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nL’abonnement du numéro WhatsApp fourni à l’espace {{espace}} est terminé : ses envois sont coupés '
           + '(réponses de l’Inbox, campagnes, scénarios, agents IA et API).\n\nLe numéro reste réservé à votre espace jusqu’au '
           + '{{date_liberation}}. Pour le garder, réabonnez-vous avant cette date depuis la page « Connecter WhatsApp » de la '
-          + 'console, ou demandez-le à Claude : vous retrouvez le même numéro, sans rien reconfigurer.\n\nPassé cette date, il '
+          + 'console, ou demandez-le à votre IA : vous retrouvez le même numéro, sans rien reconfigurer.\n\nPassé cette date, il '
           + 'sera libéré et ne pourra plus être rendu.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
       },
@@ -191,7 +191,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe subscription for the WhatsApp number provided to the {{espace}} workspace has ended: its sends '
           + 'are stopped (Inbox replies, campaigns, scenarios, AI agents and API).\n\nThe number stays reserved for your '
           + 'workspace until {{date_liberation}}. To keep it, subscribe again before that date from the “Connect WhatsApp” '
-          + 'page of the console, or ask Claude: you get the same number back, with nothing to set up again.\n\nAfter that '
+          + 'page of the console, or ask your AI: you get the same number back, with nothing to set up again.\n\nAfter that '
           + 'date, it will be released and cannot be given back.',
         bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
       },
@@ -209,14 +209,14 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nLe renouvellement de l’abonnement du numéro WhatsApp fourni à l’espace {{espace}} n’a pas été payé '
           + 'depuis 7 jours : ses envois sont coupés (réponses de l’Inbox, campagnes, scénarios, agents IA et API).\n\nRéglez '
           + 'la facture depuis la page « Connecter WhatsApp » de la console (« Gérer mon abonnement »), ou demandez-le à '
-          + 'Claude : les envois reprennent dès le paiement.',
+          + 'votre IA : les envois reprennent dès le paiement.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
       },
       en: {
         sujet: 'Your WhatsApp number no longer sends messages',
         corps: 'Hello,\n\nThe renewal of the subscription for the WhatsApp number provided to the {{espace}} workspace has not '
           + 'been paid for 7 days: its sends are stopped (Inbox replies, campaigns, scenarios, AI agents and API).\n\nPay the '
-          + 'invoice from the “Connect WhatsApp” page of the console (“Manage my subscription”), or ask Claude: sends resume '
+          + 'invoice from the “Connect WhatsApp” page of the console (“Manage my subscription”), or ask your AI: sends resume '
           + 'as soon as it is paid.',
         bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
       },
@@ -233,14 +233,14 @@ export const CATALOGUE = [
         sujet: 'Votre numéro WhatsApp sera libéré le {{date_liberation}}',
         corps: 'Bonjour,\n\nL’abonnement du numéro WhatsApp fourni à l’espace {{espace}} est terminé, et le numéro sera libéré '
           + 'le {{date_liberation}} : il quittera votre espace et ne pourra plus être rendu.\n\nPour le garder, réabonnez-vous '
-          + 'avant cette date depuis la page « Connecter WhatsApp » de la console, ou demandez-le à Claude.',
+          + 'avant cette date depuis la page « Connecter WhatsApp » de la console, ou demandez-le à votre IA.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
       },
       en: {
         sujet: 'Your WhatsApp number will be released on {{date_liberation}}',
         corps: 'Hello,\n\nThe subscription for the WhatsApp number provided to the {{espace}} workspace has ended, and the '
           + 'number will be released on {{date_liberation}}: it will leave your workspace and cannot be given back.\n\nTo '
-          + 'keep it, subscribe again before that date from the “Connect WhatsApp” page of the console, or ask Claude.',
+          + 'keep it, subscribe again before that date from the “Connect WhatsApp” page of the console, or ask your AI.',
         bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
       },
     },
@@ -400,7 +400,7 @@ export const CATALOGUE = [
           + '{{numero}} de l’espace {{espace}}. {{cause}}\n\nDepuis, plus aucun message ne part par Messaging Me (réponses de l’Inbox, campagnes, scénarios, '
           + 'agents IA et API), et les campagnes WhatsApp en cours sont en pause.\n\nPour rétablir la liaison, ouvrez l’application WhatsApp Business sur votre téléphone, '
           + 'puis gardez-la de nouveau depuis la page « Connecter WhatsApp » de la console, comme la première fois, ou '
-          + 'demandez-le à Claude. Les campagnes reprennent dès que la liaison est refaite. '
+          + 'demandez-le à votre IA. Les campagnes reprennent dès que la liaison est refaite. '
           + 'Si Meta crée un nouveau compte WhatsApp à cette occasion, vérifiez vos modèles, puis relancez vos campagnes vous-même.',
         bouton: { libelle: 'Ouvrir « Connecter WhatsApp »', lien: '{{lien_numero}}' },
       },
@@ -411,7 +411,7 @@ export const CATALOGUE = [
           + 'no message goes out through Messaging Me (Inbox replies, campaigns, scenarios, AI agents and API), and the '
           + 'running WhatsApp campaigns are paused.\n\nTo restore the link, open '
           + 'the WhatsApp Business app on your phone, then keep it again from the “Connect WhatsApp” page of the console, as the '
-          + 'first time, or ask Claude. Campaigns resume as soon as the link is back. '
+          + 'first time, or ask your AI. Campaigns resume as soon as the link is back. '
           + 'If Meta creates a new WhatsApp account on that occasion, check your templates, then restart your campaigns yourself.',
         bouton: { libelle: 'Open “Connect WhatsApp”', lien: '{{lien_numero}}' },
       },
@@ -432,14 +432,14 @@ export const CATALOGUE = [
       fr: {
         sujet: 'Votre essai de la formule {{formule}} se termine le {{date_fin_essai}}',
         corps: 'Bonjour,\n\nL’essai gratuit de la formule {{formule}} de l’espace {{espace}} se termine le {{date_fin_essai}}.\n\n'
-          + 'Pour garder la formule {{formule}}, payez-la depuis la page « Offre » de la console, ou demandez-le à Claude. Sinon, '
+          + 'Pour garder la formule {{formule}}, payez-la depuis la page « Offre » de la console, ou demandez-le à votre IA. Sinon, '
           + 'votre espace repassera en formule Free à cette date : rien n’est effacé, et payer la formule rouvre tout.',
         bouton: { libelle: 'Payer la formule {{formule}}', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'Your {{formule}} plan trial ends on {{date_fin_essai}}',
         corps: 'Hello,\n\nThe free {{formule}} plan trial of the {{espace}} workspace ends on {{date_fin_essai}}.\n\n'
-          + 'To keep the {{formule}} plan, pay for it from the “Plan” page of the console, or ask Claude. Otherwise, your '
+          + 'To keep the {{formule}} plan, pay for it from the “Plan” page of the console, or ask your AI. Otherwise, your '
           + 'workspace goes back to the Free plan on that date: nothing is erased, and paying for the plan reopens everything.',
         bouton: { libelle: 'Pay for the {{formule}} plan', lien: '{{lien_offre}}' },
       },
@@ -460,14 +460,14 @@ export const CATALOGUE = [
         sujet: 'Votre essai de la formule {{formule}} est terminé',
         corps: 'Bonjour,\n\nL’essai gratuit de la formule {{formule}} de l’espace {{espace}} est terminé : votre espace est '
           + 'revenu en formule Free. Rien n’est effacé.\n\nPour retrouver la formule {{formule}}, payez-la depuis la page '
-          + '« Offre » de la console, ou demandez-le à Claude : tout se rouvre tout de suite.',
+          + '« Offre » de la console, ou demandez-le à votre IA : tout se rouvre tout de suite.',
         bouton: { libelle: 'Payer la formule {{formule}}', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'Your {{formule}} plan trial has ended',
         corps: 'Hello,\n\nThe free {{formule}} plan trial of the {{espace}} workspace has ended: your workspace is back '
           + 'on the Free plan. Nothing is erased.\n\nTo get the {{formule}} plan back, pay for it from the “Plan” page of '
-          + 'the console, or ask Claude: everything reopens right away.',
+          + 'the console, or ask your AI: everything reopens right away.',
         bouton: { libelle: 'Pay for the {{formule}} plan', lien: '{{lien_offre}}' },
       },
     },
@@ -488,7 +488,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nL’offre Pro de l’espace {{espace}} se termine le {{date_fin_pro}}. Le numéro WhatsApp que nous '
           + 'vous avons fourni y était inclus.\n\nÀ cette date, vous le gardez : il passera à 3,50 € HT par mois, prélevés sur '
           + 'la même carte que votre formule Pro, sans rien reconfigurer.\n\nSi vous préférez le rendre, choisissez-le sur la page '
-          + '« Offre » de la console, ou demandez-le à Claude : ses envois seront coupés à la fin de la formule Pro, puis il sera libéré '
+          + '« Offre » de la console, ou demandez-le à votre IA : ses envois seront coupés à la fin de la formule Pro, puis il sera libéré '
           + '7 jours après.',
         bouton: { libelle: 'Ouvrir la page « Offre »', lien: '{{lien_offre}}' },
       },
@@ -497,7 +497,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe Pro plan of the {{espace}} workspace ends on {{date_fin_pro}}. The WhatsApp number we provided '
           + 'was included in it.\n\nOn that date, you keep it: it will cost €3.50 excl. VAT per month, charged to the same '
           + 'card as your Pro, with nothing to set up again.\n\nIf you would rather give it back, choose so on the “Plan” '
-          + 'page of the console, or ask Claude: its sends will stop at the end of the Pro, then it will be released 7 days '
+          + 'page of the console, or ask your AI: its sends will stop at the end of the Pro, then it will be released 7 days '
           + 'later.',
         bouton: { libelle: 'Open the “Plan” page', lien: '{{lien_offre}}' },
       },
@@ -517,7 +517,7 @@ export const CATALOGUE = [
         sujet: 'Crédit IA bientôt épuisé : il reste {{solde}}',
         corps: 'Bonjour,\n\nLe crédit IA de l’espace {{espace}} passe sous 0,50 € : il reste {{solde}}. Quand il sera à zéro, '
           + 'vos agents IA, dont le répondeur automatique, ne répondront plus, et les messages iront dans « À traiter » de '
-          + 'l’Inbox.\n\nRechargez dès maintenant, depuis la console ou en le demandant à Claude, pour qu’ils continuent sans '
+          + 'l’Inbox.\n\nRechargez dès maintenant, depuis la console ou en le demandant à votre IA, pour qu’ils continuent sans '
           + 'interruption.',
         bouton: { libelle: 'Recharger le crédit IA', lien: '{{lien_credit}}' },
       },
@@ -525,7 +525,7 @@ export const CATALOGUE = [
         sujet: 'AI credit running low: {{solde}} left',
         corps: 'Hello,\n\nThe AI credit of the {{espace}} workspace has dropped below €0.50: {{solde}} left. When it reaches '
           + 'zero, your AI agents, including the automatic responder, will stop replying, and messages will go to “To handle” '
-          + 'in the Inbox.\n\nTop up now, from the console or by asking Claude, so they keep going without interruption.',
+          + 'in the Inbox.\n\nTop up now, from the console or by asking your AI, so they keep going without interruption.',
         bouton: { libelle: 'Top up AI credit', lien: '{{lien_credit}}' },
       },
     },
@@ -545,7 +545,7 @@ export const CATALOGUE = [
         sujet: 'Ligne de crédit bientôt épuisée : il reste {{solde}}',
         corps: 'Bonjour,\n\nLe solde de la ligne de crédit de l’espace {{espace}} passe sous 10 € : il reste {{solde}}. Quand il sera à '
           + 'zéro, plus aucun message WhatsApp ne partira de votre numéro, réponses à vos clients comprises, et vos campagnes '
-          + 'se mettront en pause.\n\nRechargez dès maintenant, depuis la console ou en le demandant à Claude, pour que vos '
+          + 'se mettront en pause.\n\nRechargez dès maintenant, depuis la console ou en le demandant à votre IA, pour que vos '
           + 'messages continuent de partir.',
         bouton: { libelle: 'Recharger la ligne de crédit', lien: '{{lien_credit_whatsapp}}' },
       },
@@ -553,7 +553,7 @@ export const CATALOGUE = [
         sujet: 'Credit line running low: {{solde}} left',
         corps: 'Hello,\n\nThe credit line balance of the {{espace}} workspace has dropped below €10: {{solde}} left. When it '
           + 'reaches zero, no WhatsApp message will leave your number any more, replies to your customers included, and your '
-          + 'campaigns will pause.\n\nTop up now, from the console or by asking Claude, so your messages keep going.',
+          + 'campaigns will pause.\n\nTop up now, from the console or by asking your AI, so your messages keep going.',
         bouton: { libelle: 'Top up the credit line', lien: '{{lien_credit_whatsapp}}' },
       },
     },
@@ -573,7 +573,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nLa ligne de crédit de l’espace {{espace}} est épuisée. Plus aucun message WhatsApp ne part de '
           + 'votre numéro, réponses à vos clients comprises : vos campagnes sont en pause, et les conversations que le '
           + 'répondeur automatique aurait prises arrivent dans « À traiter » de l’Inbox.\n\nRechargez la ligne de crédit, depuis la '
-          + 'console ou en le demandant à Claude : vos campagnes reprennent d’elles-mêmes.\n\nCette alerte part une fois par '
+          + 'console ou en le demandant à votre IA : vos campagnes reprennent d’elles-mêmes.\n\nCette alerte part une fois par '
           + 'jour au plus.',
         bouton: { libelle: 'Recharger la ligne de crédit', lien: '{{lien_credit_whatsapp}}' },
       },
@@ -582,7 +582,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe credit line of the {{espace}} workspace is used up. No WhatsApp message leaves your number '
           + 'any more, replies to your customers included: your campaigns are paused, and the conversations the automatic '
           + 'responder would have taken go to “To handle” in the Inbox.\n\nTop up the credit line, from the console or by asking '
-          + 'Claude: your campaigns resume on their own.\n\nThis alert is sent at most once a day.',
+          + 'your AI: your campaigns resume on their own.\n\nThis alert is sent at most once a day.',
         bouton: { libelle: 'Top up the credit line', lien: '{{lien_credit_whatsapp}}' },
       },
     },
@@ -602,7 +602,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nLes messages WhatsApp de l’espace {{espace}} ont atteint 80 % de son budget mensuel de {{budget}} HT, '
           + 'comptés au tarif le plus élevé de Meta. Une fois le budget atteint, Messaging Me n’enverra plus aucun message que Meta '
           + 'facture, jusqu’au 1er du mois. Les messages que Meta ne facture pas, comme une réponse à un client qui vient '
-          + 'd’écrire, continueront de partir.\n\nPour relever le budget, demandez-le à Claude.',
+          + 'd’écrire, continueront de partir.\n\nPour relever le budget, demandez-le à votre IA.',
         bouton: null,
       },
       en: {
@@ -610,7 +610,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe WhatsApp messages of the {{espace}} workspace have reached 80% of its monthly budget of {{budget}} '
           + 'excluding VAT, counted at Meta’s highest rate. Once the budget is reached, Messaging Me will stop sending any message '
           + 'Meta charges for, until the 1st of the month. Messages Meta doesn’t charge for, such as a reply to a customer who has '
-          + 'just written, will keep going out.\n\nTo raise the budget, ask Claude.',
+          + 'just written, will keep going out.\n\nTo raise the budget, ask your AI.',
         bouton: null,
       },
     },
@@ -630,7 +630,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nL’espace {{espace}} a atteint son budget mensuel de {{budget}} HT pour les messages WhatsApp. Messaging Me '
           + 'n’envoie plus aucun message que Meta facture, jusqu’au 1er du mois : vos campagnes s’arrêtent là, et leurs '
           + 'destinataires restants ne sont pas servis. Les messages que Meta ne facture pas, comme une réponse à un client qui '
-          + 'vient d’écrire, continuent de partir.\n\nPour relever le budget, demandez-le à Claude. Cette alerte part une fois '
+          + 'vient d’écrire, continuent de partir.\n\nPour relever le budget, demandez-le à votre IA. Cette alerte part une fois '
           + 'par mois et par montant de budget au plus.',
         bouton: null,
       },
@@ -639,7 +639,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe {{espace}} workspace has reached its monthly WhatsApp message budget of {{budget}} excluding VAT. '
           + 'Messaging Me no longer sends any message Meta charges for, until the 1st of the month: your campaigns stop there, '
           + 'and their remaining recipients are not served. Messages Meta doesn’t charge for, such as a reply to a customer who '
-          + 'has just written, keep going out.\n\nTo raise the budget, ask Claude. This alert is sent at most once a month '
+          + 'has just written, keep going out.\n\nTo raise the budget, ask your AI. This alert is sent at most once a month '
           + 'and per budget amount.',
         bouton: null,
       },
@@ -660,7 +660,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nLe paiement du renouvellement du numéro WhatsApp fourni à l’espace {{espace}} a échoué. Notre '
           + 'prestataire de paiement va réessayer dans les prochains jours.\n\nSans paiement, les envois du numéro seront '
           + 'coupés le {{date_coupure}} (réponses de l’Inbox, campagnes, scénarios, agents IA et API). Mettez à jour votre '
-          + 'carte depuis la page « Connecter WhatsApp » de la console (« Gérer mon abonnement »), ou demandez-le à Claude.',
+          + 'carte depuis la page « Connecter WhatsApp » de la console (« Gérer mon abonnement »), ou demandez-le à votre IA.',
         bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_numero}}' },
       },
       en: {
@@ -668,7 +668,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe renewal payment for the WhatsApp number provided to the {{espace}} workspace failed. Our '
           + 'payment provider will try again over the next few days.\n\nWithout payment, the number’s sends will stop on '
           + '{{date_coupure}} (Inbox replies, campaigns, scenarios, AI agents and API). Update your card from the “Connect '
-          + 'WhatsApp” page of the console (“Manage my subscription”), or ask Claude.',
+          + 'WhatsApp” page of the console (“Manage my subscription”), or ask your AI.',
         bouton: { libelle: 'Update my card', lien: '{{lien_numero}}' },
       },
     },
@@ -686,14 +686,14 @@ export const CATALOGUE = [
         sujet: 'Le paiement de votre offre Pro a échoué',
         corps: 'Bonjour,\n\nLe paiement du renouvellement de l’offre Pro de l’espace {{espace}} a échoué. Notre prestataire '
           + 'de paiement va réessayer dans les prochains jours.\n\nSans paiement, l’espace repassera en offre Free, avec '
-          + 'ses limites. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à Claude.',
+          + 'ses limites. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à votre IA.',
         bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'The payment for your Pro plan failed',
         corps: 'Hello,\n\nThe renewal payment for the Pro plan of the {{espace}} workspace failed. Our payment provider '
           + 'will try again over the next few days.\n\nWithout payment, the workspace will go back to the Free plan, with '
-          + 'its limits. Update your card from the “Plan” page of the console, or ask Claude.',
+          + 'its limits. Update your card from the “Plan” page of the console, or ask your AI.',
         bouton: { libelle: 'Update my card', lien: '{{lien_offre}}' },
       },
     },
@@ -820,14 +820,14 @@ export const CATALOGUE = [
         sujet: 'Le paiement de votre formule Solo a échoué',
         corps: 'Bonjour,\n\nLe paiement du renouvellement de la formule Solo de l’espace {{espace}} a échoué. Notre prestataire '
           + 'de paiement va réessayer dans les prochains jours.\n\nSans paiement, l’espace repassera en offre Free, avec '
-          + 'ses limites. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à Claude.',
+          + 'ses limites. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à votre IA.',
         bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'The payment for your Solo plan failed',
         corps: 'Hello,\n\nThe renewal payment for the Solo plan of the {{espace}} workspace failed. Our payment provider '
           + 'will try again over the next few days.\n\nWithout payment, the workspace will go back to the Free plan, with '
-          + 'its limits. Update your card from the “Plan” page of the console, or ask Claude.',
+          + 'its limits. Update your card from the “Plan” page of the console, or ask your AI.',
         bouton: { libelle: 'Update my card', lien: '{{lien_offre}}' },
       },
     },
@@ -851,7 +851,7 @@ export const CATALOGUE = [
           + 'de paiement va réessayer dans les prochains jours.\n\nSans paiement, l’espace repassera en offre Free, avec '
           + 'ses limites, et son option Ligne de crédit s’arrêtera avec elle : les messages WhatsApp des numéros de '
           + 'l’option s’arrêteront, réponses à vos clients comprises. Le solde de la ligne de crédit est conservé. Mettez à jour '
-          + 'votre carte depuis la page « Offre » de la console, ou demandez-le à Claude.',
+          + 'votre carte depuis la page « Offre » de la console, ou demandez-le à votre IA.',
         bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_offre}}' },
       },
       en: {
@@ -860,7 +860,7 @@ export const CATALOGUE = [
           + 'will try again over the next few days.\n\nWithout payment, the workspace will go back to the Free plan, with '
           + 'its limits, and its Credit line option will stop with it: the WhatsApp messages of the option’s numbers '
           + 'will stop, replies to your customers included. The credit line balance is kept. Update your card from the '
-          + '“Plan” page of the console, or ask Claude.',
+          + '“Plan” page of the console, or ask your AI.',
         bouton: { libelle: 'Update my card', lien: '{{lien_offre}}' },
       },
     },
@@ -1205,7 +1205,7 @@ export const CATALOGUE = [
           + 'écrit les premiers compris : créer ou importer un contact est refusé, et un nouveau client qui vous écrit '
           + 'n’entre plus dans Messaging Me (son message n’y est pas enregistré, et vos agents IA ne lui répondent pas).'
           + '\n\nPassez en Pro pour en gérer jusqu’à {{limite_pro}}, tout de suite, ou supprimez des contacts dont vous '
-          + 'n’avez plus besoin, en le demandant à Claude.',
+          + 'n’avez plus besoin, en le demandant à votre IA.',
         bouton: { libelle: 'Passer en Pro', lien: '{{lien_offre}}' },
       },
       en: {
@@ -1214,7 +1214,7 @@ export const CATALOGUE = [
           + 'who wrote to you first: creating or importing a contact is refused, and a new customer who writes to you no '
           + 'longer gets into Messaging Me (their message is not recorded there, and your AI agents do not reply to them).'
           + '\n\nUpgrade to Pro to manage up to {{limite_pro}}, right away, or delete contacts you no longer need by asking '
-          + 'Claude.',
+          + 'your AI.',
         bouton: { libelle: 'Upgrade to Pro', lien: '{{lien_offre}}' },
       },
     },
@@ -1234,7 +1234,7 @@ export const CATALOGUE = [
           + 'écrit les premiers compris : créer ou importer un contact est refusé, et un nouveau client qui vous écrit '
           + 'n’entre plus dans Messaging Me (son message n’y est pas enregistré, et vos agents IA ne lui répondent pas).'
           + '\n\nPassez en Pro pour en gérer jusqu’à {{limite_pro}}, tout de suite, ou supprimez des contacts dont vous '
-          + 'n’avez plus besoin, en le demandant à Claude.',
+          + 'n’avez plus besoin, en le demandant à votre IA.',
         bouton: { libelle: 'Passer en Pro', lien: '{{lien_offre}}' },
       },
       en: {
@@ -1243,7 +1243,7 @@ export const CATALOGUE = [
           + 'who wrote to you first: creating or importing a contact is refused, and a new customer who writes to you no '
           + 'longer gets into Messaging Me (their message is not recorded there, and your AI agents do not reply to them).'
           + '\n\nUpgrade to Pro to manage up to {{limite_pro}}, right away, or delete contacts you no longer need by asking '
-          + 'Claude.',
+          + 'your AI.',
         bouton: { libelle: 'Upgrade to Pro', lien: '{{lien_offre}}' },
       },
     },
@@ -1268,7 +1268,7 @@ export const CATALOGUE = [
         sujet: 'Votre espace Free compte trop de contacts',
         corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} contacts, pour {{limite}} dans l’offre Free (ceux qui vous ont '
           + 'écrit les premiers compris). Supprimez-en au moins {{a_supprimer}} pour revenir à la limite, et quelques-uns de '
-          + 'plus pour faire de la place, en le demandant à Claude : tant que l’espace dépasse sa limite, ces suppressions ne '
+          + 'plus pour faire de la place, en le demandant à votre IA : tant que l’espace dépasse sa limite, ces suppressions ne '
           + 'sont pas limitées par jour.\n\nTant que l’espace est plein, aucun contact ne peut être créé ni importé, et un '
           + 'nouveau client qui vous écrit n’entre pas dans Messaging Me (son message n’y est pas enregistré, et vos agents IA '
           + 'ne lui répondent pas). Vos contacts actuels vous écrivent et reçoivent vos messages comme avant.\n\nPassez en Pro '
@@ -1279,7 +1279,7 @@ export const CATALOGUE = [
         sujet: 'Your Free workspace has too many contacts',
         corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} contacts, for {{limite}} on the Free plan (including those who '
           + 'wrote to you first). Delete at least {{a_supprimer}} of them to get back to the limit, and a few more to make '
-          + 'room, by asking Claude: as long as the workspace is above its limit, these deletions are not capped per day.'
+          + 'room, by asking your AI: as long as the workspace is above its limit, these deletions are not capped per day.'
           + '\n\nAs long as the workspace is full, no contact can be created or imported, and a new customer who writes to '
           + 'you does not get into Messaging Me (their message is not recorded there, and your AI agents do not reply to '
           + 'them). Your current contacts write to you and receive your messages as before.\n\nUpgrade to Pro to manage up '
@@ -1307,7 +1307,7 @@ export const CATALOGUE = [
         sujet: 'Votre espace Solo compte trop de contacts',
         corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} contacts, pour {{limite}} dans la formule Solo (ceux qui vous ont '
           + 'écrit les premiers compris). Supprimez-en au moins {{a_supprimer}} pour revenir à la limite, et quelques-uns de '
-          + 'plus pour faire de la place, en le demandant à Claude : tant que l’espace dépasse sa limite, ces suppressions ne '
+          + 'plus pour faire de la place, en le demandant à votre IA : tant que l’espace dépasse sa limite, ces suppressions ne '
           + 'sont pas limitées par jour.\n\nTant que l’espace est plein, aucun contact ne peut être créé ni importé, et un '
           + 'nouveau client qui vous écrit n’entre pas dans Messaging Me (son message n’y est pas enregistré, et vos agents IA '
           + 'ne lui répondent pas). Vos contacts actuels vous écrivent et reçoivent vos messages comme avant.\n\nPassez en Pro '
@@ -1318,7 +1318,7 @@ export const CATALOGUE = [
         sujet: 'Your Solo workspace has too many contacts',
         corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} contacts, for {{limite}} on the Solo plan (including those who '
           + 'wrote to you first). Delete at least {{a_supprimer}} of them to get back to the limit, and a few more to make '
-          + 'room, by asking Claude: as long as the workspace is above its limit, these deletions are not capped per day.'
+          + 'room, by asking your AI: as long as the workspace is above its limit, these deletions are not capped per day.'
           + '\n\nAs long as the workspace is full, no contact can be created or imported, and a new customer who writes to '
           + 'you does not get into Messaging Me (their message is not recorded there, and your AI agents do not reply to '
           + 'them). Your current contacts write to you and receive your messages as before.\n\nUpgrade to Pro to manage up '
@@ -1521,7 +1521,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nUn nouveau client vous a écrit sur WhatsApp, mais l’espace {{espace}} a déjà les {{limite}} '
           + 'contacts que permet son offre : son message n’est pas entré dans Messaging Me. Il n’a ni fiche ni conversation, '
           + 'et vos agents IA ne lui ont pas répondu.\n\nPassez à l’offre supérieure pour recevoir tous vos clients, ou '
-          + 'supprimez des contacts dont vous n’avez plus besoin, en le demandant à Claude.\n\nCette alerte part une fois par '
+          + 'supprimez des contacts dont vous n’avez plus besoin, en le demandant à votre IA.\n\nCette alerte part une fois par '
           + 'jour au plus.',
         bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
       },
@@ -1530,7 +1530,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nA new customer wrote to you on WhatsApp, but the {{espace}} workspace already has the {{limite}} '
           + 'contacts its plan allows: their message did not get into Messaging Me. They have no record and no '
           + 'conversation, and your AI agents did not reply to them.\n\nMove to the next plan up to receive all your '
-          + 'customers, or delete contacts you no longer need by asking Claude.\n\nThis alert is sent at most once a day.',
+          + 'customers, or delete contacts you no longer need by asking your AI.\n\nThis alert is sent at most once a day.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
       },
     },
@@ -1551,7 +1551,7 @@ export const CATALOGUE = [
           + 'contacts que permet votre offre Business : son message n’est pas entré dans Messaging Me. Il n’a ni fiche ni '
           + 'conversation, et vos agents IA ne lui ont pas répondu.\n\nAjoutez {{contacts_pack}} contacts pour '
           + '{{prix_pack_mois}} € HT par mois, en un clic depuis la page Offre, ou supprimez des contacts dont vous n’avez '
-          + 'plus besoin, en le demandant à Claude.\n\nCette alerte part une fois par jour au plus.',
+          + 'plus besoin, en le demandant à votre IA.\n\nCette alerte part une fois par jour au plus.',
         bouton: { libelle: 'Ajouter des contacts', lien: '{{lien_pack}}' },
       },
       en: {
@@ -1560,7 +1560,7 @@ export const CATALOGUE = [
           + 'contacts your Business plan allows: their message did not get into Messaging Me. They have no record and no '
           + 'conversation, and your AI agents did not reply to them.\n\nAdd {{contacts_pack}} contacts for '
           + '€{{prix_pack_mois}} excl. VAT a month, in one click from the Plan page, or delete contacts you no longer need '
-          + 'by asking Claude.\n\nThis alert is sent at most once a day.',
+          + 'by asking your AI.\n\nThis alert is sent at most once a day.',
         bouton: { libelle: 'Add contacts', lien: '{{lien_pack}}' },
       },
     },
@@ -1708,7 +1708,7 @@ export const CATALOGUE = [
     categorie: 'transfert',
     aide: LIGNES_AIDE.offre,
     nom: 'Une conversation attend une réponse (sans Inbox)',
-    quand: 'Comme « Une conversation attend l’équipe », pour un espace dont l’offre n’ouvre pas l’Inbox : on lui répond depuis Claude ou depuis son application.',
+    quand: 'Comme « Une conversation attend l’équipe », pour un espace dont l’offre n’ouvre pas l’Inbox : on lui répond depuis son IA ou depuis son application.',
     variables: {
       contact: { description: 'Le nom du contact, ou son numéro masqué', forme: 'texte', exemple: 'Camille D.' },
       fin_fenetre: { description: 'La fin de la fenêtre de 24 heures pour répondre librement', forme: 'date_heure', exemple: '2026-10-15T09:30:00.000Z' },
@@ -1718,7 +1718,7 @@ export const CATALOGUE = [
       fr: {
         sujet: 'Une conversation attend votre réponse : {{contact}}',
         corps: 'Bonjour,\n\nLa conversation avec {{contact}} vient d’être confiée à l’équipe de l’espace {{espace}} : le '
-          + 'contact attend une réponse.\n\nRépondez-lui depuis Claude, en lui demandant les conversations qui attendent une '
+          + 'contact attend une réponse.\n\nRépondez-lui depuis votre IA, en lui demandant les conversations qui attendent une '
           + 'réponse, ou depuis votre application. Par l’un ou l’autre, la réponse est libre jusqu’au {{fin_fenetre}} ; '
           + 'ensuite, il faut un modèle validé (un numéro relié par l’application WhatsApp Business n’a pas cette limite).'
           + '\n\nL’Inbox de la console, pour répondre à plusieurs, fait partie de l’offre Pro.',
@@ -1727,7 +1727,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'A conversation is waiting for your reply: {{contact}}',
         corps: 'Hello,\n\nThe conversation with {{contact}} has just been handed to the {{espace}} workspace team: the contact '
-          + 'is waiting for a reply.\n\nReply from Claude, by asking it for the conversations waiting for a reply, or from '
+          + 'is waiting for a reply.\n\nReply from your AI, by asking it for the conversations waiting for a reply, or from '
           + 'your application. Either way, the reply is free until {{fin_fenetre}}; after that, an approved template is '
           + 'needed (a number linked through the WhatsApp Business app has no such limit).\n\nThe console Inbox, to reply as '
           + 'a team, is part of the Pro plan.',
@@ -1751,7 +1751,7 @@ export const CATALOGUE = [
       fr: {
         sujet: 'Un visiteur de votre site attend votre équipe : {{contact}}',
         corps: 'Bonjour,\n\nUn visiteur de votre site ({{contact}}) attend une réponse : sa conversation vient d’être confiée à '
-          + 'l’équipe de l’espace {{espace}}.\n\nVous pouvez lui répondre à tout moment, depuis Claude ou depuis votre '
+          + 'l’équipe de l’espace {{espace}}.\n\nVous pouvez lui répondre à tout moment, depuis votre IA ou depuis votre '
           + 'application : le Live Chat n’a pas la limite des 24 heures. Il y lira votre réponse s’il est encore '
           + 'sur votre site, sinon à son prochain passage.',
         bouton: { libelle: 'Ouvrir la conversation', lien: '{{lien_conversation}}' },
@@ -1759,7 +1759,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'A visitor of your website is waiting for your team: {{contact}}',
         corps: 'Hello,\n\nA visitor of your website ({{contact}}) is waiting for a reply: their conversation has just been '
-          + 'handed to the {{espace}} workspace team.\n\nYou can reply at any time, from Claude or from your application: '
+          + 'handed to the {{espace}} workspace team.\n\nYou can reply at any time, from your AI or from your application: '
           + 'Live Chat has no 24-hour limit. They will read your reply there if they are still on your website, or on '
           + 'their next visit.',
         bouton: { libelle: 'Open the conversation', lien: '{{lien_conversation}}' },
@@ -1779,7 +1779,7 @@ export const CATALOGUE = [
         sujet: 'Bienvenue sur Messaging Me',
         corps: 'Bonjour,\n\nVotre espace {{espace}} est prêt. Trois étapes le mettent en service : connecter votre numéro '
           + 'WhatsApp, construire un agent IA à partir de votre site pour qu’il réponde à vos clients, et poser la bulle '
-          + 'WhatsApp sur votre site.\n\nTout se fait depuis la console, ou en le demandant à Claude : il connaît chaque '
+          + 'WhatsApp sur votre site.\n\nTout se fait depuis la console, ou en le demandant à votre IA : elle connaît chaque '
           + 'étape et reprend là où vous en êtes.',
         bouton: { libelle: 'Ouvrir la console', lien: '{{lien_console}}' },
       },
@@ -1787,7 +1787,7 @@ export const CATALOGUE = [
         sujet: 'Welcome to Messaging Me',
         corps: 'Hello,\n\nYour {{espace}} workspace is ready. Three steps put it in service: connect your WhatsApp number, '
           + 'build an AI agent from your website so it answers your customers, and add the WhatsApp bubble to your '
-          + 'website.\n\nEverything can be done from the console, or by asking Claude: it knows each step and picks up '
+          + 'website.\n\nEverything can be done from the console, or by asking your AI: it knows each step and picks up '
           + 'where you left off.',
         bouton: { libelle: 'Open the console', lien: '{{lien_console}}' },
       },
@@ -1806,7 +1806,7 @@ export const CATALOGUE = [
         sujet: 'Votre numéro WhatsApp n’est pas encore connecté',
         corps: 'Bonjour,\n\nL’espace {{espace}} n’a pas encore de numéro WhatsApp. C’est la première étape : sans numéro, '
           + 'vos clients ne peuvent pas vous écrire.\n\nConnectez votre propre numéro, ou prenez un numéro fourni en '
-          + 'quelques minutes, depuis la page « Connecter WhatsApp » de la console, ou demandez-le à Claude. Le guide '
+          + 'quelques minutes, depuis la page « Connecter WhatsApp » de la console, ou demandez-le à votre IA. Le guide '
           + 'vous mène au bon chemin, en quelques questions.',
         // Le guide plutôt que la console (lot 5 de l'aide à la connexion) : il mène au bon geste dans les deux cas.
         bouton: { libelle: 'Trouver mon chemin', lien: AIDE_GUIDE.fr },
@@ -1815,7 +1815,7 @@ export const CATALOGUE = [
         sujet: 'Your WhatsApp number is not connected yet',
         corps: 'Hello,\n\nThe {{espace}} workspace does not have a WhatsApp number yet. It is the first step: without a '
           + 'number, your customers cannot write to you.\n\nConnect your own number, or take a provided number in a few '
-          + 'minutes, from the “Connect WhatsApp” page of the console, or ask Claude. The guide leads you to the right '
+          + 'minutes, from the “Connect WhatsApp” page of the console, or ask your AI. The guide leads you to the right '
           + 'way, in a few questions.',
         bouton: { libelle: 'Find my way', lien: AIDE_GUIDE.en },
       },
@@ -1833,14 +1833,14 @@ export const CATALOGUE = [
         sujet: 'Votre numéro est connecté : qui répond à vos clients ?',
         corps: 'Bonjour,\n\nLe numéro WhatsApp de l’espace {{espace}} est connecté, mais aucun répondeur automatique n’est '
           + 'en place : chaque message attend que quelqu’un de votre équipe réponde.\n\nConstruisez un agent IA à partir de votre site '
-          + 'en quelques minutes, ou demandez-le à Claude : vos clients auront une réponse à toute heure.',
+          + 'en quelques minutes, ou demandez-le à votre IA : vos clients auront une réponse à toute heure.',
         bouton: { libelle: 'Construire un agent IA', lien: '{{lien_agents}}' },
       },
       en: {
         sujet: 'Your number is connected: who answers your customers?',
         corps: 'Hello,\n\nThe WhatsApp number of the {{espace}} workspace is connected, but no automatic responder is in '
           + 'place: every message waits for someone on your team to answer.\n\nBuild an AI agent from your website in a few '
-          + 'minutes, or ask Claude: your customers will get an answer at any hour.',
+          + 'minutes, or ask your AI: your customers will get an answer at any hour.',
         bouton: { libelle: 'Build an AI agent', lien: '{{lien_agents}}' },
       },
     },
@@ -1857,14 +1857,14 @@ export const CATALOGUE = [
         sujet: 'Votre numéro WhatsApp n’a encore reçu aucun message',
         corps: 'Bonjour,\n\nLe numéro WhatsApp de l’espace {{espace}} est en service depuis une semaine, mais il n’a encore '
           + 'reçu ni envoyé aucun message.\n\nPour que vos clients vous écrivent, posez la bulle WhatsApp sur votre site, '
-          + 'ou partagez votre numéro. Claude peut créer la bulle et vous donner le code à coller.',
+          + 'ou partagez votre numéro. Votre IA peut créer la bulle et vous donner le code à coller.',
         bouton: { libelle: 'Poser la bulle WhatsApp', lien: '{{lien_widgets}}' },
       },
       en: {
         sujet: 'Your WhatsApp number has not received any message yet',
         corps: 'Hello,\n\nThe WhatsApp number of the {{espace}} workspace has been in service for a week, but it has not '
           + 'received or sent any message yet.\n\nFor your customers to write to you, add the WhatsApp bubble to your '
-          + 'website, or share your number. Claude can create the bubble and give you the code to paste.',
+          + 'website, or share your number. Your AI can create the bubble and give you the code to paste.',
         bouton: { libelle: 'Add the WhatsApp bubble', lien: '{{lien_widgets}}' },
       },
     },
@@ -1985,14 +1985,14 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nShopify nous transmet la demande d’un client de la boutique {{boutique}} qui veut connaître les '
           + 'données que vous détenez sur lui. La demande, avec le nom du client, est dans l’administration de votre '
           + 'boutique.\n\nDans l’espace {{espace}}, sa fiche se retrouve par son numéro dans les contacts de la console, ou '
-          + 'depuis Claude Code avec l’outil get_contact. C’est à vous de lui répondre.',
+          + 'depuis votre IA, avec l’outil get_contact. C’est à vous de lui répondre.',
         bouton: null,
       },
       en: {
         sujet: 'A customer of your Shopify store requests their data',
         corps: 'Hello,\n\nShopify forwards the request of a customer of the {{boutique}} store who wants to know the data you '
           + 'hold about them. The request, with the customer’s name, is in your store’s admin.\n\nIn the {{espace}} '
-          + 'workspace, their record can be found by phone number in the console contacts, or from Claude Code with the '
+          + 'workspace, their record can be found by phone number in the console contacts, or from your AI with the '
           + 'get_contact tool. It is up to you to answer them.',
         bouton: null,
       },
@@ -2059,7 +2059,7 @@ export const CATALOGUE = [
         sujet: 'WhatsApp a coupé votre numéro',
         corps: 'Bonjour,\n\nWhatsApp a coupé le numéro {{numero}}, relié à l’espace {{espace}} par l’application WhatsApp '
           + 'Business : plus aucun message ne part ni n’arrive par Messaging Me.\n\nUn numéro coupé par WhatsApp ne peut plus '
-          + 'être relié. Demandez la suite à Claude, dans Claude Code : un autre numéro, ou l’API WhatsApp officielle avec un '
+          + 'être relié. Demandez la suite à votre IA : un autre numéro, ou l’API WhatsApp officielle avec un '
           + 'compte Meta Business.',
         bouton: null,
       },
@@ -2067,7 +2067,7 @@ export const CATALOGUE = [
         sujet: 'WhatsApp has cut your number',
         corps: 'Hello,\n\nWhatsApp has cut the number {{numero}}, linked to the {{espace}} workspace through the WhatsApp '
           + 'Business app: no message goes out or comes in through Messaging Me anymore.\n\nA number cut by WhatsApp cannot be '
-          + 'linked again. Ask Claude, in Claude Code, what comes next: another number, or the official WhatsApp API with a '
+          + 'linked again. Ask your AI what comes next: another number, or the official WhatsApp API with a '
           + 'Meta Business account.',
         bouton: null,
       },
@@ -2084,14 +2084,14 @@ export const CATALOGUE = [
       fr: {
         sujet: 'WhatsApp a refusé un message de votre numéro',
         corps: 'Bonjour,\n\nWhatsApp a refusé un premier message du numéro {{numero}}, relié à l’espace {{espace}} par '
-          + 'l’application WhatsApp Business. Les premiers messages de ce numéro (Shopify, Claude, l’API) sont suspendus '
+          + 'l’application WhatsApp Business. Les premiers messages de ce numéro (Shopify, votre IA, l’API) sont suspendus '
           + 'pendant 72 heures.\n\nLes réponses aux clients qui vous écrivent continuent de partir.',
         bouton: null,
       },
       en: {
         sujet: 'WhatsApp refused a message from your number',
         corps: 'Hello,\n\nWhatsApp refused a first message from the number {{numero}}, linked to the {{espace}} workspace '
-          + 'through the WhatsApp Business app. The first messages of this number (Shopify, Claude, the API) are suspended '
+          + 'through the WhatsApp Business app. The first messages of this number (Shopify, your AI, the API) are suspended '
           + 'for 72 hours.\n\nReplies to customers who write to you keep going out.',
         bouton: null,
       },
@@ -2109,7 +2109,7 @@ export const CATALOGUE = [
         sujet: 'Votre numéro WhatsApp n’est plus relié',
         corps: 'Bonjour,\n\nLe numéro {{numero}} n’est plus relié à l’espace {{espace}} : l’appareil Messaging Me a été retiré '
           + 'depuis le téléphone (WhatsApp Business, Appareils connectés). Plus aucun message ne part ni n’arrive par '
-          + 'Messaging Me.\n\nPour le relier de nouveau, demandez à Claude, dans Claude Code, un nouveau lien de connexion : il '
+          + 'Messaging Me.\n\nPour le relier de nouveau, demandez à votre IA un nouveau lien de connexion : il '
           + 'suffit de scanner le QR code.',
         bouton: null,
       },
@@ -2117,7 +2117,7 @@ export const CATALOGUE = [
         sujet: 'Your WhatsApp number is no longer linked',
         corps: 'Hello,\n\nThe number {{numero}} is no longer linked to the {{espace}} workspace: the Messaging Me device was '
           + 'removed from the phone (WhatsApp Business, Linked devices). No message goes out or comes in through Messaging Me '
-          + 'anymore.\n\nTo link it again, ask Claude, in Claude Code, for a new connection link: scanning the QR code is all '
+          + 'anymore.\n\nTo link it again, ask your AI for a new connection link: scanning the QR code is all '
           + 'it takes.',
         bouton: null,
       },
@@ -2138,7 +2138,7 @@ export const CATALOGUE = [
         sujet: 'Votre numéro WhatsApp est en sommeil',
         corps: 'Bonjour,\n\nLe numéro {{numero}}, relié à l’espace {{espace}} par l’application WhatsApp Business, n’a reçu ni '
           + 'envoyé aucun message depuis {{jours}} jours : sa connexion est mise en sommeil. Tant qu’il dort, les messages '
-          + 'qu’il reçoit n’arrivent pas dans Messaging Me.\n\nPour le réveiller, demandez à Claude, dans Claude Code, un '
+          + 'qu’il reçoit n’arrivent pas dans Messaging Me.\n\nPour le réveiller, demandez à votre IA un '
           + 'nouveau lien de connexion.',
         bouton: null,
       },
@@ -2146,7 +2146,7 @@ export const CATALOGUE = [
         sujet: 'Your WhatsApp number is asleep',
         corps: 'Hello,\n\nThe number {{numero}}, linked to the {{espace}} workspace through the WhatsApp Business app, has '
           + 'neither received nor sent any message for {{jours}} days: its connection has been put to sleep. While it sleeps, '
-          + 'the messages it receives do not reach Messaging Me.\n\nTo wake it up, ask Claude, in Claude Code, for a new '
+          + 'the messages it receives do not reach Messaging Me.\n\nTo wake it up, ask your AI for a new '
           + 'connection link.',
         bouton: null,
       },
@@ -2226,14 +2226,14 @@ export const CATALOGUE = [
         sujet: 'Une correction à reprendre dans l’espace {{espace}}',
         corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
           + 'prévu :\n\n{{defauts}}\n\nLe CSM de la console n’a pas pu préparer la correction seul. Reprenez-la dans la console '
-          + 'avec lui (« Aide », puis « Me faire accompagner », en haut à droite de chaque écran), ou demandez-la à Claude.',
+          + 'avec lui (« Aide », puis « Me faire accompagner », en haut à droite de chaque écran), ou demandez-la à votre IA.',
         bouton: { libelle: 'Ouvrir la console', lien: '{{lien_console}}' },
       },
       en: {
         sujet: 'A fix to pick up in the {{espace}} workspace',
         corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
           + '{{defauts}}\n\nThe console’s AI assistant could not prepare the fix on its own. Pick it up in the console with '
-          + 'the assistant (“Help”, then “Get guided”, at the top right of every screen), or ask Claude.',
+          + 'the assistant (“Help”, then “Get guided”, at the top right of every screen), or ask your AI.',
         bouton: { libelle: 'Open the console', lien: '{{lien_console}}' },
       },
     },
@@ -2242,21 +2242,21 @@ export const CATALOGUE = [
     // La Free n'a pas de console (son accueil lui dit que tout se fait depuis Claude Code) : ni console ni bouton ici.
     cle: 'suivi_sans_correction_claude',
     categorie: 'service',
-    nom: 'Suivi après séance : pas de correction, à demander à Claude (formule Free)',
-    quand: 'Le suivi d’une mise en ligne faite par la page du oui relève un défaut dans un espace en formule Free, qui n’a ni console ni CSM : la correction se demande à Claude. À l’administrateur qui avait cliqué, une fois par constat ; un J+7 qui ne redit que les défauts déjà dits au J+1 n’envoie rien.',
+    nom: 'Suivi après séance : pas de correction, à demander à votre IA (formule Free)',
+    quand: 'Le suivi d’une mise en ligne faite par la page du oui relève un défaut dans un espace en formule Free, qui n’a ni console ni CSM : la correction se demande à son IA. À l’administrateur qui avait cliqué, une fois par constat ; un J+7 qui ne redit que les défauts déjà dits au J+1 n’envoie rien.',
     variables: { defauts: DEFAUTS_DU_SUIVI },
     textes: {
       fr: {
-        sujet: 'Une correction à demander à Claude dans l’espace {{espace}}',
+        sujet: 'Une correction à demander à votre IA dans l’espace {{espace}}',
         corps: 'Bonjour,\n\nAprès une mise en ligne dans l’espace {{espace}}, notre suivi a relevé ce qui ne fonctionne pas comme '
-          + 'prévu :\n\n{{defauts}}\n\nDemandez la correction à Claude : il la préparera avec vous, et vous la mettrez en ligne '
+          + 'prévu :\n\n{{defauts}}\n\nDemandez la correction à votre IA : elle la préparera avec vous, et vous la mettrez en ligne '
           + 'd’un clic.',
         bouton: null,
       },
       en: {
-        sujet: 'A fix to ask Claude for in the {{espace}} workspace',
+        sujet: 'A fix to ask your AI for in the {{espace}} workspace',
         corps: 'Hello,\n\nAfter a go-live in the {{espace}} workspace, our follow-up found what does not work as planned:\n\n'
-          + '{{defauts}}\n\nAsk Claude for the fix: it will prepare it with you, and you will put it live in one click.',
+          + '{{defauts}}\n\nAsk your AI for the fix: it will prepare it with you, and you will put it live in one click.',
         bouton: null,
       },
     },

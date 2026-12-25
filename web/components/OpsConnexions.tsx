@@ -227,7 +227,7 @@ function libelleEtape(action: string, t: (fr: string, en: string) => string): st
 function libellePassage(p: Passage, t: (fr: string, en: string) => string): string {
   switch (p) {
     case 'console': return t('console', 'console');
-    case 'lien': return t('lien de Claude Code', 'Claude Code link');
+    case 'lien': return t('lien de l’IA', 'AI link');
     case 'claude': return t('outil d’IA (MCP)', 'AI tool (MCP)');
     case 'autre': return t('serveur', 'server');
   }

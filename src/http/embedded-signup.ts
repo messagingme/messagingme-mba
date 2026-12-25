@@ -218,7 +218,7 @@ async function suiteSansRetour(
   let issue: IssueTelegram = 'non_recue';
   try {
     issue = await deps.alerter(
-      `${CAUSE_SANS_RETOUR[cause]} : espace ${tenant}, ${viaLien ? 'par le lien de Claude Code (/brancher)' : 'dans la console'}. `
+      `${CAUSE_SANS_RETOUR[cause]} : espace ${tenant}, ${viaLien ? 'par le lien de l’IA (/brancher)' : 'dans la console'}. `
       + SUITE_SANS_RETOUR[cause]
       + 'Si l’espace n’a toujours pas de numéro dans l’heure, le relancer. Plus d’alerte pour cet espace pendant 30 minutes.',
     );

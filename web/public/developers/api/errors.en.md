@@ -213,7 +213,7 @@ What to do: If the message, in French, starts with “Ce numéro n’a pas de pl
 
 The workspace’s monthly WhatsApp message budget (a number paid by card at Meta) does not cover this message, counted at Meta’s highest rate: nothing Meta charges for goes out, messages it does not charge for still do. Returned like whatsapp_credit_exhausted; nothing is created.
 
-What to do: An admin raises the monthly WhatsApp message budget by asking Claude; otherwise charged sends resume on the 1st of the month.
+What to do: An admin raises the monthly WhatsApp message budget by asking your AI; otherwise charged sends resume on the 1st of the month.
 
 <a id="budget_raise_forbidden"></a>
 
@@ -221,7 +221,7 @@ What to do: An admin raises the monthly WhatsApp message budget by asking Claude
 
 An API key can only set or lower the monthly WhatsApp message budget: raising or removing it is reserved to an administrator. Returned by PATCH /v1/message-budget.
 
-What to do: An admin raises or removes the budget by asking Claude.
+What to do: An admin raises or removes the budget by asking your AI.
 
 <a id="budget_not_supported"></a>
 

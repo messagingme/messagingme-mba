@@ -116,10 +116,10 @@ export interface DepsMisesEnLigne {
 }
 
 const INCONNUE = 'mise en ligne introuvable dans cet espace';
-const EXPIREE = 'ce bouton a expiré (24 heures après sa préparation) : demandez à Claude de préparer à nouveau la mise en ligne.';
-const MODIFIEE = 'ce qui vous a été montré a changé depuis : demandez à Claude de vous remontrer la mise en ligne.';
+const EXPIREE = 'ce bouton a expiré (24 heures après sa préparation) : demandez à votre IA de préparer à nouveau la mise en ligne.';
+const MODIFIEE = 'ce qui vous a été montré a changé depuis : demandez à votre IA de vous remontrer la mise en ligne.';
 const REMPLACEE = 'une demande plus récente règle la même automation, ou qui répond au client : ce bouton est remplacé. Utilisez le '
-  + 'dernier bouton que Claude vous a donné.';
+  + 'dernier bouton que votre IA vous a donné.';
 /** Le refus d'un bouton qui ne sert plus : remplacé par une demande plus récente, ou échu. */
 const refusEchu = (l: { remplacee: boolean }) => (l.remplacee
   ? refus(409, REMPLACEE, { code: 'remplacee' })
@@ -631,7 +631,7 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
       return refus(409, `${r.erreur}. Rien n’est parti, et ce bouton reste valable : recliquez à ce moment-là.`, { code: MODELE_EN_VALIDATION });
     }
     if (!r.ok) {
-      return refus(409, `ce qui vous a été montré n’est plus possible : ${r.erreur}. Demandez à Claude de préparer à nouveau la mise en ligne.`, { code: 'impossible' });
+      return refus(409, `ce qui vous a été montré n’est plus possible : ${r.erreur}. Demandez à votre IA de préparer à nouveau la mise en ligne.`, { code: 'impossible' });
     }
     const issue = await deps.store.accepter(tenant, id, admin.userId, empreinteDe(r.valeur));
     if (issue === 'inconnue') return refus(404, INCONNUE);

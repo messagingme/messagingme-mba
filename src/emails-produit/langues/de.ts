@@ -8,7 +8,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Das KI-Guthaben des Arbeitsbereichs {{espace}} ist aufgebraucht. Ihre KI-Agenten, einschließlich der automatischen Antwort, antworten nicht mehr: Die Nachrichten, die sie übernommen hätten, landen für Ihr Team in der Inbox unter „Zu bearbeiten“.',
-        'Laden Sie das Guthaben auf, damit sie wieder antworten, in der Konsole oder indem Sie Claude darum bitten.',
+        'Laden Sie das Guthaben auf, damit sie wieder antworten, in der Konsole oder indem Sie Ihre KI darum bitten.',
         'Diese Benachrichtigung wird höchstens einmal pro Tag versendet.',
       ].join('\n\n'),
       bouton: 'KI-Guthaben aufladen',
@@ -18,7 +18,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Das Abonnement der WhatsApp-Nummer, die wir dem Arbeitsbereich {{espace}} bereitgestellt haben, ist beendet: Der Versand über diese Nummer ist gestoppt (Antworten aus der Inbox, Kampagnen, Szenarien, KI-Agenten und API).',
-        'Die Nummer bleibt bis zum {{date_liberation}} für Ihren Arbeitsbereich reserviert. Um sie zu behalten, schließen Sie das Abonnement vor diesem Datum auf der Seite „WhatsApp verbinden“ der Konsole erneut ab, oder bitten Sie Claude darum: Sie erhalten dieselbe Nummer zurück und müssen nichts neu einrichten.',
+        'Die Nummer bleibt bis zum {{date_liberation}} für Ihren Arbeitsbereich reserviert. Um sie zu behalten, schließen Sie das Abonnement vor diesem Datum auf der Seite „WhatsApp verbinden“ der Konsole erneut ab, oder bitten Sie Ihre KI darum: Sie erhalten dieselbe Nummer zurück und müssen nichts neu einrichten.',
         'Nach diesem Datum wird sie freigegeben und kann Ihnen nicht mehr zurückgegeben werden.',
       ].join('\n\n'),
       bouton: '„WhatsApp verbinden“ öffnen',
@@ -28,7 +28,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Verlängerung des Abonnements der WhatsApp-Nummer, die wir dem Arbeitsbereich {{espace}} bereitgestellt haben, ist seit 7 Tagen nicht bezahlt: Der Versand über diese Nummer ist gestoppt (Antworten aus der Inbox, Kampagnen, Szenarien, KI-Agenten und API).',
-        'Bezahlen Sie die Rechnung auf der Seite „WhatsApp verbinden“ der Konsole („Mein Abonnement verwalten“), oder bitten Sie Claude darum: Der Versand läuft weiter, sobald sie bezahlt ist.',
+        'Bezahlen Sie die Rechnung auf der Seite „WhatsApp verbinden“ der Konsole („Mein Abonnement verwalten“), oder bitten Sie Ihre KI darum: Der Versand läuft weiter, sobald sie bezahlt ist.',
       ].join('\n\n'),
       bouton: '„WhatsApp verbinden“ öffnen',
     },
@@ -37,7 +37,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Das Abonnement der WhatsApp-Nummer, die wir dem Arbeitsbereich {{espace}} bereitgestellt haben, ist beendet, und die Nummer wird am {{date_liberation}} freigegeben: Sie verlässt dann Ihren Arbeitsbereich und kann Ihnen nicht mehr zurückgegeben werden.',
-        'Um sie zu behalten, schließen Sie das Abonnement vor diesem Datum auf der Seite „WhatsApp verbinden“ der Konsole erneut ab, oder bitten Sie Claude darum.',
+        'Um sie zu behalten, schließen Sie das Abonnement vor diesem Datum auf der Seite „WhatsApp verbinden“ der Konsole erneut ab, oder bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: '„WhatsApp verbinden“ öffnen',
     },
@@ -92,7 +92,7 @@ export const DE: TraductionsEmails = {
         'Guten Tag,',
         'Meta hat die Verbindung zwischen Ihrer WhatsApp Business-App und Messaging Me für die Nummer {{numero}} des Arbeitsbereichs {{espace}} getrennt. {{cause}}',
         'Seitdem geht über Messaging Me keine Nachricht mehr hinaus (Antworten aus der Inbox, Kampagnen, Szenarien, KI-Agenten und API), und die laufenden WhatsApp-Kampagnen sind pausiert.',
-        'Um die Verbindung wiederherzustellen, öffnen Sie die WhatsApp Business-App auf Ihrem Telefon und wählen Sie dann auf der Seite „WhatsApp verbinden“ der Konsole erneut, sie zu behalten, wie beim ersten Mal, oder bitten Sie Claude darum. Die Kampagnen laufen weiter, sobald die Verbindung wieder steht. Falls Meta dabei ein neues WhatsApp-Konto anlegt, prüfen Sie Ihre Vorlagen und starten Sie Ihre Kampagnen dann selbst neu.',
+        'Um die Verbindung wiederherzustellen, öffnen Sie die WhatsApp Business-App auf Ihrem Telefon und wählen Sie dann auf der Seite „WhatsApp verbinden“ der Konsole erneut, sie zu behalten, wie beim ersten Mal, oder bitten Sie Ihre KI darum. Die Kampagnen laufen weiter, sobald die Verbindung wieder steht. Falls Meta dabei ein neues WhatsApp-Konto anlegt, prüfen Sie Ihre Vorlagen und starten Sie Ihre Kampagnen dann selbst neu.',
       ].join('\n\n'),
       bouton: '„WhatsApp verbinden“ öffnen',
     },
@@ -101,7 +101,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die kostenlose Testphase des {{formule}}-Tarifs im Arbeitsbereich {{espace}} endet am {{date_fin_essai}}.',
-        'Um den {{formule}}-Tarif zu behalten, bezahlen Sie ihn auf der Seite „Tarif“ der Konsole, oder bitten Sie Claude darum. Andernfalls wechselt Ihr Arbeitsbereich an diesem Tag zurück in den Free-Tarif: Nichts wird gelöscht, und sobald Sie den Tarif bezahlen, ist alles wieder verfügbar.',
+        'Um den {{formule}}-Tarif zu behalten, bezahlen Sie ihn auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum. Andernfalls wechselt Ihr Arbeitsbereich an diesem Tag zurück in den Free-Tarif: Nichts wird gelöscht, und sobald Sie den Tarif bezahlen, ist alles wieder verfügbar.',
       ].join('\n\n'),
       bouton: '{{formule}}-Tarif bezahlen',
     },
@@ -110,7 +110,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die kostenlose Testphase des {{formule}}-Tarifs im Arbeitsbereich {{espace}} ist beendet: Ihr Arbeitsbereich ist wieder im Free-Tarif. Nichts wurde gelöscht.',
-        'Um den {{formule}}-Tarif zurückzubekommen, bezahlen Sie ihn auf der Seite „Tarif“ der Konsole, oder bitten Sie Claude darum: Alles ist sofort wieder verfügbar.',
+        'Um den {{formule}}-Tarif zurückzubekommen, bezahlen Sie ihn auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum: Alles ist sofort wieder verfügbar.',
       ].join('\n\n'),
       bouton: '{{formule}}-Tarif bezahlen',
     },
@@ -120,7 +120,7 @@ export const DE: TraductionsEmails = {
         'Guten Tag,',
         'Der Pro-Tarif des Arbeitsbereichs {{espace}} endet am {{date_fin_pro}}. Die WhatsApp-Nummer, die wir Ihnen bereitgestellt haben, war darin inbegriffen.',
         'Sie behalten sie über dieses Datum hinaus: Sie kostet dann 3,50 € zzgl. MwSt. pro Monat, abgebucht von derselben Karte wie Ihr Pro-Tarif, und Sie müssen nichts neu einrichten.',
-        'Wenn Sie die Nummer lieber zurückgeben möchten, wählen Sie das auf der Seite „Tarif“ der Konsole, oder bitten Sie Claude darum: Der Versand über diese Nummer wird mit dem Ende des Pro-Tarifs gestoppt, und 7 Tage später wird sie freigegeben.',
+        'Wenn Sie die Nummer lieber zurückgeben möchten, wählen Sie das auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum: Der Versand über diese Nummer wird mit dem Ende des Pro-Tarifs gestoppt, und 7 Tage später wird sie freigegeben.',
       ].join('\n\n'),
       bouton: 'Seite „Tarif“ öffnen',
     },
@@ -129,7 +129,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Das KI-Guthaben des Arbeitsbereichs {{espace}} ist unter 0,50 € gefallen: noch {{solde}}. Wenn es bei null ist, antworten Ihre KI-Agenten, einschließlich der automatischen Antwort, nicht mehr, und die Nachrichten landen in der Inbox unter „Zu bearbeiten“.',
-        'Laden Sie es jetzt auf, in der Konsole oder indem Sie Claude darum bitten, damit sie ohne Unterbrechung weiter antworten.',
+        'Laden Sie es jetzt auf, in der Konsole oder indem Sie Ihre KI darum bitten, damit sie ohne Unterbrechung weiter antworten.',
       ].join('\n\n'),
       bouton: 'KI-Guthaben aufladen',
     },
@@ -138,7 +138,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Das Guthaben der Kreditlinie des Arbeitsbereichs {{espace}} ist unter 10 € gefallen: noch {{solde}}. Wenn es bei null ist, geht keine WhatsApp-Nachricht mehr von Ihrer Nummer hinaus, auch keine Antwort an Ihre Kunden, und Ihre Kampagnen werden pausiert.',
-        'Laden Sie sie jetzt auf, in der Konsole oder indem Sie Claude darum bitten, damit Ihre Nachrichten weiter hinausgehen.',
+        'Laden Sie sie jetzt auf, in der Konsole oder indem Sie Ihre KI darum bitten, damit Ihre Nachrichten weiter hinausgehen.',
       ].join('\n\n'),
       bouton: 'Kreditlinie aufladen',
     },
@@ -147,7 +147,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Kreditlinie des Arbeitsbereichs {{espace}} ist aufgebraucht. Es geht keine WhatsApp-Nachricht mehr von Ihrer Nummer hinaus, auch keine Antwort an Ihre Kunden: Ihre Kampagnen sind pausiert, und die Unterhaltungen, die die automatische Antwort übernommen hätte, landen in der Inbox unter „Zu bearbeiten“.',
-        'Laden Sie die Kreditlinie auf, in der Konsole oder indem Sie Claude darum bitten: Ihre Kampagnen laufen dann von selbst weiter.',
+        'Laden Sie die Kreditlinie auf, in der Konsole oder indem Sie Ihre KI darum bitten: Ihre Kampagnen laufen dann von selbst weiter.',
         'Diese Benachrichtigung wird höchstens einmal pro Tag versendet.',
       ].join('\n\n'),
       bouton: 'Kreditlinie aufladen',
@@ -157,7 +157,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die WhatsApp-Nachrichten des Arbeitsbereichs {{espace}} haben 80 % seines Monatsbudgets von {{budget}} zzgl. MwSt. erreicht, berechnet zum höchsten Preis von Meta. Sobald das Budget erreicht ist, sendet Messaging Me bis zum 1. des nächsten Monats keine Nachricht mehr, die Meta berechnet. Nachrichten, die Meta nicht berechnet, etwa eine Antwort an einen Kunden, der gerade geschrieben hat, gehen weiterhin hinaus.',
-        'Um das Budget zu erhöhen, bitten Sie Claude darum.',
+        'Um das Budget zu erhöhen, bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -166,7 +166,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat sein Monatsbudget für WhatsApp-Nachrichten von {{budget}} zzgl. MwSt. erreicht. Messaging Me sendet bis zum 1. des nächsten Monats keine Nachricht mehr, die Meta berechnet: Ihre Kampagnen halten hier an, und ihre übrigen Empfänger erhalten nichts. Nachrichten, die Meta nicht berechnet, etwa eine Antwort an einen Kunden, der gerade geschrieben hat, gehen weiterhin hinaus.',
-        'Um das Budget zu erhöhen, bitten Sie Claude darum. Diese Benachrichtigung wird höchstens einmal pro Monat und Budgetbetrag versendet.',
+        'Um das Budget zu erhöhen, bitten Sie Ihre KI darum. Diese Benachrichtigung wird höchstens einmal pro Monat und Budgetbetrag versendet.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -175,7 +175,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Zahlung für die Verlängerung der WhatsApp-Nummer, die wir dem Arbeitsbereich {{espace}} bereitgestellt haben, ist fehlgeschlagen. Unser Zahlungsdienstleister versucht es in den nächsten Tagen erneut.',
-        'Ohne Zahlung wird der Versand über diese Nummer am {{date_coupure}} gestoppt (Antworten aus der Inbox, Kampagnen, Szenarien, KI-Agenten und API). Aktualisieren Sie Ihre Karte auf der Seite „WhatsApp verbinden“ der Konsole („Mein Abonnement verwalten“), oder bitten Sie Claude darum.',
+        'Ohne Zahlung wird der Versand über diese Nummer am {{date_coupure}} gestoppt (Antworten aus der Inbox, Kampagnen, Szenarien, KI-Agenten und API). Aktualisieren Sie Ihre Karte auf der Seite „WhatsApp verbinden“ der Konsole („Mein Abonnement verwalten“), oder bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
@@ -184,7 +184,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Zahlung für die Verlängerung des Pro-Tarifs des Arbeitsbereichs {{espace}} ist fehlgeschlagen. Unser Zahlungsdienstleister versucht es in den nächsten Tagen erneut.',
-        'Ohne Zahlung wechselt der Arbeitsbereich zurück in den Free-Tarif mit dessen Limits. Aktualisieren Sie Ihre Karte auf der Seite „Tarif“ der Konsole, oder bitten Sie Claude darum.',
+        'Ohne Zahlung wechselt der Arbeitsbereich zurück in den Free-Tarif mit dessen Limits. Aktualisieren Sie Ihre Karte auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
@@ -230,7 +230,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Zahlung für die Verlängerung des Solo-Tarifs des Arbeitsbereichs {{espace}} ist fehlgeschlagen. Unser Zahlungsdienstleister versucht es in den nächsten Tagen erneut.',
-        'Ohne Zahlung wechselt der Arbeitsbereich zurück in den Free-Tarif mit dessen Limits. Aktualisieren Sie Ihre Karte auf der Seite „Tarif“ der Konsole, oder bitten Sie Claude darum.',
+        'Ohne Zahlung wechselt der Arbeitsbereich zurück in den Free-Tarif mit dessen Limits. Aktualisieren Sie Ihre Karte auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
@@ -239,7 +239,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Zahlung für die Verlängerung des Pro-Tarifs des Arbeitsbereichs {{espace}} ist fehlgeschlagen. Unser Zahlungsdienstleister versucht es in den nächsten Tagen erneut.',
-        'Ohne Zahlung wechselt der Arbeitsbereich zurück in den Free-Tarif mit dessen Limits, und damit endet auch seine Option Kreditlinie: Die WhatsApp-Nachrichten der Nummern dieser Option werden gestoppt, auch die Antworten an Ihre Kunden. Das Guthaben der Kreditlinie bleibt erhalten. Aktualisieren Sie Ihre Karte auf der Seite „Tarif“ der Konsole, oder bitten Sie Claude darum.',
+        'Ohne Zahlung wechselt der Arbeitsbereich zurück in den Free-Tarif mit dessen Limits, und damit endet auch seine Option Kreditlinie: Die WhatsApp-Nachrichten der Nummern dieser Option werden gestoppt, auch die Antworten an Ihre Kunden. Das Guthaben der Kreditlinie bleibt erhalten. Aktualisieren Sie Ihre Karte auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
@@ -357,7 +357,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat die {{limite}} Kontakte erreicht, die der Free-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben: Das Erstellen oder Importieren eines Kontakts wird abgelehnt, und ein neuer Kunde, der Ihnen schreibt, wird nicht mehr in Messaging Me aufgenommen (seine Nachricht wird dort nicht gespeichert, und Ihre KI-Agenten antworten ihm nicht).',
-        'Wechseln Sie zu Pro, um sofort bis zu {{limite_pro}} Kontakte zu verwalten, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Claude darum bitten.',
+        'Wechseln Sie zu Pro, um sofort bis zu {{limite_pro}} Kontakte zu verwalten, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Ihre KI darum bitten.',
       ].join('\n\n'),
       bouton: 'Zu Pro wechseln',
     },
@@ -366,7 +366,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat die {{limite}} Kontakte erreicht, die der Solo-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben: Das Erstellen oder Importieren eines Kontakts wird abgelehnt, und ein neuer Kunde, der Ihnen schreibt, wird nicht mehr in Messaging Me aufgenommen (seine Nachricht wird dort nicht gespeichert, und Ihre KI-Agenten antworten ihm nicht).',
-        'Wechseln Sie zu Pro, um sofort bis zu {{limite_pro}} Kontakte zu verwalten, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Claude darum bitten.',
+        'Wechseln Sie zu Pro, um sofort bis zu {{limite_pro}} Kontakte zu verwalten, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Ihre KI darum bitten.',
       ].join('\n\n'),
       bouton: 'Zu Pro wechseln',
     },
@@ -374,7 +374,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Ihr Free-Arbeitsbereich hat zu viele Kontakte',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat {{contacts}} Kontakte, bei {{limite}} im Free-Tarif (darunter auch die, die Ihnen von sich aus geschrieben haben). Löschen Sie mindestens {{a_supprimer}} davon, um wieder auf das Limit zu kommen, und noch einige mehr, um Platz zu schaffen, indem Sie Claude darum bitten: Solange der Arbeitsbereich über seinem Limit liegt, sind diese Löschungen nicht pro Tag begrenzt.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} Kontakte, bei {{limite}} im Free-Tarif (darunter auch die, die Ihnen von sich aus geschrieben haben). Löschen Sie mindestens {{a_supprimer}} davon, um wieder auf das Limit zu kommen, und noch einige mehr, um Platz zu schaffen, indem Sie Ihre KI darum bitten: Solange der Arbeitsbereich über seinem Limit liegt, sind diese Löschungen nicht pro Tag begrenzt.',
         'Solange der Arbeitsbereich voll ist, kann kein Kontakt erstellt oder importiert werden, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen (seine Nachricht wird dort nicht gespeichert, und Ihre KI-Agenten antworten ihm nicht). Ihre bestehenden Kontakte schreiben Ihnen und erhalten Ihre Nachrichten wie bisher.',
         'Wechseln Sie zu Pro, um sofort bis zu {{limite_pro}} Kontakte zu verwalten.',
       ].join('\n\n'),
@@ -384,7 +384,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Ihr Solo-Arbeitsbereich hat zu viele Kontakte',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat {{contacts}} Kontakte, bei {{limite}} im Solo-Tarif (darunter auch die, die Ihnen von sich aus geschrieben haben). Löschen Sie mindestens {{a_supprimer}} davon, um wieder auf das Limit zu kommen, und noch einige mehr, um Platz zu schaffen, indem Sie Claude darum bitten: Solange der Arbeitsbereich über seinem Limit liegt, sind diese Löschungen nicht pro Tag begrenzt.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} Kontakte, bei {{limite}} im Solo-Tarif (darunter auch die, die Ihnen von sich aus geschrieben haben). Löschen Sie mindestens {{a_supprimer}} davon, um wieder auf das Limit zu kommen, und noch einige mehr, um Platz zu schaffen, indem Sie Ihre KI darum bitten: Solange der Arbeitsbereich über seinem Limit liegt, sind diese Löschungen nicht pro Tag begrenzt.',
         'Solange der Arbeitsbereich voll ist, kann kein Kontakt erstellt oder importiert werden, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen (seine Nachricht wird dort nicht gespeichert, und Ihre KI-Agenten antworten ihm nicht). Ihre bestehenden Kontakte schreiben Ihnen und erhalten Ihre Nachrichten wie bisher.',
         'Wechseln Sie zu Pro, um sofort bis zu {{limite_pro}} Kontakte zu verwalten.',
       ].join('\n\n'),
@@ -449,7 +449,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Ein neuer Kunde hat Ihnen auf WhatsApp geschrieben, aber der Arbeitsbereich {{espace}} hat bereits die {{limite}} Kontakte, die sein Tarif erlaubt: Seine Nachricht ist nicht in Messaging Me angekommen. Es gibt für ihn weder Kontaktdaten noch eine Unterhaltung, und Ihre KI-Agenten haben ihm nicht geantwortet.',
-        'Wechseln Sie zum nächsthöheren Tarif, um alle Ihre Kunden zu empfangen, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Claude darum bitten.',
+        'Wechseln Sie zum nächsthöheren Tarif, um alle Ihre Kunden zu empfangen, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Ihre KI darum bitten.',
         'Diese Benachrichtigung wird höchstens einmal pro Tag versendet.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
@@ -459,7 +459,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Ein neuer Kunde hat Ihnen auf WhatsApp geschrieben, aber der Arbeitsbereich {{espace}} hat bereits die {{limite}} Kontakte, die Ihr Business-Tarif erlaubt: Seine Nachricht ist nicht in Messaging Me angekommen. Es gibt für ihn weder Kontaktdaten noch eine Unterhaltung, und Ihre KI-Agenten haben ihm nicht geantwortet.',
-        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Claude darum bitten.',
+        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Ihre KI darum bitten.',
         'Diese Benachrichtigung wird höchstens einmal pro Tag versendet.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
@@ -515,7 +515,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Unterhaltung mit {{contact}} wurde soeben an das Team des Arbeitsbereichs {{espace}} übergeben: Der Kontakt wartet auf eine Antwort.',
-        'Antworten Sie über Claude, indem Sie nach den Unterhaltungen fragen, die auf eine Antwort warten, oder über Ihre eigene Anwendung. Auf beiden Wegen können Sie bis zum {{fin_fenetre}} frei antworten; danach ist eine genehmigte Vorlage nötig (für eine Nummer, die über die WhatsApp Business-App verknüpft ist, gilt diese Einschränkung nicht).',
+        'Antworten Sie über Ihre KI, indem Sie nach den Unterhaltungen fragen, die auf eine Antwort warten, oder über Ihre eigene Anwendung. Auf beiden Wegen können Sie bis zum {{fin_fenetre}} frei antworten; danach ist eine genehmigte Vorlage nötig (für eine Nummer, die über die WhatsApp Business-App verknüpft ist, gilt diese Einschränkung nicht).',
         'Die Inbox der Konsole, um im Team zu antworten, ist Teil des Pro-Tarifs.',
       ].join('\n\n'),
       bouton: 'Pro-Tarif ansehen',
@@ -525,7 +525,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Ein Besucher Ihrer Website ({{contact}}) wartet auf eine Antwort: Seine Unterhaltung wurde soeben an das Team des Arbeitsbereichs {{espace}} übergeben.',
-        'Sie können ihm jederzeit antworten, über Claude oder über Ihre eigene Anwendung: Im Live Chat gilt die 24-Stunden-Grenze nicht. Er liest Ihre Antwort dort, wenn er noch auf Ihrer Website ist, sonst bei seinem nächsten Besuch.',
+        'Sie können ihm jederzeit antworten, über Ihre KI oder über Ihre eigene Anwendung: Im Live Chat gilt die 24-Stunden-Grenze nicht. Er liest Ihre Antwort dort, wenn er noch auf Ihrer Website ist, sonst bei seinem nächsten Besuch.',
       ].join('\n\n'),
       bouton: 'Unterhaltung öffnen',
     },
@@ -534,7 +534,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Ihr Arbeitsbereich {{espace}} ist bereit. Mit drei Schritten nehmen Sie ihn in Betrieb: Verbinden Sie Ihre WhatsApp-Nummer, erstellen Sie aus Ihrer Website einen KI-Agenten, der Ihren Kunden antwortet, und setzen Sie die WhatsApp-Blase auf Ihre Website.',
-        'Alles lässt sich in der Konsole erledigen oder indem Sie Claude darum bitten: Claude kennt jeden Schritt und macht dort weiter, wo Sie aufgehört haben.',
+        'Alles lässt sich in der Konsole erledigen oder indem Sie Ihre KI darum bitten: Ihre KI kennt jeden Schritt und macht dort weiter, wo Sie aufgehört haben.',
       ].join('\n\n'),
       bouton: 'Konsole öffnen',
     },
@@ -543,7 +543,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat noch keine WhatsApp-Nummer. Das ist der erste Schritt: Ohne Nummer können Ihre Kunden Ihnen nicht schreiben.',
-        'Verbinden Sie auf der Seite „WhatsApp verbinden“ der Konsole Ihre eigene Nummer, oder nehmen Sie dort in wenigen Minuten eine bereitgestellte Nummer, oder bitten Sie Claude darum. Die Anleitung führt Sie mit wenigen Fragen zum richtigen Weg.',
+        'Verbinden Sie auf der Seite „WhatsApp verbinden“ der Konsole Ihre eigene Nummer, oder nehmen Sie dort in wenigen Minuten eine bereitgestellte Nummer, oder bitten Sie Ihre KI darum. Die Anleitung führt Sie mit wenigen Fragen zum richtigen Weg.',
       ].join('\n\n'),
       bouton: 'Meinen Weg finden',
     },
@@ -552,7 +552,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die WhatsApp-Nummer des Arbeitsbereichs {{espace}} ist verbunden, aber es ist keine automatische Antwort eingerichtet: Jede Nachricht wartet darauf, dass jemand aus Ihrem Team antwortet.',
-        'Erstellen Sie in wenigen Minuten einen KI-Agenten aus Ihrer Website, oder bitten Sie Claude darum: Ihre Kunden erhalten dann zu jeder Uhrzeit eine Antwort.',
+        'Erstellen Sie in wenigen Minuten einen KI-Agenten aus Ihrer Website, oder bitten Sie Ihre KI darum: Ihre Kunden erhalten dann zu jeder Uhrzeit eine Antwort.',
       ].join('\n\n'),
       bouton: 'KI-Agent erstellen',
     },
@@ -561,7 +561,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die WhatsApp-Nummer des Arbeitsbereichs {{espace}} ist seit einer Woche in Betrieb, hat aber noch keine Nachricht erhalten oder gesendet.',
-        'Damit Ihre Kunden Ihnen schreiben, setzen Sie die WhatsApp-Blase auf Ihre Website, oder geben Sie Ihre Nummer weiter. Claude kann die Blase erstellen und Ihnen den Code zum Einfügen geben.',
+        'Damit Ihre Kunden Ihnen schreiben, setzen Sie die WhatsApp-Blase auf Ihre Website, oder geben Sie Ihre Nummer weiter. Ihre KI kann die Blase erstellen und Ihnen den Code zum Einfügen geben.',
       ].join('\n\n'),
       bouton: 'WhatsApp-Blase hinzufügen',
     },
@@ -606,7 +606,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Shopify leitet uns die Anfrage eines Kunden des Shops {{boutique}} weiter, der wissen möchte, welche Daten Sie über ihn gespeichert haben. Die Anfrage finden Sie mit dem Namen des Kunden im Adminbereich Ihres Shops.',
-        'Im Arbeitsbereich {{espace}} finden Sie seine Kontaktdaten anhand seiner Telefonnummer in den Kontakten der Konsole oder in Claude Code mit dem Tool get_contact. Es liegt an Ihnen, ihm zu antworten.',
+        'Im Arbeitsbereich {{espace}} finden Sie seine Kontaktdaten anhand seiner Telefonnummer in den Kontakten der Konsole oder in Ihrer KI mit dem Tool get_contact. Es liegt an Ihnen, ihm zu antworten.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -632,7 +632,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'WhatsApp hat die Nummer {{numero}} gesperrt, die über die WhatsApp Business-App mit dem Arbeitsbereich {{espace}} verknüpft ist: Über Messaging Me geht keine Nachricht mehr hinaus und kommt keine mehr an.',
-        'Eine von WhatsApp gesperrte Nummer kann nicht mehr verknüpft werden. Fragen Sie Claude in Claude Code, wie es weitergeht: mit einer anderen Nummer oder mit der offiziellen WhatsApp API und einem Meta-Business-Konto.',
+        'Eine von WhatsApp gesperrte Nummer kann nicht mehr verknüpft werden. Fragen Sie Ihre KI, wie es weitergeht: mit einer anderen Nummer oder mit der offiziellen WhatsApp API und einem Meta-Business-Konto.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -640,7 +640,7 @@ export const DE: TraductionsEmails = {
       sujet: 'WhatsApp hat eine Nachricht Ihrer Nummer abgelehnt',
       corps: [
         'Guten Tag,',
-        'WhatsApp hat eine Erstnachricht der Nummer {{numero}} abgelehnt, die über die WhatsApp Business-App mit dem Arbeitsbereich {{espace}} verknüpft ist. Die Erstnachrichten dieser Nummer (Shopify, Claude, die API) sind für 72 Stunden ausgesetzt.',
+        'WhatsApp hat eine Erstnachricht der Nummer {{numero}} abgelehnt, die über die WhatsApp Business-App mit dem Arbeitsbereich {{espace}} verknüpft ist. Die Erstnachrichten dieser Nummer (Shopify, Ihre KI, die API) sind für 72 Stunden ausgesetzt.',
         'Antworten an Kunden, die Ihnen schreiben, gehen weiterhin hinaus.',
       ].join('\n\n'),
       bouton: null,
@@ -650,7 +650,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Nummer {{numero}} ist nicht mehr mit dem Arbeitsbereich {{espace}} verknüpft: Das Gerät „Messaging Me“ wurde auf dem Telefon entfernt (WhatsApp Business, Verknüpfte Geräte). Über Messaging Me geht keine Nachricht mehr hinaus und kommt keine mehr an.',
-        'Um sie wieder zu verknüpfen, bitten Sie Claude in Claude Code um einen neuen Verbindungslink: Sie müssen nur den QR-Code scannen.',
+        'Um sie wieder zu verknüpfen, bitten Sie Ihre KI um einen neuen Verbindungslink: Sie müssen nur den QR-Code scannen.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -659,7 +659,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Die Nummer {{numero}}, die über die WhatsApp Business-App mit dem Arbeitsbereich {{espace}} verknüpft ist, hat seit {{jours}} Tagen keine Nachricht erhalten oder gesendet: Die Verbindung wurde in den Ruhezustand versetzt. Solange sie ruht, kommen die Nachrichten, die sie erhält, nicht bei Messaging Me an.',
-        'Um sie zu reaktivieren, bitten Sie Claude in Claude Code um einen neuen Verbindungslink.',
+        'Um sie zu reaktivieren, bitten Sie Ihre KI um einen neuen Verbindungslink.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -690,17 +690,17 @@ export const DE: TraductionsEmails = {
         'Guten Tag,',
         'Nach einer Live-Schaltung im Arbeitsbereich {{espace}} hat unsere Nachkontrolle festgestellt, was nicht wie vorgesehen funktioniert:',
         '{{defauts}}',
-        'Der KI-Assistent der Konsole konnte die Korrektur nicht allein vorbereiten. Nehmen Sie sie in der Konsole gemeinsam mit ihm wieder auf („Hilfe“, dann „Begleitung starten“, oben rechts auf jedem Bildschirm), oder bitten Sie Claude darum.',
+        'Der KI-Assistent der Konsole konnte die Korrektur nicht allein vorbereiten. Nehmen Sie sie in der Konsole gemeinsam mit ihm wieder auf („Hilfe“, dann „Begleitung starten“, oben rechts auf jedem Bildschirm), oder bitten Sie Ihre KI darum.',
       ].join('\n\n'),
       bouton: 'Konsole öffnen',
     },
     suivi_sans_correction_claude: {
-      sujet: 'Im Arbeitsbereich {{espace}}: Bitten Sie Claude um eine Korrektur',
+      sujet: 'Im Arbeitsbereich {{espace}}: Bitten Sie Ihre KI um eine Korrektur',
       corps: [
         'Guten Tag,',
         'Nach einer Live-Schaltung im Arbeitsbereich {{espace}} hat unsere Nachkontrolle festgestellt, was nicht wie vorgesehen funktioniert:',
         '{{defauts}}',
-        'Bitten Sie Claude um die Korrektur: Claude bereitet sie mit Ihnen vor, und Sie schalten sie mit einem Klick live.',
+        'Bitten Sie Ihre KI um die Korrektur: Ihre KI bereitet sie mit Ihnen vor, und Sie schalten sie mit einem Klick live.',
       ].join('\n\n'),
       bouton: null,
     },

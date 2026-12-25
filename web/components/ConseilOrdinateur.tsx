@@ -77,6 +77,11 @@ export const CONSEIL_ORDINATEUR = {
     fr: 'Votre téléphone servira à scanner le code QR que Meta affichera. Ouverte sur ce téléphone, la fenêtre de Meta perd souvent le lien avec cette page quand vous passez dans WhatsApp Business, et la connexion ne va pas au bout. Demandez à votre IA, depuis votre ordinateur, un nouveau lien de connexion et ouvrez-le là, ou essayez quand même ici.',
     en: 'Your phone will be used to scan the QR code Meta shows. Opened on this phone, Meta’s window often loses its link with this page when you switch to WhatsApp Business, and the connection does not finish. From your computer, ask your AI for a new connection link and open it there, or try here anyway.',
   },
+  /** La même, pour qui vient de la console d'une agence (`/brancher?retour=console`) : il n'a pas d'IA à qui redemander un lien. */
+  texteConsole: {
+    fr: 'Votre téléphone servira à scanner le code QR que Meta affichera. Ouverte sur ce téléphone, la fenêtre de Meta perd souvent le lien avec cette page quand vous passez dans WhatsApp Business, et la connexion ne va pas au bout. Ouvrez votre console sur votre ordinateur et recommencez-y la connexion, ou essayez quand même ici.',
+    en: 'Your phone will be used to scan the QR code Meta shows. Opened on this phone, Meta’s window often loses its link with this page when you switch to WhatsApp Business, and the connection does not finish. Open your console on your computer and start the connection again there, or try here anyway.',
+  },
 } as const;
 
 /**
@@ -101,8 +106,14 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
   const [telephone, setTelephone] = useState<boolean | null>(null);
   const [redirection, setRedirection] = useState(false);
   const [copie, setCopie] = useState(false);
+  /** Lu dans l'adresse, comme la page (`venuDeLaConsole`, `web/app/brancher/page.tsx`). */
+  const [venuDeLaConsole, setVenuDeLaConsole] = useState(false);
   const film = useRef<HTMLVideoElement>(null);
-  useEffect(() => { setTelephone(estTelephone(window)); setRedirection(!surLeLienDeClaude && redirectionPossible()); }, [surLeLienDeClaude]);
+  useEffect(() => {
+    setTelephone(estTelephone(window));
+    setRedirection(!surLeLienDeClaude && redirectionPossible());
+    setVenuDeLaConsole(surLeLienDeClaude && new URLSearchParams(window.location.search).get('retour') === 'console');
+  }, [surLeLienDeClaude]);
   if (telephone === null) return null;
   // Sur un ordinateur, ce qu'il faut sous la main avant d'ouvrir la fenêtre.
   if (!telephone) return aPortee ? <p data-testid="coexistence-a-portee" className="mb-2 text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.aPortee.fr, GARDER_APPLICATION_COURT.aPortee.en)}</p> : null;
@@ -146,7 +157,8 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
   return (
     <div data-testid="conseil-ordinateur" className="mb-4 rounded-carte border border-alerte-200 bg-alerte-50 p-4 text-sm text-ink-900">
       <p className="font-semibold">{t(CONSEIL_ORDINATEUR.titre.fr, CONSEIL_ORDINATEUR.titre.en)}</p>
-      <p className="mt-1 text-ink-700">{surLeLienDeClaude && ia ? t(CONSEIL_ORDINATEUR.texteLienNomme.fr, CONSEIL_ORDINATEUR.texteLienNomme.en).replace('{ia}', ia)
+      <p className="mt-1 text-ink-700">{venuDeLaConsole ? t(CONSEIL_ORDINATEUR.texteConsole.fr, CONSEIL_ORDINATEUR.texteConsole.en)
+        : surLeLienDeClaude && ia ? t(CONSEIL_ORDINATEUR.texteLienNomme.fr, CONSEIL_ORDINATEUR.texteLienNomme.en).replace('{ia}', ia)
         : surLeLienDeClaude ? t(CONSEIL_ORDINATEUR.texteLien.fr, CONSEIL_ORDINATEUR.texteLien.en) : t(CONSEIL_ORDINATEUR.texte.fr, CONSEIL_ORDINATEUR.texte.en)}</p>
       {!surLeLienDeClaude && (
         <div className="mt-3">

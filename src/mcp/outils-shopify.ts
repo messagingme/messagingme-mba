@@ -577,7 +577,7 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
     description:
       'Imports the newest max_contacts customers of the connected Shopify store who subscribed to marketing (email or SMS), '
       + 'have a valid phone and are not in the workspace yet, as the number the user chose after preview_shopify_customers. '
-      + 'The records are tagged Shopify. By default (whatsapp_consent declared) they are opted in: importing through Claude '
+      + 'The records are tagged Shopify. By default (whatsapp_consent declared) they are opted in: importing through you '
       + 'declares, on the user\'s behalf and under their responsibility, that these customers agreed to receive their '
       + 'WhatsApp messages (recorded with who declared it), so there is no consent question to ask. whatsapp_consent none '
       + 'imports them without WhatsApp consent instead, as the console card does, for a user who wants that (an e-mail or '
@@ -630,7 +630,7 @@ export const OUTILS_SHOPIFY: OutilMcp[] = [
         imported: b.importes, restored: b.retablis, left_out: b.restent, free_places_left: b.placesLibres, tag: b.etiquette,
         complete: b.complet,
         consent: declarePar !== null
-          ? 'opted_in: declared by the user through Claude (a record that said STOP stays opted out)'
+          ? 'opted_in: declared by the user through a connected AI (a record that said STOP stays opted out)'
           : 'none: imported without WhatsApp consent, as the console does (a record that said STOP stays opted out)',
       };
     },

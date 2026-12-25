@@ -288,7 +288,7 @@ describe('corriger, retirer, rallumer, donner un outil MCP', () => {
 
   it('🔴 depuis Claude, un outil qui envoie au client ne change pas de cible, et aucun outil ne le devient', async () => {
     const u = outil('update_meta_agent_tool');
-    const reciblage = 'depuis Claude, un outil qui envoie au client (bloc ou scénario) ne change pas de cible, et un outil ne devient pas un tel outil : déjà envoyé chez Meta, il agirait aussitôt dans les conversations. Créez un autre outil (add_meta_agent_tool), qui attend l’envoi, ou changez la cible dans l’onglet Outils de la console';
+    const reciblage = 'depuis une IA connectée, un outil qui envoie au client (bloc ou scénario) ne change pas de cible, et un outil ne devient pas un tel outil : déjà envoyé chez Meta, il agirait aussitôt dans les conversations. Créez un autre outil (add_meta_agent_tool), qui attend l’envoi, ou changez la cible dans l’onglet Outils de la console';
     const b = banc();
     for (const target of [{ type: 'scenario', workflow_id: WF }, { type: 'bloc', workflow_id: WF, block_code: CODE }]) {
       const r = await refus(u.executer(b.deps, T, { tool_id: OUTIL, target }, PERSONNE));
@@ -304,7 +304,7 @@ describe('corriger, retirer, rallumer, donner un outil MCP', () => {
   it('🔴 depuis Claude, un outil bloc ou scénario ne se rallume pas', async () => {
     const bloc = banc({ over: { lister: async () => [complet({ binding: { handler: 'bloc_fixe', workflowId: WF, code: CODE } })] } });
     const r = await refus(outil('reactivate_meta_agent_tool').executer(bloc.deps, T, { tool_id: OUTIL }, PERSONNE));
-    expect([r.code, r.message]).toEqual(['conflict', 'depuis Claude, un outil qui envoie au client (bloc ou scénario) ne se rallume pas : déjà envoyé chez Meta, il enverrait aussitôt. Rallumez-le dans l’onglet Outils de la console']);
+    expect([r.code, r.message]).toEqual(['conflict', 'depuis une IA connectée, un outil qui envoie au client (bloc ou scénario) ne se rallume pas : déjà envoyé chez Meta, il enverrait aussitôt. Rallumez-le dans l’onglet Outils de la console']);
     expect(bloc.gestes).toEqual([]);
   });
 

@@ -31,8 +31,8 @@ export interface DepsEquipeMcp {
 
 const MEMBRE = { type: 'string' as const, format: 'uuid', minLength: 1, maxLength: 100, description: 'The member id (list_members).' };
 const ROLES = ['admin', 'manager', 'agent'];
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 
 /**
  * Un membre désigné par son identifiant : mal formé, refusé avant toute lecture (`22P02` sinon) ; en minuscules, la forme
@@ -101,8 +101,8 @@ export const OUTILS_EQUIPE: OutilMcp[] = [
       'Changes the role of a member of the team (admin, manager or agent), as the console Account & team page does; '
       + 'roles are set on the Business plan (on the Pro plan, every member is an administrator). Making someone an '
       + 'administrator gives them access to everything (the plan and its billing, the API keys, the team): it is '
-      + 'prepared, and nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-      + 'click it). Another role changes at once (never your own role, and the workspace keeps an active administrator). '
+      + 'prepared, and nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+      + 'never you). Another role changes at once (never the person\'s own role, and the workspace keeps an active administrator). '
       + 'Returns the role, or the summary and go_live.',
     annotations: ecriture('Change a member role', false, true),
     entree: {
@@ -129,7 +129,7 @@ export const OUTILS_EQUIPE: OutilMcp[] = [
       'Disables a member account (the person can no longer sign in; nothing is deleted) or reactivates it, as the console '
       + 'Account & team page does. Disabling changes at once (never your own account, and the workspace keeps an active '
       + 'administrator). Reactivating gives access to the workspace back: it is prepared, and nothing changes before an '
-      + 'administrator clicks the button of go_live in the console (Claude cannot click it). Returns the state, or the '
+      + 'administrator clicks the button of go_live in the console (the person clicks it, never you). Returns the state, or the '
       + 'summary and go_live.',
     annotations: ecriture('Disable or reactivate a member', false, true),
     entree: {

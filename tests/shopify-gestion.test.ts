@@ -331,7 +331,7 @@ describe('un message Shopify sur un numéro relié par QR code', () => {
     // La coexistence (plan 2026-10-24, tâche 4) : le même numéro, l'application gardée, et les messages partent en modèles.
     expect(PHRASE_SHOPIFY_QR_CODE).toBe('Sur un numéro relié par QR code, les messages Shopify ne peuvent pas partir : WhatsApp ne '
       + 'laisse pas écrire en premier à un client. Pour écrire en premier tout en gardant l’application WhatsApp Business, '
-      + 'passez ce même numéro sur l’API officielle de WhatsApp : demandez-le à Claude, puis, sur la page qu’il vous donne, '
+      + 'passez ce même numéro sur l’API officielle de WhatsApp : demandez-le à votre IA, puis, sur la page qu’elle vous donne, '
       + 'appuyez sur « Ouvrir la fenêtre de Meta ».');
     // 🔴 Sans le mot de Meta (Julien, 2026-10-25) : le client ne le comprend pas.
     expect(PHRASE_SHOPIFY_QR_CODE).not.toMatch(/coexistence/i);
@@ -691,7 +691,7 @@ describe('l’import des clients abonnés (lot 3)', () => {
     expect(journal.imports).toEqual([{
       rows: [{ phone: '+33600000001', name: 'Le plus récent' }, { phone: '+33600000003', name: '' }],
       mapping: { columns: { phone: { target: 'phone' }, name: { target: 'name' } } },
-      tenantId: T, tags: ['Shopify'], autorite: 'import', optIn: true, optInSource: 'import Shopify, déclaré dans Claude par u1',
+      tenantId: T, tags: ['Shopify'], autorite: 'import', optIn: true, optInSource: 'import Shopify, déclaré dans une IA connectée par u1',
     }]);
   });
 
@@ -714,7 +714,7 @@ describe('l’import des clients abonnés (lot 3)', () => {
     const { deps, journal } = monterImport();
     const m = mcpImport(deps);
     const r = await outil.executer(m.depsMcp, T, { max_contacts: 2 }, { userId: 'u1', autorisationId: 'aut-1' }) as { consent: string };
-    expect(journal.imports[0]).toMatchObject({ optIn: true, optInSource: 'import Shopify, déclaré dans Claude par u1' });
+    expect(journal.imports[0]).toMatchObject({ optIn: true, optInSource: 'import Shopify, déclaré dans une IA connectée par u1' });
     expect(r.consent).toMatch(/^opted_in/);
     // Le journal d'audit, comme la console (lot « parité du lot 1 », point 3) : le consentement déclaré y est dit.
     expect(m.audits).toEqual([{ userId: 'u1', action: 'shopify.import', detail: { importes: 2, retablis: 0, consentement: 'declare' } }]);

@@ -111,7 +111,7 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     expect(envoi).toMatchObject({ subject: '[Prioritaire, Agence] Numéro bloqué', email: 'u3@exemple.fr', userId: 'u3' });
     expect(envoi.message).toContain('Meta refuse le numéro.');
     expect(envoi.message).toContain('"offre": "pro"');
-    expect(envoi.message).toContain('Écrit par Claude au nom de la personne.');
+    expect(envoi.message).toContain('Écrit par une IA connectée au nom de la personne.');
   });
 
   it('🔴 essai 373 : une demande du CSM de la console (sans autorisation OAuth) se signe de l’assistant, pas de Claude', async () => {
@@ -119,7 +119,7 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     await outil('contact_support').executer(deps, TENANT, { sujet: 'Caisse', message: 'Relier ma caisse.' }, { userId: 'u7', autorisationId: null });
     const envoi = prerequis.support.sendSupport.mock.calls[0]![0] as { message: string };
     expect(envoi.message).toContain('Écrit par l’assistant IA de la console au nom de la personne.');
-    expect(envoi.message).not.toContain('Claude');
+    expect(envoi.message).not.toContain('une IA connectée');
   });
 
   it('le Support : indisponible sans configuration, cinq demandes par minute et par personne, les bornes du formulaire de la console', async () => {

@@ -1,8 +1,9 @@
 /**
  * LES QUESTIONS DU NUMÉRO DANS LA CONSOLE (2026-10-30, plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-plugin.md`) :
  * celles du tunnel de la vitrine (`scripts/vitrine/tunnel-textes.ts`, l'arbre de Julien), à partir de la deuxième, car
- * l'espace a déjà son offre. `tests/questions-numero-vitrine.test.ts` les tient égales à la vitrine, au mot près, et la
- * skill `mise-en-service` du plugin pose les mêmes. Plus aucune voie par QR code.
+ * l'espace a déjà son offre. `tests/questions-numero-vitrine.test.ts` les tient égales à la vitrine, au mot près. La page
+ * du lien (`/brancher`) les pose aussi, quelle que soit l'IA qui l'a donné : aucune IA ni skill ne les pose plus elle-même.
+ * Plus aucune voie par QR code.
  */
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from './partage/aide-connexion';
 
@@ -131,6 +132,14 @@ export const QUESTION_LIGNE_NUMERO = {
   application: {
     fr: `Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou votre IA). Pour garder l’application : « ${QUESTION_PAIEMENT.carte.titre.fr} », ou un numéro de chez nous.`,
     en: `With the credit line, it will no longer work there: your customers will write to you in Messaging Me, and you will reply there (the console or your AI). To keep the app: “${QUESTION_PAIEMENT.carte.titre.en}”, or a number from us.`,
+  },
+  /**
+   * La même, sur la page du lien (`NumeroExistantParLaLigne`) : ni la carte de la question du paiement, ni toujours un numéro
+   * fourni n'y sont proposés. Garder l'application y est un choix de la console.
+   */
+  applicationParLeLien: {
+    fr: 'Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou votre IA). Pour garder l’application, Meta se règle par carte : ce choix se fait dans la console, page Connecter WhatsApp.',
+    en: 'With the credit line, it will no longer work there: your customers will write to you in Messaging Me, and you will reply there (the console or your AI). To keep the app, Meta is paid by card: this choice is made in the console, on the Connect WhatsApp page.',
   },
 } as const satisfies Record<string, Texte>;
 

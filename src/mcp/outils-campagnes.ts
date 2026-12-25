@@ -414,7 +414,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'category is the template\'s own at Meta. Returns a summary (targeted, sent, left out and why, five names, the '
       + 'billable volume, the rate, the retry, the hours, where the replies go) and go_live, the button of its yes: the link of the console page where an administrator of '
       + 'the workspace clicks its button, which names the effect (send to N contacts, or schedule the sending) and shows these settings. NOTHING LEAVES BEFORE THAT '
-      + 'CLICK, which Claude cannot give: show the summary, then give the link. After the click, launch_campaign with '
+      + 'CLICK, which the person gives, never you: show the summary, then give the link. After the click, launch_campaign with '
       + 'campaign_id and go_live_id returns what left. To change the target, the template or the date, call '
       + 'prepare_campaign again with replaces: the previous draft is deleted, and its button no longer sends anything. ' + LOURDE,
     annotations: ecriture('Prepare a campaign', false, false),
@@ -861,7 +861,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
     description:
       'Returns what the click of an administrator did with a campaign prepared by prepare_campaign, or with the resume '
       + 'of a paused campaign prepared by control_campaign (prepare_resume): campaign_id, and the go_live_id of that '
-      + 'summary. Nothing leaves without that click in the console, which Claude cannot give. Clicked: the campaign is '
+      + 'summary. Nothing leaves without that click in the console, which the person gives, never you. Clicked: the campaign is '
       + 'sending, scheduled for its date, resumed, or had already left. A click cut short by an outage resumes here, after '
       + 'what was already done, and never sends twice. Not clicked yet: refused, the link waits for the click (24 hours '
       + 'after the preparation). Never prepare a paused campaign again with prepare_campaign: it would send to everyone. ' + LOURDE,
@@ -922,7 +922,7 @@ export const OUTILS_CAMPAGNES: OutilMcp[] = [
       + 'recipients still waiting), why it paused (pause_message: a quality pause asks to check the number first) and '
       + 'go_live, the button of its yes: the link of the console page where an administrator clicks to resume. Refused '
       + 'for a pause that only another gesture lifts (the number unlinked, its subscription unpaid). Show the summary with '
-      + 'the link: nothing resumes before the click, which Claude cannot give; after it, launch_campaign with go_live_id '
+      + 'the link: nothing resumes before the click, which the person gives, never you; after it, launch_campaign with go_live_id '
       + 'returns what resumed. Pausing needs no yes: it is the emergency gesture of the console. Never prepare a paused '
       + 'campaign again with prepare_campaign: it would send to everyone.',
     // Rien ne part chez un tiers ; chaque `prepare_resume` prépare un nouveau oui : pas idempotente.

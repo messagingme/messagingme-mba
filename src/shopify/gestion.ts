@@ -473,7 +473,7 @@ export async function importerClients(
         mapping: { columns: { phone: { target: 'phone' }, name: { target: 'name' } } },
         tenantId, tags: [ETIQUETTE_SHOPIFY], autorite: 'import',
         ...(declarePar !== null
-          ? { optIn: true, optInSource: `import Shopify, déclaré dans Claude par ${declarePar}` }
+          ? { optIn: true, optInSource: `import Shopify, déclaré dans une IA connectée par ${declarePar}` }
           : { optIn: false }),
       });
     } catch (err) {

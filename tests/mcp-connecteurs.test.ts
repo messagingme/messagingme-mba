@@ -5,7 +5,7 @@ import { LabelSourceDejaPris, SourcePorteDesAppels, type AuthSource, type Source
 /**
  * LES SYSTÈMES CONNECTÉS DES AGENTS DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 4a) : les outils passent par les
  * fonctions de leurs routes (`src/http/agent-sources.ts`), sur un faux dépôt dont les méthodes lisent `this` et notent
- * l'espace visé. 🔴 La clé ne passe jamais par Claude : aucun outil ne la prend, et l'adresse d'un système, ou celle de son
+ * l'espace visé. 🔴 La clé ne passe jamais par l’IA : aucun outil ne la prend, et l'adresse d'un système, ou celle de son
  * jeton, ne change depuis Claude qu'au clic d'un administrateur (lot « parité du lot 1 », point 6 :
  * `tests/mise-en-ligne-connecteurs.test.ts`).
  */
@@ -89,7 +89,7 @@ describe('les systèmes connectés des agents depuis Claude (CSM, B10, livraison
       await expect(outil('create_connector_system').executer(deps, T, {
         label: 'Réservation', base_url: 'https://resa.client.fr', auth: 'oauth_password',
         oauth: { token_url: 'https://resa.client.fr/token', client_id: 'api', username: 'demo', [cle]: 'x' },
-      }, MOI), cle).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par Claude/) });
+      }, MOI), cle).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par l’IA/) });
     }
     expect(sources.creations).toEqual([]);
   });
@@ -99,7 +99,7 @@ describe('les systèmes connectés des agents depuis Claude (CSM, B10, livraison
       const o = outil(nom);
       expect(Object.keys(o.entree.properties).filter((k) => /secret|key|token|password/i.test(k)), nom).toEqual([]);
       expect(Object.keys(o.entree.properties.oauth?.properties ?? {}), nom).not.toContain('password');
-      expect(o.phraseClesInconnues?.(['auth_secret']), nom).toMatch(/ne passe jamais par Claude[\s\S]*Connecteurs API/);
+      expect(o.phraseClesInconnues?.(['auth_secret']), nom).toMatch(/ne passe jamais par l’IA[\s\S]*Connecteurs API/);
     }
   });
 
@@ -120,7 +120,7 @@ describe('les systèmes connectés des agents depuis Claude (CSM, B10, livraison
     expect(r.cle.a_coller).toBe(true);
     expect(r.cle.page).toMatch(/\/connecteurs$/);
     // 4.4 f : le bouton d'une première clé dit « Enregistrer la clé », et Claude active lui-même un système en brouillon.
-    expect(r.cle.consigne).toMatch(/« CRM »[\s\S]*« Enregistrer la clé »[\s\S]*update_connector_system[\s\S]*ne passe jamais par Claude/);
+    expect(r.cle.consigne).toMatch(/« CRM »[\s\S]*« Enregistrer la clé »[\s\S]*update_connector_system[\s\S]*ne passe jamais par l’IA/);
     expect(r.cle.consigne).not.toMatch(/clique « Remplacer »/);
     expect(traces).toEqual([{ action: 'connecteur.cree', userId: 'u1', detail: { authKind: 'header', hote: 'crm.client.fr' } }]);
   });

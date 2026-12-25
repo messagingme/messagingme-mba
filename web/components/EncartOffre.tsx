@@ -41,7 +41,7 @@ export function EncartOffre({ fonction, vue }: { fonction: FonctionOffre; vue: V
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {fonction === 'console' && (
           <Link href="/accueil" className={classesBouton('secondaire', 'normale')} data-testid="encart-offre-accueil">
-            {t('Piloter depuis Claude Code', 'Run it from Claude Code')}
+            {t('Piloter depuis votre IA', 'Run it from your AI')}
           </Link>
         )}
         {/* Spec Business : là où le Pro perd un assistant, la fiche qui fait la même chose pas à pas. */}

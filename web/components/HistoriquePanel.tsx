@@ -133,7 +133,7 @@ export function HistoriquePanel({ tenantId, surface, agentId }: {
                 {l.acteurEmail ?? t('auteur inconnu', 'unknown author')}
                 {' · '}
                 {l.origine === 'assistant' ? t('par l’assistant', 'by the assistant')
-                  : l.origine === 'mcp' ? t('par Claude', 'by Claude')
+                  : l.origine === 'mcp' ? t('par votre IA', 'by your AI')
                     : t('depuis les onglets', 'from the tabs')}
                 {l.operation === 'suppression' && l.avant != null && (
                   <>

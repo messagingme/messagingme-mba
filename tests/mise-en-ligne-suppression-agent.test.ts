@@ -68,7 +68,7 @@ describe('la suppression d’un agent IA au oui (CSM, B10, livraison 3b)', () =>
     expect(r.valeur.libelle).toBe('Supprimer l’agent');
     expect(r.valeur.recapitulatif).toEqual([
       CE_QUI_PART,
-      'Claude vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
+      'Votre IA vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
     ]);
     // Ce que le clic relira : l'agent, le nom montré, et s'il répond au client.
     expect((await m.store.lire(T, r.valeur.id))!.actions[0]).toMatchObject({ type: 'suppression_agent', agent: AGENT, label: 'Conseiller', repondeur: false });
@@ -90,7 +90,7 @@ describe('la suppression d’un agent IA au oui (CSM, B10, livraison 3b)', () =>
     expect(r.valeur.recapitulatif).toEqual([
       CE_QUI_PART,
       'C’est lui qui répond au client : les messages que personne ne tient iront à l’équipe.',
-      'Claude vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
+      'Votre IA vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
     ]);
     expect((await m.store.lire(T, r.valeur.id))!.actions[0]).toMatchObject({ repondeur: true });
   });

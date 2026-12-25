@@ -29,14 +29,14 @@ const CRITERE = 'filtre « étiquette Shopify »';
 
 /** Aucune synchronisation n'a abouti : le critère est refusé, jamais « personne ». */
 export const REFUS_SANS_SYNCHRO = `${CRITERE} : les étiquettes de vos clients Shopify n’ont pas encore été lues. Allumez `
-  + '« Synchroniser les étiquettes » sur la carte Shopify (Intégrations), ou sync_shopify_customer_tags depuis Claude, puis '
+  + '« Synchroniser les étiquettes » sur la carte Shopify (Intégrations), ou sync_shopify_customer_tags depuis votre IA, puis '
   + 'réessayez quand la synchronisation a abouti.';
 /** La première synchronisation tourne : réessayer dans quelques minutes. */
 export const REFUS_SYNCHRO_EN_COURS = `${CRITERE} : la première synchronisation des étiquettes Shopify est en cours. `
   + 'Réessayez dans quelques minutes.';
 /** La dernière synchronisation a échoué, sans qu'aucune n'ait abouti avant : la phrase dit pourquoi. */
 export const refusSynchroEchouee = (raison: string): string => `${CRITERE} : la synchronisation des étiquettes Shopify a échoué `
-  + `(${raison}). Relancez-la depuis la carte Shopify (Intégrations), ou sync_shopify_customer_tags depuis Claude.`;
+  + `(${raison}). Relancez-la depuis la carte Shopify (Intégrations), ou sync_shopify_customer_tags depuis votre IA.`;
 
 /**
  * 🔴 LA GARDE DU CRITÈRE D'ÉTIQUETTE SHOPIFY, partagée par toutes les lectures par filtres (`PgContactStore`) : la phrase du
@@ -79,10 +79,10 @@ export async function refusDesSegmentsShopify(pool: Pool, tenantId: string, segm
   for (const id of segments) {
     const s = connus.get(id);
     if (!s) return `${CRITERE_SEGMENT} : le segment ${id} n’est pas connu de cet espace. Les segments se lisent par la `
-      + 'synchronisation de la carte Shopify (Intégrations), ou sync_shopify_customer_tags depuis Claude.';
+      + 'synchronisation de la carte Shopify (Intégrations), ou sync_shopify_customer_tags depuis votre IA.';
     if (s.absent) return `${CRITERE_SEGMENT} : le segment « ${s.nom} » n’existe plus dans la boutique Shopify.`;
     if (!s.suivi) return `${CRITERE_SEGMENT} : le segment « ${s.nom} » n’est pas suivi. Choisissez-le sur la carte Shopify `
-      + '(Intégrations), ou par sync_shopify_customer_tags depuis Claude, puis réessayez quand il a été lu.';
+      + '(Intégrations), ou par sync_shopify_customer_tags depuis votre IA, puis réessayez quand il a été lu.';
     if (!s.lu) return `${CRITERE_SEGMENT} : les membres du segment « ${s.nom} » n’ont pas encore été lus. Réessayez quand la `
       + 'synchronisation a abouti.';
   }

@@ -290,8 +290,8 @@ describe('le paiement refusé', () => {
     }
     // Le texte validé, mot pour mot ; le reste suit l'e-mail d'avant (sujet, bouton, premier paragraphe).
     const m = modeleDe('paiement_refuse_pro_option')!;
-    expect(m.textes.fr.corps.split('\n\n')[2]).toBe('Sans paiement, l’espace repassera en offre Free, avec ses limites, et son option Ligne de crédit s’arrêtera avec elle : les messages WhatsApp des numéros de l’option s’arrêteront, réponses à vos clients comprises. Le solde de la ligne de crédit est conservé. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à Claude.');
-    expect(m.textes.en.corps.split('\n\n')[2]).toBe('Without payment, the workspace will go back to the Free plan, with its limits, and its Credit line option will stop with it: the WhatsApp messages of the option’s numbers will stop, replies to your customers included. The credit line balance is kept. Update your card from the “Plan” page of the console, or ask Claude.');
+    expect(m.textes.fr.corps.split('\n\n')[2]).toBe('Sans paiement, l’espace repassera en offre Free, avec ses limites, et son option Ligne de crédit s’arrêtera avec elle : les messages WhatsApp des numéros de l’option s’arrêteront, réponses à vos clients comprises. Le solde de la ligne de crédit est conservé. Mettez à jour votre carte depuis la page « Offre » de la console, ou demandez-le à votre IA.');
+    expect(m.textes.en.corps.split('\n\n')[2]).toBe('Without payment, the workspace will go back to the Free plan, with its limits, and its Credit line option will stop with it: the WhatsApp messages of the option’s numbers will stop, replies to your customers included. The credit line balance is kept. Update your card from the “Plan” page of the console, or ask your AI.');
     const avant = modeleDe('paiement_refuse_pro')!;
     for (const l of ['fr', 'en'] as const) {
       expect(m.textes[l].sujet, l).toBe(avant.textes[l].sujet);
@@ -701,22 +701,22 @@ describe('les limites de la Free et du Pro', () => {
     const fr = rendre(m, m.textes.fr, v, 'fr').text;
     expect(fr).toMatch(/compte 3000 contacts, pour 100 dans l’offre Free/);
     expect(fr).toMatch(/Supprimez-en au moins 2900 pour revenir à la limite/);
-    expect(fr).toMatch(/en le demandant à Claude/);
+    expect(fr).toMatch(/en le demandant à votre IA/);
     expect(fr).toMatch(/ne sont pas limitées par jour/);
     expect(fr).toMatch(/un nouveau client qui vous écrit n’entre pas dans Messaging Me/);
     const en = rendre(m, m.textes.en, v, 'en').text;
     expect(en).toMatch(/Delete at least 2900 of them/);
-    expect(en).toMatch(/by asking Claude/);
+    expect(en).toMatch(/by asking your AI/);
   });
 
-  it('🔴 les alertes d’un espace plein ne disent plus de supprimer par l’API : par Claude', () => {
+  it('🔴 les alertes d’un espace plein ne disent plus de supprimer par l’API : par votre IA', () => {
     const v = { limite: '100', limite_pro: '5000', lien_offre: 'x', espace: 'A', _fuseau: 'Europe/Paris' };
     for (const cle of ['limite_contacts_100', 'espace_plein_entrant'] as const) {
       const m = modeleDe(cle)!;
       for (const l of ['fr', 'en'] as const) {
         const texte = rendre(m, m.textes[l], v, l).text;
         expect(texte, `${cle} ${l}`).not.toMatch(/par l’API|through the API/);
-        expect(texte, `${cle} ${l}`).toMatch(/Claude/);
+        expect(texte, `${cle} ${l}`).toMatch(l === 'fr' ? /votre IA/ : /your AI/);
       }
     }
   });
@@ -790,8 +790,8 @@ describe('la conversation passée à l’équipe', () => {
     }]);
     const m = modeleDe('transfert_equipe_free')!;
     expect(m.categorie).toBe(modeleDe('transfert_equipe')!.categorie);
-    expect(m.textes.fr.corps).toMatch(/Claude/);
-    expect(m.textes.en.corps).toMatch(/Claude/);
+    expect(m.textes.fr.corps).toMatch(/votre IA/);
+    expect(m.textes.en.corps).toMatch(/your AI/);
     expect(m.textes.fr.bouton?.lien).toBe('{{lien_offre}}');
     // Le nom d'un contact peut être son numéro masqué : on ne le fait pas recopier. Et la règle des 24 heures ne vaut que
     // pour une réponse par l'API (Claude, l'application) : depuis l'application WhatsApp Business, elle ne s'applique pas.
@@ -817,7 +817,7 @@ describe('la conversation passée à l’équipe', () => {
     for (const l of ['fr', 'en'] as const) {
       const { html, text } = rendre(m, m.textes[l], { contact: 'Léa', lien_conversation: '', espace: 'A', _fuseau: 'Europe/Paris' }, l);
       expect(html, l).not.toContain(m.textes[l].bouton!.libelle);
-      expect(text, l).toMatch(/Claude/);
+      expect(text, l).toMatch(l === 'fr' ? /votre IA/ : /your AI/);
       expect(text, l).not.toMatch(/WhatsApp Business|modèle|template/);
     }
     // Le plafond du jour vaut aussi pour lui.

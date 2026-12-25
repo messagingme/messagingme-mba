@@ -655,7 +655,7 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
     fonction: 'console',
     description:
       'The templates sent over the period (default: the last 30 days), one line per template with its category and its '
-      + 'sends: campaigns, scenarios, Inbox, API and Claude, without the messages Meta does not bill after an ad click; a '
+      + 'sends: campaigns, scenarios, Inbox, API and a connected AI, without the messages Meta does not bill after an ad click; a '
       + 'send reported failed is left out for campaigns only. And what Meta billed the WhatsApp account over the period: '
       + 'its total and, per pricing category, the cost and the volume Meta counted and the price per message that the '
       + 'estimate of the Statistics screen uses. marge_pct is the margin that this estimate applies (100: none); Meta\'s '
@@ -682,7 +682,7 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
         marge_pct: s.margeTemplate,
         a_savoir: [
           'modeles : les envois de modèles de la période, par nom et par catégorie : campagnes, scénarios, Inbox, API et '
-            + 'Claude, sans les conversations de test ni les messages que Meta ne facture pas après un clic sur une publicité. '
+            + 'une IA connectée, sans les conversations de test ni les messages que Meta ne facture pas après un clic sur une publicité. '
             + 'Seul l’échec d’un envoi de campagne en est retiré : un modèle hors campagne refusé après coup reste compté. '
             + 'categorie null : un envoi hors campagne sans catégorie connue.',
           'facture_meta null : Meta ne donne pas sa facture. Il refuse cette lecture (code 10) sur un compte WhatsApp que le '

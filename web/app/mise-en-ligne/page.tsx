@@ -98,8 +98,8 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
     }
     if (err instanceof ApiError && err.status === 404) {
       return t(
-        'Cette mise en ligne n’existe pas dans l’espace ouvert : vérifiez que vous êtes connecté à l’espace où Claude l’a préparée.',
-        'This go-live does not exist in the open workspace: check that you are signed in to the workspace where Claude prepared it.',
+        'Cette mise en ligne n’existe pas dans l’espace ouvert : vérifiez que vous êtes connecté à l’espace où votre IA l’a préparée.',
+        'This go-live does not exist in the open workspace: check that you are signed in to the workspace where your AI prepared it.',
       );
     }
     return err instanceof Error ? err.message : t('Lecture impossible pour le moment.', 'Unable to read it right now.');
@@ -264,13 +264,13 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
   return (
     <div className="max-w-formulaire space-y-6">
       <div>
-        <TitrePage>{t('Préparé par Claude, à votre clic', 'Prepared by Claude, awaiting your click')}</TitrePage>
+        <TitrePage>{t('Préparé par votre IA, à votre clic', 'Prepared by your AI, awaiting your click')}</TitrePage>
         <IntroPage>{t('Voici ce que le bouton va faire. Rien n’est fait avant votre clic.', 'Here is what the button will do. Nothing happens before your click.')}</IntroPage>
       </div>
 
       {id === null && (
         <p className="rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-700">
-          {t('Ce lien est incomplet : demandez à Claude de vous le redonner.', 'This link is incomplete: ask Claude to give it to you again.')}
+          {t('Ce lien est incomplet : demandez à votre IA de vous le redonner.', 'This link is incomplete: ask your AI to give it to you again.')}
         </p>
       )}
 
@@ -306,11 +306,11 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
           )}
 
           {vue.etat === 'remplacee' && (
-            <p className="text-sm text-ink-700" data-testid="mise-en-ligne-remplacee">{t('Une demande plus récente règle la même automation, ou qui répond au client : ce bouton est remplacé. Utilisez le dernier bouton que Claude vous a donné.', 'A more recent request sets the same automation, or who answers the customer: this button is replaced. Use the latest button Claude gave you.')}</p>
+            <p className="text-sm text-ink-700" data-testid="mise-en-ligne-remplacee">{t('Une demande plus récente règle la même automation, ou qui répond au client : ce bouton est remplacé. Utilisez le dernier bouton que votre IA vous a donné.', 'A more recent request sets the same automation, or who answers the customer: this button is replaced. Use the latest button your AI gave you.')}</p>
           )}
 
           {vue.etat === 'expiree' && (
-            <p className="text-sm text-ink-700">{t('Ce bouton a expiré : demandez à Claude de le préparer à nouveau.', 'This button has expired: ask Claude to prepare it again.')}</p>
+            <p className="text-sm text-ink-700">{t('Ce bouton a expiré : demandez à votre IA de le préparer à nouveau.', 'This button has expired: ask your AI to prepare it again.')}</p>
           )}
 
           {vue.etat === 'en_cours' && (
@@ -336,7 +336,7 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
             )
             : (
               <p className="rounded-carte border border-succes-200 bg-succes-50 px-4 py-3 text-sm text-succes-700" data-testid="mise-en-ligne-faite">
-                {t('C’est fait. Claude peut maintenant vérifier le résultat.', 'Done. Claude can now check the result.')}
+                {t('C’est fait. Votre IA peut maintenant vérifier le résultat.', 'Done. Your AI can now check the result.')}
               </p>
             ))}
 
@@ -344,7 +344,7 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
             <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">
               {vue.actions.some((a) => a.resultat !== null && !a.resultat.ok && lienDePaiement(a.resultat) !== null)
                 ? t('Le paiement attend sur sa facture : réglez-la avec le lien ci-dessous. Ne redemandez pas de bouton, l’ajout serait facturé une seconde fois.', 'The payment is waiting on its invoice: pay it with the link below. Do not ask for a new button, the addition would be charged a second time.')
-                : t('Il s’est arrêté sur un refus : ce qui suit n’a pas été fait. Demandez à Claude de corriger, puis de vous redonner un bouton.', 'It stopped on a refusal: what follows was not done. Ask Claude to fix it, then to give you a new button.')}
+                : t('Il s’est arrêté sur un refus : ce qui suit n’a pas été fait. Demandez à votre IA de corriger, puis de vous redonner un bouton.', 'It stopped on a refusal: what follows was not done. Ask your AI to fix it, then to give you a new button.')}
             </p>
           )}
 

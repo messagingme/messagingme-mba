@@ -8,7 +8,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Kredit AI ruang kerja {{espace}} sudah habis. Agen AI Anda, termasuk penjawab otomatis, tidak lagi membalas: pesan yang seharusnya mereka tangani masuk ke “Perlu ditangani” di Inbox, untuk tim Anda.',
-        'Isi ulang kredit agar mereka berjalan lagi, dari konsol atau dengan meminta Claude.',
+        'Isi ulang kredit agar mereka berjalan lagi, dari konsol atau dengan meminta AI Anda.',
         'Peringatan ini dikirim paling banyak sekali sehari.',
       ].join('\n\n'),
       bouton: 'Isi ulang kredit AI',
@@ -18,7 +18,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Langganan nomor WhatsApp yang disediakan untuk ruang kerja {{espace}} telah berakhir: pengirimannya dihentikan (balasan Inbox, kampanye, skenario, agen AI, dan API).',
-        'Nomor ini tetap dicadangkan untuk ruang kerja Anda sampai {{date_liberation}}. Untuk mempertahankannya, berlangganan lagi sebelum tanggal itu dari halaman “Hubungkan WhatsApp” di konsol, atau minta Claude: Anda mendapatkan kembali nomor yang sama, tanpa perlu mengatur ulang apa pun.',
+        'Nomor ini tetap dicadangkan untuk ruang kerja Anda sampai {{date_liberation}}. Untuk mempertahankannya, berlangganan lagi sebelum tanggal itu dari halaman “Hubungkan WhatsApp” di konsol, atau minta AI Anda: Anda mendapatkan kembali nomor yang sama, tanpa perlu mengatur ulang apa pun.',
         'Setelah tanggal itu, nomor akan dilepas dan tidak bisa dikembalikan.',
       ].join('\n\n'),
       bouton: 'Buka “Hubungkan WhatsApp”',
@@ -28,7 +28,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Perpanjangan langganan nomor WhatsApp yang disediakan untuk ruang kerja {{espace}} belum dibayar selama 7 hari: pengirimannya dihentikan (balasan Inbox, kampanye, skenario, agen AI, dan API).',
-        'Bayar faktur dari halaman “Hubungkan WhatsApp” di konsol (“Kelola langganan saya”), atau minta Claude: pengiriman berlanjut begitu faktur dibayar.',
+        'Bayar faktur dari halaman “Hubungkan WhatsApp” di konsol (“Kelola langganan saya”), atau minta AI Anda: pengiriman berlanjut begitu faktur dibayar.',
       ].join('\n\n'),
       bouton: 'Buka “Hubungkan WhatsApp”',
     },
@@ -37,7 +37,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Langganan nomor WhatsApp yang disediakan untuk ruang kerja {{espace}} telah berakhir, dan nomor itu akan dilepas pada {{date_liberation}}: nomor akan keluar dari ruang kerja Anda dan tidak bisa dikembalikan.',
-        'Untuk mempertahankannya, berlangganan lagi sebelum tanggal itu dari halaman “Hubungkan WhatsApp” di konsol, atau minta Claude.',
+        'Untuk mempertahankannya, berlangganan lagi sebelum tanggal itu dari halaman “Hubungkan WhatsApp” di konsol, atau minta AI Anda.',
       ].join('\n\n'),
       bouton: 'Buka “Hubungkan WhatsApp”',
     },
@@ -92,7 +92,7 @@ export const ID: TraductionsEmails = {
         'Halo,',
         'Meta memutus hubungan antara aplikasi WhatsApp Business Anda dan Messaging Me untuk nomor {{numero}} di ruang kerja {{espace}}. {{cause}}',
         'Sejak itu, tidak ada pesan yang keluar lewat Messaging Me (balasan Inbox, kampanye, skenario, agen AI, dan API), dan kampanye WhatsApp yang sedang berjalan dijeda.',
-        'Untuk memulihkan hubungan, buka aplikasi WhatsApp Business di ponsel Anda, lalu pertahankan lagi aplikasi itu dari halaman “Hubungkan WhatsApp” di konsol, seperti pertama kali, atau minta Claude. Kampanye berlanjut begitu hubungan pulih. Jika Meta membuat akun WhatsApp baru pada kesempatan itu, periksa template Anda, lalu jalankan lagi kampanye Anda sendiri.',
+        'Untuk memulihkan hubungan, buka aplikasi WhatsApp Business di ponsel Anda, lalu pertahankan lagi aplikasi itu dari halaman “Hubungkan WhatsApp” di konsol, seperti pertama kali, atau minta AI Anda. Kampanye berlanjut begitu hubungan pulih. Jika Meta membuat akun WhatsApp baru pada kesempatan itu, periksa template Anda, lalu jalankan lagi kampanye Anda sendiri.',
       ].join('\n\n'),
       bouton: 'Buka “Hubungkan WhatsApp”',
     },
@@ -101,7 +101,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Uji coba gratis paket {{formule}} di ruang kerja {{espace}} berakhir pada {{date_fin_essai}}.',
-        'Untuk mempertahankan paket {{formule}}, bayar dari halaman “Paket” di konsol, atau minta Claude. Jika tidak, ruang kerja Anda kembali ke paket Free pada tanggal itu: tidak ada yang dihapus, dan membayar paket membuka semuanya lagi.',
+        'Untuk mempertahankan paket {{formule}}, bayar dari halaman “Paket” di konsol, atau minta AI Anda. Jika tidak, ruang kerja Anda kembali ke paket Free pada tanggal itu: tidak ada yang dihapus, dan membayar paket membuka semuanya lagi.',
       ].join('\n\n'),
       bouton: 'Bayar paket {{formule}}',
     },
@@ -110,7 +110,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Uji coba gratis paket {{formule}} di ruang kerja {{espace}} telah berakhir: ruang kerja Anda kembali ke paket Free. Tidak ada yang dihapus.',
-        'Untuk mendapatkan kembali paket {{formule}}, bayar dari halaman “Paket” di konsol, atau minta Claude: semuanya langsung terbuka lagi.',
+        'Untuk mendapatkan kembali paket {{formule}}, bayar dari halaman “Paket” di konsol, atau minta AI Anda: semuanya langsung terbuka lagi.',
       ].join('\n\n'),
       bouton: 'Bayar paket {{formule}}',
     },
@@ -120,7 +120,7 @@ export const ID: TraductionsEmails = {
         'Halo,',
         'Paket Pro ruang kerja {{espace}} berakhir pada {{date_fin_pro}}. Nomor WhatsApp yang kami sediakan termasuk di dalamnya.',
         'Pada tanggal itu, Anda tetap memilikinya: biayanya €3,50 belum termasuk PPN per bulan, ditagihkan ke kartu yang sama dengan Pro Anda, tanpa perlu mengatur ulang apa pun.',
-        'Jika Anda lebih suka mengembalikannya, pilih hal itu di halaman “Paket” di konsol, atau minta Claude: pengirimannya berhenti di akhir masa Pro, lalu nomor dilepas 7 hari kemudian.',
+        'Jika Anda lebih suka mengembalikannya, pilih hal itu di halaman “Paket” di konsol, atau minta AI Anda: pengirimannya berhenti di akhir masa Pro, lalu nomor dilepas 7 hari kemudian.',
       ].join('\n\n'),
       bouton: 'Buka halaman “Paket”',
     },
@@ -129,7 +129,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Kredit AI ruang kerja {{espace}} turun di bawah €0,50: tersisa {{solde}}. Saat mencapai nol, agen AI Anda, termasuk penjawab otomatis, akan berhenti membalas, dan pesan akan masuk ke “Perlu ditangani” di Inbox.',
-        'Isi ulang sekarang, dari konsol atau dengan meminta Claude, agar mereka terus berjalan tanpa terputus.',
+        'Isi ulang sekarang, dari konsol atau dengan meminta AI Anda, agar mereka terus berjalan tanpa terputus.',
       ].join('\n\n'),
       bouton: 'Isi ulang kredit AI',
     },
@@ -138,7 +138,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Saldo lini kredit ruang kerja {{espace}} turun di bawah €10: tersisa {{solde}}. Saat mencapai nol, tidak ada lagi pesan WhatsApp yang keluar dari nomor Anda, termasuk balasan kepada pelanggan, dan kampanye Anda akan dijeda.',
-        'Isi ulang sekarang, dari konsol atau dengan meminta Claude, agar pesan Anda terus terkirim.',
+        'Isi ulang sekarang, dari konsol atau dengan meminta AI Anda, agar pesan Anda terus terkirim.',
       ].join('\n\n'),
       bouton: 'Isi ulang lini kredit',
     },
@@ -147,7 +147,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Lini kredit ruang kerja {{espace}} sudah habis. Tidak ada lagi pesan WhatsApp yang keluar dari nomor Anda, termasuk balasan kepada pelanggan: kampanye Anda dijeda, dan percakapan yang seharusnya ditangani penjawab otomatis masuk ke “Perlu ditangani” di Inbox.',
-        'Isi ulang lini kredit, dari konsol atau dengan meminta Claude: kampanye Anda berlanjut dengan sendirinya.',
+        'Isi ulang lini kredit, dari konsol atau dengan meminta AI Anda: kampanye Anda berlanjut dengan sendirinya.',
         'Peringatan ini dikirim paling banyak sekali sehari.',
       ].join('\n\n'),
       bouton: 'Isi ulang lini kredit',
@@ -157,7 +157,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Pesan WhatsApp ruang kerja {{espace}} telah mencapai 80% dari anggaran bulanannya sebesar {{budget}} belum termasuk PPN, dihitung dengan tarif tertinggi Meta. Begitu anggaran tercapai, Messaging Me berhenti mengirim pesan apa pun yang ditagih Meta, sampai tanggal 1 bulan berikutnya. Pesan yang tidak ditagih Meta, seperti balasan kepada pelanggan yang baru saja menulis, tetap terkirim.',
-        'Untuk menaikkan anggaran, minta Claude.',
+        'Untuk menaikkan anggaran, minta AI Anda.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -166,7 +166,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai anggaran bulanan pesan WhatsApp sebesar {{budget}} belum termasuk PPN. Messaging Me tidak lagi mengirim pesan apa pun yang ditagih Meta, sampai tanggal 1 bulan berikutnya: kampanye Anda berhenti di situ, dan penerima yang tersisa tidak dikirimi. Pesan yang tidak ditagih Meta, seperti balasan kepada pelanggan yang baru saja menulis, tetap terkirim.',
-        'Untuk menaikkan anggaran, minta Claude. Peringatan ini dikirim paling banyak sekali sebulan dan sekali per jumlah anggaran.',
+        'Untuk menaikkan anggaran, minta AI Anda. Peringatan ini dikirim paling banyak sekali sebulan dan sekali per jumlah anggaran.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -175,7 +175,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Pembayaran perpanjangan nomor WhatsApp yang disediakan untuk ruang kerja {{espace}} gagal. Penyedia pembayaran kami akan mencoba lagi dalam beberapa hari ke depan.',
-        'Tanpa pembayaran, pengiriman nomor ini akan berhenti pada {{date_coupure}} (balasan Inbox, kampanye, skenario, agen AI, dan API). Perbarui kartu Anda dari halaman “Hubungkan WhatsApp” di konsol (“Kelola langganan saya”), atau minta Claude.',
+        'Tanpa pembayaran, pengiriman nomor ini akan berhenti pada {{date_coupure}} (balasan Inbox, kampanye, skenario, agen AI, dan API). Perbarui kartu Anda dari halaman “Hubungkan WhatsApp” di konsol (“Kelola langganan saya”), atau minta AI Anda.',
       ].join('\n\n'),
       bouton: 'Perbarui kartu saya',
     },
@@ -184,7 +184,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Pembayaran perpanjangan paket Pro ruang kerja {{espace}} gagal. Penyedia pembayaran kami akan mencoba lagi dalam beberapa hari ke depan.',
-        'Tanpa pembayaran, ruang kerja akan kembali ke paket Free, dengan batas-batasnya. Perbarui kartu Anda dari halaman “Paket” di konsol, atau minta Claude.',
+        'Tanpa pembayaran, ruang kerja akan kembali ke paket Free, dengan batas-batasnya. Perbarui kartu Anda dari halaman “Paket” di konsol, atau minta AI Anda.',
       ].join('\n\n'),
       bouton: 'Perbarui kartu saya',
     },
@@ -230,7 +230,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Pembayaran perpanjangan paket Solo ruang kerja {{espace}} gagal. Penyedia pembayaran kami akan mencoba lagi dalam beberapa hari ke depan.',
-        'Tanpa pembayaran, ruang kerja akan kembali ke paket Free, dengan batas-batasnya. Perbarui kartu Anda dari halaman “Paket” di konsol, atau minta Claude.',
+        'Tanpa pembayaran, ruang kerja akan kembali ke paket Free, dengan batas-batasnya. Perbarui kartu Anda dari halaman “Paket” di konsol, atau minta AI Anda.',
       ].join('\n\n'),
       bouton: 'Perbarui kartu saya',
     },
@@ -239,7 +239,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Pembayaran perpanjangan paket Pro ruang kerja {{espace}} gagal. Penyedia pembayaran kami akan mencoba lagi dalam beberapa hari ke depan.',
-        'Tanpa pembayaran, ruang kerja akan kembali ke paket Free, dengan batas-batasnya, dan opsi Lini kreditnya ikut berhenti: pesan WhatsApp dari nomor-nomor opsi ini akan berhenti, termasuk balasan kepada pelanggan. Saldo lini kredit tetap disimpan. Perbarui kartu Anda dari halaman “Paket” di konsol, atau minta Claude.',
+        'Tanpa pembayaran, ruang kerja akan kembali ke paket Free, dengan batas-batasnya, dan opsi Lini kreditnya ikut berhenti: pesan WhatsApp dari nomor-nomor opsi ini akan berhenti, termasuk balasan kepada pelanggan. Saldo lini kredit tetap disimpan. Perbarui kartu Anda dari halaman “Paket” di konsol, atau minta AI Anda.',
       ].join('\n\n'),
       bouton: 'Perbarui kartu saya',
     },
@@ -357,7 +357,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai {{limite}} kontak yang diizinkan paket Free, termasuk yang lebih dulu menulis kepada Anda: membuat atau mengimpor kontak ditolak, dan pelanggan baru yang menulis kepada Anda tidak lagi masuk ke Messaging Me (pesannya tidak tercatat di sana, dan agen AI Anda tidak membalasnya).',
-        'Beralih ke Pro untuk mengelola hingga {{limite_pro}} kontak, sekarang juga, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta Claude.',
+        'Beralih ke Pro untuk mengelola hingga {{limite_pro}} kontak, sekarang juga, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta AI Anda.',
       ].join('\n\n'),
       bouton: 'Beralih ke Pro',
     },
@@ -366,7 +366,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai {{limite}} kontak yang diizinkan paket Solo, termasuk yang lebih dulu menulis kepada Anda: membuat atau mengimpor kontak ditolak, dan pelanggan baru yang menulis kepada Anda tidak lagi masuk ke Messaging Me (pesannya tidak tercatat di sana, dan agen AI Anda tidak membalasnya).',
-        'Beralih ke Pro untuk mengelola hingga {{limite_pro}} kontak, sekarang juga, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta Claude.',
+        'Beralih ke Pro untuk mengelola hingga {{limite_pro}} kontak, sekarang juga, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta AI Anda.',
       ].join('\n\n'),
       bouton: 'Beralih ke Pro',
     },
@@ -374,7 +374,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Ruang kerja Free Anda memiliki terlalu banyak kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki {{contacts}} kontak, dari batas {{limite}} pada paket Free (termasuk yang lebih dulu menulis kepada Anda). Hapus setidaknya {{a_supprimer}} di antaranya untuk kembali ke batas, dan beberapa lagi untuk memberi ruang, dengan meminta Claude: selama ruang kerja melebihi batasnya, penghapusan ini tidak dibatasi per hari.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} kontak, dari batas {{limite}} pada paket Free (termasuk yang lebih dulu menulis kepada Anda). Hapus setidaknya {{a_supprimer}} di antaranya untuk kembali ke batas, dan beberapa lagi untuk memberi ruang, dengan meminta AI Anda: selama ruang kerja melebihi batasnya, penghapusan ini tidak dibatasi per hari.',
         'Selama ruang kerja penuh, tidak ada kontak yang bisa dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak masuk ke Messaging Me (pesannya tidak tercatat di sana, dan agen AI Anda tidak membalasnya). Kontak Anda saat ini tetap menulis kepada Anda dan menerima pesan Anda seperti sebelumnya.',
         'Beralih ke Pro untuk mengelola hingga {{limite_pro}} kontak, sekarang juga.',
       ].join('\n\n'),
@@ -384,7 +384,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Ruang kerja Solo Anda memiliki terlalu banyak kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki {{contacts}} kontak, dari batas {{limite}} pada paket Solo (termasuk yang lebih dulu menulis kepada Anda). Hapus setidaknya {{a_supprimer}} di antaranya untuk kembali ke batas, dan beberapa lagi untuk memberi ruang, dengan meminta Claude: selama ruang kerja melebihi batasnya, penghapusan ini tidak dibatasi per hari.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} kontak, dari batas {{limite}} pada paket Solo (termasuk yang lebih dulu menulis kepada Anda). Hapus setidaknya {{a_supprimer}} di antaranya untuk kembali ke batas, dan beberapa lagi untuk memberi ruang, dengan meminta AI Anda: selama ruang kerja melebihi batasnya, penghapusan ini tidak dibatasi per hari.',
         'Selama ruang kerja penuh, tidak ada kontak yang bisa dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak masuk ke Messaging Me (pesannya tidak tercatat di sana, dan agen AI Anda tidak membalasnya). Kontak Anda saat ini tetap menulis kepada Anda dan menerima pesan Anda seperti sebelumnya.',
         'Beralih ke Pro untuk mengelola hingga {{limite_pro}} kontak, sekarang juga.',
       ].join('\n\n'),
@@ -449,7 +449,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Seorang pelanggan baru menulis kepada Anda di WhatsApp, tetapi ruang kerja {{espace}} sudah memiliki {{limite}} kontak yang diizinkan paketnya: pesannya tidak masuk ke Messaging Me. Pelanggan itu tidak memiliki data kontak maupun percakapan, dan agen AI Anda tidak membalasnya.',
-        'Beralih ke paket di atasnya untuk menerima semua pelanggan Anda, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta Claude.',
+        'Beralih ke paket di atasnya untuk menerima semua pelanggan Anda, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta AI Anda.',
         'Peringatan ini dikirim paling banyak sekali sehari.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
@@ -459,7 +459,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Seorang pelanggan baru menulis kepada Anda di WhatsApp, tetapi ruang kerja {{espace}} sudah memiliki {{limite}} kontak yang diizinkan paket Business Anda: pesannya tidak masuk ke Messaging Me. Pelanggan itu tidak memiliki data kontak maupun percakapan, dan agen AI Anda tidak membalasnya.',
-        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta Claude.',
+        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta AI Anda.',
         'Peringatan ini dikirim paling banyak sekali sehari.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
@@ -515,7 +515,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Percakapan dengan {{contact}} baru saja dialihkan ke tim ruang kerja {{espace}}: kontak ini menunggu balasan.',
-        'Balas dari Claude, dengan meminta percakapan yang menunggu balasan, atau dari aplikasi Anda. Dengan cara mana pun, balasan itu bebas sampai {{fin_fenetre}}; setelah itu, diperlukan template yang disetujui (nomor yang tertaut lewat aplikasi WhatsApp Business tidak memiliki batas ini).',
+        'Balas dari AI Anda, dengan meminta percakapan yang menunggu balasan, atau dari aplikasi Anda. Dengan cara mana pun, balasan itu bebas sampai {{fin_fenetre}}; setelah itu, diperlukan template yang disetujui (nomor yang tertaut lewat aplikasi WhatsApp Business tidak memiliki batas ini).',
         'Inbox di konsol, untuk membalas sebagai tim, termasuk dalam paket Pro.',
       ].join('\n\n'),
       bouton: 'Lihat paket Pro',
@@ -525,7 +525,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Seorang pengunjung situs web Anda ({{contact}}) menunggu balasan: percakapannya baru saja dialihkan ke tim ruang kerja {{espace}}.',
-        'Anda bisa membalas kapan saja, dari Claude atau dari aplikasi Anda: Live Chat tidak memiliki batas 24 jam. Pengunjung akan membaca balasan Anda di sana jika masih berada di situs web Anda, atau pada kunjungan berikutnya.',
+        'Anda bisa membalas kapan saja, dari AI Anda atau dari aplikasi Anda: Live Chat tidak memiliki batas 24 jam. Pengunjung akan membaca balasan Anda di sana jika masih berada di situs web Anda, atau pada kunjungan berikutnya.',
       ].join('\n\n'),
       bouton: 'Buka percakapan',
     },
@@ -534,7 +534,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} Anda sudah siap. Tiga langkah untuk mulai menggunakannya: hubungkan nomor WhatsApp Anda, buat agen AI dari situs web Anda agar menjawab pelanggan, dan tambahkan balon WhatsApp ke situs web Anda.',
-        'Semuanya bisa dilakukan dari konsol, atau dengan meminta Claude: Claude mengenal setiap langkah dan melanjutkan dari titik terakhir Anda.',
+        'Semuanya bisa dilakukan dari konsol, atau dengan meminta AI Anda: AI Anda mengenal setiap langkah dan melanjutkan dari titik terakhir Anda.',
       ].join('\n\n'),
       bouton: 'Buka konsol',
     },
@@ -543,7 +543,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} belum memiliki nomor WhatsApp. Ini langkah pertama: tanpa nomor, pelanggan tidak bisa menulis kepada Anda.',
-        'Hubungkan nomor Anda sendiri, atau ambil nomor yang disediakan dalam beberapa menit, dari halaman “Hubungkan WhatsApp” di konsol, atau minta Claude. Panduan mengarahkan Anda ke cara yang tepat, dalam beberapa pertanyaan.',
+        'Hubungkan nomor Anda sendiri, atau ambil nomor yang disediakan dalam beberapa menit, dari halaman “Hubungkan WhatsApp” di konsol, atau minta AI Anda. Panduan mengarahkan Anda ke cara yang tepat, dalam beberapa pertanyaan.',
       ].join('\n\n'),
       bouton: 'Temukan cara saya',
     },
@@ -552,7 +552,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Nomor WhatsApp ruang kerja {{espace}} sudah terhubung, tetapi belum ada penjawab otomatis: setiap pesan menunggu dibalas oleh seseorang di tim Anda.',
-        'Buat agen AI dari situs web Anda dalam beberapa menit, atau minta Claude: pelanggan Anda akan mendapat jawaban kapan saja.',
+        'Buat agen AI dari situs web Anda dalam beberapa menit, atau minta AI Anda: pelanggan Anda akan mendapat jawaban kapan saja.',
       ].join('\n\n'),
       bouton: 'Buat agen AI',
     },
@@ -561,7 +561,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Nomor WhatsApp ruang kerja {{espace}} sudah berjalan selama seminggu, tetapi belum menerima atau mengirim pesan apa pun.',
-        'Agar pelanggan menulis kepada Anda, tambahkan balon WhatsApp ke situs web Anda, atau bagikan nomor Anda. Claude bisa membuat balon itu dan memberi Anda kode untuk ditempel.',
+        'Agar pelanggan menulis kepada Anda, tambahkan balon WhatsApp ke situs web Anda, atau bagikan nomor Anda. AI Anda bisa membuat balon itu dan memberi Anda kode untuk ditempel.',
       ].join('\n\n'),
       bouton: 'Tambahkan balon WhatsApp',
     },
@@ -606,7 +606,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Shopify meneruskan permintaan seorang pelanggan toko {{boutique}} yang ingin mengetahui data yang Anda simpan tentang dirinya. Permintaan itu, beserta nama pelanggan, ada di admin toko Anda.',
-        'Di ruang kerja {{espace}}, data kontaknya bisa ditemukan lewat nomor telepon di kontak konsol, atau dari Claude Code dengan alat get_contact. Andalah yang harus menjawabnya.',
+        'Di ruang kerja {{espace}}, data kontaknya bisa ditemukan lewat nomor telepon di kontak konsol, atau dari AI Anda dengan alat get_contact. Andalah yang harus menjawabnya.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -632,7 +632,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'WhatsApp memutus nomor {{numero}}, yang tertaut ke ruang kerja {{espace}} lewat aplikasi WhatsApp Business: tidak ada lagi pesan yang keluar atau masuk lewat Messaging Me.',
-        'Nomor yang diputus WhatsApp tidak bisa ditautkan lagi. Tanyakan langkah berikutnya kepada Claude, di Claude Code: nomor lain, atau API WhatsApp resmi dengan akun Meta Business.',
+        'Nomor yang diputus WhatsApp tidak bisa ditautkan lagi. Tanyakan langkah berikutnya kepada AI Anda: nomor lain, atau API WhatsApp resmi dengan akun Meta Business.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -640,7 +640,7 @@ export const ID: TraductionsEmails = {
       sujet: 'WhatsApp menolak sebuah pesan dari nomor Anda',
       corps: [
         'Halo,',
-        'WhatsApp menolak pesan pertama dari nomor {{numero}}, yang tertaut ke ruang kerja {{espace}} lewat aplikasi WhatsApp Business. Pesan pertama dari nomor ini (Shopify, Claude, API) ditangguhkan selama 72 jam.',
+        'WhatsApp menolak pesan pertama dari nomor {{numero}}, yang tertaut ke ruang kerja {{espace}} lewat aplikasi WhatsApp Business. Pesan pertama dari nomor ini (Shopify, AI Anda, API) ditangguhkan selama 72 jam.',
         'Balasan kepada pelanggan yang menulis kepada Anda tetap terkirim.',
       ].join('\n\n'),
       bouton: null,
@@ -650,7 +650,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Nomor {{numero}} tidak lagi tertaut ke ruang kerja {{espace}}: perangkat Messaging Me dihapus dari ponsel (WhatsApp Business, Perangkat tertaut). Tidak ada lagi pesan yang keluar atau masuk lewat Messaging Me.',
-        'Untuk menautkannya lagi, minta tautan koneksi baru kepada Claude, di Claude Code: cukup pindai kode QR.',
+        'Untuk menautkannya lagi, minta tautan koneksi baru kepada AI Anda: cukup pindai kode QR.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -659,7 +659,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Nomor {{numero}}, yang tertaut ke ruang kerja {{espace}} lewat aplikasi WhatsApp Business, tidak menerima atau mengirim pesan selama {{jours}} hari: koneksinya ditidurkan. Selama tidur, pesan yang diterimanya tidak sampai ke Messaging Me.',
-        'Untuk membangunkannya, minta tautan koneksi baru kepada Claude, di Claude Code.',
+        'Untuk membangunkannya, minta tautan koneksi baru kepada AI Anda.',
       ].join('\n\n'),
       bouton: null,
     },
@@ -690,17 +690,17 @@ export const ID: TraductionsEmails = {
         'Halo,',
         'Setelah sebuah konfigurasi mulai digunakan di ruang kerja {{espace}}, pemantauan kami menemukan hal yang tidak berjalan sesuai rencana:',
         '{{defauts}}',
-        'Asisten AI konsol tidak bisa menyiapkan perbaikan itu sendiri. Lanjutkan di konsol bersama asisten (“Bantuan”, lalu “Minta didampingi”, di kanan atas setiap layar), atau minta Claude.',
+        'Asisten AI konsol tidak bisa menyiapkan perbaikan itu sendiri. Lanjutkan di konsol bersama asisten (“Bantuan”, lalu “Minta didampingi”, di kanan atas setiap layar), atau minta AI Anda.',
       ].join('\n\n'),
       bouton: 'Buka konsol',
     },
     suivi_sans_correction_claude: {
-      sujet: 'Sebuah perbaikan untuk diminta kepada Claude di ruang kerja {{espace}}',
+      sujet: 'Sebuah perbaikan untuk diminta kepada AI Anda di ruang kerja {{espace}}',
       corps: [
         'Halo,',
         'Setelah sebuah konfigurasi mulai digunakan di ruang kerja {{espace}}, pemantauan kami menemukan hal yang tidak berjalan sesuai rencana:',
         '{{defauts}}',
-        'Minta perbaikannya kepada Claude: Claude menyiapkannya bersama Anda, lalu Anda menerapkannya dalam satu klik.',
+        'Minta perbaikannya kepada AI Anda: AI Anda menyiapkannya bersama Anda, lalu Anda menerapkannya dalam satu klik.',
       ].join('\n\n'),
       bouton: null,
     },

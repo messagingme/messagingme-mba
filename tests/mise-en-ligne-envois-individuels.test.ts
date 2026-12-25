@@ -146,7 +146,7 @@ describe('le oui d’un modèle envoyé à une personne (CSM, B8, livraison 2)',
     const recap = r.ok ? r.valeur.recapitulatif.join(' ') : '';
     expect(recap).toContain('Le modèle « commande_prete » (fr, utility) part vers le +33 •• •• •• 78, avec : « Claire », « 8412 »');
     // L'accord est déclaré au nom de la personne qui a préparé (la fiche le trace ainsi), et le clic le confirme.
-    expect(recap).toContain('Ce clic confirme l’accord de cette personne pour recevoir vos messages, déclaré dans Claude par celle ou celui qui a préparé cet envoi');
+    expect(recap).toContain('Ce clic confirme l’accord de cette personne pour recevoir vos messages, déclaré dans votre IA par celle ou celui qui a préparé cet envoi');
     // 🔴 Jamais le numéro entier sur la page.
     expect(recap).not.toContain(NUMERO);
     // La cible est jugée par les pièces de l'envoi, sur le corps qui partira, sans clé : rien n'est réservé.

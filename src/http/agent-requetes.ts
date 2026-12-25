@@ -309,7 +309,7 @@ export async function modifierAppel(
       || (await deps.requetes.scenariosQuiUtilisent(tenant, id)).length > 0
       || await deps.brancheeSurConsentement(tenant, id))) {
       return refus(403, `cet appel est en service (un agent, un bloc Appel API ou la poussée d’opt-out s’en sert) : ${touches.join(', ')} se `
-        + 'change dans la console (page Connecteurs API), sous les yeux de la personne ; depuis Claude, seuls son nom, ses champs lus et ses valeurs d’essai');
+        + 'change dans la console (page Connecteurs API), sous les yeux de la personne ; depuis une IA connectée, seuls son nom, ses champs lus et ses valeurs d’essai');
     }
   }
   // L'état effectif après écriture (`patch ?? courant`), jamais le seul corps : sinon changer le corps sans

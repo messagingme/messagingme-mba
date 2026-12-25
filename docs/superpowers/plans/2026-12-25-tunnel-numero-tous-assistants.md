@@ -1,10 +1,12 @@
 # Le même tunnel du numéro, quelle que soit l'IA qui l'ouvre
 
 Statut : proposé le 2026-12-25, revérifié deux fois le même jour (plusieurs agents, puis la porte d'entrée et le
-téléphone), puis réparti par Julien (ci-dessous). Lot 1 (la page du lien et les deux outils sans mode) écrit, relu par
-une relecture indépendante (aucun rouge, ses jaunes dans `todo.md`) et poussé le 2026-12-25 : la page part au push,
-l'API attend son déploiement, l'essai réel reste à faire. Le quota, la porte, les lots 2 et 3 sont en cours ; le lot 4
-et le téléphone ne sont pas commencés.
+téléphone), puis réparti par Julien (ci-dessous). Fait le 2026-12-25, chaque lot relu par une relecture indépendante
+(aucun rouge, les jaunes dans `todo.md`) : le lot 1 est en production (la page puis l'API, `d17322a11`) ; le lot 3 est
+publié (plugin 0.3.153, `52b471b1e`) ; le quota, la porte d'entrée et le lot 2 sont poussés, leur déploiement suit.
+Restent : les essais réels (le lien sans mode depuis une IA qui n'est pas Claude, le plugin, la liste des outils chez
+une IA installée sur l'ordinateur), la décision sur la liste des outils, le lot 4 et le téléphone (pas commencés ici),
+et « Quand Meta a fini et que notre page ne le sait pas » (pas commencé, à décider avec Julien).
 
 ## Qui fait quoi (décision de Julien, 2026-12-25)
 

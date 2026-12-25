@@ -48,7 +48,7 @@ export const PHRASE_WOO_QR_CODE = 'Sur un numéro relié par QR code, les messag
 
 export const PHRASE_ATTESTATION_REQUISE_WOO = 'Avant d’allumer une automation WooCommerce, le marchand atteste que les clients de sa '
   + 'boutique ont accepté de recevoir ses messages WhatsApp : la case en tête de Scénario > Automation > WooCommerce, ou depuis '
-  + 'Claude Code, customers_consent_attested à vrai, une fois que le marchand l’a confirmé lui-même. (La case n’apparaît pas : rechargez la page.)';
+  + 'votre IA, customers_consent_attested à vrai, une fois que le marchand l’a confirmé lui-même. (La case n’apparaît pas : rechargez la page.)';
 
 /** L'attestation EN VIGUEUR : la dernière de l'espace, cochée, et donnée pour CETTE adresse de boutique. */
 export async function attestationEnVigueurWoo(deps: { store: Pick<PgWooStore, 'attestation'> }, tenantId: string, adresse: string): Promise<AttestationWoo | null> {

@@ -56,7 +56,7 @@ export type IssueReglage =
 
 export const MESSAGE_BUDGET_INVALIDE = 'Le budget est un montant en euros hors taxes, de 0,01 € à 100 000 €, à deux décimales au plus.';
 export const MESSAGE_BUDGET_RELEVE_INTERDIT =
-  'Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp. Pour le relever ou le retirer, un administrateur le fait en le demandant à Claude.';
+  'Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp. Pour le relever ou le retirer, un administrateur le fait en le demandant à votre IA.';
 export const MESSAGE_BUDGET_360DIALOG =
   'Le budget mensuel des messages WhatsApp ne s’applique pas à un numéro relié par 360dialog : Messaging Me ne compte pas ses envois.';
 

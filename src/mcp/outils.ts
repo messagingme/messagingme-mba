@@ -1614,7 +1614,7 @@ export const OUTILS: OutilMcp[] = [
       + 'its tag is placed (the tag stays, inert), and the conversations that came through it keep their tag. It cannot be '
       + 'undone: a new widget has another code, whose tag must be placed on the site again. To stop it for a while, '
       + 'update_widget with actif false. Nothing changes before an administrator clicks the button of go_live in the console '
-      + '(Claude cannot click it): show the summary, then give the link.',
+      + '(the person clicks it, never you): show the summary, then give the link.',
     annotations: { title: 'Prepare deleting a widget', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     entree: {
       type: 'object',
@@ -1642,7 +1642,7 @@ export const OUTILS: OutilMcp[] = [
       + 'grille gives the plans side by side; Solo (the console for a single user, 250 contacts, no provided number '
       + 'included) is in it, with its price in prixSolo, only while it is on sale. Solo and Pro are paid online (subscribe_pro, '
       + 'formule solo or pro); Business and Entreprise are set up by '
-      + 'Messaging Me on request (the Support page of the console), never paid through Claude. '
+      + 'Messaging Me on request (the Support page of the console), never paid through you. '
       + 'contactsToutesOrigines is always true: in every plan, every contact counts, including those who wrote first, and a '
       + 'full workspace does not let a new customer in (their message is not recorded, the admins get an email), unless a '
       + 'Business or Entreprise workspace chose that its oldest contact makes room. '

@@ -125,7 +125,7 @@ describe('les serveurs MCP des agents depuis Claude (CSM, B10, livraison 4c)', (
     const { deps, creations } = monter();
     for (const base_url of ['https://mcp.client.fr/mcp?api_key=sk_1', 'https://mcp.client.fr/mcp?v=2&token=x', 'https://mcp.client.fr/mcp?accessKey=x']) {
       await expect(outil('create_mcp_server').executer(deps, T, { label: 'X', base_url }, MOI), base_url)
-        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par Claude/), ...page });
+        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par l’IA/), ...page });
     }
     expect(creations).toEqual([]);
     await outil('create_mcp_server').executer(deps, T, { label: 'X', base_url: 'https://mcp.client.fr/mcp?region=eu' }, MOI);
@@ -238,7 +238,7 @@ describe('les serveurs MCP des agents depuis Claude (CSM, B10, livraison 4c)', (
     const { deps, mcp } = monter();
     for (const p of [{ name: 'api_key', source: 'fixe', value: '••••' }, { name: 'token', source: 'fixe', value: 'Bearer x' }]) {
       await expect(outil('update_mcp_tool').executer(deps, T, { server_id: SRV, tool_id: OUT, params: [p] }, MOI), p.name)
-        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par Claude/) });
+        .rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/ne passe jamais par l’IA/) });
     }
     // La clé posée dans la console (api_key, fixe) : la passer en modele l'effacerait, et Claude ne pourrait pas la remettre.
     await expect(outil('update_mcp_tool').executer(deps, T, { server_id: SRV, tool_id: OUT, params: [{ name: 'api_key', source: 'modele' }] }, MOI))

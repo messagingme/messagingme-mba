@@ -31,8 +31,8 @@ const AUTOMATION: ProprieteEntree = {
   type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The automation id (list_automations).',
 };
 const INCONNUE_ICI = 'automation introuvable dans cet espace (list_automations)';
-const QUE_PREPARE = 'nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link.';
+const QUE_PREPARE = 'nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link.';
 
 const NOM: ProprieteEntree = { type: 'string', minLength: 1, maxLength: 120, description: 'An internal name, e.g. "Appointment request".' };
 const DECLENCHEUR: ProprieteEntree = {

@@ -286,7 +286,7 @@ const CRITERE = 'filtre « a acheté dans la collection »';
 
 /** Aucune lecture n'a abouti : le critère est refusé, jamais « personne ». */
 export const REFUS_SANS_LECTURE = `${CRITERE} : les collections de la boutique n’ont pas encore été lues. Ouvrez le volet `
-  + 'Shopify des filtres (ou get_shopify_state depuis Claude), qui lance leur lecture, puis réessayez dans un instant.';
+  + 'Shopify des filtres (ou get_shopify_state depuis votre IA), qui lance leur lecture, puis réessayez dans un instant.';
 /** La dernière lecture s'est heurtée au droit manquant : la phrase dit comment l'ajouter. */
 export const REFUS_SANS_DROIT = `${CRITERE} : les collections ne peuvent pas être lues, l’app Messaging Me de la boutique `
   + 'n’a pas le droit read_products. Ajoutez-le à ses portées, publiez sa nouvelle version, puis réinstallez-la sur la '

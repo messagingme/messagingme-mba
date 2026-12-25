@@ -96,7 +96,7 @@ const OAUTH_MODIFIEE: ProprieteEntree = {
 const page = (): string => adresseEcran(LISTES.connecteurs);
 
 /** Une clé proposée à Claude : refusée, avec ce qu'il faut faire à la place. */
-const PHRASE_CLE = 'une clé, un jeton, un mot de passe ou un secret de client ne passe jamais par Claude : la personne le '
+const PHRASE_CLE = 'une clé, un jeton, un mot de passe ou un secret de client ne passe jamais par l’IA : la personne le '
   + 'colle sur la page Connecteurs API de la console (le système déplié, « Nouveau jeton », « Nouveau mot de passe » ou '
   + '« Nouveau secret client », puis « Enregistrer la clé », ou « Remplacer » si une clé l’était déjà)';
 const phraseCle = (inconnues: readonly string[]): string | undefined =>
@@ -166,7 +166,7 @@ function cleDe(s: SourceVue): { a_coller: false } | { a_coller: true; page: stri
       + `sa clé dans ${champ} et clique « Enregistrer la clé » (le bouton ne dit « Remplacer » qu'une fois une clé enregistrée). `
       + 'Relis-la ensuite (list_connector_systems, aAuthentification), puis active toi-même le système s’il est en brouillon '
       + '(update_connector_system, status active) : aucun agent ne l’appelle avant. Un système désactivé ne se réactive qu’à '
-      + 'sa demande. La clé ne passe jamais par Claude.',
+      + 'sa demande. La clé ne passe jamais par l’IA.',
   };
 }
 
@@ -187,7 +187,7 @@ export const OUTILS_CONNECTEURS: OutilMcp[] = [
     ...ficheOutilMcp('create_connector_system'),
     fonction: 'console',
     description: 'Declares a system that AI agents will call (its API): its name, its base address, how it authenticates. '
-      + 'Its key never goes through Claude: the system is created as a draft, and when its mode needs a key the result '
+      + 'Its key never goes through you: the system is created as a draft, and when its mode needs a key the result '
       + 'gives the console page and the exact gesture of the person, who checks the address shown there and pastes the key, '
       + 'then activates the system. No agent calls it before. A later change of its address, or of its token address, goes '
       + 'through an administrator\'s click (update_connector_system). test_connector_system then checks that it answers.',
@@ -216,9 +216,9 @@ export const OUTILS_CONNECTEURS: OutilMcp[] = [
       + 'stops it. 🔴 A new address, base_url or oauth.token_url (where its key, token or secret, and the data its tools send, '
       + 'will go), is not written here: the tool prepares the whole change for an administrator\'s click and returns its '
       + 'summary (recapitulatif) and go_live, the button of its yes: the link of the console page that shows the old and the '
-      + 'new address, what will be sent there and the agents that use the system (Claude cannot click); get_go_live with '
+      + 'new address, what will be sent there and the agents that use the system (the person clicks, never you); get_go_live with '
       + 'go_live_id then tells what was done. auth none on a system that holds a key is refused (the key would be deleted: '
-      + 'done in the console). Its key never goes through Claude.',
+      + 'done in the console). Its key never goes through you.',
     // Un changement d'adresse prépare un nouveau oui à chaque appel : pas idempotente.
     annotations: ecriture('Update a connected system', false, false),
     entree: {

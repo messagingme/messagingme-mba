@@ -92,8 +92,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'mfa.desactive': ['Double authentification désactivée', 'Two-factor authentication disabled'],
   // Claude connecté par le consentement (migration 0204), et l'accès révoqué depuis la page des clés d'API. Le
   // détail porte le client et les droits, jamais un jeton ni un code.
-  'oauth.autorise': ['Claude autorisé dans l’espace', 'Claude authorized in the workspace'],
-  'oauth.revoque': ['Accès de Claude révoqué', 'Claude access revoked'],
+  'oauth.autorise': ['Une IA autorisée dans l’espace', 'An AI authorized in the workspace'],
+  'oauth.revoque': ['Accès d’une IA révoqué', 'An AI’s access revoked'],
   // Les accès et les portes (2026-09-16) : ces actions s'écrivaient sans libellé, et l'écran montrait leur identifiant.
   'utilisateur.invite': ['Collaborateur invité', 'Teammate invited'],
   // Un lien d'invitation neuf copié depuis Compte et équipe (2026-11-19) : la ligne dit qui l'a tiré, jamais le lien.
@@ -219,7 +219,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   // Une écriture faite par un outil MCP, Claude Code ou demain le CSM virtuel (lot 1 du CSM virtuel, B0c). La cible est
   // l'outil ; le détail porte qui (`par` : une personne connectée ou une clé d'API) et l'écran de ce qui a été fait,
   // jamais les arguments, qui peuvent porter des données de contact.
-  'mcp.ecriture': ['Écriture par un outil (Claude, MCP)', 'Write by a tool (Claude, MCP)'],
+  'mcp.ecriture': ['Écriture par une IA connectée (MCP)', 'Write by a connected AI (MCP)'],
   // Le oui de mise en ligne (lot 1 du CSM virtuel, B2) : le clic d'un admin sur le bouton préparé par Claude, puis ce que
   // l'exécution a donné. La cible est la mise en ligne ; chaque action garde aussi sa propre trace (publication, répondeur).
   'mise_en_ligne.acceptee': ['Mise en ligne acceptée d’un clic', 'Go-live accepted with one click'],

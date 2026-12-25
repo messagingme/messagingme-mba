@@ -884,8 +884,8 @@ function OngletPerimetre({ agent, sansMontant, busy, onSave }: { sansMontant: bo
     <div className={`${cardCls} flex flex-col gap-4`}>
       <p className="text-xs leading-relaxed text-ink-500">
         {t(
-          'Les limites d’une conversation : la première atteinte fait sortir l’agent par « Plafond atteint ». Elles se règlent aussi depuis Claude.',
-          'The limits of a conversation: the first one reached makes the agent leave through “Cap reached”. They can also be set from Claude.',
+          'Les limites d’une conversation : la première atteinte fait sortir l’agent par « Plafond atteint ». Elles se règlent aussi depuis votre IA.',
+          'The limits of a conversation: the first one reached makes the agent leave through “Cap reached”. They can also be set from your AI.',
         )}
       </p>
       {!sansMontant && <BudgetConversation busy={busy} valeur={agent.budgetMicroEur} onSave={(v) => onSave({ budgetMicroEur: v })} />}

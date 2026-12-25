@@ -959,7 +959,7 @@ async function executerPoussee(
   const actuelle = await deps.pousseeOptout.actuelle(tenant);
   if (actuelle === g.requete) return fait;
   if (actuelle !== g.actuelle) {
-    return { ok: false, code: 'modifiee', message: 'le réglage a changé depuis votre clic : ce bouton n’a rien écrit. Demandez à Claude un nouveau bouton.' };
+    return { ok: false, code: 'modifiee', message: 'le réglage a changé depuis votre clic : ce bouton n’a rien écrit. Demandez à votre IA un nouveau bouton.' };
   }
   if (g.requete !== null && (await appelDeLEspace(deps.pousseeOptout, tenant, g.requete)) === null) {
     return { ok: false, code: 'not_found', message: 'cet appel de connecteur n’existe plus dans cet espace : rien n’a été écrit.' };
@@ -1066,14 +1066,14 @@ async function executerConsentement(
     return {
       ok: false, code: 'modifiee',
       message: 'le consentement de ces contacts a changé depuis votre clic (un STOP, un accord, une fiche supprimée) : ce bouton '
-        + 'n’a rien écrit de plus. Demandez à Claude un nouveau bouton.',
+        + 'n’a rien écrit de plus. Demandez à votre IA un nouveau bouton.',
     };
   }
   // L'appel montré, relu comme `poussee_optout` le relit : chaque désabonnement part chez celui que la page a nommé.
   if (g.accord === 'opted_out' && (await deps.pousseeOptout.actuelle(tenant)) !== g.appelId) {
     return {
       ok: false, code: 'modifiee',
-      message: 'l’appel prévenu de chaque désabonnement a changé depuis votre clic : ce bouton n’a rien écrit. Demandez à Claude un '
+      message: 'l’appel prévenu de chaque désabonnement a changé depuis votre clic : ce bouton n’a rien écrit. Demandez à votre IA un '
         + 'nouveau bouton.',
     };
   }
@@ -1093,7 +1093,7 @@ function recapitulatifConsentement(g: Extract<EnvoiGarde, { type: 'consentement_
   const deja = g.deja === 0
     ? []
     : [`${g.deja} ${g.deja > 1 ? 'autres contacts de la sélection y étaient' : 'autre contact de la sélection y était'} déjà.`];
-  const figee = 'La sélection a été figée quand Claude a préparé ce bouton : un contact entré depuis dans ses critères n’est '
+  const figee = 'La sélection a été figée quand votre IA a préparé ce bouton : un contact entré depuis dans ses critères n’est '
     + 'pas touché, et si l’un de ceux-ci change de consentement avant votre clic, le clic n’écrit rien.';
   if (g.accord === 'opted_out') {
     return [
@@ -1107,17 +1107,17 @@ function recapitulatifConsentement(g: Extract<EnvoiGarde, { type: 'consentement_
         : `Chacun de ces désabonnements part, comme un STOP, à l’appel ${nomSur(g.appel)}, prévenu à chaque désabonnement (le `
           + 'numéro de la personne et ce qu’il lit de sa fiche), et aux autres outils branchés qui les suivent (vos webhooks, '
           + 'Batch, HubSpot) : ce qui leur est parti ne se rattrape pas.',
-      `Un désabonnement posé en masse ne se lève plus en masse, ni depuis Claude : il compte comme un STOP, et ${QUI_LEVE_UN_STOP}`,
+      `Un désabonnement posé en masse ne se lève plus en masse, ni depuis votre IA : il compte comme un STOP, et ${QUI_LEVE_UN_STOP}`,
       figee,
     ];
   }
   return [
     `${passe} : ${plusieurs ? 'ils deviennent destinataires' : 'il devient destinataire'} de vos campagnes marketing.`,
-    `Ce clic confirme ${plusieurs ? 'leur' : 'son'} accord, déclaré dans Claude par celle ou celui qui a préparé ce bouton, sous `
+    `Ce clic confirme ${plusieurs ? 'leur' : 'son'} accord, déclaré dans votre IA par celle ou celui qui a préparé ce bouton, sous `
       + 'la responsabilité de l’espace : à n’utiliser que si vous détenez une preuve de ce consentement.',
     ...(g.stopsGardes === 0
       ? []
-      : [`${gardeSonStop(g.stopsGardes)} : un STOP ne se lève pas en masse, ni depuis Claude ; ${QUI_LEVE_UN_STOP}`]),
+      : [`${gardeSonStop(g.stopsGardes)} : un STOP ne se lève pas en masse, ni depuis votre IA ; ${QUI_LEVE_UN_STOP}`]),
     ...deja,
     figee,
   ];
@@ -1156,7 +1156,7 @@ async function executerEffacement(
   if (etat.nombre !== g.messages || etat.dernier !== g.dernier) {
     return {
       ok: false, code: 'modifiee',
-      message: 'la conversation a changé depuis votre clic (un message reçu ou envoyé) : ce bouton n’a rien effacé de plus. Demandez à Claude un nouveau bouton.',
+      message: 'la conversation a changé depuis votre clic (un message reçu ou envoyé) : ce bouton n’a rien effacé de plus. Demandez à votre IA un nouveau bouton.',
     };
   }
   const effaces = await deps.effacementMessages.effacerMessages(tenant, g.conversation);
@@ -1188,7 +1188,7 @@ async function executerSuppressionAgent(deps: DepsEnvoisAuOui, tenant: string, g
   if (a.label !== g.label || repondeur !== g.repondeur) {
     return {
       ok: false, code: 'modifiee',
-      message: 'l’agent a changé depuis votre clic (son nom, ou qui répond au client) : ce bouton n’a rien supprimé. Demandez à Claude un nouveau bouton.',
+      message: 'l’agent a changé depuis votre clic (son nom, ou qui répond au client) : ce bouton n’a rien supprimé. Demandez à votre IA un nouveau bouton.',
     };
   }
   return (await deps.suppressionAgent.agents.remove(tenant, g.agent)) ? { ok: true, etat: 'agent_supprime' } : { ok: true, etat: 'agent_deja_supprime' };
@@ -1251,7 +1251,7 @@ async function executerRenvoi(deps: DepsEnvoisAuOui, tenant: string, g: Extract<
     const manque = Array.isArray(r.details?.missing) ? (r.details.missing as unknown[]).map((n) => `{{${String(n)}}}`).join(', ') : '';
     return {
       ok: false, code: 'missing_var',
-      message: `une variable du modèle manque toujours sur la fiche (${manque}) : rien n’est parti. Corrigez la fiche, puis demandez à Claude un nouveau bouton.`,
+      message: `une variable du modèle manque toujours sur la fiche (${manque}) : rien n’est parti. Corrigez la fiche, puis demandez à votre IA un nouveau bouton.`,
     };
   }
   if (r.details?.code === 'campagne_fermee') return { ok: false, code: 'modifiee', message: `${r.erreur} : rien n’est parti.` };
@@ -1311,7 +1311,7 @@ async function releverQuantite(deps: DepsEnvoisAuOui, tenant: string, d: Extract
     prixHtCentimes = PRIX_OPTION_WA_HT_CENTIMES;
   }
   if (actuel !== depuis) {
-    return refus(409, `Le nombre a changé entre-temps (${actuel} aujourd’hui) : demandez à Claude un nouveau bouton.`, { code: 'quantite_changee' });
+    return refus(409, `Le nombre a changé entre-temps (${actuel} aujourd’hui) : demandez à votre IA un nouveau bouton.`, { code: 'quantite_changee' });
   }
   return { ok: true, valeur: { type: 'quantite_offre', objet, depuis, cible, nom: QUANTITES[objet].nom, prixHtCentimes, periodicite, paiementAOuvrir } };
 }
@@ -1740,7 +1740,7 @@ async function executerWebhook(
     ? await releverConfigurationWebhook(deps, tenant, g.webhook, g.changements)
     : await releverWebhook(deps, tenant, g.type, g.webhook);
   if (!releve.ok || canonique(releve.valeur) !== canonique(g)) {
-    return { ok: false, code: 'modifiee', message: 'le webhook a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+    return { ok: false, code: 'modifiee', message: 'le webhook a changé depuis votre clic : ce bouton n’a rien fait. Demandez à votre IA un nouveau bouton.' };
   }
   if (g.type === 'suppression_webhook') {
     const r = await supprimerWebhook(d, tenant, g.webhook, auteur);
@@ -1829,7 +1829,7 @@ async function executerEmail(
   auteur: { auth: { userId: string } }, audit: AuditSink,
 ): Promise<ResultatAction> {
   const change: ResultatAction = {
-    ok: false, code: 'modifiee', message: 'ce que la page montrait a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.',
+    ok: false, code: 'modifiee', message: 'ce que la page montrait a changé depuis votre clic : ce bouton n’a rien fait. Demandez à votre IA un nouveau bouton.',
   };
   if (g.type === 'suppression_boite_email') {
     if (!(await deps.email.comptes.getById(tenant, g.boite))) return { ok: true, etat: 'boite_deja_supprimee' };
@@ -1969,7 +1969,7 @@ async function executerFormulaire(
   const publier = g.type === 'publication_formulaire';
   const rien = publier ? 'ce bouton n’a rien publié' : 'ce bouton n’a rien retiré';
   const modifiee: ResultatAction = {
-    ok: false, code: 'modifiee', message: 'ce que la page montrait a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.',
+    ok: false, code: 'modifiee', message: 'ce que la page montrait a changé depuis votre clic : ce bouton n’a rien fait. Demandez à votre IA un nouveau bouton.',
   };
   const f = await deps.formulaires.flows.getById(g.formulaire, tenant);
   if (!f) return publier ? { ok: false, code: 'not_found', message: `le formulaire n’existe plus : ${rien}` } : { ok: true, etat: 'formulaire_deja_retire' };
@@ -2103,7 +2103,7 @@ async function executerAutomation(
   if (memeReglageAutomation(reglageDe(actuel), g.reglage)) return { ok: true, etat: 'automation_deja_modifiee' };
   const releve = await releverConfigurationAutomation(deps, tenant, g.automation, g.changements);
   if (!releve.ok || canonique(releve.valeur) !== canonique(g)) {
-    return { ok: false, code: 'modifiee', message: 'l’automation a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+    return { ok: false, code: 'modifiee', message: 'l’automation a changé depuis votre clic : ce bouton n’a rien fait. Demandez à votre IA un nouveau bouton.' };
   }
   try {
     const r = await modifierAutomation(deps.automations.route, tenant, g.automation, g.reglage, undefined);
@@ -2203,7 +2203,7 @@ async function executerConnecteur(
   if (canonique(configDe(actuel)) === canonique(g.apres)) return { ok: true, etat: 'connecteur_deja_modifie' };
   const releve = await releverConfigurationConnecteur(deps, tenant, g.systeme, g.changements);
   if (!releve.ok || canonique(releve.valeur) !== canonique(g)) {
-    return { ok: false, code: 'modifiee', message: 'le système a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+    return { ok: false, code: 'modifiee', message: 'le système a changé depuis votre clic : ce bouton n’a rien fait. Demandez à votre IA un nouveau bouton.' };
   }
   const r = await modifierSystemeHttp({ sources: deps.connecteurs.sources, audit }, tenant, g.systeme, g.changements, auteur, { cleGardee: true });
   return r.ok ? { ok: true, etat: 'connecteur_modifie' } : { ok: false, code: r.statut === 404 ? 'not_found' : 'refuse', message: r.erreur };
@@ -2310,7 +2310,7 @@ async function executerSuppressionWidget(
   const releve = await releverSuppressionWidget(deps, tenant, g.widget);
   if (!releve.ok) return { ok: true, etat: 'bulle_deja_supprimee' };
   if (canonique(releve.valeur) !== canonique(g)) {
-    return { ok: false, code: 'modifiee', message: 'la bulle a changé depuis votre clic : ce bouton n’a rien fait. Demandez à Claude un nouveau bouton.' };
+    return { ok: false, code: 'modifiee', message: 'la bulle a changé depuis votre clic : ce bouton n’a rien fait. Demandez à votre IA un nouveau bouton.' };
   }
   const r = await supprimerWidget(deps.widgets, tenant, g.widget);
   if (r.ok) return { ok: true, etat: 'bulle_supprimee' };
@@ -2382,7 +2382,7 @@ async function executerPublicationChaine(
   const releve = await releverPublicationChaine(deps, tenant, { type: 'publication_chaine', texte: g.texte, media: g.media, lien: g.lien });
   if (!releve.ok) return { ok: false, code: 'refuse', message: releve.erreur };
   if (canonique(releve.valeur) !== canonique(g)) {
-    return { ok: false, code: 'modifiee', message: 'Le post, le lien de son bouton ou son scénario ont changé depuis votre clic : rien n’a été publié. Demandez à Claude un nouveau bouton.' };
+    return { ok: false, code: 'modifiee', message: 'Le post, le lien de son bouton ou son scénario ont changé depuis votre clic : rien n’a été publié. Demandez à votre IA un nouveau bouton.' };
   }
   const r = await deps.chaine.publication.publier({ tenantId: tenant, text: g.texte, mediaUrl: g.media ?? undefined, linkId: g.lien ?? undefined });
   if (r.kind === 'publie') return etatDuPost('post_publie', tenant, r.avertissements);
@@ -2434,7 +2434,7 @@ async function executerSuppressionScenario(
   if (canonique(releve.valeur) !== canonique(g)) {
     return {
       ok: false, code: 'modifiee',
-      message: 'le scénario a changé depuis votre clic (ce qui le lance, ses contacts en cours, sa publication) : ce bouton n’a rien supprimé. Demandez à Claude un nouveau bouton.',
+      message: 'le scénario a changé depuis votre clic (ce qui le lance, ses contacts en cours, sa publication) : ce bouton n’a rien supprimé. Demandez à votre IA un nouveau bouton.',
     };
   }
   const r = await supprimerScenarioDeLaConsole(deps.suppressionScenario.route, tenant, g.scenario);
@@ -2466,7 +2466,7 @@ function recapitulatifSuppressionScenario(g: Extract<EnvoiGarde, { type: 'suppre
     ...(g.outils.length > 0 ? [`Les outils d’agent qui le visent ne pourront plus le lancer, chaque appel sera refusé : ${g.outils.map(porteur).join(', ')}.`] : []),
     ...(g.lienDEssai ? ['Son lien d’essai ne lance plus rien.'] : []),
     ...(g.publie ? [`Une application qui le lance par son code (${g.code}) ou par son nom, par l’API, Make ou Zapier, reçoit une erreur.`] : []),
-    'La suppression ne se rattrape pas : un scénario refait aurait un autre code, et ses blocs d’autres codes. Claude vous a montré lequel dans la conversation, avant de vous envoyer ici.',
+    'La suppression ne se rattrape pas : un scénario refait aurait un autre code, et ses blocs d’autres codes. Votre IA vous a montré lequel dans la conversation, avant de vous envoyer ici.',
   ];
 }
 
@@ -2519,7 +2519,7 @@ function recapitulatifConnecteur(g: Extract<EnvoiGarde, { type: 'configuration_c
     lignes.push(g.statutAvant === 'active' ? 'Le système reste actif : rien ne s’interrompt.' : 'Le système s’active dès le clic : ce qui l’appelle part aussitôt vers la nouvelle adresse.');
   }
   lignes.push('Vérifiez que ce sont bien les adresses que vous ou votre prestataire avez données : le nom de chaque serveur y est '
-    + 'écrit comme le réseau le lit (une lettre d’un autre alphabet y apparaît en « xn-- »). Claude vous a montré ce changement '
+    + 'écrit comme le réseau le lit (une lettre d’un autre alphabet y apparaît en « xn-- »). Votre IA vous a montré ce changement '
     + 'dans la conversation, avant de vous envoyer ici.');
   return lignes;
 }
@@ -2817,6 +2817,9 @@ function corpsIndividuel(
     ...(valeurs.length > 0 ? { params: valeurs.map((v, i) => ({ position: i + 1, source: { type: 'literal', value: v } })) } : {}),
     recipients: [{
       ...('telephone' in personne ? { phone: personne.telephone } : { contactId: personne.contact }),
+      // 🔴 Cette phrase ne se réécrit PAS avec les autres (« votre IA », 2026-12-25) : elle entre dans l'empreinte de la clé
+      // d'idempotence. Changée, un envoi déjà parti puis repris de part et d'autre d'un déploiement serait refusé en 422,
+      // la page dirait de redemander un bouton, et ce second bouton, d'une autre clé, ferait partir le message deux fois.
       consent: 'opted_in', consentSource: `déclaré dans Claude par ${declarePar}`,
     }],
   };
@@ -2994,7 +2997,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     const avec = g.valeurs.length > 0 ? `, avec : ${g.valeurs.map((v) => `« ${v} »`).join(', ')}` : '';
     // Le clic confirme l'accord que la personne qui a préparé a déclaré dans Claude (la fiche le trace à son nom) : l'admin
     // qui clique le lit ici.
-    const accord = 'Ce clic confirme l’accord de cette personne pour recevoir vos messages, déclaré dans Claude par celle ou '
+    const accord = 'Ce clic confirme l’accord de cette personne pour recevoir vos messages, déclaré dans votre IA par celle ou '
       + 'celui qui a préparé cet envoi, sous la responsabilité de l’espace : sa fiche passe en « accepte » (marketing '
       + 'compris). Une personne qui a répondu STOP ne reçoit rien.';
     if (g.type === 'modele') {
@@ -3027,7 +3030,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       `${ceux} La conversation reste dans l’Inbox, vide.`,
       'La fenêtre de 24 heures se calcule sur le dernier message reçu : après l’effacement, elle est fermée, et vous ne '
         + 'pourrez plus répondre librement à ce contact tant qu’il ne vous aura pas réécrit.',
-      'Claude vous a montré laquelle dans la conversation, avant de vous envoyer ici. L’effacement ne se rattrape pas.',
+      'Votre IA vous a montré laquelle dans la conversation, avant de vous envoyer ici. L’effacement ne se rattrape pas.',
     ];
   }
   if (g.type === 'suppression_agent') {
@@ -3036,14 +3039,14 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       `L’agent IA « ${g.label} » est supprimé pour de bon : ses conversations, ses outils et sa base de connaissance partent `
         + 'avec lui, et les blocs de scénario qui l’utilisent cesseront de répondre.',
       ...(g.repondeur ? ['C’est lui qui répond au client : les messages que personne ne tient iront à l’équipe.'] : []),
-      'Claude vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
+      'Votre IA vous a montré lequel dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
     ];
   }
   if (g.type === 'renvoi_destinataire') {
     return [
       `Le destinataire en échec de ${g.nom} reçoit à nouveau ${g.modele ?? 'son premier message'}, avec ses variables relues sur sa fiche, dès votre clic.`,
       ...(g.erreur === null ? [] : [`Son échec : ${g.erreur}`]),
-      'Si une variable manque toujours sur sa fiche, rien ne part, et le clic le dit. Claude vous a montré lequel dans la '
+      'Si une variable manque toujours sur sa fiche, rien ne part, et le clic le dit. Votre IA vous a montré lequel dans la '
         + 'conversation, avant de vous envoyer ici. Un message parti ne se rattrape pas.',
     ];
   }
@@ -3093,7 +3096,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       `L’application « ${g.client} »${provenanceEnFrancais(g.marque, g.hote)} perd son accès à l’espace dès votre clic${g.connectee ? '' : ' (elle était déjà déconnectée)'} : son prochain appel est refusé, et elle devra demander une nouvelle autorisation.`,
       ...(g.cles.length === 0 ? [] : [g.cles.length === 1 ? `La clé d’API ${noms}, qu’elle a créée, est révoquée avec elle.` : `Les clés d’API ${noms}, qu’elle a créées, sont révoquées avec elle.`]),
       ...(g.adresses.length === 0 ? [] : [g.adresses.length === 1 ? `Le webhook vers ${hotes}, qu’elle a créé, est mis en pause.` : `Les webhooks vers ${hotes}, qu’elle a créés, sont mis en pause.`]),
-      ...(g.courante ? ['C’est la connexion par laquelle Claude a préparé ce bouton : Claude devra être reconnecté, et les autres boutons qu’il a préparés et que personne n’a encore cliqués ne serviront plus.'] : []),
+      ...(g.courante ? ['C’est la connexion par laquelle votre IA a préparé ce bouton : elle devra être reconnectée, et les autres boutons qu’elle a préparés et que personne n’a encore cliqués ne serviront plus.'] : []),
       'Une révocation ne se rattrape pas.',
     ];
   }
@@ -3668,7 +3671,7 @@ export async function executerEnvoi(
     if (canonique(etat) !== canonique(g.etat) || (pause?.motif ?? null) !== g.motif) {
       return {
         ok: false, code: 'modifiee',
-        message: 'la campagne a changé depuis votre clic (un envoi, une pause) : ce bouton n’a rien relancé. Demandez à Claude un nouveau bouton.',
+        message: 'la campagne a changé depuis votre clic (un envoi, une pause) : ce bouton n’a rien relancé. Demandez à votre IA un nouveau bouton.',
       };
     }
     const quand = g.reprise || g.etat.prevueLe === null ? null : new Date(g.etat.prevueLe);
@@ -3706,7 +3709,7 @@ async function executerIndividuel(deps: DepsEnvoisAuOui, tenant: string, g: Envo
       ok: false, code: 'trop_tard',
       message: `ce clic, du ${dateDeParis(ctx.accepteeLe)}, date de plus de 23 heures : l’envoi ne repart plus d’ici, pour ne `
         + `jamais partir deux fois. Regardez d’abord dans Campagnes si l’envoi ${ligne} de ce jour-là est parti, avant de `
-        + 'demander à Claude un nouveau bouton.',
+        + 'demander à votre IA un nouveau bouton.',
     };
   }
   // Une ligne effacée ne porte plus de quoi envoyer : rien ne part.

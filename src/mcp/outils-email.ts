@@ -40,12 +40,12 @@ export interface DepsEmailMcp {
 const MOTIF_EMAIL = z.regexes.email.source;
 const BOITE: ProprieteEntree = { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The mailbox id (list_email_accounts).' };
 const MODELE: ProprieteEntree = { type: 'string', format: 'uuid', minLength: 1, maxLength: 100, description: 'The email template id (list_email_templates).' };
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 /** Ce qui ne se règle que dans la console : le serveur, et le mot de passe qui irait vers lui. */
 const CHAMPS_DE_LA_CONSOLE = /host|port|secure|username|user|pass|mot_de_passe|secret/i;
 const PHRASE_CONSOLE = 'l’hôte, le port, la sécurité, l’identifiant et le mot de passe d’une boîte se règlent dans la console '
-  + '(E-mail SMTP), où le mot de passe se tape : il ne passe jamais par Claude, et celui qui est stocké partirait sinon vers '
+  + '(E-mail SMTP), où le mot de passe se tape : il ne passe jamais par l’IA, et celui qui est stocké partirait sinon vers '
   + 'le nouveau serveur';
 
 function idDe(args: Record<string, unknown>, cle: 'account_id' | 'template_id', liste: string): string {
@@ -248,7 +248,7 @@ export const OUTILS_EMAIL: OutilMcp[] = [
       'Changes an email template, as the console Templates page does; only the fields provided change. A scenario sends its '
       + 'emails with nobody reading them first: when one sends this template (by its online, scheduled or draft version), a '
       + 'change of its format, subject or body is prepared, and nothing changes before an administrator clicks the button of '
-      + 'go_live in the console (Claude cannot click it), on a page that shows what changes in the subject and body, and the '
+      + 'go_live in the console (the person clicks it, never you), on a page that shows what changes in the subject and body, and the '
       + 'scenarios concerned: show the summary, then give the link. A change over 3,000 characters in one place cannot be '
       + 'shown there: it is made in the console. Otherwise, and for its name, it changes at once. Returns the template, or '
       + 'the summary and go_live.',
@@ -299,7 +299,7 @@ export const OUTILS_EMAIL: OutilMcp[] = [
       'Deletes an email template, as the console Templates page does. When a scenario sends it (by its online, scheduled or '
       + 'draft version), its "Send email" block would stop on an error without sending: the deletion is then prepared, and '
       + 'nothing changes before an '
-      + 'administrator clicks the button of go_live in the console (Claude cannot click it), on a page that names those '
+      + 'administrator clicks the button of go_live in the console (the person clicks it, never you), on a page that names those '
       + 'scenarios: show the summary, then give the link. Otherwise it is deleted at once. Returns the deletion, or the '
       + 'summary and go_live.',
     annotations: ecriture('Delete an email template', false, false),

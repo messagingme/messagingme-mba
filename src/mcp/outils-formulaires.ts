@@ -34,8 +34,8 @@ const FORMULAIRE: ProprieteEntree = {
   type: 'string', pattern: ID_FORMULAIRE.source, minLength: 1, maxLength: 40, description: 'The form id (list_whatsapp_forms).',
 };
 const FORMULAIRE_INCONNU_ICI = 'formulaire introuvable dans cet espace (list_whatsapp_forms)';
-const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (Claude cannot '
-  + 'click it): show the summary, then give the link. Returns the summary and go_live.';
+const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
+  + 'never you): show the summary, then give the link. Returns the summary and go_live.';
 const IMAGE_EN_CONSOLE = 'une image se pose dans la console (Formulaires) : son fichier ne passe pas par la conversation';
 
 const CONDITION: ProprieteEntree = {

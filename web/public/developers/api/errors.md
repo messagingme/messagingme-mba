@@ -213,7 +213,7 @@ Que faire : Si le message commence par « Ce numéro n’a pas de place dans l�
 
 Le budget mensuel des messages WhatsApp de l’espace (un numéro payé par carte chez Meta) ne couvre pas ce message, compté au tarif le plus élevé de Meta : rien de ce que Meta facture ne part, les messages qu’il ne facture pas partent toujours. Rendu comme whatsapp_credit_exhausted ; rien n’est créé.
 
-Que faire : Un admin relève le budget mensuel des messages WhatsApp en le demandant à Claude ; sinon les envois facturés reprennent le 1er du mois.
+Que faire : Un admin relève le budget mensuel des messages WhatsApp en le demandant à votre IA ; sinon les envois facturés reprennent le 1er du mois.
 
 <a id="budget_raise_forbidden"></a>
 
@@ -221,7 +221,7 @@ Que faire : Un admin relève le budget mensuel des messages WhatsApp en le deman
 
 Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp : le relever ou le retirer est réservé à un administrateur. Rendu par PATCH /v1/message-budget.
 
-Que faire : Un admin relève ou retire le budget en le demandant à Claude.
+Que faire : Un admin relève ou retire le budget en le demandant à votre IA.
 
 <a id="budget_not_supported"></a>
 

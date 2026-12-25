@@ -51,7 +51,7 @@ export function AuditJournal({ tenantId }: { tenantId: string }) {
 
   const libelleAction = (action: string): string => (ACTIONS_JOURNAL[action] ? t(...ACTIONS_JOURNAL[action]!) : action);
   const CANAUX: Record<string, [string, string]> = {
-    console: ['Console', 'Console'], api: ['API', 'API'], mcp: ['Claude', 'Claude'], ops: ['Équipe Messaging Me', 'Messaging Me team'],
+    console: ['Console', 'Console'], api: ['API', 'API'], mcp: ['IA connectée', 'Connected AI'], ops: ['Équipe Messaging Me', 'Messaging Me team'],
     systeme: ['Système', 'System'],
   };
   const libelleCanal = (canal: string): string => (CANAUX[canal] ? t(...CANAUX[canal]!) : canal);

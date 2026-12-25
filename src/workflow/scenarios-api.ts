@@ -443,7 +443,7 @@ export async function remplacerScenario(
   if (options.brouillon === true) return remplacerLeBrouillon(deps, tenantId, ref, corps, empreinte.trim());
   const avant = await deps.scenarios.lireParApi(tenantId, ref);
   if (!avant) return introuvable();
-  if (avant.origine !== 'api') return echec('scenario_managed_in_console', 'ce scénario a été créé dans la console : seule la console le publie (Claude peut en écrire le brouillon)');
+  if (avant.origine !== 'api') return echec('scenario_managed_in_console', 'ce scénario a été créé dans la console : seule la console le publie (une IA connectée peut en écrire le brouillon)');
   const p = await preparer(deps, tenantId, corps, avant.graph, { publieSansClic: origine === 'mcp', brouillon: false });
   if (!p.ok) return p;
 
@@ -451,7 +451,7 @@ export async function remplacerScenario(
   // console a pu publier ou enregistrer un brouillon.
   type Refus = ResultatScenario<never>;
   const controle = (l: LigneApi): Refus | null => {
-    if (l.origine !== 'api') return echec('scenario_managed_in_console', 'ce scénario a été créé dans la console : seule la console le publie (Claude peut en écrire le brouillon)');
+    if (l.origine !== 'api') return echec('scenario_managed_in_console', 'ce scénario a été créé dans la console : seule la console le publie (une IA connectée peut en écrire le brouillon)');
     const publie = empreinteDe(l.graph);
     if (publie === null) {
       // Un scénario écrit en brouillon par Claude (CSM, B4) n'a pas encore de version publiée : il ne se remplace qu'en
@@ -464,7 +464,7 @@ export async function remplacerScenario(
     // Un brouillon de la console qui décrit autre chose serait effacé par la publication : refusé. Un brouillon qui
     // n'a bougé que des blocs (l'éditeur réenregistre à l'ouverture) ne bloque rien.
     if (l.draftGraph && l.draftGraph.nodes.length > 0 && empreinteDe(l.draftGraph) !== publie) {
-      return echec('scenario_changed', 'un brouillon attend d’être publié sur ce scénario (fait dans la console, ou par Claude) : publiez-le ou abandonnez-le dans la console, puis relisez-le');
+      return echec('scenario_changed', 'un brouillon attend d’être publié sur ce scénario (fait dans la console, ou par une IA connectée) : publiez-le ou abandonnez-le dans la console, puis relisez-le');
     }
     return null;
   };
@@ -500,7 +500,7 @@ async function remplacerLeBrouillon(
     // 🔴 Le nom n'a pas de brouillon : l'écrire renommerait le scénario EN LIGNE, sans clic, et un envoi qui le vise par son
     // nom (`/v1/sends`, Make, Zapier) tomberait en 404 (relecture du lot D). Libre tant que rien n'est publié.
     if (l.graph.nodes.length > 0 && !memeNom(l.name, p.valeur.recette.nom)) {
-      return echec('invalid_body', `en brouillon, le nom d’un scénario en ligne ne change pas : gardez « ${l.name} » (un nouveau nom se donne seul : rename_scenario depuis Claude, ou la console)`, { chemin: 'nom' });
+      return echec('invalid_body', `en brouillon, le nom d’un scénario en ligne ne change pas : gardez « ${l.name} » (un nouveau nom se donne seul : rename_scenario depuis une IA connectée, ou la console)`, { chemin: 'nom' });
     }
     return null;
   };

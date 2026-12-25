@@ -104,7 +104,7 @@ function QuestionsDuLien({ tenantId, api, sansNumeroFourni, ia, connecte, surCon
             reponses={(['mien', 'notre'] as const).map((r) => ({ cle: r, libelle: QUESTION_LIGNE_NUMERO[r], choisir: () => repondre(r) }))} />
         </div>
       )}
-      {voie === 'mien' && <NumeroExistantParLaLigne tenantId={tenantId} api={apiLue} surConnexion={surConnexion} surOccupe={setOccupe} />}
+      {voie === 'mien' && <NumeroExistantParLaLigne surLaPageDuLien tenantId={tenantId} api={apiLue} surConnexion={surConnexion} surOccupe={setOccupe} />}
       {voie === 'notre' && (
         <ParcoursNumero tenantId={tenantId} api={apiLue} choixInitial="fourni" parLaLigne retour="brancher" connecte={connecte}
           surConnexion={surConnexion} surOccupe={setOccupe} ia={ia} />

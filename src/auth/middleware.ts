@@ -262,14 +262,14 @@ export function makeRequireAdminOuLien(o: {
     }
     if (o.limiteur && !(await consommerAvecEntetes(o.limiteur, lien.userId, reply))) return;
     if (!o.loadState) {
-      await reply.code(401).send({ error: 'lien non vérifiable : redemandez-en un à Claude' });
+      await reply.code(401).send({ error: 'lien non vérifiable : redemandez-en un à votre IA' });
       return;
     }
     const etat = await o.loadState(lien.userId, lien.tenantId);
     // Un lien émis avant l'époque des sessions de l'identité (réinitialisation ou changement du mot de passe, facteur
     // effacé) tombe comme une session : un lien gardé par un tiers ne survit pas à la reprise du compte.
     if (!etat || etat.disabled || sessionAnterieure(lien.emisLe, etat.sessionsDepuis)) {
-      await reply.code(401).send({ error: 'lien révoqué : redemandez-en un à Claude' });
+      await reply.code(401).send({ error: 'lien révoqué : redemandez-en un à votre IA' });
       return;
     }
     if (etat.tenantStatus === 'locked') {
