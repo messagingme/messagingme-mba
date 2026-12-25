@@ -7680,7 +7680,7 @@ passent par la même page « Autoriser ». Un client qui publie une fiche d'iden
 son domaine ; un client qui s'enregistre (Cursor, VS Code) y apparaît « non vérifié », son nom étant celui qu'il
 déclare ; les deux avec un avertissement (vérifier qu'on vient de lancer cette connexion), et la phrase sur les
 données nomme l'éditeur de l'application au lieu d'Anthropic. Le client reçoit son code sur une adresse https, ou sur
-localhost et 127.0.0.1 : un retour par un schéma d'application (`cursor://`) est refusé. Comme pour Claude : toutes
+localhost, 127.0.0.1 et [::1] : un retour par un schéma d'application (`cursor://`) est refusé. Comme pour Claude : toutes
 les offres, seul un administrateur autorise, et les outils réservés à une personne (connecter un numéro, créer un
 agent) s'ouvrent. « Applications autorisées » dit « non vérifié » et l'hôte de retour. Un espace créé par cette
 connexion est marqué comme né d'un client MCP. Essai réel dû : ChatGPT, puis Lovable.

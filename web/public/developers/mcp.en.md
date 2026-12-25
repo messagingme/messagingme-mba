@@ -64,7 +64,7 @@ No key to copy: OAuth authorization. The same tools as with the plugin, on behal
 3. Check, without changing anything: ask “Where does my workspace stand?”. The assistant reads the workspace state (get_setup_state) and tells the next step.
 
 - The authorization page says where the client’s name comes from: verified for Claude, published by its domain for a client with an identity document (ChatGPT), unverified for a client that registers itself (Cursor, VS Code).
-- The client receives its code on an https address, or on localhost and 127.0.0.1: a return through an app scheme (cursor://) is refused.
+- The client receives its code on an https address, or on localhost, 127.0.0.1 and [::1]: a return through an app scheme (cursor://) is refused.
 
 <a id="cle"></a>
 

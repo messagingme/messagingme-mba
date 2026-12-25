@@ -20,6 +20,9 @@ describe('la politique des adresses de retour d’un client non épinglé', () =
       'http://localhost:8787/callback',
       'http://127.0.0.1:33418/',
       'http://localhost/callback',
+      'http://[::1]:8080/callback',
+      'http://[::1]/callback',
+      'http://[::1]:8787',
     ]) expect(adresseDeRetourPermise(ok), ok).toBe(true);
   });
 
@@ -28,7 +31,10 @@ describe('la politique des adresses de retour d’un client non épinglé', () =
       'cursor://anysphere.cursor-mcp/oauth/callback',
       'vscode://vscode.github-authentication/did-authenticate',
       'http://evil.test/callback',
-      'http://[::1]:8080/callback',
+      'http://[0:0:0:0:0:0:0:1]:8080/callback',
+      'http://[::2]:8080/callback',
+      'http://[::1]@evil.test/',
+      'http://[::1]:80@evil.test/callback',
       'https://localhost@evil.test/callback',
       'https://chatgpt.com/cb?x=1',
       'https://chatgpt.com/cb#f',
@@ -44,6 +50,15 @@ describe('la politique des adresses de retour d’un client non épinglé', () =
     const c: ClientResolu = { id: 'mcl_x', nom: 'X', adressesDeRetour: ['http://127.0.0.1:8787'], marque: 'declaree' };
     expect(adresseDeRetourAcceptee(c, 'http://127.0.0.1:9999/')).toBe(true);
     expect(adresseDeRetourAcceptee(c, 'http://127.0.0.1:9999')).toBe(true);
+  });
+
+  it('🔴 [::1] vaut 127.0.0.1 au retour : tout port, le même chemin, sa forme courte seulement, jamais un autre hôte', () => {
+    const c: ClientResolu = { id: 'mcl_x', nom: 'X', adressesDeRetour: ['http://[::1]:8787/callback'], marque: 'declaree' };
+    expect(adresseDeRetourAcceptee(c, 'http://[::1]:51234/callback')).toBe(true);
+    for (const non of [
+      'http://[::1]:51234/autre', 'http://[0:0:0:0:0:0:0:1]:51234/callback', 'http://[::2]:51234/callback',
+      'http://127.0.0.1:51234/callback', 'http://[::1]@evil.test/callback',
+    ]) expect(adresseDeRetourAcceptee(c, non), non).toBe(false);
   });
 
   it('un client déclaré avec un port de boucle locale reçoit son code sur un autre port, jamais sur un autre chemin', () => {

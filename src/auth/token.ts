@@ -1,4 +1,4 @@
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT, errors, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { nomDIa } from '../../web/lib/partage/nom-ia';
 import { MODES_NUMERO } from '../../web/lib/partage/parcours-numero';
@@ -310,6 +310,23 @@ export function signDemandeOauth(d: DemandeOauth, secret: string): Promise<strin
 }
 export function verifyDemandeOauth(token: string, secret: string): Promise<DemandeOauth | null> {
   return verifierKind('oauth_demande', demandeOauth, token, secret);
+}
+
+/**
+ * La demande que portait un jeton ÉCHU : signature bonne, délai passé ; `null` pour tout autre jeton, valide compris.
+ * 🔴 Pour DIRE quel client est arrivé trop tard (`src/oauth/traces-refus.ts`), jamais pour autoriser : une demande échue
+ * reste refusée par `verifyDemandeOauth`, seule lecture des routes. La bibliothèque ne juge le délai qu'une fois la
+ * signature vérifiée, et rend alors le contenu avec son erreur.
+ */
+export async function demandeOauthEchue(token: string, secret: string): Promise<DemandeOauth | null> {
+  try {
+    await jwtVerify(token, key(secret), { algorithms: ['HS256'] });
+    return null;
+  } catch (err) {
+    if (!(err instanceof errors.JWTExpired) || err.payload.kind !== 'oauth_demande') return null;
+    const lu = demandeOauth.safeParse(err.payload);
+    return lu.success ? lu.data : null;
+  }
 }
 
 /**

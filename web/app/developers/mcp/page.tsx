@@ -158,8 +158,8 @@ function McpInner({ session }: { session: Session | null }) {
           </li>
           <li>
             {t(
-              'Le client reçoit son code sur une adresse https, ou sur localhost et 127.0.0.1 : un retour par un schéma d’application (cursor://) est refusé.',
-              'The client receives its code on an https address, or on localhost and 127.0.0.1: a return through an app scheme (cursor://) is refused.',
+              'Le client reçoit son code sur une adresse https, ou sur localhost, 127.0.0.1 et [::1] : un retour par un schéma d’application (cursor://) est refusé.',
+              'The client receives its code on an https address, or on localhost, 127.0.0.1 and [::1]: a return through an app scheme (cursor://) is refused.',
             )}
           </li>
         </Liste>

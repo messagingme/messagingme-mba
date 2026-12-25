@@ -124,8 +124,8 @@ export function estAdresseDeFiche(id: string): boolean {
     && u.pathname !== '/' && u.href === id;
 }
 
-/** Les deux seuls hôtes de boucle locale qu'une fiche déclare. `[::1]` n'en fait pas partie. */
-const BOUCLE_LOCALE = new Set(['localhost', '127.0.0.1']);
+/** Les hôtes de boucle locale acceptés en `http`, tels que l'analyseur d'adresses les rend : `[::1]` vaut `127.0.0.1` (RFC 8252, 7.3). */
+const BOUCLE_LOCALE = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
  * L'adresse de retour est-elle acceptée pour ce client ? Égalité exacte avec une adresse déclarée, à une seule
@@ -161,8 +161,8 @@ function boucleLocaleSansPort(uri: string): string | null {
 
 /**
  * La politique des adresses de retour d'un client NON épinglé (décision de Julien du 2026-10-09, spec § 4) : `https`
- * sur tout hôte, ou la boucle locale `http://localhost` et `http://127.0.0.1` sur tout port. Ni identifiants, ni
- * requête, ni fragment, et identique à sa reconstruction. Les schémas d'application (`cursor://`, `vscode://`) sont
+ * sur tout hôte, ou la boucle locale `http://localhost`, `http://127.0.0.1` et `http://[::1]` sur tout port. Ni
+ * identifiants, ni requête, ni fragment, et identique à sa reconstruction (`[0:0:0:0:0:0:0:1]` est refusé). Les schémas d'application (`cursor://`, `vscode://`) sont
  * refusés : n'importe quelle application de la machine peut en revendiquer un.
  */
 export function adresseDeRetourPermise(uri: string): boolean {

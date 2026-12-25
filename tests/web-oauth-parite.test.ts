@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import Fastify from 'fastify';
 import { registerOauth, type OauthRouteDeps } from '../src/http/oauth';
+import { creerTracesRefus } from '../src/oauth/traces-refus';
 import { registerOauthConsentement, type OauthConsentementRouteDeps } from '../src/http/oauth-consentement';
 import { DEMANDE_EXPIREE } from '../src/oauth/autoriser';
 import { DROITS_OAUTH } from '../src/oauth/metadonnees';
@@ -59,8 +60,8 @@ describe('🔴 chaque appel de la console vise une route que le serveur monte', 
       for (const m of [r.method].flat()) montees.add(`${m} ${r.path}`);
     });
     // Rien n'est appelé : on ne fait que monter, pour lire les adresses.
-    registerOauth(app, {} as OauthRouteDeps, ADRESSES, {} as CompteurDebit);
-    registerOauthConsentement(app, {} as OauthConsentementRouteDeps, async () => {}, ADRESSES);
+    registerOauth(app, {} as OauthRouteDeps, ADRESSES, {} as CompteurDebit, creerTracesRefus());
+    registerOauthConsentement(app, {} as OauthConsentementRouteDeps, async () => {}, ADRESSES, creerTracesRefus());
     await app.ready();
     await app.close();
 

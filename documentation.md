@@ -7126,8 +7126,12 @@ clique « Autoriser » dans un espace où elle est admin, et Claude reçoit un j
   invisible, ni « Claude »). Le serveur REMPLACE ce qu'il ne fait pas (RFC 7591, § 2) : une adresse de retour hors
   politique est écartée et seul un client sans adresse utilisable est refusé (Cursor déclare aussi `cursor://`), un
   mode d'authentification avec secret devient `none`. Plafonds de l'enregistrement et des fiches : par adresse du client
-  (`CF-Connecting-IP`, `ipIndicative` : `req.ip` est le proxy) ET globaux, en secours d'un en-tête forgé. Les adresses de retour d'un client non épinglé : `https`, ou `http://localhost` et
-  `127.0.0.1` sur tout port, rien d'autre (`adresseDeRetourPermise`, décision de Julien). L'échange et le
+  (`CF-Connecting-IP`, `ipIndicative` : `req.ip` est le proxy) ET globaux, en secours d'un en-tête forgé. Les adresses de retour d'un client non épinglé : `https`, ou `http://localhost`,
+  `127.0.0.1` et `[::1]` sur tout port, rien d'autre (`adresseDeRetourPermise`, décision de Julien). Une inscription
+  refusée (`oauth_inscription_refusee` : nom nettoyé, schéma et hôte des retours, raison) et une demande que le
+  consentement ne sait pas lire (`oauth_demande_refusee` : « échue », avec son client, ou « illisible ») laissent une ligne
+  de journal, jamais le corps ni l'IP ; soixante par minute et par copie au plus, puis `oauth_traces_tues` dit combien
+  manquent (`src/oauth/traces-refus.ts`). L'échange et le
   renouvellement ne lisent jamais de fiche : ils vérifient la forme avant le plafond, puis qu'un enregistré existe
   encore. Le client affiché est scellé dans la demande signée (`client`), puis gardé sur l'autorisation. Client inconnu
   ou adresse de retour non validée : 400 en texte, AUCUNE redirection. Un espace né par un autre client que Claude
@@ -7567,6 +7571,14 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   d'urgence) ; un réglage d'espace reste appliqué. Le `GET` de `/ops` rend en `defaut` ce qui s'applique sans
   réglage, donc la valeur de l'offre de l'espace. ⚠️ Le cache du réglage, lui, reste par copie : un plafond relevé par `/ops`
   s'applique tout de suite sur la copie qui a servi l'écriture, dans les 30 s sur les autres.
+- 🔴 **Sur `/mcp`, seul un `tools/call` compte dans le plafond d'appels** (`familleDAppel`, `src/auth/famille-appel.ts`,
+  la règle que lisent la garde de clé et la route). Tout le reste, `initialize`, les notifications, `ping`, `tools/list`,
+  une méthode inconnue, un corps illisible, un lot, le `GET`, est un message de protocole : il a ses deux fenêtres
+  (`api.protocole.minute|` et `api.protocole.heure|`), à trois fois le plafond d'appels de l'espace
+  (`MESSAGES_DE_PROTOCOLE_PAR_APPEL`), aucune si celui-ci est à 0. Une IA qui rouvre sa session à chaque action garde donc
+  tous ses appels. Accepté, il ne pose aucun `x-ratelimit-*` ; refusé, 429 `rate_limited` avec `Retry-After` et la
+  consigne de garder la session ouverte. Le plafond de la plateforme compte les deux familles, et `/ops/usage` les
+  montre à part (`mcp.call`, `mcp.protocole`).
 - 🔴 **Le plafond de TOUTE la plateforme** (`src/auth/plafond-global.ts`, lot 14) : un compteur partagé par fenêtre de
   10 secondes, tous espaces, clés et jetons OAuth confondus (`api.zz-plateforme`, triée après celles de l'espace), compté dans la MÊME instruction
   que les deux fenêtres de l'espace (toutes ou aucune : un refus de l'espace ne consomme pas la plateforme, et

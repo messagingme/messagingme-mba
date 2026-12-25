@@ -7,6 +7,7 @@ import { clientDeLAutorisation } from '../oauth/clients';
 import { autoriser, DEMANDE_EXPIREE, lireDemande, type DepsAutoriser } from '../oauth/autoriser';
 import type { AdressesOauth } from '../oauth/metadonnees';
 import type { PgOauthStore } from '../oauth/store.pg';
+import { tracerDemandeRatee, type TracesRefus } from '../oauth/traces-refus';
 import { espaceVerifie, estUuid } from './scope';
 
 /**
@@ -25,7 +26,9 @@ export interface OauthConsentementRouteDeps extends DepsAutoriser {
   secret: string;
 }
 
-export function registerOauthConsentement(app: FastifyInstance, deps: OauthConsentementRouteDeps, garde: Guard, adresses: AdressesOauth | null): void {
+export function registerOauthConsentement(
+  app: FastifyInstance, deps: OauthConsentementRouteDeps, garde: Guard, adresses: AdressesOauth | null, traces: TracesRefus,
+): void {
   const opts = { preHandler: garde };
   const journal = makeJournal(deps.audit);
 
@@ -40,7 +43,10 @@ export function registerOauthConsentement(app: FastifyInstance, deps: OauthConse
     const lu = z.object({ demande: z.string().min(1) }).safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: 'demande requise' });
     const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
-    if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
+    if (!lue) {
+      void tracerDemandeRatee(traces, req.routeOptions.url, lu.data.demande, deps.secret);
+      return reply.code(400).send(DEMANDE_EXPIREE);
+    }
     const moi = req.auth ? await deps.comptes.getSessionUser(req.auth.userId) : null;
     if (!moi) return reply.code(403).send({ error: 'compte introuvable' });
     const r = await autoriser(deps, lue.emetteur, { email: moi.email }, tenant, lue.demande);

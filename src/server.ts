@@ -115,6 +115,7 @@ import { registerV1MessagesRcs } from './http/v1-messages-rcs';
 import type { V1MessagesRcsRouteDeps } from './http/v1-messages-rcs';
 import { registerMcp } from './http/mcp';
 import { registerOauth, type OauthRouteDeps } from './http/oauth';
+import { creerTracesRefus } from './oauth/traces-refus';
 import { registerOauthConsentement, type OauthConsentementRouteDeps } from './http/oauth-consentement';
 import { registerMbaRelais, type MbaRelaisDeps } from './http/mba-relais';
 import { DROIT_RELAIS } from '../web/lib/partage/droits-api';
@@ -915,6 +916,8 @@ export function modulesDeRoutes(
   const { reglages: reglagesPlafond, defauts: defautsPlafond } = plafond;
   /** Le chat du site est permis à cet espace : sa Free garde la page qui le règle. */
   const chatPermis = (tenant: string): boolean => deps.widgets !== undefined && chatOuvertA(deps.widgets, tenant);
+  // Une instance pour les deux portes de l'OAuth : sa borne vaut pour la copie entière, pas pour chaque module.
+  const tracesOauth = creerTracesRefus();
   return [
     // La réception des webhooks Meta : autorité = la signature du corps, vérifiée dans le module.
     entree('receiver', 'signature-meta', deps.queue, (app, queue) => registerReceiver(app, queue, {
@@ -993,7 +996,7 @@ export function modulesDeRoutes(
     entree('cspRapports', 'anonyme', deps.cspRapports, (app, d) => registerCspRapports(app, d)),
     // L'OAuth devant `/mcp` : public par nature, personne n'a encore de jeton. Ses plafonds sont dans le module, et
     // il ne monte rien sans `PUBLIC_API_URL` : l'émetteur annoncé serait l'adresse de la console.
-    entree('oauth', 'anonyme', deps.oauth, (app, d) => registerOauth(app, d, adresses, debit)),
+    entree('oauth', 'anonyme', deps.oauth, (app, d) => registerOauth(app, d, adresses, debit, tracesOauth)),
     // Le contrat OpenAPI de l'API publique (lot 16) : un document public, sans donnée d'espace. Son adresse de serveur
     // est relative sans `PUBLIC_API_URL`.
     entree('openapi', 'anonyme', deps.openapi, (app, d) => registerOpenapi(app, d, adresses?.principale.api ?? null)),
@@ -1150,7 +1153,7 @@ export function modulesDeRoutes(
     entree('apiKeys', 'tenant', deps.apiKeys, (app, d, g) => registerApiKeys(app, d, g.admin)),
     // `admin` comme les clés d'API : seul un admin autorise Claude (décision du 2026-10-03), et la liste dit qui a
     // ouvert l'espace.
-    entree('oauthConsentement', 'tenant', deps.oauthConsentement, (app, d, g) => registerOauthConsentement(app, d, g.admin, adresses)),
+    entree('oauthConsentement', 'tenant', deps.oauthConsentement, (app, d, g) => registerOauthConsentement(app, d, g.admin, adresses, tracesOauth)),
     entree('webhooksAdmin', 'tenant', deps.webhooksAdmin, (app, d, g) => registerWebhooksAdmin(app, d, g.admin)),
     /**
      * API publique /v1 et serveur MCP : une seule entrée pour tous leurs montages, parce qu'ils partagent

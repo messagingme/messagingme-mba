@@ -6,6 +6,29 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 Le quota de `/mcp` et la porte OAuth : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, « Le quota, à part » et « La porte d'entrée, à part ».
+
+- **Le débit HTTP d'un espace sur `/mcp` peut quadrupler** (N appels plus 3N messages de protocole), et `tools/list` rend
+  la liste entière : à regarder dans `/ops/usage` (`mcp.protocole`) après le déploiement. La plateforme borne le total.
+- **Le facteur 3 est tout juste** : une IA qui envoie un quatrième message de protocole par action (`ping`,
+  `resources/list`) touche le plafond du protocole avant celui des appels. Le commentaire « jamais celui du protocole »
+  (`src/auth/plafond-espace.ts`) n'est vrai qu'à trois messages au plus.
+- **La doc publique** dit « chaque réponse comptée porte, en en-têtes, le compteur le plus proche de son plafond » : faux
+  d'un message de protocole, compté sans en-tête. Le plafond du protocole n'est dit nulle part au public.
+- **`/ops/plafond-api` ne montre pas le plafond du protocole** : relever `minute` le relève aussi, fois trois, sans le dire.
+- **Aucun test d'intégration ne joue les trois clés sur un vrai Postgres** : l'ordre des verrous n'est tenu que par le
+  test de tri des clés (`tests/plafond-global.test.ts`).
+- **La trace d'une demande ratée revérifie le jeton avant de consulter sa borne** (`tracerDemandeRatee`) : sous une
+  rafale, deux vérifications par requête au lieu d'une, même quand la trace sera tue.
+- **`raison: 'plafond'` s'écrit aussi quand le compteur de débit est en panne** : une panne de base se lit comme des
+  inscriptions plafonnées. Et **un nom écarté s'écrit `null`**, comme un nom absent : un client refusé qui se déclare
+  d'un nom réservé ne se distingue pas d'un client sans nom.
+- **Les traces partent au niveau `warn`**, jusqu'à 61 lignes par minute, par sorte et par copie sous une frappe
+  continue : vérifier qu'aucune alerte de l'hébergeur ne lit ce niveau.
+- Vu en passant : **`/ops/usage` tait `scenarios.write` et `scenarios.read`**, absents de `OPERATIONS`
+  (`src/api/usage-guard.compteur.ts`).
 ## 🟡 La skill du plugin sans les questions du numéro : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 3.

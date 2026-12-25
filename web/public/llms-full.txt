@@ -4514,7 +4514,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 ## Débit
 
 - Un plafond d’appels par minute et par heure, selon l’offre de l’espace.
-- Partagé par toutes les clés de l’espace et le serveur MCP.
+- Partagé par toutes les clés de l’espace et le serveur MCP, où seul un appel d’outil compte.
 - Un appel compte pour un, quel que soit son volume (50 fiches en un lot : un appel).
 - Plafond relevé pour un espace : sur demande.
 
@@ -5599,7 +5599,7 @@ Sans clé à copier : l’autorisation OAuth. Les mêmes outils qu’avec le plu
 3. Vérifier, sans rien changer : demandez « Où en est mon espace ? ». L’assistant lit l’état de l’espace (get_setup_state) et dit l’étape suivante.
 
 - La page d’autorisation dit d’où vient le nom du client : vérifié pour Claude, publié par son domaine pour un client qui a une fiche d’identité (ChatGPT), non vérifié pour un client qui s’enregistre (Cursor, VS Code).
-- Le client reçoit son code sur une adresse https, ou sur localhost et 127.0.0.1 : un retour par un schéma d’application (cursor://) est refusé.
+- Le client reçoit son code sur une adresse https, ou sur localhost, 127.0.0.1 et [::1] : un retour par un schéma d’application (cursor://) est refusé.
 
 <a id="cle"></a>
 

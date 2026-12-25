@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { PlafondPartage } from '../auth/plafond-partage';
 import type { ComptesAuthDep } from '../auth/comptes';
@@ -27,6 +27,7 @@ import {
 } from '../oauth/metadonnees';
 import { autoriser, DEMANDE_EXPIREE, lireDemande, nomDuClient, type DepsAutoriser } from '../oauth/autoriser';
 import type { PgOauthStore } from '../oauth/store.pg';
+import { champsDInscription, tracerDemandeRatee, type TracesRefus } from '../oauth/traces-refus';
 import { LANGUES } from '../../web/lib/partage/langues';
 
 /**
@@ -120,7 +121,7 @@ async function freine(plafond: PlafondPartage, cle: string, reply: FastifyReply)
   return true;
 }
 
-export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adresses: AdressesOauth | null, compteur: CompteurDebit): void {
+export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adresses: AdressesOauth | null, compteur: CompteurDebit, traces: TracesRefus): void {
   if (adresses === null) return;
   const adresseAppelee = (req: { host: string }): AdresseOauth => adresseDeLHote(adresses, req.host) ?? adresses.principale;
   /**
@@ -151,6 +152,11 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
   const plafondFichesGlobal = plafondSur('fiche-global', 600, 60_000);
   const parAdresse = (req: { ip: string; headers: Record<string, unknown> }, discriminant: string): string =>
     empreinteTentative({ ip: ipIndicative(req) }, discriminant);
+  /** Le refus d'une demande que le consentement ne sait pas lire, et sa trace, que la réponse n'attend pas. */
+  const demandeRatee = (req: FastifyRequest, reply: FastifyReply, jeton: string): FastifyReply => {
+    void tracerDemandeRatee(traces, req.routeOptions.url, jeton, deps.secret);
+    return reply.code(400).send(DEMANDE_EXPIREE);
+  };
 
   // Les métadonnées de la ressource, aux deux adresses : Claude Code lit la racine, la spécification MCP fait
   // essayer la forme à chemin d'abord.
@@ -313,25 +319,42 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
      * d'authentification avec secret devient `none` (le SDK MCP Python envoie `client_secret_post`) ; les
      * `grant_types` deviennent les nôtres. La réponse dit ce qui est réellement enregistré.
      * 🔴 Les plafonds précèdent la base : dix par minute et par adresse, trois cents par heure en tout.
+     * Chaque refus laisse une trace (`src/oauth/traces-refus.ts`), y compris celui que Fastify prononce avant la route
+     * (corps trop gros, type inconnu) : la réponse reste celle du serveur, `reply.send(err)` la lui rend.
      */
-    portee.post('/oauth/register', async (req, reply) => {
-      const refus = (error: string, description: string) => reply.code(400).send({ error, error_description: description });
+    portee.post('/oauth/register', {
+      errorHandler: (err, _req, reply) => {
+        if ((err.statusCode ?? 500) < 500) traces.noter('oauth_inscription_refusee', () => champsDInscription(null, err.code));
+        reply.send(err);
+      },
+    }, async (req, reply) => {
+      const tracer = (raison: string, cause?: string) => traces.noter('oauth_inscription_refusee', () => champsDInscription(req.body, raison, cause));
+      const refus = (error: string, description: string, cause?: string) => {
+        tracer(error, cause);
+        return reply.code(400).send({ error, error_description: description });
+      };
       const lu = Enregistrement.safeParse(req.body);
-      if (!lu.success) return refus('invalid_client_metadata', 'redirect_uris (1 to 10) required');
+      if (!lu.success) return refus('invalid_client_metadata', 'redirect_uris (1 to 10) required', 'corps');
       const e = lu.data;
       // 500 caractères au plus par adresse : dix adresses de 2 000 feraient 20 Ko par enregistrement anonyme.
       const retours = [...new Set(e.redirect_uris)].filter((a) => a.length <= 500 && adresseDeRetourPermise(a));
       if (retours.length === 0) {
-        return refus('invalid_redirect_uri', 'no usable redirect_uri: https, or http on localhost or 127.0.0.1, without query or fragment');
+        return refus('invalid_redirect_uri', 'no usable redirect_uri: https, or http on localhost, 127.0.0.1 or [::1], without query or fragment');
       }
       if (e.grant_types !== undefined && !e.grant_types.includes('authorization_code')) {
-        return refus('invalid_client_metadata', 'grant_types must include authorization_code');
+        return refus('invalid_client_metadata', 'grant_types must include authorization_code', 'grant_types');
       }
       if (e.response_types !== undefined && !e.response_types.includes('code')) {
-        return refus('invalid_client_metadata', 'response_types must include code');
+        return refus('invalid_client_metadata', 'response_types must include code', 'response_types');
       }
-      if (await freine(plafondEnregistrement, parAdresse(req, 'oauth.enregistrement'), reply)) return reply;
-      if (await freine(plafondEnregistrementGlobal, 'oauth.enregistrement.global', reply)) return reply;
+      if (await freine(plafondEnregistrement, parAdresse(req, 'oauth.enregistrement'), reply)) {
+        tracer('plafond', 'adresse');
+        return reply;
+      }
+      if (await freine(plafondEnregistrementGlobal, 'oauth.enregistrement.global', reply)) {
+        tracer('plafond', 'plateforme');
+        return reply;
+      }
       const nom = nomAffichable(e.client_name);
       const typeApplication = e.application_type === 'web' || e.application_type === 'native' ? e.application_type : null;
       const c = await deps.clients.enregistres.enregistrer({ nom, adressesDeRetour: retours, typeApplication });
@@ -373,7 +396,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
       const lu = DemandeSeule.safeParse(req.body);
       if (!lu.success) return reply.code(400).send({ error: 'demande requise' });
       const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
-      if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
+      if (!lue) return demandeRatee(req, reply, lu.data.demande);
       const { demande } = lue;
       return reply.code(200).send({
         client: nomDuClient(demande),
@@ -394,7 +417,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
       const lu = ParGoogle.safeParse(req.body);
       if (!lu.success) return reply.code(400).send({ error: 'demande et idToken requis' });
       const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
-      if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
+      if (!lue) return demandeRatee(req, reply, lu.data.demande);
       // Avant la vérification Google, comme `/auth/google` : la clé est le jeton présenté.
       if (await freine(plafondConsentement, empreinteTentative(req, lu.data.idToken), reply)) return reply;
       const entree = await entrerParGoogle(
@@ -421,7 +444,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
       const lu = ParPreuve.safeParse(req.body);
       if (!lu.success) return reply.code(400).send({ error: 'demande, choix et tenantId requis' });
       const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
-      if (!lue) return reply.code(400).send(DEMANDE_EXPIREE);
+      if (!lue) return demandeRatee(req, reply, lu.data.demande);
       const choix = await verifyChoixOauth(lu.data.choix, deps.secret);
       // 🔴 La preuve répond à CETTE demande : obtenue pour une autre (un autre client, une autre adresse de retour),
       // elle n'autorise rien ici.

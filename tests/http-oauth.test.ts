@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { hash, randomBytes, randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
 import { buildServer } from '../src/server';
-import { signSession, verifyDemandeOauth } from '../src/auth/token';
+import { signDemandeOauth, signSession, verifyDemandeOauth } from '../src/auth/token';
 import { adressesOauth, metadonneesRessource, metadonneesServeur } from '../src/oauth/metadonnees';
 import { nouveauJeton, PREFIXE_CODE } from '../src/oauth/jetons';
 import type { AccesOauthResolu, CodeConsomme, NouveauxJetons, NouvelleAutorisation, AutorisationListee, CreationsDeLApplication } from '../src/oauth/store.pg';
@@ -12,6 +13,7 @@ import type { CablageMcp } from '../src/mcp/outils';
 import type { ClientResolu } from '../src/oauth/clients';
 import { nouvelIdentifiantClient } from '../src/oauth/clients.pg';
 import { FakeQueue } from './fake-queue';
+import { capturerJournal } from './journal';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { jamaisDesabonne } from './consentement';
 import { mcpAgenceInerte, mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
@@ -567,6 +569,57 @@ describe('le parcours de Claude', () => {
     await server.close();
   });
 
+  it('🔴 une demande qu’on ne sait pas lire laisse une trace : échue, le client qu’elle porte ; illisible, rien d’elle', async () => {
+    const { server } = monter();
+    const claude = await demander(server);
+    const contenu = {
+      redirectUri: 'https://app.exemple.fr/secret-1', codeChallenge: DEFI, scopes: ['mcp:read'], state: 'secret-2', resource: `${BASE}/mcp`,
+    };
+    const autre = { ...contenu, clientId: `mcl_${'Q'.repeat(32)}`, client: { nom: 'Agent', marque: 'declaree' as const } };
+    const enregistree = await signDemandeOauth(autre, SECRET);
+    const forgee = await signDemandeOauth({ ...autre, client: { nom: 'Forgé', marque: 'declaree' } }, 'un-autre-secret-de-trente-deux-octets');
+    const retiree = await signDemandeOauth({ ...autre, resource: 'https://retiree.test/mcp' }, SECRET);
+    const jeton = await session('u-admin', T1, 'admin');
+    const lignes: Array<Record<string, unknown>> = [];
+    const presenter = async (url: string, payload: Record<string, unknown>, entetes: Record<string, string> = json) => {
+      const c = await capturerJournal(async () => {
+        const r = await server.inject({ method: 'POST', url, headers: entetes, payload });
+        // La trace part sans que la réponse l'attende.
+        await vi.waitFor(() => expect(vi.mocked(console.warn)).toHaveBeenCalled());
+        return r;
+      });
+      expect([c.resultat.statusCode, c.resultat.json()], url).toEqual([400, expect.objectContaining({ code: 'demande_expiree' })]);
+      lignes.push(...c.lignes);
+    };
+    // Dans les temps, une demande signée pour une adresse qui n'est plus servie est illisible, pas échue.
+    await presenter('/oauth/consentement/demande', { demande: retiree });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 11 * 60_000);
+      await presenter('/oauth/consentement/demande', { demande: claude });
+      await presenter('/oauth/consentement/google', { demande: enregistree, idToken: 'G:admin@x.fr' });
+      await presenter('/oauth/consentement/autoriser', { demande: forgee, choix: 'c', tenantId: T1 });
+      await presenter('/oauth/consentement/demande', { demande: claude.slice(0, -4) });
+      // Un autre jeton signé par nous, échu lui aussi, n'est pas une demande, même s'il en a la forme.
+      const autreSorte = await new SignJWT({ kind: 'autre', ...autre }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime(1).sign(new TextEncoder().encode(SECRET));
+      await presenter('/oauth/consentement/demande', { demande: autreSorte });
+      await presenter(`/tenants/${T1}/oauth/autoriser`, { demande: enregistree }, { ...json, authorization: `Bearer ${jeton}` });
+    } finally {
+      vi.useRealTimers();
+    }
+    const trace = (route: string, reste: Record<string, unknown>) => ({ lvl: 'warn', msg: 'oauth_demande_refusee', route, ...reste });
+    expect(lignes).toEqual([
+      trace('/oauth/consentement/demande', { raison: 'illisible' }),
+      trace('/oauth/consentement/demande', { raison: 'échue', client: 'Claude Code', marque: 'epingle' }),
+      trace('/oauth/consentement/google', { raison: 'échue', client: 'Agent', marque: 'declaree' }),
+      trace('/oauth/consentement/autoriser', { raison: 'illisible' }),
+      trace('/oauth/consentement/demande', { raison: 'illisible' }),
+      trace('/oauth/consentement/demande', { raison: 'illisible' }),
+      trace('/tenants/:tenantId/oauth/autoriser', { raison: 'échue', client: 'Agent', marque: 'declaree' }),
+    ]);
+    await server.close();
+  });
+
   it('🔴 une adresse Google inconnue : l’espace naît par le chemin de /auth/google, et l’autorisation aboutit', async () => {
     const { server, crees, connexions } = monter();
     const demande = await demander(server);
@@ -947,6 +1000,80 @@ describe('lot 15 : les autres clients MCP', () => {
       expect([r.statusCode, r.json<{ error: string }>().error], JSON.stringify(corps)).toEqual([400, erreur]);
     }
     expect(enregistres.size).toBe(0);
+    await server.close();
+  });
+
+  it('🔴 une inscription refusée laisse une trace : le nom nettoyé, le schéma et l’hôte, la raison, et RIEN d’autre', async () => {
+    const { server } = monter();
+    const { lignes } = await capturerJournal(async () => {
+      for (const corps of [
+        { client_name: 'Cursor', redirect_uris: ['cursor://anysphere.cursor-mcp/oauth/secret-1', 'https://alice:secret-2@evil.test:8443/secret-3?jeton=secret-4', 'pas une adresse', 'com.exemple.app:/secret-5'] },
+        { client_name: 'Agent', redirect_uris: ['https://app.exemple.fr/secret-6'], grant_types: ['implicit'], contacts: ['secret-7'] },
+        { client_name: 'Agent', redirect_uris: ['http://[::1]:9/cb'], response_types: ['token'] },
+        { client_name: 'a\u0007b', redirect_uris: Array.from({ length: 11 }, (_, i) => `https://h${i}.test/secret-8`), software_id: 'secret-9' },
+        { client_name: 42, redirect_uris: ['https://app.exemple.fr/cb', 7] },
+        {},
+      ]) expect((await enregistrer(server, corps)).statusCode).toBe(400);
+    });
+    const trace = (reste: Record<string, unknown>) => ({ lvl: 'warn', msg: 'oauth_inscription_refusee', ...reste });
+    expect(lignes).toEqual([
+      trace({ nom: 'Cursor', retours: ['cursor://anysphere.cursor-mcp', 'https://evil.test', 'illisible', 'com.exemple.app:'], raison: 'invalid_redirect_uri' }),
+      trace({ nom: 'Agent', retours: ['https://app.exemple.fr'], raison: 'invalid_client_metadata', cause: 'grant_types' }),
+      trace({ nom: 'Agent', retours: ['http://[::1]'], raison: 'invalid_client_metadata', cause: 'response_types' }),
+      trace({ nom: null, retours: Array.from({ length: 10 }, (_, i) => `https://h${i}.test`), raison: 'invalid_client_metadata', cause: 'corps' }),
+      trace({ nom: null, retours: [], raison: 'invalid_client_metadata', cause: 'corps' }),
+      trace({ nom: null, retours: [], raison: 'invalid_client_metadata', cause: 'corps' }),
+    ]);
+    expect(JSON.stringify(lignes)).not.toContain('secret-');
+    await server.close();
+  });
+
+  it('un corps que le serveur ne sait pas lire, et un refus du plafond, laissent aussi leur trace ; la réponse ne change pas', async () => {
+    const { server } = monter();
+    const { lignes } = await capturerJournal(async () => {
+      const casse = await server.inject({ method: 'POST', url: '/oauth/register', headers: json, payload: '{"client_name":"secret' });
+      expect(casse.statusCode).toBe(400);
+      // Refusé avant la route : la même réponse qu'une route voisine, sans traitement d'erreur à elle.
+      const xml = (url: string) => server.inject({ method: 'POST', url, headers: { 'content-type': 'text/xml' }, payload: '<secret/>' });
+      const [type, voisine] = [await xml('/oauth/register'), await xml('/oauth/revoke')];
+      expect([type.statusCode, type.body, type.headers['cache-control']]).toEqual([415, voisine.body, voisine.headers['cache-control']]);
+      // L'heure arrêtée : une rafale à cheval sur deux minutes compterait dans deux fenêtres.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        const codes: number[] = [];
+        for (let i = 0; i < 11; i += 1) codes.push((await enregistrer(server, { client_name: 'Agent', redirect_uris: ['https://app.exemple.fr/cb'] })).statusCode);
+        expect(codes).toEqual([...Array.from({ length: 10 }, () => 201), 429]);
+      } finally {
+        vi.useRealTimers();
+      }
+      // Le refus du plafond est parti avant sa trace, que la réponse n'attend pas.
+      await vi.waitFor(() => expect(vi.mocked(console.warn)).toHaveBeenCalledTimes(3));
+    });
+    expect(lignes.filter((l) => l.msg === 'oauth_inscription_refusee').map(({ nom, retours, raison, cause }) => ({ nom, retours, raison, cause }))).toEqual([
+      { nom: null, retours: [], raison: 'invalid_client_metadata', cause: 'corps' },
+      { nom: null, retours: [], raison: 'FST_ERR_CTP_INVALID_MEDIA_TYPE', cause: undefined },
+      { nom: 'Agent', retours: ['https://app.exemple.fr'], raison: 'plafond', cause: 'adresse' },
+    ]);
+    expect(JSON.stringify(lignes)).not.toContain('secret');
+    await server.close();
+  });
+
+  it('🔴 [::1] : enregistré, autorisé sur un autre port, refusé sous sa forme longue et chez Claude Code', async () => {
+    const { server } = monter();
+    const reg = await enregistrer(server, { client_name: 'Agent', redirect_uris: ['http://[::1]:8787/callback'] });
+    expect(reg.statusCode, reg.body).toBe(201);
+    const id = reg.json<{ client_id: string }>().client_id;
+    const { demande } = await parcours(server, id, 'http://[::1]:51234/callback');
+    const vue = await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } });
+    expect(vue.json()).toMatchObject({ client: 'Agent', hoteDeRetour: '[::1]' });
+    for (const [client, retour] of [[id, 'http://[0:0:0:0:0:0:0:1]:51234/callback'], [id, 'http://[::2]:51234/callback'], [CC, 'http://[::1]:51234/callback']] as const) {
+      const q = new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: retour, code_challenge: DEFI, code_challenge_method: 'S256', state: 's' });
+      const r = await server.inject({ method: 'GET', url: `/oauth/authorize?${q}` });
+      expect([r.statusCode, r.headers.location], retour).toEqual([400, undefined]);
+    }
+    for (const non of ['http://[0:0:0:0:0:0:0:1]:8787/callback', 'http://[::2]/cb', 'http://[::1]@evil.test/']) {
+      expect((await enregistrer(server, { redirect_uris: [non] })).json(), non).toMatchObject({ error: 'invalid_redirect_uri', error_description: expect.stringContaining('[::1]') });
+    }
     await server.close();
   });
 
