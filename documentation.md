@@ -9351,6 +9351,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'écran, et le refus dit où lire son identifiant. Sans bouton, le refus garde la consigne de la faire
   faire (`emmener`, le geste dit) ; dans un suivi, où personne ne regarde, il reste nu. `chercher_outils` rend aussi
   l'écran et le bouton d'une exclusion cartographiée (`geste`, avec `si` pour le seul appel exclu d'un outil permis).
+  🔴 Un message qui finit par une question et n'appelle que `noter_besoin` rend la main (`poseSaQuestion`, `src/csm/console/fil.ts`) :
+  la fiche se note dans le même pas, et le modèle n'est rappelé que si elle est refusée.
   🔴 Le CSM l'appelle quand même : c'est l'appel, refusé avant de partir, qui entoure le bon endroit, là où `emmener` n'ouvre
   qu'un écran. Une carte de Tools > Intégrations (`/integrations#integration-<clé>`, `carteDIntegration`) fait exception :
   `emmener` l'entoure elle-même et en donne le lien (`objet:integration:<clé>`) ; pas encore branchée, le cadre et la flèche vont à

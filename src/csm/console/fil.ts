@@ -520,14 +520,26 @@ export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Re
 }
 
 /**
+ * Le CSM a-t-il posé sa question en notant seulement sa fiche ? C'est au tour de la personne : rappelé sur « Fiche notée », il
+ * reposait la même question dans une seconde bulle, au prix d'un appel (3 séances sur 94, relevé du 2026-12-25).
+ */
+export function poseSaQuestion(m: { texte: string | null; appels: readonly AppelDuCsm[] }): boolean {
+  return m.appels.length > 0 && m.appels.every((a) => a.outil === 'noter_besoin') && /\?[\s»")\]*_]*$/.test(m.texte ?? '');
+}
+
+/**
  * Un pas a-t-il quelque chose à faire ? Oui s'il reste un appel à exécuter (ni attendu de l'admin), ou si le modèle doit
- * répondre (le dernier mot est à la personne, ou aux outils). Non quand le CSM a parlé sans appeler d'outil : c'est au
- * tour de la personne.
+ * répondre (le dernier mot est à la personne, ou aux outils). Non quand le CSM a parlé sans appeler d'outil, ou posé sa
+ * question en notant sa fiche (`poseSaQuestion`, la fiche acceptée) : c'est au tour de la personne.
  */
 export function suiteDue(fil: readonly EntreeFil[]): boolean {
   const attente = appelsEnAttente(fil);
   if (attente.length > 0) return attente.every((a) => a.entree?.etat !== 'a_accorder');
   const dernier = fil[fil.length - 1];
+  if (dernier?.role === 'outil' && !dernier.erreur) {
+    const m = fil.filter((e) => e.role === 'csm').at(-1);
+    if (m?.role === 'csm' && poseSaQuestion(m)) return false;
+  }
   return dernier !== undefined && dernier.role !== 'csm';
 }
 

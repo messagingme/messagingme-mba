@@ -5,7 +5,7 @@ import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './execut
 import {
   accordAttendu, ACCORDS_LUS_EN_BASE, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, atteste, borneDuResultat,
   ECRITURES_QUI_REMPLACENT_UN_CONTENU, estLectureDeTiers,
-  filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, sortVersUneAdresse,
+  filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, poseSaQuestion, sortVersUneAdresse,
   raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
   type AppelDuCsm, type AppelEnAttente, type ChangementDAbonnement, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
@@ -331,7 +331,7 @@ export async function unPas(deps: DepsPasCsm, qui: AppelantCsm): Promise<IssueCs
     const attente = appelsEnAttente(seance.fil);
     if (attente.length > 0) return executerLesAppels(deps, qui, seance, attente, ecrire);
     if (!suiteDue(seance.fil)) return { issue: 'ok', suite: false };
-    return appelerLeModele(deps, seance, ecrire);
+    return appelerLeModele(deps, qui, seance, ecrire);
   });
 }
 
@@ -837,7 +837,7 @@ export function consigneDuPas(maintenant: Date, parole: Parole | null = null): s
 const estCoupe = (err: unknown): boolean => err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
 
 async function appelerLeModele(
-  deps: DepsPasCsm, seance: SeanceCsm, ecrire: (c: ChangementSeance) => Promise<void>,
+  deps: DepsPasCsm, qui: AppelantCsm, seance: SeanceCsm, ecrire: (c: ChangementSeance) => Promise<void>,
 ): Promise<IssueCsm> {
   const le = (): string => maintenantDe(deps).toISOString();
   if (seance.pasDepuisMessage >= MAX_PAS_PAR_MESSAGE) {
@@ -881,7 +881,8 @@ async function appelerLeModele(
   const usage = { entree: reponse.usage.tokensIn, caches: reponse.usage.tokensCaches, dollars: reponse.usage.coutDollars };
   // 🔴 UNE QUESTION PAR MESSAGE (4.4 d, Julien : « les questions une par une ») : un message à la personne qui en pose
   // plusieurs se réécrit une fois avant d'être écrit au fil ; elle ne répond sinon qu'à l'une.
-  if (appels.length === 0 && texte !== null && questionsPosees(texte) > 1) {
+  const rendLaMain = poseSaQuestion({ texte, appels });
+  if ((appels.length === 0 || rendLaMain) && texte !== null && questionsPosees(texte) > 1) {
     const r = await reecrireAUneQuestion(deps, seance, messages, outils, texte, PAS_MAX_MS - (Date.now() - debut));
     if (r !== null) {
       usage.entree += r.usage.entree;
@@ -891,10 +892,10 @@ async function appelerLeModele(
     }
   }
   if (texte !== null) texte = dire(texte, parole);
-  await ecrire({
-    fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte, appels, le: le(), usage }],
-    pasDepuisMessage: seance.pasDepuisMessage + 1,
-  });
+  const fil: EntreeFil[] = [...seance.fil, { id: nouvelId(), role: 'csm', texte, appels, le: le(), usage }];
+  await ecrire({ fil, pasDepuisMessage: seance.pasDepuisMessage + 1 });
+  // Sa fiche se note dans CE pas : le panneau n'ouvre l'écran dont un message parle que lorsque la main est rendue.
+  if (rendLaMain) return executerLesAppels(deps, qui, { ...seance, fil }, appelsEnAttente(fil), ecrire);
   return { issue: 'ok', suite: appels.length > 0 };
 }
 

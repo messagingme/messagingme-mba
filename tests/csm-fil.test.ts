@@ -52,6 +52,26 @@ describe('la suite est-elle due ?', () => {
   });
 });
 
+describe('🔴 une question posée en notant seulement sa fiche rend la main (2026-12-25)', () => {
+  const noter = (texte: string | null, sortie: Partial<EntreeOutil> = {}, autres: Array<[string, string]> = []): EntreeFil[] =>
+    [client('c1'), csm('m1', [['a1', 'noter_besoin'], ...autres], texte), { ...outil('o1', 'a1', 'fait'), outil: 'noter_besoin', ...sortie }];
+
+  it('la fiche notée, c’est au tour de la personne ; pas avant, elle resterait à noter', () => {
+    for (const fin of ['Validez-vous ce parcours ?', '**Je le crée ?**', 'puis-je construire ce plan (oui) ?', 'Je crée « Relance ? »']) {
+      expect(suiteDue(noter(fin)), fin).toBe(false);
+      expect(suiteDue(noter(fin).slice(0, 2)), fin).toBe(true);
+    }
+    expect(suiteDue([...noter('Je le crée ?'), client('c2', 'oui')])).toBe(true);
+  });
+
+  it('une fiche refusée, un message sans question, un autre outil ou aucun texte : le CSM continue', () => {
+    expect(suiteDue(noter('Je le crée ?', { erreur: true }))).toBe(true);
+    expect(suiteDue(noter('Quel ton ? Je regarde vos agents.'))).toBe(true);
+    expect(suiteDue(noter(null))).toBe(true);
+    expect(suiteDue([...noter('Je le crée ?', {}, [['a2', 'get_setup_state']]), outil('o2', 'a2', 'fait')])).toBe(true);
+  });
+});
+
 describe('un message de la personne annule ce qui n’a pas commencé', () => {
   it('un appel non touché ou à accorder s’annule ; une marque sans résultat devient « inconnu », jamais rejouée', () => {
     const fil = [csm('m1', [['a1', 'x_y'], ['a2', 'preview_site'], ['a3', 'x_z']]), outil('o2', 'a2', 'a_accorder', null), outil('o3', 'a3', 'en_cours', null)];

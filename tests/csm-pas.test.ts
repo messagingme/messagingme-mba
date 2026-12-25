@@ -159,6 +159,40 @@ describe('un tour du CSM, à faux modèle', () => {
     expect((await m.seances.lire(T, U, qui.seanceId))!.fiche).toBeNull();
   });
 
+  it('🔴 sa question posée en notant sa fiche : un seul appel au modèle, la fiche écrite, et la main rendue dans le même pas', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    const fiche = {
+      demande: 'Je veux un agenda', besoin: 'agenda', mode: 'projet',
+      contexte: { espace: 'SANDBOX', offre: 'pro', etape: 'pret', alertes: [] },
+      outils_du_client: [], prerequis_verifies: [], niveaux_proposes: [], niveau_choisi: null, plan: [], actions: [],
+      ecrans: [], questions_ouvertes: [],
+    };
+    m.reponses.push(reponse('Voici le plan. Je le construis ?', [{ nom: 'noter_besoin', args: fiche }]));
+    m.reponses.push(reponse('Il me manque votre accord. Je le construis ?'));
+    await ecrireMessage(m.deps, qui, 'Je veux un agenda', null);
+    await unPas(m.deps, qui);
+    // Dès ce pas, le panneau lit la main rendue : il ouvre alors l'écran dont le message parle.
+    const lue = (await m.seances.lire(T, U, qui.seanceId))!;
+    expect((await vueDeLaSeance(m.deps, lue)).suite_due).toBe(false);
+    expect(lue.fiche).toMatchObject({ demande: 'Je veux un agenda' });
+    expect(await tour(m, qui)).toEqual({ issue: 'ok', suite: false });
+    expect(m.appelsModele).toHaveLength(1);
+    // Sa réponse arrive après le résultat de la fiche, dans l'ordre que le modèle exige.
+    await ecrireMessage(m.deps, qui, 'Oui', null);
+    await tour(m, qui);
+    expect(m.appelsModele[1]!.messages.map((x) => x.role)).toEqual(['system', 'user', 'assistant', 'tool', 'user']);
+  });
+
+  it('une fiche refusée avec sa question : le modèle le lit et reprend', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse('Je le construis ?', [{ nom: 'noter_besoin', args: { demande: 3 } }]), reponse('Je le construis ?'));
+    await ecrireMessage(m.deps, qui, 'Je veux un agenda', null);
+    await tour(m, qui);
+    expect(m.appelsModele).toHaveLength(2);
+  });
+
   it('emmener ne mène qu’à la console', async () => {
     const m = monter();
     const qui = await ouvrir(m);
