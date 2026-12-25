@@ -275,6 +275,8 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
   });
 
   const histoire = async (t: string, periode = {}) => (await historiqueDeLAgence(pool, t, periode)).entries;
+  /** L'historique se lit à la milliseconde : deux gestes tombés dans la même n'ont pas d'ordre. Le sien se juge plus bas, sur des dates posées. */
+  const sansOrdre = (lignes: unknown[]): string[] => lignes.map((l) => JSON.stringify(l)).sort();
 
   it('🔴 chaque changement laisse UNE ligne à l’historique de l’agence, avec son client, et un événement rejoué, aucune', async () => {
     const { t, sub, agence } = await agencePayee();
@@ -300,12 +302,12 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     await store.aligner(t);
     const lues = await histoire(t);
     const M = { id: marie, nom: 'Client' };
-    expect(lues.map((l) => [l.action, l.client]).reverse()).toEqual([
+    expect(sansOrdre(lues.map((l) => [l.action, l.client]))).toEqual(sansOrdre([
       ['agence.carte_enregistree', null], ['agence.abonnement_pris', M], ['agence.abonnement_change', M], ['agence.facture_payee', M], ['agence.resiliation_prevue', M],
       ['agence.resiliation_retiree', M], ['agence.paiement_refuse', M], ['agence.suspendue', null], ['agence.rouverte', null], ['agence.abonnement_fini', M],
       ['agence.abonnement_fini', null], ['agence.suspendue', null],
-    ]);
-    const de = (action: string) => [...lues].reverse().find((l) => l.action === action)!.detail;
+    ]));
+    const de = (action: string) => lues.find((l) => l.action === action && l.client !== null)!.detail;
     expect(de('agence.abonnement_pris')).toEqual({ objet: 'client', formule: 'solo', centimes: 1_500 });
     expect(de('agence.abonnement_change')).toEqual({ objet: 'client', formule: 'pro', centimes: 4_900, centimesAvant: 1_500 });
     expect(de('agence.facture_payee')).toEqual({ centimes: 5_880, objet: 'client', clientId: marie, formule: 'pro' });
@@ -470,7 +472,7 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     for (const formule of ['solo', 'pro'] as const) for (const premier of [true, false]) tout.push(vend(await client(agence, formule, 'relie'), formule, premier));
     tout.push({ objet: 'ligne', clientId: await client(agence, 'pro', 'relie') });
     for (const vendu of tout) await payer(t, vendu);
-    const traces = (await histoire(t)).filter((l) => l.action === 'agence.abonnement_pris').map((l) => l.detail.centimes);
-    expect(traces.reverse()).toEqual(tout.map(prixCentimes));
+    const traces = (await histoire(t)).filter((l) => l.action === 'agence.abonnement_pris').map((l) => [l.detail.objet, l.client?.id ?? null, l.detail.centimes]);
+    expect(sansOrdre(traces)).toEqual(sansOrdre(tout.map((v) => [v.objet, 'clientId' in v ? v.clientId : null, prixCentimes(v)])));
   });
 });
