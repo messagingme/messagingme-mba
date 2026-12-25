@@ -79,9 +79,9 @@ lit `site/` (les chiffres de l'offre, la commande Claude Code, les outils du ter
 lance rien. ⚠️ Des tests hors `vitrine-*` lisent aussi `site/` (`etapes-meta`) : un lot de vitrine lance la suite racine ENTIÈRE.
 
 ⚠️ **La vitrine appelle l'API** (2026-09-30) : ses formulaires (`site/contact/`) postent en HTML natif, et la route
-répond par une redirection 303 vers la vitrine, donc sans CORS ; seules les pages `/devis/<nom>/` l'appellent en
-JavaScript, et leur CORS ne vaut que sous `/propositions/`. Chaque adresse est écrite en dur chez l'autre :
-`api.messagingme.app` dans ces pages et dans `scripts/vitrine/devis-page.ts`, la vitrine dans `VITRINE` et ses pages de
+répond par une redirection 303 vers la vitrine, donc sans CORS. L'appellent en JavaScript `/devis/<nom>/` (CORS sous
+`/propositions/`) et le globe des clients (`GET /vitrine/pays`, à toute origine). Chaque adresse est en dur chez l'autre :
+`api.messagingme.app` dans ces pages, `globe.js` et `scripts/vitrine/devis-page.ts`, la vitrine dans `VITRINE` et ses pages de
 retour, par langue, dans `PAGES` (`src/http/contact-vitrine.ts`). Renommer l'une les casse sans erreur ailleurs, et
 une page qui appelle une route pas encore déployée aussi : l'API se déploie AVANT la vitrine.
 
@@ -551,7 +551,7 @@ mutations ont été vérifiées). La `ClasseDAcces` en compte **six**, pas deux 
 🔴 **LE CORS EST EN LISTE BLANCHE ET SANS `credentials`, et les deux comptent.** `CORS_ORIGINS` refuse `*` AU
 CHARGEMENT de la configuration. Et jamais `credentials: true` : la session voyage dans un en-tête
 `Authorization`, jamais dans un cookie, donc **il n'y a aucun CSRF aujourd'hui** ; l'activer en créerait un de
-toutes pièces. Vide = aucun en-tête CORS pour la console, le bon défaut. La vitrine n'y entre jamais : elle a le sien, sous `/propositions/` seulement.
+toutes pièces. Vide = aucun en-tête CORS pour la console, le bon défaut. La vitrine n'y entre jamais : elle a le sien, sous `/propositions/` ; seule `GET /vitrine/pays`, publique, y répond à toute origine.
 
 🔴 **LES ROUTES AUTHENTIFIÉES ONT UN PLAFOND DE DÉBIT, et 0 le désactive** (2026-09-07). Deux plafonds :
 `RATE_LIMIT_USER_PAR_MINUTE` (défaut 300, clé = utilisateur, posé DANS `makeRequireAuth` donc hérité par les

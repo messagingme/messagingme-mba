@@ -7442,7 +7442,8 @@ l'activer, et d'ouvrir une recharge du crédit.
 CHARGEMENT de la configuration. Jamais `credentials: true` : la session voyage dans un en-tête
 `Authorization`, jamais dans un cookie, donc **il n'y a aucun CSRF aujourd'hui** ; l'activer en créerait un de
 toutes pièces. Vide = aucun en-tête CORS pour la console, ce qui est le bon défaut. La vitrine n'entre jamais dans cette
-liste, qui lui ouvrirait toute l'API : ses pages de proposition ont le leur, sous `/propositions/` seulement.
+liste, qui lui ouvrirait toute l'API : ses pages de proposition ont le leur, sous `/propositions/`
+seulement, et `GET /vitrine/pays` (le globe des clients), publique, sans cookie ni jeton, répond à toute origine.
 
 🔴 **Un paramètre d'URL va jusqu'à 500 caractères (`maxParamLength`, `src/server.ts`), pas 100.** Au-delà de sa
 borne, Fastify rend 414 AVANT tout hook, donc SANS en-tête CORS : la console n'y voit qu'un « Failed to fetch » et la

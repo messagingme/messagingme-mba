@@ -705,6 +705,16 @@ Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-
   dictionnaire arrive (`web/lib/i18n.tsx`, comme l'anglais avant lui, en plus long), et les effets qui dépendent de `t`
   relisent leurs données une seconde fois. Rien de faux à l'écran ; à reprendre si l'attente se voit chez un client.
 
+## 🟡 Le globe des clients : ce que la relecture laisse ouvert (2026-12-25, aucun rouge)
+
+- **Au clavier, la Terre ne se tourne pas** : la liste des pays et des régions y amène, le canevas n'écoute aucune touche.
+- **Au lecteur d'écran**, la fiche d'un pays (`gl-fiche`, `aria-hidden`) n'est pas lue, donc l'heure qu'il y est non plus ; et le texte
+  d'une annonce reste dans son `role="status"` une fois l'annonce effacée (`taire()`, `site/globe/globe.js`).
+- **Au téléphone, un glissé vertical fait défiler la page** au lieu de pencher la Terre (`touch-action: pan-y`, voulu : la page
+  resterait sinon bloquée sous le doigt). À juger à l'essai réel.
+- **L'image de partage est une photo** : `site/img/partage/globe.jpg`, `globe-en.jpg` et `globe-pt.jpg` montrent les pays du
+  2026-12-25. Elle se refait à la main, l'outil n'est pas dans le dépôt.
+
 ## 🟡 La vitrine portugaise : ce que la relecture du lot A laisse ouvert (2026-12-17, aucun rouge)
 
 - **Des faits propres à la France, traduits tels quels avec « na França »** : la FAQ du simulateur (qui s'ouvre pourtant sur
