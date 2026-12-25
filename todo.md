@@ -93,7 +93,7 @@ lots (plus de 500 fils) n'est pas exercé par un test.
   l'essai et le crédit liés au seul numéro.
 - **Au lot 6, dans l'aide et sur la vitrine** : ce que l'équipe voit du visiteur (en ligne, parti, sa page), le point et le début du message sur
   la bulle, l'heure de reprise dans le panneau. La cloche de l'Inbox, elle, sert à tous les canaux et n'attend pas la mise en vente.
-- **Au lot 6, dans l'aide, sur la vitrine et chez Claude** : le troisième choix d'un widget, l'icône WhatsApp du chat et la conversation qui
+- **Au lot 6, dans l'aide, sur la vitrine et chez Claude** : le troisième choix d'un widget, le bouton WhatsApp du chat et la conversation qui
   continue au téléphone. Les outils de Claude ne lisent ni n'écrivent encore ce réglage.
 - **Au lot 6, avant le premier client : un scénario qui se réveille à l'instant où le visiteur passe sur WhatsApp s'arrête là.** Le balayage l'a
   réclamé à l'adresse du site, que plus personne n'occupe : `mayAct` refuse, et `WorkflowExecutor.reprendre` clôt un parcours qui vit

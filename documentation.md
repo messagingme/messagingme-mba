@@ -2771,9 +2771,10 @@ suivante du site, le panneau ne prend pas le clavier à la page du client : la b
 🔴 Qui n'a jamais écrit ne charge rien. Qui a déjà écrit charge le panneau caché, une fois la page du client chargée : il relit au bout de
 cinq secondes puis toutes les trente, onglet visible, et la bulle porte le nombre et le début du message qui attend.
 
-**Continuer sur WhatsApp.** Un chat dont `chat.whatsapp` est vrai, dans un espace qui a un numéro, porte une icône WhatsApp dans son en-tête. Au
-téléphone elle ouvre WhatsApp, sur un ordinateur elle montre un QR code, avec un message déjà écrit que le visiteur envoie lui-même : son numéro
-est prouvé, sa fenêtre s'ouvre, rien n'est à payer. Avant son premier message, elle ouvre le message pré-rempli du widget. Le chat propose aussi
+**Continuer sur WhatsApp.** Un chat dont `chat.whatsapp` est vrai, dans un espace qui a un numéro, porte sous son en-tête un bouton « Continuer sur
+WhatsApp », avec le logo, hors du fil qui défile : le visiteur le voit dès l'ouverture et pendant tout l'échange. Au
+téléphone il ouvre WhatsApp, sur un ordinateur il montre un QR code, avec un message déjà écrit que le visiteur envoie lui-même : son numéro
+est prouvé, sa fenêtre s'ouvre, rien n'est à payer. Avant son premier message, il ouvre le message pré-rempli du widget. Le chat propose aussi
 « Recevoir la réponse sur WhatsApp » quand l'équipe est fermée, ou muette depuis deux minutes (`PATIENCE_MS`).
 - **Le code** de ce message (`chat_site_suites`, 0390, une ligne par visiteur, qui vit autant que sa conversation) : huit caractères, vingt-quatre
   heures, un usage, dans son espace. `GET /chat/:code/whatsapp` rend le lien dès qu'il a écrit, parce que Safari bloque une fenêtre ouverte après une
@@ -2793,7 +2794,7 @@ est prouvé, sa fenêtre s'ouvre, rien n'est à payer. Avant son premier message
   Refusée (désabonné, numéro suspendu), le parcours s'arrête et le message va à qui répond. Ce message n'ouvre ni widget ni mot-clé.
 - 🔴 **Relié, le site se tait** : chaque route de la porte rend 410 `sur_whatsapp`, quel que soit l'âge du jeton, parce que quelqu'un d'autre peut être
   devant l'ordinateur ; un message du site traité après coup entre dans la conversation WhatsApp sans réponse (`suivie`) ; un robot en vol n'écrit
-  plus au panneau (`visiteurEstLa`), et un tour d'agent suit l'adresse de sa session. Le panneau dit où la conversation continue, et son icône y
+  plus au panneau (`visiteurEstLa`), et un tour d'agent suit l'adresse de sa session. Le panneau dit où la conversation continue, et son bouton y
   ramène sans rien écrire : le message du widget relancerait son scénario.
 - ⚠️ Si l'agent de Meta tenait déjà ce numéro, il peut répondre à ce premier message-là, comme pour un widget WhatsApp.
 

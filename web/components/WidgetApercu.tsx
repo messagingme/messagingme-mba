@@ -2,7 +2,7 @@
 
 import { useT } from '@/lib/i18n';
 import { Icone } from '@/components/Icone';
-import { PastilleWhatsApp } from '@/components/LogosCanaux';
+import { LogoWhatsApp } from '@/components/LogosCanaux';
 import type { PositionWidget, ReglageDuChat } from '@/lib/partage/widgets';
 
 /** Un texte lisible sur la couleur du client, claire ou foncée : le calcul du panneau lui-même (`src/chat-site/panneau.client.js`). */
@@ -56,10 +56,13 @@ export function WidgetApercu({ couleur, position, libelle, avatarUrl, badge, gri
       <div className={`absolute ${coin} flex ${haut ? 'flex-col-reverse' : 'flex-col'} ${gauche ? 'items-start' : 'items-end'} gap-2`}>
         {chat && (
           <div className="w-64 max-w-full overflow-hidden rounded-carte border border-ink-200 bg-white text-sm text-ink-900 shadow-mm-sm" data-testid="widget-apercu-chat">
-            <div className="flex items-center gap-2 px-3 py-2.5 font-semibold" style={{ backgroundColor: couleur, color: encreSur(couleur) }}>
-              <p className="min-w-0 flex-1 truncate">{chat.nom ?? 'Chat'}</p>
-              {chat.whatsapp && <PastilleWhatsApp className="h-6 w-6 shrink-0" />}
-            </div>
+            <p className="truncate px-3 py-2.5 font-semibold" style={{ backgroundColor: couleur, color: encreSur(couleur) }}>{chat.nom ?? 'Chat'}</p>
+            {chat.whatsapp && (
+              <p className="m-2 flex items-center justify-center gap-2 rounded-carte border border-[#25D366] px-3 py-1.5 font-semibold">
+                <LogoWhatsApp className="h-5 w-5 shrink-0" />
+                {t('Continuer sur WhatsApp', 'Continue on WhatsApp')}
+              </p>
+            )}
             <div className="max-h-56 space-y-1.5 overflow-y-auto bg-ink-50 p-3">
               <p className="w-fit max-w-full whitespace-pre-wrap break-words rounded-carte border border-ink-200 bg-white px-3 py-2">
                 {chat.accueil ?? t('Bonjour, comment pouvons-nous vous aider ?', 'Hello, how can we help you?')}

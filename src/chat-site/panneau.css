@@ -9,8 +9,10 @@ button,summary{cursor:pointer}
 .tete{display:flex;align-items:center;gap:4px;min-height:56px;padding:8px 8px 8px 16px}
 .tete h2:focus{outline:0}
 .tete h1,.tete h2{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px;font-weight:600}
-.whatsapp{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%}
-.whatsapp svg{width:32px;height:32px;padding:5px;border-radius:50%;background:#fff;fill:#25d366}
+.whatsapp{display:flex;flex:none;align-items:center;justify-content:center;gap:10px;min-height:46px;margin:10px 12px;padding:6px 16px;border:1px solid #25d366;border-radius:12px;color:#14532d;font-weight:600;text-decoration:none}
+.whatsapp:hover{background:#ecfdf5}
+.whatsapp svg{width:30px;height:30px;padding:5px;border-radius:50%;background:#25d366;fill:#fff}
+.whatsapp+.fil{border-top:1px solid #e5e7eb}
 .menu{position:relative}
 .menu summary,.fermer{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:8px;background:none;color:inherit;font-size:22px;line-height:1;list-style:none}
 .menu summary::-webkit-details-marker{display:none}

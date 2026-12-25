@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : le chat montre WhatsApp dès qu'il s'ouvre
+
+La bulle des trois accueils de la vitrine ouvre le Live Chat depuis 15 h 15. Julien y a écrit le premier message réel, à 15 h 20, et l'agent IA a
+répondu en trois secondes. Son retour : « c'est pas tres clair […] il faudrait qu'on voit […] quand le fenetre s'ouvre qu'il y a un logo whatsapp ».
+
+- **Une icône sans mot, dans un en-tête à la couleur du client, ne se lit pas** : la sienne était un rond blanc sur le vert de WhatsApp, entre le nom
+  et le menu. C'est un bouton sous l'en-tête, logo et « Continuer sur WhatsApp », qui ne défile pas avec le fil. L'aperçu de la console le montre.
+- **Les essais du lot 5 vérifiaient que l'icône était là et où elle menait, jamais qu'on la voyait.** Seul un premier usage le dit.
+
 ## 2026-12-25 : une conversation commencée sur le site finit sur WhatsApp (migration 0390)
 
 Julien : « un 3e sorte de widget : quand le client a aussi whatsapp connecté […] continuer la conversation sur whatsapp à l'intérieur du widget avec

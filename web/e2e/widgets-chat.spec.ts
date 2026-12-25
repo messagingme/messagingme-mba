@@ -76,7 +76,7 @@ test.describe('Widgets : le Live Chat', () => {
     await expect(apercu).toContainText('Boutique X');
     await expect(apercu).toContainText('Que cherchez-vous ?');
     await expect(apercu).toContainText('Un devis');
-    await expect(apercu.getByRole('img', { name: 'WhatsApp' })).toHaveCount(0);
+    await expect(apercu).not.toContainText('WhatsApp');
     await expect(page.getByTestId('widget-phrase')).toHaveCount(0);
     await page.getByTestId('widget-enregistrer').click();
     await expect(page.getByTestId('widget-formulaire')).toHaveCount(0);
@@ -90,7 +90,8 @@ test.describe('Widgets : le Live Chat', () => {
     await page.getByTestId('widget-nouveau').click();
     await page.getByTestId('widget-nom').fill('Accueil');
     await expect(page.getByTestId('widget-ouvre-whatsapp')).toBeChecked();
-    const icone = page.getByTestId('widget-apercu-chat').getByRole('img', { name: 'WhatsApp' });
+    // Comme dans le chat servi : un bouton sous l'en-tête, logo et texte.
+    const icone = page.getByTestId('widget-apercu-chat').getByText('Continuer sur WhatsApp');
     await page.getByRole('radio', { name: 'Ouvrir le Live Chat, avec une icône WhatsApp' }).check();
     await expect(page.getByTestId('widget-formulaire')).toContainText('Le visiteur commence sur votre site et continue sur WhatsApp quand il veut.');
     await expect(icone).toBeVisible();

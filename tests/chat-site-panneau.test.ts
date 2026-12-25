@@ -254,11 +254,16 @@ describe('continuer sur WhatsApp', () => {
   const demandes = (p: Panneau) => p.gets.filter((g) => g.url.includes('/whatsapp?'));
   const image = (qr: string) => `data:image/svg+xml,${qr}`;
 
-  it('l’icône est dans l’en-tête, à côté de la croix ; sans numéro, elle n’existe pas, et la porte n’est pas dérangée', async () => {
+  it('🔴 dès l’ouverture, un bouton sous l’en-tête le propose, logo et texte, et y reste pendant l’échange ; sans numéro, il n’existe pas, et la porte n’est pas dérangée', async () => {
     const p = await avec();
-    const entete = p.page.body.parTag('header')[0]!.enfants.map((n) => n.attributs['aria-label'] ?? n.className ?? n.textContent);
-    expect(entete.slice(1)).toEqual([ICONE, 'menu', 'Fermer le chat']);
-    expect([p.lien(ICONE)!.target, p.lien(ICONE)!.rel, demandes(p)]).toEqual(['_blank', 'noopener noreferrer', []]);
+    const montre = () => p.page.body.enfants.filter((n) => n.seVoit()).slice(0, 3).map((n) => n.className);
+    expect(montre()).toEqual(['tete', 'whatsapp', 'fil']);
+    const bouton = p.page.body.parClasse('whatsapp')[0]!;
+    expect([bouton.enfants.map((n) => n.tag), bouton.textContent, bouton === p.lien(ICONE)]).toEqual([['svg', '#texte'], ICONE, true]);
+    expect([bouton.target, bouton.rel, demandes(p)]).toEqual(['_blank', 'noopener noreferrer', []]);
+    await p.ecrire('bonjour');
+    await p.attendre(20_000);
+    expect(montre()).toEqual(['tete', 'whatsapp', 'fil']);
     const sans = await ouvert({}, 'j1');
     await sans.ecrire('bonjour');
     await sans.attendre(20_000);

@@ -32,17 +32,6 @@ export function LogoWhatsApp({ className }: Props) {
   );
 }
 
-/** Le même, tel que l'en-tête du Live Chat le montre : le glyphe vert dans un rond blanc, lisible sur toute couleur (`src/chat-site/panneau.css`). */
-export function PastilleWhatsApp({ className }: Props) {
-  return (
-    <span className={`inline-flex items-center justify-center rounded-full bg-white${className ? ` ${className}` : ''}`}>
-      <svg viewBox="0 0 24 24" className="h-2/3 w-2/3" fill={VERT_WHATSAPP} role="img" aria-label="WhatsApp" xmlns="http://www.w3.org/2000/svg">
-        <path d={GLYPHE_WHATSAPP} />
-      </svg>
-    </span>
-  );
-}
-
 /** Google Messages (le canal RCS) : la bulle de l'application, en bleu. */
 export function LogoGoogleMessages({ className }: Props) {
   return (
