@@ -52,8 +52,8 @@ describe('le catalogue', () => {
     'paiement_refuse_pro_option',
     // Le Solo (lot 2) : comme son jumeau du Pro, aucune page ne l'aide.
     'paiement_refuse_solo',
-    // L'abonnement d'une agence (0380) : la carte est sur sa page « Agence ». Le guide des agences pourra la montrer.
-    'paiement_refuse_agence', 'agence_suspendue',
+    // Le crédit d'une agence (0389) : il se recharge sur sa page « Facturation ». Le guide des agences pourra la montrer.
+    'agence_credit_bientot', 'agence_credit_insuffisant',
     // La boutique WooCommerce débranchée par la relecture (lot 2) : le geste est dans la console (rebrancher), et la fiche
     // d'aide WooCommerce arrive avec l'annonce (2b).
     'woocommerce_cles_refusees',

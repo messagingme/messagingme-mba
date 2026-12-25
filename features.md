@@ -3209,47 +3209,50 @@ espace d'agence est gratuit.
 - **L'ouverture** (page « Ouvrir mon agence ») : les prix, un clic, et l'agence est ouverte. Un espace qui a déjà son numéro
   WhatsApp ou sa formule ne devient pas une agence : la page propose d'en créer un nouveau, avec la même adresse e-mail.
 - **Les prix** : 0 € pour l'agence et toute son équipe. Par client et par mois, HT : 0 € en Free (20 au plus) ; le premier client
-  payant au prix normal, 15 € en Solo ou 49 € en Pro ; les suivants à 10 € en Solo et 30 € en Pro. Un client n'est facturé qu'une
-  fois son numéro connecté. Le premier est celui qui paie depuis le plus longtemps ; s'il part, le plus ancien des autres passe au prix
-  normal à sa prochaine facture.
-- **Chaque client a son mois**, comme un abonnement Solo ou Pro : pris le 10 avril, il est payé en entier jusqu'au 10 mai, puis renouvelé à
-  cette date. Une facture par client, à sa date ; de même pour une ligne de crédit et pour une option. **Un mois entamé est dû** : retirer un
-  client ou baisser sa formule ne rembourse rien, il garde sa formule jusqu'à la fin de son mois. Revenu avant, il continue sans rien payer
-  de plus. Passer de Solo à Pro facture la différence des jours restants. Retiré dans l'heure qui suit, il ne coûte rien.
-- **La carte** : sans elle, l'agence règle sa marque et crée des clients en Free. Il la faut pour inviter un client ou lui donner Solo
-  ou Pro. Rien n'est débité le jour où elle la pose.
+  payant au prix normal, 15 € en Solo ou 49 € en Pro ; les suivants à 10 € en Solo et 30 € en Pro. Un client ne coûte rien tant que son
+  numéro n'est pas connecté. Qui paie le prix normal le garde ; s'il part, le prochain client débité le prend.
+- **Son crédit** : elle charge le montant qu'elle veut, par tranches de 5 €, et tout s'en déduit : ses clients, leurs lignes de crédit, ses options et
+  l'IA. Il faut 15 € pour démarrer un premier client en Solo, et rien si tous sont en Free. Donner Solo ou Pro demande d'avoir ce montant ; l'écran
+  dit ce qu'il manque. Une facture par recharge, TVA en plus.
+- **Chaque client a son mois**, comme un abonnement Solo ou Pro : pris le 10 avril, il est débité pour le mois entier, puis de nouveau le 10
+  mai. De même pour une ligne de crédit et pour une option. **Un mois entamé est dû** : retirer un client ou baisser sa formule ne rembourse
+  rien, il garde sa formule jusqu'à la fin de son mois. Revenu avant, il continue sans rien payer de plus. Passer de Solo à Pro débite la
+  différence des jours restants.
+- **Le crédit ne suffit plus** : un e-mail le dit sept jours avant, puis la veille. Le jour venu, le client passe en Free, ses contacts et ses
+  réglages gardés, et retrouve sa formule dans la minute qui suit la recharge.
 - **Son espace, « Messaging Me for Agencies »** : quatre onglets (Clients, Ma marque, Facturation, Équipe), et rien de la console d'une
   boutique. L'accueil est la liste de ses clients, avec l'état de chacun (en service, à mettre en service, numéro coupé, IA à l'arrêt),
-  trois chiffres (clients, montant du mois, Crédit IA restant) et, s'il y a lieu, ce qui a besoin d'elle.
+  trois chiffres (clients, montant du mois, crédit restant) et, s'il y a lieu, ce qui a besoin d'elle.
 - **Qui paie les messages d'un client à Meta** : lui, avec sa carte chez Meta, ou l'agence, par une **ligne de crédit** (20 € HT par mois,
   avec la formule Pro), à choisir dans « Gérer » avant que le client connecte son numéro. Il le connecte alors sans carte, et ne lit chez lui
-  ni prix ni recharge. L'agence recharge le solde de ce client avec sa propre carte (50, 100, 250 ou 500 € HT) et reçoit l'e-mail quand il
-  est bas ou épuisé ; à zéro, plus aucun message ne part. Facturée une fois le numéro connecté par elle (jamais pour un numéro connecté avec
+  ni prix ni recharge. L'agence recharge le solde de ce client à part, avec sa propre carte (50, 100, 250 ou 500 € HT) et reçoit l'e-mail quand il
+  est bas ou épuisé ; à zéro, plus aucun message ne part. Débitée de son crédit une fois le numéro connecté par elle (jamais pour un numéro connecté avec
   la carte du client), arrêtée d'un clic, elle marche jusqu'à la fin de son mois entamé, qui est dû, puis ce numéro n'envoie plus rien : l'écran
   le dit avant. Un numéro sur la ligne ne garde pas l'application WhatsApp
   Business. Tant qu'elle court, la formule du client reste en Pro.
 - **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais.
 - **Gérer ses clients avec Claude** : l'agence branche Claude (ou ChatGPT, Cursor…) une fois, sur son propre espace, et y travaille pour tous ses
-  clients, chaque demande nommant le sien : lister ses clients et leur état, en créer un, régler son IA, relire la facture et l'historique, et faire
+  clients, chaque demande nommant le sien : lister ses clients et leur état, en créer un, régler son IA, relire son crédit, ce qu'il paie et l'historique, et faire
   chez lui tout ce que Claude fait dans un espace (connecter le numéro, écrire un modèle, monter un scénario, répondre, inviter). Ce qui change la
   facture (une formule, une ligne de crédit) ne se fait jamais d'ici : Claude donne une page où l'agence lit le prix et confirme. Une boutique
   n'est ouverte que par son agence, et un lien donné par Claude s'ouvre dans la console du bon client.
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
 - **La facturation**, sur une seule page :
-  - **Ce que vous payez** : une ligne par client, par ligne de crédit et par option, avec sa prochaine facture et son prix par mois ; ce qui est
-    arrêté reste écrit, avec sa date de fin ; puis le total par mois.
-  - **Ses factures**, chacune avec son client, son PDF et son montant hors taxe et TTC.
-  - **L'historique du compte** : clients ajoutés, formules changées, options, lignes de crédit et leurs recharges, numéros connectés ou retirés, abonnements commencés et arrêtés,
-    paiements, refus, Crédit IA. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
-    arrière.
+  - **Votre crédit** : le solde, la recharge, ce qu'il manque pour le mois qui vient et les clients passés en Free faute de crédit.
+  - **Ce que vous payez** : une ligne par client, par ligne de crédit et par option, avec la date de son prochain débit et son prix par mois ; ce qui
+    est arrêté reste écrit, avec sa date de fin ; puis le total par mois.
   - **Ses options**, au mois, HT : le support prioritaire (100 €), et son nom sous le widget WhatsApp de ses clients (« Propulsé par » et
     le nom de sa marque, 9 €), qui n'en porte aucun sans elle. Prise d'un clic, une option vaut tout de suite ; arrêtée, elle reste
     jusqu'à la fin de son mois.
-  - Ce compte et l'historique s'exportent en CSV et en PDF, la liste des factures en CSV.
-  - La carte, et le Crédit IA qui paie l'IA de ses clients.
-- **Les cinq étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, poser sa carte, connecter le numéro
-  de ce client, ajouter du Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.
+  - **Ses factures**, une par recharge, chacune avec son PDF et son montant hors taxe et TTC.
+  - **Ce que l'IA a consommé**, client par client.
+  - **L'historique du compte** : clients ajoutés, formules changées, options, lignes de crédit et leurs recharges, numéros connectés ou retirés, mois
+    débités ou finis, recharges. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
+    arrière.
+  - Le compte et l'historique s'exportent en CSV et en PDF, les factures et la consommation d'IA en CSV.
+- **Les quatre étapes** (onglet « Clients ») : mettre sa marque en ligne, charger son crédit, créer son premier client, connecter le numéro
+  de ce client. Chacune se coche seule ; une fois tout fait, elles disparaissent.
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase
   de la page de connexion, son mot dans l'e-mail d'invitation, sa page d'aide derrière le bouton « Aide », son e-mail de support et
   l'adresse web de ses clients. En ligne dès l'enregistrement.
@@ -3259,8 +3262,6 @@ espace d'agence est gratuit.
 - **L'aide et l'assistant chez ses clients** : ils portent le nom de l'agence et ne parlent ni de nos prix, ni de nos formules à
   acheter, ni de nos numéros. Une question de prix ou de facture se renvoie à l'agence. Son propre Claude, une fois branché, suit la même
   règle.
-- **Un impayé** : un e-mail dit la date, quatorze jours plus tard, où les clients passeront en Free. Leurs contacts et leurs
-  réglages sont gardés, et le paiement remet tout en place.
 - L'offre ne se propose que lorsqu'elle est en vente ; d'ici là, la page l'annonce.
 
 ## L'aide de la console (bouton flottant, sur tous les écrans)

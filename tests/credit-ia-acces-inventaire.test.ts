@@ -12,6 +12,7 @@ import { join, relative, resolve } from 'node:path';
  * ici, avec la raison pour laquelle il ne décide pas de l'accès.
  */
 const AUTORISES: Record<string, string> = {
+  'src/agences/mois.pg.ts': 'le crédit d’une agence : ce qui paie le mois de ses clients, jamais l’accès à l’IA',
   'src/agent/credits.pg.ts': 'le store du solde : débits, crédits, historique',
   'src/agent/acces-credit.ts': 'le point de passage de l’accès, et l’état montré aux écrans',
   'src/agent/cles-gateway.pg.ts': 'la cible du plafond Vercel : ce qui a été crédité depuis l’ouverture de la clé, plus la marge d’une Entreprise',

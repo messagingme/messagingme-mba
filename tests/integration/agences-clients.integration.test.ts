@@ -42,11 +42,13 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     const e = await direct();
     const r = await agences.regler(e.tenantId, { nom: 'Agence', plafondFree, suspendue: false });
     if (typeof r === 'string') throw new Error(r);
+    // De quoi payer ses clients : ce qu'elle doit avoir en crédit est dans `agence-credit.integration.test.ts`.
+    await pool.query('insert into agent_credits (tenant_id, solde_micro_eur) values ($1, 1000000000)', [e.tenantId]);
     return { ...e, id: r.apres.id };
   }
   async function client(agenceId: string, formule: 'base' | 'solo' | 'pro' = 'solo', nom = 'Boutique'): Promise<string> {
     const r = await agences.creerMarchand(agenceId, nom, formule, SANS_IA);
-    if (typeof r === 'string') throw new Error(r);
+    if (typeof r === 'string' || 'manque' in r) throw new Error(JSON.stringify(r));
     espaces.push(r.id);
     return r.id;
   }
@@ -150,7 +152,7 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     const a = await agence(20);
     for (let i = 0; i < 19; i += 1) await client(a.id, 'base');
     const r = await Promise.all([agences.creerMarchand(a.id, 'Vingtième', 'base', SANS_IA), agences.creerMarchand(a.id, 'De trop', 'base', SANS_IA)]);
-    for (const x of r) if (typeof x !== 'string') espaces.push(x.id);
+    for (const x of r) if (typeof x !== 'string' && 'id' in x) espaces.push(x.id);
     expect(r.filter((x) => x === 'plafond_free')).toHaveLength(1);
     expect((await agences.marchands([a.id])).get(a.id)).toHaveLength(20);
   });

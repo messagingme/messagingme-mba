@@ -55,11 +55,10 @@ const OFFRES: ReadonlyArray<{ offre: OffreRecharge; euros: number }> = [
   { offre: 'refill_100', euros: 100 },
 ];
 
-/** `agence` : dans la facturation d'une agence, dont l'adresse porte déjà le retour de son abonnement (`?paiement=`) ; celui-ci y est `?credit=`. */
-export function OngletCreditIA({ session, agence: pourAgence = false }: { session: Session; agence?: boolean }) {
+export function OngletCreditIA({ session }: { session: Session }) {
   const t = useT();
   const { locale } = useLocale();
-  const retour = useSearchParams().get(pourAgence ? 'credit' : 'paiement');
+  const retour = useSearchParams().get('paiement');
   const [credit, setCredit] = useState<CreditIaConsole | null>(null);
   const [charge, setCharge] = useState(false);
   const [mouvements, setMouvements] = useState<LigneCredit[] | null>(null);
@@ -138,7 +137,7 @@ export function OngletCreditIA({ session, agence: pourAgence = false }: { sessio
     setEnCours(offre);
     setErreur(null);
     try {
-      const r = await ouvrirPaiement(session.tenantId, offre);
+      const r = await ouvrirPaiement(session.tenantId, { offre });
       if ('indisponible' in r) {
         setIndisponible(true);
         setEnCours(null);
@@ -190,10 +189,7 @@ export function OngletCreditIA({ session, agence: pourAgence = false }: { sessio
   return (
     <div className="max-w-formulaire space-y-4">
       <IntroPage>
-        {pourAgence ? t(
-          'Il paie l’IA de tous vos clients, et la vôtre. Vide, elle s’arrête chez tous.',
-          'It pays for the AI of all your clients, and yours. Empty, it stops for all of them.',
-        ) : illimite
+        {illimite
           ? t(
             'Votre offre Entreprise comprend un Crédit IA illimité : vos agents IA et la traduction des conversations de l’Inbox fonctionnent sans solde à recharger, et nous facturons leur consommation selon votre contrat.',
             'Your Enterprise plan includes unlimited AI credit: your AI agents and Inbox translation run with no balance to top up, and we bill their usage under your contract.',
@@ -313,10 +309,7 @@ export function OngletCreditIA({ session, agence: pourAgence = false }: { sessio
         )}
         {erreur && <p className="mt-2 text-sm text-danger" data-testid="credit-erreur">{erreur}</p>}
         <p className="mt-3 text-xs text-ink-500">
-          {pourAgence ? t(
-            'Ce que le crédit paie, chez tous vos clients : les réponses des agents IA et leurs recherches dans la base de connaissance, et chaque traduction ou transcription de l’Inbox. Le tarif suit la formule du client.',
-            'What the credit pays for, for all your clients: the AI agents’ answers and their searches in the knowledge base, and every Inbox translation or transcription. The rate follows the client’s plan.',
-          ) : t(
+          {t(
             'Ce que le crédit paie : chaque échange d’un agent IA avec son modèle et chaque recherche dans sa base de connaissance (en production comme au bac à sable), la préparation des fiches de connaissance, et chaque traduction ou transcription de l’Inbox, au tarif de votre offre (celui de l’onglet Modèle). 1 € est offert au premier numéro WhatsApp de l’espace, dès que Meta l’a vérifié.',
             'What the credit pays for: every exchange between an AI agent and its model and every search in its knowledge base (in production as in the sandbox), the preparation of knowledge entries, and every Inbox translation or transcription, at your plan’s rate (the one in the Model tab). €1 is offered for the workspace’s first WhatsApp number, as soon as Meta has verified it.',
           )}
@@ -337,7 +330,7 @@ export function OngletCreditIA({ session, agence: pourAgence = false }: { sessio
             {mouvements.map((m) => (
               <li key={m.id} className="flex items-baseline justify-between gap-3 py-2 text-sm" data-testid="credit-ligne" data-raison={m.raison}>
                 <span className="text-ink-900">
-                  {libelle(m, t)}
+                  {libelleCredit(m, t)}
                   <span className="ml-2 text-xs text-ink-500">{dateCourte(m.at, locale)}</span>
                   {aUneFacture(m) && (
                     <button
@@ -422,7 +415,7 @@ function dateCourte(iso: string, locale: Locale): string {
  * La raison EN CLAIR. Le serveur rend la raison telle qu'écrite ; une raison inconnue (écrite par une version plus
  * récente) s'affiche telle quelle plutôt que de se déguiser en une autre.
  */
-function libelle(m: LigneCredit, t: (fr: string, en?: string) => string): string {
+export function libelleCredit(m: LigneCredit, t: (fr: string, en?: string) => string): string {
   switch (m.raison) {
     case 'achat': return t('Achat de crédit', 'Credit purchase');
     case 'offert': return t('Crédit offert', 'Credit offered');
@@ -432,6 +425,8 @@ function libelle(m: LigneCredit, t: (fr: string, en?: string) => string): string
     case 'traduction': return m.jour ? t(`Traductions du ${jourCourt(m.jour)}`, `Translations on ${jourCourt(m.jour)}`) : t('Traductions', 'Translations');
     // L'IA d'un client d'agence, payée par ce solde : une ligne par client et par mois.
     case 'client': return m.jour ? t(`IA de ${m.client ?? '?'}, ${moisCourt(m.jour)}`, `AI of ${m.client ?? '?'}, ${moisCourt(m.jour)}`) : t(`IA de ${m.client ?? '?'}`, `AI of ${m.client ?? '?'}`);
+    // Le mois d'un client d'agence, de sa ligne ou d'une option (0389) : le détail est dans l'historique de sa page « Facturation ».
+    case 'forfait': return t('Un mois débité', 'One month charged');
     default: return m.raison;
   }
 }

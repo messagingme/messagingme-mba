@@ -214,8 +214,8 @@ import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerClientConversions, creerTravailConversion, reprendreLesConversions } from './pub/envoi';
 import { adressesPubliques } from './lib/adresses-publiques';
 import { AdressesDesEspaces } from './agences/adresses';
-import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
-import { porterLesClients, prixAgence } from './stripe/agence';
+import { PgComptesAgenceStore } from './agences/mois.pg';
+import { passerLesAgences } from './agences/passe';
 import { estCleLive, FetchTransportStripe } from './stripe/client';
 import { PgStripeStore } from './stripe/store.pg';
 import { poserConsoleDesEspaces } from './lib/lien-conversation';
@@ -2116,17 +2116,13 @@ export async function demarrerWorker(): Promise<void> {
   }
 
   /**
-   * Les abonnements des agences (0380, `src/stripe/agence.ts`) : toutes les dix minutes, un abonnement par client en Solo ou en Pro dont
-   * le numéro est relié, créé ou arrêté, puis les agences suspendues ou rouvertes d'après leurs paiements.
+   * Le crédit des agences (0389, `src/agences/passe.ts`) : chaque minute, les mois commencés se débitent et ceux qui ne se renouvellent
+   * pas finissent. Une fois par heure, ce qui approche se dit aussi, à toutes.
    */
-  const abonnementsAgence = new PgAbonnementsAgenceStore(pool);
-  taches.programmer('abonnements-agence', 10 * 60_000, () => porterLesClients({
-    stripe: config.STRIPE_SECRET_KEY === '' ? null : { cle: config.STRIPE_SECRET_KEY, livemode: estCleLive(config.STRIPE_SECRET_KEY), transport: new FetchTransportStripe() },
-    prix: prixAgence(config),
-    abonnements: abonnementsAgence, clients: new PgStripeStore(pool), verrous: verrousCourts,
-    prevenirSuspension: (tenant, abonnementId) => alertesAgence.suspension(tenant, abonnementId),
-    alerter: alert,
-  }).then((r) => r.portes + r.suspendues + r.reprises), { immediat: true, enEchec: echecDeBalayage('abonnements-agence', 'sweeper:abonnements-agence', 'passe des abonnements d’agence') });
+  const comptesAgence = new PgComptesAgenceStore(pool);
+  let minutesDesAgences = 0;
+  taches.programmer('mois-agence', 60_000, () => passerLesAgences({ comptes: comptesAgence, alertes: alertesAgence }, minutesDesAgences++ % 60 === 0),
+    { immediat: true, enEchec: echecDeBalayage('mois-agence', 'sweeper:mois-agence', 'débit du crédit des agences') });
 
   taches.programmer('abonnements-numero', 15 * 60_000, () => balayerAbonnements({
     aSurveiller: () => abonnementsDuNumero.aSurveiller(),

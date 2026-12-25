@@ -188,14 +188,14 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Aggiorna la mia carta',
     },
-    paiement_refuse_agence: {
-      sujet: 'Il pagamento della sua fattura agenzia non è riuscito',
+    agence_credit_bientot: {
+      sujet: 'Ricarichi il credito della sua agenzia prima del {{date_echeance}}',
       corps: [
         'Buongiorno,',
-        'Il pagamento della fattura del mese della sua agenzia (spazio {{espace}}) non è riuscito. Il nostro fornitore di servizi di pagamento riproverà nei prossimi giorni.',
-        'Senza pagamento, gli spazi dei suoi clienti passeranno al piano Free il {{date_coupure}}. Nulla sarà cancellato. Aggiorni la sua carta dalla scheda «Fatturazione».',
+        'Il credito della sua agenzia (spazio {{espace}}) non copre ciò che si rinnova dal {{date_echeance}}: mancano {{manque}} IVA esclusa per il prossimo mese.',
+        'Senza ricarica, i clienti non più coperti passano al piano Free alla loro scadenza, e le sue opzioni si fermano. Nulla sarà cancellato. Ricarichi dalla scheda «Fatturazione».',
       ].join('\n\n'),
-      bouton: 'Aggiorna la mia carta',
+      bouton: 'Ricarica il mio credito',
     },
     credit_whatsapp_bas_client: {
       sujet: '{{client}}: linea di credito quasi esaurita',
@@ -216,14 +216,14 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Ricarica per questo cliente',
     },
-    agence_suspendue: {
-      sujet: 'Il suo account agenzia è sospeso',
+    agence_credit_insuffisant: {
+      sujet: 'Credito insufficiente: alcuni clienti della sua agenzia sono nel piano Free',
       corps: [
         'Buongiorno,',
-        'La sua agenzia (spazio {{espace}}) non ha più un pagamento attivo: gli spazi dei suoi clienti sono nel piano Free, con i suoi limiti.',
-        'Nulla viene cancellato. Appena paga di nuovo, ogni cliente ritrova il suo piano, senza rifare nulla.',
+        'Il credito della sua agenzia (spazio {{espace}}) non basta più per pagare tutti i suoi clienti. Passati al piano Free, con i suoi limiti: {{clients}}.',
+        'Nulla viene cancellato. Appena ricarica, ognuno ritrova il suo piano, senza rifare nulla.',
       ].join('\n\n'),
-      bouton: 'Reinserire la mia carta',
+      bouton: 'Ricarica il mio credito',
     },
     paiement_refuse_solo: {
       sujet: 'Il pagamento del suo piano Solo non è riuscito',

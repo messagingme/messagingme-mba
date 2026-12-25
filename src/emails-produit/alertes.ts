@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { journaliser } from '../lib/journal';
 import type { EmetteurEmails } from './emission';
 import { CONTACTS_PAR_PACK, DROITS, PRIX_PACK_CONTACTS_HT_CENTIMES, type Offre } from '../offres/offres';
@@ -268,28 +269,35 @@ export function creerOptionArretee(d: { emettre: Emettre; pageNumero: string }):
 }
 
 /**
- * L'abonnement d'une AGENCE (0380) : son renouvellement refusé, une fois par facture, avec le jour où ses clients passeront en
- * Free ; puis sa suspension, une fois par abonnement. Aucune ne lève.
+ * Le crédit d'une AGENCE (0389) : bientôt trop court pour ses clients (sept jours avant, puis la veille), puis ceux qui sont passés en Free.
+ * L'occasion porte son dernier crédit reçu, comme l'alerte du crédit bas : une recharge réarme les deux. Aucune ne lève.
  */
-export function creerAlertesAgence(d: { emettre: Emettre; pageAgence: string }): {
-  refus(tenantId: string, factureId: string, coupure: Date): Promise<void>;
-  suspension(tenantId: string, abonnementId: string): Promise<void>;
-} {
-  const emettre = async (e: Parameters<Emettre>[0]): Promise<void> => {
+export interface AlertesAgence {
+  creditBientot(tenantId: string, manque: { le: Date; centimes: number }, jours: 7 | 1): Promise<void>;
+  /** Les clients que son crédit ne paie plus, tous : l'e-mail repart quand la liste change. */
+  clientsEnFree(tenantId: string, clients: ReadonlyArray<{ id: string; nom: string }>): Promise<void>;
+  /** L'alerte du crédit bas, la même que celle d'un débit d'IA : une des deux la dit, une fois par recharge. */
+  iaBientotArretee(tenantId: string, soldeMicroEur: number): Promise<void>;
+}
+
+export function creerAlertesAgence(d: {
+  emettre: Emettre; dernierCreditRecu(tenantId: string): Promise<string | null>; pageAgence: string; creditBas: ReturnType<typeof creerAlerteCreditBas>;
+}): AlertesAgence {
+  const emettre = async (tenantId: string, suite: string, e: Pick<Parameters<Emettre>[0], 'cle' | 'valeurs'>): Promise<void> => {
     try {
-      await d.emettre(e);
+      await d.emettre({ ...e, tenantId, occasion: `recharge:${(await d.dernierCreditRecu(tenantId)) ?? 'aucun'}:${suite}`, a: 'admins' });
     } catch (err) {
-      journaliser('error', 'alerte_agence_impossible', { err, tenantId: e.tenantId, cle: e.cle });
+      journaliser('error', 'alerte_agence_impossible', { err, tenantId, cle: e.cle });
     }
   };
   return {
-    refus: (tenantId, factureId, coupure) => emettre({
-      cle: 'paiement_refuse_agence', tenantId, occasion: `facture:${factureId}`, a: 'admins',
-      valeurs: { date_coupure: coupure.toISOString(), lien_agence: d.pageAgence },
+    creditBientot: (tenantId, manque, jours) => emettre(tenantId, `${jours}:${manque.le.toISOString().slice(0, 7)}`, {
+      cle: 'agence_credit_bientot', valeurs: { manque: String(manque.centimes * 10_000), date_echeance: manque.le.toISOString(), lien_agence: d.pageAgence },
     }),
-    suspension: (tenantId, abonnementId) => emettre({
-      cle: 'agence_suspendue', tenantId, occasion: `agence:${abonnementId}`, a: 'admins', valeurs: { lien_agence: d.pageAgence },
+    clientsEnFree: (tenantId, clients) => emettre(tenantId, createHash('sha256').update(clients.map((c) => c.id).sort().join()).digest('hex').slice(0, 16), {
+      cle: 'agence_credit_insuffisant', valeurs: { clients: clients.map((c) => c.nom).join(', '), lien_agence: d.pageAgence },
     }),
+    iaBientotArretee: (tenantId, solde) => d.creditBas.surDebit(tenantId, SEUIL_CREDIT_BAS_MICRO_EUR, solde),
   };
 }
 

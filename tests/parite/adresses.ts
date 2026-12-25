@@ -39,7 +39,7 @@ const ASSISTANT = exclue('l’assistant de construction de l’agent IA : exclu 
 /** La séance du CSM de la console (lot 4) : c'est le CSM lui-même, que Claude Code est déjà ; aucun outil ne la mène. */
 const CSM_DE_LA_CONSOLE = exclue('la séance du CSM de la console (lot 4) : Claude Code est lui-même le CSM, il n’a pas à en ouvrir une');
 /** Une agence : ses outils sont à part (`src/mcp/outils-agence.ts`), et ce qui l'engage auprès de nous reste à sa page « Facturation ». */
-const ENGAGE_L_AGENCE = humain('l’agence ouvre son compte, pose sa carte et choisit ses options elle-même ; get_agency_billing lui en donne la page');
+const ENGAGE_L_AGENCE = humain('l’agence ouvre son compte, charge son crédit et choisit ses options elle-même ; get_agency_billing lui en donne la page');
 const MARQUE_D_AGENCE = humain('la marque et le domaine d’une agence : un logo se choisit à l’écran, sur la page « Ma marque »');
 const ICI_PAR_LE_LIEN = outil('start_whatsapp_connection');
 
@@ -194,8 +194,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /agence/historique': outil('get_agency_history'),
   'POST /agence/ouvrir': ENGAGE_L_AGENCE,
   'POST /agence/options': ENGAGE_L_AGENCE,
-  'POST /agence/paiement': ENGAGE_L_AGENCE,
-  'POST /agence/portail': ENGAGE_L_AGENCE,
   // Les clients d'une agence (clientsAgence)
   'GET /clients': outil('list_clients'),
   'POST /clients': outil('create_client'),

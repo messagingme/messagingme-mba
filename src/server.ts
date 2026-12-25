@@ -407,7 +407,7 @@ export interface ServerDeps {
   settings?: SettingsRouteDeps;
   /** Gestion des comptes (onglet Admin), réservé aux admins. */
   admin?: UsersRouteDeps;
-  /** Devenir une agence et payer son abonnement (0380, page `/agence`). */
+  /** Ouvrir son agence, et ce que son crédit paie (0389, page `/agence`). */
   agence?: AgenceRouteDeps;
   /** Les espaces marchands d'une agence (0367, onglet « Clients »), réservés aux admins de l'agence. */
   clientsAgence?: ClientsAgenceRouteDeps;

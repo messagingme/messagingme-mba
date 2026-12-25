@@ -37,7 +37,7 @@ function monter(o: { reponses?: Array<ReponseStripe | Error>; stripe?: null; pay
   const transport = new FauxTransport(o.reponses ?? []);
   const stripe: StripeConfigure = {
     cle: CLE, livemode: false, transport, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' },
-    pageCredit: 'https://x', pageClaude: 'https://x',
+    pageCredit: 'https://x', pageAgence: 'https://console.test/agence', pageClaude: 'https://x',
   };
   const notes: Array<{ abonnementId: string; finPrevueLe: Date | null }> = [];
   const d: DepsGestionPro = {
@@ -155,7 +155,7 @@ describe('facturesDeLEspace', () => {
     expect(url.pathname).toBe('/v1/invoices');
     expect(Object.fromEntries(url.searchParams)).toEqual({ customer: 'cus_t1', limit: String(FACTURES_MONTREES) });
     expect(r).toEqual({ ok: true, valeur: { plusSurStripe: true, factures: [
-      { id: 'in_1', numero: 'MM-0001', le: new Date(1_790_000_000 * 1000).toISOString(), objet: 'pro', vente: null, libelle: '1 × Messaging Me Pro',
+      { id: 'in_1', numero: 'MM-0001', le: new Date(1_790_000_000 * 1000).toISOString(), objet: 'pro', libelle: '1 × Messaging Me Pro',
         totalCentimes: 5880, totalHtCentimes: 4900, devise: 'eur', statut: 'payee', urlPage: 'https://invoice.stripe.com/i/1', urlPdf: 'https://pay.stripe.com/invoice/1/pdf' },
       expect.objectContaining({ id: 'in_2', objet: 'numero', statut: 'a_regler', totalHtCentimes: null }),
       expect.objectContaining({ id: 'in_3', objet: 'autre', libelle: 'Recharge du crédit IA 5 € HT', statut: 'annulee' }),
@@ -169,7 +169,6 @@ describe('facturesDeLEspace', () => {
     const ligne = (prix: unknown) => ({ data: [{ description: 'Ligne Stripe', pricing: { price_details: { price: prix } } }] });
     const { d } = monter({ reponses: [{ status: 200, json: { has_more: false, data: [
       facture({ id: 'in_opt', parent: { subscription_details: { metadata: { produit: 'option_credit_whatsapp' } } } }),
-      facture({ id: 'in_agence', parent: { subscription_details: { metadata: { produit: 'agence' } } } }),
       facture({ id: 'in_wa', parent: null, lines: ligne('price_wa_100') }),
       facture({ id: 'in_ia', parent: null, lines: ligne({ id: 'price_refill_50' }) }),
       facture({ id: 'in_inconnu', parent: null, lines: ligne('price_autre') }),
@@ -178,26 +177,10 @@ describe('facturesDeLEspace', () => {
     const r = await facturesDeLEspace(d, 't1', 'u1');
     expect(r.ok && r.valeur.factures.map((f) => [f.id, f.objet, f.libelle])).toEqual([
       ['in_opt', 'option_ligne_credit', '1 × Messaging Me Pro'],
-      ['in_agence', 'agence', '1 × Messaging Me Pro'],
       ['in_wa', 'recharge_ligne_credit', 'Ligne Stripe'],
       ['in_ia', 'recharge_credit_ia', 'Ligne Stripe'],
       ['in_inconnu', 'autre', 'Ligne Stripe'],
       ['in_sans_prix', 'autre', '1 × Messaging Me Pro'],
-    ]);
-  });
-
-  it('🔴 une facture d’agence dit son client et sa formule ; les mêmes métadonnées sur une autre facture ne disent rien', async () => {
-    const vendu = { objet: 'client', formule: 'solo', client_nom: 'Boutique Marie' };
-    const { d } = monter({ reponses: [{ status: 200, json: { has_more: false, data: [
-      facture({ id: 'in_marie', parent: { subscription_details: { metadata: { produit: 'agence', ...vendu } } } }),
-      facture({ id: 'in_support', parent: { subscription_details: { metadata: { produit: 'agence', objet: 'support' } } } }),
-      facture({ id: 'in_numero', parent: { subscription_details: { metadata: { produit: 'numero', ...vendu } } } }),
-    ] } }] });
-    const r = await facturesDeLEspace(d, 't1', 'u1');
-    expect(r.ok && r.valeur.factures.map((f) => [f.id, f.vente])).toEqual([
-      ['in_marie', { objet: 'client', formule: 'solo', client: 'Boutique Marie' }],
-      ['in_support', { objet: 'support', formule: null, client: null }],
-      ['in_numero', null],
     ]);
   });
 

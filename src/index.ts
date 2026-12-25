@@ -83,12 +83,12 @@ import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { alignerLesLignes } from './agences/ligne';
-import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
+import { PgComptesAgenceStore } from './agences/mois.pg';
 import { historiqueDeLAgence } from './agences/historique.pg';
 import { vueDeLAgence, type AgenceRouteDeps } from './http/agence';
 import type { ClientsAgenceRouteDeps } from './http/clients-agence';
 import type { DepsAgenceMcp } from './mcp/outils-agence';
-import { agenceChezStripe, agenceEnVente, optionsEnVente, ouvrirPaiementAgence, prixAgence, refusDevenirAgence, type DepsPaiementAgence } from './stripe/agence';
+import { refusDevenirAgence, type DepsDevenirAgence } from './agences/ouverture';
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
@@ -97,7 +97,7 @@ import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
 import { packsContactsChezStripe, type DepsPacksContacts } from './stripe/packs-contacts';
 import {
-  changerPacksContactsDeLOffre, finDeDroitPacks, packsBusinessChezStripe, resilierImpaye, resilierPacksChezStripe, type DepsFinDeDroitPacks,
+  changerPacksContactsDeLOffre, finDeDroitPacks, packsBusinessChezStripe, resilierPacksChezStripe, type DepsFinDeDroitPacks,
   type DepsPacksBusiness,
 } from './stripe/packs-business';
 import { PgPacksBusinessStore } from './offres/packs-business.pg';
@@ -494,7 +494,7 @@ async function main(): Promise<void> {
     reglageBudgetMeta, lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
     numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
     clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
-    emailsProduit, envoisResend, paiementRefuse, optionSansDroit, optionArretee, alertesAgence, emetteurEmails, envoiApplication, comptesApplication, clientApplication,
+    emailsProduit, envoisResend, paiementRefuse, optionSansDroit, optionArretee, emetteurEmails, envoiApplication, comptesApplication, clientApplication,
     lienConversation,
     magasinObjets, conversionsMeta, emetteurConversions,
   } = construireSocle({ pool, queue, config });
@@ -1295,6 +1295,7 @@ async function main(): Promise<void> {
         },
         transport: new FetchTransportStripe(),
         pageCredit: `${config.APP_URL.trim().replace(/\/+$/, '')}/parametres/credit`,
+        pageAgence: `${config.APP_URL.trim().replace(/\/+$/, '')}/agence`,
         // Un paiement ouvert par Claude (`buy_credit`) revient sur la page publique : la Free n'a plus la page Crédit IA.
         pageClaude: `${config.APP_URL.trim().replace(/\/+$/, '')}/paiement-recu`,
       }
@@ -1312,6 +1313,7 @@ async function main(): Promise<void> {
     factures: stripeStore,
     // Une Entreprise n'achète pas de Crédit IA : illimité, facturé au contrat (Entreprise illimitée, lot B).
     creditIllimite: (t) => accesCreditIa.illimite(t),
+    estAgence: async (t) => (await agencesStore.contexte(t, null)) !== null,
   };
 
   /** Les portes du Crédit WhatsApp (l'offre, l'illimité de l'Entreprise, les lignes), lues par l'achat et par l'onglet de la page Offre. */
@@ -1590,22 +1592,12 @@ async function main(): Promise<void> {
     // La filière application (2026-10-22) : le Pro y est refusé, et le refus renvoie vers la coexistence (plan 2026-10-24).
     filiereDe: (tenant) => comptesApplication.filiereDe(tenant),
   };
-  /** L'abonnement d'une agence (0380, `src/stripe/agence.ts`) : le MÊME Stripe et la MÊME règle du mode test que le Pro. */
-  const abonnementsAgence = new PgAbonnementsAgenceStore(pool);
-  const agenceDeLaConsole: DepsPaiementAgence = {
-    stripe: paiementDeLaConsole.stripe,
-    clients: paiementDeLaConsole.clients,
-    payeurAutorise: (payeur) => paiementDeLaConsole.payeurAutorise(payeur),
-    urlConsole: config.APP_URL,
-    prix: prixAgence(config),
-    abonnements: abonnementsAgence,
+  /** Le crédit d'une agence (0389), et ce qui empêche un espace d'en devenir une. */
+  const comptesAgence = new PgComptesAgenceStore(pool);
+  const devenirAgence: DepsDevenirAgence = {
     offreDe: (tenant) => offresSansCache.offreDe(tenant),
     aUnNumero: async (tenant) => (await comptesApplication.filiereDe(tenant)) !== null,
-    suspendueParNous: async (tenant) => {
-      const c = await agencesStore.contexte(tenant, null);
-      return c !== null && c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement;
-    },
-    verrous: verrousCourts,
+    suspendue: async (tenant) => (await agencesStore.contexte(tenant, null))?.agence.suspendueLe != null,
   };
   /**
    * Les sièges du Pro (spec offres v2, livraison 7, `src/stripe/sieges.ts`) : le MÊME Stripe et la MÊME règle du mode test
@@ -3724,26 +3716,19 @@ async function main(): Promise<void> {
   /** L'exécuteur des outils du CSM que `buildServer` remet au suivi (6.2), sur le câblage MCP de la séance de la console. */
   let outilsDuSuivi: ExecuteurOutilsCsm | null = null;
 
-  // Devenir une agence, sans payer (0384), puis poser sa carte : elle, seul le webhook de Stripe l'enregistre.
+  // Devenir une agence, sans payer (0384), puis ce que son crédit paie (0389).
   const depsAgence: AgenceRouteDeps = {
-    enVente: async (payeur) => agenceEnVente(agenceDeLaConsole) && await agenceDeLaConsole.payeurAutorise(payeur),
+    enVente: async (payeur) => config.AGENCES_EN_VENTE && paiementDeLaConsole.stripe !== null && await paiementDeLaConsole.payeurAutorise(payeur),
     agence: async (tenant) => {
       const c = await agencesStore.contexte(tenant, null);
-      return c && {
-        nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, parNous: c.agence.suspendueLe !== null && !c.agence.suspendueParPaiement,
-        carteRequise: c.carteRequise, options: c.agence.options,
-      };
+      return c && { nom: c.agence.nom, suspendue: c.agence.suspendueLe !== null, options: c.agence.options };
     },
-    optionsEnVente: optionsEnVente(agenceDeLaConsole.prix),
-    choisirOption: (tenant, option, prise) => abonnementsAgence.choisirOption(tenant, option, prise),
-    ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
+    choisirOption: (tenant, option, prise) => comptesAgence.choisirOption(tenant, option, prise),
+    ouvrir: (tenant) => comptesAgence.ouvrir(tenant),
     prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
-    abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),
-    compte: async (tenant) => (await abonnementsAgence.comptes(tenant))[0] ?? null,
+    compte: (tenant) => comptesAgence.compte(tenant),
     historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
-    refus: (tenant) => refusDevenirAgence(agenceDeLaConsole, tenant),
-    payer: (tenant, payeur) => ouvrirPaiementAgence(agenceDeLaConsole, tenant, payeur),
-    portail: (tenant, payeur) => ouvrirPortail(agenceDeLaConsole, tenant, 'agence', payeur),
+    refus: (tenant) => refusDevenirAgence(devenirAgence, tenant),
     invaliderOffre: (tenant) => offres.invalider(tenant),
     audit: auditSink,
   };
@@ -3758,7 +3743,7 @@ async function main(): Promise<void> {
       if (provisionCle) void travauxEnVol.suivre(remonterPlafondApresRecharge(provisionCle, tenant));
     },
     ligne: {
-      enVente: config.STRIPE_PRIX_AGENCE_LIGNE !== '' && fenetreDuPartenaire.solutionId !== '',
+      enVente: fenetreDuPartenaire.solutionId !== '',
       numeroAvecCarte: (client) => numeroAvecCarte(fenetreDuPartenaire, client),
       recharger: (tenant, client, corps, payeur) => ouvrirAchatCreditWhatsapp(achatCreditWhatsapp, client, corps, payeur, 'console', tenant),
     },
@@ -4368,24 +4353,6 @@ async function main(): Promise<void> {
           // 🔴 Le cas voyage tel quel : une flèche à un paramètre l'avalerait, « sans remboursement » au mauvais cas.
           finDeDroit: (tenant, cas) => finDeDroitPacks(finDeDroitDesPacks, tenant, cas),
           invalider: (tenant) => offres.invalider(tenant),
-          alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
-        },
-        // Les abonnements d'une agence (0380) : sa carte, ses clients, ses options ; le magasin en déduit son état.
-        agence: {
-          enregistrer: (a) => abonnementsAgence.enregistrer(a),
-          majStatut: (abonnementId, statut, periodeFin, finFactureEchouee) => abonnementsAgence.majStatut(abonnementId, statut, periodeFin, finFactureEchouee),
-          noter: (abonnementId, lu) => abonnementsAgence.noter(abonnementId, lu),
-          finir: (abonnementId, raison, finiLe) => abonnementsAgence.finir(abonnementId, raison, finiLe),
-          deLEspace: (tenant) => abonnementsAgence.deLEspace(tenant),
-          ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
-          aligner: (tenant) => abonnementsAgence.aligner(tenant),
-          facturePayee: (tenant, facture) => abonnementsAgence.facturePayee(tenant, facture),
-          chezStripe: (abonnementId) => agenceChezStripe({ ...agenceDeLaConsole, alerter: (texte) => siegesDeLaConsole.alerter(texte) }, abonnementId),
-          // Le même geste que les packs : résilier un impayé abandonné, relu, l'équipe prévenue si Stripe refuse.
-          resilier: (abonnementId) => resilierImpaye({ stripe: agenceDeLaConsole.stripe, alerter: (texte) => siegesDeLaConsole.alerter(texte) }, abonnementId, 'Abonnement d’agence'),
-          invalider: (tenant) => offres.invalider(tenant),
-          prevenirRefus: (tenant, factureId, coupure) => alertesAgence.refus(tenant, factureId, coupure),
-          prevenirSuspension: (tenant, abonnementId) => alertesAgence.suspension(tenant, abonnementId),
           alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
         },
       },

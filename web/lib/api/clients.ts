@@ -29,7 +29,9 @@ export interface ClientAgence {
   nom: string;
   formule: FormuleAgence;
   /** Une formule plus haute, arrêtée : il la garde jusqu'à la fin de son mois payé. Absente d'une API plus ancienne. */
-  formulePayee?: { formule: 'solo' | 'pro'; jusquAu: string | null } | null;
+  formulePayee?: { formule: 'solo' | 'pro'; jusquAu: string } | null;
+  /** Le crédit de l'agence ne paie pas sa formule : il est en Free jusqu'à la recharge. Absent d'une API d'avant la 0389. */
+  sansCredit?: boolean;
   numero: { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null } | null;
   ia: { mode: ModeIa; donneMicroEur: number; resteMicroEur: number; coutDuMoisMicroEur: number };
   creditMessagesMicroEur: number;
@@ -38,14 +40,13 @@ export interface ClientAgence {
    * La ligne de crédit que l'agence prend pour lui (0386) : `prise`, ou `arretee` et payée jusqu'à `jusquAu`. `numeroDessus` : son numéro
    * passe par elle ; vrai sans `etat`, elle est finie et plus rien ne part. Absente d'une API plus ancienne.
    */
-  ligne?: { etat: 'prise' | 'arretee' | null; jusquAu: string | null; numeroDessus: boolean };
+  ligne?: { etat: 'prise' | 'arretee' | null; jusquAu: string | null; numeroDessus: boolean; sansCredit?: boolean };
 }
 /** Le prix d'une ligne de crédit au mois, et ses recharges, hors taxe. */
 export interface LigneAVendre { enVente: boolean; prixCentimes: number; recharges: Array<{ offre: OffreWhatsapp; htCentimes: number }> }
-/** `carteRequise` : ni invitation, ni Solo, ni Pro tant que l'agence n'a pas posé sa carte. Absente d'une API plus ancienne. */
-export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean; carteRequise?: boolean }; clients: ClientAgence[]; ligne?: LigneAVendre }
-/** Un client que l'agence paie : en Solo ou en Pro, son numéro relié. */
-export const estPayant = (c: ClientAgence): boolean => c.formule !== 'base' && c.numero !== null && c.numero.etat !== 'delie';
+export interface ClientsAgence { agence: { nom: string; plafondFree: number; suspendue: boolean }; clients: ClientAgence[]; ligne?: LigneAVendre }
+/** Un client que l'agence paie : en Solo ou en Pro, son numéro relié, et son crédit qui suffit. */
+export const estPayant = (c: ClientAgence): boolean => c.formule !== 'base' && c.sansCredit !== true && c.numero !== null && c.numero.etat !== 'delie';
 
 const ecrire = <T>(chemin: string, method: 'POST' | 'PATCH' | 'PUT', corps: unknown): Promise<T> =>
   request<T>(chemin, { method, body: JSON.stringify(corps) });

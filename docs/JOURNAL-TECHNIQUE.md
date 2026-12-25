@@ -32,6 +32,22 @@ d'essai, sans rien écrire. Plan `docs/superpowers/plans/2026-12-25-demandes-tor
 - **Un agent IA ne voit pas une image, et rien ne le disait** : il n'en reçoit que la légende, alors qu'il entend un vocal, transcrit. Les règles de
   WhatsApp, lues par les deux CSM et par Claude Code, le portent.
 
+## 2026-12-25 : une agence charge un crédit, et ses clients s'en déduisent (migration 0389)
+
+Julien : « je veux que chaque agence se charge le crédit qu'elle veut, et que cela se déduise de ce montant quand elle ajoute de nouveaux
+clients ». La carte enregistrée, l'abonnement à 0 € qui la portait et un abonnement Stripe par client s'en vont, avant la première vente.
+
+- **Deux systèmes de moins.** L'état d'une agence se lisait chez Stripe, dans ses événements et dans notre base, qu'une passe rapprochait. Il n'y a
+  plus qu'une base : ce qu'elle a chargé, ce qu'elle a pris. Stripe n'encaisse que des recharges.
+- **Un impayé n'existe plus.** Quatorze jours de relances, une carte refusée, un abonnement abandonné : tout cela disparaît avec le crédit payé
+  d'avance. Reste un cas, le solde trop court le jour de l'échéance : ce client-là passe en Free, les autres non.
+- **Le minimum n'est pas imposé, il est dit.** Quinze euros est le prix du premier client en Solo, pas une règle de caisse : une agence qui
+  n'a que des clients en Free ne charge rien.
+- 🔴 **Un seul prix normal, décidé AVANT de savoir si le solde le couvre.** Avec 10 € en poche et deux clients neufs, le premier est refusé à
+  15 € ; sans porteur provisoire, le second serait passé à 10 €, et personne n'aurait payé le prix normal.
+- **Deux cents jours rejoués au hasard** dans les tests : jamais sous zéro, que des mois entiers à la date de chacun, un seul prix normal, personne
+  de servi sans payer.
+
 ## 2026-12-25 : l'équipe en direct, une cloche pour tous les canaux et le visiteur du Live Chat (migration 0388)
 
 Lot 4 du Live Chat, plan `docs/superpowers/plans/2026-12-25-live-chat-lot-4-equipe-en-direct.md`. Sur un site, on attend une minute ou deux, puis

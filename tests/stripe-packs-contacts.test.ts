@@ -84,7 +84,7 @@ function deps(o: {
   const invalides: string[] = [];
   const alertes: string[] = [];
   const d: DepsPacksContacts = {
-    stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageClaude: 'https://x' },
+    stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageAgence: 'https://console.test/agence', pageClaude: 'https://x' },
     prixPackMois: o.prixVides ? '' : 'price_pack_mois',
     prixPackAn: o.prixVides ? '' : 'price_pack_an',
     payeurAutorise: async () => o.autorise ?? true,

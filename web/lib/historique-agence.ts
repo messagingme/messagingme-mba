@@ -11,10 +11,10 @@ const formule = (v: unknown, t: T): string => (v === 'base' ? nomDeLOffre('free'
 
 const option = (v: unknown, t: T): string => (v === 'support' || v === 'widget' ? titreOption(v, t) : String(v ?? ''));
 
-/** Ce que paie un abonnement d'agence, ou une de ses factures : une formule, une ligne de crédit, une option. Vide : la carte seule, ou une ligne d'avant. */
+/** Ce qu'une agence paie au mois : une formule, une ligne de crédit, une option. */
 export function titreVendu(d: { objet?: unknown; formule?: unknown }, t: T): string {
   return d.objet === 'client' ? (d.formule === undefined ? t('Formule', 'Plan') : formule(d.formule, t))
-    : d.objet === 'ligne' ? t('Ligne de crédit', 'Credit line') : d.objet === undefined || d.objet === 'agence' ? '' : option(d.objet, t);
+    : d.objet === 'ligne' ? t('Ligne de crédit', 'Credit line') : option(d.objet, t);
 }
 
 function ia(d: Record<string, unknown>, f: Formats): string {
@@ -30,20 +30,14 @@ export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'deta
   const { t, euros, jour } = f;
   const d = l.detail;
   const somme = euros(nombre(l.microEur) / 10_000);
-  const vendu = titreVendu(d, t) || t('Abonnement', 'Subscription');
+  const vendu = titreVendu(d, t);
   const phrases: Partial<Record<ActionHistoriqueAgence, () => string>> = {
-    'agence.carte_enregistree': () => t('Carte enregistrée', 'Card saved'),
-    'agence.abonnement_pris': () => t(`${vendu} : abonnement commencé, ${euros(nombre(d.centimes))} par mois, HT`, `${vendu}: subscription started, ${euros(nombre(d.centimes))} per month, excl. VAT`),
-    'agence.abonnement_change': () => t(`${vendu} : ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} par mois, HT`,
-      `${vendu}: ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} per month, excl. VAT`),
-    'agence.resiliation_prevue': () => t(`${vendu} : arrêt demandé, payé jusqu’au ${jour(String(d.le))}`, `${vendu}: stop requested, paid until ${jour(String(d.le))}`),
-    'agence.resiliation_retiree': () => t(`${vendu} : arrêt annulé, l’abonnement continue`, `${vendu}: stop cancelled, the subscription continues`),
-    'agence.abonnement_fini': () => (d.raison === 'impaye' ? t(`${vendu} : abonnement arrêté, impayé`, `${vendu}: subscription stopped, unpaid`)
-      : t(`${vendu} : abonnement terminé`, `${vendu}: subscription ended`)),
-    'agence.facture_payee': () => (titreVendu(d, t) === '' ? t('Facture payée', 'Invoice paid') : t(`Facture payée : ${vendu}`, `Invoice paid: ${vendu}`)),
-    'agence.paiement_refuse': () => t(`${vendu} : paiement refusé`, `${vendu}: payment declined`),
-    'agence.suspendue': () => t('Impayé : vos clients sont passés en Free', 'Unpaid: your clients moved to Free'),
-    'agence.rouverte': () => t('Paiement reçu : vos clients retrouvent leur formule', 'Payment received: your clients get their plans back'),
+    'agence.mois_debite': () => (d.difference === true
+      ? t(`${vendu} : différence débitée jusqu’au ${jour(String(d.jusquAu))}`, `${vendu}: difference charged until ${jour(String(d.jusquAu))}`)
+      : t(`${vendu} : un mois débité, payé jusqu’au ${jour(String(d.jusquAu))}`, `${vendu}: one month charged, paid until ${jour(String(d.jusquAu))}`)),
+    'agence.mois_fini': () => (d.raison === 'credit' ? t(`${vendu} : arrêt, crédit insuffisant`, `${vendu}: stopped, credit too low`)
+      : t(`${vendu} : fin du mois payé, sans suite`, `${vendu}: end of the paid month, not renewed`)),
+    'agence.credit_insuffisant': () => t(`${vendu} : crédit insuffisant, il faut ${euros(nombre(d.centimes))}`, `${vendu}: credit too low, ${euros(nombre(d.centimes))} needed`),
     'agence.option_prise': () => t(`Option ajoutée : ${option(d.option, t)}`, `Option added: ${option(d.option, t)}`),
     'agence.option_arretee': () => t(`Option arrêtée : ${option(d.option, t)}`, `Option stopped: ${option(d.option, t)}`),
     'agence.ligne_prise': () => t('Ligne de crédit ajoutée', 'Credit line added'),
@@ -56,18 +50,18 @@ export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'deta
     'agence.marque_publiee': () => t('Marque mise en ligne', 'Brand published'),
     'agence.domaine_ouvert': () => t(`Domaine ouvert : ${String(d.domaine)}`, `Domain opened: ${String(d.domaine)}`),
     'agence.domaine_retire': () => t(`Domaine retiré : ${String(d.domaine)}`, `Domain removed: ${String(d.domaine)}`),
-    'credit.achat': () => t(`Crédit IA acheté : ${somme}`, `AI credit bought: ${somme}`),
-    'credit.recharge': () => t(`Crédit IA ajouté par Messaging Me : ${somme}`, `AI credit added by Messaging Me: ${somme}`),
+    'credit.achat': () => t(`Crédit rechargé : ${somme}`, `Credit topped up: ${somme}`),
+    'credit.recharge': () => t(`Crédit ajouté par Messaging Me : ${somme}`, `Credit added by Messaging Me: ${somme}`),
     'ligne.achat': () => t(`Ligne de crédit rechargée : ${somme}`, `Credit line topped up: ${somme}`),
     'ligne.recharge': () => t(`Ligne de crédit rechargée par Messaging Me : ${somme}`, `Credit line topped up by Messaging Me: ${somme}`),
-    'credit.offert': () => t(`Crédit IA offert : ${somme}`, `Free AI credit: ${somme}`),
+    'credit.offert': () => t(`Crédit offert : ${somme}`, `Free credit: ${somme}`),
   };
   const libelle = ACTIONS_JOURNAL[l.action];
   return phrases[l.action as ActionHistoriqueAgence]?.() ?? (libelle ? t(...libelle) : l.action);
 }
 
-/** La somme d'une ligne, en euros : une facture payée (TTC), un Crédit IA, une recharge de ligne. `null` ailleurs. */
+/** La somme d'une ligne, en euros HT : une recharge, ou un mois débité, en négatif. `null` ailleurs. */
 export function sommeHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'detail' | 'microEur'>): number | null {
   if (l.microEur !== null) return l.microEur / 1_000_000;
-  return l.action === 'agence.facture_payee' ? nombre(l.detail.centimes) / 100 : null;
+  return l.action === 'agence.mois_debite' ? -nombre(l.detail.centimes) / 100 : null;
 }

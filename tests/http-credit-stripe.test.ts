@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { createHmac, randomBytes } from 'node:crypto';
 import { buildServer } from '../src/server';
-import { stripeOptionInerte, stripeAgenceInerte, stripePacksBusinessInerte, stripeProInerte } from './routes-inertes';
+import { stripeOptionInerte, stripePacksBusinessInerte, stripeProInerte } from './routes-inertes';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
@@ -83,14 +83,14 @@ function paiement(o: {
       cle: CLE, livemode: true,
       prix: { refill_5: 'price_5', refill_10: 'price_10', refill_50: 'price_50', refill_100: 'price_100' },
       transport,
-      pageCredit: 'https://console.exemple/parametres/credit', pageClaude: 'https://console.exemple/paiement-recu',
+      pageCredit: 'https://console.exemple/parametres/credit', pageAgence: 'https://console.test/agence', pageClaude: 'https://console.exemple/paiement-recu',
     },
     clients: {
       clientDe: async () => connu,
       retenirClient: async (tenantId, livemode, customerId) => { retenus.push({ tenantId, livemode, customerId }); connu = customerId; return customerId; },
     },
     payeurAutorise: async () => o.payeur ?? true,
-    creditIllimite: async () => false,
+    creditIllimite: async () => false, estAgence: async () => false,
     factures: {
       factureDe: async (tenantId, sessionId) => {
         factureDemandee.push({ tenantId, sessionId });
@@ -171,7 +171,7 @@ describe('POST /tenants/:tenantId/credit/paiement', () => {
     await p.srv.close();
 
     const transport = new FauxStripe([]);
-    const q = paiement({ stripe: { cle: CLE, livemode: true, prix: { refill_5: 'price_5', refill_10: 'price_10', refill_50: '', refill_100: 'price_100' }, transport, pageCredit: 'https://x', pageClaude: 'https://x' } });
+    const q = paiement({ stripe: { cle: CLE, livemode: true, prix: { refill_5: 'price_5', refill_10: 'price_10', refill_50: '', refill_100: 'price_100' }, transport, pageCredit: 'https://x', pageAgence: 'https://console.test/agence', pageClaude: 'https://x' } });
     expect((await payer(q.srv, { offre: 'refill_50' })).statusCode).toBe(503);
     expect(transport.appels).toHaveLength(0);
     await q.srv.close();
@@ -440,7 +440,7 @@ function webhook(o: { paiements?: ReturnType<typeof fauxPaiements>; apresCredit?
     // Une recharge ne touche jamais le Pro non plus (lot 6, B1).
     pro: stripeProInerte,
     option: stripeOptionInerte,
-    packsBusiness: stripePacksBusinessInerte, agence: stripeAgenceInerte,
+    packsBusiness: stripePacksBusinessInerte,
     now: () => NOW,
   };
   const srv = buildServer({ queue: new FakeQueue(), stripeWebhook: deps });
@@ -559,6 +559,22 @@ describe('POST /webhooks/stripe', () => {
       expect((await envoyer(w.srv, evenement(faux))).json()).toMatchObject({ credite: false });
       expect(w.paiements.credits.map((c) => [c.offre, c.creditMicroEur, c.htCentimes])).toEqual([['refill_5', 5_000_000, 500]]);
       expect(erreurs.mock.calls.flat().join(' ').match(/stripe_paiement_incoherent/g)).toHaveLength(1);
+    } finally {
+      erreurs.mockRestore();
+    }
+    await w.srv.close();
+  });
+
+  it('🔴 le montant libre d’une agence crédite ce qui a été encaissé, ni plus ni moins', async () => {
+    const w = webhook();
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const libre = (quantite: string, encaisse: number) => evenement(session({
+      id: `cs_libre_${quantite}_${encaisse}`, amount_subtotal: encaisse, amount_total: encaisse * 1.2, metadata: { tenant_id: T1, offre: 'refill_5', quantite },
+    }));
+    try {
+      expect((await envoyer(w.srv, libre('13', 6_500))).json()).toMatchObject({ credite: true });
+      for (const [q, encaisse] of [['13', 500], ['1', 6_500], ['0', 0], ['-1', 500]] as const) await envoyer(w.srv, libre(q, encaisse));
+      expect(w.paiements.credits.map((c) => [c.tenantId, c.creditMicroEur, c.htCentimes])).toEqual([[T1, 65_000_000, 6_500]]);
     } finally {
       erreurs.mockRestore();
     }

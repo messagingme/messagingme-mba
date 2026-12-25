@@ -1,13 +1,12 @@
 import Fastify, { type FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import type { AbonnementAgence, AbonnementVendu, EtatDuCompte } from '../src/agences/abonnement.pg';
+import { ESPACE_MARCHAND } from '../src/agences/ouverture';
+import { microEurDe, type EtatDuCompte, type MoisPaye } from '../src/agences/prix';
 import { registerAgence, type AgenceRouteDeps } from '../src/http/agence';
 import { monterAvecEtapeEspace } from '../src/http/scope';
 import { refus } from '../src/lib/issue';
-import { ESPACE_MARCHAND } from '../src/stripe/agence';
-import type { OptionAgence } from '../web/lib/partage/options-agence';
 
-/** DEVENIR UNE AGENCE SANS PAYER (0384) : un clic, une seule agence, aucune carte. */
+/** DEVENIR UNE AGENCE SANS PAYER (0384) : un clic, une seule agence. */
 const T1 = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
 
 async function monter(o: { enVente?: boolean; refus?: AgenceRouteDeps['refus']; ouvrir?: 'ouverte' | 'existante' | 'marchand' } = {}) {
@@ -15,16 +14,12 @@ async function monter(o: { enVente?: boolean; refus?: AgenceRouteDeps['refus']; 
   const deps: AgenceRouteDeps = {
     enVente: async () => o.enVente ?? true,
     agence: async () => null,
-    optionsEnVente: [],
     choisirOption: async () => { throw new Error('ouvrir une agence ne prend aucune option'); },
-    abonnement: async () => null,
     compte: async () => null,
     historique: async () => { throw new Error('ouvrir une agence ne lit pas son historique'); },
     refus: o.refus ?? (async () => null),
     ouvrir: async (t) => { gestes.push(`ouvrir ${t}`); return o.ouvrir ?? 'ouverte'; },
     prevenir: () => { gestes.push('prevenir'); },
-    payer: async () => { throw new Error('ouvrir une agence ne demande aucune carte'); },
-    portail: async () => { throw new Error('ouvrir une agence ne demande aucune carte'); },
     invaliderOffre: () => { gestes.push('invalider'); },
     audit: async (_t, _a, action) => { gestes.push(action); },
   };
@@ -38,7 +33,7 @@ async function monter(o: { enVente?: boolean; refus?: AgenceRouteDeps['refus']; 
 }
 
 describe('ouvrir son agence', () => {
-  it('🔴 gratuite et sans carte : ouverte, tracée, l’équipe prévenue, et la console la voit tout de suite', async () => {
+  it('🔴 gratuite : ouverte, tracée, l’équipe prévenue, et la console la voit tout de suite', async () => {
     expect(await monter()).toEqual({ statut: 200, corps: { ouverte: true }, gestes: [`ouvrir ${T1}`, 'invalider', 'agence.ouverte', 'prevenir'] });
   });
 
@@ -69,27 +64,29 @@ describe('la facturation d’une agence', () => {
     return { statut: res.statusCode, corps: res.json<Record<string, unknown>>() };
   };
   const inerte: AgenceRouteDeps = {
-    enVente: async () => true, agence: async () => null, abonnement: async () => null, refus: async () => null, compte: async () => null,
+    enVente: async () => true, agence: async () => null, refus: async () => null, compte: async () => null,
     historique: async () => ({ entries: [], suite: null }), ouvrir: async () => 'ouverte', prevenir: () => {}, invaliderOffre: () => {}, audit: async () => {},
-    payer: async () => refus(503, 'non'), portail: async () => refus(503, 'non'), optionsEnVente: ['support'], choisirOption: async () => true,
+    choisirOption: async () => true,
   };
 
   const FIN = new Date('2027-05-10T10:00:00Z');
-  const option = (objet: OptionAgence): AbonnementVendu => ({ abonnementId: `sub_${objet}`, livemode: true, vendu: { objet }, nom: null, periodeFin: FIN, finPrevueLe: null });
+  const paye = (vendu: MoisPaye['vendu'], nom: string | null = null): MoisPaye => ({ id: JSON.stringify(vendu), vendu, nom, depuis: new Date('2027-04-10T10:00:00Z'), payeJusquAu: FIN });
   const compte = (o: Partial<EtatDuCompte> = {}) => async (): Promise<EtatDuCompte> => ({
-    tenantId: T1, suspendue: false, options: [], clients: [], maitre: null, vivants: [], aRelire: false, carteNeuve: false, ...o,
+    tenantId: T1, suspendue: false, soldeMicroEur: microEurDe(5_000), options: [], clients: [], vivants: [], iaOuverte: false, ...o,
   });
 
-  it('🔴 chaque client payé, avec SON prix et la date jusqu’à laquelle il est payé', async () => {
+  it('🔴 le crédit, chaque client avec SON prix et sa date, celui que le crédit ne paie plus, et ce qui manque', async () => {
     const depuis = new Date('2027-04-10T10:00:00Z');
     const [a, b] = ['a', 'b'].map((l) => `${l.repeat(8)}-0000-4000-8000-000000000000`) as [string, string];
-    const r = await lire('', { abonnement: async () => abonnement(), compte: compte({
-      clients: [{ id: a, nom: 'Marie', formule: 'pro', depuis, ligne: false }, { id: b, nom: 'Zoé', formule: 'solo', depuis, ligne: false }],
-      maitre: abonnement(), vivants: [{ abonnementId: 'sub_m', livemode: true, vendu: { objet: 'client', clientId: a, formule: 'pro', premier: true }, nom: 'Marie', periodeFin: FIN, finPrevueLe: null }],
+    const base = { depuis, ligne: false, ligneSansCredit: false };
+    const r = await lire('', { compte: compte({
+      soldeMicroEur: microEurDe(800) + 9_999,
+      clients: [{ id: a, nom: 'Marie', formule: 'pro', sansCredit: false, ...base }, { id: b, nom: 'Zoé', formule: 'solo', sansCredit: true, ...base }],
+      vivants: [paye({ objet: 'client', clientId: a, formule: 'pro', premier: true }, 'Marie')],
     }) });
-    expect(r.corps.abonnement).toEqual({ statut: 'actif', finPrevueLe: null, coupureLe: null, totalCentimes: 5_900, lignes: [
-      { objet: 'client', clientId: a, nom: 'Marie', formule: 'pro', premier: true, centimes: 4_900, payeJusquAu: FIN.toISOString(), arretee: false },
-      { objet: 'client', clientId: b, nom: 'Zoé', formule: 'solo', premier: false, centimes: 1_000, payeJusquAu: null, arretee: false },
+    expect(r.corps.compte).toEqual({ soldeCentimes: 800, totalCentimes: 5_900, manque: { le: FIN.toISOString(), centimes: 4_100 }, lignes: [
+      { objet: 'client', clientId: b, nom: 'Zoé', formule: 'solo', premier: false, centimes: 1_000, payeJusquAu: null, arretee: false, sansCredit: true },
+      { objet: 'client', clientId: a, nom: 'Marie', formule: 'pro', premier: true, centimes: 4_900, payeJusquAu: FIN.toISOString(), arretee: false, sansCredit: false },
     ] });
   });
 
@@ -102,41 +99,35 @@ describe('la facturation d’une agence', () => {
     expect(demandes).toHaveLength(1);
   });
 
-  const AGENCE = { nom: 'Paul', suspendue: false, parNous: false, carteRequise: false, options: [] };
-  const abonnement = (o: Partial<AbonnementAgence> = {}): AbonnementAgence => ({
-    abonnementId: 'sub_a', tenantId: T1, livemode: true, statut: 'actif', vendu: null,
-    enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...o,
+  const AGENCE = { nom: 'Paul', suspendue: false, options: [] };
+
+  it('🔴 ses options : toutes proposées, et une arrêtée se lit encore, avec sa date, tant que son mois est payé', async () => {
+    expect((await lire('', { agence: async () => ({ ...AGENCE, options: ['support'] }), compte: compte({ options: ['support'], vivants: [paye({ objet: 'widget' })] }) })).corps.options).toEqual([
+      { option: 'support', centimes: 10_000, prise: true, payee: false, payeJusquAu: null },
+      { option: 'widget', centimes: 900, prise: false, payee: true, payeJusquAu: FIN.toISOString() },
+    ]);
   });
 
-  it('🔴 ses options : celles en vente, et une arrêtée se lit encore, avec sa date, tant que son mois est payé', async () => {
-    const options = async (o: Partial<AgenceRouteDeps>) => (await lire('', { agence: async () => AGENCE, ...o })).corps.options;
-    expect(await options({})).toEqual([{ option: 'support', centimes: 10_000, enVente: true, prise: false, payee: false, payeJusquAu: null }]);
-    expect(await options({ optionsEnVente: [], compte: compte({ vivants: [option('widget')] }) }))
-      .toEqual([{ option: 'widget', centimes: 900, enVente: false, prise: false, payee: true, payeJusquAu: FIN.toISOString() }]);
-    expect(await options({ optionsEnVente: [], compte: compte() })).toEqual([]);
-  });
-
-  it('🔴 une option ne se prend qu’en vente, avec une carte, dans une agence ouverte ; elle s’arrête toujours, et chaque geste se trace une fois', async () => {
+  it('🔴 une option ne se prend que dans une agence ouverte, avec le crédit de son mois ; chaque geste se trace une fois', async () => {
     const gestes: unknown[] = [];
     const base: Partial<AgenceRouteDeps> = {
-      agence: async () => AGENCE, abonnement: async () => abonnement(),
+      agence: async () => AGENCE,
       choisirOption: async (t, option, prise) => { gestes.push([t, option, prise]); return gestes.length < 3; },
       audit: async (_t, _a, action, _c, detail) => { gestes.push([action, detail]); },
     };
     const code = async (corps: object, o: Partial<AgenceRouteDeps> = {}) => { const r = await lire('/options', { ...base, ...o }, corps); return [r.statut, r.corps.code]; };
     const PRISE = { option: 'support', prise: true };
-    expect(await code({ option: 'widget', prise: true })).toEqual([503, 'option_indisponible']);
-    expect(await code(PRISE, { abonnement: async () => null })).toEqual([409, 'carte_requise']);
-    expect(await code(PRISE, { abonnement: async () => abonnement({ finiLe: new Date() }) })).toEqual([409, 'carte_requise']);
-    expect(await code(PRISE, { abonnement: async () => abonnement({ statut: 'en_retard' }) })).toEqual([409, 'paiement_en_retard']);
     expect(await code(PRISE, { agence: async () => null })).toEqual([409, 'agence_fermee']);
     expect(await code(PRISE, { agence: async () => ({ ...AGENCE, suspendue: true }) })).toEqual([409, 'agence_fermee']);
     expect((await code({ option: 'tout', prise: true }))[0]).toBe(400);
+    const court = await lire('/options', { ...base, choisirOption: async () => ({ manque: 9_150 }) }, PRISE);
+    expect(court).toMatchObject({ statut: 409, corps: { code: 'credit_insuffisant', manque_centimes: 9_150 } });
+    expect(String(court.corps.error)).toContain('91,50 €');
     expect(gestes).toEqual([]);
     expect((await code(PRISE))[0]).toBe(200);
     expect(gestes).toEqual([[T1, 'support', true], ['agence.option_prise', { option: 'support' }]]);
-    // Un second clic ne change rien, donc ne trace rien ; arrêter n'attend ni la vente ni la carte.
-    expect((await code({ option: 'widget', prise: false }, { abonnement: async () => null }))[0]).toBe(200);
+    // Un second clic ne change rien, donc ne trace rien.
+    expect((await code({ option: 'widget', prise: false }))[0]).toBe(200);
     expect(gestes.slice(2)).toEqual([[T1, 'widget', false]]);
   });
 });

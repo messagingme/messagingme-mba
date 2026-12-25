@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import {
-  arreterAbonnementNumeroSeul, creerAbonnementNumeroSeul, creerClientStripe, creerSessionAbonnement, creerSessionCheckout, creerSessionPortail, listerAbonnementsStripe, estCleLive, lireFactureStripe, lirePrixStripe, poserRemiseUneFois, StripeError, VERSION_API_STRIPE, type ReponseStripe, type TransportStripe,
+  arreterAbonnementNumeroSeul, creerAbonnementNumeroSeul, creerClientStripe, creerSessionAbonnement, creerSessionCheckout, creerSessionPortail, estCleLive, lireFactureStripe, lirePrixStripe, poserRemiseUneFois, StripeError, VERSION_API_STRIPE, type ReponseStripe, type TransportStripe,
 } from '../src/stripe/client';
 import { creditDeLOffre, definitionOffre, OFFRES_RECHARGE } from '../src/stripe/offres';
 
@@ -249,33 +249,8 @@ describe('l’abonnement du numéro fourni (lot 3c, livraison B)', () => {
       .toEqual({ url: 'https://billing.stripe.com/p/session/x' });
     expect(t.appels[0]!.url).toBe('https://api.stripe.com/v1/billing_portal/sessions');
     expect(Object.fromEntries(t.appels[0]!.corps)).toEqual({ customer: 'cus_A', return_url: 'https://console.exemple/brancher' });
-    // Une agence n'y change que sa carte : elle n'y résilie rien.
-    const carte = new FauxTransport([{ status: 200, json: { id: 'bps_1', url: 'https://billing.stripe.com/p/session/x' } }]);
-    await creerSessionPortail(carte, { cle: CLE, customerId: 'cus_A', urlRetour: 'https://console.exemple/agence', carteSeule: true });
-    expect(Object.fromEntries(carte.appels[0]!.corps)).toEqual({
-      customer: 'cus_A', return_url: 'https://console.exemple/agence', 'flow_data[type]': 'payment_method_update',
-      'flow_data[after_completion][type]': 'redirect', 'flow_data[after_completion][redirect][return_url]': 'https://console.exemple/agence',
-    });
     const refus = new FauxTransport([{ status: 403, json: { error: { type: 'invalid_request_error', message: 'restricted key' } } }]);
     await expect(creerSessionPortail(refus, { cle: CLE, customerId: 'cus_A', urlRetour: 'https://x' })).rejects.toMatchObject({ operation: 'portail', status: 403 });
-  });
-});
-
-describe('les abonnements d’un client Stripe (0387)', () => {
-  const abo = (id: string, o: object = {}) => ({ id, status: 'active', items: { data: [] }, ...o });
-
-  it('🔴 toutes les pages sont lues, dans l’ordre ; une page illisible lève au lieu de rendre une liste à trou', async () => {
-    const t = new FauxTransport([
-      { status: 200, json: { data: [abo('sub_1', { metadata: { objet: 'client' }, default_payment_method: { id: 'pm_1' }, billing_cycle_anchor: 1_800_000_000 }), abo('sub_2')], has_more: true } },
-      { status: 200, json: { data: [abo('sub_3')], has_more: false } },
-    ]);
-    const lus = await listerAbonnementsStripe(t, { cle: CLE, customerId: 'cus_A' });
-    expect(lus.map((a) => a.id)).toEqual(['sub_1', 'sub_2', 'sub_3']);
-    expect(lus[0]).toMatchObject({ metadonnees: { objet: 'client' }, carte: 'pm_1', ancre: new Date(1_800_000_000_000) });
-    expect(lus[1]).toMatchObject({ metadonnees: {}, carte: null, ancre: null });
-    expect(t.appels.map((a) => a.url.split('?')[1])).toEqual(['customer=cus_A&limit=100', 'customer=cus_A&limit=100&starting_after=sub_2']);
-    const casse = new FauxTransport([{ status: 200, json: { data: [abo('sub_1'), { id: 'sub_2' }], has_more: false } }]);
-    await expect(listerAbonnementsStripe(casse, { cle: CLE, customerId: 'cus_A' })).rejects.toThrow();
   });
 });
 

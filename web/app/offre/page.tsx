@@ -86,11 +86,10 @@ function Offre({ session }: { session: Session }) {
   const avecWhatsapp = avecCredit && vue !== undefined && vue !== null && vue.ongletCreditWhatsapp;
   const demande = params.get('tab');
   const onglet: Onglet = demande === 'credit' && avecCredit ? 'credit' : demande === 'whatsapp' && avecWhatsapp ? 'whatsapp' : 'offre';
-  // Le Crédit IA d'une agence vit dans sa facturation, même quand son espace est en Free : le retour de Stripe, écrit pour tout
-  // espace, l'y ramène.
+  // Le crédit d'une agence vit dans sa facturation, même quand son espace est en Free.
   const chezLAgence = demande === 'credit' && vue?.agence?.role === 'agence' && !session.observation;
   const paiement = params.get('paiement');
-  useEffect(() => { if (chezLAgence) router.replace(`/agence${paiement === null ? '' : `?credit=${encodeURIComponent(paiement)}`}#credit`); }, [chezLAgence, paiement, router]);
+  useEffect(() => { if (chezLAgence) router.replace(`/agence${paiement === null ? '' : `?paiement=${encodeURIComponent(paiement)}`}#credit`); }, [chezLAgence, paiement, router]);
   // L'onglet vit dans l'adresse : la page est partageable, et le retour de Stripe y ramène.
   const choisir = (cle: string): void => { router.replace(cle === 'credit' || cle === 'whatsapp' ? `/offre?tab=${cle}` : '/offre', { scroll: false }); };
 

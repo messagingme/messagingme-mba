@@ -1114,7 +1114,7 @@ export const mcpAgentInerte: Pick<DepsMcp, 'agentIa'> = {
       stripe: null,
       clients: { clientDe: neDevraitPasEtreAppelee('clientDe'), retenirClient: neDevraitPasEtreAppelee('retenirClient') },
       payeurAutorise: async () => false,
-      creditIllimite: async () => false,
+      creditIllimite: async () => false, estAgence: async () => false,
     },
     outils: {
       listToutes: async () => [],
@@ -1206,24 +1206,6 @@ export const stripePacksBusinessInerte: StripeWebhookRouteDeps['packsBusiness'] 
   resilier: neDevraitPasEtreAppelee('stripe.packsBusiness.resilier'),
   finDeDroit: async () => 'sans_packs',
   invalider: () => {},
-  alerter: async () => {},
-};
-
-/** L'abonnement d'agence (0380), pour les montages du webhook qui n'en parlent pas : chaque écriture LÈVE. */
-export const stripeAgenceInerte: StripeWebhookRouteDeps['agence'] = {
-  enregistrer: neDevraitPasEtreAppelee('stripe.agence.enregistrer'),
-  majStatut: neDevraitPasEtreAppelee('stripe.agence.majStatut'),
-  noter: neDevraitPasEtreAppelee('stripe.agence.noter'),
-  finir: neDevraitPasEtreAppelee('stripe.agence.finir'),
-  deLEspace: neDevraitPasEtreAppelee('stripe.agence.deLEspace'),
-  ouvrir: neDevraitPasEtreAppelee('stripe.agence.ouvrir'),
-  aligner: neDevraitPasEtreAppelee('stripe.agence.aligner'),
-  facturePayee: neDevraitPasEtreAppelee('stripe.agence.facturePayee'),
-  chezStripe: neDevraitPasEtreAppelee('stripe.agence.chezStripe'),
-  resilier: neDevraitPasEtreAppelee('stripe.agence.resilier'),
-  invalider: () => {},
-  prevenirRefus: async () => {},
-  prevenirSuspension: async () => {},
   alerter: async () => {},
 };
 

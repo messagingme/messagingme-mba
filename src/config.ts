@@ -846,23 +846,10 @@ export const schema = z.object({
   STRIPE_PRIX_SOLO_MOIS: z.string().default(''),
   STRIPE_PRIX_SOLO_AN: z.string().default(''),
   /**
-   * Les trois prix mensuels d'une agence (0380, `PRIX_AGENCE_HT_CENTIMES`) : son abonnement à 0 €, qui porte sa carte, puis un
-   * client en Solo et un client en Pro au tarif agence. Son premier client paie les prix de nos formules (`STRIPE_PRIX_SOLO_MOIS`,
-   * `STRIPE_PRIX_PRO_MOIS`). Tous relus chez Stripe avant chaque écriture. Les trois se posent ensemble ou pas du tout (garde plus
-   * bas), dans l'API ET le worker, qui porte les clients sur la facture, avec les deux des formules ; un seul vide : l'offre agence
-   * n'est pas en vente.
+   * L'offre agence est-elle en vente (0389) : un espace neuf peut-il en devenir une, d'un clic, sans payer ? Elle demande Stripe pour
+   * charger son crédit. Une agence ouverte par `/ops` n'en dépend pas, ni le débit de ses clients.
    */
-  STRIPE_PRIX_AGENCE: z.string().default(''),
-  STRIPE_PRIX_AGENCE_SOLO: z.string().default(''),
-  STRIPE_PRIX_AGENCE_PRO: z.string().default(''),
-  /** La ligne de crédit d'un client d'agence, 20 € HT par mois (0386, `PRIX_AGENCE_HT_CENTIMES.ligne`). Vide : pas en vente. Aux mêmes conditions que les options. */
-  STRIPE_PRIX_AGENCE_LIGNE: z.string().default(''),
-  /**
-   * Les options d'une agence, au mois (0385, `PRIX_AGENCE_HT_CENTIMES.options`) : le support prioritaire, et son nom sous le widget de
-   * ses clients. Un prix vide : cette option n'est pas en vente. Chacun dans l'API ET le worker, et jamais sans les trois ci-dessus.
-   */
-  STRIPE_PRIX_AGENCE_SUPPORT: z.string().default(''),
-  STRIPE_PRIX_AGENCE_WIDGET: z.string().default(''),
+  AGENCES_EN_VENTE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   /**
    * Les prix du siège du Pro (spec offres v2, livraison 7) : un utilisateur de plus que les 3 inclus, 15 € HT par mois et
    * 150 € HT par an, relus chez Stripe avant chaque achat (`PRIX_SIEGE_HT_CENTIMES`). Posés ensemble ou pas du tout (garde
@@ -1127,16 +1114,6 @@ export const schema = z.object({
     // Les deux prix du Solo vont ensemble, pour la même raison que ceux du Pro.
     if ((c.STRIPE_PRIX_SOLO_MOIS === '') !== (c.STRIPE_PRIX_SOLO_AN === '')) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [c.STRIPE_PRIX_SOLO_MOIS === '' ? 'STRIPE_PRIX_SOLO_MOIS' : 'STRIPE_PRIX_SOLO_AN'], message: 'STRIPE_PRIX_SOLO_MOIS et STRIPE_PRIX_SOLO_AN se posent ensemble (ou aucun des deux)' });
-    }
-    // Les trois prix d'une agence vont ensemble : sans ceux de ses clients, leur espace ne lui serait jamais facturé.
-    const prixAgence = ['STRIPE_PRIX_AGENCE', 'STRIPE_PRIX_AGENCE_SOLO', 'STRIPE_PRIX_AGENCE_PRO'] as const;
-    const prixAgenceVides = prixAgence.filter((k) => c[k] === '');
-    if (prixAgenceVides.length > 0 && prixAgenceVides.length < prixAgence.length) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [prixAgenceVides[0]!], message: `${prixAgence.join(', ')} se posent ensemble (ou aucun) : ${prixAgenceVides.join(', ')} manque(nt)` });
-    }
-    const optionsAgence = (['STRIPE_PRIX_AGENCE_LIGNE', 'STRIPE_PRIX_AGENCE_SUPPORT', 'STRIPE_PRIX_AGENCE_WIDGET'] as const).filter((k) => c[k] !== '');
-    if (optionsAgence.length > 0 && c.STRIPE_PRIX_AGENCE === '') {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [optionsAgence[0]!], message: `${optionsAgence.join(', ')} demande(nt) ${prixAgence.join(', ')}` });
     }
     // Les deux prix du siège vont ensemble : un Pro annuel ne pourrait pas acheter le sien, ou un mensuel le sien.
     if ((c.STRIPE_PRIX_SIEGE_MOIS === '') !== (c.STRIPE_PRIX_SIEGE_AN === '')) {

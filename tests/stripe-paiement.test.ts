@@ -25,11 +25,11 @@ class FauxStripe implements TransportStripe {
   }
   async get(url: string): Promise<ReponseStripe> {
     const id = url.slice(url.lastIndexOf('/') + 1);
-    return { status: 200, json: { id, unit_amount: id === 'price_100' ? 10_000 : 5_000, currency: 'eur', tax_behavior: 'exclusive' } };
+    return { status: 200, json: { id, unit_amount: id === 'price_100' ? 10_000 : id === 'price_5' ? 500 : 5_000, currency: 'eur', tax_behavior: 'exclusive' } };
   }
 }
 
-function deps(payeurs: string[], autorise = true, illimite = false): DepsAchatCreditIa {
+function deps(payeurs: string[], autorise = true, illimite = false, agence = false): DepsAchatCreditIa {
   return {
     stripe: {
       cle: 'rk_test_fausse', livemode: false,
@@ -38,12 +38,12 @@ function deps(payeurs: string[], autorise = true, illimite = false): DepsAchatCr
         { status: 200, json: { id: 'cus_A' } },
         { status: 200, json: { id: 'cs_test_1', url: 'https://checkout.stripe.com/c/pay/cs_test_1' } },
       ]),
-      pageCredit: 'https://console.exemple/parametres/credit',
+      pageCredit: 'https://console.exemple/parametres/credit', pageAgence: 'https://console.test/agence',
       pageClaude: 'https://console.exemple/paiement-recu',
     },
     clients: { clientDe: async () => null, retenirClient: async (_t, _l, c) => c },
     payeurAutorise: async (userId) => { payeurs.push(userId); return autorise; },
-    creditIllimite: async () => illimite,
+    creditIllimite: async () => illimite, estAgence: async () => agence,
   };
 }
 
@@ -83,6 +83,27 @@ describe('ouvrirPaiement', () => {
     expect(r).toMatchObject({ statut: 409, details: { code: 'credit_ia_illimite' } });
     expect((d.stripe!.transport as FauxStripe).corps).toEqual([]);
     expect(payeurs).toEqual([]);
+  });
+
+  it('🔴 une agence charge le montant qu’elle veut, par tranches de 5 €, sans code promo, et revient sur sa page Facturation', async () => {
+    const d = deps([], true, false, true);
+    expect(await ouvrirPaiement(d, T1, { euros: 65 }, 'p', 'console')).toEqual({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_1', htCentimes: 6_500 } });
+    const corps = Object.fromEntries((d.stripe!.transport as FauxStripe).corps.at(-1)!);
+    expect(corps).toMatchObject({
+      'line_items[0][price]': 'price_5', 'line_items[0][quantity]': '13', 'metadata[offre]': 'refill_5', 'metadata[quantite]': '13', allow_promotion_codes: 'false',
+      success_url: 'https://console.test/agence?paiement=recu', cancel_url: 'https://console.test/agence?paiement=abandon',
+    });
+    expect(corps['invoice_creation[invoice_data][description]']).toContain('Crédit prépayé de votre agence');
+    for (const euros of [0, -5, 4, 12, 7.5, 5_005, '20', null]) {
+      const r = await ouvrirPaiement(deps([], true, false, true), T1, { euros }, 'p', 'console');
+      expect(r, String(euros)).toMatchObject({ ok: false, statut: 400, details: { code: 'montant_invalide' } });
+    }
+    // Par Claude (`buy_credit`), une agence choisit une offre : une fois, sans code promo non plus.
+    const claude = deps([], true, false, true);
+    expect(await ouvrirPaiement(claude, T1, { offre: 'refill_50' }, 'p', 'claude')).toMatchObject({ ok: true, valeur: { htCentimes: 5_000 } });
+    const parClaude = Object.fromEntries((claude.stripe!.transport as FauxStripe).corps.at(-1)!);
+    expect(parClaude).toMatchObject({ 'line_items[0][quantity]': '1', allow_promotion_codes: 'false' });
+    expect(parClaude).not.toHaveProperty('metadata[quantite]');
   });
 
   it('une offre hors de la liste fermée, ou un montant : 400, rien n’est demandé à Stripe', async () => {

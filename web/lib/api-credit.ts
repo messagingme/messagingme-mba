@@ -16,7 +16,7 @@ export interface LigneCredit {
   deltaMicroEur: number;
   /**
    * `achat`, `offert`, `recharge`, `conso` (agents IA, par jour), `traduction` (par jour), `client` (l'IA d'un client d'agence,
-   * par mois), ou une valeur future.
+   * par mois), `forfait` (un mois débité à une agence), ou une valeur future.
    */
   raison: string;
   /** AAAA-MM-JJ quand la ligne agrège une journée (agents, traductions) ; le premier du mois pour une ligne `client`. */
@@ -75,11 +75,12 @@ export async function getSuiviCredit(tenantId: string): Promise<{ mouvements: Li
  */
 export type IssuePaiement = { url: string } | { indisponible: true };
 
-export async function ouvrirPaiement(tenantId: string, offre: OffreRecharge): Promise<IssuePaiement> {
+/** `euros` : le montant libre d'une agence (0389), hors taxe ; tout autre espace choisit une offre. */
+export async function ouvrirPaiement(tenantId: string, choix: { offre: OffreRecharge } | { euros: number }): Promise<IssuePaiement> {
   try {
     const r = await request<{ url: string }>(`/tenants/${tenantId}/credit/paiement`, {
       method: 'POST',
-      body: JSON.stringify({ offre }),
+      body: JSON.stringify(choix),
     });
     return { url: r.url };
   } catch (err) {

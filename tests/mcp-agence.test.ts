@@ -17,13 +17,13 @@ const uuid = (n: number): string => `${String(n).repeat(8)}-0000-4000-8000-00000
 const [AGENCE, CLIENT, D_UNE_AUTRE, DIRECT, PATRON, PATRON_CHEZ_LE_CLIENT] = [1, 2, 3, 4, 8, 9].map(uuid) as [string, string, string, string, string, string];
 const BOUTIQUE = {
   id: CLIENT, code: 'ABC', nom: 'Boutique', formule: 'solo', formulePayee: null, numero: null, creditMessagesMicroEur: 0, utilisateurs: 1,
-  ia: { mode: 'budget', donneMicroEur: 20_000_000, resteMicroEur: 5_500_000, coutDuMoisMicroEur: 3_210_000 }, ligne: { etat: null, jusquAu: null, numeroDessus: false },
+  ia: { mode: 'budget', donneMicroEur: 20_000_000, resteMicroEur: 5_500_000, coutDuMoisMicroEur: 3_210_000 }, ligne: { etat: null, jusquAu: null, numeroDessus: false, sansCredit: false }, sansCredit: false,
 } satisfies EspaceMarchand;
 
 type Resultat = { tools: Array<{ name: string; description: string; inputSchema: { properties: Record<string, unknown>; required?: string[] } }>; instructions: string;
   content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean };
 
-function monter(o: { sansVente?: boolean; carteRequise?: boolean; suspendue?: boolean; client?: Partial<EspaceMarchand>; ligneEnVente?: boolean } = {}) {
+function monter(o: { sansVente?: boolean; suspendue?: boolean; client?: Partial<EspaceMarchand>; ligneEnVente?: boolean } = {}) {
   const ecrits: string[] = [];
   const journal: Array<{ espace: string; action: string; par: unknown }> = [];
   const agence: DepsAgenceMcp = {
@@ -33,8 +33,8 @@ function monter(o: { sansVente?: boolean; carteRequise?: boolean; suspendue?: bo
         ...mcpAgenceInerte.gestes.agences,
         entrer: async (t, client, personne) => (t === AGENCE && client.toLowerCase() === CLIENT && personne === PATRON ? { id: CLIENT, nom: 'Boutique', userId: PATRON_CHEZ_LE_CLIENT } : null),
         contexte: async (t, client) => (t !== AGENCE ? null : {
-          agence: { id: 'g1', tenantId: t, nom: 'Agence Paul', plafondFree: 20, suspendueLe: o.suspendue ? '2026-12-24T00:00:00.000Z' : null, suspendueParPaiement: false, options: [] },
-          estClient: client?.toLowerCase() === CLIENT, carteRequise: o.carteRequise ?? false,
+          agence: { id: 'g1', tenantId: t, nom: 'Agence Paul', plafondFree: 20, suspendueLe: o.suspendue ? '2026-12-24T00:00:00.000Z' : null, options: [] },
+          estClient: client?.toLowerCase() === CLIENT,
         }),
         marchands: async () => new Map([['g1', [{ ...BOUTIQUE, ...o.client }]]]),
         creerMarchand: async (g, nom, formule, ia) => { ecrits.push(`creer ${g} ${nom} ${formule} ${JSON.stringify(ia)}`); return { id: CLIENT }; },
@@ -180,13 +180,13 @@ describe('Les outils de l’agence', () => {
   it('list_clients rend chaque client en clair, en euros', async () => {
     const r = JSON.parse((await monter().appeler('list_clients')).content[0]!.text) as unknown;
     expect(r).toEqual({
-      agency: { name: 'Agence Paul', suspended: false, card_saved: true, free_clients_max: 20 }, credit_line_available: true,
+      agency: { name: 'Agence Paul', suspended: false, free_clients_max: 20 }, credit_line_available: true,
       clients: [{ id: CLIENT, name: 'Boutique', workspace_code: 'ABC', plan: 'solo', users: 1, whatsapp_number: null, credit_line: null, ai: { mode: 'budget', given_eur: 20, left_eur: 5.5, cost_this_month_eur: 3.21 } }],
     });
   });
 
   it('create_client crée en Free, set_client_ai règle tout de suite, au journal des deux', async () => {
-    const m = monter({ carteRequise: true });
+    const m = monter();
     await m.appeler('create_client', { name: 'Chez Marie', ai_mode: 'budget', ai_budget_eur: 20 });
     await m.appeler('set_client_ai', { client: CLIENT, ai_mode: 'unlimited' });
     expect(m.ecrits).toEqual([`creer g1 Chez Marie base {"mode":"budget","montantMicroEur":20000000}`, `ia g1 ${CLIENT} {"mode":"illimite"}`]);
@@ -209,10 +209,9 @@ describe('Les outils de l’agence', () => {
     expect(m.ecrits).toEqual([]);
   });
 
-  it('sans carte, un refus et la page où la poser ; hors Pro, sans ligne en vente ou suspendue, un refus', async () => {
-    const page = { code: 'conflict', cause: 'carte_requise', action: lienDansLEspace(AGENCE, AGENCE, '/agence') };
-    expect((await monter({ carteRequise: true }).appeler('set_client_plan', { client: CLIENT, plan: 'pro' })).structuredContent).toMatchObject(page);
-    expect((await monter({ carteRequise: true, client: { formule: 'pro' } }).appeler('set_client_credit_line', { client: CLIENT, active: true })).structuredContent).toMatchObject(page);
+  it('un client que le crédit ne paie plus se dit ; hors Pro, sans ligne en vente ou suspendue, un refus', async () => {
+    expect((await monter({ client: { sansCredit: true } }).appeler('list_clients')).content[0]!.text).toContain('on_free_until_top_up');
+    expect((await monter().appeler('list_clients')).content[0]!.text).not.toContain('on_free_until_top_up');
     expect((await monter().appeler('set_client_credit_line', { client: CLIENT, active: true })).structuredContent).toMatchObject({ cause: 'ligne_hors_pro' });
     expect((await monter({ ligneEnVente: false }).appeler('set_client_credit_line', { client: CLIENT, active: true })).structuredContent).toMatchObject({ cause: 'ligne_indisponible' });
     expect((await monter({ suspendue: true }).appeler('set_client_plan', { client: CLIENT, plan: 'free' })).structuredContent).toMatchObject({ cause: 'agence_suspendue' });

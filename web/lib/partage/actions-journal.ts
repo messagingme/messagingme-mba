@@ -177,20 +177,10 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'agent.mention_modifiee': ['Phrase de mention d’IA d’un agent modifiée', 'AI agent disclosure sentence changed'],
   // Les gestes d'une agence (0367, 0373), écrits à son journal et à celui de son client ; le montant d'un budget d'IA ne va qu'au sien.
   'agence.ouverte': ['Espace agence ouvert', 'Agency workspace opened'],
-  // Ce que Stripe dit de son abonnement, écrit par le système dans la requête qui le range (`src/agences/abonnement.pg.ts`) :
-  // ce qui se vend, des centimes et des dates, jamais une carte.
-  'agence.carte_enregistree': ['Carte de l’agence enregistrée', 'Agency card saved'],
-  'agence.abonnement_pris': ['Abonnement commencé par l’agence', 'Subscription started by the agency'],
-  'agence.abonnement_change': ['Abonnement de l’agence mis à jour', 'Agency subscription updated'],
-  'agence.resiliation_prevue': ['Fin de l’abonnement de l’agence programmée', 'End of the agency subscription scheduled'],
-  'agence.resiliation_retiree': ['Fin programmée de l’abonnement de l’agence annulée', 'Scheduled end of the agency subscription cancelled'],
-  'agence.abonnement_fini': ['Abonnement de l’agence terminé', 'Agency subscription ended'],
-  'agence.facture_payee': ['Facture de l’agence payée', 'Agency invoice paid'],
-  'agence.paiement_refuse': ['Paiement de l’agence refusé', 'Agency payment declined'],
-  'agence.suspendue': ['Agence suspendue, impayée', 'Agency suspended, unpaid'],
-  'agence.rouverte': ['Agence rouverte par son paiement', 'Agency reopened by its payment'],
-  'agence.paiement_ouvert': ['Page de carte de l’agence ouverte chez Stripe', 'Agency card page opened at Stripe'],
-  'agence.portail_ouvert': ['Abonnement agence ouvert chez Stripe', 'Agency subscription opened at Stripe'],
+  // Ce que son crédit paie, écrit par le système dans la transaction qui le débite (`src/agences/mois.pg.ts`) : l'objet, des centimes, une date.
+  'agence.mois_debite': ['Mois débité du crédit de l’agence', 'Month charged to the agency credit'],
+  'agence.mois_fini': ['Fin d’un mois payé par l’agence', 'End of a month paid by the agency'],
+  'agence.credit_insuffisant': ['Crédit de l’agence insuffisant', 'Agency credit too low'],
   'agence.ligne_prise': ['Ligne de crédit prise par l’agence', 'Credit line taken by the agency'],
   'agence.ligne_arretee': ['Ligne de crédit arrêtée par l’agence', 'Credit line stopped by the agency'],
   'agence.option_prise': ['Option prise par l’agence', 'Option taken by the agency'],

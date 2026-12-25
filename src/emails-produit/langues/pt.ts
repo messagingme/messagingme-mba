@@ -188,14 +188,14 @@ export const PT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Atualizar meu cartão',
     },
-    paiement_refuse_agence: {
-      sujet: 'O pagamento da sua fatura de agência falhou',
+    agence_credit_bientot: {
+      sujet: 'Recarregue o crédito da sua agência antes de {{date_echeance}}',
       corps: [
         'Olá,',
-        'O pagamento da fatura do mês da sua agência (espaço {{espace}}) falhou. Nosso provedor de pagamentos vai tentar de novo nos próximos dias.',
-        'Sem pagamento, os espaços dos seus clientes passarão ao plano Free em {{date_coupure}}. Nada será apagado. Atualize seu cartão na aba “Faturamento”.',
+        'O crédito da sua agência (espaço {{espace}}) não cobre o que se renova a partir de {{date_echeance}}: faltam {{manque}} sem impostos para o próximo mês.',
+        'Sem recarga, os clientes que não estiverem mais cobertos passam ao plano Free na data de renovação deles, e suas opções param. Nada será apagado. Recarregue na aba “Faturamento”.',
       ].join('\n\n'),
-      bouton: 'Atualizar meu cartão',
+      bouton: 'Recarregar meu crédito',
     },
     credit_whatsapp_bas_client: {
       sujet: '{{client}}: linha de crédito quase esgotada',
@@ -216,14 +216,14 @@ export const PT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Recarregar para este cliente',
     },
-    agence_suspendue: {
-      sujet: 'Sua conta de agência está suspensa',
+    agence_credit_insuffisant: {
+      sujet: 'Crédito insuficiente: há clientes da sua agência no plano Free',
       corps: [
         'Olá,',
-        'Sua agência (espaço {{espace}}) não tem mais um pagamento ativo: os espaços dos seus clientes estão no plano Free, com os limites dele.',
-        'Nada é apagado. Assim que você pagar de novo, cada cliente recupera o plano dele, sem refazer nada.',
+        'O crédito da sua agência (espaço {{espace}}) não basta mais para pagar todos os seus clientes. Passaram ao plano Free, com os limites dele: {{clients}}.',
+        'Nada é apagado. Assim que você recarregar, cada um recupera o plano dele, sem refazer nada.',
       ].join('\n\n'),
-      bouton: 'Recolocar meu cartão',
+      bouton: 'Recarregar meu crédito',
     },
     paiement_refuse_solo: {
       sujet: 'O pagamento do seu plano Solo falhou',

@@ -372,11 +372,11 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
         refill_50: prixDe('refill_50', 'price_50'), refill_100: prixDe('refill_100', 'price_100'),
       },
       transport: new FauxStripe(),
-      pageCredit: 'https://console.exemple/parametres/credit', pageClaude: 'https://console.exemple/paiement-recu',
+      pageCredit: 'https://console.exemple/parametres/credit', pageAgence: 'https://console.test/agence', pageClaude: 'https://console.exemple/paiement-recu',
     },
     clients: { clientDe: async () => null, retenirClient: async (_t, _l, c) => c },
     payeurAutorise: async (userId) => { cap.payeurs.push(userId); return o.payeurAutorise ?? true; },
-    creditIllimite: async () => false,
+    creditIllimite: async () => false, estAgence: async () => false,
   };
 
   const agentIa: DepsAgentMcp = {

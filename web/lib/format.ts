@@ -41,6 +41,11 @@ export function fmtCost(n: number, locale: Locale, devise?: string | null): stri
   return new Intl.NumberFormat(tag, options).format(valeur);
 }
 
+/** « 15 € », « 91,50 € », depuis des centimes : les centimes ne s'écrivent que s'il y en a. */
+export function eurosCentimes(centimes: number, locale: Locale): string {
+  return new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR', maximumFractionDigits: centimes % 100 === 0 ? 0 : 2 }).format(centimes / 100);
+}
+
 /** Nombre entier lisible : « 1 000 » (fr) / « 1,000 » (en). */
 export function fmtNum(n: number, locale: Locale): string {
   return n.toLocaleString(balise(locale));

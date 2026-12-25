@@ -70,6 +70,8 @@ const sessionSchema = z.object({
 const metadonneesSchema = z.object({
   tenant_id: z.uuid(),
   offre: z.enum(OFFRES_RECHARGE),
+  /** Le montant libre d'une agence : tant de fois l'offre (`ouvrirPaiement`). */
+  quantite: z.coerce.number().int().positive().default(1),
 });
 
 /** Nos métadonnées avec une offre quelconque : ce qui distingue une recharge d'une offre inconnue d'une vente étrangère. */
@@ -161,12 +163,12 @@ export function creerTraitementRecharge(deps: DepsTraitementRecharge) {
 
     // 🔴 L'offre des métadonnées doit correspondre au prix HT de la ligne, en euros, pour cet espace.
     // `amount_subtotal` est le prix avant remise : un code promo ne change pas le crédit, qui reste plein.
-    const { tenant_id: tenantId, offre } = meta.data;
-    const attendu = definitionOffre(offre).htCentimes;
+    const { tenant_id: tenantId, offre, quantite } = meta.data;
+    const attendu = definitionOffre(offre).htCentimes * quantite;
     const reference = session.client_reference_id ?? null;
     if (session.currency !== 'eur' || session.amount_subtotal !== attendu || (reference !== null && reference !== tenantId)) {
       journaliser('error', 'stripe_paiement_incoherent', {
-        evenement: e.id, session: session.id, tenantId, offre, attenduCentimes: attendu,
+        evenement: e.id, session: session.id, tenantId, offre, quantite, attenduCentimes: attendu,
         payeCentimes: session.amount_subtotal, devise: session.currency,
         referenceConcorde: reference === null || reference === tenantId,
       });
@@ -179,7 +181,7 @@ export function creerTraitementRecharge(deps: DepsTraitementRecharge) {
       sessionId: session.id,
       tenantId,
       offre,
-      creditMicroEur: creditDeLOffre(offre),
+      creditMicroEur: creditDeLOffre(offre) * quantite,
       htCentimes: attendu,
       ttcCentimes: session.amount_total,
       factureId: facture,

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { ClientAgence } from './api/clients';
 import { etatClient, ligneMuette } from './etat-client';
 
-const client = (o: { numero?: 'relie' | 'delie' | 'coupe' | null; ia?: ClientAgence['ia']['mode']; reste?: number; ligne?: ClientAgence['ligne']; solde?: number } = {}): ClientAgence => ({
-  id: 'c', code: 'c', nom: 'C', formule: 'solo', creditMessagesMicroEur: o.solde ?? 0, utilisateurs: 1, ...(o.ligne ? { ligne: o.ligne } : {}),
+const client = (o: { numero?: 'relie' | 'delie' | 'coupe' | null; ia?: ClientAgence['ia']['mode']; reste?: number; ligne?: ClientAgence['ligne']; solde?: number; sansCredit?: boolean } = {}): ClientAgence => ({
+  id: 'c', code: 'c', nom: 'C', formule: 'solo', creditMessagesMicroEur: o.solde ?? 0, utilisateurs: 1, sansCredit: o.sansCredit ?? false, ...(o.ligne ? { ligne: o.ligne } : {}),
   numero: o.numero === null ? null : { numero: '+33 6 00 00 00 01', etat: o.numero ?? 'relie', statutMeta: null },
   ia: { mode: o.ia ?? 'aucune', donneMicroEur: 5, resteMicroEur: o.reste ?? 5, coutDuMoisMicroEur: 0 },
 });
@@ -21,6 +21,13 @@ describe('où en est un client d’agence', () => {
     expect(etatClient(client({ ia: 'illimite' }), false)).toBe('en_service');
     expect(etatClient(client({ ia: 'budget' }), false)).toBe('en_service');
     expect(etatClient(client(), true)).toBe('en_service');
+  });
+
+  it('🔴 le crédit de l’agence ne paie plus sa formule : cela passe avant son IA, après une panne de son numéro ou de ses messages', () => {
+    expect(etatClient(client({ sansCredit: true, ia: 'budget', reste: 0 }), true)).toBe('credit');
+    expect(etatClient(client({ sansCredit: true, numero: 'coupe' }), false)).toBe('coupe');
+    const ligne = { etat: 'prise', jusquAu: null, numeroDessus: true, sansCredit: true } as const;
+    expect([ligneMuette(client({ ligne, solde: 5 })), etatClient(client({ ligne, solde: 5, sansCredit: true }), false)]).toEqual(['finie', 'messages']);
   });
 
   it('🔴 la ligne de crédit vide ou finie : plus aucun message ne part ; jamais chez un client qui paie avec sa carte', () => {

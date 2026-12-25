@@ -41,7 +41,7 @@ function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; c
   const remisesDemandees: string[] = [];
   const transport = new FauxStripe(o.prix ?? { price_pro_mois: MOIS, price_pro_an: AN }, o.reponses ?? [{ status: 200, json: { id: 'cus_A' } }, SESSION]);
   const d: DepsPro = {
-    stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageClaude: 'https://x' },
+    stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageAgence: 'https://console.test/agence', pageClaude: 'https://x' },
     prixProMois: o.prixVides ? '' : 'price_pro_mois',
     prixProAn: o.prixVides ? '' : 'price_pro_an',
     urlConsole: 'https://console.exemple/',

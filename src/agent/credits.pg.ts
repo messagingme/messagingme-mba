@@ -469,3 +469,18 @@ async function bouger(
   );
   return { solde: Number(res.rows[0]?.solde_micro_eur ?? 0), illimite: res.rows[0]?.illimite === true, payeur: res.rows[0]?.payeur ?? tenantId };
 }
+
+/**
+ * Le mois qu'une AGENCE paie sur son crédit (0389) : son solde baisse, une ligne au journal, sans passer par `bouger`. Un forfait n'est pas
+ * de l'IA : une agence en Entreprise, dont l'IA est illimitée, le paie quand même. 🔴 L'appelant tient le verrou du solde et l'a lu : jamais
+ * sous zéro, et un solde qui aurait baissé quand même annule sa transaction.
+ */
+export async function debiterForfait(client: PoolClient, tenantId: string, montantMicroEur: number, note: string): Promise<void> {
+  if (montantMicroEur === 0) return;
+  const r = await client.query(
+    `with solde as (update agent_credits set solde_micro_eur = solde_micro_eur - $2::bigint, updated_at = now() where tenant_id = $1 and solde_micro_eur >= $2::bigint returning 1)
+     insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, note) select $1::uuid, -$2::bigint, 'forfait', $3::text from solde`,
+    [tenantId, montantMicroEur, note],
+  );
+  if (r.rowCount !== 1) throw new Error(`forfait: crédit insuffisant pour ${tenantId}`);
+}

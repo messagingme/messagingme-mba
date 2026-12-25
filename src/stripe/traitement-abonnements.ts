@@ -7,9 +7,6 @@ import type { PgOptionsCreditStore, RaisonFinOption } from '../credit-whatsapp/o
 import { arretDesLignes } from '../credit-whatsapp/etat-ligne';
 import type { CasFinDeDroit, IssueFinDeDroitOption } from './option-credit-whatsapp';
 import type { PgPacksBusinessStore, RaisonFinPacks } from '../offres/packs-business.pg';
-import type { PgAbonnementsAgenceStore, RaisonFinAgence } from '../agences/abonnement.pg';
-import { DELAI_IMPAYE_AGENCE_JOURS } from '../agences/prix';
-import { FINI_CHEZ_STRIPE, finirChezNous, PRODUIT_AGENCE, type AgenceChezStripe } from './agence';
 import { PACKS_BUSINESS_MAX, PRODUIT_PACKS_BUSINESS, type IssueFinDeDroitPacks } from './packs-business';
 import { CONTACTS_PAR_PACK, type FormulePayee } from '../offres/offres';
 import type { FinDuProDescendu } from './descente-solo';
@@ -168,23 +165,6 @@ export interface DepsTraitementAbonnements {
     alerter(texte: string): Promise<void>;
   };
   /**
-   * Les abonnements d'une agence (0380, `src/stripe/agence.ts`) : celui de sa carte, un par client, par ligne de crédit et par option.
-   * L'un d'eux impayé, elle est suspendue au bout de quatorze jours ; repayé, elle se rouvre. Personne n'intervient. 🔴 Aiguillés AVANT
-   * le numéro, comme les packs.
-   */
-  agence: Pick<PgAbonnementsAgenceStore, 'enregistrer' | 'majStatut' | 'noter' | 'finir' | 'deLEspace' | 'ouvrir' | 'aligner' | 'facturePayee'> & {
-    /** `agenceChezStripe` : `null` quand rien ne se relit (pas en vente, ou un refus durable, l'équipe prévenue). */
-    chezStripe(abonnementId: string): Promise<AgenceChezStripe | null>;
-    /** Un impayé que Stripe abandonne en `unpaid` reste vivant chez lui. Ne lève jamais sur Stripe. */
-    resilier(abonnementId: string): Promise<boolean>;
-    /** Le cache de l'offre de CETTE copie : une suspension y vaut tout de suite, en moins de 30 s ailleurs. */
-    invalider(tenantId: string): void;
-    /** L'e-mail d'un renouvellement refusé, une fois par facture ; `coupure`, le jour de la suspension. Ne lève jamais. */
-    prevenirRefus(tenantId: string, factureId: string, coupure: Date): Promise<void>;
-    prevenirSuspension(tenantId: string, abonnementId: string): Promise<void>;
-    alerter(texte: string): Promise<void>;
-  };
-  /**
    * L'e-mail aux admins d'un renouvellement refusé (lot 7, livraison B), une fois par facture : Stripe réessaie la même
    * facture, et chaque essai raté redonne un `invoice.payment_failed`. Ne lève jamais (`creerPaiementRefuse`).
    */
@@ -213,7 +193,7 @@ export interface EvenementStripeVerifie {
 export type IssueTraitementAbonnement =
   | { issue: 'non_abonnement' }
   | { issue: 'acquitte' }
-  | { issue: 'illisible'; domaine: 'pro' | 'numero' | 'option' | 'packs' | 'agence' };
+  | { issue: 'illisible'; domaine: 'pro' | 'numero' | 'option' | 'packs' };
 
 const NON_ABONNEMENT = { issue: 'non_abonnement' } as const;
 const ACQUITTE = { issue: 'acquitte' } as const;
@@ -402,18 +382,6 @@ function objetDesPacks(type: string, objet: unknown): boolean {
   return (type.startsWith('invoice.') ? factureMarqueePacksSchema : marquePacksSchema).safeParse(objet).success;
 }
 
-/** L'abonnement d'une agence (0380) : sa marque suffit à l'aiguiller ; mal formé, 422, jamais confié au numéro. */
-const marqueAgenceSchema = z.object({ metadata: z.object({ produit: z.literal(PRODUIT_AGENCE) }) });
-const factureMarqueeAgenceSchema = z.object({ parent: z.object({ subscription_details: marqueAgenceSchema }) });
-/** `objet`, `client_id` et `formule` : ce qu'il vend, absents de celui de la carte. */
-const metaAgenceSchema = z.object({ tenant_id: z.uuid(), produit: z.literal(PRODUIT_AGENCE), objet: z.string().optional(), client_id: z.string().optional(), formule: z.string().optional() });
-const sessionAgenceSchema = sessionPacksSchema.extend({ metadata: metaAgenceSchema });
-const abonnementAgenceSchema = abonnementPacksSchema.extend({ metadata: metaAgenceSchema });
-
-function objetDeLAgence(type: string, objet: unknown): boolean {
-  return (type.startsWith('invoice.') ? factureMarqueeAgenceSchema : marqueAgenceSchema).safeParse(objet).success;
-}
-
 /** Les places d'une option, bornées comme en base (1 à 20). Une quantité posée à la main hors bornes est ramenée. */
 const PLACES_MIN = 1;
 const PLACES_MAX = 20;
@@ -427,13 +395,12 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       || (e.type === 'customer.subscription.created' && objetDuPro(e.type, e.objet))
       || (e.type === 'checkout.session.completed'
         && (sessionNumeroSchema.safeParse(e.objet).success || objetDuPro(e.type, e.objet) || objetDeLOption(e.type, e.objet)
-          || objetDesPacks(e.type, e.objet) || objetDeLAgence(e.type, e.objet)));
+          || objetDesPacks(e.type, e.objet)));
   }
 
-  function illisible(e: EvenementStripeVerifie, domaine: 'pro' | 'numero' | 'option' | 'packs' | 'agence'): IssueTraitementAbonnement {
+  function illisible(e: EvenementStripeVerifie, domaine: 'pro' | 'numero' | 'option' | 'packs'): IssueTraitementAbonnement {
     const cle = {
       pro: 'stripe_pro_illisible', numero: 'stripe_abonnement_illisible', option: 'stripe_option_wa_illisible', packs: 'stripe_packs_business_illisible',
-      agence: 'stripe_agence_illisible',
     } as const;
     journaliser('error', cle[domaine], { evenement: e.id, type: e.type });
     return { issue: 'illisible', domaine };
@@ -1144,124 +1111,13 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
     return ACQUITTE;
   }
 
-  /**
-   * LES ABONNEMENTS D'UNE AGENCE (0380). Celui de sa carte s'enregistre à la session finie (0 € ce jour-là), ou à la première facture
-   * arrivée avant ; les autres, par la passe qui les crée, ou ici si leur facture arrive d'abord. Relus chez Stripe à chaque événement. 🔴 L'état de l'agence ne se décide jamais ici : `aligner` le déduit de ses abonnements après
-   * chaque écriture, donc un événement en retard ou rejoué ne suspend ni ne rouvre à tort.
-   */
-  async function traiterAgence(e: EvenementStripeVerifie): Promise<IssueTraitementAbonnement> {
-    const g = deps.agence;
-    const lien = (abonnementId: string): string => lienTableauStripe('subscriptions', abonnementId, e.livemode);
-    const aligner = async (tenantId: string): Promise<void> => {
-      const r = await g.aligner(tenantId);
-      g.invalider(tenantId);
-      for (const a of r.suspendues) {
-        await g.prevenirSuspension(a.tenantId, a.abonnementId);
-        await g.alerter(`Agence « ${a.nom} » suspendue, son abonnement n'est plus payé : ses clients sont en Free (espace ${a.tenantId}). ${lien(a.abonnementId)}`);
-      }
-      for (const a of r.reprises) await g.alerter(`Agence « ${a.nom} » rouverte par son paiement (espace ${a.tenantId}).`);
-    };
-    const finir = async (abonnementId: string, raison: RaisonFinAgence, fin: Date): Promise<void> => {
-      const a = await finirChezNous(g, abonnementId, raison, fin);
-      if (a !== null) await aligner(a.tenantId);
-    };
-    /** Une facture ou une session PAYÉE mène ici, et rien d'autre. */
-    const enregistrer = async (tenantId: string, abonnementId: string, periodeFin: Date | null): Promise<void> => {
-      const aVerifier = async (quoi: string): Promise<void> => {
-        await g.alerter(`Abonnement d'agence ${abonnementId} pris par l'espace ${tenantId}, ${quoi} : à vérifier. ${lien(abonnementId)}`);
-      };
-      const lu = await g.chezStripe(abonnementId);
-      if (lu === null) return aVerifier('mais rien n’a pu être relu chez Stripe, sa carte n’est PAS enregistrée');
-      if (lu.statut !== 'active' && lu.statut !== 'past_due') return aVerifier(`que Stripe dit ${lu.statut}`);
-      if (lu.vendu === undefined) return aVerifier('dont le prix ou le client nous est inconnu');
-      let issue: Awaited<ReturnType<typeof g.enregistrer>>;
-      try {
-        issue = await g.enregistrer({ tenantId, abonnementId, livemode: e.livemode, vendu: lu.vendu, periodeFin, finPrevueLe: lu.finPrevueLe });
-      } catch (err) {
-        // Un espace supprimé peut encore être facturé : la clé étrangère ne guérira pas au rejeu, alerte et acquittement.
-        if (!espaceDisparu(err)) throw err;
-        await g.alerter(`L'espace supprimé ${tenantId} paie encore l'abonnement d'agence ${abonnementId} : à résilier chez Stripe. ${lien(abonnementId)}`);
-        return;
-      }
-      if (issue.etat === 'doublon') return aVerifier(lu.vendu === null ? 'qui a déjà un abonnement d’agence vivant' : 'qui paie déjà la même chose');
-      if (issue.etat === 'fini') return aVerifier(`fini chez nous alors que Stripe le dit ${lu.statut}`);
-      // L'agence est déjà ouverte, sauf une page de paiement gardée d'avant la 0384 : l'ouverture se rejoue sans effet.
-      const ouverture = await g.ouvrir(issue.tenantId);
-      if (ouverture === 'marchand') return aVerifier('qui est celui d’un client d’agence');
-      await aligner(issue.tenantId);
-      if (issue.nouveau && lu.vendu === null) await g.alerter(`Une agence a posé sa carte : espace ${issue.tenantId}. ${lien(abonnementId)}`);
-    };
-
-    if (e.type === 'checkout.session.completed') {
-      const lu = sessionAgenceSchema.safeParse(e.objet);
-      if (!lu.success) return illisible(e, 'agence');
-      if (lu.data.payment_status !== 'paid' && lu.data.payment_status !== 'no_payment_required') return ACQUITTE;
-      await enregistrer(lu.data.metadata.tenant_id, idDe(lu.data.subscription), null);
-      return ACQUITTE;
-    }
-
-    if (e.type === 'customer.subscription.deleted' || e.type === 'customer.subscription.updated') {
-      const lu = abonnementAgenceSchema.safeParse(e.objet);
-      if (!lu.success) return illisible(e, 'agence');
-      if (e.type === 'customer.subscription.deleted') {
-        await finir(lu.data.id, raisonDeLaFin(lu.data.cancellation_details?.reason), lu.data.ended_at ? new Date(lu.data.ended_at * 1000) : new Date(maintenant()));
-        return ACQUITTE;
-      }
-      const relu = await g.chezStripe(lu.data.id);
-      if (relu === null) return ACQUITTE;
-      if (FINI_CHEZ_STRIPE.has(relu.statut)) {
-        // Un `unpaid` reste vivant chez Stripe, qui le prélèverait au règlement d'une facture en retard : il est résilié d'abord.
-        if (relu.statut === 'unpaid') await g.resilier(lu.data.id);
-        await finir(lu.data.id, relu.statut === 'unpaid' ? 'impaye' : raisonDeLaFin(lu.data.cancellation_details?.reason), new Date(maintenant()));
-        return ACQUITTE;
-      }
-      if (relu.statut !== 'active' && relu.statut !== 'past_due') return ACQUITTE;
-      // Inconnu : la session ou la première facture PAYÉE l'enregistre, jamais une simple modification, qui n'est pas un paiement.
-      // Illisible : la passe du worker le dit à l'équipe et ne touche plus à ce compte.
-      if (relu.vendu !== undefined) await g.noter(lu.data.id, { vendu: relu.vendu, finPrevueLe: relu.finPrevueLe });
-      return ACQUITTE;
-    }
-
-    const lu = factureSchema.safeParse(e.objet);
-    const details = lu.success ? lu.data.parent?.subscription_details : null;
-    const meta = metaAgenceSchema.safeParse(details?.metadata ?? {});
-    if (!lu.success || !details || !meta.success) return illisible(e, 'agence');
-    const abonnementId = idDe(details.subscription);
-    const fins = (lu.data.lines?.data ?? []).map((l) => l.period?.end).filter((v): v is number => typeof v === 'number');
-    const finFacture = fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null;
-    if (e.type === 'invoice.payment_failed') {
-      // La différence d'un passage de Solo à Pro porte sur un mois DÉJÀ payé : sa période ne dit pas si l'échec est rejoué, l'état relu si.
-      const difference = lu.data.billing_reason === 'subscription_update';
-      if (difference && (await g.chezStripe(abonnementId))?.statut !== 'past_due') return ACQUITTE;
-      const a = await g.majStatut(abonnementId, 'en_retard', null, difference ? null : finFacture);
-      if (a?.enRetardLe) {
-        const coupure = new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000);
-        await g.prevenirRefus(a.tenantId, lu.data.id, coupure);
-        await g.alerter(`Renouvellement d'une agence refusé : espace ${a.tenantId}. Sans paiement, elle est suspendue le ${coupure.toISOString().slice(0, 10)}. ${lien(abonnementId)}`);
-      }
-      return ACQUITTE;
-    }
-    const paye = await g.majStatut(abonnementId, 'actif', finFacture);
-    if (paye === null) await enregistrer(meta.data.tenant_id, abonnementId, finFacture);
-    else {
-      await g.ouvrir(paye.tenantId);
-      await aligner(paye.tenantId);
-    }
-    // 0 € : la carte posée sans client à payer, rien à raconter.
-    if (lu.data.amount_paid) await g.facturePayee(paye?.tenantId ?? meta.data.tenant_id, {
-      id: lu.data.id, centimes: lu.data.amount_paid, objet: meta.data.objet ?? null, clientId: meta.data.client_id ?? null, formule: meta.data.formule ?? null,
-    });
-    return ACQUITTE;
-  }
-
   async function traiter(e: EvenementStripeVerifie): Promise<IssueTraitementAbonnement> {
     if (!concerne(e)) return NON_ABONNEMENT;
-    // Le Pro est aiguillé en premier, puis l'option, les packs du Business et l'agence ; un objet marqué ne tombe jamais dans le
+    // Le Pro est aiguillé en premier, puis l'option et les packs du Business ; un objet marqué ne tombe jamais dans le
     // chemin du numéro, qui acquitte en silence ce qu'il ne reconnaît pas.
     if (objetDuPro(e.type, e.objet)) return traiterPro(e);
     if (objetDeLOption(e.type, e.objet)) return traiterOption(e);
     if (objetDesPacks(e.type, e.objet)) return traiterPacks(e);
-    if (objetDeLAgence(e.type, e.objet)) return traiterAgence(e);
     return traiterNumero(e);
   }
 

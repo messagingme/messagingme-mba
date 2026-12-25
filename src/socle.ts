@@ -427,8 +427,11 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
    * chez Meta). Le webhook l'envoie, dans l'API.
    */
   const optionArretee = creerOptionArretee({ emettre: (e) => emetteurEmails.emettre(e), pageNumero: `${console_}/connecter-whatsapp` });
-  /** L'abonnement d'une agence (0380), refusé puis suspendu : le webhook les envoie dans l'API, la passe des agences dans le worker. */
-  const alertesAgence = creerAlertesAgence({ emettre: (e) => emetteurEmails.emettre(e), pageAgence: `${console_}/agence` });
+  /** Le crédit d'une agence (0389), bientôt trop court puis épuisé : la passe des agences les envoie, dans le worker. */
+  const alertesAgence = creerAlertesAgence({
+    emettre: (e) => emetteurEmails.emettre(e), dernierCreditRecu: (t) => emailsProduit.dernierCreditRecu(t), pageAgence: `${console_}/agence`,
+    creditBas: alerteCreditBas,
+  });
   /**
    * La conversation passée à l'équipe (lot 7, livraison B) : appelée par les TROIS chemins d'un robot qui passe la main
    * (agent IA et passation de l'agent de Meta dans le worker, bloc d'un scénario dans l'exécuteur), seulement quand la

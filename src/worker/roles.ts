@@ -126,8 +126,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'abonnements-numero': 'principal',
   // L'essai sans carte (2026-12-17) : ses e-mails de rappel et de fin, à côté des abonnements.
   'essais-sans-carte': 'principal',
-  // Les abonnements des agences (0380) : leurs clients portés sur leur facture, leur suspension et leur reprise.
-  'abonnements-agence': 'principal',
+  // Le crédit des agences (0389) : le mois de chacun de leurs clients, débité ou fini.
+  'mois-agence': 'principal',
   // L'import de l'historique WhatsApp (2026-12-22) : la demande à Meta tient en 24 heures après la connexion.
   'historique-whatsapp': 'principal',
   // La reprise des numéros fournis qui n'ont jamais servi (plan du 2026-11-18), à côté des abonnements du numéro.

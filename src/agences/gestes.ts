@@ -4,7 +4,7 @@ import type { AuditAction } from '../audit/store.pg';
 import { estUuid } from '../http/scope';
 import { refus, type Issue, type Refus } from '../lib/issue';
 import { MESSAGE_NOM_ESPACE_INVALIDE, nomEspace } from '../user/nom-espace';
-import { FORMULES_AGENCE, type Agence, type FormuleAgence, type PgAgencesStore, type RefusAgence, type ReglageIa } from './store.pg';
+import { FORMULES_AGENCE, type Agence, type FormuleAgence, type ManqueCredit, type PgAgencesStore, type RefusAgence, type ReglageIa } from './store.pg';
 
 /**
  * CE QU'UNE AGENCE FAIT D'UN CLIENT, écrit une fois pour ses deux portes : l'onglet « Clients » (`src/http/clients-agence.ts`),
@@ -14,7 +14,7 @@ export interface DepsGestesAgence {
   agences: Pick<PgAgencesStore, 'contexte' | 'creerMarchand' | 'changerFormule' | 'choisirLigne' | 'reglerIa'>;
   /** La ligne de crédit d'un client (0386) : ses messages passent par elle, sans carte chez Meta. */
   ligne: {
-    /** Son prix est posé et la fenêtre du partenaire est ouverte : sans l'une ou l'autre, elle ne se prend pas. */
+    /** La fenêtre du partenaire est ouverte : sans elle, la ligne ne se prend pas. */
     enVente: boolean;
     /** Son numéro est déjà connecté avec sa carte chez Meta (`numeroAvecCarte`) : Meta refuse de l'y passer. */
     numeroAvecCarte(clientId: string): Promise<boolean>;
@@ -32,7 +32,7 @@ export interface DepsGestesAgence {
 export type Acteur = Parameters<Journal>[1];
 
 /** Ce que la porte a vérifié, et que chaque geste reçoit. */
-export interface Contexte { tenant: string; agence: Agence; clientId: string; carteRequise: boolean }
+export interface Contexte { tenant: string; agence: Agence; clientId: string }
 
 const formule = z.enum(FORMULES_AGENCE);
 /** Un budget se donne en euros entiers : 1 € au moins, ce qu'il faut pour ouvrir la clé de modèle de l'espace. */
@@ -50,10 +50,14 @@ export const corpsLigne = z.object({ prise: z.boolean() }).strict();
 const FORMULES_LUES = FORMULES_AGENCE.join(', ');
 
 export const CLIENT_INCONNU = refus(404, 'client introuvable');
-export const CARTE_REQUISE = refus(409, 'Enregistrez d’abord votre carte, dans « Facturation ». Rien n’est débité tant qu’aucun client en Solo ou en Pro n’a connecté son numéro.', { code: 'carte_requise' });
+/** 🔴 `manque_centimes` : ce que l'écran et Claude disent de recharger. La phrase et le nombre viennent du même calcul (`coutDuChoix`). */
+export const creditInsuffisant = (centimes: number): Refus => refus(409,
+  `Il manque ${(centimes / 100).toLocaleString('fr-FR', { minimumFractionDigits: centimes % 100 === 0 ? 0 : 2 })} € de crédit pour ce choix. Rechargez-le dans « Facturation », puis recommencez.`,
+  { code: 'credit_insuffisant', manque_centimes: centimes });
 const LIGNE_INDISPONIBLE = refus(503, 'La ligne de crédit n’est pas encore disponible pour vos clients.', { code: 'ligne_indisponible' });
 const LIGNE_TROP_TARD = refus(409, 'Le numéro de ce client est déjà connecté avec sa carte chez Meta : il ne peut plus passer sur la ligne de crédit.', { code: 'numero_avec_carte' });
-const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
+const refusDe = (r: RefusAgence | ManqueCredit, plafondFree: number): Refus => {
+  if (typeof r !== 'string') return creditInsuffisant(r.manque);
   if (r === 'suspendue') return refus(409, 'Votre compte agence est suspendu : vos clients se consultent, rien ne se modifie. Écrivez-nous.', { code: 'agence_suspendue' });
   if (r === 'plafond_free') return refus(409, `Vous avez atteint votre limite de ${plafondFree} clients en Free : choisissez une autre formule.`, { code: 'plafond_free', max: plafondFree });
   if (r === 'ligne') return refus(409, 'Arrêtez d’abord la ligne de crédit de ce client : elle ne va qu’avec la formule Pro, et vous la gardez jusqu’à la fin du mois payé.', { code: 'ligne_en_cours' });
@@ -64,7 +68,7 @@ const refusDe = (r: RefusAgence, plafondFree: number): Refus => {
 /**
  * 🔴 LA SEULE PORTE D'UN GESTE D'AGENCE : l'espace `tenant` a une agence et `clientId`, s'il est donné, est un de ses clients ; sinon
  * la même réponse pour un espace d'une autre agence, un client direct, l'espace de l'agence et un identifiant inventé. Suspendue, une
- * agence n'écrit rien. Sans sa carte (0384), elle ne prend ni Solo, ni Pro, ni ligne (`CARTE_REQUISE`).
+ * agence n'écrit rien.
  */
 export async function contexteDuGeste(
   agences: DepsGestesAgence['agences'], tenant: string, clientId: string | undefined, ecrit: boolean,
@@ -73,7 +77,7 @@ export async function contexteDuGeste(
   const lu = await agences.contexte(tenant, clientId ?? null);
   if (lu === null || (clientId !== undefined && !lu.estClient)) return CLIENT_INCONNU;
   if (ecrit && lu.agence.suspendueLe !== null) return refusDe('suspendue', lu.agence.plafondFree);
-  return { ok: true, valeur: { tenant, agence: lu.agence, clientId: clientId?.toLowerCase() ?? '', carteRequise: lu.carteRequise } };
+  return { ok: true, valeur: { tenant, agence: lu.agence, clientId: clientId?.toLowerCase() ?? '' } };
 }
 
 /** Une ligne au journal de l'agence, et la même à celui du marchand : chacun lit ce qui a été fait, et par qui. */
@@ -88,9 +92,8 @@ export async function creerClient(deps: DepsGestesAgence, c: Contexte, par: Acte
     const sur = (champ: string): boolean => lu.error.issues.some((i) => i.path[0] === champ);
     return refus(400, sur('nom') ? MESSAGE_NOM_ESPACE_INVALIDE : sur('ia') ? ATTENDU_IA : `nom et formule requis (${FORMULES_LUES})`);
   }
-  if (c.carteRequise && lu.data.formule !== 'base') return CARTE_REQUISE;
   const r = await deps.agences.creerMarchand(c.agence.id, lu.data.nom, lu.data.formule, reglageDe(lu.data.ia));
-  if (typeof r === 'string') return refusDe(r, c.agence.plafondFree);
+  if (typeof r === 'string' || 'manque' in r) return refusDe(r, c.agence.plafondFree);
   await auxDeux(deps, par, c, r.id, 'agence.client_cree', { formule: lu.data.formule, ia: lu.data.ia.mode });
   return { ok: true, valeur: { id: r.id, nom: lu.data.nom, formule: lu.data.formule } };
 }
@@ -98,9 +101,8 @@ export async function creerClient(deps: DepsGestesAgence, c: Contexte, par: Acte
 export async function changerFormuleDuClient(deps: DepsGestesAgence, c: Contexte, par: Acteur, corps: unknown): Promise<Issue<{ id: string; formule: FormuleAgence; change: boolean }>> {
   const lu = corpsFormule.safeParse(corps);
   if (!lu.success) return refus(400, `formule requise (${FORMULES_LUES})`);
-  if (c.carteRequise && lu.data.formule !== 'base') return CARTE_REQUISE;
   const r = await deps.agences.changerFormule(c.agence.id, c.clientId, lu.data.formule);
-  if (typeof r === 'string') return refusDe(r, c.agence.plafondFree);
+  if (typeof r === 'string' || 'manque' in r) return refusDe(r, c.agence.plafondFree);
   deps.invaliderOffre(c.clientId);
   const change = r.avant !== lu.data.formule;
   if (change) await auxDeux(deps, par, c, c.clientId, 'agence.formule_changee', { formule: lu.data.formule, formuleAvant: r.avant });
@@ -122,10 +124,9 @@ export async function reglerIaDuClient(deps: DepsGestesAgence, c: Contexte, par:
   return { ok: true, valeur: { id: c.clientId, ia: lu.data.mode } };
 }
 
-/** Ce qui empêche de prendre la ligne avant même d'écrire ; `null` : rien. La formule, elle, se relit sous le verrou de l'agence. */
+/** Ce qui empêche de prendre la ligne avant même d'écrire ; `null` : rien. La formule et le crédit se relisent sous le verrou de l'agence. */
 export async function refusDePrendreLaLigne(deps: DepsGestesAgence, c: Contexte): Promise<Refus | null> {
   if (!deps.ligne.enVente) return LIGNE_INDISPONIBLE;
-  if (c.carteRequise) return CARTE_REQUISE;
   return (await deps.ligne.numeroAvecCarte(c.clientId)) ? LIGNE_TROP_TARD : null;
 }
 
@@ -139,7 +140,7 @@ export async function choisirLigneDuClient(
   const non = prise ? await refusDePrendreLaLigne(deps, c) : null;
   if (non !== null) return non;
   const r = await deps.agences.choisirLigne(c.agence.id, c.clientId, prise);
-  if (typeof r === 'string') return refusDe(r, c.agence.plafondFree);
+  if (typeof r === 'string' || 'manque' in r) return refusDe(r, c.agence.plafondFree);
   const jusquAu = r.jusquAu?.toISOString() ?? null;
   if (r.change) await auxDeux(deps, par, c, c.clientId, prise ? 'agence.ligne_prise' : 'agence.ligne_arretee', prise ? {} : { jusquAu });
   return { ok: true, valeur: { id: c.clientId, prise, jusquAu, change: r.change } };

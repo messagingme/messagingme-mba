@@ -1,4 +1,4 @@
-import { BUDGET_IA_MAX_EUROS, CARTE_REQUISE, contexteDuGeste, creerClient, refusDePrendreLaLigne, reglerIaDuClient, type Contexte, type DepsGestesAgence } from '../agences/gestes';
+import { BUDGET_IA_MAX_EUROS, contexteDuGeste, creerClient, refusDePrendreLaLigne, reglerIaDuClient, type Contexte, type DepsGestesAgence } from '../agences/gestes';
 import type { EspaceMarchand, FormuleAgence, PgAgencesStore } from '../agences/store.pg';
 import type { VueDeLAgence } from '../http/agence';
 import { lirePeriodeDuJournal } from '../http/contacts';
@@ -60,7 +60,7 @@ function iaDe(args: Record<string, unknown>): Record<string, unknown> {
 
 function vueDuClient(c: EspaceMarchand): Record<string, unknown> {
   return {
-    id: c.id, name: c.nom, workspace_code: c.code, plan: NOM_DE_FORMULE[c.formule],
+    id: c.id, name: c.nom, workspace_code: c.code, plan: NOM_DE_FORMULE[c.formule], ...(c.sansCredit ? { on_free_until_top_up: true } : {}),
     ...(c.formulePayee === null ? {} : { keeps_until_month_end: { plan: c.formulePayee.formule, until: c.formulePayee.jusquAu } }), users: c.utilisateurs,
     whatsapp_number: c.numero === null ? null : { number: c.numero.numero, state: { relie: 'connected', delie: 'unlinked', coupe: 'cut_by_meta' }[c.numero.etat] },
     ai: {
@@ -89,14 +89,14 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
   const outils: Array<OutilMcp & { nom: (typeof NOMS_OUTILS_AGENCE)[number] }> = [
     {
       nom: 'list_clients', fonction: null, scope: 'mcp:read', annotations: lecture('List the agency\'s clients'), exigePersonne: true,
-      description: 'The agency\'s clients, one WhatsApp workspace each: id, plan, WhatsApp number and its state, AI setting and its cost this month, credit line, users. '
+      description: 'The agency\'s clients, one WhatsApp workspace each: id, plan (on_free_until_top_up: the agency\'s credit no longer pays it), WhatsApp number and its state, AI setting and its cost this month, credit line, users. '
         + 'Starting point for any work on a client: its id goes into the client parameter of the other tools.',
       entree: { type: 'object', properties: {} },
       async executer(_deps, tenantId) {
         const c = await contexte(tenantId, undefined, false);
         const clients = (await d.gestes.agences.marchands([c.agence.id])).get(c.agence.id) ?? [];
         return {
-          agency: { name: c.agence.nom, suspended: c.agence.suspendueLe !== null, card_saved: !c.carteRequise, free_clients_max: c.agence.plafondFree },
+          agency: { name: c.agence.nom, suspended: c.agence.suspendueLe !== null, free_clients_max: c.agence.plafondFree },
           credit_line_available: d.gestes.ligne.enVente,
           clients: clients.map(vueDuClient),
         };
@@ -129,14 +129,13 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     {
       nom: 'set_client_plan', fonction: null, scope: 'mcp:write', annotations: ecriture('Prepare a client\'s plan change', true, false), exigePersonne: true, ecran,
       description: 'Prepares a client\'s change of plan (free, solo or pro) and returns the page where the person reads the price and confirms. Nothing changes before that '
-        + 'click. A paid plan is billed to the agency once the client\'s number is connected: a full month from that day, then monthly on the same date. Going down is not '
+        + 'click. A paid plan is taken from the agency\'s prepaid credit, which must cover its first month: charged the day the client\'s number is connected, then monthly on the same date. Going down is not '
         + 'refunded, the client keeps the paid plan until the end of that month. list_clients tells when it is done.',
       entree: { type: 'object', required: ['client', 'plan'], properties: { client: CLIENT_ID, plan: { type: 'string', enum: Object.keys(FORMULES), description: 'The plan to give.' } } },
       async executer(_deps, tenantId, args) {
         const formule = typeof args.plan === 'string' && Object.hasOwn(FORMULES, args.plan) ? FORMULES[args.plan]! : null;
         if (formule === null) throw new RefusOutil(`plan : ${Object.keys(FORMULES).join(', ')}`, 'invalid_args');
         const c = await chez(tenantId, args.client);
-        if (c.carteRequise && formule !== 'base') throw refusAvecLaPage(tenantId);
         const actuel = (await d.gestes.agences.marchands([c.agence.id])).get(c.agence.id)?.find((m) => m.id === c.clientId);
         if (actuel?.formule === formule) return { deja_fait: true, plan: args.plan };
         return aConfirmer(tenantId, c.clientId, { formule }, 'list_clients dit ensuite la formule du client.');
@@ -144,7 +143,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     },
     {
       nom: 'set_client_credit_line', fonction: null, scope: 'mcp:write', annotations: ecriture('Prepare a client\'s credit line', true, false), exigePersonne: true, ecran,
-      description: 'The credit line pays Meta for a client\'s messages, instead of the client\'s own card at Meta: the agency pays it monthly and tops up its balance. Pro plan only, '
+      description: 'The credit line pays Meta for a client\'s messages, instead of the client\'s own card at Meta: the agency pays it monthly from its prepaid credit, and tops up the line\'s own balance. Pro plan only, '
         + 'chosen BEFORE the client\'s number is connected. Returns the page where the person reads the price and confirms taking or stopping it. Stopped, it runs until the '
         + 'end of the month started, then the number sends nothing.',
       entree: { type: 'object', required: ['client', 'active'], properties: { client: CLIENT_ID, active: { type: 'boolean', description: 'true: take it. false: stop it.' } } },
@@ -155,7 +154,6 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
         if ((actuel?.ligne.etat === 'prise') === args.active) return { deja_fait: true, active: args.active };
         if (args.active) {
           const non = await refusDePrendreLaLigne(d.gestes, c);
-          if (non === CARTE_REQUISE) throw refusAvecLaPage(tenantId);
           if (non !== null) valeurOuRefus(non);
           if (actuel?.formule !== 'pro') valeurOuRefus(refus(409, 'La ligne de crédit ne va qu’avec la formule Pro : passez d’abord ce client en Pro (set_client_plan).', { code: 'ligne_hors_pro' }));
         }
@@ -164,7 +162,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     },
     {
       nom: 'top_up_client_credit_line', fonction: null, scope: 'mcp:write', annotations: ecriture('Top up a client\'s credit line', false, false), exigePersonne: true, ecran,
-      description: 'Returns the Stripe payment page that tops up a client\'s credit line with the agency\'s card. The balance moves once paid: list_clients shows it.',
+      description: 'Returns the Stripe payment page that tops up the balance of a client\'s credit line, separate from the agency\'s prepaid credit. The balance moves once paid: list_clients shows it.',
       entree: {
         type: 'object', required: ['client', 'amount'],
         properties: { client: CLIENT_ID, amount: { type: 'string', enum: [...OFFRES_WHATSAPP], description: 'The amount in euros, excluding VAT: wa_50 is 50 €.' } },
@@ -177,8 +175,9 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     },
     {
       nom: 'get_agency_billing', fonction: null, scope: 'mcp:read', annotations: lecture('Get the agency\'s billing'), exigePersonne: true,
-      description: 'What the agency pays per month, line by line: each client, credit line and option has its own month, its own price and the date it is paid until; arretee: it '
-        + 'stops on that date. Also the total excluding VAT, and the page with the invoices, the card and the options. Amounts ending in centimes are euro cents. Any month started is due.',
+      description: 'The agency\'s prepaid credit (soldeCentimes) and what it pays per month, line by line: each client, credit line and option has its own month, its own price and the date it is paid '
+        + 'until; arretee: it stops on that date; sansCredit: the credit was too low, it comes back after a top-up. manque: the first date the credit does not cover, and how much is missing. The page tops up the credit '
+        + 'and holds the invoices and the options. Amounts ending in centimes are euro cents, excluding VAT. Any month started is due.',
       entree: { type: 'object', properties: {} },
       async executer(_deps, tenantId, _args, personne) {
         return { ...(await d.facturation(tenantId, signataire(personne))), page: lienDansLEspace(tenantId, tenantId, '/agence') };
@@ -186,7 +185,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     },
     {
       nom: 'get_agency_history', fonction: null, scope: 'mcp:read', annotations: lecture('Get the agency\'s history'), exigePersonne: true,
-      description: 'Everything that happened on the agency\'s account, latest first: clients created or invited, plan changes, options, credit lines, top-ups, invoices paid or refused, '
+      description: 'Everything that happened on the agency\'s account, latest first: clients created or invited, plan changes, options, credit lines, top-ups, months charged to the credit, '
         + 'numbers connected or cut. Two years are kept. The billing page exports it as CSV and PDF.',
       entree: {
         type: 'object',
@@ -204,7 +203,3 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
   ];
   return outils;
 }
-
-/** Sans carte, la phrase de l'écran, et la page où la poser. */
-const refusAvecLaPage = (tenantId: string): RefusOutil =>
-  new RefusOutil(CARTE_REQUISE.erreur, 'conflict', { cause: 'carte_requise', action: lienDansLEspace(tenantId, tenantId, '/agence') });

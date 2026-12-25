@@ -14,9 +14,10 @@
  *   - `traduction` : les traductions d'un JOUR (Paris), agrégées en une ligne qui grossit ;
  *   - `offert` : le crédit offert à la connexion du premier numéro WhatsApp de l'espace (une fois par espace, jamais
  *     deux fois pour le même numéro, migration 0191) ;
- *   - `achat` : un paiement Stripe, crédité par le webhook (`src/stripe/`), une fois par session Checkout.
+ *   - `achat` : un paiement Stripe, crédité par le webhook (`src/stripe/`), une fois par session Checkout ;
+ *   - `forfait` : un mois payé par une agence pour un client, une ligne de crédit ou une option (0389, `src/agences/mois.pg.ts`).
  */
-export type RaisonMouvement = 'conso' | 'recharge' | 'traduction' | 'offert' | 'achat';
+export type RaisonMouvement = 'conso' | 'recharge' | 'traduction' | 'offert' | 'achat' | 'forfait';
 
 export interface MouvementCredit {
   /** Négatif = consommation, positif = rechargement. */

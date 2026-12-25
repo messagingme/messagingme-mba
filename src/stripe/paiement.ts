@@ -25,6 +25,8 @@ export interface StripeConfigure {
   transport: TransportStripe;
   /** L'adresse de la page Crédit IA de la console, où Stripe renvoie un paiement ouvert depuis la console. */
   pageCredit: string;
+  /** La page Facturation d'une agence, où revient sa recharge. */
+  pageAgence: string;
   /**
    * L'adresse de la page publique « paiement reçu » (`/paiement-recu`), où Stripe renvoie un paiement ouvert depuis Claude
    * (`buy_credit`) : la page Crédit IA est fermée à la Free (spec offres v2), qui ne paie que par là.
@@ -58,6 +60,11 @@ export interface DepsAchatCreditIa extends DepsPaiement {
    * qu'elle n'use jamais (son solde ne bouge pas).
    */
   creditIllimite(tenantId: string): Promise<boolean>;
+  /**
+   * L'espace est-il une agence ? Son crédit paie ses clients (0389) : elle le charge du montant qu'elle veut. 🔴 Aucun code promo chez
+   * elle : un crédit offert y paierait de vraies formules.
+   */
+  estAgence(tenantId: string): Promise<boolean>;
 }
 
 /** Une Entreprise n'achète pas de Crédit IA : il est illimité, facturé selon son contrat. */
@@ -67,6 +74,12 @@ export const CREDIT_IA_ILLIMITE = refus(409,
 
 /** Le corps ne porte qu'une offre, jamais un montant ni un prix. Exporté : l'outil MCP annonce les offres d'ici. */
 export const saisieDePaiement = z.object({ offre: z.enum(OFFRES_RECHARGE) });
+
+/** Le montant libre d'une agence, en euros HT, par tranches de la plus petite offre : le prix encaissé reste celui de Stripe. */
+const TRANCHE = 'refill_5';
+const TRANCHE_EUROS = definitionOffre(TRANCHE).htCentimes / 100;
+export const RECHARGE_AGENCE_MAX_EUROS = 5_000;
+const saisieLibre = z.object({ euros: z.number().int().positive().max(RECHARGE_AGENCE_MAX_EUROS).multipleOf(TRANCHE_EUROS) });
 
 /** Le même refus pour « pas configuré » et « pas encore ouvert à ce compte » : l'écran dit la même chose. */
 export const RECHARGE_INDISPONIBLE = refus(503, 'recharge pas encore disponible', { code: 'recharge_indisponible' });
@@ -89,9 +102,15 @@ export interface PaiementOuvert {
 export async function ouvrirPaiement(
   deps: DepsAchatCreditIa, tenantId: string, corps: unknown, payeur: string, retour: RetourPaiement,
 ): Promise<Issue<PaiementOuvert>> {
+  const agence = await deps.estAgence(tenantId);
+  const libre = agence ? saisieLibre.safeParse(corps ?? {}) : null;
   const lu = saisieDePaiement.safeParse(corps ?? {});
-  if (!lu.success) return refus(400, `offre inconnue (${OFFRES_RECHARGE.join(', ')})`);
-  const offre = lu.data.offre;
+  if (libre?.success !== true && !lu.success) {
+    return agence ? refus(400, `Choisissez un montant par tranches de ${TRANCHE_EUROS} €, ${RECHARGE_AGENCE_MAX_EUROS.toLocaleString('fr-FR')} € au plus.`, { code: 'montant_invalide' })
+      : refus(400, `offre inconnue (${OFFRES_RECHARGE.join(', ')})`);
+  }
+  const offre = lu.success ? lu.data.offre : TRANCHE;
+  const quantite = libre?.success === true ? libre.data.euros / TRANCHE_EUROS : undefined;
   // Avant Stripe : une Entreprise n'a rien à acheter, aucune session ne s'ouvre pour elle.
   if (await deps.creditIllimite(tenantId)) return CREDIT_IA_ILLIMITE;
   const s = deps.stripe;
@@ -127,11 +146,13 @@ export async function ouvrirPaiement(
       offre,
       prix: s.prix[offre],
       customerId: client,
-      urlSucces: retour === 'claude' ? `${s.pageClaude}?produit=credit` : `${s.pageCredit}?paiement=recu`,
-      urlAbandon: retour === 'claude' ? `${s.pageClaude}?produit=credit&abonnement=abandon` : `${s.pageCredit}?paiement=abandon`,
+      urlSucces: retour === 'claude' ? `${s.pageClaude}?produit=credit` : `${agence ? s.pageAgence : s.pageCredit}?paiement=recu`,
+      urlAbandon: retour === 'claude' ? `${s.pageClaude}?produit=credit&abonnement=abandon` : `${agence ? s.pageAgence : s.pageCredit}?paiement=abandon`,
+      ...(quantite === undefined ? {} : { quantite }),
+      ...(agence ? { codesPromo: false, description: 'Crédit prépayé de votre agence : les formules de vos clients, vos options et l’IA.' } : {}),
       idempotence: `session-${tenantId}-${randomUUID()}`,
     });
-    return { ok: true, valeur: { url: session.url, htCentimes: attendu } };
+    return { ok: true, valeur: { url: session.url, htCentimes: attendu * (quantite ?? 1) } };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
     // 🔴 4xx et jamais 5xx : Cloudflare remplacerait le corps. Le message de Stripe (Stripe Tax pas activé, prix

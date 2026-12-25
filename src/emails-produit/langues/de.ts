@@ -188,14 +188,14 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Meine Karte aktualisieren',
     },
-    paiement_refuse_agence: {
-      sujet: 'Die Zahlung Ihrer Agentur-Rechnung ist fehlgeschlagen',
+    agence_credit_bientot: {
+      sujet: 'Laden Sie das Guthaben Ihrer Agentur vor dem {{date_echeance}} auf',
       corps: [
         'Guten Tag,',
-        'Die Zahlung der Monatsrechnung Ihrer Agentur (Arbeitsbereich {{espace}}) ist fehlgeschlagen. Unser Zahlungsdienstleister versucht es in den nächsten Tagen erneut.',
-        'Ohne Zahlung wechseln die Arbeitsbereiche Ihrer Kunden am {{date_coupure}} in den Free-Tarif. Es wird nichts gelöscht. Aktualisieren Sie Ihre Karte im Tab „Abrechnung“.',
+        'Das Guthaben Ihrer Agentur (Arbeitsbereich {{espace}}) deckt nicht, was sich ab dem {{date_echeance}} verlängert: Für den kommenden Monat fehlen {{manque}} zzgl. MwSt.',
+        'Ohne Aufladung wechseln die nicht mehr gedeckten Kunden an ihrem Verlängerungstag in den Free-Tarif, und Ihre Optionen enden. Es wird nichts gelöscht. Laden Sie im Tab „Abrechnung“ auf.',
       ].join('\n\n'),
-      bouton: 'Meine Karte aktualisieren',
+      bouton: 'Mein Guthaben aufladen',
     },
     credit_whatsapp_bas_client: {
       sujet: '{{client}}: Kreditlinie fast aufgebraucht',
@@ -216,14 +216,14 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Für diesen Kunden aufladen',
     },
-    agence_suspendue: {
-      sujet: 'Ihr Agenturkonto ist gesperrt',
+    agence_credit_insuffisant: {
+      sujet: 'Guthaben zu niedrig: Kunden Ihrer Agentur sind im Free-Tarif',
       corps: [
         'Guten Tag,',
-        'Ihre Agentur (Arbeitsbereich {{espace}}) hat keine aktive Zahlung mehr: Die Arbeitsbereiche Ihrer Kunden sind im Free-Tarif, mit dessen Limits.',
-        'Es wird nichts gelöscht. Sobald Sie wieder bezahlen, erhält jeder Kunde seinen Tarif zurück, ohne dass Sie etwas tun müssen.',
+        'Das Guthaben Ihrer Agentur (Arbeitsbereich {{espace}}) reicht nicht mehr für alle Ihre Kunden. In den Free-Tarif mit dessen Limits gewechselt: {{clients}}.',
+        'Es wird nichts gelöscht. Sobald Sie aufladen, erhält jeder seinen Tarif zurück, ohne dass Sie etwas tun müssen.',
       ].join('\n\n'),
-      bouton: 'Karte neu hinterlegen',
+      bouton: 'Mein Guthaben aufladen',
     },
     paiement_refuse_solo: {
       sujet: 'Die Zahlung für Ihren Solo-Tarif ist fehlgeschlagen',

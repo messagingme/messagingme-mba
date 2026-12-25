@@ -26,24 +26,24 @@ describe('ouvrirPaiement : ce qu’une réponse veut dire', () => {
 
   it('200 : l’adresse de la page de paiement, et le corps ne porte que l’offre', async () => {
     const appels = repondre(200, { url: 'https://checkout.stripe.com/c/pay/cs_1' });
-    expect(await ouvrirPaiement('t1', 'refill_50')).toEqual({ url: 'https://checkout.stripe.com/c/pay/cs_1' });
+    expect(await ouvrirPaiement('t1', { offre: 'refill_50' })).toEqual({ url: 'https://checkout.stripe.com/c/pay/cs_1' });
     expect(appels[0]!.url).toContain('/tenants/t1/credit/paiement');
     expect(appels[0]!.corps).toEqual({ offre: 'refill_50' });
   });
 
   it('🔴 404 (route pas encore déployée) : pas encore disponible', async () => {
     repondre(404, { message: 'Route not found' });
-    expect(await ouvrirPaiement('t1', 'refill_50')).toEqual({ indisponible: true });
+    expect(await ouvrirPaiement('t1', { offre: 'refill_50' })).toEqual({ indisponible: true });
   });
 
   it('🔴 503 (Stripe pas configuré) : pas encore disponible', async () => {
     repondre(503, { error: 'recharge pas encore disponible', code: 'recharge_indisponible' });
-    expect(await ouvrirPaiement('t1', 'refill_100')).toEqual({ indisponible: true });
+    expect(await ouvrirPaiement('t1', { offre: 'refill_100' })).toEqual({ indisponible: true });
   });
 
   it('422 : l’erreur remonte, avec le message du serveur', async () => {
     repondre(422, { error: 'Le paiement n’a pas pu être préparé.' });
-    const err = await ouvrirPaiement('t1', 'refill_50').catch((e: unknown) => e);
+    const err = await ouvrirPaiement('t1', { offre: 'refill_50' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).message).toContain('pas pu être préparé');
   });

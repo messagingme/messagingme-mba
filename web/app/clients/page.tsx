@@ -9,11 +9,12 @@ import { DemarrageAgence } from '@/components/DemarrageAgence';
 import { LigneDuClient } from '@/components/LigneDuClient';
 import { MbaNotice } from '@/components/MbaNotice';
 import { Modale } from '@/components/Modale';
+import { RefusAgence } from '@/components/RefusAgence';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
 import { getCreditIa, type CreditIaConsole } from '@/lib/api-agent';
-import { lireAgence, type PrixAgence, type VueAgence } from '@/lib/api/agence';
+import { lireAgence, type VueAgence } from '@/lib/api/agence';
 import {
   BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, estPayant, inviterChezClient, lireClients, lireMarque,
   offreDeLaFormule, reglerIaClient, type ClientAgence, type ClientsAgence, type FormuleAgence, type LigneAVendre, type MarqueAgence, type ModeIa, type ReglageIa,
@@ -60,13 +61,19 @@ function detailFormule(f: FormuleAgence, vue: VueOffre | null | undefined, t: Tr
 }
 
 /**
- * Ce que coûte ce client à l'agence : le prix normal s'il est son seul client payant, le tarif agence sinon (un client ajouté, ou
- * qui change de formule, passe après les autres : `vendusVoulus`, `src/agences/prix.ts`). Vide en Free, ou sans les prix.
+ * Ce que coûte ce client à l'agence, et quand : le prix normal tant qu'aucun autre client payé ne le porte, le tarif agence sinon
+ * (`coutDuChoix`, `src/agences/prix.ts`, qui le débite). Vide en Free, ou sans les prix. `c` nul : un client à créer.
  */
-function prixDuClient(f: FormuleAgence, autres: readonly ClientAgence[], prix: PrixAgence | undefined, euros: (n: number) => string, t: Traduire): string {
-  if (f === 'base' || prix?.premier === undefined) return '';
-  const montant = euros((autres.some(estPayant) ? prix[f] : prix.premier[f]) / 100);
-  return t(`${montant} HT par mois, à partir du jour où son numéro est connecté.`, `${montant} per month, excl. VAT, from the day their number is connected.`);
+function prixDuClient(f: FormuleAgence, c: ClientAgence | null, facture: VueAgence | null | undefined, euros: (n: number) => string, t: Traduire): string {
+  if (f === 'base' || !facture?.prix?.premier) return '';
+  const autrePremier = facture.compte?.lignes.some((l) => l.objet === 'client' && l.premier && l.payeJusquAu !== null && l.clientId !== c?.id) === true;
+  const montant = euros((autrePremier ? facture.prix[f] : facture.prix.premier[f]) / 100);
+  if (c !== null && estPayant(c)) {
+    return t(`${montant} HT par mois. La différence pour les jours qui restent se débite tout de suite de votre crédit.`, `${montant} per month, excl. VAT. The difference for the days left is taken from your credit right away.`);
+  }
+  return c !== null && c.numero !== null && c.numero.etat !== 'delie'
+    ? t(`${montant} HT débités de votre crédit dès maintenant pour un mois, puis à la même date chaque mois.`, `${montant} excl. VAT taken from your credit right now for one month, then on the same date every month.`)
+    : t(`${montant} HT par mois, débités de votre crédit à partir du jour où son numéro est connecté.`, `${montant} per month, excl. VAT, taken from your credit from the day their number is connected.`);
 }
 
 /** Un client payant qui passe à une formule moins chère : il finit le mois payé. */
@@ -124,7 +131,8 @@ function Clients({ session }: { session: Session }) {
       setReservee(true);
     }
   }, [tenantId]);
-  const { chargement, erreur, setErreur, recharger } = useChargement(charger);
+  const { chargement, erreur, recharger } = useChargement(charger);
+  const [refuse, setRefuse] = useState<unknown>(null);
 
   // Une recharge payée : le webhook de Stripe crédite en quelques secondes, la fiche ouverte se relit le temps qu'il passe.
   useEffect(() => {
@@ -146,17 +154,18 @@ function Clients({ session }: { session: Session }) {
       titre: t(`Passer ${c.nom} en ${nom}`, `Move ${c.nom} to ${nom}`),
       message: [detailFormule(formule, vue, t), descend(c, formule) ? t('Le mois déjà payé n’est pas remboursé : il garde sa formule actuelle jusqu’à la fin de ce mois.',
         'The month already paid is not refunded: they keep their current plan until the end of that month.')
-        : prixDuClient(formule, clients.filter((x) => x.id !== c.id), donnees?.facture?.prix, euros, t)].filter(Boolean).join(' '),
+        : prixDuClient(formule, c, donnees?.facture, euros, t)].filter(Boolean).join(' '),
       confirmer: t('Changer la formule', 'Change the plan'),
     }))) return;
     setEnCours(c.id);
     setFait(null);
+    setRefuse(null);
     try {
       await changerFormuleClient(tenantId, c.id, formule);
       await recharger();
       setFait(t(`${c.nom} est maintenant en ${nom}.`, `${c.nom} is now on ${nom}.`));
     } catch (err) {
-      setErreur(messageDe(err, t));
+      setRefuse(err);
     } finally {
       setFiche(null);
       setEnCours(null);
@@ -165,12 +174,12 @@ function Clients({ session }: { session: Session }) {
 
   async function entrer(c: ClientAgence): Promise<void> {
     setEnCours(c.id);
-    setErreur(null);
+    setRefuse(null);
     try {
       noterClientOuvert({ agence: tenantId, client: c.id, nom: c.nom });
       await basculerVers(tenantId, c.id);
     } catch (err) {
-      setErreur(messageDe(err, t));
+      setRefuse(err);
       setFiche(null);
       setEnCours(null);
     }
@@ -203,7 +212,6 @@ function Clients({ session }: { session: Session }) {
   }
 
   const suspendue = donnees?.agence.suspendue === true;
-  const carteRequise = donnees?.agence.carteRequise === true;
   const solde = donnees?.credit?.soldeMicroEur ?? null;
   const creditVide = donnees?.credit?.illimite !== true && solde !== null && solde <= 0;
   const ouvert = clients.find((c) => c.id === fiche) ?? null;
@@ -227,21 +235,23 @@ function Clients({ session }: { session: Session }) {
         <MbaNotice kind="warning" testid="clients-suspendue">
           {t('Votre compte agence est suspendu : les espaces de vos clients sont en Free, et rien ne se modifie ici.',
             'Your agency account is suspended: your clients’ workspaces are on Free, and nothing can be changed here.')}
-          <Link href="/agence" className="ml-1 font-medium underline">{t('Voir mon abonnement', 'See my subscription')}</Link>
+          <Link href="/agence" className="ml-1 font-medium underline">{t('Voir ma facturation', 'See my billing')}</Link>
         </MbaNotice>
       )}
       {erreur && <MbaNotice kind="error" testid="clients-erreur">{erreur}</MbaNotice>}
+      <RefusAgence erreur={refuse} testid="clients-refus" />
       {fait && <MbaNotice kind="success" testid="clients-fait">{fait}</MbaNotice>}
 
       {chargement && donnees === null && <Squelette forme="carte" />}
       {donnees && !suspendue && donnees.marque && donnees.credit && (
-        <DemarrageAgence clients={clients} carte={!carteRequise} marque={donnees.marque.validee !== null} credit={!creditVide && (solde !== null || donnees.credit.illimite)}
+        <DemarrageAgence clients={clients} marque={donnees.marque.validee !== null} credit={!creditVide && (solde !== null || donnees.credit.illimite)}
+          prixPremier={donnees.facture?.prix?.premier ? euros(donnees.facture.prix.premier.solo / 100) : ''}
           onCreer={ouvrirCreation} onEntrer={(c) => { void entrer(c); }} />
       )}
       {donnees && clients.length > 0 && (
         <>
           <Chiffres clients={clients} donnees={donnees} euros={euros} eurosMicro={eurosMicro} />
-          {!suspendue && <ARegler clients={clients} creditVide={creditVide} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} onGerer={(c) => { setFait(null); setFiche(c.id); }} bloque={bloque} />}
+          {!suspendue && <ARegler clients={clients} creditVide={creditVide} manque={donnees.facture?.compte?.manque ?? null} euros={euros} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} onGerer={(c) => { setFait(null); setFiche(c.id); }} bloque={bloque} />}
         </>
       )}
 
@@ -270,7 +280,7 @@ function Clients({ session }: { session: Session }) {
 
       {ouvert && (
         <FicheClient
-          tenantId={tenantId} client={ouvert} ligne={donnees?.ligne} retour={recharge?.client === ouvert.id ? recharge.issue : null} relire={recharger} euros={eurosMicro} carteRequise={carteRequise} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
+          tenantId={tenantId} client={ouvert} ligne={donnees?.ligne} retour={recharge?.client === ouvert.id ? recharge.issue : null} relire={recharger} euros={eurosMicro} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
           onFormule={(f) => { void changerFormule(ouvert, f); }} onEntrer={() => { void entrer(ouvert); }}
           onIa={() => { setFiche(null); setRegleIa(ouvert); }} onInviter={() => { setFiche(null); setInvite(ouvert); }}
         />
@@ -279,8 +289,8 @@ function Clients({ session }: { session: Session }) {
         <CreerClient
           tenantId={tenantId}
           vue={vue}
-          carteRequise={carteRequise}
-          prix={(f) => prixDuClient(f, clients, donnees?.facture?.prix, euros, t)}
+         
+          prix={(f) => prixDuClient(f, null, donnees?.facture, euros, t)}
           onClose={() => setCreer(false)}
           onCree={async (nom) => {
             setCreer(false);
@@ -307,7 +317,7 @@ function Clients({ session }: { session: Session }) {
           tenantId={tenantId}
           client={invite}
           ligneAPrendre={donnees?.ligne?.enVente === true}
-          carteRequise={carteRequise}
+         
           onClose={() => setInvite(null)}
           onInvite={async (email, envoye) => {
             setInvite(null);
@@ -324,7 +334,7 @@ function Clients({ session }: { session: Session }) {
 }
 
 const COULEUR_ETAT: Record<EtatClient, string> = {
-  coupe: 'bg-danger-50 text-danger-700', messages: 'bg-danger-50 text-danger-700', delie: 'bg-alerte-50 text-alerte-700', ia: 'bg-alerte-50 text-alerte-700',
+  coupe: 'bg-danger-50 text-danger-700', messages: 'bg-danger-50 text-danger-700', credit: 'bg-danger-50 text-danger-700', delie: 'bg-alerte-50 text-alerte-700', ia: 'bg-alerte-50 text-alerte-700',
   a_connecter: 'bg-ink-100 text-ink-700', en_service: 'bg-succes-50 text-succes-800',
 };
 
@@ -335,6 +345,7 @@ function Etat({ etat }: { etat: EtatClient }) {
     coupe: t('Numéro coupé', 'Number cut'),
     delie: t('Numéro délié', 'Number unlinked'),
     messages: t('Messages à l’arrêt', 'Messages stopped'),
+    credit: t('Crédit insuffisant', 'Credit too low'),
     ia: t('IA à l’arrêt', 'AI stopped'),
     a_connecter: t('À mettre en service', 'To set up'),
     en_service: t('En service', 'Live'),
@@ -342,22 +353,22 @@ function Etat({ etat }: { etat: EtatClient }) {
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ${COULEUR_ETAT[etat]}`} data-etat={etat}>{texte[etat]}</span>;
 }
 
-/** Les trois chiffres d'une agence. L'abonnement et le crédit mènent à la facturation ; illisibles, ils ne s'affichent pas. */
+/** Les trois chiffres d'une agence. Ce qu'elle paie et son crédit mènent à la facturation ; illisibles, ils ne s'affichent pas. */
 function Chiffres({ clients, donnees, euros, eurosMicro }: {
   clients: ClientAgence[]; donnees: Donnees; euros: (n: number) => string; eurosMicro: (micro: number) => string;
 }) {
   const t = useT();
   const relies = clients.filter((c) => c.numero?.etat === 'relie').length;
-  const abonnement = donnees.facture?.abonnement;
+  const compte = donnees.facture?.compte;
   const credit = donnees.credit;
   const cases: Array<{ cle: string; nom: string; valeur: string; suite: ReactNode }> = [
     { cle: 'clients', nom: t('Clients', 'Clients'), valeur: String(clients.length), suite: t(`${relies} avec un numéro en service`, `${relies} with a live number`) },
-    ...(abonnement && abonnement.statut !== 'resilie' ? [{
-      cle: 'mois', nom: t('Par mois, HT', 'Per month, excl. VAT'), valeur: euros(abonnement.totalCentimes / 100),
+    ...(compte && compte.lignes.length > 0 ? [{
+      cle: 'mois', nom: t('Par mois, HT', 'Per month, excl. VAT'), valeur: euros(compte.totalCentimes / 100),
       suite: <Link href="/agence" className="font-medium text-brand-600 hover:underline">{t('Voir le détail', 'See details')}</Link>,
     }] : []),
     ...(credit && (credit.illimite || credit.soldeMicroEur !== null) ? [{
-      cle: 'credit', nom: t('Crédit IA restant', 'AI credit left'), valeur: credit.illimite ? t('Illimité', 'Unlimited') : eurosMicro(Math.max(0, credit.soldeMicroEur ?? 0)),
+      cle: 'credit', nom: t('Crédit restant', 'Credit left'), valeur: credit.illimite ? t('Illimité', 'Unlimited') : eurosMicro(Math.max(0, credit.soldeMicroEur ?? 0)),
       suite: credit.illimite ? null : <Link href="/agence#credit" className="font-medium text-brand-600 hover:underline">{t('Recharger', 'Top up')}</Link>,
     }] : []),
   ];
@@ -375,16 +386,26 @@ function Chiffres({ clients, donnees, euros, eurosMicro }: {
 }
 
 /** Ce qui attend l'agence, et le geste qui le règle. Rien à régler : rien à l'écran. */
-function ARegler({ clients, creditVide, onEntrer, onIa, onGerer, bloque }: {
-  clients: ClientAgence[]; creditVide: boolean; onEntrer: (c: ClientAgence) => void; onIa: (c: ClientAgence) => void; onGerer: (c: ClientAgence) => void; bloque: boolean;
+function ARegler({ clients, creditVide, manque, euros, onEntrer, onIa, onGerer, bloque }: {
+  clients: ClientAgence[]; creditVide: boolean; manque: { le: string; centimes: number } | null; euros: (n: number) => string; onEntrer: (c: ClientAgence) => void; onIa: (c: ClientAgence) => void; onGerer: (c: ClientAgence) => void; bloque: boolean;
 }) {
   const t = useT();
+  const { locale } = useLocale();
   const lignes: Array<{ cle: string; texte: string; geste: ReactNode }> = [];
-  if (creditVide && clients.some((c) => c.ia.mode !== 'aucune')) {
+  const recharger = <Link href="/agence#credit" className={classesBouton('secondaire', 'petite')}>{t('Recharger', 'Top up')}</Link>;
+  const sansFormule = clients.filter((c) => c.sansCredit).map((c) => c.nom).join(', ');
+  if (sansFormule !== '') {
     lignes.push({
-      cle: 'credit', texte: t('Votre Crédit IA est vide : l’IA est arrêtée chez tous vos clients.', 'Your AI credit is empty: AI is stopped for all your clients.'),
-      geste: <Link href="/agence#credit" className={classesBouton('secondaire', 'petite')}>{t('Recharger', 'Top up')}</Link>,
+      cle: 'formules', geste: recharger,
+      texte: t(`Votre crédit ne paie plus la formule de : ${sansFormule}. Rechargez, elle revient dans la minute.`, `Your credit no longer pays the plan of: ${sansFormule}. Top up, it comes back within a minute.`),
     });
+  }
+  if (manque !== null) {
+    const [somme, le] = [euros(manque.centimes / 100), dayLabel(manque.le, locale)];
+    lignes.push({ cle: 'manque', geste: recharger, texte: t(`Il manque ${somme} de crédit pour le mois qui vient, à recharger avant le ${le}.`, `You are ${somme} short of credit for the coming month, to top up before ${le}.`) });
+  }
+  if (creditVide && clients.some((c) => c.ia.mode !== 'aucune')) {
+    lignes.push({ cle: 'credit', geste: recharger, texte: t('Votre crédit est vide : l’IA est arrêtée chez tous vos clients.', 'Your credit is empty: AI is stopped for all your clients.') });
   }
   for (const c of clients) {
     const etat = c.numero?.etat;
@@ -429,14 +450,14 @@ function ARegler({ clients, creditVide, onEntrer, onIa, onGerer, bloque }: {
 function FormulePayee({ client: c }: { client: ClientAgence }) {
   const t = useT();
   const { locale } = useLocale();
-  if (!c.formulePayee?.jusquAu) return null;
+  if (!c.formulePayee) return null;
   const [nom, le] = [nomDeLOffre(c.formulePayee.formule, t), dayLabel(c.formulePayee.jusquAu, locale)];
   return <span className="block text-xs text-ink-500" data-testid={`client-payee-${c.id}`}>{t(`${nom} jusqu’au ${le}`, `${nom} until ${le}`)}</span>;
 }
 
 /** Tout ce qu'une agence règle chez un client, au même endroit. `lecture` : agence suspendue, rien ne se modifie. */
-function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire, euros, carteRequise, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
-  tenantId: string; client: ClientAgence; ligne: LigneAVendre | undefined; retour: 'recu' | 'abandon' | null; relire: () => Promise<void>; euros: (micro: number) => string; carteRequise: boolean; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
+function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire, euros, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
+  tenantId: string; client: ClientAgence; ligne: LigneAVendre | undefined; retour: 'recu' | 'abandon' | null; relire: () => Promise<void>; euros: (micro: number) => string; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
   onFormule: (f: FormuleAgence) => void; onEntrer: () => void; onIa: () => void; onInviter: () => void;
 }) {
   const t = useT();
@@ -459,16 +480,15 @@ function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire,
               data-testid={`client-formule-${c.id}`}
               className="rounded-controle border border-ink-300 bg-white px-2 py-1 text-sm text-ink-900 disabled:bg-ink-50 disabled:text-ink-400"
             >
-              {FORMULES_AGENCE.map((f) => <option key={f} value={f} disabled={carteRequise && f !== 'base' && f !== c.formule}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
+              {FORMULES_AGENCE.map((f) => <option key={f} value={f}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
             </select>
             <FormulePayee client={c} />
           </dd>
-          {carteRequise && !lecture && <SansCarte />}
         </div>
         {ligneAVendre && <LigneDuClient tenantId={tenantId} client={c} ligne={ligneAVendre} retour={retour} lecture={lecture} bloque={bloque} euros={euros} relire={relire} />}
         <div className={ligne} data-testid={`client-ia-${c.id}`}>
           <div>
-            <dt className="text-xs text-ink-500">{t('IA, payée par votre Crédit IA', 'AI, paid from your AI credit')}</dt>
+            <dt className="text-xs text-ink-500">{t('IA, payée par votre crédit', 'AI, paid from your credit')}</dt>
             <dd className="text-ink-900">
               {c.ia.mode === 'aucune' ? t('Pas d’IA', 'No AI') : c.ia.mode === 'illimite' ? t('Illimitée', 'Unlimited') : c.ia.resteMicroEur > 0
                 ? t(`Reste ${euros(c.ia.resteMicroEur)} sur ${euros(c.ia.donneMicroEur)}`, `${euros(c.ia.resteMicroEur)} left of ${euros(c.ia.donneMicroEur)}`)
@@ -486,17 +506,6 @@ function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire,
       </dl>
       <div className="mt-4 flex justify-end"><Bouton enCours={bloque} disabled={bloque} onClick={onEntrer}>{t('Ouvrir son espace', 'Open their workspace')}</Bouton></div>
     </Modale>
-  );
-}
-
-/** Ni Solo, ni Pro, ni invitation avant la carte de l'agence (0384). */
-function SansCarte() {
-  const t = useT();
-  return (
-    <p className="w-full text-sm text-ink-500" data-testid="sans-carte">
-      {t('Pour donner Solo ou Pro et inviter un client, enregistrez d’abord votre carte. Rien n’est débité aujourd’hui.', 'To give Solo or Pro and invite a client, save your card first. Nothing is charged today.')}
-      <Link href="/agence" className="ml-1 font-medium text-brand-600 hover:underline">{t('Enregistrer ma carte', 'Save my card')}</Link>
-    </p>
   );
 }
 
@@ -520,11 +529,11 @@ function ChoixIa({ mode, setMode, montant, setMontant, ajout = null }: {
   const libelle: Record<ModeIa, [string, string]> = {
     aucune: [t('Pas d’IA', 'No AI'), t('Ses agents IA ne répondent pas, l’Inbox ne traduit pas.', 'Their AI agents do not answer, the Inbox does not translate.')],
     budget: [t('Un budget', 'A budget'), t('Donné une fois. Au bout, l’IA de ce client s’arrête jusqu’à ce que vous en rajoutiez.', 'Given once. When it runs out, this client’s AI stops until you add more.')],
-    illimite: [t('Illimitée', 'Unlimited'), t('Tant que votre Crédit IA n’est pas vide.', 'As long as your AI credit is not empty.')],
+    illimite: [t('Illimitée', 'Unlimited'), t('Tant que votre crédit n’est pas vide.', 'As long as your credit is not empty.')],
   };
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1 text-xs font-medium text-ink-500">{t('IA, décomptée de votre Crédit IA', 'AI, deducted from your AI credit')}</legend>
+      <legend className="mb-1 text-xs font-medium text-ink-500">{t('IA, décomptée de votre crédit', 'AI, deducted from your credit')}</legend>
       {MODES_IA.map((m) => (
         <div key={m} className={`rounded-carte border p-3 text-sm ${mode === m ? 'border-brand-500 bg-brand-50' : 'border-ink-200 bg-white'}`}>
           <label className="flex cursor-pointer gap-3">
@@ -604,8 +613,8 @@ function ReglerIaClient({ tenantId, client, euros, onClose, onRegle }: {
 }
 
 /** La fenêtre de création : le nom, la formule, puis l'IA. Rien n'y est pré-choisi. */
-function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
-  tenantId: string; vue: VueOffre | null | undefined; carteRequise: boolean; prix: (f: FormuleAgence) => string; onClose: () => void; onCree: (nom: string) => Promise<void>;
+function CreerClient({ tenantId, vue, prix, onClose, onCree }: {
+  tenantId: string; vue: VueOffre | null | undefined; prix: (f: FormuleAgence) => string; onClose: () => void; onCree: (nom: string) => Promise<void>;
 }) {
   const t = useT();
   const [nom, setNom] = useState('');
@@ -614,7 +623,7 @@ function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
   const [montant, setMontant] = useState('');
   const ia = reglageChoisi(mode, montant);
   const [busy, setBusy] = useState(false);
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<unknown>(null);
   const propre = nom.trim();
 
   async function valider(e: FormEvent): Promise<void> {
@@ -626,7 +635,7 @@ function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
       await creerClient(tenantId, propre, formule, ia);
       await onCree(propre);
     } catch (err) {
-      setErreur(messageDe(err, t));
+      setErreur(err);
       setBusy(false);
     }
   }
@@ -643,7 +652,7 @@ function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
           <legend className="mb-1 text-xs font-medium text-ink-500">{t('Formule', 'Plan type')}</legend>
           {FORMULES_AGENCE.map((f) => (
             <label key={f} className={`flex cursor-pointer gap-3 rounded-carte border p-3 text-sm ${formule === f ? 'border-brand-500 bg-brand-50' : 'border-ink-200 bg-white'}`}>
-              <input type="radio" name="formule" value={f} checked={formule === f} disabled={carteRequise && f !== 'base'} onChange={() => setFormule(f)} className="mt-1" data-testid={`client-choix-${f}`} />
+              <input type="radio" name="formule" value={f} checked={formule === f} onChange={() => setFormule(f)} className="mt-1" data-testid={`client-choix-${f}`} />
               <span>
                 <span className="block font-semibold text-ink-900">{nomDeLOffre(offreDeLaFormule(f), t)}</span>
                 <span className="block text-ink-500">{detailFormule(f, vue, t)}</span>
@@ -651,10 +660,9 @@ function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
               </span>
             </label>
           ))}
-          {carteRequise && <SansCarte />}
         </fieldset>
         <ChoixIa mode={mode} setMode={setMode} montant={montant} setMontant={setMontant} />
-        {erreur && <p className="text-sm text-danger" data-testid="client-creation-erreur">{erreur}</p>}
+        <RefusAgence erreur={erreur} testid="client-creation-erreur" />
         <div className="flex justify-end gap-2">
           <Bouton type="button" variante="secondaire" onClick={onClose} disabled={busy}>{t('Annuler', 'Cancel')}</Bouton>
           <Bouton type="submit" enCours={busy} disabled={busy || formule === null || ia === null || propre === ''} data-testid="client-creation-valider">{t('Créer', 'Create')}</Bouton>
@@ -664,8 +672,8 @@ function CreerClient({ tenantId, vue, carteRequise, prix, onClose, onCree }: {
   );
 }
 
-function InviterClient({ tenantId, client, ligneAPrendre, carteRequise, onClose, onInvite }: {
-  tenantId: string; client: ClientAgence; ligneAPrendre: boolean; carteRequise: boolean; onClose: () => void; onInvite: (email: string, envoye: boolean) => Promise<void>;
+function InviterClient({ tenantId, client, ligneAPrendre, onClose, onInvite }: {
+  tenantId: string; client: ClientAgence; ligneAPrendre: boolean; onClose: () => void; onInvite: (email: string, envoye: boolean) => Promise<void>;
 }) {
   const t = useT();
   const [email, setEmail] = useState('');
@@ -691,7 +699,6 @@ function InviterClient({ tenantId, client, ligneAPrendre, carteRequise, onClose,
   }
 
   const titre = t(`Inviter dans l’espace de ${client.nom}`, `Invite to the workspace of ${client.nom}`);
-  if (carteRequise) return <Modale titre={titre} taille="petite" onClose={onClose} testId="clients-invitation"><SansCarte /></Modale>;
   return (
     <Modale titre={titre} taille="petite" onClose={onClose} testId="clients-invitation">
       <form onSubmit={(e) => { void valider(e); }} className="space-y-4">

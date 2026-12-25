@@ -9,11 +9,13 @@ import { cardCls } from '@/lib/ui';
 const LIEN = 'text-sm font-medium text-brand-600 hover:underline';
 
 /**
- * LES CINQ ÉTAPES D'UNE AGENCE NEUVE (0380), sur la page « Clients » : sa marque, son premier client, sa carte, le numéro de ce
- * client, son Crédit IA. Chacune se coche d'après ce que la base dit, jamais d'après un clic ; tout coché, le bloc disparaît.
+ * LES QUATRE ÉTAPES D'UNE AGENCE NEUVE (0380), sur la page « Clients » : sa marque, son crédit, son premier client, le numéro de ce client.
+ * Chacune se coche d'après ce que la base dit, jamais d'après un clic ; tout coché, le bloc disparaît. Le crédit ne retient personne :
+ * un client en Free n'en demande pas, donc le créer se propose en même temps.
  */
-export function DemarrageAgence({ clients, marque, carte, credit, onCreer, onEntrer }: {
-  clients: ClientAgence[]; marque: boolean; carte: boolean; credit: boolean; onCreer: () => void; onEntrer: (c: ClientAgence) => void;
+export function DemarrageAgence({ clients, marque, credit, prixPremier, onCreer, onEntrer }: {
+  /** `prixPremier` : ce que coûte son premier client en Solo, écrit ; vide sans les prix. */
+  clients: ClientAgence[]; marque: boolean; credit: boolean; prixPremier: string; onCreer: () => void; onEntrer: (c: ClientAgence) => void;
 }) {
   const t = useT();
   const sansNumero = clients.find((c) => c.numero === null) ?? null;
@@ -24,28 +26,24 @@ export function DemarrageAgence({ clients, marque, carte, credit, onCreer, onEnt
       geste: <Link href="/clients/marque" className={LIEN} data-testid="demarrage-marque">{t('Régler ma marque', 'Set up my brand')}</Link>,
     },
     {
+      cle: 'credit', faite: credit || clients.some((c) => c.numero !== null), titre: t('Chargez votre crédit', 'Top up your credit'),
+      detail: [prixPremier !== '' && t(`Le montant que vous voulez : il faut ${prixPremier} pour démarrer votre premier client en Solo.`, `The amount you want: you need ${prixPremier} to start your first client on Solo.`),
+        t('Rien à charger si tous vos clients sont en Free.', 'Nothing to top up if all your clients are on Free.')].filter(Boolean).join(' '),
+      geste: <Link href="/agence#credit" className={LIEN} data-testid="demarrage-credit">{t('Charger mon crédit', 'Add credit')}</Link>,
+    },
+    {
       cle: 'client', faite: clients.length > 0, titre: t('Créez votre premier client', 'Create your first client'),
       detail: t('Son nom et sa formule : son espace est prêt tout de suite.', 'Their name and plan: their workspace is ready right away.'),
       geste: <Geste onClick={onCreer} testid="demarrage-client">{t('Créer un client', 'Create a client')}</Geste>,
-    },
-    {
-      cle: 'carte', faite: carte, titre: t('Enregistrez votre carte', 'Save your card'),
-      detail: t('Pour inviter votre client et lui donner Solo ou Pro. Rien n’est débité tant que son numéro n’est pas connecté.', 'To invite your client and give them Solo or Pro. Nothing is charged until their number is connected.'),
-      geste: <Link href="/agence" className={LIEN} data-testid="demarrage-carte">{t('Enregistrer ma carte', 'Save my card')}</Link>,
     },
     {
       cle: 'numero', faite: clients.some((c) => c.numero !== null), titre: t('Connectez son numéro WhatsApp', 'Connect their WhatsApp number'),
       detail: t('Entrez dans son espace et connectez le numéro avec lui, ou invitez-le à le faire.', 'Enter their workspace and connect the number with them, or invite them to do it.'),
       geste: sansNumero && <Geste onClick={() => onEntrer(sansNumero)} testid="demarrage-numero">{t(`Entrer chez ${sansNumero.nom}`, `Open ${sansNumero.nom}`)}</Geste>,
     },
-    {
-      cle: 'credit', faite: credit, titre: t('Ajoutez du Crédit IA', 'Add AI credit'),
-      detail: t('Pour les clients qui ont un agent IA. Sans IA, rien à faire.', 'For clients who have an AI agent. Without AI, nothing to do.'),
-      geste: <Link href="/agence#credit" className={LIEN} data-testid="demarrage-credit">{t('Ajouter du crédit', 'Add credit')}</Link>,
-    },
   ];
   if (etapes.every((e) => e.faite)) return null;
-  // Une seule étape à la fois montre son geste : la première qui reste.
+  // Une seule étape à la fois montre son geste : la première qui reste ; le crédit laisse voir la suivante.
   const suivante = etapes.find((e) => !e.faite)!.cle;
   return (
     <section className={cardCls} data-testid="demarrage-agence">
@@ -59,7 +57,7 @@ export function DemarrageAgence({ clients, marque, carte, credit, onCreer, onEnt
             <div>
               <p className={`text-sm font-medium ${e.faite ? 'text-ink-500' : 'text-ink-900'}`}>{e.titre}</p>
               {!e.faite && <p className="text-sm text-ink-500">{e.detail}</p>}
-              {e.cle === suivante && e.geste}
+              {(e.cle === suivante || (suivante === 'credit' && e.cle === 'client' && !e.faite)) && e.geste}
             </div>
           </li>
         ))}

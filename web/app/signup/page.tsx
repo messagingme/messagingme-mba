@@ -149,7 +149,7 @@ export default function SignupPage() {
   return (
     <>
     <CadreSansCompte titre={t('Créer votre espace', 'Create your workspace')} sousTitre={offre === 'agence'
-      ? t('D’abord votre espace d’agence. L’abonnement vient juste après.', 'Your agency workspace first. The subscription comes right after.')
+      ? t('Votre espace d’agence, gratuit. Vos clients viennent juste après.', 'Your agency workspace, free of charge. Your clients come right after.')
       : t('Votre espace WhatsApp Business en quelques secondes.', 'Your WhatsApp Business workspace in seconds.')}>
 
       {lienPour !== null ? (

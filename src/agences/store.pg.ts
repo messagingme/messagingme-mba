@@ -2,7 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import type { OptionAgence } from '../../web/lib/partage/options-agence';
 import type { ModeIaAgence } from '../agent/acces-credit';
 import { enTransaction } from '../db/transaction';
-import { LIGNE_PAYEE_SQL, LIGNE_SERVIE_SQL } from './ligne';
+import { LIGNE_PAYEE_SQL } from './ligne';
+import { lireComptes, manquePour, reglerLeCompte, verrouillerLeCredit } from './mois.pg';
+import { coutDuChoix, PRIX_AGENCE_HT_CENTIMES } from './prix';
 import { codeDEspace } from '../ids/code';
 import { OCCUPE_UNE_PLACE_SQL, roleAdminEffectifSql } from '../offres/membres';
 import { insererEspace } from '../user/store.pg';
@@ -13,9 +15,7 @@ export const FORMULES_AGENCE = ['base', 'solo', 'pro'] as const;
 export type FormuleAgence = (typeof FORMULES_AGENCE)[number];
 
 export interface Agence { id: string; tenantId: string; nom: string; plafondFree: number; suspendueLe: string | null;
-  /** Suspendue par son impayé (0380) : son paiement la rouvre. Sinon, c'est nous, dans `/ops`. */
-  suspendueParPaiement: boolean;
-  /** Celles qu'elle a prises (0385) ; une option arrêtée, encore payée, se lit sur son abonnement. */
+  /** Celles qu'elle a prises (0385) ; une option arrêtée, encore payée, se lit sur son mois. */
   options: OptionAgence[];
 }
 
@@ -34,13 +34,15 @@ export interface EspaceMarchand {
   nom: string;
   /** Celle que l'agence a choisie : agence suspendue, l'espace est en Free sans la perdre. */
   formule: FormuleAgence;
-  /** Une formule plus haute que l'agence a arrêtée : il la garde jusqu'à la fin du mois payé (`jusquAu`, `null` tant qu'il n'est pas facturé). */
-  formulePayee: { formule: 'solo' | 'pro'; jusquAu: string | null } | null;
+  /** Une formule plus haute que l'agence a arrêtée : il la garde jusqu'à la fin du mois payé. */
+  formulePayee: { formule: 'solo' | 'pro'; jusquAu: string } | null;
+  /** Le crédit de l'agence ne paie plus sa formule : il est en Free, et la retrouve à la recharge. */
+  sansCredit: boolean;
   numero: NumeroDuMarchand | null;
   ia: IaDuMarchand;
   creditMessagesMicroEur: number;
-  /** Sa ligne de crédit (0386) : prise, ou arrêtée et payée jusqu'à `jusquAu` ; `numeroDessus` : son numéro y est, ou s'y connecte. */
-  ligne: { etat: 'prise' | 'arretee' | null; jusquAu: string | null; numeroDessus: boolean };
+  /** Sa ligne de crédit (0386) : prise, ou arrêtée et payée jusqu'à `jusquAu` ; `numeroDessus` : son numéro y est, ou s'y connecte ; `sansCredit` : le crédit de l'agence ne la paie plus. */
+  ligne: { etat: 'prise' | 'arretee' | null; jusquAu: string | null; numeroDessus: boolean; sansCredit: boolean };
   /** Les utilisateurs du marchand, sans les gens de l'agence : ce que son offre compte. */
   utilisateurs: number;
 }
@@ -52,12 +54,13 @@ const ABONNEMENT_VIVANT_SQL = 'exists (select 1 from abonnements_offre a where a
 
 /** `ligne` : une ligne de crédit court encore, la formule ne descend pas sous Pro ; `pas_pro` : elle ne se prend qu'en Pro. */
 export type RefusAgence = 'suspendue' | 'plafond_free' | 'inconnu' | 'ligne' | 'pas_pro';
+/** Le crédit de l'agence ne suffit pas : ce qu'il manque, en centimes. Rien n'est écrit. */
+export interface ManqueCredit { manque: number }
 
-interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null; suspendue_par: 'ops' | 'paiement' | null; options: OptionAgence[] }
-const LIGNE = 'id, tenant_id, nom, plafond_free, suspendue_le, suspendue_par, options';
+interface LigneAgence { id: string; tenant_id: string; nom: string; plafond_free: number; suspendue_le: Date | null; options: OptionAgence[] }
+const LIGNE = 'id, tenant_id, nom, plafond_free, suspendue_le, options';
 const versAgence = (r: LigneAgence): Agence => ({
-  id: r.id, tenantId: r.tenant_id, nom: r.nom, plafondFree: r.plafond_free, suspendueLe: r.suspendue_le?.toISOString() ?? null,
-  suspendueParPaiement: r.suspendue_le !== null && r.suspendue_par === 'paiement', options: r.options,
+  id: r.id, tenantId: r.tenant_id, nom: r.nom, plafondFree: r.plafond_free, suspendueLe: r.suspendue_le?.toISOString() ?? null, options: r.options,
 });
 
 /**
@@ -68,19 +71,15 @@ const versAgence = (r: LigneAgence): Agence => ({
 export class PgAgencesStore {
   constructor(private readonly pool: Pool) {}
 
-  /**
-   * L'agence dont `tenantId` est l'espace (`null` : aucune), et si `clientId` est un de ses marchands. `carteRequise` (0384) :
-   * elle s'est ouverte seule et n'a pas encore posé sa carte ; une agence ouverte par nous n'en a pas besoin.
-   */
-  async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean; carteRequise: boolean } | null> {
-    const r = await this.pool.query<LigneAgence & { est_client: boolean; carte_requise: boolean }>(
-      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, g.options,
-              exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client,
-              g.libre_service and not exists (select 1 from abonnements_agence a where a.tenant_id = g.tenant_id and a.objet = 'agence' and a.fini_le is null) as carte_requise
+  /** L'agence dont `tenantId` est l'espace (`null` : aucune), et si `clientId` est un de ses marchands. */
+  async contexte(tenantId: string, clientId: string | null): Promise<{ agence: Agence; estClient: boolean } | null> {
+    const r = await this.pool.query<LigneAgence & { est_client: boolean }>(
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.options,
+              exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client
          from agences g where g.tenant_id = $1`,
       [tenantId, clientId],
     );
-    return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client, carteRequise: r.rows[0].carte_requise } : null;
+    return r.rows[0] ? { agence: versAgence(r.rows[0]), estClient: r.rows[0].est_client } : null;
   }
 
   /** L'agence de cet espace et son nom chez elle ; `null` : un client direct. */
@@ -136,7 +135,7 @@ export class PgAgencesStore {
       agence_id: string; id: string; name: string; public_code: string | null; formule_agence: FormuleAgence;
       ia_agence: ModeIaAgence | null; ia_donne: string; ia_reste: string; ia_mois: string; credit_messages: string; utilisateurs: number;
       a_un_numero: boolean; display_phone_number: string | null; status: string | null; delie: boolean; coupe: boolean;
-      ligne: 'prise' | 'arretee' | null; ligne_jusqu_au: Date | null; sur_la_ligne: boolean; formule_payee: 'solo' | 'pro' | null; payee_jusqu_au: Date | null;
+      ligne: 'prise' | 'arretee' | null; ligne_jusqu_au: Date | null; sur_la_ligne: boolean; formule_payee: 'solo' | 'pro' | null; payee_jusqu_au: Date | null; sans_credit: boolean; ligne_sans_credit: boolean;
     }>(
       `select t.agence_id, t.id, t.name, t.public_code, t.formule_agence,
               t.ia_agence, t.ia_agence_donne_micro_eur as ia_donne, t.ia_agence_reste_micro_eur as ia_reste,
@@ -151,9 +150,10 @@ export class PgAgencesStore {
               case when isfinite(t.agence_ligne_jusqu_au) and t.agence_ligne_jusqu_au > now() then t.agence_ligne_jusqu_au end as ligne_jusqu_au,
               coalesce(pn.par_la_ligne_le is not null, false) or exists (
                 select 1 from lignes_credit_whatsapp l where l.tenant_id = t.id and l.retiree_le is null) as sur_la_ligne,
-              paye.formule as formule_payee, paye.periode_fin as payee_jusqu_au
+              paye.formule as formule_payee, paye.paye_jusqu_au as payee_jusqu_au,
+              t.agence_sans_credit as sans_credit, t.agence_ligne_sans_credit as ligne_sans_credit
          from tenants t
-         left join lateral (select a.formule, a.periode_fin from abonnements_agence a
+         left join lateral (select a.formule, a.paye_jusqu_au from agences_mois a
                              where a.tenant_id = (select g.tenant_id from agences g where g.id = t.agence_id) and a.client_id = t.id and a.objet = 'client' and a.fini_le is null
                                and (t.formule_agence = 'base' or (t.formule_agence = 'solo' and a.formule = 'pro')) limit 1) paye on true
          left join credits_whatsapp wa on wa.tenant_id = t.id
@@ -167,11 +167,11 @@ export class PgAgencesStore {
     for (const r of rows) {
       parAgence.get(r.agence_id)!.push({
         id: r.id, code: codeDEspace(r.id, r.public_code), nom: r.name, formule: r.formule_agence,
-        formulePayee: r.formule_payee && { formule: r.formule_payee, jusquAu: r.payee_jusqu_au?.toISOString() ?? null },
+        formulePayee: r.formule_payee && { formule: r.formule_payee, jusquAu: r.payee_jusqu_au!.toISOString() }, sansCredit: r.sans_credit,
         numero: r.a_un_numero ? { numero: r.display_phone_number, etat: r.delie ? 'delie' : r.coupe ? 'coupe' : 'relie', statutMeta: r.status } : null,
         ia: { mode: r.ia_agence ?? 'aucune', donneMicroEur: Number(r.ia_donne), resteMicroEur: Number(r.ia_reste), coutDuMoisMicroEur: Number(r.ia_mois) },
         creditMessagesMicroEur: Number(r.credit_messages), utilisateurs: r.utilisateurs,
-        ligne: { etat: r.ligne, jusquAu: r.ligne_jusqu_au?.toISOString() ?? null, numeroDessus: r.sur_la_ligne },
+        ligne: { etat: r.ligne, jusquAu: r.ligne_jusqu_au?.toISOString() ?? null, numeroDessus: r.sur_la_ligne, sansCredit: r.ligne_sans_credit },
       });
     }
     return parAgence;
@@ -180,7 +180,7 @@ export class PgAgencesStore {
   /** Toutes les agences, pour `/ops` : leur espace, et un abonnement payé encore vivant chez Stripe. */
   async toutes(): Promise<AgencePourOps[]> {
     const { rows } = await this.pool.query<LigneAgence & { espace: string; abonnement_vivant: boolean }>(
-      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, g.options, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
+      `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.options, t.name as espace, ${ABONNEMENT_VIVANT_SQL} as abonnement_vivant
          from agences g join tenants t on t.id = g.tenant_id order by lower(g.nom), g.id`,
     );
     return rows.map((r) => ({ ...versAgence(r), espace: r.espace, abonnementVivant: r.abonnement_vivant }));
@@ -203,12 +203,10 @@ export class PgAgencesStore {
         `select ${LIGNE} from agences where tenant_id = $1 for update`, [tenantId],
       )).rows[0];
       const apres = (await client.query<LigneAgence>(
-        // Une agence que le paiement a suspendue le reste à ce titre : la régler ici n'empêche pas son paiement de la rouvrir.
-        `insert into agences (tenant_id, nom, plafond_free, suspendue_le, suspendue_par)
-         values ($1, $2, $3, case when $4::boolean then now() end, case when $4::boolean then 'ops' end)
+        `insert into agences (tenant_id, nom, plafond_free, suspendue_le)
+         values ($1, $2, $3, case when $4::boolean then now() end)
          on conflict (tenant_id) do update set nom = excluded.nom, plafond_free = excluded.plafond_free,
-           suspendue_le = case when $4::boolean then coalesce(agences.suspendue_le, now()) end,
-           suspendue_par = case when $4::boolean then coalesce(agences.suspendue_par, 'ops') end
+           suspendue_le = case when $4::boolean then coalesce(agences.suspendue_le, now()) end
          returning ${LIGNE}`,
         [tenantId, r.nom, r.plafondFree, r.suspendue],
       )).rows[0]!;
@@ -233,12 +231,21 @@ export class PgAgencesStore {
     return n.rows[0]!.n >= g.plafond_free;
   }
 
-  /** Ouvre l'espace d'un marchand et y met les gens de l'agence, en une transaction. */
-  async creerMarchand(agenceId: string, nom: string, formule: FormuleAgence, ia: ReglageIa): Promise<{ id: string } | RefusAgence> {
+  /** Ce qu'il manque au crédit de l'agence pour donner cette formule à ce client, en centimes. Verrouille le crédit, avant tout client. */
+  private async manqueDuChoix(client: PoolClient, g: LigneAgence, clientId: string | null, formule: FormuleAgence): Promise<number> {
+    const solde = await verrouillerLeCredit(client, g.tenant_id);
+    if (formule === 'base') return 0;
+    return manquePour(coutDuChoix((await lireComptes(client, g.tenant_id))[0]!, clientId, formule, new Date()), solde);
+  }
+
+  /** Ouvre l'espace d'un marchand et y met les gens de l'agence, en une transaction. Sans numéro encore, rien ne se débite. */
+  async creerMarchand(agenceId: string, nom: string, formule: FormuleAgence, ia: ReglageIa): Promise<{ id: string } | RefusAgence | ManqueCredit> {
     return enTransaction(this.pool, async (client) => {
       const g = await this.verrouiller(client, agenceId);
       if (typeof g === 'string') return g;
       if (formule === 'base' && await this.freeAuPlafond(client, g)) return 'plafond_free';
+      const manque = await this.manqueDuChoix(client, g, null, formule);
+      if (manque > 0) return { manque };
       const { tenantId } = await insererEspace(client, nom, 'console', null);
       await client.query('update tenants set agence_id = $2, formule_agence = $3, formule_agence_le = now() where id = $1', [tenantId, g.id, formule]);
       await this.ecrireIa(client, g.id, tenantId, ia);
@@ -277,13 +284,15 @@ export class PgAgencesStore {
   }
 
   /**
-   * Change la formule d'un marchand et rend l'ancienne. 🔴 La même formule redemandée n'écrit rien : sa date fait courir la
-   * grâce de la conservation des messages, un second clic la repousserait.
+   * Change la formule d'un marchand et rend l'ancienne. Ce qu'elle coûte se débite dans la même transaction : son premier mois, ou la
+   * différence de Solo à Pro. Descendre ne rend rien : il garde le mois payé.
+   * 🔴 La même formule redemandée n'écrit rien : sa date fait courir la grâce de la conservation, un second clic la repousserait.
    */
-  async changerFormule(agenceId: string, clientId: string, formule: FormuleAgence): Promise<{ avant: FormuleAgence } | RefusAgence> {
+  async changerFormule(agenceId: string, clientId: string, formule: FormuleAgence): Promise<{ avant: FormuleAgence } | RefusAgence | ManqueCredit> {
     return enTransaction(this.pool, async (client) => {
       const g = await this.verrouiller(client, agenceId);
       if (typeof g === 'string') return g;
+      const manque = await this.manqueDuChoix(client, g, clientId, formule);
       const t = (await client.query<{ formule_agence: FormuleAgence; ligne: boolean }>(
         'select formule_agence, coalesce(agence_ligne_jusqu_au > now(), false) as ligne from tenants where id = $1 and agence_id = $2 for update', [clientId, g.id],
       )).rows[0];
@@ -292,37 +301,44 @@ export class PgAgencesStore {
       // 🔴 La ligne ne va qu'avec Pro : descendre couperait les envois d'un numéro que Meta ne facture plus par une carte.
       if (t.ligne && formule !== 'pro') return 'ligne';
       if (formule === 'base' && await this.freeAuPlafond(client, g)) return 'plafond_free';
-      await client.query('update tenants set formule_agence = $3, formule_agence_le = now() where id = $1 and agence_id = $2', [clientId, g.id, formule]);
+      if (manque > 0) return { manque };
+      await client.query(
+        'update tenants set formule_agence = $3, formule_agence_le = now(), agence_sans_credit = false where id = $1 and agence_id = $2', [clientId, g.id, formule],
+      );
+      await reglerLeCompte(client, g.tenant_id);
       return { avant: t.formule_agence };
     });
   }
 
   /**
-   * Prend ou arrête la ligne de crédit d'un client (0386). Arrêtée alors que son mois a commencé, elle court jusqu'à sa fin, qui est due
-   * (l'heure qui suit une fin de mois, la facture n'est pas encore payée : c'est le mois neuf qui court) ; pas encore facturée (son mois
-   * commence une heure après, `DEBUT_DU_MOIS_MS`), elle s'arrête tout de suite. Rend l'échéance (`null` : aucune, prise ou finie).
+   * Prend ou arrête la ligne de crédit d'un client (0386). Prise, son premier mois se débite dès que le numéro du client passe par elle.
+   * Arrêtée, elle court jusqu'à la fin du mois payé, tout de suite s'il n'y en a pas. Rend l'échéance (`null` : aucune, prise ou finie).
    */
-  async choisirLigne(agenceId: string, clientId: string, prise: boolean): Promise<{ change: boolean; jusquAu: Date | null } | RefusAgence> {
+  async choisirLigne(agenceId: string, clientId: string, prise: boolean): Promise<{ change: boolean; jusquAu: Date | null } | RefusAgence | ManqueCredit> {
     return enTransaction(this.pool, async (client) => {
       const g = await this.verrouiller(client, agenceId);
       if (typeof g === 'string') return g;
-      const t = (await client.query<{ formule_agence: FormuleAgence; prise: boolean; jusqu_au: Date | null; fin_du_mois: Date | null }>(
+      const solde = await verrouillerLeCredit(client, g.tenant_id);
+      const t = (await client.query<{ formule_agence: FormuleAgence; prise: boolean; jusqu_au: Date | null; payee: Date | null }>(
         `select t.formule_agence, coalesce(t.agence_ligne_jusqu_au = 'infinity', false) as prise,
                 case when isfinite(t.agence_ligne_jusqu_au) then t.agence_ligne_jusqu_au end as jusqu_au,
-                (select case when a.periode_fin > now() then a.periode_fin
-                             when a.periode_fin is not null or a.cree_le < now() - interval '45 minutes' then coalesce(a.periode_fin, a.cree_le) + interval '1 month' end
-                   from abonnements_agence a where a.tenant_id = $3 and a.objet = 'ligne' and a.client_id = t.id and a.fini_le is null) as fin_du_mois
+                (select m.paye_jusqu_au from agences_mois m
+                  where m.tenant_id = $3 and m.objet = 'ligne' and m.client_id = t.id and m.fini_le is null and m.paye_jusqu_au > now()) as payee
            from tenants t where t.id = $1 and t.agence_id = $2 for update of t`,
         [clientId, g.id, g.tenant_id],
       )).rows[0];
       if (!t) return 'inconnu';
       if (t.prise === prise) return { change: false, jusquAu: t.jusqu_au };
       if (prise && t.formule_agence !== 'pro') return 'pas_pro';
-      const jusquAu = prise ? null : t.fin_du_mois;
+      const manque = prise && t.payee === null ? manquePour(PRIX_AGENCE_HT_CENTIMES.ligne, solde) : 0;
+      if (manque > 0) return { manque };
+      const jusquAu = prise ? null : t.payee;
       await client.query(
-        `update tenants set agence_ligne_jusqu_au = case when $3::boolean then 'infinity'::timestamptz else $4::timestamptz end where id = $1 and agence_id = $2`,
+        `update tenants set agence_ligne_jusqu_au = case when $3::boolean then 'infinity'::timestamptz else $4::timestamptz end, agence_ligne_sans_credit = false
+          where id = $1 and agence_id = $2`,
         [clientId, g.id, prise, jusquAu],
       );
+      await reglerLeCompte(client, g.tenant_id);
       return { change: true, jusquAu };
     });
   }

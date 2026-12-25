@@ -18,7 +18,7 @@ import { cardCls, inputCls } from '@/lib/ui';
 const PAGES = 4;
 
 /**
- * L'HISTORIQUE DU COMPTE D'UNE AGENCE : clients ajoutés, formules, numéros, paiements, Crédit IA. Ce qui est à l'écran est ce qui
+ * L'HISTORIQUE DU COMPTE D'UNE AGENCE : clients ajoutés, formules, numéros, recharges, mois débités. Ce qui est à l'écran est ce qui
  * part en CSV et en PDF : la période et le client choisis, en entier.
  */
 export function HistoriqueAgence({ tenantId, euros }: { tenantId: string; euros: (centimes: number) => string }) {
@@ -65,7 +65,7 @@ export function HistoriqueAgence({ tenantId, euros }: { tenantId: string; euros:
   const choisi = clients.some(([id]) => id === client) ? client : '';
   const vues = (lignes ?? []).filter((l) => choisi === '' || l.client?.id === choisi);
   const phrase = (l: LigneHistoriqueAgence): string => phraseHistorique(l, { t, euros, jour: (iso) => dayLabel(iso, locale) });
-  const entetes = { quand: t('Date', 'Date'), quoi: t('Ce qui s’est passé', 'What happened'), client: t('Client', 'Client'), somme: t('Montant (factures TTC)', 'Amount (invoices incl. VAT)'), par: t('Par', 'By') };
+  const entetes = { quand: t('Date', 'Date'), quoi: t('Ce qui s’est passé', 'What happened'), client: t('Client', 'Client'), somme: t('Montant HT', 'Amount excl. VAT'), par: t('Par', 'By') };
 
   function exporter(): void {
     const corps = vues.map((l) => [l.at, phrase(l), nom(l.client), sommeHistorique(l)?.toFixed(2) ?? '', l.par ?? '']);
@@ -79,7 +79,7 @@ export function HistoriqueAgence({ tenantId, euros }: { tenantId: string; euros:
         <div>
           <h2 className="text-base font-semibold text-ink-900">{t('Historique du compte', 'Account history')}</h2>
           <p className="mt-1 text-sm text-ink-500">
-            {t('Clients ajoutés, formules, numéros, paiements, Crédit IA : tout ce qui s’est passé, gardé deux ans.', 'Clients added, plans, numbers, payments, AI credit: everything that happened, kept for two years.')}
+            {t('Clients ajoutés, formules, numéros, recharges, mois débités : tout ce qui s’est passé, gardé deux ans.', 'Clients added, plans, numbers, top-ups, months charged: everything that happened, kept for two years.')}
           </p>
         </div>
         <div className="sans-impression flex gap-2">

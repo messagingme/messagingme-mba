@@ -40,9 +40,11 @@ describe.skipIf(!url)('0373 : le Crédit IA d’une agence et de ses clients', (
     return { tenantId: e.tenantId, id: r.apres.id };
   }
   async function client(ia: ReglageIa, nom = 'Boutique'): Promise<string> {
-    const r = await agences.creerMarchand(agence.id, nom, 'pro', ia);
-    if (typeof r === 'string') throw new Error(r);
+    // En Pro sans passer par le crédit que cette formule demande : ces cas le mesurent au micro-euro.
+    const r = await agences.creerMarchand(agence.id, nom, 'base', ia);
+    if (typeof r === 'string' || 'manque' in r) throw new Error(JSON.stringify(r));
     espaces.push(r.id);
+    await pool.query(`update tenants set formule_agence = 'pro' where id = $1`, [r.id]);
     return r.id;
   }
   const iaDe = async (id: string) => (await agences.marchands([agence.id])).get(agence.id)!.find((c) => c.id === id)!.ia;

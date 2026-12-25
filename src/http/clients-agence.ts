@@ -4,7 +4,7 @@ import { meneA, saisieDomaine } from '../agences/domaine-propre';
 import { lireLogo, saisieMarque } from '../agences/marque';
 import type { PgMarquesStore } from '../agences/marque.pg';
 import {
-  CARTE_REQUISE, changerFormuleDuClient, choisirLigneDuClient, CLIENT_INCONNU, contexteDuGeste, creerClient, reglerIaDuClient,
+  changerFormuleDuClient, choisirLigneDuClient, CLIENT_INCONNU, contexteDuGeste, creerClient, reglerIaDuClient,
   type Contexte, type DepsGestesAgence,
 } from '../agences/gestes';
 import type { PgAgencesStore } from '../agences/store.pg';
@@ -74,8 +74,8 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     });
   };
 
-  poser('GET', '', async ({ agence, carteRequise }, _req, reply) => reply.code(200).send({
-    agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null, carteRequise },
+  poser('GET', '', async ({ agence }, _req, reply) => reply.code(200).send({
+    agence: { nom: agence.nom, plafondFree: agence.plafondFree, suspendue: agence.suspendueLe !== null },
     clients: (await deps.agences.marchands([agence.id])).get(agence.id) ?? [],
     ligne: {
       enVente: deps.ligne.enVente, prixCentimes: PRIX_AGENCE_HT_CENTIMES.ligne,
@@ -172,8 +172,6 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   poser('POST', '/:clientId/invitations', async (c, req, reply) => {
     const corps = corpsInvitation.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'email requis, nom facultatif' });
-    // Une invitation porte la marque de l'agence à quelqu'un : la carte dit au moins qui l'envoie.
-    if (c.carteRequise) return refuser(reply, CARTE_REQUISE);
     // Le marchand administre son espace. Une limite de sa formule lève, et la route la rend comme Compte & équipe.
     const lu = lireInvitation({ email: corps.data.email, role: 'admin', ...(corps.data.nom === undefined ? {} : { name: corps.data.nom }) });
     if (!lu.ok) return refuser(reply, lu);

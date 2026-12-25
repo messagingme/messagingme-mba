@@ -2,11 +2,12 @@ import { journaliser } from '../lib/journal';
 
 /**
  * LA LIGNE DE CRÉDIT QU'UNE AGENCE PAIE POUR UN CLIENT (0386) : une PLACE, celle du numéro de ce client `t`, tant que `g`, son agence,
- * n'est pas suspendue et qu'il est en Pro. Arrêtée, elle court jusqu'à la fin du mois payé. La fenêtre de connexion, la garde des
- * envois et la passe qui arrête ou relance la ligne lisent cette condition, et aucune autre.
+ * n'est pas suspendue, qu'il est en Pro et que le crédit de l'agence paie l'un et l'autre (0389). Arrêtée, elle court jusqu'à la fin du
+ * mois payé. La fenêtre de connexion, la garde des envois et la passe qui arrête ou relance la ligne lisent cette condition, et aucune autre.
  */
 export const LIGNE_PAYEE_SQL = (t: string, g: string): string =>
-  `(${g}.suspendue_le is null and ${t}.formule_agence = 'pro' and coalesce(${t}.agence_ligne_jusqu_au > now(), false))`;
+  `(${g}.suspendue_le is null and ${t}.formule_agence = 'pro' and not ${t}.agence_sans_credit and not ${t}.agence_ligne_sans_credit
+    and coalesce(${t}.agence_ligne_jusqu_au > now(), false))`;
 
 /**
  * Le numéro du client `t` passe-t-il PAR sa ligne ? C'est ce qui la rend due : prise sans numéro, ou à côté d'un numéro connecté avec la

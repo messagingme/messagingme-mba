@@ -110,7 +110,7 @@ export function pageDArrivee(role: string): '/accueil' | '/inbox' {
  * vitrine, Julien le 2026-10-27), la souscription du Pro : la page de l'offre, son bandeau « la console fait partie du
  * Pro », le mensuel ou l'annuel et l'essai de 14 jours ; `suite=demarrer` (lot 3b) l'inscrit dans le tunnel, pour que le
  * retour de Stripe ramène à la connexion du numéro (`suiteApresPro`). Une destination fixe : l'adresse ne fait voyager
- * qu'un drapeau, jamais une page. Venu de la page des agences (`?offre=agence`, 0380), son abonnement : `/agence`.
+ * qu'un drapeau, jamais une page. Venu de la page des agences (`?offre=agence`, 0380), l'ouverture de son agence : `/agence`.
  */
 export function arriveeDUnNouvelEspace(offre: OffreVoulue | null): '/agence' | '/offre?fonction=console&suite=demarrer' | '/connecter-whatsapp?suite=demarrer' {
   if (offre === 'agence') return '/agence';

@@ -163,7 +163,6 @@ describe.skipIf(!url)('la purge d’un espace supprimé (RC8)', () => {
   });
 
   it('le bilan lit ce que la cascade emportera : Stripe et ses liens, les adresses effacées et gardées, le numéro fourni', async () => {
-    await pool.query('insert into abonnements_agence (stripe_subscription_id, tenant_id, livemode) values ($1, $2, true)', [`sub_ag${s}`, A.id]);
     const b = await magasin.bilan(A.id);
     expect(b).not.toBeNull();
     expect(b!.comptes).toEqual({ utilisateurs: 3, contacts: 1, conversations: 1, scenarios: 1 });
@@ -171,9 +170,6 @@ describe.skipIf(!url)('la purge d’un espace supprimé (RC8)', () => {
     expect(b!.stripe.clients).toEqual([{ customerId: `cus_itest${s}`, livemode: false, lien: `https://dashboard.stripe.com/test/customers/cus_itest${s}` }]);
     expect(b!.stripe.abonnements).toEqual([{
       id: `sub_itest${s}`, produit: 'numero', statut: 'actif', livemode: true, vivant: true, lien: `https://dashboard.stripe.com/subscriptions/sub_itest${s}`,
-    }, {
-      // Oubliée ici, une agence supprimée continuerait d'être débitée sans que l'écran le dise.
-      id: `sub_ag${s}`, produit: 'agence', statut: 'actif', livemode: true, vivant: true, lien: `https://dashboard.stripe.com/subscriptions/sub_ag${s}`,
     }]);
     // L'orpheline sera effacée ; la partagée (un compte dans B) et l'exploitant (sa casse ignorée) gardés.
     expect(b!.adresses.effacees).toEqual([`orpheline-${s}@exemple.test`]);

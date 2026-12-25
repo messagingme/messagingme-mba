@@ -188,14 +188,14 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Kartımı güncelle',
     },
-    paiement_refuse_agence: {
-      sujet: 'Ajans faturanızın ödemesi başarısız oldu',
+    agence_credit_bientot: {
+      sujet: 'Ajansınızın kredisini {{date_echeance}} tarihinden önce yükleyin',
       corps: [
         'Merhaba,',
-        'Ajansınızın ({{espace}} çalışma alanı) bu ayki faturasının ödemesi başarısız oldu. Ödeme sağlayıcımız önümüzdeki günlerde yeniden deneyecek.',
-        'Ödeme yapılmazsa müşterilerinizin çalışma alanları {{date_coupure}} tarihinde Free planına geçer. Hiçbir şey silinmez. Kartınızı “Faturalandırma” sekmesinden güncelleyin.',
+        'Ajansınızın ({{espace}} çalışma alanı) kredisi {{date_echeance}} tarihinden itibaren yenilenecekleri karşılamıyor: önümüzdeki ay için KDV hariç {{manque}} eksik.',
+        'Yükleme yapılmazsa artık karşılanmayan müşteriler yenileme tarihlerinde Free planına geçer ve seçenekleriniz durur. Hiçbir şey silinmez. “Faturalandırma” sekmesinden yükleyin.',
       ].join('\n\n'),
-      bouton: 'Kartımı güncelle',
+      bouton: 'Kredimi yükle',
     },
     credit_whatsapp_bas_client: {
       sujet: '{{client}}: kredi hattı bitmek üzere',
@@ -216,14 +216,14 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Bu müşteri için yükleme yap',
     },
-    agence_suspendue: {
-      sujet: 'Ajans hesabınız askıya alındı',
+    agence_credit_insuffisant: {
+      sujet: 'Kredi yetersiz: ajansınızın bazı müşterileri Free planında',
       corps: [
         'Merhaba,',
-        'Ajansınızın ({{espace}} çalışma alanı) artık etkin bir ödemesi yok: müşterilerinizin çalışma alanları, sınırlarıyla birlikte Free planında.',
-        'Hiçbir şey silinmez. Yeniden ödeme yaptığınız anda her müşteri, hiçbir şeyi yeniden yapmadan planına kavuşur.',
+        'Ajansınızın ({{espace}} çalışma alanı) kredisi artık tüm müşterilerinizi ödemeye yetmiyor. Sınırlarıyla birlikte Free planına geçenler: {{clients}}.',
+        'Hiçbir şey silinmez. Yükleme yaptığınız anda her biri, hiçbir şeyi yeniden yapmadan planına kavuşur.',
       ].join('\n\n'),
-      bouton: 'Kartımı yeniden ekle',
+      bouton: 'Kredimi yükle',
     },
     paiement_refuse_solo: {
       sujet: 'Solo planınızın ödemesi başarısız oldu',

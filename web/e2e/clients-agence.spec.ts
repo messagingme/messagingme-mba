@@ -33,7 +33,7 @@ const boulangerie = {
 };
 
 type Ecriture = { methode: string; chemin: string; corps: unknown };
-async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; ligneEnVente?: boolean; etatLigne?: unknown; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
+async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; manque?: { le: string; centimes: number }; ligneEnVente?: boolean; etatLigne?: unknown; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
   const ecritures: Ecriture[] = [];
   let clients = o.clients ?? [boulangerie];
   await page.addInitScript((s) => {
@@ -57,8 +57,11 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
       return json({ id: 't-neuf', nom, formule }, 201);
     }
     if (chemin === '/tenants/t-agence/agence') {
-      return json({ enVente: true, prix: { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } }, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, refus: null,
-        abonnement: { statut: 'actif', totalCentimes: o.facture ?? 1_500, lignes: [], finPrevueLe: null, coupureLe: null } });
+      // Son premier client payé porte le prix normal (`compteDeLAgence`).
+      const lignes = (clients as Array<{ id: string; nom: string; formule: string; numero: unknown; sansCredit?: boolean }>).filter((c) => c.formule !== 'base' && c.numero !== null && !c.sansCredit)
+        .map((c, i) => ({ objet: 'client', clientId: c.id, nom: c.nom, formule: c.formule, premier: i === 0, centimes: 1_500, payeJusquAu: '2027-01-10T10:00:00.000Z', arretee: false, sansCredit: false }));
+      return json({ enVente: true, prix: { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } }, agence: { nom: 'Agence Paul', suspendue: false }, refus: null,
+        compte: { soldeCentimes: Math.floor((o.solde ?? 0) / 10_000), totalCentimes: o.facture ?? 1_500, lignes, manque: o.manque ?? null } });
     }
     if (chemin.endsWith('/invitations')) return json({ emailSent: true }, 201);
     if (chemin === '/tenants/t-agence/clients/t-marie/ia') {
@@ -137,7 +140,31 @@ test.describe('L’espace d’une agence', () => {
     await expect(page.getByTestId('client-ia-choix-budget')).toBeChecked();
   });
 
-  test('🔴 un Crédit IA vide arrête l’IA de tous : une ligne le dit, et mène à la recharge', async ({ page }) => {
+  test('🔴 un crédit qui ne suffit plus : le client en Free se voit, ce qu’il manque aussi, et chaque ligne mène à la recharge', async ({ page }) => {
+    await monter(page, { clients: [boulangerie, { ...boulangerie, id: 't-lea', nom: 'Léa Mode', sansCredit: true }], solde: 4_200_000, manque: { le: '2027-01-10T10:00:00.000Z', centimes: 1_080 } });
+    await page.goto('/clients');
+    await expect(page.getByTestId('client-t-lea').locator('[data-etat]')).toHaveText('Crédit insuffisant');
+    await expect(page.getByTestId('client-t-marie').locator('[data-etat]')).toHaveText('En service');
+    await expect(page.getByTestId('a-regler-formules')).toContainText('Léa Mode');
+    await expect(page.getByTestId('a-regler-manque')).toContainText(/10,80\s€.*10 janv/);
+    await page.getByTestId('a-regler-formules').getByRole('link').click();
+    await page.waitForURL('**/agence#credit');
+  });
+
+  test('🔴 un choix refusé faute de crédit dit combien il manque, et mène à la recharge', async ({ page }) => {
+    await monter(page, { clients: [], refus: { status: 409, corps: { error: 'Il manque 15 € de crédit pour ce choix.', code: 'credit_insuffisant', manque_centimes: 1_500 } } });
+    await page.goto('/clients');
+    await page.getByTestId('clients-creer').click();
+    await page.getByTestId('client-nom').fill('Boutique Léa');
+    await page.getByTestId('client-choix-solo').check();
+    await page.getByTestId('client-ia-choix-aucune').check();
+    await page.getByTestId('client-creation-valider').click();
+    await expect(page.getByTestId('client-creation-erreur')).toContainText(/Il manque 15\s€ de crédit/);
+    await page.getByTestId('client-creation-erreur').getByRole('link').click();
+    await page.waitForURL('**/agence#credit');
+  });
+
+  test('🔴 un crédit vide arrête l’IA de tous : une ligne le dit, et mène à la recharge', async ({ page }) => {
     await monter(page, { solde: 0 });
     await page.goto('/clients');
     await expect(page.getByTestId('client-t-marie').locator('[data-etat]')).toHaveText('IA à l’arrêt');
@@ -307,11 +334,12 @@ test.describe('L’espace d’une agence', () => {
     await expect(page.getByTestId('client-ligne-fin-t-marie')).toContainText('24 janv');
   });
 
-  test('🔴 la formule préparée par Claude s’ouvre avec son prix, et ne change qu’au clic', async ({ page }) => {
+  test('🔴 la formule préparée par Claude s’ouvre avec son prix et sa différence, et ne change qu’au clic', async ({ page }) => {
     const { ecritures } = await monter(page);
     await page.goto('/clients?client=t-marie&formule=pro');
     await expect(page.getByTestId('confirmation')).toContainText('Passer Boutique Marie en Pro');
-    await expect(page.getByTestId('confirmation-message')).toContainText('€');
+    // Son seul client payé garde le prix normal.
+    await expect(page.getByTestId('confirmation-message')).toContainText(/49\s€ HT par mois\. La différence.*tout de suite de votre crédit/);
     expect(ecritures).toEqual([]);
     // L'adresse a perdu la demande : recharger ne la repose pas.
     expect(new URL(page.url()).search).toBe('');

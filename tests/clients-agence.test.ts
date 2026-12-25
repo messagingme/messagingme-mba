@@ -18,9 +18,9 @@ const [AGENCE, AUTRE_AGENCE, MARCHAND, MARCHAND_DE_L_AUTRE, DIRECT, INVENTE] = [
 /** Qui appartient à qui : l'espace marchand et l'espace de son agence. */
 const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_AUTRE]: AUTRE_AGENCE };
 
-function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean; sansLigne?: boolean; avecCarte?: boolean; pro?: boolean } = {}) {
+function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean; sansLigne?: boolean; avecCarte?: boolean; pro?: boolean } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
-    id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, suspendueParPaiement: false, options: [],
+    id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, options: [],
   }]));
   const ecrits: string[] = [];
   const invites: Array<{ tenant: string; email: string; role: string }> = [];
@@ -38,20 +38,23 @@ function monter(o: { suspendue?: boolean; carteRequise?: boolean; plafondFree?: 
     agences: {
       contexte: async (t, client) => {
         const agence = agences.get(t);
-        return agence ? { agence, estClient: client !== null && RATTACHES[client] === t, carteRequise: o.carteRequise ?? false } : null;
+        return agence ? { agence, estClient: client !== null && RATTACHES[client] === t } : null;
       },
       marchands: async (ids) => new Map(ids.map((id) => [id, [{ id: MARCHAND, nom: 'Boutique', formule: 'solo' } as EspaceMarchand]])),
       creerMarchand: async (id, nom, formule, ia) => {
         if (formule === 'base' && (o.plafondFree ?? 20) === 0) return 'plafond_free';
+        if (o.manque && formule !== 'base') return { manque: o.manque };
         ecrits.push(`creer ${id} ${nom} ${formule} ${JSON.stringify(ia)}`);
         return { id: uuid(7) };
       },
       changerFormule: async (id, client, formule) => {
         const avant = formules.get(client)!;
+        if (o.manque && formule !== 'base') return { manque: o.manque };
         ecrits.push(`formule ${id} ${client} ${formule}`);
         return { avant };
       },
       choisirLigne: async (id, client, prise) => {
+        if (o.manque && prise) return { manque: o.manque };
         ecrits.push(`ligne ${id} ${client} ${prise}`);
         if (prise && formules.get(client) !== 'pro') return 'pas_pro';
         return { change: true, jusquAu: prise ? null : new Date('2027-01-31T12:00:00Z') };
@@ -201,21 +204,18 @@ describe('les clients d’une agence', () => {
     await a.f.close();
   });
 
-  it('🔴 sans sa carte, une agence règle sa marque et crée des clients en Free : ni Solo, ni Pro, ni invitation', async () => {
-    const m = monter({ carteRequise: true });
+  it('🔴 sans assez de crédit : ni Solo, ni Pro, ni ligne, et le refus dit combien il manque ; créer en Free et inviter ne demandent rien', async () => {
+    const m = monter({ manque: 1_500, pro: true });
     const a = await app(m.deps, AGENCE);
-    expect((await appeler(a, LISTE, AGENCE)).json()).toMatchObject({ agence: { carteRequise: true } });
     for (const [r, corps] of [
-      [CREER, { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } }], [CREER, { nom: 'Boutique', formule: 'pro', ia: { mode: 'aucune' } }],
-      [FORMULE, { formule: 'solo' }], [FORMULE, { formule: 'pro' }], [INVITER, { email: 'chef@exemple.test' }],
+      [CREER, { nom: 'Boutique', formule: 'solo', ia: { mode: 'aucune' } }], [FORMULE, { formule: 'pro' }], [LIGNE, { prise: true }],
     ] as const) {
       const res = await appeler(a, r, AGENCE, MARCHAND, corps);
-      expect([res.statusCode, res.json().code], `${r.methode} ${r.chemin} ${JSON.stringify(corps)}`).toEqual([409, 'carte_requise']);
+      expect([res.statusCode, res.json()], `${r.methode} ${r.chemin}`).toEqual([409, expect.objectContaining({ code: 'credit_insuffisant', manque_centimes: 1_500, error: expect.stringContaining('Il manque 15 € de crédit') })]);
     }
-    expect([m.ecrits, m.invites, m.audit]).toEqual([[], [], []]);
+    expect([m.ecrits, m.audit]).toEqual([[], []]);
     expect((await appeler(a, CREER, AGENCE, '', { nom: 'Boutique', formule: 'base', ia: { mode: 'aucune' } })).statusCode).toBe(201);
-    expect((await appeler(a, FORMULE, AGENCE, MARCHAND, { formule: 'base' })).statusCode).toBe(200);
-    expect((await appeler(a, PROPOSER, AGENCE)).statusCode).toBe(200);
+    expect((await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'chef@exemple.test' })).statusCode).toBe(201);
     await a.f.close();
   });
 
@@ -285,7 +285,7 @@ describe('les clients d’une agence', () => {
     await a.f.close();
   });
 
-  it('🔴 la ligne de crédit : en Pro, avec une carte, avant que le numéro soit connecté avec la sienne ; elle s’arrête toujours, et se trace des deux côtés', async () => {
+  it('🔴 la ligne de crédit : en Pro, avant que le numéro soit connecté avec la sienne ; elle s’arrête toujours, et se trace des deux côtés', async () => {
     const code = async (o: Parameters<typeof monter>[0], prise: boolean, pro = true) => {
       const m = monter({ ...o, pro });
       const a = await app(m.deps, AGENCE);
@@ -294,12 +294,11 @@ describe('les clients d’une agence', () => {
       return { statut: res.statusCode, corps: res.json(), ecrit: m.ecrits.some((e) => e.startsWith('ligne')), audit: m.audit.filter((e) => e.action.startsWith('agence.ligne')) };
     };
     expect(await code({ sansLigne: true }, true)).toMatchObject({ statut: 503, corps: { code: 'ligne_indisponible' }, ecrit: false });
-    expect(await code({ carteRequise: true }, true)).toMatchObject({ statut: 409, corps: { code: 'carte_requise' }, ecrit: false });
     expect(await code({ avecCarte: true }, true)).toMatchObject({ statut: 409, corps: { code: 'numero_avec_carte' }, ecrit: false });
     expect(await code({}, true, false)).toMatchObject({ statut: 409, corps: { code: 'ligne_hors_pro' }, audit: [] });
     expect(await code({}, true)).toMatchObject({ statut: 200, corps: { prise: true, jusquAu: null } });
-    // Arrêter ne dépend ni de la vente, ni de la carte, ni du numéro.
-    const arret = await code({ sansLigne: true, carteRequise: true, avecCarte: true }, false);
+    // Arrêter ne dépend ni de la vente, ni du crédit, ni du numéro.
+    const arret = await code({ sansLigne: true, manque: 2_000, avecCarte: true }, false);
     expect(arret).toMatchObject({ statut: 200, corps: { prise: false, jusquAu: '2027-01-31T12:00:00.000Z' } });
     expect(arret.audit).toEqual([AGENCE, MARCHAND].map((tenantId) => ({ tenantId, action: 'agence.ligne_arretee', detail: { jusquAu: '2027-01-31T12:00:00.000Z' } })));
   });

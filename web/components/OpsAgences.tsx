@@ -99,7 +99,7 @@ export function OpsAgences({ jeton, onPerdue }: { jeton: string; onPerdue: () =>
       <section className={cardCls} data-testid="ops-agences-ouvrir">
         <h2 className="text-sm font-semibold text-ink-900">{t('Ouvrir une agence', 'Open an agency')}</h2>
         <p className="mt-1 text-sm text-ink-500">
-          {t('L’espace choisi devient celui d’une agence. Il garde son offre, et n’a pas de carte à poser.', 'The chosen workspace becomes an agency’s. It keeps its plan, and has no card to save.')}
+          {t('L’espace choisi devient celui d’une agence. Il garde son offre.', 'The chosen workspace becomes an agency’s. It keeps its plan.')}
         </p>
         <label className="mt-3 block text-xs font-medium text-ink-500">
           {t('Espace de l’agence', 'Agency workspace')}

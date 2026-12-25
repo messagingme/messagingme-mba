@@ -26,8 +26,8 @@ export interface DepsAbonnement extends DepsPaiement {
  * D'où l'on vient, donc où Stripe renvoie : la page du lien de Claude Code, celle de la console, ou (lot 4, un
  * réabonnement demandé à Claude) une page publique qui dit « paiement reçu, retournez dans Claude ».
  */
-export type RetourAbonnement = 'brancher' | 'console' | 'claude' | 'offre' | 'agence';
-const PAGE: Readonly<Record<RetourAbonnement, string>> = { brancher: '/brancher', console: '/connecter-whatsapp', claude: '/paiement-recu', offre: '/offre', agence: '/agence' };
+export type RetourAbonnement = 'brancher' | 'console' | 'claude' | 'offre';
+const PAGE: Readonly<Record<RetourAbonnement, string>> = { brancher: '/brancher', console: '/connecter-whatsapp', claude: '/paiement-recu', offre: '/offre' };
 
 /** Ce que le portail et le client de l'espace lisent : le numéro (`DepsAbonnement`) et le Pro (`DepsPro`) le partagent. */
 export type DepsPortail = Pick<DepsAbonnement, 'stripe' | 'clients' | 'payeurAutorise' | 'urlConsole'>;
@@ -92,10 +92,7 @@ export async function ouvrirAbonnement(
   }
 }
 
-/**
- * Le portail client de Stripe pour l'espace (carte, factures, résiliation). Sans client Stripe : rien à gérer. 🔴 Une agence n'y change que
- * sa carte : ses clients et ses options s'arrêtent dans la console, où chacun va au bout de son mois.
- */
+/** Le portail client de Stripe pour l'espace (carte, factures, résiliation). Sans client Stripe : rien à gérer. */
 export async function ouvrirPortail(
   d: DepsPortail, tenantId: string, retour: RetourAbonnement, payeur: string,
 ): Promise<Issue<{ url: string }>> {
@@ -105,7 +102,7 @@ export async function ouvrirPortail(
   const client = await d.clients.clientDe(tenantId, s.livemode);
   if (client === null) return refus(409, 'Cet espace n’a aucun abonnement à gérer.', { code: 'aucun_abonnement' });
   try {
-    return { ok: true, valeur: await creerSessionPortail(s.transport, { cle: s.cle, customerId: client, urlRetour: page(d, retour), carteSeule: retour === 'agence' }) };
+    return { ok: true, valeur: await creerSessionPortail(s.transport, { cle: s.cle, customerId: client, urlRetour: page(d, retour) }) };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
     return refusDeStripe(err, tenantId, 'portail');

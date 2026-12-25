@@ -698,54 +698,55 @@ export const CATALOGUE = [
       },
     },
   },
-  // La facture d'une agence (0380) : le refus, puis la suspension.
+  // Le crédit d'une agence (0389) : bientôt trop court, puis les clients passés en Free.
   {
-    cle: 'paiement_refuse_agence',
+    cle: 'agence_credit_bientot',
     categorie: 'service',
-    nom: 'Paiement refusé : facture d’une agence',
-    quand: 'Le paiement de la facture du mois d’une agence (ses clients) échoue. Une fois par facture.',
+    nom: 'Crédit d’une agence bientôt trop court',
+    quand: 'Le crédit d’une agence ne couvre pas une échéance de ses clients dans les sept jours, puis la veille. Une fois chacun par recharge.',
     variables: {
-      date_coupure: { description: 'Le jour où les clients de l’agence passeront en Free sans paiement', forme: 'date', exemple: '2027-01-07T10:00:00.000Z' },
+      manque: { description: 'Ce qu’il manque pour le mois qui vient, HT', forme: 'euros', exemple: '15000000' },
+      date_echeance: { description: 'La première échéance que le crédit ne couvre pas', forme: 'date', exemple: '2027-01-07T10:00:00.000Z' },
       lien_agence: { description: 'L’onglet Facturation de l’agence', forme: 'lien', exemple: 'https://console.messagingme.app/agence' },
     },
     textes: {
       fr: {
-        sujet: 'Le paiement de votre facture agence a échoué',
-        corps: 'Bonjour,\n\nLe paiement de la facture du mois de votre agence (espace {{espace}}) a échoué. Notre '
-          + 'prestataire de paiement va réessayer dans les prochains jours.\n\nSans paiement, les espaces de vos clients '
-          + 'passeront en Free le {{date_coupure}}. Rien ne sera effacé. Mettez à jour votre carte depuis l’onglet '
-          + '« Facturation ».',
-        bouton: { libelle: 'Mettre à jour ma carte', lien: '{{lien_agence}}' },
+        sujet: 'Rechargez le crédit de votre agence avant le {{date_echeance}}',
+        corps: 'Bonjour,\n\nLe crédit de votre agence (espace {{espace}}) ne couvre pas ce qui se renouvelle à partir du {{date_echeance}} : '
+          + 'il manque {{manque}} HT pour le mois qui vient.\n\nSans recharge, les clients qui ne sont plus couverts passent en Free à leur échéance, et '
+          + 'vos options s’arrêtent. Rien ne sera effacé. Rechargez depuis l’onglet « Facturation ».',
+        bouton: { libelle: 'Recharger mon crédit', lien: '{{lien_agence}}' },
       },
       en: {
-        sujet: 'The payment of your agency invoice failed',
-        corps: 'Hello,\n\nThe payment of this month’s invoice for your agency ({{espace}} workspace) failed. Our payment '
-          + 'provider will try again over the next few days.\n\nWithout payment, your clients’ workspaces will move to Free on '
-          + '{{date_coupure}}. Nothing will be deleted. Update your card from the “Billing” tab.',
-        bouton: { libelle: 'Update my card', lien: '{{lien_agence}}' },
+        sujet: 'Top up your agency credit before {{date_echeance}}',
+        corps: 'Hello,\n\nYour agency credit ({{espace}} workspace) does not cover what renews from {{date_echeance}}: {{manque}} excl. VAT is '
+          + 'missing for the coming month.\n\nWithout a top-up, the clients that are no longer covered move to Free on their renewal date, and your options '
+          + 'stop. Nothing will be deleted. Top up from the “Billing” tab.',
+        bouton: { libelle: 'Top up my credit', lien: '{{lien_agence}}' },
       },
     },
   },
   {
-    cle: 'agence_suspendue',
+    cle: 'agence_credit_insuffisant',
     categorie: 'service',
-    nom: 'Agence suspendue',
-    quand: 'L’abonnement d’une agence a pris fin, ou reste impayé depuis quatorze jours : ses clients passent en Free. Une fois par abonnement.',
-    variables: { lien_agence: { description: 'L’onglet Facturation de l’agence', forme: 'lien', exemple: 'https://console.messagingme.app/agence' } },
+    nom: 'Clients d’une agence passés en Free',
+    quand: 'Le crédit d’une agence n’a pas suffi au mois d’un client : il est en Free. Une fois par recharge, et quand la liste change.',
+    variables: {
+      clients: { description: 'Les clients passés en Free', forme: 'texte', exemple: 'Boutique Marie, Maison Léon' },
+      lien_agence: { description: 'L’onglet Facturation de l’agence', forme: 'lien', exemple: 'https://console.messagingme.app/agence' },
+    },
     textes: {
       fr: {
-        sujet: 'Votre compte agence est suspendu',
-        corps: 'Bonjour,\n\nVotre agence (espace {{espace}}) n’a plus de paiement actif : les espaces de vos clients sont en '
-          + 'Free, avec ses limites.\n\nRien n’est effacé. Dès que vous payez à nouveau, chaque client retrouve sa formule, '
-          + 'sans rien refaire.',
-        bouton: { libelle: 'Remettre ma carte', lien: '{{lien_agence}}' },
+        sujet: 'Crédit insuffisant : des clients de votre agence sont en Free',
+        corps: 'Bonjour,\n\nLe crédit de votre agence (espace {{espace}}) ne suffit plus pour payer tous vos clients. Passés en Free, avec ses '
+          + 'limites : {{clients}}.\n\nRien n’est effacé. Dès que vous rechargez, chacun retrouve sa formule, sans rien refaire.',
+        bouton: { libelle: 'Recharger mon crédit', lien: '{{lien_agence}}' },
       },
       en: {
-        sujet: 'Your agency account is suspended',
-        corps: 'Hello,\n\nYour agency ({{espace}} workspace) no longer has an active payment: your clients’ workspaces are '
-          + 'on Free, with its limits.\n\nNothing is deleted. As soon as you pay again, each client gets their plan back, with '
-          + 'nothing to redo.',
-        bouton: { libelle: 'Add my card again', lien: '{{lien_agence}}' },
+        sujet: 'Credit too low: some of your agency’s clients are on Free',
+        corps: 'Hello,\n\nYour agency credit ({{espace}} workspace) is no longer enough to pay for all your clients. Moved to Free, with its limits: '
+          + '{{clients}}.\n\nNothing is deleted. As soon as you top up, each one gets their plan back, with nothing to redo.',
+        bouton: { libelle: 'Top up my credit', lien: '{{lien_agence}}' },
       },
     },
   },

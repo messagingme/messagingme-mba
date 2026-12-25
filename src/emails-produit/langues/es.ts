@@ -188,14 +188,14 @@ export const ES: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Actualizar mi tarjeta',
     },
-    paiement_refuse_agence: {
-      sujet: 'El pago de su factura de agencia ha fallado',
+    agence_credit_bientot: {
+      sujet: 'Recargue el crédito de su agencia antes del {{date_echeance}}',
       corps: [
         'Hola,',
-        'El pago de la factura del mes de su agencia (espacio {{espace}}) ha fallado. Nuestro proveedor de pagos volverá a intentarlo en los próximos días.',
-        'Sin el pago, los espacios de sus clientes pasarán al plan Free el {{date_coupure}}. No se borrará nada. Actualice su tarjeta desde la pestaña «Facturación».',
+        'El crédito de su agencia (espacio {{espace}}) no cubre lo que se renueva a partir del {{date_echeance}}: faltan {{manque}} sin IVA para el próximo mes.',
+        'Sin recarga, los clientes que ya no estén cubiertos pasan al plan Free en su fecha de renovación, y sus opciones se detienen. No se borrará nada. Recargue desde la pestaña «Facturación».',
       ].join('\n\n'),
-      bouton: 'Actualizar mi tarjeta',
+      bouton: 'Recargar mi crédito',
     },
     credit_whatsapp_bas_client: {
       sujet: '{{client}}: línea de crédito casi agotada',
@@ -216,14 +216,14 @@ export const ES: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Recargar para este cliente',
     },
-    agence_suspendue: {
-      sujet: 'Su cuenta de agencia está suspendida',
+    agence_credit_insuffisant: {
+      sujet: 'Crédito insuficiente: hay clientes de su agencia en el plan Free',
       corps: [
         'Hola,',
-        'Su agencia (espacio {{espace}}) ya no tiene un pago activo: los espacios de sus clientes están en el plan Free, con sus límites.',
-        'No se borra nada. En cuanto vuelva a pagar, cada cliente recupera su plan, sin rehacer nada.',
+        'El crédito de su agencia (espacio {{espace}}) ya no basta para pagar a todos sus clientes. Han pasado al plan Free, con sus límites: {{clients}}.',
+        'No se borra nada. En cuanto recargue, cada uno recupera su plan, sin rehacer nada.',
       ].join('\n\n'),
-      bouton: 'Volver a poner mi tarjeta',
+      bouton: 'Recargar mi crédito',
     },
     paiement_refuse_solo: {
       sujet: 'El pago de su plan Solo ha fallado',
