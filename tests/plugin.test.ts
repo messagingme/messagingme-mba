@@ -1,4 +1,3 @@
-import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -16,6 +15,8 @@ import { CATALOGUE } from '../src/csm/catalogue';
 import { metadonneesServeur } from '../src/oauth/metadonnees';
 import { OUTILS_QUI_VENDENT } from '../src/mcp/vente';
 import { SKILLS_HORS_OPENAI } from '../scripts/plugin/zip-openai';
+import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
+import { QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO } from '../web/lib/questions-numero';
 
 /**
  * LE PLUGIN CLAUDE CODE (lot 10), tel qu'il part dans `messagingme/messagingme-plugin` : ce dossier est copié tel
@@ -126,8 +127,7 @@ describe('🔴 ce que la console et la vitrine font taper (lot 10, B) est ce que
     for (const c of [...COMMANDES_CODEX, AUTORISATION_CODEX]) expect(lisezmoi, c).toContain(c);
   });
 
-  it('🔴 les skills qui démarrent donnent la commande de Codex à côté de l’autorisation par /mcp, et l’attente reçoit toujours le mode', () => {
-    const corps = SKILLS.find((s) => s.nom === 'mise-en-service')!.corps;
+  it('🔴 les skills qui démarrent donnent la commande de Codex à côté de l’autorisation par /mcp', () => {
     // Chaque section qui fait autoriser le serveur (`/mcp`, puis le serveur, puis Authenticate) donne aussi Codex. La
     // section du serveur ajouté à la main en garde une de plus : elle est propre à Claude Code (`claude mcp remove`).
     const sections = (texte: string) => texte.split(/\n## /).filter((s) => /`\/mcp`, select/.test(s));
@@ -136,8 +136,6 @@ describe('🔴 ce que la console et la vitrine font taper (lot 10, B) est ce que
       expect(s.length, nom).toBeGreaterThan(0);
       for (const section of s) expect(section, `${nom} : ${section.slice(0, 40)}`).toContain(AUTORISATION_CODEX);
     }
-    // Le filet du lien (aide à la connexion, lot 1) : l'attente ne signe un lien neuf qu'avec le mode.
-    expect(corps).toMatch(/always pass[^.]*`mode`[^.]*watch_whatsapp_connection|watch_whatsapp_connection[^.]*always[^.]*`mode`/i);
   });
 });
 
@@ -156,7 +154,7 @@ describe('les skills', () => {
 
   it('🔴 la ligne de crédit se prend depuis Claude (plan 2026-11-13) : Pro, puis take_credit_line, puis le lien, jamais l’inverse', () => {
     const texte = readFileSync(resolve(PLUGIN, 'skills', 'mise-en-service', 'SKILL.md'), 'utf8');
-    const q2 = texte.slice(texte.indexOf('**"How do you want to pay for your Meta messages?"**'), texte.indexOf('**"Do you have a Meta Business account?"**'));
+    const q2 = texte.slice(texte.indexOf('**"How do you want to pay for your Meta messages?"**'), texte.indexOf('4. **The wait.**'));
     expect(q2).toMatch(/take_credit_line/);
     expect(q2.indexOf('subscribe_pro')).toBeGreaterThan(-1);
     expect(q2.indexOf('subscribe_pro')).toBeLessThan(q2.indexOf('take_credit_line'));
@@ -164,6 +162,25 @@ describe('les skills', () => {
     // Plus de renvoi vers l'onglet de la console pour la PRISE, ni d'interdiction de l'ouvrir d'ici.
     expect(q2).not.toMatch(/never offer to buy the option/);
     expect(q2).not.toMatch(/it is taken in the console/);
+  });
+
+  it('🔴 aucune skill ne pose les questions du numéro ni ne nomme une voie : elle donne le lien, la page demande (plan 2026-12-25)', () => {
+    // Le Markdown passe à la ligne au milieu d'une phrase : les blancs se comparent un pour un.
+    const plat = (t: string) => t.replace(/\s+/g, ' ');
+    const questions = [QUESTION_COMPTE, QUESTION_APPLICATION, QUESTION_MEME_NUMERO, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_NUMERO].map((q) => plat(q.texte.en));
+    expect(questions).toEqual(expect.arrayContaining(['Do you use the WhatsApp Business app?', 'Would you like us to provide a number?']));
+    for (const s of SKILLS) {
+      const corps = plat(s.corps);
+      for (const q of questions) expect(corps, `${s.nom} pose « ${q} »`).not.toContain(q);
+      // Le mot « coexistence » reste permis hors des accents graves (la règle de ne jamais l'écrire à la personne).
+      for (const m of MODES_NUMERO) expect(corps, `${s.nom} nomme la voie ${m}`).not.toContain(`\`${m}\``);
+      expect(corps, `${s.nom} : un champ que get_setup_state ne rend plus`).not.toContain('numero.reprise');
+    }
+    expect(plat(SKILLS.find((s) => s.nom === 'mise-en-service')!.corps)).toContain('Call `start_whatsapp_connection`, with no parameter.');
+  });
+
+  it('🔴 aucun outil du serveur ne renvoie à la skill pour les questions du numéro : une IA sans plugin ne l’a pas', () => {
+    for (const o of OUTILS) expect(JSON.stringify([o.description, o.entree]), o.nom).not.toMatch(/setup skill|the skill asks/i);
   });
 
   it('/messagingme:demarrer est réservé à la personne : Claude ne le lance pas de lui-même', () => {
@@ -227,8 +244,6 @@ describe('les skills', () => {
       ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(exemple), ...clesRendues(aCote), ...clesRendues(sortieListe), ...clesRendues(sortieOption),
       ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage), ...clesRendues(sortieEssai),
       ...arguments_, ...valeurs, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
-      // Les voies du numéro : le lien et la page les portent, aucun outil ne les annonce plus.
-      ...MODES_NUMERO,
     ]);
     // La compétence du CSM (lot 2) nomme aussi ce que son catalogue déclare : la liste partagée avec ses propres gardes.
     const duCsm = new Set([...connus, ...nomsConnusDuCsm(CATALOGUE)]);

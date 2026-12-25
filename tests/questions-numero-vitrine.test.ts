@@ -217,37 +217,26 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
   });
 });
 
-describe('le plugin pose les mêmes questions, sans QR code', () => {
+describe('le plugin pose la formule et le paiement avec les mots de la vitrine, et laisse les questions du numéro à la page', () => {
   const lire = (chemin: string) => readFileSync(join(process.cwd(), chemin), 'utf8');
   const en = TEXTES_TUNNEL.en;
   const q = (id: string) => texte(en.questions.find((x) => x.id === id)!.texte);
 
-  it('🔴 la skill de mise en service : l’offre, le compte Meta Business, l’application, ce numéro-là, comment utiliser WhatsApp, en fournir un, dans cet ordre', () => {
+  it('🔴 la skill de mise en service : l’offre, puis qui paie Meta, puis le lien, dans cet ordre', () => {
+    // Les questions du numéro n'y sont plus : c'est la page du lien qui les pose (`tests/plugin.test.ts` le tient).
     const skill = lire('plugin/skills/mise-en-service/SKILL.md');
-    const rangs = ['**The plan: Free or Pro?**', `**"${q('paiement')}"**`, `**"${q('compte')}"**`, `**"${q('application')}"**`,
-      `**"${q('meme-numero')}"**`, `**"${q('deploiement')}"**`, `**"${q('fournir')}"**`].map((m) => skill.indexOf(m));
-    // Le chemin de l'API pose la même question que l'application depuis le 2026-12-17 : sa seconde occurrence, après.
-    rangs.push(skill.indexOf(`**"${q('numero')}"**`, rangs[rangs.length - 1]! + 1));
+    const rangs = ['**The plan: Free or Pro?**', `**"${q('paiement')}"**`, '**The link.**'].map((m) => skill.indexOf(m));
     expect(rangs.every((r) => r > 0), rangs.join(',')).toBe(true);
     expect([...rangs].sort((a, b) => a - b)).toEqual(rangs);
-    // 🔴 Chaque question se pose, aucune ne se suppose (vu le 2026-11-11 : la question du numéro sautée sur un numéro
-    // d'entreprise supposé) ; et l'application ne se fait plus télécharger (Julien, 2026-11-12).
-    expect(skill).toContain('**Ask every question of this tree, one at a time.**');
+    // 🔴 Une question se pose, elle ne se suppose pas (vu le 2026-11-11) ; et l'application ne se fait plus télécharger
+    // (Julien, 2026-11-12).
+    expect(skill.replace(/\s+/g, ' ')).toContain('never skip one by assuming its answer');
     expect(skill).not.toMatch(/download/i);
-    // Un numéro neuf passe en coexistence sans problème (Julien, 2026-11-11, mesuré) : la skill ne dit plus que Meta le
-    // refuse ; le QR code n'est plus nommé que pour dire qu'il n'est plus proposé.
+    // Un numéro neuf passe en coexistence sans problème (Julien, 2026-11-11, mesuré) : la skill ne dit pas que Meta le
+    // refuse ; et un numéro relié par QR code ne s'en voit jamais proposer un nouveau.
     expect(skill).not.toMatch(/brand-new|too new|a few days/);
-    expect(skill).toContain('**The QR code link is no longer offered**');
+    expect(skill).toContain('Never offer a new QR code.');
     expect(skill).not.toMatch(/On the QR code track|By QR code, to answer/);
-  });
-
-  it('🔴 la skill dit les faits des cartes sous leurs questions, avec les mots de la console (Julien, 2026-12-17)', () => {
-    // Le Markdown passe à la ligne au milieu d'une phrase : les blancs se comparent un pour un.
-    const skill = lire('plugin/skills/mise-en-service/SKILL.md').replace(/\s+/g, ' ');
-    const cartes: CarteChoix[] = [CARTES_MEME_NUMERO.oui, CARTES_MEME_NUMERO.non, QUESTION_DEPLOIEMENT.application, QUESTION_DEPLOIEMENT.api, DEPLOIEMENT_SECOND];
-    for (const c of cartes) {
-      for (const f of [c.titre, ...c.plus, ...c.moins, ...(c.pied ? [c.pied] : [])]) expect(skill, f.en).toContain(f.en);
-    }
   });
 
   it('🔴 la skill, en Free : pas de question du paiement, et une fois connecté ce qu’il reste à faire (Julien, 2026-12-17)', () => {

@@ -35,7 +35,7 @@ Your number goes through the official WhatsApp API, connected through Meta. It l
 
 3) No number: we provide one (€3.50 a month, included in Pro), connected through Meta’s window or, if you choose the WhatsApp Business app, put in the app, which you then keep the same way.
 
-Claude helps you choose when you connect the number.
+When you connect the number, the connection page asks you a few questions and leads you to the right case.
 
 **FR · Quel numéro WhatsApp prendre ?**
 
@@ -47,7 +47,7 @@ Votre numéro passe par l’API officielle de WhatsApp, relié par Meta. Il vous
 
 3) Pas de numéro : nous vous en fournissons un (3,50 € par mois, inclus en formule Pro), relié par la fenêtre de Meta ou, si vous choisissez l’application WhatsApp Business, mis dans l’application, que vous gardez alors de la même façon.
 
-Claude vous aide à choisir au moment de connecter le numéro.
+Au moment de connecter le numéro, la page de connexion vous pose quelques questions et vous mène au bon cas.
 
 ## What do I need at Meta before I start?
 

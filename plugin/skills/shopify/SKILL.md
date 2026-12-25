@@ -28,16 +28,16 @@ Shopify account"), and say plainly when you are waiting for them.
 - Call `get_shopify_state`. If a store is already connected, say which one and go straight to the messages (The
   messages, below).
 - The workspace needs its WhatsApp number connected (`get_setup_state`); without it, nothing can be sent: connect it
-  first, with the questions of the setup (`connecter_numero` in the `mise-en-service` skill): every way they lead to
-  is an API number. Read its track (`numero.filiere`): `api` is the official API, with templates approved by Meta, and
-  everything below applies. On `application`, a number linked by QR code (an older way, no longer offered: never
+  first (`connecter_numero` in the `mise-en-service` skill): every way its page offers goes through the official API.
+  Read its track (`numero.filiere`): `api` is the official API, with templates approved by Meta, and everything below
+  applies. On `application`, a number linked by QR code (an older way, no longer offered: never
   propose it), Shopify messages cannot go out: WhatsApp does not let a linked device write
   first to a customer (it cuts or blocks the number), and an order confirmation, a shipping update or a checkout
   reminder writes first. Say it plainly before going on, with the way forward: the merchant keeps the WhatsApp
   Business app and connects the SAME number through Meta (say "keep your WhatsApp Business app", never the word
-  coexistence, even when a tool result uses it): `start_whatsapp_connection` with mode `coexistence`, then
-  `watch_whatsapp_connection` in the same mode; Meta's window creates the Meta Business account, the conversations
-  stay, and what they type in the app also shows in Messaging Me. Or another number through Meta.
+  coexistence, even when a tool result uses it): `start_whatsapp_connection` gives the link to write to them in full,
+  then `watch_whatsapp_connection` follows the connection; Meta's window creates the Meta Business account, the
+  conversations stay, and what they type in the app also shows in Messaging Me. Or another number through Meta.
   `set_shopify_message` refuses them on such a number.
 - Node.js must be installed (`node --version`). On Windows, call the CLI with `npx.cmd`, not `npx`: PowerShell blocks
   `npx` by its execution policy. Without Node.js, say why it is needed (it runs Shopify's own tool that creates the

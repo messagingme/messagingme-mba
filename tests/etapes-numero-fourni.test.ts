@@ -84,14 +84,10 @@ describe('les étapes du numéro fourni', () => {
     expect(r.suite).not.toMatch(/« Pour recevoir le code|« Si la fenêtre de Meta/);
   });
 
-  it('🔴 la skill du plugin dit « Phone call », NOT « Text message », et redemande par l’appel, jamais par l’autre méthode', () => {
-    const skill = readFileSync('plugin/skills/mise-en-service/SKILL.md', 'utf8');
-    const passage = skill.slice(skill.indexOf('For a number we provide through Meta\'s window'), skill.indexOf('Never write "I generated the link"'));
-    expect(passage.length).toBeGreaterThan(0);
-    expect(passage).toContain('"Phone call", NOT "Text message"');
-    expect(passage).toContain('still by "Phone call"');
-    expect(passage.indexOf('"Phone call"')).toBeLessThan(passage.indexOf('"Text message"'));
-    expect(passage).not.toMatch(/other method|if Meta offers the choice/);
+  it('🔴 la skill du plugin ne recopie plus ces étapes : elle suit la `suite` de l’attente, qui les porte (plan 2026-12-25)', () => {
+    const skill = readFileSync('plugin/skills/mise-en-service/SKILL.md', 'utf8').replace(/\s+/g, ' ');
+    expect(skill).not.toMatch(/Phone call|Text message|\+44/);
+    expect(skill).toContain('follow the `suite` of each answer');
   });
 
   it('🔴 les fiches d’aide (FR, EN) et la capture générique de la fenêtre de Meta disent l’appel', () => {

@@ -6,6 +6,18 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 La skill du plugin sans les questions du numéro : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 3.
+
+- **Dans Codex, la skill dit d'appeler `subscribe_pro` et `take_credit_line`**, absents du catalogue sans vente d'un
+  client d'OpenAI. État d'avant le lot, que la section réécrite garde : à traiter à part (une phrase « si l'outil
+  n'est pas dans ta liste, la formule et la ligne de crédit se prennent dans la console »).
+- **Les gardes neuves lisent les questions du numéro au mot près** (`tests/plugin.test.ts`) : une question reformulée
+  dans une skill passerait.
+- **Aucun essai réel** dans Claude Code ni dans Codex au moment du push : que Claude donne le lien sans poser de question
+  se vérifie à l'essai (`docs/prive/ESSAIS-REELS.md`).
+
 ## 🟡 Le lien de connexion sans mode : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 1. La page pose les questions, le serveur ne

@@ -79,10 +79,9 @@ Two ways to set up your WhatsApp account:
   replies, campaigns, a shared Inbox); nothing to keep open on a phone. Meta bills the templates and the replies
   beyond a monthly allowance, on a payment method you add at Meta or on the credit line.
 
-Either way, Claude asks you a few questions to find what you want and how.
+You choose neither here: the connection page asks you a few questions to find what you want and how.
 
-Then `/messagingme:demarrer` asks you, one question at a time, the same questions as the
-[Get started](https://app.messagingme.fr/en/get-started/) page:
+First, `/messagingme:demarrer` settles two things with you:
 
 1. **Which plan?** Free, driven entirely from Claude Code, or Pro, which adds the console and includes a provided
    number.
@@ -91,6 +90,11 @@ Then `/messagingme:demarrer` asks you, one question at a time, the same question
    the Pro or Business plan. On Free, this question is skipped: Free has only the card at Meta, which you add once
    your number is connected (if your number keeps the WhatsApp Business app, the messages you send from it stay
    free).
+
+Then Claude gives you a link. Its page asks you, one at a time, the same questions about your number as the
+[Get started](https://app.messagingme.fr/en/get-started/) page, and opens the right Meta window (with a credit line
+already paid, it asks only whether you connect your own number or one we provide):
+
 3. **Do you have a Meta Business account?** Whatever the answer, the next question: you pick your account in Meta's
    window, or create it there (business.facebook.com lists your portfolios).
 4. **Do you use the WhatsApp Business app?** (Its logo: WhatsApp's green bubble, marked with a B.) Yes: **Do
