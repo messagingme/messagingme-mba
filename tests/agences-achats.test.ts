@@ -110,31 +110,35 @@ describe('les outils de Claude et du CSM', () => {
   }) as DepsMcp;
   const appel = async (agence: AgenceDeLEspace, name: string, args: Record<string, unknown> = {}): Promise<string> =>
     JSON.stringify(await traiterMessage(deps(agence), qui, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }).catch((e: unknown) => String(e)));
-  const NUMERO_FOURNI: Array<[string, Record<string, unknown>]> = [
-    ['start_whatsapp_connection', { mode: 'fourni' }], ['start_whatsapp_connection', { mode: 'fourni_application' }], ['watch_whatsapp_connection', { mode: 'fourni' }],
-  ];
 
-  it('🔴 chaque outil de vente, et la prise d’un numéro fourni, refusés chez un marchand avec le nom de son agence', async () => {
-    for (const [nom, args] of [...[...OUTILS_DE_VENTE].map((n): [string, Record<string, unknown>] => [n, {}]), ...NUMERO_FOURNI]) {
-      const r = await appel(MARCHAND, nom, args);
+  it('🔴 chaque outil de vente refusé chez un marchand, avec le nom de son agence', async () => {
+    for (const nom of OUTILS_DE_VENTE) {
+      const r = await appel(MARCHAND, nom);
       expect(r, nom).toContain(PHRASE);
       expect(r, nom).toContain('gere_par_agence');
     }
   });
 
-  it('🔴 un client direct n’est refusé par aucun ; l’espace d’une agence, pour la formule et le numéro fourni seulement', async () => {
+  it('🔴 un client direct n’est refusé par aucun ; l’espace d’une agence, pour la formule seulement', async () => {
     for (const nom of OUTILS_DE_VENTE) {
       expect(await appel(null, nom), nom).not.toContain('gere_par_agence');
       expect((await appel(AGENCE, nom)).includes('gere_par_agence'), nom).toBe(nom === 'subscribe_pro');
     }
-    for (const [nom, args] of NUMERO_FOURNI) {
-      expect(await appel(null, nom, args), nom).not.toContain('gere_par_agence');
-      expect(await appel(AGENCE, nom, args), nom).toContain('gere_par_agence');
+  });
+
+  // Le numéro fourni ne se prend par aucun outil : la page ne le propose pas à ces espaces (`sansVente` du lien,
+  // `tests/mcp-lien-sans-mode.test.ts`), et la route qui le vend le leur refuse (ci-dessus). Un mode reçu d'une ancienne liste
+  // ne prend donc rien, et n'est pas refusé.
+  it('🔴 la connexion du numéro n’est pas un achat, même avec le mode « fourni » d’une ancienne liste', async () => {
+    for (const agence of [null, AGENCE, MARCHAND]) {
+      for (const nom of ['start_whatsapp_connection', 'watch_whatsapp_connection']) {
+        for (const mode of ['fourni', 'fourni_application']) expect(await appel(agence, nom, { mode }), nom).not.toContain('gere_par_agence');
+      }
     }
   });
 
   it('un marchand relie toujours son propre numéro', async () => {
-    expect(await appel(MARCHAND, 'start_whatsapp_connection', { mode: 'apporte' })).not.toContain('gere_par_agence');
+    expect(await appel(MARCHAND, 'start_whatsapp_connection')).not.toContain('gere_par_agence');
   });
 
   it('🔴 le CSM de la console passe par la même porte', async () => {

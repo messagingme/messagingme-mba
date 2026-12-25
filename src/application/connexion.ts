@@ -6,7 +6,7 @@ import type { CompteApplication, ComptesApplication, RefusPreparation, StatutCom
  * RELIER UN COMPTE DE L'APPLICATION WHATSAPP BUSINESS (plan 2026-10-22, tâche 6), depuis la page du lien. La page appelle
  * `relierApplication` à l'ouverture (et pour un QR code neuf), puis relit `qrApplication` jusqu'à « relié ».
  *
- * Son propre numéro : Claude a préparé le compte (`start_whatsapp_connection`, qui reçoit le numéro). Un numéro fourni :
+ * Son propre numéro : le compte est déjà préparé (`en_attente`) quand la page s'ouvre. Un numéro fourni :
  * le compte se prépare ici, sur le numéro que la réserve a attribué à l'espace après le paiement.
  */
 export interface DepsConnexionApplication {
@@ -81,8 +81,8 @@ export async function retirerLeCompteApplication(
   return (await d.client.retirer(compte.id)).ok ? 'retire' : 'echec';
 }
 
-/** Ce qu'un refus de préparation dit à la personne (la page) ou à Claude (l'outil). */
-export function phraseDuRefusDePreparation(raison: RefusPreparation): string {
+/** Ce qu'un refus de préparation dit à la personne, sur la page. */
+function phraseDuRefusDePreparation(raison: RefusPreparation): string {
   switch (raison) {
     case 'numero_pris': return 'Ce numéro est déjà relié à un autre espace Messaging Me.';
     case 'deja_relie': return DEJA_RELIE;

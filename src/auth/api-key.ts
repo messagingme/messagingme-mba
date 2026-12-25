@@ -45,7 +45,7 @@ declare module 'fastify' {
      * `admin`. L'autorisation rattache ce qu'un outil crée d'accès durable (lot D de l'audit, migration 0282).
      */
     apiPersonne?: { userId: string; autorisationId: string } | null;
-    /** Le client OAuth du jeton (`client_id` et hôte de retour) ; `null` derrière une clé. `/mcp` en tire `sansVente`. */
+    /** Le client OAuth du jeton (`client_id` et hôte de retour) ; `null` derrière une clé. `/mcp` en tire `sansVente` et `ia`. */
     apiClientOauth?: { id: string; hote: string | null; nom: string | null } | null;
   }
 }

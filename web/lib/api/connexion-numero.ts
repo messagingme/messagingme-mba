@@ -49,8 +49,8 @@ export interface ApiConnexionNumero {
   portail?(): Promise<{ url: string }>;
   /**
    * La voie choisie dans l'arbre (lot 3 du 2026-11-17) : la fenêtre de Meta ou l'application, retenue par le serveur pour
-   * montrer le code de l'application. La session de la console SEULE : le lien de Claude la retient déjà
-   * (`start_whatsapp_connection`).
+   * montrer le code de l'application. Appelée par les questions seules, donc jamais par un lien qui porte son mode : le
+   * serveur a retenu sa voie en le signant.
    */
   retenirDestination?(destination: DestinationNumeroFourni): Promise<unknown>;
   /**
@@ -99,8 +99,15 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
 export interface EtatConnexion {
   fourni: string | null;
   code: { code: string; recuLe: string } | null;
-  /** `aActiver` : relié, mais Meta ne l'a pas encore activé ; il n'est pas « connecté ». */
-  connecte: { chiffres: string; aActiver: boolean } | null;
+  /** Un code a été capté depuis l'attribution et la voie retenue ; dit seulement quand c'est vrai. */
+  codeDejaCapte?: true;
+  /** Où va le numéro fourni, retenu par le serveur ; absent quand rien ne l'est. */
+  destination?: DestinationNumeroFourni;
+  /**
+   * `aActiver` : relié, mais Meta ne l'a pas encore activé ; il n'est pas « connecté ». `coexistence` : il reste dans
+   * l'application WhatsApp Business ; `coupee` : Meta a coupé cette liaison, seule une nouvelle coexistence la refait.
+   */
+  connecte: { chiffres: string; aActiver: boolean; coexistence?: true; coupee?: true } | null;
   /** L'abonnement du numéro fourni (lot 3c) : `actif`, `en_retard` ou `resilie`, `null` sans abonnement. */
   abonnement: { statut: 'actif' | 'en_retard' | 'resilie'; periodeFin: string | null } | null;
   /** Un Pro vivant inclut le numéro (lot 6, B2b) : il s'obtient sans payer. Absent sur une API plus ancienne. */
@@ -113,7 +120,7 @@ export interface EtatConnexion {
 
 /**
  * Le serveur a refusé le lien : 401 (expiré, révoqué, forgé) ou 403 (son auteur n'est plus admin, l'espace est suspendu).
- * La page dit de le redemander à Claude, plutôt que de laisser un bouton grisé sans un mot.
+ * La page dit de le redemander à son IA, plutôt que de laisser un bouton grisé sans un mot.
  */
 export class LienRefuse extends Error {}
 
@@ -144,6 +151,7 @@ export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
     abandonner: () => poster('/numero-fourni/abandonner'),
     etat: () => appel('/connexion-numero'),
     payer: (retour) => poster('/numero-fourni/abonnement', { retour }),
+    retenirDestination: (destination) => poster('/numero-fourni/destination', { destination }),
     relierApplication: () => poster('/application/relier'),
     qrApplication: () => appel('/application/qr'),
   };

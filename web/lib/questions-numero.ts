@@ -129,8 +129,8 @@ export const QUESTION_LIGNE_NUMERO = {
   // Le titre de la carte chez Meta s'y cite tel quel : il se lit dans `QUESTION_PAIEMENT`, jamais recopié (jaune 5 de la
   // relecture du lot 3v).
   application: {
-    fr: `Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou Claude). Pour garder l’application : « ${QUESTION_PAIEMENT.carte.titre.fr} », ou un numéro de chez nous.`,
-    en: `With the credit line, it will no longer work there: your customers will write to you in Messaging Me, and you will reply there (the console or Claude). To keep the app: “${QUESTION_PAIEMENT.carte.titre.en}”, or a number from us.`,
+    fr: `Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou votre IA). Pour garder l’application : « ${QUESTION_PAIEMENT.carte.titre.fr} », ou un numéro de chez nous.`,
+    en: `With the credit line, it will no longer work there: your customers will write to you in Messaging Me, and you will reply there (the console or your AI). To keep the app: “${QUESTION_PAIEMENT.carte.titre.en}”, or a number from us.`,
   },
 } as const satisfies Record<string, Texte>;
 

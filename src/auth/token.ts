@@ -1,5 +1,6 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { z } from 'zod';
+import { nomDIa } from '../../web/lib/partage/nom-ia';
 import { MODES_NUMERO } from '../../web/lib/partage/parcours-numero';
 
 export interface Session {
@@ -330,7 +331,7 @@ export function verifyChoixOauth(token: string, secret: string): Promise<ChoixOa
 }
 
 /**
- * LE LIEN DE CONNEXION DU NUMÉRO (lot 3c, livraison A). Claude Code le donne au client : il ouvre la page
+ * LE LIEN DE CONNEXION DU NUMÉRO (lot 3c, livraison A). L'IA du client le lui donne : il ouvre la page
  * « Connecter WhatsApp » d'UN espace sans passer par la console. 🔴 Ce n'est pas une session : son `kind` fait que
  * `verifySession` le refuse, donc aucune route d'espace ne s'ouvre avec lui. Seule la garde `adminOuLien`
  * (`src/auth/middleware.ts`) le lit, sur les seules routes de la page, et relit l'utilisateur en base à chaque appel.
@@ -341,23 +342,33 @@ const lienNumero = z.object({
   tenantId: z.string().min(1),
   userId: z.string().min(1),
   /**
+   * L'étape où la page s'ouvre. ABSENT : la page pose ses questions, le cas ordinaire. Présent : une reprise que le serveur
+   * connaît (`lienDuServeur`, `src/mcp/connexion-numero.ts`), ou le lien que la console fabrique, questions déjà posées.
    * `coexistence` (plan 2026-10-24) : le numéro de l'application WhatsApp Business de la personne, gardé dans
-   * l'application ; la page ouvre la fenêtre de Meta en coexistence. Un jeton d'avant (`fourni`, `apporte`) reste valide.
+   * l'application ; la page ouvre la fenêtre de Meta en coexistence.
    * `fourni_application` (plan 2026-10-31) : un numéro fourni, mis DANS l'application WhatsApp Business (son code sur la
    * page), puis relié en coexistence par la même fenêtre.
    */
-  mode: z.enum(MODES_NUMERO),
+  mode: z.enum(MODES_NUMERO).optional(),
   /**
    * La filière application WhatsApp Business (2026-10-22) : la page montre le QR code au lieu de la fenêtre de Meta.
    * Absente : la filière API, et le jeton est exactement celui d'avant.
    */
   filiere: z.literal('application').optional(),
+  /**
+   * Le nom de l'IA qui a demandé le lien, que la page affiche. Absent : inconnu. 🔴 Déclaré par l'IA, donc accepté seulement
+   * dans la forme que `nomDIa` rend : la borne est la sienne, en caractères, là où un `.max()` compte des unités UTF-16.
+   */
+  ia: z.string().refine((v) => nomDIa(v) === v).optional(),
+  /** La page ne propose pas notre numéro payant : un client d'OpenAI, l'espace d'une agence ou de son marchand. */
+  sansVente: z.literal(true).optional(),
 });
 export type LienNumero = z.infer<typeof lienNumero>;
 
 export function signLienNumero(l: LienNumero, secret: string): Promise<string> {
   return signerKind('lien_numero', {
-    tenantId: l.tenantId, userId: l.userId, mode: l.mode, ...(l.filiere ? { filiere: l.filiere } : {}),
+    tenantId: l.tenantId, userId: l.userId, ...(l.mode ? { mode: l.mode } : {}), ...(l.filiere ? { filiere: l.filiere } : {}),
+    ...(l.ia !== undefined ? { ia: l.ia } : {}), ...(l.sansVente ? { sansVente: true } : {}),
   }, secret, `${DUREE_LIEN_NUMERO_MS / 1000}s`);
 }
 /**

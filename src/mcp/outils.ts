@@ -106,7 +106,7 @@ import type { SourceOffres } from '../offres/offre.pg';
 import { DROITS, type Fonction } from '../offres/offres';
 import type { Parole } from '../agences/parole';
 import { corpsRefusFonction } from '../offres/refus';
-import { BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, lireMiseEnService, type DepsMiseEnService } from './mise-en-service';
+import { BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, lireMiseEnService, selonCeQuIlVoit, type DepsMiseEnService } from './mise-en-service';
 import type { ResumeContact } from '../crm/contact-history.pg';
 import { verdictWhatsApp } from '../../web/lib/partage/joignabilite';
 import { RAISONS_RISQUE } from '../../web/lib/partage/risque';
@@ -462,6 +462,12 @@ export interface OutilMcp {
    */
   phraseClesInconnues?(inconnues: readonly string[]): string | undefined;
   /**
+   * Des paramètres retirés du schéma, encore envoyés par les IA qui gardent l'ancienne liste d'outils (ChatGPT, Muse) :
+   * acceptés, jamais annoncés, et sans effet sur ce que l'outil touche. 🔴 Réservé à un paramètre dont l'oubli n'élargit rien :
+   * un critère de cible ignoré élargirait l'écriture, et reste refusé (`refusDesClesInconnues`).
+   */
+  clesHeritees?: readonly string[];
+  /**
    * 🔴 L'outil agit au nom d'une personne nommée : il n'est ni listé ni appelable avec une clé d'API (`outilsPour`),
    * seulement avec un jeton OAuth, dont la personne est un admin relu à chaque appel. Une clé `mcp:write` peut être
    * branchée comme connecteur d'un agent qui lit des messages de clients : une injection y pourrait sinon modifier un
@@ -475,9 +481,8 @@ export interface OutilMcp {
    */
   ecran?(args: Record<string, unknown>, resultat: unknown): string;
   /**
-   * Ce que la trace `mcp.ecriture` garde des arguments, quand le parcours en a besoin pour se lire (le mode de
-   * `start_whatsapp_connection`, 2026-12-17 : sans lui, une fenêtre de Meta ouverte en API sur un numéro de l'application
-   * ne se distinguait pas d'une coexistence). 🔴 Seulement des valeurs d'une liste fermée, jamais une donnée de contact :
+   * Ce que la trace `mcp.ecriture` garde des arguments, quand le parcours en a besoin pour se lire (le mode qu'une
+   * IA restée sur l'ancienne liste envoie encore à `start_whatsapp_connection`). 🔴 Seulement des valeurs d'une liste fermée, jamais une donnée de contact :
    * le serveur ne garde par ailleurs aucun argument.
    */
   detailTrace?(args: Record<string, unknown>): Record<string, string>;
@@ -485,9 +490,21 @@ export interface OutilMcp {
    * Rend l'objet à sérialiser pour l'agent, ou lève `RefusOutil` pour un refus explicable. `personne` : qui signe
    * une écriture faite avec un jeton OAuth, `null` avec une clé. Seuls les outils qui écrivent au nom de quelqu'un
    * la déclarent. `via` : par où l'appel arrive (le serveur le passe toujours) ; seuls les outils qui enregistrent une
-   * attestation le lisent (`origineDuVia`).
+   * attestation le lisent (`origineDuVia`). `appelant` : ce que l'accès dit de lui-même (le serveur le passe toujours).
    */
-  executer(deps: DepsMcp, tenantId: string, args: Record<string, unknown>, personne: PersonneMcp | null, via?: ViaMcp): Promise<unknown>;
+  executer(
+    deps: DepsMcp, tenantId: string, args: Record<string, unknown>, personne: PersonneMcp | null, via?: ViaMcp, appelant?: AppelantMcp,
+  ): Promise<unknown>;
+}
+
+/** Qui appelle, au-delà de la personne. Absent : une IA inconnue, à qui rien n'est retiré. */
+export interface AppelantMcp {
+  /** Le nom de l'IA (`ContexteMcp.ia`), `null` inconnu. */
+  ia: string | null;
+  /** Un client d'OpenAI, à qui rien ne se vend (`ContexteMcp.sansVente`). */
+  sansVente: boolean;
+  /** Cet outil est-il listé pour cet accès (`outilsPour`) ? */
+  voit(nom: string): boolean;
 }
 
 /**
@@ -1685,6 +1702,8 @@ export const OUTILS: OutilMcp[] = [
       + 'it, and '
       + 'etape_suivante with outils_suggeres: '
       + Object.entries(OUTILS_DE_L_ETAPE).map(([e, o]) => (o.length ? `${e} (${o.join(', ')})` : e)).join(', ') + '. '
+      + 'When this access sees none of the tools of the step (an API key at connecter_numero: connecting a number takes a '
+      + 'person), outils_suggeres is empty, page_console gives the console page where the person does it, and consigne says so. '
       + 'activer_numero: the number is connected but Meta has not activated it: get_account_status tells where it stands '
       + '(codeVerificationStatus), request_number_code has Meta send the code to the number, then activate_number with the '
       + 'code the person gives (the console Home does the same, "Activate the number"). A responder already chosen '
@@ -1695,7 +1714,7 @@ export const OUTILS: OutilMcp[] = [
       + 'connection blocks: no code, Meta\'s window refuses the number or does not open), payer_meta (why Meta wants a '
       + 'payment method, and where to add it), compte_meta_business (what a Meta Business account is), numero_fourni '
       + '(the 3-minute video and steps of '
-      + 'a number we provide, connected through Meta\'s window: give it before the link of mode fourni, unless the credit line pays). Give the one that '
+      + 'a number we provide, connected through Meta\'s window). Give the one that '
       + 'fits, in the user\'s language; never write a help page address from memory. '
       + 'avertissements: numero_a_activer, credit_epuise (an AI agent no longer answers: buy_credit), '
       + 'credit_whatsapp_epuise (the credit line balance is under one euro: some messages no longer go out, none at zero, '
@@ -1709,8 +1728,9 @@ export const OUTILS: OutilMcp[] = [
       + 'skipped). The tool only reads.',
     annotations: lecture('Read the setup state'),
     entree: { type: 'object', properties: {} },
-    async executer(deps, tenantId) {
-      return lireMiseEnService(deps, tenantId);
+    async executer(deps, tenantId, _args, _personne, _via, appelant) {
+      const etat = await lireMiseEnService(deps, tenantId);
+      return appelant === undefined ? etat : selonCeQuIlVoit(etat, (nom) => appelant.voit(nom));
     },
   },
   // L'agent IA, sa connaissance et le crédit (lot 8a) : leur fichier, `src/mcp/outils-agent.ts`.

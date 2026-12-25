@@ -26,5 +26,5 @@ export const sansObjetSurApplication = (nom: string): string | undefined => new 
 export function phraseOutilSansObjet(quoi: string): string {
   return `Sur un numéro de l’application WhatsApp Business, ${quoi} n’existent pas : cet outil demande l’API WhatsApp `
     + 'officielle, avec un compte Meta Business. Le passage à l’API se fait en reliant un numéro par un compte Meta Business '
-    + '(start_whatsapp_connection, filiere « api »).';
+    + '(start_whatsapp_connection).';
 }

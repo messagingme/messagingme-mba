@@ -1,19 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { randomBytes } from 'node:crypto';
-import { OUTILS, outilsPour, type DepsMcp, type OutilMcp } from '../src/mcp/outils';
-import { DELAI_ATTENTE_MS, PAS_ATTENTE_MS, modeDuLienNeuf, rappelDeLAbonnement, rappelDeLaSuiteDuPro } from '../src/mcp/outils-numero';
+import { OUTILS, outilsPour, type AppelantMcp, type DepsMcp, type OutilMcp } from '../src/mcp/outils';
+import { DELAI_ATTENTE_MS, PAS_ATTENTE_MS, rappelDeLAbonnement, rappelDeLaSuiteDuPro } from '../src/mcp/outils-numero';
 import type { EtatDeLEspace } from '../src/stripe/abonnements.pg';
 import { RefusOutil } from '../src/mcp/saisie';
 import type { Issue } from '../src/lib/issue';
 import { signLienNumero, verifyLienNumero, DUREE_LIEN_NUMERO_MS } from '../src/auth/token';
 import { empreinteEtat, type EtatConnexion } from '../src/otp/etat-connexion';
-import { CE_QUI_EST_FACTURE, ETAPES_CARTE_META, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, PREREQUIS_META } from '../web/lib/partage/etapes-meta';
-import { ETAPES_COMPTE_FOURNI, ETAPES_FENETRE_GARDER, ETAPES_RELIER_APPLICATION } from '../web/lib/partage/etapes-application';
-import { CODE_VERIFICATION_FOURNI, ETAPES_NUMERO_FOURNI } from '../web/lib/partage/etapes-numero-fourni';
-import { AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '../web/lib/partage/aide-connexion';
+import { ETAPES_CARTE_META } from '../web/lib/partage/etapes-meta';
+import { ETAPES_COMPTE_FOURNI, ETAPES_RELIER_APPLICATION } from '../web/lib/partage/etapes-application';
+import { ETAPES_NUMERO_FOURNI } from '../web/lib/partage/etapes-numero-fourni';
 import { COEXISTENCE_BOUTON } from '../web/lib/fenetre-meta';
-import { NOTE_CARTE_APPLICATION } from '../web/lib/questions-numero';
-import { BOUTON_REPRENDRE, creerAccompagnementConnexionNumeroMcp } from '../src/mcp/connexion-numero';
+import { BOUTON_REPRENDRE, creerAccompagnementConnexionNumeroMcp, lienDuServeur } from '../src/mcp/connexion-numero';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -30,8 +28,10 @@ const outil = (nom: string): OutilMcp => OUTILS.find((o) => o.nom === nom)!;
 /** Une horloge simulée : `attendre` avance le temps, et chaque lecture de l'état est comptée avec son heure. */
 function monter(etats: (t: number) => EtatConnexion, o: {
   portail?: Issue<{ url: string }>; abonnement?: EtatDeLEspace | null; proVivant?: boolean; suite?: { finPrevueLe: Date | null; rendreNumero: boolean };
-  /** La fenêtre du partenaire ouverte à l'espace (lot 3v-2b). */
-  ligne?: boolean | boolean[];
+  /** Notre numéro WhatsApp d'aide montré à cet espace ; `panne` : sa lecture échoue. */
+  numeroAide?: string | null | 'panne';
+  /** L'espace est celui d'une agence, ou de son marchand (0367). */
+  agence?: 'agence' | 'marchand';
   /** Une ligne du Crédit WhatsApp active sur un numéro qui ne garde pas l'application (lot 3v-2b). */
   ligneActive?: boolean;
   /** L'option payée (ses places), à jour ou en retard ; sans ligne posée, l'état de la ligne est « en attente ». */
@@ -41,7 +41,7 @@ function monter(etats: (t: number) => EtatConnexion, o: {
   lecturePanne?: boolean;
   /**
    * Un numéro connecté avec sa carte chez Meta (`numeroAvecCarte`, décision du 2026-11-13) : une suite de réponses, la
-   * dernière répétée, comme `ligne` (le numéro relié avant sa marque, la course du lot 3v-2b).
+   * dernière répétée (le numéro relié avant sa marque, la course du lot 3v-2b).
    */
   avecCarte?: boolean | boolean[];
   /** Le numéro est arrivé par la fenêtre du partenaire et attend sa ligne (`attendLigne`). */
@@ -54,11 +54,7 @@ function monter(etats: (t: number) => EtatConnexion, o: {
   const paiements: Array<{ tenant: string; payeur: string }> = [];
   const couteux: string[] = [];
   const rendus: Array<{ tenant: string; rendre: boolean }> = [];
-  const destinations: Array<{ tenant: string; destination: string }> = [];
   const lireEtat = async (tenant: string) => { lectures.push({ tenant, t }); return etats(t); };
-  const fenetrePartenaire = async () => (
-    Array.isArray(o.ligne) ? (o.ligne.length > 1 ? o.ligne.shift()! : o.ligne[0]!) : o.ligne ?? false
-  );
   const creditWhatsapp = {
     option: {
       offre: async () => o.offre ?? 'pro', optionPrenable: async () => true,
@@ -79,20 +75,11 @@ function monter(etats: (t: number) => EtatConnexion, o: {
     urlConsole: 'https://console.exemple.test',
     attendre: async (ms) => { t += ms; },
     maintenant: () => t,
-    comptesApplication: {
-      preparer: async (tenantId, entree) => ({
-        ok: true as const,
-        compte: {
-          id: 'app-1', tenantId, numero: entree.numero, jid: null, statut: 'en_attente' as const,
-          fourniId: entree.fourniId, relieLe: null, dernierMessageLe: null, statutChangeLe: new Date(t),
-        },
-      }),
-    },
-    retenirDestination: async (tenant, destination) => { destinations.push({ tenant, destination }); },
-    fenetrePartenaire,
+    numeroAide: async () => { if (o.numeroAide === 'panne') throw new Error('base injoignable'); return o.numeroAide ?? null; },
     creditWhatsapp,
   });
   const deps = {
+    offres: { offreDe: async () => ({ agence: o.agence === undefined ? null : { role: o.agence } }) },
     numero: {
       connexion,
       etat: lireEtat,
@@ -114,124 +101,159 @@ function monter(etats: (t: number) => EtatConnexion, o: {
     },
     couteux: { consommer: async (tenant: string) => { couteux.push(tenant); return { accepte: true, attenteMs: 0 }; } },
   } as unknown as DepsMcp;
-  return { deps, lectures, lecturesCarte, debut: t, maintenant: () => t, portails, couteux, paiements, rendus, destinations };
+  return { deps, lectures, lecturesCarte, debut: t, maintenant: () => t, portails, couteux, paiements, rendus };
 }
 
+/** Le contenu vérifié du jeton d'un lien, sans son heure d'émission. */
+async function jetonDe(lien: string | null | undefined): Promise<Record<string, unknown>> {
+  const lu = await verifyLienNumero(lien!.split('#')[1]!, SECRET);
+  if (lu === null) throw new Error(`lien invalide : ${lien}`);
+  const { emisLe: _emisLe, ...reste } = lu;
+  return reste;
+}
+const A_QUI = { tenantId: 't1', userId: 'u-admin' };
+const appelant = (o: Partial<AppelantMcp> = {}): AppelantMcp => ({ ia: null, sansVente: false, voit: () => true, ...o });
+
+const FOURNI_ATTRIBUE: EtatConnexion = { ...VIDE, fourni: '+441235619343' };
+/** Relié par QR code : son compte de l'application vaut « connecté », sous son numéro. */
+const PAR_QR_CODE: EtatConnexion = {
+  ...VIDE, connecte: { chiffres: '441555479304', aActiver: false }, application: { statut: 'relie', numero: '441555479304' },
+};
+const COUPEE: EtatConnexion = { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false, coexistence: true, coupee: true } };
+const compteApplication = (statut: 'en_attente' | 'sommeil' | 'deconnecte' | 'banni' | 'retire'): EtatConnexion =>
+  ({ ...VIDE, application: { statut, numero: '441555479304' } });
+
+/** Les reprises que le serveur connaît, et le mode qu'il signe lui-même pour chacune. */
+const REPRISES: ReadonlyArray<readonly [string, EtatConnexion, string]> = [
+  ['coexistence coupée par Meta', COUPEE, 'coexistence'],
+  ['relié par QR code', PAR_QR_CODE, 'coexistence'],
+  ['compte endormi', compteApplication('sommeil'), 'coexistence'],
+  ['appareil retiré', compteApplication('deconnecte'), 'coexistence'],
+  ['numéro fourni, fenêtre de Meta', { ...FOURNI_ATTRIBUE, destination: 'api' }, 'fourni'],
+  ['numéro fourni, compte à créer', { ...FOURNI_ATTRIBUE, destination: 'application' }, 'fourni_application'],
+  ['numéro fourni, compte créé', { ...FOURNI_ATTRIBUE, destination: 'application', codeDejaCapte: true }, 'coexistence'],
+];
+/** Les états où rien ne dit la voie : la page pose ses questions. */
+const SANS_REPRISE: ReadonlyArray<readonly [string, EtatConnexion]> = [
+  ['rien', VIDE],
+  ['une destination retenue sans numéro attribué (changement d’avis avant de payer)', { ...VIDE, destination: 'application' }],
+  ['la même, par la fenêtre de Meta', { ...VIDE, destination: 'api' }],
+  ['numéro fourni, destination inconnue', { ...FOURNI_ATTRIBUE, codeDejaCapte: true }],
+  ['QR code préparé et jamais scanné : rien ne prouve que son numéro est dans l’application', compteApplication('en_attente')],
+  ['numéro coupé par WhatsApp', compteApplication('banni')],
+  ['compte retiré', compteApplication('retire')],
+];
+
 describe('start_whatsapp_connection', () => {
-  it('🔴 sa trace au journal dit le mode demandé, d’une liste fermée, jamais le numéro (7jgxyw, 2026-12-17)', () => {
+  const demarrer = (etat: EtatConnexion, args: Record<string, unknown> = {}, qui?: AppelantMcp, o: Parameters<typeof monter>[1] = {}) =>
+    outil('start_whatsapp_connection').executer(monter(() => etat, o).deps, 't1', args, PERSONNE, 'mcp', qui) as Promise<Record<string, string>>;
+
+  it('🔴 sa trace au journal compte les IA restées sur l’ancienne liste : le mode hérité, d’une liste fermée, jamais le numéro', () => {
     const trace = outil('start_whatsapp_connection').detailTrace!;
-    expect(trace({ mode: 'coexistence' })).toEqual({ mode: 'coexistence' });
-    expect(trace({ mode: 'apporte', filiere: 'application', numero: '+33600000000' })).toEqual({ mode: 'apporte' });
-    expect(trace({ mode: '<script>' })).toEqual({ mode: 'inconnu' });
-    expect(trace({})).toEqual({ mode: 'inconnu' });
+    expect(trace({ mode: 'coexistence' })).toEqual({ mode_herite: 'coexistence' });
+    expect(trace({ mode: 'apporte', filiere: 'application', numero: '+33600000000' })).toEqual({ mode_herite: 'apporte' });
+    expect(trace({ mode: '<script>' })).toEqual({ mode_herite: 'inconnu' });
+    expect(trace({})).toEqual({});
   });
 
-  it('rend un lien vers /brancher, le jeton APRÈS le #, signé pour cet espace, cette personne et ce mode', async () => {
+  it('🔴 rend un lien vers /brancher, le jeton APRÈS le #, signé pour cet espace et cette personne, SANS mode', async () => {
     const { deps, debut } = monter(() => VIDE);
-    const r = await outil('start_whatsapp_connection').executer(deps, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
-    const [base, jeton] = r.url!.split('#');
-    expect(base).toBe('https://console.exemple.test/brancher');
-    expect(await verifyLienNumero(jeton!, SECRET)).toEqual({ tenantId: 't1', userId: 'u-admin', mode: 'fourni', emisLe: expect.any(Number) });
+    const r = await outil('start_whatsapp_connection').executer(deps, 't1', {}, PERSONNE) as Record<string, string>;
+    expect(r.url!.split('#')[0]).toBe('https://console.exemple.test/brancher');
+    expect(await jetonDe(r.url)).toEqual(A_QUI);
     expect(r.expire_le).toBe(new Date(debut + DUREE_LIEN_NUMERO_MS).toISOString());
-    expect(typeof r.consigne).toBe('string');
   });
 
-  it('🔴 J4 : à un espace en Pro, Claude ne fait pas payer le numéro fourni ; hors Pro, il dit le prix', async () => {
-    const pro = monter(() => ({ ...VIDE, inclusDansLePro: true })).deps;
-    const enPro = await outil('start_whatsapp_connection').executer(pro, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
-    expect(enPro.consigne).toMatch(/inclus/);
-    expect(enPro.consigne).not.toMatch(/3,50|Payer/);
-    const base = monter(() => VIDE).deps;
-    const horsPro = await outil('start_whatsapp_connection').executer(base, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
-    expect(horsPro.consigne).toMatch(/Payer 3,50 € HT par mois/);
-    // La description le dit aussi, avant même l'appel.
-    expect(outil('start_whatsapp_connection').description).toMatch(/Pro/);
+  it('🔴 un mode, une filière ou un numéro reçus d’une ancienne liste ne changent rien au lien', async () => {
+    for (const mode of ['fourni', 'apporte', 'coexistence', 'fourni_application', 'autre']) {
+      expect(await jetonDe((await demarrer(VIDE, { mode, filiere: 'application', numero: '+33600000000' })).url), mode).toEqual(A_QUI);
+    }
   });
 
-  it('🔴 essai 99 : la consigne exige le lien EN ENTIER, hors bloc de code, et la page gardée ouverte jusqu’au bout', async () => {
-    for (const mode of ['fourni', 'apporte'] as const) {
-      const { deps } = monter(() => VIDE);
-      const r = await outil('start_whatsapp_connection').executer(deps, 't1', { mode }, PERSONNE) as Record<string, string>;
+  it('🔴 une reprise que le serveur connaît : il signe lui-même le mode, quoi que l’IA envoie', async () => {
+    for (const [cas, etat, mode] of REPRISES) {
+      for (const args of [{}, { mode: 'apporte' }]) expect(await jetonDe((await demarrer(etat, args)).url), cas).toEqual({ ...A_QUI, mode });
+    }
+  });
+
+  it('🔴 sans reprise connue, aucun mode : un numéro coupé par WhatsApp ou une destination inconnue passent par les questions', async () => {
+    for (const [cas, etat] of SANS_REPRISE) expect(await jetonDe((await demarrer(etat)).url), cas).toEqual(A_QUI);
+  });
+
+  it('la filière « application » n’est lue que pour un QR code préparé et pas encore scanné', async () => {
+    const herite = { mode: 'apporte', filiere: 'application' };
+    expect(await jetonDe((await demarrer(compteApplication('en_attente'), herite)).url)).toEqual({ ...A_QUI, mode: 'apporte', filiere: 'application' });
+    expect(await jetonDe((await demarrer({ ...compteApplication('en_attente'), fourni: '+441555479304' }, herite)).url))
+      .toEqual({ ...A_QUI, mode: 'fourni', filiere: 'application' });
+    for (const [cas, etat, mode] of REPRISES) {
+      expect(lienDuServeur(etat, 'application'), cas).toEqual({ mode });
+    }
+  });
+
+  it('🔴 essai 99 et onboarding du 2026-11-07 : la consigne porte l’adresse EN ENTIER, hors bloc de code, la page gardée ouverte', async () => {
+    for (const etat of [VIDE, ...REPRISES.map(([, e]) => e)]) {
+      const r = await demarrer(etat);
       // Claude avait écrit « j'ai généré le lien » sans le lien : la personne ne voit pas le résultat de l'outil.
       expect(r.consigne).toMatch(/en entier/i);
+      expect(r.consigne).toContain(r.url!);
       expect(r.consigne).toMatch(/bloc de code/);
       expect(r.consigne).toMatch(/ouverte jusqu’au bout/);
-      expect(r.consigne).toMatch(/fenêtre de Meta/);
+      expect(r.consigne).toMatch(/watch_whatsapp_connection/);
+      expect(r.consigne).toMatch(/sans rendre la main/);
     }
   });
 
-  it('🔴 numéro API (fourni, apporte) : la fenêtre de Meta sur le profil Facebook, le compte créé en chemin, qui paie, avant le lien', async () => {
-    for (const mode of ['fourni', 'apporte'] as const) {
-      const { deps } = monter(() => VIDE);
-      const r = await outil('start_whatsapp_connection').executer(deps, 't1', { mode }, PERSONNE) as Record<string, string>;
-      const c = r.consigne!;
-      expect(c, mode).toMatch(/profil Facebook/);
-      expect(c, mode).toMatch(/en chemin/);
-      expect(c, mode).toContain(CE_QUI_EST_FACTURE.api.fr);
-      expect(c.indexOf(CE_QUI_EST_FACTURE.api.fr), mode).toBeLessThan(c.indexOf(r.url!));
+  it('🔴 la consigne laisse les questions à la page : ni prix, ni étapes, ni voie ; une reprise dit que la page reprend', async () => {
+    const { consigne } = await demarrer(VIDE);
+    expect(consigne).toMatch(/quelques questions/);
+    expect(consigne).toMatch(/ne choisis rien à sa place/);
+    expect(consigne).not.toMatch(/€|carte|numéro fourni|application|1\)/);
+    for (const [cas, etat] of REPRISES) {
+      const reprise = (await demarrer(etat)).consigne!;
+      expect(reprise, cas).toMatch(/reprend là où la connexion s’est arrêtée/);
+      expect(reprise, cas).not.toMatch(/quelques questions/);
     }
   });
 
-  it('🔴 WhatsApp ordinaire au mode apporte (jaune 3 du lot 3a) : un numéro qui sert dans WhatsApp va en coexistence, dit avant le lien', async () => {
-    const apporte = await outil('start_whatsapp_connection').executer(monter(() => VIDE).deps, 't1', { mode: 'apporte' }, PERSONNE) as Record<string, string>;
-    const c = apporte.consigne!;
-    expect(c).toMatch(/rappelle start_whatsapp_connection avec mode égal à « coexistence »/);
-    expect(c).toMatch(/ne l’envoie jamais vers un autre numéro/);
-    expect(c.indexOf('« coexistence »')).toBeLessThan(c.indexOf(apporte.url!));
-    const fourni = await outil('start_whatsapp_connection').executer(monter(() => VIDE).deps, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
-    expect(fourni.consigne).not.toMatch(/rappelle start_whatsapp_connection avec mode égal à « coexistence »/);
-    const description = outil('start_whatsapp_connection').description;
-    expect(description).not.toMatch(/until it is removed from it/);
-    expect(description).toMatch(/goes through `coexistence`, never to another number/);
-  });
-
-  it('🔴 numéro fourni : ce qu’est le code de vérification, et pourquoi il arrive chez nous ; pas pour son propre numéro', async () => {
-    const fourni = await outil('start_whatsapp_connection').executer(monter(() => VIDE).deps, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
-    expect(fourni.consigne).toContain(CODE_VERIFICATION_FOURNI.fr);
-    const apporte = await outil('start_whatsapp_connection').executer(monter(() => VIDE).deps, 't1', { mode: 'apporte' }, PERSONNE) as Record<string, string>;
-    expect(apporte.consigne).not.toContain(CODE_VERIFICATION_FOURNI.fr);
-  });
-
-  it('🔴 onboarding du 2026-11-07 : la consigne porte l’adresse elle-même, dans les quatre modes', async () => {
-    for (const mode of ['fourni', 'apporte', 'coexistence', 'fourni_application'] as const) {
-      const { deps } = monter(() => VIDE);
-      const r = await outil('start_whatsapp_connection').executer(deps, 't1', { mode }, PERSONNE) as Record<string, string>;
-      expect(r.consigne, mode).toContain(r.url!);
+  it('🔴 refuse un numéro déjà connecté, ou relié et pas encore activé par Meta, quoi que l’IA envoie', async () => {
+    for (const args of [{}, { mode: 'coexistence' }, { mode: 'fourni' }]) {
+      await expect(demarrer({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: false } }, args))
+        .rejects.toThrow('Cet espace a déjà un numéro WhatsApp connecté : il n’y a rien à brancher.');
+      await expect(demarrer({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: true } }, args)).rejects.toThrow(/Activer le numéro/);
     }
+    await expect(demarrer({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: false } })).rejects.toBeInstanceOf(RefusOutil);
   });
 
-  it('le mode apporté est porté par le jeton, et sa consigne parle de l’application WhatsApp', async () => {
-    const { deps } = monter(() => VIDE);
-    const r = await outil('start_whatsapp_connection').executer(deps, 't1', { mode: 'apporte' }, PERSONNE) as Record<string, string>;
-    expect((await verifyLienNumero(r.url!.split('#')[1]!, SECRET))?.mode).toBe('apporte');
-    // La description est en anglais depuis le 2026-10-14 (répertoire de Claude).
-    expect(outil('start_whatsapp_connection').description).toMatch(/WhatsApp app/);
+  it('🔴 le lien porte le nom de l’IA quand il est connu, et rien sinon', async () => {
+    expect(await jetonDe((await demarrer(VIDE, {}, appelant({ ia: 'Hermes Agent' }))).url)).toEqual({ ...A_QUI, ia: 'Hermes Agent' });
+    expect(await jetonDe((await demarrer(COUPEE, {}, appelant({ ia: 'Muse' }))).url)).toEqual({ ...A_QUI, mode: 'coexistence', ia: 'Muse' });
+    expect(await jetonDe((await demarrer(VIDE, {}, appelant())).url)).toEqual(A_QUI);
   });
 
-  it('🔴 refuse quand un numéro est déjà connecté, et un mode inconnu', async () => {
-    const { deps } = monter(() => ({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: false } }));
-    await expect(outil('start_whatsapp_connection').executer(deps, 't1', { mode: 'fourni' }, PERSONNE)).rejects.toBeInstanceOf(RefusOutil);
-    const vide = monter(() => VIDE).deps;
-    await expect(outil('start_whatsapp_connection').executer(vide, 't1', { mode: 'autre' }, PERSONNE)).rejects.toBeInstanceOf(RefusOutil);
+  it('🔴 notre numéro payant se tait pour un client d’OpenAI, et dans l’espace d’une agence ou de son marchand', async () => {
+    expect(await jetonDe((await demarrer(VIDE, {}, appelant({ sansVente: true }))).url)).toEqual({ ...A_QUI, sansVente: true });
+    for (const agence of ['agence', 'marchand'] as const) {
+      expect(await jetonDe((await demarrer(VIDE, {}, appelant(), { agence })).url), agence).toEqual({ ...A_QUI, sansVente: true });
+    }
   });
 });
 
 describe('watch_whatsapp_connection', () => {
   const ATTRIBUE: EtatConnexion = { ...VIDE, fourni: '+441235619343' };
 
-  it('🔴 une coexistence coupée par Meta n’est pas « connectée » : Claude le dit, et l’attente en coexistence continue', async () => {
-    const COUPE: EtatConnexion = { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false, coexistence: true, coupee: true } };
-    const sans = await outil('watch_whatsapp_connection').executer(monter(() => COUPE).deps, 't1', {}, PERSONNE) as Record<string, unknown>;
-    expect(sans.etat).toMatchObject({ connecte: false, coexistence: false, coexistence_coupee: true });
-    expect(sans.suite).toMatch(/Meta a coupé la liaison/);
-    expect(sans.suite).toMatch(/start_whatsapp_connection avec mode « coexistence »/);
+  it('🔴 une coexistence coupée par Meta n’est pas « connectée » : l’IA le dit, et l’attente continue avec le lien qui la refait', async () => {
+    const r = await outil('watch_whatsapp_connection').executer(monter(() => COUPEE).deps, 't1', {}, PERSONNE) as Record<string, unknown>;
+    expect(r.etat).toMatchObject({ connecte: false, coexistence: false, coexistence_coupee: true });
+    expect(r.suite).toMatch(/Meta a coupé la liaison/);
+    expect(r.suite).toContain(String(r.lien));
+    expect(r.suite).toMatch(/coexistence vaut true/);
+    // L'état reste coupé jusqu'au bout : renvoyer à start_whatsapp_connection tournerait en rond.
+    expect(r.suite).not.toMatch(/(appelle|rappelle) start_whatsapp_connection/i);
     // La raison de Meta, quand il l'a donnée : jamais « deux semaines sans l'ouvrir » pour un numéro passé dans l'autre application.
-    const PASSE: EtatConnexion = { ...COUPE, connecte: { ...COUPE.connecte!, raisonCoupure: 'BUSINESS_DOWNGRADE' } };
+    const PASSE: EtatConnexion = { ...COUPEE, connecte: { ...COUPEE.connecte!, raisonCoupure: 'BUSINESS_DOWNGRADE' } };
     const passe = await outil('watch_whatsapp_connection').executer(monter(() => PASSE).deps, 't1', {}, PERSONNE) as Record<string, unknown>;
     expect(passe.suite).toMatch(/l’application WhatsApp ordinaire/);
     expect(passe.suite).not.toMatch(/deux semaines/);
-    const enCoexistence = await outil('watch_whatsapp_connection').executer(monter(() => COUPE).deps, 't1', { mode: 'coexistence' }, PERSONNE) as Record<string, unknown>;
-    expect(enCoexistence.suite).toMatch(/pas encore relié à l’API/);
   });
   const AVEC_CODE: EtatConnexion = { ...ATTRIBUE, code: { code: '123456', recuLe: '2026-10-06T08:53:01.000Z' } };
 
@@ -308,7 +330,7 @@ describe('watch_whatsapp_connection', () => {
     expect(String(r.suite)).not.toMatch(/Rien n’a encore bougé/);
   });
 
-  it('rien encore : la suite dit de redonner le lien et ses étapes si la personne revient', async () => {
+  it('rien encore : la suite dit de redonner le lien si la personne revient', async () => {
     const { deps } = monter(() => VIDE);
     const r = await outil('watch_whatsapp_connection').executer(deps, 't1', {}, PERSONNE) as Record<string, unknown>;
     expect(String(r.suite)).toMatch(/lien/);
@@ -319,99 +341,44 @@ describe('watch_whatsapp_connection', () => {
    * L'onboarding du 2026-11-07 : Claude a dit « ce lien expire à 19 h 19, je surveille », sans jamais écrire le lien, et
    * a tourné 2 min 30 dans l'attente. Tant que rien n'a bougé, l'attente redonne un lien neuf et exige qu'il soit écrit.
    */
-  it('🔴 rien n’a bougé, mode passé : l’attente rend un lien neuf, pour cet espace, cette personne et ce mode', async () => {
-    // Un numéro fourni : start_whatsapp_connection a retenu sa destination (0280), que le lien neuf suit.
-    const cas = [
-      ['coexistence', VIDE], ['apporte', VIDE],
-      ['fourni', { ...VIDE, destination: 'api' }], ['fourni_application', { ...VIDE, destination: 'application' }],
-    ] as const;
-    for (const [mode, etat] of cas) {
-      const { deps } = monter(() => etat);
-      const r = await outil('watch_whatsapp_connection').executer(deps, 't1', { mode }, PERSONNE) as { lien: string | null; suite: string };
-      expect(r.lien, mode).toMatch(/^https:\/\/console\.exemple\.test\/brancher#/);
-      expect(await verifyLienNumero(r.lien!.split('#')[1]!, SECRET), mode)
-        .toEqual({ tenantId: 't1', userId: 'u-admin', mode, emisLe: expect.any(Number) });
-      expect(r.suite, mode).toContain(r.lien!);
-      expect(r.suite, mode).toMatch(/ne voit pas/);
-      // Pas de répétition à chaque tour : seulement si son dernier message ne contenait aucun lien de connexion, et
-      // chaque réponse en porte un neuf qui vaut les précédents.
-      expect(r.suite, mode).toMatch(/dernier message/);
-      expect(r.suite, mode).toMatch(/ils se valent/);
-    }
-  });
-
-  /**
-   * Jaune 1 de la relecture du lot 1 : l'attente signait des liens que start_whatsapp_connection refuse, ou d'un autre
-   * mode que celui que la suite suit. Un lien de la fenêtre de Meta pendant que la suite dit de taper le code dans
-   * l'application, c'est un code perdu (une demande de plus sur les dix que Meta tolère en 72 heures).
-   */
-  it('🔴 jamais de lien neuf que start refuserait, ni d’un autre mode que la destination retenue : le rappel seul', async () => {
-    const refus: Array<[Record<string, unknown>, EtatConnexion]> = [
-      [{ mode: 'coexistence', filiere: 'application' }, VIDE],
-      [{ mode: 'fourni_application', filiere: 'application' }, VIDE],
-      [{ mode: 'apporte', filiere: 'application' }, VIDE],
-      [{ mode: 'fourni', filiere: 'application' }, VIDE],
-      [{ mode: 'fourni' }, { ...VIDE, destination: 'application' }],
-      [{ mode: 'fourni_application' }, { ...VIDE, destination: 'api' }],
-      [{ mode: 'fourni' }, VIDE],
-      [{ mode: 'inconnu' }, VIDE],
+  it('🔴 rien n’a bougé : l’attente rend un lien neuf, le même que start donnerait, quoi que l’IA envoie', async () => {
+    const cas: Array<readonly [string, EtatConnexion]> = [
+      ...SANS_REPRISE,
+      // Les reprises où la personne n'a peut-être jamais eu le lien : pas un numéro déjà attribué dont elle suit les étapes.
+      ...REPRISES.filter(([, e]) => e.fourni === null && e.application?.statut !== 'relie').map(([c, e]) => [c, e] as const),
     ];
-    for (const [args, etat] of refus) {
-      const { deps } = monter(() => etat);
-      const r = await outil('watch_whatsapp_connection').executer(deps, 't1', args, PERSONNE) as { lien: string | null; suite: string };
-      expect(r.lien, JSON.stringify([args, etat.destination])).toBeNull();
-      // Le rappel reste : il renvoie au lien de start_whatsapp_connection.
-      expect(r.suite, JSON.stringify(args)).toMatch(/start_whatsapp_connection t’a rendu/);
-    }
-    expect(modeDuLienNeuf(VIDE, 'api', 'coexistence')).toBe('coexistence');
-    expect(modeDuLienNeuf({ ...VIDE, destination: 'api' }, 'api', 'fourni')).toBe('fourni');
-    expect(modeDuLienNeuf({ ...VIDE, destination: 'application' }, 'api', 'fourni_application')).toBe('fourni_application');
-    // Un numéro fourni mis dans l'application mais sans compte créé (aucun code capté) : la reprise est fourni_application,
-    // pas encore la coexistence.
-    expect(modeDuLienNeuf({ ...VIDE, fourni: '+441235619343', destination: 'application' }, 'api', 'coexistence')).toBeNull();
-    // Un numéro fourni ATTRIBUÉ : sa destination retenue écarte toujours apporte et coexistence (son code se perdrait).
-    expect(modeDuLienNeuf({ ...VIDE, fourni: '+441235619343', destination: 'api' }, 'api', 'coexistence')).toBeNull();
-    expect(modeDuLienNeuf({ ...VIDE, fourni: '+441235619343', destination: 'application' }, 'api', 'apporte')).toBeNull();
-    expect(modeDuLienNeuf({ ...VIDE, fourni: '+441235619343', destination: 'api' }, 'api', 'apporte')).toBeNull();
-  });
-
-  /**
-   * Julien, 2026-11-18 : il choisit un numéro fourni dans l'application, puis « finalement j'ai déjà un numéro sur mon
-   * app ». Avant de payer, aucun numéro n'est attribué : la destination retenue ne doit plus lui refuser le lien de son
-   * propre numéro, sinon il ne lui reste que la page « Payer 3,50 € ».
-   */
-  it('🔴 changement d’avis avant tout numéro attribué : le lien neuf de son propre numéro ou de son application', async () => {
-    for (const destination of ['application', 'api'] as const) {
-      for (const mode of ['coexistence', 'apporte'] as const) {
-        const { deps } = monter(() => ({ ...VIDE, destination }));
-        const r = await outil('watch_whatsapp_connection').executer(deps, 't1', { mode }, PERSONNE) as { lien: string | null };
-        expect(r.lien, `${destination} ${mode}`).toMatch(/\/brancher#/);
-        expect((await verifyLienNumero(r.lien!.split('#')[1]!, SECRET))?.mode, `${destination} ${mode}`).toBe(mode);
+    for (const [nom, etat] of cas) {
+      for (const args of [{}, { mode: 'fourni' }, { mode: 'inconnu' }]) {
+        const { deps } = monter(() => etat);
+        const r = await outil('watch_whatsapp_connection').executer(deps, 't1', args, PERSONNE, 'mcp', appelant({ ia: 'Muse', sansVente: true })) as { lien: string | null; suite: string };
+        expect(r.lien, nom).toMatch(/^https:\/\/console\.exemple\.test\/brancher#/);
+        expect(await jetonDe(r.lien), nom).toEqual({ ...A_QUI, ...lienDuServeur(etat), ia: 'Muse', sansVente: true });
+        expect(r.suite, nom).toContain(r.lien!);
+        expect(r.suite, nom).toMatch(/ne voit pas/);
+        // Pas de répétition à chaque tour : seulement si son dernier message ne contenait aucun lien de connexion, et
+        // chaque réponse en porte un neuf qui vaut les précédents.
+        expect(r.suite, nom).toMatch(/dernier message/);
+        expect(r.suite, nom).toMatch(/ils se valent/);
       }
     }
   });
 
-  /**
-   * Jaune B1 de la relecture du lot 2 : la reprise que le serveur PRESCRIT (`modeDeReprise`), un numéro fourni déjà dans
-   * l'application dont le compte est créé, se garde par la fenêtre de Meta. La suite de Johan (2026-11-06) : passé
-   * l'heure du lien, l'attente doit pouvoir en redonner un neuf en coexistence.
-   */
-  it('🔴 la reprise prescrite (numéro fourni dans l’application, compte créé) : le lien neuf de la coexistence', async () => {
-    const REPRISE: EtatConnexion = { ...VIDE, fourni: '+441235619343', destination: 'application', codeDejaCapte: true };
-    const { deps } = monter(() => REPRISE);
-    const r = await outil('watch_whatsapp_connection').executer(deps, 't1', { mode: 'coexistence' }, PERSONNE) as { lien: string | null; suite: string };
-    expect(r.lien).toMatch(/\/brancher#/);
-    expect(await verifyLienNumero(r.lien!.split('#')[1]!, SECRET)).toEqual({ tenantId: 't1', userId: 'u-admin', mode: 'coexistence', emisLe: expect.any(Number) });
-    expect(r.suite).toContain(r.lien!);
+  it('🔴 dans l’espace d’une agence, le lien neuf de l’attente tait aussi notre numéro payant', async () => {
+    const { deps } = monter(() => VIDE, { agence: 'marchand' });
+    const r = await outil('watch_whatsapp_connection').executer(deps, 't1', {}, PERSONNE) as { lien: string };
+    expect(await jetonDe(r.lien)).toEqual({ ...A_QUI, sansVente: true });
   });
 
-  it('🔴 rien n’a bougé, sans mode (un plugin 0.3.28) : pas de lien neuf, la suite renvoie à celui de start_whatsapp_connection', async () => {
-    const { deps } = monter(() => VIDE);
+  /**
+   * La suite de Johan (2026-11-06) : un numéro fourni déjà dans l'application, son compte créé, se garde par la fenêtre de
+   * Meta. Passé l'heure du lien, l'attente en redonne un neuf, sur cette étape.
+   */
+  it('🔴 la reprise prescrite (numéro fourni dans l’application, compte créé) : le lien neuf qui garde l’application', async () => {
+    const REPRISE: EtatConnexion = { ...VIDE, fourni: '+441235619343', destination: 'application', codeDejaCapte: true };
+    const { deps } = monter(() => REPRISE);
     const r = await outil('watch_whatsapp_connection').executer(deps, 't1', {}, PERSONNE) as { lien: string | null; suite: string };
-    expect(r.lien).toBeNull();
-    expect(r.suite).toMatch(/start_whatsapp_connection/);
-    expect(r.suite).toMatch(/en entier/i);
-    expect(r.suite).toMatch(/dernier message/);
+    expect(await jetonDe(r.lien)).toEqual({ ...A_QUI, mode: 'coexistence' });
+    expect(r.suite).toContain(r.lien!);
   });
 
   it('🔴 dès qu’un signe arrive (numéro attribué, code, numéro connecté, paiement), plus de lien ni de rappel', async () => {
@@ -473,21 +440,12 @@ describe('les outils de l’abonnement du numéro (livraison B)', () => {
     expect(r.etat).toMatchObject({ inclus_dans_le_pro: true });
   });
 
-  it('🔴 lot 2 du 2026-11-17 : en essai du Pro, Claude dit le prix, la déduction de la première facture ET le non-remboursement (lot 5), dans les trois consignes', async () => {
+  it('🔴 lot 2 du 2026-11-17 : en essai du Pro, le prix du numéro dit la déduction de la première facture ET le non-remboursement (lot 5)', async () => {
     const enEssai = monter(() => ({ ...VIDE, essaiPro: true }));
-    for (const mode of ['fourni', 'fourni_application'] as const) {
-      const r = await outil('start_whatsapp_connection').executer(enEssai.deps, 't1', { mode }, PERSONNE) as Record<string, string>;
-      expect(r.consigne, mode).toMatch(/Payer 3,50 € HT par mois/);
-      expect(r.consigne, mode).toMatch(/déduits de sa première facture de formule Pro, et ne lui sont pas remboursés s’il ne la garde pas au bout de l’essai/);
-    }
-    const app = await outil('start_whatsapp_connection').executer(enEssai.deps, 't1', { mode: 'fourni', filiere: 'application' }, PERSONNE) as Record<string, string>;
-    expect(app.consigne).toMatch(/déduits de sa première facture de formule Pro, et ne lui sont pas remboursés/);
     expect(await outil('get_number_subscription').executer(enEssai.deps, 't1', {}, null))
       .toMatchObject({ inclus_dans_le_pro: false, prix: '3,50 € HT par mois, déduits de la première facture de formule Pro, non remboursés sans formule Pro au bout de l’essai (essai en cours)' });
-    // Hors essai, rien de plus qu'avant : le prix seul.
-    const horsEssai = monter(() => VIDE);
-    const r = await outil('start_whatsapp_connection').executer(horsEssai.deps, 't1', { mode: 'fourni' }, PERSONNE) as Record<string, string>;
-    expect(r.consigne).not.toMatch(/déduits/);
+    // Hors essai, le prix seul.
+    expect(await outil('get_number_subscription').executer(monter(() => VIDE).deps, 't1', {}, null)).toMatchObject({ prix: '3,50 € HT par mois' });
   });
 
   it('🔴 manage_number_subscription : le portail de Stripe au nom de la personne, compté dans les opérations lourdes', async () => {
@@ -585,175 +543,67 @@ describe('les deux outils dans le catalogue', () => {
     expect(avecCle).not.toContain('watch_whatsapp_connection');
   });
 
+  it('🔴 ni mode, ni filière, ni numéro annoncés : l’IA n’a rien à choisir, et l’ancienne liste reste acceptée', () => {
+    expect(outil('start_whatsapp_connection').entree).toEqual({ type: 'object', properties: {}, additionalProperties: false });
+    expect(Object.keys(outil('watch_whatsapp_connection').entree.properties)).toEqual(['etat_connu']);
+    // Aucun autre outil n'ignore une clé : un critère ignoré élargirait ce qu'il touche.
+    expect(OUTILS.filter((o) => o.clesHeritees !== undefined).map((o) => [o.nom, o.clesHeritees])).toEqual(
+      ['start_whatsapp_connection', 'watch_whatsapp_connection'].map((nom) => [nom, ['mode', 'filiere', 'numero']]),
+    );
+  });
+
   it('les bornes de l’empreinte sont annoncées dans le schéma', () => {
     const p = outil('watch_whatsapp_connection').entree.properties.etat_connu!;
     expect(p.maxLength).toBe(16);
     expect(p.pattern).toBe('^[0-9a-f]{16}$');
-    expect(outil('start_whatsapp_connection').entree.properties.mode!.enum).toEqual(['fourni', 'apporte', 'coexistence', 'fourni_application']);
   });
 });
 
-/**
- * LA COEXISTENCE PAR CLAUDE (plan `docs/superpowers/plans/2026-10-24-coexistence.md`, tâche 4) : le numéro de
- * l'application WhatsApp Business de la personne, gardé dans l'application. Le seul mode accepté sur un espace relié par
- * QR code : c'est son passage à l'API, sur le même numéro.
- */
-describe('start_whatsapp_connection en coexistence', () => {
-  /** Un espace relié par QR code : son compte de l'application vaut « connecté », sous son numéro. */
-  const QR_CODE: EtatConnexion = {
-    ...VIDE, connecte: { chiffres: '441555479304', aActiver: false }, application: { statut: 'relie', numero: '441555479304' },
-  };
-  const demarrer = (etat: EtatConnexion, args: Record<string, unknown>) =>
-    outil('start_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<Record<string, string>>;
-
-  it('🔴 accepté sur un espace relié par QR code : le jeton porte le mode, sans filière', async () => {
-    const r = await demarrer(QR_CODE, { mode: 'coexistence' });
-    expect(await verifyLienNumero(r.url!.split('#')[1]!, SECRET)).toEqual({ tenantId: 't1', userId: 'u-admin', mode: 'coexistence', emisLe: expect.any(Number) });
-  });
-
-  it('accepté sur un espace sans rien, et avec la filière « api » dite', async () => {
-    expect((await demarrer(VIDE, { mode: 'coexistence' })).url).toMatch(/\/brancher#/);
-    expect((await demarrer(VIDE, { mode: 'coexistence', filiere: 'api' })).url).toMatch(/\/brancher#/);
-  });
-
-  it('🔴 la consigne : le lien en entier, la fenêtre de Meta et l’application, ce qui est facturé, et l’attente en coexistence', async () => {
-    const { consigne } = await demarrer(VIDE, { mode: 'coexistence' });
-    expect(consigne).toMatch(/en entier/i);
-    expect(consigne).toMatch(/bloc de code/);
-    // La fenêtre de Meta et l'application : ses cinq temps, dont le profil Facebook, le compte créé en chemin et le QR code.
-    for (const e of ETAPES_FENETRE_GARDER) expect(consigne).toContain(e.fr);
-    // Et le numéro y reste (gardé de l'ancienne version de ce test, jaune 8 de la relecture du lot 1).
-    expect(consigne).toMatch(/son numéro reste dans l’application/);
-    // Ce qui est facturé : ce qu'elle tape reste gratuit, ce que Messaging Me envoie est facturé par Meta.
-    expect(consigne).toContain(CE_QUI_EST_FACTURE.application.fr);
-    expect(consigne).toMatch(/watch_whatsapp_connection avec mode égal à « coexistence »/);
-    // Le prérequis du numéro n'est pas dit : le numéro de l'application est déjà choisi.
-    expect(consigne).not.toContain(PREREQUIS_META[2]!.fr);
-  });
-
-  /**
-   * L'onboarding du 2026-11-07 : Claude a dit « avec l'app, Meta facture forcément sur ta carte », comme si tout était
-   * payant, et n'a rien annoncé de la fenêtre de Meta. Julien : expliquer le déroulé AVANT, et nuancer qui paie.
-   */
-  it('🔴 avant le lien : ce qui va se passer, puis qui paie (la nuance AVANT la note sur la carte), puis le mode op', async () => {
-    const r = await demarrer(VIDE, { mode: 'coexistence' });
-    const c = r.consigne!;
-    const lien = c.indexOf(r.url!);
-    expect(c.indexOf(ETAPES_FENETRE_GARDER[0]!.fr)).toBeLessThan(lien);
-    expect(c.indexOf(CE_QUI_EST_FACTURE.application.fr)).toBeLessThan(lien);
-    expect(c.indexOf(CE_QUI_EST_FACTURE.application.fr)).toBeLessThan(c.indexOf(NOTE_CARTE_APPLICATION.fr));
-    expect(c).toContain(AIDE_GARDER_APPLICATION.fr);
-    expect(c).toContain(AIDE_GARDER_APPLICATION.en);
-    // La personne peut demander les étapes de la carte : Claude les a sous la main.
-    expect(c).toContain(ETAPES_CARTE_META[0]!.fr);
-  });
-
-  /** Le mode op du numéro fourni en vidéo (lot 6) : donné AVANT le lien, et seulement à ce mode. */
-  it('🔴 fourni : la page de la vidéo du parcours avant le lien, en français et en anglais ; aucun autre mode ne la cite', async () => {
-    const r = await demarrer(VIDE, { mode: 'fourni' });
-    const c = r.consigne!;
-    expect(c.indexOf(AIDE_NUMERO_FOURNI.fr)).toBeGreaterThan(-1);
-    expect(c.indexOf(AIDE_NUMERO_FOURNI.fr)).toBeLessThan(c.indexOf(r.url!));
-    expect(c).toContain(AIDE_NUMERO_FOURNI.en);
-    for (const mode of ['apporte', 'coexistence', 'fourni_application']) {
-      expect((await demarrer(VIDE, { mode })).consigne, mode).not.toContain(AIDE_NUMERO_FOURNI.fr);
-    }
-  });
-
-  /** Claude renvoie vers les pages (lot 4b) : la page de dépannage, si ça bloque, après le lien, dans chaque mode. */
-  it('🔴 la page de dépannage finit la consigne des quatre modes de la fenêtre de Meta, en français et en anglais', async () => {
-    for (const mode of ['fourni', 'apporte', 'coexistence', 'fourni_application']) {
-      const r = await demarrer(VIDE, { mode });
-      const c = r.consigne!;
-      expect(c, mode).toContain(AIDE_DEPANNAGE.fr);
-      expect(c, mode).toContain(AIDE_DEPANNAGE.en);
-      expect(c.indexOf(AIDE_DEPANNAGE.fr), mode).toBeGreaterThan(c.indexOf(r.url!));
-    }
-  });
-
-  it('🔴 refusé avec la filière application : la coexistence est l’API officielle', async () => {
-    await expect(demarrer(QR_CODE, { mode: 'coexistence', filiere: 'application' })).rejects.toThrow('coexistence : la filière est « api »');
-  });
-
-  it('🔴 refusé quand un numéro de Meta est relié, activé ou non (le message d’aujourd’hui)', async () => {
-    await expect(demarrer({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: false } }, { mode: 'coexistence' }))
-      .rejects.toThrow('Cet espace a déjà un numéro WhatsApp connecté : il n’y a rien à brancher.');
-    await expect(demarrer({ ...VIDE, connecte: { chiffres: '33600000000', aActiver: true } }, { mode: 'coexistence' }))
-      .rejects.toThrow(/Activer le numéro/);
-  });
-
-  it('🔴 accepté sur un numéro dont Meta a coupé la coexistence (tâche 6) ; fourni et apporte y restent refusés', async () => {
-    const COUPE: EtatConnexion = { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false, coexistence: true, coupee: true } };
-    const r = await demarrer(COUPE, { mode: 'coexistence' });
-    expect(await verifyLienNumero(r.url!.split('#')[1]!, SECRET)).toEqual({ tenantId: 't1', userId: 'u-admin', mode: 'coexistence', emisLe: expect.any(Number) });
-    for (const mode of ['fourni', 'apporte'] as const) {
-      await expect(demarrer(COUPE, { mode }), mode).rejects.toThrow('Cet espace a déjà un numéro WhatsApp connecté');
-    }
-  });
-
-  it('🔴 fourni et apporte restent refusés sur un espace relié par QR code', async () => {
-    for (const mode of ['fourni', 'apporte'] as const) {
-      await expect(demarrer(QR_CODE, { mode }), mode).rejects.toThrow('Cet espace a déjà un numéro WhatsApp connecté');
-    }
-  });
-
-  it('la description le dit, en anglais comme les autres modes', () => {
-    const d = outil('start_whatsapp_connection');
-    expect(d.description).toContain('`coexistence`: the person\'s own number, kept in the WhatsApp Business app on their phone; '
-      + 'messages sent through Messaging Me are official templates billed by Meta, those typed in the app stay free');
-    expect(d.entree.properties.mode!.description).toMatch(/coexistence/);
-  });
-});
-
+/** Garder l'application (plan `docs/superpowers/plans/2026-10-24-coexistence.md`) : ce que l'attente en dit, par l'état seul. */
 describe('watch_whatsapp_connection en coexistence', () => {
   const EN_COEXISTENCE: EtatConnexion = { ...VIDE, connecte: { chiffres: '441555479304', aActiver: false, coexistence: true } };
-  const QR_CODE: EtatConnexion = {
-    ...VIDE, connecte: { chiffres: '441555479304', aActiver: false }, application: { statut: 'relie', numero: '441555479304' },
-  };
   const attendre = (etat: EtatConnexion, args: Record<string, unknown> = {}) =>
     outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<{ etat: Record<string, unknown>; suite: string }>;
 
   it('🔴 relié en coexistence : l’état le rend (coexistence: true), et la suite est celle d’un numéro connecté', async () => {
-    const r = await attendre(EN_COEXISTENCE, { mode: 'coexistence' });
+    const r = await attendre(EN_COEXISTENCE);
     expect(r.etat).toMatchObject({ connecte: true, coexistence: true, numero_connecte: '+441555479304' });
     expect(r.suite).toMatch(/get_setup_state/);
-    // Sans le mode aussi : c'est l'état, pas la question.
-    expect((await attendre(EN_COEXISTENCE)).etat).toMatchObject({ coexistence: true });
   });
 
-  it('🔴 en mode coexistence, encore relié par QR code : ni « fini », ni la suite du QR code', async () => {
-    const r = await attendre(QR_CODE, { mode: 'coexistence' });
+  it('🔴 relié par QR code : fini s’il vient de l’être, et pas fini tant qu’un passage par Meta est en cours', async () => {
+    const r = await attendre(PAR_QR_CODE);
     expect(r.etat).toMatchObject({ coexistence: false });
-    expect(r.suite).not.toMatch(/fini/);
-    expect(r.suite).toMatch(/coexistence vaut true/);
+    expect(r.suite).toMatch(/branchement est fini/);
+    expect(r.suite).toMatch(/Si tu lui as donné un lien pour passer ce même numéro par Meta, ce n’est pas fini/);
+    expect(r.suite).toMatch(/coexistence vaille true/);
     expect(r.suite).toMatch(/etat_connu/);
-    // L'appareil que WhatsApp vient de délier en chemin ne fait pas redonner un QR code.
-    const delie = await attendre({ ...QR_CODE, connecte: null, application: { statut: 'deconnecte', numero: '441555479304' } }, { mode: 'coexistence' });
-    expect(delie.suite).not.toMatch(/filiere « application »/);
-    expect(delie.suite).toMatch(/coexistence vaut true/);
-  });
-
-  it('🔴 un espace relié par QR code qui passe en garder l’application : l’attente porte aussi le lien neuf', async () => {
-    const r = await attendre(QR_CODE, { mode: 'coexistence' }) as unknown as { lien: string | null; suite: string };
-    expect(r.lien).toMatch(/\/brancher#/);
-    expect(r.suite).toContain(r.lien!);
-  });
-
-  it('hors mode coexistence, la suite du QR code est celle d’aujourd’hui', async () => {
-    expect((await attendre(QR_CODE)).suite).toMatch(/branchement est fini/);
   });
 
   it('🔴 plus aucun nouveau QR code proposé (2026-10-30) : un appareil retiré ou endormi garde l’application, par Meta', async () => {
     for (const statut of ['deconnecte', 'sommeil'] as const) {
-      const { suite } = await attendre({ ...QR_CODE, connecte: null, application: { statut, numero: '441555479304' } });
-      expect(suite, statut).not.toMatch(/filiere « application »/);
-      expect(suite, statut).toMatch(/mode « coexistence »/);
+      const { suite } = await attendre(compteApplication(statut));
+      expect(suite, statut).toMatch(/Ne propose pas de nouveau QR code/);
+      expect(suite, statut).toMatch(/garder l’application WhatsApp Business et relier le même numéro par Meta/);
+      for (const e of ETAPES_RELIER_APPLICATION) expect(suite, statut).not.toContain(e.fr);
     }
-    const banni = await attendre({ ...QR_CODE, connecte: null, application: { statut: 'banni', numero: '441555479304' } });
+    const banni = await attendre(compteApplication('banni'));
+    expect(banni.suite).toMatch(/un autre numéro/);
     expect(banni.suite).toMatch(/fenêtre de Meta/);
-    // Ce que Claude lit de la filière : ne jamais la proposer.
-    const filiere = (outil('start_whatsapp_connection').entree as { properties: Record<string, { description: string }> }).properties.filiere!;
-    expect(filiere.description).toMatch(/no longer offered: never propose it/);
+  });
+
+  it('🔴 un QR code préparé et jamais scanné : le lien des questions par défaut, le QR code pour l’IA qui suit encore cette voie', async () => {
+    const parMeta = await attendre(compteApplication('en_attente')) as unknown as { suite: string; lien: string };
+    // Rien ne dit que la personne veut encore ce numéro, ni qu'il est dans l'application : ni voie imposée, ni attente de coexistence.
+    expect(parMeta.suite).toMatch(/Rien n’a encore bougé/);
+    expect(parMeta.suite).not.toMatch(/coexistence vaut true/);
+    expect(await jetonDe(parMeta.lien)).toEqual(A_QUI);
+    for (const e of ETAPES_RELIER_APPLICATION) expect(parMeta.suite).not.toContain(e.fr);
+    const parQr = await attendre(compteApplication('en_attente'), { filiere: 'application' });
+    expect(parQr.suite).toContain(ETAPES_RELIER_APPLICATION[0]!.fr);
+    expect(parQr.suite).not.toMatch(/coexistence vaut true/);
+    const code = { code: '345679', recuLe: '2026-10-31T10:00:00.000Z' };
+    expect((await attendre({ ...compteApplication('en_attente'), code }, { filiere: 'application' })).suite).toMatch(/Écris ce code en entier.*puis scanne le QR code/);
   });
 
   it('🔴 l’empreinte change quand la coexistence arrive, et pas autrement', () => {
@@ -774,16 +624,33 @@ describe('watch_whatsapp_connection après un numéro de l’application refusé
       etat: Record<string, unknown>; suite: string; empreinte: string;
     }>;
 
-  it('🔴 la suite fait relancer en coexistence, avant la reprise d’une fenêtre sans retour, et l’état porte l’heure du refus', async () => {
-    const r = await attendre({ ...VIDE, numeroDeLApplication: REFUS, fenetreSansRetour: REFUS }, { mode: 'apporte' });
-    expect(r.suite).toMatch(/start_whatsapp_connection avec mode coexistence/);
+  it('🔴 la suite fait garder l’application, avant la reprise d’une fenêtre sans retour, et l’état porte l’heure du refus', async () => {
+    const r = await attendre({ ...VIDE, numeroDeLApplication: REFUS, fenetreSansRetour: REFUS });
+    expect(r.suite).toMatch(/se relie en gardant l’application/);
+    expect(r.suite).toContain('« Garder mon application WhatsApp Business »');
     expect(r.suite).not.toContain(BOUTON_REPRENDRE);
     expect(r.etat).toMatchObject({ connecte: false, numero_de_l_application_le: REFUS });
   });
 
-  it('🔴 une attente déjà en coexistence n’est pas renvoyée en boucle vers un nouveau lien', async () => {
-    const r = await attendre({ ...VIDE, numeroDeLApplication: REFUS }, { mode: 'coexistence' });
-    expect(r.suite).not.toMatch(/mode coexistence/);
+  it('🔴 le refus reste dit une heure : la suite porte son lien et ne renvoie pas en boucle à start_whatsapp_connection', async () => {
+    const r = await attendre({ ...VIDE, numeroDeLApplication: REFUS }) as unknown as { suite: string; lien: string };
+    expect(r.suite).toContain(r.lien);
+    expect(r.suite).not.toMatch(/(appelle|rappelle) (tout de suite )?start_whatsapp_connection/i);
+  });
+
+  it('🔴 une fenêtre rouverte APRÈS le refus et revenue sans réponse : « Reprendre la connexion », plus le refus', async () => {
+    // L'attente ne reçoit plus de mode qui dise que la personne a suivi le refus : le signe le plus récent décide.
+    const apres = await attendre({ ...VIDE, numeroDeLApplication: REFUS, fenetreSansRetour: '2026-12-17T00:09:00.000Z' });
+    expect(apres.suite).toContain(`« ${BOUTON_REPRENDRE} »`);
+    expect(apres.suite).not.toMatch(/Meta a refusé le numéro/);
+    // Une fenêtre sans réponse d'AVANT le refus ne le masque pas.
+    const avant = await attendre({ ...VIDE, numeroDeLApplication: REFUS, fenetreSansRetour: '2026-12-17T00:01:00.000Z' });
+    expect(avant.suite).toMatch(/Meta a refusé le numéro/);
+    expect(avant.suite).not.toContain(BOUTON_REPRENDRE);
+  });
+
+  it('🔴 le libellé est celui du bouton de la page, sous l’erreur de Meta', () => {
+    expect(readFileSync(join(__dirname, '..', 'web', 'components', 'AideErreurMeta.tsx'), 'utf8')).toContain("t('Garder mon application WhatsApp Business', ");
   });
 
   it('l’empreinte change avec le refus : l’attente se réveille', () => {
@@ -793,8 +660,8 @@ describe('watch_whatsapp_connection après un numéro de l’application refusé
 
 describe('watch_whatsapp_connection après une fenêtre de Meta sans retour', () => {
   const ECHEC = '2026-12-15T18:19:28.000Z';
-  const attendre = (etat: EtatConnexion, args: Record<string, unknown> = {}) =>
-    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<{
+  const attendre = (etat: EtatConnexion, o: Parameters<typeof monter>[1] = {}) =>
+    outil('watch_whatsapp_connection').executer(monter(() => etat, o).deps, 't1', {}, PERSONNE) as Promise<{
       etat: Record<string, unknown>; suite: string; empreinte: string; change: boolean; lien: string | null;
     }>;
 
@@ -806,8 +673,20 @@ describe('watch_whatsapp_connection après une fenêtre de Meta sans retour', ()
     expect(r.etat).toMatchObject({ connecte: false, fenetre_sans_retour_le: ECHEC });
   });
 
-  it('🔴 en coexistence aussi (p1xel) : avant la suite « pas encore relié »', async () => {
-    const r = await attendre({ ...VIDE, fenetreSansRetour: ECHEC }, { mode: 'coexistence' });
+  it('🔴 notre numéro WhatsApp quand il existe ; rien sinon, ni quand sa lecture échoue', async () => {
+    const etat: EtatConnexion = { ...VIDE, fenetreSansRetour: ECHEC };
+    expect((await attendre(etat, { numeroAide: '+33 6 00 00 00 00' })).suite).toMatch(/nous écrire sur WhatsApp au \+33 6 00 00 00 00/);
+    for (const numeroAide of [null, 'panne'] as const) {
+      const { suite } = await attendre(etat, { numeroAide });
+      expect(suite).not.toMatch(/nous écrire/);
+      expect(suite).toContain(BOUTON_REPRENDRE);
+    }
+    // Seulement après une fenêtre revenue sans réponse.
+    expect((await attendre(VIDE, { numeroAide: '+33 6 00 00 00 00' })).suite).not.toMatch(/nous écrire/);
+  });
+
+  it('🔴 un QR code préparé aussi : avant la suite « rien n’a encore bougé »', async () => {
+    const r = await attendre({ ...compteApplication('en_attente'), fenetreSansRetour: ECHEC });
     expect(r.suite).toContain(`« ${BOUTON_REPRENDRE} »`);
     expect(r.suite).not.toMatch(/coexistence vaut true/);
   });
@@ -886,64 +765,19 @@ describe('le numéro inclus dans le Pro', () => {
  * décision de Julien) : le payer ou l'obtenir, créer avec lui le compte de l'application WhatsApp Business (le code
  * s'affiche sur la page et arrive ici), puis la fenêtre de Meta en coexistence sur ce même numéro.
  */
-describe('le mode fourni_application', () => {
-  const demarrer = (etat: EtatConnexion, args: Record<string, unknown>) =>
-    outil('start_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<Record<string, string>>;
+describe('le numéro fourni mis dans l’application', () => {
   const attendre = (etat: EtatConnexion) =>
-    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', { mode: 'fourni_application' }, PERSONNE) as Promise<{ suite: string; code: string | null }>;
-  const FOURNI: EtatConnexion = { ...VIDE, fourni: '+441235619343', abonnement: { statut: 'actif', periodeFin: null } };
-
-  it('🔴 le lien porte le mode, et la consigne dit les étapes de la page : l’application, son code, puis la garder', async () => {
-    const r = await demarrer(VIDE, { mode: 'fourni_application' });
-    expect(await verifyLienNumero(r.url!.split('#')[1]!, SECRET)).toEqual({ tenantId: 't1', userId: 'u-admin', mode: 'fourni_application', emisLe: expect.any(Number) });
-    for (const e of ETAPES_COMPTE_FOURNI) expect(r.consigne).toContain(e.fr);
-    expect(r.consigne).toContain(`« ${COEXISTENCE_BOUTON.fr} »`);
-    expect(r.consigne).toMatch(/Payer 3,50 € HT par mois/);
-    // Le numéro neuf (Julien, 2026-11-11 : un numéro neuf passe en coexistence sans problème, mesuré) : répondre dès le
-    // premier jour, et plus aucun refus de Meta ni aucun délai annoncé.
-    expect(r.consigne).toMatch(/dès le premier jour/i);
-    expect(r.consigne).not.toMatch(/quelques jours|refuse souvent|tout neuf/);
-    expect(r.consigne).not.toMatch(/\d+ jours/);
-    // Plus aucune voie par QR code (Julien, 2026-10-30) : ni les appareils connectés, ni la filière « application ». Le
-    // QR code de la FENÊTRE DE META (garder l'application), lui, est annoncé depuis le lot 1 de l'aide à la connexion.
-    for (const e of ETAPES_RELIER_APPLICATION) expect(r.consigne).not.toContain(e.fr);
-    expect(r.consigne).not.toMatch(/filiere/);
-    // Ni une reformulation du QR code de la PAGE (jaune 8) : seul celui de la fenêtre de Meta est annoncé.
-    expect(r.consigne).not.toMatch(/QR code de la page|Nouveau QR code|Appareils connectés|Connecter un appareil/);
-  });
-
-  it('🔴 garder l’application, c’est payer Meta avec sa carte (lot C) : la phrase de la console, en fourni_application comme en coexistence', async () => {
-    for (const mode of ['fourni_application', 'coexistence']) {
-      const { consigne } = await demarrer(VIDE, { mode });
-      expect(consigne, mode).toContain(`« ${NOTE_CARTE_APPLICATION.fr} »`);
-    }
-  });
-
-  it('🔴 fourni dans l’application : le code expliqué, puis la fenêtre de Meta de l’application gardée, qui paie, et le mode op', async () => {
-    const consigne = (await demarrer(VIDE, { mode: 'fourni_application' })).consigne!;
-    expect(consigne).toContain(CODE_VERIFICATION_FOURNI.fr);
-    for (const e of ETAPES_FENETRE_GARDER) expect(consigne).toContain(e.fr);
-    expect(consigne).toContain(CE_QUI_EST_FACTURE.application.fr);
-    expect(consigne.indexOf(CE_QUI_EST_FACTURE.application.fr)).toBeLessThan(consigne.indexOf(NOTE_CARTE_APPLICATION.fr));
-    expect(consigne).toContain(AIDE_GARDER_APPLICATION.fr);
-  });
-
-  it('en Pro, le numéro est inclus : la consigne ne demande pas de payer', async () => {
-    const { consigne } = await demarrer({ ...VIDE, inclusDansLePro: true }, { mode: 'fourni_application' });
-    expect(consigne).toMatch(/inclus dans son offre/);
-    expect(consigne).not.toMatch(/Payer/);
-  });
-
-  it('🔴 refusé sur la filière application, et sur un espace déjà connecté', async () => {
-    await expect(demarrer(VIDE, { mode: 'fourni_application', filiere: 'application' })).rejects.toThrow(RefusOutil);
-    await expect(demarrer({ ...VIDE, connecte: { chiffres: '441235619343', aActiver: false } }, { mode: 'fourni_application' })).rejects.toThrow(/déjà un numéro/);
-  });
+    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', {}, PERSONNE) as Promise<{ suite: string; code: string | null }>;
+  const FOURNI: EtatConnexion = { ...VIDE, fourni: '+441235619343', destination: 'application', abonnement: { statut: 'actif', periodeFin: null } };
 
   it('🔴 le code se saisit dans l’application, pas dans la fenêtre de Meta ; puis « Ouvrir la fenêtre de Meta »', async () => {
     const r = await attendre({ ...FOURNI, code: { code: '345679', recuLe: '2026-10-31T10:00:00.000Z' } });
     expect(r.code).toBe('345679');
     expect(r.suite).toMatch(/dans l’application WhatsApp Business/);
     expect(r.suite).toMatch(/pas dans la fenêtre de Meta/);
+    // Un numéro neuf (Julien, 2026-11-11) : répondre dès le premier jour, sans refus de Meta ni délai annoncé.
+    expect(r.suite).toMatch(/dès le premier jour/i);
+    expect(r.suite).not.toMatch(/quelques jours|refuse souvent|tout neuf|\d+ jours/);
     expect(r.suite).toContain(`« ${COEXISTENCE_BOUTON.fr} »`);
     expect(r.suite).not.toMatch(/Finish/);
   });
@@ -951,6 +785,8 @@ describe('le mode fourni_application', () => {
   it('le numéro attribué sans code : les étapes de l’application ; relié : le branchement est fini', async () => {
     const attribue = await attendre(FOURNI);
     for (const e of ETAPES_COMPTE_FOURNI) expect(attribue.suite).toContain(e.fr);
+    // Plus aucune voie par QR code (Julien, 2026-10-30).
+    for (const e of ETAPES_RELIER_APPLICATION) expect(attribue.suite).not.toContain(e.fr);
     const relie = await attendre({ ...FOURNI, connecte: { chiffres: '441235619343', aActiver: false, coexistence: true } });
     expect(relie.suite).toMatch(/branchement est fini/);
   });
@@ -965,122 +801,48 @@ describe('la reprise d’un numéro fourni (Johan, 2026-11-06)', () => {
   const FOURNI: EtatConnexion = { ...VIDE, fourni: '+441235619343', abonnement: { statut: 'actif', periodeFin: null } };
   /** Le compte de l'application créé : un code capté depuis l'attribution, plus lisible (15 minutes passées). */
   const COMPTE_CREE: EtatConnexion = { ...FOURNI, destination: 'application', codeDejaCapte: true };
-  const attendre = (etat: EtatConnexion, args: Record<string, unknown>) =>
-    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<{ suite: string; code: string | null }>;
-  const demarrer = async (etat: EtatConnexion, args: Record<string, unknown>) => {
-    const m = monter(() => etat);
-    const r = await outil('start_whatsapp_connection').executer(m.deps, 't1', args, PERSONNE) as Record<string, string>;
-    return { r, destinations: m.destinations };
-  };
+  const attendre = (etat: EtatConnexion, args: Record<string, unknown> = {}) =>
+    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', args, PERSONNE) as Promise<{ suite: string; lien: string | null }>;
   const ditDeGarder = (suite: string) => {
     expect(suite).toContain(`« ${COEXISTENCE_BOUTON.fr} »`);
-    expect(suite).toMatch(/start_whatsapp_connection avec mode « coexistence »/);
+    expect(suite).toMatch(/ouvre directement cette fenêtre/);
     expect(suite).toMatch(/Ne redonne PAS les étapes de création du compte/);
     for (const e of ETAPES_COMPTE_FOURNI) expect(suite).not.toContain(e.fr);
     for (const e of ETAPES_NUMERO_FOURNI) expect(suite).not.toContain(e.fr);
   };
 
-  it('🔴 le lien retient la destination : fourni = api, fourni_application = application, rien pour les autres modes', async () => {
-    expect((await demarrer(VIDE, { mode: 'fourni' })).destinations).toEqual([{ tenant: 't1', destination: 'api' }]);
-    expect((await demarrer(VIDE, { mode: 'fourni_application' })).destinations).toEqual([{ tenant: 't1', destination: 'application' }]);
-    expect((await demarrer(FOURNI, { mode: 'coexistence' })).destinations).toEqual([]);
-    expect((await demarrer(VIDE, { mode: 'apporte' })).destinations).toEqual([]);
-  });
-
-  it('🔴 relecture : écrite seulement quand elle CHANGE, sinon un lien redemandé ferait oublier le compte déjà créé', async () => {
-    // Même voie : rien d'écrit, l'heure retenue (depuis quand un code prouve le compte) ne bouge pas.
-    expect((await demarrer({ ...FOURNI, destination: 'application' }, { mode: 'fourni_application' })).destinations).toEqual([]);
-    expect((await demarrer({ ...FOURNI, destination: 'api' }, { mode: 'fourni' })).destinations).toEqual([]);
-    // De la fenêtre de Meta à l'application : retenue, donc un code d'avant ne compte plus.
-    expect((await demarrer({ ...FOURNI, destination: 'api', codeDejaCapte: true }, { mode: 'fourni_application' })).destinations)
-      .toEqual([{ tenant: 't1', destination: 'application' }]);
-  });
-
   it('🔴 les 15 minutes du code passées : « le compte est créé, il reste à garder l’application », jamais les étapes de création', async () => {
-    ditDeGarder((await attendre(COMPTE_CREE, { mode: 'fourni_application' })).suite);
+    ditDeGarder((await attendre(COMPTE_CREE)).suite);
   });
 
-  it('🔴 sans mode (une session reprise), ou avec un mode faux, la destination retenue décide', async () => {
-    ditDeGarder((await attendre(COMPTE_CREE, {})).suite);
+  it('🔴 un mode reçu d’une ancienne liste n’y change rien : la destination retenue décide', async () => {
     ditDeGarder((await attendre(COMPTE_CREE, { mode: 'fourni' })).suite);
   });
 
-  it('un lien d’avant la migration (destination inconnue) : le mode passé décide, à défaut UNE question sur son téléphone', async () => {
-    const inconnue: EtatConnexion = { ...FOURNI, codeDejaCapte: true };
-    ditDeGarder((await attendre(inconnue, { mode: 'fourni_application' })).suite);
-    const question = (await attendre(inconnue, {})).suite;
-    expect(question).toMatch(/est-il dans l’application WhatsApp Business de votre téléphone/);
-    expect(question).toMatch(/mode « coexistence »/);
-    for (const e of ETAPES_NUMERO_FOURNI) expect(question).not.toContain(e.fr);
+  it('destination inconnue : l’attente donne son lien sans mode, sans promettre une question que la page ne pose pas, et renvoie au Support si Meta refuse', async () => {
+    const r = await attendre({ ...FOURNI, codeDejaCapte: true }, { mode: 'fourni_application' });
+    expect(r.suite).toMatch(/Le lien de connexion rouvre la page sur ce numéro/);
+    expect(r.suite).toMatch(/contact_support/);
+    expect(r.suite).not.toMatch(/le lui demande/);
+    expect(r.suite).toContain(r.lien!);
+    expect(await jetonDe(r.lien)).toEqual(A_QUI);
+    for (const e of ETAPES_NUMERO_FOURNI) expect(r.suite).not.toContain(e.fr);
   });
 
   it('par la fenêtre de Meta, rien ne change : les étapes du numéro neuf', async () => {
-    const suite = (await attendre({ ...FOURNI, destination: 'api', codeDejaCapte: true }, {})).suite;
+    const suite = (await attendre({ ...FOURNI, destination: 'api', codeDejaCapte: true })).suite;
     for (const e of ETAPES_NUMERO_FOURNI) expect(suite).toContain(e.fr);
-  });
-
-  it('🔴 fourni est REFUSÉ pour un numéro déjà mis dans l’application et vérifié, sans rien retenir ; fourni_application passe', async () => {
-    const m = monter(() => COMPTE_CREE);
-    await expect(outil('start_whatsapp_connection').executer(m.deps, 't1', { mode: 'fourni' }, PERSONNE))
-      .rejects.toThrow(/déjà dans l’application WhatsApp Business.*mode « coexistence »/);
-    expect(m.destinations).toEqual([]);
-    await expect(demarrer(COMPTE_CREE, { mode: 'fourni_application' })).resolves.toBeDefined();
-    // Par la fenêtre de Meta, un code capté ne bloque rien.
-    await expect(demarrer({ ...FOURNI, destination: 'api', codeDejaCapte: true }, { mode: 'fourni' })).resolves.toBeDefined();
   });
 });
 
 /**
- * LA CONNEXION SANS CARTE DEPUIS CLAUDE (lot 3v-2b) : l'espace a pris le Crédit WhatsApp et n'a pas encore de numéro.
- * `/brancher` ouvre alors d'elle-même la fenêtre du partenaire en `apporte` et en `fourni` ; la consigne le dit, avec les
- * conditions sans carte et le crédit qui paie. Une fois connecté, la suite ne demande plus la carte chez Meta à un numéro
- * que le crédit paie, et renvoie à l'onglet le numéro de l'essai encore sur sa carte.
+ * Une fois connecté, la suite ne demande pas la carte chez Meta à un numéro que la ligne de crédit paie, et dit au numéro
+ * connecté avec sa carte que la ligne ne le prendra pas.
  */
-describe('la connexion sans carte chez Meta (lot 3v-2b)', () => {
-  const demarrer = (mode: string, ligne: boolean) =>
-    outil('start_whatsapp_connection').executer(monter(() => VIDE, { ligne }).deps, 't1', { mode }, PERSONNE) as Promise<Record<string, string>>;
+describe('qui paie Meta pour le numéro connecté (lot 3v-2b)', () => {
   const CONNECTE: EtatConnexion = { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false } };
   const suite = async (o: Parameters<typeof monter>[1]) =>
-    ((await outil('watch_whatsapp_connection').executer(monter(() => CONNECTE, o).deps, 't1', { mode: 'apporte' }, PERSONNE)) as { suite: string }).suite;
-
-  it('🔴 apporte, l’option prise : les conditions sans carte et le téléphone du numéro, le crédit qui paie, jamais la carte', async () => {
-    const c = (await demarrer('apporte', true)).consigne!;
-    for (const e of [...PREREQUIS_LIGNE, NUMERO_LIGNE_MIEN]) expect(c).toContain(e.fr);
-    expect(c).not.toContain(PREREQUIS_META[0]!.fr);
-    expect(c).not.toContain(CE_QUI_EST_FACTURE.api.fr);
-    expect(c).toMatch(/sans carte chez Meta/);
-    expect(c).toMatch(/ligne de crédit/);
-    expect(c).toMatch(/buy_credit avec credit « whatsapp »/);
-    // Son numéro dans une application WhatsApp : le crédit ne le paiera pas, et garder l'application reste possible.
-    expect(c).toMatch(/il n’y marchera plus/);
-    expect(c).toMatch(/mode « coexistence »/);
-  });
-
-  it('🔴 fourni, l’option prise : les conditions sans carte, sans celle du numéro à soi', async () => {
-    const c = (await demarrer('fourni', true)).consigne!;
-    for (const e of PREREQUIS_LIGNE) expect(c).toContain(e.fr);
-    expect(c).not.toContain(NUMERO_LIGNE_MIEN.fr);
-    expect(c).not.toContain(PREREQUIS_META[0]!.fr);
-    expect(c).toMatch(/aucune carte chez Meta/);
-    // La vidéo montre la fenêtre de la carte, pas celle de la ligne : Claude ne la donne pas ici (lot 6).
-    expect(c).not.toContain(AIDE_NUMERO_FOURNI.fr);
-  });
-
-  it('🔴 sans la fenêtre du partenaire, rien ne change : les conditions de la carte et qui paie chez Meta', async () => {
-    for (const mode of ['apporte', 'fourni']) {
-      const c = (await demarrer(mode, false)).consigne!;
-      expect(c, mode).toContain(PREREQUIS_META[0]!.fr);
-      expect(c, mode).toContain(CE_QUI_EST_FACTURE.api.fr);
-      expect(c, mode).not.toMatch(/aucune carte chez Meta|buy_credit/);
-    }
-  });
-
-  it('🔴 garder l’application, l’option prise : la consigne dit que le crédit ne paiera pas ce numéro', async () => {
-    for (const mode of ['coexistence', 'fourni_application']) {
-      expect((await demarrer(mode, true)).consigne, mode).toMatch(/ne paie pas un numéro qui garde l’application/);
-      expect((await demarrer(mode, false)).consigne, mode).not.toMatch(/ne paie pas un numéro qui garde l’application/);
-    }
-  });
+    ((await outil('watch_whatsapp_connection').executer(monter(() => CONNECTE, o).deps, 't1', {}, PERSONNE)) as { suite: string }).suite;
 
   it('🔴 connecté : la carte chez Meta seulement si elle paie ; sinon la ligne de crédit, sans carte', async () => {
     const carte = await suite({});
@@ -1111,7 +873,7 @@ describe('la connexion sans carte chez Meta (lot 3v-2b)', () => {
 
   it('🔴 sans option ni Entreprise, un numéro connecté avec sa carte garde la suite de la carte, sans rien attendre', async () => {
     const m = monter(() => CONNECTE, { avecCarte: true });
-    const s = ((await outil('watch_whatsapp_connection').executer(m.deps, 't1', { mode: 'apporte' }, PERSONNE)) as { suite: string }).suite;
+    const s = ((await outil('watch_whatsapp_connection').executer(m.deps, 't1', {}, PERSONNE)) as { suite: string }).suite;
     expect(s).toContain(ETAPES_CARTE_META[0]!.fr);
     expect(s).not.toMatch(/ligne de crédit/);
     // Aucune ligne n'aurait pu le prendre : la règle ne se lit même pas, aucune course à attendre.
@@ -1123,7 +885,7 @@ describe('la connexion sans carte chez Meta (lot 3v-2b)', () => {
     // partenaire » et la pose de sa ligne : entre les deux, il paraît connecté avec sa carte (rouge de la relecture du
     // lot 3v-2b, revenu avec `numeroAvecCarte`).
     const m = monter(() => CONNECTE, { avecCarte: [true, true, false], option: 'actif' });
-    const s = ((await outil('watch_whatsapp_connection').executer(m.deps, 't1', { mode: 'apporte' }, PERSONNE)) as { suite: string }).suite;
+    const s = ((await outil('watch_whatsapp_connection').executer(m.deps, 't1', {}, PERSONNE)) as { suite: string }).suite;
     expect(s).toMatch(/ne lui demande aucune carte/);
     expect(s).not.toMatch(/ne peut pas le prendre en charge/);
     expect(m.lecturesCarte).toHaveLength(3);
@@ -1131,7 +893,7 @@ describe('la connexion sans carte chez Meta (lot 3v-2b)', () => {
 
   it('🔴 un vrai numéro avec sa carte le reste jusqu’au bout de l’attente : relu au moins cinq fois avant de le dire', async () => {
     const m = monter(() => CONNECTE, { avecCarte: true, option: 'actif' });
-    const s = ((await outil('watch_whatsapp_connection').executer(m.deps, 't1', { mode: 'apporte' }, PERSONNE)) as { suite: string }).suite;
+    const s = ((await outil('watch_whatsapp_connection').executer(m.deps, 't1', {}, PERSONNE)) as { suite: string }).suite;
     expect(s).toMatch(/ne peut pas le prendre en charge/);
     expect(m.lecturesCarte.length).toBeGreaterThan(5);
     // Détecté dès le premier pas : jamais au-delà du délai de l'attente (détecté plus tard, cinq pas au moins après lui).

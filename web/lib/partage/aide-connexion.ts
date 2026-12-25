@@ -1,6 +1,6 @@
 /**
  * LES PAGES D'AIDE QUE LE PRODUIT CITE (spec `docs/superpowers/specs/2026-11-08-aide-connexion-numero-design.md`, lots
- * 1, 4b et 5) : des adresses de la vitrine, en français et en anglais, que la consigne de `start_whatsapp_connection`,
+ * 1, 4b et 5) : des adresses de la vitrine, en français et en anglais, que
  * `get_setup_state` (`aide`), la console, le questionnaire de la vitrine et les e-mails du produit lisent ici ; la skill
  * de mise en service n'en tape aucune. `tests/aide-connexion-adresses.test.ts` exige que chacune soit une page de
  * `site/` et figure au plan du site : une page renommée casserait le lien sans autre bruit.

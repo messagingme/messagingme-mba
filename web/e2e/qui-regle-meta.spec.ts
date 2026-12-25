@@ -529,7 +529,7 @@ test.describe('Connecter WhatsApp : la fenêtre du partenaire', () => {
     await expect(page.getByTestId('ligne-numero-notre')).toHaveText('J’ai besoin d’un numéro');
     await expect(page.getByTestId('carte-credit-wa-connecter-ligne')).toHaveCount(0);
     await page.getByTestId('ligne-numero-mien').click();
-    await expect(page.getByTestId('ligne-numero-application')).toHaveText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ? Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou Claude). Pour garder l’application : « Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business », ou un numéro de chez nous.');
+    await expect(page.getByTestId('ligne-numero-application')).toHaveText('Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ? Avec la ligne de crédit, il n’y marchera plus : vos clients vous écriront dans Messaging Me, et vous leur répondrez là (la console ou votre IA). Pour garder l’application : « Je mettrai un moyen de paiement (Visa / Mastercard) sur mon compte Meta Business », ou un numéro de chez nous.');
     await expect(page.getByTestId('ligne-numero-application')).not.toContainText('quitter');
     // Ce qu'il faut chez Meta, comme sur les autres voies : le compte Meta Business sans carte, et son numéro avec le
     // téléphone qui reçoit le code (jaune de la relecture du lot 4a-3).

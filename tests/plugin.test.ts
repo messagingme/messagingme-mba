@@ -1,3 +1,4 @@
+import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -226,6 +227,8 @@ describe('les skills', () => {
       ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(exemple), ...clesRendues(aCote), ...clesRendues(sortieListe), ...clesRendues(sortieOption),
       ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage), ...clesRendues(sortieEssai),
       ...arguments_, ...valeurs, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
+      // Les voies du numéro : le lien et la page les portent, aucun outil ne les annonce plus.
+      ...MODES_NUMERO,
     ]);
     // La compétence du CSM (lot 2) nomme aussi ce que son catalogue déclare : la liste partagée avec ses propres gardes.
     const duCsm = new Set([...connus, ...nomsConnusDuCsm(CATALOGUE)]);

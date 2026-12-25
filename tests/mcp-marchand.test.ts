@@ -35,13 +35,13 @@ describe('Claude chez le client d’une agence', () => {
   it('🔴 la route : le serveur et ses outils portent le nom de l’agence, sans outil de vente ni prix à nous', async () => {
     expect(await demander(PAUL, 'initialize')).toContain('Agence Paul console');
     const liste = await demander(PAUL, 'tools/list');
-    const outils = (JSON.parse(liste) as { result: { tools: Array<{ name: string; description: string; inputSchema: { properties?: { mode?: { enum?: string[] } } } }> } }).result.tools;
+    const outils = (JSON.parse(liste) as { result: { tools: Array<{ name: string; description: string; inputSchema: { properties?: Record<string, unknown> } }> } }).result.tools;
     expect(outils.length).toBeGreaterThan(200);
     expect(outils.filter((o) => OUTILS_DE_VENTE.has(o.name))).toEqual([]);
     expect(liste).not.toMatch(/messaging ?me\b|messagingme\.(?:app|fr)|€\s?\d/i);
     const relier = outils.find((o) => o.name === 'start_whatsapp_connection')!;
-    expect(relier.inputSchema.properties?.mode?.enum).toEqual(['apporte', 'coexistence']);
-    expect(relier.description).not.toMatch(/provided/);
+    expect(relier.inputSchema.properties).toEqual({});
+    expect(relier.description).not.toMatch(/provided|take_credit_line/);
   });
 
   it('chez nous, rien ne change', async () => {

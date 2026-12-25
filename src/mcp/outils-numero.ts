@@ -1,18 +1,17 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
-import {
-  FILIERES_NUMERO, MODES_NUMERO, prixDuNumero, type PrixNumero,
-} from '../../web/lib/partage/parcours-numero';
-import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp } from './outils';
+import { MODES_NUMERO, prixDuNumero, type PrixNumero } from '../../web/lib/partage/parcours-numero';
+import type { AnnotationsMcp, AppelantMcp, DepsMcp, OutilMcp, PersonneMcp } from './outils';
 import { RefusOutil, refusDuPlafond, valeurOuRefus } from './saisie';
 import type { Issue } from '../lib/issue';
 import type { EtatConnexion } from '../otp/etat-connexion';
 import type { EtatDeLEspace } from '../stripe/abonnements.pg';
 import { LISTES } from './ecran';
 import {
-  DELAI_ATTENTE_MS, type AccompagnementConnexionNumeroMcp,
+  DELAI_ATTENTE_MS, type AccompagnementConnexionNumeroMcp, type DemandeurDuLien,
 } from './connexion-numero';
+import { LIGNE_DE_CREDIT_AVANT_LE_LIEN } from './vente';
 
-export { DELAI_ATTENTE_MS, PAS_ATTENTE_MS, modeDuLienNeuf, rappelDuLien } from './connexion-numero';
+export { DELAI_ATTENTE_MS, PAS_ATTENTE_MS } from './connexion-numero';
 
 /**
  * LES OUTILS DE LA CONNEXION DU NUMÉRO (lot 3c, livraison A, spec `docs/superpowers/specs/2026-10-06-lien-attente-abonnement-design.md`).
@@ -87,6 +86,25 @@ const ecriture = (title: string, idempotentHint: boolean): AnnotationsMcp =>
 function signataire(personne: PersonneMcp | null): string {
   if (personne === null) throw new RefusOutil('connexion OAuth requise : cet outil agit au nom d’une personne', 'forbidden');
   return personne.userId;
+}
+
+/**
+ * Les paramètres que les deux outils ont annoncés et n'annoncent plus : c'est la page qui pose les questions. Ignorés sans
+ * danger : le lien est le même avec ou sans eux. 🔴 Un refus bloquerait la connexion à CHAQUE appel d'une IA qui garde
+ * l'ancienne liste (ChatGPT, Muse), jusqu'à ce que la personne la débranche et la rebranche. `filiere` seule est encore lue,
+ * pour un QR code déjà préparé (`lienDuServeur`).
+ */
+const CLES_HERITEES = ['mode', 'filiere', 'numero'] as const;
+
+/**
+ * Ce que le lien dit de qui l'a demandé. `sansVente` : un client d'OpenAI, à qui rien ne se vend, et l'espace d'une agence ou
+ * de son marchand, à qui le serveur refuse un numéro fourni (`agenceRefuse`) : la page n'en pose pas la question.
+ */
+async function demandeurDuLien(deps: DepsMcp, tenantId: string, appelant: AppelantMcp | undefined): Promise<DemandeurDuLien> {
+  return {
+    ia: appelant?.ia ?? null,
+    sansVente: appelant?.sansVente === true || (await deps.offres.offreDe(tenantId)).agence != null,
+  };
 }
 
 const PRIX_DIT: Record<PrixNumero, string> = {
@@ -190,7 +208,7 @@ export const OUTILS_NUMERO: OutilMcp[] = [
       const a = await deps.numero.abonnement(tenantId);
       if (a === null || a.etat === 'libere') {
         throw new RefusOutil('Cet espace n’a plus d’abonnement de numéro à renouveler : pour un nouveau numéro fourni, '
-          + 'start_whatsapp_connection en mode « fourni ».', 'conflict');
+          + 'start_whatsapp_connection, dont la page le propose.', 'conflict');
       }
       if (a.etat === 'actif') throw new RefusOutil('L’abonnement du numéro est actif : rien à renouveler.', 'conflict');
       const c = await deps.couteux.consommer(tenantId);
@@ -214,72 +232,27 @@ export const OUTILS_NUMERO: OutilMcp[] = [
     ...ficheOutilMcp('start_whatsapp_connection'),
     fonction: null,
     description:
-      'Returns the link that opens the connection page of the workspace\'s WhatsApp number, without going through the '
-      + 'console, valid for one hour: the person goes through Meta\'s window there; the same page replaces a provided '
-      + 'number that Meta refuses, or gives it up. `fourni`: a dedicated number is '
-      + 'provided (€3.50 excl. VAT a month, paid on the page before it is assigned; included, with nothing to pay, for '
-      + 'a workspace on Pro, except during its trial, when it is paid and the €3.50 are deducted from the first Pro '
-      + 'month), whose verification code arrives here through watch_whatsapp_connection. `apporte`: the '
-      + 'person\'s own number, used in no WhatsApp app; a number used in WhatsApp (the regular app, once the person '
-      + 'installed WhatsApp Business on the same phone, which takes it over with its chats) or in the WhatsApp Business '
-      + 'app goes through `coexistence`, never to another number. `coexistence`: the person\'s own number, kept in the WhatsApp Business app on their phone; messages sent '
-      + 'through Messaging Me are official templates billed by Meta, those typed in the app stay free (filiere api only). '
-      + 'Without a Meta Business account, Meta\'s window creates it along the way, in `apporte` and `fourni` as in '
-      + '`coexistence`: a person without the WhatsApp Business app chooses, as the setup skill asks, between installing '
-      + 'it (free) and keeping it like coexistence, or connecting their number, or a provided one, as an API number. '
-      + '`fourni_application`: for a person who chose the WhatsApp Business app (installed first if needed, or as a 2nd '
-      + 'account in it, two at most per app), a number we provide (priced like `fourni`), put IN the app, whose account '
-      + 'they create with it (its verification code '
-      + 'arrives here), then kept there through Meta\'s window, like coexistence (filiere api only); a connection '
-      + 'started that way resumes in the mode that numero.reprise of get_setup_state names. When the workspace took the credit line and has no number yet, the link of `fourni` and '
-      + '`apporte` opens the connection without a card at Meta, and the consigne gives its conditions; the credit line never '
-      + 'pays a number that keeps the app. When the person chose the credit line and the workspace has not taken it yet '
-      + '(on Pro or a confirmed Business), call take_credit_line first and give this link only once the option is paid: '
-      + 'a number connected before would stay paid by its card at Meta. '
-      + 'Refused if the workspace already has a connected number, except `coexistence` for a number linked by QR code, '
-      + 'which moves to the API on the same number, and for a number whose link with the app Meta cut (watch_whatsapp_connection '
-      + 'says coexistence_coupee: true), which is kept again the same way.',
+      'Returns the link that opens the connection page of the workspace\'s WhatsApp number, valid for one hour, without '
+      + 'going through the console. Give the link to the person: the person clicks it, never you. The page asks them a few '
+      + 'questions, then opens the right Meta window: do not ask these questions yourself and choose nothing for them. Follow the '
+      + 'connection with watch_whatsapp_connection.'
+      + LIGNE_DE_CREDIT_AVANT_LE_LIEN
+      + ' Refused if the workspace already has a connected number, or one that Meta has not activated yet '
+      + '(request_number_code, then activate_number). Two numbers already linked can still get a link, to connect the same '
+      + 'number again through Meta\'s window: a number linked by QR code, and a number whose link with the WhatsApp Business '
+      + 'app Meta cut (watch_whatsapp_connection says coexistence_coupee: true).',
     // Il ne touche rien chez un tiers et ne crée rien : un lien signé de plus à chaque appel.
     annotations: ecriture('Open the WhatsApp number connection', false),
-    entree: {
-      type: 'object',
-      properties: {
-        mode: {
-          type: 'string', enum: [...MODES_NUMERO],
-          description: 'fourni: a number we provide; apporte: the person\'s own number; coexistence: the person\'s own number, '
-            + 'kept in the WhatsApp Business app; fourni_application: a number we provide, put in the person\'s WhatsApp '
-            + 'Business app and kept there.',
-        },
-        // 🔴 Plus aucune voie par QR code proposée (Julien, 2026-10-30) : sans compte Meta Business, la fenêtre de Meta
-        // crée le compte en chemin. Depuis le lot 4 du 2026-11-17, la personne choisit l'application (installée d'abord
-        // s'il le faut, gardée comme en coexistence) ou l'API (apporte ou fourni). La valeur `application` reste acceptée
-        // pour un lien déjà en cours ; rien ne la propose plus.
-        filiere: {
-          type: 'string', enum: [...FILIERES_NUMERO],
-          description: 'Leave it out: api, the official WhatsApp API. application, the link of the WhatsApp Business app by QR '
-            + 'code, is no longer offered: never propose it. Without a Meta Business account, Meta\'s window creates the '
-            + 'account along the way: the person connects their own number (apporte) or a number we provide (fourni) as an '
-            + 'API number, or keeps the WhatsApp Business app, installed first if needed (coexistence, or fourni_application '
-            + 'with a number we provide put in it).',
-        },
-        numero: {
-          type: 'string', maxLength: 30,
-          description: 'With filiere application and mode apporte only: the phone number of the WhatsApp Business app account, in '
-            + 'international format (country code included).',
-        },
-      },
-      required: ['mode'],
-      additionalProperties: false,
-    },
+    entree: { type: 'object', properties: {}, additionalProperties: false },
+    clesHeritees: CLES_HERITEES,
     ecran: () => LISTES.numero,
-    // Le mode demandé, au journal du parcours : la fenêtre de Meta ouverte en API sur un numéro de l'application rend
-    // l'erreur 3441072, et sans ce mode rien ne disait ce que Claude avait demandé (espace 7jgxyw, 2026-12-17).
-    detailTrace: (args) => ({ mode: (MODES_NUMERO as readonly unknown[]).includes(args.mode) ? String(args.mode) : 'inconnu' }),
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    // Combien d'IA envoient encore un mode : le journal du parcours les compte, la valeur prise dans une liste fermée.
+    detailTrace: (args): Record<string, string> => (args.mode === undefined ? {} : {
+      mode_herite: (MODES_NUMERO as readonly unknown[]).includes(args.mode) ? String(args.mode) : 'inconnu',
+    }),
+    async executer(deps: DepsMcp, tenantId, args, personne, _via, appelant) {
       const userId = signataire(personne);
-      return deps.numero.connexion.demarrer(tenantId, userId, {
-        mode: args.mode, filiere: args.filiere, numero: args.numero,
-      });
+      return deps.numero.connexion.demarrer(tenantId, userId, await demandeurDuLien(deps, tenantId, appelant), { filiereHeritee: args.filiere });
     },
   },
   {
@@ -289,12 +262,10 @@ export const OUTILS_NUMERO: OutilMcp[] = [
       'Waits for the next change in the number connection (number assigned, verification code received, number '
       + `connected) and returns the state, after ${DELAI_ATTENTE_MS / 1000} seconds at most. With the fingerprint `
       + 'returned by the previous call (etat_connu), only something new wakes it up; without it, the state is returned '
-      + 'at once. When `code` is present, it is the code the person copies into Meta\'s window. Successive calls follow '
-      + 'the connection until `connecte: true`; with mode `coexistence`, until `coexistence: true`, a number linked by QR '
-      + 'code staying `connecte` until Meta links it to the API, the WhatsApp Business app kept. With mode '
-      + '`fourni_application`, the code is typed in the WhatsApp Business app, not in Meta\'s window. `lien`: while nothing '
-      + 'has moved yet, a fresh link to the same connection page, signed for the given mode; null without a mode, or when '
-      + 'that mode differs from the way already chosen.',
+      + 'at once. When `code` is present, it is the verification code the person types: `suite` says where, in Meta\'s window or '
+      + 'in the WhatsApp Business app. Successive calls follow the connection until `connecte: true`; for a number linked by QR '
+      + 'code or whose link with the app Meta cut, until `coexistence: true`. `lien`: while nothing has moved yet, a fresh '
+      + 'link to the same connection page; null otherwise.',
     // Écriture parce qu'il rend un code de vérification ; NON idempotent depuis le lot 1 de l'aide à la connexion (jaune 3) :
     // tant que rien n'a bougé, chaque réponse signe un lien neuf, comme chaque appel de start_whatsapp_connection.
     annotations: ecriture('Follow the WhatsApp number connection', false),
@@ -305,20 +276,15 @@ export const OUTILS_NUMERO: OutilMcp[] = [
           type: 'string', maxLength: 16, pattern: EMPREINTE_RE.source,
           description: 'The fingerprint returned by the previous call; absent on the initial call.',
         },
-        filiere: { type: 'string', enum: [...FILIERES_NUMERO], description: 'The filiere chosen with start_whatsapp_connection (default api).' },
-        mode: {
-          type: 'string', enum: [...MODES_NUMERO],
-          description: 'The mode chosen with start_whatsapp_connection: coexistence and fourni_application change what is '
-            + 'awaited, and the fresh link (`lien`) is signed for it.',
-        },
       },
       additionalProperties: false,
     },
+    clesHeritees: CLES_HERITEES,
     ecran: () => LISTES.numero,
-    async executer(deps: DepsMcp, tenantId, args, personne) {
+    async executer(deps: DepsMcp, tenantId, args, personne, _via, appelant) {
       const userId = signataire(personne);
-      return deps.numero.connexion.suivre(tenantId, userId, {
-        etatConnu: args.etat_connu, filiere: args.filiere, mode: args.mode,
+      return deps.numero.connexion.suivre(tenantId, userId, await demandeurDuLien(deps, tenantId, appelant), {
+        etatConnu: args.etat_connu, filiereHeritee: args.filiere,
       });
     },
   },

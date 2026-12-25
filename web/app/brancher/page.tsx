@@ -5,33 +5,39 @@ import { Logo } from '@/components/Logo';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { TitrePage, IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
-import { ParcoursNumero } from '@/components/ParcoursNumero';
+import { ParcoursDuLien } from '@/components/ParcoursDuLien';
 import { MesureEntree } from '@/components/MesureEntree';
 import { noterEtape } from '@/lib/mesure';
 import { useT, ZoneLangue } from '@/lib/i18n';
 import { useMarque } from '@/lib/marque-contexte';
 import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
 import { apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
+import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
  * « /brancher » (lot 3c, spec `docs/superpowers/specs/2026-10-06-lien-attente-abonnement-design.md`) : la connexion du
- * numéro WhatsApp, ouverte par le lien que donne Claude Code. 🔴 LE CLIENT NE PASSE JAMAIS PAR LA CONSOLE (décision de
+ * numéro WhatsApp, ouverte par le lien que donne l'IA du client, quelle qu'elle soit. 🔴 LE CLIENT NE PASSE JAMAIS PAR LA CONSOLE (décision de
  * Julien du 2026-10-06) : pas de coquille, pas de session, seulement le jeton du lien.
  *
  * Le jeton voyage après le `#` : le navigateur ne l'envoie à aucun serveur, il n'apparaît dans aucun journal ni dans
  * aucun en-tête `Referer`. La page le range dans l'onglet (`sessionStorage`), l'efface de la barre d'adresse, et
  * l'envoie en Bearer sur chaque appel ; le serveur le vérifie à chaque fois (`adminOuLien`).
+ *
+ * Le lien ne porte plus de mode (2026-12-25) : la page pose alors les questions de la console. Un lien d'avant, avec le
+ * sien, ouvre son étape comme avant.
  */
 export default function BrancherPage() {
   const t = useT();
   /** `undefined` : pas encore lu ; `null` : aucun lien utilisable. */
   const [lien, setLien] = useState<{ jeton: string; lu: LienLu } | null | undefined>(undefined);
   const [refuse, setRefuse] = useState(false);
+  /** Le serveur a accepté le lien (une lecture de l'état réussie). 🔴 Avant, le nom qu'il porte n'est pas affiché : un lien fabriqué écrirait ce qu'il veut. */
+  const [accepte, setAccepte] = useState(false);
   const [connecte, setConnecte] = useState(false);
   /** Relié, mais Meta ne l'a pas encore activé : ce n'est pas « connecté », la vérification reste à finir. */
   const [aActiver, setAActiver] = useState(false);
   const [avertissements, setAvertissements] = useState<string[]>([]);
-  /** Venu de la console ouverte sous le domaine propre d'une agence (0383), où Meta n'ouvre pas sa fenêtre ; sinon, de Claude Code. */
+  /** Venu de la console ouverte sous le domaine propre d'une agence (0383), où Meta n'ouvre pas sa fenêtre ; sinon, d'une IA. */
   const [venuDeLaConsole, setVenuDeLaConsole] = useState(false);
   const domainePropre = useMarque().marque?.domainePropre ?? null;
 
@@ -49,21 +55,24 @@ export default function BrancherPage() {
   }, []);
 
   const api = useMemo(() => (lien ? apiDuLien(lien.lu.tenantId, lien.jeton) : null), [lien]);
-  const mode = lien?.lu.mode;
+  const filiere = lien?.lu.filiere ?? 'api';
+  const tenantId = lien?.lu.tenantId;
+  /** `null` : « votre IA ». */
+  const ia = accepte && !refuse ? lien?.lu.ia ?? null : null;
 
   // L'état de la connexion, relu toutes les trois secondes jusqu'à la connexion : c'est lui qui dit « connecté », et
   // un 401 (lien expiré, révoqué, forgé) fait redemander le lien.
   useEffect(() => {
-    if (!api || !mode || connecte || refuse) return undefined;
+    if (!api || connecte || refuse) return undefined;
     let vivant = true;
     // Déjà connecté à la première lecture : le lien est rouvert après coup, ce n'est pas l'étape `numero_connecte`.
     let premiere = true;
     const lire = () => {
       api.etat().then((r) => {
         if (!vivant) return;
+        setAccepte(true);
         setAActiver(r.etat.connecte?.aActiver === true);
-        // En coexistence, le compte relié par QR code n'est pas la fin : la page attend le numéro de Meta.
-        if (connexionFinie(r.etat, mode)) {
+        if (connexionFinie(r.etat, filiere)) {
           setConnecte(true);
           if (!premiere) noterEtape('numero_connecte');
         }
@@ -75,7 +84,9 @@ export default function BrancherPage() {
     lire();
     const minuterie = setInterval(lire, 3_000);
     return () => { vivant = false; clearInterval(minuterie); };
-  }, [api, mode, connecte, refuse]);
+  }, [api, filiere, connecte, refuse]);
+  // Le numéro connecté, les réponses gardées dans l'onglet n'ont plus rien à reprendre, comme dans la console.
+  useEffect(() => { if (connecte && tenantId) oublierTunnel(tenantId); }, [connecte, tenantId]);
 
   return (
     <>
@@ -89,8 +100,8 @@ export default function BrancherPage() {
         ) : lien === null || refuse || !api ? (
           <p data-testid="brancher-sans-lien" className="mt-6 rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-700">
             {venuDeLaConsole ? t('Cette page a expiré. Revenez à votre console et recommencez la connexion.', 'This page has expired. Go back to your console and start the connection again.') : t(
-              'Ce lien a expiré ou ne vaut plus. Redemandez-le à Claude, dans Claude Code : il vous en donnera un nouveau.',
-              'This link has expired or is no longer valid. Ask Claude for a new one, in Claude Code.',
+              'Ce lien a expiré ou ne vaut plus. Redemandez-en un à votre IA : elle vous en donnera un nouveau.',
+              'This link has expired or is no longer valid. Ask your AI for one: it will give you a new link.',
             )}
           </p>
         ) : connecte ? (
@@ -100,29 +111,34 @@ export default function BrancherPage() {
             {venuDeLaConsole && domainePropre ? (
               <a data-testid="brancher-retour" href={`https://${domainePropre}`} className="mt-2 inline-block text-sm font-medium text-brand-600 underline">{t('Revenir à ma console', 'Back to my console')}</a>
             ) : (
-              <p className="mt-1 text-sm text-ink-500">{venuDeLaConsole ? t('C’est bon, retournez dans votre console.', 'All set, go back to your console.') : t('C’est bon, retournez dans Claude Code.', 'All set, go back to Claude Code.')}</p>
+              <p className="mt-1 text-sm text-ink-500">{venuDeLaConsole ? t('C’est bon, retournez dans votre console.', 'All set, go back to your console.') : ia
+                ? t('C’est bon, retournez dans {ia}.', 'All set, go back to {ia}.').replace('{ia}', ia)
+                : t('C’est bon, retournez voir votre IA.', 'All set, go back to your AI.')}</p>
             )}
           </div>
         ) : (
           <>
-            {!venuDeLaConsole && <IntroPage>{t('La connexion de votre numéro WhatsApp, ouverte par Claude Code.', 'Your WhatsApp number connection, opened by Claude Code.')}</IntroPage>}
+            {!venuDeLaConsole && <IntroPage>{ia
+              ? t('La connexion de votre numéro WhatsApp, ouverte par {ia}.', 'Your WhatsApp number connection, opened by {ia}.').replace('{ia}', ia)
+              : t('La connexion de votre numéro WhatsApp, ouverte par votre IA.', 'Your WhatsApp number connection, opened by your AI.')}</IntroPage>}
             {aActiver && (
               <p data-testid="brancher-a-activer" className="mt-4 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-700">
-                {venuDeLaConsole ? t('Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Votre console vous dit comment la terminer.', 'Your number is linked, but Meta has not activated it yet: verification did not complete. Your console tells you how to finish it.') : t(
-                  'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Claude vous dira comment la terminer.',
-                  'Your number is linked, but Meta has not activated it yet: verification did not complete. Claude will tell you how to finish it.',
+                {venuDeLaConsole ? t('Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Votre console vous dit comment la terminer.', 'Your number is linked, but Meta has not activated it yet: verification did not complete. Your console tells you how to finish it.') : ia ? t(
+                  'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. {ia} vous dira comment la terminer.',
+                  'Your number is linked, but Meta has not activated it yet: verification did not complete. {ia} will tell you how to finish it.',
+                ).replace('{ia}', ia) : t(
+                  'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Votre IA vous dira comment la terminer.',
+                  'Your number is linked, but Meta has not activated it yet: verification did not complete. Your AI will tell you how to finish it.',
                 )}
               </p>
             )}
-            <ParcoursNumero
+            <ParcoursDuLien
               tenantId={lien.lu.tenantId}
               api={api}
               choixInitial={lien.lu.mode}
               filiere={lien.lu.filiere}
-              // L'option Crédit WhatsApp payée, sans numéro (lot 3v-2b) : la fenêtre du partenaire, que la configuration du
-              // lien ouvre (`solutionId`), en `apporte` et en `fourni` ; sinon la fenêtre de Meta, comme avant.
-              parLaLigne="si-ouverte"
-              retour="brancher"
+              sansNumeroFourni={lien.lu.sansVente}
+              ia={ia}
               connecte={connecte}
               // « Connecté » vient de l'état relu, pas de la fin de la fenêtre : un compte relié sans numéro n'est pas connecté.
               surConnexion={setAvertissements}

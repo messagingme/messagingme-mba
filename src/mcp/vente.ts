@@ -27,63 +27,25 @@ export const OUTILS_DES_OFFRES: ReadonlySet<string> = new Set(['get_plan', 'get_
 export const OUTILS_DE_VENTE: ReadonlySet<string> = new Set([...OUTILS_QUI_VENDENT, ...OUTILS_DES_OFFRES]);
 
 /**
- * Les modes de connexion d'un numéro que Messaging Me FOURNIT : payants, ils ouvrent une page où l'on paie le numéro avant
- * de l'avoir. Sans vente, les deux outils de la connexion ne les annoncent ni ne les acceptent ; la personne branche son
- * propre numéro (`apporte`, `coexistence`), ou prend un numéro fourni dans la console.
+ * Ce qu'un appel achète dans l'espace d'une agence ou d'un marchand (0367) : `tous`, refusé aux deux (une formule) ;
+ * `marchand`, refusé au marchand seul (tout autre outil de vente) ; `null`, rien. Le numéro fourni, payant, ne se prend par
+ * aucun outil : la page du lien ne le propose pas à ces espaces (`sansVente` du lien), et la route qui le vend le leur
+ * refuse (`agenceRefuse`, `src/server.ts`).
  */
-const MODES_PAYANTS: ReadonlySet<string> = new Set(['fourni', 'fourni_application']);
-const OUTILS_A_MODE: ReadonlySet<string> = new Set(['start_whatsapp_connection', 'watch_whatsapp_connection']);
-
-/** Cet appel prend-il un numéro fourni, payant ? */
-const prendUnNumeroFourni = (nom: string, args: Record<string, unknown>): boolean =>
-  OUTILS_A_MODE.has(nom) && typeof args.mode === 'string' && MODES_PAYANTS.has(args.mode);
-
-/**
- * Ce qu'un appel achète dans l'espace d'une agence ou d'un marchand (0367) : `tous`, refusé aux deux (une formule, un numéro
- * fourni) ; `marchand`, refusé au marchand seul (tout autre outil de vente) ; `null`, rien.
- */
-export function achatDeLOutil(nom: string, args: Record<string, unknown>): 'tous' | 'marchand' | null {
-  if (nom === 'subscribe_pro' || prendUnNumeroFourni(nom, args)) return 'tous';
+export function achatDeLOutil(nom: string): 'tous' | 'marchand' | null {
+  if (nom === 'subscribe_pro') return 'tous';
   return OUTILS_DE_VENTE.has(nom) ? 'marchand' : null;
 }
 
-/** Le refus d'un appel qui ouvrirait une page de paiement, pour un client sans vente ; `null` sinon. */
-export function refusSansVente(nom: string, args: Record<string, unknown>): string | null {
-  return prendUnNumeroFourni(nom, args)
-    ? 'Un numéro fourni par Messaging Me se prend dans la console Messaging Me. Ici, la personne branche son propre numéro : '
-      + 'mode apporte, ou coexistence pour le garder dans l’application WhatsApp Business.'
-    : null;
-}
+/** Dans la description de `start_whatsapp_connection` : la seule phrase qui nomme un outil de vente (`varianteSansVente`). */
+export const LIGNE_DE_CREDIT_AVANT_LE_LIEN =
+  ' When the person chose the credit line and the workspace has not taken it yet (on Pro or a confirmed Business), call '
+  + 'take_credit_line first and give this link only once the option is paid: a number connected before would stay paid by '
+  + 'its card at Meta.';
 
-/** La description de la connexion du numéro, pour un client sans vente : ses seuls modes gratuits, sans prix. */
-const CONNEXION_SANS_VENTE =
-  'Returns the link that opens the connection page of the workspace\'s WhatsApp number, without going through the '
-  + 'console, valid for one hour: the person goes through Meta\'s window there. `apporte`: the person\'s own number, used '
-  + 'in no WhatsApp app; a number used in WhatsApp (the regular app, or the WhatsApp Business app) goes through '
-  + '`coexistence`. `coexistence`: the person\'s own number, kept in the WhatsApp Business app on their phone; messages '
-  + 'sent through Messaging Me are official templates billed by Meta, those typed in the app stay free. Without a Meta '
-  + 'Business account, Meta\'s window creates it along the way. A number provided by Messaging Me is taken in the '
-  + 'Messaging Me console. The connection is followed with watch_whatsapp_connection. Refused if the workspace already '
-  + 'has a connected number, except `coexistence` for a number linked by QR code, which moves to the API on the same '
-  + 'number.';
-
-/** La description et le schéma d'un outil tels qu'un client sans vente les lit : sans les modes payants. */
+/** La description et le schéma d'un outil tels qu'un client sans vente les lit : sans renvoi vers un outil qu'il n'a pas. */
 export function varianteSansVente(nom: string, v: { description: string; entree: SchemaEntree }): { description: string; entree: SchemaEntree } {
-  if (!OUTILS_A_MODE.has(nom)) return v;
-  const proprietes = v.entree.properties ?? {};
-  const mode = proprietes.mode;
-  const entree = mode?.enum === undefined ? v.entree : {
-    ...v.entree,
-    properties: {
-      ...proprietes,
-      mode: {
-        ...mode,
-        enum: mode.enum.filter((m) => typeof m !== 'string' || !MODES_PAYANTS.has(m)),
-        description: 'apporte: the person\'s own number; coexistence: the person\'s own number, kept in the WhatsApp Business app.',
-      },
-    },
-  };
-  return { description: nom === 'start_whatsapp_connection' ? CONNEXION_SANS_VENTE : v.description, entree };
+  return nom === 'start_whatsapp_connection' ? { ...v, description: v.description.replace(LIGNE_DE_CREDIT_AVANT_LE_LIEN, '') } : v;
 }
 
 /** La page publique des tarifs de la vitrine : elle informe, elle ne vend pas. */

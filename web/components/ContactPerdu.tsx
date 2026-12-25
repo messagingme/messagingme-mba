@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { EcrireSurWhatsApp } from '@/components/AideParWhatsApp';
 import { Bouton } from '@/components/Bouton';
 import { useT } from '@/lib/i18n';
 import type { ConnexionNumero } from '@/lib/connexion-numero';
@@ -19,7 +20,8 @@ import type { ConnexionNumero } from '@/lib/connexion-numero';
  * titre, avant les explications.
  */
 export function ContactPerdu({ connexion, avantDeReprendre }: {
-  connexion: Pick<ConnexionNumero, 'contactPerdu' | 'busy' | 'reprendre'>;
+  /** `cfg` : notre numéro WhatsApp d'aide, que la configuration rend ; sans lui, l'encadré n'en montre aucun. */
+  connexion: Pick<ConnexionNumero, 'cfg' | 'contactPerdu' | 'busy' | 'reprendre'>;
   /** Ce que l'écran remet à zéro avant de rouvrir, comme son propre bouton (le code de vérification affiché du parcours). */
   avantDeReprendre?: () => void;
 }) {
@@ -48,6 +50,11 @@ export function ContactPerdu({ connexion, avantDeReprendre }: {
       <p className="mt-1 text-ink-700">
         {t('Si vous l’avez fermée, cliquez sur « Reprendre la connexion » quand vous voulez recommencer.', 'If you closed it, click “Resume the connection” whenever you want to start again.')}
       </p>
+      {connexion.cfg?.numeroAide && (
+        <div data-testid="contact-perdu-aide" className="mt-3 border-t border-alerte-200 pt-3">
+          <EcrireSurWhatsApp numero={connexion.cfg.numeroAide} connexion />
+        </div>
+      )}
     </div>
   );
 }

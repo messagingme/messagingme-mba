@@ -120,8 +120,8 @@ describe('🔴 la fiche d’identité, récupérée avec nos gardes', () => {
     expect(await monter({ corps: gros }).lecteur.lire(ID)).toBeNull();
   });
 
-  it('un nom illisible, invisible, trop long ou celui de Claude laisse le domaine tenir lieu de nom', async () => {
-    for (const nom of ['a\u0007b', 'Clau\u200bde', 'abc\u202edef', 'x'.repeat(101), 'Claude', 'CLAUDE CODE', 'Anthropic']) {
+  it('un nom illisible, invisible, trop long, celui de Claude ou le nôtre laisse le domaine tenir lieu de nom', async () => {
+    for (const nom of ['a\u0007b', 'Clau\u200bde', 'abc\u202edef', 'x'.repeat(101), 'Claude', 'CLAUDE CODE', 'Anthropic', 'Messaging Me', 'MESSAGING-ME']) {
       const { lecteur } = monter({ corps: JSON.stringify({ ...ficheValide, client_name: nom }) });
       expect((await lecteur.lire(ID))?.nom, JSON.stringify(nom)).toBe('chatgpt.com');
     }

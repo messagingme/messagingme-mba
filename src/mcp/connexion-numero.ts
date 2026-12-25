@@ -1,15 +1,9 @@
 import { causeDeCoupure } from '../meta/raison-coupure';
-import { AIDE_DEPANNAGE, AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '../../web/lib/partage/aide-connexion';
 import { creditPaieMeta } from '../../web/lib/partage/credit-whatsapp';
-import { CODE_VERIFICATION_FOURNI, ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '../../web/lib/partage/etapes-numero-fourni';
-import { ETAPES_COMPTE_FOURNI, ETAPES_FENETRE_GARDER, ETAPES_RELIER_APPLICATION } from '../../web/lib/partage/etapes-application';
-import { CE_QUI_EST_FACTURE, ETAPES_CARTE_META, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, PREREQUIS_META } from '../../web/lib/partage/etapes-meta';
-import {
-  destinationDuNumeroFourni, estFiliereNumero, estModeNumero, prixDuNumero,
-  type DestinationNumeroFourni, type FiliereNumero, type ModeNumero, type PrixNumero,
-} from '../../web/lib/partage/parcours-numero';
-import type { ComptesApplication } from '../application/comptes';
-import { phraseDuRefusDePreparation } from '../application/connexion';
+import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '../../web/lib/partage/etapes-numero-fourni';
+import { ETAPES_COMPTE_FOURNI, ETAPES_RELIER_APPLICATION } from '../../web/lib/partage/etapes-application';
+import { ETAPES_CARTE_META } from '../../web/lib/partage/etapes-meta';
+import type { DestinationNumeroFourni } from '../../web/lib/partage/parcours-numero';
 import { DUREE_LIEN_NUMERO_MS, type LienNumero } from '../auth/token';
 import { lireEtatLigne, tousGardentLApplication, type SourcesEtatLigne } from '../credit-whatsapp/etat-ligne';
 import { journaliser } from '../lib/journal';
@@ -32,18 +26,18 @@ export interface DepsConnexionNumeroMcp {
   urlConsole: string;
   attendre(ms: number): Promise<void>;
   maintenant(): number;
-  comptesApplication: Pick<ComptesApplication, 'preparer'>;
-  retenirDestination(tenantId: string, destination: DestinationNumeroFourni): Promise<void>;
-  fenetrePartenaire(tenantId: string): Promise<boolean>;
+  /** Notre numéro WhatsApp d'aide, à dire à qui bloque dans la fenêtre de Meta ; `null` : aucun (`numeroMontre`). */
+  numeroAide(tenantId: string): Promise<string | null>;
   creditWhatsapp: CreditConnexionNumero;
 }
+
+/** Ce que le lien dit de qui l'a demandé : le nom de l'IA (`nomDIa`, `null` : inconnu), et si notre numéro payant se tait. */
+export interface DemandeurDuLien { ia: string | null; sansVente: boolean }
+
 export interface AccompagnementConnexionNumeroMcp {
-  demarrer(tenantId: string, userId: string, entree: {
-    mode: unknown; filiere?: unknown; numero?: unknown;
-  }): Promise<Record<string, unknown>>;
-  suivre(tenantId: string, userId: string, entree: {
-    etatConnu?: unknown; filiere?: unknown; mode?: unknown;
-  }): Promise<Record<string, unknown>>;
+  /** `filiereHeritee` : l'argument `filiere` d'une IA restée sur une ancienne liste d'outils (`lienDuServeur`). */
+  demarrer(tenantId: string, userId: string, demandeur: DemandeurDuLien, entree: { filiereHeritee?: unknown }): Promise<Record<string, unknown>>;
+  suivre(tenantId: string, userId: string, demandeur: DemandeurDuLien, entree: { etatConnu?: unknown; filiereHeritee?: unknown }): Promise<Record<string, unknown>>;
 }
 
 /**
@@ -61,94 +55,47 @@ export const adresseDuLien = (urlConsole: string, jeton: string): string => `${u
 
 /**
  * LE FILET DU LIEN (onboarding du 2026-11-07) : tant que rien n'a bougé, chaque réponse de l'attente redit d'écrire le
- * lien, une seule fois. Avec le mode, l'attente en rend un neuf (`lien`, valable une heure) ; sans le mode (un plugin
- * d'avant 0.3.29), elle renvoie à celui de `start_whatsapp_connection`.
+ * lien, une seule fois, et en porte un neuf (`lien`, valable une heure).
  */
-export function rappelDuLien(lien: string | null): string {
-  const ou = lien === null
-    ? 'celui que start_whatsapp_connection t’a rendu (ou rappelle start_whatsapp_connection avec le même mode si son heure est passée).'
-    : `celui-ci, valable une heure : ${lien} .`;
+export function rappelDuLien(lien: string): string {
   // « un lien de connexion », pas « ce lien » : chaque réponse sans signe en porte un neuf, et ils se valent (jaune de la
-  // relecture du lot 1) ; sans cette précision, Claude réécrirait chaque nouveau lien toutes les 25 secondes.
+  // relecture du lot 1) ; sans cette précision, l'IA réécrirait chaque nouveau lien toutes les 25 secondes.
   return ' La personne ne voit pas les résultats de tes outils. Si ton dernier message ne contenait pas un lien de connexion '
-    + `EN ENTIER (celui de start_whatsapp_connection ou un précédent : ils se valent), écris-lui maintenant, seul sur sa `
-    + `ligne et en texte simple, ${ou} S’il en contenait un, ne le répète pas.`;
+    + 'EN ENTIER (celui de start_whatsapp_connection ou un précédent : ils se valent), écris-lui maintenant, seul sur sa '
+    + `ligne et en texte simple, celui-ci, valable une heure : ${lien} . S’il en contenait un, ne le répète pas.`;
 }
 
-/** Si la personne revient avant la fin (essai 99) : lui redire où elle en est, puis attendre à nouveau. */
-const SI_ELLE_REVIENT = ' Si elle revient avant la fin, rappelle-lui où elle en est (la page du lien, la fenêtre de Meta, '
-  + 'le numéro) avant d’attendre à nouveau.';
-
 /**
- * LA PAGE DE DÉPANNAGE, SI ELLE BLOQUE (aide à la connexion, lot 4b) : la fin de chaque consigne de la fenêtre de Meta,
- * à l'adresse de sa langue. Les modes op cités avant le lien : garder l'application (A, `AVANT_LE_LIEN_GARDER`) et le
- * numéro fourni par la fenêtre de Meta (D, `VIDEO_FOURNI`) ; celui de son propre numéro viendra avec sa page (lot 4c).
+ * OÙ LE LIEN OUVRE LA PAGE. Une seule fonction pour `start_whatsapp_connection` et pour le lien neuf de l'attente : deux
+ * règles ouvriraient deux étapes différentes pour le même espace. Sans mode, la page pose ses questions. Un mode n'est
+ * signé que pour une reprise que l'ÉTAT prouve, jamais sur la foi de l'IA :
+ *  - une coexistence coupée par Meta, qui se refait par la même fenêtre ;
+ *  - un numéro fourni déjà attribué, à l'étape qui lui reste (`modeDeReprise`) : une autre étape ferait perdre son code ;
+ *  - un compte de l'application qui a été relié par QR code (relié, endormi, appareil retiré), dont le même numéro passe
+ *    par Meta. Un QR code préparé et jamais scanné (`en_attente`) ne prouve ni que le numéro est dans l'application, ni que
+ *    la personne le veut encore : la page pose ses questions, qui mènent à la même fenêtre dès qu'elle répond qu'il y sert.
+ *    Un compte banni ou retiré ne tient plus son numéro : les questions aussi, pour un autre numéro.
+ *
+ * `filiereHeritee` : « application », envoyée par une IA restée sur une ancienne liste d'outils, n'est lue que pour un QR
+ * code préparé et pas encore scanné (`en_attente`) : le lien rouvre alors ce QR code au lieu de la fenêtre de Meta.
  */
-const SI_ELLE_BLOQUE = ' Si elle bloque (pas de code, une fenêtre de Meta qui refuse son numéro ou ne s’ouvre pas), donne-lui '
-  + `la page de dépannage, à l’adresse de sa langue : en français ${AIDE_DEPANNAGE.fr} ; dans une autre langue `
-  + `${AIDE_DEPANNAGE.en} .`;
+export function lienDuServeur(e: EtatConnexion, filiereHeritee?: unknown): Pick<LienNumero, 'mode' | 'filiere'> {
+  if (qrEnCours(e, filiereHeritee)) return { mode: e.fourni === null ? 'apporte' : 'fourni', filiere: 'application' };
+  if (e.connecte?.coupee === true) return { mode: 'coexistence' };
+  const reprise = modeDeReprise(e);
+  if (reprise !== null) return { mode: reprise };
+  const compte = e.application?.statut;
+  return compte !== undefined && A_ETE_RELIE.includes(compte) ? { mode: 'coexistence' } : {};
+}
 
-/**
- * Garder l'application, c'est payer Meta avec sa carte (révision du Crédit WhatsApp, lot C) : la phrase de la console
- * (`NOTE_CARTE_APPLICATION`, `web/lib/questions-numero.ts`), que `tests/mcp-numero.test.ts` tient égale.
- */
-const CARTE_AVEC_APPLICATION = ' Dis-lui aussi, dans sa langue : « Vous payez Meta avec votre carte : la ligne de crédit n’est pas '
-  + 'possible avec l’application. »';
+/** Les statuts d'un compte de l'application qui a été relié par QR code. Une liste, pas son contraire : un statut neuf ne signe rien. */
+const A_ETE_RELIE: ReadonlyArray<NonNullable<EtatConnexion['application']>['statut']> = ['relie', 'sommeil', 'deconnecte'];
+
+const qrEnCours = (e: EtatConnexion, filiereHeritee: unknown): boolean =>
+  filiereHeritee === 'application' && e.application?.statut === 'en_attente';
 
 /** Des étapes numérotées sur une ligne : Claude les remet une par ligne, dans la langue de la personne. */
 const numerotees = (etapes: readonly string[]): string => etapes.map((t, i) => `${i + 1}) ${t}`).join(' ');
-
-/**
- * Ce qu'il faut chez Meta, dit AVANT le lien et sans poser de question (le guide « compte Meta », décision de Julien du
- * 2026-10-13) : la même source que l'encadré de la page (`PREREQUIS_META`).
- */
-const prerequis = (etapes: ReadonlyArray<{ fr: string }>): string =>
-  'Avant le lien, dis-lui en quelques lignes ce qu’il faut chez Meta, sans lui poser de question sur ces prérequis : '
-  + `${numerotees(etapes.map((e) => e.fr))} `;
-/** Au numéro fourni, le dernier prérequis (un numéro libre, sinon on en fournit un) n'a plus de sens : il vient d'en choisir un. */
-const PREREQUIS_FOURNI = prerequis(PREREQUIS_META.slice(0, 2));
-const PREREQUIS_APPORTE = prerequis(PREREQUIS_META);
-
-/**
- * LA CONNEXION SANS CARTE CHEZ META (lot 3v-2b) : l'espace a pris le Crédit WhatsApp et n'a pas encore de numéro, et
- * `/brancher` ouvre d'elle-même la fenêtre du partenaire en `apporte` et en `fourni`. Ses conditions sont celles de la
- * page (`PREREQUIS_LIGNE`, et en `apporte` le téléphone du numéro, `NUMERO_LIGNE_MIEN`) ; qui paie, le crédit, dont le
- * solde part de zéro. Jamais la carte chez Meta, que le crédit remplace.
- */
-const SANS_CARTE = 'Cet espace a droit à la ligne de crédit (l’option prise, ou en Entreprise) : ce lien ouvre la connexion '
-  + 'sans carte chez Meta, la page s’en charge d’elle-même. ';
-const PREREQUIS_LIGNE_FOURNI = prerequis(PREREQUIS_LIGNE);
-const PREREQUIS_LIGNE_APPORTE = prerequis([...PREREQUIS_LIGNE, NUMERO_LIGNE_MIEN]);
-const QUI_PAIE_LIGNE = 'Puis qui paie, dans sa langue : « Vos messages se paient par votre ligne de crédit : aucune carte '
-  + 'chez Meta. » Hors Entreprise (où elle suit son contrat, illimitée), cette ligne de crédit est prépayée chez Messaging Me et '
-  + 'son solde part de zéro : une fois le numéro connecté et sa ligne ouverte, propose-lui de la recharger (buy_credit avec credit '
-  + '« whatsapp ») avant ses premiers modèles. ';
-/** Le numéro de la personne déjà dans une application WhatsApp : la ligne ne paie pas un numéro qui la garde. */
-const SI_NUMERO_DANS_WHATSAPP_LIGNE = 'Si son numéro sert dans WhatsApp ou dans l’application WhatsApp Business, dis-lui '
-  + 'd’abord qu’avec la ligne de crédit il n’y marchera plus : ses clients lui écriront dans Messaging Me, et elle leur '
-  + 'répondra là (la console, ou toi). Pour garder l’application, rappelle start_whatsapp_connection avec mode '
-  + '« coexistence » : ses messages se paieront alors avec sa carte chez Meta, pas par la ligne de crédit. ';
-/** Garder l'application alors que l'espace a pris le Crédit WhatsApp : le dire, pour qu'elle choisisse en connaissance. */
-const CREDIT_SANS_APPLICATION = ' Préviens-la aussi : cet espace a pris la ligne de crédit, qui ne paie pas un numéro qui '
-  + 'garde l’application ; pour qu’elle paie, un numéro hors de toute application WhatsApp (start_whatsapp_connection avec '
-  + 'mode « apporte » ou « fourni »).';
-
-/**
- * CE QUI VA SE PASSER, ET QUI PAIE, DIT AVANT LE LIEN (aide à la connexion, lot 1, 2026-11-09). À l'onboarding du
- * 2026-11-07, la personne a découvert la fenêtre de Meta en chemin, et Claude lui a dit « Meta facture forcément sur ta
- * carte » comme si tout était payant. Les textes viennent de `web/lib/partage/` : la page et les fiches disent les mêmes.
- */
-const CODE_EXPLIQUE = `Dis-lui aussi ce qu’est le code de vérification : « ${CODE_VERIFICATION_FOURNI.fr} » `;
-const QUI_PAIE_API = `Puis qui paie, dans sa langue : « ${CE_QUI_EST_FACTURE.api.fr} » `;
-/** Garder l'application : les cinq temps de la fenêtre de Meta, qui paie (la nuance AVANT la note sur la carte), le mode op. */
-const AVANT_LE_LIEN_GARDER = 'Avant le lien, dis-lui en quelques lignes, dans sa langue, ce qui va se passer dans la fenêtre '
-  + `de Meta, pour qu’elle ne découvre rien en chemin : ${numerotees(ETAPES_FENETRE_GARDER.map((e) => e.fr))} `
-  + `Puis qui paie : « ${CE_QUI_EST_FACTURE.application.fr} »${CARTE_AVEC_APPLICATION} Propose-lui les étapes pour poser `
-  // Le compte WhatsApp que ces étapes ouvrent n'existe qu'après la fenêtre de Meta, sur un portefeuille neuf (jaune 7).
-  + 'sa carte chez Meta, à suivre une fois le numéro relié (son compte WhatsApp n’existe qu’après la fenêtre de Meta), '
-  + `et donne-les-lui si elle le veut : ${numerotees(ETAPES_CARTE_META.map((e) => e.fr))} Donne-lui `
-  + `enfin le mode op, écran par écran, à l’adresse de sa langue : en français ${AIDE_GARDER_APPLICATION.fr} ; dans une `
-  + `autre langue ${AIDE_GARDER_APPLICATION.en} . `;
 
 /**
  * L'APPEL, PAS LE SMS (lot 2c, décision de Julien du 2026-11-09 : « il faut lourdement insister ») : l'étape `insiste`
@@ -156,86 +103,19 @@ const AVANT_LE_LIEN_GARDER = 'Avant le lien, dis-lui en quelques lignes, dans sa
  * deux-points, sans guillemets autour : elles portent déjà les leurs.
  */
 const ETAPE_APPEL = ETAPES_NUMERO_FOURNI.filter((e) => e.insiste).map((e) => e.fr).join(' ');
-const INSISTE_APPEL = `Insiste lourdement, et redis-le à part après les étapes : ${ETAPE_APPEL} `
-  + `Ajoute seulement ensuite, en passant : ${SI_SEUL_TEXT_MESSAGE.fr} `;
 /** La suite d'une attente revient à chaque tour : l'insistance n'accompagne que des étapes redonnées (jaune 1 du lot). */
 const INSISTE_APPEL_SI_REDONNEES = `Si tu les redonnes, insiste lourdement, et redis-le à part après elles : ${ETAPE_APPEL} `
   + `Ajoute seulement ensuite, en passant : ${SI_SEUL_TEXT_MESSAGE.fr} `;
 
 /**
- * LE MODE OP DU NUMÉRO FOURNI, EN VIDÉO (lot 6 de l'aide à la connexion, 2026-11-13) : la page montre ce parcours de bout
- * en bout depuis Claude Code, puis ses étapes avec leurs captures. Donnée AVANT le lien, comme celle de l'application
- * gardée (`AVANT_LE_LIEN_GARDER`). Pas par la ligne : sa fenêtre n'est pas celle que montre le film.
+ * La consigne du lien : l'écrire, laisser la page poser ses questions, attendre. La page porte tout le reste (les
+ * prérequis chez Meta, qui paie, les étapes) : l'IA qui l'expliquerait avant choisirait la voie à la place de la personne.
  */
-const VIDEO_FOURNI = 'Avant le lien, donne-lui la page qui montre ce parcours en vidéo (trois minutes), puis ses étapes, à '
-  + `l’adresse de sa langue : en français ${AIDE_NUMERO_FOURNI.fr} ; dans une autre langue ${AIDE_NUMERO_FOURNI.en} . `;
-
-/**
- * CE QUE LE NUMÉRO FOURNI COÛTE À L'ESPACE, une seule source pour les trois consignes et la lecture de l'abonnement (lot 2
- * du 2026-11-17) : inclus dans l'offre (rien à payer), payant (3,50 € HT par mois), ou payant PENDANT L'ESSAI du Pro, dont
- * les 3,50 € se déduisent du premier mois de Pro (`surNumeroPayePendantLEssai`). Claude n'annonce jamais un prix que la
- * page ne demande pas, ni ne tait une déduction qu'elle fait.
- */
-const ETAPE_PRIX: Record<PrixNumero, string> = {
-  inclus: '« Obtenir mon numéro » : il est inclus dans son offre, rien à payer ; le numéro s’affiche sur la page.',
-  essai: '« Payer 3,50 € HT par mois » : pendant son essai de la formule Pro, ces 3,50 € sont déduits de sa première facture '
-    + 'de formule Pro, et ne lui sont pas remboursés s’il ne la garde pas au bout de l’essai ; une fois le paiement confirmé, le '
-    + 'numéro s’affiche sur la page.',
-  payant: '« Payer 3,50 € HT par mois » ; une fois le paiement confirmé, le numéro s’affiche sur la page.',
-};
-const PRIX_DIT: Record<PrixNumero, string> = {
-  inclus: 'inclus en formule Pro',
-  essai: '3,50 € HT par mois, déduits de la première facture de formule Pro, non remboursés sans formule Pro au bout de l’essai (essai en cours)',
-  payant: '3,50 € HT par mois',
-};
-
-/**
- * La consigne du numéro fourni : les étapes de la page (`ETAPES_NUMERO_FOURNI`, la même source), encadrées par le lien
- * et le paiement avant, et par le retour vers Claude après « Finish » (essai 99, ordre de Julien). En Pro (J4 de la
- * relecture de B2b), le numéro est inclus : la page l'obtient sans payer, et Claude n'annonce pas un prix qu'elle ne
- * demande pas.
- */
-const consigneFourni = (prix: PrixNumero, url: string, ligne: boolean): string =>
-  (ligne ? SANS_CARTE + PREREQUIS_LIGNE_FOURNI + CODE_EXPLIQUE + QUI_PAIE_LIGNE : PREREQUIS_FOURNI + CODE_EXPLIQUE + QUI_PAIE_API + VIDEO_FOURNI)
-  + lienEnEntier(url) + 'Il ouvre la page de connexion de son numéro, sans se connecter, pendant une heure. Donne-lui ces '
-  + 'étapes, numérotées, une par ligne, dans sa langue ; la page affiche les mêmes : '
-  + numerotees([
-    'Cliquer sur le lien.',
-    ETAPE_PRIX[prix],
-    ...ETAPES_NUMERO_FOURNI.map((e) => e.fr),
-    'Revenir te voir seulement une fois l’écran « Finish » passé.',
-  ])
-  + ` ${INSISTE_APPEL}`
-  + 'Appelle ensuite watch_whatsapp_connection : le code arrivera aussi ici, écris-le-lui en entier dès qu’il arrive.'
-  + SI_ELLE_REVIENT;
-
-/**
- * WHATSAPP ORDINAIRE AU MODE APPORTE (jaune 3 de la relecture du lot 3a) : la 3e condition dit de faire passer le numéro
- * dans WhatsApp Business ; il se garde alors en coexistence, que ce lien n'ouvre pas.
- */
-const SI_NUMERO_DANS_WHATSAPP = 'Si son numéro sert dans WhatsApp ou dans l’application WhatsApp Business, ne lui donne pas '
-  + 'ce lien : rappelle start_whatsapp_connection avec mode égal à « coexistence » (dans WhatsApp, l’application '
-  + 'ordinaire, elle installe d’abord WhatsApp Business sur le même téléphone, qui reprend le numéro avec ses '
-  + 'conversations), et ne l’envoie jamais vers un autre numéro. ';
-
-const CONSIGNES = {
-  apporte: (url: string, ligne: boolean) => (ligne
-    ? SANS_CARTE + PREREQUIS_LIGNE_APPORTE + SI_NUMERO_DANS_WHATSAPP_LIGNE + QUI_PAIE_LIGNE
-    : PREREQUIS_APPORTE + SI_NUMERO_DANS_WHATSAPP + QUI_PAIE_API) + lienEnEntier(url) + 'Il ouvre la page de connexion de son numéro, sans se connecter, pendant une '
-    + 'heure. Sur la page : la fenêtre de Meta, son numéro, et le code qu’elle reçoit elle-même. Appelle ensuite '
-    + 'watch_whatsapp_connection pour savoir quand le numéro est connecté.' + SI_ELLE_REVIENT,
-  /**
-   * La coexistence (plan 2026-10-24, tâche 4) : son numéro reste dans l'application WhatsApp Business. Sans les prérequis
-   * de Meta : le dernier (un numéro hors de l'application) le contredirait, et le compte Meta Business, la fenêtre le crée
-   * en chemin. La page en dit autant (`COEXISTENCE_PHRASES`, `web/lib/fenetre-meta.ts`).
-   */
-  coexistence: (url: string, ligne: boolean) => AVANT_LE_LIEN_GARDER + (ligne ? `${CREDIT_SANS_APPLICATION.trim()} ` : '')
-    + lienEnEntier(url) + 'Il ouvre la page de connexion de son numéro, '
-    + 'sans se connecter, pendant une heure ; son numéro reste dans l’application. Appelle ensuite '
-    + 'watch_whatsapp_connection avec mode égal à « coexistence » pour savoir quand le numéro est relié à l’API, '
-    + 'l’application gardée.'
-    + SI_ELLE_REVIENT,
-} as const;
+const consigneDuLien = (url: string, reprise: boolean): string => lienEnEntier(url)
+  + (reprise
+    ? 'Dis-lui que la page reprend là où la connexion s’est arrêtée. '
+    : 'Dis-lui que la page lui pose quelques questions, puis ouvre la bonne fenêtre de Meta : ne les lui pose pas toi-même, et ne choisis rien à sa place. ')
+  + 'Appelle ensuite watch_whatsapp_connection, et continue de l’appeler sans rendre la main jusqu’à ce que le numéro soit connecté.';
 
 /**
  * L'ATTENTE NE REND PAS LA MAIN (vidéo 2 de l'aide, 2026-11-13) : après deux minutes sans paiement, Claude a terminé son
@@ -272,31 +152,6 @@ const GARDER_APRES_COMPTE = 'Une fois le compte créé dans l’application, « 
   + 'page : dans la fenêtre de Meta, saisir ce numéro et confirmer dans l’application, sur le téléphone.';
 
 /**
- * LE NUMÉRO FOURNI MIS DANS L'APPLICATION (plan 2026-10-31, décision de Julien : « Dans l'application ») : le payer ou
- * l'obtenir, créer avec lui le compte de l'application WhatsApp Business (le pont des codes capte l'appel de
- * vérification de l'application, mesuré le 2026-10-21), puis la fenêtre de Meta en coexistence sur ce même numéro. Les
- * étapes sont celles de la page (`ETAPES_COMPTE_FOURNI`, puis le bouton de la coexistence).
- */
-const consigneFourniApplication = (prix: PrixNumero, url: string, ligne: boolean): string =>
-  // Borné au code de CRÉATION du compte de l'application (jaune 5) : la vérification que la fenêtre de Meta demande
-  // ensuite sur un numéro fourni n'a jamais été mesurée, elle est à l'essai réel du lot.
-  CODE_EXPLIQUE + 'Le code de création du compte de l’application se tape dans l’application WhatsApp Business, pas dans '
-  + 'la fenêtre de Meta. '
-  + AVANT_LE_LIEN_GARDER.replace('dans la fenêtre de Meta', 'dans la fenêtre de Meta, une fois le compte de l’application créé')
-  + (ligne ? `${CREDIT_SANS_APPLICATION.trim()} ` : '')
-  + lienEnEntier(url) + 'Il ouvre la page de connexion de son numéro, sans se connecter, pendant une heure. Donne-lui ces '
-  + 'étapes, numérotées, une par ligne, dans sa langue ; la page affiche les mêmes : '
-  + numerotees([
-    'Cliquer sur le lien.',
-    ETAPE_PRIX[prix],
-    ...ETAPES_COMPTE_FOURNI.map((e) => e.fr),
-    GARDER_APRES_COMPTE,
-  ])
-  + ` Dis-lui aussi, avant de commencer : ${NUMERO_NEUF} Appelle ensuite watch_whatsapp_connection avec mode égal à `
-  + '« fourni_application » : le code de vérification de l’application arrivera aussi ici, écris-le-lui en entier dès '
-  + 'qu’il arrive.' + SI_ELLE_REVIENT;
-
-/**
  * Le compte de l'application est CRÉÉ (un code capté depuis l'attribution, que `codeDeLEspace` ne montre plus après 15
  * minutes) : il ne reste qu'à le garder. Vécu par Johan le 2026-11-06 : la suite redonnait les étapes de création du compte
  * et « le code arrivera aussi ici », et il a tourné en rond jusqu'à ce que Julien lui dise de demander la coexistence.
@@ -305,101 +160,83 @@ const compteCree = (fourni: string): string => `Le numéro ${fourni} a déjà re
   + 'l’application WhatsApp Business est créé. Ne redonne PAS les étapes de création du compte. Il ne reste qu’une étape, '
   + 'garder l’application : sur la page, « Ouvrir la fenêtre de Meta », puis, dans la fenêtre de Meta, '
   + 'saisir ce numéro et confirmer dans l’application, sur le téléphone. Si la page n’est plus ouverte, ou si l’heure du '
-  + 'lien est passée, start_whatsapp_connection avec mode « coexistence » donne un lien neuf qui ouvre directement cette '
-  + 'fenêtre : écris-le-lui en entier (ce mot reste dans ton appel, jamais dans ce que tu lui dis). Si l’application '
+  + 'lien est passée, le lien neuf de cette réponse ouvre directement cette fenêtre : écris-le-lui en entier. Si l’application '
   + `redemande un code, il arrivera ici. Rappelle-lui : ${NUMERO_NEUF} ${RAPPEL_ATTENTE}`;
 
 /**
- * Un numéro fourni déjà vérifié une fois, dont on ne sait pas où il est allé (un lien d'avant la migration 0280, ou un
- * parcours mené dans la console) : UNE question que la personne sait trancher, sur son propre téléphone, plutôt que les
- * étapes d'un numéro neuf dans la fenêtre de Meta, que Meta refuse pour un numéro déjà dans l'application.
+ * Un numéro fourni déjà vérifié une fois, dont on ne sait pas où il est allé (aucune destination retenue : un numéro
+ * attribué avant la migration 0280, ou une réponse que la page n'a pas pu retenir). Le lien n'a pas de mode à signer : la
+ * page rouvre ce numéro sur la voie que le navigateur a gardée, sinon la fenêtre de Meta, sans poser de question. S'il est en
+ * fait dans l'application, Meta le refuse dans cette fenêtre et la page n'a pas de sortie pour lui : le Support le reprend.
  */
 const destinationInconnue = (fourni: string): string => `Le numéro ${fourni} a déjà reçu un code de vérification, mais `
-  + `il n’est pas encore relié. Pose UNE question à la personne : « Le numéro ${fourni} est-il dans l’application WhatsApp `
-  + 'Business de votre téléphone ? ». Oui : start_whatsapp_connection avec mode « coexistence » (ce mot reste dans ton '
-  + 'appel). Non : start_whatsapp_connection avec mode « fourni », la fenêtre de Meta.';
+  + 'il n’est pas encore relié. Le lien de connexion rouvre la page sur ce numéro : la personne y reprend la fenêtre de Meta. '
+  + 'Si Meta y refuse ce numéro parce qu’il sert déjà dans l’application WhatsApp Business de son téléphone, ne lui fais pas '
+  + `recommencer : écris au Support avec contact_support, en donnant ce numéro. ${RAPPEL_ATTENTE}`;
+
+/**
+ * META A COUPÉ LA COEXISTENCE (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro reste relié chez nous,
+ * délié, et rien ne part. L'IA le dit, sans le mot « coexistence » face à la personne, et la refait avec elle : le lien de
+ * cette réponse rouvre la même fenêtre. Elle ne renvoie pas à `start_whatsapp_connection` : l'état reste coupé jusqu'au
+ * bout, et l'attente qui suit ce lien y renverrait sans fin.
+ */
+const coexistenceCoupee = (raison: string | null | undefined): string => 'Meta a coupé la liaison du numéro avec l’application '
+  + `WhatsApp Business : plus aucun message ne part par Messaging Me. ${causeDeCoupure(raison).fr} Dis-le à la personne si ce n’est pas déjà fait, sans le mot `
+  + '« coexistence » : qu’elle ouvre l’application WhatsApp Business sur son téléphone, puis le lien de connexion : la fenêtre de Meta refait la '
+  + 'liaison, l’application gardée, et les campagnes mises en pause reprennent (sauf si Meta crée un nouveau compte : elle vérifie alors ses modèles, '
+  + `puis relance elle-même ses campagnes). La liaison est refaite quand coexistence vaut true. ${RAPPEL_ATTENTE}`;
+
+/** Ce qui suit un compte de l'application qui ne tient plus : le même numéro par Meta, sans nouveau QR code (Julien, 2026-10-30). */
+const PASSER_PAR_META = 'La suite : garder l’application WhatsApp Business et relier le même numéro par Meta, avec le lien de '
+  + 'connexion, la fenêtre de Meta créant le compte Meta Business en chemin. Dis-le à la personne si ce n’est pas déjà fait. Ne propose pas de nouveau QR code. '
+  + RAPPEL_ATTENTE;
+
+/** Ce que l'IA dit ensuite, et si la réponse porte un lien neuf (`rappelDuLien`) : quand la personne ne l'a peut-être jamais eu. */
+interface Suite { texte: string; avecLien: boolean }
+const sansLien = (texte: string): Suite => ({ texte, avecLien: false });
+const avecLien = (texte: string): Suite => ({ texte, avecLien: true });
 
 /** Ce que Claude dit ensuite sur le numéro fourni mis dans l'application, tant qu'il n'est pas relié. `null` : la suite commune. */
-function suiteFourniApplication(e: EtatConnexion): string | null {
+function suiteFourniApplication(e: EtatConnexion): Suite | null {
   if (e.connecte) return null;
   if (e.code) {
-    return 'Écris ce code en entier à la personne, en texte simple : elle le saisit dans l’application WhatsApp Business, '
+    return sansLien('Écris ce code en entier à la personne, en texte simple : elle le saisit dans l’application WhatsApp Business, '
       + `pour y créer le compte avec ce numéro (pas dans la fenêtre de Meta). Puis : ${GARDER_APRES_COMPTE} Rappelle-lui : ${NUMERO_NEUF} `
-      + RAPPEL_ATTENTE;
+      + RAPPEL_ATTENTE);
   }
-  if (e.fourni && e.codeDejaCapte) return compteCree(e.fourni);
+  if (e.fourni && e.codeDejaCapte) return avecLien(compteCree(e.fourni));
   if (e.fourni) {
-    return `Le numéro ${e.fourni} est attribué. Redonne à la personne les étapes de la page si elle ne les a plus : `
-      + `${numerotees([...ETAPES_COMPTE_FOURNI.map((x) => x.fr), GARDER_APRES_COMPTE])} Le code arrivera aussi ici. ${RAPPEL_ATTENTE}`;
+    return sansLien(`Le numéro ${e.fourni} est attribué. Redonne à la personne les étapes de la page si elle ne les a plus : `
+      + `${numerotees([...ETAPES_COMPTE_FOURNI.map((x) => x.fr), GARDER_APRES_COMPTE])} Le code arrivera aussi ici. ${RAPPEL_ATTENTE}`);
   }
   return null;
 }
 
-/**
- * La coexistence pas encore faite (plan 2026-10-24) : un espace relié par QR code reste « connecté » par son compte de
- * l'application jusqu'à ce que Meta relie le numéro, et WhatsApp en délie l'appareil en chemin. Rien de cela n'est la fin.
- */
-const COEXISTENCE_EN_COURS = 'Le numéro n’est pas encore relié à l’API, l’application WhatsApp Business gardée. Redis à la '
-  + 'personne, si elle en a besoin : dans la fenêtre '
-  + 'de Meta, elle saisit le numéro de son application WhatsApp Business, puis confirme dans l’application, sur son '
-  + 'téléphone. Le branchement s’achève quand coexistence vaut true (un numéro relié par QR code reste dit connecté '
-  + `jusque-là). ${RAPPEL_ATTENTE}`;
-
-/**
- * META A COUPÉ LA COEXISTENCE (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro reste relié chez nous,
- * délié, et rien ne part. Claude le dit, sans le mot « coexistence » face à la personne, et la refait avec elle.
- */
-const coexistenceCoupee = (raison: string | null | undefined): string => 'Meta a coupé la liaison du numéro avec l’application '
-  + `WhatsApp Business : plus aucun message ne part par Messaging Me. ${causeDeCoupure(raison).fr} Dis-le à la personne, sans le mot `
-  + '« coexistence » : qu’elle ouvre l’application WhatsApp Business sur son téléphone, puis qu’elle la garde de nouveau. '
-  + 'Appelle start_whatsapp_connection avec mode « coexistence » et donne-lui le lien : la fenêtre de Meta refait la '
-  + 'liaison, et les campagnes mises en pause reprennent (sauf si Meta crée un nouveau compte : elle vérifie alors ses modèles, '
-  + 'puis relance elle-même ses campagnes).';
-
-/**
- * La filière application WhatsApp Business (2026-10-22) : pas de fenêtre de Meta, un QR code sur la page, scanné depuis
- * le téléphone qui porte le numéro. Les étapes sont celles de la page (`web/lib/partage/etapes-application.ts`).
- */
-const SUIVRE_APPLICATION = ' Appelle ensuite watch_whatsapp_connection avec filiere égal à « application » pour savoir quand le numéro est relié.';
-const CONSIGNES_APPLICATION = {
-  apporte: (url: string) => lienEnEntier(url) + 'Il ouvre, sur un ordinateur, la page de connexion de son numéro, sans se connecter, pendant une heure : un '
-    + 'QR code. Donne-lui ces étapes, numérotées, une par ligne, dans sa langue ; la page affiche les mêmes : '
-    + numerotees(['Ouvrir le lien sur un ordinateur.', ...ETAPES_RELIER_APPLICATION.map((e) => e.fr)])
-    + SUIVRE_APPLICATION + SI_ELLE_REVIENT,
-  fourni: (prix: PrixNumero, url: string) => lienEnEntier(url) + 'Il ouvre, sur un ordinateur, la page de connexion de son numéro, sans se '
-    + 'connecter, pendant une heure. Donne-lui ces étapes, numérotées, une par ligne, dans sa langue ; la page affiche les mêmes : '
-    + numerotees([
-      'Ouvrir le lien sur un ordinateur.',
-      ETAPE_PRIX[prix],
-      ...ETAPES_COMPTE_FOURNI.map((e) => e.fr),
-      ...ETAPES_RELIER_APPLICATION.map((e) => e.fr),
-    ])
-    + ' Le code de vérification arrivera aussi ici : écris-le-lui en entier dès qu’il arrive.' + SUIVRE_APPLICATION + SI_ELLE_REVIENT,
-} as const;
-
-/** Ce que Claude dit ensuite sur la filière application, selon l'état du compte. `null` : rien de propre à la filière. */
-function suiteApplication(e: EtatConnexion): string | null {
+/** La suite d'un compte de l'application, selon son statut. `null` : rien de propre à lui. */
+function suiteApplication(e: EtatConnexion, qr: boolean): Suite | null {
   switch (e.application?.statut) {
     case 'relie':
-      return 'Le numéro de l’application WhatsApp Business est relié : le branchement est fini. Relis get_setup_state avant '
-        + 'd’annoncer la suite. Le crédit offert au premier numéro arrive quelques secondes après : s’il est encore à 0, relis '
-        + 'une fois quelques secondes plus tard.';
+      // L'état ne dit pas si ce numéro passe en plus par Meta : les deux cas se disent, l'IA sait si elle a donné ce lien.
+      return sansLien('Le numéro de l’application WhatsApp Business est relié par QR code. Si la personne vient de le relier ainsi, le '
+        + 'branchement est fini : relis get_setup_state avant d’annoncer la suite. Le crédit offert au premier numéro arrive '
+        + 'quelques secondes après : s’il est encore à 0, relis une fois quelques secondes plus tard. Si tu lui as donné un '
+        + 'lien pour passer ce même numéro par Meta, ce n’est pas fini : dans la fenêtre de Meta, elle saisit ce numéro, puis '
+        + `confirme dans l’application, sur son téléphone ; attends que coexistence vaille true. ${RAPPEL_ATTENTE}`);
     case 'en_attente':
-      return 'Dis à la personne de scanner le QR code de la page avec le téléphone qui porte le numéro : '
-        + `${numerotees(ETAPES_RELIER_APPLICATION.slice(0, 2).map((x) => x.fr))} ${RAPPEL_ATTENTE}`;
-    // Plus aucun nouveau QR code (Julien, 2026-10-30) : la suite d'un espace relié ainsi est de garder l'application et de
-    // passer le même numéro par Meta (`coexistence`), comme le dit la skill `mise-en-service`.
+      // Sans la filière héritée, un QR code jamais scanné n'engage à rien : la suite commune, et le lien des questions.
+      if (!qr) return null;
+      return sansLien(e.code
+        ? 'Écris ce code en entier à la personne, en texte simple : elle le saisit dans l’application WhatsApp Business, '
+          + `puis scanne le QR code de la page. ${RAPPEL_ATTENTE}`
+        : 'Dis à la personne de scanner le QR code de la page avec le téléphone qui porte le numéro : '
+          + `${numerotees(ETAPES_RELIER_APPLICATION.slice(0, 2).map((x) => x.fr))} ${RAPPEL_ATTENTE}`);
     case 'banni':
-      return 'WhatsApp a coupé ce numéro : il ne peut plus être relié. Dis-le à la personne, et propose la suite : un autre '
-        + 'numéro par la fenêtre de Meta (start_whatsapp_connection), qui crée le compte Meta Business en chemin.';
+      return avecLien('WhatsApp a coupé ce numéro : il ne peut plus être relié. Dis-le à la personne si ce n’est pas déjà fait, avec la suite : un autre '
+        + `numéro, par le lien de connexion et la fenêtre de Meta, qui crée le compte Meta Business en chemin. ${RAPPEL_ATTENTE}`);
     case 'deconnecte':
-      return 'L’appareil a été retiré depuis le téléphone : plus rien ne passe. Propose la suite : garder l’application '
-        + 'WhatsApp Business et relier le même numéro par Meta (start_whatsapp_connection, mode « coexistence »), la fenêtre '
-        + 'de Meta créant le compte Meta Business en chemin. Ne propose pas de nouveau QR code.';
+      return avecLien(`L’appareil a été retiré depuis le téléphone : plus rien ne passe. ${PASSER_PAR_META}`);
     case 'sommeil':
-      return 'Le numéro dort (aucun message depuis longtemps). Propose la suite : garder l’application WhatsApp Business et '
-        + 'relier le même numéro par Meta (start_whatsapp_connection, mode « coexistence »), la fenêtre de Meta créant le '
-        + 'compte Meta Business en chemin. Ne propose pas de nouveau QR code.';
+      return avecLien(`Le numéro dort (aucun message depuis longtemps). ${PASSER_PAR_META}`);
     default:
       return null;
   }
@@ -471,16 +308,8 @@ async function paiementStable(deps: DepsConnexionNumeroMcp, tenantId: string, de
   return p;
 }
 
-const RIEN_ENCORE = 'Rien n’a encore bougé. Si la personne revient sans avoir avancé, redonne-lui le lien en entier et ses '
-  + `étapes (start_whatsapp_connection en rend un neuf si l’heure est passée). ${RAPPEL_ATTENTE}`;
-
-/** Où va le numéro fourni : la destination retenue (0280), à défaut le mode que Claude a passé (un lien d'avant 0280). */
-function destinationDe(e: EtatConnexion, mode?: string): DestinationNumeroFourni | undefined {
-  if (e.destination) return e.destination;
-  if (mode === 'fourni_application') return 'application';
-  if (mode === 'fourni') return 'api';
-  return undefined;
-}
+const RIEN_ENCORE = 'Rien n’a encore bougé. Si la personne revient sans avoir avancé, redonne-lui le lien en entier. '
+  + RAPPEL_ATTENTE;
 
 /** Le bouton de la page après une fenêtre de Meta sans retour (`web/components/ContactPerdu.tsx`, tenu égal par un test). */
 export const BOUTON_REPRENDRE = 'Reprendre la connexion';
@@ -491,25 +320,28 @@ export const BOUTON_REPRENDRE = 'Reprendre la connexion';
  * refaisait tout le parcours après avoir redémarré son navigateur (Geral, 2026-12-14). Meta reconnaît ce qui est déjà
  * fait : la reprise ne redemande que la confirmation.
  */
-const FENETRE_SANS_RETOUR = 'La fenêtre de Meta est revenue sans réponse à la page (fermée par la croix, coupée de la '
+const fenetreSansRetour = (numeroAide: string | null): string => 'La fenêtre de Meta est revenue sans réponse à la page (fermée par la croix, coupée de la '
   + 'page par un écran de Meta, ou la page quittée pendant qu’elle était ouverte) : le numéro n’est pas encore relié. Dis-le à la personne simplement, sans parler de panne : si '
   + `la fenêtre de Meta est encore ouverte, qu’elle aille au bout ; puis, sur la page, « ${BOUTON_REPRENDRE} » : Meta `
   + 'reconnaît ce qui est déjà fait et ne redemande que la confirmation. Inutile de redémarrer le navigateur ou de tout '
-  + 'refaire. Si la page n’est plus ouverte, ou si l’heure du lien est passée, rappelle start_whatsapp_connection avec le '
-  + `même mode et écris-lui le lien neuf en entier. ${RAPPEL_ATTENTE}`;
+  + 'refaire. Si la page n’est plus ouverte, ou si l’heure du lien est passée, rappelle start_whatsapp_connection '
+  + 'et écris-lui le lien neuf en entier. '
+  + (numeroAide === null ? '' : `Si elle reste bloquée, elle peut nous écrire sur WhatsApp au ${numeroAide} : dis-le-lui. `)
+  + RAPPEL_ATTENTE;
 
 /**
  * LA FENÊTRE A ÉTÉ OUVERTE SUR LE CHEMIN API POUR UN NUMÉRO DE L'APPLICATION (`EtatConnexion.numeroDeLApplication`,
  * 2026-12-17) : Meta l'a fermée sur #3441072 (« ce partenaire ne relie pas encore les numéros de l'application »), ce qui
  * est faux pour nous dès que la fenêtre est ouverte en coexistence. L'espace 7jgxyw a écrit au support, persuadé que
- * Messaging Me n'était pas autorisé par Meta, parce que rien ne lui disait de changer de mode.
+ * Messaging Me n'était pas autorisé par Meta, parce que rien ne lui disait de garder l'application. Le lien de cette réponse
+ * pose les questions : la personne y répond que son numéro sert dans l'application, ou en saisit un autre.
  */
 const NUMERO_DE_L_APPLICATION = 'Meta a refusé le numéro (erreur 3441072) : il sert dans l’application WhatsApp Business, et la '
   + 'fenêtre avait été ouverte pour un numéro qui ne sert dans aucune application. Rien n’est bloqué chez Meta : ce numéro se '
-  + 'relie en gardant l’application. Rappelle tout de suite start_whatsapp_connection avec mode coexistence, écris à la personne '
-  + 'le lien neuf en entier, et dis-lui qu’elle garde l’application, ses contacts et ses conversations ; dans la fenêtre de '
-  + 'Meta, elle saisit ce même numéro. Si elle veut au contraire relier un autre numéro, qui ne sert dans aucune application '
-  + 'WhatsApp, le mode apporte reste le bon, avec cet autre numéro. ' + RAPPEL_ATTENTE;
+  + 'relie en gardant l’application, ses contacts et ses conversations. Dis-le à la personne si ce n’est pas déjà fait : sur la page, '
+  + '« Garder mon application WhatsApp Business » rouvre la bonne fenêtre ; si la page n’est plus ouverte, le lien de connexion repose les '
+  + 'questions, et elle y répond que son numéro sert dans l’application WhatsApp Business. Si elle veut au contraire relier un autre numéro, '
+  + 'qui ne sert dans aucune application WhatsApp, la même page le permet. ' + RAPPEL_ATTENTE;
 
 /** Un refus sur un numéro de l'application que rien n'a suivi : pas de code arrivé APRÈS lui. */
 const numeroDeLApplicationEnSuspens = (e: EtatConnexion): boolean => e.numeroDeLApplication !== undefined
@@ -523,32 +355,38 @@ const sansRetourEnSuspens = (e: EtatConnexion): boolean => e.fenetreSansRetour !
   && !(e.code !== null && e.code.recuLe > e.fenetreSansRetour);
 
 /**
- * Ce que Claude dit ensuite, selon l'étape. À l'essai 99, il attendait en silence pendant que la personne ne savait plus
- * où aller, et annonçait le crédit lu avant la connexion (0 €) alors que le crédit offert venait d'arriver.
- * `mode` : le mode demandé. En coexistence (plan 2026-10-24), tant qu'aucun numéro de Meta n'est relié, le compte de
- * l'application d'un espace relié par QR code n'est pas la fin. Le numéro fourni mis dans l'application (plan 2026-10-31)
- * a ses propres étapes avant la fenêtre de Meta. 🔴 Elles suivent la destination RETENUE (migration 0280), et le `mode`
- * seulement à défaut (plan 2026-11-06) : un appel sans `mode`, ou une session reprise, ne retombe plus sur la fenêtre de
- * Meta d'un numéro neuf.
+ * Le refus d'un numéro de l'application est-il le DERNIER signe de la fenêtre ? Il reste dit une heure, et l'attente ne
+ * reçoit plus de mode qui dise que la personne l'a suivi : une fenêtre rouverte APRÈS lui (« Garder mon application ») et
+ * revenue sans réponse l'emporte, sinon « Reprendre la connexion » ne serait jamais dit pendant cette heure.
  */
-function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paiement: PaiementDuNumero = 'carte'): string {
+const refusDuNumeroEnDernier = (e: EtatConnexion): boolean => numeroDeLApplicationEnSuspens(e)
+  && !(sansRetourEnSuspens(e) && (e.fenetreSansRetour ?? '') > (e.numeroDeLApplication ?? ''));
+
+/**
+ * Ce que l'IA dit ensuite, selon l'étape que l'ÉTAT prouve, jamais selon un mode qu'elle aurait demandé. À l'essai 99, elle
+ * attendait en silence pendant que la personne ne savait plus où aller, et annonçait le crédit lu avant la connexion (0 €)
+ * alors que le crédit offert venait d'arriver.
+ * `numeroAide` : lu seulement pour la fenêtre revenue sans réponse.
+ */
+function suiteDe(e: EtatConnexion, filiereHeritee: unknown, paiement: PaiementDuNumero, numeroAide: string | null): Suite {
   // Avant tout le reste, coexistence comprise (p1xel, 2026-12-15) : l'état ne la dit que tant qu'aucun numéro n'est relié.
-  // Le refus d'un numéro de l'application en API (2026-12-17) passe avant : sa sortie est un autre mode, pas une reprise.
-  // Une attente déjà en coexistence l'a suivie : le refus d'avant (dit une heure) ne la renvoie pas en boucle au même lien.
-  if (mode !== 'coexistence' && numeroDeLApplicationEnSuspens(e)) return NUMERO_DE_L_APPLICATION;
-  if (sansRetourEnSuspens(e)) return FENETRE_SANS_RETOUR;
-  // Une coexistence coupée par Meta n'est pas un numéro connecté : en mode coexistence, on attend qu'elle soit refaite.
-  if (mode === 'coexistence' && (e.connecte === null || e.application !== undefined || e.connecte.coupee === true)) return COEXISTENCE_EN_COURS;
-  if (e.connecte?.coupee === true) return coexistenceCoupee(e.connecte.raisonCoupure);
-  const destination = filiere === 'api' ? destinationDe(e, mode) : undefined;
-  const fourniApplication = destination === 'application' ? suiteFourniApplication(e) : null;
+  // Le refus d'un numéro de l'application en API (2026-12-17) passe avant : sa sortie est une autre fenêtre, pas une reprise.
+  if (refusDuNumeroEnDernier(e)) return avecLien(NUMERO_DE_L_APPLICATION);
+  if (sansRetourEnSuspens(e)) return sansLien(fenetreSansRetour(numeroAide));
+  if (e.connecte?.coupee === true) return avecLien(coexistenceCoupee(e.connecte.raisonCoupure));
+  const qr = qrEnCours(e, filiereHeritee);
+  const fourniApplication = !qr && e.destination === 'application' ? suiteFourniApplication(e) : null;
   if (fourniApplication) return fourniApplication;
-  const application = suiteApplication(e);
+  // Un numéro fourni dont l'étape est connue passe avant le compte de l'application, comme dans `lienDuServeur`.
+  const application = qr || modeDeReprise(e) === null ? suiteApplication(e, qr) : null;
   if (application) return application;
-  if (filiere === 'application' && e.code) {
-    return 'Écris ce code en entier à la personne, en texte simple : elle le saisit dans l’application WhatsApp Business, '
-      + `puis scanne le QR code de la page. ${RAPPEL_ATTENTE}`;
-  }
+  if (e.fourni && !e.connecte && !e.code && e.codeDejaCapte && e.destination === undefined) return avecLien(destinationInconnue(e.fourni));
+  const commune = suiteCommune(e, paiement);
+  return commune === null ? avecLien(RIEN_ENCORE) : sansLien(commune);
+}
+
+/** Les suites qui ne dépendent ni d'un compte de l'application ni d'une reprise. `null` : aucun signe de la personne. */
+function suiteCommune(e: EtatConnexion, paiement: PaiementDuNumero): string | null {
   if (e.connecte?.aActiver) {
     return 'Le numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Dis-le à la '
       + 'personne, puis termine la vérification avec elle : request_number_code (Meta envoie un code au numéro, par appel ou '
@@ -566,7 +404,6 @@ function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paieme
     return 'Écris ce code en entier à la personne, en texte simple : elle le saisit dans la fenêtre de Meta (il s’affiche '
       + `aussi sur la page), puis va jusqu’au dernier écran, « Finish ». ${RAPPEL_ATTENTE}`;
   }
-  if (e.fourni && e.codeDejaCapte && destination === undefined) return destinationInconnue(e.fourni);
   if (e.fourni && e.appelApplication) return APPEL_DE_L_APPLICATION;
   if (e.fourni) {
     return `Le numéro ${e.fourni} est attribué. Redonne à la personne les étapes de la page si elle ne les a plus : `
@@ -577,39 +414,7 @@ function suiteDe(e: EtatConnexion, filiere: FiliereNumero, mode?: string, paieme
     return 'Le paiement est reçu, mais le numéro est encore en préparation : la page l’affichera dès qu’il est prêt. '
       + `Dis-le à la personne, sans lui redonner le lien. ${RAPPEL_ATTENTE}`;
   }
-  return RIEN_ENCORE;
-}
-
-/**
- * Les deux suites d'une attente SANS SIGNE de la personne (ni paiement, ni numéro attribué, ni code, ni connexion) : les
- * seules où elle n'a peut-être jamais eu le lien, donc les seules qui portent le filet (`rappelDuLien`).
- */
-const sansSigne = (suite: string): boolean => suite === COEXISTENCE_EN_COURS || suite === RIEN_ENCORE;
-
-/**
- * LE MODE DU LIEN NEUF DE L'ATTENTE, ou `null` (jaune 1 de la relecture du lot 1) : l'attente ne signe un lien que là où
- * start_whatsapp_connection l'aurait donné tel quel, et sans rien écrire. Sur l'API seulement (la filière application,
- * par QR code, n'est plus proposée, et start y refuse coexistence et fourni_application). Et pour un numéro fourni, dans
- * le mode de la destination RETENUE (migration 0280), celle que la suite de l'attente suit : un lien d'un autre mode
- * ouvrirait la fenêtre de Meta pendant que la suite dit de taper le code dans l'application, et le code serait perdu
- * (une demande de plus sur les dix que Meta tolère en 72 heures). Une destination retenue écarte aussi apporte et
- * coexistence, SAUF la reprise que le serveur prescrit lui-même (`modeDeReprise`, jaune B1 de la relecture du lot 2) : un
- * numéro fourni déjà dans l'application, son compte créé, se garde par la fenêtre de Meta (`coexistence`) ; c'est la
- * suite de Johan (2026-11-06), et sans ce cas une attente de plus d'une heure n'y aurait aucun lien neuf.
- * 🔴 Tant qu'AUCUN numéro fourni n'est attribué, la destination retenue n'est qu'une intention : la personne qui change
- * d'avis (« finalement j'ai déjà un numéro », Julien, 2026-11-18) reçoit le lien de son propre numéro (`apporte`) ou de
- * son application gardée (`coexistence`). Aucun code de numéro fourni ne peut alors se perdre, et la suite de ces deux
- * modes ne lit rien de la destination sans numéro attribué (`suiteFourniApplication` rend null).
- */
-export function modeDuLienNeuf(
-  e: Pick<EtatConnexion, 'destination' | 'fourni' | 'connecte' | 'codeDejaCapte'>, filiere: FiliereNumero, mode: unknown,
-): ModeNumero | null {
-  if (filiere !== 'api' || !estModeNumero(mode)) return null;
-  if (mode === 'coexistence' && modeDeReprise(e) === 'coexistence') return mode;
-  if ((mode === 'apporte' || mode === 'coexistence') && e.fourni === null) return mode;
-  const retenu = e.destination === 'api' ? 'fourni' : e.destination === 'application' ? 'fourni_application' : null;
-  if (mode === 'fourni' || mode === 'fourni_application') return mode === retenu ? mode : null;
-  return retenu === null ? mode : null;
+  return null;
 }
 
 /** L'état tel que Claude le lit. Le code en clair n'y figure qu'à part (`code`), quand il est arrivé. */
@@ -625,7 +430,7 @@ function vueEtat(e: EtatConnexion): Record<string, unknown> {
     inclus_dans_le_pro: e.inclusDansLePro,
     numero_connecte: e.connecte ? (e.connecte.chiffres ? `+${e.connecte.chiffres}` : null) : null,
     // Relié en coexistence (plan 2026-10-24) : le numéro reste dans l'application WhatsApp Business. Coupée par Meta, elle
-    // ne compte plus : l'attente en mode coexistence dure jusqu'à ce qu'elle soit refaite.
+    // ne compte plus : l'attente dure jusqu'à ce qu'elle soit refaite.
     coexistence: e.connecte?.coexistence === true && e.connecte.coupee !== true,
     ...(e.connecte?.coupee === true ? { coexistence_coupee: true } : {}),
     ...(e.fenetreSansRetour !== undefined ? { fenetre_sans_retour_le: e.fenetreSansRetour } : {}),
@@ -635,56 +440,35 @@ function vueEtat(e: EtatConnexion): Record<string, unknown> {
 export function creerAccompagnementConnexionNumeroMcp(
   deps: DepsConnexionNumeroMcp,
 ): AccompagnementConnexionNumeroMcp {
+  const signer = async (tenantId: string, userId: string, d: DemandeurDuLien, ou: Pick<LienNumero, 'mode' | 'filiere'>): Promise<string> =>
+    adresseDuLien(deps.urlConsole, await deps.signerLien({
+      tenantId, userId, ...ou, ...(d.ia === null ? {} : { ia: d.ia }), ...(d.sansVente ? { sansVente: true as const } : {}),
+    }));
+  /** Un complément : illisible, la consigne s'en passe, comme la page (`GET /embedded-signup/config`). */
+  const numeroAide = (tenantId: string): Promise<string | null> => deps.numeroAide(tenantId).catch((err: unknown) => {
+    journaliser('error', 'mcp_aide_whatsapp_illisible', { tenantId, err });
+    return null;
+  });
   return {
-    async demarrer(tenantId, userId, entree) {
-      const mode = entree.mode;
-      if (!estModeNumero(mode)) {
-        throw new RefusOutil('mode : « fourni », « apporte », « coexistence » ou « fourni_application »', 'invalid_args');
-      }
-      const filiere = entree.filiere ?? 'api';
-      if (!estFiliereNumero(filiere)) throw new RefusOutil('filiere : « api » ou « application »', 'invalid_args');
-      if ((mode === 'coexistence' || mode === 'fourni_application') && filiere !== 'api') {
-        throw new RefusOutil(`${mode} : la filière est « api »`, 'invalid_args');
-      }
+    async demarrer(tenantId, userId, demandeur, entree) {
       const etat = await deps.etat(tenantId);
-      // Refaire la coexistence est permis à un espace relié par QR code, et à un numéro dont Meta a coupé la coexistence.
-      const relie = mode === 'coexistence' && (etat.application !== undefined || etat.connecte?.coupee === true) ? null : etat.connecte;
+      // Relié par QR code, ou coexistence coupée par Meta : ce même numéro se relie de nouveau par la fenêtre de Meta.
+      const relie = etat.application !== undefined || etat.connecte?.coupee === true ? null : etat.connecte;
       if (relie?.aActiver) {
         throw new RefusOutil('Un numéro est déjà relié à cet espace, mais Meta ne l’a pas encore activé : il reste à finir sa '
           + 'vérification : request_number_code puis activate_number, ou l’Accueil de la console (« Activer le numéro »).', 'conflict');
       }
       if (relie) throw new RefusOutil('Cet espace a déjà un numéro WhatsApp connecté : il n’y a rien à brancher.', 'conflict');
-      if (filiere === 'api' && mode === 'fourni' && modeDeReprise(etat) === 'coexistence') {
-        throw new RefusOutil(`Le numéro fourni ${etat.fourni} est déjà dans l’application WhatsApp Business (son code de `
-          + 'vérification y est arrivé) : la suite est de garder l’application, start_whatsapp_connection avec mode « coexistence ».', 'conflict');
-      }
-      const destination = destinationDuNumeroFourni(mode);
-      if (filiere === 'api' && destination !== null && etat.destination !== destination) {
-        await deps.retenirDestination(tenantId, destination);
-      }
-      if (filiere === 'application' && mode === 'apporte') {
-        const brut = typeof entree.numero === 'string' ? entree.numero.replace(/[^0-9]/g, '') : '';
-        if (!brut) throw new RefusOutil('numero : le numéro du compte WhatsApp Business, au format international (indicatif compris)', 'invalid_args');
-        const p = await deps.comptesApplication.preparer(tenantId, { numero: brut, fourniId: null });
-        if (!p.ok) throw new RefusOutil(phraseDuRefusDePreparation(p.raison), p.raison === 'numero_invalide' ? 'invalid_args' : 'conflict');
-      }
-      const ligne = filiere === 'api' && await deps.fenetrePartenaire(tenantId);
-      const jeton = await deps.signerLien({ tenantId, userId, mode, ...(filiere === 'application' ? { filiere } : {}) });
-      const url = adresseDuLien(deps.urlConsole, jeton);
+      const ou = lienDuServeur(etat, entree.filiereHeritee);
+      const url = await signer(tenantId, userId, demandeur, ou);
       return {
         url,
         expire_le: new Date(deps.maintenant() + DUREE_LIEN_NUMERO_MS).toISOString(),
-        consigne: filiere === 'application'
-          ? (mode === 'fourni' ? CONSIGNES_APPLICATION.fourni(prixDuNumero(etat), url) : CONSIGNES_APPLICATION.apporte(url))
-          : (mode === 'fourni' ? consigneFourni(prixDuNumero(etat), url, ligne)
-            : mode === 'fourni_application' ? consigneFourniApplication(prixDuNumero(etat), url, ligne) : CONSIGNES[mode](url, ligne))
-            + SI_ELLE_BLOQUE,
+        consigne: consigneDuLien(url, ou.mode !== undefined),
       };
     },
 
-    async suivre(tenantId, userId, entree) {
-      const filiere: FiliereNumero = entree.filiere === 'application' ? 'application' : 'api';
-      const mode = typeof entree.mode === 'string' ? entree.mode : undefined;
+    async suivre(tenantId, userId, demandeur, entree) {
       const connu = entree.etatConnu;
       if (connu !== undefined && (typeof connu !== 'string' || !EMPREINTE_RE.test(connu))) {
         throw new RefusOutil('etat_connu : l’empreinte rendue par l’appel précédent (16 caractères hexadécimaux)', 'invalid_args');
@@ -695,19 +479,19 @@ export function creerAccompagnementConnexionNumeroMcp(
         const empreinte = empreinteEtat(e);
         const change = connu === undefined || empreinte !== connu;
         if (change || deps.maintenant() - debut + PAS_ATTENTE_MS > DELAI_ATTENTE_MS) {
-          const suite = suiteDe(e, filiere, mode, e.connecte && !e.connecte.aActiver ? await paiementStable(deps, tenantId, debut) : 'carte');
-          const filet = sansSigne(suite);
-          const modeLien = filet ? modeDuLienNeuf(e, filiere, mode) : null;
-          const lien = modeLien === null
-            ? null
-            : adresseDuLien(deps.urlConsole, await deps.signerLien({ tenantId, userId, mode: modeLien }));
+          const suite = suiteDe(
+            e, entree.filiereHeritee,
+            e.connecte && !e.connecte.aActiver ? await paiementStable(deps, tenantId, debut) : 'carte',
+            sansRetourEnSuspens(e) ? await numeroAide(tenantId) : null,
+          );
+          const lien = suite.avecLien ? await signer(tenantId, userId, demandeur, lienDuServeur(e, entree.filiereHeritee)) : null;
           return {
             change,
             etat: vueEtat(e),
             code: e.code?.code ?? null,
             empreinte,
             lien,
-            suite: filet ? suite + rappelDuLien(lien) : suite,
+            suite: lien === null ? suite.texte : suite.texte + rappelDuLien(lien),
           };
         }
         await deps.attendre(PAS_ATTENTE_MS);

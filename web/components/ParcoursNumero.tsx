@@ -16,7 +16,7 @@ import { useLocale, useT } from '@/lib/i18n';
 import { redirectionPossible, useConnexionNumero, useSignalerPageOuverte } from '@/lib/connexion-numero';
 import type { ApiConnexionNumero } from '@/lib/api/connexion-numero';
 import { COEXISTENCE_BOUTON, COEXISTENCE_PHRASES, FENETRE_BLOQUEE, REDIRECTION_BOUTON } from '@/lib/fenetre-meta';
-import { repriseDuNumeroFourni } from '@/lib/lien-numero';
+import { repriseDuNumeroFourni, varianteDuNumeroFourni, type VarianteNumeroFourni } from '@/lib/lien-numero';
 import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '@/lib/partage/etapes-numero-fourni';
 import { PREREQUIS_META } from '@/lib/partage/etapes-meta';
 import { ETAPES_COMPTE_FOURNI } from '@/lib/partage/etapes-application';
@@ -97,7 +97,7 @@ function amenerALEcran(bloc: HTMLElement | null): void {
  * ⚠️ EN v4, RIEN NE FAIT SAUTER L'ÉCRAN DU NUMÉRO DE LA FENÊTRE DE META (mesuré le 2026-10-06) : le client y tape donc
  * le numéro, d'où les consignes. La fenêtre vérifie le code, puis la suite actuelle relie et active le numéro.
  */
-export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, surConnexion, filiere = 'api', parLaLigne = false, surOccupe, sansNumeroFourni = false }: {
+export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, surConnexion, filiere = 'api', parLaLigne = false, surOccupe, sansNumeroFourni = false, ia = null }: {
   tenantId: string;
   api: ApiConnexionNumero;
   /**
@@ -105,7 +105,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * les gestes qui démonteraient ce parcours, et avec lui la connexion en cours. Un setter d'état, d'identité stable.
    */
   surOccupe?: (occupe: boolean) => void;
-  /** L'espace d'une agence ou de son marchand : aucun numéro ne lui est fourni, la question ne se pose pas (0367). */
+  /** Le nom de l'IA qui a donné le lien, une fois le lien accepté par le serveur ; `null` : « votre IA ». */
+  ia?: string | null;
+  /** L'espace d'une agence ou de son marchand, un lien sans vente : aucun numéro n'est fourni, la question ne se pose pas (0367). */
   sansNumeroFourni?: boolean;
   /**
    * Le numéro fourni du Crédit WhatsApp (« J’ai besoin d’un numéro », lot 3v) : la fenêtre de Meta s'ouvre avec la solution du
@@ -122,7 +124,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   filiere?: FiliereNumero;
   /** Où Stripe renvoie après le paiement : cette page-ci (`/brancher` ou `/connecter-whatsapp`). */
   retour: 'brancher' | 'console';
-  /** Le choix déjà fait (le mode du lien de Claude Code), ou `null` pour poser d'abord les questions du tunnel. */
+  /** Le choix déjà fait (le mode que porte un lien), ou `null` pour poser d'abord les questions : la console, un lien sans mode. */
   choixInitial: ModeNumero | null;
   /** Le numéro est connecté : la lecture du code s'arrête. */
   connecte: boolean;
@@ -130,7 +132,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   surConnexion(avertissements: string[]): void;
 }) {
   const t = useT();
-  // La console (`choixInitial` nul) reprend l'issue gardée dans l'onglet (`tunnel-garde.ts`, 2026-12-17) ; le lien de Claude porte la sienne.
+  // Les questions (`choixInitial` nul : la console, un lien sans mode) reprennent l'issue gardée dans l'onglet (`tunnel-garde.ts`, 2026-12-17) ; un lien à mode porte la sienne.
   const [choix, setChoix] = useState<ModeNumero | null>(() => choixInitial ?? lireTunnel(tenantId)?.choix ?? null);
   const [numero, setNumero] = useState<string | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -238,7 +240,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   }, [choix, choixInitial]);
   /**
    * Retient la voie chez le serveur (lot 3 du 2026-11-17) : le code de l'application ne se montre que sur la voie de
-   * l'application (la garde du lot 1). La session de la console seule : le lien de Claude arrive avec sa voie retenue.
+   * l'application (la garde du lot 1). Un lien qui porte son mode arrive avec sa voie retenue, et ne passe pas par ici.
    */
   const retenir = (destination: DestinationNumeroFourni): Promise<unknown> => Promise.resolve(api.retenirDestination?.(destination));
   /**
@@ -361,19 +363,25 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   // choix, sans message.
   useEffect(() => {
     const depart = generation.current;
-    api.lire().then((r) => {
-      const reprise = repriseDuNumeroFourni(choixInitial, r);
+    const lectureEtat = api.etat().then((r) => r.etat, () => null);
+    // La voie retenue par le serveur décide de la reprise (2026-12-25) : la mémoire du navigateur n'est qu'un repli.
+    Promise.all([api.lire(), lectureEtat]).then(([r, etat]) => {
+      const reprise = repriseDuNumeroFourni(choixInitial, r, { destination: etat?.destination, repli: varianteGardee(tenantId) });
       if (reprise && fraiche(depart)) {
         dernierRecuLe.current = r.codeRecuLe;
         setNumero(reprise.numero); setCode(reprise.code);
-        // La variante du lien de Claude, sinon celle que la console a gardée dans l'onglet.
-        setChoix(choixInitial === 'fourni_application' ? 'fourni_application' : choixInitial === null ? varianteGardee(tenantId) : 'fourni');
+        setChoix(reprise.choix);
       }
     }).catch(() => {});
     // L'abonnement, même quand un numéro est déjà là : le portail et le texte après « Abandonner » en dépendent.
-    api.etat().then((r) => {
-      if (fraiche(depart)) { setAbonnement(r.etat.abonnement); setInclus(r.etat.inclusDansLePro === true); setEssaiPro(r.etat.essaiPro === true); }
-    }).catch(() => {});
+    void lectureEtat.then((etat) => {
+      if (etat === null || !fraiche(depart)) return;
+      setAbonnement(etat.abonnement); setInclus(etat.inclusDansLePro === true); setEssaiPro(etat.essaiPro === true);
+      // Le retour de Stripe, le numéro pas encore attribué : la voie payée est celle que le serveur a retenue.
+      if (choixInitial === null && new URLSearchParams(window.location.search).get('abonnement') === 'recu') {
+        setChoix((c) => (c === 'fourni' || c === 'fourni_application' ? varianteDuNumeroFourni(etat.destination, c) : c));
+      }
+    });
     // `api` change d'identité à chaque rendu de la page : l'espace suffit à dire qu'il faut relire.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenantId]);
@@ -523,7 +531,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         </div>
       )}
       {/* Sur un téléphone, le conseil de l'ordinateur (lot D du 2026-12-17) : il ne retire pas le bouton. */}
-      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} compteMeta={compte ?? 'nsp'} aPortee={aPortee} />
+      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} ia={ia} compteMeta={compte ?? 'nsp'} aPortee={aPortee} />
       {sansCompte && <p data-testid="coexistence-sans-compte" className="text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.sansCompte.fr, GARDER_APPLICATION_COURT.sansCompte.en)}</p>}
       <p data-testid="coexistence-numero" className="mt-2 text-sm font-medium text-ink-900 first:mt-0">{t(GARDER_APPLICATION_COURT.numero.fr, GARDER_APPLICATION_COURT.numero.en)}</p>
       {historique !== null && reprise === 'oui' && <p data-testid="historique-a-accepter" className="mt-2 text-sm font-semibold text-ink-900">{t(HISTORIQUE_A_ACCEPTER.fr, HISTORIQUE_A_ACCEPTER.en)}</p>}
@@ -622,14 +630,14 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       {/* Le lien de Claude ouvre la connexion sans carte d'elle-même (lot 3v-2b) : la page le dit, la console le dit déjà. */}
       {ligne && parLaLigne === 'si-ouverte' && (
         <p data-testid="connexion-sans-carte" className="mt-3 text-sm text-ink-700">
-          {t('Sans carte chez Meta : vos messages se paieront par votre ligne de crédit.', 'No card at Meta: your messages will be paid by your credit line.')}
+          {t(CONNEXION_SANS_CARTE.fr, CONNEXION_SANS_CARTE.en)}
         </p>
       )}
       {/* Sans réponse gardée, une issue reprise (le retour de Stripe, un numéro déjà attribué) s'affiche seule : un arbre
           vide au-dessus d'un numéro payé redemanderait ce qui est fait. */}
       {choixInitial === null && (choix === null || compte !== null) && (
-        // Les questions du tunnel de la vitrine : seule la page de la console y passe, un lien de Claude Code arrivant
-        // avec son choix (donc jamais sur la filière application). Comme sur la vitrine (Julien, 2026-10-30 : « on garde
+        // Les questions du tunnel de la vitrine : la page de la console, et la page du lien quand il ne porte pas de mode
+        // (donc jamais sur la filière application). Comme sur la vitrine (Julien, 2026-10-30 : « on garde
         // le carré sélectionné et on passe à la question suivante plus bas »), une question répondue reste affichée, sa
         // réponse en évidence, et une autre réponse change la suite. Elles restent aussi quand une issue s'ouvre, dessous
         // (Julien, 2026-12-17 : « on ne voit plus l'historique des choix précédents »).
@@ -728,7 +736,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
                 ? t('Numéro rendu. Votre abonnement prend fin à la fin de la période payée : rien ne vous sera plus prélevé.', 'Number given back. Your subscription ends at the end of the paid period: nothing more will be charged.')
                 : api.portail
                 ? t('Numéro rendu. Votre abonnement continue : obtenez un autre numéro ci-dessous, ou résiliez-le avec « Gérer mon abonnement ».', 'Number given back. Your subscription continues: get another number below, or cancel it with “Manage my subscription”.')
-                : t('Numéro rendu. Votre abonnement continue : obtenez un autre numéro ci-dessous, ou demandez à Claude de le résilier.', 'Number given back. Your subscription continues: get another number below, or ask Claude to cancel it.')}
+                : ia
+                ? t('Numéro rendu. Votre abonnement continue : obtenez un autre numéro ci-dessous, ou demandez à {ia} de le résilier.', 'Number given back. Your subscription continues: get another number below, or ask {ia} to cancel it.').replace('{ia}', ia)
+                : t('Numéro rendu. Votre abonnement continue : obtenez un autre numéro ci-dessous, ou demandez à votre IA de le résilier.', 'Number given back. Your subscription continues: get another number below, or ask your AI to cancel it.')}
             </p>
           ) : abonne ? (
             // Payé, mais sans numéro : la réserve était vide au moment du paiement. Le bouton réessaie l'attribution.
@@ -903,6 +913,12 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
 
 type Texte = { readonly fr: string; readonly en: string };
 
+/** Par la ligne de crédit déjà payée, dit sur la page du lien (la console le dit dans son fil). */
+export const CONNEXION_SANS_CARTE: Texte = {
+  fr: 'Sans carte chez Meta : vos messages se paieront par votre ligne de crédit.',
+  en: 'No card at Meta: your messages will be paid by your credit line.',
+};
+
 /** Sous le paiement du numéro pendant l'essai du Pro (lot 2 du 2026-11-17). */
 export const ESSAI_PRO_PAIEMENT: Texte = {
   fr: 'Pendant votre essai de 14 jours, le numéro se paie 3,50 € HT, déduits de votre première facture de formule Pro. Sans '
@@ -1047,10 +1063,10 @@ function QuestionMemeNumero({ choisie, choisir }: { choisie: 'oui' | 'non' | nul
  * (`aria-pressed`) et les autres estompées mais cliquables, pour changer de chemin. `bulle` : un terme du titre qui ouvre
  * une bulle (« WhatsApp Business », lot 4 du 2026-11-17).
  */
-function Question({ testid, texte, precision, choisie, reponses, bulle, aCote, illustration }: {
+export function Question({ testid, texte, precision, choisie, reponses, bulle, aCote, illustration, fige = false }: {
   testid: string;
   texte: Texte;
-  precision: Texte;
+  precision?: Texte;
   choisie: string | null;
   reponses: ReadonlyArray<{ cle: string; libelle: Texte; choisir(): void }>;
   bulle?: { terme: Texte; testid: string; contenu: ReactNode };
@@ -1058,6 +1074,8 @@ function Question({ testid, texte, precision, choisie, reponses, bulle, aCote, i
   aCote?: ReactNode;
   /** Un visuel à droite de la question sur l'ordinateur, dessous au téléphone (l'iPhone de WhatsApp Business, lot 2). */
   illustration?: ReactNode;
+  /** Une fenêtre de Meta est ouverte : changer de réponse démonterait la connexion en cours. */
+  fige?: boolean;
 }) {
   const t = useT();
   const titre = t(texte.fr, texte.en);
@@ -1075,7 +1093,7 @@ function Question({ testid, texte, precision, choisie, reponses, bulle, aCote, i
           </>
         ) : titre}
       </div>
-      <p className="mt-1 text-xs text-ink-500">{t(precision.fr, precision.en)}</p>
+      {precision && <p className="mt-1 text-xs text-ink-500">{t(precision.fr, precision.en)}</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {reponses.map((r) => (
           <Bouton
@@ -1084,6 +1102,7 @@ function Question({ testid, texte, precision, choisie, reponses, bulle, aCote, i
             variante={choisie === r.cle ? 'principal' : 'choix'}
             className={`min-w-[6rem] ${choisie !== null && choisie !== r.cle ? 'opacity-60 hover:opacity-100' : ''}`}
             aria-pressed={choisie === r.cle}
+            disabled={fige}
             onClick={r.choisir}
             data-testid={`${testid}-${r.cle}`}
           >
@@ -1132,13 +1151,13 @@ const INTERVALLE_CODE_MS = 3_000;
 /**
  * La variante du numéro fourni choisie dans la console, gardée par le navigateur pour CET espace (2026-10-31) : le retour
  * de Stripe, un rechargement, ou un retour plus tard dans un autre onglet reprennent le parcours sans savoir quelle
- * question y a mené. Le lien de Claude porte la sienne. Mémoire
- * indisponible, ou un autre appareil : la variante d'avant, la fenêtre de Meta.
+ * question y a mené. Un REPLI depuis le 2026-12-25 : la destination retenue par le serveur passe avant
+ * (`varianteDuNumeroFourni`). Mémoire indisponible et rien de retenu : la fenêtre de Meta.
  */
 const cleVariante = (tenantId: string) => `mba.numero-variante.${tenantId}`;
-function varianteGardee(tenantId: string): 'fourni' | 'fourni_application' {
+function varianteGardee(tenantId: string): VarianteNumeroFourni {
   try { return window.localStorage.getItem(cleVariante(tenantId)) === 'fourni_application' ? 'fourni_application' : 'fourni'; } catch { return 'fourni'; }
 }
-function garderVariante(tenantId: string, v: 'fourni' | 'fourni_application'): void {
+function garderVariante(tenantId: string, v: VarianteNumeroFourni): void {
   try { window.localStorage.setItem(cleVariante(tenantId), v); } catch { /* mémoire indisponible : la variante d'avant au retour */ }
 }

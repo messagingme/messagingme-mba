@@ -20,6 +20,7 @@ const APPEL = ETAPES_NUMERO_FOURNI.filter((e) => e.insiste);
 function deps(etat: EtatConnexion): DepsMcp {
   const lireEtat = async () => etat;
   return {
+    offres: { offreDe: async () => ({ agence: null }) },
     numero: {
       connexion: connexionNumeroPourTest({ secret: SECRET, etat: lireEtat }),
       etat: lireEtat,
@@ -71,22 +72,6 @@ describe('les étapes du numéro fourni', () => {
     expect(page).toMatch(/SI_SEUL_TEXT_MESSAGE\.fr, SI_SEUL_TEXT_MESSAGE\.en/);
   });
 
-  it('🔴 Claude les redit toutes, encadrées : le lien, le paiement, l’appel redit à part, puis revenir seulement après « Finish »', async () => {
-    for (const inclusDansLePro of [false, true]) {
-      const r = await outil('start_whatsapp_connection').executer(deps({ ...VIDE, inclusDansLePro }), 't1', { mode: 'fourni' }, { userId: 'u', autorisationId: 'aut-1' }) as Record<string, string>;
-      for (const e of ETAPES_NUMERO_FOURNI) expect(r.consigne).toContain(e.fr);
-      expect(r.consigne).toMatch(/Cliquer sur le lien/);
-      expect(r.consigne).toMatch(/Revenir te voir seulement une fois l’écran « Finish » passé/);
-      expect(r.consigne).toMatch(inclusDansLePro ? /Obtenir mon numéro/ : /Payer 3,50 € HT par mois/);
-      // L'étape de l'appel deux fois : dans la liste, puis redite à part ; l'exception, une fois, en passant.
-      expect(r.consigne).toMatch(/Insiste lourdement/);
-      expect(fois(r.consigne, APPEL[0]!.fr)).toBe(2);
-      expect(fois(r.consigne, SI_SEUL_TEXT_MESSAGE.fr)).toBe(1);
-      // Citées après un deux-points, sans guillemets autour des leurs (jaune 4 de la relecture).
-      expect(r.consigne).not.toMatch(/« Pour recevoir le code|« Si la fenêtre de Meta/);
-    }
-  });
-
   it('🔴 numéro attribué, sans code : la suite redonne les mêmes étapes, et insiste sur l’appel', async () => {
     const r = await outil('watch_whatsapp_connection').executer(deps({ ...VIDE, fourni: '+441873901030' }), 't1', {}, { userId: 'u', autorisationId: 'aut-1' }) as Record<string, string>;
     for (const e of ETAPES_NUMERO_FOURNI) expect(r.suite).toContain(e.fr);
@@ -94,6 +79,9 @@ describe('les étapes du numéro fourni', () => {
     expect(r.suite).toContain(SI_SEUL_TEXT_MESSAGE.fr);
     // La suite revient à chaque tour d'attente : l'insistance ne vaut que si les étapes sont redonnées (jaune 1).
     expect(r.suite).toMatch(/Si tu les redonnes, insiste lourdement/);
+    // L'exception une seule fois, en passant ; citées après un deux-points, sans guillemets autour des leurs (jaune 4).
+    expect(fois(r.suite, SI_SEUL_TEXT_MESSAGE.fr)).toBe(1);
+    expect(r.suite).not.toMatch(/« Pour recevoir le code|« Si la fenêtre de Meta/);
   });
 
   it('🔴 la skill du plugin dit « Phone call », NOT « Text message », et redemande par l’appel, jamais par l’autre méthode', () => {

@@ -31,6 +31,7 @@ const PRET: LecturesMiseEnService = {
 function deps(etat: EtatConnexion = VIDE): DepsMcp {
   const lireEtat = async () => etat;
   return {
+    offres: { offreDe: async () => ({ agence: null }) },
     numero: {
       connexion: connexionNumeroPourTest({ secret: SECRET, etat: lireEtat }),
       etat: lireEtat,
@@ -166,14 +167,6 @@ describe('ce qu’il faut chez Meta', () => {
   it('🔴 la page « Connecter WhatsApp » et l’Accueil lisent CES textes, rien d’écrit à part', () => {
     expect(readFileSync('web/components/ParcoursNumero.tsx', 'utf8')).toContain('PREREQUIS_META');
     expect(readFileSync('web/app/accueil/page.tsx', 'utf8')).toContain('ETAPES_CARTE_META');
-  });
-
-  it('🔴 Claude les dit avant le lien ; au numéro fourni, sans lui proposer un numéro qu’il vient de choisir', async () => {
-    const apporte = await outil('start_whatsapp_connection').executer(deps(), 't1', { mode: 'apporte' }, { userId: 'u', autorisationId: 'aut-1' }) as Record<string, string>;
-    for (const e of PREREQUIS_META) expect(apporte.consigne).toContain(e.fr);
-    const fourni = await outil('start_whatsapp_connection').executer(deps(), 't1', { mode: 'fourni' }, { userId: 'u', autorisationId: 'aut-1' }) as Record<string, string>;
-    for (const e of PREREQUIS_META.slice(0, 2)) expect(fourni.consigne).toContain(e.fr);
-    expect(fourni.consigne).not.toContain(PREREQUIS_META[2]!.fr);
   });
 
   it('🔴 dès la connexion, la suite de watch_whatsapp_connection donne le chemin de la carte (le drapeau n’est pas encore lu)', async () => {

@@ -8,7 +8,7 @@ import { FiltreContactInvalide } from '../crm/contact-filters';
 import { BlocsMcp, familleDuRefus, type CodeRefus, type PrecisionsRefus } from './saisie';
 import { adresseEcran } from './ecran';
 import { tenter } from '../lib/tenter';
-import { achatDeLOutil, refusSansVente, sansLienDeVente, varianteSansVente } from './vente';
+import { achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
 import { refusDAchat } from '../agences/achats';
 
 /**
@@ -75,6 +75,11 @@ export interface ContexteMcp {
    * le CSM de la console).
    */
   sansVente?: boolean;
+  /**
+   * Le nom de l'IA qui appelle, tel que la personne l'a lu à l'autorisation (`iaDuClient`), que le lien de connexion du
+   * numéro porte jusqu'à sa page. `null` ou absent : inconnu (une clé d'API, le CSM de la console), la page dit « votre IA ».
+   */
+  ia?: string | null;
   /** Le catalogue de cet appel, à la place de `OUTILS` : les gestes d'une agence (`src/mcp/agence.ts`). */
   outils?: readonly OutilMcp[];
 }
@@ -102,7 +107,7 @@ export function phraseDeLOffre(o: Pick<OutilMcp, 'fonction'>, sansVente: boolean
 
 function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Record<string, unknown> {
   const brut = o.selonInstance?.(deps) ?? o;
-  // Sans vente (un client d'OpenAI) : les modes payants de la connexion du numéro ne s'annoncent pas (`src/mcp/vente.ts`).
+  // Sans vente (un client d'OpenAI) : aucune description ne renvoie vers un outil qu'il n'a pas (`src/mcp/vente.ts`).
   const { description, entree } = sansVente ? varianteSansVente(o.nom, brut) : brut;
   // `additionalProperties: false` pour TOUT outil : `tools/call` refuse une clé hors schéma (`refusDesClesInconnues`),
   // et une borne appliquée s'annonce.
@@ -120,11 +125,12 @@ function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Recor
  * qu'un client garde la liste d'outils neuve (`countries` ou `orders` de `tag_contacts`, ignorés, auraient étiqueté toute
  * la cible restante). `Object.hasOwn`, jamais `in` : `toString` ou `constructor` passeraient pour annoncés. Rend la
  * phrase du refus (celle de l'outil s'il en a une, `phraseClesInconnues`), ou `null` quand chaque clé est annoncée.
+ * Seule exception, les `clesHeritees` que l'outil déclare lui-même : acceptées et ignorées.
  */
 export function refusDesClesInconnues(
-  outil: Pick<OutilMcp, 'nom' | 'phraseClesInconnues'>, entree: SchemaEntree, args: Record<string, unknown>,
+  outil: Pick<OutilMcp, 'nom' | 'phraseClesInconnues' | 'clesHeritees'>, entree: SchemaEntree, args: Record<string, unknown>,
 ): string | null {
-  const inconnues = Object.keys(args).filter((k) => !Object.hasOwn(entree.properties, k));
+  const inconnues = Object.keys(args).filter((k) => !Object.hasOwn(entree.properties, k) && outil.clesHeritees?.includes(k) !== true);
   if (inconnues.length === 0) return null;
   const propre = outil.phraseClesInconnues?.(inconnues);
   if (propre !== undefined) return propre;
@@ -179,7 +185,8 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
     case 'tools/call': {
       const params = (m.params ?? {}) as { name?: unknown; arguments?: unknown };
       const nom = typeof params.name === 'string' ? params.name : '';
-      const outil = outilsPour(ctx).find((o) => o.nom === nom);
+      const visibles = outilsPour(ctx);
+      const outil = visibles.find((o) => o.nom === nom);
       if (!outil) {
         // Même message pour « n'existe pas », « pas autorisé » et « exige une personne » : ne pas renseigner sur des
         // capacités refusées.
@@ -208,7 +215,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       };
       // 🔴 Un achat dans l'espace d'un marchand (0367), avant l'offre, dont la phrase inviterait à payer. Ici parce que tout
       // appel d'outil passe par cette ligne : `/mcp` et le CSM de la console.
-      const achat = achatDeLOutil(outil.nom, args);
+      const achat = achatDeLOutil(outil.nom);
       const refusAgence = achat === null ? null : refusDAchat((await deps.offres.offreDe(ctx.tenantId)).agence, achat === 'tous');
       if (refusAgence !== null) return refuser(refusAgence.erreur, familleDuRefus(refusAgence.statut), { cause: String(refusAgence.details?.code) });
       // Le gel de l'offre (lot 6, B2a) : l'outil reste listé, et refuse avec la phrase et le lien de l'offre.
@@ -216,9 +223,6 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         const r = corpsRefusFonction(outil.fonction);
         return refuser(r.error, 'plan_required', { cause: r.code, action: r.upgradeUrl });
       }
-      // Sans vente (un client d'OpenAI) : un mode qui ouvrirait une page de paiement est refusé, avant tout.
-      const refusVente = sansVente ? refusSansVente(outil.nom, args) : null;
-      if (refusVente !== null) return refuser(refusVente, 'unsupported');
       // La filière application (2026-10-22) : un outil qui n'y a pas de sens reste listé, et refuse en proposant l'API.
       const sansObjet = sansObjetSurApplication(outil.nom);
       if (sansObjet !== undefined && (await deps.application.filiere(ctx.tenantId)) === 'application') {
@@ -228,7 +232,9 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         // Sur le schéma que `tools/list` annonce (celui de l'instance), avant l'outil : rien ne part avec une clé inconnue.
         const refus = refusDesClesInconnues(outil, (outil.selonInstance?.(deps) ?? outil).entree, args);
         if (refus !== null) return refuser(refus, 'invalid_args');
-        const resultat = await outil.executer(deps, ctx.tenantId, args, ctx.personne, ctx.via ?? 'mcp');
+        const resultat = await outil.executer(deps, ctx.tenantId, args, ctx.personne, ctx.via ?? 'mcp', {
+          ia: ctx.ia ?? null, sansVente, voit: (autre) => visibles.some((o) => o.nom === autre),
+        });
         // L'écran de ce qui vient d'être fait (B0b), entre le résultat et les rappels : le résultat lui-même ne change pas.
         // 🔴 Sans panne possible : une écriture FAITE ne revient jamais en « échec interne » (l'agent la rejouerait) parce
         // que son écran n'a pas pu se calculer ; elle revient alors sans écran.

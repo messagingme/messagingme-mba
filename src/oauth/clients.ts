@@ -1,3 +1,5 @@
+import { nomDIa } from '../../web/lib/partage/nom-ia';
+
 /**
  * Les clients OAuth, en trois sortes (lot 15, spec `2026-10-09-oauth-autres-clients-design.md`, § 1) :
  * - ÉPINGLÉS : Claude Code et Claude (claude.ai, Desktop, mobile), recopiés ici ;
@@ -89,6 +91,14 @@ export function clientDeLAutorisation(a: {
 }): ClientAffiche {
   const epingle = clientConnu(a.clientId);
   return { nom: a.clientNom ?? epingle?.nom ?? a.clientId, marque: a.clientMarque ?? (epingle ? 'epingle' : 'declaree'), hote: a.clientHote };
+}
+
+/**
+ * Le nom de l'IA d'un appel, tel que la personne l'a lu à l'autorisation : celui qui y a été scellé, sinon celui d'un
+ * épinglé. `null` derrière une clé d'API (aucun client), sans nom connu, ou quand il ne ressemble pas à un nom (`nomDIa`).
+ */
+export function iaDuClient(client: { id: string; nom: string | null } | null): string | null {
+  return client === null ? null : nomDIa(client.nom ?? clientConnu(client.id)?.nom);
 }
 
 /** La forme d'un identifiant rendu par l'enregistrement dynamique (CHECK `oauth_clients_id_chk`, migration 0227). */

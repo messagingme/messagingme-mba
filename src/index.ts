@@ -3052,9 +3052,7 @@ async function main(): Promise<void> {
     urlConsole: config.APP_URL,
     attendre: (ms) => new Promise((resoudre) => { setTimeout(resoudre, ms); }),
     maintenant: () => Date.now(),
-    comptesApplication,
-    retenirDestination: (tenant, destination) => numerosFournis.retenirDestination(tenant, destination),
-    fenetrePartenaire: async (tenant) => (await solutionDuPartenaire(fenetreDuPartenaire, tenant)) !== null,
+    numeroAide,
     creditWhatsapp: creditWhatsappDeLaConsole,
   });
 

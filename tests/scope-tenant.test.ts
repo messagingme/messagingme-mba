@@ -274,6 +274,8 @@ const ROUTES_DU_LIEN = new Set([
   'POST /tenants/:tenantId/numero-fourni/abandonner', 'GET /tenants/:tenantId/connexion-numero',
   // Le paiement de l'abonnement du numéro (lot 3c, livraison B) : la page du lien le porte.
   'POST /tenants/:tenantId/numero-fourni/abonnement',
+  // Où va le numéro fourni : la page du lien pose la question, et sans la réponse le code de l'application resterait caché.
+  'POST /tenants/:tenantId/numero-fourni/destination',
   'GET /tenants/:tenantId/embedded-signup/config', 'POST /tenants/:tenantId/embedded-signup/complete',
   // La fenêtre de Meta rendue sans code (2026-12-15) : la page du lien la signale aussi.
   'POST /tenants/:tenantId/embedded-signup/contact-perdu',

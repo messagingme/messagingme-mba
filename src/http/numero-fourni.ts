@@ -220,16 +220,15 @@ export function registerNumeroFourni(
   });
 
   /**
-   * OÙ VA LE NUMÉRO FOURNI, CHOISI DANS L'ARBRE DE LA CONSOLE (lot 3 du 2026-11-17) : la fenêtre de Meta (`api`) ou DANS
-   * l'application WhatsApp Business (`application`). Jusqu'ici, seul le lien de Claude la retenait
-   * (`start_whatsapp_connection`) : la console qui proposait de nouveau l'application aurait fait cacher le code de
-   * l'application (la garde du lot 1, `CODE_A_MONTRER_SQL`). 🔴 Retenue seulement quand elle CHANGE, comme pour Claude :
-   * son heure dit depuis quand un code prouve le compte de l'application, et la reposer à chaque clic ferait oublier un
-   * compte déjà créé. Avant le paiement : le webhook attribue le numéro, il ne sait pas la voie. La session d'admin SEULE :
-   * le lien de Claude arrive avec sa voie, déjà retenue par `start_whatsapp_connection`, et n'ouvre que les routes de sa
-   * page (`tests/scope-tenant.test.ts`). Sans la limite coûteuse : rien n'y engage la réserve partagée.
+   * OÙ VA LE NUMÉRO FOURNI, CHOISI DANS L'ARBRE DES QUESTIONS (lot 3 du 2026-11-17) : la fenêtre de Meta (`api`) ou DANS
+   * l'application WhatsApp Business (`application`). Sans elle, le code d'un numéro mis dans l'application resterait caché
+   * (la garde du lot 1, `CODE_A_MONTRER_SQL`), numéro payé. 🔴 Retenue seulement quand elle CHANGE : son heure dit depuis
+   * quand un code prouve le compte de l'application, et la reposer à chaque clic ferait oublier un compte déjà créé. Avant
+   * le paiement : le webhook attribue le numéro, il ne sait pas la voie. Ouverte au LIEN comme à la session d'admin : sa page
+   * pose les mêmes questions que la console, et retient la réponse par ici, pour l'espace du jeton seulement
+   * (`tests/scope-tenant.test.ts`). Sans la limite coûteuse : rien n'y engage la réserve partagée.
    */
-  app.post('/tenants/:tenantId/numero-fourni/destination', { preHandler: gardeAdmin }, async (req, reply) => {
+  app.post('/tenants/:tenantId/numero-fourni/destination', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const lu = saisieDestination.safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: 'destination : « api » ou « application »' });

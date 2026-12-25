@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  AVERTISSEMENTS, BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, etatMiseEnService, lireMiseEnService, type DepsMiseEnService,
+  AVERTISSEMENTS, BOUTONS_EN_ATTENTE_MAX, OUTILS_DE_L_ETAPE, etatMiseEnService, lireMiseEnService, selonCeQuIlVoit, type DepsMiseEnService,
   type LecturesMiseEnService,
 } from '../src/mcp/mise-en-service';
 import { ECRANS, adresseEcran } from '../src/mcp/ecran';
@@ -110,16 +110,28 @@ describe('l’étape suivante', () => {
     expect(e.numero?.fourni).toBe('+442071234567');
   });
 
-  it('🔴 un numéro fourni pas encore relié : la reprise est DITE, pour que Claude ne la devine ni ne la demande (Johan, 2026-11-06)', () => {
+  it('🔴 un numéro fourni pas encore relié : l’étape reste au numéro, sans nommer de mode (le lien reprend seul la bonne étape)', () => {
     const fourni: EtatConnexion = { ...SANS_NUMERO, fourni: '+442071234567' };
-    const reprise = (n: EtatConnexion) => etatMiseEnService({ ...PRET, numero: n }).numero?.reprise;
-    expect(reprise({ ...fourni, destination: 'application', codeDejaCapte: true })).toBe('coexistence');
-    expect(reprise({ ...fourni, destination: 'application' })).toBe('fourni_application');
-    expect(reprise({ ...fourni, destination: 'api' })).toBe('fourni');
-    // Inconnue, ou rien à reprendre.
-    expect(reprise(fourni)).toBeNull();
-    expect(reprise(NUMERO_CONNECTE)).toBeNull();
-    expect(etatMiseEnService({ ...PRET, numero: { ...fourni, destination: 'application', codeDejaCapte: true } }).etape_suivante).toBe('connecter_numero');
+    for (const n of [{ ...fourni, destination: 'application', codeDejaCapte: true }, { ...fourni, destination: 'api' }, fourni] as EtatConnexion[]) {
+      const e = etatMiseEnService({ ...PRET, numero: n });
+      expect(e.etape_suivante).toBe('connecter_numero');
+      expect(e.numero).not.toHaveProperty('reprise');
+    }
+  });
+
+  it('🔴 un accès qui ne voit aucun outil de l’étape : aucun n’est nommé, et la page de la console est donnée', () => {
+    const e = etatMiseEnService({ ...PRET, numero: SANS_NUMERO });
+    const cle = selonCeQuIlVoit(e, () => false);
+    expect(cle.outils_suggeres).toEqual([]);
+    expect(cle.page_console).toBe(adresseEcran('/connecter-whatsapp'));
+    expect(cle.consigne).toContain('page_console');
+    // Tout voir ne change rien ; en voir une partie ne garde qu'elle ; un espace prêt n'a rien à faire.
+    expect(selonCeQuIlVoit(e, () => true)).toEqual(e);
+    const aActiver = etatMiseEnService({ ...PRET, numero: { ...NUMERO_CONNECTE, connecte: { chiffres: '336', aActiver: true } } });
+    const lecture = selonCeQuIlVoit(aActiver, (nom) => nom === 'get_account_status');
+    expect(lecture.outils_suggeres).toEqual(['get_account_status']);
+    expect(lecture.page_console).toBeUndefined();
+    expect(selonCeQuIlVoit(etatMiseEnService(PRET), () => false).page_console).toBeUndefined();
   });
 
   it('aucun agent : creer_agent', () => {

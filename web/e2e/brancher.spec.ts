@@ -1,16 +1,16 @@
 import { test, expect, type Page } from './aide/test';
 
 /**
- * « /brancher » (lot 3c, livraison A) : la page de connexion du numéro que Claude Code ouvre par un lien, SANS la
+ * « /brancher » (lot 3c, livraison A) : la page de connexion du numéro que l'IA du client ouvre par un lien, SANS la
  * console. Le jeton du lien voyage après le `#` ; la page le garde dans l'onglet, l'efface de l'adresse, et l'envoie
  * en Bearer sur chaque appel. Le serveur est simulé : ce qui est vérifié ici, c'est ce que la page envoie et affiche.
  */
 const TENANT = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 /** Un jeton à la forme d'un JWT : la page lit l'espace et le mode dans sa charge, le serveur (simulé ici) le vérifie. */
-function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence' = 'fourni'): string {
+function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence' = 'fourni', ia?: string): string {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  return `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: TENANT, userId: 'u-1', mode, exp: 4102444800 })}.signature`;
+  return `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: TENANT, userId: 'u-1', mode, ...(ia ? { ia } : {}), exp: 4102444800 })}.signature`;
 }
 
 /** Le serveur de la page : le numéro fourni, la fenêtre de Meta et l'état. Chaque en-tête Authorization est gardé. */
@@ -154,36 +154,40 @@ test('un rechargement sans le # garde le jeton de l’onglet', async ({ page }) 
   expect(new Set(s.autorisations)).toEqual(new Set([`Bearer ${j}`]));
 });
 
-test('numéro connecté : retourner dans Claude Code', async ({ page }) => {
+test('numéro connecté : retourner dans l’IA qui a donné le lien, ou « votre IA » pour un lien d’avant, sans nom', async ({ page, context }) => {
   await simuler(page, { connecte: true });
-  await page.goto(`/brancher#${jeton()}`);
-  await expect(page.getByTestId('brancher-connecte')).toContainText('Claude Code');
+  await page.goto(`/brancher#${jeton('fourni', 'Claude Code')}`);
+  await expect(page.getByTestId('brancher-connecte')).toContainText('retournez dans Claude Code.');
+  const autre = await context.newPage();
+  await simuler(autre, { connecte: true });
+  await autre.goto(`/brancher#${jeton()}`);
+  await expect(autre.getByTestId('brancher-connecte')).toContainText('retournez voir votre IA.');
 });
 
-test('sans jeton : redemander le lien à Claude, et aucun appel', async ({ page }) => {
+test('sans jeton : redemander le lien à son IA, et aucun appel', async ({ page }) => {
   const s = await simuler(page);
   await page.goto('/brancher');
-  await expect(page.getByTestId('brancher-sans-lien')).toContainText('Claude');
+  await expect(page.getByTestId('brancher-sans-lien')).toContainText('Redemandez-en un à votre IA');
   expect(s.autorisations).toEqual([]);
 });
 
 test('🔴 auteur rétrogradé ou espace suspendu (403) : redemander le lien, pas un bouton grisé sans un mot', async ({ page }) => {
   await simuler(page, { refus403: true });
   await page.goto(`/brancher#${jeton()}`);
-  await expect(page.getByTestId('brancher-sans-lien')).toContainText('Claude');
+  await expect(page.getByTestId('brancher-sans-lien')).toContainText('Redemandez-en un à votre IA');
 });
 
-test('🔴 relié mais pas encore activé par Meta : ni « connecté », ni « retournez dans Claude Code »', async ({ page }) => {
+test('🔴 relié mais pas encore activé par Meta : ni « connecté », ni « retournez voir votre IA »', async ({ page }) => {
   await simuler(page, { aActiver: true });
   await page.goto(`/brancher#${jeton()}`);
   await expect(page.getByTestId('brancher-a-activer')).toBeVisible();
   await expect(page.getByTestId('brancher-connecte')).toHaveCount(0);
 });
 
-test('lien refusé par le serveur (401) : redemander le lien à Claude', async ({ page }) => {
+test('lien refusé par le serveur (401) : redemander le lien à son IA', async ({ page }) => {
   await simuler(page, { refus401: true });
   await page.goto(`/brancher#${jeton()}`);
-  await expect(page.getByTestId('brancher-sans-lien')).toContainText('Claude');
+  await expect(page.getByTestId('brancher-sans-lien')).toContainText('Redemandez-en un à votre IA');
 });
 
 /**
@@ -430,10 +434,10 @@ test('sur un ordinateur, pas de conseil de l’ordinateur', async ({ page }) => 
   await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
 });
 
-test('venue de la console d’une agence (`?retour=console`), la page ne parle pas de Claude Code ; son retour : `marque-console.spec.ts`', async ({ page }) => {
+test('venue de la console d’une agence (`?retour=console`), la page ne parle d’aucune IA ; son retour : `marque-console.spec.ts`', async ({ page }) => {
   await simuler(page, { connecte: true });
   await page.goto(`/brancher?retour=console#${jeton('apporte')}`, { referer: 'https://hostile.test/' });
   await expect(page.getByTestId('brancher-connecte')).toContainText('retournez dans votre console');
-  await expect(page.locator('main')).not.toContainText('Claude');
+  await expect(page.locator('main')).not.toContainText(/Claude|votre IA/);
   await expect(page.getByTestId('brancher-retour')).toHaveCount(0);
 });

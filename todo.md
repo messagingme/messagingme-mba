@@ -6,6 +6,36 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 Le lien de connexion sans mode : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 1. La page pose les questions, le serveur ne
+signe un mode que pour une reprise que l'état prouve.
+
+- **Après « Garder mon application », l'attente redit le refus de Meta (3441072) tant que rien n'est relié**, jusqu'à une
+  heure. La page journalise l'ouverture d'une fenêtre en coexistence (`fenetre_ouverte`) : s'en servir pour taire le refus
+  une fois suivi. Une fenêtre revenue sans réponse APRÈS le refus est déjà traitée (`refusDuNumeroEnDernier`).
+- **Un numéro fourni attribué, destiné à l'API, que Meta refuse en 3441072** (il a été mis dans l'application entre-temps) :
+  la suite annonce « Garder mon application », que la carte du numéro fourni n'affiche pas (`garder` absent quand
+  `choix === 'fourni'`, `web/components/ParcoursNumero.tsx`), et le lien neuf est signé `fourni`. Restent « En obtenir un
+  autre », « Abandonner » ou le Support.
+- **Un numéro fourni ancien sans destination retenue** n'a plus la question que l'IA posait (« est-il dans votre
+  application ? ») : la page le rouvre sur la voie que le navigateur a gardée, et la suite renvoie au Support si Meta le
+  refuse. À rouvrir seulement si le cas se présente.
+- **« Par la fenêtre de Meta » n'attend pas que sa destination soit retenue** (`choisirFourni`, un échec avalé). Sans
+  conséquence tant que la mémoire du navigateur décidait ; depuis que la destination du serveur l'emporte au retour de
+  Stripe, une destination `application` d'un essai abandonné plus un appel raté font basculer la page sur la carte
+  « dans l'application ». Vaut pour la console comme pour le lien.
+- **Un lien sans mode vérifié par une copie d'API d'avant** (pendant le remplacement des copies, ou après un retour arrière
+  de l'API) est refusé en 401, et la page reste sur « lien expiré » jusqu'au rechargement : `refuse` ne se relève pas.
+  Un retour arrière de l'API tue donc les liens donnés dans l'heure qui précède.
+- **Le nom de l'IA et les noms réservés se comparent sur les seules lettres `a-z`** (`web/lib/partage/nom-ia.ts`,
+  `src/oauth/fiche-client.ts`) : une lettre d'une autre écriture (un М cyrillique, une lettre pleine chasse) passe. Portée
+  faible : il faut que l'admin de l'espace ait autorisé ce client.
+- **Les essais d'écran neufs (`web/e2e/brancher-questions.spec.ts`) n'ont été vus que verts** : leurs mutations n'ont pas
+  été jouées, faute de mémoire sur le poste. Les unitaires (`web/lib/lien-numero.test.ts`) l'ont été.
+- **Les textes neufs de la page manquent en indonésien et en arabe** (affichés en anglais), et sept anciennes clés y sont
+  mortes : à verser avant d'ouvrir ces deux langues.
+
 ## 🟡 La filière application et le jeton du contact : ce qui reste (2026-12-24, aucun rouge)
 
 - **Monter à Baileys 7** : il range et joint le jeton lui-même, et donne l'état de la restriction. À faire à part : la montée

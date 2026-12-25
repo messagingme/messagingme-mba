@@ -12,8 +12,8 @@ import type { PhoneNumberRecord } from '../account/types';
 /**
  * Le numéro de Meta relié à l'espace, tel que la connexion le lit (`numeroConnecteDe`). `coupee` : Meta a coupé sa
  * coexistence (`account_update`, `src/webhooks/coupures-coexistence.ts`) ; il reste relié chez nous, délié, et seule une
- * nouvelle coexistence le rend : la garde du lien, `start_whatsapp_connection` en mode `coexistence` et la suite de Claude
- * le traitent comme non connecté, l'attribution d'un numéro fourni comme connecté (un espace n'a qu'un numéro).
+ * nouvelle coexistence le rend : la garde du lien, `start_whatsapp_connection` et la suite de l'attente le
+ * traitent comme non connecté, l'attribution d'un numéro fourni comme connecté (un espace n'a qu'un numéro).
  */
 export type NumeroConnecte = { chiffres: string; aActiver: boolean; paiementBloque?: boolean; coexistence?: true; coupee?: true; raisonCoupure?: string };
 
@@ -44,7 +44,7 @@ export interface EtatConnexion {
   appelApplication?: true;
   /**
    * Où va le numéro fourni (migration 0280) : la fenêtre de Meta (`api`) ou l'application WhatsApp Business
-   * (`application`), retenue par `start_whatsapp_connection`. Absente : inconnue.
+   * (`application`), retenue à la réponse sur la page (`POST /numero-fourni/destination`). Absente : inconnue.
    */
   destination?: DestinationNumeroFourni;
   /**
@@ -82,7 +82,7 @@ export interface EtatConnexion {
   /**
    * LA FENÊTRE OUVERTE SUR LE CHEMIN API POUR UN NUMÉRO DE L'APPLICATION (2026-12-17) : l'heure de la dernière fenêtre
    * fermée par Meta sur #3441072 ou #3441070 depuis moins d'une heure. Le numéro sert dans l'application WhatsApp
-   * Business : il se relie en coexistence, et Claude doit relancer dans ce mode. Dite tant qu'aucun numéro n'est relié.
+   * Business : il se relie en coexistence, et l'attente doit le dire. Dite tant qu'aucun numéro n'est relié.
    */
   numeroDeLApplication?: string;
 }
@@ -175,7 +175,7 @@ export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: strin
   };
 }
 
-/** Le mode d'un lien neuf de `start_whatsapp_connection` pour reprendre un numéro fourni pas encore relié. */
+/** Le mode que le serveur signe dans le lien (`lienDuServeur`, `src/mcp/connexion-numero.ts`) pour reprendre un numéro fourni pas encore relié. */
 export type ModeDeReprise = 'fourni' | 'fourni_application' | 'coexistence';
 
 /**

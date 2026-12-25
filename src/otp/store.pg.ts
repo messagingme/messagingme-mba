@@ -410,7 +410,7 @@ export class PgNumerosFournisStore {
   }
 
   /**
-   * Retient la destination du numéro fourni de l'espace, et son heure (`start_whatsapp_connection`). 🔴 L'appelant ne
+   * Retient la destination du numéro fourni de l'espace, et son heure (`POST /numero-fourni/destination`). 🔴 L'appelant ne
    * l'appelle que quand elle CHANGE : l'heure dit depuis quand un code prouve le compte de l'application, et la reposer
    * à chaque lien ferait oublier un compte déjà créé (le cas même de Johan).
    */

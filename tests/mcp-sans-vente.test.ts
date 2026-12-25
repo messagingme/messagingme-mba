@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
-import { OUTILS_DE_VENTE, PAGE_TARIFS, sansLienDeVente } from '../src/mcp/vente';
+import { LIGNE_DE_CREDIT_AVANT_LE_LIEN, OUTILS_DE_VENTE, PAGE_TARIFS, sansLienDeVente } from '../src/mcp/vente';
 import { estClientOpenai } from '../src/oauth/clients';
 import { adresseOffre } from '../src/offres/refus';
 import { rappelDeLAbonnement } from '../src/mcp/outils-numero';
@@ -57,33 +57,17 @@ describe('tools/list et tools/call d’un client sans vente', () => {
     expect(OUTILS.map((o) => o.nom).filter((n) => !sans.includes(n)).sort()).toEqual([...OUTILS_DE_VENTE].sort());
   });
 
-  it('🔴 la connexion du numéro n’annonce ni n’accepte les modes payants (numéro fourni) ; Claude les garde', async () => {
-    const decrire = async (ctx: ContexteMcp) => {
+  it('🔴 la connexion du numéro : la même description pour tous, sans prix ni numéro fourni ; sans vente, sans l’outil qui vend', async () => {
+    const decrire = async (ctx: ContexteMcp): Promise<string> => {
       const rep = await traiterMessage(bouchon() as DepsMcp, ctx, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
-      type Outil = { name: string; description: string; inputSchema: { properties: { mode: { enum: string[] } } } };
-      return (rep as { result: { tools: Outil[] } }).result.tools.filter((t) => /^(start|watch)_whatsapp_connection$/.test(t.name));
+      return (rep as { result: { tools: Array<{ name: string; description: string }> } }).result.tools
+        .find((t) => t.name === 'start_whatsapp_connection')!.description;
     };
-    for (const t of await decrire({ ...tout, sansVente: true })) {
-      expect(t.inputSchema.properties.mode.enum, t.name).not.toContain('fourni');
-      expect(t.inputSchema.properties.mode.enum, t.name).not.toContain('fourni_application');
-      expect(t.inputSchema.properties.mode.enum, t.name).toContain('apporte');
-    }
-    const sansVente = (await decrire({ ...tout, sansVente: true })).find((t) => t.name === 'start_whatsapp_connection')!;
-    expect(sansVente.description).not.toMatch(/€|take_credit_line|fourni/);
-    for (const t of await decrire(tout)) expect(t.inputSchema.properties.mode.enum, t.name).toContain('fourni');
-    const deps = {
-      offres: { offreDe: async () => ({ droits: { fonctions: new Set() } }) },
-      numero: { abonnement: async () => null, suiteDuPro: async () => null },
-      application: { filiere: async () => 'api' },
-    } as unknown as DepsMcp;
-    for (const nom of ['start_whatsapp_connection', 'watch_whatsapp_connection']) {
-      const rep = await traiterMessage(deps, { ...tout, sansVente: true }, {
-        jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: nom, arguments: { mode: 'fourni' } },
-      });
-      const r = rep as { result: { isError: boolean; content: Array<{ text: string }> } };
-      expect(r.result.isError, nom).toBe(true);
-      expect(r.result.content[0]!.text, nom).toMatch(/console Messaging Me/);
-    }
+    const [claude, chatgpt] = [await decrire(tout), await decrire({ ...tout, sansVente: true })];
+    for (const d of [claude, chatgpt]) expect(d).not.toMatch(/€|fourni|provided/);
+    expect(claude).toContain(LIGNE_DE_CREDIT_AVANT_LE_LIEN);
+    expect(chatgpt).toBe(claude.replace(LIGNE_DE_CREDIT_AVANT_LE_LIEN, ''));
+    for (const n of OUTILS_DE_VENTE) expect(chatgpt, n).not.toContain(n);
   });
 
   it('un outil de vente appelé sans vente est refusé comme inconnu, sans s’exécuter', async () => {

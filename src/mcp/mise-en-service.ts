@@ -6,7 +6,7 @@ import { manquesDeLAgent, type DepsGestionAgents } from '../agent/gestion';
 import { eurosDepuisMicro } from '../agent/devise';
 import type { AgentResume } from '../agent/agent-store';
 import type { EtatCreditIa } from '../agent/acces-credit';
-import { modeDeReprise, type EtatConnexion, type ModeDeReprise } from '../otp/etat-connexion';
+import type { EtatConnexion } from '../otp/etat-connexion';
 import type { VueOffre } from '../offres/vue';
 import type { WidgetRow } from '../widgets/store.pg';
 import { journaliser } from '../lib/journal';
@@ -14,7 +14,7 @@ import { creditPaieMeta, SOLDE_REPRISE_CREDIT_MICRO_EUR } from '../../web/lib/pa
 import type { FiliereNumero } from '../../web/lib/partage/parcours-numero';
 import { lireEtatLigne, tousGardentLApplication, type EtatLigne, type SourcesEtatLigne } from '../credit-whatsapp/etat-ligne';
 import type { EtatDemarrage } from '../demarrage/store.pg';
-import { ECRANS, adresseEcran } from './ecran';
+import { ECRANS, LISTES, adresseEcran } from './ecran';
 import type { boutonDuOui } from './bouton-du-oui';
 
 /**
@@ -48,6 +48,33 @@ export const OUTILS_DE_L_ETAPE = {
 } as const satisfies Record<string, readonly NomOutilMcp[]>;
 
 export type EtapeMiseEnService = keyof typeof OUTILS_DE_L_ETAPE;
+
+/** La page de la console où chaque étape se fait à la main, pour un accès qui n'en voit aucun outil. */
+const PAGE_DE_L_ETAPE: Readonly<Record<Exclude<EtapeMiseEnService, 'pret'>, string>> = {
+  connecter_numero: LISTES.numero,
+  activer_numero: LISTES.accueil,
+  creer_agent: LISTES.agents,
+  completer_agent: LISTES.agents,
+  activer_agent: LISTES.agents,
+  choisir_repondeur: LISTES.accueil,
+  poser_bulle: LISTES.widgets,
+};
+
+/**
+ * La même réponse, pour CET accès : seuls les outils qu'il voit sont suggérés. Une clé d'API ne voit pas la connexion du
+ * numéro, qui exige une personne : nommer l'outil l'enverrait vers un refus « outil inconnu ». Quand il n'en voit aucun,
+ * la page de la console prend le relais.
+ */
+export function selonCeQuIlVoit(e: EtatMiseEnService, voit: (nom: string) => boolean): EtatMiseEnService {
+  const outils_suggeres = e.outils_suggeres.filter((nom) => voit(nom));
+  if (e.etape_suivante === 'pret' || outils_suggeres.length > 0) return { ...e, outils_suggeres };
+  return {
+    ...e,
+    outils_suggeres,
+    page_console: adresseEcran(PAGE_DE_L_ETAPE[e.etape_suivante]),
+    consigne: 'Aucun outil de cette étape n’est ouvert à cet accès : donne à la personne l’adresse de page_console, où elle la fait dans la console.',
+  };
+}
 
 /**
  * LES PAGES D'AIDE DU NUMÉRO (aide à la connexion, lot 4b), rendues aux deux étapes du numéro : Claude donne celle qui
@@ -175,11 +202,6 @@ export interface EtatMiseEnService {
     connecte: boolean; a_activer: boolean; chiffres: string | null; fourni: string | null; abonnement: string | null;
     /** `application` : un compte de l'application WhatsApp Business, relié par QR code ; `api` sinon. */
     filiere: FiliereNumero;
-    /**
-     * Le numéro fourni pas encore relié : le mode du lien neuf qui le reprend (`modeDeReprise`, plan 2026-11-06), pour que
-     * Claude ne le devine pas et ne le demande pas au client. `null` : rien à reprendre, ou une destination inconnue.
-     */
-    reprise: ModeDeReprise | null;
   } | null;
   agents: {
     actifs: Array<{ id: string; label: string }>;
@@ -199,6 +221,9 @@ export interface EtatMiseEnService {
   bulles: { actives: number; total: number } | null;
   etape_suivante: EtapeMiseEnService;
   outils_suggeres: readonly NomOutilMcp[];
+  /** Quand l'appelant ne voit aucun outil de l'étape (`selonCeQuIlVoit`) : la page de la console où elle se fait, et la phrase qui le dit. */
+  page_console?: string;
+  consigne?: string;
   /** Ceux d'`AVERTISSEMENTS`, `lecture_manquee:<source>` pour une lecture qui a échoué. */
   avertissements: string[];
   /** Avec `carte_meta_a_regler` seulement : le chemin chez Meta, la même source que l'Accueil (`ETAPES_CARTE_META`). */
@@ -224,7 +249,6 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
     fourni: l.numero.fourni,
     abonnement: l.numero.abonnement?.statut ?? null,
     filiere: l.numero.application ? 'application' as const : 'api' as const,
-    reprise: modeDeReprise(l.numero),
   };
   if (numero?.a_activer) avertissements.push('numero_a_activer');
   const statutApplication = l.numero?.application?.statut;

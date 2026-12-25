@@ -5,15 +5,14 @@ import { empreinteEtat, lireEtatConnexion, type EtatConnexion } from '../src/otp
 import {
   numeroFourniAGarder, qrApplication, relierApplication, retirerLeCompteApplication, servirLeCreditSiRelie, type DepsConnexionApplication,
 } from '../src/application/connexion';
-import type { CompteApplication, StatutCompte } from '../src/application/comptes';
+import type { CompteApplication, RefusPreparation, StatutCompte } from '../src/application/comptes';
 import type { ClientApplication } from '../src/application/client';
 import { OUTILS, type DepsMcp, type OutilMcp } from '../src/mcp/outils';
 import { etatMiseEnService, type LecturesMiseEnService } from '../src/mcp/mise-en-service';
 import { connexionNumeroPourTest } from './aide/connexion-numero';
 
 /**
- * RELIER, FILIÈRE APPLICATION (plan 2026-10-22, tâche 6) : depuis Claude (`start_whatsapp_connection` avec
- * `filiere: application`) et la page du lien, par QR code. Le parcours de l'API ne change pas d'un octet.
+ * RELIER, FILIÈRE APPLICATION (plan 2026-10-22, tâche 6) : la page du lien, par QR code, pour un compte déjà préparé. Le parcours de l'API ne change pas d'un octet.
  */
 const T = 'bbbbbbbb-0000-4000-8000-000000000002';
 const COMPTE = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -72,7 +71,7 @@ describe('l’état de la connexion', () => {
   });
 });
 
-function banc(o: { compte?: CompteApplication | null; fourni?: { id: string; numero: string } | null; client?: Partial<ClientApplication> | null; qr?: string | null } = {}) {
+function banc(o: { compte?: CompteApplication | null; fourni?: { id: string; numero: string } | null; client?: Partial<ClientApplication> | null; qr?: string | null; refus?: RefusPreparation } = {}) {
   const traces: string[] = [];
   let actuel = o.compte ?? null;
   const client: ClientApplication | null = o.client === null ? null : {
@@ -86,7 +85,7 @@ function banc(o: { compte?: CompteApplication | null; fourni?: { id: string; num
   const d: DepsConnexionApplication = {
     comptes: {
       parEspace: async () => actuel,
-      preparer: async (_t, e) => { traces.push(`preparer:${e.numero}:${e.fourniId}`); actuel = compte('en_attente', e.numero); return { ok: true, compte: actuel }; },
+      preparer: async (_t, e) => { traces.push(`preparer:${e.numero}:${e.fourniId}`); if (o.refus) return { ok: false, raison: o.refus }; actuel = compte('en_attente', e.numero); return { ok: true, compte: actuel }; },
     },
     client,
     numeroFourni: async () => o.fourni ?? null,
@@ -121,6 +120,12 @@ describe('relier depuis la page du lien', () => {
     const { d, traces } = banc({ fourni: { id: 'f1', numero: '441234567890' } });
     expect((await relierApplication(d, T)).ok).toBe(true);
     expect(traces).toEqual(['preparer:441234567890:f1', `relier:${COMPTE}`]);
+  });
+
+  it('un numéro déjà tenu par un autre espace est refusé avec une phrase, sans ouvrir de session', async () => {
+    const { d, traces } = banc({ fourni: { id: 'f1', numero: '441234567890' }, refus: 'numero_pris' });
+    expect(await relierApplication(d, T)).toMatchObject({ ok: false, statut: 409, erreur: expect.stringContaining('déjà relié à un autre espace') });
+    expect(traces).toEqual(['preparer:441234567890:f1']);
   });
 
   it('un compte déjà relié ne se relie pas deux fois ; sans numéro, le refus dit quoi faire', async () => {
@@ -199,63 +204,33 @@ describe('« Abandonner » un numéro fourni (relecture, 🔴 2, élargie le 202
 const outil = (nom: string): OutilMcp => OUTILS.find((x) => x.nom === nom)!;
 const VIDE: EtatConnexion = { fourni: null, code: null, connecte: null, abonnement: null, inclusDansLePro: false };
 
-function mcp(o: { etat?: EtatConnexion; preparer?: Awaited<ReturnType<DepsConnexionApplication['comptes']['preparer']>> } = {}) {
-  const prepares: string[] = [];
-  const lireEtat = async () => o.etat ?? VIDE;
-  class ComptesApplicationDeTest {
-    constructor(private readonly traces: string[]) {}
+const QUI = { userId: 'u1', autorisationId: 'aut-1' };
+const mcp = (etat: EtatConnexion = VIDE): DepsMcp => ({
+  offres: { offreDe: async () => ({ agence: null }) },
+  numero: { connexion: connexionNumeroPourTest({ secret: SECRET, etat: async () => etat }), etat: async () => etat },
+}) as unknown as DepsMcp;
 
-    async preparer(t: string, e: { numero: string; fourniId: string | null }) {
-      this.traces.push(`${t}:${e.numero}`);
-      return o.preparer ?? { ok: true as const, compte: compte('en_attente', e.numero) };
+/** Plus aucune connexion ne commence par QR code : l'argument hérité ne sert qu'à finir celle dont le compte est préparé. */
+describe('start_whatsapp_connection, filière application héritée', () => {
+  const PREPARE: EtatConnexion = { ...VIDE, application: { statut: 'en_attente', numero: '447700900000' } };
+  const lien = async (etat: EtatConnexion, args: Record<string, unknown>) => {
+    const r = await outil('start_whatsapp_connection').executer(mcp(etat), T, args, QUI) as Record<string, string>;
+    return verifyLienNumero(r.url!.split('#')[1]!, SECRET);
+  };
+
+  it('🔴 le compte préparé, pas encore scanné : le lien garde la filière, au mode que l’état impose', async () => {
+    expect(await lien(PREPARE, { mode: 'fourni', filiere: 'application' })).toMatchObject({ mode: 'apporte', filiere: 'application' });
+    expect(await lien({ ...PREPARE, fourni: '+447700900000' }, { mode: 'apporte', filiere: 'application' })).toMatchObject({ mode: 'fourni', filiere: 'application' });
+  });
+
+  it('🔴 aucun compte préparé : ni filière, ni compte préparé d’après le numéro reçu, ni refus ; la page pose ses questions', async () => {
+    for (const args of [{ mode: 'apporte', filiere: 'application', numero: '+44 7700 900000' }, { mode: 'apporte', filiere: 'application' }, { mode: 'fourni', filiere: 'application' }]) {
+      expect(await lien(VIDE, args)).toEqual({ tenantId: T, userId: 'u1', emisLe: expect.any(Number) });
     }
-  }
-  const connexion = connexionNumeroPourTest({
-    secret: SECRET,
-    etat: lireEtat,
-    // Même forme que la production (`PgComptesApplication`) : cette méthode échoue si elle est détachée de son instance.
-    comptesApplication: new ComptesApplicationDeTest(prepares),
-  });
-  const deps = {
-    numero: {
-      connexion,
-      etat: lireEtat,
-    },
-  } as unknown as DepsMcp;
-  return { deps, prepares };
-}
-
-describe('start_whatsapp_connection, filière application', () => {
-  it('🔴 son propre numéro : Claude le donne, le compte se prépare, et le lien porte la filière', async () => {
-    const { deps, prepares } = mcp();
-    const r = await outil('start_whatsapp_connection').executer(deps, T, { mode: 'apporte', filiere: 'application', numero: '+44 7700 900000' }, { userId: 'u1', autorisationId: 'aut-1' }) as Record<string, string>;
-    expect(prepares).toEqual([`${T}:447700900000`]);
-    expect(await verifyLienNumero(r.url!.split('#')[1]!, SECRET)).toMatchObject({ mode: 'apporte', filiere: 'application' });
-    expect(r.consigne).toMatch(/QR/);
-  });
-
-  it('son propre numéro sans numéro : refusé, sans rien préparer', async () => {
-    const { deps, prepares } = mcp();
-    await expect(outil('start_whatsapp_connection').executer(deps, T, { mode: 'apporte', filiere: 'application' }, { userId: 'u1', autorisationId: 'aut-1' })).rejects.toThrow(/numero/);
-    expect(prepares).toEqual([]);
-  });
-
-  it('un numéro déjà tenu par un autre espace est refusé avec une phrase', async () => {
-    const { deps } = mcp({ preparer: { ok: false, raison: 'numero_pris' } });
-    await expect(outil('start_whatsapp_connection').executer(deps, T, { mode: 'apporte', filiere: 'application', numero: '447700900000' }, { userId: 'u1', autorisationId: 'aut-1' }))
-      .rejects.toThrow(/déjà/);
-  });
-
-  it('un numéro fourni : rien ne se prépare avant son attribution, le lien porte la filière', async () => {
-    const { deps, prepares } = mcp();
-    const r = await outil('start_whatsapp_connection').executer(deps, T, { mode: 'fourni', filiere: 'application' }, { userId: 'u1', autorisationId: 'aut-1' }) as Record<string, string>;
-    expect(prepares).toEqual([]);
-    expect(await verifyLienNumero(r.url!.split('#')[1]!, SECRET)).toMatchObject({ mode: 'fourni', filiere: 'application' });
   });
 
   it('watch_whatsapp_connection dit l’état du compte et demande de scanner le QR code', async () => {
-    const { deps } = mcp({ etat: { ...VIDE, application: { statut: 'en_attente', numero: '447700900000' } } });
-    const r = await outil('watch_whatsapp_connection').executer(deps, T, {}, { userId: 'u1', autorisationId: 'aut-1' }) as { etat: Record<string, unknown>; suite: string };
+    const r = await outil('watch_whatsapp_connection').executer(mcp(PREPARE), T, { filiere: 'application' }, QUI) as { etat: Record<string, unknown>; suite: string };
     expect(r.etat).toMatchObject({ filiere: 'application', compte_application: 'en_attente', connecte: false });
     expect(r.suite).toMatch(/QR/);
   });

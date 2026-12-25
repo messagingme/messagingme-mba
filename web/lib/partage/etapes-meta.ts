@@ -1,6 +1,6 @@
 /**
  * CE QU'IL FAUT CHEZ META, ÉCRIT UNE SEULE FOIS (le guide « compte Meta », décision de Julien du 2026-10-13). La page
- * « Connecter WhatsApp » (`ParcoursNumero`), le bandeau de l'Accueil et les outils MCP (`start_whatsapp_connection`,
+ * « Connecter WhatsApp » (`ParcoursNumero`), le bandeau de l'Accueil et les outils MCP (`watch_whatsapp_connection`,
  * `get_setup_state`) lisent ces textes : la console et Claude ne peuvent pas dire deux choses différentes.
  *
  * Sources relues le 2026-10-13 : la doc Embedded Signup de Meta (connexion par des identifiants Facebook ou Meta
@@ -24,8 +24,7 @@ export const WHATSAPP_ORDINAIRE: { readonly fr: string; readonly en: string } = 
 
 /**
  * Avant de connecter un numéro. 🔴 LUES PAR POSITION, ET C'EST UN CONTRAT : la console (`ParcoursNumero`) montre [0]
- * en gardant l'application, [0] et [1] au numéro fourni, tout au numéro apporté ; Claude (`start_whatsapp_connection`)
- * dit [0] et [1] au numéro fourni, tout au numéro apporté ; les tests visent [2], le numéro. Les reprennent EN ENTIER la
+ * en gardant l'application, [0] et [1] au numéro fourni, tout au numéro apporté ; les tests visent [2], le numéro. Les reprennent EN ENTIER la
  * FAQ du plugin (`compte-meta`), le guide « compte Meta Business » de la vitrine (`scripts/vitrine/guide-meta.ts`) et la
  * fiche `ce-qu-il-faut-chez-meta` ; `PREREQUIS_LIGNE`, plus bas, en est la version sans carte. Une
  * condition ajoutée, retirée ou déplacée change ce que chaque chemin montre : relire tous ces lecteurs avant.
@@ -77,8 +76,8 @@ export const PREREQUIS_META: ReadonlyArray<{ fr: string; en: string }> = [
 
 /**
  * Avant la fenêtre du partenaire (« J’ai besoin d’un numéro », lot 3v) : les conditions chez Meta de `PREREQUIS_META`, sans la carte que
- * la ligne remplace (jaune 4 de la relecture du lot 3v). La console les dit, et Claude quand le lien de connexion
- * ouvre la fenêtre du partenaire (lot 3v-2b, `start_whatsapp_connection`).
+ * la ligne remplace (jaune 4 de la relecture du lot 3v). La console et la page du lien les disent quand la
+ * fenêtre du partenaire s'ouvre (lot 3v-2b).
  * Même écriture que `PREREQUIS_META` (lot 4a-3) : `tests/etapes-meta.test.ts` tient leurs débuts égaux.
  */
 export const PREREQUIS_LIGNE: ReadonlyArray<{ readonly fr: string; readonly en: string }> = [

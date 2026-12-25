@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { estClientOpenai } from '../oauth/clients';
+import { estClientOpenai, iaDuClient } from '../oauth/clients';
 import type { PreHandler } from '../auth/middleware';
 import { traiterMessage, erreurDeParsing, lotRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
 import { OUTILS, type DepsMcp } from '../mcp/outils';
@@ -69,7 +69,7 @@ export function registerMcp(
     const client = req.apiClientOauth ?? null;
     const ctx: ContexteMcp = {
       tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req),
-      sansVente: client !== null && estClientOpenai(client),
+      sansVente: client !== null && estClientOpenai(client), ia: iaDuClient(client),
     };
 
     // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête.

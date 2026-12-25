@@ -34,6 +34,22 @@ describe('le jeton du lien de connexion du numéro', () => {
     }
   });
 
+  it('🔴 sans mode (la page pose ses questions), avec le nom de l’IA, sans notre numéro payant : se relit tel quel', async () => {
+    const nu: LienNumero = { tenantId: 't-1', userId: 'u-1' };
+    for (const l of [nu, { ...nu, ia: 'Hermes Agent' }, { ...nu, ia: '𠀀'.repeat(40) }, { ...nu, mode: 'coexistence', ia: 'Muse', sansVente: true }] satisfies LienNumero[]) {
+      expect(await verifyLienNumero(await signLienNumero(l, SECRET), SECRET)).toEqual({ ...l, emisLe: expect.any(Number) });
+    }
+    // Rien d'écrit pour ce qui n'est pas dit : ni clé vide, ni `false`.
+    const [, corps] = (await signLienNumero(nu, SECRET)).split('.');
+    expect(Object.keys(JSON.parse(Buffer.from(corps!, 'base64url').toString('utf8')) as object).sort()).toEqual(['exp', 'iat', 'kind', 'tenantId', 'userId']);
+  });
+
+  it('🔴 un nom que `nomDIa` ne rendrait pas tel quel fait refuser le jeton : une adresse, trop long, des espaces de trop, notre nom', async () => {
+    for (const ia of ['evil.com', 'a'.repeat(41), ' Muse', 'Muse  Agent', 'Messaging Me', '']) {
+      expect(await verifyLienNumero(await signLienNumero({ tenantId: 't-1', userId: 'u-1', ia }, SECRET), SECRET), ia).toBeNull();
+    }
+  });
+
   it('🔴 il ne passe pour aucun autre jeton : ni session, ni choix d’espace, ni étape, ni exploitation, ni OAuth', async () => {
     const jeton = await signLienNumero(lien, SECRET);
     expect(await verifySession(jeton, SECRET)).toBeNull();

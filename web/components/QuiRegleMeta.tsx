@@ -642,22 +642,30 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
           un numéro qui sert dans l'application, AVANT la fenêtre. Le nôtre : le numéro fourni, relié par la même fenêtre
           du partenaire, jamais en `fourni_application` (la ligne ne paie que l'API). */}
       {ligneIci && !carteActive && numeroLigne === 'mien' && api && surConnexion && (
-        <>
-          {/* Ce qu'il faut chez Meta, comme sur les autres voies : sans la carte, et son numéro à lui (jaune du lot 4a-3). */}
-          <EncadreChezMeta prerequis={[...PREREQUIS_LIGNE, NUMERO_LIGNE_MIEN]} />
-          <div data-testid="ligne-numero-mien-suite" className="mt-4 rounded-carte border border-ink-200 bg-white p-5">
-            <p className="text-sm text-ink-700" data-testid="ligne-numero-application">
-              <span className="font-semibold text-ink-900">{t(ISSUE_API.garder.fr, ISSUE_API.garder.en)}</span>{' '}
-              {t(QUESTION_LIGNE_NUMERO.application.fr, QUESTION_LIGNE_NUMERO.application.en)}
-            </p>
-            <div className="mt-3"><BoutonParLaLigne tenantId={tenantId} api={api} surConnexion={surConnexion} surOccupe={setFenetreLigne} /></div>
-          </div>
-        </>
+        <NumeroExistantParLaLigne tenantId={tenantId} api={api} surConnexion={surConnexion} surOccupe={setFenetreLigne} />
       )}
       {ligneIci && !carteActive && numeroLigne === 'notre' && api && surConnexion && (
         <ParcoursNumero tenantId={tenantId} api={api} choixInitial="fourni" parLaLigne retour="console" connecte={connecte} surConnexion={surConnexion} surOccupe={setFenetreLigne} />
       )}
     </div>
+    </>
+  );
+}
+
+/** « J’utilise un numéro existant » par la ligne : la même suite dans la console et sur la page du lien (`ParcoursDuLien`). */
+export function NumeroExistantParLaLigne(props: Parameters<typeof BoutonParLaLigne>[0]) {
+  const t = useT();
+  return (
+    <>
+      {/* Ce qu'il faut chez Meta, comme sur les autres voies : sans la carte, et son numéro à lui (jaune du lot 4a-3). */}
+      <EncadreChezMeta prerequis={[...PREREQUIS_LIGNE, NUMERO_LIGNE_MIEN]} />
+      <div data-testid="ligne-numero-mien-suite" className="mt-4 rounded-carte border border-ink-200 bg-white p-5">
+        <p className="text-sm text-ink-700" data-testid="ligne-numero-application">
+          <span className="font-semibold text-ink-900">{t(ISSUE_API.garder.fr, ISSUE_API.garder.en)}</span>{' '}
+          {t(QUESTION_LIGNE_NUMERO.application.fr, QUESTION_LIGNE_NUMERO.application.en)}
+        </p>
+        <div className="mt-3"><BoutonParLaLigne {...props} /></div>
+      </div>
     </>
   );
 }

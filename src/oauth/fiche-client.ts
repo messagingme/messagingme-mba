@@ -32,13 +32,13 @@ const fiche = z.object({
   client_name: z.string().optional(),
 });
 
-/** Les noms qu'un client non épinglé ne peut pas porter : ceux de nos clients vérifiés, et leur éditeur. */
-const NOMS_RESERVES = new Set(['claude', 'claudecode', 'claudeai', 'anthropic']);
+/** Les noms qu'un client non épinglé ne peut pas porter : ceux de nos clients vérifiés, leur éditeur, et le nôtre. */
+const NOMS_RESERVES = new Set(['claude', 'claudecode', 'claudeai', 'anthropic', 'messagingme']);
 
 /**
  * Un nom affichable, ou `null` (le domaine, ou l'hôte de retour, en tient lieu) : 100 caractères au plus, sans
  * caractère de contrôle, de format (invisibles, sens d'écriture) ni séparateur de ligne, qui imiteraient un autre nom ou
- * retourneraient le texte qui le suit sur la page ; et jamais le nom de Claude, qu'un client non épinglé ne porte pas.
+ * retourneraient le texte qui le suit sur la page ; et jamais le nom de Claude ni le nôtre, qu'un client non épinglé ne porte pas.
  */
 export function nomAffichable(brut: string | undefined | null): string | null {
   const nom = (brut ?? '').trim();

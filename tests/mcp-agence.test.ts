@@ -140,7 +140,8 @@ describe('Ce que Claude voit', () => {
     }
     expect(console.map((o) => o.name).filter((n) => OUTILS_DE_VENTE.has(n))).toEqual(['buy_credit']);
     const connexion = console.find((o) => o.name === 'start_whatsapp_connection')!;
-    expect((connexion.inputSchema.properties.mode as { enum: string[] }).enum).toEqual(['apporte', 'coexistence']);
+    expect(Object.keys(connexion.inputSchema.properties)).toEqual(['client']);
+    expect(connexion.description).not.toContain('take_credit_line');
   });
 
   it('un outil de la console n’a jamais eu d’argument `client` à lui', () => {

@@ -67,10 +67,15 @@ export const CONSEIL_ORDINATEUR = {
       texte: { fr: 'Les étapes filmées sur un téléphone, 1 min 25', en: 'The steps filmed on a phone, 1 min 25' },
     },
   },
-  /** Sur la page du lien de Claude, l'adresse a perdu son jeton : le lien se redemande, depuis l'ordinateur. */
+  /** Sur la page du lien, l'adresse a perdu son jeton : le lien se redemande à l'IA, depuis l'ordinateur. `{ia}` : son nom. */
+  texteLienNomme: {
+    fr: 'Votre téléphone servira à scanner le code QR que Meta affichera. Ouverte sur ce téléphone, la fenêtre de Meta perd souvent le lien avec cette page quand vous passez dans WhatsApp Business, et la connexion ne va pas au bout. Demandez à {ia}, depuis votre ordinateur, un nouveau lien de connexion et ouvrez-le là, ou essayez quand même ici.',
+    en: 'Your phone will be used to scan the QR code Meta shows. Opened on this phone, Meta’s window often loses its link with this page when you switch to WhatsApp Business, and the connection does not finish. From your computer, ask {ia} for a new connection link and open it there, or try here anyway.',
+  },
+  /** La même, quand le nom de l'IA n'est pas connu. */
   texteLien: {
-    fr: 'Votre téléphone servira à scanner le code QR que Meta affichera. Ouverte sur ce téléphone, la fenêtre de Meta perd souvent le lien avec cette page quand vous passez dans WhatsApp Business, et la connexion ne va pas au bout. Demandez à Claude, depuis votre ordinateur, un nouveau lien de connexion et ouvrez-le là, ou essayez quand même ici.',
-    en: 'Your phone will be used to scan the QR code Meta shows. Opened on this phone, Meta’s window often loses its link with this page when you switch to WhatsApp Business, and the connection does not finish. From your computer, ask Claude for a new connection link and open it there, or try here anyway.',
+    fr: 'Votre téléphone servira à scanner le code QR que Meta affichera. Ouverte sur ce téléphone, la fenêtre de Meta perd souvent le lien avec cette page quand vous passez dans WhatsApp Business, et la connexion ne va pas au bout. Demandez à votre IA, depuis votre ordinateur, un nouveau lien de connexion et ouvrez-le là, ou essayez quand même ici.',
+    en: 'Your phone will be used to scan the QR code Meta shows. Opened on this phone, Meta’s window often loses its link with this page when you switch to WhatsApp Business, and the connection does not finish. From your computer, ask your AI for a new connection link and open it there, or try here anyway.',
   },
 } as const;
 
@@ -82,8 +87,10 @@ export const CONSEIL_ORDINATEUR = {
  * Claude efface son jeton de l'adresse, et l'adresse copiée mènerait l'ordinateur à « lien expiré » ; elle dit de redemander
  * le lien.
  */
-export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp', aPortee = true }: {
+export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compteMeta = 'nsp', aPortee = true }: {
   surLeLienDeClaude?: boolean;
+  /** Le nom de l'IA qui a donné le lien ; `null` : « votre IA ». */
+  ia?: string | null;
   /** La réponse du tunnel à « Avez-vous un compte Meta Business ? » ; sans réponse, « je ne sais pas ». */
   compteMeta?: 'oui' | 'non' | 'nsp';
   /** La ligne de l'ordinateur. Fausse sous « l'installer d'abord » : un seul avertissement (Julien, 2026-12-17). */
@@ -139,7 +146,8 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, compteMeta = 'nsp
   return (
     <div data-testid="conseil-ordinateur" className="mb-4 rounded-carte border border-alerte-200 bg-alerte-50 p-4 text-sm text-ink-900">
       <p className="font-semibold">{t(CONSEIL_ORDINATEUR.titre.fr, CONSEIL_ORDINATEUR.titre.en)}</p>
-      <p className="mt-1 text-ink-700">{surLeLienDeClaude ? t(CONSEIL_ORDINATEUR.texteLien.fr, CONSEIL_ORDINATEUR.texteLien.en) : t(CONSEIL_ORDINATEUR.texte.fr, CONSEIL_ORDINATEUR.texte.en)}</p>
+      <p className="mt-1 text-ink-700">{surLeLienDeClaude && ia ? t(CONSEIL_ORDINATEUR.texteLienNomme.fr, CONSEIL_ORDINATEUR.texteLienNomme.en).replace('{ia}', ia)
+        : surLeLienDeClaude ? t(CONSEIL_ORDINATEUR.texteLien.fr, CONSEIL_ORDINATEUR.texteLien.en) : t(CONSEIL_ORDINATEUR.texte.fr, CONSEIL_ORDINATEUR.texte.en)}</p>
       {!surLeLienDeClaude && (
         <div className="mt-3">
           <Bouton type="button" variante="secondaire" taille="petite" onClick={() => { void copier(); }} data-testid="copier-adresse-page">
