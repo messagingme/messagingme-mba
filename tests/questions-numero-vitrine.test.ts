@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL, type Voie } from '../scripts/vitrine/tunnel-textes';
 import { FAQ } from '../src/aide/faq';
@@ -273,5 +273,30 @@ describe('le plugin pose les mêmes questions, sans QR code', () => {
     for (const e of FAQ) {
       expect(`${e.question.fr} ${e.question.en} ${e.reponse.fr} ${e.reponse.en}`, e.id).not.toMatch(/QR|appareil lié|linked device/i);
     }
+  });
+});
+
+/**
+ * Le contresens corrigé le 2026-12-22 : dans le tableau de Meta sur la coexistence, « Not supported » parle de l'API ;
+ * dans l'application, le catalogue, les étiquettes et le message d'absence ne changent pas. Il se reconnaît à sa liste :
+ * ces fonctions rangées avec les listes de diffusion, qui passent, elles, en lecture seule. Les dictionnaires portent
+ * chaque phrase du site dans ses trois langues ; la phrase de la console est tenue par `web/lib/fenetre-meta.test.ts`.
+ */
+describe('ce que l’application WhatsApp Business garde en coexistence', () => {
+  const lire = (chemin: string) => readFileSync(join(process.cwd(), chemin), 'utf8').replace(/\s+/g, ' ');
+  const CONTRESENS = new RegExp([
+    'listes de diffusion(?:,| et) (?:son |ses |le |les )?(?:catalogue|étiquettes|messages? d[’\']absence)',
+    'broadcast lists(?:,| and) (?:its |the )?(?:catalog|labels|away message)',
+    'listas de transmissão(?:,| e) (?:o |as? )?(?:catálogo|etiquetas|mensage(?:m|ns) de ausência)',
+  ].join('|'), 'i');
+
+  it('🔴 aucun texte ne lui fait perdre son catalogue, ses étiquettes ou son message d’absence', () => {
+    const textes = [
+      ...['anglais', 'portugais'].flatMap((d) => readdirSync(join(process.cwd(), 'scripts/vitrine', d)).map((f) => `scripts/vitrine/${d}/${f}`)),
+      'scripts/vitrine/tunnel-textes.ts',
+      'docs/aide/fiches/garder-mon-application-whatsapp-business.md', 'docs/aide/fiches/en/garder-mon-application-whatsapp-business.md',
+      'plugin/README.md', 'plugin/skills/faq/SKILL.md', 'plugin/skills/mise-en-service/SKILL.md',
+    ];
+    expect(textes.filter((f) => CONTRESENS.test(lire(f)))).toEqual([]);
   });
 });

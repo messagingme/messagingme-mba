@@ -96,8 +96,8 @@
     "pt": "Coexistência ou número dedicado à API: qual escolher?"
   },
   {
-    "fr": "Conservées, sauf les listes de diffusion (en lecture seule) et les messages éphémères",
-    "pt": "Mantidos, exceto as listas de transmissão (somente leitura) e as mensagens temporárias"
+    "fr": "Conservées, sauf les listes de diffusion (en lecture seule), les messages éphémères ou à vue unique et la localisation en direct",
+    "pt": "Mantidos, exceto as listas de transmissão (somente leitura), as mensagens temporárias ou de visualização única e a localização em tempo real"
   },
   {
     "fr": "Puis-je payer Meta avec la ligne de crédit en coexistence ?",

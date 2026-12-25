@@ -159,10 +159,12 @@ l’API. »
 
 **Textes exacts** : le bouton « Garder mon application WhatsApp Business » (« Keep my WhatsApp Business app ») ; sous lui,
 une phrase : « Votre numéro reste dans l’application, où les messages que vous tapez restent gratuits ; ceux qui partent
-par Messaging Me sont facturés par Meta. L’application perd ses listes de diffusion, son catalogue, ses messages
-d’absence et ses étiquettes, et ses appareils liés sont déliés. » (« Your number stays in the app, where the messages you
-type stay free; those sent through Messaging Me are billed by Meta. The app loses its broadcast lists, catalogue, away
-messages and labels, and its linked devices are unlinked. ») Puis une seconde : « Pas encore de compte Meta Business ?
+par Messaging Me sont facturés par Meta. Le catalogue, les étiquettes et les messages d’absence de l’application ne
+changent pas ; ses listes de diffusion passent en lecture seule, et ses appareils liés sont à relier de nouveau. » (« Your
+number stays in the app, where the messages you type stay free; those sent through Messaging Me are billed by Meta. The
+app’s catalogue, labels and away messages do not change; its broadcast lists become read-only, and its linked devices have
+to be linked again. » ; phrase corrigée le 2026-12-22, le plan avait pris une limite de l'API pour une perte dans
+l'application). Puis une seconde : « Pas encore de compte Meta Business ?
 La fenêtre de Meta le crée en chemin, avec votre profil Facebook. Avant le premier modèle, Meta vous demandera un moyen
 de paiement sur votre compte WhatsApp. » (« No Meta Business account yet? Meta's window creates one on the way, with
 your Facebook profile. Before the first template, Meta will ask for a payment method on your WhatsApp account. »)

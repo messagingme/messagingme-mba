@@ -1417,7 +1417,11 @@ parti : la fiche d'aide, la page coexistence, le tunnel, la FAQ, la console et l
 - **La règle** : dans un tableau de Meta sur la coexistence, lire de QUEL côté parle une colonne avant d'en faire une
   perte pour le client. La page « API WhatsApp gratuite » disait juste, celle-ci non : deux pages sur le même fait se
   comparent.
-- Le plugin garde l'ancien texte chez ses utilisateurs jusqu'à sa prochaine publication.
+- Le plugin gardait l'ancien texte chez ses utilisateurs jusqu'à sa publication, faite le jour même (0.3.146).
+- **Repassé au crible le 2026-12-25**, tout l'arbre et les sept langues, doc de Meta relue : le site, la console, l'API et
+  le plugin disent juste en ligne. Restaient la ligne du tableau comparatif de la page coexistence, qui taisait la vue
+  unique et la localisation en direct, et trois documents de conception d'où le contresens pouvait repartir.
+  `tests/questions-numero-vitrine.test.ts` le refuse désormais dans les textes sources du site, de l'aide et du plugin.
 
 ## 2026-12-22 : le CSM de la console règle lui-même les contacts, les champs et l'Inbox (parité des deux CSM, lot 7, `3d548009c`)
 

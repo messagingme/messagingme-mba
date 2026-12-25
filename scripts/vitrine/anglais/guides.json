@@ -764,8 +764,8 @@
     "en": "The app’s features"
   },
   {
-    "fr": "Conservées, sauf les listes de diffusion (en lecture seule) et les messages éphémères",
-    "en": "Kept, except broadcast lists (read-only) and disappearing messages"
+    "fr": "Conservées, sauf les listes de diffusion (en lecture seule), les messages éphémères ou à vue unique et la localisation en direct",
+    "en": "Kept, except broadcast lists (read-only), disappearing messages, view once and live location"
   },
   {
     "fr": "Sans objet",

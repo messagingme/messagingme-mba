@@ -260,8 +260,8 @@ le 2026-12-17 :
   - Le nom de votre entreprise s'affiche à la place du numéro. Lien « Voir » : la fenêtre du nom (lot 2).
   - (non) Pas d'application pour répondre depuis votre téléphone.
 
-La bulle « Ce que ça change » disparaît : ses faits (listes de diffusion et message d'absence perdus, ouvrir l'application
-toutes les deux semaines, la carte chez Meta) restent dans la fiche « Garder mon application WhatsApp Business », vers
+La bulle « Ce que ça change » disparaît : ses faits (listes de diffusion en lecture seule, ouvrir l'application toutes
+les deux semaines, la carte chez Meta) restent dans la fiche « Garder mon application WhatsApp Business », vers
 laquelle chaque carte de l'application garde un lien « En savoir plus ». `NOTE_CARTE_APPLICATION` reste sous les issues qui
 gardent l'application, comme aujourd'hui.
 

@@ -47,14 +47,16 @@ et les autres solutions Shopify sérieuses.
   qui la voudrait un jour devrait se déconnecter depuis son application et refaire la fenêtre de Meta. Accepté.
 - Une alerte avant la coupure des 14 jours.
 - La migration d'un numéro d'un WABA à un autre, la coche verte, la vérification d'entreprise.
-- Les groupes, chaînes, catalogue, messages éphémères : Meta ne les prend pas en coexistence.
+- Les groupes, les chaînes et le catalogue : ils continuent dans l'application, l'API de Meta ne les porte pas. Les
+  messages éphémères, eux, y sont désactivés dans les discussions individuelles (corrigé le 2026-12-25).
 
 **Anti-objectifs**
 - Appeler `/register` sur un numéro en coexistence (Meta l'interdit : le numéro est déjà enregistré par l'application).
 - Un écho de l'application compté comme un message de l'agent de Meta, ou perdu (c'est ce que ferait le code actuel).
 - Un espace laissé avec deux filières vivantes (QR code et API) après le passage.
-- Une promesse fausse : « gratuit » pour les messages envoyés par l'API (Meta les facture), ou des fonctions de
-  l'application qui continueraient (listes de diffusion, catalogue...).
+- Une promesse fausse : « gratuit » pour les messages envoyés par l'API (Meta les facture), ou une fonction de
+  l'application dite intacte alors que Meta la coupe (listes de diffusion, messages éphémères ; corrigé le 2026-12-25 : le
+  catalogue, lui, ne change pas).
 
 ## 4. Ce que dit Meta (lu le 2026-10-24, sources officielles)
 
