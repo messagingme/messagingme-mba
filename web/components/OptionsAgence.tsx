@@ -34,7 +34,7 @@ export function OptionsAgence({ tenantId, options, euros, jour, relire }: {
     const prix = euros(o.centimes);
     const message = !prise
       ? o.payeJusquAu === null
-        ? t('Elle n’est pas encore facturée : elle s’arrête, sans rien payer.', 'It is not billed yet: it stops, with nothing to pay.')
+        ? t('Si son premier mois n’a pas commencé, elle s’arrête sans rien payer. Sinon, elle reste jusqu’à la fin de ce mois, qui est dû.', 'If its first month has not started, it stops with nothing to pay. Otherwise it stays until the end of that month, which is due.')
         : t(`Tout mois entamé est dû : vous la gardez jusqu’au ${jour(o.payeJusquAu)}.`, `Any month started is due: you keep it until ${jour(o.payeJusquAu)}.`)
       : o.payeJusquAu !== null
         ? t(`Elle est déjà payée jusqu’au ${jour(o.payeJusquAu)} : elle continue, sans rien payer de plus d’ici là.`, `It is already paid until ${jour(o.payeJusquAu)}: it continues, with nothing more to pay until then.`)
@@ -69,7 +69,7 @@ export function OptionsAgence({ tenantId, options, euros, jour, relire }: {
               <p className="mt-0.5 text-sm text-ink-500">{quoi[o.option]}</p>
               {!o.prise && o.payee && (
                 <p className="mt-0.5 text-sm text-ink-700" data-testid={`option-${o.option}-fin`}>
-                  {o.payeJusquAu === null ? t('Arrêtée, sans rien payer.', 'Stopped, with nothing to pay.')
+                  {o.payeJusquAu === null ? t('Arrêt demandé', 'Stop requested')
                     : t(`Arrêtée : elle reste jusqu’au ${jour(o.payeJusquAu)}.`, `Stopped: it stays until ${jour(o.payeJusquAu)}.`)}
                 </p>
               )}

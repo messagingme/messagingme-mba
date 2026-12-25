@@ -7722,10 +7722,11 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   - **Un seul prix normal** : il reste au client qui le paie jusqu'à la fin de son dernier mois, puis va au plus ancien, à sa prochaine
     facture. Le plus ancien est celui dont le numéro est relié ET la formule choisie depuis le plus longtemps ; l'écran « Clients » calcule
     son prix sur cette règle (`prixDuClient`).
-  - **La carte** : Checkout la range sur l'abonnement à 0 €, la passe la pose par défaut sur le client Stripe, dont dépendent tous les autres. Le
+  - **La carte** : Checkout la range sur l'abonnement à 0 €, la passe la pose par défaut sur le client Stripe, dont dépendent tous les autres.
+    `verifie_le` vide dit qu'elle ne l'est pas encore : aucun événement ne le remplit à sa place. Le
     portail d'une agence n'ouvre que le changement de carte (`carteSeule`) : elle arrête un client ou une option dans la console.
   - 🔴 **Un seul client en retard met l'agence en retard**, depuis son premier impayé : la date est portée par l'abonnement de la carte
-    (`majStatut`), que sa propre facture à 0 € n'efface pas. Rien ne s'ajoute d'ici là. Un impayé que Stripe abandonne finit aussi celui de la
+    (`majStatut`), que sa propre facture à 0 € n'efface pas, et `aligner` la recalcule sur les autres. Rien ne s'ajoute d'ici là. Un impayé que Stripe abandonne finit aussi celui de la
     carte (`finirChezNous`) : l'agence en repose une.
 - 🔴 **Ce que paie une agence se calcule au serveur** (`compteDeLAgence`, `src/agences/prix.ts`), sur la même règle que la passe : une ligne par
   chose payée, sa date, son prix par mois ; ce qui s'arrête reste écrit, à 0 €, jusqu'à la fin de son mois. L'écran, le CSV et le PDF

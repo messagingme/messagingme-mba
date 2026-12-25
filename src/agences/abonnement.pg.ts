@@ -171,13 +171,17 @@ export class PgAbonnementsAgenceStore {
     return l ? { ...versAbonnement(l), enRetardLe: l.retard_de_l_agence ?? l.en_retard_le } : null;
   }
 
-  /** Ce que Stripe a rendu, RELU : ce que l'abonnement vend, et sa fin prévue. */
-  async noter(abonnementId: string, lu: Pick<AbonnementAgence, 'vendu' | 'finPrevueLe'>): Promise<AbonnementAgence | null> {
+  /**
+   * Ce que Stripe a rendu, RELU : ce que l'abonnement vend, et sa fin prévue. 🔴 `verifie_le` vide dit une carte pas encore posée par défaut
+   * chez Stripe (`carteNeuve`) : seul `cartePosee` le remplit, sinon un événement arrivé avant la passe laisserait tous les clients sur l'ancienne.
+   */
+  async noter(abonnementId: string, lu: Pick<AbonnementAgence, 'vendu' | 'finPrevueLe'>, cartePosee = false): Promise<AbonnementAgence | null> {
     const [, , formule, premier] = colonnesDe(lu.vendu);
     const res = await this.pool.query<Ligne>(
       `with v as (select * from abonnements_agence where stripe_subscription_id = $1),
             a as (
-              update abonnements_agence set formule = $2, prix_normal = $3, fin_prevue_le = $4, verifie_le = now(), maj_le = now()
+              update abonnements_agence set formule = $2, prix_normal = $3, fin_prevue_le = $4,
+                     verifie_le = case when objet <> 'agence' or verifie_le is not null or $5::boolean then now() end, maj_le = now()
                where stripe_subscription_id = $1 and fini_le is null
                returning ${COLONNES}),
             trace as (${tracer('agence.abonnement_change',
@@ -188,7 +192,7 @@ export class PgAbonnementsAgenceStore {
             reprise as (${tracer('agence.resiliation_retiree', QUOI_SQL('a'), 'a, v where a.fin_prevue_le is null and v.fin_prevue_le is not null', CIBLE_SQL)}),
             descente as (${DESCENTE_SQL("a, v where v.formule = 'pro' and a.formule = 'solo' and")})
        select * from a`,
-      [abonnementId, formule, premier, lu.finPrevueLe],
+      [abonnementId, formule, premier, lu.finPrevueLe, cartePosee],
     );
     return res.rows[0] ? versAbonnement(res.rows[0]) : null;
   }
@@ -295,8 +299,18 @@ export class PgAbonnementsAgenceStore {
    * L'état des agences suit leurs paiements : suspendre celles qui n'ont plus rien de payé, rouvrir celles que le paiement avait
    * suspendues. `null` : toutes. 🔴 Une agence sans aucun abonnement (ouverte dans `/ops`, ou pas encore de carte) n'est jamais
    * touchée, ni celle que nous avons suspendue.
+   * 🔴 Le retard de la carte se recalcule d'abord sur ses abonnements : deux paiements reçus au même instant se lisent l'un l'autre encore en
+   * retard (`majStatut`), et l'agence à jour serait suspendue. Un impayé abandonné depuis cette carte compte encore : elle doit finir avec lui.
    */
   async aligner(tenantId: string | null): Promise<{ suspendues: AgenceAlignee[]; reprises: AgenceAlignee[] }> {
+    await this.pool.query(
+      `update abonnements_agence m set statut = case when r.le is null then 'actif' else 'en_retard' end, en_retard_le = r.le, maj_le = now()
+         from (select c.stripe_subscription_id as id, min(x.en_retard_le) as le
+                 from abonnements_agence c left join abonnements_agence x on x.tenant_id = c.tenant_id and x.objet <> 'agence'
+                  and (x.fini_le is null or (x.fin_raison = 'impaye' and x.fini_le >= c.cree_le))
+                where c.objet = 'agence' and c.fini_le is null and ($1::uuid is null or c.tenant_id = $1::uuid) group by 1) r
+        where m.stripe_subscription_id = r.id and m.fini_le is null and m.en_retard_le is distinct from r.le`, [tenantId],
+    );
     const lire = async (action: AuditAction, sql: string): Promise<AgenceAlignee[]> => {
       const res = await this.pool.query<{ tenant_id: string; nom: string; abonnement: string }>(
         `with a as (${sql} and ($1::uuid is null or g.tenant_id = $1::uuid) returning g.tenant_id, g.nom, ${DERNIER_SQL} as abonnement),

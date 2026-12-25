@@ -188,19 +188,47 @@ describe.skipIf(!url)('0380 : l’abonnement d’une agence', () => {
     expect(await carte()).toEqual(['actif', null]);
   });
 
+  it('🔴 deux paiements au même instant laissent la carte en retard : `aligner` la remet sur ce que ses clients doivent vraiment', async () => {
+    const { t, sub, agence } = await agencePayee();
+    const deMarie = await payer(t, vend(await client(agence, 'pro', 'relie'), 'pro', true));
+    const carte = async () => { const a = (await store.deLEspace(t))!; return [a.statut, a.enRetardLe === null]; };
+    // Chacun des deux a lu l'autre encore en retard : la carte garde la date du premier, plus rien n'est dû.
+    await pool.query(`update abonnements_agence set statut = 'en_retard', en_retard_le = now() - interval '15 days' where stripe_subscription_id = $1`, [sub]);
+    expect(await store.aligner(t)).toEqual({ suspendues: [], reprises: [] });
+    expect(await carte()).toEqual(['actif', true]);
+    await pool.query(`update abonnements_agence set statut = 'en_retard', en_retard_le = now() where stripe_subscription_id = $1`, [deMarie]);
+    await store.aligner(null);
+    expect(await carte()).toEqual(['en_retard', false]);
+    // Abandonné, et la carte pas encore finie avec lui : l'agence ne redevient pas à jour toute seule.
+    await store.finir(deMarie, 'impaye', new Date());
+    await store.aligner(t);
+    expect(await carte()).toEqual(['en_retard', false]);
+  });
+
+  it('🔴 une carte reste neuve tant que la passe ne l’a pas posée chez Stripe, quoi que dise un événement', async () => {
+    const { t, sub } = await agencePayee();
+    const lu = { vendu: null, finPrevueLe: null };
+    await store.noter(sub, lu);
+    expect(await compte(t)).toMatchObject({ carteNeuve: true, aRelire: true });
+    await store.noter(sub, lu, true);
+    await store.noter(sub, lu);
+    expect(await compte(t)).toMatchObject({ carteNeuve: false, aRelire: false });
+  });
+
   it('🔴 un impayé laisse quatorze jours, puis suspend ; le paiement rouvre, et les clients retrouvent leur formule', async () => {
     const { t, sub, agence } = await agencePayee();
     const marie = await client(agence, 'pro', 'relie');
-    await store.majStatut(sub, 'en_retard', null);
-    await enRetardDepuis(sub, 13);
+    const deMarie = await payer(t, vend(marie, 'pro', true));
+    await store.majStatut(deMarie, 'en_retard', null);
+    await enRetardDepuis(deMarie, 13);
     expect(await store.aligner(t)).toEqual({ suspendues: [], reprises: [] });
     expect(await offre(marie)).toBe('pro');
-    await enRetardDepuis(sub, 15);
+    await enRetardDepuis(deMarie, 15);
     expect((await store.aligner(t)).suspendues).toEqual([{ tenantId: t, nom: 'Agence Paul', abonnementId: sub }]);
     expect(await etat(t)).toEqual({ suspendue: true, par: 'paiement' });
     expect(await offre(marie)).toBe('base');
     expect((await store.aligner(t)).suspendues).toEqual([]);
-    await store.majStatut(sub, 'actif', new Date(Date.now() + 86_400_000));
+    await store.majStatut(deMarie, 'actif', new Date(Date.now() + 86_400_000));
     expect((await store.aligner(t)).reprises).toHaveLength(1);
     expect(await etat(t)).toEqual({ suspendue: false, par: null });
     expect(await offre(marie)).toBe('pro');

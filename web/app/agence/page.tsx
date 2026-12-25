@@ -154,7 +154,8 @@ function Agence({ session }: { session: Session }) {
             <>
               {retour === 'recu' && enRegle && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre carte est enregistrée : vous pouvez inviter vos clients.', 'Your card is saved: you can invite your clients.')}</MbaNotice>}
               {carteRequise && !attend && retour !== 'recu' && (vue.enVente ? <Carte prix={vue.prix} euros={euros} enCours={enCours} onClick={() => { void versStripe(payerAgence); }} /> : <Bientot />)}
-              {a && vivant && <Compte a={a} euros={euros} jour={jour} />}
+              {/* Sa carte finie, ses clients encore payés le restent jusqu'à la fin de leur mois. */}
+              {a && (vivant || a.lignes.length > 0) && <Compte a={a} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
                 {retour === 'recu' && enRegle && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
@@ -298,7 +299,7 @@ function Compte({ a, euros, jour }: { a: AbonnementAgence; euros: (centimes: num
   const nom = (l: LigneDuCompte): string => (l.clientId === null ? titreVendu(l, t) : l.nom ?? t('Ancien client', 'Former client'));
   const quoi = (l: LigneDuCompte): string => (l.objet === 'client' ? titreVendu({ objet: l.objet, formule: l.formule }, t) : l.objet === 'ligne' ? titreVendu(l, t) : t('Option', 'Option'));
   const suite = (l: LigneDuCompte): string => (l.arretee
-    ? l.payeJusquAu === null ? t('S’arrête, rien à payer', 'Stops, nothing to pay') : t(`S’arrête le ${jour(l.payeJusquAu)}`, `Stops on ${jour(l.payeJusquAu)}`)
+    ? l.payeJusquAu === null ? t('Arrêt demandé', 'Stop requested') : t(`S’arrête le ${jour(l.payeJusquAu)}`, `Stops on ${jour(l.payeJusquAu)}`)
     : l.payeJusquAu === null ? t('Première facture dans les heures qui viennent', 'First invoice in the next few hours') : jour(l.payeJusquAu));
   const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Prochaine facture', 'Next invoice'), t('Par mois, HT', 'Per month, excl. VAT')];
 

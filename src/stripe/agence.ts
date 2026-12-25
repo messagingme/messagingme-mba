@@ -265,19 +265,22 @@ async function relireLeCompte(d: DepsPasseAgences, s: Configure, e: EtatDuCompte
       }
       if (a.statut === 'past_due') await d.abonnements.majStatut(a.id, 'en_retard', null);
     }
+    let cartePosee = false;
     if (vendu === null) {
+      // Découverte à l'instant (l'événement tarde) : `noter` la laisse neuve, la passe suivante la pose.
       if (e.carteNeuve && a.id === e.maitre?.abonnementId) {
         if (a.carte === null) {
           d.alerter(`agence-sans-carte:${a.id}`, `L'abonnement ${a.id} de l'agence ${e.tenantId} ne porte aucune carte chez Stripe : ses clients ne se facturent pas.`);
           continue;
         }
         await poserCarteParDefaut(s.transport, { cle: s.cle, customerId, carte: a.carte, idempotence: `agence-carte-${a.id}` });
+        cartePosee = true;
       }
       carte ||= a.id === e.maitre?.abonnementId;
     } else {
       vivants.push({ abonnementId: a.id, livemode: s.livemode, vendu, finPrevueLe: a.finPrevueLe, nom: null, periodeFin: a.ancre !== null && a.ancre > maintenant ? null : a.periodeFin });
     }
-    await d.abonnements.noter(a.id, { vendu, finPrevueLe: a.finPrevueLe });
+    await d.abonnements.noter(a.id, { vendu, finPrevueLe: a.finPrevueLe }, cartePosee);
   }
   // Sa carte est refusée : rien de neuf ne s'y facture, même si elle a été lue avant l'impayé.
   return lisible ? { carte: carte && !refusee, vivants, lus } : null;

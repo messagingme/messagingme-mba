@@ -181,6 +181,8 @@ function monterPasse(o: { clients?: ClientFacture[]; options?: OptionAgence[]; s
   const alertes: string[] = [];
   const gestes: string[] = [];
   let tenu = false;
+  /** `verifie_le`, comme en base : une carte neuve le reste tant que la passe ne l'a pas posée. */
+  const lues = new Set<string>(agence.lu ? ['sub_a'] : []);
   const vivante = (id: string) => rangees.find((a) => a.abonnementId === id && a.finiLe === null);
   const ranger = (a: Pick<AbonnementAgence, 'abonnementId' | 'vendu'> & Partial<AbonnementAgence>): void => {
     rangees.push({ tenantId: T1, livemode: true, statut: 'actif', enRetardLe: null, periodeFin: null, finPrevueLe: null, finiLe: null, finRaison: null, ...a });
@@ -196,17 +198,22 @@ function monterPasse(o: { clients?: ClientFacture[]; options?: OptionAgence[]; s
         const vivants = rangees.filter((a) => a.finiLe === null);
         return vivants.length === 0 ? [] : [{
           tenantId: T1, suspendue: agence.suspendue, options: agence.options, clients: agence.clients, maitre: vivants.find((a) => a.vendu === null) ?? null,
-          vivants: vivants.flatMap((a) => (a.vendu === null ? [] : [{ ...a, vendu: a.vendu, nom: null }])), aRelire: !agence.lu, carteNeuve: !agence.lu,
+          vivants: vivants.flatMap((a) => (a.vendu === null ? [] : [{ ...a, vendu: a.vendu, nom: null }])), aRelire: !agence.lu || vivants.some((a) => !lues.has(a.abonnementId)),
+          carteNeuve: vivants.some((a) => a.vendu === null && !lues.has(a.abonnementId)),
         }];
       },
       enregistrer: async (a) => {
         if (rangees.some((r) => r.finiLe === null && (r.vendu === null ? a.vendu === null : a.vendu !== null && cleDe(r.vendu) === cleDe(a.vendu)))) return { etat: 'doublon' };
         ranger(a);
+        if (a.vendu !== null) lues.add(a.abonnementId);
         gestes.push(`ranger ${a.abonnementId}`);
         return { etat: 'enregistre', tenantId: T1, nouveau: true };
       },
       majStatut: async (id, statut) => { gestes.push(`${statut} ${id}`); return null; },
-      noter: async (id, lu) => Object.assign(vivante(id) ?? {}, lu) as AbonnementAgence,
+      noter: async (id, lu, cartePosee) => {
+        if (cartePosee === true || lu.vendu !== null) lues.add(id);
+        return Object.assign(vivante(id) ?? {}, lu) as AbonnementAgence;
+      },
       finir: async (id, raison, le) => { const a = vivante(id); gestes.push(`finir ${id} ${raison}`); return a ? Object.assign(a, { finiLe: le, finRaison: raison }) : null; },
       deLEspace: async () => rangees.find((a) => a.vendu === null) ?? null,
       aligner: async () => ({ suspendues: [], reprises: [] }),
@@ -217,6 +224,7 @@ function monterPasse(o: { clients?: ClientFacture[]; options?: OptionAgence[]; s
   /** Un client déjà payé jusqu'au 10 mai, chez Stripe et chez nous. */
   const paye = (id: string, vendu: Vendu, prix: string, x: { arrete?: boolean; statut?: string; fin?: Date } = {}): void => {
     transport.poser(id, prix, { objet: vendu.objet, ...('clientId' in vendu ? { clientId: vendu.clientId } : {}), ...x });
+    lues.add(id);
     ranger({ abonnementId: id, vendu, periodeFin: x.fin ?? LE_10_MAI, finPrevueLe: x.arrete ? LE_10_MAI : null });
   };
   const passer = async (le?: Date) => { if (le) heure.le = le; transport.posts.length = 0; return porterLesClients(d); };
@@ -364,6 +372,22 @@ describe('chaque client a son mois', () => {
     sans.transport.abos.get('sub_a')!.default_payment_method = null;
     await sans.passer();
     expect([sans.chemins(), sans.alertes]).toEqual([[], ['agence-sans-carte:sub_a']]);
+  });
+
+  it('🔴 une carte reposée, vue chez Stripe avant son événement, devient quand même celle de tous, une seule fois', async () => {
+    const p = monterPasse({ clients: [client(MARIE, 'solo')] });
+    p.paye('sub_m', SOLO_1, 'price_s1');
+    p.rangees[0]!.finiLe = LE_10_AVRIL;
+    p.transport.abos.get('sub_a')!.status = 'canceled';
+    p.transport.poser('sub_b', 'price_a', { carte: 'pm_2' });
+    p.agence.lu = false;
+    const posees: unknown[] = [];
+    for (const _ of [1, 2, 3]) {
+      await p.passer(LE_20_AVRIL);
+      posees.push(...p.transport.posts.filter((x) => x.chemin === '/customers/cus_1').map((x) => x.corps));
+    }
+    expect(p.gestes).toEqual(['ranger sub_b']);
+    expect(posees).toEqual([{ 'invoice_settings[default_payment_method]': 'pm_2' }]);
   });
 
   it('🔴 un impayé que Stripe abandonne finit le client ET la carte, chez lui aussi : l’agence en repose une', async () => {

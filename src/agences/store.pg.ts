@@ -154,7 +154,7 @@ export class PgAgencesStore {
               paye.formule as formule_payee, paye.periode_fin as payee_jusqu_au
          from tenants t
          left join lateral (select a.formule, a.periode_fin from abonnements_agence a
-                             where a.client_id = t.id and a.objet = 'client' and a.fini_le is null
+                             where a.tenant_id = (select g.tenant_id from agences g where g.id = t.agence_id) and a.client_id = t.id and a.objet = 'client' and a.fini_le is null
                                and (t.formule_agence = 'base' or (t.formule_agence = 'solo' and a.formule = 'pro')) limit 1) paye on true
          left join credits_whatsapp wa on wa.tenant_id = t.id
          left join lateral (select p.id, p.display_phone_number, p.status, p.delie_le, p.coexistence, p.coexistence_coupee_le, p.par_la_ligne_le
