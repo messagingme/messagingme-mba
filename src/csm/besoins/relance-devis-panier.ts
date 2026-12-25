@@ -50,8 +50,8 @@ const PDF_SUR_LA_FICHE = 'Avec le PDF du devis : créez le champ pdf_du_devis, d
   + 'nom du modèle. La simulation ne montre pas le PDF : l’essai sur le téléphone de la personne, si.';
 
 const PDF_ENSEMBLE = 'À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois '
-  + '(create_contact, qui met à jour la fiche déjà là). Un devis sans PDF : videz pdf_du_devis, sinon celui du devis précédent '
-  + 'repartirait.';
+  + '(create_contact, qui met à jour la fiche déjà là). Un devis sans PDF pour un client déjà relancé : videz d’abord '
+  + 'pdf_du_devis (update_contact, clear_fields), sinon celui du devis précédent repartirait.';
 
 const LIMITES_DU_PDF = [
   'Avec le PDF : une nouvelle date notée sans changer le PDF ferait repartir celui du devis précédent. Changez les deux, ou videz '
@@ -204,7 +204,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         + 'réponses en un clic passent à votre équipe.',
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: [
-        'list_fields', 'create_field', 'create_contact', 'list_templates', 'create_template', 'get_template_status',
+        'list_fields', 'create_field', 'create_contact', 'update_contact', 'list_templates', 'create_template', 'get_template_status',
         'list_tags', 'create_scenario', 'simulate_scenario', 'propose_go_live', 'list_automations', 'create_automation',
         'update_automation',
       ],

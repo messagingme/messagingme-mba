@@ -151,6 +151,7 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
     // (leurs aperçus et leur suivi compris), une liste HubSpot, la reprise d'une boutique en pause, tous cartographiés.
     // Le lot 9 y fait entrer deux outils de l'agent de Meta : l'essai qui suit une série de changements, et l'envoi chez Meta
     // d'un outil ajouté. Ses dix-sept autres écritures ne sont pas nommées, `chercher_outils` les trouve.
+    // La relance de devis avec son PDF y fait entrer `update_contact` : lui seul vide un champ de la fiche.
     expect(liste).toEqual([
       'activate_agent', 'activate_number', 'add_agent_tool', 'add_knowledge', 'add_media', 'attach_connector_call',
       'cancel_scheduled_publication', 'contact_support', 'control_conversation', 'create_agent', 'create_automation',
@@ -172,7 +173,7 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
       'set_business_hours', 'set_contacts_consent', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
       'simulate_scenario', 'subscribe_pro', 'sync_klaviyo_segments', 'sync_shopify_customer_tags', 'test_agent',
       'test_connector_call', 'test_connector_system', 'test_js_function', 'test_meta_agent', 'update_agent', 'update_agent_tool', 'update_automation',
-      'update_connector_system', 'update_incoming_webhook', 'update_scenario', 'update_template',
+      'update_connector_system', 'update_contact', 'update_incoming_webhook', 'update_scenario', 'update_template',
     ]);
   });
 

@@ -404,6 +404,9 @@ describe('la table des outils du client', () => {
     // personne, elle, sait qu'une date notée seule fait repartir l'ancien.
     expect(besoin.niveaux[2]!.outils).toContain('create_incoming_webhook');
     expect(JSON.stringify(besoin.niveaux[2])).not.toContain('pdf_du_devis');
+    // `create_contact` refuse une valeur vide : seul `update_contact` vide un champ, la recette le nomme.
+    expect(programmee).toContain('pdf_du_devis (update_contact, clear_fields)');
+    expect(besoin.niveaux[1]!.outils).toContain('update_contact');
     expect(besoin.niveaux[1]!.limites.join(' ')).toMatch(/nouvelle date notée sans changer le PDF ferait repartir celui du devis précédent/);
   });
 

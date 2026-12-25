@@ -50,7 +50,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 - La solution : Vous notez la date d’envoi du devis sur la fiche du client, ou vous la dites au CSM, et Messaging Me le relance tout seul quelques jours après, sauf s’il vous a écrit entre-temps ; ses réponses en un clic passent à votre équipe.
 - Les prérequis, chacun vérifié par sa lecture :
   - Un numéro WhatsApp connecté (`get_setup_state`).
-- Ce que vous faites, dans l’ordre : `list_fields`, `create_field`, `create_contact`, `list_templates`, `create_template`, `get_template_status`, `list_tags`, `create_scenario`, `simulate_scenario`, `propose_go_live`, `list_automations`, `create_automation`, `update_automation`.
+- Ce que vous faites, dans l’ordre : `list_fields`, `create_field`, `create_contact`, `update_contact`, `list_templates`, `create_template`, `get_template_status`, `list_tags`, `create_scenario`, `simulate_scenario`, `propose_go_live`, `list_automations`, `create_automation`, `update_automation`.
 - Ce que la personne fait :
   - Après chaque devis envoyé, remplir « Devis envoyé le » sur la fiche du client, son nom compris, dans la console, ou le dire au CSM.
   - Pour joindre le PDF : à chaque devis, l’ajouter à la médiathèque et dire au CSM à quel client il est, au lieu de noter la date seule.
@@ -77,7 +77,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
   - La condition « a écrit depuis le devis » compte 3 jours, le délai de l’automation qui lance la relance (« 3 jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.
   - Dites l’heure de la relance : elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end (un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.
   - Avec le PDF du devis : créez le champ pdf_du_devis, de type lien, puis le modèle avec un en-tête DOCUMENT, header_url étant l’adresse d’un devis témoin sans nom de client (celle que donne un dépôt dans la médiathèque suffit), que personne ne reçoit, et document_from_field à « pdf_du_devis » ; la recette ne change que par le nom du modèle. La simulation ne montre pas le PDF : l’essai sur le téléphone de la personne, si.
-  - À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois (create_contact, qui met à jour la fiche déjà là). Un devis sans PDF : videz pdf_du_devis, sinon celui du devis précédent repartirait.
+  - À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois (create_contact, qui met à jour la fiche déjà là). Un devis sans PDF pour un client déjà relancé : videz d’abord pdf_du_devis (update_contact, clear_fields), sinon celui du devis précédent repartirait.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json
