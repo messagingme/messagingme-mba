@@ -111,7 +111,7 @@ describe.skipIf(!url)('les réglages d’une campagne préparée par Claude (B10
       },
     } as unknown as DepsMcp;
     // Les heures de l'espace que la page relit au clic, par la lecture même du moteur (relecture de la 9b).
-    const oui = monterOui({ envois: { campagnes: route, horaires: reglages, suppression: {} } as unknown as DepsEnvoisAuOui });
+    const oui = monterOui({ envois: { campagnes: route, horaires: reglages } as unknown as DepsEnvoisAuOui });
     (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;
     return { d, oui };
   }

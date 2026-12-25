@@ -38,7 +38,6 @@ export type IssueRetour = (typeof ISSUES_RETOUR)[number];
 /** Pourquoi la fenêtre de Meta ne s'est pas ouverte : le SDK refusé, chargé sans `FB`, ou autre chose (liste fermée). */
 export const CAUSES_NON_OUVERTE = ['sdk_bloque', 'sdk_absent', 'autre'] as const;
 export type CauseNonOuverte = (typeof CAUSES_NON_OUVERTE)[number];
-export type EtapePage = (typeof ETAPES_PAGE)[number];
 
 /** Un écran de la fenêtre de Meta (`current_step`) : la forme de ses noms, rien d'autre ne passe. */
 export const ECRAN_META = /^[A-Z_]{1,40}$/;

@@ -116,9 +116,7 @@ async function inserer(q: Q, sql: string, params: unknown[], quoi: string): Prom
 }
 
 /**
- * La source : sa configuration et son chiffré tels quels, son statut ; jamais essayée depuis la destination. Sans
- * `secret_publie_le`, qui date l'acceptation du secret par Meta pour CET espace (0129) : faux dans la destination
- * (relecture du lot 2).
+ * La source : sa configuration et son chiffré tels quels, son statut ; jamais essayée depuis la destination.
  */
 export function copierSource(q: Q, source: string, destination: string, id: string, label: string): Promise<string> {
   return inserer(q, `

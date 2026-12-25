@@ -9,10 +9,9 @@ import type { TypeMessageInteractif } from './messages-interactifs';
  * vocabulaire et son propre cycle de vie, la mêler aux 200 fonctions du fichier historique ne rendrait service
  * à personne.
  *
- * ⚠️ Toutes les fonctions sont préfixées `Mba` sans exception. `api.ts` expose déjà `getSettings`/`putSettings`
- * pour les réglages de l'ESPACE (`mbaEnabled`, `hubspotListsEnabled`), qui gatent les blocs MBA du constructeur
- * de scénario. Ce sont deux systèmes différents ; une collision de nom finirait par faire écrire l'un pour
- * l'autre.
+ * ⚠️ Toutes les fonctions sont préfixées `Mba` sans exception. `api.ts` expose déjà `getSettings` pour les
+ * réglages de l'ESPACE (`mbaEnabled`, `hubspotListsEnabled`), qui gatent les blocs MBA du constructeur de
+ * scénario. Ce sont deux systèmes différents ; une collision de nom finirait par faire lire l'un pour l'autre.
  */
 
 const base = (tenantId: string, phoneNumberId: string): string => `/tenants/${tenantId}/mba/${phoneNumberId}`;

@@ -25,7 +25,6 @@ export const EMPREINTES_PAR_APPEL = 10_000;
  * et un refus définitif de Meta marque l'audience `echec` sans relancer.
  */
 export const jobAudienceSchema = z.object({ audiencePubId: z.uuid() });
-export type JobAudience = z.infer<typeof jobAudienceSchema>;
 
 /**
  * Le numéro tel que Meta veut le hacher : les chiffres, indicatif pays compris, sans `+` ni séparateur. 🔴 POINT DE

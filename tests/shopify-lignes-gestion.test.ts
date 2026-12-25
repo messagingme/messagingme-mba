@@ -64,9 +64,12 @@ describe('l’interrupteur d’une ligne et la pause', () => {
     vi.restoreAllMocks();
   });
 
-  it('le délai se règle sur la ligne du panier seulement ; sans boutique, ou coupée, rien ne se règle', async () => {
+  it('le délai se règle sur la ligne du panier seulement, dans ses bornes ; sans boutique, ou coupée, rien ne se règle', async () => {
     const m = monter();
     expect(await reglerLigne(m.deps, T, 'order_paid', { actif: true, delaiMinutes: 30 }, 'u1')).toMatchObject({ ok: false, statut: 400 });
+    for (const delaiMinutes of [14, 4321, 30.5]) {
+      expect(await reglerLigne(m.deps, T, 'checkout_abandoned', { actif: true, delaiMinutes }, 'u1'), String(delaiMinutes)).toMatchObject({ ok: false, statut: 400 });
+    }
     expect(await reglerLigne(monter({ vue: null }).deps, T, 'order_paid', { actif: true }, 'u1')).toMatchObject({ ok: false, statut: 409 });
     expect(await reglerLigne(monter({ vue: { ...VUE, etat: 'coupee' } }).deps, T, 'order_paid', { actif: true }, 'u1')).toMatchObject({ ok: false, statut: 409 });
   });

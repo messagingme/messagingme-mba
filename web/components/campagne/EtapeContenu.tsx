@@ -26,7 +26,7 @@ import { firstTemplateOf } from '@/lib/campaign-eligibility';
 import { appliquerIndices, lignesParDefaut, type VarRow } from '@/lib/variables-template';
 import { lireSourcesDuBloc, type SourceDuBloc } from '@/lib/variables-bloc-template';
 import type { TemplateSummary } from '@/lib/api';
-import type { CapacitesEspace, ContenuEtage, Devenir, EtatCampagne, ReferencesContenu } from '@/components/campagne/AssistantCampagne';
+import type { CapacitesEspace, ContenuEtage, EtatCampagne, ReferencesContenu } from '@/components/campagne/AssistantCampagne';
 import { TitrePage } from '@/components/TitrePage';
 import { SourceDeVariable } from '@/components/SourceDeVariable';
 import { useT, useLocale } from '@/lib/i18n';
@@ -1510,5 +1510,3 @@ function Radio({
     </label>
   );
 }
-
-export type { Devenir };

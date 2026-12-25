@@ -22,7 +22,7 @@ import type { Rayon } from '../workflow/rayon';
  * LE RÉGLAGE « QUI RÉPOND AU CLIENT » (RC6, plan `docs/superpowers/plans/2026-10-06-rc6-qui-repond.md`, A2 ; le lot 5
  * en posait la première moitié, `docs/superpowers/specs/2026-10-04-repondeur-par-defaut-design.md`). Quatre modes
  * (`src/repondeur/mode.ts`), et ce module est leur SEUL écrivain, pour ses deux portes : la carte de l'Accueil
- * (`PUT /tenants/:tenantId/repondeur`, et l'ancienne `PUT .../agents/repondeur`) et l'outil MCP `set_default_responder`.
+ * (`PUT /tenants/:tenantId/repondeur`) et l'outil MCP `set_default_responder`.
  * 🔴 Depuis Claude, un robot (agent IA, scénario, agent de Meta) ne s'écrit qu'au clic d'un administrateur sur la page du
  * oui (B1, `src/mise-en-ligne/repondeur.ts`), qui appelle `choisirRepondeur` à son tour ; l'équipe et l'application restent
  * directes. La console, elle, est déjà le geste d'un administrateur.
@@ -198,9 +198,9 @@ export async function lireRepondeur(
 }
 
 /**
- * L'ancienne forme du réglage (lot 5 : un agent, ou `null`), encore acceptée par l'outil MCP `set_default_responder` et
- * par `PUT .../agents/repondeur` : un agent = le mode `agent` ; `null` = « aucun agent IA », donc l'agent de Meta s'il
- * est allumé (ce qu'il était, une fois l'agent IA retiré, avant RC6), sinon l'équipe.
+ * L'ancienne forme du réglage (lot 5 : un agent, ou `null`), encore acceptée par l'outil MCP `set_default_responder` :
+ * un agent = le mode `agent` ; `null` = « aucun agent IA », donc l'agent de Meta s'il est allumé (ce qu'il était, une fois
+ * l'agent IA retiré, avant RC6), sinon l'équipe.
  */
 export function choixDeLAncienneForme(agentId: string | null, mbaAllume: boolean): ChoixRepondeur {
   if (agentId !== null) return { mode: 'agent', agentId };
@@ -208,7 +208,7 @@ export function choixDeLAncienneForme(agentId: string | null, mbaAllume: boolean
 }
 
 /**
- * L'ancienne forme, lue SOUS L'OFFRE (lot 6, B2a) : son seul point d'entrée pour la route d'avant RC6 et l'outil MCP.
+ * L'ancienne forme, lue SOUS L'OFFRE (lot 6, B2a) : le seul point d'entrée de l'outil MCP.
  * Sans `agent_meta`, l'agent de Meta se lit éteint (`sousLOffre`), donc `null` vaut l'équipe : sinon un espace revenu
  * en Base, l'agent de Meta allumé, prenait un 402 « mba » en voulant seulement retirer son agent IA répondeur.
  */

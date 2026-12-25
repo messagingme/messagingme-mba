@@ -2099,18 +2099,6 @@ export class PgContactStore implements ContactStore {
     return res.rows.map((r) => ({ produitId: r.produit_id, sku: r.sku, titre: r.titre, varianteTitre: r.variante_titre, commandes: r.commandes }));
   }
 
-  /** Ids des contacts correspondant aux filtres (source « Liste de contacts » d'une campagne), scopé tenant,
-   *  avec un plafond dur. */
-  async idsForFilters(tenantId: string, filters: ContactFilters, cap = 100_000): Promise<string[]> {
-    const { where, params } = await this.ouFiltres(tenantId, filters);
-    const capRef = `$${params.length + 1}`;
-    const res = await this.pool.query<{ id: string }>(
-      `select id from contacts where ${where} order by created_at desc limit ${capRef}`,
-      [...params, Math.max(1, cap)],
-    );
-    return res.rows.map((r) => r.id);
-  }
-
   /** Liste paginée des contacts d'un tenant (les plus récents d'abord), éventuellement filtrée sur un tag. */
   async list(tenantId: string, limit = 100, offset = 0, tag?: string): Promise<ContactRow[]> {
     const t = tag?.trim();

@@ -39,9 +39,4 @@ export class PgConditionsCreditStore {
     this.cache.set(tenantId, { lue: t, valeur });
     return valeur;
   }
-
-  /** La commission des messages d'un espace : la négociée de l'Entreprise, sinon la globale. */
-  async commissionMessagesPour(tenantId: string): Promise<number> {
-    return (await this.conditions(tenantId)).commissionPct;
-  }
 }

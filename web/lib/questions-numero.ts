@@ -540,9 +540,6 @@ export const SUITE_FOURNI_APPLICATION: Texte = {
   en: 'From day one, you reply to your customers from the app. Then connect the number while keeping the app, so your confirmations, reminders and follow-ups also go out from Messaging Me.',
 };
 
-/** La réponse à la question du compte Meta Business. */
-export type ReponseCompte = 'oui' | 'non' | 'nsp';
-
 /**
  * LES FENÊTRES D'EXPLICATION DU TUNNEL (lot 2, Julien, 2026-12-17 : « je veux un truc visuel, qu'on comprenne en un
  * coup d'œil »). Texte court, l'image d'abord, un lien vers la fiche qui détaille. Les prix ne s'écrivent pas ici : ils

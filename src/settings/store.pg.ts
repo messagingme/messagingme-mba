@@ -168,8 +168,7 @@ const ChoixMessagePassageLu = z.union([
 type ColonneReglage =
   | 'hubspot_actif' | 'salesforce_actif' | 'mba_relais_cle_id' | 'agents_peuvent_prendre' | 'mention_ia_frequence'
   | 'optout_request_id' | 'mba_handoff_mode' | 'agent_transfert_mode' | 'timezone' | 'business_hours'
-  | 'control_handback_seconds' | 'hubspot_lists_enabled' | 'contacts_remplacer_anciens' | 'mba_handoff_message'
-  | 'contacts_inactifs_jours';
+  | 'control_handback_seconds' | 'contacts_remplacer_anciens' | 'mba_handoff_message' | 'contacts_inactifs_jours';
 
 /**
  * Le choix de « Qui répond au client », tel que `PgTenantSettingsStore.setRepondeur` l'écrit : une cible par mode, et
@@ -517,8 +516,8 @@ export class PgTenantSettingsStore {
   }
 
   /**
-   * 🔴 LE SEUL ÉCRIVAIN DE `mba_enabled` (ses appelants : les deux interrupteurs de `src/http/mba.ts`, les réglages,
-   * l'assistant de l'agent de Meta, le réglage du répondeur). Allumer ne touche PLUS au répondeur IA (RC6 : allumé =
+   * 🔴 LE SEUL ÉCRIVAIN DE `mba_enabled` (ses appelants : les deux interrupteurs de `src/http/mba.ts`, l'assistant de
+   * l'agent de Meta, le réglage du répondeur). Allumer ne touche PLUS au répondeur IA (RC6 : allumé =
    * disponible, en veille hors du mode `mba`). Deux règles, dans la même instruction que le drapeau :
    *  - allumer quand personne ne répond (mode `equipe`, ou un mode dont la cible a disparu) passe le mode à `mba` :
    *    c'est la continuité d'avant RC6, où allumer l'agent de Meta le faisait répondre ;
@@ -681,10 +680,5 @@ export class PgTenantSettingsStore {
   async tenantsAvecNumeroRelie(): Promise<string[]> {
     const res = await this.pool.query<{ tenant_id: string }>(`select distinct tenant_id from phone_numbers where delie_le is null`);
     return res.rows.map((r) => r.tenant_id);
-  }
-
-  /** Active ou désactive l'import de listes HubSpot. */
-  async setHubspotListsEnabled(tenantId: string, enabled: boolean): Promise<void> {
-    await this.poser(tenantId, 'hubspot_lists_enabled', enabled);
   }
 }

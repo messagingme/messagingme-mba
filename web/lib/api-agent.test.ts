@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { getCreditIa, getSoldeAgent } from './api-agent';
+import { getCreditIa } from './api-agent';
 
 /**
  * Le Crédit IA côté navigateur. 🔴 La console part avant l'API (Vercel publie au push) : une API d'avant l'Entreprise
@@ -33,6 +33,6 @@ describe('getCreditIa', () => {
     repondre({ soldeMicroEur: null });
     expect(await getCreditIa('t1')).toMatchObject({ soldeMicroEur: null, illimite: false });
     repondre({});
-    expect(await getSoldeAgent('t1')).toBeNull();
+    expect(await getCreditIa('t1')).toMatchObject({ soldeMicroEur: null });
   });
 });

@@ -29,16 +29,6 @@ export function typeImage(bytes: Buffer): MimeImage | null {
   return null;
 }
 
-/**
- * Extension à mettre dans l'URL publique : le fournisseur exige une adresse qui se termine par `.jpg`,
- * `.jpeg`, `.png` ou `.gif`, et refuse une URL sans extension quel que soit l'en-tête de réponse.
- */
-export function extensionDe(mime: MimeImage): 'jpg' | 'png' | 'gif' {
-  if (mime === 'image/jpeg') return 'jpg';
-  if (mime === 'image/png') return 'png';
-  return 'gif';
-}
-
 /** Le MIME correspondant à une extension d'URL, ou null. Sert à refuser une extension qui ne colle pas au
  *  fichier stocké plutôt qu'à servir un PNG sous une adresse en `.jpg`. */
 export function mimeDeExtension(ext: string): MimeImage | null {
@@ -60,10 +50,4 @@ export function octetsDepuisDataUrl(dataUrl: string): Buffer | null {
   } catch {
     return null;
   }
-}
-
-/** URL publique d'un visuel. L'extension est portée par le chemin, pas par une requête : c'est ce que le
- *  fournisseur regarde. */
-export function urlImageRcs(appUrl: string, code: string, mime: MimeImage): string {
-  return `${appUrl.replace(/\/+$/, '')}/m/${code}.${extensionDe(mime)}`;
 }

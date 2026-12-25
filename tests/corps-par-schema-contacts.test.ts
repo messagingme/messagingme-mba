@@ -126,7 +126,6 @@ function importation() {
       list: async () => [],
       query: async () => [],
       count: async () => 0,
-      idsForFilters: async () => [],
       suiviSegments: async () => ({ boutique: null }),
       produitsVus: async () => [],
       placesContacts: async () => ({ limite: null, comptees: 0, presents: new Set<string>(), remplacer: false }),

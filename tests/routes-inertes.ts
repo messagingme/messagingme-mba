@@ -418,7 +418,7 @@ export const inboxInerte: Pick<InboxRouteDeps,
 export const sansVisiteur: LectureDesVisiteurs = { etat: async () => null };
 
 export const inboxDepInerte: Pick<InboxDep,
-  'effacerMessages' | 'ouvrirConversationDuContact' | 'countUnread' | 'countATraiter' | 'compterConversations'
+  'effacerMessages' | 'ouvrirConversationDuContact' | 'countUnread' | 'compterConversations'
   | 'archiverConversation' | 'signalerConversation' | 'marquerUrgente' | 'marquerTraitee' | 'getAssignee' | 'setAssignee'
   | 'prendreSiLibre' | 'membresPourAffectation' | 'detailConversation'
   | 'cibleDe' | 'porteeDe' | 'groupesPourAffectation' | 'envoyerAuGroupe'> = {
@@ -426,7 +426,6 @@ export const inboxDepInerte: Pick<InboxDep,
   ouvrirConversationDuContact: async () => null,
   // Absents : 0, la pastille ne s'affichait pas.
   countUnread: async () => 0,
-  countATraiter: async () => 0,
   compterConversations: async () => COMPTEURS_VIDES,
   archiverConversation: async () => false,
   signalerConversation: async () => false,
@@ -552,10 +551,9 @@ export const reglagesInertes: Pick<SettingsRouteDeps, 'rcs' | 'reglerMbaHandoff'
 
 /** Les écritures de réglages qu'aucun test de ce montage ne devrait atteindre. */
 export const reglagesDepInertes: Pick<ReglagesDep,
-  'setOptoutRequestId' | 'setMentionIaFrequence' | 'setAgentTransfertMode' | 'setAgentsPeuventPrendre' | 'setHubspotActif'> = {
+  'setOptoutRequestId' | 'setMentionIaFrequence' | 'setAgentsPeuventPrendre' | 'setHubspotActif'> = {
   setOptoutRequestId: neDevraitPasEtreAppelee('setOptoutRequestId'),
   setMentionIaFrequence: neDevraitPasEtreAppelee('setMentionIaFrequence'),
-  setAgentTransfertMode: neDevraitPasEtreAppelee('setAgentTransfertMode'),
   setAgentsPeuventPrendre: neDevraitPasEtreAppelee('setAgentsPeuventPrendre'),
   setHubspotActif: neDevraitPasEtreAppelee('setHubspotActif'),
 };
@@ -771,10 +769,6 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     },
     contacts: { getById: neDevraitPasEtreAppelee('envois.individuels.getById'), findByPhone: neDevraitPasEtreAppelee('envois.individuels.findByPhone') },
     scenarios: { lireParApi: neDevraitPasEtreAppelee('envois.individuels.lireParApi') },
-  },
-  suppression: {
-    selection: neDevraitPasEtreAppelee('envois.suppression.selection'),
-    effacement: { contacts: {}, suppressionsDuJour: {}, listeDeLAgent: {}, enVol: {} } as unknown as DepsEnvoisAuOui['suppression']['effacement'],
   },
   // Le consentement en masse (B10, livraison 7g-4).
   consentement: {

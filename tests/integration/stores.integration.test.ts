@@ -863,7 +863,7 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     }
   });
 
-  it('PgContactStore.query/count/idsForFilters : filtres composables (Lot 8), scopés tenant', async () => {
+  it('PgContactStore.query/count : filtres composables (Lot 8), scopés tenant', async () => {
     const store = new PgContactStore(pool);
     // Tenant DÉDIÉ à ce test (jeu de données isolé, pas de collision avec les autres tests contacts).
     const t = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-filters') returning id`)).rows[0]!.id;
@@ -895,10 +895,9 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
       expect(await names({ fieldFilters: [{ key: 'ville', op: 'contains', value: '%' }] })).toEqual([]);
       expect(await names({ fieldFilters: [{ key: 'ville', op: 'not_contains', value: '_' }] })).toEqual(['Alice Martin', 'Bob Durand', 'Chloé Petit']);
 
-      // count == taille ; idsForFilters cohérent.
+      // count == taille.
       expect(await store.count(t, { tags: ['vip'] })).toBe(2);
       expect(await store.count(t, {})).toBe(3); // aucun filtre = tous
-      expect((await store.idsForFilters(t, { optIn: 'unknown' })).length).toBe(1);
 
       // SCOPE TENANT : les mêmes filtres sur un AUTRE tenant ne voient rien (anti-fuite).
       expect(await store.count(tenantId, { tags: ['vip', 'salon'], phonePrefix: '+33611000001' })).toBe(
@@ -2436,16 +2435,17 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     }
   });
 
-  it('PgTenantSettingsStore : hubspot_lists_enabled par défaut false, toggle indépendant de mba_enabled', async () => {
+  it('PgTenantSettingsStore : hubspot_lists_enabled par défaut false, écrit par le choix HubSpot sans toucher mba_enabled', async () => {
     const store = new PgTenantSettingsStore(pool);
     const t = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-settings') returning id`)).rows[0]!.id;
     try {
       expect(await store.get(t)).toEqual(settingsShape()); // défauts
       await store.setMbaEnabled(t, true);
-      await store.setHubspotListsEnabled(t, true);
+      const choix = { analyse: true, passage: true, injoignable: true, reponse: false, modeles: false, workflows: false, automations: false, stop: true };
+      await store.poserChoixHubspot(t, { ...choix, listes: true });
       expect(await store.get(t)).toEqual(settingsShape({ mbaEnabled: true, repondeurMode: 'mba', hubspotListsEnabled: true }));
-      // Le toggle listes n'écrase PAS mba_enabled (upsert ciblé par colonne).
-      await store.setHubspotListsEnabled(t, false);
+      // Le choix HubSpot n'écrase PAS mba_enabled : son upsert ne nomme que ses colonnes.
+      await store.poserChoixHubspot(t, { ...choix, listes: false });
       expect(await store.get(t)).toEqual(settingsShape({ mbaEnabled: true, repondeurMode: 'mba' }));
     } finally {
       await pool.query('delete from tenants where id = $1', [t]);

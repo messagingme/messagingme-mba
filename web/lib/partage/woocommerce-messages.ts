@@ -1,4 +1,4 @@
-import { EXEMPLES_DONNEES, LIBELLES_DONNEES, type DonneeShopify } from './shopify-messages';
+import { LIBELLES_DONNEES, type DonneeShopify } from './shopify-messages';
 
 /**
  * LES MESSAGES DE COMMANDE WOOCOMMERCE, CE QUE LA CONSOLE ET LE SERVEUR PARTAGENT (plan 2026-12-06, lot 2, tâche 2) : les
@@ -31,16 +31,11 @@ export const LIBELLES_AUTOMATIONS_WOO: Readonly<Record<AutomationWoo, readonly [
   commande_expediee: ['Commande expédiée', 'Order shipped'],
 };
 
-/** Les libellés et les exemples des données : ceux de Shopify, une seule source. */
+/** Les libellés des données : ceux de Shopify, une seule source. */
 export const LIBELLES_DONNEES_WOO: Readonly<Record<DonneeWoo, readonly [string, string]>> = {
   first_name: LIBELLES_DONNEES.first_name,
   order_number: LIBELLES_DONNEES.order_number,
   order_total: LIBELLES_DONNEES.order_total,
-};
-export const EXEMPLES_DONNEES_WOO: Readonly<Record<DonneeWoo, string>> = {
-  first_name: EXEMPLES_DONNEES.first_name,
-  order_number: EXEMPLES_DONNEES.order_number,
-  order_total: EXEMPLES_DONNEES.order_total,
 };
 
 /**

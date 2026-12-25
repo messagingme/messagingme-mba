@@ -109,7 +109,7 @@ describe.skipIf(!url)('les fiches décochées et les échecs au-delà de 100, su
       },
     } as unknown as DepsMcp;
     (d as unknown as { misesEnLigne: unknown }).misesEnLigne = monterOui({
-      envois: { campagnes: route(), horaires: reglages, suppression: {} } as unknown as DepsEnvoisAuOui,
+      envois: { campagnes: route(), horaires: reglages } as unknown as DepsEnvoisAuOui,
     }).deps;
     return d;
   }

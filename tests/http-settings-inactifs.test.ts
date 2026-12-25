@@ -39,8 +39,7 @@ function app(offre: Offre, o: { initial?: number | null; conservation?: number }
     reglages: {
       ...reglagesDepInertes,
       get: async () => { throw new Error('get : hors de ce test'); },
-      setMbaEnabled: async () => {}, setHubspotListsEnabled: async () => {}, setControlHandbackSeconds: async () => {},
-      setTimezone: async () => {}, setBusinessHours: async () => {},
+      setControlHandbackSeconds: async () => {}, setTimezone: async () => {}, setBusinessHours: async () => {},
     },
     choixHubspot: async () => ({ analyse: true, passage: true, injoignable: true, reponse: false, modeles: false, workflows: false, automations: false, stop: true, valideLe: null }),
     remplacement: { ...remplacementInerte, offreDe: async () => offre },

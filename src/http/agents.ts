@@ -11,9 +11,7 @@ import type { ConsommationAgent } from '../agent/session-store';
 import type { LigneHistorique } from '../agent/credits';
 import type { AccesCreditIa, EtatCreditIa } from '../agent/acces-credit';
 import type { PointDeCredit } from '../lib/serie-credit';
-import {
-  choisirRepondeur, choixDeLAncienneFormeSousLOffre, lireRepondeur, type ChoixRepondeur, type DepsReglageRepondeur,
-} from '../repondeur/reglage';
+import { choisirRepondeur, lireRepondeur, type ChoixRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
 
 /**
  * La fenêtre du suivi de consommation : trente jours, assez pour voir une tendance, assez court pour que
@@ -71,12 +69,6 @@ export interface AgentsRouteDeps extends DepsGestionAgents {
   /** Le répondeur de l'espace (`src/repondeur/reglage.ts`) : le MÊME objet que l'outil MCP `set_default_responder`. */
   repondeur: DepsReglageRepondeur;
 }
-
-/**
- * Le corps de l'ANCIENNE `PUT .../agents/repondeur` (lot 5) : un agent, ou `null` pour n'en désigner aucun. Gardée pour
- * la console d'avant RC6 (elle est publiée APRÈS l'API) ; elle passe par `choixDeLAncienneFormeSousLOffre`.
- */
-export const corpsRepondeur = z.object({ agentId: z.string().max(100).nullable() });
 
 /**
  * Le corps de `PUT /tenants/:tenantId/repondeur` (RC6) : un mode et sa cible. Le délai est en heures, comme à l'écran,
@@ -201,21 +193,6 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
     const r = await choisirRepondeur(deps.repondeur, tenant, choix, { userId: req.auth?.userId ?? null, origine: 'formulaire' });
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     return reply.code(200).send(r.valeur);
-  });
-
-  /**
-   * L'ANCIENNE porte du lot 5 : un agent IA (`agentId`), ou `null` (« aucun agent IA » : l'agent de Meta s'il est
-   * allumé, sinon l'équipe, `choixDeLAncienneFormeSousLOffre`, sous l'offre). Gardée pour la console d'avant RC6, publiée après l'API ; elle ne
-   * répond plus « agent de Meta éteint », puisque désigner un agent ne l'éteint plus. Sa réponse garde sa forme.
-   */
-  app.put('/tenants/:tenantId/agents/repondeur', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const lu = corpsRepondeur.safeParse(req.body ?? {});
-    if (!lu.success) return reply.code(400).send({ error: 'agentId requis : l’identifiant d’un agent actif, ou null' });
-    const choix = await choixDeLAncienneFormeSousLOffre(deps.repondeur, tenant, lu.data.agentId);
-    const r = await choisirRepondeur(deps.repondeur, tenant, choix, { userId: req.auth?.userId ?? null, origine: 'formulaire' });
-    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
-    return reply.code(200).send({ repondeurAgentId: r.valeur.agentId, agentDeMetaEteint: false, liste: r.valeur.liste });
   });
 
   app.get('/tenants/:tenantId/agents/:agentId', opts, async (req, reply) => {

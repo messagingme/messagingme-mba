@@ -60,11 +60,11 @@ export interface DepsRealignement extends DepsAlignementAudience {
 /**
  * 🔴 LE FILET : réaligne l'audience de chaque espace qui a un numéro, à intervalle régulier (`src/worker.ts`) et au
  * démarrage (relecture du 2026-11-20). L'alignement au geste peut échouer (Meta en panne, la liste qui lève avant), et
- * des chemins changent le répondeur sans geste (une offre retirée, `PUT /settings` qui éteint le drapeau, une course
- * avec le passage de main) : sans ce filet, un agent resté ouvert à TOUT LE MONDE répondrait par-dessus le répondeur
- * choisi, sans fin. Avant la décision du 2026-11-20, c'était chaque écriture qui ramenait la liste. Sous l'offre de
- * l'espace (`sousLOffre`) : les gestes, eux, ne sont ouverts qu'aux offres qui ont l'agent de Meta. Un échec reste
- * local à l'espace et se journalise ; rend le nombre d'audiences écrites.
+ * des chemins changent le répondeur sans geste (une offre retirée, une course avec le passage de main) : sans ce filet,
+ * un agent resté ouvert à TOUT LE MONDE répondrait par-dessus le répondeur choisi, sans fin. Avant la décision du
+ * 2026-11-20, c'était chaque écriture qui ramenait la liste. Sous l'offre de l'espace (`sousLOffre`) : les gestes, eux,
+ * ne sont ouverts qu'aux offres qui ont l'agent de Meta. Un échec reste local à l'espace et se journalise ; rend le
+ * nombre d'audiences écrites.
  *
  * Un espace dont Meta refuse la lecture (403 : le plus souvent, les conditions de l'IA de Meta jamais acceptées sur ce
  * compte, mesuré le 2026-11-20 sur onze espaces) n'a pas d'agent utilisable, donc rien à aligner : il est mis de côté

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  blocsDuCsm, destinationDuLien, GESTES_ENTOURES_MAX, HORS_DE_LA_COQUILLE, lienAOuvrir, NOM_CITE_MAX, nomCite, liensAOuvrir, liensDuCsm, premierRepere, segmentsDuCsm,
+  blocsDuCsm, destinationDuLien, GESTES_ENTOURES_MAX, HORS_DE_LA_COQUILLE, NOM_CITE_MAX, nomCite, liensAOuvrir, liensDuCsm, segmentsDuCsm,
 } from '../web/lib/csm-texte';
 import { blocDuMessage, estUnGeste, zoneCsm } from '../web/lib/partage/cibles-console';
+
+/** La première phrase liée d'un message, et le premier des liens qu'il ouvre d'office (celui qui décide de l'écran), ou `null`. */
+const premierLien = (...a: Parameters<typeof liensDuCsm>) => liensDuCsm(...a)[0] ?? null;
+const premierOuvert = (...a: Parameters<typeof liensAOuvrir>) => liensAOuvrir(...a)[0] ?? null;
 
 /**
  * LE TEXTE DU CSM DANS LE PANNEAU (lot 4, livraison 4.3) : le modèle colle ses listes au texte qui les annonce, et numérote
@@ -80,10 +84,10 @@ describe('les phrases liées à une zone de la console', () => {
 describe('la première phrase liée d’un message, comme le panneau la rend', () => {
   const connu = (cle: string) => cle === 'choisir_repondeur' || cle === 'brancher_numero';
   it('saute une clé inconnue, un libellé vide, et suit l’ordre des blocs', () => {
-    expect(premierRepere('[x](repere:inconnu) puis [y](repere:brancher_numero)', connu)).toBe('brancher_numero');
-    expect(premierRepere('[](repere:choisir_repondeur) et rien', connu)).toBeNull();
-    expect(premierRepere('## [Le titre](repere:choisir_repondeur)\n- [un point](repere:brancher_numero)', connu)).toBe('choisir_repondeur');
-    expect(premierRepere('Rien de lié.', connu)).toBeNull();
+    expect(premierLien('[x](repere:inconnu) puis [y](repere:brancher_numero)', connu)).toBe('brancher_numero');
+    expect(premierLien('[](repere:choisir_repondeur) et rien', connu)).toBeNull();
+    expect(premierLien('## [Le titre](repere:choisir_repondeur)\n- [un point](repere:brancher_numero)', connu)).toBe('choisir_repondeur');
+    expect(premierLien('Rien de lié.', connu)).toBeNull();
   });
 });
 
@@ -94,30 +98,30 @@ describe('4.4 f : le lien qu’un message neuf ouvre d’office (Julien : « par
 
   it('le premier lien de GESTE passe avant une mention, et son rang nomme la phrase d’où part la flèche', () => {
     const texte = `Votre [scénario](objet:scenario:${A}) partira : cliquez [« Mettre en ligne »](repere:mettre_en_ligne).`;
-    expect(lienAOuvrir(texte, connu, geste)).toEqual({ cle: 'mettre_en_ligne', rang: 1 });
+    expect(premierOuvert(texte, connu, geste)).toEqual({ cle: 'mettre_en_ligne', rang: 1 });
     expect(liensDuCsm(texte, connu)).toEqual([`objet:scenario:${A}`, 'mettre_en_ligne']);
   });
 
   it('sans geste, le premier lien ; sans lien connu, rien', () => {
-    expect(lienAOuvrir(`L’[agent](objet:agent:${A}) et l’[appel](objet:appel:${A}).`, connu, geste)).toEqual({ cle: `objet:agent:${A}`, rang: 0 });
-    expect(lienAOuvrir('[x](repere:inconnu), rien d’autre.', connu, geste)).toBeNull();
+    expect(premierOuvert(`L’[agent](objet:agent:${A}) et l’[appel](objet:appel:${A}).`, connu, geste)).toEqual({ cle: `objet:agent:${A}`, rang: 0 });
+    expect(premierOuvert('[x](repere:inconnu), rien d’autre.', connu, geste)).toBeNull();
     // Le rang compte les liens CONNUS, comme le rendu numérote ses boutons : une clé inconnue n'en prend pas.
-    expect(lienAOuvrir(`[x](repere:inconnu) puis [« Essayer »](objet:appel_essayer:${A})`, connu, geste)).toEqual({ cle: `objet:appel_essayer:${A}`, rang: 0 });
-    expect(premierRepere(`[a](objet:agent:${A}) [b](repere:mettre_en_ligne)`, connu)).toBe(`objet:agent:${A}`);
+    expect(premierOuvert(`[x](repere:inconnu) puis [« Essayer »](objet:appel_essayer:${A})`, connu, geste)).toEqual({ cle: `objet:appel_essayer:${A}`, rang: 0 });
+    expect(premierLien(`[a](objet:agent:${A}) [b](repere:mettre_en_ligne)`, connu)).toBe(`objet:agent:${A}`);
   });
 
   it('🔴 4.5 : les réponses d’une même question liées ensemble ouvrent leur bloc, jamais la première (relecture de la 4.5)', () => {
     const vraiConnu = (cle: string) => zoneCsm(cle) !== undefined;
     const question = 'Si vous avez fait de la publicité sur Facebook, c’est [« Oui »](objet:tunnel:compte-oui) ; sinon [« Non »](objet:tunnel:compte-non).';
-    expect(lienAOuvrir(question, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 0 });
+    expect(premierOuvert(question, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 0 });
     // Sans la règle des blocs, la première réponse était entourée : c'est ce que la relecture a refusé.
-    expect(lienAOuvrir(question, vraiConnu, estUnGeste)).toEqual({ cle: 'objet:tunnel:compte-oui', rang: 0 });
+    expect(premierOuvert(question, vraiConnu, estUnGeste)).toEqual({ cle: 'objet:tunnel:compte-oui', rang: 0 });
     // Une seule réponse liée reste le geste à faire.
-    expect(lienAOuvrir('C’est sans doute [« Oui »](objet:tunnel:compte-oui).', vraiConnu, estUnGeste, blocDuMessage))
+    expect(premierOuvert('C’est sans doute [« Oui »](objet:tunnel:compte-oui).', vraiConnu, estUnGeste, blocDuMessage))
       .toEqual({ cle: 'objet:tunnel:compte-oui', rang: 0 });
     // La flèche part du premier lien du bloc, après une mention qui le précède.
     const apres = 'Sur [la page](objet:tunnel:compte), choisissez [« Oui »](objet:tunnel:compte-oui) ou [« Non »](objet:tunnel:compte-non).';
-    expect(lienAOuvrir(apres, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 1 });
+    expect(premierOuvert(apres, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: 'objet:tunnel:compte', rang: 1 });
   });
 });
 
@@ -132,7 +136,7 @@ describe('essai 371 : une flèche par geste demandé (Julien : « ce qui serait 
     expect(liensAOuvrir(texte, vraiConnu, estUnGeste, blocDuMessage)).toEqual([
       { cle: `objet:appel_valeurs:${A}`, rang: 0 }, { cle: `objet:appel_essayer:${A}`, rang: 1 },
     ]);
-    expect(lienAOuvrir(texte, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: `objet:appel_valeurs:${A}`, rang: 0 });
+    expect(premierOuvert(texte, vraiConnu, estUnGeste, blocDuMessage)).toEqual({ cle: `objet:appel_valeurs:${A}`, rang: 0 });
   });
 
   it('une mention ne prend pas de flèche à côté d’un geste ; sans geste, la première mention seule ; sans lien, rien', () => {

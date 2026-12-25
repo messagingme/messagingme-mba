@@ -6,8 +6,6 @@ import {
   reessaiProposable,
   type CanalPremier,
   type EtageAssistant,
-  type FormuleCanal,
-  type TroisiemeNiveau,
 } from '@/lib/campagne-chaine';
 import { heuresDOuvertureReglees } from '@/lib/campagne-chaine';
 import { LIBELLE_CANAL } from '@/lib/campagne-repartition';
@@ -353,6 +351,3 @@ function Case({
     </div>
   );
 }
-
-/** Réexporté pour que l'étape suivante n'ait pas à réimporter le type depuis deux endroits. */
-export type { FormuleCanal, TroisiemeNiveau };

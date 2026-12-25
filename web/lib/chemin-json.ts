@@ -113,16 +113,3 @@ export function valeursParChemin(noeuds: readonly NoeudJson[]): Map<string, unkn
   parcours(noeuds);
   return out;
 }
-
-/** Tous les chemins ATTACHABLES d'un arbre, dans l'ordre d'affichage. Sert aux tests et à la recherche. */
-export function cheminsAttachables(noeuds: readonly NoeudJson[]): string[] {
-  const out: string[] = [];
-  const parcours = (liste: readonly NoeudJson[]): void => {
-    for (const n of liste) {
-      if (n.attachable) out.push(n.chemin);
-      parcours(n.enfants);
-    }
-  };
-  parcours(noeuds);
-  return out;
-}

@@ -387,8 +387,8 @@ export type IssueProposition = 'propose' | 'deja' | 'filiere_application' | 'non
 /**
  * LE MESSAGE STANDARD D'UNE LIGNE (Julien, 2026-11-20, spec `2026-11-20-shopify-messages-standard-design.md`) : au
  * branchement de la boutique, et au premier allumage d'un cas encore vide. La ligne naît (ou se retrouve) ÉTEINTE ; le
- * template standard se crée par la porte du builder (`creerModeleDuBloc` : nom généré côté serveur, jamais le motif de
- * l'ancien assistant que le ménage supprimerait ; ligne `modeles_de_bloc`, donc ménagé le jour où le marchand le remplace).
+ * template standard se crée par la porte du builder (`creerModeleDuBloc` : nom généré côté serveur ; ligne
+ * `modeles_de_bloc`, donc ménagé le jour où le marchand le remplace).
  *
  * 🔴 PENDANT LA VALIDATION DE META, LE TEMPLATE VA DANS UNE VERSION PROGRAMMÉE (décision 18), JAMAIS DANS LE PUBLIÉ : une
  * ligne allumée pendant l'attente n'envoie rien (`premier_message_absent`) au lieu de consommer chaque événement en

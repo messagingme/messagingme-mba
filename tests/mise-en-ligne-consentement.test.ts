@@ -280,10 +280,10 @@ describe('le consentement posé en masse, au oui (CSM, B10, livraison 7g-4)', ()
     expect(stop.ecritures).toEqual([]);
   });
 
-  it('🔴 relecture : aucune branche par défaut, un type inconnu n’est jamais pris pour une suppression', async () => {
-    // La forme d'une suppression (`contacts`) sous un type que ce serveur ne connaît pas : les dépôts inertes lèvent si la
-    // sélection d'une suppression est lue, et rien n'est relevé ni exécuté.
-    const inconnue = { type: 'inconnue', contacts: [A] } as never;
+  // La forme du consentement en masse (`contacts`) sous un type que ce serveur ne connaît pas, ou ne connaît plus : une
+  // suppression de contacts acceptée avant le 2026-12-17, que Claude fait lui-même depuis. Rien n'est relevé ni exécuté.
+  it.each(['inconnue', 'suppression'])('🔴 relecture : aucune branche par défaut, le type « %s » est refusé fermé', async (type) => {
+    const inconnue = { type, contacts: [A] } as never;
     const fonctions: ReadonlySet<Fonction> = new Set<Fonction>(['console']);
     expect(await releverEnvoi(envoisAuOuiInertes, T, fonctions, inconnue, CTX.maintenant, monter().deps.tiers)).toEqual({ ok: false, statut: 400, erreur: ACTION_INCONNUE });
     expect(await executerEnvoi(envoisAuOuiInertes, T, inconnue, { auth: ADMIN }, sansTrace, CTX))

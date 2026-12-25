@@ -357,7 +357,6 @@ export const SORTIES_RESERVEES_AGENT = [
   { cle: 'si_plafond', poignee: `sortie:${SORTIE_PLAFOND}`, code: SORTIE_PLAFOND },
   { cle: 'si_echec', poignee: `sortie:${SORTIE_ECHEC}`, code: SORTIE_ECHEC },
 ] as const;
-export type CleSortieReservee = (typeof SORTIES_RESERVEES_AGENT)[number]['cle'];
 export const SORTIES_AGENT_MAX = MAX_SORTIES;
 /**
  * Ce que chaque champ de la dernière analyse accepte dans une condition, DÉRIVÉ des champs de la fiche

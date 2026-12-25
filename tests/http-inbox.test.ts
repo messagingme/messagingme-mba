@@ -803,25 +803,6 @@ describe('GET /conversations — pagination et filtre', () => {
     expect(recus).toEqual([{}, {}, {}, {}, {}, {}]);
     await a.close();
   });
-
-  it('le compteur « À traiter » a sa propre route, et vaut 0 si la dep n’est pas câblée', async () => {
-    const avec = app({ inbox: { countATraiter: async () => 42 } });
-    expect((await avec.inject({ method: 'GET', url: '/tenants/t1/conversations/todo-count', ...auth() })).json<{ count: number }>().count).toBe(42);
-    await avec.close();
-
-    const sans = app();
-    expect((await sans.inject({ method: 'GET', url: '/tenants/t1/conversations/todo-count', ...auth() })).json<{ count: number }>().count).toBe(0);
-    await sans.close();
-  });
-
-  it('🔴 `todo-count` n’est pas pris pour un identifiant de conversation', async () => {
-    // La route est déclarée AVANT `/conversations/:conversationId` : dans l'ordre inverse, elle serait
-    // interceptée et on chercherait une conversation nommée « todo-count ».
-    const a = app({ inbox: { countATraiter: async () => 7 } });
-    const res = await a.inject({ method: 'GET', url: '/tenants/t1/conversations/todo-count', ...auth() });
-    expect(res.json<{ count?: number }>().count).toBe(7);
-    await a.close();
-  });
 });
 
 /**

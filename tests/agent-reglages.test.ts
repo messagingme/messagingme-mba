@@ -1,25 +1,17 @@
-import { describe, it, expect, beforeAll } from 'vitest';
-import { inactifsInerte, remplacementInerte, sansPortailHubspot } from './hubspot';
-import { GRILLE_DEFAUT } from '../src/stats/prix';
-import { buildServer } from '../src/server';
-import { FakeQueue } from './fake-queue';
-import { signSession } from '../src/auth/token';
-import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
-import type { SettingsRouteDeps } from '../src/http/settings';
+import { describe, it, expect } from 'vitest';
 import type { OutilComplet } from '../src/agent/catalog';
 import { OutilNonActivable } from '../src/agent/catalog';
 import type { ModeTransfert } from '../src/agent/disponibilite-equipe';
 import { ajouterOutilsSurs, reglerModeTransfert, OUTILS_SURS, type OutilsSurs } from '../src/agent/reglages';
 import { SANS_MCP } from './outils-mcp';
 import { AUCUN_GESTE } from './gestes';
-import { reglagesDepInertes, reglagesInertes } from './routes-inertes';
 
 /**
  * LES RÉGLAGES QU'UN AGENT TIERS PEUT POSER SUR UN AGENT IA (lot 8a, tâche 4).
  *
  * 🔴 `ajouterOutilsSurs` est la seule porte par laquelle Claude donne des outils à un agent : QUATRE codes, jamais
  * `envoyer_bloc` (irréversible) ni ce qui écrit sur une fiche de contact, et l'activation signée du nom de la personne,
- * comme à l'écran. `reglerModeTransfert` est la route de la console, sortie pour que l'outil la partage.
+ * comme à l'écran. `reglerModeTransfert` est ce que l'outil `set_transfer_mode` écrit pour tout l'espace.
  */
 const AG = '11111111-1111-4111-8111-111111111111';
 const PERSONNE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -116,53 +108,5 @@ describe('le mode de transfert de l’agent IA', () => {
     const r = await reglerModeTransfert(reglages, 't1', 'parfois');
     expect(r).toMatchObject({ ok: false, statut: 400, erreur: 'mode requis (always | business_hours | never)' });
     expect(ecrits).toEqual(['business_hours']);
-  });
-
-  describe('par la route de la console, inchangée', () => {
-    const SECRET = 'test-secret';
-    let adminTok = '';
-    beforeAll(async () => { adminTok = await signSession({ userId: 'u1', tenantId: 't1', role: 'admin' }, SECRET); });
-    const noUsers: UserAuthStore = { findIdentity: async (): Promise<EmailIdentity | null> => null };
-    const h = (t: string) => ({ headers: { 'content-type': 'application/json', authorization: `Bearer ${t}` } });
-
-    function app() {
-      const ecrits: ModeTransfert[] = [];
-      const settings: SettingsRouteDeps = {
-        ...reglagesInertes,
-        hubspotPortalConnecte: sansPortailHubspot,
-        remplacement: remplacementInerte,
-        inactifs: inactifsInerte,
-        choixHubspot: async () => ({ analyse: true, passage: true, injoignable: true, reponse: false, modeles: false, workflows: false, automations: false, stop: true, valideLe: null }),
-        reglages: {
-          ...reglagesDepInertes,
-          get: async () => ({
-            mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false,
-            controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: false,
-            hubspotActif: false, optoutRequestId: null, mentionIaFrequence: null,
-            timezone: 'Europe/Paris', businessHours: {}, prix: GRILLE_DEFAUT,
-          }),
-          setMbaEnabled: async () => {},
-          setHubspotListsEnabled: async () => {},
-          setControlHandbackSeconds: async () => {},
-          setTimezone: async () => {},
-          setBusinessHours: async () => {},
-          setAgentTransfertMode: async (_t, m) => { ecrits.push(m); },
-        },
-      };
-      return { ecrits, srv: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, settings }) };
-    }
-
-    it('200 avec le mode écrit, 400 avec la liste des modes, rien d’écrit sur un refus', async () => {
-      const { ecrits, srv } = app();
-      const url = '/tenants/t1/settings/transfert-agent';
-      const ok = await srv.inject({ method: 'PATCH', url, ...h(adminTok), payload: { mode: 'never' } });
-      expect(ok.statusCode).toBe(200);
-      expect(ok.json()).toEqual({ mode: 'never' });
-      const ko = await srv.inject({ method: 'PATCH', url, ...h(adminTok), payload: { mode: 'tantot' } });
-      expect(ko.statusCode).toBe(400);
-      expect(ko.json()).toEqual({ error: 'mode requis (always | business_hours | never)' });
-      expect(ecrits).toEqual(['never']);
-      await srv.close();
-    });
   });
 });

@@ -37,7 +37,6 @@ describe('PgTenantSettingsStore : un setter écrit SA colonne, et seulement elle
     ['timezone', (s) => s.setTimezone(T, 'Europe/Paris'), upsert('timezone'), 'Europe/Paris'],
     ['business_hours', (s) => s.setBusinessHours(T, DEFAULT_BUSINESS_HOURS), upsert('business_hours', '$2::jsonb'), JSON.stringify(DEFAULT_BUSINESS_HOURS)],
     ['control_handback_seconds', (s) => s.setControlHandbackSeconds(T, 0), upsert('control_handback_seconds'), 0],
-    ['hubspot_lists_enabled', (s) => s.setHubspotListsEnabled(T, true), upsert('hubspot_lists_enabled'), true],
   ];
 
   it.each(cas)('%s', async (_colonne, appeler, sql, valeur) => {

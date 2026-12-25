@@ -50,9 +50,6 @@ export function avecPrenomDeSecours(valeurs: Partial<Record<DonneeShopify, strin
   return valeurs.first_name ? valeurs : { ...valeurs, first_name: prenomDeSecours(langue) };
 }
 
-export function estEvenementShopify(v: unknown): v is EvenementShopify {
-  return typeof v === 'string' && (EVENEMENTS_SHOPIFY as readonly string[]).includes(v);
-}
 export function estDonneeShopify(v: unknown): v is DonneeShopify {
   return typeof v === 'string' && (DONNEES_SHOPIFY as readonly string[]).includes(v);
 }

@@ -27,8 +27,7 @@ import { LISTES } from './ecran';
  * échantillon sans rien effacer ; `delete_contacts` reçoit la MÊME sélection et efface par `effacerContacts`, l'effacement
  * de la purge de la console et de `DELETE /v1/contacts/{id}` : la même limite du jour (levée tant que l'espace dépasse sa
  * limite de contacts, `QuotaSuppressions`), la même purge, le même retrait chez l'agent de Meta, une ligne d'audit
- * `contact.purged` par fiche, signée de la personne du jeton. Les oui de suppression déjà proposés restent cliquables
- * dans la console jusqu'à leur expiration (`src/mise-en-ligne/envois.ts`).
+ * `contact.purged` par fiche, signée de la personne du jeton.
  *
  * 🔴 Une personne nommée (`exigePersonne`, un jeton OAuth d'administrateur, jamais une clé d'API) : une clé branchée sur un
  * agent qui lit des messages de clients ne doit pas pouvoir effacer l'espace sur l'injection d'un message. Ouverts à

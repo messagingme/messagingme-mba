@@ -114,7 +114,7 @@ describe.skipIf(!url)('la campagne de scénario figée sur son modèle d’ouver
   }
 
   /** La page du oui, qui relit le VRAI magasin. */
-  const oui = () => monterOui({ envois: { campagnes: route(), horaires: reglages, suppression: {} } as unknown as DepsEnvoisAuOui });
+  const oui = () => monterOui({ envois: { campagnes: route(), horaires: reglages } as unknown as DepsEnvoisAuOui });
 
   /** Une campagne de scénario préparée par Claude (le vrai `prepare_campaign`, le modèle lu chez Meta approuvé, sans variable). */
   async function parClaude(e: Espace, wf: string): Promise<string> {

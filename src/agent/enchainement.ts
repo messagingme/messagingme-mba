@@ -98,7 +98,6 @@ export const cibleEnchainementSchema = z.object({
   const faute = fauteDOrdre(c.etapes);
   if (faute !== null) ctx.addIssue({ code: 'custom', message: faute, path: ['etapes'] });
 });
-export type CibleEnchainement = z.infer<typeof cibleEnchainementSchema>;
 
 /**
  * 🔴 « QUALIFIER ET TRANSFÉRER » (demande de Julien du 2026-10-20) : une carte à part, mais le MÊME moteur. Sa cible

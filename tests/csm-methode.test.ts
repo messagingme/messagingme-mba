@@ -14,7 +14,7 @@ import { libelleDe, type ActionGardee } from '../src/mise-en-ligne/mise-en-ligne
 import { FAMILLES_OUTIL, OUTILS_DU_CLIENT, PASSERELLES } from '../src/csm/outils-du-client';
 import { BORNES_FICHE, SCHEMA_FICHE_BESOIN, ficheBesoinSchema, type FicheBesoin } from '../src/csm/fiche-besoin';
 import type { Besoin, BesoinEcrit, Niveau } from '../src/csm/types';
-import { INDEX_DES_OUTILS, besoinsDe, consigneDuCsm, fichiersDuCsm, offreEtPrix, refusDeLaCible, skillDuCsm } from '../scripts/csm/consigne';
+import { besoinsDe, fichiersDuCsm, offreEtPrix, refusDeLaCible, skillDuCsm } from '../scripts/csm/consigne';
 import { nomsConnusDuCsm } from './csm-noms';
 import { MESSAGE_MAX } from '../src/http/support';
 import { readdirSync } from 'node:fs';
@@ -89,12 +89,14 @@ function inconnus(texte: string, catalogue: readonly Besoin[]): string[] {
   return [...new Set(noms.filter((n) => !c.has(n)))];
 }
 
-/** Les textes que les gardes lisent : la consigne du vrai catalogue (avec et sans premiers jets), et celle du catalogue de démonstration. */
+/** La compétence entière, ses fichiers à la suite : tout ce que Claude Code peut lire du CSM. */
+const competence = (options?: Parameters<typeof fichiersDuCsm>[0]): string => fichiersDuCsm(options).map((f) => f.contenu).join('\n');
+
+/** Les textes que les gardes lisent : la compétence du vrai catalogue (avec et sans premiers jets), et celle de démonstration. */
 const TEXTES: ReadonlyArray<[string, string, readonly Besoin[]]> = [
-  ['la consigne', consigneDuCsm(), CATALOGUE],
-  ['la consigne d’essai', consigneDuCsm({ premiersJets: true }), CATALOGUE],
-  ['la consigne de démonstration', consigneDuCsm({ premiersJets: true, catalogue: DEMO }), DEMO],
-  ['la compétence en fichiers', fichiersDuCsm().map((f) => f.contenu).join('\n'), CATALOGUE],
+  ['la compétence', competence(), CATALOGUE],
+  ['la compétence d’essai', competence({ premiersJets: true }), CATALOGUE],
+  ['la compétence de démonstration', competence({ premiersJets: true, catalogue: DEMO }), DEMO],
 ];
 
 describe('ce que la consigne nomme', () => {
@@ -135,6 +137,8 @@ describe('ce que la consigne nomme', () => {
         '`boutons_en_attente`', 'redonnez celui qui porte ce que', 'vérifié par `get_go_live`', 'remplace celui qui attendait',
         // Relecture de la livraison 9 : sans les outils (serveur pas encore autorisé), la mise en service d'abord.
         'Sans les outils de Messaging Me', 'qui le fait autoriser',
+        // Prêt sans scénario publié ni campagne lancée : les premiers scénarios, pas encore un projet.
+        '`etape_suivante`', '`bien_demarrer.scenario_ou_campagne`', '`premiers_scenarios`',
       ],
       'Mener l’entretien': [
         '`simulate_scenario`', '`get_scenario_test_link`', '`propose_go_live`', '« Activer sur WhatsApp »', '`get_go_live`',
@@ -210,7 +214,7 @@ describe('la table des modes et du bilan', () => {
   }
 
   it('🔴 la consigne porte la table générée, et chaque étape et chaque avertissement y ont la place que modes.ts leur donne', () => {
-    const texte = consigneDuCsm();
+    const texte = competence();
     expect(texte).toContain(tableDesModes());
     expect(lignes(texte, '| Étape | Mode |'))
       .toEqual(Object.entries(MODE_DE_L_ETAPE).map(([etape, mode]) => [etape, NOMS_DES_MODES[mode]]));
@@ -312,17 +316,17 @@ describe('la fiche de besoin', () => {
 
 describe('l’assemblage de la consigne', () => {
   it('🔴 les besoins relus seulement ; les premiers jets aussi pour une compétence d’essai ; un besoin à écrire jamais', () => {
-    const seule = consigneDuCsm({ catalogue: DEMO });
-    const essai = consigneDuCsm({ catalogue: DEMO, premiersJets: true });
+    const seule = competence({ catalogue: DEMO });
+    const essai = competence({ catalogue: DEMO, premiersJets: true });
     expect(seule).toContain(RELU.titre);
     expect(seule).not.toContain(JET.titre);
     expect(essai).toContain(`${JET.titre} (\`${JET.id}\`), premier jet`);
     for (const t of [seule, essai]) expect(t).not.toContain(A_ECRIRE.titre);
-    expect(consigneDuCsm({ catalogue: [A_ECRIRE] })).toContain('Aucun besoin n’y est encore écrit');
+    expect(competence({ catalogue: [A_ECRIRE] })).toContain('Aucun besoin n’y est encore écrit');
   });
 
   it('🔴 chaque niveau porte son offre et son prix, tirés du code', () => {
-    const texte = consigneDuCsm({ catalogue: DEMO });
+    const texte = competence({ catalogue: DEMO });
     // Les prix recalculés ici depuis leurs constantes, jamais lus dans la consigne.
     const pro = `Pro (${PRIX_PRO_HT_CENTIMES.mois / 100} € HT par mois, essai de ${ESSAI_PRO_JOURS} jours sans carte)`;
     // Le Solo ouvre les fonctions du Pro depuis sa mise en vente : la plus petite offre d'un niveau de la console.
@@ -336,7 +340,7 @@ describe('l’assemblage de la consigne', () => {
   });
 
   it('un niveau dit sa fiche d’aide par son titre, publique ou non, la compétence qui le mène, ce qu’il pose et sa recette', () => {
-    const texte = consigneDuCsm({ catalogue: DEMO });
+    const texte = competence({ catalogue: DEMO });
     expect(texte).toContain('la fiche d’aide « Recevoir des données par webhook » (https://app.messagingme.fr/aide/recevoir-des-donnees-par-webhook/)');
     expect(texte).toContain('la compétence `shopify` le mène déjà');
     expect(texte).toContain('l’étiquette `rdv_reserve`, lue par l’automation « un tag est posé » du rappel.');
@@ -351,15 +355,16 @@ describe('l’assemblage de la consigne', () => {
       // Un élément peut écrire un « ; » : aucune liste d'un niveau ne se joint plus par « ; ».
       expect(horsCode, nom).not.toMatch(/^- (Ses limites|Ce que la personne fait|Ce qu’il pose) : .+ ; /m);
     }
-    const texte = consigneDuCsm({ catalogue: DEMO });
+    const texte = competence({ catalogue: DEMO });
     expect(texte).toContain('- Ses limites :\n  - Le rendez-vous pris ne revient pas dans Messaging Me.');
     expect(texte).toContain('- Le test : Le modèle approuvé par Meta. Ses outils : `get_template_status`.');
     expect(texte).toContain('- Les prérequis, chacun vérifié par sa lecture :\n  - Un numéro connecté (`get_setup_state`).');
   });
 
   it('🔴 la table des outils du client : chaque outil et chaque passerelle, sa date et ses pages, et le besoin qui y renvoie', () => {
-    const texte = consigneDuCsm({ premiersJets: true });
-    expect(texte).toContain('## Les outils du client');
+    const essai = fichiersDuCsm({ premiersJets: true });
+    const texte = essai.map((f) => f.contenu).join('\n');
+    expect(essai.find((f) => f.chemin === 'outils-du-client.md')!.contenu).toContain('## Les outils du client');
     for (const o of OUTILS_DU_CLIENT) {
       expect(texte, o.id).toContain(`#### ${o.nom} : `);
       for (const s of o.sources) expect(texte, o.id).toContain(s.url);
@@ -367,10 +372,8 @@ describe('l’assemblage de la consigne', () => {
     for (const p of PASSERELLES) expect(texte, p.id).toContain(`#### ${p.nom}\n`);
     expect(texte).toContain('Vérifié le 2026-12-04 : ');
     // Chaque besoin qui dépend d'un outil du client renvoie à la table, avant ses niveaux, en nommant sa famille.
-    const avantLesNiveaux = (id: string): string => {
-      const debut = texte.indexOf(`(\`${id}\`)`);
-      return texte.slice(debut, texte.indexOf('#### Niveau 1', debut));
-    };
+    const avantLesNiveaux = (id: string): string =>
+      essai.find((f) => f.chemin === `besoins/${id}.md`)!.contenu.split('#### Niveau 1')[0]!;
     expect(avantLesNiveaux('agenda')).toContain('quand le besoin passe par son agenda, demandez quel outil la personne utilise');
     expect(avantLesNiveaux('qualification_leads')).toContain('quand le besoin passe par son formulaire, demandez quel outil');
     expect(avantLesNiveaux('relance_devis_panier'))
@@ -382,12 +385,12 @@ describe('l’assemblage de la consigne', () => {
     expect(texte).toContain('- L’heure : En heure universelle');
     expect(texte).toContain('- Les réponses : Une liste « fields »');
     // Un besoin sans outil du client n'y renvoie pas.
-    expect(consigneDuCsm({ catalogue: DEMO })).not.toContain('Son outil : ');
+    expect(competence({ catalogue: DEMO })).not.toContain('Son outil : ');
   });
 
   it('🔴 la consigne est déterministe : deux appels, le même texte', () => {
-    expect(consigneDuCsm()).toBe(consigneDuCsm());
-    expect(consigneDuCsm({ catalogue: DEMO, premiersJets: true })).toBe(consigneDuCsm({ catalogue: DEMO, premiersJets: true }));
+    expect(competence()).toBe(competence());
+    expect(competence({ catalogue: DEMO, premiersJets: true })).toBe(competence({ catalogue: DEMO, premiersJets: true }));
     expect(skillDuCsm({ premiersJets: true })).toBe(skillDuCsm({ premiersJets: true }));
   });
 
@@ -424,8 +427,7 @@ const FICHIERS_DES_OUTILS = ['outils-du-client.md', ...FAMILLES_OUTIL.map((f) =>
 describe('la compétence en fichiers (relecture du code du lot 2)', () => {
   const fichiers = fichiersDuCsm();
   const skill = fichiers.find((f) => f.chemin === 'SKILL.md')!.contenu;
-  const corps = (chemin: string, lignesDEntete: number) =>
-    fichiers.find((f) => f.chemin === chemin)!.contenu.split('\n').slice(lignesDEntete).join('\n').trimEnd();
+  const contenu = (chemin: string) => fichiers.find((f) => f.chemin === chemin)!.contenu;
 
   it('🔴 un SKILL.md court, que Claude Code garde attaché après une compaction ; chaque besoin porté a son fichier, qu’il nomme', () => {
     expect(skill.split('\n').length).toBeLessThan(500);
@@ -439,17 +441,20 @@ describe('la compétence en fichiers (relecture du code du lot 2)', () => {
     expect(skill).toContain('`outils-du-client.md`');
   });
 
-  it('🔴 rien ne se perd au découpage : chaque fichier d’appui dit ce que dit la consigne d’un seul tenant', () => {
-    const consigne = consigneDuCsm();
-    // Les règles des outils (sans l'index de leurs fichiers, propre à la compétence), puis chaque famille.
-    expect(consigne).toContain(corps('outils-du-client.md', 2).split(`\n${INDEX_DES_OUTILS}`)[0]!);
-    for (const chemin of FICHIERS_DES_OUTILS.slice(1)) expect(consigne, chemin).toContain(corps(chemin, 2));
-    expect(consigne).toContain(corps('fiche-besoin.md', 4));
-    for (const b of besoinsDe()) {
-      const texte = corps(`besoins/${b.id}.md`, 2).split('`outils-du-client.md`, dans le dossier de cette compétence,').join('« Les outils du client » (plus bas)');
-      expect(consigne, b.id).toContain(texte);
+  it('🔴 rien ne se perd au découpage : la méthode, la fiche, chaque outil et chaque passerelle, chaque besoin et ses niveaux', () => {
+    expect(skill).toContain(methode());
+    expect(contenu('fiche-besoin.md')).toContain(JSON.stringify(SCHEMA_FICHE_BESOIN, null, 2));
+    // Chaque outil est dans le fichier de SA famille, et là seulement.
+    for (const f of FAMILLES_OUTIL) {
+      const famille = contenu(`outils-du-client/${f}.md`);
+      for (const o of OUTILS_DU_CLIENT) expect(famille.includes(`#### ${o.nom} : `), `${o.id} dans ${f}`).toBe(o.famille === f);
     }
-    expect(skill).toContain(consigne.split('\n## La fiche de besoin')[0]!.split('\n').slice(2).join('\n'));
+    for (const p of PASSERELLES) expect(contenu('outils-du-client/passerelles.md'), p.id).toContain(`#### ${p.nom}\n`);
+    for (const b of besoinsDe()) {
+      for (const [i, n] of b.niveaux.entries()) {
+        expect(contenu(`besoins/${b.id}.md`), `${b.id}, niveau ${i + 1}`).toContain(`#### Niveau ${i + 1} : ${n.titre}. Offre `);
+      }
+    }
   });
 
   it('🔴 chaque compétence nommée existe : celles du plugin, et accompagner elle-même', () => {
@@ -463,7 +468,7 @@ describe('la compétence en fichiers (relecture du code du lot 2)', () => {
   it('🔴 chaque fichier d’appui se lit d’une traite : la table entière (70 Ko) dépassait la lecture de Claude Code', () => {
     for (const f of fichiers) expect(f.contenu.length, f.chemin).toBeLessThan(40_000);
     // Et l'index nomme chaque fichier d'une famille.
-    for (const chemin of FICHIERS_DES_OUTILS.slice(1)) expect(corps('outils-du-client.md', 2), chemin).toContain(`\`${chemin}\``);
+    for (const chemin of FICHIERS_DES_OUTILS.slice(1)) expect(contenu('outils-du-client.md'), chemin).toContain(`\`${chemin}\``);
   });
 
   it('🔴 la compétence en fichiers est déterministe', () => {
@@ -622,13 +627,13 @@ describe('🔴 la méthode commune aux deux CSM (parité des deux CSM, lot 2)', 
 });
 
 describe('ce que la relecture du code du lot 2 a sorti des commentaires', () => {
-  it('🔴 chaque note de construction d’un niveau est dite au CSM, dans la consigne et dans le fichier de son besoin', () => {
-    const consigne = consigneDuCsm();
-    const notes = besoinsDe().flatMap((b) => b.niveaux.flatMap((n) => (n.construction ?? []).map((x) => [b.id, x] as const)));
+  it('🔴 chaque note de construction d’un niveau est dite au CSM, dans le fichier de son besoin et dans la recette de la console', () => {
+    const notes = besoinsDe().flatMap((b) => b.niveaux.flatMap((n) => (n.construction ?? []).map((note) => ({ id: b.id, niveau: n, note: note.slice(0, 60) }))));
     expect(notes.length).toBeGreaterThan(0);
-    for (const [id, note] of notes) {
-      expect(consigne, id).toContain(note.slice(0, 60));
-      expect(fichiersDuCsm().find((f) => f.chemin === `besoins/${id}.md`)!.contenu, id).toContain(note.slice(0, 60));
+    for (const { id, niveau, note } of notes) {
+      expect(fichiersDuCsm().find((f) => f.chemin === `besoins/${id}.md`)!.contenu, id).toContain(note);
+      // La console propose un niveau monté avec Claude Code sans le construire : ses notes n'y sont pas.
+      if (niveau.competence === undefined || niveau.competence === 'mise-en-service') expect(besoinPourLaConsole(id), id).toContain(note);
     }
   });
 

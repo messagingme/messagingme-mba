@@ -105,7 +105,7 @@ export interface DepsAgentMcp {
     setBusinessHours(tenantId: string, hours: BusinessHours): Promise<void>;
     setTimezone(tenantId: string, tz: string): Promise<void>;
   };
-  /** Le répondeur de l'espace : le MÊME objet que la route de la console (`PUT .../agents/repondeur`). */
+  /** Le répondeur de l'espace : le MÊME objet que la route de la console (`PUT .../repondeur`). */
   repondeur: DepsReglageRepondeur;
   /**
    * Le Crédit WhatsApp (plan du Crédit WhatsApp, tâche 11) : les MÊMES objets que la route de l'onglet

@@ -277,8 +277,8 @@ describe('webhooks : le secret', () => {
     expect(cree.statusCode).toBe(201);
     expect(cree.json<{ secret: string; entete: string }>()).toEqual({ secret: 'whk_le_clair', entete: 'X-Webhook-Secret' });
     // La relecture voit bien que le secret EXISTE (donc l'état a bougé)...
-    const relu = await server.inject({ method: 'GET', url: '/tenants/t1/webhooks/wh1', ...h(adminTok) });
-    expect(relu.json<{ webhook: { hasSecret: boolean } }>().webhook.hasSecret).toBe(true);
+    const relu = await server.inject({ method: 'GET', url: '/tenants/t1/webhooks', ...h(adminTok) });
+    expect(relu.json<{ webhooks: Array<{ id: string; hasSecret: boolean }> }>().webhooks.find((w) => w.id === 'wh1')?.hasSecret).toBe(true);
     // ... et ne remontre jamais le clair : on ne l'a plus, seule l'empreinte est stockée.
     expect(relu.body).not.toMatch(/whk_le_clair/);
     await server.close();

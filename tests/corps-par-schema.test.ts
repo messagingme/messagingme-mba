@@ -9,7 +9,7 @@ import { inactifsInerte, remplacementInerte, sansPortailHubspot } from './hubspo
 import { champsInertes, journalMuet, metaInscriptionInerte, reglagesInertes, signupInerte, supportInerte } from './routes-inertes';
 import { verrousEnMemoire } from './verrous';
 import {
-  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModeTransfert, corpsPousseeOptout, corpsReprise,
+  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsPousseeOptout, corpsReprise,
   type SettingsRouteDeps,
 } from '../src/http/settings';
 import { corpsActivation, corpsDemandeCode, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
@@ -23,7 +23,7 @@ import type { UserFieldDef } from '../src/crm/types';
 import { CHAMPS } from './parite/champs';
 
 /**
- * LES QUATORZE ROUTES QUI LISAIENT LEUR CORPS SANS SCHÉMA (CSM, B10, livraison 8c-1, plan
+ * LES ROUTES QUI LISAIENT LEUR CORPS SANS SCHÉMA (CSM, B10, livraison 8c-1, plan
  * `docs/superpowers/plans/2026-11-26-csm-lot1-i-reste-du-lot.md`, livraison 8).
  *
  * 🔴 CE QUE CE FICHIER TIENT. La parité des champs (`tests/parite/champs.ts`) compare à l'outil MCP le schéma qu'une route
@@ -73,14 +73,11 @@ function reglages() {
         hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null,
         agentsPeuventPrendre: false, hubspotActif: false, optoutRequestId: null, mentionIaFrequence: null, timezone: 'Europe/Paris', businessHours: {}, prix: GRILLE_DEFAUT,
       }),
-      setMbaEnabled: noter('mba'),
-      setHubspotListsEnabled: noter('listes'),
       setControlHandbackSeconds: noter('reprise'),
       setTimezone: noter('fuseau'),
       setBusinessHours: noter('heures'),
       setOptoutRequestId: noter('poussee'),
       setMentionIaFrequence: noter('mention'),
-      setAgentTransfertMode: noter('transfert'),
       setAgentsPeuventPrendre: noter('prendre'),
       setHubspotActif: noter('hubspot'),
     },
@@ -168,9 +165,9 @@ function cles() {
 // ----- (1) Chaque route lit son corps par le schéma exporté que la parité compare. -----
 
 describe('🔴 chaque route lit son corps par le schéma que la parité des champs compare à l’outil', () => {
-  it('la parité déclare, pour chacune des quatorze routes, le schéma même que la route applique', () => {
+  it('la parité déclare, pour chacune de ces routes, le schéma même que la route applique', () => {
     const declares: Array<[string, unknown]> = [
-      ['PATCH /settings/mention-ia', corpsMentionIa], ['PATCH /settings/transfert-agent', corpsModeTransfert],
+      ['PATCH /settings/mention-ia', corpsMentionIa],
       ['PATCH /settings/poussee-optout', corpsPousseeOptout], ['PATCH /settings/agents-peuvent-prendre', corpsAgentsPeuventPrendre],
       ['PATCH /settings/control-handback', corpsReprise], ['PATCH /settings/business-hours', corpsHeuresOuverture],
       ['POST /numero/code', corpsDemandeCode], ['POST /numero/activer', corpsActivation], ['POST /support', corpsSupport],
@@ -187,11 +184,10 @@ describe('🔴 chaque route lit son corps par le schéma que la parité des cham
    */
   type Espionnable = { safeParse: (v: unknown) => unknown };
 
-  it('les six réglages : l’écriture suit ce que rend le schéma, qui reçoit le corps entier', async () => {
+  it('les réglages : l’écriture suit ce que rend le schéma, qui reçoit le corps entier', async () => {
     const { server, ecrits } = reglages();
     const cas: Array<[Espionnable, string, Record<string, unknown>, unknown, [string, unknown]]> = [
       [corpsMentionIa, '/settings/mention-ia', { frequence: 'session' }, { frequence: 'jamais' }, ['mention', 'jamais']],
-      [corpsModeTransfert, '/settings/transfert-agent', { mode: 'never' }, { mode: 'always' }, ['transfert', 'always']],
       [corpsPousseeOptout, '/settings/poussee-optout', { requestId: 'rq-1' }, { requestId: null }, ['poussee', null]],
       [corpsAgentsPeuventPrendre, '/settings/agents-peuvent-prendre', { actif: true }, { actif: false }, ['prendre', false]],
       [corpsReprise, '/settings/control-handback', { seconds: 600 }, { seconds: 1200 }, ['reprise', 1200]],
@@ -247,17 +243,14 @@ function semaine(open: string, close: string): Record<string, unknown> {
 }
 
 describe('les réglages répondent comme avant', () => {
-  it('la mention d’IA et la promesse du transfert : la phrase de la fonction partagée, un corps qui n’est pas un objet compris', async () => {
+  it('la mention d’IA : la phrase de la fonction partagée, un corps qui n’est pas un objet compris', async () => {
     const { server, ecrits } = reglages();
     const FREQUENCE = { error: 'frequence requise (jamais | session | chaque_message)' };
-    const MODE = { error: 'mode requis (always | business_hours | never)' };
     expect(await appel(server, 'PATCH', '/settings/mention-ia', { frequence: 'toujours' })).toEqual({ statut: 400, corps: FREQUENCE });
     expect(await appel(server, 'PATCH', '/settings/mention-ia', 'jamais')).toEqual({ statut: 400, corps: FREQUENCE });
     expect(await appel(server, 'PATCH', '/settings/mention-ia', { frequence: 'jamais', inconnue: 1 })).toEqual({ statut: 200, corps: { frequence: 'jamais' } });
-    expect(await appel(server, 'PATCH', '/settings/transfert-agent', { mode: 'jamais' })).toEqual({ statut: 400, corps: MODE });
-    expect(await appel(server, 'PATCH', '/settings/transfert-agent', null)).toEqual({ statut: 400, corps: MODE });
-    expect(await appel(server, 'PATCH', '/settings/transfert-agent', { mode: 'business_hours' })).toEqual({ statut: 200, corps: { mode: 'business_hours' } });
-    expect(ecrits).toEqual([['mention', 'jamais'], ['transfert', 'business_hours']]);
+    expect(await appel(server, 'PATCH', '/settings/mention-ia', null)).toEqual({ statut: 400, corps: FREQUENCE });
+    expect(ecrits).toEqual([['mention', 'jamais']]);
     await server.close();
   });
 
@@ -457,7 +450,7 @@ describe('les clés d’API répondent comme avant', () => {
 it('🔴 le schéma refuse lui-même ce que la fonction partagée refuserait après lui : la route répondrait pareil, et la parité ne le verrait pas', () => {
   const jeudi = (open: string, close: string) => ({ businessHours: { ...semaine('09:00', '18:00'), 4: { closed: false, open, close } } });
   const refuses: Array<[{ safeParse(v: unknown): { success: boolean } }, unknown]> = [
-    [corpsMentionIa, { frequence: 'toujours' }], [corpsModeTransfert, { mode: 'jamais' }],
+    [corpsMentionIa, { frequence: 'toujours' }],
     [corpsReprise, { seconds: 604801 }], [corpsReprise, { seconds: -1 }], [corpsReprise, { seconds: 1.5 }],
     [corpsHeuresOuverture, jeudi('18:00', '09:00')], [corpsHeuresOuverture, jeudi('09h00', '18h00')], [corpsChampCree, { label: 'X', type: 'bogus' }],
     [corpsEtiquetteCreee, { name: '  ' }], [corpsEtiquetteRenommee, { from: 'vip', to: ' ' }], [corpsEtiquetteRenommee, { from: ' ', to: 'VIP' }],

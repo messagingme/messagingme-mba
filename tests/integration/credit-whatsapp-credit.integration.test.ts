@@ -229,18 +229,6 @@ describe.skipIf(!url)('le Crédit WhatsApp (0264)', () => {
     expect(await store.consommationDuMois(t)).toBe(26_040);
   });
 
-  it('une régularisation du jour se remplace : le solde ne bouge que de la dernière valeur', async () => {
-    const t = await espace();
-    await store.crediter(t, 1_000_000, 'achat', 'cs_regul');
-    await store.regulariser(t, '2026-10-29', -30_000);
-    await store.regulariser(t, '2026-10-29', -10_000);
-    await store.regulariser(t, '2026-10-30', 5_000);
-    expect(await store.solde(t)).toBe(1_000_000 - 10_000 + 5_000);
-    const lignes = (await pool.query(`select 1 from credit_whatsapp_mouvements where tenant_id = $1 and raison = 'regularisation'`, [t])).rowCount;
-    expect(lignes).toBe(2);
-    await invariant(t);
-  });
-
   it('la franchise compte les services du numéro dans le mois, sans les rendus, jusqu’au plafond', async () => {
     const t = await espace();
     await store.crediter(t, 1_000_000, 'achat', 'cs_franchise');

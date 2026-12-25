@@ -106,22 +106,8 @@ describe('le branchement depuis la console', () => {
 
 /**
  * LES AUTOMATIONS SHOPIFY (menu « Scénario », lot 5, tâche 8) : la pause de la boutique et l'interrupteur de chaque ligne.
- * 🔴 L'ancien assistant (préparer un message, son modèle créé chez Meta) est RETIRÉ : sa route refuse avec la phrase qui
- * dit où les messages se règlent désormais, parce qu'un onglet resté sur l'ancienne console l'appelle encore.
  */
-describe('les automations et l’ancien assistant', () => {
-  it('🔴 l’ancien assistant refuse avec la phrase (410), sans rien créer ni journaliser', async () => {
-    const { app, trace, lignes, brancher } = monter();
-    brancher();
-    const r = await app.inject({
-      method: 'POST', url: `${URL_T1}/messages`, ...en(admin),
-      payload: { evenement: 'checkout_abandoned', texte: 'Votre panier vous attend : {{checkout_url}}', langue: 'fr', delaiMinutes: 60 },
-    });
-    expect(r.statusCode).toBe(410);
-    expect(r.json().error).toMatch(/scénarios.*Automation, section Shopify/);
-    expect([trace.audit, lignes.workflows.parId.size]).toEqual([[], 0]);
-  });
-
+describe('les automations', () => {
   it('🔴 l’interrupteur d’une ligne : allumer crée son scénario, éteindre arrête ses parcours ; chaque geste est journalisé', async () => {
     const { app, trace, lignes, brancher } = monter();
     brancher();
@@ -179,20 +165,7 @@ describe('les automations et l’ancien assistant', () => {
   });
 });
 
-describe('les réglages d’avant', () => {
-  it('🔴 un onglet resté sur l’ancienne console envoie encore consentementAffirme : accepté, ignoré, absent du journal', async () => {
-    const { app, trace, lignes, brancher } = monter();
-    brancher();
-    for (const consentementAffirme of [true, false]) {
-      const regle = await app.inject({ method: 'PATCH', url: `${URL_T1}/messages/checkout_abandoned`, ...en(admin), payload: { delaiMinutes: 90, consentementAffirme } });
-      expect(regle.statusCode, String(consentementAffirme)).toBe(200);
-      expect(regle.json()).toEqual({});
-    }
-    expect(lignes.store.gestes).toEqual(['delai:90', 'delai:90']);
-    expect(JSON.stringify(trace.audit)).not.toContain('consentement');
-    expect(trace.audit.map((a) => a.detail)).toMatchObject([{ evenement: 'checkout_abandoned', delaiMinutes: 90 }, { evenement: 'checkout_abandoned', delaiMinutes: 90 }]);
-  });
-
+describe('l’import des clients', () => {
   it('l’import exige le nombre choisi, entier', async () => {
     const { app } = monter();
     expect((await app.inject({ method: 'POST', url: `${URL_T1}/clients/import`, ...en(admin), payload: { maximum: '3' } })).statusCode).toBe(400);

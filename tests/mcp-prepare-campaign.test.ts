@@ -258,7 +258,6 @@ function deps(o: {
     envois: {
       campagnes: (d as unknown as { campagnes: { route: unknown } }).campagnes.route,
       horaires: { horairesEffectifs: async () => ({ timezone: 'Europe/Paris', businessHours: o.horaires ?? HEURES_DU_SERVEUR }) },
-      suppression: {},
     } as unknown as DepsEnvoisAuOui,
   });
   (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;

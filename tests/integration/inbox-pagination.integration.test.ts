@@ -101,14 +101,14 @@ describe.skipIf(!url)('PgInboxStore : pagination par curseur (Supabase)', () => 
     // plafonnait à la taille de la page et affichait moins que la réalité.
     const petitePage = await store.listConversations(tenantId, { limit: 2, aTraiter: true });
     expect(petitePage).toHaveLength(2);
-    expect(await store.countATraiter(tenantId, TOUT_L_ESPACE)).toBe(Math.ceil(TOTAL / 3));
+    expect((await store.compterConversations(tenantId, TOUT_L_ESPACE)).aTraiter).toBe(Math.ceil(TOTAL / 3));
   });
 
   it('🔴 isolation : un AUTRE espace ne voit aucune de ces conversations', async () => {
     const autre = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-pagination-autre') returning id`)).rows[0]!.id;
     try {
       expect(await store.listConversations(autre, { limit: 200 })).toEqual([]);
-      expect(await store.countATraiter(autre, TOUT_L_ESPACE)).toBe(0);
+      expect((await store.compterConversations(autre, TOUT_L_ESPACE)).aTraiter).toBe(0);
     } finally {
       await pool.query('delete from tenants where id = $1', [autre]);
     }

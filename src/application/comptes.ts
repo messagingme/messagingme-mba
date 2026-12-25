@@ -65,11 +65,6 @@ export interface ComptesApplication {
   filiereDe(tenantId: string): Promise<Filiere | null>;
 }
 
-/** Banni ou retiré, le numéro se libère pour un autre espace (index unique partiel de la migration). */
-export function tientLeNumero(statut: StatutCompte): boolean {
-  return statut !== 'banni' && statut !== 'retire';
-}
-
 /**
  * 🔴 Seul un compte relié rouvre sa session au démarrage. Un banni ne se relie JAMAIS tout seul (un bannissement n'est
  * réversible qu'une fois, un relien automatique le rend définitif) ; un déconnecté a été retiré depuis le téléphone.

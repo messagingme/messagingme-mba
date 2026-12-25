@@ -1403,8 +1403,8 @@ des trois routes sortent en constantes nommées de `src/index.ts` (`depsEmbedded
 la console et le MCP reçoivent les mêmes objets, jamais une recopie (`tests/mcp-outils-prerequis.test.ts` lit le
 câblage). L'étape `activer_numero` de `get_setup_state` propose ces outils.
 
-🔴 **Les envois au oui (lot 1 du CSM virtuel, B8)** : un lancement, une programmation ou une reprise de campagne, une
-suppression de contacts, l'envoi d'un modèle ou d'un scénario à UNE personne (`send_template_to_contact`,
+🔴 **Les envois au oui (lot 1 du CSM virtuel, B8)** : un lancement, une programmation ou une reprise de campagne, l'envoi
+d'un modèle ou d'un scénario à UNE personne (`send_template_to_contact`,
 `send_scenario_to_contact`), le choix de l'appel de connecteur prévenu à chaque désabonnement (`set_optout_push`,
 B10 livraison 1c, action `poussee_optout` : des données de contact partent chez ce tiers ; le clic relit l'appel DANS
 l'espace et le réglage montré, le même `setOptoutRequestId` que l'écran des paramètres), et l'effacement des messages
@@ -1504,7 +1504,7 @@ le clic d'un admin, par le oui de mise en ligne (`mises_en_ligne`) :
 `src/mise-en-ligne/envois.ts` porte leur relevé (ce qui est gardé, montré, et relu au clic), leur bouton, leur
 récapitulatif et leur exécution, rejouable sans double effet ; ils n'ont aucune branche par défaut
 (un type sans sa ligne ne compile pas, `never`, et un type inconnu est refusé par la phrase `ACTION_INCONNUE`, jamais pris
-pour une suppression). Un envoi est SEUL dans sa mise en ligne. Une action plus longue que le bail de l'exécution
+pour un autre). Un envoi est SEUL dans sa mise en ligne. Une action plus longue que le bail de l'exécution
 (`BAIL_EXECUTION_S`, 120 s, renouvelé à chaque résultat noté) le repousse en cours de route par `ctx.prolonger`
 (`PgMisesEnLigne.prolonger`, sous le jeton) : la publication de l'agent de Meta le fait avant chaque geste, pour la durée
 de son verrou (`BAIL_PUBLICATION_MS`), et s'arrête quand il est perdu. La publication d'un scénario NOMME ce qui part hors de WhatsApp (B10, livraison 7g-8,
@@ -1514,7 +1514,7 @@ lui-même dans un champ qu'ils lisent ; un appel, une boîte ou un modèle suppr
 l'empreinte relue au clic : un appel, une boîte ou un modèle changés entre la page et le clic rendent le clic `modifiee`. `reprendre`, que
 `launch_campaign` appelle, reprend une exécution acceptée et coupée, et n'accepte JAMAIS : seule
 la route de la console accepte. Le câblage passe au oui les MÊMES objets que la console (`depsCampagnes`,
-`depsSuppression`, `depsEnvois`, `src/index.ts`). Les réponses dans une conversation ouverte (`reply_in_open_window`,
+`depsEnvois`, `src/index.ts`). Les réponses dans une conversation ouverte (`reply_in_open_window`,
 `send_message`) partent directement, hors du oui (décision de Julien du 2026-11-26). Un envoi à une personne :
 - la préparation juge la cible par les pièces du cycle de `POST /v1/sends`, sans rien écrire (`jugerCible`,
   `src/api/envoi-public.ts` : le modèle approuvé chez Meta et ses variables, le scénario qui peut partir, la catégorie
@@ -1683,9 +1683,9 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   échouer la suppression d'un agent (leçon de 0144). Désactiver l'agent répondeur remet sa cible à nul et garde le
   mode (`oublierRepondeurSi`), d'où l'avertissement.
 - **Le seul écrivain du réglage** : `choisirRepondeur` (`src/repondeur/reglage.ts`), partagé par
-  `PUT /tenants/:tenantId/repondeur` (et l'ANCIENNE `PUT .../agents/repondeur`, `{ agentId }`, gardée pour la console
-  d'avant RC6), admins seulement, et l'outil MCP `set_default_responder` (qui exige une personne et accepte encore
-  l'ancienne forme `{ agent_id }` : un agent = `agent`, `null` = `mba` si l'agent de Meta est allumé, sinon `equipe`).
+  `PUT /tenants/:tenantId/repondeur`, admins seulement, et l'outil MCP `set_default_responder` (qui exige une personne
+  et accepte encore l'ancienne forme `{ agent_id }` : un agent = `agent`, `null` = `mba` si l'agent de Meta est allumé,
+  sinon `equipe`).
   `agent` exige un agent actif et le modèle sur l'instance ; `scenario` un scénario publié de l'espace (le magasin
   cache le scénario système) et un délai de 1 h à 30 jours ; `mba` un agent de Meta configurable (un numéro, et Meta
   l'a ouvert) et l'ALLUME s'il est éteint, par le chemin de l'Accueil (`activationPour`, `src/http/mba.ts`). Le
@@ -1914,8 +1914,8 @@ connecteur chez Meta, `EngageMe`, dont l'adresse est `PUBLIC_API_URL` + `/mba/re
   façade ne dépasse pas sous son verrou : un outil arrivé entre la confirmation et l'envoi fait refuser. Depuis Claude, la
   publication passe par le oui d'un admin (`publication_mba`, ci-dessus) : sans ces noms, un outil de Claude entrerait en
   service au premier enregistrement d'un autre, sans que personne l'ait vu.
-- ⚠️ `agent_tool_sources.secret_publie_le` (0129) et `marquerSecretPublie` ne sont plus lus : le secret d'un
-  client ne part plus chez Meta. Colonne morte, à retirer (`todo.md`).
+- ⚠️ `agent_tool_sources.secret_publie_le` (0129) : plus aucun code ne la lit ni ne l'écrit, le secret d'un client ne
+  part plus chez Meta. Colonne morte, à retirer (`todo.md`).
 
 🔴 **UN OUTIL MAISON DE L'AGENT DE META N'APPELLE PERSONNE** (migration 0162, spec
 `docs/superpowers/specs/2026-09-21-outils-maison-mba-design.md`). Il est publié sous `EngageMe` comme un
@@ -3884,12 +3884,12 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   avant le vidage de la liste qui peut lever), l'interrupteur de l'Accueil, l'onglet Aperçu, la mise en service de
   l'assistant. 🔴 Le filet : `realignerLesAudiences` (tâche `audience-mba` du worker, au démarrage puis toutes les
   15 min) réaligne chaque espace qui a un numéro relié, sous son offre (`sousLOffre`) ; il rattrape un alignement en
-  échec et les chemins qui changent le répondeur sans geste (une offre retirée, `PUT /settings` qui éteint le drapeau,
-  une course avec le passage de main). Un espace dont Meta refuse la lecture (403, le plus souvent les conditions de
-  l'IA de Meta jamais acceptées : onze espaces le 2026-11-20) est mis de côté 6 h (`PAUSE_AGENT_INACCESSIBLE_MS`), avec un
-  avertissement, au lieu d'une erreur et d'un appel à Meta toutes les 15 minutes. Une écriture des réglages (`modifierSettings`, dont le
-  passage de main que le balayage réécrit à chaque ouverture et fermeture des heures ouvrées) GARDE l'audience que Meta
-  avait : l'imposer effaçait chaque jour l'`EVERYONE` de MUTAC, et un inconnu restait sans réponse. ⚠️ En `EVERYONE`,
+  échec et les chemins qui changent le répondeur sans geste (une offre retirée, une course avec le passage de main). Un
+  espace dont Meta refuse la lecture (403, le plus souvent les conditions de l'IA de Meta jamais acceptées : onze espaces
+  le 2026-11-20) est mis de côté 6 h (`PAUSE_AGENT_INACCESSIBLE_MS`), avec un avertissement, au lieu d'une erreur et
+  d'un appel à Meta toutes les 15 minutes. Une écriture des réglages (`modifierSettings`, dont le passage de main que le
+  balayage réécrit à chaque ouverture et fermeture des heures ouvrées) GARDE l'audience que Meta avait : l'imposer
+  effaçait chaque jour l'`EVERYONE` d'un espace, et un inconnu restait sans réponse. ⚠️ En `EVERYONE`,
   l'agent répond aussi aux réponses à nos modèles, sauf si le routage des conversations de Meta Business Suite les
   adresse à Messaging Me (réglé à la main ; la fiche d'aide du répondeur de Meta le décrit). L'allumage, lui, impose la
   liste et suit l'ordre de Meta : l'audience, une relecture, puis `rollout.enabled` (`ecrireRollout`) ; l'agent ne
@@ -4315,10 +4315,8 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
   `set_shopify_message` avec ce template et `active` true allume l'automation ;
 - **la bascule (migration 0302)** : les anciens messages (`shopify_messages`) sont éteints et les attentes de l'ancien
   assistant (`shopify_messages_attente`) vidées ; les deux tables ne se lisent plus que par `get_shopify_state` (pour
-  les plugins d'avant) et par le ménage des modèles de l'assistant. L'assistant est retiré : `POST
-  .../integrations/shopify/messages` répond 410 avec la phrase qui dit où les messages se règlent, et `PATCH
-  .../messages/:evenement` règle encore le délai de la relance, pour l'écran d'avant. Ses e-mails et les méthodes du
-  magasin qui n'écrivaient que pour lui sont retirés. La console règle les automations sur leur page, Scénario >
+  les plugins d'avant). L'assistant est retiré, avec ses routes, ses e-mails et les méthodes du magasin qui
+  n'écrivaient que pour lui. La console règle les automations sur leur page, Scénario >
   Automation > Shopify (`/automations/shopify`, `AutomationsShopify` : interrupteur, état, délai du panier, scénario ;
   la bulle du message au survol et au focus, la ligne cliquable vers son scénario ; le premier allumage d'un événement
   sans ligne ouvre le builder ; sans boutique, la page le dit et mène à la carte) et la pause dans Tools >
@@ -4420,8 +4418,7 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
   l'expédition et la relance. `appliquerConsentement` ne lève jamais un STOP : la fiche reste désabonnée et le tri
   l'écarte (tenu par `tests/v1-sends.test.ts`, sur le vrai cycle de l'envoi public). Les colonnes `consentement_par` et
   `consentement_le` de `shopify_boutiques` ne sont plus lues ; la connexion les efface encore, pour que l'image d'avant,
-  qui les lit, reste un retour arrière sûr. Les routes de la console acceptent encore `consentementAffirme` et
-  l'ignorent : un onglet resté sur l'ancien bundle l'envoie ;
+  qui les lit, reste un retour arrière sûr ;
 - 🔴 **un numéro que WhatsApp ne porte pas ne garde pas de fiche** (segments Shopify enrichis, lot 2a, décision de Julien
   du 2026-11-23). Deux pièces. (1) `telephoneDeCommande`, `telephoneDExpedition` et `telephoneDeCheckout` passent
   `sauterFixes` à `telephoneE164` : un candidat `estUnFixe` est sauté, le suivant essayé ; `customers/redact` et l'import
@@ -4767,15 +4764,12 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
   Abonner ceux d'une app de la CLI ferait tout recevoir en double. Les sujets RGPD ne s'abonnent pas sans la CLI : une
   boutique de la console ne reçoit pas les demandes d'effacement (le marchand efface à la main), et sa désinstallation
   (`app/uninstalled`) EFFACE son branchement au lieu de le couper, puisque `shop/redact` ne viendra jamais ;
-- 🔴 **le ménage différé** (`src/shopify/preparation.ts`, file `shopify-oubli-modele`) : un travail programmé (`oublierPlusTard`,
+- 🔴 **le ménage différé** (`src/shopify/preparation.ts`, file `shopify-oubli-modele`) : un travail programmé (`programmerMenage`,
   un quart d'heure plus tard) que le worker traite (`traiterOubli`) en RELISANT avant de supprimer, parce que supprimer
   tout de suite ferait échouer les envois qui ont lu l'ancien modèle juste avant (confirmation en vol, lot de relances
-  réclamé). Deux sortes de travaux : un modèle de l'ancien assistant (`shopify_<événement>_<horodatage base 36>`,
-  reconnu par `estModeleDeLAssistant` : le nom exact ET un horodatage plausible), gardé tant qu'un ancien message ou une
-  attente le nomme, que plus aucun geste n'enfile depuis le lot 5 ; un template de bloc d'une automation (`type:
-  'bloc'`, ci-dessus). La suppression est celle de l'écran Modèles (`supprimerUnModele`), qui refuse tant qu'une
-  campagne active s'en sert : un refus se retente toutes les heures, six fois, puis s'abandonne
-  (`shopify_modele_oubli_abandonne`). Une relance porte en pied « Répondez STOP... » (une réponse texte désabonne ; un
+  réclamé). Il porte sur un template de bloc d'une automation (`type: 'bloc'`, ci-dessus). La suppression est celle de
+  l'écran Modèles (`supprimerUnModele`), qui refuse tant qu'une campagne active s'en sert : un refus se retente toutes
+  les heures, six fois, puis s'abandonne (`shopify_modele_oubli_abandonne`). Une relance porte en pied « Répondez STOP... » (une réponse texte désabonne ; un
   bouton, non) ;
 - **le prénom de secours** (2026-10-23, `avecPrenomDeSecours`) : le prénom est facultatif au paiement de Shopify ; un
   envoi (relance comme message de commande) qui demande `first_name` sans l'avoir le remplace par `PRENOM_DE_SECOURS`
@@ -4784,10 +4778,9 @@ dans `PgShopifyStore`. Le jeton rendu n'est ni gardé ni renouvelé : les webhoo
 - **les textes, les données et leurs libellés** vivent dans `web/lib/partage/shopify-messages.ts`, que le serveur
   importe (`src/shopify/donnees.ts`) : la console et le serveur disent la même chose.
 
-`tenant_id = $1` sur chaque requête du store, sauf SIX lectures transverses nommées dans le fichier :
+`tenant_id = $1` sur chaque requête du store, sauf CINQ lectures transverses nommées dans le fichier :
 `boutiqueParDomaine` et `couperParDomaine` (le domaine DONNE l'espace), `purgerEvenements`, `reclamerPaniersDus` (qui
-joint chaque panier à sa boutique et à sa ligne par `tenant_id`), `purgerPaniers` et `attentesAnciennes` (l'ancien filet
-de l'activation, sans appelant depuis le lot 5b : à retirer avec l'écran d'avant).
+joint chaque panier à sa boutique et à sa ligne par `tenant_id`) et `purgerPaniers`.
 
 ### Les tables `klaviyo_*` (l'intégration Klaviyo)
 
@@ -10957,8 +10950,8 @@ Ajouté par le lot 4 de l'API publique :
    efface par `effacerContacts` sur les MÊMES objets que la console (limite du jour, purge, retrait chez l'agent de
    Meta), et chaque fiche laisse sa ligne `contact.purged` (`{ lot, via: 'mcp' }`), signée de la personne du jeton
    OAuth. Ce qui tient lieu de garde : la personne nommée (jamais une clé d'API), la limite du jour de la Free et du
-   Solo, le plafond de mille par appel et la demande d'autorisation du client de Claude (`destructiveHint`). Les oui de
-   suppression déjà proposés restent exécutables par leur clic jusqu'à leur expiration (action `suppression`). Le plafond
+   Solo, le plafond de mille par appel et la demande d'autorisation du client de Claude (`destructiveHint`). Une mise en
+   ligne de suppression d'avant cette date se relit encore, elle ne s'exécute plus (`action_inconnue`). Le plafond
    par appel est de mille fiches : la purge est une transaction et l'audit écrit une ligne par fiche, des durées non
    mesurées derrière le proxy.
 48. **Les webhooks sortants gérés par une clé (`/v1/webhooks`, lot 13, domaine 4) n'ont aucune logique propre** :

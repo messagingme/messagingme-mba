@@ -627,16 +627,16 @@ export async function demarrerWorker(): Promise<void> {
   };
 
   /**
-   * Le ménage des modèles Shopify remplacés (2026-10-23) : un quart d'heure après le geste, relire, puis supprimer chez
-   * Meta par la suppression de l'écran Modèles (garde des campagnes actives), si plus rien ne s'en sert. Construit AVANT
-   * l'abonnement à la file : un job peut arriver dès que le worker l'écoute.
+   * Le ménage des templates de bloc remplacés dans un scénario d'automation (menu « Scénario », lot 5) : un quart d'heure
+   * après la mise en ligne, relire, puis supprimer chez Meta par la suppression de l'écran Modèles (garde des campagnes
+   * actives), si plus rien ne s'en sert. Construit AVANT l'abonnement à la file : un job peut arriver dès que le worker
+   * l'écoute.
    */
   const programmerOubliShopify: ProgrammerOubli = (job, quand) => queue.enqueue(FILE_OUBLI_MODELE, job, { groupId: job.tenantId, startAfter: quand });
   // Les templates écrits depuis un bloc (lot 3) : leur marque, que le ménage relit (lot 5), et leur mise en ligne.
   const modelesDeBlocStore = new PgModelesDeBloc(pool);
   const oubliShopify: DepsOubli = {
-    store: new PgShopifyStore(pool, config.ENCRYPTION_KEY),
-    // Le ménage des templates de bloc d'un scénario d'automation (lot 5) : la marque, et « un graphe le nomme-t-il encore ? ».
+    // La marque d'un template de bloc, et « un graphe le nomme-t-il encore ? ».
     blocs: modelesDeBlocStore,
     scenarios: workflowStore,
     supprimerModele: suppressionDesModeles({ meta: metaFactory, repo, indices: indicesDesModeles }),

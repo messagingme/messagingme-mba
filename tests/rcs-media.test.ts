@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import {
-  typeImage, extensionDe, mimeDeExtension, octetsDepuisDataUrl, urlImageRcs, TAILLE_IMAGE_MAX,
+  typeImage, mimeDeExtension, octetsDepuisDataUrl, TAILLE_IMAGE_MAX,
 } from '../src/rcs/image';
 import type { MimeImage } from '../src/rcs/image';
 import { urlFichier, type MimeFichier } from '../src/medias/fichier';
@@ -39,10 +39,7 @@ describe('Reconnaitre une image a ses octets', () => {
     expect(typeImage(Buffer.from([0x89, 0x50]))).toBeNull(); // signature tronquee
   });
 
-  it('donne l extension attendue par le fournisseur, et sait la relire', () => {
-    expect(extensionDe('image/jpeg')).toBe('jpg');
-    expect(extensionDe('image/png')).toBe('png');
-    expect(extensionDe('image/gif')).toBe('gif');
+  it('lit l extension d une adresse, et refuse celle qui n est pas une image', () => {
     expect(mimeDeExtension('JPG')).toBe('image/jpeg');
     expect(mimeDeExtension('jpeg')).toBe('image/jpeg');
     expect(mimeDeExtension('webp')).toBeNull();
@@ -59,9 +56,9 @@ describe('Reconnaitre une image a ses octets', () => {
   // L'extension est portee par le CHEMIN : c'est ce que le fournisseur regarde, une URL sans extension est
   // refusee a l'envoi quelle que soit l'en-tete de reponse.
   it('construit une URL publique qui FINIT par l extension', () => {
-    expect(urlImageRcs('https://mba.messagingme.app/', CODE, 'image/jpeg'))
+    expect(urlFichier('https://mba.messagingme.app/', CODE, 'image/jpeg'))
       .toBe(`https://mba.messagingme.app/m/${CODE}.jpg`);
-    expect(urlImageRcs('https://mba.messagingme.app', CODE, 'image/gif'))
+    expect(urlFichier('https://mba.messagingme.app', CODE, 'image/gif'))
       .toBe(`https://mba.messagingme.app/m/${CODE}.gif`);
   });
 });

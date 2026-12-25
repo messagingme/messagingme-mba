@@ -152,18 +152,9 @@ export interface UserFieldStore {
   upsert(tenantId: string, def: UserFieldDef): Promise<void>;
 }
 
-/** Crée le champ perso s'il n'existe pas (idempotent, dédup par slug du libellé). Rejette un type invalide. */
-export async function ensureField(
-  store: UserFieldStore,
-  tenantId: string,
-  label: string,
-  type: UserFieldType = 'text',
-): Promise<UserFieldDef> {
-  return ensureFieldByKey(store, tenantId, slugify(label), label, type);
-}
-
 /** Crée le champ perso à une clé explicite s'il n'existe pas (idempotent par clé) : pour le champ canonique de
- *  consentement, dont la clé reste stable si le client renomme le libellé. Un champ existant est conservé tel quel. */
+ *  consentement, dont la clé reste stable si le client renomme le libellé. Un champ existant est conservé tel quel, un
+ *  type invalide est rejeté. */
 export async function ensureFieldByKey(
   store: UserFieldStore,
   tenantId: string,

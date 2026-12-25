@@ -93,7 +93,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Webhooks entrants (webhooksAdmin) : B10, livraison 7a. Ce qui change ce qu'envoie un webhook actif, sa suppression et le
   // retrait de son secret passent au oui d'un admin.
   'GET /webhooks': outil('list_incoming_webhooks'),
-  'GET /webhooks/:id': outil('get_incoming_webhook'),
   'POST /webhooks': outil('create_incoming_webhook'),
   'PATCH /webhooks/:id': outil('update_incoming_webhook'),
   'DELETE /webhooks/:id': outil('delete_incoming_webhook'),
@@ -138,8 +137,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PATCH /integrations/shopify': outil('resume_shopify_store'),
   'POST /integrations/shopify/attestation': outil('set_shopify_message', 'withdraw_shopify_consent'),
   'PUT /integrations/shopify/lignes/:evenement': outil('set_shopify_message'),
-  'POST /integrations/shopify/messages': exclue('route retirée : elle répond 410, l’assistant des messages Shopify n’existe plus'),
-  'PATCH /integrations/shopify/messages/:evenement': outil('set_shopify_message'),
   'GET /integrations/shopify/clients/apercu': outil('preview_shopify_customers'),
   'POST /integrations/shopify/clients/import': outil('import_shopify_customers'),
   'GET /integrations/shopify/commandes/apercu': outil('preview_shopify_order_history'),
@@ -328,7 +325,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'PUT /hubspot/choix': outil('set_hubspot_features'),
   'POST /hubspot/deconnexion': outil('disconnect_hubspot'),
   'PATCH /phone-numbers/:phoneNumberId/hubspot': outil('set_hubspot_sync', 'disconnect_hubspot'),
-  'PATCH /settings/hubspot-lists': exclue('la route d’avant le lot 1bis, qu’aucun écran n’appelle plus : les listes se règlent par le choix des fonctions (`lists` de set_hubspot_features), qui juge l’offre, quand cette route ne la juge pas'),
   'PATCH /settings/hubspot-actif': ecran('l’affichage du bloc HubSpot de l’Accueil (`hubspotActif`), qui ne relie ni ne coupe rien : get_hubspot_state dit l’état réel'),
 
   // L'offre et ses paiements (offre, creditPaiement, offrePaiement)
@@ -400,7 +396,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /conversations/:conversationId/messages/:messageId/media': outil('get_message_media'),
   'POST /conversations/:conversationId/messages/:messageId/transcrire': outil('transcribe_message'),
   'POST /conversations/:conversationId/traduire': exclue('traduction à l’écran : le modèle qui pilote lit la conversation dans sa langue'),
-  'GET /conversations/todo-count': ecran('le compteur « À traiter » de la barre'),
   'GET /conversations/unread-count': ecran('le compteur des non-lus de la barre'),
   'POST /conversations/:conversationId/read': outil('update_conversation'),
   'DELETE /conversations/:conversationId/messages': outil('erase_conversation_messages'),
@@ -442,7 +437,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /contacts/segments/segments-shopify': outil('get_shopify_state'),
   'GET /contacts/segments/segments-klaviyo': outil('get_klaviyo_state'),
   'GET /contacts/count': outil('find_contacts'),
-  'GET /contacts/ids': outil('find_contacts'),
   'POST /contacts/import/preview': outil('preview_contacts_import'),
   'POST /contacts/import': outil('import_contacts'),
 
@@ -562,15 +556,12 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // son interrupteur), le RCS et l'agent de Meta relèvent du lot 7 ; la relance automatique des échecs n'est plus un réglage
   // (aucune route ne l'écrit, elle n'est lue que pour les campagnes d'avant la case « Réessayer » de chaque campagne).
   'GET /settings': outil('get_business_hours', 'get_setup_state', 'get_inbox_settings', 'get_optout_push', 'get_ai_disclosure', 'get_agent'),
-  // Le drapeau seul, que la console n'appelle plus : la déclarer servie lui demanderait un schéma qu'aucun écran n'emploie.
-  'PUT /settings': exclue('le drapeau seul de l’agent de Meta, que la console n’appelle plus : set_meta_agent_active l’écrit, après Meta (lot 7, livraison 7.4)'),
   'GET /settings/poussee-optout': outil('get_optout_push'),
   'PATCH /settings/poussee-optout': outil('set_optout_push'),
   'GET /settings/mention-ia': outil('get_ai_disclosure'),
   'PATCH /settings/mention-ia': outil('set_ai_disclosure'),
   // Depuis 0330 la promesse se choisit par agent : `get_agent` la rend (transfer_mode), `set_transfer_mode` l'écrit.
   'GET /settings/transfert-agent': outil('get_agent'),
-  'PATCH /settings/transfert-agent': outil('set_transfer_mode'),
   'GET /settings/agents-peuvent-prendre': outil('get_inbox_settings'),
   'PATCH /settings/agents-peuvent-prendre': outil('update_inbox_settings'),
   // Le plus ancien laisse sa place (lot 2 du 2026-11-24) : le handler refuse le Pro (409).
@@ -635,7 +626,6 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // livraison 7g-1, relecture : get_setup_state ne rendait que l'agent).
   'GET /repondeur': outil('get_setup_state'),
   'PUT /repondeur': outil('set_default_responder'),
-  'PUT /agents/repondeur': outil('set_default_responder'),
   'GET /agents/:agentId': outil('get_agent'),
   'POST /agents': outil('create_agent'),
   'GET /agents/:agentId/manques': outil('get_agent'),

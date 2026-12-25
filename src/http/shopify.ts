@@ -10,7 +10,6 @@ import {
 import { AUTOMATIONS_DISPONIBLES, estAutomationShopify } from '../shopify/donnees';
 import { reglerAttestation, reglerLigne, reglerPause, type Issue } from '../shopify/lignes-gestion';
 import type { AttestationShopify, OrigineBoutique } from '../shopify/store.pg';
-import { reglerMessage } from '../shopify/preparation';
 import { apercuReprise, etatReprise, lancerReprise } from '../shopify/reprise';
 import { reglerEtiquettes, suivreSegmentsShopify, synchroniserEtiquettes } from '../shopify/etiquettes';
 import { BORNES_SEGMENTS, MOTIF_ID_COLLECTION } from '../../web/lib/partage/segments';
@@ -34,19 +33,8 @@ export interface ShopifyRouteDeps {
 
 const CIBLE = { kind: 'integration', id: 'shopify' };
 
-/**
- * L'ancien assistant (préparer un message, son modèle créé chez Meta) est retiré par le lot 5 : un onglet resté sur
- * l'ancienne console l'appelle encore, sa route refuse avec la phrase qui dit où les messages se règlent désormais.
- */
-export const PHRASE_ASSISTANT_RETIRE = 'Les messages Shopify sont devenus des scénarios : ils se règlent désormais dans '
-  + 'Automation, section Shopify. Rechargez la page.';
-
 // Les corps se lisent par safeParse ; les bornes métier (domaine, clés, repères, délai) sont celles de la gestion.
-// ⚠️ `consentementAffirme` est encore ACCEPTÉ, et ignoré : la console ne pose plus la question depuis le 2026-10-26, mais
-// un onglet ouvert avec l'ancien bundle l'envoie encore, et un corps strict lui rendrait 400.
-const consentementIgnore = { consentementAffirme: z.boolean().optional() };
 export const corpsBranchement = z.object({ boutique: z.string().max(200), clientId: z.string().max(300), secret: z.string().max(300) }).strict();
-export const corpsReglage = z.object({ delaiMinutes: z.number().int().optional(), ...consentementIgnore }).strict();
 export const corpsImport = z.object({ maximum: z.number().int() }).strict();
 export const corpsPause = z.object({ pause: z.boolean() }).strict();
 // `agentId` : la relance de panier avec agent IA seulement (2026-11-20), l'agent qui répond au bouton « Vous avez une question ? ».
@@ -177,24 +165,6 @@ export function registerShopify(app: FastifyInstance, deps: ShopifyRouteDeps, ga
     if (!r.ok) return reply.code(r.statut).send({ error: r.message });
     await journal(tenant, req, 'shopify.ligne', CIBLE, { evenement, ...corps.data });
     return reply.code(200).send({ ligne: r.valeur });
-  });
-
-  app.post('/tenants/:tenantId/integrations/shopify/messages', opts, async (req, reply) => {
-    espaceVerifie(req);
-    return reply.code(410).send({ error: PHRASE_ASSISTANT_RETIRE });
-  });
-
-  // Le délai de la relance, réglé par l'écran d'avant : il vaut pour la ligne du panier, qui lit le même délai.
-  app.patch('/tenants/:tenantId/integrations/shopify/messages/:evenement', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const corps = corpsReglage.safeParse(req.body ?? {});
-    if (!corps.success) return reply.code(400).send({ error: raisonCorps(corps.error) });
-    const { evenement } = req.params as { evenement: string };
-    const { consentementAffirme: _ignore, ...reglage } = corps.data;
-    const r = await reglerMessage(deps.gestion.lignes, tenant, { evenement, ...reglage });
-    if (!r.ok) return reply.code(r.statut).send({ error: r.message });
-    await journal(tenant, req, 'shopify.reglage', CIBLE, { evenement, ...reglage });
-    return reply.code(200).send(r.valeur);
   });
 
   app.get('/tenants/:tenantId/integrations/shopify/clients/apercu', optsLourds, async (req, reply) => {

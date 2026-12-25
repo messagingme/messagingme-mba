@@ -1,9 +1,9 @@
-import type { AVERTISSEMENTS, EtapeMiseEnService, EtatMiseEnService } from '../mcp/mise-en-service';
+import type { AVERTISSEMENTS, EtapeMiseEnService } from '../mcp/mise-en-service';
 
 /**
  * LES TROIS MODES DE CONVERSATION ET LE BILAN DE SANTÉ (lot 2 du CSM virtuel, livraison 1 ; cadrage, « Les trois modes de
  * conversation »). Un seul agent, trois modes : la personne ne choisit pas, le CSM le lit au démarrage dans le résultat de
- * `get_setup_state`, et ces deux fonctions PURES le disent, sans rien lire d'autre ni rien recalculer de l'outil.
+ * `get_setup_state`, sur les deux tables d'ici, que la méthode lui donne (`tableDesModes`, `src/csm/methode.ts`).
  *
  * 🔴 CHAQUE ÉTAPE ET CHAQUE AVERTISSEMENT DE L'OUTIL Y A SA PLACE, par un `satisfies Record` : une étape ou un
  * avertissement neuf de `get_setup_state` ne compile pas tant qu'on n'a pas décidé de son mode ou de sa place au bilan.
@@ -63,51 +63,3 @@ export const PLACE_DE_L_AVERTISSEMENT = {
   // Une Entreprise à son plafond de sécurité du mois : son IA s'arrête ; Messaging Me le relève, rien à acheter.
   plafond_ia_atteint: 'alerte',
 } as const satisfies Record<Avertissement, PlaceAuBilan>;
-
-/** `pret` sans scénario publié ni campagne lancée devient les premiers scénarios ; une checklist illisible laisse `pret`. */
-export function etapeDeSeance(etat: Pick<EtatMiseEnService, 'etape_suivante' | 'bien_demarrer'>): EtapeDeSeance {
-  return etat.etape_suivante === 'pret' && etat.bien_demarrer?.scenario_ou_campagne === false ? 'premiers_scenarios' : etat.etape_suivante;
-}
-
-/**
- * Le mode de la séance au démarrage. Il se lit sur ce que l'outil a pu lire : une lecture manquée se dit et se relit
- * d'abord (`bilanDeSante`). Il change en cours de route (« et pour mon agenda ? » mène au projet), ce que mène la méthode.
- */
-export function modeDeSeance(etat: Pick<EtatMiseEnService, 'etape_suivante' | 'bien_demarrer'>): ModeDeSeance {
-  return MODE_DE_L_ETAPE[etapeDeSeance(etat)];
-}
-
-/** `Object.hasOwn`, pas `in` : « constructor » ou « toString » ne sont pas des avertissements connus. */
-const estConnu = (code: string): code is Avertissement => Object.hasOwn(PLACE_DE_L_AVERTISSEMENT, code);
-
-export interface BilanDeSante {
-  /** Les avertissements à dire d'abord, tels que l'outil les rend et dans son ordre. */
-  alertes: string[];
-  /**
-   * Les sources que l'outil n'a pas pu lire (`lecture_manquee:<source>`, la checklist, le nom de l'espace, les boutons en
-   * attente) : à relire.
-   */
-  aRelire: string[];
-}
-
-/**
- * Le bilan de santé, à dire avant la demande de la personne, quel que soit le mode. Un avertissement que ce module ne
- * connaît pas (un serveur plus récent que la compétence) est une alerte : le taire serait pire que le dire en trop.
- */
-export function bilanDeSante(
-  etat: Pick<EtatMiseEnService, 'avertissements' | 'bien_demarrer' | 'nom_espace' | 'boutons_en_attente'>,
-): BilanDeSante {
-  const alertes: string[] = [];
-  const aRelire: string[] = [];
-  for (const a of etat.avertissements) {
-    const [code = '', source] = a.split(':');
-    const place: PlaceAuBilan = estConnu(code) ? PLACE_DE_L_AVERTISSEMENT[code] : 'alerte';
-    if (place === 'alerte') alertes.push(a);
-    else if (place === 'relire') aRelire.push(source ?? code);
-  }
-  // Les lectures que l'outil rend à côté de ses avertissements, `null` quand elles ont échoué (`lireMiseEnService`).
-  if (etat.bien_demarrer === null) aRelire.push('bien_demarrer');
-  if (etat.nom_espace === null) aRelire.push('espace');
-  if (etat.boutons_en_attente === null) aRelire.push('boutons_en_attente');
-  return { alertes, aRelire };
-}

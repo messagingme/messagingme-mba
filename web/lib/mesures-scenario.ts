@@ -405,14 +405,6 @@ function libelleFichier(locale: Locale): string {
   return dire(locale, 'A envoyé un fichier', 'Sent a file');
 }
 
-/** Une barre du graphe final. */
-export interface Barre {
-  nodeId: string;
-  label: string;
-  count: number;
-  contacts: number | null;
-}
-
 /**
  * Valeur d'une mesure depuis les compteurs bruts. Absente des données = 0, et non « pas de barre » : une
  * mesure choisie qui vaut zéro est une information, la masquer laisserait croire à un oubli.

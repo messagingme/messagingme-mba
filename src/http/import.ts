@@ -39,8 +39,6 @@ export interface ContactsListeDep extends ContactStore {
   query(tenantId: string, filters: ContactFilters, limit?: number, offset?: number): Promise<ContactRow[]>;
   /** Nombre total correspondant aux filtres (compteur avant de fixer le débit). */
   count(tenantId: string, filters: ContactFilters): Promise<number>;
-  /** Ids correspondant aux filtres (résolution serveur de la source de campagne). */
-  idsForFilters(tenantId: string, filters: ContactFilters): Promise<string[]>;
   /** La boutique et ses dates de suivi, pour les critères de segment (`GET .../contacts/segments`). */
   suiviSegments(tenantId: string): Promise<SuiviSegments>;
   /** Les produits déjà vus dans les commandes de l'espace, pour choisir un critère produit (lot 3). */
@@ -428,14 +426,6 @@ export function registerImport(app: FastifyInstance, deps: ImportRouteDeps, gard
     const effectiveTenant = espaceVerifie(req);
     const total = await deps.contacts.count(effectiveTenant, parseFilters(req.query as Record<string, unknown>));
     return reply.code(200).send({ total });
-  });
-
-  // Résolution serveur de la source « Liste de contacts » : les ids correspondant aux filtres. Plus aucun appelant
-  // (l'écran envoie l'intention `contactTarget`, résolue en base) ; la route reste, primitive de lecture bornée.
-  app.get('/tenants/:tenantId/contacts/ids', opts, async (req, reply) => {
-    const effectiveTenant = espaceVerifie(req);
-    const ids = await deps.contacts.idsForFilters(effectiveTenant, parseFilters(req.query as Record<string, unknown>));
-    return reply.code(200).send({ ids });
   });
 
   // Aperçu : le front affiche l'écran de mapping pré-rempli (`apercuImport`, que l'outil appelle aussi).

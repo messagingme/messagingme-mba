@@ -125,21 +125,13 @@ export async function reglerQuiRepond(tenantId: string, choix: ChoixQuiRepond): 
 }
 
 /**
- * Le solde prépayé du workspace, en micro-euros. `null` = aucun solde configuré sur cette instance.
- *
- * 🔴 LECTURE SEULE, et c'est le sujet. Un client ne s'écrit pas de crédit : il paie (Stripe, dont le webhook
- * signé crédite, `lib/api-credit.ts`), ou l'exploitation le recharge. Un client qui pourrait se créditer
- * lui-même n'aurait plus de prépayé du tout.
- */
-export async function getSoldeAgent(tenantId: string): Promise<number | null> {
-  return (await getCreditIa(tenantId)).soldeMicroEur;
-}
-
-/**
  * Le Crédit IA de l'espace tel que l'écran le lit. Une Entreprise est illimitée (décision du 2026-11-02) : son solde, figé,
  * ne dit rien ; l'écran montre « Illimité », ce que l'IA a coûté ce mois-ci, et son plafond de sécurité du mois s'il est
  * atteint (l'IA s'arrête, c'est nous qui le relevons). Une API plus ancienne (la console part avant l'API) ne rend que le
  * solde : lu comme un prépayé.
+ *
+ * 🔴 LECTURE SEULE : un client ne s'écrit pas de crédit. Il paie (Stripe, dont le webhook signé crédite,
+ * `lib/api-credit.ts`), ou l'exploitation le recharge.
  */
 export interface CreditIaConsole {
   /** `null` = aucun solde configuré sur cette instance. */

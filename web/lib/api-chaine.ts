@@ -212,16 +212,9 @@ export function creerLienChaine(
 }
 
 /**
- * Éteindre plutôt que supprimer : un post publié circule pour toujours, l'extinction est réversible, la
- * suppression laisserait un bouton mort sans trace.
- */
-export function eteindreLienChaine(tenantId: string, id: string): Promise<{ ok: true }> {
-  return request(`${base(tenantId)}/links/${id}/disable`, { method: 'POST' });
-}
-
-/**
- * La contrepartie, et le SEUL chemin de réparation : quand l'allumage automatique d'une publication échoue
- * (avertissement `automation_non_allumee`), le bouton du post est mort et rien d'autre ne le rallume.
+ * Rallumer un lien, le SEUL chemin de réparation : quand l'allumage automatique d'une publication échoue (avertissement
+ * `automation_non_allumee`), le bouton du post est mort et rien d'autre ne le rallume. L'éteindre se demande à Claude
+ * (`set_channel_link`) : la console n'a pas ce geste.
  */
 export function allumerLienChaine(tenantId: string, id: string): Promise<{ ok: true }> {
   return request(`${base(tenantId)}/links/${id}/enable`, { method: 'POST' });

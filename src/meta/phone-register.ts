@@ -1,12 +1,11 @@
-import { MetaApiError } from './errors';
 import type { FetchLike } from './templates';
 import { appelGraph } from './graph';
 
 /**
- * Ajout et vérification d'un numéro sur un WABA, entièrement par API, sans la popup d'Embedded Signup (un iframe
- * d'un autre domaine, impossible à remplir) : c'est ce qui permet d'automatiser l'OTP.
+ * Vérification d'un numéro d'un WABA, entièrement par API, sans la popup d'Embedded Signup (un iframe d'un autre
+ * domaine, impossible à remplir) : c'est ce qui permet d'automatiser l'OTP.
  *
- * Ordre strict : `addPhoneNumber`, `requestCode` (Meta appelle le numéro et dicte le code), `verifyCode`.
+ * Ordre strict : `requestCode` (Meta appelle le numéro et dicte le code), puis `verifyCode`.
  * L'activation (`/register` + PIN) reste dans `MetaEmbeddedSignupClient.register`, seule source de cet appel.
  *
  * Plafond Meta : 10 requêtes par numéro sur 72 heures, toutes étapes confondues. Aucune méthode n'est donc
@@ -20,24 +19,12 @@ export class MetaPhoneRegisterClient {
     private readonly baseUrl = 'https://graph.facebook.com',
   ) {}
 
-  private async post(path: string, body: Record<string, string>): Promise<Record<string, unknown>> {
-    const json = (await appelGraph(this.fetchImpl, this.token, `${this.baseUrl}/${this.version}/${path}`, {
+  private async post(path: string, body: Record<string, string>): Promise<void> {
+    await appelGraph(this.fetchImpl, this.token, `${this.baseUrl}/${this.version}/${path}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    })) as Record<string, unknown> | null;
-    return json ?? {};
-  }
-
-  /**
-   * `POST /{waba_id}/phone_numbers`. `cc` est l'indicatif pays, séparé du numéro national (Meta les veut
-   * distincts) ; `verifiedName` le nom d'affichage soumis à revue. Rend le `phone_number_id`.
-   */
-  async addPhoneNumber(wabaId: string, cc: string, phoneNumber: string, verifiedName: string): Promise<string> {
-    const json = await this.post(`${encodeURIComponent(wabaId)}/phone_numbers`, { cc, phone_number: phoneNumber, verified_name: verifiedName });
-    const id = json.id;
-    if (typeof id !== 'string' || id === '') throw new MetaApiError(200, null);
-    return id;
+    });
   }
 
   /**

@@ -124,7 +124,6 @@ export const saisieFinSimple = z.object({
     z.object({ mode: z.literal('never'), reclamation: z.string().trim().max(RECLAMATION_MAX) }),
   ]),
 });
-export type SaisieFinSimple = z.infer<typeof saisieFinSimple>;
 
 interface OutilVoulu {
   handler: string;

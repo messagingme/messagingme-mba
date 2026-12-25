@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { arbreDuPayload, cheminsAttachables, valeursParChemin, apercuValeur, ELEMENTS_MAX, PROFONDEUR_MAX } from './chemin-json';
+import { arbreDuPayload, valeursParChemin, apercuValeur, ELEMENTS_MAX, PROFONDEUR_MAX, type NoeudJson } from './chemin-json';
 import { cheminValide, litChemin, LONGUEUR_CHEMIN_MAX } from './partage/chemin-json';
 
 /**
@@ -12,6 +12,8 @@ const PAYLOAD_OR = {
   'cle.avec.points': 'inadressable',
 };
 const CHEMINS_OR = ['client.tel', 'client.nom', 'client.actif', 'lignes[0].prix', 'lignes[1].ref', 'total'];
+/** Tous les chemins qu'on peut attacher, dans l'ordre d'affichage. */
+const cheminsAttachables = (noeuds: NoeudJson[]): string[] => [...valeursParChemin(noeuds).keys()];
 
 describe('arbre JSON : les chemins fabriqués', () => {
   it('🔴 produit EXACTEMENT les chemins que le serveur sait lire', () => {

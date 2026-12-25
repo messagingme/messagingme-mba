@@ -26,7 +26,7 @@ export function isChoiceFieldType(t: FlowFieldType): boolean {
 
 /**
  * Convertit un type de champ Flow vers le type de user field du contact. `email`, `phone`, `textarea` et les
- * choix n'existent pas dans UserFieldType : sans cette normalisation, `ensureField` lève et le mapping rend 500.
+ * choix n'existent pas dans UserFieldType : sans cette normalisation, `ensureFieldByKey` lève et le mapping rend 500.
  */
 export function flowFieldToUserFieldType(t: FlowFieldType): UserFieldType {
   if (t === 'number') return 'number';

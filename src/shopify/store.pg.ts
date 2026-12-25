@@ -14,10 +14,10 @@ import { LIGNES_DU_PANIER, autreRelanceDuPanier, lignesDe, type AutomationShopif
  * `purgeMany` y efface aussi les lignes d'une fiche purgée. Deux exceptions : `shopify_joignabilite` et `shopify_envois`
  * (migration 0310) s'écrivent par `./joignabilite.pg.ts`, qui fournit aussi leur effacement avec le branchement.
  *
- * 🔴 `tenant_id = $1` SUR CHAQUE REQUÊTE, sauf SIX lectures transverses nommées ici : `boutiqueParDomaine` et
- * `couperParDomaine` (ce sont elles qui DONNENT l'espace, à partir du domaine qui signe un webhook), et quatre balayages
+ * 🔴 `tenant_id = $1` SUR CHAQUE REQUÊTE, sauf CINQ lectures transverses nommées ici : `boutiqueParDomaine` et
+ * `couperParDomaine` (ce sont elles qui DONNENT l'espace, à partir du domaine qui signe un webhook), et trois balayages
  * de toutes les boutiques : `purgerEvenements`, `reclamerPaniersDus` (qui joint chaque panier à SA boutique et à SA
- * ligne par `tenant_id`), `purgerPaniers` et `attentesAnciennes` (le filet de l'activation, console).
+ * ligne par `tenant_id`) et `purgerPaniers`.
  *
  * 🔴 LE SECRET NE SORT JAMAIS VERS UN ÉCRAN : `lire` ne le sélectionne pas, et seule `boutiqueParDomaine` le rend
  * déchiffré, pour vérifier une signature.
@@ -328,7 +328,7 @@ export class PgShopifyStore {
 
   /**
    * Les attentes de l'ancien assistant (lot 5) : la bascule 0302 les a vidées, et plus rien ne les écrit. La lecture reste
-   * pour le ménage de ses modèles (`traiterOubli`), qui garde un modèle encore attendu.
+   * pour l'état de la boutique (`etatShopify`), que lisent les plugins d'avant.
    */
   async attentes(tenantId: string): Promise<AttenteMessage[]> {
     const res = await this.pool.query<LigneAttente>(

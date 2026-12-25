@@ -50,8 +50,6 @@ function reglages(o: { portail?: SettingsRouteDeps['hubspotPortalConnecte']; ini
         controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: false,
         hubspotActif: courant, optoutRequestId: null, mentionIaFrequence: null, timezone: 'Europe/Paris', businessHours: {},
       }),
-      setMbaEnabled: async () => {},
-      setHubspotListsEnabled: async () => {},
       setControlHandbackSeconds: async () => {},
       setTimezone: async () => {},
       setBusinessHours: async () => {},

@@ -204,31 +204,15 @@ export function liensDuCsm(texte: string, connu: (cle: string) => boolean): stri
   return out;
 }
 
-/** La première phrase liée d'un message dont la clé est connue (`<message>:0`), ou `null`. */
-export function premierRepere(texte: string, connu: (cle: string) => boolean): string | null {
-  return liensDuCsm(texte, connu)[0] ?? null;
-}
-
-/**
- * Le lien qu'un message neuf ouvre d'office (4.4 f, Julien : « être précis, particulièrement si tu demandes au client de
- * faire des trucs ») : son premier lien de GESTE (un bouton, un champ), sinon son premier lien ; avec son rang, qui nomme
- * la phrase d'où part la flèche. Un message qui lie des alternatives (deux réponses d'une même question) ouvre leur BLOC
- * (`bloc`, relecture de la 4.5) : entourer la première choisirait pour la personne. `null` : aucun lien connu.
- */
-export function lienAOuvrir(
-  texte: string, connu: (cle: string) => boolean, estUnGeste: (cle: string) => boolean,
-  bloc?: (cles: readonly string[]) => { cle: string; rang: number } | null,
-): { cle: string; rang: number } | null {
-  return liensAOuvrir(texte, connu, estUnGeste, bloc)[0] ?? null;
-}
-
 /** Les gestes d'un même message entourés ensemble, au plus : au-delà, les flèches se croisent et ne guident plus. */
 export const GESTES_ENTOURES_MAX = 3;
 
 /**
  * TOUS les liens qu'un message neuf ouvre d'office (essai 371, Julien : « ce qui serait top c'est qu'il y ait 2 flèches sur
- * le même texte ») : chacun de ses gestes, dans l'ordre du texte, une fois chacun et trois au plus ; sans geste, sa
- * première mention seule ; un bloc d'alternatives seul (4.5). Le premier décide de l'écran ouvert. Vide : aucun lien connu.
+ * le même texte ») : chacun de ses gestes (un bouton, un champ), dans l'ordre du texte, une fois chacun et trois au plus ;
+ * sans geste, sa première mention seule. Un message qui lie des alternatives (deux réponses d'une même question) ouvre leur
+ * BLOC (`bloc`, relecture de la 4.5) : entourer la première choisirait pour la personne. Chacun avec son rang, qui nomme la
+ * phrase d'où part sa flèche ; le premier décide de l'écran ouvert. Vide : aucun lien connu.
  */
 export function liensAOuvrir(
   texte: string, connu: (cle: string) => boolean, estUnGeste: (cle: string) => boolean,

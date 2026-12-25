@@ -52,5 +52,3 @@ export const REFUS_INSCRIPTION = {
   lienInvalide: 'lien_invalide',
   adresseConnue: 'adresse_connue',
 } as const;
-
-export type RefusInscription = (typeof REFUS_INSCRIPTION)[keyof typeof REFUS_INSCRIPTION];

@@ -35,6 +35,7 @@ import { PgDossierStore } from './dossiers/store.pg';
 import { ensureFieldByKey } from './crm/fields';
 import { PgPersistanceFormulaire } from './flow/persistence.pg';
 import type { DepsFormulairesMcp } from './mcp/outils-formulaires';
+import type { DepsSuppressionMcp } from './mcp/outils-suppression';
 import type { AutomationRouteDeps } from './http/automations';
 import type { WorkflowRouteDeps } from './http/workflows';
 import { PgCampaignDraftStore } from './campaign/draft-store.pg';
@@ -272,7 +273,6 @@ import type { DepsReglageRepondeur } from './repondeur/reglage';
 import { PgVersionsScenario } from './workflow/versions.pg';
 import { PgDeroule } from './workflow/deroule.pg';
 import { PgMisesEnLigne } from './mise-en-ligne/store.pg';
-import type { DepsEnvoisAuOui } from './mise-en-ligne/envois';
 import type { DepsMisesEnLigne } from './mise-en-ligne/mise-en-ligne';
 import { depsCeQuiPart } from './mise-en-ligne/ce-qui-part';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -2702,12 +2702,10 @@ async function main(): Promise<void> {
   };
 
   /**
-   * La suppression de contacts en masse depuis Claude (2026-10-26) et son oui (lot 1 du CSM virtuel, B8) : la sélection du
-   * magasin, et l'effacement de la purge de la console (la MÊME limite du jour, levée au-delà de la limite de contacts, le
-   * MÊME retrait chez l'agent de Meta). Le MCP efface lui-même par l'effacement (2026-12-17) ; le clic d'un oui de
-   * suppression proposé avant cette date l'emprunte aussi.
+   * La suppression de contacts en masse depuis Claude (2026-10-26) : la sélection du magasin, et l'effacement de la purge
+   * de la console (la MÊME limite du jour, levée au-delà de la limite de contacts, le MÊME retrait chez l'agent de Meta).
    */
-  const depsSuppression: DepsEnvoisAuOui['suppression'] = {
+  const depsSuppression: DepsSuppressionMcp = {
     selection: (tenant, cible, limite) => contactStore.selectionAEffacer(tenant, cible, limite),
     effacement: { contacts: contactStore, suppressionsDuJour: quotaSuppressions, listeDeLAgent, enVol: travauxEnVol },
   };
@@ -2917,7 +2915,6 @@ async function main(): Promise<void> {
       // Les heures de l'espace, lues comme le moteur les lit (B10, relecture de la 9b) : le MÊME store, passé entier (sa
       // méthode lit `this`).
       horaires: settingsStore,
-      suppression: depsSuppression,
       // Le consentement en masse (B10, livraison 7g-4) : le MÊME dépôt que l'action en masse de la liste des contacts, passé
       // entier (ses méthodes lisent `this`).
       consentement: contactStore,
@@ -5504,7 +5501,7 @@ async function main(): Promise<void> {
         // `POST /v1/sends` (catégorie lue chez Meta, numéro de l'espace) et les codes de confirmation (migration 0245).
         campagnes: { route: depsCampagnes, modeles: depsEnvois, confirmations: new PgConfirmations(pool) },
         // La suppression de contacts en masse depuis l'assistant (2026-10-26) : la sélection et l'effacement, que l'outil
-        // emploie lui-même depuis le 2026-12-17. Le MÊME objet que le oui.
+        // emploie lui-même.
         suppression: depsSuppression,
         // Les champs depuis l'assistant (2026-10-20) : le MÊME référentiel que l'écran et `/v1/fields`, et le champ de base
         // créé à la volée comme l'action en masse de la console.

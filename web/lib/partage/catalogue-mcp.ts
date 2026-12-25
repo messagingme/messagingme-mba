@@ -46,9 +46,9 @@ export const CATALOGUE_MCP = {
   /** Bloquer un contact (2026-10-22) : une décision qui coupe la relation avec un client, signée d'une personne. */
   block_contact: { scope: 'mcp:write', exigePersonne: true },
   /**
-   * Supprimer des contacts en masse (2026-10-26) : un aperçu et le bouton de son oui (B8), puis l'effacement, irréversible,
-   * sur le clic d'un admin, préparé au nom d'une personne, jamais d'une clé. L'aperçu n'efface rien, mais il est du scope
-   * d'écriture, comme `prepare_campaign`.
+   * Supprimer des contacts en masse (2026-10-26) : un aperçu, puis l'effacement, irréversible, que Claude fait lui-même au
+   * nom d'une personne, jamais d'une clé. L'aperçu n'efface rien, mais il est du scope d'écriture, comme
+   * `prepare_campaign`.
    */
   prepare_contacts_deletion: { scope: 'mcp:write', exigePersonne: true },
   delete_contacts: { scope: 'mcp:write', exigePersonne: true },

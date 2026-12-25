@@ -53,8 +53,6 @@ function app(depart: FrequenceMentionIa | null = null) {
         controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: false, hubspotActif: false, optoutRequestId: null, mentionIaFrequence: courant,
         timezone: 'Europe/Paris', businessHours: {}, prix: GRILLE_DEFAUT,
       }),
-      setMbaEnabled: async () => {},
-      setHubspotListsEnabled: async () => {},
       setControlHandbackSeconds: async () => {},
       setTimezone: async () => {},
       setBusinessHours: async () => {},

@@ -17,7 +17,8 @@ import type { OutilsAgentDep } from '../http/agent-tools';
  * disponibilité de l'équipe (lot 8a, `docs/superpowers/plans/2026-10-03-mcp-agent-ia.md`).
  *
  * 🔴 UNE SEULE VÉRITÉ, DEUX PORTES. L'ajout d'un outil maison sert la route de la console (`POST .../tools`) et
- * l'outil MCP `set_agent_tools` ; le mode de transfert sert `PATCH /settings/transfert-agent` et `set_transfer_mode`.
+ * l'outil MCP `set_agent_tools`. Le mode de transfert de l'espace n'a que la seconde, `set_transfer_mode` : la console
+ * le choisit par agent.
  */
 
 /** Ce que l'ajout d'outils sûrs lit et écrit du catalogue de l'agent (`PgToolCatalog`). */

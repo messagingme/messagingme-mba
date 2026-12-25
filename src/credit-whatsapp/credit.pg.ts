@@ -221,29 +221,6 @@ export class PgCreditWhatsappStore {
   }
 
   /**
-   * La régularisation d'un jour (de Paris, comme l'historique) : SA ligne est remplacée, et le solde bouge de la seule
-   * différence avec la valeur précédente du jour, sous `verrouRegularisation` (deux écritures simultanées du même jour ne
-   * débitent qu'une fois). `deltaMicroEur` est l'effet sur le solde (négatif = débit). La passe du lot E l'écrit dans sa
-   * propre transaction (`PgRegularisationStore.enregistrer`, par `regulariserWhatsapp`). 🔴 Jamais pour un écart
-   * illimité (décision du 2026-11-02) : le solde ne l'a pas payé, il va au montant à facturer. La passe le sait par les
-   * provisions du jour (`PgRegularisationStore.conditionsDuJour`), pas par l'offre du moment où elle tourne.
-   */
-  async regulariser(tenantId: string, jour: string, deltaMicroEur: number): Promise<void> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('begin');
-      await verrouRegularisation(client, tenantId, jour);
-      await regulariserWhatsapp(client, tenantId, jour, deltaMicroEur);
-      await client.query('commit');
-    } catch (err) {
-      await client.query('rollback').catch(() => undefined);
-      throw err;
-    } finally {
-      client.release();
-    }
-  }
-
-  /**
    * Les envois d'un espace par jour de Paris, depuis le 1er du mois précédent (`/ops`) : une ligne par jour, ses messages
    * par catégorie et son montant. Remplace la liste des 50 derniers envois, illisible dès quelques dizaines par jour
    * (Julien, 2026-11-20). Les rendus n'y entrent pas (Meta ne les facture pas), comme à l'historique du client. Deux

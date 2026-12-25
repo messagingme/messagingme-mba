@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { CONFIG_RECHERCHE, PROXIMITE_TITRE_MIN, termesDeRecherche } from '../agent/knowledge';
-import { texteAVectoriser, type DepotAVectoriser } from '../agent/recherche';
+import type { DepotAVectoriser } from '../agent/recherche';
 import type { DepotAide, FicheAide } from './fiches';
 
 interface Ligne {
@@ -16,8 +16,8 @@ interface Ligne {
 
 /**
  * Recherche dans `aide_fiches`, décalquée de `PgKnowledgeStore` (`src/agent/knowledge.pg.ts`) sans `tenant_id`
- * ni `agent_id`. Les primitives partagées sont importées (`termesDeRecherche`, `PROXIMITE_TITRE_MIN`,
- * `texteAVectoriser`) : deux découpages de requête finiraient par ne plus traiter les accents pareil.
+ * ni `agent_id`. Les primitives partagées sont importées (`termesDeRecherche`, `PROXIMITE_TITRE_MIN`) : deux
+ * découpages de requête finiraient par ne plus traiter les accents pareil.
  *
  * Ce que la requête mesure n'est pas un rang : `ts_rank_cd` rendait le seuil inerte, et un seul mot commun
  * suffisait à livrer une fiche. On mesure combien de termes signifiants de la question se retrouvent dans la
@@ -111,8 +111,9 @@ export class PgDepotAide implements DepotAide, DepotAVectoriser {
   }
 
   /**
-   * Écrit les vecteurs d'un lot. `texteAVectoriser` est importé : ce qu'on vectorise doit être identique des deux
-   * côtés, sinon une même question ne tomberait pas au même endroit selon la base interrogée.
+   * Écrit les vecteurs d'un lot, calculés par le balayage commun (`src/agent/recherche.ts`, `texteAVectoriser`) : ce
+   * qu'on vectorise doit être identique des deux côtés, sinon une même question ne tomberait pas au même endroit selon la
+   * base interrogée.
    */
   async ecrireVecteurs(modele: string, vecteurs: Array<{ id: string; vecteur: number[] }>): Promise<number> {
     if (vecteurs.length === 0) return 0;
@@ -126,6 +127,3 @@ export class PgDepotAide implements DepotAide, DepotAVectoriser {
     return res.rowCount ?? 0;
   }
 }
-
-/** Réexporté pour que le chargeur et le balayage lisent la même définition de ce qui est vectorisé. */
-export { texteAVectoriser };

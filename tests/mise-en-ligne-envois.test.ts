@@ -1,11 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { FicheASupprimer } from '../src/crm/contact-store.pg';
 
 /**
  * LES ENVOIS AU OUI (lot 1 du CSM virtuel, B8, plan `docs/superpowers/plans/2026-11-26-csm-lot1-h-envois-au-oui.md`) : une
- * campagne ne part, et des contacts ne s'effacent, que sur le clic d'un admin, qui relit ce qui a été montré ; une
- * exécution coupée se reprend sans rien renvoyer. Le lancement et l'effacement réels sont ceux de la console
- * (`lancerCampagne`, `effacerContacts`) : ici des espions, pour compter ce qui part.
+ * campagne ne part que sur le clic d'un admin, qui relit ce qui a été montré ; une exécution coupée se reprend sans rien
+ * renvoyer. Le lancement réel est celui de la console (`lancerCampagne`) : ici un espion, pour compter ce qui part.
  */
 const lancements = vi.hoisted(() => ({
   appels: [] as Array<{ campagne: string; quand: Date | null }>,
@@ -24,24 +22,6 @@ vi.mock('../src/campaign/lancement', async (orig) => ({
     return lancements.issue ?? (quand ? { ok: true, programmee: quand } : { ok: true, enfilee: true, reprise: false });
   }),
 }));
-const effacements = vi.hoisted(() => ({
-  appels: [] as string[][],
-  refus: null as null | { max: number },
-  /** Les fiches vivantes de l'espace, que l'effacement retire. */
-  fiches: new Map<string, FicheASupprimer>(),
-  /** Coupé après la première fiche effacée. */
-  panne: false,
-}));
-vi.mock('../src/crm/effacement', async (orig) => ({
-  ...(await orig<typeof import('../src/crm/effacement')>()),
-  effacerContacts: vi.fn(async (_d: unknown, _t: string, ids: readonly string[]) => {
-    effacements.appels.push([...ids]);
-    if (effacements.refus) return { ok: false, max: effacements.refus.max };
-    if (effacements.panne) { effacements.panne = false; effacements.fiches.delete(ids[0]!); throw new Error('coupure'); }
-    for (const id of ids) effacements.fiches.delete(id);
-    return { ok: true, bilan: { purges: ids.length, conversations: 2 * ids.length, messages: 5 * ids.length }, retirerChezMeta: () => {} };
-  }),
-}));
 
 import { accepter, proposer, reprendre } from '../src/mise-en-ligne/mise-en-ligne';
 import type { DepsEnvoisAuOui } from '../src/mise-en-ligne/envois';
@@ -52,9 +32,6 @@ import type { BusinessHours } from '../src/workflow/conditions';
 import { ADMIN, APPEL_DECLARE, AUTRE, BOITE_EMAIL, CSM, MODELE_EMAIL, T, WF, monter } from './mise-en-ligne-fixtures';
 
 const CAMPAGNE = '44444444-4444-4444-8444-444444444444';
-const C1 = '55555555-5555-4555-8555-555555555551';
-const C2 = '55555555-5555-4555-8555-555555555552';
-const C3 = '55555555-5555-4555-8555-555555555553';
 const brouillon = (o: Partial<EtatConfirme> = {}): EtatConfirme => ({
   templateName: 'promo_noel', templateLanguage: 'fr', category: 'marketing', prevueLe: null, paramMapping: [], recipientCount: 12, status: 'draft',
   ratePerMinute: 60, reessayer: true,
@@ -88,22 +65,13 @@ function monterEnvois(o: { offre?: 'base' | 'pro' } = {}) {
     horaires: {
       horairesEffectifs: async (t: string) => { horaires.lus.push(t); return { timezone: 'Europe/Paris', businessHours: horaires.heures }; },
     },
-    suppression: {
-      selection: async (t: string, cible: { ids?: string[] }, limite: number) => (t !== T || !cible.ids
-        ? []
-        : cible.ids.map((id) => effacements.fiches.get(id)).filter((f): f is FicheASupprimer => f !== undefined).slice(0, limite)),
-      effacement: {},
-    },
   } as unknown as DepsEnvoisAuOui;
   const m = monter({ envois, ...(o.offre ? { offre: o.offre } : {}) });
   return { ...m, campagnes, pauses, jusquas, horaires };
 }
 
-const fiche = (id: string, nom: string): FicheASupprimer => ({ id, profileName: nom, phoneE164: '+33612345678', bsuid: null, createdAt: '2026-01-01T00:00:00.000Z' });
-
 beforeEach(() => {
   lancements.appels.length = 0; lancements.issue = null; lancements.panne = null; lancements.apres = null;
-  effacements.appels.length = 0; effacements.refus = null; effacements.panne = false; effacements.fiches.clear();
 });
 
 async function proposeeCampagne(m: ReturnType<typeof monterEnvois>): Promise<string> {
@@ -582,73 +550,6 @@ describe('le oui d’une campagne dit ses heures, ce que devient une réponse et
     const v = await reprendre(m.deps, T, id);
     expect(lancements.appels).toEqual([]);
     expect(v.ok && v.valeur).toMatchObject({ etat: 'echouee', actions: [{ resultat: { ok: false, code: 'modifiee' } }] });
-  });
-});
-
-describe('le oui d’une suppression de contacts (CSM, B8)', () => {
-  const trois = () => {
-    for (const [id, nom] of [[C1, 'Alice Martin'], [C2, 'Bruno Petit'], [C3, 'Chloé Roux']] as const) effacements.fiches.set(id, fiche(id, nom));
-  };
-  async function proposeeSuppression(m: ReturnType<typeof monterEnvois>, ids = [C3, C1, C2]): Promise<string> {
-    const r = await proposer(m.deps, T, CSM, [{ type: 'suppression', contacts: ids }]);
-    if (!r.ok) throw new Error(`refusée : ${r.erreur}`);
-    return r.valeur.id;
-  }
-
-  it('le bouton dit combien ; rien n’est effacé avant le clic ; 🔴 rien du contact n’est gardé, ni nom ni numéro', async () => {
-    const m = monterEnvois();
-    trois();
-    const id = await proposeeSuppression(m);
-    expect(effacements.appels).toEqual([]);
-    const gardee = JSON.stringify(await m.store.lire(T, id));
-    expect(gardee).toContain('Supprimer 3 contacts');
-    for (const donnee of ['Alice', 'Bruno', 'Chloé', '612345678']) expect(gardee).not.toContain(donnee);
-  });
-
-  it('🔴 le clic efface EXACTEMENT les fiches montrées, et laisse la trace de la purge, signée de l’admin', async () => {
-    const m = monterEnvois();
-    trois();
-    const v = await accepter(m.deps, T, await proposeeSuppression(m), ADMIN);
-    expect(effacements.appels).toEqual([[C1, C2, C3]]);
-    expect(v.ok && v.valeur.actions[0]!.resultat).toEqual({ ok: true, etat: 'supprimes', contacts: 3, conversations: 6, messages: 15 });
-    const purges = m.audit.filter((a) => a.action === 'contact.purged');
-    expect(purges).toHaveLength(3);
-    for (const p of purges) expect(p).toMatchObject({ userId: ADMIN.userId, detail: { lot: 3, via: 'mise_en_ligne' } });
-  });
-
-  it('🔴 une fiche a changé depuis le bouton (effacée ailleurs) : le clic est refusé, rien n’est effacé', async () => {
-    const m = monterEnvois();
-    trois();
-    const id = await proposeeSuppression(m);
-    effacements.fiches.delete(C2);
-    expect(await accepter(m.deps, T, id, ADMIN)).toMatchObject({ ok: false, statut: 409, details: { code: 'modifiee' } });
-    expect(effacements.appels).toEqual([]);
-  });
-
-  it('la limite du jour de la Free : le refus est noté, rien n’est effacé ; la Free peut dire oui', async () => {
-    const m = monterEnvois({ offre: 'base' });
-    trois();
-    effacements.refus = { max: 50 };
-    const v = await accepter(m.deps, T, await proposeeSuppression(m), ADMIN);
-    expect(v.ok && v.valeur).toMatchObject({ etat: 'echouee', actions: [{ resultat: { ok: false, code: 'plan_limit_reached' } }] });
-    expect(effacements.fiches.size).toBe(3);
-  });
-
-  it('🔴 une exécution coupée se reprend avec les fiches qui RESTENT', async () => {
-    const m = monterEnvois();
-    trois();
-    const id = await proposeeSuppression(m);
-    effacements.panne = true;
-    const coupee = await accepter(m.deps, T, id, ADMIN);
-    expect(coupee.ok && coupee.valeur.etat).toBe('interrompue');
-    const v = await reprendre(m.deps, T, id);
-    expect(effacements.appels).toEqual([[C1, C2, C3], [C2, C3]]);
-    expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'supprimes', contacts: 2 } }] });
-  });
-
-  it('aucun de ces contacts n’existe plus : refusée dès la préparation', async () => {
-    const m = monterEnvois();
-    expect(await proposer(m.deps, T, CSM, [{ type: 'suppression', contacts: [C1] }])).toMatchObject({ ok: false, statut: 409 });
   });
 });
 

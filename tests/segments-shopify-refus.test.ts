@@ -61,7 +61,6 @@ describe('la garde du critère de segment Shopify', () => {
   const lectures: Array<[string, (c: PgContactStore, f: ContactFilters) => Promise<unknown>]> = [
     ['query', (c, f) => c.query(T, f)],
     ['count', (c, f) => c.count(T, f)],
-    ['idsForFilters', (c, f) => c.idsForFilters(T, f)],
     ['applyEditsMany', (c, f) => c.applyEditsMany(T, { filters: f }, { addTags: ['vip'] })],
     ['contactIdsForTarget', (c, f) => c.contactIdsForTarget(T, { filters: f })],
     ['selectionAEffacer', (c, f) => c.selectionAEffacer(T, { filters: f }, 10)],

@@ -7,31 +7,31 @@
 /** Ce que `propose_go_live` demande : publier, restaurer, brancher le répondeur. */
 export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
 /**
- * Les envois au oui (lot 1 du CSM virtuel, B8) : lancer, programmer ou reprendre une campagne, effacer des contacts,
- * envoyer un modèle ou faire partir un scénario vers UNE personne, choisir l'appel de connecteur prévenu à chaque
- * désabonnement (B10, livraison 1c : des données partent chez un tiers), et effacer les messages d'une conversation (B10,
- * livraison 2b : rien ne les rattrape), supprimer un agent IA (B10, livraison 3b), renvoyer une campagne à un
- * destinataire en échec (B10, livraison 5a), et les gestes payants de l'offre (B10, livraison 6a : un utilisateur, un pack
- * de contacts ou un numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer
- * avant la fin de l'essai : la carte est débitée dès le clic), et les révocations du compte (B10, livraison 6b : une clé
- * d'API, une application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en
- * masse (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse), et la suppression d'un scénario fait
- * dans la console (B10, livraison 7g-6 : ses parcours en cours s'arrêtent). Ils sont préparés par LEURS outils
+ * Les envois au oui (lot 1 du CSM virtuel, B8) : lancer, programmer ou reprendre une campagne, envoyer un modèle ou
+ * faire partir un scénario vers UNE personne, choisir l'appel de connecteur prévenu à chaque désabonnement (B10,
+ * livraison 1c : des données partent chez un tiers), et effacer les messages d'une conversation (B10, livraison 2b :
+ * rien ne les rattrape), supprimer un agent IA (B10, livraison 3b), renvoyer une campagne à un destinataire en échec
+ * (B10, livraison 5a), et les gestes payants de l'offre (B10, livraison 6a : un utilisateur, un pack de contacts ou un
+ * numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer avant la fin
+ * de l'essai : la carte est débitée dès le clic), et les révocations du compte (B10, livraison 6b : une clé d'API, une
+ * application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en masse
+ * (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse), et la suppression d'un scénario fait dans
+ * la console (B10, livraison 7g-6 : ses parcours en cours s'arrêtent). Ils sont préparés par LEURS outils
  * (`prepare_campaign`, `control_campaign`, `set_contacts_consent`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
  * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
- * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`, `set_number_link`,
- * `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`, `set_incoming_webhook_secret`,
- * `delete_email_account`, `update_email_template`, `delete_email_template`, `publish_whatsapp_form`,
- * `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`, `publish_meta_agent_tools`,
- * `update_connector_system` quand une adresse change, `prepare_channel_post` : un post de chaîne part à tous ses abonnés),
- * jamais par
- * `propose_go_live`, et chacun est SEUL dans sa mise en ligne. Le robot qui répondra au client (lot 2 du CSM virtuel, B1 :
- * un agent IA, un scénario ou l'agent de Meta désigné par `set_default_responder`, `configuration_repondeur`) suit la même
- * règle, sans être un envoi : son relevé et son exécution vivent dans `src/mise-en-ligne/repondeur.ts`.
+ * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`,
+ * `set_number_link`, `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`,
+ * `set_incoming_webhook_secret`, `delete_email_account`, `update_email_template`, `delete_email_template`,
+ * `publish_whatsapp_form`, `delete_whatsapp_form`, `update_automation`, `delete_scenario`, `delete_widget`,
+ * `publish_meta_agent_tools`, `update_connector_system` quand une adresse change, `prepare_channel_post` : un post de
+ * chaîne part à tous ses abonnés), jamais par `propose_go_live`, et chacun est SEUL dans sa mise en ligne. Le robot qui
+ * répondra au client (lot 2 du CSM virtuel, B1 : un agent IA, un scénario ou l'agent de Meta désigné par
+ * `set_default_responder`, `configuration_repondeur`) suit la même règle, sans être un envoi : son relevé et son
+ * exécution vivent dans `src/mise-en-ligne/repondeur.ts`.
  */
 export const TYPES_ENVOI = [
-  'campagne', 'suppression', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
+  'campagne', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
@@ -59,7 +59,10 @@ export type ResultatAction =
    * attente montrés au clic.
    */
   | { ok: true; etat: 'envoyee' | 'programmee' | 'reprise' | 'deja_partie'; destinataires: number }
-  /** Une suppression : ce que CETTE exécution a effacé (une reprise après une coupure ne recompte pas le déjà fait). */
+  /**
+   * Une suppression de contacts acceptée avant le 2026-12-17 : Claude supprime lui-même depuis (`delete_contacts`), plus
+   * rien n'écrit ce résultat. La page le relit sur une mise en ligne de cette époque.
+   */
   | { ok: true; etat: 'supprimes'; contacts: number; conversations: number; messages: number }
   /**
    * Un consentement posé en masse (B10, livraison 7g-4) : `contacts`, les fiches que CETTE exécution a passées au statut

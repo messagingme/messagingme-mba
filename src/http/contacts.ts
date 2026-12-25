@@ -422,8 +422,8 @@ export type ConsentementEnMasse = 'opted_in' | 'opted_out';
  * oui de `set_contacts_consent` (B10, livraison 7g-4) : l'écriture du mini-CRM (`applyEditsMany`, autorité
  * `action_en_masse` : 🔴 un STOP n'y est jamais levé, et chaque fiche qui passe à `opted_out` part à l'appel prévenu), puis
  * la trace `contact.optin` ou `contact.optout` au nom de l'auteur, avec les deux nombres. `complement` : ce que l'appelant
- * ajoute au détail (le oui y dit `via: 'mise_en_ligne'`, comme la purge qu'il porte, et son identifiant : le geste a été
- * préparé par Claude, puis cliqué par l'admin).
+ * ajoute au détail (le oui y dit `via: 'mise_en_ligne'` et son identifiant : le geste a été préparé par Claude, puis cliqué
+ * par l'admin).
  */
 export async function basculerConsentementEnMasse(
   deps: { contacts: Pick<ContactsDep, 'applyEditsMany'>; audit: AuditSink },
@@ -577,7 +577,7 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
 
   /**
    * Historique d'un contact : campagnes reçues et conversations tenues. Lecture seule, admin. Le segment
-   * `/history` évite une ambiguïté de routage avec `/contacts/count` et `/contacts/ids` (`src/http/import.ts`).
+   * `/history` évite une ambiguïté de routage avec `/contacts/count` (`src/http/import.ts`).
    */
   app.get('/tenants/:tenantId/contacts/:contactId/history', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -591,7 +591,7 @@ export function registerContacts(app: FastifyInstance, deps: ContactsRouteDeps, 
    * Une fiche par son identifiant (parité des deux CSM, lot 7) : la page des contacts l'ouvre quand le CSM de la console
    * vient de l'écrire (`?contact=`), même hors de la page de la liste affichée. La MÊME ligne que la liste (`getById`,
    * filtrée sur l'espace, une fiche supprimée exclue), sous la même garde. Le segment `/fiche` évite toute ambiguïté de
-   * routage avec `/contacts/count`, `/contacts/ids` et les autres lectures nommées.
+   * routage avec `/contacts/count` et les autres lectures nommées.
    */
   app.get('/tenants/:tenantId/contacts/:contactId/fiche', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);

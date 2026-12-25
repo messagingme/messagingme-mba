@@ -26,8 +26,8 @@ import type { Session } from '@/lib/session';
  * 🔴 Le bouton ne part qu'une demi-seconde après chaque retour sur la page (`useArme`), comme ceux qui accordent un accès.
  */
 export default function MiseEnLignePage() {
-  // L'accueil, ouvert à toutes les offres : la Free y vient dire oui à une suppression de contacts (B8). Le serveur juge
-  // chaque action (une publication exige les scénarios).
+  // L'accueil, ouvert à toutes les offres : la Free y vient dire oui à un modèle envoyé à une personne, par exemple (B8). Le
+  // serveur juge chaque action (une publication exige les scénarios).
   // Le lien de l'e-mail du suivi après séance porte l'espace (`&e=`, lot 6 du CSM, 6.3) : `EspaceDuLien` bascule sur lui
   // AVANT que la page ne lise la mise en ligne dans le mauvais. Suspense : `useSearchParams` l'exige au build (Next 15).
   return (
@@ -164,11 +164,12 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
       case 'branche': return t('branché', 'switched on');
       case 'debranche': return t('débranché', 'switched off');
       case 'publie': return t('publié', 'published');
-      // Les envois au oui (B8) : une campagne, une suppression de contacts.
+      // Les envois au oui (B8) : une campagne.
       case 'envoyee': return t(`part à ${r.destinataires} contact(s)`, `sending to ${r.destinataires} contact(s)`);
       case 'programmee': return t('programmée à sa date', 'scheduled for its date');
       case 'reprise': return t(`reprise : ${r.destinataires} contact(s) en attente la reçoivent`, `resumed: ${r.destinataires} waiting contact(s) receive it`);
       case 'deja_partie': return t('déjà partie : rien n’a été renvoyé', 'had already left: nothing was sent again');
+      // Une suppression de contacts acceptée avant le 2026-12-17 : plus aucune ne se propose (`ResultatAction`).
       case 'supprimes': return t(`${r.contacts} contact(s) supprimé(s)`, `${r.contacts} contact(s) deleted`);
       // Le consentement posé en masse (B10, livraison 7g-4) : les mots de la liste des contacts (« Passer en opt-in »).
       case 'consentement_pose': {

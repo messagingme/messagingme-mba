@@ -1,5 +1,4 @@
 import type { UserFieldKind } from '../../web/lib/partage/champs';
-import type { CsvColumnTarget } from '../../web/lib/partage/cle-champ';
 export type { CsvColumnChoice as ColumnChoice, CsvColumnMapping as ColumnMapping } from '../../web/lib/partage/cle-champ';
 
 /** Les types d'un champ perso, partagés avec la console. */
@@ -12,9 +11,6 @@ export interface UserFieldDef {
   /** Code public « fld_<client>_<ulid> ». Absent ou null pour un champ ancien que le backfill n'a pas traité. */
   code?: string | null;
 }
-
-/** Cible d'une colonne CSV : attribut standard, champ perso, ou ignorée. */
-export type ColumnTargetKind = CsvColumnTarget;
 
 export interface ImportReport {
   created: number;

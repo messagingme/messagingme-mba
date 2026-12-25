@@ -39,9 +39,6 @@ export interface DepsSansWhatsapp {
   audit: AuditSink;
 }
 
-/** Le puits de l'accusé (`processStatuses`) : enfile le job d'un message en échec 131026, rien d'autre. */
-export type EnfilerSansWhatsapp = (job: JobSansWhatsapp) => Promise<void>;
-
 export async function traiterSansWhatsapp(deps: DepsSansWhatsapp, data: unknown): Promise<void> {
   const job = schemaJob.safeParse(data);
   // Un job illisible ne se rejoue pas mieux : il est jeté, et le dit.

@@ -84,8 +84,6 @@ export interface InboxDep extends ConversationsRepondre {
   ouvrirConversationDuContact(tenantId: string, contactId: string): Promise<string | null>;
   /** Nombre de conversations non lues (pastille du menu). 0 -> la pastille ne s'affiche pas. */
   countUnread(tenantId: string, portee: PorteeActeur): Promise<number>;
-  /** Nombre de conversations « À traiter ». */
-  countATraiter(tenantId: string, portee: PorteeActeur): Promise<number>;
   /** Les compteurs du menu de dossiers, plus la charge par membre. */
   compterConversations(tenantId: string, portee: PorteeActeur): Promise<CompteursInbox>;
   /**
@@ -433,8 +431,8 @@ export function registerInbox(
     invaliderCompteurs(tenant);
     return reply.code(200).send({ messageId: issue.messageId, journal: issue.journal });
   };
-  // Micro-cache des compteurs, un par serveur construit (deux instances de test ne partagent rien). Trois
-  // compteurs (non-lus, à traiter, menu de dossiers), d'où la seconde instance juste en dessous.
+  // Micro-cache des compteurs, un par serveur construit (deux instances de test ne partagent rien). Deux
+  // compteurs (non-lus, menu de dossiers), d'où la seconde instance juste en dessous.
   const compteurs = cacheCourt<number>(COMPTEURS_TTL_MS);
   /**
    * 🔴 Depuis le lot 4 des groupes, CHAQUE compteur est celui d'un acteur (ce qu'il voit) : sa clé porte le rôle et
@@ -448,7 +446,6 @@ export function registerInbox(
    */
   const cleCompteurs = (req: FastifyRequest): string => (req.auth?.role === 'admin' ? 'admin' : cleActeur(req));
   const cleUnread = (tenant: string, req: FastifyRequest): string => `unread:${tenant}:${cleCompteurs(req)}`;
-  const cleATraiter = (tenant: string, req: FastifyRequest): string => `todo:${tenant}:${cleCompteurs(req)}`;
   /**
    * Le même mécanisme, une seconde instance : le menu de dossiers rend un objet, pas un nombre, et le cache est
    * typé. Ce qui compte est qu'il n'y ait qu'un endroit où l'on invalide, juste en dessous.
@@ -462,7 +459,6 @@ export function registerInbox(
   const invaliderCompteurs = (tenant: string): void => {
     // Par préfixe : chaque clé porte l'acteur, donc invalider `unread:<espace>` tout court ne toucherait aucune entrée.
     compteurs.invaliderPrefixe(`unread:${tenant}:`);
-    compteurs.invaliderPrefixe(`todo:${tenant}:`);
     compteursMenu.invaliderPrefixe(`menu:${tenant}:`);
     attentes.invaliderPrefixe(`attente:${tenant}:`);
   };
@@ -608,8 +604,8 @@ export function registerInbox(
    */
   app.get('/tenants/:tenantId/conversations/counts', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    // `deps.inbox.compterConversations(...)` dans la fermeture, jamais une référence détachée : même raison que
-    // pour `todo-count` juste en dessous.
+    // `deps.inbox.compterConversations(...)` dans la fermeture, jamais une référence détachée : un store de
+    // production y perdrait son `this`.
     const portee = await porteeDeLaRequete(req, tenant);
     const compte = await compteursMenu.lire(cleMenu(tenant, req), () => deps.inbox.compterConversations(tenant, portee));
     return reply.code(200).send(compte);
@@ -807,18 +803,6 @@ export function registerInbox(
     const r = await deps.traducteur.traduire(tenant, b.texte.trim(), b.cible.trim().toLowerCase());
     if (r === null) return reply.code(422).send({ error: 'la traduction a échoué, réessayez dans un instant' });
     return reply.code(200).send({ texte: r.texte, langueSource: r.langueSource, cible: b.cible.trim().toLowerCase() });
-  });
-
-  /**
-   * Déclarée avant `/conversations/:conversationId` : `todo-count` n'est pas un identifiant.
-   */
-  app.get('/tenants/:tenantId/conversations/todo-count', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    // `deps.inbox.countATraiter(...)` dans la fermeture, jamais une référence détachée : un store de production y
-    // perdrait son `this`.
-    const portee = await porteeDeLaRequete(req, tenant);
-    const count = await compteurs.lire(cleATraiter(tenant, req), () => deps.inbox.countATraiter(tenant, portee));
-    return reply.code(200).send({ count });
   });
 
   /**

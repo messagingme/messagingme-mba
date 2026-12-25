@@ -1,16 +1,16 @@
 import type { z } from 'zod';
 import { ajoutSchema, drapeauSchema, patchSchema } from '../../src/http/agent-tools';
 import {
-  corpsAttestation, corpsBranchement, corpsPause, corpsEtiquettes, corpsImport, corpsLigne, corpsRattrapage, corpsReglage, corpsSegments, corpsSynchroEtiquettes,
+  corpsAttestation, corpsBranchement, corpsPause, corpsEtiquettes, corpsImport, corpsLigne, corpsRattrapage, corpsSegments, corpsSynchroEtiquettes,
 } from '../../src/http/shopify';
 import { corpsPacksSchema, corpsResiliationSchema, corpsRendreSchema, corpsEssaiSchema, corpsSchema, corpsSiegesSchema } from '../../src/http/offre-paiement';
-import { corpsQuiRepond, corpsRepondeur } from '../../src/http/agents';
+import { corpsQuiRepond } from '../../src/http/agents';
 import { corpsAffectation, corpsEnvoiFichier, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../../src/http/inbox';
 import { CORPS_OPTION, CORPS_PLACES } from '../../src/http/credit-whatsapp';
 import { majSchema as majEmailsSchema } from '../../src/http/emails-moi';
 import { nomEspaceSchema } from '../../src/http/users';
 import {
-  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModePassage, corpsModeTransfert, corpsPousseeOptout, corpsReprise,
+  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModePassage, corpsPousseeOptout, corpsReprise,
 } from '../../src/http/settings';
 import { corpsActivation, corpsDemandeCode } from '../../src/http/embedded-signup';
 import { corpsSupport } from '../../src/http/support';
@@ -260,10 +260,6 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   'POST /integrations/woocommerce/commandes/rattrapage': { schema: corpsRattrapageWoo },
   // Le chantier Shopify à part est fini le 2026-11-26 : l'interrupteur d'une automation, son délai, et l'attestation.
   'PUT /integrations/shopify/lignes/:evenement': { schema: corpsLigne, noms: { actif: 'active', delaiMinutes: 'delay_minutes', agentId: 'agent_id' } },
-  'PATCH /integrations/shopify/messages/:evenement': {
-    schema: corpsReglage, noms: { delaiMinutes: 'delay_minutes' },
-    absents: { consentementAffirme: 'ignoré par la route depuis l’attestation du 2026-11-20 : l’outil atteste par customers_consent_attested' },
-  },
   'POST /integrations/shopify/attestation': {
     schema: corpsAttestation, noms: { coche: 'customers_consent_attested' },
     absents: { langue: 'l’outil enregistre la phrase en français, la langue de la console d’origine' },
@@ -504,7 +500,6 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
 
   // Les réglages, lus par leur schéma depuis la livraison 8c-1 de B10. Le débranchement de la poussée se dit « none »
   // dans l'outil (voir ECARTS) ; les jours des heures d'ouverture s'y appellent `hours`, à côté du fuseau (6b).
-  'PATCH /settings/transfert-agent': { schema: corpsModeTransfert },
   'PATCH /settings/poussee-optout': { schema: corpsPousseeOptout },
   // Le mode de passage de l'agent de Meta (lot 7 du CSM, livraison 7.4).
   'PATCH /settings/mba-handoff': { schema: corpsModePassage },
@@ -549,7 +544,6 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
 
   // Les agents IA et le répondeur
   'PUT /repondeur': { schema: corpsQuiRepond },
-  'PUT /agents/repondeur': { schema: corpsRepondeur },
   'POST /agents': { schema: creationAgent },
   // Le libellé et le nom donné au contact par update_agent, l'inactivité et le contact inconnu par set_agent_limits (B10,
   // livraison 7g-2).

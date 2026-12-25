@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { programmerMenage, type DepsMenage } from '../src/workflow/modeles-de-bloc';
-import { DELAI_OUBLI_MS, REESSAI_OUBLI_MS, traiterOubli, type JobOubli } from '../src/shopify/preparation';
+import { DELAI_OUBLI_MS, ESSAIS_OUBLI, REESSAI_OUBLI_MS, traiterOubli, type JobOubli } from '../src/shopify/preparation';
 import type { LigneModeleDeBloc } from '../src/workflow/modeles-de-bloc.pg';
 import type { WorkflowGraph } from '../src/workflow/graph';
 
@@ -75,7 +75,6 @@ describe('le travail du ménage d’un template de bloc (worker)', () => {
   function monterOubli(o: { marque?: boolean; nomme?: boolean; issue?: { ok: true } | { ok: false; message: string } } = {}) {
     const journal = { supprimes: [] as string[], programmes: [] as Array<{ job: JobOubli; quand: Date }>, nommes: [] as string[] };
     const deps = {
-      store: { messages: async () => [], attentes: async () => [] },
       blocs: { desModelesDAutomation: async (_t: string, paires: ReadonlyArray<{ modele: string; langue: string }>) => (o.marque === false ? [] : paires.map((p) => ligne(p.modele))) },
       scenarios: { nommeLeModele: async (_t: string, modele: string) => { journal.nommes.push(modele); return o.nomme === true; } },
       supprimerModele: async (_t: string, nom: string) => { journal.supprimes.push(nom); return o.issue ?? { ok: true as const }; },
@@ -97,16 +96,23 @@ describe('le travail du ménage d’un template de bloc (worker)', () => {
     expect(journal.supprimes).toEqual(['commande_payee_mh1']);
   });
 
-  it('🔴 sans sa marque (aucune ligne de bloc), rien ne se supprime ; un travail sans langue non plus', async () => {
+  it('🔴 sans sa marque (aucune ligne de bloc), rien ne se supprime ; un travail mal formé non plus', async () => {
     const sans = monterOubli({ marque: false });
     expect(await traiterOubli(sans.deps, job)).toBe('ignore');
-    expect(await traiterOubli(sans.deps, { tenantId: T, modele: 'commande_payee_mh1', essai: 0, type: 'bloc' })).toBe('ignore');
-    expect(sans.journal.supprimes).toEqual([]);
+    const { deps, journal } = monterOubli();
+    const { type: _type, ...sansType } = job;
+    const { langue: _langue, ...sansLangue } = job;
+    for (const malForme of [sansType, sansLangue, { tenantId: T }, null]) expect(await traiterOubli(deps, malForme)).toBe('ignore');
+    expect([...sans.journal.supprimes, ...journal.supprimes]).toEqual([]);
   });
 
-  it('🔴 un refus (campagne active) se retente une heure plus tard, avec son type et sa langue', async () => {
-    const { deps, journal } = monterOubli({ issue: { ok: false, message: 'template utilisé par une campagne active' } });
+  it('🔴 un refus (campagne active) se retente une heure plus tard, avec son type et sa langue, puis s’abandonne', async () => {
+    const issue = { ok: false as const, message: 'template utilisé par une campagne active' };
+    const { deps, journal } = monterOubli({ issue });
     expect(await traiterOubli(deps, job)).toBe('reessai');
     expect(journal.programmes).toEqual([{ job: { ...job, essai: 1 }, quand: new Date(MAINTENANT + REESSAI_OUBLI_MS) }]);
+    const dernier = monterOubli({ issue });
+    expect(await traiterOubli(dernier.deps, { ...job, essai: ESSAIS_OUBLI - 1 })).toBe('abandon');
+    expect(dernier.journal.programmes).toEqual([]);
   });
 });

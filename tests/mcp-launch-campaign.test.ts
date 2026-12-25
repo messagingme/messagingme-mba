@@ -51,7 +51,7 @@ function monterLancement(o: {
     defaultRatePerMinute: 0,
     plafondLePlusBas: 80,
   };
-  const m = monter({ envois: { campagnes: route, suppression: { selection: async () => [], effacement: {} } } as unknown as DepsEnvoisAuOui });
+  const m = monter({ envois: { campagnes: route } as unknown as DepsEnvoisAuOui });
   const d = {
     couteux: { consommer: async () => { trace.push('plafond'); return { accepte: true, attenteMs: 0 }; } },
     campagnes: { route },

@@ -58,8 +58,6 @@ function app(branche: string | null = null) {
         controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: false, hubspotActif: false, optoutRequestId: courant, mentionIaFrequence: null, prix: GRILLE_DEFAUT,
         timezone: 'Europe/Paris', businessHours: {},
       }),
-      setMbaEnabled: async () => {},
-      setHubspotListsEnabled: async () => {},
       setControlHandbackSeconds: async () => {},
       setTimezone: async () => {},
       setBusinessHours: async () => {},

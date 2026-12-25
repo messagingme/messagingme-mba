@@ -54,7 +54,6 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     offset: outil('find_contacts', 'offset'),
   },
   'GET /contacts/count': CIBLE_DES_CONTACTS,
-  'GET /contacts/ids': CIBLE_DES_CONTACTS,
   // Les sélecteurs du volet Shopify des contacts (B10, livraison 7f-2) : le même texte cherché, dans les trois listes.
   'GET /contacts/segments/produits': { q: outil('get_shopify_state', 'search') },
   'GET /contacts/segments/collections': { q: outil('get_shopify_state', 'search') },

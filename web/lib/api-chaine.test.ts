@@ -7,11 +7,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
  *
  *  1. 🔴 UN CHEMIN EST UNE CHAÎNE DE CARACTÈRES, donc le compilateur ne voit rien. Au lot précédent, un
  *     écran tapait `/connexion` quand le serveur montait `/connection` : aucun test de composant ne pouvait
- *     l'attraper, seulement un 404 découvert à l'écran. Les dix chemins sont donc comparés un par un aux
+ *     l'attraper, seulement un 404 découvert à l'écran. Les chemins sont donc comparés un par un aux
  *     routes réellement montées par `src/http/channels-me.ts`, méthode comprise.
- *  2. Il y a DIX routes. Le plan en annonçait huit et oubliait `POST /links/:id/enable`, qui est le seul
- *     chemin de réparation d'un lien dont l'allumage automatique a échoué. Un front qui ne le câble pas
- *     laisse un bouton mort sans recours visible, alors que le serveur sait le rallumer.
+ *  2. `POST /links/:id/enable` est le seul chemin de réparation d'un lien dont l'allumage automatique a échoué. Un
+ *     front qui ne le câble pas laisse un bouton mort sans recours visible, alors que le serveur sait le rallumer.
  *  3. Les bornes de saisie sont recopiées à la main depuis les schémas Zod du serveur (`web/` n'importe
  *     jamais `src/`). Une recopie non testée dérive : le plan portait 60 pour une phrase que le serveur
  *     accepte à 300.
@@ -35,7 +34,7 @@ vi.mock('./http', () => ({
 import {
   MAX_MEDIA_URL, MAX_PHRASE, MAX_TEXTE_POST,
   allumerLienChaine, creerLienChaine, debrancherChaine, demanderActivationChaine, enregistrerConnexionChaine,
-  eteindreLienChaine, getConnexionChaine, listerConversationsChaine, listerLiensChaine, listerPostsChaine,
+  getConnexionChaine, listerConversationsChaine, listerLiensChaine, listerPostsChaine,
   nomDeLaChaine, publierPostChaine,
   testerConnexionChaine,
   type ReponseConnexionChaine,
@@ -56,11 +55,12 @@ afterEach(() => {
 /** La méthode telle que `request` la verra : absente veut dire GET, comme dans `web/lib/http.ts`. */
 const methode = (init?: RequestInit): string => (init?.method ?? 'GET').toUpperCase();
 
-describe('api-chaine : les douze chemins gelés', () => {
+describe('api-chaine : les onze chemins gelés', () => {
   /**
    * 🔴 LE TEST CENTRAL. Chaque ligne est recopiée de `src/http/channels-me.ts` : la base y vaut
-   * `/tenants/:tenantId/channels-me`, et les douze `app.<verbe>` suivent. Si une route bouge côté serveur,
-   * c'est ici que ça casse, pas devant un client.
+   * `/tenants/:tenantId/channels-me`, et les `app.<verbe>` suivent. Si une route bouge côté serveur,
+   * c'est ici que ça casse, pas devant un client. Il y manque la seule que la console n'appelle pas,
+   * `POST /links/:id/disable` : éteindre un lien se demande à Claude (`set_channel_link`).
    */
   const CONTRAT: Array<{ nom: string; appel: () => Promise<unknown>; verbe: string; chemin: string }> = [
     { nom: 'GET /connection', verbe: 'GET', chemin: `/tenants/${T}/channels-me/connection`,
@@ -76,8 +76,6 @@ describe('api-chaine : les douze chemins gelés', () => {
       appel: () => listerLiensChaine(T) },
     { nom: 'POST /links', verbe: 'POST', chemin: `/tenants/${T}/channels-me/links`,
       appel: () => creerLienChaine(T, { workflowId: 'w', phrase: 'p' }) },
-    { nom: 'POST /links/:id/disable', verbe: 'POST', chemin: `/tenants/${T}/channels-me/links/${ID}/disable`,
-      appel: () => eteindreLienChaine(T, ID) },
     { nom: 'POST /links/:id/enable', verbe: 'POST', chemin: `/tenants/${T}/channels-me/links/${ID}/enable`,
       appel: () => allumerLienChaine(T, ID) },
     { nom: 'GET /posts', verbe: 'GET', chemin: `/tenants/${T}/channels-me/posts`,
@@ -97,11 +95,11 @@ describe('api-chaine : les douze chemins gelés', () => {
     expect(methode(appels[0]!.init)).toBe(verbe);
   });
 
-  it('🔴 il y a DOUZE routes : `enable` repare un bouton mort, `conversations` mesure, DELETE debranche', () => {
+  it('🔴 la console en appelle ONZE : `enable` repare un bouton mort, `conversations` mesure, DELETE debranche', () => {
     // ⚠️ CE COMPTE EST LE MECANISME, pas une decoration : une route ajoutee cote serveur sans sa ligne ici
     // sort du gel. Le lot du 2026-09-07 a justement ajoute `GET /links/conversations` sans l y inscrire, et
     // rien n a cassé : le contrat gelait alors dix routes sur onze.
-    expect(CONTRAT).toHaveLength(12);
+    expect(CONTRAT).toHaveLength(11);
     expect(CONTRAT.map((c) => c.nom)).toContain('POST /links/:id/enable');
     expect(CONTRAT.map((c) => c.nom)).toContain('GET /links/conversations');
     expect(CONTRAT.map((c) => c.nom)).toContain('DELETE /connection');
@@ -166,10 +164,9 @@ describe('api-chaine : ce qui part dans le corps', () => {
     expect(JSON.parse(String(appels[0]!.init!.body))).toEqual({ message: '' });
   });
 
-  it('les deux lectures et les deux interrupteurs n envoient AUCUN corps', async () => {
+  it('les deux lectures et l allumage n envoient AUCUN corps', async () => {
     await getConnexionChaine(T);
     await listerLiensChaine(T);
-    await eteindreLienChaine(T, ID);
     await allumerLienChaine(T, ID);
     for (const a of appels) expect(a.init?.body).toBeUndefined();
   });

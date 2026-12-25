@@ -30,8 +30,6 @@ export const PAGES_OPS = [
   },
 ] as const;
 
-export type ClePageOps = (typeof PAGES_OPS)[number]['cle'];
-
 /** La borne de la base (`ops_pages.html`, migration 0357), pour refuser avant elle avec un message qui dit quoi. */
 export const OCTETS_MAX_PAGE = 3_000_000;
 /** Le corps JSON d'un chargement : le HTML échappé y prend plus de place que dans la base. */

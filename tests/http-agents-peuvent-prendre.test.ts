@@ -45,8 +45,6 @@ function app(o: { cable?: boolean } = {}) {
         controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: courant, hubspotActif: false,
         optoutRequestId: null, mentionIaFrequence: null, timezone: 'Europe/Paris', businessHours: {}, prix: GRILLE_DEFAUT,
       }),
-      setMbaEnabled: async () => {},
-      setHubspotListsEnabled: async () => {},
       setControlHandbackSeconds: async () => {},
       setTimezone: async () => {},
       setBusinessHours: async () => {},

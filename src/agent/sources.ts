@@ -62,12 +62,6 @@ export interface SourceVue {
   oauth: ConfigOAuth | null;
   /** Le secret existe-t-il. Sa valeur ne sort jamais du serveur. */
   aAuthentification: boolean;
-  /**
-   * Le secret actuel a-t-il déjà été posé chez Meta ? Meta ne rend jamais un secret, on ne peut pas comparer :
-   * le drapeau retombe à `false` dès qu'on touche à l'authentification, et la publication suivante repose le
-   * secret. À secret inchangé, publier deux fois ne fait rien.
-   */
-  secretPublie: boolean;
   status: StatutSource;
   lastOkAt: string | null;
   lastError: string | null;
@@ -143,9 +137,4 @@ export interface SourceStore {
   pourAppel(tenantId: string, id: string): Promise<SourceAppel | null>;
   /** Résultat de la dernière épreuve. Best-effort chez l'appelant : jamais bloquant. */
   marquerEpreuve(tenantId: string, id: string, ok: boolean, erreur?: string): Promise<void>;
-  /**
-   * Le secret courant vient d'être posé chez Meta. Appelée après l'accusé de réception de Meta, jamais avant :
-   * sinon un échec passerait pour un secret publié, et la publication suivante ne le reposerait plus.
-   */
-  marquerSecretPublie(tenantId: string, id: string): Promise<void>;
 }

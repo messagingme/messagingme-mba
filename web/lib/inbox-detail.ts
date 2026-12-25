@@ -10,7 +10,7 @@ import {
   type TypeEvenement, type QuiEvenement, type EvenementConversation, type DetailConversation,
 } from './partage/evenements-conversation';
 
-export { TYPES_EVENEMENT, CAUSE_AMORCAGE, type TypeEvenement, type QuiEvenement, type EvenementConversation, type DetailConversation };
+export { CAUSE_AMORCAGE, type QuiEvenement, type EvenementConversation, type DetailConversation };
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const texteOuNul = (v: unknown): v is string | null => v === null || typeof v === 'string';

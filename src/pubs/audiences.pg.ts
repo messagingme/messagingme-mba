@@ -97,21 +97,11 @@ export class PgAudiencesPubStore {
 
   /**
    * Une audience par son identifiant. 🔴 SANS espace en paramètre, et c'est délibéré : l'appelant est le travail de
-   * file, qui n'a que l'identifiant du job et dont l'espace est celui de la ligne. Toute lecture venue d'une route
-   * passe par {@link lirePourEspace}.
+   * file, qui n'a que l'identifiant du job et dont l'espace est celui de la ligne. Une lecture venue d'une route filtre
+   * sur l'espace, comme {@link lister}.
    */
   async lire(id: string): Promise<AudiencePoussee | null> {
     const res = await this.pool.query<Ligne>(`select ${COLONNES} from audiences_pub where id = $1`, [id]);
-    const ligne = res.rows[0];
-    return ligne === undefined ? null : versAudience(ligne);
-  }
-
-  /** Une audience d'un espace donné : la lecture des routes, filtrée sur l'espace. */
-  async lirePourEspace(tenantId: string, id: string): Promise<AudiencePoussee | null> {
-    const res = await this.pool.query<Ligne>(
-      `select ${COLONNES} from audiences_pub where tenant_id = $1 and id = $2`,
-      [tenantId, id],
-    );
     const ligne = res.rows[0];
     return ligne === undefined ? null : versAudience(ligne);
   }

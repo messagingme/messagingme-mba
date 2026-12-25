@@ -115,7 +115,7 @@ describe.skipIf(!url)('la campagne de scénario préparée par Claude (B10, livr
         confirmations: new PgConfirmations(pool),
       },
     } as unknown as DepsMcp;
-    const oui = monterOui({ envois: { campagnes: route, horaires: reglages, suppression: {} } as unknown as DepsEnvoisAuOui });
+    const oui = monterOui({ envois: { campagnes: route, horaires: reglages } as unknown as DepsEnvoisAuOui });
     (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;
     return { d, oui };
   }

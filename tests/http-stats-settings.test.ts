@@ -122,8 +122,6 @@ function app(over: { stats?: Partial<Omit<StatsRouteDeps, 'stats' | 'conversatio
     reglages: {
       ...reglagesDepInertes,
       get: async () => ({ mbaEnabled: false, repondeurMode: 'equipe', repondeurAgentId: null, repondeurWorkflowId: null, repondeurAdresseId: null, repondeurDelaiScenarioS: 86400, hubspotListsEnabled: false, campaignsPaused: false, autoRetryEnabled: false, controlHandbackSeconds: null, mbaHandoffMode: null, agentTransfertMode: null, agentsPeuventPrendre: false, hubspotActif: false, optoutRequestId: null, mentionIaFrequence: null, timezone: 'Europe/Paris', businessHours: {}, prix: GRILLE_DEFAUT }),
-      setMbaEnabled: async () => {},
-      setHubspotListsEnabled: async () => {},
       setControlHandbackSeconds: async () => {},
       setTimezone: async () => {},
       setBusinessHours: async () => {},
@@ -742,49 +740,11 @@ describe('settings route', () => {
     await a.close();
   });
 
-  it('PUT /settings admin -> 200 + persiste', async () => {
-    let saved: [string, boolean] | null = null;
-    const a = app({ settings: { reglages: { setMbaEnabled: async (t, e) => { saved = [t, e]; } } } });
-    const res = await a.inject({ method: 'PUT', url: '/tenants/t1/settings', ...h(adminTok), payload: { mbaEnabled: true } });
-    expect(res.statusCode).toBe(200);
-    expect(saved).toEqual(['t1', true]);
-    await a.close();
-  });
-
-  it('PUT /settings agent -> 403 (admin-only)', async () => {
-    const a = app();
-    const res = await a.inject({ method: 'PUT', url: '/tenants/t1/settings', ...h(agentTok), payload: { mbaEnabled: true } });
-    expect(res.statusCode).toBe(403);
-    await a.close();
-  });
-
-  it('PATCH /settings/hubspot-lists admin -> 200 + persiste ; agent -> 403 ; body invalide -> 400', async () => {
-    let saved: [string, boolean] | null = null;
-    const ok = app({ settings: { reglages: { setHubspotListsEnabled: async (t, e) => { saved = [t, e]; } } } });
-    const r1 = await ok.inject({ method: 'PATCH', url: '/tenants/t1/settings/hubspot-lists', ...h(adminTok), payload: { enabled: true } });
-    expect(r1.statusCode).toBe(200);
-    expect(saved).toEqual(['t1', true]);
-    await ok.close();
-    const ag = app();
-    expect((await ag.inject({ method: 'PATCH', url: '/tenants/t1/settings/hubspot-lists', ...h(agentTok), payload: { enabled: true } })).statusCode).toBe(403);
-    await ag.close();
-    const bad = app();
-    expect((await bad.inject({ method: 'PATCH', url: '/tenants/t1/settings/hubspot-lists', ...h(adminTok), payload: { enabled: 'oui' } })).statusCode).toBe(400);
-    await bad.close();
-  });
-
   it('⚠️ PATCH /settings/auto-retry n’existe plus : la relance obéit à la case de chaque campagne (0165)', async () => {
     // Remplace le test F6 de la route : le réglage d'espace a quitté l'écran, et une route qui l'écrirait encore
     // changerait sans écran le sort des campagnes d'avant 0165.
     const a = app();
     expect((await a.inject({ method: 'PATCH', url: '/tenants/t1/settings/auto-retry', ...h(adminTok), payload: { enabled: true } })).statusCode).toBe(404);
-    await a.close();
-  });
-
-  it('PUT /settings body invalide -> 400', async () => {
-    const a = app();
-    const res = await a.inject({ method: 'PUT', url: '/tenants/t1/settings', ...h(adminTok), payload: { mbaEnabled: 'oui' } });
-    expect(res.statusCode).toBe(400);
     await a.close();
   });
 });

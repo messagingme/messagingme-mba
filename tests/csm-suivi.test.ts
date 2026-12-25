@@ -58,7 +58,7 @@ describe('les objets à surveiller d’une mise en ligne', () => {
         type: 'configuration_automation', automation: 'AU2', automationNom: 'Bienvenue', scenarioNom: 'Accueil',
         reglage: { workflowId: 'S1', triggerKind: 'tag_added' },
       }),
-      geste({ type: 'suppression', contacts: ['x'], nom: 'Trois fiches' }),
+      geste({ type: 'suppression_agent', agent: 'A2', nom: 'l’agent IA « Ancien »' }),
     ]);
     expect(objets).toEqual([
       { type: 'scenario', id: 'S1', nom: 'Accueil' },

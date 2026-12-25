@@ -1,11 +1,11 @@
 /**
  * LA CONSIGNE DU CSM, assemblée (lot 2 du CSM virtuel, livraison 2, découpée à la 9 ; passée de `scripts/` à `src/` au
- * lot 4). `consigneDuCsm()` assemble la méthode (`src/csm/methode.ts`), la fiche de besoin (`src/csm/fiche-besoin.ts`) et
- * les besoins du catalogue (`src/csm/catalogue.ts`) : les besoins relus seulement, ou les premiers jets aussi pour une
- * compétence d'essai ; un besoin à écrire n'y entre jamais, il se conduit hors du catalogue. Trois lecteurs : la
- * compétence `accompagner` de Claude Code (`fichiersDuCsm`, écrite par `npm run csm:consigne` et `npm run
- * plugin:generer`), le banc du lot 3, et l'agent de la console du lot 4 (`consigneDeLaConsole`, et les recettes qu'il lit
- * à la demande, `besoinPourLaConsole` et `famillePourLaConsole`).
+ * lot 4) : la méthode (`src/csm/methode.ts`), la fiche de besoin (`src/csm/fiche-besoin.ts`) et les besoins du catalogue
+ * (`src/csm/catalogue.ts`), les relus seulement, ou les premiers jets aussi pour une compétence d'essai ; un besoin à
+ * écrire n'y entre jamais, il se conduit hors du catalogue. Deux lecteurs : la compétence `accompagner` de Claude Code
+ * (`fichiersDuCsm`, écrite par `npm run csm:consigne` et `npm run plugin:generer`, que le banc du lot 3 charge aussi), et
+ * l'agent de la console du lot 4 (`consigneDeLaConsole`, et les recettes qu'il lit à la demande, `besoinPourLaConsole` et
+ * `famillePourLaConsole`).
  *
  * 🔴 L'OFFRE D'UN NIVEAU ET SON PRIX SE TIRENT DU CODE, ICI ET NULLE PART AILLEURS : l'offre par ses outils
  * (`offreDeLaCarte`), le prix par les constantes de l'offre (`src/offres/offres.ts`).
@@ -169,19 +169,18 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
 }
 
 /**
- * Où la consigne d'un seul tenant, la compétence en fichiers et l'agent de la console renvoient lire la table des outils
- * du client : la console la lit famille par famille, par son outil de séance.
+ * Où la compétence en fichiers et l'agent de la console renvoient lire la table des outils du client : la console la lit
+ * famille par famille, par son outil de séance.
  */
 const TABLE_DES_OUTILS = {
-  consigne: '« Les outils du client » (plus bas)',
   competence: '`outils-du-client.md`, dans le dossier de cette compétence,',
   console: 'sa famille, par `lire_outils_du_client`,',
 } as const;
 
-/** Le support d'une consigne : d'un seul tenant (le banc), en fichiers (la compétence), ou l'agent de la console. */
+/** Le support d'une consigne : en fichiers (la compétence), ou l'agent de la console. */
 export type SupportDeLaConsigne = keyof typeof TABLE_DES_OUTILS;
 
-function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne = 'consigne', vend = true): string[] {
+function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true): string[] {
   const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
@@ -266,18 +265,6 @@ function sectionDeLaPasserelle(p: Passerelle): string[] {
   ];
 }
 
-/**
- * La table des outils du client (`src/csm/outils-du-client.ts`), que les besoins renvoient lire, d'un seul tenant (la
- * consigne). La compétence en fichiers la découpe (`fichiersDuCsm`) : ses règles, puis une famille par fichier.
- */
-export function sectionDesOutils(): string[] {
-  return [
-    ...reglesDesOutils(),
-    ...FAMILLES_OUTIL.flatMap(familleDesOutils),
-    ...passerellesDesOutils(),
-  ];
-}
-
 /** Une famille d'outils, sous son titre. */
 function familleDesOutils(f: (typeof FAMILLES_OUTIL)[number]): string[] {
   return [`### Les ${PLURIEL_DE_LA_FAMILLE[f]}`, '', ...OUTILS_DU_CLIENT.filter((o) => o.famille === f).flatMap(sectionDeLOutil)];
@@ -351,30 +338,6 @@ const sectionDeLaFiche = (): string[] => [
   '```',
 ];
 
-/** La consigne du CSM, d'un seul tenant (le banc du lot 3, l'agent du lot 4) : la méthode, la fiche, puis les besoins. */
-export function consigneDuCsm(options: OptionsConsigne = {}): string {
-  const besoins = besoinsDe(options);
-  const offres = offresAnnoncees(options).map(offreEtPrix).join(', ');
-  return [
-    '# Accompagner : le CSM de Messaging Me',
-    '',
-    methode(),
-    '',
-    '## La fiche de besoin',
-    '',
-    ...sectionDeLaFiche(),
-    '',
-    '## Le catalogue de solutions',
-    '',
-    `Les offres, dans l’ordre : ${offres}.`,
-    '',
-    ...(besoins.length === 0
-      ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
-      : besoins.flatMap((b) => sectionDuBesoin(b))),
-    ...sectionDesOutils(),
-  ].join('\n');
-}
-
 /**
  * La description de la compétence : ses déclencheurs, les besoins qu'elle porte (ceux de son corps), sans « : » ni « # »
  * (son en-tête est du YAML).
@@ -445,16 +408,13 @@ export function skillDuCsm(options: OptionsConsigne = {}): string {
   ].join('\n');
 }
 
-/** Le titre de l'index des fichiers d'outils, à la fin des règles : la consigne d'un seul tenant ne le porte pas. */
-export const INDEX_DES_OUTILS = '## Les fichiers des outils';
-
 /**
  * Les règles des outils du client, puis l'index de leurs fichiers : la table entière (70 Ko) dépassait ce que l'outil
  * de lecture de Claude Code rend d'un coup, et les CRM, en fin de table, n'étaient pas lus (relecture de la livraison 9).
  */
 function fichiersDesOutils(): FichierDeCompetence[] {
   const index = [
-    INDEX_DES_OUTILS,
+    '## Les fichiers des outils',
     '',
     'Lisez ces règles, puis le fichier de la famille de l’outil, dans le dossier de cette compétence :',
     ...FAMILLES_OUTIL.map((f) => `- les ${PLURIEL_DE_LA_FAMILLE[f]} : \`${FICHIER_DE_LA_FAMILLE(f)}\` ;`),

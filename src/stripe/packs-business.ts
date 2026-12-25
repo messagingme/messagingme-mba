@@ -56,10 +56,6 @@ export interface BusinessDeLEspace {
   contactsInclus: number;
 }
 
-/** Les packs du Business se prennent-ils en ligne ? Stripe câblé et le prix mensuel du pack posé. */
-export const packsBusinessEnVente = (d: Pick<DepsPacksBusiness, 'stripe' | 'prixPackMois'>): boolean =>
-  d.stripe !== null && d.prixPackMois !== '';
-
 /** Le verrou d'un premier achat : quelques appels à Stripe, largement. Relâché dès la session créée ou l'échec rendu. */
 const DUREE_VERROU_ACHAT_MS = 60_000;
 

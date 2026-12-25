@@ -417,9 +417,6 @@ export interface PolitiqueTransfertAgent {
 export function politiqueTransfertAgent(tenantId: string): Promise<PolitiqueTransfertAgent> {
   return request(`/tenants/${tenantId}/settings/transfert-agent`);
 }
-export function setPolitiqueTransfertAgent(tenantId: string, mode: ModeTransfertAgent): Promise<{ mode: ModeTransfertAgent }> {
-  return request(`/tenants/${tenantId}/settings/transfert-agent`, { method: 'PATCH', body: JSON.stringify({ mode }) });
-}
 
 /**
  * LES AGENTS PEUVENT-ILS PRENDRE UNE CONVERSATION DU POT COMMUN ? (migration 0160)

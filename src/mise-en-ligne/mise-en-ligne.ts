@@ -104,7 +104,7 @@ export interface DepsMisesEnLigne {
    * `repondeur` d'une publication et pour le robot que `set_default_responder` prépare (B1, `configuration_repondeur`).
    */
   repondeur: DepsReglageRepondeur;
-  /** Les envois au oui (B8) : le câblage des campagnes et de la suppression de contacts, les MÊMES objets que la console. */
+  /** Les envois au oui (B8) : le câblage des campagnes et des autres gestes, les MÊMES objets que la console. */
   envois: DepsEnvoisAuOui;
   audit: AuditSink;
   maintenant(): number;
@@ -262,7 +262,6 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'restaurer': return { type: 'restaurer', scenario: g.scenario, version: g.version };
     case 'repondeur': return { type: 'repondeur', scenario: g.scenario, delaiHeures: g.delaiS / 3600 };
     case 'campagne': return { type: 'campagne', campagne: g.campagne };
-    case 'suppression': return { type: 'suppression', contacts: g.contacts };
     case 'consentement_contacts': return { type: 'consentement_contacts', contacts: g.contacts, accord: g.accord };
     // Le PDF de la personne, déjà recopié à la préparation : le clic l'envoie par son code, sans relire aucune adresse.
     case 'modele': return {
@@ -497,7 +496,6 @@ async function recapitulatifDe(
         lignes.push(...recapitulatifRepondeur(g));
         break;
       case 'campagne':
-      case 'suppression':
       case 'consentement_contacts':
       case 'modele':
       case 'envoi_scenario':
@@ -733,14 +731,13 @@ async function executer(deps: DepsMisesEnLigne, tenant: string, id: string): Pro
 
 /**
  * La fonction de l'offre qu'exige une action : les scénarios pour une publication et un scénario envoyé à une personne,
- * la console pour une campagne, l'Inbox pour l'effacement des messages d'une conversation ; une suppression de contacts,
- * un modèle envoyé et la suppression d'un agent IA, aucune (toutes les offres).
+ * la console pour une campagne, l'Inbox pour l'effacement des messages d'une conversation ; un modèle envoyé et la
+ * suppression d'un agent IA, aucune (toutes les offres).
  */
 function fonctionDe(a: ActionGardee): Fonction | null {
   // Exhaustif, sans `default` : un type d'action de plus ne compile pas tant que sa fonction n'est pas dite ici. La poussée
   // des désabonnements est ouverte à toutes les offres (une Free redescendue d'un Pro doit pouvoir la couper).
   switch (a.type) {
-    case 'suppression':
     case 'modele':
     case 'poussee_optout':
     // Un agent IA se supprime dans toutes les offres, comme depuis sa page.

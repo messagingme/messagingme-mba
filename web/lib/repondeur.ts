@@ -16,7 +16,7 @@ import {
 } from './partage/repondeur-modes';
 
 /** Partagés avec le serveur (`./partage/repondeur-modes`) ; les bornes du délai, en heures, sous leur nom d'écran. */
-export { MODES_REPONDEUR, type ModeRepondeur, DELAI_HEURES_MIN, DELAI_HEURES_MAX, DELAI_HEURES_DEFAUT };
+export { MODES_REPONDEUR, type ModeRepondeur, DELAI_HEURES_MIN, DELAI_HEURES_MAX };
 
 const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const texteOuNull = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);

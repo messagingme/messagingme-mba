@@ -37,7 +37,6 @@ describe('les conditions du Crédit WhatsApp', () => {
     });
     expect(await store.conditions('t1')).toEqual({ openBar: true, commissionPct: 3 });
     expect(await store.conditions('t2')).toEqual({ openBar: true, commissionPct: 5 });
-    expect(await store.commissionMessagesPour('t1')).toBe(3);
   });
 
   it('une commission négociée à zéro reste zéro, pas la globale', async () => {

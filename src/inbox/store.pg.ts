@@ -1587,27 +1587,6 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
-   * Nombre de conversations « À traiter », pour le compteur de l'onglet, calculé en base et non sur la page
-   * chargée.
-   */
-  async countATraiter(tenantId: string, portee: PorteeActeur): Promise<number> {
-    // Ce que l'acteur voit (lot 4 des groupes), comme le dossier « À traiter » de sa liste.
-    const params: unknown[] = [tenantId];
-    const visible = visibiliteSql(portee, params);
-    const res = await this.pool.query<{ n: string }>(
-      // Les mêmes exclusions que le menu et la liste (archivées, bloquées). La route qui l'expose n'a plus
-      // d'appelant, mais une route qui rendrait un chiffre faux serait un piège pour qui la rebranchera.
-      `select count(*)::text as n
-         from conversations c
-         left join contacts ct on ct.id = c.contact_id
-        where c.tenant_id = $1 and ${A_TRAITER_SQL}
-          and c.archived_at is null and ct.blocked_at is null and ${visible}`,
-      params,
-    );
-    return Number(res.rows[0]?.n ?? 0);
-  }
-
-  /**
    * Range une conversation dans Archivé, ou l'en sort. `false` si la conversation est inconnue dans cet espace
    * (404, jamais un succès silencieux). 🔴 Le `tenant_id` du `where` est le contrôle d'isolation : le pooler
    * est superuser, la RLS est contournée. Idempotent, et désarchiver ce qui ne l'est pas rend `true`.

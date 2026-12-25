@@ -59,7 +59,7 @@ export const QUEUE_POLLING_SECONDS: Record<(typeof BASE_QUEUES)[number], number>
   'emails-produit': 10,
   'application-entrant': 2,
   'chat-site-entrant': 2,
-  // Le ménage des modèles Shopify remplacés (2026-10-23) : un travail différé d'un quart d'heure, personne n'attend.
+  // Le ménage des templates de bloc remplacés dans une automation : un travail différé d'un quart d'heure, personne n'attend.
   'shopify-oubli-modele': 60,
   'shopify-preuve-utm': 60,
   // Les premiers messages de la filière application (2026-10-23) : chacun attend son créneau, espacé d'au moins 30 s ;
@@ -128,7 +128,7 @@ export const FILES_NOTIFIEES: Record<(typeof BASE_QUEUES)[number], boolean> = {
   'emails-produit': false, // un e-mail à un admin : personne ne regarde l'horloge à la seconde (lot 7)
   'application-entrant': true, // un message reçu par la filière application : un contact attend sa réponse (plan 2026-10-22)
   'chat-site-entrant': true, // un message écrit sur le site : le visiteur regarde le panneau (chat du site, lot 2)
-  'shopify-oubli-modele': false, // le ménage des modèles remplacés, différé d'un quart d'heure : personne n'attend (2026-10-23)
+  'shopify-oubli-modele': false, // le ménage des templates de bloc remplacés, différé d'un quart d'heure : personne n'attend
   'shopify-preuve-utm': false, // la preuve par UTM d'une vente, relue 30 minutes après la commande : personne n'attend (2026-10-28)
   'application-premier-message': false, // un premier message part à son créneau (`startAfter`), qu'aucun réveil n'avance (2026-10-23)
   'conversions-meta': false, // une conversion de nos publicités : Meta l'accepte pendant sept jours, personne n'attend (pixel, lot 2)

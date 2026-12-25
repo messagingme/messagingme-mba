@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { STATUTS_COMPTE, numeroNormalise, tientLeNumero, reprendAuDemarrage } from '../src/application/comptes';
+import { STATUTS_COMPTE, numeroNormalise, reprendAuDemarrage } from '../src/application/comptes';
 
 /**
  * LES COMPTES DE LA FILIÈRE « APPLICATION WHATSAPP BUSINESS » (plan 2026-10-22, tâche 1). Ce qui se juge sans base :
@@ -12,23 +12,22 @@ import { STATUTS_COMPTE, numeroNormalise, tientLeNumero, reprendAuDemarrage } fr
 const RACINE = resolve(__dirname, '..');
 
 describe('les statuts d’un compte', () => {
+  const fichier = readdirSync(join(RACINE, 'db', 'migrations')).find((f) => f.endsWith('_comptes_application.sql'));
+  const sql = fichier === undefined ? '' : readFileSync(join(RACINE, 'db', 'migrations', fichier), 'utf8');
+  /** Les statuts d'une liste SQL : `'a', 'b'`. */
+  const statuts = (liste: string) => new Set(liste.split(',').map((s) => s.trim().replace(/'/g, '')));
+
   it('la liste du code est exactement celle du CHECK de la migration', () => {
-    const fichier = readdirSync(join(RACINE, 'db', 'migrations')).find((f) => f.endsWith('_comptes_application.sql'));
     expect(fichier, 'la migration des comptes de l’application').toBeDefined();
-    const sql = readFileSync(join(RACINE, 'db', 'migrations', fichier!), 'utf8');
     const check = /statut\s+text\s+not null[^\n]*check\s*\(statut in \(([^)]*)\)\)/.exec(sql);
     expect(check, 'le CHECK du statut').not.toBeNull();
-    const enBase = check![1]!.split(',').map((s) => s.trim().replace(/'/g, ''));
-    expect(new Set(enBase)).toEqual(new Set(STATUTS_COMPTE));
+    expect(statuts(check![1]!)).toEqual(new Set(STATUTS_COMPTE));
   });
 
-  it('un compte banni ou retiré ne tient plus son numéro : un autre espace peut le relier', () => {
-    expect(tientLeNumero('relie')).toBe(true);
-    expect(tientLeNumero('en_attente')).toBe(true);
-    expect(tientLeNumero('sommeil')).toBe(true);
-    expect(tientLeNumero('deconnecte')).toBe(true);
-    expect(tientLeNumero('banni')).toBe(false);
-    expect(tientLeNumero('retire')).toBe(false);
+  it('un compte banni ou retiré ne tient plus son numéro, un autre espace peut le relier : l’index unique de la migration', () => {
+    const index = /create unique index[^;]*comptes_application \(numero\) where statut not in \(([^)]*)\)/.exec(sql);
+    expect(index, 'l’index unique partiel du numéro').not.toBeNull();
+    expect(statuts(index![1]!)).toEqual(new Set(['banni', 'retire']));
   });
 
   it('🔴 au démarrage du service, seul un compte relié reprend sa session : jamais un banni, jamais un déconnecté', () => {

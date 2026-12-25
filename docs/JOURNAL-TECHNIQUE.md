@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : ce que plus rien n'appelle quitte le code de production
+
+Second lot de l'audit de simplicité demandé par Julien : neuf routes, une action de mise en ligne, le ménage de l'ancien assistant Shopify et
+les fonctions et types sans appelant. En direct, sans agent : chaque retrait se vérifie par le compilateur ou par un test. Une relecture, un
+déploiement sans migration. Tout se relit dans git, au commit `419f90913`.
+
+- **Neuf routes que la console n'appelle plus** : `GET contacts/ids`, `GET conversations/todo-count`, `PUT agents/repondeur`, `PUT settings`,
+  `PATCH settings/hubspot-lists`, `PATCH settings/transfert-agent`, `GET webhooks/:id`, `POST` et `PATCH integrations/shopify/messages`. Elles ne
+  prenaient qu'une session de la console, qui dure douze heures : l'argument « un onglet ancien l'appelle encore » était éteint depuis des
+  semaines. Aucune n'est dans l'API publique. ⚠️ Leurs appels n'ont pas été comptés en production avant le retrait.
+- **L'action « supprimer des contacts » d'une mise en ligne** : Claude supprime lui-même depuis le 17 décembre, et un bouton proposé avant
+  cette date a expiré. Le résultat gardé en base se relit toujours dans la console.
+- **Le ménage des modèles Shopify n'a plus qu'une sorte de travail**, le template d'un bloc d'automation. L'autre visait les modèles de
+  l'assistant retiré en novembre, que plus aucun geste n'enfilait.
+- **Une liste de code mort vieillit en un jour.** Cinq noms de l'audit ont été gardés : l'historique du crédit servait depuis la veille à la page
+  des agences, trois pièces de Salesforce attendent une application en pause et pas abandonnée, et un test s'ancrait sur le nom d'un type.
+  Chaque nom se revérifie sur la tête de `main` avant d'être coupé, y compris dans les tests et entre guillemets.
+
 ## 2026-12-25 : le chat montre WhatsApp dès qu'il s'ouvre
 
 La bulle des trois accueils de la vitrine ouvre le Live Chat depuis 15 h 15. Julien y a écrit le premier message réel, à 15 h 20, et l'agent IA a
@@ -1658,7 +1676,6 @@ approuvé par Julien ; la route répond 401 sans session.
 Configuration du domaine), avec le sous-domaine `links.messagingme.app` (CNAME vers `links2.resend-dns.com`, créé
 d'abord en Proxied chez Cloudflare, repassé en DNS only, vérifié). Le webhook écoutait déjà `email.opened` et la suite.
 
-
 ## 2026-12-18 : le CSM mène une campagne de bout en bout et construit un parcours de conversation (parité des deux CSM, lot 4, `2f1f6ee1e`)
 
 Plan `docs/superpowers/plans/2026-12-18-parite-campagne-de-bout-en-bout.md`. Julien, le même jour : « il faut absolument
@@ -1746,7 +1763,6 @@ entier », et rien n'arrêtait les offres de fin de réponse.
 - **Ce qui a coûté** : le script d'essai déclarait `$entetes` et un paramètre `$EnTetes`. PowerShell ignore la casse des
   noms de variables : le paramètre vide remplaçait les en-têtes, aucune requête ne portait la clé, et quatre clés ont
   été créées pour rien. Un essai à blanc passé par la fonction elle-même l'aurait montré dès le premier 401.
-
 
 ## 2026-12-18 : le dossier « Le client a répondu » de l'Inbox
 

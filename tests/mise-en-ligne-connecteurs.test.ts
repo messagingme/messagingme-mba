@@ -24,7 +24,7 @@ const FIN = 'Vérifiez que ce sont bien les adresses que vous ou votre prestatai
 
 const vue = (over: Partial<SourceVue> = {}): SourceVue => ({
   id: SYS, tenantId: T, kind: 'http', label: 'ERP', baseUrl: 'https://api.client.fr/v1', authKind: 'bearer', authHeaderName: null,
-  oauth: null, aAuthentification: true, secretPublie: false, status: 'active', lastOkAt: null, lastError: null, outilsActifs: 2,
+  oauth: null, aAuthentification: true, status: 'active', lastOkAt: null, lastError: null, outilsActifs: 2,
   agents: 1, ...over,
 });
 

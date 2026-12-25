@@ -77,7 +77,7 @@ class FakeFields implements UserFieldStore {
 // Capture des appels de requête filtrée (pour asserter le parsing des query params -> ContactFilters + le
 // routage query vs list). Partagé par les tests qui en ont besoin via un objet passé à inject.
 type QueryCapture = {
-  queryFilters: unknown[]; countFilters: unknown[]; idsFilters: unknown[];
+  queryFilters: unknown[]; countFilters: unknown[];
   produits?: Array<{ t: string; recherche: string | undefined; limite: number }>;
 };
 
@@ -100,7 +100,6 @@ function inject(
           { id: 'c2', phoneE164: '+33612345678', bsuid: null, externalId: null, profileName: 'Marc', optInStatus: 'opted_in' as const, fields: { ville: 'Paris' }, tags: ['vip'], createdAt: '2026-07-06T00:00:00.000Z', blockedAt: null, whatsappJoignable: null, whatsappJoignableLe: null, risque: null },
         ]; },
         count: async (_t: string, filters: ContactFilters) => { cap?.countFilters.push(filters); return 3; },
-        idsForFilters: async (_t: string, filters: ContactFilters) => { cap?.idsFilters.push(filters); return ['c2', 'c3']; },
         suiviSegments: async () => ({ boutique: { plateforme: 'shopify' as const, devise: 'EUR', commandesDepuis: new Date('2026-11-03T10:00:00Z'), coupeeLe: null } }),
         placesContacts: async (_t: string, numeros: readonly string[]) => (contacts instanceof FakeContacts
           ? contacts.lirePlaces(numeros) : { limite: null, comptees: 0, presents: new Set<string>(), remplacer: false }),
@@ -293,7 +292,7 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
   });
 
   it('🔴 GET des segments : chaque pastille compte le bouton SEUL ; aucune sans boutique ; une panne les omet, la réponse reste', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const contacts = new FakeContacts();
     const app = inject(contacts, new FakeFields(), cap);
     const lire = () => app.inject({ method: 'GET', url: '/tenants/t1/contacts/segments', headers: { authorization: `Bearer ${token}` } });
@@ -395,7 +394,7 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
   });
 
   it('GET des produits vus : la recherche de l’espace, 20 au plus, la requête bornée à 80 caractères ; 401 sans session', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [], produits: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [], produits: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const url = `/tenants/t1/contacts/segments/produits?q=${encodeURIComponent(`sérum${'x'.repeat(100)}`)}`;
     const res = await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
@@ -409,7 +408,7 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
   });
 
   it('🔴 GET contacts avec un critère de segment malformé -> 400, jamais la liste entière', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const champs = (f: unknown[]) => '/tenants/t1/contacts?fields=' + encodeURIComponent(JSON.stringify(f));
     const res = await app.inject({ method: 'GET', url: champs([{ key: 'segment_commandes', op: 'segment', value: '{"min":0}' }]), headers: { authorization: `Bearer ${token}` } });
@@ -434,7 +433,7 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
   });
 
   it('GET contacts AVEC filtres -> route sur queryContacts (+ total), pas listContacts', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const res = await app.inject({
       method: 'GET',
@@ -454,22 +453,18 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
     await app.close();
   });
 
-  it('GET /contacts/count et /contacts/ids -> compteur + ids résolus par filtres', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+  it('GET /contacts/count -> le compteur résolu par les filtres', async () => {
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const count = await app.inject({ method: 'GET', url: '/tenants/t1/contacts/count?tags=vip', headers: { authorization: `Bearer ${token}` } });
     expect(count.statusCode).toBe(200);
     expect(count.json<{ total: number }>().total).toBe(3);
     expect(cap.countFilters[0]).toEqual({ tags: ['vip'] });
-    const ids = await app.inject({ method: 'GET', url: '/tenants/t1/contacts/ids?optIn=opted_out', headers: { authorization: `Bearer ${token}` } });
-    expect(ids.statusCode).toBe(200);
-    expect(ids.json<{ ids: string[] }>().ids).toEqual(['c2', 'c3']);
-    expect(cap.idsFilters[0]).toEqual({ optIn: 'opted_out' });
     await app.close();
   });
 
   it('GET contacts?risque=eleve -> chemin requêtable, avec le niveau', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const res = await app.inject({ method: 'GET', url: '/tenants/t1/contacts?risque=eleve', headers: { authorization: `Bearer ${token}` } });
     expect(res.statusCode).toBe(200);
@@ -479,22 +474,22 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
     await app.close();
   });
 
-  it('🔴 un niveau de risque INCONNU est REFUSÉ en 400 sur la liste, le compte et les identifiants, jamais ignoré', async () => {
+  it('🔴 un niveau de risque INCONNU est REFUSÉ en 400 sur la liste et sur le compte, jamais ignoré', async () => {
     // Ignoré, il ne poserait aucune clause : « élevé » mal écrit rendrait TOUT l'espace, et le compteur
     // annoncerait tout l'espace comme audience d'une campagne « risque élevé ».
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
-    for (const url of ['/tenants/t1/contacts?risque=%C3%A9lev%C3%A9', '/tenants/t1/contacts/count?risque=high', '/tenants/t1/contacts/ids?risque=critique']) {
+    for (const url of ['/tenants/t1/contacts?risque=%C3%A9lev%C3%A9', '/tenants/t1/contacts/count?risque=high']) {
       const res = await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
       expect(res.statusCode, url).toBe(400);
       expect(res.json<{ error: string }>().error, url).toMatch(/risque/);
     }
-    expect(cap).toEqual({ queryFilters: [], countFilters: [], idsFilters: [] });
+    expect(cap).toEqual({ queryFilters: [], countFilters: [] });
     await app.close();
   });
 
   it('GET contacts filtre de champ ILLISIBLE -> ignoré (pas de 500), retombe sur listContacts', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const res = await app.inject({ method: 'GET', url: '/tenants/t1/contacts?fields=pas-du-json', headers: { authorization: `Bearer ${token}` } });
     expect(res.statusCode).toBe(200);
@@ -505,7 +500,7 @@ describe('POST /tenants/:tenantId/contacts/import', { timeout: 30_000 }, () => {
   });
 
   it('GET contacts avec un filtre de champ sans valeur garde le chemin sans filtre', async () => {
-    const cap: QueryCapture = { queryFilters: [], countFilters: [], idsFilters: [] };
+    const cap: QueryCapture = { queryFilters: [], countFilters: [] };
     const app = inject(new FakeContacts(), new FakeFields(), cap);
     const fields = encodeURIComponent(JSON.stringify([{ key: 'ville', op: 'eq', value: '' }]));
     const res = await app.inject({ method: 'GET', url: `/tenants/t1/contacts?fields=${fields}`, headers: { authorization: `Bearer ${token}` } });

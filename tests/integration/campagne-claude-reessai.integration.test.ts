@@ -103,7 +103,7 @@ describe.skipIf(!url)('le réessai d’une campagne préparée par Claude (relec
         confirmations: new PgConfirmations(pool),
       },
     } as unknown as DepsMcp;
-    const oui = monterOui({ envois: { campagnes: route, suppression: {} } as unknown as DepsEnvoisAuOui });
+    const oui = monterOui({ envois: { campagnes: route } as unknown as DepsEnvoisAuOui });
     (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;
     return d;
   }

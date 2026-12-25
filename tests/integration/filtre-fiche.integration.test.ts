@@ -85,7 +85,7 @@ describe.skipIf(!url)('filtres de la dernière analyse (Postgres)', () => {
     const etats = await Promise.all(numeros.map(async (n) => ({ n, etat: (await store.getContactStateByWaId(tenantId, n))! })));
     const maintenant = new Date();
     for (const [cle, op, value] of FILTRES) {
-      const ids = await store.idsForFilters(tenantId, { fieldFilters: [{ key: cle, op: op as never, value }] });
+      const ids = (await store.query(tenantId, { fieldFilters: [{ key: cle, op: op as never, value }] }, 500)).map((f) => f.id);
       const parSql = (await pool.query<{ phone_e164: string }>(
         'select phone_e164 from contacts where id = any($1::uuid[])', [ids],
       )).rows.map((r) => r.phone_e164.slice(1)).sort();

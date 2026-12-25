@@ -168,9 +168,8 @@ describe('GET /tenants/:t/contacts/:id/history/export (F5)', () => {
   });
 });
 
-// Pas de test de non-collision avec `/contacts/count` et `/contacts/ids` : ces routes sont montées par
-// `registerImport`, dans un autre routeur, qu'un serveur de test câblé sur les seules deps `contacts` ne monte
-// pas. Le risque a été écarté PAR CONCEPTION (le segment `/history` au lieu d'un `/contacts/:contactId` nu),
+// Pas de test de non-collision avec `/contacts/count` : cette route est montée par `registerImport`, dans un
+// autre routeur, qu'un serveur de test câblé sur les seules deps `contacts` ne monte pas. Le risque a été écarté PAR CONCEPTION (le segment `/history` au lieu d'un `/contacts/:contactId` nu),
 // pas par une assertion, et un test qui ne monte qu'un des deux routeurs ne prouverait rien.
 
 /**

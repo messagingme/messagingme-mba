@@ -1,4 +1,4 @@
-import { MAX_FICHES_PAR_CONSENTEMENT, MAX_FICHES_PAR_SUPPRESSION } from '../../web/lib/partage/catalogue-mcp';
+import { MAX_FICHES_PAR_CONSENTEMENT } from '../../web/lib/partage/catalogue-mcp';
 import type { ResultatAction } from '../../web/lib/partage/mise-en-ligne';
 import { quiLeveUnStop } from '../../web/lib/partage/stops-gardes';
 import { PREFIXE_ENVOI_API } from '../api/cible-rcs';
@@ -21,8 +21,7 @@ import { horairesExploitables } from '../lib/heures-ouvrees';
 import type { PgTenantSettingsStore } from '../settings/store.pg';
 import type { CampaignCategory } from '../campaign/types';
 import { messageManqueCredit } from '../credit-whatsapp/estimation';
-import type { BulkTarget, ContactRow, FicheASupprimer, PgContactStore } from '../crm/contact-store.pg';
-import { effacerContacts, type DepsEffacement } from '../crm/effacement';
+import type { ContactRow, PgContactStore } from '../crm/contact-store.pg';
 import { issueDeLaTransition, type StatutConsentement } from '../crm/transition-consentement';
 import { basculerConsentementEnMasse, type ConsentementEnMasse } from '../http/contacts';
 import { sha256Hex } from '../lib/signature';
@@ -105,14 +104,11 @@ import {
 
 /**
  * LES ENVOIS AU OUI (lot 1 du CSM virtuel, B8, plan `docs/superpowers/plans/2026-11-26-csm-lot1-h-envois-au-oui.md`,
- * décisions de Julien du 2026-11-26). Une campagne ne part, et des contacts ne s'effacent, que sur le clic d'un admin dans
- * la console : le code de confirmation que Claude recopiait a disparu. Ces actions vivent dans le oui de mise en ligne
- * (`mise-en-ligne.ts`), qui garde ce qui a été montré, relit l'état au clic et reprend une exécution coupée ; ce module en
- * porte le métier :
+ * décisions de Julien du 2026-11-26). Une campagne ne part que sur le clic d'un admin dans la console : le code de
+ * confirmation que Claude recopiait a disparu. Ces actions vivent dans le oui de mise en ligne (`mise-en-ligne.ts`), qui
+ * garde ce qui a été montré, relit l'état au clic et reprend une exécution coupée ; ce module en porte le métier :
  *  - `campagne` : lancer (ou programmer à sa date) un brouillon, ou reprendre une campagne en pause, par `lancerCampagne`,
  *    le chemin du bouton « Lancer » de la console ;
- *  - `suppression` : effacer des contacts, par `effacerContacts`, l'effacement de la purge de la console et de
- *    `DELETE /v1/contacts/{id}` ;
  *  - `consentement_contacts` (B10, livraison 7g-4) : passer des contacts en opt-in ou en opt-out, par la MÊME écriture que
  *    l'action en masse de la liste des contacts (`basculerConsentementEnMasse`) : un STOP n'y est jamais levé, et chaque
  *    fiche qui passe en opt-out part, comme un STOP, aux outils branchés du client (décision Q2 de la 7g) ;
@@ -128,8 +124,8 @@ import {
  *    (`remove`) : ses conversations, ses outils et sa connaissance partent avec lui ;
  *  - `renvoi_destinataire` (B10, livraison 5a) : renvoyer une campagne à UN destinataire en échec de variable de modèle,
  *    par la MÊME fonction que le bouton « Corriger + renvoyer » de la console (`renvoyerDestinataire`) : un message part.
- * 🔴 Une campagne, une suppression et un effacement ne gardent aucune donnée de contact (0316) : des identifiants, l'état
- * d'une campagne, des compteurs. Un envoi à une personne garde, le temps du clic seulement, son numéro (ou sa fiche), les
+ * 🔴 Une campagne et un effacement ne gardent aucune donnée de contact (0316) : des identifiants, l'état d'une
+ * campagne, des compteurs. Un envoi à une personne garde, le temps du clic seulement, son numéro (ou sa fiche), les
  * valeurs de ses variables et le numéro masqué que le récapitulatif montre : ils s'effacent quand le oui se ferme
  * (`terminer`) et, pour un bouton expiré ou un clic trop ancien pour reprendre, au balayage horaire du worker
  * (`expurgerEchues`).
@@ -160,12 +156,6 @@ export interface DepsEnvoisAuOui {
    * comme `prepare_campaign` le refuse (relecture de la 9b). Le store entier (`PgTenantSettingsStore`, sa méthode lit `this`).
    */
   horaires: Pick<PgTenantSettingsStore, 'horairesEffectifs'>;
-  suppression: {
-    /** Les fiches vivantes d'une sélection, DANS l'espace (`PgContactStore.selectionAEffacer`). */
-    selection(tenantId: string, cible: BulkTarget, limite: number): Promise<FicheASupprimer[]>;
-    /** L'effacement de la purge de la console : les MÊMES objets (`effacerContacts`). */
-    effacement: DepsEffacement;
-  };
   /**
    * Le consentement en masse (B10, livraison 7g-4) : le MÊME dépôt que l'action en masse de la liste des contacts
    * (`PgContactStore`, passé entier : ses méthodes lisent `this`), pour la MÊME écriture que sa route
@@ -446,7 +436,6 @@ export const ACTION_INCONNUE = 'cette action n’est pas connue de cette version
 /** Ce que l'outil demande. */
 export type DemandeEnvoi =
   | { type: 'campagne'; campagne: string }
-  | { type: 'suppression'; contacts: string[] }
   /** Le consentement posé sur des fiches désignées par leur identifiant (B10, livraison 7g-4). */
   | { type: 'consentement_contacts'; contacts: string[]; accord: ConsentementEnMasse }
   /** `requete` : l'appel de connecteur à prévenir, `null` pour n'en prévenir aucun. */
@@ -537,7 +526,6 @@ export type EnvoiGarde =
     type: 'campagne'; campagne: string; nom: string; reprise: boolean; etat: EtatConfirme; motif: MotifDePause | null; jusqua: string | null;
     tiers: string[];
   }
-  | { type: 'suppression'; contacts: string[]; nom: string }
   /**
    * Le consentement en masse (B10, livraison 7g-4). `contacts` : les fiches VIVANTES de la cible, figées à la préparation et
    * triées ; `changent`, `stopsGardes` et `deja` : ce que l'écriture fera de chacune, compté par la règle
@@ -776,7 +764,7 @@ interface GardeMembre {
 }
 
 const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
-  'campagne', 'suppression', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
+  'campagne', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
   'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
@@ -933,19 +921,8 @@ export async function releverEnvoi(
       },
     };
   }
-  if (d.type === 'suppression') {
-    if (d.contacts.length === 0 || d.contacts.length > MAX_FICHES_PAR_SUPPRESSION || !d.contacts.every(estUuid)) {
-      return refus(400, `une suppression porte de 1 à ${MAX_FICHES_PAR_SUPPRESSION} contacts, par leur identifiant`);
-    }
-    const fiches = await deps.suppression.selection(tenant, { ids: [...new Set(d.contacts)] }, d.contacts.length);
-    if (fiches.length === 0) return refus(409, 'aucun de ces contacts n’existe plus dans cet espace : rien à supprimer');
-    // Triés : la même liste de fiches donne la même empreinte, quel que soit l'ordre de la base.
-    const contacts = fiches.map((f) => f.id).sort();
-    return { ok: true, valeur: { type: 'suppression', contacts, nom: pluriel(contacts.length, 'contact') } };
-  }
-  // 🔴 Aucune branche par défaut, surtout pas la suppression (relecture de la 7g-4) : un type dont la ligne manquerait plus
-  // haut (une fusion qui la perd) ne compile plus, et à l'exécution il est refusé, jamais pris pour une suppression dont il
-  // partage la forme (`contacts`, comme le consentement en masse).
+  // 🔴 Aucune branche par défaut (relecture de la 7g-4) : un type dont la ligne manquerait plus haut (une fusion qui la
+  // perd) ne compile plus, et à l'exécution il est refusé, jamais pris pour un autre dont il partagerait la forme.
   const inconnue: never = d;
   void inconnue;
   return refus(400, ACTION_INCONNUE);
@@ -1100,8 +1077,8 @@ async function executerConsentement(
         + 'nouveau bouton.',
     };
   }
-  // La trace des écritures du oui : `via: 'mise_en_ligne'`, comme la purge, et l'identifiant du oui ; jamais la marque d'une
-  // écriture directe de Claude (`via: 'mcp'`), que ce clic d'administrateur n'est pas.
+  // La trace des écritures du oui : `via: 'mise_en_ligne'` et l'identifiant du oui ; jamais la marque d'une écriture directe
+  // de Claude (`via: 'mcp'`), que ce clic d'administrateur n'est pas.
   const r = await basculerConsentementEnMasse(
     { contacts: deps.consentement, audit }, tenant, { ids: g.contacts }, g.accord, auteur,
     { via: 'mise_en_ligne', mise_en_ligne: ctx.miseEnLigne },
@@ -2940,7 +2917,6 @@ async function releverIndividuel(
 
 /** Le bouton nomme l'effet (décision du 24 novembre) : ce qui part, et à combien. */
 export function libelleEnvoi(g: EnvoiGarde): string {
-  if (g.type === 'suppression') return `Supprimer ${pluriel(g.contacts.length, 'contact')}`;
   // Les mots de l'action en masse de la liste des contacts (« Passer en opt-in »), et le nombre de fiches qui changent.
   if (g.type === 'consentement_contacts') return `Passer ${pluriel(g.changent, 'contact')} en ${NOM_DU_CONSENTEMENT[g.accord]}`;
   if (g.type === 'modele') return 'Envoyer à 1 contact';
@@ -3030,13 +3006,6 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
       `Le ${g.nom.replace(/^le /, '')} démarre pour le ${g.destinataire}${avec}, dès votre clic : son premier message part (${g.categorie}), et les réponses suivent le scénario.`,
       REPRISE_DU_FIL,
       accord,
-    ];
-  }
-  if (g.type === 'suppression') {
-    return [
-      `${pluriel(g.contacts.length, 'contact')} ${g.contacts.length > 1 ? 'sont effacés' : 'est effacé'} pour de bon, avec `
-        + 'leurs conversations, leurs messages et leur analyse. Un contact qui avait répondu STOP reste désabonné s’il revient.',
-      'Claude vous a montré lesquels dans la conversation, avant de vous envoyer ici. La suppression ne se rattrape pas.',
     ];
   }
   if (g.type === 'consentement_contacts') return recapitulatifConsentement(g);
@@ -3637,7 +3606,7 @@ async function executerPublicationMba(
  * Exécute un envoi accepté. 🔴 Rejouable sans double effet, pour la reprise d'une exécution coupée : une campagne qui
  * n'est plus en brouillon ni en pause est déjà partie (par l'exécution interrompue, ou depuis la console) et n'est pas
  * relancée ; un brouillon en pause est parti puis a été arrêté ; et rien n'est lancé sur un état qui n'est plus celui du
- * clic. Une suppression ne retrouve que les fiches qui restent.
+ * clic.
  */
 export async function executerEnvoi(
   deps: DepsEnvoisAuOui, tenant: string, g: EnvoiGarde, auteur: { auth: { userId: string } }, audit: AuditSink, ctx: ContexteExecution,
@@ -3718,24 +3687,7 @@ export async function executerEnvoi(
       case 'non_programmable': return { ok: true, etat: 'deja_partie', destinataires };
     }
   }
-  if (g.type === 'suppression') {
-    const fiches = await deps.suppression.selection(tenant, { ids: g.contacts }, g.contacts.length);
-    if (fiches.length === 0) return { ok: true, etat: 'supprimes', contacts: 0, conversations: 0, messages: 0 };
-    const ids = fiches.map((f) => f.id);
-    // L'effacement partagé : la limite du jour d'abord, tout ou rien (levée au-delà de la limite de contacts), puis la purge.
-    const e = await effacerContacts(deps.suppression.effacement, tenant, ids);
-    if (!e.ok) {
-      const l = corpsRefusLimite(new LimiteOffreError(tenant, 'suppressionsJour', e.max));
-      return { ok: false, code: l.code, message: l.error };
-    }
-    // L'audit de la purge de la console, signé de l'admin qui a cliqué, au mieux : un journal en panne ne défait rien.
-    const journal = makeJournal(audit);
-    for (const id of ids) await journal(tenant, auteur, 'contact.purged', { kind: 'contact', id }, { lot: ids.length, via: 'mise_en_ligne', effacement: e.bilan.effacement });
-    // Le retrait chez l'agent de Meta part en fond, suivi (`effacerContacts`) : il ne retient pas le clic.
-    e.retirerChezMeta();
-    return { ok: true, etat: 'supprimes', contacts: e.bilan.purges, conversations: e.bilan.conversations, messages: e.bilan.messages };
-  }
-  // 🔴 Aucune branche par défaut, comme au relevé : une garde dont le type n'a pas sa ligne plus haut ne purge jamais rien.
+  // 🔴 Aucune branche par défaut, comme au relevé : une garde dont le type n'a pas sa ligne plus haut n'exécute jamais rien.
   const inconnue: never = g;
   void inconnue;
   return { ok: false, code: 'action_inconnue', message: ACTION_INCONNUE };

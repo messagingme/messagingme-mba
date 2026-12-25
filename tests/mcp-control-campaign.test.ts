@@ -50,7 +50,7 @@ function deps(o: {
     },
   } as unknown as DepsMcp;
   // Le oui (B8) : le MÊME câblage de la route des campagnes, que le clic d'un admin relira.
-  const oui = monterOui({ envois: { campagnes: (d as unknown as { campagnes: { route: unknown } }).campagnes.route, suppression: {} } as unknown as DepsEnvoisAuOui });
+  const oui = monterOui({ envois: { campagnes: (d as unknown as { campagnes: { route: unknown } }).campagnes.route } as unknown as DepsEnvoisAuOui });
   (d as unknown as { misesEnLigne: unknown }).misesEnLigne = oui.deps;
   return { d, trace, poses, oui };
 }

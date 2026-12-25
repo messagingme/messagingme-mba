@@ -22,7 +22,7 @@ const outil = (nom: string) => {
 
 const vue = (over: Partial<SourceVue> = {}): SourceVue => ({
   id: SYS, tenantId: T, kind: 'http', label: 'ERP', baseUrl: 'https://api.client.fr/v1', authKind: 'bearer', authHeaderName: null,
-  oauth: null, aAuthentification: true, secretPublie: false, status: 'active', lastOkAt: null, lastError: null, outilsActifs: 0,
+  oauth: null, aAuthentification: true, status: 'active', lastOkAt: null, lastError: null, outilsActifs: 0,
   agents: 0, ...over,
 });
 

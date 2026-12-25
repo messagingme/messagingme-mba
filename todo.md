@@ -2142,8 +2142,6 @@ vient). Ce qui suit part avec le prochain lot de fonctionnalité, jamais en lot 
 
 - Un agent ne peut pas revenir à « suit l'espace » : `coalesce($14, …)` n'écrit pas de nul, et seul `set_transfer_mode`
   sans `agent_id` efface les choix, pour tous les agents à la fois.
-- Un onglet ancien de « Sécurité » > « IA » (avant le push de la console) qui enregistre la carte efface les choix par
-  agent (`PATCH /settings/transfert-agent`, voulu, mais sans le dire à l'écran).
 - `parleDesHoraires` reste une expression régulière : une formulation positive inattendue peut proposer, ou manquer,
   « Seulement aux heures d'ouverture » (la ligne du diff se jette).
 
@@ -2281,8 +2279,7 @@ Le jaune 1 (une fin de droit en panne hors Stripe sans trace) est corrigé dans 
 1. **Pas d'e-mail aux admins sur un renouvellement des packs refusé** (`traitement-abonnements.ts`, `traiterPacks`) :
    seule l'équipe est prévenue, le Pro et l'option passent par `paiementRefuse`. Un modèle d'e-mail de plus.
 2. **« En vente » ne se lit pas pareil** : la route des packs du Business exige le prix mensuel seul, `packsContactsEnVente`
-   (e-mails, `phraseLimite`, vue) les deux prix, lus une fois au démarrage du worker ; `packsBusinessEnVente` est exporté
-   et inutilisé. Une seule règle.
+   (e-mails, `phraseLimite`, vue) les deux prix, lus une fois au démarrage du worker. Une seule règle.
 3. **Les factures des packs s'affichent en « autre »** dans l'onglet Facturation (`objetDe`, `gestion-pro.ts`) :
    `packs_contacts_business` à ajouter à `ObjetFacture` et au rendu.
 4. **Résiliés chez Stripe avant le webhook `deleted`**, l'admin qui retire un pack lit « paiement en attente » au lieu
@@ -5326,8 +5323,6 @@ Relecture sans rouge ; ces points attendent le lot suivant (plan `docs/superpowe
   partent, jusqu'à ce que l'admin allume la synchro sur l'Accueil. Correctif envisagé : au branchement d'un numéro, si le
   choix est fait et que l'analyse ou la tâche immédiate est allumée, allumer sa synchro. Reporté : il touche tous les
   chemins qui créent un numéro (Embedded Signup, 360dialog, numéro fourni, ajout manuel), à recenser d'abord.
-- **`PATCH /tenants/:tenantId/settings/hubspot-lists` n'a plus d'appelant dans la console** (l'interrupteur des listes a
-  rejoint l'écran de choix). Gardée pour l'instant ; à retirer avec ses tests si rien d'autre ne l'appelle.
 
 ## 🟡 Les limites d'une conversation d'agent : les jaunes de la relecture (2026-10-23)
 
@@ -7107,8 +7102,8 @@ Chantier : spec `docs/superpowers/specs/2026-09-21-outils-maison-mba-design.md`,
   introuvable, valeur invalide). Une fois `journaliserForme` retiré, une macro jamais remplie serait invisible
   côté produit : journaliser ces refus (appelant `mba`, statut `refuse`) avant de retirer la mesure.
 
-- **`agent_tool_sources.secret_publie_le` et `marquerSecretPublie` sont morts** : le secret d'un client ne part
-  plus chez Meta. Les retirer (migration qui RETIRE une colonne, donc APRÈS le déploiement du relais).
+- **La colonne `agent_tool_sources.secret_publie_le` est morte** : le secret d'un client ne part plus chez Meta, et le
+  code ne la lit ni ne l'écrit plus depuis le 2026-12-25. Une migration la retire, APRÈS le déploiement de ce code-là.
 - **La contrainte de nom « comme Meta » sur les sources n'a plus de raison d'être** (`NOM_CONNECTEUR_META_RE`,
   `nomPubliableChezMeta`) : seul `EngageMe` part désormais chez Meta. Vérifier si un écran l'impose encore
   au nom d'un connecteur API, et la retirer.
@@ -8035,29 +8030,6 @@ INTENTION, filtres plus exclusions, et non une liste d'identifiants, qui plafonn
 25 000 contacts).
 ⚠️ Ne pas se contenter de paralléliser les vingt appels : chacun invalide les compteurs, donc vingt appels
 simultanés feraient vingt recalculs pour un seul résultat.
-
-## Une SECONDE route sans appelant : `GET /tenants/:id/conversations/todo-count` (2026-09-08)
-
-Le menu de dossiers de l'Inbox rend les cinq compteurs en une lecture (`/conversations/counts`), et il a
-remplacé le seul appelant de `todo-count`. La route existe toujours, elle marche, et plus personne ne la
-demande. Sa fonction côté front a été retirée (du code mort avéré) ; la ROUTE est laissée en place et notée
-ici, exactement comme sa sœur ci-dessous : retirer une adresse est une porte à sens unique, et rien ne presse.
-
-⚠️ Si on la retire un jour, retirer AUSSI la dépendance `countATraiter` et son câblage, sinon il restera une
-requête que rien n'appelle. Et vérifier d'abord qu'aucun client n'a bricolé dessus : elle n'est pas dans la
-documentation d'API publique (`/v1/*`), mais elle est joignable.
-
-## Une route sans appelant : `GET /tenants/:id/contacts/ids`
-
-Depuis le 2026-09-01, la création de campagne envoie l'INTENTION de sélection (`contactTarget`) et non plus
-une liste d'identifiants. Cette route, qui rendait jusqu'à 100 000 identifiants au navigateur, était le seul
-chemin par lequel ils y arrivaient, et donc le mécanisme même du piège des 25 000. Elle **n'a plus aucun
-appelant** (la fonction cliente a été retirée).
-
-Elle reste montée parce qu'elle est une primitive de lecture légitime, bornée et testée, et que retirer une
-route est une décision à prendre à part plutôt qu'un effet de bord d'un lot de correction. À trancher : la
-supprimer (avec son test) ferme définitivement la possibilité de reconstruire le piège, la garder laisse une
-brique réutilisable. Rien ne presse : sans appelant, elle ne coûte rien.
 
 ## Ce que le lot MCP du 2026-09-01 laisse ouvert
 

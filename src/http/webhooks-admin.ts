@@ -136,14 +136,6 @@ export function registerWebhooksAdmin(app: FastifyInstance, deps: WebhooksAdminR
     return reply.code(200).send({ webhooks: (await deps.webhooks.list(tenant)).map(avecUrl(await deps.baseUrl(tenant))) });
   });
 
-  app.get('/tenants/:tenantId/webhooks/:id', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const { id } = req.params as { id: string };
-    const w = await deps.webhooks.get(tenant, id);
-    if (!w) return reply.code(404).send({ error: WEBHOOK_INCONNU });
-    return reply.code(200).send({ webhook: avecUrl(await deps.baseUrl(tenant))(w) });
-  });
-
   app.post('/tenants/:tenantId/webhooks', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const r = await creerWebhook(deps, tenant, req.body, req);

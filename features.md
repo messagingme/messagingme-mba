@@ -8334,9 +8334,9 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   Sécurité > IA (`get_ai_disclosure`, `set_ai_disclosure`, tracé au nom de la personne). Il retire l'autonomie d'un
   outil sur une action irréversible : l'agent ne peut plus la lancer, chaque appel est refusé, comme quand sa case est
   décochée dans la console ; la donner reste un clic dans la console, outil par outil. Il prépare enfin la suppression
-  d'un agent (`delete_agent`) : comme une suppression de contacts, elle passe par le bouton qu'un administrateur clique
-  dans la console, après avoir lu ce qui part avec lui (ses conversations, ses outils, sa connaissance, les blocs de
-  scénario qui l'utilisent, son rôle de répondeur).
+  d'un agent (`delete_agent`) : elle passe par le bouton qu'un administrateur clique dans la console, après avoir lu ce
+  qui part avec lui (ses conversations, ses outils, sa connaissance, les blocs de scénario qui l'utilisent, son rôle de
+  répondeur).
 - **Le nom d'un agent, et chacun de ses outils en détail** (2026-12-01, toutes les offres, comme la page de l'agent) :
   `update_agent` renomme l'agent dans la console (un nom déjà pris est refusé) et règle le nom qu'il se donne face au
   contact, au nom de la personne. Les blocs Agent IA des scénarios existants gardent l'ancien nom à l'écran jusqu'à ce

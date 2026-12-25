@@ -517,8 +517,8 @@ export class MbaClient {
   /**
    * Les connecteurs d'un numéro, c'est-à-dire les systèmes que l'agent de Meta sait interroger. La surface
    * accepte `connector_protocol` `HTTP` ou `MCP` (fixé à la création, `HTTP` par défaut) ; ce client ne l'envoie
-   * pas, donc tout part en HTTP : un manque de code, pas une limite de Meta. Nous ne posons qu'une clé d'API
-   * (`upsertApiKey`), pas `upsertOAuth` ni `upsertCertificate`. L'énumération d'`auth_type` liste six valeurs,
+   * pas, donc tout part en HTTP : un manque de code, pas une limite de Meta. Nous ne posons qu'une clé d'API, dans
+   * l'`auth_config` de chaque écriture (`publication.ts`). L'énumération d'`auth_type` liste six valeurs,
    * mais Meta n'en supporte que trois (`OAUTH2_CLIENT_CREDENTIALS`, `API_KEY`, `NONE`).
    */
   async listConnectors(phoneNumberId: string): Promise<Array<{ id: string; name: string; base_url?: string; auth_type?: string }>> {
@@ -540,15 +540,6 @@ export class MbaClient {
 
   async deleteConnector(phoneNumberId: string, connectorId: string): Promise<void> {
     await this.appel<unknown>('DELETE', `${phoneNumberId}/agent_connectors/${connectorId}`);
-  }
-
-  /**
-   * Pose ou fait tourner le secret d'un connecteur. Le corps de création l'accepterait aussi, mais cette route est
-   * la seule qui le remplace sans recréer le connecteur : un secret n'a ainsi qu'un chemin d'écriture à auditer
-   * (notre discipline, pas une contrainte de Meta).
-   */
-  async upsertApiKey(phoneNumberId: string, connectorId: string, corps: unknown): Promise<unknown> {
-    return this.appel<unknown>('POST', `${phoneNumberId}/agent_connectors/${connectorId}/upsertApiKey`, corps);
   }
 
   /**

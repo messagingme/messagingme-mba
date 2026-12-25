@@ -386,7 +386,7 @@ describe('choisirRepondeur : les refus n’écrivent RIEN', () => {
   });
 });
 
-describe('l’ancienne forme (lot 5 : un agent, ou null), gardée pour l’outil MCP et l’ancienne console', () => {
+describe('l’ancienne forme (lot 5 : un agent, ou null), gardée pour l’outil MCP', () => {
   it('un agent = le mode `agent` ; null = l’agent de Meta s’il est allumé, sinon l’équipe', () => {
     expect(choixDeLAncienneForme(AG, false)).toEqual({ mode: 'agent', agentId: AG });
     expect(choixDeLAncienneForme(null, true)).toEqual({ mode: 'mba' });
@@ -493,7 +493,7 @@ describe('🔴 cas 3 de la revue du lot 5 : l’agent répondeur désactivé ou 
 });
 
 /** Les routes de la console : admins seulement, l'espace du jeton, un corps validé. */
-describe('GET et PUT /tenants/:tenantId/repondeur, et l’ancienne PUT .../agents/repondeur', () => {
+describe('GET et PUT /tenants/:tenantId/repondeur', () => {
   const SECRET = 'secret-repondeur';
   let admin = '';
   let agent = '';
@@ -538,9 +538,7 @@ describe('GET et PUT /tenants/:tenantId/repondeur, et l’ancienne PUT .../agent
 
   it('🔴 refusé à un non-admin et à un autre espace, sans rien toucher', async () => {
     const { m, srv } = serveur();
-    for (const url of [`/tenants/${T}/repondeur`, `/tenants/${T}/agents/repondeur`]) {
-      expect((await srv.inject({ method: 'PUT', url, ...h(agent), payload: { mode: 'equipe', agentId: null } })).statusCode).toBe(403);
-    }
+    expect((await srv.inject({ method: 'PUT', url: `/tenants/${T}/repondeur`, ...h(agent), payload: { mode: 'equipe' } })).statusCode).toBe(403);
     expect((await srv.inject({ method: 'PUT', url: '/tenants/t2/repondeur', ...h(admin), payload: { mode: 'equipe' } })).statusCode).toBe(403);
     expect((await srv.inject({ method: 'GET', url: '/tenants/t2/repondeur', ...h(admin) })).statusCode).toBe(403);
     expect((await srv.inject({ method: 'GET', url: `/tenants/${T}/repondeur`, ...h(agent) })).statusCode).toBe(403);
@@ -557,16 +555,9 @@ describe('GET et PUT /tenants/:tenantId/repondeur, et l’ancienne PUT .../agent
     expect(r.json()).toEqual({ error: 'agent introuvable' });
   });
 
-  it('🔴 l’ANCIENNE route garde sa forme : un agent, puis null (agent de Meta allumé, donc « MBA »)', async () => {
-    const { m, srv } = serveur();
-    const res = await srv.inject({ method: 'PUT', url: `/tenants/${T}/agents/repondeur`, ...h(admin), payload: { agentId: AG } });
-    expect(res.statusCode).toBe(200);
-    // Elle n'éteint plus l'agent de Meta : la réponse ne peut plus le dire.
-    expect(res.json()).toEqual({ repondeurAgentId: AG, agentDeMetaEteint: false, liste: { retires: 3, refuses: 1 } });
+  it('un agent IA choisi : la liste des agents le rend ensuite comme répondeur', async () => {
+    const { srv } = serveur();
+    expect((await srv.inject({ method: 'PUT', url: `/tenants/${T}/repondeur`, ...h(admin), payload: { mode: 'agent', agentId: AG } })).statusCode).toBe(200);
     expect((await srv.inject({ method: 'GET', url: `/tenants/${T}/agents`, ...h(admin) })).json()).toMatchObject({ repondeurAgentId: AG });
-    const retour = await srv.inject({ method: 'PUT', url: `/tenants/${T}/agents/repondeur`, ...h(admin), payload: { agentId: null } });
-    expect(retour.json()).toEqual({ repondeurAgentId: null, agentDeMetaEteint: false, liste: { retires: 0, refuses: 0 } });
-    expect(m.etat.repondeurMode).toBe('mba');
-    expect((await srv.inject({ method: 'PUT', url: `/tenants/${T}/agents/repondeur`, ...h(admin), payload: { agentId: 12 } })).statusCode).toBe(400);
   });
 });

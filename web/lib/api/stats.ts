@@ -805,9 +805,6 @@ export interface GrillePrix {
 export function getSettings(tenantId: string): Promise<TenantSettings> {
   return request<TenantSettings>(`/tenants/${tenantId}/settings`);
 }
-export function putSettings(tenantId: string, mbaEnabled: boolean): Promise<TenantSettings> {
-  return request<TenantSettings>(`/tenants/${tenantId}/settings`, { method: 'PUT', body: JSON.stringify({ mbaEnabled }) });
-}
 /**
  * Allume ou éteint l'interrupteur HubSpot de l'espace (admin). Le serveur REFUSE de l'éteindre (409, avec un
  * message à afficher tel quel) tant qu'un portail est relié : il faut d'abord la « Déconnexion complète ».

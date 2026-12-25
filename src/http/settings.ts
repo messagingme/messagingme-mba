@@ -6,8 +6,8 @@ import type { BusinessHours } from '../workflow/conditions';
 import { espaceVerifie } from './scope';
 import { objetOuNull } from '../webhooks/json';
 import { estFrequenceMention, FREQUENCES_MENTION_IA, type FrequenceMentionIa } from '../agent/agent-store';
-import { MODE_TRANSFERT_DEFAUT, MODES_TRANSFERT, type ModeTransfert } from '../agent/disponibilite-equipe';
-import { HHMM, isValidTimeZone, normalizeBusinessHours, reglerModeTransfert } from '../agent/reglages';
+import { MODE_TRANSFERT_DEFAUT } from '../agent/disponibilite-equipe';
+import { HHMM, isValidTimeZone, normalizeBusinessHours } from '../agent/reglages';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
 import { valideGrille, BORNES_GRILLE } from '../stats/prix';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -18,8 +18,6 @@ import { joursInactifsMax } from '../crm/contacts-inactifs';
 /** Ce que les routes lisent et écrivent des réglages de l'espace. */
 export interface ReglagesDep {
   get(tenantId: string): Promise<TenantSettings>;
-  setMbaEnabled(tenantId: string, enabled: boolean): Promise<void>;
-  setHubspotListsEnabled(tenantId: string, enabled: boolean): Promise<void>;
   /** Durée du gel après prise de main par un opérateur, en secondes. null = défaut du serveur. */
   setControlHandbackSeconds(tenantId: string, seconds: number | null): Promise<void>;
   /** Fuseau IANA du tenant. */
@@ -30,8 +28,6 @@ export interface ReglagesDep {
   setOptoutRequestId(tenantId: string, requestId: string | null): Promise<void>;
   /** Règle quand les agents de cet espace annoncent qu'ils sont des IA. */
   setMentionIaFrequence(tenantId: string, frequence: FrequenceMentionIa): Promise<void>;
-  /** Quand l'équipe est joignable pour les agents IA. */
-  setAgentTransfertMode(tenantId: string, mode: ModeTransfert): Promise<void>;
   /** Autorise (ou non) les agents à prendre une conversation du pot commun. */
   setAgentsPeuventPrendre(tenantId: string, actif: boolean): Promise<void>;
   /**
@@ -112,15 +108,12 @@ export const MAX_REPRISE_S = 7 * 24 * 3600;
  * compare à l'outil MCP du même réglage. 🔴 Chaque schéma accepte ce que la lecture d'avant acceptait, et rien d'autre :
  * un corps qui n'est pas un objet se lit comme un objet vide (`objetOuNull`), une clé inconnue est ignorée, et un refus
  * garde son statut et sa phrase. Quand une fonction partagée avec l'outil dit la phrase (`reglerMentionIa`,
- * `reglerModeTransfert`, `reglerReprise`, `normalizeBusinessHours`), la route lui passe la valeur lue, ou rien quand le
- * schéma refuse : elle refuse alors comme avant.
+ * `reglerReprise`, `normalizeBusinessHours`), la route lui passe la valeur lue, ou rien quand le schéma refuse : elle
+ * refuse alors comme avant.
  */
 
 /** `PATCH .../settings/mention-ia` : la fréquence, une valeur fermée (`set_ai_disclosure` la prend sous `frequency`). */
 export const corpsMentionIa = z.object({ frequence: z.enum(FREQUENCES_MENTION_IA) });
-
-/** `PATCH .../settings/transfert-agent` : la promesse de l'équipe, pour tous les agents (`set_transfer_mode`). */
-export const corpsModeTransfert = z.object({ mode: z.enum(MODES_TRANSFERT) });
 
 /**
  * `PATCH .../settings/poussee-optout` : l'appel de connecteur prévenu à chaque désabonnement, sans ses blancs, ou `null`
@@ -273,24 +266,6 @@ export function registerSettings(
     });
   });
 
-  app.put('/tenants/:tenantId/settings', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const mbaEnabled = (req.body as { mbaEnabled?: unknown } | null)?.mbaEnabled;
-    if (typeof mbaEnabled !== 'boolean') return reply.code(400).send({ error: 'mbaEnabled (booléen) requis' });
-    await deps.reglages.setMbaEnabled(tenant, mbaEnabled);
-    return reply.code(200).send({ mbaEnabled });
-  });
-
-  // Toggle « Campagnes via données HubSpot » (admin). Route dédiée : le PUT ci-dessus exige mbaEnabled.
-  // OFF -> aucun appel au connecteur ; ON -> le client devra re-consentir crm.lists.read.
-  app.patch('/tenants/:tenantId/settings/hubspot-lists', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    const enabled = (req.body as { enabled?: unknown } | null)?.enabled;
-    if (typeof enabled !== 'boolean') return reply.code(400).send({ error: 'enabled (booléen) requis' });
-    await deps.reglages.setHubspotListsEnabled(tenant, enabled);
-    return reply.code(200).send({ hubspotListsEnabled: enabled });
-  });
-
   /**
    * L'interrupteur HubSpot de l'espace (Tools > Intégrations), admin. Sa lecture voyage avec
    * `GET /settings` (`hubspotActif`). Allumer n'est jamais refusé.
@@ -387,6 +362,8 @@ export function registerSettings(
    * Quand l'équipe est joignable, pour les agents IA. Mêmes trois valeurs que `mba_handoff_mode` pour
    * l'agent de Meta, les deux cohabitant sur l'écran. Ce réglage ne décide pas si on transfère (la
    * conversation arrive dans « À traiter » dans tous les cas), mais ce que l'agent a le droit de promettre.
+   * La valeur de l'espace s'écrit par l'outil MCP `set_transfer_mode` ; la console choisit par agent, sur l'outil
+   * « Passer la main ».
    */
   app.get('/tenants/:tenantId/settings/transfert-agent', optsEncadrement, async (req, reply) => {
     const tenant = espaceVerifie(req);
@@ -396,20 +373,6 @@ export function registerSettings(
       mode: agentTransfertMode ?? MODE_TRANSFERT_DEFAUT,
       reglee: agentTransfertMode !== null,
     });
-  });
-
-  /**
-   * ...et son écriture, admin seulement, comme tout ce qui change ce qu'un robot dit à de vrais contacts. Depuis 0330 elle
-   * vaut pour TOUS les agents : elle efface le choix propre de chacun (`setAgentTransfertMode`). La console ne l'appelle
-   * plus (le choix se fait par agent, sur l'outil « Passer la main ») ; elle reste pour un onglet ancien.
-   */
-  app.patch('/tenants/:tenantId/settings/transfert-agent', opts, async (req, reply) => {
-    const tenant = espaceVerifie(req);
-    // `reglerModeTransfert`, que l'outil MCP `set_transfer_mode` appelle aussi.
-    const lu = corpsModeTransfert.safeParse(objetOuNull(req.body) ?? {});
-    const r = await reglerModeTransfert(deps.reglages, tenant, lu.data?.mode);
-    if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
-    return reply.code(200).send({ mode: r.valeur });
   });
 
   /**

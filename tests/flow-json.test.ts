@@ -31,7 +31,7 @@ describe('flowFieldToUserFieldType', () => {
     expect(flowFieldToUserFieldType('optin')).toBe('boolean');
   });
 
-  it('renvoie TOUJOURS un UserFieldType valide (jamais un type que ensureField rejetterait)', () => {
+  it('renvoie TOUJOURS un UserFieldType valide (jamais un type que ensureFieldByKey rejetterait)', () => {
     for (const t of ['text', 'email', 'phone', 'number', 'passcode', 'textarea', 'date', 'dropdown', 'radio', 'checkbox', 'optin'] as const) {
       expect(isUserFieldType(flowFieldToUserFieldType(t))).toBe(true);
     }

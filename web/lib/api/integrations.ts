@@ -361,9 +361,6 @@ export interface WebhookEntrantInput {
 export function listWebhooks(tenantId: string): Promise<{ webhooks: WebhookEntrant[] }> {
   return request(`/tenants/${tenantId}/webhooks`);
 }
-export function getWebhook(tenantId: string, id: string): Promise<{ webhook: WebhookEntrant }> {
-  return request(`/tenants/${tenantId}/webhooks/${id}`);
-}
 export function createWebhook(tenantId: string, input: WebhookEntrantInput): Promise<{ id: string; code: string; url: string }> {
   return request(`/tenants/${tenantId}/webhooks`, { method: 'POST', body: JSON.stringify(input) });
 }

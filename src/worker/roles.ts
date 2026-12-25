@@ -68,7 +68,7 @@ export const FILES_PAR_ROLE: Record<NomDeFile, Appartenance> = {
   'chat-site-entrant': 'principal',
   // Les premiers messages de la filière application (2026-10-23) : une commande payée, un panier, attendent derrière.
   'application-premier-message': 'principal',
-  // Le ménage des modèles Shopify remplacés (2026-10-23) : un appel à Meta par modèle, rare, à côté de l'activation.
+  // Le ménage des templates de bloc remplacés dans une automation : un appel à Meta par template, rare.
   'shopify-oubli-modele': 'principal',
   'shopify-preuve-utm': 'principal',
   // La fiche née d'un envoi Shopify, supprimée au premier 131026 (segments Shopify, lot 2a) : la limite de contacts attend.

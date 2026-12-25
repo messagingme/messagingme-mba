@@ -47,8 +47,6 @@ function app(portail: SettingsRouteDeps['hubspotPortalConnecte']) {
       choixHubspot: async () => ({ analyse: true, passage: true, injoignable: true, reponse: false, valideLe: null }),
       reglages: {
         get: async () => REGLAGES,
-        setMbaEnabled: async () => {},
-        setHubspotListsEnabled: async () => {},
         setCampaignsPaused: async () => {},
         setAutoRetryEnabled: async () => {},
         setControlHandbackSeconds: async () => {},

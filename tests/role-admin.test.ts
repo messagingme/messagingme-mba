@@ -5,7 +5,7 @@ import { adresse, serveurSonde, type RouteSondee, type ServeurSonde } from './se
  * 🔴 LA BARRIÈRE DE RÔLE DES ROUTES ADMIN EST LA GARDE DE MONTAGE, ET ELLE SE PROUVE SUR LE SERVEUR CONSTRUIT
  * (lot 3 de l'audit ponytail, 2026-09-26).
  *
- * Ces 49 routes reposaient `if (forbidNonAdmin(req, reply)) return;` dans leur handler, alors que leur module
+ * Ces routes reposaient `if (forbidNonAdmin(req, reply)) return;` dans leur handler, alors que leur module
  * est monté sur `g.admin` (`[requireAuth, makeRequireRole(['admin'])]`) : un agent ou un manager y était déjà
  * refusé AVANT le handler, mesuré route par route sur le serveur construit avant le retrait, et le second
  * refus ne pouvait jamais répondre. Les deux rendaient le même 403, au caractère près.
@@ -19,7 +19,7 @@ import { adresse, serveurSonde, type RouteSondee, type ServeurSonde } from './se
  * ⚠️ LA LISTE EST FIGÉE, ET C'EST VOULU : elle dit exactement où le refus a quitté le handler. Elle a été
  * relevée par exécution (chaque module monté seul, garde de rôle ouverte, session d'agent : les routes qui
  * rendaient alors 403 depuis leur handler), puis comparée à la même mesure après le retrait : les routes qui
- * ont perdu leur refus sont exactement celles-ci, pas une de plus.
+ * ont perdu leur refus sont exactement celles-ci, pas une de plus. Une route retirée du produit en sort.
  *
  * ⚠️ HORS DE LA LISTE, DÉLIBÉRÉMENT : `mbaAssistant` (sa double garde est une décision écrite dans
  * `src/server.ts`) et `contacts` (tant que ses lectures de conformité restent composées sur `g.admin`, retirer
@@ -40,12 +40,9 @@ const ROUTES_ADMIN: readonly string[] = [
   'POST /tenants/:tenantId/campaigns/:campaignId/unarchive',
   'DELETE /tenants/:tenantId/campaigns/:campaignId',
   // settings (les routes montées sur `g.encadrement` n'en portaient aucun, et ne sont pas ici)
-  'PUT /tenants/:tenantId/settings',
-  'PATCH /tenants/:tenantId/settings/hubspot-lists',
   'PATCH /tenants/:tenantId/settings/hubspot-actif',
   'PATCH /tenants/:tenantId/settings/poussee-optout',
   'PATCH /tenants/:tenantId/settings/mention-ia',
-  'PATCH /tenants/:tenantId/settings/transfert-agent',
   'PATCH /tenants/:tenantId/settings/control-handback',
   'PATCH /tenants/:tenantId/settings/mba-handoff',
   'PATCH /tenants/:tenantId/settings/timezone',
@@ -75,7 +72,6 @@ const ROUTES_ADMIN: readonly string[] = [
   'DELETE /tenants/:tenantId/api-keys/:id',
   // webhooksAdmin
   'GET /tenants/:tenantId/webhooks',
-  'GET /tenants/:tenantId/webhooks/:id',
   'POST /tenants/:tenantId/webhooks',
   'PATCH /tenants/:tenantId/webhooks/:id',
   'DELETE /tenants/:tenantId/webhooks/:id',
@@ -114,7 +110,7 @@ describe('🔴 le rôle admin, sur le serveur construit', () => {
 
   it('garde de la garde : chaque route de la liste existe sur le serveur construit', () => {
     // Une route renommée disparaîtrait sinon de la preuve en silence : la boucle suivante la sauterait.
-    expect(ROUTES_ADMIN.length).toBe(49);
+    expect(ROUTES_ADMIN.length).toBe(45);
     expect(ROUTES_ADMIN.filter((c) => route(c) === undefined)).toEqual([]);
   });
 

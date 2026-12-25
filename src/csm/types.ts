@@ -123,7 +123,5 @@ export interface BesoinEcrit extends BesoinCommun {
   niveaux: readonly Niveau[];
 }
 
+/** Son état : `a_ecrire`, `premier_jet`, puis `relu` sur la parole de Julien seulement, datée dans le commit qui le passe. */
 export type Besoin = BesoinAEcrire | BesoinEcrit;
-
-/** `a_ecrire`, `premier_jet`, puis `relu` sur la parole de Julien seulement, datée dans le commit qui le passe. */
-export type EtatBesoin = Besoin['etat'];
