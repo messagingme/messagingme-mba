@@ -1728,6 +1728,42 @@ describe('serveur MCP : les modèles (lot 13, domaine 3)', () => {
     expect(ecrites).toHaveLength(1);
   });
 
+  /** Le champ de la fiche qui porte le PDF de chaque contact (plan du 2026-12-25) : le choix de l'écran Modèles, par Claude et le CSM. */
+  it('🔴 create_template document_from_field : le champ enregistré à la position 0, jamais envoyé chez Meta ; un champ inconnu, d’un autre type ou sans en-tête DOCUMENT est refusé avant tout appel', async () => {
+    const m = modeles({ id: 'tid', status: 'PENDING', category: 'UTILITY' });
+    const ecrites: unknown[] = [];
+    let panne = false;
+    // Une source laissée par un homonyme supprimé : la sienne la remplace, les variables restent.
+    const trainent = [{ position: 0, source: { type: 'variable' as const, key: 'document' } }, { position: 1, source: { type: 'attribute' as const, key: 'name' as const } }];
+    m.modeles.modeles = {
+      ...m.modeles.modeles,
+      indices: { ...m.modeles.modeles.indices, get: async () => trainent, save: async (_t: string, _n: string, _l: string, hints: unknown) => { if (panne) throw new Error('base muette'); ecrites.push(hints); } },
+    };
+    Object.assign(m.modeles, { telechargerEntete: async () => ({ octets: Buffer.from('%PDF-1.7'), mime: 'application/pdf' }) });
+    const outil = OUTILS.find((o) => o.nom === 'create_template')!;
+    const deps = {
+      modeles: m.modeles, couteux: { consommer: async () => ({ accepte: true, attenteMs: 0 }) },
+      champs: { list: async () => [{ key: 'pdf_du_devis', label: 'PDF du devis', type: 'url' }, { key: 'ville', label: 'Ville', type: 'text' }, { key: 'hs_calc_document', label: 'PDF joint', type: 'text' }] },
+    } as unknown as DepsMcp;
+    const RELANCE = {
+      name: 'relance_devis_pdf', language: 'fr', category: 'UTILITY',
+      components: [{ type: 'HEADER', format: 'DOCUMENT', example: { header_url: ['https://exemple.fr/devis-temoin.pdf'] } }, { type: 'BODY', text: 'Votre devis est joint.' }],
+    };
+    const MOI = { userId: 'u1', autorisationId: 'aut-1' };
+    for (const champ of ['ville', 'inconnu']) {
+      await expect(outil.executer(deps, 't1', { template: RELANCE, document_from_field: champ }, MOI), champ).rejects.toThrow(/champ de type lien/);
+    }
+    await expect(outil.executer(deps, 't1', { template: MODELE, document_from_field: 'pdf_du_devis' }, MOI)).rejects.toThrow(/seulement sur un modèle à en-tête DOCUMENT/);
+    expect(m.corps).toHaveLength(0);
+    expect(await outil.executer(deps, 't1', { template: RELANCE, document_from_field: 'pdf_du_devis' }, MOI)).toMatchObject({ perRecipientDocument: true, document_from_field: 'pdf_du_devis' });
+    expect(await outil.executer(deps, 't1', { template: RELANCE, document_from_field: 'hs_calc_document' }, MOI)).toMatchObject({ document_from_field: 'hs_calc_document' });
+    expect(ecrites).toEqual(['pdf_du_devis', 'hs_calc_document'].map((key) => [trainent[1], { position: 0, source: { type: 'field', key } }]));
+    expect(JSON.stringify(m.corps)).not.toMatch(/pdf_du_devis|from_field/);
+    // Le modèle est chez Meta, sa source n'a pas pu s'écrire : la réponse le dit.
+    panne = true;
+    expect(await outil.executer(deps, 't1', { template: RELANCE, document_from_field: 'pdf_du_devis' }, MOI)).toMatchObject({ perRecipientDocument: false, document_from_field: null });
+  });
+
   it('🔴 get_template_status dit per_recipient_document, lu sur la position 0 de la langue (lot C du 2026-12-18)', async () => {
     const m = modeles(
       { data: [{ name: 'bon_reservation', language: 'fr', status: 'APPROVED', category: 'UTILITY' }] },

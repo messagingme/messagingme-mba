@@ -1,4 +1,4 @@
-import { telechargerEnteteProduction } from '../api/entete-par-url';
+import { lireFichierDonne, telechargerEnteteProduction, type LireDeLaMediatheque } from '../api/entete-par-url';
 import { journaliser } from '../lib/journal';
 import { texteDe } from '../lib/erreur';
 import type { ChampsGroupes } from '../hubspot-workflow/champs';
@@ -13,10 +13,15 @@ import { CHAMP_DOCUMENT } from './store.pg';
 
 /** Ce que la recopie demande : télécharger un PDF par son adresse, puis le ranger pour ce numéro. */
 export interface DepsRecopie {
+  /** Un PDF de la médiathèque de l'espace, lu par son code : il n'a pas d'adresse publique. */
+  lireFichier: LireDeLaMediatheque;
   /** `plafond` : une borne en octets plus basse que celle du format (16 Mo), posée par la recopie d'un PDF donné par l'API. */
   telecharger(url: string, plafond?: number): Promise<{ octets: Buffer; mime: string } | { refus: string }>;
   deposer(e: { tenantId: string; waId: string; nom: string; octets: Buffer }): Promise<string>;
 }
+
+/** La recopie d'un PDF que HubSpot envoie : son adresse n'est jamais celle de la médiathèque. */
+export type DepsRecopieHubspot = Omit<DepsRecopie, 'lireFichier'>;
 
 /**
  * Le téléchargement de production : `telechargerEnteteProduction` au format DOCUMENT porte déjà toutes les gardes d'une
@@ -56,28 +61,30 @@ export function nomDuDocument(url: string): string {
   return nomPropre(segment) ?? 'document.pdf';
 }
 
-/**
- * Le nom sous lequel un PDF donné arrive : celui de l'appelant, nettoyé, sinon celui que porte l'adresse. C'est celui que
- * `recopierDocumentDonne` range, et celui que le récapitulatif du oui d'un envoi de Claude montre.
- */
+/** Le nom sous lequel un PDF donné arrive : celui de l'appelant, nettoyé, sinon celui que porte l'adresse. */
 export function nomDuDocumentDonne(url: string, nom?: string): string {
   return (nom === undefined ? null : nomPropre(nom)) ?? nomDuDocument(url);
 }
 
 /**
- * Recopie le PDF qu'un appel de l'API publique donne pour UN destinataire (plan
- * `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`) : téléchargé par le transport gardé, rangé pour ce
- * numéro, et seul son code `doc_…` voyage ensuite. Un refus du téléchargement (adresse interne, trop lourd, pas un PDF,
- * délai) est RENDU avec son motif, que l'API répond en 422 ; une panne du rangement lève. 🔴 Rien n'est journalisé ici :
- * l'adresse est signée, et le motif part dans la réponse.
+ * Recopie le PDF donné pour UN destinataire (plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`) : par un
+ * appel de l'API publique, par le oui d'un envoi de Claude, ou par l'adresse que porte sa fiche au moment où un scénario lui
+ * envoie son modèle. Lu dans la médiathèque de l'espace quand il en vient, téléchargé par le transport gardé sinon, rangé pour
+ * ce numéro ; seuls son code `doc_…` et son nom voyagent ensuite. Un refus (adresse interne, trop lourd, pas un PDF, délai) est
+ * RENDU avec son motif ; une panne du rangement lève. 🔴 Rien n'est journalisé ici : l'adresse peut être signée.
  */
 export async function recopierDocumentDonne(
   deps: DepsRecopie,
   e: { tenantId: string; waId: string; url: string; nom?: string },
-): Promise<{ code: string } | { refus: string }> {
-  const lu = await deps.telecharger(e.url, PLAFOND_DOCUMENT_API);
+): Promise<{ code: string; nom: string } | { refus: string }> {
+  const lu = await lireFichierDonne(
+    { lireFichier: (t, code) => deps.lireFichier(t, code), telecharger: (_format, url, plafond) => deps.telecharger(url, plafond) },
+    e.tenantId, 'DOCUMENT', e.url, PLAFOND_DOCUMENT_API,
+  );
   if ('refus' in lu) return { refus: lu.refus };
-  return { code: await deps.deposer({ tenantId: e.tenantId, waId: e.waId, nom: nomDuDocumentDonne(e.url, e.nom), octets: lu.octets }) };
+  // Le nom donné, sinon celui de la médiathèque (son adresse n'est qu'un code), sinon celui que porte l'adresse.
+  const nom = nomDuDocumentDonne(e.url, e.nom ?? lu.nom ?? undefined);
+  return { code: await deps.deposer({ tenantId: e.tenantId, waId: e.waId, nom, octets: lu.octets }), nom };
 }
 
 /**
@@ -87,7 +94,7 @@ export async function recopierDocumentDonne(
  * votre devis » sur un ancien devis), la cause part au journal, jamais l'adresse.
  */
 export async function recopierDocumentRecu(
-  deps: DepsRecopie,
+  deps: DepsRecopieHubspot,
   tenantId: string,
   waId: string,
   champs: ChampsGroupes,

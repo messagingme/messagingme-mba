@@ -316,6 +316,8 @@ Ce que les relectures du devis et des fichiers ont laissé :
   Journal des erreurs, comme un refus de bloc. C'est ce silence qui a caché l'essai 403.
 - **Un template « PDF de la fiche du contact » est refusé en premier bloc d'une automation** (`unsendable_target`), alors que
   le même bloc en cours de parcours l'envoie : lire la fiche sur ce chemin aussi.
+- **`POST /v1/templates` ne prend pas `document_from_field`** (2026-12-25) : l'écran Modèles, Claude et le CSM choisissent le
+  champ de la fiche qui porte le PDF, pas l'API publique.
 - **Un PDF de bloc non préparé dans une campagne** échoue avec la raison d'un document recopié (« gardé 30 jours »,
   `DocumentDuDestinataireAbsent`) : une raison à lui.
 

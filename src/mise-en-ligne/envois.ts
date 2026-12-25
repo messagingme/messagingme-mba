@@ -94,7 +94,7 @@ import type { AutorisationListee, CreationsDeLApplication } from '../oauth/store
 import { clientDeLAutorisation } from '../oauth/clients';
 import { provenanceClient, type MarqueClient } from '../../web/lib/partage/provenance-client';
 import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
-import { nomDuDocumentDonne, recopierDocumentDonne, type DepsRecopie } from '../documents/recopie';
+import { recopierDocumentDonne, type DepsRecopie } from '../documents/recopie';
 import type { AdresseParEspace } from '../agences/adresses';
 import { waIdOfTarget } from '../crm/identity';
 import {
@@ -2858,7 +2858,7 @@ async function documentDeLaPersonne(
   if (cible === null) return { refus: refus(422, 'cette fiche n’a ni numéro ni identifiant WhatsApp : rien ne peut lui partir', { code: 'no_phone' }) };
   const rendre = deps.individuels.documents.places.prendre();
   if (rendre === null) return { refus: refus(503, 'trop de documents en cours de téléchargement : réessayez dans un instant', { code: 'rate_limited' }) };
-  let copie: { code: string } | { refus: string };
+  let copie: DocumentRecopie | { refus: string };
   try {
     copie = await recopierDocumentDonne(deps.individuels.documents.recopie, {
       tenantId: tenant, waId: waIdOfTarget(cible), url: d.url, ...(d.nom !== undefined ? { nom: d.nom } : {}),
@@ -2867,7 +2867,7 @@ async function documentDeLaPersonne(
     rendre();
   }
   if ('refus' in copie) return { refus: refus(422, `document_url : ${copie.refus}`, { code: 'invalid_header_media' }) };
-  return { code: copie.code, nom: nomDuDocumentDonne(d.url, d.nom) };
+  return copie;
 }
 
 /**

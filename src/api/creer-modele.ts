@@ -24,8 +24,8 @@ import { texteDe } from '../lib/erreur';
 export interface DepsCreationModele {
   /** Les dépendances de l'écran Modèles, le MÊME objet (`src/index.ts`). */
   modeles: DepsGestionModeles;
-  /** Le téléchargement gardé d'une adresse saisie par un client : `telechargerEnteteProduction` en production. */
-  telechargerEntete(format: FormatEntete, url: string): Promise<{ octets: Buffer; mime: string } | { refus: string }>;
+  /** Le fichier d'une adresse saisie par un client (`lireFichierDonne`) : la médiathèque de l'espace, sinon le téléchargement gardé. */
+  telechargerEntete(format: FormatEntete, url: string, tenantId: string): Promise<{ octets: Buffer; mime: string } | { refus: string }>;
   /**
    * Le dépôt de l'en-tête, qui rend le `header_handle` : le `uploadImage` de l'écran Modèles. L'espace décide où : chez Meta
    * (upload résumable), ou, pour un compte 360dialog, la médiathèque de l'espace (une adresse publique).
@@ -126,7 +126,7 @@ async function deposerLEntete(deps: DepsCreationModele, tenantId: string, format
   const rendre = deps.placesEntete.prendre();
   if (rendre === null) return { refus: OCCUPE };
   try {
-    const fichier = await deps.telechargerEntete(format, url);
+    const fichier = await deps.telechargerEntete(format, url, tenantId);
     if ('refus' in fichier) return { refus: { statut: 422, code: 'invalid_header_media', message: `en-tête : ${fichier.refus}` } };
     return { handle: await deps.deposerEntete(fichier.octets, fichier.mime, tenantId) };
   } finally {
@@ -134,14 +134,18 @@ async function deposerLEntete(deps: DepsCreationModele, tenantId: string, format
   }
 }
 
+/** D'où vient le document d'un modèle « un document par destinataire » : de chaque envoi, ou d'un champ de la fiche. */
+export type SourceDuDocument = typeof SOURCE_DOCUMENT_API | { type: 'field'; key: string };
+
 /**
  * Crée le modèle, corps déjà validé par `schemaModeleMeta`. Une erreur de Meta connue devient un refus, une panne lève.
- * `marque` (`perRecipientDocument` de `POST /v1/templates`, déjà jugé : en-tête DOCUMENT seulement) : la marque « un
- * document par destinataire » est posée une fois le modèle accepté par Meta. Écrite ICI et pas par les indices de
- * `creerUnModele`, dont l'écriture en échec se tait : la réponse dit ce qui est réellement enregistré.
+ * `document` (`perRecipientDocument` de `POST /v1/templates`, ou le champ de fiche que `create_template` nomme, déjà jugés :
+ * en-tête DOCUMENT seulement) : la marque « un document par destinataire » est posée une fois le modèle accepté par Meta.
+ * Écrite ICI et pas par les indices de `creerUnModele`, dont l'écriture en échec se tait : la réponse dit ce qui est
+ * réellement enregistré.
  */
 export async function creerModeleDepuisMeta(
-  deps: DepsCreationModele, tenantId: string, lu: ModeleMeta, marque = false,
+  deps: DepsCreationModele, tenantId: string, lu: ModeleMeta, document: SourceDuDocument | null = null,
 ): Promise<{ refus: RefusModele } | { modele: ModeleCree }> {
   const { input, enteteMedia } = versModeleConsole(lu);
   // Avant de télécharger quoi que ce soit : le même pré-contrôle que la création finale (compte, champs et Flow).
@@ -165,11 +169,16 @@ export async function creerModeleDepuisMeta(
       return { refus: { statut: issue.statut, code: issue.statut === 400 ? 'invalid_body' : 'template_rejected', message: issue.error } };
     }
     let marquee = false;
-    if (marque) {
+    if (document !== null) {
       try {
         // Un modèle neuf : `champ_de_fiche` ne se présente que si des indices d'un homonyme traînent, et il est alors
-        // déjà « un document par destinataire ».
-        await marquerDocumentParDestinataire(deps.modeles.indices, tenantId, input.name, input.language, true);
+        // déjà « un document par destinataire ». Un champ nommé ici, lui, remplace ce qui traîne.
+        if (document.type === 'field') {
+          const variables = (await deps.modeles.indices.get(tenantId, input.name, input.language)).filter((h) => h.position !== POSITION_ENTETE);
+          await deps.modeles.indices.save(tenantId, input.name, input.language, [...variables, { position: POSITION_ENTETE, source: document }]);
+        } else {
+          await marquerDocumentParDestinataire(deps.modeles.indices, tenantId, input.name, input.language, true);
+        }
         marquee = true;
       } catch (err) {
         // Le modèle est chez Meta, on ne peut plus le défaire : la réponse dit `perRecipientDocument: false`.

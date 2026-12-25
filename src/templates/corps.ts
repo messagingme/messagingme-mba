@@ -238,7 +238,7 @@ export function indicesDe(b: Record<string, unknown>): IndicesModele | null | un
 
 /**
  * LA SOURCE DE L'EN-TÊTE DOCUMENT (plan du 2026-11-12, lot B2) : `enteteDepuisChamp` est la clé du champ de la fiche qui
- * porte le document (le PDF recopié de HubSpot), `null` pour revenir au fichier du modèle, absent pour ne rien changer.
+ * porte le document (le PDF recopié de HubSpot, ou l'adresse d'un PDF), `null` pour revenir au fichier du modèle, absent pour ne rien changer.
  * Seulement sur un en-tête DOCUMENT : sur une image, une vidéo ou sans en-tête, c'est refusé (400).
  */
 export function enteteDe(b: Record<string, unknown>, header: TemplateHeader | undefined): string | null | undefined | 'invalide' {

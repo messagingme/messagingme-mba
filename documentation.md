@@ -1530,7 +1530,8 @@ la route de la console accepte. Le câblage passe au oui les MÊMES objets que l
 - 🔴 le PDF propre à la personne d'un modèle (`document_url` de `send_template_to_contact`) se TÉLÉCHARGE À LA
   PRÉPARATION, jamais au clic : son adresse est signée et courte. `documentDeLaPersonne` le recopie après le jugement
   de la cible (`jugerCible` avec `documentHorsCorps` : un en-tête Document exigé, un modèle marqué accepté), par la MÊME
-  recopie que `POST /v1/sends` (`recopierDocumentDonne`, 5 Mo, sous une place de téléchargement), rangée sous le
+  recopie que `POST /v1/sends` (`recopierDocumentDonne`, 5 Mo, sous une place de téléchargement ; un PDF de la médiathèque
+  de l'espace se lit par son code, `lireFichierDonne`, il n'a pas d'adresse publique), rangée sous le
   numéro que l'envoi visera (`waIdOfTarget` du numéro donné, ou de celui de la fiche, sinon son BSUID). Le oui ne garde
   que `document: { code, nom }`, que le récapitulatif nomme ; le clic l'envoie par l'option interne
   `documentRecopie` de `lancerEnvoiPublic` (les règles de `recipients[0].document` : un template, un destinataire),
@@ -5811,8 +5812,11 @@ modifiés dans `/ops` (rétablir supprime la ligne), `emails_produit_interrupteu
   modèle, refusé ailleurs qu'un en-tête Document). La règle vit dans `template_param_hints` à la POSITION 0 (`POSITION_ENTETE`),
   qu'aucune résolution de variable ne voit (`resolveHintParams` parcourt 1..n, `parseParamHints` la refuse) ; un
   enregistrement des seules variables la GARDE (`sourcesAEnregistrer`), un modèle qui perd son en-tête Document la perd.
+  `create_template` la pose par `document_from_field` (un champ de type lien, ou `hs_calc_document`).
   🔴 Pour CETTE source, seul un scénario l'envoie (`enteteDeLaFiche`, `src/workflow/envois-bloc.ts`, les deux branches du bloc modèle) : le
-  code lu sur la fiche, le document de CET espace et de CE numéro (`PgDocumentsContact.lire`), déposé chez Meta et envoyé
+  champ porte le code d'une copie, ou l'ADRESSE d'un PDF, alors recopiée pour ce contact à chaque envoi (`recopierDocument`,
+  la recopie de l'API : médiathèque de l'espace ou téléchargement gardé, 5 Mo), jamais par le cache de sept jours des
+  fichiers d'un bloc : un devis refait sous la même adresse repartirait dans son ancienne version. Puis le document de CET espace et de CE numéro (`PgDocumentsContact.lire`), déposé chez Meta et envoyé
   par identifiant avec son nom (`headerFilename`) ; fiche sans document ou document effacé : le bloc refuse en le nommant.
   Partout ailleurs le modèle partirait avec son fichier d'exemple (un devis témoin), donc : la campagne directe est
   refusée entière (`getTemplateHeaderMedia` du worker) ; l'envoi à la main (Inbox et carte HubSpot) est refusé AVANT tout

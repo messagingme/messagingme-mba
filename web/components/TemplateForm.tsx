@@ -605,8 +605,8 @@ export function TemplateForm({ tenantId, onCreated, initial, duplique, colonneEt
                 {docDepuisChamp !== '' && (
                   <p className="mt-1 text-xs text-ink-500" data-testid="template-entete-source-aide">
                     {t(
-                      'Chaque contact reçoit son propre PDF (par exemple son devis, recopié de HubSpot). Le fichier choisi ci-dessus ne sert qu’à la validation par Meta. Ce modèle ne part que depuis un scénario : ni campagne, ni envoi depuis l’Inbox.',
-                      'Each contact gets their own PDF (for example their quote, copied from HubSpot). The file chosen above is only used for Meta’s review. This template is only sent from a scenario: not from a campaign or the Inbox.',
+                      'Chaque contact reçoit son propre PDF, par exemple son devis : ce champ contient le PDF recopié de HubSpot, ou l’adresse d’un PDF (celle de la médiathèque convient, 5 Mo au plus). Le fichier choisi ci-dessus ne sert qu’à la validation par Meta. Ce modèle ne part que depuis un scénario : ni campagne, ni envoi depuis l’Inbox.',
+                      'Each contact gets their own PDF, for example their quote: this field holds the PDF copied from HubSpot, or the address of a PDF (one from the media library works, 5 MB at most). The file chosen above is only used for Meta’s review. This template is only sent from a scenario: not from a campaign or the Inbox.',
                     )}
                   </p>
                 )}

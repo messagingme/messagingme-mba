@@ -5,11 +5,12 @@ import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp, ProprieteEntree } 
 import { RefusOutil, entierBorne, familleDuRefus, refusDuCoeur, refusDuPlafond, valeurOuRefus } from './saisie';
 import { journaliser } from '../lib/journal';
 import { messageDeForme } from '../api/forme';
-import { BORNES_DUREE, BORNES_MODELE, MOTIF_NOM_MODELE, schemaModeleMeta, versModeleConsole } from '../api/modele-meta';
+import { BORNES_DUREE, BORNES_MODELE, MOTIF_NOM_MODELE, schemaModeleMeta, versModeleConsole, type ModeleMeta } from '../api/modele-meta';
 import { creerModeleDepuisMeta, estNomDeModele, marquerModele, refusDeMeta, statutsDuModele, type DepsCreationModele, type StatutLangue } from '../api/creer-modele';
 import { ADRESSE_DOCUMENT_API_MAX, NOM_DOCUMENT_API_MAX, schemaDocument } from '../api/envoi-public';
 import { PLAFOND_DOCUMENT_API } from '../documents/recopie';
-import { enteteParDestinataire } from '../documents/entete';
+import { enteteParDestinataire, SOURCE_DOCUMENT_API } from '../documents/entete';
+import { CHAMP_DOCUMENT } from '../documents/store.pg';
 import { modifierUnModele, supprimerUnModele, type RefusGestionModele } from '../templates/gestion';
 import { codeDuLienTrace } from '../links/rewrite';
 import type { TemplateSummary } from '../meta/templates';
@@ -236,6 +237,23 @@ export async function preparerEnvoiIndividuel(
       + `${oui.libelle} » dans la console, et le message part à ce clic, une seule fois. Après le clic, get_go_live avec `
       + 'go_live_id rend send_id (resultat.envoi de l’action).',
   };
+}
+
+/**
+ * Le champ de fiche qui porte l'adresse du PDF de chaque contact (`document_from_field`), jugé avant tout appel à Meta : le
+ * modèle a un en-tête Document, et le champ existe dans l'espace, de type lien, ou c'est celui que HubSpot remplit. `null` :
+ * aucun demandé. L'écran Modèles propose tous les champs ; ici, un champ d'un autre type est une erreur de l'assistant.
+ */
+async function champDuDocument(deps: DepsMcp, tenantId: string, demande: unknown, modele: ModeleMeta): Promise<string | null> {
+  if (demande === undefined || demande === null) return null;
+  if (!modele.components.some((c) => c.type === 'HEADER' && c.format === 'DOCUMENT')) {
+    throw new RefusOutil('document_from_field : seulement sur un modèle à en-tête DOCUMENT', 'invalid_args');
+  }
+  const champ = (await deps.champs.list(tenantId)).find((c) => c.key === demande);
+  if (champ === undefined || (champ.type !== 'url' && champ.key !== CHAMP_DOCUMENT)) {
+    throw new RefusOutil('document_from_field : la clé d’un champ de type lien de cet espace (list_fields ; create_field, type url)', 'invalid_args');
+  }
+  return champ.key;
 }
 
 /**
@@ -564,16 +582,18 @@ export const OUTILS_MODELES: OutilMcp[] = [
       + 'MARKETING), components, message_send_ttl_seconds (optional) }. Each component at most once. HEADER: format TEXT '
       + 'with text (60 characters, no variable), or IMAGE, VIDEO, DOCUMENT with example.header_url: ["https://..."] (2,000 '
       + 'characters, no redirect; JPEG or PNG image of 5 MB, MP4 video or PDF document of 16 MB; the file is downloaded and '
-      + 'uploaded to Meta). BODY required (1,024 characters; variables {{1}}, {{2}}... contiguous, with example.body_text: '
+      + 'uploaded to Meta; the address of a file of the media library, list_media, works too). BODY required (1,024 characters; variables {{1}}, {{2}}... contiguous, with example.body_text: '
       + '[[one value per variable, 200 characters]]). FOOTER (60 characters, no variable). BUTTONS (10 at most, text of 25 '
       + 'characters): QUICK_REPLY, or URL (2 at most, https address without {{1}}, tracked by us). message_send_ttl_seconds: '
       + 'how long WhatsApp keeps trying to deliver a message of this template, by category (UTILITY: 30 to 43200 seconds, '
       + 'or -1 for 30 days; MARKETING: 43200 to 2592000); omitted, Meta\'s default, 30 days. per_recipient_document (DOCUMENT '
       + 'header only, outside template): true marks the template "one document per recipient", for a quote, a booking '
       + 'form or an invoice of its own to each person: its sample file is then never sent, and each send needs the PDF of '
-      + 'its recipient (send_template_to_contact with document_url, or POST /v1/sends). Returns the initial status (often '
-      + 'pending), which get_template_status follows up, and per_recipient_document as recorded. Counts toward the '
-      + 'workspace\'s heavy operations.',
+      + 'its recipient (send_template_to_contact with document_url, or POST /v1/sends). document_from_field (DOCUMENT header '
+      + 'only, outside template): the same mark, for a template a SCENARIO sends: the key of the contact field that holds the '
+      + 'address of each contact\'s PDF. Returns the initial status (often '
+      + 'pending), which get_template_status follows up, and per_recipient_document and document_from_field as recorded. '
+      + 'Counts toward the workspace\'s heavy operations.',
     // Monde ouvert : le modèle part chez Meta et y reste (le supprimer est un autre geste, depuis la console).
     // Destructrice pour la règle du répertoire de Claude (voir `AnnotationsMcp`).
     annotations: { title: 'Create a template', readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
@@ -587,6 +607,14 @@ export const OUTILS_MODELES: OutilMcp[] = [
           type: 'boolean',
           description: 'DOCUMENT header only. true: each send of this template carries the PDF of its recipient, and the '
             + 'sample file given in example.header_url is never sent. Not sent to Meta. Omitted: false.',
+        },
+        document_from_field: {
+          type: 'string', minLength: 1, maxLength: 100, pattern: '^[A-Za-z0-9_.-]+$',
+          description: 'DOCUMENT header only: the key of a contact field of type url (create_field), whose value is the https '
+            + 'address of the PDF of this contact: a file of the media library, or a public address that lasts and does not '
+            + `redirect. A scenario that sends this template copies it at each send, ${PLAFOND_DOCUMENT_API / (1024 * 1024)} MB at most; a contact whose field is empty `
+            + 'is sent nothing, and the error log says so. send_template_to_contact with document_url sends it too; the Inbox '
+            + 'and a campaign refuse it.',
         },
       },
       required: ['template'],
@@ -602,9 +630,11 @@ export const OUTILS_MODELES: OutilMcp[] = [
       if (marque && !lu.data.components.some((c) => c.type === 'HEADER' && c.format === 'DOCUMENT')) {
         throw new RefusOutil('per_recipient_document : seulement sur un modèle à en-tête DOCUMENT', 'invalid_args');
       }
+      const champ = await champDuDocument(deps, tenantId, args.document_from_field, lu.data);
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
-      const r = await creerModeleDepuisMeta(deps.modeles, tenantId, lu.data, marque);
+      const source = champ !== null ? { type: 'field' as const, key: champ } : marque ? SOURCE_DOCUMENT_API : null;
+      const r = await creerModeleDepuisMeta(deps.modeles, tenantId, lu.data, source);
       if ('refus' in r) throw refusDuCoeur(r.refus);
       await oublierLaListe(deps, tenantId);
       journaliser('info', 'mcp_modele_cree', { tenantId, userId: personne?.userId ?? null, nom: r.modele.name, langue: r.modele.language });
@@ -614,6 +644,8 @@ export const OUTILS_MODELES: OutilMcp[] = [
       const parMessage = prix && categorie ? prix.par_message_livre[categorie] : undefined;
       return {
         ...r.modele,
+        // `null` alors qu'il était demandé : le modèle est chez Meta, sa source n'a pas pu s'écrire.
+        ...(champ !== null ? { document_from_field: r.modele.perRecipientDocument ? champ : null } : {}),
         prix_meta: prix && categorie && parMessage !== undefined
           ? { categorie, par_message_livre: parMessage, marche: prix.marche, grille_du: prix.grille_du, devise: prix.devise, hors_taxes: true }
           : null,
@@ -660,7 +692,8 @@ export const OUTILS_MODELES: OutilMcp[] = [
         // Le PDF propre à la personne (lot C du plan du 2026-12-18) : la forme de `recipients[0].document` (`schemaDocument`).
         document_url: {
           type: 'string', minLength: 9, maxLength: ADRESSE_DOCUMENT_API_MAX, pattern: '^https://\\S+$',
-          description: 'DOCUMENT header only: the https address of this person\'s PDF, final (no redirect is followed), '
+          description: 'DOCUMENT header only: the https address of this person\'s PDF, final (no redirect is followed), or that of '
+            + 'a PDF of the media library (list_media), '
             + `${PLAFOND_DOCUMENT_API / (1024 * 1024)} MB at most, downloaded while preparing. Required when the template is marked per_recipient_document.`,
         },
         document_filename: {

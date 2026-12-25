@@ -391,6 +391,19 @@ describe('la table des outils du client', () => {
     for (const f of FAMILLES_OUTIL) expect(OUTILS_DU_CLIENT.some((o) => o.famille === f), f).toBe(true);
   });
 
+  it('🔴 la relance d’un devis avec son PDF nomme des paramètres que ses outils prennent, et un champ que le niveau déclare', () => {
+    const besoin = CATALOGUE.find((b) => b.id === 'relance_devis_panier') as BesoinEcrit;
+    const parametres = (nom: string): string[] => Object.keys(OUTILS.find((o) => o.nom === nom)!.entree.properties);
+    const [simple, programmee, branchee] = besoin.niveaux.map((n) => (n.construction ?? []).join(' '));
+    expect(parametres('create_template')).toEqual(expect.arrayContaining(['per_recipient_document', 'document_from_field']));
+    expect(parametres('send_template_to_contact')).toEqual(expect.arrayContaining(['document_url', 'document_filename']));
+    for (const nom of ['per_recipient_document', 'document_url', 'document_filename']) expect(simple).toContain(nom);
+    for (const [i, texte] of [[1, programmee], [2, branchee]] as const) {
+      expect(texte).toContain('document_from_field à « pdf_du_devis »');
+      expect(besoin.niveaux[i]!.champs.map((c) => c.nom)).toContain('pdf_du_devis');
+    }
+  });
+
   it('🔴 un besoin qui dépend d’un outil du client trouve sa famille dans la table', () => {
     const familles = new Set(OUTILS_DU_CLIENT.map((o) => o.famille));
     for (const b of CATALOGUE) {

@@ -4,7 +4,7 @@ import { verifyRequest } from '../lib/signature';
 import { waIdOf } from '../crm/identity';
 import { normalizePhone } from '../crm/phone';
 import { champsDeFiche, schemaChampsGroupes, type ChampDeclare } from '../hubspot-workflow/champs';
-import { recopierDocumentRecu, type DepsRecopie } from '../documents/recopie';
+import { recopierDocumentRecu, type DepsRecopieHubspot } from '../documents/recopie';
 import type { ResolutionFiche } from '../api/fiche';
 import type { ChampsFiche } from '../campaign/build';
 import type { Fonction } from '../offres/offres';
@@ -57,7 +57,7 @@ export interface HubspotEventRouteDeps {
   /** Les champs de fiche déclarés dans l'espace, clé et type : seules les clés `hs_*` déclarées s'écrivent. */
   champsDeclares(tenantId: string): Promise<ReadonlyArray<ChampDeclare>>;
   /** La recopie du PDF propre au contact (calculé `document`) : son adresse à courte vie devient le code de la copie. */
-  documents: DepsRecopie;
+  documents: DepsRecopieHubspot;
   /** Écrit les champs sur la fiche, hors transaction (`PgContactStore.ecrireChampsFiche`). */
   ecrireChamps(tenantId: string, contactId: string, champs: ChampsFiche): Promise<void>;
   /** Le circuit d'une ligne (`servirLigneHubspot`) : le premier bloc publié, le plafond par ligne, l'envoi et le pont. */

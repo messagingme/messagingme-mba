@@ -625,7 +625,7 @@ export const aucuneCampagneActive = async (): Promise<[]> => [];
  */
 export const documentsInertes: DepsEnvoiPublic['documents'] = {
   enteteDocument: async () => null,
-  recopie: { telecharger: neDevraitPasEtreAppelee('documents.recopie.telecharger'), deposer: neDevraitPasEtreAppelee('documents.recopie.deposer') },
+  recopie: { lireFichier: neDevraitPasEtreAppelee('documents.recopie.lireFichier'), telecharger: neDevraitPasEtreAppelee('documents.recopie.telecharger'), deposer: neDevraitPasEtreAppelee('documents.recopie.deposer') },
   places: { prendre: neDevraitPasEtreAppelee('documents.places.prendre') },
 };
 
@@ -764,7 +764,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
     jugerCible: neDevraitPasEtreAppelee('envois.individuels.jugerCible'),
     envoyer: neDevraitPasEtreAppelee('envois.individuels.envoyer'),
     documents: {
-      recopie: { telecharger: neDevraitPasEtreAppelee('envois.individuels.telecharger'), deposer: neDevraitPasEtreAppelee('envois.individuels.deposer') },
+      recopie: { lireFichier: neDevraitPasEtreAppelee('envois.individuels.lireFichier'), telecharger: neDevraitPasEtreAppelee('envois.individuels.telecharger'), deposer: neDevraitPasEtreAppelee('envois.individuels.deposer') },
       places: { prendre: neDevraitPasEtreAppelee('envois.individuels.places') },
     },
     contacts: { getById: neDevraitPasEtreAppelee('envois.individuels.getById'), findByPhone: neDevraitPasEtreAppelee('envois.individuels.findByPhone') },

@@ -2,7 +2,7 @@
 description: Créer un modèle de message WhatsApp et le faire approuver par Meta : le texte, les variables, la durée de validité, la langue, puis la soumission.
 ecran: templates
 source_section: Templates WhatsApp (menu Contenu)
-source_empreinte: b07453
+source_empreinte: a17486
 publique: oui
 rubrique: parler-aux-clients
 rang: 3
@@ -31,6 +31,11 @@ l'API (à sa création, ou plus tard) ou en le demandant à Claude ou au CSM de 
 du nom. Chaque envoi porte alors le PDF de son destinataire, de 5 Mo au plus : votre site le donne par l'API, un destinataire par appel, ou Claude le reçoit par son adresse et le
 télécharge en préparant l'envoi, qui part au clic d'un administrateur. Le PDF d'exemple ne part plus jamais : un
 envoi sans document est refusé, depuis l'Inbox, une campagne ou un scénario.
+
+**Un PDF que vos scénarios envoient tout seuls**, par exemple le devis joint à sa relance : à la création du modèle,
+choisissez dans « Document envoyé » **le PDF de la fiche du contact**, puis le champ qui le porte, de type lien. Écrivez-y,
+pour chaque client, l'adresse de son PDF : celle d'un fichier de votre médiathèque, ou une adresse publique qui dure. Un
+contact dont le champ est vide ne reçoit rien. Le CSM de la console met tout cela en place avec vous.
 
 **2. Personnaliser avec des variables.** Notez une variable entre doubles accolades : elle est remplacée au
 départ par ce qu'il y a dans la fiche du contact.

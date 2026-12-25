@@ -6,6 +6,7 @@ import { messageDeForme } from '../api/forme';
 import { compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { schemaCreationModeleV1, schemaMarqueModeleV1 } from '../api/modele-meta';
 import { requeteStatutModele } from '../api/contrat-public';
+import { SOURCE_DOCUMENT_API } from '../documents/entete';
 import { creerModeleDepuisMeta, marquerModele, statutsDuModele, type DepsCreationModele, type RefusModele } from '../api/creer-modele';
 import type { FastifyReply } from 'fastify';
 
@@ -42,7 +43,7 @@ export function registerV1Templates(app: FastifyInstance, deps: V1TemplatesRoute
     if (!lu.success) return refuser(reply, 400, 'invalid_body', messageDeForme(lu.error));
     // Notre marque ne part pas chez Meta : elle est retirée du corps traduit, et posée une fois le modèle accepté.
     const { perRecipientDocument, ...modele } = lu.data;
-    const issue = await creerModeleDepuisMeta(deps, tenantId, modele, perRecipientDocument === true);
+    const issue = await creerModeleDepuisMeta(deps, tenantId, modele, perRecipientDocument === true ? SOURCE_DOCUMENT_API : null);
     if ('refus' in issue) return refuserModele(reply, issue.refus);
     return reply.code(201).send(issue.modele);
   });

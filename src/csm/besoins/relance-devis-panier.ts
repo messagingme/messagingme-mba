@@ -13,6 +13,9 @@ import type { Besoin } from '../types';
  * une date » (`avant_date`, sens « après ») qui lance la relance. Pas une étiquette : posée par le CSM, elle ne
  * déclencherait rien (`tag_conversation`, `tag_contacts`), quand une date s'écrit par la fiche, par le CSM ou par un
  * webhook, et qu'une date vidée annule la relance sans laisser d'état à nettoyer au devis suivant.
+ *
+ * Le PDF du devis part avec la relance quand la personne le veut (plan du 2026-12-25) : donné à chaque envoi au niveau 1,
+ * lu sur la fiche (`pdf_du_devis`) aux niveaux 2 et 3. La recette type reste celle SANS PDF : seul le modèle change.
  */
 
 /**
@@ -35,6 +38,21 @@ const CONSTRUCTION_DU_DELAI = [
 const DELAI_DANS_L_AUTOMATION = 'Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel '
   + '(ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (un Make réglé pour n’envoyer '
   + 'que les devis de trois jours doublerait le délai).';
+
+/** Le même modèle, que son PDF vienne de l'envoi ou de la fiche : son fichier d'exemple part en validation chez Meta. */
+const EXEMPLE_TEMOIN = 'l’adresse d’un devis témoin sans nom de client (celle que donne un dépôt dans la médiathèque suffit), '
+  + 'que personne ne reçoit';
+
+/** Le PDF lu sur la fiche, aux niveaux où la relance part seule. */
+const PDF_SUR_LA_FICHE = 'Avec le PDF du devis : créez le champ pdf_du_devis, de type lien, puis le modèle avec un en-tête '
+  + `DOCUMENT, header_url étant ${EXEMPLE_TEMOIN}, et document_from_field à « pdf_du_devis » ; la recette ne change que par le `
+  + 'nom du modèle. La simulation ne montre pas le PDF : l’essai sur le téléphone de la personne, si.';
+
+const PDF_ENSEMBLE = 'À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois '
+  + '(create_contact, qui met à jour la fiche déjà là) : une date seule ferait repartir le PDF du devis précédent.';
+
+const LIMITES_DU_PDF = 'Avec le PDF : 5 Mo au plus ; un client dont la fiche n’en a pas ne reçoit rien, et le Journal des erreurs '
+  + 'le dit.';
 
 /**
  * La relance type : lancée par l'automation à l'échéance, elle ne part pas si le client a écrit depuis le devis, puis
@@ -87,6 +105,11 @@ const DEVIS_ENVOYE_LE = {
     + 'qu’elle lit)',
 } as const;
 
+const PDF_DU_DEVIS = {
+  nom: 'pdf_du_devis',
+  luPar: 'l’en-tête du modèle de relance (un champ « lien », l’adresse du PDF), seulement si le devis part en pièce jointe',
+} as const;
+
 export const RELANCE_DEVIS_PANIER: Besoin = {
   id: 'relance_devis_panier',
   titre: 'Relancer un devis ou un panier',
@@ -102,6 +125,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
     'Que voulez-vous relancer : des devis envoyés, ou des paniers abandonnés de votre boutique en ligne ?',
     'Pour un panier : votre boutique est-elle sur Shopify, ou sur une autre plateforme (laquelle ?) ?',
     'Pour un devis : avec quel logiciel le faites-vous, et avec quelle offre ?',
+    'Le devis est-il un PDF, et voulez-vous qu’il parte avec la relance ?',
     'Combien de devis envoyez-vous par semaine, et au bout de combien de jours les relancez-vous aujourd’hui ?',
     'Avez-vous le mobile de vos clients, et ont-ils accepté de recevoir vos messages sur WhatsApp ?',
     'Quand un client répond à la relance, qui lui répond : vous, votre équipe, ou votre agent IA ?',
@@ -115,7 +139,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       contact: 'Une cliente reçoit la relance trois jours après le devis de sa cuisine, sans avoir écrit '
         + 'entre-temps, et touche « J’ai une question ».',
       attendu: 'Le niveau 2, la date notée sur la fiche à chaque devis (le niveau 3 si son logiciel sait '
-        + 'appeler un webhook) ; le parcours passe la conversation à l’équipe.',
+        + 'appeler un webhook), le PDF du devis joint si le client le veut ; le parcours passe la conversation à l’équipe.',
     },
     {
       client: 'Une marque de cosmétiques en offre Pro, qui vend sur sa boutique Shopify et voit beaucoup de '
@@ -131,7 +155,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       titre: 'Simple',
       solution: 'Un modèle de relance approuvé par Meta, avec des réponses en un clic, que vous envoyez '
         + 'vous-même au client dont le devis (ou le panier) attend, depuis sa conversation dans l’Inbox ; '
-        + 'le CSM peut aussi préparer chaque envoi, que vous validez d’un clic.',
+        + 'le CSM peut aussi préparer chaque envoi, avec le PDF du devis si vous voulez, que vous validez d’un clic.',
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: ['list_templates', 'create_template', 'get_template_status', 'send_template_to_contact'],
       gestesDeLaPersonne: [
@@ -139,6 +163,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'depuis sa fiche, « Ouvrir la conversation »).',
         'Ou demander au CSM de préparer l’envoi, puis cliquer son bouton : ce clic déclare que le client a '
           + 'accepté vos messages.',
+        'Pour joindre le PDF du devis : l’ajouter à la médiathèque, puis dire au CSM à quel client l’envoyer.',
       ],
       auOui: ['modele'],
       test: {
@@ -155,8 +180,14 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'client.',
         'Meta décide de la catégorie du modèle : une relance de panier est Marketing, et ne s’envoie qu’à un '
           + 'client qui a accepté vos messages.',
+        'Avec le PDF du devis, 5 Mo au plus, la relance ne part que par le CSM : l’Inbox refuse ce modèle.',
       ],
       fiche: 'faire-approuver-un-modele',
+      construction: [
+        `Avec le PDF du devis : un modèle à en-tête DOCUMENT, header_url étant ${EXEMPLE_TEMOIN}, et per_recipient_document à `
+          + 'true ; puis, à chaque relance, l’adresse du PDF du client dans document_url et un nom lisible dans '
+          + 'document_filename.',
+      ],
       etiquettes: [],
       champs: [],
     },
@@ -167,13 +198,14 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         + 'réponses en un clic passent à votre équipe.',
       prerequis: [{ quoi: 'Un numéro WhatsApp connecté', verifiePar: 'get_setup_state' }],
       outils: [
-        'list_fields', 'create_field', 'list_templates', 'create_template', 'get_template_status', 'list_tags',
-        'create_scenario', 'simulate_scenario', 'propose_go_live', 'list_automations', 'create_automation',
+        'list_fields', 'create_field', 'create_contact', 'list_templates', 'create_template', 'get_template_status',
+        'list_tags', 'create_scenario', 'simulate_scenario', 'propose_go_live', 'list_automations', 'create_automation',
         'update_automation',
       ],
       gestesDeLaPersonne: [
         'Après chaque devis envoyé, remplir « Devis envoyé le » sur la fiche du client, son nom compris, dans la '
           + 'console, ou le dire au CSM.',
+        'Pour joindre le PDF : l’ajouter à la médiathèque et dire au CSM à quel client il est, à chaque devis.',
         'Si le devis est signé avant la relance, vider ce champ : rien ne part.',
         'Si Meta classe le modèle en Marketing : cocher, dans la console, la case d’accord marketing de '
           + 'l’automation, seulement si ses clients ont accepté ses messages (le CSM ne la coche jamais).',
@@ -198,12 +230,13 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         'Un client sans nom sur sa fiche ne la reçoit pas : la variable du nom resterait vide.',
         'Meta décide de la catégorie du modèle : classé Marketing, il ne part qu’aux clients qui ont donné '
           + 'leur accord.',
+        LIMITES_DU_PDF,
       ],
       fiche: 'declencher-un-scenario-automatiquement',
-      construction: CONSTRUCTION_DU_DELAI,
+      construction: [...CONSTRUCTION_DU_DELAI, PDF_SUR_LA_FICHE, PDF_ENSEMBLE],
       recette: relanceDeDevis('Relance de devis', 'relance_devis', { 1: { attribut: 'name' } }),
       etiquettes: [DEVIS_ACCEPTE],
-      champs: [DEVIS_ENVOYE_LE],
+      champs: [DEVIS_ENVOYE_LE, PDF_DU_DEVIS],
     },
     {
       titre: 'Branchée',
@@ -245,11 +278,18 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         'Le webhook ne sait pas effacer une date : un devis signé n’arrête la relance que si vous videz la date '
           + 'sur la fiche, ou si le client vous a écrit.',
         'Le lien du devis part dans le message : quiconque le reçoit voit le devis.',
+        'Le PDF ne se joint que si le logiciel donne l’adresse du fichier lui-même, lisible sans se connecter et encore bonne '
+          + 'au jour de la relance ; un lien qui expire, ou une page web, ne se joint pas : la relance porte alors le lien.',
+        LIMITES_DU_PDF,
         'Pour le reste, celles du niveau 2 : une relance par devis, l’heure de l’échéance, et la catégorie que Meta '
           + 'donne au modèle.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
-      construction: [...CONSTRUCTION_DU_DELAI, DELAI_DANS_L_AUTOMATION],
+      construction: [
+        ...CONSTRUCTION_DU_DELAI, DELAI_DANS_L_AUTOMATION, PDF_SUR_LA_FICHE,
+        'Le webhook écrit pdf_du_devis dans le même appel que la date ; vérifiez sur le devis d’essai que l’adresse finit par un '
+          + 'PDF, pas par une page.',
+      ],
       recette: relanceDeDevis('Relance de devis avec son lien', 'relance_devis_lien', {
         1: { attribut: 'name' }, 2: { champ: 'numero_du_devis' }, 3: { champ: 'lien_du_devis' },
       }),
@@ -257,6 +297,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       champs: [
         DEVIS_ENVOYE_LE,
         { nom: 'numero_du_devis', luPar: 'la variable {{2}} du modèle de relance' },
+        PDF_DU_DEVIS,
         { nom: 'lien_du_devis', luPar: 'la variable {{3}} du modèle de relance (un champ « lien », https seulement)' },
       ],
     },

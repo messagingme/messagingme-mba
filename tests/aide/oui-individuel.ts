@@ -28,6 +28,7 @@ export function monterOuiIndividuel(o: { couteuxAccepte?: boolean; refusRecopie?
     envoyer: async () => { throw new Error('rien ne part avant le clic d’un admin'); },
     documents: {
       recopie: {
+        lireFichier: async () => null,
         telecharger: async (url) => {
           recopies.push({ url });
           return o.refusRecopie ? { refus: o.refusRecopie } : { octets: Buffer.from('%PDF-1.7'), mime: 'application/pdf' };

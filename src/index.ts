@@ -416,7 +416,7 @@ import type { TemplateSummary } from './meta/templates';
 import { listerModeles as listerModelesRehabilites, type DepsGestionModeles } from './templates/gestion';
 import { executerChezMeta } from './ops/duplication/meta-execution';
 import { statutsDuModele, type DepsCreationModele } from './api/creer-modele';
-import { placesDeTelechargement, telechargerEnteteProduction, telechargerFichierProduction } from './api/entete-par-url';
+import { lireFichierDonne, placesDeTelechargement, telechargerEnteteProduction, telechargerFichierProduction } from './api/entete-par-url';
 import type { RcsMediaRouteDeps } from './http/rcs-media';
 import { jugerCible, lancerEnvoiPublic, type DepsEnvoiPublic } from './api/envoi-public';
 import type { ContactsRouteDeps } from './http/contacts';
@@ -815,6 +815,7 @@ async function main(): Promise<void> {
   const documentsContact = new PgDocumentsContact(pool, magasinObjets);
   const recopieDocuments = {
     telecharger: telechargerDocumentProduction,
+    lireFichier: (tenant: string, code: string) => rcsMediaStore.lireDeLEspace(tenant, code),
     deposer: (e: { tenantId: string; waId: string; nom: string; octets: Buffer }) => documentsContact.deposer(e),
   };
   // Le cache de joignabilité RCS : lu par la fiche de l'API publique, écrit par le rapport de livraison
@@ -1978,12 +1979,13 @@ async function main(): Promise<void> {
   };
 
   /**
-   * La création d'un modèle au format de Meta (lot 13, domaine 3) : l'en-tête téléchargé par la voie gardée
-   * (`telechargerEnteteProduction`), déposé chez Meta comme celui de l'écran Modèles (`uploadImage`).
+   * La création d'un modèle au format de Meta (lot 13, domaine 3) : l'en-tête lu dans la médiathèque de l'espace, ou téléchargé
+   * par la voie gardée (`telechargerEnteteProduction`), déposé chez Meta comme celui de l'écran Modèles (`uploadImage`).
    */
   const creationModeles: DepsCreationModele = {
     modeles: depsModeles,
-    telechargerEntete: telechargerEnteteProduction,
+    telechargerEntete: (format, url, tenant) => lireFichierDonne(
+      { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, format, url),
     deposerEntete: enteteDeModele,
     placesEntete: placesDeTelechargement,
   };

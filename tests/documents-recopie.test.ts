@@ -16,9 +16,12 @@ const PDF = Buffer.from('%PDF-1.7 contenu');
 const DECLARES = [{ key: 'hs_calc_document' }, { key: 'hs_contact_firstname' }];
 const recus = (document: string) => schemaChampsGroupes.parse({ contact: { firstname: 'Sophie' }, calcules: { document } });
 
-function deps(o: { telecharger?: DepsRecopie['telecharger']; deposer?: DepsRecopie['deposer'] } = {}) {
+const lireFichier: DepsRecopie['lireFichier'] = async () => null;
+
+function deps(o: Partial<DepsRecopie> = {}) {
   const appels: string[] = [];
   const d: DepsRecopie = {
+    lireFichier: o.lireFichier ?? lireFichier,
     telecharger: o.telecharger ?? (async (url) => { appels.push(`telecharger:${url}`); return { octets: PDF, mime: 'application/pdf' }; }),
     deposer: o.deposer ?? (async (e) => { appels.push(`deposer:${e.tenantId}/${e.waId}/${e.nom}`); return 'doc_abc'; }),
   };
@@ -110,11 +113,11 @@ describe('recopierDocumentDonne', () => {
   it('🔴 télécharge sous la borne de 5 Mo, range au numéro, et rend le code ; le nom donné prime, nettoyé', async () => {
     const bornes: Array<number | undefined> = [];
     const { d, appels } = deps({ telecharger: async (_url, plafond) => { bornes.push(plafond); return { octets: PDF, mime: 'application/pdf' }; } });
-    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: ' Bon de réservation 4812 ' })).toEqual({ code: 'doc_abc' });
-    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: '../../etc/passwd' })).toEqual({ code: 'doc_abc' });
-    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE })).toEqual({ code: 'doc_abc' });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: ' Bon de réservation 4812 ' })).toEqual({ code: 'doc_abc', nom: 'Bon de réservation 4812.pdf' });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: '../../etc/passwd' })).toEqual({ code: 'doc_abc', nom: '....etcpasswd.pdf' });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE })).toEqual({ code: 'doc_abc', nom: 'Madame CORNU SOPHIE-MUTAC.pdf' });
     // Un nom dont il ne reste rien une fois nettoyé : celui de l'adresse.
-    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: '///' })).toEqual({ code: 'doc_abc' });
+    expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '33600000001', url: URL_SIGNEE, nom: '///' })).toEqual({ code: 'doc_abc', nom: 'Madame CORNU SOPHIE-MUTAC.pdf' });
     expect(bornes).toEqual([PLAFOND_DOCUMENT_API, PLAFOND_DOCUMENT_API, PLAFOND_DOCUMENT_API, PLAFOND_DOCUMENT_API]);
     expect(PLAFOND_DOCUMENT_API).toBe(5 * 1024 * 1024);
     expect(appels).toEqual([
@@ -138,6 +141,27 @@ describe('recopierDocumentDonne', () => {
     }
   });
 
+  it('🔴 un PDF de la médiathèque de l’espace : lu par son code, sans téléchargement, sous le nom de son dépôt et la même borne', async () => {
+    const ADRESSE = 'https://api.messagingme.app/m/0123456789abcdefghjkmnpqrs.pdf';
+    const lus: string[] = [];
+    const avec = (octets: Buffer | null) => deps({ lireFichier: async (t, code) => { lus.push(`${t}/${code}`); return octets === null ? null : { bytes: octets, nom: 'Devis cuisine Durand' }; } });
+    const bon = avec(PDF);
+    expect(await recopierDocumentDonne(bon.d, { tenantId: 't1', waId: '336', url: ADRESSE })).toEqual({ code: 'doc_abc', nom: 'Devis cuisine Durand.pdf' });
+    expect(await recopierDocumentDonne(bon.d, { tenantId: 't1', waId: '336', url: ADRESSE, nom: 'Votre devis' })).toEqual({ code: 'doc_abc', nom: 'Votre devis.pdf' });
+    expect(lus).toEqual(['t1/0123456789abcdefghjkmnpqrs', 't1/0123456789abcdefghjkmnpqrs']);
+    expect(bon.appels).toEqual(['deposer:t1/336/Devis cuisine Durand.pdf', 'deposer:t1/336/Votre devis.pdf']);
+    // Celui d'un autre espace, une image, un PDF trop lourd : refusés avec leur motif, rien n'est téléchargé ni rangé.
+    for (const [octets, refus] of [
+      [null, 'ce fichier n’est pas dans la médiathèque de cet espace'],
+      [Buffer.from([0xff, 0xd8, 0xff, 0xe0]), 'le fichier n’est pas un document PDF'],
+      [pdfDe(PLAFOND_DOCUMENT_API + 1), 'fichier trop lourd : 5 Mo au plus pour cet en-tête'],
+    ] as const) {
+      const { d, appels } = avec(octets);
+      expect(await recopierDocumentDonne(d, { tenantId: 't1', waId: '336', url: ADRESSE })).toEqual({ refus });
+      expect(appels).toEqual([]);
+    }
+  });
+
   it('une panne du rangement lève : l’appelant libère sa clé et répond en erreur', async () => {
     const { d } = deps({ deposer: async () => { throw new Error('bucket muet'); } });
     await expect(recopierDocumentDonne(d, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).rejects.toThrow('bucket muet');
@@ -154,9 +178,9 @@ describe('recopierDocumentDonne', () => {
     const telecharger = (octets: Buffer) => (url: string, plafond?: number) => telechargerEntete(transport(octets), 'DOCUMENT', url, plafond);
     const rangés: number[] = [];
     const deposer: DepsRecopie['deposer'] = async (e) => { rangés.push(e.octets.length); return 'doc_abc'; };
-    expect(await recopierDocumentDonne({ telecharger: telecharger(pdfDe(PLAFOND_DOCUMENT_API)), deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE }))
-      .toEqual({ code: 'doc_abc' });
-    expect(await recopierDocumentDonne({ telecharger: telecharger(pdfDe(PLAFOND_DOCUMENT_API + 1)), deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE }))
+    expect(await recopierDocumentDonne({ lireFichier, telecharger: telecharger(pdfDe(PLAFOND_DOCUMENT_API)), deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE }))
+      .toMatchObject({ code: 'doc_abc' });
+    expect(await recopierDocumentDonne({ lireFichier, telecharger: telecharger(pdfDe(PLAFOND_DOCUMENT_API + 1)), deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE }))
       .toEqual({ refus: 'fichier trop lourd : 5 Mo au plus pour cet en-tête' });
     expect(rangés).toEqual([PLAFOND_DOCUMENT_API]);
     // La recopie depuis HubSpot n'a pas cette borne : le plafond du format (16 Mo) reste le sien.
@@ -169,12 +193,12 @@ describe('recopierDocumentDonne', () => {
   it('pas un PDF, adresse interne : le motif du transport gardé', async () => {
     const deposer: DepsRecopie['deposer'] = async () => 'doc_abc';
     const pasPdf = (url: string, plafond?: number) => telechargerEntete(transport(Buffer.from('<html>')), 'DOCUMENT', url, plafond);
-    expect(await recopierDocumentDonne({ telecharger: pasPdf, deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'le fichier n’est pas un document PDF' });
+    expect(await recopierDocumentDonne({ lireFichier, telecharger: pasPdf, deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'le fichier n’est pas un document PDF' });
     const interne = (url: string, plafond?: number) => telechargerEntete(
       { verifier: async () => ({ ok: false, raison: 'ce nom pointe vers une adresse interne' }), fetch: (async () => { throw new Error('jamais appelé'); }) as unknown as typeof fetch },
       'DOCUMENT', url, plafond,
     );
-    expect(await recopierDocumentDonne({ telecharger: interne, deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'ce nom pointe vers une adresse interne' });
+    expect(await recopierDocumentDonne({ lireFichier, telecharger: interne, deposer }, { tenantId: 't1', waId: '336', url: URL_SIGNEE })).toEqual({ refus: 'ce nom pointe vers une adresse interne' });
   });
 });
 

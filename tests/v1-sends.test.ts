@@ -295,6 +295,7 @@ function app(over: Surcharges = {}, monde: Partial<Monde> = {}) {
     documents: {
       enteteDocument: async () => { cap.lecturesEntete += 1; return m.entete; },
       recopie: {
+        lireFichier: async () => null,
         telecharger: async (url, plafond) => { cap.telechargements.push({ url, plafond }); return m.telechargement; },
         deposer: async (e) => { cap.depots.push({ tenantId: e.tenantId, waId: e.waId, nom: e.nom, taille: e.octets.length }); return 'doc_0123456789abcdef0123456789abcdef'; },
       },

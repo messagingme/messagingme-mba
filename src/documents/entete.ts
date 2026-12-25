@@ -5,8 +5,9 @@ import type { ParamSource } from '../crm/template';
  * fichier déposé à sa création, mais celui de chaque destinataire. La règle vit dans `template_param_hints`, à la
  * POSITION 0, à côté des sources des variables `{{1}}`…`{{n}}` : aucune résolution de variable ne la voit
  * (`resolveHintParams` parcourt 1..n, `parseParamHints` refuse une position inférieure à 1). Deux sources :
- *  - `{ type: 'field' }` : le document que porte un champ de la fiche (le PDF recopié de HubSpot, `hs_calc_document`),
- *    envoyé par un scénario (lot B2 du plan `docs/superpowers/plans/2026-11-12-pdf-par-contact-hubspot.md`) ;
+ *  - `{ type: 'field' }` : le document que porte un champ de la fiche (le code du PDF recopié de HubSpot, `hs_calc_document`,
+ *    ou l'adresse d'un PDF, recopié à l'envoi : plan du 2026-12-25), envoyé par un scénario (lot B2 du plan
+ *    `docs/superpowers/plans/2026-11-12-pdf-par-contact-hubspot.md`) ;
  *  - `{ type: 'variable', key: 'document' }` : le document donné dans l'appel de l'API publique
  *    (`recipients[0].document`, plan `docs/superpowers/plans/2026-12-18-pdf-par-destinataire-api.md`).
  *

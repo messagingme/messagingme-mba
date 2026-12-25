@@ -83,8 +83,9 @@ export function nomDuDocument(nom: string | null): string {
 /**
  * Le PDF que porte un destinataire de campagne (`campaign_recipients.document_code`), prêt pour l'en-tête : une adresse, celle
  * d'un PDF choisi dans le premier bloc d'une automation (`OptionsEnvoiPublic.documentDuBloc`), se prépare comme le fichier
- * d'un bloc ; tout le reste est le code d'un document recopié pour CE numéro. 🔴 Pour le moteur de campagne seulement : le
- * bloc de scénario lit un champ de la fiche, où une adresse n'a jamais valu document. null = non préparé, rien ne part.
+ * d'un bloc ; tout le reste est le code d'un document recopié pour CE numéro. 🔴 Pour le moteur de campagne seulement : une
+ * adresse lue sur la fiche par un bloc de scénario est propre au contact, elle passe par `recopierDocument`. null = non préparé,
+ * rien ne part.
  */
 export function documentDuDestinataire(
   deps: Pick<DepsEnvoisDeBloc, 'prepareFichierDuBloc' | 'preparerDocumentDuContact'>,
@@ -128,6 +129,11 @@ export interface DepsEnvoisDeBloc {
    * 2026-11-12, lot B2) : seulement un document de CET espace et de CE numéro. null = introuvable, effacé ou non déposé.
    */
   preparerDocumentDuContact(tenant: string, waId: string, code: string): Promise<{ mediaId: string; nom: string } | null>;
+  /**
+   * L'ADRESSE d'un PDF lue sur la fiche (la médiathèque de l'espace, ou une adresse publique), recopiée pour CE contact par la
+   * recopie de l'API (`recopierDocumentDonne`, 5 Mo au plus) : le code que `preparerDocumentDuContact` lit ensuite, ou le motif.
+   */
+  recopierDocument(tenant: string, waId: string, url: string): Promise<{ code: string } | { refus: string }>;
   /** Les liens tracés d'un template, et le jeton public du contact écrit dans leur suffixe. */
   trackedLinks: Pick<PgTrackedLinkStore, 'listByTemplates' | 'jetonPourE164'>;
   /** Les indications « variable {{n}} -> champ » d'un template. */
@@ -215,7 +221,7 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
   type VisuelsEnvoi = { carousel?: { cards: OutboundCarouselCard[] }; headerMediaId?: string; headerFormat?: 'IMAGE' | 'VIDEO' | 'DOCUMENT'; headerFilename?: string };
   /**
    * L'en-tête DOCUMENT tiré de la fiche (lot B2) : null quand le modèle n'en a pas (son fichier part, comme avant), sinon
-   * le document de CE contact, ou le refus. 🔴 Jamais le fichier d'exemple du modèle à la place : un devis témoin
+   * le document de CE contact, ou le refus. Le champ porte le code d'une copie, ou l'adresse d'un PDF (plan du 2026-12-25). 🔴 Jamais le fichier d'exemple du modèle à la place : un devis témoin
    * partirait au client. Un modèle marqué « document par destinataire » par l'API publique (plan du 2026-12-18) est
    * REFUSÉ ici : son document vient de l'appel de l'API, la fiche n'en a pas à lui donner.
    */
@@ -229,9 +235,13 @@ export function creerEnvoisDeBloc(deps: DepsEnvoisDeBloc): EnvoisDeBloc {
         : null;
     }
     const fiche = await contactStore.getResolvableByPhone(tenant, waId);
-    const code = fiche?.fields?.[champ];
-    if (typeof code !== 'string' || code === '') return { refus: `ce contact n'a pas de document pour l'en-tête (champ « ${champ} »)` };
-    const doc = await deps.preparerDocumentDuContact(tenant, waId, code);
+    const valeur = fiche?.fields?.[champ];
+    if (typeof valeur !== 'string' || valeur.trim() === '') return { refus: `ce contact n'a pas de document pour l'en-tête (champ « ${champ} »)` };
+    // Une adresse se recopie à l'envoi, jamais par le cache des fichiers d'un bloc : un devis refait sous la même adresse
+    // repartirait dans son ancienne version pendant sept jours. Le reste est le code d'une copie (HubSpot).
+    const copie = /^https?:/i.test(valeur.trim()) ? await deps.recopierDocument(tenant, waId, valeur.trim()) : { code: valeur };
+    if ('refus' in copie) return { refus: `le document de ce contact (champ « ${champ} ») n’a pas pu être lu : ${copie.refus}` };
+    const doc = await deps.preparerDocumentDuContact(tenant, waId, copie.code);
     if (doc === null) return { refus: `le document de ce contact (champ « ${champ} ») est introuvable ou effacé` };
     return { headerMediaId: doc.mediaId, headerFormat: 'DOCUMENT', headerFilename: doc.nom };
   };

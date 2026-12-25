@@ -3,6 +3,7 @@ import { resolutionPublique, type VerdictResolution } from '../lib/adresse-prive
 import { lireOctetsBornes } from '../lib/corps-borne';
 import { urlRecuperable } from '../lib/page-distante';
 import { typeImage } from '../rcs/image';
+import { codeDeMediatheque } from '../meta/template-media';
 import { texteDe } from '../lib/erreur';
 
 /**
@@ -62,6 +63,8 @@ const ATTENDU: Readonly<Record<FormatEntete, string>> = {
   DOCUMENT: 'un document PDF',
 };
 
+const tropLourd = (plafond: number, quoi: string): string => `fichier trop lourd : ${Math.round(plafond / 1024 / 1024)} Mo au plus${quoi}`;
+
 /**
  * Télécharge le fichier d'en-tête, ou dit pourquoi on ne le fait pas. Ne lève jamais : un refus est une réponse.
  * `plafond` : une borne plus basse que celle du format (le PDF d'un destinataire donné par l'API publique, 5 Mo), jamais
@@ -78,6 +81,36 @@ export async function telechargerEntete(
   const mime = typeReel(format, lu.octets);
   if (mime === null) return { refus: `le fichier n’est pas ${ATTENDU[format]}` };
   return { octets: lu.octets, mime };
+}
+
+/** Un fichier de la médiathèque de l'espace, par son code (`PgRcsMediaStore.lireDeLEspace`) ; `null` : aucun de cet espace. */
+export type LireDeLaMediatheque = (tenantId: string, code: string) => Promise<{ bytes: Buffer; nom: string | null } | null>;
+
+/**
+ * Le fichier d'une adresse donnée par un client, d'où qu'il vienne : celui de la médiathèque de CET espace se lit par son code,
+ * parce qu'une vidéo et un PDF n'y ont aucune adresse publique (`/m/` ne sert que les images) ; toute autre adresse passe par le
+ * téléchargement GARDÉ (`telecharger`). Le type se juge sur les octets et la borne est la même des deux côtés. `nom` : celui de la
+ * médiathèque, `null` ailleurs. Ne lève que sur une panne de lecture de la médiathèque.
+ */
+export async function lireFichierDonne(
+  deps: { lireFichier: LireDeLaMediatheque; telecharger(format: FormatEntete, url: string, plafond?: number): Promise<{ octets: Buffer; mime: string } | { refus: string }> },
+  tenantId: string,
+  format: FormatEntete,
+  url: string,
+  plafond: number = PLAFONDS_ENTETE[format],
+): Promise<{ octets: Buffer; mime: string; nom: string | null } | { refus: string }> {
+  const code = codeDeMediatheque(url);
+  const local = code === null ? null : await deps.lireFichier(tenantId, code);
+  if (local === null) {
+    // L'image d'un autre espace est publique ; une vidéo ou un PDF ne l'est jamais : autant le dire que rendre un 404 de chez nous.
+    if (code !== null && format !== 'IMAGE') return { refus: 'ce fichier n’est pas dans la médiathèque de cet espace' };
+    const lu = await deps.telecharger(format, url, plafond);
+    return 'refus' in lu ? lu : { ...lu, nom: null };
+  }
+  const borne = Math.min(plafond, PLAFONDS_ENTETE[format]);
+  if (local.bytes.length > borne) return { refus: tropLourd(borne, ' pour cet en-tête') };
+  const mime = typeReel(format, local.bytes);
+  return mime === null ? { refus: `le fichier n’est pas ${ATTENDU[format]}` } : { octets: local.bytes, mime, nom: local.nom };
 }
 
 /**
@@ -107,7 +140,7 @@ export async function telechargerOctets(
     }
     const lu = await lireOctetsBornes(res, plafond);
     if (lu.octets === null) {
-      return { refus: lu.trop_gros ? `fichier trop lourd : ${Math.round(plafond / 1024 / 1024)} Mo au plus${quoi}` : 'le fichier est arrivé incomplet' };
+      return { refus: lu.trop_gros ? tropLourd(plafond, quoi) : 'le fichier est arrivé incomplet' };
     }
     return { octets: lu.octets };
   } catch (err) {

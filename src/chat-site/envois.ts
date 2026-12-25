@@ -113,6 +113,7 @@ export function creerEnvoisDuSite(whatsapp: DepsEnvoisDeBloc, deps: DepsEnvoisDu
     },
     // Un document préparé pour un numéro n'est celui d'aucun visiteur.
     preparerDocumentDuContact: async () => null,
+    recopierDocument: async () => ({ refus: 'un visiteur du site ne reçoit pas le document de sa fiche' }),
     // Meta doit savoir par quel écran un formulaire s'ouvre ; ici il s'ouvre par le premier.
     ecranDEntree: async () => '',
     formulaireChezMeta: async (_tenant, id) => ({ id }),

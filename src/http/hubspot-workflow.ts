@@ -18,7 +18,7 @@ import type { EnvoyerPublic } from '../shopify/envoi';
 import { envoyerPourWorkflow, valeursDuWorkflow, type EnvoiWorkflow, type IssueWorkflow, type PlafondRefuse } from '../hubspot-workflow/envoi';
 import type { VerdictPlafonds } from '../hubspot-workflow/plafonds';
 import { champsDeFiche, schemaChampsContact, schemaChampsGroupes, type ChampDeclare } from '../hubspot-workflow/champs';
-import { recopierDocumentRecu, type DepsRecopie } from '../documents/recopie';
+import { recopierDocumentRecu, type DepsRecopieHubspot } from '../documents/recopie';
 import { resolveHintParams, type ResolvableContact } from '../crm/template';
 import type { ParamHint } from '../crm/template-hints.pg';
 import type { EtatLigneHubspot } from './hubspot-conversation';
@@ -73,7 +73,7 @@ export interface HubspotWorkflowDeps {
    */
   champsDeclares(tenantId: string): Promise<ReadonlyArray<ChampDeclare>>;
   /** La recopie du PDF propre au contact (calculé `document`) : son adresse à courte vie devient le code de la copie. */
-  documents: DepsRecopie;
+  documents: DepsRecopieHubspot;
   now?: () => number;
   windowMs?: number;
 }

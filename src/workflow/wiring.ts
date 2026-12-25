@@ -1,4 +1,5 @@
 import { PgDocumentsContact } from '../documents/store.pg';
+import { recopierDocumentDonne, telechargerDocumentProduction } from '../documents/recopie';
 import type { Pool } from 'pg';
 import { AdressesDesEspaces } from '../agences/adresses';
 import { config } from '../config';
@@ -304,6 +305,21 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
       return null;
     }
   };
+  // L'adresse d'un PDF que porte la fiche (plan du 2026-12-25) : la MÊME recopie que l'API, ses gardes et sa borne comprises.
+  // Ne lève jamais : une panne du rangement devient un refus, que le bloc nomme. L'adresse ne se journalise pas.
+  const recopierDocument = async (tenant: string, waId: string, url: string): Promise<{ code: string } | { refus: string }> => {
+    try {
+      return await recopierDocumentDonne({
+        telecharger: telechargerDocumentProduction,
+        lireFichier: (t, code) => mediatheque.lireDeLEspace(t, code),
+        deposer: (e) => documentsContact.deposer(e),
+      }, { tenantId: tenant, waId, url });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('document du contact : non recopié pour l’envoi:', messageDe(err));
+      return { refus: 'notre stockage n’a pas répondu' };
+    }
+  };
 
   const templateVarInfo = async (tenant: string, name: string, language: string, opts?: { frais?: boolean }): Promise<TplInfo | null> => {
     const waba = await tenantWabaId(tenant);
@@ -361,7 +377,7 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   });
   const formulaires = new PgFlowStore(pool);
   const depsEnvois: DepsEnvoisDeBloc = {
-    dryRun, clientWhatsApp, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact,
+    dryRun, clientWhatsApp, templateVarInfo, prepareCarouselMedia, prepareHeaderMedia, prepareFichierDuBloc, preparerDocumentDuContact, recopierDocument,
     trackedLinks, hintStore, contactStore, varsDuContact, inboxStore, ecranDEntree,
     formulaireChezMeta: async (tenant, flowId) => {
       const f = await formulaires.getById(flowId, tenant);

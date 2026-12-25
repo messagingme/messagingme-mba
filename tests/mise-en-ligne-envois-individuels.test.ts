@@ -108,6 +108,7 @@ function monterIndividuels(o: { offre?: Offre } = {}) {
     },
     documents: {
       recopie: {
+        lireFichier: async () => null,
         telecharger: async (url, plafond) => {
           doc.recopies.push({ url, ...(plafond !== undefined ? { plafond } : {}) });
           return doc.refus ? { refus: doc.refus } : { octets: Buffer.from('%PDF-1.7'), mime: 'application/pdf' };

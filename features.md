@@ -1066,13 +1066,16 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
   fichier, le même pour tous, ou **le PDF de la fiche du contact** (un champ, par exemple « PDF joint au dernier e-mail
   (HubSpot) »). Chaque contact reçoit alors son propre document, à son nom. Un tel modèle ne part que depuis un
   **scénario** : une campagne, l'Inbox et la carte HubSpot le refusent (son fichier d'exemple partirait à tous), et
-  rien ne part à un contact dont la fiche n'a pas de document.
+  rien ne part à un contact dont la fiche n'a pas de document. Depuis le 2026-12-25, ce champ accepte aussi **l'adresse
+  d'un PDF**, 5 Mo au plus : celle d'un fichier de la médiathèque, ou une adresse publique qui dure ; le PDF est relu à
+  chaque envoi, et un refus (fichier absent, trop lourd, pas un PDF) se dit au Journal des erreurs. Claude et le CSM de la
+  console créent un tel modèle, sur un champ de type lien.
 - ✅ **En-tête Document : le PDF donné à chaque envoi, par l'API ou par Claude** (2026-12-18). Un modèle à en-tête
   Document se marque « un document par destinataire » (par l'API, à sa création ou plus tard, ou en le demandant à
   Claude ou au CSM de la console ; l'écran Modèles le dit à côté du nom) : son PDF d'exemple ne part plus jamais, et chaque envoi porte le PDF de SON destinataire (un bon de
   réservation, une facture), 5 Mo au plus, recopié chez nous au moment de l'envoi et gardé 30 jours. Par l'API, un
   destinataire par appel ; par Claude, qui télécharge le PDF en préparant l'envoi, celui-ci part au clic d'un
-  administrateur, le document nommé sur la page du clic. Un tel modèle part donc aussi **par l'API et par Claude** ;
+  administrateur, le document nommé sur la page du clic. L'adresse donnée peut être celle d'un PDF de la médiathèque. Un tel modèle part donc aussi **par l'API et par Claude** ;
   l'Inbox, la carte HubSpot, une campagne et un scénario le refusent, et Claude refuse d'en préparer une campagne.
 - ✅ **Chaque champ limité dit ce qui lui reste** (2026-10-13) : « 45 caractères restants » sous le titre, le corps,
   le pied de page, le texte de chaque bouton et celui de chaque carte d'un carousel, aux limites de Meta (titre et

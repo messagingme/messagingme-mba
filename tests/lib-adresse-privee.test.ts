@@ -327,8 +327,14 @@ describe('inventaire : le PDF d’un destinataire de l’API passe par le télé
   it('🔴 la recopie n’a qu’un téléchargement de production, celui des en-têtes, et aucun fetch à elle', () => {
     const src = sansCommentairesNiImports('src/documents/recopie.ts');
     expect(src).toMatch(/telechargerDocumentProduction = \(url: string, plafond\?: number\) => telechargerEnteteProduction\('DOCUMENT', url, plafond\)/);
-    expect(src).toMatch(/deps\.telecharger\(e\.url, PLAFOND_DOCUMENT_API\)/);
+    expect(src).toMatch(/lireFichierDonne\(\s*\{ lireFichier: \(t, code\) => deps\.lireFichier\(t, code\), telecharger: \(_format, url, plafond\) => deps\.telecharger\(url, plafond\) \},\s*e\.tenantId, 'DOCUMENT', e\.url, PLAFOND_DOCUMENT_API,/);
     expect(src).not.toMatch(/resolutionPublique|fetchPublic|(?<![\w.])fetch\(/);
+  });
+
+  it('🔴 l’adresse que porte une fiche, lue par un scénario : la MÊME recopie, câblée sur le téléchargement gardé', () => {
+    expect(sansCommentairesNiImports('src/workflow/envois-bloc.ts')).toMatch(/await deps\.recopierDocument\(tenant, waId, valeur\.trim\(\)\)/);
+    const src = sansCommentairesNiImports('src/workflow/wiring.ts');
+    expect(src).toMatch(/recopierDocumentDonne\(\{\s*telecharger: telechargerDocumentProduction,\s*lireFichier: \(t, code\) => mediatheque\.lireDeLEspace\(t, code\),\s*deposer: \(e\) => documentsContact\.deposer\(e\),\s*\}, \{ tenantId: tenant, waId, url \}\)/);
   });
 
   it('🔴 le câblage de l’API donne à l’envoi la recopie de production, et elle seule', () => {

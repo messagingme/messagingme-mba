@@ -68,6 +68,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}) {
     prepareHeaderMedia: vi.fn(async () => 'media-entete'),
     prepareFichierDuBloc: vi.fn(async () => ({ mediaId: 'media-entete', type: 'image' as const, nom: null })),
     preparerDocumentDuContact: vi.fn(async () => ({ mediaId: 'media-du-contact', nom: 'Madame CORNU SOPHIE-MUTAC.pdf' })),
+    recopierDocument: vi.fn(async () => ({ code: 'doc_recopie' })),
     trackedLinks: { listByTemplates: vi.fn(async () => []), jetonPourE164: vi.fn(async () => 'jeton-abc') },
     hintStore: { get: vi.fn(async () => []) },
     contactStore: { getResolvableByPhone: vi.fn(async () => null) },
@@ -337,6 +338,36 @@ describe('sendTemplate, branche « variables déjà résolues » (campagne de sc
       expect(await efface.envois.sendTemplate(T, W, NOM, LANGUE, [], [])).toBe(`template « ${NOM} » : le document de ce contact (champ « hs_calc_document ») est introuvable ou effacé`);
       expect(efface.appels).toEqual([]);
       expect(efface.deps.prepareHeaderMedia).not.toHaveBeenCalled();
+    });
+
+    it('🔴 la fiche porte l’ADRESSE d’un PDF : recopié pour ce contact, puis envoyé, dans les deux branches ; jamais par le cache d’un bloc', async () => {
+      const ADRESSE = 'https://api.messagingme.app/m/0123456789abcdefghjkmnpqrs.pdf';
+      for (const explicites of [[], undefined] as const) {
+        const { envois, deps, appels } = monter({ templateVarInfo: vi.fn(async () => DOC), hintStore: { get: vi.fn(async () => SOURCE) }, contactStore: { getResolvableByPhone: fiche(` ${ADRESSE} `) } });
+        await envois.sendTemplate(T, W, NOM, LANGUE, [], explicites === undefined ? undefined : [...explicites]);
+        expect(deps.recopierDocument).toHaveBeenCalledWith(T, W, ADRESSE);
+        expect(deps.preparerDocumentDuContact).toHaveBeenCalledWith(T, W, 'doc_recopie');
+        expect(deps.prepareFichierDuBloc).not.toHaveBeenCalled();
+        expect(deps.prepareHeaderMedia).not.toHaveBeenCalled();
+        expect(appels).toHaveLength(1);
+        expect(JSON.stringify(appels)).toContain('media-du-contact');
+      }
+      // Le code d'une copie de HubSpot, lui, ne se recopie pas.
+      const code = monter({ templateVarInfo: vi.fn(async () => DOC), hintStore: { get: vi.fn(async () => SOURCE) }, contactStore: { getResolvableByPhone: fiche('doc_abc') } });
+      await code.envois.sendTemplate(T, W, NOM, LANGUE, [], []);
+      expect(code.deps.recopierDocument).not.toHaveBeenCalled();
+    });
+
+    it('🔴 un PDF de la fiche qui ne se lit pas : refus nommé avec son motif, rien ne part, et jamais le fichier du modèle', async () => {
+      const { envois, deps, appels } = monter({
+        templateVarInfo: vi.fn(async () => DOC), hintStore: { get: vi.fn(async () => SOURCE) }, contactStore: { getResolvableByPhone: fiche('https://devis.exemple.fr/42.pdf') },
+        recopierDocument: vi.fn(async () => ({ refus: 'le serveur du fichier a répondu HTTP 404' })),
+      });
+      expect(await envois.sendTemplate(T, W, NOM, LANGUE, [], []))
+        .toBe(`template « ${NOM} » : le document de ce contact (champ « hs_calc_document ») n’a pas pu être lu : le serveur du fichier a répondu HTTP 404`);
+      expect(appels).toEqual([]);
+      expect(deps.preparerDocumentDuContact).not.toHaveBeenCalled();
+      expect(deps.prepareHeaderMedia).not.toHaveBeenCalled();
     });
 
     it('🔴 un modèle marqué « document par destinataire » par l’API (plan du 2026-12-18) : refus nommé dans les deux branches, rien ne part, et jamais le fichier du modèle', async () => {

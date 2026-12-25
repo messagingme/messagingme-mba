@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PLAFONDS_ENTETE, telechargerEntete, telechargerOctets, type DepsTelechargement } from '../src/api/entete-par-url';
+import { PLAFONDS_ENTETE, lireFichierDonne, telechargerEntete, telechargerOctets, type DepsTelechargement } from '../src/api/entete-par-url';
 
 /**
  * L'EN-TÊTE D'UN MODÈLE PAR SON ADRESSE (lot 13, domaine 3) : notre serveur télécharge un fichier à une adresse saisie
@@ -73,6 +73,25 @@ describe('le téléchargement d’un en-tête', () => {
     expect(await telechargerOctets(interne, URL_OK, 1024)).toEqual({ refus: 'ce nom pointe vers une adresse interne' });
     expect(interne.appels).toBe(0);
     expect(await telechargerOctets(deps(new Response(JPEG)), 'http://exemple.fr/x', 1024)).toEqual({ refus: 'adresse refusée : https et un hôte public sont attendus' });
+  });
+
+  it('🔴 un fichier donné par son adresse : la médiathèque de l’espace d’abord, le téléchargement gardé pour tout le reste', async () => {
+    const CODE = '0123456789abcdefghjkmnpqrs';
+    const demandes: string[] = [];
+    const monter = (local: Buffer | null) => ({
+      lireFichier: async (t: string, code: string) => (t === 't1' && code === CODE && local ? { bytes: local, nom: 'Démo' } : null),
+      telecharger: async (format: string, url: string) => { demandes.push(`${format} ${url}`); return { octets: JPEG, mime: 'image/jpeg' }; },
+    });
+    expect(await lireFichierDonne(monter(MP4), 't1', 'VIDEO', `https://api.exemple.fr/m/${CODE}.mp4`)).toEqual({ octets: MP4, mime: 'video/mp4', nom: 'Démo' });
+    // Le type se juge sur les octets, là aussi.
+    expect(await lireFichierDonne(monter(PDF), 't1', 'VIDEO', `https://api.exemple.fr/m/${CODE}.mp4`)).toEqual({ refus: 'le fichier n’est pas une vidéo MP4' });
+    // Un autre espace : une vidéo et un PDF n'ont pas d'adresse publique, on ne tente rien.
+    expect(await lireFichierDonne(monter(MP4), 't2', 'VIDEO', `https://api.exemple.fr/m/${CODE}.mp4`)).toEqual({ refus: 'ce fichier n’est pas dans la médiathèque de cet espace' });
+    expect(demandes).toEqual([]);
+    // Une image, elle, est publique ; et toute autre adresse passe par le téléchargement.
+    expect(await lireFichierDonne(monter(null), 't2', 'IMAGE', `https://api.exemple.fr/m/${CODE}.jpg`)).toEqual({ octets: JPEG, mime: 'image/jpeg', nom: null });
+    expect(await lireFichierDonne(monter(null), 't1', 'IMAGE', URL_OK)).toEqual({ octets: JPEG, mime: 'image/jpeg', nom: null });
+    expect(demandes).toEqual([`IMAGE https://api.exemple.fr/m/${CODE}.jpg`, `IMAGE ${URL_OK}`]);
   });
 
   it('une redirection, un statut d’échec, une panne ou un délai : un refus lisible, jamais une exception', async () => {

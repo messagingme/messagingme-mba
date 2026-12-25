@@ -50,6 +50,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}, site: Partial<DepsEnvoisDu
     prepareHeaderMedia: vi.fn(async () => 'chez-meta'),
     prepareFichierDuBloc: vi.fn(async () => ({ mediaId: 'chez-meta', type: 'image' as const, nom: null })),
     preparerDocumentDuContact: vi.fn(async () => ({ mediaId: 'chez-meta', nom: 'devis.pdf' })),
+    recopierDocument: vi.fn(async () => ({ code: 'doc_recopie' })),
     trackedLinks: { listByTemplates: vi.fn(async () => []), jetonPourE164: vi.fn(async () => null) },
     hintStore: { get: vi.fn(async () => []) },
     contactStore: { getResolvableByPhone: vi.fn(async () => null) },

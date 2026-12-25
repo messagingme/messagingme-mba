@@ -61,7 +61,7 @@ async function deposer(m: DepsExecutionMeta['medias'], tenant: string, media: Me
   const rendre = m.placesEntete.prendre();
   if (rendre === null) return { refus: 'trop de fichiers en cours de dépôt : réessayez dans un instant' };
   try {
-    const fichier = await m.telechargerEntete(media.format, media.url);
+    const fichier = await m.telechargerEntete(media.format, media.url, tenant);
     if ('refus' in fichier) return { refus: `son média n’a pas pu être relu (${fichier.refus})` };
     return { handle: await m.deposerEntete(fichier.octets, fichier.mime, tenant) };
   } finally {

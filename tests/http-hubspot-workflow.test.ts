@@ -17,7 +17,7 @@ import type { ScenarioPublie } from '../src/workflow/store.pg';
 import type { WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
 import type { ResolvableContact } from '../src/crm/template';
 import type { ParamHint } from '../src/crm/template-hints.pg';
-import type { DepsRecopie } from '../src/documents/recopie';
+import type { DepsRecopieHubspot } from '../src/documents/recopie';
 
 /**
  * L'ACTION DE WORKFLOW HUBSPOT « ENVOYER UN MODÈLE WHATSAPP » (cadrage du 2026-10-27, lot 1). Une porte d'ENVOI ouverte à
@@ -69,7 +69,7 @@ interface Options {
   /** Les clés des champs de fiche déclarés dans l'espace (défaut : `DECLAREES`). */
   declarees?: string[];
   /** La recopie du PDF propre au contact (défaut : une recopie qu'aucun test n'attend). */
-  documents?: DepsRecopie;
+  documents?: DepsRecopieHubspot;
 }
 
 /** Les champs HubSpot déclarés par défaut (lot 2 du 2026-11-02) : seuls ceux-là s'écrivent sur la fiche. */
