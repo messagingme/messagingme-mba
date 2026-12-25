@@ -2801,7 +2801,7 @@ est prouvé, sa fenêtre s'ouvre, rien n'est à payer. Avant son premier message
 **La console** montre le Live Chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
 `CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Son troisième choix, « avec une icône
 WhatsApp », n'est pas une valeur de plus : c'est `ouvre = 'site'` et `chat.whatsapp`, proposé quand la liste des widgets dit `whatsapp` (un numéro
-est relié). Délié plus tard, l'icône disparaît et le réglage reste. Le filtre « Visiteurs du
+est relié). Délié plus tard, le bouton disparaît et le réglage reste. Le filtre « Visiteurs du
 site », la condition « est un visiteur du site » et le champ de base suivent un seul drapeau, `visiteurs` de
 `GET /tenants/:t/champs-fiche` (`useVisiteursDuSite`) ; déjà posés dans un segment ou un scénario, ils se voient partout. Le reste se
 lit sur l'adresse :

@@ -100,7 +100,7 @@ lots (plus de 500 fils) n'est pas exercé par un test.
   désormais au numéro. Pour l'adresse d'un visiteur seulement, le relire et sortir sans rien écrire si elle a changé : son bail le rend dû un
   quart d'heure plus tard.
 - **Au lot 6, avant le premier client : un message du site traité à ce même instant fait renaître le visiteur** (`traiterEntrantDuSite` lit
-  `suivie` une fois, bien avant d'écrire). Ses messages suivants restent alors sans réponse, et l'icône ne lui donne plus de code. Relire
+  `suivie` une fois, bien avant d'écrire). Ses messages suivants restent alors sans réponse, et le bouton ne lui donne plus de code. Relire
   `suivie` juste avant d'écrire.
 - **Le passage sur WhatsApp, cinq cas rares** : le tour d'un agent, en vol sur le site, qui passe la main ou échoue ferme la session où le numéro
   attend sa réponse (`creerEscaladeVersHumain`, `cloreEtSortir`) ; un message que Meta redélivre bien plus tard reprend le fil à son agent, même

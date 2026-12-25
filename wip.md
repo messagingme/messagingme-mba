@@ -25,7 +25,8 @@ Un visiteur du site d'un client discute par un widget, dans le même espace et s
 porte publique, l'Inbox), le lot 3 les formulaires et les fichiers du visiteur, le lot 4 l'équipe en direct (la cloche de l'Inbox, qui sert à tous
 les canaux, la présence du visiteur, le point sur la bulle, l'heure de reprise), le lot 5 le widget qui continue sur WhatsApp ; la console le
 montre là où il est permis. **Décidé par Julien le 2026-12-24 au soir** : un client l'ajoute quand il a déjà WhatsApp, le tunnel d'inscription n'en parle pas, un espace qui ne veut que lui
-passe par nous, et il s'appelle « Live Chat ». Tout est fermé hors de `CHAT_SITE_ESPACES`. Reste, dans cet ordre :
+passe par nous, et il s'appelle « Live Chat ». Tout est fermé hors de `CHAT_SITE_ESPACES`. ⚠️ Depuis le 2026-12-25, la bulle des trois accueils
+de la vitrine ouvre celui de la SANDBOX : de vrais visiteurs peuvent y écrire, et son agent IA leur répond. Reste, dans cet ordre :
 - **l'essai réel du lot 1** : un scénario WhatsApp à boutons, liste, attente et agent IA, rejoué en SANDBOX depuis un téléphone,
   sans aucune différence ;
 - **l'essai réel du lot 2** (la SANDBOX est ouverte depuis le 2026-12-25) : le même scénario sur la page d'essai, sur un vrai site et sur
@@ -36,8 +37,9 @@ passe par nous, et il s'appelle « Live Chat ». Tout est fermé hors de `CHAT_S
   visiteur, sans aide ; un espace neuf s'inscrit sans en lire un mot ;
 - **l'essai réel du lot 4** : un visiteur écrit d'un téléphone pendant que la console est derrière un autre onglet, et la demande se prend dans la
   minute ; panneau fermé, la réponse de l'équipe allume le point ; équipe fermée, le panneau dit quand elle reprend ;
-- **l'essai réel du lot 5** : un scénario commencé sur le site depuis un ordinateur, le QR code scanné, la suite au téléphone ; une fiche, une
-  conversation, et le site ne montre plus rien. Le refaire avec un numéro déjà client, puis entièrement depuis un iPhone et un Android ;
+- **l'essai réel du lot 5** : une conversation avec l'agent IA est passée du site à WhatsApp le 2026-12-25, une fiche et un fil. Reste un scénario à
+  boutons commencé sur un ordinateur, le QR code scanné, sa question reposée au téléphone, et le site qui ne montre plus rien. Le refaire avec un
+  numéro déjà client, puis entièrement depuis un iPhone et un Android ;
 - **le dernier lot**, la mise en vente : sa conception attend l'accord de Julien.
 
 ## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 2 : OUVERT À TOUTES LES OFFRES ; EN ATTENTE DE L'ESSAI RÉEL)
