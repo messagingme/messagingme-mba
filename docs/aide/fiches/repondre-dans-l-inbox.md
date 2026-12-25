@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 188ebd
+source_empreinte: 18b4ff
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -21,6 +21,14 @@ loupe au-dessus retrouve une conversation par nom, numéro ou mot du dernier mes
 **Sur un téléphone**, l'Inbox s'ouvre sur la liste, et le bouton à gauche du titre ouvre les dossiers. Une conversation
 prend tout l'écran : la flèche ramène à la liste, et le menu en haut à droite rassemble la traduction, l'affectation,
 « Ranger dans… », le détail et la fiche.
+
+**Pour être prévenu**, cliquez sur « Me prévenir », à côté de « Rafraîchir », et acceptez les notifications que votre
+navigateur propose. Dès qu'une conversation entre dans « À traiter », un son et une notification vous le disent, sur
+toutes les pages de la console, même quand elle est derrière un autre onglet. Un clic sur la notification ouvre la
+conversation. Chacun l'allume pour son navigateur : un administrateur est prévenu pour toutes les conversations, les
+autres pour celles qu'ils peuvent traiter. Rien ne sonne pour la conversation que vous avez sous les yeux, ni une
+seconde fois pour un client qui insiste, ni quand la console est fermée. Sur un téléphone, seul le son reste, tant que
+la console est à l'écran. L'onglet du navigateur porte le nombre de conversations qui attendent : « (2) Inbox ».
 
 **1. Ouvrir « À traiter ».** C'est le dossier des conversations où la balle est dans votre camp. Une
 conversation en sort dès que quelqu'un de chez vous, ou le robot, a répondu : on attend alors le client, il n'y

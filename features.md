@@ -2190,6 +2190,18 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
 
 ## Inbox
 
+- **LA CLOCHE** (2026-12-25) : un son et une notification dès qu'une conversation entre dans « À traiter », quel que soit
+  le canal, sur toutes les pages de la console, même quand elle est derrière un autre onglet. Chacun l'allume pour son
+  navigateur, par « Me prévenir », à côté de « Rafraîchir » : le navigateur demande alors s'il peut afficher des
+  notifications. Un clic sur la notification ouvre la conversation.
+  - Elle ne sonne que pour ce qui attend une personne : ni pour un message auquel un robot va répondre, ni pour la conversation
+    qu'on a sous les yeux, ni pour celle qu'un collègue est en train de lire, ni pour un pouce. Un client qui insiste ne la
+    fait pas sonner deux fois tant que personne n'a ouvert sa conversation.
+  - Un administrateur l'entend pour toutes les conversations, les autres pour celles qu'ils peuvent traiter.
+  - Des notifications refusées laissent le son, et la cloche le dit. Sur un téléphone, il n'y a que le son, tant que la console est
+    à l'écran. Console fermée, rien ne sonne.
+  - L'onglet du navigateur porte le nombre de conversations qui attendent, « (2) Inbox », cloche allumée ou non.
+
 - **L'INBOX AU TÉLÉPHONE : UN ÉCRAN À LA FOIS** (2026-12-23, demande de Julien). Sous 1024 px de large :
   - **La liste d'abord.** L'Inbox s'ouvre sur les conversations. Le menu de dossiers (« Tout », « À traiter »…), qui
     les repoussait sous l'écran, s'ouvre par le bouton à gauche du titre, dans un tiroir, et se referme dès qu'on a choisi.

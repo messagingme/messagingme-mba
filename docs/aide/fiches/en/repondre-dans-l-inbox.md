@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: c0a8d2
+traduit_de: 2af835
 ---
 # Reply to a customer in the Inbox
 
@@ -16,6 +16,14 @@ back.
 **On a phone**, the Inbox opens on the list, and the button to the left of the title opens the folders. A conversation
 takes the whole screen: the arrow goes back to the list, and the menu at the top right brings together translation,
 assignment, “File in…”, the details and the contact’s record.
+
+**To be alerted**, click “Alert me”, next to “Refresh”, and accept the notifications your browser offers. As soon as a
+conversation enters “To handle”, a sound and a notification tell you, on every page of the console, even when it is
+behind another tab. Clicking the notification opens the conversation. Each person turns it on for their own browser:
+an administrator is alerted for every conversation, the others for those they can handle.
+Nothing rings for the conversation you are looking at, nor a second time for a customer who insists, nor when the
+console is closed. On a phone, only the sound remains, as long as the console is on screen. The browser tab carries the
+number of conversations waiting: “(2) Inbox”.
 
 **1. Open “To handle”.** This is the folder of conversations where the ball is in your court. A conversation leaves
 it as soon as someone on your side, or the bot, has replied: you are then waiting for the customer, there is nothing
