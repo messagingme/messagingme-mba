@@ -12,11 +12,9 @@ import { aucunePubliciteUtilise } from './pubs-fixtures';
 import { scenariosDepInerte, scenariosInertes } from './routes-inertes';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { corpsCreationScenario, corpsModificationScenario, GRAPHE_INVALIDE } from '../src/http/corps-scenario';
+import { corpsCreationScenario, corpsModificationScenario } from '../src/http/corps-scenario';
 import { CHAMPS } from './parite/champs';
 import { aplatir } from './parite/schemas';
-import { parseGraph, MAX_NODES } from '../src/workflow/graph';
-import { nonEmpty } from '../src/http/scope';
 
 /**
  * LES DEUX SAUVEGARDES DU BUILDER, QUI LISAIENT LEUR CORPS SANS SCHÉMA (CSM, B10, livraison 8c-5, plan
@@ -26,9 +24,8 @@ import { nonEmpty } from '../src/http/scope';
  * couperait l'édition de tout scénario, et un graphe lu autrement changerait ce qui s'exécute à la publication. La parité des
  * champs (`tests/parite/champs.ts`) compare à l'outil MCP le schéma qu'une route APPLIQUE : il faut donc (1) que chaque route
  * lise son corps par ce schéma exporté, champ par champ et à sa place, jamais par une lecture à côté, (2) que ce schéma ne
- * change rien à ce que la route répond ni à ce qu'elle enregistre (le nom, le graphe à l'octet, l'ordre des lectures) : ces
- * tests-là passent aussi sur le code d'avant la livraison, et (3) qu'il dise ce que la route accepte, confronté valeur par
- * valeur à la règle qui jugeait chaque champ (`nonEmpty`, `parseGraph`).
+ * change rien à ce que la route répond ni à ce qu'elle enregistre (le nom, le graphe à l'octet, l'ordre des lectures), et
+ * (3) que son schéma JSON annonce la borne du nom, que la parité compare.
  */
 
 /** Les codes de bloc que la route minte, rendus déterministes : le rang de l'appel, remis à zéro avant chaque requête. */
@@ -458,104 +455,9 @@ describe('la modification répond et enregistre comme avant', () => {
   });
 });
 
-// ----- (3) Chaque schéma dit ce que sa route accepte : la parité ne compare à l'outil que ce que le schéma dit. -----
+// ----- (3) Ce que la parité compare. -----
 
-describe('🔴 chaque schéma accepte exactement ce que la règle de son champ acceptait', () => {
-  // Le hasard, déterministe : un corpus de graphes valides, presque valides et invalides, de chaque type de bloc.
-  let graine = 0x8c5;
-  const alea = (): number => {
-    graine = (graine + 0x6d2b79f5) | 0;
-    let t = Math.imul(graine ^ (graine >>> 15), 1 | graine);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const choix = <T>(l: readonly T[]): T => l[Math.floor(alea() * l.length)]!;
-  const entre = (a: number, b: number): number => a + Math.floor(alea() * (b - a + 1));
-  const ABSENT = Symbol('absent');
-  /** Un objet aux clés tirées : `ABSENT` retire la clé. */
-  const objet = (cles: Record<string, () => unknown>): Record<string, unknown> => {
-    const o: Record<string, unknown> = {};
-    for (const [k, gen] of Object.entries(cles)) { const v = gen(); if (v !== ABSENT) o[k] = v; }
-    return o;
-  };
-  const TYPES: unknown[] = [...WORKFLOW_NODE_TYPES, ...WORKFLOW_NODE_TYPES, 'TEMPLATE', 'template ', '', 'inconnu', 5, null, ABSENT];
-  const NOMBRES: unknown[] = [0, -0, 320, -80, 1.5, 2 ** 53, '12', ' 7 ', '', '1e3', 'a', null, true, false, [], [3], [[]], {}, NaN, Infinity, ABSENT, QUI_LEVE, [QUI_LEVE]];
-  const DONNEES: unknown[] = [
-    {}, { code: CODE(1) }, { code: 'nod_autre_01JDZ8M4K9QW2E5R7T3Y6V0001' }, { verrouille: true, templateName: 'commande_payee' }, { body: 'x', quickReplies: ['a'] },
-    [], ['x'], null, 'x', 5, ABSENT, { profond: { liste: [1, { a: null }] } },
-  ];
-  const POIGNEES: unknown[] = ['btn:0', 'row:1', 'timeout', 'true', 'false', 'sent', 'rempli', 'clic:btn:1', 'sortie:rdv', 'humain', '', null, 5, ABSENT];
-  const noeud = (i: number): unknown => (alea() < 0.03 ? choix([null, 'x', 5, [], true]) : objet({
-    id: () => (alea() < 0.9 ? `n${i}` : choix(['', 5, null, ABSENT, `n${i - 1}`])),
-    type: () => (alea() < 0.92 ? choix(WORKFLOW_NODE_TYPES) : choix(TYPES)),
-    position: () => (alea() < 0.85 ? { x: entre(-500, 3000), y: entre(-500, 500) }
-      : alea() < 0.8 ? objet({ x: () => choix(NOMBRES), y: () => choix(NOMBRES) }) : choix([null, 'x', [1, 2], ABSENT, {}])),
-    data: () => (alea() < 0.8 ? { n: i, ...(choix(DONNEES) as object) } : choix(DONNEES)),
-    selected: () => (alea() < 0.1 ? true : ABSENT),
-  }));
-  const arete = (j: number, n: number): unknown => (alea() < 0.03 ? choix([null, 'x', 5]) : objet({
-    id: () => (alea() < 0.92 ? `e${j}` : choix(['', 5, null, ABSENT, `e${j - 1}`])),
-    source: () => (alea() < 0.92 ? `n${entre(0, Math.max(0, n - 1))}` : choix(['absent', 5, null, ABSENT])),
-    target: () => (alea() < 0.92 ? `n${entre(0, Math.max(0, n - 1))}` : choix(['absent', 5, null, ABSENT])),
-    sourceHandle: () => (alea() < 0.5 ? ABSENT : choix(POIGNEES)),
-    type: () => (alea() < 0.1 ? 'wf' : ABSENT),
-  }));
-  const graphe = (): unknown => {
-    if (alea() < 0.04) return choix([null, 'graphe', 5, [], true, {}, { nodes: [] }, { edges: [] }, { nodes: 'x', edges: [] }]);
-    const n = alea() < 0.02 ? choix([MAX_NODES, MAX_NODES + 1]) : entre(0, 8);
-    const m = alea() < 0.02 ? choix([400, 401]) : entre(0, n + 2);
-    return { nodes: Array.from({ length: n }, (_, i) => noeud(i)), edges: Array.from({ length: m }, (_, j) => arete(j, n)), ...(alea() < 0.1 ? { viewport: { zoom: 1 } } : {}) };
-  };
-  const CORPUS = Array.from({ length: 6000 }, graphe);
-
-  it('le nom : un texte que `nonEmpty` accepte, rendu sans ses blancs ; son absence n’est permise qu’à la modification', () => {
-    const VALEURS: unknown[] = [
-      undefined, null, true, false, 0, 1, NaN, '', ' ', '   ', '\t', '\n', String.fromCharCode(0xa0), String.fromCharCode(0xfeff),
-      String.fromCharCode(0x2003), 'x', ' x ', '  Relance panier  ', 'Relance\tpanier', `${String.fromCharCode(0xa0)}Relance${String.fromCharCode(0xa0)}`,
-      'é', 'x'.repeat(500), [], [''], ['x'], {}, { name: 'x' }, QUI_LEVE,
-    ];
-    const quoi = (v: unknown): string => JSON.stringify(v) ?? String(v);
-    for (const v of VALEURS) {
-      const creation = corpsCreationScenario.shape.name.safeParse(v);
-      expect(creation.success, quoi(v)).toBe(nonEmpty(v));
-      if (creation.success) expect(creation.data).toBe((v as string).trim());
-      const modification = corpsModificationScenario.shape.name.safeParse(v);
-      expect(modification.success, quoi(v)).toBe(v === undefined || nonEmpty(v));
-      if (modification.success) expect(modification.data).toBe(v === undefined ? undefined : (v as string).trim());
-    }
-  });
-
-  it('le graphe : le verdict de `parseGraph` et le graphe qu’il rend, à l’octet, sur 6 000 graphes de chaque type de bloc', () => {
-    const g = corpsCreationScenario.shape.graph;
-    const issues = { acceptes: 0, refuses: 0, leves: 0 };
-    CORPUS.forEach((v, i) => {
-      let attendu: WorkflowGraph | null;
-      try {
-        attendu = parseGraph(v);
-      } catch (e) {
-        issues.leves += 1;
-        // Le schéma lève la même erreur, que la route laisse remonter comme avant (un 500).
-        expect(() => g.safeParse(v), `#${i}`).toThrow((e as Error).message);
-        return;
-      }
-      const r = g.safeParse(v);
-      expect(r.success, `#${i}`).toBe(attendu !== null);
-      if (attendu === null) {
-        issues.refuses += 1;
-        expect(r.error?.issues.map((x) => x.message), `#${i}`).toEqual([GRAPHE_INVALIDE]);
-      } else {
-        issues.acceptes += 1;
-        expect(JSON.stringify(r.data), `#${i}`).toBe(JSON.stringify(attendu));
-      }
-    });
-    // Absent, le graphe n'est pas lu : la route décide (vide à la création, inchangé à la modification).
-    expect(g.safeParse(undefined)).toEqual({ success: true, data: undefined });
-    // La garde de la garde : le corpus atteint les trois issues, chacune assez souvent pour dire quelque chose.
-    expect(issues.acceptes).toBeGreaterThan(1000);
-    expect(issues.refuses).toBeGreaterThan(1000);
-    expect(issues.leves).toBeGreaterThan(20);
-  });
-
+describe('🔴 ce que la parité compare', () => {
   it('aucune clé inconnue n’est refusée ; le schéma JSON annonce la borne du nom, et rien du graphe que `parseGraph` juge', () => {
     const json = (s: z.ZodType) => aplatir(z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' }));
     for (const s of [corpsCreationScenario, corpsModificationScenario]) {

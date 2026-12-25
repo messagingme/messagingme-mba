@@ -142,8 +142,8 @@ export const normalizeTags = (v: unknown): string[] =>
 
 /**
  * Combien d'upserts en vol à la fois : 4, MOINS que le pool de la copie (`DB_POOL_MAX` de `mba-api`, dans
- * `docker-compose.yml` ; l'écart est tenu par `tests/budget-pooler.test.ts`), parce que cette API ne doit pas prendre tout
- * le pool pendant qu'un opérateur charge son inbox.
+ * `ops/scaleway/conteneur-api.json` ; l'écart est tenu par `tests/deploy-scaleway.test.ts`), parce que cette API ne doit pas
+ * prendre tout le pool pendant qu'un opérateur charge son inbox.
  * Chaque upsert est une instruction `on conflict` : deux vagues ne peuvent pas s'interbloquer.
  */
 export const ECRITURES_EN_VOL = 4;

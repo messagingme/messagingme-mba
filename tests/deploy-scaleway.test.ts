@@ -26,7 +26,6 @@ const RACINE = resolve(__dirname, '..');
 const lire = (chemin: string) => readFileSync(resolve(RACINE, chemin), 'utf8').replace(/\r\n/g, '\n');
 const WORKFLOW = lire('.github/workflows/deploy-scaleway.yml');
 const COMPOSE_SCALEWAY = lire('ops/scaleway/docker-compose.workers.yml');
-const COMPOSE_VPS = lire('docker-compose.yml');
 const WORKER = lire('src/worker.ts');
 
 /** Le bloc d'une clé de PREMIER niveau (`nom:` en colonne 0), jusqu'à la clé de premier niveau suivante. */
@@ -51,6 +50,10 @@ function blocNiveau2(yml: string, nom: string): string {
 function valeur(bloc: string, nom: string): string | undefined {
   return new RegExp(`^\\s+${nom}:\\s*"?([^"\\n]+?)"?\\s*$`, 'm').exec(bloc)?.[1];
 }
+
+/** Les services de la machine, LUS dans son compose : un service ajouté entre seul dans les règles qui les parcourent. */
+const SERVICES = [...blocRacine(COMPOSE_SCALEWAY, 'services').matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((m) => m[1]!);
+const estConnexions = (bloc: string) => /^\s+command:.*src\/application\/service\.ts/m.test(bloc);
 
 /** Le bloc `run` d'une étape, repérée par son nom exact. */
 function etape(nom: string): string {
@@ -322,6 +325,10 @@ describe('le workflow de déploiement Scaleway', () => {
 });
 
 describe('le compose de la machine des workers', () => {
+  /** Chaque service, suivi de ses réglages tels que le compose les porte. */
+  const reglages = (services: string[], ...noms: string[]) =>
+    services.map((s) => [s, ...noms.map((n) => valeur(blocNiveau2(COMPOSE_SCALEWAY, s), n))]);
+
   it('🔴 tire son image du registre du workflow, au SHA déployé, et ne construit rien sur la machine', () => {
     const registre = valeur(blocRacine(WORKFLOW, 'env'), 'REGISTRE');
     expect(registre).toBeTruthy();
@@ -341,34 +348,17 @@ describe('le compose de la machine des workers', () => {
     }
   });
 
-  it('🔴 chaque service porte une limite de mémoire et de processeur, la même sur le VPS et chez Scaleway', () => {
-    // Lot 2b : la condition pour que les services partagent une machine (docs/ARCHITECTURE-CIBLE.md §2). Sans
-    // limite, une fuite de l'un emporte l'autre ; des limites différentes des deux côtés ne seraient plus éprouvées.
-    for (const service of ['mba-worker', 'mba-worker-analyse', 'mba-application']) {
-      const vps = blocNiveau2(COMPOSE_VPS, service);
-      const scaleway = blocNiveau2(COMPOSE_SCALEWAY, service);
-      expect(valeur(vps, 'mem_limit'), `${service} mem_limit (VPS)`).toMatch(/^\d+[mg]$/);
-      expect(Number(valeur(vps, 'cpus')), `${service} cpus (VPS)`).toBeGreaterThan(0);
-      expect(valeur(scaleway, 'mem_limit'), `${service} mem_limit`).toBe(valeur(vps, 'mem_limit'));
-      expect(valeur(scaleway, 'cpus'), `${service} cpus`).toBe(valeur(vps, 'cpus'));
-    }
+  it('🔴 chaque service porte sa limite de mémoire et de processeur', () => {
+    // La condition pour que les services partagent une machine (docs/ARCHITECTURE-CIBLE.md §2) : sans limite, une fuite de
+    // l'un emporte l'autre. D'où viennent ces valeurs : le commentaire de chaque service dans le compose.
+    expect(reglages(SERVICES, 'mem_limit', 'cpus'))
+      .toEqual([['mba-worker', '1g', '2.0'], ['mba-worker-analyse', '1g', '0.5'], ['mba-application', '512m', '0.5']]);
   });
 
-  it('⚠️ les deux rôles, avec les tailles de pool du VPS, sauf les pools du principal recalculés pour Scaleway', () => {
-    // Deux fichiers qui portent les mêmes nombres dérivent dès que l'un bouge seul : ce cas casse le jour où le
-    // budget du VPS change sans celui de Scaleway. Une exception voulue (2026-10-27) : le pool du principal vaut 20
-    // chez Scaleway, où la base accepte des connexions directes, et reste à 8 sur le VPS, borné par le pooler de
-    // Supabase (`tests/budget-pooler.test.ts`) ; le budget de connexions ci-dessous le tient chez Scaleway. De même son
-    // pool pg-boss (2026-12-01, incident 8) : 6 chez Scaleway, mesuré au banc, et 2 sur le VPS.
-    for (const service of ['mba-worker', 'mba-worker-analyse']) {
-      const scaleway = blocNiveau2(COMPOSE_SCALEWAY, service);
-      const vps = blocNiveau2(COMPOSE_VPS, service);
-      expect(vps, `${service} dans docker-compose.yml`).not.toBe('');
-      for (const cle of ['WORKER_ROLE', 'DB_POOL_MAX', 'PGBOSS_MAX']) {
-        if (service === 'mba-worker' && (cle === 'DB_POOL_MAX' || cle === 'PGBOSS_MAX')) continue;
-        expect(valeur(scaleway, cle), `${service} ${cle}`).toBe(valeur(vps, cle));
-      }
-    }
+  it('🔴 chaque rôle de worker a un service, et un seul', () => {
+    // Sans `WORKER_ROLE`, un worker prend TOUS les rôles (`src/worker/roles.ts`) : minuteries et plafonds par espace en double.
+    const workers = SERVICES.filter((s) => !estConnexions(blocNiveau2(COMPOSE_SCALEWAY, s)));
+    expect(reglages(workers, 'WORKER_ROLE')).toEqual([['mba-worker', 'principal'], ['mba-worker-analyse', 'analyse']]);
   });
 });
 
@@ -393,8 +383,6 @@ describe('le conteneur de l’API chez Scaleway et le budget de connexions', () 
   // pool, son pg-boss, et une connexion d'écoute des notifications, comptée même pour l'analyse, qui n'écoute plus
   // (`ecouteLesFiles`, 2026-10-26) : une connexion de marge. Le service de connexions de la filière application :
   // son pool seul, qu'il prête à pg-boss pour empiler, comme l'API.
-  const SERVICES = [...blocRacine(COMPOSE_SCALEWAY, 'services').matchAll(/^ {2}([a-z0-9-]+):$/gm)].map((m) => m[1]!);
-  const estConnexions = (bloc: string) => /^\s+command:.*src\/application\/service\.ts/m.test(bloc);
   const workers = SERVICES.reduce((n, s) => {
     const bloc = blocNiveau2(COMPOSE_SCALEWAY, s);
     if (estConnexions(bloc)) return n + Number(valeur(bloc, 'DB_POOL_MAX'));
@@ -411,10 +399,11 @@ describe('le conteneur de l’API chez Scaleway et le budget de connexions', () 
       // Le service de connexions n'ouvre pas de pg-boss : le déclarer laisserait croire qu'il compte.
       if (estConnexions(bloc)) expect(valeur(bloc, 'PGBOSS_MAX'), s).toBeUndefined();
       else expect(valeur(bloc, 'PGBOSS_MAX'), `${s} sans PGBOSS_MAX`).toBeDefined();
+      // Seule une copie d'API ouvre le pool de la réception de Meta : même raison.
+      expect(valeur(bloc, 'DB_POOL_RECEPTION_MAX'), s).toBeUndefined();
     }
-    // Le pool du service de connexions reprend celui du VPS, comme ceux des workers.
-    expect(valeur(blocNiveau2(COMPOSE_SCALEWAY, 'mba-application'), 'DB_POOL_MAX'))
-      .toBe(valeur(blocNiveau2(COMPOSE_VPS, 'mba-application'), 'DB_POOL_MAX'));
+    // Un seul service de connexions : deux tiendraient la même session, et WhatsApp en déconnecterait un.
+    expect(SERVICES.filter((s) => estConnexions(blocNiveau2(COMPOSE_SCALEWAY, s)))).toEqual(['mba-application']);
   });
 
   it('🔴 le pire cas tient dans la base PENDANT un déploiement : deux versions pleines, les workers, la marge', () => {
@@ -429,13 +418,14 @@ describe('le conteneur de l’API chez Scaleway et le budget de connexions', () 
     // Un minimum à 0 ferait attendre le démarrage (plusieurs secondes, `tsx`) au premier webhook après un silence.
     expect(CONTENEUR.min_scale).toBeGreaterThanOrEqual(1);
     expect(CONTENEUR.max_scale).toBeGreaterThanOrEqual(CONTENEUR.min_scale);
-    // Même règle que sur le VPS (`tests/budget-pooler.test.ts`) : un lot lourd ne doit pas prendre tout le pool.
+    // Un lot lourd ne doit pas prendre tout le pool : la console attendrait un intégrateur.
     expect(Number(env.DB_POOL_MAX)).toBeGreaterThan(ECRITURES_EN_VOL * schema.shape.API_MAX_LOURDES_SIMULTANEES.parse(undefined));
     // Le budget de connexions d'une requête (`src/db/budget-requete.ts`) : au plus fort de trois requêtes qui lancent chacune
     // des dizaines de lectures, le pool les sert toutes les trois, et aucune ne peut le prendre seule.
     const budget = schema.shape.DB_CONNEXIONS_PAR_REQUETE.parse(undefined);
     expect(budget, 'à 0 le budget est désactivé').toBeGreaterThan(0);
     expect(Number(env.DB_POOL_MAX), `pool de ${env.DB_POOL_MAX} pour un budget de ${budget} par requête`).toBeGreaterThanOrEqual(3 * budget);
+    // Mesuré au banc (2026-10-12) : à deux connexions, une rafale d'accusés attend jusqu'à 7,6 s, et Meta rejoue au-delà de 8 s.
     expect(Number(env.DB_POOL_RECEPTION_MAX)).toBeGreaterThanOrEqual(4);
     // Un nom fixe fondrait les attentes de pool de toutes les copies dans une seule courbe de `/ops` (lot 2c).
     expect(env.API_COPIE).toBe('auto');

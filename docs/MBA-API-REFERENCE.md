@@ -17,7 +17,7 @@
 ## ⚠️ Ce qui a changé chez Meta depuis cette transcription (relevé du 2026-08-18)
 
 La transcription ci-dessous date du **2026-07-20**. Entre le 11 et le 15 août, la veille
-(`ops/mba-docs-watch.mjs`) a signalé **neuf modifications** sur les pages suivies, dont **une page
+(un script quotidien, arrêté depuis) a signalé **neuf modifications** sur les pages suivies, dont **une page
 entièrement nouvelle**. Les pages ont été retéléchargées et comparées chapitre par chapitre, puis chaque
 écart a été re-vérifié contre le texte de Meta par un second lecteur : **20 écarts confirmés sur 24
 rapportés**. Ce qui suit ne liste que les confirmés, avec la citation d'origine.
@@ -233,7 +233,7 @@ Deux traits qui commandent la conception :
 Meta a publié `usage-guides/writing-ui-skills` (10 k caractères), `usage-guides/booking-and-reservation-agent`
 (43 k) et `usage-guides/single-purchase-transaction-agent` (46 k). **Notre veille n'a rien dit** : elle ne
 surveille qu'une liste de pages en dur, et `usage-guides/*` n'y était pas. Corrigé le 2026-08-26 (pages
-ajoutées à `ops/mba-docs-watch.mjs`), mais la leçon tient : **une veille ne voit que ce qu'on lui a nommé.**
+ajoutées à la veille), mais la leçon tient : **une veille ne voit que ce qu'on lui a nommé.**
 
 Le guide « booking » documente au passage la macro **`WHATSAPP_PHONE_NUMBER`** sur un connector tool : Meta
 remplit le numéro du client à l'exécution, l'agent n'a donc jamais à le demander ni à le deviner.
@@ -652,8 +652,8 @@ automatiquement, ça non », et surtout **comment on passe la main à un humain*
 référence. Le reste est du contexte.
 
 **~~Blocage actuel~~ LEVÉ le 2026-08-18.** `agent_eligibility` renvoyait HTTP 403 « The Meta Business AI
-Terms of Service must be accepted » sur notre WABA française. Julien a accepté les Terms of Sales, et la
-sonde `scripts/sonde-mba-live.mts` mesure désormais `{"is_eligible": true}` sur le numéro
+Terms of Service must be accepted » sur notre WABA française. Julien a accepté les Terms of Sales, et une
+sonde a mesuré `{"is_eligible": true}` sur le numéro
 `+33 5 25 68 03 01` (`phone_number_id=1305301719324792`), avec un agent déjà créé et `rollout.enabled=false`.
 Toute la surface `agent_config/*` répond. Ce qui reste fermé est ailleurs : moyen de paiement, et la notion
 de « configured escalation partner » pour `take`.

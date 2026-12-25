@@ -6,7 +6,7 @@
  * laissaient passer le reste : après la bascule, la production est une base Scaleway jointe par son adresse IP
  * privée, qu'aucun mot ne trahit, et elles ne protégeaient plus rien.
  *
- * Les bancs montent leur Postgres sous `banc14-postgres`, `banc-postgres` ou `banc30-postgres`. Chez Scaleway, la
+ * Les bancs montent leur Postgres sous un nom qui le dit (`banc14-postgres`). Chez Scaleway, la
  * base jetable se joint par une IP comme la production : le marqueur y est le NOM de la base (`banc`), que la base de
  * production ne portera jamais. Supabase reste refusé même avec une base nommée `banc` : c'est la production
  * d'avant la bascule, et la garde ne doit pas dépendre d'un nom qu'on peut y créer.

@@ -5693,7 +5693,6 @@ d'un modèle par `waba-v2.360dialog.io/messages` ET par MM Lite (`/marketing_mes
     encore : à repointer ou retirer avant, sinon `npm run migrations` échoue.
   - L'hôte NPM 21 de `mba.` (inerte, le nom n'existe plus chez Cloudflare) et la ligne commentée de `mba-docs-watch`
     dans la crontab.
-  - `tests/budget-pooler.test.ts`, qui ne tient plus que le compose du VPS.
 - **Le pont des codes RESTE sur le VPS d'OVH** (décidé le 2026-10-26) : `otp-asterisk` a son dossier, son compose et
   ses identifiants DIDWW, il poste à `api.` et marche donc chez Scaleway sans rien changer ; le VPS reste (il porte
   d'autres clients), dans l'Union européenne. Seulement si le VPS entier s'arrête : une petite machine Scaleway avec
@@ -5744,12 +5743,13 @@ Mesuré sur le conteneur d'essai (`scripts/banc-serverless.mts`, journal du mêm
 
 ## 🔴 Lot 2 du bilan des audits : la reprise après sinistre, ce qui reste (2026-10-14)
 
-L'exercice de restauration est fait et réussi (`DEPLOY.md` § Restauration : 29 secrets sur 29 déchiffrés sur une copie
+L'exercice de restauration est fait et réussi (journal du 2026-10-14 : 29 secrets sur 29 déchiffrés sur une copie
 jetable, copie identique à la production). Restent :
 
-- ~~**Après la bascule Scaleway** : retirer la tâche planifiée de sauvegarde du VPS~~ **fait le 2026-11-03**. Reste
-  l'exercice sur un instantané de `mm-prod-db` elle-même (jamais fait depuis la bascule), en procès-verbal, et la
-  réécriture de la section reprise de `DEPLOY.md` pour Scaleway (audit RSSI du 2026-11-03).
+- ~~**Après la bascule Scaleway** : retirer la tâche planifiée de sauvegarde du VPS~~ **fait le 2026-11-03**.
+  L'exercice sur un instantané de `mm-prod-db` est fait le 2026-12-08, et la section reprise de `DEPLOY.md` réécrite pour
+  Scaleway le 2026-12-25. Reste à exercer la reprise jusqu'au bout sur une base restaurée : son certificat renouvelé, ses
+  secrets déchiffrés, puis l'app basculée dessus.
 - 🟡 **La reprise d'un écouteur établi qui tombe n'est éprouvée par aucun test** : elle appartient à pg-boss
   (`listen` de `pg-boss/dist/db.js`, lu le 2026-10-14). Un test d'intégration qui coupe la connexion d'écoute
   (`pg_terminate_backend`) et mesure le réveil garderait une montée de version de pg-boss ; il ne tourne qu'en CI.
@@ -5839,8 +5839,7 @@ Plans `docs/superpowers/plans/2026-10-14-mm-api-envoi.md` et `2026-10-14-duree-v
 - **Le compteur de caractères des templates** n'est pas relié à son champ (`aria-describedby`) : un lecteur d'écran ne
   l'annonce pas.
 - **Les compteurs du menu de l'Inbox font deux lectures de non-lus de plus** (`UNREAD_SQL`, servi par l'index partiel
-  0092) : à remesurer au banc avant la bascule Scaleway ; `scripts/banc-trente-espaces.mts` mesure encore l'ancienne
-  requête.
+  0092) : à remesurer au banc.
 - **Essai 99 : `import_site` échoue sur la page d'accueil d'un site** (`https://www.verifiermondevis.fr/`, avec ou sans
   barre finale, seule ou dans une liste) en « échec interne de l'outil », alors que les autres pages passent.
 - **La limite d'un corps de template MARKETING chez Meta** (550 caractères, affirmée par un tiers, non confirmée par la
@@ -6402,7 +6401,7 @@ Le défaut de rafale et l'attente de 15 min au crash sont corrigés et déployé
   à 10 ms d'aller-retour) : 85 à 96 % du temps avec des demandes en attente, jusqu'à 48 à la fois, avec ou sans vidage.
   Il borne le débit de tout le worker (environ 60 jobs par seconde au banc) ; les entrants n'en ont pas souffert.
   Mesurer en production (latence réelle de Scaleway, `pool_attentes`) avant de relever `PGBOSS_MAX` (budget de
-  connexions, `tests/budget-pooler.test.ts`).
+  connexions, `tests/deploy-scaleway.test.ts`).
 - **Les relevés hors de `repeterAvecGigue`** : `ParcoursNumero.tsx` (deux `setInterval`) et `CreationModeleEnLigne.tsx`
   (toutes les 15 s) continuent de relever en 401 après l'expiration de la session. Les faire passer par lui.
 - **Borner la préparation d'une file** (`PgBossQueue.ensure`) : partagée, une préparation BLOQUÉE (verrou, connexion à
@@ -7766,9 +7765,8 @@ endroits) :
   reprise, `insertEvent` marquant l'événement dès la première tentative, donc un rejeu pg-boss trouverait tous
   ses messages « déjà vus » et n'avancerait plus rien.
 
-**Ajouté le 2026-09-02 (lot 5) : écrire le profil `equite` du banc de charge**, après le lot 6.
-`docs/SLO-2026-09-01.md` l'annonçait comme une commande existante alors que `scripts/banc-charge.mts` ne la
-contient pas ; la promesse est retirée du document. Il faut : deux espaces sur la même file à groupe, l'un
+**Ajouté le 2026-09-02 (lot 5) : mesurer l'équité entre deux espaces (SLO 3)**, que `docs/SLO-2026-09-01.md` ne tient que
+par l'affichage de `/ops`. Le banc est à écrire (l'ancien ne la mesurait pas, et il a quitté le dépôt). Il faut : deux espaces sur la même file à groupe, l'un
 bavard et l'autre discret, et la mesure de l'attente du DISCRET, seuil 5 minutes. ⚠️ Il exige un Postgres
 jetable ET un worker en face, sinon il mesure une file morte.
 

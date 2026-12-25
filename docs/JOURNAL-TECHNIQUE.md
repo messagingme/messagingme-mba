@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : ce qui avait fini son travail quitte le dépôt
+
+Un audit de simplicité demandé par Julien, puis son premier lot : ce que la production n'exécute pas et que plus personne ne rejoue, environ
+4 700 lignes. En direct, sans migration ni déploiement, une relecture. Tout se relit dans git, au commit `908ca4098`.
+
+- **Un test qui compare une migration appliquée à une copie d'elle-même ne garde rien** : une migration appliquée ne se retouche pas. Trente-huit
+  fichiers de ce genre partent, avec trois rejeux de bascules faites. Restent celui qui lit tous les fichiers réels et ceux qui comparent un
+  SQL à du code vivant.
+- **Un banc joué laisse sa mesure, pas son script.** Quatre bancs, deux sondes et la veille de la doc de Meta, éteinte depuis octobre, sont
+  retirés ; leurs chiffres restent là où ils sont cités.
+- **Les restes de l'ancien hébergement portaient encore des règles vivantes** : les limites de mémoire, le délai d'arrêt, un seul exemplaire par
+  rôle. Elles sont écrites dans le fichier de la machine des workers avant la suppression, et son test tient les limites et les rôles.
+- **Une restauration réussie n'est pas une reprise.** Le runbook décrivait encore la reprise par ces scripts. Réécrite pour Scaleway sur la foi de
+  l'exercice du 8 décembre, elle échouait toujours, et c'est la relecture qui l'a vu : une base restaurée naît sans accès privé, son certificat ne
+  couvre pas l'adresse qu'on lui donne ensuite (l'exercice avait coupé ce contrôle pour passer), et le workflow, lancé avant les variables,
+  s'arrêtait sur les workers. La page dit maintenant l'ordre ; le renouvellement du certificat reste à essayer.
+- **L'échafaudage d'une refonte se retire par une preuve, pas par une impression.** Cent douze altérations de schémas, jouées contre les tests
+  allégés : dix-huit leur échappaient, que les anciens voyaient. Sept ne changent rien à ce que fait la route, deux sont vues par un autre test,
+  et neuf auraient échappé à la comparaison avec les outils MCP : leurs refus sont remis, en une quinzaine de lignes. La relecture en a trouvé un
+  dixième, qu'aucune altération n'essayait (le repli d'une variable de campagne qui n'est pas un texte).
+- **Deux fichiers que l'audit condamnait sont gardés** : l'image de la console, prévue chez Scaleway, et le script qui remplit les codes d'espace,
+  que Julien doit encore lancer.
+
 ## 2026-12-25 : la carte d'une intégration, entourée quand le CSM l'ouvre
 
 L'essai des flèches, rejoué dans la console. Même plan que les demandes tordues, sa suite. En direct, sans migration.

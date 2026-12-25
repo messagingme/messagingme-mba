@@ -53,12 +53,13 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   envoient ; l'API réserve sans elles). Un seul des deux : éteint, sans refus au démarrage. 🔴 `META_CAPI_TOKEN` est une
   COPIE de `META_ACCESS_TOKEN` (l'utilisateur système, mesuré avec `ads_management` et l'accès au pixel) : qui change
   l'un change l'autre dans le même geste, sinon les conversions partent avec un jeton mort et finissent en échec.
-- **Retour arrière, tant que le VPS existe** : chez Cloudflare, `api` repasse en A vers le VPS et la règle « Jeton
-  d'origine api » se désactive ; sur le VPS, `docker compose start` des quatre conteneurs. Ce qui a été écrit chez
-  Scaleway depuis 19 h 08 n'est PAS dans Supabase : le recopier d'abord, sinon il est perdu. Pendant l'observation, le
-  VPS et Supabase restent ARRÊTÉS et intacts : on n'y relance rien, on n'y écrit rien.
+- **Revenir au VPS n'est plus possible depuis le 2026-11-03** : ses conteneurs, ses images et son dossier y sont effacés
+  (`todo.md`, « Après la bascule Scaleway »). Revenir en arrière, c'est redéployer un commit d'avant par le workflow
+  (« Déployer, et revenir en arrière », plus bas).
 
-Tout ce qui suit sur le VPS décrit l'ANCIEN hébergement, pour le retour arrière et pour l'histoire.
+Tout ce qui suit sur le VPS décrit l'ANCIEN hébergement, pour l'histoire. Ses fichiers (`docker-compose.yml` à la racine,
+les scripts de sauvegarde et de restauration) ont quitté le dépôt le 2026-12-25 : ils se relisent dans git, au commit
+`908ca4098`.
 
 Quatre conteneurs sur le réseau `mcp-robot_default` : `mba-api` (Fastify :8095), DEUX workers pg-boss
 (`mba-worker` au rôle `principal`, `mba-worker-analyse` au rôle `analyse`, depuis le 2026-10-03) et `mba-web`
@@ -638,105 +639,56 @@ curl -s -o /dev/null -w '%{http_code}\n' https://api.messagingme.app/health
 Interne 200 + public 502 = le proxy. Interne 502 = l'application. (Rappel : Cloudflare remplace le corps de
 toute réponse 5xx par sa page d'erreur, donc le corps public n'apprend rien.)
 
-## 🔴 Ajouter une copie d'API ou un worker : le budget du pooler AVANT le conteneur
+## 🔴 Ajouter une copie d'API ou un worker : le budget de la base AVANT le conteneur
 
-Chaque processus ouvre son propre pool (`DB_POOL_MAX`, fixé par service dans `docker-compose.yml`), et leur
-SOMME doit tenir dans le « Pool Size » du pooler de Supabase, sinon les requêtes attendent chez Supavisor sans
-aucune trace. Dans cet ordre :
-1. Ajouter le service au compose, avec son `DB_POOL_MAX` (et son `PGBOSS_MAX` si c'est un worker, son
-   `DB_POOL_RECEPTION_MAX` si c'est une copie d'API : le pool réservé à la réception de Meta, lot 14).
-2. `npx vitest run tests/budget-pooler.test.ts` : il refuse un compose qui dépasse le pool, ou une copie d'API
-   trop petite pour ses opérations lourdes.
-3. S'il refuse : redimensionner chaque copie, ou monter « Pool Size » (Supabase : Database, Settings, Connection
-   pooling) dans la limite que le même test calcule (pool plein, sessions et services de Supabase sous 80 % des
-   connexions de Postgres).
-4. Après tout changement du réglage, le MESURER (la sonde est décrite en tête du test) avant de changer la
-   constante du test : un réglage enregistré n'est pas un réglage appliqué.
+Chaque processus ouvre son propre pool, et leur SOMME doit tenir dans les connexions de la base de production, DEUX
+versions de l'API comptées pendant un déploiement. Dans cet ordre :
+1. Une copie d'API de plus : `max_scale` dans `ops/scaleway/conteneur-api.json`. Un worker de plus est un RÔLE de plus
+   (`src/worker/roles.ts`), jamais une seconde copie d'un rôle : son service dans
+   `ops/scaleway/docker-compose.workers.yml`, avec son `WORKER_ROLE` (absent, il les prend TOUS), son `DB_POOL_MAX`,
+   son `PGBOSS_MAX` et ses limites.
+2. `npx vitest run tests/deploy-scaleway.test.ts` : il refuse un réglage qui dépasse la base, ou une copie d'API trop
+   petite pour ses opérations lourdes.
+3. S'il refuse : réduire les pools, ou changer la gamme de la base (Scaleway en tire `max_connections`). La valeur se
+   RELIT en base avant de changer la constante du test : un réglage enregistré n'est pas un réglage appliqué.
 
-## ⚠️ Crash-loop transitoire au redéploiement (EMAXCONNSESSION) — normal, s'auto-résout
+## Restauration / reprise après sinistre (DR)
 
-Juste après `up -d --build`, `mba-api` peut apparaître `Restarting (1)` pendant ~30-60 s. Deux symptômes
-possibles, tous deux transitoires : soit le process redémarre (`/health` et `/live` injoignables -> NPM
-renvoie une 5xx), soit le process est up mais la DB pas encore joignable (`/health` = **503 readiness**,
-tandis que `/live` répond déjà 200). Cause : le pooler Supabase (session mode) est plafonné à **« Pool Size » sessions** (15 jusqu'au 2026-10-03, 30 depuis : le même réglage que le mode transaction, cf. `tests/budget-pooler.test.ts`) ;
-quand `mba-api` et `mba-worker` (deux instances pg-boss) cold-start EN MÊME TEMPS pendant que le pooler tient
-encore les sessions des conteneurs qu'on vient de tuer, le total dépasse « Pool Size » -> `EMAXCONNSESSION`. pg-boss émet
-un event `error` non capté (Timekeeper.onCron) qui tue le process -> Docker le relance -> crash-loop bref.
-(Depuis 4.3, le pool applicatif est en mode transaction sur `APP_DATABASE_URL:6543`, hors du budget session ->
-la contention au cold-start est réduite mais pas nulle, pg-boss restant en session.)
-⚠️ **Depuis le 2026-09-28, seul le WORKER tient encore des sessions** : l'API empile par son pool applicatif prêté
-à pg-boss et n'ouvre plus aucune session (tant que `APP_DATABASE_URL` est posée ; vide, c'est le pool applicatif
-entier qui retombe en session). Une API en `Restarting` au redéploiement n'est donc plus un `EMAXCONNSESSION` à
-elle : lire ses journaux, la cause la plus probable est un schéma `pgboss` que le worker n'a pas encore migré
-(ci-dessus, « Montée de version de pg-boss »).
-**Ça se résout seul** dès que le pooler libère les sessions des conteneurs tués (quelques dizaines de
-secondes). Attendre puis revérifier : `sudo docker ps --filter name=mba-api` doit finir sur `Up` stable
-et `/health` sur 200 (readiness OK). Ne PAS restart en boucle manuellement (ça relance le cold-start et
-prolonge la contention). Ce n'est pas lié au code déployé.
-
-## Restauration / reprise après sinistre (DR) — item 4.13
-
-L'app est stateless hors base : tout l'état vit dans le projet Supabase `npdqnrirxhqsyyvtvtjz`, jusqu'à la bascule vers
-la base managée de Scaleway (qui porte ses propres sauvegardes : cette section se réécrit à ce moment-là, lot 6 de
-`docs/superpowers/plans/2026-10-14-avant-bascule-scaleway.md`). La reprise = restaurer la base + repointer l'app.
+L'app est sans état hors de la base et du bucket des médias : la reprise = restaurer la base, puis repointer l'app.
 
 ### Ce qu'il faut sauvegarder (deux choses distinctes)
-1. **La base** : CINQ schémas d'un seul projet, `public` (tables mba + `schema_migrations`), `pgboss` (files), `mmhs`
-   et `pgboss_mmhs` (le connecteur mm-hubspot), `salesforce` (l'app Salesforce, sans clé étrangère vers `public`).
-2. **Les secrets, HORS base et HORS git** : `.env.prod` sur le VPS (`AUTH_SECRET`, `META_ACCESS_TOKEN`,
-   `ENCRYPTION_KEY`…) + celui de mm-hubspot. 🔴 **Sans `ENCRYPTION_KEY`, tous les secrets chiffrés en base sont
-   INDÉCHIFFRABLES même après une restauration parfaite** : jetons et PIN des numéros (`waba_credentials`), mots de
-   passe SMTP, seconds facteurs, jetons RCS, Channels Me et publicité, clés d'IA par espace, secrets Salesforce.
-   `AUTH_SECRET` perdu = toutes les sessions invalidées (reconnexion). 🔴 **La copie de la clé hors du VPS se PROUVE
-   par son empreinte** (les 16 premiers caractères du SHA-256 de la valeur, calculés de chaque côté) : une copie
-   « au coffre » déclarée le 2026-09-23 s'est révélée introuvable le 2026-10-14 ; recopiée par Julien dans son
-   gestionnaire de mots de passe le même jour, empreinte identique à celle de la production.
-
-### Les sauvegardes, d'ici la bascule
-⚠️ **Historique : cette tâche a été retirée du VPS le 2026-11-03, et ses copies effacées.** La production n'a plus que
-les sauvegardes de Scaleway (§ 11 d'`ARCHITECTURE-CIBLE.md`) ; cette section reste à réécrire pour elles.
-
-Le plan de sauvegarde du projet Supabase n'a jamais été relevé : on le tient pour nul. **`scripts/sauvegarde-base.sh`**
-fait chaque nuit un `pg_dump` des cinq schémas (format `custom`, ~24 Mo, ~10 s) dans `/home/ubuntu/sauvegardes-mba`
-(fichiers lisibles du seul propriétaire, gardés 7 jours), relit la table des matières de la copie, et ne passe jamais
-le mot de passe en argument. Planification (geste de Julien, persistance système ; posée le 2026-10-14, chaque nuit à
-3 h 17 UTC) :
-
-```bash
-( crontab -l 2>/dev/null; echo '17 3 * * * sh /home/ubuntu/mba/scripts/sauvegarde-base.sh >> /home/ubuntu/sauvegardes-mba/journal.log 2>&1' ) | crontab -
-```
-
-⚠️ **RPO 24 h, et la sauvegarde vit sur le VPS** : elle protège d'une erreur sur la base (une table écrasée, une
-migration fautive), pas d'une perte du serveur. Elle se lit par le pooler en mode SESSION (`DATABASE_URL`, 5432 ; le
-mode transaction ne supporte pas `pg_dump`), TLS vérifié par `certs/supabase-pooler-ca.crt`.
+1. **La base** : `mm-prod-db` porte `public` (tables mba + `schema_migrations`), `pgboss` (files) et `salesforce` (l'app
+   Salesforce, sans clé étrangère vers `public`) ; le connecteur HubSpot a la sienne, `mm-hubspot-db`.
+2. **Les secrets, HORS base et HORS git** : les variables secrètes du conteneur et `/opt/messagingme/.env.prod` de la
+   machine des workers (`AUTH_SECRET`, `META_ACCESS_TOKEN`, `ENCRYPTION_KEY`…), plus ceux du connecteur. 🔴 **Sans
+   `ENCRYPTION_KEY`, tous les secrets chiffrés en base sont INDÉCHIFFRABLES même après une restauration parfaite** :
+   jetons et PIN des numéros (`waba_credentials`), mots de passe SMTP, seconds facteurs, jetons RCS, Channels Me et
+   publicité, clés d'IA par espace, secrets Salesforce. `AUTH_SECRET` perdu = toutes les sessions invalidées
+   (reconnexion). 🔴 **La copie de la clé hors de la production se PROUVE par son empreinte** (les 16 premiers
+   caractères du SHA-256 de la valeur, calculés de chaque côté) : une copie « au coffre » déclarée le 2026-09-23 s'est
+   révélée introuvable le 2026-10-14 ; recopiée par Julien dans son gestionnaire de mots de passe le même jour,
+   empreinte identique à celle de la production.
 
 ### Restaurer
-- **Sur une base neuve** (sinistre, ou bascule) : `vector`, `pg_trgm` et `unaccent` se créent AVANT `pg_restore`, car
-  un dump par schémas ne porte pas les extensions (vérifié : aucune valeur par défaut ni fonction de nos schémas
-  n'appelle le schéma `extensions` de Supabase). Puis `pg_restore --no-owner --no-privileges` ; la seule erreur
-  attendue est `schema "public" already exists`.
-- **Dégât localisé** : `pg_restore --table` ou `--schema` de la sauvegarde vers une base jetable, puis recopie ciblée.
-  JAMAIS de restauration en place sur la production.
+- **Un sinistre** : un instantané restauré en une nouvelle instance, puis l'app remise en service dessus (« Chez
+  Scaleway », ci-dessous, les étapes DANS L'ORDRE).
+- **Un dégât localisé** : la même restauration, vers une base JETABLE, puis une recopie ciblée. JAMAIS de restauration en
+  place sur la production.
+- **Changer d'hébergeur**, par `pg_dump` : `vector`, `pg_trgm` et `unaccent` se créent AVANT `pg_restore`, car un dump par
+  schémas ne porte pas les extensions. Puis `pg_restore --no-owner --no-privileges` ; la seule erreur attendue est
+  `schema "public" already exists`.
 - ⚠️ **Migrations FORWARD-ONLY** (`db/migrate.ts`, aucun `*.down.sql`) : une migration destructrice ne se défait pas
   par le code, seulement par une restauration de données ou une migration compensatoire écrite à la main.
-
-### Remise en service de l'app (RTO)
-Nouvelle base -> nouvelle adresse. Dans `.env.prod` (mba **ET** mm-hubspot) : `DATABASE_URL`, `APP_DATABASE_URL`,
-`DB_SSL_CA_FILE` ; puis `docker compose up -d --force-recreate` (l'env n'est relu qu'à la recréation). Le schéma
-`pgboss` revient avec la base. Un `mba-api` de test sur une copie ne démarre que si `pgboss` y est à sa version ; un
-worker sur une copie ne tourne qu'en `DRY_RUN=true` (sinon il reprend les campagnes et ENVOIE).
+- ⚠️ **Un essai sur une copie** : l'API n'y démarre que si `pgboss` est à sa version, et un worker n'y tourne qu'en
+  `DRY_RUN=true` (sinon il reprend les campagnes et ENVOIE).
 
 ### L'exercice (non destructif, cible JETABLE, jamais la prod)
-**`scripts/exercice-restauration.sh`** restaure la dernière sauvegarde dans un Postgres 17 jetable (`mba-exercice-pg`,
-écoute `127.0.0.1:55432` seulement), puis `scripts/exercice-dechiffrer.ts` (dans l'image de l'API) relit la copie et
-déchiffre TOUS ses secrets avec la clé de production ; tout disparaît à la fin, même en cas d'échec. Le refaire après
-chaque changement d'hébergement de la base, et au moins une fois par trimestre.
-
-**Dernière vérif DR : 2026-10-14, réussie.** Sauvegarde 9 s (24 Mo) ; base jetable prête en 3 s (16 s avec le
-téléchargement de l'image) ; restauration 4 s ; relecture et déchiffrement 2 s : **29 secrets sur 29** déchiffrés
-(16 colonnes), **0 sur 29** avec une clé fausse (le test distingue la clé). Copie identique à la production : neuf
-tables comptées à l'identique, dernière migration et dernier message identiques à la microseconde. Hors données, le RTO
-réel se mesure à la bascule (création de la base cible, recréation des conteneurs).
+`docs/prive/conformite/outils/exercice-restauration.sh` (hors dépôt) restaure l'instantané le plus récent en une instance
+temporaire, la compare à la production en lecture seule, puis la supprime. **Dernier exercice : 2026-12-08, réussi**, base
+prête en 3 min 44 s, données complètes jusqu'à l'heure de la sauvegarde. ⚠️ Il prouve les DONNÉES, pas la reprise : il
+compte les lignes sans déchiffrer un seul secret, et joint la base sans contrôler l'adresse de son certificat. Restent à
+exercer le renouvellement de ce certificat, le déchiffrement, puis la bascule de l'app. À refaire après chaque changement
+d'hébergement de la base, et au moins une fois par trimestre.
 
 ### Chez Scaleway (le connecteur depuis le 2026-10-15, Messaging Me depuis le 2026-10-26)
 
@@ -745,12 +697,26 @@ nommés `<instance>_autobackup` : un par jour à l'heure de création de l'insta
 pour `mm-hubspot-db`, `backup_schedule`), gardés 3 jours depuis le 2026-10-27 (7 avant, décision de Julien pour le
 coût), dans la région. Ils se lisent par `scaleway-cli rdb snapshot
 list instance-id=<base> region=nl-ams` : **`rdb backup list` ne les montre PAS** (lue seule, elle a fait croire le
-2026-10-26 que les deux bases n'avaient aucune sauvegarde). Un instantané se restaure en une NOUVELLE instance
-(`rdb snapshot restore`), chemin NON ÉPROUVÉ. Les sauvegardes LOGIQUES sont manuelles (`scaleway-cli rdb backup create
+2026-10-26 que les deux bases n'avaient aucune sauvegarde). Un instantané se restaure en une NOUVELLE instance.
+Les sauvegardes LOGIQUES sont manuelles (`scaleway-cli rdb backup create
 instance-id=<base> database-name=rdb name=<nom> expires-at=<date> region=nl-ams`, expiration à 7 jours au plus, § 7.2
-de l'architecture cible) et se restaurent dans une base existante, par la procédure éprouvée ci-dessous. ⚠️ Après une
+de l'architecture cible) et se restaurent dans une base existante. Une procédure pour chacun, ci-dessous. ⚠️ Après une
 bascule ou une restauration vers une nouvelle instance, en faire une dans la foulée : le prochain instantané part à
 l'heure de l'instance, pas à celle de la mise en service.
+
+**Restaurer un instantané**, le chemin d'un sinistre (étapes 1 et 2 jouées à l'exercice du 2026-12-08, 3 JAMAIS) :
+1. `scaleway-cli rdb snapshot restore <instantané> instance-name=<nom> node-type=db-dev-m region=nl-ams` : une nouvelle
+   instance, avec les comptes et les mots de passe de la source, prête en quelques minutes.
+2. 🔴 **Ses accès** : elle naît avec un accès PUBLIC, ouvert à toutes les adresses, et sans accès privé. Supprimer le
+   premier dès qu'elle est prête (`rdb endpoint delete`), créer le second dans `mm-prive` (`rdb endpoint create
+   <instance> private-network.private-network-id=<mm-prive> private-network.enable-ipam=true region=nl-ams --wait`), puis
+   relire `rdb instance get` : aucun accès public ne doit rester.
+3. 🔴 **Son certificat ne couvre que ses adresses publiques** (constaté à l'exercice), or l'API et les workers contrôlent
+   l'adresse (`src/db/ssl.ts`) : tel quel, ils refusent la base. Le RENOUVELER une fois l'accès privé créé (`rdb instance
+   renew-certificate`, que Scaleway conseille quand on ajoute un accès), le lire (`rdb instance get-certificate`), et
+   vérifier que l'adresse privée y est : `openssl x509 -noout -ext subjectAltName`. Si elle n'y est pas : une sauvegarde
+   logique de cette instance, restaurée dans une instance née privée, par la procédure suivante.
+4. Vérifier, puis remettre en service : les étapes 4 et 5 de la procédure suivante.
 
 **Restaurer une sauvegarde logique**, la procédure éprouvée le 2026-10-15 sur la base du connecteur :
 1. Une instance de même moteur dans `mm-prive` (adresse privée seule), qui porte les MÊMES UTILISATEURS que la
@@ -761,10 +727,17 @@ l'heure de l'instance, pas à celle de la mise en service.
 4. 🔴 **Vérifier par le catalogue** (`pg_namespace`, `pg_class`) que les schémas sont là : sans la base cible ou sans
    le propriétaire d'origine, Scaleway déclare la restauration `ready` SANS RIEN AVOIR ÉCRIT (vécu deux fois le
    2026-10-15). Puis compter table par table contre la source, et déchiffrer les secrets avec la même
-   `ENCRYPTION_KEY` (pour le connecteur, ses jetons HubSpot ; pour Messaging Me, `scripts/exercice-dechiffrer.ts`).
+   `ENCRYPTION_KEY` (pour le connecteur, ses jetons HubSpot ; pour Messaging Me,
+   `docs/prive/bascule/verifier-dechiffrement.mts`, hors dépôt : sa garde n'accepte que l'adresse de `mm-prod-db`, y
+   mettre celle de la base restaurée).
 5. Remettre en service : une nouvelle instance a une NOUVELLE ADRESSE et un NOUVEAU CERTIFICAT. Le certificat vit dans
-   l'image (`certs/`, `DB_SSL_CA_FILE`) : le committer et redéployer par le workflow, puis changer `DATABASE_URL` dans
-   les variables secrètes du conteneur et dans le `.env.prod` de la machine, et recréer les workers.
+   l'image : le committer dans `certs/`, sous un nouveau nom. L'adresse (`DATABASE_URL`) et le chemin du certificat
+   (`DB_SSL_CA_FILE`) se changent dans les variables du conteneur ET dans le `.env.prod` de la machine. 🔴 **L'ordre
+   dépend de l'ancienne base** :
+   - **elle ne répond plus** (un sinistre) : les variables D'ABORD, puis le workflow, sans migration. Il relance les
+     workers avant l'API et s'arrête s'ils ne démarrent pas : lancé le premier, il resterait sur des workers qui visent
+     la base morte, et l'API ne recevrait jamais le certificat ;
+   - **elle répond encore** (un changement voulu) : le workflow d'abord, puis les variables, et recréer les workers.
 
 ⚠️ **Une copie par `pg_restore` dans `rdb`** (celle du jour J) rend une erreur de plus que dans une base créée par
 `mba_admin` : `must be owner of schema public` sur `COMMENT ON SCHEMA public`, `rdb` appartenant au superadministrateur
@@ -782,10 +755,8 @@ créée AVEC l'utilisateur `mba_admin` (propriétaire de chaque objet de la copi
 base jetable prête en 192 s, restauration 16 s, vérification 6 s. Le catalogue porte les 124 tables et les
 extensions (`vector`, `pg_trgm`, `unaccent` : la sauvegarde logique de Scaleway les recrée), les comptes sont
 identiques table par table (55 089 lignes), **30 secrets sur 30** se déchiffrent avec la vraie clé, **0 sur 30**
-avec une fausse. Le contrôle de déchiffrement d'une base de Scaleway ne passe pas par `exercice-dechiffrer.ts`, dont
-la garde n'accepte qu'une base locale « exercice » : une copie dont la garde n'accepte qu'une adresse privée de
-Scaleway et un nom de base jetable, et dont le certificat se lit en clair (l'image de l'API tourne sous un
-utilisateur non root : un certificat en 600 rend EACCES).
+avec une fausse. ⚠️ Ce contrôle tourne dans l'image de l'API, sous un utilisateur non root : un certificat monté en 600 y
+rend EACCES.
 
 ## Scaleway : le socle et le bouton de déploiement
 
@@ -803,7 +774,7 @@ matin est supprimé. Le réseau privé et la base sont RÉGIONAUX : une ressourc
 | VPC et réseau privé | `mm-vpc`, `mm-prive` | `nl-ams` | 172.16.0.0/22, adresses attribuées par l'IPAM |
 | Registre privé | `rg.nl-ams.scw.cloud/messagingme` | `nl-ams` | image `mba:<sha complet>` |
 | Bucket des médias | `mm-medias-prod` (Object Storage, créé le 2026-10-27) | `nl-ams` | privé (seul le propriétaire en ACL, lecture anonyme en 403), sans versions : un fichier effacé l'est vraiment ; lot A des médias, plus bas |
-| Espace de conteneurs | `messagingme` | `nl-ams` | le conteneur de l'API `mba-api` y est créé : privé, rattaché à `mm-prive` ; sa TAILLE se déclare dans `ops/scaleway/conteneur-api.json` (de 1 à 2 copies avec un pool de 20 depuis le 2026-12-09, décision de Julien après les incidents 20 et 21 : la 3e copie ne s'était jamais ouverte ; de 1 à 3 avec un pool de 12 avant ; 1 120 mvCPU et 2 Go ; sonde HTTP sur `/live` ; pools et plafond), que le workflow applique à chaque déploiement en complétant les variables du script sans les remplacer. ⚠️ Le minimum à 1 garde aussi le conteneur d'ESSAI allumé (environ 40 € par mois) dès le prochain déploiement |
+| Espace de conteneurs | `messagingme` | `nl-ams` | le conteneur de l'API `mba-api` y est créé : privé, rattaché à `mm-prive` ; sa TAILLE se déclare dans `ops/scaleway/conteneur-api.json` (de 1 à 2 copies avec un pool de 20 depuis le 2026-12-09, décision de Julien après les incidents 20 et 21 : la 3e copie ne s'était jamais ouverte ; de 1 à 3 avec un pool de 12 avant ; sonde HTTP sur `/live` ; pools et plafond), que le workflow applique à chaque déploiement en complétant les variables du script sans les remplacer. ⚠️ Le minimum à 1 garde aussi le conteneur d'ESSAI allumé (environ 40 € par mois) dès le prochain déploiement |
 | Passerelle | `mm-passerelle` (VPC-GW-S) | `nl-ams-2` | bastion SSH sur le port 61000, NAT et route par défaut vers `mm-prive` |
 | Base JETABLE | `mm-banc` (PostgreSQL 17, DB-DEV-M) | `nl-ams` | adresse privée seule, disque chiffré, sauvegardes en région ; mot de passe dans Secret Manager `mm-banc-db-admin` ; à supprimer après les lots 3 et 4 |
 | Base de PRODUCTION | `mm-prod-db` (PostgreSQL 17, DB-DEV-M depuis le 2026-10-27, DB-PRO2-XXS avant ; créée le 2026-10-15) | `nl-ams` | adresse privée seule (172.16.0.8), disque bloc chiffré de 20 Go (`sbs_15k` depuis le 2026-10-27 : les accusés d'une campagne y sont bornés par l'écriture du journal de la base, banc du même jour), sauvegardes quotidiennes en région gardées 3 jours (7 jusqu'au 2026-10-27) ; 150 connexions dont 3 réservées (200 en DB-PRO2-XXS : Scaleway règle `max_connections` selon la gamme, à relire et à reporter dans `tests/deploy-scaleway.test.ts` à chaque changement) ; mot de passe de `mba_admin` dans Secret Manager `mm-prod-db-admin` ; VIDE jusqu'au jour J, les données arrivent dans `rdb` |

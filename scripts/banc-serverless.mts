@@ -2,8 +2,8 @@
  * BANC DU CONTENEUR SERVERLESS DE SCALEWAY, avant le jour J (l'essai réel qui clôt le plan
  * `docs/superpowers/plans/2026-10-15-jour-j-conteneur-et-budget.md`).
  *
- * Le second banc (`scripts/banc-deux-api-2.mts`) éprouve des propriétés du CODE (idempotence entre copies, pression
- * de pool) sur deux copies qu'il adresse une par une et qu'il arrête depuis l'hôte. Le serverless n'en adresse
+ * Le second banc (`banc-deux-api-2.mts`, joué le 2026-10-03 puis retiré du dépôt) éprouvait des propriétés du CODE (idempotence
+ * entre copies, pression de pool) sur deux copies qu'il adressait une par une et arrêtait depuis l'hôte. Le serverless n'en adresse
  * aucune (une adresse, un répartiteur devant) et sa base d'essai s'appelle `rdb`, que la garde des bancs refuse.
  * Celui-ci mesure ce que le serverless CHANGE : les connexions qu'ouvrent ses copies sous charge (le budget de
  * `ops/scaleway/conteneur-api.json`), et un redéploiement en plein trafic, ce que fera chaque déploiement après la

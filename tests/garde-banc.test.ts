@@ -26,8 +26,6 @@ describe('la garde des bancs : seule une base qui se déclare jetable passe', ()
 
   it.each([
     ['le Postgres du banc de l’API', 'postgres://postgres:pw@banc14-postgres:5432/postgres'],
-    ['celui des deux copies', 'postgres://postgres:pw@banc-postgres:5432/postgres'],
-    ['celui des trente espaces', 'postgres://postgres:pw@banc30-postgres:5432/postgres'],
     ['une base Scaleway nommée banc', 'postgres://admin:pw@172.16.0.3:5432/banc'],
     ['un hôte qui se dit jetable', 'postgres://u:pw@pg-jetable:5432/x'],
   ])('accepte %s', (_cas, url) => {
@@ -47,19 +45,11 @@ describe('la garde des bancs : seule une base qui se déclare jetable passe', ()
     }
   });
 
-  it.each(['banc-api.mts', 'banc-deux-api-2.mts'])('%s joint sa base avec le TLS de l’application (une base managée l’exige)', (fichier) => {
-    const texte = readFileSync(resolve(__dirname, '..', 'scripts', fichier), 'utf8');
+  it('🔴 banc-api.mts passe par la garde commune, et joint sa base avec le TLS de l’application (une base managée l’exige)', () => {
+    const texte = readFileSync(resolve(__dirname, '..', 'scripts', 'banc-api.mts'), 'utf8');
+    expect(texte).toContain("import { exigerBaseJetable } from './garde-banc';");
+    expect(texte).toContain('exigerBaseJetable(URL_BASE);');
     expect(texte).toContain("import { pgSsl } from '../src/db/ssl';");
     expect(texte).toMatch(/new Pool\(\{ connectionString: URL_BASE,[^}]*ssl: pgSsl\(URL_BASE\) \}\)/);
   });
-
-  it.each(['banc-api.mts', 'banc-charge.mts', 'banc-deux-api.mts', 'banc-deux-api-2.mts', 'banc-trente-espaces.mts'])(
-    '🔴 %s passe par la garde commune, et plus par l’ancienne garde « supabase »',
-    (fichier) => {
-      const texte = readFileSync(resolve(__dirname, '..', 'scripts', fichier), 'utf8');
-      expect(texte).toContain("import { exigerBaseJetable } from './garde-banc';");
-      expect(texte).toMatch(/exigerBaseJetable\((URL_BASE|url)\);/);
-      expect(texte).not.toMatch(/\/supabase[^/]*\/i\.test\(/);
-    },
-  );
 });

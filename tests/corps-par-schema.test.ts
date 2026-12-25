@@ -9,13 +9,9 @@ import { inactifsInerte, remplacementInerte, sansPortailHubspot } from './hubspo
 import { champsInertes, journalMuet, metaInscriptionInerte, reglagesInertes, signupInerte, supportInerte } from './routes-inertes';
 import { verrousEnMemoire } from './verrous';
 import {
-  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModeTransfert, corpsPousseeOptout, corpsReprise, reglerReprise,
+  corpsAgentsPeuventPrendre, corpsHeuresOuverture, corpsMentionIa, corpsModeTransfert, corpsPousseeOptout, corpsReprise,
   type SettingsRouteDeps,
 } from '../src/http/settings';
-import { estFrequenceMention } from '../src/agent/agent-store';
-import { estModeTransfert } from '../src/agent/disponibilite-equipe';
-import { nonEmpty } from '../src/http/scope';
-import { isUserFieldType } from '../src/crm/fields';
 import { corpsActivation, corpsDemandeCode, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import { corpsSupport, type SupportRouteDeps } from '../src/http/support';
 import { corpsChampCree, corpsChampModifie, type FieldsRouteDeps } from '../src/http/fields';
@@ -32,11 +28,11 @@ import { CHAMPS } from './parite/champs';
  *
  * 🔴 CE QUE CE FICHIER TIENT. La parité des champs (`tests/parite/champs.ts`) compare à l'outil MCP le schéma qu'une route
  * APPLIQUE : il faut donc (1) que chaque route lise son corps par ce schéma exporté, et pas par une lecture à côté,
- * (2) que ce schéma ne change rien à ce que la route répond, et (3) qu'il dise tout ce que la route refuse, y compris ce
- * qu'une fonction partagée refuserait après lui (sinon la parité ne le comparerait pas). Un espion sur le schéma pendant un
- * vrai appel ; puis, route par route, les corps que la lecture d'avant traitait à sa façon (un corps qui n'est pas un objet,
- * une valeur tolérée, l'ordre de deux refus) avec la réponse qu'elle donnait, statut et phrase (ces tests-là passent aussi
- * sur le code d'avant la livraison) ; puis le verdict du schéma seul sur ces mêmes corps.
+ * (2) que ce schéma ne change rien à ce que la route répond, et (3) qu'il refuse lui-même ce qu'une fonction partagée
+ * refuserait après lui (sinon la parité ne le comparerait pas). Un espion sur le schéma pendant un vrai appel ; puis, route
+ * par route, les corps que la lecture d'avant traitait à sa façon (un corps qui n'est pas un objet, une valeur tolérée,
+ * l'ordre de deux refus) avec la réponse qu'elle donnait, statut et phrase ; puis le schéma seul, là où la réponse de la
+ * route ne dirait rien.
  */
 
 const SECRET = 'test-secret';
@@ -446,75 +442,6 @@ describe('les clés d’API répondent comme avant', () => {
     expect(creees).toEqual([{ name: 'n'.repeat(100), scopes: ['contacts:write', 'sends:create'] }]);
     await server.close();
   });
-});
-
-// ----- (3) Chaque schéma dit ce que sa route accepte : la parité ne compare à l'outil que ce que le schéma dit. -----
-
-/** Le corps tel que la route le lit : un objet, sinon un objet vide. */
-const commeLaRoute = (corps: unknown): unknown => (typeof corps === 'object' && corps !== null && !Array.isArray(corps) ? corps : {});
-
-describe('🔴 chaque schéma accepte exactement les corps que sa route accepte', () => {
-  it('route par route : ce que le schéma laisserait passer, la fonction partagée le refuserait, et la parité ne le verrait pas', () => {
-    type Schema = { safeParse(v: unknown): { success: boolean } };
-    const cas: Array<[string, Schema, Array<[unknown, boolean]>]> = [
-      ['mention-ia', corpsMentionIa, [[{ frequence: 'chaque_message' }, true], [{ frequence: 'toujours' }, false], [{ frequence: null }, false], ['jamais', false]]],
-      ['transfert-agent', corpsModeTransfert, [[{ mode: 'always' }, true], [{ mode: 'jamais' }, false], [{}, false]]],
-      ['poussee-optout', corpsPousseeOptout, [[{ requestId: ' rq-1 ' }, true], [{ requestId: null }, true], [{ requestId: ' ' }, false], [{ requestId: 5 }, false], [{}, false]]],
-      ['agents-peuvent-prendre', corpsAgentsPeuventPrendre, [[{ actif: false }, true], [{ actif: 'true' }, false], [{ actif: null }, false]]],
-      ['control-handback', corpsReprise, [
-        [{ seconds: 0 }, true], [{ seconds: null }, true], [{ seconds: 604800 }, true], [{ seconds: 604801 }, false], [{ seconds: -1 }, false],
-        [{ seconds: 1.5 }, false], [{ seconds: '600' }, false], [{}, false],
-      ]],
-      ['numero/code', corpsDemandeCode, [[{}, true], ['SMS', true], [{ methode: 'SMS' }, true], [{ methode: null }, false], [{ methode: 'sms' }, false]]],
-      // L'activation ne refuse aucun corps : un code qui n'est pas un texte compte pour absent.
-      ['numero/activer', corpsActivation, [[{}, true], [{ code: 5 }, true], [{ code: ' 12 ' }, true], ['12', true]]],
-      ['support', corpsSupport, [[{ subject: ' X ', message: 'Y' }, true], [{ subject: ' ', message: 'Y' }, false], [{ subject: 'X' }, false], [{ subject: 'X', message: 5 }, false]]],
-      ['user-fields', corpsChampCree, [[{ label: ' Ville ', type: 'json' }, true], [{ label: ' ', type: 'text' }, false], [{ label: 'X', type: 'bogus' }, false], [{ label: 'X' }, false]]],
-      ['user-fields/:key', corpsChampModifie, [
-        [{}, true], [{ label: ' Cité ' }, true], [{ type: 'date' }, true], [{ label: '  ' }, false], [{ label: null }, false], [{ type: 'tableau' }, false],
-      ]],
-      ['tags', corpsEtiquetteCreee, [[{ name: ` ${'e'.repeat(70)} ` }, true], [{ name: '  ' }, false], [{ name: 5 }, false], [{}, false]]],
-      ['tags (renommer)', corpsEtiquetteRenommee, [[{ from: ' vip ', to: 'VIP' }, true], [{ from: 'vip', to: ' ' }, false], [{ from: 'vip' }, false]]],
-      ['api-keys', saisieDeCle, [
-        [{ name: ' X ', scopes: ['contacts:write', 'mcp:read'] }, true], [{ name: 'X', scopes: ['god'] }, false], [{ name: 'X', scopes: [] }, false],
-        [{ name: ' ', scopes: ['contacts:write'] }, false], [{ name: 'X', scopes: 'contacts:write' }, false],
-        // Décision de la 8c-1 : un droit glissé dans un tableau, que la conversion d'avant (`String`) rendait valide, est refusé.
-        [{ name: 'X', scopes: [['contacts:read']] }, false],
-      ]],
-    ];
-    for (const [route, schema, corpus] of cas) {
-      for (const [corps, accepte] of corpus) expect(schema.safeParse(commeLaRoute(corps)).success, `${route} ${JSON.stringify(corps)}`).toBe(accepte);
-    }
-    // Ce que l'activation passe au service : le code sans ses blancs, ou rien.
-    expect([{ code: ' 12 ' }, { code: '   ' }, { code: 12 }].map((c) => corpsActivation.safeParse(c).data)).toEqual([{ code: '12' }, {}, {}]);
-  });
-
-  it('chaque schéma confronté, valeur par valeur, à la règle de la fonction qui jugeait le champ avant lui', async () => {
-    // Des textes (blancs, insécable, tabulation, casse), des nombres (bornes, -0, décimal, non finis, hors des entiers sûrs) et le reste.
-    const valeurs: unknown[] = [
-      undefined, null, true, false, 0, -0, 1, 1.5, -1, 600, 604800, 604801, 2 ** 53, Number.NaN, Number.POSITIVE_INFINITY,
-      '', ' ', '   ', ' ', '\t', 'x', ' x ', 'vip', 'e'.repeat(70), '600', 'true', 'null', 'jamais', 'session', 'chaque_message',
-      'Jamais', ' jamais', 'toujours', 'always', 'business_hours', 'never', 'NEVER', 'text', 'json', 'bogus', [], ['jamais'], {}, { a: 1 },
-    ];
-    const ecrire = { setControlHandbackSeconds: async (): Promise<void> => {} };
-    const typeDeChamp = (v: unknown): boolean => typeof v === 'string' && isUserFieldType(v);
-    for (const v of valeurs) {
-      const quoi = JSON.stringify(v) ?? String(v);
-      expect(corpsReprise.safeParse({ seconds: v }).success, `seconds ${quoi}`).toBe((await reglerReprise(ecrire, 't', v)).ok);
-      expect(corpsMentionIa.safeParse({ frequence: v }).success, `frequence ${quoi}`).toBe(estFrequenceMention(v));
-      expect(corpsModeTransfert.safeParse({ mode: v }).success, `mode ${quoi}`).toBe(estModeTransfert(v));
-      expect(corpsPousseeOptout.safeParse({ requestId: v }).success, `requestId ${quoi}`).toBe(v === null || nonEmpty(v));
-      expect(corpsEtiquetteCreee.safeParse({ name: v }).success, `name ${quoi}`).toBe(nonEmpty(v));
-      expect(corpsChampModifie.shape.label.safeParse(v).success, `label ${quoi}`).toBe(v === undefined || nonEmpty(v));
-      expect(corpsChampModifie.shape.type.safeParse(v).success, `type ${quoi}`).toBe(v === undefined || typeDeChamp(v));
-      for (const w of valeurs) {
-        const deux = `${quoi}, ${JSON.stringify(w) ?? String(w)}`;
-        expect(corpsEtiquetteRenommee.safeParse({ from: v, to: w }).success, `from, to ${deux}`).toBe(nonEmpty(v) && nonEmpty(w));
-        expect(corpsSupport.safeParse({ subject: v, message: w }).success, `subject, message ${deux}`).toBe(nonEmpty(v) && nonEmpty(w));
-        expect(corpsChampCree.safeParse({ label: v, type: w }).success, `label, type ${deux}`).toBe(nonEmpty(v) && typeDeChamp(w));
-      }
-    }
-  });
 
   it('décision de la 8c-1 : un droit glissé dans un tableau, que la conversion d’avant rendait valide, est refusé par la route', async () => {
     const { server, creees } = cles();
@@ -523,18 +450,17 @@ describe('🔴 chaque schéma accepte exactement les corps que sa route accepte'
     expect(creees).toEqual([]);
     await server.close();
   });
+});
 
-  it('les heures d’ouverture : le schéma accepte exactement ce que `normalizeBusinessHours` accepte', () => {
-    const ouvert = { closed: false, open: '09:00', close: '18:00' };
-    const avec = (jour: unknown): Record<string, unknown> => ({ ...semaine('09:00', '18:00'), 4: jour });
-    const corpus: unknown[] = [
-      semaine('09:00', '18:00'), avec({ closed: true }), avec({ closed: true, open: 'n’importe', close: 3 }), avec({ open: '09:00', close: '18:00' }),
-      avec({ closed: 'oui', open: '09:00', close: '18:00' }), avec({ closed: 1, open: ['09:00'], close: [['18:00']] }), avec({ ...ouvert, close: '09:00' }),
-      avec({ ...ouvert, open: '9:00' }), avec({ ...ouvert, open: null }), avec({ closed: false }), avec(null), avec('fermé'), avec([]), avec(undefined),
-      { ...semaine('09:00', '18:00'), 7: 'en trop' }, [], null, 'semaine', {},
-    ];
-    for (const heures of corpus) {
-      expect(corpsHeuresOuverture.safeParse({ businessHours: heures }).success, JSON.stringify(heures)).toBe(normalizeBusinessHours(heures) !== null);
-    }
-  });
+// ----- (3) Ce que le schéma refuse LUI-MÊME. -----
+
+it('🔴 le schéma refuse lui-même ce que la fonction partagée refuserait après lui : la route répondrait pareil, et la parité ne le verrait pas', () => {
+  const jeudi = (open: string, close: string) => ({ businessHours: { ...semaine('09:00', '18:00'), 4: { closed: false, open, close } } });
+  const refuses: Array<[{ safeParse(v: unknown): { success: boolean } }, unknown]> = [
+    [corpsMentionIa, { frequence: 'toujours' }], [corpsModeTransfert, { mode: 'jamais' }],
+    [corpsReprise, { seconds: 604801 }], [corpsReprise, { seconds: -1 }], [corpsReprise, { seconds: 1.5 }],
+    [corpsHeuresOuverture, jeudi('18:00', '09:00')], [corpsHeuresOuverture, jeudi('09h00', '18h00')], [corpsChampCree, { label: 'X', type: 'bogus' }],
+    [corpsEtiquetteCreee, { name: '  ' }], [corpsEtiquetteRenommee, { from: 'vip', to: ' ' }], [corpsEtiquetteRenommee, { from: ' ', to: 'VIP' }],
+  ];
+  for (const [schema, corps] of refuses) expect(schema.safeParse(corps).success, JSON.stringify(corps)).toBe(false);
 });

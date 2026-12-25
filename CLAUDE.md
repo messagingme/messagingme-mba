@@ -39,7 +39,7 @@ npm run build            # build standalone
 
 ⚠️ **`npm test` en local ne prouve que la moitié des tests.** Les tests d'intégration
 (stores, pg-boss, e2e) ont besoin d'un Postgres, et le `DATABASE_URL` du `.env` local pointe sur
-l'**ANCIENNE base de production** (Supabase, figée le 2026-10-26, le retour arrière de la bascule) : les lancer
+l'**ANCIENNE base de production** (Supabase, figée le 2026-10-26) : les lancer
 d'ici la salirait. La CI monte un Postgres jetable pour ça (job `integration`), donc **après un
 push, regarder le run GitHub** : un `npm test` vert en local n'a rien vérifié côté base. Avant le push, un banc PGlite (le vrai `pg`, toutes les migrations, une requête à la fois) les joue sans base : recette dans `brain/LEARNINGS.md` (2026-11-17). Vu le
 2026-07-21, quatre commits rouges d'affilée sur une attente de test périmée qu'aucun test
@@ -125,8 +125,8 @@ le MCP appellent `api.` depuis le 2026-10-15 ; ses liens `/r/` et visuels `/m/` 
 SANDBOX avait des liens tracés). Une adresse distribuée se dérive de `PUBLIC_API_URL`, jamais de la console : ses relais `/r/`, `/m/`,
 `/mcp` et `/api/backend/*` ne mènent à rien chez Vercel (`DNS_HOSTNAME_RESOLVED_PRIVATE`, relevé le même jour).
 
-🔴 **LA PRODUCTION EST CHEZ SCALEWAY DEPUIS LE 2026-10-26 AU SOIR** (12 minutes de coupure). Le VPS est ARRÊTÉ et
-Supabase FIGÉ : c'est le retour arrière, on n'y relance rien et on n'y écrit rien sans Julien. La base de production n'a
+🔴 **LA PRODUCTION EST CHEZ SCALEWAY DEPUIS LE 2026-10-26 AU SOIR** (12 minutes de coupure). Le VPS est vidé de Messaging
+Me : plus de retour arrière par lui. Supabase est FIGÉ, on n'y écrit rien sans Julien. La base de production n'a
 qu'une adresse privée : elle se lit par la machine des workers, jamais d'un poste (`DEPLOY.md`). Les réglages de charge
 (copies, pools, plafond global) se déclarent dans `ops/scaleway/conteneur-api.json`, tenu par un test (§ 7.8).
 

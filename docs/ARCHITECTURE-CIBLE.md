@@ -27,6 +27,8 @@ coexistence ne sont couverts : à dire tel quel à un RSSI.
 
 Ce document ne décrit pas ce qui tourne aujourd'hui (voir `documentation.md`). Il décrit **ce qu'on vise**,
 **les chantiers à finir avant**, et **la séquence du jour J**.
+Le `docker-compose.yml` du VPS, `tests/budget-pooler.test.ts` et les bancs joués avant la bascule, que ses preuves datées
+citent, ont quitté le dépôt le 2026-12-25 : ils se relisent dans git, au commit `908ca4098`.
 
 ✅ **Mis à jour le 2026-10-03, et c'est ce qui reste pour l'autoscaling.** Le code est prêt pour plusieurs copies
 d'API, et c'est PROUVÉ, plus seulement écrit : deux bancs à deux copies (§11), le correctif qu'ils ont imposé (une
@@ -121,9 +123,9 @@ rôles est celle des PROCESSUS : un plantage, un redémarrage ou une analyse qui
 le principal (un processus Node ne fait qu'une chose à la fois), et elle tient sur une machine. Une seconde machine
 n'ajouterait que la survie à une panne de la machine elle-même, qui ne protège pas le chemin critique : la machine du
 principal qui tombe arrête les entrants dans les deux cas, et un worker arrêté ne perd rien, l'API ayant déjà rangé
-le message dans la file. 🔴 **La condition : chaque conteneur porte une limite de mémoire et de processeur.**
-`docker-compose.yml` n'en pose AUCUNE au 2026-10-14 : une fuite de l'analyse peut aujourd'hui vider la mémoire de la
-machine et emporter le principal. Séparer les machines reste un changement de déploiement (même image,
+le message dans la file. 🔴 **La condition : chaque conteneur porte une limite de mémoire et de processeur**,
+sinon une fuite de l'analyse viderait la mémoire de la machine et emporterait le principal. Elles sont posées dans
+`ops/scaleway/docker-compose.workers.yml` et tenues par `tests/deploy-scaleway.test.ts`. Séparer les machines reste un changement de déploiement (même image,
 `WORKER_ROLE=analyse`), le jour où la mesure le demande.
 
 ### 2.1 Deux routes IA, choisies manuellement — aucune bascule automatique
@@ -538,9 +540,8 @@ clients), pas en connexions de la base, qui restent celles du pool du pooler.
 ⚠️ **Ne pas recopier `DB_POOL_MAX=8` sur chaque processus sans ce calcul.** Un pooler ne crée aucune capacité
 Postgres : il fait partager des connexions qui, sinon, resteraient occupées pour rien.
 
-🔴 **CE CALCUL EST DÉSORMAIS UN TEST, ET IL SE NOURRIT D'UNE MESURE** (2026-10-03). `tests/budget-pooler.test.ts`
-lit `docker-compose.yml`, où chaque service fixe ses tailles, et refuse un compose qui dépasse le pool du pooler,
-des sessions au-delà du même pool, ou un pire cas au-delà de 80 % des connexions de Postgres. Ce que la mesure a
+🔴 **CE CALCUL EST UN TEST DEPUIS LE 2026-10-03, ET IL SE NOURRIT D'UNE MESURE** : d'abord sur le compose du VPS et le
+pooler de Supabase, puis sur Scaleway (ci-dessous). Ce que la mesure a
 appris sur Supabase : la « capacité de 16 clients » était le réglage « Pool Size » (15, plus un), qui vaut par
 utilisateur, base et MODE, et que Julien a monté à 30 ; nos pools en promettaient déjà 19, et celui de l'API
 saturait 6 % de ses prises de connexion. **Sur la base Micro actuelle, le budget plafonne à DEUX copies d'API de 8
@@ -651,8 +652,8 @@ mesure avant d'ouvrir le site, et on repose les chiffres. Rien de ce qui suit ne
 | --- | --- | --- | --- | --- |
 | `API_PLAFOND_GLOBAL_PAR_10S` | 1050 (105 appels/s) | `.env.prod`, posé le 2026-10-12 sur décision de Julien | 70 % des 150 appels/s tenus au banc | ✅ **3500, remesuré sur la vraie gamme le 2026-10-15** (70 % d'au moins 500 appels/s d'UNE copie ; 2100 la veille sur la base d'essai) : déclaré dans `ops/scaleway/conteneur-api.json`, appliqué par le workflow, jamais posé par le script des secrets ; il vaut pour toute la plateforme, quel que soit le nombre de copies |
 | `API_PLAFOND_GLOBAL_PART_FREE` | 50 (%) | défaut du code | décision de Julien (Free d'abord) | Inchangé, sauf décision |
-| `DB_POOL_MAX` (API) | 10 | `docker-compose.yml` | budget du pooler Supabase (§ 7.5) | ✅ **10 par copie à la cible** (2026-10-15) : déclaré dans `ops/scaleway/conteneur-api.json`, tenu par le budget de `tests/deploy-scaleway.test.ts` |
-| `DB_POOL_RECEPTION_MAX` | 4 | `docker-compose.yml`, minimum tenu par `tests/budget-pooler.test.ts` | à 10 ms, deux connexions accusaient environ 150 webhooks/s | ✅ **4 suffit à la cible** : une rafale de 300 accusés/s y passe à 83 ms au p95 (2026-10-14), à 49 ms sur la vraie gamme (2026-10-15) |
+| `DB_POOL_MAX` (API) | 10 | le compose du VPS | budget du pooler Supabase (§ 7.5) | ✅ **10 par copie à la cible** (2026-10-15) : déclaré dans `ops/scaleway/conteneur-api.json`, tenu par le budget de `tests/deploy-scaleway.test.ts` |
+| `DB_POOL_RECEPTION_MAX` | 4 | le compose du VPS | à 10 ms, deux connexions accusaient environ 150 webhooks/s | ✅ **4 suffit à la cible** : une rafale de 300 accusés/s y passe à 83 ms au p95 (2026-10-14), à 49 ms sur la vraie gamme (2026-10-15) |
 | `API_KEY_PREFILTRE_MAX` | 600 / min | défaut du code | après un démarrage, chaque clé repasse une fois par ce budget | Indépendant de la latence ; il est PAR COPIE, donc N copies en font N fois 600 |
 | Concurrence de `webhook-status` | 1 | `src/worker.ts` | protège la base | ✅ **Remesurée avec de VRAIS accusés le 2026-10-17** (DB-PRO2-XXS jetable) : environ **16 numéros à plein débit** (53 accusés/s) sans index sur `conversations.release_mba_apres_message`, **au moins 24** (80/s, limite non atteinte) avec. Les 27,8 accusés/s du 14 octobre mesuraient des accusés sans effet. La relever ne se décide qu'après cet index (`todo.md`) |
 
@@ -690,9 +691,8 @@ payant refusé), p95 de 3,3 s, toujours le symptôme de la ligne unique du compt
    (prévoir de lui passer l'adresse d'une base existante), et sa garde refuse toute adresse contenant « supabase »
    pour protéger la production (l'assouplir pour une base jetable nommée explicitement, jamais pour la production).
    🔴 **Et cette garde ne protège plus RIEN après la bascule** (relevé le 2026-10-14) : l'adresse de la production ne
-   contiendra plus « supabase ». Les CINQ bancs la portent (`banc-api.mts`, `banc-charge.mts`, `banc-deux-api.mts`,
-   `banc-deux-api-2.mts`, `banc-trente-espaces.mts`) : elle devient une garde POSITIVE, qui n'accepte qu'une base dont
-   le nom la dit jetable, AVANT le jour J (prérequis du §10).
+   contiendra plus « supabase ». Elle est devenue une garde POSITIVE (`scripts/garde-banc.ts`), qui n'accepte qu'une base
+   dont le nom la dit jetable, AVANT le jour J (prérequis du §10).
 4. Faire tourner l'API et le worker du banc comme ils tourneront en vrai (conteneurs Scaleway, réseau privé), avec
    les tailles de pool de la cible.
 5. Reposer `API_PLAFOND_GLOBAL_PAR_10S` à 70 % de la capacité mesurée, revoir `DB_POOL_RECEPTION_MAX` et la
@@ -864,7 +864,7 @@ compteur en mémoire pour les tests ; Redis en serait un troisième.
    confirmée par le support). ✅ Fait ce jour-là, avec la base jetable et la machine des essais (`DEPLOY.md`).
 2. Créer la base managée, relever son nombre de connexions, **créer l'endpoint privé**, et refaire le calcul
    du §7.5 avec le vrai chiffre : mesurer (la sonde), puis mettre à jour les constantes de
-   `tests/budget-pooler.test.ts` et les tailles de chaque service (dont `DB_POOL_RECEPTION_MAX`, § 7.8).
+   `tests/deploy-scaleway.test.ts` et les tailles de chaque service (dont `DB_POOL_RECEPTION_MAX`, § 7.8).
    ✅ **Base créée le 2026-10-15, avant le jour J** (`mm-prod-db`, DB-PRO2-XXS, accord de Julien) : une seule adresse,
    privée (172.16.0.8), disque chiffré, `max_connections` relu à 200 dont 3 réservées au superutilisateur.
    🔴 **Redescendue en DB-DEV-M le 2026-10-27** (décision de Julien sur le coût : environ 28 € par mois au lieu de 80, la
@@ -1102,7 +1102,7 @@ geste qui met l'API et les workers en ligne (aujourd'hui `git pull`, `compose bu
   se retire. ✅ **Relevé le 2026-10-26** : ce sont des instantanés du volume, un par jour à 12 h 40 UTC, gardés 7 jours
   (3 depuis le 2026-10-27, décision de Julien), dans la région (`rdb snapshot list`, invisibles de `rdb backup list`) ; le dernier précède la bascule, le premier qui
   porte la production est celui du 2026-10-27. Une sauvegarde logique manuelle couvre la soirée (expire le 2 novembre).
-  Reste à éprouver la restauration d'un instantané en une instance jetable (`rdb snapshot restore`).
+  ✅ La restauration d'un instantané en une instance jetable est jouée le 2026-12-08 (`DEPLOY.md`).
 
 **La route IA optionnelle, seulement si elle a été achetée et livrée**
 - Un espace témoin configuré Vercel passe toujours par Vercel et conserve outils, coûts et plafonds actuels.
@@ -1130,8 +1130,8 @@ geste qui met l'API et les workers en ligne (aujourd'hui `git pull`, `compose bu
   autre produit. Et l'Object Storage du §6 n'est pas une base métier.)
 - **Redis maintenant** (§9).
 - **Un troisième worker pour les accusés** sans mesure nouvelle (§5.4).
-- **Plus de copies d'API que le budget de connexions n'en permet** : il est tenu par `tests/budget-pooler.test.ts`
-  (§7.5), qui refuse une copie de trop (deux sur la base Micro actuelle).
+- **Plus de copies d'API que le budget de connexions n'en permet** : il est tenu par `tests/deploy-scaleway.test.ts`
+  (§7.5), qui refuse une copie de trop.
 - **Un bucket public** pour simplifier une adresse, **des fichiers dans une seconde base PostgreSQL**, **un
   endpoint public de base laissé ouvert** « derrière une liste d'adresses ».
 - **Un plafond de débit global** qui toucherait aussi les webhooks (§7.6).
@@ -1224,7 +1224,7 @@ Aucun de ces choix ne doit être remplacé par une valeur technique arbitraire.
 
 **On ne construit pas pour une échelle qu'on n'a pas mesurée.** Chaque plafond réel de ce produit a été
 trouvé par la mesure, jamais par le raisonnement : les 16 clients vers le pooler (qui étaient le réglage « Pool
-Size » de Supabase, 15, monté à 30 le 2026-10-03 : `tests/budget-pooler.test.ts`), les deux accusés par minute,
+Size » de Supabase, 15, monté à 30 le 2026-10-03), les deux accusés par minute,
 les dix-sept par seconde en rafale, les 738 000 jetons par minute du Gateway sans un seul refus.
 
 Ce document ne demande donc rien à construire « au cas où ». Il nomme **quatre états-dans-un-processus à

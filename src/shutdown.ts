@@ -1,6 +1,6 @@
 import type { TravauxEnVol } from './lib/en-vol';
 
-/** Le filet de l'arrêt : au-delà, le process sort en échec. Sous le `stop_grace_period` de 30 s du `docker-compose.yml`. */
+/** Le filet de l'arrêt : au-delà, le process sort en échec. Sous le `stop_grace_period` de 30 s des workers (`ops/scaleway/docker-compose.workers.yml`). */
 export const FILET_ARRET_MS = 25_000;
 
 /**
@@ -12,7 +12,7 @@ export const FILET_ARRET_MS = 25_000;
  * C'est un confort (un run throttlé peut dormir une minute avant de relire le drapeau) : la garantie est le
  * balayage de reprise au redémarrage, qui rattrape aussi les arrêts brutaux.
  *
- * `timeoutMs` doit rester sous le `stop_grace_period` du `docker-compose.yml`, sinon Docker tue le process avant.
+ * `timeoutMs` doit rester sous le `stop_grace_period` du compose des workers, sinon Docker tue le process avant.
  */
 export function installGracefulShutdown(
   cleanup: () => Promise<void>,

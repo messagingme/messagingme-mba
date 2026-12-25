@@ -6,8 +6,8 @@ import { pgSsl } from '../../src/db/ssl';
 const url = process.env.DATABASE_URL ?? '';
 
 /**
- * 0299 ET 0300 CONTRE UNE VRAIE BASE (menu « Scénario », lot 5). Le texte des migrations est tenu par
- * `tests/migration-0299.test.ts` ; ici, ce que la base en fait : la ligne Shopify et ses cascades, les deux colonnes de
+ * 0299 ET 0300 CONTRE UNE VRAIE BASE (menu « Scénario », lot 5) : ce que la
+ * base en fait, la ligne Shopify et ses cascades, les deux colonnes de
  * la boutique nulles par défaut, la source d'une vente élargie sans perdre la règle de la relance, l'index partiel.
  */
 describe.skipIf(!url)('0299 et 0300 appliquées', () => {

@@ -9,12 +9,13 @@
 # 600), jamais par le workflow (§13, point 18). Ses valeurs s'ecrivent SANS guillemets : `docker run --env-file` (la
 # migration) les garde tels quels, quand compose les retire.
 #
-# ⚠️ LES TAILLES DE POOL REPRENNENT CELLES DU COMPOSE DU VPS (`docker-compose.yml`), SAUF CELLE DU PRINCIPAL : 20 ici
-# depuis le 2026-10-27, 8 sur le VPS, ou le pooler de Supabase la bornait (`WEBHOOK_CONCURRENCY`, `src/config.ts`). Le budget de connexions de la
-# base de production (200) compte chaque service de ce fichier avec les copies d'API de `conteneur-api.json`, dans
-# `tests/deploy-scaleway.test.ts` (2026-10-15) : un service ajoute ici y entre seul. Les limites de memoire et de processeur de chaque
-# worker (la condition d'une machine unique, §2) sont celles du VPS, mesurees le 2026-10-14 (lot 2b, le detail est
-# dans `docker-compose.yml`) ; `tests/deploy-scaleway.test.ts` les tient egales.
+# ⚠️ LES TAILLES DE POOL SE FIXENT ICI, PAR SERVICE. Le budget de connexions de la base de production compte chaque service
+# de ce fichier avec les copies d'API de `conteneur-api.json`, dans `tests/deploy-scaleway.test.ts` : un service ajoute
+# ici y entre seul. Le principal en a 20, sur lesquelles ses concurrences sont calees (`WEBHOOK_CONCURRENCY`, `src/config.ts`).
+#
+# ⚠️ CHAQUE SERVICE PORTE SES LIMITES, la condition d'une machine unique (§2) : une fuite de l'un n'emporte pas les autres.
+# 1 Go par worker, environ quatre fois le pic mesure le 2026-10-14 (243 Mo pour le principal, 224 Mo pour l'analyse).
+# Trop basse, elle fait tuer le worker en boucle : l'alerte « redemarre en boucle » de `/ops` le dit.
 #
 # ⚠️ Les journaux tournent (5 fichiers de 10 Mo par worker) : sans cette limite, le pilote `json-file` de Docker les
 # garde sans fin et finit par remplir le disque de 20 Go.
@@ -25,6 +26,8 @@ services:
     command: ["npx", "tsx", "src/worker-cli.ts"]
     env_file: .env.prod
     restart: unless-stopped
+    # Docker tue a 10 s par defaut, en plein envoi d'une campagne. 30 s laissent servir le filet de 25 s de
+    # `src/shutdown.ts` : relever l'un sans l'autre ne change rien.
     stop_grace_period: 30s
     logging:
       driver: json-file
@@ -32,11 +35,12 @@ services:
         max-size: "10m"
         max-file: "5"
     environment:
+      # 🔴 UN SEUL EXEMPLAIRE PAR ROLE : deux doubleraient les minuteries et le plafond par espace (`src/config.ts`).
       WORKER_ROLE: principal
       DB_POOL_MAX: "20"
       # 6 et non 2 depuis le 2026-12-01 (incident 8) : au banc d'un worker complet, 22 000 jobs se vident en 138 s
       # contre 362 s avec 2, le pool saturé 34 % du temps au lieu de 96 %. Le budget de connexions le tient
-      # (`tests/deploy-scaleway.test.ts`) ; le VPS, retour arrière, reste à 2.
+      # (`tests/deploy-scaleway.test.ts`).
       PGBOSS_MAX: "6"
     mem_limit: 1g
     # Un PLAFOND, pas une reservation : 2 coeurs pour le principal sur les 3 de la DEV1-M, 0,5 pour chacun des autres
@@ -62,16 +66,17 @@ services:
     mem_limit: 1g
     cpus: 0.5
 
-  # Le service de connexions de la filiere application (le detail est dans `docker-compose.yml`). 🔴 UN SEUL EXEMPLAIRE :
-  # `APPLICATION_SERVICE_SECRET` ne se pose dans le .env.prod de cette machine qu'a la bascule, une fois celui du VPS
-  # arrete ; vide, le service reste debout sans rien tenir.
+  # Le service de connexions de la filiere application (`src/application/service.ts`) : il tient une session WhatsApp par
+  # compte relie et verse les messages recus dans la file `application-entrant`. 🔴 UN SEUL EXEMPLAIRE : deux processus
+  # tiendraient la meme session, et WhatsApp en deconnecterait un. `APPLICATION_SERVICE_SECRET` vide, il reste debout sans
+  # rien tenir.
   mba-application:
     image: rg.nl-ams.scw.cloud/messagingme/mba:${IMAGE_TAG:?IMAGE_TAG absent de /opt/messagingme/.env}
     container_name: mba-application
     command: ["npx", "tsx", "src/application/service.ts"]
     env_file: .env.prod
     # 🔴 L'API n'est pas sur cette machine (conteneur serverless) : elle joint ce service par le RESEAU PRIVE, a
-    # `APPLICATION_SERVICE_URL=http://172.16.0.4:8090` (sur le VPS, son nom Docker suffisait). Lie a l'adresse privee
+    # `APPLICATION_SERVICE_URL=http://172.16.0.4:8090`. Lie a l'adresse privee
     # seule : la machine n'a pas d'adresse publique, et le port ne s'ouvrirait pas si elle en recevait une. Chaque appel
     # est signe (`APPLICATION_SERVICE_SECRET`).
     ports:

@@ -255,15 +255,12 @@ describe('l’analyse des conversations a un prix connu', () => {
 });
 
 describe('budget de connexions Postgres', () => {
-  it('les plafonds sont BORNÉS par défaut : sans eux, pg et pg-boss prennent 10 chacun, au-delà du pooler', () => {
+  it('les plafonds sont BORNÉS par défaut : sans eux, pg et pg-boss prennent 10 chacun, sans regarder la base', () => {
     const c = schema.parse({});
     // On n'assène pas la constante exacte (ça ne testerait que la relecture du littéral) : ce qui compte est
     // qu'un plafond existe, qu'il reste sous la contrainte RÉELLE, et que l'attente ne soit jamais illimitée.
-    // ⚠️ Les deux plafonds ne répondent PAS à la même contrainte, ils avaient été bornés ensemble par erreur :
-    //  - DB_POOL_MAX vit sur le pooler en mode TRANSACTION, instancié PAR PROCESS. Chaque service le fixe dans
-    //    docker-compose.yml : ce défaut n'est qu'un repli, qui doit rester petit. Le vrai budget (le pool mesuré
-    //    du pooler, la somme des services) est tenu par tests/budget-pooler.test.ts.
-    //  - PGBOSS_MAX vit, lui, dans le budget des SESSIONS du même pooler, partagé avec mm-hubspot : petit aussi.
+    // Chaque service fixe les siens (`ops/scaleway/`), instanciés PAR PROCESS : ces défauts ne sont qu'un repli, qui doit
+    // rester petit. Le vrai budget (la somme des services dans la base) est tenu par tests/deploy-scaleway.test.ts.
     expect(c.DB_POOL_MAX).toBeGreaterThan(0);
     expect(c.DB_POOL_MAX).toBeLessThanOrEqual(8);
     expect(c.PGBOSS_MAX).toBeGreaterThan(0);

@@ -169,8 +169,7 @@ export const schema = z.object({
    * `ops/scaleway/conteneur-api.json` pour l'API, `ops/scaleway/docker-compose.workers.yml` pour les workers), et ce
    * défaut n'est qu'un repli : la SOMME des pools de tous les processus, deux versions de l'API comptées pendant un
    * déploiement, doit tenir dans `max_connections` de la base, budget tenu par `tests/deploy-scaleway.test.ts`.
-   * Ajouter une copie d'API se paie donc ici, AVANT de la lancer. (Le compose du VPS, gardé pour le retour arrière,
-   * reste tenu sous le pooler de Supabase par `tests/budget-pooler.test.ts`.)
+   * Ajouter une copie d'API se paie donc ici, AVANT de la lancer.
    * Côté API, ce pool porte AUSSI les enfilements (pg-boss l'emprunte), sauf ceux de la réception de Meta, qui ont
    * leur pool (`DB_POOL_RECEPTION_MAX`, lot 14). Une attente ici, `mesureAttentePool` la voit.
    */
@@ -179,8 +178,8 @@ export const schema = z.object({
    * Le pool RÉSERVÉ à la réception de Meta dans une copie d'API (lot 14, `creerPoolReception`) : l'enfilement des
    * webhooks n'attend plus jamais `/v1`, `/mcp` ni la console sur le pool applicatif. Quatre connexions, mesurées au
    * banc du lot 14 (2026-10-12) : deux accusaient environ 150 webhooks par seconde, et une rafale de 300 accusés par
-   * seconde attendait jusqu'à 7,6 s, à un souffle du délai de connexion de 8 s. Fixé par service dans
-   * `docker-compose.yml`, et compté dans le budget du pooler (`tests/budget-pooler.test.ts`). Le worker ne l'ouvre pas.
+   * seconde attendait jusqu'à 7,6 s, à un souffle du délai de connexion de 8 s. Fixé dans
+   * `ops/scaleway/conteneur-api.json`, et compté dans le même budget de connexions. Le worker ne l'ouvre pas.
    */
   DB_POOL_RECEPTION_MAX: z.coerce.number().int().min(1).default(4),
   /**
@@ -192,11 +191,9 @@ export const schema = z.object({
    * levier d'urgence : une variable posée sur le conteneur `mba-api`, que le déploiement garde.
    */
   DB_CONNEXIONS_PAR_REQUETE: z.coerce.number().int().min(0).default(4),
-  /** Max de connexions du pool pg-boss du WORKER, resté en mode session : c'est lui qui vit dans le budget des
-   *  sessions du pooler, partagé avec mm-hubspot (PGBOSS_MAX par worker plus l'écoute des notifications, plus
-   *  les sessions de mm-hubspot ; le calcul et sa borne : `tests/budget-pooler.test.ts`). L'API ne le lit plus : elle n'ouvre aucun pool pg-boss,
-   *  donc le nombre de ses copies ne compte pas dans ce budget.
-   *  Ne pas le relever sans refaire l'arithmétique de ce budget. */
+  /** Max de connexions du pool pg-boss du WORKER, plus une pour l'écoute des notifications. Chaque worker le fixe dans
+   *  `ops/scaleway/docker-compose.workers.yml`, et il compte dans le même budget (`tests/deploy-scaleway.test.ts`). L'API ne
+   *  le lit pas : elle n'ouvre aucun pool pg-boss. */
   PGBOSS_MAX: z.coerce.number().default(2),
   /**
    * Timeout d'acquisition d'une connexion du pool (ms). Le défaut `pg` est une attente illimitée : pool saturé,
@@ -321,7 +318,7 @@ export const schema = z.object({
    * 0 désactive.
    * Un, et le chiffre se calcule : le pool de l'API (`DB_POOL_MAX` de `mba-api`) sert tout le process, et un lot
    * en prend jusqu'à `ECRITURES_EN_VOL`. Que le pool reste plus grand que ce qu'en prennent les opérations
-   * lourdes est tenu par `tests/budget-pooler.test.ts`. Saturer le pool ferait attendre la console (la réception
+   * lourdes est tenu par `tests/deploy-scaleway.test.ts`. Saturer le pool ferait attendre la console (la réception
    * de Meta a le sien, `DB_POOL_RECEPTION_MAX`) : le travail d'un intégrateur ne doit jamais prendre tout le pool.
    * La place est globale au process, tous clients confondus (un autre espace reçoit 429, `Retry-After: 2`) :
    * un plafond par espace ne protégerait pas un pool partagé.

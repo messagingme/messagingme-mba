@@ -224,13 +224,12 @@ journal, même date.
 - **Plus tard** : la migration A2 (retrait de `bytes`, variables obligatoires) dans un déploiement à part, et la carte
   de `/ops` (A5), au `todo.md`.
 
-## LA BASCULE SCALEWAY : FAITE, EN OBSERVATION
+## LA BASCULE SCALEWAY : FAITE
 
 ✅ **La production tourne chez Scaleway depuis le 2026-10-26 à 19 h 08** (douze minutes de coupure ; récit au journal,
 procédure et retour arrière dans `DEPLOY.md`). On déploie par `gh workflow run deploy-scaleway.yml`, approuvé par
-Julien. Pendant l'observation, le VPS (conteneurs Messaging Me arrêtés, sans redémarrage automatique) et Supabase
-(figé) restent intacts : c'est le retour arrière, on n'y relance rien et on n'y écrit rien. Le ménage d'après est dans
-`todo.md` (§ « Après la bascule Scaleway »).
+Julien. Le VPS est vidé de Messaging Me depuis le 2026-11-03 : plus de retour arrière par lui. Supabase reste figé, on n'y
+écrit rien. Le ménage d'après est dans `todo.md` (§ « Après la bascule Scaleway »).
 
 ## TOUT SUR LA FICHE (LOTS 1 À 3 DÉPLOYÉS ET ESSAYÉS ; LOT 4 EN COURS)
 

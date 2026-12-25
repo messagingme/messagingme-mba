@@ -13,7 +13,7 @@ import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 import { jamaisDesabonne } from './consentement';
 import { corpsAffectation, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../src/http/inbox';
 import { z } from 'zod';
-import { estLangueConsole, TEXTE_MAX_CARACTERES } from '../src/traduction/traduire';
+import { TEXTE_MAX_CARACTERES } from '../src/traduction/traduire';
 import { CHAMPS } from './parite/champs';
 import { aplatir } from './parite/schemas';
 
@@ -26,8 +26,7 @@ import { aplatir } from './parite/schemas';
  * légitime refusé couperait l'Inbox. La parité des champs (`tests/parite/champs.ts`) compare à l'outil MCP le schéma
  * qu'une route APPLIQUE : il faut donc (1) que chaque route lise son corps par ce schéma exporté, et pas par une lecture
  * à côté, (2) que ce schéma ne change rien à ce que la route répond, ni à ce qu'elle fait partir, sur les corps réels de
- * l'écran comme sur les corps limites (ces tests-là passent aussi sur le code d'avant la livraison), et (3) qu'il dise ce
- * que la route refuse et rende ce qu'elle lit, son schéma JSON annonçant les bornes que la parité compare.
+ * l'écran comme sur les corps limites, et (3) que son schéma JSON annonce les bornes que la parité compare.
  */
 
 const SECRET = 'test-secret';
@@ -420,55 +419,9 @@ describe('la transcription répond comme avant', () => {
   });
 });
 
-// ----- (3) Chaque schéma dit ce que sa route accepte, et rend ce qu'elle en lit. -----
+// ----- (3) Ce que la parité compare. -----
 
-/** Le corps tel que la route le lit : un objet, sinon un objet vide. */
-const commeLaRoute = (corps: unknown): unknown => (typeof corps === 'object' && corps !== null && !Array.isArray(corps) ? corps : {});
-
-describe('🔴 chaque schéma accepte exactement les corps que sa route accepte, et rend ce qu’elle en lit', () => {
-  it('route par route, le verdict du schéma seul', () => {
-    type Schema = { safeParse(v: unknown): { success: boolean } };
-    const cas: Array<[string, Schema, Array<[unknown, boolean]>]> = [
-      ['assignee', corpsAffectation, [
-        [{ assignee: 'u2' }, true], [{ assignee: null }, true], [{ assignee: ' u2 ' }, true],
-        [{}, false], [{ assignee: '' }, false], [{ assignee: ' ' }, false], [{ assignee: 5 }, false], ['u2', false],
-      ]],
-      ['reply', corpsReponse, [
-        [{ text: 'Merci' }, true], [{ text: ' ', redactionOrigine: 'x' }, false], [{ text: '' }, false], [{}, false],
-        [{ text: 'Hi', redactionOrigine: null }, true], [{ text: 'Hi', redactionOrigine: ' x ' }, true], [{ text: 'Hi', redactionOrigine: ' ' }, false],
-        [{ text: 'Hi', redactionOrigine: 'o'.repeat(TEXTE_MAX_CARACTERES) }, true], [{ text: 'Hi', redactionOrigine: ` ${'o'.repeat(TEXTE_MAX_CARACTERES)}` }, false],
-        [{ text: 'Hi', redactionOrigine: '😀'.repeat(TEXTE_MAX_CARACTERES / 2) }, true], [{ text: 'Hi', redactionOrigine: `${'😀'.repeat(TEXTE_MAX_CARACTERES / 2)}x` }, false],
-      ]],
-      ['send-template', corpsEnvoiModele, [
-        [MODELE_SIMPLE, true], [MODELE_IMAGE, true], [{ templateName: 'promo', language: 'fr' }, true],
-        [{ templateName: 'promo', language: 'fr', headerMediaUrl: 5, headerFormat: 'TEXT', templateCategory: 5 }, true],
-        [{ templateName: ' ', language: 'fr' }, false], [{ templateName: 'promo', language: '' }, false],
-        [{ templateName: 'promo', language: 'fr', bodyParams: [5] }, false], [{ templateName: 'promo', language: 'fr', bodyParams: null }, false],
-      ]],
-      ['workflow', corpsLancementScenario, [[{ workflowId: WF }, true], [{ workflowId: ' x ' }, true], [{ workflowId: ' ' }, false], [{}, false]]],
-      // La transcription ne refuse aucun corps : une valeur qui n'est pas une langue de lecture compte pour absente.
-      ['transcrire', corpsTranscription, [[{}, true], [{ traduire: 'fr' }, true], [{ traduire: 'nl' }, true], [{ traduire: 5 }, true], ['fr', true]]],
-    ];
-    for (const [route, schema, corpus] of cas) {
-      for (const [corps, accepte] of corpus) expect(schema.safeParse(commeLaRoute(corps)).success, `${route} ${nom(corps).slice(0, 80)}`).toBe(accepte);
-    }
-  });
-
-  it('ce qu’il rend : les textes qui partent tels quels, la rédaction d’origine sans ses blancs, les tolérances ramenées à rien', () => {
-    expect(corpsAffectation.safeParse({ assignee: ' u2 ' }).data).toEqual({ assignee: ' u2 ' });
-    expect(corpsReponse.safeParse({ text: ' Hi ', redactionOrigine: ' Bonjour ' }).data).toEqual({ text: ' Hi ', redactionOrigine: 'Bonjour' });
-    expect(corpsLancementScenario.safeParse({ workflowId: ' x ' }).data).toEqual({ workflowId: ' x ' });
-    expect(corpsEnvoiModele.safeParse({
-      templateName: ' promo ', language: 'fr', headerMediaUrl: ' https://x ', headerFormat: 'DOCUMENT', templateCategory: 'Utility',
-    }).data).toEqual({ templateName: ' promo ', language: 'fr', headerMediaUrl: ' https://x ', headerFormat: 'DOCUMENT', templateCategory: 'utility' });
-    expect(corpsEnvoiModele.safeParse({ templateName: 'promo', language: 'fr', headerMediaUrl: ' ', headerFormat: 'image', templateCategory: 'authentication' }).data)
-      .toEqual({ templateName: 'promo', language: 'fr' });
-    // La langue d'une transcription : exactement les langues de lecture de la console (`estLangueConsole`), le reste à rien.
-    for (const v of ['fr', 'en', 'es', 'FR', '', null, 5]) {
-      expect(corpsTranscription.safeParse({ traduire: v }).data?.traduire, String(v)).toBe(estLangueConsole(v) ? v : undefined);
-    }
-  });
-
+describe('🔴 ce que la parité compare', () => {
   it('🔴 le schéma JSON que la parité compare à l’outil dit les bornes que la route applique', () => {
     const json = (s: z.ZodType) => aplatir(z.toJSONSchema(s, { io: 'input', unrepresentable: 'any' }));
     expect(json(corpsAffectation).get('assignee')).toMatchObject({ types: new Set(['string', 'null']), minLength: 1 });

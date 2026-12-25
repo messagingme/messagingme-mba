@@ -9,14 +9,12 @@ import type { LotContacts } from '../src/crm/import';
 import type { UserFieldDef } from '../src/crm/types';
 import { normalizeContactFilters, parseBulkTarget, type ContactsRouteDeps } from '../src/http/contacts';
 import type { ImportRouteDeps } from '../src/http/import';
-import { nettoyerEtiquettes } from '../src/crm/poser-etiquette';
-import { nonEmpty } from '../src/http/scope';
 import { refusSaisieJson } from '../src/crm/fields';
 import { CORPS_OPAQUE_5XX } from '../web/lib/partage/textes-serveur';
 import { DROITS } from '../src/offres/offres';
 import { CLES_SEGMENT, filtreSegment } from '../web/lib/partage/segments';
 import { collectionsInertes, contactsDepInerte, contactsInertes, etiquettesInertes, historiqueContactInerte, journalMuet, klaviyoInerte } from './routes-inertes';
-// Les schémas de la livraison 8c-3 : les parties (1) et (3) seulement (la partie (2) se joue aussi sur le code d'avant).
+// Les schémas de la livraison 8c-3, pour la partie (1).
 import { corpsBlocage, corpsEnMasse, corpsPurge, saisieDeContact } from '../src/http/contacts';
 import { corpsApercuImport, saisieImportCsv } from '../src/http/import';
 import { saisieFicheOperateur } from '../src/crm/editer-fiche-operateur';
@@ -30,9 +28,8 @@ import { CHAMPS } from './parite/champs';
  * liste, l'import CSV, la purge, la fiche) : (1) chaque route lit son corps par le schéma exporté que la parité des champs
  * compare à l'outil, et son effet suit ce que le schéma rend ; (2) rien ne change dans ce qu'elle répond, sur les corps
  * réels de la console et sur les corps limites (statut, phrase, ordre des refus, tolérances, et la place d'une conversion
- * qui lève), ces tests passant aussi sur le code d'avant la livraison ; (3) chaque schéma, seul, accepte ce que la lecture
- * d'avant acceptait et rend ce qu'elle lisait, valeur par valeur sur un corpus large. Une exception voulue depuis, la
- * livraison 8d (décision de Julien du 2026-12-02) : l'accord d'un import est un booléen, son bloc à la fin du fichier.
+ * qui lève). Une exception voulue depuis, la livraison 8d (décision de Julien du 2026-12-02) : l'accord d'un import est un
+ * booléen, son bloc à la fin du fichier.
  */
 
 const SECRET = 'test-secret';
@@ -616,138 +613,6 @@ describe('la purge répond comme avant', () => {
     expect(releve.cibles).toEqual([]);
     expect(releve.purges).toEqual([]);
     await server.close();
-  });
-});
-
-// ----- (3) Chaque schéma, seul, accepte ce que la lecture d'avant acceptait et rend ce qu'elle lisait. -----
-
-/** Un corpus large : des textes (blancs, insécable, tabulation, casse), des nombres, des listes et des objets de toutes formes. */
-const VALEURS: unknown[] = [
-  undefined, null, true, false, 0, -0, 1, 1.5, -1, 42, 2 ** 53, Number.NaN, Number.POSITIVE_INFINITY,
-  '', ' ', '   ', ' ', '\t', '\n', '﻿', 'x', ' x ', 'vip', 'e'.repeat(70), 'n'.repeat(250), '42', 'true', 'false', 'null',
-  'opted_in', 'opted_out', 'unknown', 'OPTED_IN', ' opted_in', 'SUPPRIMER', 'supprimer', ' SUPPRIMER', 'add_tag', 'set_field', 'a, b ,a,, ',
-  '+33612345678', ' +33612345678 ', 'Nom,Téléphone\nJulie,+33611111111', '\tNom\n1\tx',
-  [], [''], [' '], ['vip'], [' vip ', 'vip', 7, '', null], ['a', ['b']], [true, false], [{}], Array.from({ length: 60 }, (_, n) => `t${n}`),
-  {}, { a: 1 }, { ville: 'Lyon', age: 42, vide: '', nul: null }, { columns: {} }, { columns: { Nom: { target: 'name' } } }, { columns: [] },
-  { columns: null }, { columns: 'x' }, { ids: ['c1'] }, { filters: {} }, { constructor: 'x' },
-];
-const quoi = (v: unknown): string => JSON.stringify(v) ?? String(v);
-
-describe('🔴 chaque schéma confronté, valeur par valeur, à la lecture d’avant', { timeout: 60_000 }, () => {
-  it('le blocage, la confirmation de la purge et le CSV : le verdict de la règle d’avant', () => {
-    for (const v of VALEURS) {
-      expect(corpsBlocage.safeParse({ blocked: v }).success, `blocked ${quoi(v)}`).toBe(typeof v === 'boolean');
-      // « if (b.confirm !== 'SUPPRIMER') » : rien d'autre ne passe.
-      expect(corpsPurge.shape.confirm.safeParse(v).success, `confirm ${quoi(v)}`).toBe(v === 'SUPPRIMER');
-      // « typeof csv !== 'string' || csv.trim() === '' » : refusé ; accepté, il passe tel quel.
-      const csv = corpsApercuImport.safeParse({ csv: v });
-      expect(csv.success, `csv ${quoi(v)}`).toBe(typeof v === 'string' && v.trim() !== '');
-      if (csv.success) expect(csv.data.csv).toBe(v);
-      expect(saisieImportCsv.shape.csv.safeParse(v).success, `csv de l’import ${quoi(v)}`).toBe(csv.success);
-    }
-  });
-
-  it('la fiche : un nom texte ou null, deux consentements ; les champs, les étiquettes et les clés lues comme avant', () => {
-    const s = saisieFicheOperateur.shape;
-    const etiquettesDAvant = (v: unknown) => (Array.isArray(v) ? nettoyerEtiquettes(v.map(String), 50) : []);
-    const clesDAvant = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String).map((c) => c.trim()).filter((c) => c !== ''))].slice(0, 50) : []);
-    for (const v of VALEURS) {
-      const nom = s.profileName.safeParse(v);
-      expect(nom.success, `profileName ${quoi(v)}`).toBe(v === undefined || v === null || typeof v === 'string');
-      if (nom.success && v !== undefined) {
-        const lu = typeof v === 'string' ? v.trim().slice(0, 200) : '';
-        expect(nom.data, `profileName ${quoi(v)}`).toBe(lu === '' ? null : lu);
-      }
-      expect(s.optInStatus.safeParse(v).success, `optInStatus ${quoi(v)}`).toBe(v === undefined || v === 'opted_in' || v === 'opted_out');
-      expect(s.fields.safeParse(v).data, `fields ${quoi(v)}`).toEqual(v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-      expect(s.addTags.safeParse(v).data, `addTags ${quoi(v)}`).toEqual(etiquettesDAvant(v));
-      expect(s.removeTags.safeParse(v).data, `removeTags ${quoi(v)}`).toEqual(etiquettesDAvant(v));
-      expect(s.removeFields.safeParse(v).data, `removeFields ${quoi(v)}`).toEqual(clesDAvant(v));
-    }
-  });
-
-  it('la création d’un contact : un numéro vide se refuse, chaque champ se lit comme avant ; l’accord, un booléen ou rien (relecture de la 8d)', () => {
-    for (const v of VALEURS) {
-      for (const w of VALEURS) {
-        const corps = { phone: v, name: w, bsuid: w, fields: w, tags: w };
-        const lu = saisieDeContact.safeParse(corps);
-        const deux = `${quoi(v)}, ${quoi(w)}`;
-        expect(lu.success, `phone ${deux}`).toBe(nonEmpty(v));
-        // La règle d'avant de l'accord (« oui sauf false ») a changé de sens : seul un booléen, ou rien, se lit.
-        const avecAccord = saisieDeContact.safeParse({ ...corps, optIn: w });
-        expect(avecAccord.success, `optIn ${deux}`).toBe(nonEmpty(v) && (w === undefined || typeof w === 'boolean'));
-        if (avecAccord.success) expect(avecAccord.data.optIn, `optIn ${deux}`).toBe(w !== false);
-        if (!lu.success) continue;
-        expect(lu.data.phone, deux).toBe((v as string).trim());
-        expect(lu.data.name, `name ${deux}`).toBe(typeof w === 'string' && w.trim() !== '' ? w.trim().slice(0, 120) : undefined);
-        expect(lu.data.bsuid, `bsuid ${deux}`).toBe(typeof w === 'string' && w.trim() !== '' ? w.trim().slice(0, 200) : undefined);
-        expect(lu.data.optIn, `optIn absent ${deux}`).toBe(true);
-        expect(lu.data.fields, `fields ${deux}`).toEqual(w && typeof w === 'object' && !Array.isArray(w) ? w : {});
-        expect(lu.data.tags, `tags ${deux}`).toEqual(Array.isArray(w) ? w : []);
-      }
-    }
-  });
-
-  it('l’import : les étiquettes et le mapping lus comme avant ; l’accord, un booléen ou rien (B10, livraison 8d)', () => {
-    const s = saisieImportCsv.shape;
-    for (const v of VALEURS) {
-      const tags = Array.isArray(v) ? v.map(String) : typeof v === 'string' ? v.split(',') : [];
-      expect(s.tags.safeParse(v).data, `tags ${quoi(v)}`).toEqual(nettoyerEtiquettes(tags, 50));
-      // « mapping fourni mais malformé (sans `columns` objet) -> 400 ».
-      const colonnes = (v as { columns?: unknown } | null | undefined)?.columns;
-      expect(s.mapping.safeParse(v).success, `mapping ${quoi(v)}`).toBe(v === undefined || (typeof colonnes === 'object' && colonnes !== null && !Array.isArray(colonnes)));
-      // La règle d'avant (« oui sauf false ») a changé de sens le 2026-12-02 : seul un booléen, ou rien, se lit.
-      const accord = s.optIn.safeParse(v);
-      expect(accord.success, `optIn ${quoi(v)}`).toBe(v === undefined || typeof v === 'boolean');
-      if (accord.success) expect(accord.data, `optIn ${quoi(v)}`).toBe(v !== false);
-    }
-  });
-
-  it('la cible : le verdict et la lecture de l’analyseur partagé, la phrase d’un filtre refusé comprise', () => {
-    const cibles: unknown[] = [...VALEURS];
-    for (const v of VALEURS) cibles.push({ ids: v }, { filters: v }, { ids: v, filters: {} }, { filters: {}, excludeIds: v }, { ids: [], filters: v, excludeIds: v });
-    cibles.push(
-      { filters: { risque: 'enorme' } }, { filters: { risque: 'eleve' } }, { filters: { tags: ['vip'], tagMode: 'or', tagsExclude: ['x'], optIn: 'opted_in' } },
-      { filters: { fieldFilters: [{ key: 'ville', op: 'eq', value: 'Lyon' }, { key: 'age', op: 'gt', value: '3' }] } },
-      { filters: { fieldFilters: [filtreSegment(CLES_SEGMENT.etiquetteShopify, { etiquettes: ['x'], mode: 'toutes' })] } },
-      { filters: { fieldFilters: [{ key: CLES_SEGMENT.etiquetteShopify, op: 'eq', value: 'x' }] } },
-      { filters: { fieldFilters: Array.from({ length: 30 }, (_, n) => ({ key: `c${n}`, op: 'eq', value: 'x' })) } },
-    );
-    for (const c of cibles) {
-      let attendu: { ok: true; cible: BulkTarget } | { ok: false; phrase: string };
-      try {
-        const lue = parseBulkTarget(c);
-        attendu = lue === null ? { ok: false, phrase: 'cible invalide (target: { ids } ou { filters, excludeIds })' } : { ok: true, cible: lue };
-      } catch (e) { attendu = { ok: false, phrase: (e as Error).message }; }
-      const lu = corpsEnMasse.shape.target.safeParse(c);
-      expect(lu.success ? { ok: true, cible: lu.data } : { ok: false, phrase: lu.error.issues[0]?.message }, quoi(c)).toEqual(attendu);
-    }
-  });
-
-  it('l’action : le verdict et la phrase du handler d’avant, action par action', () => {
-    /** Le handler d'avant, réécrit tel quel sur une action seule (la cible lue, avant tout champ de l'espace). */
-    const dAvant = (brute: unknown): string => {
-      const action = (brute ?? {}) as { type?: unknown; tags?: unknown; key?: unknown; value?: unknown };
-      if (action.type === 'add_tag' || action.type === 'remove_tag') {
-        return (Array.isArray(action.tags) ? nettoyerEtiquettes(action.tags.map(String), 50) : []).length === 0 ? 'tag(s) requis' : 'ok';
-      }
-      if (action.type === 'set_field') return (typeof action.key === 'string' ? action.key.trim() : '') === '' ? 'champ requis (key)' : 'ok';
-      if (action.type === 'set_optin') return action.value === 'opted_in' || action.value === 'opted_out' ? 'ok' : 'valeur requise (opted_in | opted_out)';
-      return 'action inconnue (add_tag | remove_tag | set_field | set_optin)';
-    };
-    const actions: unknown[] = [...VALEURS];
-    for (const type of ['add_tag', 'remove_tag', 'set_field', 'set_optin', 'bogus', 'ADD_TAG', ' add_tag', 5, null]) {
-      for (const v of VALEURS) actions.push({ type, tags: v }, { type, key: v, value: v }, { type, value: v }, { type, key: 'ville', value: v });
-    }
-    for (const a of actions) {
-      const lu = corpsEnMasse.shape.action.safeParse(a);
-      expect(lu.success ? 'ok' : lu.error.issues[0]?.message, quoi(a)).toBe(dAvant(a));
-      if (!lu.success) continue;
-      const brute = a as { tags?: unknown; key?: unknown; value?: unknown };
-      if (lu.data.type === 'add_tag' || lu.data.type === 'remove_tag') expect(lu.data.tags, quoi(a)).toEqual(nettoyerEtiquettes((brute.tags as unknown[]).map(String), 50));
-      if (lu.data.type === 'set_field') expect([lu.data.key, lu.data.value], quoi(a)).toEqual([(brute.key as string).trim(), brute.value]);
-      if (lu.data.type === 'set_optin') expect(lu.data.value, quoi(a)).toBe(brute.value);
-    }
   });
 });
 

@@ -19,11 +19,6 @@ import { corpsCampagne } from '../src/http/preparation-campagne';
 import { corpsLancementCampagne } from '../src/http/campaigns';
 import { CHAMPS } from './parite/champs';
 import { aplatir } from './parite/schemas';
-import { parseParamHints, validateParamMapping } from '../src/crm/template';
-import { isValidTemplateLanguage } from '../web/lib/partage/langues-modeles';
-import { parseBulkTarget } from '../src/http/contacts';
-import { rcsOutboundSchema } from '../src/rcs/schema';
-import { estUuid, nonEmpty } from '../src/http/scope';
 import { REPONDEURS_ETAGE } from '../src/campaign/etages';
 // </imports des parties (1) et (3)>
 
@@ -34,9 +29,8 @@ import { REPONDEURS_ETAGE } from '../src/campaign/etages';
  * 🔴 CE QUE CE FICHIER TIENT, sur des chemins d'envoi de masse et de modèles soumis à Meta. La parité des champs
  * (`tests/parite/champs.ts`) compare à l'outil MCP le schéma qu'une route APPLIQUE : il faut donc (1) que chaque route lise
  * son corps par ce schéma exporté, champ par champ dans l'ordre de ses refus, et pas par une lecture à côté, (2) que ce
- * schéma ne change rien à ce que la route répond ni à ce qu'elle fait partir (le corps soumis à Meta, la campagne créée) :
- * ces tests-là passent aussi sur le code d'avant la livraison, et (3) qu'il dise ce que la route accepte, confronté valeur
- * par valeur à la règle qui jugeait chaque champ, son schéma JSON annonçant les bornes que la parité compare.
+ * schéma ne change rien à ce que la route répond ni à ce qu'elle fait partir (le corps soumis à Meta, la campagne créée),
+ * et (3) qu'il refuse lui-même ce que la route refuse, son schéma JSON annonçant les bornes que la parité compare.
  */
 
 const SECRET = 'test-secret';
@@ -583,6 +577,7 @@ describe('la création et le lancement d’une campagne répondent et créent co
       [{ ...B, contactIds: undefined, contactTarget: { filters: { risque: 'zz' } }, phoneNumberId: 'autre' }, 400, 'filtre de risque invalide : inconnu, faible, moyen, eleve, ou rien', []],
       [{ ...B, phoneNumberId: 'autre', paramMapping: 'x' }, 400, 'phoneNumberId inconnu pour ce tenant', ['numéro autre']],
       [{ ...B, paramMapping: [{ position: 2, source: { type: 'now' } }], chaine: 'x' }, 400, 'paramMapping invalide (positions 1..N contiguës, sources valides)', ['numéro pn1']],
+      [{ ...B, paramMapping: [{ position: 1, source: { type: 'now' }, fallback: 3 }] }, 400, 'paramMapping invalide (positions 1..N contiguës, sources valides)', ['numéro pn1']],
       [{ ...B, chaine: 'x', assignation: 'x' }, 400, 'chaine invalide (tableau d\'étages)', ['numéro pn1']],
       [{ ...B, chaine: [{ rang: 1, canal: 'whatsapp' }, { rang: 2, canal: 'whatsapp' }], assignation: 'x' }, 422, "Deux étages d'une même chaîne ne peuvent pas partir sur le même canal.", ['numéro pn1']],
       [{ ...B, chaine: [{ rang: 1, canal: 'whatsapp' }, { rang: 2, canal: 'rcs', rcsMessage: { kind: 'text', text: 'x' } }], rcsAgentId: 5 }, 422, 'Cette chaîne comporte un étage RCS : il lui faut un agent RCS.', ['numéro pn1']],
@@ -633,131 +628,9 @@ describe('la création et le lancement d’une campagne répondent et créent co
   });
 });
 
-// ----- (3) Chaque schéma dit ce que sa route accepte : la parité ne compare à l'outil que ce que le schéma dit. -----
+// ----- (3) Une décision prise en route, et ce que la parité compare. -----
 
-describe('🔴 chaque schéma accepte exactement ce que la règle de son champ acceptait', () => {
-  /** Des textes (blancs, casse, identifiants), des nombres (bornes, décimaux, hors des entiers sûrs) et le reste. */
-  const VALEURS: unknown[] = [
-    undefined, null, true, false, 0, -0, 1, 1.5, -1, 30, 80, 81, 2 ** 53, '', ' ', '   ', '\t', 'x', ' x ', 'fr', 'en_US', 'xx', ' fr',
-    'MARKETING', 'UTILITY', 'marketing', 'utility', 'whatsapp', 'rcs', 'sms', 'personne', 'tour_de_role', 'mba', 'inbox', 'agent', 'Agent',
-    AGENT_A, AGENT_A.toUpperCase(), `${AGENT_A} `, 'pdf_devis', 'a b', 'x'.repeat(100), 'x'.repeat(101), '2030-06-01T08:00:00.000Z', '2030-06-01', 'demain',
-    [], ['c1'], [''], [5], ['c1', 'c2'], {}, { a: 1 },
-  ];
-  const quoi = (v: unknown): string => JSON.stringify(v) ?? String(v);
-
-  it('les textes, les listes fermées et les identifiants, valeur par valeur', () => {
-    const m = corpsCreationModele.shape;
-    const c = corpsCampagne.shape;
-    const dans = (l: readonly unknown[]) => (v: unknown): boolean => l.includes(v);
-    const vide = (v: unknown): boolean => v === undefined || v === null;
-    const regles: Array<[string, { safeParse(v: unknown): { success: boolean } }, (v: unknown) => boolean]> = [
-      ['modèle name', m.name, nonEmpty], ['modèle body', m.body, nonEmpty], ['modification language', corpsModificationModele.shape.language, nonEmpty],
-      ['création language', m.language, (v) => nonEmpty(v) && isValidTemplateLanguage(v)],
-      ['modèle category', m.category, dans(['MARKETING', 'UTILITY'])],
-      ['modèle enteteDepuisChamp', m.enteteDepuisChamp, (v) => vide(v) || (typeof v === 'string' && /^[A-Za-z0-9_.-]{1,100}$/.test(v))],
-      ['campagne category', c.category, dans(['marketing', 'utility'])], ['campagne channel', c.channel, (v) => vide(v) || dans(['whatsapp', 'rcs'])(v)],
-      ['campagne name', c.name, nonEmpty],
-      ['campagne ratePerMinute', c.ratePerMinute, (v) => vide(v) || (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 80)],
-      ['campagne assignation', c.assignation, (v) => vide(v) || dans(['personne', 'tour_de_role'])(v)],
-      ['campagne devenir', c.devenir, (v) => vide(v) || dans(['mba', 'inbox'])(v)],
-      ['campagne repondeur', c.repondeur, (v) => vide(v) || dans(REPONDEURS_ETAGE)(v)],
-      ['campagne repondeurAgentId', c.repondeurAgentId, (v) => vide(v) || estUuid(v)],
-      ['campagne contactIds', c.contactIds, (v) => v === undefined || (Array.isArray(v) && v.length > 0 && v.every(nonEmpty))],
-      ['campagne contactTarget', c.contactTarget, (v) => v === undefined || parseBulkTarget(v) !== null],
-      ['campagne chaine', c.chaine, (v) => v === undefined || Array.isArray(v)],
-      ['lancement scheduledAt', corpsLancementCampagne.shape.scheduledAt, (v) => vide(v) || (typeof v === 'string' && !Number.isNaN(new Date(v).getTime()))],
-    ];
-    for (const [nom, schema, regle] of regles) {
-      for (const v of VALEURS) expect(schema.safeParse(v).success, `${nom} ${quoi(v)}`).toBe(regle(v));
-    }
-  });
-
-  it('les champs que la campagne ne lit que selon son canal ou sa nature : toute forme passe, un texte seul arrive', () => {
-    const c = corpsCampagne.shape;
-    for (const v of VALEURS) {
-      for (const champ of [c.rcsAgentId, c.phoneNumberId, c.workflowId, c.templateName, c.templateLanguage, c.webhookId]) {
-        expect(champ.safeParse(v), quoi(v)).toEqual({ success: true, data: typeof v === 'string' ? v : undefined });
-      }
-      expect(c.assignationUserId.safeParse(v), quoi(v)).toEqual({ success: true, data: estUuid(v) ? v : undefined });
-      expect(c.businessHoursOnly.safeParse(v).data === true, quoi(v)).toBe(v === true);
-      for (const champ of [c.reessayer, c.rattrapageHorsHoraires]) expect(champ.safeParse(v).data, quoi(v)).toBe(v === undefined ? undefined : v === true);
-      // Le message RCS : celui que `rcsOutboundSchema` rend, sinon rien.
-      const rcs = rcsOutboundSchema.safeParse(v);
-      expect(c.rcsMessage.safeParse(v).data, quoi(v)).toEqual(rcs.success ? rcs.data : undefined);
-    }
-    const texte = { kind: 'text', text: 'Bonjour' };
-    expect(c.rcsMessage.safeParse(texte).data).toEqual(rcsOutboundSchema.parse(texte));
-  });
-
-  it('les variables d’une campagne et les sources d’un modèle : les règles de `validateParamMapping` et de `parseParamHints`', () => {
-    const s = (type: string, extra: Record<string, unknown> = {}) => ({ type, ...extra });
-    const listes: unknown[] = [
-      undefined, null, 'x', [], [null], [[]], [5], [{ position: 1, source: s('now') }], [{ position: 2, source: s('now') }], [{ position: 0, source: s('now') }],
-      [{ position: 1.5, source: s('now') }], [{ position: '1', source: s('now') }], [{ position: 1, source: s('now') }, { position: 1, source: s('now') }],
-      [{ position: 2, source: s('now') }, { position: 1, source: s('literal', { value: 'v' }), fallback: 'f' }], [{ position: 1, source: s('literal', { value: 5 }) }],
-      [{ position: 1, source: s('field', { key: '' }) }], [{ position: 1, source: s('field', { key: 'ville' }) }], [{ position: 1, source: s('attribute', { key: 'wa_id' }) }],
-      [{ position: 1, source: s('attribute', { key: 'email' }) }], [{ position: 1, source: s('variable', { key: 'x' }) }], [{ position: 1, source: s('now'), fallback: null }],
-      [{ position: 1, source: s('now'), fallback: 5 }], [{ position: 1, source: 'now' }], [{ position: 1 }], [{ position: 3, source: s('now') }, { position: 1, source: s('now') }],
-      [{ position: 1e20, source: s('now') }], [{ position: -1, source: s('now') }], [{ position: 1, source: s('now', { extra: 1 }), extra: 2 }],
-    ];
-    for (const v of listes) {
-      expect(corpsCampagne.shape.paramMapping.safeParse(v).success, `paramMapping ${quoi(v)}`).toBe(validateParamMapping(v ?? []) !== null);
-      expect(corpsCreationModele.shape.paramHints.safeParse(v).success, `paramHints ${quoi(v)}`).toBe(v === undefined || parseParamHints(v) !== null);
-    }
-    // Ce qu'elles rendent : les mêmes entrées, la source telle quelle.
-    const avecRepli = [{ position: 1, source: s('now', { extra: 1 }), fallback: 'f', extra: 2 }];
-    expect(corpsCampagne.shape.paramMapping.safeParse(avecRepli).data).toEqual(validateParamMapping(avecRepli));
-    expect(corpsCreationModele.shape.paramHints.safeParse(avecRepli).data).toEqual(parseParamHints(avecRepli));
-  });
-
-  it('l’en-tête, le pied de page, les boutons et les cartes d’un modèle : leurs règles d’avant, et la phrase de la première qui refuse', () => {
-    const m = corpsCreationModele.shape;
-    const phrase = (r: { success: boolean; error?: z.ZodError }): string | null => (r.success ? null : r.error?.issues[0]?.message ?? '?');
-    const entetes: Array<[unknown, string | null]> = [
-      [undefined, null], [null, null], [{ format: 'TEXT', text: ' Promo ' }, null], [{ format: 'IMAGE', handle: 'h', text: 5 }, null], [{ format: 'TEXT', text: 'ok', handle: 5 }, null],
-      ['x', 'en-tête : format invalide (TEXT|IMAGE|VIDEO|DOCUMENT)'], [[], 'en-tête : format invalide (TEXT|IMAGE|VIDEO|DOCUMENT)'], [{}, 'en-tête : format invalide (TEXT|IMAGE|VIDEO|DOCUMENT)'],
-      [{ format: 'text', text: 'x' }, 'en-tête : format invalide (TEXT|IMAGE|VIDEO|DOCUMENT)'], [{ format: 'TEXT' }, 'en-tête texte requis'], [{ format: 'TEXT', text: 5 }, 'en-tête texte requis'],
-      [{ format: 'TEXT', text: '   ' }, 'en-tête texte requis'], [{ format: 'TEXT', text: ` ${'y'.repeat(59)} ` }, 'en-tête texte trop long (max 60)'],
-      [{ format: 'TEXT', text: `${'y'.repeat(60)}` }, null], [{ format: 'TEXT', text: 'Salut {{ 2 }}' }, "variable non supportée dans l'en-tête (V1) : utilise un texte fixe"],
-      [{ format: 'TEXT', text: 'Salut {{prenom}}' }, null], [{ format: 'DOCUMENT' }, "en-tête média : handle requis (uploader le fichier d'abord)"],
-    ];
-    for (const [v, attendu] of entetes) expect(phrase(m.header.safeParse(v)), quoi(v)).toBe(attendu);
-    expect(m.header.safeParse({ format: 'TEXT', text: ' Promo ', example: 'x' }).data).toEqual({ format: 'TEXT', text: 'Promo' });
-
-    const pieds: Array<[unknown, string | null]> = [
-      [undefined, null], [null, null], ['', null], [' Merci ', null], [` ${'p'.repeat(58)} `, null], [' ', 'pied de page invalide'], [5, 'pied de page invalide'], [false, 'pied de page invalide'],
-      [' '.repeat(61), 'pied de page invalide'], [` ${'p'.repeat(59)} `, 'pied de page trop long (max 60)'],
-    ];
-    for (const [v, attendu] of pieds) expect(phrase(m.footer.safeParse(v)), quoi(v)).toBe(attendu);
-    // Les exemples : aucune forme n'est refusée, une liste se lit en textes, une autre forme vaut une liste vide (leurs
-    // deux règles, le nombre puis le vide, suivent dans `parseTemplateFields`).
-    for (const v of [undefined, null, 'x', 5, {}, [], ['Julie', 5, null]]) {
-      expect(m.example.safeParse(v), quoi(v)).toEqual({ success: true, data: Array.isArray(v) ? v.map(String) : [] });
-    }
-
-    const OUI = { type: 'QUICK_REPLY', text: 'Oui' };
-    const boutons: Array<[unknown, boolean]> = [
-      [undefined, true], [[], true], [[OUI, { type: 'URL', text: 'Voir', url: 'https://x.fr' }], true], [[{ type: 'FLOW', text: 'Go', flowId: 'f1' }], true], [[{ ...OUI, extra: 1 }], true],
-      [null, false], ['x', false], [[5], false], [[[]], false], [[{ type: 'QUICK_REPLY', text: ' ' }], false], [[{ type: 'QUICK_REPLY' }], false], [[{ type: 'PHONE', text: 'x' }], false],
-      [[{ type: 'URL', text: 'Voir', url: 'http://x.fr' }], true], [[{ type: 'URL', text: 'Voir', url: 'pas une url' }], false], [[{ type: 'URL', text: 'Voir', url: 'https://localhost' }], false], [[{ type: 'URL', text: 'Voir' }], false], [[{ type: 'FLOW', text: 'Go' }], false],
-      [[{ type: 'FLOW', text: 'Go', flowId: 'f1' }, OUI], false], [[OUI, OUI, OUI], true],
-    ];
-    for (const [v, accepte] of boutons) expect(m.buttons.safeParse(v).success, quoi(v)).toBe(accepte);
-    // Un bouton passe tel quel, une autre clé comprise, comme avant.
-    expect(m.buttons.safeParse([{ ...OUI, extra: 1 }]).data).toEqual([{ ...OUI, extra: 1 }]);
-
-    const carte = (b?: unknown) => ({ headerHandle: 'h', ...(b === undefined ? {} : { buttons: b }) });
-    const cartes: Array<[unknown, string | null]> = [
-      [undefined, null], [{ cards: [carte(), carte()] }, null], [{ cards: [carte('x'), carte(5)] }, null], [{ cards: [carte([OUI]), carte([OUI])] }, null],
-      ['x', 'carousel : entre 2 et 10 cartes'], [[], 'carousel : entre 2 et 10 cartes'], [{}, 'carousel : entre 2 et 10 cartes'], [{ cards: [carte()] }, 'carousel : entre 2 et 10 cartes'],
-      [{ cards: Array.from({ length: 11 }, () => carte()) }, 'carousel : entre 2 et 10 cartes'], [{ cards: [carte(), { headerHandle: ' ' }] }, 'chaque carte doit avoir une image'],
-      [{ cards: [carte([OUI]), carte()] }, 'toutes les cartes doivent avoir les mêmes types de boutons, dans le même ordre (le texte et le lien, eux, peuvent différer)'],
-      [{ cards: [carte([OUI, OUI, OUI]), carte([OUI, OUI, OUI])] }, 'une carte ne peut pas avoir plus de 2 boutons'],
-      [{ cards: [carte([{ type: 'FLOW', text: 'x' }]), carte([{ type: 'FLOW', text: 'x' }])] }, 'carte 1, bouton 1 : invalide (réponse rapide ou lien uniquement, texte requis)'],
-    ];
-    for (const [v, attendu] of cartes) expect(phrase(m.carousel.safeParse(v)), quoi(v)).toBe(attendu);
-  });
-
+describe('🔴 ce que le schéma a changé, et ce que la parité compare', () => {
   it('🔴 décision de la 8c-4 : un bouton, un carrousel ou une carte à null, qui faisaient tomber la route en 500, sont refusés par leur phrase', async () => {
     const { server, meta } = modeles();
     const BASE = { name: 'promo', language: 'fr', category: 'MARKETING', body: 'Bonjour' };
@@ -770,6 +643,11 @@ describe('🔴 chaque schéma accepte exactement ce que la règle de son champ a
     for (const [corps, phrase] of cas) expect(await appel(server, 'POST', '/templates', corps), JSON.stringify(corps)).toEqual({ statut: 400, corps: { error: phrase } });
     expect(meta).toEqual([]);
     await server.close();
+  });
+
+  it('🔴 le schéma refuse lui-même un agent mal désigné (`problemeDeRepondeur` le rejuge, la parité ne le verrait pas) et une position décimale (rien ne la rejuge)', () => {
+    expect(corpsCampagne.shape.repondeurAgentId.safeParse('pas-un-uuid').success).toBe(false);
+    expect(corpsCreationModele.shape.paramHints.safeParse([{ position: 1.5, source: { type: 'now' } }]).success).toBe(false);
   });
 
   it('le schéma JSON annonce les bornes que la parité compare à l’outil', () => {
