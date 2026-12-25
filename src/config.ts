@@ -4,6 +4,7 @@ import { PLAFOND_API_DEFAUT } from './auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from './api/quotas';
 import { DELAI_PARCOURS_TIENT_LE_FIL_MS } from './inbox/parcours-tient-le-fil';
 import { prixConnu } from './analysis/cout';
+import { DEVISES } from '../web/lib/partage/devises';
 
 /** Une liste d'espaces, leurs identifiants séparés par des virgules. Vide : aucun. 🔴 Illisible : refusée au chargement. */
 const listeDEspaces = (nom: string) => z.string().default('').refine(
@@ -842,6 +843,15 @@ export const schema = z.object({
    */
   STRIPE_PRIX_SOLO_MOIS: z.string().default(''),
   STRIPE_PRIX_SOLO_AN: z.string().default(''),
+  /**
+   * Les devises où nos abonnements se vendent (`TARIFS_HT`, `web/lib/partage/devises.ts`), séparées par des virgules. 🔴 Une
+   * devise n'y entre qu'une fois son montant posé sur CHAQUE prix d'abonnement chez Stripe : sinon ses paiements sont
+   * refusés (`ecartDePrix`). L'euro y est toujours : c'est celle de qui n'en a pas choisi. Lue par l'API seule.
+   */
+  DEVISES_EN_VENTE: z.string().default('eur')
+    .transform((v) => v.split(',').map((d) => d.trim().toLowerCase()).filter((d) => d !== ''))
+    .pipe(z.array(z.enum(DEVISES)))
+    .refine((v) => v.includes('eur'), { message: 'DEVISES_EN_VENTE : l’euro y est obligatoire' }),
   /**
    * L'offre agence est-elle en vente (0389) : un espace neuf peut-il en devenir une, d'un clic, sans payer ? Elle demande Stripe pour
    * charger son crédit. Une agence ouverte par `/ops` n'en dépend pas, ni le débit de ses clients.

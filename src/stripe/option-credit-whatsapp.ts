@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { arreterAbonnementNumeroSeul, changerLigneAbonnement, creerSessionAbonnement, expirerSessionsOuvertes, lireAbonnementStripe, lirePrixStripe, StripeError, type TransportStripe } from './client';
+import { arreterAbonnementNumeroSeul, changerLigneAbonnement, creerSessionAbonnement, expirerSessionsOuvertes, lireAbonnementStripe, StripeError, type TransportStripe } from './client';
+import { ecartDePrix } from './prix';
 import { clientDeLEspace, page, refusDeStripe, type DepsPortail } from './abonnement';
 import type { StripeConfigure } from './paiement';
 import { lienTableauStripe } from './liens';
@@ -7,6 +8,7 @@ import type { Offre } from '../offres/offres';
 import type { PgOptionsCreditStore } from '../credit-whatsapp/options.pg';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
+import { TARIFS_HT } from '../../web/lib/partage/devises';
 import type { VerrousCourts } from '../db/verrous-courts';
 
 /** Une panne passagère de Stripe (réseau, 5xx, 429) : l'appelant la laisse remonter, pour qu'elle se rejoue. */
@@ -24,8 +26,8 @@ const passagere = (err: StripeError): boolean => err.status === null || err.stat
  * ni remboursement, et jamais sous le nombre de numéros déjà couverts. Les places suivent ce que Stripe REND.
  */
 
-/** 30 € HT par numéro et par mois (spec du 2026-10-30), taxe en sus. */
-export const PRIX_OPTION_WA_HT_CENTIMES = 3000;
+/** 30 € HT par numéro et par mois (spec du 2026-10-30), taxe en sus. Les autres devises : `TARIFS_HT`. */
+export const PRIX_OPTION_WA_HT_CENTIMES = TARIFS_HT.eur.ligneCredit.mois;
 /** Les places d'une option, bornées comme en base (CHECK de la 0276) : au-delà, un contact. */
 export const PLACES_OPTION_MAX = 20;
 /** La marque de l'option sur la session et l'abonnement : le webhook l'aiguille sur elle. */
@@ -106,16 +108,11 @@ export const OPTION_NUMERO_AVEC_CARTE = refus(409,
 const placesValides = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= PLACES_OPTION_MAX;
 const PLACES_INVALIDES = refus(400, `De 1 à ${PLACES_OPTION_MAX} numéros : au-delà, contactez-nous.`, { code: 'places_invalides' });
 
-/** Le prix relu chez Stripe vaut-il 30 € HT par mois, en euros ? Sinon rien n'est créé, et le journal le dit. */
-async function prixJuste(s: StripeConfigure, prixOption: string, tenantId: string): Promise<boolean> {
-  const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixOption });
-  const mensuel = prix.recurrence?.intervalle === 'month' && prix.recurrence.nombre === 1;
-  if (prix.montantCentimes === PRIX_OPTION_WA_HT_CENTIMES && prix.devise === 'eur' && mensuel) return true;
-  journaliser('error', 'stripe_prix_option_wa_incoherent', {
-    tenantId, prix: prixOption, attenduCentimes: PRIX_OPTION_WA_HT_CENTIMES, luCentimes: prix.montantCentimes, devise: prix.devise,
-    recurrence: prix.recurrence,
-  });
-  return false;
+/** Le prix relu chez Stripe vaut-il celui de la grille, au mois ? Sinon rien n'est créé, et le journal le dit. */
+async function prixJuste(s: StripeConfigure, prixOption: string, tenantId: string, devise: string): Promise<boolean> {
+  const ecart = await ecartDePrix(s, { prix: prixOption, article: 'ligneCredit', periodicite: 'mois', devise });
+  if (ecart !== null) journaliser('error', 'stripe_prix_option_wa_incoherent', { tenantId, ...ecart });
+  return ecart === null;
 }
 const PRIX_INCOHERENT = refus(422,
   'L’option Ligne de crédit est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
@@ -149,7 +146,8 @@ export async function ouvrirOption(
     return refus(409, 'Votre espace a déjà l’option Ligne de crédit : changez son nombre de numéros.', { code: 'option_deja_prise' });
   }
   try {
-    if (!(await prixJuste(s, d.prixOption, tenantId))) return PRIX_INCOHERENT;
+    const devise = await d.deviseDe(tenantId);
+    if (!(await prixJuste(s, d.prixOption, tenantId, devise))) return PRIX_INCOHERENT;
     // 🔴 Une prise à la fois par espace (jaune 7 de la relecture du lot C) : sans verrou, deux clics simultanés listent
     // chacun zéro session ouverte et en créent deux, toutes deux payables (et deux clients Stripe pour un espace neuf).
     const prise = await d.verrous.prendre([[`option.prendre:${tenantId}`, DUREE_VERROU_PRISE_MS]]);
@@ -168,6 +166,7 @@ export async function ouvrirOption(
         cle: s.cle,
         tenantId,
         prix: d.prixOption,
+        devise,
         customerId,
         urlSucces: origine === 'claude' ? claude : `${retour}option=recue`,
         urlAbandon: origine === 'claude' ? `${claude}&abonnement=abandon` : `${retour}option=abandon`,
@@ -243,7 +242,7 @@ export async function changerPlaces(d: DepsOptionCredit, tenantId: string, deman
       });
       return noter(d, tenantId, o.abonnementId, await relire(s, o.abonnementId, d.prixOption), `retirée (${actuel} vers ${cible})`);
     }
-    if (!(await prixJuste(s, d.prixOption, tenantId))) return PRIX_INCOHERENT;
+    if (!(await prixJuste(s, d.prixOption, tenantId, a.devise))) return PRIX_INCOHERENT;
     const r = await changerLigneAbonnement(s.transport, {
       cle: s.cle, abonnementId: o.abonnementId, ligne: { id: ligne.id }, quantite: cible, facturerMaintenant: true, idempotence,
     });

@@ -22,12 +22,12 @@ class FauxStripe implements TransportStripe {
   }
   async delete(): Promise<ReponseStripe> { throw new Error('non prévu'); }
   async get(url: string): Promise<ReponseStripe> {
-    return { status: 200, json: this.prix[decodeURIComponent(url.split('/').pop() ?? '')] };
+    return { status: 200, json: this.prix[decodeURIComponent((url.split('/').pop() ?? '').split('?')[0]!)] };
   }
 }
 
 const CREE = { status: 200, json: { id: 'sub_solo', status: 'active', items: { data: [{ current_period_end: 1_800_000_000 }] } } };
-const FIN: FinDuProDescendu = { tenantId: T1, abonnementPro: 'sub_pro', livemode: true, periodicite: 'mois', customerId: 'cus_A', carte: 'pm_A' };
+const FIN: FinDuProDescendu = { tenantId: T1, abonnementPro: 'sub_pro', livemode: true, periodicite: 'mois', customerId: 'cus_A', carte: 'pm_A', devise: 'eur' };
 
 function monter(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; stripe?: boolean; issue?: IssueEnregistrementPro; prixVides?: boolean; vivant?: boolean } = {}) {
   const transport = new FauxStripe(o.prix ?? { price_solo_mois: SOLO_MOIS }, o.reponses ?? [CREE]);
@@ -51,7 +51,7 @@ describe('le Solo créé à la fin d’un Pro descendu', () => {
     const p = transport.posts[0]!;
     expect(p.url).toBe('https://api.stripe.com/v1/subscriptions');
     expect(Object.fromEntries(p.corps)).toMatchObject({
-      customer: 'cus_A', 'items[0][price]': 'price_solo_mois', default_payment_method: 'pm_A', off_session: 'true',
+      customer: 'cus_A', currency: 'eur', 'items[0][price]': 'price_solo_mois', default_payment_method: 'pm_A', off_session: 'true',
       payment_behavior: 'error_if_incomplete', 'metadata[tenant_id]': T1, 'metadata[produit]': 'pro', 'metadata[formule]': 'solo',
       'metadata[periodicite]': 'mois',
     });
@@ -67,6 +67,18 @@ describe('le Solo créé à la fin d’un Pro descendu', () => {
     expect(await creerSoloApresDescente(d, FIN)).toBe('a_la_main');
     expect(transport.posts).toEqual([]);
     expect(cap.alertes[0]).toMatch(/n'a pas pu être créé/);
+  });
+
+  it('🔴 un Pro en livres turques descend en Solo en livres turques ; un prix sans cette devise, ou une devise inconnue : à la main', async () => {
+    const options = { currency_options: { try: { unit_amount: 89900, tax_behavior: 'exclusive' } } };
+    const juste = monter({ prix: { price_solo_mois: { ...SOLO_MOIS, ...options } } });
+    expect(await creerSoloApresDescente(juste.d, { ...FIN, devise: 'try' })).toBe('cree');
+    expect(juste.transport.posts[0]!.corps.get('currency')).toBe('try');
+    for (const [prix, devise] of [[SOLO_MOIS, 'try'], [{ ...SOLO_MOIS, ...options }, null]] as const) {
+      const m = monter({ prix: { price_solo_mois: prix } });
+      expect(await creerSoloApresDescente(m.d, { ...FIN, devise })).toBe('a_la_main');
+      expect(m.transport.posts).toEqual([]);
+    }
   });
 
   it('🔴 la carte refusée (402) : aucune exception, rien enregistré, Julien prévenu', async () => {

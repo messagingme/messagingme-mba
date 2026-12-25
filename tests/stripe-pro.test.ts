@@ -45,6 +45,7 @@ function deps(o: { prix?: Record<string, unknown>; reponses?: ReponseStripe[]; c
     prixProMois: o.prixVides ? '' : 'price_pro_mois',
     prixProAn: o.prixVides ? '' : 'price_pro_an',
     urlConsole: 'https://console.exemple/',
+    deviseDe: async () => 'eur',
     clients: { clientDe: async () => o.client ?? null, retenirClient: async (_t, _l, c) => c },
     payeurAutorise: async () => o.autorise ?? true,
     prixSoloMois: o.prixVides ? '' : 'price_solo_mois',
@@ -314,9 +315,9 @@ describe('la montée et la descente', () => {
   const prix = { price_pro_mois: MOIS, price_pro_an: AN, price_solo_mois: SOLO_MOIS };
   const ABONNEMENT = { abonnementId: 'sub_A', periodicite: 'mois' as const, essaiFinLe: null };
   // L'abonnement se LIT par un GET : le faux Stripe le rend par son identifiant, comme un prix.
-  const lu = (prixLigne: string) => ({ ...prix, sub_A: { id: 'sub_A', status: 'active', items: { data: [{ id: 'si_1', quantity: 1, price: { id: prixLigne, unit_amount: 1500 } }] } } });
+  const lu = (prixLigne: string) => ({ ...prix, sub_A: { id: 'sub_A', status: 'active', currency: 'eur', items: { data: [{ id: 'si_1', quantity: 1, price: { id: prixLigne, unit_amount: 1500 } }] } } });
   const change = (attente: boolean) => ({ status: 200, json: {
-    id: 'sub_A', status: 'active', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_mois', unit_amount: 4900 } }] },
+    id: 'sub_A', status: 'active', currency: 'eur', items: { data: [{ id: 'si_1', quantity: 1, price: { id: 'price_pro_mois', unit_amount: 4900 } }] },
     pending_update: attente ? {} : null, latest_invoice: { id: 'in_1', hosted_invoice_url: 'https://invoice.stripe.com/i/1' },
   } });
 
@@ -367,13 +368,13 @@ describe('la montée et la descente', () => {
     const monte = deps({ prix: lu('price_solo_an'), formuleVivante: 'solo', offre: 'solo', abonnement: annuel, reponses: [] });
     const r = await ouvrirPro(monte.d, T1, 'mois', 'u1', 'claude', 'pro');
     expect(r).toMatchObject({ ok: false, statut: 409, details: { code: 'periodicite_de_l_abonnement' } });
-    expect(!r.ok && r.erreur).toContain('490 € HT par an');
+    expect(!r.ok && r.erreur).toMatch(/à 490\s€ HT par an/);
     expect(!r.ok && r.erreur).toContain('periodicite = an');
     expect(monte.transport.posts).toEqual([]);
     const descend = deps({ formuleVivante: 'pro', offre: 'pro', abonnement: ABONNEMENT, reponses: [] });
     const s = await ouvrirPro(descend.d, T1, 'an', 'u1', 'claude', 'solo');
     expect(s).toMatchObject({ ok: false, statut: 409, details: { code: 'periodicite_de_l_abonnement' } });
-    expect(!s.ok && s.erreur).toContain('15 € HT par mois');
+    expect(!s.ok && s.erreur).toMatch(/à 15\s€ HT par mois/);
     expect(descend.transport.posts).toEqual([]);
   });
 

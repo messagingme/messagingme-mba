@@ -60,6 +60,7 @@ describe('créer une session Checkout', () => {
     expect(a.url).toBe('https://api.stripe.com/v1/checkout/sessions');
     expect(Object.fromEntries(a.corps)).toEqual({
       mode: 'payment',
+      currency: 'eur',
       customer: 'cus_A',
       'line_items[0][price]': 'price_refill_50',
       'line_items[0][quantity]': '1',
@@ -190,7 +191,7 @@ describe('les offres et le mode de la clé', () => {
 describe('l’abonnement du numéro fourni (lot 3c, livraison B)', () => {
   const ABONNEMENT_OK = { status: 200, json: { id: 'cs_test_2', url: 'https://checkout.stripe.com/c/pay/cs_test_2' } };
   const demandeAbonnement = {
-    cle: CLE, tenantId: TENANT, prix: 'price_numero', customerId: 'cus_A',
+    cle: CLE, tenantId: TENANT, prix: 'price_numero', devise: 'eur' as const, customerId: 'cus_A',
     urlSucces: 'https://console.exemple/brancher?abonnement=recu', urlAbandon: 'https://console.exemple/brancher?abonnement=abandon',
     idempotence: 'abonnement-cle-1', produit: 'numero' as const,
   };
@@ -208,6 +209,7 @@ describe('l’abonnement du numéro fourni (lot 3c, livraison B)', () => {
     expect(a.entetes['idempotency-key']).toBe('abonnement-cle-1');
     expect(Object.fromEntries(a.corps)).toEqual({
       mode: 'subscription',
+      currency: 'eur',
       customer: 'cus_A',
       'line_items[0][price]': 'price_numero',
       'line_items[0][quantity]': '1',
@@ -296,11 +298,11 @@ describe('le numéro inclus dans le Pro (lot 6, B2b)', () => {
   it('🔴 recréer le numéro seul à la fin du Pro : sur la carte du Pro, hors session, refusé net si le paiement échoue', async () => {
     const t = new FauxTransport([{ status: 200, json: { id: 'sub_M', status: 'active', items: { data: [{ current_period_end: 1_800_000_000 }] } } }]);
     expect(await creerAbonnementNumeroSeul(t, {
-      cle: CLE, tenantId: TENANT, customerId: 'cus_A', prix: 'price_numero', carte: 'pm_PRO', idempotence: 'numero-apres-pro-sub_P',
+      cle: CLE, tenantId: TENANT, customerId: 'cus_A', prix: 'price_numero', devise: 'eur', carte: 'pm_PRO', idempotence: 'numero-apres-pro-sub_P',
     })).toEqual({ id: 'sub_M', periodeFin: new Date(1_800_000_000 * 1000) });
     expect(t.appels[0]!.url).toBe('https://api.stripe.com/v1/subscriptions');
     expect(Object.fromEntries(t.appels[0]!.corps)).toEqual({
-      customer: 'cus_A', 'items[0][price]': 'price_numero', 'items[0][quantity]': '1', default_payment_method: 'pm_PRO',
+      customer: 'cus_A', currency: 'eur', 'items[0][price]': 'price_numero', 'items[0][quantity]': '1', default_payment_method: 'pm_PRO',
       // 402 sans rien créer si le paiement échoue : le chemin de l'impayé (décision de Julien), jamais un abonnement incomplet.
       payment_behavior: 'error_if_incomplete', off_session: 'true', 'automatic_tax[enabled]': 'true',
       'metadata[tenant_id]': TENANT, 'metadata[produit]': 'numero',
@@ -310,10 +312,10 @@ describe('le numéro inclus dans le Pro (lot 6, B2b)', () => {
 
   it('un paiement refusé rend un StripeError 402 ; un abonnement qui n’est pas actif est un refus', async () => {
     const refus = new FauxTransport([{ status: 402, json: { error: { type: 'card_error', code: 'card_declined', message: 'declined' } } }]);
-    await expect(creerAbonnementNumeroSeul(refus, { cle: CLE, tenantId: TENANT, customerId: 'cus_A', prix: 'p', carte: 'pm', idempotence: 'i' }))
+    await expect(creerAbonnementNumeroSeul(refus, { cle: CLE, tenantId: TENANT, customerId: 'cus_A', prix: 'p', devise: 'eur', carte: 'pm', idempotence: 'i' }))
       .rejects.toMatchObject({ operation: 'abonnement', status: 402, code: 'card_declined' });
     const incomplet = new FauxTransport([{ status: 200, json: { id: 'sub_M', status: 'incomplete', items: { data: [] } } }]);
-    await expect(creerAbonnementNumeroSeul(incomplet, { cle: CLE, tenantId: TENANT, customerId: 'cus_A', prix: 'p', carte: 'pm', idempotence: 'i' }))
+    await expect(creerAbonnementNumeroSeul(incomplet, { cle: CLE, tenantId: TENANT, customerId: 'cus_A', prix: 'p', devise: 'eur', carte: 'pm', idempotence: 'i' }))
       .rejects.toBeInstanceOf(StripeError);
   });
 });

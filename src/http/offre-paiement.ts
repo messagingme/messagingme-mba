@@ -8,6 +8,8 @@ import type { FormulePayee } from '../offres/offres';
 import type { DemandeSieges } from '../stripe/sieges';
 import type { DemandePacks } from '../stripe/packs-contacts';
 import type { FactureEspace, TarifPro } from '../stripe/gestion-pro';
+import type { PgDevisesStore } from '../offres/devise.pg';
+import { DEVISES } from '../../web/lib/partage/devises';
 import { makeJournal, type AuditSink } from '../audit/journal';
 
 /**
@@ -58,6 +60,8 @@ export interface OffrePaiementRouteDeps {
   essai(tenantId: string, formule: FormulePayee): Promise<Issue<{ formule: FormulePayee; finLe: string | null; nouveau: boolean }>>;
   /** Le retour en Free dans le tunnel (`abandonnerEssai`, 2026-12-18) : l'essai EN ATTENTE du numéro s'efface. */
   abandonnerEssai(tenantId: string): Promise<Issue<{ abandonne: boolean }>>;
+  /** La devise de l'espace (`src/offres/devise.pg.ts`), le magasin passé entier : ses méthodes lisent `this.pool`. */
+  devises: Pick<PgDevisesStore, 'retenir' | 'enVente'>;
   /**
    * Le journal d'audit (lot J2) : chaque geste d'écriture de cette page, au clic, après son succès. Ce que Stripe confirme
    * ensuite arrive par le webhook, sans personne derrière, et vit dans les tables d'abonnement.
@@ -82,6 +86,8 @@ export const corpsPacksSchema = z.object({ depuis: z.number().int().min(0).max(1
   .refine((c) => Math.abs(c.cible - c.depuis) === 1);
 /** L'essai : la formule, rien d'autre (ni durée ni date : elles viennent du serveur). */
 export const corpsEssaiSchema = z.object({ formule: z.enum(['pro', 'solo']) }).strict();
+/** La devise, et si la personne l'a choisie (`false` : l'écran la propose d'après le pays du visiteur). */
+export const corpsDeviseSchema = z.object({ devise: z.enum(DEVISES), choisie: z.boolean() }).strict();
 /** Rendre le numéro : un booléen, rien d'autre. */
 export const corpsRendreSchema = z.object({ rendre: z.boolean() }).strict();
 /** Résilier ou annuler la résiliation : un booléen, rien d'autre (ni date, ni abonnement : c'est celui de l'espace). */
@@ -129,6 +135,27 @@ export function registerOffrePaiement(app: FastifyInstance, deps: OffrePaiementR
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     if (r.valeur.abandonne) await journal(tenant, req, 'offre.essai_abandonne', espace(tenant), {});
     return reply.code(200).send(r.valeur);
+  });
+
+  /**
+   * La devise où l'espace lit et paie ses abonnements : un administrateur, sous la garde seule (une écriture en base, rien
+   * chez Stripe). Une proposition refusée n'est pas une erreur, la réponse dit la devise de l'espace ; un choix refusé rend
+   * 409 `devise_figee`, et l'écran garde l'ancienne.
+   */
+  app.post('/tenants/:tenantId/offre/devise', { preHandler: garde }, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const lu = corpsDeviseSchema.safeParse(req.body ?? {});
+    if (!lu.success) return reply.code(400).send({ error: `devise requise : ${DEVISES.join(', ')} ; choisie : vrai ou faux` });
+    const { devise, choisie } = lu.data;
+    if (!deps.devises.enVente.includes(devise)) {
+      return reply.code(422).send({ error: 'Nos prix ne sont pas encore proposés dans cette devise.', code: 'devise_indisponible' });
+    }
+    const r = await deps.devises.retenir(tenant, devise, choisie);
+    if (choisie && r.devise !== devise) {
+      return reply.code(409).send({ error: 'La devise de votre abonnement ne se change plus.', code: 'devise_figee' });
+    }
+    if (r.changee) await journal(tenant, req, 'offre.devise', espace(tenant), { devise, choisie });
+    return reply.code(200).send({ devise: r.devise, figee: r.figee });
   });
 
   app.post('/tenants/:tenantId/offre/portail', couteux, async (req, reply) => {

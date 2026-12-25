@@ -28,7 +28,7 @@ function ligne(abonnementId: string, over: Partial<AbonnementOffre> = {}): Abonn
 function monter(o: {
   connus?: string[]; issue?: IssueEnregistrementPro; panne?: unknown; rendre?: boolean; formule?: 'pro' | 'solo'; descente?: boolean;
   finPrevue?: Date; pannePassage?: unknown; sieges?: number | null | Error; packs?: number | null | Error;
-  relue?: Date | null | Error;
+  relue?: Date | null | Error; panneDevise?: boolean;
 } = {}) {
   const cap = {
     enregistres: [] as Array<{ tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; formule?: string; livemode: boolean; periodeFin: Date | null; essaiFinLe?: Date | null }>,
@@ -57,6 +57,8 @@ function monter(o: {
     conversions: [] as string[],
     /** Les Solo demandés à la fin d'un Pro descendu (lot 1b). */
     soloApresDescente: [] as unknown[],
+    /** Les devises que l'espace prend de l'abonnement confirmé (0392). */
+    devises: [] as Array<[string, string]>,
   };
   const connus = new Set(o.connus ?? []);
   const finis = new Set<string>();
@@ -69,6 +71,7 @@ function monter(o: {
     paiementRefuse: async (p) => { cap.paiementsRefuses.push({ tenantId: p.tenantId, offre: p.offre, factureId: p.factureId }); },
     signalerPro: async (p) => { cap.pros.push(p); },
     signalerConversion: async (t) => { cap.conversions.push(t); },
+    suivreDevise: async (t, devise) => { if (o.panneDevise) throw new Error('base tombée'); cap.devises.push([t, devise]); },
     numero: stripeNumeroInerte,
     option: { ...stripeOptionInerte, finDeDroit: async (t, cas) => { cap.finsDeDroitOption.push(`${t}:${cas}`); return 'sans_option'; } },
     packsBusiness: stripePacksBusinessInerte,
@@ -326,12 +329,12 @@ describe('le numéro inclus dans le Pro (lot 6, B2b)', () => {
   it('🔴 la fin du Pro transmet la raison, la date, le choix de rendre, le client et la carte du Pro', async () => {
     const { srv, cap } = monter({ connus: ['sub_pro'], rendre: true });
     await envoyer(srv, evenement(abonnementPro({
-      ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' }, customer: 'cus_P', default_payment_method: 'pm_P',
+      ended_at: FIN, currency: 'eur', cancellation_details: { reason: 'cancellation_requested' }, customer: 'cus_P', default_payment_method: 'pm_P',
     }), 'customer.subscription.deleted'));
     expect(cap.finsDuPro).toEqual([{
       tenantId: T1, abonnementPro: 'sub_pro', livemode: true, raison: 'resiliation', finiLe: new Date(FIN * 1000),
       // La fin prévue gardée sur la ligne du Pro (R1 de la relecture) : sans elle, une fin immédiate recréerait le numéro.
-      finPrevueLe: null, rendreNumero: true, customerId: 'cus_P', carte: 'pm_P',
+      finPrevueLe: null, rendreNumero: true, customerId: 'cus_P', carte: 'pm_P', devise: 'eur',
     }]);
   });
 
@@ -652,10 +655,10 @@ describe('le webhook Stripe, la montée et la descente du Solo', () => {
   it('🔴 la fin d’un Pro descendu, par résiliation : le Solo est demandé sur sa carte, après le numéro', async () => {
     const { srv, cap } = monter({ connus: ['sub_pro'], descente: true, finPrevue: new Date(FIN * 1000) });
     await envoyer(srv, evenement(abonnementPro({
-      ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' }, customer: 'cus_A', default_payment_method: 'pm_A',
+      ended_at: FIN, currency: 'eur', cancellation_details: { reason: 'cancellation_requested' }, customer: 'cus_A', default_payment_method: 'pm_A',
     }), 'customer.subscription.deleted'));
     expect(cap.finsDuPro).toHaveLength(1);
-    expect(cap.soloApresDescente).toEqual([{ tenantId: T1, abonnementPro: 'sub_pro', livemode: true, periodicite: 'mois', customerId: 'cus_A', carte: 'pm_A' }]);
+    expect(cap.soloApresDescente).toEqual([{ tenantId: T1, abonnementPro: 'sub_pro', livemode: true, periodicite: 'mois', customerId: 'cus_A', carte: 'pm_A', devise: 'eur' }]);
   });
 
   it('🔴 la fin d’un Pro descendu pour IMPAYÉ : aucun Solo (la carte vient d’être refusée)', async () => {
@@ -682,6 +685,37 @@ describe('le webhook Stripe, la montée et la descente du Solo', () => {
     await envoyer(srv, evenement(avecPrix('price_solo_mois'), 'customer.subscription.updated'));
     expect(cap.modifs.at(-1)?.formule).toBeUndefined();
     expect(cap.passages).toEqual([]);
+  });
+
+  it('🔴 la devise de l’abonnement confirmé devient celle de l’espace ; un doublon ou une devise inconnue n’y touche pas (0392)', async () => {
+    const { srv, cap } = monter();
+    await envoyer(srv, evenement(sessionPro({ currency: 'try' }), 'checkout.session.completed'));
+    expect(cap.devises).toEqual([[T1, 'try']]);
+    // Une facture la dit aussi : la session ouverte peut arriver après elle, ou jamais.
+    const facture = monter();
+    await envoyer(facture.srv, evenement(facturePro({ currency: 'brl' }), 'invoice.paid'));
+    expect(facture.cap.devises).toEqual([[T1, 'brl']]);
+    const doublon = monter({ issue: { etat: 'doublon' } });
+    await envoyer(doublon.srv, evenement(sessionPro({ currency: 'try' }), 'checkout.session.completed'));
+    const inconnue = monter();
+    expect((await envoyer(inconnue.srv, evenement(sessionPro({ currency: 'chf' }), 'checkout.session.completed'))).statusCode).toBe(200);
+    expect(inconnue.cap.enregistres).toHaveLength(1);
+    expect([...doublon.cap.devises, ...inconnue.cap.devises]).toEqual([]);
+  });
+
+  it('🔴 une panne sur la devise rejoue l’événement, et le nouveau Pro est déjà annoncé : au rejeu il n’est plus neuf', async () => {
+    const { srv, cap } = monter({ panneDevise: true });
+    expect((await envoyer(srv, evenement(sessionPro(), 'checkout.session.completed'))).statusCode).toBeGreaterThanOrEqual(500);
+    expect(cap.alertes.join(' ')).toContain('Nouveau Pro');
+  });
+
+  it('🔴 la fin d’un Pro en livres : le numéro recréé et le Solo de la descente reçoivent sa devise', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], descente: true, finPrevue: new Date(FIN * 1000) });
+    await envoyer(srv, evenement(abonnementPro({ currency: 'gbp', ended_at: FIN, cancellation_details: { reason: 'cancellation_requested' } }), 'customer.subscription.deleted'));
+    expect(cap.finsDuPro).toMatchObject([{ devise: 'gbp' }]);
+    expect(cap.soloApresDescente).toMatchObject([{ devise: 'gbp' }]);
+    // La fin d'un abonnement ne change pas la devise de l'espace.
+    expect(cap.devises).toEqual([]);
   });
 
   it('la fin d’un Pro sans descente : aucun Solo', async () => {

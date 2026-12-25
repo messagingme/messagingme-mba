@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { HTTP_TIMEOUT_DEFAUT_MS } from '../meta/http';
+import type { Devise } from '../../web/lib/partage/devises';
 
 /**
  * Le client REST de Stripe, sans SDK : quatre appels (lire un prix, lire une facture, créer un client, créer une session
@@ -156,6 +157,10 @@ const prixSchema = z.object({
   tax_behavior: z.string().nullable().optional(),
   /** Absent ou nul pour un prix ponctuel (la recharge). */
   recurring: z.object({ interval: z.string(), interval_count: z.number().int() }).nullable().optional(),
+  /** Les montants des autres devises : Stripe ne les rend que demandés (`expand`). */
+  currency_options: z.record(z.string(), z.object({
+    unit_amount: z.number().int().nullable().optional(), tax_behavior: z.string().nullable().optional(),
+  })).optional(),
 });
 
 export interface PrixStripe {
@@ -171,15 +176,19 @@ export interface PrixStripe {
 /**
  * Lit un prix chez Stripe (la clé restreinte a les prix en LECTURE). Sert à recouper, AVANT d'ouvrir un paiement, le
  * prix configuré avec ce qu'il est censé vendre : une recharge (`src/stripe/paiement.ts`, qui seule exige aussi la taxe
- * en sus), le Pro, le numéro fourni et les sièges. L'identifiant vient de la
+ * en sus) et les abonnements (`./prix`). L'identifiant vient de la
  * configuration serveur, jamais du client : il est quand même encodé dans le chemin.
+ * `devise` : le montant posé dans cette devise. Absent chez Stripe, le prix se rend dans sa propre devise et sans montant.
  */
-export async function lirePrixStripe(transport: TransportStripe, o: { cle: string; prix: string }): Promise<PrixStripe> {
-  const p = await appeler(transport, 'prix', `/prices/${encodeURIComponent(o.prix)}`, null, { cle: o.cle }, prixSchema);
+export async function lirePrixStripe(transport: TransportStripe, o: { cle: string; prix: string; devise?: Devise }): Promise<PrixStripe> {
+  const devise = o.devise ?? 'eur';
+  const etendre = devise === 'eur' ? '' : `?${formulaire({ 'expand[0]': 'currency_options' })}`;
+  const p = await appeler(transport, 'prix', `/prices/${encodeURIComponent(o.prix)}${etendre}`, null, { cle: o.cle }, prixSchema);
+  const autre = devise === 'eur' ? null : p.currency_options?.[devise];
   return {
-    montantCentimes: p.unit_amount,
-    devise: p.currency,
-    taxe: p.tax_behavior ?? null,
+    montantCentimes: autre === null ? p.unit_amount : autre?.unit_amount ?? null,
+    devise: autre ? devise : p.currency,
+    taxe: (autre ?? p).tax_behavior ?? null,
     recurrence: p.recurring ? { intervalle: p.recurring.interval, nombre: p.recurring.interval_count } : null,
   };
 }
@@ -246,7 +255,7 @@ export interface DemandeSession {
  *
  * 🔴 L'ADAPTIVE PRICING EST ÉTEINT (relecture du 2026-09-29). Allumé sur le compte, il présente le paiement dans la
  * devise du client : la session serait réglée en dollars ou en francs suisses, et le webhook, qui exige l'euro au
- * montant HT de l'offre, refuserait de créditer un paiement bel et bien encaissé.
+ * montant HT de l'offre, refuserait de créditer un paiement bel et bien encaissé. `currency` dit l'euro pour la même raison.
  *
  * Le champ « code promo » est ouvert à tous (décision de Julien du 2026-09-29) : un code se crée dans le tableau de
  * bord Stripe, donc par nous seuls, et il donne le crédit PLEIN de l'offre (voir le recoupement du webhook). Sauf l'achat
@@ -255,6 +264,7 @@ export interface DemandeSession {
 export async function creerSessionCheckout(transport: TransportStripe, d: DemandeSession): Promise<{ id: string; url: string }> {
   return appeler(transport, 'session', '/checkout/sessions', {
     mode: 'payment',
+    currency: 'eur',
     customer: d.customerId,
     'line_items[0][price]': d.prix,
     'line_items[0][quantity]': String(d.quantite ?? 1),
@@ -281,6 +291,11 @@ export interface DemandeAbonnement {
   cle: string;
   tenantId: string;
   prix: string;
+  /**
+   * 🔴 La devise du paiement, toujours dite : sur un prix qui en porte plusieurs, Checkout choisirait seul celle du pays du
+   * visiteur, et l'espace serait prélevé dans une autre que celle qu'il a lue.
+   */
+  devise: Devise;
   customerId: string;
   urlSucces: string;
   urlAbandon: string;
@@ -313,8 +328,8 @@ export interface DemandeAbonnement {
 
 /**
  * Crée la session Checkout de l'ABONNEMENT d'un numéro fourni (lot 3c, livraison B) et rend son adresse. Même taxe, même
- * TVA, même adresse que la recharge, même adaptive pricing éteint (un abonnement réglé en dollars ne serait pas le
- * nôtre). Les métadonnées `tenant_id` et `produit: numero` sont posées sur la session ET sur l'abonnement
+ * TVA, même adresse que la recharge, même adaptive pricing éteint : le montant est celui de notre grille dans la devise
+ * de l'espace, jamais une conversion de Stripe. Les métadonnées `tenant_id` et `produit: numero` sont posées sur la session ET sur l'abonnement
  * (`subscription_data`) : le webhook relit la première à la confirmation, et les factures des renouvellements portent
  * les secondes (`parent.subscription_details.metadata`). ⚠️ Pas de `invoice_creation` : en mode abonnement, Stripe émet
  * la facture lui-même et refuse ce paramètre. Le champ « code promo » est ouvert aux deux produits (le numéro depuis la
@@ -324,6 +339,7 @@ export interface DemandeAbonnement {
 export async function creerSessionAbonnement(transport: TransportStripe, d: DemandeAbonnement): Promise<{ id: string; url: string }> {
   return appeler(transport, 'abonnement', '/checkout/sessions', {
     mode: 'subscription',
+    currency: d.devise,
     customer: d.customerId,
     'line_items[0][price]': d.prix,
     'line_items[0][quantity]': String(d.quantite ?? 1),
@@ -578,16 +594,17 @@ const abonnementCreeSchema = z.object({
 });
 
 /**
- * Recrée l'abonnement du numéro seul à la fin d'un Pro résilié (lot 6, B2b), 3,50 € HT par mois sur la CARTE DU PRO :
+ * Recrée l'abonnement du numéro seul à la fin d'un Pro résilié (lot 6, B2b), au mois et dans la devise du Pro, sur sa CARTE :
  * Checkout la range sur l'abonnement, pas sur le client (mesuré le 2026-10-08), d'où `carte`. Hors session (le client
  * n'est pas là), taxe comme au Checkout, et nos métadonnées : ses factures suivent ensuite le chemin du numéro. Un
  * paiement refusé lève un `StripeError` 402 sans rien créer : le chemin de l'impayé (décision de Julien).
  */
 export async function creerAbonnementNumeroSeul(transport: TransportStripe, o: {
-  cle: string; tenantId: string; customerId: string; prix: string; carte: string; idempotence: string;
+  cle: string; tenantId: string; customerId: string; prix: string; devise: Devise; carte: string; idempotence: string;
 }): Promise<{ id: string; periodeFin: Date | null }> {
   const r = await appeler(transport, 'abonnement', '/subscriptions', {
     customer: o.customerId,
+    currency: o.devise,
     'items[0][price]': o.prix,
     'items[0][quantity]': '1',
     default_payment_method: o.carte,
@@ -608,10 +625,11 @@ export async function creerAbonnementNumeroSeul(transport: TransportStripe, o: {
  * `StripeError` 402 sans rien créer : l'espace reste en Free, et Julien est prévenu.
  */
 export async function creerAbonnementSolo(transport: TransportStripe, o: {
-  cle: string; tenantId: string; customerId: string; prix: string; carte: string; periodicite: 'mois' | 'an'; idempotence: string;
+  cle: string; tenantId: string; customerId: string; prix: string; devise: Devise; carte: string; periodicite: 'mois' | 'an'; idempotence: string;
 }): Promise<{ id: string; periodeFin: Date | null }> {
   const r = await appeler(transport, 'abonnement', '/subscriptions', {
     customer: o.customerId,
+    currency: o.devise,
     'items[0][price]': o.prix,
     'items[0][quantity]': '1',
     default_payment_method: o.carte,
@@ -632,7 +650,10 @@ export interface LigneAbonnement {
   id: string;
   prix: string;
   quantite: number;
-  /** Le prix unitaire HT de la ligne, en centimes (`price.unit_amount`), avant toute remise ; `null` s'il n'est pas fixe. */
+  /**
+   * Le prix unitaire HT de la ligne, en centimes et dans la devise de l'ABONNEMENT, avant toute remise. `null` s'il n'est pas
+   * fixe, ou si l'abonnement est dans une autre devise que son prix et que les montants n'ont pas été demandés (`tarifs`).
+   */
   montantCentimes: number | null;
 }
 
@@ -640,14 +661,22 @@ const ligneSchema = z.object({
   id: z.string().startsWith('si_'),
   quantity: z.number().int().nonnegative().optional(),
   current_period_end: z.number().int().optional(),
-  price: z.object({ id: z.string().startsWith('price_'), unit_amount: z.number().int().nullable().optional() }),
+  price: z.object({
+    id: z.string().startsWith('price_'), unit_amount: z.number().int().nullable().optional(), currency: z.string().optional(),
+    currency_options: z.record(z.string(), z.object({ unit_amount: z.number().int().nullable().optional() })).optional(),
+  }),
 });
-const versLignes = (data: Array<z.infer<typeof ligneSchema>>): LigneAbonnement[] =>
-  data.map((l) => ({ id: l.id, prix: l.price.id, quantite: l.quantity ?? 1, montantCentimes: l.price.unit_amount ?? null }));
+/** 🔴 `price` se lit dans la devise du PRIX, l'euro : le montant d'un abonné en livres est dans `currency_options`. */
+const versLignes = (data: Array<z.infer<typeof ligneSchema>>, devise: string): LigneAbonnement[] =>
+  data.map(({ id, quantity, price }) => ({
+    id, prix: price.id, quantite: quantity ?? 1,
+    montantCentimes: (price.currency === devise ? price : price.currency_options?.[devise])?.unit_amount ?? null,
+  }));
 
 const abonnementLuSchema = z.object({
   id: z.string().startsWith('sub_'),
   status: z.string(),
+  currency: z.string(),
   items: z.object({ data: z.array(ligneSchema) }),
   latest_invoice: z.union([z.string(), z.object({ id: z.string() })]).nullable().optional(),
   cancel_at: z.number().int().nullable().optional(),
@@ -660,18 +689,23 @@ const abonnementLuSchema = z.object({
  * Lit un abonnement chez Stripe (livraison 7) : son statut, ses lignes et leur prix, sa dernière facture, sa fin prévue
  * (`finPrevueDe`) et la présence d'une remise. Les sièges du Pro s'y comptent, et la fin prévue s'y relit, à chaque
  * `customer.subscription.updated` : la charge d'un événement peut arriver dans le désordre, l'abonnement relu est l'état de
- * maintenant. La clé restreinte doit pouvoir LIRE les abonnements.
+ * maintenant. La clé restreinte doit pouvoir LIRE les abonnements. `tarifs` : le montant de chaque ligne, même quand
+ * l'abonnement n'est pas en euros.
  */
-export async function lireAbonnementStripe(transport: TransportStripe, o: { cle: string; abonnementId: string }): Promise<{
-  statut: string; lignes: LigneAbonnement[]; derniereFacture: string | null; finPrevueLe: Date | null; remise: boolean;
+export async function lireAbonnementStripe(transport: TransportStripe, o: { cle: string; abonnementId: string; tarifs?: true }): Promise<{
+  statut: string;
+  /** La devise de l'abonnement, en minuscules : la sienne pour toujours, donc celle de tout ce qu'on lui ajoute. */
+  devise: string;
+  lignes: LigneAbonnement[]; derniereFacture: string | null; finPrevueLe: Date | null; remise: boolean;
   /** La fin prévue a été posée à une date précise (`cancel_at` seul), pas par « Résilier » (`changerFinAbonnement`). */
   finDatee: boolean;
 }> {
-  const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, null, { cle: o.cle }, abonnementLuSchema);
+  const etendre = o.tarifs ? `?${formulaire({ 'expand[0]': 'items.data.price.currency_options' })}` : '';
+  const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}${etendre}`, null, { cle: o.cle }, abonnementLuSchema);
   if (a.id !== o.abonnementId) throw new StripeError('siege', 200, null, null, 'reponse pour un autre abonnement');
   const f = a.latest_invoice;
   return {
-    statut: a.status, lignes: versLignes(a.items.data), derniereFacture: f ? (typeof f === 'string' ? f : f.id) : null,
+    statut: a.status, devise: a.currency, lignes: versLignes(a.items.data, a.currency), derniereFacture: f ? (typeof f === 'string' ? f : f.id) : null,
     finPrevueLe: finPrevueDe(a), finDatee: finPrevueDe(a) !== null && a.cancel_at_period_end !== true, remise: (a.discounts?.length ?? 0) > 0,
   };
 }
@@ -838,7 +872,7 @@ export async function changerLigneAbonnement(transport: TransportStripe, o: {
   const f = a.latest_invoice;
   return {
     enAttente: a.pending_update !== null && a.pending_update !== undefined,
-    lignes: versLignes(a.items.data),
+    lignes: versLignes(a.items.data, a.currency),
     urlFacture: f && typeof f !== 'string' ? (f.hosted_invoice_url ?? null) : null,
   };
 }

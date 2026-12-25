@@ -30,7 +30,7 @@ function vue(
     siegesEnVente: true,
     packsContactsEnVente: true,
     abonnement: async () => abonnement,
-    ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => essai,
+    ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => essai,
     ...(chat ? { chatDuSite: (t: string) => t === 't1' } : {}),
   });
 }
@@ -55,7 +55,7 @@ describe('le lien avec une agence dans la vue (0367)', () => {
     usage: async () => ({ contacts: 0, automations: 0, membres: 1 }),
     modelesDuMois: { etatDuMois: async () => null },
     proEnVente: true, soloEnVente: true, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
-    abonnement: async () => null, ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => essai,
+    abonnement: async () => null, ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => essai,
   })('t1');
   const fini = { formule: 'pro' as const, finLe: new Date('2026-01-01T00:00:00Z') };
 
@@ -72,6 +72,23 @@ describe('le lien avec une agence dans la vue (0367)', () => {
     expect((await avec(null)).agence).toBeNull();
     expect((await avec(null)).essai.possible).toBe(true);
     expect((await avec(null, fini)).essai.termine).not.toBeNull();
+  });
+});
+
+describe('la devise de l’espace (0392)', () => {
+  it('🔴 tous les prix de la vue sont dans sa devise, avec celle-ci, son état et celles en vente', async () => {
+    const v = await creerVueOffre({
+      offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) },
+      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null },
+      proEnVente: true, soloEnVente: true, siegesEnVente: true, packsContactsEnVente: true,
+      suiteDuNumero: async () => null, abonnement: async () => null, ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
+      devises: { enVente: ['eur', 'try'], lire: async () => ({ devise: 'try', figee: true }) },
+    })('t1');
+    expect(v.devise).toEqual({ code: 'try', figee: true, enVente: ['eur', 'try'] });
+    expect([v.prixSolo, v.prixPro, v.prixSiege, v.prixPackContacts, v.prixBusiness]).toEqual([
+      { moisCentimes: 89900, anCentimes: 899000 }, { moisCentimes: 299000, anCentimes: 2990000 }, { moisCentimes: 89900, anCentimes: 899000 },
+      { moisCentimes: 119000, anCentimes: 1428000 }, { moisCentimes: 2099000, siegeMoisCentimes: 59900 },
+    ]);
   });
 });
 
@@ -100,7 +117,7 @@ describe('creerVueOffre', () => {
       modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
       abonnement: async () => null,
-      ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
+      ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
     })('t1');
     expect((await avecContacts('base', 3000)).contactsEnTrop).toBe(2900);
     expect((await avecContacts('base', 101)).contactsEnTrop).toBe(1);
@@ -252,7 +269,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
     siegesEnVente,
     packsContactsEnVente,
     abonnement: async () => null,
-    ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
+    ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
   });
 
   it('🔴 un Pro annuel avec deux sièges : 3 inclus, 2 achetés, la limite à 5, le prix de sa formule lisible', async () => {
@@ -286,7 +303,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
       },
       usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: false,
       suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true, abonnement: async () => null,
-      ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
+      ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
     })('t1');
     expect(v.packsContacts).toEqual({ inclus: 8000, achetes: 2, contactsParPack: 1000, periodicite: 'mois' });
     expect(v.limites.contacts).toBe(10_000);

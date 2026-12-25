@@ -244,6 +244,19 @@ describe('gardes de config en production', () => {
   });
 });
 
+describe('les devises en vente (DEVISES_EN_VENTE)', () => {
+  const lire = (v?: string) => schema.safeParse({ ...prodEnv, ...(v === undefined ? {} : { DEVISES_EN_VENTE: v }) });
+
+  it('absente : l’euro seul ; une liste se lit sans égard aux espaces ni à la casse', () => {
+    expect(lire().data?.DEVISES_EN_VENTE).toEqual(['eur']);
+    expect(lire(' EUR, usd ,try,').data?.DEVISES_EN_VENTE).toEqual(['eur', 'usd', 'try']);
+  });
+
+  it('🔴 une devise inconnue, ou une liste sans l’euro : refus au démarrage', () => {
+    for (const v of ['eur,chf', 'usd,gbp', '']) expect(errPaths(lire(v)), v).toContain('DEVISES_EN_VENTE');
+  });
+});
+
 describe('l’analyse des conversations a un prix connu', () => {
   // Un Business la paie sur son Crédit IA : un modèle sans prix (`src/analysis/cout.ts`) serait gratuit en silence.
   const analyse = (modele: string) => schema.safeParse({ ...prodEnv, CONVERSATION_ANALYSIS_ENABLED: 'true', LLM_API_KEY: 'k', LLM_MODEL: modele });

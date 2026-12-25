@@ -47,6 +47,7 @@ const LIGNE_SIEGE = { id: 'si_siege', quantity: 2, price: { id: 'price_siege_moi
 const abonnement = (o: { statut?: string; packs?: number; prixPack?: string; autres?: unknown[]; facture?: string } = {}) => ({
   id: 'sub_pro1',
   status: o.statut ?? 'active',
+  currency: 'eur',
   latest_invoice: o.facture ?? 'in_avant',
   items: {
     data: [
@@ -63,6 +64,7 @@ const change = (packs: number, o: { enAttente?: boolean; prixPack?: string } = {
   json: {
     id: 'sub_pro1',
     status: 'active',
+    currency: 'eur',
     pending_update: o.enAttente ? { expires_at: 1_900_000_000 } : null,
     latest_invoice: { id: 'in_prorata', status: o.enAttente ? 'open' : 'paid', hosted_invoice_url: 'https://invoice.stripe.com/i/prorata' },
     items: {

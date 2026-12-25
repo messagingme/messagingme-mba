@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : le serveur sait vendre en cinq devises, et n'en vend encore qu'une (migration 0392)
+
+Lot 1 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`, demandé par Julien : des prix ronds et fixes en euros, dollars, livres
+sterling, reals et livres turques, affichés ET prélevés dans la devise de l'espace. Écrit en direct, une relecture indépendante, aucun rouge.
+Livré éteint : `DEVISES_EN_VENTE` vaut `eur`, aucun écran ne change.
+
+- **L'épreuve chez Stripe d'abord, en mode test.** Elle a changé le code avant qu'il existe : la ligne d'un abonnement en livres turques se
+  relit « 15 euros » tant qu'on ne demande pas ses autres devises, un montant posé ne se modifie plus jamais, et un client ne peut pas avoir
+  deux abonnements dans deux devises.
+- **Le piège silencieux** : dès qu'un prix porte plusieurs devises, la page de paiement choisit seule celle du pays du visiteur. Chaque appel
+  dit donc sa devise, euro compris, et un inventaire le vérifie.
+- **Huit contrôles « ce prix est en euros, au bon montant » n'en font plus qu'un**, `ecartDePrix`. Une devise que Stripe ne connaît pas encore
+  pour un prix refuse l'achat, jamais de repli en euros.
+- **Un effet rejouable ne passe pas devant une alerte qui ne part qu'une fois.** L'espace prenait la devise de l'abonnement AVANT l'annonce
+  « Nouveau Pro » : une panne entre les deux faisait rejouer l'événement, l'abonnement n'était plus neuf, et l'annonce était perdue. Trouvé à
+  la relecture, corrigé pour le Pro, la ligne de crédit et les packs.
+
 ## 2026-12-25 : l'agent IA lit six fiches, et jamais deux fois la même
 
 L'agent de notre propre site répondait « vous ne perdez rien » à qui garde son application WhatsApp Business, avec la bonne réponse dans sa base.

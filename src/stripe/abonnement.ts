@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { creerClientStripe, creerSessionAbonnement, creerSessionPortail, lirePrixStripe, programmerFinAbonnement, StripeError } from './client';
+import { creerClientStripe, creerSessionAbonnement, creerSessionPortail, programmerFinAbonnement, StripeError } from './client';
+import { ecartDePrix } from './prix';
 import type { DepsPaiement, StripeConfigure } from './paiement';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
+import { TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 
 /**
  * OUVRIR L'ABONNEMENT DU NUMÉRO FOURNI, ET SON PORTAIL (lot 3c, livraison B, spec
@@ -11,8 +13,8 @@ import { refus, type Issue } from '../lib/issue';
  * et seul le webhook signé enregistre l'abonnement et attribue le numéro.
  */
 
-/** 3,50 € HT par mois (décision de Julien du 2026-10-06), le prix posé chez Stripe, taxe en sus. */
-export const PRIX_NUMERO_HT_CENTIMES = 350;
+/** 3,50 € HT par mois (décision de Julien du 2026-10-06), taxe en sus. Les autres devises : `TARIFS_HT`. */
+export const PRIX_NUMERO_HT_CENTIMES = TARIFS_HT.eur.numero.mois;
 
 /** Les mêmes objets que la recharge, plus le prix du numéro et l'adresse de la console où Stripe renvoie. */
 export interface DepsAbonnement extends DepsPaiement {
@@ -20,6 +22,11 @@ export interface DepsAbonnement extends DepsPaiement {
   prixNumero: string;
   /** L'adresse de la console (`APP_URL`). */
   urlConsole: string;
+  /**
+   * La devise où l'espace paie ses abonnements (`PgDevisesStore.lire`). Requise : un câblage qui l'oublierait prélèverait en
+   * euros un client qui a lu son prix en livres.
+   */
+  deviseDe(tenantId: string): Promise<Devise>;
 }
 
 /**
@@ -30,7 +37,7 @@ export type RetourAbonnement = 'brancher' | 'console' | 'claude' | 'offre';
 const PAGE: Readonly<Record<RetourAbonnement, string>> = { brancher: '/brancher', console: '/connecter-whatsapp', claude: '/paiement-recu', offre: '/offre' };
 
 /** Ce que le portail et le client de l'espace lisent : le numéro (`DepsAbonnement`) et le Pro (`DepsPro`) le partagent. */
-export type DepsPortail = Pick<DepsAbonnement, 'stripe' | 'clients' | 'payeurAutorise' | 'urlConsole'>;
+export type DepsPortail = Pick<DepsAbonnement, 'stripe' | 'clients' | 'payeurAutorise' | 'urlConsole' | 'deviseDe'>;
 
 export const ABONNEMENT_INDISPONIBLE = refus(503, 'abonnement du numéro pas encore disponible', { code: 'abonnement_indisponible' });
 
@@ -55,7 +62,7 @@ export function refusDeStripe(err: StripeError, tenantId: string, geste: string)
 /**
  * Ouvre la session Checkout de l'abonnement du numéro. `payeur` est l'utilisateur de la session, celui du lien, ou la
  * personne du jeton OAuth, jamais une valeur du corps. 🔴 Le prix configuré est relu chez Stripe AVANT tout : il doit
- * valoir 3,50 € HT par mois, en euros, sinon rien n'est créé chez Stripe et le journal le dit.
+ * valoir celui de la grille dans la devise de l'espace, sinon rien n'est créé chez Stripe et le journal le dit.
  */
 export async function ouvrirAbonnement(
   d: DepsAbonnement, tenantId: string, retour: RetourAbonnement, payeur: string,
@@ -64,13 +71,10 @@ export async function ouvrirAbonnement(
   if (s === null || d.prixNumero === '') return ABONNEMENT_INDISPONIBLE;
   if (!(await d.payeurAutorise(payeur))) return ABONNEMENT_INDISPONIBLE;
   try {
-    const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: d.prixNumero });
-    const mensuel = prix.recurrence?.intervalle === 'month' && prix.recurrence.nombre === 1;
-    if (prix.montantCentimes !== PRIX_NUMERO_HT_CENTIMES || prix.devise !== 'eur' || !mensuel) {
-      journaliser('error', 'stripe_prix_numero_incoherent', {
-        tenantId, prix: d.prixNumero, attenduCentimes: PRIX_NUMERO_HT_CENTIMES, luCentimes: prix.montantCentimes, devise: prix.devise,
-        recurrence: prix.recurrence,
-      });
+    const devise = await d.deviseDe(tenantId);
+    const ecart = await ecartDePrix(s, { prix: d.prixNumero, article: 'numero', periodicite: 'mois', devise });
+    if (ecart !== null) {
+      journaliser('error', 'stripe_prix_numero_incoherent', { tenantId, ...ecart });
       return refus(422,
         'L’abonnement du numéro est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
         { code: 'prix_incoherent' });
@@ -79,6 +83,7 @@ export async function ouvrirAbonnement(
       cle: s.cle,
       tenantId,
       prix: d.prixNumero,
+      devise,
       customerId: await clientDeLEspace(d, s, tenantId),
       urlSucces: `${page(d, retour)}?abonnement=recu`,
       urlAbandon: `${page(d, retour)}?abonnement=abandon`,

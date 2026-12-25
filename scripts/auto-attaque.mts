@@ -388,6 +388,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
       finir: async () => null, chezStripe: async () => null, resilier: async () => false,
       finDeDroit: async () => 'sans_packs' as const, invalider: () => undefined, alerter: async () => undefined,
     },
+    suivreDevise: async () => undefined,
   } satisfies StripeWebhookRouteDeps,
   // Le pont du code (lot 3a) : un VRAI secret aussi, et une réserve vide. Une signature fausse ou absente doit tomber
   // avant la réserve (sonde 12).

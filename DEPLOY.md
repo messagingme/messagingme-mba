@@ -289,6 +289,12 @@ Le savoir avant de déployer : la version du code
 (`sudo docker compose run --rm --no-deps mba-api node -p "require('./node_modules/pg-boss/package.json').pgboss.schema"`)
 contre celle de la base (`select version from pgboss.version`). Égales : rien à faire.
 
+## 🔴 Retour arrière d'une image d'avant les devises (migration 0392, plan 2026-12-25-prix-par-devise)
+
+Tant que nos prix Stripe ne portent que l'euro, rien de particulier : l'image d'avant ignore `tenants.devise`. 🔴 Une fois les autres
+montants posés sur ces prix, JAMAIS une image d'avant ce lot : elle ne dit pas sa devise à Stripe, et Checkout choisirait seul celle du pays
+du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, `DEVISES_EN_VENTE=eur` dans le conteneur de l'API suffit.
+
 ## ⚠️ Retour arrière d'une image d'avant « écrire en premier » (migration 0252, lot B de 2026-10-23-shopify-numero-qr)
 
 Une fois des messages Shopify réglés en TEXTE (`shopify_messages.texte`, filière application), une image d'avant ce lot

@@ -27,6 +27,7 @@ function monter(o: {
   essaiPris?: boolean;
   /** L'essai de l'espace, pour le retour en Free : en attente (abandonnable), lancé, ou aucun. */
   essaiEtat?: 'attente' | 'lance' | 'aucun';
+  devises?: OffrePaiementRouteDeps['devises'];
 } = {}) {
   const cap = {
     ouvertures: [] as Array<{ tenantId: string; periodicite: PeriodicitePro; payeur: string }>, portails: [] as string[],
@@ -56,13 +57,14 @@ function monter(o: {
         return { ok: true, valeur: { finPrevueLe: resilier ? '2026-11-12T08:00:00.000Z' : null } };
       }),
       factures: async (tenantId, payeur) => { cap.factures.push({ tenantId, payeur }); return { ok: true, valeur: { factures: [], plusSurStripe: false } }; },
-      tarif: async () => ({ ok: true, valeur: { proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true } }),
+      tarif: async () => ({ ok: true, valeur: { devise: 'eur', proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true } }),
       demarrerPro: o.demarrerPro ?? (async (tenantId, payeur) => { cap.demarrages.push({ tenantId, payeur }); return { ok: true, valeur: { essaiFini: true, paye: true } }; }),
       essai: async (tenantId, formule) => {
         cap.essais.push({ tenantId, formule });
         return formule === 'solo' && o.essaiPris ? { ok: false, statut: 409, erreur: 'déjà pris', details: { code: 'essai_deja_pris' } }
           : { ok: true, valeur: { formule, finLe: '2026-12-31T12:00:00.000Z', nouveau: true } };
       },
+      devises: o.devises ?? { enVente: ['eur'], retenir: async () => ({ devise: 'eur', figee: false, changee: false }) },
       abandonnerEssai: async (tenantId) => {
         cap.abandons.push(tenantId);
         const etat = o.essaiEtat ?? 'attente';
@@ -124,6 +126,49 @@ describe('POST /tenants/:tenantId/offre/essai (2026-12-17)', () => {
     expect(r.json()).toMatchObject({ code: 'essai_deja_pris' });
     expect(cap.journal).toEqual([]);
     await server.close();
+  });
+});
+
+describe('POST /tenants/:tenantId/offre/devise (0392)', () => {
+  /** Un vrai objet à `this`, comme le magasin : une méthode détachée au câblage y échouerait. */
+  class Devises {
+    readonly demandes: unknown[] = [];
+    readonly enVente = ['eur', 'usd', 'try'] as const;
+    constructor(private readonly rendue: { devise: 'eur' | 'usd' | 'try'; figee: boolean; changee: boolean }) {}
+    async retenir(tenantId: string, devise: string, choisie: boolean) { this.demandes.push([tenantId, devise, choisie]); return this.rendue; }
+  }
+  const URL = '/tenants/t1/offre/devise';
+
+  it('🔴 un choix retenu : la devise rendue, et une ligne au journal', async () => {
+    const devises = new Devises({ devise: 'usd', figee: false, changee: true });
+    const { server, cap } = monter({ devises });
+    const r = await poster(server, URL, admin, { devise: 'usd', choisie: true });
+    expect([r.statusCode, r.json()]).toEqual([200, { devise: 'usd', figee: false }]);
+    expect(devises.demandes).toEqual([['t1', 'usd', true]]);
+    expect(cap.journal).toEqual([{ tenant: 't1', userId: 'u1', action: 'offre.devise', detail: { devise: 'usd', choisie: true } }]);
+  });
+
+  it('🔴 un choix sur une devise figée : 409, rien au journal ; une proposition refusée n’est pas une erreur', async () => {
+    const fige = () => monter({ devises: new Devises({ devise: 'try', figee: true, changee: false }) });
+    const choix = fige();
+    const r = await poster(choix.server, URL, admin, { devise: 'usd', choisie: true });
+    expect([r.statusCode, r.json<{ code: string }>().code]).toEqual([409, 'devise_figee']);
+    const propose = fige();
+    const p = await poster(propose.server, URL, admin, { devise: 'usd', choisie: false });
+    expect([p.statusCode, p.json()]).toEqual([200, { devise: 'try', figee: true }]);
+    expect([...choix.cap.journal, ...propose.cap.journal]).toEqual([]);
+  });
+
+  it('🔴 hors des devises en vente : 422, rien n’est écrit ; un corps d’une autre forme : 400 ; un agent : 403', async () => {
+    const devises = new Devises({ devise: 'eur', figee: false, changee: true });
+    const { server } = monter({ devises });
+    const hors = await poster(server, URL, admin, { devise: 'gbp', choisie: true });
+    expect([hors.statusCode, hors.json<{ code: string }>().code]).toEqual([422, 'devise_indisponible']);
+    for (const corps of [{}, { devise: 'usd' }, { devise: 'chf', choisie: true }, { devise: 'usd', choisie: true, prix: 1 }]) {
+      expect((await poster(server, URL, admin, corps)).statusCode, JSON.stringify(corps)).toBe(400);
+    }
+    expect((await poster(server, URL, agent, { devise: 'usd', choisie: true })).statusCode).toBe(403);
+    expect(devises.demandes).toEqual([]);
   });
 });
 
@@ -308,7 +353,7 @@ describe('GET /tenants/:tenantId/offre/tarif', () => {
     const lire = (jeton: string) => server.inject({ method: 'GET', url: '/tenants/t1/offre/tarif', headers: { authorization: `Bearer ${jeton}` } });
     const r = await lire(admin);
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true });
+    expect(r.json()).toEqual({ devise: 'eur', proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true });
     expect((await lire(agent)).statusCode).toBe(403);
     await server.close();
   });

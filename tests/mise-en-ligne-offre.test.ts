@@ -449,7 +449,7 @@ describe('les outils de l’offre (CSM, B10, livraison 6a)', () => {
     });
     expect(payeurs).toEqual([CSM.userId]);
     const avecPro = await outil('get_billing').executer(depsDe(f, m, {
-      factures, tarif: async () => ({ ok: true, valeur: { proHtCentimes: 4900, siegeHtCentimes: null, remise: true } }),
+      factures, tarif: async () => ({ ok: true, valeur: { devise: 'eur', proHtCentimes: 4900, siegeHtCentimes: null, remise: true } }),
     }), T, {}, MOI) as { tarif: unknown };
     expect(avecPro.tarif).toEqual({ pro_ht_eur: 49, siege_ht_eur: null, remise: true });
     // Un tarif illisible chez Stripe ne cache pas les factures : il est dit.

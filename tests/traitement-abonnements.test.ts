@@ -20,6 +20,7 @@ function creer(over: Partial<DepsTraitementAbonnements> = {}) {
     paiementRefuse: async () => {},
     signalerPro: async () => {},
     signalerConversion: async () => {},
+    suivreDevise: async () => {},
     now: () => 1_790_000_000_000,
     ...over,
   });
@@ -90,6 +91,54 @@ describe('le traitement des événements Stripe d’abonnement', () => {
  * L'OPTION DU CRÉDIT WHATSAPP (lot 4a) : aiguillée avant le numéro, ses places toujours RELUES chez Stripe, en retard sans
  * perdre ses places, finie à l'annonce de Stripe avec ses lignes arrêtées.
  */
+describe('🔴 la devise de l’espace suit l’abonnement que Stripe confirme (0392)', () => {
+  const VENTES = ['numero', 'option_credit_whatsapp', 'packs_contacts_business'] as const;
+  function monter(etat: 'enregistre' | 'doublon', panne = false) {
+    const devises: Array<[string, string]> = [];
+    const alertes: string[] = [];
+    const alerter = async (texte: string) => { alertes.push(texte); };
+    const issue = etat === 'enregistre' ? { etat, tenantId: TENANT, nouveau: panne } as const : { etat } as const;
+    const traitement = creer({
+      suivreDevise: async (t, devise) => { if (panne) throw new Error('base tombée'); devises.push([t, devise]); },
+      numero: {
+        ...stripeNumeroInerte, enregistrer: async () => (etat === 'enregistre' ? { etat, numero: '33100000000' } : { etat }),
+        reprendreCampagnes: async () => {}, deduireDeLEssai: async () => {},
+      },
+      option: {
+        ...stripeOptionInerte, enregistrer: async () => issue, chezStripe: async () => ({ statut: 'active', places: 1, finPrevueLe: null }),
+        finDeDroit: async () => 'garde_son_droit', relancerLesLignes: async () => 0, reprendreCampagnes: async () => 0, alerter,
+      },
+      packsBusiness: {
+        ...stripePacksBusinessInerte, enregistrer: async () => issue, chezStripe: async () => ({ statut: 'active', packs: 1 }),
+        finDeDroit: async () => 'garde_son_droit', alerter,
+      },
+    });
+    return { traitement, devises, alertes };
+  }
+  const session = (produit: string) => evenement('checkout.session.completed', {
+    id: 'cs_1', mode: 'subscription', payment_status: 'paid', subscription: 'sub_1', currency: 'brl', metadata: { tenant_id: TENANT, produit },
+  });
+
+  it('le numéro, la ligne de crédit et les packs du Business', async () => {
+    for (const produit of VENTES) {
+      const paye = monter('enregistre');
+      await expect(paye.traitement.traiter(session(produit)), produit).resolves.toEqual({ issue: 'acquitte' });
+      expect(paye.devises, produit).toEqual([[TENANT, 'brl']]);
+      const doublon = monter('doublon');
+      await doublon.traitement.traiter(session(produit));
+      expect(doublon.devises, produit).toEqual([]);
+    }
+  });
+
+  it('🔴 une panne sur la devise rejoue l’événement, et la vente est déjà annoncée : au rejeu elle n’est plus neuve', async () => {
+    for (const [produit, annonce] of [['option_credit_whatsapp', 'Nouvelle option'], ['packs_contacts_business', 'Nouveaux packs']] as const) {
+      const m = monter('enregistre', true);
+      await expect(m.traitement.traiter(session(produit)), produit).rejects.toThrow('base tombée');
+      expect(m.alertes.join(' '), produit).toContain(annonce);
+    }
+  });
+});
+
 describe('l’option du Crédit WhatsApp', () => {
   const META = { tenant_id: TENANT, produit: 'option_credit_whatsapp' };
   function option(o: {
@@ -357,7 +406,7 @@ describe('l’option du Crédit WhatsApp', () => {
     const payee = option({ connue: false, relu: { statut: 'canceled', places: 2, finPrevueLe: null } });
     await payee.traitement.traiter(evenement('invoice.paid', facture()));
     expect(payee.journal).toEqual(['statut:sub_opt:actif']);
-    expect(payee.alertes.join(' ')).toMatch(/Facture de 30,00 € payée pour l'option Ligne de crédit sub_opt .* que Stripe dit canceled : à rembourser/);
+    expect(payee.alertes.join(' ')).toMatch(/Facture de 30\s€ payée pour l'option Ligne de crédit sub_opt .* que Stripe dit canceled : à rembourser/);
     const nulle = option({ connue: false, relu: { statut: 'canceled', places: 2, finPrevueLe: null } });
     await nulle.traitement.traiter(evenement('invoice.paid', { ...facture(), amount_paid: 0 }));
     expect(nulle.alertes).toEqual([]);
@@ -376,7 +425,7 @@ describe('l’option du Crédit WhatsApp', () => {
     const canceled = { statut: 'canceled', places: 2, finPrevueLe: null };
     const apres = option({ connue: false, relu: canceled, finiLe: FIN });
     await apres.traitement.traiter(evenement('invoice.paid', facture('subscription_cycle', APRES)));
-    expect(apres.alertes.join(' ')).toMatch(/Facture de 30,00 € payée .* : à rembourser/);
+    expect(apres.alertes.join(' ')).toMatch(/Facture de 30\s€ payée .* : à rembourser/);
     // Réglée avant la fin : un mois entamé (fin de droit), ou la première facture d'une option payée sans droit.
     const avant = option({ connue: false, relu: canceled, finiLe: FIN });
     await avant.traitement.traiter(evenement('invoice.paid', facture('subscription_create', AVANT)));

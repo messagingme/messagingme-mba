@@ -211,11 +211,11 @@ describe('facturesDeLEspace', () => {
 const lu = (o: { cancel_at?: number | null; cancel_at_period_end?: boolean; discounts?: unknown[]; lignes?: unknown[] } = {}) => ({
   status: 200,
   json: {
-    id: 'sub_1', status: 'active', latest_invoice: 'in_9', cancel_at: o.cancel_at ?? null, cancel_at_period_end: o.cancel_at_period_end ?? false,
+    id: 'sub_1', status: 'active', currency: 'eur', latest_invoice: 'in_9', cancel_at: o.cancel_at ?? null, cancel_at_period_end: o.cancel_at_period_end ?? false,
     discounts: o.discounts ?? [],
     items: { data: o.lignes ?? [
-      { id: 'si_pro', quantity: 1, current_period_end: FIN_PERIODE, price: { id: 'price_pro_mois', unit_amount: 3900 } },
-      { id: 'si_siege', quantity: 2, current_period_end: FIN_PERIODE, price: { id: 'price_siege_mois', unit_amount: 1200 } },
+      { id: 'si_pro', quantity: 1, current_period_end: FIN_PERIODE, price: { id: 'price_pro_mois', currency: 'eur', unit_amount: 3900 } },
+      { id: 'si_siege', quantity: 2, current_period_end: FIN_PERIODE, price: { id: 'price_siege_mois', currency: 'eur', unit_amount: 1200 } },
     ] },
   },
 });
@@ -237,31 +237,31 @@ describe('finPrevueChezStripe : la fin relue pour le webhook (2026-10-26)', () =
 describe('tarifDuPro : le prix de l’abonné, pas la grille (2026-10-26)', () => {
   it('🔴 le Pro et le prix d’un siège, lus sur les lignes de l’abonnement, et la remise', async () => {
     const { d } = monter({ reponses: [lu({ discounts: ['di_1'] })] });
-    expect(await tarifDuPro(d, 't1', 'u1')).toEqual({ ok: true, valeur: { proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true } });
+    expect(await tarifDuPro(d, 't1', 'u1')).toEqual({ ok: true, valeur: { devise: 'eur', proHtCentimes: 3900, siegeHtCentimes: 1200, remise: true } });
   });
 
   it('sans siège ni remise ; une ligne du Pro sans prix fixe : prix inconnu (la console garde la grille)', async () => {
-    const seul = monter({ reponses: [lu({ lignes: [{ id: 'si_pro', quantity: 1, price: { id: 'price_pro_an', unit_amount: 39000 } }] })] });
-    expect(await tarifDuPro(seul.d, 't1', 'u1')).toEqual({ ok: true, valeur: { proHtCentimes: 39000, siegeHtCentimes: null, remise: false } });
-    const variable = monter({ reponses: [lu({ lignes: [{ id: 'si_pro', quantity: 1, price: { id: 'price_pro_mois', unit_amount: null } }] })] });
+    const seul = monter({ reponses: [lu({ lignes: [{ id: 'si_pro', quantity: 1, price: { id: 'price_pro_an', currency: 'eur', unit_amount: 39000 } }] })] });
+    expect(await tarifDuPro(seul.d, 't1', 'u1')).toEqual({ ok: true, valeur: { devise: 'eur', proHtCentimes: 39000, siegeHtCentimes: null, remise: false } });
+    const variable = monter({ reponses: [lu({ lignes: [{ id: 'si_pro', quantity: 1, price: { id: 'price_pro_mois', currency: 'eur', unit_amount: null } }] })] });
     expect(await tarifDuPro(variable.d, 't1', 'u1')).toMatchObject({ ok: true, valeur: { proHtCentimes: null } });
   });
 
   it('🔴 un siège à un prix qui n’est plus configuré (le tarif a changé) ne gonfle pas le Pro : prix inconnu, la grille sert', async () => {
     const ancien = monter({ reponses: [lu({ lignes: [
-      { id: 'si_pro', quantity: 1, price: { id: 'price_pro_mois', unit_amount: 3900 } },
-      { id: 'si_siege', quantity: 2, price: { id: 'price_siege_ancien', unit_amount: 1200 } },
+      { id: 'si_pro', quantity: 1, price: { id: 'price_pro_mois', currency: 'eur', unit_amount: 3900 } },
+      { id: 'si_siege', quantity: 2, price: { id: 'price_siege_ancien', currency: 'eur', unit_amount: 1200 } },
     ] })] });
     expect(await tarifDuPro(ancien.d, 't1', 'u1')).toMatchObject({ ok: true, valeur: { proHtCentimes: null } });
   });
 
   it('🔴 un pack de contacts (2026-11-24) ne fait perdre ni le prix du Pro ni celui du siège : sa ligne est mise à part', async () => {
     const avecPack = monter({ reponses: [lu({ lignes: [
-      { id: 'si_pro', quantity: 1, price: { id: 'price_pro_mois', unit_amount: 3900 } },
-      { id: 'si_siege', quantity: 1, price: { id: 'price_siege_mois', unit_amount: 1200 } },
-      { id: 'si_pack', quantity: 2, price: { id: 'price_pack_mois', unit_amount: 2000 } },
+      { id: 'si_pro', quantity: 1, price: { id: 'price_pro_mois', currency: 'eur', unit_amount: 3900 } },
+      { id: 'si_siege', quantity: 1, price: { id: 'price_siege_mois', currency: 'eur', unit_amount: 1200 } },
+      { id: 'si_pack', quantity: 2, price: { id: 'price_pack_mois', currency: 'eur', unit_amount: 2000 } },
     ] })] });
-    expect(await tarifDuPro(avecPack.d, 't1', 'u1')).toEqual({ ok: true, valeur: { proHtCentimes: 3900, siegeHtCentimes: 1200, remise: false } });
+    expect(await tarifDuPro(avecPack.d, 't1', 'u1')).toEqual({ ok: true, valeur: { devise: 'eur', proHtCentimes: 3900, siegeHtCentimes: 1200, remise: false } });
   });
 
   it('sans Pro vivant : 409 ; Stripe absent ou payeur refusé : 503 ; un refus de Stripe : 422, sans son message', async () => {

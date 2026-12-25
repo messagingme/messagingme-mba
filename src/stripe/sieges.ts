@@ -1,7 +1,8 @@
-import { changerLigneAbonnement, lireAbonnementStripe, lirePrixStripe, StripeError, type LigneAbonnement } from './client';
+import { changerLigneAbonnement, lireAbonnementStripe, StripeError, type LigneAbonnement } from './client';
+import { ecartDePrix } from './prix';
 import { refusDeStripe } from './abonnement';
 import type { StripeConfigure } from './paiement';
-import { DROITS, PRIX_SIEGE_HT_CENTIMES } from '../offres/offres';
+import { DROITS } from '../offres/offres';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
 
@@ -35,9 +36,6 @@ export interface DepsSieges {
 }
 
 export const SIEGES_INDISPONIBLES = refus(503, 'Les utilisateurs en plus ne sont pas encore en vente : contactez-nous.', { code: 'sieges_indisponibles' });
-
-/** La récurrence que doit porter chaque prix du siège chez Stripe. */
-const RECURRENCE = { mois: 'month', an: 'year' } as const;
 
 /**
  * Le changement demandé : d'où l'écran part (`depuis`, les sièges qu'il a lus) et où il va (`cible`), un siège à la fois
@@ -96,15 +94,10 @@ export async function changerSieges(d: DepsSieges, tenantId: string, demande: De
       return noter(d, tenantId, pro.abonnementId, await relire(s, pro.abonnementId, estSiege), `retiré (${actuel} vers ${cible})`);
     }
 
-    // 🔴 Le prix configuré est relu chez Stripe AVANT d'écrire : 15 € par mois ou 150 € par an, en euros, sinon rien.
-    const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixSiege });
-    const attendu = PRIX_SIEGE_HT_CENTIMES[pro.periodicite];
-    const recurrenceJuste = prix.recurrence?.intervalle === RECURRENCE[pro.periodicite] && prix.recurrence.nombre === 1;
-    if (prix.montantCentimes !== attendu || prix.devise !== 'eur' || !recurrenceJuste) {
-      journaliser('error', 'stripe_prix_siege_incoherent', {
-        tenantId, periodicite: pro.periodicite, prix: prixSiege, attenduCentimes: attendu, luCentimes: prix.montantCentimes,
-        devise: prix.devise, recurrence: prix.recurrence,
-      });
+    // 🔴 Le prix configuré est relu chez Stripe AVANT d'écrire : celui de la grille, dans la devise du Pro, sinon rien.
+    const ecart = await ecartDePrix(s, { prix: prixSiege, article: 'siege', periodicite: pro.periodicite, devise: a.devise });
+    if (ecart !== null) {
+      journaliser('error', 'stripe_prix_siege_incoherent', { tenantId, periodicite: pro.periodicite, ...ecart });
       return refus(422, 'Les utilisateurs en plus sont momentanément indisponibles : leur tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
         { code: 'prix_incoherent' });
     }

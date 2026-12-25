@@ -6652,7 +6652,7 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   ouvre une session Checkout en mode abonnement (`ouvrirPro`, `src/stripe/pro.ts`) sur `STRIPE_PRIX_PRO_MOIS` ou
   `STRIPE_PRIX_PRO_AN` (posés ensemble ou aucun ; absents, 503 `pro_indisponible`, et la vue de l'offre rend `prixPro`
   nul, donc la console montre le Support au lieu des boutons). Le prix est relu chez Stripe et recoupé avec
-  `PRIX_PRO_HT_CENTIMES` (sinon 422 `prix_incoherent`) ; la métadonnée `produit: pro` est posée sur la session ET sur
+  la grille, dans la devise de l'espace (sinon 422 `prix_incoherent`) ; la métadonnée `produit: pro` est posée sur la session ET sur
   l'abonnement, et le code promo est ouvert. Le retour dépend de l'appelant (`RetourPro`) : la console revient sur `/offre`,
   l'outil MCP `subscribe_pro` sur la page publique `/paiement-recu?produit=pro`, faute de session de console. Un espace déjà Pro reçoit le portail (`portail: true`), que
   `POST .../offre/portail` ouvre aussi ; une Entreprise sans Pro vivant est refusée (409 `deja_entreprise`), un Business
@@ -6665,6 +6665,21 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   `no_payment_required` (code promo à 100 %) ouvre le Pro comme un paiement ; `en_retard` reste Pro, seul `fini_le`
   (`customer.subscription.deleted`, raison `impaye` si Stripe dit `payment_failed` ou `payment_disputed`) le termine, et
   `finir` dit si c'est la première fin (un rejeu ne réalerte pas).
+  🔴 **Un espace lit et paie ses abonnements dans UNE devise** (`tenants.devise`, migration 0392, `PgDevisesStore`,
+  `src/offres/devise.pg.ts`). La grille (`TARIFS_HT`, `web/lib/partage/devises.ts`) porte un prix rond par devise, posé tel quel
+  sur le même prix Stripe (`currency_options`) : rien n'est converti. `null` se lit euro ; une devise PROPOSÉE d'après le
+  pays (`deviseDuPays`) ne remplit qu'un vide, une devise CHOISIE remplace (`POST /tenants/:tenantId/offre/devise`), et un
+  abonnement vivant la fige, parce que Stripe refuse deux devises d'abonnement chez un même client. Une agence et ses clients
+  restent en euros, les recharges aussi. Quatre règles :
+  - **toute création chez Stripe dit sa `currency`**, l'euro compris : sur un prix à plusieurs devises, Checkout choisirait
+    seul celle du pays du visiteur (`tests/stripe-devises.test.ts` lit les créations) ;
+  - **le prix se recoupe par `ecartDePrix`** (`src/stripe/prix.ts`) : montant, période, taxe en sus. Un montant absent
+    refuse, jamais un repli en euros ;
+  - **ce qui s'ajoute à un abonnement suit SA devise**, relue chez Stripe, pas celle de l'espace. Sur une ligne, Stripe rend
+    l'euro du prix : le montant payé n'est que dans `currency_options`, à demander (`tarifs`) ;
+  - **le webhook a le dernier mot** : la devise d'un abonnement confirmé devient celle de l'espace (`suivre`).
+  `DEVISES_EN_VENTE` (défaut `eur`, lue par l'API seule) ouvre une devise une fois ses montants posés sur CHAQUE prix ;
+  l'en retirer n'arrête que les nouveaux. ⚠️ Un montant posé chez Stripe ne se change plus : une révision crée un nouveau prix.
   🔴 **Le Pro se gère depuis la console** (2026-10-26, `src/stripe/gestion-pro.ts`). La vue de l'offre porte `abonnement`
   (`PgAbonnementsOffreStore.resume` : le vivant, sinon le dernier fini, avec `cree_le`), son statut calculé une seule fois
   par `statutDuPro` (`src/offres/vue.ts`, fini > en retard > fin posée > essai > actif) ; `prochaineEcheanceLe` est nul en

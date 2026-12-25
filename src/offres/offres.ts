@@ -1,3 +1,5 @@
+import { TARIFS_HT } from '../../web/lib/partage/devises';
+
 /**
  * LES OFFRES ET LEURS LIMITES (lot 6, spec `docs/superpowers/specs/2026-10-07-offres-et-limites-design.md`).
  *
@@ -259,13 +261,13 @@ export const GRACE_RETOUR_BASE_JOURS = 30;
  * taxe en sus. La route de paiement les recoupe avec le prix posé chez Stripe AVANT d'ouvrir un paiement, et la vue de
  * l'offre les montre à la console : jamais recopiés ailleurs.
  */
-export const PRIX_PRO_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { mois: 4900, an: 49000 };
+export const PRIX_PRO_HT_CENTIMES = TARIFS_HT.eur.pro;
 
 /**
  * Les prix HT du Solo, en centimes (spec du 2026-12-16, décision de Julien) : 15 € par mois, 150 € par an, sans essai. Mêmes
  * règles que ceux du Pro : recoupés avec le prix posé chez Stripe avant tout paiement, montrés par la vue de l'offre.
  */
-export const PRIX_SOLO_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { mois: 1500, an: 15000 };
+export const PRIX_SOLO_HT_CENTIMES = TARIFS_HT.eur.solo;
 
 /** Les formules que l'abonnement d'offre Stripe peut porter (`abonnements_offre.formule`, migration 0360). */
 export type FormulePayee = Extract<Offre, 'solo' | 'pro'>;
@@ -286,7 +288,7 @@ export const ESSAI_SOLO_JOURS = 7;
  * mois, 150 € par an, selon la formule du Pro. La route d'achat les recoupe avec le prix posé chez Stripe, la vue de
  * l'offre et le refus d'une invitation les montrent : jamais recopiés ailleurs.
  */
-export const PRIX_SIEGE_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { mois: 1500, an: 15000 };
+export const PRIX_SIEGE_HT_CENTIMES = TARIFS_HT.eur.siege;
 
 /**
  * LES PACKS DE CONTACTS DU PRO (décision de Julien du 2026-11-24, plan
@@ -297,15 +299,15 @@ export const PRIX_SIEGE_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { 
  * 2026-11-26, au prix mensuel seulement, sur un abonnement Stripe à part (`src/stripe/packs-business.ts`).
  */
 export const CONTACTS_PAR_PACK = 1000;
-export const PRIX_PACK_CONTACTS_HT_CENTIMES: Readonly<{ mois: number; an: number }> = { mois: 2000, an: 24000 };
+export const PRIX_PACK_CONTACTS_HT_CENTIMES = TARIFS_HT.eur.packContacts;
 
 /**
  * Les prix HT du Business, en centimes (spec du 2026-10-27) : 349 € par mois, et 10 € par mois l'utilisateur au-delà des 5
  * inclus. Aucun prix Stripe : Julien pose le Business dans `/ops` et le facture lui-même. La vue de l'offre les montre, la
  * vitrine les recopie sous le contrôle de `tests/vitrine-pages.test.ts` : jamais écrits ailleurs.
  */
-export const PRIX_BUSINESS_HT_CENTIMES: Readonly<{ mois: number }> = { mois: 34900 };
-export const PRIX_SIEGE_BUSINESS_HT_CENTIMES: Readonly<{ mois: number }> = { mois: 1000 };
+export const PRIX_BUSINESS_HT_CENTIMES = TARIFS_HT.eur.business;
+export const PRIX_SIEGE_BUSINESS_HT_CENTIMES = TARIFS_HT.eur.siegeBusiness;
 
 /**
  * Les droits d'un espace : ceux de son offre, et pour l'Entreprise ou le Business la surcharge de l'exploitation. Copie

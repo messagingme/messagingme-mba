@@ -131,7 +131,7 @@ const FIN = new Date('2026-11-08T10:00:00Z');
 const fin = (o: Partial<FinDuPro> = {}): FinDuPro => ({
   tenantId: T, abonnementPro: 'sub_PRO', livemode: true, raison: 'resiliation', finiLe: FIN, rendreNumero: false,
   // Le Pro finit à sa fin PRÉVUE, donc annoncée (console, Claude, e-mail) : le cas où le numéro seul se recrée.
-  finPrevueLe: FIN, customerId: 'cus_A', carte: 'pm_PRO', ...o,
+  finPrevueLe: FIN, customerId: 'cus_A', carte: 'pm_PRO', devise: 'eur', ...o,
 });
 const CREE: ReponseStripe = { status: 200, json: { id: 'sub_NEUF', status: 'active', items: { data: [{ current_period_end: 1_800_000_000 }] } } };
 
@@ -141,10 +141,21 @@ describe('à la fin du Pro', () => {
     expect(await surFinDuPro(m.d, fin())).toBe('recree');
     expect(m.transport.appels).toHaveLength(1);
     const corps = Object.fromEntries(m.transport.appels[0]!.corps);
-    expect(corps).toMatchObject({ customer: 'cus_A', 'items[0][price]': 'price_numero', default_payment_method: 'pm_PRO', 'metadata[tenant_id]': T });
+    expect(corps).toMatchObject({ customer: 'cus_A', currency: 'eur', 'items[0][price]': 'price_numero', default_payment_method: 'pm_PRO', 'metadata[tenant_id]': T });
     // Un rejeu de la fin (Stripe rejoue) retrouve le même abonnement, jamais un second.
     expect(m.transport.appels[0]!.cle).toBe('numero-apres-pro-sub_PRO');
     expect(m.journal).toEqual([`enregistre:sub_NEUF:${new Date(1_800_000_000 * 1000).toISOString()}`]);
+  });
+
+  it('🔴 un Pro en reals : le numéro seul garde sa devise ; une devise inconnue ne recrée rien', async () => {
+    const m = monter({ reponses: [CREE] });
+    expect(await surFinDuPro(m.d, fin({ devise: 'brl' }))).toBe('recree');
+    expect(m.transport.appels[0]!.corps.get('currency')).toBe('brl');
+    expect(m.alertes.join(' ')).toMatch(/23\sR\$ HT par mois/);
+    const inconnue = monter();
+    expect(await surFinDuPro(inconnue.d, fin({ devise: null }))).toBe('porte');
+    expect(inconnue.transport.appels).toEqual([]);
+    expect(inconnue.alertes).toHaveLength(1);
   });
 
   it('🔴 impayé : rien chez Stripe, l’espace reçoit une ligne finie à la fin du Pro, et le lot 4 suspend puis libère', async () => {

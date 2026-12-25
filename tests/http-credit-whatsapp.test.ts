@@ -124,6 +124,7 @@ function achat(o: {
       clients: { clientDe: async () => null, retenirClient: async (_t, _l, c) => c },
       payeurAutorise: async () => o.payeur ?? true,
       urlConsole: 'https://console.exemple',
+      deviseDe: async () => 'eur',
       prixOption: o.prixOption ?? 'price_opt',
       options: {
         vivante: async () => (o.optionVivante ? {

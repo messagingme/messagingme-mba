@@ -13,6 +13,7 @@ import type { FinDuProDescendu } from './descente-solo';
 import { MARGE_FIN_PREVUE_MS } from '../offres/numero-inclus';
 import { finPrevueDe } from './client';
 import { lienTableauStripe } from './liens';
+import { estDevise, prixLisible, type Devise } from '../../web/lib/partage/devises';
 
 /**
  * L'e-mail de l'arrêt de l'option se dit dans les jours qui suivent sa fin, pas au-delà (relecture du lot C5, jaune 4) :
@@ -169,6 +170,8 @@ export interface DepsTraitementAbonnements {
    * facture, et chaque essai raté redonne un `invoice.payment_failed`. Ne lève jamais (`creerPaiementRefuse`).
    */
   paiementRefuse(p: { tenantId: string; offre: 'pro' | 'numero' | 'option_credit_whatsapp'; factureId: string }): Promise<void>;
+  /** `PgDevisesStore.suivre` : la devise de l'abonnement que Stripe confirme devient celle de l'espace. */
+  suivreDevise(tenantId: string, devise: Devise): Promise<void>;
   /**
    * La conversion de nos publicités (pixel, lot 2, `src/pub/`) : le premier paiement RÉEL de l'offre d'un espace. Appelé à
    * chaque facture payée non nulle, rejeux compris : la réservation en garde une par espace. Ne lève jamais.
@@ -321,6 +324,14 @@ const abonnementProSchema = z.object({
 
 const PERIODICITE_DE_STRIPE: Readonly<Record<string, PeriodiciteOffre>> = { month: 'mois', year: 'an' };
 const idDe = (v: string | { id: string }): string => (typeof v === 'string' ? v : v.id);
+/** La devise de l'objet : une session, un abonnement et une facture la disent sous le même nom. `null` : aucune des nôtres. */
+const deviseSchema = z.object({ currency: z.string() });
+const deviseDe = (objet: unknown): Devise | null => {
+  const lu = deviseSchema.safeParse(objet);
+  return lu.success && estDevise(lu.data.currency) ? lu.data.currency : null;
+};
+/** Le montant d'une facture pour une alerte, dans sa devise. */
+const montantDe = (e: EvenementStripeVerifie, centimes: number): string => prixLisible(centimes, deviseDe(e.objet) ?? 'eur', 'fr');
 const raisonDeLaFin = (reason: string | null | undefined): RaisonFinOffre =>
   (reason === 'payment_failed' || reason === 'payment_disputed' ? 'impaye' : 'resiliation');
 
@@ -406,7 +417,17 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
     return { issue: 'illisible', domaine };
   }
 
-  async function enregistrerNumero(a: {
+  /**
+   * L'espace prend la devise de l'abonnement que Stripe confirme (`PgDevisesStore.suivre`). Seulement après un
+   * enregistrement : un vieil événement rejoué, sur un abonnement fini, ne change rien.
+   */
+  async function suivreDevise(e: EvenementStripeVerifie, tenantId: string): Promise<void> {
+    const devise = deviseDe(e.objet);
+    if (devise === null) journaliser('warn', 'stripe_devise_inconnue', { tenantId, evenement: e.id, type: e.type });
+    else await deps.suivreDevise(tenantId, devise);
+  }
+
+  async function enregistrerNumero(e: EvenementStripeVerifie, a: {
     tenantId: string;
     abonnementId: string;
     livemode: boolean;
@@ -424,6 +445,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       await deps.numero.alerter(`L'espace supprimé ${a.tenantId} paie encore son abonnement ${a.abonnementId} : à résilier chez Stripe. ${lienTableauStripe('subscriptions', a.abonnementId, a.livemode)}`);
       return;
     }
+    if (issue.etat === 'enregistre') await suivreDevise(e, a.tenantId);
     // Un réabonnement payé rend le numéro : les campagnes en pause sur sa suspension repartent.
     if (issue.etat === 'enregistre') await deps.numero.reprendreCampagnes(a.tenantId);
     // Payé pendant l'essai du Pro (lot 2 du 2026-11-17) : ses 3,50 € se déduisent de la première facture du Pro. Rejouable.
@@ -471,6 +493,8 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
             ? `Nouveau ${nom} en essai : espace ${issue.tenantId} (${a.abonnementId}, ${rythme}${a.essaiFinLe ? `, fin de l'essai le ${a.essaiFinLe.toISOString().slice(0, 10)}` : ''}).`
             : `Nouveau ${nom} : espace ${issue.tenantId} (${a.abonnementId}, ${rythme}).`);
         }
+        // Après l'alerte, qui ne part qu'une fois : une panne ici rejoue l'événement, et l'abonnement n'est alors plus neuf.
+        await suivreDevise(e, issue.tenantId);
         // Rejouable : une panne du premier passage ne doit jamais perdre l'effet sur le numéro inclus.
         // 🔴 Jamais pour un Solo (spec du 2026-12-16) : il n'inclut pas le numéro fourni, dont l'abonnement payé à part doit
         // continuer. L'arrêter couperait un numéro que plus rien ne paie.
@@ -551,6 +575,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
             finPrevueLe: a.finPrevueLe,
             customerId: lu.data.customer ? idDe(lu.data.customer) : null,
             carte: lu.data.default_payment_method ? idDe(lu.data.default_payment_method) : null,
+            devise: deviseDe(e.objet),
           });
           // La descente en Solo (lot 1b) : ce Pro a été résilié pour descendre. Après le numéro (recréé en numéro seul sur la
           // même carte), le Solo est créé sur elle. Une résiliation pour impayé ne crée rien : la carte vient d'être refusée.
@@ -562,6 +587,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
               tenantId: a.tenantId, abonnementPro: a.abonnementId, livemode: e.livemode, periodicite: a.periodicite,
               customerId: lu.data.customer ? idDe(lu.data.customer) : null,
               carte: lu.data.default_payment_method ? idDe(lu.data.default_payment_method) : null,
+              devise: deviseDe(e.objet),
             });
           }
           // L'option du Crédit WhatsApp que plus aucune offre ne permet (ni Business ni Entreprise) se résilie (lot 4a).
@@ -692,7 +718,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
       if (!lu.success) return illisible(e, 'numero');
       // Un code promo à 100 % rend `no_payment_required` : le numéro est dû comme après un paiement (comme le Pro).
       if (lu.data.payment_status !== 'paid' && lu.data.payment_status !== 'no_payment_required') return ACQUITTE;
-      await enregistrerNumero({
+      await enregistrerNumero(e, {
         tenantId: lu.data.metadata.tenant_id,
         abonnementId: idDe(lu.data.subscription),
         livemode: e.livemode,
@@ -747,7 +773,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
     }
     const meta = metaNumeroSchema.safeParse(details.metadata ?? {});
     if (meta.success) {
-      await enregistrerNumero({ tenantId: meta.data.tenant_id, abonnementId, livemode: e.livemode, periodeFin: finFacture });
+      await enregistrerNumero(e, { tenantId: meta.data.tenant_id, abonnementId, livemode: e.livemode, periodeFin: finFacture });
     }
     return ACQUITTE;
   }
@@ -848,7 +874,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         // impayé, payée à la main) : de l'argent reçu pour rien, qui passait sans trace (relecture des jaunes d'avant la
         // vente, jaune 3). Pas encore payée (`incomplete`), sans facture : aucune place n'existe, rien à dire.
         if (facture !== null && (await aRembourser(abonnementId, facture))) {
-          await deps.option.alerter(`Facture de ${(facture.centimes / 100).toFixed(2).replace('.', ',')} € payée pour l'option Ligne de crédit ${abonnementId} de l'espace ${tenantId}, que Stripe dit ${lu.statut} : à rembourser. ${lien}`);
+          await deps.option.alerter(`Facture de ${montantDe(e, facture.centimes)} payée pour l'option Ligne de crédit ${abonnementId} de l'espace ${tenantId}, que Stripe dit ${lu.statut} : à rembourser. ${lien}`);
         }
         return;
       }
@@ -886,6 +912,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
             : ' : ligne à poser sous 24 h ouvrées';
           await deps.option.alerter(`Nouvelle option Ligne de crédit : espace ${issue.tenantId} (${abonnementId}), ${places} numéro${places > 1 ? 's' : ''}${suite}.`);
         }
+        await suivreDevise(e, issue.tenantId);
       } else if (issue.etat === 'doublon') {
         await deps.option.alerter(`Option Ligne de crédit en double : ${abonnementId} pour l'espace ${tenantId}, qui en a déjà une vivante. À annuler et rembourser chez Stripe.`);
       } else if (issue.etat === 'fini') {
@@ -1012,7 +1039,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         // Une facture réglée sur un abonnement que Stripe dit fini (restée ouverte après une résiliation, payée à la main) :
         // de l'argent reçu pour rien. Pas encore payé (`incomplete`), sans facture : aucun pack n'existe, rien à dire.
         if (facture !== null && facture > 0) {
-          await p.alerter(`Facture de ${(facture / 100).toFixed(2).replace('.', ',')} € payée pour les packs de contacts ${abonnementId} de l'espace ${tenantId}, que Stripe dit ${lu.statut} : à vérifier, et à rembourser si elle a été réglée après la fin. ${lien(abonnementId)}`);
+          await p.alerter(`Facture de ${montantDe(e, facture)} payée pour les packs de contacts ${abonnementId} de l'espace ${tenantId}, que Stripe dit ${lu.statut} : à vérifier, et à rembourser si elle a été réglée après la fin. ${lien(abonnementId)}`);
         }
         return;
       }
@@ -1036,6 +1063,7 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         if (issue.nouveau) {
           await p.alerter(`Nouveaux packs de contacts du Business : espace ${issue.tenantId} (${abonnementId}), ${packs} pack${packs > 1 ? 's' : ''}, soit ${packs * CONTACTS_PAR_PACK} contacts de plus.`);
         }
+        await suivreDevise(e, issue.tenantId);
       } else if (issue.etat === 'doublon') {
         await p.alerter(`Packs de contacts du Business en double : ${abonnementId} pour l'espace ${tenantId}, qui a déjà un abonnement des packs vivant. À annuler et rembourser chez Stripe. ${lien(abonnementId)}`);
       } else {

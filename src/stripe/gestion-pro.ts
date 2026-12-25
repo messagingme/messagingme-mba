@@ -86,6 +86,8 @@ export async function finPrevueChezStripe(d: Pick<DepsGestionPro, 'stripe'>, abo
  * l'ouverture de la page, jamais dans la vue de l'offre, lue à chaque page de la console.
  */
 export interface TarifPro {
+  /** La devise de l'abonnement, en minuscules : celle des deux prix. */
+  devise: string;
   /** Le prix HT du Pro par période, en centimes ; `null` si une ligne n'a pas de prix fixe. */
   proHtCentimes: number | null;
   /** Le prix HT d'un utilisateur payé en plus, par période ; `null` sans siège payé. */
@@ -99,7 +101,7 @@ export async function tarifDuPro(d: DepsGestionPro, tenantId: string, payeur: st
   const pro = await d.proVivant(tenantId);
   if (pro === null) return refus(409, 'Cet espace n’a pas de Pro en cours.', { code: 'aucun_pro' });
   try {
-    const a = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: pro.abonnementId });
+    const a = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: pro.abonnementId, tarifs: true });
     const estSiege = (prix: string): boolean => d.prixSiege.includes(prix);
     const lignesPro = a.lignes.filter((l) => !estSiege(l.prix) && !d.prixPacksContacts.includes(l.prix));
     const siege = a.lignes.find((l) => estSiege(l.prix) && l.quantite > 0);
@@ -107,7 +109,7 @@ export async function tarifDuPro(d: DepsGestionPro, tenantId: string, payeur: st
     // reconnu et s'ajouterait au Pro (relecture du 2026-10-26). La console garde alors la grille.
     const seule = lignesPro.length === 1 ? lignesPro[0]! : null;
     const proHtCentimes = seule !== null && seule.montantCentimes !== null ? seule.montantCentimes * seule.quantite : null;
-    return { ok: true, valeur: { proHtCentimes, siegeHtCentimes: siege?.montantCentimes ?? null, remise: a.remise } };
+    return { ok: true, valeur: { devise: a.devise, proHtCentimes, siegeHtCentimes: siege?.montantCentimes ?? null, remise: a.remise } };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
     journaliser('error', 'stripe_tarif_pro_impossible', {

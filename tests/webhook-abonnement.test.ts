@@ -42,6 +42,7 @@ function monter(o: { connus?: string[]; issue?: IssueEnregistrement; livemode?: 
     paiementRefuse: async (p) => { cap.paiementsRefuses.push(p); },
     signalerPro: async () => {},
     signalerConversion: async () => {},
+    suivreDevise: async () => {},
     numero: {
       enregistrer: async (a) => {
         if (o.enregistrerLeve) throw o.enregistrerLeve;

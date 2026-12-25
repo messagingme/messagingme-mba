@@ -1,8 +1,9 @@
-import { creerAbonnementSolo, lirePrixStripe, StripeError, type TransportStripe } from './client';
+import { creerAbonnementSolo, StripeError, type TransportStripe } from './client';
+import { ecartDePrix } from './prix';
 import { lienTableauStripe } from './liens';
-import { PRIX_SOLO_HT_CENTIMES } from '../offres/offres';
 import type { IssueEnregistrementPro, PeriodiciteOffre } from '../offres/abonnements-offre.pg';
 import { journaliser } from '../lib/journal';
+import type { Devise } from '../../web/lib/partage/devises';
 
 /**
  * LE SOLO CRÉÉ À LA FIN D'UN PRO DESCENDU (spec Solo, lot 1b, décision de Julien du 2026-12-16). Descendre du Pro au Solo,
@@ -39,11 +40,11 @@ export interface FinDuProDescendu {
   periodicite: PeriodiciteOffre;
   customerId: string | null;
   carte: string | null;
+  /** La devise du Pro fini : le Solo la garde. `null` si Stripe n'en dit aucune des nôtres. */
+  devise: Devise | null;
 }
 
 export type IssueDescenteSolo = 'cree' | 'deja' | 'a_la_main' | 'en_cours' | 'doublon';
-
-const RECURRENCE: Readonly<Record<PeriodiciteOffre, string>> = { mois: 'month', an: 'year' };
 
 export async function creerSoloApresDescente(d: DepsDescenteSolo, f: FinDuProDescendu): Promise<IssueDescenteSolo> {
   const lien = lienTableauStripe('subscriptions', f.abonnementPro, f.livemode);
@@ -57,17 +58,15 @@ export async function creerSoloApresDescente(d: DepsDescenteSolo, f: FinDuProDes
   if (s === null || s.livemode !== f.livemode) return aLaMain('Stripe n’est pas configuré dans le mode de ce Pro');
   if (prix === '') return aLaMain('le Solo n’est pas en vente, ses prix ne sont pas posés');
   if (f.customerId === null || f.carte === null) return aLaMain('le Pro n’avait ni client ni carte lisibles');
+  if (f.devise === null) return aLaMain('la devise du Pro n’est pas l’une des nôtres');
   // Déjà fait (un rejeu), ou un autre abonnement vit : rien n'est créé, rien n'est prélevé.
   if (await d.abonnementVivant(f.tenantId)) return 'deja';
   try {
     // 🔴 Le prix recoupé avec la grille, comme à l'ouverture d'un paiement : un prix mal posé ne se prélève jamais.
-    const p = await lirePrixStripe(s.transport, { cle: s.cle, prix });
-    const recurrenceJuste = p.recurrence?.intervalle === RECURRENCE[f.periodicite] && p.recurrence.nombre === 1;
-    if (p.montantCentimes !== PRIX_SOLO_HT_CENTIMES[f.periodicite] || p.devise !== 'eur' || !recurrenceJuste) {
-      return aLaMain(`le prix ${prix} ne recoupe pas la grille du Solo`);
-    }
+    const ecart = await ecartDePrix(s, { prix, article: 'solo', periodicite: f.periodicite, devise: f.devise });
+    if (ecart !== null) return aLaMain(`le prix ${prix} ne recoupe pas la grille du Solo en ${f.devise}`);
     const cree = await creerAbonnementSolo(s.transport, {
-      cle: s.cle, tenantId: f.tenantId, customerId: f.customerId, prix, carte: f.carte, periodicite: f.periodicite,
+      cle: s.cle, tenantId: f.tenantId, customerId: f.customerId, prix, devise: f.devise, carte: f.carte, periodicite: f.periodicite,
       idempotence: `descente-solo-${f.abonnementPro}`,
     });
     const issue = await d.enregistrer({

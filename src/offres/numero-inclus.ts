@@ -3,6 +3,7 @@ import type { AbonnementNumero, IssueEnregistrement } from '../stripe/abonnement
 import type { RaisonFinOffre } from './abonnements-offre.pg';
 import { lienTableauStripe } from '../stripe/liens';
 import { journaliser } from '../lib/journal';
+import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 
 /**
  * LE NUMÉRO FOURNI INCLUS DANS LE PRO (lot 6, livraison B2b, tâche 12 du plan
@@ -216,6 +217,8 @@ export interface FinDuPro {
   /** Le client Stripe de l'abonnement Pro, et la carte qu'il porte (`default_payment_method`) ; `null` s'ils manquent. */
   customerId: string | null;
   carte: string | null;
+  /** La devise du Pro fini : le numéro recréé la garde. `null` si Stripe n'en dit aucune des nôtres. */
+  devise: Devise | null;
 }
 
 /**
@@ -290,9 +293,10 @@ export async function surFinDuPro(d: DepsNumeroInclus, f: FinDuPro): Promise<Iss
   const s = d.stripe;
   if (s === null || d.prixNumero === '' || s.livemode !== f.livemode) return porter('Stripe n’est pas configuré pour recréer le numéro seul.');
   if (f.customerId === null || f.carte === null) return porter('le Pro ne porte aucune carte pour le numéro seul.');
+  if (f.devise === null) return porter('la devise du Pro n’est pas l’une des nôtres, le numéro seul n’est pas recréé.');
   try {
     const neuf = await creerAbonnementNumeroSeul(s.transport, {
-      cle: s.cle, tenantId: f.tenantId, customerId: f.customerId, prix: d.prixNumero, carte: f.carte,
+      cle: s.cle, tenantId: f.tenantId, customerId: f.customerId, prix: d.prixNumero, devise: f.devise, carte: f.carte,
       idempotence: `numero-apres-pro-${f.abonnementPro}`,
     });
     const e = await d.numero.enregistrer({ tenantId: f.tenantId, abonnementId: neuf.id, livemode: f.livemode, periodeFin: neuf.periodeFin });
@@ -302,7 +306,7 @@ export async function surFinDuPro(d: DepsNumeroInclus, f: FinDuPro): Promise<Iss
       await d.alerter(`Fin du Pro de l'espace ${f.tenantId} : le numéro seul recréé ${neuf.id} n'a pas été enregistré (${e.etat}). À vérifier chez Stripe. ${lienTableauStripe('subscriptions', neuf.id, f.livemode)}`);
       return 'a_verifier';
     }
-    await d.alerter(`Fin du Pro de l'espace ${f.tenantId} : son numéro seul reprend sur la carte du Pro, 3,50 € HT par mois (${neuf.id}).`);
+    await d.alerter(`Fin du Pro de l'espace ${f.tenantId} : son numéro seul reprend sur la carte du Pro, ${prixLisible(TARIFS_HT[f.devise].numero.mois, f.devise, 'fr')} HT par mois (${neuf.id}).`);
     return 'recree';
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;

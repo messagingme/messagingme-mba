@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import {
   arreterAbonnementNumeroSeul, changerLigneAbonnement, creerSessionAbonnement, expirerSessionsOuvertes, lireAbonnementStripe,
-  lirePrixStripe, StripeError, type TransportStripe,
+  StripeError, type TransportStripe,
 } from './client';
+import { ecartDePrix } from './prix';
 import { clientDeLEspace, page, refusDeStripe, type DepsPortail } from './abonnement';
 import type { StripeConfigure } from './paiement';
 import { lienTableauStripe } from './liens';
 import { changerPacksContacts, PACKS_CONTACTS_INDISPONIBLES, type DemandePacks, type DepsPacksContacts } from './packs-contacts';
 import type { CasFinDeDroit } from './option-credit-whatsapp';
-import { CONTACTS_PAR_PACK, PRIX_PACK_CONTACTS_HT_CENTIMES } from '../offres/offres';
+import { CONTACTS_PAR_PACK } from '../offres/offres';
 import type { PgPacksBusinessStore } from '../offres/packs-business.pg';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
@@ -68,16 +69,11 @@ const PRIX_INCOHERENT = refus(422,
 const PACKS_CHANGES = refus(409, 'Le nombre de contacts de votre offre Business a changé entre-temps : rechargez la page, puis recommencez.',
   { code: 'packs_contacts_changes' });
 
-/** 🔴 Le prix relu chez Stripe AVANT d'écrire : 20 € HT par mois, en euros, sinon rien n'est créé, et le journal le dit. */
-async function prixJuste(s: StripeConfigure, prixPack: string, tenantId: string): Promise<boolean> {
-  const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixPack });
-  const mensuel = prix.recurrence?.intervalle === 'month' && prix.recurrence.nombre === 1;
-  if (prix.montantCentimes === PRIX_PACK_CONTACTS_HT_CENTIMES.mois && prix.devise === 'eur' && mensuel) return true;
-  journaliser('error', 'stripe_prix_pack_business_incoherent', {
-    tenantId, prix: prixPack, attenduCentimes: PRIX_PACK_CONTACTS_HT_CENTIMES.mois, luCentimes: prix.montantCentimes,
-    devise: prix.devise, recurrence: prix.recurrence,
-  });
-  return false;
+/** 🔴 Le prix relu chez Stripe AVANT d'écrire : celui de la grille, au mois, sinon rien n'est créé, et le journal le dit. */
+async function prixJuste(s: StripeConfigure, prixPack: string, tenantId: string, devise: string): Promise<boolean> {
+  const ecart = await ecartDePrix(s, { prix: prixPack, article: 'packContacts', periodicite: 'mois', devise });
+  if (ecart !== null) journaliser('error', 'stripe_prix_pack_business_incoherent', { tenantId, ...ecart });
+  return ecart === null;
 }
 
 /** L'abonnement relu chez Stripe : son statut et ses packs, toutes les lignes au prix du pack. */
@@ -163,7 +159,7 @@ export async function changerPacksBusiness(
       return noter(d, tenantId, v.abonnementId, (await relire(s, v.abonnementId, d.prixPackMois)).packs, `retiré (${actuel} vers ${cible})`);
     }
 
-    if (!(await prixJuste(s, d.prixPackMois, tenantId))) return PRIX_INCOHERENT;
+    if (!(await prixJuste(s, d.prixPackMois, tenantId, a.devise))) return PRIX_INCOHERENT;
     const r = await changerLigneAbonnement(s.transport, {
       cle: s.cle, abonnementId: v.abonnementId, ligne: { id: ligne.id }, quantite: cible, facturerMaintenant: true, idempotence,
     });
@@ -190,7 +186,8 @@ export async function changerPacksBusiness(
  * expirées d'abord : le dernier clic gagne, un seul paiement possible.
  */
 async function ouvrirPremierPack(d: DepsPacksBusiness, s: StripeConfigure, tenantId: string): Promise<Issue<{ url: string }>> {
-  if (!(await prixJuste(s, d.prixPackMois, tenantId))) return PRIX_INCOHERENT;
+  const devise = await d.deviseDe(tenantId);
+  if (!(await prixJuste(s, d.prixPackMois, tenantId, devise))) return PRIX_INCOHERENT;
   const prise = await d.verrous.prendre([[`packs-business.prendre:${tenantId}`, DUREE_VERROU_ACHAT_MS]]);
   if (prise === null) {
     return refus(409, 'Un achat de contacts est déjà en cours pour cet espace : rechargez la page dans quelques secondes.', { code: 'packs_contacts_en_cours' });
@@ -202,6 +199,7 @@ async function ouvrirPremierPack(d: DepsPacksBusiness, s: StripeConfigure, tenan
       cle: s.cle,
       tenantId,
       prix: d.prixPackMois,
+      devise,
       customerId,
       urlSucces: `${page(d, 'offre')}?packs=recus`,
       urlAbandon: `${page(d, 'offre')}?packs=abandon`,

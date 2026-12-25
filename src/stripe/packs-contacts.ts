@@ -1,7 +1,8 @@
-import { changerLigneAbonnement, lireAbonnementStripe, lirePrixStripe, StripeError, type LigneAbonnement } from './client';
+import { changerLigneAbonnement, lireAbonnementStripe, StripeError, type LigneAbonnement } from './client';
+import { ecartDePrix } from './prix';
 import { refusDeStripe } from './abonnement';
 import type { StripeConfigure } from './paiement';
-import { CONTACTS_PAR_PACK, DROITS, PRIX_PACK_CONTACTS_HT_CENTIMES } from '../offres/offres';
+import { CONTACTS_PAR_PACK, DROITS } from '../offres/offres';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
 
@@ -36,9 +37,6 @@ export interface DepsPacksContacts {
 }
 
 export const PACKS_CONTACTS_INDISPONIBLES = refus(503, 'Les contacts en plus ne sont pas encore en vente : contactez-nous.', { code: 'packs_contacts_indisponibles' });
-
-/** La récurrence que doit porter chaque prix du pack chez Stripe. */
-const RECURRENCE = { mois: 'month', an: 'year' } as const;
 
 /**
  * Le changement demandé : d'où l'écran part (`depuis`, les packs qu'il a lus) et où il va (`cible`), un pack à la fois
@@ -102,15 +100,10 @@ export async function changerPacksContacts(
       return noter(d, tenantId, pro.abonnementId, await relire(s, pro.abonnementId, estPack), `retiré (${actuel} vers ${cible})`);
     }
 
-    // 🔴 Le prix configuré est relu chez Stripe AVANT d'écrire : 20 € par mois ou 240 € par an, en euros, sinon rien.
-    const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixPack });
-    const attendu = PRIX_PACK_CONTACTS_HT_CENTIMES[pro.periodicite];
-    const recurrenceJuste = prix.recurrence?.intervalle === RECURRENCE[pro.periodicite] && prix.recurrence.nombre === 1;
-    if (prix.montantCentimes !== attendu || prix.devise !== 'eur' || !recurrenceJuste) {
-      journaliser('error', 'stripe_prix_pack_contacts_incoherent', {
-        tenantId, periodicite: pro.periodicite, prix: prixPack, attenduCentimes: attendu, luCentimes: prix.montantCentimes,
-        devise: prix.devise, recurrence: prix.recurrence,
-      });
+    // 🔴 Le prix configuré est relu chez Stripe AVANT d'écrire : celui de la grille, dans la devise du Pro, sinon rien.
+    const ecart = await ecartDePrix(s, { prix: prixPack, article: 'packContacts', periodicite: pro.periodicite, devise: a.devise });
+    if (ecart !== null) {
+      journaliser('error', 'stripe_prix_pack_contacts_incoherent', { tenantId, periodicite: pro.periodicite, ...ecart });
       return refus(422, 'Les contacts en plus sont momentanément indisponibles : leur tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
         { code: 'prix_incoherent' });
     }

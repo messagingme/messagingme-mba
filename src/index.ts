@@ -84,6 +84,8 @@ import { AdressesDesEspaces, originesDesAgences } from './agences/adresses';
 import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
+import { PgDevisesStore } from './offres/devise.pg';
+import type { Devise } from '../web/lib/partage/devises';
 import { alignerLesLignes } from './agences/ligne';
 import { PgComptesAgenceStore } from './agences/mois.pg';
 import { coutsDeLAgence } from './agences/couts.pg';
@@ -621,6 +623,9 @@ async function main(): Promise<void> {
   const demarrageStore = new PgDemarrageStore(pool, (tenant) => espacesDuChat.has(tenant));
   // Les agences et leurs espaces marchands (0367) : l'onglet « Clients » et `/ops` lisent le MÊME magasin.
   const agencesStore = new PgAgencesStore(pool);
+  /** La devise où chaque espace lit et paie ses abonnements (0392). */
+  const devises = new PgDevisesStore(pool, config.DEVISES_EN_VENTE);
+  const deviseDe = async (tenant: string): Promise<Devise> => (await devises.lire(tenant)).devise;
   // Leur marque (0377) : proposée dans « Clients », validée dans `/ops`, servie à la page de connexion.
   const marquesStore = new PgMarquesStore(pool);
   // Les groupes de l'Inbox (lot 2, migration 0334) : Compte & équipe et les outils de Claude lisent le MÊME magasin.
@@ -1372,6 +1377,7 @@ async function main(): Promise<void> {
     clients: paiementDeLaConsole.clients,
     payeurAutorise: (payeur) => paiementDeLaConsole.payeurAutorise(payeur),
     urlConsole: config.APP_URL,
+    deviseDe,
     prixOption: config.STRIPE_PRIX_OPTION_WA,
     options: optionsCreditWhatsapp,
     offre: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
@@ -1502,6 +1508,7 @@ async function main(): Promise<void> {
     payeurAutorise: paiementDeLaConsole.payeurAutorise,
     prixNumero: config.STRIPE_PRIX_NUMERO,
     urlConsole: config.APP_URL,
+    deviseDe,
   };
 
   /**
@@ -1567,6 +1574,7 @@ async function main(): Promise<void> {
     clients: paiementDeLaConsole.clients,
     payeurAutorise: paiementDeLaConsole.payeurAutorise,
     urlConsole: config.APP_URL,
+    deviseDe,
     prixProMois: config.STRIPE_PRIX_PRO_MOIS,
     prixProAn: config.STRIPE_PRIX_PRO_AN,
     prixSoloMois: config.STRIPE_PRIX_SOLO_MOIS,
@@ -1648,6 +1656,7 @@ async function main(): Promise<void> {
     clients: paiementDeLaConsole.clients,
     payeurAutorise: (payeur) => paiementDeLaConsole.payeurAutorise(payeur),
     urlConsole: config.APP_URL,
+    deviseDe,
     prixPackMois: config.STRIPE_PRIX_PACK_CONTACTS_MOIS,
     packs: packsBusiness,
     contacts: async (tenant) => (await offresStore.usage(tenant)).contacts,
@@ -1751,6 +1760,7 @@ async function main(): Promise<void> {
     // L'essai sans carte (2026-12-17) : la console et Claude disent sa formule et sa fin.
     essaiSansCarte: (tenant) => essais.essaiDe(tenant),
     chatDuSite: (tenant) => espacesDuChat.has(tenant),
+    devises,
   });
 
   /**
@@ -3810,6 +3820,7 @@ async function main(): Promise<void> {
       portail: (tenant, payeur) => ouvrirPortailPro(proDeLaConsole, tenant, payeur),
       essai: (tenant, formule) => ouvrirEssai(essaiOffreDeLaConsole, tenant, formule),
       abandonnerEssai: (tenant) => abandonnerEssai(essaiOffreDeLaConsole, tenant),
+      devises,
       // Rendre le numéro fourni à la fin du Pro (lot 6, B2b).
       rendreLeNumero: (tenant, rendre) => abonnementsOffre.rendreLeNumero(tenant, rendre),
       // Sièges, packs, résiliation, démarrage, factures et tarif : les MÊMES fonctions que le oui de Claude (B10, livraison 6a).
@@ -4243,6 +4254,7 @@ async function main(): Promise<void> {
         paiements: stripeStore,
         // L'e-mail aux admins d'un renouvellement refusé (lot 7), une fois par facture.
         paiementRefuse,
+        suivreDevise: (tenantId: string, devise: Devise) => devises.suivre(tenantId, devise),
         // La conversion de nos publicités (pixel, lot 2) : le premier paiement réel de l'offre, une fois par espace.
         signalerPro: (p: { tenantId: string; montantCentimes: number; devise: string }) =>
           emetteurConversions.signaler({ evenement: 'Subscribe', tenantId: p.tenantId, valeurCentimes: p.montantCentimes, devise: p.devise }),

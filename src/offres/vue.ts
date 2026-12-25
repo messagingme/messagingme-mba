@@ -1,8 +1,8 @@
 import {
-  DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, FONCTIONS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SIEGE_BUSINESS_HT_CENTIMES,
-  PRIX_SOLO_HT_CENTIMES, type FormulePayee,
-  PRIX_SIEGE_HT_CENTIMES, CONTACTS_PAR_PACK, PRIX_PACK_CONTACTS_HT_CENTIMES, type Fonction, type Limites, type Offre,
+  CONTACTS_PAR_PACK, DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, FONCTIONS, ORDRE_DES_OFFRES, type Fonction, type FormulePayee, type Limites, type Offre,
 } from './offres';
+import type { PgDevisesStore } from './devise.pg';
+import { TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import type { AgenceDeLEspace, SourceOffres } from './offre.pg';
 import type { ResumePro } from './abonnements-offre.pg';
 import { adresseOffre } from './refus';
@@ -70,17 +70,17 @@ export interface VueOffre {
   grille: Partial<Record<'solo', { fonctions: Fonction[]; limites: LimitesVue }>>
     & Record<Exclude<OffrePublique, 'solo'>, { fonctions: Fonction[]; limites: LimitesVue }>;
   /**
-   * Les prix HT du Solo, en centimes (`PRIX_SOLO_HT_CENTIMES`, spec du 2026-12-16). `null` tant que le Solo n'est pas en
+   * Les prix HT du Solo, en centimes, dans la `devise` de l'espace comme tous les prix de cette vue (`TARIFS_HT`). `null` tant que le Solo n'est pas en
    * vente : sa colonne manque alors aussi à la grille, et ni la console ni Claude ne le proposent.
    */
   prixSolo: { moisCentimes: number; anCentimes: number } | null;
   /**
-   * Les prix HT du Pro, en centimes (`PRIX_PRO_HT_CENTIMES`) : la page de l'offre les affiche, Claude les lit. `null` tant
+   * Les prix HT du Pro, en centimes : la page de l'offre les affiche, Claude les lit. `null` tant
    * que le Pro n'est pas en vente (ses prix Stripe pas posés) : la console renvoie alors au Support sans faire cliquer.
    */
   prixPro: { moisCentimes: number; anCentimes: number } | null;
   /**
-   * Les prix HT du Business, en centimes (`PRIX_BUSINESS_HT_CENTIMES`, `PRIX_SIEGE_BUSINESS_HT_CENTIMES`) : toujours là,
+   * Les prix HT du Business, en centimes : toujours là,
    * puisqu'il ne s'achète pas en ligne (Julien le pose dans `/ops`). La console et Claude le disent, avec « nous contacter ».
    */
   prixBusiness: { moisCentimes: number; siegeMoisCentimes: number };
@@ -117,7 +117,7 @@ export interface VueOffre {
    * dans `limites.utilisateurs`) et la formule, qui fixe le prix du suivant. `null` hors Pro.
    */
   sieges: { inclus: number; achetes: number; periodicite: 'mois' | 'an' } | null;
-  /** Le prix HT d'un siège, en centimes (`PRIX_SIEGE_HT_CENTIMES`) ; `null` tant que les sièges ne sont pas en vente. */
+  /** Le prix HT d'un siège, en centimes ; `null` tant que les sièges ne sont pas en vente. */
   prixSiege: { moisCentimes: number; anCentimes: number } | null;
   /**
    * Les packs de contacts du Pro vivant (2026-11-24) ou du Business (2026-11-26) : les contacts inclus (en Business, la
@@ -125,7 +125,7 @@ export interface VueOffre {
    * pack et la formule, qui fixe le prix du suivant (toujours `mois` en Business). `null` hors Pro et Business.
    */
   packsContacts: { inclus: number; achetes: number; contactsParPack: number; periodicite: 'mois' | 'an' } | null;
-  /** Le prix HT d'un pack, en centimes (`PRIX_PACK_CONTACTS_HT_CENTIMES`) ; `null` tant que les packs ne sont pas en vente. */
+  /** Le prix HT d'un pack, en centimes ; `null` tant que les packs ne sont pas en vente. */
   prixPackContacts: { moisCentimes: number; anCentimes: number } | null;
   /**
    * L'abonnement Pro de l'espace, dit en clair (2026-10-26, demande de Julien : « quand commence-t-il, quand s'arrête-t-il,
@@ -133,6 +133,11 @@ export interface VueOffre {
    * (`statutDuPro`), la console et Claude le lisent sans refaire la règle.
    */
   abonnement: AbonnementProVue | null;
+  /**
+   * La devise où l'espace lit ses prix (ceux de cette vue) et paie ses abonnements (`PgDevisesStore.lire`) ; les recharges
+   * restent en euros. `figee` : elle ne se change plus. `enVente` : celles que la personne peut choisir.
+   */
+  devise: { code: Devise; figee: boolean; enVente: readonly Devise[] };
   upgradeUrl: string;
   /**
    * L'onglet « Crédit WhatsApp » de la page Offre (plan du Crédit WhatsApp, tâche 11) : seulement hors formule Free, et
@@ -228,6 +233,8 @@ export interface DepsVueOffre {
   ongletCreditWhatsapp(tenantId: string): Promise<boolean>;
   /** L'essai sans carte de l'espace, en cours ou fini (`PgEssaisStore.essaiDe`, 2026-12-17) ; `null` s'il n'en a jamais eu. */
   essaiSansCarte(tenantId: string): Promise<{ formule: 'solo' | 'pro'; finLe: Date | null } | null>;
+  /** La devise de l'espace, et celles en vente (`PgDevisesStore`, passé entier : ses méthodes lisent `this.pool`). */
+  devises: Pick<PgDevisesStore, 'lire' | 'enVente'>;
   /** Le chat du site est-il ouvert à cet espace (`CHAT_SITE_ESPACES`) ? Absent : fermé. */
   chatDuSite?(tenantId: string): boolean;
 }
@@ -244,10 +251,12 @@ export function grilleDesOffres(soloEnVente = false): VueOffre['grille'] {
 
 export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<VueOffre> {
   return async (tenantId) => {
-    const [{ offre, droits, pro, business, agence }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai] = await Promise.all([
+    const [{ offre, droits, pro, business, agence }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai, { devise, figee }] = await Promise.all([
       d.offres.offreDe(tenantId), d.usage(tenantId), d.modelesDuMois.etatDuMois(tenantId), d.suiteDuNumero(tenantId), d.abonnement(tenantId),
-      d.ongletCreditWhatsapp(tenantId), d.essaiSansCarte(tenantId),
+      d.ongletCreditWhatsapp(tenantId), d.essaiSansCarte(tenantId), d.devises.lire(tenantId),
     ]);
+    const tarifs = TARIFS_HT[devise];
+    const prix = (t: { mois: number; an: number }) => ({ moisCentimes: t.mois, anCentimes: t.an });
     // Un essai EN ATTENTE du numéro (fin nulle) court : il fait la formule, sans échéance.
     const essaiEnCours = essai !== null && (essai.finLe === null || essai.finLe.getTime() > Date.now()) ? essai : null;
     const enAttente = essaiEnCours !== null && essaiEnCours.finLe === null;
@@ -263,9 +272,9 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       contactsEnTrop: droits.limites.contacts === null ? 0 : Math.max(0, usage.contacts - droits.limites.contacts),
       // Un espace déjà Solo voit sa propre colonne, même si le Solo n'est plus en vente (jaune 8 de la relecture du lot 1a).
       grille: grilleDesOffres(d.soloEnVente || offre === 'solo'),
-      prixSolo: d.soloEnVente ? { moisCentimes: PRIX_SOLO_HT_CENTIMES.mois, anCentimes: PRIX_SOLO_HT_CENTIMES.an } : null,
-      prixPro: d.proEnVente ? { moisCentimes: PRIX_PRO_HT_CENTIMES.mois, anCentimes: PRIX_PRO_HT_CENTIMES.an } : null,
-      prixBusiness: { moisCentimes: PRIX_BUSINESS_HT_CENTIMES.mois, siegeMoisCentimes: PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois },
+      prixSolo: d.soloEnVente ? prix(tarifs.solo) : null,
+      prixPro: d.proEnVente ? prix(tarifs.pro) : null,
+      prixBusiness: { moisCentimes: tarifs.business.mois, siegeMoisCentimes: tarifs.siegeBusiness.mois },
       suiteDuNumero: suite === null ? null : { finPrevueLe: suite.finPrevueLe?.toISOString() ?? null, rendreNumero: suite.rendreNumero },
       essai: {
         jours: ESSAI_PRO_JOURS,
@@ -283,17 +292,16 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
       sieges: offre === 'pro' && pro
         ? { inclus: DROITS.pro.limites.utilisateurs ?? 0, achetes: pro.sieges, periodicite: pro.periodicite }
         : null,
-      prixSiege: d.siegesEnVente ? { moisCentimes: PRIX_SIEGE_HT_CENTIMES.mois, anCentimes: PRIX_SIEGE_HT_CENTIMES.an } : null,
+      prixSiege: d.siegesEnVente ? prix(tarifs.siege) : null,
       packsContacts: offre === 'pro' && pro
         ? { inclus: DROITS.pro.limites.contacts ?? 0, achetes: pro.packsContacts, contactsParPack: CONTACTS_PAR_PACK, periodicite: pro.periodicite }
         // Le Business : son abonnement à part est mensuel seulement (décision de Julien du 2026-11-26).
         : offre === 'business' && business
           ? { inclus: business.contactsInclus, achetes: business.packsContacts, contactsParPack: CONTACTS_PAR_PACK, periodicite: 'mois' }
           : null,
-      prixPackContacts: d.packsContactsEnVente
-        ? { moisCentimes: PRIX_PACK_CONTACTS_HT_CENTIMES.mois, anCentimes: PRIX_PACK_CONTACTS_HT_CENTIMES.an }
-        : null,
+      prixPackContacts: d.packsContactsEnVente ? prix(tarifs.packContacts) : null,
       abonnement: vueAbonnement,
+      devise: { code: devise, figee, enVente: d.devises.enVente },
       upgradeUrl: adresseOffre(),
       ongletCreditWhatsapp,
       ...(d.chatDuSite?.(tenantId) === true ? { chatDuSite: true as const } : {}),

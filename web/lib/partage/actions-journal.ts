@@ -255,6 +255,7 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'offre.pro_demarre': ['Formule Pro démarrée avant la fin de l’essai', 'Pro plan started before the end of the trial'],
   'offre.essai_ouvert': ['Essai gratuit ouvert, sans carte', 'Free trial started, no card'],
   'offre.essai_abandonne': ['Essai gratuit retiré avant la connexion du numéro (retour en Free)', 'Free trial withdrawn before the number was connected (back to Free)'],
+  'offre.devise': ['Devise des prix choisie', 'Price currency set'],
   'offre.numero_rendu': ['Retour du numéro à la fin de la formule Pro réglé', 'Number return at the end of the Pro plan set'],
   'credit.paiement_ouvert': ['Achat de crédit IA ouvert chez Stripe', 'AI credit purchase opened at Stripe'],
 } as const satisfies Record<string, readonly [string, string]>;

@@ -335,6 +335,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /credit/factures/:sessionId': ecran('la facture que la page « Paiement reçu » montre au retour de Stripe ; get_billing rend les dernières factures, achats de crédit compris'),
   'POST /offre/paiement': outil('subscribe_pro'),
   // L'essai sans carte (2026-12-17) : `subscribe_pro` l'ouvre quand l'espace y a droit, par la même fonction.
+  'POST /offre/devise': ecran('la monnaie des prix, proposée d’après le pays du visiteur et changée d’un choix sur la page des formules'),
   'POST /offre/essai': outil('subscribe_pro'),
   'DELETE /offre/essai': humain('le retour en Free dans le tunnel de la console, avant la connexion du numéro (2026-12-18) : par Claude, l’essai se choisit (subscribe_pro), et rester en Free ne demande aucun geste'),
   // Le portail d'un Pro : subscribe_pro le rend à un espace déjà Pro (portail: true), la personne y agit (B10, livraison 6a).

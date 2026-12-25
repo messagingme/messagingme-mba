@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { changerFinAbonnement, changerLigneAbonnement, creerSessionAbonnement, lireAbonnementStripe, lirePrixStripe, StripeError } from './client';
+import { changerFinAbonnement, changerLigneAbonnement, creerSessionAbonnement, lireAbonnementStripe, StripeError } from './client';
+import { ecartDePrix } from './prix';
 import { clientDeLEspace, ouvrirPortail, page, refusDeStripe, type DepsPortail } from './abonnement';
-import { PRIX_FORMULE_HT_CENTIMES, type FormulePayee, type Offre } from '../offres/offres';
+import type { FormulePayee, Offre } from '../offres/offres';
+import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import { refusFiliereApplication } from '../offres/essai';
 import { journaliser } from '../lib/journal';
 import { refus, type Issue } from '../lib/issue';
@@ -62,9 +64,6 @@ export const SOLO_INDISPONIBLE = refus(503, 'la formule Solo n’est pas encore 
 
 const NOM_FORMULE: Readonly<Record<FormulePayee, string>> = { pro: 'Pro', solo: 'Solo' };
 
-/** La récurrence que doit porter chaque prix chez Stripe. */
-const RECURRENCE: Readonly<Record<PeriodicitePro, string>> = { mois: 'month', an: 'year' };
-
 /**
  * Ouvre la session Checkout du Pro. `payeur` est l'utilisateur de la session, jamais une valeur du corps. 🔴 Le prix
  * configuré est relu chez Stripe AVANT tout et recoupé avec la grille : sinon rien n'est créé chez Stripe et le journal le
@@ -119,14 +118,10 @@ export async function ouvrirPro(
     return { ok: true, valeur: { url: urlSucces, portail: false, essai: { finLe: essai.valeur.finLe } } };
   }
   try {
-    const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixId });
-    const attendu = PRIX_FORMULE_HT_CENTIMES[formule][periodicite];
-    const recurrenceJuste = prix.recurrence?.intervalle === RECURRENCE[periodicite] && prix.recurrence.nombre === 1;
-    if (prix.montantCentimes !== attendu || prix.devise !== 'eur' || !recurrenceJuste) {
-      journaliser('error', 'stripe_prix_pro_incoherent', {
-        tenantId, formule, periodicite, prix: prixId, attenduCentimes: attendu, luCentimes: prix.montantCentimes, devise: prix.devise,
-        recurrence: prix.recurrence,
-      });
+    const devise = await d.deviseDe(tenantId);
+    const ecart = await ecartDePrix(s, { prix: prixId, article: formule, periodicite, devise });
+    if (ecart !== null) {
+      journaliser('error', 'stripe_prix_pro_incoherent', { tenantId, formule, periodicite, ...ecart });
       return refus(422, `La formule ${nom} est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.`,
         { code: 'prix_incoherent' });
     }
@@ -139,6 +134,7 @@ export async function ouvrirPro(
       cle: s.cle,
       tenantId,
       prix: prixId,
+      devise,
       customerId: await clientDeLEspace(d, s, tenantId),
       urlSucces,
       urlAbandon: retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}&abonnement=abandon` : `${page(d, 'offre')}?${formule}=abandon`,
@@ -169,11 +165,11 @@ export async function ouvrirPortailPro(d: DepsPro, tenantId: string, payeur: str
  * annuel. Claude annonce le prix de la période qu'il demande ; une autre est donc refusée, sinon un « Pro mensuel » annoncé à
  * 49 € prélèverait un Pro annuel. La console, elle, ne demande pas de période pour ce geste, et ne passe pas ici.
  */
-function refusDAutrePeriodicite(demandee: PeriodicitePro, vivante: PeriodicitePro, vers: FormulePayee, retour: RetourPro) {
+function refusDAutrePeriodicite(demandee: PeriodicitePro, vivante: PeriodicitePro, vers: FormulePayee, retour: RetourPro, devise: Devise) {
   if (retour !== 'claude' || demandee === vivante) return null;
   const an = vivante === 'an';
   return refus(409, `L’abonnement en cours est ${an ? 'annuel' : 'mensuel'} : le passage en ${NOM_FORMULE[vers]} garde cette période, à `
-    + `${PRIX_FORMULE_HT_CENTIMES[vers][vivante] / 100} € HT par ${an ? 'an' : 'mois'}. Rien n’a changé. Dites ce prix à la personne, puis `
+    + `${prixLisible(TARIFS_HT[devise][vers][vivante], devise, 'fr')} HT par ${an ? 'an' : 'mois'}. Rien n’a changé. Dites ce prix à la personne, puis `
     + `rappelez l’outil avec periodicite = ${vivante} si elle est d’accord.`, { code: 'periodicite_de_l_abonnement' });
 }
 
@@ -190,20 +186,19 @@ type Ouverture = Issue<{ url: string; portail: boolean; essai?: { finLe: string 
 async function monterAuPro(d: DepsPro, s: StripePro, tenantId: string, periodicite: PeriodicitePro, retour: RetourPro): Promise<Ouverture> {
   const a = await d.abonnementVivant(tenantId);
   if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
-  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, 'pro', retour);
+  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, 'pro', retour, await d.deviseDe(tenantId));
   if (autre !== null) return autre;
   const prixPro = a.periodicite === 'mois' ? d.prixProMois : d.prixProAn;
   const prixSolo = a.periodicite === 'mois' ? d.prixSoloMois : d.prixSoloAn;
   if (prixPro === '') return PRO_INDISPONIBLE;
   try {
-    const prix = await lirePrixStripe(s.transport, { cle: s.cle, prix: prixPro });
-    const recurrenceJuste = prix.recurrence?.intervalle === RECURRENCE[a.periodicite] && prix.recurrence.nombre === 1;
-    if (prix.montantCentimes !== PRIX_FORMULE_HT_CENTIMES.pro[a.periodicite] || prix.devise !== 'eur' || !recurrenceJuste) {
-      journaliser('error', 'stripe_prix_pro_incoherent', { tenantId, formule: 'pro', periodicite: a.periodicite, prix: prixPro, montee: true });
+    const lu = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: a.abonnementId });
+    const ecart = await ecartDePrix(s, { prix: prixPro, article: 'pro', periodicite: a.periodicite, devise: lu.devise });
+    if (ecart !== null) {
+      journaliser('error', 'stripe_prix_pro_incoherent', { tenantId, formule: 'pro', periodicite: a.periodicite, montee: true, ...ecart });
       return refus(422, 'La formule Pro est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
         { code: 'prix_incoherent' });
     }
-    const lu = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: a.abonnementId });
     const ligne = lu.lignes.find((l) => l.prix === prixSolo);
     if (!ligne) {
       journaliser('error', 'montee_solo_ligne_introuvable', { tenantId, abonnement: a.abonnementId, prix: lu.lignes.map((l) => l.prix) });
@@ -248,7 +243,7 @@ async function monterAuPro(d: DepsPro, s: StripePro, tenantId: string, periodici
 async function programmerLaDescente(d: DepsPro, s: StripePro, tenantId: string, periodicite: PeriodicitePro, retour: RetourPro): Promise<Ouverture> {
   const a = await d.abonnementVivant(tenantId);
   if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
-  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, 'solo', retour);
+  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, 'solo', retour, await d.deviseDe(tenantId));
   if (autre !== null) return autre;
   if (a.essaiFinLe !== null && a.essaiFinLe.getTime() > Date.now()) {
     return refus(409, 'Votre formule Pro est en essai : résiliez l’essai, puis choisissez la formule Solo une fois revenu en Free.', { code: 'descente_pendant_essai' });

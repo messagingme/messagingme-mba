@@ -47,13 +47,13 @@ class FauxStripe implements TransportStripe {
 
 const PRIX = { id: 'price_pack_mois', unit_amount: 2000, currency: 'eur', recurring: { interval: 'month', interval_count: 1 } };
 const abonnement = (packs: number, o: { statut?: string; facture?: string } = {}) => ({
-  id: 'sub_pk', status: o.statut ?? 'active', latest_invoice: o.facture ?? 'in_avant',
+  id: 'sub_pk', status: o.statut ?? 'active', currency: 'eur', latest_invoice: o.facture ?? 'in_avant',
   items: { data: [{ id: 'si_pk', quantity: packs, price: { id: 'price_pack_mois', unit_amount: 2000 } }] },
 });
 const change = (packs: number, enAttente = false): ReponseStripe => ({
   status: 200,
   json: {
-    id: 'sub_pk', status: 'active', pending_update: enAttente ? { expires_at: 1_900_000_000 } : null,
+    id: 'sub_pk', status: 'active', currency: 'eur', pending_update: enAttente ? { expires_at: 1_900_000_000 } : null,
     latest_invoice: { id: 'in_prorata', hosted_invoice_url: 'https://invoice.stripe.com/i/prorata' },
     items: { data: [{ id: 'si_pk', quantity: packs, price: { id: 'price_pack_mois' } }] },
   },
@@ -77,6 +77,7 @@ function deps(o: {
     clients: { clientDe: async () => null, retenirClient: async (_t, _l, c) => c },
     payeurAutorise: async () => true,
     urlConsole: 'https://console.messagingme.app',
+    deviseDe: async () => 'eur',
     prixPackMois: o.prixPackMois ?? 'price_pack_mois',
     packs: {
       vivant: async () => (o.vivant === undefined ? null : o.vivant),

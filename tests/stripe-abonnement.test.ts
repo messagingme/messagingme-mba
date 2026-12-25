@@ -36,6 +36,7 @@ function deps(o: { prix?: unknown; reponses?: ReponseStripe[]; client?: string |
     stripe: { cle: 'rk_test_fausse', livemode: false, prix: { refill_5: '', refill_10: '', refill_50: '', refill_100: '' }, transport, pageCredit: 'https://x', pageAgence: 'https://console.test/agence', pageClaude: 'https://x' },
     prixNumero: o.prixNumero ?? 'price_numero',
     urlConsole: 'https://console.exemple/',
+    deviseDe: async () => 'eur',
     clients: { clientDe: async () => o.client ?? null, retenirClient: async (_t, _l, c) => c },
     payeurAutorise: async () => o.autorise ?? true,
   };
