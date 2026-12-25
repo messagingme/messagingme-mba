@@ -74,7 +74,12 @@ const EXEMPTEES: ReadonlyArray<{ outils: string[]; chemins: string[]; raison: st
   { outils: ['create_rcs_message', 'update_rcs_message'], chemins: RCS, raison: 'enregistrée dans la bibliothèque ; rien ne part avant un envoi' },
   { outils: ['prepare_channel_post'], chemins: ['image_url'], raison: 'gardée avec le post ; rien ne la lit avant la page du oui' },
   { outils: ['simulate_scenario'], chemins: ['reponses.[].clic'], raison: 'le texte d’un bouton, dans un essai à blanc qui n’envoie rien' },
-  { outils: ['set_contact_field'], chemins: ['value'], raison: 'la valeur d’un champ, écrite sur la fiche' },
+  { outils: ['create_template'], chemins: ['document_from_field'], raison: 'la clé d’un champ de la fiche, jamais une adresse' },
+  {
+    // Un modèle peut y lire l'adresse du PDF de chaque contact (plan du 2026-12-25) : l'envoi l'ouvre, par le téléchargement gardé.
+    outils: ['set_contact_field'], chemins: ['value'],
+    raison: 'la valeur d’un champ, écrite sur la fiche ; seul un scénario mis en ligne au oui peut l’ouvrir, à l’envoi',
+  },
   { outils: ['update_meta_agent_business_info'], chemins: ['contact_info.address'], raison: 'une adresse postale' },
 ];
 const exemptee = (nom: string, chemin: string): boolean => EXEMPTEES.some((e) => e.outils.includes(nom) && e.chemins.includes(chemin));
