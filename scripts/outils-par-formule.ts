@@ -5,6 +5,7 @@ import { OUTILS } from '../src/mcp/outils';
 import type { Offre } from '../src/offres/offres';
 import { offreDeLaFonction, offreDeLOutil } from '../src/offres/offre-des-outils';
 import type { NomOutilMcp } from '../web/lib/partage/catalogue-mcp';
+import { DROIT_CLIENTS } from '../web/lib/partage/droits-api';
 
 /**
  * ÉMET LA PLUS PETITE FORMULE QUI OUVRE CHAQUE OUTIL MCP ET CHAQUE POINT D'API, pour la console (Julien, 2026-12-24 : le nombre
@@ -13,6 +14,9 @@ import type { NomOutilMcp } from '../web/lib/partage/catalogue-mcp';
  * la compare à sa génération : un outil ajouté, ou une fonction qui change de formule, rend la CI rouge.
  */
 const FORMULE: Readonly<Record<Offre, string>> = { base: 'free', solo: 'solo', pro: 'pro', business: 'business', entreprise: 'entreprise' };
+
+/** Les points d'API d'une formule : sans ceux d'une agence, qu'aucune formule n'ouvre (son espace est en Free, son offre est à part). */
+export const POINTS_DES_FORMULES = ROUTES_V1.filter((r) => r.droit !== DROIT_CLIENTS);
 
 const lignes = (paires: ReadonlyArray<readonly [string, Offre]>): string =>
   paires.map(([cle, offre]) => `  ${JSON.stringify(cle)}: '${FORMULE[offre]}',`).sort().join('\n');
@@ -31,7 +35,7 @@ ${lignes(OUTILS.map((o) => [o.nom, offreDeLOutil(o.nom as NomOutilMcp)] as const
 
 /** Par « MÉTHODE chemin », comme la liste des endpoints de la documentation (\`api-doc-endpoints.ts\`). */
 export const FORMULE_DES_POINTS_API: Readonly<Record<string, FormuleChoisie>> = {
-${lignes(ROUTES_V1.map((r) => [`${r.methode} ${r.chemin}`, offreDeLaFonction(r.fonction ?? null)] as const))}
+${lignes(POINTS_DES_FORMULES.map((r) => [`${r.methode} ${r.chemin}`, offreDeLaFonction(r.fonction ?? null)] as const))}
 };
 `;
 }
@@ -41,5 +45,5 @@ const cible = fileURLToPath(new URL('../web/lib/formule-des-outils.ts', import.m
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(cible, rendreOutilsParFormule(), 'utf8');
   // eslint-disable-next-line no-console
-  console.log(`${OUTILS.length} outils MCP et ${ROUTES_V1.length} points d'API écrits dans web/lib/formule-des-outils.ts`);
+  console.log(`${OUTILS.length} outils MCP et ${POINTS_DES_FORMULES.length} points d'API écrits dans web/lib/formule-des-outils.ts`);
 }

@@ -19,6 +19,7 @@ import {
 } from './reponses';
 import { schemaRecetteDoc, schemaRemplacementDoc } from '../../workflow/recette';
 import { budgetV1, corpsBudgetV1 } from '../budget-v1';
+import { clientCreeV1, corpsClientV1, listeClientsV1 } from '../clients-v1';
 
 /**
  * LE REGISTRE DES ROUTES `/v1` (lot 16) : ce que le contrat OpenAPI dit de chacune. Les schémas d'ENTRÉE sont ceux que
@@ -67,6 +68,7 @@ const T = 'Templates';
 const W = 'Outgoing webhooks';
 const K = 'Catalogs';
 const S = 'Scenarios';
+const A = 'Agencies';
 /** Ce qu'une recette peut faire refuser, à l'écriture comme au remplacement. */
 const RECETTE: readonly CodeApi[] = [
   'invalid_body', 'plan_feature_unavailable', 'template_not_found', 'template_not_approved', 'unsendable_target', 'template_button_unknown',
@@ -299,5 +301,15 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
     methode: 'GET', chemin: '/v1/rcs-messages', droit: 'sends:create', groupe: K, operationId: 'listRcsMessages', fonction: 'rcs',
     resume: 'Lists the RCS messages of the library.',
     succes: { statut: 200, schema: reponseMessagesRcs }, erreurs: [],
+  },
+  {
+    methode: 'GET', chemin: '/v1/clients', droit: 'clients:manage', groupe: A, operationId: 'listClients',
+    resume: 'Lists an agency’s clients: plan, number, AI and credit line. Send a client’s id as X-Client-Id on any other route to work in its workspace.',
+    succes: { statut: 200, schema: listeClientsV1 }, erreurs: ['agency_required'],
+  },
+  {
+    methode: 'POST', chemin: '/v1/clients', droit: 'clients:manage', groupe: A, operationId: 'createClient',
+    resume: 'Creates a client’s workspace, on the Free plan, at no cost.',
+    corps: corpsClientV1, succes: { statut: 201, schema: clientCreeV1 }, erreurs: ['invalid_body', 'agency_required', 'agency_suspended', 'client_limit_reached'],
   },
 ];

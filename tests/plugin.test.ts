@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
+import { vueDuClient } from '../src/agences/vue-client';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { API_PUBLIQUE, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
@@ -18,6 +19,7 @@ import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
 import { RACINE_HORS_OPENAI, SKILLS_HORS_OPENAI } from '../scripts/plugin/zip-openai';
 import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
 import { QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO } from '../web/lib/questions-numero';
+import { NOMS_OUTILS_AGENCE } from '../src/mcp/outils-agence';
 
 /**
  * LE PLUGIN CLAUDE CODE (lot 10), tel qu'il part dans `messagingme/messagingme-plugin` : ce dossier est copié tel
@@ -142,9 +144,9 @@ describe('🔴 ce que la console et la vitrine font taper (lot 10, B) est ce que
 
 describe('les skills', () => {
   it('chacune a son nom, celui de son dossier, et une description', () => {
-    // Les six écrites à la main (le connecteur Shopify depuis le 2026-10-21, WooCommerce au lot 2), puis les commandes de cas générées depuis le
+    // Les sept écrites à la main (le connecteur Shopify depuis le 2026-10-21, WooCommerce au lot 2, l'agence le 2026-12-24), puis les commandes de cas générées depuis le
     // registre (lot 6 bis, livraison D), et la compétence du CSM générée depuis `src/csm/` (livraison 9 du lot 2 du CSM).
-    expect(SKILLS.map((s) => s.nom).sort()).toEqual(['accompagner', 'demarrer', 'faq', 'mise-en-service', 'regles-whatsapp', 'shopify', 'woocommerce', ...commandesPubliees()].sort());
+    expect(SKILLS.map((s) => s.nom).sort()).toEqual(['accompagner', 'agence', 'demarrer', 'faq', 'mise-en-service', 'regles-whatsapp', 'shopify', 'woocommerce', ...commandesPubliees()].sort());
     for (const s of SKILLS) {
       expect(s.champ('name'), s.nom).toBe(s.nom);
       expect((s.champ('description') ?? '').length, s.nom).toBeGreaterThan(40);
@@ -236,6 +238,11 @@ describe('les skills', () => {
       // Une Entreprise (Crédit IA illimité, lot B) : l'exemple rend aussi `credit_illimite`, que la skill nomme.
       creditIa: { illimite: true, plafondAtteint: false },
     });
+    // Ce que `list_clients` dit d'un client que le crédit de l'agence ne paie plus (0389), par la VRAIE vue.
+    const sortieClient = vueDuClient({
+      id: 'c', code: 'c', nom: 'C', formule: 'base', sansCredit: true, formulePayee: null, utilisateurs: 1, numero: null, creditMessagesMicroEur: 0,
+      ia: { mode: 'aucune', donneMicroEur: 0, resteMicroEur: 0, coutDuMoisMicroEur: 0 }, ligne: { etat: null, jusquAu: null, numeroDessus: false },
+    } as unknown as Parameters<typeof vueDuClient>[0]);
     const arguments_ = OUTILS.flatMap((o) => Object.keys((o.entree as { properties?: object }).properties ?? {}));
     // Les valeurs permises d'un argument (le mode `business_hours` de set_transfer_mode, par exemple), et celles des éléments
     // d'un argument liste (les données Shopify de set_shopify_message).
@@ -243,8 +250,8 @@ describe('les skills', () => {
       .flatMap((p) => [...(p.enum ?? []), ...(p.items?.enum ?? [])].filter((v): v is string => typeof v === 'string')));
     const connus = new Set<string>([
       ...Object.keys(CATALOGUE_MCP), ...Object.keys(OUTILS_DE_L_ETAPE), ...AVERTISSEMENTS, ...clesRendues(exemple), ...clesRendues(aCote), ...clesRendues(sortieListe), ...clesRendues(sortieOption),
-      ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage), ...clesRendues(sortieEssai),
-      ...arguments_, ...valeurs, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
+      ...clesRendues(sortieApercu), ...clesRendues(sortieRattrapage), ...clesRendues(sortieEssai), ...clesRendues(sortieClient),
+      ...arguments_, ...valeurs, ...NOMS_OUTILS_AGENCE, ...OUTILS_SURS, ...Object.keys(STATUT_PAR_CODE),
     ]);
     // La compétence du CSM (lot 2) nomme aussi ce que son catalogue déclare : la liste partagée avec ses propres gardes.
     const duCsm = new Set([...connus, ...nomsConnusDuCsm(CATALOGUE)]);

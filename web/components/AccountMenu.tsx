@@ -152,6 +152,7 @@ export function AccountMenu({ session, onLogout, agence = false }: { session: Se
               {vueOffre?.fonctions.has('console') && (
                 <a href="/accueil" onClick={() => ouvrirMonWhatsApp(session.tenantId)} data-testid="menu-mon-whatsapp" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Mon propre WhatsApp', 'My own WhatsApp')}</a>
               )}
+              <Link href="/developers/keys" onClick={() => setOpen(false)} data-testid="menu-ia-api" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('IA et API', 'AI and API')}</Link>
               <Link href="/support" onClick={() => setOpen(false)} data-testid="menu-support" className="block px-3 py-2 text-sm text-ink-900 hover:bg-ink-50">{t('Support', 'Support')}</Link>
             </>
           )}

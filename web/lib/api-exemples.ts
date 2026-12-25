@@ -39,7 +39,8 @@ export type RouteAvecCorps =
   | 'POST /v1/webhooks'
   | 'PATCH /v1/webhooks/{webhookId}'
   | 'POST /v1/webhooks/{webhookId}/replay-failures'
-  | 'PATCH /v1/message-budget';
+  | 'PATCH /v1/message-budget'
+  | 'POST /v1/clients';
 
 export interface ExempleCorps {
   readonly route: RouteAvecCorps;
@@ -50,6 +51,8 @@ const CONTACT_ID = '5f0c1e2a-8b7d-4c3e-9a1f-2d6b7e8c9f01';
 const CONTACT_ID_2 = '7a3d9c10-2e4b-4f6a-b8c1-0d9e8f7a6b5c';
 const SEND_ID = '0b9d7a42-3c1e-4f5a-8d2b-6e7f8a9b0c1d';
 const CONVERSATION_ID = 'c4e1b2a3-9d8f-4e7a-a6b5-1c2d3e4f5a6b';
+/** Un client d'agence, celui que `X-Client-Id` nomme. */
+export const CLIENT_ID = 'd2a9f3c6-4b1e-4c7d-9e8a-5f6b7c8d9e01';
 /** Une adresse de webhook sortant, telle que `/v1/webhooks` la rend (lot 13, domaine 4). */
 const WEBHOOK = {
   id: '3b8e1f2a-7c4d-4e9b-a5f6-0d1c2b3a4e5f', url: 'https://www.exemple.fr/messagingme/evenements', description: 'Mon application',
@@ -69,6 +72,7 @@ const BLOC = 'nod_k3f9qa_01J8Z3N5W7X8Y9Z0A1B2C3D4E5';
 
 export const EXEMPLES_CORPS = {
   budgetResserrer: { route: 'PATCH /v1/message-budget', corps: { amount_eur: 5 } },
+  clientCreer: { route: 'POST /v1/clients', corps: { name: 'Boutique Marie', ai_mode: 'budget', ai_budget_eur: 10 } },
   contactCreer: {
     route: 'POST /v1/contacts',
     corps: {
@@ -363,6 +367,15 @@ const MESSAGE_LU = {
 } as const;
 
 export const EXEMPLES_REPONSES = {
+  clients: {
+    clients: [{
+      id: CLIENT_ID, name: 'Boutique Marie', workspace_code: 'k7m2p3', plan: 'solo', users: 1,
+      whatsapp_number: { number: '+33612345678', state: 'connected' },
+      ai: { mode: 'budget', cost_this_month_eur: 2.4, given_eur: 10, left_eur: 7.6 },
+      credit_line: null,
+    }],
+  },
+  clientCree: { id: CLIENT_ID, name: 'Boutique Marie', plan: 'free' },
   budget: { amount_eur: 5, month: '2026-12', spent_eur: 1.25, remaining_eur: 3.75, since: '2026-12-01T09:00:00.000Z', number_billing: 'card' },
   contactEcrit: { contactId: CONTACT_ID, status: 'created' },
   contactsLot: {
@@ -535,6 +548,10 @@ export const CODES_DOCUMENTES = [
   { code: 'whatsapp_credit_line_inactive', statut: 409, ecart: false, quoi: ['La ligne de crédit n’est plus active sur ce numéro, ou ce numéro n’a pas de place dans l’option Ligne de crédit (le message commence alors par « Ce numéro n’a pas de place dans l’option ») : rien ne part par WhatsApp, et une recharge n’y changerait rien. Rendu comme whatsapp_credit_exhausted.', 'The credit line is no longer active on this number, or this number has no place in the Credit line option (the message, in French, then starts with “Ce numéro n’a pas de place dans l’option”): nothing goes out over WhatsApp, and a top-up would not change that. Returned like whatsapp_credit_exhausted.'] },
   { code: 'whatsapp_budget_reached', statut: 402, ecart: false, quoi: ['Le budget mensuel des messages WhatsApp de l’espace (un numéro payé par carte chez Meta) ne couvre pas ce message, compté au tarif le plus élevé de Meta : rien de ce que Meta facture ne part, les messages qu’il ne facture pas partent toujours. Rendu comme whatsapp_credit_exhausted ; rien n’est créé.', 'The workspace’s monthly WhatsApp message budget (a number paid by card at Meta) does not cover this message, counted at Meta’s highest rate: nothing Meta charges for goes out, messages it does not charge for still do. Returned like whatsapp_credit_exhausted; nothing is created.'] },
   { code: 'budget_raise_forbidden', statut: 403, ecart: false, quoi: ['Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp : le relever ou le retirer est réservé à un administrateur. Rendu par PATCH /v1/message-budget.', 'An API key can only set or lower the monthly WhatsApp message budget: raising or removing it is reserved to an administrator. Returned by PATCH /v1/message-budget.'] },
+  { code: 'agency_required', statut: 403, ecart: false, quoi: ['L’espace de la clé n’est pas celui d’une agence. /v1/clients s’appelle sans X-Client-Id.', 'The key’s workspace is not an agency’s. Call /v1/clients without X-Client-Id.'] },
+  { code: 'client_not_found', statut: 404, ecart: false, quoi: ['X-Client-Id ne désigne aucun client de votre agence. Rien n’a été fait.', 'X-Client-Id matches no client of your agency. Nothing was done.'] },
+  { code: 'agency_suspended', statut: 409, ecart: false, quoi: ['Le compte de l’agence est suspendu : ses clients se lisent, aucun ne se crée.', 'The agency’s account is suspended: its clients can be read, none can be created.'] },
+  { code: 'client_limit_reached', statut: 409, ecart: false, quoi: ['L’agence a déjà tous les clients en Free qu’elle peut avoir.', 'The agency already has every Free client it may have.'] },
   { code: 'scenario_not_found', statut: 404, ecart: false, quoi: ['Scénario introuvable.', 'Scenario not found.'] },
   { code: 'node_not_found', statut: 404, ecart: false, quoi: ['Bloc introuvable.', 'Block not found.'] },
   { code: 'template_not_found', statut: 404, ecart: false, quoi: ['Template absent, ou pas encore approuvé.', 'Template missing, or not approved yet.'] },

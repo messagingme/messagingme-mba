@@ -16,8 +16,8 @@ import type { LienVers } from './doc-api-pages';
  */
 
 export type Methode = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
-export type Droit = 'contacts:write' | 'contacts:read' | 'sends:create' | 'conversations:read' | 'templates:write' | 'webhooks:write' | 'contacts:admin' | 'scenarios:write';
-export type GroupeEndpoints = 'contacts' | 'messages' | 'conversations' | 'envois' | 'modeles' | 'scenarios' | 'webhooks' | 'catalogues';
+export type Droit = 'contacts:write' | 'contacts:read' | 'sends:create' | 'conversations:read' | 'templates:write' | 'webhooks:write' | 'contacts:admin' | 'scenarios:write' | 'clients:manage';
+export type GroupeEndpoints = 'contacts' | 'messages' | 'conversations' | 'envois' | 'modeles' | 'scenarios' | 'webhooks' | 'catalogues' | 'agences';
 
 export interface EndpointDoc {
   readonly methode: Methode;
@@ -39,6 +39,7 @@ export const GROUPES_ENDPOINTS: ReadonlyArray<{ readonly cle: GroupeEndpoints; r
   { cle: 'scenarios', titre: ['Scénarios', 'Scenarios'] },
   { cle: 'webhooks', titre: ['Webhooks sortants', 'Outgoing webhooks'] },
   { cle: 'catalogues', titre: ['Catalogues', 'Catalogs'] },
+  { cle: 'agences', titre: ['Agences', 'Agencies'] },
 ];
 
 export const ENDPOINTS = [
@@ -201,6 +202,17 @@ export const ENDPOINTS = [
   {
     methode: 'GET', chemin: '/v1/rcs-messages', droit: 'sends:create', groupe: 'catalogues', lien: { page: 'catalogs', ancre: 'messages-rcs' },
     resume: ['Liste les messages RCS de la bibliothèque.', 'Lists the RCS messages of the library.'],
+  },
+  {
+    methode: 'GET', chemin: '/v1/clients', droit: 'clients:manage', groupe: 'agences', lien: { page: 'agencies', ancre: 'lister' },
+    resume: [
+      'Liste les clients d’une agence : formule, numéro, IA et ligne de crédit. L’id d’un client, envoyé en X-Client-Id sur toute autre route, fait travailler dans son espace.',
+      'Lists an agency’s clients: plan, number, AI and credit line. Send a client’s id as X-Client-Id on any other route to work in its workspace.',
+    ],
+  },
+  {
+    methode: 'POST', chemin: '/v1/clients', droit: 'clients:manage', groupe: 'agences', lien: { page: 'agencies', ancre: 'creer' },
+    resume: ['Crée l’espace d’un client, en Free, sans rien coûter.', 'Creates a client’s workspace, on the Free plan, at no cost.'],
   },
 ] as const satisfies readonly EndpointDoc[];
 

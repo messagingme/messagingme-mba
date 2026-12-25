@@ -47,6 +47,7 @@ const SECTIONS: Record<CleDePage, string[]> = {
   'webhook-endpoints': [],
   sends: ['Types de cible', 'Destinataires', 'Paramètres et variables', 'Message d’ouverture', 'Catégorie', 'Exemples de cibles'],
   catalogs: [],
+  agencies: ['Votre clé', 'Travailler chez un client'],
   concepts: ['Désigner une personne', 'Consentement et STOP', 'La fenêtre de 24 h', 'Idempotence'],
   'per-contact': ['1 L’adresse et l’en-tête', '3 La clé d’idempotence', '6 Éprouver l’appel'],
   'meta-pitfalls': ['La fenêtre de 24 h', 'Les modèles et leur validation', 'Ce que Meta facture', 'La carte dans le Business Manager', 'Le consentement et STOP', 'La qualité du numéro', 'Le débit', 'La limite marketing par personne', 'Le nom affiché', 'Le numéro injoignable', 'Les fichiers'],
@@ -74,7 +75,7 @@ const titresDe = (cle: CleDePage): string[] => [
  * Les commandes `curl` complètes, par page : une par route (plus le premier appel, les exemples de cibles et le
  * guide). Le compte EXACT garde qu'aucune ne se perd et qu'aucune ne s'ajoute sans qu'on le voie.
  */
-const COMMANDES: Partial<Record<CleDePage, number>> = { accueil: 1, quickstart: 4, contacts: 7, messages: 3, conversations: 5, sends: 5, templates: 3, scenarios: 4, 'webhook-endpoints': 4, catalogs: 3, 'per-contact': 1 };
+const COMMANDES: Partial<Record<CleDePage, number>> = { accueil: 1, quickstart: 4, contacts: 7, messages: 3, conversations: 5, sends: 5, templates: 3, scenarios: 4, 'webhook-endpoints': 4, catalogs: 3, agencies: 3, 'per-contact': 1 };
 
 /**
  * La copie de `tests/outils-tiers.ts` (un e2e ne lit pas `tests/`), Batch à part ci-dessous : `tests/outils-tiers-parite.test.ts`

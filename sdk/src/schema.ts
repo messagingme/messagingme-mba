@@ -609,6 +609,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists an agency’s clients: plan, number, AI and credit line. Send a client’s id as X-Client-Id on any other route to work in its workspace.
+         * @description Requires the clients:manage scope.
+         */
+        get: operations["listClients"];
+        put?: never;
+        /**
+         * Creates a client’s workspace, on the Free plan, at no cost.
+         * @description Requires the clients:manage scope.
+         */
+        post: operations["createClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     "message.received": {
@@ -1525,7 +1549,7 @@ export interface components {
              * @description The stable machine-readable code, on every JSON error response of the API. A 5xx may arrive without this body (a generic error page replaced it on the way).
              * @enum {string}
              */
-            code?: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "whatsapp_budget_reached" | "budget_raise_forbidden" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
+            code?: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "whatsapp_budget_reached" | "budget_raise_forbidden" | "agency_required" | "client_not_found" | "agency_suspended" | "client_limit_reached" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
             /** @description On meta_rejected: Meta’s own error number (131047, 132000…), null when Meta gives none. */
             metaCode?: number | null;
             /** @description On 402 (plan_feature_unavailable, plan_limit_reached): the page where the plan is upgraded. */
@@ -1547,7 +1571,10 @@ export interface operations {
                 cursor?: string;
                 needsReply?: boolean;
             };
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1610,6 +1637,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -1635,7 +1671,10 @@ export interface operations {
     getConversation: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 conversationId: string;
             };
@@ -1688,7 +1727,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: conversation_not_found. */
+            /** @description Error: conversation_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1725,7 +1764,10 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 conversationId: string;
             };
@@ -1798,7 +1840,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: conversation_not_found. */
+            /** @description Error: conversation_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1832,7 +1874,10 @@ export interface operations {
     getMessage: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 messageId: string;
             };
@@ -1893,7 +1938,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: message_not_found. */
+            /** @description Error: message_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1927,7 +1972,10 @@ export interface operations {
     getMessageMedia: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 messageId: string;
             };
@@ -1962,7 +2010,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: message_not_found, no_media. */
+            /** @description Error: message_not_found, no_media, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2014,7 +2062,10 @@ export interface operations {
     upsertContact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2089,7 +2140,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2132,7 +2183,10 @@ export interface operations {
     upsertContacts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2177,7 +2231,7 @@ export interface operations {
                             /** @constant */
                             status: "error";
                             /** @enum {string} */
-                            code: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "whatsapp_budget_reached" | "budget_raise_forbidden" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
+                            code: "invalid_body" | "invalid_recipient" | "invalid_phone" | "unauthorized" | "missing_scope" | "tenant_locked" | "unknown_contact" | "duplicate" | "identity_conflict" | "blocked_contact" | "opted_out" | "no_consent" | "window_closed" | "missing_variable" | "no_phone" | "rcs_unreachable" | "rcs_not_enabled" | "no_whatsapp_number" | "meta_rejected" | "invalid_header_media" | "template_rejected" | "meta_auth_failed" | "webhook_not_found" | "delivery_not_found" | "delivery_not_replayable" | "webhooks_unavailable" | "field_exists" | "number_unlinked" | "number_suspended" | "whatsapp_credit_exhausted" | "whatsapp_credit_line_inactive" | "whatsapp_budget_reached" | "budget_raise_forbidden" | "agency_required" | "client_not_found" | "agency_suspended" | "client_limit_reached" | "scenario_not_found" | "node_not_found" | "template_not_found" | "rcs_message_not_found" | "send_not_found" | "conversation_not_found" | "message_not_found" | "invalid_cursor" | "no_media" | "media_expired" | "media_unavailable" | "scenario_ambiguous" | "unsendable_target" | "template_category_unknown" | "template_not_approved" | "template_button_unknown" | "quick_reply_unwired" | "agent_unavailable" | "field_unknown" | "file_refused" | "scenario_name_taken" | "scenario_managed_in_console" | "scenario_changed" | "scenario_not_describable" | "scenario_in_use" | "precondition_required" | "idempotency_key_required" | "idempotency_in_progress" | "idempotency_key_reused" | "rate_limited" | "quota_exceeded" | "plan_feature_unavailable" | "plan_limit_reached" | "route_not_found" | "internal_error";
                             reason: string;
                         })[];
                         created: number;
@@ -2213,6 +2267,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -2238,7 +2301,10 @@ export interface operations {
     getContact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 contactId: string;
             };
@@ -2322,7 +2388,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2356,7 +2422,10 @@ export interface operations {
     deleteContact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 contactId: string;
             };
@@ -2405,7 +2474,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2439,7 +2508,10 @@ export interface operations {
     updateContact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 contactId: string;
             };
@@ -2502,7 +2574,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2545,7 +2617,10 @@ export interface operations {
     searchContact: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2646,6 +2721,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -2671,7 +2755,10 @@ export interface operations {
     listFields: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2710,6 +2797,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -2735,7 +2831,10 @@ export interface operations {
     createField: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2789,6 +2888,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: field_exists. */
             409: {
                 headers: {
@@ -2823,7 +2931,10 @@ export interface operations {
     sendMessage: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3082,7 +3193,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3134,7 +3245,10 @@ export interface operations {
     sendWhatsappText: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3226,7 +3340,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3278,7 +3392,10 @@ export interface operations {
     sendRcsText: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3338,7 +3455,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: unknown_contact. */
+            /** @description Error: unknown_contact, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3393,6 +3510,8 @@ export interface operations {
             header?: {
                 /** @description Makes the call safe to replay: the same key returns the first result. Required unless the body has idempotencyKey. */
                 "Idempotency-Key"?: string;
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
             };
             path?: never;
             cookie?: never;
@@ -3526,7 +3645,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: template_not_found, scenario_not_found, node_not_found, rcs_message_not_found. */
+            /** @description Error: template_not_found, scenario_not_found, node_not_found, rcs_message_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3578,7 +3697,10 @@ export interface operations {
     getSend: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 sendId: string;
             };
@@ -3654,7 +3776,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: send_not_found. */
+            /** @description Error: send_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3688,7 +3810,10 @@ export interface operations {
     getMessageBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3729,6 +3854,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -3754,7 +3888,10 @@ export interface operations {
     setMessageBudget: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3810,6 +3947,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -3835,7 +3981,10 @@ export interface operations {
     listTemplates: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3903,6 +4052,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: meta_auth_failed. */
             409: {
                 headers: {
@@ -3946,7 +4104,10 @@ export interface operations {
     createTemplate: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4047,6 +4208,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: meta_auth_failed, no_whatsapp_number. */
             409: {
                 headers: {
@@ -4092,7 +4262,10 @@ export interface operations {
             query?: {
                 language?: string;
             };
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 name: string;
             };
@@ -4144,7 +4317,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: template_not_found. */
+            /** @description Error: template_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4196,7 +4369,10 @@ export interface operations {
     setTemplatePerRecipientDocument: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 name: string;
             };
@@ -4252,7 +4428,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: template_not_found. */
+            /** @description Error: template_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4304,7 +4480,10 @@ export interface operations {
     listScenarios: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4349,6 +4528,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -4374,7 +4562,10 @@ export interface operations {
     createScenario: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -4936,7 +5127,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: template_not_found. */
+            /** @description Error: template_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4988,7 +5179,10 @@ export interface operations {
     getScenario: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 scenarioId: string;
             };
@@ -5054,7 +5248,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: scenario_not_found. */
+            /** @description Error: scenario_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5097,7 +5291,10 @@ export interface operations {
     replaceScenario: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 scenarioId: string;
             };
@@ -5663,7 +5860,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: template_not_found, scenario_not_found. */
+            /** @description Error: template_not_found, scenario_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5724,7 +5921,10 @@ export interface operations {
     deleteScenario: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 scenarioId: string;
             };
@@ -5772,7 +5972,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: scenario_not_found. */
+            /** @description Error: scenario_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5815,7 +6015,10 @@ export interface operations {
     listWebhooks: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5866,6 +6069,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -5891,7 +6103,10 @@ export interface operations {
     createWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -5966,6 +6181,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
             429: {
                 headers: {
@@ -6000,7 +6224,10 @@ export interface operations {
     getWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6047,7 +6274,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6081,7 +6308,10 @@ export interface operations {
     deleteWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6114,7 +6344,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6148,7 +6378,10 @@ export interface operations {
     updateWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6221,7 +6454,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6255,7 +6488,10 @@ export interface operations {
     rotateWebhookSecret: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6294,7 +6530,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6337,7 +6573,10 @@ export interface operations {
     testWebhook: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6377,7 +6616,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6423,7 +6662,10 @@ export interface operations {
                 before?: string;
                 limit?: number;
             };
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6486,7 +6728,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6520,7 +6762,10 @@ export interface operations {
     replayWebhookDelivery: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 deliveryId: string;
             };
@@ -6558,7 +6803,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: delivery_not_found. */
+            /** @description Error: delivery_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6601,7 +6846,10 @@ export interface operations {
     replayWebhookFailures: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path: {
                 webhookId: string;
             };
@@ -6654,7 +6902,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: webhook_not_found. */
+            /** @description Error: webhook_not_found, client_not_found. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6688,7 +6936,10 @@ export interface operations {
     listRcsMessages: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in. */
+                "X-Client-Id"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -6721,6 +6972,203 @@ export interface operations {
             };
             /** @description Error: missing_scope, tenant_locked. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: client_not_found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        clients: {
+                            id: string;
+                            name: string;
+                            workspace_code: string;
+                            /** @enum {string} */
+                            plan: "free" | "solo" | "pro";
+                            /** @constant */
+                            on_free_until_top_up?: true;
+                            keeps_until_month_end?: {
+                                /** @enum {string} */
+                                plan: "solo" | "pro";
+                                until: string;
+                            };
+                            users: number;
+                            whatsapp_number: {
+                                number: string | null;
+                                /** @enum {string} */
+                                state: "connected" | "unlinked" | "cut_by_meta";
+                            } | null;
+                            ai: {
+                                /** @enum {string} */
+                                mode: "none" | "budget" | "unlimited";
+                                cost_this_month_eur: number;
+                                given_eur?: number;
+                                left_eur?: number;
+                            };
+                            credit_line: {
+                                /** @enum {string} */
+                                state: "active" | "stopped";
+                                until: string | null;
+                                number_uses_it: boolean;
+                                balance_eur: number;
+                            } | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked, agency_required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: internal_error. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /**
+                     * @description none: no AI. budget: the AI stops once ai_budget_eur is used up. unlimited: only the agency’s credit, once empty, stops it.
+                     * @default none
+                     * @enum {string}
+                     */
+                    ai_mode?: "none" | "budget" | "unlimited";
+                    /** @description Whole euros, with ai_mode budget only. */
+                    ai_budget_eur?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        /** @constant */
+                        plan: "free";
+                    };
+                };
+            };
+            /** @description Error: invalid_body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: unauthorized. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: missing_scope, tenant_locked, agency_required. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Error: agency_suspended, client_limit_reached. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

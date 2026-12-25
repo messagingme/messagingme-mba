@@ -12,7 +12,7 @@ import { dirname } from 'node:path';
  *
  * Usage : `npx tsx scripts/plugin/zip-openai.ts <commit> <fichier.zip>` (le commit vaut `origin/main` par défaut).
  */
-export const SKILLS_HORS_OPENAI = ['demarrer', 'mise-en-service', 'faq', 'accompagner', 'shopify'] as const;
+export const SKILLS_HORS_OPENAI = ['demarrer', 'mise-en-service', 'faq', 'accompagner', 'shopify', 'agence'] as const;
 export const RACINE_HORS_OPENAI = ['.claude-plugin', 'README.md'] as const;
 
 if (process.argv[1]?.endsWith('zip-openai.ts')) {

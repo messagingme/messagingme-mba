@@ -196,3 +196,10 @@ In TypeScript, the client generated from this contract: [TypeScript SDK](https:/
 | GET | [/v1/templates](https://console.messagingme.app/developers/api/catalogs.en.md#templates) : Lists the approved, sendable WhatsApp templates. | `sends:create` |
 | GET | [/v1/scenarios](https://console.messagingme.app/developers/api/catalogs.en.md#scenarios) : Lists the published scenarios and their opening message. | `sends:create` |
 | GET | [/v1/rcs-messages](https://console.messagingme.app/developers/api/catalogs.en.md#messages-rcs) : Lists the RCS messages of the library. | `sends:create` |
+
+### Agencies
+
+|   |   |   |
+| --- | --- | --- |
+| GET | [/v1/clients](https://console.messagingme.app/developers/api/agencies.en.md#lister) : Lists an agency’s clients: plan, number, AI and credit line. Send a client’s id as X-Client-Id on any other route to work in its workspace. | `clients:manage` |
+| POST | [/v1/clients](https://console.messagingme.app/developers/api/agencies.en.md#creer) : Creates a client’s workspace, on the Free plan, at no cost. | `clients:manage` |

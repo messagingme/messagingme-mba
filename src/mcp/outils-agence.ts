@@ -1,5 +1,6 @@
 import { BUDGET_IA_MAX_EUROS, contexteDuGeste, creerClient, refusDePrendreLaLigne, reglerIaDuClient, type Contexte, type DepsGestesAgence } from '../agences/gestes';
-import type { EspaceMarchand, FormuleAgence, PgAgencesStore } from '../agences/store.pg';
+import type { PgAgencesStore } from '../agences/store.pg';
+import { FORMULES, MODES_IA as MODES, NOM_DE_MODE_IA as NOM_DE_MODE, vueDuClient } from '../agences/vue-client';
 import type { VueDeLAgence } from '../http/agence';
 import { lirePeriodeDuJournal } from '../http/contacts';
 import { refus } from '../lib/issue';
@@ -36,12 +37,6 @@ export const OUTILS_AGENCE_QUI_VENDENT: ReadonlySet<string> = new Set([
   'set_client_plan', 'set_client_credit_line', 'top_up_client_credit_line', 'get_agency_billing',
 ]);
 
-const FORMULES: Readonly<Record<string, FormuleAgence>> = { free: 'base', solo: 'solo', pro: 'pro' };
-const NOM_DE_FORMULE: Readonly<Record<FormuleAgence, string>> = { base: 'free', solo: 'solo', pro: 'pro' };
-const MODES: Readonly<Record<string, 'aucune' | 'budget' | 'illimite'>> = { none: 'aucune', budget: 'budget', unlimited: 'illimite' };
-const NOM_DE_MODE = { aucune: 'none', budget: 'budget', illimite: 'unlimited' } as const;
-const euros = (micro: number): number => Math.round(micro / 10_000) / 100;
-
 export const CLIENT_ID: ProprieteEntree = { type: 'string', format: 'uuid', minLength: 36, maxLength: 36, description: 'The client id, returned by list_clients or create_client.' };
 const IA = {
   ai_mode: {
@@ -64,21 +59,6 @@ function iaDe(args: Record<string, unknown>): Record<string, unknown> {
   const mode = typeof args.ai_mode === 'string' && Object.hasOwn(MODES, args.ai_mode) ? MODES[args.ai_mode] : args.ai_mode;
   if (mode !== 'budget' && args.ai_budget_eur !== undefined) throw new RefusOutil('ai_budget_eur ne va qu’avec ai_mode budget', 'invalid_args');
   return { mode, ...(mode === 'budget' ? { euros: args.ai_budget_eur } : {}) };
-}
-
-function vueDuClient(c: EspaceMarchand): Record<string, unknown> {
-  return {
-    id: c.id, name: c.nom, workspace_code: c.code, plan: NOM_DE_FORMULE[c.formule], ...(c.sansCredit ? { on_free_until_top_up: true } : {}),
-    ...(c.formulePayee === null ? {} : { keeps_until_month_end: { plan: c.formulePayee.formule, until: c.formulePayee.jusquAu } }), users: c.utilisateurs,
-    whatsapp_number: c.numero === null ? null : { number: c.numero.numero, state: { relie: 'connected', delie: 'unlinked', coupe: 'cut_by_meta' }[c.numero.etat] },
-    ai: {
-      mode: NOM_DE_MODE[c.ia.mode], cost_this_month_eur: euros(c.ia.coutDuMoisMicroEur),
-      ...(c.ia.mode === 'budget' ? { given_eur: euros(c.ia.donneMicroEur), left_eur: euros(c.ia.resteMicroEur) } : {}),
-    },
-    credit_line: c.ligne.etat === null ? null : {
-      state: c.ligne.etat === 'prise' ? 'active' : 'stopped', until: c.ligne.jusquAu, number_uses_it: c.ligne.numeroDessus, balance_eur: euros(c.creditMessagesMicroEur),
-    },
-  };
 }
 
 /** Ce que l'agence confirme elle-même, sur sa page « Clients » : rien n'a changé tant qu'elle n'a pas cliqué. */

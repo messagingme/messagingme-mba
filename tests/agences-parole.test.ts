@@ -36,7 +36,7 @@ describe('dire et source', () => {
   });
 
   it('🔴 un texte de 200 000 caractères se lit en un instant : la boucle est celle de tous les espaces', () => {
-    const suites = ['a', '[', '(', '(€', ' ', '\n ', '.', 'messagingme.a', '[a](messagingme.', ', sauf avec la ligne de crédit', '1. ', 'https://', '€ ', '![', ')'];
+    const suites = ['a', '[', '(', '(€', ' ', '\n ', '.', 'messagingme.a', '[a](messagingme.', ', sauf avec la ligne de crédit', ', ou la ligne de crédit', 'Avec la ligne de crédit, ', 'MESSAGINGME_', '1. ', 'https://', '€ ', '![', ')'];
     const debut = Date.now();
     for (const [tete, s] of suites.flatMap((x) => [['', x], ['(', x]] as const)) {
       const long = tete + s.repeat(Math.ceil(200_000 / s.length));
@@ -56,6 +56,14 @@ describe('dire et source', () => {
   it('source : ce que l’agence tient part, la carte chez Meta reste', () => {
     expect(source('Vous payez Meta avec votre carte, sauf avec la ligne de crédit, qui les prépaie. Pas de numéro ? Nous vous en fournissons un. Prenez un numéro fourni. Posez-la.', PAUL))
       .toBe('Vous payez Meta avec votre carte. Pas de numéro ? Posez-la.');
+    expect(source('Des modèles qui partent : un moyen de paiement chez Meta, ou la ligne de crédit et son crédit WhatsApp (`get_setup_state`).', PAUL))
+      .toBe('Des modèles qui partent : un moyen de paiement chez Meta (`get_setup_state`).');
+    expect(source('Une estimation. Avec la ligne de crédit, c’est ce qu’elle paiera ; sinon, c’est le prix de Meta par message.', PAUL))
+      .toBe('Une estimation. C’est le prix de Meta par message.');
+  });
+
+  it('une variable d’environnement que nos consignes nomment ne porte pas notre nom', () => {
+    expect(dire('par exemple MESSAGINGME_WEBHOOK_SECRET', PAUL)).toBe('par exemple WHATSAPP_WEBHOOK_SECRET');
   });
 });
 
@@ -125,7 +133,18 @@ describe('le CSM chez le client d’une agence', () => {
     expect(lue).not.toMatch(A_NOUS);
     expect(lue).toContain('L’espace d’un client d’agence');
     expect(m.appelsModele[0]!.outils!.map((o) => o.name).filter((n) => OUTILS_DE_VENTE.has(n))).toEqual([]);
+    expect(JSON.stringify(m.appelsModele[0]!.outils)).not.toMatch(A_NOUS);
     expect(fil.at(-1)).toMatchObject({ role: 'csm', texte: 'Bienvenue chez Agence Paul.' });
+  });
+
+  it('l’adresse de la console de l’agence s’ouvre comme la nôtre', async () => {
+    const m = monter();
+    m.deps.paroleDe = async () => ({ ...PAUL, notreConsole: m.deps.appUrl });
+    m.reponses.push(reponse(null, [appel('emmener', { vers: `${PAUL.console}/contacts?onglet=tags` })]), reponse('Voilà.'));
+    const qui = await ouvrir(m);
+    await ecrireMessage(m.deps, qui, 'Montrez-moi', null);
+    await tour(m, qui);
+    expect(JSON.stringify(await filDe(m, qui))).toContain('Écran ouvert à côté du panneau : /contacts?onglet=tags');
   });
 
   it('chez nous, il garde notre nom, nos offres et leurs prix', async () => {

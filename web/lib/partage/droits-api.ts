@@ -11,9 +11,16 @@
  */
 export const API_SCOPES = [
   'contacts:write', 'contacts:read', 'sends:create', 'mcp:read', 'mcp:write', 'conversations:read', 'templates:write',
-  'webhooks:write', 'contacts:admin', 'scenarios:write',
+  'webhooks:write', 'contacts:admin', 'scenarios:write', 'clients:manage',
 ] as const;
 export type ApiScope = (typeof API_SCOPES)[number];
+
+/**
+ * 🔴 LE DROIT D'AGIR CHEZ LES CLIENTS D'UNE AGENCE : lister ses clients, en créer un, et travailler chez l'un d'eux par l'en-tête
+ * `X-Client-Id`. À part des autres, sinon chaque clé déjà donnée par une agence pour son propre WhatsApp ouvrirait tous ses clients.
+ * La console ne le propose qu'à une agence ; ailleurs il n'ouvre rien.
+ */
+export const DROIT_CLIENTS = 'clients:manage' satisfies ApiScope;
 
 /**
  * Ce qui est COCHÉ D'AVANCE à la création d'une clé.

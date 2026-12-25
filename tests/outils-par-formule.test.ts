@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { rendreOutilsParFormule } from '../scripts/outils-par-formule';
-import { ROUTES_V1 } from '../src/api/openapi/registre';
+import { POINTS_DES_FORMULES, rendreOutilsParFormule } from '../scripts/outils-par-formule';
 import { OUTILS } from '../src/mcp/outils';
 import { DROITS, type Fonction, type Offre } from '../src/offres/offres';
 import { ENDPOINTS } from '../web/lib/api-doc-endpoints';
@@ -21,7 +20,7 @@ describe('les outils MCP et les points d’API, formule par formule', () => {
     for (const [formule, offre] of FORMULES) {
       // Éteindre et déconnecter HubSpot restent ouverts à un espace redescendu, mais s'annoncent avec l'offre qui le relie.
       expect(nombreOutilsMcp(formule), formule).toBe(OUTILS.filter((o) => ouvre(offre, o.nom.includes('hubspot') ? 'hubspot' : o.fonction)).length);
-      expect(nombrePointsApi(formule), formule).toBe(ROUTES_V1.filter((r) => ouvre(offre, r.fonction)).length);
+      expect(nombrePointsApi(formule), formule).toBe(POINTS_DES_FORMULES.filter((r) => ouvre(offre, r.fonction)).length);
     }
   });
 

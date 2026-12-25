@@ -970,6 +970,20 @@ jusqu'au 10 mai ». Les clients d'une agence partageaient une facture, à une da
 - **Cent jours rejoués au hasard**, quarante fois, dans les tests : que des mois entiers, à la date de chacun, un seul prix normal, personne de
   servi sans payer. L'essai d'un impayé abandonné a trouvé un défaut que la relecture du code avait laissé : la carte lue avant l'impayé
   comptait encore, et le client aurait été refacturé dessus dans la même passe.
+## 2026-12-24 : une agence gère ses clients par l'API
+
+La même demande de Julien, l'autre porte. La clé de l'agence liste ses clients, en crée, et travaille chez l'un d'eux en le nommant dans `X-Client-Id`.
+Publiée avec l'ouverture de la vente, comme la compétence « agence » du plugin : la documentation est publique. Une relecture dédiée, aucune fuite.
+
+- **Un seul point décide de l'espace** : la garde de la clé, avant tout le reste. Les routes, les quotas, l'idempotence et le journal lisent l'espace de la
+  requête et n'ont rien à savoir de l'agence.
+- **Un en-tête refusé plutôt qu'ignoré** : sans le droit, hors `/v1` ou pour un inconnu, l'appel échoue. Ignoré, il écrirait chez l'agence en croyant
+  écrire chez le client.
+- **Un droit neuf, que personne ne porte.** Les clés déjà données par une agence n'ouvrent aucun client.
+- **Le débit d'une Business** : l'espace d'une agence est en Free, donc trente appels par minute pour tous ses clients réunis. Vu à la relecture.
+- **Suspendre une agence ne ferme pas ses clients**, par aucune porte : seule sa gestion se fige. Décidé plutôt que laissé au hasard des trois chemins.
+- **La parité a parlé trop tard** : la suite entière, pas les tests du lot, a dit que les outils de Claude pour une agence n'étaient comparés à aucune
+  route. Ses tables connaissent maintenant les deux catalogues (`tests/parite/outils.ts`).
 
 ## 2026-12-24 : le CSM entoure chaque geste laissé à la personne, et ouvre une demande floue
 
@@ -986,6 +1000,7 @@ trentaine ouvrait l'écran sans que rien ne soit entouré, et sans que le CSM co
 - **La demande floue** : « ils répondent pas, faut les relancer, pas ceux qui ont dit non » avait rendu « devis ou paniers ? ». La méthode
   demande de redire ce qui est compris, puis une question ouverte. La version de Claude Code est plus courte : sa compétence tient sous
   20 000 caractères, qu'elle frôlait déjà.
+
 ## 2026-12-24 : une agence gère ses clients par Claude
 
 Julien : « y a pas de raison qu'ils aient pas le droit eux aussi de gérer leurs clients par claude code ». L'agence branche Claude une fois, sur son

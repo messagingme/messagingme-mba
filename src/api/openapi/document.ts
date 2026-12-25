@@ -14,7 +14,7 @@ export type MethodeV1 = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 export type DroitV1 =
   | 'contacts:write' | 'contacts:read' | 'contacts:admin' | 'sends:create' | 'conversations:read' | 'templates:write'
   | 'webhooks:write'
-  | 'scenarios:write';
+  | 'scenarios:write' | 'clients:manage';
 
 /** Une route `/v1`, telle que le contrat la décrit. Les schémas sont CEUX que la route utilise, exportés par elle. */
 export interface RouteOpenapi {
@@ -175,6 +175,12 @@ function parametres(r: RouteOpenapi): Schema[] {
       description: 'Makes the call safe to replay: the same key returns the first result. Required unless the body has idempotencyKey.',
     });
   }
+  if (r.droit !== 'clients:manage') {
+    out.push({
+      name: 'X-Client-Id', in: 'header', required: false, schema: { type: 'string', format: 'uuid' },
+      description: 'For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in.',
+    });
+  }
   return out;
 }
 
@@ -204,7 +210,7 @@ function operation(r: RouteOpenapi): Schema {
           description: r.autreSucces.quand, content: { 'application/json': { schema: versJson(r.autreSucces.schema, 'output') } },
         },
       } : {}),
-      ...reponsesErreur(r.erreurs),
+      ...reponsesErreur(r.droit === 'clients:manage' ? r.erreurs : [...r.erreurs, 'client_not_found']),
     },
   };
 }

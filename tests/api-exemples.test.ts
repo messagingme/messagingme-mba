@@ -46,6 +46,7 @@ import type { SuiviEnvoiApi } from '../src/api/suivi-envoi';
 import { catalogueTemplates, catalogueScenarios, catalogueMessagesRcs } from '../src/http/v1-catalogues';
 import type { MessageRcsCatalogue, ScenarioCatalogue, TemplateCatalogue } from '../src/http/v1-catalogues';
 import { OUTILS_TIERS } from './outils-tiers';
+import { corpsClientV1 } from '../src/api/clients-v1';
 import { corpsBudgetV1 } from '../src/api/budget-v1';
 import { FICHIERS_DOC, PAGES_DOC } from '../web/lib/doc-api-pages';
 
@@ -132,6 +133,7 @@ const VALIDATEURS: Record<RouteAvecCorps, (corps: unknown) => Verdict> = {
   'PATCH /v1/webhooks/{webhookId}': (c) => depuis(saisieModification.safeParse(c)),
   'POST /v1/webhooks/{webhookId}/replay-failures': (c) => depuis(corpsRejeu.safeParse(c)),
   'PATCH /v1/message-budget': (c) => depuis(corpsBudgetV1.safeParse(c)),
+  'POST /v1/clients': (c) => depuis(corpsClientV1.safeParse(c)),
 };
 
 describe('🔴 chaque corps d’exemple passe le validateur de SA route', () => {

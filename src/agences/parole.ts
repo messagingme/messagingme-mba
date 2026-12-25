@@ -11,6 +11,8 @@ export interface Parole {
 }
 
 const NOTRE_NOM = /Messaging ?Me\b/g;
+/** Le nom que nos consignes donnent à une variable d’environnement du site ou de l’application. */
+const NOTRE_VARIABLE = /\bMESSAGINGME_/g;
 /**
  * Une adresse à nous, site ou e-mail, avec ou sans `https://`. 🔴 Ces motifs lisent des données de la boutique (une charge de webhook,
  * un message) : chacun doit rester LINÉAIRE, sinon un long texte fige l'API de tous les espaces (`tests/agences-parole.test.ts`).
@@ -23,6 +25,9 @@ const CE_QUE_L_AGENCE_TIENT = String.raw`(?:num[ée]ros?|numbers?)\s[^.]{0,30}?f
   + String.raw`|ligne\sde\scrédit|credit\sline|page\sOffre|Offer\spage|Paramètres\s>\sOffre|Settings\s>\s(?:Offer|Plan)|Stripe`;
 /** La même ligne de crédit, en incise : l'incise part, la phrase qui dit de poser sa carte chez Meta reste. */
 const INCISE = /(?:,\s(?:sauf\savec\sla\sligne\sde\scrédit|(?:except|unless)[^.,]*credit\sline)|\s:\sla\sligne\sde\scrédit\sn|:\sthe\scredit\sline\sis\snot)[^.*]{0,400}(?=[.*])/g;
+/** La même, dans une alternative : l'autre branche, la carte chez Meta, reste. */
+const ALTERNATIVE = /,\s(?:ni\sligne\sde\scrédit\sépuisée|ou\sla\sligne\sde\scrédit\set\sson\scrédit\sWhatsApp)/g;
+const AVEC_OU_SINON = /Avec\sla\sligne\sde\scrédit,\s[^.;]{0,300}\s;\ssinon,\sc/g;
 /** Une phrase à taire : un prix, notre adresse, une commande de notre plugin, ou ce que l'agence tient. */
 const A_TAIRE = new RegExp(String.raw`€|\+44|/messagingme:|${CE_QUE_L_AGENCE_TIENT}|${NOTRE_ADRESSE}`, 'i');
 
@@ -32,6 +37,7 @@ export function dire(texte: string, p: Parole | null): string {
   return texte.replaceAll(p.notreConsole, () => p.console)
     .replace(LIEN_A_NOUS, '$1')
     .replace(new RegExp(NOTRE_ADRESSE, 'g'), () => p.nom)
+    .replace(NOTRE_VARIABLE, 'WHATSAPP_')
     .replace(NOTRE_NOM, () => p.nom);
 }
 
@@ -42,6 +48,7 @@ export function dire(texte: string, p: Parole | null): string {
 export function source(texte: string, p: Parole | null): string {
   if (p === null) return texte;
   const sans = texte.replaceAll(p.notreConsole, () => p.console).replace(LIEN_A_NOUS, '$1').replace(ENTRE_PARENTHESES, '').replace(INCISE, '')
+    .replace(ALTERNATIVE, '').replace(AVEC_OU_SINON, 'C')
     .split(/(\n{2,}|\n(?=[ \t]*(?:[-*]|\d+\.) |\*\*))/)
     .map((bloc) => (A_TAIRE.test(bloc) ? (bloc.match(/[\s\S]+?(?:[.!?…][»)*]*(?=\s|$)|$)/g) ?? []).filter((phrase) => !A_TAIRE.test(phrase)).join('') : bloc))
     .join('');

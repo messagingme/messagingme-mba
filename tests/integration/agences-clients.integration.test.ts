@@ -73,6 +73,12 @@ describe.skipIf(!url)('0367 : les clients d’une agence', () => {
     for (const id of [mb, d.tenantId, a.tenantId, b.tenantId, randomUUID(), null]) expect((await agences.contexte(a.tenantId, id))?.estClient, String(id)).toBe(false);
     // Un espace sans agence, celui d'un marchand compris, n'a pas de clients.
     for (const t of [d.tenantId, ma]) expect(await agences.contexte(t, ma)).toBeNull();
+    // Ni par la clé d'API de l'agence (`X-Client-Id`), qui lit la même appartenance et l'arrêt de l'espace du client.
+    expect(await agences.statutDuClient(a.tenantId, ma)).toBe('active');
+    for (const id of [mb, d.tenantId, a.tenantId, b.tenantId, randomUUID()]) expect(await agences.statutDuClient(a.tenantId, id), id).toBeNull();
+    for (const t of [b.tenantId, d.tenantId, ma]) expect(await agences.statutDuClient(t, ma), t).toBeNull();
+    await pool.query("update tenants set status = 'locked' where id = $1", [mb]);
+    expect(await agences.statutDuClient(b.tenantId, mb)).toBe('locked');
     // Et l'écriture relit l'appartenance : elle ne tient pas qu'à la route.
     for (const id of [mb, d.tenantId, a.tenantId]) expect(await agences.changerFormule(a.id, id, 'pro')).toBe('inconnu');
     expect(await offreDe(mb)).toBe('solo');

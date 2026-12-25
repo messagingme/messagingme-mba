@@ -610,10 +610,11 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
   if (escalade && fiche !== null && fiche !== undefined && !ficheBesoinSchema.safeParse(fiche).success) {
     deps.journaliser('csm_fiche_non_jointe', { tenantId: qui.tenantId, seanceId: qui.seanceId, raison: 'fiche illisible' });
   }
-  // 🔴 Lue avant l'outil : sa panne ne fait pas croire qu'une écriture faite a échoué.
-  const parole = await deps.paroleDe(qui.tenantId);
+  let parole: Parole | null;
   let r: ResultatOutilCsm;
   try {
+    // 🔴 Lue avant l'outil : sa panne ne fait pas croire qu'une écriture faite a échoué, ni qu'elle a peut-être eu lieu.
+    parole = await deps.paroleDe(qui.tenantId);
     // 4.6 a : la demande au Support part avec la fiche de besoin de la séance, jointe ici ; le fil et l'accord gardent les
     // arguments du modèle.
     r = await deps.outils.appeler(qui, nom, escalade ? avecLaFiche(args, fiche) : args);
@@ -748,7 +749,8 @@ async function outilDeSeance(
     case 'emmener': {
       const lu = ARGS_DE_SEANCE.emmener.safeParse(args);
       if (!lu.success) return refus(`Écran illisible : ${erreursDe(lu.error.issues)}.`);
-      const chemin = cheminDEmmener(lu.data.vers, deps.appUrl);
+      // Chez le client d'une agence, le modèle a lu l'adresse de SA console.
+      const chemin = cheminDEmmener(parole === null ? lu.data.vers : lu.data.vers.replace(parole.console, () => parole.notreConsole), deps.appUrl);
       if (chemin === null) {
         return refus('Rien ouvert : seule la console s’ouvre, par la clé d’un écran de la carte ou une adresse de la console.');
       }
@@ -807,7 +809,7 @@ async function outilDeSeance(
     }
     case 'lire_regles': {
       const lu = ARGS_DE_SEANCE.lire_regles.safeParse(args);
-      if (!lu.success) return refus(`Thème inconnu : ${erreursDe(lu.error.issues)}. Passez l’identifiant d’un thème :\n${reglesPourLaConsole()}`);
+      if (!lu.success) return refus(`Thème inconnu : ${erreursDe(lu.error.issues)}. Passez l’identifiant d’un thème :\n${source(reglesPourLaConsole(), parole)}`);
       return { texte: source(reglesPourLaConsole(lu.data.theme), parole), erreur: false, ecran: null };
     }
     case 'lire_fiche': {
@@ -858,7 +860,7 @@ async function appelerLeModele(
   const debut = Date.now();
   let outils: OutilExpose[] = [];
   try {
-    outils = [...outilsVus(await deps.outils.lister(), parole), ...outilsDeSeanceExposes()];
+    outils = [...outilsVus([...await deps.outils.lister(), ...outilsDeSeanceExposes()], parole)];
     reponse = await deps.modele.completer({
       tenantId: AUCUN_ESPACE_PAYEUR,
       modele: deps.nomDuModele,

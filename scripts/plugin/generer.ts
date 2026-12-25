@@ -289,7 +289,7 @@ export function readmeAJour(md: string): string {
     '- the Messaging Me MCP server (`https://api.messagingme.app/mcp`), authorized with OAuth: no key in your files;',
     '- `/messagingme:demarrer`, the setup entry point;',
     ...commandesPubliees().map((nom) => `- \`/messagingme:${nom}\`: ${COMMANDES[nom]!.titre.replace(/ on WhatsApp$/, '')}, with the code to adapt in your app;`),
-    '- skills: the setup (`mise-en-service`), the Shopify store connection (`shopify`), the WhatsApp rules (`regles-whatsapp`) and the FAQ (`faq`);',
+    '- skills: the setup (`mise-en-service`), the Shopify store connection (`shopify`), an agency\'s clients (`agence`), the WhatsApp rules (`regles-whatsapp`) and the FAQ (`faq`);',
     // La compétence du CSM (livraison 9 du lot 2) : elle conseille avant de construire, et demande le oui avant tout ce
     // qui part ; certains niveaux agissent sur ce oui même (un outil de l'agent), la mise en ligne passe par un clic.
     // Lot 2 bis de la parité : la solution qui répond, plus une phrase sur ce qui existe au-dessus.

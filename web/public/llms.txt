@@ -36,6 +36,7 @@ Chaque page existe en français (.md) et en anglais (.en.md). Every page exists 
 - [Scénarios](https://console.messagingme.app/developers/api/scenarios.md): Créer, relire, remplacer et supprimer un scénario simple par sa recette, publié aussitôt. English: [Scenarios](https://console.messagingme.app/developers/api/scenarios.en.md)
 - [Gérer les webhooks sortants](https://console.messagingme.app/developers/api/webhook-endpoints.md): Gérer par l’API les adresses des webhooks sortants : créer, tester, lire le journal, rejouer. English: [Manage outgoing webhooks](https://console.messagingme.app/developers/api/webhook-endpoints.en.md)
 - [Catalogues](https://console.messagingme.app/developers/api/catalogs.md): Lister les modèles approuvés, les scénarios publiés et les messages RCS de l’espace. English: [Catalogs](https://console.messagingme.app/developers/api/catalogs.en.md)
+- [Les clients d’une agence](https://console.messagingme.app/developers/api/agencies.md): Pour une agence : une seule clé pour tous ses clients, les lister, en créer, travailler chez l’un d’eux. English: [An agency’s clients](https://console.messagingme.app/developers/api/agencies.en.md)
 
 ## Guides / Guides
 

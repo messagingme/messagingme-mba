@@ -46,7 +46,8 @@ export function OutilsParFormule() {
           const formule = FORMULE_DES_POINTS_API[nom];
           return formule ? [{ nom, quoi: t(e.resume[0], e.resume[1]), formule }] : [];
         }),
-      })),
+        // Les points d'API d'une agence n'appartiennent à aucune formule : leur famille est vide ici.
+      })).filter((f) => f.outils.length > 0),
     },
   ];
 

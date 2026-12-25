@@ -33,12 +33,14 @@ async function demander(parole: Parole | null, method: string): Promise<string> 
 
 describe('Claude chez le client d’une agence', () => {
   it('🔴 la route : le serveur et ses outils portent le nom de l’agence, sans outil de vente ni prix à nous', async () => {
-    expect(await demander(PAUL, 'initialize')).toContain('Agence Paul console');
+    const accueil = await demander(PAUL, 'initialize');
+    expect(accueil).toContain('Agence Paul console');
+    expect(accueil).not.toMatch(/messaging ?me/i);
     const liste = await demander(PAUL, 'tools/list');
     const outils = (JSON.parse(liste) as { result: { tools: Array<{ name: string; description: string; inputSchema: { properties?: Record<string, unknown> } }> } }).result.tools;
     expect(outils.length).toBeGreaterThan(200);
     expect(outils.filter((o) => OUTILS_DE_VENTE.has(o.name))).toEqual([]);
-    expect(liste).not.toMatch(/messaging ?me\b|messagingme\.(?:app|fr)|€\s?\d/i);
+    expect(liste).not.toMatch(/messaging ?me\b|messagingme[._]|€\s?\d/i);
     const relier = outils.find((o) => o.name === 'start_whatsapp_connection')!;
     expect(relier.inputSchema.properties).toEqual({});
     expect(relier.description).not.toMatch(/provided|take_credit_line/);
@@ -61,6 +63,13 @@ describe('Claude chez le client d’une agence', () => {
       url: `${PAUL.notreConsole}/brancher#jeton.abc-1`, consigne: 'Donne le lien. Un numéro fourni coûte 3,50 € HT par mois. La page dure une heure.',
     }, null, 2), PAUL);
     expect(JSON.parse(lu)).toEqual({ url: 'https://paul.agences.exemple/brancher#jeton.abc-1', consigne: 'Donne le lien. La page dure une heure.' });
+  });
+
+  it('un numéro britannique est une donnée : l’état du compte et celui de la mise en service le gardent', () => {
+    for (const outil of ['get_account_status', 'get_setup_state']) {
+      expect(JSON.parse(texteDuMarchand(outil, JSON.stringify({ numero: { affiche: '+44 7700 900123' } }), PAUL)), outil).toEqual({ numero: { affiche: '+44 7700 900123' } });
+    }
+    expect(texteDuMarchand('get_account_status', JSON.stringify({ verifiedName: 'Tout à 1 €' }), PAUL)).toContain('Tout à 1 €');
   });
 
   it('🔴 les données de la boutique passent telles quelles : un prix, un guillemet, une image', () => {

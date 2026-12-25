@@ -1,4 +1,5 @@
 import { API_KEY_PREFIX } from '../../src/auth/api-key-store.pg';
+import type { ClientsDAgence } from '../../src/auth/api-key';
 import type { AccesOauthLookup } from '../../src/oauth/store.pg';
 
 /**
@@ -26,3 +27,6 @@ export function cleApiDeTest(graine: string): string {
  * reproduit exactement le comportement d'avant le lot (tout `mbo_` refusé en 401).
  */
 export const aucunJetonOauth: AccesOauthLookup = { resoudreAcces: async () => null };
+
+/** AUCUNE CLÉ N'EST CELLE D'UNE AGENCE : un test qui ne parle pas de `X-Client-Id` le dit par cet adaptateur, qui refuse tout client. */
+export const aucunClient: ClientsDAgence = { statutDuClient: async () => null };

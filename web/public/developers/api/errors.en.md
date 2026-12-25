@@ -223,6 +223,38 @@ An API key can only set or lower the monthly WhatsApp message budget: raising or
 
 What to do: An admin raises or removes the budget by asking your AI.
 
+<a id="agency_required"></a>
+
+### `agency_required` 403
+
+The key’s workspace is not an agency’s. Call /v1/clients without X-Client-Id.
+
+What to do: Call /v1/clients with the key of the agency’s workspace, without the X-Client-Id header.
+
+<a id="client_not_found"></a>
+
+### `client_not_found` 404
+
+X-Client-Id matches no client of your agency. Nothing was done.
+
+What to do: Take the id from GET /v1/clients.
+
+<a id="agency_suspended"></a>
+
+### `agency_suspended` 409
+
+The agency’s account is suspended: its clients can be read, none can be created.
+
+What to do: Write to us from Support in the console.
+
+<a id="client_limit_reached"></a>
+
+### `client_limit_reached` 409
+
+The agency already has every Free client it may have.
+
+What to do: Move a client to Solo or Pro in the console, or write to us to raise the limit.
+
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404

@@ -53,6 +53,9 @@ export type OperationApi =
   // quota du jour (lire ou resserrer un budget n'envoie rien).
   | 'budget.read'
   | 'budget.write'
+  // Les clients d'une agence (`/v1/clients`) : une unité, au plafond d'appels, hors quota du jour (rien ne part).
+  | 'clients.read'
+  | 'clients.write'
   // Un appel d'outil par `/mcp` (`tools/call`), et à part un message de protocole reçu en POST (`familleDAppel`) : une
   // unité chacun, hors quota du jour.
   | 'mcp.call'

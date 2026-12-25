@@ -57,6 +57,12 @@ export const STATUT_PAR_CODE = {
   whatsapp_budget_reached: 402,
   // Le réglage de ce budget par l'API (`PATCH /v1/message-budget`) : une clé ne fait que le resserrer.
   budget_raise_forbidden: 403,
+  // Une agence et ses clients (`/v1/clients`, `X-Client-Id`) : l'espace de la clé n'est pas celui d'une agence, l'identifiant n'est pas un
+  // de SES clients, son compte est suspendu, ou elle a déjà tous les clients en Free qu'elle peut avoir.
+  agency_required: 403,
+  client_not_found: 404,
+  agency_suspended: 409,
+  client_limit_reached: 409,
   scenario_not_found: 404,
   node_not_found: 404,
   template_not_found: 404,

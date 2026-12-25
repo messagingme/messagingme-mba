@@ -35,6 +35,8 @@ const DROITS: ReadonlyArray<{ droit: Droit; quoi: readonly [string, string] }> =
   { droit: 'templates:write', quoi: ['Créer des modèles et suivre leur validation par Meta.', 'Create templates and follow their review by Meta.'] },
   { droit: 'contacts:admin', quoi: ['Créer des champs personnalisés et effacer une fiche pour de vrai (RGPD).', 'Create custom fields and erase a record for good (GDPR).'] },
   { droit: 'webhooks:write', quoi: ['Gérer les webhooks sortants, lire et rejouer leur journal (il porte des données de contacts).', 'Manage outgoing webhooks, read and replay their log (it carries contact data).'] },
+  { droit: 'scenarios:write', quoi: ['Créer, lire, remplacer et supprimer des scénarios.', 'Create, read, replace and delete scenarios.'] },
+  { droit: 'clients:manage', quoi: ['Pour une agence : lister ses clients, en créer, et travailler chez l’un d’eux par X-Client-Id.', 'For an agency: list its clients, create one, and work in a client’s workspace with X-Client-Id.'] },
 ];
 
 function Reference() {

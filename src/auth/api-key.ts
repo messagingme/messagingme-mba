@@ -8,7 +8,8 @@ import type { PlafondEspace } from './plafond-espace';
 import type { EtatDuJour } from './plafond-jour';
 import { estAppelDOutilMcp, familleDeLaRequete, type FamilleAppel } from './famille-appel';
 import { refuser } from '../api/erreurs';
-import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
+import { DROIT_CLIENTS, DROIT_RELAIS } from '../../web/lib/partage/droits-api';
+import { estUuid } from '../http/scope';
 import type { AccesOauthLookup } from '../oauth/store.pg';
 import { formeDeJeton, PREFIXE_ACCES } from '../oauth/jetons';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from '../offres/refus';
@@ -24,6 +25,14 @@ export interface PlafondsCle {
   readonly espace: PlafondEspace;
   /** Le compteur par clé, réservé à la clé du relais du Meta Business Agent (droit `DROIT_RELAIS`). */
   readonly relais: RateLimiter;
+}
+
+/** L'en-tête par lequel la clé d'une agence nomme le client chez qui elle travaille (Node rend les en-têtes en minuscules). */
+export const ENTETE_CLIENT = 'x-client-id';
+
+/** L'état du client `clientId` de l'agence dont l'espace est `tenantId` ; `null` : il n'est pas à elle (`PgAgencesStore`). */
+export interface ClientsDAgence {
+  statutDuClient(tenantId: string, clientId: string): Promise<string | null>;
 }
 
 /** Ce qu'une résolution a dit d'une clé, et qui ne change jamais : son espace, et si c'est la clé du relais. */
@@ -112,12 +121,17 @@ const CLE_BUDGET_SPECULATIF = 'lookups-speculatifs';
  * par clé, pour qu'un intégrateur qui épuise l'API ne prive pas l'agent de Meta de ses outils. Elle se
  * reconnaît à son droit `DROIT_RELAIS`, que seule la publication attribue et qui n'ouvre que les routes du
  * relais.
+ *
+ * 🔴 `X-Client-Id` : la clé d'une AGENCE, avec le droit `clients:manage`, travaille chez un de ses clients. Tout ce qui suit la garde ne
+ * voit plus que l'espace du client : son offre, son quota du jour, son journal. Le plafond de débit, pris avant la base, reste celui de
+ * l'agence. L'en-tête n'est jamais ignoré : l'appel écrirait alors dans l'espace de l'agence en croyant écrire chez le client.
  */
 export function makeRequireApiKey(
   store: ApiKeyLookup,
   plafonds: PlafondsCle,
   prefiltre: RateLimiter,
   oauth: AccesOauthLookup,
+  clients: ClientsDAgence,
 ): PreHandler {
   // Les empreintes déjà résolues par ce process : hors budget spéculatif (`ClesResolues`), avec l'espace et le
   // droit de relais de leur clé, pour que le plafond se prenne avant la base. Clés et jetons partagent la table :
@@ -221,10 +235,29 @@ export function makeRequireApiKey(
       await reply.code(STATUT_REFUS_OFFRE).send({ ...corpsRefusLimite(e), acces: 'suspendu' });
       return;
     }
+    const nomme = req.headers[ENTETE_CLIENT];
+    let tenantId = found.tenantId;
+    if (nomme !== undefined) {
+      // Sous `/v1` seulement : un outil MCP reçoit son client en argument, et y agit au nom d'une personne (`src/mcp/agence.ts`).
+      if (!found.scopes.includes(DROIT_CLIENTS) || !req.url.startsWith('/v1/')) {
+        await refuser(reply, 403, 'missing_scope', `X-Client-Id ne vaut que sous /v1, avec le droit ${DROIT_CLIENTS}`);
+        return;
+      }
+      const statut = estUuid(nomme) ? await clients.statutDuClient(found.tenantId, nomme) : null;
+      if (statut === null || !estUuid(nomme)) {
+        await refuser(reply, 404, 'client_not_found', 'aucun client de votre agence n’a cet identifiant (X-Client-Id)');
+        return;
+      }
+      if (statut === 'locked') {
+        await refuser(reply, 403, 'tenant_locked', 'espace suspendu');
+        return;
+      }
+      tenantId = nomme.toLowerCase();
+    }
     // Date de dernier usage d'une clé : best-effort, ne doit jamais faire échouer la requête. Celle d'un jeton
     // s'écrit dans sa résolution (`PgOauthStore.resoudreAcces`).
     if (found.acces.type === 'cle') void store.touchLastUsed(found.acces.id).catch(() => { /* best-effort */ });
-    req.auth = { userId: `${found.acces.type === 'cle' ? 'apikey' : 'oauth'}:${found.acces.id}`, tenantId: found.tenantId, role: 'api' };
+    req.auth = { userId: `${found.acces.type === 'cle' ? 'apikey' : 'oauth'}:${found.acces.id}`, tenantId, role: 'api' };
     req.apiScopes = found.scopes;
     req.apiAcces = found.acces;
     req.apiPersonne = found.personne;

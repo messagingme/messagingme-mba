@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
 import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import type { UserFieldDef } from '../src/crm/types';
 import { creerTravauxEnVol } from '../src/lib/en-vol';
@@ -48,7 +48,7 @@ function monter(o: { quota?: number | null; couteux?: number; retrait?: () => Pr
     usage,
     plafonds: { couteuxParMinute: o.couteux ?? 0, apiParMinute: 100_000, apiParHeure: 100_000 },
     v1: {
-      apiKeys: keys, oauth: aucunJetonOauth, contacts: contactsV1Muets(),
+      apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(),
       contactsAdmin: {
         champs: {
           list: async (t) => champs.get(t) ?? [],

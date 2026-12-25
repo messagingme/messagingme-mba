@@ -28,6 +28,8 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | `templates:write` | Create templates and follow their review by Meta. | POST /v1/templates GET /v1/templates/{name} PATCH /v1/templates/{name} |
 | `contacts:admin` | Create custom fields and erase a record for good (GDPR). | DELETE /v1/contacts/{contactId} POST /v1/fields |
 | `webhooks:write` | Manage outgoing webhooks, read and replay their log (it carries contact data). | GET /v1/webhooks POST /v1/webhooks GET /v1/webhooks/{webhookId} PATCH /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/rotate-secret DELETE /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/test GET /v1/webhooks/{webhookId}/deliveries POST /v1/webhooks/deliveries/{deliveryId}/replay POST /v1/webhooks/{webhookId}/replay-failures |
+| `scenarios:write` | Create, read, replace and delete scenarios. | POST /v1/scenarios GET /v1/scenarios/{scenarioId} PUT /v1/scenarios/{scenarioId} DELETE /v1/scenarios/{scenarioId} |
+| `clients:manage` | For an agency: list its clients, create one, and work in a client’s workspace with X-Client-Id. | GET /v1/clients POST /v1/clients |
 
 | Status | Code | Cause |
 | --- | --- | --- |

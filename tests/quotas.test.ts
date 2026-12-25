@@ -5,7 +5,7 @@ import { GardeUsage, ALERTE_QUOTA_MS, type QuotasEspace } from '../src/api/usage
 import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import { debutDeFenetre, memoireDesPleines, type CompteurDebit } from '../src/db/debit';
 import type { DemandeUsage, OperationApi } from '../src/api/usage-guard';
-import { ReglagesPlafondEnCache, REGLAGE_INCONNU, SANS_REGLAGE } from '../src/auth/plafond-espace';
+import { limitesApiDesOffres, ReglagesPlafondEnCache, REGLAGE_INCONNU, SANS_REGLAGE } from '../src/auth/plafond-espace';
 import { DROITS } from '../src/offres/offres';
 import { sansLimiteDOffre } from './aide/plafonds';
 
@@ -46,7 +46,7 @@ describe('le jour civil de Paris', () => {
     const attendu: Record<OperationApi, 'modeles' | 'reponses' | 'fiches' | null> = {
       'sends.create': 'modeles', 'messages.send': 'reponses', 'messages.reponse_application': null, 'contacts.batch': 'fiches', 'contacts.upsert': 'fiches',
       'contacts.read': null, 'sends.read': null, 'catalogues.read': null, 'conversations.read': null, 'mcp.call': null, 'mcp.protocole': null, 'mcp.refus': null,
-      'templates.create': null, 'templates.read': null, 'scenarios.write': null, 'scenarios.read': null, 'webhooks.read': null, 'webhooks.write': null, 'contacts.admin': null, 'budget.read': null, 'budget.write': null,
+      'templates.create': null, 'templates.read': null, 'scenarios.write': null, 'scenarios.read': null, 'webhooks.read': null, 'webhooks.write': null, 'contacts.admin': null, 'clients.read': null, 'clients.write': null, 'budget.read': null, 'budget.write': null,
     };
     for (const [op, f] of Object.entries(attendu)) expect(familleDe(op as OperationApi), op).toBe(f);
     expect(raisonDuRefus('modeles', 500)).toMatch(/500 modèles envoyés .*par jour, remise à zéro à minuit \(heure de Paris\)/);
@@ -248,6 +248,16 @@ describe('🔴 le garde d’usage applique les quotas', () => {
 });
 
 describe('câblage des quotas', () => {
+  it('une agence, en Free, a le débit d’une Business : elle appelle pour tous ses clients', async () => {
+    const lire = (role: string | null) => limitesApiDesOffres({
+      offreDe: async () => ({ droits: DROITS.base, agence: role === null ? null : { role } }),
+    }).limitesApi('t1');
+    const { appelsMinute, appelsHeure } = DROITS.business.limites;
+    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure });
+    expect(await lire('marchand')).toEqual(DROITS.base.limites);
+    expect(await lire(null)).toEqual(DROITS.base.limites);
+  });
+
   it('🔴 le serveur de production donne une alerte Telegram aux quotas', () => {
     const index = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
     expect(index).toContain('alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },');

@@ -97,6 +97,7 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
       return json({ users: [membre('paul', 'Paul', true), membre('marie', 'Marie', false)] });
     }
     if (chemin.endsWith('/nom') || /^\/tenants\/[^/]+$/.test(chemin)) return json({ nom: 'Boutique Marie', name: 'Boutique Marie' });
+    if (chemin.endsWith('/api-keys')) return json({ keys: [] });
     if (chemin.endsWith('/me')) return json({ email: EMAIL, name: 'Paul', role: 'admin' });
     return json({});
   });
@@ -200,6 +201,20 @@ test.describe('L’espace d’une agence', () => {
     await page.getByTestId('menu-compte').click();
     await expect(page.getByTestId('menu-support')).toBeVisible();
     await expect(page.getByTestId('menu-mon-whatsapp')).toHaveCount(0);
+  });
+
+  test('« IA et API » s’ouvre dans la coquille de l’agence : le droit d’agir chez ses clients ne se propose qu’à elle', async ({ page }) => {
+    await monter(page);
+    await page.goto('/clients');
+    await page.getByTestId('menu-compte').click();
+    await page.getByTestId('menu-ia-api').click();
+    await page.waitForURL('**/developers/keys');
+    await expect(page.getByTestId('coquille-agence')).toBeVisible();
+    await expect(page.getByTestId('cles-agence')).toContainText('tous vos clients');
+    await expect(page.getByText('clients:manage', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Lire la documentation' }).click();
+    await expect(page.locator('h1')).toHaveText('Les clients d’une agence');
+    await expect(page.getByTestId('coquille-agence')).toBeVisible();
   });
 
   test('🔴 avec un client qui paie déjà, le suivant est au tarif agence', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { dire, source, type Parole } from '../agences/parole';
+import { SERVEUR_INFO } from './serveur';
 import { OUTILS_DE_VENTE, PAGE_TARIFS, varianteSansVente } from './vente';
 import type { SchemaEntree } from './outils';
 
@@ -10,10 +11,13 @@ import type { SchemaEntree } from './outils';
 
 /** Ceux dont la réponse n'est que notre prose (étapes, consignes, prix du numéro) : une phrase qui vend y est tue. */
 const NOTRE_PROSE: ReadonlySet<string> = new Set([
-  'get_setup_state', 'get_account_status', 'start_whatsapp_connection', 'watch_whatsapp_connection', 'activate_number', 'request_number_code',
+  'get_setup_state', 'start_whatsapp_connection', 'watch_whatsapp_connection', 'activate_number', 'request_number_code',
 ]);
 
 type Dite = (texte: string) => string;
+/** Un numéro de téléphone seul est une donnée, même au Royaume-Uni : `source` le prendrait pour le numéro que nous fournissons. */
+const UN_NUMERO = /^\+?[\d\s().-]+$/;
+const prose = (p: Parole, avant: Dite = (t) => t): Dite => (t) => (UN_NUMERO.test(t) ? t : source(avant(t), p));
 
 export function parcourir<T>(valeur: T, dite: Dite): T {
   if (typeof valeur === 'string') return dite(valeur) as T;
@@ -41,7 +45,7 @@ function vers(p: Parole): Dite {
 
 /** Le texte d'un bloc : de la prose, ou un objet JSON rangé dedans, dont seules les valeurs se disent. */
 export function texteDuMarchand(outil: string, texte: string, p: Parole): string {
-  const dite: Dite = NOTRE_PROSE.has(outil) ? (t) => source(vers(p)(t), p) : vers(p);
+  const dite: Dite = NOTRE_PROSE.has(outil) ? prose(p, vers(p)) : vers(p);
   if (/^[{[]/.test(texte)) {
     try {
       return JSON.stringify(parcourir(JSON.parse(texte) as unknown, dite), null, texte.includes('\n') ? 2 : undefined);
@@ -54,7 +58,7 @@ export function texteDuMarchand(outil: string, texte: string, p: Parole): string
 export function outilsDuMarchand<C extends string, O extends { name: string; description: string } & Record<C, unknown>>(outils: readonly O[], schema: C, p: Parole): O[] {
   return outils.filter((o) => !OUTILS_DE_VENTE.has(o.name)).map((o) => {
     const v = varianteSansVente(o.name, { description: o.description, entree: o[schema] as SchemaEntree });
-    const dite: Dite = NOTRE_PROSE.has(o.name) ? (t) => source(t, p) : (t) => dire(t, p);
+    const dite: Dite = NOTRE_PROSE.has(o.name) ? prose(p) : (t) => dire(t, p);
     return { ...o, description: dite(v.description), [schema]: parcourir(v.entree, dite) };
   });
 }
@@ -67,6 +71,7 @@ export function reponseDuMarchand<R>(message: object, reponse: R, p: Parole): R 
   if (method === 'tools/list' && Array.isArray(r.result?.tools)) {
     return { ...r, result: { ...r.result, tools: outilsDuMarchand(r.result.tools as Array<{ name: string; description: string; inputSchema: unknown }>, 'inputSchema', p) } } as R;
   }
+  if (method === 'initialize') return parcourir({ ...r, result: { ...r.result, serverInfo: { ...SERVEUR_INFO, name: 'whatsapp-console' } } }, vers(p)) as R;
   if (method !== 'tools/call' || !Array.isArray(r.result?.content)) return parcourir(reponse, vers(p));
   const outil = typeof params?.name === 'string' ? params.name : '';
   return {

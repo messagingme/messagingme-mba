@@ -3,7 +3,7 @@ import { refuserTropDeRequetes } from './rate-limit';
 import { restantDe, type CompteurDebit, type EtatFenetre, type VerdictDebit } from '../db/debit';
 import { journaliser } from '../lib/journal';
 import { FENETRE_GLOBALE_MS, MESSAGE_PLATEFORME_SATUREE, type PlafondGlobal } from './plafond-global';
-import type { Limites } from '../offres/offres';
+import { DROITS, type Limites } from '../offres/offres';
 import type { FamilleAppel } from './famille-appel';
 import {
   GARDER_HEURE_MS, PLAFOND_JOUR_DES_LE, PREFIXE_APPELS, comptageDuJour, plafondDuJourEnVigueur, plancherDeLHeure, type EtatDuJour,
@@ -194,15 +194,19 @@ export interface SourceLimitesApi {
   limitesApi(tenantId: string): Promise<LimitesApiOffre>;
 }
 
-/** La source sur les offres du serveur : l'offre de l'espace et ses limites. */
-export function limitesApiDesOffres(
-  offres: { offreDe(tenantId: string): Promise<{ readonly droits: { readonly limites: LimitesApiOffre }; readonly creeLe?: Date | null }> },
-): SourceLimitesApi {
+type OffreLimitee = { readonly droits: { readonly limites: LimitesApiOffre }; readonly agence: { readonly role: string } | null; readonly creeLe?: Date | null };
+/**
+ * La source sur les offres du serveur : l'offre de l'espace et ses limites. Une agence, en Free, appelle pour TOUS ses clients
+ * (`X-Client-Id`, et Claude) : son débit est celui d'une Business, à la minute, à l'heure et au jour.
+ */
+export function limitesApiDesOffres(offres: { offreDe(tenantId: string): Promise<OffreLimitee> }): SourceLimitesApi {
+  const { appelsMinute, appelsHeure, appelsJour } = DROITS.business.limites;
   return {
     limitesApi: async (tenantId) => {
-      const o = await offres.offreDe(tenantId);
+      const { droits, agence, creeLe } = await offres.offreDe(tenantId);
+      const limites = agence?.role === 'agence' ? { ...droits.limites, appelsMinute, appelsHeure, appelsJour } : droits.limites;
       // La création de l'espace voyage avec ses limites : le plafond par heure de son premier jour la lit ici.
-      return { ...o.droits.limites, creeLe: o.creeLe ?? null };
+      return { ...limites, creeLe: creeLe ?? null };
     },
   };
 }

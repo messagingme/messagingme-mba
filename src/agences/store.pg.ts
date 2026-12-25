@@ -110,6 +110,16 @@ export class PgAgencesStore {
     return rows[0] ? { id: rows[0].id, nom: rows[0].nom, userId: rows[0].user_id } : null;
   }
 
+  /**
+   * L'état de l'espace `clientId` s'il est un client de l'agence de l'espace `tenantId`, `null` sinon. 🔴 L'isolation de la clé d'API d'une
+   * agence chez ses clients (`X-Client-Id`, `src/auth/api-key.ts`) tient dans cette requête, faite à chaque appel.
+   */
+  async statutDuClient(tenantId: string, clientId: string): Promise<string | null> {
+    return (await this.pool.query<{ status: string }>(
+      'select t.status from agences g join tenants t on t.agence_id = g.id and t.id = $2 where g.tenant_id = $1', [tenantId, clientId],
+    )).rows[0]?.status ?? null;
+  }
+
   /** Le domaine propre de l'agence (0383), ou `null`. */
   async domainePropre(agenceId: string): Promise<string | null> {
     return (await this.pool.query<{ domaine_propre: string | null }>('select domaine_propre from agences where id = $1', [agenceId])).rows[0]?.domaine_propre ?? null;

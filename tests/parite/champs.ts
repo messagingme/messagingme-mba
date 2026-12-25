@@ -122,9 +122,9 @@ const PAS_LU = 'l’outil lit la quantité que la console affiche et prépare un
  * Les droits d'une clé d'API que seule la console donne (B10, livraison 8c-1) : un droit ajouté à `API_SCOPES` sort ici
  * comme un écart neuf, et attend sa décision.
  */
-const DROITS_DE_LA_CONSOLE = ['mcp:read', 'mcp:write', 'webhooks:write', 'contacts:admin', 'scenarios:write'];
+const DROITS_DE_LA_CONSOLE = ['mcp:read', 'mcp:write', 'webhooks:write', 'contacts:admin', 'scenarios:write', 'clients:manage'];
 const DROITS_DE_LA_CONSOLE_RAISON = '🔴 un accès plus large que celui d’une application (MCP, webhooks, administration des contacts, '
-  + 'scénarios) : une telle clé se crée dans la console (spec offres v2), celle que crée Claude passant par la conversation';
+  + 'scénarios, clients d’une agence) : une telle clé se crée dans la console (spec offres v2), celle que crée Claude passant par la conversation';
 /**
  * Un modèle de la console, comparé au format de Meta que `create_template` et `update_template` annoncent (B10, livraison
  * 9a, décision de Julien du 2026-12-02) : chaque champ à sa place dans le corps de Meta, composant par composant (la

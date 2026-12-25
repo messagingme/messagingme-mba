@@ -109,6 +109,12 @@ export const PAGES_DOC = [
     ancres: ['templates', 'scenarios', 'messages-rcs'],
   },
   {
+    // La clé d'une agence : ses clients, et l'en-tête qui la fait travailler chez l'un d'eux.
+    cle: 'agencies', href: '/developers/api/agencies', fichier: 'web/app/developers/api/agencies/page.tsx', groupe: 'reference-api',
+    nav: ['Agences', 'Agencies'], titre: ['Les clients d’une agence', 'An agency’s clients'],
+    ancres: ['cle', 'chez-un-client', 'lister', 'creer'],
+  },
+  {
     cle: 'concepts', href: '/developers/api/concepts', fichier: 'web/app/developers/api/concepts/page.tsx', groupe: 'guides',
     nav: ['Concepts', 'Concepts'], titre: ['Concepts', 'Concepts'],
     ancres: ['identification', 'consentement', 'fenetre-24h', 'idempotence'],
@@ -212,6 +218,7 @@ export const RESUMES_PAGES: Readonly<Record<CleDePage, Bilingue>> = {
   templates: ['Créer un modèle WhatsApp au format de Meta et suivre sa validation.', 'Create a WhatsApp template in Meta’s format and follow its review.'],
   scenarios: ['Créer, relire, remplacer et supprimer un scénario simple par sa recette, publié aussitôt.', 'Create, read, replace and delete a simple scenario from its recipe, published at once.'],
   'webhook-endpoints': ['Gérer par l’API les adresses des webhooks sortants : créer, tester, lire le journal, rejouer.', 'Manage outgoing webhook endpoints through the API: create, test, read the log, replay.'],
+  agencies: ['Pour une agence : une seule clé pour tous ses clients, les lister, en créer, travailler chez l’un d’eux.', 'For an agency: one key for all its clients, list them, create one, work in a client’s workspace.'],
   catalogs: ['Lister les modèles approuvés, les scénarios publiés et les messages RCS de l’espace.', 'List the workspace’s approved templates, published scenarios and RCS messages.'],
   concepts: ['Les règles communes : désigner une personne, consentement et STOP, fenêtre de 24 h, idempotence.', 'The common rules: identifying a person, consent and STOP, the 24-hour window, idempotency.'],
   'per-contact': ['Brancher un outil qui appelle l’API une fois par contact.', 'Connecting a tool that calls the API once per contact.'],

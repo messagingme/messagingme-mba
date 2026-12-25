@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
 import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import {
   decoderCurseur, encoderCurseur, idPublic, lireIdPublic, responsableDe,
@@ -63,7 +63,7 @@ function monter(o: { media?: MessageV1['media']; lecture?: Error | 'vide' } = {}
     usage,
     v1: {
       apiKeys: keys,
-      oauth: aucunJetonOauth,
+      oauth: aucunJetonOauth, clients: aucunClient,
       contacts: contactsV1Muets(),
       conversations: {
         conversations: depot,

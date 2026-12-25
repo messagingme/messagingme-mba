@@ -1288,7 +1288,7 @@ async function main(): Promise<void> {
           findActiveByHash: async (h: string) => (h === sha256Hex(cleSonde) ? { id: 'k-sonde', tenantId: tenantA, scopes: ['mcp:read', 'mcp:write'] } : null),
           touchLastUsed: async () => undefined,
         },
-        oauth: { resoudreAcces: async () => null },
+        oauth: { resoudreAcces: async () => null }, clients: { statutDuClient: async () => null },
         contacts: bidon(),
         mcp: { agentIa: inconnu('mcp.agentIa'), paroleDe: async () => null, agence: inconnu('mcp.agence') },
       },

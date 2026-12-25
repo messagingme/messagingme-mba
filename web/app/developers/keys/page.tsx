@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
-import { listApiKeys, createApiKey, revokeApiKey, API_SCOPES, API_SCOPES_PAR_DEFAUT, MAX_CLES_API_ACTIVES, DROIT_RELAIS, type ApiKeyRow, type ApiKeyCreated, type ApiScope } from '@/lib/api';
+import { listApiKeys, createApiKey, revokeApiKey, API_SCOPES, API_SCOPES_PAR_DEFAUT, MAX_CLES_API_ACTIVES, DROIT_CLIENTS, DROIT_RELAIS, type ApiKeyRow, type ApiKeyCreated, type ApiScope } from '@/lib/api';
 import { useT, useLocale } from '@/lib/i18n';
 import { formatDate, hourMin } from '@/lib/day';
 import { inputCls } from '@/lib/ui';
@@ -56,6 +57,7 @@ function KeysInner({ session }: { session: Session }) {
     'webhooks:write': t('Gérer les webhooks sortants et lire leur journal', 'Manage outgoing webhooks and read their log'),
     'contacts:admin': t('Créer des champs et effacer des fiches (RGPD)', 'Create fields and erase records (GDPR)'),
     'scenarios:write': t('Créer, modifier et supprimer des scénarios (publiés aussitôt)', 'Create, edit and delete scenarios (published at once)'),
+    'clients:manage': t('Lister vos clients, en créer, et travailler chez chacun d’eux avec cette clé', 'List your clients, create some, and work in each one’s workspace with this key'),
   };
 
   function toggleScope(s: string) {
@@ -116,6 +118,7 @@ function KeysInner({ session }: { session: Session }) {
   // Le plafond de l'offre (spec offres v2), `null` sans limite. Dix en repli tant que l'offre est inconnue ou qu'une API
   // plus ancienne ne le porte pas : la console est publiée avant l'API, et le serveur reste la barrière.
   const plafond = vue == null || vue.limites.clesApi === undefined ? MAX_CLES_API_ACTIVES : vue.limites.clesApi;
+  const chezUneAgence = vue?.agence?.role === 'agence';
   const plafondAtteint = plafond !== null && activesComptees >= plafond;
 
   return (
@@ -131,6 +134,21 @@ function KeysInner({ session }: { session: Session }) {
       </div>
 
       {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
+
+      {chezUneAgence && (
+        <div className="space-y-2 rounded-carte border border-ink-200 bg-white p-4 text-sm text-ink-700" data-testid="cles-agence">
+          <p>
+            {t('Avec Claude : branchez-le une seule fois, sur cet espace. Il travaille ensuite pour tous vos clients, sans clé.',
+              'With Claude: connect it once, to this workspace. It then works for all your clients, no key needed.')}{' '}
+            <Link href="/developers/mcp" className="font-medium text-brand-600 hover:underline">{t('Brancher Claude', 'Connect Claude')}</Link>
+          </p>
+          <p>
+            {t('Avec votre propre code : une seule clé suffit pour tous vos clients, si vous cochez « clients:manage ».',
+              'With your own code: a single key covers all your clients, if you tick “clients:manage”.')}{' '}
+            <Link href="/developers/api/agencies" className="font-medium text-brand-600 hover:underline">{t('Lire la documentation', 'Read the documentation')}</Link>
+          </p>
+        </div>
+      )}
 
       <div className="rounded-carte border border-ink-200 bg-white p-4" data-testid={TESTID_CSM.creerCleApi}>
         <div className="mb-1 flex items-baseline justify-between gap-3">
@@ -151,7 +169,8 @@ function KeysInner({ session }: { session: Session }) {
           className={inputCls}
         />
         <div className="mt-3 space-y-1.5">
-          {API_SCOPES.map((s) => (
+          {/* Le droit d'agir chez ses clients n'a de sens que pour une agence. */}
+          {API_SCOPES.filter((s) => s !== DROIT_CLIENTS || chezUneAgence).map((s) => (
             <label key={s} className="flex items-center gap-2 text-sm text-ink-900">
               <input type="checkbox" checked={scopes.has(s)} onChange={() => toggleScope(s)} className="h-4 w-4 rounded-controle border-ink-300" />
               <span className="font-mono text-xs text-ink-900">{s}</span>

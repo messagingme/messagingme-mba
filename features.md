@@ -3296,6 +3296,8 @@ espace d'agence est gratuit.
   chez lui tout ce que Claude fait dans un espace (connecter le numéro, écrire un modèle, monter un scénario, répondre, inviter). Ce qui change la
   facture (une formule, une ligne de crédit) ne se fait jamais d'ici : Claude donne une page où l'agence lit le prix et confirme. Une boutique
   n'est ouverte que par son agence, et un lien donné par Claude s'ouvre dans la console du bon client.
+- **Gérer ses clients par l'API** : une seule clé, créée dans l'espace de l'agence avec le droit « Gérer mes clients », liste les clients, en crée
+  (en Free), et travaille chez chacun avec toute l'API, en nommant le client dans un en-tête. La documentation publique a sa page « Agences ».
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
 - **La facturation**, sur une seule page :
   - **Votre crédit** : le solde, la recharge, ce qu'il manque pour le mois qui vient et les clients passés en Free faute de crédit.

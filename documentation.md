@@ -7940,7 +7940,8 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   l'agence. L'espace de l'agence elle-même a l'offre qu'il paie, le plus souvent la Free (0384) : `MODULES_OUVERTS_A_UNE_AGENCE`
   (`src/server.ts`) lui rend son équipe et la lecture de son Crédit IA, et son équipe ne se compte pas. Elle n'achète ni formule ni
   essai : un espace qui a déjà son numéro ou sa formule ne devient donc pas une agence (`refusDevenirAgence`), rien n'en défaisant une.
-  Agence suspendue : tous ses espaces sont en Free, et chacun retrouve sa formule à la reprise. `OffreEspace.agence` dit le rôle de l'espace, et il est requis.
+  Agence suspendue : tous ses espaces sont en Free, et chacun retrouve sa formule à la reprise. Sa GESTION se fige, pas
+  l'accès de ses gens à leurs clients (console, Claude, clé d'API) : la couper punirait la boutique. Pour tout fermer, on verrouille l'espace. `OffreEspace.agence` dit le rôle de l'espace, et il est requis.
 - 🔴 **La conservation des messages lit les dates de l'agence** (`DESCENTE_AGENCE_SQL`, `src/inbox/retention.ts`). Une nouvelle façon
   de faire descendre un espace y entre, sinon la purge efface sans grâce. La même formule redemandée n'écrit rien : sa date
   repousserait la grâce.
@@ -8006,6 +8007,12 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   client, et la trace est au journal du client. Une clé d'API n'y entre pas. `list_clients` et les autres outils d'agence
   (`src/mcp/outils-agence.ts`) sont hors du catalogue `OUTILS` : le CSM, la doc générée et le plugin ne les voient pas. Ils appellent les mêmes gestes
   que l'écran (`src/agences/gestes.ts`).
+- 🔴 **La clé d'API d'une agence travaille chez ses clients par `X-Client-Id`** (`src/auth/api-key.ts`), sous `/v1` seulement. Il faut le droit
+  `clients:manage`, que la console ne propose qu'à une agence : aucune clé déjà donnée n'ouvre un client. La garde remplace l'espace de la requête
+  par celui du client après `PgAgencesStore.statutDuClient`, qui lit ensemble l'agence de la clé, l'appartenance et l'arrêt de l'espace ; la route ne sait
+  rien de l'agence. 🔴 L'en-tête n'est jamais ignoré : sans le droit, hors `/v1` ou pour un inconnu, l'appel est refusé, sinon il écrirait chez l'agence en
+  croyant écrire chez le client. Le débit par minute se compte sur l'agence, à celui d'une Business (`limitesApiDesOffres`), le quota du jour et le journal sont ceux du client. `/v1/clients`
+  (`src/http/v1-clients.ts`) liste et crée en Free, par les gestes de l'écran, et ne change jamais la facture.
 - **Ce que Claude ne fait pas pour une agence** : changer une formule ou une ligne (il rend `confirm_url`, la page « Clients » ouverte sur la
   confirmation), acheter chez un client (`OUTILS_DE_VENTE`), y créer une clé ou un webhook (dans sa console). Un lien d'écran passe par `/ouvrir`
   (`lienDansLEspace`), qui bascule la session du navigateur avant d'ouvrir la page ; 🔴 `vers` n'y est suivi que s'il reste dans la console

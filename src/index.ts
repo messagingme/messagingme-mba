@@ -5232,6 +5232,8 @@ async function main(): Promise<void> {
       },
       // Le budget mensuel des messages WhatsApp (lot 4 du budget) : au nom d'une CLÉ, jamais d'un administrateur, donc
       // poser ou baisser seulement (`src/budget-meta/reglage.ts`).
+      // La clé d'une agence : ses clients nommés par `X-Client-Id`, et les MÊMES gestes que son onglet « Clients ».
+      clients: agencesStore, agence: { gestes: depsClientsAgence },
       budget: {
         lire: (t) => lireBudget(reglageBudgetMeta, t),
         fixer: (t, montant) => fixerBudget(reglageBudgetMeta, t, montant, { userId: null, email: null, admin: false }),

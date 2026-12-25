@@ -107,6 +107,7 @@ import { registerV1ContactsAdmin, type V1ContactsAdminRouteDeps } from './http/v
 import { registerV1Sends } from './http/v1-sends';
 import { registerV1Catalogues } from './http/v1-catalogues';
 import { registerV1Budget, type V1BudgetRouteDeps } from './http/v1-budget';
+import { registerV1Clients, type V1ClientsRouteDeps } from './http/v1-clients';
 import type { V1CataloguesRouteDeps } from './http/v1-catalogues';
 import { registerV1Messages } from './http/v1-messages';
 import type { V1MessagesRouteDeps } from './http/v1-messages';
@@ -117,7 +118,7 @@ import { registerOauth, type OauthRouteDeps } from './http/oauth';
 import { creerTracesRefus } from './oauth/traces-refus';
 import { registerOauthConsentement, type OauthConsentementRouteDeps } from './http/oauth-consentement';
 import { registerMbaRelais, type MbaRelaisDeps } from './http/mba-relais';
-import { DROIT_RELAIS } from '../web/lib/partage/droits-api';
+import { DROIT_CLIENTS, DROIT_RELAIS } from '../web/lib/partage/droits-api';
 import type { CablageMcp } from './mcp/outils';
 import { registerHubspotImport } from './http/hubspot-import';
 import { registerHubspotPipelines } from './http/hubspot-pipelines';
@@ -147,7 +148,7 @@ import { DROITS } from './offres/offres';
 import type { SourceOffres } from './offres/offre.pg';
 import { porteUneOffre, refusChezLAgence } from './agences/signature';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from './offres/refus';
-import { makeRequireApiKey, requireScope } from './auth/api-key';
+import { makeRequireApiKey, requireScope, type ClientsDAgence } from './auth/api-key';
 import { RateLimiter } from './auth/rate-limit';
 import { PlafondGlobal } from './auth/plafond-global';
 import { PlafondEspace, ReglagesPlafondEnCache, SANS_REGLAGE, limitesApiDesOffres, type PlafondApiStore, type PlafondsParDefaut } from './auth/plafond-espace';
@@ -532,12 +533,16 @@ export interface ServerDeps {
      * qui l'oublierait ne compile pas, au lieu de refuser tout jeton en silence.
      */
     oauth: AccesOauthLookup;
+    /** Les clients de l'agence d'une clé, que `X-Client-Id` nomme. Requis, pour la même raison. */
+    clients: ClientsDAgence;
     contacts: Omit<V1ContactsRouteDeps, 'usage'>;
     sends?: DepsEnvoiPublic;
     /** Les trois catalogues (`GET /v1/templates`, `/v1/scenarios`, `/v1/rcs-messages`). */
     catalogues?: Omit<V1CataloguesRouteDeps, 'usage'>;
     /** Le budget mensuel des messages WhatsApp (lot 4 du budget) : le lire, et le resserrer au nom d'une clé. */
     budget?: Omit<V1BudgetRouteDeps, 'usage'>;
+    /** Une agence liste ses clients et en crée (`/v1/clients`). */
+    agence?: Omit<V1ClientsRouteDeps, 'usage'>;
     /** Un simple texte dans la fenêtre de 24 h (`POST /v1/messages/whatsapp`). */
     messages?: Omit<V1MessagesRouteDeps, 'usage'>;
     /** Un simple texte en RCS à une fiche (`POST /v1/messages/rcs`). */
@@ -1183,7 +1188,7 @@ export function modulesDeRoutes(
        * (`CLE_BUDGET_SPECULATIF`), donc sa table ne porte qu'une entrée : pas de plafond de clés.
        */
       const apiPrefiltre = new RateLimiter(config.API_KEY_PREFILTRE_MAX, config.API_KEY_RATE_LIMIT_WINDOW_MS);
-      const requireApiKey = makeRequireApiKey(v1.apiKeys, { espace: plafondEspace, relais: apiLimiter }, apiPrefiltre, v1.oauth);
+      const requireApiKey = makeRequireApiKey(v1.apiKeys, { espace: plafondEspace, relais: apiLimiter }, apiPrefiltre, v1.oauth, v1.clients);
       // Deux droits, et une clé ne porte que ceux qu'on lui a donnés : lire une fiche (numéro, consentement,
       // joignabilité) n'est pas le droit d'en écrire une, ni l'inverse.
       registerV1Contacts(app, { ...v1.contacts, usage: usageApi }, {
@@ -1198,6 +1203,7 @@ export function modulesDeRoutes(
       // Le budget mensuel des messages WhatsApp (lot 4 du budget) : le droit des envois, que le budget borne. Une clé ne fait
       // que le resserrer (`src/budget-meta/reglage.ts`).
       if (v1.budget) registerV1Budget(app, { ...v1.budget, usage: usageApi }, [requireApiKey, requireScope('sends:create')]);
+      if (v1.agence) registerV1Clients(app, { ...v1.agence, usage: usageApi }, [requireApiKey, requireScope(DROIT_CLIENTS)]);
       // Même droit que les envois, élargissement assumé : les droits d'une clé ne s'éditent pas après sa
       // création. Le détail est dans `v1-messages.ts`.
       if (v1.messages) registerV1Messages(app, { ...v1.messages, usage: usageApi }, [requireApiKey, requireScope('sends:create')]);

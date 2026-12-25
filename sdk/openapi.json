@@ -39,6 +39,9 @@
     },
     {
       "name": "Catalogs"
+    },
+    {
+      "name": "Agencies"
     }
   ],
   "paths": {
@@ -87,6 +90,16 @@
               "type": "boolean",
               "description": "Only the conversations waiting for your reply."
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -249,6 +262,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -304,6 +327,16 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -439,7 +472,7 @@
             }
           },
           "404": {
-            "description": "Error: conversation_not_found.",
+            "description": "Error: conversation_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -525,6 +558,16 @@
               "maxLength": 200,
               "description": "The nextCursor of the previous page, as is."
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -744,7 +787,7 @@
             }
           },
           "404": {
-            "description": "Error: conversation_not_found.",
+            "description": "Error: conversation_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -806,6 +849,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -997,7 +1050,7 @@
             }
           },
           "404": {
-            "description": "Error: message_not_found.",
+            "description": "Error: message_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1059,6 +1112,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -1089,7 +1152,7 @@
             }
           },
           "404": {
-            "description": "Error: message_not_found, no_media.",
+            "description": "Error: message_not_found, no_media, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1163,6 +1226,18 @@
         ],
         "x-required-scope": "contacts:write",
         "description": "Requires the contacts:write scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1305,7 +1380,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1369,6 +1444,18 @@
         ],
         "x-required-scope": "contacts:write",
         "description": "Requires the contacts:write scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1538,6 +1625,10 @@
                                   "whatsapp_credit_line_inactive",
                                   "whatsapp_budget_reached",
                                   "budget_raise_forbidden",
+                                  "agency_required",
+                                  "client_not_found",
+                                  "agency_suspended",
+                                  "client_limit_reached",
                                   "scenario_not_found",
                                   "node_not_found",
                                   "template_not_found",
@@ -1639,6 +1730,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -1694,6 +1795,16 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -2007,7 +2118,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2069,6 +2180,16 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -2130,7 +2251,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2192,6 +2313,16 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "requestBody": {
@@ -2319,7 +2450,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2383,6 +2514,18 @@
         ],
         "x-required-scope": "contacts:read",
         "description": "Requires the contacts:read scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2743,6 +2886,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -2788,6 +2941,18 @@
         ],
         "x-required-scope": "contacts:read",
         "description": "Requires the contacts:read scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",
@@ -2846,6 +3011,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -2889,6 +3064,18 @@
         ],
         "x-required-scope": "contacts:admin",
         "description": "Requires the contacts:admin scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2980,6 +3167,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Error: field_exists.",
             "content": {
@@ -3035,6 +3232,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3972,7 +4181,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4046,6 +4255,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4220,7 +4441,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4294,6 +4515,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4405,7 +4638,7 @@
             }
           },
           "404": {
-            "description": "Error: unknown_contact.",
+            "description": "Error: unknown_contact, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4488,6 +4721,16 @@
               "type": "string"
             },
             "description": "Makes the call safe to replay: the same key returns the first result. Required unless the body has idempotencyKey."
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "requestBody": {
@@ -4900,7 +5143,7 @@
             }
           },
           "404": {
-            "description": "Error: template_not_found, scenario_not_found, node_not_found, rcs_message_not_found.",
+            "description": "Error: template_not_found, scenario_not_found, node_not_found, rcs_message_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4984,6 +5227,16 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -5248,7 +5501,7 @@
             }
           },
           "404": {
-            "description": "Error: send_not_found.",
+            "description": "Error: send_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5302,6 +5555,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",
@@ -5375,6 +5640,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -5418,6 +5693,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5522,6 +5809,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -5567,6 +5864,18 @@
         ],
         "x-required-scope": "templates:write",
         "description": "Requires the templates:write scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5871,6 +6180,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Error: meta_auth_failed, no_whatsapp_number.",
             "content": {
@@ -5934,6 +6253,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",
@@ -6121,6 +6452,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Error: meta_auth_failed.",
             "content": {
@@ -6194,6 +6535,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "requestBody": {
@@ -6278,7 +6629,7 @@
             }
           },
           "404": {
-            "description": "Error: template_not_found.",
+            "description": "Error: template_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6367,6 +6718,16 @@
               "type": "string",
               "maxLength": 20
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -6452,7 +6813,7 @@
             }
           },
           "404": {
-            "description": "Error: template_not_found.",
+            "description": "Error: template_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6526,6 +6887,18 @@
         ],
         "x-required-scope": "scenarios:write",
         "description": "Requires the scenarios:write scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -8356,7 +8729,7 @@
             }
           },
           "404": {
-            "description": "Error: template_not_found.",
+            "description": "Error: template_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8428,6 +8801,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",
@@ -8543,6 +8928,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -8597,6 +8992,16 @@
               "type": "string",
               "description": "The scenario id, or its scn_ code."
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -8717,7 +9122,7 @@
             }
           },
           "404": {
-            "description": "Error: scenario_not_found.",
+            "description": "Error: scenario_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8788,6 +9193,16 @@
               "type": "string",
               "description": "The scenario id, or its scn_ code."
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "requestBody": {
@@ -10623,7 +11038,7 @@
             }
           },
           "404": {
-            "description": "Error: template_not_found, scenario_not_found.",
+            "description": "Error: template_not_found, scenario_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10714,6 +11129,16 @@
               "type": "string",
               "description": "The scenario id, or its scn_ code."
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -10771,7 +11196,7 @@
             }
           },
           "404": {
-            "description": "Error: scenario_not_found.",
+            "description": "Error: scenario_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10835,6 +11260,18 @@
         ],
         "x-required-scope": "webhooks:write",
         "description": "Requires the webhooks:write scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",
@@ -10987,6 +11424,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -11030,6 +11477,18 @@
         ],
         "x-required-scope": "webhooks:write",
         "description": "Requires the webhooks:write scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11203,6 +11662,16 @@
               }
             }
           },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
             "headers": {
@@ -11266,6 +11735,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -11364,7 +11843,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11424,6 +11903,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "requestBody": {
@@ -11582,7 +12071,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11642,6 +12131,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -11669,7 +12168,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11731,6 +12230,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -11778,7 +12287,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11850,6 +12359,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -11907,7 +12426,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12007,6 +12526,16 @@
               "minimum": 1,
               "maximum": 100
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -12152,7 +12681,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12214,6 +12743,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "responses": {
@@ -12257,7 +12796,7 @@
             }
           },
           "404": {
-            "description": "Error: delivery_not_found.",
+            "description": "Error: delivery_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12329,6 +12868,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
           }
         ],
         "requestBody": {
@@ -12411,7 +12960,7 @@
             }
           },
           "404": {
-            "description": "Error: webhook_not_found.",
+            "description": "Error: webhook_not_found, client_not_found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12465,6 +13014,18 @@
         ],
         "x-required-scope": "sends:create",
         "description": "Requires the sends:create scope.",
+        "parameters": [
+          {
+            "name": "X-Client-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For an agency key with the clients:manage scope: the client (GET /v1/clients) whose workspace the call runs in."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Success.",
@@ -12523,6 +13084,401 @@
           },
           "403": {
             "description": "Error: missing_scope, tenant_locked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: client_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: internal_error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/clients": {
+      "get": {
+        "operationId": "listClients",
+        "summary": "Lists an agency’s clients: plan, number, AI and credit line. Send a client’s id as X-Client-Id on any other route to work in its workspace.",
+        "tags": [
+          "Agencies"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-required-scope": "clients:manage",
+        "description": "Requires the clients:manage scope.",
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "clients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "workspace_code": {
+                            "type": "string"
+                          },
+                          "plan": {
+                            "type": "string",
+                            "enum": [
+                              "free",
+                              "solo",
+                              "pro"
+                            ]
+                          },
+                          "on_free_until_top_up": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "keeps_until_month_end": {
+                            "type": "object",
+                            "properties": {
+                              "plan": {
+                                "type": "string",
+                                "enum": [
+                                  "solo",
+                                  "pro"
+                                ]
+                              },
+                              "until": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "plan",
+                              "until"
+                            ]
+                          },
+                          "users": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "whatsapp_number": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "number": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "connected",
+                                      "unlinked",
+                                      "cut_by_meta"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "number",
+                                  "state"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ai": {
+                            "type": "object",
+                            "properties": {
+                              "mode": {
+                                "type": "string",
+                                "enum": [
+                                  "none",
+                                  "budget",
+                                  "unlimited"
+                                ]
+                              },
+                              "cost_this_month_eur": {
+                                "type": "number"
+                              },
+                              "given_eur": {
+                                "type": "number"
+                              },
+                              "left_eur": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "mode",
+                              "cost_this_month_eur"
+                            ]
+                          },
+                          "credit_line": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "active",
+                                      "stopped"
+                                    ]
+                                  },
+                                  "until": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "number_uses_it": {
+                                    "type": "boolean"
+                                  },
+                                  "balance_eur": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "state",
+                                  "until",
+                                  "number_uses_it",
+                                  "balance_eur"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "workspace_code",
+                          "plan",
+                          "users",
+                          "whatsapp_number",
+                          "ai",
+                          "credit_line"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "clients"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthorized.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: missing_scope, tenant_locked, agency_required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error: rate_limited, quota_exceeded. Wait for Retry-After (seconds) before retrying.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "Seconds to wait."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error: internal_error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createClient",
+        "summary": "Creates a client’s workspace, on the Free plan, at no cost.",
+        "tags": [
+          "Agencies"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-required-scope": "clients:manage",
+        "description": "Requires the clients:manage scope.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "ai_mode": {
+                    "default": "none",
+                    "description": "none: no AI. budget: the AI stops once ai_budget_eur is used up. unlimited: only the agency’s credit, once empty, stops it.",
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "budget",
+                      "unlimited"
+                    ]
+                  },
+                  "ai_budget_eur": {
+                    "description": "Whole euros, with ai_mode budget only.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "plan": {
+                      "type": "string",
+                      "const": "free"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "plan"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: invalid_body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error: unauthorized.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: missing_scope, tenant_locked, agency_required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: agency_suspended, client_limit_reached.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14642,6 +15598,10 @@
               "whatsapp_credit_line_inactive",
               "whatsapp_budget_reached",
               "budget_raise_forbidden",
+              "agency_required",
+              "client_not_found",
+              "agency_suspended",
+              "client_limit_reached",
               "scenario_not_found",
               "node_not_found",
               "template_not_found",

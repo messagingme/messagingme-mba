@@ -223,6 +223,38 @@ Une clé d’API ne peut que poser ou baisser le budget mensuel des messages Wha
 
 Que faire : Un admin relève ou retire le budget en le demandant à votre IA.
 
+<a id="agency_required"></a>
+
+### `agency_required` 403
+
+L’espace de la clé n’est pas celui d’une agence. /v1/clients s’appelle sans X-Client-Id.
+
+Que faire : Appeler /v1/clients avec la clé de l’espace de l’agence, sans l’en-tête X-Client-Id.
+
+<a id="client_not_found"></a>
+
+### `client_not_found` 404
+
+X-Client-Id ne désigne aucun client de votre agence. Rien n’a été fait.
+
+Que faire : Reprendre l’id dans GET /v1/clients.
+
+<a id="agency_suspended"></a>
+
+### `agency_suspended` 409
+
+Le compte de l’agence est suspendu : ses clients se lisent, aucun ne se crée.
+
+Que faire : Nous écrire depuis le Support de la console.
+
+<a id="client_limit_reached"></a>
+
+### `client_limit_reached` 409
+
+L’agence a déjà tous les clients en Free qu’elle peut avoir.
+
+Que faire : Passer un client en Solo ou en Pro dans la console, ou nous écrire pour relever la limite.
+
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404

@@ -64,7 +64,7 @@ import type { ModeRepondeur } from '../src/repondeur/mode';
 import type { FicheAEcrire, FicheConnaissance, SourceFiche } from '../src/agent/knowledge';
 import type { ContexteAgentComplet, GatewayBrainDeps } from '../src/agent/brain.gateway';
 import { creerResolveurSimulation } from '../src/agent/resolvers/simulation';
-import { cleApiDeTest } from './aide/cle-api';
+import { cleApiDeTest, aucunClient } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { bornesDesChamps, bornesZod, champsDe, muettes, type Borne } from './aide/bornes-zod';
 import { jamaisDesabonne } from './consentement';
@@ -547,7 +547,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     ...(o.usage ? { usage: o.usage } : {}),
     // La connaissance de la console, le MÊME objet : c'est ce qui prouve que le plafond est partagé.
     agentKnowledge: connaissance,
-    v1: { apiKeys: new FaussesCles(), oauth: new FauxJetons(), contacts: contactsV1Muets(), mcp },
+    v1: { apiKeys: new FaussesCles(), oauth: new FauxJetons(), clients: aucunClient, contacts: contactsV1Muets(), mcp },
   });
   return { server, cap, agent: () => agent, oui };
 }

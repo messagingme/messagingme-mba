@@ -28,6 +28,8 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 | `templates:write` | Créer des modèles et suivre leur validation par Meta. | POST /v1/templates GET /v1/templates/{name} PATCH /v1/templates/{name} |
 | `contacts:admin` | Créer des champs personnalisés et effacer une fiche pour de vrai (RGPD). | DELETE /v1/contacts/{contactId} POST /v1/fields |
 | `webhooks:write` | Gérer les webhooks sortants, lire et rejouer leur journal (il porte des données de contacts). | GET /v1/webhooks POST /v1/webhooks GET /v1/webhooks/{webhookId} PATCH /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/rotate-secret DELETE /v1/webhooks/{webhookId} POST /v1/webhooks/{webhookId}/test GET /v1/webhooks/{webhookId}/deliveries POST /v1/webhooks/deliveries/{deliveryId}/replay POST /v1/webhooks/{webhookId}/replay-failures |
+| `scenarios:write` | Créer, lire, remplacer et supprimer des scénarios. | POST /v1/scenarios GET /v1/scenarios/{scenarioId} PUT /v1/scenarios/{scenarioId} DELETE /v1/scenarios/{scenarioId} |
+| `clients:manage` | Pour une agence : lister ses clients, en créer, et travailler chez l’un d’eux par X-Client-Id. | GET /v1/clients POST /v1/clients |
 
 | Statut | Code | Cause |
 | --- | --- | --- |
