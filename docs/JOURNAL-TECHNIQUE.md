@@ -32,6 +32,15 @@ Plan `docs/superpowers/plans/2026-12-25-globe-des-clients.md`, en direct, une re
 - **Un espace où l'équipe est membre reste celui d'un client.** L'exclure à la présence d'une de nos adresses éteignait les clients que nous aidons ;
   il ne sort que si tous ses membres actifs sont de l'équipe.
 
+Le soir même, page en ligne, Julien : « je veux pas les indicatifs mais les noms de pays ! et je veux pouvoir tourner en 3D la terre », puis « pourquoi
+toute la superficie du pays est elle pas prise en compte ? exemple le bresil ». La page montre les noms, rangés par région, et chaque pays entier.
+
+- **Un geste qui marche mais qu'on annule n'existe pas.** La Terre se tournait déjà à la main ; lâchée, elle se redressait vers l'Europe, et rien
+  n'annonçait le geste. Elle reste maintenant où on la laisse, et la page le dit.
+- **Une lampe par pays rapetisse les grands.** Le Brésil et Monaco avaient la même. Aucune frontière ne part au navigateur pour autant : la carte dit
+  d'avance à quel pays est chaque point, en 8 Ko, moins que les contours tracés à la main qu'elle remplace.
+- **« Un pays » se choisit dans les données aussi** : prises telles quelles, elles allumaient la Guyane avec la France et la Crimée avec la Russie.
+
 ## 2026-12-25 : l'indonésien partout, l'arabe à l'arrivée (migration 0391)
 
 Julien : « dans le tunnel de la console, possible de rajouter 2 autres langues, indonesien et arabe ? », puis, sur l'étendue de l'arabe, « Tunnel

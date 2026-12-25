@@ -3,12 +3,14 @@
  {"contexte":"data-heure=\"Il y est {h}\" data-nouveau=\"Nouveau client, {n}\"","en":"data-heure=\"It is {h} there\" data-nouveau=\"New customer, {n}\""},
  {"contexte":"data-arreter=\"Arrêter la rotation\" data-reprendre=\"Reprendre la rotation\"","en":"data-arreter=\"Stop the rotation\" data-reprendre=\"Resume the rotation\""},
  {"fr":"Où sont nos clients WhatsApp, en direct · Messaging Me","en":"Where our WhatsApp customers are, live · Messaging Me"},
- {"fr":"Un globe en direct : chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging Me. Cherchez votre indicatif, ou allumez-le.","en":"A live globe: each light is a country where a business has connected its WhatsApp number to Messaging Me. Look for your dialing code, or light it up."},
+ {"fr":"Un globe en direct, à faire tourner : chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging Me. Cherchez le vôtre, ou allumez-le.","en":"A live globe you can spin: each light is a country where a business has connected its WhatsApp number to Messaging Me. Look for yours, or light it up."},
  {"fr":"Nos clients dans le monde","en":"Our customers worldwide"},
  {"fr":"Nos clients, en direct.","en":"Our customers, live."},
- {"fr":"Chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging&nbsp;Me, d’après son indicatif. Le côté clair est celui où il fait jour, en ce moment.","en":"Each light is a country where a business has connected its WhatsApp number to Messaging&nbsp;Me, going by its dialing code. The bright side is where it is daytime right now."},
+ {"fr":"Chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging&nbsp;Me. Le côté clair est celui où il fait jour, en ce moment.","en":"Each light is a country where a business has connected its WhatsApp number to Messaging&nbsp;Me. The bright side is where it is daytime right now."},
  {"fr":"Dernier arrivé&nbsp;:","en":"Latest arrival:"},
- {"fr":"Les pays de nos clients et leur indicatif","en":"Our customers’ countries and their dialing codes"},
- {"fr":"Votre indicatif n’y est pas encore&nbsp;?","en":"Your code is not here yet?"},
+ {"fr":"Les pays de nos clients","en":"Our customers’ countries"},
+ {"contexte":"data-europe=\"Europe\" data-ameriques=\"Amériques\" data-afrique=\"Afrique\" data-asie=\"Asie et Moyen-Orient\" data-oceanie=\"Océanie\"","en":"data-europe=\"Europe\" data-ameriques=\"Americas\" data-afrique=\"Africa\" data-asie=\"Asia and Middle East\" data-oceanie=\"Oceania\""},
+ {"fr":"Faites tourner la Terre","en":"Spin the Earth"},
+ {"fr":"Votre pays n’y est pas encore&nbsp;?","en":"Your country is not here yet?"},
  {"fr":"Allumer mon pays","en":"Light up my country"}
 ]

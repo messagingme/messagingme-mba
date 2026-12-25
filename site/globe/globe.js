@@ -1,11 +1,11 @@
 // site/globe/globe.js
 // Le globe des clients (/nos-clients-dans-le-monde/ et ses jumelles) : la Terre en points, le côté où il fait jour, et
-// l'indicatif de chaque pays où une entreprise a relié son numéro, planté dans le sol.
+// le nom de chaque pays où une entreprise a relié son numéro, planté dans le sol. On la tourne à la main.
 //
 // Les pays viennent de l'API (`GET /vitrine/pays`), relue chaque minute tant que la page est visible : des pays, jamais un
 // nombre de clients. Sans réponse, le titre écrit dans la page reste, la Terre tourne sans lumières. La Terre se dessine en
-// WebGL, sans librairie ; les tiges et les indicatifs sur un second canevas, par-dessus. La liste sous le titre dit la
-// même chose à qui ne voit pas le globe.
+// WebGL, sans librairie ; les tiges et les noms sur un second canevas, par-dessus. La liste sous le titre dit la même
+// chose à qui ne voit pas le globe, région par région.
 (function () {
   'use strict';
   var API = 'https://api.messagingme.app/vitrine/pays';
@@ -30,34 +30,76 @@
     return { lon: ((((ascension - sideral) % 360) + 540) % 360) - 180, lat: Math.asin(Math.sin(e) * Math.sin(l)) / RAD };
   }
 
-  /** Les tranches de terre d'un parallèle : où chaque contour le coupe, deux par deux. */
-  function tranches(contours, lat) {
-    var t = [];
-    contours.forEach(function (c) {
-      var x = [];
-      for (var i = 0, j = c.length - 2; i < c.length; j = i, i += 2) {
-        if ((c[i + 1] > lat) !== (c[j + 1] > lat)) x.push(c[i] + (c[j] - c[i]) * (lat - c[i + 1]) / (c[j + 1] - c[i + 1]));
-      }
-      x.sort(function (a, b) { return a - b; });
-      for (var k = 0; k + 1 < x.length; k += 2) t.push([x[k], x[k + 1]]);
-    });
-    return t;
-  }
-
-  /** Les points de terre, un tous les `pas` degrés dans les deux sens, en quinconce : [lon, lat, lon, lat…]. */
-  function grille(terres, eaux, pas) {
+  /** Les points de la sphère, un tous les `pas` degrés dans les deux sens, en quinconce : [lon, lat, lon, lat…]. */
+  function treillis(pas) {
     var points = [];
-    var dans = function (t, x) { return t.some(function (b) { return x >= b[0] && x <= b[1]; }); };
     for (var r = 0, lat = -90 + pas / 2; lat < 90; r++, lat += pas * 0.866) {
-      var sol = tranches(terres, lat);
-      var eau = tranches(eaux, lat);
       var n = Math.max(1, Math.round(360 * Math.cos(lat * RAD) / pas));
-      for (var i = 0; i < n; i++) {
-        var lon = -180 + (i + (r % 2) / 2) * 360 / n;
-        if (dans(sol, lon) && !dans(eau, lon)) points.push(lon, lat);
-      }
+      for (var i = 0; i < n; i++) points.push(-180 + (i + (r % 2) / 2) * 360 / n, lat);
     }
     return points;
+  }
+
+  /** Les points de terre, et le pays de chacun : la carte dit, à la suite, à qui sont les points du treillis. */
+  function grille(carte, pas) {
+    var tous = treillis(pas); var points = []; var isos = []; var i = 0;
+    carte.replace(/([A-Z]{2}|\.)([0-9a-z]*)/g, function (_, iso, n) {
+      for (var k = n ? parseInt(n, 36) : 1; k > 0; k--, i += 2) if (iso !== '.') { points.push(tous[i], tous[i + 1]); isos.push(iso); }
+    });
+    return { points: points, isos: isos };
+  }
+
+  var REGIONS = ['europe', 'ameriques', 'afrique', 'asie', 'oceanie'];
+  var CONTINENTS = { Europe: 'europe', America: 'ameriques', Africa: 'afrique', Asia: 'asie', Australia: 'oceanie', Pacific: 'oceanie' };
+  // Les îles dont le fuseau porte un océan, et Chypre, que le sien range en Asie.
+  var ILES = {
+    CY: 'europe', FO: 'europe', IS: 'europe', SJ: 'europe', BM: 'ameriques', FK: 'ameriques', AC: 'afrique', CV: 'afrique', SH: 'afrique', TA: 'afrique',
+    KM: 'afrique', MG: 'afrique', MU: 'afrique', RE: 'afrique', SC: 'afrique', YT: 'afrique', IO: 'asie', MV: 'asie', CC: 'oceanie', CX: 'oceanie',
+  };
+  /** La région où la liste range un pays, d'après son fuseau. */
+  function region(iso, fuseau) { return ILES[iso] || CONTINENTS[fuseau.split('/')[0]]; }
+
+  /** Le milieu de plusieurs lieux de la Terre : la moyenne de leurs points, et non de leurs longitudes, que le Pacifique coupe. */
+  function milieu(lieux) {
+    var m = [0, 0, 0];
+    lieux.forEach(function (l) { point(l.lon, l.lat).forEach(function (x, i) { m[i] += x; }); });
+    return { lon: Math.atan2(m[0], m[2]) / RAD, lat: Math.atan2(m[1], Math.hypot(m[0], m[2])) / RAD };
+  }
+
+  /** Où regarder pour voir plusieurs lieux à la fois : à égale distance des plus éloignés, et non là où ils sont nombreux. */
+  function cadrer(lieux) {
+    var points = lieux.map(function (l) { return point(l.lon, l.lat); });
+    var m = milieu(lieux); var c = point(m.lon, m.lat);
+    var pres = function (p) { return p[0] * c[0] + p[1] * c[1] + p[2] * c[2]; };
+    for (var i = 2; i < 80; i++) {
+      var loin = points.reduce(function (a, b) { return pres(b) < pres(a) ? b : a; });
+      c = c.map(function (x, k) { return x + (loin[k] - x) / i; });
+    }
+    return { lon: Math.atan2(c[0], c[2]) / RAD, lat: Math.atan2(c[1], Math.hypot(c[0], c[2])) / RAD };
+  }
+
+  /** Où planter le nom d'un pays : sur celui de ses points qui est le plus près de son milieu. `null` s'il n'en a aucun. */
+  function coeur(g, iso) {
+    var siens = [];
+    g.isos.forEach(function (x, i) { if (x === iso) siens.push({ lon: g.points[2 * i], lat: g.points[2 * i + 1] }); });
+    if (!siens.length) return null;
+    var m = milieu(siens); var c = point(m.lon, m.lat);
+    var pres = function (l) { var p = point(l.lon, l.lat); return p[0] * c[0] + p[1] * c[1] + p[2] * c[2]; };
+    return siens.reduce(function (a, b) { return pres(b) > pres(a) ? b : a; });
+  }
+
+  /**
+   * De combien la Terre se penche quand elle tourne seule : vers les pays allumés de la longitude qu'elle montre. Sans ça,
+   * elle passe devant l'Amérique du Sud en regardant l'Atlantique nord.
+   */
+  function pencher(pays, lon) {
+    var total = 1; var somme = 20;
+    pays.forEach(function (p) {
+      var e = (((p.lon - lon) % 360) + 540) % 360 - 180;
+      var poids = Math.exp(-e * e / 1250);
+      total += poids; somme += poids * p.lat;
+    });
+    return somme / total * 0.8;
   }
 
   /**
@@ -69,11 +111,11 @@
     var vus = {};
     var pays = [];
     corps.pays.forEach(function (p) {
-      if (!p || typeof p.iso !== 'string' || !/^\d{1,4}$/.test(p.indicatif)) return;
+      if (!p || typeof p.iso !== 'string') return;
       var lieu = Object.prototype.hasOwnProperty.call(lieux, p.iso) ? lieux[p.iso] : null;
       if (!lieu || vus[p.iso]) return;
       vus[p.iso] = true;
-      pays.push({ iso: p.iso, indicatif: p.indicatif, lon: lieu[0], lat: lieu[1], fuseau: lieu[2] });
+      pays.push({ iso: p.iso, lon: lieu[0], lat: lieu[1], fuseau: lieu[2], region: region(p.iso, lieu[2]) });
     });
     return { pays: pays, dernier: typeof corps.dernier === 'string' && vus[corps.dernier] ? corps.dernier : null };
   }
@@ -90,7 +132,7 @@
       .sort(function (a, b) { return (a.iso === lu.dernier) - (b.iso === lu.dernier); });
   }
 
-  var calculs = { API: API, point: point, soleil: soleil, grille: grille, lirePays: lirePays, arrivees: arrivees };
+  var calculs = { API: API, point: point, soleil: soleil, treillis: treillis, grille: grille, coeur: coeur, region: region, milieu: milieu, cadrer: cadrer, pencher: pencher, lirePays: lirePays, arrivees: arrivees };
   if (typeof module === 'object' && module.exports) { module.exports = calculs; return; }
 
   // ---- La page -----------------------------------------------------------------------------------------------------
@@ -103,10 +145,11 @@
   var titre = q('.gl-titre');
   var ligne = q('.gl-direct');
   var dernierBouton = q('.gl-dernier');
-  var liste = q('.gl-codes');
+  var liste = q('.gl-regions');
   var fiche = q('.gl-fiche');
   var annonce = q('.gl-annonce');
   var pause = q('.gl-pause');
+  var geste = q('.gl-geste');
   var CALME = window.matchMedia('(prefers-reduced-motion:reduce)');
 
   // Un vieux navigateur n'a pas ces noms, ou pas ce fuseau : il montre le code du pays, sans l'heure.
@@ -126,7 +169,8 @@
   var connus = null; // Les pays déjà vus allumés sur cette page.
   var TITRE = titre.textContent; // Celui de la page, sans compte.
   var vise = null; // Le pays que la Terre montre.
-  var vers = false; // Faut-il amener la Terre sur ce pays, ou la laisser où elle est ?
+  var vers = null; // Le pays ou la région où amener la Terre ; `null` la laisse où elle est.
+  var repos = 0; // Jusqu'à quand elle reste où une main l'a laissée.
   var vue = { lon: 24, lat: 20 };
   var elan = { lon: 0, lat: 0 };
   var tenu = null; // La main qui tourne le globe.
@@ -183,9 +227,10 @@
   }
 
   var sphere; var terres; var uS; var uT;
-  var PAS = 1.25;
-  var sol = grille(DONNEES.TERRES, DONNEES.EAUX, PAS);
-  var nombre = sol.length / 2;
+  var sol = grille(DONNEES.CARTE, DONNEES.PAS);
+  var nombre = sol.isos.length;
+  var xyz = new Float32Array(nombre * 3);
+  for (var i = 0; i < nombre; i++) xyz.set(point(sol.points[2 * i], sol.points[2 * i + 1]), 3 * i);
   var tampons = {};
 
   /** Pose les programmes et les points. Rejouée quand le navigateur rend une carte graphique qu'il avait reprise. */
@@ -199,8 +244,6 @@
     tampons.a = gl.createBuffer(); tampons.p = gl.createBuffer(); tampons.l = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, tampons.a);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    var xyz = new Float32Array(nombre * 3);
-    for (var i = 0; i < nombre; i++) xyz.set(point(sol[2 * i], sol[2 * i + 1]), 3 * i);
     gl.bindBuffer(gl.ARRAY_BUFFER, tampons.p);
     gl.bufferData(gl.ARRAY_BUFFER, xyz, gl.STATIC_DRAW);
     eclairer();
@@ -209,21 +252,13 @@
     return true;
   }
 
-  /** La lueur du sol autour de chaque pays allumé : une lampe éclaire ce qui l'entoure, elle ne trace pas une frontière. */
+  /** Chaque pays allumé l'est sur toute sa surface ; quand la Terre en montre un, les autres baissent. */
   function eclairer() {
     if (!gl) return;
-    var PORTEE = Math.cos(6.5 * RAD);
-    var lampes = (etat ? etat.pays : []).map(function (p) { return point(p.lon, p.lat); });
-    var l = new Float32Array(nombre);
-    for (var i = 0; i < nombre && lampes.length; i++) {
-      var p = point(sol[2 * i], sol[2 * i + 1]);
-      for (var k = 0; k < lampes.length; k++) {
-        var c = p[0] * lampes[k][0] + p[1] * lampes[k][1] + p[2] * lampes[k][2];
-        if (c > PORTEE) l[i] = Math.max(l[i], Math.pow((c - PORTEE) / (1 - PORTEE), 0.7));
-      }
-    }
+    var forces = {};
+    (etat ? etat.pays : []).forEach(function (p) { forces[p.iso] = !vise || p === vise ? 1 : 0.4; });
     gl.bindBuffer(gl.ARRAY_BUFFER, tampons.l);
-    gl.bufferData(gl.ARRAY_BUFFER, l, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(sol.isos, function (iso) { return forces[iso] || 0; }), gl.STATIC_DRAW);
   }
 
   // ---- Le cadre ----------------------------------------------------------------------------------------------------
@@ -272,7 +307,7 @@
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     poser(terres, uT);
-    gl.uniform1f(uT.u_t, PAS * RAD * cadre.r * 0.6 * cadre.dpr);
+    gl.uniform1f(uT.u_t, DONNEES.PAS * RAD * cadre.r * 0.6 * cadre.dpr);
     gl.uniform3fv(uT.u_paris, PARIS);
     gl.uniform1f(uT.u_lever, lever(ms));
     var o = new Float32Array(12);
@@ -289,7 +324,7 @@
   /** Jusqu'où les terres sont levées, en radians depuis Paris. */
   function lever(ms) { return CALME.matches ? 4 : (ms - debut) / 1000 * 1.5; }
 
-  // ---- Les tiges et les indicatifs ---------------------------------------------------------------------------------
+  // ---- Les tiges et les noms ---------------------------------------------------------------------------------------
 
   var lampe = document.createElement('canvas');
   lampe.width = lampe.height = 64;
@@ -300,7 +335,7 @@
     c.fillStyle = g; c.fillRect(0, 0, 64, 64);
   })();
 
-  /** À chaque pays, une hauteur de tige que ses voisins n'ont pas : sinon les indicatifs de l'Europe se couvrent. */
+  /** À chaque pays, une hauteur de tige que ses voisins n'ont pas : sinon les noms de l'Europe se couvrent. */
   function planter(pays) {
     var HAUTEURS = [0.1, 0.2, 0.3, 0.15, 0.25, 0.35];
     pays.forEach(function (p, i) {
@@ -313,23 +348,30 @@
     });
   }
 
+  var COTES = [[0, -1], [1, 0], [-1, 0], [0.8, -0.8], [-0.8, -0.8], [0.8, 0.8], [-0.8, 0.8], [0, 1]];
+  var LOINS = [0, 20, 42, 66];
   /**
-   * Où écrire l'indicatif : au bout de la tige, dans son prolongement ; sinon autour, sans sortir du cadre.
-   * Le côté déjà pris s'essaie d'abord, pour qu'un indicatif ne saute pas d'une image à l'autre. `null` : nulle part.
+   * Où écrire le nom : dans le prolongement de la tige, sinon autour, puis de plus en plus loin, relié par un trait, sans
+   * sortir du cadre. Près de l'horizon, un nom qui ne tient pas au bout de sa tige ne s'écrit pas.
+   * La place déjà prise s'essaie d'abord, pour qu'un nom ne saute pas d'une image à l'autre. `null` : nulle part.
    */
   function placer(p, boites) {
+    var l = p.large / 2; var h = p.taille * 0.45;
+    var essayer = function (ou) {
+      var c = COTES[ou % 8]; var loin = LOINS[Math.floor(ou / 8)] + 6;
+      var x = p.tete[0] + c[0] * (l + loin); var y = p.tete[1] + c[1] * (h + loin);
+      var b = [x - l - 4, y - h - 3, x + l + 4, y + h + 3];
+      if (b[0] < 0 || b[1] < 0 || b[2] > cadre.l || b[3] > cadre.h) return null;
+      return boites.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; }) ? null : { ou: ou, b: b, x: x, y: y };
+    };
+    // Vue de face, une tige n'a pas de côté : le nom se met au-dessus.
     var dx = p.tete[0] - p.pied[0]; var dy = p.tete[1] - p.pied[1] - 9;
-    var n = Math.hypot(dx, dy) || 1;
-    var COTES = { t: [dx / n, dy / n], d: [1, 0], g: [-1, 0], h: [0, -1], b: [0, 1], hd: [0.8, -1], hg: [-0.8, -1] };
-    var essais = (p.cote ? [p.cote] : []).concat(['t', 'h', 'd', 'g', 'hd', 'hg', 'b']);
-    for (var i = 0; i < essais.length; i++) {
-      var c = COTES[essais[i]];
-      var l = p.large / 2; var h = p.taille * 0.4;
-      var x = p.tete[0] + c[0] * (l + 6); var y = p.tete[1] + c[1] * (h + 6);
-      var b = [x - l - 3, y - h - 3, x + l + 3, y + h + 3];
-      if (b[0] >= 0 && b[2] <= cadre.l && !boites.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; })) return { b: b, c: essais[i], x: x, y: y };
-    }
-    return null;
+    var pente = function (i) { return COTES[i][0] * dx + COTES[i][1] * dy; };
+    var cotes = COTES.map(function (c, i) { return i; }).sort(function (a, b) { return pente(b) - pente(a); });
+    var loins = p.z > 0.3 ? LOINS.length : 1;
+    var place = p.ou === undefined || p.ou >= 8 * loins ? null : essayer(p.ou);
+    for (var i = 0; !place && i < 8 * loins; i++) place = essayer(8 * Math.floor(i / 8) + cotes[i % 8]);
+    return place;
   }
 
   function dessinerPays(r, ms, dt) {
@@ -344,23 +386,30 @@
       p.z = v[2];
       p.pied = [cadre.x + v[0] * cadre.r, cadre.y - v[1] * cadre.r];
       p.tete = [cadre.x + v[0] * cadre.r * (1 + p.h), cadre.y - v[1] * cadre.r * (1 + p.h)];
-      // Derrière l'horizon, la tige ne se voit que là où elle dépasse du globe : les indicatifs se lèvent et se couchent.
+      // Derrière l'horizon, la tige ne se voit que là où elle dépasse du globe : les noms se lèvent et se couchent.
       p.visible = front > Math.acos(Math.min(1, p.p[0] * PARIS[0] + p.p[1] * PARIS[1] + p.p[2] * PARIS[2]))
         && (v[2] >= 0 || bord * (1 + p.h) > 1.012);
       p.depart = v[2] >= 0 ? p.pied : [cadre.x + v[0] * cadre.r / bord, cadre.y - v[1] * cadre.r / bord];
       if (p.visible) vus.push(p); else p.alpha = 0;
     });
-    // Le pays montré d'abord, puis ceux déjà écrits, puis les plus proches de nous : un indicatif ne clignote pas.
+    // Le pays montré d'abord, puis ceux déjà écrits, puis les plus proches de nous : un nom ne clignote pas.
     vus.sort(function (a, b) { return (b === vise) - (a === vise) || (b.alpha > 0.5) - (a.alpha > 0.5) || b.z - a.z; });
-    // Une lampe de face garde sa place : un indicatif ne se pose pas dessus.
+    // Une lampe de face garde sa place : un nom ne se pose pas dessus.
     var boites = vus.filter(function (p) { return p.z > 0.1; }).map(function (p) { return [p.pied[0] - 4, p.pied[1] - 4, p.pied[0] + 4, p.pied[1] + 4]; });
     vus.forEach(function (p) {
       var profondeur = Math.max(0, Math.min(1, (p.z + 0.2) / 0.75));
-      p.taille = (cadre.l < 560 ? 13 : 15) + 4 * profondeur;
-      ctx.font = '800 ' + p.taille.toFixed(1) + 'px "Plus Jakarta Sans",system-ui,sans-serif';
-      p.large = ctx.measureText('+' + p.indicatif).width;
+      p.taille = (cadre.l < 560 ? 11 : 13) + 3 * profondeur;
+      ctx.font = '700 ' + p.taille.toFixed(1) + 'px "Plus Jakarta Sans",system-ui,sans-serif';
+      p.large = ctx.measureText(p.nom).width;
       var libre = p === vise ? null : placer(p, boites);
-      if (libre) { boites.push(libre.b); p.cote = libre.c; p.texte = [libre.x, libre.y]; }
+      if (libre) {
+        boites.push(libre.b); p.ou = libre.ou;
+        // Un nom qui change de place y glisse, au bout de sa tige qui bouge.
+        var dx = libre.x - p.tete[0]; var dy = libre.y - p.tete[1];
+        var k = p.alpha < 0.05 || !p.ecart ? 1 : Math.min(1, dt * 10);
+        p.ecart = p.ecart ? [p.ecart[0] + (dx - p.ecart[0]) * k, p.ecart[1] + (dy - p.ecart[1]) * k] : [dx, dy];
+      }
+      if (p.ecart) p.texte = [p.tete[0] + p.ecart[0], p.tete[1] + p.ecart[1]];
       var but = libre ? 0.4 + 0.6 * profondeur : 0;
       p.alpha += (but - p.alpha) * Math.min(1, dt * (CALME.matches ? 60 : 9));
     });
@@ -371,7 +420,7 @@
       var fort = p === vise;
       var ombre = fort ? 1 : estompe * Math.max(0.3, Math.min(1, (p.z + 0.35) / 0.8));
       if (p.z > 0) {
-        var t = (fort ? 58 : 38) * (0.55 + 0.45 * p.z);
+        var t = (fort ? 58 : 38) * (0.55 + 0.45 * p.z) * Math.min(1, cadre.r / 300);
         ctx.globalAlpha = ombre;
         ctx.globalCompositeOperation = 'lighter';
         ctx.drawImage(lampe, p.pied[0] - t / 2, p.pied[1] - t / 2, t, t);
@@ -388,16 +437,24 @@
       }
       if (p.alpha > 0.02 && p.texte) {
         ctx.globalAlpha = p.alpha * estompe;
-        ctx.font = '800 ' + p.taille.toFixed(1) + 'px "Plus Jakarta Sans",system-ui,sans-serif';
+        // Le trait qui mène au nom, quand il a dû s'écarter : il s'arrête au bord de son texte.
+        var bx = Math.max(p.texte[0] - p.large / 2 - 3, Math.min(p.texte[0] + p.large / 2 + 3, p.tete[0]));
+        var by = Math.max(p.texte[1] - p.taille * 0.6, Math.min(p.texte[1] + p.taille * 0.6, p.tete[1]));
+        if (Math.hypot(bx - p.tete[0], by - p.tete[1]) > 10) {
+          ctx.strokeStyle = 'rgba(190,255,214,.55)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(p.tete[0], p.tete[1]); ctx.lineTo(bx, by); ctx.stroke();
+        }
+        ctx.font = '700 ' + p.taille.toFixed(1) + 'px "Plus Jakarta Sans",system-ui,sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 4.5; ctx.strokeStyle = 'rgba(1,6,48,.8)';
-        ctx.strokeText('+' + p.indicatif, p.texte[0], p.texte[1]);
+        ctx.strokeText(p.nom, p.texte[0], p.texte[1]);
         ctx.fillStyle = '#FFFFFF';
-        ctx.fillText('+' + p.indicatif, p.texte[0], p.texte[1]);
+        ctx.fillText(p.nom, p.texte[0], p.texte[1]);
       }
     });
     ctx.globalAlpha = 1;
     if (vise && vise.tete) suivre(fiche, vise);
-    if (annonce.pays && annonce.pays.tete) suivre(annonce, annonce.pays);
+    // Le pays qui arrive est peut-être de l'autre côté : son annonce se lit alors en haut du globe.
+    if (annonce.pays && annonce.pays.tete) suivre(annonce, annonce.pays.visible ? annonce.pays : { tete: [cadre.x, 72], pied: [cadre.x, 72], visible: true });
   }
 
   /** Une étiquette de la page au bout de la tige de son pays, sans sortir du cadre. */
@@ -412,25 +469,30 @@
 
   // ---- Le mouvement ------------------------------------------------------------------------------------------------
 
-  var TOUR = -4.2; // Degrés par seconde : la Terre tourne vers l'est, un tour en un peu moins d'une minute et demie.
+  var TOUR = -6; // Degrés par seconde : la Terre tourne vers l'est, un tour par minute.
+  var POLE = 88; // Jusqu'où elle se penche : au-delà, elle passerait la tête en bas.
+  var REPOS = 20000; // Combien de temps elle reste où une main l'a laissée.
   var allure = 0;
   function bouger(dt) {
     if (tenu) return;
-    if (vise && vers) {
+    if (vers) {
       var k = CALME.matches ? 1 : 1 - Math.exp(-dt * 4.2);
-      var ecart = ((vise.lon - vue.lon + 540) % 360) - 180;
-      vue.lon += ecart * k;
-      vue.lat += (Math.max(-38, Math.min(46, vise.lat * 0.72)) - vue.lat) * k;
+      // Un pays se montre un peu sous le centre, sa fiche au-dessus ; une région, en plein centre.
+      var lat = vers.iso ? Math.max(-38, Math.min(46, vers.lat * 0.72)) : vers.lat;
+      vue.lon += (((vers.lon - vue.lon + 540) % 360) - 180) * k;
+      vue.lat += (lat - vue.lat) * k;
       elan.lon = elan.lat = 0; allure = 0;
       return;
     }
-    var frein = Math.exp(-dt * 2.4);
+    var frein = Math.exp(-dt * 1.9);
     elan.lon *= frein; elan.lat *= frein;
-    // La rotation reprend doucement, et s'arrête de même sous le pointeur.
-    allure += ((arrete || vise || survol ? 0 : TOUR) - allure) * Math.min(1, dt * 1.6);
+    // La rotation reprend doucement, et s'arrête de même sous le pointeur. Tournée à la main, la Terre reste où on l'a
+    // laissée le temps de regarder : elle ne se redresse que lorsqu'elle repart.
+    var seule = !(arrete || vise || survol || performance.now() < repos);
+    allure += ((seule ? TOUR : 0) - allure) * Math.min(1, dt * 1.6);
     vue.lon += (elan.lon + allure) * dt;
-    vue.lat = Math.max(-75, Math.min(75, vue.lat + elan.lat * dt));
-    if (!arrete && !vise && Math.abs(elan.lat) < 2) vue.lat += (20 - vue.lat) * Math.min(1, dt * 0.35);
+    vue.lat = Math.max(-POLE, Math.min(POLE, vue.lat + elan.lat * dt));
+    if (seule) vue.lat += (pencher(etat ? etat.pays : [], vue.lon) - vue.lat) * Math.min(1, dt * 0.5) * allure / TOUR;
   }
 
   var visible = true; var perdu = false; var boucle = 0; var avant = 0;
@@ -452,27 +514,27 @@
   // ---- Montrer un pays ---------------------------------------------------------------------------------------------
 
   var survol = false;
-  /** Montre un pays (`null` : plus aucun). `tourne` amène la Terre dessus ; sinon elle s'arrête où elle est. */
-  function montrer(p, tourne) {
-    vise = p;
-    vers = !!tourne;
-    fiche.classList.toggle('on', !!p);
-    liste.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', !!p && b.dataset.iso === p.iso); });
-    if (!p) return;
-    fiche.querySelector('strong').textContent = '+' + p.indicatif;
-    fiche.querySelector('span').textContent = p.nom;
-    fiche.querySelector('small').textContent = heure(p.fuseau);
-    if (tourne) taire();
+  /** Montre un pays ou une région (`null` : plus rien). `tourne` amène la Terre dessus ; sinon elle s'arrête où elle est. */
+  function montrer(x, tourne) {
+    vise = x && x.iso ? x : null;
+    vers = tourne ? x : null;
+    fiche.classList.toggle('on', !!vise);
+    liste.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', !!x && (x.iso ? b.dataset.iso === x.iso : b.dataset.region === x.region)); });
+    eclairer();
+    if (x && tourne) taire();
+    if (!vise) return;
+    fiche.querySelector('strong').textContent = vise.nom;
+    fiche.querySelector('small').textContent = heure(vise.fuseau);
   }
   function trouver(iso) { return etat ? etat.pays.find(function (p) { return p.iso === iso; }) || null : null; }
 
   var fin = 0;
   function taire() { annonce.classList.remove('on'); annonce.pays = null; clearTimeout(fin); }
-  /** Un client de plus, à l'instant : la Terre va le chercher, sauf si quelqu'un la tient ou regarde un pays. */
+  /** Un client de plus, à l'instant : la Terre va le chercher, sauf si quelqu'un l'a arrêtée, la tourne ou regarde un pays. */
   function annoncer(p) {
-    var amene = !tenu && !vise;
+    var amene = !arrete && !survol && !tenu && !vise && !vers && performance.now() > repos;
     if (amene) { montrer(p, true); fiche.classList.remove('on'); }
-    annonce.textContent = scene.dataset.nouveau.replace('{n}', '+' + p.indicatif + ' ' + p.nom);
+    annonce.textContent = scene.dataset.nouveau.replace('{n}', p.nom);
     annonce.pays = p;
     annonce.classList.add('on');
     clearTimeout(fin);
@@ -483,37 +545,51 @@
 
   // ---- La liste ----------------------------------------------------------------------------------------------------
 
-  function rang(p) {
-    var li = document.createElement('li');
+  function bouton(classe, cle, valeur, texte) {
     var b = document.createElement('button');
-    b.type = 'button'; b.dataset.iso = p.iso;
-    var code = document.createElement('strong'); code.textContent = '+' + p.indicatif;
-    var nom = document.createElement('span'); nom.textContent = p.nom;
-    b.append(code, nom);
-    li.append(b);
-    return li;
+    b.type = 'button'; b.className = classe; b.dataset[cle] = valeur; b.textContent = texte;
+    return b;
   }
-  /** La liste et le titre. Seul ce qui change bouge : un bouton recréé perdrait le clavier de qui s'y trouve. */
+  /** Les rangs d'une liste, dans l'ordre voulu. Seul ce qui change bouge : un bouton recréé perdrait le clavier de qui s'y trouve. */
+  function ranger(ul, rangs) {
+    Array.from(ul.children).forEach(function (li) { if (rangs.indexOf(li) < 0) li.remove(); });
+    rangs.forEach(function (li, i) { if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null); });
+  }
+  var regions = REGIONS.map(function (cle) {
+    var g = { region: cle, li: document.createElement('li'), ul: document.createElement('ul') };
+    g.li.append(bouton('gl-region', 'region', cle, liste.dataset[cle]), g.ul);
+    return g;
+  });
+  /** La liste et le titre. */
   function ecrire() {
-    Array.from(liste.children).forEach(function (li) { if (!etat.pays.some(function (p) { return p.li === li; })) li.remove(); });
-    etat.pays.forEach(function (p, i) {
-      if (!p.li) p.li = rang(p);
-      if (liste.children[i] !== p.li) liste.insertBefore(p.li, liste.children[i] || null);
-    });
+    ranger(liste, regions.filter(function (g) {
+      var pays = etat.pays.filter(function (p) { return p.region === g.region; }).sort(function (a, b) { return a.nom.localeCompare(b.nom, LANGUE); });
+      if (!pays.length) return false;
+      var m = cadrer(pays); g.lon = m.lon; g.lat = m.lat;
+      ranger(g.ul, pays.map(function (p) {
+        if (!p.li) { p.li = document.createElement('li'); p.li.append(bouton('gl-pays', 'iso', p.iso, p.nom)); }
+        return p.li;
+      }));
+      return true;
+    }).map(function (g) { return g.li; }));
     var n = etat.pays.length;
     liste.hidden = n === 0;
     // « 1 pays » ne dirait rien de beau, et la phrase ne se met pas au singulier dans les trois langues.
     titre.textContent = n > 1 ? titre.dataset.compte.replace('{n}', String(n)) : TITRE;
     var d = trouver(etat.dernier);
     ligne.hidden = !d;
-    if (d) { dernierBouton.textContent = '+' + d.indicatif + ' ' + d.nom; dernierBouton.dataset.iso = d.iso; }
+    if (d) { dernierBouton.textContent = d.nom; dernierBouton.dataset.iso = d.iso; }
   }
 
   var attente = 0;
   var clavier = null;
-  /** La liste et « dernier arrivé » mènent la Terre à leur pays : au survol, au clavier et au toucher. */
+  /** La liste et « dernier arrivé » mènent la Terre à leur pays ou à leur région : au survol, au clavier et au toucher. */
   function brancher(zone) {
-    var cible = function (e) { var b = e.target.closest('button[data-iso]'); return b ? trouver(b.dataset.iso) : null; };
+    var cible = function (e) {
+      var b = e.target.closest('button');
+      if (!b) return null;
+      return b.dataset.iso ? trouver(b.dataset.iso) : regions.find(function (g) { return g.region === b.dataset.region; }) || null;
+    };
     zone.addEventListener('pointerover', function (e) {
       if (e.pointerType !== 'mouse') return;
       var p = cible(e);
@@ -528,7 +604,7 @@
     });
     zone.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) { clavier = cible(e); montrer(clavier, true); } });
     // Seul ce que le clavier a montré s'en va avec lui : au doigt, toucher le globe retire aussi le focus d'un bouton de la liste.
-    zone.addEventListener('focusout', function () { if (clavier && clavier === vise) montrer(null); clavier = null; });
+    zone.addEventListener('focusout', function () { if (clavier && clavier === vers) montrer(null); clavier = null; });
     zone.addEventListener('click', function (e) {
       var p = cible(e);
       if (!p) return;
@@ -546,15 +622,32 @@
     var proche = null; var d = e.pointerType === 'mouse' ? 16 : 26;
     (etat ? etat.pays : []).forEach(function (p) {
       if (!p.visible) return;
-      var m = Math.min(p.z > 0 ? Math.hypot(x - p.pied[0], y - p.pied[1]) : 99, p.texte && p.alpha > 0.1 ? Math.hypot(x - p.texte[0], y - p.texte[1]) : 99);
+      var m = p.z > 0 ? Math.hypot(x - p.pied[0], y - p.pied[1]) : 99;
+      // Un nom se touche sur toute sa longueur, celui du pays montré aussi : effacé derrière sa fiche, il garde sa place.
+      if (p.texte && (p.alpha > 0.1 || p === vise)) m = Math.min(m, Math.hypot(Math.max(0, Math.abs(x - p.texte[0]) - p.large / 2), y - p.texte[1]));
       if (m < d) { d = m; proche = p; }
     });
-    return proche;
+    return proche || surface((x - cadre.x) / cadre.r, (cadre.y - y) / cadre.r);
+  }
+  /** Le pays allumé dont on touche la surface : celui du point de terre le plus près. */
+  function surface(x, y) {
+    var z2 = 1 - x * x - y * y;
+    if (z2 <= 0) return null;
+    var r = rotation(); var z = Math.sqrt(z2);
+    // La rotation à l'envers : du plan de l'écran au point de la Terre.
+    var p = [r[0] * x + r[1] * y + r[2] * z, r[3] * x + r[4] * y + r[5] * z, r[6] * x + r[7] * y + r[8] * z];
+    var ou = -1; var d = Math.cos(DONNEES.PAS * RAD);
+    for (var i = 0; i < nombre; i++) {
+      var c = xyz[3 * i] * p[0] + xyz[3 * i + 1] * p[1] + xyz[3 * i + 2] * p[2];
+      if (c > d) { d = c; ou = i; }
+    }
+    return ou < 0 ? null : trouver(sol.isos[ou]);
   }
   plan.addEventListener('pointerdown', function (e) {
     if (e.button) return;
-    tenu = { x: e.clientX, y: e.clientY, t: performance.now(), bouge: 0 };
-    elan.lon = elan.lat = 0;
+    // Un doigt tremble plus qu'une souris : en deçà du seuil, c'est un appui et non un glissé.
+    tenu = { x: e.clientX, y: e.clientY, t: performance.now(), bouge: 0, seuil: e.pointerType === 'mouse' ? 6 : 14 };
+    elan.lon = elan.lat = 0; allure = 0;
     plan.setPointerCapture(e.pointerId);
     plan.classList.add('tenu');
   });
@@ -570,9 +663,9 @@
     var dx = e.clientX - tenu.x; var dy = e.clientY - tenu.y; var t = performance.now();
     var dt = Math.max(0.008, (t - tenu.t) / 1000);
     tenu.x = e.clientX; tenu.y = e.clientY; tenu.t = t; tenu.bouge += Math.abs(dx) + Math.abs(dy);
-    if (tenu.bouge > 6 && vise) montrer(null);
+    if (tenu.bouge > tenu.seuil) { if (vise || vers) montrer(null); geste.classList.add('fait'); }
     var k = 1 / (cadre.r * RAD);
-    vue.lon -= dx * k; vue.lat = Math.max(-75, Math.min(75, vue.lat + dy * k));
+    vue.lon -= dx * k; vue.lat = Math.max(-POLE, Math.min(POLE, vue.lat + dy * k));
     elan.lon = elan.lon * 0.6 - dx * k / dt * 0.4; elan.lat = elan.lat * 0.6 + dy * k / dt * 0.4;
   });
   function lacher(e) {
@@ -580,7 +673,8 @@
     var t = tenu; tenu = null;
     plan.classList.remove('tenu');
     if (performance.now() - t.t > 90 || CALME.matches) elan.lon = elan.lat = 0;
-    if (e.type === 'pointerup' && t.bouge <= 6) montrer(sous(e), true);
+    if (t.bouge > t.seuil) repos = performance.now() + REPOS;
+    else if (e.type === 'pointerup') montrer(sous(e), true);
   }
   plan.addEventListener('pointerup', lacher);
   plan.addEventListener('pointercancel', lacher);
@@ -598,6 +692,7 @@
 
   function relire() {
     if (document.hidden) return;
+    if (vise) fiche.querySelector('small').textContent = heure(vise.fuseau);
     fetch(API, { credentials: 'omit' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (corps) {
       var lu = lirePays(corps, DONNEES.LIEUX);
       if (!lu) return;
@@ -605,12 +700,13 @@
       if (etat && cle(lu) === cle(etat)) return;
       var neufs = arrivees(connus, lu);
       // Un pays garde son objet d'une lecture à l'autre : la fiche, la pastille et le bouton qui le montrent le suivent.
-      lu.pays = lu.pays.map(function (p) { return trouver(p.iso) || p; });
+      lu.pays = lu.pays.map(function (p) { return trouver(p.iso) || Object.assign(p, coeur(sol, p.iso)); });
       connus = connus || {};
       lu.pays.forEach(function (p) { connus[p.iso] = true; p.nom = nomDuPays(p.iso); });
       planter(lu.pays);
       etat = lu;
       if (vise && !trouver(vise.iso)) montrer(null);
+      if (vers && vers.region && !vers.iso && !lu.pays.some(function (p) { return p.region === vers.region; })) montrer(null);
       if (annonce.pays && !trouver(annonce.pays.iso)) taire();
       ecrire();
       eclairer();
@@ -631,7 +727,7 @@
     new IntersectionObserver(function (v) { visible = v[v.length - 1].isIntersecting; relancer(); }).observe(scene);
     relancer();
     direPause();
-    pause.hidden = false;
+    pause.hidden = geste.hidden = false;
   }
   brancher(liste);
   brancher(ligne);

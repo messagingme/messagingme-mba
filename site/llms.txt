@@ -272,7 +272,7 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 
 - [Evolution API, Z-API or the official API (English)](https://app.messagingme.fr/en/evolution-api-z-api/) : connecting WhatsApp through a WhatsApp Web session (Z-API, Evolution API in Baileys mode) or through Meta’s official API (Evolution API in Cloud API mode, Messaging Me): what WhatsApp’s terms say, cost, hosting, with sources.
 
-- [Nos clients dans le monde](https://app.messagingme.fr/nos-clients-dans-le-monde/) : un globe en direct, où chaque pays allumé est celui d’une entreprise qui a relié son numéro WhatsApp à Messaging Me, d’après l’indicatif du numéro.
+- [Nos clients dans le monde](https://app.messagingme.fr/nos-clients-dans-le-monde/) : un globe en direct, où chaque pays allumé est celui d’une entreprise qui a relié son numéro WhatsApp à Messaging Me.
 - [Our customers worldwide](https://app.messagingme.fr/en/our-customers-worldwide/) : the same page in English.
 
 ## Outils gratuits

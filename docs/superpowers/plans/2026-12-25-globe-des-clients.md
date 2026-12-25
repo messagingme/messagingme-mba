@@ -30,8 +30,10 @@ comprise ; un lien en pied de page, sans toucher au menu ni à l'accueil. 🔴 L
 
 `site/nos-clients-dans-le-monde/`, `site/globe/globe.js`, `site/globe/donnees.js`, `site/globe/globe.css`, et ses jumelles anglaise et portugaise.
 
-- Les terres en points, le côté éclairé là où il fait jour, une tige et son indicatif par pays, qui passe l'horizon quand la Terre tourne.
-- Un indicatif de la liste, survolé, touché ou atteint au clavier, amène la Terre sur son pays. On la fait aussi tourner à la main.
+- Les terres en points, le côté éclairé là où il fait jour ; chaque pays allumé l'est sur toute sa surface, avec son nom au bout d'une tige, qui
+  passe l'horizon quand la Terre tourne (des noms et non des indicatifs, et la surface entière : retours de Julien le soir même).
+- On la tourne à la main, dans tous les sens, et elle reste où on la laisse. Un pays ou une région de la liste, survolé, touché ou atteint au
+  clavier, y amène la Terre.
 - La page relit la route chaque minute tant qu'elle est visible : un pays jamais vu s'annonce et fait une onde ; un dernier arrivé qui change ne change que sa ligne (il recule aussi quand un numéro se délie).
 - Un bouton arrête la rotation ; `prefers-reduced-motion` l'arrête d'office. Rien ne se dessine quand le globe est hors de l'écran.
 - API muette : le titre reste vrai, la Terre tourne sans lumières, la liste est vide et ne se montre pas.
