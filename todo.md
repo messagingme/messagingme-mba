@@ -29,7 +29,6 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 2
 - **Quelqu'un venu de la console d'une agence lit « demandez à votre IA de le résilier »** s'il rend un numéro fourni sur
   `/brancher?retour=console` : il n'a pas d'IA, il vient de sa console.
 - **Les traductions des e-mails et de la console n'ont pas été relues par un natif**, l'arabe et l'indonésien d'abord.
-  L'arabe de la console n'a pas reçu les textes neufs (affichés en anglais).
 
 ## 🟡 Le quota de `/mcp` et la porte OAuth : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
@@ -93,8 +92,6 @@ signe un mode que pour une reprise que l'état prouve.
   faible : il faut que l'admin de l'espace ait autorisé ce client.
 - **Les essais d'écran neufs (`web/e2e/brancher-questions.spec.ts`) n'ont été vus que verts** : leurs mutations n'ont pas
   été jouées, faute de mémoire sur le poste. Les unitaires (`web/lib/lien-numero.test.ts`) l'ont été.
-- **Les textes neufs de la page manquent en indonésien et en arabe** (affichés en anglais), et sept anciennes clés y sont
-  mortes : à verser avant d'ouvrir ces deux langues.
 
 ## 🟡 La filière application et le jeton du contact : ce qui reste (2026-12-24, aucun rouge)
 
@@ -687,6 +684,10 @@ Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-
 - **L'indonésien et l'arabe n'ont été relus par aucun locuteur.** Une relecture vaut d'abord pour l'inscription, le tunnel et les e-mails.
 - **L'arabe s'arrête après le tunnel** (décision de Julien : « Tunnel d'abord ») : le menu et le reste de la console sont en anglais.
   L'étendre demande environ 6 800 textes et le sens de lecture de chaque écran.
+- **En arabe, l'autorisation d'une application (`/autoriser`) et le paiement reçu (`/paiement-recu`) restent en anglais** : aucune n'est
+  dans `pageDeLArrivee` (`web/lib/locale.ts`).
+- `npm run console:langues` compte cinq textes manquants qui ne s'affichent nulle part dans la console (`BRANCHER_SON_IA`,
+  `web/lib/demarrer.ts`, écrit dans les `llms.txt`) : les sortir du relevé, ne pas les traduire.
 - **Les boutons de la fenêtre de Meta** sont cités en anglais dans les deux langues : à relever sur ses vrais écrans.
 - **`/ops` ne réécrit que le français et l'anglais des e-mails** (`emails_produit_textes.langue`) : un texte réécrit là ne
   change pas les autres langues, qui gardent leur traduction d'origine.
