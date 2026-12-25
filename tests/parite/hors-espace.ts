@@ -96,6 +96,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /marque': adressePublique('la marque d’une adresse d’agence, lue par sa page de connexion avant toute session'),
   'GET /marque/logo/:fichier': adressePublique('le logo validé d’une agence, affiché par sa console et ses e-mails'),
   'POST /vitrine/livre-blanc': adressePublique('le formulaire du livre blanc de la vitrine, rempli par un visiteur'),
+  'GET /vitrine/pays': adressePublique('les pays allumés sur le globe de la vitrine, regardé par un visiteur'),
   'POST /propositions/:nom/ouvrir': adressePublique('une page de proposition, ouverte par un prospect avec son mot de passe'),
   'GET /propositions/:nom': adressePublique('une page de proposition, relue avec le jeton qu’elle a donné'),
   'POST /propositions/:nom/devis': adressePublique('le devis d’une page de proposition, généré avec le code de l’équipe'),

@@ -11,6 +11,7 @@ import type { DepsPubInscription } from './pub/inscription';
 import { puisSignaler } from './pub/declencheurs';
 import { surveillerOps } from './ops/tentatives';
 import { PgActivationStore } from './ops/activation.pg';
+import { PgPaysDesClients } from './account/pays-des-clients.pg';
 import { PgParcoursConnexionStore } from './ops/parcours-connexion.pg';
 import { PgOpsPagesStore } from './ops/pages.pg';
 import { FichiersDesPages } from './propositions/fichiers';
@@ -5151,6 +5152,7 @@ async function main(): Promise<void> {
     openapi: { contrat: contratOpenapi },
     // Le texte du courriel se construit dans la route (testée).
     contactVitrine: courrielVitrine,
+    paysVitrine: new PgPaysDesClients(pool),
     // Le livre blanc : HubSpot par le point d'envoi public de l'API Forms, SANDBOX quand le visiteur a coché WhatsApp,
     // et le courriel de l'équipe en secours. Chaque moitié se coupe par sa variable vide (`src/config.ts`).
     livreBlancVitrine: {

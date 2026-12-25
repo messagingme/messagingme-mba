@@ -99,6 +99,7 @@ import { registerAbonnementNumero, type AbonnementNumeroRouteDeps } from './http
 import { registerApiKeys } from './http/api-keys';
 import { registerV1Contacts } from './http/v1-contacts';
 import { registerOpenapi, type OpenapiRouteDeps } from './http/openapi';
+import { registerPaysVitrine, type PaysVitrineDeps } from './http/pays-vitrine';
 import { registerV1Conversations, type V1ConversationsRouteDeps } from './http/v1-conversations';
 import { registerV1Templates, type V1TemplatesRouteDeps } from './http/v1-templates';
 import { registerV1Scenarios, type V1ScenariosRouteDeps } from './http/v1-scenarios';
@@ -468,6 +469,8 @@ export interface ServerDeps {
   /** Formulaire de contact de la vitrine (app.messagingme.fr) : public, même envoi que le support. */
   contactVitrine?: ContactVitrineDeps;
   livreBlancVitrine?: LivreBlancVitrineDeps;
+  /** Les pays allumés sur le globe de la vitrine, `GET /vitrine/pays` : public, des pays et rien d'autre. */
+  paysVitrine?: PaysVitrineDeps;
   /** Le collecteur des rapports de violation de la CSP de la console (lot 6) : public, il ne rend jamais rien. */
   cspRapports?: CspRapportsDeps;
   /** Le contrat OpenAPI de l'API publique (lot 16), `GET /openapi.json` : public, sans donnée d'espace. */
@@ -984,6 +987,8 @@ export function modulesDeRoutes(
     entree('propositionsPubliques', 'anonyme', deps.propositionsPubliques, (app, d) => registerPropositions(app, d, debit)),
     // Le formulaire du livre blanc de la vitrine : public par nature, ses plafonds et son pot de miel sont dans le module.
     entree('livreBlancVitrine', 'anonyme', deps.livreBlancVitrine, (app, d) => registerLivreBlancVitrine(app, d)),
+    // Le globe de la vitrine : les pays des clients, sans nombre ni nom, lus en base une fois par minute au plus.
+    entree('paysVitrine', 'anonyme', deps.paysVitrine, (app, d) => registerPaysVitrine(app, d)),
     // Les rapports CSP des navigateurs de la console : publics par nature, bornés et sans réponse (le module le dit).
     entree('cspRapports', 'anonyme', deps.cspRapports, (app, d) => registerCspRapports(app, d)),
     // L'OAuth devant `/mcp` : public par nature, personne n'a encore de jeton. Ses plafonds sont dans le module, et

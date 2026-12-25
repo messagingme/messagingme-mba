@@ -80,6 +80,7 @@ import type { ContactVitrineDeps } from '../src/http/contact-vitrine';
 import type { LivreBlancVitrineDeps } from '../src/http/livre-blanc-vitrine';
 import type { CspRapportsDeps } from '../src/http/csp-rapports';
 import type { OpenapiRouteDeps } from '../src/http/openapi';
+import type { PaysVitrineDeps } from '../src/http/pays-vitrine';
 import type { PropositionsPubliquesDeps } from '../src/http/propositions';
 import { FichiersDesPages } from '../src/propositions/fichiers';
 import { DevisDesPages } from '../src/propositions/generation';
@@ -568,6 +569,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   } satisfies CspRapportsDeps,
   // Le contrat OpenAPI : un document public, sans autorité à tromper ni effet. Le vrai contrat, construit en mémoire.
   openapi: { contrat: contratOpenapi } satisfies OpenapiRouteDeps,
+  // Le globe de la vitrine : des pays, sans autorité à tromper ni effet.
+  paysVitrine: { lire: async () => ({ pays: [], dernier: null }) } satisfies PaysVitrineDeps,
 };
 
 /**
@@ -740,6 +743,7 @@ const OUVERTES: ReadonlyArray<{ motif: RegExp; raison: string }> = [
   // Le formulaire de contact de la vitrine : un visiteur n'a par définition aucun compte.
   { motif: /^\/vitrine\/contact$/, raison: 'formulaire de contact public de la vitrine' },
   { motif: /^\/vitrine\/livre-blanc$/, raison: 'formulaire public du livre blanc de la vitrine' },
+  { motif: /^\/vitrine\/pays$/, raison: 'les pays allumés sur le globe de la vitrine, sans nombre ni donnée d’un client' },
   // Les rapports CSP : un navigateur les poste sans session ni cookie. La route ne rend jamais rien (204) et ne retient
   // que les pages de nos origines, sans donnée personnelle.
   { motif: /^\/marque(\/logo\/:fichier)?$/, raison: 'marque et logo validés d’une agence, affichés avant toute session' },
