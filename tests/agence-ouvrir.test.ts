@@ -17,6 +17,7 @@ async function monter(o: { enVente?: boolean; refus?: AgenceRouteDeps['refus']; 
     choisirOption: async () => { throw new Error('ouvrir une agence ne prend aucune option'); },
     compte: async () => null,
     historique: async () => { throw new Error('ouvrir une agence ne lit pas son historique'); },
+    couts: async () => { throw new Error('ouvrir une agence ne lit pas ses coûts'); },
     refus: o.refus ?? (async () => null),
     ouvrir: async (t) => { gestes.push(`ouvrir ${t}`); return o.ouvrir ?? 'ouverte'; },
     prevenir: () => { gestes.push('prevenir'); },
@@ -66,7 +67,7 @@ describe('la facturation d’une agence', () => {
   const inerte: AgenceRouteDeps = {
     enVente: async () => true, agence: async () => null, refus: async () => null, compte: async () => null,
     historique: async () => ({ entries: [], suite: null }), ouvrir: async () => 'ouverte', prevenir: () => {}, invaliderOffre: () => {}, audit: async () => {},
-    choisirOption: async () => true,
+    choisirOption: async () => true, couts: async () => [],
   };
 
   const FIN = new Date('2027-05-10T10:00:00Z');
@@ -96,6 +97,16 @@ describe('la facturation d’une agence', () => {
     expect((await lire('/historique?depuis=2026-12-01T00:00:00.000Z', { historique })).statut).toBe(200);
     expect(demandes).toEqual([[T1, { depuis: new Date('2026-12-01T00:00:00Z') }]]);
     expect((await lire('/historique?depuis=hier', { historique })).statut).toBe(400);
+    expect(demandes).toHaveLength(1);
+  });
+
+  it('🔴 ses coûts sont ceux de l’espace de la session, sur la période demandée ; une date illisible est refusée', async () => {
+    const demandes: unknown[] = [];
+    const ligne = { client: null, famille: 'mois' as const, poste: 'support', microEur: 100_000_000 };
+    const couts: AgenceRouteDeps['couts'] = async (t, p) => { demandes.push([t, p]); return [ligne]; };
+    expect(await lire('/couts?depuis=2026-12-01T00:00:00.000Z&jusqua=2027-01-01T00:00:00.000Z', { couts })).toEqual({ statut: 200, corps: { couts: [ligne] } });
+    expect(demandes).toEqual([[T1, { depuis: new Date('2026-12-01T00:00:00Z'), jusqua: new Date('2027-01-01T00:00:00Z') }]]);
+    expect((await lire('/couts?jusqua=demain', { couts })).statut).toBe(400);
     expect(demandes).toHaveLength(1);
   });
 

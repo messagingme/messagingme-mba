@@ -1,6 +1,7 @@
 'use client';
 
 import { ApiError, request } from '../http';
+import type { LigneCoutAgence } from '../partage/couts-agence';
 import type { PageHistoriqueAgence } from '../partage/historique-agence';
 import type { OptionAgence } from '../partage/options-agence';
 
@@ -55,11 +56,16 @@ export function manqueDeCredit(err: unknown): number | null {
   return corps?.code === 'credit_insuffisant' && typeof corps.manque_centimes === 'number' ? corps.manque_centimes : null;
 }
 
+interface Bornes { depuis?: string; jusqua?: string }
+const enParametres = (o: Bornes): URLSearchParams => new URLSearchParams({ ...(o.depuis ? { depuis: o.depuis } : {}), ...(o.jusqua ? { jusqua: o.jusqua } : {}) });
+
+/** Ce que chaque client a coûté sur la période, IA comprise. */
+export const lireCoutsAgence = async (tenantId: string, o: Bornes): Promise<LigneCoutAgence[]> =>
+  (await request<{ couts: LigneCoutAgence[] }>(`/tenants/${tenantId}/agence/couts?${enParametres(o).toString()}`)).couts;
+
 /** Une page de l'historique du compte, la plus récente d'abord. */
-export function lireHistoriqueAgence(tenantId: string, o: { depuis?: string; jusqua?: string; avant?: { at: string; id: string } }): Promise<PageHistoriqueAgence> {
-  const p = new URLSearchParams();
-  if (o.depuis) p.set('depuis', o.depuis);
-  if (o.jusqua) p.set('jusqua', o.jusqua);
+export function lireHistoriqueAgence(tenantId: string, o: Bornes & { avant?: { at: string; id: string } }): Promise<PageHistoriqueAgence> {
+  const p = enParametres(o);
   if (o.avant) { p.set('avantAt', o.avant.at); p.set('avantId', o.avant.id); }
   return request<PageHistoriqueAgence>(`/tenants/${tenantId}/agence/historique?${p.toString()}`);
 }

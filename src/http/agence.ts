@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import type { LigneCoutAgence } from '../../web/lib/partage/couts-agence';
 import type { PageHistoriqueAgence } from '../../web/lib/partage/historique-agence';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
 import { compteDeLAgence, PRIX_AGENCE_HT_CENTIMES, type EtatDuCompte } from '../agences/prix';
@@ -32,6 +33,8 @@ export interface AgenceRouteDeps {
   compte(tenantId: string): Promise<EtatDuCompte | null>;
   /** `historiqueDeLAgence` : vide pour un espace qui n'est pas une agence. */
   historique(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<PageHistoriqueAgence>;
+  /** `coutsDeLAgence` : ce que chaque client a coûté sur la période ; vide pour un espace qui n'est pas une agence. */
+  couts(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<LigneCoutAgence[]>;
   /** `refusDevenirAgence` (`src/agences/ouverture.ts`). */
   refus(tenantId: string): Promise<Refus | null>;
   /** Le cache de l'offre de CETTE copie : la page voit l'espace d'agence dès qu'il est ouvert. */
@@ -87,6 +90,13 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
     const lu = lirePeriodeDuJournal(req.query as PeriodeDuJournal);
     if (!lu.ok) return reply.code(400).send({ error: lu.erreur });
     return reply.code(200).send(await deps.historique(espaceVerifie(req), lu.valeur));
+  });
+
+  /** Ce que chacun de ses clients a coûté sur la période : formules, options, IA, messages. L'écran y cherche un mot. */
+  app.get('/tenants/:tenantId/agence/couts', { preHandler: garde }, async (req, reply) => {
+    const lu = lirePeriodeDuJournal(req.query as PeriodeDuJournal);
+    if (!lu.ok) return reply.code(400).send({ error: lu.erreur });
+    return reply.code(200).send({ couts: await deps.couts(espaceVerifie(req), lu.valeur) });
   });
 
   app.post('/tenants/:tenantId/agence/ouvrir', lourd, async (req, reply) => {

@@ -415,7 +415,7 @@ function dateCourte(iso: string, locale: Locale): string {
  * La raison EN CLAIR. Le serveur rend la raison telle qu'écrite ; une raison inconnue (écrite par une version plus
  * récente) s'affiche telle quelle plutôt que de se déguiser en une autre.
  */
-export function libelleCredit(m: LigneCredit, t: (fr: string, en?: string) => string): string {
+function libelleCredit(m: LigneCredit, t: (fr: string, en?: string) => string): string {
   switch (m.raison) {
     case 'achat': return t('Achat de crédit', 'Credit purchase');
     case 'offert': return t('Crédit offert', 'Credit offered');

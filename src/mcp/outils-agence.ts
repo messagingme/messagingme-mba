@@ -4,6 +4,7 @@ import type { VueDeLAgence } from '../http/agence';
 import { lirePeriodeDuJournal } from '../http/contacts';
 import { refus } from '../lib/issue';
 import type { PeriodeHistoriqueAgence } from '../agences/historique.pg';
+import type { LigneCoutAgence } from '../../web/lib/partage/couts-agence';
 import type { PageHistoriqueAgence } from '../../web/lib/partage/historique-agence';
 import { OFFRES_WHATSAPP } from '../stripe/offres-whatsapp';
 import { NOM_ESPACE_MAX } from '../user/nom-espace';
@@ -22,6 +23,8 @@ export interface DepsAgenceMcp {
   /** Ce qu'elle paie, ligne par ligne : la lecture de la page « Facturation » (`vueDeLAgence`). */
   facturation(tenantId: string, userId: string): Promise<VueDeLAgence>;
   historique(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<PageHistoriqueAgence>;
+  /** Ce que chaque client a coûté sur une période (`coutsDeLAgence`). */
+  couts(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<LigneCoutAgence[]>;
 }
 
 export const NOMS_OUTILS_AGENCE = [
@@ -49,6 +52,11 @@ const IA = {
     type: 'integer', minimum: 1, maximum: BUDGET_IA_MAX_EUROS,
     description: 'Whole euros, with ai_mode budget only. Given once, taken from the agency\'s AI credit as it is used, added to what is left of a running budget.',
   },
+} satisfies Record<string, ProprieteEntree>;
+
+const PERIODE = {
+  from: { type: 'string', maxLength: 40, description: 'ISO 8601 date, included.' },
+  to: { type: 'string', maxLength: 40, description: 'ISO 8601 date, excluded.' },
 } satisfies Record<string, ProprieteEntree>;
 
 /** Le corps que lisent les gestes. Un budget sans euros, ou des euros sans budget, y est refusé avec sa phrase. */
@@ -177,10 +185,17 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
       nom: 'get_agency_billing', fonction: null, scope: 'mcp:read', annotations: lecture('Get the agency\'s billing'), exigePersonne: true,
       description: 'The agency\'s prepaid credit (soldeCentimes) and what it pays per month, line by line: each client, credit line and option has its own month, its own price and the date it is paid '
         + 'until; arretee: it stops on that date; sansCredit: the credit was too low, it comes back after a top-up. manque: the first date the credit does not cover, and how much is missing. The page tops up the credit '
-        + 'and holds the invoices and the options. Amounts ending in centimes are euro cents, excluding VAT. Any month started is due.',
-      entree: { type: 'object', properties: {} },
-      async executer(_deps, tenantId, _args, personne) {
-        return { ...(await d.facturation(tenantId, signataire(personne))), page: lienDansLEspace(tenantId, tenantId, '/agence') };
+        + 'and holds the invoices and the options. Amounts ending in centimes are euro cents, excluding VAT. Any month started is due. With from or to, couts adds what each client cost over that '
+        + 'period, line by line: famille mois (plan, credit line, option), ia (AI, by use) or messages (sent on a client\'s credit line, paid by that line\'s own balance); client null is the agency '
+        + 'itself; microEur is in millionths of a euro, excluding VAT.',
+      entree: { type: 'object', properties: PERIODE },
+      async executer(_deps, tenantId, args, personne) {
+        const p = lirePeriodeDuJournal({ depuis: args.from, jusqua: args.to });
+        if (!p.ok) throw new RefusOutil(p.erreur, 'invalid_args');
+        const [facture, couts] = await Promise.all([
+          d.facturation(tenantId, signataire(personne)), p.valeur.depuis || p.valeur.jusqua ? d.couts(tenantId, p.valeur) : undefined,
+        ]);
+        return { ...facture, ...(couts ? { couts } : {}), page: lienDansLEspace(tenantId, tenantId, '/agence') };
       },
     },
     {
@@ -190,7 +205,7 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
       entree: {
         type: 'object',
         properties: {
-          from: { type: 'string', maxLength: 40, description: 'ISO 8601 date, included.' }, to: { type: 'string', maxLength: 40, description: 'ISO 8601 date, excluded.' },
+          ...PERIODE,
           before_at: { type: 'string', maxLength: 40, description: 'suite.at of the previous page, with before_id.' }, before_id: { type: 'string', maxLength: 36, description: 'suite.id of the previous page.' },
         },
       },

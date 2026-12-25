@@ -77,6 +77,18 @@ déploiement sans migration. Tout se relit dans git, au commit `419f90913`.
   des agences, trois pièces de Salesforce attendent une application en pause et pas abandonnée, et un test s'ancrait sur le nom d'un type.
   Chaque nom se revérifie sur la tête de `main` avant d'être coupé, y compris dans les tests et entre guillemets.
 
+## 2026-12-25 : une agence cherche dans ses coûts
+
+Julien, avant le premier essai réel du crédit des agences : « je veux que dans l'ecran billing, l'agence puisse requeter les couts […] par période ou
+par mot clé ». La page montrait l'IA par client et par mois, et les mois débités dans l'historique : rien ne disait ce qu'un client avait coûté.
+En direct, sans migration, une relecture.
+
+- **Un débit se relit là où il s'est écrit**, aucun total n'est recopié : le journal pour les mois, le payeur des mouvements pour l'IA.
+- **Chercher un morceau de mot trompe sur deux lettres** : « ia » trouvait la boutique « Maria ». La recherche prend le début d'un mot, et le nom
+  exact d'un client ne garde que lui, même quand un voisin porte le même mot dans sa formule.
+- **La recherche porte sur les libellés affichés, donc elle se fait à l'écran** : le serveur ne connaît ni la langue ni les phrases, et la liste
+  d'une période tient en quelques lignes par client.
+
 ## 2026-12-25 : le chat montre WhatsApp dès qu'il s'ouvre
 
 La bulle des trois accueils de la vitrine ouvre le Live Chat depuis 15 h 15. Julien y a écrit le premier message réel, à 15 h 20, et l'agent IA a

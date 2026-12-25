@@ -119,6 +119,12 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
     avantAt: outil('get_agency_history', 'before_at'),
     avantId: outil('get_agency_history', 'before_id'),
   },
+  // Ce que ses clients lui ont coûté, sur une période.
+  'GET /agence/couts': {
+    depuis: outil('get_agency_billing', 'from'), jusqua: outil('get_agency_billing', 'to'),
+    avantAt: exclue('lue par le lecteur commun des périodes, sans effet : les coûts se rendent en une fois'),
+    avantId: exclue('lue par le lecteur commun des périodes, sans effet : les coûts se rendent en une fois'),
+  },
 
   // Les webhooks sortants : le journal des envois d'une adresse, page par page.
   'GET /evenements/adresses/:adresseId/envois': {

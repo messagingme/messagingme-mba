@@ -3259,11 +3259,13 @@ espace d'agence est gratuit.
     le nom de sa marque, 9 €), qui n'en porte aucun sans elle. Prise d'un clic, une option vaut tout de suite ; arrêtée, elle reste
     jusqu'à la fin de son mois.
   - **Ses factures**, une par recharge, chacune avec son PDF et son montant hors taxe et TTC.
-  - **Ce que l'IA a consommé**, client par client.
+  - **Vos coûts** : ce que chaque client a coûté sur une période (ce mois-ci, le mois dernier, cette année, tout, ou deux dates), formules, options,
+    IA par usage et messages de sa ligne de crédit, avec un total par client et le total hors taxe. Un mot y cherche un client, une formule, une
+    option ou « IA » : la liste et les totaux ne gardent que ce qui correspond.
   - **L'historique du compte** : clients ajoutés, formules changées, options, lignes de crédit et leurs recharges, numéros connectés ou retirés, mois
-    débités ou finis, recharges. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
-    arrière.
-  - Le compte et l'historique s'exportent en CSV et en PDF, les factures et la consommation d'IA en CSV.
+    débités ou finis, recharges. Une phrase, une date, le client, le montant et qui l'a fait, sur la même période et avec la même recherche que
+    ses coûts, deux ans en arrière.
+  - Le compte, les coûts et l'historique s'exportent en CSV et en PDF, tels qu'ils sont à l'écran ; les factures en CSV.
 - **Les quatre étapes** (onglet « Clients ») : mettre sa marque en ligne, charger son crédit, créer son premier client, connecter le numéro
   de ce client. Chacune se coche seule ; une fois tout fait, elles disparaissent.
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase

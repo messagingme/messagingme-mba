@@ -7806,6 +7806,11 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   ou fini s'écrit au journal dans la transaction qui le débite (`tracer`, `src/agences/mois.pg.ts`) ; le mouvement de crédit du même débit (`forfait`)
   n'y entre donc pas, il y serait deux fois. Une action de plus s'ajoute à `web/lib/partage/historique-agence.ts`, et sa phrase à
   `web/lib/historique-agence.ts`.
+- 🔴 **Ce que coûte un client à son agence se relit à la même source que son débit** (`coutsDeLAgence`, `src/agences/couts.pg.ts`) : les mois au journal,
+  l'IA dans les mouvements dont l'agence est le payeur, les messages dans les provisions de la ligne du client. Le serveur rend une ligne par client et par
+  poste sur la période ; le mot se cherche dans l'écran, sur les libellés affichés (`filtreParMot`, `web/lib/couts-agence.ts`), au début d'un mot :
+  « ia » ne trouve pas « Maria ». Deux ans au plus, comme le journal. Un client SUPPRIMÉ emporte son IA et ses messages (cascade) : seuls ses
+  mois restent, sous « Ancien client ».
 - 🔴 **La marque d'une agence** (`agences_marques`, 0377) se publie par l'agence elle-même dans « Ma marque », sans relecture : sa saisie
   (`proposee`), puis la version en ligne (`validee`) une fois l'adresse ouverte. Seule la version en ligne d'une agence à jour sort
   vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './aide/test';
+import { test, expect, type Locator, type Page } from './aide/test';
 
 /**
  * L'OUVERTURE D'UNE AGENCE EN LIBRE-SERVICE (0380, gratuite depuis la 0384) : un clic, puis son crédit dans « Facturation » (0389), dont se
@@ -27,6 +27,13 @@ const HISTORIQUE = [
   ligne('h2', '2026-12-10T10:00:00.000Z', 'agence.formule_changee', { client: MARIE_ICI, detail: { formuleAvant: 'base', formule: 'solo' }, par: 'paul@e2e.test' }),
   ligne('h1', '2026-12-02T10:00:00.000Z', 'credit.achat', { microEur: 65_000_000 }),
 ];
+const cout = (client: object | null, famille: string, poste: string, microEur: number) => ({ client, famille, poste, microEur });
+/** `coutsDeLAgence` : ce que chaque client a coûté sur la période. */
+const COUTS = [
+  cout({ id: 't-zoe', nom: 'Café Zoé' }, 'mois', 'pro', 30_000_000), cout({ id: 't-zoe', nom: 'Café Zoé' }, 'messages', 'messages', 90_000),
+  cout(MARIE_ICI, 'ia', 'agent', 2_310_000), cout(MARIE_ICI, 'mois', 'solo', 15_000_000), cout(MARIE_ICI, 'ia', 'traduction', 4_000),
+  cout(null, 'mois', 'support', 100_000_000),
+];
 const AGENCE = { nom: 'Agence Paul', suspendue: false };
 const VIDE = { ...NEUVE, agence: AGENCE, compte: { soldeCentimes: 0, totalCentimes: 0, lignes: [], manque: null } };
 const OUVERTE = { ...NEUVE, agence: AGENCE, compte: COMPTE };
@@ -39,7 +46,7 @@ const MARIE = {
   ia: { mode: 'aucune', donneMicroEur: 0, resteMicroEur: 0, coutDuMoisMicroEur: 0 }, creditMessagesMicroEur: 0, utilisateurs: 1,
 };
 
-async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; marque?: unknown; solde?: number; role?: 'agence'; mouvements?: unknown[][]; refusOption?: object } = {}) {
+async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; marque?: unknown; solde?: number; role?: 'agence'; mouvements?: unknown[][]; refusOption?: object; sansCouts?: 404 | 500 } = {}) {
   let role = o.role;
   const ecritures: string[] = [];
   const lectures: string[] = [];
@@ -58,6 +65,7 @@ async function monter(page: Page, o: { vues?: unknown[]; clients?: unknown[]; ma
     if (chemin.endsWith('/agents/mouvements')) return json({ mouvements: mouvements.length > 1 ? mouvements.shift() : mouvements[0], serie: [] });
     if (chemin.endsWith('/agence/ouvrir')) { role = 'agence'; return json({ ouverte: true }); }
     if (chemin.endsWith('/agence/historique')) { lectures.push(new URL(req.url()).search); return json({ entries: HISTORIQUE, suite: null }); }
+    if (chemin.endsWith('/agence/couts')) { lectures.push(`couts${new URL(req.url()).search}`); return o.sansCouts ? json({ error: 'panne' }, o.sansCouts) : json({ couts: COUTS }); }
     if (chemin.endsWith('/offre/factures')) return json({ factures: [FACTURE], plusSurStripe: false });
     // Chaque lecture avance d'une vue ; la dernière reste.
     if (chemin.endsWith('/agence')) return json(vues.length > 1 ? vues.shift() : vues[0]);
@@ -188,7 +196,7 @@ test.describe('La facturation de l’agence', () => {
   test('🔴 une option : son prix et la règle avant de confirmer, puis sa fin quand elle est arrêtée', async ({ page }) => {
     const FIN = '2027-01-24T10:00:00.000Z';
     const vue = (o: object) => ({ ...OUVERTE, options: [{ option: 'support', centimes: 10_000, prise: false, payee: false, payeJusquAu: null, ...o }] });
-    const { corps } = await monter(page, { role: 'agence', vues: [vue({}), vue({ prise: true, payee: true, payeJusquAu: FIN }), vue({ payee: true, payeJusquAu: FIN })] });
+    const { corps, lectures } = await monter(page, { role: 'agence', vues: [vue({}), vue({ prise: true, payee: true, payeJusquAu: FIN }), vue({ payee: true, payeJusquAu: FIN })] });
     await page.goto('/agence');
     const geste = page.getByTestId('option-support-geste');
     await expect(page.getByTestId('option-support')).toContainText(/100\s€ HT par mois/);
@@ -203,6 +211,8 @@ test.describe('La facturation de l’agence', () => {
     await expect(page.getByTestId('confirmation-message')).toContainText('24 janv');
     await page.getByTestId('confirmation-oui').click();
     await expect(page.getByTestId('option-support-fin')).toContainText('24 janv');
+    // Prise, puis arrêtée : les coûts et l'historique se relisent à chaque fois, sans recharger la page.
+    await expect.poll(() => lectures.filter((l) => l.startsWith('couts')).length).toBe(3);
     expect(corps).toEqual([{ option: 'support', prise: true }, { option: 'support', prise: false }]);
   });
 
@@ -223,17 +233,45 @@ test.describe('La facturation de l’agence', () => {
     for (const la of ['agence-compte', 'offre-factures', 'agence-historique']) await expect(page.getByTestId(la)).toBeVisible();
   });
 
-  test('🔴 ses factures et ce que l’IA a pris : hors taxe et TTC dans les CSV, chaque facture avec son PDF', async ({ page }) => {
-    const mouvements = [[mouvement('m2', 'client', -3_210_000, { jour: '2026-12-01', client: 'Boutique Marie' }), mouvement('m1', 'achat', 65_000_000), mouvement('m0', 'forfait', -15_000_000)]];
-    await monter(page, { vues: [OUVERTE], mouvements, role: 'agence' });
+  test('🔴 ses factures : hors taxe et TTC dans le CSV, chaque facture avec son PDF', async ({ page }) => {
+    await monter(page, { vues: [OUVERTE], role: 'agence' });
     await page.goto('/agence');
     await expect(page.getByTestId('offre-facture')).toHaveText(/Recharge de votre crédit.*MM-0007.*78,00\s€.*Payée/);
     expect(await telecharger(page, 'offre-factures-csv')).toContain('2026-12-02,MM-0007,Recharge de votre crédit,65.00,78.00,EUR,Payée,https://pay.stripe.com/invoice/1/pdf');
-    await expect(page.getByTestId('agence-ia-ligne')).toHaveText(/IA de Boutique Marie, 12\/2026.*3,21\s€/);
-    expect(await telecharger(page, 'ia-csv')).toContain('"IA de Boutique Marie, 12/2026",3.21');
   });
 
-  test('🔴 l’historique : une phrase par ligne, par client et par période, et l’export dit ce qui est à l’écran', async ({ page }) => {
+  test('🔴 ses coûts : chaque client, ses mois et son IA, les totaux ; un mot garde ce qu’il nomme, et le CSV dit ce qui est à l’écran', async ({ page }) => {
+    await monter(page, { vues: [OUVERTE], role: 'agence' });
+    await page.goto('/agence');
+    const [marie, zoe, elle] = ['t-marie', 't-zoe', 'agence'].map((c) => page.getByTestId(`couts-client-${c}`)) as [Locator, Locator, Locator];
+    await expect(marie.getByRole('row')).toHaveText([/Boutique Marie\s*Formule Solo\s*15\s€/, /Agents IA\s*2,31\s€/, /Traduction des conversations \(IA\)\s*< 0,01\s€/, /Total\s*17,31\s€/]);
+    await expect(zoe).toHaveText(/Café Zoé\s*Formule Pro\s*30\s€\s*Messages WhatsApp \(ligne de crédit\)\s*0,09\s€/);
+    await expect(elle).toHaveText(/Votre agence\s*Support prioritaire\s*100\s€/);
+    // Une date dans une phrase s'écrit en entier, même celle d'aujourd'hui.
+    await expect(page.getByTestId('couts-recherche')).toHaveText(/^Du 1 \S+ \d{4} au \d+ \S+ \d{4}$/);
+    await expect(page.getByTestId('couts-mois')).toHaveText(/^145\s€$/);
+    await expect(page.getByTestId('couts-ia')).toHaveText(/^2,31\s€$/);
+    await expect(page.getByTestId('couts-messages')).toHaveText(/^0,09\s€$/);
+    await expect(page.getByTestId('couts-total')).toHaveText(/^147,40\s€$/);
+    const mot = page.getByTestId('couts-mot');
+    await mot.fill('ia');
+    await expect(marie.getByRole('row')).toHaveCount(3);
+    for (const autre of [zoe, elle, page.getByTestId('couts-messages')]) await expect(autre).toHaveCount(0);
+    await expect(page.getByTestId('couts-total')).toHaveText(/^2,31\s€$/);
+    const csv = await telecharger(page, 'couts-csv');
+    expect(csv).toContain('Boutique Marie,Agents IA,2.31');
+    expect(csv).toContain('Boutique Marie,Traduction des conversations (IA),0.004');
+    expect(csv).not.toContain('Solo');
+    await mot.fill('cafe zoe');
+    await expect(zoe).toBeVisible();
+    await expect(marie).toHaveCount(0);
+    await mot.fill('rien de tel');
+    await expect(page.getByTestId('couts-vide')).toContainText('« rien de tel »');
+    await expect(page.getByTestId('couts-csv')).toBeDisabled();
+    await expect(page.getByTestId('historique-vide')).toContainText('ne correspond');
+  });
+
+  test('🔴 l’historique : une phrase par ligne, la période et le mot des coûts, et l’export dit ce qui est à l’écran', async ({ page }) => {
     const { lectures } = await monter(page, { vues: [OUVERTE], role: 'agence' });
     await page.goto('/agence');
     const lignes = page.getByTestId('historique-lignes').getByRole('row');
@@ -241,14 +279,32 @@ test.describe('La facturation de l’agence', () => {
     await expect(lignes.nth(1)).toHaveText(/Client ajouté, en Pro.*Café Zoé.*paul@e2e\.test/);
     await expect(lignes.nth(2)).toHaveText(/Solo : un mois débité, payé jusqu’au 10 janv.*Boutique Marie.*-15\s€/);
     await expect(lignes.nth(4)).toHaveText(/Crédit rechargé : 65\s€/);
-    await page.getByTestId('historique-client').selectOption('t-marie');
+    // Ouverte sur le mois en cours, pour les coûts comme pour l'historique.
+    await expect(page.getByTestId('couts-periode-mois')).toHaveAttribute('aria-pressed', 'true');
+    expect(lectures.filter((l) => /depuis=.*jusqua=/.test(l)).map((l) => l.startsWith('couts')).sort()).toEqual([false, true]);
+    await page.getByTestId('couts-mot').fill('Boutique Marie');
     await expect(lignes).toHaveCount(3);
     const csv = await telecharger(page, 'historique-csv');
     expect(csv).toContain('Formule : Free → Solo,Boutique Marie,,paul@e2e.test');
     expect(csv).not.toContain('Café Zoé');
-    await page.getByTestId('historique-du').fill('2026-12-01');
-    await expect.poll(() => lectures.some((l) => l.includes('depuis=2026-'))).toBe(true);
+    await page.getByTestId('couts-periode-tout').click();
+    await expect.poll(() => lectures.slice(-2).sort()).toEqual(['?', 'couts?'].map((l) => l.replace('?', '')).sort());
+    await page.getByTestId('couts-du').fill('2026-12-05');
+    await expect.poll(() => lectures.at(-1)).toMatch(/depuis=2026-12-0[45]T/);
+    await page.getByTestId('couts-au').fill('2026-12-01');
+    await expect(page.getByTestId('couts-erreur')).toContainText('Période illisible');
+    await expect(page.getByTestId('agence-historique')).toHaveCount(0);
   });
+
+  for (const statut of [404, 500] as const) {
+    test(`des coûts illisibles (${statut}) laissent l’historique`, async ({ page }) => {
+      await monter(page, { vues: [OUVERTE], role: 'agence', sansCouts: statut });
+      await page.goto('/agence');
+      await expect(page.getByTestId('historique-lignes').getByRole('row')).toHaveCount(5);
+      for (const absent of ['couts-lignes', 'couts-vide']) await expect(page.getByTestId(absent)).toHaveCount(0);
+      await expect(page.getByTestId('couts-erreur')).toHaveCount(statut === 500 ? 1 : 0);
+    });
+  }
 });
 
 test.describe('Les quatre étapes de démarrage', () => {

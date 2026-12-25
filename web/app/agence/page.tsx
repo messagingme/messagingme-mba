@@ -6,10 +6,9 @@ import { useRouter } from 'next/navigation';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { BoutonPdf } from '@/components/BoutonPdf';
 import { CoquilleAgence } from '@/components/CoquilleAgence';
+import { CoutsAgence } from '@/components/CoutsAgence';
 import { CreditAgence } from '@/components/CreditAgence';
 import { FacturesEspace } from '@/components/FacturesEspace';
-import { HistoriqueAgence } from '@/components/HistoriqueAgence';
-import { IaDesClients } from '@/components/IaDesClients';
 import { MbaNotice } from '@/components/MbaNotice';
 import { OptionsAgence } from '@/components/OptionsAgence';
 import { Squelette } from '@/components/Squelette';
@@ -17,7 +16,7 @@ import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { achatArriveDepuis, getMouvementsCredit, lireDepartPaiement, oublierDepartPaiement, seuilDuRetour, type LigneCredit } from '@/lib/api-credit';
 import { lireAgence, ouvrirAgence, type CompteAgence, type LigneDuCompte, type PrixAgence, type VueAgence } from '@/lib/api/agence';
 import { downloadCsv, toCsv } from '@/lib/csv';
-import { dayLabel } from '@/lib/day';
+import { dateLongue } from '@/lib/day';
 import { eurosCentimes } from '@/lib/format';
 import { titreVendu } from '@/lib/historique-agence';
 import { ApiError, erreurDeChargement } from '@/lib/http';
@@ -29,8 +28,8 @@ import { relireOffre } from '@/lib/use-offre';
 
 /**
  * DEVENIR UNE AGENCE (0380), sans payer (0384) : un clic ouvre l'espace d'agence. Ouvert, c'est son onglet « Facturation » : son crédit
- * prépayé (0389) et sa recharge, ce que coûte chacun de ses clients et jusqu'à quand il est payé, ses options, ses factures, ce que l'IA a
- * consommé et tout ce qui s'est passé sur son compte. Chaque tableau s'exporte.
+ * prépayé (0389) et sa recharge, ce que coûte chacun de ses clients et jusqu'à quand il est payé, ses options, ses factures, puis la
+ * recherche dans ses coûts, IA comprise, et dans tout ce qui s'est passé sur son compte. Chaque tableau s'exporte.
  */
 export default function AgencePage() {
   return <CoquilleAgence onglet="facturation">{(session) => <Agence session={session} />}</CoquilleAgence>;
@@ -101,7 +100,7 @@ function Agence({ session }: { session: Session }) {
   }
 
   const euros = (centimes: number): string => eurosCentimes(centimes, locale);
-  const jour = (iso: string): string => dayLabel(iso, locale);
+  const jour = (iso: string): string => dateLongue(iso, locale);
 
   return (
     <div className="mx-auto max-w-liste space-y-5">
@@ -134,10 +133,9 @@ function Agence({ session }: { session: Session }) {
           {!vue.agence.suspendue && (vue.options ?? []).length > 0 && (
             <OptionsAgence tenantId={tenantId} options={vue.options ?? []} euros={euros} jour={jour} relire={charger} />
           )}
-          {/* La recharge arrivée, sa facture et sa ligne d'historique le sont aussi : les deux se relisent. */}
+          {/* La recharge arrivée, sa facture l'est aussi : la liste se relit. Les coûts et l'historique suivent le crédit et les options. */}
           <FacturesEspace key={`factures-${String(arrive)}`} tenantId={tenantId} agence />
-          <IaDesClients mouvements={mouvements} euros={euros} />
-          <HistoriqueAgence key={`historique-${String(arrive)}`} tenantId={tenantId} euros={euros} />
+          <CoutsAgence tenantId={tenantId} euros={euros} version={JSON.stringify([compte?.soldeCentimes, (vue.options ?? []).map((o) => o.prise)])} />
         </>
       ) : !vue.enVente ? <Bientot /> : (
         <>

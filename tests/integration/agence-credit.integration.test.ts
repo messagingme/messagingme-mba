@@ -1,6 +1,7 @@
 import '../../src/charger-env';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Pool } from 'pg';
+import { coutsDeLAgence } from '../../src/agences/couts.pg';
 import { historiqueDeLAgence } from '../../src/agences/historique.pg';
 import { PgComptesAgenceStore } from '../../src/agences/mois.pg';
 import { compteDeLAgence, microEurDe } from '../../src/agences/prix';
@@ -338,6 +339,41 @@ describe.skipIf(!url)('0389 : le crédit d’une agence', () => {
     // La page suivante repart après la dernière ligne lue ; un espace qui n'est pas une agence n'a pas d'historique.
     expect((await histoire(t, { ...decembre, avant: { at: lues[2]!.at, id: lues[2]!.id } })).map((l) => l.action)).toEqual(['numero.connecte', 'agence.client_cree']);
     expect(await histoire(marie)).toEqual([]);
+  });
+
+  it('🔴 les coûts : chaque client, son mois, son IA et ses messages, sur la période ; jamais ceux d’une autre agence, ni une recharge', async () => {
+    const { t, id } = await agence(100);
+    const autre = await agence(100);
+    const [marie, ancien, chezLAutre] = [await client(id, 'solo'), await client(id, 'base', false), await client(autre.id, 'solo')];
+    await store.regler(t);
+    await store.regler(autre.t);
+    await credits.debiter(marie, 2_310_000);
+    await credits.debiter(marie, 40_000, { note: 'essai depuis la console' });
+    await credits.debiter(t, 5_000, { note: 'accompagnement dans la console' });
+    await credits.debiter(ancien, 7_000);
+    await credits.debiter(chezLAutre, 9_000_000);
+    await pool.query('update tenants set agence_id = null, formule_agence = null, formule_agence_le = null where id = $1', [ancien]);
+    await pool.query(
+      `insert into credit_whatsapp_provisions (tenant_id, phone_number_id, categorie, montant_micro_eur, etat)
+       values ($1, 'pn', 'marketing', 60000, 'provisionne'), ($1, 'pn', 'marketing', 60000, 'rendu'), ($1, 'pn', 'utility', 30000, 'ajuste'), ($2, 'pn', 'marketing', 60000, 'provisionne')`, [marie, chezLAutre]);
+    await pool.query(
+      `insert into credit_whatsapp_mouvements (tenant_id, raison, delta_micro_eur, reference, jour)
+       values ($1, 'achat', 50000000, $2, (now() at time zone 'Europe/Paris')::date), ($1, 'regularisation', -5000, null, (now() at time zone 'Europe/Paris')::date), ($1, 'regularisation', 1000, null, (now() at time zone 'Europe/Paris')::date - 40)`, [marie, `cs_itest_couts_${suffixe}`]);
+    // Le mois dernier : hors de la période, dans « tout ». Une régularisation, elle, compte au jour de ses messages, pas à son écriture.
+    await pool.query(
+      `insert into agent_credit_mouvements (tenant_id, delta_micro_eur, raison, payeur_tenant_id, at) values ($1, -1000000, 'conso', $2, now() - interval '40 days'), ($1, -8000000, 'conso', $2, now() - interval '3 years')`, [marie, t]);
+    const lire = async (espaceLu: string, p: Parameters<typeof coutsDeLAgence>[2] = {}) =>
+      (await coutsDeLAgence(pool, espaceLu, p)).map((l) => [l.client?.nom ?? l.client, l.famille, l.poste, l.microEur]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const hier = { depuis: new Date(Date.now() - JOUR) };
+    const trier = (l: unknown[][]) => [...l].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const deMarie = [['Client', 'mois', 'solo', 15_000_000], ['Client', 'ia', 'essai', 40_000]];
+    const messages = (micro: number) => ['Client', 'messages', 'messages', micro];
+    const reste = [[{ id: ancien, nom: null }, 'ia', 'agent', 7_000], [null, 'ia', 'accompagnement', 5_000]];
+    expect(await lire(t, hier)).toEqual(trier([...deMarie, messages(95_000), ['Client', 'ia', 'agent', 2_310_000], ...reste]));
+    expect(await lire(t)).toEqual(trier([...deMarie, messages(94_000), ['Client', 'ia', 'agent', 3_310_000], ...reste]));
+    expect(await lire(t, { jusqua: new Date(Date.now() - JOUR) })).toEqual(trier([['Client', 'ia', 'agent', 1_000_000], messages(-1_000)]));
+    // L'espace d'un client n'est pas une agence : il ne lit rien.
+    expect(await lire(marie)).toEqual([]);
   });
 
   it('🔴 `tous` et `compte` lisent la même chose, chacune chez elle', async () => {

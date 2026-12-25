@@ -115,7 +115,7 @@ export const mcpAgenceInerte: DepsAgenceMcp = {
     ligne: { enVente: false, numeroAvecCarte: neDevraitPasEtreAppelee('ligne.numeroAvecCarte'), recharger: neDevraitPasEtreAppelee('ligne.recharger') },
     audit: async () => {}, invaliderOffre: () => {}, remonterCle: () => {},
   },
-  facturation: neDevraitPasEtreAppelee('agence.facturation'), historique: neDevraitPasEtreAppelee('agence.historique'),
+  facturation: neDevraitPasEtreAppelee('agence.facturation'), historique: neDevraitPasEtreAppelee('agence.historique'), couts: neDevraitPasEtreAppelee('agence.couts'),
 };
 
 export const aideInerte: Pick<AideRouteDeps, 'recap' | 'budget' | 'paroleDe'> = {

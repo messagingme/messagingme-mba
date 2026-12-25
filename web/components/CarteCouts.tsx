@@ -12,6 +12,7 @@ import { eurosDepuisMicro } from '@/lib/agent-solde';
 import { agenceDuMarchand } from '@/lib/offre';
 import { useOffre } from '@/lib/use-offre';
 import { coutMoyenParEngagement, coutToutConfondu } from '@/lib/cout-moyen';
+import { NATURES_AFFICHEES } from '@/lib/natures-ia';
 import { DetailCampagneModale } from '@/components/DetailCampagneModale';
 import { useT, useLocale, type Locale } from '@/lib/i18n';
 import { Icone } from '@/components/Icone';
@@ -40,18 +41,6 @@ import { Nd, useErreurRegroupee } from '@/components/Nd';
 const CARD = 'rounded-carte border border-ink-200 bg-white p-5';
 const TH = 'px-2 py-1.5 text-left text-xs font-medium text-ink-500';
 const TD = 'px-2 py-1.5 text-sm text-ink-900';
-
-/** Les parts du crédit IA débité, dans l'ordre de l'écran (`src/agent/natures-credit.ts`). */
-const NATURES_AFFICHEES = [
-  { cle: 'agent', fr: 'Agents IA', en: 'AI agents' },
-  { cle: 'essai', fr: 'Essais du bac à sable', en: 'Sandbox tests' },
-  { cle: 'connaissance', fr: 'Préparation de la connaissance', en: 'Knowledge preparation' },
-  { cle: 'transcription', fr: 'Transcription des vocaux', en: 'Voice message transcription' },
-  { cle: 'traduction', fr: 'Traduction des conversations', en: 'Conversation translation' },
-  { cle: 'accompagnement', fr: 'Accompagnement dans la console', en: 'Onboarding assistant' },
-  { cle: 'analyse', fr: 'Analyse des conversations', en: 'Conversation analysis' },
-  { cle: 'autre', fr: 'Autres', en: 'Other' },
-] as const satisfies ReadonlyArray<{ cle: keyof NonNullable<CoutIa['parNature']>; fr: string; en: string }>;
 
 /**
  * Les parts qui ne s'affichent que non nulles : « Autres », l'accompagnement dans la console (lot 4 du CSM), qui ne coûte au

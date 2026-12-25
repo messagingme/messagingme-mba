@@ -24,7 +24,7 @@ import { noterClientOuvert } from '@/lib/espace-agence';
 import { budgetEpuise, etatClient, ligneMuette, type EtatClient } from '@/lib/etat-client';
 import { fmtNum } from '@/lib/format';
 import { ApiError } from '@/lib/http';
-import { dayLabel } from '@/lib/day';
+import { dateLongue } from '@/lib/day';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { nomDeLOffre, type VueOffre } from '@/lib/offre';
@@ -401,7 +401,7 @@ function ARegler({ clients, creditVide, manque, euros, onEntrer, onIa, onGerer, 
     });
   }
   if (manque !== null) {
-    const [somme, le] = [euros(manque.centimes / 100), dayLabel(manque.le, locale)];
+    const [somme, le] = [euros(manque.centimes / 100), dateLongue(manque.le, locale)];
     lignes.push({ cle: 'manque', geste: recharger, texte: t(`Il manque ${somme} de crédit pour le mois qui vient, à recharger avant le ${le}.`, `You are ${somme} short of credit for the coming month, to top up before ${le}.`) });
   }
   if (creditVide && clients.some((c) => c.ia.mode !== 'aucune')) {
@@ -451,7 +451,7 @@ function FormulePayee({ client: c }: { client: ClientAgence }) {
   const t = useT();
   const { locale } = useLocale();
   if (!c.formulePayee) return null;
-  const [nom, le] = [nomDeLOffre(c.formulePayee.formule, t), dayLabel(c.formulePayee.jusquAu, locale)];
+  const [nom, le] = [nomDeLOffre(c.formulePayee.formule, t), dateLongue(c.formulePayee.jusquAu, locale)];
   return <span className="block text-xs text-ink-500" data-testid={`client-payee-${c.id}`}>{t(`${nom} jusqu’au ${le}`, `${nom} until ${le}`)}</span>;
 }
 

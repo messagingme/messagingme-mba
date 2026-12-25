@@ -29,6 +29,11 @@ export function dayLabel(iso: string, locale: Locale): string {
   const yestKey = addDays(todayKey, -1);
   if (key === todayKey) return dire(locale, "Aujourd’hui", 'Today');
   if (key === yestKey) return dire(locale, 'Hier', 'Yesterday');
+  return dateLongue(iso, locale);
+}
+
+/** « 12 juillet 2026 / 12 July 2026 », pour une date DANS une phrase : `dayLabel` y écrirait « jusqu’au Aujourd’hui ». */
+export function dateLongue(iso: string, locale: Locale): string {
   return new Date(iso).toLocaleDateString(tag(locale), { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' });
 }
 

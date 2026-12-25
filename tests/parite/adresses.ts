@@ -189,6 +189,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   // Devenir une agence et poser sa carte (agence)
   'GET /agence': outil('get_agency_billing'),
   'GET /agence/historique': outil('get_agency_history'),
+  'GET /agence/couts': outil('get_agency_billing'),
   'POST /agence/ouvrir': ENGAGE_L_AGENCE,
   'POST /agence/options': ENGAGE_L_AGENCE,
   // Les clients d'une agence (clientsAgence)

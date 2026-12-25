@@ -45,6 +45,7 @@ function monter(o: { sansVente?: boolean; suspendue?: boolean; client?: Partial<
     },
     facturation: async (t, u) => ({ enVente: true, clients: [], pour: [t, u] }) as unknown as VueDeLAgence,
     historique: async (_t, p) => ({ entries: [], suite: null, ...(p.depuis ? { depuis: p.depuis.toISOString() } : {}) }) as never,
+    couts: async (t, p) => [{ client: { id: t, nom: p.jusqua?.toISOString() ?? null }, famille: 'ia', poste: 'agent', microEur: 3_000 }],
   };
   const deps = {
     offres: { offreDe: async (t: string) => ({ agence: t === AGENCE ? { role: 'agence', suspendue: false, supportPrioritaire: false } : { role: 'marchand', nom: 'Agence Paul', nomSousLeWidget: null }, droits: { fonctions: { has: () => true } } }) },
@@ -222,6 +223,11 @@ describe('Les outils de l’agence', () => {
     const m = monter();
     expect(JSON.parse((await m.appeler('top_up_client_credit_line', { client: CLIENT, amount: 'wa_50' })).content[0]!.text)).toEqual({ url: `https://stripe.test/${AGENCE}/${CLIENT}/{"offre":"wa_50"}/${PATRON}` });
     expect(JSON.parse((await m.appeler('get_agency_billing')).content[0]!.text)).toMatchObject({ pour: [AGENCE, PATRON], page: lienDansLEspace(AGENCE, AGENCE, '/agence') });
+    expect(JSON.parse((await m.appeler('get_agency_billing')).content[0]!.text)).not.toHaveProperty('couts');
+    expect(JSON.parse((await m.appeler('get_agency_billing', { to: '2027-01-01' })).content[0]!.text)).toMatchObject({
+      pour: [AGENCE, PATRON], couts: [{ client: { id: AGENCE, nom: '2027-01-01T00:00:00.000Z' }, famille: 'ia', poste: 'agent', microEur: 3_000 }],
+    });
+    expect((await m.appeler('get_agency_billing', { from: 'hier' })).structuredContent?.code).toBe('invalid_args');
     expect(JSON.parse((await m.appeler('get_agency_history', { from: '2026-12-01' })).content[0]!.text)).toMatchObject({ depuis: '2026-12-01T00:00:00.000Z' });
     expect((await m.appeler('get_agency_history', { from: 'hier' })).structuredContent?.code).toBe('invalid_args');
   });

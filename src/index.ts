@@ -86,6 +86,7 @@ import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { alignerLesLignes } from './agences/ligne';
 import { PgComptesAgenceStore } from './agences/mois.pg';
+import { coutsDeLAgence } from './agences/couts.pg';
 import { historiqueDeLAgence } from './agences/historique.pg';
 import { vueDeLAgence, type AgenceRouteDeps } from './http/agence';
 import type { ClientsAgenceRouteDeps } from './http/clients-agence';
@@ -3724,6 +3725,7 @@ async function main(): Promise<void> {
     prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
     compte: (tenant) => comptesAgence.compte(tenant),
     historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
+    couts: (tenant, periode) => coutsDeLAgence(pool, tenant, periode),
     refus: (tenant) => refusDevenirAgence(devenirAgence, tenant),
     invaliderOffre: (tenant) => offres.invalider(tenant),
     audit: auditSink,
@@ -5391,7 +5393,7 @@ async function main(): Promise<void> {
         // Une agence gère ses clients par Claude : les MÊMES gestes et la MÊME facture que ses pages « Clients » et « Facturation ».
         agence: {
           gestes: depsClientsAgence, historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
-          facturation: (tenant, payeur) => vueDeLAgence(depsAgence, tenant, payeur),
+          facturation: (tenant, payeur) => vueDeLAgence(depsAgence, tenant, payeur), couts: (tenant, periode) => coutsDeLAgence(pool, tenant, periode),
         },
         // L'offre de l'espace (lot 6) : la même vue que la console, pour l'outil `get_plan`, et le MÊME paiement du Pro que
         // la page de l'offre, pour `subscribe_pro` (spec offres v2), qui revient sur la page publique « paiement reçu ».
