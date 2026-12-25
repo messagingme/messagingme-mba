@@ -8,6 +8,7 @@ import { balise } from '@/lib/locale';
 import { erreurDeChargement } from '@/lib/http';
 import { portailAgence } from '@/lib/api/agence';
 import { downloadCsv, toCsv } from '@/lib/csv';
+import { titreVendu } from '@/lib/historique-agence';
 import { lireFactures, portailPro, type FactureEspace, type StatutFacture } from '@/lib/api/offre';
 
 /**
@@ -68,7 +69,9 @@ export function FacturesEspace({ tenantId, agence = false }: { tenantId: string;
     recharge_credit_ia: t('Recharge du crédit IA', 'AI credit top-up'),
     agence: t('Vos clients', 'Your clients'),
   };
-  const objet = (f: FactureEspace): string => (f.objet === 'autre' ? (f.libelle ?? t('Facture', 'Invoice')) : OBJETS[f.objet]);
+  const objet = (f: FactureEspace): string => (f.objet === 'autre' ? (f.libelle ?? t('Facture', 'Invoice'))
+    : f.vente === null ? OBJETS[f.objet]
+      : [f.vente.client, titreVendu({ objet: f.vente.objet, formule: f.vente.formule ?? undefined }, t)].filter(Boolean).join(', '));
   const STATUTS: Record<StatutFacture, { libelle: string; classes: string }> = {
     payee: { libelle: t('Payée', 'Paid'), classes: 'bg-succes-50 text-succes-700' },
     a_regler: { libelle: t('À régler', 'Due'), classes: 'bg-alerte-50 text-alerte-700' },
@@ -93,8 +96,8 @@ export function FacturesEspace({ tenantId, agence = false }: { tenantId: string;
         )}
       </div>
       <p className="mt-1 text-xs text-ink-500">
-        {agence ? t('Vos clients et votre Crédit IA, montants TTC. Chaque facture s’ouvre sur la page de Stripe, avec son PDF.',
-          'Your clients and your AI credit, amounts incl. VAT. Each invoice opens on Stripe’s page, with its PDF.')
+        {agence ? t('Une facture par client, à sa date, et vos recharges, montants TTC. Chaque facture s’ouvre sur la page de Stripe, avec son PDF.',
+          'One invoice per client, on their date, and your top-ups, amounts incl. VAT. Each invoice opens on Stripe’s page, with its PDF.')
           : t('Abonnement, numéro, ligne de crédit et crédit IA, montants TTC. Chaque facture s’ouvre sur la page de Stripe, avec son PDF.',
           'Subscription, number, credit line and AI credit, amounts incl. VAT. Each invoice opens on Stripe’s page, with its PDF.')}
       </p>

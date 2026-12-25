@@ -92,7 +92,10 @@ export async function ouvrirAbonnement(
   }
 }
 
-/** Le portail client de Stripe pour l'espace (carte, factures, résiliation). Sans client Stripe : rien à gérer. */
+/**
+ * Le portail client de Stripe pour l'espace (carte, factures, résiliation). Sans client Stripe : rien à gérer. 🔴 Une agence n'y change que
+ * sa carte : ses clients et ses options s'arrêtent dans la console, où chacun va au bout de son mois.
+ */
 export async function ouvrirPortail(
   d: DepsPortail, tenantId: string, retour: RetourAbonnement, payeur: string,
 ): Promise<Issue<{ url: string }>> {
@@ -102,7 +105,7 @@ export async function ouvrirPortail(
   const client = await d.clients.clientDe(tenantId, s.livemode);
   if (client === null) return refus(409, 'Cet espace n’a aucun abonnement à gérer.', { code: 'aucun_abonnement' });
   try {
-    return { ok: true, valeur: await creerSessionPortail(s.transport, { cle: s.cle, customerId: client, urlRetour: page(d, retour) }) };
+    return { ok: true, valeur: await creerSessionPortail(s.transport, { cle: s.cle, customerId: client, urlRetour: page(d, retour), carteSeule: retour === 'agence' }) };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
     return refusDeStripe(err, tenantId, 'portail');

@@ -19,7 +19,7 @@ import { RefusOutil, valeurOuRefus } from './saisie';
  */
 export interface DepsAgenceMcp {
   gestes: DepsGestesAgence & { agences: Pick<PgAgencesStore, 'marchands' | 'entrer'> };
-  /** Le mois en cours et ce qu'il coûte : la lecture de la page « Facturation » (`vueDeLAgence`). */
+  /** Ce qu'elle paie, ligne par ligne : la lecture de la page « Facturation » (`vueDeLAgence`). */
   facturation(tenantId: string, userId: string): Promise<VueDeLAgence>;
   historique(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<PageHistoriqueAgence>;
 }
@@ -60,7 +60,8 @@ function iaDe(args: Record<string, unknown>): Record<string, unknown> {
 
 function vueDuClient(c: EspaceMarchand): Record<string, unknown> {
   return {
-    id: c.id, name: c.nom, workspace_code: c.code, plan: NOM_DE_FORMULE[c.formule], users: c.utilisateurs,
+    id: c.id, name: c.nom, workspace_code: c.code, plan: NOM_DE_FORMULE[c.formule],
+    ...(c.formulePayee === null ? {} : { keeps_until_month_end: { plan: c.formulePayee.formule, until: c.formulePayee.jusquAu } }), users: c.utilisateurs,
     whatsapp_number: c.numero === null ? null : { number: c.numero.numero, state: { relie: 'connected', delie: 'unlinked', coupe: 'cut_by_meta' }[c.numero.etat] },
     ai: {
       mode: NOM_DE_MODE[c.ia.mode], cost_this_month_eur: euros(c.ia.coutDuMoisMicroEur),
@@ -128,7 +129,8 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     {
       nom: 'set_client_plan', fonction: null, scope: 'mcp:write', annotations: ecriture('Prepare a client\'s plan change', true, false), exigePersonne: true, ecran,
       description: 'Prepares a client\'s change of plan (free, solo or pro) and returns the page where the person reads the price and confirms. Nothing changes before that '
-        + 'click. A paid plan is billed to the agency once the client\'s number is connected; any month started is due. list_clients tells when it is done.',
+        + 'click. A paid plan is billed to the agency once the client\'s number is connected: a full month from that day, then monthly on the same date. Going down is not '
+        + 'refunded, the client keeps the paid plan until the end of that month. list_clients tells when it is done.',
       entree: { type: 'object', required: ['client', 'plan'], properties: { client: CLIENT_ID, plan: { type: 'string', enum: Object.keys(FORMULES), description: 'The plan to give.' } } },
       async executer(_deps, tenantId, args) {
         const formule = typeof args.plan === 'string' && Object.hasOwn(FORMULES, args.plan) ? FORMULES[args.plan]! : null;
@@ -175,8 +177,8 @@ export function outilsDeLAgence(d: DepsAgenceMcp): OutilMcp[] {
     },
     {
       nom: 'get_agency_billing', fonction: null, scope: 'mcp:read', annotations: lecture('Get the agency\'s billing'), exigePersonne: true,
-      description: 'What the agency pays this month: each client\'s price, credit lines, options, total excluding VAT, next invoice date, and the page with the invoices, the card and '
-        + 'the options. Amounts ending in centimes are euro cents. Any month started is due.',
+      description: 'What the agency pays per month, line by line: each client, credit line and option has its own month, its own price and the date it is paid until; arretee: it '
+        + 'stops on that date. Also the total excluding VAT, and the page with the invoices, the card and the options. Amounts ending in centimes are euro cents. Any month started is due.',
       entree: { type: 'object', properties: {} },
       async executer(_deps, tenantId, _args, personne) {
         return { ...(await d.facturation(tenantId, signataire(personne))), page: lienDansLEspace(tenantId, tenantId, '/agence') };

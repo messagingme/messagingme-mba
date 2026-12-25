@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : chaque client d'une agence a son mois (migration 0387)
+
+Julien, sur le prorata d'un client ajouté en cours de mois : « il paye pour 1 mois, s'il commence son abonnement le 10 avril il est abonné
+jusqu'au 10 mai ». Les clients d'une agence partageaient une facture, à une date commune ; ils ont maintenant chacun la leur.
+
+- **Un abonnement par chose vendue, parce que Stripe donne une date à un ABONNEMENT, pas à une ligne.** Garder l'abonnement unique aurait demandé
+  de calculer nous-mêmes des mois entiers à côté des siens. En échange, une agence reçoit une facture par client.
+- **La liste de Stripe se relit avant toute création.** La réponse d'une création peut se perdre : sans cette relecture, le client serait
+  facturé deux fois, au lieu d'une quantité remise à la même valeur.
+- **Un mois payé se sert jusqu'au bout.** La formule changeait à la seconde du choix : sans date propre à chaque client, personne ne pouvait
+  dire jusqu'à quand il l'avait payée. L'offre d'un espace lit donc aussi son abonnement vivant.
+- **Cent jours rejoués au hasard**, quarante fois, dans les tests : que des mois entiers, à la date de chacun, un seul prix normal, personne de
+  servi sans payer. L'essai d'un impayé abandonné a trouvé un défaut que la relecture du code avait laissé : la carte lue avant l'impayé
+  comptait encore, et le client aurait été refacturé dessus dans la même passe.
+
 ## 2026-12-24 : le CSM entoure chaque geste laissé à la personne, et ouvre une demande floue
 
 Question de Julien : « tous les écrans s'ouvrent avec les bonnes flèches ? ». Non : sur les gestes que le CSM laisse à la personne, une

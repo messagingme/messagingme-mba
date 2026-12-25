@@ -217,6 +217,7 @@ import { AdressesDesEspaces } from './agences/adresses';
 import { PgAbonnementsAgenceStore } from './agences/abonnement.pg';
 import { porterLesClients, prixAgence } from './stripe/agence';
 import { estCleLive, FetchTransportStripe } from './stripe/client';
+import { PgStripeStore } from './stripe/store.pg';
 import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { creerPierreTombale } from './ops/espaces-supprimes.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
@@ -2115,14 +2116,14 @@ export async function demarrerWorker(): Promise<void> {
   }
 
   /**
-   * Les abonnements des agences (0380, `src/stripe/agence.ts`) : toutes les dix minutes, les clients en Solo et en Pro dont le
-   * numéro est relié portés sur la facture de leur agence, puis les agences suspendues ou rouvertes d'après leurs paiements.
+   * Les abonnements des agences (0380, `src/stripe/agence.ts`) : toutes les dix minutes, un abonnement par client en Solo ou en Pro dont
+   * le numéro est relié, créé ou arrêté, puis les agences suspendues ou rouvertes d'après leurs paiements.
    */
   const abonnementsAgence = new PgAbonnementsAgenceStore(pool);
   taches.programmer('abonnements-agence', 10 * 60_000, () => porterLesClients({
     stripe: config.STRIPE_SECRET_KEY === '' ? null : { cle: config.STRIPE_SECRET_KEY, livemode: estCleLive(config.STRIPE_SECRET_KEY), transport: new FetchTransportStripe() },
     prix: prixAgence(config),
-    abonnements: abonnementsAgence,
+    abonnements: abonnementsAgence, clients: new PgStripeStore(pool), verrous: verrousCourts,
     prevenirSuspension: (tenant, abonnementId) => alertesAgence.suspension(tenant, abonnementId),
     alerter: alert,
   }).then((r) => r.portes + r.suspendues + r.reprises), { immediat: true, enEchec: echecDeBalayage('abonnements-agence', 'sweeper:abonnements-agence', 'passe des abonnements d’agence') });

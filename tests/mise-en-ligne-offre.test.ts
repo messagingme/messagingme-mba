@@ -429,7 +429,7 @@ describe('les outils de l’offre (CSM, B10, livraison 6a)', () => {
         ok: true,
         valeur: {
           factures: [{
-            id: 'in_1', numero: 'MM-0001', le: '2026-11-01T10:00:00.000Z', objet: 'pro', libelle: null, totalCentimes: 5880, totalHtCentimes: 4900,
+            id: 'in_1', numero: 'MM-0001', le: '2026-11-01T10:00:00.000Z', objet: 'pro', vente: null, libelle: null, totalCentimes: 5880, totalHtCentimes: 4900,
             devise: 'eur', statut: 'payee', urlPage: 'https://invoice.stripe.com/i/in_1', urlPdf: 'https://pay.stripe.com/invoice/in_1/pdf',
           }],
           plusSurStripe: true,

@@ -7,35 +7,39 @@ import type { OptionAgence } from '../partage/options-agence';
 /** DEVENIR UNE AGENCE (0380) : la page `/agence`. Les montants sont en centimes, hors taxe, et viennent du serveur. */
 export interface AbonnementAgence {
   statut: 'actif' | 'en_retard' | 'resilie';
-  /** Les clients facturés, leur numéro relié : la formule du premier, au prix normal, puis les suivants, au tarif agence. */
-  premier: 'solo' | 'pro' | null;
-  solo: number;
-  pro: number;
-  /** Le mois en cours tel qu'il se facture ; `libreCentimes`, la part payée que plus aucun client n'occupe. Absente d'une API plus ancienne. */
+  /** Ce que coûte un mois entier de tout ce qui se renouvelle. */
   totalCentimes: number;
-  libreCentimes?: number;
-  /** Les lignes de crédit arrêtées, payées jusqu'à la prochaine facture. Absente d'une API plus ancienne. */
-  lignesFiniesCentimes?: number;
-  periodeFin: string | null;
+  lignes: LigneDuCompte[];
+  /** La fin de tout le compte, posée par notre équipe. */
   finPrevueLe: string | null;
   /** Le jour où ses clients passeront en Free, tant qu'un impayé court. */
   coupureLe: string | null;
 }
+/** Ce que l'agence paie, à sa propre date : un client, sa ligne de crédit, une option. `premier` : au prix normal. */
+export interface LigneDuCompte {
+  objet: 'client' | 'ligne' | OptionAgence;
+  clientId: string | null;
+  /** Le nom du client ; `null` : une option, ou un client supprimé. */
+  nom: string | null;
+  formule: 'solo' | 'pro' | null;
+  premier: boolean;
+  /** Son prix au prochain mois ; 0 quand elle s'arrête. */
+  centimes: number;
+  /** La fin du mois payé ; `null` : la première facture part dans l'heure. */
+  payeJusquAu: string | null;
+  arretee: boolean;
+}
 /** `premier` : le prix normal, celui du premier client payant ; `solo` et `pro`, ceux des suivants. */
 /** `ligne` : la ligne de crédit d'un client, en plus de sa formule ; absente d'une API plus ancienne. */
 export interface PrixAgence { solo: number; pro: number; ligne?: number; premier: { solo: number; pro: number } }
-/** Un client que l'agence paie : `premier`, au prix normal ; `centimes`, ce qu'il coûte par mois, hors taxe, sans sa ligne de crédit (`ligne`). */
-export interface ClientPaye { id: string; nom: string; formule: 'solo' | 'pro'; premier: boolean; depuis: string; centimes: number; ligne?: boolean }
-/** Une option, au mois, hors taxe. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin du mois payé. */
-export interface VueOptionAgence { option: OptionAgence; centimes: number; enVente: boolean; prise: boolean; payee: boolean }
+/** Une option, au mois, hors taxe. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin de son mois (`payeJusquAu`, `null` tant qu'il n'est pas facturé). */
+export interface VueOptionAgence { option: OptionAgence; centimes: number; enVente: boolean; prise: boolean; payee: boolean; payeJusquAu: string | null }
 export interface VueAgence {
   enVente: boolean;
   prix: PrixAgence;
   /** `parNous` : suspendue par nous, un paiement ne la rouvre pas. `carteRequise` : ouverte, sans carte encore. */
   agence: { nom: string; suspendue: boolean; parNous: boolean; carteRequise: boolean } | null;
   abonnement: AbonnementAgence | null;
-  /** Absent d'une API plus ancienne. */
-  clients?: ClientPaye[];
   /** Celles en vente et celles qu'elle a. Absent d'une API plus ancienne. */
   options?: VueOptionAgence[];
   /** Pourquoi cet espace ne peut pas être une agence. */

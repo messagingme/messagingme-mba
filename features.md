@@ -3198,10 +3198,12 @@ espace d'agence est gratuit.
   WhatsApp ou sa formule ne devient pas une agence : la page propose d'en créer un nouveau, avec la même adresse e-mail.
 - **Les prix** : 0 € pour l'agence et toute son équipe. Par client et par mois, HT : 0 € en Free (20 au plus) ; le premier client
   payant au prix normal, 15 € en Solo ou 49 € en Pro ; les suivants à 10 € en Solo et 30 € en Pro. Un client n'est facturé qu'une
-  fois son numéro connecté : le premier ce jour-là, les suivants au prorata sur la facture suivante. Le premier est celui qui paie depuis le plus longtemps ; s'il part, le
-  suivant prend sa place. **Un mois entamé est dû** : retirer un client, baisser sa formule ou résilier ne rembourse rien, la facture
-  baisse au mois suivant. Sa place reste payée jusque-là : un client qui revient dans le mois, ou un autre à la même formule, ne coûte
-  rien de plus.
+  fois son numéro connecté. Le premier est celui qui paie depuis le plus longtemps ; s'il part, le plus ancien des autres passe au prix
+  normal à sa prochaine facture.
+- **Chaque client a son mois**, comme un abonnement Solo ou Pro : pris le 10 avril, il est payé en entier jusqu'au 10 mai, puis renouvelé à
+  cette date. Une facture par client, à sa date ; de même pour une ligne de crédit et pour une option. **Un mois entamé est dû** : retirer un
+  client ou baisser sa formule ne rembourse rien, il garde sa formule jusqu'à la fin de son mois. Revenu avant, il continue sans rien payer
+  de plus. Passer de Solo à Pro facture la différence des jours restants. Retiré dans l'heure qui suit, il ne coûte rien.
 - **La carte** : sans elle, l'agence règle sa marque et crée des clients en Free. Il la faut pour inviter un client ou lui donner Solo
   ou Pro. Rien n'est débité le jour où elle la pose.
 - **Son espace, « Messaging Me for Agencies »** : quatre onglets (Clients, Ma marque, Facturation, Équipe), et rien de la console d'une
@@ -3211,7 +3213,7 @@ espace d'agence est gratuit.
   avec la formule Pro), à choisir dans « Gérer » avant que le client connecte son numéro. Il le connecte alors sans carte, et ne lit chez lui
   ni prix ni recharge. L'agence recharge le solde de ce client avec sa propre carte (50, 100, 250 ou 500 € HT) et reçoit l'e-mail quand il
   est bas ou épuisé ; à zéro, plus aucun message ne part. Facturée une fois le numéro connecté par elle (jamais pour un numéro connecté avec
-  la carte du client), arrêtée d'un clic, elle marche jusqu'à la fin du mois entamé, qui est dû, puis ce numéro n'envoie plus rien : l'écran
+  la carte du client), arrêtée d'un clic, elle marche jusqu'à la fin de son mois entamé, qui est dû, puis ce numéro n'envoie plus rien : l'écran
   le dit avant. Un numéro sur la ligne ne garde pas l'application WhatsApp
   Business. Tant qu'elle court, la formule du client reste en Pro.
 - **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
@@ -3223,16 +3225,16 @@ espace d'agence est gratuit.
   n'est ouverte que par son agence, et un lien donné par Claude s'ouvre dans la console du bon client.
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.
 - **La facturation**, sur une seule page :
-  - **Ce mois-ci** : une ligne par client payé, avec sa formule, le jour depuis lequel il est facturé et son prix, et une autre pour sa
-    ligne de crédit ; à part, la place déjà payée que plus personne n'occupe et les lignes arrêtées ; puis le total.
-  - **Ses factures**, chacune avec son PDF et son montant hors taxe et TTC.
-  - **L'historique du compte** : clients ajoutés, formules changées, options, lignes de crédit et leurs recharges, numéros connectés ou retirés, abonnement, paiements, refus,
-    résiliation, Crédit IA. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
+  - **Ce que vous payez** : une ligne par client, par ligne de crédit et par option, avec sa prochaine facture et son prix par mois ; ce qui est
+    arrêté reste écrit, avec sa date de fin ; puis le total par mois.
+  - **Ses factures**, chacune avec son client, son PDF et son montant hors taxe et TTC.
+  - **L'historique du compte** : clients ajoutés, formules changées, options, lignes de crédit et leurs recharges, numéros connectés ou retirés, abonnements commencés et arrêtés,
+    paiements, refus, Crédit IA. Une phrase, une date, le client, le montant et qui l'a fait, sur la période et le client choisis, deux ans en
     arrière.
   - **Ses options**, au mois, HT : le support prioritaire (100 €), et son nom sous le widget WhatsApp de ses clients (« Propulsé par » et
     le nom de sa marque, 9 €), qui n'en porte aucun sans elle. Prise d'un clic, une option vaut tout de suite ; arrêtée, elle reste
-    jusqu'à la fin du mois payé.
-  - Le mois et l'historique s'exportent en CSV et en PDF, la liste des factures en CSV.
+    jusqu'à la fin de son mois.
+  - Ce compte et l'historique s'exportent en CSV et en PDF, la liste des factures en CSV.
   - La carte, et le Crédit IA qui paie l'IA de ses clients.
 - **Les cinq étapes** (onglet « Clients ») : mettre sa marque en ligne, créer son premier client, poser sa carte, connecter le numéro
   de ce client, ajouter du Crédit IA. Chacune se coche seule ; une fois tout fait, elles disparaissent.

@@ -3736,7 +3736,7 @@ async function main(): Promise<void> {
     ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
     prevenir: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); },
     abonnement: (tenant) => abonnementsAgence.deLEspace(tenant),
-    clientsFactures: (tenant) => abonnementsAgence.clientsFactures(tenant),
+    compte: async (tenant) => (await abonnementsAgence.comptes(tenant))[0] ?? null,
     historique: (tenant, periode) => historiqueDeLAgence(pool, tenant, periode),
     refus: (tenant) => refusDevenirAgence(agenceDeLaConsole, tenant),
     payer: (tenant, payeur) => ouvrirPaiementAgence(agenceDeLaConsole, tenant, payeur),
@@ -4365,12 +4365,13 @@ async function main(): Promise<void> {
           invalider: (tenant) => offres.invalider(tenant),
           alerter: async (texte) => { await sendTelegram(`[mba-${NOM_API}] ${texte}`); },
         },
-        // L'abonnement d'une agence (0380) : sa carte et ses clients ; le magasin déduit son état de ses abonnements.
+        // Les abonnements d'une agence (0380) : sa carte, ses clients, ses options ; le magasin en déduit son état.
         agence: {
           enregistrer: (a) => abonnementsAgence.enregistrer(a),
           majStatut: (abonnementId, statut, periodeFin, finFactureEchouee) => abonnementsAgence.majStatut(abonnementId, statut, periodeFin, finFactureEchouee),
           noter: (abonnementId, lu) => abonnementsAgence.noter(abonnementId, lu),
           finir: (abonnementId, raison, finiLe) => abonnementsAgence.finir(abonnementId, raison, finiLe),
+          deLEspace: (tenant) => abonnementsAgence.deLEspace(tenant),
           ouvrir: (tenant) => abonnementsAgence.ouvrir(tenant),
           aligner: (tenant) => abonnementsAgence.aligner(tenant),
           facturePayee: (tenant, facture) => abonnementsAgence.facturePayee(tenant, facture),

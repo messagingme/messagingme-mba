@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { PageHistoriqueAgence } from '../../web/lib/partage/historique-agence';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
-import { DELAI_IMPAYE_AGENCE_JOURS, moisDeLAgence, PRIX_AGENCE_HT_CENTIMES, RIEN_DE_PAYE } from '../agences/prix';
-import type { AbonnementAgence, ClientFacture } from '../agences/abonnement.pg';
+import { compteDeLAgence, DELAI_IMPAYE_AGENCE_JOURS, PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
+import type { AbonnementAgence, EtatDuCompte } from '../agences/abonnement.pg';
 import type { PeriodeHistoriqueAgence } from '../agences/historique.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
@@ -31,21 +31,21 @@ export interface AgenceRouteDeps {
   /** Prévenir l'équipe (Telegram) : une agence vient de s'ouvrir. */
   prevenir(texte: string): void;
   abonnement(tenantId: string): Promise<AbonnementAgence | null>;
-  /** Les clients que l'agence paie en ce moment, le premier d'abord. */
-  clientsFactures(tenantId: string): Promise<ClientFacture[]>;
+  /** Ce qu'elle a et ce qu'elle paie (`PgAbonnementsAgenceStore.comptes`) ; `null` : pas une agence. */
+  compte(tenantId: string): Promise<EtatDuCompte | null>;
   /** `historiqueDeLAgence` : vide pour un espace qui n'est pas une agence. */
   historique(tenantId: string, periode: PeriodeHistoriqueAgence): Promise<PageHistoriqueAgence>;
   /** `refusDevenirAgence` (`src/stripe/agence.ts`). */
   refus(tenantId: string): Promise<Refus | null>;
   payer(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
-  /** Le portail de Stripe : carte, factures, résiliation. */
+  /** La page de Stripe où elle change de carte. */
   portail(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
   /** Le cache de l'offre de CETTE copie : la page voit l'espace d'agence dès qu'il est ouvert. */
   invaliderOffre(tenantId: string): void;
   audit: AuditSink;
 }
 
-const SANS_CARTE = refus(409, 'Enregistrez d’abord votre carte : une option s’ajoute à votre abonnement.', { code: 'carte_requise' });
+const SANS_CARTE = refus(409, 'Enregistrez d’abord votre carte : une option se paie avec elle.', { code: 'carte_requise' });
 const OPTION_INDISPONIBLE = refus(503, 'Cette option n’est pas encore en vente.', { code: 'option_indisponible' });
 const FACTURE_D_ABORD = refus(409, 'Réglez d’abord votre facture en retard : une option s’ajoute ensuite.', { code: 'paiement_en_retard' });
 const PAS_UNE_AGENCE = refus(409, 'Votre compte agence n’est pas ouvert.', { code: 'agence_fermee' });
@@ -53,29 +53,29 @@ const corpsOption = z.object({ option: z.enum(OPTIONS_AGENCE), prise: z.boolean(
 
 const jour = (d: Date | null): string | null => d?.toISOString() ?? null;
 
-/** Le compte d'une agence et son mois en cours : la page « Facturation », et `get_agency_billing` (`src/mcp/outils-agence.ts`). */
+/** Le compte d'une agence, chaque client à sa date : la page « Facturation », et `get_agency_billing` (`src/mcp/outils-agence.ts`). */
 export async function vueDeLAgence(deps: AgenceRouteDeps, tenant: string, payeur: string) {
-  const [enVente, agence, a, non, clients] = await Promise.all([
-    deps.enVente(payeur), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant), deps.clientsFactures(tenant),
+  const [enVente, agence, a, non, compte] = await Promise.all([
+    deps.enVente(payeur), deps.agence(tenant), deps.abonnement(tenant), deps.refus(tenant), deps.compte(tenant),
   ]);
-  const mois = moisDeLAgence(a === null || a.finiLe !== null ? RIEN_DE_PAYE : a, clients, agence?.options ?? []);
+  const { totalCentimes, lignes } = compte === null ? { totalCentimes: 0, lignes: [] } : compteDeLAgence(compte);
   return {
     enVente,
     prix: PRIX_AGENCE_HT_CENTIMES,
     agence: agence && { nom: agence.nom, suspendue: agence.suspendue, parNous: agence.parNous, carteRequise: agence.carteRequise },
-    // Celles en vente, et celles qu'elle a encore. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin du mois payé.
-    options: OPTIONS_AGENCE.map((option) => ({
-      option, centimes: PRIX_AGENCE_HT_CENTIMES.options[option], enVente: deps.optionsEnVente.includes(option),
-      prise: agence?.options.includes(option) === true, payee: a !== null && a.finiLe === null && a.options.includes(option),
-    })).filter((o) => o.enVente || o.prise || o.payee),
+    // Celles en vente, et celles qu'elle a encore. `payee` sans `prise` : arrêtée, elle reste jusqu'à la fin de son mois, `payeJusquAu`.
+    options: OPTIONS_AGENCE.map((option) => {
+      const payee = compte?.vivants.find((v) => v.vendu.objet === option);
+      return {
+        option, centimes: PRIX_AGENCE_HT_CENTIMES.options[option], enVente: deps.optionsEnVente.includes(option),
+        prise: agence?.options.includes(option) === true, payee: payee !== undefined, payeJusquAu: jour(payee?.periodeFin ?? null),
+      };
+    }).filter((o) => o.enVente || o.prise || o.payee),
     abonnement: a && {
-      statut: a.statut, premier: a.premier, solo: a.solo, pro: a.pro, totalCentimes: mois.totalCentimes, libreCentimes: mois.libreCentimes,
-      lignesFiniesCentimes: mois.lignesFinies * PRIX_AGENCE_HT_CENTIMES.ligne,
-      periodeFin: jour(a.periodeFin), finPrevueLe: jour(a.finPrevueLe),
+      statut: a.statut, totalCentimes, lignes: lignes.map((l) => ({ ...l, payeJusquAu: jour(l.payeJusquAu) })), finPrevueLe: jour(a.finPrevueLe),
       // Le jour de la suspension, tant que l'impayé court.
       coupureLe: a.enRetardLe && a.finRaison !== 'resiliation' ? jour(new Date(a.enRetardLe.getTime() + DELAI_IMPAYE_AGENCE_JOURS * 86_400_000)) : null,
     },
-    clients: mois.clients.map((c) => ({ ...c, depuis: c.depuis.toISOString() })),
     refus: non && corpsDuRefus(non),
   };
 }

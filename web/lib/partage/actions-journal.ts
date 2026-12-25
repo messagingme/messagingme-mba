@@ -178,8 +178,9 @@ const CATALOGUE_ACTIONS_AUDIT = {
   // Les gestes d'une agence (0367, 0373), écrits à son journal et à celui de son client ; le montant d'un budget d'IA ne va qu'au sien.
   'agence.ouverte': ['Espace agence ouvert', 'Agency workspace opened'],
   // Ce que Stripe dit de son abonnement, écrit par le système dans la requête qui le range (`src/agences/abonnement.pg.ts`) :
-  // des quantités, des centimes et des dates, jamais une carte.
+  // ce qui se vend, des centimes et des dates, jamais une carte.
   'agence.carte_enregistree': ['Carte de l’agence enregistrée', 'Agency card saved'],
+  'agence.abonnement_pris': ['Abonnement commencé par l’agence', 'Subscription started by the agency'],
   'agence.abonnement_change': ['Abonnement de l’agence mis à jour', 'Agency subscription updated'],
   'agence.resiliation_prevue': ['Fin de l’abonnement de l’agence programmée', 'End of the agency subscription scheduled'],
   'agence.resiliation_retiree': ['Fin programmée de l’abonnement de l’agence annulée', 'Scheduled end of the agency subscription cancelled'],

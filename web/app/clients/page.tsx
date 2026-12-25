@@ -23,6 +23,7 @@ import { noterClientOuvert } from '@/lib/espace-agence';
 import { budgetEpuise, etatClient, ligneMuette, type EtatClient } from '@/lib/etat-client';
 import { fmtNum } from '@/lib/format';
 import { ApiError } from '@/lib/http';
+import { dayLabel } from '@/lib/day';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
 import { nomDeLOffre, type VueOffre } from '@/lib/offre';
@@ -60,13 +61,16 @@ function detailFormule(f: FormuleAgence, vue: VueOffre | null | undefined, t: Tr
 
 /**
  * Ce que coûte ce client à l'agence : le prix normal s'il est son seul client payant, le tarif agence sinon (un client ajouté, ou
- * qui change de formule, passe après les autres : `aFacturer`, `src/agences/abonnement.pg.ts`). Vide en Free, ou sans les prix.
+ * qui change de formule, passe après les autres : `vendusVoulus`, `src/agences/prix.ts`). Vide en Free, ou sans les prix.
  */
 function prixDuClient(f: FormuleAgence, autres: readonly ClientAgence[], prix: PrixAgence | undefined, euros: (n: number) => string, t: Traduire): string {
   if (f === 'base' || prix?.premier === undefined) return '';
   const montant = euros((autres.some(estPayant) ? prix[f] : prix.premier[f]) / 100);
-  return t(`${montant} HT par mois, une fois son numéro connecté.`, `${montant} per month, excl. VAT, once their number is connected.`);
+  return t(`${montant} HT par mois, à partir du jour où son numéro est connecté.`, `${montant} per month, excl. VAT, from the day their number is connected.`);
 }
+
+/** Un client payant qui passe à une formule moins chère : il finit le mois payé. */
+const descend = (c: ClientAgence, vers: FormuleAgence): boolean => estPayant(c) && FORMULES_AGENCE.indexOf(vers) < FORMULES_AGENCE.indexOf(c.formule);
 
 /** Dix relectures, toutes les trois secondes. */
 const RELECTURES_DU_SOLDE = 10;
@@ -140,7 +144,9 @@ function Clients({ session }: { session: Session }) {
     const nom = nomDeLOffre(offreDeLaFormule(formule), t);
     if (!(await confirmer({
       titre: t(`Passer ${c.nom} en ${nom}`, `Move ${c.nom} to ${nom}`),
-      message: [detailFormule(formule, vue, t), prixDuClient(formule, clients.filter((x) => x.id !== c.id), donnees?.facture?.prix, euros, t)].filter(Boolean).join(' '),
+      message: [detailFormule(formule, vue, t), descend(c, formule) ? t('Le mois déjà payé n’est pas remboursé : il garde sa formule actuelle jusqu’à la fin de ce mois.',
+        'The month already paid is not refunded: they keep their current plan until the end of that month.')
+        : prixDuClient(formule, clients.filter((x) => x.id !== c.id), donnees?.facture?.prix, euros, t)].filter(Boolean).join(' '),
       confirmer: t('Changer la formule', 'Change the plan'),
     }))) return;
     setEnCours(c.id);
@@ -251,7 +257,7 @@ function Clients({ session }: { session: Session }) {
                 <div className="font-medium text-ink-900">{c.nom}</div>
                 <div className="text-sm text-ink-500">{c.numero === null ? t('Pas encore connecté', 'Not connected yet') : c.numero.numero ?? t('Connecté', 'Connected')}</div>
               </div>
-              <div className="w-12 text-sm text-ink-700">{nomDeLOffre(offreDeLaFormule(c.formule), t)}</div>
+              <div className="w-28 text-sm text-ink-700">{nomDeLOffre(offreDeLaFormule(c.formule), t)}<FormulePayee client={c} /></div>
               <div className="w-40"><Etat etat={etatClient(c, creditVide)} /></div>
               <div className="flex gap-2">
                 <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => { setFait(null); setFiche(c.id); }} data-testid={`client-gerer-${c.id}`}>{t('Gérer', 'Manage')}</Bouton>
@@ -419,6 +425,15 @@ function ARegler({ clients, creditVide, onEntrer, onIa, onGerer, bloque }: {
   );
 }
 
+/** Descendu par son agence, il garde la formule du mois payé : jusqu'à quand. */
+function FormulePayee({ client: c }: { client: ClientAgence }) {
+  const t = useT();
+  const { locale } = useLocale();
+  if (!c.formulePayee?.jusquAu) return null;
+  const [nom, le] = [nomDeLOffre(c.formulePayee.formule, t), dayLabel(c.formulePayee.jusquAu, locale)];
+  return <span className="block text-xs text-ink-500" data-testid={`client-payee-${c.id}`}>{t(`${nom} jusqu’au ${le}`, `${nom} until ${le}`)}</span>;
+}
+
 /** Tout ce qu'une agence règle chez un client, au même endroit. `lecture` : agence suspendue, rien ne se modifie. */
 function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire, euros, carteRequise, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
   tenantId: string; client: ClientAgence; ligne: LigneAVendre | undefined; retour: 'recu' | 'abandon' | null; relire: () => Promise<void>; euros: (micro: number) => string; carteRequise: boolean; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
@@ -446,6 +461,7 @@ function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire,
             >
               {FORMULES_AGENCE.map((f) => <option key={f} value={f} disabled={carteRequise && f !== 'base' && f !== c.formule}>{nomDeLOffre(offreDeLaFormule(f), t)}</option>)}
             </select>
+            <FormulePayee client={c} />
           </dd>
           {carteRequise && !lecture && <SansCarte />}
         </div>

@@ -132,6 +132,8 @@ export interface FactureEspace {
   numero: string | null;
   le: string;
   objet: ObjetFacture;
+  /** Une agence : ce que cette facture paie, et pour quel client. */
+  vente: { objet: string; formule: string | null; client: string | null } | null;
   libelle: string | null;
   totalCentimes: number;
   /** Hors taxe ; `null` : une API plus ancienne, ou Stripe ne le dit pas. */
@@ -165,8 +167,11 @@ export async function lireFactures(tenantId: string): Promise<{ factures: Factur
     if (typeof o.id !== 'string' || typeof o.le !== 'string' || typeof o.totalCentimes !== 'number' || typeof o.devise !== 'string') return [];
     if (typeof o.statut !== 'string' || !STATUTS_FACTURE.includes(o.statut)) return [];
     const objet = typeof o.objet === 'string' && OBJETS_FACTURE.includes(o.objet) ? o.objet as ObjetFacture : 'autre';
+    const v = typeof o.vente === 'object' && o.vente !== null ? o.vente as Record<string, unknown> : null;
+    const texte = (x: unknown): string | null => (typeof x === 'string' ? x : null);
     return [{
       id: o.id, numero: typeof o.numero === 'string' ? o.numero : null, le: o.le, objet,
+      vente: v !== null && typeof v.objet === 'string' ? { objet: v.objet, formule: texte(v.formule), client: texte(v.client) } : null,
       libelle: typeof o.libelle === 'string' ? o.libelle : null, totalCentimes: o.totalCentimes,
       totalHtCentimes: typeof o.totalHtCentimes === 'number' ? o.totalHtCentimes : null, devise: o.devise,
       statut: o.statut as StatutFacture, urlPage: httpsOuNul(o.urlPage), urlPdf: httpsOuNul(o.urlPdf),

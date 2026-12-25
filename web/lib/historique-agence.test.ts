@@ -12,9 +12,14 @@ describe('l’historique d’une agence, en phrases', () => {
   });
 
   it('🔴 les montants, les formules et les dates sont ceux de la ligne', () => {
-    expect(phrase('agence.abonnement_change', { centimesAvant: 1_500, centimes: 4_500 })).toBe('Abonnement : 15 € → 45 € par mois, HT');
+    expect(phrase('agence.abonnement_pris', { objet: 'client', formule: 'solo', centimes: 1_500 })).toBe('Solo : abonnement commencé, 15 € par mois, HT');
+    expect(phrase('agence.abonnement_change', { objet: 'client', formule: 'pro', centimesAvant: 1_500, centimes: 4_900 })).toBe('Pro : 15 € → 49 € par mois, HT');
+    expect(phrase('agence.facture_payee', { objet: 'ligne', centimes: 2_400 })).toBe('Facture payée : Ligne de crédit');
+    expect(phrase('agence.abonnement_fini', { objet: 'support', raison: 'impaye' })).toBe('Support prioritaire : abonnement arrêté, impayé');
     expect(phrase('agence.formule_changee', { formuleAvant: 'base', formule: 'pro' })).toBe('Formule : Free → Pro');
-    expect(phrase('agence.resiliation_prevue', { le: '2027-02-01T10:00:00+00:00' })).toBe('Abonnement résilié, il s’arrête le 2027-02-01');
+    expect(phrase('agence.resiliation_prevue', { objet: 'client', formule: 'pro', le: '2027-02-01T10:00:00+00:00' })).toBe('Pro : arrêt demandé, payé jusqu’au 2027-02-01');
+    // Une ligne d'avant, sans ce qu'elle vend.
+    expect(phrase('agence.abonnement_fini', { raison: 'resiliation' })).toBe('Abonnement : abonnement terminé');
     expect(phrase('agence.ia_reglee', { ia: 'budget', euros: 20 })).toBe('IA : budget de 20 € donné');
     expect(phrase('agence.option_prise', { option: 'support' })).toBe('Option ajoutée : Support prioritaire');
     expect(phrase('credit.achat', {}, 20_000_000)).toBe('Crédit IA acheté : 20 €');

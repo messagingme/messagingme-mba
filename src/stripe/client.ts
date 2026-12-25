@@ -398,9 +398,15 @@ const portailSchema = z.object({ url: z.string().url().startsWith('https://') })
 /**
  * Une session du portail client de Stripe (carte, factures, résiliation) pour le client de l'espace. La clé restreinte
  * doit pouvoir créer une session du portail, et le portail doit être activé dans le tableau de bord de Stripe.
+ *
+ * `carteSeule` : la seule page de changement de carte. Stripe pose la carte neuve par défaut sur le CLIENT
+ * (https://docs.stripe.com/customer-management/portal-deep-links), donc sur tous les abonnements qui n'en ont pas à eux.
  */
-export async function creerSessionPortail(transport: TransportStripe, o: { cle: string; customerId: string; urlRetour: string }): Promise<{ url: string }> {
-  const r = await appeler(transport, 'portail', '/billing_portal/sessions', { customer: o.customerId, return_url: o.urlRetour }, {
+export async function creerSessionPortail(transport: TransportStripe, o: { cle: string; customerId: string; urlRetour: string; carteSeule?: boolean }): Promise<{ url: string }> {
+  const flux: Record<string, string> = o.carteSeule ? {
+    'flow_data[type]': 'payment_method_update', 'flow_data[after_completion][type]': 'redirect', 'flow_data[after_completion][redirect][return_url]': o.urlRetour,
+  } : {};
+  const r = await appeler(transport, 'portail', '/billing_portal/sessions', { customer: o.customerId, return_url: o.urlRetour, ...flux }, {
     cle: o.cle, idempotence: `portail-${o.customerId}-${Date.now()}`,
   }, portailSchema);
   return { url: r.url };
@@ -506,6 +512,8 @@ export interface FactureStripe {
   urlPdf: string | null;
   /** `produit` des métadonnées de l'abonnement qu'elle facture (`pro`, `numero`), `null` hors abonnement. */
   produit: string | null;
+  /** Les métadonnées de l'abonnement telles qu'elles étaient à cette facture : une agence y lit pour quel client elle paie. */
+  metadonnees: Readonly<Record<string, string>>;
   /** Le libellé de sa première ligne, tel que la facture le porte. */
   libelle: string | null;
   /** L'identifiant Stripe du prix de sa première ligne (`price_…`), `null` sans prix : il dit ce qu'un achat ponctuel a vendu. */
@@ -540,6 +548,7 @@ export async function listerFacturesStripe(transport: TransportStripe, o: { cle:
       id: f.id, numero: f.number ?? null, creeLe: new Date(f.created * 1000), statut: f.status ?? null,
       totalCentimes: f.total, totalHtCentimes: f.total_excluding_tax ?? null, devise: f.currency, urlPage: https(f.hosted_invoice_url), urlPdf: https(f.invoice_pdf),
       produit: f.parent?.subscription_details?.metadata?.produit ?? null,
+      metadonnees: f.parent?.subscription_details?.metadata ?? {},
       libelle: f.lines?.data[0]?.description ?? null,
       prix: prixDeLigne(f.lines?.data[0]?.pricing?.price_details?.price),
     });
@@ -648,7 +657,36 @@ const abonnementLuSchema = z.object({
   cancel_at_period_end: z.boolean().optional(),
   /** Les remises qui s'appliquent à l'abonnement (un code promo) : des identifiants, ou des objets une fois étendues. */
   discounts: z.array(z.unknown()).nullable().optional(),
+  metadata: z.record(z.string(), z.string()).nullable().optional(),
+  default_payment_method: z.union([z.string(), z.object({ id: z.string() })]).nullable().optional(),
+  billing_cycle_anchor: z.number().int().optional(),
 });
+
+/** Un abonnement tel que Stripe le dit maintenant. */
+export interface AbonnementLu {
+  id: string; statut: string; lignes: LigneAbonnement[]; derniereFacture: string | null; finPrevueLe: Date | null; remise: boolean;
+  /** La fin du mois payé, celle du prochain renouvellement. */
+  periodeFin: Date | null;
+  /** La fin prévue a été posée à une date précise (`cancel_at` seul), pas par « Résilier » (`changerFinAbonnement`). */
+  finDatee: boolean;
+  metadonnees: Readonly<Record<string, string>>;
+  /** La carte rangée sur CET abonnement ; `null` : il se paie avec celle du client. */
+  carte: string | null;
+  /** Le jour où son mois commence ; dans l'avenir, sa première facture n'est pas encore partie. */
+  ancre: Date | null;
+}
+
+function versAbonnementLu(a: z.infer<typeof abonnementLuSchema>): AbonnementLu {
+  const id = (v: string | { id: string } | null | undefined): string | null => (v ? (typeof v === 'string' ? v : v.id) : null);
+  const fins = a.items.data.map((l) => l.current_period_end).filter((v): v is number => typeof v === 'number');
+  const finPrevueLe = finPrevueDe(a);
+  return {
+    id: a.id, statut: a.status, lignes: versLignes(a.items.data), derniereFacture: id(a.latest_invoice),
+    periodeFin: fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null,
+    finPrevueLe, finDatee: finPrevueLe !== null && a.cancel_at_period_end !== true, remise: (a.discounts?.length ?? 0) > 0,
+    metadonnees: a.metadata ?? {}, carte: id(a.default_payment_method), ancre: a.billing_cycle_anchor === undefined ? null : new Date(a.billing_cycle_anchor * 1000),
+  };
+}
 
 /**
  * Lit un abonnement chez Stripe (livraison 7) : son statut, ses lignes et leur prix, sa dernière facture, sa fin prévue
@@ -656,22 +694,62 @@ const abonnementLuSchema = z.object({
  * `customer.subscription.updated` : la charge d'un événement peut arriver dans le désordre, l'abonnement relu est l'état de
  * maintenant. La clé restreinte doit pouvoir LIRE les abonnements.
  */
-export async function lireAbonnementStripe(transport: TransportStripe, o: { cle: string; abonnementId: string }): Promise<{
-  statut: string; lignes: LigneAbonnement[]; derniereFacture: string | null; finPrevueLe: Date | null; remise: boolean;
-  /** La fin du mois payé, celle du prochain renouvellement. */
-  periodeFin: Date | null;
-  /** La fin prévue a été posée à une date précise (`cancel_at` seul), pas par « Résilier » (`changerFinAbonnement`). */
-  finDatee: boolean;
-}> {
+export async function lireAbonnementStripe(transport: TransportStripe, o: { cle: string; abonnementId: string }): Promise<AbonnementLu> {
   const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, null, { cle: o.cle }, abonnementLuSchema);
   if (a.id !== o.abonnementId) throw new StripeError('siege', 200, null, null, 'reponse pour un autre abonnement');
-  const f = a.latest_invoice;
-  const fins = a.items.data.map((l) => l.current_period_end).filter((v): v is number => typeof v === 'number');
-  return {
-    periodeFin: fins.length > 0 ? new Date(Math.max(...fins) * 1000) : null,
-    statut: a.status, lignes: versLignes(a.items.data), derniereFacture: f ? (typeof f === 'string' ? f : f.id) : null,
-    finPrevueLe: finPrevueDe(a), finDatee: finPrevueDe(a) !== null && a.cancel_at_period_end !== true, remise: (a.discounts?.length ?? 0) > 0,
-  };
+  return versAbonnementLu(a);
+}
+
+/** Les abonnements encore vivants d'un client Stripe, tous (un `canceled` n'y est pas). Un seul illisible lève : une liste à trou ferait facturer deux fois. */
+export async function listerAbonnementsStripe(transport: TransportStripe, o: { cle: string; customerId: string }): Promise<AbonnementLu[]> {
+  const lus: AbonnementLu[] = [];
+  for (;;) {
+    const apres = lus.at(-1)?.id;
+    const q = new URLSearchParams({ customer: o.customerId, limit: '100', ...(apres ? { starting_after: apres } : {}) }).toString();
+    const r = await appeler(transport, 'siege', `/subscriptions?${q}`, null, { cle: o.cle }, z.object({ data: z.array(abonnementLuSchema), has_more: z.boolean() }));
+    lus.push(...r.data.map(versAbonnementLu));
+    if (!r.has_more || r.data.length === 0) return lus;
+  }
+}
+
+const enMetadonnees = (m: Readonly<Record<string, string>>): Record<string, string> => Object.fromEntries(Object.entries(m).map(([k, v]) => [`metadata[${k}]`, v]));
+
+/** La carte par défaut du client, celle de tout abonnement qui n'en porte pas une à lui : Checkout ne la range que sur le sien. */
+export async function poserCarteParDefaut(transport: TransportStripe, o: { cle: string; customerId: string; carte: string; idempotence: string }): Promise<void> {
+  await appeler(transport, 'client', `/customers/${encodeURIComponent(o.customerId)}`, { 'invoice_settings[default_payment_method]': o.carte }, { cle: o.cle, idempotence: o.idempotence }, clientSchema);
+}
+
+/**
+ * CRÉE UN ABONNEMENT AU MOIS, hors session, sur la carte par défaut du client. Son mois commence à `debut`, dans l'avenir : sa première
+ * facture part ce jour-là, en entier (`proration_behavior=none` : « aucune facture jusqu'à la première période »,
+ * https://docs.stripe.com/billing/subscriptions/billing-cycle). Une carte refusée suit donc le chemin d'un renouvellement refusé : Stripe
+ * réessaie, l'agence est prévenue. 🔴 La réponse peut se perdre : l'appelant relit la liste avant de créer.
+ */
+export async function creerAbonnementAuMois(transport: TransportStripe, o: {
+  cle: string; customerId: string; prix: string; debut: Date; description: string; metadonnees: Readonly<Record<string, string>>; idempotence: string;
+}): Promise<AbonnementLu> {
+  return versAbonnementLu(await appeler(transport, 'abonnement', '/subscriptions', {
+    customer: o.customerId, 'items[0][price]': o.prix, 'items[0][quantity]': '1', off_session: 'true',
+    billing_cycle_anchor: String(Math.floor(o.debut.getTime() / 1000)), proration_behavior: 'none',
+    'automatic_tax[enabled]': 'true', description: o.description,
+    ...enMetadonnees(o.metadonnees),
+  }, { cle: o.cle, idempotence: o.idempotence }, abonnementLuSchema));
+}
+
+/**
+ * Change le prix de la seule ligne d'un abonnement, sa date ne bouge pas. `difference` : la différence des jours restants est facturée sur
+ * le coup (`always_invoice`) ; refusée, l'abonnement passe en retard, comme un renouvellement. Sans elle, le prix vaut à la prochaine facture.
+ */
+export async function changerPrixAbonnement(transport: TransportStripe, o: {
+  cle: string; abonnementId: string; ligneId: string; prix: string; difference: boolean; metadonnees: Readonly<Record<string, string>>; idempotence: string;
+}): Promise<AbonnementLu> {
+  const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, {
+    'items[0][id]': o.ligneId, 'items[0][price]': o.prix, 'items[0][quantity]': '1', proration_behavior: o.difference ? 'always_invoice' : 'none',
+    ...(o.difference ? { off_session: 'true' } : {}),
+    ...enMetadonnees(o.metadonnees),
+  }, { cle: o.cle, idempotence: o.idempotence }, abonnementLuSchema);
+  if (a.id !== o.abonnementId) throw new StripeError('siege', 200, null, null, 'reponse pour un autre abonnement');
+  return versAbonnementLu(a);
 }
 
 /**
@@ -839,28 +917,6 @@ export async function changerLigneAbonnement(transport: TransportStripe, o: {
     lignes: versLignes(a.items.data),
     urlFacture: f && typeof f !== 'string' ? (f.hosted_invoice_url ?? null) : null,
   };
-}
-
-/** Une ligne à écrire : la quantité d'une ligne existante (0 la retire), ou une ligne neuve à un prix. */
-export type LignePosee = { id: string; quantite: number } | { prix: string; quantite: number };
-
-/**
- * Écrit PLUSIEURS lignes d'un abonnement d'un coup (l'agence et ses clients, 0380), et rend celles que Stripe a gardées. Avec
- * `prorata`, il va sur la facture SUIVANTE (`create_prorations`) : rien n'est prélevé sur le coup, donc rien n'attend un paiement.
- * Sans lui, aucun avoir : la prochaine facture change, le mois entamé reste dû.
- */
-export async function poserLignesAbonnement(transport: TransportStripe, o: {
-  cle: string; abonnementId: string; lignes: readonly LignePosee[]; prorata: boolean; idempotence: string;
-}): Promise<LigneAbonnement[]> {
-  const champs: Record<string, string> = { proration_behavior: o.prorata ? 'create_prorations' : 'none' };
-  o.lignes.forEach((l, i) => {
-    champs['id' in l ? `items[${i}][id]` : `items[${i}][price]`] = 'id' in l ? l.id : l.prix;
-    if (l.quantite === 0) champs[`items[${i}][deleted]`] = 'true';
-    else champs[`items[${i}][quantity]`] = String(l.quantite);
-  });
-  const a = await appeler(transport, 'siege', `/subscriptions/${encodeURIComponent(o.abonnementId)}`, champs, { cle: o.cle, idempotence: o.idempotence }, abonnementLuSchema);
-  if (a.id !== o.abonnementId) throw new StripeError('siege', 200, null, null, 'reponse pour un autre abonnement');
-  return versLignes(a.items.data);
 }
 
 /** Le mode d'une clé, lu sur son préfixe (vérifié au démarrage, `src/config.ts`). */

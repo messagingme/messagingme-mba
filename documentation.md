@@ -7695,9 +7695,9 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 - **Les clés de modèle des marchands** suivent la poche de l'agence (`margeDeCle`, `marchandsACle`) : remontées à sa recharge, au
   réglage du marchand, et au balayage horaire.
 - **`/ops`** refuse sur un marchand une recharge de Crédit IA et la pose d'une Entreprise ou d'un Business (`gere_par_agence`).
-- 🔴 **L'abonnement d'une agence porte sa carte et ses clients, la suspend et la rouvre, sans personne** (0380, 0384,
-  `src/stripe/agence.ts`). Un abonnement Stripe à part, marqué `produit: agence` : une ligne à 0 € (`STRIPE_PRIX_AGENCE`), qui prend la
-  carte, puis ses clients : le premier au prix normal (`STRIPE_PRIX_SOLO_MOIS` ou `STRIPE_PRIX_PRO_MOIS`), les suivants au tarif
+- 🔴 **L'abonnement d'une agence porte sa carte, la suspend et la rouvre, sans personne** (0380, 0384, `src/stripe/agence.ts`). Un abonnement
+  Stripe à part, marqué `produit: agence`, à 0 € (`STRIPE_PRIX_AGENCE`), qui prend la carte ; ses clients ont chacun le leur : le premier au
+  prix normal (`STRIPE_PRIX_SOLO_MOIS` ou `STRIPE_PRIX_PRO_MOIS`), les suivants au tarif
   agence (`STRIPE_PRIX_AGENCE_SOLO`, `_PRO`). Les cinq prix sont posés dans l'API ET le worker ; un seul vide, l'offre n'est pas en
   vente. Les montants sont dans `src/agences/prix.ts`, recoupés chez Stripe avant toute écriture.
   L'état de l'agence ne se décide dans aucun événement : `PgAbonnementsAgenceStore.aligner` le déduit de ses abonnements, après chaque
@@ -7705,20 +7705,35 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   de suite. `agences.suspendue_par` sépare notre suspension (`ops`), que le paiement ne lève jamais, de celle d'un impayé ; une agence
   sans aucun abonnement n'est jamais touchée. Ouverte seule (`agences.libre_service`) et sans abonnement vivant, elle n'invite
   personne et ne donne ni Solo ni Pro (`carte_requise`) : une invitation porte sa marque à quelqu'un, la carte dit qui l'envoie.
-- 🔴 **Les clients d'une agence se comptent en base, jamais dans un compteur** : ceux en Solo ou en Pro dont le numéro est relié. La
-  minuterie `abonnements-agence` du worker porte l'écart sur l'abonnement, après avoir relu Stripe, un AJOUT au prorata (`duCeMois`, 🔴 une baisse attend le dernier jour du mois payé et ne crée aucun avoir : un client parti puis revenu ne paie pas deux fois) sur la facture
-  suivante (sauf le premier client payant : Stripe facture ce jour-là le passage de 0 € à un prix, et y recale la période) : relier un
-  numéro n'attend jamais un paiement. Rien ne s'ajoute à un abonnement en retard. `premier`, `solo` et `pro`
-  de la table sont ce que Stripe a confirmé. Le premier est celui dont le numéro est relié ET la formule choisie depuis le plus
-  longtemps (`aFacturer`) : un client ajouté ou qui change de formule passe après les autres, et l'écran « Clients » calcule son prix
-  sur cette règle (`prixDuClient`).
-- 🔴 **Le mois affiché à une agence se calcule au serveur** (`moisDeLAgence`, `src/agences/prix.ts`), sur la même règle que la passe qui
-  facture (`duCeMois`) : le prix normal va au premier client de la formule que Stripe porte à ce prix, et ce que plus aucun client n'occupe
-  se lit à part (`libreCentimes`). L'écran, le CSV et le PDF n'additionnent rien : le rang du jour n'est pas celui de la facture en cours.
+- 🔴 **Chaque client d'une agence a son mois, donc son abonnement Stripe** (0387, `src/stripe/agence.ts`) : pris le 10 avril, payé en entier
+  jusqu'au 10 mai, puis renouvelé, comme un Solo ou un Pro direct. De même chaque ligne de crédit et chaque option. `abonnements_agence.objet`
+  dit ce que chacun vend (`agence` : celui de la carte, à 0 €), un seul vivant par chose vendue. Un seul abonnement pour tous les clients
+  les ramènerait à une date commune, donc au prorata.
+  - **Ce qu'elle doit avoir se lit en base** (`vendusVoulus`, `src/agences/prix.ts`) : ses clients en Solo ou en Pro au numéro relié. La
+    minuterie `abonnements-agence` du worker le compare à ce que Stripe facture (`gestesDuCompte`) et porte l'écart, après avoir RELU la
+    liste des abonnements du client Stripe : une création dont la réponse s'est perdue se range au lieu de se refaire. Un seul illisible,
+    et rien ne s'écrit pour cette agence. Relier un numéro n'attend jamais un paiement.
+  - **Le mois commence une heure après** (`billing_cycle_anchor`) : une erreur défaite d'ici là ne coûte rien, et une carte refusée suit
+    le chemin d'un renouvellement refusé. `periode_fin` vide : la première facture n'est pas encore payée.
+  - 🔴 **Un mois entamé est dû** : un départ est un `cancel_at_period_end`, jamais un avoir ; un retour avant la date le retire. Solo vers Pro
+    facture la différence sur le coup (`always_invoice`) ; Pro vers Solo change le prix dans les trois dernières heures du mois. Le client
+    garde la formule payée jusque-là : `offre_de_l_espace` lit aussi l'abonnement vivant du client, et `formule_agence_le` est redaté le jour où
+    il la perd (la grâce de sa conservation en part).
+  - **Un seul prix normal** : il reste au client qui le paie jusqu'à la fin de son dernier mois, puis va au plus ancien, à sa prochaine
+    facture. Le plus ancien est celui dont le numéro est relié ET la formule choisie depuis le plus longtemps ; l'écran « Clients » calcule
+    son prix sur cette règle (`prixDuClient`).
+  - **La carte** : Checkout la range sur l'abonnement à 0 €, la passe la pose par défaut sur le client Stripe, dont dépendent tous les autres. Le
+    portail d'une agence n'ouvre que le changement de carte (`carteSeule`) : elle arrête un client ou une option dans la console.
+  - 🔴 **Un seul client en retard met l'agence en retard**, depuis son premier impayé : la date est portée par l'abonnement de la carte
+    (`majStatut`), que sa propre facture à 0 € n'efface pas. Rien ne s'ajoute d'ici là. Un impayé que Stripe abandonne finit aussi celui de la
+    carte (`finirChezNous`) : l'agence en repose une.
+- 🔴 **Ce que paie une agence se calcule au serveur** (`compteDeLAgence`, `src/agences/prix.ts`), sur la même règle que la passe : une ligne par
+  chose payée, sa date, son prix par mois ; ce qui s'arrête reste écrit, à 0 €, jusqu'à la fin de son mois. L'écran, le CSV et le PDF
+  n'additionnent rien. Une facture dit son client par les métadonnées de l'abonnement, copiées par Stripe (`vente`, `src/stripe/gestion-pro.ts`).
 - 🔴 **Une option d'agence vaut dès qu'elle est prise, et finit le mois payé** (0385, `web/lib/partage/options-agence.ts`) : `support` et
-  `widget`. `agences.options` dit celles qu'elle a prises, `abonnements_agence.options` celles que Stripe facture ; elle est ACTIVE si l'une
-  des deux la porte et que l'agence n'est pas suspendue (`optionActiveSql`, `src/agences/options.ts`, lu par l'offre de l'espace). Elle se
-  facture par la même passe et la même règle que les clients, et finit avec l'abonnement (`finir`) : une carte reposée ne la reprend pas. Un prix par option (`STRIPE_PRIX_AGENCE_SUPPORT`, `_WIDGET`), dans l'API ET
+  `widget`. `agences.options` dit celles qu'elle a prises ; elle est ACTIVE si elle y est, ou si son abonnement court encore, et que l'agence
+  n'est pas suspendue (`optionActiveSql`, `src/agences/options.ts`, lu par l'offre de l'espace). Elle se facture par la même passe et la même
+  règle que les clients, et finit avec l'abonnement de la carte (`finir`) : une carte reposée ne la reprend pas. Un prix par option (`STRIPE_PRIX_AGENCE_SUPPORT`, `_WIDGET`), dans l'API ET
   le worker : vide, elle n'est pas en vente ; posé dans l'API seule, elle se prendrait sans se facturer, et le worker alerte. Une option
   de plus : la liste, son prix (`PRIX_AGENCE_HT_CENTIMES.options`), sa variable, son texte (`OptionsAgence`), et qui la lit.
 - 🔴 **Claude chez les clients d'une agence : la seule exception à « l'espace vient du jeton »** (`src/mcp/agence.ts`). Une personne connectée à
@@ -7738,9 +7753,9 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   client est en Pro, son agence n'est pas suspendue, et `tenants.agence_ligne_jusqu_au` est à venir (`infinity` : prise ; une date : arrêtée,
   payée jusque-là). `PgOptionsCreditStore.enCours` la rend à côté de l'option d'un client direct : la fenêtre du partenaire, l'état de la ligne et la garde
   des envois ne savent pas qui paie. `vivante` ne parle, elle, que d'un abonnement à l'espace, et ce client n'en a jamais.
-  - Elle se facture comme ses clients (`lignes`, prix `STRIPE_PRIX_AGENCE_LIGNE` dans l'API ET le worker), quand le numéro du client passe PAR elle
-    (`LIGNE_SERVIE_SQL`) : à côté d'un numéro qui paie avec sa carte, elle ne coûte rien. 🔴 Arrêtée, elle sert jusqu'à la fin du mois et y garde sa
-    place (`AFacturer.lignesDuMois`) : la ligne prise pour un autre client s'y ajoute, au lieu de la reprendre. Aucun
+  - Elle a son abonnement et son mois, comme ses clients (prix `STRIPE_PRIX_AGENCE_LIGNE` dans l'API ET le worker), quand le numéro du client passe
+    PAR elle (`LIGNE_SERVIE_SQL`) : à côté d'un numéro qui paie avec sa carte, elle ne coûte rien. Arrêtée, elle sert jusqu'à la fin de SON mois,
+    lue sur cet abonnement (`choisirLigne`). Aucun
     événement ne dit la fin d'un mois payé : une minuterie de l'API, qui seule tient l'attache du partenaire, arrête et relance les
     lignes toutes les dix minutes (`lignesAAligner`, `alignerLesLignes`).
   - Elle se prend AVANT de connecter le numéro (`numeroAvecCarte` la refuse ensuite), et la formule ne descend pas sous Pro tant qu'elle court.

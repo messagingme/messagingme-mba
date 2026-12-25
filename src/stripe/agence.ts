@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
-import type { AFacturer, PgAbonnementsAgenceStore, Quantites } from '../agences/abonnement.pg';
-import { duCeMois, PRIX_AGENCE_HT_CENTIMES } from '../agences/prix';
+import type { AbonnementAgence, AbonnementVendu, EtatDuCompte, PgAbonnementsAgenceStore, RaisonFinAgence, Vendu } from '../agences/abonnement.pg';
+import { cleDe, gestesDuCompte, PRIX_AGENCE_HT_CENTIMES, vendusVoulus } from '../agences/prix';
 import type { Config } from '../config';
 import type { VerrousCourts } from '../db/verrous-courts';
 import { refus, type Issue, type Refus } from '../lib/issue';
@@ -9,25 +10,24 @@ import { journaliser } from '../lib/journal';
 import type { Offre } from '../offres/offres';
 import { clientDeLEspace, page, refusDeStripe, type DepsPortail } from './abonnement';
 import {
-  creerSessionAbonnement, expirerSessionsOuvertes, lireAbonnementStripe, lirePrixStripe, poserLignesAbonnement, StripeError,
-  type LigneAbonnement, type LignePosee, type TransportStripe,
+  changerFinAbonnement, changerPrixAbonnement, creerAbonnementAuMois, creerSessionAbonnement, expirerSessionsOuvertes, lireAbonnementStripe, lirePrixStripe,
+  listerAbonnementsStripe, poserCarteParDefaut, StripeError, type AbonnementLu, type TransportStripe,
 } from './client';
 import { resilierImpaye } from './packs-business';
 import type { StripeConfigure } from './paiement';
 
 /**
- * L'ABONNEMENT D'UNE AGENCE (0380, gratuit depuis la 0384) : une ligne à 0 €, qui porte sa carte, et une par client en Solo ou en
- * Pro dont le numéro est relié. Le premier est au prix normal (15 € ou 49 €, les prix de nos formules), les suivants au tarif
- * agence (10 € ou 30 €) ; puis une ligne de crédit par client qui l'a (20 €), et une par option prise
- * (`OPTIONS_AGENCE`), aux mêmes règles. Un abonnement À PART, sur le modèle des packs du Business (`./packs-business`).
+ * CE QUE PAIE UNE AGENCE, chez Stripe (0380, un abonnement par chose vendue depuis la 0387) : un abonnement à 0 €, qui porte sa carte, puis
+ * un par client en Solo ou en Pro dont le numéro est relié, un par ligne de crédit, un par option prise. Le premier client est au prix normal
+ * (15 € ou 49 €, les prix de nos formules), les suivants au tarif agence (10 € ou 30 €).
+ *
+ * 🔴 CHAQUE CLIENT A SON MOIS (Julien, 25 décembre 2026), comme un Solo ou un Pro : ajouté le 10 avril, payé en entier jusqu'au 10 mai, puis
+ * renouvelé. Une facture par client, à sa date ; un seul abonnement pour tous les remettrait à une date commune, donc au prorata. 🔴 UN MOIS
+ * ENTAMÉ EST DÛ : un client retiré s'arrête à la fin de SON mois, sans avoir ; revenu avant, il continue sans rien payer de plus.
  *
  * 🔴 PERSONNE NE VALIDE RIEN : l'agence s'ouvre seule, sans carte ; la carte s'exige avant d'inviter un client ou de lui donner
- * Solo ou Pro (`carteRequise`, `src/http/clients-agence.ts`). 🔴 LES QUANTITÉS SE RECALCULENT depuis la base
- * (`PgAbonnementsAgenceStore.aFacturer`), jamais un compteur : la passe du worker (`porterLesClients`) porte l'écart chez Stripe,
- * au prorata sur la facture suivante. Relier un numéro n'attend donc jamais un paiement. 🔴 UN MOIS ENTAMÉ EST DÛ (Julien, 24
- * décembre 2026) : un client retiré ou une formule baissée ne rend rien, et sa ligne reste jusqu'au dernier jour du mois payé.
- * Retirée tout de suite, un client parti puis revenu (Meta coupe son numéro, il le relie) paierait deux fois ; et la dernière ligne
- * payante partie, son retour ferait repartir un mois plein : Stripe facture aussitôt un abonnement qui passe de 0 € à un prix.
+ * Solo ou Pro (`carteRequise`, `src/http/clients-agence.ts`). 🔴 RIEN NE SE COMPTE À LA MAIN : la passe du worker (`porterLesClients`)
+ * compare ce que l'agence a (`vendusVoulus`) à ce que Stripe dit qu'elle paie, et porte l'écart. Relier un numéro n'attend jamais un paiement.
  */
 
 /** La marque de l'abonnement d'agence sur la session et l'abonnement : le webhook l'aiguille sur elle. */
@@ -51,8 +51,6 @@ export const agenceEnVente = (d: { stripe: unknown; prix: PrixAgence }): boolean
 
 /** Les options en vente : celles qui ont leur prix. */
 export const optionsEnVente = (prix: PrixAgence): OptionAgence[] => OPTIONS_AGENCE.filter((o) => prix.options[o] !== '');
-
-const prixConnus = (p: PrixAgence): string[] => [p.agence, p.solo, p.pro, p.premier.solo, p.premier.pro, p.ligne, ...Object.values(p.options)].filter((x) => x !== '');
 
 export const AGENCE_INDISPONIBLE = refus(503, 'L’offre agence n’est pas encore en vente.', { code: 'agence_indisponible' });
 export const ESPACE_MARCHAND = refus(409, 'Cet espace est celui d’un client d’agence.', { code: 'espace_marchand' });
@@ -131,7 +129,7 @@ export async function ouvrirPaiementAgence(d: DepsPaiementAgence, tenantId: stri
       cle: s.cle, tenantId, prix: d.prix.agence, customerId, produit: PRODUIT_AGENCE,
       urlSucces: `${page(d, 'agence')}?paiement=recu`, urlAbandon: `${page(d, 'agence')}?paiement=abandon`,
       idempotence: `agence-${tenantId}-${randomUUID()}`,
-      // Une remise sur l'abonnement réduirait aussi les lignes des clients, ajoutées ensuite.
+      // Il est à 0 € : un code promo n'y servirait à rien.
       codesPromo: false,
     });
     return { ok: true, valeur: { url: session.url } };
@@ -144,23 +142,27 @@ export async function ouvrirPaiementAgence(d: DepsPaiementAgence, tenantId: stri
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Relire, pour le webhook
+// Relire, pour le webhook et pour la passe
 // ---------------------------------------------------------------------------------------------------------------
 
-export interface AgenceChezStripe extends Quantites { statut: string; finPrevueLe: Date | null; periodeFin: Date | null; detail: LigneAbonnement[] }
+/** Le prix chez Stripe de ce qui se vend ; vide : pas en vente ici. Le jumeau de `prixCentimes`. */
+const prixDe = (p: PrixAgence, v: Vendu): string => (v.objet === 'client' ? (v.premier ? p.premier : p)[v.formule] : v.objet === 'ligne' ? p.ligne : p.options[v.objet]);
 
-const somme = (lignes: readonly LigneAbonnement[], prix: string): number => lignes.filter((l) => l.prix === prix).reduce((n, l) => n + l.quantite, 0);
-
-const quantites = (l: readonly LigneAbonnement[], prix: PrixAgence): Quantites => ({
-  premier: somme(l, prix.premier.pro) > 0 ? 'pro' : somme(l, prix.premier.solo) > 0 ? 'solo' : null, solo: somme(l, prix.solo), pro: somme(l, prix.pro),
-  lignes: prix.ligne === '' ? 0 : somme(l, prix.ligne),
-  options: optionsEnVente(prix).filter((o) => somme(l, prix.options[o]) > 0),
-});
-
-async function relire(s: Configure, prix: PrixAgence, abonnementId: string): Promise<AgenceChezStripe> {
-  const a = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId });
-  return { statut: a.statut, finPrevueLe: a.finPrevueLe, periodeFin: a.periodeFin, detail: a.lignes, ...quantites(a.lignes, prix) };
+/** Ce que vend un abonnement, lu sur ses métadonnées et son prix ; `null` : celui de la carte ; `undefined` : illisible. */
+function venduDe(prix: PrixAgence, a: Pick<AbonnementLu, 'metadonnees' | 'lignes'>): Vendu | null | undefined {
+  const { objet = PRODUIT_AGENCE, client_id: brut } = a.metadonnees;
+  if (objet === PRODUIT_AGENCE) return null;
+  const option = OPTIONS_AGENCE.find((o) => o === objet);
+  if (option !== undefined) return { objet: option };
+  const clientId = z.uuid().safeParse(brut).data;
+  if (clientId === undefined) return undefined;
+  if (objet === 'ligne') return { objet, clientId };
+  if (objet !== 'client') return undefined;
+  const vendus = [true, false].flatMap((premier) => (['solo', 'pro'] as const).map((formule): Vendu => ({ objet, clientId, formule, premier })));
+  return vendus.find((v) => a.lignes.some((l) => l.quantite > 0 && l.prix === prixDe(prix, v)));
 }
+
+export interface AgenceChezStripe { statut: string; vendu: Vendu | null | undefined; finPrevueLe: Date | null }
 
 /**
  * L'abonnement RELU chez Stripe : la charge d'un événement peut arriver après un plus récent. `null` : pas en vente ici, ou un
@@ -171,7 +173,8 @@ export async function agenceChezStripe(
 ): Promise<AgenceChezStripe | null> {
   if (d.stripe === null || !agenceEnVente(d)) return null;
   try {
-    return await relire(d.stripe, d.prix, abonnementId);
+    const a = await lireAbonnementStripe(d.stripe.transport, { cle: d.stripe.cle, abonnementId });
+    return { statut: a.statut, vendu: venduDe(d.prix, a), finPrevueLe: a.finPrevueLe };
   } catch (err) {
     if (!(err instanceof StripeError) || err.status === null || err.status === 429 || err.status >= 500) throw err;
     journaliser('error', 'stripe_agence_illisible', { abonnement: abonnementId, status: err.status, code: err.code, err: err.message });
@@ -180,103 +183,196 @@ export async function agenceChezStripe(
   }
 }
 
+/** Les états où Stripe ne prélèvera plus. */
+export const FINI_CHEZ_STRIPE: ReadonlySet<string> = new Set(['canceled', 'unpaid', 'incomplete_expired']);
+
+/**
+ * Un abonnement fini chez Stripe l'est chez nous. 🔴 Un impayé que Stripe abandonne finit aussi l'abonnement de la CARTE : elle est
+ * refusée, l'agence en repose une (« Reprendre mon abonnement »), et rien de neuf ne se facture d'ici là.
+ */
+export async function finirChezNous(
+  d: Pick<PgAbonnementsAgenceStore, 'finir' | 'deLEspace'> & { resilier(abonnementId: string): Promise<boolean> },
+  abonnementId: string, raison: RaisonFinAgence, le: Date,
+): Promise<AbonnementAgence | null> {
+  const a = await d.finir(abonnementId, raison, le);
+  if (a !== null && a.vendu !== null && a.finRaison === 'impaye') {
+    const carte = await d.deLEspace(a.tenantId);
+    if (carte !== null && carte.finiLe === null) {
+      await d.finir(carte.abonnementId, 'impaye', le);
+      await d.resilier(carte.abonnementId);
+    }
+  }
+  return a;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
-// Porter les clients sur la facture (la passe du worker)
+// Suivre les clients (la passe du worker)
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface DepsPasseAgences {
   stripe: Configure | null;
   prix: PrixAgence;
-  abonnements: Pick<PgAbonnementsAgenceStore, 'aFacturer' | 'noter' | 'finir' | 'aligner'>;
+  abonnements: Pick<PgAbonnementsAgenceStore, 'comptes' | 'enregistrer' | 'majStatut' | 'noter' | 'finir' | 'deLEspace' | 'aligner'>;
+  /** Le client Stripe de l'espace. */
+  clients: { clientDe(tenantId: string, livemode: boolean): Promise<string | null> };
+  verrous: Pick<VerrousCourts, 'prendre' | 'relacher'>;
   /** Une suspension se dit à l'agence, une fois par abonnement (`creerAlertesAgence`). Ne lève jamais. */
   prevenirSuspension(tenantId: string, abonnementId: string): Promise<void>;
   alerter(cle: string, texte: string): void;
   now?: () => Date;
 }
 
-/** Les lignes à écrire pour qu'un prix porte exactement `voulu`. Une ligne en double (posée à la main) est retirée. */
-function lignesPour(lignes: readonly LigneAbonnement[], prix: string, voulu: number): LignePosee[] {
-  const [premiere, ...doublons] = lignes.filter((l) => l.prix === prix);
-  const trop: LignePosee[] = doublons.map((l) => ({ id: l.id, quantite: 0 }));
-  if (premiere === undefined) return voulu > 0 ? [{ prix, quantite: voulu }] : [];
-  return premiere.quantite === voulu ? trop : [{ id: premiere.id, quantite: voulu }, ...trop];
-}
+/** Le mois d'un client commence une heure après : une erreur de l'agence se défait d'ici là sans rien payer. */
+const DEBUT_DU_MOIS_MS = 3_600_000;
+/** 🔴 Deux passes ensemble créeraient deux abonnements au même client : une seule écrit, le temps de cent gestes au plus. */
+const DUREE_VERROU_PASSE_MS = 600_000;
+const GESTES_PAR_PASSE = 100;
 
-/** Une baisse se porte dans les dernières vingt-quatre heures du mois payé : la passe a la journée pour la poser avant le renouvellement. */
-const BAISSE_AVANT_LA_FIN_MS = 86_400_000;
-
-/** Un abonnement : lu chez Stripe d'abord, écrit seulement s'il diffère. Rejouable : une réponse perdue se relit au tour suivant. */
-async function porter(d: DepsPasseAgences, s: Configure, a: AFacturer): Promise<boolean> {
-  const lu = await relire(s, d.prix, a.abonnementId);
-  // Fini chez Stripe sans que son événement nous soit parvenu : la passe le rattrape.
-  if (lu.statut === 'canceled' || lu.statut === 'unpaid' || lu.statut === 'incomplete_expired') {
-    // Un `unpaid` reste vivant chez Stripe, qui le prélèverait encore : résilié là-bas aussi, comme par le webhook.
-    if (lu.statut === 'unpaid') {
-      await resilierImpaye({ stripe: s, alerter: async (texte) => d.alerter(`agence-resiliation:${a.abonnementId}`, texte) }, a.abonnementId, 'Abonnement d’agence');
+/** Les abonnements de l'agence tels que Stripe les dit, rangés chez nous. `null` : l'un d'eux est illisible, rien ne s'écrit (il serait facturé deux fois). */
+async function relireLeCompte(d: DepsPasseAgences, s: Configure, e: EtatDuCompte, customerId: string): Promise<{ carte: boolean; vivants: AbonnementVendu[]; lus: Map<string, AbonnementLu> } | null> {
+  const maintenant = d.now?.() ?? new Date();
+  const resilier = (id: string) => resilierImpaye({ stripe: s, alerter: async (texte) => d.alerter(`agence-resiliation:${id}`, texte) }, id, 'Abonnement d’agence');
+  const connus = new Set([...(e.maitre ? [e.maitre] : []), ...e.vivants].map((a) => a.abonnementId));
+  const lus = new Map((await listerAbonnementsStripe(s.transport, { cle: s.cle, customerId }))
+    .filter((a) => a.metadonnees.produit === PRODUIT_AGENCE && a.metadonnees.tenant_id === e.tenantId).map((a) => [a.id, a]));
+  // Vivant chez nous, absent de sa liste : fini chez Stripe sans que son événement nous soit parvenu.
+  for (const id of connus) if (!lus.has(id)) lus.set(id, await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: id }));
+  let carte = false;
+  let refusee = false;
+  let lisible = true;
+  const vivants: AbonnementVendu[] = [];
+  for (const a of lus.values()) {
+    if (FINI_CHEZ_STRIPE.has(a.statut)) {
+      if (!connus.has(a.id)) continue;
+      // Un `unpaid` reste vivant chez Stripe, qui le prélèverait encore : résilié là-bas aussi, comme par le webhook.
+      if (a.statut === 'unpaid') await resilier(a.id);
+      const fini = await finirChezNous({ finir: (...x) => d.abonnements.finir(...x), deLEspace: (t) => d.abonnements.deLEspace(t), resilier }, a.id, a.statut === 'unpaid' ? 'impaye' : 'resiliation', maintenant);
+      refusee ||= fini?.finRaison === 'impaye';
+      continue;
     }
-    await d.abonnements.finir(a.abonnementId, lu.statut === 'unpaid' ? 'impaye' : 'resiliation', (d.now ?? (() => new Date()))());
-    return true;
+    const vendu = venduDe(d.prix, a);
+    if (vendu === undefined) {
+      lisible = false;
+      d.alerter(`agence-abonnement-illisible:${a.id}`, `L'abonnement ${a.id} de l'agence ${e.tenantId} porte un prix ou un client que ce worker ne connaît pas : ses clients ne se facturent plus tant qu'il n'est pas réglé chez Stripe.`);
+      continue;
+    }
+    if (!connus.has(a.id)) {
+      // La réponse de Stripe s'était perdue : l'abonnement existe, il se range au lieu de se recréer.
+      const { etat } = await d.abonnements.enregistrer({ tenantId: e.tenantId, abonnementId: a.id, livemode: s.livemode, vendu, periodeFin: null, finPrevueLe: a.finPrevueLe });
+      if (etat !== 'enregistre') {
+        d.alerter(`agence-${etat}:${a.id}`, `L'agence ${e.tenantId} paie l'abonnement ${a.id} chez Stripe, ${etat === 'doublon' ? 'en double d’un autre' : 'fini chez nous'} : à résilier à la main.`);
+        continue;
+      }
+      if (a.statut === 'past_due') await d.abonnements.majStatut(a.id, 'en_retard', null);
+    }
+    if (vendu === null) {
+      if (e.carteNeuve && a.id === e.maitre?.abonnementId) {
+        if (a.carte === null) {
+          d.alerter(`agence-sans-carte:${a.id}`, `L'abonnement ${a.id} de l'agence ${e.tenantId} ne porte aucune carte chez Stripe : ses clients ne se facturent pas.`);
+          continue;
+        }
+        await poserCarteParDefaut(s.transport, { cle: s.cle, customerId, carte: a.carte, idempotence: `agence-carte-${a.id}` });
+      }
+      carte ||= a.id === e.maitre?.abonnementId;
+    } else {
+      vivants.push({ abonnementId: a.id, livemode: s.livemode, vendu, finPrevueLe: a.finPrevueLe, nom: null, periodeFin: a.ancre !== null && a.ancre > maintenant ? null : a.periodeFin });
+    }
+    await d.abonnements.noter(a.id, { vendu, finPrevueLe: a.finPrevueLe });
   }
-  if (lu.statut !== 'active') return false;
-  if (somme(lu.detail, d.prix.agence) < 1) {
-    d.alerter(`agence-sans-ligne:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) n'a plus sa ligne à 0 € chez Stripe : à régler à la main.`);
-    return false;
-  }
-  // Une ligne à un prix qui n'est plus le nôtre (une option retirée de la vente, une ligne posée à la main) : l'agence la paie, et rien ne
-  // la montre ni ne l'arrête.
-  const inconnues = lu.detail.filter((l) => l.quantite > 0 && !prixConnus(d.prix).includes(l.prix));
-  if (inconnues.length > 0) d.alerter(`agence-ligne-inconnue:${a.abonnementId}`, `L'abonnement d'agence ${a.abonnementId} (espace ${a.tenantId}) porte chez Stripe une ligne que ce worker ne connaît pas : ${inconnues.map((l) => l.prix).join(', ')}. À retirer ou à remettre en vente.`);
-  // Une option prise dont ce worker n'a pas le prix ne se facture pas : il est posé dans l'API seule, ou il a été retiré.
-  const vendues = optionsEnVente(d.prix);
-  const sansPrix = a.voulu.options.filter((o) => !vendues.includes(o));
-  if (sansPrix.length > 0) d.alerter(`agence-option-sans-prix:${a.abonnementId}`, `L'agence ${a.tenantId} a pris une option que ce worker ne sait pas facturer, son prix Stripe manque : ${sansPrix.join(', ')}.`);
-  const sansLigne = d.prix.ligne === '';
-  if (sansLigne && a.lignesDuMois > 0) d.alerter(`agence-ligne-sans-prix:${a.abonnementId}`, `L'agence ${a.tenantId} a pris la ligne de crédit pour ${a.lignesDuMois} client(s), que ce worker ne sait pas facturer : STRIPE_PRIX_AGENCE_LIGNE manque.`);
-  const voulu: Quantites = { ...a.voulu, lignes: sansLigne ? 0 : a.voulu.lignes, options: a.voulu.options.filter((o) => vendues.includes(o)) };
-  const finDuMois = lu.periodeFin === null || lu.periodeFin.getTime() - (d.now ?? (() => new Date()))().getTime() <= BAISSE_AVANT_LA_FIN_MS;
-  // Un ajout se paie tout de suite, au prorata ; une baisse attend la fin du mois payé, sans avoir. Jamais les deux d'un même geste.
-  // 🔴 Une ligne de crédit arrêtée sert jusqu'à la fin du mois : elle garde sa place, celle d'un autre client s'y ajoute. Le dernier jour,
-  // la baisse est peut-être déjà portée : la recompter la facturerait une seconde fois.
-  const du = duCeMois(lu, finDuMois || sansLigne ? voulu : { ...voulu, lignes: a.lignesDuMois });
-  const ajout = du !== lu;
-  const { premier, solo, pro, lignes: nLignes, options } = ajout || !finDuMois ? du : voulu;
-  const lignes = !ajout && !finDuMois ? [] : ([
-    [d.prix.premier.solo, premier === 'solo' ? 1 : 0], [d.prix.premier.pro, premier === 'pro' ? 1 : 0], [d.prix.solo, solo], [d.prix.pro, pro],
-    ...(sansLigne ? [] : [[d.prix.ligne, nLignes] as const]),
-    ...vendues.map((o) => [d.prix.options[o], options.includes(o) ? 1 : 0] as const),
-  ] as const).flatMap(([prix, n]) => lignesPour(lu.detail, prix, n));
-  if (lignes.length === 0) {
-    await d.abonnements.noter(a.abonnementId, lu);
-    return false;
-  }
-  if (!(await prixJustes(s, d.prix))) {
-    d.alerter('agence-prix', 'Les prix de l’offre agence ne sont pas ceux attendus chez Stripe : les clients des agences ne sont plus portés sur leur facture.');
-    return false;
-  }
-  const apres = await poserLignesAbonnement(s.transport, { cle: s.cle, abonnementId: a.abonnementId, lignes, prorata: ajout, idempotence: `agence-lignes-${randomUUID()}` });
-  await d.abonnements.noter(a.abonnementId, { ...quantites(apres, d.prix), finPrevueLe: lu.finPrevueLe });
-  return true;
+  // Sa carte est refusée : rien de neuf ne s'y facture, même si elle a été lue avant l'impayé.
+  return lisible ? { carte: carte && !refusee, vivants, lus } : null;
 }
 
-/** La passe : les factures suivent les clients, puis l'état des agences suit leurs paiements. L'échec d'une agence n'arrête pas les autres. */
+/** Une agence : lue chez Stripe d'abord, écrite seulement si elle diffère. Rejouable : une réponse perdue se relit au tour suivant. */
+async function suivre(d: DepsPasseAgences, s: Configure, e: EtatDuCompte, refusee: (err: StripeError, quoi: string) => void): Promise<number> {
+  const heure = (): number => (d.now?.() ?? new Date()).getTime();
+  const gestesDe = (vivants: AbonnementVendu[], peutAjouter: boolean) =>
+    gestesDuCompte(vendusVoulus({ ...e, vivants }), vivants, { peutAjouter: peutAjouter && !e.suspendue && e.maitre?.statut === 'actif', maintenant: heure() });
+  // Rien à changer, et tout relu depuis moins d'un jour : aucun appel à Stripe.
+  if (!e.aRelire && gestesDe(e.vivants, true).length === 0) return 0;
+  const customerId = await d.clients.clientDe(e.tenantId, s.livemode);
+  if (customerId === null) {
+    d.alerter(`agence-sans-client:${e.tenantId}`, `L'agence ${e.tenantId} a un abonnement et aucun client Stripe chez nous : ses clients ne se facturent pas.`);
+    return 0;
+  }
+  const prise = await d.verrous.prendre([[`agence.compte:${e.tenantId}`, DUREE_VERROU_PASSE_MS]]);
+  if (prise === null) return 0;
+  try {
+    const compte = await relireLeCompte(d, s, e, customerId);
+    if (compte === null) return 0;
+    let gestes = gestesDe(compte.vivants, compte.carte).slice(0, GESTES_PAR_PASSE);
+    if (gestes.some((g) => g.type === 'creer' || g.type === 'prix') && !(await prixJustes(s, d.prix))) {
+      d.alerter('agence-prix', 'Les prix de l’offre agence ne sont pas ceux attendus chez Stripe : les nouveaux clients des agences ne se facturent plus.');
+      gestes = gestes.filter((g) => g.type === 'arreter' || g.type === 'reprendre');
+    }
+    const noms = new Map(e.clients.map((c) => [c.id, c.nom]));
+    let faits = 0;
+    for (const g of gestes) {
+      const vendu = g.type === 'creer' || g.type === 'prix' ? g.vendu : g.abonnement.vendu;
+      // Écrites sur chaque facture : elle dit quelle formule elle paie.
+      const formule: Record<string, string> = vendu.objet === 'client' ? { formule: vendu.formule } : {};
+      const prix = prixDe(d.prix, vendu);
+      if (prix === '' && g.type === 'creer') {
+        d.alerter(`agence-sans-prix:${e.tenantId}:${vendu.objet}`, `L'agence ${e.tenantId} a pris « ${vendu.objet} », que ce worker ne sait pas facturer : son prix Stripe manque.`);
+        continue;
+      }
+      try {
+        if (g.type === 'creer') {
+          const nom = 'clientId' in vendu ? (noms.get(vendu.clientId) ?? '').slice(0, 200) : '';
+          const cree = await creerAbonnementAuMois(s.transport, {
+            cle: s.cle, customerId, prix, debut: new Date(heure() + DEBUT_DU_MOIS_MS), idempotence: `agence-${cleDe(vendu)}-${randomUUID()}`,
+            description: nom === '' ? vendu.objet : `${vendu.objet} : ${nom}`,
+            metadonnees: { tenant_id: e.tenantId, produit: PRODUIT_AGENCE, objet: vendu.objet, ...formule, ...('clientId' in vendu ? { client_id: vendu.clientId, client_nom: nom } : {}) },
+          });
+          await d.abonnements.enregistrer({ tenantId: e.tenantId, abonnementId: cree.id, livemode: s.livemode, vendu, periodeFin: null, finPrevueLe: null });
+        } else if (g.type === 'prix') {
+          const ligne = compte.lus.get(g.abonnement.abonnementId)!.lignes[0]!;
+          const a = await changerPrixAbonnement(s.transport, {
+            cle: s.cle, abonnementId: g.abonnement.abonnementId, ligneId: ligne.id, prix, difference: g.difference, metadonnees: formule, idempotence: `agence-prix-${randomUUID()}`,
+          });
+          await d.abonnements.noter(a.id, { vendu, finPrevueLe: a.finPrevueLe });
+        } else {
+          const { finPrevueLe, finDatee } = await changerFinAbonnement(s.transport, {
+            cle: s.cle, abonnementId: g.abonnement.abonnementId, resilier: g.type === 'arreter', idempotence: `agence-fin-${randomUUID()}`,
+          });
+          if (finDatee) d.alerter(`agence-fin-datee:${g.abonnement.abonnementId}`, `L'abonnement ${g.abonnement.abonnementId} de l'agence ${e.tenantId} a une fin posée à la main chez Stripe : à y retirer pour qu'il continue.`);
+          await d.abonnements.noter(g.abonnement.abonnementId, { vendu, finPrevueLe });
+        }
+        faits += 1;
+      } catch (err) {
+        if (!(err instanceof StripeError)) throw err;
+        refusee(err, `${g.type} ${cleDe(vendu)}`);
+      }
+    }
+    return faits;
+  } finally {
+    await d.verrous.relacher(prise);
+  }
+}
+
+/** La passe : les abonnements suivent les clients, puis l'état des agences suit leurs paiements. L'échec d'une agence n'arrête pas les autres. */
 export async function porterLesClients(d: DepsPasseAgences): Promise<{ portes: number; echecs: number; suspendues: number; reprises: number }> {
   let portes = 0;
   let echecs = 0;
   const s = d.stripe;
+  const comptes = await d.abonnements.comptes(null);
   if (s !== null && agenceEnVente(d)) {
-    for (const a of await d.abonnements.aFacturer()) {
-      if (a.livemode !== s.livemode) continue;
+    for (const e of comptes) {
+      if ((e.maitre ?? e.vivants[0])?.livemode !== s.livemode) continue;
+      const refusee = (err: StripeError, quoi: string): void => {
+        echecs += 1;
+        journaliser('error', 'agence_facture_non_portee', { tenantId: e.tenantId, quoi, status: err.status, code: err.code, err: err.message });
+        d.alerter(`agence-facture:${e.tenantId}`, `La facturation de l'agence ${e.tenantId} ne suit plus ses clients : Stripe refuse (${err.status ?? 'réseau'}, ${quoi}). Nouvel essai dans dix minutes.`);
+      };
       try {
-        if (await porter(d, s, a)) portes += 1;
+        portes += await suivre(d, s, e, refusee);
       } catch (err) {
         if (!(err instanceof StripeError)) throw err;
-        echecs += 1;
-        journaliser('error', 'agence_facture_non_portee', { tenantId: a.tenantId, abonnement: a.abonnementId, status: err.status, code: err.code, err: err.message });
-        d.alerter(`agence-facture:${a.abonnementId}`, `La facture de l'agence ${a.tenantId} (${a.abonnementId}) ne suit plus ses clients : Stripe refuse (${err.status ?? 'réseau'}). Nouvel essai dans dix minutes.`);
+        refusee(err, 'lecture');
       }
     }
-  } else if ((await d.abonnements.aFacturer()).length > 0) {
-    d.alerter('agence-non-reglee', 'Des agences ont des clients à facturer, mais ce worker n’a pas les prix Stripe de l’offre agence (ou la clé) : leurs clients ne sont pas portés sur leur facture.');
+  } else if (comptes.length > 0) {
+    d.alerter('agence-non-reglee', 'Des agences ont des clients à facturer, mais ce worker n’a pas les prix Stripe de l’offre agence (ou la clé) : leurs clients ne se facturent pas.');
   }
   const r = await d.abonnements.aligner(null);
   for (const g of r.suspendues) {

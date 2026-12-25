@@ -16,7 +16,7 @@ import { mcpAgenceInerte } from './routes-inertes';
 const uuid = (n: number): string => `${String(n).repeat(8)}-0000-4000-8000-000000000000`;
 const [AGENCE, CLIENT, D_UNE_AUTRE, DIRECT, PATRON, PATRON_CHEZ_LE_CLIENT] = [1, 2, 3, 4, 8, 9].map(uuid) as [string, string, string, string, string, string];
 const BOUTIQUE = {
-  id: CLIENT, code: 'ABC', nom: 'Boutique', formule: 'solo', numero: null, creditMessagesMicroEur: 0, utilisateurs: 1,
+  id: CLIENT, code: 'ABC', nom: 'Boutique', formule: 'solo', formulePayee: null, numero: null, creditMessagesMicroEur: 0, utilisateurs: 1,
   ia: { mode: 'budget', donneMicroEur: 20_000_000, resteMicroEur: 5_500_000, coutDuMoisMicroEur: 3_210_000 }, ligne: { etat: null, jusquAu: null, numeroDessus: false },
 } satisfies EspaceMarchand;
 

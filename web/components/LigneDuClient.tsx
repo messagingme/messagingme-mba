@@ -51,8 +51,8 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
     } : {
       titre: t(`Arrêter la ligne de crédit de ${c.nom}`, `Stop the credit line of ${c.nom}`),
       message: numeroDessus
-        ? t('Le mois entamé est dû : elle marche jusqu’à la prochaine facture. Ensuite, ce numéro n’envoie plus aucun message, réponses comprises, tant que vous ne la reprenez pas.',
-          'The month started is due: it works until the next invoice. After that, this number sends no message at all, replies included, until you take it again.')
+        ? t('Le mois entamé est dû : elle marche jusqu’à la fin de son mois. Ensuite, ce numéro n’envoie plus aucun message, réponses comprises, tant que vous ne la reprenez pas.',
+          'The month started is due: it works until the end of its month. After that, this number sends no message at all, replies included, until you take it again.')
         : connecte ? t('Son numéro ne passe pas par elle : elle s’arrête tout de suite, sans rien payer.', 'Their number does not go through it: it stops right away, with nothing to pay.')
         : t('Son numéro n’est pas encore connecté : elle s’arrête tout de suite, sans rien payer.', 'Their number is not connected yet: it stops right away, with nothing to pay.'),
       confirmer: t('Arrêter la ligne de crédit', 'Stop the credit line'),

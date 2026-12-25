@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -13,14 +13,13 @@ import { OngletCreditIA } from '@/components/OngletCreditIA';
 import { OptionsAgence } from '@/components/OptionsAgence';
 import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
-import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type ClientPaye, type PrixAgence, type VueAgence, type VueOptionAgence } from '@/lib/api/agence';
+import { lireAgence, ouvrirAgence, payerAgence, portailAgence, type AbonnementAgence, type LigneDuCompte, type PrixAgence, type VueAgence } from '@/lib/api/agence';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { dayLabel } from '@/lib/day';
+import { titreVendu } from '@/lib/historique-agence';
 import { ApiError, erreurDeChargement } from '@/lib/http';
 import { useLocale, useT } from '@/lib/i18n';
 import { balise } from '@/lib/locale';
-import { nomDeLOffre } from '@/lib/offre';
-import { titreOption } from '@/lib/options-agence';
 import type { Session } from '@/lib/session';
 import { cardCls } from '@/lib/ui';
 import { useChargement } from '@/lib/use-chargement';
@@ -28,8 +27,8 @@ import { relireOffre } from '@/lib/use-offre';
 
 /**
  * DEVENIR UNE AGENCE (0380), sans payer (0384) : un clic ouvre l'espace d'agence. Ouvert, c'est son onglet « Facturation » : sa
- * carte (la page se relit seule le temps que Stripe confirme), ce que coûte chacun de ses clients ce mois-ci, ses options, ses factures, tout ce
- * qui s'est passé sur son compte, puis le Crédit IA qui paie leur IA. Le mois, les factures et l'historique s'exportent.
+ * carte (la page se relit seule le temps que Stripe confirme), ce que coûte chacun de ses clients et jusqu'à quand il est payé, ses options, ses
+ * factures, tout ce qui s'est passé sur son compte, puis le Crédit IA qui paie leur IA. Le compte, les factures et l'historique s'exportent.
  * Suspendue par un impayé, l'agence règle ou reprend ici.
  */
 export default function AgencePage() {
@@ -155,7 +154,7 @@ function Agence({ session }: { session: Session }) {
             <>
               {retour === 'recu' && enRegle && <MbaNotice kind="success" testid="agence-ouverte">{t('Votre carte est enregistrée : vous pouvez inviter vos clients.', 'Your card is saved: you can invite your clients.')}</MbaNotice>}
               {carteRequise && !attend && retour !== 'recu' && (vue.enVente ? <Carte prix={vue.prix} euros={euros} enCours={enCours} onClick={() => { void versStripe(payerAgence); }} /> : <Bientot />)}
-              {a && vivant && <CeMois a={a} clients={vue.clients} options={vue.options ?? []} prixLigne={vue.prix.ligne} euros={euros} jour={jour} />}
+              {a && vivant && <Compte a={a} euros={euros} jour={jour} />}
               <div className="flex flex-wrap gap-2">
                 {retour === 'recu' && enRegle && <Link href="/clients" className={classesBouton('principal')} data-testid="agence-clients">{t('Aller à mes clients', 'Go to my clients')}</Link>}
                 {a && vivant && <Portail enCours={enCours} onClick={() => { void versStripe(portailAgence); }} />}
@@ -167,8 +166,7 @@ function Agence({ session }: { session: Session }) {
                 )}
               </div>
               {a && vivant && (vue.options ?? []).length > 0 && (
-                <OptionsAgence tenantId={tenantId} options={vue.options ?? []} finDuMois={a.periodeFin === null ? null : jour(a.periodeFin)}
-                  rienAPayer={a.totalCentimes === 0} euros={euros} relire={charger} />
+                <OptionsAgence tenantId={tenantId} options={vue.options ?? []} euros={euros} jour={jour} relire={charger} />
               )}
               <FacturesEspace tenantId={tenantId} agence />
               <HistoriqueAgence tenantId={tenantId} euros={euros} />
@@ -220,7 +218,7 @@ function Portail({ enCours, onClick }: { enCours: boolean; onClick: () => void }
   const t = useT();
   return (
     <Bouton variante="secondaire" enCours={enCours} disabled={enCours} onClick={onClick} data-testid="agence-portail">
-      {t('Carte, factures et résiliation', 'Card, invoices and cancellation')}
+      {t('Changer de carte', 'Change your card')}
     </Bouton>
   );
 }
@@ -233,8 +231,8 @@ function Carte({ prix, euros, enCours, onClick }: { prix: PrixAgence; euros: (ce
       <div>
         <h2 className="text-base font-semibold text-ink-900">{t('Votre carte', 'Your card')}</h2>
         <p className="mt-1 text-sm text-ink-700">
-          {t('Elle vous permet d’inviter vos clients et de leur donner Solo ou Pro. Rien n’est débité aujourd’hui : un client compte à partir du jour où son numéro WhatsApp est connecté. Tout mois entamé est dû.',
-            'It lets you invite your clients and give them Solo or Pro. Nothing is charged today: a client counts from the day their WhatsApp number is connected. Any month started is due.')}
+          {t('Elle vous permet d’inviter vos clients et de leur donner Solo ou Pro. Rien n’est débité aujourd’hui : un client se paie au mois, à partir du jour où son numéro WhatsApp est connecté. Tout mois entamé est dû.',
+            'It lets you invite your clients and give them Solo or Pro. Nothing is charged today: a client is paid monthly, from the day their WhatsApp number is connected. Any month started is due.')}
         </p>
       </div>
       <Grille prix={prix} euros={euros} />
@@ -291,110 +289,69 @@ function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) =>
 }
 
 /**
- * CE MOIS-CI : ce que chaque client coûte. Une place déjà payée que plus aucun client n'occupe se lit à part : elle sert au prochain,
- * jusqu'à la fin du mois. 🔴 Le total et la place libre viennent du serveur (`moisDeLAgence`) : l'écran n'additionne rien.
+ * CE QUE PAIE L'AGENCE, ligne par ligne : chaque client, chaque ligne de crédit et chaque option a son mois, son prix et sa date.
+ * 🔴 Les prix et le total viennent du serveur (`compteDeLAgence`) : l'écran n'additionne rien.
  */
-function CeMois({ a, clients, options, prixLigne, euros, jour }: {
-  a: AbonnementAgence; clients: ClientPaye[] | undefined; options: VueOptionAgence[]; prixLigne: number | undefined; euros: (centimes: number) => string; jour: (iso: string) => string;
-}) {
+function Compte({ a, euros, jour }: { a: AbonnementAgence; euros: (centimes: number) => string; jour: (iso: string) => string }) {
   const t = useT();
-  const lignes = clients ?? [];
-  const dues = options.filter((o) => o.prise || o.payee);
-  const libre = a.libreCentimes ?? 0;
-  const finies = a.lignesFiniesCentimes ?? 0;
-  const ligneDe = (c: ClientPaye): string => t(`Ligne de crédit, ${c.nom}`, `Credit line, ${c.nom}`);
-  const lignesArretees = t('Ligne de crédit arrêtée, payée jusqu’à la prochaine facture', 'Credit line stopped, paid until the next invoice');
-  const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Facturé depuis le', 'Billed since'), t('Par mois, HT', 'Per month, excl. VAT')];
-  const placeLibre = t('Place déjà payée, libre pour un autre client', 'Place already paid, free for another client');
+  const lignes = a.lignes;
+  const nom = (l: LigneDuCompte): string => (l.clientId === null ? titreVendu(l, t) : l.nom ?? t('Ancien client', 'Former client'));
+  const quoi = (l: LigneDuCompte): string => (l.objet === 'client' ? titreVendu({ objet: l.objet, formule: l.formule }, t) : l.objet === 'ligne' ? titreVendu(l, t) : t('Option', 'Option'));
+  const suite = (l: LigneDuCompte): string => (l.arretee
+    ? l.payeJusquAu === null ? t('S’arrête, rien à payer', 'Stops, nothing to pay') : t(`S’arrête le ${jour(l.payeJusquAu)}`, `Stops on ${jour(l.payeJusquAu)}`)
+    : l.payeJusquAu === null ? t('Première facture dans les heures qui viennent', 'First invoice in the next few hours') : jour(l.payeJusquAu));
+  const entetes = [t('Client', 'Client'), t('Formule', 'Plan'), t('Prochaine facture', 'Next invoice'), t('Par mois, HT', 'Per month, excl. VAT')];
 
   function exporter(): void {
-    const corps = [
-      ...lignes.flatMap((c) => [
-        [c.nom, nomDeLOffre(c.formule, t), c.depuis.slice(0, 10), (c.centimes / 100).toFixed(2)],
-        ...(c.ligne && prixLigne !== undefined ? [[ligneDe(c), t('Option', 'Option'), '', (prixLigne / 100).toFixed(2)]] : []),
-      ]),
-      ...dues.map((o) => [titreOption(o.option, t), t('Option', 'Option'), '', (o.centimes / 100).toFixed(2)]),
-      ...(libre > 0 ? [[placeLibre, '', '', (libre / 100).toFixed(2)]] : []),
-      ...(finies > 0 ? [[lignesArretees, '', '', (finies / 100).toFixed(2)]] : []),
-    ];
-    downloadCsv(`${t('clients-du-mois', 'clients-this-month')}-${new Date().toISOString().slice(0, 10)}.csv`, toCsv([...entetes.slice(0, 3), `${entetes[3]} (EUR)`], corps));
+    downloadCsv(`${t('abonnements-agence', 'agency-subscriptions')}-${new Date().toISOString().slice(0, 10)}.csv`,
+      toCsv([...entetes.slice(0, 3), `${entetes[3]} (EUR)`], lignes.map((l) => [nom(l), quoi(l), suite(l), (l.centimes / 100).toFixed(2)])));
   }
 
   return (
-    <section id="agence-ce-mois" className={cardCls} data-testid="agence-abonnement">
+    <section id="agence-compte" className={cardCls} data-testid="agence-abonnement">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-base font-semibold text-ink-900">{t('Ce mois-ci', 'This month')}</h2>
-        {lignes.length + dues.length > 0 && (
+        <h2 className="text-base font-semibold text-ink-900">{t('Ce que vous payez', 'What you pay')}</h2>
+        {lignes.length > 0 && (
           <div className="sans-impression flex gap-2">
             <Bouton variante="secondaire" taille="petite" onClick={exporter} data-testid="mois-csv">CSV</Bouton>
-            <BoutonPdf zone="agence-ce-mois" />
+            <BoutonPdf zone="agence-compte" />
           </div>
         )}
       </div>
-      {lignes.length + dues.length + libre + finies > 0 && (
+      {lignes.length > 0 && (
         <table className="mt-3 w-full text-left text-sm" data-testid="agence-mois">
           <thead className="text-xs text-ink-500">
             <tr>{entetes.map((e, i) => <th key={e} className={`py-2 font-medium ${i === 3 ? 'text-right' : 'pr-4'}`}>{e}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-ink-100 border-t border-ink-100">
-            {lignes.map((c) => (
-              <Fragment key={c.id}>
-              <tr>
-                <th scope="row" className="py-2 pr-4 font-medium text-ink-900">
-                  {c.nom}
-                  {c.premier && <span className="ml-2 text-xs font-normal text-ink-500">{t('premier client, prix normal', 'first client, normal price')}</span>}
+            {lignes.map((l) => (
+              <tr key={`${l.objet}:${l.clientId ?? ''}`} className={l.arretee ? 'text-ink-500' : 'text-ink-700'} data-testid={`compte-${l.objet}${l.clientId === null ? '' : `-${l.clientId}`}`}>
+                <th scope="row" className={`py-2 pr-4 ${l.arretee ? 'font-normal' : 'font-medium text-ink-900'}`}>
+                  {nom(l)}
+                  {l.premier && !l.arretee && <span className="ml-2 text-xs font-normal text-ink-500">{t('premier client, prix normal', 'first client, normal price')}</span>}
                 </th>
-                <td className="py-2 pr-4 text-ink-700">{nomDeLOffre(c.formule, t)}</td>
-                <td className="py-2 pr-4 text-ink-700">{jour(c.depuis)}</td>
-                <td className="py-2 text-right tabular-nums text-ink-900">{euros(c.centimes)}</td>
-              </tr>
-              {c.ligne && prixLigne !== undefined && (
-                <tr data-testid={`mois-ligne-${c.id}`}>
-                  <th scope="row" className="py-2 pr-4 font-medium text-ink-900">{ligneDe(c)}</th>
-                  <td className="py-2 pr-4 text-ink-700">{t('Option', 'Option')}</td>
-                  <td className="py-2 pr-4 text-ink-700" />
-                  <td className="py-2 text-right tabular-nums text-ink-900">{euros(prixLigne)}</td>
-                </tr>
-              )}
-              </Fragment>
-            ))}
-            {dues.map((o) => (
-              <tr key={o.option} data-testid={`mois-option-${o.option}`}>
-                <th scope="row" className="py-2 pr-4 font-medium text-ink-900">{titreOption(o.option, t)}</th>
-                <td className="py-2 pr-4 text-ink-700">{t('Option', 'Option')}</td>
-                <td className="py-2 pr-4 text-ink-700" />
-                <td className="py-2 text-right tabular-nums text-ink-900">{euros(o.centimes)}</td>
+                <td className="py-2 pr-4">{quoi(l)}</td>
+                <td className="py-2 pr-4">{suite(l)}</td>
+                <td className={`py-2 text-right tabular-nums ${l.arretee ? '' : 'text-ink-900'}`}>{euros(l.centimes)}</td>
               </tr>
             ))}
-            {libre > 0 && (
-              <tr data-testid="agence-place-libre">
-                <th scope="row" colSpan={3} className="py-2 pr-4 font-normal text-ink-500">{placeLibre}</th>
-                <td className="py-2 text-right tabular-nums text-ink-500">{euros(libre)}</td>
-              </tr>
-            )}
-            {finies > 0 && (
-              <tr data-testid="agence-lignes-finies">
-                <th scope="row" colSpan={3} className="py-2 pr-4 font-normal text-ink-500">{lignesArretees}</th>
-                <td className="py-2 text-right tabular-nums text-ink-500">{euros(finies)}</td>
-              </tr>
-            )}
           </tbody>
         </table>
       )}
       <p className="mt-3 flex justify-between gap-4 border-t border-ink-100 pt-3 text-sm font-semibold text-ink-900">
-        <span>{t('Total du mois, HT', 'Total for the month, excl. VAT')}</span>
+        <span>{t('Total par mois, HT', 'Total per month, excl. VAT')}</span>
         <span className="tabular-nums" data-testid="agence-total">{euros(a.totalCentimes)}</span>
       </p>
-      <p className="mt-3 text-sm text-ink-700">
-        {a.finPrevueLe !== null
-          ? t(`Votre abonnement s’arrête le ${jour(a.finPrevueLe)} : vos clients passeront en Free.`, `Your subscription ends on ${jour(a.finPrevueLe)}: your clients will move to Free.`)
-          : a.totalCentimes === 0
-            ? t('Aucun client à payer pour l’instant.', 'No client to pay for yet.')
-            : a.periodeFin !== null && t(`Prochaine facture le ${jour(a.periodeFin)}.`, `Next invoice on ${jour(a.periodeFin)}.`)}
-      </p>
-      <p className="mt-1 text-sm text-ink-500" data-testid="agence-regle">
-        {t('Tout mois entamé est dû : un client qui s’arrête n’est pas remboursé, sa place reste à vous jusqu’à la prochaine facture. Un client ajouté en cours de mois est compté au prorata sur la facture suivante.',
-          'Any month started is due: a client who stops is not refunded, their place stays yours until the next invoice. A client added during the month is counted pro rata on the next invoice.')}
+      {(a.finPrevueLe !== null || lignes.length === 0) && (
+        <p className="mt-3 text-sm text-ink-700">
+          {a.finPrevueLe !== null
+            ? t(`Votre abonnement s’arrête le ${jour(a.finPrevueLe)} : vos clients passeront en Free.`, `Your subscription ends on ${jour(a.finPrevueLe)}: your clients will move to Free.`)
+            : t('Aucun client à payer pour l’instant.', 'No client to pay for yet.')}
+        </p>
+      )}
+      <p className="mt-3 text-sm text-ink-500" data-testid="agence-regle">
+        {t('Chaque client a son mois : pris le 10 avril, il est payé jusqu’au 10 mai, puis renouvelé à cette date. Arrêté avant, il garde sa formule jusqu’au 10 mai. Tout mois entamé est dû.',
+          'Each client has their own month: taken on April 10, they are paid until May 10, then renewed on that date. Stopped earlier, they keep their plan until May 10. Any month started is due.')}
       </p>
     </section>
   );

@@ -34,6 +34,8 @@ export interface EspaceMarchand {
   nom: string;
   /** Celle que l'agence a choisie : agence suspendue, l'espace est en Free sans la perdre. */
   formule: FormuleAgence;
+  /** Une formule plus haute que l'agence a arrêtée : il la garde jusqu'à la fin du mois payé (`jusquAu`, `null` tant qu'il n'est pas facturé). */
+  formulePayee: { formule: 'solo' | 'pro'; jusquAu: string | null } | null;
   numero: NumeroDuMarchand | null;
   ia: IaDuMarchand;
   creditMessagesMicroEur: number;
@@ -74,7 +76,7 @@ export class PgAgencesStore {
     const r = await this.pool.query<LigneAgence & { est_client: boolean; carte_requise: boolean }>(
       `select g.id, g.tenant_id, g.nom, g.plafond_free, g.suspendue_le, g.suspendue_par, g.options,
               exists (select 1 from tenants t where t.id = $2::uuid and t.agence_id = g.id) as est_client,
-              g.libre_service and not exists (select 1 from abonnements_agence a where a.tenant_id = g.tenant_id and a.fini_le is null) as carte_requise
+              g.libre_service and not exists (select 1 from abonnements_agence a where a.tenant_id = g.tenant_id and a.objet = 'agence' and a.fini_le is null) as carte_requise
          from agences g where g.tenant_id = $1`,
       [tenantId, clientId],
     );
@@ -134,7 +136,7 @@ export class PgAgencesStore {
       agence_id: string; id: string; name: string; public_code: string | null; formule_agence: FormuleAgence;
       ia_agence: ModeIaAgence | null; ia_donne: string; ia_reste: string; ia_mois: string; credit_messages: string; utilisateurs: number;
       a_un_numero: boolean; display_phone_number: string | null; status: string | null; delie: boolean; coupe: boolean;
-      ligne: 'prise' | 'arretee' | null; ligne_jusqu_au: Date | null; sur_la_ligne: boolean;
+      ligne: 'prise' | 'arretee' | null; ligne_jusqu_au: Date | null; sur_la_ligne: boolean; formule_payee: 'solo' | 'pro' | null; payee_jusqu_au: Date | null;
     }>(
       `select t.agence_id, t.id, t.name, t.public_code, t.formule_agence,
               t.ia_agence, t.ia_agence_donne_micro_eur as ia_donne, t.ia_agence_reste_micro_eur as ia_reste,
@@ -148,8 +150,12 @@ export class PgAgencesStore {
               case when t.agence_ligne_jusqu_au = 'infinity' then 'prise' when t.agence_ligne_jusqu_au > now() then 'arretee' end as ligne,
               case when isfinite(t.agence_ligne_jusqu_au) and t.agence_ligne_jusqu_au > now() then t.agence_ligne_jusqu_au end as ligne_jusqu_au,
               coalesce(pn.par_la_ligne_le is not null, false) or exists (
-                select 1 from lignes_credit_whatsapp l where l.tenant_id = t.id and l.retiree_le is null) as sur_la_ligne
+                select 1 from lignes_credit_whatsapp l where l.tenant_id = t.id and l.retiree_le is null) as sur_la_ligne,
+              paye.formule as formule_payee, paye.periode_fin as payee_jusqu_au
          from tenants t
+         left join lateral (select a.formule, a.periode_fin from abonnements_agence a
+                             where a.client_id = t.id and a.objet = 'client' and a.fini_le is null
+                               and (t.formule_agence = 'base' or (t.formule_agence = 'solo' and a.formule = 'pro')) limit 1) paye on true
          left join credits_whatsapp wa on wa.tenant_id = t.id
          left join lateral (select p.id, p.display_phone_number, p.status, p.delie_le, p.coexistence, p.coexistence_coupee_le, p.par_la_ligne_le
                               from phone_numbers p where p.tenant_id = t.id order by p.created_at limit 1) pn on true
@@ -161,6 +167,7 @@ export class PgAgencesStore {
     for (const r of rows) {
       parAgence.get(r.agence_id)!.push({
         id: r.id, code: codeDEspace(r.id, r.public_code), nom: r.name, formule: r.formule_agence,
+        formulePayee: r.formule_payee && { formule: r.formule_payee, jusquAu: r.payee_jusqu_au?.toISOString() ?? null },
         numero: r.a_un_numero ? { numero: r.display_phone_number, etat: r.delie ? 'delie' : r.coupe ? 'coupe' : 'relie', statutMeta: r.status } : null,
         ia: { mode: r.ia_agence ?? 'aucune', donneMicroEur: Number(r.ia_donne), resteMicroEur: Number(r.ia_reste), coutDuMoisMicroEur: Number(r.ia_mois) },
         creditMessagesMicroEur: Number(r.credit_messages), utilisateurs: r.utilisateurs,
@@ -291,9 +298,9 @@ export class PgAgencesStore {
   }
 
   /**
-   * Prend ou arrête la ligne de crédit d'un client (0386). Arrêtée alors que son numéro passe par elle, elle court jusqu'à la fin du mois
-   * entamé, qui est dû (l'heure qui suit une fin de mois, la facture n'est pas encore payée : c'est le mois neuf qui court) ; sinon, elle
-   * s'arrête tout de suite. Rend l'échéance (`null` : aucune, prise ou finie).
+   * Prend ou arrête la ligne de crédit d'un client (0386). Arrêtée alors que son mois a commencé, elle court jusqu'à sa fin, qui est due
+   * (l'heure qui suit une fin de mois, la facture n'est pas encore payée : c'est le mois neuf qui court) ; pas encore facturée (son mois
+   * commence une heure après, `DEBUT_DU_MOIS_MS`), elle s'arrête tout de suite. Rend l'échéance (`null` : aucune, prise ou finie).
    */
   async choisirLigne(agenceId: string, clientId: string, prise: boolean): Promise<{ change: boolean; jusquAu: Date | null } | RefusAgence> {
     return enTransaction(this.pool, async (client) => {
@@ -302,9 +309,9 @@ export class PgAgencesStore {
       const t = (await client.query<{ formule_agence: FormuleAgence; prise: boolean; jusqu_au: Date | null; fin_du_mois: Date | null }>(
         `select t.formule_agence, coalesce(t.agence_ligne_jusqu_au = 'infinity', false) as prise,
                 case when isfinite(t.agence_ligne_jusqu_au) then t.agence_ligne_jusqu_au end as jusqu_au,
-                (select case when a.periode_fin > now() then a.periode_fin else coalesce(a.periode_fin, now()) + interval '1 month' end
-                   from abonnements_agence a where a.tenant_id = $3 and a.fini_le is null
-                    and exists (select 1 from phone_numbers p where p.tenant_id = t.id and p.delie_le is null) and ${LIGNE_SERVIE_SQL('t')}) as fin_du_mois
+                (select case when a.periode_fin > now() then a.periode_fin
+                             when a.periode_fin is not null or a.cree_le < now() - interval '45 minutes' then coalesce(a.periode_fin, a.cree_le) + interval '1 month' end
+                   from abonnements_agence a where a.tenant_id = $3 and a.objet = 'ligne' and a.client_id = t.id and a.fini_le is null) as fin_du_mois
            from tenants t where t.id = $1 and t.agence_id = $2 for update of t`,
         [clientId, g.id, g.tenant_id],
       )).rows[0];

@@ -11,6 +11,12 @@ const formule = (v: unknown, t: T): string => (v === 'base' ? nomDeLOffre('free'
 
 const option = (v: unknown, t: T): string => (v === 'support' || v === 'widget' ? titreOption(v, t) : String(v ?? ''));
 
+/** Ce que paie un abonnement d'agence, ou une de ses factures : une formule, une ligne de crédit, une option. Vide : la carte seule, ou une ligne d'avant. */
+export function titreVendu(d: { objet?: unknown; formule?: unknown }, t: T): string {
+  return d.objet === 'client' ? (d.formule === undefined ? t('Formule', 'Plan') : formule(d.formule, t))
+    : d.objet === 'ligne' ? t('Ligne de crédit', 'Credit line') : d.objet === undefined || d.objet === 'agence' ? '' : option(d.objet, t);
+}
+
 function ia(d: Record<string, unknown>, f: Formats): string {
   if (d.ia === 'budget') {
     const somme = f.euros(nombre(d.euros) * 100);
@@ -24,15 +30,18 @@ export function phraseHistorique(l: Pick<LigneHistoriqueAgence, 'action' | 'deta
   const { t, euros, jour } = f;
   const d = l.detail;
   const somme = euros(nombre(l.microEur) / 10_000);
+  const vendu = titreVendu(d, t) || t('Abonnement', 'Subscription');
   const phrases: Partial<Record<ActionHistoriqueAgence, () => string>> = {
     'agence.carte_enregistree': () => t('Carte enregistrée', 'Card saved'),
-    'agence.abonnement_change': () => t(`Abonnement : ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} par mois, HT`,
-      `Subscription: ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} per month, excl. VAT`),
-    'agence.resiliation_prevue': () => t(`Abonnement résilié, il s’arrête le ${jour(String(d.le))}`, `Subscription cancelled, it ends on ${jour(String(d.le))}`),
-    'agence.resiliation_retiree': () => t('Résiliation annulée, l’abonnement continue', 'Cancellation withdrawn, the subscription continues'),
-    'agence.abonnement_fini': () => (d.raison === 'impaye' ? t('Abonnement arrêté, impayé', 'Subscription stopped, unpaid') : t('Abonnement arrêté', 'Subscription ended')),
-    'agence.facture_payee': () => t('Facture d’abonnement payée', 'Subscription invoice paid'),
-    'agence.paiement_refuse': () => t('Paiement refusé', 'Payment declined'),
+    'agence.abonnement_pris': () => t(`${vendu} : abonnement commencé, ${euros(nombre(d.centimes))} par mois, HT`, `${vendu}: subscription started, ${euros(nombre(d.centimes))} per month, excl. VAT`),
+    'agence.abonnement_change': () => t(`${vendu} : ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} par mois, HT`,
+      `${vendu}: ${euros(nombre(d.centimesAvant))} → ${euros(nombre(d.centimes))} per month, excl. VAT`),
+    'agence.resiliation_prevue': () => t(`${vendu} : arrêt demandé, payé jusqu’au ${jour(String(d.le))}`, `${vendu}: stop requested, paid until ${jour(String(d.le))}`),
+    'agence.resiliation_retiree': () => t(`${vendu} : arrêt annulé, l’abonnement continue`, `${vendu}: stop cancelled, the subscription continues`),
+    'agence.abonnement_fini': () => (d.raison === 'impaye' ? t(`${vendu} : abonnement arrêté, impayé`, `${vendu}: subscription stopped, unpaid`)
+      : t(`${vendu} : abonnement terminé`, `${vendu}: subscription ended`)),
+    'agence.facture_payee': () => (titreVendu(d, t) === '' ? t('Facture payée', 'Invoice paid') : t(`Facture payée : ${vendu}`, `Invoice paid: ${vendu}`)),
+    'agence.paiement_refuse': () => t(`${vendu} : paiement refusé`, `${vendu}: payment declined`),
     'agence.suspendue': () => t('Impayé : vos clients sont passés en Free', 'Unpaid: your clients moved to Free'),
     'agence.rouverte': () => t('Paiement reçu : vos clients retrouvent leur formule', 'Payment received: your clients get their plans back'),
     'agence.option_prise': () => t(`Option ajoutée : ${option(d.option, t)}`, `Option added: ${option(d.option, t)}`),

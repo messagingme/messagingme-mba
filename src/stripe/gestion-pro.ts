@@ -242,8 +242,8 @@ export async function demarrerProMaintenant(
 /** Un Pro déjà payé, en base ou relu chez Stripe : rien à démarrer, rien n'est prélevé. */
 const PAS_EN_ESSAI = refus(409, 'Votre formule Pro est déjà payée.', { code: 'pas_en_essai' });
 
-/** Combien de factures la console montre, les plus récentes : les autres restent sur le portail de Stripe. */
-export const FACTURES_MONTREES = 24;
+/** Combien de factures la console montre, les plus récentes : les autres restent sur le portail de Stripe. Une agence en a une par client et par mois. */
+export const FACTURES_MONTREES = 100;
 
 /**
  * Ce qu'une facture vend (2026-11-16, onglet Facturation) : un abonnement (Pro, numéro, option ligne de crédit) se lit sur ses
@@ -259,6 +259,8 @@ export interface FactureEspace {
   le: string;
   /** Ce qu'elle facture : le Pro ou le numéro (métadonnées de l'abonnement), sinon `autre` et son libellé de Stripe. */
   objet: ObjetFacture;
+  /** Une agence : ce que cette facture paie, et pour quel client, à son nom du jour où il a été pris. */
+  vente: { objet: string; formule: string | null; client: string | null } | null;
   libelle: string | null;
   /** TTC, en centimes (négatif pour un avoir). */
   totalCentimes: number;
@@ -301,7 +303,8 @@ export async function facturesDeLEspace(
       if (statut === undefined) return [];
       const objet = objetDe(d.prixAchats, f.produit, f.prix);
       return [{
-        id: f.id, numero: f.numero, le: f.creeLe.toISOString(), objet, libelle: f.libelle, totalCentimes: f.totalCentimes,
+        id: f.id, numero: f.numero, le: f.creeLe.toISOString(), objet, vente: objet === 'agence' && f.metadonnees.objet ? { objet: f.metadonnees.objet, formule: f.metadonnees.formule ?? null, client: f.metadonnees.client_nom || null } : null,
+        libelle: f.libelle, totalCentimes: f.totalCentimes,
         totalHtCentimes: f.totalHtCentimes, devise: f.devise, statut, urlPage: f.urlPage, urlPdf: f.urlPdf,
       }];
     });

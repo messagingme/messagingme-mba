@@ -28,6 +28,8 @@ export interface ClientAgence {
   code: string;
   nom: string;
   formule: FormuleAgence;
+  /** Une formule plus haute, arrêtée : il la garde jusqu'à la fin de son mois payé. Absente d'une API plus ancienne. */
+  formulePayee?: { formule: 'solo' | 'pro'; jusquAu: string | null } | null;
   numero: { numero: string | null; etat: 'relie' | 'delie' | 'coupe'; statutMeta: string | null } | null;
   ia: { mode: ModeIa; donneMicroEur: number; resteMicroEur: number; coutDuMoisMicroEur: number };
   creditMessagesMicroEur: number;

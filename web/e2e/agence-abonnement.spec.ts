@@ -7,14 +7,16 @@ import { test, expect, type Page } from './aide/test';
 const SESSION = { token: 'jeton-agence', email: 'paul@e2e.test', role: 'admin', tenantId: 't-agence' };
 const PRIX = { agence: 0, solo: 1_000, pro: 3_000, ligne: 2_000, premier: { solo: 1_500, pro: 4_900 } };
 const NEUVE = { enVente: true, prix: PRIX, agence: null, abonnement: null, refus: null };
-const ABONNEMENT = { statut: 'actif', premier: 'solo', solo: 2, pro: 1, totalCentimes: 6_500, libreCentimes: 1_000, periodeFin: '2027-01-24T10:00:00.000Z', finPrevueLe: null, coupureLe: null };
-const PAYES = [
-  { id: 't-marie', nom: 'Boutique Marie', formule: 'solo', premier: true, depuis: '2026-12-02T10:00:00.000Z', centimes: 1_500 },
-  { id: 't-zoe', nom: 'Café Zoé', formule: 'pro', premier: false, depuis: '2026-12-10T10:00:00.000Z', centimes: 3_000 },
-  { id: 't-lea', nom: 'Léa Mode', formule: 'solo', premier: false, depuis: '2026-12-11T10:00:00.000Z', centimes: 1_000 },
+/** Le compte tel que le serveur le rend (`compteDeLAgence`) : une ligne par chose payée, chacune à sa date. */
+const compteLigne = (o: object) => ({ objet: 'client', clientId: null, nom: null, formule: null, premier: false, centimes: 0, payeJusquAu: null, arretee: false, ...o });
+const LIGNES = [
+  compteLigne({ clientId: 't-marie', nom: 'Boutique Marie', formule: 'solo', premier: true, centimes: 1_500, payeJusquAu: '2027-01-10T10:00:00.000Z' }),
+  compteLigne({ clientId: 't-zoe', nom: 'Café Zoé', formule: 'pro', centimes: 3_000, payeJusquAu: '2027-01-24T10:00:00.000Z' }),
+  compteLigne({ clientId: 't-lea', nom: 'Léa Mode', formule: 'solo', centimes: 1_000 }),
 ];
+const ABONNEMENT = { statut: 'actif', totalCentimes: 5_500, lignes: LIGNES, finPrevueLe: null, coupureLe: null };
 const FACTURE = {
-  id: 'in_1', numero: 'MM-0007', le: '2026-12-02T10:00:00.000Z', objet: 'agence', libelle: null, totalCentimes: 1_800, totalHtCentimes: 1_500, devise: 'eur',
+  id: 'in_1', numero: 'MM-0007', le: '2026-12-02T10:00:00.000Z', objet: 'agence', vente: { objet: 'client', formule: 'solo', client: 'Boutique Marie' }, libelle: null, totalCentimes: 1_800, totalHtCentimes: 1_500, devise: 'eur',
   statut: 'payee', urlPage: 'https://invoice.stripe.com/i/1', urlPdf: 'https://pay.stripe.com/invoice/1/pdf',
 };
 const ligne = (id: string, at: string, action: string, o: object = {}) => ({ id, at, action, client: null, detail: {}, microEur: null, par: null, ...o });
@@ -22,11 +24,11 @@ const MARIE_ICI = { id: 't-marie', nom: 'Boutique Marie' };
 const HISTORIQUE = [
   ligne('h4', '2026-12-10T10:00:00.000Z', 'agence.client_cree', { client: { id: 't-zoe', nom: 'Café Zoé' }, detail: { formule: 'pro' }, par: 'paul@e2e.test' }),
   ligne('h3', '2026-12-05T10:00:00.000Z', 'credit.achat', { microEur: 20_000_000 }),
-  ligne('h2', '2026-12-02T10:01:00.000Z', 'agence.facture_payee', { detail: { centimes: 1_800 } }),
+  ligne('h2', '2026-12-02T10:01:00.000Z', 'agence.facture_payee', { client: MARIE_ICI, detail: { centimes: 1_800, objet: 'client', formule: 'solo' } }),
   ligne('h1', '2026-12-02T10:00:00.000Z', 'agence.formule_changee', { client: MARIE_ICI, detail: { formuleAvant: 'base', formule: 'solo' }, par: 'paul@e2e.test' }),
 ];
 const SANS_CARTE = { ...NEUVE, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: true } };
-const OUVERTE = { ...NEUVE, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, abonnement: ABONNEMENT, clients: PAYES };
+const OUVERTE = { ...NEUVE, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, abonnement: ABONNEMENT };
 const limites = { utilisateurs: 3, admins: 1, contacts: 5000, envoisModelesMois: null, automations: null, suppressionsJour: 10, adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 90, commissionPct: 50, badge: false, numeroInclus: false };
 const GRILLE = { free: { fonctions: [], limites }, solo: { fonctions: ['console'], limites }, pro: { fonctions: ['console'], limites }, entreprise: { fonctions: ['console'], limites } };
 const MARIE = {
@@ -96,8 +98,8 @@ test.describe('Ouvrir son agence', () => {
     await expect(page.getByTestId('agence-attente')).toBeVisible();
     await expect(page.getByTestId('agence-payer')).toHaveCount(0);
     await expect(page.getByTestId('agence-ouverte')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('agence-mois').getByRole('row').nth(1)).toHaveText(/Boutique Marie.*premier client.*Solo.*15\s€/);
-    await expect(page.getByTestId('agence-total')).toContainText(/65\s€/);
+    await expect(page.getByTestId('agence-mois').getByRole('row').nth(1)).toHaveText(/Boutique Marie.*premier client.*Solo.*10 janv.*15\s€/);
+    await expect(page.getByTestId('agence-total')).toContainText(/55\s€/);
     await expect(page.getByTestId('agence-clients')).toBeVisible();
   });
 
@@ -105,7 +107,7 @@ test.describe('Ouvrir son agence', () => {
     await monter(page, { vues: [OUVERTE], solde: 12_000_000, role: 'agence' });
     await page.goto('/parametres/credit?paiement=recu');
     await page.waitForURL('**/agence?credit=recu#credit');
-    await expect(page.getByTestId('agence-total')).toContainText(/65\s€/);
+    await expect(page.getByTestId('agence-total')).toContainText(/55\s€/);
     await expect(page.getByTestId('credit-recharger')).toBeVisible();
   });
 
@@ -149,65 +151,57 @@ test.describe('La facturation de l’agence', () => {
     return Buffer.concat(morceaux).toString('utf8');
   };
 
-  test('🔴 ce mois-ci : chaque client, son prix, la place déjà payée, et la règle du mois entamé', async ({ page }) => {
-    await monter(page, { vues: [{ ...OUVERTE, clients: PAYES.slice(0, 2), abonnement: { ...ABONNEMENT, libreCentimes: 2_000 } }], role: 'agence' });
+  test('🔴 chaque client, son prix et SA date ; un client arrêté reste écrit, à 0 €, jusqu’au bout de son mois', async ({ page }) => {
+    const lignes = [...LIGNES, compteLigne({ objet: 'ligne', clientId: 't-zoe', nom: 'Café Zoé', centimes: 2_000, payeJusquAu: '2027-01-24T10:00:00.000Z' }),
+      compteLigne({ clientId: 't-ex', formule: 'pro', payeJusquAu: '2027-01-15T10:00:00.000Z', arretee: true })];
+    await monter(page, { vues: [{ ...OUVERTE, abonnement: { ...ABONNEMENT, lignes, totalCentimes: 7_500 } }], role: 'agence' });
     await page.goto('/agence');
-    await expect(page.getByTestId('agence-mois').getByRole('row')).toHaveCount(4);
-    await expect(page.getByTestId('agence-place-libre')).toHaveText(/déjà payée.*20\s€/);
-    await expect(page.getByTestId('agence-total')).toHaveText(/65\s€/);
+    await expect(page.getByTestId('agence-mois').getByRole('row')).toHaveCount(6);
+    await expect(page.getByTestId('compte-client-t-zoe')).toHaveText(/Café Zoé.*Pro.*24 janv.*30\s€/);
+    await expect(page.getByTestId('compte-client-t-lea')).toContainText('Première facture');
+    await expect(page.getByTestId('compte-ligne-t-zoe')).toHaveText(/Café Zoé.*Ligne de crédit.*20\s€/);
+    await expect(page.getByTestId('compte-client-t-ex')).toHaveText(/Ancien client.*Pro.*S’arrête le 15 janv.*0\s€/);
+    await expect(page.getByTestId('agence-total')).toHaveText(/75\s€/);
     await expect(page.getByTestId('agence-regle')).toContainText('Tout mois entamé est dû');
     const csv = await telecharger(page, 'mois-csv');
-    expect(csv).toContain('Café Zoé,Pro,2026-12-10,30.00');
-    expect(csv).toContain('20.00');
+    expect(csv).toMatch(/Café Zoé,Pro,"?24 janv[^,]*,30\.00/);
+    expect(csv).toMatch(/Ancien client,Pro,"?S’arrête le 15 janv[^,]*,0\.00/);
   });
 
-  test('🔴 la ligne de crédit d’un client se lit à part, une ligne arrêtée reste due jusqu’à la facture, au tableau comme au CSV', async ({ page }) => {
-    const clients = [PAYES[0], { ...PAYES[1], ligne: true }];
-    await monter(page, { vues: [{ ...OUVERTE, clients, abonnement: { ...ABONNEMENT, totalCentimes: 8_500, libreCentimes: 0, lignesFiniesCentimes: 2_000 } }], role: 'agence' });
-    await page.goto('/agence');
-    await expect(page.getByTestId('mois-ligne-t-zoe')).toHaveText(/Ligne de crédit, Café Zoé.*20\s€/);
-    await expect(page.getByTestId('mois-ligne-t-marie')).toHaveCount(0);
-    await expect(page.getByTestId('agence-lignes-finies')).toHaveText(/arrêtée.*20\s€/);
-    await expect(page.getByTestId('agence-total')).toHaveText(/85\s€/);
-    const csv = await telecharger(page, 'mois-csv');
-    expect(csv).toContain('"Ligne de crédit, Café Zoé",Option,,20.00');
-  });
-
-  test('🔴 une option : son prix et la règle avant de confirmer, son montant dans le mois, puis sa fin quand elle est arrêtée', async ({ page }) => {
-    const option = (o: object) => ({ option: 'support', centimes: 10_000, enVente: true, prise: false, payee: false, ...o });
-    const vue = (o: object, totalCentimes = 16_500) => ({ ...OUVERTE, abonnement: { ...ABONNEMENT, totalCentimes }, options: [option(o)] });
-    const { corps } = await monter(page, { vues: [vue({}, 6_500), vue({ prise: true, payee: true }), vue({ payee: true })], role: 'agence' });
+  test('🔴 une option : son prix et la règle avant de confirmer, son montant dans le total, puis sa fin quand elle est arrêtée', async ({ page }) => {
+    const FIN = '2027-01-24T10:00:00.000Z';
+    const option = (o: object) => ({ option: 'support', centimes: 10_000, enVente: true, prise: false, payee: false, payeJusquAu: null, ...o });
+    const vue = (o: object, support: object[] = []) => ({ ...OUVERTE, options: [option(o)],
+      abonnement: { ...ABONNEMENT, lignes: [...LIGNES, ...support.map((x) => compteLigne({ objet: 'support', ...x }))], totalCentimes: support.some((x) => 'centimes' in x) ? 15_500 : 5_500 } });
+    const { corps } = await monter(page, { role: 'agence', vues: [
+      vue({}), vue({ prise: true, payee: true, payeJusquAu: FIN }, [{ centimes: 10_000, payeJusquAu: FIN }]), vue({ payee: true, payeJusquAu: FIN }, [{ payeJusquAu: FIN, arretee: true }]),
+    ] });
     await page.goto('/agence');
     const geste = page.getByTestId('option-support-geste');
     const total = page.getByTestId('agence-total');
     await expect(page.getByTestId('option-support')).toContainText(/100\s€ HT par mois/);
-    await expect(total).toHaveText(/^65\s€/);
+    await expect(total).toHaveText(/^55\s€/);
     await geste.click();
-    await expect(page.getByTestId('confirmation-message')).toContainText(/100\s€ HT par mois.*Tout mois entamé est dû/);
+    await expect(page.getByTestId('confirmation-message')).toContainText(/100\s€ HT par mois.*un premier mois débité.*Tout mois entamé est dû/);
     await page.getByTestId('confirmation-non').click();
     expect(corps).toEqual([]);
     await geste.click();
     await page.getByTestId('confirmation-oui').click();
-    await expect(total).toHaveText(/^165\s€/);
-    await expect(page.getByTestId('mois-option-support')).toBeVisible();
+    await expect(total).toHaveText(/^155\s€/);
+    await expect(page.getByTestId('compte-support')).toContainText('Support prioritaire');
     await expect(geste).toHaveText('Arrêter');
     await geste.click();
     await expect(page.getByTestId('confirmation-message')).toContainText('24 janv');
     await page.getByTestId('confirmation-oui').click();
     await expect(page.getByTestId('option-support-fin')).toContainText('24 janv');
-    await expect(total).toHaveText(/^165\s€/);
+    await expect(total).toHaveText(/^55\s€/);
     expect(corps).toEqual([{ option: 'support', prise: true }, { option: 'support', prise: false }]);
   });
 
-  test('🔴 la première chose payante est débitée le jour même, et s’arrête sans rien payer tant qu’elle n’est pas facturée', async ({ page }) => {
-    const option = (prise: boolean) => ({ option: 'support', centimes: 10_000, enVente: true, prise, payee: false });
-    const vue = (prise: boolean) => ({ ...OUVERTE, clients: [], abonnement: { ...ABONNEMENT, premier: null, solo: 0, pro: 0, totalCentimes: prise ? 10_000 : 0, libreCentimes: 0 }, options: [option(prise)] });
-    await monter(page, { vues: [vue(false), vue(true)], role: 'agence' });
+  test('🔴 une option pas encore facturée s’arrête sans rien payer', async ({ page }) => {
+    const option = { option: 'support', centimes: 10_000, enVente: true, prise: true, payee: false, payeJusquAu: null };
+    await monter(page, { vues: [{ ...OUVERTE, abonnement: { ...ABONNEMENT, lignes: [], totalCentimes: 0 }, options: [option] }], role: 'agence' });
     await page.goto('/agence');
-    await page.getByTestId('option-support-geste').click();
-    await expect(page.getByTestId('confirmation-message')).toContainText('débités dès aujourd’hui');
-    await page.getByTestId('confirmation-oui').click();
-    await expect(page.getByTestId('option-support-geste')).toHaveText('Arrêter');
     await page.getByTestId('option-support-geste').click();
     await expect(page.getByTestId('confirmation-message')).toContainText('sans rien payer');
   });
@@ -215,8 +209,8 @@ test.describe('La facturation de l’agence', () => {
   test('🔴 ses factures : hors taxe et TTC dans le CSV, chacune avec son PDF', async ({ page }) => {
     await monter(page, { vues: [OUVERTE], role: 'agence' });
     await page.goto('/agence');
-    await expect(page.getByTestId('offre-facture')).toHaveText(/Vos clients.*MM-0007.*18,00\s€.*Payée/);
-    expect(await telecharger(page, 'offre-factures-csv')).toContain('2026-12-02,MM-0007,Vos clients,15.00,18.00,EUR,Payée,https://pay.stripe.com/invoice/1/pdf');
+    await expect(page.getByTestId('offre-facture')).toHaveText(/Boutique Marie, Solo.*MM-0007.*18,00\s€.*Payée/);
+    expect(await telecharger(page, 'offre-factures-csv')).toContain('2026-12-02,MM-0007,"Boutique Marie, Solo",15.00,18.00,EUR,Payée,https://pay.stripe.com/invoice/1/pdf');
   });
 
   test('🔴 l’historique : une phrase par ligne, par client et par période, et l’export dit ce qui est à l’écran', async ({ page }) => {
@@ -225,9 +219,9 @@ test.describe('La facturation de l’agence', () => {
     const lignes = page.getByTestId('historique-lignes').getByRole('row');
     await expect(lignes).toHaveCount(5);
     await expect(lignes.nth(1)).toHaveText(/Client ajouté, en Pro.*Café Zoé.*paul@e2e\.test/);
-    await expect(lignes.nth(3)).toHaveText(/Facture d’abonnement payée.*18\s€/);
+    await expect(lignes.nth(3)).toHaveText(/Facture payée : Solo.*Boutique Marie.*18\s€/);
     await page.getByTestId('historique-client').selectOption('t-marie');
-    await expect(lignes).toHaveCount(2);
+    await expect(lignes).toHaveCount(3);
     const csv = await telecharger(page, 'historique-csv');
     expect(csv).toContain('Formule : Free → Solo,Boutique Marie,,paul@e2e.test');
     expect(csv).not.toContain('Café Zoé');

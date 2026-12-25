@@ -58,7 +58,7 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
     }
     if (chemin === '/tenants/t-agence/agence') {
       return json({ enVente: true, prix: { agence: 0, solo: 1_000, pro: 3_000, premier: { solo: 1_500, pro: 4_900 } }, agence: { nom: 'Agence Paul', suspendue: false, parNous: false, carteRequise: false }, refus: null,
-        abonnement: { statut: 'actif', premier: 'solo', solo: 0, pro: 0, totalCentimes: o.facture ?? 1_500, periodeFin: null, finPrevueLe: null, coupureLe: null } });
+        abonnement: { statut: 'actif', totalCentimes: o.facture ?? 1_500, lignes: [], finPrevueLe: null, coupureLe: null } });
     }
     if (chemin.endsWith('/invitations')) return json({ emailSent: true }, 201);
     if (chemin === '/tenants/t-agence/clients/t-marie/ia') {
@@ -356,6 +356,20 @@ test.describe('L’espace d’une agence', () => {
     await page.getByTestId('client-ia-choix-aucune').check();
     await page.getByTestId('client-creation-valider').click();
     await expect(page.getByTestId('client-creation-erreur')).toContainText('limite de 20 clients en Free');
+  });
+
+  test('🔴 descendre un client dit que son mois payé est dû, et la liste dit jusqu’à quand il garde sa formule', async ({ page }) => {
+    const enPro = { ...boulangerie, formule: 'pro' };
+    const descendu = { ...boulangerie, id: 't-zoe', nom: 'Café Zoé', formule: 'base', formulePayee: { formule: 'pro', jusquAu: '2027-01-24T10:00:00.000Z' } };
+    const { ecritures } = await monter(page, { clients: [enPro, descendu] });
+    await page.goto('/clients');
+    await expect(page.getByTestId('client-payee-t-zoe')).toContainText('Pro jusqu’au 24 janv');
+    await expect(page.getByTestId('client-payee-t-marie')).toHaveCount(0);
+    await page.getByTestId('client-gerer-t-marie').click();
+    await page.getByTestId('client-formule-t-marie').selectOption('solo');
+    await expect(page.getByTestId('confirmation-message')).toContainText('il garde sa formule actuelle jusqu’à la fin de ce mois');
+    await expect(page.getByTestId('confirmation-message')).not.toContainText('€');
+    expect(ecritures).toEqual([]);
   });
 
   test('une agence suspendue lit sa liste et n’y change rien', async ({ page }) => {

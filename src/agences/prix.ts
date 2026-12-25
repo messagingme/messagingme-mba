@@ -1,11 +1,11 @@
 import { PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../offres/offres';
-import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
-import type { ClientFacture, Quantites } from './abonnement.pg';
+import type { OptionAgence } from '../../web/lib/partage/options-agence';
+import type { AbonnementVendu, EtatDuCompte, Vendu } from './abonnement.pg';
 
 /**
  * CE QUE PAIE UNE AGENCE, en centimes HT par mois : son espace est gratuit, elle paie chacun de ses clients en Solo ou en Pro
  * dont le numéro est relié (un client en Free, ou sans numéro, ne coûte rien). Le premier est au prix normal, les suivants au
- * tarif agence. `agence` est la ligne à 0 € qui porte l'abonnement et la carte ; `options`, ce qu'elle ajoute pour elle-même. Relu et recoupé chez Stripe avant d'écrire.
+ * tarif agence. `agence` est la ligne à 0 € qui porte la carte ; `options`, ce qu'elle ajoute pour elle-même. Relu et recoupé chez Stripe avant d'écrire.
  */
 export const PRIX_AGENCE_HT_CENTIMES = {
   agence: 0, solo: 1_000, pro: 3_000, premier: { solo: PRIX_SOLO_HT_CENTIMES.mois, pro: PRIX_PRO_HT_CENTIMES.mois },
@@ -17,55 +17,104 @@ export const PRIX_AGENCE_HT_CENTIMES = {
 /** Un renouvellement impayé : ce délai avant que l'agence soit suspendue et ses clients repassés en Free. */
 export const DELAI_IMPAYE_AGENCE_JOURS = 14;
 
-export const totalMensuelCentimes = (q: Quantites): number =>
-  (q.premier === null ? 0 : PRIX_AGENCE_HT_CENTIMES.premier[q.premier]) + q.solo * PRIX_AGENCE_HT_CENTIMES.solo + q.pro * PRIX_AGENCE_HT_CENTIMES.pro
-  + q.lignes * PRIX_AGENCE_HT_CENTIMES.ligne + q.options.reduce((n, o) => n + PRIX_AGENCE_HT_CENTIMES.options[o], 0);
-
-const pros = (q: Quantites): number => q.pro + Number(q.premier === 'pro');
-const clients = (q: Quantites): number => q.solo + q.pro + Number(q.premier !== null);
-
-/**
- * Ce que l'agence doit pour le mois en cours : ce qu'elle a déjà payé, et ce qui le dépasse. Rend `paye` LUI-MÊME quand rien ne
- * dépasse : un client parti laisse sa place payée jusqu'à la fin du mois, il la retrouve s'il revient ; une ligne de crédit et une option
- * arrêtées restent de même. Le premier garde son prix le mois durant ; il ne passe au Pro que si tous y sont.
- */
-export function duCeMois(paye: Quantites, voulu: Quantites): Quantites {
-  const nPros = Math.max(pros(paye), pros(voulu));
-  const n = Math.max(clients(paye), clients(voulu));
-  const options = OPTIONS_AGENCE.filter((o) => paye.options.includes(o) || voulu.options.includes(o));
-  const placesPayees = nPros === pros(paye) && n === clients(paye);
-  const lignes = Math.max(paye.lignes, voulu.lignes);
-  if (placesPayees && options.length === paye.options.length && lignes === paye.lignes) return paye;
-  if (placesPayees) return { premier: paye.premier, solo: paye.solo, pro: paye.pro, lignes, options };
-  const premier = nPros === n ? 'pro' : paye.premier ?? voulu.premier;
-  return { premier, pro: nPros - Number(premier === 'pro'), solo: n - nPros - Number(premier === 'solo'), lignes, options };
+export function prixCentimes(v: Vendu): number {
+  if (v.objet === 'client') return (v.premier ? PRIX_AGENCE_HT_CENTIMES.premier : PRIX_AGENCE_HT_CENTIMES)[v.formule];
+  return v.objet === 'ligne' ? PRIX_AGENCE_HT_CENTIMES.ligne : PRIX_AGENCE_HT_CENTIMES.options[v.objet];
 }
 
-/** Rien de confirmé par Stripe : pas d'abonnement vivant. */
-export const RIEN_DE_PAYE: Quantites = { premier: null, solo: 0, pro: 0, lignes: 0, options: [] };
+/** Ce qui se vend une seule fois à la fois : un client, sa ligne, une option. */
+export const cleDe = (v: Vendu): string => ('clientId' in v ? `${v.objet}:${v.clientId}` : v.objet);
 
 /**
- * LE MOIS EN COURS D'UNE AGENCE, tel qu'il se facture (`duCeMois`), détaillé client par client. 🔴 Le prix normal va au premier client de
- * la formule que Stripe porte à ce prix, pas au plus ancien du jour : quand le premier part, le suivant ne le devient qu'à la prochaine
- * facture. `libreCentimes` : ce qui est payé et que plus aucun client n'occupe, `lignesFinies` les lignes de crédit payées qui
- * ne servent plus à personne, jamais négatifs ; le détail fait donc toujours le total.
+ * CE QUE L'AGENCE DOIT AVOIR, client par client : ses clients au numéro relié (le plus ancien d'abord), leurs lignes de crédit, ses options.
+ * 🔴 UN SEUL prix normal : il reste au client qui le paie jusqu'à la fin de son dernier mois, puis va au plus ancien. Suspendue, une
+ * agence n'a plus rien à payer : ses clients sont en Free.
  */
-export function moisDeLAgence(paye: Quantites, clients: readonly ClientFacture[], options: readonly OptionAgence[]): {
-  totalCentimes: number; libreCentimes: number; lignesFinies: number; clients: Array<ClientFacture & { centimes: number }>;
-} {
-  const premier = clients.find((c) => c.premier) ?? null;
-  const suivants = clients.filter((c) => !c.premier);
-  const du = duCeMois(paye, {
-    premier: premier?.formule ?? null, solo: suivants.filter((c) => c.formule === 'solo').length, pro: suivants.filter((c) => c.formule === 'pro').length,
-    lignes: clients.filter((c) => c.ligne).length, options: [...options],
+export function vendusVoulus(e: Pick<EtatDuCompte, 'suspendue' | 'clients' | 'options' | 'vivants'>): Vendu[] {
+  if (e.suspendue) return [];
+  const porteur = e.vivants.flatMap(({ vendu: v }) => (v.objet === 'client' && v.premier ? [v.clientId] : []))[0] ?? e.clients[0]?.id;
+  return [
+    ...e.clients.map((c): Vendu => ({ objet: 'client', clientId: c.id, formule: c.formule, premier: c.id === porteur })),
+    ...e.clients.filter((c) => c.ligne).map((c): Vendu => ({ objet: 'ligne', clientId: c.id })),
+    ...e.options.map((objet): Vendu => ({ objet })),
+  ];
+}
+
+/** Descendre de Pro à Solo se porte dans les trois dernières heures du mois payé : le client garde Pro d'ici là, et remonter ne coûte rien. */
+const BAISSE_AVANT_LA_FIN_MS = 3 * 3_600_000;
+
+export type GesteDuCompte =
+  | { type: 'creer'; vendu: Vendu }
+  | { type: 'arreter' | 'reprendre'; abonnement: AbonnementVendu }
+  /** `difference` : la différence des jours restants se paie tout de suite (de Solo à Pro). Sinon, le prix vaut à la prochaine facture. */
+  | { type: 'prix'; abonnement: AbonnementVendu; vendu: Vendu; difference: boolean };
+
+/**
+ * CE QU'IL FAUT CHANGER CHEZ STRIPE pour que l'agence paie ce qu'elle a, et rien d'autre. 🔴 CHAQUE CLIENT A SON MOIS (Julien, 25 décembre
+ * 2026) : ajouté le 10 avril, il est payé jusqu'au 10 mai, puis renouvelé, comme un Solo ou un Pro. Tout mois entamé est dû : un départ
+ * s'arrête à la fin de son mois, sans avoir, et un retour avant cette date ne coûte rien. `peutAjouter` : sa carte est là et rien n'est
+ * en retard ; sinon, seul ce qui n'ajoute rien à payer se fait.
+ */
+export function gestesDuCompte(voulus: readonly Vendu[], vivants: readonly AbonnementVendu[], o: { peutAjouter: boolean; maintenant: number }): GesteDuCompte[] {
+  const parCle = new Map(vivants.map((a) => [cleDe(a.vendu), a]));
+  const gardes = new Set(voulus.map(cleDe));
+  const gestes: GesteDuCompte[] = vivants.filter((a) => !gardes.has(cleDe(a.vendu)) && a.finPrevueLe === null).map((abonnement) => ({ type: 'arreter', abonnement }));
+  for (const v of voulus) {
+    const abonnement = parCle.get(cleDe(v));
+    if (abonnement === undefined) {
+      if (o.peutAjouter) gestes.push({ type: 'creer', vendu: v });
+      continue;
+    }
+    if (abonnement.finPrevueLe !== null) gestes.push({ type: 'reprendre', abonnement });
+    const paye = abonnement.vendu;
+    if (v.objet !== 'client' || paye.objet !== 'client') continue;
+    if (v.formule === 'pro' && paye.formule === 'solo') {
+      // Son premier mois pas encore facturé, il n'y a pas de différence : la première facture part au bon prix.
+      if (o.peutAjouter) gestes.push({ type: 'prix', abonnement, vendu: { ...v, premier: paye.premier }, difference: abonnement.periodeFin !== null });
+      continue;
+    }
+    const baisse = v.formule !== paye.formule && (abonnement.periodeFin === null || abonnement.periodeFin.getTime() - o.maintenant <= BAISSE_AVANT_LA_FIN_MS);
+    const vendu: Vendu = { ...v, formule: baisse ? v.formule : paye.formule };
+    if (prixCentimes(vendu) !== prixCentimes(paye)) gestes.push({ type: 'prix', abonnement, vendu, difference: false });
+  }
+  return gestes;
+}
+
+/** Une ligne du compte d'une agence, telle que la page « Facturation » et Claude la montrent. */
+export interface LigneDuCompte {
+  objet: Vendu['objet'];
+  clientId: string | null;
+  /** Le nom du client ; `null` : une option, ou un client supprimé. */
+  nom: string | null;
+  formule: 'solo' | 'pro' | null;
+  premier: boolean;
+  /** Son prix au prochain mois, HT ; `0` quand elle s'arrête. */
+  centimes: number;
+  /** La fin du mois payé ; `null` : la première facture n'est pas encore partie. */
+  payeJusquAu: Date | null;
+  arretee: boolean;
+}
+
+/**
+ * Le compte d'une agence, ligne par ligne : ce qui se renouvelle, puis ce qui s'arrête à la fin de son mois. Le total est ce que coûte un
+ * mois entier : un client qui s'en va n'y est plus, et le prix normal qu'il portait compte déjà sur le plus ancien des autres. Sans carte
+ * vivante, rien de neuf ne se facture : seul ce qu'elle paie déjà se montre.
+ */
+export function compteDeLAgence(e: EtatDuCompte): { totalCentimes: number; lignes: LigneDuCompte[] } {
+  const parCle = new Map(e.vivants.map((a) => [cleDe(a.vendu), a]));
+  const presents = new Set(e.clients.map((c) => c.id));
+  const restants = e.vivants.filter(({ vendu: v }) => v.objet !== 'client' || presents.has(v.clientId));
+  const voulus = vendusVoulus({ ...e, vivants: restants }).filter((v) => e.maitre !== null || parCle.has(cleDe(v)));
+  const gardes = new Set(voulus.map(cleDe));
+  const noms = new Map(e.clients.map((c) => [c.id, c.nom]));
+  const ligne = (v: Vendu, a: AbonnementVendu | undefined, arretee: boolean): LigneDuCompte => ({
+    objet: v.objet, clientId: 'clientId' in v ? v.clientId : null, nom: 'clientId' in v ? noms.get(v.clientId) ?? a?.nom ?? null : null,
+    formule: v.objet === 'client' ? v.formule : null, premier: v.objet === 'client' && v.premier,
+    centimes: arretee ? 0 : prixCentimes(v), payeJusquAu: a?.periodeFin ?? null, arretee,
   });
-  const auPrixNormal = clients.find((c) => c.formule === du.premier)?.id;
-  const lignes = clients.map((c) => {
-    const normal = c.id === auPrixNormal;
-    return { ...c, premier: normal, centimes: normal ? PRIX_AGENCE_HT_CENTIMES.premier[c.formule] : PRIX_AGENCE_HT_CENTIMES[c.formule] };
-  });
-  const totalCentimes = totalMensuelCentimes(du);
-  const libreCentimes = totalCentimes - lignes.reduce((n, c) => n + c.centimes, 0) - du.options.reduce((n, o) => n + PRIX_AGENCE_HT_CENTIMES.options[o], 0)
-    - du.lignes * PRIX_AGENCE_HT_CENTIMES.ligne;
-  return { totalCentimes, libreCentimes, lignesFinies: du.lignes - clients.filter((c) => c.ligne).length, clients: lignes };
+  const lignes = [
+    ...voulus.map((v) => ligne(v, parCle.get(cleDe(v)), false)),
+    ...e.vivants.filter((a) => !gardes.has(cleDe(a.vendu))).map((a) => ligne(a.vendu, a, true)),
+  ];
+  return { totalCentimes: lignes.reduce((n, l) => n + l.centimes, 0), lignes };
 }

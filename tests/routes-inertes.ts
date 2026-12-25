@@ -1209,6 +1209,7 @@ export const stripeAgenceInerte: StripeWebhookRouteDeps['agence'] = {
   majStatut: neDevraitPasEtreAppelee('stripe.agence.majStatut'),
   noter: neDevraitPasEtreAppelee('stripe.agence.noter'),
   finir: neDevraitPasEtreAppelee('stripe.agence.finir'),
+  deLEspace: neDevraitPasEtreAppelee('stripe.agence.deLEspace'),
   ouvrir: neDevraitPasEtreAppelee('stripe.agence.ouvrir'),
   aligner: neDevraitPasEtreAppelee('stripe.agence.aligner'),
   facturePayee: neDevraitPasEtreAppelee('stripe.agence.facturePayee'),

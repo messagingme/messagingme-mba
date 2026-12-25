@@ -7,7 +7,7 @@ import type { AuditAction } from './actions-journal';
 
 /** Au journal de l'espace de l'agence. */
 export const ACTIONS_DE_L_AGENCE = [
-  'agence.ouverte', 'agence.carte_enregistree', 'agence.abonnement_change', 'agence.resiliation_prevue', 'agence.resiliation_retiree',
+  'agence.ouverte', 'agence.carte_enregistree', 'agence.abonnement_pris', 'agence.abonnement_change', 'agence.resiliation_prevue', 'agence.resiliation_retiree',
   'agence.abonnement_fini', 'agence.facture_payee', 'agence.paiement_refuse', 'agence.suspendue', 'agence.rouverte',
   'agence.option_prise', 'agence.option_arretee', 'agence.ligne_prise', 'agence.ligne_arretee', 'agence.client_cree', 'agence.client_invite', 'agence.formule_changee', 'agence.ia_reglee',
   'agence.marque_publiee', 'agence.domaine_ouvert', 'agence.domaine_retire', 'ops.agence_reglee', 'ops.marque_retiree',

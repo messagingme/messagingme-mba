@@ -19,7 +19,7 @@ export async function historiqueDeLAgence(pool: Pool, tenantId: string, p: Perio
     `with g as (select id, tenant_id from agences where tenant_id = $1),
           x as (
             select j.id, date_trunc('milliseconds', j.at) as le, j.action,
-                   case when j.target_kind = 'tenant' then nullif(j.target_id, $1::text) end as client_id, j.detail, null::bigint as micro,
+                   case when j.target_kind = 'tenant' then nullif(j.target_id, $1::text) else j.detail->>'clientId' end as client_id, j.detail, null::bigint as micro,
                    case when j.canal is distinct from 'ops' then j.actor_email end as par
               from g join audit_log j on j.tenant_id = g.tenant_id
              where j.action = any($2::text[])
