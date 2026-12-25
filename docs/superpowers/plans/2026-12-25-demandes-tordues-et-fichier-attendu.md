@@ -22,6 +22,17 @@ dont une date à vérifier contre les jours fériés : il écrit de lui-même la
 
 Hors du lot : le moteur, qui jouait déjà ce bloc, et l'éditeur, inchangés.
 
+## Suite : l'essai des flèches rejoué le même jour
+
+Cinq gestes demandés au CSM dans la console. Supprimer un scénario, couper un accès, supprimer deux contacts : le bon bouton entouré.
+« Je veux brancher Klaviyo » : la bonne carte ouverte, mais la flèche sur l'entrée « Intégrations » du menu, où l'on était déjà. Il avait
+lu la consigne qui l'interdit. Donc, en direct aussi, sans migration :
+
+- ouvrir une carte de Tools > Intégrations entoure cette carte ; pas encore branchée, l'encadré à remplir ;
+- la recherche d'outils donne le nom des paramètres d'une lecture (il devinait `q` pour `query`).
+
+L'essai réel qui clôt cette suite : redemander « je veux brancher Klaviyo » dans la SANDBOX, une fois l'API déployée.
+
 ## Méthode de livraison
 
 En direct, sans agent, puis une relecture indépendante du diff : le graphe écrit est celui que la production joue. Aucune migration.

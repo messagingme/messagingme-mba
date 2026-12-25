@@ -71,7 +71,7 @@ const KLAVIYO = {
 async function monter(page: Page, o: {
   reglages?: Record<string, unknown>; depart?: Entree[]; pas?: Entree[][]; avant?: (n: number) => void;
   /** Lus à chaque requête : le CSM les change entre deux pas. */
-  etats?: { shopify?: () => unknown; lignes?: () => unknown[]; reglages?: () => Record<string, unknown> };
+  etats?: { shopify?: () => unknown; klaviyo?: () => unknown; lignes?: () => unknown[]; reglages?: () => Record<string, unknown> };
   /** Le fil après le message de la personne : les pas ne sont dus qu'ensuite. Absent, ils le sont dès l'ouverture. */
   auMessage?: Entree[];
 } = {}): Promise<void> {
@@ -102,7 +102,7 @@ async function monter(page: Page, o: {
     if (chemin.endsWith('/hubspot/deal-stages')) return json({ connected: true, pipelines: [] });
     if (chemin.endsWith('/integrations/shopify')) return json(o.etats?.shopify?.() ?? shopify(false));
     if (chemin.endsWith('/integrations/woocommerce')) return json(WOO);
-    if (chemin.endsWith('/integrations/klaviyo')) return json(KLAVIYO);
+    if (chemin.endsWith('/integrations/klaviyo')) return json(o.etats?.klaviyo?.() ?? KLAVIYO);
     if (chemin.endsWith('/integrations/batch')) return json({ branche: false });
     if (chemin.endsWith('/settings/agents-peuvent-prendre')) return json({ actif: false });
     if (chemin.endsWith('/settings')) return json({ ...REGLAGES, ...o.reglages, ...o.etats?.reglages?.() });
@@ -284,6 +284,37 @@ test.describe('CSM : HubSpot, Shopify et WooCommerce', () => {
       return c !== null && b !== null && c.y <= b.y && c.y + c.height >= b.y + b.height && c.height < b.height + 60;
     }).toBe(true);
   });
+
+  // Essai 435 : la carte s'ouvrait, et la flèche visait l'entrée « Intégrations » du menu, l'écran où l'on était déjà.
+  for (const branchee of [false, true]) {
+    test(`🔴 la carte Klaviyo ouverte par le CSM, ${branchee ? 'déjà branchée : la carte' : 'pas encore branchée : l’encadré à remplir'} est entourée, jamais le menu`, async ({ page }) => {
+      const c1 = client('c1', 'Je veux brancher Klaviyo');
+      const un = outil('o1', 'emmener', '/integrations#integration-klaviyo', 'volet-klaviyo');
+      const m1 = csm('m1', 'Je viens d’ouvrir [la carte Klaviyo](objet:ecran:integrations). Collez-y votre clé.');
+      await monter(page, {
+        depart: [c1], pas: [[c1, un], [c1, un, m1]],
+        etats: { klaviyo: () => (branchee ? KLAVIYO : { ...KLAVIYO, branchee: false, etat: 'absente', brancheeLe: null, attestation: null }) },
+      });
+      // D'un autre écran, ou de la page elle-même : seule son ancre change alors, sans rechargement.
+      await page.goto(branchee ? '/integrations' : CHEMIN_CSM.automationsShopify);
+      await expect(page).toHaveURL(/\/integrations#integration-klaviyo$/, { timeout: 15_000 });
+      await expect(page.getByTestId('csm-message-csm')).toContainText('la carte Klaviyo', { timeout: 15_000 });
+      const vise = page.getByTestId(branchee ? 'volet-klaviyo' : TESTID_CSM.klaviyoBrancher);
+      await expect(vise).toBeVisible();
+      const cadre = page.getByTestId('csm-cadre');
+      await expect.poll(async () => {
+        const [c, b] = [await cadre.boundingBox(), await vise.boundingBox()];
+        return c !== null && b !== null && Math.abs(c.y - b.y) < 2 && Math.abs(c.height - b.height) < 2 && Math.abs(c.width - b.width) < 2;
+      }).toBe(true);
+      await expect(page.getByTestId('csm-fleche')).toHaveAttribute('data-cible', 'volet-klaviyo');
+      if (branchee) return;
+      // Un clic ailleurs dans la carte ne sert pas le cadre ; dans l'encadré à remplir, si.
+      await page.getByTestId('volet-klaviyo').getByText(/Vos segments Klaviyo deviennent/).click();
+      await expect(cadre).toBeVisible();
+      await vise.getByRole('textbox').click();
+      await expect(cadre).toHaveCount(0);
+    });
+  }
 
   test('🔴 un champ HubSpot en attente : le CSM règle une fonction de la même carte, la page ne se recharge pas par-dessus', async ({ page }) => {
     const c1 = client('c1', 'Bonjour');

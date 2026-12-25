@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
+import { elementDuRepere } from '@/lib/element-repere';
 
 /**
  * LA FLÈCHE DU CSM (lot 4 du CSM virtuel, livraison 4.4) : tirée de la phrase liée du panneau
@@ -41,7 +42,7 @@ export function FlecheRepere({ source, testid }: { source: string; testid: strin
   useEffect(() => {
     const tic = () => {
       const s = visible(document.querySelector(`[data-fleche-source="${CSS.escape(source)}"]`));
-      const c = visible(document.querySelector(`[data-testid="${CSS.escape(testid)}"]`));
+      const c = visible(elementDuRepere(testid));
       // La phrase doit être visible dans le fil (un message qui a défilé hors de lui garde une boîte), et la zone, dans la
       // fenêtre : sinon la flèche partirait d'un point hors du panneau, ou viserait hors de l'écran (relecture de la 4.4 b).
       const fil = visible(document.querySelector('[data-testid="csm-fil"]'));

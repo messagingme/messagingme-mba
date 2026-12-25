@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
+import { elementDuRepere, present } from '@/lib/element-repere';
 
 /**
  * LE CADRE QUE LE CSM POSE AUTOUR D'UN BOUTON (lot 4 du CSM virtuel, livraison 4.4, outil `montrer`) : le même anneau que
@@ -16,9 +17,6 @@ import { LARGEUR_GUIDAGE_MIN } from '@/components/FlecheRepere';
  */
 const RELECTURE_MS = 400;
 
-/** L'élément d'un `data-testid`, présent dans la page, affiché ou non. */
-const present = (testid: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-testid="${CSS.escape(testid)}"]`);
-
 /**
  * Déplie les volets repliés (des `<details>` fermés, la carte d'un outil de Tools > Intégrations) qui cachent l'élément.
  * Son ancre ne déplie un volet qu'au chargement de l'écran ; déjà ouvert, le routeur la change sans rien annoncer (parité
@@ -26,17 +24,6 @@ const present = (testid: string): HTMLElement | null => document.querySelector<H
  */
 function deplierSesVolets(el: HTMLElement): void {
   for (let v = el.closest('details:not([open])'); v instanceof HTMLDetailsElement; v = el.closest('details:not([open])')) v.open = true;
-}
-
-/**
- * L'élément, s'il est AFFICHÉ. ⚠️ Pas sur la seule taille : Chromium mesure le contenu d'un volet replié comme s'il était
- * affiché (mesuré à l'e2e, 566 × 80 sous un volet fermé), et le cadre se posait sur du vide.
- */
-function element(testid: string): HTMLElement | null {
-  const el = present(testid);
-  if (!el || (typeof el.checkVisibility === 'function' && !el.checkVisibility())) return null;
-  const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0 ? el : null;
 }
 
 /**
@@ -65,7 +52,7 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
           deplie = true;
         }
       }
-      const el = large ? element(testid) : null;
+      const el = large ? elementDuRepere(testid) : null;
       const r = el ? el.getBoundingClientRect() : null;
       setDansUneFenetre(el !== null && el.closest('[aria-modal="true"]') !== null);
       if (r !== null && !premierVu) {
@@ -81,7 +68,8 @@ export function CadreRepere({ testid, jusqua, defiler = true, onFini }: {
     const fin = window.setTimeout(() => onFini(testid), Math.max(0, jusqua - Date.now()));
     // Le clic de la personne sur l'élément (écouté en capture, avant qu'il ne navigue) : le cadre a servi.
     const auClic = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest(`[data-testid="${CSS.escape(testid)}"]`)) onFini(testid);
+      // L'élément ENTOURÉ, pas la carte qui le porte : ouvrir son en-tête ou son guide ne sert pas l'encadré à remplir.
+      if (e.target instanceof Node && elementDuRepere(testid)?.contains(e.target)) onFini(testid);
     };
     document.addEventListener('click', auClic, true);
     window.addEventListener('scroll', tic, true);

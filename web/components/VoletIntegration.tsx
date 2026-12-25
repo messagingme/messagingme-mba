@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Icone } from '@/components/Icone';
 import type { NomIcone } from '@/lib/icones';
+import type { CleIntegration } from '@/lib/partage/cibles-console';
 
 /**
  * UN VOLET DE TOOLS > INTÉGRATIONS (2026-11-20, demande de Julien : « un peu le bordel quand tu l'ouvres ») : le logo de
@@ -19,7 +20,7 @@ import type { NomIcone } from '@/lib/icones';
  * capture d'aide du 2026-11-23).
  */
 export function VoletIntegration({ cle, logo, icone, logoLarge = false, nom, resume, children }: {
-  cle: string;
+  cle: CleIntegration;
   /** Chemin d'un fichier de `web/public/logos/`, ou plusieurs pictogrammes côte à côte (Make, n8n, Zapier). */
   logo?: string | readonly string[];
   /**

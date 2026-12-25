@@ -238,6 +238,13 @@ describe('🔴 la borne de lire_outil, la sienne (jaune du lot 1, mesuré)', () 
     return creerExecuteurCsm(bouchon() as DepsMcp).catalogue();
   };
 
+  it('🔴 une lecture trouvée dit le nom de ses paramètres, une écriture non : elle se lit d’abord (essai 435, `q` deviné pour `query`)', async () => {
+    const reel = await catalogueReel();
+    expect(chercherOutils('search contacts', reel).find((o) => o.nom === 'search_contacts')?.parametres).toBe('query, limit');
+    expect(chercherOutils('setup state', reel).find((o) => o.nom === 'get_setup_state')?.parametres).toBe('aucun');
+    expect(chercherOutils('create scenario', reel)[0]).not.toHaveProperty('parametres');
+  });
+
   it('chaque outil du catalogue tient sous elle ; prepare_campaign, le plus gros, dépasse la borne d’un résultat ordinaire', async () => {
     const tailles = (await catalogueReel()).map((o) => [o.name, lectureDeLOutil(o).length] as const).sort((a, b) => b[1] - a[1]);
     expect(tailles.filter(([, n]) => n >= RESULTAT_LIRE_OUTIL_MAX)).toEqual([]);

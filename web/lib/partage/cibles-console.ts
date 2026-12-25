@@ -411,11 +411,17 @@ const ADRESSES_SORTANTES = ecranDeLaCarte('webhooks-sortants');
 /** L'agent de Meta : une seule page, son onglet dans l'adresse, qu'elle relit quand elle change. */
 const agentMeta = (onglet: OngletAgentMeta): string => `${ecranDeLaCarte('mba-settings')}?tab=${onglet}`;
 
+/** Les cartes de Tools > Intégrations (`VoletIntegration`, dont la clé est typée par cette liste) : leur ancre et leur repère. */
+export const CLES_INTEGRATIONS = [
+  'shopify', 'woocommerce', 'klaviyo', 'calendly', 'google-sheets', 'batch', 'hubspot', 'salesforce', 'dynamics', 'automatisation',
+] as const;
+export type CleIntegration = (typeof CLES_INTEGRATIONS)[number];
+
 /**
  * La carte d'un outil branché dans Tools > Intégrations (parité des deux CSM, lot 5) : son ancre déplie son volet au
  * chargement (`VoletIntegration`), celle que l'Accueil, les guides et les repères nomment déjà.
  */
-const integration = (outil: 'shopify' | 'woocommerce' | 'klaviyo' | 'hubspot'): string => `${ecranDeLaCarte('integrations')}#integration-${outil}`;
+const integration = (outil: CleIntegration): string => `${ecranDeLaCarte('integrations')}#integration-${outil}`;
 
 /** Les adresses de la console que les cibles ouvrent ; un identifiant y entre encodé. */
 export const CHEMIN_CSM = {
@@ -536,6 +542,29 @@ const CREER = {
   chaine: { chemin: CHEMIN_CSM.chaine, testid: TESTID_CSM.chaineIdentifiants },
 } as const satisfies Readonly<Record<string, CibleConsole>>;
 export type CreationDeLaPersonne = keyof typeof CREER;
+
+/** La carte d'une intégration (`VoletIntegration`), dans la page. */
+const VOLET = 'volet-';
+
+/**
+ * La carte de Tools > Intégrations qu'une adresse de la console ouvre (`/integrations#integration-klaviyo`), ou `null` : ce
+ * qu'`emmener` y entoure. 🔴 Essai 435 : le CSM ouvrait la carte, et la flèche visait l'entrée « Intégrations » du menu, déjà
+ * ouverte.
+ */
+export function carteDIntegration(chemin: string): { cle: CleIntegration; testid: string } | null {
+  const cle = CLES_INTEGRATIONS.find((c) => chemin === integration(c));
+  return cle === undefined ? null : { cle, testid: `${VOLET}${cle}` };
+}
+
+/**
+ * Les éléments qu'un repère entoure, le premier AFFICHÉ gagne : la carte d'un outil pas encore branché vise l'encadré qui le
+ * branche (le champ, la case, le bouton), qui disparaît une fois l'outil branché ; la carte entière alors.
+ */
+export function elementsDuRepere(testid: string): readonly string[] {
+  const cle = testid.startsWith(VOLET) ? testid.slice(VOLET.length) : null;
+  const creation = cle !== null && Object.hasOwn(CREER, cle) ? CREER[cle as CreationDeLaPersonne] : null;
+  return creation !== null && creation.chemin === integration(cle as CleIntegration) ? [creation.testid, testid] : [testid];
+}
 
 /** Ce que la clé d'un lien (`CLE_SURE_MOTIF`, 200 caractères) porte d'identifiants de contacts. */
 export const CONTACTS_COCHES_MAX = 5;
@@ -787,6 +816,12 @@ export const OBJETS_CSM = {
       + ' une boîte d’envoi), par la clé que le refus de l’outil vous donne : un geste de la personne, jamais le vôtre',
     cible: (cle: string): CibleConsole => cibleParGenre(RESERVES, cle),
   },
+  integration: {
+    quoi: 'la carte d’un outil dans Tools > Intégrations, dépliée, par sa clé (' + CLES_INTEGRATIONS.map((c) => `\`${c}\``).join(', ') + ')',
+    cible: (cle: string): CibleConsole => ((CLES_INTEGRATIONS as readonly string[]).includes(cle)
+      ? { chemin: integration(cle as CleIntegration), testid: `${VOLET}${cle}` }
+      : { chemin: ecranDeLaCarte('integrations'), testid: null }),
+  },
   integration_debrancher: {
     quoi: 'le bouton qui débranche un outil, par sa clé : « Débrancher » sur la carte de `shopify`, `woocommerce` ou `klaviyo` ;'
       + ' pour `hubspot`, l’interrupteur de l’Accueil, qui propose « Déconnexion complète » ; pour `numero`, « Déconnecter le'
@@ -818,7 +853,7 @@ export type TypeObjetCsm = keyof typeof OBJETS_CSM;
  * genre et l'identifiant de Meta (lot 9 de la parité), un outil à débrancher par son nom (lot 10).
  */
 const OBJETS_A_CLE: ReadonlySet<string> = new Set<TypeObjetCsm>([
-  'champ', 'tunnel', 'ecran', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer', 'reglage_reserve', 'creation',
+  'champ', 'tunnel', 'ecran', 'integration', 'etiquette_supprimer', 'agent_meta_supprimer', 'integration_debrancher', 'objet_supprimer', 'reglage_reserve', 'creation',
 ]);
 
 /** Les objets nommés par une PAIRE d'uuid (`paireDIds`) : l'outil d'un agent, sa ligne et son bouton (essai 371). */

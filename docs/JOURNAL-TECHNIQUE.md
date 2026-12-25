@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : la carte d'une intégration, entourée quand le CSM l'ouvre
+
+L'essai des flèches, rejoué dans la console. Même plan que les demandes tordues, sa suite. En direct, sans migration.
+
+- **Une consigne lue n'est pas une consigne suivie.** « Je veux brancher Klaviyo » : le CSM a lu l'outil, qui lui dit en toutes lettres de ne pas
+  ouvrir l'écran par `emmener`, puis l'a ouvert par `emmener`. La flèche visait l'entrée du menu, l'écran où l'on était déjà. Le geste qu'il fait
+  de toute façon doit donc tomber juste : ouvrir une carte l'entoure.
+- **Le bon endroit dépend d'un état que le serveur ne lit pas** : le champ de la clé n'existe que tant que l'outil n'est pas branché. C'est la page
+  qui tranche, entre l'encadré à remplir et la carte entière, par ce qu'elle affiche.
+- **Une lecture appelée sans détour fait deviner son paramètre** (`q` pour `query`) : la recherche d'outils les nomme.
+
 ## 2026-12-25 : seize demandes tordues posées au CSM, et la question qui attend un fichier
 
 Julien : « il faut penser à des demandes tordues des gens, des demandes pas claires ». Seize ont été posées au CSM en production, sur un espace

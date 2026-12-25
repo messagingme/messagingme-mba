@@ -23,7 +23,7 @@ import {
 import { OUTILS } from '../../mcp/outils';
 import { outilsDuMarchand, texteDuMarchand } from '../../mcp/marchand';
 import {
-  demandeLEssai, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui, type TypeObjetCsm,
+  carteDIntegration, demandeLEssai, elementsDuRepere, ouiAttendu, TESTID_CSM, type CibleConsole, type GesteDeOui, type RefusDuOui, type TypeObjetCsm,
 } from '../../../web/lib/partage/cibles-console';
 import { accompagneLeTunnel } from '../../../web/lib/partage/tunnel-csm';
 import { avecLaFiche, ficheJointe, LIGNE_RENDEZ_VOUS, OUTIL_DE_L_ESCALADE } from './escalade';
@@ -675,6 +675,7 @@ function pourLeModele(t: OutilTrouve): Record<string, unknown> {
     : { ecran: b.ecran, bouton: b.libelle, ...(b.seulement === undefined ? {} : { si: { [b.seulement.argument]: b.seulement.valeur } }) };
   return {
     nom: t.nom, titre: t.titre, ligne: t.ligne, offre: NOMS_OFFRES.fr[t.offre], ecran: t.ecran, a_faire_faire: t.aFaireFaire,
+    ...(t.parametres === undefined ? {} : { parametres: t.parametres }),
     ...(geste === undefined ? {} : { geste }),
   };
 }
@@ -748,9 +749,14 @@ async function outilDeSeance(
       if (chemin === null) {
         return refus('Rien ouvert : seule la console s’ouvre, par la clé d’un écran de la carte ou une adresse de la console.');
       }
+      const ouvert = `Écran ouvert à côté du panneau : ${chemin}. S'il reste une saisie non enregistrée sur la page, il attend que la personne clique « voir ».`;
+      const carte = carteDIntegration(chemin);
+      if (carte === null) return { texte: ouvert, erreur: false, ecran: null, emmener: chemin };
       return {
-        texte: `Écran ouvert à côté du panneau : ${chemin}. S'il reste une saisie non enregistrée sur la page, il attend que la personne clique « voir ».`,
-        erreur: false, ecran: null, emmener: chemin,
+        texte: `${ouvert} Si la carte est affichée, elle y est entourée${elementsDuRepere(carte.testid).length > 1 ? ' ; pas encore branchée, l’encadré à y remplir' : ''}.`
+          + ` Pour la nommer, écrivez ce lien tel quel, jamais celui de l’écran : [sa carte](objet:integration:${carte.cle}). Ce que la`
+          + ' personne y remplit ou y coche (une attestation) se fait sur la carte : ne le lui demandez pas dans la conversation.',
+        erreur: false, ecran: null, emmener: chemin, montrer: carte.testid,
       };
     }
     case 'montrer': {
@@ -769,7 +775,8 @@ async function outilDeSeance(
       const trouves = chercherOutils(lu.data.mots, outilsVus(await deps.outils.catalogue(), parole));
       const consigne = trouves.length === 0
         ? 'Aucun outil ne répond à ces mots : essayez d’autres mots-clés, en anglais.'
-        : 'Lisez un outil (lire_outil) avant de l’appeler (appeler_outil).';
+        : 'Lisez un outil (lire_outil) avant de l’appeler (appeler_outil) ; une lecture dont `parametres` donne les noms s’appelle sans'
+          + ' la lire quand ils suffisent.';
       return { texte: JSON.stringify({ outils: trouves.map(pourLeModele), consigne }), erreur: false, ecran: null };
     }
     // Appelé par le pas avant d'arriver ici (`executerUnAppel`) : jamais un outil de séance qui s'appelle lui-même.

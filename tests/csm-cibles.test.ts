@@ -16,7 +16,7 @@ import {
 } from '../src/csm/console/fil';
 import { monter, ouvrir, reponse, tour } from './csm-fixtures';
 import {
-  CHEMIN_CSM, cleDEtiquette, CONTACTS_COCHES_MAX, estCleSure, estUnGeste, lieLAppel, mentionSansOuverture, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
+  carteDIntegration, CHEMIN_CSM, CLES_INTEGRATIONS, cleDEtiquette, elementsDuRepere, CONTACTS_COCHES_MAX, estCleSure, estUnGeste, lieLAppel, mentionSansOuverture, OBJETS_CSM, TESTID_CSM, TESTID_DES_REPERES, zoneCsm,
 } from '../web/lib/partage/cibles-console';
 import { ECRANS_CONSOLE } from '../web/lib/partage/ecrans-console';
 import type { EntreeLue } from '../web/lib/partage/tunnel-csm';
@@ -1658,6 +1658,9 @@ describe('les objets que le CSM nomme dans son texte', () => {
     // Ce que la personne crée elle-même (essai 417), par sa clé ; une clé inconnue ne vise rien.
     expect(zoneCsm('objet:creation:webhook_sortant')).toEqual({ chemin: '/developers/evenements', testid: 'evt-nouvelle-adresse', objet: true });
     for (const c of ['constructor', 'inconnu']) expect(OBJETS_CSM.creation.cible(c).testid, c).toBeNull();
+    // La carte d'une intégration (essai 435), par sa clé.
+    expect(zoneCsm('objet:integration:google-sheets')).toEqual({ chemin: '/integrations#integration-google-sheets', testid: 'volet-google-sheets', objet: true });
+    for (const c of ['constructor', 'inconnu']) expect(zoneCsm(`objet:integration:${c}`), c).toBeUndefined();
     // Les onglets d'un agent, et un champ de la fiche par sa CLÉ (pas un uuid), jamais par autre chose.
     expect(zoneCsm(`objet:agent_outils:${ID}`)).toEqual({ chemin: `/agents?id=${ID}&tab=outils`, testid: `agent-contenu-${ID}-outils`, objet: true });
     expect(zoneCsm('objet:champ:delai_de_demarrage')).toEqual({ chemin: '/fields', testid: 'champ-ligne-delai_de_demarrage', objet: true });
@@ -1778,3 +1781,31 @@ describe('4.4 f : le geste qu’une écriture laisse à la personne, et les lien
   });
 });
 
+/**
+ * 🔴 ESSAI 435 (2026-12-25) : « je veux brancher Klaviyo » ouvrait la bonne carte, et la flèche visait l'entrée « Intégrations » du
+ * menu, l'écran où l'on était déjà. Ouvrir une carte la désigne désormais elle-même.
+ */
+describe('🔴 la carte d’une intégration est ce qu’`emmener` entoure, jamais l’entrée du menu', () => {
+  it('chaque carte de l’écran a son repère, et chaque repère sa carte', () => {
+    const page = readFileSync('web/app/integrations/page.tsx', 'utf8');
+    const aLEcran = [...page.matchAll(/<VoletIntegration cle="([^"]+)"/g)].map((m) => m[1]!);
+    expect(aLEcran.length).toBeGreaterThan(5);
+    expect([...aLEcran].sort()).toEqual([...CLES_INTEGRATIONS].sort());
+    for (const cle of CLES_INTEGRATIONS) {
+      expect(carteDIntegration(`/integrations#integration-${cle}`), cle).toEqual({ cle, testid: `volet-${cle}` });
+      expect(OBJETS_CSM.integration.cible(cle), cle).toEqual({ chemin: `/integrations#integration-${cle}`, testid: `volet-${cle}` });
+    }
+    for (const c of ['/integrations', '/integrations#integration-inconnue', '/parametres#integration-klaviyo', '/agents#integration-klaviyo']) {
+      expect(carteDIntegration(c), c).toBeNull();
+    }
+  });
+
+  it('pas encore branchée, elle vise l’encadré qui la branche ; les autres repères, eux-mêmes', () => {
+    expect(elementsDuRepere('volet-klaviyo')).toEqual([TESTID_CSM.klaviyoBrancher, 'volet-klaviyo']);
+    expect(elementsDuRepere('volet-hubspot')).toEqual([TESTID_CSM.hubspotConnecter, 'volet-hubspot']);
+    // `chaine` et `rcs` se créent ailleurs que sur une carte ; `calendly` n'a pas d'encadré ; `constructor` n'est rien.
+    for (const t of ['volet-calendly', 'volet-chaine', 'volet-rcs', 'volet-constructor', TESTID_CSM.klaviyoBrancher]) {
+      expect(elementsDuRepere(t), t).toEqual([t]);
+    }
+  });
+});

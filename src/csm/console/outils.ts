@@ -203,9 +203,13 @@ export interface OutilTrouve {
   ecran: boolean;
   /** Une exclusion de sécurité (`jamaisDansLaConsole`) : la personne le fait, jamais le CSM. */
   aFaireFaire: boolean;
+  /** Les noms des paramètres d'une LECTURE : elle s'appelle sans être lue d'abord, et son nom se devinait (essai 435 : `q`). */
+  parametres?: string;
 }
 
 const OUTIL_PAR_NOM = new Map(OUTILS.map((o) => [o.nom, o]));
+
+const nomsDesParametres = (o: OutilExpose): string => Object.keys((o.parameters as { properties?: object }).properties ?? {}).join(', ') || 'aucun';
 
 /** Un outil du catalogue décrit : son titre, sa première phrase, son offre, son écran et le « à faire faire ». */
 export function decrireOutil(o: OutilExpose): OutilTrouve {
@@ -219,6 +223,7 @@ export function decrireOutil(o: OutilExpose): OutilTrouve {
     offre: mcp === undefined || mcp.fonction === null ? 'base' : offreAnnonceeDeLaFonction(mcp.fonction, soloEnVente()) ?? 'base',
     ecran: mcp === undefined || mcp.annotations.readOnlyHint || aSonEcran(o.name),
     aFaireFaire: jamaisDansLaConsole(o.name),
+    ...(mcp?.annotations.readOnlyHint === true ? { parametres: nomsDesParametres(o) } : {}),
   };
 }
 

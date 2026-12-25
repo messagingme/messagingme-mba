@@ -169,6 +169,27 @@ describe('un tour du CSM, à faux modèle', () => {
     expect(sortiesDe(await filDe(m, qui))[0]).toMatchObject({ erreur: true, emmener: null });
   });
 
+  it('🔴 emmener vers la carte d’une intégration entoure la carte et donne son lien ; vers un écran, rien de plus (essai 435)', async () => {
+    const m = monter();
+    const qui = await ouvrir(m);
+    m.reponses.push(reponse(null, [
+      { nom: 'emmener', args: { vers: '/integrations#integration-klaviyo' } },
+      { nom: 'emmener', args: { vers: 'integrations' } },
+      { nom: 'emmener', args: { vers: '/integrations#integration-batch' } },
+    ]));
+    m.reponses.push(reponse('Voilà.'));
+    await ecrireMessage(m.deps, qui, 'Je veux brancher Klaviyo', null);
+    await tour(m, qui);
+    const [carte, ecran, sansEncadre] = sortiesDe(await filDe(m, qui));
+    expect(carte).toMatchObject({ erreur: false, emmener: '/integrations#integration-klaviyo', montrer: 'volet-klaviyo' });
+    expect(carte!.resultat).toContain('[sa carte](objet:integration:klaviyo)');
+    expect(carte!.resultat).toContain('ne le lui demandez pas');
+    expect(carte!.resultat).toContain('l’encadré à y remplir');
+    expect(sansEncadre).toMatchObject({ montrer: 'volet-batch', resultat: expect.not.stringContaining('l’encadré à y remplir') });
+    expect(ecran).toMatchObject({ erreur: false, emmener: '/integrations', montrer: null });
+    expect(ecran!.resultat).not.toContain('objet:');
+  });
+
   it('montrer ouvre l’écran du repère et nomme son élément ; la page du oui reste celle qui est ouverte', async () => {
     const m = monter();
     const qui = await ouvrir(m);

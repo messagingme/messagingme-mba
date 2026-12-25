@@ -198,7 +198,7 @@ export function depuisLaPersonne(fil: readonly EntreeLue[]): { textes: string[];
 /**
  * Le CSM a-t-il MONTRÉ quelque chose de précis depuis la dernière entrée de la personne : un élément entouré, ou l'écran
  * d'une action ? L'outil `emmener`, qui ouvre un écran sans rien y entourer, n'en est pas : son message peut encore désigner
- * l'objet dont il parle. Le DERNIER écran tranche : « étiquette Anna, puis montre-moi ma campagne » finit sur l'écran des
+ * l'objet dont il parle ; vers la carte d'une intégration, il l'entoure (`montrer`, essai 435), et c'en est un. Le DERNIER écran tranche : « étiquette Anna, puis montre-moi ma campagne » finit sur l'écran des
  * campagnes, et la campagne nommée s'y entoure.
  */
 export function aDejaMontre(fil: readonly EntreeLue[]): boolean {
