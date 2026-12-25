@@ -411,7 +411,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   (connexion, inscription, mot de passe oublié, invitation) ; il est mémorisé par navigateur. **Sans choix, la console
   s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des nôtres, sinon celle du pays d'où l'on se connecte
   (le Brésil et le Portugal en portugais, l'Autriche en allemand, la Turquie en turc, l'Indonésie en indonésien, l'Égypte en arabe…), sinon l'anglais. Un navigateur en arabe au Maroc, en
-  Algérie ou en Tunisie ouvre en français, la console y est entière. La documentation des développeurs
+  Algérie ou en Tunisie ouvre en français, la console y est entière. Un Allemand venu de la vitrine anglaise la lit en
+  allemand, et ses e-mails aussi (2026-12-25). La documentation des développeurs
   reste en français et en anglais, et le film de bienvenue est en anglais pour les autres langues. **Les e-mails
   suivent aussi**, dans les neuf langues : alertes, conseils, inscription, invitation d'un collègue (dans SA langue si on la
   connaît, sinon celle de qui l'invite) et mot de passe oublié. Un texte pas encore traduit s'affiche en anglais.

@@ -28,7 +28,7 @@ import { LISTES, adresseEcran } from './ecran';
  */
 export interface DepsEmailMcp {
   /** Le MÊME dépôt que l'écran E-mail SMTP (`PgEmailAccountStore`, passé entier : ses méthodes lisent `this`). */
-  comptes: Pick<PgEmailAccountStore, 'list' | 'getById' | 'update' | 'softDelete' | 'markVerified' | 'scenariosQuiEnvoient'>;
+  comptes: Pick<PgEmailAccountStore, 'list' | 'getById' | 'update' | 'softDelete' | 'markVerified' | 'langueDe' | 'scenariosQuiEnvoient'>;
   /** Le MÊME dépôt que l'écran Modèles (`PgEmailTemplateStore`, passé entier). */
   modeles: Pick<PgEmailTemplateStore, 'list' | 'getById' | 'create' | 'update' | 'softDelete' | 'scenariosQuiEnvoient'>;
   /** Le MÊME résolveur que le scénario : un test l'utilise, une écriture invalide son cache. */
@@ -183,12 +183,12 @@ export const OUTILS_EMAIL: OutilMcp[] = [
     },
     ecran: () => LISTES.boitesEmail,
     async executer(deps, tenantId, args, personne) {
-      personneRequise(personne);
+      const { userId } = personneRequise(personne);
       const d = deps.email;
       const id = idDe(args, 'account_id', 'list_email_accounts');
       // Chaque appel envoie un e-mail, à l'adresse que Claude donne : borné comme une opération lourde.
       await plafondCouteux(deps, tenantId);
-      const r = await testerBoite({ accounts: d.comptes, resolver: d.resolver }, tenantId, id, { to: args.to });
+      const r = await testerBoite({ accounts: d.comptes, resolver: d.resolver }, tenantId, id, { auth: { userId } }, { to: args.to });
       // Un envoi refusé par le serveur de la boîte n'est pas une erreur d'arguments : la boîte se corrige dans la console.
       if (!r.ok && r.statut === 422) throw new RefusOutil(r.erreur, 'conflict', { action: adresseEcran(LISTES.boitesEmail) });
       valeurOuRefus(r);

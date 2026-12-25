@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { journaliser } from '../lib/journal';
+import { BALISES, type Langue } from '../../web/lib/partage/langues';
 import type { ClesWoo, RefusWoo, WebhookWoo } from './api';
 import { adresseReceptionWoo, nomApplicationWoo, PHRASE_AILLEURS, PHRASE_AUTRE_PLATEFORME } from './gestion';
 import type { AdresseParEspace } from '../agences/adresses';
@@ -145,34 +146,83 @@ async function envoyerAvis(deps: DepsFinalisationWoo, tenantId: string, par: str
   }
 }
 
+interface AvisWoo { boutique: string; espace: string; produit: string; date: string; cle: string }
+
+/** L'e-mail de sécurité dans chaque langue : l'objet, puis ses paragraphes. Le chemin de WordPress se cite comme dans la console. */
+const AVIS_WOO: Readonly<Record<Langue, (a: AvisWoo) => readonly [string, ...string[]]>> = {
+  fr: (a) => [
+    `Votre boutique WooCommerce a été branchée à ${a.produit}`, 'Bonjour,',
+    `La boutique ${a.boutique} a été branchée à l’espace « ${a.espace} » de ${a.produit} le ${a.date}.`,
+    'Si vous êtes à l’origine de ce branchement, vous n’avez rien à faire.',
+    `Sinon, révoquez l’accès dès maintenant : dans votre WordPress, WooCommerce > Réglages > Avancé > API REST, supprimez la clé « ${a.cle} ».`,
+    `L’équipe ${a.produit}`,
+  ],
+  en: (a) => [
+    `Your WooCommerce store was connected to ${a.produit}`, 'Hello,',
+    `The store ${a.boutique} was connected to the « ${a.espace} » workspace of ${a.produit} on ${a.date} (Paris time).`,
+    'If you made this connection, there is nothing to do.',
+    `Otherwise, revoke the access now: in your WordPress, WooCommerce > Settings > Advanced > REST API, delete the key « ${a.cle} ».`,
+    `The ${a.produit} team`,
+  ],
+  es: (a) => [
+    `Su tienda WooCommerce se ha conectado a ${a.produit}`, 'Hola,',
+    `La tienda ${a.boutique} se conectó al espacio «${a.espace}» de ${a.produit} el ${a.date} (hora de París).`,
+    'Si usted hizo esta conexión, no tiene que hacer nada.',
+    `Si no, revoque el acceso ahora mismo: en su WordPress, WooCommerce > Settings > Advanced > REST API, elimine la clave «${a.cle}».`,
+    `El equipo de ${a.produit}`,
+  ],
+  pt: (a) => [
+    `Sua loja WooCommerce foi conectada ao ${a.produit}`, 'Olá,',
+    `A loja ${a.boutique} foi conectada ao espaço “${a.espace}” do ${a.produit} em ${a.date} (horário de Paris).`,
+    'Se foi você que fez esta conexão, não há nada a fazer.',
+    `Caso contrário, revogue o acesso agora: no seu WordPress, WooCommerce > Settings > Advanced > REST API, exclua a chave “${a.cle}”.`,
+    `A equipe do ${a.produit}`,
+  ],
+  de: (a) => [
+    `Ihr WooCommerce-Shop wurde mit ${a.produit} verbunden`, 'Guten Tag,',
+    `Der Shop ${a.boutique} wurde am ${a.date} (Pariser Zeit) mit dem Arbeitsbereich „${a.espace}“ von ${a.produit} verbunden.`,
+    'Wenn Sie diese Verbindung selbst hergestellt haben, müssen Sie nichts tun.',
+    `Andernfalls widerrufen Sie den Zugriff sofort: Löschen Sie in Ihrem WordPress unter WooCommerce > Settings > Advanced > REST API den Schlüssel „${a.cle}“.`,
+    `Das Team von ${a.produit}`,
+  ],
+  it: (a) => [
+    `Il suo negozio WooCommerce è stato collegato a ${a.produit}`, 'Buongiorno,',
+    `Il negozio ${a.boutique} è stato collegato allo spazio «${a.espace}» di ${a.produit} il ${a.date} (ora di Parigi).`,
+    'Se ha effettuato lei questo collegamento, non deve fare nulla.',
+    `In caso contrario, revochi subito l’accesso: nel suo WordPress, WooCommerce > Settings > Advanced > REST API, elimini la chiave «${a.cle}».`,
+    `Il team di ${a.produit}`,
+  ],
+  tr: (a) => [
+    `WooCommerce mağazanız ${a.produit} hesabına bağlandı`, 'Merhaba,',
+    `${a.boutique} mağazası, ${a.produit} içindeki “${a.espace}” çalışma alanına bağlandı. Tarih: ${a.date} (Paris saati).`,
+    'Bu bağlantıyı siz yaptıysanız yapmanız gereken bir şey yok.',
+    `Siz yapmadıysanız erişimi hemen iptal edin: WordPress’inizde WooCommerce > Settings > Advanced > REST API altında “${a.cle}” anahtarını silin.`,
+    `${a.produit} ekibi`,
+  ],
+  id: (a) => [
+    `Toko WooCommerce Anda telah terhubung ke ${a.produit}`, 'Halo,',
+    `Toko ${a.boutique} terhubung ke ruang kerja “${a.espace}” di ${a.produit} pada ${a.date} (waktu Paris).`,
+    'Jika Anda sendiri yang menghubungkannya, tidak ada yang perlu Anda lakukan.',
+    `Jika bukan, cabut aksesnya sekarang: di WordPress Anda, WooCommerce > Settings > Advanced > REST API, hapus kunci “${a.cle}”.`,
+    `Tim ${a.produit}`,
+  ],
+  ar: (a) => [
+    `تم ربط متجرك على WooCommerce مع ${a.produit}`, 'مرحبًا،',
+    `تم ربط المتجر ${a.boutique} بمساحة العمل «${a.espace}» على ${a.produit} بتاريخ ${a.date} (بتوقيت باريس).`,
+    'إذا كنت أنت من قام بهذا الربط، فلا يلزمك فعل أي شيء.',
+    `وإلا فألغِ الوصول الآن: في WordPress الخاص بك، ضمن WooCommerce > Settings > Advanced > REST API، احذف المفتاح «${a.cle}».`,
+    `فريق ${a.produit}`,
+  ],
+};
+
 /** Le texte de l'e-mail de sécurité : la boutique, l'espace, la date, et le geste pour révoquer la clé. */
 export function messageAvisWoo(
-  langue: 'fr' | 'en', p: { adresse: string; nomEspace: string | null; produit: string; le: Date },
+  langue: Langue, p: { adresse: string; nomEspace: string | null; produit: string; le: Date },
 ): { subject: string; text: string } {
-  const cle = nomApplicationWoo(p.nomEspace, p.produit);
-  const espace = (p.nomEspace ?? '').replace(/\s+/g, ' ').trim().slice(0, NOM_ESPACE_MAX) || p.produit;
-  if (langue === 'en') {
-    const date = p.le.toLocaleString('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
-    return {
-      subject: `Your WooCommerce store was connected to ${p.produit}`,
-      text: [
-        'Hello,', '',
-        `The store ${p.adresse} was connected to the « ${espace} » workspace of ${p.produit} on ${date} (Paris time).`, '',
-        'If you made this connection, there is nothing to do.', '',
-        `Otherwise, revoke the access now: in your WordPress, WooCommerce > Settings > Advanced > REST API, delete the key « ${cle} ».`, '',
-        `The ${p.produit} team`,
-      ].join('\n'),
-    };
-  }
-  const date = p.le.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' });
-  return {
-    subject: `Votre boutique WooCommerce a été branchée à ${p.produit}`,
-    text: [
-      'Bonjour,', '',
-      `La boutique ${p.adresse} a été branchée à l’espace « ${espace} » de ${p.produit} le ${date}.`, '',
-      'Si vous êtes à l’origine de ce branchement, vous n’avez rien à faire.', '',
-      `Sinon, révoquez l’accès dès maintenant : dans votre WordPress, WooCommerce > Réglages > Avancé > API REST, supprimez la clé « ${cle} ».`, '',
-      `L’équipe ${p.produit}`,
-    ].join('\n'),
-  };
+  const [subject, ...paragraphes] = AVIS_WOO[langue]({
+    boutique: p.adresse, produit: p.produit, cle: nomApplicationWoo(p.nomEspace, p.produit),
+    espace: (p.nomEspace ?? '').replace(/\s+/g, ' ').trim().slice(0, NOM_ESPACE_MAX) || p.produit,
+    date: p.le.toLocaleString(BALISES[langue], { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' }),
+  });
+  return { subject, text: paragraphes.join('\n\n') };
 }

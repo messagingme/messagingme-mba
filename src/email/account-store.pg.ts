@@ -3,6 +3,8 @@ import { encryptSecret, decryptSecret } from '../crypto/secretbox';
 import { config } from '../config';
 import { HOTE_API_GMAIL, type EmailAccount, type DecryptedEmailAccount, type EmailAccountInput, type EmailAccountUpdate, type FournisseurBoite } from './types';
 import { scenariosQuiEnvoient } from './usages.pg';
+import { langueDeLaPersonne } from './langue-personne.pg';
+import type { Langue } from '../../web/lib/partage/langues';
 
 const COLS = `id, tenant_id, fournisseur, acces_retire_le, label, host, port, secure, username, from_address, from_name, reply_to,
   verified_at, created_at`;
@@ -185,6 +187,11 @@ export class PgEmailAccountStore {
       [tenantId, id],
     );
     return (rowCount ?? 0) > 0;
+  }
+
+  /** La langue de qui teste une boîte : celle de l'e-mail de test. */
+  async langueDe(tenantId: string, userId: string): Promise<Langue> {
+    return langueDeLaPersonne(this.pool, tenantId, userId);
   }
 
   async markVerified(tenantId: string, id: string): Promise<void> {

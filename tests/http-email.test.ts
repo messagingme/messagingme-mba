@@ -19,6 +19,8 @@ import type { AuditSink } from '../src/audit/journal';
 const SECRET = 'test-secret';
 let adminTok = '';
 let agentTok = '';
+/** Un administrateur dont les e-mails sont en allemand. */
+const LECTEUR_DE = 'u9';
 let autreTok = '';
 beforeAll(async () => {
   adminTok = await signSession({ userId: 'u1', tenantId: 't1', role: 'admin' }, SECRET);
@@ -79,6 +81,7 @@ function fakeAccountsStore(): { dep: EmailAccountsDep; rows: Map<string, StoredA
       rows.delete(id);
       return true;
     },
+    langueDe: async (tenantId, userId) => (tenantId === 't1' && userId === LECTEUR_DE ? 'de' : 'fr'),
     markVerified: async (tenantId, id) => {
       const row = rows.get(id);
       if (row && row.tenantId === tenantId) row.verifiedAt = new Date().toISOString();
@@ -236,6 +239,20 @@ describe('routes email : test d’envoi (4xx, jamais 5xx)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
     expect(accountRows.get(created.id)?.verifiedAt).not.toBeNull();
+    await server.close();
+  });
+
+  it('🔴 le message part dans la langue de qui le demande, français à défaut', async () => {
+    const sendMail = vi.fn().mockResolvedValue({});
+    const { server } = app(sendMail);
+    const created = (await server.inject({ method: 'POST', url: '/tenants/t1/email/accounts', ...h(adminTok), payload: validAccountPayload })).json();
+    const allemand = await signSession({ userId: LECTEUR_DE, tenantId: 't1', role: 'admin' }, SECRET);
+    for (const jeton of [adminTok, allemand]) {
+      await server.inject({ method: 'POST', url: `/tenants/t1/email/accounts/${created.id}/test`, ...h(jeton), payload: { to: 'destinataire@exemple.fr' } });
+    }
+    expect(sendMail.mock.calls.map(([m]) => [m.subject, m.text])).toEqual([
+      ['Test de votre boîte SMTP', 'Ceci est un test de votre boîte SMTP.'], ['Test Ihres SMTP-Postfachs', 'Dies ist ein Test Ihres SMTP-Postfachs.'],
+    ]);
     await server.close();
   });
 

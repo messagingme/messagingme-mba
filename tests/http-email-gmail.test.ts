@@ -74,7 +74,7 @@ function depot() {
       return sans(l);
     },
     softDelete: async (t, id) => { const l = lignes.get(id); if (!l || l.tenantId !== t) return false; lignes.delete(id); return true; },
-    markVerified: async () => {},
+    markVerified: async () => {}, langueDe: async () => 'fr' as const,
   };
   return { dep, lignes };
 }

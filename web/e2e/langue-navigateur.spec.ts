@@ -70,6 +70,13 @@ test.describe('un navigateur en allemand', () => {
     expect(demandes).toBe(0);
     expect(await memorisee(page)).toBeNull();
   });
+
+  test('🔴 venu de la vitrine anglaise (`?lang=en`), il lit l’allemand, et le paramètre quitte l’adresse', async ({ page }) => {
+    await ouvrir(page, '/autoriser?lang=en');
+    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('de'));
+    await expect(page).toHaveURL(/\/autoriser$/);
+    expect(await memorisee(page)).toBeNull();
+  });
 });
 
 test.describe('un navigateur dans une langue que la console ne parle pas', () => {

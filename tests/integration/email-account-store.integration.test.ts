@@ -172,6 +172,21 @@ describe.skipIf(!url)('PgEmailAccountStore (Postgres réel, Supabase)', () => {
     expect(apres?.accesRetireLe).toBeNull();
   });
 
+  it('🔴 langueDe : la langue de la personne de CET espace, français pour qui n’en est pas', async () => {
+    const store = new PgEmailAccountStore(pool);
+    const email = `itest-langue-${Date.now()}@exemple.test`;
+    const identite = (await pool.query<{ id: string }>(`insert into identities (email, langue) values ($1, 'tr') returning id`, [email])).rows[0]!.id;
+    try {
+      const personne = (await pool.query<{ id: string }>(
+        `insert into users (tenant_id, identity_id, email, role) values ($1, $2, $3, 'admin') returning id`, [tenantId, identite, email])).rows[0]!.id;
+      expect(await store.langueDe(tenantId, personne)).toBe('tr');
+      expect(await store.langueDe(otherTenantId, personne)).toBe('fr');
+    } finally {
+      await pool.query('delete from users where identity_id = $1', [identite]);
+      await pool.query('delete from identities where id = $1', [identite]);
+    }
+  });
+
   it('boitesGmailDuCompte compte les boîtes gmail vivantes de tous les espaces, ni une supprimée ni une smtp', async () => {
     const store = new PgEmailAccountStore(pool);
     const email = 'compte-partage@exemple.fr';

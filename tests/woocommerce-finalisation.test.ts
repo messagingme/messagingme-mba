@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { LANGUES } from '../web/lib/partage/langues';
 import { finaliserBranchement, messageAvisWoo, PanneBoutiqueWoo, type DepsFinalisationWoo } from '../src/woocommerce/finalisation';
 import type { RefusWoo, WebhookWoo } from '../src/woocommerce/api';
 import type { AutorisationRecue, IssueConnexionWoo, VueBoutiqueWoo } from '../src/woocommerce/store.pg';
@@ -197,5 +198,15 @@ describe('messageAvisWoo', () => {
     expect(messageAvisWoo('fr', { adresse: ADRESSE, nomEspace: 'x'.repeat(500), produit: 'Messaging Me', le }).text).not.toContain('x'.repeat(61));
     expect(en.text).toContain('WooCommerce > Settings > Advanced > REST API, delete the key « Messaging Me ».');
     expect(`${fr.text}${en.text}`).not.toMatch(/[–—]/);
+  });
+
+  it('🔴 dans chaque langue, sans repli : chacune son texte, avec la boutique, l’espace et la clé à révoquer', () => {
+    const lus = LANGUES.map((l) => messageAvisWoo(l, { adresse: ADRESSE, nomEspace: 'Démo', produit: 'Messaging Me', le: new Date('2026-12-05T10:00:00Z') }));
+    expect(new Set(lus.map((m) => m.subject)).size).toBe(LANGUES.length);
+    for (const [i, m] of lus.entries()) {
+      for (const mot of [ADRESSE, 'Démo', 'Messaging Me, espace « Démo »', 'API', '2026']) expect(m.text, `${LANGUES[i]} ${mot}`).toContain(mot);
+      expect(m.text, LANGUES[i]).not.toMatch(/undefined|[–—]/);
+    }
+    expect(lus[LANGUES.indexOf('de')]!.text).toContain('5. Dezember 2026');
   });
 });

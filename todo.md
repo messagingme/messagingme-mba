@@ -56,6 +56,15 @@ signe un mode que pour une reprise que l'état prouve.
 - Les jetons périmés ne sont jamais purgés, ni ceux d'un contact effacé (vrai aussi des correspondances d'identifiants).
 - L'alerte Telegram d'une réponse refusée n'a pas de plafond : une par refus.
 
+## 🟡 Les e-mails dans la langue de chacun : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+- La demande de support transmise à une agence garde deux mots en français (« Espace », « De ») : son adresse n'est pas une personne
+  du produit, donc aucune langue connue (`sendSupport`, `src/index.ts`).
+- `/ops` montre comme français un texte d'e-mail réécrit en espagnol, portugais, allemand, italien ou turc (`src/emails-produit/store.pg.ts`) ;
+  l'envoi, lui, lit la bonne langue.
+- Inscrit en anglais par choix, un Allemand qui ouvre le lien de confirmation dans un AUTRE navigateur lit la page en allemand ; ses e-mails
+  restent en anglais.
+
 ## 🟡 L'aide WhatsApp n'écrit plus en premier : ce qui reste à retirer (2026-12-24)
 
 - **À partir du 2027-01-24, quand les derniers numéros laissés sont effacés** : la table `aides_connexion` (migration de retrait, APRÈS le

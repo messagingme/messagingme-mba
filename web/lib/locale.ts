@@ -62,6 +62,9 @@ export function langueDuNavigateur(langue: string | null | undefined): Langue | 
   return estLangue(l) ? l : null;
 }
 
+/** Les langues de la vitrine. Pour toute autre, ses liens `?lang=en` ne disent aucun choix : la page anglaise était la seule à lire. */
+const VITRINE: readonly Langue[] = ['fr', 'en', 'pt'];
+
 export interface SourcesDeLangue {
   recherche: string;
   memorisee: string | null;
@@ -79,6 +82,9 @@ export interface SourcesDeLangue {
  * 🔴 Un navigateur en ARABE cède au pays quand celui-ci s'ouvre dans une autre de nos langues : au Maroc, en Algérie, en
  * Tunisie, une console entière en français vaut mieux qu'un tunnel en arabe suivi d'une console en anglais.
  *
+ * 🔴 Un `?lang=en` ne vaut pas un choix pour qui a choisi, ou à défaut son navigateur, une langue que la vitrine n'a pas
+ * (`VITRINE`) : sinon un Allemand venu de la vitrine lit l'anglais, et ses e-mails aussi (`identities.langue`).
+ *
  * `demanderPays` : rien n'a tranché avant le pays, et il n'a pas été demandé.
  */
 export function langueInitiale(o: SourcesDeLangue): { langue: Langue; memoriser: boolean; demanderPays: boolean } {
@@ -88,7 +94,9 @@ export function langueInitiale(o: SourcesDeLangue): { langue: Langue; memoriser:
   const sue = choisie ?? ferme ?? langueDuPays(o.pays) ?? navigateur;
   const demanderPays = choisie === null && ferme === null && o.pays === null;
   const parLAdresse = langueDeLAdresse(o.recherche);
-  if (parLAdresse) return { langue: parLAdresse, memoriser: true, demanderPays: false };
+  const propre = choisie ?? navigateur;
+  const subie = parLAdresse === 'en' && propre !== null && !VITRINE.includes(propre);
+  if (parLAdresse && !subie) return { langue: parLAdresse, memoriser: true, demanderPays: false };
   return { langue: sue ?? 'en', memoriser: false, demanderPays };
 }
 

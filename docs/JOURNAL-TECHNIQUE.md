@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : chacun reçoit nos e-mails dans sa langue
+
+Julien : « fais en sorte que les personnes recoivent les mails dans leur langue ». Les 76 e-mails du produit existaient déjà dans
+toutes nos langues ; c'est la langue retenue pour la personne qui était fausse. Un implémenteur, une relecture.
+
+- **La règle du 23 décembre ne rattrapait personne.** Elle donne la langue du pays à la première liaison d'un numéro, donc jamais à
+  qui l'avait relié avant : 19 comptes sont passés de l'anglais à la langue de leur numéro, par les fonctions du produit, à blanc d'abord.
+- **La vitrine anglaise imposait l'anglais.** Elle est la seule page qu'un Allemand, un Espagnol, un Italien ou un Turc puisse lire, et
+  tous ses liens portent `?lang=en`, que la console prenait pour un choix. Combien de personnes : non mesuré, l'adresse n'est pas gardée.
+- **Deux e-mails vivaient hors du catalogue**, donc hors de ses langues : la sécurité de WooCommerce (français et anglais) et le
+  test d'une boîte d'envoi (français seul) ; ils existent désormais dans les neuf. Reste l'en-tête de la demande de support transmise à une agence (au todo).
+
+Leçon : une règle posée pour les prochains laisse les précédents dans l'état qu'elle corrige. La livrer, c'est aussi compter ceux qu'elle ne verra jamais.
+
 ## 2026-12-25 : un globe montre où sont les clients, en direct
 
 Julien : « une page sur notre site […] qui genererait en direct un planisphere de là ou sont nos clients selon l'indicatif. je veux un truc stylé ! »

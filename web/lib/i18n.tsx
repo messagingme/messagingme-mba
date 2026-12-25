@@ -69,13 +69,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     // Un lien `?lang=` devient le choix mémorisé ; le navigateur et le pays, jamais. Mémorisé, le paramètre a servi et
     // quitte l'adresse (jaune A2 de la relecture du lot 2) : resté, il contredirait une bascule ultérieure. S'il n'a pas
     // pu être mémorisé (stockage bloqué), il reste : c'est alors le seul porteur de la langue au rechargement.
-    if (memoriser) {
-      try {
-        window.localStorage.setItem(LOCALE_STORAGE_KEY, langue);
-        const sans = adresseSansLangue(window.location.href);
-        if (sans !== null) window.history.replaceState(null, '', sans);
-      } catch { /* non bloquant */ }
-    }
+    // Un `?lang=` écarté (`langueInitiale`) la quitte aussi, sans rien mémoriser.
+    try {
+      if (memoriser) window.localStorage.setItem(LOCALE_STORAGE_KEY, langue);
+      const sans = adresseSansLangue(window.location.href);
+      if (sans !== null) window.history.replaceState(null, '', sans);
+    } catch { /* non bloquant */ }
     if (!demanderPays) return;
     // Le navigateur ne parle aucune des nôtres : le pays de l'IP départage (`app/pays/route.ts`). Sans réponse, l'anglais reste.
     const tour = derniere.current;

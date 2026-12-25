@@ -79,8 +79,32 @@ describe('langueInitiale : l’adresse, le choix mémorisé, le navigateur, le p
 
   it('🔴 un lien dit la langue, dans chacune des nôtres : celui de l’e-mail de confirmation comme ceux de la vitrine', () => {
     for (const l of LANGUES) {
-      expect(lue({ recherche: `?lang=${l}`, memorisee: 'es', navigateur: 'en-US' })).toEqual({ langue: l, memoriser: true, demanderPays: false });
+      expect(lue({ recherche: `?lang=${l}`, memorisee: 'fr', navigateur: 'en-US' })).toEqual({ langue: l, memoriser: true, demanderPays: false });
     }
+  });
+
+  it('🔴 `?lang=en` de la vitrine : un navigateur dans une langue qu’elle n’a pas l’emporte, sans être mémorisé ni demander le pays', () => {
+    for (const [navigateur, langue] of [['de-DE', 'de'], ['es-MX', 'es'], ['it', 'it'], ['tr-TR', 'tr'], ['id-ID', 'id']] as const) {
+      expect(lue({ recherche: '?lang=en', navigateur }), navigateur).toEqual({ langue, memoriser: false, demanderPays: false });
+    }
+  });
+
+  it('un navigateur en arabe venu de la vitrine anglaise suit sa règle : l’arabe, ou le français là où la console s’ouvre en français', () => {
+    expect(lue({ recherche: '?lang=en', navigateur: 'ar-EG', pays: 'EG' })).toEqual({ langue: 'ar', memoriser: false, demanderPays: false });
+    expect(lue({ recherche: '?lang=en', navigateur: 'ar-MA', pays: 'MA' })).toEqual({ langue: 'fr', memoriser: false, demanderPays: false });
+  });
+
+  it('🔴 le client qui revient par la vitrine anglaise garde la langue qu’il a choisie, si elle n’y est pas', () => {
+    expect(lue({ recherche: '?lang=en', memorisee: 'de', navigateur: 'en-US' })).toEqual({ langue: 'de', memoriser: false, demanderPays: false });
+    expect(lue({ recherche: '?lang=en', memorisee: 'fr', navigateur: 'de-DE' }).langue).toBe('en');
+  });
+
+  it('`?lang=en` reste un choix pour qui y avait sa page (français, portugais), pour une autre langue, et après un clic', () => {
+    for (const navigateur of ['fr-FR', 'pt-BR', 'en-US', 'nl-NL', '']) {
+      expect(lue({ recherche: '?lang=en', navigateur }), navigateur).toEqual({ langue: 'en', memoriser: true, demanderPays: false });
+    }
+    expect(lue({ recherche: '?lang=en', memorisee: 'en', navigateur: 'de-DE' })).toEqual({ langue: 'en', memoriser: true, demanderPays: false });
+    expect(lue({ recherche: '?lang=fr', navigateur: 'de-DE' }).langue).toBe('fr');
   });
 });
 

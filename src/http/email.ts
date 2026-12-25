@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { gardeEtendue, type Guard, type PreHandler } from '../auth/middleware';
 import type { EmailAccountResolver } from '../email/resolver';
 import { estRefusAdresseInterne } from '../lib/connexion-publique';
+import type { Langue } from '../../web/lib/partage/langues';
 import { espaceVerifie } from './scope';
 import { messageDe } from '../lib/erreur';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -77,6 +78,7 @@ export interface EmailAccountsDep {
   update(tenantId: string, id: string, patch: EmailAccountUpdate): Promise<EmailAccount | null>;
   softDelete(tenantId: string, id: string): Promise<boolean>;
   markVerified(tenantId: string, id: string): Promise<void>;
+  langueDe(tenantId: string, userId: string): Promise<Langue>;
 }
 
 export interface EmailTemplatesDep {
@@ -195,20 +197,34 @@ export async function supprimerBoite(
   return { ok: true, valeur: null };
 }
 
+/** Le message de test d'une boîte, dans chaque langue : l'objet, puis le texte. */
+const TEST_BOITE: Readonly<Record<Langue, readonly [string, string]>> = {
+  fr: ['Test de votre boîte SMTP', 'Ceci est un test de votre boîte SMTP.'],
+  en: ['Test of your SMTP mailbox', 'This is a test of your SMTP mailbox.'],
+  es: ['Prueba de su buzón SMTP', 'Esta es una prueba de su buzón SMTP.'],
+  pt: ['Teste da sua caixa SMTP', 'Este é um teste da sua caixa SMTP.'],
+  de: ['Test Ihres SMTP-Postfachs', 'Dies ist ein Test Ihres SMTP-Postfachs.'],
+  it: ['Test della sua casella SMTP', 'Questo è un test della sua casella SMTP.'],
+  tr: ['SMTP posta kutunuzun testi', 'Bu, SMTP posta kutunuzun bir testidir.'],
+  id: ['Uji kotak surat SMTP Anda', 'Ini adalah uji kotak surat SMTP Anda.'],
+  ar: ['اختبار صندوق بريد SMTP الخاص بك', 'هذا اختبار لصندوق بريد SMTP الخاص بك.'],
+};
+
 /**
- * Envoie le message de test d'une boîte : un refus (422) sur échec, jamais une panne (Cloudflare remplacerait le corps
+ * Envoie le message de test d'une boîte, dans la langue de qui le demande : un refus (422) sur échec, jamais une panne (Cloudflare remplacerait le corps
  * d'un 5xx). Un hôte interne refusé à l'ouverture de la socket se dit, sans citer l'adresse.
  */
 export async function testerBoite(
-  deps: { accounts: Pick<EmailAccountsDep, 'markVerified'>; resolver: Pick<EmailRoutesDeps['resolver'], 'prepareSend'> },
-  tenant: string, id: string, saisie: unknown,
+  deps: { accounts: Pick<EmailAccountsDep, 'markVerified' | 'langueDe'>; resolver: Pick<EmailRoutesDeps['resolver'], 'prepareSend'> },
+  tenant: string, id: string, auteur: Auteur, saisie: unknown,
 ): Promise<Issue<{ ok: true }>> {
   const parsed = testSendBody.safeParse(saisie);
   if (!parsed.success) return refus(400, 'destinataire de test invalide');
   const send = await deps.resolver.prepareSend(tenant, id);
   if (!send) return refus(404, BOITE_INCONNUE);
   try {
-    await send({ to: parsed.data.to, subject: 'Test de votre boîte SMTP', text: 'Ceci est un test de votre boîte SMTP.' });
+    const [subject, text] = TEST_BOITE[auteur.auth ? await deps.accounts.langueDe(tenant, auteur.auth.userId) : 'fr'];
+    await send({ to: parsed.data.to, subject, text });
     await deps.accounts.markVerified(tenant, id);
     return { ok: true, valeur: { ok: true } };
   } catch (err) {
@@ -374,7 +390,7 @@ export function registerEmailRoutes(app: FastifyInstance, deps: EmailRoutesDeps,
   app.post('/tenants/:tenantId/email/accounts/:id/test', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const { id } = req.params as { id: string };
-    const r = await testerBoite(deps, tenant, id, req.body);
+    const r = await testerBoite(deps, tenant, id, req, req.body);
     if (!r.ok) return reply.code(r.statut).send(r.statut === 422 ? { ok: false, error: r.erreur } : corpsDuRefus(r));
     return reply.code(200).send({ ok: true });
   });

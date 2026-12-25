@@ -67,6 +67,7 @@ export class FauxComptesEmail {
     if (this.panne) { this.panne = false; throw new Error('coupure après la suppression'); }
     return true;
   }
+  async langueDe() { return 'fr' as const; }
   async markVerified(t: string, id: string) {
     const l = this.espace(t) ? this.lignes.get(id) : undefined;
     if (l) l.verifiedAt = '2026-11-30T10:00:00.000Z';

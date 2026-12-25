@@ -1321,7 +1321,7 @@ function emailInerte(nom: string): DepsMcp['email'] {
     comptes: {
       list: async () => [], getById: async () => null, scenariosQuiEnvoient: async () => [],
       update: neDevraitPasEtreAppelee(`${nom}.comptes.update`), softDelete: neDevraitPasEtreAppelee(`${nom}.comptes.softDelete`),
-      markVerified: neDevraitPasEtreAppelee(`${nom}.comptes.markVerified`),
+      markVerified: neDevraitPasEtreAppelee(`${nom}.comptes.markVerified`), langueDe: neDevraitPasEtreAppelee(`${nom}.comptes.langueDe`),
     },
     modeles: {
       list: async () => [], getById: async () => null, scenariosQuiEnvoient: async () => [],
