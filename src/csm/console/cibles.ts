@@ -694,7 +694,10 @@ const debranchement = (outil: string, libelle: string, lecture: string, note: st
   libelle, objet: 'integration_debrancher', ecran: OBJETS_CSM.integration_debrancher.cible(outil).chemin, lecture, note, cle: () => outil,
 });
 
-/** Créer ce que la personne crée elle-même (essai 417) : l'encadré à remplir, à une place fixe ; `libelle`, le bouton qui le finit. */
+/**
+ * Créer ce que la personne crée elle-même (essai 417) : l'encadré à remplir, à une place fixe ; `libelle`, le bouton qui le finit.
+ * ⚠️ La note dit l'ORDRE : grisé tant que rien n'est rempli, il se faisait cliquer avant la clé (essai 435, Klaviyo).
+ */
 const creation = (quoi: CreationDeLaPersonne, libelle: string, lecture: string, note: string): BoutonDExclusion => ({
   libelle, objet: 'creation', ecran: OBJETS_CSM.creation.cible(quoi).chemin, lecture, note, cle: () => quoi,
 });
@@ -793,11 +796,11 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
     'son nom, l’adresse d’envoi, le serveur et le mot de passe se changent là, jamais dans cette conversation'),
   // Brancher un outil : la fenêtre du tiers, ou une clé, que la personne saisit elle-même.
   connect_shopify: creation('shopify', 'Brancher la boutique', 'get_shopify_state',
-    'l’adresse de la boutique, l’identifiant et le secret de son app, puis l’attestation à cocher ; la carte donne le pas à pas'),
+    'd’abord l’adresse de la boutique, l’identifiant et le secret de son app, et l’attestation à cocher, ce bouton en dernier ; la carte donne le pas à pas'),
   connect_woocommerce: creation('woocommerce', 'Brancher la boutique', 'get_woocommerce_state',
-    'l’adresse de la boutique, au-dessus du bouton ; son WordPress s’ouvre, elle s’y connecte en administrateur et clique « Approuver »'),
+    'd’abord l’adresse de la boutique, ce bouton en dernier ; son WordPress s’ouvre, elle s’y connecte en administrateur et clique « Approuver »'),
   connect_klaviyo: creation('klaviyo', 'Brancher Klaviyo', 'get_klaviyo_state',
-    'une clé privée créée dans Klaviyo, collée là, et l’attestation à cocher ; la carte lie le guide ; « Remplacer la clé » si'
+    'd’abord une clé privée créée dans Klaviyo, collée là, et l’attestation à cocher, ce bouton en dernier ; la carte lie le guide ; « Remplacer la clé » si'
       + ' Klaviyo a refusé la précédente ; un compte déjà branché ne montre plus ce bouton'),
   connect_hubspot: creation('hubspot', 'Connecter HubSpot', 'get_hubspot_state',
     'la fenêtre de HubSpot s’ouvre, un administrateur du portail y accepte les accès ; un portail déjà relié ne montre plus ce bouton'),
@@ -833,12 +836,12 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
   },
   // Un secret ou un accès : la personne le crée, dans la console (essai 417).
   create_webhook_endpoint: creation('webhook_sortant', 'Créer l’adresse', 'list_webhook_endpoints',
-    'une adresse en https, et les événements à lui envoyer ; le secret de signature ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation'),
+    'd’abord une adresse en https et les événements à lui envoyer, ce bouton en dernier ; le secret de signature ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation'),
   create_api_key: creation('cle_api', 'Créer la clé', 'list_api_keys',
-    'un nom et des droits ; la clé ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation'),
-  invite_member: creation('membre', 'Inviter', 'list_members', 'son e-mail et son rôle ; il reçoit un e-mail pour rejoindre l’espace'),
+    'd’abord un nom et des droits, ce bouton en dernier ; la clé ne s’affiche qu’une fois, sur cet écran, jamais dans cette conversation'),
+  invite_member: creation('membre', 'Inviter', 'list_members', 'd’abord son e-mail et son rôle, ce bouton en dernier ; il reçoit un e-mail pour rejoindre l’espace'),
   create_mcp_server: creation('serveur_mcp', 'Déclarer un serveur MCP', 'list_mcp_servers',
-    'son nom, son adresse et sa clé, qui se colle sur cet écran, jamais dans cette conversation'),
+    'ce bouton d’abord, puis son nom, son adresse et sa clé, qui se colle sur cet écran, jamais dans cette conversation'),
   // Écrire à un contact (demande de Julien du 2026-12-09) : la personne envoie, dans l'Inbox.
   send_message: {
     libelle: 'Joindre un fichier', objet: 'conversation_joindre', ecran: CHEMIN_CSM.inbox, cle: (args) => uuid(minuscules(args.conversation_id)),

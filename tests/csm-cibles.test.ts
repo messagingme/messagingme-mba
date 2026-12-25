@@ -1368,6 +1368,12 @@ describe('🔴 le bouton de chaque exclusion (cartographie des campagnes, décis
     connect_rcs_channel: 'Activer le RCS', connect_channel: 'Saisissez ses identifiants', disconnect_rcs_channel: 'Couper',
   };
 
+  it('🔴 un encadré que son bouton FINIT : ce qui se remplit d’abord, le bouton en dernier (grisé avant, essai 435)', () => {
+    for (const nom of ['connect_shopify', 'connect_woocommerce', 'connect_klaviyo', 'create_webhook_endpoint', 'create_api_key', 'invite_member']) {
+      expect(BOUTONS_DES_EXCLUSIONS[nom]!.note, nom).toMatch(/^d’abord .+, ce bouton en dernier ;/);
+    }
+  });
+
   it('chaque exclusion de la famille a son bouton ; la table ne parle que d’exclusions, ou d’un geste sans retour qu’un argument désigne', () => {
     for (const nom of Object.keys(EXCLUSIONS_DE_LA_FAMILLE)) expect(Object.hasOwn(BOUTONS_DES_EXCLUSIONS, nom), nom).toBe(true);
     const schemas = new Map((OUTILS as ReadonlyArray<{ nom: string; entree?: { properties?: Record<string, { type?: string; enum?: unknown[] }> } }>)
