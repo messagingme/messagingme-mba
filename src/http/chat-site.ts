@@ -14,6 +14,8 @@ import { ENTETES_DE_L_ESSAI, ENTETES_DU_PANNEAU, PAGE_INDISPONIBLE, pageDeLEssai
 import { ACCEPTE, identifiantDePiece, lireDepot, nomDePiece, POIDS_MAX, typeDePiece } from '../chat-site/pieces';
 import { unFichierDePlus, unMessageDePlus, unVisiteurDePlus, type PlafondsDuChat } from '../chat-site/plafonds';
 import { pageDuVisiteur, PRESENCE_MS } from '../chat-site/presence';
+import { messageDeSuite } from '../chat-site/suite';
+import type { PgSuites } from '../chat-site/suite.pg';
 import type { PgContactStore } from '../crm/contact-store.pg';
 import type { CompteurDebit } from '../db/debit';
 import type { PgDocumentsContact } from '../documents/store.pg';
@@ -24,7 +26,7 @@ import { texteSain } from '../lib/couper';
 import { journaliser } from '../lib/journal';
 import { ipIndicative, reseauDuClient } from '../ops/tentatives';
 import type { Queue } from '../queue/queue';
-import { ROUTE_ESSAI, ROUTE_PANNEAU } from '../widgets/adresses';
+import { lienDuWidget, ROUTE_ESSAI, ROUTE_PANNEAU } from '../widgets/adresses';
 import { presenterWidget, type DepsPresentation } from '../widgets/presentation';
 import type { WidgetRow } from '../widgets/store.pg';
 import type { WorkflowGraph } from '../workflow/graph';
@@ -55,6 +57,8 @@ export interface ChatSiteRouteDeps extends DepsPresentation, DepsFichiers {
   /** Un formulaire de l'espace (`PgFlowStore.getById`). */
   formulaire(tenantId: string, flowId: string): Promise<FlowRow | null>;
   contacts: Pick<PgContactStore, 'aUnePlace' | 'findIdByWaId'>;
+  /** Le code qui fait continuer un visiteur sur WhatsApp, et le numéro où sa conversation continue déjà. */
+  suites: Pick<PgSuites, 'codeDe' | 'suivie'>;
   /** Range ce qu'il joint, et rend l'identifiant de son message ; `null` rendu : plus de place. `null` : l'envoi de fichiers est fermé. */
   rangerPiece: ((piece: Parameters<PgDocumentsContact['deposerPiece']>[0]) => Promise<string | null>) | null;
   queue: Pick<Queue, 'enqueue'>;
@@ -76,6 +80,8 @@ interface Porte { widget: WidgetRow; ouverture: ContenuDuSite | null }
 const DUREE_MS = 30_000;
 /** Un jeton plus vieux que ça désigne une fiche déjà née : si elle n'existe plus, c'est qu'on l'a effacée. */
 const NAISSANCE_MS = 10 * 60_000;
+/** Combien de temps il attend l'équipe avant que le chat ne lui propose la réponse sur WhatsApp. */
+const PATIENCE_MS = 2 * 60_000;
 /** Une relecture revient un peu en arrière : un message écrit avant un autre peut apparaître après lui. */
 const RECOUVREMENT_MS = 10_000;
 /**
@@ -92,7 +98,9 @@ const REFUS = {
   defi: [403, 'la vérification anti-robot n’a pas abouti'],
   indisponible: [404, 'ce chat n’est pas disponible'],
   appui: [409, 'cette réponse n’est plus proposée'],
+  pas_encore: [409, 'cette conversation n’est pas encore écrite'],
   conversation_effacee: [410, 'cette conversation n’existe plus'],
+  sur_whatsapp: [410, 'cette conversation continue sur WhatsApp'],
   fichier_lourd: [413, 'ce fichier dépasse 16 Mo'],
   fichier_refuse: [415, 'ce type de fichier n’est pas accepté'],
   // Pas 408 : Chrome rejoue seul une requête qui le reçoit sur une connexion déjà ouverte.
@@ -188,9 +196,15 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     const jeton = req.headers['x-chat-jeton'];
     return typeof jeton === 'string' ? lireVisiteur(jeton, tenantId, deps.secret) : null;
   };
-  /** Sa fiche a-t-elle été effacée ? Un jeton tout neuf désigne une fiche que le worker n'a pas encore écrite. */
-  const efface = async (tenantId: string, v: { visiteurId: string; le: Date }): Promise<boolean> =>
-    Date.now() - v.le.getTime() > NAISSANCE_MS && (await deps.contacts.findIdByWaId(tenantId, v.visiteurId)) === null;
+  /**
+   * Pourquoi sa conversation n'est plus ici ; `null` : elle y est. 🔴 Passée sur WhatsApp, elle ne se lit plus que là : quelqu'un d'autre peut
+   * être devant cet ordinateur. Sinon sa fiche a été effacée ; un jeton tout neuf en désigne une que le worker n'a pas encore écrite.
+   */
+  async function finDe(tenantId: string, v: { visiteurId: string; le: Date }): Promise<Extract<Refus, 'sur_whatsapp' | 'conversation_effacee'> | null> {
+    if ((await deps.contacts.findIdByWaId(tenantId, v.visiteurId)) !== null) return null;
+    if ((await deps.suites.suivie(tenantId, v.visiteurId)) !== null) return 'sur_whatsapp';
+    return Date.now() - v.le.getTime() > NAISSANCE_MS ? 'conversation_effacee' : null;
+  }
 
   /** Qui envoie ceci : un visiteur connu, ou celui qui naît à son premier message, une fois le défi et les plafonds passés. */
   async function entrer(req: FastifyRequest, tenantId: string, naissance: z.infer<typeof envoi>['naissance']): Promise<{ visiteurId: string; nouveau: boolean } | Refus> {
@@ -203,8 +217,7 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     }
     const visiteurId = connu?.visiteurId ?? visiteurNe(tenantId, naissance!.cle, deps.secret);
     if (!(await unMessageDePlus(debit, deps.plafonds, visiteurId))) return 'trop';
-    if (connu !== null && (await efface(tenantId, connu))) return 'conversation_effacee';
-    return { visiteurId, nouveau: connu === null };
+    return (connu && (await finDe(tenantId, connu))) ?? { visiteurId, nouveau: connu === null };
   }
 
   /** Remet l'envoi au worker, et rend au panneau son identifiant, avec le jeton d'un nouveau venu. */
@@ -358,7 +371,8 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     const { visiteurId } = connu;
     if (!deps.lectures.take(visiteurId)) return refuser(reply, 'trop');
     const etat = await deps.lecture.etat(tenantId, visiteurId);
-    if (etat === null && (await efface(tenantId, connu))) return refuser(reply, 'conversation_effacee');
+    const fin = etat === null ? await finDe(tenantId, connu) : null;
+    if (fin !== null) return refuser(reply, fin);
     if (etat !== null) await noterPresence(req, tenantId, visiteurId, etat);
     reply.header('cache-control', 'no-store');
     if (req.query.ferme !== undefined) return reply.send({ nonVus: await deps.lecture.nonVus(tenantId, visiteurId) });
@@ -367,12 +381,37 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     const messages = await deps.lecture.fil(tenantId, visiteurId, depuis.success ? new Date(depuis.data - RECOUVREMENT_MS) : null);
     await deps.lecture.marquerLus(tenantId, visiteurId, messages.filter((m) => !m.lu).map((m) => m.id));
     const reprise = etat?.attendEquipe ? await deps.reprise(tenantId) : null;
+    // Fermée, ou muette depuis deux minutes : le chat lui propose de recevoir la réponse sur WhatsApp.
+    const attendTrop = etat?.attendEquipe === true && (reprise !== null || etat.muetDepuisMs > PATIENCE_MS);
     const maintenant = Date.now();
     return reply.send({
       messages: messages.map(({ id, de, contenu, le }) => ({ id, de, contenu: pourLePanneau(contenu, tenantId, id, deps.secret, maintenant), le: le.getTime() })),
       robot: etat?.robot ?? false,
       ...(reprise ? { reprise: reprise.getTime() } : {}),
+      ...(attendTrop && lireReglageDuChat(porte.widget.chat).whatsapp ? { whatsapp: true } : {}),
     });
+  });
+
+  /**
+   * Le lien de son icône WhatsApp, avec le message qui fait continuer SA conversation. Demandé une fois par page, dès qu'elle existe : une
+   * fenêtre ouverte après une attente du réseau est bloquée par Safari. Le lien nul : le client n'a plus de numéro, l'icône s'en va.
+   */
+  app.get<{ Querystring: { langue?: unknown } }>(`${ROUTE_PANNEAU}/whatsapp`, { exposeHeadRoute: false }, async (req, reply) => {
+    const porte = await porteDe(req);
+    if (porte === null) return refuser(reply, 'indisponible');
+    const { tenantId, chat } = porte.widget;
+    const connu = visiteurDe(req, tenantId);
+    if (connu === null) return refuser(reply, 'conversation_effacee');
+    if (!deps.lectures.take(connu.visiteurId)) return refuser(reply, 'trop');
+    const fin = await finDe(tenantId, connu);
+    if (fin !== null) return refuser(reply, fin);
+    reply.header('cache-control', 'no-store');
+    const numero = lireReglageDuChat(chat).whatsapp ? await deps.numero(tenantId) : null;
+    if (lienDuWidget(numero, '') === null) return reply.send({ lien: null, qr: null });
+    const code = await deps.suites.codeDe(tenantId, connu.visiteurId);
+    if (code === null) return refuser(reply, 'pas_encore');
+    const lien = lienDuWidget(numero, messageDeSuite(code, req.query.langue === 'en' ? 'en' : 'fr'))!;
+    return reply.send({ lien, qr: await deps.qrSvg(lien) });
   });
 
   app.get<{ Params: { formulaire: string }; Querystring: { message?: unknown } }>(`${ROUTE_PANNEAU}/formulaires/:formulaire`, { exposeHeadRoute: false }, async (req, reply) => {

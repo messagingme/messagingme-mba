@@ -3,6 +3,7 @@ import { beforeAll, describe, it, expect } from 'vitest';
 import { signSession } from '../src/auth/token';
 import { DROITS } from '../src/offres/offres';
 import { buildServer } from '../src/server';
+import type { NumeroDuWidget } from '../src/widgets/adresses';
 import { creerWidget, type DepsGestionWidgets } from '../src/widgets/gestion';
 import type { WidgetInput, WidgetRow } from '../src/widgets/store.pg';
 import {
@@ -65,7 +66,7 @@ describe('le régler', () => {
     couleur: '#25d366', position: 'bas_droite', libelle: null, avatarUrl: null, badge: true, actif: true, maxParHeure: null, ouvre: 'whatsapp',
     chat: null, createdAt: '', updatedAt: '', ...sur,
   });
-  function monter(chatDuSite: ((tenantId: string) => boolean) | undefined, widgets: WidgetRow[] = [], chatOuvert?: (tenantId: string) => Promise<void>) {
+  function monter(chatDuSite: ((tenantId: string) => boolean) | undefined, widgets: WidgetRow[] = [], chatOuvert?: (tenantId: string) => Promise<void>, numero: NumeroDuWidget | null = null) {
     const ecrits: WidgetInput[] = [];
     const ecrire = async (_t: string, w: WidgetInput) => { ecrits.push(w); return ligne({ ...w }); };
     const gestion: DepsGestionWidgets = {
@@ -75,7 +76,7 @@ describe('le régler', () => {
     };
     const server = buildServer({
       queue: new FakeQueue(), auth: { users: { findIdentity: async () => null }, secret: SECRET },
-      widgets: { gestion, numero: async () => null, baseApi: async () => API, ...(chatDuSite ? { chatDuSite } : {}), ...(chatOuvert ? { chatOuvert } : {}) },
+      widgets: { gestion, numero: async () => numero, baseApi: async () => API, ...(chatDuSite ? { chatDuSite } : {}), ...(chatOuvert ? { chatOuvert } : {}) },
     });
     const appeler = async (method: 'GET' | 'POST' | 'PATCH', payload?: Record<string, unknown>) => {
       const r = await server.inject({
@@ -132,6 +133,16 @@ describe('le régler', () => {
     const liste = (await monter(() => true, [ligne()]).appeler('GET')).corps as { chat?: boolean; widgets: { chat?: unknown }[] };
     expect(liste.chat).toBe(true);
     expect(liste.widgets[0]!.chat).toEqual({ ouvre: 'whatsapp', reglage: DEFAUT, essai: `${API}/chat/k7m2p3q4r5s6/essai` });
+  });
+
+  it('🔴 elle dit aussi qu’un numéro WhatsApp est relié : l’icône WhatsApp du chat ne se propose qu’alors, et jamais hors du Live Chat', async () => {
+    const RELIE = { displayPhoneNumber: '+44 1887 593342', delieLe: null };
+    const dit = async (numero: NumeroDuWidget | null, ouvert = true) => (await monter(() => ouvert, [], undefined, numero).appeler('GET')).corps;
+    expect(await dit(RELIE)).toEqual({ widgets: [], limite: DROITS.pro.limites.widgets, chat: true, whatsapp: true });
+    for (const sans of [null, { ...RELIE, delieLe: '2026-12-25T10:00:00.000Z' }, { displayPhoneNumber: null, delieLe: null }]) {
+      expect(await dit(sans)).not.toHaveProperty('whatsapp');
+    }
+    expect(Object.keys(await dit(RELIE, false)).sort()).toEqual(['limite', 'widgets']);
   });
 
   it('🔴 un espace hors de la liste ne voit rien et ne règle rien : la réponse et le refus d’avant', async () => {

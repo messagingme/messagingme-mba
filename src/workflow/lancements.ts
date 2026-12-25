@@ -106,6 +106,11 @@ export const TYPES_DE_LANCEMENT = [
    * porte les gardes du clic (délai, parcours en cours, modèle encore envoyé par le bloc).
    */
   'bouton_apres_parcours',
+  /**
+   * Le visiteur du Live Chat continue sur WhatsApp (`src/chat-site/arrivee-whatsapp.ts`) : le parcours qui l'a suivi sur ce numéro repose le
+   * bloc sur lequel il attendait, puisque WhatsApp ne montre rien de ce que le panneau du site avait affiché.
+   */
+  'suite_du_site',
 ] as const;
 export type TypeDeLancement = (typeof TYPES_DE_LANCEMENT)[number];
 
@@ -215,11 +220,14 @@ export interface PolitiqueDeLancement {
    *   (un envoi `/v1/sends` qui démarre un scénario depuis son entrée part en `campagne_scenario`, garde comprise) ; le workflow
    *   HubSpot a écrit l'accord sur la fiche ou refusé tout Marketing du graphe ; l'Inbox, les agents, les répondeurs et le
    *   lien de test sont des gestes unitaires.
+   * - `heritee_sauf_ouverture` : la garde du parcours repris, SAUF pour le bloc sur lequel il repart. Seul `suite_du_site` : le
+   *   visiteur avait ce modèle sous les yeux et demande à le retrouver sur WhatsApp ; un modèle Marketing placé plus loin
+   *   garde la règle du parcours. Refusé, le scénario s'arrêtait là et la question promise ne revenait jamais.
    * 🔴 Elle se FIGE à la naissance du parcours (`workflow_runs.accord_marketing_exige`) et voyage dans les reprises et les
    * « Aller à » (le départ `saut` la porte) : un saut vers un autre scénario ne la lève pas. Seul `accordMarketingExige`
    * la lit.
    */
-  marketing: 'libre' | 'accord_fiche' | 'accord_fiche_sauf_ouverture';
+  marketing: 'libre' | 'accord_fiche' | 'accord_fiche_sauf_ouverture' | 'heritee_sauf_ouverture';
   /**
    * 🔴 Les rayons de scénario que ce type peut lancer (menu « Scénario », décision 1 : cloisonnés dans les deux sens).
    * Un scénario d'un autre rayon y est un INCONNU, son existence ne fuit pas : `lancer` rend `null` comme pour un
@@ -379,6 +387,16 @@ export const POLITIQUE_DE_LANCEMENT = {
    *   sa place.
    */
   bouton_apres_parcours: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'publie', fenetre: 'levee', sessionRemplacee: 'interrompue', horsOffre: 'gele', marketing: 'accord_fiche', rayons: RAYONS, devantUnEvenement: 'cede' },
+  /**
+   * La suite du Live Chat sur WhatsApp : le même parcours, reposé sur le bloc qui l'attendait. Il CONTINUE, donc rien n'est à lui :
+   * - `reprise: 'sauf_operateur'` : c'est le client qui écrit ; un conseiller qui tient la conversation la garde ;
+   * - `graphe: 'fourni_fige'` : la version que le parcours jouait, son bloc et ses boutons étant ceux qu'il a sous les yeux ;
+   * - `fenetre: 'selon_preuve'` : son message vient de l'ouvrir ; `horsOffre: 'continue'` : un parcours en cours finit ;
+   * - `marketing: 'heritee_sauf_ouverture'` : la garde du parcours repris est dans le départ, comme pour un saut, et le bloc reposé
+   *   part sans elle ;
+   * - `coexiste` : un parcours d'événement (une commande) endormi sur ce numéro garde sa place.
+   */
+  suite_du_site: { reprise: 'sauf_operateur', publieLesEtiquettes: true, graphe: 'fourni_fige', fenetre: 'selon_preuve', sessionRemplacee: 'interrompue', horsOffre: 'continue', marketing: 'heritee_sauf_ouverture', rayons: 'sans_objet', devantUnEvenement: 'coexiste' },
 } as const satisfies Record<TypeDeLancement, PolitiqueDeLancement>;
 
 /**
@@ -403,11 +421,11 @@ export type DepartDuParcours =
   /** À un bloc désigné du graphe. Un bloc absent est refusé lisiblement par `runFrom`. */
   | { depuis: 'bloc'; noeudId: string; messageDeclencheur?: string }
   /**
-   * Au bloc visé par un « Aller à » (RC5), le seul départ des types `aller_a` et `aller_a_masse`. À part de `bloc`,
-   * délibérément : il porte une preuve de fenêtre (`bloc` n'en porte aucune, et la lui ajouter changerait la règle des
-   * automations), le compteur de sauts sans pause (`MAX_SAUTS_SANS_PAUSE`, `src/workflow/aller-a.ts`), et le message
-   * qui a déclenché le saut (inscrit comme déjà reçu, sans quoi sa redélivrance par Meta ferait avancer le parcours
-   * neuf comme une réponse). `exigeAccordMarketing` : la garde marketing du parcours d'origine, REQUISE (un saut
+   * Au bloc visé par un « Aller à » (RC5), le seul départ des types `aller_a` et `aller_a_masse` ; et sur le bloc qui
+   * attendait, celui de `suite_du_site`, qui continue un parcours de la même façon. À part de `bloc`, délibérément : il
+   * porte une preuve de fenêtre (`bloc` n'en porte aucune, et la lui ajouter changerait la règle des automations), le
+   * compteur de sauts sans pause (`MAX_SAUTS_SANS_PAUSE`, `src/workflow/aller-a.ts`), et le message qui a déclenché le
+   * saut (inscrit comme déjà reçu, sans quoi sa redélivrance par Meta ferait avancer le parcours neuf comme une réponse). `exigeAccordMarketing` : la garde marketing du parcours d'origine, REQUISE (un saut
    * d'automation vers un autre scénario la garde ; optionnelle, un oubli retomberait sur `libre` en silence).
    */
   | { depuis: 'saut'; noeudId: string; fenetreOuverte: boolean; sauts: number; messageDeclencheur?: string; exigeAccordMarketing: boolean;
@@ -444,17 +462,19 @@ export function accordMarketingExige(politique: PolitiqueDeLancement, depart: De
   switch (politique.marketing) {
     case 'accord_fiche':
     case 'accord_fiche_sauf_ouverture': return true;
-    case 'libre': return depart.depuis === 'saut' && depart.exigeAccordMarketing;
+    case 'libre':
+    case 'heritee_sauf_ouverture': return depart.depuis === 'saut' && depart.exigeAccordMarketing;
   }
 }
 
 /**
- * Le modèle d'ouverture de ce démarrage part-il sans la garde marketing ? Seulement pour `accord_fiche_sauf_ouverture`, et
- * seulement depuis l'entrée du graphe : c'est là, et là seul, que la liste a été triée sur la catégorie de l'ouverture. Lu
- * au démarrage, jamais figé : une reprise n'a pas d'ouverture.
+ * Le modèle d'ouverture de ce démarrage part-il sans la garde marketing ? Pour `accord_fiche_sauf_ouverture`, seulement
+ * depuis l'entrée du graphe : c'est là, et là seul, que la liste a été triée sur la catégorie de l'ouverture. Pour
+ * `heritee_sauf_ouverture`, toujours : son ouverture est le bloc reposé. Lu au démarrage, jamais figé : une reprise n'a pas
+ * d'ouverture.
  */
 export function ouvertureExemptee(politique: PolitiqueDeLancement, depart: DepartDuParcours): boolean {
-  return politique.marketing === 'accord_fiche_sauf_ouverture' && depart.depuis === 'entree';
+  return politique.marketing === 'heritee_sauf_ouverture' || (politique.marketing === 'accord_fiche_sauf_ouverture' && depart.depuis === 'entree');
 }
 
 /** Les champs que toute demande porte : l'espace et le scénario. */
@@ -484,6 +504,21 @@ export interface DemandeRepondeur extends DemandeDeBase {
   fenetreOuverte: true;
   /** Le dernier message du contact qui le démarre ; `null` = inconnu (aucune déduplication possible). */
   messageDeclencheur: string | null;
+}
+
+/**
+ * La suite d'un parcours du Live Chat sur WhatsApp (`src/chat-site/arrivee-whatsapp.ts`) : le graphe qu'il jouait est fourni et figé, rien
+ * n'est relu. `noeudId` : le bloc qui attendait. `messageDeclencheur` : le message du lien, inscrit comme déjà reçu.
+ */
+export interface DemandeSuiteDuSite extends DemandeDeBase {
+  type: 'suite_du_site';
+  waId: string;
+  graphe: WorkflowGraph;
+  noeudId: string;
+  messageDeclencheur: string;
+  /** La garde marketing et l'événement du parcours repris, REQUIS comme pour un saut : oubliés, ils retomberaient en silence. */
+  exigeAccordMarketing: boolean;
+  evenement: EvenementDuParcours | null;
 }
 
 /** Ce qu'une automation demande : le runner la construit (`src/automation/runner.ts`), le worker la transmet telle quelle. */
@@ -534,6 +569,7 @@ export type DemandeDeLancement =
    * `messageDeclencheur` le clic, inscrit comme déjà reçu (redélivré par Meta, il n'est pas une réponse au parcours neuf).
    */
   | (DemandeDeBase & { type: 'bouton_apres_parcours'; waId: string; noeudId: string; messageDeclencheur: string })
+  | DemandeSuiteDuSite
   | DemandeRepondeur;
 
 export interface DepsLancements {
@@ -554,16 +590,16 @@ export interface Lancements {
   /**
    * Lance un scénario. `true` = parti ; une chaîne = pas parti, avec la raison exacte (fil tenu, bloc absent,
    * fenêtre, désabonnement) ; `null` = scénario inconnu, que chaque appelant traduit comme il le faisait (l'Inbox et
-   * l'agent de Meta le disent, l'automation, la campagne et le lien de test rendent `false`). L'envoi d'un bloc et le
-   * répondeur ne lisent aucun scénario, donc ne rendent jamais `null`. Lève `OuvertureChangee` quand l'ouverture d'une
-   * campagne a changé depuis sa création : un refus définitif, que le moteur des campagnes marque.
+   * l'agent de Meta le disent, l'automation, la campagne et le lien de test rendent `false`). L'envoi d'un bloc, le
+   * répondeur et la suite du site ne lisent aucun scénario, donc ne rendent jamais `null`. Lève `OuvertureChangee` quand
+   * l'ouverture d'une campagne a changé depuis sa création : un refus définitif, que le moteur des campagnes marque.
    */
-  lancer(demande: DemandeEnvoiDeBloc | DemandeRepondeur): Promise<StartOutcome>;
+  lancer(demande: DemandeEnvoiDeBloc | DemandeRepondeur | DemandeSuiteDuSite): Promise<StartOutcome>;
   lancer(demande: DemandeDeLancement): Promise<StartOutcome | null>;
 }
 
 /** Le départ que chaque type tire de sa demande. Le graphe est déjà choisi : le lien de test y cherche son bloc. */
-function departDe(demande: Exclude<DemandeDeLancement, DemandeEnvoiDeBloc | DemandeRepondeur>, graphe: WorkflowGraph): DepartDuParcours {
+function departDe(demande: Exclude<DemandeDeLancement, DemandeEnvoiDeBloc | DemandeRepondeur | DemandeSuiteDuSite>, graphe: WorkflowGraph): DepartDuParcours {
   switch (demande.type) {
     case 'inbox':
     case 'agent_meta_scenario':
@@ -611,7 +647,7 @@ function departDe(demande: Exclude<DemandeDeLancement, DemandeEnvoiDeBloc | Dema
  * réglages, l'exécuteur les tire lui-même du type.
  */
 export function creerLancements(deps: DepsLancements): Lancements {
-  function lancer(demande: DemandeEnvoiDeBloc | DemandeRepondeur): Promise<StartOutcome>;
+  function lancer(demande: DemandeEnvoiDeBloc | DemandeRepondeur | DemandeSuiteDuSite): Promise<StartOutcome>;
   function lancer(demande: DemandeDeLancement): Promise<StartOutcome | null>;
   async function lancer(demande: DemandeDeLancement): Promise<StartOutcome | null> {
     if (POLITIQUE_DE_LANCEMENT[demande.type].horsOffre === 'gele'
@@ -635,6 +671,12 @@ export function creerLancements(deps: DepsLancements): Lancements {
           depuis: 'entree', fenetreOuverte: demande.fenetreOuverte,
           ...(demande.messageDeclencheur !== null ? { messageDeclencheur: demande.messageDeclencheur } : {}),
         });
+    }
+    if (demande.type === 'suite_du_site') {
+      const contactId = await deps.contacts.findIdByWaId(demande.tenantId, demande.waId);
+      const { noeudId, messageDeclencheur, exigeAccordMarketing, evenement } = demande;
+      return deps.executor.demarrer(demande.type, demande.tenantId, demande.workflowId, demande.graphe, { waId: demande.waId, contactId },
+        { depuis: 'saut', noeudId, fenetreOuverte: true, sauts: 0, messageDeclencheur, exigeAccordMarketing, evenement });
     }
     const wf = await deps.scenarios.getById(demande.workflowId, demande.tenantId);
     if (!wf || !rayonAdmis(demande.type, wf.rayon)) return null;

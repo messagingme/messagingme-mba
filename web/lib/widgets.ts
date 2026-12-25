@@ -154,9 +154,9 @@ export function ecartsDeSaisie(avant: SaisieWidget, apres: SaisieWidget): Partia
 
 /**
  * `limite` est celle de l'offre, dite par le serveur (`null` : sans limite) : l'écran l'affiche, il ne la décide pas. `chat` : le chat
- * sur le site est ouvert à cet espace, l'écran en propose le réglage.
+ * sur le site est ouvert à cet espace, l'écran en propose le réglage. `whatsapp` : un numéro y est relié, le chat peut porter l'icône WhatsApp.
  */
-export function listerWidgets(tenantId: string): Promise<{ widgets: Widget[]; limite: number | null; chat?: true }> {
+export function listerWidgets(tenantId: string): Promise<{ widgets: Widget[]; limite: number | null; chat?: true; whatsapp?: true }> {
   return request(base(tenantId));
 }
 

@@ -40,7 +40,7 @@ async function monter(page: Page, etat: Etat = {}) {
   await page.route((url) => url.pathname.startsWith('/api/backend/'), async (route) => {
     const chemin = new URL(route.request().url()).pathname;
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
-    if (chemin.endsWith('/widgets')) return json({ widgets: etat.ouvert ? [WIDGET] : [], limite: 1, ...(etat.permis ? { chat: true } : {}) });
+    if (chemin.endsWith('/widgets')) return json({ widgets: etat.ouvert ? [WIDGET] : [], limite: 1, ...(etat.permis ? { chat: true, ...(etat.numero ? { whatsapp: true } : {}) } : {}) });
     if (chemin.endsWith('/demarrage')) return json({ numero: etat.numero === true, outil: false, scenarioOuCampagne: false, agent: false, bulle: etat.ouvert === true, ...(etat.permis && etat.ouvert ? { chat: true } : {}) });
     if (chemin.endsWith('/accueil/volumes')) return json({ jours: 30, whatsapp: { envoyes: 12, recus: 9 }, rcs: { envoyes: 0, recus: 0 }, ...(etat.ouvert ? { site: { envoyes: 4, recus: 7 } } : {}) });
     if (chemin.endsWith('/workflows')) return etat.free ? json({ error: 'La console complète. Passez en Pro.', code: 'plan_feature_unavailable', fonction: 'console' }, 402) : json({ workflows: [] });

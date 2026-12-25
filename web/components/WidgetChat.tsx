@@ -74,13 +74,6 @@ export function WidgetChat({ reglage: r, onChange }: { reglage: ReglageDuChat; o
           data-testid="widget-chat-confidentialite"
         />
       </Field>
-      <label className="mt-4 flex items-center gap-2 text-sm text-ink-900">
-        <input type="checkbox" checked={r.whatsapp} onChange={(e) => maj({ whatsapp: e.target.checked })} className="h-4 w-4 rounded-controle border-ink-300" data-testid="widget-chat-whatsapp" />
-        {t('Proposer aussi WhatsApp', 'Offer WhatsApp too')}
-      </label>
-      <p className="mt-1 text-xs text-ink-500">
-        {t('Un lien sous le Live Chat, si un numéro WhatsApp est relié à cet espace.', 'A link below the Live Chat, if a WhatsApp number is linked to this workspace.')}
-      </p>
     </div>
   );
 }

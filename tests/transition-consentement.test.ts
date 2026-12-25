@@ -37,6 +37,8 @@ describe('qui peut lever un STOP', () => {
       import: false,
       webhook_ou_saisie: false,
       api: false,
+      // Un visiteur du site qui continue sur WhatsApp (2026-12-25) : un STOP dit d'un côté ou de l'autre tient.
+      reunion: false,
     });
   });
 });

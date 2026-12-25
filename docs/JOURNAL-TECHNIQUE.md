@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : une conversation commencée sur le site finit sur WhatsApp (migration 0390)
+
+Julien : « un 3e sorte de widget : quand le client a aussi whatsapp connecté […] continuer la conversation sur whatsapp à l'intérieur du widget avec
+une petite icone whatsapp ». Lot 5 du Live Chat, plan `docs/superpowers/plans/2026-12-25-live-chat-lot-5-continuer-sur-whatsapp.md`. Un implémenteur,
+une relecture. Ouvert à la SANDBOX seule.
+
+- **C'est au visiteur d'écrire le premier sur WhatsApp** : son numéro est prouvé, sa fenêtre s'ouvre, aucun modèle n'est à payer. Un numéro tapé dans
+  le chat aurait pu être celui de quelqu'un d'autre.
+- **WhatsApp ne montre rien de ce que le panneau affichait.** La question qui attendait doit donc y être reposée, avec ses boutons : sans elle, sa
+  réponse tomberait dans un scénario dont il ne voit plus la question.
+- **La règle de deux scénarios en cours s'est inversée en l'écrivant.** Approuvée « celui de WhatsApp continue », elle rompait la promesse chez
+  presque tous les clients : qui n'a jamais répondu à une campagne a toujours un scénario en attente. Celui du site continue.
+- 🔴 **Un essai d'isolation ne vaut que si le voisin a la MÊME personne.** Neuf filtres d'espace de la réunion, retirés un à un : aucun des trente
+  essais d'avant ne rougissait, parce qu'aucun ne montait quelqu'un qui est client de deux espaces. Le premier essai ajouté en manquait encore
+  cinq : il ne regardait ni les messages du voisin, ni ce que devenait la fiche d'ici.
+- **Un vrai navigateur a vu ce qu'aucun test ne demandait** : la conversation partie, l'icône ouvrait encore le message du widget, qui aurait
+  relancé son scénario de zéro sur WhatsApp.
+- **Les scénarios de démonstration ont rejoué le passage** : 658 chemins, commencés sur le site, passés sur WhatsApp avant leur dernier geste et
+  comparés au même chemin joué en entier là-bas. Aucun écart inexpliqué ; 109 butent sur un formulaire que le site refusait déjà.
+- 🔴 **Cette marche donnait tous les modèles pour Utility, et un faux qui fixe une valeur cache la branche qui la lit.** Un modèle Marketing qui
+  attendait était refusé au passage, faute d'accord marketing, et le scénario s'arrêtait là : la question promise ne revenait jamais. Vu par un
+  essai écrit pour une simple précision de la relecture. Le bloc que le visiteur avait sous les yeux repart désormais, quelle que soit sa
+  catégorie ; les suivants gardent la règle de leur scénario (`heritee_sauf_ouverture`).
+
 ## 2026-12-25 : ce qui avait fini son travail quitte le dépôt
 
 Un audit de simplicité demandé par Julien, puis son premier lot : ce que la production n'exécute pas et que plus personne ne rejoue, environ

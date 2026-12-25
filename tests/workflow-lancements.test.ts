@@ -153,6 +153,9 @@ const ATTENDU: Record<TypeDeLancement, { reprise: Reprise; publie: boolean; grap
   // une publicité : jamais à un conseiller (décision de Julien) ; un client, un clic : ses étiquettes publient ; la version
   // publiée du jour (décision) ; la fenêtre levée, le clic vient de l'ouvrir.
   bouton_apres_parcours: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'publie', fenetre: 'levee' },
+  // Le visiteur du Live Chat continue sur WhatsApp : une ligne neuve. Le même scénario repart sur le bloc qui l'attendait, dans la
+  // version qu'il jouait ; c'est lui qui écrit, donc jamais à un opérateur, et son message prouve la fenêtre.
+  suite_du_site: { reprise: 'reprend_sauf_operateur', publie: true, graphe: 'fourni_fige', fenetre: 'selon_preuve' },
 };
 
 /** Les deux types du saut : l'exécuteur les lance lui-même (`sauter`), sans demande à l'entrée de lancement. */
@@ -220,6 +223,12 @@ function demandeDe(type: Exclude<TypeDeLancement, TypeDuSaut>, v: Variante): Dem
     case 'bouton_apres_parcours':
       // Toujours au bloc : la cible de la flèche du bouton cliqué, le clic inscrit comme déjà reçu.
       return { ...base, type, waId: WA, noeudId: bloc, messageDeclencheur: 'wamid.clic' };
+    case 'suite_du_site':
+      // Toujours au bloc qui attendait, la garde marketing et l'événement étant ceux du parcours repris ; son message prouve la fenêtre.
+      return {
+        ...base, type, waId: WA, graphe: FOURNI[v.workflowId] ?? session, noeudId: bloc, messageDeclencheur: 'wamid.suite',
+        exigeAccordMarketing: v.sautDepuisUneAutomation === true, evenement: null,
+      };
   }
 }
 
@@ -514,6 +523,8 @@ describe('la garde de fenêtre de 24 h', () => {
     evenement_hubspot: [],
     evenement_woocommerce: [],
     bouton_apres_parcours: [{ workflowId: 'wf-session', auBloc: true }],
+    // La preuve voyage avec la demande, comme pour un saut : son départ est le même.
+    suite_du_site: [{ workflowId: 'wf-session', auSaut: true, fenetreOuverte: true }],
   };
   /** La règle du plan, écrite à part de `fenetreLevee` : la comparer à elle-même ne prouverait rien. */
   const levee = (regle: Fenetre, v: Variante): boolean =>
@@ -552,8 +563,8 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
 
   it('un scénario inconnu rend `null`, avant toute recherche et tout envoi (l’appelant le traduit comme avant)', async () => {
     for (const type of TYPES_DE_LANCEMENT) {
-      // L'envoi de bloc, le répondeur et le saut reçoivent leur graphe : ils ne lisent aucun scénario.
-      if (type === 'agent_meta_bloc' || type === 'repondeur' || estUnSaut(type)) continue;
+      // L'envoi de bloc, le répondeur, la suite du site et le saut reçoivent leur graphe : ils ne lisent aucun scénario.
+      if (type === 'agent_meta_bloc' || type === 'repondeur' || type === 'suite_du_site' || estUnSaut(type)) continue;
       const m = banc();
       expect(await m.lancements.lancer(demandeDe(type, { workflowId: 'wf-supprime' })), type).toBeNull();
       expect(m.recherches, type).toEqual([]);
@@ -565,7 +576,7 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
     // Spec du menu « Scénario », décision 1 : un scénario Shopify ou HubSpot ne se lance que par son automation. Le lien
     // de test le teste depuis son builder.
     for (const type of TYPES_GENERIQUES) {
-      if (type === 'agent_meta_bloc' || type === 'repondeur' || estUnSaut(type)) continue;
+      if (type === 'agent_meta_bloc' || type === 'repondeur' || type === 'suite_du_site' || estUnSaut(type)) continue;
       const m = banc();
       const issue = await m.lancements.lancer(demandeDe(type, { workflowId: 'wf-shopify' }));
       if (rayonAdmis(type, 'shopify')) {
@@ -580,7 +591,7 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
   });
 
   it('🔴 les rayons de chaque type : le Builder seul, le lien de test tous, « sans objet » pour qui ne lit aucune ligne, HubSpot pour l’action d’un workflow (lot 6b, décision 41)', () => {
-    const sansObjet = new Set(['repondeur', 'aller_a', 'aller_a_masse']);
+    const sansObjet = new Set(['repondeur', 'suite_du_site', 'aller_a', 'aller_a_masse']);
     for (const type of TYPES_DE_LANCEMENT) {
       const r = POLITIQUE_DE_LANCEMENT[type].rayons;
       if (sansObjet.has(type)) expect(r, type).toBe('sans_objet');
@@ -711,6 +722,28 @@ describe('ce que l’entrée lit, et ce qu’elle transmet', () => {
       .toBe('le bloc de départ n’existe plus dans le scénario');
     expect(absent.envois).toEqual([]);
   });
+
+  it('🔴 la suite du site repose LE BLOC qui attendait, dans la version que le parcours jouait, sans relire le scénario', async () => {
+    const nes: unknown[][] = [];
+    const m = banc('app_workflow', {
+      runs: avecGardesDEtatInertes({
+        start: async (...a: unknown[]) => { nes.push(a); return { id: 'r-neuf' }; },
+        findWaitingByWaId: async () => null, setState: async () => {}, closeActiveByWaId: async () => [],
+      }),
+    });
+    const evenement = { origine: 'shopify:boutique:orders/paid:9', variables: {}, noeudDepart: 't' };
+    const jouee: WorkflowGraph = {
+      nodes: [n('t', 'tag', { tag: 'vip' }), n('qm', 'quick_message', { body: 'La version jouée', quickReplies: ['Oui'] })],
+      edges: [{ id: 'e1', source: 't', target: 'qm' }],
+    };
+    expect(await m.lancements.lancer({
+      type: 'suite_du_site', tenantId: ESPACE, workflowId: 'wf-supprime-depuis', waId: WA, graphe: jouee, noeudId: 'qm',
+      messageDeclencheur: 'wamid.SUITE', exigeAccordMarketing: false, evenement,
+    })).toBe(true);
+    // Reparti au bloc : l'étiquette d'avant n'est pas posée une seconde fois.
+    expect([m.envois, m.emis, m.lectures]).toEqual([['qm:La version jouée'], [], []]);
+    expect(nes).toEqual([[ESPACE, 'wf-supprime-depuis', WA, 'c-fiche', expect.objectContaining({ currentNode: 'qm', status: 'waiting', lastMessageId: 'wamid.SUITE' }), jouee, false, false, evenement]]);
+  });
 });
 
 /**
@@ -830,6 +863,8 @@ const GELE_EN_BASE: Record<Exclude<TypeDeLancement, TypeDuSaut>, boolean> = {
   lien_de_test: true, campagne_scenario: true, campagne_bloc: true, workflow_hubspot: true,
   repondeur: false, repondeur_scenario: true, evenement_shopify: true, evenement_hubspot: true, evenement_woocommerce: true,
   bouton_apres_parcours: true,
+  // Il CONTINUE un parcours en cours, comme un saut.
+  suite_du_site: false,
 };
 
 describe('le gel au retour en Base (lot 6, B2a)', () => {
@@ -882,6 +917,8 @@ const MARKETING_ATTENDU: Record<TypeDeLancement, PolitiqueDeLancement['marketing
   evenement_hubspot: 'accord_fiche', evenement_woocommerce: 'accord_fiche',
   // Le parcours d'origine n'est pas relu : la règle la plus stricte (plan du 2026-12-18).
   bouton_apres_parcours: 'accord_fiche',
+  // Comme un saut, la garde du parcours repris ; mais le bloc que le visiteur avait sous les yeux repart, quel qu'il soit.
+  suite_du_site: 'heritee_sauf_ouverture',
 };
 
 /** La catégorie que Meta rend pour le modèle du scénario : c'est elle que la garde lit, sur le cache de l'envoi. */
@@ -896,7 +933,7 @@ describe('la garde marketing, type par type (décision A)', () => {
     // Le scénario du banc ouvre sur son seul modèle : une campagne à scénario l'exempte (c'est son ouverture), mais fige la
     // règle pour la suite du parcours.
     const refuseALOuverture = MARKETING_ATTENDU[type] === 'accord_fiche';
-    const exige = MARKETING_ATTENDU[type] !== 'libre';
+    const exige = MARKETING_ATTENDU[type].startsWith('accord_fiche');
     it(`${type} : un modèle Marketing d’ouverture à une fiche SANS accord ${refuseALOuverture ? 'ne part pas, et rien n’est créé' : 'part comme avant'}`, async () => {
       silence();
       const m = banc('app_workflow', { aAccordMarketing: jamaisDAccord, ...categorie('marketing') });
@@ -932,8 +969,19 @@ describe('la garde marketing, type par type (décision A)', () => {
     });
   }
 
+  it('🔴 suite_du_site : le modèle que le visiteur avait sous les yeux repart, même Marketing et sans accord ; la garde vaut pour la suite, et le STOP prime', async () => {
+    silence();
+    const v = { workflowId: 'wf-modele', fenetreOuverte: true, sautDepuisUneAutomation: true };
+    const m = banc('app_workflow', { aAccordMarketing: jamaisDAccord, ...categorie('marketing') });
+    expect(await lancerLeType(m, 'suite_du_site', v)).toBe(true);
+    expect([m.envois.length, m.crees.map((c) => c.exige)]).toEqual([1, [true]]);
+    const stop = banc('app_workflow', { estDesabonne: toujoursDesabonne, ...categorie('marketing') });
+    expect(await lancerLeType(stop, 'suite_du_site', v)).toBe(MOTIF_DESABONNE);
+    expect(stop.envois).toEqual([]);
+  });
+
   for (const type of ['aller_a', 'aller_a_masse'] as const) {
-    it(`🔴 ${type} : un saut venu d’une automation HÉRITE la garde (refusé sans accord, figée dans le parcours d’arrivée)`, async () => {
+    it(`🔴 ${type} : un parcours venu d’une automation HÉRITE la garde (refusé sans accord, figée dans le parcours d’arrivée)`, async () => {
       silence();
       const refuse = banc('app_workflow', { aAccordMarketing: jamaisDAccord, ...categorie('marketing') });
       expect(await lancerLeType(refuse, type, { workflowId: 'wf-modele', fenetreOuverte: true, sautDepuisUneAutomation: true }))
@@ -985,6 +1033,8 @@ const DEVANT_UN_EVENEMENT_ATTENDU: Record<TypeDeLancement, PolitiqueDeLancement[
   agent_ia_scenario: 'coexiste', aller_a: 'coexiste', aller_a_masse: 'coexiste',
   // Appelé seulement sans aucun parcours en cours : un parcours d'événement né entre-temps garde sa place (2026-12-18).
   bouton_apres_parcours: 'cede',
+  // Le parcours d'événement qui dort sur ce numéro (une commande) n'a rien à voir avec le site : il garde sa place.
+  suite_du_site: 'coexiste',
 };
 
 describe('devant un parcours d’événement : la colonne, type par type (décision 28)', () => {

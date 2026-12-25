@@ -511,11 +511,19 @@ export async function miseEnVue(deps: DepsWidgets, tenantId: string): Promise<(w
   return (w) => vueDuWidget(w, base, numero, chatOuvertA(deps, tenantId));
 }
 
-/** La liste d'un espace telle que la console et le MCP la rendent, avec la limite qui s'applique à la création. */
-export async function listerEnVue(deps: DepsWidgets, tenantId: string): Promise<{ widgets: VueWidget[]; limite: number | null; chat?: true }> {
-  const [widgets, vue, { droits }] = await Promise.all([
-    deps.gestion.widgets.lister(tenantId), miseEnVue(deps, tenantId), deps.gestion.offres.offreDe(tenantId),
+/**
+ * La liste d'un espace telle que la console et le MCP la rendent, avec la limite qui s'applique à la création. `whatsapp`, là où le chat est
+ * ouvert : un numéro est relié, l'icône WhatsApp du chat peut se proposer.
+ */
+export async function listerEnVue(deps: DepsWidgets, tenantId: string): Promise<{ widgets: VueWidget[]; limite: number | null; chat?: true; whatsapp?: true }> {
+  const [widgets, numero, base, { droits }] = await Promise.all([
+    deps.gestion.widgets.lister(tenantId), deps.numero(tenantId), deps.baseApi(tenantId), deps.gestion.offres.offreDe(tenantId),
   ]);
-  // `null` : sans limite (Business, Entreprise).
-  return { widgets: widgets.map(vue), limite: droits.limites.widgets, ...(chatOuvertA(deps, tenantId) ? { chat: true } : {}) };
+  const chat = chatOuvertA(deps, tenantId);
+  return {
+    widgets: widgets.map((w) => vueDuWidget(w, base, numero, chat)),
+    // `null` : sans limite (Business, Entreprise).
+    limite: droits.limites.widgets,
+    ...(chat ? { chat, ...(lienDuWidget(numero, '') === null ? {} : { whatsapp: true }) } : {}),
+  };
 }

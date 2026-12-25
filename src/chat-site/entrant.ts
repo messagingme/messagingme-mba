@@ -3,13 +3,14 @@ import { z } from 'zod';
 import { runAutomations, type AutomationRunnerDeps } from '../automation/runner';
 import { estAdresseDeVisiteur } from '../crm/identity';
 import type { PoseEtiquette } from '../crm/poser-etiquette';
+import type { PgInboxStore } from '../inbox/store.pg';
 import { horodatageIso } from '../lib/horodatage-iso';
 import { tenter } from '../lib/tenter';
 import { FLOW_REF_KEY } from '../meta/flow-json';
 import { messagesEcartes, type EspacesPleins } from '../webhooks/espace-plein';
 import { appliquerFormulaires } from '../webhooks/flow-mapping';
 import type { FlowMappingDeps } from '../webhooks/handler';
-import { contentOf, processInbound, type DepsEntrants, type InboundContactUpsert, type InboundMessage, type InboxStore } from '../webhooks/inbound';
+import { contentOf, processInbound, type DepsEntrants, type InboundContactUpsert, type InboundMessage } from '../webhooks/inbound';
 import { rangerParLesParcours } from '../webhooks/rangement-par-le-parcours';
 import { processRemiseMbaEntrant, type RemiseMbaEntrantDeps } from '../webhooks/remise-mba-entrant';
 import { processTriggers, type TriggerDeps } from '../webhooks/triggers';
@@ -71,9 +72,9 @@ export function lireJobEntrantDuSite(data: unknown): JobEntrantDuSite | null {
 /**
  * Le message du panneau en message entrant. Une réponse touchée est un choix (`interactive`), comme chez Meta, jamais un texte. Un
  * formulaire rempli passe par le lecteur de WhatsApp : sa réponse, son jeton (que lit le bloc qui l'a envoyé) et sa coupe sont les siens.
- * Une pièce jointe est un média ; comme sur WhatsApp, seul un document garde son nom.
+ * Une pièce jointe est un média ; comme sur WhatsApp, seul un document garde son nom. `waId` : le visiteur, ou le numéro où il continue.
  */
-function versInboundMessage(j: JobEntrantDuSite): InboundMessage {
+function versInboundMessage(j: JobEntrantDuSite, waId: string): InboundMessage {
   const { formulaire: f, piece } = j;
   const contenu = f
     ? contentOf({ type: 'interactive', interactive: { nfm_reply: { body: j.texte, response_json: JSON.stringify({
@@ -82,7 +83,7 @@ function versInboundMessage(j: JobEntrantDuSite): InboundMessage {
     : { body: j.texte, buttonPayload: j.appui?.id ?? null };
   return {
     phoneNumberId: '',
-    waId: j.visiteurId,
+    waId,
     messageId: j.messageId,
     type: piece?.type ?? (j.appui || f ? 'interactive' : 'text'),
     ...contenu,
@@ -97,9 +98,11 @@ function versInboundMessage(j: JobEntrantDuSite): InboundMessage {
 export interface DepsEntrantDuSite {
   /** Ce message est-il déjà enregistré dans l'espace ? Un message renvoyé par le navigateur, ou un job rejoué, ne refait rien. */
   dejaRecu(tenantId: string, messageId: string): Promise<boolean>;
+  /** Le numéro où la conversation de ce visiteur continue (`PgSuites.suivie`) ; `null` : sur le site. */
+  suivie(tenantId: string, visiteurId: string): Promise<string | null>;
   /** 🔴 La porte d'un espace plein, la même que la réception de WhatsApp. */
   espacesPleins: EspacesPleins;
-  inbox: InboxStore;
+  inbox: Pick<PgInboxStore, 'recordInbound'>;
   entrants: Pick<DepsEntrants, 'optOut' | 'detenteur'> & { upsertContact: InboundContactUpsert };
   /** Le widget d'un code public, sans espace : c'est lui qui le rend (`PgWidgetStore.parCode`). */
   widgetDuCode(code: string): Promise<WidgetRow | null>;
@@ -122,7 +125,8 @@ export interface DepsEntrantDuSite {
  */
 export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntrantDuSite): Promise<void> {
   const { tenantId, visiteurId } = j;
-  const m = versInboundMessage(j);
+  const suivie = await deps.suivie(tenantId, visiteurId);
+  const m = versInboundMessage(j, suivie ?? visiteurId);
   const entrants = [{ message: m, tenantId }];
   /** Ses réponses : ce que range le bloc qui l'a envoyé, puis le réglage du formulaire. Aucun des deux ne lève. */
   const rangerLeFormulaire = async (): Promise<void> => {
@@ -130,10 +134,16 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
     const { parcours, lookup, writer, audit } = deps.formulaires;
     const parLeBloc = await rangerParLesParcours(entrants, parcours);
     const { ref, valeurs: values } = j.formulaire;
-    if (ref !== null) await appliquerFormulaires([{ waId: visiteurId, messageId: m.messageId, ref, values }], lookup, writer, parLeBloc, audit);
+    if (ref !== null) await appliquerFormulaires([{ waId: m.waId, messageId: m.messageId, ref, values }], lookup, writer, parLeBloc, audit);
   };
   if (await deps.dejaRecu(tenantId, j.messageId)) {
     // Un worker coupé juste après l'écriture du message les aurait perdues ; comme sur WhatsApp, un rejeu range les mêmes au même endroit.
+    await rangerLeFormulaire();
+    return;
+  }
+  // Parti du site avant que sa conversation ne passe sur WhatsApp, traité après : il y prend sa place, et rien n'y répond ici.
+  if (suivie !== null) {
+    await deps.inbox.recordInbound(tenantId, m, 'site');
     await rangerLeFormulaire();
     return;
   }
@@ -192,7 +202,7 @@ export async function traiterEntrantDuSite(j: JobEntrantDuSite, deps: DepsEntran
  */
 export function depsEntrantDuSite(
   pool: Pool,
-  d: Pick<DepsEntrantDuSite, 'dejaRecu' | 'espacesPleins' | 'inbox' | 'entrants' | 'parcoursEnAttente' | 'formulaires' | 'avance' | 'remise'>
+  d: Pick<DepsEntrantDuSite, 'dejaRecu' | 'suivie' | 'espacesPleins' | 'inbox' | 'entrants' | 'parcoursEnAttente' | 'formulaires' | 'avance' | 'remise'>
     & { etiquettes: Pick<PoseEtiquette, 'poser'>; runner: AutomationRunnerDeps },
 ): DepsEntrantDuSite {
   const { etiquettes, runner, ...communs } = d;

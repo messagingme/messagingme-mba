@@ -54,7 +54,7 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
     return ecritParUneMachine(dernier ? { origin: dernier.origin, senderUserId: null, type: 'text' } : null);
   };
 
-  const deps = (tenant: string): RunTurnDeps => ({
+  const deps = (tenant: string, waId: string): RunTurnDeps => ({
     estDesabonne: jamaisDesabonne,
     sortiesMuettes: async () => ({ humain: true, sansSource: true }),
     numeroBloque: async () => false,
@@ -64,7 +64,7 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
         const n = (tours.get(tenant) ?? 0) + 1;
         tours.set(tenant, n);
         return {
-          id: `s-${tenant}`, tenantId: tenant, runId: `r-${tenant}`, agentId: 'ag', nodeId: 'a', waId: '',
+          id: `s-${tenant}`, tenantId: tenant, runId: `r-${tenant}`, agentId: 'ag', nodeId: 'a', waId,
           tours: n, appelsOutils: 0, coutMicroEur: 0, status: 'en_cours', ouvertLe: '2026-10-30T19:28:00.000Z',
         };
       },
@@ -77,10 +77,10 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
     brain: new FakeAgentBrain({ texte: 'Ha ha, je comprends la confusion ! 😄', sortie: null }),
     lireRun: async () => ({ status: 'waiting', currentNode: 'a' }),
     agents: { byId: async () => FICHE },
-    envoyer: async (t, waId) => {
+    envoyer: async (t, vers) => {
       reponses[t] = (reponses[t] ?? 0) + 1;
-      sortants.push({ tenant: t, waId, origin: 'ia', at: maintenant });
-      livrer(t, waId);
+      sortants.push({ tenant: t, waId: vers, origin: 'ia', at: maintenant });
+      livrer(t, vers);
     },
     now: () => maintenant,
   });
@@ -93,7 +93,7 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
       await runTurn({
         tenantId: tenant, runId: `r-${tenant}`, sessionId: `s-${tenant}`, workflowId: 'wf', nodeId: 'a', waId,
         raison: 'message', tours: tours.get(tenant) ?? 0,
-      }, deps(tenant));
+      }, deps(tenant, waId));
     }
   };
 

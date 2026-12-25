@@ -34,6 +34,8 @@ interface Monde {
   widget: WidgetRow | null;
   connu: boolean;
   dejaRecu: boolean;
+  /** Le numéro où sa conversation continue. */
+  suivie: string | null;
   plein: boolean;
   dernier: Date | null;
   enAttente: boolean;
@@ -48,7 +50,7 @@ interface Monde {
 
 function banc(sur: Partial<Monde> = {}) {
   const monde: Monde = {
-    widget: widget(), connu: false, dejaRecu: false, plein: false, dernier: null, enAttente: false, demarre: 1, automation: 0, avance: false, rangesParLeBloc: [], ...sur,
+    widget: widget(), connu: false, dejaRecu: false, suivie: null, plein: false, dernier: null, enAttente: false, demarre: 1, automation: 0, avance: false, rangesParLeBloc: [], ...sur,
   };
   const journal: string[] = [];
   const demarrages: Array<{ widget: string; workflowId: string; messageId: string; body: string | null }> = [];
@@ -60,11 +62,12 @@ function banc(sur: Partial<Monde> = {}) {
   const formulaire: unknown[] = [];
   const deps: DepsEntrantDuSite = {
     dejaRecu: async () => monde.dejaRecu,
+    suivie: async () => monde.suivie,
     espacesPleins: {
       refuses: async (_t, ids) => (monde.plein ? { waIds: new Set(ids), limite: 1 } : null),
       prevenir: async () => { journal.push('équipe prévenue'); },
     },
-    inbox: { recordInbound: async (_t, m) => { ecrits.push(m); journal.push(`écrit ${m.type} ${m.body}`); return { rouverte: false }; } },
+    inbox: { recordInbound: async (_t, m, canal) => { ecrits.push(m); journal.push(`écrit ${m.type} ${m.body}${canal ? ` (${canal})` : ''}`); return { rouverte: false }; } },
     entrants: {
       upsertContact: async () => { const r = monde.connu ? 'updated' as const : 'created' as const; monde.connu = true; journal.push(`fiche ${r}`); return r; },
       optOut: async () => { journal.push('🔴 désabonné'); return null; },
@@ -85,7 +88,7 @@ function banc(sur: Partial<Monde> = {}) {
       return monde.automation;
     },
     formulaires: {
-      parcours: { ranger: async (_t, v, reponse) => { formulaire.push(['bloc', v === V, reponse]); return new Set(monde.rangesParLeBloc); } },
+      parcours: { ranger: async (_t, v, reponse) => { formulaire.push(['bloc', v === (monde.suivie ?? V), reponse]); return new Set(monde.rangesParLeBloc); } },
       lookup: { findByRef: async (ref) => (ref === 'ref-1' ? {
         tenantId: T, mapping: { nom: '@profile_name', ville: 'ville_client', moments: 'moments', accord: 'accord' },
         fieldTypes: { nom: 'text', ville: 'text', moments: 'checkbox', accord: 'optin' }, optinFieldKeys: ['accord'],
@@ -283,6 +286,26 @@ describe('une pièce jointe', () => {
     const avec = (piece: unknown) => lireJobEntrantDuSite(JSON.parse(JSON.stringify({ ...job(), piece })));
     expect(avec(PIECE)?.piece).toEqual(PIECE);
     for (const faux of [{ ...PIECE, id: '1234567890' }, { ...PIECE, type: 'sticker' }, { ...PIECE, mime: '' }, {}, 'x']) expect(avec(faux), JSON.stringify(faux)).toBeNull();
+  });
+});
+
+describe('sa conversation continue déjà sur WhatsApp quand le worker prend son message', () => {
+  const NUMERO = '33612345678';
+
+  it('🔴 le message y prend sa place, avec sa pastille, et rien n’y répond ici : aucune fiche ne renaît, même dans un espace plein', async () => {
+    const b = banc({ suivie: NUMERO, plein: true });
+    await b.recevoir();
+    expect(b.journal).toEqual(['écrit text Où est ma commande ? (site)']);
+    expect(b.ecrits[0]!.waId).toBe(NUMERO);
+    expect([b.demarrages, b.automations, b.avances, b.remises]).toEqual([[], [], [], []]);
+  });
+
+  it('🔴 un formulaire rempli se range sur la fiche du numéro ; le jeton reste celui du panneau', async () => {
+    const b = banc({ suivie: NUMERO, rangesParLeBloc: ['ville'] });
+    await b.recevoir(job({ texte: 'Formulaire envoyé', formulaire: { id: '123456', ref: 'ref-1', valeurs: { nom: 'Camille', ville: 'Lyon' } } }));
+    expect((b.formulaire[0] as unknown[])[1]).toBe(true);
+    expect(b.formulaire.map((x) => (x as unknown[])[0])).toEqual(['bloc', 'nom']);
+    expect(JSON.parse(b.ecrits[0]!.buttonPayload!).flow_token).toContain(V);
   });
 });
 

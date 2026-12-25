@@ -91,12 +91,14 @@ function saisieDe(b: Brouillon, chat: boolean, phraseSansWhatsapp: string): Sais
   };
 }
 
-export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, repondeur = true, agence = null, badge, enCours, onAnnuler, onEnregistrer }: {
+export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable, chat = false, whatsapp = false, repondeur = true, agence = null, badge, enCours, onAnnuler, onEnregistrer }: {
   tenantId: string;
   /** null = un widget neuf. */
   initial: Widget | null;
   /** Le Live Chat est-il permis à cet espace ? Le serveur le dit (`listerWidgets`) ; sinon l'écran n'en montre rien. */
   chat?: boolean;
+  /** Un numéro WhatsApp est-il relié à cet espace ? Sinon le Live Chat ne peut pas porter son icône. */
+  whatsapp?: boolean;
   /** « Qui répond » se choisit-il ? Pas en Free, où l'on répond depuis Claude ou par l'API (2026-12-24). */
   repondeur?: boolean;
   /** L'offre ouvre-t-elle `widget_personnalise` (Business, Entreprise) ? Sinon l'apparence est grisée, standard. */
@@ -125,8 +127,11 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
   // laissé tel quel, le devenir ne part pas dans la modification (`ecartsDeSaisie`), et le reste s'enregistre.
   const scenarioSupprime = initial?.scenarioSupprime === true && b.devenir === 'scenario' && b.workflowId === '';
   const site = chat && b.ouvre === 'site';
+  // Le troisième choix. Le numéro délié, il ne se montre plus et l'icône non plus, mais le réglage reste celui d'avant.
+  const icone = site && whatsapp && b.chat.whatsapp;
+  const ouvrirLeChat = (avecIcone: boolean): void => maj({ ouvre: 'site', chat: { ...b.chat, whatsapp: avecIcone } });
   // Le chat sans WhatsApp : rien n'y mène à WhatsApp, donc aucun message pré-rempli à écrire.
-  const sansWhatsapp = site && !b.chat.whatsapp;
+  const sansWhatsapp = site && !icone;
   const pret = b.nom.trim() !== '' && (sansWhatsapp || b.phrase.trim() !== '')
     && (b.devenir !== 'scenario' || b.workflowId !== '' || scenarioSupprime);
 
@@ -185,9 +190,20 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
                 {t('Ouvrir WhatsApp', 'Open WhatsApp')}
               </label>
               <label className="flex items-center gap-2">
-                <input type="radio" name="ouvre" checked={site} onChange={() => maj({ ouvre: 'site' })} data-testid="widget-ouvre-site" />
+                <input type="radio" name="ouvre" checked={site && !icone} onChange={() => ouvrirLeChat(false)} data-testid="widget-ouvre-site" />
                 {t('Ouvrir le Live Chat', 'Open the Live Chat')}
               </label>
+              {whatsapp && (
+                <label className="flex items-start gap-2">
+                  <input type="radio" name="ouvre" checked={icone} onChange={() => ouvrirLeChat(true)} className="mt-0.5" data-testid="widget-ouvre-site-whatsapp" />
+                  <span>
+                    {t('Ouvrir le Live Chat, avec une icône WhatsApp', 'Open the Live Chat, with a WhatsApp icon')}
+                    <span className="block text-xs text-ink-500">
+                      {t('Le visiteur commence sur votre site et continue sur WhatsApp quand il veut.', 'Visitors start on your website and continue on WhatsApp whenever they want.')}
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
           </fieldset>
         )}
@@ -207,6 +223,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
           />
         </Field>
         <p className="mt-1 text-xs text-ink-500">
+          {icone && `${t('Il sert au visiteur qui touche l’icône WhatsApp avant d’avoir écrit dans le Live Chat.', 'It is used when a visitor taps the WhatsApp icon before writing in the Live Chat.')} `}
           {t(
             'Le message déjà écrit quand WhatsApp s’ouvre. C’est lui qui dit par quel widget la conversation est arrivée : il doit être propre à ce widget, et ne pas ressembler à un message ordinaire.',
             'The message already typed when WhatsApp opens. It tells which widget the conversation came from: it must be unique to this widget, and not look like an ordinary message.',
@@ -362,7 +379,7 @@ export function WidgetFormulaire({ tenantId, initial, scenarios, personnalisable
           libelle={b.libelle.trim() === '' ? null : b.libelle.trim()}
           avatarUrl={b.avatarUrl.trim().startsWith('https://') ? b.avatarUrl.trim() : null}
           badge={initial?.badge === false ? null : badge}
-          chat={site ? reglageSaisi(b.chat) : null}
+          chat={site ? { ...reglageSaisi(b.chat), whatsapp: icone } : null}
         />
         <p className="mt-2 text-xs text-ink-500">
           {site

@@ -138,6 +138,31 @@ describe('runTurn : une machine d’un autre espace écrit (2026-10-30)', () => 
   });
 });
 
+describe('runTurn : un visiteur du site passé sur WhatsApp pendant que son tour attendait son rang', () => {
+  it('🔴 le tour suit la session : il lit la conversation, vérifie la main et répond là où elle continue, une seule fois', async () => {
+    const vus: string[] = [];
+    const { deps } = make({
+      sessions: { ...sessionsOk(), prendreLeTour: async () => ({ ...SESSION, waId: '33600000001' }) } as unknown as RunTurnDeps['sessions'],
+      estDesabonne: async (_t, w) => { vus.push(`stop:${w}`); return false; },
+      lireConversation: async (_t, w) => { vus.push(`lit:${w}`); return []; },
+      mayAct: async (_t, w) => { vus.push(`main:${w}`); return true; },
+      envoyer: async (_t, w) => { vus.push(`écrit:${w}`); },
+    });
+    expect((await runTurn({ ...JOB, waId: `site_${'a'.repeat(32)}` }, deps)).fait).toBe('repondu');
+    expect(vus).toEqual(['stop:33600000001', 'lit:33600000001', 'main:33600000001', 'écrit:33600000001']);
+  });
+
+  it('🔴 sa sortie part de la même adresse : le parcours y attend, plus sur le site', async () => {
+    const sorties: string[] = [];
+    const { deps } = make({
+      sessions: { ...sessionsOk(), prendreLeTour: async () => ({ ...SESSION, waId: '33600000001' }) } as unknown as RunTurnDeps['sessions'],
+      sortir: async (i) => { sorties.push(`${i.sortie}:${i.waId}`); },
+    }, { texte: null, sortie: 'humain' });
+    expect((await runTurn({ ...JOB, waId: `site_${'a'.repeat(32)}` }, deps)).fait).toBe('sorti');
+    expect(sorties).toEqual(['humain:33600000001']);
+  });
+});
+
 describe('runTurn : les gardes du tour (tâche 13a)', () => {
   it('🔴 REJEU : le verrou optimiste rend null -> ni cerveau, ni envoi', async () => {
     // pg-boss est at-least-once, et un réveil d'inactivité différé peut arriver après que le contact a

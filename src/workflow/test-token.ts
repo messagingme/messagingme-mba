@@ -1,4 +1,4 @@
-import { chaineAleatoire } from '../lib/jeton-aleatoire';
+import { CROCKFORD, chaineAleatoire } from '../lib/jeton-aleatoire';
 import { lienWaMe } from '../lib/wa-me';
 
 /**
@@ -16,7 +16,6 @@ import { lienWaMe } from '../lib/wa-me';
  *  - alphabet Crockford sans I/L/O/U : pas d'ambiguïté si on le recopie à la main.
  */
 
-const CROCKFORD = '0123456789abcdefghjkmnpqrstvwxyz';
 const PREFIX = 'test-';
 const RANDOM_LEN = 8;
 

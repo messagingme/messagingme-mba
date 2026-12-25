@@ -242,13 +242,16 @@ async function cloreEtSortir(
   await deps.sessions.sortieAppliquee?.(job.tenantId, sessionId);
 }
 
-export async function runTurn(job: AgentTurnJob, deps: RunTurnDeps): Promise<ResultatTour> {
+export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise<ResultatTour> {
   const maintenant = deps.now ? deps.now() : Date.now();
 
   // 1. Prendre le tour (verrou optimiste). `null` vaut rejeu : pg-boss est at-least-once, et un réveil
   // différé peut arriver après que le contact a fait avancer le tour.
-  const session: AgentSession | null = await deps.sessions.prendreLeTour(job.tenantId, job.sessionId, job.tours);
+  const session: AgentSession | null = await deps.sessions.prendreLeTour(demande.tenantId, demande.sessionId, demande.tours);
   if (!session) return { fait: 'rejeu' };
+  // 🔴 L'adresse de la session, pas celle de la demande : un visiteur du Live Chat passé sur WhatsApp entre les deux
+  // (`PgSuites.relier`) y a emporté sa conversation, et ce tour prend le rang de celui que son message WhatsApp a demandé.
+  const job: AgentTurnJob = { ...demande, waId: session.waId };
 
   // 2. Relire le run : exiger qu'il attende toujours sur ce bloc rend sûr tout chemin qui tue un run
   // `waiting` sans connaître les sessions d'agent, présent ou futur.

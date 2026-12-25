@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { creerEcrireAuVisiteur } from '../../src/chat-site/envois';
 import { PgLectureDuSite } from '../../src/chat-site/lecture.pg';
+import { PgContactStore } from '../../src/crm/contact-store.pg';
 import { PgInboxStore } from '../../src/inbox/store.pg';
 
 /**
@@ -40,6 +41,8 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
   });
   beforeEach(async () => {
     for (const table of ['conversations', 'contacts']) await pool.query(`delete from ${table} where tenant_id = any($1::uuid[])`, [[t, voisin]]);
+    // Chacun a sa fiche, comme à la réception : on n'écrit pas à un visiteur qui n'en a plus.
+    for (const [espace, visiteur] of [[t, V], [t, AUTRE], [voisin, V]] as const) await new PgContactStore(pool).upsertFromInbound(espace, visiteur, null);
   });
   afterAll(async () => {
     await pool.query('delete from tenants where id = any($1::uuid[])', [[t, voisin]]);
@@ -174,6 +177,15 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
     expect(await attend('escaladee_le = now()')).toBe(true);
     expect(await attend('traitee_le = now()')).toBe(false);
     expect(await attend(`traitee_le = null, control_owner = 'mba'`)).toBe(false);
+  });
+
+  it('depuis quand rien ne s’est dit : le dernier message, de lui ou de nous', async () => {
+    await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'bonjour'));
+    const muet = async (): Promise<number> => Math.round((await site.etat(t, V))!.muetDepuisMs / 60_000);
+    await poser(V, `last_message_at = now() - interval '3 minutes'`);
+    expect(await muet()).toBe(3);
+    await ecrire(t, V, { texte: 'Oui.' }, 'ia');
+    expect(await muet()).toBe(0);
   });
 
   it('🔴 vu : la base le date, sa page avec ; ni un autre visiteur, ni le même ailleurs, ni un numéro', async () => {

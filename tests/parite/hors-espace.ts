@@ -117,6 +117,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /chat/:code/essai': adressePublique('la page où essayer ce chat avant de le poser, ouverte depuis la console'),
   'GET /chat/:code/messages': adressePublique('le panneau relit la conversation du visiteur, son jeton l’y autorise'),
   'POST /chat/:code/messages': adressePublique('ce que le visiteur écrit ou touche dans le panneau'),
+  'GET /chat/:code/whatsapp': adressePublique('l’icône WhatsApp du panneau : le message, avec son code, qui fait continuer là-bas la conversation du visiteur'),
   'GET /chat/:code/formulaires/:formulaire': adressePublique('le formulaire qu’un message propose au visiteur, à remplir dans le panneau'),
   'POST /chat/:code/fichiers': adressePublique('la photo ou le document que le visiteur joint à sa conversation'),
   'GET /chat/:code/fichiers/:fichier': adressePublique('une image ou un document de la conversation, à son adresse signée'),

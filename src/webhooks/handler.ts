@@ -14,6 +14,7 @@ import { processTestTokens } from './test-token';
 import { processArriveesPub, type ArriveesPubDeps } from './arrivees-pub';
 import { processRoutagePub, rendreLesFilsSansReponse, type RoutagePubDeps } from './routage-pub';
 import type { RoutageDuMessage } from '../pubs/routage';
+import { relierLesSuites, reposerLesQuestions, type DepsArriveeSurWhatsapp, type SuitesReliees } from '../chat-site/arrivee-whatsapp';
 import { ecarterLesEntrantsDelies, type NumerosDelies } from './numeros-delies';
 import { ecarterLesInconnusDesEspacesPleins, type EspacesPleins } from './espace-plein';
 import type { TarifsMetaSink } from './tarif-meta';
@@ -116,6 +117,8 @@ interface EtapesRattachees {
   triggers?: Omit<TriggerDeps, 'isNewContact'>;
   /** Jetons de test d'un scénario, prioritaires sur l'avance et sur les automations. */
   testTokens?: TestTokenDeps;
+  /** Le visiteur du site qui continue sur WhatsApp. Absente, son message n'est qu'un texte ; `tests/chat-site-arrivee-whatsapp.test.ts` lit le câblage. */
+  suitesDuSite?: DepsArriveeSurWhatsapp;
 }
 
 /**
@@ -173,7 +176,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
   const {
     store, delivery, flowMapping, workflowAdvance, remiseMbaEntrant, inboundContactUpsert,
     handover, triggers, testTokens, nodeEvents, inboundAssignation, inboundWidget, remiseMba, parcoursSurEchec, livraisonTemplates, sansWhatsapp,
-    tarifsMeta, echecsLibres, ajustementCredit, arriveesPub, routagePub, signauxAccuse, signalReponse, numerosDelies,
+    tarifsMeta, echecsLibres, ajustementCredit, arriveesPub, routagePub, signauxAccuse, signalReponse, numerosDelies, suitesDuSite,
   } = deps;
   /**
    * La lecture du numéro vers l'espace, une par numéro distinct pour tout le job (`uneLectureParNumero`) : la porte d'une
@@ -186,6 +189,8 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
    * Garde les accusés, ne lève jamais (`./numeros-delies.ts`).
    */
   const sansDelies = numerosDelies ? await ecarterLesEntrantsDelies(recu, numerosDelies) : recu;
+  // Le visiteur du site qui continue ici : réuni à son numéro avant la porte d'un espace plein, qui ne le connaîtrait pas.
+  const reliees: SuitesReliees = suitesDuSite && espaceDe ? await relierLesSuites(sansDelies, espaceDe, suitesDuSite) : new Map();
   /**
    * 🔴 Juste après, et pour la même raison : le message d'un inconnu à un espace plein (décision de Julien du 2026-10-25),
    * retiré avant le journal brut et chaque étape ; son STOP seul est retenu, par les deux écritures de `processInbound`.
@@ -240,6 +245,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
   const prisParUnWidget = new Set<string>();
   const widget: ArriveeParWidget | undefined = inboundWidget
     ? async (tenantId, m) => {
+        if (reliees.has(m.messageId)) return false;
         const pris = await inboundWidget(tenantId, m);
         if (pris) prisParUnWidget.add(m.messageId);
         return pris;
@@ -312,6 +318,11 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
       console.error('handleWebhookJob: jeton de test ignoré:', messageDe(err));
     }
   }
+  if (suitesDuSite && reliees.size > 0) {
+    await tenter('handleWebhookJob: question du Live Chat non reposée:', async () => {
+      consumed = new Set([...consumed, ...await reposerLesQuestions(entrants, reliees, suitesDuSite)]);
+    });
+  }
   /**
    * Automations déclenchées par un message (mot-clé, 1er message d'un nouveau contact), avant l'avance : quand un
    * message est à la fois la réponse attendue par un parcours et le déclencheur d'un autre scénario, le
@@ -325,7 +336,8 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
         // Consommé une seule fois : si Meta regroupe deux messages d'un même nouveau contact, seul le premier est un
         // « 1er message ».
         isNewContact: async (tenantId, waId) => createdContacts.delete(`${tenantId}:${waId}`),
-      }, consumed, routage);
+        // Le message qui relie un visiteur ne porte que son code : « conversation » n'y est pas un mot-clé.
+      }, new Set([...consumed, ...reliees.keys()]), routage);
       // Union : un message consommé par un jeton de test l'était déjà, un message qui vient de démarrer un
       // scénario le devient. L'avance ci-dessous ne verra ni l'un ni l'autre.
       if (parAutomation.size > 0) consumed = new Set([...consumed, ...parAutomation]);

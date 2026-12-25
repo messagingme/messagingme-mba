@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
 import type { InboxStore, InboundMessage } from '../webhooks/inbound';
@@ -438,6 +438,11 @@ export const CONSOMMER_REMISE_MBA_SQL = `with accuse as (
         where c.release_mba_apres_message = $1
        returning c.tenant_id, c.wa_id`;
 
+/** Ce qui désigne une conversation par `conversation_id`, et passe dans celle de WhatsApp quand un visiteur du site y continue (`reunirLesFils`). */
+export const SUIVENT_LE_FIL = ['conversation_messages', 'conversation_evenements', 'agent_actions', 'chat_site_suites'] as const;
+/** Pourquoi l'agent de Meta perd un client que l'équipe suivait sur le site : la même phrase dans la frise, que le geste vienne de la réunion ou de sa liste. */
+export const CAUSE_EQUIPE_DU_LIVE_CHAT = automatique('l’équipe suivait déjà ce contact sur le Live Chat');
+
 export class PgInboxStore implements InboxStore {
   constructor(private readonly pool: Pool) {}
 
@@ -618,15 +623,29 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
-   * Détenteur courant du fil. L'absence de conversation vaut `app_workflow` : une campagne peut viser un contact
-   * qui n'a jamais écrit, et rien ne doit être bloqué.
+   * Quelqu'un est-il encore derrière le panneau du site, à cette adresse de visiteur ? 🔴 Sa fiche le dit, pas sa conversation, qui
+   * naît parfois après le premier message du scénario. Plus de fiche : il continue sur WhatsApp (`reunirLesFils`), ou il est effacé.
    */
+  async visiteurEstLa(tenantId: string, visiteurId: string): Promise<boolean> {
+    const res = await this.pool.query('select 1 from contacts where tenant_id = $1 and visiteur_id = $2', [tenantId, visiteurId]);
+    return res.rows.length > 0;
+  }
+
+  /**
+   * Qui tient un fil sans conversation : nous, une campagne pouvant viser un numéro qui n'a jamais écrit. 🔴 Mais personne, donc aucun
+   * robot, derrière un panneau que son visiteur a quitté : un tour ou un réveil encore en vol y écrirait pour personne.
+   */
+  private async sansConversation(tenantId: string, waId: string): Promise<ControlOwner> {
+    return estAdresseDeVisiteur(waId) && !(await this.visiteurEstLa(tenantId, waId)) ? 'app_human' : 'app_workflow';
+  }
+
+  /** Détenteur courant du fil ; sans conversation, `sansConversation`. */
   async getControlOwner(tenantId: string, waId: string): Promise<ControlOwner> {
     const res = await this.pool.query<{ control_owner: ControlOwner }>(
       `select control_owner from conversations where tenant_id = $1 and wa_id = $2`,
       [tenantId, waId],
     );
-    return res.rows[0]?.control_owner ?? 'app_workflow';
+    return res.rows[0]?.control_owner ?? this.sansConversation(tenantId, waId);
   }
 
   /**
@@ -668,7 +687,7 @@ export class PgInboxStore implements InboxStore {
   /**
    * Le fil tel que la remise « personne ne suit » le lit (`ControleDuFil.remettreSiPersonneNeSuit`) : détenteur,
    * temps écoulé depuis `control_changed_at` (mesuré par la base, comme l'instant qu'elle a posé ; `null` = non daté)
-   * et escalade sans réponse. L'absence de conversation vaut `app_workflow`, comme `getControlOwner`.
+   * et escalade sans réponse. Sans conversation, `sansConversation`, comme `getControlOwner`.
    */
   async etatDuFil(tenantId: string, waId: string): Promise<{ owner: ControlOwner; depuisMs: number | null; escaladee: boolean }> {
     const res = await this.pool.query<{ control_owner: ControlOwner; depuis_ms: number | null; escaladee: boolean }>(
@@ -679,7 +698,7 @@ export class PgInboxStore implements InboxStore {
       [tenantId, waId],
     );
     const r = res.rows[0];
-    return r ? { owner: r.control_owner, depuisMs: r.depuis_ms, escaladee: r.escaladee } : { owner: 'app_workflow', depuisMs: null, escaladee: false };
+    return r ? { owner: r.control_owner, depuisMs: r.depuis_ms, escaladee: r.escaladee } : { owner: await this.sansConversation(tenantId, waId), depuisMs: null, escaladee: false };
   }
 
   /**
@@ -1076,6 +1095,49 @@ export class PgInboxStore implements InboxStore {
     // Un message redélivré par Meta (même identifiant) n'est pas une nouvelle activité.
     if ((ecrit.rowCount ?? 0) > 0) await this.noterActivite(tenantId, conversationId);
     return { rouverte };
+  }
+
+  /**
+   * LA CONVERSATION D'UN VISITEUR DU SITE CONTINUE À SON NUMÉRO, dans la transaction de l'appelant (`PgSuites.relier`). Sans conversation
+   * WhatsApp, la sienne change d'adresse ; sinon ses messages y passent, à leur date, et la sienne disparaît.
+   * 🔴 L'équipe garde ce qu'elle tenait, d'un côté ou de l'autre. Affectation, urgence et signalement du visiteur ne remplacent jamais ceux du
+   * client. Ni l'aperçu ni le dernier message : celui qui arrive de WhatsApp les écrit.
+   */
+  async reunirLesFils(q: Pick<PoolClient, 'query'>, tenantId: string, visiteurId: string, waId: string, contactId: string | null): Promise<void> {
+    const lus = await q.query<{ id: string; wa_id: string; control_owner: ControlOwner }>(
+      `select id, wa_id, control_owner from conversations where tenant_id = $1 and wa_id in ($2, $3) for update`, [tenantId, visiteurId, waId]);
+    const site = lus.rows.find((r) => r.wa_id === visiteurId);
+    const whatsapp = lus.rows.find((r) => r.wa_id === waId);
+    if (!site) return;
+    if (!whatsapp) {
+      await q.query(
+        `update conversations set wa_id = $3, contact_id = coalesce($4, contact_id), visiteur_vu_le = null, visiteur_page = null where tenant_id = $1 and id = $2`,
+        [tenantId, site.id, waId, contactId]);
+      return;
+    }
+    for (const table of SUIVENT_LE_FIL) await q.query(`update ${table} set conversation_id = $2 where conversation_id = $1`, [site.id, whatsapp.id]);
+    const libre = 'c.assigned_to is null and c.assigned_group is null';
+    await q.query(
+      `with v as (delete from conversations where tenant_id = $1 and id = $2 returning *),
+       maj as (
+         update conversations c set
+           contact_id = coalesce($4, c.contact_id),
+           control_owner = case when v.control_owner = 'app_human' then 'app_human' else c.control_owner end,
+           control_changed_at = case when v.control_owner = 'app_human' then greatest(c.control_changed_at, v.control_changed_at) else c.control_changed_at end,
+           escaladee_le = coalesce(c.escaladee_le, v.escaladee_le),
+           assigned_to = case when ${libre} then v.assigned_to else c.assigned_to end,
+           assigned_group = case when ${libre} then v.assigned_group else c.assigned_group end,
+           assigned_at = case when ${libre} then v.assigned_at else c.assigned_at end,
+           assigned_by = case when ${libre} then v.assigned_by else c.assigned_by end,
+           urgente_le = coalesce(c.urgente_le, v.urgente_le), urgente_par = case when c.urgente_le is null then v.urgente_par else c.urgente_par end,
+           signalee_le = coalesce(c.signalee_le, v.signalee_le), signalee_par = case when c.signalee_le is null then v.signalee_par else c.signalee_par end
+          from v where c.tenant_id = $1 and c.id = $3
+         returning c.id
+       )
+       insert into conversation_evenements (tenant_id, conversation_id, type, cause)
+       select $1, maj.id, 'prise_mba', $5::text from maj where $6::boolean`,
+      [tenantId, site.id, whatsapp.id, contactId, CAUSE_EQUIPE_DU_LIVE_CHAT, site.control_owner === 'app_human' && whatsapp.control_owner === 'mba'],
+    );
   }
 
   /**

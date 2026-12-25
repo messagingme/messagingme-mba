@@ -38,6 +38,8 @@ const widget = (autre: Partial<WidgetRow> = {}): WidgetRow => ({
   ...autre,
 });
 
+const SANS_WHATSAPP = widget({ chat: { ...widget().chat!, whatsapp: false } });
+
 /** Un scénario dont le premier bloc offre deux boutons. */
 const SCENARIO = 'dddddddd-4444-4444-8444-000000000004';
 const graphe = (premier = 'Un devis'): WorkflowGraph => ({
@@ -74,6 +76,10 @@ interface Reglages {
   nonVus?: { combien: number; texte: string | null };
   /** Quand l'équipe de l'espace reprend, si elle est fermée. */
   reprise?: Date | null;
+  /** Le code qui fait continuer sa conversation sur WhatsApp (`null` : elle n'est pas écrite), le numéro de l'espace, et celui où elle continue déjà. */
+  code?: string | null;
+  numero?: { displayPhoneNumber: string; delieLe: string | null } | null;
+  suivie?: string | null;
   propose?: string | null;
   /** Le formulaire que l'espace garde ; et si un message le propose à ce visiteur. */
   formulaire?: FlowRow | null;
@@ -93,7 +99,7 @@ function monter(r: Reglages = {}) {
   const queue = new FakeQueue();
   const w = r.widget === undefined ? widget() : r.widget;
   const lecture = {
-    etat: vi.fn(async (_t: string, _v: string) => (r.etat === null ? null : { robot: true, attendEquipe: false, vuIlYaMs: 1_000, page: null, ...r.etat })),
+    etat: vi.fn(async (_t: string, _v: string) => (r.etat === null ? null : { robot: true, attendEquipe: false, muetDepuisMs: 1_000, vuIlYaMs: 1_000, page: null, ...r.etat })),
     noterPresence: vi.fn(async (_t: string, _v: string, _p: string | null) => {}),
     fil: vi.fn(async (_t: string, _v: string, _d: Date | null) => r.fil ?? []),
     nonVus: vi.fn(async (_t: string, _v: string) => r.nonVus ?? { combien: 0, texte: null }),
@@ -106,17 +112,21 @@ function monter(r: Reglages = {}) {
   const verifierAvecPanne = vi.fn(async (_j: string, _ip: string | null) => r.defi ?? 'accepte');
   const ranger = vi.fn(async (p: Parameters<NonNullable<ChatSiteRouteDeps['rangerPiece']>>[0]) => (r.piecesPleines ? null : identifiantDePiece(p.messageId).mediaId));
   const reprise = vi.fn(async (_t: string) => r.reprise ?? null);
+  const suites = {
+    codeDe: vi.fn(async (_t: string, _v: string) => (r.code === undefined ? 'k7p2qx9m' : r.code)),
+    suivie: vi.fn(async (_t: string, _v: string) => r.suivie ?? null),
+  };
   const contacts = { aUnePlace: vi.fn(async (_t: string, _v: string) => r.place ?? true), findIdByWaId: vi.fn(async (_t: string, _v: string) => (r.fiche === undefined ? 'fiche-1' : r.fiche)) };
   app = buildServer({
     queue: new FakeQueue(),
     chatSite: {
       widgets: { parCode }, ouvre: (x) => (r.ouvre ?? true) && x.actif && x.ouvre === 'site',
       scenario: async (tenant, id) => (tenant === T && id === SCENARIO ? r.graphe ?? graphe() : null),
-      numero: async () => ({ displayPhoneNumber: '+44 1887 593342', delieLe: null }) as never,
+      numero: async () => (r.numero === undefined ? { displayPhoneNumber: '+44 1887 593342', delieLe: null } : r.numero) as never,
       qrSvg: async () => '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
       presentationDeLOffre: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: true }),
       formulaire: async (tenant, id) => (tenant === T && id === FORMULAIRE.id ? (r.formulaire === undefined ? FORMULAIRE : r.formulaire) : null),
-      lecture, reprise, contacts, queue, secret: SECRET,
+      lecture, reprise, suites, contacts, queue, secret: SECRET,
       defi: r.defi === undefined ? null : { cleDuSite: '0xCLE', verificateur: { verifierAvecPanne } },
       rangerPiece: r.pieces === false ? null : ranger,
       plafonds: { messagesParMinute: 0, messagesParJour: 0, fichiersParJour: 0, nouveauxParReseau: 0, nouveauxParEspace: 0, ...r.plafonds },
@@ -125,7 +135,7 @@ function monter(r: Reglages = {}) {
       telecharger: r.telecharger ?? (async () => ({ refus: 'pas de réseau dans un test' })),
     },
   });
-  return { app, queue, lecture, reprise, parCode, verifierAvecPanne, contacts, ranger };
+  return { app, queue, lecture, reprise, suites, parCode, verifierAvecPanne, contacts, ranger };
 }
 
 const premier = { numero: NUMERO, texte: 'bonjour', appui: null, ouvertureVue: false, naissance: { cle: CLE, defi: 'preuve' } };
@@ -531,8 +541,9 @@ describe('un fichier', () => {
     await entres(contacts, 2);
     await plein(T, CODE);
     expect((await joindre(PHOTO, enveloppe(), connu(undefined, VOISIN), 'aaaabbbb2222')).statusCode, 'un espace plein laisse de la place aux autres').toBe(200);
+    contacts.findIdByWaId.mockClear();
     const voisins = ['c', 'd'].map((n) => deposer(base, `${NUMERO}${n}`, 'aaaabbbb2222', VOISIN));
-    await entres(contacts, 4);
+    await entres(contacts, 2);
     await plein(VOISIN, 'aaaabbbb2222');
     for (let i = 0; i < 2; i += 1) expect(refus(await joindre(PHOTO, enveloppe(), connu(undefined, TIERS), 'ccccdddd3333')), 'quatre en tout').toEqual([429, 'trop']);
 
@@ -568,6 +579,54 @@ describe('un fichier', () => {
     monter();
     const r = await app!.inject({ method: 'POST', url: `/chat/${CODE}/messages`, payload: PHOTO, headers: { 'content-type': 'application/octet-stream', ...connu() } });
     expect(r.statusCode).toBe(415);
+  });
+});
+
+describe('continuer sur WhatsApp', () => {
+  const continuer = (entetes: Record<string, string> = connu(), requete = '?langue=fr') =>
+    app!.inject({ method: 'GET', url: `/chat/${CODE}/whatsapp${requete}`, headers: entetes });
+
+  it('🔴 son message déjà écrit, avec son code, dans sa langue ; aucun cache ne le garde', async () => {
+    const { suites } = monter();
+    const r = await continuer();
+    expect([r.statusCode, r.headers['cache-control']]).toEqual([200, 'no-store']);
+    const { lien, qr } = r.json() as { lien: string; qr: string };
+    expect([decodeURIComponent(lien), qr]).toEqual(['https://wa.me/441887593342?text=Je continue ici ma conversation (K7P2-QX9M)', '<svg xmlns="http://www.w3.org/2000/svg"></svg>']);
+    expect(decodeURIComponent(((await continuer(connu(), '?langue=en')).json() as { lien: string }).lien)).toMatch(/text=I’m continuing my conversation here \(K7P2-QX9M\)$/);
+    expect(suites.codeDe.mock.calls).toEqual([[T, V], [T, V]]);
+  });
+
+  it('🔴 à lui seul : un jeton absent, retouché ou d’un autre espace n’obtient aucun code ; une boucle est arrêtée', async () => {
+    const { suites } = monter({ lectures: new RateLimiter(1, 60_000) });
+    for (const entetes of [{}, { 'x-chat-jeton': `${jeton()}a` }, connu(undefined, VOISIN)]) expect(refus(await continuer(entetes as Record<string, string>))).toEqual([410, 'conversation_effacee']);
+    expect(suites.codeDe).not.toHaveBeenCalled();
+    expect([(await continuer()).statusCode, refus(await continuer())]).toEqual([200, [429, 'trop']]);
+  });
+
+  it('le client ne propose pas WhatsApp, n’a plus de numéro ou l’a délié : pas de lien, et aucun code ne se prépare', async () => {
+    for (const r of [{ widget: SANS_WHATSAPP }, { numero: null }, { numero: { displayPhoneNumber: '+44 1887 593342', delieLe: '2026-12-24' } }]) {
+      const { suites } = monter(r);
+      expect((await continuer()).json()).toEqual({ lien: null, qr: null });
+      expect(suites.codeDe).not.toHaveBeenCalled();
+      await app!.close();
+    }
+  });
+
+  it('son premier message n’est pas encore écrit : à redemander', async () => {
+    monter({ code: null });
+    expect(refus(await continuer())).toEqual([409, 'pas_encore']);
+  });
+
+  it('🔴 passée sur WhatsApp, elle ne se lit ni ne s’écrit plus ici, si neuf que soit le jeton : la même réponse partout', async () => {
+    const { queue, lecture, ranger } = monter({ suivie: '33612345678', fiche: null, etat: null, code: null });
+    for (const entetes of [connu(), connu(VIEUX)]) {
+      const fichier = await app!.inject({
+        method: 'POST', url: `/chat/${CODE}/fichiers`, payload: Buffer.from('%PDF-1.4'),
+        headers: { ...entetes, 'content-type': 'application/octet-stream', 'x-chat-envoi': encodeURIComponent(JSON.stringify({ numero: NUMERO, ouvertureVue: false, naissance: null, nom: 'a.pdf' })) },
+      });
+      for (const r of [await lire(entetes), await lire(entetes, '?ferme=1'), await poster(suivant, entetes), await continuer(entetes), fichier]) expect(refus(r)).toEqual([410, 'sur_whatsapp']);
+    }
+    expect([queue.enqueued.length, lecture.fil.mock.calls.length, ranger.mock.calls.length]).toEqual([0, 0, 0]);
   });
 });
 
@@ -632,7 +691,7 @@ describe('relire', () => {
 
   it('🔴 c’est à l’équipe de répondre et elle est fermée : quand elle reprend ; sinon rien, et ses horaires ne se lisent pas', async () => {
     const a = monter({ etat: { robot: false, attendEquipe: true }, reprise: le });
-    expect((await lire(connu())).json()).toEqual({ messages: [], robot: false, reprise: le.getTime() });
+    expect((await lire(connu())).json()).toEqual({ messages: [], robot: false, reprise: le.getTime(), whatsapp: true });
     expect(a.reprise.mock.calls).toEqual([[T]]);
     await app!.close();
     monter({ etat: { robot: false, attendEquipe: true }, reprise: null });
@@ -641,6 +700,20 @@ describe('relire', () => {
     const c = monter({ etat: { robot: true, attendEquipe: false }, reprise: le });
     expect((await lire(connu())).json()).toEqual({ messages: [], robot: true });
     expect(c.reprise).not.toHaveBeenCalled();
+  });
+
+  it('🔴 l’équipe est fermée, ou ne répond pas depuis deux minutes : le chat propose WhatsApp, si le client l’a choisi', async () => {
+    const propose = async (etat: Partial<EtatDuFil>, sur: Reglages = {}) => {
+      await app?.close();
+      monter({ etat: { robot: false, ...etat }, ...sur });
+      return ((await lire(connu())).json() as { whatsapp?: boolean }).whatsapp;
+    };
+    const attend = { attendEquipe: true, muetDepuisMs: 5_000 };
+    expect(await propose(attend, { reprise: le })).toBe(true);
+    expect(await propose({ ...attend, muetDepuisMs: 121_000 })).toBe(true);
+    expect(await propose({ ...attend, muetDepuisMs: 119_000 })).toBeUndefined();
+    expect(await propose({ attendEquipe: false, muetDepuisMs: 999_000 }, { reprise: le })).toBeUndefined();
+    expect(await propose(attend, { reprise: le, widget: SANS_WHATSAPP })).toBeUndefined();
   });
 
   it('une boucle de relectures est arrêtée, sans freiner un autre visiteur', async () => {

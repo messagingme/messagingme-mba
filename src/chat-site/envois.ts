@@ -25,8 +25,10 @@ import { formulaireDuSite } from './formulaire';
  */
 export type EcrireAuVisiteur = (tenant: string, waId: string, contenu: ContenuDuSite, origine: 'scenario' | 'ia', modele?: string) => Promise<SendResult>;
 
-export function creerEcrireAuVisiteur(inbox: Pick<PgInboxStore, 'recordOutboundByWaId'>): EcrireAuVisiteur {
+export function creerEcrireAuVisiteur(inbox: Pick<PgInboxStore, 'recordOutboundByWaId' | 'visiteurEstLa'>): EcrireAuVisiteur {
   return async (tenant, waId, contenu, origine, modele) => {
+    // Écrire quand même ouvrirait, dans l'Inbox, la conversation d'un visiteur qui n'existe plus.
+    if (!(await inbox.visiteurEstLa(tenant, waId))) throw new Error('ce visiteur n’est plus sur le site : sa conversation continue sur WhatsApp, ou elle est effacée');
     // L'unicité de `meta_message_id` est commune à tous les espaces et à tous les canaux : un tirage, jamais un compteur.
     const messageId = `site:${randomUUID()}`;
     await inbox.recordOutboundByWaId(tenant, waId, { body: contenu.texte, messageId, type: 'text', ...(modele ? { templateName: modele } : {}), origine, contenu });

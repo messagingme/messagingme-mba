@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { prefixeE164 } from './phone';
 import { enTransaction } from '../db/transaction';
+import { faireSuivre, type Suivante } from '../db/suivre';
 import { PEREMPTION_WHATSAPP_MS } from '../../web/lib/partage/joignabilite';
 import { CLE_VISITEUR } from '../../web/lib/partage/champs';
 import type { ContactFilters, BulkTarget } from '../../web/lib/partage/contact-filters';
@@ -343,6 +344,15 @@ export const MATCH_BY_WAID_SQL = `and ${matchWaIdPredicat('', '$2')}
  * personne d'autre ne connaît son identifiant, et aucun envoi ne peut l'atteindre.
  */
 const sAnnonce = (w: string | null): w is string => typeof w === 'string' && w.trim() !== '' && !estAdresseDeVisiteur(w);
+
+/**
+ * Ce qui désigne une fiche par `contact_id` et suit la personne, quand sa fiche de visiteur se fond dans celle de son numéro
+ * (`recevoirLeVisiteur`). `tests/integration/chat-site-suites.integration.test.ts` DÉRIVE du schéma les tables qui portent cette colonne.
+ */
+export const SUIVENT_LA_FICHE = {
+  conversations: {}, workflow_runs: {}, calendly_rdv: {}, calendly_relances: {}, envois_evenements: {}, tracked_link_clicks: {}, ventes_attribuees: {},
+  pieces_question: { cle: ['cle_champ'] },
+} as const satisfies Record<string, Suivante>;
 
 /** Mutation d'une action en masse. Valeur de champ déjà validée et canonicalisée en amont (route). */
 export interface BulkEdits {
@@ -1019,6 +1029,78 @@ export class PgContactStore implements ContactStore {
       [tenantId, phoneE164 ?? null, bsuid ?? null, profileName, empreintesDeLaFiche(tenantId, { phoneE164, bsuid }), visiteurId ?? null],
     );
     return res.rows[0]?.created ? 'created' : 'updated';
+  }
+
+  /**
+   * LA FICHE D'UN VISITEUR DU SITE QUI ÉCRIT DEPUIS SON NUMÉRO, dans la transaction de l'appelant (`PgSuites.relier`). Numéro inconnu : sa
+   * fiche le reçoit, et rien d'autre ne change. Numéro connu : la fiche qui le porte gagne, reçoit ses étiquettes et ce qui lui manque ;
+   * celle du visiteur disparaît, ce qui la désignait passant à l'autre. Les mesures calculées sur elle (analyse, risque) se referont.
+   * 🔴 Un STOP dit d'un côté ou de l'autre tient, et une personne effacée en STOP le retrouve (la liste de refus). Celui du site n'avait été
+   * annoncé à personne, faute de numéro : `annoncer`, à appeler APRÈS le `commit`, le dit maintenant.
+   * `id` : la fiche de la personne, `null` si elle n'en a aucune (celle du visiteur a été effacée, et le numéro est inconnu).
+   */
+  async recevoirLeVisiteur(
+    q: Pick<PoolClient, 'query'>, tenantId: string, visiteurId: string, waId: string,
+  ): Promise<{ id: string | null; annoncer: () => Promise<void> }> {
+    const lues = await q.query<{ id: string; visiteur_id: string | null; opt_in_status: StatutConsentement; opt_in_source: string | null; opt_out_at: Date | null }>(
+      `select id, visiteur_id, opt_in_status, opt_in_source, opt_out_at from contacts
+        where tenant_id = $1 and (visiteur_id = $2 or ${matchWaIdPredicat('', '$3')})
+        order by (phone_e164 = '+' || $3) desc nulls last
+          for update`,
+      [tenantId, visiteurId, waId],
+    );
+    const visiteur = lues.rows.find((r) => r.visiteur_id === visiteurId);
+    const connue = lues.rows.find((r) => r !== visiteur);
+    if (!visiteur) return { id: connue?.id ?? null, annoncer: async () => {} };
+
+    let dit = { statut: visiteur.opt_in_status, source: visiteur.opt_in_source, le: visiteur.opt_out_at };
+    if (connue) {
+      await faireSuivre(q, tenantId, 'contact_id', SUIVENT_LA_FICHE, visiteur.id, connue.id);
+      // La fiche du visiteur part dans la même instruction : son identifiant externe et son jeton public sont uniques.
+      await q.query(
+        `with v as (delete from contacts where tenant_id = $1 and id = $2 returning *)
+         update contacts c set
+           fields = c.fields || v.fields || (select coalesce(jsonb_object_agg(cle, valeur), '{}') from jsonb_each(c.fields) as f(cle, valeur)
+                                              where valeur not in ('null'::jsonb, '""'::jsonb)),
+           tags = (select coalesce(array_agg(distinct t), '{}') from unnest(c.tags || v.tags) t),
+           profile_name = coalesce(c.profile_name, v.profile_name),
+           external_id = coalesce(c.external_id, v.external_id),
+           jeton_public = coalesce(c.jeton_public, v.jeton_public),
+           langue_detectee = coalesce(c.langue_detectee, v.langue_detectee),
+           langue_detectee_le = case when c.langue_detectee is null then v.langue_detectee_le else c.langue_detectee_le end,
+           blocked_at = coalesce(c.blocked_at, v.blocked_at),
+           blocked_by = case when c.blocked_at is null then v.blocked_by else c.blocked_by end,
+           created_at = least(c.created_at, v.created_at),
+           derniere_activite_le = greatest(c.derniere_activite_le, v.derniere_activite_le),
+           derniere_reponse_le = greatest(c.derniere_reponse_le, v.derniere_reponse_le),
+           dernier_clic_le = greatest(c.dernier_clic_le, v.dernier_clic_le),
+           repondeur_scenario_le = greatest(c.repondeur_scenario_le, v.repondeur_scenario_le),
+           updated_at = now()
+          from v where c.tenant_id = $1 and c.id = $3`,
+        [tenantId, visiteur.id, connue.id],
+      );
+    } else {
+      const { phoneE164 = null, bsuid = null } = classifyWaId(waId);
+      const refus = (await q.query<{ whatsapp_le: Date | null; rcs_le: Date | null }>(
+        `with ${cteRefus({ espace: '$1::uuid', empreintes: '$2', tel: '$3', bsuid: '$4' })} select whatsapp_le, rcs_le from refus`,
+        [tenantId, empreintesDeLaFiche(tenantId, { phoneE164, bsuid }), phoneE164, bsuid],
+      )).rows[0];
+      if (refus?.whatsapp_le) dit = { statut: 'opted_out', source: SOURCE_LISTE_DE_REFUS, le: refus.whatsapp_le };
+      await q.query(
+        `update contacts set phone_e164 = $3, bsuid = $4, visiteur_id = null, rcs_optout_at = coalesce(rcs_optout_at, $5), updated_at = now()
+          where tenant_id = $1 and id = $2`,
+        [tenantId, visiteur.id, phoneE164, bsuid, refus?.rcs_le ?? null],
+      );
+    }
+    const id = connue?.id ?? visiteur.id;
+    await q.query(
+      ecritureDuConsentement({
+        cible: 'where tenant_id = $1 and id = $2', espace: '$1', voulu: '$3::text', source: '$4::text', le: '$5::timestamptz', autorite: 'reunion', rendu: 'par_fiche',
+      }),
+      [tenantId, id, dit.statut, dit.source, dit.le],
+    );
+    const stop = visiteur.opt_in_status === 'opted_out' && connue?.opt_in_status !== 'opted_out';
+    return { id, annoncer: async () => { if (stop) await this.annoncer(tenantId, [waId]); } };
   }
 
   /**

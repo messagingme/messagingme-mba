@@ -17,8 +17,8 @@ const noeud = (type: string, data: Record<string, unknown> = {}) => ({ id: 'n1',
 const champ = { kind: 'field', key: 'ville', label: 'Ville', type: 'text', required: true };
 const formulaire = (id: string, screens: unknown) => ({ id, name: id, status: 'PUBLISHED', fields: [], screens, createdAt: LE });
 
-/** La console d'un espace ; `chat` : ce que le serveur dit du chat. Rend les corps envoyés aux widgets, dans l'ordre. */
-async function monter(page: Page, o: { chat?: true; widgets?: unknown[] } = {}): Promise<unknown[]> {
+/** La console d'un espace ; `chat` et `whatsapp` : ce que le serveur dit du chat et du numéro. Rend les corps envoyés aux widgets, dans l'ordre. */
+async function monter(page: Page, o: { chat?: true; whatsapp?: true; widgets?: unknown[] } = {}): Promise<unknown[]> {
   const envoyes: unknown[] = [];
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), { token: 'e2e-token', email: 'moi@e2e.test', role: 'admin', tenantId: 't-e2e' });
   await page.route('**/api/backend/**', async (route) => {
@@ -26,7 +26,7 @@ async function monter(page: Page, o: { chat?: true; widgets?: unknown[] } = {}):
     const chemin = new URL(req.url()).pathname;
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (/\/widgets(\/[^/]+)?$/.test(chemin)) {
-      if (req.method() === 'GET') return json({ widgets: o.widgets ?? [], limite: null, ...(o.chat ? { chat: true } : {}) });
+      if (req.method() === 'GET') return json({ widgets: o.widgets ?? [], limite: null, ...(o.chat ? { chat: true } : {}), ...(o.whatsapp ? { whatsapp: true } : {}) });
       envoyes.push(req.postDataJSON());
       return json({ widget: WIDGET }, req.method() === 'POST' ? 201 : 200);
     }
@@ -60,12 +60,14 @@ test.describe('Widgets : le Live Chat', () => {
     expect(envoyes[0]).not.toHaveProperty('chat');
   });
 
-  test('créer un chat sans WhatsApp : l’aperçu suit la saisie, le message pré-rempli ne se demande plus, et tout le réglage part', async ({ page }) => {
+  test('créer un Live Chat seul : l’aperçu suit la saisie, le message pré-rempli ne se demande plus, et tout le réglage part', async ({ page }) => {
     const envoyes = await monter(page, { chat: true });
     await page.getByTestId('widget-nouveau').click();
     await page.getByTestId('widget-nom').fill('Accueil');
     await expect(page.getByTestId('widget-chat')).toHaveCount(0);
     await page.getByTestId('widget-ouvre-site').check();
+    // Aucun numéro relié, ou une API d'avant : l'icône WhatsApp ne se propose pas.
+    await expect(page.getByTestId('widget-ouvre-site-whatsapp')).toHaveCount(0);
     await expect(page.getByTestId('widget-chat')).toContainText('personne n’est identifié');
     await page.getByTestId('widget-chat-nom').fill('Boutique X');
     await page.getByTestId('widget-chat-accueil').fill('Que cherchez-vous ?');
@@ -74,16 +76,59 @@ test.describe('Widgets : le Live Chat', () => {
     await expect(apercu).toContainText('Boutique X');
     await expect(apercu).toContainText('Que cherchez-vous ?');
     await expect(apercu).toContainText('Un devis');
-    // Tant que WhatsApp est proposé, son message reste à écrire.
-    await expect(page.getByTestId('widget-phrase')).toBeVisible();
-    await expect(page.getByTestId('widget-enregistrer')).toBeDisabled();
-    await page.getByTestId('widget-chat-whatsapp').uncheck();
+    await expect(apercu.getByRole('img', { name: 'WhatsApp' })).toHaveCount(0);
     await expect(page.getByTestId('widget-phrase')).toHaveCount(0);
     await page.getByTestId('widget-enregistrer').click();
     await expect(page.getByTestId('widget-formulaire')).toHaveCount(0);
     expect(envoyes).toHaveLength(1);
     expect(envoyes[0]).toMatchObject({ nom: 'Accueil', ouvre: 'site', chat: { ...REGLAGE, phrases: ['Un devis'] } });
     expect((envoyes[0] as { phrase: string }).phrase).toMatch(/^Live Chat, réf\. [0-9a-f]{8}$/);
+  });
+
+  test('🔴 un numéro relié : le troisième choix met l’icône WhatsApp dans le chat, avec son message à écrire ; y renoncer l’enlève', async ({ page }) => {
+    const envoyes = await monter(page, { chat: true, whatsapp: true });
+    await page.getByTestId('widget-nouveau').click();
+    await page.getByTestId('widget-nom').fill('Accueil');
+    await expect(page.getByTestId('widget-ouvre-whatsapp')).toBeChecked();
+    const icone = page.getByTestId('widget-apercu-chat').getByRole('img', { name: 'WhatsApp' });
+    await page.getByRole('radio', { name: 'Ouvrir le Live Chat, avec une icône WhatsApp' }).check();
+    await expect(page.getByTestId('widget-formulaire')).toContainText('Le visiteur commence sur votre site et continue sur WhatsApp quand il veut.');
+    await expect(icone).toBeVisible();
+    await expect(page.getByTestId('widget-formulaire')).toContainText('Il sert au visiteur qui touche l’icône WhatsApp avant d’avoir écrit dans le Live Chat.');
+    await expect(page.getByTestId('widget-enregistrer')).toBeDisabled();
+    await page.getByTestId('widget-phrase').fill('Je viens de l’accueil');
+
+    await page.getByTestId('widget-ouvre-site').check();
+    await expect(icone).toHaveCount(0);
+    await expect(page.getByTestId('widget-phrase')).toHaveCount(0);
+    await page.getByTestId('widget-ouvre-site-whatsapp').check();
+    await expect(page.getByTestId('widget-ouvre-site')).not.toBeChecked();
+    await expect(page.getByTestId('widget-phrase')).toHaveValue('Je viens de l’accueil');
+    await page.getByTestId('widget-enregistrer').click();
+    await expect(page.getByTestId('widget-formulaire')).toHaveCount(0);
+    expect(envoyes).toEqual([expect.objectContaining({ ouvre: 'site', phrase: 'Je viens de l’accueil', chat: expect.objectContaining({ whatsapp: true }) })]);
+  });
+
+  test('🔴 un chat avec son icône : la carte le dit et montre son message ; le numéro délié, l’icône s’en va et son réglage reste', async ({ page }) => {
+    const chat = { ouvre: 'site', reglage: { ...REGLAGE, whatsapp: true }, essai: ESSAI };
+    const widget = { ...WIDGET, phrase: 'Je viens de l’accueil', chat };
+    await monter(page, { chat: true, whatsapp: true, widgets: [{ ...widget, waMeUrl: 'https://wa.me/33600000000?text=x' }] });
+    const carte = page.getByTestId('widget-w8k2p');
+    await expect(carte).toContainText('Ouvre le Live Chat sur votre site, avec une icône WhatsApp.');
+    await expect(carte).toContainText('Je viens de l’accueil');
+    await carte.getByRole('button', { name: 'Modifier' }).click();
+    await expect(page.getByTestId('widget-ouvre-site-whatsapp')).toBeChecked();
+
+    const envoyes = await monter(page, { chat: true, widgets: [widget] });
+    await expect(carte).toContainText('Ouvre le Live Chat sur votre site.');
+    await expect(carte).not.toContainText('Je viens de l’accueil');
+    await carte.getByRole('button', { name: 'Modifier' }).click();
+    await expect(page.getByTestId('widget-ouvre-site')).toBeChecked();
+    await expect(page.getByTestId('widget-ouvre-site-whatsapp')).toHaveCount(0);
+    await page.getByTestId('widget-nom').fill('Blog');
+    await page.getByTestId('widget-enregistrer').click();
+    await expect(page.getByTestId('widget-formulaire')).toHaveCount(0);
+    expect(envoyes).toEqual([{ nom: 'Blog' }]);
   });
 
   test('🔴 un formulaire que le chat ne sait pas afficher : l’écran prévient, pour lui seul et pour le chat seul', async ({ page }) => {
@@ -107,7 +152,7 @@ test.describe('Widgets : le Live Chat', () => {
     await expect(page.getByTestId('widget-chat-formulaire')).toHaveCount(0);
   });
 
-  test('la carte d’un chat sans WhatsApp mène à son essai, sans numéro à réclamer ni message à montrer ; éteint, elle n’y mène plus', async ({ page }) => {
+  test('la carte d’un Live Chat seul mène à son essai, sans numéro à réclamer ni message à montrer ; éteint, elle n’y mène plus', async ({ page }) => {
     const chat = { ouvre: 'site', reglage: REGLAGE, essai: ESSAI };
     await monter(page, { chat: true, widgets: [{ ...WIDGET, chat }, { ...WIDGET, id: 'w2', code: 'eteint', actif: false, chat }] });
     const carte = page.getByTestId('widget-w8k2p');

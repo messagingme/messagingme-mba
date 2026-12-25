@@ -20,6 +20,8 @@ export interface EtatDuFil {
   robot: boolean;
   /** L'équipe le tient, et c'est à elle de répondre. */
   attendEquipe: boolean;
+  /** Depuis combien de temps rien ne s'y est dit, de lui ou de nous. */
+  muetDepuisMs: number;
   /** Depuis combien de temps son panneau n'a plus relu ; `null` : jamais relu. */
   vuIlYaMs: number | null;
   /** La page du site où il était alors ; `null` : il ne l'a pas dit. */
@@ -44,14 +46,15 @@ export class PgLectureDuSite {
 
   /** Où en est le fil de ce visiteur ; `null` : il n'en a pas. */
   async etat(tenantId: string, visiteurId: string): Promise<EtatDuFil | null> {
-    const r = await this.pool.query<{ robot: boolean; attend_equipe: boolean; vu_il_y_a_ms: number | null; page: string | null }>(
+    const r = await this.pool.query<{ robot: boolean; attend_equipe: boolean; muet_depuis_ms: number; vu_il_y_a_ms: number | null; page: string | null }>(
       `select c.control_owner = 'app_workflow' as robot, (c.control_owner = 'app_human' and ${A_TRAITER_SQL}) as attend_equipe,
+              (extract(epoch from now() - c.last_message_at) * 1000)::float8 as muet_depuis_ms,
               (extract(epoch from now() - c.visiteur_vu_le) * 1000)::float8 as vu_il_y_a_ms, c.visiteur_page as page
          from conversations c where ${SON_FIL}`,
       [tenantId, visiteurId],
     );
     const l = r.rows[0];
-    return l === undefined ? null : { robot: l.robot, attendEquipe: l.attend_equipe, vuIlYaMs: l.vu_il_y_a_ms, page: l.page };
+    return l === undefined ? null : { robot: l.robot, attendEquipe: l.attend_equipe, muetDepuisMs: l.muet_depuis_ms, vuIlYaMs: l.vu_il_y_a_ms, page: l.page };
   }
 
   /** Il est là, sur cette page. */

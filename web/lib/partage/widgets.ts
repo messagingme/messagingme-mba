@@ -35,7 +35,7 @@ export interface ReglageDuChat {
   accueil: string | null;
   /** Des questions toutes faites, à toucher au lieu d'écrire. */
   phrases: string[];
-  /** Proposer aussi de continuer sur WhatsApp. */
+  /** L'icône WhatsApp en haut du chat : le visiteur y continue la même conversation. Rien ne s'en voit tant qu'aucun numéro n'est relié. */
   whatsapp: boolean;
   /** L'adresse de la page « confidentialité » du site du client. */
   confidentialite: string | null;

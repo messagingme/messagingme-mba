@@ -331,7 +331,7 @@ export async function demarrerWorker(): Promise<void> {
     poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
     heartbeatStore, workflowStore, automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog,
     journalAppels, credits, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, metaFactory, connexionsPub, connexionPub,
-    publicites, clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
+    publicites, clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
     reglagesCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp,
     emailsProduit, emetteurEmails, envoisResend, alertesAgence, prevenirEquipe, lienConversation, quotaModeles, comptesApplication, clientApplication,
     magasinObjets, conversionsMeta, issueEvenement, metaCredentials,
@@ -1091,6 +1091,12 @@ export async function demarrerWorker(): Promise<void> {
           journal: (ligne) => console.log(ligne),
         }),
       },
+      // Le visiteur du Live Chat qui continue ici : réuni à son numéro, puis la question du scénario reposée.
+      suitesDuSite: {
+        suites: suitesDuSite, fil, runs: runStore,
+        graphePublie: async (t, id) => (await workflowStore.getById(id, t))?.graph ?? null,
+        lancer: (d) => lancements.lancer(d),
+      },
       // Mesure par bloc : les accusés Meta (délivré / lu / échec) retrouvent ici le bloc qui a envoyé le message.
       // Un identifiant hors scénario ne crée rien.
       nodeEvents: nodeEventStore,
@@ -1206,6 +1212,7 @@ export async function demarrerWorker(): Promise<void> {
   const entrantsDuSite = depsEntrantDuSite(pool, {
     dejaRecu: dejaRecuDansLEspace,
     espacesPleins,
+    suivie: (t, v) => suitesDuSite.suivie(t, v),
     inbox: inboxStore,
     entrants: {
       upsertContact: (tenant, m) => contactStore.upsertFromInbound(tenant, m.waId, m.profileName),

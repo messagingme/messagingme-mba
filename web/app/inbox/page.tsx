@@ -1621,7 +1621,13 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
       // Une requête ANNULÉE n'est pas une panne : changer de conversation annule la précédente, et afficher
       // un bandeau rouge à chaque clic serait absurde.
       if (estAnnulation(err)) return;
-      setError(erreurDeChargement(err, t));
+      // Le visiteur du site a continué sur WhatsApp avec un numéro déjà client : ses messages y sont, sous un autre identifiant.
+      setError(err instanceof ApiError && err.status === 404 && estAdresseDeVisiteur(conversation.waId)
+        ? t(
+          'Cette conversation n’est plus ici. Si le visiteur l’a continuée sur WhatsApp, elle est dans la liste, avec tous ses messages.',
+          'This conversation is no longer here. If the visitor continued it on WhatsApp, it is in the list, with all its messages.',
+        )
+        : erreurDeChargement(err, t));
     } finally {
       // ⚠️ SEULEMENT SI C'EST ENCORE NOTRE REQUÊTE. Une requête annulée par une suivante ne doit pas
       // déclarer la voie libre : la suivante, elle, est bien en vol, et le tick doit continuer de la
@@ -1630,7 +1636,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
     }
     // ⚠️ `cibleLecture` EST UNE DÉPENDANCE, et c'est ce qui recharge le fil quand on bascule le réglage
     // (ou quand la console change de langue, ce qui change la cible sans qu'on ait rien basculé).
-  }, [session.tenantId, conversation.id, t, cibleLecture]);
+  }, [session.tenantId, conversation.id, conversation.waId, t, cibleLecture]);
 
   // Annule la requête en vol au démontage (changement de conversation, sortie de l'inbox).
   useEffect(() => () => { enVolRef.current?.abort(); }, []);
@@ -2131,6 +2137,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                   {/* 🔴 LE NOM DE QUI A RÉPONDU, EN CLAIR (Julien, 2026-12-02) : la pastille d'à côté ne montrait que ses
                       initiales, le nom n'apparaissait qu'au survol. Rien pour un message sans auteur (scénario, agent). */}
                   <div className={`mt-0.5 text-right text-xs ${m.direction === 'out' ? 'text-white/70' : 'text-ink-500'}`}>
+                    {/* Dit sur le site, avant que la conversation continue sur WhatsApp. Un visiteur, lui, n'a que ça : son en-tête le dit. */}
+                    {m.channel === 'site' && !visiteur ? <span data-testid="message-live-chat">Live Chat · </span> : null}
                     {m.direction === 'out' && m.senderName ? <span data-testid="message-auteur">{m.senderName} · </span> : null}
                     {hourMin(m.createdAt, locale)}
                   </div>

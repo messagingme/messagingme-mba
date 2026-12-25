@@ -26,7 +26,7 @@ const SCENARIO = {
 const criteres = (url: string): unknown[] => JSON.parse(new URL(url).searchParams.get('fields') ?? '[]') as unknown[];
 
 /** La console, l'agent de Meta en répondeur et le RCS allumé : tout ce qu'un visiteur ne doit PAS se voir proposer. */
-async function monter(page: Page, o: { chat: boolean; contacts?: string[]; envois?: unknown[]; clauses?: unknown[] }): Promise<void> {
+async function monter(page: Page, o: { chat: boolean; contacts?: string[]; envois?: unknown[]; clauses?: unknown[]; messages?: unknown[]; partie?: boolean }): Promise<void> {
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), { token: 'e2e-token', email: 'moi@e2e.test', role: 'admin', tenantId: 't-e2e' });
   await page.route('**/api/backend/**', async (route) => {
     const req = route.request();
@@ -35,7 +35,8 @@ async function monter(page: Page, o: { chat: boolean; contacts?: string[]; envoi
     if (chemin.endsWith('/champs-fiche')) return json({ champs: [], ...(o.chat ? { visiteurs: true } : {}) });
     if (chemin.endsWith('/conversations/counts')) return json({ tout: 2, aTraiter: 2, urgentes: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 2, parMembre: [] });
     if (chemin.endsWith('/conversations')) return json({ conversations: [conv('c-site', V), conv('c-wa', '33600000002')] });
-    if (chemin.endsWith('/messages')) return json({ windowOpen: true, lastInboundAt: LE, controlOwner: 'app_workflow', messages: [] });
+    if (o.partie && chemin.includes('/c-site/')) return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'conversation inconnue' }) });
+    if (chemin.endsWith('/messages')) return json({ windowOpen: true, lastInboundAt: LE, controlOwner: 'app_workflow', messages: o.messages ?? [] });
     if (chemin.endsWith('/reply')) { o.envois?.push(req.postDataJSON()); return json({ messageId: 'm1', journal: 'recorded' }); }
     if (chemin.endsWith('/workflows/wf1')) {
       for (const n of (req.postDataJSON() as { graph?: { nodes: Array<{ data: { clauses?: unknown[] } }> } } | null)?.graph?.nodes ?? []) o.clauses?.push(...(n.data.clauses ?? []));
@@ -90,6 +91,35 @@ test.describe('Un visiteur du site', () => {
     await expect(saisie).toHaveAttribute('placeholder', 'Répondre (fenêtre de service 24 h)…');
     for (const present of ['inbox-joindre-fichier', 'inbox-open-rcs', 'inbox-rendre-la-main']) await expect(page.getByTestId(present), present).toBeVisible();
     await expect(page.getByRole('button', { name: 'Envoyer un template' })).toBeVisible();
+  });
+
+  test('🔴 il a continué sur WhatsApp : dans cette conversation, ce qui vient du site le dit, et rien d’autre', async ({ page }) => {
+    const message = (id: string, channel: string, body: string, o: Record<string, unknown> = {}) => ({ id, direction: 'in', type: 'text', body, buttonPayload: null, createdAt: LE, channel, ...o });
+    await monter(page, {
+      chat: true,
+      messages: [message('m1', 'site', 'Le lin'), message('m2', 'site', 'Pour quelle pièce ?', { direction: 'out', senderName: 'Moi' }), message('m3', 'whatsapp', 'Le salon'), message('m4', 'rcs', 'Merci', { direction: 'out' })],
+    });
+    await page.goto('/inbox');
+    await ouvrir(page, 'c-wa');
+    const fil = page.getByTestId('fil-messages');
+    await expect(fil).toContainText('Le salon');
+    await expect(fil.getByTestId('message-live-chat')).toHaveText(['Live Chat ·', 'Live Chat ·']);
+    await expect(fil).toContainText(/Pour quelle pièce \?\s*Live Chat · Moi · /);
+    // Un visiteur n'a que ce canal : son en-tête le dit une fois pour toutes.
+    await ouvrir(page, 'c-site');
+    await expect(fil).toContainText('Le salon');
+    await expect(fil.getByTestId('message-live-chat')).toHaveCount(0);
+  });
+
+  test('🔴 il continue sur WhatsApp pendant qu’on lui parle, avec un numéro déjà client : l’écran dit où le retrouver', async ({ page }) => {
+    const etat = { chat: true, partie: false };
+    await monter(page, etat);
+    await page.goto('/inbox');
+    await ouvrir(page, 'c-site');
+    await page.getByTestId('zone-saisie').fill('Je regarde le stock');
+    etat.partie = true;
+    await expect(page.getByText('Cette conversation n’est plus ici. Si le visiteur l’a continuée sur WhatsApp, elle est dans la liste, avec tous ses messages.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('zone-saisie')).toHaveValue('Je regarde le stock');
   });
 
   test('🔴 dans la liste, au téléphone comme sur l’ordinateur et dans les sept langues, le signe ne prend au nom qu’une largeur fixe', async ({ page }) => {

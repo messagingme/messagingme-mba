@@ -52,14 +52,17 @@ export type AutoriteConsentement =
   /** Le bloc « Action » d'un scénario (`setOptInByWaId`). */
   | 'scenario'
   /** L'API publique (`ecrireConsentementParId`), qui rend alors `refuse`. */
-  | 'api';
+  | 'api'
+  /** Le visiteur du site qui continue sur WhatsApp : ce qu'il a dit là-bas suit sa fiche (`recevoirLeVisiteur`). */
+  | 'reunion';
 
 /**
  * 🔴 LA TABLE « qui peut lever un STOP ». Oui : un opérateur devant la fiche, l'opérateur qui coche la case d'un
  * import CSV (décision du 2026-09-26), la personne, et le bloc « Action » d'un scénario. Non : l'action en masse
  * (décision du 2026-10-03 : un geste sur une liste ne doit pas annuler en série des refus exprimés un par un),
  * l'import sans case et HubSpot (une liste qui contenait quelqu'un qui avait dit STOP le réabonnait), le webhook
- * entrant et la création à la main, et l'API publique (une synchronisation périmée réabonnerait quelqu'un).
+ * entrant et la création à la main, l'API publique (une synchronisation périmée réabonnerait quelqu'un), et la réunion
+ * d'un visiteur du site avec son numéro (un STOP dit d'un côté ou de l'autre tient).
  */
 export const LEVE_UN_STOP = {
   fiche: true,
@@ -70,6 +73,7 @@ export const LEVE_UN_STOP = {
   import: false,
   webhook_ou_saisie: false,
   api: false,
+  reunion: false,
 } as const satisfies Record<AutoriteConsentement, boolean>;
 
 /** Les autorités d'un import par lot : la case cochée, ou non. */
@@ -104,6 +108,8 @@ export function issueDeLaTransition(
 export interface DemandeConsentement {
   voulu: string;
   source: string;
+  /** La date d'un STOP déjà dit ailleurs, une expression typée aussi ; absente ou `null` = maintenant. */
+  le?: string;
   autorite: AutoriteConsentement;
 }
 
@@ -147,7 +153,7 @@ export function transition(ligne: LigneDAvant, d: DemandeConsentement): {
     // affectations lisent l'état d'avant : leur ordre est indifférent.
     affectations: [
       `opt_in_status = case when ${change} then ${d.voulu} else ${ligne}opt_in_status end`,
-      `opt_out_at = case when ${change} then (case when ${d.voulu} = 'opted_out' then now() end) else ${ligne}opt_out_at end`,
+      `opt_out_at = case when ${change} then (case when ${d.voulu} = 'opted_out' then ${d.le ? `coalesce(${d.le}, now())` : 'now()'} end) else ${ligne}opt_out_at end`,
       `opt_in_source = case when ${change} then coalesce(${d.source}, ${ligne}opt_in_source) else ${ligne}opt_in_source end`,
     ].join(',\n         '),
   };

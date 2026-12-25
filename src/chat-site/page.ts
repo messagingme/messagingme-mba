@@ -20,7 +20,7 @@ export interface ConfigDuPanneau {
   couleur: string;
   /** Le nom au bas du panneau (« Propulsé par … ») ; `null` : aucun. */
   badge: string | null;
-  /** « Vous préférez WhatsApp ? » : le lien et son QR code ; `null` : le client ne le propose pas, ou n'a pas de numéro. */
+  /** L'icône WhatsApp, pour qui n'a encore rien dit : le message du widget et son QR code ; `null` : le client ne la veut pas, ou n'a pas de numéro. */
   whatsapp: { lien: string; qr: string | null } | null;
   confidentialite: string | null;
   /** La clé publique de Turnstile, pour le premier message ; `null` : pas de défi. */

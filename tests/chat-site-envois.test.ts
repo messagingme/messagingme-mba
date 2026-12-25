@@ -63,7 +63,7 @@ function monter(over: Partial<DepsEnvoisDeBloc> = {}, site: Partial<DepsEnvoisDu
   };
   /** Ce qui s'est écrit dans le fil du visiteur. */
   const fil: Array<[string, string, Ligne]> = [];
-  const ecrire = creerEcrireAuVisiteur({ recordOutboundByWaId: async (t, w, m) => { fil.push([t, w, m]); } });
+  const ecrire = creerEcrireAuVisiteur({ visiteurEstLa: async () => true, recordOutboundByWaId: async (t, w, m) => { fil.push([t, w, m]); } });
   const lireFormulaire = vi.fn(async (): Promise<FlowRow | null> => FORMULAIRE);
   const envois = envoisSelonLAdresse(creerEnvoisDeBloc(deps), creerEnvoisDuSite(deps, {
     ecrire,
@@ -362,7 +362,7 @@ function cablage(opts: { dryRun?: boolean; application?: EnvoiApplication } = {}
     queue: { enqueue: async () => {} }, dryRun: opts.dryRun ?? false,
     repo: { getTenantWabaId: async () => null } as never,
     contactStore: { getResolvableByPhone: async () => null } as never,
-    inboxStore: { recordOutboundByWaId: async (t: string, w: string, m: Ligne) => { fil.push([t, w, m]); } } as never,
+    inboxStore: { visiteurEstLa: async () => true, recordOutboundByWaId: async (t: string, w: string, m: Ligne) => { fil.push([t, w, m]); } } as never,
     settingsStore: inerte, workflowStore: inerte, metaCredentials: inerte,
     metaFactory: { clientForTenant } as never,
     rcsProvider: 'fake', emailTemplates: inerte, emailResolver: inerte,

@@ -93,6 +93,22 @@ lots (plus de 500 fils) n'est pas exercé par un test.
   l'essai et le crédit liés au seul numéro.
 - **Au lot 6, dans l'aide et sur la vitrine** : ce que l'équipe voit du visiteur (en ligne, parti, sa page), le point et le début du message sur
   la bulle, l'heure de reprise dans le panneau. La cloche de l'Inbox, elle, sert à tous les canaux et n'attend pas la mise en vente.
+- **Au lot 6, dans l'aide, sur la vitrine et chez Claude** : le troisième choix d'un widget, l'icône WhatsApp du chat et la conversation qui
+  continue au téléphone. Les outils de Claude ne lisent ni n'écrivent encore ce réglage.
+- **Au lot 6, avant le premier client : un scénario qui se réveille à l'instant où le visiteur passe sur WhatsApp s'arrête là.** Le balayage l'a
+  réclamé à l'adresse du site, que plus personne n'occupe : `mayAct` refuse, et `WorkflowExecutor.reprendre` clôt un parcours qui vit
+  désormais au numéro. Pour l'adresse d'un visiteur seulement, le relire et sortir sans rien écrire si elle a changé : son bail le rend dû un
+  quart d'heure plus tard.
+- **Au lot 6, avant le premier client : un message du site traité à ce même instant fait renaître le visiteur** (`traiterEntrantDuSite` lit
+  `suivie` une fois, bien avant d'écrire). Ses messages suivants restent alors sans réponse, et l'icône ne lui donne plus de code. Relire
+  `suivie` juste avant d'écrire.
+- **Le passage sur WhatsApp, cinq cas rares** : le tour d'un agent, en vol sur le site, qui passe la main ou échoue ferme la session où le numéro
+  attend sa réponse (`creerEscaladeVersHumain`, `cloreEtSortir`) ; un message que Meta redélivre bien plus tard reprend le fil à son agent, même
+  parcours fini (`relierLesSuites`) ; une panne de la base juste après la réunion fait prendre « Je continue ici… » pour la réponse à la question
+  (`PgSuites.relier`) ; deux messages arrivés ensemble peuvent la faire poser deux fois ; un fichier déposé à cet instant échappe à
+  l'effacement de la personne, sept jours au plus.
+- **La réunion parcourt trois tables sans index sur l'adresse** (`workflow_node_events`, `workflow_runs`, `echecs_messages`) : quelques dizaines
+  de millisecondes en production le 2026-12-25, pour un geste rare. À remesurer si elles grossissent.
 - **Prévenir une équipe dont la console est fermée** autrement que par l'e-mail d'aujourd'hui (dix par jour) : écarté du lot 4.
 - **Au lot 6, avec l'API et Claude** : l'analyse d'une conversation et le clic sur un lien suivi partent vers l'application du client
   sans dire « site » ; un scénario ou un segment qui porte le critère « visiteur du site » ne se relit pas par Claude, et la raison

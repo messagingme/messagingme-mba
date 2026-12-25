@@ -928,8 +928,8 @@ export class WorkflowExecutor {
     /**
      * La garde marketing du parcours (`accordMarketingExige` à sa naissance, `workflow_runs.accord_marketing_exige`
      * ensuite). REQUIS, sans défaut : chaque point d'application (`runFrom` et les trois reprises) dit la sienne.
-     * `sauf_ouverture` : exigée, sauf pour le PREMIER modèle de la liste (l'ouverture d'une campagne à scénario,
-     * `ouvertureExemptee`) ; seul `runFrom` le passe, une reprise n'a pas d'ouverture.
+     * `sauf_ouverture` : exigée, sauf pour le PREMIER modèle de la liste (l'ouverture d'une campagne à scénario, le bloc que la
+     * suite du site repose, `ouvertureExemptee`) ; seul `runFrom` le passe, une reprise n'a pas d'ouverture.
      */
     exigeAccordMarketing: boolean | 'sauf_ouverture',
     firstTemplateParams?: string[],

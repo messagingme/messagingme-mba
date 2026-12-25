@@ -8,7 +8,7 @@ import { messageDe } from '../lib/erreur';
  * vivant d'un client, et un jeton refusé est presque toujours un secret voisin du vrai (faute de frappe).
  * L'empreinte, non réversible et stable, suffit à rapprocher deux lignes du journal.
  */
-function empreinteJeton(jeton: string): string {
+export function empreinteJeton(jeton: string): string {
   return createHash('sha256').update(jeton).digest('hex').slice(0, 8);
 }
 

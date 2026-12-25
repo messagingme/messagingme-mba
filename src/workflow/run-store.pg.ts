@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { WorkflowGraph } from './graph';
 import { parseGraph } from './graph';
 import { canalLu, type Canal } from '../../web/lib/partage/canaux';
@@ -296,9 +296,10 @@ export class PgWorkflowRunStore {
   /**
    * Clôt les parcours ORDINAIRES actifs d'un contact et épargne son parcours d'événement : un répondeur, un outil d'agent
    * ou un saut coexistent avec lui (décision 21). Même clause que `closeActiveByWaId` (index 0115), plus le filtre.
+   * `q` : le client d'une transaction de l'appelant (un visiteur du site qui continue sur WhatsApp, `PgSuites.relier`).
    */
-  async closeOrdinairesByWaId(tenantId: string, waId: string): Promise<string[]> {
-    const res = await this.pool.query<{ id: string }>(
+  async closeOrdinairesByWaId(tenantId: string, waId: string, q: Pick<PoolClient, 'query'> = this.pool): Promise<string[]> {
+    const res = await q.query<{ id: string }>(
       `update workflow_runs set status = 'done', current_node = null, resume_at = null, ${EFFACER_VARIABLES}, updated_at = now()
        where tenant_id = $1 and wa_id = $2 and status in ('waiting', 'sleeping') and evenement is null
        returning id`,

@@ -46,6 +46,8 @@ function WidgetsInner({ session }: { session: Session }) {
   const [limite, setLimite] = useState<number | null>(null);
   // Le chat sur le site, que le serveur n'ouvre qu'à certains espaces : ailleurs, l'écran n'en montre rien et n'en envoie rien.
   const [chat, setChat] = useState(false);
+  // Un numéro WhatsApp est relié : le Live Chat peut porter son icône. Une API d'avant ne le dit pas, et le choix ne se montre pas.
+  const [whatsapp, setWhatsapp] = useState(false);
   const [scenarios, setScenarios] = useState<WorkflowSummary[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -73,6 +75,7 @@ function WidgetsInner({ session }: { session: Session }) {
       setWidgets(Array.isArray(w?.widgets) ? w.widgets : []);
       setLimite(typeof w?.limite === 'number' ? w.limite : null);
       setChat(w?.chat === true);
+      setWhatsapp(w?.whatsapp === true);
       setScenarios(Array.isArray(s?.workflows) ? s.workflows : []);
     } catch (err) {
       if (estAnnulation(err)) return;
@@ -164,6 +167,7 @@ function WidgetsInner({ session }: { session: Session }) {
           key={`${edition.mode === 'creation' ? 'creation' : edition.widget.id}-${personnalisable}`}
           tenantId={session.tenantId}
           chat={chat}
+          whatsapp={whatsapp}
           initial={edition.mode === 'creation' ? null : edition.widget}
           scenarios={scenarios}
           personnalisable={personnalisable}
@@ -260,7 +264,9 @@ function CarteWidget({ widget: w, scenarios, personnalisable, badge, onModifier,
           <h2 className="text-base font-semibold text-ink-900">{w.nom}</h2>
           {site && (
             <p className="mt-0.5 text-sm text-ink-900">
-              {t('Ouvre le Live Chat sur votre site.', 'Opens the Live Chat on your website.')}{' '}
+              {parWhatsapp
+                ? t('Ouvre le Live Chat sur votre site, avec une icône WhatsApp.', 'Opens the Live Chat on your website, with a WhatsApp icon.')
+                : t('Ouvre le Live Chat sur votre site.', 'Opens the Live Chat on your website.')}{' '}
               {w.actif && (
                 <a href={site.essai} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline" data-testid="widget-voir-le-chat">
                   {t('Voir le Live Chat', 'See the Live Chat')}

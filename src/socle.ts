@@ -5,6 +5,7 @@ import type { Queue } from './queue/queue';
 import { cacheCourt } from './lib/cache-court';
 import { FetchTransport } from './meta/http';
 import { PgCampaignRepo, PgRecipientStore } from './campaign/store.pg';
+import { PgSuites } from './chat-site/suite.pg';
 import { PgIntegrationBatchStore } from './signaux/integration-batch.pg';
 import { creerEmetteur, annoncerAussiAuxSignaux, DUREE_CACHE_ESPACES_ACTIFS_MS } from './signaux/emetteur';
 import { FILE_SIGNAUX_BATCH } from './signaux/batch';
@@ -683,6 +684,8 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     ),
   };
   const runStore = new PgWorkflowRunStore(pool);
+  /** Le visiteur du site qui continue sur WhatsApp : la porte du panneau lui donne son code, la réception le relie à son numéro. */
+  const suitesDuSite = new PgSuites(pool, { contacts: contactStore, inbox: inboxStore, runs: runStore });
 
   /**
    * La filière application (2026-10-22) : les comptes de l'application WhatsApp Business et l'envoi par le service de
@@ -912,7 +915,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     workflowStore, automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels,
     credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver,
     wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,
-    connexionsPub, connexionPub, publicites, clientPubs, clientCreationPubs, workflowRuntime, fil, alerteCredit, offres, quotaModeles,
+    connexionsPub, connexionPub, publicites, clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, fil, alerteCredit, offres, quotaModeles,
     emailsProduit, emetteurEmails, envoisResend, paiementRefuse, optionSansDroit, optionArretee, alertesAgence, prevenirEquipe, lienConversation,
     conversionsMeta, emetteurConversions,
     comptesApplication, clientApplication, envoiApplication,

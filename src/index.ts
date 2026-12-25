@@ -493,7 +493,7 @@ async function main(): Promise<void> {
     automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
     reglageBudgetMeta, lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
     numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
-    clientPubs, clientCreationPubs, workflowRuntime, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
+    clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
     emailsProduit, envoisResend, paiementRefuse, optionSansDroit, optionArretee, emetteurEmails, envoiApplication, comptesApplication, clientApplication,
     lienConversation,
     magasinObjets, conversionsMeta, emetteurConversions,
@@ -3968,6 +3968,7 @@ async function main(): Promise<void> {
       reprise: creerRepriseDeLEquipe(settingsStore),
       formulaire: (tenant, flowId) => flowStore.getById(flowId, tenant),
       contacts: contactStore,
+      suites: suitesDuSite,
       rangerPiece: magasinObjets !== null && config.CHAT_SITE_FICHIERS_MO > 0
         ? (piece) => documentsContact.deposerPiece(piece, config.CHAT_SITE_FICHIERS_MO * 1024 * 1024)
         : null,

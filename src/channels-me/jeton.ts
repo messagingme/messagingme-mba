@@ -1,4 +1,4 @@
-import { chaineAleatoire } from '../lib/jeton-aleatoire';
+import { CROCKFORD, chaineAleatoire } from '../lib/jeton-aleatoire';
 
 /**
  * Le jeton de déclenchement d'un lien de chaîne WhatsApp (Channels Me) : le post porte une URL `wa.me` dont
@@ -15,7 +15,6 @@ import { chaineAleatoire } from '../lib/jeton-aleatoire';
  * Le jeton n'est jamais journalisé : c'est l'identifiant qui déclenche un scénario.
  */
 
-const ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';
 const LONGUEUR = 8;
 
 export const PREFIXE_JETON = 'cm-';
@@ -25,7 +24,7 @@ export const PREFIXE_JETON = 'cm-';
  * 256 : le modulo ne biaise aucun caractère, propriété à préserver si l'alphabet change.
  */
 export function nouveauJeton(): string {
-  return PREFIXE_JETON + chaineAleatoire(LONGUEUR, ALPHABET);
+  return PREFIXE_JETON + chaineAleatoire(LONGUEUR, CROCKFORD);
 }
 
 /**

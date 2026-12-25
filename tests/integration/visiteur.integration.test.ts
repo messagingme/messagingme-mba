@@ -85,7 +85,7 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
   });
 
   it('🔴 ses messages sont écrits « site », même quand l’appelant ne dit rien ou se trompe', async () => {
-    await inbox.recordInbound(t, entrant(V, 'site:itest-2'));
+    await ecrit(V, 'site:itest-2');
     await inbox.recordOutboundByWaId(t, V, { body: 'Oui ?', messageId: 'site:itest-3', type: 'text', channel: 'rcs', origine: 'scenario' });
     const { messageId } = await creerEcrireAuVisiteur(inbox)(t, V, { texte: 'Choisissez', boutons: [{ id: 'btn:0', texte: 'Oui' }] }, 'ia');
     const lignes = await pool.query('select direction, channel, origin, body, contenu, meta_message_id from conversation_messages where conversation_id = $1 order by created_at, id', [await fil(V)]);
@@ -139,6 +139,7 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
 
   it('un bouton touché après la fin du scénario retrouve le bloc et le modèle qui l’ont affiché', async () => {
     const scenario = (await pool.query<{ id: string }>(`insert into workflows (tenant_id, name) values ($1, 'itest-ancien-bouton') returning id`, [t])).rows[0]!.id;
+    await contacts.upsertFromInbound(t, V, null);
     const ecrire = creerEcrireAuVisiteur(inbox);
     const { messageId } = await ecrire(t, V, { texte: 'Notre offre', boutons: [{ id: 'btn:0', texte: 'Je la prends' }] }, 'scenario', 'offre_rentree');
     await pool.query(
@@ -299,6 +300,7 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
   });
 
   it('« Effacer le contenu » retire ses messages, ce qu’ils affichaient, et la page où il était', async () => {
+    await contacts.upsertFromInbound(t, V, null);
     await creerEcrireAuVisiteur(inbox)(t, V, { texte: 'x', boutons: [{ id: 'btn:0', texte: 'Oui' }] }, 'scenario');
     const conversation = await fil(V);
     await pool.query(`update conversations set visiteur_vu_le = now(), visiteur_page = '/panier' where id = $1`, [conversation]);

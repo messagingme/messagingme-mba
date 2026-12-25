@@ -996,7 +996,8 @@ table type par type, sur le vrai contrôle du fil.
 
 🔴 **Un parcours né d'une automation n'envoie un modèle Marketing qu'à une fiche d'accord** (décision A du cadrage
 mm-hubspot du 2026-11-02, colonne `marketing` de `POLITIQUE_DE_LANCEMENT` : `accord_fiche` pour les trois
-`automatisme_*`, `accord_fiche_sauf_ouverture` pour `campagne_scenario`, `libre` pour tout le reste). La garde vit dans
+`automatisme_*`, `accord_fiche_sauf_ouverture` pour `campagne_scenario`, `heritee_sauf_ouverture` pour la suite du Live Chat sur
+WhatsApp (le modèle que le visiteur avait sous les yeux repart, les suivants gardent la règle de son parcours), `libre` pour tout le reste). La garde vit dans
 `apply`, gouvernée par le paramètre que pose le CHEMIN, jamais dans `sendTemplate` : les campagnes à bloc et l'API publique
 ont déjà filtré sur leur propre règle (`optInAllows`, à la construction), et le workflow HubSpot a écrit l'accord sur la fiche avant tout envoi (ou refusé tout Marketing du
 graphe). À chaque bloc Modèle, après le STOP qui prime toujours : la catégorie, lue sur le même cache que l'envoi
@@ -2770,8 +2771,36 @@ suivante du site, le panneau ne prend pas le clavier à la page du client : la b
 🔴 Qui n'a jamais écrit ne charge rien. Qui a déjà écrit charge le panneau caché, une fois la page du client chargée : il relit au bout de
 cinq secondes puis toutes les trente, onglet visible, et la bulle porte le nombre et le début du message qui attend.
 
+**Continuer sur WhatsApp.** Un chat dont `chat.whatsapp` est vrai, dans un espace qui a un numéro, porte une icône WhatsApp dans son en-tête. Au
+téléphone elle ouvre WhatsApp, sur un ordinateur elle montre un QR code, avec un message déjà écrit que le visiteur envoie lui-même : son numéro
+est prouvé, sa fenêtre s'ouvre, rien n'est à payer. Avant son premier message, elle ouvre le message pré-rempli du widget. Le chat propose aussi
+« Recevoir la réponse sur WhatsApp » quand l'équipe est fermée, ou muette depuis deux minutes (`PATIENCE_MS`).
+- **Le code** de ce message (`chat_site_suites`, 0390, une ligne par visiteur, qui vit autant que sa conversation) : huit caractères, vingt-quatre
+  heures, un usage, dans son espace. `GET /chat/:code/whatsapp` rend le lien dès qu'il a écrit, parce que Safari bloque une fenêtre ouverte après une
+  attente. 🔴 Un message WhatsApp sans code ne paie qu'une expression régulière (`lireCodeDeSuite`), aucune lecture. Le code ne se journalise
+  qu'en empreinte : qui l'envoie reçoit la conversation.
+- 🔴 **La réunion est UNE transaction** (`PgSuites.relier`), avant la porte d'un espace plein (il est déjà compté) et la lecture de la liste de
+  l'agent de Meta. Numéro inconnu, la fiche du visiteur le reçoit ; connu, la sienne gagne : étiquettes ajoutées, champs vides remplis, rien
+  d'écrasé (`recevoirLeVisiteur`). Ses messages passent dans la conversation WhatsApp, à leur date (`reunirLesFils`), et l'équipe garde ce qu'elle
+  tenait. Un STOP dit d'un côté ou de l'autre tient ; aucun accord marketing n'en naît. En échec, le message suit son cours et le code vaut encore.
+- 🔴 **Une table qui désigne une personne par `contact_id`, `conversation_id` ou `wa_id` suit la réunion, ou dit pourquoi elle n'en est pas**
+  (`SUIVENT_LA_FICHE`, `SUIVENT_LE_FIL`, `SUIVENT_L_ADRESSE`, `HORS_DE_LA_REUNION`) : `tests/integration/chat-site-suites.integration.test.ts` les lit
+  dans le schéma, une table ajoutée le rend rouge.
+- **De deux parcours en cours, celui du site continue** ; celui qui attendait sur WhatsApp se ferme, sauf un parcours d'événement (une commande). Le
+  message enregistré, `reposerLesQuestions` repose le bloc qui attendait (type de lancement `suite_du_site`), WhatsApp ne montrant rien de ce que
+  le panneau affichait. Un template qui attendait repart en vrai template, payé selon sa catégorie ; Marketing, il part sans accord, le visiteur
+  l'avait sous les yeux. Un agent IA y répond dans la même session, un parcours endormi dort encore, et sans parcours « Qui répond » décide.
+  Refusée (désabonné, numéro suspendu), le parcours s'arrête et le message va à qui répond. Ce message n'ouvre ni widget ni mot-clé.
+- 🔴 **Relié, le site se tait** : chaque route de la porte rend 410 `sur_whatsapp`, quel que soit l'âge du jeton, parce que quelqu'un d'autre peut être
+  devant l'ordinateur ; un message du site traité après coup entre dans la conversation WhatsApp sans réponse (`suivie`) ; un robot en vol n'écrit
+  plus au panneau (`visiteurEstLa`), et un tour d'agent suit l'adresse de sa session. Le panneau dit où la conversation continue, et son icône y
+  ramène sans rien écrire : le message du widget relancerait son scénario.
+- ⚠️ Si l'agent de Meta tenait déjà ce numéro, il peut répondre à ce premier message-là, comme pour un widget WhatsApp.
+
 **La console** montre le Live Chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
-`CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Le filtre « Visiteurs du
+`CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Son troisième choix, « avec une icône
+WhatsApp », n'est pas une valeur de plus : c'est `ouvre = 'site'` et `chat.whatsapp`, proposé quand la liste des widgets dit `whatsapp` (un numéro
+est relié). Délié plus tard, l'icône disparaît et le réglage reste. Le filtre « Visiteurs du
 site », la condition « est un visiteur du site » et le champ de base suivent un seul drapeau, `visiteurs` de
 `GET /tenants/:t/champs-fiche` (`useVisiteursDuSite`) ; déjà posés dans un segment ou un scénario, ils se voient partout. Le reste se
 lit sur l'adresse :
@@ -2779,6 +2808,7 @@ lit sur l'adresse :
   signe dans la liste de l'Inbox, où un mot prendrait sa place au nom. 🔴 L'Inbox le cherche par ce que l'écran affiche
   (`debutDAdresseCherche`), jamais par les chiffres de son code ;
 - sa conversation n'offre ni modèle, ni fichier, ni RCS, ni l'agent de Meta : le serveur les refuserait ;
+- continuée sur WhatsApp, elle est celle du numéro : ce qui s'est dit sur le site y porte la mention « Live Chat » ;
 - son en-tête dit « En ligne » ou « Parti il y a 4 min », et sa page ; au-dessus de la réponse, qu'il la lira à son retour (`PresenceVisiteur`,
   la clé `visiteur` du fil, absente pour un numéro) ;
 - 🔴 **l'audience d'une campagne se lit sans les visiteurs** (`horsVisiteurs`), la liste comme les comptes du récapitulatif : le
@@ -11302,6 +11332,8 @@ avec elle) garde son test de parité.
 | `web/lib/partage/formulaire-du-site.ts` -> `formulaireAffichable` | le Live Chat sait-il afficher ce formulaire : une règle pour l'envoi et pour l'avertissement d'un widget |
 | `web/lib/partage/formulaire-chez-meta.ts` -> `idChezMeta`, `neSansMeta` | 🔴 un formulaire est-il chez Meta, et sous quel identifiant : ce qui part là-bas le demande ici, jamais `flows.id` tel quel |
 | `src/chat-site/jeton.ts` -> `signatureDuChat` | signer pour le Live Chat : une clé dérivée de `AUTH_SECRET` par usage (jeton, naissance, fichier, stockage) |
+| `src/chat-site/suite.pg.ts` -> `PgSuites` | 🔴 réunir un visiteur du site et son numéro WhatsApp : le seul endroit où deux fiches et deux conversations n'en font plus qu'une (§ 5) |
+| `src/db/suivre.ts` -> `faireSuivre` | faire passer d'une identité à une autre les lignes de plusieurs tables, dans la transaction de l'appelant ; à clé unique égale, celle de la nouvelle l'emporte |
 | `src/chat-site/envois.ts` -> `creerEcrireAuVisiteur`, `creerEnvoisDuSite`, `envoisSelonLAdresse` | 🔴 écrire à un visiteur : le seul écrivain de son fil pour un robot, les envois d'un bloc joués pour lui, et l'aiguillage d'un envoi entre WhatsApp et le site |
 | `src/api/fiche.ts` -> `resoudreFiche` | 🔴 trouver la fiche d'une personne à partir des clés reçues par l'API publique. Une seconde résolution divergerait sur la règle multi-clés, et une personne aurait deux fiches |
 | `src/api/consentement.ts` -> `appliquerConsentement` | le consentement écrit par une machine, et sa ligne d'audit |

@@ -24,6 +24,9 @@ const CONFIG: ConfigDuPanneau = {
   ouvert: true, nom: 'Boutique', accueil: 'Que cherchez-vous ?', phrases: ['Un devis', 'Ma commande'], ouverture: null, couleur: '#123abc',
   badge: 'Messaging Me', whatsapp: null, confidentialite: null, defi: null, fichiers: { accepte: ACCEPTE, max: POIDS_MAX },
 };
+/** Le lien du widget, pour qui n'a rien dit ; et celui que la porte prépare pour une conversation. */
+const WIDGET = { lien: 'https://wa.me/441887593342?text=Bonjour', qr: '<svg>widget</svg>' };
+const SIEN = { lien: 'https://wa.me/441887593342?text=K7P2', qr: '<svg>le sien</svg>' };
 const OUVERTURE: ContenuDuSite = { texte: 'Quel projet ?', boutons: [{ id: 'btn:0', texte: 'Cuisine' }, { id: 'btn:1', texte: 'Salle de bain' }] };
 
 beforeEach(() => { vi.useFakeTimers({ now: new Date('2026-12-24T09:00:00.000Z') }); });
@@ -43,6 +46,9 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
     /** Quand l'équipe reprend, et ce qui l'attend panneau fermé. */
     reprise: undefined as number | undefined,
     nonVus: { combien: 0, texte: null as string | null },
+    /** L'équipe se fait trop attendre : le chat propose WhatsApp. Et ce que rend la porte, une fois, à la place de son lien. */
+    propose: undefined as true | undefined,
+    liens: [] as Array<Reponse | Promise<Reponse>>,
     /** Ce que rend le prochain envoi, à la place de la règle ordinaire. */
     envois: [] as Array<Reponse | ((c: Corps) => Reponse | Promise<Reponse>)>,
     relectures: [] as Reponse[],
@@ -73,9 +79,10 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
     } else {
       gets.push({ url, jeton, page: options.headers['x-chat-page'] });
       const depuis = /\?depuis=(\d+)$/.exec(url)?.[1];
-      r = url.includes('/formulaires/') ? serveur.ouvertures.shift() ?? { corps: { ecrans: serveur.ecrans } } : serveur.relectures.shift()
+      r = url.includes('/formulaires/') ? serveur.ouvertures.shift() ?? { corps: { ecrans: serveur.ecrans } }
+        : url.includes('/whatsapp?') ? await (serveur.liens.shift() ?? { corps: SIEN }) : serveur.relectures.shift()
         ?? { corps: url.endsWith('?ferme=1') ? { nonVus: serveur.nonVus }
-          : { messages: serveur.messages.filter((m) => depuis === undefined || m.le > Number(depuis) - 10_000), robot: serveur.robot, reprise: serveur.reprise } };
+          : { messages: serveur.messages.filter((m) => depuis === undefined || m.le > Number(depuis) - 10_000), robot: serveur.robot, reprise: serveur.reprise, whatsapp: serveur.propose } };
     }
     if (r === 'panne') throw new TypeError('Failed to fetch');
     const { statut = 200, corps } = r;
@@ -141,6 +148,19 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
     badge: () => page.body.parClasse('badge').map((n) => n.textContent),
     /** Ce que le panneau a dit à la bulle. */
     dits: () => parent.recus.map((r) => r.message),
+    /** Le lien de ce nom qui se voit. */
+    lien: (nom: string) => page.body.parTag('a').find((n) => n.seVoit() && (n.attributs['aria-label'] ?? n.textContent) === nom),
+    /** Il touche ce lien : l'adresse où le navigateur l'emmène ; `null` : il reste dans le chat. */
+    suivre: async (nom: string) => {
+      let parti = true;
+      const n = p.lien(nom)!;
+      n.recevoir('click', { preventDefault: () => { parti = false; } });
+      await vi.advanceTimersByTimeAsync(0);
+      return parti ? n.href : null;
+    },
+    /** Ce que montre la vue ouverte par-dessus le fil : ses textes, ses images et ses liens, dans l'ordre ; `null` : aucune. */
+    vue: () => p.formulaire()?.tous().filter((n) => n.seVoit() && ['h2', 'p', 'img', 'a'].includes(n.tag))
+      .map((n) => (n.tag === 'img' ? decodeURIComponent(String(n.src)) : n.tag === 'a' ? `${n.textContent} > ${String(n.href)}` : n.textContent)) ?? null,
   };
   return p;
 }
@@ -222,13 +242,194 @@ describe('à l’ouverture', () => {
     expect([p.posts.length, p.fenetre.recus, p.parent.recus]).toEqual([1, [], []]);
   });
 
-  it('WhatsApp : un QR code sur ordinateur, un lien sur un téléphone', async () => {
-    const whatsapp = { lien: 'https://wa.me/441887593342', qr: '<svg></svg>' };
-    const ordi = await ouvert({ config: { whatsapp } });
-    expect(ordi.page.body.parTag('img').map((n) => n.src)).toEqual([`data:image/svg+xml,${encodeURIComponent('<svg></svg>')}`]);
-    const telephone = await ouvert({ config: { whatsapp }, tactile: true });
-    expect(telephone.page.body.parTag('img')).toEqual([]);
-    expect(telephone.page.body.parTag('a').map((n) => [n.textContent, n.href, n.rel])).toEqual([['Vous préférez WhatsApp ?', whatsapp.lien, 'noopener noreferrer']]);
+});
+
+describe('continuer sur WhatsApp', () => {
+  const ICONE = 'Continuer sur WhatsApp';
+  const RECEVOIR = 'Recevoir la réponse sur WhatsApp';
+  const SCANNER = 'Scannez avec votre téléphone, puis envoyez le message déjà écrit.';
+  const ORDINATEUR = 'Ouvrir WhatsApp sur cet ordinateur';
+  const avec = (o: Parameters<typeof panneau>[0] = {}, jeton: string | null = null) => ouvert({ ...o, config: { whatsapp: WIDGET, ...o.config } }, jeton);
+  /** Les liens demandés à la porte. */
+  const demandes = (p: Panneau) => p.gets.filter((g) => g.url.includes('/whatsapp?'));
+  const image = (qr: string) => `data:image/svg+xml,${qr}`;
+
+  it('l’icône est dans l’en-tête, à côté de la croix ; sans numéro, elle n’existe pas, et la porte n’est pas dérangée', async () => {
+    const p = await avec();
+    const entete = p.page.body.parTag('header')[0]!.enfants.map((n) => n.attributs['aria-label'] ?? n.className ?? n.textContent);
+    expect(entete.slice(1)).toEqual([ICONE, 'menu', 'Fermer le chat']);
+    expect([p.lien(ICONE)!.target, p.lien(ICONE)!.rel, demandes(p)]).toEqual(['_blank', 'noopener noreferrer', []]);
+    const sans = await ouvert({}, 'j1');
+    await sans.ecrire('bonjour');
+    await sans.attendre(20_000);
+    expect([sans.lien(ICONE), demandes(sans)]).toEqual([undefined, []]);
+  });
+
+  it('il n’a rien dit : le message du widget ; le téléphone y va, l’ordinateur montre un QR code', async () => {
+    const telephone = await avec({ tactile: true });
+    expect([await telephone.suivre(ICONE), telephone.vue()]).toEqual([WIDGET.lien, null]);
+    const ordi = await avec();
+    expect(await ordi.suivre(ICONE)).toBeNull();
+    expect(ordi.vue()).toEqual([ICONE, image(WIDGET.qr), SCANNER, `${ORDINATEUR} > ${WIDGET.lien}`]);
+    ordi.page.recevoir('keydown', { key: 'Escape' });
+    expect(ordi.dits().some((m) => m.mm === 'fermer'), 'Échap ne ferme que la vue').toBe(false);
+    ordi.page.body.parTag('button').find((b) => b.attributs['aria-label'] === 'Revenir au chat')!.cliquer();
+    expect(ordi.vue()).toBeNull();
+    await ordi.suivre(ICONE);
+    expect(ordi.vue()).toHaveLength(4);
+  });
+
+  it('🔴 il a écrit : son message à lui, qui porte SA conversation, demandé une fois, sous son jeton et dans sa langue', async () => {
+    const p = await avec({ tactile: true });
+    await p.ecrire('Vous livrez ?');
+    await p.attendre(60_000);
+    expect(demandes(p)).toEqual([{ url: `${CHEMIN}/whatsapp?langue=fr`, jeton: p.posts[0]!.corps.naissance ? `jeton-${p.posts[0]!.corps.naissance.cle.slice(0, 4)}` : '' }]);
+    expect(await p.suivre(ICONE)).toBe(SIEN.lien);
+    const anglais = await avec({ langues: ['en-GB'] });
+    anglais.serveur.dire('a', { texte: 'Hello' });
+    await anglais.ecrire('Do you deliver?');
+    await anglais.attendre(1000);
+    expect(demandes(anglais).map((g) => g.url)).toEqual([`${CHEMIN}/whatsapp?langue=en`]);
+    await anglais.suivre('Continue on WhatsApp');
+    expect(anglais.vue()).toEqual(['Continue on WhatsApp', image(SIEN.qr), 'Scan with your phone, then send the message already written for you.', `Open WhatsApp on this computer > ${SIEN.lien}`]);
+  });
+
+  it('celui qui revient a le sien dès l’ouverture ; il se redemande avant que son code ne périme', async () => {
+    const p = panneau({ config: { whatsapp: WIDGET }, tactile: true });
+    p.serveur.dire('a', { texte: 'Bonjour !' });
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+    expect([await p.suivre(ICONE), demandes(p).length]).toEqual([SIEN.lien, 1]);
+    await p.attendre(5 * 3_600_000);
+    expect(demandes(p)).toHaveLength(1);
+    await p.attendre(2 * 3_600_000);
+    expect(demandes(p)).toHaveLength(2);
+  });
+
+  it('🔴 son lien se prépare encore : jamais celui du widget, qui perdrait sa conversation ; la vue le dit, puis se remplit', async () => {
+    for (const tactile of [true, false]) {
+      const p = await avec({ tactile });
+      let donner = (_r: Reponse): void => {};
+      p.serveur.liens = [{ statut: 409, corps: { code: 'pas_encore' } }, new Promise((r) => { donner = r; })];
+      await p.ecrire('Vous livrez ?');
+      expect(p.lien(ICONE)!.href).not.toContain('wa.me');
+      expect([await p.suivre(ICONE), p.vue()]).toEqual([null, [ICONE, 'Un instant…']]);
+      await p.attendre(3000);
+      expect([demandes(p).length, p.vue()]).toEqual([2, [ICONE, 'Un instant…']]);
+      donner({ corps: SIEN });
+      await p.attendre(0);
+      expect(p.vue()).toEqual(tactile ? [ICONE, `Ouvrir WhatsApp > ${SIEN.lien}`] : [ICONE, image(SIEN.qr), SCANNER, `${ORDINATEUR} > ${SIEN.lien}`]);
+    }
+  });
+
+  it('son premier message n’est pas parti, ou sa conversation a été vidée : WhatsApp reste ouvert, par le message du widget', async () => {
+    const p = await avec({ tactile: true });
+    p.serveur.envois = ['panne', 'panne'];
+    void p.ecrire('bonjour');
+    await p.attendre(5000);
+    expect([p.posts.length, await p.suivre(ICONE), demandes(p)]).toEqual([2, WIDGET.lien, []]);
+    const vide = await avec({ tactile: true }, 'j1');
+    expect([await vide.suivre(ICONE), demandes(vide)]).toEqual([WIDGET.lien, []]);
+  });
+
+  it('le client a délié son numéro : l’icône s’en va, la vue se ferme, et plus rien ne se demande', async () => {
+    const p = await avec();
+    p.serveur.liens = [{ corps: { lien: null, qr: null } }];
+    p.serveur.propose = true;
+    await p.ecrire('bonjour');
+    await p.suivre(ICONE);
+    await p.attendre(60_000);
+    expect([p.lien(ICONE), p.lien(RECEVOIR), p.vue(), demandes(p).length]).toEqual([undefined, undefined, null, 1]);
+  });
+
+  it('un navigateur qui n’ouvre pas de vue (un Safari d’avant 2022), ou un QR code qui n’a pas pu se dessiner : l’icône mène à WhatsApp', async () => {
+    expect(await (await avec({ config: { whatsapp: { ...WIDGET, qr: null } } })).suivre(ICONE)).toBe(WIDGET.lien);
+    vi.spyOn(Noeud.prototype, 'showModal', 'get' as never).mockReturnValue(undefined as never);
+    try {
+      expect(await (await avec()).suivre(ICONE)).toBe(WIDGET.lien);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('🔴 l’équipe se fait attendre : le chat propose d’y recevoir la réponse, sous l’heure où elle reprend ; elle répond, il ne propose plus', async () => {
+    const p = await avec({ tactile: true }, 'j1');
+    await p.ecrire('Vous livrez ?');
+    expect(p.lien(RECEVOIR)).toBeUndefined();
+    p.serveur.propose = true;
+    await p.attendre(1000);
+    expect(p.page.body.parClasse('fil')[0]!.enfants.at(-1)!.textContent).toBe(RECEVOIR);
+    expect(await p.suivre(RECEVOIR)).toBe(SIEN.lien);
+    p.serveur.reprise = new Date(2026, 11, 28, 9).getTime();
+    await p.attendre(2100);
+    expect(p.page.body.parClasse('fil')[0]!.enfants.at(-1)!.textContent).toBe(`Notre équipe reprend lundi à 9 h.${RECEVOIR}`);
+    p.serveur.propose = p.serveur.reprise = undefined;
+    p.serveur.dire('a', { texte: 'Oui.' });
+    await p.attendre(2100);
+    expect([p.lien(RECEVOIR), p.page.body.parClasse('absence')[0]!.hidden]).toEqual([undefined, true]);
+  });
+
+  describe('🔴 la conversation y est passée', () => {
+    const PARTIE = { statut: 410, corps: { code: 'sur_whatsapp' } };
+    const CONTINUE = 'Cette conversation continue sur WhatsApp.';
+    const montre = (p: Panneau) => p.page.body.parClasse('fil')[0]!.tous().filter((n) => n.seVoit() && ['p', 'button'].includes(n.tag)).map((n) => n.textContent);
+
+    it('le site ne montre plus rien d’elle, ne laisse plus écrire et ne demande plus rien ; « Nouvelle conversation » repart de zéro', async () => {
+      const p = await avec();
+      p.serveur.dire('a', { texte: 'Quel tissu ?', boutons: [{ id: 'btn:0', texte: 'Le lin' }] });
+      await p.ecrire('bonjour');
+      await p.attendre(1000);
+      await p.suivre(ICONE);
+      p.serveur.relectures = [PARTIE];
+      await p.attendre(2100);
+      expect([p.vue(), montre(p), p.fil(), p.boutons(), p.page.body.parClasse('saisie')[0]!.hidden]).toEqual([null, [CONTINUE, 'Nouvelle conversation'], [], [], true]);
+      // La bulle garde la preuve : rouvert plus tard, le chat le redira.
+      expect(p.dits().some((m) => m.mm === 'oublier')).toBe(false);
+      const lectures = p.gets.length;
+      await p.attendre(600_000);
+      expect(p.gets).toHaveLength(lectures);
+      await p.toucher('Nouvelle conversation');
+      expect([p.fil(), p.page.body.parClasse('saisie')[0]!.hidden, p.lien(ICONE)!.href, p.dits().at(-1)]).toEqual([['Que cherchez-vous ?'], false, WIDGET.lien, { mm: 'oublier' }]);
+      await p.ecrire('autre chose');
+      expect(p.posts.at(-1)).toMatchObject({ jeton: '', corps: { texte: 'autre chose', naissance: { cle: expect.any(String) } } });
+    });
+
+    it('🔴 l’icône y ramène, sans message déjà écrit : celui du widget ferait repartir son scénario de zéro', async () => {
+      for (const tactile of [true, false]) {
+        const p = await avec({ tactile }, 'j1');
+        p.serveur.relectures = [PARTIE];
+        await p.attendre(2100);
+        expect([await p.suivre(ICONE), p.vue()]).toEqual(['https://wa.me/441887593342', null]);
+      }
+    });
+
+    it('apprise en écrivant : son texte n’est pas parti, il le retrouve', async () => {
+      const p = await avec({}, 'j1');
+      p.serveur.envois = [PARTIE];
+      await p.ecrire('encore une question');
+      expect([montre(p), p.champ.value]).toEqual([[CONTINUE, 'Nouvelle conversation'], 'encore une question']);
+    });
+
+    it('apprise panneau fermé : la bulle n’annonce plus rien, et il ne veille plus ; rouvert, il le dit', async () => {
+      const p = await avec({}, 'j1');
+      await p.bulle({ mm: 'fermer' });
+      p.serveur.relectures = [PARTIE, PARTIE];
+      await p.attendre(5000);
+      expect(p.dits().at(-1)).toEqual({ mm: 'nonvus', combien: 0, texte: '' });
+      const lectures = p.gets.length;
+      await p.attendre(120_000);
+      expect(p.gets).toHaveLength(lectures);
+      await p.bulle({ mm: 'ouvrir', jeton: 'j1', geste: true });
+      expect(montre(p)).toEqual([CONTINUE, 'Nouvelle conversation']);
+    });
+
+    it('un onglet voisin en ouvre une autre : celui-ci la rejoint', async () => {
+      const p = await avec({}, 'j1');
+      p.serveur.relectures = [PARTIE];
+      await p.attendre(2100);
+      p.serveur.dire('b', { texte: 'La nouvelle' });
+      await p.bulle({ mm: 'ouvrir', jeton: 'voisin' });
+      expect([p.fil(), p.page.body.parClasse('saisie')[0]!.hidden]).toEqual([['Que cherchez-vous ?', 'La nouvelle'], false]);
+    });
   });
 });
 
