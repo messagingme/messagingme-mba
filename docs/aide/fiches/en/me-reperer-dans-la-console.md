@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox and Performance Lab: the three tabs of the Messaging Me console, what each one holds, and where the account and settings are.
 slug: find-your-way-around-the-console
-traduit_de: 0696cf
+traduit_de: 70f320
 ---
 # Find your way around the console
 
@@ -35,9 +35,10 @@ For an administrator, **Subscription** shows the workspace’s plan (Free, Pro o
 and **Billing** opens Stripe’s portal, where you find your invoices.
 
 **The globe, just left of this menu, changes the language of the whole interface**, including dates, numbers and percentages:
-French, English, Spanish, Portuguese, German, Italian or Turkish. Your choice is remembered per browser, so it applies to you
+French, English, Spanish, Portuguese, German, Italian, Turkish or Indonesian. Arabic is available too: it covers sign-up, sign-in
+and connecting your number, and the rest of the console then shows in English. Your choice is remembered per browser, so it applies to you
 and not to your colleagues, and you can also make it before you sign in. Without a choice, the console opens in your browser’s language if it is one of
-the seven, otherwise in the language of the country you connect from, otherwise in English.
+them, otherwise in the language of the country you connect from, otherwise in English.
 
 **5. Settings, at the bottom of the bar.** Settings > General holds your workspace’s time zone and your opening
 hours; the AI credit tab of Settings > Plan shows the workspace’s prepaid credit, lets an administrator top it up, and

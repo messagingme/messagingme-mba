@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox et Performance Lab : les trois onglets de la console Messaging Me, ce que chacun range, et où trouver le compte et les paramètres.
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: 78ccd7
+source_empreinte: 40a999
 publique: oui
 rubrique: demarrer-console
 rang: 6
@@ -42,9 +42,10 @@ Pour un administrateur, **Abonnement** montre l'offre de l'espace (Free, Pro ou 
 Offre, et **Billing** ouvre le portail de Stripe, où vous retrouvez vos factures.
 
 **La planète, juste à gauche de ce menu, change la langue de toute l'interface**, y compris les dates, les nombres et les
-pourcentages : français, anglais, espagnol, portugais, allemand, italien ou turc. Votre choix est mémorisé par navigateur, il
+pourcentages : français, anglais, espagnol, portugais, allemand, italien, turc ou indonésien. L'arabe se choisit aussi : il
+couvre l'inscription, la connexion et le raccordement du numéro, le reste de la console s'affiche alors en anglais. Votre choix est mémorisé par navigateur, il
 vaut donc pour vous et pas pour vos collègues, et il se fait aussi avant de vous connecter. Sans choix, la console s'ouvre dans la langue de votre
-navigateur si c'est l'une des sept, sinon dans celle du pays d'où vous vous connectez, sinon en anglais.
+navigateur si c'est l'une d'elles, sinon dans celle du pays d'où vous vous connectez, sinon en anglais.
 
 **5. Les Paramètres, en bas de la barre.** Paramètres > Général porte le fuseau horaire de votre espace et vos
 heures d'ouverture ; l'onglet Crédit IA de Paramètres > Offre montre le crédit prépayé de l'espace, permet à un

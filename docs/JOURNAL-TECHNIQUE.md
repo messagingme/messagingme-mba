@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : l'indonésien partout, l'arabe à l'arrivée (migration 0391)
+
+Julien : « dans le tunnel de la console, possible de rajouter 2 autres langues, indonesien et arabe ? », puis, sur l'étendue de l'arabe, « Tunnel
+d'abord ». Plan `docs/superpowers/plans/2026-12-25-console-indonesien-arabe.md`. En direct, une relecture du code et une des textes.
+
+- **Une langue partielle a besoin de deux zones, pas d'un drapeau.** Le menu et l'entête restent en anglais, de gauche à droite, le contenu de la page
+  passe en arabe, de droite à gauche. Ce qui vit dans la coquille mais s'affiche dans le tunnel (les bandeaux de l'essai et de l'abonnement) était
+  resté en anglais avec une date en arabe : vu par la relecture, traduit et mis dans la zone.
+- **Un navigateur en arabe ne veut pas dire « ouvrir en arabe »** : au Maroc, en Algérie ou en Tunisie la console s'ouvre en français, entière, plutôt
+  qu'en arabe jusqu'au tunnel puis en anglais.
+- **Un numéro de téléphone se retourne dans une phrase arabe**, groupe par groupe : il s'isole, à l'écran comme dans un e-mail. Et Gmail retire
+  la balise `<html>` : le sens de lecture se pose aussi sur la table du message.
+- **Deux langues de plus ont cassé un écran dans les autres.** La rangée de drapeaux passait à deux lignes sur un ordinateur et poussait les cartes
+  des formules sous le bas de l'écran, en français aussi. Les essais existants l'ont vu, aucune capture ne l'avait montré.
+- **La relecture des textes a corrigé 91 phrases sur 734**, surtout sur l'argent : une « ligne de crédit » devenue une ligne de téléphone, un bouton
+  « renoncer au numéro » qui se lisait « annuler ». Aucun locuteur ne les a relues.
+- **Trois temps**, parce que la console se publie au push : le code avec les deux langues absentes du choix, la migration et l'API, puis le choix.
+
 ## 2026-12-25 : ce que plus rien n'appelle quitte le code de production
 
 Second lot de l'audit de simplicité demandé par Julien : neuf routes, une action de mise en ligne, le ménage de l'ancien assistant Shopify et

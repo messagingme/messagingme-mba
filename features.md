@@ -394,16 +394,19 @@ Les groupes **Scénario**, **AI Agent**, **Contenu**, **Tools**, **Paramètres**
 Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **Abonnement** avec l'offre de l'espace
 (Free, Pro ou Entreprise), qui mène à la page Offre, **Billing**, qui ouvre le portail de Stripe pour les factures
 (un espace qui n'a rien payé par carte le dit), Déconnexion ; depuis le 2026-10-13). RBAC = barrière serveur (preHandler), l'UI ne fait que masquer.
-- ✅ **La console en SEPT LANGUES** (2026-12-22, plan `2026-12-22-console-six-langues` ; français et anglais avant) :
-  français, anglais, espagnol, portugais du Brésil, allemand, italien, turc. Un petit drapeau par langue, un clic, et TOUTE
+- ✅ **La console en HUIT LANGUES, et l'arrivée en arabe** (2026-12-22, plans `2026-12-22-console-six-langues` et
+  `2026-12-25-console-indonesien-arabe`) : français, anglais, espagnol, portugais du Brésil, allemand, italien, turc, indonésien.
+  **L'arabe** couvre l'inscription, la connexion, le tunnel du numéro, la fenêtre de bienvenue et les e-mails, de droite à gauche ;
+  le menu et le reste de la console s'affichent alors en anglais. Un petit drapeau par langue, un clic, et TOUTE
   l'interface change, l'assistant de campagne compris (il n'existait qu'en français). Le choix se fait **à la première
   question de la fenêtre de bienvenue** (« Choisissez votre langue »), puis par **la petite planète, en haut à droite,
   juste à gauche du menu de compte**, qui ouvre les drapeaux (la même que sur la vitrine), aussi **avant connexion**
   (connexion, inscription, mot de passe oublié, invitation) ; il est mémorisé par navigateur. **Sans choix, la console
-  s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des sept, sinon celle du pays d'où l'on se connecte
-  (le Brésil et le Portugal en portugais, l'Autriche en allemand, la Turquie en turc…), sinon l'anglais. La documentation des développeurs
-  reste en français et en anglais, et le film de bienvenue est en anglais pour les cinq autres langues. **Les e-mails
-  suivent aussi**, dans les sept langues : alertes, conseils, inscription, invitation d'un collègue (dans SA langue si on la
+  s'ouvre dans la bonne langue** : celle du navigateur si c'est l'une des nôtres, sinon celle du pays d'où l'on se connecte
+  (le Brésil et le Portugal en portugais, l'Autriche en allemand, la Turquie en turc, l'Indonésie en indonésien, l'Égypte en arabe…), sinon l'anglais. Un navigateur en arabe au Maroc, en
+  Algérie ou en Tunisie ouvre en français, la console y est entière. La documentation des développeurs
+  reste en français et en anglais, et le film de bienvenue est en anglais pour les autres langues. **Les e-mails
+  suivent aussi**, dans les neuf langues : alertes, conseils, inscription, invitation d'un collègue (dans SA langue si on la
   connaît, sinon celle de qui l'invite) et mot de passe oublié. Un texte pas encore traduit s'affiche en anglais.
 - ✅ **Tout suit la langue**, **y compris les dates (« Today/Yesterday/12 July 2026 »), les
   nombres (« 1,000 »), les paliers d'envoi (« 1,000 customers / 24 h », « Unlimited ») et les pourcentages**.
@@ -5618,7 +5621,7 @@ boîte par sous-menu.
 - ✅ **La section « E-mails »** (lot 7, 2026-10-14) : chaque e-mail que le produit envoie aux espaces, avec ses
   chiffres du mois (envoyés, échecs, ouverts, cliqués), un interrupteur, et ses textes français et anglais à modifier
   (sujet, texte, bouton, avec les variables proposées), un aperçu et un essai envoyé à sa propre adresse. Une note dit
-  pourquoi chaque changement ; une variable inconnue est refusée avant d'être enregistrée. **Les sept langues s'y lisent
+  pourquoi chaque changement ; une variable inconnue est refusée avant d'être enregistrée. **Les neuf langues s'y lisent
   et s'y essaient** (2026-12-24) ; seuls le français et l'anglais s'y réécrivent. « Modifier » amène au texte, sous les listes.
 - ✅ **L'alarme du quota Resend** (2026-12-15) : au-delà du quota de son offre (en Free, 100 e-mails par jour et 3 000 par
   mois, pour tout le compte), Resend refuse sans prévenir personne. Une alerte Telegram part à 80 % du jour ou du mois,
@@ -8292,7 +8295,7 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   d'avant) : `list_conversations` lit les dossiers de l'Inbox (urgentes, signalées, traitées, archivées : sans ce
   dernier, les archivées restent hors de la liste, comme dans l'Inbox), les conversations d'un membre ou celles de
   personne, et cherche comme la loupe dans le nom, le numéro et le dernier message ; chaque conversation donne son
-  membre par son nom et par l'identifiant que ce filtre prend. `get_messages` traduit dans l'une des sept langues de la console les
+  membre par son nom et par l'identifiant que ce filtre prend. `get_messages` traduit dans l'une des langues de la console les
   messages reçus de la page qu'il lit, comme le fil de la console, sur le crédit IA de l'espace (un message n'est payé
   qu'une fois par langue) : une dépense, donc au nom d'une personne connectée (jamais une clé d'API) et dans une offre
   qui comprend l'Inbox, la lecture du fil restant ouverte comme avant ; quand la traduction ne se fait pas, la lecture

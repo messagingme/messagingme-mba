@@ -4,20 +4,8 @@
  * i18n.tsx le ré-exporte pour que les composants continuent d'importer { Locale } depuis '@/lib/i18n'.
  */
 import { nommerIci } from './marque';
-import { BALISES, LANGUES as TOUTES, baseDe, estLangue as estUneLangue, estPartielle, langueDuPays as langueDuPaysParmiToutes, type Langue } from './partage/langues';
-export { baseDe, estPartielle, type Langue };
-
-/**
- * 🔴 PAS ENCORE proposées : cette console se publie au push, et l'API d'avant refuserait ces langues (la base aussi, avant 0391).
- * À retirer une fois l'API déployée, avec les tests qui attendent neuf langues (plan 2026-12-25-console-indonesien-arabe).
- */
-const PAS_ENCORE: ReadonlySet<Langue> = new Set<Langue>(['id', 'ar']);
-export const LANGUES: readonly Langue[] = TOUTES.filter((l) => !PAS_ENCORE.has(l));
-export const estLangue = (v: unknown): v is Langue => estUneLangue(v) && !PAS_ENCORE.has(v);
-export const langueDuPays = (pays: string | null | undefined): Langue | null => {
-  const l = langueDuPaysParmiToutes(pays);
-  return estLangue(l) ? l : null;
-};
+import { BALISES, LANGUES, baseDe, estLangue, estPartielle, langueDuPays, type Langue } from './partage/langues';
+export { LANGUES, baseDe, estLangue, estPartielle, langueDuPays, type Langue };
 
 /** Les pages écrites dans une langue partielle (l'arabe) : les pages sans session et le tunnel du numéro. */
 const PAGES_DE_L_ARRIVEE = /^\/(signup|login|forgot|reset|invite|brancher|demarrer|connecter-whatsapp)(\/|$)/;

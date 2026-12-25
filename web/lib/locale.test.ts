@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  LANGUES, adresseSansLangue, baseDe, langueDeLAdresse, langueDuNavigateur, langueDuPays, langueInitiale, sourcesDeLangue, type SourcesDeLangue,
+  LANGUES, adresseSansLangue, baseDe, langueDeLAdresse, langueDuNavigateur, langueDuPays, langueInitiale, pageDeLArrivee, sourcesDeLangue, type SourcesDeLangue,
 } from './locale';
 
 // Le paramètre `?lang=` a servi une fois appliqué et mémorisé : resté dans l'adresse, il contredirait une bascule
@@ -22,23 +22,23 @@ describe('adresseSansLangue', () => {
 
 describe('langueDuNavigateur : l’une des nôtres, sinon rien', () => {
   it('toute variante de chaque langue, quelle que soit la casse', () => {
-    for (const [l, attendu] of [['fr-CA', 'fr'], [' FR-fr ', 'fr'], ['en-US', 'en'], ['es-MX', 'es'], ['pt-PT', 'pt'], ['pt-BR', 'pt'], ['de-AT', 'de'], ['it', 'it'], ['tr-TR', 'tr']] as const) {
+    for (const [l, attendu] of [['fr-CA', 'fr'], [' FR-fr ', 'fr'], ['en-US', 'en'], ['es-MX', 'es'], ['pt-PT', 'pt'], ['pt-BR', 'pt'], ['de-AT', 'de'], ['it', 'it'], ['tr-TR', 'tr'], ['id-ID', 'id'], ['ar-EG', 'ar']] as const) {
       expect(langueDuNavigateur(l), l).toBe(attendu);
     }
   });
 
   it('une autre langue, ou un navigateur muet, ne dit rien', () => {
-    for (const l of ['nl', 'zh-CN', 'ar', 'frr', undefined, null, '', '  ']) expect(langueDuNavigateur(l), String(l)).toBeNull();
+    for (const l of ['nl', 'zh-CN', 'pl', 'frr', undefined, null, '', '  ']) expect(langueDuNavigateur(l), String(l)).toBeNull();
   });
 });
 
 describe('langueDuPays', () => {
   it('le pays donne sa langue', () => {
-    for (const [p, attendu] of [['FR', 'fr'], ['MA', 'fr'], ['MX', 'es'], ['br', 'pt'], ['AT', 'de'], ['IT', 'it'], ['TR', 'tr']] as const) expect(langueDuPays(p), p).toBe(attendu);
+    for (const [p, attendu] of [['FR', 'fr'], ['MA', 'fr'], ['MX', 'es'], ['br', 'pt'], ['AT', 'de'], ['IT', 'it'], ['TR', 'tr'], ['ID', 'id'], ['SA', 'ar'], ['EG', 'ar']] as const) expect(langueDuPays(p), p).toBe(attendu);
   });
 
   it('un pays aux langues qui se discutent, sans l’une des nôtres, ou inconnu ne dit rien', () => {
-    for (const p of ['CH', 'BE', 'CA', 'NL', 'XX', 'F', 'R G', '', null, undefined]) expect(langueDuPays(p), String(p)).toBeNull();
+    for (const p of ['CH', 'BE', 'CA', 'NL', 'AE', 'QA', 'KW', 'BH', 'XX', 'F', 'R G', '', null, undefined]) expect(langueDuPays(p), String(p)).toBeNull();
   });
 });
 
@@ -65,12 +65,19 @@ describe('langueInitiale : l’adresse, le choix mémorisé, le navigateur, le p
     expect(lue({ navigateur: 'nl', pays: '' })).toEqual({ langue: 'en', memoriser: false, demanderPays: false });
   });
 
+  it('🔴 un navigateur en arabe cède au pays qui ouvre une autre de nos langues, jamais à un autre', () => {
+    expect(lue({ navigateur: 'ar-MA' })).toEqual({ langue: 'ar', memoriser: false, demanderPays: true });
+    expect(lue({ navigateur: 'ar', pays: 'MA' })).toEqual({ langue: 'fr', memoriser: false, demanderPays: false });
+    for (const pays of ['SA', 'AE', 'NL', '']) expect(lue({ navigateur: 'ar', pays }), pays).toEqual({ langue: 'ar', memoriser: false, demanderPays: false });
+    expect(lue({ memorisee: 'ar', navigateur: 'fr-FR', pays: 'FR' }).langue).toBe('ar');
+  });
+
   it('🔴 quand on ne sait pas, l’anglais : navigateur muet, choix ou paramètre inconnu', () => {
     expect(lue({ pays: 'NL' }).langue).toBe('en');
     expect(lue({ recherche: '?lang=nl', memorisee: 'xx' }).langue).toBe('en');
   });
 
-  it('🔴 un lien dit la langue, dans chacune des sept : celui de l’e-mail de confirmation comme ceux de la vitrine', () => {
+  it('🔴 un lien dit la langue, dans chacune des nôtres : celui de l’e-mail de confirmation comme ceux de la vitrine', () => {
     for (const l of LANGUES) {
       expect(lue({ recherche: `?lang=${l}`, memorisee: 'es', navigateur: 'en-US' })).toEqual({ langue: l, memoriser: true, demanderPays: false });
     }
@@ -85,9 +92,16 @@ describe('sourcesDeLangue', () => {
   });
 });
 
+describe('pageDeLArrivee : là où l’arabe s’affiche', () => {
+  it('l’inscription, la connexion et le tunnel, jamais le reste de la console', () => {
+    for (const p of ['/signup', '/signup/confirm/abc', '/login', '/brancher', '/connecter-whatsapp', '/invite/x']) expect(pageDeLArrivee(p), p).toBe(true);
+    for (const p of ['/', '/accueil', '/inbox', '/loginx', '/campaigns', null]) expect(pageDeLArrivee(p), String(p)).toBe(false);
+  });
+});
+
 describe('baseDe', () => {
   it('🔴 toute langue autre que le français a l’anglais pour base, jamais le français', () => {
-    expect(LANGUES.map((l) => [l, baseDe(l)])).toEqual([['fr', 'fr'], ['en', 'en'], ['es', 'en'], ['pt', 'en'], ['de', 'en'], ['it', 'en'], ['tr', 'en']]);
+    expect(LANGUES.map((l) => [l, baseDe(l)])).toEqual([['fr', 'fr'], ['en', 'en'], ['es', 'en'], ['pt', 'en'], ['de', 'en'], ['it', 'en'], ['tr', 'en'], ['id', 'en'], ['ar', 'en']]);
   });
 });
 

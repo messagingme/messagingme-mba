@@ -364,7 +364,7 @@ test('🔴 les outils MCP et les points d’API de chaque formule, et leur table
 for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], ['une tablette', { width: 768, height: 1024 }]] as const) {
   test.describe(nom, () => {
     test.use({ viewport, isMobile: true, hasTouch: true });
-    test(`🔴 sur ${nom}, dans les sept langues : rien ne déborde, les prix restent alignés, et « Le détail » s’ouvre au doigt (Julien, 2026-12-23)`, async ({ page }) => {
+    test(`🔴 sur ${nom}, dans chaque langue : rien ne déborde, les prix restent alignés, et « Le détail » s’ouvre au doigt (Julien, 2026-12-23)`, async ({ page }) => {
       await monter(page, { solo: true, sansCarte: true });
       await page.goto('/connecter-whatsapp?suite=demarrer');
       const voir = page.getByTestId('formule-voir-detail-free');
@@ -385,7 +385,7 @@ for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], 
       const ligne = (await page.getByTestId('formule-outils-mcp-free').boundingBox())!;
       await page.touchscreen.tap(ligne.x + 10, ligne.y + ligne.height / 2);
       await expect(fenetre).toHaveCount(0);
-      for (const langue of ['en', 'es', 'pt', 'de', 'it', 'tr', 'fr']) {
+      for (const langue of ['en', 'es', 'pt', 'de', 'it', 'tr', 'id', 'ar', 'fr']) {
         await page.getByTestId(`choix-langue-${langue}`).tap();
         await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${langue}`));
         const m = await page.evaluate(() => {
@@ -395,7 +395,7 @@ for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], 
             prix: new Set([...document.querySelectorAll('[data-testid^="formule-prix-"]')].map((e) => Math.round(e.getBoundingClientRect().y))).size,
             largeur: Math.min(...cartes.map((c) => c.getBoundingClientRect().width)),
             sortis: cartes.flatMap((c) => [...c.querySelectorAll('p, li, dt, dd, button, a')]
-              .filter((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1).map((e) => e.textContent)),
+              .filter((e) => e.getBoundingClientRect().right > c.getBoundingClientRect().right + 1 || e.getBoundingClientRect().left < c.getBoundingClientRect().left - 1).map((e) => e.textContent)),
           };
         });
         expect(m.deborde, langue).toBe(0);

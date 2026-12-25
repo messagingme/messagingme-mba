@@ -65,7 +65,7 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await page.goto('/accueil');
     const choix = page.getByTestId('choix-langue');
     await expect(choix).toContainText('Choisissez votre langue');
-    await expect(choix.getByRole('button')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano', 'Türkçe']);
+    await expect(choix.getByRole('button')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano', 'Türkçe', 'Indonesia', 'العربية']);
     await expect(page.getByTestId('choix-langue-fr')).toHaveAttribute('aria-pressed', 'true');
     // Elle passe avant le bandeau et la checklist.
     const haut = (await choix.boundingBox())!.y;
@@ -84,6 +84,17 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await expect(page.getByTestId('choix-langue-de')).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('🔴 en arabe, la fenêtre se lit de droite à gauche, et la console autour reste en anglais', async ({ page }) => {
+    await monter(page);
+    await page.goto('/accueil');
+    await page.getByTestId('choix-langue-ar').click();
+    await expect(page.getByTestId('choix-langue')).toContainText('اختر لغتك');
+    await expect(page.getByTestId('choix-langue')).toHaveCSS('direction', 'rtl');
+    await expect(page.getByTestId('accueil-checklist')).toContainText('WhatsApp');
+    await expect(page.locator('main')).not.toContainText(/[\u0600-\u06FF]/);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+
   test('la planète, à gauche du menu de compte, ouvre les drapeaux ; ce menu ne porte plus la langue', async ({ page }) => {
     await monter(page, { aFaire: false });
     await page.goto('/accueil');
@@ -96,7 +107,7 @@ test.describe(`L’accueil d’un nouveau membre (${AG})`, () => {
     await expect(page.getByRole('menu')).not.toContainText('Langue');
     await page.keyboard.press('Escape');
     await planete.click();
-    await expect(page.getByRole('menuitemradio')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano', 'Türkçe']);
+    await expect(page.getByRole('menuitemradio')).toHaveText(['Français', 'English', 'Español', 'Português', 'Deutsch', 'Italiano', 'Türkçe', 'Indonesia', 'العربية']);
     await expect(page.getByTestId('langue-console-fr')).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu')).toHaveCount(0);

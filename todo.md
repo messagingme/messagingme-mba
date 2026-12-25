@@ -579,9 +579,13 @@ de paiement.
 - **Code mort** : la branche `etat === 'free'` de la ligne (`QuiRegleMeta.tsx`) n'est plus atteignable dans la console.
 - **`CarteDeChoix`** : le lien « En savoir plus » s'étire sur toute la largeur (`self-start`).
 
-## La console en sept langues : ce qui reste (2026-12-22)
+## Les langues de la console : ce qui reste (2026-12-22, puis l'indonésien et l'arabe le 2026-12-25)
 
-Plan `docs/superpowers/plans/2026-12-22-console-six-langues.md`, les trois lots livrés.
+Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-console-indonesien-arabe.md`, livrés.
+- **L'indonésien et l'arabe n'ont été relus par aucun locuteur.** Une relecture vaut d'abord pour l'inscription, le tunnel et les e-mails.
+- **L'arabe s'arrête après le tunnel** (décision de Julien : « Tunnel d'abord ») : le menu et le reste de la console sont en anglais.
+  L'étendre demande environ 6 800 textes et le sens de lecture de chaque écran.
+- **Les boutons de la fenêtre de Meta** sont cités en anglais dans les deux langues : à relever sur ses vrais écrans.
 - **`/ops` ne réécrit que le français et l'anglais des e-mails** (`emails_produit_textes.langue`) : un texte réécrit là ne
   change pas les autres langues, qui gardent leur traduction d'origine.
 - **Le bot d'aide et le récapitulatif de la veille** répondent en anglais dans les langues neuves (`src/aide/repondre.ts`,

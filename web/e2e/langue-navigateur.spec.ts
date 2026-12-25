@@ -14,7 +14,7 @@ const EN = 'Start the connection again from your application';
 const DEBUT = 'This page opens from your application';
 
 /** Le texte de la page dans une langue neuve, lu dans son dictionnaire : le test suit une traduction retouchée. */
-function traduit(langue: 'es' | 'pt' | 'de' | 'it' | 'tr'): string {
+function traduit(langue: 'es' | 'pt' | 'de' | 'it' | 'tr' | 'id'): string {
   const dico = JSON.parse(readFileSync(join(__dirname, '..', 'lib', 'langues', `${langue}.json`), 'utf8')) as Record<string, string>;
   const cle = Object.keys(dico).find((k) => k.startsWith(DEBUT) && k.includes(EN));
   if (!cle) throw new Error(`« ${DEBUT}… ${EN} » n’est pas traduit en ${langue}`);
@@ -88,6 +88,13 @@ test.describe('un navigateur dans une langue que la console ne parle pas', () =>
     await ouvrir(page);
     await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('tr'));
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
+  });
+
+  test('🔴 en Indonésie, l’indonésien', async ({ page }) => {
+    await pays(page, 'ID');
+    await ouvrir(page);
+    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('id'));
+    await expect(page.locator('html')).toHaveAttribute('lang', 'id');
   });
 
   test('🔴 aux Pays-Bas, l’anglais', async ({ page }) => {

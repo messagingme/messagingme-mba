@@ -9,8 +9,8 @@ Messaging Me écrit par e-mail aux administrateurs d'un espace quand un geste de
 **Qui les reçoit.** Les administrateurs de l'espace qui se sont déjà connectés à la console. Une personne invitée qui
 n'a pas encore accepté son invitation ne reçoit rien.
 
-**Dans quelle langue.** L'une des sept de la console : français, anglais, espagnol, portugais, allemand, italien ou
-turc. Au départ, celle de l'écran où vous avez commencé votre inscription : celui où vous avez continué avec Google, ou
+**Dans quelle langue.** L'une de celles de la console : français, anglais, espagnol, portugais, allemand, italien,
+turc, indonésien ou arabe. Au départ, celle de l'écran où vous avez commencé votre inscription : celui où vous avez continué avec Google, ou
 celui d'où vous avez demandé le lien par e-mail. Si un collègue vous a invité, c'est la sienne ; pour un compte plus
 ancien, le français. Si c'est l'anglais, la première connexion de votre numéro WhatsApp la remplace par la langue du pays
 du numéro (un numéro allemand : l'allemand). Vous la changez dans la console : la planète, en haut à droite, ou « Mon compte », section
