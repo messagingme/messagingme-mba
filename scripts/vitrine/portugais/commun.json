@@ -68,6 +68,10 @@
     "pt": "Quando um cliente escrever “agendamento”, pergunte a cidade e o motivo,\nchame a minha API para oferecer três horários,\ne passe a conversa para a equipe se ele hesitar."
   },
   {
+    "fr": "Mis à jour le 25&nbsp;décembre&nbsp;2026",
+    "pt": "Atualizado em 25 de dezembro de 2026"
+  },
+  {
     "fr": "Mis à jour le 15&nbsp;décembre&nbsp;2026",
     "pt": "Atualizado em 15 de dezembro de 2026"
   },

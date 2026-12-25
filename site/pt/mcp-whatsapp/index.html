@@ -78,6 +78,14 @@
     },
     {
      "@type": "Question",
+     "name": "Posso usar o WhatsApp no ChatGPT?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sim, na web: adicione o servidor pelo endereço, https://api.messagingme.app/mcp, autorize-o e peça em uma frase. A OpenAI libera os servidores personalizados conforme o seu plano do ChatGPT."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "Um MCP de WhatsApp pode fazer meu número ser banido?",
      "acceptedAnswer": {
       "@type": "Answer",
@@ -365,8 +373,8 @@
   <section class="cadre f-une-large confiance-une">
     <div>
       <h1><a class="f-surtitre confiance-retour" href="/pt/guias/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guias</a> MCP WhatsApp: construa suas conversas de WhatsApp pelo Claude.</h1>
-      <p class="chapeau">O servidor MCP da Messaging&nbsp;Me conecta seu assistente de IA à API oficial do WhatsApp. Você descreve o fluxo em uma frase, e o Claude o constrói, testa e coloca no ar. O plano Free é gratuito, sem limite de tempo.</p>
-      <p class="guide-date">Atualizado em 15 de dezembro de 2026</p>
+      <p class="chapeau">O servidor MCP da Messaging&nbsp;Me conecta sua IA à API oficial do WhatsApp. Você descreve o fluxo em uma frase, e o Claude o constrói, testa e coloca no ar. O plano Free é gratuito, sem limite de tempo.</p>
+      <p class="guide-date">Atualizado em 25 de dezembro de 2026</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/pt/desenvolvedores/instalar-o-plugin/">Instalar o plugin</a>
         <a class="bouton bouton-texte" href="https://console.messagingme.app/developers/mcp?lang=pt">Ler a documentação do servidor MCP <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -402,13 +410,21 @@ e passe a conversa para a equipe se ele hesitar.</code></pre>
     </section>
 
     <section id="installer" aria-labelledby="installer-titre">
-      <h2 id="installer-titre">Instalar no seu assistente</h2>
-      <p><strong>Claude Code e Codex.</strong> O plugin conecta o servidor e guia você para vincular seu número:</p>
+      <h2 id="installer-titre">Conecte sua IA, em três passos</h2>
+      <p>No ChatGPT, no Claude, no Cursor, no Mistral, no Perplexity ou em qualquer outra IA que aceite um conector MCP:</p>
+      <ol class="api-etapes">
+        <li>Adicione um conector personalizado, com este endereço:<pre class="code adresse"><code>https://api.messagingme.app/mcp</code></pre></li>
+        <li>Autorize-o, com o Google, o seu e-mail ou a sua senha. Ainda não tem conta? O seu espaço é criado ali mesmo, de graça.</li>
+        <li>Diga “Conecte meu número do WhatsApp”: a sua IA envia um link, você abre e segue a janela da Meta.</li>
+      </ol>
+      <p><strong>Onde colar o endereço no Claude.</strong> Abra a página Conectores, clique em “+” e depois em “Adicionar conector personalizado”. Todos os planos do Claude aceitam: o gratuito guarda só um, e em uma equipe quem adiciona é o proprietário.</p>
+      <p><strong>Onde colar o endereço no ChatGPT.</strong> Na web, abra Plugins, clique em “+” e depois em “Add custom MCP server”. A OpenAI libera essa opção conforme o seu plano. Com o conector instalado, chame-o com “@” na conversa.</p>
+      <p><strong>Claude Code e Codex.</strong> O plugin conecta o mesmo servidor e guia você para vincular seu número. No Claude Code:</p>
       <pre class="code guide-code"><code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git
 /plugin install messagingme@messagingme
 /messagingme:demarrer</code></pre>
-      <p><strong>ChatGPT, Cursor, VS Code e Lovable.</strong> Adicione o servidor MCP pelo endereço e autorize-o com sua conta Messaging&nbsp;Me. A <a href="https://console.messagingme.app/developers/mcp?lang=pt">documentação do servidor MCP</a> mostra cada caminho e a lista de ferramentas.</p>
-      <p>O endereço do servidor: <code>https://api.messagingme.app/mcp</code></p>
+      <p>Os comandos do Codex estão na <a href="/pt/comecar/">página Começar</a>.</p>
+      <p><a href="https://console.messagingme.app/developers/mcp?lang=pt">A documentação do servidor MCP</a> mostra cada caminho e a lista de ferramentas.</p>
       <p><strong>Diretórios.</strong> O servidor está publicado no registro oficial do MCP, e <a href="https://glama.ai/mcp/connectors/app.messagingme/whatsapp">sua página no Glama</a> acompanha a qualidade e a disponibilidade dele.</p>
     </section>
 
@@ -425,6 +441,7 @@ e passe a conversa para a equipe se ele hesitar.</code></pre>
       <div class="dev-faq">
         <details><summary>O que é um servidor MCP de WhatsApp?</summary><p>Um servidor MCP dá ferramentas a um assistente de IA. O da Messaging Me abre o WhatsApp para ele pela API oficial: ele pode criar um cenário, um agente de IA ou uma campanha, responder a uma conversa e ver suas métricas.</p></details>
         <details><summary>Posso usar o WhatsApp no Claude?</summary><p>Sim. No Claude Code, o plugin da Messaging Me conecta o servidor MCP e guia você para vincular seu número. No Claude e nos outros assistentes, adicione o servidor pelo endereço e autorize-o.</p></details>
+        <details><summary>Posso usar o WhatsApp no ChatGPT?</summary><p>Sim, na web: adicione o servidor pelo endereço, https://api.messagingme.app/mcp, autorize-o e peça em uma frase. A OpenAI libera os servidores personalizados conforme o seu plano do ChatGPT.</p></details>
         <details><summary>Um MCP de WhatsApp pode fazer meu número ser banido?</summary><p>Os que controlam uma conta comum do WhatsApp pelo WhatsApp Web, sim: isso viola os termos do WhatsApp. O da Messaging Me passa pela API oficial da Meta, com o número da sua empresa.</p></details>
         <details><summary>O Claude pode lançar uma campanha sem a minha autorização?</summary><p>Não. Uma campanha é preparada primeiro, com o público e o custo, e depois o lançamento aguarda a sua confirmação.</p></details>
         <details><summary>Preciso saber programar?</summary><p>Não. Você descreve o que quer em uma frase, e o assistente constrói o cenário ou o agente. Os desenvolvedores continuam com a API e o SDK para ir mais longe.</p></details>

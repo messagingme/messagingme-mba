@@ -77,6 +77,14 @@
     },
     {
      "@type": "Question",
+     "name": "Puis-je utiliser WhatsApp dans ChatGPT ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Oui, sur le web : ajoutez le serveur par son adresse, https://api.messagingme.app/mcp, autorisez-le, puis demandez en une phrase. OpenAI ouvre les serveurs personnalisés selon votre formule ChatGPT."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "Un MCP WhatsApp peut-il faire bannir mon numéro ?",
      "acceptedAnswer": {
       "@type": "Answer",
@@ -362,8 +370,8 @@
   <section class="cadre f-une-large confiance-une">
     <div>
       <h1><a class="f-surtitre confiance-retour" href="/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> MCP WhatsApp&nbsp;: construisez vos conversations WhatsApp depuis Claude.</h1>
-      <p class="chapeau">Le serveur MCP de Messaging&nbsp;Me branche votre assistant IA sur l’API WhatsApp officielle. Vous décrivez le parcours en une phrase, Claude le construit, le teste et le met en ligne. La formule Free est gratuite, sans limite de durée.</p>
-      <p class="guide-date">Mis à jour le 15&nbsp;décembre&nbsp;2026</p>
+      <p class="chapeau">Le serveur MCP de Messaging&nbsp;Me branche votre IA sur l’API WhatsApp officielle. Vous décrivez le parcours en une phrase, Claude le construit, le teste et le met en ligne. La formule Free est gratuite, sans limite de durée.</p>
+      <p class="guide-date">Mis à jour le 25&nbsp;décembre&nbsp;2026</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/developpeurs/installer-le-plugin/">Installer le plugin</a>
         <a class="bouton bouton-texte" href="https://console.messagingme.app/developers/mcp">Lire la documentation du serveur MCP <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -399,13 +407,21 @@ et passe la main à l’équipe s’il hésite.</code></pre>
     </section>
 
     <section id="installer" aria-labelledby="installer-titre">
-      <h2 id="installer-titre">Installer dans votre assistant</h2>
-      <p><strong>Claude Code et Codex.</strong> Le plugin branche le serveur et vous guide pour relier votre numéro&nbsp;:</p>
+      <h2 id="installer-titre">Brancher votre IA, en trois gestes</h2>
+      <p>Dans ChatGPT, Claude, Cursor, Mistral, Perplexity ou toute autre IA qui accepte un connecteur MCP&nbsp;:</p>
+      <ol class="api-etapes">
+        <li>Ajoutez un connecteur personnalisé, avec cette adresse&nbsp;:<pre class="code adresse"><code>https://api.messagingme.app/mcp</code></pre></li>
+        <li>Autorisez-le, avec Google, votre adresse e-mail ou votre mot de passe. Sans compte, votre espace se crée à ce moment-là, gratuitement.</li>
+        <li>Dites «&nbsp;Connecte mon numéro WhatsApp&nbsp;»&nbsp;: votre IA vous donne un lien, vous l’ouvrez et vous suivez la fenêtre de Meta.</li>
+      </ol>
+      <p><strong>Où coller l’adresse dans Claude.</strong> Ouvrez la page Connecteurs, cliquez sur «&nbsp;+&nbsp;», puis «&nbsp;Ajouter un connecteur personnalisé&nbsp;». Toutes les formules de Claude l’acceptent&nbsp;: la gratuite en garde un seul, et dans une équipe, c’est son propriétaire qui l’ajoute.</p>
+      <p><strong>Où coller l’adresse dans ChatGPT.</strong> Sur le web, ouvrez Plugins, cliquez sur «&nbsp;+&nbsp;», puis «&nbsp;Add custom MCP server&nbsp;». OpenAI l’ouvre selon votre formule. Une fois le connecteur installé, appelez-le par «&nbsp;@&nbsp;» dans la conversation.</p>
+      <p><strong>Claude Code et Codex.</strong> Le plugin branche le même serveur et vous guide pour relier votre numéro. Dans Claude Code&nbsp;:</p>
       <pre class="code guide-code"><code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git
 /plugin install messagingme@messagingme
 /messagingme:demarrer</code></pre>
-      <p><strong>ChatGPT, Cursor, VS Code et Lovable.</strong> Ajoutez le serveur MCP par son adresse, puis autorisez-le avec votre compte Messaging&nbsp;Me. La <a href="https://console.messagingme.app/developers/mcp">documentation du serveur MCP</a> donne chaque chemin et la liste des outils.</p>
-      <p>L’adresse du serveur&nbsp;: <code>https://api.messagingme.app/mcp</code></p>
+      <p>Les commandes de Codex sont sur <a href="/demarrer/">la page Démarrer</a>.</p>
+      <p><a href="https://console.messagingme.app/developers/mcp">La documentation du serveur MCP</a> donne chaque chemin et la liste des outils.</p>
       <p><strong>Annuaires.</strong> Le serveur est publié dans le registre officiel MCP, et <a href="https://glama.ai/mcp/connectors/app.messagingme/whatsapp">sa fiche sur Glama</a> en suit la qualité et la disponibilité.</p>
     </section>
 
@@ -422,6 +438,7 @@ et passe la main à l’équipe s’il hésite.</code></pre>
       <div class="dev-faq">
         <details><summary>Qu’est-ce qu’un serveur MCP WhatsApp ?</summary><p>Un serveur MCP donne des outils à un assistant IA. Celui de Messaging Me lui ouvre WhatsApp par l’API officielle : il peut créer un scénario, un agent IA ou une campagne, répondre à une conversation et lire vos chiffres.</p></details>
         <details><summary>Puis-je utiliser WhatsApp dans Claude ?</summary><p>Oui. Dans Claude Code, le plugin de Messaging Me branche le serveur MCP et vous guide pour relier votre numéro. Dans Claude et les autres assistants, ajoutez le serveur par son adresse et autorisez-le.</p></details>
+        <details><summary>Puis-je utiliser WhatsApp dans ChatGPT ?</summary><p>Oui, sur le web : ajoutez le serveur par son adresse, https://api.messagingme.app/mcp, autorisez-le, puis demandez en une phrase. OpenAI ouvre les serveurs personnalisés selon votre formule ChatGPT.</p></details>
         <details><summary>Un MCP WhatsApp peut-il faire bannir mon numéro ?</summary><p>Ceux qui pilotent un compte WhatsApp ordinaire par WhatsApp Web, oui : c’est contraire aux conditions de WhatsApp. Celui de Messaging Me passe par l’API officielle de Meta, avec votre numéro d’entreprise.</p></details>
         <details><summary>Claude peut-il lancer une campagne sans mon accord ?</summary><p>Non. Une campagne se prépare d’abord, avec sa cible et son coût, puis son lancement attend votre confirmation.</p></details>
         <details><summary>Faut-il savoir coder ?</summary><p>Non. Vous décrivez ce que vous voulez en une phrase, et l’assistant construit le scénario ou l’agent. Les développeurs gardent l’API et le SDK pour aller plus loin.</p></details>

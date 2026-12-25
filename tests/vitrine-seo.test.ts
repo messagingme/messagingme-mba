@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DROITS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../src/offres/offres';
+import { BRANCHER_SON_IA } from '../web/lib/demarrer';
 import { lire, pagesHtml, parAttribut, texte } from './vitrine-lecture';
 
 /**
@@ -118,6 +119,23 @@ describe('la phrase de définition, la même partout', () => {
     const pied = definitionDuPied('en');
     expect(pied.startsWith('Messaging Me is a')).toBe(true);
     expect(definitionDeLOrganisation('en/index.html')).toBe(pied);
+  });
+});
+
+describe('la tête de llms.txt : l’adresse du connecteur et les trois gestes, pour toute IA', () => {
+  it('🔴 la vitrine et la console les portent avant leur première section, en français et en anglais', () => {
+    for (const chemin of ['site/llms.txt', 'web/public/llms.txt']) {
+      const tete = readFileSync(resolve(__dirname, '..', chemin), 'utf8').replace(/\r\n/g, '\n').split('\n## ')[0]!;
+      for (const l of ['fr', 'en'] as const) expect(tete, `${chemin} (${l})`).toContain(BRANCHER_SON_IA[l].join('\n'));
+      expect(tete, chemin).toContain('`https://api.messagingme.app/mcp`');
+    }
+    expect(lire('llms.txt').split('\n## Em português\n')[1]).toContain(BRANCHER_SON_IA.pt.join('\n'));
+  });
+
+  it('le nombre de contacts annoncé est celui de la formule Free', () => {
+    const n = DROITS.base.limites.contacts;
+    const mot = { fr: 'contacts', en: 'contacts', pt: 'contatos' } as const;
+    for (const l of ['fr', 'en', 'pt'] as const) expect(BRANCHER_SON_IA[l].join('\n'), l).toContain(`${n} ${mot[l]}`);
   });
 });
 

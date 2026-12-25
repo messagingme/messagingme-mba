@@ -12,8 +12,12 @@
     "en": "WhatsApp MCP: build your WhatsApp conversations from Claude."
   },
   {
-    "fr": "Le serveur MCP de Messaging&nbsp;Me branche votre assistant IA sur l’API WhatsApp officielle. Vous décrivez le parcours en une phrase, Claude le construit, le teste et le met en ligne. La formule Free est gratuite, sans limite de durée.",
-    "en": "The Messaging&nbsp;Me MCP server connects your AI assistant to the official WhatsApp API. You describe the flow in one sentence, Claude builds it, tests it and puts it live. The Free plan is free, with no time limit."
+    "fr": "Le serveur MCP de Messaging&nbsp;Me branche votre IA sur l’API WhatsApp officielle. Vous décrivez le parcours en une phrase, Claude le construit, le teste et le met en ligne. La formule Free est gratuite, sans limite de durée.",
+    "en": "The Messaging&nbsp;Me MCP server connects your AI to the official WhatsApp API. You describe the flow in one sentence, Claude builds it, tests it and puts it live. The Free plan is free, with no time limit."
+  },
+  {
+    "fr": "Mis à jour le 25&nbsp;décembre&nbsp;2026",
+    "en": "Updated on December&nbsp;25, 2026"
   },
   {
     "fr": "Mis à jour le 15&nbsp;décembre&nbsp;2026",
@@ -84,24 +88,24 @@
     "en": ": your business number, templates approved by Meta, STOP respected, and a confirmation before every campaign."
   },
   {
-    "fr": "Installer dans votre assistant",
-    "en": "Install it in your assistant"
+    "fr": "Brancher votre IA, en trois gestes",
+    "en": "Connect your AI, in three steps"
   },
   {
     "fr": "Claude Code et Codex.",
     "en": "Claude Code and Codex."
   },
   {
-    "fr": "Le plugin branche le serveur et vous guide pour relier votre numéro&nbsp;:",
-    "en": "The plugin connects the server and guides you to link your number:"
+    "fr": "Le plugin branche le même serveur et vous guide pour relier votre numéro. Dans Claude Code&nbsp;:",
+    "en": "The plugin connects the same server and guides you to link your number. In Claude Code:"
   },
   {
-    "fr": "ChatGPT, Cursor, VS Code et Lovable.",
-    "en": "ChatGPT, Cursor, VS Code and Lovable."
+    "fr": "Les commandes de Codex sont sur",
+    "en": "The commands for Codex are on"
   },
   {
-    "fr": "Ajoutez le serveur MCP par son adresse, puis autorisez-le avec votre compte Messaging&nbsp;Me. La",
-    "en": "Add the MCP server by its address, then authorize it with your Messaging&nbsp;Me account. The"
+    "fr": "la page Démarrer",
+    "en": "the Get started page"
   },
   {
     "fr": "donne chaque chemin et la liste des outils.",
@@ -110,10 +114,6 @@
   {
     "fr": "Meta publie aussi un serveur MCP, pensé pour gérer et déboguer une intégration WhatsApp Business. Celui de Messaging&nbsp;Me sert à construire et faire tourner vos conversations&nbsp;: scénarios, agent IA, campagnes et Inbox.",
     "en": "Meta also publishes an MCP server, built to manage and debug a WhatsApp Business integration. The Messaging&nbsp;Me server is for building and running your conversations: scenarios, AI agent, campaigns and Inbox."
-  },
-  {
-    "fr": "L’adresse du serveur&nbsp;:",
-    "en": "Server address:"
   },
   {
     "fr": "Annuaires.",
@@ -200,11 +200,51 @@
     "en": "the official WhatsApp API"
   },
   {
-    "fr": "documentation du serveur MCP",
-    "en": "MCP server documentation"
-  },
-  {
     "fr": "Faut-il savoir coder ?",
     "en": "Do I need to know how to code?"
+  },
+  {
+    "fr": "Dans ChatGPT, Claude, Cursor, Mistral, Perplexity ou toute autre IA qui accepte un connecteur MCP&nbsp;:",
+    "en": "In ChatGPT, Claude, Cursor, Mistral, Perplexity or any other AI that accepts an MCP connector:"
+  },
+  {
+    "fr": "Ajoutez un connecteur personnalisé, avec cette adresse&nbsp;:",
+    "en": "Add a custom connector, with this address:"
+  },
+  {
+    "fr": "Autorisez-le, avec Google, votre adresse e-mail ou votre mot de passe. Sans compte, votre espace se crée à ce moment-là, gratuitement.",
+    "en": "Authorize it, with Google, your email address or your password. No account yet? Your workspace is created right there, for free."
+  },
+  {
+    "fr": "Dites «&nbsp;Connecte mon numéro WhatsApp&nbsp;»&nbsp;: votre IA vous donne un lien, vous l’ouvrez et vous suivez la fenêtre de Meta.",
+    "en": "Say “Connect my WhatsApp number”: your AI gives you a link, you open it and follow Meta’s window."
+  },
+  {
+    "fr": "Où coller l’adresse dans Claude.",
+    "en": "Where to paste the address in Claude."
+  },
+  {
+    "fr": "Ouvrez la page Connecteurs, cliquez sur «&nbsp;+&nbsp;», puis «&nbsp;Ajouter un connecteur personnalisé&nbsp;». Toutes les formules de Claude l’acceptent&nbsp;: la gratuite en garde un seul, et dans une équipe, c’est son propriétaire qui l’ajoute.",
+    "en": "Open the Connectors page, click “+ Add”, then “Add custom connector”. Every Claude plan accepts it: the free one keeps a single custom connector, and in a team, its owner adds it."
+  },
+  {
+    "fr": "Où coller l’adresse dans ChatGPT.",
+    "en": "Where to paste the address in ChatGPT."
+  },
+  {
+    "fr": "Sur le web, ouvrez Plugins, cliquez sur «&nbsp;+&nbsp;», puis «&nbsp;Add custom MCP server&nbsp;». OpenAI l’ouvre selon votre formule. Une fois le connecteur installé, appelez-le par «&nbsp;@&nbsp;» dans la conversation.",
+    "en": "On the web, open Plugins, click “+”, then “Add custom MCP server”. OpenAI opens it depending on your plan. Once the connector is installed, call it with “@” in the conversation."
+  },
+  {
+    "fr": "La documentation du serveur MCP",
+    "en": "The MCP server documentation"
+  },
+  {
+    "fr": "Puis-je utiliser WhatsApp dans ChatGPT ?",
+    "en": "Can I use WhatsApp in ChatGPT?"
+  },
+  {
+    "fr": "Oui, sur le web : ajoutez le serveur par son adresse, https://api.messagingme.app/mcp, autorisez-le, puis demandez en une phrase. OpenAI ouvre les serveurs personnalisés selon votre formule ChatGPT.",
+    "en": "Yes, on the web: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI opens custom servers depending on your ChatGPT plan."
   }
 ]

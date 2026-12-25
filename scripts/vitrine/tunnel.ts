@@ -3,7 +3,7 @@
 // la page « Démarrer » (`pagesDemarrer`, ici), Boutiques Shopify (`boutique.ts`) et SaaS et app builders (`cas.ts`).
 // Textes dans `tunnel-textes.ts` ; `site.js` le rend interactif, et il reste lisible sans script (ses issues en liste).
 // Plan `docs/superpowers/plans/2026-10-30-tunnel-numero-generique.md`.
-import { AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../../web/lib/demarrer';
+import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../../web/lib/demarrer';
 import { ACCUEIL, fichierDe, fil, page } from './cas';
 import type { Langue } from './cas-textes';
 import { echapper, insecables } from './guide-meta';
@@ -26,10 +26,14 @@ const CONTACT: Readonly<Record<Langue, string>> = { fr: '/contact/', en: '/en/co
  */
 export const commandeHtml = (c: string): string => echapper(c).replace(/(\S)([/@:])/g, '$1$2<wbr>');
 
+/** Où coller cette adresse, dans Claude et dans ChatGPT : la section « Installer » du guide MCP. */
+const INSTALLER_MCP: Readonly<Record<Langue, string>> = { fr: '/mcp-whatsapp/#installer', en: '/en/whatsapp-mcp/#installer' };
+const AUTRE_IA: Readonly<Record<Langue, string>> = { fr: 'Une autre IA', en: 'Another AI' };
+
 /** Les assistants des étapes de la Free : leur logo (`LOGOS_ASSISTANTS`, celui des tuiles de la page SaaS) et leur nom. */
 const ASSISTANTS = { claude: 'Claude Code', codex: 'Codex' } as const;
 type Assistant = keyof typeof ASSISTANTS;
-const logo = (cle: Assistant): string =>
+const logo = (cle: Assistant | 'chatgpt'): string =>
   `<span class="bt-assist bt-assist-${cle}"><svg viewBox="${LOGOS_ASSISTANTS[cle].viewBox}" aria-hidden="true">${LOGOS_ASSISTANTS[cle].corps}</svg></span>`;
 
 /** La page qui porte le tunnel seul ; `?offre=` (free, pro, business, entreprise) y répond à la première question (`site.js`). */
@@ -107,6 +111,8 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   const n = TEXTES_TUNNEL[langue];
   const a = n.appels;
   // Le guide du centre d'aide (lot 4a) ne garde que l'arbre atteint depuis « Qui paie vos messages à Meta ? ».
+  // Toute IA convient à qui met WhatsApp en service ; Shopify et les pages de code veulent le plugin (Claude Code, Codex).
+  const touteIA = origine === 'generique';
   const arbre = mode === 'guide' ? arbreDepuis(n, DEPART_GUIDE) : { questions: n.questions, issues: n.issues };
   const max = profondeurTunnel(arbre.questions);
   const progression = n.progression.replace('{max}', String(max));
@@ -116,7 +122,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   // 2026-11-13) : le bouton grisé pour ces formules (`data-pour`), le bouton qui mène ailleurs pour les autres (`data-sauf`),
   // la règle de `site.css` n'en montrant qu'un selon la formule choisie plus haut.
   const actif = (q: Question, r: Reponse, k: number, sauf = '') =>
-    `<button type="button" class="bouton bouton-trait" data-vers="${r.vers}"${sauf}${r.offre ? ` data-offre="${r.offre}"` : ''}${r.note ? ` data-note="note-${q.id}-${k}"` : ''} aria-pressed="false"${r.assistants ? ' data-assistants' : ''}>${r.assistants ? `<span class="bt-logos">${logo('claude')}${logo('codex')}</span><span class="bt-logos-nom">${r.libelle}</span>` : r.libelle}</button>`;
+    `<button type="button" class="bouton bouton-trait" data-vers="${r.vers}"${sauf}${r.offre ? ` data-offre="${r.offre}"` : ''}${r.note ? ` data-note="note-${q.id}-${k}"` : ''} aria-pressed="false"${r.assistants ? ' data-assistants' : ''}>${r.assistants ? `<span class="bt-logos">${logo('claude')}${logo('codex')}${touteIA ? logo('chatgpt') : ''}</span><span class="bt-logos-nom">${(touteIA && r.libelleToutes) || r.libelle}</span>` : r.libelle}</button>`;
   const bouton = (q: Question, r: Reponse, k: number) => (r.grisee && r.vers
     ? Object.keys(r.grisee).map((o) => `<button type="button" class="bouton bouton-trait" data-pour="${o}" disabled>${r.libelle}</button>`).join('')
       + actif(q, r, k, ` data-sauf="${Object.keys(r.grisee).join(' ')}"`)
@@ -144,7 +150,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
       ...v.moins.map(ligne('bt-moins', 'i-x', n.moins)),
       '                  </ul>',
     ] : []),
-    ...(v.note ? [`                  <p class="bt-voie-note">${v.note.replace('{claude}', assistant('claude')).replace('{codex}', assistant('codex'))}</p>`] : []),
+    ...(v.note ? [`                  <p class="bt-voie-note">${((touteIA && v.noteToutes) || v.note).replace('{claude}', assistant('claude')).replace('{codex}', assistant('codex'))}</p>`] : []),
     // Un lien à bulle (2026-11-13) : sa réponse s'ouvre sur place (survol, ou clic qui ne quitte pas le tunnel, `site.js`),
     // et la page reste à un clic, dans la bulle.
     ...(v.liens ? [`                  <p class="bt-voie-liens">${v.liens.map((l) => (l.bulle
@@ -192,8 +198,10 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   // mode lecture, et `tests/vitrine-developpeurs.test.ts`, qui reconnaît ainsi chaque commande du plugin).
   const lignes = (cmds: readonly string[]) => `<p class="bt-cmds">\n${cmds.map((c) => `<code>${commandeHtml(c)}</code>`).join('\n')}\n</p>`;
   // Un assistant par ligne : son logo et son nom, un indice de deux ou trois mots, et en face ce qu'on y tape.
-  const outil = (cle: Assistant, indice: string, contenu: string) =>
-    `<div class="bt-outil"><div class="bt-outil-tete">${logo(cle)}<span class="bt-outil-nom">${ASSISTANTS[cle]}<small>${indice}</small></span></div>${contenu}</div>`;
+  const outil = (cle: Assistant | 'chatgpt', indice: string, contenu: string) =>
+    `<div class="bt-outil"><div class="bt-outil-tete">${logo(cle)}<span class="bt-outil-nom">${cle === 'chatgpt' ? AUTRE_IA[langue] : ASSISTANTS[cle]}<small>${indice}</small></span></div>${contenu}</div>`;
+  // Toute autre IA (plan 2026-12-25, lot 4) : le connecteur à la place du plugin, sous le logo de la plus connue.
+  const autreIA = (indice: string, contenu: string) => (touteIA ? outil('chatgpt', indice, contenu) : '');
   // Dans Claude Code, on TAPE `/mcp`, puis on CHOISIT le serveur et Authenticate dans ses listes : deux choix, pas des
   // commandes, d'où leur forme à part (`.bt-choix`).
   const suite = `<p class="bt-suite"><code>/mcp</code><span class="bt-puis" aria-hidden="true">›</span><span class="bt-choix">${commandeHtml(SERVEUR_PLUGIN_MCP)}</span><span class="bt-puis" aria-hidden="true">›</span><span class="bt-choix">Authenticate</span></p>`;
@@ -216,11 +224,11 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   // que `site.css` masque pour l'autre offre une fois la formule choisie ; sans script, les deux demandes se lisent).
   const etapes = (x: IssueBranchement) => [
     '            <ol class="bt-etapes bt-etapes-fin">',
-    `              <li><span class="bt-num">1</span><div><h4>${ef.installer.titre}</h4><div class="bt-outils">${outil('claude', ef.installer.claude, lignes(COMMANDES_PLUGIN))}${outil('codex', ef.installer.codex, lignes(COMMANDES_CODEX))}</div>`,
+    `              <li><span class="bt-num">1</span><div><h4>${ef.installer.titre}</h4><div class="bt-outils">${outil('claude', ef.installer.claude, lignes(COMMANDES_PLUGIN))}${outil('codex', ef.installer.codex, lignes(COMMANDES_CODEX))}${autreIA(ef.installer.autre, `${lignes([ADRESSE_MCP])}<p class="bt-outil-note">${ef.installer.autreNote} <a href="${INSTALLER_MCP[langue]}">${ef.installer.autreLien}</a></p>`)}</div>`,
     `                <div class="bt-appels-boutons"><a class="bouton bouton-trait" href="${PLUGIN[langue]}">${a.plugin}</a><a class="bouton bouton-trait" href="${DEPOT_PLUGIN}" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>${a.github}</a></div></div></li>`,
-    `              <li><span class="bt-num">2</span><div><h4>${ef.relier.titre} <span class="bt-oblig">${ef.relier.obligatoire}</span></h4><div class="bt-outils">${outil('claude', ef.relier.claude, suite)}${outil('codex', ef.relier.codex, `${lignes([AUTORISATION_CODEX])}<p class="bt-outil-note">${ef.relier.codexNote}</p>`)}</div>`,
+    `              <li><span class="bt-num">2</span><div><h4>${ef.relier.titre} <span class="bt-oblig">${ef.relier.obligatoire}</span></h4><div class="bt-outils">${outil('claude', ef.relier.claude, suite)}${outil('codex', ef.relier.codex, `${lignes([AUTORISATION_CODEX])}<p class="bt-outil-note">${ef.relier.codexNote}</p>`)}${autreIA(ef.relier.autre, `<p class="bt-outil-texte">${ef.relier.autreTexte}</p>`)}</div>`,
     `                <p class="bt-ecrans-titre">${ef.relier.navigateur}</p><ol class="bt-ecrans">${ecrans}</ol><p class="bt-ecrans-titre">${ef.relier.detour.titre}</p><ol class="bt-ecrans bt-ecrans-detour">${detour}</ol></div></li>`,
-    `              <li><span class="bt-num">3</span><div><h4>${ef.lancer.titre}</h4><div class="bt-outils">${outil('claude', ef.lancer.claude, lignes([COMMANDE_DEMARRAGE]))}${outil('codex', ef.lancer.codex, `<p class="bt-outil-texte">${ef.lancer.codexTexte}</p>`)}</div>`,
+    `              <li><span class="bt-num">3</span><div><h4>${ef.lancer.titre}</h4><div class="bt-outils">${outil('claude', ef.lancer.claude, lignes([COMMANDE_DEMARRAGE]))}${outil('codex', ef.lancer.codex, `<p class="bt-outil-texte">${ef.lancer.codexTexte}</p>`)}${autreIA(ef.lancer.autre, `<p class="bt-outil-texte">${ef.lancer.autreTexte}</p>`)}</div>`,
     boite(x, 'free', '                '),
     boite(x, 'pro', '                '),
     boite(x, 'solo', '                '),

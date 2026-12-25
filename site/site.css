@@ -1108,13 +1108,13 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-assist svg{width:22px;height:22px}
 .bt-assist-claude{background:#F0EEE6}
 .bt-assist-claude svg{fill:#D97757}
-.bt-assist-codex{background:#FFFFFF}
-.bt-assist-codex svg{fill:#0B0E24}
+.bt-assist-codex,.bt-assist-chatgpt{background:#FFFFFF}
+.bt-assist-codex svg,.bt-assist-chatgpt svg{fill:#0B0E24}
 .bt-outil-nom{display:flex;flex-direction:column;font-weight:700;color:var(--ink);line-height:1.25}
 .bt-outil-nom small{font-size:.75rem;font-weight:500;color:var(--muted)}
 /* Ce que Codex voit sur la page d'autorisation (« non vérifié »), annoncé sous sa ligne. */
 .bt-outil-texte{margin:0;color:var(--muted)}
-.bt-outil-note{margin:6px 0 0;font-size:.8rem;color:var(--muted)}
+.bt-etapes-fin .bt-outil .bt-outil-note{grid-column:-2;margin:-8px 0 0;font-size:.8rem;color:var(--muted)}
 /* Ce qu'on tape (`code`) et ce qu'on choisit ensuite dans une liste (`.bt-choix`), à la suite. */
 .bt-chemin .bt-etapes-fin .bt-suite{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0}
 .bt-etapes-fin .bt-suite code{padding:.3em .6em}
@@ -2330,6 +2330,7 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .confiance-detail .guide-code{max-width:44em;margin:4px 0 20px}
 .confiance-detail .api-etapes{max-width:44em;margin:0 0 20px;padding-left:22px;color:var(--muted);line-height:1.6}
 .confiance-detail .api-etapes li{margin:0 0 6px}
+.confiance-detail .api-etapes .adresse{margin:8px 0 12px;font-size:1rem;color:var(--code-ink)}
 .confiance-tableau td:first-child{font-weight:700}
 .confiance-detail section.confiance-large{max-width:none}
 .confiance-large .confiance-tableau table{min-width:780px}

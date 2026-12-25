@@ -649,6 +649,7 @@ function pageClaude(p: PageClaude, langue: Langue): { chemin: string; contenu: s
       `        <video class="f-video aide-film" src="${versionnee(`/films/${p.film}${suffixe}.mp4`)}" poster="${versionnee(`/films/${p.film}${suffixe}.webp`)}" width="1280" height="720" controls muted playsinline preload="none" aria-label="${attribut(p.titre[langue])}"></video>`,
       '      </figure>',
     ] : []),
+    ...(p.autreIA ? [`      <div class="aide-encadre" id="autre-ia"><strong>${texte(p.autreIA.titre[langue], langue)}</strong> ${dire(p.autreIA.texte[langue], langue)}</div>`] : []),
     ...etapes,
     // Les questions de la FAQ du plugin que la page reprend (la mise à jour, sur « Installer le plugin ») : telles quelles.
     ...(p.faq ?? []).map((id) => {

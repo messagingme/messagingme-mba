@@ -234,8 +234,11 @@ export function versMarkdown(html: string, o: { langue: Langue; href: string; pa
 
 export interface PageMd { readonly href: string; readonly groupe: Bilingue; readonly titre: Bilingue; readonly resume: Bilingue }
 
-/** Le `llms.txt` de la console (le format de llmstxt.org) : chaque page, sa phrase, ses deux `.md`, et le contrat. */
-export function llmsTxt(pages: readonly PageMd[], contratOpenApi: string): string {
+/**
+ * Le `llms.txt` de la console (le format de llmstxt.org) : `brancher` d'abord (l'adresse du connecteur et ses trois gestes,
+ * `BRANCHER_SON_IA`), puis chaque page, sa phrase, ses deux `.md`, et le contrat.
+ */
+export function llmsTxt(pages: readonly PageMd[], contratOpenApi: string, brancher: readonly string[]): string {
   const groupes: Array<{ titre: Bilingue; pages: PageMd[] }> = [];
   for (const p of pages) {
     const g = groupes.find((x) => x.titre[0] === p.groupe[0]);
@@ -245,6 +248,8 @@ export function llmsTxt(pages: readonly PageMd[], contratOpenApi: string): strin
     '# Messaging Me : API et serveur MCP',
     '',
     '> L’API REST et le serveur MCP de Messaging Me (WhatsApp et RCS, sur l’API officielle de Meta) : envoyer, recevoir, gérer les fiches, les modèles et les webhooks sortants. The REST API and MCP server of Messaging Me (WhatsApp and RCS, on Meta’s official API).',
+    '',
+    ...brancher,
     '',
     'Chaque page existe en français (.md) et en anglais (.en.md). Every page exists in French (.md) and English (.en.md).',
     ...groupes.flatMap((g) => [

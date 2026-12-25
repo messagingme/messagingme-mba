@@ -5,7 +5,7 @@
 //
 // 🔴 Chaque étape dit ce qu'on dit à Claude, les outils qu'il appelle (leurs vrais noms, `web/lib/partage/catalogue-mcp.ts`)
 // et ce qu'il répond, relus dans `src/mcp/` et dans les skills du plugin. Les commandes viennent de `web/lib/demarrer.ts`.
-import { AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../../web/lib/demarrer';
+import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../../web/lib/demarrer';
 import { TEXTES_TUNNEL } from './tunnel-textes';
 
 export interface Bilingue {
@@ -31,6 +31,8 @@ export interface PageClaude {
   readonly adresse: Bilingue;
   readonly titre: Bilingue;
   readonly chapeau: Bilingue;
+  /** Le même chemin depuis toute autre IA (plan 2026-12-25, lot 4), au-dessus des étapes ; un texte entre accents graves est un code. */
+  readonly autreIA?: { readonly titre: Bilingue; readonly texte: Bilingue };
   readonly etapes: readonly EtapeClaude[];
   readonly bonASavoir?: Bilingue;
   /** La page demande l'offre Pro (outils de la fonction `console` ou `statistiques`). */
@@ -111,6 +113,13 @@ export const PAGES_CLAUDE: readonly PageClaude[] = [
       en: 'Claude gives you the link to Meta’s window, follows the connection while you go through it, and tells you when the number is ready.',
     },
     film: 'claude-numero',
+    autreIA: {
+      titre: { fr: 'Dans une autre IA (ChatGPT, Claude, Cursor…)', en: 'In another AI (ChatGPT, Claude, Cursor…)' },
+      texte: {
+        fr: `Ajoutez le connecteur \`${ADRESSE_MCP}\`, autorisez-le, puis dites la même phrase : « Connecte mon numéro WhatsApp ». Votre IA vous donne le lien, et la suite est la même.`,
+        en: `Add the connector \`${ADRESSE_MCP}\`, authorize it, then say the same sentence: “Connect my WhatsApp number”. Your AI gives you the link, and the rest is the same.`,
+      },
+    },
     etapes: [
       {
         titre: { fr: 'Choisir le numéro', en: 'Choose the number' },

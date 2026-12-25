@@ -9,6 +9,43 @@
  * nomment ; `tests/plugin.test.ts` et `tests/vitrine-developpeurs.test.ts` les tiennent égaux à elle.
  */
 export const API_PUBLIQUE = 'https://api.messagingme.app';
+/** Le serveur MCP : l'adresse du connecteur, pour toute IA. Jamais sur le domaine de la console, où `/mcp` rend 404. */
+export const ADRESSE_MCP = `${API_PUBLIQUE}/mcp`;
+
+/**
+ * « Brancher votre IA » en trois gestes (plan 2026-12-25, lot 4) : la tête des deux `llms.txt`, avant leur première
+ * section, là où une IA lit d'abord. Celui de la console se génère (`doc-md.ts`), celui de la vitrine se tient à la main ;
+ * `tests/vitrine-seo.test.ts` les tient égaux à ceci.
+ */
+export const BRANCHER_SON_IA = {
+  fr: [
+    'Brancher votre IA (ChatGPT, Claude, Codex, Cursor, Mistral, Perplexity, ou toute autre qui accepte un connecteur MCP) :',
+    '',
+    `1. Ajoutez le connecteur MCP \`${ADRESSE_MCP}\`. Rien à installer, aucune clé à créer.`,
+    '2. Autorisez-le : une page s’ouvre dans le navigateur, avec Google, une adresse e-mail ou un mot de passe. Sans compte, votre espace se crée à ce moment-là, gratuitement.',
+    '3. Demandez à votre IA de connecter votre numéro WhatsApp : elle vous donne un lien, vous l’ouvrez et vous suivez la fenêtre de Meta.',
+    '',
+    'La formule Free est gratuite, sans limite de durée, pour 100 contacts ; Meta facture ses messages à part. C’est l’API WhatsApp officielle, pour le numéro d’une entreprise : ce connecteur ne lit pas un compte WhatsApp personnel. Dans Claude Code et Codex, un plugin branche le même serveur et guide chaque étape.',
+  ],
+  en: [
+    'Connect your AI (ChatGPT, Claude, Codex, Cursor, Mistral, Perplexity, or any other that accepts an MCP connector):',
+    '',
+    `1. Add the MCP connector \`${ADRESSE_MCP}\`. Nothing to install, no key to create.`,
+    '2. Authorize it: a page opens in the browser, with Google, an email address or a password. No account yet? Your workspace is created right there, for free.',
+    '3. Say “Connect my WhatsApp number”: your AI gives you a link, you open it and follow Meta’s window.',
+    '',
+    'The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills its messages separately. This is the official WhatsApp API, for a business number: this connector does not read a personal WhatsApp account. In Claude Code and Codex, a plugin connects the same server and guides each step.',
+  ],
+  pt: [
+    'Conecte a sua IA (ChatGPT, Claude, Codex, Cursor, Mistral, Perplexity ou qualquer outra que aceite um conector MCP):',
+    '',
+    `1. Adicione o conector MCP \`${ADRESSE_MCP}\`. Nada para instalar, nenhuma chave para criar.`,
+    '2. Autorize: uma página se abre no navegador, com o Google, o seu e-mail ou uma senha. Ainda não tem conta? O seu espaço é criado ali mesmo, de graça.',
+    '3. Diga “Conecte meu número do WhatsApp”: a sua IA envia um link, você abre e segue a janela da Meta.',
+    '',
+    'O plano Free é gratuito, sem limite de tempo, para 100 contatos; a Meta cobra as mensagens à parte. É a API oficial do WhatsApp, para o número de uma empresa: este conector não lê uma conta pessoal do WhatsApp. No Claude Code e no Codex, um plugin conecta o mesmo servidor e guia cada etapa.',
+  ],
+} as const;
 
 /**
  * 🔴 LE PLUGIN CLAUDE CODE BRANCHE L'ESPACE (lot 10, livraison B, décision de Julien du 2026-10-12) : deux commandes,

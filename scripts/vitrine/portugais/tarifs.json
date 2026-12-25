@@ -184,16 +184,16 @@
     "pt": "Seu saldo é em euros, pré-pago com cartão e recarregado quando você quiser. Ele também paga a preparação e a busca no conhecimento dos seus agentes, a tradução e a transcrição das conversas, e a análise delas no plano Business."
   },
   {
-    "fr": "Non. La formule Free est gratuite et sans limite de durée : vous installez le plugin dans Claude Code, votre espace se crée quand vous l’autorisez, puis vous reliez votre numéro et vous branchez votre application.",
-    "pt": "Não. O plano Free é gratuito e sem limite de tempo: você instala o plugin no Claude Code, seu espaço é criado quando você autoriza, depois conecta o seu número e integra o seu aplicativo."
+    "fr": "Non. La formule Free est gratuite et sans limite de durée : vous ajoutez Messaging Me à votre IA, votre espace se crée quand vous l’autorisez, puis vous reliez votre numéro et vous branchez votre application.",
+    "pt": "Não. O plano Free é gratuito e sem limite de tempo: você adiciona a Messaging Me à sua IA, seu espaço é criado quando você autoriza, depois conecta o seu número e integra o seu aplicativo."
   },
   {
     "fr": "Par carte, au mois ou à l’an, depuis la console ou en le demandant à Claude. L’essai gratuit de 14 jours démarre sans carte : vous ne payez que pour garder la formule. Chaque utilisateur au-delà des trois inclus s’ajoute au même abonnement. Les prix sont hors taxes.",
     "pt": "Com cartão, por mês ou por ano, pelo console ou pedindo ao Claude. O teste grátis de 14 dias começa sem cartão: você só paga para manter o plano. Cada usuário além dos três incluídos entra na mesma assinatura. Os preços não incluem impostos."
   },
   {
-    "fr": "La formule Free se pilote à 100 % depuis votre application ou votre assistant IA, comme Claude Code ou Codex. La formule Solo ouvre la console complète pour une personne seule, à 15 € HT par mois ; la formule Pro l’ouvre pour une équipe.",
-    "pt": "O plano Free é 100% controlado pelo seu aplicativo ou pelo seu assistente de IA, como o Claude Code ou o Codex. O plano Solo libera o console completo para uma pessoa sozinha, por 15 € sem impostos por mês; o plano Pro o libera para uma equipe."
+    "fr": "La formule Free se pilote à 100 % depuis votre application ou votre IA : Claude Code, Codex, ChatGPT ou une autre. La formule Solo ouvre la console complète pour une personne seule, à 15 € par mois ; la formule Pro l’ouvre pour une équipe.",
+    "pt": "O plano Free é 100% controlado pelo seu aplicativo ou pela sua IA: Claude Code, Codex, ChatGPT ou outra. O plano Solo libera o console completo para uma pessoa sozinha, por 15 € por mês; o plano Pro o libera para uma equipe."
   },
   {
     "fr": "Les tarifs de Messaging Me : Free gratuite, Solo pour piloter seul dans la console, Pro, Business, Entreprise sur devis, le crédit IA et ce que Meta facture.",
@@ -208,8 +208,8 @@
     "pt": "Em tokens reais, pelo preço do modelo que você escolhe para o seu agente, com um saldo pré-pago em euros. Sem crédito, seus agentes de IA ficam em silêncio; já os seus envios continuam."
   },
   {
-    "fr": "Pour brancher l’API officielle de WhatsApp à votre application, et la piloter depuis Claude Code, Codex, l’API ou le MCP.",
-    "pt": "Para conectar a API oficial do WhatsApp ao seu aplicativo e controlá-la pelo Claude Code, Codex, pela API ou pelo MCP."
+    "fr": "Pour brancher l’API officielle de WhatsApp à votre application, et la piloter depuis Claude Code, Codex, une autre IA, l’API ou le MCP.",
+    "pt": "Para conectar a API oficial do WhatsApp ao seu aplicativo e controlá-la pelo Claude Code, pelo Codex, por outra IA, pela API ou pelo MCP."
   },
   {
     "fr": "Vos statistiques brutes, livrées dans votre terminal ou dans Claude, Codex, Lovable",
@@ -220,8 +220,8 @@
     "pt": "Para uma equipe que responde, faz follow-up e mede as próprias conversas no console."
   },
   {
-    "fr": "Gérez 100&nbsp;% de votre WhatsApp depuis Claude Code, Codex ou votre terminal.",
-    "pt": "Gerencie 100% do seu WhatsApp pelo Claude Code, pelo Codex ou pelo seu terminal."
+    "fr": "Gérez 100&nbsp;% de votre WhatsApp depuis Claude Code, Codex, une autre IA ou votre terminal.",
+    "pt": "Gerencie 100% do seu WhatsApp pelo Claude Code, pelo Codex, por outra IA ou pelo seu terminal."
   },
   {
     "fr": "Pour les équipes en croissance&nbsp;: collaboration, CRM et pilotage.",

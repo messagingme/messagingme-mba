@@ -211,7 +211,7 @@
      "name": "Quanto custa a Messaging Me?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "O plano Free é gratuito: 1.000 modelos enviados por mês, com a API e o servidor MCP incluídos, controlado pelo seu aplicativo ou pelo seu assistente de IA. O plano Pro, para uma equipe no console, custa 49 € por mês, e o plano Business, para uma equipe em crescimento, 349 € por mês. O Enterprise é sob consulta. A Meta cobra as mensagens dela diretamente da sua empresa, conforme a própria tabela de preços, sem comissão da Messaging Me; com a linha de crédito (plano Pro ou Business), você paga essas mensagens antecipadamente na Messaging Me, por um preço com tudo incluído."
+      "text": "O plano Free é gratuito: 1.000 modelos enviados por mês, com a API e o servidor MCP incluídos, controlado pelo seu aplicativo ou pela sua IA. O plano Pro, para uma equipe no console, custa 49 € por mês, e o plano Business, para uma equipe em crescimento, 349 € por mês. O Enterprise é sob consulta. A Meta cobra as mensagens dela diretamente da sua empresa, conforme a própria tabela de preços, sem comissão da Messaging Me; com a linha de crédito (plano Pro ou Business), você paga essas mensagens antecipadamente na Messaging Me, por um preço com tudo incluído."
      }
     }
    ]
@@ -944,7 +944,7 @@
     <div class="cadre">
       <div>
         <h2>API e servidor MCP: conecte a Messaging Me ao seu sistema.</h2>
-        <p>Contatos, mensagens de WhatsApp e RCS, cenários: controle tudo pelas suas ferramentas com a API, ou por um assistente de IA com o servidor MCP.</p>
+        <p>Contatos, mensagens de WhatsApp e RCS, cenários: controle tudo pelas suas ferramentas com a API, ou pela sua IA com o servidor MCP.</p>
         <div class="appels">
           <a class="bouton bouton-plein" href="https://console.messagingme.app/developers/api?lang=pt">Documentação da API</a>
           <a class="bouton bouton-texte" href="/pt/buildwithyourai/">A seção de desenvolvedores <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -962,7 +962,10 @@ curl -X POST https://api.messagingme.app/v1/messages/whatsapp \
 
 <span class="c"># Conectar o Claude Code: o plugin da Messaging Me</span>
 /plugin marketplace add https://github.com/messagingme/messagingme-plugin.git
-/plugin install messagingme@messagingme</code></pre>
+/plugin install messagingme@messagingme
+
+<span class="c"># Conectar o ChatGPT, o Claude ou outra IA: o conector MCP</span>
+https://api.messagingme.app/mcp</code></pre>
     </div>
   </section>
   <section class="f-bloc cas-faq" id="faq">
@@ -974,7 +977,7 @@ curl -X POST https://api.messagingme.app/v1/messages/whatsapp \
         <details><summary>O que é o fallback entre WhatsApp e RCS?</summary><p>Ao criar uma campanha, a opção “WhatsApp e RCS, com fallback” envia primeiro pelo canal escolhido. Se o envio falhar, a mensagem sai na hora pelo outro canal: ninguém recebe a mesma mensagem duas vezes.</p></details>
         <details><summary>Quem responde aos meus clientes?</summary><p>Você escolhe: sua equipe em uma Inbox compartilhada, um agente de IA que segue suas regras e conhece seus conteúdos, ou o Meta Business Agent no WhatsApp. Cada um pode passar a conversa para o outro.</p></details>
         <details><summary>Como conectar o WhatsApp ao HubSpot ou ao meu CRM?</summary><p>HubSpot, Salesforce e Dynamics 365 têm o próprio app. Com o app do HubSpot, suas equipes respondem no WhatsApp direto do registro do contato, seus workflows do HubSpot enviam modelos e iniciam cenários, uma campanha mira uma lista do HubSpot, e a análise de cada conversa volta para o registro, sem o Sales Hub. No Salesforce e no Dynamics 365, o WhatsApp vira uma etapa das suas jornadas, e as respostas voltam para o registro. Brevo, Pipedrive e os outros CRMs se conectam pelos webhooks ou pela API da Messaging Me.</p></details>
-        <details><summary>Quanto custa a Messaging Me?</summary><p>O plano Free é gratuito: <span data-offre="base.envois-modeles-mois">1.000</span> modelos enviados por mês, com a API e o servidor MCP incluídos, controlado pelo seu aplicativo ou pelo seu assistente de IA. O plano Pro, para uma equipe no console, custa <span data-offre="pro.prix-mois">49</span> € por mês, e o plano Business, para uma equipe em crescimento, <span data-offre="business.prix-mois">349</span> € por mês. O Enterprise é sob consulta. A Meta cobra as mensagens dela diretamente da sua empresa, conforme a própria tabela de preços, sem comissão da Messaging Me; com a linha de crédito (plano Pro ou Business), você paga essas mensagens antecipadamente na Messaging Me, por um preço com tudo incluído.</p></details>
+        <details><summary>Quanto custa a Messaging Me?</summary><p>O plano Free é gratuito: <span data-offre="base.envois-modeles-mois">1.000</span> modelos enviados por mês, com a API e o servidor MCP incluídos, controlado pelo seu aplicativo ou pela sua IA. O plano Pro, para uma equipe no console, custa <span data-offre="pro.prix-mois">49</span> € por mês, e o plano Business, para uma equipe em crescimento, <span data-offre="business.prix-mois">349</span> € por mês. O Enterprise é sob consulta. A Meta cobra as mensagens dela diretamente da sua empresa, conforme a própria tabela de preços, sem comissão da Messaging Me; com a linha de crédito (plano Pro ou Business), você paga essas mensagens antecipadamente na Messaging Me, por um preço com tudo incluído.</p></details>
       </div>
     </div>
   </section>

@@ -11,7 +11,7 @@ import { JUMELLES } from '../scripts/vitrine/anglais';
 import { JUMELLES_PT } from '../scripts/vitrine/jumelles-pt';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
-import { AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
+import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
 import { commandeHtml } from '../scripts/vitrine/tunnel';
 import { FAQ } from '../src/aide/faq';
 import { ETAPES_NUMERO_FOURNI } from '../web/lib/partage/etapes-numero-fourni';
@@ -487,12 +487,15 @@ describe('le tunnel du numéro WhatsApp', () => {
         const etapes = free.split('<li><span class="bt-num">').slice(1);
         const ou = `${p.adresse} : ${x.id}`;
         expect(etapes.map((e) => e.slice(0, 1)), ou).toEqual(['1', '2', '3']);
-        // Julien, 2026-11-09 : « des logos Claude Code ou Codex avec la commande en face ». Aux étapes 1 et 2, le logo de
-        // Claude Code puis celui de Codex, chacun devant ce qu'on y tape.
-        for (const e of etapes.slice(0, 2)) expect(e.match(/bt-assist-(claude|codex)"/g), ou).toEqual(['bt-assist-claude"', 'bt-assist-codex"']);
+        // Julien, 2026-11-09 : « des logos Claude Code ou Codex avec la commande en face ». À chaque étape, le logo de
+        // Claude Code puis celui de Codex, chacun devant ce qu'on y tape ; là où toute IA convient (plan 2026-12-25, lot 4),
+        // une troisième ligne, « Une autre IA ». Shopify et les pages de code, qui veulent le plugin, ne l'ont pas.
+        const touteIA = p.origine === 'generique';
+        for (const e of etapes) expect(e.match(/bt-assist-(claude|codex|chatgpt)"/g), ou).toEqual(['bt-assist-claude"', 'bt-assist-codex"', ...(touteIA ? ['bt-assist-chatgpt"'] : [])]);
+        if (touteIA) expect(etapes[0], ou).toContain(`href="${p.langue === 'fr' ? '/mcp-whatsapp/' : '/en/whatsapp-mcp/'}#installer"`);
         // 1 : le plugin, dans Claude Code puis dans Codex, avec son pas-à-pas et son dépôt. Une commande se lit telle quelle,
         // ses coupures permises (`<wbr>`) retirées.
-        expect(codes(etapes[0]!), ou).toEqual([...COMMANDES_PLUGIN, ...COMMANDES_CODEX]);
+        expect(codes(etapes[0]!), ou).toEqual([...COMMANDES_PLUGIN, ...COMMANDES_CODEX, ...(touteIA ? [ADRESSE_MCP] : [])]);
         expect(etapes[0], ou).toContain(`href="${plugin}"`);
         expect(etapes[0], ou).toContain(`href="${DEPOT_PLUGIN}"`);
         // 2 : la connexion MCP, obligatoire avant toute demande (jamais « la première étape », juste sous l'étape 1) : dans

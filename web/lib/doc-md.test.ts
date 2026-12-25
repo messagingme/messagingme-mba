@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GROUPES_DOC, PAGES_DOC, RESUMES_PAGES } from './doc-api-pages';
+import { BRANCHER_SON_IA } from './demarrer';
 import { cheminMd, llmsTxt, versMarkdown, type Langue, type PageMd } from './doc-md';
 
 /**
@@ -69,7 +70,7 @@ describe('la doc en Markdown (public/**/*.md) est celle des pages', () => {
     const pages: PageMd[] = PAGES_DOC.map((p) => ({
       href: p.href, titre: p.titre, resume: RESUMES_PAGES[p.cle], groupe: GROUPES_DOC.find((g) => g.cle === p.groupe)!.titre,
     }));
-    ecrireOuComparer('llms.txt', llmsTxt(pages, CONTRAT));
+    ecrireOuComparer('llms.txt', llmsTxt(pages, CONTRAT, [...BRANCHER_SON_IA.fr, '', ...BRANCHER_SON_IA.en]));
     ecrireOuComparer('llms-full.txt', enMd.fr.join('\n---\n\n'));
     ecrireOuComparer('llms-full.en.txt', enMd.en.join('\n---\n\n'));
   });

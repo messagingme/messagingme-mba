@@ -78,6 +78,14 @@
     },
     {
      "@type": "Question",
+     "name": "Can I use WhatsApp in ChatGPT?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, on the web: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI opens custom servers depending on your ChatGPT plan."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "Can a WhatsApp MCP get my number banned?",
      "acceptedAnswer": {
       "@type": "Answer",
@@ -363,8 +371,8 @@
   <section class="cadre f-une-large confiance-une">
     <div>
       <h1><a class="f-surtitre confiance-retour" href="/en/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> WhatsApp MCP: build your WhatsApp conversations from Claude.</h1>
-      <p class="chapeau">The Messaging&nbsp;Me MCP server connects your AI assistant to the official WhatsApp API. You describe the flow in one sentence, Claude builds it, tests it and puts it live. The Free plan is free, with no time limit.</p>
-      <p class="guide-date">Updated on December&nbsp;15, 2026</p>
+      <p class="chapeau">The Messaging&nbsp;Me MCP server connects your AI to the official WhatsApp API. You describe the flow in one sentence, Claude builds it, tests it and puts it live. The Free plan is free, with no time limit.</p>
+      <p class="guide-date">Updated on December&nbsp;25, 2026</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/en/developers/install-the-plugin/">Install the plugin</a>
         <a class="bouton bouton-texte" href="https://console.messagingme.app/developers/mcp?lang=en">Read the MCP server documentation <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -400,13 +408,21 @@ and hand over to the team if they hesitate.</code></pre>
     </section>
 
     <section id="installer" aria-labelledby="installer-titre">
-      <h2 id="installer-titre">Install it in your assistant</h2>
-      <p><strong>Claude Code and Codex.</strong> The plugin connects the server and guides you to link your number:</p>
+      <h2 id="installer-titre">Connect your AI, in three steps</h2>
+      <p>In ChatGPT, Claude, Cursor, Mistral, Perplexity or any other AI that accepts an MCP connector:</p>
+      <ol class="api-etapes">
+        <li>Add a custom connector, with this address:<pre class="code adresse"><code>https://api.messagingme.app/mcp</code></pre></li>
+        <li>Authorize it, with Google, your email address or your password. No account yet? Your workspace is created right there, for free.</li>
+        <li>Say “Connect my WhatsApp number”: your AI gives you a link, you open it and follow Meta’s window.</li>
+      </ol>
+      <p><strong>Where to paste the address in Claude.</strong> Open the Connectors page, click “+ Add”, then “Add custom connector”. Every Claude plan accepts it: the free one keeps a single custom connector, and in a team, its owner adds it.</p>
+      <p><strong>Where to paste the address in ChatGPT.</strong> On the web, open Plugins, click “+”, then “Add custom MCP server”. OpenAI opens it depending on your plan. Once the connector is installed, call it with “@” in the conversation.</p>
+      <p><strong>Claude Code and Codex.</strong> The plugin connects the same server and guides you to link your number. In Claude Code:</p>
       <pre class="code guide-code"><code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git
 /plugin install messagingme@messagingme
 /messagingme:demarrer</code></pre>
-      <p><strong>ChatGPT, Cursor, VS Code and Lovable.</strong> Add the MCP server by its address, then authorize it with your Messaging&nbsp;Me account. The <a href="https://console.messagingme.app/developers/mcp?lang=en">MCP server documentation</a> gives each path and the list of tools.</p>
-      <p>Server address: <code>https://api.messagingme.app/mcp</code></p>
+      <p>The commands for Codex are on <a href="/en/get-started/">the Get started page</a>.</p>
+      <p><a href="https://console.messagingme.app/developers/mcp?lang=en">The MCP server documentation</a> gives each path and the list of tools.</p>
       <p><strong>Directories.</strong> The server is published in the official MCP Registry, and <a href="https://glama.ai/mcp/connectors/app.messagingme/whatsapp">its Glama listing</a> tracks its quality and availability.</p>
     </section>
 
@@ -423,6 +439,7 @@ and hand over to the team if they hesitate.</code></pre>
       <div class="dev-faq">
         <details><summary>What is a WhatsApp MCP server?</summary><p>An MCP server gives tools to an AI assistant. The Messaging Me one opens WhatsApp to it through the official API: it can create a scenario, an AI agent or a campaign, reply to a conversation and read your numbers.</p></details>
         <details><summary>Can I use WhatsApp in Claude?</summary><p>Yes. In Claude Code, the Messaging Me plugin connects the MCP server and guides you to link your number. In Claude and other assistants, add the server by its address and authorize it.</p></details>
+        <details><summary>Can I use WhatsApp in ChatGPT?</summary><p>Yes, on the web: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI opens custom servers depending on your ChatGPT plan.</p></details>
         <details><summary>Can a WhatsApp MCP get my number banned?</summary><p>Those that drive an ordinary WhatsApp account through WhatsApp Web, yes: it breaks WhatsApp’s terms. The Messaging Me one goes through Meta’s official API, with your business number.</p></details>
         <details><summary>Can Claude launch a campaign without my approval?</summary><p>No. A campaign is prepared first, with its audience and its cost, then its launch waits for your confirmation.</p></details>
         <details><summary>Do I need to know how to code?</summary><p>No. You describe what you want in one sentence, and the assistant builds the scenario or the agent. Developers keep the API and the SDK to go further.</p></details>

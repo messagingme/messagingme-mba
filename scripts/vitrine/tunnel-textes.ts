@@ -114,6 +114,8 @@ export interface Reponse {
   readonly grisee?: Readonly<Partial<Record<FormuleTunnel, string>>>;
   /** Les logos de Claude Code et de Codex en grand sur le bouton, son libellé en petit dessous (2026-11-14). */
   readonly assistants?: true;
+  /** Le libellé là où toute IA convient (`DEMARRER`) ; les pages de code et Shopify, qui veulent le plugin, gardent `libelle`. */
+  readonly libelleToutes?: string;
 }
 /** `voies` : des cartes côte à côte, et SOUS chacune la réponse de même rang (Julien, 2026-10-27 : sinon on ne sait
  * pas quel bouton va avec quelle carte) ; une réponse sans `vers` (« Je ne sais pas ») reste dessous. */
@@ -134,8 +136,9 @@ export interface Voie {
   readonly courtPrecision?: string;
   /** Le prix en grand sous le titre, et son unité dessous (les formules, 2026-11-13). */
   readonly prix?: string; readonly unite?: string;
-  /** Une ligne au pied de la carte ; `{claude}` et `{codex}` y deviennent le logo et le nom de l'assistant. */
-  readonly note?: string;
+  /** Une ligne au pied de la carte ; `{claude}` et `{codex}` y deviennent le logo et le nom de l'assistant. `noteToutes` : la
+   * même là où toute IA convient (`libelleToutes`). */
+  readonly note?: string; readonly noteToutes?: string;
 }
 /**
  * Une issue : `situation` se lit sans script, quand toutes les issues s'affichent l'une sous l'autre. `autre` mène à une
@@ -196,11 +199,14 @@ export interface TexteTunnel {
      * le relier à Messaging Me, coller la demande, presque sans texte. `tunnel.ts` pose le logo de chaque assistant et, en
      * face, ce qu'on y tape (les commandes de `web/lib/demarrer.ts`, celles des manifestes du plugin), avec un indice de
      * deux ou trois mots (`claude`, `codex`) ; à l'étape 2, les écrans de la page d'autorisation qui s'ouvre ensuite.
+     * Une troisième ligne sert toute autre IA (`autre`, plan 2026-12-25, lot 4) : l'adresse du connecteur (`ADRESSE_MCP`)
+     * à la place du plugin, puis la même autorisation et la même demande.
      */
     readonly etapesFree: {
-      readonly installer: { readonly titre: string; readonly claude: string; readonly codex: string };
+      readonly installer: { readonly titre: string; readonly claude: string; readonly codex: string; readonly autre: string; readonly autreNote: string; readonly autreLien: string };
       readonly relier: {
         readonly titre: string; readonly obligatoire: string; readonly claude: string; readonly codex: string;
+        readonly autre: string; readonly autreTexte: string;
         readonly navigateur: string;
         /** Ce que Codex voit sur la page d'autorisation, que le tunnel annonce (jaune de 76a0e2b4). */
         readonly codexNote: string;
@@ -216,7 +222,7 @@ export interface TexteTunnel {
        * L'étape 3 (Julien, 2026-11-16 : « /messagingme:demarrer avant le texte à copier coller ») : dans Claude Code, la
        * commande de la mise en service puis la demande à sa suite ; dans Codex, qui n'a pas nos commandes, la demande seule.
        */
-      readonly lancer: { readonly titre: string; readonly claude: string; readonly codex: string; readonly codexTexte: string };
+      readonly lancer: { readonly titre: string; readonly claude: string; readonly codex: string; readonly codexTexte: string; readonly autre: string; readonly autreTexte: string };
     };
   };
   /** La demande à coller : son début (la page d'origine et l'offre), la phrase du numéro de l'issue, puis sa fin. */
@@ -241,7 +247,7 @@ const fr = (): TexteTunnel => {
   const offres: readonly Voie[] = [
     // Le nom et le prix, rien d'autre (Julien, 2026-11-13 : « pas clair, pas vendeur ; on va éviter les textes qui
     // décrivent les options ») ; Free dit seulement ce qu'il faut pour s'en servir. Les prix sont ceux du code.
-    { titre: 'Free', prix: '0&nbsp;€', unite: 'sans limite de durée', note: 'Besoin d’un IDE ou de {claude} / {codex}', plus: [], moins: [] },
+    { titre: 'Free', prix: '0&nbsp;€', unite: 'sans limite de durée', note: 'Besoin d’un IDE ou de {claude} / {codex}', noteToutes: 'Se pilote depuis votre IA : {claude} {codex} ou une autre', plus: [], moins: [] },
     // L'essai sans carte (2026-12-17) : le Solo a le sien, 7 jours ; « sans carte » se dit sur la carte (Julien, 2026-12-18), dans l'issue et sur la page Tarifs.
     { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}&nbsp;jours d’essai gratuit, sans carte`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', note: 'Pour un seul utilisateur', plus: [], moins: [] },
     { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}&nbsp;jours d’essai gratuit, sans carte`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'fr'), unite: 'par mois', plus: [], moins: [] },
@@ -365,7 +371,7 @@ const fr = (): TexteTunnel => {
       {
         // Le Pro a la console ET Claude Code (Julien, 2026-11-09, lot 3c) : la console finit ici, Claude Code suit l'arbre.
         id: 'pilote', texte: 'Où voulez-vous construire ?',
-        reponses: [{ libelle: 'La console Messaging Me', vers: 'console' }, { libelle: 'Claude Code ou Codex', vers: 'paiement', assistants: true }],
+        reponses: [{ libelle: 'La console Messaging Me', vers: 'console' }, { libelle: 'Claude Code ou Codex', libelleToutes: 'Claude Code, Codex ou une autre IA', vers: 'paiement', assistants: true }],
       },
       {
         // Le Crédit WhatsApp ne se prend pas ici : depuis l'ouverture de la vente (2026-11-11, lot 3v-2), dans la console, dès
@@ -551,18 +557,22 @@ const fr = (): TexteTunnel => {
     lireFiche: 'Lire la fiche',
     progression: 'Question {n} sur {max} au plus', fin: 'Votre chemin',
     appels: {
-      free: 'En formule Free, depuis votre assistant IA', pro: 'En formule Pro',
+      free: 'En formule Free, depuis votre IA', pro: 'En formule Pro',
       plugin: 'L’installation pas à pas', github: 'Le dépôt GitHub',
-      proAssistant: 'En formule Pro, depuis votre assistant IA',
-      solo: 'En formule Solo', soloAssistant: 'En formule Solo, depuis votre assistant IA',
+      proAssistant: 'En formule Pro, depuis votre IA',
+      solo: 'En formule Solo', soloAssistant: 'En formule Solo, depuis votre IA',
       copier: 'Copier', copie: 'Copié',
       compte: 'Créer mon espace', pasAPas: 'Le pas-à-pas',
       equipe: 'Avec notre équipe', demo: 'Demander une démo', contacter: 'Nous contacter',
       etapesFree: {
-        installer: { titre: 'Installez le plugin', claude: 'une par une', codex: 'dans un terminal' },
+        installer: {
+          titre: 'Ajoutez Messaging Me à votre IA', claude: 'une par une', codex: 'dans un terminal',
+          autre: 'ChatGPT, Claude, Cursor…', autreNote: 'Dans ses réglages, ajoutez un connecteur personnalisé (MCP) avec cette adresse.', autreLien: 'Où, dans Claude et dans ChatGPT',
+        },
         relier: {
-          titre: 'Reliez-le à Messaging Me', obligatoire: 'obligatoire',
+          titre: 'Reliez votre espace', obligatoire: 'obligatoire',
           claude: 'tapez, puis choisissez', codex: 'dans un terminal',
+          autre: 'dans ses réglages', autreTexte: 'Connectez-vous quand elle le demande.',
           navigateur: 'Puis, dans votre navigateur :',
           codexNote: 'La page dit « non vérifié » : c’est normal.',
           detour: {
@@ -584,6 +594,7 @@ const fr = (): TexteTunnel => {
           claude: 'la commande, puis la demande à la suite',
           codex: 'la demande seule',
           codexTexte: 'Collez la demande telle quelle.',
+          autre: 'la demande seule', autreTexte: 'Activez le connecteur dans la conversation, puis collez la demande.',
         },
       },
     },
@@ -614,7 +625,7 @@ const fr = (): TexteTunnel => {
           'Où sert votre numéro : dans WhatsApp Business, il y reste ; dans WhatsApp, l’application ordinaire, il passe d’abord dans WhatsApp Business ; nulle part, il se relie tel quel.',
         ],
       },
-      fin: { pasAPas: 'Le pas-à-pas', claude: 'Depuis Claude Code ou Codex, dites-lui :', console: 'Connecter mon numéro dans la console' },
+      fin: { pasAPas: 'Le pas-à-pas', claude: 'Depuis votre IA, dites-lui :', console: 'Connecter mon numéro dans la console' },
       demande: 'Connecte mon numéro WhatsApp à Messaging Me.',
       retirer: ' (inclus en formule Pro)',
     },
@@ -624,7 +635,7 @@ const fr = (): TexteTunnel => {
 const en = (): TexteTunnel => {
   const numero = euros(PRIX_NUMERO_AFFICHE_HT_CENTIMES, 'en');
   const offres: readonly Voie[] = [
-    { titre: 'Free', prix: '€0', unite: 'with no time limit', note: 'Needs an IDE or {claude} / {codex}', plus: [], moins: [] },
+    { titre: 'Free', prix: '€0', unite: 'with no time limit', note: 'Needs an IDE or {claude} / {codex}', noteToutes: 'Run it from your AI: {claude} {codex} or another', plus: [], moins: [] },
     { titre: 'Solo', badge: `${ESSAI_SOLO_JOURS}-day free trial, no card`, prix: euros(PRIX_SOLO_HT_CENTIMES.mois, 'en'), unite: 'a month', note: 'For a single user', plus: [], moins: [] },
     { titre: 'Pro', badge: `${ESSAI_PRO_JOURS}-day free trial, no card`, prix: euros(PRIX_PRO_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
     { titre: 'Business', prix: euros(PRIX_BUSINESS_HT_CENTIMES.mois, 'en'), unite: 'a month', plus: [], moins: [] },
@@ -731,7 +742,7 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'pilote', texte: 'Where do you want to build?',
-        reponses: [{ libelle: 'The Messaging Me console', vers: 'console' }, { libelle: 'Claude Code or Codex', vers: 'paiement', assistants: true }],
+        reponses: [{ libelle: 'The Messaging Me console', vers: 'console' }, { libelle: 'Claude Code or Codex', libelleToutes: 'Claude Code, Codex or another AI', vers: 'paiement', assistants: true }],
       },
       {
         id: 'paiement', texte: 'How do you want to pay for your Meta messages?', precision: 'Yes, Meta bills each template you send 💸',
@@ -882,18 +893,22 @@ const en = (): TexteTunnel => {
     lireFiche: 'Read the page',
     progression: 'Question {n} of {max} at most', fin: 'Your path',
     appels: {
-      free: 'With the Free plan, from your AI assistant', pro: 'With the Pro plan',
+      free: 'With the Free plan, from your AI', pro: 'With the Pro plan',
       plugin: 'Installation step by step', github: 'The GitHub repository',
-      proAssistant: 'With the Pro plan, from your AI assistant',
-      solo: 'With the Solo plan', soloAssistant: 'With the Solo plan, from your AI assistant',
+      proAssistant: 'With the Pro plan, from your AI',
+      solo: 'With the Solo plan', soloAssistant: 'With the Solo plan, from your AI',
       copier: 'Copy', copie: 'Copied',
       compte: 'Create my workspace', pasAPas: 'The step-by-step guide',
       equipe: 'With our team', demo: 'Request a demo', contacter: 'Contact us',
       etapesFree: {
-        installer: { titre: 'Install the plugin', claude: 'one at a time', codex: 'in a terminal' },
+        installer: {
+          titre: 'Add Messaging Me to your AI', claude: 'one at a time', codex: 'in a terminal',
+          autre: 'ChatGPT, Claude, Cursor…', autreNote: 'In its settings, add a custom connector (MCP) with this address.', autreLien: 'Where, in Claude and in ChatGPT',
+        },
         relier: {
-          titre: 'Connect it to Messaging Me', obligatoire: 'required',
+          titre: 'Connect your workspace', obligatoire: 'required',
           claude: 'type, then select', codex: 'in a terminal',
+          autre: 'in its settings', autreTexte: 'Sign in when it asks you to.',
           navigateur: 'Then, in your browser:',
           codexNote: 'The page says “unverified”: that is expected.',
           detour: {
@@ -915,6 +930,7 @@ const en = (): TexteTunnel => {
           claude: 'the command, then the request after it',
           codex: 'the request alone',
           codexTexte: 'Paste the request as is.',
+          autre: 'the request alone', autreTexte: 'Turn the connector on in the conversation, then paste the request.',
         },
       },
     },
@@ -945,7 +961,7 @@ const en = (): TexteTunnel => {
           'Where your number is used: in WhatsApp Business, it stays there; in WhatsApp, the regular app, it first moves to WhatsApp Business; nowhere, it connects as it is.',
         ],
       },
-      fin: { pasAPas: 'The walkthrough', claude: 'From Claude Code or Codex, tell it:', console: 'Connect my number in the console' },
+      fin: { pasAPas: 'The walkthrough', claude: 'From your AI, tell it:', console: 'Connect my number in the console' },
       demande: 'Connect my WhatsApp number to Messaging Me.',
       retirer: ' (included in Pro)',
     },

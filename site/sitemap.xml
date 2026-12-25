@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://app.messagingme.fr/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/fonctionnalites/campagnes-et-scenarios/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/fonctionnalites/publicites-click-to-whatsapp/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/fonctionnalites/chaines-whatsapp/</loc><lastmod>2026-10-20</lastmod></url>
@@ -10,11 +10,11 @@
   <url><loc>https://app.messagingme.fr/fonctionnalites/inbox-partagee/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/buildwithyourai/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/developpeurs/compte-meta-business/</loc><lastmod>2026-10-20</lastmod></url>
-  <url><loc>https://app.messagingme.fr/demarrer/</loc><lastmod>2026-10-30</lastmod></url>
-  <url><loc>https://app.messagingme.fr/tarifs/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/demarrer/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/tarifs/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/integrations/</loc><lastmod>2026-10-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/contact/</loc><lastmod>2026-10-20</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/features/campaigns-and-scenarios/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/features/click-to-whatsapp-ads/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/features/whatsapp-channels/</loc><lastmod>2026-10-20</lastmod></url>
@@ -24,8 +24,8 @@
   <url><loc>https://app.messagingme.fr/en/features/shared-inbox/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/buildwithyourai/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/developers/meta-business-account/</loc><lastmod>2026-10-20</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/get-started/</loc><lastmod>2026-10-30</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/pricing/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/get-started/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/pricing/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/integrations/</loc><lastmod>2026-10-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/confiance/</loc><lastmod>2026-11-12</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/trust/</loc><lastmod>2026-11-12</lastmod></url>
@@ -33,8 +33,8 @@
   <url><loc>https://app.messagingme.fr/en/whatsapp-business-api/</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/guides/</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/guides/</loc><lastmod>2026-11-24</lastmod></url>
-  <url><loc>https://app.messagingme.fr/developpeurs/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/developers/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://app.messagingme.fr/developpeurs/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/developers/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/outils/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/tools/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/comparatif-rcs-sms-whatsapp/</loc><lastmod>2026-11-24</lastmod></url>
@@ -55,21 +55,21 @@
   <url><loc>https://app.messagingme.fr/en/tools/whatsapp-widget/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/coexistence-whatsapp/</loc><lastmod>2026-11-24</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/whatsapp-coexistence/</loc><lastmod>2026-11-24</lastmod></url>
-  <url><loc>https://app.messagingme.fr/mcp-whatsapp/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/whatsapp-mcp/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://app.messagingme.fr/mcp-whatsapp/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/whatsapp-mcp/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/chatbot-whatsapp/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/whatsapp-chatbot/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/serveur-mcp/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/mcp-server/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/evolution-api-z-api/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/evolution-api-z-api/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/precos/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/desenvolvedores/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/precos/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/desenvolvedores/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/api-oficial-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/coexistencia-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/chatbot-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/mcp-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/mcp-whatsapp/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/servidor-mcp/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/evolution-api-z-api/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ferramentas/gerador-de-link-whatsapp/</loc><lastmod>2026-12-16</lastmod></url>
@@ -82,12 +82,12 @@
   <url><loc>https://app.messagingme.fr/pt/funcionalidades/controle-de-custos/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/funcionalidades/inbox-compartilhada/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/solucoes/saas-e-app-builders/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/solucoes/saas-e-app-builders/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/transporte-e-mobilidade/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/ensino-superior/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/seguros/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/viagens-e-turismo/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/solucoes/lojas-shopify/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/solucoes/lojas-shopify/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/integracao-hubspot/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/salesforce/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/solucoes/dynamics-365/</loc><lastmod>2026-12-17</lastmod></url>
@@ -100,12 +100,12 @@
   <url><loc>https://app.messagingme.fr/pt/casos-de-uso/recuperacao-de-pagamento/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/casos-de-uso/suporte-ia-e-atendimento-humano/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/casos-de-uso/botao-whatsapp-site-lovable/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/comecar/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/comecar/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/integracoes/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/buildwithyourai/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/desenvolvedores/conta-meta-business/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/desenvolvedores/instalar-o-plugin/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/desenvolvedores/conectar-seu-numero/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/desenvolvedores/conectar-seu-numero/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/desenvolvedores/conectar-sua-loja-shopify/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/desenvolvedores/responder-a-uma-conversa/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/desenvolvedores/preparar-uma-campanha/</loc><lastmod>2026-12-17</lastmod></url>
@@ -125,7 +125,7 @@
   <url><loc>https://app.messagingme.fr/pt/ferramentas/widget-whatsapp/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ajuda/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://app.messagingme.fr/pt/ajuda/guia-do-numero-whatsapp/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://app.messagingme.fr/pt/ajuda/guia-do-numero-whatsapp/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ajuda/resolver-problemas-de-conexao-do-numero/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ajuda/pagar-a-meta-cadastrar-seu-cartao/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://app.messagingme.fr/pt/ajuda/modelos-whatsapp/</loc><lastmod>2026-12-17</lastmod></url>
@@ -193,9 +193,9 @@
   <url><loc>https://app.messagingme.fr/en/contact/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/solutions/</loc><lastmod>2026-10-26</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/solutions/</loc><lastmod>2026-10-26</lastmod></url>
-  <url><loc>https://app.messagingme.fr/solutions/saas-et-app-builders/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/solutions/saas-et-app-builders/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/cas-d-usage/rappels-rendez-vous/</loc><lastmod>2026-10-20</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/solutions/saas-and-app-builders/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/solutions/saas-and-app-builders/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/solutions/transport-et-mobilites/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/solutions/transport-and-mobility/</loc><lastmod>2026-10-20</lastmod></url>
   <url><loc>https://app.messagingme.fr/solutions/enseignement-superieur/</loc><lastmod>2026-10-28</lastmod></url>
@@ -206,8 +206,8 @@
   <url><loc>https://app.messagingme.fr/en/solutions/insurance/</loc><lastmod>2026-10-21</lastmod></url>
   <url><loc>https://app.messagingme.fr/solutions/voyage-et-tourisme/</loc><lastmod>2026-10-22</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/solutions/travel-and-tourism/</loc><lastmod>2026-10-22</lastmod></url>
-  <url><loc>https://app.messagingme.fr/solutions/shopify/</loc><lastmod>2026-10-30</lastmod></url>
-  <url><loc>https://app.messagingme.fr/en/solutions/shopify-stores/</loc><lastmod>2026-10-30</lastmod></url>
+  <url><loc>https://app.messagingme.fr/solutions/shopify/</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://app.messagingme.fr/en/solutions/shopify-stores/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://app.messagingme.fr/solutions/deep-hubspot-integration/</loc><lastmod>2026-11-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/en/solutions/deep-hubspot-integration/</loc><lastmod>2026-11-15</lastmod></url>
   <url><loc>https://app.messagingme.fr/solutions/salesforce/</loc><lastmod>2026-11-18</lastmod></url>
