@@ -43,7 +43,7 @@ const sansReglage = { reglage: async () => SANS_REGLAGE };
 /** Un appel compté pour `tenantId` : rend le statut (`null` = accepté), le corps et les en-têtes. */
 async function appel(p: PlafondEspace, tenantId: string) {
   const { reply, state } = fauxReply();
-  const ok = await p.consommer(tenantId, reply);
+  const ok = await p.consommer(tenantId, reply, 'appel');
   return { ok, ...state };
 }
 

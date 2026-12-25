@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { FastifyReply } from 'fastify';
-import { PlafondEspace, SANS_REGLAGE } from '../src/auth/plafond-espace';
+import { FAMILLES, PlafondEspace, SANS_REGLAGE } from '../src/auth/plafond-espace';
 import { PlafondGlobal, FENETRE_GLOBALE_MS, CLE_GLOBALE, CLE_REFUS_GLOBAL } from '../src/auth/plafond-global';
 import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import { memoireDesPleines, type CompteurDebit } from '../src/db/debit';
 import type { Offre } from '../src/offres/offres';
+import type { FamilleAppel } from '../src/auth/famille-appel';
 import { capturerJournal } from './journal';
 import { sansLimiteDOffre } from './aide/plafonds';
 
@@ -46,9 +47,9 @@ function monter(o: {
   return { espace, global, compteur, avancer: (ms: number) => { t += ms; } };
 }
 
-async function appel(p: PlafondEspace, tenant: string) {
+async function appel(p: PlafondEspace, tenant: string, famille: FamilleAppel = 'appel') {
   const { reply, state } = fauxReply();
-  const ok = await p.consommer(tenant, reply);
+  const ok = await p.consommer(tenant, reply, famille);
   return { ok, ...state };
 }
 
@@ -148,9 +149,25 @@ describe('🔴 le plafond global, Free d’abord', () => {
     expect(await compteur.lister(CLE_REFUS_GLOBAL, UNE_HEURE), 'vider deux fois ne compte pas deux fois').toEqual(lignes);
   });
 
+  it('🔴 un message de protocole compte dans la plateforme comme un appel, et refusé par elle il ne consomme rien des siens', async () => {
+    const { espace, compteur } = monter({ parFenetre: 3 });
+    expect((await appel(espace, 'pro1', 'protocole')).ok).toBe(true);
+    expect((await appel(espace, 'pro1')).ok).toBe(true);
+    expect((await appel(espace, 'pro1', 'protocole')).ok).toBe(true);
+    const refus = await appel(espace, 'pro1', 'protocole');
+    expect(refus.statusCode).toBe(429);
+    expect(refus.body).toMatchObject({ error: expect.stringContaining('la plateforme est saturée') });
+    expect((await appel(espace, 'ent1')).statusCode, 'un appel est refusé par le même compteur').toBe(429);
+    expect((await compteur.lister(CLE_GLOBALE, UNE_HEURE))[0]?.n).toBe(3);
+    expect((await compteur.lister('api.protocole.minute|', UNE_HEURE)).map((l) => l.n)).toEqual([2]);
+    expect((await compteur.lister('api.minute|', UNE_HEURE)).map((l) => l.n)).toEqual([1]);
+  });
+
   it('la base muette laisse passer', async () => {
     const { espace } = monter({ parFenetre: 1, compteur: () => ({ compter: async () => { throw new Error('base indisponible'); }, lister: async () => [] }) });
-    const { resultat } = await capturerJournal(async () => [await appel(espace, 'pro1'), await appel(espace, 'pro1')]);
+    const { resultat } = await capturerJournal(async () => [
+      await appel(espace, 'pro1'), await appel(espace, 'pro1'), await appel(espace, 'pro1', 'protocole'), await appel(espace, 'pro1', 'protocole'),
+    ]);
     for (const r of resultat) expect(r.ok).toBe(true);
   });
 
@@ -173,7 +190,11 @@ describe('🔴 le plafond global, Free d’abord', () => {
   it('🔴 la clé de la plateforme se trie APRÈS celles de l’espace : la ligne chaude se verrouille en dernier', () => {
     // `PgCompteurDebit` écrit `order by cle` : la ligne que TOUS les appels se disputent est tenue le moins longtemps
     // possible si elle vient en dernier. Vrai dans l'ordre binaire (collation C) comme dans l'ordre linguistique.
-    const espace = ['api.minute|ffffffff-ffff-4fff-bfff-ffffffffffff', 'api.heure|ffffffff-ffff-4fff-bfff-ffffffffffff'];
+    const espace = Object.values(FAMILLES).flatMap((f) => ['minute', 'heure'].map((w) => `${f.prefixe}${w}|ffffffff-ffff-4fff-bfff-ffffffffffff`));
+    expect(espace).toEqual([
+      'api.minute|ffffffff-ffff-4fff-bfff-ffffffffffff', 'api.heure|ffffffff-ffff-4fff-bfff-ffffffffffff',
+      'api.protocole.minute|ffffffff-ffff-4fff-bfff-ffffffffffff', 'api.protocole.heure|ffffffff-ffff-4fff-bfff-ffffffffffff',
+    ]);
     for (const e of espace) {
       expect(CLE_GLOBALE > e, `binaire : ${e}`).toBe(true);
       expect(CLE_GLOBALE.localeCompare(e, 'en-US') > 0, `linguistique : ${e}`).toBe(true);

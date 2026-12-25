@@ -39,6 +39,7 @@ describe('le calcul des unités', () => {
     expect(unitesDe('sends.read')).toBe(1);
     expect(unitesDe('contacts.read')).toBe(1);
     expect(unitesDe('mcp.refus')).toBe(1);
+    expect(unitesDe('mcp.protocole')).toBe(1);
   });
 });
 
@@ -85,7 +86,8 @@ describe('le garde en OBSERVATION (aucun seuil posé)', () => {
     await g.demander(demande({ operation: 'contacts.batch', unites: 500 }));
     await g.demander(demande({ operation: 'sends.create', unites: 50 }));
     await g.demander(demande({ operation: 'mcp.call' }));
-    expect((await g.compteurs()).map((c) => c.operation).sort()).toEqual(['contacts.batch', 'mcp.call', 'sends.create']);
+    await g.demander(demande({ operation: 'mcp.protocole' }));
+    expect((await g.compteurs()).map((c) => c.operation).sort()).toEqual(['contacts.batch', 'mcp.call', 'mcp.protocole', 'sends.create']);
   });
 
   it('🔴 les minutes s’agrègent séparément : une rafale ne se dilue pas dans l’heure', async () => {
@@ -217,6 +219,7 @@ describe('les opérations LOURDES ont un plafond de places simultanées', () => 
     expect(estLourde('contacts.read')).toBe(false);
     expect(estLourde('mcp.call')).toBe(false);
     expect(estLourde('mcp.refus')).toBe(false);
+    expect(estLourde('mcp.protocole')).toBe(false);
     // Une création de modèle télécharge un fichier jusqu'à 20 s : elle ne prend pas la place (une par copie) des envois.
     expect(estLourde('templates.create')).toBe(false);
   });

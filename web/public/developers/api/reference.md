@@ -44,7 +44,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 ## Débit
 
 - Un plafond d’appels par minute et par heure, selon l’offre de l’espace.
-- Partagé par toutes les clés de l’espace et le serveur MCP.
+- Partagé par toutes les clés de l’espace et le serveur MCP, où seul un appel d’outil compte.
 - Un appel compte pour un, quel que soit son volume (50 fiches en un lot : un appel).
 - Plafond relevé pour un espace : sur demande.
 

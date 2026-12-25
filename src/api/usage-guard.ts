@@ -53,7 +53,10 @@ export type OperationApi =
   // quota du jour (lire ou resserrer un budget n'envoie rien).
   | 'budget.read'
   | 'budget.write'
+  // Un appel d'outil par `/mcp` (`tools/call`), et à part un message de protocole reçu en POST (`familleDAppel`) : une
+  // unité chacun, hors quota du jour.
   | 'mcp.call'
+  | 'mcp.protocole'
   | 'mcp.refus';
 
 /**

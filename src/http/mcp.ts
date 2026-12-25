@@ -12,6 +12,7 @@ import type { Parole } from '../agences/parole';
 import { traiterPourUneAgence } from '../mcp/agence';
 import { reponseDuMarchand } from '../mcp/marchand';
 import { NOMS_OUTILS_AGENCE, type DepsAgenceMcp } from '../mcp/outils-agence';
+import { familleDeLaRequete } from '../auth/famille-appel';
 
 /** Les noms du catalogue, figé dans le code : seuls eux deviennent un motif de mesure. */
 const NOMS_OUTILS: ReadonlySet<string> = new Set([...OUTILS.map((o) => o.nom), ...NOMS_OUTILS_AGENCE]);
@@ -72,8 +73,9 @@ export function registerMcp(
       sansVente: client !== null && estClientOpenai(client), ia: iaDuClient(client),
     };
 
-    // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête.
-    if (!await compterOuRefuser(usage, req, reply, 'mcp.call')) return reply;
+    // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête. Un
+    // appel d'outil et un message de protocole se comptent à part, par la règle du plafond (`familleDAppel`).
+    if (!await compterOuRefuser(usage, req, reply, familleDeLaRequete(req) === 'appel' ? 'mcp.call' : 'mcp.protocole')) return reply;
 
     reply.header('MCP-Protocol-Version', VERSION_PROTOCOLE);
 

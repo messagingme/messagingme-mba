@@ -44,7 +44,7 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 ## Rate limit
 
 - A cap on calls per minute and per hour, set by the workspace’s plan.
-- Shared by all the workspace’s keys and the MCP server.
+- Shared by all the workspace’s keys and the MCP server, where only a tool call counts.
 - A call counts as one whatever its size (50 records at once: one call).
 - Higher limit for a workspace: on request.
 

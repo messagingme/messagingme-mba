@@ -5,6 +5,7 @@ import { API_KEY_PREFIX } from './api-key-store.pg';
 import { sha256Hex } from '../lib/signature';
 import { ClesResolues, consommerAvecEntetes, consommerEnSilence, type RateLimiter } from './rate-limit';
 import type { PlafondEspace } from './plafond-espace';
+import { familleDeLaRequete, type FamilleAppel } from './famille-appel';
 import { refuser } from '../api/erreurs';
 import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
 import type { AccesOauthLookup } from '../oauth/store.pg';
@@ -88,11 +89,12 @@ const CLE_BUDGET_SPECULATIF = 'lookups-speculatifs';
  *
  * 🔴 Un jeton OAuth ne porte que `mcp:read` et `mcp:write` (CHECK de 0204) : `/v1` et le relais le refusent par
  * leurs droits, sans code de plus. Il compte dans le plafond de l'ESPACE, partagé avec `/v1` (décision du
- * 2026-10-03). Un jeton révoqué, échu, ou dont la personne n'est plus admin ou est désactivée rend 401 : Claude
+ * 2026-10-03) ; un message de protocole de `/mcp`, d'une clé ou d'un jeton, dans les fenêtres du protocole
+ * (`familleDAppel`). Un jeton révoqué, échu, ou dont la personne n'est plus admin ou est désactivée rend 401 : Claude
  * redemande une connexion, que le consentement refusera à un non-admin.
  *
  * En-têtes `x-ratelimit-*` sur les réponses comptées : ceux de l'espace de la clé, ou de sa clé pour le
- * relais. Le 401 d'une clé inconnue et le 429 du budget spéculatif n'en portent aucun (`consommerEnSilence`).
+ * relais. Un message de protocole, le 401 d'une clé inconnue et le 429 du budget spéculatif n'en portent aucun.
  *
  * 🔴 Deux protections, qui ne se remplacent pas : `plafonds` ne compte que des clés qui existent (ce qu'un
  * espace demande) ; `prefiltre` borne les lookups spéculatifs, qu'une rafale de fausses clés toutes
@@ -114,9 +116,9 @@ export function makeRequireApiKey(
   // droit de relais de leur clé, pour que le plafond se prenne avant la base. Clés et jetons partagent la table :
   // leurs empreintes ne se rencontrent pas, et un jeton n'est jamais du relais.
   const connues = new ClesResolues<CleResolue>(1000);
-  const plafonner = (cle: CleResolue, empreinte: string, reply: FastifyReply): Promise<boolean> => (cle.relais
+  const plafonner = (cle: CleResolue, empreinte: string, reply: FastifyReply, famille: FamilleAppel): Promise<boolean> => (cle.relais
     ? consommerAvecEntetes(plafonds.relais, empreinte, reply, 'trop de requêtes', 'rate_limited')
-    : plafonds.espace.consommer(cle.tenantId, reply));
+    : plafonds.espace.consommer(cle.tenantId, reply, famille));
   /** La base, à chaque appel : une révocation, une désactivation ou une rétrogradation prend effet tout de suite. */
   const resoudre = async (empreinte: string, jeton: boolean): Promise<Porteur | null> => {
     if (jeton) {
@@ -154,6 +156,7 @@ export function makeRequireApiKey(
     // Lue une fois : elle décide à la fois du budget spéculatif et du moment où se prend le plafond.
     const vue = connues.valeur(empreinte);
     const connue = vue !== undefined;
+    const famille = familleDeLaRequete(req);
     /**
      * Le budget ne s'applique qu'aux empreintes jamais résolues : un porteur légitime le traverse une fois après
      * un démarrage, et une attaque qui l'épuise ne coupe pas l'API des clients connus. Coût assumé : sous
@@ -173,7 +176,7 @@ export function makeRequireApiKey(
      * sans plafond de clés (qui rouvrirait l'éviction). Un espace suspendu au-delà de son plafond reçoit 429
      * avant 403. Le lookup reste fait à chaque appel accepté : une révocation prend effet tout de suite.
      */
-    if (vue !== undefined && !(await plafonner(vue, empreinte, reply))) return;
+    if (vue !== undefined && !(await plafonner(vue, empreinte, reply, famille))) return;
     const found = await resoudre(empreinte, jeton);
     if (!found) {
       // Elle ne se résout plus (révoquée, échue, ou jamais valide) : elle perd son laissez-passer et repasse
@@ -186,7 +189,7 @@ export function makeRequireApiKey(
     const resolue: CleResolue = { tenantId: found.tenantId, relais: found.scopes.includes(DROIT_RELAIS) };
     connues.retenir(empreinte, resolue);
     // Première résolution dans ce process : le plafond se prend ici, sur une clé qui existe.
-    if (!connue && !(await plafonner(resolue, empreinte, reply))) return;
+    if (!connue && !(await plafonner(resolue, empreinte, reply, famille))) return;
     /**
      * 🔴 L'arrêt d'urgence d'un espace s'étend à la surface publique : un espace `locked` perd `/v1` et `/mcp`,
      * les deux portes par où des messages partent. 403 et non 401 : la clé est bonne, un 401 ferait régénérer

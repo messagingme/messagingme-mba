@@ -27,9 +27,9 @@ import { journaliser } from '../lib/journal';
 export const FENETRE_GLOBALE_MS = 10_000;
 
 /**
- * La clé du compteur de la plateforme (`compteurs_debit`). 🔴 Elle se trie APRÈS `api.heure|` et `api.minute|`, dans
- * l'ordre binaire comme dans l'ordre linguistique : `PgCompteurDebit` verrouille ses lignes `order by cle`, et celle que
- * TOUS les appels se disputent doit être prise en dernier, donc tenue le moins longtemps (tenu par son test).
+ * La clé du compteur de la plateforme (`compteurs_debit`). 🔴 Elle se trie APRÈS celles de l'espace
+ * (`api.heure|`, `api.minute|`, `api.protocole.`), dans l'ordre binaire comme dans l'ordre linguistique :
+ * `PgCompteurDebit` verrouille ses lignes `order by cle`, et celle que TOUS les appels se disputent doit être prise en dernier, donc tenue le moins longtemps (tenu par son test).
  */
 export const CLE_GLOBALE = 'api.zz-plateforme';
 

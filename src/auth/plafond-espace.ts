@@ -4,12 +4,16 @@ import { restantDe, type CompteurDebit, type EtatFenetre, type VerdictDebit } fr
 import { journaliser } from '../lib/journal';
 import { FENETRE_GLOBALE_MS, MESSAGE_PLATEFORME_SATUREE, type PlafondGlobal } from './plafond-global';
 import type { Limites } from '../offres/offres';
+import type { FamilleAppel } from './famille-appel';
 
 /**
  * Le plafond de l'API publique par espace, commun à toutes les clés d'un espace, `/v1` et `/mcp` confondus,
  * sur deux fenêtres appliquées ensemble (minute et heure) : compté par clé, un espace à dix clés aurait dix
  * fois le débit. Il compte des appels, pas du travail (un lot de 50 fiches vaut un appel) : le travail se
  * mesure dans `src/api/usage-guard.ts`.
+ *
+ * Les messages de protocole de `/mcp` (`src/auth/famille-appel.ts`) ont leurs deux fenêtres à eux, sous leurs propres
+ * clés : une IA qui rouvre sa session à chaque action ne dépense pas les appels de l'espace.
  *
  * La clé du relais du Meta Business Agent garde son propre compteur et n'entre jamais ici
  * (`makeRequireApiKey`) : un intégrateur qui charge l'API ne doit pas priver l'agent de Meta de ses outils.
@@ -30,6 +34,19 @@ export const PLAFOND_API_DEFAUT = { minute: 60, heure: 1000 } as const;
 
 export const FENETRE_MINUTE_MS = 60_000;
 export const FENETRE_HEURE_MS = 3_600_000;
+
+/**
+ * Combien de messages de protocole de `/mcp` pour un appel permis, sur la même fenêtre. Trois : une session rouverte à
+ * chaque action coûte `initialize`, sa notification `notifications/initialized` et parfois `tools/list`. C'est donc le
+ * plafond d'appels qui mord en premier, jamais celui du protocole, pour une IA qui se tient bien.
+ */
+export const MESSAGES_DE_PROTOCOLE_PAR_APPEL = 3;
+
+/**
+ * Le plus grand plafond que le compteur sait lire (`int` de Postgres), et le plus grand réglage d'espace : multiplié, il
+ * déborderait, et le compteur en erreur laisserait passer sans rien compter.
+ */
+const PLAFOND_COMPTABLE_MAX = 2_147_483_647;
 
 /**
  * Combien de temps le réglage d'un espace reste en mémoire avant relecture. Court, et remplacé à l'écriture
@@ -194,7 +211,16 @@ export class ReglagesPlafondEnCache implements LecteurReglagePlafond {
 }
 
 /**
- * Les deux fenêtres d'un espace : un appel passe s'il reste de la place dans chacune, et refusé il ne
+ * Les fenêtres de chaque famille : leurs clés, et leur plafond pour celui des appels (0, aucun plafond, reste 0). 🔴 Les
+ * préfixes se trient AVANT `CLE_GLOBALE` (`plafond-global.ts`), la ligne que tous se disputent, verrouillée en dernier.
+ */
+export const FAMILLES: Readonly<Record<FamilleAppel, { prefixe: string; facteur: number }>> = {
+  appel: { prefixe: 'api.', facteur: 1 },
+  protocole: { prefixe: 'api.protocole.', facteur: MESSAGES_DE_PROTOCOLE_PAR_APPEL },
+};
+
+/**
+ * Les deux fenêtres d'un espace, pour chaque famille : un appel passe s'il reste de la place dans chacune, et refusé il ne
  * consomme rien, ni la minute ni l'heure (le compteur les compte toutes ou aucune).
  */
 export class PlafondEspace {
@@ -231,13 +257,18 @@ export class PlafondEspace {
    * parti. Les en-têtes décrivent la fenêtre la plus proche de son plafond. Au refus, `retry-after` vaut
    * l'attente de la fenêtre pleine qui se libère le plus tard : réessayer à la fin de la minute quand l'heure
    * est pleine rendrait un second 429.
+   *
+   * Un message de protocole se compte dans les fenêtres de sa famille, sans rien prendre aux appels, et ne pose aucun
+   * `x-ratelimit-*`, accepté ou refusé : ces en-têtes décrivent la fenêtre des appels, et deux fenêtres qui y alterneraient
+   * tromperaient un client.
    */
-  async consommer(tenantId: string, reply: FastifyReply): Promise<boolean> {
+  async consommer(tenantId: string, reply: FastifyReply, famille: FamilleAppel): Promise<boolean> {
+    const { prefixe, facteur } = FAMILLES[famille];
     const [reglage, offre] = await Promise.all([this.reglages.reglage(tenantId), this.limitesDeLOffre(tenantId)]);
     const fenetres = [
       { nom: 'minute', dureeMs: FENETRE_MINUTE_MS, max: valeurEffective(reglage.minute, offre.appelsMinute, this.defauts.minute) },
       { nom: 'heure', dureeMs: FENETRE_HEURE_MS, max: valeurEffective(reglage.heure, offre.appelsHeure, this.defauts.heure) },
-    ].filter((f) => f.max > 0);
+    ].filter((f) => f.max > 0).map((f) => ({ ...f, max: Math.min(f.max * facteur, PLAFOND_COMPTABLE_MAX) }));
     const plateforme = await this.global.fenetre(tenantId);
     if (fenetres.length === 0 && plateforme === null) return true;
     // Une part Free arrondie à 0 refuse tout Free sans compter : le compteur refuse un plafond nul comme une faute d'appel.
@@ -250,7 +281,7 @@ export class PlafondEspace {
     let verdict: VerdictDebit;
     try {
       verdict = await this.compteur.compter([
-        ...fenetres.map((f) => ({ cle: `api.${f.nom}|${tenantId}`, dureeMs: f.dureeMs, max: f.max })),
+        ...fenetres.map((f) => ({ cle: `${prefixe}${f.nom}|${tenantId}`, dureeMs: f.dureeMs, max: f.max })),
         ...(plateforme ? [plateforme.comptage] : []),
       ]);
     } catch (err) {
@@ -275,17 +306,19 @@ export class PlafondEspace {
       }
       // Une fenêtre au moins est pleine (c'est la seule raison d'un refus) ; le repli sur toutes n'est qu'une ceinture.
       const bloquante = (pleines.length > 0 ? pleines : etats).reduce((a, b) => (b.etat.finMs > a.etat.finMs ? b : a));
-      annoncer(reply, bloquante.max, 0, bloquante.etat.finMs);
+      if (famille === 'appel') annoncer(reply, bloquante.max, 0, bloquante.etat.finMs);
       await refuserTropDeRequetes(
         reply,
         bloquante.etat.finMs - verdict.maintenantMs,
-        `trop de requêtes : plafond de l’espace atteint, ${bloquante.max} appels par ${bloquante.nom}`,
+        famille === 'appel'
+          ? `trop de requêtes : plafond de l’espace atteint, ${bloquante.max} appels par ${bloquante.nom}`
+          : `trop de messages de protocole MCP, ${bloquante.max} par ${bloquante.nom} au plus : gardez la session ouverte entre deux appels d’outils`,
         'rate_limited',
       );
       return false;
     }
     // Aucune fenêtre de l'espace active : aucun en-tête. Annoncer une limite de 0 sur un appel accepté serait faux.
-    if (etats.length === 0) return true;
+    if (etats.length === 0 || famille === 'protocole') return true;
     const annoncee = etats.reduce((a, b) => (restantDe(b.etat) < restantDe(a.etat) ? b : a));
     annoncer(reply, annoncee.max, restantDe(annoncee.etat), annoncee.etat.finMs);
     return true;

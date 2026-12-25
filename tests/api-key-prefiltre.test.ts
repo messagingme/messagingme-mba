@@ -269,7 +269,7 @@ describe('ce que le pré-filtre ne doit PAS casser', () => {
     const vraiTake = plafonds.relais.take.bind(plafonds.relais);
     plafonds.relais.take = (cle: string, max?: number) => { vues.push(cle); return vraiTake(cle, max); };
     const vraiConsommer = plafonds.espace.consommer.bind(plafonds.espace);
-    plafonds.espace.consommer = (cle, reply) => { vues.push(cle); return vraiConsommer(cle, reply); };
+    plafonds.espace.consommer = (cle, reply, famille) => { vues.push(cle); return vraiConsommer(cle, reply, famille); };
     const relais = cleBienFormee('secret_du_relais');
     const client = cleBienFormee('secret_de_production');
     const store: ApiKeyLookup = {

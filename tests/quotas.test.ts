@@ -45,7 +45,7 @@ describe('le jour civil de Paris', () => {
   it('les familles : modèles, réponses et fiches seulement ; lectures, catalogues et MCP hors quota (spec offres v2)', () => {
     const attendu: Record<OperationApi, 'modeles' | 'reponses' | 'fiches' | null> = {
       'sends.create': 'modeles', 'messages.send': 'reponses', 'messages.reponse_application': null, 'contacts.batch': 'fiches', 'contacts.upsert': 'fiches',
-      'contacts.read': null, 'sends.read': null, 'catalogues.read': null, 'conversations.read': null, 'mcp.call': null, 'mcp.refus': null,
+      'contacts.read': null, 'sends.read': null, 'catalogues.read': null, 'conversations.read': null, 'mcp.call': null, 'mcp.protocole': null, 'mcp.refus': null,
       'templates.create': null, 'templates.read': null, 'scenarios.write': null, 'scenarios.read': null, 'webhooks.read': null, 'webhooks.write': null, 'contacts.admin': null, 'budget.read': null, 'budget.write': null,
     };
     for (const [op, f] of Object.entries(attendu)) expect(familleDe(op as OperationApi), op).toBe(f);
@@ -141,6 +141,7 @@ describe('🔴 le garde d’usage applique les quotas', () => {
     expect((await g.demander(demande('contacts.batch', 1))).accepte).toBe(false);
     for (let i = 0; i < 5; i += 1) expect((await g.demander(demande('contacts.read'))).accepte).toBe(true);
     expect((await g.demander(demande('mcp.call'))).accepte).toBe(true);
+    expect((await g.demander(demande('mcp.protocole'))).accepte).toBe(true);
   });
 
   it('🔴 un espace ne paie pas pour son voisin', async () => {

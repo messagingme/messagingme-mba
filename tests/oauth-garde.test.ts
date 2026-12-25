@@ -173,13 +173,16 @@ const avec = (bearer: string) => ({ authorization: `Bearer ${bearer}`, 'content-
 describe('la garde : un jeton mbo_ dans le vrai câblage', () => {
   it('🔴 le plafond de l’ESPACE est commun aux clés et aux jetons', async () => {
     const server = monter({ apiParMinute: 2 });
-    // `GET /mcp` rend 405 APRÈS la garde : l'appel le plus simple qui traverse le plafond.
-    expect((await server.inject({ method: 'GET', url: '/mcp', headers: avec(CLE) })).statusCode).toBe(405);
-    expect((await server.inject({ method: 'GET', url: '/mcp', headers: avec(JETON.brut) })).statusCode).toBe(405);
-    expect((await server.inject({ method: 'GET', url: '/mcp', headers: avec(JETON.brut) })).statusCode).toBe(429);
-    expect((await server.inject({ method: 'GET', url: '/mcp', headers: avec(CLE) })).statusCode).toBe(429);
+    // Un `tools/call` d'un outil inconnu : l'appel d'outil le plus simple, compté par le plafond.
+    const appeler = (bearer: string) => server.inject({
+      method: 'POST', url: '/mcp', headers: avec(bearer), payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'outil_inconnu' } },
+    });
+    expect((await appeler(CLE)).statusCode).toBe(200);
+    expect((await appeler(JETON.brut)).statusCode).toBe(200);
+    expect((await appeler(JETON.brut)).statusCode).toBe(429);
+    expect((await appeler(CLE)).statusCode).toBe(429);
     // L'espace voisin n'a rien payé.
-    expect((await server.inject({ method: 'GET', url: '/mcp', headers: avec(cleApiDeTest('oauth_garde_t2')) })).statusCode).toBe(405);
+    expect((await appeler(cleApiDeTest('oauth_garde_t2'))).statusCode).toBe(200);
     await server.close();
   });
 

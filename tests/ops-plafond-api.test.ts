@@ -94,8 +94,11 @@ function monter(apiParMinute = 2, quotaFichesJour = 300, debit?: CompteurDebit, 
 
 type Serveur = ReturnType<typeof monter>['server'];
 const cle = (c: string) => ({ authorization: `Bearer ${c}` });
-/** `GET /mcp` rend 405 APRÈS la garde : c'est l'appel le plus simple qui traverse le plafond. */
-const mcp = (s: Serveur, c: string) => s.inject({ method: 'GET', url: '/mcp', headers: cle(c) });
+/** Un `tools/call` d'un outil inconnu : l'appel d'outil le plus simple, compté par le plafond, sans toucher à un magasin. */
+const mcp = (s: Serveur, c: string) => s.inject({
+  method: 'POST', url: '/mcp', headers: { ...cle(c), 'content-type': 'application/json' },
+  payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'outil_inconnu' } },
+});
 const contact = (s: Serveur, c: string) => s.inject({
   method: 'POST', url: '/v1/contacts', headers: { ...cle(c), 'content-type': 'application/json' }, payload: { phone: '+33612345678' },
 });
@@ -107,7 +110,7 @@ const relais = (s: Serveur) => s.inject({
 describe('le plafond de l’espace, par le vrai câblage', () => {
   it('🔴 `/v1` et `/mcp` partagent LE MÊME plafond, et deux clés du même espace aussi', async () => {
     const { server } = monter(2);
-    expect((await mcp(server, CLE_A)).statusCode).toBe(405);
+    expect((await mcp(server, CLE_A)).statusCode).toBe(200);
     expect((await contact(server, CLE_B)).statusCode).toBe(200);
     const refusMcp = await mcp(server, CLE_A);
     expect(refusMcp.statusCode).toBe(429);
@@ -134,8 +137,8 @@ describe('le plafond de l’espace, par le vrai câblage', () => {
   it('🔴 et le relais ne consomme rien du plafond de l’espace', async () => {
     const { server } = monter(2);
     for (let i = 0; i < 5; i += 1) expect((await relais(server)).statusCode).toBe(200);
-    expect((await mcp(server, CLE_A)).statusCode).toBe(405);
-    expect((await mcp(server, CLE_A)).statusCode).toBe(405);
+    expect((await mcp(server, CLE_A)).statusCode).toBe(200);
+    expect((await mcp(server, CLE_A)).statusCode).toBe(200);
     await server.close();
   });
 
@@ -256,7 +259,7 @@ describe('la route d’exploitation /ops/plafond-api/:tenantId', () => {
       reponsesJour: { reglage: null, defaut: 2000, effectif: 2000 },
       fichesJour: { reglage: null, defaut: 300, effectif: 300 },
     });
-    for (let i = 0; i < 30; i += 1) expect((await mcp(server, CLE_A)).statusCode).toBe(405);
+    for (let i = 0; i < 30; i += 1) expect((await mcp(server, CLE_A)).statusCode).toBe(200);
     expect((await mcp(server, CLE_A)).statusCode).toBe(429);
     await server.close();
   });
@@ -306,8 +309,8 @@ describe('la route d’exploitation /ops/plafond-api/:tenantId', () => {
     });
 
     // Deux places de plus dans la MÊME minute, tout de suite : le cache a été vidé.
-    expect((await mcp(server, CLE_A)).statusCode).toBe(405);
-    expect((await mcp(server, CLE_A)).statusCode).toBe(405);
+    expect((await mcp(server, CLE_A)).statusCode).toBe(200);
+    expect((await mcp(server, CLE_A)).statusCode).toBe(200);
     expect((await mcp(server, CLE_A)).statusCode).toBe(429);
     // L'espace voisin n'a pas bougé : toujours deux.
     await contact(server, CLE_T2);
@@ -377,7 +380,7 @@ describe('la route d’exploitation /ops/plafond-api/:tenantId', () => {
       v1: { apiKeys: new Cles(), oauth: aucunJetonOauth, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as never },
     });
     expect((await server.inject({ method: 'GET', url: `/ops/plafond-api/${T1}`, headers: ops })).statusCode).toBe(404);
-    expect((await mcp(server, CLE_A)).statusCode).toBe(405);
+    expect((await mcp(server, CLE_A)).statusCode).toBe(200);
     expect((await mcp(server, CLE_A)).statusCode).toBe(429);
     await server.close();
   });

@@ -208,15 +208,40 @@ describe('le 401 de /mcp annonce la connexion OAuth', () => {
     const v1 = await server.inject({ method: 'POST', url: '/v1/contacts', headers: entetes(API), payload: { phone: '+33612345678' } });
     expect(v1.statusCode).toBe(401);
     expect(v1.headers['www-authenticate']).toBeUndefined();
-    const suspendu = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON_SUSPENDU.brut), payload: ping });
+    const suspendu = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON_SUSPENDU.brut), payload: appeler('outil_inconnu', {}) });
     expect(suspendu.statusCode).toBe(403);
     expect(suspendu.headers['www-authenticate']).toBeUndefined();
-    const ok = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON.brut), payload: ping });
+    const ok = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON.brut), payload: appeler('outil_inconnu', {}) });
     expect(ok.statusCode).toBe(200);
     expect(ok.headers['www-authenticate']).toBeUndefined();
-    const trop = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON.brut), payload: ping });
+    const trop = await server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON.brut), payload: appeler('outil_inconnu', {}) });
     expect(trop.statusCode).toBe(429);
     expect(trop.headers['www-authenticate']).toBeUndefined();
+    await server.close();
+  });
+});
+
+describe('le plafond de /mcp, par la vraie route : les appels d’outils d’un côté, le protocole de l’autre', () => {
+  it('🔴 initialize puis tools/call, chacun dans sa famille : le protocole ne prend rien aux appels, ni l’inverse', async () => {
+    const { server } = monter({ apiParMinute: 2 });
+    const poster = (payload: object) => server.inject({ method: 'POST', url: '/mcp', headers: entetes(API, JETON.brut), payload });
+    const initialiser = { jsonrpc: '2.0', id: 1, method: 'initialize' };
+    for (let i = 0; i < 2; i += 1) {
+      const ouverture = await poster(initialiser);
+      expect(ouverture.statusCode).toBe(200);
+      expect(ouverture.headers['x-ratelimit-limit']).toBeUndefined();
+      expect((await poster({ jsonrpc: '2.0', method: 'notifications/initialized' })).statusCode).toBe(202);
+      const appel = await poster(appeler('outil_inconnu', {}));
+      expect(appel.statusCode).toBe(200);
+      expect([appel.headers['x-ratelimit-limit'], appel.headers['x-ratelimit-remaining']]).toEqual(['2', String(1 - i)]);
+    }
+    // Les appels à bout, le protocole a encore deux places sur six : une session s'ouvre, puis lui aussi refuse.
+    expect((await poster(appeler('outil_inconnu', {}))).json()).toMatchObject({ error: expect.stringContaining('plafond de l’espace atteint, 2 appels') });
+    expect((await poster(initialiser)).statusCode).toBe(200);
+    expect((await server.inject({ method: 'GET', url: '/mcp', headers: entetes(API, JETON.brut) })).statusCode).toBe(405);
+    const trop = await poster(initialiser);
+    expect(trop.statusCode).toBe(429);
+    expect(trop.json()).toMatchObject({ code: 'rate_limited', error: expect.stringContaining('gardez la session ouverte') });
     await server.close();
   });
 });

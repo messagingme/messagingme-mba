@@ -151,12 +151,17 @@ describe('l’usage de l’API publique est COMPTÉ', () => {
     });
     await server.inject({ method: 'GET', url: '/v1/sends/send-inconnu', headers: entetes });
     await server.inject({ method: 'POST', url: '/mcp', headers: entetes, payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' } });
+    await server.inject({ method: 'POST', url: '/mcp', headers: entetes, payload: { jsonrpc: '2.0', method: 'notifications/initialized' } });
+    await server.inject({ method: 'POST', url: '/mcp', headers: entetes, payload: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'outil_inconnu' } } });
     await server.inject({ method: 'GET', url: '/mcp', headers: entetes });
 
     const parOperation = await totaux(usage);
     expect(Object.keys(parOperation).sort()).toEqual(
-      ['contacts.batch', 'contacts.read', 'contacts.upsert', 'mcp.call', 'mcp.refus', 'sends.create', 'sends.read'],
+      ['contacts.batch', 'contacts.read', 'contacts.upsert', 'mcp.call', 'mcp.protocole', 'mcp.refus', 'sends.create', 'sends.read'],
     );
+    // Un appel d'outil d'un côté, les messages du protocole de l'autre (`src/auth/famille-appel.ts`).
+    expect(parOperation['mcp.call']).toMatchObject({ appels: 1, unites: 1 });
+    expect(parOperation['mcp.protocole']).toMatchObject({ appels: 2, unites: 2 });
     // 🔴 LE TRAVAIL, PAS L'APPEL : un lot de 2 contacts coûte 2, un envoi de 3 destinataires coûte 3.
     expect(parOperation['contacts.batch']).toMatchObject({ appels: 1, unites: 2 });
     expect(parOperation['sends.create']).toMatchObject({ appels: 1, unites: 3 });
