@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : le devis en PDF joint à la relance
+
+La recette « Relancer un devis » du CSM envoyait un texte, quand beaucoup de clients font leurs devis en PDF. Plan
+`docs/superpowers/plans/2026-12-25-devis-pdf-joint-a-la-relance.md`. En direct, sans migration, une relecture.
+
+- **Un fichier de la médiathèque n'a pas d'adresse, malgré son adresse.** `/m/` ne sert que les images : le PDF déposé par le bouton du CSM
+  donnait une adresse que notre propre téléchargement refusait. Il se lit désormais par son code, dans l'espace de l'appelant, partout où un PDF
+  se donne par son adresse.
+- **Le cache des fichiers d'un bloc aurait envoyé l'ancien devis.** Il garde sept jours ce qu'il a lu à une adresse, ce qui convient à une image
+  de campagne et trahit un devis refait sous la même adresse. Celui de la fiche se recopie donc à chaque envoi.
+- **La date et le PDF s'écrivent ensemble.** Une date notée sans son PDF ferait partir le devis précédent, encore sur la fiche : la recette le dit
+  au CSM au lieu de l'espérer.
+- **Partent avec lui deux correctifs du CSM** : la question qu'il pose en notant la fiche d'un besoin n'est plus reposée au tour suivant, et l'encadré
+  d'une création dit de remplir d'abord et de cliquer en dernier (essai 435 : le bouton grisé se faisait cliquer avant la clé).
+
 ## 2026-12-25 : le serveur sait vendre en cinq devises, et n'en vend encore qu'une (migration 0392)
 
 Lot 1 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`, demandé par Julien : des prix ronds et fixes en euros, dollars, livres
