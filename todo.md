@@ -2791,7 +2791,7 @@ renommage, les clés des champs supprimés), le BSUID noté en partie dans la pa
 
 - La recette complète (attente, condition, appel API, fonction JS, « Aller à », e-mail, RCS, formulaire, envoi au MBA) :
   la brique du plan qui la porte (B10), le pilote n'a besoin que de la Question et de l'Action.
-- Une Question qui attend un fichier, une valeur de champ « maintenant » ou « dernière saisie », la valeur d'un champ
+- Une valeur de champ « maintenant » ou « dernière saisie », la valeur d'un champ
   jugée selon son type à l'écriture (aujourd'hui le moteur la juge à l'envoi).
 - De la relecture du lot E (aucun rouge ; réglés avant de pousser : les champs de base refusés sur un espace neuf, la
   relance au-delà de 24 h annoncée comme possible, une recette relue que l'écriture refuserait, le libellé des champs

@@ -1309,12 +1309,12 @@ attente (console ou Claude) fait refuser la publication directe qui l'effacerait
 
 🔴 **La Question et l'Action dans la recette (lot 1 du CSM virtuel, B5)** : `question` compile vers le bloc que la
 console pose, champ pour champ (`body`, `rows`, `buttonLabel`, `champReponse`, `rangerLigne`, `timeoutValue`,
-`timeoutUnit`, sorties `row:<i>`, libre et `timeout`) ; `action` vers un bloc `action` (première opération à plat, les
+`timeoutUnit`, `attendreFichier`, `genresFichier`, sorties `row:<i>`, `fichier`, libre et `timeout`) ; `action` vers un bloc `action` (première opération à plat, les
 suivantes dans `data.suite`, `web/lib/partage/actions-bloc.ts` : `add_tag`, `remove_tag`, `set_field` à valeur fixe,
 `clear_field`). Les bornes sont celles du moteur (`QUESTION_LIMITES`, `QUESTION_MAX_ROWS`, l'échéance du bloc Attente,
 30 jours) et chacune est annoncée au modèle et au contrat de `/v1`. Une échéance va avec sa suite `sans_reponse`, jamais
-seule, et l'inverse ; avec un menu, la réponse écrite est `autre_reponse`, sans menu `suite`. La relecture ne rend
-une Question que si la recette la redonne : une Question qui attend un fichier, une échéance non entière ou sans
+seule, et l'inverse, comme `fichiers_attendus` avec `fichier_recu` ; avec un menu, la réponse écrite est `autre_reponse`, sans menu `suite`. La relecture ne rend
+une Question que si la recette la redonne : une attente de fichier ou une échéance non entière sans leur
 sortie, une ligne sans suite, une opération de consentement ou à valeur « maintenant » ou « dernière saisie » restent à
 la console, et une recette relue que `lireRecette` refuserait aussi (deux lignes au même titre réglées dans la
 console) : `get_scenario` ne rend jamais ce que `update_scenario` refuse. `signatureDe` compte les lignes et l'échéance
@@ -9271,8 +9271,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   autre outil du catalogue se trouve (`chercher_outils`, des mots-clés en anglais), se lit (`lire_outil`) et s'appelle
   (`appeler_outil`, ses `arguments` à `{}` par défaut, ce que son schéma annoncé dit) à la demande. Le catalogue se
   garde pour la vie du processus, jamais vide : une lecture de `tools/list` en échec se redemande. Un appel, direct ou
-  générique, passe dans cet ordre : un nom du catalogue (un outil hors du socle appelé par son nom renvoie à
-  `appeler_outil`), jamais une exclusion (`jamaisDansLaConsole` : effacement, déconnexion, révocation, connexion, geste
+  générique, passe dans cet ordre : un nom du catalogue (hors du socle, une lecture appelée par son nom part telle quelle,
+  une écriture renvoie à `lire_outil` puis `appeler_outil`), jamais une exclusion (`jamaisDansLaConsole` : effacement, déconnexion, révocation, connexion, geste
   sur les accès, secret, écriture à un contact sans clic), puis la politique de la séance (`PolitiqueCsm`, requise,
   donnée par l'appelant et jamais stockée : `console`, une écriture seulement si la console sait la montrer,
   `aSonEcran` ; `suivi`, rien hors de sa liste et du bouton du oui). 🔴 **Une exclusion n'est jamais appelée** : un

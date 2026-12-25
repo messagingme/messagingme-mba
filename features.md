@@ -4682,6 +4682,11 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   modèle à faire approuver par Meta ni accord marketing à attester ; quand l'intégration Calendly est branchée, un lien
   Calendly y reçoit de quoi rattacher la réservation au contact. Un scénario de la console qui porte un tel bouton se
   relit par sa recette (une adresse à variable reste à la console), et la simulation montre le bouton.
+  ✅ **Une question qui attend un fichier dans la recette** (2026-12-25) : « Attendre un fichier » de la console, avec ses
+  types (photo, PDF, autre document, vidéo, vocal) et sa suite « Fichier reçu », obligatoire. On demande donc à Claude ou à
+  l'accompagnement de la console « quand mon client envoie la photo de sa facture… » : il monte le parcours, le relit et le
+  simule. Rien dans un parcours ne lit ce que montre le fichier, agent IA compris : un appel API le donne à votre service
+  de lecture, ou votre équipe l'ouvre dans l'Inbox.
   🔴 **Par l'API, toute écriture publie aussitôt**, sans brouillon : le scénario n'écrit à personne tant qu'un envoi
   ou le répondeur ne le lance pas. Un template encore en revue chez Meta fait refuser l'appel entier.
   ⚠️ **L'API ne modifie et ne supprime que ses propres scénarios** : un scénario dessiné dans la console reste à la
@@ -8208,8 +8213,8 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   le bloc « Envoyer au MBA » : le parcours s'arrête et l'agent de Meta prend la conversation (éteint, l'équipe).
 - **Lire tout scénario, et supprimer un scénario de la console, depuis Claude** (2026-12-02, formule Pro et au-delà, comme
   le Builder ; lot 1 du CSM virtuel, B10, livraison 7g-6) : Claude relit n'importe quel scénario (`get_scenario`). Ce
-  qu'une recette ne sait pas dire (un « Aller à », des branches qui se rejoignent, un carrousel, le fichier attendu d'une
-  question, un bloc « Assigner » qui vise à la fois une personne et un groupe, une condition sur le consentement, un
+  qu'une recette ne sait pas dire (un « Aller à », des branches qui se rejoignent, un carrousel,
+  un bloc « Assigner » qui vise à la fois une personne et un groupe, une condition sur le consentement, un
   message RCS...) se lit quand
   même, bloc par bloc : ce que fait chaque bloc, et où mène chacune de ses sorties (pour un carrousel, la carte et le
   bouton) ; le réécrire reste à l'éditeur de la console, et Claude le dit. Il dit aussi ce qui lance le scénario : ses

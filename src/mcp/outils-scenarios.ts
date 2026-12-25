@@ -1,4 +1,5 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
+import { GENRES_PIECE, type GenrePiece } from '../../web/lib/partage/question-piece';
 import {
   MAX_REPONSES_RAPIDES, MAX_TEXTE_REPONSE_RAPIDE, TEXTE_MAX_AVEC_FICHIER_OU_BOUTON, TEXTE_MAX_SIMPLE,
 } from '../../web/lib/partage/message-rapide';
@@ -175,13 +176,18 @@ const FORME_ETAPE = 'A step is an object with EXACTLY ONE of these forms. '
   + 'scenario. Without membre or groupe, to the shared pool; "membre": a member id (list_members), the conversation is '
   + 'assigned to them; "groupe": a group id (list_groups, Business and Enterprise plans), its rule hands it to an agent or '
   + 'the group keeps it; never both. '
-  + '(5) { "question": { "texte", "champ"?, "bouton"?, "ranger_choix"?, "sans_reponse_apres"? }, "menu"?, "autre_reponse"?, '
-  + `"suite"?, "sans_reponse"? }: asks the contact and waits for the answer. "texte": ${TEXTE_QUESTION_MAX} characters. "champ": a `
+  + '(5) { "question": { "texte", "champ"?, "bouton"?, "ranger_choix"?, "fichiers_attendus"?, "sans_reponse_apres"? }, "menu"?, '
+  + `"fichier_recu"?, "autre_reponse"?, "suite"?, "sans_reponse"? }: asks the contact and waits for the answer. "texte": ${TEXTE_QUESTION_MAX} characters. "champ": a `
   + 'field key (list_fields) that stores the written answer. "menu": a WhatsApp list of up to '
   + `${LIGNES_MENU_MAX} lines { "titre", "description"?, "suite" } (titre ${TITRE_LIGNE_MAX} characters, distinct; description `
   + `${DESCRIPTION_LIGNE_MAX}); EVERY line needs its step; with a menu, "bouton" (${BOUTON_MENU_MAX} characters) labels the button `
   + 'that opens the list, "ranger_choix": true stores the chosen title in "champ", and "autre_reponse" is the step when the '
-  + 'contact writes; without a menu, "suite" is the step after the answer. "sans_reponse_apres": { "valeur": a whole number '
+  + 'contact writes; without a menu, "suite" is the step after the answer. "fichiers_attendus": the question waits for a file '
+  + `(a photo of an invoice, a PDF), one or more of ${GENRES_PIECE.map((g) => `"${g}"`).join(', ')}, by its real type: then `
+  + '"fichier_recu" (required with it, refused without) is played, and a file of another type goes like a written answer. "champ" '
+  + 'receives a dated mention, never the file; an appel_api step placed after, whose call takes that field as a variable, sends '
+  + 'a link to the file in its place, valid 15 minutes: that is how a system of the client stores or reads it (without "champ", '
+  + 'the call has no file). No step reads what a file says. "sans_reponse_apres": { "valeur": a whole number '
   + `from 1, "unite": ${UNITES_ECHEANCE.map((u) => `"${u}"`).join(', ')} }, ${ECHEANCE_MAX_JOURS} days at most: then "sans_reponse" `
   + '(required with it, refused without) is played, e.g. { "humain": {} }. A reminder there must respect the 24-hour '
   + 'window: a free message or a question reaches the contact only within 24 hours of their last message; beyond, '
@@ -322,7 +328,9 @@ function reponsesSimulees(brut: unknown): ReponseSimulee[] {
     if (cles.length === 1 && typeof o.clic === 'string' && o.clic.trim() !== '') return o.clic.length <= CHOIX_SIMULE_MAX ? { clic: o.clic } : trop('clic', CHOIX_SIMULE_MAX);
     // La sortie d'un agent IA, que la simulation ne joue jamais (7g-9).
     if (cles.length === 1 && typeof o.sortie_agent === 'string' && o.sortie_agent.trim() !== '') return o.sortie_agent.length <= CHOIX_SIMULE_MAX ? { sortie_agent: o.sortie_agent } : trop('sortie_agent', CHOIX_SIMULE_MAX);
-    throw new RefusOutil(`paramètre « reponses[${i}] » : exactement un de { "choix": texte }, { "texte": texte }, { "sans_reponse": true }, { "formulaire_rempli": true }, { "clic": texte }, { "sortie_agent": texte }`, 'invalid_args');
+    // Un fichier envoyé par le contact fictif, par son genre (la Question qui attend un fichier).
+    if (cles.length === 1 && GENRES_PIECE.includes(o.fichier as GenrePiece)) return { fichier: o.fichier as GenrePiece };
+    throw new RefusOutil(`paramètre « reponses[${i}] » : exactement un de { "choix": texte }, { "texte": texte }, { "sans_reponse": true }, { "formulaire_rempli": true }, { "clic": texte }, { "sortie_agent": texte }, { "fichier": ${GENRES_PIECE.join(' | ')} }`, 'invalid_args');
   });
 }
 
@@ -390,8 +398,8 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'has a published version), recette and empreinte of the published version (null for a scenario that only exists as '
       + 'a draft, or whose published version a recipe cannot say), and brouillon, the draft waiting to be published, with '
       + 'its own recette and empreinte (null without draft; brouillonNonDecrit: a draft from the console that a recipe '
-      + 'cannot say). What a recipe cannot say (a "Go to" step, branches that join, a carousel, a file awaited by a '
-      + 'question, a team hand-off aimed at both a member and a group, a condition on consent...) is read anyway, as a '
+      + 'cannot say). What a recipe cannot say (a "Go to" step, branches that join, a carousel, '
+      + 'a team hand-off aimed at both a member and a group, a condition on consent...) is read anyway, as a '
       + 'read-only view: graph (the published version) and draft_graph (the draft), null when a recipe says them. Each '
       + 'holds not_describable (why; only the console editor rewrites it, update_scenario cannot), entry (the id of the '
       + 'first block) and blocks: id, code (nod_), type, name, summary (its line in the console), content (what it does) '
@@ -429,15 +437,15 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
       + 'a link without one wakes nothing, said as reponse_impossible), { "sortie_agent": the output an AI agent leaves by, '
       + 'among attente.reponse.sorties_agent: one of its stop rule codes, humain, sans_source, plafond or echec }: an AI agent '
       + 'is never played, it is named in non_joue, and this answer (or { "sans_reponse": true }, its no-reply delay) says '
-      + 'which output it takes; without one, the simulation stops at the agent (agent_ia). A Condition plays on the '
+      + `which output it takes; without one, the simulation stops at the agent (agent_ia); { "fichier": ${GENRES_PIECE.join(' | ')} }, `
+      + 'a file the contact sends: one of attente.reponse.fichiers plays fichier_recu, any other goes like a written answer. A Condition plays on the '
       + 'fictitious record (contact.champs, contact.etiquettes) and takes the branch the scenario would. The contact has just written when the scenario '
       + 'starts with a message; started by a template, it is held as not having written until its first answer (the window '
       + 'stays closed). A wait or a delay of 24 hours or more without a reply closes the WhatsApp window, as in production, and '
       + 'a link tap does not reopen it: a message sent after it, window closed, is refused by Meta, and its choices are not '
       + 'offered. An email, an API call or a JS function is named in non_joue, never sent nor run: '
       + 'the field it would fill keeps the contact\'s starting value, so give one in contact.champs to try a branch. Not '
-      + 'simulated, so said here: the answers of a sent-back form (the fields it fills keep their starting value), a file '
-      + 'sent to a Question, the space\'s business '
+      + 'simulated, so said here: the answers of a sent-back form (the fields it fills keep their starting value), the space\'s business '
       + 'hours (a Condition on them takes the closed branch, a wait until they open does not wait), the contact\'s name, '
       + 'phone, language, last message received and latest analysis (empty for a Condition), and Meta\'s agent as the space\'s responder (a template without a '
       + 'button waits here, while in production the next step leaves at once). The output stops at '
@@ -451,7 +459,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
         version: { type: 'string', enum: ['brouillon', 'publie'], description: 'Which version to play. Absent: the draft, otherwise the published one.' },
         reponses: {
           type: 'array', maxItems: REPONSES_SIMULEES_MAX,
-          description: 'The fictitious contact\'s answers, in order: each exactly one of choix, texte, sans_reponse, formulaire_rempli, clic, sortie_agent.',
+          description: 'The fictitious contact\'s answers, in order: each exactly one of choix, texte, sans_reponse, formulaire_rempli, clic, sortie_agent, fichier.',
           items: {
             type: 'object',
             properties: {
@@ -461,6 +469,7 @@ export const OUTILS_SCENARIOS: OutilMcp[] = [
               formulaire_rempli: { type: 'boolean', enum: [true], description: 'The contact sends back the form a Form step sent.' },
               clic: { type: 'string', maxLength: CHOIX_SIMULE_MAX, description: 'The text of a link (URL) button of the template sent.' },
               sortie_agent: { type: 'string', maxLength: CHOIX_SIMULE_MAX, description: 'The output an AI agent leaves by: a stop rule code, humain, sans_source, plafond or echec.' },
+              fichier: { type: 'string', enum: [...GENRES_PIECE], description: 'A file of this type, sent by the contact.' },
             },
             additionalProperties: false,
           },

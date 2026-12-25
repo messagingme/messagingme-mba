@@ -99,13 +99,15 @@ export function outilsDesTextesConsole(): readonly string[] {
  * outils de séance. L'état de l'espace et son offre, les listes des objets courants que les recettes lisent d'abord, le
  * bouton du oui et le Support. Tout le reste du catalogue se cherche, se lit et s'appelle à la demande (`chercher_outils`,
  * `lire_outil`, `appeler_outil`) : avant lui, 78 définitions (213 000 caractères) partaient à chaque pas.
- * ⚠️ Un outil y entre pour ce qu'il coûte de ne pas l'avoir, mesuré au banc de la console, jamais par commodité.
+ * ⚠️ Un outil y entre pour ce qu'il coûte de ne pas l'avoir, mesuré, jamais par commodité. Les quatre lectures d'un objet (un
+ * agent, un scénario, l'état d'un template, les horaires) y sont depuis le 2026-12-25 : 27 à 52 appels chacune sur les 77 séances
+ * jouées, et les plus ratées (leur paramètre deviné, `id` pour `scenario`). Elles y remplacent quatre listes appelées six fois au
+ * plus (appels API, formulaires, deux listes d'échecs), qui partent sans paramètre, par leur nom, quand une recette les demande.
  */
 export const SOCLE_CSM: readonly string[] = [
-  'get_setup_state', 'get_plan', 'get_credit',
-  'list_agents', 'list_automations', 'list_connector_calls', 'list_connector_systems', 'list_conversations',
-  'list_delivery_errors', 'list_fields', 'list_incoming_webhooks', 'list_scenarios', 'list_system_errors', 'list_tags',
-  'list_templates', 'list_whatsapp_forms',
+  'get_setup_state', 'get_plan', 'get_credit', 'get_agent', 'get_scenario', 'get_template_status', 'get_business_hours',
+  'list_agents', 'list_automations', 'list_connector_systems', 'list_conversations', 'list_fields', 'list_incoming_webhooks',
+  'list_scenarios', 'list_tags', 'list_templates',
   'propose_go_live', 'get_go_live', 'contact_support',
 ];
 

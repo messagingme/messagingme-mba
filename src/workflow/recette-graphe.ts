@@ -22,6 +22,7 @@ import { delaiSansReponseMs, emailRecipientsOf, QUESTION_UNITS, questionRows, so
 import { CODE_PREMIERE_FAMILLE, famillesDeCondition, parseInstant, poigneeDeFamille, SORTIE_SINON, sortiesDeCondition } from './conditions';
 import { estCleFiltrable, lireFiltreFiche } from '../crm/filtre-fiche';
 import { reglagesQuestion } from './question-piece';
+import { SORTIE_FICHIER } from '../../web/lib/partage/question-piece';
 import { SORTIE_NON_LIVRE } from '../../web/lib/partage/sortie-non-livre';
 import { estSortieClicLien, handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
 import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
@@ -216,12 +217,12 @@ function signatureDe(n: WorkflowNode): string {
   }
   if (n.type === 'rcs_message') return JSON.stringify(reponsesRcsDuBloc(n));
   if (n.type === 'agent') return JSON.stringify([String(n.data.agentId ?? '').trim(), codesDuBloc(n)]);
-  if (n.type === 'question') return signatureQuestion(questionRows(n).map((r) => r.title), delaiSansReponseMs(n) > 0);
+  if (n.type === 'question') return signatureQuestion(questionRows(n).map((r) => r.title), delaiSansReponseMs(n) > 0, reglagesQuestion(n).genres !== null);
   return '';
 }
 
-/** Les sorties d'une Question : le titre de chaque ligne (un choix revient par position, `row:<i>`) et l'échéance. */
-const signatureQuestion = (titres: readonly string[], echeance: boolean): string => JSON.stringify([titres, echeance]);
+/** Les sorties d'une Question : le titre de chaque ligne (un choix revient par position, `row:<i>`), l'échéance et le fichier attendu. */
+const signatureQuestion = (titres: readonly string[], echeance: boolean, fichier: boolean): string => JSON.stringify([titres, echeance, fichier]);
 
 /** Le texte des boutons Réponse d'un bloc RCS, dans l'ordre où le contact les voit : le rang de chacun est sa sortie `btn:<i>`. */
 function reponsesRcsDuBloc(n: WorkflowNode): string[] {
@@ -744,7 +745,8 @@ function compilerMessage(e: EtapeMessage, chemin: string, cheminArbre: Chemin, p
 
 /**
  * Une Question (B5) : le bloc que la console pose, champ pour champ (`body`, `rows`, `buttonLabel`, `champReponse`,
- * `rangerLigne`, `timeoutValue`, `timeoutUnit`), et ses sorties `row:<i>`, libre (la réponse écrite) et `timeout`.
+ * `rangerLigne`, `attendreFichier`, `genresFichier`, `timeoutValue`, `timeoutUnit`), et ses sorties `row:<i>`, `fichier`, libre
+ * (la réponse écrite) et `timeout`.
  */
 function compilerQuestion(e: EtapeQuestion, chemin: string, cheminArbre: Chemin, profondeur: number, refs: ReferencesResolues, chantier: Chantier): Lu<string> {
   const q = e.question;
@@ -758,12 +760,18 @@ function compilerQuestion(e: EtapeQuestion, chemin: string, cheminArbre: Chemin,
     } : {}),
     ...(q.champ ? { champReponse: q.champ, champReponseLabel: q.champ } : {}),
     ...(q.ranger_choix ? { rangerLigne: true } : {}),
+    ...(q.fichiers_attendus ? { attendreFichier: true, genresFichier: [...q.fichiers_attendus] } : {}),
     ...(q.sans_reponse_apres ? { timeoutValue: q.sans_reponse_apres.valeur, timeoutUnit: q.sans_reponse_apres.unite } : {}),
-  }, signatureQuestion(lignes.map((l) => l.titre), q.sans_reponse_apres !== undefined));
+  }, signatureQuestion(lignes.map((l) => l.titre), q.sans_reponse_apres !== undefined, q.fichiers_attendus !== undefined));
   for (const [i, l] of lignes.entries()) {
     const suite = compilerEtape(l.suite, `${chemin}.menu[${i}].suite`, [...cheminArbre, 'm', l.titre], profondeur + 1, refs, chantier);
     if (!suite.ok) return suite;
     relier(chantier, id, suite.valeur, `row:${i}`);
+  }
+  if (e.fichier_recu) {
+    const suite = compilerEtape(e.fichier_recu, `${chemin}.fichier_recu`, [...cheminArbre, 'f'], profondeur + 1, refs, chantier);
+    if (!suite.ok) return suite;
+    relier(chantier, id, suite.valeur, SORTIE_FICHIER);
   }
   const libre = e.autre_reponse ?? e.suite;
   if (libre) {
@@ -1410,21 +1418,22 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
   };
 
   /**
-   * Une Question relue : ce que `compilerQuestion` pose, et rien d'autre. Une question qui attend un fichier, une
-   * échéance sans sa sortie (ou l'inverse), une ligne sans suite restent à la console.
+   * Une Question relue : ce que `compilerQuestion` pose, et rien d'autre. Une attente de fichier ou une échéance sans sa
+   * sortie (ou l'inverse), une ligne sans suite restent à la console.
    */
   const lireQuestionDuGraphe = (n: WorkflowNode, aretes: WorkflowEdge[], libre: WorkflowEdge[], ici: Chemin): Lu<Etape> => {
     const texte = String(n.data.body ?? '');
     if (texte.trim() === '') return indescriptible('une question sans texte');
     const reglages = reglagesQuestion(n);
-    if (reglages.genres !== null) return indescriptible('une question qui attend un fichier');
+    const fichier = aretes.find((a) => a.sourceHandle === SORTIE_FICHIER);
+    if ((reglages.genres === null) !== (fichier === undefined)) return indescriptible('une attente de fichier sans sa sortie « Fichier reçu », ou l’inverse');
     const lignes = questionRows(n);
     if (lignes.some((l) => l.title === '')) return indescriptible('une ligne de menu sans titre');
     const echeance = echeanceDe(n);
     if (echeance === 'illisible') return indescriptible('une échéance qui n’est pas un nombre entier de minutes, d’heures ou de jours');
     const timeout = aretes.find((a) => a.sourceHandle === SORTIE_TIMEOUT);
     if ((echeance === null) !== (timeout === undefined)) return indescriptible('une échéance sans sa sortie « pas de réponse », ou l’inverse');
-    if (aretes.some((a) => a.sourceHandle !== undefined && a.sourceHandle !== SORTIE_TIMEOUT && !lignes.some((_, i) => a.sourceHandle === `row:${i}`))) {
+    if (aretes.some((a) => a.sourceHandle !== undefined && a.sourceHandle !== SORTIE_TIMEOUT && a.sourceHandle !== SORTIE_FICHIER && !lignes.some((_, i) => a.sourceHandle === `row:${i}`))) {
       return indescriptible('une sortie de question inconnue');
     }
     const bouton = String(n.data.buttonLabel ?? '').trim();
@@ -1434,6 +1443,7 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
         ...(reglages.champ ? { champ: reglages.champ } : {}),
         ...(lignes.length > 0 && bouton !== '' ? { bouton } : {}),
         ...(lignes.length > 0 && reglages.champ && reglages.rangerLigne ? { ranger_choix: true as const } : {}),
+        ...(reglages.genres ? { fichiers_attendus: reglages.genres } : {}),
         ...(echeance ? { sans_reponse_apres: echeance } : {}),
       },
     };
@@ -1446,6 +1456,11 @@ function lireGraphe(g: WorkflowGraph, chemins: Map<string, WorkflowNode>, emprei
       menu.push({ titre: l.title, ...(l.description ? { description: l.description } : {}), suite: suite.valeur });
     }
     if (menu.length > 0) etape.menu = menu;
+    if (fichier) {
+      const suite = lire(fichier.target, [...ici, 'f']);
+      if (!suite.ok) return suite;
+      etape.fichier_recu = suite.valeur;
+    }
     if (libre[0]) {
       const suite = lire(libre[0].target, [...ici, menu.length > 0 ? 'a' : 's']);
       if (!suite.ok) return suite;

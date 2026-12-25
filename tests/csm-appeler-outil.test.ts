@@ -283,9 +283,17 @@ describe('🔴 appeler un outil sous la politique de la séance (tâche 1.3)', (
     expect(m.appelsOutils).toEqual([]);
   });
 
-  it('🔴 vigilance 5 : un outil hors de la liste appelé par son nom : passer par appeler_outil, jamais « outil inconnu »', async () => {
+  it('🔴 une lecture hors de la liste appelée par son nom part du premier coup, sous son vrai nom (24 séances sur 77 y perdaient un pas)', async () => {
     const m = monter();
-    const absent = OUTILS.find((o) => o.annotations.readOnlyHint && !outilsDuCsmConsole().includes(o.nom) && !jamaisDansLaConsole(o.nom))!;
+    const qui = await jouer(m, [{ nom: 'get_message_status', args: { message_id: 'wamid.1' } }]);
+    expect(outilsDuCsmConsole()).not.toContain('get_message_status');
+    expect(m.appelsOutils).toEqual([expect.objectContaining({ nom: 'get_message_status', args: { message_id: 'wamid.1' } })]);
+    expect((await sorties(m, qui))[0]).toMatchObject({ outil: 'get_message_status', erreur: false });
+  });
+
+  it('🔴 vigilance 5 : une écriture hors de la liste appelée par son nom : la lire, puis appeler_outil, jamais « outil inconnu »', async () => {
+    const m = monter();
+    const absent = OUTILS.find((o) => !o.annotations.readOnlyHint && !outilsDuCsmConsole().includes(o.nom) && !jamaisDansLaConsole(o.nom))!;
     const qui = await jouer(m, [{ nom: absent.nom, args: {} }]);
     const e = (await sorties(m, qui))[0]!;
     expect(e).toMatchObject({ outil: absent.nom, erreur: true });

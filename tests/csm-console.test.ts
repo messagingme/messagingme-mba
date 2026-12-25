@@ -171,7 +171,7 @@ describe('les outils MCP que les textes du CSM de la console nomment (par le soc
       'publish_meta_agent_tools', 'publish_whatsapp_form', 'request_number_code', 'resume_shopify_store', 'send_template_to_contact', 'set_agent_tools',
       'set_business_hours', 'set_contacts_consent', 'set_default_responder', 'set_meta_agent_active', 'set_transfer_mode',
       'simulate_scenario', 'subscribe_pro', 'sync_klaviyo_segments', 'sync_shopify_customer_tags', 'test_agent',
-      'test_connector_call', 'test_connector_system', 'test_meta_agent', 'update_agent', 'update_agent_tool', 'update_automation',
+      'test_connector_call', 'test_connector_system', 'test_js_function', 'test_meta_agent', 'update_agent', 'update_agent_tool', 'update_automation',
       'update_connector_system', 'update_incoming_webhook', 'update_scenario', 'update_template',
     ]);
   });
@@ -327,12 +327,11 @@ describe('les phrases liées du CSM de la console', () => {
 });
 
 describe('🔴 le socle du CSM de la console (parité des deux CSM, tâche 1.4)', () => {
-  it('est figé : l’état et l’offre, les listes des objets courants, le bouton du oui et le Support', () => {
+  it('est figé : l’état et l’offre, les listes des objets courants et leurs quatre lectures, le bouton du oui et le Support', () => {
     expect(outilsDuCsmConsole()).toEqual([
-      'contact_support', 'get_credit', 'get_go_live', 'get_plan', 'get_setup_state', 'list_agents', 'list_automations',
-      'list_connector_calls', 'list_connector_systems', 'list_conversations', 'list_delivery_errors', 'list_fields',
-      'list_incoming_webhooks', 'list_scenarios', 'list_system_errors', 'list_tags', 'list_templates', 'list_whatsapp_forms',
-      'propose_go_live',
+      'contact_support', 'get_agent', 'get_business_hours', 'get_credit', 'get_go_live', 'get_plan', 'get_scenario', 'get_setup_state',
+      'get_template_status', 'list_agents', 'list_automations', 'list_connector_systems', 'list_conversations', 'list_fields',
+      'list_incoming_webhooks', 'list_scenarios', 'list_tags', 'list_templates', 'propose_go_live',
     ]);
     expect([...SOCLE_CSM].sort()).toEqual(outilsDuCsmConsole());
     for (const nom of SOCLE_CSM) {

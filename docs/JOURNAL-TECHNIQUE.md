@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : seize demandes tordues posées au CSM, et la question qui attend un fichier
+
+Julien : « il faut penser à des demandes tordues des gens, des demandes pas claires ». Seize ont été posées au CSM en production, sur un espace
+d'essai, sans rien écrire. Plan `docs/superpowers/plans/2026-12-25-demandes-tordues-et-fichier-attendu.md`. En direct, sans migration, une relecture.
+
+- **Son exemple était réussi d'avance** : une date à vérifier contre les jours fériés, et le CSM propose de lui-même la fonction JS, calcule Pâques
+  et l'Ascension, l'essaie trois fois. Il ne recontrôlait pas la seconde date qu'il fait redonner : la méthode le dit désormais.
+- **Un refus qui n'apprend rien se paie à chaque séance.** Une lecture hors de sa liste, appelée par son nom, était refusée pour être rejouée par
+  un autre outil : 24 séances sur 77. Le détour protégeait des écritures, il ne protégeait rien sur une lecture. Il ne vaut plus que pour elles.
+- **La liste fixe d'outils se règle sur ce qui sert**, relevé en production : quatre lectures appelées 27 à 52 fois y prennent la place de quatre
+  listes appelées six fois au plus. Le plafond de trente outils n'a pas bougé.
+- **« La photo de leur facture » demandait un bloc que la recette ne savait pas dire.** La console l'avait depuis novembre, le moteur le jouait, et
+  la description de l'outil le rangeait parmi ce qui reste à la console : le CSM cherchait longtemps, puis restait vague.
+- **Un agent IA ne voit pas une image, et rien ne le disait** : il n'en reçoit que la légende, alors qu'il entend un vocal, transcrit. Les règles de
+  WhatsApp, lues par les deux CSM et par Claude Code, le portent.
+
 ## 2026-12-25 : l'équipe en direct, une cloche pour tous les canaux et le visiteur du Live Chat (migration 0388)
 
 Lot 4 du Live Chat, plan `docs/superpowers/plans/2026-12-25-live-chat-lot-4-equipe-en-direct.md`. Sur un site, on attend une minute ou deux, puis

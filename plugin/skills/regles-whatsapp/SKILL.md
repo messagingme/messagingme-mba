@@ -64,7 +64,10 @@ Speak the user's language. These rules come from Meta; Messaging Me applies them
 
 ## Received media
 
-Meta keeps a received file only 7 days: download it as soon as it arrives if the app needs it.
+- Meta keeps a received file only 7 days: download it as soon as it arrives if the app needs it.
+- An AI agent hears a voice message (transcribed, billed to the credit) but does not see a photo or a document: it
+  only gets the caption. Reading one takes a scenario: a question that waits for a file and stores it in a field, then
+  an API call with that field as a variable, which sends a link (valid 15 minutes) to a reading service; or the team.
 
 ## Money
 

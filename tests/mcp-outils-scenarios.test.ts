@@ -344,6 +344,9 @@ describe('simulate_scenario (CSM, B6)', () => {
     // Le bloc qui attend n'est ni un formulaire ni un template à lien : la simulation le dit, sans inventer de branche.
     expect(await simuler([{ formulaire_rempli: true }])).toMatchObject({ fin: { etat: 'reponse_impossible' } });
     expect(await simuler([{ clic: 'Site' }])).toMatchObject({ fin: { etat: 'reponse_impossible' } });
+    // Un fichier sans question qui l'attend part comme une réponse écrite ; un genre inconnu se refuse.
+    expect(await simuler([{ fichier: 'photo' }])).toMatchObject({ etapes: [{}, { reponse: { recue: { fichier: 'photo' }, sortie: 'libre' } }] });
+    await expect(simuler([{ fichier: 'sticker' }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('reponses[0]') });
     await expect(simuler([{ formulaire_rempli: false }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('reponses[0]') });
     await expect(simuler([{ clic: 'Site', texte: 'x' }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringContaining('reponses[0]') });
     await expect(simuler([{ clic: 'x'.repeat(201) }])).rejects.toMatchObject({ code: 'invalid_args', message: expect.stringMatching(/reponses\[0\]\.clic.*200/) });
@@ -363,7 +366,7 @@ describe('simulate_scenario (CSM, B6)', () => {
     for (const borne of [20, 50, 200, 4096, VALEUR_CHAMP_RECETTE_MAX, ETIQUETTE_MAX, LONGUEUR_CHAMP_MAX, SORTIE_MAX]) {
       expect(annonce, String(borne)).toMatch(new RegExp(`(^|[^0-9])${borne}([^0-9]|$)`));
     }
-    for (const mot of ['choix', 'texte', 'sans_reponse', 'formulaire_rempli', 'clic', 'liens', 'brouillon', 'publie', 'propose_go_live', '24 hours']) {
+    for (const mot of ['choix', 'texte', 'sans_reponse', 'formulaire_rempli', 'clic', 'fichier', 'fichiers', 'liens', 'brouillon', 'publie', 'propose_go_live', '24 hours']) {
       expect(annonce, mot).toContain(mot);
     }
   });

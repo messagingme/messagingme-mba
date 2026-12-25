@@ -542,7 +542,7 @@ function refusDExclusion(nom: string, args: Record<string, unknown>, politique: 
 
 /**
  * 🔴 LES REFUS D'AVANT L'APPEL, EN UNE SEULE FONCTION PURE (6.2, décision 2) : des arguments illisibles, un nom hors du
- * catalogue, une exclusion, un outil hors du socle appelé par son nom (le renvoi à `appeler_outil`), puis la politique de
+ * catalogue, une exclusion, une écriture hors du socle appelée par son nom (le renvoi à `appeler_outil`), puis la politique de
  * la séance. Le pas la consulte AVANT l'accord (`executerLesAppels`), et de nouveau sur l'appel qui part, accordé compris
  * (`executerUnAppel`) : c'est ce qui part vraiment qui est jugé, par la même fonction, jamais par une copie de ses
  * contrôles. `catalogue` : les noms de `tools/list`.
@@ -570,12 +570,13 @@ export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogu
   } else if (!estNomDeSeance(nom)) {
     if (estUneExclusion(nom, args)) return refusDExclusion(nom, args, politique);
     if (!outilsDuCsmConsole().includes(nom)) {
-      // Un outil du catalogue hors de la liste : il s'appelle par `appeler_outil`, jamais « inconnu » (vigilance 5).
-      return {
-        refus: catalogue.has(nom)
-          ? `\`${nom}\` n’est pas dans votre liste : lisez-le (\`lire_outil\`), puis appelez-le par \`appeler_outil\`.`
-          : `Outil inconnu, ou fermé à l’accompagnement de la console : ${nom}.`,
-      };
+      if (!catalogue.has(nom)) return { refus: `Outil inconnu, ou fermé à l’accompagnement de la console : ${nom}.` };
+      // Hors de la liste, une ÉCRITURE se lit d'abord (sa description dit ce qu'elle remplace) et passe par `appeler_outil`,
+      // jamais « inconnu » (vigilance 5). Une LECTURE part telle quelle : la renvoyer à `appeler_outil` coûtait un à deux pas
+      // à 24 séances sur 77 (relevé du 2026-12-25). Les mêmes gardes la jugent (`nomEffectif`), et un argument inconnu se refuse.
+      if (ECRITURES_MCP.has(nom)) {
+        return { refus: `\`${nom}\` n’est pas dans votre liste : lisez-le (\`lire_outil\`), puis appelez-le par \`appeler_outil\`.` };
+      }
     }
   }
   const politiqueRefuse = refusDeLaPolitique(politique, nom, args);

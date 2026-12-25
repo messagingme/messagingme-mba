@@ -5,7 +5,7 @@ import {
 } from '../src/workflow/recette';
 import { compilerRecette, decompilerGraphe, type ReferencesResolues } from '../src/workflow/recette-graphe';
 import { delaiSansReponseMs, walk, actionOf } from '../src/workflow/engine';
-import { reglagesQuestion } from '../src/workflow/question-piece';
+import { refusFichierSansSuite, reglagesQuestion } from '../src/workflow/question-piece';
 import { parseGraph, type WorkflowGraph } from '../src/workflow/graph';
 
 /**
@@ -69,6 +69,17 @@ describe('lireRecette : la Question et l’Action', () => {
     expect(refusDe(q({}, { menu: [{ titre: 'Paris' }] })).chemin).toBe('entree.menu[0].suite');
   });
 
+  it('🔴 une attente de fichier va avec sa suite « fichier_recu », et l’inverse ; ses types sont ceux de la console', () => {
+    const lecture = lue(q({ fichiers_attendus: ['pdf', 'photo', 'pdf'] }, { fichier_recu: humain }));
+    // Dans l'ordre de la console, chacun une fois : la même attente a la même empreinte.
+    expect(lecture.ok && lecture.valeur.entree).toEqual(q({ fichiers_attendus: ['photo', 'pdf'] }, { fichier_recu: humain }));
+    expect(refusDe(q({ fichiers_attendus: ['photo'] })).chemin).toBe('entree.fichier_recu');
+    expect(refusDe(q({}, { fichier_recu: humain })).chemin).toBe('entree.fichier_recu');
+    expect(refusDe(q({ fichiers_attendus: [] }, { fichier_recu: humain })).chemin).toBe('entree.question.fichiers_attendus');
+    expect(refusDe(q({ fichiers_attendus: ['sticker'] }, { fichier_recu: humain })).chemin).toBe('entree.question.fichiers_attendus[0]');
+    expect(refusDe(q({ fichiers_attendus: ['photo'] }, { fichier_recu: { etape: 1 } })).chemin).toBe('entree.fichier_recu');
+  });
+
   it('borne chaque valeur à ce que WhatsApp et le moteur acceptent', () => {
     const lignes = (n: number) => Array.from({ length: n }, (_, i) => ({ titre: `Ligne ${i}`, suite: humain }));
     expect(lue(q({}, { menu: lignes(LIGNES_MENU_MAX) })).ok).toBe(true);
@@ -105,6 +116,9 @@ describe('lireRecette : la Question et l’Action', () => {
 
   it('referencesDe nomme les champs d’une Question et d’une Action', () => {
     expect(referencesDe(pilote()).champs.sort()).toEqual(['besoin', 'budget', 'delai', 'ville']);
+    // Une étape posée sous le fichier reçu se voit comme les autres : son appel, son e-mail passent par la page du oui.
+    const sousLeFichier: Etape = { question: { texte: 'Facture ?', fichiers_attendus: ['photo'] }, fichier_recu: { appel_api: { appel_id: 'a1' } } } as unknown as Etape;
+    expect(referencesDe(sousLeFichier).appels).toEqual(['a1']);
   });
 });
 
@@ -133,6 +147,19 @@ describe('compilerRecette : la Question et l’Action telles que le moteur les j
     ]);
   });
 
+  it('🔴 pose l’attente de fichier que la console pose, « Fichier reçu » reliée : la publication l’accepte', () => {
+    const g = compile({
+      question: { texte: 'Votre facture ?', champ: 'besoin', fichiers_attendus: ['photo', 'pdf'] },
+      fichier_recu: { action: [{ etiquette: 'facture' }] }, suite: humain,
+    });
+    const question = g.nodes.find((n) => n.type === 'question')!;
+    expect(question.data).toMatchObject({ attendreFichier: true, genresFichier: ['photo', 'pdf'] });
+    expect(reglagesQuestion(question).genres).toEqual(['photo', 'pdf']);
+    expect(g.edges.filter((e) => e.source === question.id).map((e) => e.sourceHandle ?? 'libre').sort()).toEqual(['fichier', 'libre']);
+    expect(refusFichierSansSuite(g)).toBeNull();
+    expect(refusFichierSansSuite({ ...g, edges: g.edges.filter((e) => e.sourceHandle !== 'fichier') })).toContain('Fichier reçu');
+  });
+
   it('refuse un champ que l’espace n’a pas, à son chemin', () => {
     const refus = (e: Etape) => {
       const r = compilerRecette(e, refs(), null);
@@ -152,6 +179,12 @@ describe('decompilerGraphe : la Question et l’Action relues', () => {
     expect(r.ok && empreinteRecette(r.valeur)).toBe(empreinteRecette(pilote()));
     const sansMenu: Etape = { question: { texte: 'Ville ?', champ: 'ville', sans_reponse_apres: { valeur: 3, unite: 'days' } }, suite: humain, sans_reponse: humain };
     expect(decompilerGraphe(compile(sansMenu))).toEqual({ ok: true, valeur: sansMenu });
+    const fichier: Etape = {
+      question: { texte: 'Votre facture ?', champ: 'besoin', bouton: 'Choisir', fichiers_attendus: ['photo', 'pdf'], sans_reponse_apres: { valeur: 3, unite: 'days' } },
+      menu: [{ titre: 'Je ne l’ai pas', suite: humain }],
+      fichier_recu: { message: { texte: 'Bien reçu.' }, suite: humain }, autre_reponse: humain, sans_reponse: humain,
+    };
+    expect(decompilerGraphe(compile(fichier))).toEqual({ ok: true, valeur: fichier });
   });
 
   it('ce que la recette ne dit pas reste à la console', () => {
@@ -159,6 +192,7 @@ describe('decompilerGraphe : la Question et l’Action relues', () => {
     const budget = g.nodes.find((n) => n.data.body === 'Quel est votre budget ?')!;
     const avec = (data: Record<string, unknown>): WorkflowGraph => ({ ...g, nodes: g.nodes.map((n) => (n.id === budget.id ? { ...n, data: { ...n.data, ...data } } : n)) });
     const indescriptible = (x: WorkflowGraph) => expect(decompilerGraphe(x)).toMatchObject({ ok: false, code: 'scenario_not_describable' });
+    // Une attente de fichier sans sa sortie « Fichier reçu » : un brouillon, que la publication refuse.
     indescriptible(avec({ attendreFichier: true }));
     indescriptible(avec({ timeoutValue: 0 }));
     indescriptible(avec({ timeoutValue: 1.5 }));

@@ -49,9 +49,18 @@ const ECOUTER_ET_TRADUIRE = [
     + 'une `action` ; répondre, un `message` ; proposer des choix, ses `reponses` rapides '
     + `(${MAX_REPONSES_RAPIDES} au plus, ${MAX_TEXTE_REPONSE_RAPIDE} caractères chacune) ou, au-delà, une \`question\` à menu `
     + `(${LIGNES_MENU_MAX} lignes au plus) ; demander une information, une \`question\` qui range la réponse dans un champ ; `
+    + 'recevoir une photo ou un document, une `question` qui attend un fichier (fichiers_attendus, puis fichier_recu) ; vérifier ou '
+    + 'calculer une valeur (un format, une date comparée aux jours fériés, un délai), une fonction JS (fonction_js), essayée d’abord '
+    + '(`test_js_function`), dont le résultat va dans un champ que lit la `condition` d’après ; '
     + 'aiguiller selon la fiche, une `condition` ; aller chercher une information dans son système, un appel d’API '
     + '(appel_api) puis l’extraction de sa réponse (`extraire`) vers les champs que la suite lit ; passer la main, '
     + '`humain` (l’équipe) ou `agent` (un agent IA actif, `list_agents`).',
+  'Une réponse redemandée se contrôle comme la première : « donnez-moi une autre date » repose la question, puis la '
+    + 'fonction JS et la `condition`, à chaque essai que le parcours permet, et le dernier échec va à l’équipe.',
+  'Rien dans un parcours ne lit ce que montre un fichier, ni une étape, ni un agent IA. Pour le faire lire : la question range '
+    + 'sa mention dans un champ, sans lequel rien ne part, puis sous fichier_recu un appel d’API (appel_api) qui prend ce champ '
+    + 'en variable envoie à sa place un lien valable 15 minutes au service de lecture du client, et `extraire` range ce que ce '
+    + 'service en rend (le montant, la date). Sans un tel service, l’équipe le lit. Dites-le avant de construire.',
   'Dites chaque borne au moment où elle mord : un message, une question ou des réponses rapides n’atteignent le client '
     + 'que dans les 24 heures qui suivent son dernier message (après une attente de 24 heures ou plus, seul un modèle le '
     + `reprend) ; un bouton de modèle tient en ${MAX_TEXTE_BOUTON_TEMPLATE} caractères ; chaque bouton de réponse du `

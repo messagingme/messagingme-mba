@@ -174,8 +174,19 @@ export const REGLES_WHATSAPP: { description: string; introduction: Bilingue; the
       id: 'medias-recus',
       titre: { en: 'Received media', fr: 'Les médias reçus' },
       texte: {
-        en: 'Meta keeps a received file only 7 days: download it as soon as it arrives if the app needs it.',
-        fr: 'Meta ne garde un fichier reçu que 7 jours : téléchargez-le dès son arrivée si l’application en a besoin.',
+        en: lignes(
+          '- Meta keeps a received file only 7 days: download it as soon as it arrives if the app needs it.',
+          '- An AI agent hears a voice message (transcribed, billed to the credit) but does not see a photo or a document: it',
+          '  only gets the caption. Reading one takes a scenario: a question that waits for a file and stores it in a field, then',
+          '  an API call with that field as a variable, which sends a link (valid 15 minutes) to a reading service; or the team.',
+        ),
+        fr: lignes(
+          '- Meta ne garde un fichier reçu que 7 jours : téléchargez-le dès son arrivée si l’application en a besoin.',
+          '- Un agent IA entend un message vocal (transcrit, pris sur le crédit) mais ne voit ni photo ni document : il n’en a',
+          '  que la légende. En lire un demande un scénario : une question qui attend un fichier et le range dans un champ, puis',
+          '  un appel d’API qui prend ce champ en variable et envoie un lien (valable 15 minutes) à un service de lecture ; ou',
+          '  l’équipe.',
+        ),
       },
     },
     {

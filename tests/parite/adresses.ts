@@ -67,7 +67,8 @@ interface BlocDeLEditeur {
  * elle (`scenario_not_describable`), et le même graphe sans le bloc se décrit : le jour où la recette apprend l'un d'eux,
  * le test rougit et dit de retirer son entrée (et le bloc de la liste que nomme la description de `get_scenario`, qui en
  * cite une partie). L'envoi à l'agent de Meta (« Envoyer au MBA ») y est entré avec la livraison 7.5 du lot 7
- * (`{ "vers_mba": {} }`), le bloc « Message RCS » avec la 7.7 (`{ "rcs": … }`).
+ * (`{ "vers_mba": {} }`), le bloc « Message RCS » avec la 7.7 (`{ "rcs": … }`), la Question qui attend un fichier le
+ * 2026-12-25 (`fichiers_attendus` et `fichier_recu`).
  */
 export const RESTE_A_L_EDITEUR = {
   // Le saut vers un bloc de n'importe quel scénario de l'espace, par son code public (RC5).
@@ -76,7 +77,6 @@ export const RESTE_A_L_EDITEUR = {
   branches_qui_se_rejoignent: { bloc: 'deux branches qui mènent au même bloc', raison: DECISION_Q1A },
   // Ses réponses rapides vivent dans ses cartes (`card:<i>:btn:<j>`) ; `create_scenario` refuse un template carrousel.
   carrousel: { bloc: 'un template carrousel, et la suite d’un bouton de ses cartes', raison: DECISION_Q1A },
-  fichier_attendu: { bloc: 'une Question qui attend un fichier (sa sortie « Fichier reçu »)', raison: DECISION_Q1A },
   // La recette pose et relit un membre OU un groupe (2026-12-04) ; les deux à la fois ne viennent que d'une donnée bancale.
   affectation_double: { bloc: 'un bloc « Assigner » qui vise à la fois une personne et un groupe', raison: DECISION_Q1A },
   // 🔴 Il peut retirer une case de consentement au rangement du formulaire (7g-7).

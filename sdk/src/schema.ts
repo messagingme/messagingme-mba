@@ -4534,6 +4534,8 @@ export interface operations {
                             bouton?: string;
                             /** @description With a menu and champ only: true stores the title of the chosen line in the field. */
                             ranger_choix?: boolean;
+                            /** @description The question waits for a file of one of these types, whatever the way it is sent (a photo sent as a document is a photo): fichier_recu is then played. champ receives a dated mention, never the file; an API call placed after sends that field as a link to the file, valid 15 minutes. */
+                            fichiers_attendus?: ("photo" | "pdf" | "document" | "video" | "vocal")[];
                             /** @description No answer after this delay (30 days at most): sans_reponse is played. Absent: the question waits with no end. */
                             sans_reponse_apres?: {
                                 valeur: number;
@@ -4550,11 +4552,15 @@ export interface operations {
                                 [key: string]: unknown;
                             };
                         }[];
+                        /** @description Required with fichiers_attendus, refused without: the step played when a file of an expected type arrives. */
+                        fichier_recu?: {
+                            [key: string]: unknown;
+                        };
                         /** @description With a menu: the contact writes instead of choosing a line. */
                         autre_reponse?: {
                             [key: string]: unknown;
                         };
-                        /** @description Without a menu: the step played after the answer. */
+                        /** @description Without a menu: the step played after the answer; with fichiers_attendus, when the contact writes or sends a file of another type. */
                         suite?: {
                             [key: string]: unknown;
                         };
@@ -5253,6 +5259,8 @@ export interface operations {
                             bouton?: string;
                             /** @description With a menu and champ only: true stores the title of the chosen line in the field. */
                             ranger_choix?: boolean;
+                            /** @description The question waits for a file of one of these types, whatever the way it is sent (a photo sent as a document is a photo): fichier_recu is then played. champ receives a dated mention, never the file; an API call placed after sends that field as a link to the file, valid 15 minutes. */
+                            fichiers_attendus?: ("photo" | "pdf" | "document" | "video" | "vocal")[];
                             /** @description No answer after this delay (30 days at most): sans_reponse is played. Absent: the question waits with no end. */
                             sans_reponse_apres?: {
                                 valeur: number;
@@ -5269,11 +5277,15 @@ export interface operations {
                                 [key: string]: unknown;
                             };
                         }[];
+                        /** @description Required with fichiers_attendus, refused without: the step played when a file of an expected type arrives. */
+                        fichier_recu?: {
+                            [key: string]: unknown;
+                        };
                         /** @description With a menu: the contact writes instead of choosing a line. */
                         autre_reponse?: {
                             [key: string]: unknown;
                         };
-                        /** @description Without a menu: the step played after the answer. */
+                        /** @description Without a menu: the step played after the answer; with fichiers_attendus, when the contact writes or sends a file of another type. */
                         suite?: {
                             [key: string]: unknown;
                         };

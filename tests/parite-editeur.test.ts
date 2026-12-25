@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { decompilerGraphe } from '../src/workflow/recette-graphe';
 import { parseGraph, type WorkflowEdge, type WorkflowGraph, type WorkflowNode, type WorkflowNodeType } from '../src/workflow/graph';
 import { CODE_PREMIERE_FAMILLE, poigneeDeFamille } from '../src/workflow/conditions';
-import { SORTIE_FICHIER } from '../web/lib/partage/question-piece';
 import { SORTIE_FORMULAIRE_REMPLI } from '../web/lib/partage/sorties-formulaire';
 import { SORTIE_TIMEOUT } from '../web/lib/partage/sorties-agent';
 import { SORTIE_ENSUITE } from '../web/lib/partage/sortie-ensuite';
@@ -71,17 +70,6 @@ const EXEMPLES: Readonly<Record<Entree, Exemple>> = {
         ...(avec ? [bloc('h', 'inbox')] : []),
       ],
       edges: avec ? [arete('t', 'h', 'card:0:btn:0')] : [],
-    }),
-  },
-  fichier_attendu: {
-    motif: 'une question qui attend un fichier',
-    graphe: (avec) => ({
-      nodes: [
-        bloc('q', 'question', { body: 'Votre justificatif ?', ...(avec ? { attendreFichier: true, genresFichier: ['pdf'] } : {}) }),
-        bloc('h', 'inbox'),
-        ...(avec ? [bloc('f', 'inbox')] : []),
-      ],
-      edges: [arete('q', 'h'), ...(avec ? [arete('q', 'f', SORTIE_FICHIER)] : [])],
     }),
   },
   affectation_double: {

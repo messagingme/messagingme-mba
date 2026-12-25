@@ -114,6 +114,15 @@ class FakeRuns {
   }
 }
 
+/** L'instant où l'exécuteur démarre quand le cas suit l'horloge. */
+const DEPART = Date.parse('2026-12-01T08:00:00Z');
+
+/** Ce que Meta livre d'un fichier de chaque genre : sa catégorie et son type réel. */
+const MEDIA_DE = {
+  photo: ['image', 'image/jpeg'], pdf: ['document', 'application/pdf'], document: ['document', 'application/msword'],
+  video: ['video', 'video/mp4'], vocal: ['audio', 'audio/ogg'],
+} as const;
+
 /** Le clic que Meta renverrait pour ce choix : `row:<i>` d'un menu, `btn:<i>` d'une réponse rapide ou d'un bouton de template. */
 function clicDe(n: WorkflowNode, texte: string): string {
   if (n.type === 'question') return `row:${questionRows(n).findIndex((r) => r.title === texte)}`;
@@ -135,7 +144,6 @@ async function parExecuteur(
   const trace: string[] = [];
   let equipe = false;
   const parHorloge = fenetreOuverteALaReprise === 'horloge';
-  const DEPART = Date.parse('2026-12-01T08:00:00Z');
   let horloge = 0;
   let dernierMessage = 0;
   /** L'horloge se porte à l'échéance que le parcours attend, comme le balayage qui le réveille. */
@@ -204,6 +212,10 @@ async function parExecuteur(
       // pas joué : la conversation qu'elle suppose date le dernier message du contact, sauf après une panne ou un plafond.
       if (r.sortie_agent !== SORTIE_ECHEC && r.sortie_agent !== SORTIE_PLAFOND) dernierMessage = horloge;
       await ex.sortirDuBlocAgent('t1', '33600', `session-${i}`, r.sortie_agent);
+    } else if ('fichier' in r) {
+      dernierMessage = horloge;
+      const [type, mime] = MEDIA_DE[r.fichier];
+      await ex.advance('t1', '33600', `m${i}`, null, 'whatsapp', { reaction: false, type, media: { mime } });
     } else {
       dernierMessage = horloge;
       await ex.advance('t1', '33600', `m${i}`, null, 'whatsapp', { reaction: false, texte: r.texte });
@@ -307,7 +319,7 @@ describe('simulerParcours : le parcours du pilote', () => {
   it('🔴 elle n’importe rien qui envoie, appelle ou écrit : pas de magasin, pas de client, pas de file', () => {
     const imports = [...readFileSync('src/workflow/simulation.ts', 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1]);
     expect(imports.sort()).toEqual([
-      '../../web/lib/partage/sortie-clic-lien', '../../web/lib/partage/sorties-agent', '../../web/lib/partage/sorties-formulaire',
+      '../../web/lib/partage/question-piece', '../../web/lib/partage/sortie-clic-lien', '../../web/lib/partage/sorties-agent', '../../web/lib/partage/sorties-formulaire',
       './conditions', './engine', './graph', './question-piece',
     ]);
   });
@@ -474,6 +486,27 @@ describe('🔴 parité : la simulation prévoit ce que l’exécuteur réel fait
       const reel = await parExecuteur(g, reponses, fenetre);
       expect(traceDe(prevu)).toEqual(reel.trace);
       expect(finDe(prevu)).toBe(reel.fin);
+    });
+  }
+
+  const attendUnFichier: Etape = {
+    question: { texte: 'Votre facture ?', champ: 'besoin', fichiers_attendus: ['photo', 'pdf'] },
+    fichier_recu: { action: [{ etiquette: 'facture' }], suite: { message: { texte: 'Bien reçu.' } } },
+    suite: { action: [{ etiquette: 'ecrit' }] },
+  };
+  for (const reponse of [{ fichier: 'photo' }, { fichier: 'pdf' }, { fichier: 'video' }, { texte: 'plus tard' }] as const) {
+    it(`🔴 une Question qui attend un fichier reçoit ${JSON.stringify(reponse)}`, async () => {
+      const g = compile(attendUnFichier);
+      const prevu = simulerParcours(g, [reponse], {}, new Date(DEPART));
+      const reel = await parExecuteur(g, [reponse], 'horloge', { fuseau: async () => 'Europe/Paris' });
+      expect(traceDe(prevu)).toEqual(reel.trace);
+      expect(finDe(prevu)).toBe(reel.fin);
+      const attendu = 'fichier' in reponse && reponse.fichier !== 'video';
+      expect(prevu.etapes[0]!.attente).toMatchObject({ reponse: { fichiers: ['photo', 'pdf'] } });
+      expect(prevu.etapes[1]!.reponse!.sortie).toBe(attendu ? 'fichier' : 'libre');
+      expect(reel.trace).toContain(attendu ? 'etiquette:facture' : 'etiquette:ecrit');
+      if (attendu) expect(prevu.etapes[1]!.reponse!.champ_range!.valeur).toMatch(/^Pièce reçue le 01\/12\/2026 à 09 h 00/);
+      else if ('fichier' in reponse) expect(prevu.etapes[1]!.reponse).not.toHaveProperty('champ_range');
     });
   }
 

@@ -4,7 +4,8 @@ import {
   applyToWork, cibleDuClicLien, delaiSansReponseMs, entryNode, FENETRE_SERVICE_MS, nextNode, nextNodeByHandle, nextNodeSansHandle,
   questionRows, scanOpening, walk, type WorkflowAction,
 } from './engine';
-import { reglagesQuestion } from './question-piece';
+import { mentionDePiece, reglagesQuestion } from './question-piece';
+import { SORTIE_FICHIER, type GenrePiece } from '../../web/lib/partage/question-piece';
 import { SORTIE_ECHEC, SORTIE_HUMAIN, SORTIE_PLAFOND, SORTIE_SANS_SOURCE, SORTIE_TIMEOUT } from '../../web/lib/partage/sorties-agent';
 import { SORTIE_FORMULAIRE_REMPLI } from '../../web/lib/partage/sorties-formulaire';
 import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
@@ -30,11 +31,12 @@ import { handleClicLien } from '../../web/lib/partage/sortie-clic-lien';
  * Une réponse du contact fictif : un choix (bouton, réponse rapide, ligne de menu) par son texte, un texte écrit, rien,
  * un formulaire renvoyé (ses réponses ne sont pas simulées), ou un clic sur un bouton lien d'un template, par son texte.
  * Devant un agent IA, jamais joué (7g-9) : la sortie par laquelle il rendrait la main (`sortie_agent`, le code d'une règle
- * d'arrêt, ou `humain`, `sans_source`, `plafond`, `echec`), ou `sans_reponse` pour son délai.
+ * d'arrêt, ou `humain`, `sans_source`, `plafond`, `echec`), ou `sans_reponse` pour son délai. Un fichier envoyé, par son
+ * genre (`fichier`) : attendu par la Question, il prend « Fichier reçu » ; sinon il part comme une réponse écrite.
  */
 export type ReponseSimulee =
   | { choix: string } | { texte: string } | { sans_reponse: true } | { formulaire_rempli: true } | { clic: string }
-  | { sortie_agent: string };
+  | { sortie_agent: string } | { fichier: GenrePiece };
 
 /** Un effet que le parcours produirait. Ce qui sort de l'espace (e-mail, appel API) et un agent IA sont nommés, jamais joués. */
 export type EffetSimule =
@@ -50,10 +52,11 @@ export type EffetSimule =
 
 /**
  * Ce que le parcours attend après ses effets : une réponse (et son échéance), ou le temps d'un bloc Attente. `liens` : les
- * boutons lien du template envoyé, que `{ "clic": … }` vise (absent sans bouton lien).
+ * boutons lien du template envoyé, que `{ "clic": … }` vise (absent sans bouton lien). `fichiers` : les genres qu'une Question
+ * attend (absent quand elle n'en attend pas).
  */
 export type AttenteSimulee =
-  | { reponse: { bloc: string; type: string; choix: string[]; liens?: string[]; sorties_agent?: string[]; echeance_minutes: number | null } }
+  | { reponse: { bloc: string; type: string; choix: string[]; liens?: string[]; sorties_agent?: string[]; fichiers?: GenrePiece[]; echeance_minutes: number | null } }
   | { sommeil_minutes: number };
 
 export interface EtapeSimulee {
@@ -359,11 +362,12 @@ export function simulerParcours(
     const envoye = parti.some((s) => s.nodeId === rest.nodeId);
     const choix = envoye ? choixDu(bloc) : [];
     const liens = envoye ? liensDu(bloc) : [];
+    const fichiers = bloc.type === 'question' ? reglagesQuestion(bloc).genres : null;
     etape.attente = {
       reponse: {
         bloc: typeof bloc.data.code === 'string' && bloc.data.code !== '' ? bloc.data.code : bloc.id, type: bloc.type,
         choix: choix.map((c) => c.texte), ...(liens.length > 0 ? { liens: liens.map((l) => l.texte) } : {}),
-        echeance_minutes: rest.timeoutInMs ? enMinutes(rest.timeoutInMs) : null,
+        ...(fichiers ? { fichiers } : {}), echeance_minutes: rest.timeoutInMs ? enMinutes(rest.timeoutInMs) : null,
       },
     };
     const reponse = reponses[lues];
@@ -498,6 +502,19 @@ function aiguiller(
     const suite = nextNodeByHandle(graphe, bloc.id, c.sortie) ?? nextNodeSansHandle(graphe, bloc.id);
     // Un choix proposé qui ne mène nulle part est un trou de montage : l'exécuteur passe la conversation à l'équipe.
     return suite ? { suite, sortie: c.sortie, ...(range ? { champ_range: range } : {}) } : { fin: { etat: 'equipe' }, sortie: c.sortie, ...(range ? { champ_range: range } : {}) };
+  }
+  if ('fichier' in reponse) {
+    // Un fichier d'un genre attendu : la mention dans le champ, puis « Fichier reçu », et rien d'autre (`advance`, `rangerLaReponse`).
+    if (question?.genres?.includes(reponse.fichier)) {
+      const mention = question.champ ? { champ: question.champ, valeur: mentionDePiece(ctx.now, ctx.timeZone, reponse.fichier) } : undefined;
+      if (mention) ctx.fields[mention.champ] = mention.valeur;
+      const suite = nextNodeByHandle(graphe, bloc.id, SORTIE_FICHIER);
+      const range = mention ? { champ_range: mention } : {};
+      return suite ? { suite, sortie: SORTIE_FICHIER, ...range } : { fin: { etat: 'equipe' }, sortie: SORTIE_FICHIER, ...range };
+    }
+    // Tout autre fichier ne touche pas au champ et suit la sortie libre, comme une réponse écrite.
+    const suite = nextNodeSansHandle(graphe, bloc.id);
+    return suite ? { suite, sortie: 'libre' } : { fin: { etat: 'repondeur' }, sortie: 'libre' };
   }
   const texte = reponse.texte;
   ctx.derniereSaisie = texte;

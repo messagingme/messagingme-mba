@@ -13,6 +13,7 @@ import { cheminValide, LONGUEUR_CHEMIN_MAX } from '../../web/lib/partage/chemin-
 import { MAX_DESTINATAIRES_EMAIL } from '../../web/lib/partage/blocs';
 import { BORNES_SHEETS, MODES_SHEETS, MOTIF_SPREADSHEET_ID, VALEURS_CALCULEES, type ModeSheets, type ValeurCalculee } from '../../web/lib/partage/action-sheets';
 import { CHAMP_MAINTENANT, DELAI_JS_MS, MAX_CODE_JS } from '../../web/lib/partage/fonction-js';
+import { GENRES_PIECE, type GenrePiece } from '../../web/lib/partage/question-piece';
 import { MAX_FAMILLES_CONDITION } from './conditions';
 import { rcsSuggestionSchema } from '../rcs/schema';
 import type { RcsSuggestion } from '../rcs/types';
@@ -125,10 +126,13 @@ export interface Echeance { valeur: number; unite: UniteEcheance }
  * Une Question (lot 1 du CSM virtuel, B5) : elle attend la réponse du contact et la range dans `champ`. Avec un menu
  * (liste interactive WhatsApp), une suite par ligne et `autre_reponse` pour une réponse écrite ; sans menu, `suite`.
  * `sans_reponse` est la suite à l'échéance (une relance, l'équipe) : elle va avec `sans_reponse_apres`, jamais seule.
+ * `fichiers_attendus` (« Attendre un fichier » de la console, 2026-12-25) va de même avec `fichier_recu`, la suite d'un fichier
+ * d'un de ces types : la publication refuse une attente sans elle. Tout autre fichier part comme une réponse écrite.
  */
 export interface EtapeQuestion {
-  question: { texte: string; champ?: string; bouton?: string; ranger_choix?: true; sans_reponse_apres?: Echeance };
+  question: { texte: string; champ?: string; bouton?: string; ranger_choix?: true; fichiers_attendus?: GenrePiece[]; sans_reponse_apres?: Echeance };
   menu?: LigneMenu[];
+  fichier_recu?: Etape;
   autre_reponse?: Etape;
   suite?: Etape;
   sans_reponse?: Etape;
@@ -423,6 +427,7 @@ const QUESTION = z.object({
   champ: z.string().trim().min(1).max(LONGUEUR_CHAMP_MAX).optional(),
   bouton: z.string().trim().min(1).max(BOUTON_MENU_MAX).optional(),
   ranger_choix: z.boolean().optional(),
+  fichiers_attendus: z.array(z.enum(GENRES_PIECE)).min(1).max(GENRES_PIECE.length).optional(),
   sans_reponse_apres: z.object({ valeur: z.number().int().min(1), unite: z.enum(UNITES_ECHEANCE) }).strict().optional(),
 }).strict();
 const LIGNE = z.object({ titre: z.string(), description: z.string().optional(), suite: z.unknown() }).strict();
@@ -511,7 +516,7 @@ const CLES_ETAPE = {
   humain: ['humain'],
   vers_mba: ['vers_mba'],
   rcs: ['rcs', 'reponses', 'si_injoignable', 'suite'],
-  question: ['question', 'menu', 'autre_reponse', 'suite', 'sans_reponse'],
+  question: ['question', 'menu', 'fichier_recu', 'autre_reponse', 'suite', 'sans_reponse'],
   action: ['action', 'suite'],
   attente: ['attente', 'suite'],
   formulaire: ['formulaire', 'si_rempli', 'autre_reponse'],
@@ -607,7 +612,8 @@ function lireLignes(brut: unknown, chemin: string, profondeur: number, compte: C
 
 /**
  * Une Question : la question, son menu, ses suites. Chaque combinaison que le moteur ne jouerait pas est refusée avec
- * son chemin : un bouton ou un choix à ranger sans menu, `suite` avec menu, une échéance sans sa suite et l'inverse.
+ * son chemin : un bouton ou un choix à ranger sans menu, `suite` avec menu, une échéance ou une attente de fichier sans sa
+ * suite, et l'inverse.
  */
 function lireQuestion(
   objet: Record<string, unknown>, chemin: string, profondeur: number, compte: Compte,
@@ -615,7 +621,7 @@ function lireQuestion(
 ): Lu<Etape> {
   const q = lireAvec(QUESTION, objet.question, `${chemin}.question`);
   if (!q.ok) return q;
-  const { texte, champ, bouton, ranger_choix: ranger, sans_reponse_apres: echeance } = q.valeur;
+  const { texte, champ, bouton, ranger_choix: ranger, fichiers_attendus: fichiers, sans_reponse_apres: echeance } = q.valeur;
   if (texte.trim() === '') return refus(`${chemin}.question.texte`, 'vide');
   if (texte.length > TEXTE_QUESTION_MAX) return refus(`${chemin}.question.texte`, `${TEXTE_QUESTION_MAX} caractères au plus`);
   if (echeance && echeance.valeur * UNIT_MS[echeance.unite] > WAIT_MAX_MS) {
@@ -625,6 +631,8 @@ function lireQuestion(
   const etape: EtapeQuestion = {
     question: {
       texte, ...(champ ? { champ } : {}), ...(bouton ? { bouton } : {}), ...(ranger === true ? { ranger_choix: true as const } : {}),
+      // Dans l'ordre de la console, chacun une fois : deux recettes qui attendent la même chose ont la même empreinte.
+      ...(fichiers ? { fichiers_attendus: GENRES_PIECE.filter((g) => fichiers.includes(g)) } : {}),
       ...(echeance ? { sans_reponse_apres: echeance } : {}),
     },
   };
@@ -646,6 +654,15 @@ function lireQuestion(
     if (!suite.ok) return suite;
     if (suite.valeur) etape.suite = suite.valeur;
   }
+  if (fichiers && objet.fichier_recu === undefined) {
+    return refus(`${chemin}.fichier_recu`, 'une question qui attend un fichier demande la suite du fichier reçu, au besoin l’équipe ({ "humain": {} })');
+  }
+  if (!fichiers && objet.fichier_recu !== undefined) {
+    return refus(`${chemin}.fichier_recu`, 'sans « question.fichiers_attendus », la question n’attend aucun fichier : rien ne mène ici');
+  }
+  const recu = lireSiPresente('fichier_recu');
+  if (!recu.ok) return recu;
+  if (recu.valeur) etape.fichier_recu = recu.valeur;
   if (echeance && objet.sans_reponse === undefined) {
     return refus(`${chemin}.sans_reponse`, 'une échéance demande sa suite : une relance, ou l’équipe ({ "humain": {} })');
   }
@@ -1333,14 +1350,17 @@ const etapeDoc = z.union([
       champ: z.string().min(1).max(LONGUEUR_CHAMP_MAX).optional().describe('A field of the workspace: the written answer is stored in it.'),
       bouton: z.string().min(1).max(BOUTON_MENU_MAX).optional().describe('With a menu only: the label of the button that opens the list.'),
       ranger_choix: z.boolean().optional().describe('With a menu and champ only: true stores the title of the chosen line in the field.'),
+      fichiers_attendus: z.array(z.enum(GENRES_PIECE)).min(1).max(GENRES_PIECE.length).optional()
+        .describe('The question waits for a file of one of these types, whatever the way it is sent (a photo sent as a document is a photo): fichier_recu is then played. champ receives a dated mention, never the file; an API call placed after sends that field as a link to the file, valid 15 minutes.'),
       sans_reponse_apres: z.strictObject({ valeur: z.number().int().min(1), unite: z.enum(UNITES_ECHEANCE) }).optional()
         .describe(`No answer after this delay (${ECHEANCE_MAX_JOURS} days at most): sans_reponse is played. Absent: the question waits with no end.`),
     }),
     menu: z.array(z.strictObject({
       titre: z.string().min(1).max(TITRE_LIGNE_MAX), description: z.string().max(DESCRIPTION_LIGNE_MAX).optional(), suite: suiteDoc,
     })).max(LIGNES_MENU_MAX).optional().describe(`A WhatsApp list of up to ${LIGNES_MENU_MAX} lines with distinct titles; every line needs its step.`),
+    fichier_recu: suiteDoc.optional().describe('Required with fichiers_attendus, refused without: the step played when a file of an expected type arrives.'),
     autre_reponse: suiteDoc.optional().describe('With a menu: the contact writes instead of choosing a line.'),
-    suite: suiteDoc.optional().describe('Without a menu: the step played after the answer.'),
+    suite: suiteDoc.optional().describe('Without a menu: the step played after the answer; with fichiers_attendus, when the contact writes or sends a file of another type.'),
     sans_reponse: suiteDoc.optional().describe('Required with sans_reponse_apres, refused without: the step played when the delay runs out (a reminder, the team).'),
   }),
   z.strictObject({
@@ -1476,8 +1496,8 @@ export function sousEtapes(e: Etape): Etape[] {
   }
   if ('question' in e) {
     return [
-      ...(e.menu ?? []).map((l) => l.suite), ...(e.autre_reponse ? [e.autre_reponse] : []), ...(e.suite ? [e.suite] : []),
-      ...(e.sans_reponse ? [e.sans_reponse] : []),
+      ...(e.menu ?? []).map((l) => l.suite), ...(e.fichier_recu ? [e.fichier_recu] : []), ...(e.autre_reponse ? [e.autre_reponse] : []),
+      ...(e.suite ? [e.suite] : []), ...(e.sans_reponse ? [e.sans_reponse] : []),
     ];
   }
   if ('formulaire' in e) return [...(e.si_rempli ? [e.si_rempli] : []), ...(e.autre_reponse ? [e.autre_reponse] : [])];

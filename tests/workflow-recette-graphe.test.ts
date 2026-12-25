@@ -303,6 +303,17 @@ describe('les identifiants au remplacement', () => {
     expect(neufs.map((n) => n.data.body)).toEqual(['Voici la brochure', 'Je vous rappelle.']);
   });
 
+  it('🔴 une Question de la console qui attend un fichier garde son id, corrigée par Claude : le contact qui attend dessus reprend là', () => {
+    const avec = (texte: string): Etape => ({ question: { texte, fichiers_attendus: ['photo'] }, fichier_recu: humain, suite: humain });
+    const g = compile(avec('Votre facture ?'));
+    const dessine: WorkflowGraph = {
+      nodes: g.nodes.map((n, i) => ({ ...n, id: `uuid-${i}` })),
+      edges: g.edges.map((e) => ({ ...e, source: `uuid-${g.nodes.findIndex((n) => n.id === e.source)}`, target: `uuid-${g.nodes.findIndex((n) => n.id === e.target)}` })),
+    };
+    const ids = (x: WorkflowGraph) => x.nodes.map((n) => n.id).sort();
+    expect(ids(compile(avec('La photo de votre facture ?'), dessine))).toEqual(ids(dessine));
+  });
+
   it('deux textes qui se ressemblent une fois concaténés ne fabriquent pas le même id', () => {
     const e: Etape = {
       message: { texte: 'Choix' },

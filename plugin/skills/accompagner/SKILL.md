@@ -142,8 +142,8 @@ son oui.
   redirections sans le dire : un aperçu à une seule page, ou à pages identiques, peut en cacher une, ouvrez alors
   l’adresse vous-même. Un site dont toutes les pages mènent à l’accueil d’un autre domaine se lit sur ce domaine-là,
   avec l’accord de la personne.
-- Un agent existant se reprend avec son accord : son nom et ses réglages sont à elle, et ses choix se relisent avec
-  elle au deuxième tour, comme pour un agent neuf. Changer son modèle change le prix de chaque réponse : dites-le
+- Un agent existant se reprend avec son accord, et ses choix se relisent avec elle comme pour un agent neuf. S’il
+  répond mal, demandez d’abord un exemple réel. Changer son modèle change le prix de chaque réponse : dites-le
   avant.
 - Au bac à sable (`test_agent`), une étiquette, un champ ou un passage à l’équipe est simulé, rien ne s’écrit :
   dites ce que l’agent a décidé, pas que c’est fait, et vérifiez-le sur la première vraie conversation (étape 10).
