@@ -152,7 +152,8 @@ class FauxMagasin {
   }
 }
 
-function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<string, ClientResolu> } = {}) {
+function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<string, ClientResolu>; deviseEnPanne?: boolean } = {}) {
+  const devisesProposees: Array<[string, string]> = [];
   const comptes = comptesDeDepart();
   const compteDe = (userId: string) => [...comptes.values()].flat().find((c) => c.id === userId);
   const magasin = new FauxMagasin(compteDe);
@@ -192,6 +193,7 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
     audit: async (tenant, acteur, action, cible, detail = {}) => { audits.push({ tenant, acteur: acteur.userId, action, cible: cible.id, detail }); },
     // Hors Pro : seul un administrateur enregistré autorise (en Pro, tout membre l'est, `tests/offres-tous-admins.test.ts`).
     offreDe: async () => 'base' as const,
+    proposerDevise: async (tenant, pays) => { devisesProposees.push([tenant, pays]); if (o.deviseEnPanne) throw new Error('base muette'); },
     clients: {
       fiches: { lire: async (id) => { fichesLues.push(id); return o.fiches?.[id] ?? null; } },
       enregistres: {
@@ -297,7 +299,7 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
       mcp,
     },
   });
-  return { server, magasin, comptes, audits, crees, connexions, fichesLues, enregistres, pubs, provenances };
+  return { server, magasin, comptes, audits, crees, connexions, fichesLues, enregistres, pubs, provenances, devisesProposees };
 }
 
 type Serveur = ReturnType<typeof monter>['server'];
@@ -513,6 +515,27 @@ describe('le parcours de Claude', () => {
       expect(r.json(), url).toEqual({ error: 'action réservée aux administrateurs' });
     }
     await server.close();
+  });
+
+  it('🔴 le pays du visiteur propose la devise des prix, par les deux portes ; illisible ou en panne, l’autorisation aboutit', async () => {
+    const parSession = async (server: ReturnType<typeof monter>['server'], pays?: unknown) => server.inject({
+      method: 'POST', url: `/tenants/${T1}/oauth/autoriser`, headers: { ...json, authorization: `Bearer ${await session('u-admin', T1, 'admin')}` },
+      payload: { demande: await demander(server), ...(pays === undefined ? {} : { pays }) },
+    });
+    const { server, devisesProposees } = monter();
+    const demande = await demander(server);
+    const { choix } = (await parGoogle(server, demande, 'G:admin@x.fr')).json<{ choix: string }>();
+    const google = await server.inject({ method: 'POST', url: '/oauth/consentement/autoriser', headers: json, payload: { demande, choix, tenantId: T1, pays: 'TR' } });
+    expect(google.statusCode).toBe(200);
+    expect((await parSession(server, 'BR')).statusCode).toBe(200);
+    expect(devisesProposees).toEqual([[T1, 'TR'], [T1, 'BR']]);
+    for (const pays of [undefined, 'Turquie', 90, '']) expect((await parSession(server, pays)).statusCode, String(pays)).toBe(200);
+    expect(devisesProposees).toHaveLength(2);
+    await server.close();
+    const panne = monter({ deviseEnPanne: true });
+    expect((await parSession(panne.server, 'TR')).statusCode).toBe(200);
+    expect(panne.devisesProposees).toHaveLength(1);
+    await panne.server.close();
   });
 
   it('🔴 seul un admin autorise, et le rôle se relit AU CLIC, pas dans la preuve', async () => {

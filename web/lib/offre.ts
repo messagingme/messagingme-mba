@@ -1,5 +1,7 @@
 import { balise } from './locale';
 import { lireMarque, type Marque } from './marque';
+import { estDevise, type Devise } from './partage/devises';
+import { prixEn } from './prix';
 
 /**
  * L'OFFRE DE L'ESPACE, CÔTÉ CONSOLE (lot 6, tâche 7).
@@ -152,6 +154,11 @@ export interface VueOffre {
   abonnement: AbonnementPro | null;
   upgradeUrl: string;
   /**
+   * La devise où l'espace lit et paie ses abonnements : tous les prix de cette vue y sont. `figee` : un abonnement court, elle
+   * ne se change plus. Une API d'avant les devises n'en dit rien : l'euro, seul en vente.
+   */
+  devise: { code: Devise; figee: boolean; enVente: readonly Devise[] };
+  /**
    * L'onglet « Crédit WhatsApp » (plan du Crédit WhatsApp, tâche 11), tel que le serveur le décide : hors Free, et un
    * numéro sur la ligne de crédit ; une Entreprise y voit « Illimité ». Faux sur une API plus ancienne, qui n'a pas la
    * route de l'onglet.
@@ -275,10 +282,17 @@ export function lireVueOffre(brut: unknown): VueOffre | null {
     prixBusiness: agence?.role === 'marchand' ? null : lirePrixBusiness(brut.prixBusiness),
     abonnement: lireAbonnement(brut.abonnement),
     upgradeUrl: brut.upgradeUrl,
+    devise: lireDevise(brut.devise),
     // La ligne de crédit d'un marchand est à son agence : ses prix et ses recharges ne se montrent pas chez lui.
     ongletCreditWhatsapp: brut.ongletCreditWhatsapp === true && agence?.role !== 'marchand',
     ...(brut.chatDuSite === true ? { chatDuSite: true as const } : {}),
   };
+}
+
+/** Une devise absente ou inconnue (une API d'avant ou d'après cette console) : l'euro, sans choix. */
+function lireDevise(v: unknown): VueOffre['devise'] {
+  if (!estObjet(v) || !estDevise(v.code)) return { code: 'eur', figee: true, enVente: ['eur'] };
+  return { code: v.code, figee: v.figee !== false, enVente: Array.isArray(v.enVente) ? v.enVente.filter(estDevise) : [v.code] };
 }
 
 function lireAgence(v: unknown): VueOffre['agence'] {
@@ -335,6 +349,7 @@ export interface SiegeRequis {
   cible: number;
   periodicite: 'mois' | 'an';
   prixHtCentimes: number;
+  devise: Devise;
 }
 
 /**
@@ -345,7 +360,7 @@ export function lireSiegeRequis(corps: unknown): SiegeRequis | null {
   if (!estObjet(corps) || corps.code !== 'plan_limit_reached' || corps.limite !== 'utilisateurs') return null;
   const s = corps.siege;
   if (!estObjet(s) || !entier(s.cible) || s.cible < 1 || !estPeriodicite(s.periodicite) || !entier(s.prixHtCentimes)) return null;
-  return { cible: s.cible, periodicite: s.periodicite, prixHtCentimes: s.prixHtCentimes };
+  return { cible: s.cible, periodicite: s.periodicite, prixHtCentimes: s.prixHtCentimes, devise: estDevise(s.devise) ? s.devise : 'eur' };
 }
 
 /** Un essai absent ou illisible ne rend pas la vue illisible : la page n'en parle pas. */
@@ -479,13 +494,11 @@ export function phraseInclusDans(vue: VueOffre, f: FonctionOffre, t: (fr: string
  * maintenant » lisent la même phrase.
  */
 export function phraseFormulePro(
-  periodicite: 'mois' | 'an', prixHtCentimes: number | null, t: (fr: string, en: string) => string, locale: 'fr' | 'en',
+  periodicite: 'mois' | 'an', prixHtCentimes: number | null, devise: Devise, t: (fr: string, en: string) => string,
 ): string {
-  const euros = (c: number): string => `${(c / 100).toLocaleString(balise(locale), { maximumFractionDigits: 2 })} €`;
-  if (periodicite === 'an') {
-    return prixHtCentimes === null ? t('Annuel', 'Yearly') : t(`Annuel, ${euros(prixHtCentimes)} HT par an`, `Yearly, ${euros(prixHtCentimes)} excl. VAT a year`);
-  }
-  return prixHtCentimes === null ? t('Mensuel', 'Monthly') : t(`Mensuel, ${euros(prixHtCentimes)} HT par mois`, `Monthly, ${euros(prixHtCentimes)} excl. VAT a month`);
+  const prix = prixHtCentimes === null ? null : prixEn(prixHtCentimes, devise);
+  if (periodicite === 'an') return prix === null ? t('Annuel', 'Yearly') : t(`Annuel, ${prix} HT par an`, `Yearly, ${prix} excl. VAT a year`);
+  return prix === null ? t('Mensuel', 'Monthly') : t(`Mensuel, ${prix} HT par mois`, `Monthly, ${prix} excl. VAT a month`);
 }
 
 /**

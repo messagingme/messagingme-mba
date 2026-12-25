@@ -69,6 +69,8 @@ export interface DepsNumeroInclus {
   proVivant(tenantId: string): Promise<boolean>;
   /** Le Pro vivant de l'espace s'il est en essai (`PgAbonnementsOffreStore.enEssai`, lot 2), `null` sinon. */
   proEnEssai(tenantId: string): Promise<{ abonnementId: string; livemode: boolean } | null>;
+  /** La devise de l'espace, celle de la remise à poser à la main. */
+  deviseDe(tenantId: string): Promise<Devise>;
   /**
    * L'espace est-il dans une offre posée à la main qui inclut le numéro (le Business, l'Entreprise : spec du 2026-10-27) ?
    * Elle couvre le numéro comme un Pro vivant : la fin d'un Pro n'y recrée rien chez Stripe.
@@ -180,8 +182,10 @@ export async function surNumeroPayePendantLEssai(d: DepsNumeroInclus, tenantId: 
   // 🔴 Lot 3 (jaune 2 de la relecture du lot 2) : la MÊME règle qu'au passage en Pro. Un rejeu tardif de l'événement d'un
   // numéro payé AVANT l'essai, arrivé pendant l'essai, ne pose aucune remise : ce numéro garde son avoir au prorata.
   if (!(await d.numero.payePendantLEssai(tenantId, abonnementNumero))) return 'hors_essai';
+  const devise = await d.deviseDe(tenantId);
+  const prix = prixLisible(TARIFS_HT[devise].numero.mois, devise, 'fr');
   const aLaMain = async (pourquoi: string): Promise<'a_poser_a_la_main'> => {
-    await d.alerter(`Numéro payé pendant l'essai du Pro : espace ${tenantId} (${abonnementNumero}). ${pourquoi} Pose à la main une remise de 3,50 € « une fois » sur son Pro avant la fin de l'essai, sinon sa première facture sera entière. ${lienTableauStripe('subscriptions', pro.abonnementId, pro.livemode)}`);
+    await d.alerter(`Numéro payé pendant l'essai du Pro : espace ${tenantId} (${abonnementNumero}). ${pourquoi} Pose à la main une remise de ${prix} « une fois » sur son Pro avant la fin de l'essai, sinon sa première facture sera entière. ${lienTableauStripe('subscriptions', pro.abonnementId, pro.livemode)}`);
     return 'a_poser_a_la_main';
   };
   if (d.couponNumeroEssai === '') return aLaMain('La remise n’est pas configurée (STRIPE_COUPON_NUMERO_ESSAI).');

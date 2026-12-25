@@ -31,6 +31,9 @@ import {
   type FonctionOffre, type LimitesOffre, type NomOffre, type VueOffre,
 } from '@/lib/offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { TARIFS_HT } from '@/lib/partage/devises';
+import { ChoixDevise } from '@/components/ChoixDevise';
+import { prixEn } from '@/lib/prix';
 
 /**
  * L'OFFRE DE L'ESPACE (lot 6, tâche 7) : ce que l'espace consomme de ses limites, la grille des offres, et
@@ -156,8 +159,6 @@ function retourDuSolo(): 'recu' | null {
   return r === 'recu' ? r : null;
 }
 
-/** Un prix en euros, sans centimes quand il n'en a pas (« 49 € », « 490 € »). */
-const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 
 function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre | null; retour: 'recu' | 'abandon' | null }) {
   const t = useT();
@@ -419,8 +420,8 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
                   'Pro unlocks the console (the Inbox, scenarios, statistics) and lifts the contact, sending and automation limits.'))
               : suivante === 'business'
                 // Le Business (spec Business) : posé par Messaging Me à la demande, jamais payé en ligne ; la carte mène au Support.
-                ? t(`Le Business ajoute le Meta Business Agent, les assistants de configuration, l’assistant d’aide, le widget personnalisable, les rôles de l’équipe, HubSpot, l’analyse de chaque conversation, des tableaux de bord personnalisés, l’accompagnement de la mise en route et le support prioritaire${vue.prixBusiness ? `, pour ${euros(vue.prixBusiness.moisCentimes)} HT par mois` : ''}. Essai de 14 jours sur demande.`,
-                  `Business adds the Meta Business Agent, the setup assistants, the help assistant, the customisable widget, team roles, HubSpot, the analysis of each conversation, custom dashboards, onboarding and priority support${vue.prixBusiness ? `, for ${euros(vue.prixBusiness.moisCentimes)} excl. VAT a month` : ''}. 14-day trial on request.`)
+                ? t(`Le Business ajoute le Meta Business Agent, les assistants de configuration, l’assistant d’aide, le widget personnalisable, les rôles de l’équipe, HubSpot, l’analyse de chaque conversation, des tableaux de bord personnalisés, l’accompagnement de la mise en route et le support prioritaire${vue.prixBusiness ? `, pour ${prixEn(vue.prixBusiness.moisCentimes, vue.devise.code)} HT par mois` : ''}. Essai de 14 jours sur demande.`,
+                  `Business adds the Meta Business Agent, the setup assistants, the help assistant, the customisable widget, team roles, HubSpot, the analysis of each conversation, custom dashboards, onboarding and priority support${vue.prixBusiness ? `, for ${prixEn(vue.prixBusiness.moisCentimes, vue.devise.code)} excl. VAT a month` : ''}. 14-day trial on request.`)
                 : t('L’Entreprise ajoute les publicités et les chaînes WhatsApp, le RCS, Salesforce, Dynamics et Batch, le Performance Lab complet et une équipe à votre mesure, sur devis.',
                   'Enterprise adds WhatsApp ads and channels, RCS, Salesforce, Dynamics and Batch, the full Performance Lab and a team sized for you, on quote.')}
           </p>
@@ -442,10 +443,10 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
             <>
             <div className="flex flex-wrap items-center gap-2">
               <Bouton onClick={() => void ouvrirStripe('mois')} enCours={paiement === 'mois'} disabled={paiement !== null} data-testid="offre-payer-mois">
-                {t(`Mensuel, ${euros(vue.prixPro.moisCentimes)} HT`, `Monthly, ${euros(vue.prixPro.moisCentimes)} excl. VAT`)}
+                {t(`Mensuel, ${prixEn(vue.prixPro.moisCentimes, vue.devise.code)} HT`, `Monthly, ${prixEn(vue.prixPro.moisCentimes, vue.devise.code)} excl. VAT`)}
               </Bouton>
               <Bouton variante="secondaire" onClick={() => void ouvrirStripe('an')} enCours={paiement === 'an'} disabled={paiement !== null} data-testid="offre-payer-an">
-                {t(`Annuel, ${euros(vue.prixPro.anCentimes)} HT`, `Yearly, ${euros(vue.prixPro.anCentimes)} excl. VAT`)}
+                {t(`Annuel, ${prixEn(vue.prixPro.anCentimes, vue.devise.code)} HT`, `Yearly, ${prixEn(vue.prixPro.anCentimes, vue.devise.code)} excl. VAT`)}
               </Bouton>
             </div>
             {/* L'essai de 14 jours (spec offres v2), une fois par espace : la carte est demandée, rien n'est prélevé avant sa fin. */}
@@ -460,8 +461,8 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
             {/* Les sièges (livraison 7) : 3 utilisateurs inclus, puis un prix par utilisateur, dans la formule du Pro. */}
             {vue.prixSiege && vue.grille.pro.limites.utilisateurs !== null && (
               <p className="w-full text-xs text-ink-500" data-testid="offre-sieges-prix">
-                {t(`La formule Pro comprend ${vue.grille.pro.limites.utilisateurs} utilisateurs ; chaque utilisateur en plus coûte ${euros(vue.prixSiege.moisCentimes)} HT par mois (${euros(vue.prixSiege.anCentimes)} HT par an avec la formule Pro annuelle).`,
-                  `Pro includes ${vue.grille.pro.limites.utilisateurs} users; each extra user costs ${euros(vue.prixSiege.moisCentimes)} excl. VAT a month (${euros(vue.prixSiege.anCentimes)} excl. VAT a year with yearly Pro).`)}
+                {t(`La formule Pro comprend ${vue.grille.pro.limites.utilisateurs} utilisateurs ; chaque utilisateur en plus coûte ${prixEn(vue.prixSiege.moisCentimes, vue.devise.code)} HT par mois (${prixEn(vue.prixSiege.anCentimes, vue.devise.code)} HT par an avec la formule Pro annuelle).`,
+                  `Pro includes ${vue.grille.pro.limites.utilisateurs} users; each extra user costs ${prixEn(vue.prixSiege.moisCentimes, vue.devise.code)} excl. VAT a month (${prixEn(vue.prixSiege.anCentimes, vue.devise.code)} excl. VAT a year with yearly Pro).`)}
               </p>
             )}
             <p className="w-full text-xs text-ink-500" data-testid="offre-numero-inclus">
@@ -482,10 +483,13 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
       {/* Le Solo (spec du 2026-12-16) : rien tant qu'il n'est pas en vente ; la Free l'achète, le Solo monte, le Pro descend. */}
       {agence === null && <SoloOffre tenantId={session.tenantId} vue={vue} />}
 
+      {/* L'Entreprise est sur devis : aucun prix de cette page ne la concerne. */}
+      {session.role === 'admin' && vue.offre !== 'entreprise' && <ChoixDevise tenantId={session.tenantId} vue={vue} />}
+
       {!proVivant && carteAbonnement}
 
       {vue.offre === 'pro' && vue.suiteDuNumero && (() => {
-        // La suite du numéro fourni (lot 6, B2b) : inclus tant que le Pro court ; à sa fin prévue, 3,50 € HT par mois sur
+        // La suite du numéro fourni (lot 6, B2b) : inclus tant que le Pro court ; à sa fin prévue, payé à part sur
         // la même carte, ou rendu si l'administrateur l'a choisi (réversible tant que le Pro court).
         const fin = vue.suiteDuNumero.finPrevueLe;
         const rendre = rendreChoisi ?? vue.suiteDuNumero.rendreNumero;
@@ -502,8 +506,8 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
                 : rendre
                   ? t(`Votre formule Pro se termine le ${date}, et votre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.`,
                     `Your Pro plan ends on ${date}, and your provided WhatsApp number will then be given back: its sending stops, and it is released 7 days later.`)
-                  : t(`Votre formule Pro se termine le ${date}. Votre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte.`,
-                    `Your Pro plan ends on ${date}. Your provided WhatsApp number will then cost €3.50 excl. VAT a month, on the same card.`)}
+                  : t(`Votre formule Pro se termine le ${date}. Votre numéro WhatsApp fourni passera alors à ${prixEn(TARIFS_HT[vue.devise.code].numero.mois, vue.devise.code)} HT par mois, sur la même carte.`,
+                    `Your Pro plan ends on ${date}. Your provided WhatsApp number will then cost ${prixEn(TARIFS_HT[vue.devise.code].numero.mois, vue.devise.code)} excl. VAT a month, on the same card.`)}
             </p>
             {(fin !== null || rendre) && (rendre ? (
               <Bouton variante="secondaire" onClick={() => void choisirRendre(false)} enCours={rendreEnCours} disabled={rendreEnCours} data-testid="offre-garder-numero">
@@ -532,8 +536,8 @@ function OffreInner({ session, vue, retour }: { session: Session; vue: VueOffre 
                 : t(`Votre formule Pro comprend ${vue.sieges.inclus} utilisateurs, et ${achetes} utilisateur${achetes > 1 ? 's' : ''} payé${achetes > 1 ? 's' : ''} en plus.`,
                   `Your Pro plan includes ${vue.sieges.inclus} users, and ${achetes} paid extra user${achetes > 1 ? 's' : ''}.`)}
               {prix !== null && (vue.sieges.periodicite === 'an'
-                ? t(` Un utilisateur de plus : ${euros(prix)} HT par an, proposé quand vous invitez un membre au-delà.`, ` One more user: ${euros(prix)} excl. VAT a year, offered when you invite a member beyond that.`)
-                : t(` Un utilisateur de plus : ${euros(prix)} HT par mois, proposé quand vous invitez un membre au-delà.`, ` One more user: ${euros(prix)} excl. VAT a month, offered when you invite a member beyond that.`))}
+                ? t(` Un utilisateur de plus : ${prixEn(prix, vue.devise.code)} HT par an, proposé quand vous invitez un membre au-delà.`, ` One more user: ${prixEn(prix, vue.devise.code)} excl. VAT a year, offered when you invite a member beyond that.`)
+                : t(` Un utilisateur de plus : ${prixEn(prix, vue.devise.code)} HT par mois, proposé quand vous invitez un membre au-delà.`, ` One more user: ${prixEn(prix, vue.devise.code)} excl. VAT a month, offered when you invite a member beyond that.`))}
             </p>
             {achetes > 0 && (
               <Bouton variante="secondaire" onClick={() => void retirerUnSiege(achetes)} enCours={retraitEnCours} disabled={retraitEnCours} data-testid="offre-retirer-siege">

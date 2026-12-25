@@ -6,7 +6,9 @@ import { useLocale, useT } from '@/lib/i18n';
 import { fmtNum } from '@/lib/format';
 import type { LigneOffre } from '@/lib/offre';
 import { nombreOutilsMcp, nombrePointsApi } from '@/lib/outils-par-formule';
-import { CARTES_OFFRE, type FormuleChoisie } from '@/lib/questions-numero';
+import { TARIFS_HT, type Devise } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
+import { SUR_DEVIS, prixDeLaCarte, type CARTES_OFFRE, type FormuleChoisie } from '@/lib/questions-numero';
 
 /**
  * LA CARTE D'UNE FORMULE, au premier écran du tunnel (Julien, 2026-12-23) : « les cases plus hautes », « leur design
@@ -64,8 +66,10 @@ function Outil({ src, nom }: { src: string; nom: string }) {
   );
 }
 
-export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille, sansCarte, nomTransition, surOutils }: {
+export function CarteFormule({ carte, devise, ligne, contactsFree, soloEnVente, pastille, sansCarte, nomTransition, surOutils }: {
   carte: Carte;
+  /** La devise de l'espace : celle de ses prix. */
+  devise: Devise;
   /** Ses chiffres, dans la grille de l'API ; absente (une API d'avant cette formule), la carte n'en montre aucun. */
   ligne: LigneOffre | undefined;
   /** Les contacts de Free, pour dire ce que Solo y ajoute. */
@@ -86,6 +90,7 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
   const teinte = TEINTES[offre];
   const [ouvert, setOuvert] = useState(false);
   const l = ligne?.limites;
+  const prix = prixDeLaCarte(offre, devise);
   const nom = t(carte.titre.fr, carte.titre.en);
   const n = (v: number): string => fmtNum(v, locale);
   const nombre = (v: number | null): string => (v === null ? t('Sans limite', 'No limit') : n(v));
@@ -161,7 +166,7 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
     { cle: 'numero', libelle: t('Numéro fourni', 'Number provided'), valeur: l.numeroInclus
       // Pendant l'essai du Pro, le numéro se paie (`PRIX_NUMERO_FOURNI.pro`).
       ? (offre === 'pro' && pastille ? t('Inclus après l’essai', 'Included after the trial') : t('Inclus', 'Included'))
-      : t('3,50 € par mois', '€3.50 a month') },
+      : t(`${prixEn(TARIFS_HT[devise].numero.mois, devise)} par mois`, `${prixEn(TARIFS_HT[devise].numero.mois, devise)} a month`) },
     { cle: 'mcp', libelle: t('Outils MCP', 'MCP tools'), ...outils(nombreOutilsMcp) },
     { cle: 'api', libelle: t('Points d’API', 'API endpoints'), ...outils(nombrePointsApi) },
   ] : [];
@@ -192,7 +197,7 @@ export function CarteFormule({ carte, ligne, contactsFree, soloEnVente, pastille
         <p className="text-sm">{pourQui[offre]}</p>
         <p data-testid={`formule-prix-${offre}`} className="mt-3 flex items-baseline gap-2">
           {/* « Sur devis » est un texte : plus petit, il tient sur une ligne dans toutes les langues, à la hauteur des prix. */}
-          <span className={`font-bold tracking-tight ${offre === 'entreprise' ? 'text-2xl leading-9' : 'text-4xl leading-none'}`}>{t(carte.prix.fr, carte.prix.en)}</span>
+          <span className={`font-bold tracking-tight ${offre === 'entreprise' ? 'text-2xl leading-9' : 'text-4xl leading-none'}`}>{prix === null ? t(SUR_DEVIS.fr, SUR_DEVIS.en) : prixEn(prix, devise)}</span>
           {offre !== 'entreprise' && <span className="text-sm">{t('par mois', 'a month')}</span>}
         </p>
       </div>

@@ -12,6 +12,8 @@ import { lireTarifPro, portailPro, resilierPro, type TarifPro } from '@/lib/api/
 import { relireOffre } from '@/lib/use-offre';
 import { phraseFormulePro, type StatutAbonnementPro, type VueOffre } from '@/lib/offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { TARIFS_HT } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
 
 /**
  * L'ABONNEMENT PRO DIT EN CLAIR (2026-10-26, demande de Julien : « super clair sur quand l'abonnement commence, quand il
@@ -46,7 +48,7 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
   const [demarrage, setDemarrage] = useState<'paye' | 'en_attente' | null>(null);
 
   const date = (iso: string): string => new Date(iso).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long', year: 'numeric' });
-  const euros = (centimes: number): string => `${(centimes / 100).toLocaleString(balise(locale), { maximumFractionDigits: 2 })} €`;
+  const devise = vue.devise.code;
 
   const STATUTS: Record<StatutAbonnementPro, { libelle: string; classes: string }> = {
     actif: { libelle: t('Actif', 'Active'), classes: 'bg-succes-50 text-succes-700' },
@@ -69,7 +71,7 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
   const grille = a.formule === 'solo' ? vue.prixSolo : vue.prixPro;
   const prixGrille = grille ? (a.periodicite === 'an' ? grille.anCentimes : grille.moisCentimes) : null;
   const prix = tarif === undefined && vivantPro ? null : (tarif?.proHtCentimes ?? prixGrille);
-  const formule = phraseFormulePro(a.periodicite, prix, t, locale === 'en' ? 'en' : 'fr');
+  const formule = phraseFormulePro(a.periodicite, prix, devise, t);
   const achetes = vue.sieges?.achetes ?? 0;
   const prixSiegeGrille = vue.prixSiege ? (a.periodicite === 'an' ? vue.prixSiege.anCentimes : vue.prixSiege.moisCentimes) : null;
   const prixSiege = tarif === undefined && vivantPro ? null : (tarif?.siegeHtCentimes ?? prixSiegeGrille);
@@ -79,7 +81,7 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
   const sieges = achetes > 0
     ? (prixSiege === null
       ? t(`, plus ${achetes} utilisateur${achetes > 1 ? 's' : ''} payé${achetes > 1 ? 's' : ''} en plus`, `, plus ${achetes} paid extra user${achetes > 1 ? 's' : ''}`)
-      : t(`, plus ${achetes} utilisateur${achetes > 1 ? 's' : ''} à ${euros(prixSiege)} HT`, `, plus ${achetes} user${achetes > 1 ? 's' : ''} at ${euros(prixSiege)} excl. VAT`))
+      : t(`, plus ${achetes} utilisateur${achetes > 1 ? 's' : ''} à ${prixEn(prixSiege, devise)} HT`, `, plus ${achetes} user${achetes > 1 ? 's' : ''} at ${prixEn(prixSiege, devise)} excl. VAT`))
     : '';
 
   // La fin si l'on résiliait maintenant : celle de l'essai qui court, sinon celle de la période payée.
@@ -94,8 +96,8 @@ export function AbonnementPro({ tenantId, vue }: { tenantId: string; vue: VueOff
       : vue.suiteDuNumero.rendreNumero
         ? t('\n\nVotre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.',
           '\n\nYour provided WhatsApp number will then be given back: its sending stops, and it is released 7 days later.')
-        : t('\n\nVotre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, plus bas sur cette page.',
-          '\n\nYour provided WhatsApp number will then cost €3.50 excl. VAT a month, on the same card. You can also choose to give it back, further down this page.');
+        : t(`\n\nVotre numéro WhatsApp fourni passera alors à ${prixEn(TARIFS_HT[devise].numero.mois, devise)} HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, plus bas sur cette page.`,
+          `\n\nYour provided WhatsApp number will then cost ${prixEn(TARIFS_HT[devise].numero.mois, devise)} excl. VAT a month, on the same card. You can also choose to give it back, further down this page.`);
     const essai = a.essaiFinLe ? t(' Vous ne serez pas prélevé.', ' You will not be charged.') : t(' Rien n’est remboursé.', ' Nothing is refunded.');
     const ok = await confirmer({
       titre: t(`Résilier votre abonnement ${nom}`, `Cancel your ${nom} subscription`),

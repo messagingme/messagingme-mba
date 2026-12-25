@@ -14,6 +14,7 @@ import type { Rubrique } from '../../src/aide/fiches';
 import { CE_QUI_EST_FACTURE, ETAPES_CARTE_META } from '../../web/lib/partage/etapes-meta';
 import { NOTE_CARTE_APPLICATION, QUESTION_PAIEMENT } from '../../web/lib/questions-numero';
 import { FAQ, GRILLE_META, texteBrut } from '../../src/aide/faq';
+import { prixLisible, TARIFS_HT } from '../../web/lib/partage/devises';
 import { OFFRE_CREDIT_WHATSAPP } from './tunnel-textes';
 import type { Bilingue } from './aide-claude-textes';
 
@@ -45,6 +46,12 @@ export interface PageSource {
 }
 
 const b = (x: { readonly fr: string; readonly en: string }): Bilingue => ({ fr: x.fr, en: x.en });
+/** Un prix d'ici, toujours en euros ; l'espace simple, la page pose les siennes. */
+const enEuros = (centimes: number, l: 'fr' | 'en'): string => prixLisible(centimes, 'eur', l).replace(/\u00a0/g, ' ');
+const LIGNE = TARIFS_HT.eur.ligneCredit.mois;
+export const TEXTE_LIGNE_DE_CREDIT: Bilingue = {
+  fr: QUESTION_PAIEMENT.credit.texte(enEuros(LIGNE, 'fr')).fr, en: QUESTION_PAIEMENT.credit.texte(enEuros(LIGNE, 'en')).en,
+};
 
 /** Une réponse de la FAQ du plugin, telle quelle, sous sa question ou sous le titre que la page lui donne. */
 const faq = (id: string, titre?: Bilingue): SectionSource => {
@@ -109,7 +116,7 @@ export const PAGES_SOURCES: readonly PageSource[] = [
       },
       {
         titre: b(QUESTION_PAIEMENT.credit.titre),
-        textes: [b(QUESTION_PAIEMENT.credit.texte)],
+        textes: [TEXTE_LIGNE_DE_CREDIT],
         // Depuis l'ouverture de la vente (lot 3v-2), l'option se prend dans la console, dès l'essai de la formule Pro.
         lien: { libelle: { fr: 'La prendre dans la console : Offre, onglet Ligne de crédit', en: 'Take it in the console: Plan, Credit line tab' }, href: OFFRE_CREDIT_WHATSAPP },
       },

@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useT } from '@/lib/i18n';
 import { lireEtatLigne } from '@/lib/api-credit-whatsapp';
+import { TARIFS_HT } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
+import { useOffre } from '@/lib/use-offre';
 import { Icone } from '@/components/Icone';
 
 /** Le bandeau masqué d'un clic, sur ce navigateur et pour cet espace. */
@@ -20,6 +23,8 @@ const cleMasque = (tenantId: string): string => `mba.bandeau-ligne-credit.${tena
 export function BandeauLigneCredit({ tenantId }: { tenantId: string }) {
   const t = useT();
   const [visible, setVisible] = useState(false);
+  const devise = useOffre(tenantId)?.devise.code ?? 'eur';
+  const prix = prixEn(TARIFS_HT[devise].ligneCredit.mois, devise);
 
   useEffect(() => {
     let masque = false;
@@ -44,8 +49,8 @@ export function BandeauLigneCredit({ tenantId }: { tenantId: string }) {
       <div className="mx-auto flex w-full max-w-liste flex-wrap items-center gap-3 text-sm">
         <span>
           {t(
-            'Votre formule est active : vous pouvez maintenant payer vos messages chez Messaging Me, sans carte chez Meta, 30 € HT par numéro et par mois.',
-            'Your plan is active: you can now pay for your messages at Messaging Me, with no card at Meta, €30 excl. VAT per number per month.',
+            `Votre formule est active : vous pouvez maintenant payer vos messages chez Messaging Me, sans carte chez Meta, ${prix} HT par numéro et par mois.`,
+            `Your plan is active: you can now pay for your messages at Messaging Me, with no card at Meta, ${prix} excl. VAT per number per month.`,
           )}
         </span>
         <Link href="/offre?tab=whatsapp" data-testid="bandeau-ligne-credit-voir"

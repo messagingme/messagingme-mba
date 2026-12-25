@@ -11,6 +11,7 @@ import type { RetourAbonnement } from '../stripe/abonnement';
 import { corpsDuRefus, type Issue } from '../lib/issue';
 import { programmerLaFinDuNumero } from '../numero/fin-abonnement';
 import { numeroFourniAGarder, qrApplication, relierApplication, servirLeCreditSiRelie, type DepsConnexionApplication } from '../application/connexion';
+import type { Devise } from '../../web/lib/partage/devises';
 import { abonnementVivant, droitAuNumero as droitDansLaReserve, numerosDisponibles, servirLAttente, type DroitAuNumero } from '../numero/reserve';
 
 /**
@@ -40,6 +41,8 @@ export interface NumeroFourniRouteDeps {
   fenetreSansRetour(tenantId: string): Promise<Date | null>;
   /** La dernière fenêtre fermée sur un numéro de l'application (#3441072), que l'état de la connexion transmet. */
   erreurNumeroDeLApplication(tenantId: string): Promise<Date | null>;
+  /** La devise où l'espace paie le numéro : la page en écrit le prix, même sans session (le lien de connexion). */
+  deviseDe(tenantId: string): Promise<Devise>;
   /**
    * Un remplacement par heure et par espace : « En obtenir un autre » ne vide pas la réserve partagée. Relâché quand rien
    * n'a été remplacé (réserve vide).
@@ -210,7 +213,7 @@ export function registerNumeroFourni(
     // attribue d'ordinaire à la confirmation.
     const droit = await droitAuNumero(tenant);
     if (droit === null) {
-      return reply.code(409).send({ error: 'Le numéro se paie d’abord : 3,50 € HT par mois.', cause: 'abonnement_requis' });
+      return reply.code(409).send({ error: 'Le numéro se paie d’abord.', cause: 'abonnement_requis' });
     }
     if (await reserveDueAuxAbonnes(droit)) return reply.code(409).send(RESERVE_VIDE);
     const n = await deps.numeros.attribuer(tenant);
@@ -325,7 +328,7 @@ export function registerNumeroFourni(
     // espace sans numéro attribué ni abonnement vivant n'en reçoit pas ; sinon le numéro se prendrait sans payer.
     const droit = await droitAuNumero(tenant);
     if (droit === null) {
-      return reply.code(409).send({ error: 'Le numéro se paie d’abord : 3,50 € HT par mois.', cause: 'abonnement_requis' });
+      return reply.code(409).send({ error: 'Le numéro se paie d’abord.', cause: 'abonnement_requis' });
     }
     // Avant le verrou : un refus ne consomme pas le remplacement de l'heure.
     if (await reserveDueAuxAbonnes(droit)) return reply.code(409).send(RESERVE_VIDE);

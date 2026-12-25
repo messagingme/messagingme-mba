@@ -185,6 +185,7 @@ describe('get_credit et la ligne de crédit (CSM, B10, livraison 6a)', () => {
       formuleEtPrise: async () => ({ formulePayee: true, prisePossible: true }),
       numeroAvecCarte: async () => { if (o.panne) throw new Error('Meta ne répond pas'); return o.carte === true; },
       optionPrenable: async () => true,
+      deviseDe: async () => 'eur',
     } as typeof wa.option;
     return d;
   }

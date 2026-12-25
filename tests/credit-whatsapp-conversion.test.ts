@@ -4,6 +4,7 @@ import type { Emission } from '../src/emails-produit/emission';
 import type { Offre } from '../src/offres/offres';
 import type { EtatLigne } from '../src/credit-whatsapp/etat-ligne';
 import { CATALOGUE } from '../src/emails-produit/catalogue';
+import { rendre } from '../src/emails-produit/rendu';
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../src/stripe/option-credit-whatsapp';
 import { readFileSync } from 'node:fs';
 
@@ -162,11 +163,16 @@ describe('signalerConversion', () => {
     const euros = PRIX_OPTION_WA_HT_CENTIMES / 100;
     for (const cle of ['ligne_credit_disponible', 'ligne_credit_sur_demande']) {
       const m = CATALOGUE.find((x) => x.cle === cle)!;
-      expect(m.textes.fr.corps, cle).toContain(euros + ' € HT par numéro et par mois');
-      expect(m.textes.en.corps, cle).toContain('€' + euros + ' excl. VAT per number per month');
+      const corps = (langue: 'fr' | 'en', devise: string): string =>
+        rendre(m, m.textes[langue], { espace: 'Atelier', _devise: devise }, langue).text.replace(/\u00a0/g, ' ');
+      expect(corps('fr', 'eur'), cle).toContain(euros + ' € HT par numéro et par mois');
+      expect(corps('en', 'eur'), cle).toContain('€' + euros + ' excl. VAT per number per month');
+      expect(corps('en', 'try'), cle).toContain('₺1,790 excl. VAT per number per month');
+      expect(corps('en', 'try'), cle).not.toContain('€');
     }
     const bandeau = readFileSync('web/components/BandeauLigneCredit.tsx', 'utf8');
-    expect(bandeau).toContain(euros + ' € HT par numéro et par mois');
-    expect(bandeau).toContain('€' + euros + ' excl. VAT per number per month');
+    expect(bandeau).toContain('${prix} HT par numéro et par mois');
+    expect(bandeau).toContain('${prix} excl. VAT per number per month');
+    expect(bandeau).toMatch(/TARIFS_HT\[\w+\]\.ligneCredit\.mois/);
   });
 });

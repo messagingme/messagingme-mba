@@ -30,6 +30,8 @@ import {
   AVERTISSEMENT_APPLICATION, ISSUE_API, NUMERO_LIGNE_MIEN, PREREQUIS_LIGNE, QUESTION_LIGNE_NUMERO, QUESTION_PAIEMENT,
 } from '@/lib/questions-numero';
 import { useOffre } from '@/lib/use-offre';
+import { TARIFS_HT } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { annoncerEtape, etapeDeLaLigne, etapeDuPaiement, texteAffiche } from '@/lib/tunnel-annonce';
 import { garderTunnel, lireTunnel } from '@/lib/tunnel-garde';
@@ -441,6 +443,8 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
       </p>
     </div>
   );
+  const devise = vueOffre?.devise.code ?? 'eur';
+  const texteLigne = QUESTION_PAIEMENT.credit.texte(prixEn(TARIFS_HT[devise].ligneCredit.mois, devise));
   const carteLigne = (
     <div data-testid="carte-credit-wa" data-etat={etat ?? ''} aria-disabled={grisee || undefined} className={`rounded-carte border p-4 ${lignePayee ? 'border-ink-900' : 'border-ink-200'} ${carteActive && !connecte ? 'opacity-60' : ''}`}>
       {/* Grisée, le bouton à gauche porte déjà le titre : il ne se répète pas. */}
@@ -449,7 +453,7 @@ export function QuiRegleMeta({ tenantId, admin, lieu, connecte = false, children
         {/* Une Entreprise : son contrat, jamais le prix de l'option (jaune 9 du lot B, texte validé par Julien le 2026-11-06). */}
         {agence !== null ? t(`${agence} paie vos messages à Meta, sans carte de votre part.`, `${agence} pays Meta for your messages, with no card from you.`) : offre === 'entreprise'
           ? t('Vous payez vos messages chez Messaging Me, sans carte chez Meta, selon votre contrat Entreprise.', 'You pay for your messages at Messaging Me, with no card at Meta, under your Enterprise contract.')
-          : t(QUESTION_PAIEMENT.credit.texte.fr, QUESTION_PAIEMENT.credit.texte.en)}
+          : t(texteLigne.fr, texteLigne.en)}
       </p>
       {ligne && <p className="mt-2 text-sm font-semibold text-ink-900" data-testid="carte-credit-wa-ligne">{ligne}</p>}
       {/* L'avertissement des numéros qui gardent l'application : ce qu'il faut savoir avant de prendre l'option. */}

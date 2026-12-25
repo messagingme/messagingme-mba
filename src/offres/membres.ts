@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { LimiteOffreError, type ContexteLimite } from './refus';
-import { PRIX_SIEGE_HT_CENTIMES, type Offre } from './offres';
+import type { Offre } from './offres';
+import { TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import type { SourceOffres } from './offre.pg';
 
 /**
@@ -37,10 +38,10 @@ export interface LimitesMembres {
   /** L'espace d'une agence (0384) : ses invités sont administrateurs, comme en Pro. */
   agence?: boolean;
   /**
-   * Les sièges du Pro vivant (livraison 7) : ceux déjà payés et la formule, qui fixe le prix du suivant. `null` ou absent :
+   * Les sièges du Pro vivant (livraison 7) : ceux déjà payés, la formule et la devise, qui fixent le prix du suivant. `null` ou absent :
    * pas de siège à vendre (pas de Pro, ou les prix des sièges pas posés), le refus ne propose rien à acheter.
    */
-  siege?: { achetes: number; periodicite: 'mois' | 'an' } | null;
+  siege?: { achetes: number; periodicite: 'mois' | 'an'; devise: Devise } | null;
 }
 
 /**
@@ -148,7 +149,7 @@ export async function verifierPlaceMembre(
     const s = limites.siege;
     const unSiegeSuffit = s && exclure === null && membres === limites.utilisateurs;
     throw new LimiteOffreError(tenantId, 'utilisateurs', limites.utilisateurs, unSiegeSuffit
-      ? { ...offre, siege: { cible: s.achetes + 1, periodicite: s.periodicite, prixHtCentimes: PRIX_SIEGE_HT_CENTIMES[s.periodicite] } }
+      ? { ...offre, siege: { cible: s.achetes + 1, periodicite: s.periodicite, prixHtCentimes: TARIFS_HT[s.devise].siege[s.periodicite], devise: s.devise } }
       : offre);
   }
 }

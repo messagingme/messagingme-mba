@@ -85,7 +85,7 @@ import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
 import { PgDevisesStore } from './offres/devise.pg';
-import type { Devise } from '../web/lib/partage/devises';
+import { deviseDuPays, type Devise } from '../web/lib/partage/devises';
 import { alignerLesLignes } from './agences/ligne';
 import { PgComptesAgenceStore } from './agences/mois.pg';
 import { coutsDeLAgence } from './agences/couts.pg';
@@ -622,6 +622,10 @@ async function main(): Promise<void> {
   /** La devise où chaque espace lit et paie ses abonnements (0392). */
   const devises = new PgDevisesStore(pool, config.DEVISES_EN_VENTE);
   const deviseDe = async (tenant: string): Promise<Devise> => (await devises.lire(tenant)).devise;
+  const proposerDevise = async (tenant: string, pays: string): Promise<void> => {
+    const devise = deviseDuPays(pays);
+    if (config.DEVISES_EN_VENTE.includes(devise)) await devises.retenir(tenant, devise, false);
+  };
   // Leur marque (0377) : proposée dans « Clients », validée dans `/ops`, servie à la page de connexion.
   const marquesStore = new PgMarquesStore(pool);
   // Les groupes de l'Inbox (lot 2, migration 0334) : Compte & équipe et les outils de Claude lisent le MÊME magasin.
@@ -631,7 +635,7 @@ async function main(): Promise<void> {
     const { limites } = o.droits;
     return {
       utilisateurs: limites.utilisateurs, admins: limites.admins, offre: o.offre, agence: o.agence?.role === 'agence',
-      siege: siegesEnVente && o.pro ? { achetes: o.pro.sieges, periodicite: o.pro.periodicite } : null,
+      siege: siegesEnVente && o.pro ? { achetes: o.pro.sieges, periodicite: o.pro.periodicite, devise: await deviseDe(tenant) } : null,
     };
   }, annoncerEspace);
   /**
@@ -1482,6 +1486,7 @@ async function main(): Promise<void> {
     // d'un Pro ni au retrait d'une offre posée dans /ops (jaune 2 de la relecture du lot 1a).
     proVivant: async (tenant) => (await abonnementsOffre.formuleVivante(tenant)) === 'pro',
     proEnEssai: (tenant) => abonnementsOffre.enEssai(tenant),
+    deviseDe,
     offreManuelleCouvre: async (tenant) => {
       const o = await offresSansCache.offreDe(tenant);
       return (o.offre === 'business' || o.offre === 'entreprise') && o.droits.limites.numeroInclus;
@@ -2997,7 +3002,7 @@ async function main(): Promise<void> {
   /** L'état de la connexion du numéro : la lecture de `get_setup_state`, et, SANS son effet (le crédit servi), celle du support. */
   const depsEtatConnexion = {
     numeros: numerosFournis, numeroConnecte, abonnements: abonnementsNumero,
-    offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication,
+    offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication, deviseDe,
   };
   const lireEtatNumeroMcp = async (tenant: string) => servirLeCreditSiRelie(
     await lireEtatConnexion(depsEtatConnexion, tenant),
@@ -3661,6 +3666,7 @@ async function main(): Promise<void> {
     // La page de réservation de l'équipe, sous une demande au Support (4.6 a) ; vide ou invalide : aucun bouton.
     lienRendezVous: lienRendezVousCsm,
     paroleDe: adresses.parole,
+    deviseDe,
     // La personne est là : toute écriture qui a son écran passe (parité des deux CSM, lot 1, `PolitiqueCsm`).
     politique: { mode: 'console' },
     journaliser: (message: string, detail: Record<string, unknown>) => journaliser('error', message, detail),
@@ -5027,6 +5033,7 @@ async function main(): Promise<void> {
       numeroConnecte,
       fenetreSansRetour,
       erreurNumeroDeLApplication,
+      deviseDe,
       verrous: verrousCourts,
       alertes: creerAlertesReserve({ verrous: verrousCourts, envoyer: (texte) => sendTelegram(`[mba-${NOM_API}] ${texte}`) }),
       seuilReserve: config.ALERTE_RESERVE_SEUIL,
@@ -5135,6 +5142,7 @@ async function main(): Promise<void> {
       comptes: userStore,
       // En Pro, tout membre est administrateur, donc peut autoriser Claude (spec du 2026-10-27) : l'offre sans cache.
       offreDe: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
+      proposerDevise,
       verifyGoogle: (idToken) => verifyGoogleIdToken(idToken, config.GOOGLE_CLIENT_ID),
       secret: config.AUTH_SECRET,
       audit: auditSink,
@@ -5145,6 +5153,7 @@ async function main(): Promise<void> {
     oauthConsentement: {
       store: oauthStore, comptes: userStore, secret: config.AUTH_SECRET, audit: auditSink,
       offreDe: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
+      proposerDevise,
     },
     v1: {
       apiKeys: apiKeyStore,
@@ -5556,7 +5565,10 @@ async function main(): Promise<void> {
           abonnement: (tenant) => abonnementsNumero.etatDeLEspace(tenant),
           ouvrirAbonnement: (tenant, payeur) => ouvrirAbonnement(abonnementDuNumero, tenant, 'claude', payeur),
           // Lot 6, B2b : la suite du numéro que le Pro annonce (le rappel), et le choix de le rendre à la fin du Pro.
-          suiteDuPro: (tenant) => abonnementsOffre.suiteDuNumero(tenant),
+          suiteDuPro: async (tenant) => {
+            const s = await abonnementsOffre.suiteDuNumero(tenant);
+            return s === null || s.finPrevueLe === null ? s : { ...s, devise: await deviseDe(tenant) };
+          },
           rendreLeNumero: (tenant, rendre) => abonnementsOffre.rendreLeNumero(tenant, rendre),
         },
       },

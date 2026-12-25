@@ -4,6 +4,7 @@ import {
   type Fonction, type Limites, type Offre,
 } from './offres';
 import { refus, type Refus } from '../lib/issue';
+import { prixLisible, type Devise } from '../../web/lib/partage/devises';
 
 /**
  * LES REFUS DE L'OFFRE (lot 6, spec § 8). Statut 402 pour les deux : il ne se confond pas avec le 403 d'un droit de clé
@@ -23,6 +24,8 @@ export interface SiegeRequis {
   cible: number;
   periodicite: 'mois' | 'an';
   prixHtCentimes: number;
+  /** Celle du prix, et de l'abonnement. */
+  devise: Devise;
 }
 
 /**
@@ -100,9 +103,15 @@ function offresProposables(): readonly Offre[] {
   return soloEnVente() ? ORDRE_DES_OFFRES : ORDRE_DES_OFFRES.filter((o) => o !== 'solo');
 }
 
+/**
+ * Un prix entre parenthèses, tant que l'euro est la seule devise en vente : ces refus ne savent pas dans quelle devise l'espace
+ * paie, et un prix en euros serait faux pour qui paie en livres. La page Offre, dont ils donnent l'adresse, dit le sien.
+ */
+const siEnEuros = (texte: string): string => (config.DEVISES_EN_VENTE.every((d) => d === 'eur') ? ` (${texte})` : '');
+
 /** « Solo (15 € HT par mois) » : le Solo se propose avec son prix (spec du 2026-12-16) ; les autres, par leur nom. */
 function nomPropose(o: Offre): string {
-  return o === 'solo' ? `Solo (${nb(PRIX_SOLO_HT_CENTIMES.mois / 100)} € HT par mois)` : NOM_OFFRE[o];
+  return o === 'solo' ? `Solo${siEnEuros(`${nb(PRIX_SOLO_HT_CENTIMES.mois / 100)} € HT par mois`)}` : NOM_OFFRE[o];
 }
 
 /** L'offre dont c'est la limite dans la grille, la moins chère d'abord ; `null` pour une valeur hors grille (un devis). */
@@ -136,7 +145,7 @@ export function phraseLimite(limite: NomLimite, max: number, contexte: ContexteL
   if (limite === 'utilisateurs' && contexte.offre === 'pro') {
     const s = contexte.siege;
     const suite = s
-      ? `Ajoutez un utilisateur (${nb(s.prixHtCentimes / 100)} € HT par ${s.periodicite}) en invitant le membre depuis « Compte & équipe », ou passez en Business`
+      ? `Ajoutez un utilisateur (${prixLisible(s.prixHtCentimes, s.devise, 'fr')} HT par ${s.periodicite}) en invitant le membre depuis « Compte & équipe », ou passez en Business`
       : 'Passez en Business pour la lever';
     return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. ${suite} : ${adresseOffre()}`;
   }
@@ -144,8 +153,8 @@ export function phraseLimite(limite: NomLimite, max: number, contexte: ContexteL
   // sinon le Business. La limite d'un Pro qui a des packs n'est dans aucune grille : c'est l'offre connue qui décide.
   if (limite === 'contacts' && contexte.offre === 'pro') {
     const suite = packsContactsEnVente()
-      ? `Ajoutez ${nb(CONTACTS_PAR_PACK)} contacts depuis la page Offre (${nb(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100)} € HT par mois, `
-        + `${nb(PRIX_PACK_CONTACTS_HT_CENTIMES.an / 100)} € HT par an avec la formule Pro annuelle), ou passez en Business`
+      ? `Ajoutez ${nb(CONTACTS_PAR_PACK)} contacts depuis la page Offre${siEnEuros(`${nb(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100)} € HT par mois, `
+        + `${nb(PRIX_PACK_CONTACTS_HT_CENTIMES.an / 100)} € HT par an avec la formule Pro annuelle`)}, ou passez en Business`
       : 'Passez en Business pour la lever';
     return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. ${suite} : ${adresseOffre()}`;
   }
@@ -156,15 +165,15 @@ export function phraseLimite(limite: NomLimite, max: number, contexte: ContexteL
     const suite = contexte.offre === 'entreprise'
       ? 'Demandez plus de contacts depuis le Support'
       : packsContactsEnVente()
-        ? `Ajoutez ${nb(CONTACTS_PAR_PACK)} contacts depuis la page Offre (${nb(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100)} € HT par mois), ou passez en Entreprise`
+        ? `Ajoutez ${nb(CONTACTS_PAR_PACK)} contacts depuis la page Offre${siEnEuros(`${nb(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100)} € HT par mois`)}, ou passez en Entreprise`
         : 'Demandez plus de contacts depuis le Support, ou passez en Entreprise';
     return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. ${suite} : ${adresseOffre()}`;
   }
   // Les utilisateurs d'un Business (spec Business) : Julien relève la limite dans /ops, facturée hors Stripe, quelle
   // qu'elle soit (la grille ou une limite posée) ; aucun siège ne s'achète en ligne.
   if (limite === 'utilisateurs' && contexte.offre === 'business') {
-    return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. Demandez un utilisateur de plus `
-      + `(${nb(PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois / 100)} € HT par mois) depuis le Support, ou passez en Entreprise : ${adresseOffre()}`;
+    return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. Demandez un utilisateur de plus`
+      + `${siEnEuros(`${nb(PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois / 100)} € HT par mois`)} depuis le Support, ou passez en Entreprise : ${adresseOffre()}`;
   }
   const o = offreQuiLeve(limite, max);
   const suite = o === null ? 'Contactez-nous pour la relever' : `Passez en ${nomPropose(o)} pour la lever`;

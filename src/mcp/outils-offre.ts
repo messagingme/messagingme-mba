@@ -2,11 +2,12 @@ import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import { DROITS_CLE_APPLICATION, VARIABLE_CLE, type ApiScope } from '../../web/lib/partage/droits-api';
 import type { OutilMcp } from './outils';
 import { RefusOutil, texteObligatoire, valeurOuRefus } from './saisie';
-import { LOURDE, ecriture, lecture, personneRequise, plafondCouteux, signataire } from './outils-agent';
+import { LOURDE, ecriture, lecture, montantHt, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { creerCleApi } from '../auth/creer-cle';
-import { PRIX_FORMULE_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type FormulePayee } from '../offres/offres';
+import { PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type FormulePayee } from '../offres/offres';
 import type { PeriodicitePro, RetourPro } from '../stripe/pro';
 import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES } from '../stripe/option-credit-whatsapp';
+import { TARIFS_HT } from '../../web/lib/partage/devises';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
 import type { Issue } from '../lib/issue';
 import { LISTES } from './ecran';
@@ -131,7 +132,8 @@ export const OUTILS_OFFRE: OutilMcp[] = [
     description:
       'Opens the payment of the Pro plan and returns the URL of the Stripe checkout page; the payment itself is made by the '
       + `person on that page (monthly: €${PRIX_PRO_HT_CENTIMES.mois / 100}, yearly: €${PRIX_PRO_HT_CENTIMES.an / 100}, `
-      + 'EXCLUDING TAX, the tax calculated by Stripe from the country and VAT number entered there). The plan switches '
+      + 'EXCLUDING TAX, the tax calculated by Stripe from the country and VAT number entered there; a workspace that pays in another '
+      + 'currency has its own prices, get_plan gives them: the result then has montant_ht and devise). The plan switches '
       + 'once Stripe has confirmed it (get_plan). A workspace that never had a paid plan nor a trial gets a FREE TRIAL '
       + 'instead, with no card and no payment page: Pro 14 days, Solo 7 days; the plan opens at once and the result is '
       + 'essai: true with essai_fin_le, and no url (nothing to pay; at the end, without payment, the workspace goes back to '
@@ -175,18 +177,19 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       // Le portail d'un espace déjà Pro n'est pas un paiement : aucun montant que Claude annoncerait « à payer ».
       if (p.portail) return { url: p.url, portail: true };
       // La montée du Solo au Pro (lot 1b) : un prorata, jamais le prix plein ; la descente : aucun paiement maintenant.
-      const montant_ht_eur = PRIX_FORMULE_HT_CENTIMES[formule][periodicite] / 100;
-      if (p.montee) return { url: p.url, formule: 'pro', periodicite, montant_ht_eur, montee: true, facture_a_payer: p.montee.enAttente };
-      if (p.descenteLe) return { url: p.url, formule: 'solo', periodicite, montant_ht_eur, descente_le: p.descenteLe, paiement_maintenant: false };
-      // Payer pendant l'essai sans carte y met fin. Un complément : l'illisible n'empêche pas de payer.
-      const enEssai = await deps.offre.vue(tenantId).then((v) => v.essai.formule !== null, () => false);
+      // La vue dit la devise de l'espace et son essai ; illisible, elle ne prive pas la personne de son lien, le montant se tait.
+      const vue = await deps.offre.vue(tenantId).catch(() => null);
+      const montant = vue === null ? {} : montantHt('montant_ht_eur', TARIFS_HT[vue.devise.code][formule][periodicite], vue.devise.code);
+      if (p.montee) return { url: p.url, formule: 'pro', periodicite, ...montant, montee: true, facture_a_payer: p.montee.enAttente };
+      if (p.descenteLe) return { url: p.url, formule: 'solo', periodicite, ...montant, descente_le: p.descenteLe, paiement_maintenant: false };
       return {
         url: p.url,
         periodicite,
         formule,
         portail: false,
-        ...(enEssai ? { essai_en_cours: true } : {}),
-        montant_ht_eur,
+        // Payer pendant l'essai sans carte y met fin.
+        ...(vue !== null && vue.essai.formule !== null ? { essai_en_cours: true } : {}),
+        ...montant,
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
       };
     },
@@ -198,7 +201,7 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       'Opens the payment of the Credit line option and returns the URL of the Stripe checkout page; the payment itself is '
       + 'made by the person on that page. With the option, the WhatsApp messages of the workspace numbers are paid by '
       + 'the Messaging Me credit line, prepaid by the person (buy_credit, credit "whatsapp"), with no card at Meta: '
-      + `€${PRIX_OPTION_WA_HT_CENTIMES / 100} EXCLUDING TAX per number per month, paid when taken, even during the trial `
+      + `€${PRIX_OPTION_WA_HT_CENTIMES / 100} EXCLUDING TAX per number per month (or its price in the workspace currency, get_credit gives it), paid when taken, even during the trial `
       + 'of the Pro plan. It is taken on a Pro workspace (or a confirmed Business): first subscribe_pro, then wait until '
       + 'get_plan shows Pro, then this tool, ALWAYS before start_whatsapp_connection: a number connected with its card at '
       + 'Meta can no longer move onto the credit line (refusal numero_avec_carte; the person writes to Support). Once '
@@ -231,10 +234,11 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       const vivante = await deps.offre.option.etat(tenantId);
       if (vivante !== null) return { deja_prise: true, statut: vivante.statut, places: vivante.places };
       const o = valeurOuRefus(await deps.offre.option.ouvrir(tenantId, places, payeur));
+      const devise = await deps.offre.vue(tenantId).then((v) => v.devise.code, () => null);
       return {
         url: o.url,
         places,
-        montant_ht_eur_par_mois: places * PRIX_OPTION_WA_HT_CENTIMES / 100,
+        ...(devise === null ? {} : montantHt('montant_ht_eur_par_mois', places * TARIFS_HT[devise].ligneCredit.mois, devise)),
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
       };
     },
@@ -263,13 +267,13 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       const tarif = sansTarif ? null : valeurOuRefus(t);
       return {
         factures: factures.factures.map((x) => ({
-          id: x.id, numero: x.numero, le: x.le, objet: x.objet, libelle: x.libelle, total_ttc_eur: x.totalCentimes / 100,
+          id: x.id, numero: x.numero, le: x.le, objet: x.objet, libelle: x.libelle, ...montantHt('total_ttc_eur', x.totalCentimes, x.devise),
           devise: x.devise, statut: x.statut, url_page: x.urlPage, url_pdf: x.urlPdf,
         })),
         plus_sur_stripe: factures.plusSurStripe,
         tarif: tarif === null ? null : {
-          pro_ht_eur: tarif.proHtCentimes === null ? null : tarif.proHtCentimes / 100,
-          siege_ht_eur: tarif.siegeHtCentimes === null ? null : tarif.siegeHtCentimes / 100,
+          ...montantHt('pro_ht_eur', tarif.proHtCentimes, tarif.devise),
+          ...montantHt('siege_ht_eur', tarif.siegeHtCentimes, tarif.devise),
           remise: tarif.remise,
         },
         ...(!t.ok && t.details?.code === 'tarif_impossible' ? { tarif_illisible: true } : {}),

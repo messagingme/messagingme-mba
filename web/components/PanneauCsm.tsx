@@ -15,7 +15,9 @@ import { LIBELLE_PAGE_STRIPE, pageDeStripe } from '@/lib/partage/page-stripe';
 import { inputCls } from '@/lib/ui';
 import { ApiError, ECRITURE_REUSSIE_EVENT } from '@/lib/http';
 import { lireMiseEnLigne } from '@/lib/api';
-import { relireOffre } from '@/lib/use-offre';
+import { TARIFS_HT, type Devise } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
+import { relireOffre, useOffre } from '@/lib/use-offre';
 import { refusAvantEnvoi, typesAcceptes } from '@/lib/champ-fichier';
 import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
@@ -417,7 +419,7 @@ const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
  * SON sens, celui que le serveur a lu (`changement`) : le Pro prélève aussitôt, le Solo attend l'échéance ; illisible, la
  * phrase ne promet ni l'un ni l'autre. Son prix s'affiche à part (`csm-accord-prix`).
  */
-const CHANGEMENTS_D_ABONNEMENT: Readonly<Record<'pro' | 'solo' | 'illisible' | 'numero_garde' | 'numero_rendu', readonly [string, string]>> = {
+const CHANGEMENTS_D_ABONNEMENT: Readonly<Record<'pro' | 'solo' | 'illisible' | 'numero_rendu', readonly [string, string]>> = {
   pro: [
     'Votre espace passe aussitôt de la formule Solo à la formule Pro : la différence est prélevée maintenant, au prorata, sur la carte de votre abonnement. Ce changement attend votre accord :',
     'Your workspace moves from Solo to Pro right away: the difference is charged now, pro rata, to your subscription card. This change waits for your consent:',
@@ -429,10 +431,6 @@ const CHANGEMENTS_D_ABONNEMENT: Readonly<Record<'pro' | 'solo' | 'illisible' | '
   illisible: [
     'Si votre espace paie déjà une formule, ce changement peut être prélevé aussitôt sur la carte de votre abonnement. Il attend votre accord :',
     'If your workspace already pays for a plan, this change may be charged right away to your subscription card. It waits for your consent:',
-  ],
-  numero_garde: [
-    'Votre numéro fourni sera gardé à la fin de votre formule Pro : il coûtera alors 3,50 € HT par mois, sur la même carte. Ce choix attend votre accord :',
-    'Your provided number will be kept when your Pro plan ends: it will then cost €3.50 excl. VAT a month, on the same card. This choice waits for your consent:',
   ],
   numero_rendu: [
     'Votre numéro fourni sera rendu à la fin de votre formule Pro : ses envois seront coupés, puis il sera libéré 7 jours après. Ce choix se change tant que la formule court. Il attend votre accord :',
@@ -446,24 +444,30 @@ const ACCORD_APRES_LECTURE: readonly [string, string] = [
   'The assistant read your contacts’ messages or records; before making this change, it asks for your consent:',
 ];
 
+/** Garder le numéro fourni après la formule Pro : son prix, écrit dans la devise de l'espace. */
+const numeroGarde = (prix: string): readonly [string, string] => [
+  `Votre numéro fourni sera gardé à la fin de votre formule Pro : il coûtera alors ${prix} HT par mois, sur la même carte. Ce choix attend votre accord :`,
+  `Your provided number will be kept when your Pro plan ends: it will then cost ${prix} excl. VAT a month, on the same card. This choice waits for your consent:`,
+];
+
 /** La phrase d'un accord. */
-function phraseDAccord({ raison, outil, arguments: args, changement }: NonNullable<SeanceCsm['accord']>): readonly [string, string] {
+function phraseDAccord({ raison, outil, arguments: args, changement }: NonNullable<SeanceCsm['accord']>, devise: Devise): readonly [string, string] {
   // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
   if (raison === 'ecrasement') return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
   if (raison === 'allumage' && Object.hasOwn(ALLUMAGES, outil)) return ALLUMAGES[outil]!;
   if (raison === 'abonnement') {
-    return CHANGEMENTS_D_ABONNEMENT[outil !== 'return_number_at_plan_end' ? (changement?.formule ?? 'illisible')
-      : args.includes('"rendre":true') ? 'numero_rendu' : 'numero_garde'];
+    if (outil !== 'return_number_at_plan_end') return CHANGEMENTS_D_ABONNEMENT[changement?.formule ?? 'illisible'];
+    return args.includes('"rendre":true') ? CHANGEMENTS_D_ABONNEMENT.numero_rendu : numeroGarde(prixEn(TARIFS_HT[devise].numero.mois, devise));
   }
   return (raison !== undefined && Object.hasOwn(PHRASES_DACCORD, raison) ? PHRASES_DACCORD[raison] : undefined) ?? ACCORD_APRES_LECTURE;
 }
 
 /** Le prix de la formule qui vient (`changement`, lot 12), HT, au mois ou à l'année. */
 function prixDuChangement(c: ChangementDAbonnementCsm, t: (fr: string, en?: string) => string): string {
-  const prix = c.prix_ht_centimes / 100;
+  const prix = prixEn(c.prix_ht_centimes, c.devise ?? 'eur');
   const nom = c.formule === 'solo' ? 'Solo' : 'Pro';
-  return c.periodicite === 'an' ? t(`Formule ${nom} annuelle : ${prix} € HT par an`, `Yearly ${nom} plan: €${prix} excl. VAT a year`)
-    : t(`Formule ${nom} mensuelle : ${prix} € HT par mois`, `Monthly ${nom} plan: €${prix} excl. VAT a month`);
+  return c.periodicite === 'an' ? t(`Formule ${nom} annuelle : ${prix} HT par an`, `Yearly ${nom} plan: ${prix} excl. VAT a year`)
+    : t(`Formule ${nom} mensuelle : ${prix} HT par mois`, `Monthly ${nom} plan: ${prix} excl. VAT a month`);
 }
 
 /**
@@ -826,6 +830,7 @@ function estLEcranAffiche(adresse: string): boolean {
 export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string; ecranCle: string; onFermer: () => void }) {
   const t = useT();
   const router = useRouter();
+  const devise = useOffre(tenantId)?.devise.code ?? 'eur';
   const [seance, setSeance] = useState<SeanceCsm | null>(null);
   const [erreur, setErreur] = useState<Erreur | null>(null);
   const [travaille, setTravaille] = useState(false);
@@ -1605,7 +1610,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       {seance?.accord && (
         <div className="border-t border-alerte-300 bg-alerte-50 px-4 py-3 text-sm" data-testid="csm-accord">
           <p className="font-medium text-alerte-900">
-            {t(...phraseDAccord(seance.accord))}
+            {t(...phraseDAccord(seance.accord, devise))}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
           {/* Lot 12 : le prix de la formule qui vient, à la période de l'abonnement en cours, qu'elle garde. */}

@@ -1,4 +1,5 @@
 import { BASE, ApiError, messageDErreur, langue, request } from '../http';
+import type { Devise } from '../partage/devises';
 import type { DestinationNumeroFourni } from '../partage/parcours-numero';
 import type { SignalEtape } from '../partage/parcours-connexion';
 import type { DemandeSupportConnexion } from '../support-connexion';
@@ -112,8 +113,10 @@ export interface EtatConnexion {
   abonnement: { statut: 'actif' | 'en_retard' | 'resilie'; periodeFin: string | null } | null;
   /** Un Pro vivant inclut le numéro (lot 6, B2b) : il s'obtient sans payer. Absent sur une API plus ancienne. */
   inclusDansLePro?: boolean;
-  /** Le Pro de l'espace est en essai : le numéro se paie 3,50 €, déduits du premier mois de Pro (lot 2 du 2026-11-17). */
+  /** Le Pro de l'espace est en essai : le numéro se paie, et se déduit du premier mois de Pro (lot 2 du 2026-11-17). */
   essaiPro?: boolean;
+  /** La devise où l'espace paie ce numéro ; absente d'une API d'avant les devises : l'euro. */
+  devise?: Devise;
   /** Le compte de l'application WhatsApp Business (filière application) ; absent sans compte. */
   application?: { statut: QrApplication['statut']; numero: string };
 }

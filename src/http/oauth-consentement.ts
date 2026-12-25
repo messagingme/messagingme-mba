@@ -4,7 +4,7 @@ import type { Guard } from '../auth/middleware';
 import type { ComptesAuthDep } from '../auth/comptes';
 import { makeJournal } from '../audit/journal';
 import { clientDeLAutorisation } from '../oauth/clients';
-import { autoriser, DEMANDE_EXPIREE, lireDemande, type DepsAutoriser } from '../oauth/autoriser';
+import { autoriser, DEMANDE_EXPIREE, lireDemande, PAYS_DU_VISITEUR, type DepsAutoriser } from '../oauth/autoriser';
 import type { AdressesOauth } from '../oauth/metadonnees';
 import type { PgOauthStore } from '../oauth/store.pg';
 import { tracerDemandeRatee, type TracesRefus } from '../oauth/traces-refus';
@@ -40,7 +40,7 @@ export function registerOauthConsentement(
   app.post('/tenants/:tenantId/oauth/autoriser', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     if (adresses === null) return reply.code(404).send({ error: 'la connexion d’une IA n’est pas configurée sur cette instance' });
-    const lu = z.object({ demande: z.string().min(1) }).safeParse(req.body);
+    const lu = z.object({ demande: z.string().min(1), pays: PAYS_DU_VISITEUR }).safeParse(req.body);
     if (!lu.success) return reply.code(400).send({ error: 'demande requise' });
     const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
     if (!lue) {
@@ -49,7 +49,7 @@ export function registerOauthConsentement(
     }
     const moi = req.auth ? await deps.comptes.getSessionUser(req.auth.userId) : null;
     if (!moi) return reply.code(403).send({ error: 'compte introuvable' });
-    const r = await autoriser(deps, lue.emetteur, { email: moi.email }, tenant, lue.demande);
+    const r = await autoriser(deps, lue.emetteur, { email: moi.email }, tenant, lue.demande, lu.data.pays);
     return r.ok ? reply.code(200).send({ adresse: r.adresse }) : reply.code(403).send({ error: r.erreur });
   });
 

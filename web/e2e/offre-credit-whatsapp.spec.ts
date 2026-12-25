@@ -332,7 +332,7 @@ test.describe('Paramètres > Offre > Ligne de crédit : l’option', () => {
     }
     await expect(page.getByTestId('credit-wa-ferme')).toContainText('avec l’option ci-dessus');
     await page.getByTestId('credit-wa-option-places').selectOption('2');
-    await expect(page.getByTestId('credit-wa-option-prendre')).toHaveText(/Prendre l’option, 60 € HT par mois/);
+    await expect(page.getByTestId('credit-wa-option-prendre')).toHaveText(/Prendre l’option, 60\s€ HT par mois/);
     await page.getByTestId('credit-wa-option-prendre').click();
     await expect(page).toHaveURL(PAGE_STRIPE);
     expect(m.options).toEqual([{ places: 2 }]);
@@ -424,7 +424,7 @@ test.describe('Paramètres > Offre > Ligne de crédit : l’option', () => {
     await expect(page.getByTestId('credit-wa-option-payes')).toHaveText('2');
     await expect(page.getByTestId('credit-wa-option-couverts')).toHaveText('1');
     await page.getByTestId('credit-wa-option-ajouter').click();
-    await expect(page.getByTestId('credit-wa-option-confirmer')).toContainText(/30 € HT par mois : le prorata .* est facturé maintenant/);
+    await expect(page.getByTestId('credit-wa-option-confirmer')).toContainText(/30\s€ HT par mois : le prorata .* est facturé maintenant/);
     // Rien ne part avant la confirmation.
     expect(m.changements).toEqual([]);
     await page.getByTestId('credit-wa-option-valider').click();
@@ -496,7 +496,7 @@ test.describe('Paramètres > Offre > Ligne de crédit : la prise de l’option, 
     await expect(page.getByTestId('credit-wa-option-essai')).toHaveCount(0);
     await expect(page.getByTestId('credit-wa-option-demarrer')).toHaveCount(0);
     await page.getByTestId('credit-wa-option-places').selectOption('2');
-    await expect(page.getByTestId('credit-wa-option-prendre')).toHaveText(/Prendre l’option, 60 € HT par mois/);
+    await expect(page.getByTestId('credit-wa-option-prendre')).toHaveText(/Prendre l’option, 60\s€ HT par mois/);
     await page.getByTestId('credit-wa-option-prendre').click();
     await expect(page).toHaveURL(PAGE_STRIPE);
     expect([m.demarrages(), m.options]).toEqual([0, [{ places: 2 }]]);

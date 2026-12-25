@@ -36,7 +36,7 @@ class FauxMembres {
   limiteAuClic = false;
   async list(tenant: string): Promise<UserRow[]> { return tenant === T ? this.lignes.map((l) => ({ ...l })) : []; }
   async roleDInvitation(tenant: string, role: string): Promise<string> {
-    if (this.complet) throw new LimiteOffreError(tenant, 'utilisateurs', 3, { siege: { cible: 4, periodicite: 'mois', prixHtCentimes: 900 } });
+    if (this.complet) throw new LimiteOffreError(tenant, 'utilisateurs', 3, { siege: { cible: 4, periodicite: 'mois', prixHtCentimes: 900, devise: 'eur' } });
     return this.pro ? 'admin' : role;
   }
   async createPending(tenant: string, email: string, role: string, name?: string): Promise<UserRow> {
@@ -153,7 +153,7 @@ describe('inviter un membre au oui (CSM, B10, livraison 6c)', () => {
     expect(await essai('LEA@client.fr', 'agent')).toMatchObject({ ok: false, statut: 409 });
     membres.complet = true;
     expect(await essai('paul@client.fr', 'agent')).toMatchObject({
-      ok: false, statut: 402, details: { code: 'plan_limit_reached', siege: { cible: 4, periodicite: 'mois', prixHtCentimes: 900 } },
+      ok: false, statut: 402, details: { code: 'plan_limit_reached', siege: { cible: 4, periodicite: 'mois', prixHtCentimes: 900, devise: 'eur' } },
     });
     expect(membres.crees).toEqual([]);
   });

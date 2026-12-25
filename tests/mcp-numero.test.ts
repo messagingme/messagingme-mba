@@ -424,7 +424,7 @@ describe('les outils de l’abonnement du numéro (livraison B)', () => {
     const { deps } = monter(() => ({ ...VIDE, fourni: '+441235619343', abonnement: { statut: 'en_retard', periodeFin: '2026-11-06T09:00:00.000Z' } }));
     expect(await outil('get_number_subscription').executer(deps, 't1', {}, null))
       .toEqual({
-        abonnement: 'en_retard', prochaine_echeance: '2026-11-06T09:00:00.000Z', numero_fourni: '+441235619343', prix: '3,50 € HT par mois',
+        abonnement: 'en_retard', prochaine_echeance: '2026-11-06T09:00:00.000Z', numero_fourni: '+441235619343', prix: '3,50\u00a0€ HT par mois',
         inclus_dans_le_pro: false, etat: null, fin_prevue: null, coupure_le: null, liberation_le: null,
       });
     const sans = monter(() => VIDE).deps;
@@ -443,9 +443,11 @@ describe('les outils de l’abonnement du numéro (livraison B)', () => {
   it('🔴 lot 2 du 2026-11-17 : en essai du Pro, le prix du numéro dit la déduction de la première facture ET le non-remboursement (lot 5)', async () => {
     const enEssai = monter(() => ({ ...VIDE, essaiPro: true }));
     expect(await outil('get_number_subscription').executer(enEssai.deps, 't1', {}, null))
-      .toMatchObject({ inclus_dans_le_pro: false, prix: '3,50 € HT par mois, déduits de la première facture de formule Pro, non remboursés sans formule Pro au bout de l’essai (essai en cours)' });
+      .toMatchObject({ inclus_dans_le_pro: false, prix: '3,50\u00a0€ HT par mois, déduits de la première facture de formule Pro, non remboursés sans formule Pro au bout de l’essai (essai en cours)' });
     // Hors essai, le prix seul.
-    expect(await outil('get_number_subscription').executer(monter(() => VIDE).deps, 't1', {}, null)).toMatchObject({ prix: '3,50 € HT par mois' });
+    expect(await outil('get_number_subscription').executer(monter(() => VIDE).deps, 't1', {}, null)).toMatchObject({ prix: '3,50\u00a0€ HT par mois' });
+    // Hors de l'euro, le prix de la grille dans la devise de l'espace.
+    expect(await outil('get_number_subscription').executer(monter(() => ({ ...VIDE, devise: 'try' })).deps, 't1', {}, null)).toMatchObject({ prix: '219\u00a0₺ HT par mois' });
   });
 
   it('🔴 manage_number_subscription : le portail de Stripe au nom de la personne, compté dans les opérations lourdes', async () => {
@@ -729,7 +731,7 @@ describe('le numéro inclus dans le Pro', () => {
     expect(rappelDeLaSuiteDuPro({ finPrevueLe: null, rendreNumero: false })).toBeNull();
     const garde = rappelDeLaSuiteDuPro({ finPrevueLe: FIN, rendreNumero: false })!;
     expect(garde).toMatch(/2026-11-08/);
-    expect(garde).toMatch(/3,50 € HT par mois/);
+    expect(garde).toMatch(/3,50\s€ HT par mois/);
     expect(garde).toMatch(/return_number_at_plan_end/);
     const rendu = rappelDeLaSuiteDuPro({ finPrevueLe: FIN, rendreNumero: true })!;
     expect(rendu).toMatch(/rendu/);

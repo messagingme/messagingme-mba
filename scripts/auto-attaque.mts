@@ -517,6 +517,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     secret: SECRET,
     audit: async () => undefined,
     offreDe: async () => 'base' as const,
+    proposerDevise: async () => undefined,
     // Lot 15 : aucune fiche ne se récupère (aucune requête sortante d'une sonde), aucun client enregistré n'est connu ;
     // un enregistrement valide rend un client factice, compté comme une interrogation.
     clients: {

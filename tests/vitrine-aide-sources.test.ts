@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PAGES_SOURCES } from '../scripts/vitrine/aide-sources-textes';
+import { PAGES_SOURCES, TEXTE_LIGNE_DE_CREDIT } from '../scripts/vitrine/aide-sources-textes';
 import { PAGES_CLAUDE } from '../scripts/vitrine/aide-claude-textes';
 import { jumellesAide } from '../scripts/vitrine/aide-pages';
 import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL } from '../scripts/vitrine/tunnel-textes';
@@ -54,7 +54,7 @@ describe('les pages du centre composées de sources', () => {
       const t = texteDe(html);
       const sources = [
         CE_QUI_EST_FACTURE.api[langue], CE_QUI_EST_FACTURE.application[langue], NOTE_CARTE_APPLICATION[langue],
-        QUESTION_PAIEMENT.credit.titre[langue], QUESTION_PAIEMENT.credit.texte[langue],
+        QUESTION_PAIEMENT.credit.titre[langue], TEXTE_LIGNE_DE_CREDIT[langue],
         ...ETAPES_CARTE_META.map((e) => e[langue]),
       ];
       for (const s of sources) expect(t, s).toContain(plat(s));

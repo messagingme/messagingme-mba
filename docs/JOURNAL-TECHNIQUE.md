@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-26 : la console, Claude et les e-mails disent le prix dans la devise de l'espace, encore éteint
+
+Lot 2 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Écrit en direct, une relecture. Rien ne se voit tant que `DEVISES_EN_VENTE`
+vaut `eur` ; ensuite, un menu sous les cartes du tunnel et sur la page Offre change la devise proposée d'après le pays.
+
+- **Un prix écrit dans une phrase est un montant faux ailleurs.** Il y en avait dans les cartes, les bandeaux, les refus, les outils de Claude,
+  la consigne du CSM et neuf langues d'e-mails. Chacun reçoit désormais le prix de la grille, et un test refuse d'en réécrire un.
+- **La devise se propose avant le premier prix, pas après** : la vue de l'offre attend le pays, deux secondes au plus. Sinon la personne lirait 49 €,
+  puis 2 990 livres.
+- **Un refus d'offre ne sait pas qui le lit.** Plutôt qu'un prix peut-être faux, il n'en dit plus dès qu'une seconde devise est en vente.
+- **Une empreinte ne bouge pas pour l'euro** : la devise n'entre dans un bouton préparé que hors de l'euro, sinon les boutons déjà
+  envoyés seraient devenus caducs au déploiement.
+
 ## 2026-12-25 : le canal 360dialog quitte le code
 
 Troisième lot de l'audit de simplicité demandé par Julien, qui avait abandonné ce mode de connexion le 17 novembre (« on va plus jamais

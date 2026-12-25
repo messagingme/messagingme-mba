@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { CarteFormule, TEINTES } from '@/components/CarteFormule';
+import { ChoixDevise } from '@/components/ChoixDevise';
 import { Icone } from '@/components/Icone';
 import { Modale } from '@/components/Modale';
 import { Squelette } from '@/components/Squelette';
@@ -206,6 +207,7 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
             >
               <CarteFormule
                 carte={c}
+                devise={vue.devise.code}
                 ligne={vue.grille[c.offre]}
                 contactsFree={vue.grille.free.limites.contacts}
                 soloEnVente={soloEnVente}
@@ -218,6 +220,9 @@ export function ChoixOffre({ tenantId, vue, surFree, surEssai }: {
             </div>
           );
         })}
+      </div>
+      <div className={`mt-4 transition-opacity duration-300 motion-reduce:transition-none ${partie ? 'opacity-0' : ''}`}>
+        <ChoixDevise tenantId={tenantId} vue={vue} disabled={enCours || partie !== null} />
       </div>
       {outilsOuverts && (
         <Modale titre={t('Les outils, formule par formule', 'The tools, plan by plan')} taille="large" testId="fenetre-outils" onClose={() => setOutilsOuverts(false)}>

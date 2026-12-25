@@ -1126,7 +1126,9 @@ describe('🔴 HubSpot, Shopify et WooCommerce (parité des deux CSM, lot 10)', 
     expect([...phrases.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual(['allumage', 'attestation', 'cout', 'import', 'sortie']);
     // L'abonnement a les siennes, une par sens (lot 12) : un Pro prélève aussitôt, un Solo jamais ; illisible, ni l'un ni l'autre.
     const abonnement = /\nconst CHANGEMENTS_D_ABONNEMENT: [^\n]+= \{\n([\s\S]*?)\n\};/.exec(panneau)?.[1] ?? '';
-    expect([...abonnement.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual(['illisible', 'numero_garde', 'numero_rendu', 'pro', 'solo']);
+    expect([...abonnement.matchAll(/^ {2}([a-z_]+): \[/gm)].map((m) => m[1]).sort()).toEqual(['illisible', 'numero_rendu', 'pro', 'solo']);
+    // Le numéro gardé dit son prix, dans la devise de l'espace : une fonction, pas une phrase de la table.
+    expect(panneau).toMatch(/const numeroGarde = \(prix: string\)/);
     // Ce que l'accord doit dire avant un message facturé, et ce que « Créer des tâches » partage.
     expect(panneau).toMatch(/part ensuite tout seul à vos clients[^\n]*Meta facture chaque envoi/);
     expect(panneau).toMatch(/set_hubspot_features: \[\n[^\n]*tout le portail HubSpot[^\n]*autres espaces/);

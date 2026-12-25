@@ -6,11 +6,12 @@ import { FAQ } from '../src/aide/faq';
 import {
   CARTES_MEME_NUMERO, CARTES_OFFRE, DEPLOIEMENT_SECOND, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, MAGASINS_APPLICATION, META_BUSINESS_URL,
   NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, PRIX_NUMERO_FOURNI, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO,
-  QUESTION_NUMERO, QUESTION_OFFRE, QUESTION_PAIEMENT, RAPPEL_CARTE, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, WHATSAPP_ORDINAIRE,
+  QUESTION_NUMERO, QUESTION_OFFRE, QUESTION_PAIEMENT, RAPPEL_CARTE, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, SUR_DEVIS, WHATSAPP_ORDINAIRE, prixDeLaCarte,
   type CarteChoix,
 } from '../web/lib/questions-numero';
 import { AIDE_GARDER_APPLICATION, VITRINE_AIDE } from '../web/lib/partage/aide-connexion';
 import { AIDE_NUMERO } from '../src/mcp/mise-en-service';
+import { prixLisible, TARIFS_HT } from '../web/lib/partage/devises';
 
 /**
  * LA CONSOLE POSE LES QUESTIONS DE LA VITRINE (2026-10-30, plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-plugin.md`).
@@ -19,6 +20,8 @@ import { AIDE_NUMERO } from '../src/mcp/mise-en-service';
  * deux arbres différents : ce test compare au mot près, balises et espaces insécables de la vitrine retirés.
  */
 const texte = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+/** La vitrine affiche l'euro, la console la devise de l'espace : la comparaison se fait en euros. */
+const enEuros = (centimes: number, l: 'fr' | 'en'): string => prixLisible(centimes, 'eur', l).replace(/\u00a0/g, ' ');
 /** Une voie de la vitrine réduite à ce qu'une carte à puces de la console dit (2026-12-17) : titre, puces, pied. */
 const voieEnCarte = (v: Voie) => ({ titre: texte(v.titre), plus: v.plus.map(texte), moins: v.moins.map(texte), pied: v.note === undefined ? null : texte(v.note) });
 const carteEn = (c: CarteChoix, l: 'fr' | 'en') => ({ titre: c.titre[l], plus: c.plus.map((x) => x[l]), moins: c.moins.map((x) => x[l]), pied: c.pied?.[l] ?? null });
@@ -50,7 +53,8 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
         if (v.badge !== undefined) expect(texte(v.badge), c.offre).toMatch(new RegExp(`${sansCarte}$`));
         expect(c.badge?.[langue], c.offre).toBe(v.badge === undefined ? undefined : texte(v.badge).replace(sansCarte, ''));
         // Le prix, son unité et la mention au pied (2026-11-13) ; la vitrine y met les logos de Claude Code et de Codex.
-        expect(c.prix[langue], c.offre).toBe(texte(v.prix!));
+        const prix = prixDeLaCarte(c.offre, 'eur');
+        expect(prix === null ? SUR_DEVIS[langue] : enEuros(prix, langue), c.offre).toBe(texte(v.prix!));
         expect(c.unite?.[langue], c.offre).toBe(v.unite === undefined ? undefined : texte(v.unite));
         expect(c.note?.[langue], c.offre).toBe(v.note === undefined ? undefined : texte(v.note).replace('{claude}', 'Claude Code').replace('{codex}', 'Codex'));
         expect(c.plus.map((x) => x[langue]), c.offre).toEqual(v.plus.map(texte));
@@ -75,7 +79,9 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(QUESTION_PAIEMENT.gratuit[langue]).toBe(texte(q.complement!));
       const cartes = [QUESTION_PAIEMENT.carte, QUESTION_PAIEMENT.credit];
       expect(q.voies!.map((x) => texte(x.titre))).toEqual(cartes.map((c) => c.titre[langue]));
-      expect(q.voies!.map((x) => texte(x.plus[0]!))).toEqual(cartes.map((c) => c.texte[langue]));
+      expect(q.voies!.map((x) => texte(x.plus[0]!))).toEqual([
+        QUESTION_PAIEMENT.carte.texte[langue], QUESTION_PAIEMENT.credit.texte(enEuros(TARIFS_HT.eur.ligneCredit.mois, langue))[langue],
+      ]);
       expect(q.reponses.map((r) => r.libelle)).toEqual(cartes.map((c) => c.titre[langue]));
       expect(q.reponses[0]!.vers).toBe('compte');
       // Les deux liens de la carte chez Meta (lot 3a) : les mêmes mots, les mêmes fiches (la console les vise sur la vitrine).
@@ -200,10 +206,12 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(ISSUE_FOURNI.texte[langue]).toBe(texte(x.textes[0]!));
       // Son prix selon la formule (Julien, 2026-11-17, lot 5), les mêmes mots que la console, partout où la vitrine en
       // propose un, ligne de crédit et console comprises (le Pro seul).
+      const { pro } = TARIFS_HT.eur;
+      const numero = enEuros(TARIFS_HT.eur.numero.mois, langue);
       for (const id of ['fourni', 'fourni-application', 'ligne-fourni', 'console']) {
         const p = issue(id).prix!;
-        expect(texte(p.pro), id).toBe(PRIX_NUMERO_FOURNI.pro[langue]);
-        if (p.free !== undefined) expect(texte(p.free), id).toBe(PRIX_NUMERO_FOURNI.free[langue]);
+        expect(texte(p.pro), id).toBe(PRIX_NUMERO_FOURNI.pro(numero, enEuros(pro.mois, langue), enEuros(pro.an, langue))[langue]);
+        if (p.free !== undefined) expect(texte(p.free), id).toBe(PRIX_NUMERO_FOURNI.free(numero)[langue]);
       }
       // L'issue du cas 4 par la fenêtre de Meta (`autre-numero`) a disparu le 2026-11-17 (lot 3).
       expect(v.issues.map((y) => y.id)).not.toContain('autre-numero');

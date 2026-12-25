@@ -840,7 +840,8 @@ export const schema = z.object({
   /**
    * Les devises où nos abonnements se vendent (`TARIFS_HT`, `web/lib/partage/devises.ts`), séparées par des virgules. 🔴 Une
    * devise n'y entre qu'une fois son montant posé sur CHAQUE prix d'abonnement chez Stripe : sinon ses paiements sont
-   * refusés (`ecartDePrix`). L'euro y est toujours : c'est celle de qui n'en a pas choisi. Lue par l'API seule.
+   * refusés (`ecartDePrix`). L'euro y est toujours : c'est celle de qui n'en a pas choisi. Lue aussi par les workers
+   * (`src/offres/refus.ts`) : la même valeur des deux côtés.
    */
   DEVISES_EN_VENTE: z.string().default('eur')
     .transform((v) => v.split(',').map((d) => d.trim().toLowerCase()).filter((d) => d !== ''))

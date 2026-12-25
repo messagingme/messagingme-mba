@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import type { ComptesAuthDep } from '../auth/comptes';
+import { journaliser } from '../lib/journal';
 import { verifyDemandeOauth, type DemandeOauth } from '../auth/token';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import type { PgOauthStore } from './store.pg';
@@ -27,7 +29,15 @@ export interface DepsAutoriser {
   audit: AuditSink;
   /** L'offre de l'espace (sans cache) : en Pro, tout membre est administrateur (`roleEffectif`, spec du 2026-10-27). */
   offreDe(tenantId: string): Promise<Offre>;
+  /**
+   * Propose à l'espace la devise de ce pays (`PgDevisesStore.retenir`, jamais par-dessus un choix) : qui arrive par son
+   * assistant ne voit la console qu'ici, et l'assistant lui donnerait sinon ses prix en euros.
+   */
+  proposerDevise(tenantId: string, pays: string): Promise<void>;
 }
+
+/** Le pays que la page a lu du visiteur (`/pays`) : un complément, une valeur inattendue vaut une absence. */
+export const PAYS_DU_VISITEUR = z.string().regex(/^[A-Za-z]{2}$/).optional().catch(undefined);
 
 export type ResultatAutorisation = { ok: true; adresse: string } | { ok: false; erreur: string };
 
@@ -70,6 +80,7 @@ export async function autoriser(
   personne: { email: string },
   espace: string,
   demande: DemandeOauth,
+  pays?: string,
 ): Promise<ResultatAutorisation> {
   const compte = (await deps.comptes.getByEmail(personne.email)).find((c) => c.tenantId === espace && !c.disabled);
   if (!compte) return { ok: false, erreur: 'vous n’avez pas de compte actif dans cet espace' };
@@ -91,6 +102,10 @@ export async function autoriser(
     { kind: 'oauth_autorisation', id: autorisationId }, {
       client: nomDuClient(demande), ...(demande.client ? { marque: demande.client.marque } : {}), scopes: demande.scopes,
     });
+  // L'autorisation est donnée : une devise qui ne s'écrit pas ne la reprend pas.
+  if (pays !== undefined) {
+    await deps.proposerDevise(espace, pays).catch((err: unknown) => { journaliser('warn', 'devise_non_proposee', { tenantId: espace, err }); });
+  }
   // L'adresse de retour n'a ni requête ni fragment (`adresseDeRetourAcceptee`) : les paramètres s'y ajoutent sans rien écraser.
   const adresse = new URL(demande.redirectUri);
   adresse.searchParams.set('code', code.brut);

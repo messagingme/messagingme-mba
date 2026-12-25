@@ -182,11 +182,11 @@ describe('ouvrir un paiement dans la devise de l’espace', () => {
  * un client qui a lu son prix en livres.
  */
 describe('le câblage de la devise', () => {
-  it('🔴 les quatre ventes, la vue, la route et le webhook lisent le même magasin', () => {
+  it('🔴 les ventes, les écrans qui disent un prix, la route et le webhook lisent le même magasin', () => {
     const api = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8');
     expect(api).toContain('const devises = new PgDevisesStore(pool, config.DEVISES_EN_VENTE);');
     expect(api).toContain('const deviseDe = async (tenant: string): Promise<Devise> => (await devises.lire(tenant)).devise;');
-    expect(api.match(/^\s+deviseDe,$/gm)).toHaveLength(4);
+    expect(api.match(/^\s+deviseDe,$/gm)).toHaveLength(7);
     expect(api.match(/\bdeviseDe:/g)).toBeNull();
     expect(api.match(/^\s+devises,$/gm)).toHaveLength(2);
     expect(api).toContain('suivreDevise: (tenantId: string, devise: Devise) => devises.suivre(tenantId, devise),');

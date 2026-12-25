@@ -16,6 +16,7 @@ import {
   AIDE_GUIDE, AIDE_INBOX, AIDE_OFFRE, AIDE_PAYER_META, AIDE_SHOPIFY, type AdresseAide,
 } from '../../web/lib/partage/aide-connexion';
 import { FILMS, type FilmsDuModele } from './films';
+import { prixLisible, TARIFS_HT, type Tarifs } from '../../web/lib/partage/devises';
 
 /**
  * Les deux langues ÉCRITES AU CATALOGUE, que `/ops` réécrit. Une personne en lit sept (`web/lib/partage/langues.ts`) : les
@@ -42,9 +43,18 @@ export function estCoupable(c: Categorie): c is CategorieCoupable {
 export interface Variable {
   readonly description: string;
   /** `date_heure` : le jour et l'heure ; `euros` : un montant en micro-euros, écrit dans la langue de la personne ; `cause_coupure` : la raison de Meta, idem. */
-  readonly forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' | 'cause_coupure';
+  readonly forme: 'texte' | 'date' | 'date_heure' | 'lien' | 'euros' | 'cause_coupure' | 'prix';
   readonly exemple: string;
+  /**
+   * Un prix d'abonnement (`forme: 'prix'`), pris dans la grille au moment de l'envoi et écrit avec sa devise, celle de
+   * l'espace (`CLE_DEVISE`) : l'émetteur n'en passe aucun.
+   */
+  readonly prix?: (t: Tarifs) => number;
 }
+
+/** Une variable de prix : son exemple, celui de l'aperçu, est le prix en euros. */
+const variablePrix = (description: string, prix: (t: Tarifs) => number): Variable =>
+  ({ description, forme: 'prix', exemple: prixLisible(prix(TARIFS_HT.eur), 'eur', 'fr'), prix });
 
 export interface Bouton {
   readonly libelle: string;
@@ -124,12 +134,16 @@ const RAISON_MISE_EN_LIGNE: Variable = { description: 'Ce qui a empêché la mis
 const LIMITE_PRO: Variable = { description: 'La limite de contacts de l’offre Pro', forme: 'texte', exemple: '5000' };
 /**
  * Le pack de contacts du Pro (2026-11-25), et du Business (2026-11-26, au mois seulement) : ses contacts, son prix HT au
- * mois et à l'an, lus dans `CONTACTS_PAR_PACK` et `PRIX_PACK_CONTACTS_HT_CENTIMES` (`src/offres/offres.ts`), jamais recopiés
+ * mois et à l'an, lus dans `CONTACTS_PAR_PACK` et la grille des prix (`TARIFS_HT`), jamais recopiés
  * ici ; le lien ouvre l'achat sur la page Offre.
  */
 const CONTACTS_PACK: Variable = { description: 'Les contacts qu’un pack ajoute à la limite', forme: 'texte', exemple: '1 000' };
-const PRIX_PACK_MOIS: Variable = { description: 'Le prix HT d’un pack de contacts au mois, en euros', forme: 'texte', exemple: '20' };
-const PRIX_PACK_AN: Variable = { description: 'Le prix HT d’un pack de contacts à l’an, en euros', forme: 'texte', exemple: '240' };
+const PRIX_PACK_MOIS = variablePrix('Le prix HT d’un pack de contacts au mois, avec sa devise', (t) => t.packContacts.mois);
+const PRIX_PACK_AN = variablePrix('Le prix HT d’un pack de contacts à l’an, avec sa devise', (t) => t.packContacts.an);
+const PRIX_NUMERO = variablePrix('Le prix HT du numéro fourni au mois, avec sa devise', (t) => t.numero.mois);
+const PRIX_LIGNE = variablePrix('Le prix HT de la ligne de crédit, par numéro et par mois, avec sa devise', (t) => t.ligneCredit.mois);
+const PRIX_SOLO_MOIS = variablePrix('Le prix HT du Solo au mois, avec sa devise', (t) => t.solo.mois);
+const PRIX_SOLO_AN = variablePrix('Le prix HT du Solo à l’an, avec sa devise', (t) => t.solo.an);
 const LIEN_PACK: Variable = { description: 'L’achat d’un pack de contacts, sur la page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre?pack=ajouter' };
 const LIEN_CONSOLE: Variable = { description: 'L’accueil de la console', forme: 'lien', exemple: 'https://console.messagingme.app/accueil' };
 const LIEN_SUPPORT: Variable = { description: 'La page Support de la console', forme: 'lien', exemple: 'https://console.messagingme.app/support' };
@@ -477,16 +491,17 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Fin de la formule Pro : la suite du numéro fourni',
-    quand: 'L’offre Pro arrive à sa fin prévue : le numéro inclus passe à 3,50 € HT par mois, ou se rend.',
+    quand: 'L’offre Pro arrive à sa fin prévue : le numéro inclus se paie alors chaque mois, ou se rend.',
     variables: {
       date_fin_pro: { description: 'Le jour où l’offre Pro se termine', forme: 'date', exemple: '2026-11-15T10:00:00.000Z' },
       lien_offre: { description: 'La page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre' },
+      prix_numero: PRIX_NUMERO,
     },
     textes: {
       fr: {
         sujet: 'Votre offre Pro se termine le {{date_fin_pro}} : et votre numéro WhatsApp ?',
         corps: 'Bonjour,\n\nL’offre Pro de l’espace {{espace}} se termine le {{date_fin_pro}}. Le numéro WhatsApp que nous '
-          + 'vous avons fourni y était inclus.\n\nÀ cette date, vous le gardez : il passera à 3,50 € HT par mois, prélevés sur '
+          + 'vous avons fourni y était inclus.\n\nÀ cette date, vous le gardez : il passera à {{prix_numero}} HT par mois, prélevés sur '
           + 'la même carte que votre formule Pro, sans rien reconfigurer.\n\nSi vous préférez le rendre, choisissez-le sur la page '
           + '« Offre » de la console, ou demandez-le à votre IA : ses envois seront coupés à la fin de la formule Pro, puis il sera libéré '
           + '7 jours après.',
@@ -495,7 +510,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'Your Pro plan ends on {{date_fin_pro}}: what about your WhatsApp number?',
         corps: 'Hello,\n\nThe Pro plan of the {{espace}} workspace ends on {{date_fin_pro}}. The WhatsApp number we provided '
-          + 'was included in it.\n\nOn that date, you keep it: it will cost €3.50 excl. VAT per month, charged to the same '
+          + 'was included in it.\n\nOn that date, you keep it: it will cost {{prix_numero}} excl. VAT per month, charged to the same '
           + 'card as your Pro, with nothing to set up again.\n\nIf you would rather give it back, choose so on the “Plan” '
           + 'page of the console, or ask your AI: its sends will stop at the end of the Pro, then it will be released 7 days '
           + 'later.',
@@ -929,12 +944,12 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.payerMeta,
     nom: 'Ligne de crédit disponible',
     quand: 'La formule de l’espace devient payée (l’essai de la formule Pro fini et payé ou écourté, un Business confirmé) et l’option Ligne de crédit est en vente. Une fois par administrateur, à ce moment-là (dans les 25 jours qui suivent la fin de l’essai de la formule Pro).',
-    variables: { lien_numero: LIEN_NUMERO },
+    variables: { lien_numero: LIEN_NUMERO, prix_ligne: PRIX_LIGNE },
     textes: {
       fr: {
         sujet: 'Vos messages WhatsApp, payés chez Messaging Me',
         corps: 'Bonjour,\n\nLa formule de l’espace {{espace}} est active : vous pouvez maintenant payer vos messages WhatsApp '
-          + 'chez Messaging Me, sans carte chez Meta, 30 € HT par numéro et par mois.\n\nUn numéro connecté sans '
+          + 'chez Messaging Me, sans carte chez Meta, {{prix_ligne}} HT par numéro et par mois.\n\nUn numéro connecté sans '
           + 'l’application WhatsApp Business garde ses conversations, ses modèles sont recopiés, et leur qualité repart de '
           + 'zéro ; un numéro qui garde l’application reste sur votre carte chez Meta.',
         bouton: { libelle: 'Prendre l’option', lien: '{{lien_numero}}' },
@@ -942,7 +957,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'Your WhatsApp messages, paid at Messaging Me',
         corps: 'Hello,\n\nThe plan of the {{espace}} workspace is active: you can now pay for your WhatsApp messages at '
-          + 'Messaging Me, with no card at Meta, €30 excl. VAT per number per month.\n\nA number connected without the '
+          + 'Messaging Me, with no card at Meta, {{prix_ligne}} excl. VAT per number per month.\n\nA number connected without the '
           + 'WhatsApp Business app keeps its conversations, its templates are copied over, and their quality starts again '
           + 'from zero; a number that keeps the app stays on your card at Meta.',
         bouton: { libelle: 'Take the option', lien: '{{lien_numero}}' },
@@ -959,12 +974,12 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Annonce du Solo',
     quand: 'Une seule fois, le jour de la mise en vente du Solo, aux administrateurs des espaces en Free, par un script lancé après l’accord de Julien sur le texte et la liste.',
-    variables: { lien_offre: LIEN_OFFRE },
+    variables: { lien_offre: LIEN_OFFRE, prix_solo_mois: PRIX_SOLO_MOIS, prix_solo_an: PRIX_SOLO_AN },
     textes: {
       fr: {
-        sujet: 'Nouveau : la console Messaging Me pour 15 € HT par mois',
+        sujet: 'Nouveau : la console Messaging Me pour {{prix_solo_mois}} HT par mois',
         corps: 'Bonjour,\n\nL’espace {{espace}} est en formule Free. Nous ouvrons aujourd’hui la formule Solo : la console '
-          + 'de Messaging Me pour une personne seule, à 15 € HT par mois ou 150 € HT par an.\n\nVous y répondez à vos '
+          + 'de Messaging Me pour une personne seule, à {{prix_solo_mois}} HT par mois ou {{prix_solo_an}} HT par an.\n\nVous y répondez à vos '
           + 'clients dans l’Inbox, vous construisez vos scénarios, vous suivez vos statistiques, et l’assistant construit '
           + 'votre agent IA avec vous, pour 250 contacts au lieu de 100. Votre widget ne porte plus la mention Messaging '
           + 'Me.\n\nLa formule Solo se prend sur la page Offre, en un clic, sans essai. Pour une équipe, la formule Pro '
@@ -972,9 +987,9 @@ export const CATALOGUE = [
         bouton: { libelle: 'Voir la formule Solo', lien: '{{lien_offre}}' },
       },
       en: {
-        sujet: 'New: the Messaging Me console for €15 excl. VAT a month',
+        sujet: 'New: the Messaging Me console for {{prix_solo_mois}} excl. VAT a month',
         corps: 'Hello,\n\nThe {{espace}} workspace is on Free. Today we are opening Solo: the Messaging Me console for one '
-          + 'person, at €15 excl. VAT a month or €150 excl. VAT a year.\n\nYou reply to your customers in the Inbox, '
+          + 'person, at {{prix_solo_mois}} excl. VAT a month or {{prix_solo_an}} excl. VAT a year.\n\nYou reply to your customers in the Inbox, '
           + 'build your scenarios, follow your statistics, and the assistant builds your AI agent with you, for 250 '
           + 'contacts instead of 100. Your widget no longer carries the Messaging Me mention.\n\nSolo is taken on the Plan '
           + 'page, in one click, with no trial. For a team, Pro stays open in the same place.',
@@ -990,12 +1005,12 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.payerMeta,
     nom: 'Ligne de crédit sur demande',
     quand: 'La formule de l’espace devient payée (l’essai de la formule Pro fini et payé ou écourté, un Business confirmé) alors que l’option Ligne de crédit n’est pas en vente en ligne. Une fois par administrateur, à ce moment-là (dans les 25 jours qui suivent la fin de l’essai de la formule Pro).',
-    variables: { lien_support: LIEN_SUPPORT },
+    variables: { lien_support: LIEN_SUPPORT, prix_ligne: PRIX_LIGNE },
     textes: {
       fr: {
         sujet: 'Vos messages WhatsApp, payés chez Messaging Me',
         corps: 'Bonjour,\n\nLa formule de l’espace {{espace}} est active : vous pouvez payer vos messages WhatsApp chez '
-          + 'Messaging Me, sans carte chez Meta, 30 € HT par numéro et par mois. La ligne de crédit se prend sur demande : '
+          + 'Messaging Me, sans carte chez Meta, {{prix_ligne}} HT par numéro et par mois. La ligne de crédit se prend sur demande : '
           + 'écrivez-nous depuis le Support de la console.\n\nUn numéro connecté sans l’application WhatsApp Business garde '
           + 'ses conversations, ses modèles sont recopiés, et leur qualité repart de zéro ; un numéro qui garde '
           + 'l’application reste sur votre carte chez Meta.',
@@ -1004,7 +1019,7 @@ export const CATALOGUE = [
       en: {
         sujet: 'Your WhatsApp messages, paid at Messaging Me',
         corps: 'Hello,\n\nThe plan of the {{espace}} workspace is active: you can pay for your WhatsApp messages at '
-          + 'Messaging Me, with no card at Meta, €30 excl. VAT per number per month. The credit line is available on '
+          + 'Messaging Me, with no card at Meta, {{prix_ligne}} excl. VAT per number per month. The credit line is available on '
           + 'request: write to us from the console Support.\n\nA number connected without the WhatsApp Business app keeps '
           + 'its conversations, its templates are copied over, and their quality starts again from zero; a number that '
           + 'keeps the app stays on your card at Meta.',
@@ -1342,8 +1357,8 @@ export const CATALOGUE = [
         sujet: 'Vous approchez de votre limite de contacts',
         corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que l’offre Pro permet, ceux qui vous ont '
           + 'écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un nouveau client '
-          + 'qui vous écrit n’entrera pas dans Messaging Me.\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} € HT '
-          + 'par mois ({{prix_pack_an}} € HT par an avec la formule Pro annuelle), en un clic depuis la page Offre. L’offre '
+          + 'qui vous écrit n’entrera pas dans Messaging Me.\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} HT '
+          + 'par mois ({{prix_pack_an}} HT par an avec la formule Pro annuelle), en un clic depuis la page Offre. L’offre '
           + 'Business va plus loin : demandez-la depuis la même page.',
         bouton: { libelle: 'Ajouter des contacts', lien: '{{lien_pack}}' },
       },
@@ -1351,8 +1366,8 @@ export const CATALOGUE = [
         sujet: 'You are close to your contact limit',
         corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Pro plan allows, including those who '
           + 'wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a new customer '
-          + 'who writes to you will not get into Messaging Me.\n\nAdd {{contacts_pack}} contacts for €{{prix_pack_mois}} excl. '
-          + 'VAT a month (€{{prix_pack_an}} excl. VAT a year with yearly Pro), in one click from the Plan page. The Business '
+          + 'who writes to you will not get into Messaging Me.\n\nAdd {{contacts_pack}} contacts for {{prix_pack_mois}} excl. '
+          + 'VAT a month ({{prix_pack_an}} excl. VAT a year with yearly Pro), in one click from the Plan page. The Business '
           + 'plan goes further: ask for it from the same page.',
         bouton: { libelle: 'Add contacts', lien: '{{lien_pack}}' },
       },
@@ -1374,7 +1389,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nL’espace {{espace}} a atteint les {{limite}} contacts que l’offre Pro permet, ceux qui vous ont '
           + 'écrit les premiers compris : créer ou importer un contact est refusé, et un nouveau client qui vous écrit '
           + 'n’entre plus dans Messaging Me (son message n’y est pas enregistré, et vos agents IA ne lui répondent pas).'
-          + '\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} € HT par mois ({{prix_pack_an}} € HT par an avec '
+          + '\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} HT par mois ({{prix_pack_an}} HT par an avec '
           + 'la formule Pro annuelle), en un clic depuis la page Offre : la limite monte dès le paiement accepté. L’offre '
           + 'Business va plus loin, ou supprimez des contacts dont vous n’avez plus besoin.',
         bouton: { libelle: 'Ajouter des contacts', lien: '{{lien_pack}}' },
@@ -1384,7 +1399,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe {{espace}} workspace has reached the {{limite}} contacts the Pro plan allows, including those '
           + 'who wrote to you first: creating or importing a contact is refused, and a new customer who writes to you no '
           + 'longer gets into Messaging Me (their message is not recorded there, and your AI agents do not reply to them).'
-          + '\n\nAdd {{contacts_pack}} contacts for €{{prix_pack_mois}} excl. VAT a month (€{{prix_pack_an}} excl. VAT a year '
+          + '\n\nAdd {{contacts_pack}} contacts for {{prix_pack_mois}} excl. VAT a month ({{prix_pack_an}} excl. VAT a year '
           + 'with yearly Pro), in one click from the Plan page: the limit goes up as soon as the payment is accepted. The '
           + 'Business plan goes further, or delete contacts you no longer need.',
         bouton: { libelle: 'Add contacts', lien: '{{lien_pack}}' },
@@ -1463,7 +1478,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que l’offre Business permet, ceux qui '
           + 'vous ont écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un '
           + 'nouveau client qui vous écrit n’entrera pas dans Messaging Me.\n\nAjoutez {{contacts_pack}} contacts pour '
-          + '{{prix_pack_mois}} € HT par mois, en un clic depuis la page Offre.',
+          + '{{prix_pack_mois}} HT par mois, en un clic depuis la page Offre.',
         bouton: { libelle: 'Ajouter des contacts', lien: '{{lien_pack}}' },
       },
       en: {
@@ -1471,7 +1486,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Business plan allows, including '
           + 'those who wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a '
           + 'new customer who writes to you will not get into Messaging Me.\n\nAdd {{contacts_pack}} contacts for '
-          + '€{{prix_pack_mois}} excl. VAT a month, in one click from the Plan page.',
+          + '{{prix_pack_mois}} excl. VAT a month, in one click from the Plan page.',
         bouton: { libelle: 'Add contacts', lien: '{{lien_pack}}' },
       },
     },
@@ -1489,7 +1504,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nL’espace {{espace}} a atteint les {{limite}} contacts que l’offre Business permet, ceux qui vous '
           + 'ont écrit les premiers compris : créer ou importer un contact est refusé, et un nouveau client qui vous écrit '
           + 'n’entre plus dans Messaging Me (son message n’y est pas enregistré, et vos agents IA ne lui répondent pas).'
-          + '\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} € HT par mois, en un clic depuis la page Offre : '
+          + '\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} HT par mois, en un clic depuis la page Offre : '
           + 'la limite monte dès le paiement accepté. Ou supprimez des contacts dont vous n’avez plus besoin.',
         bouton: { libelle: 'Ajouter des contacts', lien: '{{lien_pack}}' },
       },
@@ -1498,7 +1513,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nThe {{espace}} workspace has reached the {{limite}} contacts the Business plan allows, including '
           + 'those who wrote to you first: creating or importing a contact is refused, and a new customer who writes to you '
           + 'no longer gets into Messaging Me (their message is not recorded there, and your AI agents do not reply to '
-          + 'them).\n\nAdd {{contacts_pack}} contacts for €{{prix_pack_mois}} excl. VAT a month, in one click from the Plan '
+          + 'them).\n\nAdd {{contacts_pack}} contacts for {{prix_pack_mois}} excl. VAT a month, in one click from the Plan '
           + 'page: the limit goes up as soon as the payment is accepted. Or delete contacts you no longer need.',
         bouton: { libelle: 'Add contacts', lien: '{{lien_pack}}' },
       },
@@ -1550,7 +1565,7 @@ export const CATALOGUE = [
         corps: 'Bonjour,\n\nUn nouveau client vous a écrit sur WhatsApp, mais l’espace {{espace}} a déjà les {{limite}} '
           + 'contacts que permet votre offre Business : son message n’est pas entré dans Messaging Me. Il n’a ni fiche ni '
           + 'conversation, et vos agents IA ne lui ont pas répondu.\n\nAjoutez {{contacts_pack}} contacts pour '
-          + '{{prix_pack_mois}} € HT par mois, en un clic depuis la page Offre, ou supprimez des contacts dont vous n’avez '
+          + '{{prix_pack_mois}} HT par mois, en un clic depuis la page Offre, ou supprimez des contacts dont vous n’avez '
           + 'plus besoin, en le demandant à votre IA.\n\nCette alerte part une fois par jour au plus.',
         bouton: { libelle: 'Ajouter des contacts', lien: '{{lien_pack}}' },
       },
@@ -1559,7 +1574,7 @@ export const CATALOGUE = [
         corps: 'Hello,\n\nA new customer wrote to you on WhatsApp, but the {{espace}} workspace already has the {{limite}} '
           + 'contacts your Business plan allows: their message did not get into Messaging Me. They have no record and no '
           + 'conversation, and your AI agents did not reply to them.\n\nAdd {{contacts_pack}} contacts for '
-          + '€{{prix_pack_mois}} excl. VAT a month, in one click from the Plan page, or delete contacts you no longer need '
+          + '{{prix_pack_mois}} excl. VAT a month, in one click from the Plan page, or delete contacts you no longer need '
           + 'by asking your AI.\n\nThis alert is sent at most once a day.',
         bouton: { libelle: 'Add contacts', lien: '{{lien_pack}}' },
       },

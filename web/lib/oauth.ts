@@ -72,14 +72,17 @@ export function continuerAvecGoogle(demande: string, idToken: string, pub?: Cham
   return poster('/oauth/consentement/google', { demande, idToken, langue: langueDeLEcran(), provenance: arriveeCourante().provenance, ...(pub ? { pub } : {}) });
 }
 
+/** Le pays du visiteur (`paysDuVisiteur`) : le serveur en propose la devise des prix que l'assistant donnera. */
+const avecPays = (pays: string | null): { pays?: string } => (pays === null ? {} : { pays });
+
 /** Le clic « Autoriser dans <espace> » après Google : rend l'adresse de retour du client, code compris. */
-export function autoriserParGoogle(demande: string, choix: string, tenantId: string): Promise<{ adresse: string }> {
-  return poster('/oauth/consentement/autoriser', { demande, choix, tenantId });
+export function autoriserParGoogle(demande: string, choix: string, tenantId: string, pays: string | null = null): Promise<{ adresse: string }> {
+  return poster('/oauth/consentement/autoriser', { demande, choix, tenantId, ...avecPays(pays) });
 }
 
 /** Le même clic avec la session de la console : l'espace est celui de la session. */
-export function autoriserParSession(tenantId: string, demande: string): Promise<{ adresse: string }> {
-  return poster(`/tenants/${tenantId}/oauth/autoriser`, { demande });
+export function autoriserParSession(tenantId: string, demande: string, pays: string | null = null): Promise<{ adresse: string }> {
+  return poster(`/tenants/${tenantId}/oauth/autoriser`, { demande, ...avecPays(pays) });
 }
 
 /**

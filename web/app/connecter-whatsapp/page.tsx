@@ -22,6 +22,8 @@ import { apiDeLaSession } from '@/lib/api/connexion-numero';
 import { CLE_FORMULE, CLE_SUITE, enSuiteDeDemarrage, SUITE_DEMARRER } from '@/lib/demarrer';
 import { relireOffre, useOffre } from '@/lib/use-offre';
 import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre } from '@/lib/offre';
+import { TARIFS_HT } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 import { estTelephone } from '@/lib/conseil-ordinateur';
 import type { IssueRetour } from '@/lib/partage/parcours-connexion';
@@ -251,6 +253,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
     }
     connecteAvant.current = connecte;
   }, [compte, connecte, retourMeta]);
+  const devise = vue?.devise.code ?? 'eur';
+  const prixNumero = prixEn(TARIFS_HT[devise].numero.mois, devise);
   const messageRetour = retourMeta === null ? null : RETOUR_META[retourMeta as keyof typeof RETOUR_META] ?? RETOUR_META.echec;
   return (
     <div className={`mx-auto ${formuleAChoisir ? 'max-w-liste' : 'max-w-formulaire'}`}>
@@ -301,7 +305,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
             )}
             {statut === 'resilie' && numeroFourniConnecte ? (
               <Bouton type="button" taille="petite" enCours={reabonnement.enCours} disabled={reabonnement.enCours} onClick={() => { void seReabonner(); }} data-testid="se-reabonner">
-                {t('Se réabonner (3,50 € HT par mois)', 'Renew (€3.50 excl. VAT per month)')}
+                {t(`Se réabonner (${prixNumero} HT par mois)`, `Renew (${prixNumero} excl. VAT per month)`)}
               </Bouton>
             ) : abonne && <BoutonPortail api={api} />}
             {reabonnement.erreur && <span className="text-xs text-danger-700">{reabonnement.erreur}</span>}

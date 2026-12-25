@@ -110,7 +110,7 @@ describe('la langue d’un e-mail', () => {
     const lus: string[] = []; const partis: Array<{ subject: string; html?: string }> = [];
     await creerTravailEmail({
       pourEnvoi: async () => envoi(langue), prendre: async () => true, noterEnvoye: async () => {}, noterEchec: async () => {}, noterIgnore: async () => {},
-      actif: async () => true, texteModifie: async (_c, l) => { lus.push(l); return texte; },
+      actif: async () => true, deviseDe: async () => 'eur', texteModifie: async (_c, l) => { lus.push(l); return texte; },
       envoyer: async (m) => { partis.push(m); return { id: 're' }; }, secretDesinscription: 's', baseApi: 'https://api.test',
     })({ envoiId: envoi(langue).id, tenantId: T, tentative: 0 });
     return { lus, parti: partis[0]! };

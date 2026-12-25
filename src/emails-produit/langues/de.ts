@@ -119,7 +119,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Pro-Tarif des Arbeitsbereichs {{espace}} endet am {{date_fin_pro}}. Die WhatsApp-Nummer, die wir Ihnen bereitgestellt haben, war darin inbegriffen.',
-        'Sie behalten sie über dieses Datum hinaus: Sie kostet dann 3,50 € zzgl. MwSt. pro Monat, abgebucht von derselben Karte wie Ihr Pro-Tarif, und Sie müssen nichts neu einrichten.',
+        'Sie behalten sie über dieses Datum hinaus: Sie kostet dann {{prix_numero}} zzgl. MwSt. pro Monat, abgebucht von derselben Karte wie Ihr Pro-Tarif, und Sie müssen nichts neu einrichten.',
         'Wenn Sie die Nummer lieber zurückgeben möchten, wählen Sie das auf der Seite „Tarif“ der Konsole, oder bitten Sie Ihre KI darum: Der Versand über diese Nummer wird mit dem Ende des Pro-Tarifs gestoppt, und 7 Tage später wird sie freigegeben.',
       ].join('\n\n'),
       bouton: 'Seite „Tarif“ öffnen',
@@ -265,16 +265,16 @@ export const DE: TraductionsEmails = {
       sujet: 'Ihre WhatsApp-Nachrichten, bezahlt bei Messaging Me',
       corps: [
         'Guten Tag,',
-        'Der Tarif des Arbeitsbereichs {{espace}} ist aktiv: Sie können Ihre WhatsApp-Nachrichten jetzt bei Messaging Me bezahlen, ohne Karte bei Meta, für 30 € zzgl. MwSt. pro Nummer und Monat.',
+        'Der Tarif des Arbeitsbereichs {{espace}} ist aktiv: Sie können Ihre WhatsApp-Nachrichten jetzt bei Messaging Me bezahlen, ohne Karte bei Meta, für {{prix_ligne}} zzgl. MwSt. pro Nummer und Monat.',
         'Eine Nummer, die ohne die WhatsApp Business-App verbunden ist, behält ihre Unterhaltungen, ihre Vorlagen werden kopiert, und deren Qualität beginnt wieder bei null; bei einer Nummer, die in der App bleibt, bezahlen Sie weiter mit Ihrer Karte bei Meta.',
       ].join('\n\n'),
       bouton: 'Option buchen',
     },
     annonce_solo: {
-      sujet: 'Neu: die Konsole von Messaging Me für 15 € zzgl. MwSt. pro Monat',
+      sujet: 'Neu: die Konsole von Messaging Me für {{prix_solo_mois}} zzgl. MwSt. pro Monat',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} ist im Free-Tarif. Heute starten wir Solo: die Konsole von Messaging Me für eine einzelne Person, für 15 € zzgl. MwSt. pro Monat oder 150 € zzgl. MwSt. pro Jahr.',
+        'Der Arbeitsbereich {{espace}} ist im Free-Tarif. Heute starten wir Solo: die Konsole von Messaging Me für eine einzelne Person, für {{prix_solo_mois}} zzgl. MwSt. pro Monat oder {{prix_solo_an}} zzgl. MwSt. pro Jahr.',
         'Sie antworten Ihren Kunden in der Inbox, erstellen Ihre Szenarien, verfolgen Ihre Statistiken, und der Assistent baut mit Ihnen Ihren KI-Agenten auf, für 250 Kontakte statt 100. Ihr Widget trägt den Hinweis „Messaging Me“ nicht mehr.',
         'Solo buchen Sie auf der Seite „Tarif“, mit einem Klick, ohne Testphase. Für ein Team steht Pro an derselben Stelle weiterhin zur Wahl.',
       ].join('\n\n'),
@@ -284,7 +284,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Ihre WhatsApp-Nachrichten, bezahlt bei Messaging Me',
       corps: [
         'Guten Tag,',
-        'Der Tarif des Arbeitsbereichs {{espace}} ist aktiv: Sie können Ihre WhatsApp-Nachrichten bei Messaging Me bezahlen, ohne Karte bei Meta, für 30 € zzgl. MwSt. pro Nummer und Monat. Die Kreditlinie gibt es auf Anfrage: Schreiben Sie uns über den Support in der Konsole.',
+        'Der Tarif des Arbeitsbereichs {{espace}} ist aktiv: Sie können Ihre WhatsApp-Nachrichten bei Messaging Me bezahlen, ohne Karte bei Meta, für {{prix_ligne}} zzgl. MwSt. pro Nummer und Monat. Die Kreditlinie gibt es auf Anfrage: Schreiben Sie uns über den Support in der Konsole.',
         'Eine Nummer, die ohne die WhatsApp Business-App verbunden ist, behält ihre Unterhaltungen, ihre Vorlagen werden kopiert, und deren Qualität beginnt wieder bei null; bei einer Nummer, die in der App bleibt, bezahlen Sie weiter mit Ihrer Karte bei Meta.',
       ].join('\n\n'),
       bouton: 'An den Support schreiben',
@@ -395,7 +395,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Pro-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
-        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu ({{prix_pack_an}} € zzgl. MwSt. pro Jahr bei jährlichem Pro), mit einem Klick auf der Seite „Tarif“. Mit dem Business-Tarif ist noch mehr möglich: Fragen Sie ihn auf derselben Seite an.',
+        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu ({{prix_pack_an}} zzgl. MwSt. pro Jahr bei jährlichem Pro), mit einem Klick auf der Seite „Tarif“. Mit dem Business-Tarif ist noch mehr möglich: Fragen Sie ihn auf derselben Seite an.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
     },
@@ -404,7 +404,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat die {{limite}} Kontakte erreicht, die der Pro-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben: Das Erstellen oder Importieren eines Kontakts wird abgelehnt, und ein neuer Kunde, der Ihnen schreibt, wird nicht mehr in Messaging Me aufgenommen (seine Nachricht wird dort nicht gespeichert, und Ihre KI-Agenten antworten ihm nicht).',
-        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu ({{prix_pack_an}} € zzgl. MwSt. pro Jahr bei jährlichem Pro), mit einem Klick auf der Seite „Tarif“: Das Limit steigt, sobald die Zahlung angenommen ist. Mit dem Business-Tarif ist noch mehr möglich. Alternativ löschen Sie Kontakte, die Sie nicht mehr brauchen.',
+        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu ({{prix_pack_an}} zzgl. MwSt. pro Jahr bei jährlichem Pro), mit einem Klick auf der Seite „Tarif“: Das Limit steigt, sobald die Zahlung angenommen ist. Mit dem Business-Tarif ist noch mehr möglich. Alternativ löschen Sie Kontakte, die Sie nicht mehr brauchen.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
     },
@@ -431,7 +431,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Business-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
-        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“.',
+        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
     },
@@ -440,7 +440,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat die {{limite}} Kontakte erreicht, die der Business-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben: Das Erstellen oder Importieren eines Kontakts wird abgelehnt, und ein neuer Kunde, der Ihnen schreibt, wird nicht mehr in Messaging Me aufgenommen (seine Nachricht wird dort nicht gespeichert, und Ihre KI-Agenten antworten ihm nicht).',
-        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“: Das Limit steigt, sobald die Zahlung angenommen ist. Oder löschen Sie Kontakte, die Sie nicht mehr brauchen.',
+        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“: Das Limit steigt, sobald die Zahlung angenommen ist. Oder löschen Sie Kontakte, die Sie nicht mehr brauchen.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
     },
@@ -459,7 +459,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Ein neuer Kunde hat Ihnen auf WhatsApp geschrieben, aber der Arbeitsbereich {{espace}} hat bereits die {{limite}} Kontakte, die Ihr Business-Tarif erlaubt: Seine Nachricht ist nicht in Messaging Me angekommen. Es gibt für ihn weder Kontaktdaten noch eine Unterhaltung, und Ihre KI-Agenten haben ihm nicht geantwortet.',
-        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} € zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Ihre KI darum bitten.',
+        'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“, oder löschen Sie Kontakte, die Sie nicht mehr brauchen, indem Sie Ihre KI darum bitten.',
         'Diese Benachrichtigung wird höchstens einmal pro Tag versendet.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',

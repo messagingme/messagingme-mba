@@ -5,6 +5,7 @@ import { classesBouton } from '@/components/Bouton';
 import { useLocale, useT } from '@/lib/i18n';
 import { useOffre } from '@/lib/use-offre';
 import { fmtNum } from '@/lib/format';
+import { prixEn } from '@/lib/prix';
 
 /** Le seuil d'où le bandeau propose le pack : le même que l'e-mail « vous approchez de votre limite » (80 %). */
 const SEUIL = 0.8;
@@ -26,7 +27,7 @@ export function BandeauPackContacts({ tenantId }: { tenantId: string }) {
   const plein = compte >= limite;
   const pack = fmtNum(vue.packsContacts.contactsParPack, locale);
   const prix = vue.packsContacts.periodicite === 'an' ? vue.prixPackContacts.anCentimes : vue.prixPackContacts.moisCentimes;
-  const prixDit = `${fmtNum(prix / 100, locale)} €`;
+  const prixDit = prixEn(prix, vue.devise.code);
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-carte border border-brand-200 bg-brand-50 px-4 py-3" data-testid="contacts-bandeau-pack">
       <p className="min-w-0 flex-1 text-sm text-brand-700">

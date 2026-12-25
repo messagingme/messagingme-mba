@@ -119,7 +119,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El plan Pro del espacio {{espace}} termina el {{date_fin_pro}}. El número de WhatsApp que le proporcionamos estaba incluido en él.',
-        'En esa fecha, usted lo conserva: costará 3,50 € sin IVA al mes, cobrados en la misma tarjeta que su plan Pro, sin tener que volver a configurar nada.',
+        'En esa fecha, usted lo conserva: costará {{prix_numero}} sin IVA al mes, cobrados en la misma tarjeta que su plan Pro, sin tener que volver a configurar nada.',
         'Si prefiere devolverlo, indíquelo en la página «Plan» de la consola, o pídaselo a su IA: sus envíos se detendrán al terminar el plan Pro, y el número se liberará 7 días después.',
       ].join('\n\n'),
       bouton: 'Abrir la página «Plan»',
@@ -265,16 +265,16 @@ export const ES: TraductionsEmails = {
       sujet: 'Sus mensajes de WhatsApp, pagados en Messaging Me',
       corps: [
         'Hola,',
-        'El plan del espacio {{espace}} está activo: ya puede pagar sus mensajes de WhatsApp en Messaging Me, sin tarjeta en Meta, por 30 € sin IVA por número y mes.',
+        'El plan del espacio {{espace}} está activo: ya puede pagar sus mensajes de WhatsApp en Messaging Me, sin tarjeta en Meta, por {{prix_ligne}} sin IVA por número y mes.',
         'Un número conectado sin la aplicación WhatsApp Business conserva sus conversaciones, sus plantillas se copian y la calidad de estas vuelve a empezar de cero; los mensajes de un número que conserva la aplicación siguen pagándose con la tarjeta que usted tiene en Meta.',
       ].join('\n\n'),
       bouton: 'Contratar la opción',
     },
     annonce_solo: {
-      sujet: 'Nuevo: la consola de Messaging Me por 15 € sin IVA al mes',
+      sujet: 'Nuevo: la consola de Messaging Me por {{prix_solo_mois}} sin IVA al mes',
       corps: [
         'Hola,',
-        'El espacio {{espace}} está en el plan Free. Hoy lanzamos el plan Solo: la consola de Messaging Me para una sola persona, por 15 € sin IVA al mes o 150 € sin IVA al año.',
+        'El espacio {{espace}} está en el plan Free. Hoy lanzamos el plan Solo: la consola de Messaging Me para una sola persona, por {{prix_solo_mois}} sin IVA al mes o {{prix_solo_an}} sin IVA al año.',
         'Con él, usted responde a sus clientes en la Inbox, construye sus escenarios, sigue sus estadísticas, y el asistente construye su agente de IA con usted, para 250 contactos en lugar de 100. Su widget ya no lleva la mención «Messaging Me».',
         'El plan Solo se contrata en la página Plan, con un clic, sin prueba. Para un equipo, el plan Pro sigue disponible en el mismo lugar.',
       ].join('\n\n'),
@@ -284,7 +284,7 @@ export const ES: TraductionsEmails = {
       sujet: 'Sus mensajes de WhatsApp, pagados en Messaging Me',
       corps: [
         'Hola,',
-        'El plan del espacio {{espace}} está activo: puede pagar sus mensajes de WhatsApp en Messaging Me, sin tarjeta en Meta, por 30 € sin IVA por número y mes. La línea de crédito está disponible previa solicitud: escríbanos desde el Soporte de la consola.',
+        'El plan del espacio {{espace}} está activo: puede pagar sus mensajes de WhatsApp en Messaging Me, sin tarjeta en Meta, por {{prix_ligne}} sin IVA por número y mes. La línea de crédito está disponible previa solicitud: escríbanos desde el Soporte de la consola.',
         'Un número conectado sin la aplicación WhatsApp Business conserva sus conversaciones, sus plantillas se copian y la calidad de estas vuelve a empezar de cero; los mensajes de un número que conserva la aplicación siguen pagándose con la tarjeta que usted tiene en Meta.',
       ].join('\n\n'),
       bouton: 'Escribir a Soporte',
@@ -395,7 +395,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} tiene el 80 % de los {{limite}} contactos que permite el plan Pro, incluidos los que le escribieron primero. Por encima de ese límite, ya no será posible crear ni importar contactos, y un cliente nuevo que le escriba no entrará en Messaging Me.',
-        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} € sin IVA al mes ({{prix_pack_an}} € sin IVA al año con el plan Pro anual), con un clic desde la página Plan. El plan Business va más allá: solicítelo desde la misma página.',
+        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} sin IVA al mes ({{prix_pack_an}} sin IVA al año con el plan Pro anual), con un clic desde la página Plan. El plan Business va más allá: solicítelo desde la misma página.',
       ].join('\n\n'),
       bouton: 'Añadir contactos',
     },
@@ -404,7 +404,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} ha alcanzado los {{limite}} contactos que permite el plan Pro, incluidos los que le escribieron primero: ya no se puede crear ni importar ningún contacto, y un cliente nuevo que le escriba ya no entra en Messaging Me (el mensaje no se registra, y sus agentes de IA no le responden).',
-        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} € sin IVA al mes ({{prix_pack_an}} € sin IVA al año con el plan Pro anual), con un clic desde la página Plan: el límite sube en cuanto se acepta el pago. El plan Business va más allá; también puede eliminar los contactos que ya no necesite.',
+        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} sin IVA al mes ({{prix_pack_an}} sin IVA al año con el plan Pro anual), con un clic desde la página Plan: el límite sube en cuanto se acepta el pago. El plan Business va más allá; también puede eliminar los contactos que ya no necesite.',
       ].join('\n\n'),
       bouton: 'Añadir contactos',
     },
@@ -431,7 +431,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} tiene el 80 % de los {{limite}} contactos que permite el plan Business, incluidos los que le escribieron primero. Por encima de ese límite, ya no será posible crear ni importar contactos, y un cliente nuevo que le escriba no entrará en Messaging Me.',
-        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} € sin IVA al mes, con un clic desde la página Plan.',
+        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} sin IVA al mes, con un clic desde la página Plan.',
       ].join('\n\n'),
       bouton: 'Añadir contactos',
     },
@@ -440,7 +440,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} ha alcanzado los {{limite}} contactos que permite el plan Business, incluidos los que le escribieron primero: ya no se puede crear ni importar ningún contacto, y un cliente nuevo que le escriba ya no entra en Messaging Me (el mensaje no se registra, y sus agentes de IA no le responden).',
-        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} € sin IVA al mes, con un clic desde la página Plan: el límite sube en cuanto se acepta el pago. O elimine los contactos que ya no necesite.',
+        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} sin IVA al mes, con un clic desde la página Plan: el límite sube en cuanto se acepta el pago. O elimine los contactos que ya no necesite.',
       ].join('\n\n'),
       bouton: 'Añadir contactos',
     },
@@ -459,7 +459,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'Un cliente nuevo le ha escrito por WhatsApp, pero el espacio {{espace}} ya tiene los {{limite}} contactos que permite su plan Business: el mensaje no ha entrado en Messaging Me. Ese cliente no tiene ficha ni conversación, y sus agentes de IA no le han respondido.',
-        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} € sin IVA al mes, con un clic desde la página Plan, o elimine los contactos que ya no necesite, pidiéndoselo a su IA.',
+        'Añada {{contacts_pack}} contactos por {{prix_pack_mois}} sin IVA al mes, con un clic desde la página Plan, o elimine los contactos que ya no necesite, pidiéndoselo a su IA.',
         'Esta alerta se envía como máximo una vez al día.',
       ].join('\n\n'),
       bouton: 'Añadir contactos',

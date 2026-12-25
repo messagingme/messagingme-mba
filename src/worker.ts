@@ -204,6 +204,8 @@ import { creerClientDidww } from './didww/client';
 import { creerTravailEmail, reprendreLesEnvois } from './emails-produit/envoi';
 import { balayerLimites, creerAlerteEspacePlein, limitesAlertables } from './emails-produit/alertes';
 import { packsContactsEnVente } from './offres/refus';
+import { PgDevisesStore } from './offres/devise.pg';
+import { DEVISES } from '../web/lib/partage/devises';
 import type { EspacesPleins } from './webhooks/espace-plein';
 import { balayerAccompagnement, balayerRecap } from './emails-produit/accompagnement';
 import { PgOffresStore } from './offres/offre.pg';
@@ -1574,6 +1576,7 @@ export async function demarrerWorker(): Promise<void> {
    */
   const enfilerEmail = (job: { envoiId: string; tenantId: string; tentative: number }) =>
     queue.enqueue(FILE_EMAILS_PRODUIT, job, { groupId: job.tenantId });
+  const devises = new PgDevisesStore(pool, DEVISES);
   await queue.work(FILE_EMAILS_PRODUIT, creerTravailEmail({
     pourEnvoi: (t, id) => emailsProduit.pourEnvoi(t, id),
     prendre: (t, id, tentative) => emailsProduit.prendre(t, id, tentative),
@@ -1582,6 +1585,8 @@ export async function demarrerWorker(): Promise<void> {
     noterIgnore: (t, id, raison) => emailsProduit.noterIgnore(t, id, raison),
     actif: (cle) => emailsProduit.actif(cle),
     texteModifie: (cle, langue) => emailsProduit.texteModifie(cle, langue),
+    // Toutes les devises : ce processus n'en vend aucune, il lit celle que l'API a retenue pour l'espace.
+    deviseDe: async (t) => (await devises.lire(t)).devise,
     envoyer: envoisResend ? (message) => envoisResend.produit(message) : null,
     secretDesinscription: config.AUTH_SECRET,
     baseApi: adressesPubliques(config.APP_URL, config.PUBLIC_API_URL).avecPrefixe,

@@ -6648,7 +6648,15 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   - **ce qui s'ajoute à un abonnement suit SA devise**, relue chez Stripe, pas celle de l'espace. Sur une ligne, Stripe rend
     l'euro du prix : le montant payé n'est que dans `currency_options`, à demander (`tarifs`) ;
   - **le webhook a le dernier mot** : la devise d'un abonnement confirmé devient celle de l'espace (`suivre`).
-  `DEVISES_EN_VENTE` (défaut `eur`, lue par l'API seule) ouvre une devise une fois ses montants posés sur CHAQUE prix ;
+  🔴 **Un prix affiché vient de `TARIFS_HT[devise]` et s'écrit par `prixLisible`** (`prixEn` dans la console) : cartes du tunnel,
+  page Offre, numéro, ligne de crédit, refus, boutons du oui, outils MCP, consigne du CSM, e-mails (une variable `prix` y lit la
+  grille à l'envoi). `tests/devise-affichee.test.ts` refuse un prix de la grille écrit en dur. Hors de l'euro, un outil MCP rend
+  `montant_ht` et `devise` au lieu de `montant_ht_eur` (`montantHt`), et un bouton du oui porte `devise`, absente en euros : son
+  empreinte ne bouge pas. La console propose la devise du pays (`proposerDevise`, `web/lib/devise.ts`) à la première lecture de
+  l'offre d'un admin, AVANT de rendre la vue ; l'autorisation d'un outil d'IA la propose aussi (`pays`, `src/oauth/autoriser.ts`) ;
+  `ChoixDevise` la change. Un refus d'offre (`src/offres/refus.ts`) ne connaît pas l'espace : il dit un prix tant que l'euro est
+  seul en vente, puis renvoie à la page Offre. Restent en euros : les recharges, les agences, `/ops`, les tarifs de Meta.
+  `DEVISES_EN_VENTE` (défaut `eur`, lue par l'API et les workers) ouvre une devise une fois ses montants posés sur CHAQUE prix ;
   l'en retirer n'arrête que les nouveaux. ⚠️ Un montant posé chez Stripe ne se change plus : une révision crée un nouveau prix.
   🔴 **Le Pro se gère depuis la console** (2026-10-26, `src/stripe/gestion-pro.ts`). La vue de l'offre porte `abonnement`
   (`PgAbonnementsOffreStore.resume` : le vivant, sinon le dernier fini, avec `cree_le`), son statut calculé une seule fois

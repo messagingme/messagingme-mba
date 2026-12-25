@@ -119,7 +119,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanının Pro planı {{date_fin_pro}} tarihinde bitiyor. Sağladığımız WhatsApp numarası bu plana dahildi.',
-        'Bu tarihte numaranız sizde kalır: aylık ücreti KDV hariç 3,50 € olur ve Pro planınızla aynı karttan tahsil edilir; hiçbir şeyi yeniden ayarlamanız gerekmez.',
+        'Bu tarihte numaranız sizde kalır: aylık ücreti KDV hariç {{prix_numero}} olur ve Pro planınızla aynı karttan tahsil edilir; hiçbir şeyi yeniden ayarlamanız gerekmez.',
         'Numarayı geri vermek isterseniz bunu konsolun “Plan” sayfasından seçin ya da yapay zekânızdan isteyin: gönderimleri Pro planının bitiminde durur, numara 7 gün sonra serbest bırakılır.',
       ].join('\n\n'),
       bouton: '“Plan” sayfasını aç',
@@ -265,16 +265,16 @@ export const TR: TraductionsEmails = {
       sujet: 'WhatsApp mesajlarınızı Messaging Me’ye ödeyin',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanının planı etkin: artık WhatsApp mesajlarınızı, Meta’da kart olmadan, Messaging Me’ye ödeyebilirsiniz; numara başına aylık KDV hariç 30 €.',
+        '{{espace}} çalışma alanının planı etkin: artık WhatsApp mesajlarınızı, Meta’da kart olmadan, Messaging Me’ye ödeyebilirsiniz; numara başına aylık KDV hariç {{prix_ligne}}.',
         'WhatsApp Business uygulaması olmadan bağlanan bir numara konuşmalarını korur, şablonları kopyalanır ve bunların kalite puanı sıfırdan başlar; uygulamayı koruyan bir numara Meta’daki kartınızla devam eder.',
       ].join('\n\n'),
       bouton: 'Seçeneği al',
     },
     annonce_solo: {
-      sujet: 'Yeni: Messaging Me konsolu aylık KDV hariç 15 €',
+      sujet: 'Yeni: Messaging Me konsolu aylık KDV hariç {{prix_solo_mois}}',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı Free planında. Bugün Solo planını açıyoruz: bir kişilik Messaging Me konsolu, aylık KDV hariç 15 € ya da yıllık KDV hariç 150 €.',
+        '{{espace}} çalışma alanı Free planında. Bugün Solo planını açıyoruz: bir kişilik Messaging Me konsolu, aylık KDV hariç {{prix_solo_mois}} ya da yıllık KDV hariç {{prix_solo_an}}.',
         'Müşterilerinize Inbox’tan yanıt verir, senaryolarınızı oluşturur, istatistiklerinizi izlersiniz; yardımcı da yapay zeka temsilcinizi sizinle birlikte oluşturur. 100 yerine 250 kişi hakkınız olur ve widget’ınızda artık Messaging Me ibaresi görünmez.',
         'Solo, Plan sayfasından tek tıkla, deneme süresi olmadan alınır. Ekipler için Pro planı aynı yerde açık.',
       ].join('\n\n'),
@@ -284,7 +284,7 @@ export const TR: TraductionsEmails = {
       sujet: 'WhatsApp mesajlarınızı Messaging Me’ye ödeyin',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanının planı etkin: WhatsApp mesajlarınızı, Meta’da kart olmadan, Messaging Me’ye ödeyebilirsiniz; numara başına aylık KDV hariç 30 €. Kredi hattı talep üzerine açılır: konsolun Destek sayfasından bize yazın.',
+        '{{espace}} çalışma alanının planı etkin: WhatsApp mesajlarınızı, Meta’da kart olmadan, Messaging Me’ye ödeyebilirsiniz; numara başına aylık KDV hariç {{prix_ligne}}. Kredi hattı talep üzerine açılır: konsolun Destek sayfasından bize yazın.',
         'WhatsApp Business uygulaması olmadan bağlanan bir numara konuşmalarını korur, şablonları kopyalanır ve bunların kalite puanı sıfırdan başlar; uygulamayı koruyan bir numara Meta’daki kartınızla devam eder.',
       ].join('\n\n'),
       bouton: 'Desteğe yaz',
@@ -395,7 +395,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, size ilk yazanlar dahil, Pro planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
-        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} € (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}} €). Business planı daha fazlasını sunar: aynı sayfadan talep edin.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}}). Business planı daha fazlasını sunar: aynı sayfadan talep edin.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
     },
@@ -404,7 +404,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, size ilk yazanlar dahil, Pro planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
-        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} € (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}} €); ödeme kabul edilir edilmez sınır yükselir. Business planı daha fazlasını sunar; ya da artık ihtiyaç duymadığınız kişileri silin.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}}); ödeme kabul edilir edilmez sınır yükselir. Business planı daha fazlasını sunar; ya da artık ihtiyaç duymadığınız kişileri silin.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
     },
@@ -431,7 +431,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
-        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} €.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}}.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
     },
@@ -440,7 +440,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişiye ulaştı: kişi oluşturmak ya da içe aktarmak reddediliyor ve size yazan yeni bir müşteri artık Messaging Me’ye girmiyor (mesajı burada kaydedilmiyor ve yapay zeka temsilcileriniz ona yanıt vermiyor).',
-        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} €; ödeme kabul edilir edilmez sınır yükselir. Ya da artık ihtiyaç duymadığınız kişileri silin.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}}; ödeme kabul edilir edilmez sınır yükselir. Ya da artık ihtiyaç duymadığınız kişileri silin.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
     },
@@ -459,7 +459,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         'Yeni bir müşteri size WhatsApp’tan yazdı, ancak {{espace}} çalışma alanı, Business planınızın izin verdiği {{limite}} kişiye zaten ulaşmış durumda: mesajı Messaging Me’ye girmedi. Ne kaydı ne de konuşması var ve yapay zeka temsilcileriniz ona yanıt vermedi.',
-        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin (aylık KDV hariç {{prix_pack_mois}} €) ya da artık ihtiyaç duymadığınız kişileri silmesini yapay zekânızdan isteyin.',
+        'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin (aylık KDV hariç {{prix_pack_mois}}) ya da artık ihtiyaç duymadığınız kişileri silmesini yapay zekânızdan isteyin.',
         'Bu uyarı günde en fazla bir kez gönderilir.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',

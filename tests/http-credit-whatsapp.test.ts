@@ -432,7 +432,7 @@ describe('l’option dans l’onglet', () => {
   it('🔴 la vue dit l’option en vente pour un Pro (son prix, ses bornes, ses places), jamais sans prix posé', async () => {
     const enVente = achat();
     expect((await lire(enVente.srv)).json().option).toEqual({
-      disponible: true, prixHtCentimes: 3000, placesMax: 20, places: 0, couverts: 1, statut: null, finPrevueLe: null,
+      disponible: true, prixHtCentimes: 3000, devise: 'eur', placesMax: 20, places: 0, couverts: 1, statut: null, finPrevueLe: null,
       formulePayee: true, prisePossible: true, avecApplication: false, numeroAvecCarte: false,
     });
     await enVente.srv.close();

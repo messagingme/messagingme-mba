@@ -21,7 +21,7 @@ const NUMERO = (numero: string): NumeroFourni => ({
 
 function etatDe(o: {
   attribue?: string; code?: { code: string; recuLe: Date }; connecte?: string; aActiver?: boolean; abonnement?: 'actif' | 'resilie'; pro?: boolean;
-  deja?: boolean; destination?: 'api' | 'application'; appelApplication?: boolean; essaiPro?: boolean; sansRetour?: Date; deLApplication?: Date;
+  deja?: boolean; destination?: 'api' | 'application'; appelApplication?: boolean; essaiPro?: boolean; sansRetour?: Date; deLApplication?: Date; devise?: 'try';
 }) {
   const lus: string[] = [];
   /** L'heure passée à la lecture du code « déjà capté » : celle de la destination retenue, ou null. */
@@ -55,6 +55,7 @@ function etatDe(o: {
     application: aucunCompteApplication,
     fenetreSansRetour: async (t: string) => { lus.push(`sans_retour:${t}`); return o.sansRetour ?? null; },
     erreurNumeroDeLApplication: async () => o.deLApplication ?? null,
+    deviseDe: async () => o.devise ?? 'eur',
   };
   return { deps, lus, depuisLus };
 }
@@ -62,6 +63,11 @@ function etatDe(o: {
 const DESTINATION_LE = new Date('2026-11-06T10:00:00Z');
 
 describe('lireEtatConnexion', () => {
+  it('la devise du paiement du numéro, dite seulement hors de l’euro : une console d’avant lit la même réponse', async () => {
+    expect(await lireEtatConnexion(etatDe({}).deps, 't1')).not.toHaveProperty('devise');
+    expect((await lireEtatConnexion(etatDe({ devise: 'try' }).deps, 't1')).devise).toBe('try');
+  });
+
   it('🔴 la fenêtre de Meta revenue sans retour est dite tant qu’aucun numéro n’est relié (2026-12-15)', async () => {
     const le = new Date('2026-12-15T18:19:28Z');
     const { deps, lus } = etatDe({ sansRetour: le });
@@ -272,6 +278,7 @@ describe('GET /tenants/:tenantId/connexion-numero', () => {
       numeroConnecte: async () => null,
       fenetreSansRetour: async () => null,
       erreurNumeroDeLApplication: async () => null,
+      deviseDe: async () => 'eur' as const,
       verrous: { prendre: async () => null, relacher: async () => {} },
       alertes: { reserveBasse: async () => {}, numeroBloque: async () => {}, numeroRendu: async () => {}, finNonProgrammee: async () => {} },
       seuilReserve: 3,

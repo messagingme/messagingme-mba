@@ -36,6 +36,7 @@ import { entreeDeLaFaq, indexDeLaFaq } from '../../aide/faq';
 import { dire, entreeServie, ficheServie, source, type Parole } from '../../agences/parole';
 import { reglesPourLaConsole } from '../../aide/regles-whatsapp';
 import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fiche-disque';
+import type { Devise } from '../../../web/lib/partage/devises';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -84,6 +85,8 @@ export interface DepsPasCsm {
   lienRendezVous: string | null;
   /** Au nom de qui le CSM parle à cet espace (`AdressesDesEspaces.parole`) : `null`, au nôtre. */
   paroleDe: (tenantId: string) => Promise<Parole | null>;
+  /** La devise où cet espace lit ses prix : le CSM les dit dans celle-là. */
+  deviseDe: (tenantId: string) => Promise<Devise>;
   maintenant?: () => Date;
   journaliser: (message: string, detail: Record<string, unknown>) => void;
 }
@@ -735,7 +738,7 @@ async function outilDeSeance(
     case 'lire_besoin': {
       const lu = ARGS_DE_SEANCE.lire_besoin.safeParse(args);
       if (!lu.success) return refus(`Besoin inconnu : ${erreursDe(lu.error.issues)}.`);
-      return { texte: source(besoinPourLaConsole(lu.data.besoin, { vend: parole === null }) ?? 'Besoin inconnu.', parole), erreur: false, ecran: null };
+      return { texte: source(besoinPourLaConsole(lu.data.besoin, { vend: parole === null, devise: await deps.deviseDe(qui.tenantId) }) ?? 'Besoin inconnu.', parole), erreur: false, ecran: null };
     }
     case 'lire_outils_du_client': {
       const lu = ARGS_DE_SEANCE.lire_outils_du_client.safeParse(args);
@@ -823,12 +826,12 @@ async function outilDeSeance(
  * les schémas des outils compris (relecture de la 4.2 : l'état de la séance, écrit ici au centime, les faisait réécrire à
  * chaque pas au prix fort).
  */
-export function consigneDuPas(maintenant: Date, parole: Parole | null = null): string {
+export function consigneDuPas(maintenant: Date, parole: Parole | null = null, devise: Devise = 'eur'): string {
   const jour = maintenant.toISOString().slice(0, 10);
   // Essai 426 : « Julien a écrit ce matin (8h12 UTC) », alors qu'il était 9 h 12. L'écart est donné : le modèle ne le devine pas.
   const aParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', timeZoneName: 'shortOffset' })
     .formatToParts(new Date(`${jour}T12:00:00Z`)).find((p) => p.type === 'timeZoneName')?.value;
-  return `${source(consigneDeLaConsole({ vend: parole === null }), parole)}\n\nNous sommes le ${jour} (UTC). Les outils rendent les heures en UTC ; aujourd’hui, Paris est à`
+  return `${source(consigneDeLaConsole({ vend: parole === null, devise }), parole)}\n\nNous sommes le ${jour} (UTC). Les outils rendent les heures en UTC ; aujourd’hui, Paris est à`
     + ` ${aParis}. Dites toujours l’heure du fuseau de l’espace (Paris, sauf si \`get_business_hours\` en donne un autre), jamais`
     + ' celle d’UTC.';
 }
@@ -844,9 +847,9 @@ async function appelerLeModele(
     await ecrire({ fil: [...seance.fil, { id: nouvelId(), role: 'csm', texte: TEXTE_ARRET, appels: [], le: le() }] });
     return { issue: 'ok', suite: false };
   }
-  const parole = await deps.paroleDe(seance.tenantId);
+  const [parole, devise] = await Promise.all([deps.paroleDe(seance.tenantId), deps.deviseDe(seance.tenantId)]);
   const messages: ChatMessage[] = [
-    { role: 'system', content: consigneDuPas(maintenantDe(deps), parole), cache_control: { type: 'ephemeral' } },
+    { role: 'system', content: consigneDuPas(maintenantDe(deps), parole, devise), cache_control: { type: 'ephemeral' } },
     ...filVersMessages(seance.fil),
   ];
   const voie = await voieDuPas(deps.budget, seance.tenantId);

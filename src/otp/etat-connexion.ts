@@ -3,6 +3,7 @@ import type { DestinationNumeroFourni, PgNumerosFournisStore } from './store.pg'
 import type { PgAbonnementsNumeroStore, StatutAbonnement } from '../stripe/abonnements.pg';
 import type { ComptesApplication, StatutCompte } from '../application/comptes';
 import type { PhoneNumberRecord } from '../account/types';
+import type { Devise } from '../../web/lib/partage/devises';
 
 /**
  * OÙ EN EST LA CONNEXION DU NUMÉRO D'UN ESPACE (lot 3c, livraison A). Une seule lecture, pour la page `/brancher`
@@ -67,6 +68,8 @@ export interface EtatConnexion {
    * première facture du Pro. La page et Claude le disent à côté du paiement. Dit seulement quand c'est vrai.
    */
   essaiPro?: true;
+  /** La devise où l'espace paie ce numéro (`tenants.devise`), pour en écrire le prix. Dite seulement hors de l'euro. */
+  devise?: Devise;
   /**
    * Le compte de l'application WhatsApp Business de l'espace (filière application, 2026-10-22) ; absent sans compte, et
    * l'état est alors celui de la filière API. Relié, il vaut « connecté », sous son numéro.
@@ -100,6 +103,8 @@ export interface DepsEtatConnexion {
    * Et son Pro est-il en essai (lot 2 du 2026-11-17) ?
    */
   offre: { numeroInclus(tenantId: string): Promise<boolean>; essaiPro(tenantId: string): Promise<boolean> };
+  /** La devise de l'espace (`PgDevisesStore.lire`). */
+  deviseDe(tenantId: string): Promise<Devise>;
   /** Le compte de la filière application. Requis : sans lui, un compte relié ne serait jamais dit connecté. */
   application: { comptes: Pick<ComptesApplication, 'parEspace'> };
   /**
@@ -139,10 +144,11 @@ export function numeroConnecteDe(
 }
 
 export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: string): Promise<EtatConnexion> {
-  const [n, connecteMeta, a, inclus, essaiPro, compte, retenue, sansRetour, deLApplication] = await Promise.all([
+  const [n, connecteMeta, a, inclus, essaiPro, compte, retenue, sansRetour, deLApplication, devise] = await Promise.all([
     deps.numeros.numeroDeLEspace(tenantId), deps.numeroConnecte(tenantId), deps.abonnements.deLEspace(tenantId),
     deps.offre.numeroInclus(tenantId), deps.offre.essaiPro(tenantId), deps.application.comptes.parEspace(tenantId),
     deps.numeros.destinationDeLEspace(tenantId), deps.fenetreSansRetour(tenantId), deps.erreurNumeroDeLApplication(tenantId),
+    deps.deviseDe(tenantId),
   ]);
   const connecte = connecteMeta ?? (compte?.statut === 'relie' ? { chiffres: compte.numero, aActiver: false } : null);
   // Un numéro de Meta relié prime sur un vieux compte de l'application (`filiereDe`) : l'état est alors celui de l'API.
@@ -167,6 +173,7 @@ export async function lireEtatConnexion(deps: DepsEtatConnexion, tenantId: strin
     abonnement: a ? { statut: a.statut, periodeFin: a.periodeFin ? a.periodeFin.toISOString() : null } : null,
     inclusDansLePro: inclus,
     ...(essaiPro && !inclus ? { essaiPro: true as const } : {}),
+    ...(devise !== 'eur' ? { devise } : {}),
     ...(application ? { application } : {}),
     // Un numéro relié (et pas coupé), de Meta ou par l'application, clôt le parcours : l'échec d'avant ne dit plus rien
     // (relecture du lot 1 : un compte de l'application relié se disait connecté ET « pas encore relié »).

@@ -2,6 +2,7 @@ import { request } from './http';
 import type { ResultatTest } from './api-agent-requetes';
 import { corpsDuTunnel, type EtapeAffichee } from './partage/tunnel-csm';
 import type { RefusDuOui } from './partage/cibles-console';
+import type { Devise } from './partage/devises';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE (lot 4 du CSM virtuel) : les routes de `src/http/csm.ts`, sous la session de l'admin. Le
@@ -61,7 +62,7 @@ export interface FicheCsm {
 }
 
 /** Le changement de formule qu'un accord ferait à l'abonnement payé, à sa période (lot 12). `reprise` : sa résiliation est retirée. */
-export interface ChangementDAbonnementCsm { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number; reprise?: boolean }
+export interface ChangementDAbonnementCsm { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number; /** Absente : l'euro. */ devise?: Devise; reprise?: boolean }
 
 export interface SeanceCsm {
   id: string;

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { journaliser } from '../lib/journal';
 import type { EmetteurEmails } from './emission';
-import { CONTACTS_PAR_PACK, DROITS, PRIX_PACK_CONTACTS_HT_CENTIMES, type Offre } from '../offres/offres';
+import { CONTACTS_PAR_PACK, DROITS, type Offre } from '../offres/offres';
 import { jourDans } from '../repondeur/alerte-credit';
 import { SEUIL_CREDIT_WHATSAPP_BAS_MICRO_EUR } from '../../web/lib/partage/credit-whatsapp';
 import { codeDuVisiteur, estAdresseDeVisiteur } from '../../web/lib/partage/visiteur';
@@ -405,8 +405,7 @@ function emissionContacts(tenantId: string, offre: LimitesAlertables['offre'], s
     return {
       cle: seuil === 100 ? 'limite_contacts_business_pack_100' : 'limite_contacts_business_pack_80', tenantId, occasion, a: 'admins',
       valeurs: {
-        limite: String(limite), contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
-        prix_pack_mois: String(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100), lien_pack: `${pageOffre}?pack=ajouter`,
+        limite: String(limite), contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'), lien_pack: `${pageOffre}?pack=ajouter`,
       },
     };
   }
@@ -422,7 +421,6 @@ function emissionContacts(tenantId: string, offre: LimitesAlertables['offre'], s
       cle: seuil === 100 ? 'limite_contacts_pro_100' : 'limite_contacts_pro_80', tenantId, occasion, a: 'admins',
       valeurs: {
         limite: String(limite), lien_offre: pageOffre, contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
-        prix_pack_mois: String(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100), prix_pack_an: String(PRIX_PACK_CONTACTS_HT_CENTIMES.an / 100),
         lien_pack: `${pageOffre}?pack=ajouter`,
       },
     };
@@ -573,7 +571,7 @@ export function creerAlerteEspacePlein(d: {
           cle: 'espace_plein_entrant_business', tenantId, occasion, a: 'admins',
           valeurs: {
             limite: String(limite), contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
-            prix_pack_mois: String(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100), lien_pack: `${d.pageOffre}?pack=ajouter`,
+            lien_pack: `${d.pageOffre}?pack=ajouter`,
           },
         });
         return;

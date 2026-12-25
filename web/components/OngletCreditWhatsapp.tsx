@@ -21,6 +21,7 @@ import { SEUIL_CREDIT_WHATSAPP_BAS_MICRO_EUR, SOLDE_REPRISE_CREDIT_MICRO_EUR } f
 import { eurosDepuisMicro } from '@/lib/agent-solde';
 import { erreurDeChargement } from '@/lib/http';
 import { fmtCost, fmtNum } from '@/lib/format';
+import { prixEn } from '@/lib/prix';
 import { formatDate } from '@/lib/day';
 import type { Locale } from '@/lib/locale';
 import type { Session } from '@/lib/session';
@@ -70,6 +71,7 @@ export function OngletCreditWhatsapp({ session }: { session: Session }) {
   const retourOption = params.get('option');
   const [vue, setVue] = useState<VueCreditWhatsapp | null>(null);
   const [erreurLecture, setErreurLecture] = useState(false);
+  const devise = useOffre(session.tenantId)?.devise.code ?? 'eur';
   const [enCours, setEnCours] = useState<OffreWhatsapp | null>(null);
   const [indisponible, setIndisponible] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -367,6 +369,7 @@ export function OngletCreditWhatsapp({ session }: { session: Session }) {
                   'Montants hors taxe, TVA en sus. Le paiement se fait sur la page sécurisée de Stripe, qui vous envoie la facture par e-mail.',
                   'Amounts exclude VAT, which is added at checkout. Payment happens on Stripe’s secure page, which emails you the invoice.',
                 )}
+                {devise !== 'eur' && <>{' '}{t('Les recharges se paient en euros.', 'Top-ups are paid in euros.')}</>}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {vue.achat.offres.map(({ offre, htCentimes }) => (
@@ -472,7 +475,7 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
   // 🔴 Payée, pas encore arrivée (le webhook n'est pas passé) : la prise reste fermée, sinon le client la paierait deux fois
   // (relecture du lot 4a-2 ; le Pro fait de même, `offre/page.tsx`).
   const enAttenteDuRetour = retour === 'recue' && !prise;
-  const prixMois = (n: number): string => fmtNum((option.prixHtCentimes * n) / 100, locale);
+  const prixMois = (n: number): string => prixEn(option.prixHtCentimes * n, option.devise);
   const s = (n: number): string => (n > 1 ? 's' : '');
 
   // 🔴 L'OPTION SE PREND SELON LA RÈGLE DU SERVEUR (`prisePossible`, lot 3v V1), lue telle quelle, jamais recalculée ici :
@@ -561,8 +564,8 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
       <h2 className="text-sm font-semibold text-ink-900">{t('Vos numéros sur la ligne de crédit', 'Your numbers on the credit line')}</h2>
       <p className="mt-1 text-sm text-ink-500">
         {t(
-          `L’option Ligne de crédit : ${prixMois(1)} € HT par numéro et par mois, TVA en sus. Les messages de ces numéros sont payés par votre ligne de crédit, sans carte à enregistrer chez Meta.`,
-          `The Credit line option: €${prixMois(1)} excl. VAT per number per month, VAT added. The messages of these numbers are paid by your credit line, with no card to register with Meta.`,
+          `L’option Ligne de crédit : ${prixMois(1)} HT par numéro et par mois, TVA en sus. Les messages de ces numéros sont payés par votre ligne de crédit, sans carte à enregistrer chez Meta.`,
+          `The Credit line option: ${prixMois(1)} excl. VAT per number per month, VAT added. The messages of these numbers are paid by your credit line, with no card to register with Meta.`,
         )}
       </p>
       {retour === 'recue' && (
@@ -619,7 +622,7 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
         <div className="mt-3 flex flex-wrap items-end gap-3">
           {choixPlaces}
           <Bouton data-testid="credit-wa-option-prendre" onClick={() => { void prendre(); }} disabled={geste !== null} enCours={geste === 'prendre'}>
-            {t(`Prendre l’option, ${prixMois(voulues)} € HT par mois`, `Take the option, €${prixMois(voulues)} excl. VAT per month`)}
+            {t(`Prendre l’option, ${prixMois(voulues)} HT par mois`, `Take the option, ${prixMois(voulues)} excl. VAT per month`)}
           </Bouton>
         </div>
       )}
@@ -637,7 +640,7 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
             </li>
             <li className="flex items-baseline justify-between gap-3 py-2 text-sm">
               <span className="text-ink-900">{t('Prix', 'Price')}</span>
-              <span className="tabular-nums text-ink-900">{t(`${prixMois(option.places)} € HT par mois`, `€${prixMois(option.places)} excl. VAT per month`)}</span>
+              <span className="tabular-nums text-ink-900">{t(`${prixMois(option.places)} HT par mois`, `${prixMois(option.places)} excl. VAT per month`)}</span>
             </li>
           </ul>
           {enTrop > 0 && (
@@ -692,8 +695,8 @@ function OptionDuCredit({ tenantId, option, admin, retour, tarde, relire }: {
               <p>
                 {confirmer === 'ajouter'
                   ? t(
-                    `Un numéro de plus coûte ${prixMois(1)} € HT par mois : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de l’option. Il ne compte qu’une fois ce paiement passé.`,
-                    `One more number costs €${prixMois(1)} excl. VAT per month: the prorated amount until the end of your period is charged now, on the option’s card. It counts only once that payment has gone through.`,
+                    `Un numéro de plus coûte ${prixMois(1)} HT par mois : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de l’option. Il ne compte qu’une fois ce paiement passé.`,
+                    `One more number costs ${prixMois(1)} excl. VAT per month: the prorated amount until the end of your period is charged now, on the option’s card. It counts only once that payment has gone through.`,
                   )
                   : t(
                     'Le numéro retiré ne compte plus dès maintenant, sans remboursement du mois entamé : vous payez un numéro de moins à partir du mois suivant.',

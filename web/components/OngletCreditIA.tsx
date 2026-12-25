@@ -181,7 +181,8 @@ export function OngletCreditIA({ session }: { session: Session }) {
   }
 
   const admin = session.role === 'admin';
-  const agence = agenceDuMarchand(useOffre(session.tenantId));
+  const vueOffre = useOffre(session.tenantId);
+  const agence = agenceDuMarchand(vueOffre);
   const solde = credit?.soldeMicroEur ?? null;
   const illimite = credit?.illimite === true;
   if (agence !== null || credit?.agence != null) return <IaParAgence nom={credit?.agence?.nom ?? agence ?? ''} ia={credit?.agence ?? null} charge={charge} />;
@@ -291,6 +292,7 @@ export function OngletCreditIA({ session }: { session: Session }) {
                 'Montants hors taxe, TVA en sus. Le paiement se fait sur la page sécurisée de Stripe, qui vous envoie la facture par e-mail. Le crédit n’expire pas.',
                 'Amounts exclude VAT, which is added at checkout. Payment happens on Stripe’s secure page, which emails you the invoice. The credit does not expire.',
               )}
+              {(vueOffre?.devise.code ?? 'eur') !== 'eur' && <>{' '}{t('Les recharges se paient en euros.', 'Top-ups are paid in euros.')}</>}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {OFFRES.map(({ offre, euros }) => (

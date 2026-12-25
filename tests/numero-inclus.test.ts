@@ -35,7 +35,7 @@ function monter(o: {
   reponses?: ReponseStripe[]; numero?: AbonnementNumero | null; attribue?: boolean; stripe?: boolean; livemode?: boolean;
   apporte?: boolean; proVivant?: boolean; offreManuelle?: boolean; issueEnregistrement?: IssueEnregistrement;
   /** Lot 2 du 2026-11-17 : la remise configurée (vide = non), le Pro en essai, et le numéro payé pendant l'essai. */
-  coupon?: string; proEnEssai?: { abonnementId: string; livemode: boolean } | null; payePendantLEssai?: boolean;
+  coupon?: string; devise?: 'try'; proEnEssai?: { abonnementId: string; livemode: boolean } | null; payePendantLEssai?: boolean;
 } = {}) {
   const transport = new FauxStripe(o.reponses ?? []);
   const journal: string[] = [];
@@ -60,6 +60,7 @@ function monter(o: {
     reprendreCampagnes: async (t) => { journal.push(`campagnes:${t}`); },
     proVivant: async () => o.proVivant ?? false,
     proEnEssai: async () => o.proEnEssai ?? null,
+    deviseDe: async () => o.devise ?? 'eur',
     offreManuelleCouvre: async () => o.offreManuelle ?? false,
     alerter: async (texte) => { alertes.push(texte); },
   };
@@ -350,6 +351,10 @@ describe('le numéro payé pendant l’essai du Pro (lot 2 du 2026-11-17)', () =
     expect(await surNumeroPayePendantLEssai(sansCoupon.d, T, 'sub_NUM')).toBe('a_poser_a_la_main');
     expect(sansCoupon.alertes[0]).toMatch(/STRIPE_COUPON_NUMERO_ESSAI/);
     expect(sansCoupon.alertes[0]).toMatch(/sub_PRO/);
+    expect(sansCoupon.alertes[0]).toMatch(/une remise de 3,50\s€ « une fois »/);
+    const turc = monter({ coupon: '', proEnEssai: PRO, payePendantLEssai: true, devise: 'try' });
+    await surNumeroPayePendantLEssai(turc.d, T, 'sub_NUM');
+    expect(turc.alertes[0]).toMatch(/une remise de 219\s₺ « une fois »/);
     const autreMode = monter({ coupon: COUPON, proEnEssai: { abonnementId: 'sub_PRO', livemode: false }, payePendantLEssai: true });
     expect(await surNumeroPayePendantLEssai(autreMode.d, T, 'sub_NUM')).toBe('a_poser_a_la_main');
     expect([sansCoupon.transport.appels, autreMode.transport.appels]).toEqual([[], []]);

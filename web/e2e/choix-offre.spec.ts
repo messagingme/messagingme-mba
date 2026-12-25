@@ -1,6 +1,7 @@
 import { test, expect, type Page } from './aide/test';
 import { mockAccueil } from './support/accueil';
 import { nombreOutilsMcp, nombrePointsApi } from '../lib/outils-par-formule';
+import { DEVISES, TARIFS_HT, type Devise } from '../lib/partage/devises';
 
 /**
  * LA FORMULE D'ABORD (lot 3b, Julien, 2026-11-09) : le premier écran d'un espace neuf en Free
@@ -22,6 +23,8 @@ type Option = {
   sansCarte?: boolean; essaiEnCours?: { formule: 'solo' | 'pro'; finLe: string | null };
   /** Aucun numéro rattaché : l'essai choisi attend sa connexion (2026-12-18), sans fin, et sa formule se change. */
   attente?: boolean;
+  /** Plusieurs devises en vente (2026-12-26) : celle de l'espace. Absente, l'API d'avant, en euros. */
+  devise?: Devise; refusDevise?: { status: number; body: unknown };
 };
 /** À midi UTC, dans `n` jours : le même jour du calendrier pour le navigateur et pour ce fichier, quel que soit le fuseau. */
 const dans = (n: number): string => {
@@ -32,6 +35,7 @@ const dans = (n: number): string => {
 const jour = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 /** Le Solo en vente (spec du 2026-12-16) : sa colonne dans la grille et ses prix, que le serveur ne rend qu'avec eux. */
 const LIMITES_SOLO = { ...LIMITES, utilisateurs: 1, admins: 1, contacts: 1000, numeroInclus: false };
+const enCentimes = (t: { mois: number; an: number }) => ({ moisCentimes: t.mois, anCentimes: t.an });
 const vueOffre = (o: Option) => ({
   offre: o.offre ?? 'base', fonctions: (o.offre ?? 'base') === 'base' ? [] : PRO, limites: LIMITES,
   usage: { envoisModelesMois: null, contacts: 0, automations: 0, membres: 1 },
@@ -39,8 +43,9 @@ const vueOffre = (o: Option) => ({
     free: { fonctions: [], limites: LIMITES }, pro: { fonctions: PRO, limites: LIMITES }, entreprise: { fonctions: PRO, limites: LIMITES },
     ...(o.solo ? { solo: { fonctions: PRO, limites: LIMITES_SOLO } } : {}),
   },
-  prixPro: o.prixPro === undefined ? { moisCentimes: 4900, anCentimes: 49000 } : o.prixPro,
-  prixSolo: o.solo ? { moisCentimes: 1500, anCentimes: 15000 } : null,
+  prixPro: o.prixPro === undefined ? enCentimes(TARIFS_HT[o.devise ?? 'eur'].pro) : o.prixPro,
+  prixSolo: o.solo ? enCentimes(TARIFS_HT[o.devise ?? 'eur'].solo) : null,
+  ...(o.devise ? { devise: { code: o.devise, figee: false, enVente: DEVISES } } : {}),
   essai: o.essaiEnCours && o.essaiEnCours.finLe === null
     ? { jours: 14, joursSolo: 7, possible: true, finLe: null, formule: o.essaiEnCours.formule, enAttente: true }
     : o.essaiEnCours
@@ -56,6 +61,7 @@ async function simuler(page: Page, depart: Option = {}) {
   const paiements: unknown[] = [];
   const essais: unknown[] = [];
   const abandons: unknown[] = [];
+  const devises: unknown[] = [];
   await page.route(`${PAGE_STRIPE}**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Stripe Checkout (e2e)</h1>' }));
   await page.route((url) => url.pathname.startsWith('/api/backend/'), async (route) => {
     const req = route.request();
@@ -73,6 +79,13 @@ async function simuler(page: Page, depart: Option = {}) {
       o = { ...o, offre: 'base', essaiEnCours: undefined };
       return json({ abandonne: true });
     }
+    if (chemin.endsWith('/offre/devise') && req.method() === 'POST') {
+      const corps = req.postDataJSON() as { devise: Devise; choisie: boolean };
+      devises.push(corps);
+      if (corps.choisie && o.refusDevise) return json(o.refusDevise.body, o.refusDevise.status);
+      o = { ...o, devise: corps.devise };
+      return json({ devise: corps.devise });
+    }
     if (chemin.endsWith('/offre/paiement') && req.method() === 'POST') {
       paiements.push(req.postDataJSON());
       return o.paiement ? json(o.paiement.body, o.paiement.status) : json({ url: PAGE_STRIPE, portail: false, essaiJours: 14 });
@@ -82,7 +95,7 @@ async function simuler(page: Page, depart: Option = {}) {
     if (chemin.endsWith('/offre')) return json(vueOffre(o));
     return route.fallback();
   });
-  return { paiements, essais, abandons };
+  return { paiements, essais, abandons, devises };
 }
 
 async function monter(page: Page, o: Option = {}) {
@@ -365,7 +378,8 @@ for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], 
   test.describe(nom, () => {
     test.use({ viewport, isMobile: true, hasTouch: true });
     test(`🔴 sur ${nom}, dans chaque langue : rien ne déborde, les prix restent alignés, et « Le détail » s’ouvre au doigt (Julien, 2026-12-23)`, async ({ page }) => {
-      await monter(page, { solo: true, sansCarte: true });
+      // En livres turques, les prix les plus longs, avec le menu des devises sous les cartes.
+      await monter(page, { solo: true, sansCarte: true, devise: 'try' });
       await page.goto('/connecter-whatsapp?suite=demarrer');
       const voir = page.getByTestId('formule-voir-detail-free');
       await voir.tap();
@@ -388,6 +402,8 @@ for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], 
       for (const langue of ['en', 'es', 'pt', 'de', 'it', 'tr', 'id', 'ar', 'fr']) {
         await page.getByTestId(`choix-langue-${langue}`).tap();
         await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${langue}`));
+        await expect(page.getByTestId('formule-prix-business')).toContainText('₺');
+        await expect(page.getByTestId('choix-devise-menu')).toBeVisible();
         const m = await page.evaluate(() => {
           const cartes = [...document.querySelectorAll('[data-carte-offre]')];
           return {
@@ -406,6 +422,55 @@ for (const [nom, viewport] of [['un téléphone', { width: 360, height: 640 }], 
     });
   });
 }
+
+test('🔴 depuis la Turquie, les cartes sont en livres turques dès leur arrivée ; le menu dessous les passe en dollars (Julien, 2026-12-26)', async ({ page }) => {
+  const { devises } = await monter(page, { solo: true, sansCarte: true, devise: 'eur' });
+  await page.route('**/pays', (route) => route.fulfill({ json: { pays: 'TR' } }));
+  // Aucun prix en euros ne passe sous les yeux de la personne avant la livre.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      if ([...document.querySelectorAll('[data-carte-offre]')].some((c) => c.textContent?.includes('€'))) (window as unknown as { euro?: boolean }).euro = true;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  const prix = (f: string) => page.getByTestId(`formule-prix-${f}`);
+  await expect(prix('solo')).toHaveText(/899\s₺/);
+  await expect(prix('pro')).toHaveText(/2\s990\s₺/);
+  await expect(prix('business')).toHaveText(/20\s990\s₺/);
+  for (const carte of await page.locator('[data-carte-offre]').all()) await expect(carte).not.toContainText('€');
+  expect(await page.evaluate(() => (window as unknown as { euro?: boolean }).euro)).toBeUndefined();
+  expect(devises).toEqual([{ devise: 'try', choisie: false }]);
+  await page.screenshot({ path: 'test-results/devise-try.png', fullPage: true });
+  const menu = page.getByTestId('choix-devise-menu');
+  await expect(menu).toHaveValue('try');
+  await expect(menu.locator('option')).toHaveCount(DEVISES.length);
+  await menu.selectOption('usd');
+  await expect(prix('pro')).toHaveText(/59\s\$US/);
+  await expect(menu).toHaveValue('usd');
+  expect(devises).toHaveLength(2);
+  expect(devises[1]).toEqual({ devise: 'usd', choisie: true });
+  // Un choix fait ne se repropose pas à la page suivante.
+  await page.reload();
+  await expect(prix('pro')).toHaveText(/59\s\$US/);
+  expect(devises).toHaveLength(2);
+});
+
+test('🔴 un choix refusé (un abonnement vient de figer la devise) se dit, et les prix restent ceux de l’espace', async ({ page }) => {
+  await monter(page, { solo: true, sansCarte: true, devise: 'eur', refusDevise: { status: 409, body: { error: 'Vos abonnements se paient déjà dans une devise.', code: 'devise_figee' } } });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await page.getByTestId('choix-devise-menu').selectOption('gbp');
+  await expect(page.getByTestId('choix-devise-erreur')).toContainText('déjà dans une devise');
+  await expect(page.getByTestId('choix-devise-menu')).toHaveValue('eur');
+  await expect(page.getByTestId('formule-prix-pro')).toHaveText(/49\s€/);
+});
+
+test('l’euro seul en vente : ni menu, ni pays demandé pour les prix, ni écriture', async ({ page }) => {
+  const { devises } = await monter(page, { solo: true, sansCarte: true });
+  await page.goto('/connecter-whatsapp?suite=demarrer');
+  await expect(page.getByTestId('formule-prix-pro')).toHaveText(/49\s€/);
+  await expect(page.getByTestId('choix-devise')).toHaveCount(0);
+  expect(devises).toEqual([]);
+});
 
 test('🔴 « Voir Business et Entreprise » amène les deux dernières formules, et le même bouton ramène', async ({ page }) => {
   await monter(page, { solo: true, sansCarte: true });

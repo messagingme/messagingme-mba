@@ -186,7 +186,7 @@ describe('le « oui » d’une mise en ligne', () => {
     let agence: AgenceDeLEspace = null;
     const offre = {
       ...m.deps.envois.offre,
-      vue: async () => ({ offre: 'pro', sieges: { inclus: 3, achetes: 1, periodicite: 'mois' }, prixSiege: { moisCentimes: 1000, anCentimes: 10000 } }) as never,
+      vue: async () => ({ offre: 'pro', sieges: { inclus: 3, achetes: 1, periodicite: 'mois' }, prixSiege: { moisCentimes: 1000, anCentimes: 10000 }, devise: { code: 'eur', figee: true, enVente: ['eur'] } }) as never,
       paiements: { ...m.deps.envois.offre.paiements, sieges: async () => { throw new Error('rien ne se paie ici'); } },
     };
     const deps = {

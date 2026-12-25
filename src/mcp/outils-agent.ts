@@ -167,6 +167,15 @@ export const ACTION_WEBHOOK_EN = 'The action goes to the customer\'s application
   + 'create_webhook_endpoint with the agent.action type. Without a subscribed endpoint nothing goes out, but a console '
   + 'automation can still start from the action.';
 
+/**
+ * Un montant d'abonnement rendu à Claude, en unités : sous son nom d'avant (`..._eur`) pour un espace en euros, que des
+ * assistants lisent déjà ; ailleurs, le même nom sans `_eur`, à côté de sa `devise`. Jamais des dollars sous un nom en euros.
+ */
+export const montantHt = (nom: string, centimes: number | null, devise: string): Record<string, number | string | null> => {
+  const montant = centimes === null ? null : centimes / 100;
+  return devise === 'eur' ? { [nom]: montant } : { [nom.replace('_eur', '')]: montant, devise };
+};
+
 /** Ce qu'un outil coûteux dit de son plafond, une fois pour toutes les descriptions. */
 export const LOURDE = 'Counts toward the workspace\'s heavy operations, capped per minute (as in the console).';
 
@@ -409,7 +418,7 @@ async function ligneDeCredit(wa: CreditWhatsappRouteDeps, tenantId: string) {
     numero_avec_carte: option.numeroAvecCarte,
     avec_application: option.avecApplication,
     recharge,
-    prix_ht_eur_par_numero_par_mois: option.prixHtCentimes / 100,
+    ...montantHt('prix_ht_eur_par_numero_par_mois', option.prixHtCentimes, option.devise),
     places_max: option.placesMax,
     option: option.statut === null ? null : { statut: option.statut, places: option.places, couverts: option.couverts, fin_prevue_le: option.finPrevueLe },
   };

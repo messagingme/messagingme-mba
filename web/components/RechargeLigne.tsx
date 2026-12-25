@@ -35,7 +35,8 @@ export function RechargeLigne({ tenantId, admin, surVue }: {
     return () => { vivant = false; };
   }, [tenantId]);
   useEffect(() => { if (vue !== undefined) surVue?.(vue); }, [vue, surVue]);
-  const agence = agenceDuMarchand(useOffre(tenantId));
+  const vueOffre = useOffre(tenantId);
+  const agence = agenceDuMarchand(vueOffre);
 
   async function payer(offre: OffreWhatsapp): Promise<void> {
     setEnCours(offre);
@@ -89,6 +90,7 @@ export function RechargeLigne({ tenantId, admin, surVue }: {
               </div>
               <p className="mt-2 text-xs text-ink-500">
                 {t('Montants hors taxe, TVA en sus, payés sur la page sécurisée de Stripe. Le détail et l’historique : ', 'Amounts exclude VAT, paid on Stripe’s secure page. Details and history: ')}{onglet}.
+                {(vueOffre?.devise.code ?? 'eur') !== 'eur' && <>{' '}{t('Les recharges se paient en euros.', 'Top-ups are paid in euros.')}</>}
               </p>
             </>
           ) : (

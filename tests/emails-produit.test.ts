@@ -227,7 +227,7 @@ describe('le travail de la file', () => {
   });
   const job = (tentative = 0) => ({ envoiId: '11111111-1111-4111-8111-111111111111', tenantId: ID, tentative });
 
-  function monter(o: { e?: EnvoiAFaire | null; actif?: boolean; prendre?: boolean; envoyer?: DepsTravailEmail['envoyer']; texte?: TexteEmail | null } = {}) {
+  function monter(o: { e?: EnvoiAFaire | null; actif?: boolean; prendre?: boolean; envoyer?: DepsTravailEmail['envoyer']; texte?: TexteEmail | null; deviseDe?: DepsTravailEmail['deviseDe'] } = {}) {
     const notes: string[] = [];
     const envois: Array<Parameters<NonNullable<DepsTravailEmail['envoyer']>>[0]> = [];
     const d: DepsTravailEmail = {
@@ -238,6 +238,7 @@ describe('le travail de la file', () => {
       noterIgnore: async (_t, _id, raison) => { notes.push(`ignore:${raison}`); },
       actif: async () => o.actif ?? true,
       texteModifie: async () => o.texte ?? null,
+      deviseDe: o.deviseDe ?? (async () => 'eur'),
       envoyer: o.envoyer === undefined ? async (m) => { envois.push(m); return { id: 're_1' }; } : o.envoyer,
       secretDesinscription: SECRET,
       baseApi: 'https://api.test',
@@ -245,6 +246,18 @@ describe('le travail de la file', () => {
     };
     return { travail: creerTravailEmail(d), notes, envois };
   }
+
+  it('🔴 un e-mail qui cite un prix part dans la devise de l’espace, lue à l’envoi ; les autres ne la lisent pas', async () => {
+    const lus: string[] = [];
+    const deviseDe = async (t: string) => { lus.push(t); return 'try' as const; };
+    const sansPrix = monter({ deviseDe });
+    await sansPrix.travail(job());
+    expect(lus).toEqual([]);
+    const m = monter({ deviseDe, e: envoi({ cle: 'ligne_credit_disponible', valeurs: { lien_offre: 'https://c/offre' } }) });
+    await m.travail(job());
+    expect(lus).toEqual([ID]);
+    expect(m.envois[0]!.text).toMatch(/1\s790\s₺ HT par numéro et par mois/);
+  });
 
   it('🔴 l’appareil figé à l’émission choisit le film de l’e-mail envoyé', async () => {
     const reservees: Array<Record<string, string>> = [];
@@ -274,7 +287,7 @@ describe('le travail de la file', () => {
     const sansSecret = creerTravailEmail({
       pourEnvoi: async () => envoi({ cle: 'numero_libere' }), prendre: async () => true,
       noterEnvoye: async () => { m.notes.push('envoye'); }, noterEchec: async (_t, _i, raison, le) => { m.notes.push(`echec:${le === null ? 'definitif' : 'plus_tard'}:${raison}`); },
-      noterIgnore: async () => {}, actif: async () => true, texteModifie: async () => { throw new Error('base injoignable'); },
+      noterIgnore: async () => {}, actif: async () => true, deviseDe: async () => 'eur', texteModifie: async () => { throw new Error('base injoignable'); },
       envoyer: async () => ({ id: 're' }), secretDesinscription: SECRET, baseApi: 'https://api.test',
     });
     await sansSecret(job());

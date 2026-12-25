@@ -10,9 +10,8 @@ import { demarrerEssai, payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
 import { essaiOffert, type VueOffre } from '@/lib/offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { prixEn } from '@/lib/prix';
 
-/** Un prix en euros, sans centimes quand il n'en a pas (« 15 € », « 150 € »). */
-const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 const dateLongue = (iso: string, locale: 'fr' | 'en'): string =>
   new Date(iso).toLocaleDateString(balise(locale), { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -88,8 +87,8 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   // 🔴 Le Solo créé à l'échéance garde la périodicité du Pro (`creerSoloApresDescente`) : un Pro annuel passe au Solo
   // annuel. Le prix annoncé est donc celui de SA période, jamais le mensuel par défaut (rouge de la relecture du lot 2).
   const prixDescente = (periodicite: 'mois' | 'an', locale: 'fr' | 'en'): string => periodicite === 'an'
-    ? dire(locale, `${euros(prix!.anCentimes)} HT par an`, `${euros(prix!.anCentimes)} excl. VAT a year`)
-    : dire(locale, `${euros(prix!.moisCentimes)} HT par mois`, `${euros(prix!.moisCentimes)} excl. VAT a month`);
+    ? dire(locale, `${prixEn(prix!.anCentimes, vue.devise.code)} HT par an`, `${prixEn(prix!.anCentimes, vue.devise.code)} excl. VAT a year`)
+    : dire(locale, `${prixEn(prix!.moisCentimes, vue.devise.code)} HT par mois`, `${prixEn(prix!.moisCentimes, vue.devise.code)} excl. VAT a month`);
 
   async function descendre(finLe: string | null, periodicite: 'mois' | 'an'): Promise<void> {
     const quand = finLe ? t(`le ${dateLongue(finLe, 'fr')}`, `on ${dateLongue(finLe, 'en')}`) : t('à la fin de votre période', 'at the end of your period');
@@ -134,10 +133,10 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Bouton onClick={() => void payerSolo('mois')} enCours={enCours === 'mois'} disabled={enCours !== null} data-testid="offre-solo-mois">
-            {t(`Solo mensuel, ${euros(prix.moisCentimes)} HT`, `Solo monthly, ${euros(prix.moisCentimes)} excl. VAT`)}
+            {t(`Solo mensuel, ${prixEn(prix.moisCentimes, vue.devise.code)} HT`, `Solo monthly, ${prixEn(prix.moisCentimes, vue.devise.code)} excl. VAT`)}
           </Bouton>
           <Bouton variante="secondaire" onClick={() => void payerSolo('an')} enCours={enCours === 'an'} disabled={enCours !== null} data-testid="offre-solo-an">
-            {t(`Solo annuel, ${euros(prix.anCentimes)} HT`, `Solo yearly, ${euros(prix.anCentimes)} excl. VAT`)}
+            {t(`Solo annuel, ${prixEn(prix.anCentimes, vue.devise.code)} HT`, `Solo yearly, ${prixEn(prix.anCentimes, vue.devise.code)} excl. VAT`)}
           </Bouton>
         </div>
         {erreurBloc}

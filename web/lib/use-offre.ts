@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { lireOffre } from './api/offre';
+import { proposerDevise } from './devise';
 import { OFFRE_REFUSEE_EVENT, type FonctionOffre, type VueOffre } from './offre';
 
 /**
@@ -33,7 +34,7 @@ export async function relireOffre(tenantId: string): Promise<void> {
 
 export function offreEnMemoire(tenantId: string, maintenant = Date.now()): Promise<VueOffre | null> {
   if (memo && memo.tenantId === tenantId && maintenant - memo.at < VIE_MS) return memo.vue;
-  const vue = lireOffre(tenantId).catch(() => {
+  const vue = lireOffre(tenantId).then((v) => proposerDevise(tenantId, v)).catch(() => {
     // Une panne n'est pas gardée : la prochaine page relira.
     memo = null;
     return null;

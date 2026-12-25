@@ -47,7 +47,7 @@ function deps(o: {
     offre: {
       vue: async () => {
         if (o.enEssai === 'illisible') throw new Error('base muette');
-        return { essai: { formule: o.enEssai ? 'pro' : null } };
+        return { essai: { formule: o.enEssai ? 'pro' : null }, devise: { code: 'eur' } };
       },
       pro: {
         ouvrir: async (_t: string, periodicite: PeriodicitePro, payeur: string, retour: string) => {

@@ -30,6 +30,7 @@ class FausseOffre {
   /** Chaque débit réellement posé chez Stripe (une quantité changée, une fin posée ou retirée, un essai arrêté). */
   readonly ecrits: string[] = [];
   offre: 'pro' | 'business' | 'entreprise' = 'pro';
+  devise: 'eur' | 'try' = 'eur';
   periodicite: 'mois' | 'an' = 'mois';
   sieges = 1;
   packs = 0;
@@ -54,6 +55,7 @@ class FausseOffre {
       prixPro: { moisCentimes: 4900, anCentimes: 49000 },
       suiteDuNumero: this.suite,
       abonnement: this.abonnement,
+      devise: { code: this.devise, figee: true, enVente: ['eur', 'try'] },
     } as unknown as VueOffre;
   }
 
@@ -135,13 +137,25 @@ async function clic(m: ReturnType<typeof monter>, demande: Demande) {
 }
 
 describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () => {
+  it('🔴 la devise de l’espace : le récapitulatif l’écrit, et un espace en euros garde un bouton sans devise (son empreinte ne bouge pas)', async () => {
+    const turc = monterOffre((x) => { x.devise = 'try'; });
+    const r = await proposer(turc.m.deps, T, CSM, [quantite('places', 1, 2)]);
+    if (!r.ok) throw new Error(r.erreur);
+    expect(r.valeur.recapitulatif[0]).toMatch(/Un numéro de plus coûte 1\s790\s₺ HT par mois/);
+    expect(JSON.stringify([...turc.m.store.lignes.values()])).toContain('"devise":"try"');
+    const enEuros = monterOffre();
+    await proposer(enEuros.m.deps, T, CSM, [quantite('places', 1, 2)]);
+    expect(JSON.stringify([...enEuros.m.store.lignes.values()])).toContain('"prixHtCentimes"');
+    expect(JSON.stringify([...enEuros.m.store.lignes.values()])).not.toContain('"devise"');
+  });
+
   it('🔴 un utilisateur en plus : rien n’est facturé avant le clic, le récapitulatif dit le prix et la carte ; le clic le paie au nom de l’admin, une fois', async () => {
     const { m, f } = monterOffre();
     const r = await proposer(m.deps, T, CSM, [quantite('sieges', 1, 2)]);
     if (!r.ok) throw new Error(r.erreur);
     expect(r.valeur.libelle).toBe('Ajouter 1 utilisateur payé en plus');
     expect(r.valeur.recapitulatif).toEqual([
-      'Votre formule Pro passe de 1 utilisateur payé en plus à 2 utilisateurs payés en plus. Un utilisateur de plus coûte 10 € HT par mois : '
+      'Votre formule Pro passe de 1 utilisateur payé en plus à 2 utilisateurs payés en plus. Un utilisateur de plus coûte 10\u00a0€ HT par mois : '
         + 'le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de la formule Pro (pendant un essai, rien n’est facturé avant sa fin).',
     ]);
     expect(f.appels).toEqual([]);
@@ -188,7 +202,7 @@ describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () =
     const { m } = monterOffre((x) => { x.periodicite = 'an'; });
     const r = await proposer(m.deps, T, CSM, [quantite('sieges', 1, 2)]);
     if (!r.ok) throw new Error(r.erreur);
-    expect(r.valeur.recapitulatif[0]).toContain('Un utilisateur de plus coûte 100 € HT par an');
+    expect(r.valeur.recapitulatif[0]).toContain('Un utilisateur de plus coûte 100\u00a0€ HT par an');
   });
 
   it('🔴 le clic relit la quantité : changée dans la console depuis la préparation, rien n’est facturé', async () => {
@@ -222,7 +236,7 @@ describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () =
     const { proposee, apres } = await clic(m, quantite('packs', 0, 1));
     expect(proposee.libelle).toBe('Ouvrir le paiement d’un pack de contacts');
     expect(proposee.recapitulatif).toEqual([
-      'Votre clic prépare la page de paiement de Stripe pour un pack de 1 000 contacts, à 15,50 € HT par mois, sur un abonnement à part : '
+      'Votre clic prépare la page de paiement de Stripe pour un pack de 1 000 contacts, à 15,50\u00a0€ HT par mois, sur un abonnement à part : '
         + 'son lien s’affiche ici, et rien n’est payé avant que vous le régliez sur cette page.',
     ]);
     expect(apres.ok && apres.valeur.actions[0]!.resultat).toEqual({ ok: true, etat: 'paiement_a_regler', url: URL_PACK });
@@ -238,7 +252,7 @@ describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () =
     const { m, f } = monterOffre();
     const { proposee, apres } = await clic(m, quantite('places', 1, 2));
     expect(proposee.libelle).toBe('Ajouter 1 numéro sur la ligne de crédit');
-    expect(proposee.recapitulatif[0]).toContain(`Un numéro de plus coûte ${PRIX_OPTION_WA_HT_CENTIMES / 100} € HT par mois`);
+    expect(proposee.recapitulatif[0]).toContain(`Un numéro de plus coûte ${PRIX_OPTION_WA_HT_CENTIMES / 100}\u00a0€ HT par mois`);
     expect(apres.ok && apres.valeur.actions[0]!.resultat).toEqual({ ok: true, etat: 'quantite_changee', quantite: 2 });
     expect(f.appels).toEqual([{ quoi: 'places', tenant: T, payeur: ADMIN.userId }]);
     expect(await proposer(m.deps, T, CSM, [quantite('places', 2, 1)])).toMatchObject({ ok: true });
@@ -310,7 +324,7 @@ describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () =
     const r = await proposer(garde.m.deps, T, CSM, [{ type: 'resiliation_pro', resilier: true }]);
     if (!r.ok) throw new Error(r.erreur);
     expect(r.valeur.recapitulatif[0]).toMatch(/vous gardez tout jusque-là\. Vous ne serez pas prélevé\. Ensuite/);
-    expect(r.valeur.recapitulatif[1]).toBe('Votre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.');
+    expect(r.valeur.recapitulatif[1]).toBe('Votre numéro WhatsApp fourni passera alors à 3,50\u00a0€ HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.');
     const rendu = monterOffre((x) => { x.suite = { finPrevueLe: null, rendreNumero: true }; });
     const s = await proposer(rendu.m.deps, T, CSM, [{ type: 'resiliation_pro', resilier: true }]);
     if (!s.ok) throw new Error(s.erreur);
@@ -345,7 +359,7 @@ describe('les gestes payants de l’offre au oui (CSM, B10, livraison 6a)', () =
     if (!r.ok) throw new Error(r.erreur);
     expect(r.valeur.libelle).toBe('Démarrer la formule Pro maintenant');
     expect(r.valeur.recapitulatif).toEqual([
-      expect.stringMatching(/^Votre essai gratuit s’arrête dès votre clic, au lieu du .*2026.* : votre formule Pro \(Mensuel, 49 € HT par mois\) est prélevée tout de suite sur la carte enregistrée au début de l’essai\.$/),
+      expect.stringMatching(/^Votre essai gratuit s’arrête dès votre clic, au lieu du .*2026.* : votre formule Pro \(Mensuel, 49\s€ HT par mois\) est prélevée tout de suite sur la carte enregistrée au début de l’essai\.$/),
       'S’il refuse, rien ne change et l’essai continue.',
     ]);
     const coupee = await accepter(m.deps, T, r.valeur.id, ADMIN);

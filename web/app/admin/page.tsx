@@ -5,13 +5,13 @@ import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
 import { listUsers, inviteMember, setUserRole, setUserDisabled, deleteUser, lienInvitation, renommerMembre, lireNomEspace, renommerEspace, reinitialiserSecondFacteur, lireSecondFacteurEspace, poserSecondFacteurEspace, type AdminUser, type UserRole } from '@/lib/api';
 import { useT, useLocale } from '@/lib/i18n';
-import { balise } from '@/lib/locale';
 import { formatDate, hourMin } from '@/lib/day';
 import { inputCls } from '@/lib/ui';
 import { estAnnulation, ApiError } from '@/lib/http';
 import { routeInconnue } from '@/lib/canaux-services';
 import { Bouton } from '@/components/Bouton';
 import { agenceDuMarchand, lireSiegeRequis, type SiegeRequis } from '@/lib/offre';
+import { prixEn } from '@/lib/prix';
 import { changerSieges } from '@/lib/api/offre';
 import { oublierOffre, useOffre } from '@/lib/use-offre';
 import { useChargement } from '@/lib/use-chargement';
@@ -417,7 +417,7 @@ function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness, chezUneAgen
       setBusy(false);
     }
   }
-  const prixSiege = siege ? (siege.prixHtCentimes / 100).toLocaleString(balise(locale)) : '';
+  const prixSiege = siege ? prixEn(siege.prixHtCentimes, siege.devise) : '';
 
   return (
     <form onSubmit={submit} data-testid={TESTID_CSM.inviterMembre} className="space-y-3 rounded-carte border border-brand-200 bg-brand-50/40 p-5">
@@ -470,8 +470,8 @@ function InviteCard({ tenantId, onInvited, tousAdmins, sansBusiness, chezUneAgen
         <div data-testid="siege-requis" className="space-y-3 rounded-controle border border-brand-200 bg-white px-4 py-3 text-sm text-ink-700">
           <p>
             {siege.periodicite === 'an'
-              ? t(`Votre formule Pro compte déjà tous ses utilisateurs. Un utilisateur de plus coûte ${prixSiege} € HT par an : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de la formule Pro (pendant un essai, rien n’est facturé avant sa fin).`, `Your Pro plan already has all its users. One more user costs €${prixSiege} excl. VAT per year: the prorated amount until the end of your period is charged now, on the Pro card (during a trial, nothing is charged before it ends).`)
-              : t(`Votre formule Pro compte déjà tous ses utilisateurs. Un utilisateur de plus coûte ${prixSiege} € HT par mois : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de la formule Pro (pendant un essai, rien n’est facturé avant sa fin).`, `Your Pro plan already has all its users. One more user costs €${prixSiege} excl. VAT per month: the prorated amount until the end of your period is charged now, on the Pro card (during a trial, nothing is charged before it ends).`)}
+              ? t(`Votre formule Pro compte déjà tous ses utilisateurs. Un utilisateur de plus coûte ${prixSiege} HT par an : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de la formule Pro (pendant un essai, rien n’est facturé avant sa fin).`, `Your Pro plan already has all its users. One more user costs ${prixSiege} excl. VAT per year: the prorated amount until the end of your period is charged now, on the Pro card (during a trial, nothing is charged before it ends).`)
+              : t(`Votre formule Pro compte déjà tous ses utilisateurs. Un utilisateur de plus coûte ${prixSiege} HT par mois : le prorata jusqu’à la fin de votre période est facturé maintenant, sur la carte de la formule Pro (pendant un essai, rien n’est facturé avant sa fin).`, `Your Pro plan already has all its users. One more user costs ${prixSiege} excl. VAT per month: the prorated amount until the end of your period is charged now, on the Pro card (during a trial, nothing is charged before it ends).`)}
           </p>
           <div className="flex flex-wrap gap-2">
             <Bouton type="button" enCours={busy} disabled={busy} onClick={() => { void acheterEtInviter(); }}>{t('Ajouter et inviter', 'Add and invite')}</Bouton>

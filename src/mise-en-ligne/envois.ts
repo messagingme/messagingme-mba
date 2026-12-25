@@ -87,7 +87,8 @@ import type { EmailTemplateInput } from '../email/types';
 import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
-import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES, type DemandePlaces } from '../stripe/option-credit-whatsapp';
+import { PLACES_OPTION_MAX, type DemandePlaces } from '../stripe/option-credit-whatsapp';
+import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
 import type { ApiKeyRow } from '../auth/api-key-store.pg';
 import type { AutorisationListee, CreationsDeLApplication } from '../oauth/store.pg';
@@ -564,17 +565,18 @@ export type EnvoiGarde =
   /**
    * `prixHtCentimes` et `periodicite` : le prix d'une unité, montré ; `paiementAOuvrir` : le premier pack d'un Business, qui
    * ouvre la page de paiement de Stripe au lieu de débiter une carte. Ils entrent dans l'empreinte : un prix ou une quantité
-   * changés depuis rendent le clic caduc.
+   * changés depuis rendent le clic caduc. `devise`, comme plus bas : celle de l'espace, dite seulement hors de l'euro (un
+   * bouton préparé avant les devises garde ainsi la même empreinte).
    */
-  | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number; nom: string; prixHtCentimes: number; periodicite: 'mois' | 'an'; paiementAOuvrir: boolean }
+  | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number; nom: string; prixHtCentimes: number; periodicite: 'mois' | 'an'; paiementAOuvrir: boolean; devise?: Devise }
   /**
    * `finLe` : la fin que la résiliation pose (celle de l'essai qui court, sinon la prochaine échéance), ou celle que
    * l'annulation retire ; `enEssai` et `numero` (le numéro fourni rendu, ou facturé seul) : ce que la confirmation de la
    * console dit aussi. Ils entrent dans l'empreinte.
    */
-  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null; formule?: 'solo' }
+  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null; formule?: 'solo'; devise?: Devise }
   /** `prixHtCentimes` : le prix de la formule pour sa période, dit avant le prélèvement comme dans la console (`null` : inconnu). */
-  | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an' }
+  | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an'; devise?: Devise }
   /**
    * `cleNom` : le nom de la clé, montré ; `application` : l'application connectée qui l'a créée, s'il y en a une, avec la
    * marque de son nom (un nom déclaré se dit « non vérifié ») ; `aServi` : elle a déjà été appelée ; `relais` : c'est la
@@ -749,9 +751,9 @@ const QUANTITES: Readonly<Record<ObjetQuantite, { nom: string; une: string; plus
   places: { nom: 'les numéros de la ligne de crédit', une: 'numéro sur la ligne de crédit', plusieurs: 'numéros sur la ligne de crédit' },
 };
 const unites = (n: number, objet: ObjetQuantite): string => `${n} ${n > 1 ? QUANTITES[objet].plusieurs : QUANTITES[objet].une}`;
-/** Un prix en centimes, à la française : « 9 » ou « 9,50 ». */
-const euros = (centimes: number): string =>
-  (centimes / 100).toLocaleString('fr-FR', { minimumFractionDigits: centimes % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+/** Un prix HT dans la devise de l'espace : « 9 € », « 9,50 € ». */
+const prixHt = (centimes: number, devise: Devise = 'eur'): string => `${prixLisible(centimes, devise, 'fr')} HT`;
+const horsEuro = (vue: { devise: { code: Devise } }): { devise?: Devise } => (vue.devise.code === 'eur' ? {} : { devise: vue.devise.code });
 
 /**
  * Un membre de l'équipe visé par un geste (B10, livraison 6c) : son identifiant ; `destinataire`, son adresse et son nom,
@@ -1307,12 +1309,12 @@ async function releverQuantite(deps: DepsEnvoisAuOui, tenant: string, d: Extract
     if (cible > PLACES_OPTION_MAX) return refus(409, `Au-delà de ${PLACES_OPTION_MAX} numéros, contactez-nous.`, { code: 'places_max' });
     actuel = option.places;
     periodicite = 'mois';
-    prixHtCentimes = PRIX_OPTION_WA_HT_CENTIMES;
+    prixHtCentimes = TARIFS_HT[vue.devise.code].ligneCredit.mois;
   }
   if (actuel !== depuis) {
     return refus(409, `Le nombre a changé entre-temps (${actuel} aujourd’hui) : demandez à votre IA un nouveau bouton.`, { code: 'quantite_changee' });
   }
-  return { ok: true, valeur: { type: 'quantite_offre', objet, depuis, cible, nom: QUANTITES[objet].nom, prixHtCentimes, periodicite, paiementAOuvrir } };
+  return { ok: true, valeur: { type: 'quantite_offre', objet, depuis, cible, nom: QUANTITES[objet].nom, prixHtCentimes, periodicite, paiementAOuvrir, ...horsEuro(vue) } };
 }
 
 /** La résiliation relue : un Pro en cours, et rien à refaire (déjà résilié, ou rien à annuler). */
@@ -1337,7 +1339,7 @@ async function releverResiliation(deps: DepsEnvoisAuOui, tenant: string, resilie
       // avant garde le même état relu.
       ...(a.formule === 'solo' ? { formule: 'solo' as const } : {}),
       type: 'resiliation_pro', resilier, nom: `la formule ${formule}`, finLe: resilier ? (a.essaiFinLe ?? a.prochaineEcheanceLe) : a.finPrevueLe,
-      enEssai: a.essaiFinLe !== null, numero: suite === null ? null : suite.rendreNumero ? 'rendu' : 'facture',
+      enEssai: a.essaiFinLe !== null, numero: suite === null ? null : suite.rendreNumero ? 'rendu' : 'facture', ...horsEuro(vue),
     },
   };
 }
@@ -1355,7 +1357,7 @@ async function releverDemarrage(deps: DepsEnvoisAuOui, tenant: string): Promise<
   // Le prix de la formule pour sa période, comme la confirmation de la page Offre : jamais le montant du prélèvement, qu'un
   // code promo rendrait faux.
   const prixHtCentimes = vue.prixPro === null ? null : a.periodicite === 'an' ? vue.prixPro.anCentimes : vue.prixPro.moisCentimes;
-  return { ok: true, valeur: { type: 'demarrer_pro', nom: 'la formule Pro', essaiFinLe: a.essaiFinLe, prixHtCentimes, periodicite: a.periodicite } };
+  return { ok: true, valeur: { type: 'demarrer_pro', nom: 'la formule Pro', essaiFinLe: a.essaiFinLe, prixHtCentimes, periodicite: a.periodicite, ...horsEuro(vue) } };
 }
 
 /** Le refus d'une fonction de l'offre, tel quel : sa phrase, son code, et l'adresse d'une facture à régler s'il en donne une. */
@@ -2772,7 +2774,7 @@ async function executerRevocationApplication(
 
 /** Ce que la page dit d'un pas, avec les mots de la page Offre et de l'onglet de la ligne de crédit. */
 function recapitulatifQuantite(g: Extract<EnvoiGarde, { type: 'quantite_offre' }>): string[] {
-  const prix = `${euros(g.prixHtCentimes)} € HT par ${g.periodicite === 'an' ? 'an' : 'mois'}`;
+  const prix = `${prixHt(g.prixHtCentimes, g.devise)} par ${g.periodicite === 'an' ? 'an' : 'mois'}`;
   const passe = `de ${unites(g.depuis, g.objet)} à ${unites(g.cible, g.objet)}`;
   const ajout = g.cible > g.depuis;
   if (g.objet === 'sieges') {
@@ -3057,7 +3059,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     const numero = g.numero === 'rendu'
       ? ['Votre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.']
       : g.numero === 'facture'
-        ? ['Votre numéro WhatsApp fourni passera alors à 3,50 € HT par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.']
+        ? [`Votre numéro WhatsApp fourni passera alors à ${prixHt(TARIFS_HT[g.devise ?? 'eur'].numero.mois, g.devise)} par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.`]
         : [];
     return [
       `Votre formule ${formule} reste ouverte ${quand} : vous gardez tout jusque-là.${g.enEssai ? ' Vous ne serez pas prélevé.' : ' Rien n’est remboursé.'} Ensuite, votre espace repasse en formule Free.`,
@@ -3068,7 +3070,7 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
   if (g.type === 'demarrer_pro') {
     // Les mots de la confirmation de la page Offre (`DemarrerPro.tsx`) : l'essai qui s'arrête, et le prix de la formule.
     const an = g.periodicite === 'an';
-    const formule = g.prixHtCentimes === null ? '' : ` (${an ? 'Annuel' : 'Mensuel'}, ${euros(g.prixHtCentimes)} € HT par ${an ? 'an' : 'mois'})`;
+    const formule = g.prixHtCentimes === null ? '' : ` (${an ? 'Annuel' : 'Mensuel'}, ${prixHt(g.prixHtCentimes, g.devise)} par ${an ? 'an' : 'mois'})`;
     return [
       `Votre essai gratuit s’arrête dès votre clic, au lieu du ${dateDeParis(g.essaiFinLe)} : votre formule Pro${formule} est prélevée tout de suite sur la carte enregistrée au début de l’essai.`,
       'S’il refuse, rien ne change et l’essai continue.',

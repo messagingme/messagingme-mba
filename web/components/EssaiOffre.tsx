@@ -7,9 +7,8 @@ import { payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
 import { essaiEnCours, jourDeFin, joursDEssai, nomDeLOffre, type VueOffre } from '@/lib/offre';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
+import { prixEn } from '@/lib/prix';
 
-/** Un prix en euros, sans centimes quand il n'en a pas (« 49 € », « 490 € »), comme la page Offre. */
-const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 
 /**
  * L'ESSAI GRATUIT SANS CARTE QUI COURT, SUR LA PAGE OFFRE (2026-12-17). Aucun abonnement n'existe chez Stripe pendant cet
@@ -67,10 +66,10 @@ export function EssaiOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre 
       {prix && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Bouton onClick={() => void payer('mois', 'mois', essai.formule)} enCours={enCours === 'mois'} disabled={enCours !== null} data-testid="offre-essai-payer-mois">
-            {t(`Payer ${nom} mensuel, ${euros(prix.moisCentimes)} HT`, `Pay ${nom} monthly, ${euros(prix.moisCentimes)} excl. VAT`)}
+            {t(`Payer ${nom} mensuel, ${prixEn(prix.moisCentimes, vue.devise.code)} HT`, `Pay ${nom} monthly, ${prixEn(prix.moisCentimes, vue.devise.code)} excl. VAT`)}
           </Bouton>
           <Bouton variante="secondaire" onClick={() => void payer('an', 'an', essai.formule)} enCours={enCours === 'an'} disabled={enCours !== null} data-testid="offre-essai-payer-an">
-            {t(`Payer ${nom} annuel, ${euros(prix.anCentimes)} HT`, `Pay ${nom} yearly, ${euros(prix.anCentimes)} excl. VAT`)}
+            {t(`Payer ${nom} annuel, ${prixEn(prix.anCentimes, vue.devise.code)} HT`, `Pay ${nom} yearly, ${prixEn(prix.anCentimes, vue.devise.code)} excl. VAT`)}
           </Bouton>
         </div>
       )}
@@ -82,7 +81,7 @@ export function EssaiOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre 
               : t('Un seul utilisateur vous suffit ?', 'Only one user?')}
           </span>
           <Bouton variante="secondaire" taille="petite" onClick={() => void payer('autre', 'mois', autre)} enCours={enCours === 'autre'} disabled={enCours !== null} data-testid="offre-essai-autre">
-            {t(`Payer la formule ${nomDeLOffre(autre, t)}, ${euros(prixAutre.moisCentimes)} HT par mois`, `Pay for the ${nomDeLOffre(autre, t)} plan, ${euros(prixAutre.moisCentimes)} excl. VAT a month`)}
+            {t(`Payer la formule ${nomDeLOffre(autre, t)}, ${prixEn(prixAutre.moisCentimes, vue.devise.code)} HT par mois`, `Pay for the ${nomDeLOffre(autre, t)} plan, ${prixEn(prixAutre.moisCentimes, vue.devise.code)} excl. VAT a month`)}
           </Bouton>
         </p>
       )}

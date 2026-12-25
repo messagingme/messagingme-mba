@@ -10,6 +10,7 @@ import {
   DELAI_ATTENTE_MS, type AccompagnementConnexionNumeroMcp, type DemandeurDuLien,
 } from './connexion-numero';
 import { LIGNE_DE_CREDIT_AVANT_LE_LIEN } from './vente';
+import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 
 export { DELAI_ATTENTE_MS, PAS_ATTENTE_MS } from './connexion-numero';
 
@@ -32,11 +33,14 @@ export interface DepsNumeroMcp {
   ouvrirPortail(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
   abonnement(tenantId: string): Promise<EtatDeLEspace | null>;
   ouvrirAbonnement(tenantId: string, payeur: string): Promise<Issue<{ url: string }>>;
-  suiteDuPro(tenantId: string): Promise<{ finPrevueLe: Date | null; rendreNumero: boolean } | null>;
+  /** `devise` : celle du prix du numéro après le Pro, lue seulement quand une fin est prévue. */
+  suiteDuPro(tenantId: string): Promise<{ finPrevueLe: Date | null; rendreNumero: boolean; devise?: Devise } | null>;
   rendreLeNumero(tenantId: string, rendre: boolean): Promise<boolean>;
 }
 
 const jour = (d: Date | null): string | null => (d === null ? null : d.toISOString().slice(0, 10));
+/** Le prix du numéro fourni, dans la devise de l'espace : « 3,50 € HT par mois ». */
+const prixParMois = (devise: Devise = 'eur'): string => `${prixLisible(TARIFS_HT[devise].numero.mois, devise, 'fr')} HT par mois`;
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
 /**
@@ -67,13 +71,13 @@ export function rappelDeLAbonnement(a: EtatDeLEspace | null, sansVente = false):
  * Le rappel de la suite du numéro à la fin prévue du Pro (lot 6, B2b, décision de Julien : la console, Claude et un
  * e-mail l'annoncent). Rien tant que le Pro court sans fin, ni sans numéro fourni (`null`).
  */
-export function rappelDeLaSuiteDuPro(s: { finPrevueLe: Date | null; rendreNumero: boolean } | null): string | null {
+export function rappelDeLaSuiteDuPro(s: { finPrevueLe: Date | null; rendreNumero: boolean; devise?: Devise } | null): string | null {
   if (s === null || s.finPrevueLe === null) return null;
   return s.rendreNumero
     ? `Rappel : la formule Pro de l’espace se termine le ${jour(s.finPrevueLe)}, et le numéro WhatsApp fourni sera alors rendu (ses `
       + 'envois coupés, puis libéré 7 jours après). return_number_at_plan_end avec rendre = false le garde.'
-    : `Rappel : la formule Pro de l’espace se termine le ${jour(s.finPrevueLe)}. Le numéro WhatsApp fourni passera alors à 3,50 € HT `
-      + 'par mois sur la même carte ; return_number_at_plan_end avec rendre = true le rend à la place.';
+    : `Rappel : la formule Pro de l’espace se termine le ${jour(s.finPrevueLe)}. Le numéro WhatsApp fourni passera alors à ${prixParMois(s.devise)} `
+      + 'sur la même carte ; return_number_at_plan_end avec rendre = true le rend à la place.';
 }
 
 /** La forme d'une empreinte (`empreinteEtat`) : seize chiffres hexadécimaux. */
@@ -107,10 +111,10 @@ async function demandeurDuLien(deps: DepsMcp, tenantId: string, appelant: Appela
   };
 }
 
-const PRIX_DIT: Record<PrixNumero, string> = {
-  inclus: 'inclus en formule Pro',
-  essai: '3,50 € HT par mois, déduits de la première facture de formule Pro, non remboursés sans formule Pro au bout de l’essai (essai en cours)',
-  payant: '3,50 € HT par mois',
+const PRIX_DIT: Record<PrixNumero, (parMois: string) => string> = {
+  inclus: () => 'inclus en formule Pro',
+  essai: (parMois) => `${parMois}, déduits de la première facture de formule Pro, non remboursés sans formule Pro au bout de l’essai (essai en cours)`,
+  payant: (parMois) => parMois,
 };
 
 export const OUTILS_NUMERO: OutilMcp[] = [
@@ -119,8 +123,8 @@ export const OUTILS_NUMERO: OutilMcp[] = [
     fonction: null,
     description:
       'Chooses what becomes of the provided WhatsApp number at the END of the workspace\'s Pro plan: rendre = true '
-      + 'gives it back (its sends are cut when Pro ends, then it is released 7 days later); rendre = false keeps it, at '
-      + '€3.50 excl. VAT a month on the same card as Pro. Reversible while Pro runs; refused without a running Pro. '
+      + 'gives it back (its sends are cut when Pro ends, then it is released 7 days later); rendre = false keeps it, '
+      + 'billed monthly on the same card as Pro (its price: get_number_subscription). Reversible while Pro runs; refused without a running Pro. '
       + 'This choice belongs to the person and is made at their explicit request.',
     annotations: ecriture('Give back the number when Pro ends', true),
     entree: {
@@ -147,7 +151,7 @@ export const OUTILS_NUMERO: OutilMcp[] = [
     ...ficheOutilMcp('get_number_subscription'),
     fonction: null,
     description:
-      'The subscription of the provided WhatsApp number (€3.50 excl. VAT a month): its status (actif, en_retard after '
+      'The subscription of the provided WhatsApp number: its price in the workspace currency (prix), its status (actif, en_retard after '
       + 'a failed payment, resilie), the end of the paid period, and the number. `abonnement: null`: the workspace has '
       + 'no paid provided number. `inclus_dans_le_pro: true`: the workspace\'s plan (Pro, Business or Entreprise) includes the number, there is '
       + 'nothing to pay.',
@@ -160,7 +164,7 @@ export const OUTILS_NUMERO: OutilMcp[] = [
         abonnement: e.abonnement?.statut ?? null,
         prochaine_echeance: e.abonnement?.periodeFin ?? null,
         numero_fourni: e.fourni,
-        prix: PRIX_DIT[prixDuNumero(e)],
+        prix: PRIX_DIT[prixDuNumero(e)](prixParMois(e.devise)),
         inclus_dans_le_pro: e.inclusDansLePro,
         // Lot 4 : l'état calculé (actif, fin_prevue, en_retard, suspendu, libere) et ses dates.
         etat: a?.etat ?? null,

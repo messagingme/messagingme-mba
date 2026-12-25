@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { poserLangueAffichee } from './locale';
 import { agenceDuMarchand, nomSousLeWidget, constatDuRefus, estAccesSuspendu, lireRefusOffre, lireSiegeRequis, lireVueOffre, offreQuiOuvre, phraseFormulePro, phraseInclusDans, phraseSansAdresse, raisonAttenteOption, FONCTIONS_OFFRE, essaiEnCours, essaiOffert, jourDeFin, essaiTermine, essaiTerminePour, essaiTermineRecent } from './offre';
 
 describe('raisonAttenteOption : pourquoi l’option Ligne de crédit attend, dit pareil par l’onglet et la carte', () => {
@@ -22,11 +23,14 @@ describe('raisonAttenteOption : pourquoi l’option Ligne de crédit attend, dit
 describe('phraseFormulePro : la formule et son prix, dits comme l’abonnement les dit', () => {
   const fr = (f: string): string => f;
   const en = (_f: string, e: string): string => e;
-  it('le mois et l’an, en euros HT, les centimes seulement s’il y en a ; sans prix, la formule seule', () => {
-    expect(phraseFormulePro('mois', 4900, fr, 'fr')).toBe('Mensuel, 49 € HT par mois');
-    expect(phraseFormulePro('an', 49_050, fr, 'fr')).toBe('Annuel, 490,5 € HT par an');
-    expect(phraseFormulePro('mois', null, fr, 'fr')).toBe('Mensuel');
-    expect(phraseFormulePro('an', 49_000, en, 'en')).toBe('Yearly, 490 € excl. VAT a year');
+  it('le mois et l’an, dans la devise de l’espace, les centimes seulement s’il y en a ; sans prix, la formule seule', () => {
+    expect(phraseFormulePro('mois', 4900, 'eur', fr)).toBe('Mensuel, 49\u00a0€ HT par mois');
+    expect(phraseFormulePro('an', 49_050, 'eur', fr)).toBe('Annuel, 490,50\u00a0€ HT par an');
+    expect(phraseFormulePro('mois', null, 'eur', fr)).toBe('Mensuel');
+    poserLangueAffichee('en', null);
+    expect(phraseFormulePro('an', 49_000, 'eur', en)).toBe('Yearly, €490 excl. VAT a year');
+    expect(phraseFormulePro('mois', 299_000, 'try', en)).toBe('Monthly, ₺2,990 excl. VAT a month');
+    poserLangueAffichee('fr', null);
   });
 });
 
@@ -360,7 +364,10 @@ describe('les sièges du Pro (spec offres v2, livraison 7)', () => {
 
   it('🔴 le siège proposé par le refus d’une invitation : lu seulement sur un 402 de limite d’utilisateurs bien formé', () => {
     const corps = { error: 'Limite…', code: 'plan_limit_reached', limite: 'utilisateurs', max: 3, siege: { cible: 1, periodicite: 'mois', prixHtCentimes: 1500 } };
-    expect(lireSiegeRequis(corps)).toEqual({ cible: 1, periodicite: 'mois', prixHtCentimes: 1500 });
+    // Une API d'avant les devises n'en dit rien : l'euro.
+    expect(lireSiegeRequis(corps)).toEqual({ cible: 1, periodicite: 'mois', prixHtCentimes: 1500, devise: 'eur' });
+    expect(lireSiegeRequis({ ...corps, siege: { ...corps.siege, devise: 'try' } })).toMatchObject({ devise: 'try' });
+    expect(lireSiegeRequis({ ...corps, siege: { ...corps.siege, devise: 'xyz' } })).toMatchObject({ devise: 'eur' });
     expect(lireSiegeRequis({ ...corps, limite: 'admins' })).toBeNull();
     expect(lireSiegeRequis({ ...corps, code: 'plan_feature_unavailable' })).toBeNull();
     expect(lireSiegeRequis({ ...corps, siege: { cible: 0, periodicite: 'mois', prixHtCentimes: 1500 } })).toBeNull();

@@ -4,7 +4,8 @@ import { estCoupable, modeleDe, type Langue, type TexteEmail } from './catalogue
 import { texteDOrigine } from './traductions';
 import { jetonDesinscription, lienDesinscription } from './desinscription';
 import { jobEmailSchema, type JobEmail } from './emission';
-import { rendre } from './rendu';
+import { CLE_DEVISE, rendre } from './rendu';
+import type { Devise } from '../../web/lib/partage/devises';
 import type { EnvoiAFaire } from './store.pg';
 
 /**
@@ -32,6 +33,8 @@ export interface DepsTravailEmail {
   actif(cle: string): Promise<boolean>;
   /** Le texte modifié dans `/ops`, qui ne réécrit que le français et l'anglais ; `null` = le texte d'origine. */
   texteModifie(cle: string, langue: Langue): Promise<TexteEmail | null>;
+  /** La devise des prix de l'espace, lue pour un modèle qui en cite un. */
+  deviseDe(tenantId: string): Promise<Devise>;
   /** Resend, `null` = pas configuré sur l'instance : l'envoi est ignoré, rien n'échoue. */
   envoyer: ((m: Omit<SendEmailInput, 'from'>) => Promise<{ id: string }>) | null;
   /** Le secret des liens de désinscription (`AUTH_SECRET`). */
@@ -88,7 +91,8 @@ export function creerTravailEmail(d: DepsTravailEmail): (data: unknown) => Promi
       const desinscription = estCoupable(modele.categorie)
         ? lienDesinscription(d.baseApi, jetonDesinscription(e.identityId, modele.categorie, d.secretDesinscription))
         : undefined;
-      const rendu = rendre(modele, texte, { ...e.valeurs, espace: e.espace }, langue, desinscription ? { desinscription } : {});
+      const devise: Record<string, string> = Object.values(modele.variables).some((v) => v.prix) ? { [CLE_DEVISE]: await d.deviseDe(e.tenantId) } : {};
+      const rendu = rendre(modele, texte, { ...e.valeurs, espace: e.espace, ...devise }, langue, desinscription ? { desinscription } : {});
       const { id } = await d.envoyer({
         to: e.email,
         subject: rendu.sujet,

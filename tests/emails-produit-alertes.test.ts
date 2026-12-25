@@ -10,7 +10,7 @@ import { CLES_TRANSFERT, modeleDe } from '../src/emails-produit/catalogue';
 import { rendre } from '../src/emails-produit/rendu';
 import { PgEmailsProduitStore } from '../src/emails-produit/store.pg';
 import type { Pool } from 'pg';
-import { CONTACTS_PAR_PACK, DROITS, PRIX_PACK_CONTACTS_HT_CENTIMES } from '../src/offres/offres';
+import { CONTACTS_PAR_PACK, DROITS } from '../src/offres/offres';
 import { capturerJournal } from './journal';
 
 /**
@@ -133,14 +133,14 @@ describe('🔴 l’espace Free plein qui écarte un nouveau client', () => {
     await alerte(j, undefined, undefined, 'business', telegrams, true)('t1', 6000);
     expect([...j.lignes]).toEqual(['t1/espace_plein_entrant_business/id-admin/plein:2026-10-25']);
     expect(j.valeurs[0]).toEqual({
-      limite: '6000', contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'), prix_pack_mois: String(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100),
+      limite: '6000', contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
       lien_pack: 'https://c/offre?pack=ajouter', _fuseau: 'Europe/Paris',
     });
     // Aucun Telegram : c'est l'Entreprise seule que nous appelons.
     expect(telegrams).toEqual([]);
     const m = modeleDe('espace_plein_entrant_business')!;
     const v = { limite: '6000', espace: 'A', contacts_pack: '1 000', prix_pack_mois: '20', lien_pack: 'https://c/offre?pack=ajouter' };
-    expect(rendre(m, m.textes.fr, v, 'fr').text).toMatch(/Ajoutez 1 000 contacts pour 20 € HT par mois/);
+    expect(rendre(m, m.textes.fr, v, 'fr').text).toMatch(/Ajoutez 1 000 contacts pour 20\s€ HT par mois/);
     expect(rendre(m, m.textes.en, v, 'en').text).toMatch(/Add 1 000 contacts for €20 excl. VAT a month/);
     for (const l of ['fr', 'en'] as const) {
       expect(rendre(m, m.textes[l], v, l).text, l).not.toMatch(/Entreprise|Enterprise|offre supérieure|next plan|par an|a year/);
@@ -430,14 +430,14 @@ describe('les limites de la Free et du Pro', () => {
       ['b100', 'limite_contacts_business_pack_100', '5000'],
     ]);
     expect(e.emissions[0]!.valeurs).toEqual({
-      limite: '7000', contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'), prix_pack_mois: String(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100),
+      limite: '7000', contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
       lien_pack: 'https://c/offre?pack=ajouter',
     });
     expect(telegrams).toEqual([]);
     for (const cle of ['limite_contacts_business_pack_80', 'limite_contacts_business_pack_100']) {
       const m = modeleDe(cle)!;
       const v = { limite: '5000', espace: 'A', contacts_pack: '1 000', prix_pack_mois: '20', lien_pack: 'https://c/offre?pack=ajouter' };
-      expect(rendre(m, m.textes.fr, v, 'fr').text, cle).toMatch(/Ajoutez 1 000 contacts pour 20 € HT par mois/);
+      expect(rendre(m, m.textes.fr, v, 'fr').text, cle).toMatch(/Ajoutez 1 000 contacts pour 20\s€ HT par mois/);
       expect(rendre(m, m.textes.fr, v, 'fr').text, cle).toMatch(/ceux qui vous ont écrit les premiers compris/);
       expect(rendre(m, m.textes.en, v, 'en').text, cle).toMatch(/Add 1 000 contacts for €20 excl. VAT a month/);
       for (const l of ['fr', 'en'] as const) {
@@ -485,14 +485,13 @@ describe('les limites de la Free et du Pro', () => {
     // bouton qui ouvre l'achat sur la page Offre.
     expect(e.emissions[0]!.valeurs).toMatchObject({
       contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
-      prix_pack_mois: String(PRIX_PACK_CONTACTS_HT_CENTIMES.mois / 100), prix_pack_an: String(PRIX_PACK_CONTACTS_HT_CENTIMES.an / 100),
     });
     expect(e.emissions[0]!.valeurs.lien_pack).toMatch(/\/offre\?pack=ajouter$/);
     for (const cle of ['limite_contacts_pro_80', 'limite_contacts_pro_100']) {
       const m = modeleDe(cle)!;
       const v = { limite: '1000', espace: 'A', lien_offre: 'https://c/offre', contacts_pack: '1 000', prix_pack_mois: '20', prix_pack_an: '240', lien_pack: 'https://c/offre?pack=ajouter' };
       const fr = rendre(m, m.textes.fr, v, 'fr');
-      expect(fr.text, cle).toMatch(/Ajoutez 1 000 contacts pour 20 € HT par mois \(240 € HT par an/);
+      expect(fr.text, cle).toMatch(/Ajoutez 1 000 contacts pour 20\s€ HT par mois \(240\s€ HT par an/);
       expect(fr.html, cle).toContain('https://c/offre?pack=ajouter');
       expect(rendre(m, m.textes.en, v, 'en').text, cle).toMatch(/Add 1 000 contacts for €20 excl\. VAT a month/);
     }

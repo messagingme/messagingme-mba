@@ -119,7 +119,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Paket Pro ruang kerja {{espace}} berakhir pada {{date_fin_pro}}. Nomor WhatsApp yang kami sediakan termasuk di dalamnya.',
-        'Pada tanggal itu, Anda tetap memilikinya: biayanya €3,50 belum termasuk PPN per bulan, ditagihkan ke kartu yang sama dengan Pro Anda, tanpa perlu mengatur ulang apa pun.',
+        'Pada tanggal itu, Anda tetap memilikinya: biayanya {{prix_numero}} belum termasuk PPN per bulan, ditagihkan ke kartu yang sama dengan Pro Anda, tanpa perlu mengatur ulang apa pun.',
         'Jika Anda lebih suka mengembalikannya, pilih hal itu di halaman “Paket” di konsol, atau minta AI Anda: pengirimannya berhenti di akhir masa Pro, lalu nomor dilepas 7 hari kemudian.',
       ].join('\n\n'),
       bouton: 'Buka halaman “Paket”',
@@ -265,16 +265,16 @@ export const ID: TraductionsEmails = {
       sujet: 'Pesan WhatsApp Anda, dibayar di Messaging Me',
       corps: [
         'Halo,',
-        'Paket ruang kerja {{espace}} sudah aktif: kini Anda bisa membayar pesan WhatsApp di Messaging Me, tanpa kartu di Meta, €30 belum termasuk PPN per nomor per bulan.',
+        'Paket ruang kerja {{espace}} sudah aktif: kini Anda bisa membayar pesan WhatsApp di Messaging Me, tanpa kartu di Meta, {{prix_ligne}} belum termasuk PPN per nomor per bulan.',
         'Nomor yang dihubungkan tanpa aplikasi WhatsApp Business mempertahankan percakapannya, template-nya disalin, dan kualitasnya mulai lagi dari nol; nomor yang tetap memakai aplikasi tetap dibayar dengan kartu Anda di Meta.',
       ].join('\n\n'),
       bouton: 'Ambil opsi ini',
     },
     annonce_solo: {
-      sujet: 'Baru: konsol Messaging Me seharga €15 belum termasuk PPN per bulan',
+      sujet: 'Baru: konsol Messaging Me seharga {{prix_solo_mois}} belum termasuk PPN per bulan',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memakai Free. Hari ini kami membuka Solo: konsol Messaging Me untuk satu orang, seharga €15 belum termasuk PPN per bulan atau €150 belum termasuk PPN per tahun.',
+        'Ruang kerja {{espace}} memakai Free. Hari ini kami membuka Solo: konsol Messaging Me untuk satu orang, seharga {{prix_solo_mois}} belum termasuk PPN per bulan atau {{prix_solo_an}} belum termasuk PPN per tahun.',
         'Anda membalas pelanggan di Inbox, membuat skenario, memantau statistik, dan asisten membuat agen AI bersama Anda, untuk 250 kontak, bukan lagi 100. Widget Anda tidak lagi menampilkan keterangan Messaging Me.',
         'Solo diambil di halaman Paket, dalam satu klik, tanpa uji coba. Untuk tim, Pro tetap tersedia di tempat yang sama.',
       ].join('\n\n'),
@@ -284,7 +284,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Pesan WhatsApp Anda, dibayar di Messaging Me',
       corps: [
         'Halo,',
-        'Paket ruang kerja {{espace}} sudah aktif: Anda bisa membayar pesan WhatsApp di Messaging Me, tanpa kartu di Meta, €30 belum termasuk PPN per nomor per bulan. Lini kredit tersedia atas permintaan: tulis kepada kami dari Dukungan di konsol.',
+        'Paket ruang kerja {{espace}} sudah aktif: Anda bisa membayar pesan WhatsApp di Messaging Me, tanpa kartu di Meta, {{prix_ligne}} belum termasuk PPN per nomor per bulan. Lini kredit tersedia atas permintaan: tulis kepada kami dari Dukungan di konsol.',
         'Nomor yang dihubungkan tanpa aplikasi WhatsApp Business mempertahankan percakapannya, template-nya disalin, dan kualitasnya mulai lagi dari nol; nomor yang tetap memakai aplikasi tetap dibayar dengan kartu Anda di Meta.',
       ].join('\n\n'),
       bouton: 'Tulis ke Dukungan',
@@ -395,7 +395,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Pro, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
-        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan (€{{prix_pack_an}} belum termasuk PPN per tahun dengan Pro tahunan), dalam satu klik dari halaman Paket. Paket Business menawarkan lebih banyak: mintalah dari halaman yang sama.',
+        'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan ({{prix_pack_an}} belum termasuk PPN per tahun dengan Pro tahunan), dalam satu klik dari halaman Paket. Paket Business menawarkan lebih banyak: mintalah dari halaman yang sama.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
     },
@@ -404,7 +404,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai {{limite}} kontak yang diizinkan paket Pro, termasuk yang lebih dulu menulis kepada Anda: membuat atau mengimpor kontak ditolak, dan pelanggan baru yang menulis kepada Anda tidak lagi masuk ke Messaging Me (pesannya tidak tercatat di sana, dan agen AI Anda tidak membalasnya).',
-        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan (€{{prix_pack_an}} belum termasuk PPN per tahun dengan Pro tahunan), dalam satu klik dari halaman Paket: batasnya naik begitu pembayaran diterima. Paket Business menawarkan lebih banyak, atau hapus kontak yang tidak lagi Anda perlukan.',
+        'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan ({{prix_pack_an}} belum termasuk PPN per tahun dengan Pro tahunan), dalam satu klik dari halaman Paket: batasnya naik begitu pembayaran diterima. Paket Business menawarkan lebih banyak, atau hapus kontak yang tidak lagi Anda perlukan.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
     },
@@ -431,7 +431,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Business, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
-        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket.',
+        'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
     },
@@ -440,7 +440,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai {{limite}} kontak yang diizinkan paket Business, termasuk yang lebih dulu menulis kepada Anda: membuat atau mengimpor kontak ditolak, dan pelanggan baru yang menulis kepada Anda tidak lagi masuk ke Messaging Me (pesannya tidak tercatat di sana, dan agen AI Anda tidak membalasnya).',
-        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket: batasnya naik begitu pembayaran diterima. Atau hapus kontak yang tidak lagi Anda perlukan.',
+        'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket: batasnya naik begitu pembayaran diterima. Atau hapus kontak yang tidak lagi Anda perlukan.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
     },
@@ -459,7 +459,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Seorang pelanggan baru menulis kepada Anda di WhatsApp, tetapi ruang kerja {{espace}} sudah memiliki {{limite}} kontak yang diizinkan paket Business Anda: pesannya tidak masuk ke Messaging Me. Pelanggan itu tidak memiliki data kontak maupun percakapan, dan agen AI Anda tidak membalasnya.',
-        'Tambahkan {{contacts_pack}} kontak seharga €{{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta AI Anda.',
+        'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket, atau hapus kontak yang tidak lagi Anda perlukan dengan meminta AI Anda.',
         'Peringatan ini dikirim paling banyak sekali sehari.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',

@@ -24,10 +24,11 @@ import {
   type ApiDuClient, type ModeApi, type OutilDuClient, type Passerelle, type Source, type Voie,
 } from './outils-du-client';
 import type { Besoin, BesoinEcrit, Niveau, NomPose } from './types';
-import { DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, ORDRE_DES_OFFRES, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type Offre } from '../offres/offres';
+import { DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, ORDRE_DES_OFFRES, type Offre } from '../offres/offres';
 import { soloEnVente } from '../offres/refus';
 import { NOMS_OFFRES, offreDeLaCarte } from '../offres/offre-des-outils';
 import { VITRINE_AIDE } from '../../web/lib/partage/aide-connexion';
+import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 
 export interface OptionsConsigne {
   /** Les premiers jets aussi, pour une compétence d'essai ; sinon, les besoins relus seulement. */
@@ -40,25 +41,26 @@ export interface OptionsConsigne {
    * sur le poste, sans les prix de Stripe, et parle au service de production, où le Solo est en vente depuis le 2026-12-16.
    */
   soloEnVente?: boolean;
+  /** La devise où l'espace lit ses prix : l'euro par défaut, et dans le plugin, qui ne connaît pas l'espace. */
+  devise?: Devise;
   /** Faux chez le client d'une agence : rien ne s'y achète, et son agence monte ce que la console ne monte pas. Vrai par défaut. */
   vend?: boolean;
 }
 
-/** Un prix en euros, à la française : « 49 € », « 3,50 € ». */
-function euros(centimes: number): string {
-  const e = centimes / 100;
-  return `${Number.isInteger(e) ? e : e.toFixed(2).replace('.', ',')} €`;
+/** Le prix de chaque offre, tiré de la grille : une offre neuve ne compile pas sans le sien. */
+function prixDesOffres(devise: Devise): Record<Offre, string> {
+  // Les espaces insécables d'`Intl` deviennent des espaces simples : ce texte est lu par un modèle, et relu dans un diff.
+  const parMois = (centimes: number): string => `${prixLisible(centimes, devise, 'fr').replace(/[\u00a0\u202f]/g, ' ')} HT par mois`;
+  const t = TARIFS_HT[devise];
+  return {
+    base: 'gratuite',
+    // L'essai gratuit sans carte (2026-12-17) : `subscribe_pro` l'ouvre, sans page de paiement.
+    solo: `${parMois(t.solo.mois)}, essai de ${ESSAI_SOLO_JOURS} jours sans carte`,
+    pro: `${parMois(t.pro.mois)}, essai de ${ESSAI_PRO_JOURS} jours sans carte`,
+    business: parMois(t.business.mois),
+    entreprise: 'sur devis',
+  };
 }
-
-/** Le prix de chaque offre, tiré de ses constantes : une offre neuve ne compile pas sans le sien. */
-const PRIX_DE_L_OFFRE = {
-  base: 'gratuite',
-  // L'essai gratuit sans carte (2026-12-17) : `subscribe_pro` l'ouvre, sans page de paiement.
-  solo: `${euros(PRIX_SOLO_HT_CENTIMES.mois)} HT par mois, essai de ${ESSAI_SOLO_JOURS} jours sans carte`,
-  pro: `${euros(PRIX_PRO_HT_CENTIMES.mois)} HT par mois, essai de ${ESSAI_PRO_JOURS} jours sans carte`,
-  business: `${euros(PRIX_BUSINESS_HT_CENTIMES.mois)} HT par mois`,
-  entreprise: 'sur devis',
-} as const satisfies Record<Offre, string>;
 
 /**
  * Les offres que le CSM annonce : toutes, sauf le Solo tant qu'il n'est pas en vente (spec du 2026-12-16) ; le CSM ne
@@ -69,7 +71,7 @@ const offresAnnoncees = (options: OptionsConsigne): Offre[] =>
   ORDRE_DES_OFFRES.filter((o) => o !== 'solo' || (options.soloEnVente ?? soloEnVente()));
 
 /** Une offre et son prix : « Pro (49 € HT par mois, essai de 14 jours sans carte) ». */
-export const offreEtPrix = (offre: Offre): string => `${NOMS_OFFRES.fr[offre]} (${PRIX_DE_L_OFFRE[offre]})`;
+export const offreEtPrix = (offre: Offre, devise: Devise = 'eur'): string => `${NOMS_OFFRES.fr[offre]} (${prixDesOffres(devise)[offre]})`;
 
 const RACINE = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
@@ -125,9 +127,9 @@ function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne, v
 /** Un niveau qu'une compétence de Claude Code mène, hors la mise en service, que la console mène elle-même. */
 const parClaudeCode = (n: Niveau): boolean => n.competence !== undefined && n.competence !== 'mise-en-service';
 
-function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean): string[] {
+function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean, devise?: Devise): string[] {
   const ce = [...poses('l’étiquette', 'lue', n.etiquettes), ...poses('le champ', 'lu', n.champs)];
-  const titre = `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }))}`;
+  const titre = `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }), devise)}`;
   // La console propose un niveau monté avec Claude Code sans le construire : ce qu'il fait, ce qu'il demande, ses limites,
   // jamais ses outils ni sa recette, qui feraient entrer dans sa liste des outils qu'elle ne doit pas tenir (un secret).
   if (support === 'console' && parClaudeCode(n)) {
@@ -180,7 +182,7 @@ const TABLE_DES_OUTILS = {
 /** Le support d'une consigne : en fichiers (la compétence), ou l'agent de la console. */
 export type SupportDeLaConsigne = keyof typeof TABLE_DES_OUTILS;
 
-function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true): string[] {
+function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true, devise?: Devise): string[] {
   const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
@@ -199,7 +201,7 @@ function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = tr
         + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
-    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend)),
+    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend, devise)),
     'Les deux cas types, à jouer par le test du niveau choisi :',
     '',
     ...b.casTypes.map((c, i) =>
@@ -363,7 +365,7 @@ const GENERE = '<!-- GÉNÉRÉ depuis src/csm/ par scripts/csm/consigne.ts (dép
  */
 export function skillDuCsm(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = offresAnnoncees(options).map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees(options).map((o) => offreEtPrix(o, options.devise)).join(', ');
   return [
     '---',
     'name: accompagner',
@@ -465,7 +467,7 @@ const CHEZ_LE_CLIENT_D_UNE_AGENCE = [
  */
 export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
   const besoins = besoinsDe(options);
-  const offres = offresAnnoncees(options).map(offreEtPrix).join(', ');
+  const offres = offresAnnoncees(options).map((o) => offreEtPrix(o, options.devise)).join(', ');
   return [
     '# Le CSM de Messaging Me, dans la console',
     '',
@@ -602,7 +604,7 @@ export function consigneDeLaConsole(options: OptionsConsigne = {}): string {
 /** La recette d'un besoin, telle que l'agent de la console la lit (`lire_besoin`) ; `null` pour un besoin qu'elle ne porte pas. */
 export function besoinPourLaConsole(id: string, options: OptionsConsigne = {}): string | null {
   const b = besoinsDe(options).find((x) => x.id === id);
-  return b === undefined ? null : sectionDuBesoin(b, 'console', options.vend ?? true).join('\n');
+  return b === undefined ? null : sectionDuBesoin(b, 'console', options.vend ?? true, options.devise).join('\n');
 }
 
 /** Ce que `lire_outils_du_client` accepte : chaque famille de la table, et les passerelles. */

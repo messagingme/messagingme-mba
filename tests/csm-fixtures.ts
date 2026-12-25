@@ -191,6 +191,7 @@ export function monter(o: { plafondEuros?: number; acces?: 'ok' | 'epuise' | 'pl
     // 4.6 a : sans page de réservation par défaut ; un test la pose sur `deps`.
     lienRendezVous: null,
     paroleDe: async () => null,
+    deviseDe: async () => 'eur',
     maintenant: () => horloge,
     journaliser: (m) => { journal.push(m); },
     modele: {

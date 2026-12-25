@@ -168,7 +168,7 @@ describe('lot 12 : rien ne se prélève sans un clic', () => {
   });
 
   it('🔴 la lecture de l’abonnement : l’autre formule en cours, et elle seule', async () => {
-    const avec = (abonnement: unknown) => creerExecuteurCsm({ offre: { vue: async (t: string) => { expect(t).toBe('esp'); return { abonnement }; } } } as unknown as DepsMcp);
+    const avec = (abonnement: unknown, devise = 'eur') => creerExecuteurCsm({ offre: { vue: async (t: string) => { expect(t).toBe('esp'); return { abonnement, devise: { code: devise } }; } } } as unknown as DepsMcp);
     const solo = avec({ formule: 'solo', statut: 'actif', periodicite: 'an', finPrevueLe: null });
     const change = (e: ReturnType<typeof avec>, args: Record<string, unknown>, nom = 'subscribe_pro') => e.changementDAbonnement('esp', nom, args);
     expect(await change(solo, { formule: 'pro', periodicite: 'an' })).toEqual(PRO_ANNUEL);
@@ -183,6 +183,9 @@ describe('lot 12 : rien ne se prélève sans un clic', () => {
     expect(await change(solo, { periodicite: 'an' }, 'buy_credit')).toBeNull();
     const pro = avec({ formule: 'pro', statut: 'actif', periodicite: 'mois', finPrevueLe: null });
     expect(await change(pro, { formule: 'solo', periodicite: 'mois' })).toEqual({ formule: 'solo', periodicite: 'mois', prix_ht_centimes: 1500 });
+    // Hors de l'euro, le prix de la grille dans la devise de l'espace, et cette devise pour que l'accord l'écrive.
+    const turc = avec({ formule: 'pro', statut: 'actif', periodicite: 'mois', finPrevueLe: null }, 'try');
+    expect(await change(turc, { formule: 'solo', periodicite: 'mois' })).toEqual({ formule: 'solo', periodicite: 'mois', prix_ht_centimes: 89_900, devise: 'try' });
     // Un Pro qui rappelle l'outil sans formule n'en change pas : le portail, sans accord.
     expect(await change(pro, { periodicite: 'mois' })).toBeNull();
     expect(await change(avec({ formule: 'solo', statut: 'termine', periodicite: 'an' }), { periodicite: 'an' })).toBeNull();

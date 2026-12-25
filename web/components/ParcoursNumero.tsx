@@ -21,6 +21,8 @@ import { ETAPES_NUMERO_FOURNI, SI_SEUL_TEXT_MESSAGE } from '@/lib/partage/etapes
 import { PREREQUIS_META } from '@/lib/partage/etapes-meta';
 import { ETAPES_COMPTE_FOURNI } from '@/lib/partage/etapes-application';
 import { AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI } from '@/lib/partage/aide-connexion';
+import { TARIFS_HT, type Devise } from '@/lib/partage/devises';
+import { prixEn } from '@/lib/prix';
 import { CarteDeChoix } from '@/components/CarteDeChoix';
 import { FenetreCompteMeta, FenetreNomAffiche } from '@/components/FenetresExplication';
 import { IphoneWhatsAppBusiness } from '@/components/MaquettesTelephone';
@@ -151,8 +153,10 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const [finProgrammee, setFinProgrammee] = useState(false);
   /** Un Pro vivant inclut le numéro (lot 6, B2b) : il s'obtient sans payer. Faux tant qu'il n'est pas lu. */
   const [inclus, setInclus] = useState(false);
-  /** Le Pro est en essai (lot 2 du 2026-11-17) : le numéro se paie, ses 3,50 € se déduisent du premier mois de Pro. */
+  /** Le Pro est en essai (lot 2 du 2026-11-17) : le numéro se paie, et se déduit du premier mois de Pro. */
   const [essaiPro, setEssaiPro] = useState(false);
+  /** La devise de l'espace, celle du paiement du numéro ; l'euro tant qu'elle n'est pas lue, et sur une API d'avant elle. */
+  const [devise, setDevise] = useState<Devise>('eur');
   /** Filière application, numéro fourni : le QR code s'affiche une fois le compte créé dans l'application. */
   const [qrDemande, setQrDemande] = useState(false);
   /** « Qu'est-ce qu'un compte Meta Business ? » ouverte (lot 2, 2026-12-17). */
@@ -349,6 +353,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         setAbonnement(r.etat.abonnement);
         setInclus(r.etat.inclusDansLePro === true);
         setEssaiPro(r.etat.essaiPro === true);
+        setDevise(r.etat.devise ?? 'eur');
         if (r.etat.fourni) { setNumero(r.etat.fourni); setCode(r.etat.code?.code ?? null); }
       }).catch(() => {});
     };
@@ -376,7 +381,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     // L'abonnement, même quand un numéro est déjà là : le portail et le texte après « Abandonner » en dépendent.
     void lectureEtat.then((etat) => {
       if (etat === null || !fraiche(depart)) return;
-      setAbonnement(etat.abonnement); setInclus(etat.inclusDansLePro === true); setEssaiPro(etat.essaiPro === true);
+      setAbonnement(etat.abonnement); setInclus(etat.inclusDansLePro === true); setEssaiPro(etat.essaiPro === true); setDevise(etat.devise ?? 'eur');
       // Le retour de Stripe, le numéro pas encore attribué : la voie payée est celle que le serveur a retenue.
       if (choixInitial === null && new URLSearchParams(window.location.search).get('abonnement') === 'recu') {
         setChoix((c) => (c === 'fourni' || c === 'fourni_application' ? varianteDuNumeroFourni(etat.destination, c) : c));
@@ -547,8 +552,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * qui garde l'application, elle dit qu'on y paie Meta avec sa carte (`NOTE_CARTE_APPLICATION`).
    */
   const prix = prixDuNumero({ inclusDansLePro: inclus, essaiPro });
-  const prixNumero = prix === 'inclus' ? PRIX_NUMERO_FOURNI.inclus
-    : prix === 'essai' ? PRIX_NUMERO_FOURNI.pro : PRIX_NUMERO_FOURNI.free;
+  const numeroParMois = prixEn(TARIFS_HT[devise].numero.mois, devise);
+  const prixNumero = PRIX_NUMERO_FOURNI.free(numeroParMois);
+  const essaiPaiement = essaiProPaiement(numeroParMois);
   const enTeteNumeroDeChezNous = (gardeLApplication: boolean) => {
     const issue = gardeLApplication ? ISSUE_FOURNI_APPLICATION : ISSUE_FOURNI;
     return (
@@ -751,9 +757,9 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
               {t('Inclus dans votre offre : rien à payer.', 'Included in your plan: nothing to pay.')}
             </p>
           ) : essaiPro && !(paiementRecu && abonnement === null) ? (
-            // Pendant l'essai du Pro (lot 2 du 2026-11-17) : le numéro se paie, ses 3,50 € se déduisent du premier mois.
+            // Pendant l'essai du Pro (lot 2 du 2026-11-17) : le numéro se paie, et se déduit du premier mois.
             <p data-testid="numero-essai-deduit" className="mt-3 text-sm text-ink-700">
-              {t(ESSAI_PRO_PAIEMENT.fr, ESSAI_PRO_PAIEMENT.en)}
+              {t(essaiPaiement.fr, essaiPaiement.en)}
             </p>
           ) : paiementRecu && abonnement === null ? (
             <p data-testid="paiement-en-confirmation" className="mt-3 text-sm text-ink-700">
@@ -768,7 +774,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
             ) : paiementRecu && abonnement === null ? null : (
               // Sans abonnement, ou résilié : même revenu de Stripe, un abonnement résilié se repaie.
               <Bouton type="button" enCours={enCours} disabled={enCours} onClick={() => { void payer(); }} data-testid="payer-numero">
-                {t('Payer 3,50 € HT par mois', 'Pay €3.50 excl. VAT per month')}
+                {t(`Payer ${numeroParMois} HT par mois`, `Pay ${numeroParMois} excl. VAT per month`)}
               </Bouton>
             )}
             {portail}
@@ -920,12 +926,10 @@ export const CONNEXION_SANS_CARTE: Texte = {
 };
 
 /** Sous le paiement du numéro pendant l'essai du Pro (lot 2 du 2026-11-17). */
-export const ESSAI_PRO_PAIEMENT: Texte = {
-  fr: 'Pendant votre essai de 14 jours, le numéro se paie 3,50 € HT, déduits de votre première facture de formule Pro. Sans '
-    + 'formule Pro au bout de l’essai, ces 3,50 € ne vous sont pas remboursés, et le numéro reste à 3,50 € HT par mois.',
-  en: 'During your 14-day trial, the number costs €3.50 excl. VAT, deducted from your first Pro plan invoice. Without the Pro '
-    + 'plan at the end of the trial, these €3.50 are not refunded, and the number stays at €3.50 excl. VAT per month.',
-};
+const essaiProPaiement = (prix: string): Texte => ({
+  fr: `Pendant votre essai de 14 jours, le numéro se paie ${prix} HT, déduits de votre première facture de formule Pro. Sans formule Pro au bout de l’essai, ces ${prix} ne vous sont pas remboursés, et le numéro reste à ${prix} HT par mois.`,
+  en: `During your 14-day trial, the number costs ${prix} excl. VAT, deducted from your first Pro plan invoice. Without the Pro plan at the end of the trial, these ${prix} are not refunded, and the number stays at ${prix} excl. VAT per month.`,
+});
 
 /** Dit à la place du code quand l'application WhatsApp a appelé un numéro destiné à la fenêtre de Meta (2026-11-17). */
 export const APPEL_APPLICATION: Texte = {

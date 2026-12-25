@@ -42,7 +42,7 @@ describe('l’annonce de la suite du numéro à la fin prévue du Pro (lot 6, B2
     expect(e).toMatchObject({ cle: 'pro_suite_numero', tenantId: 't1', a: 'admins', occasion: 'fin_pro:2026-11-08' });
     const r = rendre(modeleDe(e.cle)!, modeleDe(e.cle)!.textes.fr, { ...e.valeurs, _fuseau: 'Europe/Paris', espace: 'Atelier' }, 'fr');
     expect(r.sujet).toMatch(/8 novembre 2026/);
-    expect(r.text).toMatch(/3,50 € HT par mois/);
+    expect(r.text).toMatch(/3,50\s€ HT par mois/);
     expect(r.text).toMatch(/même carte/);
     expect(r.text).toMatch(/rendre/);
     expect(r.text).toContain('https://console.exemple/offre');

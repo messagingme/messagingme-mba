@@ -1,5 +1,6 @@
 import { ApiError, request } from './http';
 import { pointsDeCourbe, type IssuePaiement, type PointCredit } from './api-credit';
+import { estDevise, type Devise } from './partage/devises';
 
 /**
  * LE CRÉDIT WHATSAPP, côté navigateur (plan du Crédit WhatsApp, tâche 11) : ce que lit l'onglet de la page Offre, et
@@ -40,6 +41,7 @@ export interface OptionCreditWhatsapp {
   /** En vente pour cet espace (un Pro ou un Business, le prix posé chez Stripe) : sinon l'onglet n'en parle pas. */
   disponible: boolean;
   prixHtCentimes: number;
+  devise: Devise;
   placesMax: number;
   places: number;
   couverts: number;
@@ -72,7 +74,7 @@ export interface OptionCreditWhatsapp {
 
 /** Une API d'avant l'option (la console part avant l'API) : rien en vente, rien de pris. */
 export const SANS_OPTION: OptionCreditWhatsapp = {
-  disponible: false, prixHtCentimes: 0, placesMax: 0, places: 0, couverts: 0, statut: null, finPrevueLe: null, formulePayee: true,
+  disponible: false, prixHtCentimes: 0, devise: 'eur', placesMax: 0, places: 0, couverts: 0, statut: null, finPrevueLe: null, formulePayee: true,
   prisePossible: true, avecApplication: false, numeroAvecCarte: false,
 };
 
@@ -120,6 +122,8 @@ function lireOption(v: unknown): OptionCreditWhatsapp {
   return {
     disponible: o.disponible === true,
     prixHtCentimes: compte(o.prixHtCentimes),
+    // Une API d'avant les devises n'en dit rien, et son prix est en euros.
+    devise: estDevise(o.devise) ? o.devise : 'eur',
     placesMax: compte(o.placesMax),
     places: compte(o.places),
     couverts: compte(o.couverts),

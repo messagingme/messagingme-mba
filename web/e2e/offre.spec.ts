@@ -188,6 +188,25 @@ test.describe('payer le Pro (livraison B1)', () => {
     await expect(page).toHaveURL(PORTAIL);
   });
 
+  test('🔴 en livres turques, tous les prix de la page le sont ; le menu ne s’offre qu’avant le premier paiement (Julien, 2026-12-26)', async ({ page }) => {
+    const turc = (figee: boolean) => ({ devise: { code: 'try', figee, enVente: ['eur', 'usd', 'gbp', 'brl', 'try'] } });
+    await monter(page, { ...vue('free'), prixPro: { moisCentimes: 299_000, anCentimes: 2_990_000 }, ...turc(false) });
+    await page.goto('/offre');
+    await expect(page.getByTestId('offre-payer-mois')).toContainText(/2\s990\s₺/);
+    await expect(page.getByTestId('offre-payer-an')).toContainText(/29\s900\s₺/);
+    await expect(page.getByTestId('choix-devise-menu')).toHaveValue('try');
+    // Le menu nomme l'euro parmi ses choix ; aucun autre texte de la page n'en porte.
+    expect((await page.locator('main').innerText()).replace(await page.getByTestId('choix-devise').innerText(), '')).not.toContain('€');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await monter(page, {
+      ...vue('pro'), prixPro: { moisCentimes: 299_000, anCentimes: 2_990_000 }, ...turc(true),
+      suiteDuNumero: { finPrevueLe: '2026-11-08T10:00:00.000Z', rendreNumero: false },
+    });
+    await page.goto('/offre');
+    await expect(page.getByTestId('offre-suite-numero')).toContainText(/219\s₺ HT par mois/);
+    await expect(page.getByTestId('choix-devise')).toHaveCount(0);
+  });
+
   test('🔴 un Pro qui finit (lot 6, B2b) : la suite du numéro est annoncée, et « rendre » se choisit puis se défait', async ({ page }) => {
     const { rendus } = await monter(page, { ...vue('pro'), prixPro: PRIX_PRO, suiteDuNumero: { finPrevueLe: '2026-11-08T10:00:00.000Z', rendreNumero: false } });
     await page.goto('/offre');

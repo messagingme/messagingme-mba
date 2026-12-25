@@ -15,6 +15,7 @@ import { ApiError } from '@/lib/http';
 import { useT } from '@/lib/i18n';
 import { getSession, type Session } from '@/lib/session';
 import { useArme } from '@/lib/armement';
+import { paysDuVisiteur } from '@/lib/devise';
 import {
   adresseDeRetourSure, autoriserParGoogle, autoriserParSession, avecDemande, capacitesAnnoncees, continuerAvecGoogle, estDemandeExpiree,
   ouvrirConsentement, type ChoixOauth, type MarqueClient, type Ouverture,
@@ -197,7 +198,7 @@ export default function AutoriserPage() {
                 choix={choix}
                 enCours={enCours}
                 arme={arme}
-                onAutoriser={(tenantId) => { void autoriser(() => autoriserParGoogle(demande ?? '', choix.choix, tenantId), false); }}
+                onAutoriser={(tenantId) => { void autoriser(async () => autoriserParGoogle(demande ?? '', choix.choix, tenantId, await paysDuVisiteur()), false); }}
                 onAutreAdresse={() => { setChoix(null); setErreur(null); }}
               />
             ) : (
@@ -221,7 +222,7 @@ export default function AutoriserPage() {
                       data-testid="autoriser-direct"
                       onClick={() => {
                         const direct = ouverture.espaceDirect;
-                        if (direct) void autoriser(() => autoriserParSession(direct.tenantId, demande ?? ''), true);
+                        if (direct) void autoriser(async () => autoriserParSession(direct.tenantId, demande ?? '', await paysDuVisiteur()), true);
                       }}
                     >
                       {t(`Autoriser dans ${ouverture.espaceDirect.nom}`, `Authorize in ${ouverture.espaceDirect.nom}`)}

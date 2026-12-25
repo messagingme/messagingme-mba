@@ -3,6 +3,7 @@ import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
 import { renderBrandedEmail, type FilmDansEmail } from '../support/email-templates';
 import { BALISES, sensDe, type Langue } from '../../web/lib/partage/langues';
+import { estDevise, prixLisible, TARIFS_HT } from '../../web/lib/partage/devises';
 import { assistantEcrit, CLE_ASSISTANT, NUMERO_EXEMPLE } from './assistant';
 import { variablesDe, type ModeleEmail, type TexteEmail } from './catalogue';
 import { CLE_APPAREIL, CLE_VOIE, dureeLisible, SANS_APPLICATION, TELEPHONE, type FilmEmail, type FilmsDuModele } from './films';
@@ -22,6 +23,8 @@ export type Valeurs = Readonly<Record<string, string>>;
 
 /** Le fuseau des dates, lu dans les valeurs sous ce nom réservé. */
 export const CLE_FUSEAU = '_fuseau';
+/** La devise de l'espace, posée à l'envoi (`envoi.ts`) pour les variables de prix ; absente, l'euro. */
+export const CLE_DEVISE = '_devise';
 
 export interface Rendu {
   sujet: string;
@@ -156,11 +159,14 @@ export function eurosLisibles(microEur: string, langue: Langue): string {
 /** Les valeurs prêtes à écrire : les dates et les montants mis en forme, rien d'autre. En clair, jamais échappées. */
 function valeursEcrites(m: ModeleEmail, valeurs: Valeurs, langue: Langue): Map<string, string> {
   const fuseau = valeurs[CLE_FUSEAU] || DEFAULT_TIMEZONE;
+  const lue = valeurs[CLE_DEVISE];
+  const devise = estDevise(lue) ? lue : 'eur';
   const permises = variablesDe(m);
   const ecrites = new Map<string, string>();
   for (const [nom, v] of Object.entries(permises)) {
     const brute = valeurs[nom] ?? '';
-    if (brute === '') ecrites.set(nom, brute);
+    if (v.prix) ecrites.set(nom, prixLisible(v.prix(TARIFS_HT[devise]), devise, langue));
+    else if (brute === '') ecrites.set(nom, brute);
     else if (v.forme === 'date') ecrites.set(nom, dateLisible(brute, langue, fuseau));
     else if (v.forme === 'date_heure') ecrites.set(nom, dateHeureLisible(brute, langue, fuseau));
     else if (v.forme === 'cause_coupure') ecrites.set(nom, causeDeCoupure(brute)[langue]);
@@ -172,9 +178,12 @@ function valeursEcrites(m: ModeleEmail, valeurs: Valeurs, langue: Langue): Map<s
   return ecrites;
 }
 
+/** Un prix porte sa monnaie ; un texte réécrit dans `/ops` avant les devises garde son « € » à côté, retiré ici. */
+const SYMBOLE_DE_TROP = [/€\s?(\{\{\s*prix_\w+\s*\}\})/g, /(\{\{\s*prix_\w+\s*\}\})\s?€/g];
+
 /** Remplace les `{{nom}}` d'un texte en clair. Une variable inconnue ou sans valeur s'écrit vide. */
 function remplir(texte: string, valeurs: ReadonlyMap<string, string>): string {
-  return texte.replace(/\{\{\s*([^{}\s]+)\s*\}\}/g, (_m, nom: string) => valeurs.get(nom) ?? '');
+  return SYMBOLE_DE_TROP.reduce((t, s) => t.replace(s, '$1'), texte).replace(/\{\{\s*([^{}\s]+)\s*\}\}/g, (_m, nom: string) => valeurs.get(nom) ?? '');
 }
 
 /** Les paragraphes d'un corps rempli : séparés par une ligne vide, sans paragraphe vide. */

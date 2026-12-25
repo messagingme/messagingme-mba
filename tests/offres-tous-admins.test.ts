@@ -80,6 +80,7 @@ describe('autoriser une application (Claude) en Pro', () => {
     comptes: { getByEmail: async () => [{ id: 'u2', tenantId: 't1', tenantName: 'Démo', role, disabled: false }] },
     audit: async () => {},
     offreDe: async () => offre,
+    proposerDevise: async () => {},
   });
 
   it('🔴 un agent d’un Pro autorise, comme tout administrateur ; en Business, non', async () => {

@@ -11,9 +11,10 @@ import type { LigneHistoriqueWa } from '../credit-whatsapp/credit';
 import type { PointDeCredit } from '../lib/serie-credit';
 import type { LigneCredit } from '../credit-whatsapp/lignes.pg';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
-import { changerPlaces, optionEnVente, ouvrirOption, PRIX_OPTION_WA_HT_CENTIMES, PLACES_OPTION_MAX, type DepsOptionCredit } from '../stripe/option-credit-whatsapp';
+import { changerPlaces, optionEnVente, ouvrirOption, PLACES_OPTION_MAX, type DepsOptionCredit } from '../stripe/option-credit-whatsapp';
 import { arretDesLignes, lireEtatLigne, tousGardentLApplication } from '../credit-whatsapp/etat-ligne';
 import { journaliser } from '../lib/journal';
+import { TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 
 /**
  * LE CRÉDIT WHATSAPP D'UN ESPACE (plan du Crédit WhatsApp, tâches 10 et 11) : l'achat par Stripe et ce que montre l'onglet
@@ -96,6 +97,8 @@ export interface VueCreditWhatsapp {
   option: {
     disponible: boolean;
     prixHtCentimes: number;
+    /** La devise de ce prix, celle des abonnements de l'espace. Les recharges, elles, restent en euros. */
+    devise: Devise;
     placesMax: number;
     places: number;
     couverts: number;
@@ -135,15 +138,17 @@ export const CORPS_PLACES = z.object({ depuis: z.number().int(), cible: z.number
  * connecté avec sa carte : l'option ne s'y vend plus (décision de Julien du 2026-11-13), la prise le refuse.
  */
 export async function vueDeLOption(deps: CreditWhatsappRouteDeps, tenant: string): Promise<VueCreditWhatsapp['option']> {
-  const [offre, option, couverts, numeros] = await Promise.all([
+  const [offre, option, couverts, numeros, devise] = await Promise.all([
     deps.option.offre(tenant), deps.option.options.vivante(tenant), deps.option.numerosCouverts(tenant), deps.vue.numeros(tenant),
+    deps.option.deviseDe(tenant),
   ]);
   const avecOption = offre === 'pro' || offre === 'business';
   const { formulePayee, prisePossible } = avecOption ? await deps.option.formuleEtPrise(tenant) : { formulePayee: false, prisePossible: false };
   const numeroAvecCarte = avecOption && (await deps.option.numeroAvecCarte(tenant));
   return {
     disponible: optionEnVente(deps.option) && avecOption,
-    prixHtCentimes: PRIX_OPTION_WA_HT_CENTIMES,
+    prixHtCentimes: TARIFS_HT[devise].ligneCredit.mois,
+    devise,
     placesMax: PLACES_OPTION_MAX,
     places: option?.places ?? 0,
     couverts,

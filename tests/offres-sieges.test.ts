@@ -35,27 +35,27 @@ describe('droitsDe : 3 utilisateurs, plus les sièges', () => {
 
 describe('🔴 l’invitation au-delà des sièges : refusée AVEC le prix', () => {
   it('un Pro mensuel à 3 sur 3 : 402 qui dit le prix et le siège à acheter', async () => {
-    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const } };
+    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const, devise: 'eur' as const } };
     const err = await verifierPlaceMembre(compte(3, 1), 't1', limites, 'agent', null).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LimiteOffreError);
     const corps = corpsRefusLimite(err as LimiteOffreError);
     expect(corps).toMatchObject({
       code: 'plan_limit_reached', limite: 'utilisateurs', max: 3,
-      siege: { cible: 1, periodicite: 'mois', prixHtCentimes: 1500 },
+      siege: { cible: 1, periodicite: 'mois', prixHtCentimes: 1500, devise: 'eur' },
     });
     expect(corps.error).toMatch(/Ajoutez un utilisateur/);
-    expect(corps.error).toMatch(/15 € HT par mois/);
+    expect(corps.error).toMatch(/15\s€ HT par mois/);
     expect(corps.error).not.toMatch(/Passez en Pro/);
     // Spec Business : l'offre suivante du Pro est le Business.
     expect(corps.error).toMatch(/ou passez en Business/);
   });
 
   it('un Pro annuel avec un siège, à 4 sur 4 : le siège annuel, 150 € HT par an, le deuxième', async () => {
-    const limites = { utilisateurs: 4, admins: 2, offre: 'pro' as const, siege: { achetes: 1, periodicite: 'an' as const } };
+    const limites = { utilisateurs: 4, admins: 2, offre: 'pro' as const, siege: { achetes: 1, periodicite: 'an' as const, devise: 'eur' as const } };
     const err = await verifierPlaceMembre(compte(4, 1), 't1', limites, 'agent', null).catch((e: unknown) => e);
     const corps = corpsRefusLimite(err as LimiteOffreError);
-    expect(corps).toMatchObject({ max: 4, siege: { cible: 2, periodicite: 'an', prixHtCentimes: 15000 } });
-    expect(corps.error).toMatch(/150 € HT par an/);
+    expect(corps).toMatchObject({ max: 4, siege: { cible: 2, periodicite: 'an', prixHtCentimes: 15000, devise: 'eur' } });
+    expect(corps.error).toMatch(/150\s€ HT par an/);
     // 4 n'est pas une valeur de la grille : sans l'offre, la phrase aurait dit « Contactez-nous ».
     expect(corps.error).not.toMatch(/Contactez-nous/);
   });
@@ -80,7 +80,7 @@ describe('🔴 l’invitation au-delà des sièges : refusée AVEC le prix', () 
   });
 
   it('🔴 un administrateur de trop, utilisateurs pleins aussi : refusé sur les ADMINISTRATEURS, sans siège (payer ne le ferait pas passer)', async () => {
-    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const } };
+    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const, devise: 'eur' as const } };
     const err = await verifierPlaceMembre(compte(3, 2), 't1', limites, 'admin', null).catch((e: unknown) => e);
     const corps = corpsRefusLimite(err as LimiteOffreError);
     expect(corps.limite).toBe('admins');
@@ -88,25 +88,25 @@ describe('🔴 l’invitation au-delà des sièges : refusée AVEC le prix', () 
   });
 
   it('🔴 des membres DÉJÀ au-delà (un Pro repris avec des membres gelés) : un siège ne suffirait pas, aucun n’est proposé', async () => {
-    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const } };
+    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const, devise: 'eur' as const } };
     const err = await verifierPlaceMembre(compte(5, 1), 't1', limites, 'agent', null).catch((e: unknown) => e);
     expect(corpsRefusLimite(err as LimiteOffreError)).not.toHaveProperty('siege');
   });
 
   it('🔴 la réactivation d’un compte (pas une invitation) : aucun siège proposé, la phrase reste lisible avec son bandeau', async () => {
-    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const } };
+    const limites = { utilisateurs: 3, admins: 2, offre: 'pro' as const, siege: { achetes: 0, periodicite: 'mois' as const, devise: 'eur' as const } };
     const err = await verifierPlaceMembre(compte(3, 1), 't1', limites, 'agent', 'u-revoque').catch((e: unknown) => e);
     expect(corpsRefusLimite(err as LimiteOffreError)).not.toHaveProperty('siege');
   });
 
   it('la phrase dit OÙ ajouter un utilisateur : en invitant le membre, jamais « depuis la page Offre »', () => {
-    const p = phraseLimite('utilisateurs', 3, { offre: 'pro', siege: { cible: 1, periodicite: 'mois', prixHtCentimes: 1500 } });
+    const p = phraseLimite('utilisateurs', 3, { offre: 'pro', siege: { cible: 1, periodicite: 'mois', prixHtCentimes: 1500, devise: 'eur' } });
     expect(p).toMatch(/en invitant le membre/);
     expect(p).not.toMatch(/depuis la page Offre/);
   });
 
   it('la limite d’administrateurs ne s’achète pas : pas de siège dans son refus', async () => {
-    const limites = { utilisateurs: 5, admins: 2, offre: 'pro' as const, siege: { achetes: 2, periodicite: 'mois' as const } };
+    const limites = { utilisateurs: 5, admins: 2, offre: 'pro' as const, siege: { achetes: 2, periodicite: 'mois' as const, devise: 'eur' as const } };
     const err = await verifierPlaceMembre(compte(3, 2), 't1', limites, 'admin', null).catch((e: unknown) => e);
     const corps = corpsRefusLimite(err as LimiteOffreError);
     expect(corps.limite).toBe('admins');

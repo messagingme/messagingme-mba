@@ -27,6 +27,7 @@ let affichee: { langue: Langue; traduire: Traduire | null } = { langue: 'fr', tr
 export type Traduire = (fr: string, en: string) => string;
 export const poserLangueAffichee = (langue: Langue, traduire: Traduire | null): void => { affichee = { langue, traduire }; };
 
+export const langueAffichee = (): Langue => affichee.langue;
 export const balise = (locale: Locale): string => BALISES[locale === 'fr' ? 'fr' : affichee.langue === 'fr' ? 'en' : affichee.langue];
 export const dire = (locale: Locale, fr: string, en: string): string => nommerIci(locale === 'fr' ? fr : affichee.traduire?.(fr, en) ?? en);
 export const ici = (fr: string, en: string): string => dire(baseDe(affichee.langue), fr, en);

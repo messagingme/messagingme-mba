@@ -25,7 +25,7 @@ import {
 import {
   adresseDeLHote, DROITS_OAUTH, metadonneesRessource, metadonneesServeur, ressourceMcp, type AdresseOauth, type AdressesOauth,
 } from '../oauth/metadonnees';
-import { autoriser, DEMANDE_EXPIREE, lireDemande, nomDuClient, type DepsAutoriser } from '../oauth/autoriser';
+import { autoriser, DEMANDE_EXPIREE, lireDemande, nomDuClient, PAYS_DU_VISITEUR, type DepsAutoriser } from '../oauth/autoriser';
 import type { PgOauthStore } from '../oauth/store.pg';
 import { champsDInscription, tracerDemandeRatee, type TracesRefus } from '../oauth/traces-refus';
 import { LANGUES } from '../../web/lib/partage/langues';
@@ -110,7 +110,7 @@ const DemandeSeule = z.object({ demande: z.string().min(1) });
 // `langue` (lot 2b de l'aide à la connexion) : celle de la page, pour l'espace et les e-mails d'une adresse qui naît.
 // Absente ou inconnue, `fr` : une console d'avant le lot, ou une valeur faussée, ne fait jamais refuser la connexion.
 const ParGoogle = z.object({ demande: z.string().min(1), idToken: z.string().min(1), langue: z.enum(LANGUES).catch('fr'), provenance: z.unknown().optional() });
-const ParPreuve = z.object({ demande: z.string().min(1), choix: z.string().min(1), tenantId: z.string().min(1) });
+const ParPreuve = z.object({ demande: z.string().min(1), choix: z.string().min(1), tenantId: z.string().min(1), pays: PAYS_DU_VISITEUR });
 
 const DROITS: readonly string[] = DROITS_OAUTH;
 
@@ -452,7 +452,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
         return reply.code(401).send({ error: 'connexion Google expirée : reconnectez-vous' });
       }
       if (await freine(plafondConsentement, empreinteTentative(req, lu.data.choix), reply)) return reply;
-      const r = await autoriser(deps, lue.emetteur, { email: choix.email }, lu.data.tenantId, lue.demande);
+      const r = await autoriser(deps, lue.emetteur, { email: choix.email }, lu.data.tenantId, lue.demande, lu.data.pays);
       return r.ok ? reply.code(200).send({ adresse: r.adresse }) : reply.code(403).send({ error: r.erreur });
     });
   });

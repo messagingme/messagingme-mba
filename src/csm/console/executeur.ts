@@ -9,7 +9,7 @@ import type { MbaClient } from '../../mba/client';
 import { estUuid } from '../../http/scope';
 import { estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '../../../web/lib/partage/woocommerce-messages';
-import { PRIX_FORMULE_HT_CENTIMES } from '../../offres/offres';
+import { TARIFS_HT } from '../../../web/lib/partage/devises';
 import type { ChangementDAbonnement } from './fil';
 import { outilsDuCsmConsole } from './outils';
 
@@ -269,13 +269,14 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
     },
     async changementDAbonnement(tenantId, nom, args) {
       if (nom !== 'subscribe_pro') return null;
-      const { abonnement: a } = await deps.offre.vue(tenantId);
+      const { abonnement: a, devise } = await deps.offre.vue(tenantId);
       if (a === null || a.statut === 'termine' || a.formule === (args.formule ?? 'pro')) return null;
       // `ouvrirPro` refuse une autre période que celle de l'abonnement, avec le prix qui vaut : aucun accord à demander avant.
       if (args.periodicite !== a.periodicite) return null;
       const formule = a.formule === 'solo' ? 'pro' : 'solo';
       return {
-        formule, periodicite: a.periodicite, prix_ht_centimes: PRIX_FORMULE_HT_CENTIMES[formule][a.periodicite],
+        formule, periodicite: a.periodicite, prix_ht_centimes: TARIFS_HT[devise.code][formule][a.periodicite],
+        ...(devise.code !== 'eur' ? { devise: devise.code } : {}),
         ...(formule === 'pro' && a.finPrevueLe !== null ? { reprise: true } : {}),
       };
     },

@@ -132,7 +132,7 @@ rien : `null` se lit euro, et c'est `retenir` qui refuse la devise PROPOSÉE à 
 - 🔴 `lireAbonnementStripe` lit la devise de l'abonnement et le montant de CETTE devise : sinon « Votre formule » risque d'annoncer 49 à qui
   paie 2 990 livres. `tarifDuPro` et la vue de l'offre rendent `devise`.
 - Un montant absent chez Stripe : refus `prix_incoherent` et journal, jamais un repli silencieux en euros.
-- `DEVISES_EN_VENTE` : `eur` obligatoire, code inconnu refusé au démarrage, valeur vide aussi. Dans le conteneur de l'API seul : les workers ne la lisent pas.
+- `DEVISES_EN_VENTE` : `eur` obligatoire, code inconnu refusé au démarrage, valeur vide aussi. Dans le conteneur de l'API et, depuis le lot 2, le `.env.prod` des workers (`src/offres/refus.ts`).
 
 **Tests** : un inventaire exige `currency` de chaque appel qui crée une session ou un abonnement ; chaque contrôle refuse un montant faux dans
 chaque devise ; la descente vers Solo et le numéro repris gardent la devise du Pro ; éteint, tout se comporte comme avant.
@@ -161,7 +161,8 @@ chaque devise ; la descente vers Solo et le numéro repris gardent la devise du 
   de `get_plan` au lieu d'écrire « €49 ». Même traitement pour le numéro et la ligne de crédit.
 - CSM (`src/csm/consigne.ts`), refus de limite (`src/offres/refus.ts`) et e-mails du numéro et des contacts : le prix de l'espace, symbole
   compris.
-- FAQ, fiches d'aide et plugin gardent l'euro, avec une phrase : « le prix s'affiche dans votre monnaie dans la console ».
+- FAQ, fiches d'aide et plugin gardent l'euro. La phrase « le prix s'affiche dans votre monnaie dans la console » part à l'ouverture (tâche 9) :
+  avant elle, elle serait fausse.
 - `doc:md`, `vitrine:cas`, `plugin:generer`, puis `vitrine:aide`.
 
 **Tests** : le test des prix en dur s'étend à `src/stripe`, `src/mcp`, `src/csm`, `src/http`, `src/offres`, `src/emails-produit`,
@@ -178,12 +179,19 @@ de l'espace, pas celle de l'abonnement.
 ### Tâche 7 : les montants chez Stripe
 
 `scripts/stripe/poser-devises.mts` lit `TARIFS_HT`, montre l'écart avec Stripe, puis pose les montants manquants, taxe en sus dans chaque devise, sur les dix prix d'abonnement et
-le bon du numéro. Rejouable, il ne touche jamais un montant en euros. 🔴 Un montant posé est
+le bon du numéro (`currency_options` aussi : sans elles, Stripe refuse la remise de l'essai hors de l'euro, et Julien est prévenu de la poser). Rejouable, il ne touche jamais un montant en euros. 🔴 Un montant posé est
 définitif : il affiche tout et attend un oui avant d'écrire. **Geste de Julien** : une clé restreinte temporaire (prix et coupons en
 écriture), saisie dans son terminal, puis révoquée. `-- --verifier` relit tout avec la clé de production, sans écrire.
 
 🔴 `--verifier` relit aussi le bon du numéro et le prix du numéro recréé à la fin d'un Pro : `ecartDePrix` ne les recoupe pas, un montant oublié
 y bloquerait le passage au Pro ou couperait un numéro.
+
+**À régler avant d'ouvrir** (relecture du lot 2, aucun rouge) :
+
+- les textes d'e-mails réécrits dans `/ops` qui disent un prix en toutes lettres (« 3,50 € », « {{prix_pack_mois}} euros ») : les relire en base ;
+- `web/lib/devise.ts` : un pays qui n'a pas répondu se retient aussi pour l'onglet, sinon chaque relecture de l'offre l'attend de nouveau ;
+- `src/worker.ts` : une devise refermée se lit encore dans les e-mails d'un espace sans abonnement, alors que la console le remet en euros ;
+- `web/app/autoriser/page.tsx` : demander le pays à l'ouverture de la page plutôt qu'au clic « Autoriser » (deux secondes au pire).
 
 L'ordre : lots 1 et 2 en production, montants posés, `--verifier` sans écart, puis `DEVISES_EN_VENTE=eur,usd,gbp,brl,try`.
 
@@ -198,6 +206,7 @@ cartes depuis les États-Unis, le Brésil et la France.
 - Le site, APRÈS l'ouverture : `site/site.js` lit la devise (la route `/pays` de la console, ouverte à `app.messagingme.fr`) et remplace les prix
   des pages Tarifs, des accueils et du tunnel, dans les trois langues. Sans réponse, ou pour un moteur de recherche : l'euro.
   `site/prix-devises.json` est généré depuis `TARIFS_HT`, et un test les tient égaux.
+- La FAQ, les fiches d'aide et le plugin : « le prix s'affiche dans votre monnaie dans la console », et `features.md`, le même jour que l'ouverture.
 - `npm run prix:cours`, au rendez-vous trimestriel de la grille de Meta : il lit les cours de la BCE et signale tout prix passé sous son
   équivalent en euros. Julien décide, rien ne change seul.
 - Un abonné garde son prix ; la nouvelle grille vaut pour les suivants. Stripe refuse de changer un montant (épreuve 6) : une révision crée

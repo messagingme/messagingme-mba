@@ -293,7 +293,9 @@ contre celle de la base (`select version from pgboss.version`). Égales : rien �
 
 Tant que nos prix Stripe ne portent que l'euro, rien de particulier : l'image d'avant ignore `tenants.devise`. 🔴 Une fois les autres
 montants posés sur ces prix, JAMAIS une image d'avant ce lot : elle ne dit pas sa devise à Stripe, et Checkout choisirait seul celle du pays
-du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, `DEVISES_EN_VENTE=eur` dans le conteneur de l'API suffit.
+du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, `DEVISES_EN_VENTE=eur` dans le conteneur de
+l'API ET le `.env.prod` de la machine des workers, comme à l'ouverture : les workers la lisent pour savoir si un refus d'offre peut dire
+son prix en euros.
 
 ## ⚠️ Retour arrière d'une image d'avant « écrire en premier » (migration 0252, lot B de 2026-10-23-shopify-numero-qr)
 

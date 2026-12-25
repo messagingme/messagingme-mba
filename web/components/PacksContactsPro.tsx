@@ -10,6 +10,7 @@ import { ApiError, erreurDeChargement } from '@/lib/http';
 import { relireOffre } from '@/lib/use-offre';
 import { fmtNum } from '@/lib/format';
 import type { VueOffre } from '@/lib/offre';
+import { prixEn } from '@/lib/prix';
 
 /**
  * LES CONTACTS EN PLUS DE LA FORMULE PRO (décision de Julien du 2026-11-24, plan `2026-11-24-contacts-packs-et-remplacement.md`,
@@ -62,7 +63,7 @@ export function PacksContactsPro({ tenantId, vue }: { tenantId: string; vue: Vue
   const total = p.inclus + p.contactsParPack * achetes;
   const pack = fmtNum(p.contactsParPack, locale);
   const prix = vue.prixPackContacts ? (p.periodicite === 'an' ? vue.prixPackContacts.anCentimes : vue.prixPackContacts.moisCentimes) : null;
-  const prixDit = prix === null ? '' : `${fmtNum(prix / 100, locale)} €`;
+  const prixDit = prix === null ? '' : prixEn(prix, vue.devise.code);
 
   /** Ce que la confirmation d'un ajout dit du paiement : la carte de la formule Pro, ou la page de Stripe pour le premier pack d'un Business. */
   function messageAjout(): string {

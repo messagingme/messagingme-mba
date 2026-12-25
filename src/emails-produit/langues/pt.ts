@@ -119,7 +119,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O plano Pro do espaço {{espace}} termina em {{date_fin_pro}}. O número do WhatsApp que nós fornecemos estava incluído nele.',
-        'Nessa data, você fica com o número: ele passará a custar 3,50 € sem impostos por mês, cobrados no mesmo cartão do seu plano Pro, sem precisar configurar nada de novo.',
+        'Nessa data, você fica com o número: ele passará a custar {{prix_numero}} sem impostos por mês, cobrados no mesmo cartão do seu plano Pro, sem precisar configurar nada de novo.',
         'Se preferir devolvê-lo, escolha essa opção na página “Plano” do console, ou peça à sua IA: os envios dele vão parar no fim do plano Pro, e ele será liberado 7 dias depois.',
       ].join('\n\n'),
       bouton: 'Abrir a página “Plano”',
@@ -265,16 +265,16 @@ export const PT: TraductionsEmails = {
       sujet: 'Suas mensagens do WhatsApp, pagas na Messaging Me',
       corps: [
         'Olá,',
-        'O plano do espaço {{espace}} está ativo: agora você pode pagar suas mensagens do WhatsApp na Messaging Me, sem cartão na Meta, por 30 € sem impostos por número e por mês.',
+        'O plano do espaço {{espace}} está ativo: agora você pode pagar suas mensagens do WhatsApp na Messaging Me, sem cartão na Meta, por {{prix_ligne}} sem impostos por número e por mês.',
         'Um número conectado sem o app WhatsApp Business mantém as conversas, os modelos dele são copiados, e a qualidade deles recomeça do zero; as mensagens de um número que mantém o app continuam sendo pagas com o seu cartão na Meta.',
       ].join('\n\n'),
       bouton: 'Contratar a opção',
     },
     annonce_solo: {
-      sujet: 'Novidade: o console da Messaging Me por 15 € sem impostos por mês',
+      sujet: 'Novidade: o console da Messaging Me por {{prix_solo_mois}} sem impostos por mês',
       corps: [
         'Olá,',
-        'O espaço {{espace}} está no plano Free. Hoje lançamos o plano Solo: o console da Messaging Me para uma pessoa só, por 15 € sem impostos por mês ou 150 € sem impostos por ano.',
+        'O espaço {{espace}} está no plano Free. Hoje lançamos o plano Solo: o console da Messaging Me para uma pessoa só, por {{prix_solo_mois}} sem impostos por mês ou {{prix_solo_an}} sem impostos por ano.',
         'Com ele, você responde aos seus clientes na Inbox, constrói seus cenários, acompanha suas estatísticas, e o assistente constrói seu agente de IA com você, para 250 contatos em vez de 100. Seu widget não traz mais a menção “Messaging Me”.',
         'O plano Solo é contratado na página Plano, em um clique, sem teste. Para uma equipe, o plano Pro continua disponível no mesmo lugar.',
       ].join('\n\n'),
@@ -284,7 +284,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Suas mensagens do WhatsApp, pagas na Messaging Me',
       corps: [
         'Olá,',
-        'O plano do espaço {{espace}} está ativo: você pode pagar suas mensagens do WhatsApp na Messaging Me, sem cartão na Meta, por 30 € sem impostos por número e por mês. A linha de crédito está disponível sob pedido: escreva para nós pelo Suporte do console.',
+        'O plano do espaço {{espace}} está ativo: você pode pagar suas mensagens do WhatsApp na Messaging Me, sem cartão na Meta, por {{prix_ligne}} sem impostos por número e por mês. A linha de crédito está disponível sob pedido: escreva para nós pelo Suporte do console.',
         'Um número conectado sem o app WhatsApp Business mantém as conversas, os modelos dele são copiados, e a qualidade deles recomeça do zero; as mensagens de um número que mantém o app continuam sendo pagas com o seu cartão na Meta.',
       ].join('\n\n'),
       bouton: 'Escrever para o Suporte',
@@ -395,7 +395,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Pro permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
-        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês ({{prix_pack_an}} € sem impostos por ano com o plano Pro anual), em um clique na página Plano. O plano Business vai além: peça-o na mesma página.',
+        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês ({{prix_pack_an}} sem impostos por ano com o plano Pro anual), em um clique na página Plano. O plano Business vai além: peça-o na mesma página.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
     },
@@ -404,7 +404,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} atingiu os {{limite}} contatos que o plano Pro permite, incluindo os que escreveram para você primeiro: não é mais possível criar nem importar contatos, e um novo cliente que escreve para você não entra mais na Messaging Me (a mensagem dele não é registrada, e seus agentes de IA não respondem a ele).',
-        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês ({{prix_pack_an}} € sem impostos por ano com o plano Pro anual), em um clique na página Plano: o limite aumenta assim que o pagamento é aceito. O plano Business vai além; você também pode excluir os contatos de que não precisa mais.',
+        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês ({{prix_pack_an}} sem impostos por ano com o plano Pro anual), em um clique na página Plano: o limite aumenta assim que o pagamento é aceito. O plano Business vai além; você também pode excluir os contatos de que não precisa mais.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
     },
@@ -431,7 +431,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Business permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
-        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês, em um clique na página Plano.',
+        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês, em um clique na página Plano.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
     },
@@ -440,7 +440,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'O espaço {{espace}} atingiu os {{limite}} contatos que o plano Business permite, incluindo os que escreveram para você primeiro: não é mais possível criar nem importar contatos, e um novo cliente que escreve para você não entra mais na Messaging Me (a mensagem dele não é registrada, e seus agentes de IA não respondem a ele).',
-        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês, em um clique na página Plano: o limite aumenta assim que o pagamento é aceito. Ou exclua os contatos de que não precisa mais.',
+        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês, em um clique na página Plano: o limite aumenta assim que o pagamento é aceito. Ou exclua os contatos de que não precisa mais.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
     },
@@ -459,7 +459,7 @@ export const PT: TraductionsEmails = {
       corps: [
         'Olá,',
         'Um novo cliente escreveu para você no WhatsApp, mas o espaço {{espace}} já tem os {{limite}} contatos que o seu plano Business permite: a mensagem não entrou na Messaging Me. Esse cliente não tem registro nem conversa, e seus agentes de IA não responderam a ele.',
-        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} € sem impostos por mês, em um clique na página Plano, ou exclua os contatos de que não precisa mais, pedindo à sua IA.',
+        'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês, em um clique na página Plano, ou exclua os contatos de que não precisa mais, pedindo à sua IA.',
         'Este alerta é enviado no máximo uma vez por dia.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',

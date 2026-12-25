@@ -119,7 +119,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Il piano Pro dello spazio {{espace}} termina il giorno {{date_fin_pro}}. Il numero WhatsApp che le abbiamo fornito era incluso.',
-        'A quella data, il numero resta suo: costerà 3,50 € al mese, IVA esclusa, addebitati sulla stessa carta del piano Pro, senza riconfigurare nulla.',
+        'A quella data, il numero resta suo: costerà {{prix_numero}} al mese, IVA esclusa, addebitati sulla stessa carta del piano Pro, senza riconfigurare nulla.',
         'Se preferisce restituirlo, lo scelga nella pagina «Piano» della console, oppure lo chieda alla sua IA: gli invii da questo numero si interromperanno alla fine del piano Pro, poi il numero verrà liberato 7 giorni dopo.',
       ].join('\n\n'),
       bouton: 'Apri la pagina «Piano»',
@@ -265,16 +265,16 @@ export const IT: TraductionsEmails = {
       sujet: 'I suoi messaggi WhatsApp, pagati presso Messaging Me',
       corps: [
         'Buongiorno,',
-        'Il piano dello spazio {{espace}} è attivo: ora può pagare i suoi messaggi WhatsApp presso Messaging Me, senza carta presso Meta, 30 € al mese per numero, IVA esclusa.',
+        'Il piano dello spazio {{espace}} è attivo: ora può pagare i suoi messaggi WhatsApp presso Messaging Me, senza carta presso Meta, {{prix_ligne}} al mese per numero, IVA esclusa.',
         'Un numero collegato senza l’app WhatsApp Business mantiene le sue conversazioni, i suoi modelli vengono copiati e la loro qualità riparte da zero; i messaggi di un numero che resta nell’app si pagano ancora con la sua carta presso Meta.',
       ].join('\n\n'),
       bouton: 'Attiva l’opzione',
     },
     annonce_solo: {
-      sujet: 'Novità: la console Messaging Me a 15 € al mese, IVA esclusa',
+      sujet: 'Novità: la console Messaging Me a {{prix_solo_mois}} al mese, IVA esclusa',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} è nel piano Free. Oggi apriamo Solo: la console di Messaging Me per una sola persona, a 15 € al mese, IVA esclusa, o 150 € all’anno, IVA esclusa.',
+        'Lo spazio {{espace}} è nel piano Free. Oggi apriamo Solo: la console di Messaging Me per una sola persona, a {{prix_solo_mois}} al mese, IVA esclusa, o {{prix_solo_an}} all’anno, IVA esclusa.',
         'Risponde ai suoi clienti nell’Inbox, crea i suoi scenari, segue le sue statistiche, e l’assistente costruisce con lei il suo agente IA, per 250 contatti invece di 100. Il suo widget non riporta più la dicitura «Messaging Me».',
         'Il piano Solo si attiva nella pagina Piano, con un clic, senza prova. Per un team, Pro resta disponibile nello stesso punto.',
       ].join('\n\n'),
@@ -284,7 +284,7 @@ export const IT: TraductionsEmails = {
       sujet: 'I suoi messaggi WhatsApp, pagati presso Messaging Me',
       corps: [
         'Buongiorno,',
-        'Il piano dello spazio {{espace}} è attivo: può pagare i suoi messaggi WhatsApp presso Messaging Me, senza carta presso Meta, 30 € al mese per numero, IVA esclusa. La linea di credito è disponibile su richiesta: ci scriva dalla pagina Assistenza della console.',
+        'Il piano dello spazio {{espace}} è attivo: può pagare i suoi messaggi WhatsApp presso Messaging Me, senza carta presso Meta, {{prix_ligne}} al mese per numero, IVA esclusa. La linea di credito è disponibile su richiesta: ci scriva dalla pagina Assistenza della console.',
         'Un numero collegato senza l’app WhatsApp Business mantiene le sue conversazioni, i suoi modelli vengono copiati e la loro qualità riparte da zero; i messaggi di un numero che resta nell’app si pagano ancora con la sua carta presso Meta.',
       ].join('\n\n'),
       bouton: 'Scrivi all’assistenza',
@@ -395,7 +395,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Pro, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
-        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} € al mese, IVA esclusa ({{prix_pack_an}} € all’anno, IVA esclusa, con Pro annuale), con un clic dalla pagina Piano. Il piano Business va oltre: lo richieda dalla stessa pagina.',
+        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa ({{prix_pack_an}} all’anno, IVA esclusa, con Pro annuale), con un clic dalla pagina Piano. Il piano Business va oltre: lo richieda dalla stessa pagina.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',
     },
@@ -404,7 +404,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Lo spazio {{espace}} ha raggiunto i {{limite}} contatti consentiti dal piano Pro, compresi quelli che le hanno scritto per primi: la creazione o l’importazione di un contatto viene rifiutata, e un nuovo cliente che le scrive non entra più in Messaging Me (il suo messaggio non vi viene registrato, e i suoi agenti IA non gli rispondono).',
-        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} € al mese, IVA esclusa ({{prix_pack_an}} € all’anno, IVA esclusa, con Pro annuale), con un clic dalla pagina Piano: il limite aumenta appena il pagamento è accettato. Il piano Business va oltre; in alternativa, elimini i contatti che non le servono più.',
+        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa ({{prix_pack_an}} all’anno, IVA esclusa, con Pro annuale), con un clic dalla pagina Piano: il limite aumenta appena il pagamento è accettato. Il piano Business va oltre; in alternativa, elimini i contatti che non le servono più.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',
     },
@@ -431,7 +431,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Business, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
-        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} € al mese, IVA esclusa, con un clic dalla pagina Piano.',
+        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa, con un clic dalla pagina Piano.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',
     },
@@ -440,7 +440,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Lo spazio {{espace}} ha raggiunto i {{limite}} contatti consentiti dal piano Business, compresi quelli che le hanno scritto per primi: la creazione o l’importazione di un contatto viene rifiutata, e un nuovo cliente che le scrive non entra più in Messaging Me (il suo messaggio non vi viene registrato, e i suoi agenti IA non gli rispondono).',
-        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} € al mese, IVA esclusa, con un clic dalla pagina Piano: il limite aumenta appena il pagamento è accettato. Oppure elimini i contatti che non le servono più.',
+        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa, con un clic dalla pagina Piano: il limite aumenta appena il pagamento è accettato. Oppure elimini i contatti che non le servono più.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',
     },
@@ -459,7 +459,7 @@ export const IT: TraductionsEmails = {
       corps: [
         'Buongiorno,',
         'Un nuovo cliente le ha scritto su WhatsApp, ma lo spazio {{espace}} ha già i {{limite}} contatti consentiti dal suo piano Business: il suo messaggio non è entrato in Messaging Me. Non ha né scheda né conversazione, e i suoi agenti IA non gli hanno risposto.',
-        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} € al mese, IVA esclusa, con un clic dalla pagina Piano, oppure elimini i contatti che non le servono più, chiedendolo alla sua IA.',
+        'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa, con un clic dalla pagina Piano, oppure elimini i contatti che non le servono più, chiedendolo alla sua IA.',
         'Questo avviso viene inviato al massimo una volta al giorno.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',

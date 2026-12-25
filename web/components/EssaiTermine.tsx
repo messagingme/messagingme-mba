@@ -9,9 +9,8 @@ import { balise } from '@/lib/locale';
 import { payerPro } from '@/lib/api/offre';
 import { erreurDeChargement } from '@/lib/http';
 import { essaiTermine, jourDeFin, nomDeLOffre, type VueOffre } from '@/lib/offre';
+import { prixEn } from '@/lib/prix';
 
-/** Un prix en euros, sans centimes quand il n'en a pas (« 49 € », « 490 € »), comme la page Offre. */
-const euros = (centimes: number): string => `${(centimes / 100).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 
 /**
  * L'ÉCRAN DE L'ESSAI TERMINÉ (2026-12-18, Julien : « quand on arrive à la date tout se bloque, et là faudra déterminer
@@ -66,10 +65,10 @@ export function EssaiTermine({ tenantId, vue, admin }: { tenantId: string; vue: 
           {prix && (
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Bouton onClick={() => void payer('mois', 'mois', essai.formule)} enCours={enCours === 'mois'} disabled={enCours !== null} data-testid="essai-termine-payer-mois">
-                {t(`Reprendre ${nom}, ${euros(prix.moisCentimes)} HT par mois`, `Resume ${nom}, ${euros(prix.moisCentimes)} excl. VAT a month`)}
+                {t(`Reprendre ${nom}, ${prixEn(prix.moisCentimes, vue.devise.code)} HT par mois`, `Resume ${nom}, ${prixEn(prix.moisCentimes, vue.devise.code)} excl. VAT a month`)}
               </Bouton>
               <Bouton variante="secondaire" onClick={() => void payer('an', 'an', essai.formule)} enCours={enCours === 'an'} disabled={enCours !== null} data-testid="essai-termine-payer-an">
-                {t(`${euros(prix.anCentimes)} HT par an`, `${euros(prix.anCentimes)} excl. VAT a year`)}
+                {t(`${prixEn(prix.anCentimes, vue.devise.code)} HT par an`, `${prixEn(prix.anCentimes, vue.devise.code)} excl. VAT a year`)}
               </Bouton>
             </div>
           )}
@@ -93,7 +92,7 @@ export function EssaiTermine({ tenantId, vue, admin }: { tenantId: string; vue: 
                 : t('Un seul utilisateur vous suffit ?', 'Only one user?')}{' '}
               <button type="button" disabled={enCours !== null} onClick={() => void payer('autre', 'mois', autre)} data-testid="essai-termine-autre"
                 className="font-semibold text-brand-600 hover:underline disabled:opacity-60">
-                {t(`Formule ${nomDeLOffre(autre, t)}, ${euros(prixAutre.moisCentimes)} HT par mois`, `${nomDeLOffre(autre, t)} plan, ${euros(prixAutre.moisCentimes)} excl. VAT a month`)}
+                {t(`Formule ${nomDeLOffre(autre, t)}, ${prixEn(prixAutre.moisCentimes, vue.devise.code)} HT par mois`, `${nomDeLOffre(autre, t)} plan, ${prixEn(prixAutre.moisCentimes, vue.devise.code)} excl. VAT a month`)}
               </button>
             </p>
           )}

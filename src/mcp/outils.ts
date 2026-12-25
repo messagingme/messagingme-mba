@@ -1639,6 +1639,8 @@ export const OUTILS: OutilMcp[] = [
       'The workspace plan (free, solo, pro, business or entreprise): the features it includes, its limits (null = no limit) and '
       + 'what is used of them (contacts, automations on, members, templates sent this month), plus the upgradeUrl '
       + 'link to the plans page, and the Pro trial (essai: whether the 14-day trial is possible, and the end of a running one). '
+      + 'Every price is in cents, excluding tax, in the workspace currency (devise.code: eur, usd, gbp, brl or try; an admin can '
+      + 'change it on the console Plan page until a first subscription, figee true after). '
       + 'grille gives the plans side by side; Solo (the console for a single user, 250 contacts, no provided number '
       + 'included) is in it, with its price in prixSolo, only while it is on sale. Solo and Pro are paid online (subscribe_pro, '
       + 'formule solo or pro); Business and Entreprise are set up by '

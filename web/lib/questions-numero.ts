@@ -6,6 +6,7 @@
  * Plus aucune voie par QR code.
  */
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from './partage/aide-connexion';
+import { TARIFS_HT, type Devise } from './partage/devises';
 
 type Texte = { readonly fr: string; readonly en: string };
 
@@ -15,8 +16,8 @@ export const META_BUSINESS_URL = 'https://business.facebook.com/';
 /**
  * LA PREMIÈRE QUESTION, LA FORMULE (lot 3b, Julien, 2026-11-09 : le premier écran d'un espace neuf « commence par les
  * quatre cartes de la vitrine », l'essai du Pro « bien visible »). La question, son aide et les quatre cartes, aux mots de
- * la vitrine (`scripts/vitrine/tunnel-textes.ts`, `tests/questions-numero-vitrine.test.ts`) ; les prix sont ceux du
- * code, que la vitrine lit, et le test les tient égaux. Les boutons, eux, sont ceux de la console (`ChoixOffre`).
+ * la vitrine (`scripts/vitrine/tunnel-textes.ts`, `tests/questions-numero-vitrine.test.ts`) ; les prix sont ceux de la
+ * grille, dans la devise de l'espace (`prixDeLaCarte`), et le test tient ceux de la vitrine égaux en euros. Les boutons, eux, sont ceux de la console (`ChoixOffre`).
  */
 export const QUESTION_OFFRE = {
   texte: { fr: 'Quelle formule voulez-vous ?', en: 'Which plan do you want?' },
@@ -30,13 +31,13 @@ export type FormuleChoisie = 'free' | 'solo' | 'pro' | 'business' | 'entreprise'
 
 export const CARTES_OFFRE: ReadonlyArray<{
   readonly offre: FormuleChoisie; readonly libelle: Texte; readonly titre: Texte; readonly badge?: Texte;
-  /** Le prix en grand, son unité dessous, et une ligne au pied (Free : ce qu'il faut pour s'en servir), 2026-11-13. */
-  readonly prix: Texte; readonly unite?: Texte; readonly note?: Texte;
+  /** L'unité sous le prix, et une ligne au pied (Free : ce qu'il faut pour s'en servir), 2026-11-13. */
+  readonly unite?: Texte; readonly note?: Texte;
   readonly plus: readonly Texte[]; readonly moins: readonly Texte[];
 }> = [
   {
     offre: 'free', libelle: { fr: 'Free', en: 'Free' }, titre: { fr: 'Free', en: 'Free' },
-    prix: { fr: '0 €', en: '€0' }, unite: { fr: 'sans limite de durée', en: 'with no time limit' },
+    unite: { fr: 'sans limite de durée', en: 'with no time limit' },
     note: { fr: 'Besoin d’un IDE ou de Claude Code / Codex', en: 'Needs an IDE or Claude Code / Codex' },
     plus: [], moins: [],
   },
@@ -45,27 +46,31 @@ export const CARTES_OFFRE: ReadonlyArray<{
     offre: 'solo', libelle: { fr: 'Solo', en: 'Solo' }, titre: { fr: 'Solo', en: 'Solo' },
     // Son essai (2026-12-17), aux mots de la vitrine ; la console ne le montre qu'à un espace qui y a droit (`ChoixOffre`).
     badge: { fr: '7 jours d’essai gratuit', en: '7-day free trial' },
-    prix: { fr: '15 €', en: '€15' }, unite: { fr: 'par mois', en: 'a month' },
+    unite: { fr: 'par mois', en: 'a month' },
     note: { fr: 'Pour un seul utilisateur', en: 'For a single user' },
     plus: [], moins: [],
   },
   {
     offre: 'pro', libelle: { fr: 'Pro', en: 'Pro' }, titre: { fr: 'Pro', en: 'Pro' },
     badge: { fr: '14 jours d’essai gratuit', en: '14-day free trial' },
-    prix: { fr: '49 €', en: '€49' }, unite: { fr: 'par mois', en: 'a month' },
+    unite: { fr: 'par mois', en: 'a month' },
     plus: [], moins: [],
   },
   {
     offre: 'business', libelle: { fr: 'Business', en: 'Business' }, titre: { fr: 'Business', en: 'Business' },
-    prix: { fr: '349 €', en: '€349' }, unite: { fr: 'par mois', en: 'a month' },
+    unite: { fr: 'par mois', en: 'a month' },
     plus: [], moins: [],
   },
   {
     offre: 'entreprise', libelle: { fr: 'Entreprise', en: 'Enterprise' }, titre: { fr: 'Entreprise', en: 'Enterprise' },
-    prix: { fr: 'Sur devis', en: 'On quote' },
     plus: [], moins: [],
   },
 ];
+
+/** Le prix en grand d'une carte, HT par mois et en centimes ; `null` : l'Entreprise, sur devis. */
+export const prixDeLaCarte = (offre: FormuleChoisie, devise: Devise): number | null =>
+  (offre === 'entreprise' ? null : offre === 'free' ? 0 : TARIFS_HT[devise][offre].mois);
+export const SUR_DEVIS: Texte = { fr: 'Sur devis', en: 'On quote' };
 
 /**
  * QUI PAIE META, juste après l'offre (révision du Crédit WhatsApp, lot B, textes validés par Julien le 2026-11-06) : deux
@@ -104,10 +109,11 @@ export const QUESTION_PAIEMENT = {
   },
   credit: {
     titre: { fr: 'Ligne de crédit', en: 'Credit line' },
-    texte: {
-      fr: 'Vous prépayez vos messages chez Messaging Me, sans carte chez Meta : 30 € par numéro et par mois, avec la formule Pro ou Business.',
-      en: 'You prepay your messages at Messaging Me, with no card at Meta: €30 per number per month, with the Pro or Business plan.',
-    },
+    /** `prix` : l'option (`ligneCredit`), écrite dans la devise de l'espace. */
+    texte: (prix: string): Texte => ({
+      fr: `Vous prépayez vos messages chez Messaging Me, sans carte chez Meta : ${prix} par numéro et par mois, avec la formule Pro ou Business.`,
+      en: `You prepay your messages at Messaging Me, with no card at Meta: ${prix} per number per month, with the Pro or Business plan.`,
+    }),
   },
   grisee: {
     free: { fr: 'Avec la formule Pro.', en: 'With the Pro plan.' },
@@ -343,7 +349,7 @@ export const LOGO_WHATSAPP_BUSINESS = '/logos/whatsapp-business.png';
 
 /**
  * LES ÉTAPES À VENIR DU NUMÉRO FOURNI (Julien, 2026-11-17, lot 4) : sous son paiement, la première en cours et les
- * suivantes grisées, pour voir qu'après les 3,50 € viennent le numéro et la fenêtre de Meta.
+ * suivantes grisées, pour voir qu'après le paiement viennent le numéro et la fenêtre de Meta.
  */
 export const ETAPES_A_VENIR = {
   payer: { fr: 'Payer le numéro', en: 'Pay for the number' },
@@ -411,15 +417,19 @@ export const ISSUE_FOURNI_APPLICATION = {
  * LE PRIX DU NUMÉRO FOURNI, SELON LA FORMULE (Julien, 2026-11-17, lot 5 : « quand tu as choisi le Pro, ne pas parler du
  * Free »). La vitrine le montre sous la formule choisie (le `prix` de ses issues), la console selon l'espace : inclus,
  * en essai du Pro, ou Free. `free` et `pro`, les mêmes mots que la vitrine (`tests/questions-numero-vitrine.test.ts`).
+ * Les prix arrivent écrits, dans la devise de l'espace : le numéro, puis la formule Pro au mois et à l'année.
  */
 export const PRIX_NUMERO_FOURNI = {
-  free: { fr: 'Ce numéro coûte 3,50 € par mois en formule Free, et il est inclus en formule Pro.', en: 'This number costs €3.50 a month with the Free plan, and is included in Pro.' },
-  pro: {
-    fr: 'Pendant les 14 jours d’essai de la formule Pro, ce numéro se paie 3,50 €, déduits de votre première facture de formule Pro (49 € par mois, ou 490 € à l’année). Sans formule Pro au bout de l’essai, ces 3,50 € ne vous sont pas remboursés.',
-    en: 'During the 14-day Pro trial, this number costs €3.50, deducted from your first Pro plan invoice (€49 a month, or €490 a year). Without the Pro plan at the end of the trial, these €3.50 are not refunded.',
-  },
+  free: (numero: string): Texte => ({
+    fr: `Ce numéro coûte ${numero} par mois en formule Free, et il est inclus en formule Pro.`,
+    en: `This number costs ${numero} a month with the Free plan, and is included in Pro.`,
+  }),
+  pro: (numero: string, mois: string, an: string): Texte => ({
+    fr: `Pendant les 14 jours d’essai de la formule Pro, ce numéro se paie ${numero}, déduits de votre première facture de formule Pro (${mois} par mois, ou ${an} à l’année). Sans formule Pro au bout de l’essai, ces ${numero} ne vous sont pas remboursés.`,
+    en: `During the 14-day Pro trial, this number costs ${numero}, deducted from your first Pro plan invoice (${mois} a month, or ${an} a year). Without the Pro plan at the end of the trial, these ${numero} are not refunded.`,
+  }),
   inclus: { fr: 'Inclus dans votre offre : rien à payer.', en: 'Included in your plan: nothing to pay.' },
-} as const satisfies Record<string, Texte>;
+} as const;
 
 /**
  * Un numéro à soi installé dans l'application, puis gardée : le titre de l'issue de la vitrine, et un avertissement d'une
