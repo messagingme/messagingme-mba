@@ -99,6 +99,8 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/outils/simulateur-couts-whatsapp/': '/en/tools/whatsapp-cost-calculator/',
   // Le carrefour des outils gratuits (2026-12-16), en tête de leur cascade dans Ressources.
   '/outils/': '/en/tools/',
+  // Le globe des clients (2026-12-25) : les pays allumés viennent de l'API, en direct ; le lien est en pied de page.
+  '/nos-clients-dans-le-monde/': '/en/our-customers-worldwide/',
   // Le centre d'aide : ses deux langues viennent des fiches et de leur version anglaise (npm run vitrine:aide).
   ...jumellesAide(),
 };

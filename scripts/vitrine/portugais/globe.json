@@ -1,0 +1,14 @@
+[
+ {"contexte":"data-compte=\"Nos clients répondent depuis {n} pays.\"","pt":"data-compte=\"Nossos clientes respondem de {n} países.\""},
+ {"contexte":"data-heure=\"Il y est {h}\" data-nouveau=\"Nouveau client, {n}\"","pt":"data-heure=\"Lá são {h}\" data-nouveau=\"Novo cliente, {n}\""},
+ {"contexte":"data-arreter=\"Arrêter la rotation\" data-reprendre=\"Reprendre la rotation\"","pt":"data-arreter=\"Parar a rotação\" data-reprendre=\"Retomar a rotação\""},
+ {"fr":"Où sont nos clients WhatsApp, en direct · Messaging Me","pt":"Onde estão nossos clientes WhatsApp, ao vivo · Messaging Me"},
+ {"fr":"Un globe en direct : chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging Me. Cherchez votre indicatif, ou allumez-le.","pt":"Um globo ao vivo: cada luz é um país onde uma empresa conectou seu número de WhatsApp à Messaging Me. Procure o seu código de país, ou acenda-o."},
+ {"fr":"Nos clients dans le monde","pt":"Nossos clientes no mundo"},
+ {"fr":"Nos clients, en direct.","pt":"Nossos clientes, ao vivo."},
+ {"fr":"Chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging&nbsp;Me, d’après son indicatif. Le côté clair est celui où il fait jour, en ce moment.","pt":"Cada luz é um país onde uma empresa conectou seu número de WhatsApp à Messaging&nbsp;Me, pelo código do país. O lado claro é onde é dia, neste momento."},
+ {"fr":"Dernier arrivé&nbsp;:","pt":"Último a chegar:"},
+ {"fr":"Les pays de nos clients et leur indicatif","pt":"Os países dos nossos clientes e seus códigos"},
+ {"fr":"Votre indicatif n’y est pas encore&nbsp;?","pt":"O seu código ainda não está aqui?"},
+ {"fr":"Allumer mon pays","pt":"Acender meu país"}
+]

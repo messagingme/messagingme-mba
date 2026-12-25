@@ -1,0 +1,49 @@
+/* Le globe des clients (/nos-clients-dans-le-monde/ et ses jumelles) : une seule page par langue, donc sa feuille à part.
+   Tout est préfixé gl-. À gauche ce qui se lit, à droite la Terre, collante : la liste défile à côté d'elle. */
+.gl-bord{overflow:clip}
+.gl-page{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:12px;padding-top:44px;padding-bottom:88px}
+.gl-tete{grid-column:1;padding-right:12px}
+.gl-suite{grid-column:1;padding-right:12px}
+.gl-scene{grid-column:2;grid-row:1 / 3;position:sticky;top:84px;align-self:start;height:min(calc(100vh - 100px),800px);margin:-30px calc(min(0px,(1280px - 100vw) / 2 + 12px)) 0 0}
+.gl-scene[hidden]{display:none}
+.gl-titre{min-height:2.1em}
+.gl-chapeau{margin:20px 0 0;max-width:33em;color:var(--muted);font-size:1.06rem;text-wrap:pretty}
+.gl-direct{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:22px 0 0;font-weight:600}
+.gl-direct[hidden]{display:none}
+.gl-direct i{flex:none;width:9px;height:9px;border-radius:50%;background:#17C74E;box-shadow:0 0 0 4px rgb(23 199 78 / .22)}
+.gl-dernier{padding:0;border:0;background:none;color:#5BEB8B;font:inherit;font-weight:700;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:rgb(91 235 139 / .4);text-underline-offset:4px}
+.gl-dernier:hover{text-decoration-color:currentColor}
+.gl-codes{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:24px 16px}
+.gl-codes[hidden]{display:none}
+.gl-codes button{display:block;width:100%;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.gl-codes strong{display:block;font-size:1.9rem;line-height:1;letter-spacing:-.045em;font-weight:800;font-variant-numeric:tabular-nums;transition:color .15s}
+.gl-codes span{display:block;margin-top:6px;color:var(--muted);font-size:.94rem;font-weight:500;line-height:1.3}
+.gl-codes button:is(:hover,.on) strong{color:#5BEB8B}
+.gl-codes button:is(:hover,.on) span{color:var(--ink)}
+.gl-page button:focus-visible{outline:2px solid #FFFFFF;outline-offset:6px;border-radius:4px}
+.gl-fin{display:flex;flex-wrap:wrap;align-items:center;gap:16px 26px;margin-top:52px;padding-top:28px;border-top:1px solid var(--line)}
+.gl-fin h2{margin:0;font-size:1.22rem;line-height:1.3;letter-spacing:-.02em}
+.gl-scene canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gl-plan{touch-action:pan-y;cursor:grab}
+.gl-plan.sur{cursor:pointer}
+.gl-plan.tenu{cursor:grabbing}
+.gl-fiche,.gl-annonce{position:absolute;left:0;top:0;pointer-events:none;opacity:0;transition:opacity .18s;will-change:transform}
+.gl-fiche.on,.gl-annonce.on{opacity:1}
+.gl-fiche.cache,.gl-annonce.cache{opacity:0}
+.gl-fiche{padding:14px 20px 15px;border-radius:16px;background:#FFFFFF;color:#0B0B45;text-align:center;white-space:nowrap;box-shadow:0 18px 44px -12px rgb(0 2 20 / .8)}
+.gl-fiche strong{display:block;font-size:2.1rem;line-height:1;letter-spacing:-.045em;font-weight:800}
+.gl-fiche span{display:block;margin-top:7px;font-weight:700;line-height:1.3}
+.gl-fiche small{display:block;color:#565A83;font-size:.88rem;line-height:1.35}
+.gl-annonce{margin:0;padding:10px 18px;border-radius:999px;background:#17C74E;color:#FFFFFF;font-weight:700;white-space:nowrap;box-shadow:0 14px 36px -10px rgb(0 2 20 / .8)}
+.gl-pause{position:absolute;right:max(24px,calc((100vw - 1280px) / 2 + 12px));bottom:4px;padding:6px 0;border:0;background:none;color:var(--muted);font:inherit;font-size:.88rem;cursor:pointer}
+.gl-pause:hover{color:var(--ink)}
+.gl-pause[hidden]{display:none}
+@media (max-width:900px){
+  .gl-page{display:block;padding-top:22px;padding-bottom:64px}
+  .gl-tete,.gl-suite{padding-right:0}
+  .gl-titre{min-height:0}
+  .gl-scene{position:relative;top:0;height:min(104vw,620px);margin:10px calc(var(--g) * -1) 0}
+  .gl-pause{right:var(--g);bottom:-6px}
+  .gl-codes{margin-top:30px;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){.gl-fiche,.gl-annonce,.gl-codes strong{transition:none}}

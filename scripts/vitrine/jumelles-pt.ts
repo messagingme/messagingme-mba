@@ -72,6 +72,7 @@ export const JUMELLES_PT: Readonly<Record<string, string>> = {
   '/outils/': '/pt/ferramentas/',
   '/outils/widget-whatsapp/': '/pt/ferramentas/widget-whatsapp/',
   '/outils/simulateur-couts-whatsapp/': '/pt/ferramentas/calculadora-de-custos-whatsapp/',
+  '/nos-clients-dans-le-monde/': '/pt/nossos-clientes-no-mundo/',
   // Le centre d'aide (2026-12-17, lot B) : les fiches publiques, le guide du numéro et le dépannage.
   '/aide/': '/pt/ajuda/',
   '/aide/guide-du-numero-whatsapp/': '/pt/ajuda/guia-do-numero-whatsapp/',

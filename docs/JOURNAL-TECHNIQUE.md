@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : un globe montre où sont les clients, en direct
+
+Julien : « une page sur notre site […] qui genererait en direct un planisphere de là ou sont nos clients selon l'indicatif. je veux un truc stylé ! »
+Plan `docs/superpowers/plans/2026-12-25-globe-des-clients.md`, en direct, une relecture. Ses choix : un globe, des pays sans nombre, tout numéro relié
+(Free comprise), un lien en pied de page.
+
+- **Une page publique dit ce que sa route rend, pas ce que son dessin montre.** La route ne rend donc que des pays et le dernier arrivé : un compte ou
+  une date auraient été lisibles par n'importe qui, même jamais affichés.
+- **Un indicatif n'est pas toujours celui du client.** Un numéro que nous fournissons porte le nôtre : il aurait allumé notre pays à la place du sien.
+- **Un espace où l'équipe est membre reste celui d'un client.** L'exclure à la présence d'une de nos adresses éteignait les clients que nous aidons ;
+  il ne sort que si tous ses membres actifs sont de l'équipe.
+
 ## 2026-12-25 : l'indonésien partout, l'arabe à l'arrivée (migration 0391)
 
 Julien : « dans le tunnel de la console, possible de rajouter 2 autres langues, indonesien et arabe ? », puis, sur l'étendue de l'arabe, « Tunnel

@@ -174,6 +174,13 @@ dollar étant une indication au taux de la BCE, daté sur la page. Il explique c
 pour tout métier, et mentionne la ligne de crédit sans son prix. Chaque outil se
 termine sur ce que fait Messaging Me de plus et un bouton Démarrer.
 
+✅ **La vitrine montre où sont ses clients, en direct** (`/nos-clients-dans-le-monde/`, `/en/our-customers-worldwide/`,
+`/pt/nossos-clientes-no-mundo/`), par un lien en pied de page. Un globe qui tourne, clair là où il fait jour, avec
+l'indicatif de chaque pays où une entreprise a relié son numéro WhatsApp, formule Free comprise. Survoler, toucher ou
+atteindre au clavier un indicatif de la liste amène la Terre sur son pays, avec l'heure qu'il y est ; on la tourne aussi à
+la main. Un pays qui s'allume s'annonce sur la page ouverte, dans la minute. La page dit des pays et le dernier
+arrivé, jamais combien de clients ni lesquels. Un numéro que nous fournissons n'allume rien : son indicatif est le nôtre.
+
 ✅ **La vitrine a sa page Intégrations** (2026-10-24) : `app.messagingme.fr/integrations/`, jumelle `/en/integrations/`,
 au menu « Ressources ». Les CRM en tête (HubSpot, Salesforce, Dynamics 365), puis Shopify, Claude Code, Codex et « vos
 autres outils » (API, webhooks, MCP), un logo et une ligne chacun. Shopify mène à la page « Boutiques Shopify », HubSpot à son guide
