@@ -11,7 +11,8 @@ Julien : « fais en sorte que les personnes recoivent les mails dans leur langue
 toutes nos langues ; c'est la langue retenue pour la personne qui était fausse. Un implémenteur, une relecture.
 
 - **La règle du 23 décembre ne rattrapait personne.** Elle donne la langue du pays à la première liaison d'un numéro, donc jamais à
-  qui l'avait relié avant : 19 comptes sont passés de l'anglais à la langue de leur numéro, par les fonctions du produit, à blanc d'abord.
+  qui l'avait relié avant : 19 comptes sont passés de l'anglais à la langue de leur numéro, par les fonctions du produit, à blanc d'abord,
+  puis trois de plus le soir même, quand la console s'est ouverte à l'arabe et à l'indonésien : chaque langue ajoutée refait le compte.
 - **La vitrine anglaise imposait l'anglais.** Elle est la seule page qu'un Allemand, un Espagnol, un Italien ou un Turc puisse lire, et
   tous ses liens portent `?lang=en`, que la console prenait pour un choix. Combien de personnes : non mesuré, l'adresse n'est pas gardée.
 - **Deux e-mails vivaient hors du catalogue**, donc hors de ses langues : la sécurité de WooCommerce (français et anglais) et le

@@ -64,6 +64,9 @@ signe un mode que pour une reprise que l'état prouve.
   l'envoi, lui, lit la bonne langue.
 - Inscrit en anglais par choix, un Allemand qui ouvre le lien de confirmation dans un AUTRE navigateur lit la page en allemand ; ses e-mails
   restent en anglais.
+- Les textes en indonésien et en arabe de ces deux e-mails (`AVIS_WOO`, `TEST_BOITE`) n'ont été relus par personne dont c'est la langue.
+- `web/lib/doc-md.test.ts` range ses pages dans une liste commune (`enMd`) : rejoué par `--retry` après un délai dépassé, il compte une page en
+  trop. Les ranger par nom.
 
 ## 🟡 L'aide WhatsApp n'écrit plus en premier : ce qui reste à retirer (2026-12-24)
 
