@@ -65,6 +65,13 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 3
 - **Aucun essai réel** dans Claude Code ni dans Codex au moment du push : que Claude donne le lien sans poser de question
   se vérifie à l'essai (`docs/prive/ESSAIS-REELS.md`).
 
+## 🟡 L'agent IA lit six fiches : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+- **L'index HNSW d'`agent_knowledge` ne sert aucune requête** (migration 0110) : le rappel par le sens trie toutes les fiches de l'agent, avant ce lot comme
+  après (30 ms sur la plus grosse base, plan lu en production). Il coûte à chaque vectorisation : `drop index concurrently`, hors transaction.
+- **Sans vectorisation, l'agent de l'espace d'aide reçoit jusqu'à douze fiches** (six des siennes, six de l'aide : `src/aide/pour-l-agent.ts`), que seule la
+  borne d'octets retient. Les couper à six ferait taire l'une des deux familles.
+
 ## 🟡 Le lien de connexion sans mode : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 1. La page pose les questions, le serveur ne

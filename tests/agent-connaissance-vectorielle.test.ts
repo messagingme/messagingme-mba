@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
-import { chercherConnaissance, type RechercheSemantique } from '../src/agent/resolvers/connaissance';
+import { borner } from '../src/agent/executor';
+import { chercherConnaissance, CORPS_MAX, type RechercheSemantique } from '../src/agent/resolvers/connaissance';
 import type { FicheTrouvee, KnowledgeStore } from '../src/agent/knowledge';
 
 /**
@@ -88,11 +90,65 @@ describe('🔴 LE GAIN : une fiche sans aucun mot commun est enfin trouvée', ()
     expect(titres(r)).toEqual(['titre-b', 'titre-a']);
   });
 
-  it('au plus TROIS fiches, quel que soit le nombre de candidats', async () => {
-    // La borne du contexte envoyé au modèle ne bouge pas d'un octet : ce qui change, c'est QUELLES fiches.
-    const cinq = [lexicale('a'), lexicale('b'), lexicale('c'), lexicale('d'), lexicale('e')];
-    const r = await chercherConnaissance(store(cinq), CTX, 'question', recherche([0.9, 0.8, 0.7, 0.6, 0.5]));
-    expect(titres(r)).toHaveLength(3);
+  it('au plus SIX fiches, les mieux notées, quel que soit le nombre de candidats', async () => {
+    // Trois jusqu'au 2026-12-25 : la bonne fiche sortait 4e ou 5e, et l'agent d'un site répondait à côté.
+    const huit = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => lexicale(id));
+    const r = await chercherConnaissance(store(huit), CTX, 'question', recherche([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]));
+    expect(titres(r)).toEqual(['titre-h', 'titre-g', 'titre-f', 'titre-e', 'titre-d', 'titre-c']);
+  });
+});
+
+describe('🔴 jamais deux fois le même texte : un site répète ses blocs d’une page à l’autre', () => {
+  const bloc = (id: string, page: string, titre = 'Nous contacter'): FicheTrouvee => ({
+    ...lexicale(id), titre, corps: 'Notre équipe vous répond du lundi au vendredi.', sourceUrl: `https://exemple.fr/${page}`,
+  });
+  const toutBon = () => vi.fn(async (_q: string, fiches: Array<{ texte: string }>) => ({ scores: fiches.map((_, i) => 0.9 - i / 100), coutDollars: 0.002 }));
+
+  it('la copie trouvée par le SENS ne s’ajoute pas à celle trouvée par les MOTS, et le reranker n’en note qu’une', async () => {
+    const reclasser = toutBon();
+    const r = await chercherConnaissance(
+      store([bloc('a', 'aide'), lexicale('b')], [{ ...bloc('c', 'tarifs'), similarite: 0.6 }]), CTX, 'question', recherche([], { reclasser }),
+    );
+    expect(titres(r)).toEqual(['Nous contacter', 'titre-b']);
+    expect(reclasser.mock.calls[0]![1]).toHaveLength(2);
+  });
+
+  it('sans recherche sémantique non plus', async () => {
+    const r = await chercherConnaissance(store([bloc('a', 'aide'), bloc('c', 'tarifs'), lexicale('b')]), CTX, 'question');
+    expect(titres(r)).toEqual(['Nous contacter', 'titre-b']);
+  });
+
+  it('⚠️ le même texte sous deux TITRES reste deux fiches : c’est le titre qui dit de quel produit on parle', async () => {
+    const r = await chercherConnaissance(
+      store([bloc('a', 'finance', 'MSc Finance'), bloc('b', 'marketing', 'MSc Marketing')]), CTX, 'question', recherche([], { reclasser: toutBon() }),
+    );
+    expect(titres(r)).toEqual(['MSc Finance', 'MSc Marketing']);
+  });
+});
+
+/**
+ * 🔴 Au-delà de la borne de l'outil (`max_bytes`), le tronc commun remplace TOUTE la réponse par un aperçu coupé : six fiches
+ * pleines la dépassent dès que l'écriture prend deux octets par lettre. La borne se lit dans la migration qui la pose : aucun
+ * code n'en écrit une autre.
+ */
+describe('🔴 la réponse tient dans la borne de l’outil', () => {
+  const BORNE = Number(/max_bytes\s+int\s+not null default (\d+)/.exec(readFileSync('db/migrations/0086_agent_ia.sql', 'utf8'))?.[1]);
+  const pleines = (motif: string) => ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ ...lexicale(id), corps: (motif.repeat(CORPS_MAX) + id).slice(-CORPS_MAX) }));
+  const rendu = async (motif: string) => {
+    const r = await chercherConnaissance(store(pleines(motif)), CTX, 'question', recherche([0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3]));
+    return { titres: titres(r), borne: borner(r.contenu, BORNE).contenu, contenu: r.contenu };
+  };
+
+  it('six fiches pleines en français partent toutes, sans aperçu coupé', async () => {
+    const r = await rendu('Votre numéro reste à vous, même après l’été. ');
+    expect(r.titres).toHaveLength(6);
+    expect(r.borne).toEqual(r.contenu);
+  });
+
+  it('en arabe, moins de fiches, mais entières et les mieux notées d’abord', async () => {
+    const r = await rendu('مرحبا بكم ');
+    expect(r.titres).toEqual(['titre-a', 'titre-b', 'titre-c', 'titre-d']);
+    expect(r.borne).toEqual(r.contenu);
   });
 });
 
@@ -178,7 +234,7 @@ describe('🔴 les replis : on perd le gain, jamais la garde', () => {
 
 describe('la fusion des deux rappels', () => {
   it('une fiche trouvée par les DEUX chemins n’apparaît qu’une fois', async () => {
-    // La présenter deux fois au reranker la ferait payer double et pourrait occuper deux des trois places.
+    // La présenter deux fois au reranker la ferait payer double et pourrait occuper deux places sur six.
     const meme = { ...lexicale('a'), similarite: 0.5 };
     const r = await chercherConnaissance(
       store([lexicale('a')], [meme]), CTX, 'question', recherche([0.9, 0.9]),

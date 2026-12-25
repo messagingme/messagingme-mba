@@ -1033,8 +1033,9 @@ export const OUTILS_AGENT: OutilMcp[] = [
     async executer(deps, tenantId, args) {
       const id = texteObligatoire(args, 'agent_id', 100);
       await plafondCouteux(deps, tenantId);
-      const essai = valeurOuRefus(await essayerAgent(deps.agentIa.essai, tenantId, id, { messages: args.messages }, 'mcp'));
-      return { ...essai, cout_eur: eurosDepuisMicro(essai.usage.coutMicroEur) };
+      const { appels, ...essai } = valeurOuRefus(await essayerAgent(deps.agentIa.essai, tenantId, id, { messages: args.messages }, 'mcp'));
+      // La trace en dernier : le CSM coupe un résultat trop long par la fin (`RESULTAT_MAX`), et elle seule grossit.
+      return { ...essai, cout_eur: eurosDepuisMicro(essai.usage.coutMicroEur), appels };
     },
   },
   {

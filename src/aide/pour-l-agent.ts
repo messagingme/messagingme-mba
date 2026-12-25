@@ -9,7 +9,7 @@ import type { DepotAide, FicheAide } from './fiches';
  */
 export function avecFichesDAide(propres: KnowledgeStore, aide: DepotAide, espaceAide: string | null): KnowledgeStore {
   if (espaceAide === null) return propres;
-  // Préfixé : la fusion des deux rappels se fait par identifiant, et les deux tables ont les leurs.
+  // Préfixé : les deux tables ont leurs identifiants, une fiche d'aide ne se confond pas avec une fiche de l'agent.
   const fiche = ({ id, titre, corps, termesTrouves, couverture, proximiteTitre, similarite }: FicheAide): FicheTrouvee => ({
     id: `aide:${id}`, titre, corps, sourceUrl: null, termesTrouves, couverture, proximiteTitre,
     ...(similarite === undefined ? {} : { similarite }),

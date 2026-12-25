@@ -1163,6 +1163,8 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     expect(cap.debits).toHaveLength(1);
     expect(cap.debits[0]).toMatchObject({ tenant: 't1', note: 'essai depuis le serveur MCP' });
     expect(r.json().cout_eur).toBe(Math.round(cap.debits[0]!.montant / 10_000) / 100);
+    // La trace ferme la réponse : le CSM coupe un résultat trop long par la fin, et le coût doit y échapper.
+    expect(Object.keys(r.json()).at(-1)).toBe('appels');
     await server.close();
   });
 

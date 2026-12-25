@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : l'agent IA lit six fiches, et jamais deux fois la même
+
+L'agent de notre propre site répondait « vous ne perdez rien » à qui garde son application WhatsApp Business, avec la bonne réponse dans sa base.
+Mesuré avec le code de production : elle sortait 4e ou 5e au reclassement, et l'agent n'en lisait que trois. En direct, une relecture, sans migration.
+
+- **Trois fiches, c'était le choix du premier jour (28 août), jamais remesuré.** Un site importé répond à la même question depuis plusieurs pages, et la plus
+  précise n'est pas toujours la mieux notée. Six, pour environ 10 % de crédit IA en plus par réponse.
+- **Une fiche sur cinq est une copie** (2 228 sur 10 708 ce jour-là) : un site répète son bloc de contact d'une page à l'autre, 68 fois dans une base. Écartées
+  après la limite, elles auraient gardé les places ; elles le sont dans la requête, au même temps d'exécution (30 ms sur la plus grosse base).
+- **La même fiche, c'est le même titre ET le même texte.** Deux formations peuvent partager un paragraphe entier : seul le titre dit de laquelle on parle.
+- **Six fiches pleines débordent la borne de l'outil dès que l'écriture prend deux octets par lettre**, et le tronc commun remplace alors toute la réponse
+  par un aperçu coupé. La recherche retire les moins bien notées jusqu'à tenir : six fiches pleines en français, quatre en arabe.
+- **La présélection passe de 12 à 20 fiches par rappel**, au même prix pour un client : le reclassement se paie par recherche, jusqu'à cent morceaux. À 30,
+  rien de plus.
+- **Vérifié sur quatorze vraies recherches de cinq espaces**, ancien code contre neuf, en lecture seule : tout ce que l'agent recevait lui arrive encore, et une
+  recherche qui ne rendait rien trouve une fiche. Environ 900 jetons de plus par réponse, sur 12 000.
+- **La relecture a vu ce que six fiches changent ailleurs** : la trace d'un essai d'agent double de taille, et le CSM, qui coupe un résultat trop long par la fin,
+  y perdait le coût. `test_agent` rend donc la trace en dernier.
+
+Ce que six fiches ne règlent pas : la carte « Business » de la page Tarifs. Titrée d'un seul mot, elle sort 9e ou 18e quand on demande ce que contient
+cette formule, ou n'entre pas dans la présélection ; titrée « Formule Business », elle sort 1re ou 4e. Un titre de fiche se lit hors de sa page : il doit
+dire seul de quoi il parle.
+
 ## 2026-12-25 : chacun reçoit nos e-mails dans sa langue
 
 Julien : « fais en sorte que les personnes recoivent les mails dans leur langue ». Les 76 e-mails du produit existaient déjà dans

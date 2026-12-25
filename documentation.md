@@ -1815,8 +1815,15 @@ reclassement lisent une fiche entière ; l'agent en reçoit au plus `CORPS_MAX`
 d'une fiche écrite à la main et l'écran, qui le rejoue (`web/lib/agent-connaissance.ts`). Une section plus
 longue est découpée en « (suite N) » par `empilerEnFiches`, jamais tronquée ; le CSV a son découpage à lui, par
 rangées, sous la même borne. Plus longue, une fiche serait retenue pour une phrase que l'agent ne reçoit pas.
-⚠️ Tout nouveau chemin d'écriture d'une fiche passe par cette borne. Le bot d'aide tient le même invariant à sa
-façon : `db/charger-aide.ts` charge chaque fiche du mode d'emploi plus longue que `MORCEAU_MAX` en morceaux
+⚠️ Tout nouveau chemin d'écriture d'une fiche passe par cette borne. L'agent reçoit `FICHES_RENDUES` fiches au plus,
+dans l'ordre du reclassement. 🔴 La réponse entière reste sous la borne de l'outil (`max_bytes`, 16 384 octets par défaut) :
+au-delà, `borner` (`src/agent/executor.ts`) la remplacerait par un aperçu coupé. `chercherConnaissance` retire donc les
+moins bien notées jusqu'à tenir sous `REPONSE_MAX_OCTETS`, et une base écrite en arabe ou en cyrillique en reçoit moins.
+🔴 Deux fiches au même titre et au même texte sont la même : un site répète ses blocs d'une page à l'autre. Les deux rappels
+(`src/agent/knowledge.pg.ts`) les écartent AVANT leur limite, sinon un bloc répété prendrait toutes les places, et la
+fusion se fait sur le texte, jamais sur l'identifiant. Le même texte sous deux titres reste deux fiches : c'est le titre qui
+dit de quel produit on parle. Le bot d'aide tient le même invariant de longueur à sa façon :
+`db/charger-aide.ts` charge chaque fiche du mode d'emploi plus longue que `MORCEAU_MAX` en morceaux
 `<fiche>#<n>` (`decouperFiche`, `src/aide/fiches.ts`), une étape par morceau, chacun commençant par son marqueur
 `**N. Titre.**`, et `src/aide/repondre.ts` importe la même borne ; une fiche plus courte reste entière sous sa clé.
 Une réponse cite ses sources par la clé de leur FICHIER (le `#<n>` d'un morceau retiré) et leur titre ; la console

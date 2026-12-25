@@ -24,6 +24,10 @@ interface Ligne {
  * inerte. Le verdict est rendu en code (`ficheEstPertinente`). Un terme sans lexème (« de », « le ») sort du
  * compte et du dénominateur (`numnode(...) > 0`). Deux paramètres portent les mêmes termes : le `@@` du
  * `where` prend la requête OU-ée, la forme que l'index GIN sert ; la couverture prend le tableau.
+ *
+ * 🔴 Les deux rappels écartent les copies (même titre, même texte) AVANT leur limite : un site répète ses blocs d'une page
+ * à l'autre, jusqu'à 68 fois dans une base, et un seul bloc prendrait toutes les places. Celle qui reste a une adresse si
+ * l'une d'elles en a une, et toujours la même : l'agent peut la donner au contact.
  */
 export class PgKnowledgeStore implements KnowledgeStore {
   constructor(
@@ -41,19 +45,22 @@ export class PgKnowledgeStore implements KnowledgeStore {
          select distinct plainto_tsquery('${CONFIG_RECHERCHE}'::regconfig, t) as tq
            from unnest($3::text[]) as t
           where numnode(plainto_tsquery('${CONFIG_RECHERCHE}'::regconfig, t)) > 0
+       ), distinctes as (
+         select distinct on (k.titre, k.corps) k.id, k.titre, k.corps, k.source_url,
+                (select count(*) from utiles u where k.corps_tsv @@ u.tq)::int as termes_trouves,
+                (select count(*) from utiles)::int as termes_utiles,
+                similarity(k.titre, $4) as proximite_titre
+           from agent_knowledge k
+          where k.tenant_id = $1 and k.agent_id = $2
+            and (k.corps_tsv @@ to_tsquery('${CONFIG_RECHERCHE}'::regconfig, $5)
+                 -- L operateur % d abord, parce que LUI seul utilise l index trigramme sur le titre
+                 -- (agent_knowledge_titre_trgm_idx) ; la comparaison explicite ensuite, pour que le seuil
+                 -- effectif vienne de NOTRE code et non du GUC pg_trgm.similarity_threshold, qui est un
+                 -- reglage serveur que le depot ne controle pas.
+                 or (k.titre % $4 and similarity(k.titre, $4) >= $6))
+          order by k.titre, k.corps, k.source_url nulls last
        )
-       select k.id, k.titre, k.corps, k.source_url,
-              (select count(*) from utiles u where k.corps_tsv @@ u.tq)::int as termes_trouves,
-              (select count(*) from utiles)::int as termes_utiles,
-              similarity(k.titre, $4) as proximite_titre
-         from agent_knowledge k
-        where k.tenant_id = $1 and k.agent_id = $2
-          and (k.corps_tsv @@ to_tsquery('${CONFIG_RECHERCHE}'::regconfig, $5)
-               -- L operateur % d abord, parce que LUI seul utilise l index trigramme sur le titre
-               -- (agent_knowledge_titre_trgm_idx) ; la comparaison explicite ensuite, pour que le seuil
-               -- effectif vienne de NOTRE code et non du GUC pg_trgm.similarity_threshold, qui est un
-               -- reglage serveur que le depot ne controle pas.
-               or (k.titre % $4 and similarity(k.titre, $4) >= $6))
+       select * from distinctes
         order by termes_trouves desc, proximite_titre desc
         limit $7::int`,
       [tenantId, agentId, termes, requete, termes.join(' | '), PROXIMITE_TITRE_MIN, Math.max(1, Math.floor(limite))],
@@ -74,14 +81,17 @@ export class PgKnowledgeStore implements KnowledgeStore {
    * Le rappel vectoriel : les fiches les plus proches du vecteur de la question. Elle ne juge rien : il y a
    * toujours une fiche « la moins loin », même sans réponse dans la base, et le verdict revient au reranker.
    * Une fiche pas encore vectorisée (`embedding is null`) reste trouvable par le plein texte.
+   * Le tri est exact, sur toutes les fiches de l'agent : l'index HNSW, commun à tous les espaces, ne sert pas ici.
    */
   async chercherParVecteur(tenantId: string, agentId: string, vecteur: number[], limite: number): Promise<FicheTrouvee[]> {
     if (vecteur.length === 0) return [];
     const res = await this.pool.query<{ id: string; titre: string; corps: string; source_url: string | null; similarite: string }>(
-      `select id, titre, corps, source_url, (1 - (embedding <=> $3::vector))::text as similarite
-         from agent_knowledge
-        where tenant_id = $1 and agent_id = $2 and embedding is not null
-        order by embedding <=> $3::vector
+      `select id, titre, corps, source_url, (1 - distance)::text as similarite
+         from (select distinct on (titre, corps) id, titre, corps, source_url, embedding <=> $3::vector as distance
+                 from agent_knowledge
+                where tenant_id = $1 and agent_id = $2 and embedding is not null
+                order by titre, corps, source_url nulls last) as distinctes
+        order by distance
         limit $4::int`,
       [tenantId, agentId, `[${vecteur.join(',')}]`, Math.max(1, Math.floor(limite))],
     );

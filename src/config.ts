@@ -1326,10 +1326,12 @@ const constantes = {
    */
   AGENT_RERANK_MODEL: 'cohere/rerank-v3.5',
   /**
-   * Combien de fiches le rappel remonte avant le verdict : plus que les 3 rendues au modèle, pour donner au
-   * reranker de quoi choisir ; trop large le ferait payer pour rien.
+   * Combien de fiches chacun des deux rappels (les mots, le sens) remonte avant le verdict : plus que `FICHES_RENDUES`,
+   * pour donner au reranker de quoi choisir. Il se facture par recherche jusqu'à cent morceaux de 500 jetons : deux
+   * rappels de 20 fiches pleines y tiennent, deux de 30 coûteraient double, sans rien trouver de plus (mesuré).
+   * L'agent de l'espace d'aide en cumule quatre (`src/aide/pour-l-agent.ts`) : le sien peut coûter double, à nos frais.
    */
-  AGENT_RAPPEL_CANDIDATS: 12,
+  AGENT_RAPPEL_CANDIDATS: 20,
   /** max_tokens de la réponse d'analyse (petit JSON). */
   LLM_MAX_TOKENS: 1024,
 };

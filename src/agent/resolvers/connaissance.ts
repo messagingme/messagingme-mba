@@ -9,13 +9,18 @@ import type { Scores, Vecteurs } from '../llm/recherche-client';
  * exactement ce que la production rendrait. Le message d'une requête vide reste chez chaque appelant.
  */
 
-/** Nombre de fiches rendues au modèle. Au-delà, on paie du contexte à chaque tour pour des sources que le
- *  modèle n'utilisera pas. */
-export const FICHES_RENDUES = 3;
+/** Nombre de fiches rendues au modèle : la bonne sort couramment 4e ou 5e au reclassement. Au-delà, on paie du
+ *  contexte à chaque recherche pour des sources que le modèle n'utilisera pas. */
+export const FICHES_RENDUES = 6;
 
 /**
- * Bornes de ce qui repart au modèle, fiche par fiche. Le tronc commun borne déjà la réponse entière, mais
- * remplace alors toute la structure par un aperçu : trois fiches entières rendraient une source mutilée.
+ * Octets de la réponse entière, sous la borne de l'outil (`max_bytes`, 16 384) : au-delà, le tronc commun remplace
+ * toute la structure par un aperçu coupé (`borner`). Six fiches pleines y tiennent en français, quatre en arabe.
+ */
+const REPONSE_MAX_OCTETS = 16_000;
+
+/**
+ * Borne de ce qui repart au modèle, fiche par fiche.
  * ⚠️ Elle borne aussi toute fiche écrite : `MAX_CORPS` en dérive (`src/agent/scrape.ts`), l'écran la rejoue.
  * La recherche lisant la fiche entière, une fiche plus longue serait trouvée pour une phrase que l'agent ne
  * reçoit pas ; la coupe plus bas n'est plus qu'une ceinture.
@@ -50,28 +55,26 @@ export async function chercherConnaissance(
   // Ce que les appels qui ont abouti ont coûté : un appel qui lève n'a rien rendu, ni vecteur ni coût lisible.
   const cout = { dollars: 0 };
   /**
-   * Rappel puis verdict. Sans `recherche`, ou si le Gateway échoue, le plein texte remonte trois fiches et la
-   * règle lexicale tranche.
+   * Rappel puis verdict. Sans `recherche`, ou si le Gateway échoue, le plein texte remonte `FICHES_RENDUES` fiches
+   * et la règle lexicale tranche.
    */
   const semantique = recherche ? await rappelSemantique(connaissance, ctx, requete, recherche, cout) : null;
   const large = semantique !== null;
   const lexicales = await connaissance.chercher(ctx.tenantId, ctx.agentId, requete, large ? recherche!.candidats : FICHES_RENDUES);
-  const candidates = semantique === null ? lexicales : fusionner(lexicales, semantique);
+  const candidates = fusionner(lexicales, semantique ?? []);
 
   const retenues = semantique === null
     ? candidates.filter(ficheEstPertinente)
     : await verdictReranker(candidates, requete, recherche!, cout);
   if (retenues.length === 0) return { contenu: { aucune_source: true }, sortie: SORTIE_SANS_SOURCE, coutDollars: cout.dollars };
-  return {
-    coutDollars: cout.dollars,
-    contenu: {
-      sources: retenues.map((f) => ({
-        titre: f.titre,
-        contenu: f.corps.length > CORPS_MAX ? `${f.corps.slice(0, CORPS_MAX)}...` : f.corps,
-        url: f.sourceUrl,
-      })),
-    },
-  };
+  const sources = retenues.map((f) => ({
+    titre: f.titre,
+    contenu: f.corps.length > CORPS_MAX ? `${f.corps.slice(0, CORPS_MAX)}...` : f.corps,
+    url: f.sourceUrl,
+  }));
+  // Les moins bien notées partent d'abord : mieux vaut quatre fiches entières que six dans un aperçu coupé.
+  while (sources.length > 1 && Buffer.byteLength(JSON.stringify({ sources }), 'utf8') > REPONSE_MAX_OCTETS) sources.pop();
+  return { coutDollars: cout.dollars, contenu: { sources } };
 }
 
 /**
@@ -83,7 +86,7 @@ export interface RechercheSemantique {
   vectoriser(textes: string[]): Promise<Vecteurs>;
   /** Les scores dans l'ordre des fiches, et le coût de l'appel en dollars. */
   reclasser(question: string, fiches: Array<{ texte: string }>): Promise<Scores>;
-  /** Combien de candidats le rappel remonte avant le verdict. Plus large que les 3 rendues au modèle. */
+  /** Combien de candidats le rappel remonte avant le verdict. Plus large que `FICHES_RENDUES`. */
   candidats: number;
   /** Le seuil du reranker, mesuré et re-mesurable : cf. `AGENT_RERANK_SEUIL`. */
   seuil: number;
@@ -115,15 +118,22 @@ async function rappelSemantique(
 }
 
 /**
- * Fusionne les deux rappels par identifiant, en gardant la meilleure mesure de chaque famille : une fiche
- * présentée deux fois au reranker coûterait double et pourrait occuper deux des trois places.
+ * Ce que le reranker lit d'une fiche, et ce qui dit que deux fiches sont la même : un site répète ses blocs d'une page à
+ * l'autre. Le titre en fait partie, c'est lui qui dit de quel produit parle un texte commun à plusieurs.
+ */
+const texteDe = (f: FicheTrouvee): string => `${f.titre}\n${f.corps}`;
+
+/**
+ * Fusionne les deux rappels par ce qu'une fiche dit, en gardant la meilleure mesure de chaque famille : un texte
+ * présenté deux fois au reranker coûterait double et pourrait occuper deux places.
  */
 function fusionner(lexicales: FicheTrouvee[], semantiques: FicheTrouvee[]): FicheTrouvee[] {
   const par = new Map<string, FicheTrouvee>();
   for (const f of [...lexicales, ...semantiques]) {
-    const deja = par.get(f.id);
-    if (!deja) { par.set(f.id, f); continue; }
-    par.set(f.id, {
+    const cle = texteDe(f);
+    const deja = par.get(cle);
+    if (!deja) { par.set(cle, f); continue; }
+    par.set(cle, {
       ...deja,
       termesTrouves: Math.max(deja.termesTrouves, f.termesTrouves),
       couverture: Math.max(deja.couverture, f.couverture),
@@ -152,7 +162,7 @@ async function verdictReranker(
   if (candidates.length === 0) return [];
   let scores: number[];
   try {
-    const r = await recherche.reclasser(requete, candidates.map((f) => ({ texte: `${f.titre}\n${f.corps}` })));
+    const r = await recherche.reclasser(requete, candidates.map((f) => ({ texte: texteDe(f) })));
     cout.dollars += r.coutDollars;
     scores = r.scores;
   } catch (err) {

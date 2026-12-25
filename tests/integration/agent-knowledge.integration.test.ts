@@ -179,6 +179,50 @@ describe.skipIf(!url)('recherche dans la base de connaissance (Postgres)', () =>
     const r = await store.chercher(tenantId, agentId, 'piscine parking animaux residences', 1);
     expect(r).toHaveLength(1);
   });
+
+  /**
+   * 🔴 LES COPIES S'ÉCARTENT AVANT LA LIMITE (2026-12-25). Un site répète ses blocs (contact, appel à l'action) d'une page à
+   * l'autre : 68 exemplaires du même mesurés dans une base. Écartées après la limite, elles auraient déjà pris toutes les places.
+   */
+  describe('🔴 un bloc répété sur quatorze pages ne prend qu’une place', () => {
+    const vecteur = (...tete: number[]) => `[${[...tete, ...Array<number>(1536 - tete.length).fill(0)].join(',')}]`;
+    let agent: string;
+
+    beforeAll(async () => {
+      const a = await pool.query<{ id: string }>(
+        `insert into agents (tenant_id, label, mention_ia, modele) values ($1, 'itest-kb-copies', 'Je suis une IA.', 'm') returning id`,
+        [tenantId],
+      );
+      agent = a.rows[0]!.id;
+      const ecrire = (titre: string, corps: string, url: string | null, v: string) => pool.query(
+        `insert into agent_knowledge (tenant_id, agent_id, titre, corps, source_url, embedding) values ($1, $2, $3, $4, $5, $6::vector)`,
+        [tenantId, agent, titre, corps, url, v],
+      );
+      // Le même texte collé à la main : la copie gardée doit être celle qui a une adresse.
+      await ecrire('Nous contacter', 'Notre equipe repond aux questions sur la livraison.', null, vecteur(1, 0));
+      for (let n = 1; n <= 14; n += 1) await ecrire('Nous contacter', 'Notre equipe repond aux questions sur la livraison.', `https://exemple.test/page-${n}`, vecteur(1, 0));
+      await ecrire('La livraison', 'La livraison prend deux jours.', 'https://exemple.test/livraison', vecteur(1, 0.2));
+      await ecrire('Les retours', 'Un retour suit la livraison sous trente jours.', 'https://exemple.test/retours', vecteur(1, 0.4));
+      // Le même texte sous un autre titre : une autre fiche, le titre dit de quoi l'on parle.
+      await ecrire('Le service en ligne', 'Notre equipe repond aux questions sur la livraison.', 'https://exemple.test/service', vecteur(1, 0.6));
+    });
+
+    it('par les mots', async () => {
+      const r = await store.chercher(tenantId, agent, 'equipe questions livraison', 4);
+      expect(r.map((f) => f.titre).sort()).toEqual(['La livraison', 'Le service en ligne', 'Les retours', 'Nous contacter']);
+      expect(r.find((f) => f.titre === 'Nous contacter')!.sourceUrl).toBe('https://exemple.test/page-1');
+    });
+
+    it('par le sens, de la plus proche à la moins proche', async () => {
+      const v = [1, ...Array<number>(1535).fill(0)];
+      const r = await store.chercherParVecteur(tenantId, agent, v, 4);
+      expect(r.map((f) => f.titre)).toEqual(['Nous contacter', 'La livraison', 'Les retours', 'Le service en ligne']);
+      expect(r[0]).toMatchObject({ similarite: expect.closeTo(1, 5), sourceUrl: 'https://exemple.test/page-1' });
+      // La portée ne bouge pas : ni un autre espace, ni un autre agent.
+      expect(await store.chercherParVecteur(autreTenantId, agent, v, 4)).toEqual([]);
+      expect(await store.chercherParVecteur(tenantId, autreAgentId, v, 4)).toEqual([]);
+    });
+  });
 });
 
 /**

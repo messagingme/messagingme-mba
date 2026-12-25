@@ -6029,8 +6029,12 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
 - ✅ **Et l'agent ne s'est PAS mis à inventer pour autant.** C'est le point délicat, et il a été mesuré : une
   question hors sujet (« vous vendez des vélos ? ») fait toujours remonter la fiche « la moins loin », donc la
   ressemblance seule ne peut pas servir de juge. Un second modèle note la pertinence de chaque fiche candidate,
-  et sous le seuil l'agent sort toujours par « Aucune source ». **Rien ne change dans ce qu'il reçoit** : trois
-  fiches, tronquées comme avant. Ce qui change, c'est LESQUELLES.
+  et sous le seuil l'agent sort toujours par « Aucune source ».
+- ✅ **L'agent lit jusqu'à six fiches par question, et jamais deux fois la même** (2026-12-25, trois avant). Sur
+  notre propre site, la bonne fiche sortait souvent 4e ou 5e : à « qu'est-ce que je perds si je garde mon application ? »,
+  l'agent répondait « rien », avec la réponse dans sa base. Un site répète aussi ses blocs d'une page à l'autre (contact,
+  appel à l'action) : une copie ne prend plus la place d'une autre réponse. Une réponse consomme environ 10 % de crédit IA
+  en plus. ⚠️ Ajouter des pages n'améliore pas un agent en soi : elles se disputent ces six places.
 - ⚠️ **Une fiche tout juste créée est trouvable par les MOTS à la seconde, par le SENS au bout d'une minute** :
   sa compréhension se calcule en tâche de fond. Éditer une fiche remet ce calcul à zéro, pour que sa
   compréhension ne décrive jamais un texte qu'elle n'a plus.
