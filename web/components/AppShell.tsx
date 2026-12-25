@@ -31,7 +31,9 @@ import { VoileTiroir } from './Flottant';
 import { useTiroirRetour } from '@/lib/use-tiroir-retour';
 import { UtiliserAvecIA } from './UtiliserAvecIA';
 import { useT } from '@/lib/i18n';
-import { repeterAvecGigue } from '@/lib/poll';
+import { ATTENDENT_EVENT, notifier, sonner, useCloche, vientDEntrer } from '@/lib/guet';
+import { nomSansProfil } from '@/lib/partage/visiteur';
+import { repeterAvecGigue, repeterHorsPage } from '@/lib/poll';
 import { arbresNav, groupesAOuvrir, ongletDeLaPage, accesAutorise, navPourRole, navPourOffre, navQuantiBoutique, navSansFactures, navSansHubspot, navSansKlaviyo, navSansShopify, navSansWoocommerce, navAvecLiveChat, fonctionDeLaPage, premiereDestination, type NavEntree, type Onglet } from '@/lib/nav';
 import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
@@ -77,6 +79,8 @@ function ecrireCsmOuvert(ouvert: boolean): void {
 /** Intervalle de rafraîchissement de la pastille de non-lus. Assez court pour qu'un message vu sur le
  *  téléphone apparaisse vite, assez long pour ne pas marteler l'API depuis toutes les pages. */
 const UNREAD_POLL_MS = 30_000;
+/** Le même relevé quand la cloche de l'Inbox est allumée : sur un site, on attend une minute ou deux, puis on part. */
+const CLOCHE_POLL_MS = 10_000;
 
 /**
  * Événement « le nombre de non-lus a bougé », émis par l'inbox quand elle marque un fil lu. Sans lui, la
@@ -272,19 +276,33 @@ export function AppShell({ active, fullBleed = false, pleineLargeur = false, fon
   // 🔴 PAS AVANT D'AVOIR LU L'OFFRE, ET JAMAIS QUAND ELLE FERME L'INBOX (lot 6) : la route des non-lus vit dans le module
   // de l'Inbox, une Base y prendrait un 402 toutes les 30 s, et le bandeau du refus sur chaque page.
   const inboxLisible = vueOffre !== undefined && fonctionOuverte('inbox');
+  // La cloche allumée (`ClocheInbox`), le même relevé fait le guet, plus souvent et hors de la page : une conversation qui vient d'entrer
+  // dans « À traiter » sonne et notifie, où qu'on soit dans la console. Jamais chez l'espace d'un client qu'on observe.
+  const cloche = useCloche() && session?.observation === undefined;
   useEffect(() => {
     if (!session || !inboxLisible) return;
     let alive = true;
     const lire = () => {
-      countUnreadConversations(session.tenantId)
-        .then(({ count }) => { if (alive) setUnread(count); })
+      countUnreadConversations(session.tenantId, cloche)
+        .then(({ count, attente }) => {
+          if (!alive) return;
+          setUnread(count);
+          window.dispatchEvent(new CustomEvent(ATTENDENT_EVENT, { detail: count }));
+          if (!attente || !vientDEntrer(session.tenantId, attente)) return;
+          sonner();
+          const nom = attente.nom ?? t(...nomSansProfil(attente.waId));
+          notifier(
+            { titre: t(`À traiter : ${nom}`, `To handle: ${nom}`), corps: attente.apercu ?? '', marque: `${attente.id}:${attente.depuis}` },
+            () => router.push(`/inbox?c=${attente.id}`),
+          );
+        })
         .catch(() => { /* pastille muette */ });
     };
     lire();
-    const arreter = repeterAvecGigue(lire, UNREAD_POLL_MS);
+    const arreter = cloche ? repeterHorsPage(lire, CLOCHE_POLL_MS) : repeterAvecGigue(lire, UNREAD_POLL_MS);
     window.addEventListener(UNREAD_CHANGED_EVENT, lire);
     return () => { alive = false; arreter(); window.removeEventListener(UNREAD_CHANGED_EVENT, lire); };
-  }, [session, inboxLisible]);
+  }, [session, inboxLisible, cloche, t, router]);
 
   // Quantitatif > Shopify (plan 2026-10-30, lot 2) et Scénario > Automation > Shopify (menu « Scénario », lot 7) n'existent
   // que pour un espace qui a une boutique. Lue par un admin dont l'offre ouvre l'écran : sur l'onglet Performance, les

@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowLeftIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
+  AddressBookIcon, AppleLogoIcon, ArrowBendDownRightIcon, ArrowLeftIcon, ArrowUpRightIcon, CardsThreeIcon, GpsFixIcon, ListBulletsIcon, ArrowBendUpLeftIcon, BellIcon, BellRingingIcon, BookOpenIcon, BuildingsIcon, CalendarBlankIcon, CaretDownIcon,
   CaretLeftIcon, CaretRightIcon, ChartBarIcon, ChatCircleDotsIcon, ChatCircleIcon, CheckCircleIcon,
   ClipboardTextIcon, ClockCounterClockwiseIcon, CodeIcon, CopyIcon, CursorClickIcon, DeviceMobileIcon, EnvelopeSimpleIcon, EyeIcon, FileArrowUpIcon, FlagIcon,
   FileTextIcon, FlowArrowIcon, FunctionIcon, FunnelIcon, GearIcon, GitBranchIcon, GlobeSimpleIcon, GooglePlayLogoIcon, HeadsetIcon, HourglassMediumIcon, HouseIcon,
@@ -72,6 +72,8 @@ const ICONES = {
   voir: EyeIcon,
   idee: LightbulbIcon,
   smiley: SmileyIcon,
+  cloche: BellIcon,
+  clocheActive: BellRingingIcon,
   // États.
   valide: CheckCircleIcon,
   refuse: ProhibitIcon,

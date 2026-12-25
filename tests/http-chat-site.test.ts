@@ -5,7 +5,7 @@ import type { JugementDuDefi } from '../src/auth/turnstile';
 import type { ContenuDuSite } from '../src/chat-site/contenu';
 import { FILE_ENTRANT_SITE, lireJobEntrantDuSite } from '../src/chat-site/entrant';
 import { signerVisiteur, visiteurNe } from '../src/chat-site/jeton';
-import type { MessageDuPanneau } from '../src/chat-site/lecture.pg';
+import type { EtatDuFil, MessageDuPanneau } from '../src/chat-site/lecture.pg';
 import { ACCEPTE, identifiantDePiece, POIDS_MAX } from '../src/chat-site/pieces';
 import { CSP_API } from '../src/http/entetes-securite';
 import type { FlowRow } from '../src/flow/store.pg';
@@ -68,7 +68,12 @@ interface Reglages {
   defi?: JugementDuDefi;
   place?: boolean;
   fiche?: string | null;
-  fil?: { messages: MessageDuPanneau[]; robot: boolean; existe: boolean };
+  /** Où en est son fil (`null` : il n'en a pas), ce qu'il porte, et ce qu'il n'en a pas vu. */
+  etat?: Partial<EtatDuFil> | null;
+  fil?: MessageDuPanneau[];
+  nonVus?: { combien: number; texte: string | null };
+  /** Quand l'équipe de l'espace reprend, si elle est fermée. */
+  reprise?: Date | null;
   propose?: string | null;
   /** Le formulaire que l'espace garde ; et si un message le propose à ce visiteur. */
   formulaire?: FlowRow | null;
@@ -88,7 +93,10 @@ function monter(r: Reglages = {}) {
   const queue = new FakeQueue();
   const w = r.widget === undefined ? widget() : r.widget;
   const lecture = {
-    fil: vi.fn(async (_t: string, _v: string, _d: Date | null) => r.fil ?? { messages: [], robot: true, existe: true }),
+    etat: vi.fn(async (_t: string, _v: string) => (r.etat === null ? null : { robot: true, attendEquipe: false, vuIlYaMs: 1_000, page: null, ...r.etat })),
+    noterPresence: vi.fn(async (_t: string, _v: string, _p: string | null) => {}),
+    fil: vi.fn(async (_t: string, _v: string, _d: Date | null) => r.fil ?? []),
+    nonVus: vi.fn(async (_t: string, _v: string) => r.nonVus ?? { combien: 0, texte: null }),
     reponseProposee: vi.fn(async (_t: string, _v: string, _m: string, _i: string) => r.propose ?? null),
     proposeFormulaire: vi.fn(async (_t: string, _v: string, _m: string, _f: string) => r.proposeFormulaire ?? true),
     marquerLus: vi.fn(async (_t: string, _v: string, _i: readonly string[]) => {}),
@@ -97,6 +105,7 @@ function monter(r: Reglages = {}) {
   const parCode = vi.fn(async (code: string) => [w, ...(r.ailleurs ?? [])].find((x) => x?.code === code) ?? null);
   const verifierAvecPanne = vi.fn(async (_j: string, _ip: string | null) => r.defi ?? 'accepte');
   const ranger = vi.fn(async (p: Parameters<NonNullable<ChatSiteRouteDeps['rangerPiece']>>[0]) => (r.piecesPleines ? null : identifiantDePiece(p.messageId).mediaId));
+  const reprise = vi.fn(async (_t: string) => r.reprise ?? null);
   const contacts = { aUnePlace: vi.fn(async (_t: string, _v: string) => r.place ?? true), findIdByWaId: vi.fn(async (_t: string, _v: string) => (r.fiche === undefined ? 'fiche-1' : r.fiche)) };
   app = buildServer({
     queue: new FakeQueue(),
@@ -107,7 +116,7 @@ function monter(r: Reglages = {}) {
       qrSvg: async () => '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
       presentationDeLOffre: async () => ({ badge: 'Messaging Me', apparencePersonnalisee: true }),
       formulaire: async (tenant, id) => (tenant === T && id === FORMULAIRE.id ? (r.formulaire === undefined ? FORMULAIRE : r.formulaire) : null),
-      lecture, contacts, queue, secret: SECRET,
+      lecture, reprise, contacts, queue, secret: SECRET,
       defi: r.defi === undefined ? null : { cleDuSite: '0xCLE', verificateur: { verifierAvecPanne } },
       rangerPiece: r.pieces === false ? null : ranger,
       plafonds: { messagesParMinute: 0, messagesParJour: 0, fichiersParJour: 0, nouveauxParReseau: 0, nouveauxParEspace: 0, ...r.plafonds },
@@ -116,7 +125,7 @@ function monter(r: Reglages = {}) {
       telecharger: r.telecharger ?? (async () => ({ refus: 'pas de réseau dans un test' })),
     },
   });
-  return { app, queue, lecture, parCode, verifierAvecPanne, contacts, ranger };
+  return { app, queue, lecture, reprise, parCode, verifierAvecPanne, contacts, ranger };
 }
 
 const premier = { numero: NUMERO, texte: 'bonjour', appui: null, ouvertureVue: false, naissance: { cle: CLE, defi: 'preuve' } };
@@ -311,7 +320,7 @@ describe('le jeton', () => {
   });
 
   it('🔴 une fiche effacée ne renaît pas sous son ancien jeton ; un jeton tout neuf attend que la fiche naisse', async () => {
-    const { queue } = monter({ fiche: null, fil: { messages: [], robot: false, existe: false } });
+    const { queue } = monter({ fiche: null, etat: null });
     expect(refus(await poster(suivant, connu(VIEUX)))).toEqual([410, 'conversation_effacee']);
     expect(refus(await lire(connu(VIEUX)))).toEqual([410, 'conversation_effacee']);
     expect(queue.enqueued).toHaveLength(0);
@@ -320,7 +329,7 @@ describe('le jeton', () => {
   });
 
   it('une conversation purgée dont la fiche demeure se lit vide', async () => {
-    monter({ fil: { messages: [], robot: false, existe: false } });
+    monter({ etat: null });
     expect((await lire(connu(VIEUX))).json()).toEqual({ messages: [], robot: false });
   });
 });
@@ -564,13 +573,10 @@ describe('un fichier', () => {
 
 describe('relire', () => {
   const le = new Date('2026-12-24T09:00:00.000Z');
-  const fil = {
-    existe: true, robot: true,
-    messages: [
-      { id: `site:${V}:1`, de: 'visiteur' as const, contenu: { texte: 'bonjour' }, le, lu: true },
-      { id: 'site:7f3b0c1e-55aa-4b7e-9f0d-2f6a1b9c8d7e', de: 'site' as const, le, lu: false, contenu: { texte: 'Voici', fichier: { type: 'image' as const, adresse: 'https://cdn.exemple.test/secret.png' } } },
-    ],
-  };
+  const fil = [
+    { id: `site:${V}:1`, de: 'visiteur' as const, contenu: { texte: 'bonjour' }, le, lu: true },
+    { id: 'site:7f3b0c1e-55aa-4b7e-9f0d-2f6a1b9c8d7e', de: 'site' as const, le, lu: false, contenu: { texte: 'Voici', fichier: { type: 'image' as const, adresse: 'https://cdn.exemple.test/secret.png' } } },
+  ];
 
   it('🔴 son fil : aucune adresse de fichier n’en sort, et ce qu’il vient de voir est « lu »', async () => {
     const { lecture } = monter({ fil });
@@ -579,10 +585,10 @@ describe('relire', () => {
     expect(r.body).not.toContain('exemple.test');
     expect(r.json()).toEqual({ robot: true, messages: [
       { id: `site:${V}:1`, de: 'visiteur', contenu: { texte: 'bonjour' }, le: le.getTime() },
-      { id: fil.messages[1]!.id, de: 'site', contenu: { texte: 'Voici', fichier: { type: 'image', adresse: expect.stringMatching(/^7f3b0c1e-.*\.0\./) } }, le: le.getTime() },
+      { id: fil[1]!.id, de: 'site', contenu: { texte: 'Voici', fichier: { type: 'image', adresse: expect.stringMatching(/^7f3b0c1e-.*\.0\./) } }, le: le.getTime() },
     ] });
     expect(lecture.fil).toHaveBeenCalledWith(T, V, null);
-    expect(lecture.marquerLus).toHaveBeenCalledWith(T, V, [fil.messages[1]!.id]);
+    expect(lecture.marquerLus).toHaveBeenCalledWith(T, V, [fil[1]!.id]);
   });
 
   it('la suite seulement, avec dix secondes de recouvrement ; une date illisible relit tout', async () => {
@@ -591,6 +597,50 @@ describe('relire', () => {
     await lire(connu(), '?depuis=hier');
     await lire(connu(), '?depuis=99999999999999999999');
     expect(lecture.fil.mock.calls.map((c) => c[2]?.getTime() ?? null)).toEqual([le.getTime() - 10_000, null, null]);
+  });
+
+  it('🔴 il est là : sa page se note sans ce qui suit « ? », toutes les vingt secondes au plus, ou quand il en change', async () => {
+    const notee = async (etat: Reglages['etat'], page?: string) => {
+      await app?.close();
+      const { lecture } = monter({ etat });
+      expect((await lire({ ...connu(), ...(page ? { 'x-chat-page': page } : {}) })).statusCode).toBe(200);
+      return lecture.noterPresence.mock.calls;
+    };
+    const ICI = '/canapes/lin?jeton=secret';
+    expect(await notee({ vuIlYaMs: null }, ICI)).toEqual([[T, V, '/canapes/lin']]);
+    expect(await notee({ vuIlYaMs: 5_000, page: '/canapes/lin' }, ICI)).toEqual([]);
+    expect(await notee({ vuIlYaMs: 5_000, page: '/' }, ICI)).toEqual([[T, V, '/canapes/lin']]);
+    expect(await notee({ vuIlYaMs: 21_000, page: '/canapes/lin' }, ICI)).toEqual([[T, V, '/canapes/lin']]);
+    // Un panneau d'avant ne dit pas sa page ; un visiteur dont le fil n'est pas encore écrit n'en a pas à noter.
+    expect(await notee({ vuIlYaMs: 21_000, page: '/' })).toEqual([[T, V, null]]);
+    expect(await notee(null, ICI)).toEqual([]);
+  });
+
+  it('🔴 panneau fermé : ce qu’il n’a pas vu, sans le fil et sans rien marquer « lu » ; il est là quand même', async () => {
+    const { lecture, reprise } = monter({ fil, nonVus: { combien: 2, texte: 'Oui, sous trois jours.' }, etat: { vuIlYaMs: null, attendEquipe: true }, reprise: le });
+    const r = await lire({ ...connu(), 'x-chat-page': '/panier' }, '?ferme=1');
+    expect([r.json(), r.headers['cache-control']]).toEqual([{ nonVus: { combien: 2, texte: 'Oui, sous trois jours.' } }, 'no-store']);
+    expect(lecture.nonVus).toHaveBeenCalledWith(T, V);
+    expect([lecture.fil.mock.calls, lecture.marquerLus.mock.calls, reprise.mock.calls]).toEqual([[], [], []]);
+    expect(lecture.noterPresence.mock.calls).toEqual([[T, V, '/panier']]);
+  });
+
+  it('effacée pendant que son panneau est fermé : le même refus que panneau ouvert', async () => {
+    monter({ etat: null, fiche: null });
+    expect(refus(await lire(connu(VIEUX), '?ferme=1'))).toEqual([410, 'conversation_effacee']);
+  });
+
+  it('🔴 c’est à l’équipe de répondre et elle est fermée : quand elle reprend ; sinon rien, et ses horaires ne se lisent pas', async () => {
+    const a = monter({ etat: { robot: false, attendEquipe: true }, reprise: le });
+    expect((await lire(connu())).json()).toEqual({ messages: [], robot: false, reprise: le.getTime() });
+    expect(a.reprise.mock.calls).toEqual([[T]]);
+    await app!.close();
+    monter({ etat: { robot: false, attendEquipe: true }, reprise: null });
+    expect((await lire(connu())).json()).toEqual({ messages: [], robot: false });
+    await app!.close();
+    const c = monter({ etat: { robot: true, attendEquipe: false }, reprise: le });
+    expect((await lire(connu())).json()).toEqual({ messages: [], robot: true });
+    expect(c.reprise).not.toHaveBeenCalled();
   });
 
   it('une boucle de relectures est arrêtée, sans freiner un autre visiteur', async () => {
@@ -611,7 +661,7 @@ describe('un fichier', () => {
     const r = (await lire(connu())).json() as { messages: { contenu: ContenuDuSite }[] };
     return r.messages[0]!.contenu.fichier!.adresse;
   };
-  const filAvec = (contenu: ContenuDuSite) => ({ existe: true, robot: false, messages: [{ id: MESSAGE, de: 'site' as const, contenu, le: new Date(), lu: true }] });
+  const filAvec = (contenu: ContenuDuSite) => [{ id: MESSAGE, de: 'site' as const, contenu, le: new Date(), lu: true }];
   const ouvrir = (nom: string, range?: string) => app!.inject({ method: 'GET', url: `/chat/${CODE}/fichiers/${nom}`, headers: range ? { range } : {} });
 
   it('🔴 une vidéo se lit par plages, sans quoi un iPhone ne la lit pas', async () => {

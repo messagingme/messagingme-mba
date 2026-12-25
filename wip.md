@@ -18,11 +18,12 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## LE LIVE CHAT, TROISIÈME CANAL (CONSTRUIT, FERMÉ À TOUS ; RESTENT LES ESSAIS RÉELS, PUIS TROIS LOTS)
+## LE LIVE CHAT, TROISIÈME CANAL (CONSTRUIT, FERMÉ À TOUS ; RESTENT LES ESSAIS RÉELS, PUIS DEUX LOTS)
 
 Un visiteur du site d'un client discute par un widget, dans le même espace et sous les mêmes règles que WhatsApp (conception
 `docs/superpowers/specs/2026-12-23-live-chat-site-design.md`). Le lot 1 est le canal, le lot 2 la discussion (le widget, le panneau, la
-porte publique, l'Inbox), le lot 3 les formulaires et les fichiers du visiteur ; la console le montre là où il est permis. **Décidé par Julien le
+porte publique, l'Inbox), le lot 3 les formulaires et les fichiers du visiteur, le lot 4 l'équipe en direct (la cloche de l'Inbox, qui sert à tous
+les canaux, la présence du visiteur, le point sur la bulle, l'heure de reprise) ; la console le montre là où il est permis. **Décidé par Julien le
 2026-12-24 au soir** : un client l'ajoute quand il a déjà WhatsApp, le tunnel d'inscription n'en parle pas, un espace qui ne veut que lui
 passe par nous, et il s'appelle « Live Chat ». Tout est fermé hors de `CHAT_SITE_ESPACES`. Reste, dans cet ordre :
 - **l'essai réel du lot 1** : un scénario WhatsApp à boutons, liste, attente et agent IA, rejoué en SANDBOX depuis un téléphone,
@@ -34,8 +35,10 @@ passe par nous, et il s'appelle « Live Chat ». Tout est fermé hors de `CHAT_S
   à l'iPhone et un PDF arrivent dans l'Inbox et s'ouvrent. Un premier client peut alors l'essayer ;
 - **l'essai réel de la console** : un client qui a son numéro allume le Live Chat depuis l'Accueil, le pose sur un site et répond à son premier
   visiteur, sans aide ; un espace neuf s'inscrit sans en lire un mot ;
-- **les lots suivants**, dans l'ordre donné par Julien le 2026-12-24 : l'équipe en direct, la mise en vente, puis « Continuer sur WhatsApp ». Une
-  conception chacun, approuvée par Julien.
+- **l'essai réel du lot 4** : un visiteur écrit d'un téléphone pendant que la console est derrière un autre onglet, et la demande se prend dans la
+  minute ; panneau fermé, la réponse de l'équipe allume le point ; équipe fermée, le panneau dit quand elle reprend ;
+- **les lots suivants**, dans l'ordre donné par Julien le 2026-12-24 : la mise en vente, puis « Continuer sur WhatsApp ». Une conception chacun,
+  approuvée par Julien.
 
 ## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 2 : OUVERT À TOUTES LES OFFRES ; EN ATTENTE DE L'ESSAI RÉEL)
 

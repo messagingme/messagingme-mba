@@ -38,6 +38,8 @@ export const NOMS_ICONES = [
   'voir',
   'idee',
   'smiley',
+  'cloche',
+  'clocheActive',
   'valide',
   'refuse',
   'attention',

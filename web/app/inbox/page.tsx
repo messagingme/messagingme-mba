@@ -8,7 +8,7 @@ import { TemplatePreview } from '@/components/TemplatePreview';
 import { isCampaignEligible } from '@/lib/campaign-eligibility';
 import { dayKey, dayLabel, hourMin, jourHeure } from '@/lib/day';
 import type { ControlOwner } from '@/lib/api';
-import { CAUSES_TRADUCTION, causeDeCredit, type CauseTraduction } from '@/lib/api/inbox';
+import { CAUSES_TRADUCTION, causeDeCredit, type CauseTraduction, type PresenceDuVisiteur } from '@/lib/api/inbox';
 import type { Session } from '@/lib/session';
 import { useT, useLocale } from '@/lib/i18n';
 import { inputCls } from '@/lib/ui';
@@ -28,6 +28,9 @@ import { PieceJointeRecue } from '@/components/PieceJointeRecue';
 import { DUREE_MEDIA_RECU_JOURS_AFFICHEE, legendeDePieceJointe, natureDePieceJointe } from '@/lib/piece-jointe';
 import { InboxRcsPanel } from '@/components/InboxRcsPanel';
 import { InboxPieceJointe } from '@/components/InboxPieceJointe';
+import { ClocheInbox } from '@/components/ClocheInbox';
+import { PresenceVisiteur, VisiteurParti } from '@/components/PresenceVisiteur';
+import { poserConversationOuverte } from '@/lib/guet';
 import { InboxDossiers, libelleDossier, type DossierInbox } from '@/components/InboxDossiers';
 import { AffectationDuFil, BadgeAffectation, type AffectationFaite } from '@/components/InboxAffectation';
 import { apresAffectation, ouverteApresRechargement } from '@/lib/inbox-affectation';
@@ -745,7 +748,7 @@ function InboxInner({ session }: { session: Session }) {
       <section data-testid="inbox-liste" className="lg:flex lg:min-h-0 lg:flex-col">
         {/* Le titre nomme le DOSSIER OUVERT, pas « Conversations » : le mot était déjà l'intitulé du groupe
             dans le menu d'à côté, et deux fois le même mot côte à côte ne dit plus où l'on est. */}
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="relative mb-2 flex items-center justify-between gap-2">
           {/*
             🔴 LE TITRE NE PORTE PLUS DE NOMBRE (revue du 2026-09-09). Il affichait `conversations.length`,
             c'est-à-dire ce qui est CHARGÉ (une page de 50), juste à côté d'un menu qui affiche le vrai total
@@ -768,6 +771,7 @@ function InboxInner({ session }: { session: Session }) {
           <TitrePage className="min-w-0 truncate max-lg:flex-1" data-testid="inbox-titre-dossier">
             {libelleDossier(dossier, compteurs, t)}
           </TitrePage>
+          {session.observation === undefined && <ClocheInbox tenantId={session.tenantId} />}
           <button onClick={reload} className="shrink-0 text-xs text-brand-600 hover:underline">{t('Rafraîchir', 'Refresh')}</button>
         </div>
         {/* LA LOUPE (demande de Julien, 2026-11-26) : nom, numéro ou dernier message, dans le dossier ouvert. La croix
@@ -1426,6 +1430,9 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
    * n'existent que pour un numéro, l'écran ne les lui propose donc pas (le serveur les refuse de toute façon).
    */
   const visiteur = estAdresseDeVisiteur(conversation.waId);
+  /** Est-il encore sur le site, et sur quelle page ? Relu avec le fil ; `null` pour un numéro, ou quand on ne l'a jamais vu. */
+  const [presence, setPresence] = useState<PresenceDuVisiteur | null>(null);
+  useEffect(() => { poserConversationOuverte(conversation.id); return () => poserConversationOuverte(null); }, [conversation.id]);
   const [messages, setMessages] = useState<InboxMessage[]>([]);
   /** Les messages d'avant la connexion du numéro, repris de WhatsApp : au-dessus du fil, sous leur séparation. */
   const [repris, setRepris] = useState<InboxMessage[]>([]);
@@ -1594,6 +1601,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           .catch(() => { /* pastille d'appoint */ });
       }
       setWindowOpen(res.windowOpen);
+      setPresence(res.visiteur ?? null);
       setControlOwner(res.controlOwner);
       // La langue APPRISE du contact. Elle arrive a CHAQUE tour, y compris sur un delta vide : c'est
       // elle qui nomme la cible du bouton de traduction, et elle peut changer en cours de conversation.
@@ -1859,6 +1867,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
               affectée ». Il change dès l'affectation réussie (`apresAffectation`), même quand la conversation quitte le
               dossier affiché, ce que le sélecteur d'avant ne savait pas faire. */}
           <BadgeAffectation conversation={conversation} className="ml-2" />
+          {presence && <PresenceVisiteur presence={presence} className="ml-2" />}
         </div>
         <button type="button" onClick={() => onMenu(true)} data-testid="fil-menu" aria-expanded={menuOuvert}
           aria-label={t('Actions et détail de la conversation', 'Conversation actions and details')}
@@ -1891,6 +1900,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
               ))}
               <BadgeAffectation conversation={conversation} />
             </div>
+            {presence && <PresenceVisiteur presence={presence} className="mt-2" />}
           </div>
         )}
         {/* Sous `lg`, un geste par ligne et des cibles pour le pouce ; 16 px dans les menus, sinon un iPhone agrandit la page. */}
@@ -2171,6 +2181,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
         // conversation se resserre à côté du CSM.
         <div key="fenetre-ouverte" data-testid={TESTID_CSM.conversationRepondre(conversation.id)}
           className="flex flex-wrap items-center gap-2 border-t border-ink-100 p-3">
+          {presence && !presence.enLigne && <VisiteurParti presence={presence} />}
           {!visiteur && (
             <button
               onClick={() => setShowTemplate(true)}

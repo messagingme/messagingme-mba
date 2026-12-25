@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { estVisiteurSql } from '../crm/identity';
+import { A_TRAITER_SQL } from '../inbox/store.pg';
 import { formulairesDe, reponseDe, type ContenuDuSite } from './contenu';
 
 /** Un message tel que le panneau d'un visiteur le montre. */
@@ -13,45 +14,78 @@ export interface MessageDuPanneau {
   lu: boolean;
 }
 
+/** Où en est un fil : qui le tient, à qui c'est de parler, et son visiteur. */
+export interface EtatDuFil {
+  /** Personne de l'équipe ne le tient. */
+  robot: boolean;
+  /** L'équipe le tient, et c'est à elle de répondre. */
+  attendEquipe: boolean;
+  /** Depuis combien de temps son panneau n'a plus relu ; `null` : jamais relu. */
+  vuIlYaMs: number | null;
+  /** La page du site où il était alors ; `null` : il ne l'a pas dit. */
+  page: string | null;
+}
+
 /** Combien de messages d'un fil le panneau montre au plus. */
 const MESSAGES_MAX = 100;
+/** Le début du dernier message, que sa bulle montre panneau fermé. */
+const APERCU_MAX = 120;
 
 /**
  * CE QU'UN VISITEUR LIT, ET RIEN D'AUTRE. 🔴 La route est publique et la RLS est contournée : ces requêtes sont le seul contrôle.
  * L'espace vient du widget, le visiteur de son jeton signé, et chaque requête exige les deux, l'adresse d'un VISITEUR et le canal
  * `site` : ni le fil d'un numéro ni un message WhatsApp ou RCS ne sortent d'ici, même demandés par leur adresse.
  */
-const DU_VISITEUR = `c.tenant_id = $1 and c.wa_id = $2 and ${estVisiteurSql('$2')} and m.channel = 'site'`;
+const SON_FIL = `c.tenant_id = $1 and c.wa_id = $2 and ${estVisiteurSql('$2')}`;
+const DU_VISITEUR = `${SON_FIL} and m.channel = 'site'`;
 
 export class PgLectureDuSite {
   constructor(private readonly pool: Pick<Pool, 'query'>) {}
 
-  /**
-   * Les derniers messages du fil, du plus ancien au plus récent ; `depuis` : seulement ceux d'après. `robot` : personne de l'équipe ne
-   * le tient. `existe` : le fil est là, même sans rien de nouveau.
-   */
-  async fil(tenantId: string, visiteurId: string, depuis: Date | null): Promise<{ messages: MessageDuPanneau[]; robot: boolean; existe: boolean }> {
-    const [lignes, detenteur] = await Promise.all([
-      this.pool.query<{ meta_message_id: string; direction: 'in' | 'out'; type: string; body: string | null; contenu: ContenuDuSite | null; joint: boolean; media_nom: string | null; statut: string | null; created_at: Date }>(
-        `select m.meta_message_id, m.direction, m.type, m.body, m.contenu, m.media_id is not null as joint, m.media_nom, m.statut, m.created_at
-           from conversations c join conversation_messages m on m.conversation_id = c.id
-          where ${DU_VISITEUR} and m.meta_message_id is not null and ($3::timestamptz is null or m.created_at > $3::timestamptz)
-          order by m.created_at desc, m.id desc limit ${MESSAGES_MAX}`,
-        [tenantId, visiteurId, depuis],
-      ),
-      this.pool.query<{ control_owner: string }>('select control_owner from conversations where tenant_id = $1 and wa_id = $2', [tenantId, visiteurId]),
-    ]);
-    return {
-      messages: lignes.rows.reverse().map((l) => ({
-        id: l.meta_message_id,
-        de: l.direction === 'in' ? 'visiteur' : 'site',
-        contenu: l.contenu ?? (l.joint ? { texte: '', joint: { type: l.type, ...(l.media_nom ? { nom: l.media_nom } : {}) } } : { texte: l.body ?? '' }),
-        le: l.created_at,
-        lu: l.direction === 'in' || l.statut === 'read',
-      })),
-      robot: detenteur.rows[0]?.control_owner === 'app_workflow',
-      existe: detenteur.rows.length > 0,
-    };
+  /** Où en est le fil de ce visiteur ; `null` : il n'en a pas. */
+  async etat(tenantId: string, visiteurId: string): Promise<EtatDuFil | null> {
+    const r = await this.pool.query<{ robot: boolean; attend_equipe: boolean; vu_il_y_a_ms: number | null; page: string | null }>(
+      `select c.control_owner = 'app_workflow' as robot, (c.control_owner = 'app_human' and ${A_TRAITER_SQL}) as attend_equipe,
+              (extract(epoch from now() - c.visiteur_vu_le) * 1000)::float8 as vu_il_y_a_ms, c.visiteur_page as page
+         from conversations c where ${SON_FIL}`,
+      [tenantId, visiteurId],
+    );
+    const l = r.rows[0];
+    return l === undefined ? null : { robot: l.robot, attendEquipe: l.attend_equipe, vuIlYaMs: l.vu_il_y_a_ms, page: l.page };
+  }
+
+  /** Il est là, sur cette page. */
+  async noterPresence(tenantId: string, visiteurId: string, page: string | null): Promise<void> {
+    await this.pool.query(`update conversations c set visiteur_vu_le = now(), visiteur_page = $3 where ${SON_FIL}`, [tenantId, visiteurId, page]);
+  }
+
+  /** Les derniers messages du fil, du plus ancien au plus récent ; `depuis` : seulement ceux d'après. */
+  async fil(tenantId: string, visiteurId: string, depuis: Date | null): Promise<MessageDuPanneau[]> {
+    const lignes = await this.pool.query<{ meta_message_id: string; direction: 'in' | 'out'; type: string; body: string | null; contenu: ContenuDuSite | null; joint: boolean; media_nom: string | null; statut: string | null; created_at: Date }>(
+      `select m.meta_message_id, m.direction, m.type, m.body, m.contenu, m.media_id is not null as joint, m.media_nom, m.statut, m.created_at
+         from conversations c join conversation_messages m on m.conversation_id = c.id
+        where ${DU_VISITEUR} and m.meta_message_id is not null and ($3::timestamptz is null or m.created_at > $3::timestamptz)
+        order by m.created_at desc, m.id desc limit ${MESSAGES_MAX}`,
+      [tenantId, visiteurId, depuis],
+    );
+    return lignes.rows.reverse().map((l) => ({
+      id: l.meta_message_id,
+      de: l.direction === 'in' ? 'visiteur' : 'site',
+      contenu: l.contenu ?? (l.joint ? { texte: '', joint: { type: l.type, ...(l.media_nom ? { nom: l.media_nom } : {}) } } : { texte: l.body ?? '' }),
+      le: l.created_at,
+      lu: l.direction === 'in' || l.statut === 'read',
+    }));
+  }
+
+  /** Combien de NOS messages il n'a pas encore vus, et le dernier texte qu'ils disent. */
+  async nonVus(tenantId: string, visiteurId: string): Promise<{ combien: number; texte: string | null }> {
+    const r = await this.pool.query<{ combien: number; texte: string | null }>(
+      `select count(*)::int as combien, left((array_agg(m.body order by m.created_at desc, m.id desc) filter (where btrim(m.body) <> ''))[1], ${APERCU_MAX}) as texte
+         from conversations c join conversation_messages m on m.conversation_id = c.id
+        where ${DU_VISITEUR} and m.direction = 'out' and m.statut is distinct from 'read'`,
+      [tenantId, visiteurId],
+    );
+    return r.rows[0]!;
   }
 
   /** Ce qu'un de NOS messages du site montre, pour en servir un fichier ; `null` : pas un message du site de cet espace. */

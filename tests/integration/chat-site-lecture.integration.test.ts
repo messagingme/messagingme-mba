@@ -47,7 +47,9 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
   });
 
   const textes = async (visiteur: string, depuis: Date | null = null, espace = t): Promise<string[]> =>
-    (await site.fil(espace, visiteur, depuis)).messages.map((m) => `${m.de}:${m.contenu.texte}`);
+    (await site.fil(espace, visiteur, depuis)).map((m) => `${m.de}:${m.contenu.texte}`);
+
+  const poser = (waId: string, reglage: string) => pool.query(`update conversations set ${reglage} where tenant_id = $1 and wa_id = $2`, [t, waId]);
 
   it('🔴 son fil, dans l’ordre ; jamais celui d’un autre visiteur, du même visiteur ailleurs, ni d’un numéro', async () => {
     await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'bonjour'));
@@ -56,8 +58,7 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
     await inbox.recordInbound(voisin, entrant(V, 'site:itest-voisin', 'secret d’un autre espace'));
     await inbox.recordInbound(t, entrant(W, 'wamid.itest-lecture', 'secret d’un client'));
 
-    const fil = await site.fil(t, V, null);
-    expect(fil.messages).toEqual([
+    expect(await site.fil(t, V, null)).toEqual([
       { id: `site:${V}:1`, de: 'visiteur', contenu: { texte: 'bonjour' }, le: expect.any(Date), lu: true },
       { id: expect.stringMatching(/^site:/), de: 'site', contenu: { texte: 'Choisissez', boutons: [{ id: 'btn:0', texte: 'Oui' }] }, le: expect.any(Date), lu: false },
     ]);
@@ -79,8 +80,7 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
     const joint = (type: string, nom: string | null) => ({ ...entrant(V, `site:${V}:${type}`, `[${type}]`), type, media: { id: `site:chat_${'0a'.repeat(20)}`, mime: null, nom } });
     await inbox.recordInbound(t, joint('image', null));
     await inbox.recordInbound(t, joint('document', 'devis.pdf'));
-    const { messages } = await site.fil(t, V, null);
-    expect(messages.map((m) => m.contenu)).toEqual([{ texte: '', joint: { type: 'image' } }, { texte: '', joint: { type: 'document', nom: 'devis.pdf' } }]);
+    expect((await site.fil(t, V, null)).map((m) => m.contenu)).toEqual([{ texte: '', joint: { type: 'image' } }, { texte: '', joint: { type: 'document', nom: 'devis.pdf' } }]);
     expect(await site.contenuEnvoye(t, `site:${V}:image`)).toBeNull();
   });
 
@@ -99,11 +99,11 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
   });
 
   it('le fil d’un visiteur qui n’a jamais écrit n’existe pas ; vidé de ses messages, il existe encore', async () => {
-    expect(await site.fil(t, V, null)).toEqual({ messages: [], robot: false, existe: false });
+    expect([await site.fil(t, V, null), await site.etat(t, V)]).toEqual([[], null]);
     await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'bonjour'));
     await pool.query('delete from conversation_messages where meta_message_id = $1', [`site:${V}:1`]);
-    expect(await site.fil(t, V, null)).toMatchObject({ messages: [], existe: true });
-    expect((await site.fil(voisin, V, null)).existe).toBe(false);
+    expect([await site.fil(t, V, null), (await site.etat(t, V)) === null]).toEqual([[], false]);
+    expect(await site.etat(voisin, V)).toBeNull();
   });
 
   it('🔴 un fichier se sert d’un de NOS messages du site, dans son espace, et de rien d’autre', async () => {
@@ -118,9 +118,9 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
 
   it('qui tient la conversation : un robot, ou l’équipe', async () => {
     await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'bonjour'));
-    expect((await site.fil(t, V, null)).robot).toBe(true);
-    await pool.query(`update conversations set control_owner = 'app_human' where tenant_id = $1 and wa_id = $2`, [t, V]);
-    expect((await site.fil(t, V, null)).robot).toBe(false);
+    expect(await site.etat(t, V)).toMatchObject({ robot: true, attendEquipe: false });
+    await poser(V, `control_owner = 'app_human'`);
+    expect(await site.etat(t, V)).toMatchObject({ robot: false, attendEquipe: true });
   });
 
   it('🔴 un appui se retrouve dans ce qu’on LUI a envoyé, et rend le texte du bouton', async () => {
@@ -159,6 +159,54 @@ describe.skipIf(!url)('ce qu’un visiteur du site peut lire', () => {
       `select meta_message_id as m, statut, statut_le is not null as date from conversation_messages where meta_message_id = any($1)`, [[a.messageId, b.messageId, autre.messageId, sien]]);
     const par = new Map(statuts.rows.map((r) => [r.m, [r.statut, r.date]]));
     expect([par.get(a.messageId), par.get(b.messageId), par.get(autre.messageId), par.get(sien)]).toEqual([['read', true], [null, false], [null, false], [null, false]]);
-    expect((await site.fil(t, V, null)).messages.map((m) => m.lu)).toEqual([true, false, true]);
+    expect((await site.fil(t, V, null)).map((m) => m.lu)).toEqual([true, false, true]);
+  });
+
+  it('🔴 elle attend l’équipe : quand l’équipe tient le fil et que c’est à elle de parler, jamais autrement', async () => {
+    await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'bonjour'));
+    const attend = async (reglage: string): Promise<boolean> => {
+      await poser(V, reglage);
+      return (await site.etat(t, V))!.attendEquipe;
+    };
+    expect(await attend(`control_owner = 'app_human'`)).toBe(true);
+    // L'équipe vient de répondre ; un robot a passé la main sans que le visiteur réécrive ; « Traité » ; l'agent de Meta tient le fil.
+    expect(await attend(`last_direction = 'out'`)).toBe(false);
+    expect(await attend('escaladee_le = now()')).toBe(true);
+    expect(await attend('traitee_le = now()')).toBe(false);
+    expect(await attend(`traitee_le = null, control_owner = 'mba'`)).toBe(false);
+  });
+
+  it('🔴 vu : la base le date, sa page avec ; ni un autre visiteur, ni le même ailleurs, ni un numéro', async () => {
+    for (const [espace, qui] of [[t, V], [t, AUTRE], [voisin, V], [t, W]] as const) await inbox.recordInbound(espace, entrant(qui, `site:${espace}:${qui}`, 'bonjour'));
+    expect(await site.etat(t, V)).toMatchObject({ vuIlYaMs: null, page: null });
+    await site.noterPresence(t, V, '/canapes/lin');
+    const vu = (await site.etat(t, V))!;
+    expect([vu.vuIlYaMs! >= 0 && vu.vuIlYaMs! < 5_000, vu.page]).toEqual([true, '/canapes/lin']);
+    await poser(V, `visiteur_vu_le = now() - interval '4 minutes'`);
+    expect(Math.round((await site.etat(t, V))!.vuIlYaMs! / 60_000)).toBe(4);
+    await site.noterPresence(t, W, '/ailleurs');
+    const autres = await pool.query<{ n: number }>('select count(*)::int as n from conversations where tenant_id = any($1::uuid[]) and visiteur_vu_le is not null', [[t, voisin]]);
+    expect([autres.rows[0]!.n, await site.etat(t, W)]).toEqual([1, null]);
+    // Sa conversation n'est pas encore écrite par le worker : rien à noter, et rien n'échoue.
+    await site.noterPresence(t, `site_${'c3'.repeat(16)}`, '/');
+  });
+
+  it('🔴 ce qu’il n’a pas vu : nos messages seulement, et compter ne marque rien', async () => {
+    await inbox.recordInbound(t, entrant(V, `site:${V}:1`, 'bonjour'));
+    expect(await site.nonVus(t, V)).toEqual({ combien: 0, texte: null });
+    const lu = await ecrire(t, V, { texte: 'déjà vu' }, 'scenario');
+    await site.marquerLus(t, V, [lu.messageId]);
+    await ecrire(t, V, { texte: 'Oui, sous trois jours.' }, 'ia');
+    // Une photo sans légende : le dernier TEXTE reste celui d'avant.
+    await ecrire(t, V, { texte: '', fichier: { type: 'image', adresse: 'https://exemple.fr/a.png' } }, 'scenario');
+    await ecrire(t, AUTRE, { texte: 'pour un autre' }, 'ia');
+    await ecrire(voisin, V, { texte: 'ailleurs' }, 'ia');
+    expect(await site.nonVus(t, V)).toEqual({ combien: 2, texte: 'Oui, sous trois jours.' });
+    expect(await site.nonVus(t, V)).toEqual({ combien: 2, texte: 'Oui, sous trois jours.' });
+    await site.marquerLus(t, V, (await site.fil(t, V, null)).filter((m) => !m.lu).map((m) => m.id));
+    expect(await site.nonVus(t, V)).toEqual({ combien: 0, texte: null });
+    expect(await site.nonVus(t, W)).toEqual({ combien: 0, texte: null });
+    await ecrire(t, V, { texte: '🛋'.repeat(300) }, 'ia');
+    expect((await site.nonVus(t, V)).texte).toBe('🛋'.repeat(120));
   });
 });

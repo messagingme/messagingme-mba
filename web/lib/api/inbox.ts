@@ -241,9 +241,16 @@ export function listConversations(
   const qs = p.toString();
   return request<{ conversations: Conversation[] }>(`/tenants/${tenantId}/conversations${qs ? `?${qs}` : ''}`);
 }
-/** Nombre de conversations non lues (pastille du menu). Route dédiée : le menu ne rapatrie pas la liste. */
-export function countUnreadConversations(tenantId: string): Promise<{ count: number }> {
-  return request<{ count: number }>(`/tenants/${tenantId}/conversations/unread-count`);
+/** La conversation qui vient d'entrer dans « À traiter » (`src/inbox/guet.pg.ts`), `depuis` l'instant où quelqu'un attend. */
+export interface AttenteRecente { id: string; nom: string | null; waId: string; apercu: string | null; depuis: string }
+
+/**
+ * Nombre de conversations non lues (pastille du menu). Route dédiée : le menu ne rapatrie pas la liste.
+ *
+ * `avecAttente` : la cloche demande aussi la conversation qui vient d'entrer, `null` si personne. Sans la clé, l'API est d'avant la cloche.
+ */
+export function countUnreadConversations(tenantId: string, avecAttente = false): Promise<{ count: number; attente?: AttenteRecente | null }> {
+  return request(`/tenants/${tenantId}/conversations/unread-count${avecAttente ? '?attente=1' : ''}`);
 }
 /**
  * Affecte une conversation à un membre, ou la libère avec `null`.
@@ -538,11 +545,15 @@ export function startWorkflowInConversation(tenantId: string, conversationId: st
 export function markConversationRead(tenantId: string, conversationId: string): Promise<{ ok: boolean }> {
   return request(`/tenants/${tenantId}/conversations/${conversationId}/read`, { method: 'POST' });
 }
+export interface PresenceDuVisiteur { enLigne: boolean; vuIlYaS: number; page: string | null }
+
 export interface ConversationThread {
   waId: string;
   windowOpen: boolean;
   lastInboundAt: string | null;
   controlOwner: ControlOwner;
+  /** Un visiteur du site : est-il là, depuis combien de secondes on l'a vu, et sur quelle page. Absent pour un numéro, ou jamais vu. */
+  visiteur?: PresenceDuVisiteur;
   /**
    * La langue APPRISE du contact (migration 0137), `null` tant qu'on n'a rien appris.
    *

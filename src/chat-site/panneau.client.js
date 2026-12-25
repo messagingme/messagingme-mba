@@ -30,6 +30,7 @@
       fichier_lent: 'L’envoi de ce fichier a pris trop de temps.',
       trop_de_fichiers: 'Vous avez envoyé beaucoup de fichiers aujourd’hui : réessayez demain.',
       fichiers_fermes: 'L’envoi de fichiers est momentanément indisponible.',
+      reprend: 'Notre équipe reprend', demain: 'demain', nouveau: 'Nouveau message', dit: ' : ',
     },
     en: {
       chat: 'Chat', accueil: 'Hello, how can we help you?', fermer: 'Close the chat', menu: 'More options',
@@ -49,6 +50,7 @@
       fichier_lent: 'Sending this file took too long.',
       trop_de_fichiers: 'You have sent many files today: try again tomorrow.',
       fichiers_fermes: 'File sending is temporarily unavailable.',
+      reprend: 'Our team is back', demain: 'tomorrow', nouveau: 'New message', dit: ': ',
     },
   };
   const francais = /^fr([-_]|$)/i.test((navigator.languages && navigator.languages[0]) || navigator.language || 'fr');
@@ -157,6 +159,10 @@
   for (let i = 0; i < 3; i += 1) points.appendChild(el('i'));
   points.hidden = true;
   fil.appendChild(points);
+  /** Sous ce qui s'est dit, quand il attend une équipe fermée. */
+  const absence = el('p', 'absence');
+  absence.hidden = true;
+  fil.appendChild(absence);
 
   const etat = el('p', 'etat');
   etat.setAttribute('role', 'status');
@@ -218,6 +224,8 @@
   let epoque = 0;
   let ouvert = false;
   let origine = '*';
+  /** La page du site où il est, que dit la bulle ; vide : elle ne l'a pas dite, ou un en-tête ne sait pas la porter. */
+  let page = '';
   /** Les messages posés, par identifiant du serveur, et les siens par le numéro qu'ils ont reçu ici. */
   let poses = new Map();
   /** Le premier message du scénario, montré avant que le serveur ne l'ait écrit. */
@@ -379,6 +387,8 @@
     fil.textContent = '';
     points.hidden = true;
     fil.appendChild(points);
+    absenter('');
+    fil.appendChild(absence);
     // L'accueil n'est écrit nulle part ailleurs : il reste en tête du fil. L'ouverture, elle, est le premier message du scénario.
     if (!C.ouverture) poser({ id: null, de: 'site', contenu: { texte: C.accueil || T.accueil } });
   }
@@ -397,6 +407,7 @@
     clearTimeout(minuterie);
     ouvert = false;
     points.hidden = true;
+    absenter('');
     saisie.hidden = true;
     menu.hidden = true;
     prevenir(T.indisponible);
@@ -730,7 +741,7 @@
   /** Ce que rend la porte ; ou `{ code }`, son refus, ou `panne` : le réseau, ou une réponse qui ne vient pas de nous. */
   async function demander(suite) {
     try {
-      const r = await fetch(CHEMIN + suite, { headers: { 'x-chat-jeton': jeton || '' } });
+      const r = await fetch(CHEMIN + suite, { headers: { 'x-chat-jeton': jeton || '', ...(page && { 'x-chat-page': page }) } });
       const lu = await r.json();
       if (r.ok && lu) return lu;
       return { code: (lu && lu.code) || 'panne' };
@@ -754,15 +765,39 @@
   }
   function programmer(ms) {
     clearTimeout(minuterie);
-    minuterie = setTimeout(relire, ms);
+    minuterie = setTimeout(regarder, ms);
+  }
+  /** Ce qui l'attend : tout le fil s'il le regarde, sinon ce que sa bulle peut en dire. Qui n'a rien dit ne demande rien. */
+  function regarder() {
+    if (!jeton || document.hidden) return;
+    void (ouvert ? relire() : veiller());
+  }
+  /** Un site change de page sans se recharger : elle se redemande chaque fois, et la réponse vaut pour la relecture suivante. */
+  function demanderLesMessages(suite) {
+    dire({ mm: 'page' });
+    return demander(`/messages${suite}`);
+  }
+  /** Fermé : rien du fil n'est lu, et rien n'y compte comme vu. */
+  async function veiller() {
+    const debut = epoque;
+    const lu = await demanderLesMessages('?ferme=1');
+    if (debut !== epoque || ouvert || toutArreter(lu.code)) return;
+    if (lu.nonVus) annoncer(lu.nonVus);
+    programmer(30000);
+  }
+  /** À la bulle : combien de nos messages il n'a pas vus, et le début du dernier. */
+  function annoncer({ combien, texte }) {
+    const n = el('p', '', C.nom ? C.nom + T.dit : '');
+    poserStyles(n, texte || T.nouveau);
+    dire({ mm: 'nonvus', combien, texte: n.textContent });
   }
   async function relire() {
-    if (!jeton || !ouvert || document.hidden || enLecture) return;
+    if (enLecture) return;
     enLecture = true;
     const debut = epoque;
     // Tout le fil à l'ouverture, puis de loin en loin : les adresses de ses fichiers se renouvellent.
     const tout = Date.now() - toutLu > 10 * MINUTE;
-    const lu = await demander(`/messages${tout ? '' : `?depuis=${vu}`}`);
+    const lu = await demanderLesMessages(tout ? '' : `?depuis=${vu}`);
     if (debut !== epoque) return;
     enLecture = false;
     if (toutArreter(lu.code)) return;
@@ -794,7 +829,27 @@
     // Rien ne reste de sa conversation : le panneau se présente comme à l'ouverture.
     if (poses.size === 0 && !ouverture && !phrases) commencer();
     points.hidden = !(lu.robot && sansReponse && Date.now() - dernierEnvoi < 45000);
+    absenter(lu.reprise ? `${T.reprend} ${quand(lu.reprise)}.` : '');
     suivre();
+  }
+  /** Reposé à l'identique, un lecteur d'écran le relirait toutes les deux secondes. */
+  function absenter(texte) {
+    if (absence.textContent !== texte) absence.textContent = texte;
+    absence.hidden = texte === '';
+  }
+  /** Cet instant, à l'heure et dans la langue du visiteur : « à 14 h », « demain à 9 h », « lundi à 9 h », et au-delà la date. */
+  function quand(instant) {
+    const d = new Date(instant);
+    const minuit = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+    const jours = Math.round((minuit(d) - minuit(new Date())) / (24 * 60 * MINUTE));
+    const minutes = d.getMinutes() > 0;
+    const heure = francais
+      ? `à ${d.getHours()} h${minutes ? ` ${String(d.getMinutes()).padStart(2, '0')}` : ''}`
+      : `at ${d.toLocaleTimeString('en', { hour: 'numeric', ...(minutes && { minute: '2-digit' }) })}`;
+    if (jours < 1) return heure;
+    if (jours === 1) return `${T.demain} ${heure}`;
+    const jour = d.toLocaleDateString(francais ? 'fr' : 'en', { weekday: 'long', ...(jours > 6 && { day: 'numeric', month: 'long' }) });
+    return `${jour.replace(' 1 ', ' 1er ')} ${heure}`;
   }
 
   // ------------------------------------------------------------------------------------------------ les gestes
@@ -819,38 +874,43 @@
   });
   // Un formulaire ouvert se ferme de lui-même : le chat, lui, reste.
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !boites.some((b) => b.open)) dire({ mm: 'fermer' }); });
-  document.addEventListener('visibilitychange', () => { void relire(); });
+  document.addEventListener('visibilitychange', regarder);
 
-  /**
-   * `j` : le jeton que la bulle garde. Un autre que le nôtre vient d'un onglet voisin : c'est la même personne, on le suit.
-   * `geste` : la personne vient de l'ouvrir. Rouvert de lui-même à la page suivante, il ne prend pas le clavier à la page du client.
-   */
+  /** Le jeton que la bulle garde, s'il n'est pas le nôtre : la page suivante du site, ou un onglet voisin. C'est la même personne, on le suit. */
+  function rejoindre(j) {
+    if (!j || j === jeton) return false;
+    const aEnvoyer = attente;
+    vider();
+    jeton = j;
+    for (const { corps: { texte, appui, formulaire, fichier } } of aEnvoyer) envoyer(texte, { appui: appui && appui.message ? appui : null, formulaire, fichier });
+    return true;
+  }
+  /** `geste` : la personne vient de l'ouvrir. Rouvert de lui-même à la page suivante, il ne prend pas le clavier à la page du client. */
   function ouvrir(j, geste) {
     const premiereFois = epoque === 0;
     ouvert = true;
-    if (j && j !== jeton) {
-      const aEnvoyer = attente;
-      vider();
-      jeton = j;
-      for (const { corps: { texte, appui, formulaire, fichier } } of aEnvoyer) envoyer(texte, { appui: appui && appui.message ? appui : null, formulaire, fichier });
-    } else if (premiereFois) {
+    if (!rejoindre(j) && premiereFois) {
       vider();
       commencer();
       preparerLeDefi();
     }
     dernierEchange = Date.now();
-    void relire();
+    regarder();
     if (geste && !TACTILE) champ.focus();
   }
 
   window.addEventListener('message', (e) => {
     if (!DANS_UN_CADRE || !C.ouvert || e.source !== window.parent || !e.data) return;
-    if (e.data.mm === 'ouvrir') {
-      origine = e.origin === 'null' ? '*' : e.origin;
-      ouvrir(typeof e.data.jeton === 'string' ? e.data.jeton : null, e.data.geste === true);
+    origine = e.origin === 'null' ? '*' : e.origin;
+    page = /^\/[!-~]{0,500}$/.test(e.data.page) ? e.data.page : '';
+    const j = typeof e.data.jeton === 'string' ? e.data.jeton : null;
+    if (e.data.mm === 'ouvrir') ouvrir(j, e.data.geste === true);
+    else if (e.data.mm === 'veiller') {
+      rejoindre(j);
+      regarder();
     } else if (e.data.mm === 'fermer') {
       ouvert = false;
-      clearTimeout(minuterie);
+      programmer(5000);
     }
   });
   if (!C.ouvert) fermerLaPorte();

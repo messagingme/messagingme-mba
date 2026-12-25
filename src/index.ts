@@ -245,6 +245,7 @@ import type { DepsPresentation } from './widgets/presentation';
 import { adresseDuPanneau } from './widgets/adresses';
 import { cleDeStockage } from './chat-site/jeton';
 import { PgLectureDuSite } from './chat-site/lecture.pg';
+import { creerRepriseDeLEquipe } from './chat-site/reprise';
 import { retirerLeCompteApplication, servirLeCreditSiRelie, type DepsConnexionApplication } from './application/connexion';
 import { conflitDansLEspace } from './widgets/phrases';
 import { gestionDesWidgetsEnBase, type DepsWidgets } from './widgets/gestion';
@@ -339,6 +340,7 @@ import { TAILLE_MAX_IMAGE_MCP } from './mcp/outils-inbox';
 import { membreListe } from './mcp/outils';
 import { ETAPES_CHEZ_META } from '../web/lib/partage/gestes-numero';
 import { pageDeRendezVous } from '../web/lib/partage/rendez-vous';
+import { PgGuetInbox } from './inbox/guet.pg';
 import { creerOuvertureConversationInbox } from './inbox/ouverture';
 import { PgConversationsV1 } from './api/conversations-v1.pg';
 import type { DepsRepondre } from './inbox/repondre';
@@ -2600,6 +2602,7 @@ async function main(): Promise<void> {
     : undefined;
   const ouvrirConversationInbox = creerOuvertureConversationInbox({
     conversations: inboxStore,
+    visiteurs: new PgLectureDuSite(pool),
     lireMediaMessage,
     ...(transcrireMessageInbox ? { transcrireMessage: transcrireMessageInbox } : {}),
     ...(traduireFilInbox ? { traduireFil: traduireFilInbox } : {}),
@@ -3977,6 +3980,7 @@ async function main(): Promise<void> {
         return etatDuScenario(wf) === 'ok' ? wf!.graph : null;
       },
       lecture: new PgLectureDuSite(pool),
+      reprise: creerRepriseDeLEquipe(settingsStore),
       formulaire: (tenant, flowId) => flowStore.getById(flowId, tenant),
       contacts: contactStore,
       rangerPiece: magasinObjets !== null && config.CHAT_SITE_FICHIERS_MO > 0
@@ -4044,6 +4048,7 @@ async function main(): Promise<void> {
       preparerFichier: workflowRuntime.prepareFichierDuBloc,
       audit: auditSink,
       ouvrirConversation: ouvrirConversationInbox,
+      guet: new PgGuetInbox(pool),
       // La prise d'une conversation du pot commun par un agent : le réglage de l'espace qui l'autorise.
       agentsPeuventPrendre: async (tenant) => (await settingsStore.get(tenant)).agentsPeuventPrendre,
       /**

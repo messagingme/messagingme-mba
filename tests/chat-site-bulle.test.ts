@@ -15,21 +15,26 @@ const B: BulleDuChat = {
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
+/** La page du site où est posée la bulle : ce que le panneau en reçoit, sans ce qui suit « ? ». */
+const PAGE = '/canapes/lin';
 interface Reglages { bulle?: Partial<BulleDuChat>; tactile?: boolean; local?: ReturnType<typeof magasin>; session?: ReturnType<typeof magasin>; langues?: string[]; charge?: boolean }
 function page(o: Reglages = {}) {
   const document = new Document();
   if (o.charge === false) document.readyState = 'loading';
+  const location = { pathname: PAGE, search: '?cle=secret' };
   const local = o.local ?? magasin();
   const session = o.session ?? magasin();
   const fenetre = Object.assign(new Fenetre(), {
-    matchMedia: () => ({ matches: o.tactile ?? false }), navigator: { languages: o.langues ?? ['fr-FR'] }, localStorage: local, sessionStorage: session,
+    matchMedia: () => ({ matches: o.tactile ?? false }), navigator: { languages: o.langues ?? ['fr-FR'] }, localStorage: local, sessionStorage: session, location,
     setTimeout: (f: () => void, ms: number) => setTimeout(f, ms), clearTimeout: (t: ReturnType<typeof setTimeout>) => clearTimeout(t),
   });
   new Function('document', 'window', construireBulleDuChat({ ...B, ...o.bulle }))(document, fenetre);
   const bouton = () => document.body.parTag('button')[0]!;
   const cadres = () => document.body.parTag('iframe').map((n) => Object.assign(n, { contentWindow: (n.contentWindow as Fenetre | undefined) ?? new Fenetre() }));
   return {
-    document, fenetre, local, session, bouton, cadres,
+    document, fenetre, local, session, bouton, cadres, location,
+    /** Le point sur la bulle et le début du message, quand quelque chose l'attend. */
+    nouveau: () => [...document.body.parClasse('pastille'), ...document.body.parClasse('apercu')].filter((n) => n.seVoit()).map((n) => n.textContent),
     /** Clique, et rend la fenêtre du panneau qu'il a ouvert. */
     ouvrir: () => { bouton().cliquer(); return cadres()[0]!.contentWindow; },
     /** Ce que le panneau dit à la bulle. */
@@ -55,7 +60,7 @@ describe('la bulle du chat', () => {
     expect(p.cadres().map((c) => [c.src, c.title, c.hidden])).toEqual([[B.page, 'Chat', false]]);
     expect(panneau.recus).toEqual([]);
     p.panneau({ mm: 'pret' });
-    expect(panneau.recus).toEqual([{ message: { mm: 'ouvrir', jeton: 'jeton-1', geste: true }, pour: NOUS }]);
+    expect(panneau.recus).toEqual([{ message: { mm: 'ouvrir', jeton: 'jeton-1', geste: true, page: PAGE }, pour: NOUS }]);
     expect(p.bouton().attributs['aria-expanded']).toBe('true');
     // Ouvert, le panneau porte déjà le nom et la mention : la bulle reste seule dessous.
     expect(p.document.body.parClasse('ouverte')).toHaveLength(1);
@@ -86,8 +91,8 @@ describe('la bulle du chat', () => {
     const suivante = page({ local: p.local, session: p.session });
     expect(suivante.cadres()).toHaveLength(1);
     suivante.panneau({ mm: 'pret' });
-    expect(suivante.cadres()[0]!.contentWindow.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'jeton-1', geste: false });
-    expect(page({ local: p.local }).cadres()).toHaveLength(0);
+    expect(suivante.cadres()[0]!.contentWindow.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'jeton-1', geste: false, page: PAGE });
+    expect(page({ local: p.local }).cadres().map((c) => c.hidden)).toEqual([true]);
   });
 
   it('fermé par le panneau ou par la bulle : caché, dit au panneau, le bouton reprend la main ; rouvert, le même cadre', () => {
@@ -98,9 +103,29 @@ describe('la bulle du chat', () => {
     p.panneau({ mm: 'fermer' });
     expect([p.cadres()[0]!.hidden, p.bouton().aLeFocus, p.bouton().attributs['aria-expanded'], [...p.session.contenu]]).toEqual([true, true, 'false', []]);
     expect(p.document.body.parClasse('ouverte')).toHaveLength(0);
-    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'fermer' });
+    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'fermer', page: PAGE });
     p.bouton().cliquer();
-    expect([p.cadres().length, p.cadres()[0]!.hidden, panneau.recus.at(-1)!.message]).toEqual([1, false, { mm: 'ouvrir', jeton: 'j', geste: true }]);
+    expect([p.cadres().length, p.cadres()[0]!.hidden, panneau.recus.at(-1)!.message]).toEqual([1, false, { mm: 'ouvrir', jeton: 'j', geste: true, page: PAGE }]);
+  });
+
+  it('fermé avant que son premier message ne soit arrivé : le jeton se garde, la page suivante ne s’ouvre pas seule', () => {
+    const p = page();
+    p.ouvrir();
+    p.panneau({ mm: 'pret' });
+    p.bouton().cliquer();
+    p.panneau({ mm: 'jeton', jeton: 'j' });
+    expect([[...p.local.contenu], [...p.session.contenu]]).toEqual([[[B.cle, 'j']], []]);
+  });
+
+  it('🔴 sa conversation est effacée pendant qu’un message l’attendait : l’aperçu disparaît avec elle', () => {
+    const p = page();
+    p.ouvrir();
+    p.panneau({ mm: 'pret' });
+    p.panneau({ mm: 'jeton', jeton: 'j' });
+    p.bouton().cliquer();
+    p.panneau({ mm: 'nonvus', combien: 1, texte: 'Oui' });
+    p.panneau({ mm: 'oublier' });
+    expect([p.nouveau(), [...p.local.contenu], p.document.body.tous().some((n) => n.textContent.includes('Oui'))]).toEqual([[], [], false]);
   });
 
   it('« Nouvelle conversation » : le jeton s’oublie', () => {
@@ -119,10 +144,10 @@ describe('la bulle du chat', () => {
     p.panneau({ mm: 'jeton', jeton: 'j' });
     p.bouton().cliquer();
     p.bouton().cliquer();
-    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'j', geste: true });
+    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'j', geste: true, page: PAGE });
   });
 
-  it('un onglet voisin ouvre la conversation : le panneau ouvert la rejoint ; une autre clé ne dit rien', () => {
+  it('un onglet voisin ouvre la conversation : le panneau la rejoint, ouvert ou fermé ; une autre clé ne dit rien', () => {
     const p = page();
     const panneau = p.ouvrir();
     p.panneau({ mm: 'pret' });
@@ -131,11 +156,90 @@ describe('la bulle du chat', () => {
     p.fenetre.recevoir('storage', { key: B.cle, newValue: null });
     expect(panneau.recus).toHaveLength(avant);
     p.fenetre.recevoir('storage', { key: B.cle, newValue: 'voisin' });
-    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'voisin' });
+    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'voisin', page: PAGE });
     p.bouton().cliquer();
-    const ferme = panneau.recus.length;
     p.fenetre.recevoir('storage', { key: B.cle, newValue: 'encore' });
-    expect(panneau.recus).toHaveLength(ferme);
+    expect(panneau.recus.at(-1)!.message).toEqual({ mm: 'veiller', jeton: 'encore', page: PAGE });
+    // Une page où il n'avait encore rien ouvert se met à veiller.
+    const autre = page();
+    autre.local.setItem(B.cle, 'voisin');
+    autre.fenetre.recevoir('storage', { key: B.cle, newValue: 'voisin' });
+    expect(autre.cadres().map((c) => c.hidden)).toEqual([true]);
+  });
+
+  it('🔴 il a déjà parlé : la page chargée, le panneau veille, caché ; un message l’attend, un point et le début du message', () => {
+    const p = page({ local: Object.assign(magasin(), {}), charge: false });
+    p.local.setItem(B.cle, 'j');
+    // La page du client passe d'abord : ses images, ses scripts, puis nous.
+    p.document.readyState = 'interactive';
+    p.document.recevoir('DOMContentLoaded');
+    expect(p.cadres()).toHaveLength(0);
+    p.fenetre.recevoir('load');
+    expect(p.cadres().map((c) => [c.src, c.hidden])).toEqual([[B.page, true]]);
+    p.panneau({ mm: 'pret' });
+    expect(p.cadres()[0]!.contentWindow.recus).toEqual([{ message: { mm: 'veiller', jeton: 'j', page: PAGE }, pour: NOUS }]);
+    expect([p.nouveau(), p.bouton().attributs['aria-expanded'], p.document.body.parClasse('ouverte')]).toEqual([[], 'false', []]);
+
+    p.panneau({ mm: 'nonvus', combien: 2, texte: 'Maison Lin : Oui, sous trois jours.' });
+    expect(p.nouveau()).toEqual(['2', 'Maison Lin : Oui, sous trois jours.']);
+    // Le libellé du client s'efface devant lui ; un lecteur d'écran l'entend, sur le bouton et à son arrivée.
+    expect(p.document.body.parClasse('etiquette').filter((n) => n.seVoit()).map((n) => n.textContent)).toEqual(['Maison Lin : Oui, sous trois jours.']);
+    expect(p.bouton().attributs['aria-label']).toBe('Ouvrir le chat. Maison Lin : Oui, sous trois jours.');
+    expect(p.document.body.tous().filter((n) => n.attributs.role === 'status').map((n) => n.textContent)).toEqual(['Maison Lin : Oui, sous trois jours.']);
+
+    p.bouton().cliquer();
+    expect([p.cadres().map((c) => c.hidden), p.nouveau(), p.bouton().attributs['aria-label']]).toEqual([[false], [], 'Ouvrir le chat']);
+    expect(p.cadres()[0]!.contentWindow.recus.at(-1)!.message).toEqual({ mm: 'ouvrir', jeton: 'j', geste: true, page: PAGE });
+    // Refermé, le libellé du client revient.
+    p.bouton().cliquer();
+    expect(p.document.body.parClasse('etiquette').filter((n) => n.seVoit()).map((n) => n.textContent)).toEqual(['Une question ?']);
+  });
+
+  it('lus ailleurs, le point s’éteint ; au-delà de neuf, « 9+ » ; ouvert, rien ne s’allume ; un message bancal ne dit rien', () => {
+    const p = page({ local: Object.assign(magasin(), {}) });
+    p.local.setItem(B.cle, 'j');
+    const q = page({ local: p.local });
+    q.panneau({ mm: 'pret' });
+    q.panneau({ mm: 'nonvus', combien: 12, texte: 'a' });
+    expect(q.nouveau()).toEqual(['9+', 'a']);
+    for (const bancal of [{ combien: '3', texte: 'b' }, { combien: 3 }, { combien: 3, texte: { a: 1 } }, { combien: -1, texte: 'b' }]) q.panneau({ mm: 'nonvus', ...bancal });
+    expect(q.nouveau()).toEqual(['9+', 'a']);
+    q.panneau({ mm: 'nonvus', combien: 0, texte: '' });
+    expect(q.nouveau()).toEqual([]);
+    q.bouton().cliquer();
+    q.panneau({ mm: 'nonvus', combien: 1, texte: 'trop tard' });
+    expect(q.nouveau()).toEqual([]);
+  });
+
+  it('le panneau demande où il est : la page du site à cet instant, jamais ce qui suit « ? »', () => {
+    const p = page();
+    const panneau = p.ouvrir();
+    p.panneau({ mm: 'pret' });
+    p.location.pathname = '/panier';
+    p.panneau({ mm: 'page' });
+    expect(panneau.recus.at(-1)).toEqual({ message: { mm: 'page', page: '/panier' }, pour: NOUS });
+  });
+
+  it('🔴 un site qui interdit nos cadres et un visiteur qui a déjà parlé : rien ne s’affiche avant son clic, puis WhatsApp', () => {
+    const p = page({ local: Object.assign(magasin(), {}) });
+    p.local.setItem(B.cle, 'j');
+    const q = page({ local: p.local });
+    vi.advanceTimersByTime(60_000);
+    expect(q.secours()).toBeUndefined();
+    q.bouton().cliquer();
+    vi.advanceTimersByTime(8000);
+    expect(q.secours()!.parTag('a').map((a) => a.href)).toEqual([B.lien]);
+  });
+
+  it('🔴 caché, un panneau lent à charger garde sa place : les huit secondes partent du clic', () => {
+    const p = page({ local: Object.assign(magasin(), {}) });
+    p.local.setItem(B.cle, 'j');
+    const q = page({ local: p.local });
+    vi.advanceTimersByTime(60_000);
+    q.panneau({ mm: 'pret' });
+    q.bouton().cliquer();
+    vi.advanceTimersByTime(60_000);
+    expect([q.cadres().length, q.secours()]).toEqual([1, undefined]);
   });
 
   it('🔴 un site qui interdit nos cadres : au bout de huit secondes, WhatsApp prend la place du vide', () => {
@@ -165,6 +269,11 @@ describe('la bulle du chat', () => {
     expect([sans.secours()!.textContent, sans.secours()!.parTag('a')]).toEqual(['Le chat est momentanément indisponible', []]);
   });
 
+  it('🔴 au téléphone, le panneau plein écran passe devant la bulle : elle recouvrait « Envoyer »', () => {
+    // La pastille demande une bulle positionnée, donc peinte après un cadre qui n'a pas de rang.
+    expect(construireBulleDuChat(B)).toMatch(/\(max-width:640px\)\{\.cadre\{position:fixed;z-index:1;/);
+  });
+
   it('un panneau prêt n’est jamais remplacé', () => {
     const p = page();
     p.ouvrir();
@@ -175,6 +284,12 @@ describe('la bulle du chat', () => {
 
   it('🔴 un réglage hostile reste une donnée', () => {
     const hostile = '</script><img src=x onerror=alert(1)>';
+    const q = page({ local: Object.assign(magasin(), {}) });
+    q.ouvrir();
+    q.panneau({ mm: 'pret' });
+    q.bouton().cliquer();
+    q.panneau({ mm: 'nonvus', combien: 1, texte: hostile });
+    expect([q.nouveau()[1], q.document.body.parTag('img')]).toEqual([hostile, []]);
     const script = construireBulleDuChat({ ...B, libelle: hostile, avatarUrl: `https://x.test/"${hostile}` });
     expect(script).not.toMatch(/<\/script|<img|innerHTML|insertAdjacentHTML|document\.write/);
     const p = page({ bulle: { libelle: hostile, avatarUrl: `https://x.test/"${hostile}` } });

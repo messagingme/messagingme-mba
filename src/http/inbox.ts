@@ -32,6 +32,7 @@ import {
 import { messageDe } from '../lib/erreur';
 import type { AuteurDuChangement, DetailConversation } from '../inbox/evenements';
 import { AgentDeMetaGardeLeFil } from '../inbox/fil';
+import type { AttenteRecente, PgGuetInbox } from '../inbox/guet.pg';
 import type { OuvertureConversationInbox } from '../inbox/ouverture';
 import type { AffichageDuModele } from '../workflow/envois-bloc';
 
@@ -142,6 +143,8 @@ export interface InboxDep extends ConversationsRepondre {
 
 export interface InboxRouteDeps extends DepsRepondre {
   inbox: InboxDep;
+  /** Ce qui fait sonner la console. */
+  guet: Pick<PgGuetInbox, 'derniereAttente'>;
   /** L'envoi d'un message au format de Meta (`envoyerMessage` du câblage, celui de `send_message`) : la pièce jointe. */
   envoyerMessage: (tenantId: string, phoneNumberId: string, to: string, corps: Record<string, unknown>) => Promise<string>;
   /** Le dépôt chez Meta d'un fichier de la médiathèque (`prepareFichier`, le chemin du bloc « message rapide »). */
@@ -452,6 +455,8 @@ export function registerInbox(
    */
   const compteursMenu = cacheCourt<CompteursInbox>(COMPTEURS_TTL_MS);
   const cleMenu = (tenant: string, req: FastifyRequest): string => `menu:${tenant}:${cleCompteurs(req)}`;
+  const attentes = cacheCourt<AttenteRecente | null>(COMPTEURS_TTL_MS);
+  const cleAttente = (tenant: string, req: FastifyRequest): string => `attente:${tenant}:${cleCompteurs(req)}`;
   /** Une écriture vient de changer ce que les compteurs disent : tous repartent en base au prochain appel.
   *  Un compteur oublié ici resterait juste assez longtemps pour qu'on le croie. */
   const invaliderCompteurs = (tenant: string): void => {
@@ -459,6 +464,7 @@ export function registerInbox(
     compteurs.invaliderPrefixe(`unread:${tenant}:`);
     compteurs.invaliderPrefixe(`todo:${tenant}:`);
     compteursMenu.invaliderPrefixe(`menu:${tenant}:`);
+    attentes.invaliderPrefixe(`attente:${tenant}:`);
   };
   /**
    * LA PORTÉE DE L'ACTEUR (lot 4) : ses groupes, ses collègues et les règles de l'espace, gardés cinq secondes par acteur
@@ -819,12 +825,24 @@ export function registerInbox(
    * Compteur de non-lus, pour la pastille du menu. Route dédiée et non un champ de la liste : le menu est
    * monté sur toutes les pages et la rafraîchit régulièrement, il ne doit pas rapatrier 100 conversations.
    * Déclarée avant `/conversations/:conversationId/...` : `unread-count` n'est pas un identifiant.
+   *
+   * `?attente=1` : ce navigateur a sa cloche allumée, et veut savoir quelle conversation vient d'entrer dans « À traiter ».
    */
-  app.get('/tenants/:tenantId/conversations/unread-count', opts, async (req, reply) => {
+  app.get<{ Querystring: { attente?: unknown } }>('/tenants/:tenantId/conversations/unread-count', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const portee = await porteeDeLaRequete(req, tenant);
-    const count = await compteurs.lire(cleUnread(tenant, req), () => deps.inbox.countUnread(tenant, portee));
-    return reply.code(200).send({ count });
+    const [count, attente] = await Promise.all([
+      compteurs.lire(cleUnread(tenant, req), () => deps.inbox.countUnread(tenant, portee)),
+      req.query.attente === undefined
+        ? undefined
+        : attentes.lire(cleAttente(tenant, req), () => deps.guet.derniereAttente(tenant, portee)).catch((err: unknown) => {
+          // La pastille vit sans la cloche : la réponse est alors celle d'une API qui n'en a pas.
+          // eslint-disable-next-line no-console
+          console.error(`cloche de l'Inbox illisible (${tenant}):`, messageDe(err));
+          return undefined;
+        }),
+    ]);
+    return reply.code(200).send({ count, ...(attente === undefined ? {} : { attente }) });
   });
 
   /** Un opérateur vient d'ouvrir le fil : il est lu. C'est le seul événement qui éteint la pastille. */

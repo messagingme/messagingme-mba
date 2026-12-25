@@ -9,7 +9,7 @@ import type { ConversationMessage } from '../src/inbox/store.pg';
 import { creerOuvertureConversationInbox, type DepsOuvertureConversationInbox } from '../src/inbox/ouverture';
 import { traduireFil, candidats, texteATraduire, type DepsFil, type MessageATraduire } from '../src/traduction/fil';
 import { TRADUCTIONS_MAX_PAR_REQUETE, type CauseSansTraduction, type Traducteur, type Traduction } from '../src/traduction/traduire';
-import { inboxDepInerte, inboxInerte } from './routes-inertes';
+import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 
 /**
  * LES ENTRANTS, TRADUITS A L'OUVERTURE D'UNE CONVERSATION.
@@ -314,6 +314,7 @@ function app(over: SurchargeApp = {}) {
     inbox: conversations,
     ouvrirConversation: creerOuvertureConversationInbox({
       conversations,
+      visiteurs: sansVisiteur,
       lireMediaMessage: async () => null,
       ...(traduireFil ? { traduireFil } : {}),
     }),

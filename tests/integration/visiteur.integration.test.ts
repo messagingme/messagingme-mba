@@ -298,11 +298,13 @@ describe.skipIf(!url)('un visiteur du site, de sa naissance à son effacement', 
     expect(await ou()).toEqual(['contacts 1', 'conversations 1']);
   });
 
-  it('« Effacer le contenu » retire ses messages, et ce qu’ils affichaient', async () => {
+  it('« Effacer le contenu » retire ses messages, ce qu’ils affichaient, et la page où il était', async () => {
     await creerEcrireAuVisiteur(inbox)(t, V, { texte: 'x', boutons: [{ id: 'btn:0', texte: 'Oui' }] }, 'scenario');
     const conversation = await fil(V);
+    await pool.query(`update conversations set visiteur_vu_le = now(), visiteur_page = '/panier' where id = $1`, [conversation]);
     expect(await inbox.effacerMessages(t, conversation)).toBe(1);
     expect((await pool.query('select 1 from conversation_messages where conversation_id = $1', [conversation])).rows).toEqual([]);
+    expect((await pool.query('select last_preview, visiteur_page from conversations where id = $1', [conversation])).rows).toEqual([{ last_preview: null, visiteur_page: null }]);
   });
 
   it('un fichier de la médiathèque se lit chez soi avec son nom ; d’un autre espace, seule une image, sans son nom', async () => {

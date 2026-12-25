@@ -77,9 +77,9 @@ export interface LigneATraiter {
 /** L'aperçu d'une ligne : une phrase, pas un message entier. */
 export const APERCU_MAX = 140;
 
-/** Le premier message du client depuis notre dernier sortant, pour la conversation `id`. */
-const premierSansReponse = (id: string) => `(select min(m.created_at) from conversation_messages m
-   where m.conversation_id = ${id} and m.direction = 'in'
+/** Le premier message du client depuis notre dernier sortant, pour la conversation `id` ; `encore` : ce qu'on exige de plus de lui (`m`). */
+export const premierSansReponse = (id: string, encore = '') => `(select min(m.created_at) from conversation_messages m
+   where m.conversation_id = ${id} and m.direction = 'in'${encore}
      and m.created_at > coalesce((select max(o.created_at) from conversation_messages o
                                    where o.conversation_id = ${id} and o.direction = 'out'), '-infinity'::timestamptz))`;
 

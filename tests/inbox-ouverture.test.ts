@@ -3,6 +3,7 @@ import {
   creerOuvertureConversationInbox,
   type ContexteConversationInbox,
   type DepsOuvertureConversationInbox,
+  type LectureDesVisiteurs,
 } from '../src/inbox/ouverture';
 import type { ConversationMessage, ControlOwner } from '../src/inbox/store.pg';
 
@@ -57,16 +58,29 @@ class ConversationsClasse implements ConversationsOuverture {
   }
 }
 
+/** Comme `PgLectureDuSite`, appelée sur son objet. */
+class VisiteursClasse implements LectureDesVisiteurs {
+  readonly appels: string[] = [];
+  constructor(private readonly vu: { vuIlYaMs: number | null; page: string | null } | null) {}
+  async etat(tenantId: string, visiteurId: string) {
+    this.appels.push(`${tenantId}:${visiteurId}`);
+    return this.vu;
+  }
+}
+
 function monter(o: {
   conversations?: ConversationsClasse;
+  visiteurs?: VisiteursClasse;
   traduireFil?: DepsOuvertureConversationInbox['traduireFil'];
   avecTranscription?: boolean;
 } = {}) {
   const conversations = o.conversations ?? new ConversationsClasse();
   const medias: string[] = [];
   const transcriptions: string[] = [];
+  const visiteurs = o.visiteurs ?? new VisiteursClasse(null);
   const ouvrir = creerOuvertureConversationInbox({
     conversations,
+    visiteurs,
     lireMediaMessage: async (tenant, message, conversation) => {
       medias.push(`${tenant}:${conversation}:${message}`);
       return { bytes: Buffer.from('image'), mime: 'image/jpeg', nom: 'photo.jpg' };
@@ -79,7 +93,7 @@ function monter(o: {
     } : {}),
     ...(o.traduireFil ? { traduireFil: o.traduireFil } : {}),
   });
-  return { ouvrir, conversations, medias, transcriptions };
+  return { ouvrir, conversations, visiteurs, medias, transcriptions };
 }
 
 describe('ouverture d’une conversation Inbox', () => {
@@ -121,6 +135,21 @@ describe('ouverture d’une conversation Inbox', () => {
       'main:t1:33611',
     ]);
     expect(traductions).toEqual(['t1:c1:fr:m1']);
+  });
+
+  it('un visiteur du site : s’il est là, depuis quand il ne l’est plus, et sur quelle page ; jamais lu pour un numéro', async () => {
+    const VISITEUR = `site_${'a1'.repeat(16)}`;
+    const lire = async (waId: string, vu: { vuIlYaMs: number | null; page: string | null } | null) => {
+      const conversations = new ConversationsClasse();
+      conversations.contexte = { waId, lastInboundAt: null, windowOpen: true };
+      const { ouvrir, visiteurs } = monter({ conversations, visiteurs: new VisiteursClasse(vu) });
+      return { visiteur: (await (await ouvrir('t1', 'c1'))!.lire()).visiteur, appels: visiteurs.appels };
+    };
+    expect(await lire(VISITEUR, { vuIlYaMs: 20_400, page: '/canapes/lin' })).toEqual({ visiteur: { enLigne: true, vuIlYaS: 20, page: '/canapes/lin' }, appels: [`t1:${VISITEUR}`] });
+    expect((await lire(VISITEUR, { vuIlYaMs: 240_000, page: null })).visiteur).toEqual({ enLigne: false, vuIlYaS: 240, page: null });
+    // Jamais vu (il a écrit avant cette mesure) : on n'en dit rien, plutôt que « parti ».
+    expect((await lire(VISITEUR, { vuIlYaMs: null, page: null })).visiteur).toBeUndefined();
+    expect(await lire('33611', { vuIlYaMs: 1_000, page: '/' })).toEqual({ visiteur: undefined, appels: [] });
   });
 
   it('🔴 les messages repris de WhatsApp : avec le fil entier, à part et sans traduction payée ; jamais sur un delta', async () => {

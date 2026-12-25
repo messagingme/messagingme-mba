@@ -17,7 +17,7 @@ import { prixClientMicroEur } from '../src/agent/devise';
 import type { AccesCreditIa } from '../src/agent/acces-credit';
 import type { VerdictCle } from '../src/agent/provisionner-cle';
 import type { ReponseChat } from '../src/agent/llm/chat-client';
-import { mcpChiffresInertes } from './routes-inertes';
+import { mcpChiffresInertes, sansVisiteur } from './routes-inertes';
 
 /**
  * LES TROUS DES LECTURES, COMBLÉS (lot 1 du CSM virtuel, B10, livraison 8b) : les douze `aFaire` que la garde des lectures
@@ -233,7 +233,7 @@ describe('get_messages : la traduction de la page, par l’étape de la lecture 
       markConversationRead: async () => {},
     };
     const avec = creerOuvertureConversationInbox({
-      conversations, lireMediaMessage: async () => null,
+      conversations, visiteurs: sansVisiteur, lireMediaMessage: async () => null,
       traduireFil: async (tenant, id, messages, cible) => {
         appels.push({ tenant, id, ids: messages.map((m) => m.id), cible });
         return { indisponible: 'credit', messages: messages.map((m) => ({ ...m, affiche: m.body ?? '', traduit: false, traductionEchouee: false })) };
@@ -243,7 +243,7 @@ describe('get_messages : la traduction de la page, par l’étape de la lecture 
     expect(await ouverte.traduire([FIL[0]!], 'fr')).toMatchObject({ traductionIndisponible: true, traductionCause: 'credit' });
     expect(await ouverte.lire(undefined, 'fr')).toMatchObject({ traductionIndisponible: true, traductionCause: 'credit' });
     expect(appels).toEqual([{ tenant: T, id: CONV, ids: ['m1'], cible: 'fr' }, { tenant: T, id: CONV, ids: ['m1', 'm2', 'm3'], cible: 'fr' }]);
-    const sans = creerOuvertureConversationInbox({ conversations, lireMediaMessage: async () => null });
+    const sans = creerOuvertureConversationInbox({ conversations, visiteurs: sansVisiteur, lireMediaMessage: async () => null });
     expect(await (await sans(T, CONV))!.traduire(FIL, 'en')).toEqual({ messages: FIL, traductionIndisponible: true, traductionCause: 'instance' });
   });
 });
@@ -306,7 +306,7 @@ describe('get_messages et sa traduction par la vraie chaîne : un débit par app
       apprendreLangueContact: async () => {},
     };
     const ouvrirConversation = creerOuvertureConversationInbox({
-      conversations, lireMediaMessage: async () => null,
+      conversations, visiteurs: sansVisiteur, lireMediaMessage: async () => null,
       traduireFil: (tenant, conversationId, messages, cible) => traduireFil({ traducteur, traductions }, { tenantId: tenant, conversationId, messages, cible }),
     });
     const deps = { offres: offreDe('pro'), inbox: conversations, ouvrirConversation } as unknown as DepsMcp;

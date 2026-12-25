@@ -9,7 +9,7 @@ import type { InboxDep, InboxRouteDeps, OutboundTemplate } from '../src/http/inb
 import { creerOuvertureConversationInbox, type DepsOuvertureConversationInbox } from '../src/inbox/ouverture';
 import type { VocalLu } from '../src/inbox/transcrire';
 import type { LangueConsole } from '../src/traduction/traduire';
-import { inboxDepInerte, inboxInerte } from './routes-inertes';
+import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 import { jamaisDesabonne } from './consentement';
 import { corpsAffectation, corpsEnvoiModele, corpsLancementScenario, corpsReponse, corpsTranscription } from '../src/http/inbox';
 import { z } from 'zod';
@@ -110,6 +110,7 @@ function inbox(o: { affecteA?: string } = {}) {
     inbox: conversations,
     ouvrirConversation: creerOuvertureConversationInbox({
       conversations,
+      visiteurs: sansVisiteur,
       lireMediaMessage: async () => null,
       transcrireMessage: async (_t, _m, _c, cible) => { releve.transcriptions.push(cible); return vocal(cible ?? null); },
     }),

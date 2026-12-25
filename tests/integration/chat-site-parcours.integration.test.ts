@@ -113,7 +113,8 @@ describe.skipIf(!url)('un visiteur parle à un scénario (Postgres)', () => {
     tenantId: t, code, visiteurId: v, messageId: `site:${v}:${numero += 1}`, texte: 'bonjour', appui: null, ouvertureVue: false, recuLe: new Date().toISOString(), ...sur,
   });
   const fil = async (v: string) => {
-    const { messages, robot } = await lecture.fil(t, v, null);
+    const messages = await lecture.fil(t, v, null);
+    const robot = (await lecture.etat(t, v))?.robot;
     return { textes: messages.map((m) => `${m.de === 'site' ? '' : '> '}${m.contenu.texte}`), dernier: messages.at(-1), robot };
   };
   const fiche = async (v: string) => (await pool.query<{ tags: string[]; opt_in_status: string }>(
@@ -136,6 +137,12 @@ describe.skipIf(!url)('un visiteur parle à un scénario (Postgres)', () => {
     expect(await fil(v)).toMatchObject({
       textes: ['Que cherchez-vous ?', '> Un devis', 'Pour quand ?', '> Plus tard', 'Votre conseiller arrive.'], robot: false,
     });
+
+    // Il attend l'équipe, jusqu'à ce que quelqu'un lui réponde par l'Inbox.
+    expect((await lecture.etat(t, v))!.attendEquipe).toBe(true);
+    const { id } = (await pool.query<{ id: string }>('select id from conversations where tenant_id = $1 and wa_id = $2', [t, v])).rows[0]!;
+    await banc.socle.inboxStore.recordOutbound(id, 'Bonjour', `site:itest:${v}`, 'humain');
+    expect((await lecture.etat(t, v))!.attendEquipe).toBe(false);
 
     // Tenue par l'équipe, la conversation ne repart pas toute seule ; « stop » n'y est qu'un mot.
     await banc.recevoir(job(v, { texte: 'STOP' }));

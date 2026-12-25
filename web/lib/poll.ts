@@ -39,3 +39,27 @@ export function repeterAvecGigue(action: () => void, periodeMs: number): () => v
   programmer();
   return arreter;
 }
+
+/**
+ * Le même relevé, battu HORS DE LA PAGE par un worker (`public/guet.js`) : un navigateur ralentit à une minute les minuteurs d'un onglet
+ * caché, et la cloche de l'Inbox doit entendre justement là. Un worker impossible, ou dont le fichier ne se charge pas, rend la main à
+ * `repeterAvecGigue` : la cloche entend plus tard, elle ne se tait pas.
+ */
+export function repeterHorsPage(action: () => void, periodeMs: number): () => void {
+  let minuteur: Worker;
+  try { minuteur = new Worker('/guet.js'); } catch { return repeterAvecGigue(action, periodeMs); }
+  let repli: (() => void) | null = null;
+  const arreter = (): void => {
+    minuteur.terminate();
+    repli?.();
+    window.removeEventListener(SESSION_EXPIRED_EVENT, arreter);
+  };
+  minuteur.onmessage = action;
+  minuteur.onerror = () => {
+    minuteur.terminate();
+    repli ??= repeterAvecGigue(action, periodeMs);
+  };
+  window.addEventListener(SESSION_EXPIRED_EVENT, arreter);
+  minuteur.postMessage(periodeMs);
+  return arreter;
+}

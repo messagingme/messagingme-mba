@@ -8,7 +8,7 @@ import type { InboxDep, InboxRouteDeps } from '../src/http/inbox';
 import { creerOuvertureConversationInbox, type DepsOuvertureConversationInbox } from '../src/inbox/ouverture';
 import { REGLES_PAR_DEFAUT, type CibleConversation, type ReglesAffectation } from '../src/inbox/assignment';
 import type { AuteurDuChangement } from '../src/inbox/evenements';
-import { inboxDepInerte, inboxInerte } from './routes-inertes';
+import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 import { DROITS, type Offre } from '../src/offres/offres';
 
 /**
@@ -63,7 +63,7 @@ function monter(o: { cible?: CibleConversation; regles?: Partial<ReglesAffectati
     ...inboxInerte,
     estDesabonne: jamaisDesabonne,
     inbox: conversations,
-    ouvrirConversation: creerOuvertureConversationInbox({ conversations, lireMediaMessage: async () => null }),
+    ouvrirConversation: creerOuvertureConversationInbox({ conversations, visiteurs: sansVisiteur, lireMediaMessage: async () => null }),
     repo: { getTenantPhoneNumberId: async () => 'pn1' },
     sendReply: async () => 'wamid.OUT',
     sendTemplateMessage: async () => 'wamid.TPL',

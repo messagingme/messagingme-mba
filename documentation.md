@@ -184,7 +184,7 @@ Où regarder avant de modifier quoi que ce soit.
 | **Intégration Klaviyo** | un flow Klaviyo envoie un modèle (par `POST /v1/sends`) ; les segments Klaviyo suivis deviennent des fiches et leurs membres (§ 5, les tables `klaviyo_*`) ; les signaux WhatsApp remontent en événements sur le profil Klaviyo connu de la fiche (lot C) | `src/klaviyo/`, `src/http/klaviyo.ts`, `src/mcp/outils-klaviyo.ts`, `src/signaux/klaviyo.ts`, `src/signaux/travail-klaviyo.ts`, `src/signaux/integration-klaviyo.pg.ts` | `/automations/klaviyo`, `/integrations` | `integration_klaviyo`, `klaviyo_attestations`, `klaviyo_segments`, `klaviyo_segment_membres`, `klaviyo_profils` | `klaviyo-segments`, minuterie `klaviyo-relecture` |
 | **Publicités Click-to-WhatsApp** | connecter le compte publicitaire, créer (image ou vidéo, audiences), publier, suivre, router le prospect | `src/pubs/`, `src/meta/pubs*.ts`, `src/http/pubs.ts` | `/publicites` | `pub_connexion`, `publicites`, `pubs_brouillons`, `pubs_connues`, `arrivees_pub`, `audiences_pub` | balayage de suivi, file `audience-push` |
 | **Widget WhatsApp** | une bulle sur le site du client qui ouvre WhatsApp avec une phrase, et ce qui se passe quand cette phrase arrive | `src/widgets/`, `src/http/widgets.ts`, `src/http/widget-public.ts` | `/widgets` | `widgets`, `widget_tirs` | aucune : une étape de `processInbound` |
-| **Live Chat** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le Live Chat »). Le code l'appelle « chat du site ». Fermé à tout espace hors de `CHAT_SITE_ESPACES` | `src/chat-site/`, `src/http/chat-site.ts` | | `contacts` (`visiteur_id`), `conversation_messages` (`contenu`), `widgets` (`ouvre`, `chat`) | `chat-site-entrant` |
+| **Live Chat** | le troisième canal de conversation : un visiteur d'un site y suit les règles de WhatsApp (§ 5, « Le Live Chat »). Le code l'appelle « chat du site ». Fermé à tout espace hors de `CHAT_SITE_ESPACES` | `src/chat-site/`, `src/http/chat-site.ts` | | `contacts` (`visiteur_id`), `conversations` (`visiteur_vu_le`, `visiteur_page`), `conversation_messages` (`contenu`), `widgets` (`ouvre`, `chat`) | `chat-site-entrant` |
 | **API publique v1** | ce qu'un intégrateur du client appelle, son contrat OpenAPI (`GET /openapi.json`, dérivé de `src/api/openapi/`), et le SDK TypeScript qui en tire ses types (`sdk/`, publié par `.github/workflows/sdk.yml` dans le dépôt public `messagingme-sdk`) | `src/api/`, `src/http/v1-*.ts`, `src/http/openapi.ts`, `sdk/`, `scripts/sdk-contrat.ts` | `/developers` | `api_keys`, `api_idempotency` | |
 | **Serveur MCP et son OAuth** | Claude et les autres clients MCP (ChatGPT, Cursor, VS Code, Lovable) lisent et agissent dans un espace, par une clé d'API ou un jeton OAuth (§ 7) | `src/mcp/`, `src/http/mcp.ts`, `src/oauth/`, `src/http/oauth.ts`, `src/http/oauth-consentement.ts` | `/developers/mcp` | `oauth_autorisations`, `oauth_codes`, `oauth_clients` | `retention-oauth` |
 | **Exploitation** | vue cross-tenant, recharge de crédit, alertes, suppression d'un espace, duplication d'un scénario entre espaces (§ 10) | `src/ops/` | `/ops` | `worker_heartbeat`, `audit_log`, `espaces_supprimes` | `dlq-sweep` |
@@ -2730,8 +2730,16 @@ de l'API qu'un autre site peut mettre dans un cadre.
   perdue, reste d'une seule personne et n'arrive qu'une fois.
 - Le panneau se garde 30 secondes par copie de l'API et une minute dans le navigateur ; `?v=` (le `updatedAt` du widget), que la console
   ajoute quand elle l'encadre pour l'essayer, fait relire une copie plus vieille : un réglage s'y voit aussitôt.
-- La porte n'écrit ni fiche ni conversation : elle compte, vérifie, puis enfile dans `chat-site-entrant`. Une réponse touchée se
-  retrouve dans le message qu'on a montré (`reponseProposee`), son texte aussi.
+- La porte n'écrit ni fiche ni message : elle compte, vérifie, puis enfile dans `chat-site-entrant`. Une réponse touchée se
+  retrouve dans le message qu'on a montré (`reponseProposee`), son texte aussi. Sur le fil, elle ne pose que ce qu'il a lu et sa présence.
+- **Sa présence** (`src/chat-site/presence.ts`) s'écrit quand son panneau relit, ouvert ou fermé : `conversations.visiteur_vu_le` et
+  `visiteur_page` (0388), toutes les vingt secondes au plus, ou quand il change de page. Il est « en ligne » s'il a relu depuis moins de
+  soixante-quinze secondes ; l'âge se calcule en base. Sa page est le chemin seul, coupé au « ? » et au « # » (un site y met des jetons et des
+  adresses), et voyage dans l'en-tête `x-chat-page`, jamais dans une adresse que les journaux gardent. 🔴 Ces deux colonnes ne se nomment que
+  dans une requête sur le fil d'un VISITEUR (`PgLectureDuSite`), jamais dans une lecture commune à WhatsApp.
+- **Panneau fermé**, `GET /messages?ferme=1` rend ce qui l'attend (`nonVus` : combien, et le début du dernier) sans rien marquer « lu ».
+  Ouvert, la relecture rend aussi `reprise`, l'instant où l'équipe reprend, quand c'est à elle de répondre et qu'elle est fermée : les horaires et le
+  réglage de transfert que l'agent IA annonce déjà (`creerRepriseDeLEquipe`).
 - Un visiteur dont la fiche a été effacée repart à neuf (410) ; une fiche de moins de dix minutes peut n'être pas encore écrite.
 - **Un fichier** s'ouvre par une adresse signée pour lui seul, une demi-heure au plus (`src/chat-site/fichiers.ts`). La médiathèque se
   lit par plages, au bucket ; une adresse du client ou de Meta passe par le téléchargement gardé des en-têtes de modèle.
@@ -2759,6 +2767,8 @@ rangements de la réception WhatsApp, avant l'avance.
 🔴 Tout texte y entre par `textContent`, un lien n'est suivi qu'en `http` ou `https`, et ce qui varie passe par `enJson`.
 `tests/chat-site-panneau.test.ts` et `chat-site-bulle.test.ts` les EXÉCUTENT contre un faux navigateur. Rouvert de lui-même à la page
 suivante du site, le panneau ne prend pas le clavier à la page du client : la bulle dit si la personne vient de l'ouvrir (`geste`).
+🔴 Qui n'a jamais écrit ne charge rien. Qui a déjà écrit charge le panneau caché, une fois la page du client chargée : il relit au bout de
+cinq secondes puis toutes les trente, onglet visible, et la bulle porte le nombre et le début du message qui attend.
 
 **La console** montre le Live Chat à un espace ouvert, et à lui seul. Le réglage est dans le formulaire du widget (`ouvre` et `chat`,
 `CHAMPS_DU_CHAT` de `src/widgets/gestion.ts`), refusé par son nom ailleurs et inconnu des outils de Claude. Le filtre « Visiteurs du
@@ -2769,6 +2779,8 @@ lit sur l'adresse :
   signe dans la liste de l'Inbox, où un mot prendrait sa place au nom. 🔴 L'Inbox le cherche par ce que l'écran affiche
   (`debutDAdresseCherche`), jamais par les chiffres de son code ;
 - sa conversation n'offre ni modèle, ni fichier, ni RCS, ni l'agent de Meta : le serveur les refuserait ;
+- son en-tête dit « En ligne » ou « Parti il y a 4 min », et sa page ; au-dessus de la réponse, qu'il la lira à son retour (`PresenceVisiteur`,
+  la clé `visiteur` du fil, absente pour un numéro) ;
 - 🔴 **l'audience d'une campagne se lit sans les visiteurs** (`horsVisiteurs`), la liste comme les comptes du récapitulatif : le
   serveur les écarte à l'envoi, un compte qui les garderait promettrait des messages qui ne partiront pas.
 
@@ -3489,6 +3501,20 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
 - `conversations` (`control_owner`, `assigned_to`, `archived_at`, `traitee_le`, `last_direction`,
   `escaladee_le`, `urgente_le` et `urgente_par`), `conversation_messages` (`media_id`, `media_mime`, `media_nom`), `conversation_evenements`
   (migration 0192, le journal que lit le panneau Détail de l'Inbox).
+- 🔴 **LA CLOCHE DE L'INBOX** sonne et notifie quand une conversation entre dans « À traiter », quel que soit le canal, sur toutes les pages
+  de la console. `GET /tenants/:tenantId/conversations/unread-count?attente=1` rend la dernière entrée (`PgGuetInbox`, `src/inbox/guet.pg.ts`) :
+  - elle attend un HUMAIN (`ATTEND_UN_HUMAIN_SQL`, la règle de la page HubSpot : ce à quoi un robot va répondre ne sonne pas), et elle
+    concerne cette personne, comme sa pastille (`ecritureSql`) : un administrateur l'entend pour toute l'équipe ;
+  - l'attente part de l'escalade, sinon du premier message sans réponse, que personne n'a encore ouverts : qui insiste ne sonne pas deux
+    fois, un « merci » lu ne rend pas muette la question d'après, une réaction ne demande rien. Elle a moins de cinq minutes et
+    🔴 plus de six secondes : un fil ouvert à l'écran passe « lu » en quatre, et sans ce délai chaque message d'une conversation qu'une
+    personne tient sonnerait chez toutes les autres.
+  Sa lecture en panne ne prend pas la pastille : la réponse part sans `attente`, comme celle d'une API d'avant.
+  Elle appartient au NAVIGATEUR (`web/lib/guet.ts`) : un clic l'allume (`ClocheInbox`), parce qu'il faut un geste pour que le navigateur permette
+  le son et les notifications ; chaque attente n'y sonne qu'une fois, tous onglets confondus, et jamais la conversation qu'on a sous les yeux
+  ni l'espace d'un client qu'on observe. Allumée, le relevé des non-lus passe de trente à dix secondes et bat dans un worker
+  (`repeterHorsPage`) : le minuteur d'une page cachée est ralenti à une minute. Le titre de l'onglet porte le nombre de non-lus, cloche allumée ou
+  non (`MarqueProvider`). Console fermée, rien ne sonne, il reste l'e-mail à l'équipe.
 - 🔴 **LE JOURNAL DES ÉVÉNEMENTS D'UNE CONVERSATION** (`conversation_evenements`, `src/inbox/evenements.ts`) :
   assignée, désassignée, prise à l'agent de Meta, rendue à l'agent, passée à l'équipe par l'agent, traitée,
   archivée, signalée, urgente et leurs inverses, rouverte par un message du contact, et terminée par un agent IA
@@ -11278,6 +11304,8 @@ avec elle) garde son test de parité.
 | `src/crm/identity.ts` -> `waIdOfTarget` | la règle wa_id pour une cible d'envoi |
 | `src/crm/identity.ts` -> `estAdresseDeVisiteur`, `canalDuFil` | 🔴 reconnaître un visiteur du site, à son ADRESSE et à elle seule (§ 5) : ni un réglage, ni la fiche, ni le canal d'un message ne le disent |
 | `web/lib/partage/visiteur.ts` -> `nomSansProfil`, `nomDeLaFiche`, `codeDuVisiteur` | comment s'appelle un contact sans nom : son numéro, ou « Visiteur 3f9a » pour qui vient du Live Chat ; le code court va aussi dans l'e-mail à l'équipe |
+| `web/lib/guet.ts` -> `sonner`, `notifier`, `demanderNotifications` | le son et les notifications de la console : le seul endroit qui sait ce que chaque navigateur interdit (le son avant un premier clic, les notifications sur iPhone et sur Android) |
+| `web/lib/poll.ts` -> `repeterAvecGigue`, `repeterHorsPage` | un relevé périodique, décalé au hasard et arrêté quand la session expire. Le second bat dans un worker (`web/public/guet.js`), pour ce qui doit rester à l'heure dans un onglet caché |
 | `web/components/PastilleSite.tsx` | la pastille « Live Chat » : elle se rend ou non d'après l'adresse, l'appelant n'a rien à tester ; `signe` pour l'icône seule, sur une ligne serrée |
 | `web/lib/partage/contact-filters.ts` -> `horsVisiteurs` | les mêmes filtres sans les visiteurs du site, pour compter ou lister qui une campagne peut joindre |
 | `src/crm/identity.ts` -> `estVisiteurSql` | la même reconnaissance en SQL, pour exclure les visiteurs d'une lecture (HubSpot) ou n'en lire qu'eux |

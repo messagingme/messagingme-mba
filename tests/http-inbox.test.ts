@@ -10,7 +10,7 @@ import { MediaExpire } from '../src/inbox/media-entrant';
 import { CreditEpuise } from '../src/inbox/transcrire';
 import { MediaTropGros } from '../src/meta/media';
 import { capturerJournal } from './journal';
-import { inboxDepInerte, inboxInerte } from './routes-inertes';
+import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 import { bancDuFil } from './banc-du-fil';
 import { RetraitDeLaListeRefuse } from '../src/mba/liste';
 import type { AuteurDuChangement } from '../src/inbox/evenements';
@@ -59,6 +59,7 @@ function app(over: SurchargeApp = {}) {
     inbox: conversations,
     ouvrirConversation: ouvrirConversation ?? creerOuvertureConversationInbox({
       conversations,
+      visiteurs: sansVisiteur,
       lireMediaMessage: lireMediaMessage ?? (async () => null),
       ...(transcrireMessage ? { transcrireMessage } : {}),
       ...(traduireFil ? { traduireFil } : {}),
@@ -547,6 +548,40 @@ describe('inbox : conversations non lues', () => {
     const res = await a.inject({ method: 'POST', url: '/tenants/AUTRE/conversations/c1/read', ...auth() });
     expect(res.statusCode).toBe(403);
     expect(lus).toEqual([]);
+    await a.close();
+  });
+
+  it('🔴 la cloche : l’attente de CETTE personne, relue dès qu’un fil change ; sans la demander, la réponse d’avant', async () => {
+    const lues: string[] = [];
+    const attente = { id: 'c1', nom: 'Claire', waId: '33611', apercu: 'Bonjour', depuis: '2026-12-25T10:00:00.000Z' };
+    const a = app({
+      inbox: { countUnread: async () => 1 },
+      guet: { derniereAttente: async (t, portee) => { lues.push(`${t}:${portee.acteur.userId}`); return portee.acteur.userId === 'u-agent-1' ? attente : null; } },
+    });
+    const lire = async (userId: string, role: string, requete = '?attente=1'): Promise<unknown> => {
+      const jeton = await signSession({ userId, tenantId: 't1', role }, SECRET);
+      return (await a.inject({ method: 'GET', url: `/tenants/t1/conversations/unread-count${requete}`, headers: { authorization: `Bearer ${jeton}` } })).json();
+    };
+    expect(await lire('u-agent-1', 'agent', '')).toEqual({ count: 1 });
+    expect(lues).toEqual([]);
+    expect(await lire('u-agent-1', 'agent')).toEqual({ count: 1, attente });
+    // Gardée quelques secondes, et jamais servie à un collègue, qui n'a pas à la voir.
+    await lire('u-agent-1', 'agent');
+    expect(await lire('u-agent-2', 'agent')).toEqual({ count: 1, attente: null });
+    expect(lues).toEqual(['t1:u-agent-1', 't1:u-agent-2']);
+    await a.inject({ method: 'POST', url: '/tenants/t1/conversations/c1/read', ...auth() });
+    await lire('u-agent-1', 'agent');
+    expect(lues).toHaveLength(3);
+    await a.close();
+  });
+
+  it('🔴 la cloche en panne n’emporte pas la pastille', async () => {
+    const dit = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const a = app({ inbox: { countUnread: async () => 4 }, guet: { derniereAttente: async () => { throw new Error('la base ne répond pas'); } } });
+    const res = await a.inject({ method: 'GET', url: '/tenants/t1/conversations/unread-count?attente=1', ...auth() });
+    expect([res.statusCode, res.json()]).toEqual([200, { count: 4 }]);
+    expect(dit.mock.calls.flat().join(' ')).toContain('la base ne répond pas');
+    dit.mockRestore();
     await a.close();
   });
 

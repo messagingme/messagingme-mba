@@ -5,8 +5,9 @@ import { CSS, DEPART, enJson, FONCTIONS_BULLE, textesServis } from '../widgets/s
  * LA BULLE QUI OUVRE LE CHAT SUR LE SITE MÊME, servie par la même balise que celle de WhatsApp (`src/http/widget-public.ts`), avec
  * les mêmes règles : la page est celle du client, une liste explicite de champs, tout entre comme une donnée (`src/widgets/script.ts`).
  *
- * Le panneau est une page à nous, dans un cadre créé au premier clic (`src/http/chat-site.ts`). La bulle ne fait que trois choses :
- * l'ouvrir, le fermer, et garder le jeton du visiteur dans le stockage du SITE. Safari efface celui d'un cadre tiers dès qu'on le ferme.
+ * Le panneau est une page à nous, dans un cadre (`src/http/chat-site.ts`) créé au premier clic, ou caché dès la page chargée pour qui
+ * a déjà parlé. La bulle l'ouvre, le ferme, montre qu'un message attend, et garde le jeton du visiteur dans le stockage du SITE :
+ * Safari efface celui d'un cadre tiers dès qu'on le ferme.
  */
 export interface BulleDuChat {
   /** L'adresse du panneau. */
@@ -31,7 +32,7 @@ const textes = (badge: string | null) => {
   };
 };
 
-/** Combien de temps attendre que le panneau dise « prêt » : un site qui interdit les cadres étrangers n'en dit rien. */
+/** Une fois ouvert, combien de temps attendre que le panneau dise « prêt » : un site qui interdit les cadres étrangers n'en dit rien. */
 const DELAI_DU_CADRE_MS = 8000;
 
 export function construireBulleDuChat(b: BulleDuChat): string {
@@ -45,8 +46,13 @@ export function construireBulleDuChat(b: BulleDuChat): string {
 const CSS_DU_CHAT = CSS + [
   'button.ligne{border:0;padding:0;background:none;font:inherit;text-align:left}',
   '.cadre{display:block;width:380px;height:600px;max-width:calc(100vw - 40px);max-height:calc(100vh - 120px);border:0;border-radius:16px;background:#fff;box-shadow:0 8px 40px rgba(0,0,0,.25)}',
-  '.cadre[hidden],.ouverte .etiquette,.ouverte>.badge{display:none}',
-  '@media (max-width:640px){.cadre{position:fixed;top:0;left:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;box-shadow:none}}',
+  '.cadre[hidden],.etiquette[hidden],.pastille[hidden],.ouverte .etiquette,.ouverte>.badge{display:none}',
+  '.bulle{position:relative}',
+  '.pastille{position:absolute;top:-4px;right:-4px;box-sizing:border-box;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#dc2626;color:#fff;font-size:12px;font-weight:600;line-height:20px;text-align:center}',
+  '.apercu{border-radius:16px}',
+  '.apercu span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}',
+  '.annonce{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}',
+  '@media (max-width:640px){.cadre{position:fixed;z-index:1;top:0;left:0;width:100%;height:100%;max-width:none;max-height:none;border-radius:0;box-shadow:none}}',
 ].join('');
 
 /**
@@ -55,6 +61,8 @@ const CSS_DU_CHAT = CSS + [
  * - Un stockage refusé par le navigateur : le jeton vit le temps de la page.
  * - Un autre onglet vient d'ouvrir la conversation : son jeton arrive par l'événement \`storage\`, et ce panneau la rejoint au lieu
  *   d'en ouvrir une seconde.
+ * - 🔴 Qui n'a jamais écrit ne charge rien : le panneau ne veille, caché, que pour qui a un jeton, et après la page du client.
+ * - Au panneau, le chemin de la page, jamais ce qui suit « ? » : un site y met des jetons et des adresses.
  */
 const CORPS = `var CSS = ${JSON.stringify(CSS_DU_CHAT)};
 ${FONCTIONS_BULLE}function monter() {
@@ -68,7 +76,11 @@ ${FONCTIONS_BULLE}function monter() {
     try { if (valeur === null) window[magasin].removeItem(cle); else window[magasin].setItem(cle, valeur); } catch (e) { /* refusé : la page s'en souvient */ }
   }
   function jeton() { return lire('localStorage', D.cle) || memoire; }
-  function dire(m) { if (pret) cadre.contentWindow.postMessage(m, ORIGINE); }
+  function dire(m) {
+    if (!pret) return;
+    m.page = window.location.pathname;
+    cadre.contentWindow.postMessage(m, ORIGINE);
+  }
 
   var hote = document.createElement('div');
   hote.style.position = 'fixed';
@@ -114,16 +126,33 @@ ${FONCTIONS_BULLE}function monter() {
     cadre = secours;
     cadre.hidden = !ouvert;
   }
+  function encadrer() {
+    cadre = document.createElement('iframe');
+    cadre.className = 'cadre';
+    cadre.title = T.titre;
+    cadre.hidden = !ouvert;
+    cadre.src = D.page;
+    zone.appendChild(cadre);
+  }
+  function veiller(j) {
+    if (ouvert || !j) return;
+    if (cadre === null) encadrer();
+    else dire({ mm: 'veiller', jeton: j });
+  }
+  function annoncer(combien, texte) {
+    var rien = combien === 0;
+    pastille.hidden = apercu.hidden = rien;
+    if (etiquette) etiquette.hidden = !rien;
+    pastille.textContent = rien ? '' : combien > 9 ? '9+' : String(combien);
+    debut.textContent = texte;
+    if (annonce.textContent !== texte) annonce.textContent = texte;
+    ligne.setAttribute('aria-label', rien ? T.ouvrir : T.ouvrir + '. ' + texte);
+  }
   function montrer(oui) {
     ouvert = oui;
-    if (oui && cadre === null) {
-      cadre = document.createElement('iframe');
-      cadre.className = 'cadre';
-      cadre.title = T.titre;
-      cadre.src = D.page;
-      zone.appendChild(cadre);
-      attente = window.setTimeout(secourir, ${DELAI_DU_CADRE_MS});
-    }
+    if (oui && cadre === null) encadrer();
+    if (oui && !pret && attente === null) attente = window.setTimeout(secourir, ${DELAI_DU_CADRE_MS});
+    if (oui) annoncer(0, '');
     cadre.hidden = !oui;
     boite.className = oui ? classe + ' ouverte' : classe;
     ligne.setAttribute('aria-expanded', oui ? 'true' : 'false');
@@ -135,7 +164,6 @@ ${FONCTIONS_BULLE}function monter() {
   var ligne = document.createElement('button');
   ligne.type = 'button';
   ligne.className = 'ligne';
-  ligne.setAttribute('aria-label', T.ouvrir);
   ligne.setAttribute('aria-expanded', 'false');
   if (D.libelle !== null || D.avatar !== null) {
     var etiquette = document.createElement('span');
@@ -154,13 +182,26 @@ ${FONCTIONS_BULLE}function monter() {
     }
     ligne.appendChild(etiquette);
   }
+  var apercu = document.createElement('span');
+  apercu.className = 'etiquette apercu';
+  var debut = document.createElement('span');
+  apercu.appendChild(debut);
+  ligne.appendChild(apercu);
   var bulle = document.createElement('span');
   bulle.className = 'bulle';
   bulle.style.backgroundColor = D.couleur;
   bulle.appendChild(icone());
+  var pastille = document.createElement('span');
+  pastille.className = 'pastille';
+  bulle.appendChild(pastille);
   ligne.appendChild(bulle);
   ligne.addEventListener('click', function () { geste = true; montrer(!ouvert); });
   boite.appendChild(ligne);
+  var annonce = document.createElement('p');
+  annonce.className = 'annonce';
+  annonce.setAttribute('role', 'status');
+  boite.appendChild(annonce);
+  annoncer(0, '');
   if (D.badge) {
     var badge = document.createElement('p');
     badge.className = 'badge';
@@ -174,20 +215,30 @@ ${FONCTIONS_BULLE}function monter() {
       pret = true;
       window.clearTimeout(attente);
       if (ouvert) dire({ mm: 'ouvrir', jeton: jeton(), geste: geste });
+      else veiller(jeton());
     } else if (e.data.mm === 'jeton' && typeof e.data.jeton === 'string') {
       memoire = e.data.jeton;
       ranger('localStorage', D.cle, memoire);
-      ranger('sessionStorage', D.cle, '1');
+      if (ouvert) ranger('sessionStorage', D.cle, '1');
     } else if (e.data.mm === 'oublier') {
       memoire = null;
       ranger('localStorage', D.cle, null);
-    } else if (e.data.mm === 'fermer') montrer(false);
+      annoncer(0, '');
+    } else if (e.data.mm === 'nonvus') {
+      var n = e.data.combien, t = e.data.texte;
+      if (!ouvert && typeof n === 'number' && n >= 0 && typeof t === 'string') annoncer(n, n > 0 ? t : '');
+    } else if (e.data.mm === 'page') dire({ mm: 'page' });
+    else if (e.data.mm === 'fermer') montrer(false);
   });
   window.addEventListener('storage', function (e) {
-    if (e.key === D.cle && e.newValue && ouvert) dire({ mm: 'ouvrir', jeton: e.newValue });
+    if (e.key !== D.cle || !e.newValue) return;
+    if (ouvert) dire({ mm: 'ouvrir', jeton: e.newValue });
+    else veiller(e.newValue);
   });
 
   document.body.appendChild(hote);
   if (lire('sessionStorage', D.cle) && jeton()) montrer(true);
+  else if (document.readyState === 'complete') veiller(jeton());
+  else window.addEventListener('load', function () { veiller(jeton()); });
 }
 ${DEPART}`;

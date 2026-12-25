@@ -2441,13 +2441,14 @@ export class PgInboxStore implements InboxStore {
       [conversationId, tenantId],
     );
     // Un compte à 0 ne dit pas si la conversation existe : une lecture scopée tranche, pour rendre 404.
-    const existe = await this.pool.query(
-      'select 1 from conversations where id = $1 and tenant_id = $2',
+    const existe = await this.pool.query<{ wa_id: string }>(
+      'select wa_id from conversations where id = $1 and tenant_id = $2',
       [conversationId, tenantId],
     );
     if (existe.rowCount === 0) return null;
+    // Un visiteur du site : la page où il était part aussi (0388, que rien ne nomme pour un numéro).
     await this.pool.query(
-      `update conversations set last_preview = null where id = $1 and tenant_id = $2`,
+      `update conversations set last_preview = null${estAdresseDeVisiteur(existe.rows[0]!.wa_id) ? ', visiteur_page = null' : ''} where id = $1 and tenant_id = $2`,
       [conversationId, tenantId],
     );
     return res.rows[0]?.n ?? 0;

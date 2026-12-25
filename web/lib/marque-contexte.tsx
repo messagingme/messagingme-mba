@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { BASE } from './http';
+import { ATTENDENT_EVENT } from './guet';
 import { DOMAINE_AGENCES, NOM_NEUTRE, echelleDe, estAdresseDAgence, lireMarque, poserNomAffiche, type Marque } from './marque';
 import { MARQUE_ESPACE_EVENT, type AgenceTenante } from './offre';
 
@@ -22,6 +23,8 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<MarqueAffichee>(DOMAINE_AGENCES === '' ? NOUS : INCONNUE);
   /** L'agence de l'espace ouvert, dite par son offre : elle l'emporte sur l'adresse (un marchand qui garde un ancien lien vers la nôtre). */
   const [tenante, setTenante] = useState<AgenceTenante | null>(null);
+  /** Les conversations qui attendent, dites par la coquille à chaque relevé : l'onglet du navigateur en porte le nombre. */
+  const [attendent, setAttendent] = useState(0);
   const chemin = usePathname();
 
   useEffect(() => {
@@ -43,8 +46,14 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
     return () => { vivant = false; window.removeEventListener(MARQUE_ESPACE_EVENT, changer); };
   }, []);
 
-  // La page de connexion n'a plus d'espace ouvert : l'adresse seule y décide, jamais la marque de la personne d'avant.
-  useEffect(() => { if (chemin === '/login') setTenante(null); }, [chemin]);
+  useEffect(() => {
+    const compter = (e: Event): void => setAttendent((e as CustomEvent<number>).detail);
+    window.addEventListener(ATTENDENT_EVENT, compter);
+    return () => window.removeEventListener(ATTENDENT_EVENT, compter);
+  }, []);
+
+  // La page de connexion n'a plus d'espace ouvert : l'adresse seule y décide, jamais la marque ni l'Inbox de la personne d'avant.
+  useEffect(() => { if (chemin === '/login') { setTenante(null); setAttendent(0); } }, [chemin]);
 
   const vue = useMemo<MarqueAffichee>(() => {
     const v = tenante === null ? page : { nom: tenante.marque?.nom ?? tenante.nom, marque: tenante.marque, sue: true };
@@ -63,10 +72,11 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
     }
   }, [vue]);
 
-  // Le titre et l'icône de l'onglet, à chaque page : Next y remet ceux du HTML, communs à toutes les adresses.
+  // Le titre et l'icône de l'onglet, à chaque page : Next y remet ceux du HTML, communs à toutes les adresses. Quand quelqu'un attend, le
+  // titre le dit : un onglet laissé derrière un autre ne montre que lui.
   useEffect(() => {
     if (!vue.sue) return;
-    const titre = vue.nom ?? 'Messaging Me';
+    const titre = attendent > 0 ? `(${attendent > 99 ? '99+' : attendent}) Inbox` : vue.nom ?? 'Messaging Me';
     const icone = vue.nom === null ? '/icon.svg' : vue.marque?.icone ?? vue.marque?.logo ?? '/icone-neutre.svg';
     const poser = (): void => {
       if (document.title !== titre) document.title = titre;
@@ -77,7 +87,7 @@ export function MarqueProvider({ children }: { children: ReactNode }) {
     const veille = new MutationObserver(poser);
     veille.observe(document.head, { childList: true, subtree: true, characterData: true });
     return () => veille.disconnect();
-  }, [vue, chemin]);
+  }, [vue, chemin, attendent]);
 
   return <Ctx.Provider value={vue}>{children}</Ctx.Provider>;
 }

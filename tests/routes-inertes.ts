@@ -21,6 +21,7 @@ import type { EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import type { MetaInscriptionDep } from '../src/account/connexion-numero';
 import type { FieldsRouteDeps } from '../src/http/fields';
 import type { InboxDep, InboxRouteDeps } from '../src/http/inbox';
+import type { LectureDesVisiteurs } from '../src/inbox/ouverture';
 import type { LiensDep } from '../src/http/links';
 import type { MbaRelaisDeps } from '../src/http/mba-relais';
 import type { MbaRouteDeps } from '../src/http/mba';
@@ -378,11 +379,13 @@ export const priseDeFilSansEffet = async (): Promise<void> => {};
 export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgentes: 0, repondues: 0, signalees: 0, archivees: 0, traitees: 0, nonAffectees: 0, parMembre: [] };
 
 export const inboxInerte: Pick<InboxRouteDeps,
-  'audit' | 'ouvrirConversation' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'
+  'audit' | 'ouvrirConversation' | 'guet' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'
   | 'resolveTemplateParams' | 'sendRcsFromInbox' | 'categorieDuModele' | 'affichageDuModele' | 'prepareCarousel' | 'startWorkflow'
   | 'envoyerMessage' | 'preparerFichier'> = {
   audit: journalMuet,
   ouvrirConversation: async () => null,
+  // Personne n'attend : la cloche se tait.
+  guet: { derniereAttente: async () => null },
   // Absente : `false`, le comportement d'avant le réglage.
   agentsPeuventPrendre: async () => false,
   // Absentes : l'état local du fil ne bougeait pas, et « Reprendre la main » réussissait sans rien écrire.
@@ -410,6 +413,9 @@ export const inboxInerte: Pick<InboxRouteDeps,
   envoyerMessage: neDevraitPasEtreAppelee('envoyerMessage'),
   preparerFichier: async () => null,
 };
+
+/** Un banc sans visiteur du site : aucune présence à lire. */
+export const sansVisiteur: LectureDesVisiteurs = { etat: async () => null };
 
 export const inboxDepInerte: Pick<InboxDep,
   'effacerMessages' | 'ouvrirConversationDuContact' | 'countUnread' | 'countATraiter' | 'compterConversations'

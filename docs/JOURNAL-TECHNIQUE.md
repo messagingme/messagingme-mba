@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : l'équipe en direct, une cloche pour tous les canaux et le visiteur du Live Chat (migration 0388)
+
+Lot 4 du Live Chat, plan `docs/superpowers/plans/2026-12-25-live-chat-lot-4-equipe-en-direct.md`. Sur un site, on attend une minute ou deux, puis
+on part : la demande doit se prendre pendant ce temps-là, et qui est parti doit retrouver sa réponse. La cloche, elle, sert à tous les clients.
+
+- **Une cloche qui sonne trop s'éteint le premier jour.** Elle ne prévient que pour ce qui attend une PERSONNE : ni pour ce à quoi un robot va
+  répondre, ni deux fois pour qui insiste, ni pour ce qu'un collègue tient. Ce dernier bruit ne se lisait nulle part, il se calculait : un fil
+  ouvert passe « lu » en quatre secondes, donc la cloche en attend six.
+- **Elle sert surtout quand son onglet est caché, là où le navigateur ralentit tout.** Son minuteur bat donc dans un worker. Mesuré dans un vrai
+  Chrome, onglet caché depuis six minutes et demie : trente-neuf relevés, douze secondes d'écart au plus, la notification dix secondes après
+  l'entrée. Au même moment, un minuteur ordinaire de la page, réglé à une seconde, ne battait plus qu'une fois par minute.
+- 🔴 **Un navigateur piloté ne cache jamais un onglet.** Playwright, puis Chrome sous inspecteur : `document.visibilityState` y reste « visible »,
+  fenêtre réduite comprise, et les deux premières mesures étaient vertes sans rien prouver. La bonne lance Chrome sans rien y attacher, et
+  c'est la page qui raconte ce qu'elle vit.
+- **Un vrai navigateur a vu ce que le faux ne pouvait pas** : au téléphone, le panneau du chat couvre l'écran, et la bulle passait par-dessus, sur
+  « Envoyer ». Les tests exécutent bien le vrai fichier, mais rien n'y est peint.
+- **La relecture a trouvé la cloche muette là où elle sert le plus** : un « merci » lu et laissé sans réponse datait l'attente, donc la vraie
+  question posée quarante minutes plus tard ne sonnait pas. L'attente part de ce que personne n'a encore ouvert, et un pouce ne sonne plus.
+- **Un panneau fermé ne lit rien.** Il demande seulement combien de messages attendent et le début du dernier : ouvert et fermé passaient par la
+  même lecture, qui marquait tout « lu », et l'équipe aurait cru sa réponse vue.
+- **Les deux colonnes neuves ne se nomment que dans une requête sur le fil d'un visiteur** : ajoutées à une lecture commune, elles auraient arrêté
+  WhatsApp chez qui aurait déployé `main` avant la migration.
+
 ## 2026-12-25 : chaque client d'une agence a son mois (migration 0387)
 
 Julien, sur le prorata d'un client ajouté en cours de mois : « il paye pour 1 mois, s'il commence son abonnement le 10 avril il est abonné

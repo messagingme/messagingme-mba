@@ -1,3 +1,6 @@
+import type { EtatDuFil } from '../chat-site/lecture.pg';
+import { EN_LIGNE_MS } from '../chat-site/presence';
+import { estAdresseDeVisiteur } from '../crm/identity';
 import type { ConversationMessage, ControlOwner } from './store.pg';
 import type { EtatTraduction, FilTraduit } from '../traduction/fil';
 import type { CauseSansTraduction, LangueConsole } from '../traduction/traduire';
@@ -16,6 +19,8 @@ export interface LectureConversationInbox {
   windowOpen: boolean;
   langueContact: string | null;
   controlOwner: ControlOwner;
+  /** Un visiteur du site : est-il là, depuis combien de secondes on l'a vu, et sur quelle page. Absent pour un numéro, ou jamais vu. */
+  visiteur?: { enLigne: boolean; vuIlYaS: number; page: string | null };
   messages: ConversationMessage[];
   /** Les derniers messages d'avant la connexion, repris de WhatsApp ; seulement quand le fil est lu depuis son début. */
   repris?: ConversationMessage[];
@@ -59,6 +64,11 @@ export type OuvertureConversationInbox = (
   conversationId: string,
 ) => Promise<ConversationInboxOuverte | null>;
 
+/** La présence d'un visiteur du site (`PgLectureDuSite`). */
+export interface LectureDesVisiteurs {
+  etat(tenantId: string, visiteurId: string): Promise<Pick<EtatDuFil, 'vuIlYaMs' | 'page'> | null>;
+}
+
 export interface DepsOuvertureConversationInbox {
   conversations: {
     getConversationContext(conversationId: string, tenantId: string): Promise<ContexteConversationInbox | null>;
@@ -67,6 +77,7 @@ export interface DepsOuvertureConversationInbox {
     getControlOwner(tenantId: string, waId: string): Promise<ControlOwner>;
     markConversationRead(tenantId: string, conversationId: string): Promise<void>;
   };
+  visiteurs: LectureDesVisiteurs;
   lireMediaMessage(
     tenantId: string,
     messageId: string,
@@ -111,10 +122,12 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
 
     return {
       async lire(apres, cible = null) {
-        const [messages, repris] = await Promise.all([
+        const [messages, repris, visiteur] = await Promise.all([
           deps.conversations.getMessages(conversationId, apres),
           apres === undefined ? deps.conversations.getDerniersRepris(conversationId, REPRIS_A_L_ECRAN) : [],
+          estAdresseDeVisiteur(contexte.waId) ? deps.visiteurs.etat(tenantId, contexte.waId) : null,
         ]);
+        const vu = visiteur?.vuIlYaMs ?? null;
         const traduction = cible !== null ? await traduire(messages, cible) : null;
 
         return {
@@ -123,6 +136,7 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
           lastInboundAt: contexte.lastInboundAt,
           langueContact: contexte.langueContact ?? null,
           controlOwner: await deps.conversations.getControlOwner(tenantId, contexte.waId),
+          ...(vu !== null ? { visiteur: { enLigne: vu < EN_LIGNE_MS, vuIlYaS: Math.round(vu / 1000), page: visiteur!.page } } : {}),
           messages: traduction?.messages ?? messages,
           ...(repris.length > 0 ? { repris } : {}),
           ...(traduction !== null ? { traductionIndisponible: traduction.traductionIndisponible } : {}),

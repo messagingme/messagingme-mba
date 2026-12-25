@@ -40,6 +40,9 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
 
   const serveur = {
     messages: [] as Message[], robot: false,
+    /** Quand l'équipe reprend, et ce qui l'attend panneau fermé. */
+    reprise: undefined as number | undefined,
+    nonVus: { combien: 0, texte: null as string | null },
     /** Ce que rend le prochain envoi, à la place de la règle ordinaire. */
     envois: [] as Array<Reponse | ((c: Corps) => Reponse | Promise<Reponse>)>,
     relectures: [] as Reponse[],
@@ -54,7 +57,7 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
     },
   };
   const posts: { corps: Corps; jeton: string }[] = [];
-  const gets: { url: string; jeton: string }[] = [];
+  const gets: { url: string; jeton: string; page?: string }[] = [];
   const fetch = async (url: string, options: { method?: string; headers: Record<string, string>; body?: unknown }) => {
     const jeton = options.headers['x-chat-jeton']!;
     let r: Reponse;
@@ -68,10 +71,11 @@ function panneau(o: { config?: Partial<ConfigDuPanneau>; langues?: string[]; tac
       const prevu = serveur.envois.shift() ?? serveur.recevoir;
       r = typeof prevu === 'function' ? await prevu(corps) : prevu;
     } else {
-      gets.push({ url, jeton });
+      gets.push({ url, jeton, page: options.headers['x-chat-page'] });
       const depuis = /\?depuis=(\d+)$/.exec(url)?.[1];
       r = url.includes('/formulaires/') ? serveur.ouvertures.shift() ?? { corps: { ecrans: serveur.ecrans } } : serveur.relectures.shift()
-        ?? { corps: { messages: serveur.messages.filter((m) => depuis === undefined || m.le > Number(depuis) - 10_000), robot: serveur.robot } };
+        ?? { corps: url.endsWith('?ferme=1') ? { nonVus: serveur.nonVus }
+          : { messages: serveur.messages.filter((m) => depuis === undefined || m.le > Number(depuis) - 10_000), robot: serveur.robot, reprise: serveur.reprise } };
     }
     if (r === 'panne') throw new TypeError('Failed to fetch');
     const { statut = 200, corps } = r;
@@ -537,7 +541,7 @@ describe('un formulaire', () => {
     p.saisir('Nom', 'Camille');
     p.page.recevoir('keydown', { key: 'Escape' });
     p.formulaire()!.close();
-    expect([p.formulaire(), p.dits(), p.posts]).toEqual([undefined, [{ mm: 'pret' }], []]);
+    expect([p.formulaire(), p.dits().some((m) => m.mm === 'fermer'), p.posts]).toEqual([undefined, false, []]);
     expect(p.boutons()[0]!.aLeFocus, 'le clavier revient au bouton').toBe(true);
     const lectures = p.gets.length;
     await p.toucher('Commencer');
@@ -801,25 +805,24 @@ describe('🔴 la conversation effacée, ou reprise ailleurs', () => {
 });
 
 describe('relire', () => {
-  it('🔴 ni fermé, ni caché : aucune relecture ne part ; rouvert, il relit tout de suite', async () => {
+  it('🔴 fermé, le fil ne se relit plus ; rouvert, tout de suite, depuis là où il en était ; onglet caché, rien ne part', async () => {
     const p = await ouvert({}, 'j1');
     await p.ecrire('bonjour');
+    const duFil = () => p.gets.filter((g) => !g.url.endsWith('?ferme=1'));
     await p.bulle({ mm: 'fermer' });
-    const lus = p.gets.length;
+    const lus = duFil().length;
     await p.attendre(60_000);
-    // Revenir sur l'onglet du site ne relit rien non plus tant que le chat y est fermé.
     p.page.recevoir('visibilitychange');
     await p.attendre(0);
-    expect(p.gets).toHaveLength(lus);
-    // Rouvert, il garde ce qui s'est dit, et le relit depuis là où il en était.
+    expect(duFil()).toHaveLength(lus);
     p.fenetre.recevoir('message', { data: { mm: 'ouvrir', jeton: 'j1' }, source: p.parent, origin: SITE });
     expect(p.fil()).toEqual(['Que cherchez-vous ?', '> bonjour']);
     await p.attendre(0);
-    expect(p.gets).toHaveLength(lus + 1);
-    expect(p.gets.map((g) => g.url.includes('?depuis='))).toEqual([false, ...Array<boolean>(lus).fill(true)]);
+    expect(duFil().map((g) => g.url.includes('?depuis='))).toEqual([false, ...Array<boolean>(lus).fill(true)]);
+    const lusAvant = p.gets.length;
     p.page.hidden = true;
     await p.attendre(60_000);
-    expect(p.gets.length).toBeLessThanOrEqual(lus + 2);
+    expect(p.gets.length).toBeLessThanOrEqual(lusAvant + 1);
     const caches = p.gets.length;
     await p.attendre(60_000);
     expect(p.gets).toHaveLength(caches);
@@ -899,6 +902,154 @@ describe('relire', () => {
     p.serveur.dire('b', { texte: 'encore' });
     await p.attendre(2100);
     expect(fil.scrollTop).toBe(2000);
+  });
+});
+
+describe('refermé, il veille', () => {
+  const VU = `${CHEMIN}/messages?ferme=1`;
+  const vus = (p: Panneau) => p.gets.filter((g) => g.url === VU).length;
+  const dit = (p: Panneau) => p.dits().filter((m) => m.mm === 'nonvus');
+
+  it('🔴 la bulle apprend combien de messages l’attendent et le début du dernier : cinq secondes après, puis toutes les trente', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.bulle({ mm: 'fermer' });
+    p.serveur.nonVus = { combien: 2, texte: 'Oui, sous *trois jours*.' };
+    await p.attendre(4900);
+    expect(vus(p)).toBe(0);
+    await p.attendre(200);
+    expect(dit(p)).toEqual([{ mm: 'nonvus', combien: 2, texte: 'Boutique : Oui, sous trois jours.' }]);
+    await p.attendre(60_000);
+    expect(vus(p)).toBe(3);
+    // Rien de tout ça ne touche au fil, ni au clavier.
+    expect([p.fil(), p.champ.aLeFocus]).toEqual([['Que cherchez-vous ?'], false]);
+    // Lus ailleurs : le point s'éteint.
+    p.serveur.nonVus = { combien: 0, texte: null };
+    await p.attendre(30_000);
+    expect(dit(p).at(-1)).toMatchObject({ combien: 0 });
+  });
+
+  it('🔴 la page suivante du site : il veille sans s’ouvrir, puis ouvert montre tout le fil', async () => {
+    const p = panneau({ config: { defi: 'cle' } });
+    p.serveur.dire('a', { texte: 'Oui, sous trois jours.' });
+    p.serveur.nonVus = { combien: 1, texte: 'Oui, sous trois jours.' };
+    await p.bulle({ mm: 'veiller', jeton: 'j1' });
+    expect([p.gets.map((g) => [g.url, g.jeton]), dit(p).length, p.champ.aLeFocus]).toEqual([[[VU, 'j1']], 1, false]);
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1', geste: true });
+    expect([p.gets.at(-1)!.url, p.fil(), p.champ.aLeFocus]).toEqual([`${CHEMIN}/messages`, ['Que cherchez-vous ?', 'Oui, sous trois jours.'], true]);
+    // Il a déjà parlé : ni phrases proposées, ni vérification.
+    expect([p.boutons(), p.page.head.parTag('script')]).toEqual([[], []]);
+    await p.attendre(60_000);
+    expect(vus(p)).toBe(1);
+  });
+
+  it('qui n’a rien dit ne coûte rien : aucune relecture, fermé ou non', async () => {
+    const p = await ouvert();
+    await p.bulle({ mm: 'fermer' });
+    await p.bulle({ mm: 'veiller', jeton: null });
+    await p.attendre(120_000);
+    expect(p.gets).toEqual([]);
+  });
+
+  it('onglet caché, il se tait ; revenu, il regarde tout de suite ; ouvert pendant qu’il regarde, il n’annonce rien', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.bulle({ mm: 'fermer' });
+    p.page.hidden = true;
+    await p.attendre(120_000);
+    expect(vus(p)).toBe(0);
+    p.serveur.nonVus = { combien: 1, texte: 'Oui' };
+    p.page.hidden = false;
+    p.page.recevoir('visibilitychange');
+    p.fenetre.recevoir('message', { data: { mm: 'ouvrir', jeton: 'j1' }, source: p.parent, origin: SITE });
+    await p.attendre(0);
+    expect([vus(p), dit(p)]).toEqual([1, []]);
+  });
+
+  it('une photo n’a pas de texte ; en anglais ; sans nom d’entreprise', async () => {
+    const annonce = async (o: Parameters<typeof panneau>[0], texte: string | null) => {
+      const p = panneau(o);
+      p.serveur.nonVus = { combien: 1, texte };
+      await p.bulle({ mm: 'veiller', jeton: 'j1' });
+      return dit(p)[0]!.texte;
+    };
+    expect(await annonce({}, null)).toBe('Boutique : Nouveau message');
+    expect(await annonce({ langues: ['de'] }, null)).toBe('Boutique: New message');
+    expect(await annonce({ config: { nom: null } }, 'Oui')).toBe('Oui');
+  });
+
+  it('sa conversation n’existe plus : la bulle l’oublie, il ne regarde plus ; le chat est retiré : non plus', async () => {
+    for (const [statut, code, reste] of [[410, 'conversation_effacee', 'oublier'], [404, 'indisponible', 'page']] as const) {
+      const p = panneau();
+      p.serveur.relectures = [{ statut, corps: { code } }];
+      await p.bulle({ mm: 'veiller', jeton: 'j1' });
+      await p.attendre(120_000);
+      expect([p.gets.length, p.dits().at(-1)!.mm]).toEqual([1, reste]);
+    }
+  });
+
+  it('un onglet voisin ouvre une autre conversation : c’est elle qu’il surveille', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.bulle({ mm: 'fermer' });
+    await p.bulle({ mm: 'veiller', jeton: 'j2' });
+    expect(p.gets.at(-1)).toMatchObject({ url: VU, jeton: 'j2' });
+  });
+});
+
+describe('la page du site où il est', () => {
+  it('🔴 elle part avec chaque relecture, telle que la bulle la dit à cet instant ; ce qui ne tient pas dans un en-tête ne part pas', async () => {
+    const p = panneau();
+    await p.bulle({ mm: 'ouvrir', jeton: 'j1', page: '/canapes/lin' });
+    expect(p.dits()).toEqual([{ mm: 'pret' }, { mm: 'page' }]);
+    await p.bulle({ mm: 'page', page: '/panier' });
+    await p.attendre(2100);
+    for (const page of ['/panier\r\nx-autre: 1', '/été', 'https://ailleurs.test/', `/${'a'.repeat(600)}`, { a: 1 }]) {
+      await p.bulle({ mm: 'page', page });
+      await p.attendre(2100);
+    }
+    // Sans page, la dernière connue serait fausse : rien ne part.
+    expect(p.gets.map((g) => g.page).slice(0, 2)).toEqual(['/canapes/lin', '/panier']);
+    expect(p.gets.slice(2, 6).map((g) => g.page)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe('l’équipe est fermée', () => {
+  /** Dans `jours` jours, à cette heure de l'horloge du visiteur. */
+  const dans = (jours: number, h: number, m = 0) => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + jours, h, m).getTime(); };
+  const dernier = (p: Panneau) => { const n = p.page.body.parClasse('fil')[0]!.enfants.at(-1)!; return n.hidden === true ? '' : n.textContent; };
+
+  it('🔴 à elle de répondre : sous ce qui s’est dit, quand elle reprend ; quelqu’un répond, la ligne s’efface', async () => {
+    const p = await ouvert({}, 'j1');
+    await p.ecrire('Vous livrez ?');
+    p.serveur.reprise = dans(4, 9);
+    await p.attendre(800);
+    expect([p.fil().at(-1), dernier(p)]).toEqual(['> Vous livrez ?', 'Notre équipe reprend lundi à 9 h.']);
+    p.serveur.reprise = undefined;
+    p.serveur.dire('a', { texte: 'Oui.' });
+    await p.attendre(2100);
+    expect([p.fil().at(-1), dernier(p)]).toEqual(['Oui.', '']);
+  });
+
+  it('dans les mots du visiteur : tout à l’heure, demain, un jour de la semaine, une date', async () => {
+    const dite = async (reprise: number, langue: string) => {
+      const p = panneau({ langues: [langue] });
+      p.serveur.reprise = reprise;
+      await p.bulle({ mm: 'ouvrir', jeton: 'j1' });
+      return dernier(p);
+    };
+    const fr = ['à 23 h 30', 'demain à 9 h', 'mercredi à 14 h 05', 'jeudi 31 décembre à 9 h', 'vendredi 1er janvier à 9 h'];
+    const en = ['at 11:30 PM', 'tomorrow at 9 AM', 'Wednesday at 2:05 PM', 'Thursday, December 31 at 9 AM', 'Friday, January 1 at 9 AM'];
+    const quand = [dans(0, 23, 30), dans(1, 9), dans(6, 14, 5), dans(7, 9), dans(8, 9)];
+    for (const [i, reprise] of quand.entries()) {
+      expect([await dite(reprise, 'fr'), await dite(reprise, 'en')]).toEqual([`Notre équipe reprend ${fr[i]}.`, `Our team is back ${en[i]}.`]);
+    }
+  });
+
+  it('« Nouvelle conversation » l’efface', async () => {
+    const p = await ouvert({}, 'j1');
+    p.serveur.reprise = dans(1, 9);
+    await p.attendre(2100);
+    expect(dernier(p)).not.toBe('');
+    await p.toucher('Nouvelle conversation');
+    expect(dernier(p)).toBe('');
   });
 });
 

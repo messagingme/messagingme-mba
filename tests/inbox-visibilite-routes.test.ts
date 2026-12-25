@@ -10,7 +10,7 @@ import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { InboxRouteDeps } from '../src/http/inbox';
 import { creerOuvertureConversationInbox } from '../src/inbox/ouverture';
 import { REGLES_PAR_DEFAUT, type ReglesAffectation } from '../src/inbox/assignment';
-import { inboxDepInerte, inboxInerte } from './routes-inertes';
+import { inboxDepInerte, inboxInerte, sansVisiteur } from './routes-inertes';
 
 /**
  * 🔴 UNE CONVERSATION INVISIBLE EST UNE CONVERSATION INCONNUE (groupes de l'Inbox, lot 4, spec § 7.5). Chaque route de
@@ -70,7 +70,7 @@ function monter(regles: Partial<ReglesAffectation>) {
     ...inboxInerte,
     estDesabonne: jamaisDesabonne,
     inbox: conversations as never,
-    ouvrirConversation: creerOuvertureConversationInbox({ conversations: conversations as never, lireMediaMessage: async () => null }),
+    ouvrirConversation: creerOuvertureConversationInbox({ conversations: conversations as never, visiteurs: sansVisiteur, lireMediaMessage: async () => null }),
     repo: { getTenantPhoneNumberId: async () => 'pn1' },
     sendReply: async () => 'wamid.OUT',
     sendTemplateMessage: async () => 'wamid.TPL',

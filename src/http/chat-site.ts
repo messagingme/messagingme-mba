@@ -8,11 +8,12 @@ import { reponseDe, type ContenuDuSite } from '../chat-site/contenu';
 import { creerOuvreurDeFichiers, fichierDe, lireNomDeFichier, plageDemandee, pourLePanneau, type DepsFichiers } from '../chat-site/fichiers';
 import { formulaireDuSite, validerReponse, type EcranDuSite } from '../chat-site/formulaire';
 import { lireVisiteur, signerVisiteur, visiteurNe } from '../chat-site/jeton';
-import type { PgLectureDuSite } from '../chat-site/lecture.pg';
+import type { EtatDuFil, PgLectureDuSite } from '../chat-site/lecture.pg';
 import { ouvertureAffichable } from '../chat-site/ouverture';
 import { ENTETES_DE_L_ESSAI, ENTETES_DU_PANNEAU, PAGE_INDISPONIBLE, pageDeLEssai, pageDuPanneau } from '../chat-site/page';
 import { ACCEPTE, identifiantDePiece, lireDepot, nomDePiece, POIDS_MAX, typeDePiece } from '../chat-site/pieces';
 import { unFichierDePlus, unMessageDePlus, unVisiteurDePlus, type PlafondsDuChat } from '../chat-site/plafonds';
+import { pageDuVisiteur, PRESENCE_MS } from '../chat-site/presence';
 import type { PgContactStore } from '../crm/contact-store.pg';
 import type { CompteurDebit } from '../db/debit';
 import type { PgDocumentsContact } from '../documents/store.pg';
@@ -36,8 +37,9 @@ import { CODE_RE } from './widget-public';
  *  1. 🔴 L'espace vient du WIDGET (le code de l'adresse), le visiteur de son JETON signé (`x-chat-jeton`). Jamais du corps.
  *  2. Rien de ce que dit le navigateur n'est cru : une réponse touchée se retrouve dans ce qu'on lui a montré, le type d'un fichier dans
  *     ses octets.
- *  3. Elle n'écrit rien dans les fiches ni les conversations : un message part dans la file du worker (`src/chat-site/entrant.ts`), qui
- *     le traite comme un message WhatsApp. Elle seule est tenue par des plafonds et le défi de Cloudflare.
+ *  3. Elle n'écrit rien dans les fiches ni les conversations, sauf ce qu'il a vu et qu'il est là : un message part dans la file du
+ *     worker (`src/chat-site/entrant.ts`), qui le traite comme un message WhatsApp. Elle seule est tenue par des plafonds et le défi
+ *     de Cloudflare.
  *  4. Un refus porte un code que le panneau traduit, jamais ce qui l'a causé.
  */
 export interface ChatSiteRouteDeps extends DepsPresentation, DepsFichiers {
@@ -47,7 +49,9 @@ export interface ChatSiteRouteDeps extends DepsPresentation, DepsFichiers {
   ouvre(widget: WidgetRow): boolean;
   /** Le graphe d'un scénario de l'espace, pour montrer son premier message à l'ouverture. */
   scenario(tenantId: string, workflowId: string): Promise<WorkflowGraph | null>;
-  lecture: Pick<PgLectureDuSite, 'fil' | 'reponseProposee' | 'proposeFormulaire' | 'marquerLus' | 'contenuEnvoye'>;
+  lecture: Pick<PgLectureDuSite, 'etat' | 'noterPresence' | 'fil' | 'nonVus' | 'reponseProposee' | 'proposeFormulaire' | 'marquerLus' | 'contenuEnvoye'>;
+  /** Quand l'équipe de cet espace reprend (`creerRepriseDeLEquipe`) ; `null` : elle est là, ou rien à promettre. */
+  reprise(tenantId: string): Promise<Date | null>;
   /** Un formulaire de l'espace (`PgFlowStore.getById`). */
   formulaire(tenantId: string, flowId: string): Promise<FlowRow | null>;
   contacts: Pick<PgContactStore, 'aUnePlace' | 'findIdByWaId'>;
@@ -338,21 +342,36 @@ export function registerChatSite(app: FastifyInstance, deps: ChatSiteRouteDeps, 
     });
   });
 
-  app.get<{ Querystring: { depuis?: unknown } }>(`${ROUTE_PANNEAU}/messages`, { exposeHeadRoute: false }, async (req, reply) => {
+  /** Il est là, sur la page que dit son panneau : une écriture toutes les vingt secondes au plus, ou quand il change de page. */
+  async function noterPresence(req: FastifyRequest, tenantId: string, visiteurId: string, etat: EtatDuFil): Promise<void> {
+    const page = pageDuVisiteur(req.headers['x-chat-page']);
+    if (etat.vuIlYaMs === null || etat.vuIlYaMs > PRESENCE_MS || etat.page !== page) await deps.lecture.noterPresence(tenantId, visiteurId, page);
+  }
+
+  // `ferme` : son panneau est fermé, il ne voit rien du fil. Rien ne passe « lu », et sa bulle apprend seulement ce qui l'attend.
+  app.get<{ Querystring: { depuis?: unknown; ferme?: unknown } }>(`${ROUTE_PANNEAU}/messages`, { exposeHeadRoute: false }, async (req, reply) => {
     const porte = await porteDe(req);
     if (porte === null) return refuser(reply, 'indisponible');
     const { tenantId } = porte.widget;
     const connu = visiteurDe(req, tenantId);
     if (connu === null) return refuser(reply, 'conversation_effacee');
-    if (!deps.lectures.take(connu.visiteurId)) return refuser(reply, 'trop');
+    const { visiteurId } = connu;
+    if (!deps.lectures.take(visiteurId)) return refuser(reply, 'trop');
+    const etat = await deps.lecture.etat(tenantId, visiteurId);
+    if (etat === null && (await efface(tenantId, connu))) return refuser(reply, 'conversation_effacee');
+    if (etat !== null) await noterPresence(req, tenantId, visiteurId, etat);
+    reply.header('cache-control', 'no-store');
+    if (req.query.ferme !== undefined) return reply.send({ nonVus: await deps.lecture.nonVus(tenantId, visiteurId) });
+
     const depuis = depuisLu.safeParse(req.query.depuis);
-    const fil = await deps.lecture.fil(tenantId, connu.visiteurId, depuis.success ? new Date(depuis.data - RECOUVREMENT_MS) : null);
-    if (!fil.existe && (await efface(tenantId, connu))) return refuser(reply, 'conversation_effacee');
-    await deps.lecture.marquerLus(tenantId, connu.visiteurId, fil.messages.filter((m) => !m.lu).map((m) => m.id));
+    const messages = await deps.lecture.fil(tenantId, visiteurId, depuis.success ? new Date(depuis.data - RECOUVREMENT_MS) : null);
+    await deps.lecture.marquerLus(tenantId, visiteurId, messages.filter((m) => !m.lu).map((m) => m.id));
+    const reprise = etat?.attendEquipe ? await deps.reprise(tenantId) : null;
     const maintenant = Date.now();
-    return reply.header('cache-control', 'no-store').send({
-      messages: fil.messages.map(({ id, de, contenu, le }) => ({ id, de, contenu: pourLePanneau(contenu, tenantId, id, deps.secret, maintenant), le: le.getTime() })),
-      robot: fil.robot,
+    return reply.send({
+      messages: messages.map(({ id, de, contenu, le }) => ({ id, de, contenu: pourLePanneau(contenu, tenantId, id, deps.secret, maintenant), le: le.getTime() })),
+      robot: etat?.robot ?? false,
+      ...(reprise ? { reprise: reprise.getTime() } : {}),
     });
   });
 

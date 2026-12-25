@@ -56,6 +56,17 @@ l'historique dépasse la conservation est écarté ; le dédoublonnage sur `meta
 jeton de garde ; l'Inbox relit les 200 messages repris à chaque tour tant que le fil n'a aucun message neuf ; le passage à plusieurs
 lots (plus de 500 fils) n'est pas exercé par un test.
 
+## 🟡 La cloche de l'Inbox : ce que la relecture a laissé (2026-12-25, aucun rouge)
+
+- **Une escalade à laquelle on répond depuis le téléphone reste dans « À traiter »**, et la cloche se tait sur la question suivante de ce
+  client. `recordOutboundByWaId` n'efface pas `escaladee_le` pour un envoi `humain`, comme le fait l'envoi de la console, et `setControlOwner`
+  saute l'écriture quand le fil est déjà à l'équipe (`src/inbox/store.pg.ts`). Défaut d'« À traiter » plus ancien que la cloche, lu dans le
+  code, pas reproduit.
+- **Les réponses à une campagne** entrent dans « À traiter » les unes après les autres : la cloche peut sonner toutes les dix secondes tant
+  qu'elles arrivent. Espacer le son, garder les notifications.
+- Deux conversations entrées entre deux relevés : un seul son, et seule la dernière est nommée.
+- « (2) Inbox » reste sur l'onglet d'une page sans `AppShell` (la documentation des développeurs), jusqu'à la page suivante de la console.
+
 ## 🟡 Le Live Chat : ce que les relectures ont laissé (2026-12-24, aucun rouge)
 
 - **À la mise en vente, l'ouverture à tous suit la règle de Julien** : `chatDuSite` n'est vrai que pour un espace qui a un numéro WhatsApp, ou que
@@ -80,6 +91,9 @@ lots (plus de 500 fils) n'est pas exercé par un test.
 - **Au lot 6, pour les formulaires et l'essai** : Claude ne voit pas qu'un formulaire n'est que dans le Live Chat et n'a pas d'outil pour l'ajouter
   à WhatsApp ; la doc de l'API dit encore l'identifiant d'un formulaire « chez Meta, des chiffres » ; `subscribe_pro` et le plugin disent
   l'essai et le crédit liés au seul numéro.
+- **Au lot 6, dans l'aide et sur la vitrine** : ce que l'équipe voit du visiteur (en ligne, parti, sa page), le point et le début du message sur
+  la bulle, l'heure de reprise dans le panneau. La cloche de l'Inbox, elle, sert à tous les canaux et n'attend pas la mise en vente.
+- **Prévenir une équipe dont la console est fermée** autrement que par l'e-mail d'aujourd'hui (dix par jour) : écarté du lot 4.
 - **Au lot 6, avec l'API et Claude** : l'analyse d'une conversation et le clic sur un lien suivi partent vers l'application du client
   sans dire « site » ; un scénario ou un segment qui porte le critère « visiteur du site » ne se relit pas par Claude, et la raison
   donnée trompe ; `list_blocked_contacts` n'y montre ni nom ni numéro ; l'identifiant du visiteur manque à l'export des contacts.
