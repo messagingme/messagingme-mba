@@ -230,10 +230,6 @@ import type { ChoixHubspotEcrit } from './settings/store.pg';
 import type { ModeTaches } from './account/types';
 import { PgTemplateHintStore } from './crm/template-hints.pg';
 import { MetaMediaClient } from './meta/media';
-import { Media360dialogClient } from './meta/media-360dialog';
-import { Config360dialogClient } from './meta/config-360dialog';
-import type { DepsRattachement360 } from './account/rattacher-360dialog';
-import { enteteDuNumero } from './webhooks/receiver-360dialog';
 import { pullFromInfo, pullFromError } from './account/pull';
 import { makeDbReadinessCheck } from './db/readiness';
 import { lanceurBalayageRisque } from './engagement/cablage';
@@ -295,7 +291,7 @@ import { PgDocumentsContact } from './documents/store.pg';
 import { telechargerDocumentProduction } from './documents/recopie';
 import { PgRcsMediaStore } from './rcs/media-store.pg';
 import { prefixeEspace } from './lib/magasin-objets';
-import { typeFichier, urlFichier } from './medias/fichier';
+import { urlFichier } from './medias/fichier';
 import { newMediaCode } from './ids/code';
 import { verifierCleRcs } from './rcs/channel-info';
 import type { RcsChannelRouteDeps } from './http/rcs-channel';
@@ -338,7 +334,7 @@ import type { ContexteTiers } from './ops/suppression-espace';
 import type { OpsSuppressionDeps } from './http/ops-suppression';
 import { creerDuplicationScenario } from './ops/duplication/service';
 import { PgDuplicationStore } from './ops/duplication/store.pg';
-import { CompteChez360dialog, TokenInvalidError } from './meta/credentials';
+import { TokenInvalidError } from './meta/credentials';
 import { lireMediaRecu, mediasRecusParEspace } from './inbox/media-entrant';
 import { TAILLE_MAX_IMAGE_MCP } from './mcp/outils-inbox';
 import { membreListe } from './mcp/outils';
@@ -515,9 +511,9 @@ async function main(): Promise<void> {
     signaler: (f) => emetteurConversions.signaler(f),
   };
   /**
-   * L'activation d'un espace, la graine de nos look-alike : son premier numéro vérifié, par l'une des trois filières
-   * (Cloud, application, 360dialog). Signalé APRÈS le geste qui existe (`puisSignaler`), qu'une offre ait été servie ou
-   * non ; la réservation fait d'un geste répété un seul fait.
+   * L'activation d'un espace, la graine de nos look-alike : son premier numéro vérifié, par l'une des deux filières
+   * (Cloud, application). Signalé APRÈS le geste qui existe (`puisSignaler`), qu'une offre ait été servie ou non ; la
+   * réservation fait d'un geste répété un seul fait.
    */
   const signalerNumero = (tenantId: string): Promise<void> => emetteurConversions.signaler({ evenement: 'NumeroConnecte', tenantId });
 
@@ -824,31 +820,8 @@ async function main(): Promise<void> {
   // Clients Meta phone/pricing/templates/flows : résolus par tenant via metaFactory. `media` reste global :
   // endpoint /{appId}/uploads app-scoped.
   const mediaClient = new MetaMediaClient(config.META_ACCESS_TOKEN, config.META_APP_ID, config.META_GRAPH_VERSION);
-  /**
-   * L'en-tête média d'un modèle créé, pour un espace (lot 2, livraison B). Chez Meta, l'upload résumable de notre appli
-   * (un handle `4::...`). Chez 360dialog, que cette appli ne sert pas, l'adresse publique d'une image de la médiathèque
-   * de l'espace : c'est la forme mesurée sur les modèles du numéro d'essai. `/m/` ne sert que des images : une vidéo est
-   * refusée. ⚠️ Supprimer ce fichier de la médiathèque casserait les envois futurs du modèle.
-   */
-  const enteteDeModele = async (octets: Buffer, mime: string, tenant: string): Promise<string> => {
-    if ((await metaCredentials.cle360dialog(tenant)) === null) return mediaClient.uploadImage(octets, mime);
-    // Le type lu sur les OCTETS, jamais le déclaré : `/m/` sert le type de la signature (`src/http/rcs-media.ts`).
-    const reel = typeFichier(octets);
-    if (reel !== 'image/png' && reel !== 'image/jpeg') {
-      throw Object.assign(new Error('sur ce numéro, l’en-tête d’un modèle ne peut être qu’une image (PNG ou JPEG)'), { statusCode: 422 });
-    }
-    const quota = (await offres.offreDe(tenant)).droits.limites.stockageOctets;
-    const { media } = await rcsMediaStore.deposer(tenant, { code: newMediaCode(), mime: reel, bytes: octets, nom: 'en-tête de modèle' }, quota);
-    return urlFichier(await adresses.racine(tenant), media.code, media.mime);
-  };
-  // Les médias REÇUS, par espace : un numéro 360dialog se lit chez 360dialog avec sa clé, que notre jeton global ne
-  // remplace pas ; les autres gardent le jeton global, comme avant.
-  const mediasRecus = mediasRecusParEspace({
-    cle360dialog: (tenant) => metaCredentials.cle360dialog(tenant),
-    global: mediaClient,
-    pour360dialog: (cle) => new Media360dialogClient(cle),
-    pieces: documentsContact,
-  });
+  // Les médias REÇUS : chez Meta avec le jeton global, ou les pièces d'un visiteur du site, dans l'espace de son message.
+  const mediasRecus = mediasRecusParEspace({ global: mediaClient, pieces: documentsContact });
   // La lecture des fils par l'API et par Claude (lot 13) : un magasin en lecture seule, filtré sur l'espace.
   const conversationsV1 = new PgConversationsV1(pool);
   /**
@@ -918,37 +891,10 @@ async function main(): Promise<void> {
    * micro-cache et la marge. Construit une fois, donc un cache de tarifs par process ; le worker, qui
    * n'affiche aucun tarif, ne le construit pas. Tout vit dans `src/stats/chiffrage.ts`, exécuté par ses tests.
    */
-  /**
-   * Rattacher un numéro 360dialog (lot 2, livraison A, et lot 3) : les gardes de l'Embedded Signup, la clé chiffrée
-   * comme un jeton, et notre webhook posé à côté des destinations existantes. Partagé par `/ops` et par l'espace.
-   */
-  const rattachement360: DepsRattachement360 = {
-    config: (cle) => new Config360dialogClient(cle),
-    // Un numéro relié par 360dialog n'est jamais en coexistence chez nous : le relier en sort un numéro qui y était.
-    lierNumero: puisSignaler(
-      async (input) => { await esCredentialsStore.linkTenant({ ...input, coexistence: false }); },
-      (input) => signalerNumero(input.tenantId),
-    ),
-    saveCredentials: (waba, tenant, enc, pin, fournisseur) => esCredentialsStore.saveCredentials(waba, tenant, enc, pin, fournisseur),
-    chiffrer: (cle) => encryptSecret(cle, config.ENCRYPTION_KEY),
-    destination: (phoneNumberId) => config.D360_WEBHOOK_SECRET ? {
-      name: 'messagingme',
-      url: `${adressesPubliques(config.APP_URL, config.PUBLIC_API_URL).avecPrefixe}/webhooks/360dialog/${phoneNumberId}`,
-      headers: { Authorization: enteteDuNumero(config.D360_WEBHOOK_SECRET, phoneNumberId) },
-    } : null,
-  };
-
   const chiffrage = creerChiffrage({
     stats: statsStore,
     waba: repo,
-    // Le tarif vient de Graph : pour un compte 360dialog, que Graph ne voit pas, il est « absent » (`null`, comme un
-    // espace sans tarif), jamais une erreur qui casserait l'onglet Campagnes.
-    meta: {
-      pricingClientForTenant: (tenant) => metaFactory.pricingClientForTenant(tenant).catch((err: unknown) => {
-        if (err instanceof CompteChez360dialog) return { getPricingAnalytics: async () => null };
-        throw err;
-      }),
-    },
+    meta: metaFactory,
     grilleMeta: () => reglagesCreditWhatsapp.grilleEnVigueur(),
     historique: contactHistoryStore,
     scenarios: workflowStore,
@@ -1808,9 +1754,7 @@ async function main(): Promise<void> {
       const r = await metaCredentials.resolveForTenant(tenant);
       return r.chiffre !== null ? { jeton: 'propre', wabaId: r.wabaId } : { jeton: 'global', wabaId: null };
     } catch (err) {
-      // Un compte 360dialog n'a pas de jeton Meta : comme un jeton invalide, les gestes chez Meta sont sautés et le reste
-      // de la suppression se fait (sinon un espace 360dialog ne pourrait plus être effacé, effacement RGPD compris).
-      if (!(err instanceof TokenInvalidError) && !(err instanceof CompteChez360dialog)) throw err;
+      if (!(err instanceof TokenInvalidError)) throw err;
       return { jeton: 'invalide', wabaId: null };
     }
   };
@@ -1986,7 +1930,7 @@ async function main(): Promise<void> {
     modeles: depsModeles,
     telechargerEntete: (format, url, tenant) => lireFichierDonne(
       { lireFichier: (t, code) => rcsMediaStore.lireDeLEspace(t, code), telecharger: telechargerEnteteProduction }, tenant, format, url),
-    deposerEntete: enteteDeModele,
+    deposerEntete: (octets, mime) => mediaClient.uploadImage(octets, mime),
     placesEntete: placesDeTelechargement,
   };
 
@@ -3181,7 +3125,6 @@ async function main(): Promise<void> {
       // pour le token et le PIN 2FA du numéro (un secret Meta).
       saveCredentials: (waba: string, tenant: string, token: string, pin: string | null) =>
         esCredentialsStore.saveCredentials(waba, tenant, encryptSecret(token, config.ENCRYPTION_KEY), pin === null ? null : encryptSecret(pin, config.ENCRYPTION_KEY)),
-      fournisseurDeLEspace: (tenant: string) => esCredentialsStore.fournisseurDeLEspace(tenant),
       numeroCoupe: async (tenant: string) => {
         const n = await phoneStatusStore.getPhoneNumber(tenant);
         return n?.coexistenceCoupeeLe ? { id: n.id, affiche: n.displayPhoneNumber } : null;
@@ -3809,13 +3752,6 @@ async function main(): Promise<void> {
         },
       },
     },
-    // Rattacher un numéro 360dialog (lot 2, livraison A) : les gardes de l'Embedded Signup, la clé chiffrée comme un
-    // jeton, et notre webhook posé à côté des destinations existantes.
-    ops360dialog: {
-      ...rattachement360,
-      espaceExiste: async (tenant) => ((await pool.query('select 1 from tenants where id = $1', [tenant])).rowCount ?? 0) > 0,
-      audit: auditSink,
-    },
     offrePaiement: {
       audit: auditSink,
       ouvrir: (tenant, periodicite, payeur, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'offre', formule),
@@ -4242,10 +4178,6 @@ async function main(): Promise<void> {
     // Le pont du code (lot 3a), monté seulement avec son secret : une signature sans secret ne prouverait rien.
     ...(config.OTP_PONT_SECRET ? {
       otpPont: { secret: config.OTP_PONT_SECRET, numeros: numerosFournis, transcrire: transcrireAppelOtp },
-    } : {}),
-    // Les webhooks des numéros portés par 360dialog, montés seulement avec leur clé : sans elle, aucun Basic à vérifier.
-    ...(config.D360_WEBHOOK_SECRET ? {
-      receiver360: { queue: queueReception, secret: config.D360_WEBHOOK_SECRET },
     } : {}),
     // Le webhook de Stripe, monté seulement avec son secret (une signature sans secret ne prouverait rien). La
     // configuration refuse de démarrer avec le secret sans la clé, ou l'inverse : monté, il connaît donc le mode.
@@ -4676,7 +4608,7 @@ async function main(): Promise<void> {
     // L'écran Formulaires : le câblage qu'il partage avec les outils de Claude et le oui (B10, livraison 7c).
     flows: depsFormulaires,
     // L'en-tête d'un modèle choisi dans la médiathèque (2026-11-13) : lu dans l'espace, jamais téléchargé par son adresse.
-    media: { uploadImage: enteteDeModele, lireMediatheque: (t, code) => rcsMediaStore.lireDeLEspace(t, code) },
+    media: { uploadImage: (octets, mime) => mediaClient.uploadImage(octets, mime), lireMediatheque: (t, code) => rcsMediaStore.lireDeLEspace(t, code) },
     tags: tagStore,
     dossiers: new PgDossierStore(pool),
     segmentsEnregistres: { store: segmentsEnregistresStore },
@@ -5435,7 +5367,7 @@ async function main(): Promise<void> {
           // L'équipe (B10, livraison 6c) : ses écritures directes, par le MÊME dépôt et le MÊME journal que Compte & équipe.
           equipe: { users: userStore, audit: auditSink, groupes: groupesStore },
           // Le numéro (B10, livraison 6d) : la MÊME lecture que la confirmation de l'Accueil, appelée à la demande.
-          numero: { bilanDeconnexion: (t: string) => depsEmbeddedSignup.bilanDeconnexion(t), numeroDeLEspace: (t: string) => phoneStatusStore.getPhoneNumber(t) },
+          numero: { bilanDeconnexion: (t: string) => depsEmbeddedSignup.bilanDeconnexion(t) },
           // Le journal d'audit (B10, livraison 7f-1) : le MÊME dépôt que la route de Sécurité > Audit trails, passé entier.
           journal: auditStore,
         },

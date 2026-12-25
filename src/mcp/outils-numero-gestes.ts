@@ -19,8 +19,6 @@ import { LISTES } from './ecran';
 export interface DepsGestesNumeroMcp {
   /** Le bilan que la confirmation de « Déconnecter le numéro » affiche, la MÊME fonction que l'Accueil. */
   bilanDeconnexion(tenantId: string): Promise<BilanDeconnexion | null>;
-  /** Le numéro tel que la console le lit : son fournisseur (360dialog garde le numéro et sa clé). */
-  numeroDeLEspace(tenantId: string): Promise<{ fournisseur?: string } | null>;
 }
 
 const QUE_PREPARE = 'Nothing changes before an administrator clicks the button of go_live in the console (the person clicks it, '
@@ -35,8 +33,7 @@ export const OUTILS_GESTES_NUMERO: OutilMcp[] = [
       + 'it: the number, the conversations erased for good (contact records stay), the WhatsApp campaigns stopped, '
       + 'whether Meta\'s agent is on, whether the WhatsApp account also serves another workspace (then nothing changes '
       + 'at Meta), whether Messaging Me can remove itself from the account at Meta (jeton: propre, global or invalide), '
-      + 'whether the number was provided by Messaging Me (it is then lost), and chez_360dialog (the number and its key '
-      + 'stay in the 360dialog account, whatever jeton says). disconnect_number prepares it.',
+      + 'and whether the number was provided by Messaging Me (it is then lost). disconnect_number prepares it.',
     annotations: lecture('Read what disconnecting the number would cut'),
     entree: { type: 'object', properties: {} },
     async executer(deps, tenantId, _args, personne) {
@@ -47,7 +44,6 @@ export const OUTILS_GESTES_NUMERO: OutilMcp[] = [
         numero: b.affiche, conversations: b.conversations, campagnes_arretees: b.campagnesArretees, agent_de_meta_allume: b.mbaAllume,
         contacts_sur_la_liste_de_meta: b.contactsSurLaListe, compte_partage: b.partage, jeton: b.jeton,
         numero_fourni: b.numeroFourni !== null,
-        chez_360dialog: (await deps.compte.numero.numeroDeLEspace(tenantId))?.fournisseur === '360dialog',
       };
     },
   },

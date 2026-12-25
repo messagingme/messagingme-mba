@@ -97,7 +97,7 @@ describe('câblage de /v1/templates', () => {
     // Le PDF d'un envoi de Claude (lot C du 2026-12-18) : les deux options du oui sont transmises (`tests/lib-adresse-privee.test.ts`).
     expect(source).toMatch(/jugerCible: \(tenant, corps, options\) => jugerCible\(depsEnvois, tenant, corps, options\),\s*envoyer: \(tenant, corps, options\) => lancerEnvoiPublic\(depsEnvois, tenant, corps, undefined, async \(\) => true,\s*options\.documentRecopie === null \? \{\} : \{ documentRecopie: options\.documentRecopie \}\),/);
     expect(sansCommentaires('../src/mcp/outils.ts')).not.toMatch(/http\/v1-sends/);
-    expect(source).toMatch(/telechargerEntete: \(format, url, tenant\) => lireFichierDonne\(\s*\{ lireFichier: \(t, code\) => rcsMediaStore\.lireDeLEspace\(t, code\), telecharger: telechargerEnteteProduction \}, tenant, format, url\),\s*deposerEntete: enteteDeModele,\s*placesEntete: placesDeTelechargement,/);
+    expect(source).toMatch(/telechargerEntete: \(format, url, tenant\) => lireFichierDonne\(\s*\{ lireFichier: \(t, code\) => rcsMediaStore\.lireDeLEspace\(t, code\), telecharger: telechargerEnteteProduction \}, tenant, format, url\),\s*deposerEntete: \(octets, mime\) => mediaClient\.uploadImage\(octets, mime\),\s*placesEntete: placesDeTelechargement,/);
     // La médiathèque de Claude (B10, livraison 7e-2) : le MÊME téléchargement gardé, et le MÊME câblage que l'écran Médias.
     expect(source).toMatch(/medias: \{ depot: depsMediatheque, telecharger: telechargerFichierProduction, places: placesDeTelechargement \}/);
     expect(source).toMatch(/rcsMedia: depsMediatheque,/);

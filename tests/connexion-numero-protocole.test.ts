@@ -14,7 +14,6 @@ describe('connexion du numéro possédée par account', () => {
     const appels: string[] = [];
     let pinConserve: string | null = null;
     const deps: DepsConnexionNumero = {
-      fournisseurDeLEspace: async () => { appels.push('fournisseur'); return null; },
       numeroDuTenant: async () => { throw new Error('inutile quand les identifiants sont annoncés'); },
       meta: {
         exchangeCode: async () => { appels.push('echange'); return 'jeton'; },
@@ -58,7 +57,7 @@ describe('connexion du numéro possédée par account', () => {
     expect(pinConserve).toMatch(/^\d{6}$/);
     // La levée d'une coupure de coexistence suit le jeton neuf, à toute connexion (sans coupure, elle n'écrit rien).
     expect(appels).toEqual([
-      'fournisseur', 'echange', 'preuve', 'numero', 'application', 'rattachement', 'webhooks', 'register', 'identifiants', 'lever', 'trace', 'credit',
+      'echange', 'preuve', 'numero', 'application', 'rattachement', 'webhooks', 'register', 'identifiants', 'lever', 'trace', 'credit',
     ]);
     expect(traces).toEqual([{ action: 'numero.connecte', wabaId: 'w1', phoneNumberId: 'p1', avertissements: 0, coexistence: false }]);
   });
@@ -117,7 +116,6 @@ describe('connexion en coexistence', () => {
     const lies: Array<{ coexistence: boolean | null }> = [];
     const pins: Array<string | null> = [];
     const deps: DepsConnexionNumero = {
-      fournisseurDeLEspace: async () => null,
       numeroDuTenant: async () => { if (o.coupe) return o.coupe.id; throw new Error('inutile quand les identifiants sont annoncés'); },
       meta: {
         exchangeCode: async () => 'jeton',

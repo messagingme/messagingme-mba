@@ -1019,7 +1019,7 @@ geste qui met l'API et les workers en ligne (aujourd'hui `git pull`, `compose bu
 - ~~Une pièce jointe de l'assistant MBA est lisible depuis les DEUX copies d'API~~ : sans objet depuis le retrait
   de ce magasin (§3.4).
 - Les webhooks des autres tiers arrivent sur `api.` et passent leur signature : Stripe (un vrai achat de crédit, et le
-  paiement du Pro), Resend (l'événement de livraison d'un e-mail), 360dialog (un message entrant d'un numéro porté),
+  paiement du Pro), Resend (l'événement de livraison d'un e-mail),
   HubSpot (une étape de deal reçue par le relais).
 - Un vrai e-mail produit part, et son événement de livraison revient.
 - Le formulaire de contact de la vitrine aboutit : redirection 303 vers la vitrine, message reçu.

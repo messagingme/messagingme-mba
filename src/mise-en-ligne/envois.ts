@@ -217,7 +217,7 @@ export interface DepsEnvoisAuOui {
    * le MÊME verrou de la déconnexion, et le numéro de l'espace tel que la console le lit, son état délié compris.
    */
   numero: Omit<DepsGestesNumero, 'audit'> & {
-    numeroDeLEspace(tenantId: string): Promise<{ id: string; displayPhoneNumber: string | null; delieLe: string | null; fournisseur?: string; coexistenceCoupeeLe?: string } | null>;
+    numeroDeLEspace(tenantId: string): Promise<{ id: string; displayPhoneNumber: string | null; delieLe: string | null; coexistenceCoupeeLe?: string } | null>;
   };
   /**
    * Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt que l'écran Webhooks (`PgWebhookStore`, passé entier : ses
@@ -612,9 +612,9 @@ export type EnvoiGarde =
   | { type: 'delier_numero'; nom: string; phoneNumberId: string; destinataire: string | null }
   | { type: 'relier_numero'; nom: string; phoneNumberId: string; destinataire: string | null }
   /**
-   * Le numéro déconnecté (B10, livraison 6d) : ce que la confirmation de l'Accueil montre (`bilanDeconnexion`), et le
-   * fournisseur du compte (chez 360dialog, le numéro et sa clé restent). `phoneNumberId` et `rattacheLe` désignent le
-   * numéro montré, relus SOUS le verrou à l'exécution. 🔴 Ce qui bouge à chaque contact qui écrit n'entre pas dans
+   * Le numéro déconnecté (B10, livraison 6d) : ce que la confirmation de l'Accueil montre (`bilanDeconnexion`).
+   * `phoneNumberId` et `rattacheLe` désignent le numéro montré, relus SOUS le verrou à l'exécution. 🔴 Ce qui bouge à
+   * chaque contact qui écrit n'entre pas dans
    * l'empreinte (le nombre de conversations, la liste de l'agent de Meta), qui rendrait caduc tout clic sur un espace
    * vivant : seul compte qu'il y ait des conversations, et celles qui arrivent pendant le geste sont effacées avec les
    * autres. Ce qui bouge rarement (les campagnes à arrêter, l'état de l'autorisation chez Meta) y entre : changé, le clic
@@ -623,7 +623,6 @@ export type EnvoiGarde =
   | {
     type: 'deconnexion_numero'; nom: string; phoneNumberId: string; rattacheLe: string; destinataire: string | null; partage: boolean;
     jeton: 'propre' | 'global' | 'invalide'; numeroFourni: boolean; desConversations: boolean; campagnesArretees: number; mbaAllume: boolean;
-    chez360: boolean;
   }
   /**
    * Un webhook entrant changé (B10, livraison 7a). `reglage` : l'état complet que le changement donne, montré et relu à
@@ -1600,18 +1599,17 @@ async function releverLienDuNumero(deps: DepsEnvoisAuOui, tenant: string, type: 
   };
 }
 
-/** La déconnexion relue (B10, livraison 6d) : le bilan de la confirmation de l'Accueil, et le fournisseur du compte. */
+/** La déconnexion relue (B10, livraison 6d) : le bilan de la confirmation de l'Accueil. */
 async function releverDeconnexion(deps: DepsEnvoisAuOui, tenant: string): Promise<Issue<EnvoiGarde>> {
   const b = await deps.numero.bilanDeconnexion(tenant);
   if (b === null) return refus(404, AUCUN_NUMERO);
-  const n = await deps.numero.numeroDeLEspace(tenant);
   return {
     ok: true,
     valeur: {
       type: 'deconnexion_numero', nom: NOM_DU_NUMERO, phoneNumberId: b.phoneNumberId, rattacheLe: b.rattacheLe, destinataire: b.affiche,
       partage: b.partage, jeton: b.jeton,
       numeroFourni: b.numeroFourni !== null, desConversations: b.conversations > 0, campagnesArretees: b.campagnesArretees,
-      mbaAllume: b.mbaAllume, chez360: n?.fournisseur === '360dialog',
+      mbaAllume: b.mbaAllume,
     },
   };
 }
@@ -3144,13 +3142,11 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
         ? [`${pluriel(g.campagnesArretees, 'campagne')} WhatsApp en cours, programmée${g.campagnesArretees > 1 ? 's' : ''} ou en pause s’arrête${g.campagnesArretees > 1 ? 'nt' : ''} définitivement ; une campagne RCS continue, sans son repli WhatsApp.`]
         : []),
       ...(g.mbaAllume ? ['L’agent de Meta est éteint, et l’équipe redevient celle qui répond.'] : []),
-      g.chez360
-        ? 'Le numéro reste à votre compte 360dialog, et sa clé y reste valable : vous pourrez le relier de nouveau, ici ou ailleurs.'
-        : g.partage
-          ? 'Ce compte WhatsApp sert aussi un autre espace : rien n’est changé chez Meta.'
-          : g.jeton !== 'propre'
-            ? 'Messaging Me ne peut pas se retirer de votre compte chez Meta (autorisation absente ou expirée) : vous pouvez retirer l’app dans le Business Manager de Meta.'
-            : 'Chez Meta, Messaging Me se retire de votre compte WhatsApp. Le numéro reste à vous : vous pouvez le connecter ailleurs.',
+      g.partage
+        ? 'Ce compte WhatsApp sert aussi un autre espace : rien n’est changé chez Meta.'
+        : g.jeton !== 'propre'
+          ? 'Messaging Me ne peut pas se retirer de votre compte chez Meta (autorisation absente ou expirée) : vous pouvez retirer l’app dans le Business Manager de Meta.'
+          : 'Chez Meta, Messaging Me se retire de votre compte WhatsApp. Le numéro reste à vous : vous pouvez le connecter ailleurs.',
       ...(g.numeroFourni ? ['Ce numéro vous a été fourni par Messaging Me : il est perdu, il ne pourra plus être connecté nulle part. Son abonnement s’arrête à la fin de la période payée, sans remboursement.'] : []),
       'La déconnexion ne se rattrape pas.',
     ];

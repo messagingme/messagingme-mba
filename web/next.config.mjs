@@ -79,8 +79,8 @@ const nextConfig = {
       // L'apercu d'une video de publicite lit le fichier choisi par une adresse locale `blob:` ; sans cette ligne,
       // `media-src` retombe sur `default-src 'self'`, qui ne couvre pas `blob:`. L'apercu d'un modele a en-tete video
       // lit son adresse sur le CDN de Meta (`headerMediaUrl`) : les memes hotes que `estCdnDeMeta`
-      // (`src/meta/template-media.ts`). ⚠️ Une video d'en-tete posee ailleurs (un modele cree chez 360dialog, une
-      // adresse saisie a la main) n'a pas d'apercu : seul l'apercu manque, l'envoi ne passe pas par le navigateur.
+      // (`src/meta/template-media.ts`). ⚠️ Une video d'en-tete posee ailleurs (une adresse saisie a la main) n'a pas
+      // d'apercu : seul l'apercu manque, l'envoi ne passe pas par le navigateur.
       "media-src 'self' blob: https://lookaside.fbsbx.com https://*.whatsapp.net https://*.fbcdn.net",
       // `connect-src` : l'API (son origine quand la console l'appelle en direct, cf. `origineApi`), puis
       // l'embarquement Meta et la connexion Google. 🔴 Sans l'origine de l'API, cette politique couperait chaque

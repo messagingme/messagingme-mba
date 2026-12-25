@@ -10,10 +10,8 @@ import {
 } from '../src/mba/publication';
 import { listerOutilsMba, type MbaOutilsDeps } from '../src/http/mba-outils';
 import type { OutilComplet } from '../src/agent/catalog';
-import { CompteChez360dialog } from '../src/meta/credentials';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
-import { PAS_POUR_360DIALOG } from '../src/mcp/outils-prerequis';
 import { MetaApiError } from '../src/meta/errors';
 import { envoisAuOuiInertes } from './routes-inertes';
 import { verrousEnMemoire } from './verrous';
@@ -73,7 +71,7 @@ const complet = (over: Partial<OutilComplet>): OutilComplet => ({
   mcpIndisponibleLe: null, mcpVuLe: null, title: 'Marquer VIP', actif: true, activeLe: null, autonomeLe: null, inappelable: null, ...over,
 });
 
-function banc(o: { offre?: 'business' | 'pro'; numero?: string | null; dialog360?: boolean } = {}) {
+function banc(o: { offre?: 'business' | 'pro'; numero?: string | null } = {}) {
   /** `panneSur` : Meta ne répond pas au prochain geste de ce type (une seule fois). */
   const etat = { exposes: [VIP, ANNULER], meta: ANCIEN(), numero: o.numero === undefined ? PN : o.numero, panneSur: null as Geste['type'] | null };
   const appliques: Geste[] = [];
@@ -117,7 +115,6 @@ function banc(o: { offre?: 'business' | 'pro'; numero?: string | null; dialog360
     mbaOutils,
     agentMeta: {
       repo: { getTenantPhoneNumberId: async (t: string) => (t === T ? etat.numero : null) },
-      meta: { mbaClientForTenant: async () => { if (o.dialog360) throw new CompteChez360dialog('waba-1'); return {}; } },
     },
   } as unknown as DepsMcp;
   return { m, etat, appliques, contextes, publication, deps, verrous };
@@ -366,15 +363,13 @@ describe('les outils de Claude (livraison 7.5)', () => {
     expect(v.ok && v.valeur.etat).toBe('faite');
   });
 
-  it('🔴 sans numéro, ou avec un numéro relié par 360dialog, les deux outils refusent en le disant, sans rien préparer', async () => {
-    for (const [o, phrase] of [[{ numero: null }, 'start_whatsapp_connection'], [{ dialog360: true }, PAS_POUR_360DIALOG]] as const) {
-      const b = banc(o);
-      for (const nom of ['get_meta_agent_publication', 'publish_meta_agent_tools']) {
-        const e = await refusOutil(outil(nom).executer(b.deps, T, {}, CSM));
-        expect([e.code, e.message.includes(phrase)], nom).toEqual(['conflict', true]);
-      }
-      expect(b.m.store.lignes.size).toBe(0);
+  it('🔴 sans numéro, les deux outils refusent en le disant, sans rien préparer', async () => {
+    const b = banc({ numero: null });
+    for (const nom of ['get_meta_agent_publication', 'publish_meta_agent_tools']) {
+      const e = await refusOutil(outil(nom).executer(b.deps, T, {}, CSM));
+      expect([e.code, e.message.includes('start_whatsapp_connection')], nom).toEqual(['conflict', true]);
     }
+    expect(b.m.store.lignes.size).toBe(0);
   });
 
   it('publish_meta_agent_tools refuse un plan vide, en le disant', async () => {

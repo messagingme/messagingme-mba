@@ -223,14 +223,6 @@ Une clé d’API ne peut que poser ou baisser le budget mensuel des messages Wha
 
 Que faire : Un admin relève ou retire le budget en le demandant à votre IA.
 
-<a id="budget_not_supported"></a>
-
-### `budget_not_supported` 409
-
-Le numéro de l’espace est relié par 360dialog : le budget mensuel des messages WhatsApp ne s’y applique pas. Rendu par PATCH /v1/message-budget.
-
-Que faire : Aucun : un numéro relié par 360dialog n’a pas de budget mensuel chez Messaging Me.
-
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404

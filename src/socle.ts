@@ -667,13 +667,12 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   const numeroDeLEspace = creerNumeroDeLEspace((t) => repo.getTenantPhoneNumberId(t));
   /**
    * Le réglage du budget mensuel des messages WhatsApp (lot 4 du budget) : la même fonction pour Claude et pour l'API
-   * publique (`src/budget-meta/reglage.ts`). Ce qui paie les messages du numéro de l'espace : 360dialog (aucun budget
-   * possible), la ligne de crédit, ou la carte chez Meta (le budget s'y applique). Chaque changement va au journal d'audit.
+   * publique (`src/budget-meta/reglage.ts`). Ce qui paie les messages du numéro de l'espace : la ligne de crédit, ou la
+   * carte chez Meta (le budget s'y applique). Chaque changement va au journal d'audit.
    */
   const reglageBudgetMeta: DepsReglageBudget = {
     budgets: budgetsMeta,
     regimeDuNumero: async (t) => {
-      if ((await esCredentialsStore.fournisseurDeLEspace(t)) === '360dialog') return '360dialog';
       const numero = await numeroDeLEspace(t);
       if (numero === null) return 'aucun';
       return (await lignesCreditWhatsapp.ligneDuNumero(numero)) === null ? 'carte' : 'ligne';

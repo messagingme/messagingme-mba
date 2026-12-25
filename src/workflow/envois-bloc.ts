@@ -195,9 +195,9 @@ function envoyerModele(client: ClientDesEnvois, waId: string, spec: TemplateSpec
 }
 
 /**
- * Ce qu'un statut de Meta dit d'un template qui ne peut pas partir, ou null s'il peut partir. Comparé sans casse : la
- * lecture d'un compte 360dialog le met déjà en majuscules, mais une casse imprévue ne doit jamais bloquer un envoi
- * approuvé. Un statut ABSENT ne bloque pas non plus : on ne sait rien, Meta tranche, comme avant la garde.
+ * Ce qu'un statut de Meta dit d'un template qui ne peut pas partir, ou null s'il peut partir. Comparé sans casse : une
+ * casse imprévue ne doit jamais bloquer un envoi approuvé. Un statut ABSENT ne bloque pas non plus : on ne sait rien, Meta
+ * tranche, comme avant la garde.
  */
 function statutQuiBloque(statut: string | undefined): string | null {
   const s = (statut ?? '').trim().toUpperCase();

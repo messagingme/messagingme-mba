@@ -109,7 +109,6 @@ describe('POST /tenants/:tenantId/embedded-signup/contact-perdu', () => {
       meta: { ...metaInscriptionInerte, exchangeCode: leve, verifyWaba: leve, getPhone: leve, subscribeApp: leve, register: leve },
       inscriptions: { linkTenant: leve, lierCompteSansNumero: leve },
       saveCredentials: leve,
-      fournisseurDeLEspace: async () => null,
       offrirCredit: leve,
       numeroDuTenant: leve,
       etatNumero: leve,
@@ -156,7 +155,7 @@ describe('POST /tenants/:tenantId/embedded-signup/etape (le parcours disséqué)
       ...signupInerte, ...d, configId: 'cfg-123', appId: 'app-1', graphVersion: 'v25.0',
       meta: { ...metaInscriptionInerte, exchangeCode: leve, verifyWaba: leve, getPhone: leve, subscribeApp: leve, register: leve },
       inscriptions: { linkTenant: leve, lierCompteSansNumero: leve },
-      saveCredentials: leve, fournisseurDeLEspace: async () => null, offrirCredit: leve, numeroDuTenant: leve, etatNumero: leve,
+      saveCredentials: leve, offrirCredit: leve, numeroDuTenant: leve, etatNumero: leve,
       demanderCode: leve, verifierCode: leve, enregistrerNumero: leve, sauverPin: leve, delierNumero: leve, relierNumero: leve,
     };
     return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, embeddedSignup }), cap };

@@ -9,7 +9,6 @@ vi.mock('../src/mcp/mise-en-service', async (orig) => ({
 
 import { MESSAGE_SUPPORT_MAX, OUTILS, SUJET_SUPPORT_MAX, outilsPour, type DepsMcp, type PersonneMcp } from '../src/mcp/outils';
 import { MESSAGE_MAX, SUBJECT_MAX } from '../src/http/support';
-import { CompteChez360dialog } from '../src/meta/credentials';
 
 /**
  * LES PRÉREQUIS D'UNE MISE EN SERVICE (lot 1 du CSM virtuel, B7) : l'état du compte, le code et l'activation du numéro,
@@ -77,10 +76,6 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     prerequis.demanderCode.mockResolvedValueOnce({ ok: false, statut: 429, error: 'un code vient d’être envoyé' } as never);
     await expect(outil('request_number_code').executer(deps, TENANT, {}, personne('u1')))
       .rejects.toMatchObject({ code: 'rate_limited', precisions: { reessayerDansS: 60 } });
-    // Un numéro relié par 360dialog : le refus lisible de la console, pas une panne.
-    prerequis.demanderCode.mockRejectedValueOnce(new CompteChez360dialog('waba-1'));
-    await expect(outil('request_number_code').executer(deps, TENANT, {}, personne('u1')))
-      .rejects.toMatchObject({ code: 'conflict', message: 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.' });
   });
 
   it('🔴 l’activation : le code transmis, la trace « numero.active » au nom de la personne, la limite avant Meta', async () => {
@@ -98,8 +93,6 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     couteux.consommer.mockResolvedValueOnce({ accepte: false, attenteMs: 5_000 } as never);
     await expect(outil('activate_number').executer(deps, TENANT, { code: '123456' }, personne('u2'))).rejects.toMatchObject({ code: 'rate_limited' });
     expect(prerequis.activer).toHaveBeenCalledTimes(3);
-    prerequis.activer.mockRejectedValueOnce(new CompteChez360dialog('waba-1'));
-    await expect(outil('activate_number').executer(deps, TENANT, { code: '123456' }, personne('u2'))).rejects.toMatchObject({ code: 'conflict' });
   });
 
   it('🔴 le Support : la réponse à l’adresse du compte, le contexte joint par le serveur, le sujet prioritaire, et à quel titre', async () => {

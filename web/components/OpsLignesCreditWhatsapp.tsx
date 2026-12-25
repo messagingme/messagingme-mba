@@ -14,7 +14,7 @@ import {
  * LES NUMÉROS D'UN ESPACE SUR LA LIGNE DU CRÉDIT WHATSAPP (plan du Crédit WhatsApp, tâche 8), dans la fenêtre de l'offre
  * de `/ops`. Les numéros de l'espace sont listés, chacun avec son geste : plus d'identifiant Meta à taper (Julien, le
  * 2026-11-02 : « ça sert à quoi identifiant Meta du numéro ? »). Le serveur refuse encore ce que la garde ne saurait pas
- * compter (360dialog, coexistence, délié) ; l'écran le dit avant le clic. Une ligne couvre tout le compte WhatsApp de son
+ * compter (coexistence, délié) ; l'écran le dit avant le clic. Une ligne couvre tout le compte WhatsApp de son
  * numéro (Meta attache la ligne au compte) : un autre numéro du même compte est montré « couvert », un numéro dont le
  * compte est sur la ligne d'un autre espace « refusé », comme la garde les lit (relecture du lot D). Une Entreprise est
  * illimitée : son montant du mois est à facturer, son solde ne bouge pas. La section se masque quand l'API n'a pas encore
@@ -213,13 +213,11 @@ export function OpsLignesCreditWhatsapp({ jeton, tenantId, entreprise }: { jeton
 /** Un numéro de l'espace et son geste : poser, retirer, ou la raison qui l'empêche. */
 function Numero({ n, ligne, actif, onGeste }: { n: NumeroCreditOps; ligne: LigneCreditOps | null; actif: boolean; onGeste: (poser: boolean) => void }) {
   const t = useT();
-  const motif = n.refus === '360dialog'
-    ? t('chez 360dialog : facturé par 360dialog', 'with 360dialog: billed by 360dialog')
-    : n.refus === 'coexistence'
-      ? t('en coexistence : l’application WhatsApp Business envoie sans nous', 'in coexistence: the WhatsApp Business app sends without us')
-      : n.refus === 'delie'
-        ? t('délié : il n’envoie plus rien', 'unlinked: it no longer sends anything')
-        : null;
+  const motif = n.refus === 'coexistence'
+    ? t('en coexistence : l’application WhatsApp Business envoie sans nous', 'in coexistence: the WhatsApp Business app sends without us')
+    : n.refus === 'delie'
+      ? t('délié : il n’envoie plus rien', 'unlinked: it no longer sends anything')
+      : null;
   const raison = motif === null || n.refus === 'delie' ? motif : `${motif}, ${t('ne passe pas sur la ligne', 'cannot go on the line')}`;
   const arretee = ` · ${t('envois arrêtés', 'sends stopped')}`;
   const couvert = n.couverture === 'ligne' || n.couverture === 'compte';

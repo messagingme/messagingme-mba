@@ -44,7 +44,6 @@ function preparer(over: Partial<TemplateMediaDeps> & { pn?: string | null } = {}
   let horloge = 1_000_000;
   const deps: TemplateMediaDeps = {
     memoire: fausseMemoire(() => horloge).memoire,
-    fournisseurDe: async () => 'meta',
     getPhoneNumberId: async () => { j.numeros += 1; return over.pn === undefined ? 'PN-1' : over.pn; },
     mediaClientFor: async () => ({
       uploadForSend: async (pn: string, _bytes: Buffer, mime: string) => {
@@ -114,8 +113,7 @@ describe('TemplateMediaPreparer.prepareOne', () => {
     expect(await casse.p.prepareOne('t1', 'https://scontent.whatsapp.net/a.jpg')).toBeNull();
   });
 
-  it('🔴 un visuel hors du CDN de Meta (modèle lu chez 360dialog) passe par le téléchargement GARDÉ, jamais par fetch', async () => {
-    // Chez 360dialog, le visuel d'un modèle est une URL publique posée par qui a créé le modèle (mesuré le 2026-10-15).
+  it('🔴 un visuel hors du CDN de Meta passe par le téléchargement GARDÉ, jamais par fetch', async () => {
     const { p, j } = preparer();
     expect(await p.prepareOne('t1', 'https://chatbot.ewr1.vultrobjects.com/team/carburant.jpg')).toBe('MID-1');
     expect(j.telecharges).toEqual([]);
@@ -304,21 +302,21 @@ describe('TemplateMediaPreparer : la mémoire durable survit au redémarrage', (
     expect(await apres.p.prepareFichier('t1', ADRESSE)).toEqual({ mediaId: 'MID-1', type: 'image', nom: 'photo.png' });
     expect(lus).toEqual([CODE]);
     expect(apres.j.televerses).toEqual([]);
-    // La clé porte l'espace, le numéro, le fournisseur, l'usage ; le code de la médiathèque permet de l'oublier.
-    expect(partagee.notes).toEqual([{ cle: { tenantId: 't1', numero: 'PN-1', fournisseur: 'meta', usage: 'fichier', adresse: ADRESSE }, code: CODE }]);
+    // La clé porte l'espace, le numéro, l'usage ; le code de la médiathèque permet de l'oublier.
+    expect(partagee.notes).toEqual([{ cle: { tenantId: 't1', numero: 'PN-1', usage: 'fichier', adresse: ADRESSE }, code: CODE }]);
   });
 
   it('🔴 le visuel d’un modèle déposé avant le redémarrage ne se retélécharge ni ne se redépose après', async () => {
     const { avant, apres, partagee } = redemarrage();
     expect(await avant.p.prepareOne('t1', 'https://scontent.whatsapp.net/a.jpg?sig=1')).toBe('MID-1');
     // Usage `visuel`, adresse sans la signature du CDN : un fichier de bloc à la même adresse ne la reprend pas.
-    expect(partagee.notes).toEqual([{ cle: { tenantId: 't1', numero: 'PN-1', fournisseur: 'meta', usage: 'visuel', adresse: 'https://scontent.whatsapp.net/a.jpg' }, code: null }]);
+    expect(partagee.notes).toEqual([{ cle: { tenantId: 't1', numero: 'PN-1', usage: 'visuel', adresse: 'https://scontent.whatsapp.net/a.jpg' }, code: null }]);
     expect(await apres.p.prepareOne('t1', 'https://scontent.whatsapp.net/a.jpg?sig=2')).toBe('MID-1');
     expect(apres.j.telecharges).toEqual([]);
     expect(apres.j.televerses).toEqual([]);
   });
 
-  it('🔴 un dépôt d’un autre espace, d’un autre numéro ou d’un autre fournisseur n’est jamais repris', async () => {
+  it('🔴 un dépôt d’un autre espace ou d’un autre numéro n’est jamais repris', async () => {
     const { partagee, avance } = redemarrage();
     const base = { memoire: partagee.memoire, now: () => 5_000_000 };
     await preparer({ ...base, lireFichier }).p.prepareFichier('t1', ADRESSE);
@@ -326,9 +324,6 @@ describe('TemplateMediaPreparer : la mémoire durable survit au redémarrage', (
     const autreNumero = preparer({ ...base, lireFichier, pn: 'PN-2' });
     expect(await autreNumero.p.prepareFichier('t1', ADRESSE)).toMatchObject({ mediaId: 'MID-1' });
     expect(autreNumero.j.televerses).toEqual([{ pn: 'PN-2', mime: 'image/png' }]);
-    const autreFournisseur = preparer({ ...base, lireFichier, fournisseurDe: async () => '360dialog' });
-    await autreFournisseur.p.prepareFichier('t1', ADRESSE);
-    expect(autreFournisseur.j.televerses).toHaveLength(1);
     const autreEspace = preparer({ ...base, lireFichier: async (_t, c) => lireFichier('t1', c) });
     await autreEspace.p.prepareFichier('t2', ADRESSE);
     expect(autreEspace.j.televerses).toHaveLength(1);
@@ -357,15 +352,8 @@ describe('TemplateMediaPreparer : la mémoire durable survit au redémarrage', (
     expect(j.televerses).toHaveLength(2);
   });
 
-  it('un fournisseur illisible saute la mémoire durable, l’envoi suit son chemin d’avant', async () => {
-    const { p, j } = preparer({ lireFichier, fournisseurDe: async () => { throw new Error('jeton invalide'); } });
-    expect(await p.prepareFichier('t1', ADRESSE)).toMatchObject({ mediaId: 'MID-1' });
-    expect(j.televerses).toHaveLength(1);
-  });
-
-  it('en production, le câblage branche la mémoire durable et le fournisseur de la résolution d’envoi', () => {
+  it('en production, le câblage branche la mémoire durable', () => {
     const cablage = readFileSync(new URL('../src/workflow/wiring.ts', import.meta.url), 'utf8');
     expect(cablage).toMatch(/memoire: new PgMemoireDesMedias\(pool\)/);
-    expect(cablage).toMatch(/fournisseurDe: async \(tenant\) => \(await metaCredentials\.resolvePourEnvoi\(tenant\)\)\.fournisseur/);
   });
 });

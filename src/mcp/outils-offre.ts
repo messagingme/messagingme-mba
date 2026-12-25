@@ -18,7 +18,7 @@ import { BUDGET_MAX_MICRO_EUR, BUDGET_MIN_MICRO_EUR, type AuteurBudget, type Iss
 
 /** Le budget mensuel des messages WhatsApp tel que Claude le lit (les mêmes champs que `GET /v1/message-budget`). */
 function vueBudgetMcp(v: VueBudget) {
-  const numero = { carte: 'card', ligne: 'credit_line', '360dialog': '360dialog', aucun: 'none' } as const;
+  const numero = { carte: 'card', ligne: 'credit_line', aucun: 'none' } as const;
   return {
     amount_eur: v.montantEuros, month: v.mois, spent_eur: v.consommeEuros, remaining_eur: v.restantEuros, since: v.depuis,
     number_billing: numero[v.numero],
@@ -366,8 +366,8 @@ export const OUTILS_OFFRE: OutilMcp[] = [
     description:
       'The monthly WhatsApp message budget of the workspace, in euros excluding VAT, for a number paid by card at Meta: '
       + 'amount_eur (null without a budget: nothing is capped), month (Paris time), spent_eur this month, remaining_eur, since '
-      + '(when it was set; that first month counts from then) and number_billing (card: the budget applies; credit_line, '
-      + '360dialog or none: it does not). Messaging Me stops sending any message Meta charges for once the month\'s messages, '
+      + '(when it was set; that first month counts from then) and number_billing (card: the budget applies; credit_line '
+      + 'or none: it does not). Messaging Me stops sending any message Meta charges for once the month\'s messages, '
       + 'counted at Meta\'s highest rate for the recipient\'s country, would exceed it; a campaign stops there and its next '
       + 'WhatsApp recipients are skipped, never resent later. Messages Meta does not charge for still go out: a reply within '
       + 'the 24-hour window, within the free service allowance of the number, and a utility template sent while the '
@@ -390,8 +390,7 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + 'administrator: amount_eur from 0.01 to 100,000 with two decimals at most, or null to remove it (nothing is capped '
       + 'any more). The amount is the user\'s own figure, never an invented one. It applies at once: lowered under what this '
       + 'month has used, every message Meta charges for is refused until the 1st; raised, new sends are accepted again, while '
-      + 'campaign recipients already skipped are not resent. Refused for a number connected through 360dialog. Returns the '
-      + 'budget as get_message_budget does. '
+      + 'campaign recipients already skipped are not resent. Returns the budget as get_message_budget does. '
       + 'Limits: the budget is excluding VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the '
       + 'same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change '
       + 'not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. '

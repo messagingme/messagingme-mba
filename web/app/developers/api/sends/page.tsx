@@ -272,7 +272,7 @@ function Envois() {
             { cle: 'spent_eur', cellules: [<C key="c">spent_eur</C>, t('Ce que les messages du mois ont consommé, au tarif réservé avant chaque envoi.', 'What the month’s messages have used, at the rate reserved before each send.')] },
             { cle: 'remaining_eur', cellules: [<C key="c">remaining_eur</C>, t('Ce qui reste, au centime inférieur ; null sans budget.', 'What remains, truncated to the cent; null without a budget.')] },
             { cle: 'since', cellules: [<C key="c">since</C>, t('La pose du budget ; null sans budget.', 'When the budget was set; null without a budget.')] },
-            { cle: 'number_billing', cellules: [<C key="c">number_billing</C>, t('Ce qui paie les messages du numéro : card (le budget s’applique), credit_line, 360dialog ou none.', 'What pays for the number’s messages: card (the budget applies), credit_line, 360dialog or none.')] },
+            { cle: 'number_billing', cellules: [<C key="c">number_billing</C>, t('Ce qui paie les messages du numéro : card (le budget s’applique), credit_line ou none.', 'What pays for the number’s messages: card (the budget applies), credit_line or none.')] },
           ]}
         />
         <p>
@@ -300,7 +300,6 @@ function Envois() {
           lignes={[
             ['invalid_body', t('Montant absent, hors bornes ou à plus de deux décimales.', 'Amount missing, out of bounds or with more than two decimals.')],
             ['budget_raise_forbidden', t('Le montant relèverait le budget : réservé à un administrateur.', 'The amount would raise the budget: reserved to an administrator.')],
-            ['budget_not_supported', t('Numéro relié par 360dialog : aucun budget possible.', 'Number connected through 360dialog: no budget possible.')],
           ]}
         />
       </Route>

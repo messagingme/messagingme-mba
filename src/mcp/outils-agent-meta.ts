@@ -12,10 +12,8 @@ import type { DepsMcp, OutilMcp, ProprieteEntree } from './outils';
 import { RefusOutil, entierBorne, refusDuCoeur, texteObligatoire, valeurOuRefus } from './saisie';
 import { ecriture, lecture, personneRequise, plafondCouteux } from './outils-agent';
 import { typeImage } from '../rcs/image';
-import { PAS_POUR_360DIALOG } from './outils-prerequis';
 import { ECRANS, LISTES } from './ecran';
 import { MetaApiError } from '../meta/errors';
-import { CompteChez360dialog } from '../meta/credentials';
 import { texteDe } from '../lib/erreur';
 import { RefusConnaissanceMba } from '../mba/connaissance';
 import { EtatMetaIllisible, MetaARefuse, appliquerActivation } from '../mba/activation';
@@ -70,14 +68,13 @@ const SANS_NUMERO = 'aucun numéro WhatsApp relié à cet espace : l’agent de 
 
 /**
  * Un refus de Meta devient un refus lisible, avec la phrase de Meta : sinon l'assistant lirait une panne et renverrait la
- * même chose. Un refus qui se réessaie le dit (débit, panne de Meta), un refus local de la connaissance garde sa phrase, un
- * numéro relié par 360dialog reçoit celle de la console. Le reste est une panne.
+ * même chose. Un refus qui se réessaie le dit (débit, panne de Meta), un refus local de la connaissance garde sa phrase.
+ * Le reste est une panne.
  */
 async function chezMeta<T>(appel: () => Promise<T>): Promise<T> {
   try {
     return await appel();
   } catch (err) {
-    if (err instanceof CompteChez360dialog) throw new RefusOutil(PAS_POUR_360DIALOG, 'conflict');
     if (err instanceof RefusConnaissanceMba) throw new RefusOutil(err.message, err.statusCode === 409 ? 'conflict' : 'invalid_args');
     if (err instanceof MetaApiError) {
       const phrase = (err.userMessage ?? err.message).slice(0, 300);
@@ -343,13 +340,6 @@ function contenuConforme(mime: string, o: Buffer): boolean {
 
 const SELECTIONS_PASSAGE = ['DEFAULT', 'AGENT', 'CUSTOM'] as const;
 
-/** Un numéro relié par 360dialog n'a pas d'agent de Meta à régler : la phrase des autres outils. Toute autre panne passe. */
-async function refusSi360dialog(deps: DepsMcp, tenantId: string): Promise<void> {
-  if (!(await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId))) return;
-  await deps.agentMeta.meta.mbaClientForTenant(tenantId).catch((err: unknown) => {
-    if (err instanceof CompteChez360dialog) throw new RefusOutil(PAS_POUR_360DIALOG, 'conflict');
-  });
-}
 const VERS_CHEZ_META = { applique: 'applied', aucun_numero: 'no_number', non_eligible: 'not_eligible' } as const;
 
 /** Le refus d'un plafond que Meta ne permet pas sur ce Business Manager (403) : la phrase de la console, jamais une panne. */
@@ -1293,9 +1283,6 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       const p = personneRequise(personne);
       const enabled = args.enabled;
       if (typeof enabled !== 'boolean') throw new RefusOutil('paramètre « enabled » : un booléen', 'invalid_args');
-      // Un numéro relié par 360dialog : la phrase des autres outils. Sans ce contrôle, l'éligibilité l'emballerait en « état
-      // illisible, réessayez » (`appliquerActivation`), qu'aucun nouvel essai ne changerait.
-      await refusSi360dialog(deps, tenantId);
       // 🔴 Allumé quand personne ne répond (l'équipe, ou une cible disparue), il DEVIENDRAIT le répondeur et répondrait à
       // tout le monde (la règle de `setMbaEnabled`) : un robot désigné depuis Claude, donc préparé au clic d'un
       // administrateur (lot 2 du CSM virtuel, B1, décision de Julien du 2026-12-07), par le geste de `set_default_responder`
@@ -1652,8 +1639,8 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       + 'never, or business_hours (only during the opening hours of the workspace, get_business_hours: the switch then '
       + 'follows them through the day). Saved here first, then applied at Meta: at_meta applied; not_applied when Meta '
       + 'could not take it (it stays saved here: call again to apply it, or check with get_meta_agent that Meta opened its '
-      + 'agent on the number); no_number without a WhatsApp number. Refused for a number linked through 360dialog. The '
-      + 'message announcing the hand-off is set by update_meta_agent_settings.',
+      + 'agent on the number); no_number without a WhatsApp number. The message announcing the hand-off is set by '
+      + 'update_meta_agent_settings.',
     annotations: ecriture('Set when the Meta Business Agent hands over', true, true),
     entree: {
       type: 'object',
@@ -1668,8 +1655,6 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       if (!(MODES_PASSAGE_MBA as readonly unknown[]).includes(mode)) {
         throw new RefusOutil('paramètre « mode » : always, business_hours ou never', 'invalid_args');
       }
-      // `reglerModeHandoff` avale le refus d'un numéro 360dialog et rendrait « réessayez », qu'aucun essai ne changerait.
-      await refusSi360dialog(deps, tenantId);
       // Le geste de l'onglet Activation (`reglerMbaHandoff`) rend « appliqué » sans numéro, faute d'agent à régler :
       // l'outil dit la vraie raison.
       const pn = await deps.agentMeta.repo.getTenantPhoneNumberId(tenantId);
@@ -1687,12 +1672,11 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
       + 'not create (not_ours: an old setup, or one added by hand at Meta) is deleted with its tools. irreversible: the '
       + 'tools written at Meta (title, name) that act without return once the agent calls them (they send to the customer, or delete at '
       + 'a third party). No change: Meta already has the tools as they are here. publish_meta_agent_tools prepares the '
-      + 'sending. Refused for a number linked through 360dialog.',
+      + 'sending.',
     annotations: lecture('Preview sending the Meta Business Agent tools', true),
     entree: SANS_ARGUMENT,
     async executer(deps, tenantId) {
       await numeroMeta(deps, tenantId);
-      await refusSi360dialog(deps, tenantId);
       const apercu = valeurOuRefus(await chezMeta(() => deps.mbaPublication.apercevoir(tenantId)));
       const outils = (await listerOutilsMba(deps.mbaOutils, tenantId)).outils;
       return {
@@ -1718,7 +1702,6 @@ export const OUTILS_AGENT_META: OutilMcp[] = [
     async executer(deps, tenantId, _args, personne) {
       const p = personneRequise(personne);
       await numeroMeta(deps, tenantId);
-      await refusSi360dialog(deps, tenantId);
       const oui = valeurOuRefus(await chezMeta(() => proposer(deps.misesEnLigne, tenantId, p, [{ type: 'publication_mba' }])));
       return { recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui) };
     },

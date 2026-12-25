@@ -127,12 +127,6 @@ export interface AccountStatusResponse {
   coexistence?: boolean;
   /** La reprise des anciennes conversations, demandée à la connexion. `null` ou absent (API plus ancienne) : pas demandée. */
   historiqueWhatsapp?: EtatHistorique | null;
-  /**
-   * Par où passe le compte (lot 2, livraison D) : `meta` ou `360dialog`, `null` sans numéro. OPTIONNEL à la lecture :
-   * une API plus ancienne ne l'envoie pas, et l'absence veut dire « meta ». Sur `360dialog`, la console masque ce qui ne
-   * parle qu'à Meta (l'agent de Meta, la reconnexion Meta, l'activation, la qualité).
-   */
-  fournisseur?: 'meta' | '360dialog' | null;
   /** `en` : les mêmes textes en anglais. Absent (API plus ancienne) : la console anglaise garde le français. */
   status: { dot: AccountDot; label: string; reason: string; en?: { label: string; reason: string } };
 }
@@ -588,7 +582,7 @@ export interface NumeroCreditOps {
   couverture: 'ligne' | 'compte' | 'autre_espace' | null;
   /** La ligne qui le couvre a ses envois arrêtés (absent sur une API plus ancienne). */
   arretee?: boolean;
-  refus: '360dialog' | 'coexistence' | 'delie' | null;
+  refus: 'coexistence' | 'delie' | null;
 }
 
 /**
@@ -642,7 +636,7 @@ export function lireEnvoisDuMoisOps(sessionOps: string, tenantId: string, mois: 
 
 /**
  * Pose un numéro de l'espace sur la ligne, ou l'en retire. Le serveur refuse un numéro d'un autre espace (404), un numéro
- * 360dialog, en coexistence ou délié (409) ; `note` dit pourquoi. Hors Entreprise, une pose consomme les places payées de
+ * en coexistence ou délié (409) ; `note` dit pourquoi. Hors Entreprise, une pose consomme les places payées de
  * l'option (409 `places_manquantes` sinon), sauf `forcer` : un essai, signé, hors des places. `forcer` ne part que coché,
  * le corps d'une pose ordinaire restant celui d'avant l'option.
  */

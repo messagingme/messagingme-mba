@@ -56,14 +56,14 @@ export type IssueMeta =
   | { ok: true; flows: Map<string, { id: string; nom: string }>; crees: CreationMeta[]; champsCrees: string[] }
   | { ok: false; refus: string; crees: CreationMeta[]; champsCrees: string[] };
 
-/** Télécharge un média relu dans la source et le dépose pour la destination, en tenant une place de la copie. */
+/** Télécharge un média relu dans la source et le redépose chez Meta, en tenant une place de la copie. */
 async function deposer(m: DepsExecutionMeta['medias'], tenant: string, media: MediaARedeposer): Promise<{ handle: string } | { refus: string }> {
   const rendre = m.placesEntete.prendre();
   if (rendre === null) return { refus: 'trop de fichiers en cours de dépôt : réessayez dans un instant' };
   try {
     const fichier = await m.telechargerEntete(media.format, media.url, tenant);
     if ('refus' in fichier) return { refus: `son média n’a pas pu être relu (${fichier.refus})` };
-    return { handle: await m.deposerEntete(fichier.octets, fichier.mime, tenant) };
+    return { handle: await m.deposerEntete(fichier.octets, fichier.mime) };
   } finally {
     rendre();
   }

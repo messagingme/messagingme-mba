@@ -331,7 +331,6 @@ Ce que les relectures du devis et des fichiers ont laissé :
 - **Les caches de l'ancien identifiant** (`numeroDeLEspace` et `wabaDeLEspace` 60 s, `wabaCache` 5 min) : un envoi ou une
   lecture de modèles peut échouer juste après la reconnexion. Le commentaire de `numero-espace.ts` est à corriger avec.
 - **`ACCOUNT_RECONNECTED` traité avant le rattachement** lève la coupure, et le remplacement est alors refusé.
-- **Par 360dialog**, le numéro remplacé reste délié : « Relier » à faire ensuite, sans que `/ops` le dise.
 - **Un webhook de l'ancien identifiant arrivé après** échappe à la purge d'un contact, la rétention seule l'efface.
 
 ## 🟡 Le script de Facebook bloqué sur ordinateur : ouvrir le secours, ou le retirer (2026-12-23)
@@ -804,8 +803,6 @@ Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-
   et journaliser l'avant rendu par la base.
 - Le journal d'un changement par clé ne dit pas quelle clé (`via: 'api'`, `acces`), et `modifie_par` n'est jamais rempli.
 - `regimeDuNumero` lit le numéro le plus ancien : un espace à deux numéros (ligne et carte) se lit `credit_line`.
-- Un budget posé avant un rattachement 360dialog ne se retire plus : le refus 360dialog passe avant le `null` d'un
-  administrateur.
 - `vueBudgetMcp` recopie `versV1` (`src/http/v1-budget.ts`) : une seule vue, exportée de `src/api/budget-v1.ts`.
 - Un e-mail aux administrateurs quand une clé pose ou baisse le budget : toute clé `sends:create` peut arrêter les envois
   facturés de l'espace.
@@ -1451,8 +1448,6 @@ www.messagingme.fr (hors du dépôt) le paragraphe du journal d'audit (adresse I
 - B1, `get_setup_state` ne voit pas le bouton en attente : l'étape reste `choisir_repondeur` jusqu'au clic, et un client
   au plugin 0.3.114 ou sans plugin rappelle `set_default_responder`, dont chaque bouton remplace le précédent. Exposer
   `repondeur.en_attente` (`go_live_id`, lien, expiration) et dire de redonner ce lien.
-- B1, 360dialog en mode `mba` : `set_default_responder` lève `CompteChez360dialog`, rendu en 503 « réessayez » sans fin ;
-  `refusSi360dialog` avant de préparer, comme `set_meta_agent_active`.
 - B1, l'ancienne forme `{ agent_id: null }` avec l'agent de Meta allumé est désormais préparée : qui s'en servait pour
   faire taire l'agent IA le laisse répondre jusqu'au clic. Orienter la description vers `mode: "equipe"`.
 - B1, le bail de 120 s : quitter le mode `mba` avec une longue liste peut le dépasser, et la page dit « interrompue »
@@ -2009,14 +2004,10 @@ valeurs extraites (`extraireDuPayload`), pour les deux formats, avec un test de 
 
 Aucun rouge ; six jaunes sont corrigés avant l'intégration. Reste : - **La durée relue d'un modèle que sa liste ne porte
 pas se dit par le défaut** (`get_template_status`, `dureeRelue`, `src/mcp/outils-modeles.ts`) : une liste relue sans
-`message_send_ttl_seconds` (l'erreur 100 de `MetaTemplateClient.list`, jamais vue) et celle d'un compte 360dialog n'en
-portent aucune, et l'outil, comme l'éditeur de la console, y dit le défaut de la catégorie. Chez 360dialog, ce n'est pas
-faute de la recevoir : mesuré par le relecteur de la 9g, `Template360dialogClient.list`
-(`src/meta/templates-360dialog.ts`, vers la ligne 108) la jette même quand 360dialog la renvoie (le résumé se construit
-sans elle, par `resumeDuModele`). Correctif : la passer au résumé chez 360dialog, et marquer le résumé dont la durée n'a
-pas été lue (la liste relue sans le champ), pour qu'il rende `null` plutôt qu'un défaut. ⚠️ La duplication des modèles
-(`src/ops/duplication/meta.ts`) lit aussi `ttlSecondes` : la porter chez 360dialog change ce qu'une duplication recopie,
-à relire avec elle.
+`message_send_ttl_seconds` (l'erreur 100 de `MetaTemplateClient.list`, jamais vue) n'en porte aucune, et l'outil, comme
+l'éditeur de la console, y dit le défaut de la catégorie. Correctif : marquer le résumé dont la durée n'a pas été lue,
+pour qu'il rende `null` plutôt qu'un défaut. ⚠️ La duplication des modèles (`src/ops/duplication/meta.ts`) lit aussi
+`ttlSecondes`, à relire avec elle.
 
 ## 🟡 Groupes de l'Inbox, lot 4 (visibilité par rôle) : ce qui reste de la relecture (2026-12-03, rouge corrigé)
 
@@ -2554,16 +2545,6 @@ L'étape « Secrets committes (gitleaks) » du job `securite` échoue sur « mis
 trace (`continue-on-error`), rien ne l'a signalé. Les commits construits par plomberie (`commit-tree`) échappent aussi au
 hook local : seul un gitleaks lancé à la main avant le push les couvre. Correctif : lancer le binaire gitleaks épinglé
 (version et empreinte) au lieu de l'action, ou demander une licence à gitleaks.io (un compte, geste de Julien).
-
-## 🟡 CSM virtuel, lot I (B10, livraison 7e-2, la médiathèque et le reste) : ce qui reste de la relecture (2026-12-01, aucun rouge)
-
-- **L'en-tête d'un modèle 360dialog vit dans la médiathèque sans y être compté comme utilisé** (préexistant, désormais
-  à portée de Claude). Sur un numéro 360dialog, l'image d'en-tête d'un modèle est déposée dans la médiathèque sous le nom
-  « en-tête de modèle » (`src/index.ts`, le dépôt de l'en-tête), et `utilisations` (`src/rcs/media-store.pg.ts`) ne compte
-  pas les modèles : le bouton « Supprimer » de l'écran Médias, comme `delete_media`, le retire ; passé les 30 jours de
-  grâce, `lireDeLEspace` rend `null` et les campagnes de ce modèle sont refusées en entier. La description de
-  `delete_media` le dit à Claude. Correctif : marquer ces dépôts (une colonne, ou un lieu `modele`) et les compter dans
-  `utilisations`.
 
 ## 🟡 CSM virtuel, lot I (B10, livraison 7f-1, les chiffres depuis Claude) : ce qui reste de la relecture (2026-12-01, un rouge corrigé avant de pousser)
 
@@ -3993,8 +3974,8 @@ Relevés en écrivant les fiches depuis le code, aucun prouvé : à mesurer avan
   `buildComponents` force `IMAGE` et Meta le refuse, après les Flows et templates précédents ; `aDesBoutonsNonRelus` ne
   lit pas les boutons des cartes. Les fixtures posent un `mediaFormat: 'IMAGE'` que la lecture ne produit jamais.
 - **Ce que Meta refusera, proposé quand même** (`pourquoiNonRecreable`) : un template REJECTED, PAUSED ou DISABLED dans
-  la source (statut non montré), un composant que la lecture ignore, une clé d'adresse définie nulle part, une
-  destination 360dialog avec un en-tête vidéo ou document. L'exécution s'arrête alors chez Meta, des Flows déjà publiés.
+  la source (statut non montré), un composant que la lecture ignore, une clé d'adresse définie nulle part.
+  L'exécution s'arrête alors chez Meta, des Flows déjà publiés.
 - **Le résultat d'une création** (`meta-execution.ts`, l'onglet) : un REJECTED rendu à la création compte comme un succès,
   affiché « en attente d'approbation » ; la catégorie que Meta a pu changer n'est pas montrée (la spec le demande : un
   UTILITY reclassé MARKETING change le consentement exigé à l'envoi).
@@ -4128,7 +4109,6 @@ Relevés en écrivant les fiches depuis le code, aucun prouvé : à mesurer avan
   - `numeroAvecCarte` se déduit d'une absence (ni ligne, ni marque) : un numéro arrivé par la fenêtre lit le texte (1)
     après un retrait de sa ligne dans `/ops` non reposée, un « Ne pas poser », ou une pose et une marque toutes deux en
     panne (« Reprendre l'option » alors refusé à tort) ; rares, et tous passent par Julien ;
-  - un numéro 360dialog : l'option s'y vend encore, inutilisable, et le texte (1) y serait faux. À trancher.
 - Relecture du lot 2 (ce que dit Claude ; le rouge, la pose à la connexion faite avant la marque, corrigé avant le push) :
   - la course qui reste : le numéro relié par `linkTenant` n'est marqué qu'après les appels à Meta de la connexion
     (abonnement, `/register`, crédit offert) ; plus lents que les cinq pas de relecture (10 s), Claude dirait « connecté
@@ -4180,7 +4160,7 @@ Relevés en écrivant les fiches depuis le code, aucun prouvé : à mesurer avan
 - **Les modèles hébergés en Europe « sur demande »** (Scaleway Generative APIs ou Mistral) : la route se construit au
   premier client Entreprise qui la demande (décision de Julien).
 - **« Pour chaque numéro connecté, le contenu gardé en Allemagne »** (relevé le 2026-12-22) : la demande ne part qu'avant
-  `/register`, donc jamais pour un numéro en coexistence ni chez 360dialog. Ajouter l'exception aux pages du Centre et du
+  `/register`, donc jamais pour un numéro en coexistence. Ajouter l'exception aux pages du Centre et du
   RGPD (français, anglais, portugais) et au DPA v4.0, français et anglais (article 8.2 et annexe A).
 - **« 90 jours par défaut, réglable par l'espace »** (relevé le 2026-12-22) : la durée suit la formule
   (`conservationJours`, `src/offres/offres.ts`), 30 jours en Free et Solo, 60 en Pro, 90 au-delà, et seul `/ops` la règle,
@@ -4256,7 +4236,7 @@ Aucun rouge. À reprendre avec le prochain lot de fonctionnalité qui touche ce 
 - Proposer la migration aux numéros connectés avant le 2026-11-12 (désenregistrer, régler, réenregistrer, moins de
   cinq minutes de coupure chacun, sans nouveau code) : un script, numéro par numéro, si un client le demande.
 - **La vitrine dit « pour chaque numéro connecté »** (vu le 2026-12-22), alors que le réglage se pose juste avant
-  `/register`, que ni la coexistence ni 360dialog n'appellent. Pages : confiance, RGPD, API WhatsApp Business, en trois
+  `/register`, que la coexistence n'appelle pas. Pages : confiance, RGPD, API WhatsApp Business, en trois
   langues (la liste des sous-traitants dit aussi « stocké en Allemagne »). Vérifier d'abord dans la doc de Meta si le
   réglage se pose sur un numéro en coexistence ; sinon, corriger le texte.
 
@@ -4740,8 +4720,7 @@ fait ensuite au passage d'un contact, et si la suppression doit refuser comme po
   Nawel met à jour : la bannière y renvoie, la page doit nommer le pixel de Meta et ses trois usages. La Conversions
   API est allumée aussi (DEPLOY.md). Restent l'essai réel 201 (vitrine, au téléphone aussi) et l'essai réel du plan
   (inscription avec la case).
-- 🟡 **Ce que la relecture du lot 2 laisse** : un rattachement 360dialog qui finit en 502 après `linkTenant` compte
-  comme une activation ; `noterEnvoye` n'a pas de garde `statut = 'a_envoyer'` (un retrait pendant les 10 s d'un appel
+- 🟡 **Ce que la relecture du lot 2 laisse** : `noterEnvoye` n'a pas de garde `statut = 'a_envoyer'` (un retrait pendant les 10 s d'un appel
   à Meta n'arrête pas l'envoi en vol) ; une devise hors EUR, USD, GBP fait perdre un `Subscribe` sur un simple `warn` ;
   rien ne borne l'attente de la réservation dans les chemins qui l'appellent (le même modèle que les e-mails).
 - 🟡 **Ce que la relecture du lot 3 laisse** : la première preuve Google efface un accord donné à l'inscription par e-mail
@@ -4960,7 +4939,7 @@ voie par QR code (plan `docs/superpowers/plans/2026-10-30-tunnel-numero-console-
     sa reconnexion, Claude ne dit pas de le reconnecter.
 - 🟡 **Ce qui reste des relectures des deux reconnexions (2026-11-11 et 2026-11-12), retirées le 2026-11-13** :
   - `messageSecondNumero` (`src/account/connexion-numero.ts`) tutoie le client, sous le bouton de la console ;
-  - la carte connectée promet « sous 24 h ouvrées » à un numéro délié ou 360dialog, que la pose refusera toujours (la
+  - la carte connectée promet « sous 24 h ouvrées » à un numéro délié, que la pose refusera toujours (la
     coexistence lit désormais `NUMERO_AVEC_CARTE`).
 - 🟡 **Les jaunes laissés du lot 3v (relectures de V11 et V13, 2026-11-11)** :
   - l'alerte Telegram « Pro terminé (impayé|résiliation) … L'espace revient en Free » (`src/stripe/traitement-abonnements.ts`)
@@ -5453,7 +5432,7 @@ Relecture sans rouge ; ces points attendent le lot suivant (plan `docs/superpowe
   numéro arrive, `phone_numbers.hubspot_connected` vaut faux par défaut (0028) : ni l'analyse ni la tâche immédiate ne
   partent, jusqu'à ce que l'admin allume la synchro sur l'Accueil. Correctif envisagé : au branchement d'un numéro, si le
   choix est fait et que l'analyse ou la tâche immédiate est allumée, allumer sa synchro. Reporté : il touche tous les
-  chemins qui créent un numéro (Embedded Signup, 360dialog, numéro fourni, ajout manuel), à recenser d'abord.
+  chemins qui créent un numéro (Embedded Signup, numéro fourni, ajout manuel), à recenser d'abord.
 
 ## 🟡 Les limites d'une conversation d'agent : les jaunes de la relecture (2026-10-23)
 
@@ -5801,27 +5780,19 @@ Livré le 2026-10-20 (moteur `82a775bb` en production, console `71c25867`). Jaun
   pour le copier), son envoi par l'API avec le code en paramètre, et ce que Meta facture pour cette catégorie (lire
   `brain/MESSAGINGME.md` avant d'affirmer un prix). Pas commencé.
 
-## 🟡 Onboarder par 360dialog : les lots après la réception (2026-10-15)
+## 🟡 Le canal 360dialog est retiré du code (2026-12-25) : ce qui en reste en base et ailleurs
 
-Le but de Julien : à côté de « Connecter votre numéro WhatsApp », un bouton « Onboard with 360dialog » ; dès qu'un
-numéro est connecté par l'une des deux voies, l'autre bouton disparaît. Le lot 1 (la réception,
-`src/webhooks/receiver-360dialog.ts`) est fait, et prouvé en production le soir même : premier numéro
-(`1111567578708598`) branché par `/multi_webhook` À CÔTÉ de UChat, un message reçu chez nous. Ce numéro n'est
-rattaché à aucun espace : ses messages sont rangés puis ignorés jusqu'au lot 2. Prouvé à la main le 2026-10-15 avec la clé d'un numéro : l'envoi
-d'un modèle par `waba-v2.360dialog.io/messages` ET par MM Lite (`/marketing_messages`) arrive (brain, LEARNINGS).
-- **Lot 2, EN PRODUCTION** : A (`0629d674`, migration 0239 : envoi, MM Lite, médias, `/ops/360dialog`), B et C
-  (`f295c063` : modèles, Flows, visuel de modèle téléchargé par la voie gardée). Aucun numéro rattaché : Julien garde
-  le numéro d'essai sur UChat. Reste D (la console masque ce qui ne parle qu'à Meta) avec le lot 3. Ce qui reste ouvert
-  de B et C est au plan `docs/superpowers/plans/2026-10-15-360dialog-lot2-envoi.md`. ⚠️ À mesurer avant un vrai
-  client : un 401 de 360dialog pour un compte sans MM Lite invaliderait la clé (seul un envoi la juge).
-- **Lot 3, recadré par Julien le 2026-10-15** : pas d'onboarding intégré ni de compte partenaire (« nous payons
-  360dialog ») ; le bouton « Onboard with 360dialog » COLLE la clé d'API d'un numéro pris sur notre compte client
-  360dialog, par `POST /tenants/:tenantId/360dialog/connecter` (même logique que `/ops`). Les deux boutons se masquent
-  dès qu'un numéro est connecté, quelle que soit la voie ; « Recoller la clé 360dialog » répare une clé refusée.
-  **RETIRÉ le 2026-11-17 (Julien : « on va plus jamais utiliser cette technique »)** : les deux boutons, leur composant
-  et la route `/360dialog/connecter`. Restent `/ops/360dialog`, la réception et l'envoi pour un numéro déjà relié.
-- **À demander à 360dialog avant le lot 2** : l'agent de Meta (MBA) sur leurs numéros, qu'aucune clé ne permet
-  d'essayer ; et si la Multi-Partner Solution existe chez eux (elle garderait tout en direct chez Meta).
+- **Deux colonnes que plus rien ne lit** : `waba_credentials.fournisseur` (migration 0239) et `medias_meta.fournisseur` (0288,
+  dans la clé primaire, écrite `'meta'` par `src/meta/memoire-medias.pg.ts`). Les retirer demande deux temps : le code cesse
+  d'écrire la seconde, puis une migration APRÈS le déploiement, une fois qu'aucune image d'avant ce retrait n'est plus un
+  retour arrière possible (elle lit encore la première).
+- **`D360_WEBHOOK_SECRET`** reste posée, sans effet, sur le conteneur de l'API et dans le `.env.prod` de la machine des workers :
+  à retirer avec une autre variable (un PATCH du conteneur remplace TOUTES ses variables).
+- **Chez 360dialog** (geste de Julien, du rangement) : retirer notre adresse des destinations du numéro d'essai. Aucun appel
+  n'est arrivé en un mois, et l'adresse rend désormais 404.
+- **La déconnexion d'un numéro fourni dit deux choses contraires** (vu en passant, d'avant ce retrait) : « Le numéro reste à
+  vous : vous pouvez le connecter ailleurs », puis « il est perdu ». L'Accueil (`web/app/accueil/page.tsx`) et la page du oui
+  (`src/mise-en-ligne/envois.ts`) portent les deux phrases.
 
 ## 🟠 Après la bascule Scaleway (2026-10-26) : le ménage
 

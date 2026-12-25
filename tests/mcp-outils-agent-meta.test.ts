@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CompteChez360dialog } from '../src/meta/credentials';
 import { ECRITURES_PAR_IMPORT } from '../src/mcp/outils-agent-meta';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
@@ -206,7 +205,7 @@ interface Banc {
 }
 
 function banc(o: {
-  numero?: string | null; messages?: () => Promise<number>; essaisEnPanne?: boolean; messageEnBase?: boolean; dialog360?: boolean;
+  numero?: string | null; messages?: () => Promise<number>; essaisEnPanne?: boolean; messageEnBase?: boolean;
   /** Le compte WhatsApp de l'espace et son Business Manager chez Meta (7.3) ; le mode de passage de main de l'espace. */
   waba?: string | null; bm?: string | null; modePassage?: 'always' | 'never';
   /** Qui répond au client au départ (« Qui répond au client ») : l'équipe par défaut, comme un espace neuf. */
@@ -229,7 +228,6 @@ function banc(o: {
     },
     meta: {
       mbaClientForTenant: async (tenant: string) => {
-        if (o.dialog360) throw new CompteChez360dialog('waba-1');
         clientsOuverts.push(tenant);
         return meta as unknown as MbaClient;
       },
@@ -337,12 +335,6 @@ describe('le numéro de l’espace, résolu côté serveur', () => {
     const r = await refus(outil('add_meta_agent_faq').executer(b.deps, T, { question: 'Q', answer: 'R' }, PERSONNE));
     expect(r.code).toBe('conflict');
     expect(b.clientsOuverts).toEqual([]);
-  });
-
-  it('un numéro relié par 360dialog : la phrase de la console, jamais un échec interne', async () => {
-    const b = banc({ dialog360: true });
-    const r = await refus(outil('get_meta_agent').executer(b.deps, T, {}, null));
-    expect([r.code, r.message]).toEqual(['conflict', 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.']);
   });
 
   it('🔴 les suppressions faites par Claude sont signées « mcp » dans le vrai câblage, celles de la console « formulaire »', () => {
@@ -917,13 +909,6 @@ describe('les réglages, l’interrupteur, le plafond et le tableau (livraison 7
     expect(b.drapeaux).toEqual([]);
     expect((await refus(s.executer(b.deps, T, { enabled: 'oui' }, PERSONNE))).code).toBe('invalid_args');
     expect((await refus(s.executer(b.deps, T, { enabled: true }, null))).code).toBe('forbidden');
-    expect(b.drapeaux).toEqual([]);
-  });
-
-  it('un numéro relié par 360dialog : la phrase des autres outils, jamais « réessayez », et rien d’écrit', async () => {
-    const b = banc({ dialog360: true });
-    const r = await refus(outil('set_meta_agent_active').executer(b.deps, T, { enabled: true }, PERSONNE));
-    expect([r.code, r.message]).toEqual(['conflict', 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.']);
     expect(b.drapeaux).toEqual([]);
   });
 

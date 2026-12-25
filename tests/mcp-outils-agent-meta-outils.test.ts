@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CompteChez360dialog } from '../src/meta/credentials';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { RefusOutil } from '../src/mcp/saisie';
 import { NomOutilDejaPris, OutilNonActivable, type OutilBibliotheque, type OutilComplet } from '../src/agent/catalog';
@@ -51,7 +50,7 @@ interface Banc {
   modes: Array<[string, string]>;
 }
 
-function banc(o: { numero?: string | null; appliqueChezMeta?: boolean; dialog360?: boolean; over?: Partial<MbaOutilsDeps> } = {}): Banc {
+function banc(o: { numero?: string | null; appliqueChezMeta?: boolean; over?: Partial<MbaOutilsDeps> } = {}): Banc {
   const gestes: Banc['gestes'] = [];
   const outils: OutilComplet[] = [complet({})];
   const modes: Banc['modes'] = [];
@@ -99,7 +98,6 @@ function banc(o: { numero?: string | null; appliqueChezMeta?: boolean; dialog360
     mbaOutils,
     agentMeta: {
       repo: { getTenantPhoneNumberId: async (t: string) => (t === T ? numero : null) },
-      meta: { mbaClientForTenant: async () => { if (o.dialog360) throw new CompteChez360dialog('waba-1'); return {}; } },
     },
     reglerMbaHandoff: async (t: string, mode: string) => { modes.push([t, mode]); return { appliqueChezMeta: o.appliqueChezMeta ?? true }; },
   } as unknown as DepsMcp;
@@ -345,13 +343,6 @@ describe('set_meta_agent_hand_off_mode : la fonction de l’onglet Activation', 
     expect(await s.executer(banc({ appliqueChezMeta: false }).deps, T, { mode: 'never' }, PERSONNE)).toEqual({ mode: 'never', at_meta: 'not_applied' });
     // Sans numéro, la fonction rend « appliqué » faute d'agent à régler : l'outil dit la vraie raison.
     expect(await s.executer(banc({ numero: null }).deps, T, { mode: 'always' }, PERSONNE)).toEqual({ mode: 'always', at_meta: 'no_number' });
-  });
-
-  it('un numéro relié par 360dialog : la phrase des autres outils, et rien d’enregistré', async () => {
-    const b = banc({ dialog360: true });
-    const r = await refus(outil('set_meta_agent_hand_off_mode').executer(b.deps, T, { mode: 'never' }, PERSONNE));
-    expect([r.code, r.message]).toEqual(['conflict', 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.']);
-    expect(b.modes).toEqual([]);
   });
 
   it('refuse un mode inconnu et sans personne, sans rien enregistrer', async () => {

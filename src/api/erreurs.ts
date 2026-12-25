@@ -55,10 +55,8 @@ export const STATUT_PAR_CODE = {
   // Le budget mensuel des messages WhatsApp d'un numéro payé par carte chez Meta : ce message le dépasserait, rien ne part
   // avant qu'un administrateur le relève ou que le mois change. Refusé avant tout appel à Meta.
   whatsapp_budget_reached: 402,
-  // Le réglage de ce budget par l'API (`PATCH /v1/message-budget`) : une clé ne fait que le resserrer, et un numéro relié par
-  // 360dialog n'a pas de budget (la garde ne s'y applique pas).
+  // Le réglage de ce budget par l'API (`PATCH /v1/message-budget`) : une clé ne fait que le resserrer.
   budget_raise_forbidden: 403,
-  budget_not_supported: 409,
   scenario_not_found: 404,
   node_not_found: 404,
   template_not_found: 404,

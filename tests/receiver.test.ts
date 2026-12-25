@@ -67,10 +67,12 @@ describe('receiver : l’historique WhatsApp', () => {
 
   it('🔴 un webhook de 2,9 Mo passe (Meta en envoie jusqu’à 3), une autre route garde sa limite', async () => {
     const queue = new FakeQueue();
-    const app = buildServer({ queue, verifyToken: TOKEN, appSecret: SECRET, rangerHistorique: async () => true, receiver360: { queue, secret: SECRET } });
+    const app = buildServer({ queue, verifyToken: TOKEN, appSecret: SECRET, rangerHistorique: async () => true });
+    // Une route sans limite à elle : celle du serveur, que la réception de Meta est seule à dépasser.
+    app.post('/ailleurs', async () => 'reçu');
     const gros = { entry: [{ changes: [{ ...historique, value: { ...historique.value, bourrage: 'x'.repeat(2_900_000) } }] }] };
     expect((await envoyer(app, gros)).statusCode).toBe(200);
-    const ailleurs = await app.inject({ method: 'POST', url: '/webhooks/360dialog/PN1', headers: jsonHeaders(), payload: JSON.stringify(gros) });
+    const ailleurs = await app.inject({ method: 'POST', url: '/ailleurs', headers: jsonHeaders(), payload: JSON.stringify(gros) });
     expect(ailleurs.statusCode).toBe(413);
     await app.close();
   });

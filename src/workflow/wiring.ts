@@ -36,7 +36,6 @@ import { PgTenantSettingsStore } from '../settings/store.pg';
 import { PgCampaignRepo } from '../campaign/store.pg';
 import { modeleLuDe } from '../api/modele-envoi';
 import { MetaMediaClient } from '../meta/media';
-import { Media360dialogClient } from '../meta/media-360dialog';
 import { MetaClientFactory } from '../meta/factory';
 import { MetaCredentialsResolver } from '../meta/credentials';
 import { TemplateMediaPreparer } from '../meta/template-media';
@@ -268,9 +267,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
   // adresse publique (spec médias, § 3.2).
   const mediatheque = new PgRcsMediaStore(pool, deps.magasinObjets);
   const mediaClientFor = async (tenant: string) => {
-    // Résolution d'ENVOI : un numéro 360dialog téléverse chez 360dialog, avec la clé que `resolveForTenant` refuse.
-    const { token, fournisseur } = await metaCredentials.resolvePourEnvoi(tenant);
-    return fournisseur === '360dialog' ? new Media360dialogClient(token) : new MetaMediaClient(token, config.META_APP_ID, config.META_GRAPH_VERSION);
+    const { token } = await metaCredentials.resolveForTenant(tenant);
+    return new MetaMediaClient(token, config.META_APP_ID, config.META_GRAPH_VERSION);
   };
   const templateMedia = new TemplateMediaPreparer({
     getPhoneNumberId: (tenant) => numeroDeLEspace(tenant),
@@ -278,9 +276,8 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     // 🔴 Une adresse saisie par le client : le téléchargement gardé des en-têtes de modèle, jamais un fetch nu.
     telecharger: (format, url) => telechargerEnteteProduction(format, url),
     mediaClientFor,
-    // Les dépôts survivent aux redémarrages (migration 0288) ; la même résolution d'envoi dit chez qui ils ont été faits.
+    // Les dépôts survivent aux redémarrages (migration 0288).
     memoire: new PgMemoireDesMedias(pool),
-    fournisseurDe: async (tenant) => (await metaCredentials.resolvePourEnvoi(tenant)).fournisseur,
   });
   const prepareCarouselMedia = (tenant: string, cards: OutboundCarouselCard[]): Promise<OutboundCarouselCard[]> =>
     templateMedia.prepare(tenant, cards);

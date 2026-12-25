@@ -22,7 +22,7 @@ import { rattacherLesEntrants, type EntrantRattache, type EspaceDuNumero } from 
  * Une Entreprise sans limite posée dans `/ops` n'est jamais refusée (`PgContactStore.inconnusRefuses` ne lit même rien
  * pour elle), et un Business ou une Entreprise qui a coché « le plus ancien laisse sa place » non plus. Ne lève
  * jamais : une lecture en échec laisse tout entrer, puisqu'une limite commerciale ne coupe jamais la réception. Deux
- * portes l'appellent : la réception de Meta et de 360dialog (`handleWebhookJob`, sur la même file) et la filière
+ * portes l'appellent : la réception de Meta (`handleWebhookJob`) et la filière
  * application (`traiterEntrantApplication`).
  */
 

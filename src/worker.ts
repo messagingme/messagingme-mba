@@ -228,7 +228,6 @@ import { mediasRecusParEspace } from './inbox/media-entrant';
 import { DELAI_TRANSCRIPTION_AGENT_MS, deuxEssaisParVocal, transcrireVocauxPourAgent } from './agent/vocaux';
 import { FetchTransport } from './meta/http';
 import { MetaMediaClient } from './meta/media';
-import { Media360dialogClient } from './meta/media-360dialog';
 import { DROITS } from './offres/offres';
 import { purgerJusquAEpuisement } from './lib/purge-par-lots';
 import { PURGE_CONVERSATIONS_PAR_LOT, BUDGET_PURGE_CONVERSATIONS_MS } from './inbox/store.pg';
@@ -862,8 +861,8 @@ export async function demarrerWorker(): Promise<void> {
 
   /**
    * 🔴 LA PORTE D'UNE FREE PLEINE (décision de Julien du 2026-10-25, `src/webhooks/espace-plein.ts`), sur les deux files
-   * qui enregistrent des entrants : `webhook` (Meta et 360dialog) et `application-entrant`. Le compte est celui du magasin
-   * des contacts (la limite de l'offre, toutes les fiches actives) ; l'alerte part par les e-mails du produit, une par jour.
+   * qui enregistrent des entrants : `webhook` (Meta) et `application-entrant`. Le compte est celui du magasin des contacts
+   * (la limite de l'offre, toutes les fiches actives) ; l'alerte part par les e-mails du produit, une par jour.
    */
   const espacesPleins: EspacesPleins = {
     refuses: (t, waIds) => contactStore.inconnusRefuses(t, waIds),
@@ -3169,15 +3168,9 @@ export async function demarrerWorker(): Promise<void> {
       alerter: (m) => { alert('agent', m); },
     });
 
-    /**
-     * Les vocaux REÇUS se téléchargent par espace, comme dans l'API (`mediasRecus`, `src/index.ts`) : un numéro
-     * 360dialog avec SA clé, les autres avec le jeton Meta global.
-     */
-    const mediaClientAgent = new MetaMediaClient(config.META_ACCESS_TOKEN, config.META_APP_ID, config.META_GRAPH_VERSION);
+    /** Les vocaux REÇUS se téléchargent comme dans l'API (`mediasRecus`, `src/index.ts`). */
     const mediasRecusAgent = mediasRecusParEspace({
-      cle360dialog: (tenant) => metaCredentials.cle360dialog(tenant),
-      global: mediaClientAgent,
-      pour360dialog: (cle) => new Media360dialogClient(cle),
+      global: new MetaMediaClient(config.META_ACCESS_TOKEN, config.META_APP_ID, config.META_GRAPH_VERSION),
       pieces: documentsContact,
     });
 

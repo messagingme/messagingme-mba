@@ -22,7 +22,6 @@ class FauxNumero {
   readonly appels: string[] = [];
   delieLe: string | null = null;
   present = true;
-  fournisseur: string | undefined = undefined;
   bilan: BilanDeconnexion = { ...BILAN };
   verrouPris = false;
   /** La relâche du verrou lève, une fois (une panne de la base). */
@@ -33,7 +32,7 @@ class FauxNumero {
   etapes: Array<{ etape: string; etat: string }> = [];
   async numeroDeLEspace(tenant: string) {
     if (tenant !== T || !this.present) return null;
-    return { id: this.bilan.phoneNumberId, displayPhoneNumber: '+33 6 12 34 56 78', delieLe: this.delieLe, ...(this.fournisseur ? { fournisseur: this.fournisseur } : {}) };
+    return { id: this.bilan.phoneNumberId, displayPhoneNumber: '+33 6 12 34 56 78', delieLe: this.delieLe };
   }
   async delierNumero(tenant: string) {
     this.appels.push('delier');
@@ -201,15 +200,14 @@ describe('déconnecter le numéro au oui (CSM, B10, livraison 6d)', () => {
     expect(n3.appels).toEqual([]);
   });
 
-  it('🔴 la page dit ce qui reste chez 360dialog, et qu’un numéro fourni est perdu', async () => {
+  it('🔴 la page dit que l’autorisation de Meta manque pour se retirer du compte, et qu’un numéro fourni est perdu', async () => {
     const { m, numero } = monterNumero();
-    numero.fournisseur = '360dialog';
-    numero.bilan = { ...BILAN, numeroFourni: { numero: '33612345678', vuDeMeta: true }, conversations: 0, campagnesArretees: 0, mbaAllume: false };
+    numero.bilan = { ...BILAN, jeton: 'global', numeroFourni: { numero: '33612345678', vuDeMeta: true }, conversations: 0, campagnesArretees: 0, mbaAllume: false };
     const r = await proposer(m.deps, T, CSM, [{ type: 'deconnexion_numero' }]);
     if (!r.ok) throw new Error(r.erreur);
     expect(r.valeur.recapitulatif).toEqual([
       'Le numéro +33 6 12 34 56 78 quitte cet espace dès votre clic : Messaging Me oublie le numéro, son compte WhatsApp et son autorisation. L’espace pourra ensuite connecter un autre numéro.',
-      'Le numéro reste à votre compte 360dialog, et sa clé y reste valable : vous pourrez le relier de nouveau, ici ou ailleurs.',
+      'Messaging Me ne peut pas se retirer de votre compte chez Meta (autorisation absente ou expirée) : vous pouvez retirer l’app dans le Business Manager de Meta.',
       'Ce numéro vous a été fourni par Messaging Me : il est perdu, il ne pourra plus être connecté nulle part. Son abonnement s’arrête à la fin de la période payée, sans remboursement.',
       'La déconnexion ne se rattrape pas.',
     ]);

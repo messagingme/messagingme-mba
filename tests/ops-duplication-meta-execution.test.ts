@@ -52,7 +52,7 @@ function monter(o: { refuser?: string; mediaIllisible?: boolean } = {}) {
         journal.push(`media:lu:${url}`);
         return o.mediaIllisible ? { refus: 'adresse refusée' } : { octets: Buffer.from('x'), mime: 'image/jpeg' };
       },
-      deposerEntete: async (_o, _m, tenant) => { journal.push(`media:depose:${tenant}`); n += 1; return `H-${n}`; },
+      deposerEntete: async () => { journal.push('media:depose'); n += 1; return `H-${n}`; },
       placesEntete: { prendre: () => () => undefined },
     },
     flows: {
@@ -111,7 +111,7 @@ describe('executerChezMeta', () => {
       `flow:ligne:${DST}:Inscription:email_pro`,
       'flow:publie:901',
       'media:lu:https://cdn.source/h.jpg',
-      `media:depose:${DST}`,
+      'media:depose',
       `lien:${DST}:https://site.fr/{ville}`,
       `template:waba-${DST}:accueil`,
       `indices:${DST}:accueil:1`,

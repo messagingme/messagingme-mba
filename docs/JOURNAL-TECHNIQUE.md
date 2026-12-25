@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : le canal 360dialog quitte le code
+
+Troisième lot de l'audit de simplicité demandé par Julien, qui avait abandonné ce mode de connexion le 17 novembre (« on va plus jamais
+utiliser cette technique »). En direct, sans agent, une relecture, un déploiement sans migration. Tout se relit dans git, au commit
+`d17322a11`.
+
+- **La production a été lue avant de couper** : aucun compte WhatsApp relié par 360dialog, aucun fichier gardé pour lui, et aucun appel en un
+  mois sur ses routes. Sans cette lecture, retirer l'aiguillage aurait envoyé chez Meta la clé d'un compte resté branché.
+- **Le chemin d'envoi est redevenu celui d'avant**, comparé ligne à ligne aux versions du 15 octobre : pour un numéro chez Meta, rien ne change.
+- **Un canal de plus se paie partout où l'on demande « ce numéro est-il chez Meta ? »** : l'envoi, les modèles, les formulaires, les médias, le
+  budget, la déconnexion, l'agent de Meta, l'Accueil, l'API publique, les outils de Claude et six langues. Le canal tenait en six fichiers à
+  lui, son retrait en touche plus de cent.
+- **Ce qui sert aussi sans lui est resté** : le téléchargement par la voie gardée d'une image qui ne vient pas du CDN de Meta.
+- **Une déconnexion de numéro préparée par Claude avant ce déploiement et confirmée après est refusée** comme « changée depuis » : son
+  empreinte ne porte plus le même contenu. C'est le bon côté pour se tromper, Claude la prépare de nouveau.
+- **Les neuf routes du lot précédent ont enfin été mesurées** : en un mois, elles n'ont reçu que nos propres essais, tous refusés.
+- Restent deux colonnes et une variable que plus rien ne lit (`todo.md`).
+
 ## 2026-12-25 : le devis en PDF joint à la relance
 
 La recette « Relancer un devis » du CSM envoyait un texte, quand beaucoup de clients font leurs devis en PDF. Plan

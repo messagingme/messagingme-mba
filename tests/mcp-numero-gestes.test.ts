@@ -15,7 +15,7 @@ const BILAN: BilanDeconnexion = {
   conversations: 12, campagnesArretees: 1, mbaAllume: true, contactsSurLaListe: 3,
 };
 
-function monterOutils(o: { delie?: boolean; present?: boolean; chez360?: boolean; coupe?: boolean } = {}) {
+function monterOutils(o: { delie?: boolean; present?: boolean; coupe?: boolean } = {}) {
   const appels: string[] = [];
   const envois: DepsEnvoisAuOui = {
     ...envoisAuOuiInertes,
@@ -37,7 +37,6 @@ function monterOutils(o: { delie?: boolean; present?: boolean; chez360?: boolean
     compte: {
       numero: {
         bilanDeconnexion: async (t: string) => (t === T && o.present !== false ? { ...BILAN } : null),
-        numeroDeLEspace: async (t: string) => (t === T ? (o.chez360 ? { fournisseur: '360dialog' } : {}) : null),
       },
     },
   } as unknown as DepsMcp;
@@ -49,9 +48,8 @@ describe('les outils du numéro (CSM, B10, livraison 6d)', () => {
     const { deps } = monterOutils();
     expect(await outil('get_disconnection_impact').executer(deps, T, {}, CSM)).toEqual({
       numero: '+33 6 12 34 56 78', conversations: 12, campagnes_arretees: 1, agent_de_meta_allume: true, contacts_sur_la_liste_de_meta: 3,
-      compte_partage: false, jeton: 'global', numero_fourni: true, chez_360dialog: false,
+      compte_partage: false, jeton: 'global', numero_fourni: true,
     });
-    expect(await outil('get_disconnection_impact').executer(monterOutils({ chez360: true }).deps, T, {}, CSM)).toMatchObject({ chez_360dialog: true });
     await expect(outil('get_disconnection_impact').executer(monterOutils({ present: false }).deps, T, {}, CSM)).rejects.toMatchObject({ code: 'not_found' });
   });
 

@@ -128,7 +128,6 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   // Les webhooks reçus, que leur signature autorise.
   'GET /webhooks/meta': tiers('la vérification de l’abonnement aux webhooks de Meta'),
   'POST /webhooks/meta': tiers('les webhooks de Meta, signés du secret de l’application'),
-  'POST /webhooks/360dialog/:phoneNumberId': tiers('les webhooks de 360dialog, par numéro'),
   'POST /webhooks/stripe': tiers('les webhooks de paiement de Stripe, signés'),
   'POST /webhooks/resend': tiers('les retours d’envoi des e-mails, de Resend, signés'),
   'POST /shopify/webhooks': tiers('les webhooks de Shopify, signés'),
@@ -234,7 +233,6 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'PUT /ops/plafond-api/:tenantId': OPS,
   'GET /ops/offre/:tenantId': OPS,
   'PUT /ops/offre/:tenantId': OPS,
-  'POST /ops/360dialog/:tenantId': OPS,
   'GET /ops/numeros-fournis': OPS,
   'POST /ops/numeros-fournis': OPS,
   'POST /ops/numeros-fournis/:id/sortir': OPS,

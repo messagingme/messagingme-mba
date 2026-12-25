@@ -88,7 +88,7 @@ export interface DepsTranscrire {
   };
   /** Range la traduction à côté du message, comme pour un message texte. Absente -> on ne range rien. */
   rangerTraduction?(tenantId: string, messageId: string, texte: string, langue: LangueConsole): Promise<void>;
-  /** L'espace en troisième : un numéro 360dialog se lit avec SA clé (`mediasRecusParEspace`, `src/inbox/media-entrant.ts`). */
+  /** L'espace en troisième : ce qu'un visiteur du site a joint se lit dans le sien (`mediasRecusParEspace`, `src/inbox/media-entrant.ts`). */
   media: { telechargerEntrant(mediaId: string, tailleMaxOctets: number, tenantId: string): Promise<{ bytes: Buffer; mime: string | null }> };
   transport: HttpTransport;
   /**

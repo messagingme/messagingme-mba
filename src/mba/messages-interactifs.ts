@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { CompteChez360dialog } from '../meta/credentials';
 import {
   CONSIGNE_MESSAGE_MAX,
   ID_FORMULAIRE_MESSAGE_RE,
@@ -250,8 +249,6 @@ export async function messagesInteractifsDuFormulaire(
  * livraison A).
  */
 function estAbsenceDAgent(err: unknown): boolean {
-  // Un compte 360dialog n'a pas d'agent de Meta : le client n'est même pas construit (lot 2, livraison C).
-  if (err instanceof CompteChez360dialog) return true;
   const statut = (err as { httpStatus?: unknown } | null)?.httpStatus;
   return statut === 400 || statut === 403 || statut === 404;
 }

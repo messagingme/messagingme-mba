@@ -8,7 +8,6 @@ import { RateLimiter } from '../auth/rate-limit';
 import type { AccountStatusResponse } from '../http/account';
 import { MESSAGE_MAX, SUBJECT_MAX, type SupportRouteDeps } from '../http/support';
 import { journaliser } from '../lib/journal';
-import { CompteChez360dialog } from '../meta/credentials';
 import {
   DELAI_ENTRE_CODES_MS, type IssueActivationNumero, type IssueDemandeCodeNumero, type TracerConnexionNumero,
 } from '../account/connexion-numero';
@@ -39,19 +38,6 @@ export interface DepsPrerequisMcp {
  */
 export const SUJET_SUPPORT_MAX = SUBJECT_MAX;
 export const MESSAGE_SUPPORT_MAX = MESSAGE_MAX;
-
-/** La phrase de la console pour un numéro relié par 360dialog (`src/server.ts`) : rien ne part chez Meta. */
-export const PAS_POUR_360DIALOG = 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.';
-
-/** Un service du numéro qui parle à Meta : un compte 360dialog devient le refus lisible de la console, pas une panne. */
-async function chezMeta<T>(appel: () => Promise<T>): Promise<T> {
-  try {
-    return await appel();
-  } catch (err) {
-    if (err instanceof CompteChez360dialog) throw new RefusOutil(PAS_POUR_360DIALOG, 'conflict');
-    throw err;
-  }
-}
 
 /**
  * Le plafond du formulaire de la console, cinq demandes par minute et par personne, propre à cet outil comme le sien
@@ -114,7 +100,7 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
       if (methode !== 'VOICE' && methode !== 'SMS') throw new RefusOutil('paramètre « methode » : VOICE ou SMS', 'invalid_args');
       const c = await deps.couteux.consommer(tenantId);
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
-      const r = await chezMeta(() => deps.prerequis.demanderCode(tenantId, methode));
+      const r = await deps.prerequis.demanderCode(tenantId, methode);
       // Un 429 dit la minute entre deux codes : l'agent reçoit le délai, en chiffre.
       if (!r.ok) {
         throw refusDuCoeur({ statut: r.statut, message: r.error, ...(r.statut === 429 ? { reessayerDansS: DELAI_ENTRE_CODES_MS / 1000 } : {}) });
@@ -144,13 +130,13 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
       if (!c.accepte) throw refusDuPlafond(c.attenteMs);
       // La même trace que la console (`numero.active`), au nom de la personne.
       const journal = makeJournal(deps.journal);
-      const r = await chezMeta(() => deps.prerequis.activer(tenantId, code, async (trace) => {
+      const r = await deps.prerequis.activer(tenantId, code, async (trace) => {
         if (trace.action === 'numero.active') {
           await journal(tenantId, { auth: { userId: personne.userId } }, trace.action, { kind: 'phone_number', id: trace.phoneNumberId }, {
             verificationFaite: trace.verificationFaite, via: 'mcp',
           });
         }
-      }));
+      });
       if (!r.ok) throw refusDuCoeur({ statut: r.statut, message: r.error });
       return { actif: true, ...(r.deja ? { deja: true } : {}) };
     },

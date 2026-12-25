@@ -53,7 +53,6 @@ function app(
   linkTenant?: EmbeddedSignupRouteDeps['inscriptions']['linkTenant'],
   offrirCredit?: EmbeddedSignupRouteDeps['offrirCredit'],
   lierCompteSansNumero?: EmbeddedSignupRouteDeps['inscriptions']['lierCompteSansNumero'],
-  fournisseurDeLEspace?: EmbeddedSignupRouteDeps['fournisseurDeLEspace'],
 ) {
   const cap: Cap = { exchanged: [], verifiedWaba: [], linked: [], subscribed: [], registered: [], saved: [], offerts: [], sansNumero: [], coexistences: [], retraits: [], parLaLigne: [], refusees: [], audits: [] };
   const { configId = 'cfg-123', numeroDuTenant, solution = null, lien, ailleurs, ...meta } = over;
@@ -80,7 +79,6 @@ function app(
       lierCompteSansNumero: lierCompteSansNumero ?? (async (input) => { cap.sansNumero.push({ tenantId: input.tenantId, wabaId: input.wabaId }); }),
     },
     saveCredentials: async (wabaId, tenantId, token, pin) => { cap.saved.push({ wabaId, tenantId, token, pin }); },
-    fournisseurDeLEspace: fournisseurDeLEspace ?? (async () => null),
     offrirCredit: offrirCredit ?? (async (tenantId, phoneNumberId) => { cap.offerts.push({ tenantId, phoneNumberId }); }),
     retirerCompteApplication: async (tenantId) => { cap.retraits.push(tenantId); return 'retire'; },
     leverCoupure: async () => false,
@@ -249,11 +247,11 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
   });
 
   it('un refus au retour se trace comme celui de la fenêtre, marqué « redirection », et rend sa cause', async () => {
-    const { cap, deps, server } = app({}, undefined, undefined, undefined, async () => '360dialog');
+    const { cap, deps, server } = app({ wabasForToken: async () => [] });
     const r = await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r');
-    expect(r).toEqual({ ok: false, cause: 'numero_360dialog' });
-    expect(cap.audits).toContainEqual({ action: 'numero.connexion_echouee', detail: { statut: 409, parLaLigne: false, redirection: true, cause: 'numero_360dialog' } });
-    expect(cap.exchanged).toEqual([]);
+    expect(r).toEqual({ ok: false, cause: 'aucun_compte' });
+    expect(cap.audits).toContainEqual({ action: 'numero.connexion_echouee', detail: { statut: 422, parLaLigne: false, redirection: true, cause: 'aucun_compte' } });
+    expect([cap.linked, cap.saved]).toEqual([[], []]);
     await server.close();
   });
 });
@@ -372,15 +370,6 @@ describe('POST /embedded-signup/complete', () => {
     expect(cap.subscribed).toEqual(['waba-1']);
     expect(cap.registered).toHaveLength(0); // déjà connecté -> pas de register
     expect(cap.saved[0]).toMatchObject({ wabaId: 'waba-1', tenantId: 't1', token: 'BIZ_TOKEN', pin: null });
-    await server.close();
-  });
-
-  it('🔴 un espace relié par 360dialog : 409, rien n’est échangé, lié ni écrit (sa clé resterait sinon remplacée)', async () => {
-    const { server, cap } = app({}, undefined, undefined, undefined, async () => '360dialog');
-    const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: BODY });
-    expect(res.statusCode).toBe(409);
-    expect(cap.audits.map((a) => a.detail)).toEqual([{ statut: 409, parLaLigne: false, cause: 'numero_360dialog' }]);
-    expect([cap.exchanged, cap.linked, cap.saved]).toEqual([[], [], []]);
     await server.close();
   });
 

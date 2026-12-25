@@ -998,7 +998,7 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       audit: neDevraitPasEtreAppelee('compte.equipe.audit'),
       groupes: groupesMcpInertes,
     },
-    numero: { bilanDeconnexion: neDevraitPasEtreAppelee('compte.numero.bilanDeconnexion'), numeroDeLEspace: neDevraitPasEtreAppelee('compte.numero.numeroDeLEspace') },
+    numero: { bilanDeconnexion: neDevraitPasEtreAppelee('compte.numero.bilanDeconnexion') },
     // Le journal d'audit (B10, livraison 7f-1) : son outil a son fichier, `tests/mcp-chiffres-console.test.ts`.
     journal: { list: neDevraitPasEtreAppelee('compte.journal.list') },
   },

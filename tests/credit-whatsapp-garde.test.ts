@@ -365,8 +365,8 @@ class TransportNotant implements HttpTransport {
   }
 }
 
-function resolveur(fournisseur: 'meta' | '360dialog' = 'meta') {
-  const creds: Record<string, WabaCredential> = { w1: { businessTokenEnc: 'enc:TOK', tokenStatus: 'active', fournisseur } };
+function resolveur() {
+  const creds: Record<string, WabaCredential> = { w1: { businessTokenEnc: 'enc:TOK', tokenStatus: 'active' } };
   const deps: CredentialsResolverDeps = {
     getWabaIdForTenant: async () => 'w1',
     credentials: { getCredentialsByWaba: async (w) => creds[w] ?? null, markTokenInvalid: async () => {} },
@@ -376,9 +376,9 @@ function resolveur(fournisseur: 'meta' | '360dialog' = 'meta') {
   return new MetaCredentialsResolver(deps);
 }
 
-function fabrique(transport: HttpTransport, gardeCredit: GardeCreditWhatsapp, o: { fournisseur?: 'meta' | '360dialog'; quota?: () => Promise<{ ok: true } | { ok: false; max: number }>; lite?: boolean; delie?: boolean } = {}) {
+function fabrique(transport: HttpTransport, gardeCredit: GardeCreditWhatsapp, o: { quota?: () => Promise<{ ok: true } | { ok: false; max: number }>; lite?: boolean; delie?: boolean } = {}) {
   return new MetaClientFactory({
-    resolver: resolveur(o.fournisseur), transport, version: 'v25.0', marketingViaLite: o.lite ?? false,
+    resolver: resolveur(), transport, version: 'v25.0', marketingViaLite: o.lite ?? false,
     numerosDelies: { estDelie: async () => o.delie ?? false },
     numerosSuspendus: { estSuspendu: async () => false },
     listeDeLAgent: { retirerAvantUnModele: async () => {} },
@@ -503,13 +503,5 @@ describe('la fabrique d’envoi', () => {
     await client.sendMarketing({ to: '+33612345678', template: { name: 'promo', language: 'fr' } });
     expect(t.appels).toHaveLength(2);
     expect([...etat.provisions.values()].map((x) => [x.categorie, x.wamid])).toEqual([['marketing', 'wamid.cloud']]);
-  });
-
-  it('🔴 un compte 360dialog n’est jamais gardé : sa facturation est ailleurs', async () => {
-    let appels = 0;
-    const espion: GardeCreditWhatsapp = { avant: async () => { appels += 1; return { provisionId: null }; }, apres: async () => {}, surEchec: async () => {}, refusAvantEffets: async () => null, refusPourMessage: async () => null, bloque: async () => false };
-    const client = await fabrique(new TransportNotant(), espion, { fournisseur: '360dialog' }).clientForTenant('t1', 'pn1');
-    await client.sendText('+33612345678', 'bonjour');
-    expect(appels).toBe(0);
   });
 });

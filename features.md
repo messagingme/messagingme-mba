@@ -532,8 +532,8 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
 - ✅ **Trois pages détaillées** : le RGPD (rôles, transferts, durées de conservation, droits des personnes), l'AI Act
   (rôles, transparence, supervision humaine, deux routes vers les modèles) et la liste datée des sous-traitants.
 - ✅ **Le contenu WhatsApp gardé en Allemagne** : pour chaque numéro connecté depuis le 2026-11-12, Messaging Me demande
-  à Meta le stockage local de la Cloud API, que la rubrique annonce. Ni un numéro gardé dans l'application WhatsApp
-  Business (coexistence), ni un numéro porté par 360dialog n'est couvert.
+  à Meta le stockage local de la Cloud API, que la rubrique annonce. Un numéro gardé dans l'application WhatsApp
+  Business (coexistence) n'est pas couvert.
 
 ## Comptes & authentification
 
@@ -3515,22 +3515,6 @@ scénario, comment importer des contacts.
 - Ces textes sont écrits une seule fois : la page, l'Accueil, Claude, la FAQ du plugin et de la vitrine, et la fiche
   du bot d'aide disent la même chose.
 
-## Numéro WhatsApp relié par 360dialog (2026-10-16)
-
-- ❌ **On ne relie plus de numéro par 360dialog (2026-11-17)** : les boutons « Onboard with 360dialog » (Accueil d'un
-  espace sans numéro) et « Recoller la clé 360dialog » (carte du numéro) sont retirés, avec leur route. Seule notre
-  équipe peut encore rattacher un tel numéro, depuis l'exploitation. Un numéro déjà relié garde ce qui suit.
-- ✅ **Ce qui marche comme avec un numéro Meta** : messages et médias reçus dans l'Inbox (photos, vocaux et leur
-  transcription), réponses de l'Inbox, scénarios, campagnes, agents IA, API et Claude, modèles (liste, création avec
-  une image, suppression, statuts), envois marketing par MM Lite, formulaires WhatsApp (Flows). Les gardes restent les
-  mêmes : STOP, numéro délié, quota de modèles de l'offre.
-- ✅ **Ce que la console masque**, parce que cela ne passe que par Meta : la carte et la page de l'agent de Meta (la
-  page dit qu'il n'est pas disponible sur ce numéro), sa position dans « Qui répond au client », « Renouveler la
-  connexion Meta », l'activation du numéro, sa qualité et le panneau du compte WhatsApp Business. La pastille dit
-  « Compte connecté », jamais un faux vert, ou « Clé 360dialog refusée » en rouge.
-- Limites : un modèle ne se modifie pas (il se recrée) ; l'en-tête d'un modèle ne peut être qu'une image, rangée dans la
-  médiathèque de l'espace (la supprimer casse le modèle) ; « Rafraîchir » les formulaires en importe 100 au plus.
-
 ## Accueil (1re entrée du menu)
 
 - ✅ **La pastille du numéro** (2026-09-08) : la photo de profil WhatsApp du numéro s'affiche à côté de lui, celle que Meta montre dans le Business Manager et que voient vos destinataires. ⚠️ **Rien ne s'affiche tant qu'aucune photo n'est posée** sur le profil WhatsApp du numéro, et c'est le cas ordinaire au début : un cadre vide se lirait comme un chargement en échec.
@@ -5685,7 +5669,7 @@ boîte par sous-menu.
   note, la fenêtre dit ce qui grise « Enregistrer » (2026-11-03 : la note vide, le plus souvent). **Les numéros de
   l'espace sur la ligne de crédit** (2026-11-03) : chacun listé avec son geste (« Poser sur la ligne »,
   « Retirer »), « couvert » quand un autre numéro de son compte WhatsApp est déjà sur la ligne, ou la raison qui
-  l'empêche (360dialog, coexistence, délié) ; plus aucun identifiant à taper. Depuis le soir du 2026-11-03, l'écran lit
+  l'empêche (coexistence, délié) ; plus aucun identifiant à taper. Depuis le soir du 2026-11-03, l'écran lit
   la couverture comme les envois la lisent : « refusé » quand le compte du numéro est sur la ligne d'un autre espace,
   « envois arrêtés » quand la ligne qui le couvre l'est, et la coexistence d'un numéro couvert reste dite en rouge ; un
   second numéro d'un compte déjà couvert ne se pose plus (une ligne couvre tout le compte). Une Entreprise y est dite
@@ -6637,8 +6621,8 @@ posée après sa connexion par la fenêtre du partenaire (l'option prise, ou en 
 
 ## Budget mensuel des messages WhatsApp (par Claude et l'API publique)
 
-Un plafond en euros hors taxes sur ce que Meta facture à la carte du client, pour un numéro payé par carte chez Meta : ni
-la ligne de crédit (son solde prépayé borne déjà), ni un numéro relié par 360dialog. Messaging Me n'envoie plus aucun
+Un plafond en euros hors taxes sur ce que Meta facture à la carte du client, pour un numéro payé par carte chez Meta, pas
+par la ligne de crédit (son solde prépayé borne déjà). Messaging Me n'envoie plus aucun
 message que Meta facture dès que les messages du mois, comptés au tarif le plus élevé de Meta pour le pays du
 destinataire, atteindraient le budget. Le mois est celui de Paris ; le mois où le budget est posé compte à partir de la
 pose. Sans budget, rien ne change.
@@ -6711,7 +6695,7 @@ du 2026-10-27.
   contacts (en le demandant à Claude).
   Seul son **STOP** est retenu : sa fiche naît désabonnée, sans conversation, pour que personne ne lui écrive plus
   (elle ne reçoit rien et ne libère aucune place). Un contact déjà présent écrit et reçoit comme avant, et une fiche
-  supprimée libère sa place. Ce qui compte vient de l'offre de l'espace, sur la réception de Meta, celle de 360dialog et
+  supprimée libère sa place. Ce qui compte vient de l'offre de l'espace, sur la réception de Meta et sur celle de
   l'application WhatsApp Business reliée par QR code.
 - ✅ **En Business et en Entreprise, la limite de contacts se règle dans `/ops`** (décision de Julien du 2026-11-25) : un
   Business garde les 5 000 de la grille tant qu'aucune n'est posée, plus ses packs payés (plus bas) ; une Entreprise sans limite posée n'en a pas, et rien

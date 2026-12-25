@@ -226,7 +226,7 @@ export function creerChiffrage(d: DepsChiffrage): LecturesDeCout {
       ? await tarifMeta(tenant, startTs, endTs, () => pricingClientT.getPricingAnalytics(wabaId, startTs, endTs))
       : null;
     if (pricing === null) {
-      // Meta ne rend rien (compte payé par le client, 360dialog, panne) : le tarif de base de Meta pour la France, lu
+      // Meta ne rend rien (compte payé par le client, panne) : le tarif de base de Meta pour la France, lu
       // dans sa grille publiée, en euros. Une estimation, comme tout l'écran ; sans grille, « sans tarif » comme avant.
       // Seulement quand Meta ne rend RIEN : un résumé partiel garde ses trous, une devise de compte autre que l'euro
       // ne se mélange jamais à la grille.

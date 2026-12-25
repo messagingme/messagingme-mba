@@ -136,6 +136,28 @@ describe('MetaClientFactory (B1 : câblage par tenant)', () => {
     expect(invalidated).toEqual(['wA']); // un token révoqué détecté sur un envoi workflow s'auto-invalide aussi
   });
 
+  it('les modèles et les formulaires d’un espace : demandés à Meta avec SON jeton, et une 401 l’invalide', async () => {
+    const appels: Array<[string, string | null]> = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      appels.push([url.split('?')[0]!, new Headers(init.headers).get('authorization')]);
+      return new Response(JSON.stringify({ error: { code: 190, type: 'OAuthException', message: 'x' } }), { status: 401 });
+    });
+    try {
+      const { resolver: r, invalidated } = resolver({ tenants: { tA: 'wA' }, creds: { wA: { businessTokenEnc: 'enc:TOK_A', tokenStatus: 'active' } } });
+      const f = factory(r, new FakeTransport());
+      const [modeles, formulaires] = [await f.templateClientForTenant('tA'), await f.flowClientForTenant('tA')];
+      await expect(modeles.list('wA')).rejects.toMatchObject({ httpStatus: 401 });
+      await expect(formulaires.list('wA')).rejects.toMatchObject({ httpStatus: 401 });
+      expect(appels).toEqual([
+        ['https://graph.facebook.com/v25.0/wA/message_templates', 'Bearer TOK_A'],
+        ['https://graph.facebook.com/v25.0/wA/flows', 'Bearer TOK_A'],
+      ]);
+      expect(invalidated).toEqual(['wA', 'wA']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   describe('🔴 la lecture de l’écran d’ouverture d’un formulaire n’invalide JAMAIS le jeton', () => {
     afterEach(() => { vi.unstubAllGlobals(); });
 

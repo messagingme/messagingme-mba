@@ -102,7 +102,6 @@ function numero(verifie = false) {
     },
     inscriptions: { linkTenant: async () => false, lierCompteSansNumero: async () => {} },
     saveCredentials: async () => {},
-    fournisseurDeLEspace: async () => null,
     offrirCredit: async () => {},
     numeroDuTenant: async () => 'pn-1',
     etatNumero: async () => ({ status: 'PENDING', codeVerificationStatus: verifie ? 'VERIFIED' : 'NOT_VERIFIED' }),

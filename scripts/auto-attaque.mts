@@ -68,7 +68,6 @@ import type { HubspotConversationDeps } from '../src/http/hubspot-conversation';
 import type { HubspotWorkflowDeps } from '../src/http/hubspot-workflow';
 import type { StripeWebhookRouteDeps } from '../src/http/credit-stripe';
 import type { ResendWebhookRouteDeps } from '../src/http/webhook-resend';
-import type { Receiver360Deps } from '../src/webhooks/receiver-360dialog';
 import type { ShopifyWebhooksRouteDeps } from '../src/http/shopify-webhooks';
 import type { CalendlyWebhooksRouteDeps } from '../src/http/calendly-webhooks';
 import type { WooWebhooksRouteDeps } from '../src/http/woocommerce-webhooks';
@@ -266,8 +265,6 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   plafondApi: inconnu('plafondApi'),
   // L'offre d'un espace posée par l'exploitation (lot 6) : même session, module à part. Aucun espace n'existe.
   opsOffre: inconnu('opsOffre'),
-  // Le rattachement d'un numéro 360dialog : même session, module à part. Aucun espace n'existe, aucune clé n'est lue.
-  ops360dialog: inconnu('ops360dialog'),
   // La suppression d'un espace (RC8) : même session, module à part. Aucun espace n'existe, aucun geste ne part.
   opsSuppression: inconnu('opsSuppression'),
   // Les agences (0367) : même session, module à part. Aucune agence n'existe, rien n'est écrit.
@@ -451,9 +448,6 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     terminer: inconnu('embeddedSignupRetour'),
     annulee: inconnu('embeddedSignupRetour'),
   },
-  // Les webhooks 360dialog : un VRAI secret, sans quoi la comparaison du Basic n'est jamais exercée. Un Basic faux ou
-  // absent doit tomber avant la file (sonde 12).
-  receiver360: { queue: new FakeQueue(), secret: SECRET_SERVICE } satisfies Receiver360Deps,
   // Les webhooks Shopify : la boutique inventée de la sonde a un VRAI secret, sans quoi la comparaison du HMAC n'est
   // jamais exercée ; toute autre boutique est inconnue. Une signature fausse ou absente doit tomber avant le traitement
   // (sonde 12, qui envoie les en-têtes de Shopify).

@@ -6,7 +6,7 @@ import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
-import { fixerBudget, lireBudget, type DepsReglageBudget, type RegimeDuNumero } from '../src/budget-meta/reglage';
+import { fixerBudget, lireBudget, type DepsReglageBudget } from '../src/budget-meta/reglage';
 import type { BudgetMeta } from '../src/budget-meta/budget';
 
 /**
@@ -25,7 +25,7 @@ const ENVOYEUR = cleApiDeTest('envoyeur-budget');
 const VOISIN = cleApiDeTest('voisin-budget');
 const LECTEUR = cleApiDeTest('lecteur-budget');
 
-function monter(o: { regime?: RegimeDuNumero } = {}) {
+function monter() {
   const budgets = new Map<string, { montant: number; consomme: number }>();
   const reglage: DepsReglageBudget = {
     budgets: {
@@ -36,7 +36,7 @@ function monter(o: { regime?: RegimeDuNumero } = {}) {
       fixer: async (t, montant) => { budgets.set(t, { montant, consomme: budgets.get(t)?.consomme ?? 0 }); },
       retirer: async (t) => { budgets.delete(t); },
     },
-    regimeDuNumero: async () => o.regime ?? 'carte',
+    regimeDuNumero: async () => 'carte',
     journaliser: async () => {},
     maintenant: () => new Date('2026-12-15T12:00:00Z'),
   };
@@ -115,7 +115,7 @@ describe('/v1/message-budget', () => {
     await x.server.close();
   });
 
-  it('un corps invalide : 400 invalid_body ; un compte 360dialog : 409 budget_not_supported', async () => {
+  it('un corps invalide : 400 invalid_body', async () => {
     const x = monter();
     for (const corps of [{}, { amount_eur: '5' }, { amount_eur: 0 }, { amount_eur: 0.001 }, { amount_eur: 100000.5 }, { amount_eur: 5, autre: 1 }]) {
       const res = await x.appel('PATCH', corps);
@@ -123,10 +123,5 @@ describe('/v1/message-budget', () => {
       expect(res.json()).toMatchObject({ code: 'invalid_body' });
     }
     await x.server.close();
-    const y = monter({ regime: '360dialog' });
-    const res = await y.appel('PATCH', { amount_eur: 5 });
-    expect(res.statusCode).toBe(409);
-    expect(res.json()).toMatchObject({ code: 'budget_not_supported' });
-    await y.server.close();
   });
 });

@@ -12,7 +12,7 @@ export const budgetV1 = z.object({
   spent_eur: z.number(),
   remaining_eur: z.number().nullable(),
   since: z.string().nullable(),
-  number_billing: z.enum(['card', 'credit_line', '360dialog', 'none']),
+  number_billing: z.enum(['card', 'credit_line', 'none']),
 });
 
 /** Un montant en euros HT ; ni texte, ni `null` (retirer le budget est réservé à un administrateur), ni autre champ. */

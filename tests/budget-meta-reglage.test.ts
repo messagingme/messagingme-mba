@@ -5,13 +5,13 @@ import type { BudgetMeta } from '../src/budget-meta/budget';
 /**
  * LE RÉGLAGE DU BUDGET MENSUEL DES MESSAGES WHATSAPP (plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md,
  * lot 4) : une fonction, appelée par Claude (un administrateur) et par l'API publique (une clé, qui ne fait que
- * resserrer). Les bornes, le refus des comptes 360dialog, le journal.
+ * resserrer). Les bornes, le journal.
  */
 const MAINTENANT = new Date('2026-12-15T12:00:00Z');
 const ADMIN: AuteurBudget = { userId: 'u1', email: 'admin@exemple.fr', admin: true };
 const CLE: AuteurBudget = { userId: null, email: null, admin: false };
 
-function monter(o: { budget?: number | null; consomme?: number; numero?: 'carte' | 'ligne' | '360dialog' | 'aucun' } = {}) {
+function monter(o: { budget?: number | null; consomme?: number; numero?: 'carte' | 'ligne' | 'aucun' } = {}) {
   const etat = {
     budget: o.budget === undefined || o.budget === null ? null : { montant: o.budget, consomme: o.consomme ?? 0, mois: '2026-12', poseLe: new Date('2026-12-01T00:00:00Z') },
     journal: [] as Array<{ avant: number | null; apres: number | null; par: string | null }>,
@@ -72,12 +72,6 @@ describe('le réglage du budget mensuel des messages WhatsApp', () => {
     expect(await fixerBudget(x.d, 't1', 0.01, ADMIN)).toMatchObject({ ok: true });
     expect(await fixerBudget(x.d, 't1', 100_000, ADMIN)).toMatchObject({ ok: true });
     expect(x.etat.budget?.montant).toBe(BUDGET_MAX_MICRO_EUR);
-  });
-
-  it('🔴 un compte 360dialog est refusé : la garde ne s’y applique pas, un budget y promettrait ce qu’on ne tient pas', async () => {
-    const x = monter({ budget: null, numero: '360dialog' });
-    expect(await fixerBudget(x.d, 't1', 5, ADMIN)).toMatchObject({ ok: false, code: 'budget_not_supported' });
-    expect(x.etat.budget).toBeNull();
   });
 
   it('chaque changement entre au journal, avec l’avant et l’après ; un geste refusé n’y entre pas', async () => {

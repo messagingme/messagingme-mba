@@ -91,10 +91,9 @@ export interface OpsCreditWhatsappDeps {
 }
 
 /** Pourquoi un numéro ne peut pas être posé sur la ligne : les mêmes refus que la pose, dits avant le clic. */
-export type RefusDePose = '360dialog' | 'coexistence' | 'delie' | null;
+export type RefusDePose = 'coexistence' | 'delie' | null;
 
 function refusDePose(n: NumeroPourLaLigne): RefusDePose {
-  if (n.fournisseur !== 'meta') return '360dialog';
   if (n.coexistence) return 'coexistence';
   return n.delie ? 'delie' : null;
 }
@@ -340,12 +339,11 @@ export function registerOpsCreditWhatsapp(app: FastifyInstance, deps: OpsCreditW
 
   /**
    * Poser un numéro de l'espace sur la ligne, ou l'en retirer. 🔴 Le numéro à poser est lu DANS l'espace
-   * (`numeroDeLEspace`) : celui d'un autre espace rend 404, comme un inconnu. Ne passent pas sur la ligne : un numéro
-   * 360dialog (facturé chez 360dialog, la garde ne le voit pas), un numéro en coexistence (l'application WhatsApp Business
-   * envoie sans nous, donc sans provision), un numéro délié (il n'envoie plus rien), un numéro dont le compte WhatsApp est
-   * déjà couvert (une ligne par compte, de cet espace ou d'un autre), et aucun numéro tant qu'aucune grille de Meta n'est
-   * en vigueur (la garde refuserait tous ses envois). Retirer ne lit que la ligne en cours de l'espace : un
-   * numéro déconnecté depuis, ou relié à un autre espace, se retire encore.
+   * (`numeroDeLEspace`) : celui d'un autre espace rend 404, comme un inconnu. Ne passent pas sur la ligne : un numéro en
+   * coexistence (l'application WhatsApp Business envoie sans nous, donc sans provision), un numéro délié (il n'envoie plus
+   * rien), un numéro dont le compte WhatsApp est déjà couvert (une ligne par compte, de cet espace ou d'un autre), et
+   * aucun numéro tant qu'aucune grille de Meta n'est en vigueur (la garde refuserait tous ses envois). Retirer ne lit que
+   * la ligne en cours de l'espace : un numéro déconnecté depuis, ou relié à un autre espace, se retire encore.
    */
   app.post('/ops/credit-whatsapp/ligne/:tenantId', opts, async (req, reply) => {
     const { tenantId } = req.params as { tenantId: string };

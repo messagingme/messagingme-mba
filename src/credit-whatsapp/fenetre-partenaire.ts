@@ -87,16 +87,14 @@ export interface DepsFenetrePartenaire {
 
 /**
  * Un numéro rattaché à l'espace, tel que la fenêtre le lit (`NumeroDeLEspace` en a tous les champs) : son compte, sa
- * coexistence, s'il est délié et chez qui il est (la pose refuse la coexistence, un numéro délié et 360dialog), et s'il
- * attend sa ligne (`ATTEND_LIGNE_SQL`, la liste de `/ops`).
+ * coexistence et s'il est délié (la pose refuse les deux), et s'il attend sa ligne (`ATTEND_LIGNE_SQL`, la liste de
+ * `/ops`).
  */
 export interface NumeroRattache {
   phoneNumberId: string;
   wabaId: string | null;
   coexistence: boolean;
   delie: boolean;
-  /** `waba_credentials.fournisseur` : `meta`, ou `360dialog`. */
-  fournisseur: string;
   attendLigne: boolean;
 }
 
@@ -119,7 +117,7 @@ export const RETENUE_ALERTE_REFUS_MS = 30 * 60_000;
 
 /** Ce que dit un refus, par statut : un libellé FIXE, jamais le message de Meta, qui peut reprendre le compte du corps. */
 const CAUSE_DU_REFUS: Readonly<Record<number, string>> = {
-  409: 'conflit, compte ou numéro rattaché à un autre espace, second numéro, plusieurs comptes ou numéros, ou numéro 360dialog',
+  409: 'conflit, compte ou numéro rattaché à un autre espace, second numéro, plusieurs comptes ou numéros',
   422: 'refus de Meta, échange du code, preuve d’appartenance ou lecture du compte',
 };
 
@@ -181,7 +179,7 @@ export async function solutionDuPartenaire(d: DepsFenetrePartenaire, tenantId: s
 }
 
 /**
- * L'espace a-t-il un numéro connecté avec sa carte chez Meta (décision de Julien du 2026-11-13) ? Un numéro Meta rattaché
+ * L'espace a-t-il un numéro connecté avec sa carte chez Meta (décision de Julien du 2026-11-13) ? Un numéro rattaché
  * qu'aucune ligne ne couvre (`ligneDuNumero` : toute origine, tout espace, arrêtée comprise) et qui n'attend pas la sienne
  * (`attendLigne` : arrivé par la fenêtre du partenaire). La coexistence en est : l'application WhatsApp Business paie
  * aussi Meta par sa carte. Un numéro délié aussi : délier n'est que l'interrupteur de l'Accueil, rien ne change chez Meta
@@ -193,7 +191,7 @@ export async function numeroAvecCarte(
   d: Pick<DepsFenetrePartenaire, 'numerosRattaches' | 'ligneDuNumero'>, tenantId: string,
 ): Promise<boolean> {
   for (const n of await d.numerosRattaches(tenantId)) {
-    if (n.fournisseur !== 'meta' || n.attendLigne) continue;
+    if (n.attendLigne) continue;
     if ((await d.ligneDuNumero(n.phoneNumberId)) === null) return true;
   }
   return false;

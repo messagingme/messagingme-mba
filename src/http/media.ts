@@ -5,8 +5,8 @@ import { codeDeMediatheque } from '../meta/template-media';
 import { espaceVerifie } from './scope';
 
 export interface MediaRouteDeps {
-  /** Dépose un en-tête de modèle pour CET espace et rend son `header_handle` (voir `deposerEntete`, `src/api/creer-modele.ts`). */
-  uploadImage(bytes: Buffer, mime: string, tenantId: string): Promise<string>;
+  /** Dépose un en-tête de modèle chez Meta et rend son `header_handle` (voir `deposerEntete`, `src/api/creer-modele.ts`). */
+  uploadImage(bytes: Buffer, mime: string): Promise<string>;
   /**
    * Un fichier de la médiathèque DE CET ESPACE par son code (`PgRcsMediaStore.lireDeLEspace`) : `null` pour un code
    * inconnu ou d'un autre espace. L'en-tête d'un modèle choisi dans la médiathèque (2026-11-13) se lit ici, jamais par
@@ -80,7 +80,7 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps, garde:
       }
       const refus = refusDesOctets(fichier.bytes, fichier.mime);
       if (refus) return reply.code(400).send({ error: refus });
-      const handle = await deps.uploadImage(fichier.bytes, fichier.mime, tenant);
+      const handle = await deps.uploadImage(fichier.bytes, fichier.mime);
       return reply.code(200).send({ handle, nom: fichier.nom });
     }
 
@@ -94,7 +94,7 @@ export function registerMedia(app: FastifyInstance, deps: MediaRouteDeps, garde:
     const refus = refusDesOctets(bytes, mime);
     if (refus) return reply.code(400).send({ error: refus });
 
-    const handle = await deps.uploadImage(bytes, mime, tenant);
+    const handle = await deps.uploadImage(bytes, mime);
     return reply.code(200).send({ handle });
   });
 }

@@ -226,7 +226,7 @@ function job(espacesPleins: EspacesPleins, refusEnPanne = 0) {
   return { deps, vus, lectures };
 }
 
-describe('🔴 la réception de Meta et de 360dialog (`handleWebhookJob`) derrière la porte', () => {
+describe('🔴 la réception de Meta (`handleWebhookJob`) derrière la porte', () => {
   it('Free pleine : le message d’un inconnu n’entre pas, ni fiche, ni journal brut, ni message, ni scénario, ni agent', async () => {
     const f = freePleine();
     const j = job(f.deps);

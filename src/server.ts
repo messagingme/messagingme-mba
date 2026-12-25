@@ -7,7 +7,6 @@ import { creerAlerteConnexion } from './ops/alerte-connexion';
 import type { FastifyInstance, FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { config } from './config';
 import { registerReceiver, type ReceiverOptions } from './webhooks/receiver';
-import { registerReceiver360, type Receiver360Deps } from './webhooks/receiver-360dialog';
 import { registerImport } from './http/import';
 import { registerCampaigns } from './http/campaigns';
 import { registerRcsMessages } from './http/rcs-messages';
@@ -156,7 +155,6 @@ import { registerOpsPlafondApi } from './http/ops-plafond-api';
 import { registerOffre, type OffreRouteDeps } from './http/offre';
 import { registerOffrePaiement, type OffrePaiementRouteDeps } from './http/offre-paiement';
 import { registerOpsOffre, type OpsOffreDeps } from './http/ops-offre';
-import { registerOps360dialog, type Ops360dialogDeps } from './http/ops-360dialog';
 import { registerOpsNumeros, type OpsNumerosDeps } from './http/ops-numeros';
 import { registerOpsActivation, type OpsActivationDeps } from './http/ops-activation';
 import { registerOpsParcours, type OpsParcoursDeps } from './http/ops-parcours';
@@ -177,7 +175,6 @@ import { registerOtpPont, type OtpPontRouteDeps } from './http/otp-pont';
 import { registerIncidentsRapport, type IncidentsRapportRouteDeps } from './http/incidents-rapport';
 import { registerIncidentsDecision, type IncidentsDecisionRouteDeps } from './http/incidents-decision';
 import { MetaApiError } from './meta/errors';
-import { CompteChez360dialog } from './meta/credentials';
 import type { CodeApi } from './api/erreurs';
 import { classerErreurMeta } from './api/refus-meta';
 import { NumeroBloqueError } from './meta/numero-delie';
@@ -383,11 +380,6 @@ export interface ServerDeps {
    * un service. Monté seulement quand le secret de signature est posé.
    */
   stripeWebhook?: StripeWebhookRouteDeps;
-  /**
-   * Le webhook d'un numéro porté par 360dialog (`src/webhooks/receiver-360dialog.ts`) : un Basic propre au numéro,
-   * pas la signature de Meta. Monté seulement quand `D360_WEBHOOK_SECRET` est posé.
-   */
-  receiver360?: Receiver360Deps;
   /**
    * Le pont du code de vérification des numéros fournis (lot 3a, `src/http/otp-pont.ts`). Signé par le script de
    * l'Asterisk, pas authentifié par un jeton : l'appelant est un service. Monté seulement quand le secret est posé.
@@ -623,8 +615,6 @@ export interface ServerDeps {
   offre?: OffreRouteDeps;
   /** L'Entreprise posée par l'exploitation (lot 6, `/ops/offre/:tenantId`). */
   opsOffre?: OpsOffreDeps;
-  /** Rattacher un numéro 360dialog à un espace (`src/http/ops-360dialog.ts`). Même autorité que `/ops`. */
-  ops360dialog?: Ops360dialogDeps;
   /** Payer le Pro (lot 6, livraison B1) : admin, plafond coûteux, aucune garde d'offre (une Base doit pouvoir payer). */
   offrePaiement?: OffrePaiementRouteDeps;
   /** La suppression définitive d'un espace par l'exploitation (RC8, `/ops/espaces/:tenantId`). */
@@ -680,7 +670,6 @@ export type ClasseDAcces =
   /**
    * Une signature HMAC d'un service, avec un secret partagé : le connecteur HubSpot pousse ses événements ainsi
    * (`x-mm-service-signature`), et Stripe ses webhooks de paiement (`Stripe-Signature`, secret de la destination).
-   * 360dialog n'a pas de signature : il renvoie un Basic propre à chaque numéro, dérivé d'un secret à nous.
    * Pas `code-url` : leur adresse ne porte aucun code, et une adresse devinable ne suffit pas à autoriser un appel.
    * Une signature absente ou fausse rend 401.
    */
@@ -760,7 +749,7 @@ const fermeAuFree = (): boolean => false;
 /**
  * 🔴 LA CONSOLE FERMÉE EN FREE (spec offres v2, livraison 3) : chaque module d'espace exige la fonction `console` sur ses
  * routes sans fonction propre, SAUF ceux-ci, ce qu'une Free garde de la console : l'offre et ses paiements (Pro, crédit),
- * le numéro (Embedded Signup, 360dialog, numéro fourni et son abonnement), les clés d'API, le consentement OAuth, le
+ * le numéro (Embedded Signup, numéro fourni et son abonnement), les clés d'API, le consentement OAuth, le
  * compte, la session, les e-mails de l'utilisateur et le support. Un module ajouté demain naît donc FERMÉ à la Free.
  * Fermer l'écran seul ne suffirait pas : une campagne lancée depuis la console échappe au quota de l'API. `/v1` et `/mcp`
  * ne sont pas des modules d'espace : ils restent ouverts. La liste se tient aux appels réels des écrans d'une Free
@@ -940,8 +929,6 @@ export function modulesDeRoutes(
     )),
     // L'Entreprise d'un espace (lot 6) : sur devis, posée par l'exploitation, dans un module à part.
     entree('opsOffre', 'session-ops', deps.opsOffre, (app, d, g) => registerOpsOffre(app, d, g.ops)),
-    // Le rattachement d'un numéro 360dialog : même session, module à part.
-    entree('ops360dialog', 'session-ops', deps.ops360dialog, (app, d, g) => registerOps360dialog(app, d, g.ops)),
     // La réserve de numéros fournis (lot 3a) : même autorité que `/ops`, dans un module à part.
     entree('opsNumeros', 'session-ops', deps.opsNumeros, (app, d, g) => registerOpsNumeros(app, d, g.ops)),
     // L'activation des espaces (lot 0 du CSM virtuel) : même autorité que `/ops`, lecture seule, module à part.
@@ -1046,8 +1033,6 @@ export function modulesDeRoutes(
     entree('woocommercePubliques', 'anonyme', deps.woocommercePubliques, (app, d) => registerWooPubliques(app, d)),
     // Les webhooks de Calendly : signés par la clé de l'abonnement du compte ; le traitement relit l'offre de l'espace.
     entree('calendlyWebhooks', 'signature-service', deps.calendlyWebhooks, (app, d) => registerCalendlyWebhooks(app, d)),
-    // Les webhooks des numéros portés par 360dialog : autorité = le Basic du numéro, vérifié avant toute lecture.
-    entree('receiver360', 'signature-service', deps.receiver360, (app, d) => registerReceiver360(app, d)),
     // Ce que deviennent les e-mails du produit (lot 7), signé par Resend (Svix).
     entree('resendWebhook', 'signature-service', deps.resendWebhook, (app, d) => registerResendWebhook(app, d)),
     // Le pont du code (lot 3a) : l'Asterisk du VPS y poste chaque enregistrement, signé avec `OTP_PONT_SECRET`.
@@ -1487,12 +1472,6 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     if (err.code === 'FST_ERR_CTP_BODY_TOO_LARGE') {
       const error = 'Fichier trop volumineux pour un seul envoi. Découpe-le en plusieurs fichiers plus petits et recommence.';
       return reply.code(413).send(surV1 ? { error, code: 'invalid_body' satisfies CodeApi } : { error });
-    }
-    // Une fonction qui ne parle qu'à Meta (l'agent de Meta, le statut du numéro, le tarif...) sur un espace dont le numéro
-    // est relié par 360dialog (`CompteChez360dialog`, la clé n'y part jamais) : un refus lisible, pas un 500 opaque.
-    if (err instanceof CompteChez360dialog) {
-      const error = 'Cette fonction n’est pas disponible pour un numéro relié par 360dialog.';
-      return reply.code(409).send(surV1 ? { error, code: codeParDefautV1(409) } : { error });
     }
     const code = err.statusCode ?? 500;
     // Journaliser avant de masquer : le corps des 5xx reste opaque (pas de fuite d'interne), mais l'exception

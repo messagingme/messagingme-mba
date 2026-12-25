@@ -21,7 +21,7 @@ export interface V1BudgetRouteDeps {
   fixer(tenantId: string, montantEuros: number): Promise<IssueReglage>;
 }
 
-const NUMERO_V1 = { carte: 'card', ligne: 'credit_line', '360dialog': '360dialog', aucun: 'none' } as const;
+const NUMERO_V1 = { carte: 'card', ligne: 'credit_line', aucun: 'none' } as const;
 
 function versV1(v: VueBudget): z.infer<typeof budgetV1> {
   return {

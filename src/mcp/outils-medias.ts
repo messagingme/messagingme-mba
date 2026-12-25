@@ -130,9 +130,7 @@ export const OUTILS_MEDIAS: OutilMcp[] = [
     description:
       'Deletes a file from the media library, as the console Settings > Media page does. Refused while a scenario, an RCS '
       + `message or a campaign still uses it: the refusal names them. A deleted file stays served at its address for `
-      + `${GRACE_SUPPRESSION_JOURS} days (a message already sent may fetch it late), then it is erased. A file whose name is `
-      + 'French for "template header" holds the header of a template on a 360dialog number: it is not counted as used, never '
-      + 'delete it while that template sends.',
+      + `${GRACE_SUPPRESSION_JOURS} days (a message already sent may fetch it late), then it is erased.`,
     annotations: ecriture('Delete a file from the media library', true, false),
     entree: { type: 'object', properties: { code: CODE }, required: ['code'], additionalProperties: false },
     ecran: () => LISTES.medias,

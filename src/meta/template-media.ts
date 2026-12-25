@@ -31,8 +31,6 @@ export interface TemplateMediaDeps {
    * elle, chaque déploiement faisait relire le bucket (1,1 à 7,7 s mesurés le 2026-11-10) et redéposer chaque fichier.
    */
   memoire: MemoireDesMedias;
-  /** Le fournisseur d'envoi de l'espace (`meta`, `360dialog`) : un identifiant déposé chez l'un n'est pas repris chez l'autre. */
-  fournisseurDe(tenantId: string): Promise<string>;
   /** Téléchargement du visuel chez Meta. Injecté par les tests ; défaut : `fetch` global. */
   fetchImpl?: (url: string) => Promise<Response>;
   /** Horloge (tests du cache). Défaut : Date.now. */
@@ -46,11 +44,10 @@ export interface TemplateMediaDeps {
 export const MEDIA_CACHE_JOURS = 7;
 const MEDIA_CACHE_MS = MEDIA_CACHE_JOURS * 86_400_000;
 
-/** Ce qui identifie un fichier déposé : l'espace, le numéro et le fournisseur qui l'ont déposé, l'usage et l'adresse. */
+/** Ce qui identifie un fichier déposé : l'espace et le numéro qui l'ont déposé, l'usage et l'adresse. */
 export interface CleMediaMeta {
   tenantId: string;
   numero: string;
-  fournisseur: string;
   /** `visuel` : en-tête ou carte d'un modèle (`prepareOne`, `prepare`) ; `fichier` : bloc « message rapide ». */
   usage: 'visuel' | 'fichier';
   /** L'adresse telle que la mémoire du processus la compare (sans la signature d'une URL du CDN de Meta). */
@@ -91,9 +88,8 @@ export function codeDeMediatheque(url: string): string | null {
 }
 
 /**
- * Une adresse du CDN de Meta, la seule que le visuel d'un modèle lu CHEZ META peut porter : elle garde le `fetch`
- * direct d'avant. 🔴 Chez 360dialog, le visuel d'un modèle est une URL publique quelconque, posée par qui a créé le
- * modèle (un autre logiciel sur le numéro, mesuré le 2026-10-15) : elle passe par le téléchargement GARDÉ.
+ * Une adresse du CDN de Meta, celle que porte le visuel d'un modèle lu chez Meta : la seule que `lireVisuel` télécharge
+ * par un `fetch` direct. 🔴 Toute autre adresse passe par la médiathèque de l'espace ou par le téléchargement GARDÉ.
  */
 export function estCdnDeMeta(url: string): boolean {
   try {
@@ -164,21 +160,8 @@ export class TemplateMediaPreparer {
     return this.deps.now ? this.deps.now() : Date.now();
   }
 
-  /**
-   * La clé durable d'un fichier, ou null quand le fournisseur ne se lit pas (jeton invalide, base) : la mémoire durable
-   * est alors sautée, et le dépôt qui suit lèvera de lui-même s'il ne peut pas se faire.
-   */
-  private async cleDurable(tenantId: string, numero: string, usage: CleMediaMeta['usage'], adresse: string): Promise<CleMediaMeta | null> {
-    try {
-      return { tenantId, numero, fournisseur: await this.deps.fournisseurDe(tenantId), usage, adresse };
-    } catch {
-      return null;
-    }
-  }
-
   /** 🔴 La mémoire durable n'empêche JAMAIS un envoi : en panne (base, table absente), on lit et on dépose comme avant. */
-  private async relire(cle: CleMediaMeta | null): Promise<(MediaMemorise & { televerseLe: number }) | null> {
-    if (!cle) return null;
+  private async relire(cle: CleMediaMeta): Promise<(MediaMemorise & { televerseLe: number }) | null> {
     try {
       return await this.deps.memoire.lire(cle, MEDIA_CACHE_JOURS);
     } catch (err) {
@@ -188,8 +171,7 @@ export class TemplateMediaPreparer {
     }
   }
 
-  private async noter(cle: CleMediaMeta | null, media: MediaMemorise): Promise<void> {
-    if (!cle) return;
+  private async noter(cle: CleMediaMeta, media: MediaMemorise): Promise<void> {
     try {
       await this.deps.memoire.noter(cle, media, codeDeMediatheque(cle.adresse));
     } catch (err) {
@@ -204,13 +186,13 @@ export class TemplateMediaPreparer {
    * inutilisable. La mémoire du processus d'abord, la mémoire durable ensuite, le dépôt enfin.
    */
   private async televerse(tenantId: string, pn: string, mediaUrl: string): Promise<string | null> {
-    // Le chemin seul pour le CDN de Meta, dont la query n'est qu'une signature ; l'URL ENTIÈRE ailleurs (modèle
-    // 360dialog), où la query peut être ce qui distingue deux images.
+    // Le chemin seul pour le CDN de Meta, dont la query n'est qu'une signature ; l'URL ENTIÈRE ailleurs, où la query peut
+    // être ce qui distingue deux images.
     const adresse = estCdnDeMeta(mediaUrl) ? mediaUrl.split('?')[0]! : mediaUrl;
     const cle = `${pn}|${adresse}`;
     const hit = this.cache.get(cle);
     if (hit && this.now() - hit.at < MEDIA_CACHE_MS) return hit.id;
-    const durable = await this.cleDurable(tenantId, pn, 'visuel', adresse);
+    const durable: CleMediaMeta = { tenantId, numero: pn, usage: 'visuel', adresse };
     const relu = await this.relire(durable);
     if (relu) {
       // La date du DÉPÔT, pas celle de la relecture : la mémoire du processus ne prolonge pas les 7 jours.
@@ -296,7 +278,7 @@ export class TemplateMediaPreparer {
     const cle = `${tenantId}|${pn}|${adresse}`;
     const hit = this.fichiers.get(cle);
     if (hit && this.now() - hit.at < MEDIA_CACHE_MS) return { mediaId: hit.mediaId, type: hit.type, nom: hit.nom };
-    const durable = await this.cleDurable(tenantId, pn, 'fichier', adresse);
+    const durable: CleMediaMeta = { tenantId, numero: pn, usage: 'fichier', adresse };
     const relu = await this.relire(durable);
     if (relu?.type) {
       const pret: FichierPrepare = { mediaId: relu.mediaId, type: relu.type, nom: relu.nom };

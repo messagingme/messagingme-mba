@@ -97,7 +97,7 @@ export interface DepsLireMediaRecu {
     /** 🔴 Le message, relu dans l'espace appelant : c'est là que se joue l'isolation entre clients. */
     lireMessagePourTranscription(tenantId: string, messageId: string, conversationId?: string): Promise<MessageAvecMedia | null>;
   };
-  /** L'espace en troisième : un numéro 360dialog se lit avec SA clé (`mediasRecusParEspace`, plus bas). */
+  /** L'espace en troisième : ce qu'un visiteur du site a joint se lit dans le sien (`mediasRecusParEspace`, plus bas). */
   media: { telechargerEntrant(mediaId: string, tailleMaxOctets: number, tenantId: string): Promise<{ bytes: Buffer; mime: string | null }> };
   tailleMaxOctets: number;
 }
@@ -123,21 +123,14 @@ export async function lireMediaRecu(
   return { bytes: f.bytes, mime: msg.mediaMime ?? f.mime, nom: msg.mediaNom };
 }
 
-/** Ce qui télécharge un média REÇU : celui d'un numéro donné (`MetaMediaClient`, `Media360dialogClient`). */
-interface TelechargeurDeMedia {
-  telechargerEntrant(mediaId: string, tailleMaxOctets: number): Promise<{ bytes: Buffer; mime: string | null }>;
-}
-
 /**
- * Les médias REÇUS, par espace : un numéro 360dialog se lit chez 360dialog avec SA clé, que notre jeton global ne
- * remplace pas ; les autres gardent le jeton global. Ce qu'un visiteur du site a joint se lit chez nous, dans l'espace de
- * son message. UNE définition pour l'API (Inbox, transcription, lecture d'un fichier) et pour le worker (les vocaux
- * transcrits avant un tour d'agent, `src/agent/vocaux.ts`).
+ * Les médias REÇUS, par espace : chez Meta avec le jeton global ; ce qu'un visiteur du site a joint se lit chez nous, dans
+ * l'espace de son message. UNE définition pour l'API (Inbox, transcription, lecture d'un fichier) et pour le worker (les
+ * vocaux transcrits avant un tour d'agent, `src/agent/vocaux.ts`).
  */
 export function mediasRecusParEspace(deps: {
-  cle360dialog(tenantId: string): Promise<string | null>;
-  global: TelechargeurDeMedia;
-  pour360dialog(cle: string): TelechargeurDeMedia;
+  /** Le client de Meta au jeton global (`MetaMediaClient`). */
+  global: { telechargerEntrant(mediaId: string, tailleMaxOctets: number): Promise<{ bytes: Buffer; mime: string | null }> };
   /** Les pièces du site (`PgDocumentsContact`). */
   pieces: { lirePiece(tenantId: string, code: string, tailleMaxOctets: number): Promise<Buffer | null> };
 }): DepsLireMediaRecu['media'] {
@@ -149,8 +142,7 @@ export function mediasRecusParEspace(deps: {
         if (bytes === null) throw new MediaExpire(mediaId);
         return { bytes, mime: null };
       }
-      const cle = await deps.cle360dialog(tenantId);
-      return (cle ? deps.pour360dialog(cle) : deps.global).telechargerEntrant(mediaId, tailleMaxOctets);
+      return deps.global.telechargerEntrant(mediaId, tailleMaxOctets);
     },
   };
 }

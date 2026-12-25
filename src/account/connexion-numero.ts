@@ -1,7 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { texteDe } from '../lib/erreur';
 import type { Prise, VerrousCourts } from '../db/verrous-courts';
-import { CompteChez360dialog, type Fournisseur } from '../meta/credentials';
 import { memeNumero, SecondNumeroRefuseError, TenantConflictError } from './es-store.pg';
 
 /**
@@ -57,7 +56,6 @@ export interface DepsConnexionNumero {
   comptesDAutresEspaces(tenantId: string, comptes: readonly string[]): Promise<ReadonlySet<string>>;
   offrirCredit(tenantId: string, phoneNumberId: string): Promise<void>;
   saveCredentials(wabaId: string, tenantId: string, businessToken: string, pin: string | null): Promise<void>;
-  fournisseurDeLEspace(tenantId: string): Promise<Fournisseur | null>;
   numeroDuTenant(tenantId: string): Promise<string | null>;
   /**
    * Le numéro de l'espace dont Meta a coupé la coexistence, `null` sinon. Meta peut le rendre sous un NOUVEL identifiant
@@ -119,7 +117,7 @@ export type TracerConnexionNumero = (trace: TraceConnexionNumero) => Promise<voi
  * pas lequel de ses cinq motifs avait arrêté le client (axytq8, 2026-12-18).
  */
 export const CAUSES_REFUS_CONNEXION = [
-  'numero_360dialog', 'echange_code', 'aucun_compte', 'plusieurs_comptes', 'plusieurs_numeros', 'lecture_compte',
+  'echange_code', 'aucun_compte', 'plusieurs_comptes', 'plusieurs_numeros', 'lecture_compte',
   'acces_refuse', 'rattache_ailleurs', 'second_numero',
 ] as const;
 export type CauseRefusConnexion = (typeof CAUSES_REFUS_CONNEXION)[number];
@@ -279,10 +277,6 @@ export async function connecterNumero(
   tracer: TracerConnexionNumero,
 ): Promise<IssueConnexionNumero> {
   const tenant = input.tenantId;
-  if ((await deps.fournisseurDeLEspace(tenant)) === '360dialog') {
-    return { ok: false, statut: 409, cause: 'numero_360dialog', error: 'Le numéro de cet espace est relié par 360dialog : la connexion Meta le remplacerait. Déconnectez-le d’abord.' };
-  }
-
   const coupe = await deps.numeroCoupe(tenant);
 
   let businessToken: string;
@@ -549,7 +543,6 @@ export async function demanderCodeNumero(
   try {
     etat = await deps.etatNumero(tenant, phoneNumberId);
   } catch (err) {
-    if (err instanceof CompteChez360dialog) throw err;
     const msg = texteDe(err);
     // eslint-disable-next-line no-console
     console.error(`numero/code: état illisible chez Meta (tenant ${tenant}, numéro ${phoneNumberId}) : ${msg}`);
@@ -600,7 +593,6 @@ export async function activerNumero(
   try {
     etat = await deps.etatNumero(tenant, phoneNumberId);
   } catch (err) {
-    if (err instanceof CompteChez360dialog) throw err;
     const msg = texteDe(err);
     // eslint-disable-next-line no-console
     console.error(`numero/activer: état illisible chez Meta (tenant ${tenant}, numéro ${phoneNumberId}) : ${msg}`);

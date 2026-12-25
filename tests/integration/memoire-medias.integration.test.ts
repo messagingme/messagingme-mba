@@ -8,7 +8,7 @@ import { newMediaCode } from '../../src/ids/code';
 import type { CleMediaMeta } from '../../src/meta/template-media';
 
 /**
- * LA MÉMOIRE DURABLE DES DÉPÔTS CHEZ META (migration 0288), sur une vraie base : lue par espace, numéro, fournisseur et
+ * LA MÉMOIRE DURABLE DES DÉPÔTS CHEZ META (migration 0288), sur une vraie base : lue par espace, numéro et
  * usage, bornée à l'âge demandé, effacée par la suppression de l'espace (cascade) et par celle du fichier de la
  * médiathèque.
  *
@@ -24,7 +24,7 @@ describe.skipIf(!url)('la mémoire des fichiers déposés chez Meta', () => {
   let t = '';
   let autre = '';
   const cle = (over: Partial<CleMediaMeta> = {}): CleMediaMeta => ({
-    tenantId: t, numero: 'PN-1', fournisseur: 'meta', usage: 'fichier', adresse: 'https://api.messagingme.app/m/x.png', ...over,
+    tenantId: t, numero: 'PN-1', usage: 'fichier', adresse: 'https://api.messagingme.app/m/x.png', ...over,
   });
 
   beforeAll(async () => {
@@ -50,11 +50,10 @@ describe.skipIf(!url)('la mémoire des fichiers déposés chez Meta', () => {
     expect((await pool.query('select 1 from medias_meta where tenant_id = $1', [t])).rowCount).toBe(1);
   });
 
-  it('🔴 jamais repris pour un autre espace, un autre numéro, un autre fournisseur ou un autre usage', async () => {
+  it('🔴 jamais repris pour un autre espace, un autre numéro ou un autre usage', async () => {
     await memoire.noter(cle(), { mediaId: 'MID-1', type: 'image', nom: null }, null);
     expect(await memoire.lire(cle({ tenantId: autre }), 7)).toBeNull();
     expect(await memoire.lire(cle({ numero: 'PN-2' }), 7)).toBeNull();
-    expect(await memoire.lire(cle({ fournisseur: '360dialog' }), 7)).toBeNull();
     expect(await memoire.lire(cle({ usage: 'visuel' }), 7)).toBeNull();
     expect(await memoire.lire(cle({ adresse: 'https://api.messagingme.app/m/y.png' }), 7)).toBeNull();
   });

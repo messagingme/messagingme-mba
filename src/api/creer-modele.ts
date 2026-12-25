@@ -26,11 +26,8 @@ export interface DepsCreationModele {
   modeles: DepsGestionModeles;
   /** Le fichier d'une adresse saisie par un client (`lireFichierDonne`) : la médiathèque de l'espace, sinon le téléchargement gardé. */
   telechargerEntete(format: FormatEntete, url: string, tenantId: string): Promise<{ octets: Buffer; mime: string } | { refus: string }>;
-  /**
-   * Le dépôt de l'en-tête, qui rend le `header_handle` : le `uploadImage` de l'écran Modèles. L'espace décide où : chez Meta
-   * (upload résumable), ou, pour un compte 360dialog, la médiathèque de l'espace (une adresse publique).
-   */
-  deposerEntete(octets: Buffer, mime: string, tenantId: string): Promise<string>;
+  /** Le dépôt chez Meta (upload résumable), qui rend le `header_handle` : le `uploadImage` de l'écran Modèles. */
+  deposerEntete(octets: Buffer, mime: string): Promise<string>;
   /**
    * Les places d'en-tête de la copie (`placesDeTelechargement`) : une place est TENUE du téléchargement à la fin du dépôt
    * chez Meta, le fichier (jusqu'à 16 Mo) restant en mémoire jusque-là. `null` : toutes prises.
@@ -128,7 +125,7 @@ async function deposerLEntete(deps: DepsCreationModele, tenantId: string, format
   try {
     const fichier = await deps.telechargerEntete(format, url, tenantId);
     if ('refus' in fichier) return { refus: { statut: 422, code: 'invalid_header_media', message: `en-tête : ${fichier.refus}` } };
-    return { handle: await deps.deposerEntete(fichier.octets, fichier.mime, tenantId) };
+    return { handle: await deps.deposerEntete(fichier.octets, fichier.mime) };
   } finally {
     rendre();
   }

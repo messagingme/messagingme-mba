@@ -188,7 +188,7 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
     methode: 'PATCH', chemin: '/v1/message-budget', droit: 'sends:create', groupe: E, operationId: 'setMessageBudget',
     resume: 'Sets a first monthly WhatsApp message budget, or lowers it; only an administrator raises or removes it.',
     corps: corpsBudgetV1, succes: { statut: 200, schema: budgetV1 },
-    erreurs: ['invalid_body', 'budget_raise_forbidden', 'budget_not_supported'],
+    erreurs: ['invalid_body', 'budget_raise_forbidden'],
   },
   {
     methode: 'POST', chemin: '/v1/templates', droit: 'templates:write', groupe: T, operationId: 'createTemplate',

@@ -262,11 +262,11 @@ function mapButton(b: TemplateButton): Record<string, unknown> {
 }
 
 /** Les seuls champs qui déterminent les `components` Meta (partagé create + update ; name/language exclus). */
-export type ComponentInput = Pick<CreateTemplateInput, 'header' | 'body' | 'example' | 'footer' | 'buttons' | 'carousel'>;
+type ComponentInput = Pick<CreateTemplateInput, 'header' | 'body' | 'example' | 'footer' | 'buttons' | 'carousel'>;
 
 const hasVar = (s: string): boolean => /\{\{\s*\d+\s*\}\}/.test(s);
 
-export function buildComponents(input: ComponentInput): unknown[] {
+function buildComponents(input: ComponentInput): unknown[] {
   const components: unknown[] = [];
 
   // HEADER (ordre Meta : HEADER, BODY, FOOTER, BUTTONS). Hors carousel (le carousel a ses headers par carte).
@@ -310,12 +310,12 @@ export function buildComponents(input: ComponentInput): unknown[] {
   return components;
 }
 
-/** Un modèle tel que la liste le rend, chez Meta comme chez 360dialog (mêmes `components`). */
-export interface ModeleBrut {
+/** Un modèle tel que la liste de Meta le rend. */
+interface ModeleBrut {
   id?: string; name?: string; status?: string; category?: string; language?: string; components?: unknown; message_send_ttl_seconds?: unknown;
 }
 
-/** Le résumé d'un modèle, depuis ses `components` : le seul exemplaire des extracteurs, partagé par les deux clients. */
+/** Le résumé d'un modèle, depuis ses `components` : le seul exemplaire des extracteurs. */
 export function resumeDuModele(t: ModeleBrut): TemplateSummary {
   const carousel = carouselOf(t.components);
   return {
@@ -341,19 +341,10 @@ export function resumeDuModele(t: ModeleBrut): TemplateSummary {
   };
 }
 
-/**
- * Le contrat des modèles d'un espace (`MetaClientFactory.templateClientForTenant`) : `MetaTemplateClient` pour un compte
- * Meta, `Template360dialogClient` pour un compte 360dialog. Les appelants ne savent pas lequel ils tiennent.
- */
-export interface ClientModeles {
-  create(wabaId: string, input: CreateTemplateInput): Promise<{ id: string; status: string; category: string }>;
-  statutsDuNom(wabaId: string, name: string): Promise<StatutModele[]>;
-  list(wabaId: string): Promise<TemplateSummary[]>;
-  update(templateId: string, input: { category?: 'MARKETING' | 'UTILITY'; ttlSecondes?: number } & ComponentInput): Promise<{ success: boolean }>;
-  remove(wabaId: string, name: string): Promise<{ success: boolean }>;
-}
+/** Ce que le cycle de vie d'un modèle demande au client de l'espace (`MetaClientFactory.templateClientForTenant`). */
+export type ClientModeles = Pick<MetaTemplateClient, 'create' | 'statutsDuNom' | 'list' | 'update' | 'remove'>;
 
-export class MetaTemplateClient implements ClientModeles {
+export class MetaTemplateClient {
   constructor(
     private readonly token: string,
     private readonly version = 'v23.0',

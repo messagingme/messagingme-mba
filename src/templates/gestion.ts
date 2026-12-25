@@ -11,7 +11,7 @@ import type { ClientModeles, CreateTemplateInput, TemplateButton, TemplateSummar
 /** Les écritures et lectures nécessaires au cycle de vie d'un modèle WhatsApp. */
 export interface DepsGestionModeles {
   meta: {
-    /** Client de modèles résolu par espace : Meta Cloud ou 360dialog. */
+    /** Client de modèles résolu par espace. */
     templateClientForTenant(tenantId: string): Promise<ClientModeles>;
   };
   repo: {

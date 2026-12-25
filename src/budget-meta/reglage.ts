@@ -9,13 +9,11 @@ import { moisDeParis, restantDuMois } from './budget';
  * 🔴 UNE CLÉ NE FAIT QUE RESSERRER. Elle pose un premier budget ou le baisse, jamais ne le relève ni ne le retire : une clé
  * porte des droits, pas un rôle, et l'intégrateur pressé est justement le risque que le budget borne. Relever ou retirer
  * exige un administrateur, par Claude ou par la console.
- *
- * Un compte 360dialog est refusé : la fabrique ne pose pas la garde sur lui, un budget y promettrait ce que rien ne tient.
  */
 export const BUDGET_MIN_MICRO_EUR = 10_000;
 export const BUDGET_MAX_MICRO_EUR = 100_000_000_000;
 
-export type RegimeDuNumero = 'carte' | 'ligne' | '360dialog' | 'aucun';
+export type RegimeDuNumero = 'carte' | 'ligne' | 'aucun';
 
 export interface AuteurBudget {
   userId: string | null;
@@ -34,7 +32,7 @@ export interface VueBudget {
   restantEuros: number | null;
   /** La pose du budget (ISO), d'où compte le premier mois ; `null` sans budget. */
   depuis: string | null;
-  /** Ce qui paie les messages du numéro : la carte chez Meta (le budget s'y applique), la ligne de crédit, 360dialog, aucun numéro. */
+  /** Ce qui paie les messages du numéro : la carte chez Meta (le budget s'y applique), la ligne de crédit, aucun numéro. */
   numero: RegimeDuNumero;
 }
 
@@ -52,13 +50,11 @@ export interface DepsReglageBudget {
 
 export type IssueReglage =
   | { ok: true; vue: VueBudget }
-  | { ok: false; code: 'invalid_body' | 'budget_raise_forbidden' | 'budget_not_supported'; message: string };
+  | { ok: false; code: 'invalid_body' | 'budget_raise_forbidden'; message: string };
 
 export const MESSAGE_BUDGET_INVALIDE = 'Le budget est un montant en euros hors taxes, de 0,01 € à 100 000 €, à deux décimales au plus.';
 export const MESSAGE_BUDGET_RELEVE_INTERDIT =
   'Une clé d’API ne peut que poser ou baisser le budget mensuel des messages WhatsApp. Pour le relever ou le retirer, un administrateur le fait en le demandant à votre IA.';
-export const MESSAGE_BUDGET_360DIALOG =
-  'Le budget mensuel des messages WhatsApp ne s’applique pas à un numéro relié par 360dialog : Messaging Me ne compte pas ses envois.';
 
 const enEuros = (microEur: number, arrondi: (x: number) => number): number => arrondi(microEur / 10_000) / 100;
 
@@ -96,7 +92,6 @@ export async function fixerBudget(
   const apres = montantEuros === null ? null : microEurosDe(montantEuros);
   if (montantEuros !== null && apres === null) return { ok: false, code: 'invalid_body', message: MESSAGE_BUDGET_INVALIDE };
   const numero = await d.regimeDuNumero(tenantId);
-  if (numero === '360dialog') return { ok: false, code: 'budget_not_supported', message: MESSAGE_BUDGET_360DIALOG };
   const actuel = await d.budgets.lire(tenantId);
   const avant = actuel?.montantMicroEur ?? null;
   // Resserrer : poser un premier budget, ou le baisser. Tout le reste (relever, retirer) exige un administrateur.

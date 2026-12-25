@@ -300,9 +300,9 @@ garde l'application (`optionsDeRenouvellement`, `web/lib/connexion-numero.ts`) :
 
 🔴 **L'HISTORIQUE D'UNE COEXISTENCE N'ENTRE JAMAIS DANS LA FILE DES MESSAGES** (`src/historique-whatsapp/`, migration 0365).
 Meta envoie les conversations d'avant la connexion sous `field: 'history'`, et leurs MÉDIAS dans `value.messages[]`, comme un
-message neuf : enfilés, l'agent IA y répondrait. `separerHistorique` les sort du payload dans les deux récepteurs, avant toute
-mise en file ; celui de Meta les range dans `whatsapp_historique_recus` (`rangerHistorique`, requis ; un échec rend 500, Meta
-réessaie), celui de 360dialog les écarte. `POST /webhooks/meta` accepte 4 Mo (Meta en annonce 3), les autres routes 1 Mo.
+message neuf : enfilés, l'agent IA y répondrait. `separerHistorique` les sort du payload à la réception, avant toute
+mise en file, et elle les range dans `whatsapp_historique_recus` (`rangerHistorique`, requis ; un échec rend 500, Meta
+réessaie). `POST /webhooks/meta` accepte 4 Mo (Meta en annonce 3), les autres routes 1 Mo.
 
 - **Qui** : toutes les offres, Free comprise, sur une connexion en coexistence (la fenêtre l'annonce, ou Meta la dit) dont le client a répondu
   « Oui » à « Reprendre vos conversations WhatsApp récentes ? ». La réponse voyage dans `/complete` (`historique`) ou dans l'état
@@ -387,40 +387,6 @@ enregistrent les deux formes. **Enregistrer n'est pas répondre.**
 ⚠️ **Un écho porte son contenu sous `message`** : `{id, timestamp, message: {to, text: {body}, recipient}}`.
 `message.to` est le `wa_id`, `message.recipient` est le BSUID : les intervertir rattache le message de
 l'agent à un contact qui n'existe pas.
-
-**Un numéro porté par 360dialog (BSP) entre par une autre porte, puis rejoint la même file.** 360dialog relaie le
-format de Meta sans le signer : il appelle `POST /webhooks/360dialog/:phoneNumberId` avec un Basic propre au numéro,
-dérivé de `D360_WEBHOOK_SECRET` (`src/webhooks/receiver-360dialog.ts`, classe `signature-service`, non montée sans
-la variable). Deux invariants : 🔴 **chaque changement du corps doit porter le numéro de l'adresse** (lu par
-`valeurEffective`, comme le worker), sinon 403 et rien n'est versé, faute de quoi le secret d'un numéro écrirait au
-nom d'un autre ; un changement **sans numéro** (niveau WABA, statut d'un modèle) n'est pas versé. Le corps à poser
-chez 360dialog se calcule par `scripts/webhook-360dialog.mts`. Les statuts de modèle n'arrivent PAS par ce webhook
-(mesuré : un modèle approuvé n'y a rien envoyé) : ils se relèvent par `GET /v1/configs/templates`.
-
-**Envoyer depuis un numéro 360dialog : le fournisseur du compte, et une clé que Graph ne reçoit jamais.**
-`waba_credentials.fournisseur` (migration 0239) vaut `meta` ou `360dialog` ; pour `360dialog`, `business_token_enc`
-porte la clé d'API du NUMÉRO. 🔴 `resolveForTenant` et `resolveForWaba`, que lit tout ce qui parle à Graph, lèvent
-`CompteChez360dialog` pour un tel compte : un client Graph construit avec la clé l'enverrait chez Meta, et le 401
-l'invaliderait (tous les envois de l'espace coupés). Seules `resolvePourEnvoi` (la fabrique : `MetaClient` reçoit le
-fournisseur et parle à `waba-v2.360dialog.io` en `D360-API-KEY`, sur `/messages` et `/marketing_messages`) et
-`cle360dialog` (les médias : `Media360dialogClient`) la rendent, et `tests/inventaire-cle-360dialog.test.ts` tient la
-liste de leurs appelants. Les **modèles** passent par `Template360dialogClient` (contrat `ClientModeles` : `external_id`
-pour identifiant, statut remis en MAJUSCULES, jamais modifiable, pagination `limit`/`offset`), les **Flows** par
-`MetaFlowClient` en fournisseur `360dialog` (tout sous `/flows/...`, aucune page suivante suivie hors de 360dialog).
-🔴 Le visuel d'un modèle lu chez 360dialog est une URL publique quelconque : à l'envoi, seul le CDN de Meta garde le
-téléchargement direct (`estCdnDeMeta`), une adresse `/m/` se lit dans la médiathèque de l'espace, tout le reste passe
-par le téléchargement GARDÉ. L'en-tête d'un modèle CRÉÉ sur un tel espace est une image de sa médiathèque (adresse `/m/`,
-la forme mesurée) ; une vidéo y est refusée. Ce qui reste Graph (statut du numéro, agent de Meta, tarif) échoue donc
-FERMÉ pour un tel espace ; le tarif de Meta y est « absent » (les coûts prennent alors la grille de Meta), et toute autre route qui heurte
-`CompteChez360dialog` rend un 409 lisible (gestionnaire d'erreurs de `src/server.ts`), jamais un 500. `account-status`
-dit le `fournisseur` (lu en SQL avec le numéro, rien n'est déchiffré) ; pour 360dialog il n'interroge pas Meta, et sa
-pastille est grise « connecté », ou rouge quand la clé a été refusée. La connexion par Embedded Signup est REFUSÉE sur un
-tel espace (elle remplacerait sa clé par un jeton Meta). L'admin de l'espace n'a plus aucun geste pour relier un numéro
-ou recoller sa clé (bouton « Onboard with 360dialog » et sa route retirés le 2026-11-17). Un
-numéro 360dialog se rattache seulement par `POST /ops/360dialog/:tenantId` (`src/http/ops-360dialog.ts`) : la clé collée, le
-numéro et le compte LUS par `/health_status`, les gardes de `linkTenant`, puis notre webhook posé en gardant les
-destinations existantes (`Config360dialogClient.poserWebhook`). Le numéro affiché, qu'aucune route ne rend avec la clé,
-est facultatif.
 
 **La filière application : un compte de l'application WhatsApp Business relié comme appareil lié, et une autre porte vers
 la même ingestion.** 🔴 Plus proposée depuis le 2026-10-30 (Julien : « on supprime une bonne fois pour toutes l'option QR code ») : ni la console, ni la skill, ni la description de `start_whatsapp_connection` ne l'offrent ; la valeur `filiere: application` reste acceptée, et le code sert les espaces déjà reliés, dont la suite est la coexistence sur le même numéro. Le service `mba-application` (`src/application/service.ts`, un seul exemplaire : deux copies
@@ -1395,7 +1361,7 @@ le scénario dans la fenêtre pour un contact qui a peu de passages (mesuré : 1
 `src/http/account.ts`, la même pour la route `GET /account-status` et pour l'outil, appel à Meta et enregistrement
 compris) ; `request_number_code` et `activate_number` appellent `demanderCodeNumero` et `activerNumero` sur les
 dépendances mêmes de leurs routes (le quota de Meta, la lecture d'état avant d'agir, la trace `numero.active` au nom de
-la personne, le refus lisible d'un numéro relié par 360dialog) et comptent dans la limite des opérations lourdes, qui
+la personne) et comptent dans la limite des opérations lourdes, qui
 refuse avant tout appel à Meta ; `contact_support` envoie par le `sendSupport` de la console, aux bornes de son
 formulaire, l'adresse de réponse lue en base, le contexte de l'espace (la lecture de `get_setup_state`) joint par le
 serveur, cinq demandes par minute et par personne, et journalise un envoi en panne avant de le masquer. Les dépendances
@@ -5977,8 +5943,8 @@ console (« La mesure des pages d'entrée », ci-dessous) ; il n'envoie que des 
 
 - **Trois faits**, chacun une fois : `CompleteRegistration` (une identité NEUVE, par l'une des trois routes de
   création : `/auth/signup`, `/auth/google`, `/oauth/consentement/google`), `NumeroConnecte` (le premier numéro
-  vérifié d'un espace, par l'une des trois filières : Cloud et application autour de l'offre de bienvenue, 360dialog
-  autour de `lierNumero`, par `puisSignaler` dans le câblage) et `Subscribe` (la première facture d'offre payée non
+  vérifié d'un espace, par l'une des deux filières, Cloud et application : `puisSignaler` autour de l'offre de
+  bienvenue, dans le câblage) et `Subscribe` (la première facture d'offre payée non
   nulle, dans le traitement des abonnements Stripe). La personne d'un fait d'espace est l'admin actif le plus ancien.
 - **L'émetteur** (`creerEmetteurConversions`, construit dans le socle) réserve une ligne de `conversions_meta`, unique
   sur `cle` (`inscription:<identité>`, `numero:<espace>`, `pro:<espace>`), qui est aussi l'`event_id` envoyé à Meta,
@@ -6505,8 +6471,8 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   (Tarifs, pages développeurs, Shopify, cas d'usage, README et FAQ du plugin) la suivent, tenus par
   `tests/vitrine-contacts-origines.test.ts`.
 - 🔴 **La porte d'un espace plein** (`src/webhooks/espace-plein.ts`) : quand les fiches actives d'un espace remplissent
-  sa limite (une Entreprise comprise, depuis le 2026-11-25, si une limite est posée dans `/ops`), le message d'un inconnu (aucune fiche active ne porte son `wa_id`, numéro, BSUID ou visiteur) n'entre pas, sur les trois
-  portes : la file `webhook` (Meta et 360dialog), juste après l'écart des numéros déliés et avant le journal brut, et la
+  sa limite (une Entreprise comprise, depuis le 2026-11-25, si une limite est posée dans `/ops`), le message d'un inconnu (aucune fiche active ne porte son `wa_id`, numéro, BSUID ou visiteur) n'entre pas, sur les deux
+  portes : la file `webhook`, juste après l'écart des numéros déliés et avant le journal brut, et la
   file `application-entrant`, avant l'ingestion commune. `PgContactStore.inconnusRefuses` décide, en une requête par
   espace et par lot (rien n'est lu sans limite) ; les places qui restent vont aux premiers inconnus du lot. 🔴 Elle
   relit l'offre EN BASE dans la même requête (le cache du worker retarde de 30 s sur un paiement ou un changement
@@ -7956,7 +7922,7 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
 **Invariants.**
 - 🔴 La garde vit dans la fabrique d'envoi, et tout client Meta se construit là (`tests/credit-whatsapp-inventaire.test.ts`) :
   chaque méthode `send*` d'un numéro sur la ligne prend sa provision AVANT l'appel, par un débit conditionnel atomique
-  (`solde − prix >= 0`) ; illimitée, la provision s'écrit marquée, sans débit. Un compte 360dialog n'est jamais gardé.
+  (`solde − prix >= 0`) ; illimitée, la provision s'écrit marquée, sans débit.
 - Solde = mouvements − provisions non rendues et non illimitées, vérifié en intégration après toute suite d'écritures.
 - Un refus net de Meta rend la provision, un refus définitif de la MM API rendu en 500 compris (134100 à 134102,
   `estTerminalMemeEn5xx`) ; une panne réseau la garde (le message est peut-être parti), la régularisation tranche sur les
@@ -8025,8 +7991,8 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
   coût inconnu, jamais « 0 € » ; un compte qui en reçoit garde la lecture point par point.
 - 🔴 **Quand Meta ne rend aucun tarif, les écrans de coût prennent la grille de Meta** (`prixFactures`,
   `src/stats/chiffrage.ts`) : son tarif de base France (`prixMetaFrance`), margé comme l'autre. C'est le cas de TOUT compte
-  que le client paie lui-même (Meta refuse `pricing_analytics` en code 10 hors BSP, mesuré chez MUTAC le 2026-11-26), d'un
-  compte 360dialog et d'une panne. Seulement quand le résumé est ABSENT : un résumé partiel garde ses trous, et une devise
+  que le client paie lui-même (Meta refuse `pricing_analytics` en code 10 hors BSP, mesuré chez MUTAC le 2026-11-26) et
+  d'une panne. Seulement quand le résumé est ABSENT : un résumé partiel garde ses trous, et une devise
   de compte autre que l'euro ne se mélange jamais à la grille. Sans grille chargée, « sans tarif » comme avant.
   « Détail par template » (`getPricing`) reste, lui, la lecture brute de Meta.
 - 🔴 **La régularisation sur les volumes de Meta** (`src/credit-whatsapp/regularisation.ts`, tâche horaire
@@ -8121,7 +8087,7 @@ payées, une vivante par espace), et sur `tenants` la commission des messages d'
   l'application, `tousGardentLApplication`, décision 8 ; la vue de l'onglet porte le même champ). La console en tire deux
   cartes (`web/components/QuiRegleMeta.tsx`), la première question du guide du numéro sur Connecter WhatsApp. 🔴 Sans
   numéro, ce tunnel est la SEULE porte vers la fenêtre de Meta : l'Accueil n'a qu'une carte, « Continuer la mise en
-  service », en tête de page (`ReprendreMiseEnService`, `web/app/accueil/page.tsx`, avec la clé 360dialog), et
+  service », en tête de page (`ReprendreMiseEnService`, `web/app/accueil/page.tsx`), et
   l'interrupteur « Numéro WhatsApp » de Canaux et services y mène aussi (`connecter_numero`) ; une entrée qui ouvrirait
   la fenêtre en direct rendrait la question du paiement facultative. La carte du moyen de paiement chez Meta (« Je mettrai un moyen de
   paiement (Visa / Mastercard) sur mon compte Meta Business », avec ses deux liens, `QUESTION_PAIEMENT.carte`) ouvre le
@@ -8364,8 +8330,7 @@ Un espace dont un numéro est payé par carte chez Meta fixe un budget mensuel e
 
 - **Le régime** : un numéro qui n'est pas sur la ligne de crédit (`ligneDuNumero` nulle), dans un espace qui a une ligne
   `budgets_messages_meta`. Sans budget, la garde ne lit pas la grille et rend `provisionId: null`, comme avant.
-  L'open bar de l'Entreprise n'y est jamais lu : une Entreprise à carte est plafonnée. Un compte 360dialog n'a pas de
-  garde, donc pas de budget (le réglage le refuse).
+  L'open bar de l'Entreprise n'y est jamais lu : une Entreprise à carte est plafonnée.
 - 🔴 **La réservation est UNE instruction** (`PgBudgetMetaStore.reserver`) : le compteur du mois de Paris et la réservation
   s'écrivent ensemble, et le montant ne s'ajoute que s'il tient (sous le verrou de ligne, deux envois ne passent pas sur le
   même centime). Le compteur ne recule jamais d'un mois (`greatest`, une horloge en retard compte sur le mois le plus
@@ -8828,8 +8793,8 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   désenregistrer. Un refus est journalisé (`stockage_local_refuse`) et n'empêche PAS l'enregistrement (décision de
   Julien). Ce que ça couvre : le texte et les médias, gardés en Allemagne après au plus 60 minutes de traitement
   ailleurs (90 en Marketing Messages API). Ce que ça ne couvre pas : le carnet de contacts de Meta, les numéros connectés
-  avant le 2026-11-12 (laissés tels quels, choix de Julien), un numéro en coexistence (jamais `/register` chez nous) et
-  un compte 360dialog. `META_STOCKAGE_LOCAL` vide = rien n'est demandé (levier, sans déployer).
+  avant le 2026-11-12 (laissés tels quels, choix de Julien) et un numéro en coexistence (jamais `/register` chez nous).
+  `META_STOCKAGE_LOCAL` vide = rien n'est demandé (levier, sans déployer).
 - 🔴 **Le code de la fenêtre de Meta n'arrive que par `FB.login`, et un lien coupé le perd**
   (`web/lib/connexion-numero.ts`, `web/lib/message-es.ts`). Le SDK de Facebook rend sa réponse dès qu'il voit la
   fenêtre fermée (`_popupMonitor`), et la retire ensuite. Une page de Meta servie avec `cross-origin-opener-policy:
@@ -10589,9 +10554,10 @@ suit est la règle, en une formulation courte.
 9. **Un template avec en-tête média ou carousel EXIGE son média à CHAQUE envoi**, et il faut envoyer un
    `media id`, jamais un `link` : l'URL du CDN de Meta est ACCEPTÉE puis échoue deux secondes plus tard en
    `131053`, son propre téléchargeur se prenant un 403. Le piège est invisible à une sonde qui se contente de
-   lire l'URL. ⚠️ La clé du cache de préparation porte le NUMÉRO d'envoi : un `media id` est scopé au numéro
+   lire l'URL. 🔴 Pour le lire, seul le CDN de Meta garde le téléchargement direct (`estCdnDeMeta`) : une adresse `/m/` se
+   lit dans la médiathèque de l'espace, toute autre passe par le téléchargement GARDÉ. ⚠️ La clé du cache de préparation porte le NUMÉRO d'envoi : un `media id` est scopé au numéro
    qui l'a téléversé. Ce cache vit en mémoire ET en base (`medias_meta`, migration 0288, `PgMemoireDesMedias`) :
-   espace, numéro, fournisseur, usage (`visuel` d'un modèle ou `fichier` d'un bloc) et empreinte de l'adresse,
+   espace, numéro, usage (`visuel` d'un modèle ou `fichier` d'un bloc) et empreinte de l'adresse,
    7 jours depuis le DÉPÔT, partagé par les redémarrages. Sans lui, chaque déploiement faisait relire le bucket
    (1,1 à 7,7 s par fichier, mesuré) et redéposer chez Meta. Il échoue OUVERT (base en panne, table absente : on
    dépose comme avant), la suppression d'un fichier de la médiathèque l'oublie, la suppression d'un espace
@@ -11204,8 +11170,7 @@ Ajouté par le lot 4 de l'API publique :
     et les outils de scénario, qui lisent le MÊME cache, refusaient jusqu'à une minute un modèle que
     `get_template_status` disait approuvé (`template_not_approved`). Une liste illisible ou trop lente rend aussi
     `null`, et le journal le dit (`mcp_modeles_duree_illisible`). `statutsDuModele`, partagée avec `GET
-    /v1/templates/{name}`, ne la porte pas. ⚠️ Une liste relue sans le champ (l'erreur 100 ci-dessus) et celle d'un
-    compte 360dialog (`Template360dialogClient.list` la jette même quand 360dialog la renvoie) n'en portent aucune :
+    /v1/templates/{name}`, ne la porte pas. ⚠️ Une liste relue sans le champ (l'erreur 100 ci-dessus) n'en porte aucune :
     l'outil y dit le défaut de la catégorie (au backlog). Le CONTENU de chaque langue (plan 2026-12-07, B2) se lit dans
     la même liste et suit la même règle : `contenuRelu` rend le corps, l'en-tête (format, texte), le pied et les boutons
     (type, libellé, adresse), un carrousel signalé sans ses cartes ; une langue en retard ou une liste illisible rend

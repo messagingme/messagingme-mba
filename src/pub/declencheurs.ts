@@ -1,7 +1,7 @@
 /**
- * BRANCHER UNE CONVERSION APRÈS UN GESTE QUI EXISTE (lot 2 du plan pixel). `NumeroConnecte` se signale autour des trois
- * gestes de la connexion d'un numéro, sans qu'aucune interface de connexion ne change : l'offre de bienvenue des
- * filières Cloud et application (appelée seulement sur un signal de Meta), et le rattachement 360dialog.
+ * BRANCHER UNE CONVERSION APRÈS UN GESTE QUI EXISTE (lot 2 du plan pixel). `NumeroConnecte` se signale autour de l'offre
+ * de bienvenue des filières Cloud et application (appelée seulement sur un signal de Meta), sans qu'aucune interface de
+ * connexion ne change.
  *
  * Le geste d'abord, le signal ensuite, et seulement si le geste a réussi : un geste qui lève relève tel quel, sans
  * signal. 🔴 Le signal ne dépend pas de ce que le geste a offert : `CREDIT_OFFERT_MICRO_EUR=0` éteint l'offre, pas

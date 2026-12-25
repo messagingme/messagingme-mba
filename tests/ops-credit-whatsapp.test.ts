@@ -271,7 +271,7 @@ describe('PUT /ops/credit-whatsapp/commission', () => {
 
 const T1 = '4169c753-311a-43bb-a334-d8a2cb7caf6f';
 const PN = '106540352242922';
-const NUMERO: NumeroPourLaLigne = { wabaId: 'w1', fournisseur: 'meta', coexistence: false, delie: false };
+const NUMERO: NumeroPourLaLigne = { wabaId: 'w1', coexistence: false, delie: false };
 const LIGNE: LigneCredit = { id: 'l1', tenantId: T1, phoneNumberId: PN, wabaId: 'w1', origine: 'ops', depuis: '2026-10-30T10:00:00.000Z', arreteeLe: null, retireeLe: null };
 const corpsLigne = (poser = true, note = 'numéro d’essai de la ligne') => ({ phoneNumberId: PN, poser, note });
 const URL_LIGNE = `/ops/credit-whatsapp/ligne/${T1}`;
@@ -311,9 +311,8 @@ describe('POST /ops/credit-whatsapp/ligne/:tenantId', () => {
     await a.close();
   });
 
-  it('🔴 refuse un numéro 360dialog, en coexistence ou délié : 409, rien n’est posé', async () => {
+  it('🔴 refuse un numéro en coexistence ou délié : 409, rien n’est posé', async () => {
     const cas: Array<[string, NumeroPourLaLigne]> = [
-      ['360dialog', { ...NUMERO, fournisseur: '360dialog' }],
       ['coexistence', { ...NUMERO, coexistence: true }],
       ['délié', { ...NUMERO, delie: true }],
     ];
@@ -570,16 +569,15 @@ describe('POST /ops/credit-whatsapp/ligne/:tenantId', () => {
     let lu = false;
     const JOUR: EnvoisDuJour = { jour: '2026-10-30', messages: 3, montantMicroEur: 78_120, parCategorie: { utility: 2, service: 1 } };
     const demandes: string[] = [];
-    // Le numéro de la ligne, un autre du même compte WhatsApp, un en coexistence et un chez 360dialog.
+    // Le numéro de la ligne, un autre du même compte WhatsApp, et un en coexistence.
     const numeros: NumeroDeLEspace[] = [
       { ...NUMERO, attendLigne: false, phoneNumberId: PN, numero: '+33 5 25 68 02 50', nom: 'Messaging Me Tech' },
       { ...NUMERO, attendLigne: false, phoneNumberId: '106540352242999', numero: '+33 5 25 68 02 51', nom: 'Messaging Me Tech' },
       { ...NUMERO, attendLigne: false, wabaId: 'w2', coexistence: true, phoneNumberId: '106540352243000', numero: '+44 1555 479304', nom: null },
-      { ...NUMERO, attendLigne: false, wabaId: 'w3', fournisseur: '360dialog', phoneNumberId: '106540352243001', numero: null, nom: null },
     ];
     const a = app({}, true, {
       numeroDeLEspace: async () => { lu = true; return NUMERO; }, lignesDeLEspace: async () => [LIGNE], numerosDeLEspace: async () => numeros,
-      // La garde : le numéro de la ligne et l'autre numéro du même compte sont couverts par elle, les deux autres non.
+      // La garde : le numéro de la ligne et l'autre numéro du même compte sont couverts par elle, le troisième non.
       ligneDuNumero: async (pn) => (pn === PN || pn === '106540352242999' ? LIGNE : null),
     }, [], {
       solde: async () => 973_960,
@@ -597,7 +595,6 @@ describe('POST /ops/credit-whatsapp/ligne/:tenantId', () => {
         { phoneNumberId: PN, numero: '+33 5 25 68 02 50', nom: 'Messaging Me Tech', couverture: 'ligne', arretee: false, refus: null },
         { phoneNumberId: '106540352242999', numero: '+33 5 25 68 02 51', nom: 'Messaging Me Tech', couverture: 'compte', arretee: false, refus: null },
         { phoneNumberId: '106540352243000', numero: '+44 1555 479304', nom: null, couverture: null, arretee: false, refus: 'coexistence' },
-        { phoneNumberId: '106540352243001', numero: null, nom: null, couverture: null, arretee: false, refus: '360dialog' },
       ],
       soldeMicroEur: 973_960,
       consommationDuMoisMicroEur: 52_080,

@@ -20,7 +20,7 @@ const NUMERO = '+33 6 12 34 56 78';
 const COMPTE_DU_CORPS = '1815162959535129';
 
 /** Un numéro rattaché : son identifiant seul (du compte du corps, chez Meta, hors coexistence, relié), ou le détail. */
-type Rattache = string | { phoneNumberId: string; wabaId?: string | null; coexistence?: boolean; delie?: boolean; fournisseur?: string };
+type Rattache = string | { phoneNumberId: string; wabaId?: string | null; coexistence?: boolean; delie?: boolean };
 
 function deps(o: {
   offre?: Offre; places?: number | null; couverts?: string[];
@@ -66,7 +66,6 @@ function deps(o: {
         phoneNumberId: n.phoneNumberId, wabaId: n.wabaId === undefined ? COMPTE_DU_CORPS : n.wabaId,
         coexistence: n.coexistence ?? false,
         delie: n.delie ?? false,
-        fournisseur: n.fournisseur ?? 'meta',
         attendLigne: (o.attendent ?? []).includes(n.phoneNumberId)
           || (marques.includes(n.phoneNumberId) && !(o.marqueEteinte ?? []).includes(n.phoneNumberId)),
       };
@@ -137,9 +136,8 @@ describe('un numéro connecté avec sa carte chez Meta (décision de Julien du 2
     expect(await numeroAvecCarte(deux.d, T)).toBe(true);
   });
 
-  it('🔴 faux sans numéro, pour un numéro 360dialog, couvert par une ligne (toute origine, tout espace) ou qui attend la sienne', async () => {
+  it('🔴 faux sans numéro, pour un numéro couvert par une ligne (toute origine, tout espace) ou qui attend la sienne', async () => {
     expect(await numeroAvecCarte(deps({}).d, T)).toBe(false);
-    expect(await numeroAvecCarte(deps({ rattaches: [{ phoneNumberId: 'pn-1', fournisseur: '360dialog' }] }).d, T)).toBe(false);
     expect(await numeroAvecCarte(deps({ rattaches: ['pn-1'], couvrante: { tenantId: T } }).d, T)).toBe(false);
     expect(await numeroAvecCarte(deps({ rattaches: ['pn-1'], couvrante: { tenantId: T, arreteeLe: '2026-11-01T00:00:00.000Z' } }).d, T)).toBe(false);
     expect(await numeroAvecCarte(deps({ rattaches: ['pn-1'], couvrante: { tenantId: 'autre-espace' } }).d, T)).toBe(false);
@@ -522,7 +520,7 @@ describe('la fenêtre du partenaire passée chez Meta, la connexion refusée ou 
   it('🔴 Julien est alerté par un libellé FIXE par statut, jamais par le message de Meta, qui peut reprendre le compte forgé du corps (relecture du lot E6, jaune 6)', async () => {
     const { d, alertes } = deps({ offre: 'pro', places: 1 });
     await fenetreRefuseeParLaLigne(d, T, fin(409));
-    expect(alertes).toEqual([`Fenêtre du partenaire passée chez Meta, connexion REFUSÉE chez nous (409 : conflit, compte ou numéro rattaché à un autre espace, second numéro, plusieurs comptes ou numéros, ou numéro 360dialog) : espace ${T}, compte ${COMPTE}. Le compte est peut-être déjà partagé avec le partenaire : lui demander de ne rien y attacher, et voir avec le client. Le détail est dans les journaux de l’API.`]);
+    expect(alertes).toEqual([`Fenêtre du partenaire passée chez Meta, connexion REFUSÉE chez nous (409 : conflit, compte ou numéro rattaché à un autre espace, second numéro, plusieurs comptes ou numéros) : espace ${T}, compte ${COMPTE}. Le compte est peut-être déjà partagé avec le partenaire : lui demander de ne rien y attacher, et voir avec le client. Le détail est dans les journaux de l’API.`]);
     const meta = deps();
     await fenetreRefuseeParLaLigne(meta.d, T, fin(422));
     expect(meta.alertes).toEqual([expect.stringContaining('(422 : refus de Meta, échange du code, preuve d’appartenance ou lecture du compte)')]);

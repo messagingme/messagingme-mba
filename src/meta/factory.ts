@@ -1,6 +1,5 @@
 import { MetaClient } from './client';
-import { MetaTemplateClient, type ClientModeles } from './templates';
-import { Template360dialogClient } from './templates-360dialog';
+import { MetaTemplateClient } from './templates';
 import { MetaFlowClient } from './flows';
 import { MetaPricingClient } from './pricing';
 import { MetaPhoneNumberClient } from './phone-number';
@@ -150,13 +149,10 @@ export class MetaClientFactory {
   async clientForTenant(tenantId: string, phoneNumberId: string): Promise<MetaClient> {
     // Avant le jeton : un numéro délié ne coûte ni la résolution du jeton ni un appel à Meta.
     await this.verifierNumero(phoneNumberId);
-    // La seule résolution qui rend une clé 360dialog : l'envoi sait lui parler (`MetaClient`, `fournisseur`).
-    const resolu = await this.o.resolver.resolvePourEnvoi(tenantId);
-    const { token, fournisseur } = resolu;
+    const resolu = await this.o.resolver.resolveForTenant(tenantId);
     const client = new MetaClient({
       transport: this.o.transport,
-      token,
-      fournisseur,
+      token: resolu.token,
       phoneNumberId,
       version: this.o.version,
       marketingViaLite: this.o.marketingViaLite,
@@ -164,31 +160,15 @@ export class MetaClientFactory {
       // appel `messages`, et seulement celui-là : lire un template ou téléverser un média ne consomme pas le budget.
       ...(this.o.arbitreDebit ? { rateLimiter: this.o.arbitreDebit.pour(phoneNumberId) } : {}),
     });
-    const garde = this.avantUnModele(this.guard(client, resolu), tenantId);
-    // Un compte 360dialog n'est jamais sur la ligne de crédit : sa facturation est ailleurs (décidé sur le fournisseur déjà
-    // rendu par `resolvePourEnvoi`, sans autre lecture).
-    return fournisseur === '360dialog' ? garde : this.avecCreditWhatsapp(garde, tenantId, phoneNumberId);
+    return this.avecCreditWhatsapp(this.avantUnModele(this.guard(client, resolu), tenantId), tenantId, phoneNumberId);
   }
 
-  /**
-   * Les modèles de l'espace (lot 2, livraison B) : par la résolution d'ENVOI, qui rend la clé d'un compte 360dialog, et
-   * le client qui sait lui parler. Pour un compte Meta, rien ne change : même jeton, même repli.
-   */
-  async templateClientForTenant(tenantId: string): Promise<ClientModeles> {
-    const resolu = await this.o.resolver.resolvePourEnvoi(tenantId);
-    // 🔴 Chez 360dialog, pas d'intercepteur : un 401 sur une liste de modèles (le chemin de TOUT envoi de modèle) ou un
-    // refus de fonctionnalité qui en prendrait la forme ne doit pas invalider la clé et couper tous les envois. Seul un
-    // envoi juge la clé (`clientForTenant`). Le principe est celui de `MetaFlowClient.ecranDEntree`.
-    if (resolu.fournisseur === '360dialog') return new Template360dialogClient(resolu.token);
-    return this.guard(new MetaTemplateClient(resolu.token, this.o.version), resolu);
+  templateClientForTenant(tenantId: string): Promise<MetaTemplateClient> {
+    return this.pour(tenantId, (token) => new MetaTemplateClient(token, this.o.version));
   }
 
-  /** Les Flows de l'espace (livraison C) : même règle, `MetaFlowClient` reçoit le fournisseur. */
-  async flowClientForTenant(tenantId: string): Promise<MetaFlowClient> {
-    const resolu = await this.o.resolver.resolvePourEnvoi(tenantId);
-    const client = new MetaFlowClient(resolu.token, this.o.version, undefined, undefined, resolu.fournisseur);
-    // Comme les modèles : chez 360dialog, une opération sur les Flows n'invalide jamais la clé.
-    return resolu.fournisseur === '360dialog' ? client : this.guard(client, resolu);
+  flowClientForTenant(tenantId: string): Promise<MetaFlowClient> {
+    return this.pour(tenantId, (token) => new MetaFlowClient(token, this.o.version));
   }
 
   pricingClientForTenant(tenantId: string): Promise<MetaPricingClient> {
@@ -212,12 +192,7 @@ export class MetaClientFactory {
     return this.pour(tenantId, (token) => new MbaClient(token));
   }
 
-  /**
-   * Un client construit avec le jeton de l'espace, et enveloppé de l'intercepteur (`guard`). 🔴 Un client GRAPH : pour
-   * un compte 360dialog, `resolveForTenant` lève `CompteChez360dialog` et rien n'est construit, donc rien ne part chez
-   * Meta avec sa clé (le statut du numéro, l'agent de Meta, le tarif échouent fermés). Modèles et Flows n'y passent plus :
-   * ils savent parler à 360dialog.
-   */
+  /** Un client construit avec le jeton de l'espace, et enveloppé de l'intercepteur (`guard`). */
   private async pour<T extends object>(tenantId: string, fabrique: (token: string) => T): Promise<T> {
     const resolu = await this.o.resolver.resolveForTenant(tenantId);
     return this.guard(fabrique(resolu.token), resolu);

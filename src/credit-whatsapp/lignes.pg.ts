@@ -35,8 +35,6 @@ export interface LigneCredit {
 /** Ce que la pose d'un numéro sur la ligne vérifie (`/ops`, puis l'option du lot 2). */
 export interface NumeroPourLaLigne {
   wabaId: string | null;
-  /** `waba_credentials.fournisseur` ; sans compte propre, le jeton de notre portefeuille : `meta`. */
-  fournisseur: string;
   /** L'application WhatsApp Business envoie elle aussi depuis ce numéro, sans passer par nous. */
   coexistence: boolean;
   delie: boolean;
@@ -186,18 +184,18 @@ export class PgLignesCreditStore {
   async numerosDeLEspace(tenantId: string): Promise<NumeroDeLEspace[]> {
     const { rows } = await this.pool.query<{
       id: string; display_phone_number: string | null; verified_name: string | null; waba_id: string | null;
-      fournisseur: string; coexistence: boolean; delie: boolean; attend_ligne: boolean;
+      coexistence: boolean; delie: boolean; attend_ligne: boolean;
     }>(
       // `attend_ligne` : marqué par la fenêtre du partenaire, et aucune ligne de l'espace posée depuis, retirées comprises.
-      `select p.id, p.display_phone_number, p.verified_name, p.waba_id, coalesce(w.fournisseur, 'meta') as fournisseur,
-              p.coexistence, p.delie_le is not null as delie, ${ATTEND_LIGNE_SQL} as attend_ligne
-         from phone_numbers p left join waba_credentials w on w.waba_id = p.waba_id
+      `select p.id, p.display_phone_number, p.verified_name, p.waba_id, p.coexistence, p.delie_le is not null as delie,
+              ${ATTEND_LIGNE_SQL} as attend_ligne
+         from phone_numbers p
         where p.tenant_id = $1 order by p.created_at, p.id`,
       [tenantId],
     );
     return rows.map((r) => ({
       phoneNumberId: r.id, numero: r.display_phone_number, nom: r.verified_name, wabaId: r.waba_id,
-      fournisseur: r.fournisseur, coexistence: r.coexistence, delie: r.delie, attendLigne: r.attend_ligne,
+      coexistence: r.coexistence, delie: r.delie, attendLigne: r.attend_ligne,
     }));
   }
 
@@ -255,14 +253,12 @@ export class PgLignesCreditStore {
 
   /** Un numéro de CET espace, `null` s'il n'en est pas (un numéro d'un autre espace ne se lit pas). */
   async numeroDeLEspace(tenantId: string, phoneNumberId: string): Promise<NumeroPourLaLigne | null> {
-    const { rows } = await this.pool.query<{ waba_id: string | null; fournisseur: string; coexistence: boolean; delie: boolean }>(
-      `select p.waba_id, coalesce(w.fournisseur, 'meta') as fournisseur, p.coexistence, p.delie_le is not null as delie
-         from phone_numbers p left join waba_credentials w on w.waba_id = p.waba_id
-        where p.tenant_id = $1 and p.id = $2`,
+    const { rows } = await this.pool.query<{ waba_id: string | null; coexistence: boolean; delie: boolean }>(
+      `select waba_id, coexistence, delie_le is not null as delie from phone_numbers where tenant_id = $1 and id = $2`,
       [tenantId, phoneNumberId],
     );
     const r = rows[0];
-    return r === undefined ? null : { wabaId: r.waba_id, fournisseur: r.fournisseur, coexistence: r.coexistence, delie: r.delie };
+    return r === undefined ? null : { wabaId: r.waba_id, coexistence: r.coexistence, delie: r.delie };
   }
 
   /**

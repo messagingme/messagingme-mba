@@ -10,7 +10,6 @@ import { ConnecteurEnReveil } from '../crm/hubspot-service';
 import { messageDe } from '../lib/erreur';
 import { journaliser } from '../lib/journal';
 import type { EtatHistorique } from '../historique-whatsapp/store.pg';
-import type { Fournisseur } from '../meta/credentials';
 import { makeJournal, type AuditSink } from '../audit/journal';
 
 // Ré-exportés : le serveur et les tests les importent par cette route.
@@ -53,16 +52,6 @@ export interface NumerosDep {
   setHubspotConnected(phoneNumberId: string, tenantId: string, connected: boolean): Promise<{ updated: boolean; resumedFrom: string | null }>;
   /** Reflet local de la déconnexion : coupe hubspot_connected de tous les numéros du tenant (après succès connecteur). */
   disconnectHubspotTenant(tenantId: string): Promise<{ updated: boolean }>;
-}
-
-/**
- * La pastille d'un compte relié par 360dialog : on ne lit ni sa qualité ni son statut chez Meta. Une clé refusée (un 401
- * à l'envoi l'a invalidée) se dit en rouge, avec le geste qui la répare ; sinon « connecté », gris, jamais un faux vert.
- */
-export function statut360dialog(cleRefusee: boolean): ReturnType<typeof computeAccountStatus> {
-  return cleRefusee
-    ? { dot: 'red', label: 'Clé 360dialog refusée', reason: 'La clé d’API du numéro a été refusée par 360dialog : collez la nouvelle clé depuis l’Accueil.', en: { label: '360dialog key refused', reason: '360dialog refused the number’s API key: paste the new key from the Home page.' } }
-    : { dot: 'grey', label: 'Compte connecté', reason: 'Numéro relié par 360dialog : sa qualité ne se lit pas depuis la console.', en: { label: 'Account connected', reason: 'Number linked through 360dialog: its quality cannot be read from the console.' } };
 }
 
 export interface AccountStatusResponse {
@@ -124,8 +113,6 @@ export interface AccountStatusResponse {
    * connexion Meta » rouvre alors la fenêtre qui GARDE l'application : la fenêtre ordinaire l'en ferait sortir.
    */
   coexistence: boolean;
-  /** Par où passe le compte : `meta` (Embedded Signup) ou `360dialog`. `null` sans numéro. La console masque ce qui ne peut pas marcher. */
-  fournisseur: Fournisseur | null;
   /**
    * L'import des anciennes conversations WhatsApp, demandé à la connexion du numéro. `null` : pas demandé (ou illisible).
    * `horsPlace` : les conversations laissées de côté, la limite de contacts de l'offre étant presque atteinte.
@@ -184,23 +171,18 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
       coexistenceCoupeeLe: null,
       coexistenceCoupureCause: null,
       coexistence: false,
-      fournisseur: null,
       historiqueWhatsapp: null,
       status: { dot: 'grey', label: 'Aucun numéro', reason: "Aucun numéro WhatsApp n'est rattaché à ce compte.", en: { label: 'No number', reason: 'No WhatsApp number is linked to this account.' } },
     };
     return body;
   }
 
-  const fournisseur = pn.fournisseur ?? 'meta';
   // La pastille, en même temps que le pull (deux appels Meta indépendants, on ne les met pas en file).
   // `catch(() => null)` : voir la dépendance, une photo manquante ne vaut pas un Accueil en erreur.
-  // Un compte 360dialog n'interroge pas Meta (sa clé n'y part jamais) : ni pull ni photo.
-  const [pull, photo] = fournisseur === '360dialog'
-    ? [null, null]
-    : await Promise.all([
-      deps.pullStatus(pn.id, tenant),
-      deps.photoNumero(tenant, pn.id).catch(() => null),
-    ]);
+  const [pull, photo] = await Promise.all([
+    deps.pullStatus(pn.id, tenant),
+    deps.photoNumero(tenant, pn.id).catch(() => null),
+  ]);
   // Le pull frais est enregistré (en coalesce), sauf le numéro d'affichage, qui ne se réécrit pas d'ici.
   const frais = pull && pull.ok ? pull : undefined;
   if (frais) {
@@ -246,7 +228,6 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
     coexistenceCoupeeLe: pn.coexistenceCoupeeLe ?? null,
     coexistenceCoupureCause: pn.coexistenceCoupeeLe ? cause : null,
     coexistence: pn.coexistence === true,
-    fournisseur,
     historiqueWhatsapp,
     // Délié, la pastille le dit, au lieu d'un « opérationnel » vrai chez Meta et faux chez nous : cet espace
     // n'envoie ni ne reçoit plus rien par ce numéro. Coupé par Meta, elle dit pourquoi et ce qui le rétablit.
@@ -261,7 +242,7 @@ export async function lireEtatDuCompte(deps: DepsEtatDuCompte, tenant: string): 
         dot: 'grey', label: 'Numéro délié', reason: 'Numéro délié de cet espace : aucun message WhatsApp ne part, et les messages reçus ne sont pas enregistrés.',
         en: { label: 'Number unlinked', reason: 'Number unlinked from this workspace: no WhatsApp message goes out, and incoming messages are not recorded.' },
       }
-      : fournisseur === '360dialog' ? statut360dialog(pn.identifiantRefuse === true) : computeAccountStatus(signals),
+      : computeAccountStatus(signals),
   };
   return body;
 }

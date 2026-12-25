@@ -8,10 +8,10 @@ import type { LigneCredit, NumeroDeLEspace, NumeroPourLaLigne } from './lignes.p
  * depuis V3 (plan `2026-11-10-credit-whatsapp-vente-libre-service.md`), celui de la connexion par la fenêtre du partenaire.
  * UNE fonction pour les deux : les contrôles ne se recopient pas, sinon la connexion poserait ce que `/ops` refuse.
  *
- * Ne passent pas sur la ligne : un numéro 360dialog (facturé chez 360dialog, la garde ne le voit pas), un numéro en
- * coexistence (l'application WhatsApp Business envoie sans nous, donc sans provision), un numéro délié (il n'envoie plus
- * rien), un numéro dont le compte WhatsApp est déjà couvert (une ligne par compte, de cet espace ou d'un autre), et aucun
- * numéro tant qu'aucune grille de Meta n'est en vigueur (la garde refuserait tous ses envois). Hors Entreprise, la pose
+ * Ne passent pas sur la ligne : un numéro en coexistence (l'application WhatsApp Business envoie sans nous, donc sans
+ * provision), un numéro délié (il n'envoie plus rien), un numéro dont le compte WhatsApp est déjà couvert (une ligne par
+ * compte, de cet espace ou d'un autre), et aucun numéro tant qu'aucune grille de Meta n'est en vigueur (la garde
+ * refuserait tous ses envois). Hors Entreprise, la pose
  * consomme des places payées, le compte entier devant y tenir (décision de Julien du 2026-11-03) ; un essai se FORCE, et
  * sa ligne `'ops'` reste hors des places. La ligne posée fait repartir les campagnes en pause faute de ligne, sans que
  * l'échec de cette reprise fasse passer la pose pour un échec.
@@ -74,7 +74,6 @@ export async function poserLaLigne(
 ): Promise<IssuePose> {
   const numero = await d.lignes.numeroDeLEspace(tenantId, phoneNumberId);
   if (numero === null) return { ok: false, statut: 404, error: 'numéro inconnu dans cet espace' };
-  if (numero.fournisseur !== 'meta') return { ok: false, statut: 409, error: 'un numéro 360dialog ne passe pas sur la ligne : ses messages sont facturés chez 360dialog' };
   if (numero.coexistence) return { ok: false, statut: 409, error: 'un numéro en coexistence ne passe pas sur la ligne : l’application WhatsApp Business envoie sans passer par nous' };
   if (numero.delie) return { ok: false, statut: 409, error: 'numéro délié : il n’envoie plus rien, rien à mettre sur la ligne' };
   if ((await d.grilleEnVigueur()) === null) {

@@ -470,7 +470,7 @@ _JSON_
 | `spent_eur` | What the month’s messages have used, at the rate reserved before each send. |
 | `remaining_eur` | What remains, truncated to the cent; null without a budget. |
 | `since` | When the budget was set; null without a budget. |
-| `number_billing` | What pays for the number’s messages: card (the budget applies), credit_line, 360dialog or none. |
+| `number_billing` | What pays for the number’s messages: card (the budget applies), credit_line or none. |
 
 Once the budget is reached, a refused send returns whatsapp_budget_reached (402), and a campaign stops there: its next WhatsApp recipients are skipped (status skipped). Raising the budget does not resend them: a new send is needed.
 
@@ -509,4 +509,3 @@ The budget as GET /v1/message-budget returns it.
 | --- | --- | --- |
 | 400 | `invalid_body` | Amount missing, out of bounds or with more than two decimals. |
 | 403 | `budget_raise_forbidden` | The amount would raise the budget: reserved to an administrator. |
-| 409 | `budget_not_supported` | Number connected through 360dialog: no budget possible. |

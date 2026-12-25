@@ -131,16 +131,15 @@ describe('relire une pièce reçue', () => {
     let piece: Buffer | null = Buffer.from('x');
     const chez = (nom: string) => ({ telechargerEntrant: async (id: string, max: number) => { appels.push([nom, id, max]); return { bytes: Buffer.from('m'), mime: null }; } });
     const media = mediasRecusParEspace({
-      cle360dialog: async (t) => (t === 't360' ? 'cle' : null), global: chez('meta'), pour360dialog: () => chez('360'),
+      global: chez('meta'),
       pieces: { lirePiece: async (t, code, max) => { appels.push(['pièce', t, code, max]); return piece; } },
     });
     const { code, mediaId } = identifiantDePiece(M);
-    expect(await media.telechargerEntrant(mediaId, 9, 't360')).toEqual({ bytes: piece, mime: null });
+    expect(await media.telechargerEntrant(mediaId, 9, 't2')).toEqual({ bytes: piece, mime: null });
     piece = null;
     await expect(media.telechargerEntrant(mediaId, 9, 't1')).rejects.toEqual(new MediaExpire(mediaId));
     await media.telechargerEntrant('123', 9, 't1');
-    await media.telechargerEntrant('123', 9, 't360');
-    expect(appels).toEqual([['pièce', 't360', code, 9], ['pièce', 't1', code, 9], ['meta', '123', 9], ['360', '123', 9]]);
+    expect(appels).toEqual([['pièce', 't2', code, 9], ['pièce', 't1', code, 9], ['meta', '123', 9]]);
   });
 
   it('trop vieille, elle n’est « plus disponible » : WhatsApp n’y est pour rien ; un média de WhatsApp, lui, le dit encore', async () => {

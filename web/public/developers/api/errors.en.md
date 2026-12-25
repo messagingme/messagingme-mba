@@ -223,14 +223,6 @@ An API key can only set or lower the monthly WhatsApp message budget: raising or
 
 What to do: An admin raises or removes the budget by asking your AI.
 
-<a id="budget_not_supported"></a>
-
-### `budget_not_supported` 409
-
-The workspace’s number is connected through 360dialog: the monthly WhatsApp message budget does not apply to it. Returned by PATCH /v1/message-budget.
-
-What to do: None: a number connected through 360dialog has no monthly budget at Messaging Me.
-
 <a id="scenario_not_found"></a>
 
 ### `scenario_not_found` 404
