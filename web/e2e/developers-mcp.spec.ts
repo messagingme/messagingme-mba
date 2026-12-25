@@ -72,9 +72,12 @@ test.describe('Developers : le serveur MCP', () => {
     // c'est le test de parité de la racine qui tombe ; ici on vérifie que ce qui est documenté S AFFICHE.
     await mock(page);
     await page.goto('/developers/mcp');
-    for (const o of OUTILS_MCP) {
-      await expect(page.getByText(o.nom, { exact: true })).toBeVisible();
-    }
+    // La page se lit en UNE fois : une attente par outil, sur des centaines d'outils, dépassait les 30 s du test (CI du
+    // 2026-12-25). L'ancre de chaque outil est celle que la vitrine vise.
+    await expect.poll(() => page.evaluate((noms) => noms.filter((nom) => {
+      const e = document.getElementById(nom);
+      return e?.textContent !== nom || !e.checkVisibility({ visibilityProperty: true });
+    }), OUTILS_MCP.map((o) => o.nom))).toEqual([]);
     await expect(page.getByText('mcp:write').first()).toBeVisible();
   });
 
