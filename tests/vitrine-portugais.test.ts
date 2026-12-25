@@ -98,11 +98,6 @@ describe('ce qu’une page portugaise ouvre', () => {
     }
   });
 
-  it('elle charge la bulle anglaise, jamais la française', () => {
-    for (const page of portugaises()) expect(lire(page), page).not.toContain('/widget/ndabjvs20vc4.js');
-    expect(lire('pt/index.html')).toContain('<script src="https://api.messagingme.app/widget/dyzfezy33kcx.js" async></script>');
-  });
-
   it('son menu a les entrées du menu anglais, vers des pages portugaises, et son pied mène à l’aide et aux mentions', () => {
     // Les liens internes de l'en-tête, hors logo et drapeaux (qui mènent aux jumelles de la page).
     const liens = (html: string): string[] => [...(html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)?.[0] ?? '')

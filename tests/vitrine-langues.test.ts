@@ -106,10 +106,12 @@ describe('les liens et les fichiers', () => {
     }
   });
 
-  it('une page anglaise charge la bulle anglaise (« Got a question? »), jamais la française', () => {
-    // Deux widgets de l'espace de la vitrine : leurs textes se règlent dans la console, pas dans la page.
-    for (const page of anglaises()) expect(lire(page), page).not.toContain('/widget/ndabjvs20vc4.js');
-    expect(lire('en/index.html')).toContain('<script src="https://api.messagingme.app/widget/dyzfezy33kcx.js" async></script>');
+  it('les trois accueils chargent la bulle qui ouvre le Live Chat', () => {
+    // Un seul widget de l'espace de la vitrine pour les trois langues : ses textes se règlent dans la console, pas dans la page.
+    for (const page of ['index.html', 'en/index.html', 'pt/index.html']) {
+      expect(lire(page).match(/<script src="https:\/\/api\.messagingme\.app\/widget\/[^"]*"[^>]*>/g), page)
+        .toEqual(['<script src="https://api.messagingme.app/widget/5541jnsq53f6.js" async>']);
+    }
   });
 
   it('une page anglaise ne cite aucune image ni aucun film français dont la version anglaise existe', () => {

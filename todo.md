@@ -6635,8 +6635,8 @@ en production.
 - **Le `?v=` des images anglaises.** `scripts/vitrine/anglais.ts` le retire quand il passe une image à sa version
   `-en` : une image anglaise remplacée sous le même nom reste un jour en cache chez qui l'a vue (vécu le 2026-10-19,
   iPhone et fenêtres de navigateur). Reprendre le `?v=` de l'image française.
-- **Le widget en essai sur l'accueil** (`ndabjvs20vc4`) : le garder ou le retirer une fois l'essai réel fait. Depuis le
-  2026-10-16, l'accueil anglais charge son jumeau `dyzfezy33kcx` (« Got a question? ») : la décision vaut pour les deux.
+- **La bulle des trois accueils ouvre le Live Chat depuis le 2026-12-25** (`5541jnsq53f6`, demandé par Julien), avec les mêmes textes dans les
+  trois langues. Les deux bulles WhatsApp d'avant (`ndabjvs20vc4`, `dyzfezy33kcx`) restent dans la console : le retour arrière, puis à supprimer.
 
 ## 🟠 Suites de « approfondir la racine » (2026-09-27 et 28, plan `docs/superpowers/plans/2026-09-27-approfondir-la-racine.md`)
 

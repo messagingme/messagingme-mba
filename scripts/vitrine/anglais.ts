@@ -256,8 +256,6 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
   h = h.replace(/\s(src|href|poster|data-vertical|data-affiche-verticale)="([^"]*)"/g, (_, a: string, c: string) => ` ${a}="${absolu(c)}"`);
   h = h.replace(/\ssrcset="([^"]*)"/g, (_, v: string) => ` srcset="${v.split(',').map((p) => p.trim().replace(/^\S+/, absolu)).join(', ')}"`);
   h = h.replace(/url\((['"]?)([^)'"]+)\1\)/g, (_, q: string, c: string) => `url(${q}${absolu(c)}${q})`);
-  // La bulle : le widget anglais (« Got a question? ») remplace le français.
-  h = h.split('https://api.messagingme.app/widget/ndabjvs20vc4.js').join('https://api.messagingme.app/widget/dyzfezy33kcx.js');
   // Une image ou un film qui a sa version anglaise (`<nom>-en.<ext>`, `<nom>-en-9x16.<ext>`, à côté de la française) la
   // prend, sans le `?v=` de la française ; les autres restent français. Un sous-dossier compte aussi (`/img/aide/<fiche>/`,
   // `/img/partage/`) : la page Inbox partagée montre les captures des fiches d'aide, qui ont leur version anglaise.
