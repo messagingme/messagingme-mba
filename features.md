@@ -6747,6 +6747,10 @@ du 2026-10-27.
   Business et l'Entreprise (une demande d'un espace Business y part marquée prioritaire).
   Deux onglets depuis le 2026-10-26 : **Offre** et **Crédit IA** (voir « Crédit IA »), sauf en Free, qui n'a pas l'écran du
   crédit et recharge depuis Claude.
+- ✅ **Les prix dans la monnaie du client** (2026-12-26, plan `2026-12-25-prix-par-devise.md`) : euro, dollar, livre sterling,
+  real ou livre turque, à des prix ronds et fixes, affichés et prélevés dans cette monnaie. Le pays du visiteur la propose ;
+  un menu sous les formules du tunnel et sur la page Offre en change, jusqu'au premier abonnement, qui la fige. Claude, le
+  CSM et nos e-mails disent le même prix. Les recharges de crédit et les agences restent en euros.
 - ✅ **Le Pro se paie en ligne** (livraison B1) : un espace en Free choisit « Mensuel » ou « Annuel » sur la page Offre et
   paie sur la page de Stripe, code promo accepté. L'espace passe en Pro dès que Stripe confirme le paiement (dans la
   minute), et la page Offre le dit au retour. Passer du mensuel à l'annuel n'est pas ouvert (réglage du portail). Une

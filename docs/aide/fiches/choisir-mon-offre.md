@@ -2,7 +2,7 @@
 description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: 54d794
+source_empreinte: 5dd05e
 publique: oui
 rubrique: demarrer-console
 rang: 1
@@ -14,6 +14,10 @@ offre: non
 Votre espace a une offre : **Free** (gratuite), **Solo** ou **Pro** (un abonnement, au mois ou à l'année), **Business**
 (au mois, posé par nos soins) ou **Entreprise** (sur devis). Elle décide des fonctions ouvertes, et des limites de ce que
 vous pouvez créer ou envoyer.
+
+Les prix de cette page sont en euros. La console affiche les siens dans la monnaie de votre pays (euro, dollar, livre
+sterling, real ou livre turque), et c'est ce montant qui est prélevé. « Prix hors taxes en », sous les formules, en change
+jusqu'à votre premier abonnement.
 
 **1. Voir où vous en êtes.** Le menu Paramètres > Offre montre votre offre, ce que votre espace consomme de chaque
 limite (contacts, modèles envoyés ce mois-ci, automations allumées, utilisateurs), et la grille des offres côte à

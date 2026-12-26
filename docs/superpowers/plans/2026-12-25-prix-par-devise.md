@@ -207,7 +207,7 @@ cartes depuis les États-Unis, le Brésil et la France.
 - Le site, APRÈS l'ouverture : `site/site.js` lit la devise (la route `/pays` de la console, ouverte à `app.messagingme.fr`) et remplace les prix
   des pages Tarifs, des accueils et du tunnel, dans les trois langues. Sans réponse, ou pour un moteur de recherche : l'euro.
   `site/prix-devises.json` est généré depuis `TARIFS_HT`, et un test les tient égaux.
-- La FAQ, les fiches d'aide et le plugin : « le prix s'affiche dans votre monnaie dans la console », et `features.md`, le même jour que l'ouverture.
+- ✅ La FAQ (reprise par l'aide, le plugin et le CSM), la fiche « Choisir mon offre » et `features.md`, avec l'ouverture.
 - `npm run prix:cours`, au rendez-vous trimestriel de la grille de Meta : il lit les cours de la BCE et signale tout prix passé sous son
   équivalent en euros. Julien décide, rien ne change seul.
 - Un abonné garde son prix ; la nouvelle grille vaut pour les suivants. Stripe refuse de changer un montant (épreuve 6) : une révision crée

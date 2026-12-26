@@ -43,7 +43,7 @@ services:
       # (`tests/deploy-scaleway.test.ts`).
       PGBOSS_MAX: "6"
       # La même valeur que l'API (`conteneur-api.json`) : les refus d'offre et les e-mails disent un prix d'après elle.
-      DEVISES_EN_VENTE: "eur"
+      DEVISES_EN_VENTE: "eur,usd,gbp,brl,try"
     mem_limit: 1g
     # Un PLAFOND, pas une reservation : 2 coeurs pour le principal sur les 3 de la DEV1-M, 0,5 pour chacun des autres
     # (worker d'analyse, service application, worker de mm-hubspot) ; Julien, 2026-10-27.
@@ -65,7 +65,7 @@ services:
       WORKER_ROLE: analyse
       DB_POOL_MAX: "3"
       PGBOSS_MAX: "2"
-      DEVISES_EN_VENTE: "eur"
+      DEVISES_EN_VENTE: "eur,usd,gbp,brl,try"
     mem_limit: 1g
     cpus: 0.5
 
