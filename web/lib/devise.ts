@@ -45,8 +45,10 @@ export async function proposerDevise(tenantId: string, vue: VueOffre | null): Pr
   try {
     if (window.sessionStorage.getItem(CLE_PROPOSEE) === tenantId) return vue;
     const pays = await paysDuVisiteur();
+    // Un pays qui n'a pas répondu se retient aussi : la relecture suivante de l'offre l'attendrait de nouveau.
+    if (pays === null) { window.sessionStorage.setItem(CLE_PROPOSEE, tenantId); return vue; }
     const devise = deviseDuPays(pays);
-    if (pays === null || !vue.devise.enVente.includes(devise)) return vue;
+    if (!vue.devise.enVente.includes(devise)) return vue;
     const retenue = await retenirDevise(tenantId, devise, false);
     window.sessionStorage.setItem(CLE_PROPOSEE, tenantId);
     return retenue === vue.devise.code ? vue : (await lireOffre(tenantId)) ?? vue;

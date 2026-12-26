@@ -89,6 +89,17 @@ voisine. En direct, sans agent, aucun déploiement d'API.
   agence commencent : il y restait notre plugin et `MESSAGINGME_API_KEY`. Vu le même jour en relisant le lot d'un pair sur ces onglets.
   L'accueil d'un marchand en Free ne montre plus que les onglets des IA, à l'adresse neutre ; sa clé se crée dans « Clés d'API ».
 
+## 2026-12-26 : l'outil qui pose nos prix en cinq devises chez Stripe
+
+Tâche 7 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Essayé par de vrais appels sur le compte de test : onze objets créés, posés
+en deux fois pour simuler une interruption, relus, rejoués sans écriture, retirés.
+
+- **Reconnaître nos prix sans lire la production.** Leurs identifiants sont des variables secrètes du conteneur, illisibles d'ailleurs. L'outil les retrouve
+  par leur montant en euros et leur période : tout prix vendu y est forcément. Le Solo et l'utilisateur en plus partagent 15 €, sans danger tant qu'ils
+  partagent aussi leurs autres prix ; il s'arrête sinon.
+- **Un réglage commun à deux machines se déclare dans le dépôt.** `DEVISES_EN_VENTE` devait se poser à la main dans le conteneur et sur la machine des
+  workers : deux gestes, donc une occasion d'écart. Il est dans `ops/scaleway/`, un test tient l'égalité, et ouvrir une devise devient un déploiement.
+
 ## 2026-12-26 : la console, Claude et les e-mails disent le prix dans la devise de l'espace, encore éteint
 
 Lot 2 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Écrit en direct, une relecture. Rien ne se voit tant que `DEVISES_EN_VENTE`

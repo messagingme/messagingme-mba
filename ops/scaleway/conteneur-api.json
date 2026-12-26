@@ -9,6 +9,7 @@
     "DB_POOL_MAX": "20",
     "DB_POOL_RECEPTION_MAX": "4",
     "API_COPIE": "auto",
-    "API_PLAFOND_GLOBAL_PAR_10S": "3500"
+    "API_PLAFOND_GLOBAL_PAR_10S": "3500",
+    "DEVISES_EN_VENTE": "eur"
   }
 }

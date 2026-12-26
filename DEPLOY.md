@@ -293,9 +293,18 @@ contre celle de la base (`select version from pgboss.version`). Égales : rien �
 
 Tant que nos prix Stripe ne portent que l'euro, rien de particulier : l'image d'avant ignore `tenants.devise`. 🔴 Une fois les autres
 montants posés sur ces prix, JAMAIS une image d'avant ce lot : elle ne dit pas sa devise à Stripe, et Checkout choisirait seul celle du pays
-du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, `DEVISES_EN_VENTE=eur` dans le conteneur de
-l'API ET le `.env.prod` de la machine des workers, comme à l'ouverture : les workers la lisent pour savoir si un refus d'offre peut dire
-son prix en euros.
+du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, voir la section suivante.
+
+## Ouvrir ou fermer une devise de vente (plan 2026-12-25-prix-par-devise)
+
+1. **Les montants d'abord, chez Stripe** : `npx tsx scripts/stripe/poser-devises.ts` (geste de Julien, dans son terminal). Il demande une clé
+   RESTREINTE temporaire (Prix et Bons de réduction en écriture, Produits en lecture), montre ce qui manque, attend un OUI, pose, relit et
+   conclut « PRÊT ». Relancé ensuite, il vérifie sans rien écrire. La clé se révoque après. 🔴 Un montant posé ne se change plus.
+2. **La vente ensuite** : `DEVISES_EN_VENTE` dans `ops/scaleway/conteneur-api.json` ET dans les deux workers de
+   `ops/scaleway/docker-compose.workers.yml` (un test les tient égaux), puis un déploiement ordinaire, `migration=aucune`. Rien à poser à la
+   main : ces fichiers l'emportent sur le `.env.prod` et sur les variables du conteneur à chaque déploiement.
+
+Pour fermer : retirer la devise de ces fichiers et déployer. Plus personne n'y entre, les abonnés en place la gardent.
 
 ## ⚠️ Retour arrière d'une image d'avant « écrire en premier » (migration 0252, lot B de 2026-10-23-shopify-numero-qr)
 

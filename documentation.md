@@ -6656,6 +6656,9 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'offre d'un admin, AVANT de rendre la vue ; l'autorisation d'un outil d'IA la propose aussi (`pays`, `src/oauth/autoriser.ts`) ;
   `ChoixDevise` la change. Un refus d'offre (`src/offres/refus.ts`) ne connaît pas l'espace : il dit un prix tant que l'euro est
   seul en vente, puis renvoie à la page Offre. Restent en euros : les recharges, les agences, `/ops`, les tarifs de Meta.
+  `scripts/stripe/poser-devises.ts` pose les montants : il reconnaît nos prix à leur montant en euros et à leur période, ne pose que
+  ce qui manque et s'arrête sur un montant déjà posé autrement. En production, la variable qui suit se déclare dans `ops/scaleway/`,
+  la même pour l'API et les workers (`tests/deploy-scaleway.test.ts`).
   `DEVISES_EN_VENTE` (défaut `eur`, lue par l'API et les workers) ouvre une devise une fois ses montants posés sur CHAQUE prix ;
   l'en retirer n'arrête que les nouveaux. ⚠️ Un montant posé chez Stripe ne se change plus : une révision crée un nouveau prix.
   🔴 **Le Pro se gère depuis la console** (2026-10-26, `src/stripe/gestion-pro.ts`). La vue de l'offre porte `abonnement`

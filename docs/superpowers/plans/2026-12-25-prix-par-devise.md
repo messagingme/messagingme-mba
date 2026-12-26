@@ -132,7 +132,7 @@ rien : `null` se lit euro, et c'est `retenir` qui refuse la devise PROPOSÉE à 
 - 🔴 `lireAbonnementStripe` lit la devise de l'abonnement et le montant de CETTE devise : sinon « Votre formule » risque d'annoncer 49 à qui
   paie 2 990 livres. `tarifDuPro` et la vue de l'offre rendent `devise`.
 - Un montant absent chez Stripe : refus `prix_incoherent` et journal, jamais un repli silencieux en euros.
-- `DEVISES_EN_VENTE` : `eur` obligatoire, code inconnu refusé au démarrage, valeur vide aussi. Dans le conteneur de l'API et, depuis le lot 2, le `.env.prod` des workers (`src/offres/refus.ts`).
+- `DEVISES_EN_VENTE` : `eur` obligatoire, code inconnu refusé au démarrage, valeur vide aussi. Déclarée dans `ops/scaleway/`, pour l'API et les workers (`src/offres/refus.ts`).
 
 **Tests** : un inventaire exige `currency` de chaque appel qui crée une session ou un abonnement ; chaque contrôle refuse un montant faux dans
 chaque devise ; la descente vers Solo et le numéro repris gardent la devise du Pro ; éteint, tout se comporte comme avant.
@@ -178,22 +178,23 @@ de l'espace, pas celle de l'abonnement.
 
 ### Tâche 7 : les montants chez Stripe
 
-`scripts/stripe/poser-devises.mts` lit `TARIFS_HT`, montre l'écart avec Stripe, puis pose les montants manquants, taxe en sus dans chaque devise, sur les dix prix d'abonnement et
+✅ Écrit et essayé sur le compte Stripe de test le 2026-12-26 ; il reste à le lancer sur le vrai compte. `scripts/stripe/poser-devises.ts` lit `TARIFS_HT`, montre l'écart avec Stripe, puis pose les montants manquants, taxe en sus dans chaque devise, sur les dix prix d'abonnement et
 le bon du numéro (`currency_options` aussi : sans elles, Stripe refuse la remise de l'essai hors de l'euro, et Julien est prévenu de la poser). Rejouable, il ne touche jamais un montant en euros. 🔴 Un montant posé est
 définitif : il affiche tout et attend un oui avant d'écrire. **Geste de Julien** : une clé restreinte temporaire (prix et coupons en
-écriture), saisie dans son terminal, puis révoquée. `-- --verifier` relit tout avec la clé de production, sans écrire.
+écriture, produits en lecture), saisie dans son terminal, puis révoquée. Relancé, il vérifie sans rien écrire : pas d'option à part.
 
-🔴 `--verifier` relit aussi le bon du numéro et le prix du numéro recréé à la fin d'un Pro : `ecartDePrix` ne les recoupe pas, un montant oublié
-y bloquerait le passage au Pro ou couperait un numéro.
+🔴 Il relève aussi le bon du numéro et le prix du numéro recréé à la fin d'un Pro : `ecartDePrix` ne les recoupe pas, un montant oublié
+y bloquerait le passage au Pro ou couperait un numéro. Il reconnaît nos prix à leur montant en euros et à leur période, sans lire la configuration de la
+production.
 
 **À régler avant d'ouvrir** (relecture du lot 2, aucun rouge) :
 
 - les textes d'e-mails réécrits dans `/ops` qui disent un prix en toutes lettres (« 3,50 € », « {{prix_pack_mois}} euros ») : les relire en base ;
-- `web/lib/devise.ts` : un pays qui n'a pas répondu se retient aussi pour l'onglet, sinon chaque relecture de l'offre l'attend de nouveau ;
-- `src/worker.ts` : une devise refermée se lit encore dans les e-mails d'un espace sans abonnement, alors que la console le remet en euros ;
-- `web/app/autoriser/page.tsx` : demander le pays à l'ouverture de la page plutôt qu'au clic « Autoriser » (deux secondes au pire).
+- ✅ un pays qui n'a pas répondu se retient aussi pour l'onglet (`web/lib/devise.ts`) ;
+- ✅ une devise refermée ne se lit plus dans les e-mails d'un espace sans abonnement (`src/worker.ts`) ;
+- ✅ la page d'autorisation demande le pays à son ouverture, plus au clic.
 
-L'ordre : lots 1 et 2 en production, montants posés, `--verifier` sans écart, puis `DEVISES_EN_VENTE=eur,usd,gbp,brl,try`.
+L'ordre : lots 1 et 2 en production, montants posés, l'outil relancé qui répond « PRÊT », puis `DEVISES_EN_VENTE=eur,usd,gbp,brl,try`.
 
 ### Tâche 8 : l'essai réel
 
