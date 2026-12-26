@@ -20,8 +20,8 @@ const LIMITES = {
 };
 // Tout ouvert : un écran fermé par l'offre ne montrerait rien, donc ne prouverait rien.
 const LIGNE = { fonctions: [...FONCTIONS_OFFRE], limites: LIMITES };
-const offre = (agence: unknown) => ({
-  offre: 'pro', agence, ...LIGNE, usage: { envoisModelesMois: 3, contacts: 10, automations: 1, membres: 1 },
+const offre = (agence: unknown, free = false) => ({
+  offre: free ? 'free' : 'pro', agence, ...LIGNE, ...(free ? { fonctions: [] } : {}), usage: { envoisModelesMois: 3, contacts: 10, automations: 1, membres: 1 },
   grille: { free: LIGNE, solo: LIGNE, pro: LIGNE, entreprise: LIGNE }, upgradeUrl: 'https://console.e2e.test/offre',
 });
 
@@ -55,14 +55,14 @@ const REPONSES: Readonly<Record<string, unknown>> = {
   '/connexion-numero': { etat: { fourni: null, code: null, connecte: null, abonnement: null }, empreinte: '0123456789abcdef' },
 };
 
-async function api(page: Page, base: string, o: { marque?: unknown; agence?: unknown } = {}) {
+async function api(page: Page, base: string, o: { marque?: unknown; agence?: unknown; free?: boolean } = {}) {
   const demandes: string[] = [];
   await page.route(`${base}/**`, async (route) => {
     const chemin = new URL(route.request().url()).pathname.replace('/api/backend', '');
     demandes.push(chemin);
     const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': '*' }, body: JSON.stringify(b) });
     if (chemin === '/marque') return json({ marque: o.marque ?? null });
-    if (chemin.endsWith('/offre')) return json(offre(o.agence ?? null));
+    if (chemin.endsWith('/offre')) return json(offre(o.agence ?? null, o.free));
     return json(REPONSES[chemin.replace(/^\/tenants\/[^/]+/, '')] ?? {});
   });
   return demandes;
@@ -96,13 +96,16 @@ test('🔴 sans marque validée, la page est neutre, jamais la nôtre', async ({
   expect(await accent(page)).toBe('0 102 170');
 });
 
-for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templates', '/automations', '/agents', '/integrations', '/widgets', '/offre', '/admin', '/compte', '/support', '/securite', '/connecter-whatsapp', '/webhooks', '/developers/keys', '/developers/evenements']) {
-  test(`🔴 ${chemin} : un marchand n’y lit jamais notre nom, ni n’y suit un lien vers nos sites`, async ({ page }) => {
+const CONSOLE = ['/accueil', '/inbox', '/contacts', '/campaigns', '/templates', '/automations', '/agents', '/integrations', '/widgets', '/offre', '/admin', '/compte', '/support', '/securite', '/connecter-whatsapp', '/webhooks', '/developers/keys', '/developers/evenements'];
+/** Ce que la formule Free garde de la console, et un écran qu'elle ferme : la plupart des clients d'une agence y commencent. */
+const FREE = ['/accueil', '/contacts', '/offre', '/compte', '/support', '/developers/keys', '/developers/evenements'];
+for (const [chemin, free] of [...CONSOLE.map((c) => [c, false] as const), ...FREE.map((c) => [c, true] as const)]) {
+  test(`🔴 ${chemin}${free ? ', en formule Free' : ''} : un marchand n’y lit jamais notre nom, ni n’y suit un lien vers nos sites`, async ({ page }) => {
     // Une page qui plante est vide : elle passerait tout ce qui suit sans rien prouver.
     const erreurs: string[] = [];
     page.on('pageerror', (e) => erreurs.push(e.message));
     await session(page);
-    const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+    const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE }, free });
     await page.goto(`${PAUL}${chemin}`);
     await expect(page.getByRole('img', { name: 'Agence Paul' }).first()).toBeAttached();
     await page.waitForLoadState('networkidle');
@@ -143,6 +146,19 @@ test('🔴 « Utiliser avec Claude / ChatGPT » : l’adresse neutre, et aucune 
   await expect(fenetre.getByTestId('ia-adresse-autre')).toHaveText(`${API}/mcp`);
   expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
   await expect(fenetre.getByRole('link')).toHaveCount(0);
+});
+
+test('🔴 l’accueil d’un marchand en formule Free : les quatre onglets, à l’adresse neutre, sans notre plugin ni notre clé', async ({ page }) => {
+  await session(page);
+  await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE }, free: true });
+  await page.goto(`${PAUL}/accueil`);
+  const accueil = page.getByTestId('accueil-free');
+  await expect(accueil.getByTestId('ia-adresse-claude')).toHaveText(`${API}/mcp`);
+  for (const onglet of ['Claude', 'ChatGPT', 'Claude Code', 'Une autre IA']) {
+    await accueil.getByRole('tab', { name: onglet, exact: true }).click();
+    await expect(accueil).toContainText(`${API}/mcp`);
+    expect(await accueil.innerText(), onglet).not.toMatch(NOTRE_NOM);
+  }
 });
 
 test.describe('au téléphone', () => {

@@ -7866,7 +7866,8 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   ChatGPT » y donne l'adresse neutre). Les liens vers nos sites et nos documentations se masquent en un point (`web/app/globals.css`), la
   même liste que les pages fermées par `web/next.config.mjs`. Restent nos captures de la fenêtre de Meta, qui nomme elle-même notre
   application. ⚠️ `web/e2e/marque-console.spec.ts` ouvre chaque page avec du CONTENU et refuse toute erreur : une page neuve qui lit une
-  liste y ajoute sa réponse (`REPONSES`), sinon elle plante et ne prouve rien.
+  liste y ajoute sa réponse (`REPONSES`), sinon elle plante et ne prouve rien. Il relit aussi, en formule Free, les écrans qu'elle garde
+  (`FREE`) : l'accueil y montre tout autre chose.
 - 🔴 **Un e-mail à une personne d'un marchand porte une `Signature`** (`src/agences/signature.ts`, donnée par
   `AdressesDesEspaces.signature`) : nom, logo et couleur de l'agence, expéditeur `ne-pas-repondre@DOMAINE_AGENCES`, réponses à son
   support. Une signature illisible retient l'e-mail, jamais un repli à notre nom. Le domaine se fait autoriser chez Resend AVANT de

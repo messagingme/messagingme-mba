@@ -6,6 +6,7 @@ import { Bouton } from './Bouton';
 import { OngletsIA } from './UtiliserAvecIA';
 import { Bloc } from './doc-api/elements';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { DROITS_CLE_APPLICATION, createApiKey } from '@/lib/api';
 import { COMMANDE_DEMARRAGE, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP, VARIABLE_CLE } from '@/lib/demarrer';
 
@@ -14,9 +15,12 @@ import { COMMANDE_DEMARRAGE, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP, VARIABLE_CLE 
  * plugin, créer la clé de son application, lancer la mise en service. La fin du tunnel (`/demarrer`) et l'accueil d'une
  * Free, qui n'a pas d'autre console, montrent les mêmes trois sections : une seule source. Les autres IA (Claude, ChatGPT,
  * ou une autre) sont à côté, dans les onglets de la fenêtre `UtiliserAvecIA`.
+ *
+ * 🔴 CHEZ LE CLIENT D'UNE AGENCE, ces onglets seuls, à l'adresse neutre : notre plugin et la variable de la clé portent notre nom.
  */
 export function PiloterDepuisClaude({ tenantId, isAdmin }: { tenantId: string; isAdmin: boolean }) {
   const t = useT();
+  const chezNous = useChezNous();
   // La clé n'existe qu'une fois créée, et le serveur ne la rend qu'à ce moment-là : elle vit dans l'état du composant.
   const [cle, setCle] = useState<{ enCours: boolean; valeur: string | null; erreur: string | null }>({ enCours: false, valeur: null, erreur: null });
   const creerCle = async () => {
@@ -29,6 +33,8 @@ export function PiloterDepuisClaude({ tenantId, isAdmin }: { tenantId: string; i
       setCle({ enCours: false, valeur: null, erreur: err instanceof Error ? err.message : t('Une erreur est survenue', 'Something went wrong') });
     }
   };
+
+  if (!chezNous) return <section className="mt-4 space-y-4 rounded-carte border border-ink-200 bg-white p-5"><OngletsIA /></section>;
 
   const claudeCode = (
     <>

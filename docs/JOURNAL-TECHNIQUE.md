@@ -50,6 +50,9 @@ voisine. En direct, sans agent, aucun déploiement d'API.
   donnait notre adresse et les commandes de notre plugin, un agent IA sur le modèle par défaut portait notre logo, et le téléphone proposait
   notre film.
 - **La règle** : un essai qui affirme une absence prouve d'abord que la page est pleine.
+- **Et que c'est la bonne page.** L'essai ouvrait toute la console, donc jamais l'accueil d'une Free, où la plupart des clients d'une
+  agence commencent : il y restait notre plugin et `MESSAGINGME_API_KEY`. Vu le même jour en relisant le lot d'un pair sur ces onglets.
+  L'accueil d'un marchand en Free ne montre plus que les onglets des IA, à l'adresse neutre ; sa clé se crée dans « Clés d'API ».
 
 ## 2026-12-26 : la console, Claude et les e-mails disent le prix dans la devise de l'espace, encore éteint
 
