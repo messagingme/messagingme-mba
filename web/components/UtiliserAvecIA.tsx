@@ -7,9 +7,8 @@ import { Modale } from './Modale';
 import { MbaTabs } from './MbaTabs';
 import { Bloc, Etapes } from './doc-api/elements';
 import { useT } from '@/lib/i18n';
-import { ADRESSE_MCP, COMMANDES_PLUGIN, COMMANDE_DEMARRAGE, SERVEUR_PLUGIN_MCP } from '@/lib/demarrer';
-import { DOMAINE_AGENCES } from '@/lib/marque';
-import { useChezNous } from '@/lib/marque-contexte';
+import { COMMANDES_PLUGIN, COMMANDE_DEMARRAGE, SERVEUR_PLUGIN_MCP } from '@/lib/demarrer';
+import { useAdresseApi, useChezNous } from '@/lib/marque-contexte';
 
 /**
  * « UTILISER AVEC CLAUDE / CHATGPT » (demande de Julien, 2026-11-19) : l'entrée posée en bas de la barre, au-dessus de
@@ -36,7 +35,7 @@ const SERVEUR_NEUTRE = 'console';
 export function UtiliserAvecIA() {
   const t = useT();
   const chezNous = useChezNous();
-  const adresse = chezNous ? ADRESSE_MCP : `https://api.${DOMAINE_AGENCES}/mcp`;
+  const adresse = `${useAdresseApi()}/mcp`;
   const [ouverte, setOuverte] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>('claude');
 

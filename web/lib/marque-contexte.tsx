@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { BASE } from './http';
+import { API_PUBLIQUE } from './demarrer';
 import { ATTENDENT_EVENT } from './guet';
 import { DOMAINE_AGENCES, NOM_NEUTRE, echelleDe, estAdresseDAgence, lireMarque, poserNomAffiche, type Marque } from './marque';
 import { MARQUE_ESPACE_EVENT, type AgenceTenante } from './offre';
@@ -18,6 +19,8 @@ const Ctx = createContext<MarqueAffichee>(NOUS);
 export const useMarque = (): MarqueAffichee => useContext(Ctx);
 /** Sûrement chez nous : ce qui ne vaut que sous notre nom (Google, inscription libre, mesure, notre accroche) l'attend. */
 export const useChezNous = (): boolean => { const { nom, sue } = useMarque(); return sue && nom === null; };
+/** L'API à montrer et à copier : la nôtre, ou l'adresse neutre chez le client d'une agence, même entré par notre console. */
+export const useAdresseApi = (): string => (useChezNous() ? API_PUBLIQUE : `https://api.${DOMAINE_AGENCES}`);
 
 export function MarqueProvider({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<MarqueAffichee>(DOMAINE_AGENCES === '' ? NOUS : INCONNUE);

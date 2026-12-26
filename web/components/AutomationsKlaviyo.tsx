@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { createApiKey, listApiKeys, listTemplates, listWorkflows, type TemplateSummary, type WorkflowSummary } from '@/lib/api';
-import { API_PUBLIQUE } from '@/lib/demarrer';
 import { varCountOf } from '@/lib/fields';
-import { BASE } from '@/lib/http';
 import { useT } from '@/lib/i18n';
+import { useAdresseApi } from '@/lib/marque-contexte';
 import {
   DROITS_CLE_KLAVIYO, NOM_CLE_KLAVIYO, TAGS_PROFIL, cheminEvenementValide, enTetesDuWebhook, texteDuCorps,
   type CibleFlow, type CleProfil, type ValeurVariable,
@@ -22,8 +21,6 @@ import { Squelette } from '@/components/Squelette';
  * l'adresse est celle de l'envoi public, et la clé, une clé d'API ordinaire au seul droit `sends:create`.
  */
 
-/** L'adresse que Klaviyo appelle : l'API publique, jamais la console (`/v1` n'est pas servi par Vercel). */
-const ADRESSE_ENVOI = `${BASE.startsWith('http') ? BASE : API_PUBLIQUE}/v1/sends`;
 /** Les deux en-têtes, dans l'ordre de `enTetesDuWebhook` : le type du corps, puis la clé (dont la valeur attend sa création). */
 const [EN_TETE_TYPE, EN_TETE_CLE] = enTetesDuWebhook('') as [{ cle: string; valeur: string }, { cle: string; valeur: string }];
 
@@ -53,6 +50,8 @@ function valeurDe(l: Ligne): ValeurVariable {
 
 export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
   const t = useT();
+  /** L'adresse que Klaviyo appelle : l'API publique, jamais la console (`/v1` n'est pas servi par Vercel). */
+  const adresseEnvoi = `${useAdresseApi()}/v1/sends`;
   const [modeles, setModeles] = useState<TemplateSummary[]>([]);
   const [scenarios, setScenarios] = useState<WorkflowSummary[]>([]);
   const [cleExistante, setCleExistante] = useState(false);
@@ -206,7 +205,7 @@ export function AutomationsKlaviyo({ tenantId }: { tenantId: string }) {
 
       <section className="space-y-4 rounded-carte border border-ink-200 bg-white p-4" data-testid="klaviyo-a-coller">
         <h2 className="text-sm font-medium text-ink-900">{t('3. À coller dans l’action Webhook du flow', '3. To paste into the flow’s Webhook action')}</h2>
-        <Copiable titre="Destination URL" valeur={ADRESSE_ENVOI} testid="klaviyo-adresse" />
+        <Copiable titre="Destination URL" valeur={adresseEnvoi} testid="klaviyo-adresse" />
         <div className="space-y-2">
           <p className="text-sm text-ink-900">{t('Premier en-tête (« + Add Headers »)', 'First header (“+ Add Headers”)')}</p>
           <Copiable titre="Key" valeur={EN_TETE_TYPE.cle} testid="klaviyo-entete-type-nom" />

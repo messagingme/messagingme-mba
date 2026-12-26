@@ -108,6 +108,7 @@ for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templat
     await page.waitForLoadState('networkidle');
     // Les appels portant la session ont abouti : sans eux, l'écran serait vide et ne prouverait rien.
     expect(demandes.some((d) => d.endsWith('/offre'))).toBe(true);
+    expect(new URL(page.url()).pathname.startsWith(chemin), page.url()).toBe(true);
     expect(await page.locator('body').innerText()).not.toMatch(NOTRE_NOM);
     // Ce qui se voit sans être un texte : exemples grisés, infobulles, images ; et où mènent les liens.
     const vus = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility()).map((e) => ({
@@ -215,6 +216,9 @@ test('🔴 par notre adresse, un marchand voit la marque de son agence, et un cl
   await page.goto('/contacts');
   await expect(page.getByRole('img', { name: 'Agence Paul' }).first()).toBeVisible();
   await expect(page).toHaveTitle('Agence Paul');
+  // L'adresse qu'il copie chez Klaviyo est la neutre, même entré par notre console.
+  await page.goto('/automations/klaviyo');
+  await expect(page.getByTestId('klaviyo-adresse')).toHaveText(`${API}/v1/sends`);
   await page.unroute('http://127.0.0.1:3000/api/backend/**');
   await api(page, 'http://127.0.0.1:3000/api/backend');
   await page.goto('/contacts');
