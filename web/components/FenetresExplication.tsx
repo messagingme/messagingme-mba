@@ -5,6 +5,7 @@ import { ListeConversations } from '@/components/MaquettesTelephone';
 import { Modale } from '@/components/Modale';
 import { dateDeLaGrille, GRILLE_META_FRANCE, prixEnEuros } from '@/lib/grille-meta';
 import { useLocale, useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from '@/lib/partage/aide-connexion';
 import { FENETRE_COMPTE_META, FENETRE_NOM, FENETRE_PAIEMENT } from '@/lib/questions-numero';
 
@@ -60,22 +61,23 @@ export function FenetrePaiement({ ligneDeCredit, onClose }: {
 /**
  * « Qu'est-ce qu'un compte Meta Business ? » : la capture de Julien (l'accueil de Meta Business Suite du portefeuille
  * « Messaging Me »), un rond sur le nom du compte, une flèche sur son menu, trois lignes. Les repères sont posés en
- * pourcentages de l'image (1320 sur 445), ils suivent sa taille.
+ * pourcentages de l'image (1320 sur 445), ils suivent sa taille. Chez une agence, les lignes seules : la capture porte notre nom.
  */
 export function FenetreCompteMeta({ onClose }: { onClose: () => void }) {
   const t = useT();
   const F = FENETRE_COMPTE_META;
+  const chezNous = useChezNous();
   return (
     <Modale titre={t(F.titre.fr, F.titre.en)} taille="large" onClose={onClose} testId="fenetre-compte-meta">
-      <div className="relative overflow-hidden rounded-carte border border-ink-200">
+      {chezNous && <div className="relative mb-4 overflow-hidden rounded-carte border border-ink-200">
         {/* eslint-disable-next-line @next/next/no-img-element -- une capture fixe, déjà au bon format */}
         <img src={F.image} alt={t(F.alt.fr, F.alt.en)} width={1320} height={445} className="block h-auto w-full" />
         <span data-testid="repere-portefeuille" aria-hidden className="absolute rounded-full border-2 border-danger-600" style={{ left: '12.6%', top: '0.5%', width: '11.4%', height: '10%' }} />
         <span data-testid="repere-menu" aria-hidden className="absolute text-danger-600" style={{ left: '12.4%', top: '52%' }}>
           <Icone nom="designer" taille="grande" />
         </span>
-      </div>
-      <ul className="mt-4 space-y-1.5 text-sm text-ink-700">
+      </div>}
+      <ul className="space-y-1.5 text-sm text-ink-700">
         {F.lignes.map((l) => (
           <li key={l.fr} className="flex gap-2">
             <Icone nom="valide" taille="ligne" className="mt-0.5 shrink-0 text-succes" />

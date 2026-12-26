@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-26 : six pages d'un client d'agence n'étaient jamais vraiment regardées
+
+L'essai qui garantit qu'un client d'agence ne lit jamais notre nom répondait un objet vide à presque tout. Six pages sur dix-huit plantaient
+sur cette réponse, et une page plantée ne montre ni nom, ni lien, ni prix : l'essai passait, ou rougissait au hasard. Signalé par une session
+voisine. En direct, sans agent, aucun déploiement d'API.
+
+- **De vraies réponses et zéro erreur tolérée** ont suffi à trouver ce que l'essai cachait : deux entrées de menu et plusieurs guides qui
+  ramenaient à l'accueil, notre nom dans un exemple d'adresse.
+- **Regarder au-delà du texte** (images, exemples grisés, fenêtres) a trouvé le plus grave : la fenêtre « Utiliser avec Claude / ChatGPT »
+  donnait notre adresse et les commandes de notre plugin, un agent IA sur le modèle par défaut portait notre logo, et le téléphone proposait
+  notre film.
+- **La règle** : un essai qui affirme une absence prouve d'abord que la page est pleine.
+
 ## 2026-12-26 : la console, Claude et les e-mails disent le prix dans la devise de l'espace, encore éteint
 
 Lot 2 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Écrit en direct, une relecture. Rien ne se voit tant que `DEVISES_EN_VENTE`

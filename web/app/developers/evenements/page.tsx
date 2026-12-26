@@ -138,7 +138,7 @@ function WebhooksSortants({ session }: { session: Session }) {
 
       <div className="rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.creerAdresseSortante}>
         <div className="mb-3 text-sm font-medium text-ink-900">{t('Nouvelle adresse', 'New address')}</div>
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://app.exemple.fr/webhooks/messagingme" className={inputCls} data-testid="evt-url" />
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://app.exemple.fr/webhooks/whatsapp" className={inputCls} data-testid="evt-url" />
         <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('Description (facultative)', 'Description (optional)')} className={`${inputCls} mt-2`} maxLength={200} />
         <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
           {(liste?.types ?? []).map((ty) => (

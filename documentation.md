@@ -7861,7 +7861,12 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   puis celle de l'espace ouvert, et `useT` comme `dire` remplacent notre nom par celui de l'agence : c'est le seul endroit, un texte
   écrit hors de `t(...)` y échappe et `tests/web-marque-agence.test.ts` le refuse. `useTEcranTiers` garde notre nom quand le texte
   cite un écran de Meta ou de HubSpot, où notre application le porte. `useChezNous` ferme ce qui n'existe que chez nous :
-  inscription libre, Google (connexion, Gmail, Sheets), mesure des pages d'entrée, centre d'aide, liens vers nos sites, délais promis.
+  inscription libre, Google (connexion, Gmail, Sheets), mesure des pages d'entrée, centre d'aide, liens vers nos sites, délais promis,
+  nos films et nos captures, notre logo sur un agent IA, l'adresse de notre API et les commandes de notre plugin (« Utiliser avec Claude /
+  ChatGPT » y donne l'adresse neutre). Les liens vers nos sites et nos documentations se masquent en un point (`web/app/globals.css`), la
+  même liste que les pages fermées par `web/next.config.mjs`. Restent nos captures de la fenêtre de Meta, qui nomme elle-même notre
+  application. ⚠️ `web/e2e/marque-console.spec.ts` ouvre chaque page avec du CONTENU et refuse toute erreur : une page neuve qui lit une
+  liste y ajoute sa réponse (`REPONSES`), sinon elle plante et ne prouve rien.
 - 🔴 **Un e-mail à une personne d'un marchand porte une `Signature`** (`src/agences/signature.ts`, donnée par
   `AdressesDesEspaces.signature`) : nom, logo et couleur de l'agence, expéditeur `ne-pas-repondre@DOMAINE_AGENCES`, réponses à son
   support. Une signature illisible retient l'e-mail, jamais un repli à notre nom. Le domaine se fait autoriser chez Resend AVANT de

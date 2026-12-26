@@ -7,7 +7,9 @@ import { Modale } from './Modale';
 import { MbaTabs } from './MbaTabs';
 import { Bloc, Etapes } from './doc-api/elements';
 import { useT } from '@/lib/i18n';
-import { API_PUBLIQUE, COMMANDES_PLUGIN, COMMANDE_DEMARRAGE, SERVEUR_PLUGIN_MCP } from '@/lib/demarrer';
+import { ADRESSE_MCP, COMMANDES_PLUGIN, COMMANDE_DEMARRAGE, SERVEUR_PLUGIN_MCP } from '@/lib/demarrer';
+import { DOMAINE_AGENCES } from '@/lib/marque';
+import { useChezNous } from '@/lib/marque-contexte';
 
 /**
  * « UTILISER AVEC CLAUDE / CHATGPT » (demande de Julien, 2026-11-19) : l'entrée posée en bas de la barre, au-dessus de
@@ -17,6 +19,9 @@ import { API_PUBLIQUE, COMMANDES_PLUGIN, COMMANDE_DEMARRAGE, SERVEUR_PLUGIN_MCP 
  * de la console, où `/mcp` rend 404). Une clé ouvrirait MOINS d'outils (ceux qui agissent au nom d'une personne exigent
  * OAuth) : la proposer ici serait le mauvais conseil. Le détail et le chemin à clé restent sur Developers > Serveur MCP.
  *
+ * 🔴 CHEZ LE CLIENT D'UNE AGENCE, l'adresse neutre et la commande ordinaire de Claude Code : notre adresse et notre plugin portent
+ * notre nom.
+ *
  * ⚠️ RÉSERVÉE AUX ADMINS par l'appelant (décision de Julien) : seul un administrateur peut autoriser la connexion.
  *
  * ⚠️ Les menus de Claude et de ChatGPT sont ceux de leurs aides au 2026-11-19 (Anthropic : Personnaliser > Connecteurs ;
@@ -25,10 +30,13 @@ import { API_PUBLIQUE, COMMANDES_PLUGIN, COMMANDE_DEMARRAGE, SERVEUR_PLUGIN_MCP 
 
 type Onglet = 'claude' | 'chatgpt' | 'claude-code';
 
-export const ADRESSE_MCP = `${API_PUBLIQUE}/mcp`;
+/** Le nom du serveur dans Claude Code, chez le client d'une agence. */
+const SERVEUR_NEUTRE = 'console';
 
 export function UtiliserAvecIA() {
   const t = useT();
+  const chezNous = useChezNous();
+  const adresse = chezNous ? ADRESSE_MCP : `https://api.${DOMAINE_AGENCES}/mcp`;
   const [ouverte, setOuverte] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>('claude');
 
@@ -84,7 +92,7 @@ export function UtiliserAvecIA() {
                   </li>
                   <li className="space-y-2">
                     <p>{t('Nom : Messaging Me. Adresse du serveur :', 'Name: Messaging Me. Server URL:')}</p>
-                    <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-claude">{ADRESSE_MCP}</Bloc>
+                    <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-claude">{adresse}</Bloc>
                   </li>
                   <li>
                     {t(
@@ -105,7 +113,7 @@ export function UtiliserAvecIA() {
                   </li>
                   <li className="space-y-2">
                     <p>{t('Nom : Messaging Me. Server URL :', 'Name: Messaging Me. Server URL:')}</p>
-                    <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-chatgpt">{ADRESSE_MCP}</Bloc>
+                    <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-chatgpt">{adresse}</Bloc>
                   </li>
                   <li>
                     {t(
@@ -124,34 +132,48 @@ export function UtiliserAvecIA() {
 
               {onglet === 'claude-code' && (
                 <Etapes>
-                  <li className="space-y-2">
-                    <p>{t('Installez le plugin, une commande après l’autre :', 'Install the plugin, one command after the other:')}</p>
-                    {COMMANDES_PLUGIN.map((c, i) => (
-                      <Bloc key={c} legende={t(`Commande ${i + 1}`, `Command ${i + 1}`)}>{c}</Bloc>
-                    ))}
-                  </li>
+                  {chezNous ? (
+                    <li className="space-y-2">
+                      <p>{t('Installez le plugin, une commande après l’autre :', 'Install the plugin, one command after the other:')}</p>
+                      {COMMANDES_PLUGIN.map((c, i) => (
+                        <Bloc key={c} legende={t(`Commande ${i + 1}`, `Command ${i + 1}`)}>{c}</Bloc>
+                      ))}
+                    </li>
+                  ) : (
+                    <li className="space-y-2">
+                      <p>{t('Ajoutez le serveur, dans un terminal :', 'Add the server, in a terminal:')}</p>
+                      <Bloc legende={t('Commande', 'Command')}>{`claude mcp add --transport http ${SERVEUR_NEUTRE} ${adresse}`}</Bloc>
+                    </li>
+                  )}
                   <li>
                     {t('Autorisez : ', 'Authorize: ')}<code className="font-mono text-ink-900">/mcp</code>
-                    {t(', choisissez ', ', pick ')}<code className="font-mono text-ink-900">{SERVEUR_PLUGIN_MCP}</code>
+                    {t(', choisissez ', ', pick ')}<code className="font-mono text-ink-900">{chezNous ? SERVEUR_PLUGIN_MCP : SERVEUR_NEUTRE}</code>
                     {t(', puis « Authenticate », et choisissez cet espace.', ', then “Authenticate”, and pick this workspace.')}
                   </li>
-                  <li className="space-y-2">
-                    <p>{t('Lancez la mise en service guidée :', 'Start the guided setup:')}</p>
-                    <Bloc legende={t('Commande', 'Command')}>{COMMANDE_DEMARRAGE}</Bloc>
-                  </li>
+                  {chezNous && (
+                    <li className="space-y-2">
+                      <p>{t('Lancez la mise en service guidée :', 'Start the guided setup:')}</p>
+                      <Bloc legende={t('Commande', 'Command')}>{COMMANDE_DEMARRAGE}</Bloc>
+                    </li>
+                  )}
                 </Etapes>
               )}
             </div>
 
             <p className="border-t border-ink-100 pt-3 text-xs text-ink-500">
               {t(
-                'Seul un administrateur de l’espace peut autoriser la connexion. Retirer l’accès : Developers > Clés d’API. Cursor, VS Code et les autres clients : ',
-                'Only a workspace administrator can authorize the connection. To remove access: Developers > API keys. Cursor, VS Code and other clients: ',
+                'Seul un administrateur de l’espace peut autoriser la connexion. Retirer l’accès : Developers > Clés d’API.',
+                'Only a workspace administrator can authorize the connection. To remove access: Developers > API keys.',
               )}
-              <Link href="/developers/mcp" onClick={() => setOuverte(false)} className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
-                {t('Serveur MCP', 'MCP server')}
-              </Link>
-              .
+              {chezNous && (
+                <>
+                  {' '}{t('Cursor, VS Code et les autres clients : ', 'Cursor, VS Code and other clients: ')}
+                  <Link href="/developers/mcp" onClick={() => setOuverte(false)} className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
+                    {t('Serveur MCP', 'MCP server')}
+                  </Link>
+                  .
+                </>
+              )}
             </p>
           </div>
         </Modale>,

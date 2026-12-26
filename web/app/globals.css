@@ -43,8 +43,12 @@ body {
 }
 
 /* Chez une agence, aucun lien ne mène à nos sites (aide, tarifs, conditions) : ils portent notre nom. Nos adresses seulement :
-   le lien d'un client dont le nom ressemble au nôtre reste. */
-html[data-marque='agence'] :is(a[href^='https://messagingme.'], a[href*='.messagingme.'], a[href*='@messagingme.']) {
+   le lien d'un client dont le nom ressemble au nôtre reste. Ni à nos documentations, que `next.config.mjs` ferme sous son
+   adresse : le lien ramènerait à l'accueil. */
+html[data-marque='agence'] :is(
+  a[href^='https://messagingme.'], a[href*='.messagingme.'], a[href*='@messagingme.'],
+  a[href^='/developers/api'], a[href^='/developers/mcp'], a[href^='/tuto-']
+) {
   display: none;
 }
 

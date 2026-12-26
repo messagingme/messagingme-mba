@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { useT } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { estTelephone } from '@/lib/conseil-ordinateur';
 import { GARDER_APPLICATION_COURT } from '@/lib/questions-numero';
 import { redirectionPossible } from '@/lib/connexion-numero';
@@ -102,6 +103,7 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
   aPortee?: boolean;
 }) {
   const t = useT();
+  const chezNous = useChezNous();
   /** `null` : pas encore lu, rien ne s'affiche (la ligne de l'ordinateur clignoterait sur un téléphone). */
   const [telephone, setTelephone] = useState<boolean | null>(null);
   const [redirection, setRedirection] = useState(false);
@@ -133,8 +135,9 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
           ))}
         </ol>
         {/* Replié : un film vertical déployé repousserait le bouton du départ hors de l'écran. Un vrai bouton, avec son
-            rond de lecture (Julien, 2026-12-22) : une barre de texte ne disait pas qu'une vidéo s'ouvrait. Il la lance. */}
-        <details className="mt-4" onToggle={(e) => { if (e.currentTarget.open) void film.current?.play().catch(() => undefined); else film.current?.pause(); }}>
+            rond de lecture (Julien, 2026-12-22) : une barre de texte ne disait pas qu'une vidéo s'ouvrait. Il la lance. Notre film montre
+            notre nom : pas chez une agence. */}
+        {chezNous && <details className="mt-4" onToggle={(e) => { if (e.currentTarget.open) void film.current?.play().catch(() => undefined); else film.current?.pause(); }}>
           <summary data-testid="voir-film-connexion" className="flex cursor-pointer list-none items-center gap-3 rounded-controle bg-white p-3 text-brand-700 shadow-mm-lg active:bg-brand-100 [&::-webkit-details-marker]:hidden">
             <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-brand-600">
               <span className="ml-1 border-y-[10px] border-l-[16px] border-y-transparent border-l-white" />
@@ -147,7 +150,7 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
           <video ref={film} data-testid="film-connexion-telephone" className="mt-2 w-full rounded-controle bg-black" controls muted playsInline preload="none"
             src={t('/films/connecter-telephone.mp4', '/films/connecter-telephone.en.mp4')}
             poster={t('/films/connecter-telephone.webp', '/films/connecter-telephone.en.webp')} />
-        </details>
+        </details>}
       </div>
     );
   }

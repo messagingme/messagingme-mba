@@ -12,6 +12,8 @@ const PAUL = 'http://paul.agences.localhost:3000';
 const API = 'https://api.agences.localhost';
 const MARQUE = { nom: 'Agence Paul', couleur: '#8a1c5b', emailSupport: 'aide@paul.test', logo: null };
 const NOTRE_NOM = /messaging ?me/i;
+/** Les pages que `next.config.mjs` ferme sous l'adresse d'une agence : un lien vers elles ramènerait à l'accueil. */
+const FERMEES = /^\/(ops|signup|demarrer|paiement-recu|tuto-|llms|developers\/(api|mcp))/;
 const LIMITES = {
   utilisateurs: 5, admins: 5, contacts: 10000, envoisModelesMois: null, automations: null, suppressionsJour: null, adressesWebhook: 5,
   journalWebhooksJours: 30, conservationJours: 365, badge: false, numeroInclus: false,
@@ -23,6 +25,36 @@ const offre = (agence: unknown) => ({
   grille: { free: LIGNE, solo: LIGNE, pro: LIGNE, entreprise: LIGNE }, upgradeUrl: 'https://console.e2e.test/offre',
 });
 
+/**
+ * Ce que l'API rend à ces pages, avec du contenu : `{}` à la place d'une liste fait planter la page, et une page plantée ne montre ni
+ * notre nom ni un prix, donc l'essai la croyait juste.
+ */
+const LE = '2026-12-01T09:00:00.000Z';
+const REPONSES: Readonly<Record<string, unknown>> = {
+  '/campaigns': { campaigns: [{ id: 'c1', name: 'Soldes d’hiver', category: 'marketing', status: 'completed', phoneNumberId: 'pn-1', templateName: 'soldes', templateLanguage: 'fr', workflowName: null, webhookId: null, webhookName: null, createdAt: LE, scheduledAt: null, archivedAt: null, counts: { total: 12, pending: 0, sent: 12, delivered: 11, read: 8, failed: 1, skipped: 0 } }] },
+  '/campaign-drafts': { drafts: [] },
+  '/stats/templates': { templates: [] },
+  '/stats/cost/campaigns': { campaigns: [] },
+  '/templates': { templates: [{ id: 'm1', name: 'soldes', status: 'APPROVED', category: 'MARKETING', language: 'fr', body: 'Bonjour, les soldes commencent.', headerFormat: null }] },
+  '/dossiers': { dossiers: [], rangement: {} },
+  '/automations': { automations: [{ id: 'a1', name: 'Mot-clé promo', enabled: true, triggerKind: 'keyword', triggerConfig: { keywords: ['promo'], match: 'contains' }, conditionGroup: null, workflowId: 'w1', startNodeId: null, cooldownSeconds: null }] },
+  '/automations/actions-agent': { actions: [] },
+  '/workflows': { workflows: [{ id: 'w1', name: 'Bienvenue', status: 'published', updatedAt: LE }] },
+  '/user-fields': { fields: [] },
+  '/champs-fiche': { champs: [] },
+  '/tags': { tags: [] },
+  '/agents': { agents: [{ id: 'ag1', label: 'Agent boutique', status: 'active', sorties: [], modele: 'zai/glm-4.7-flash' }] },
+  '/agents/modeles': { parDefaut: 'zai/glm-4.7-flash', modeles: [] },
+  '/users': { users: [{ id: 'u1', email: 'marie@e2e.test', name: 'Marie', role: 'admin', disabled: false, pending: false, createdAt: LE, lastLoginAt: LE }, { id: 'u2', email: 'paul@paul.test', name: 'Paul', role: 'admin', disabled: false, pending: false, agence: true, createdAt: LE, lastLoginAt: LE }] },
+  '/groupes': { groupes: [] },
+  '/nom': { nom: 'Boutique de Marie' },
+  '/second-facteur': { exigePourLesAdmins: false },
+  '/api-keys': { keys: [{ id: 'k1', name: 'Mon site', scopes: ['contacts:write', 'sends:create'], createdAt: LE, lastUsedAt: null, revokedAt: null }] },
+  '/oauth/autorisations': { autorisations: [] },
+  '/evenements/adresses': { adresses: [{ id: 'e1', url: 'https://marie.test/webhook', description: 'Mon site', types: ['message.received'], active: true, creeLe: LE, ancienSecretJusqua: null, derniereLivraisonLe: LE, enReessai: 0, echecs: 0 }], limite: 5, types: ['message.received', 'contact.opted_out'], typesParDefaut: ['message.received'], chiffrementPret: true },
+  '/connexion-numero': { etat: { fourni: null, code: null, connecte: null, abonnement: null }, empreinte: '0123456789abcdef' },
+};
+
 async function api(page: Page, base: string, o: { marque?: unknown; agence?: unknown } = {}) {
   const demandes: string[] = [];
   await page.route(`${base}/**`, async (route) => {
@@ -31,7 +63,7 @@ async function api(page: Page, base: string, o: { marque?: unknown; agence?: unk
     const json = (b: unknown) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': '*' }, body: JSON.stringify(b) });
     if (chemin === '/marque') return json({ marque: o.marque ?? null });
     if (chemin.endsWith('/offre')) return json(offre(o.agence ?? null));
-    return json({});
+    return json(REPONSES[chemin.replace(/^\/tenants\/[^/]+/, '')] ?? {});
   });
   return demandes;
 }
@@ -66,6 +98,9 @@ test('🔴 sans marque validée, la page est neutre, jamais la nôtre', async ({
 
 for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templates', '/automations', '/agents', '/integrations', '/widgets', '/offre', '/admin', '/compte', '/support', '/securite', '/connecter-whatsapp', '/webhooks', '/developers/keys', '/developers/evenements']) {
   test(`🔴 ${chemin} : un marchand n’y lit jamais notre nom, ni n’y suit un lien vers nos sites`, async ({ page }) => {
+    // Une page qui plante est vide : elle passerait tout ce qui suit sans rien prouver.
+    const erreurs: string[] = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
     await session(page);
     const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
     await page.goto(`${PAUL}${chemin}`);
@@ -74,12 +109,56 @@ for (const chemin of ['/accueil', '/inbox', '/contacts', '/campaigns', '/templat
     // Les appels portant la session ont abouti : sans eux, l'écran serait vide et ne prouverait rien.
     expect(demandes.some((d) => d.endsWith('/offre'))).toBe(true);
     expect(await page.locator('body').innerText()).not.toMatch(NOTRE_NOM);
-    expect(await page.locator('a[href*="messagingme"]:visible').count()).toBe(0);
+    // Ce qui se voit sans être un texte : exemples grisés, infobulles, images ; et où mènent les liens.
+    const vus = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility()).map((e) => ({
+      attributs: ['placeholder', 'title', 'aria-label', 'alt', 'src', 'poster'].map((a) => e.getAttribute(a) ?? '').join(' '),
+      lien: e instanceof HTMLAnchorElement ? e.getAttribute('href') ?? '' : '',
+    })));
+    expect(vus.filter((v) => NOTRE_NOM.test(`${v.attributs} ${v.lien}`))).toEqual([]);
+    expect(vus.map((v) => v.lien).filter((l) => FERMEES.test(l))).toEqual([]);
     // Ni aucun de nos prix : c'est son agence qui lui vend, même quand un état ne se lit pas (`{}` ici).
     expect(await page.locator('body').innerText()).not.toMatch(/\d\s*€/);
     await expect(page).toHaveTitle('Agence Paul');
+    expect(erreurs).toEqual([]);
   });
 }
+
+test('🔴 « Utiliser avec Claude / ChatGPT » : l’adresse neutre, et aucune commande à notre nom', async ({ page }) => {
+  await session(page);
+  await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+  await page.goto(`${PAUL}/contacts`);
+  await page.getByTestId('utiliser-avec-ia').click();
+  const fenetre = page.getByTestId('fenetre-utiliser-avec-ia');
+  await expect(fenetre.getByTestId('ia-adresse-claude')).toHaveText(`${API}/mcp`);
+  expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
+  await fenetre.getByRole('tab', { name: 'ChatGPT' }).click();
+  await expect(fenetre.getByTestId('ia-adresse-chatgpt')).toHaveText(`${API}/mcp`);
+  expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
+  await fenetre.getByRole('tab', { name: 'Claude Code' }).click();
+  await expect(fenetre.getByTestId('ia-onglet-claude-code')).toContainText(`claude mcp add --transport http console ${API}/mcp`);
+  expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
+  await expect(fenetre.getByRole('link')).toHaveCount(0);
+});
+
+test.describe('au téléphone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('🔴 connecter WhatsApp : ni notre film, ni la capture de notre compte Meta', async ({ page }) => {
+    await session(page);
+    await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+    await page.goto(`${PAUL}/connecter-whatsapp`);
+    await page.getByTestId('compte-meta-quoi').click();
+    const fenetre = page.getByTestId('fenetre-compte-meta');
+    await expect(fenetre.getByRole('listitem').first()).toBeVisible();
+    await expect(fenetre.getByRole('img')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByTestId('question-compte-oui').click();
+    await page.getByTestId('question-application-oui').click();
+    await page.getByTestId('question-meme-numero-oui').click();
+    await expect(page.getByTestId('preparation-code-acces').getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByTestId('voir-film-connexion')).toHaveCount(0);
+  });
+});
 
 test('🔴 ce que l’agence a réglé en plus : la phrase de la connexion, le menu à sa couleur, et « Aide » vers sa page', async ({ page }) => {
   const plus = { ...MARQUE, accueil: 'Bienvenue chez Paul', menuFonce: true, lienAide: 'https://paul.test/aide' };

@@ -166,7 +166,7 @@ const nextConfig = {
       { source: '/mba', destination: '/mba/parametres', permanent: false },
       { source: '/dashboard/erreurs', destination: '/securite/erreurs', permanent: false },
       // 🔴 SOUS L'ADRESSE D'UNE AGENCE, les pages qui n'existent qu'à notre nom : l'exploitation, l'inscription libre, la vente,
-      // les documentations publiques. Et notre icône, que chaque page appelle.
+      // les documentations publiques (leurs liens y sont masqués, `app/globals.css`). Et notre icône, que chaque page appelle.
       ...(domaineAgences === '' ? [] : [
         ...['/ops', '/signup', '/demarrer', '/paiement-recu', '/tuto-hubspot', '/tuto-salesforce', '/developers/api/:reste*', '/developers/mcp', '/llms:reste(.*)']
           .map((source) => ({ source, missing: chezNous, destination: '/accueil', permanent: false })),

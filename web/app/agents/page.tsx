@@ -13,6 +13,7 @@ import { Icone } from '@/components/Icone';
 import { AgentSimple } from '@/components/AgentSimple';
 import { CadreDialogue, QuestionNom } from '@/components/DialogueAgent';
 import { useT, useLocale } from '@/lib/i18n';
+import { useChezNous } from '@/lib/marque-contexte';
 import { cardCls, inputCls, kickerCls } from '@/lib/ui';
 import { ChampSortie } from '@/components/ChampSortie';
 import {
@@ -108,6 +109,8 @@ function Ecran({ tenantId }: { tenantId: string }) {
   const [creation, setCreation] = useState<'simple' | 'options' | null>(null);
   /** Le modèle par défaut du serveur : le logo Messaging Me tant qu'un agent tourne sur lui (2026-12-21). `null` : inconnu. */
   const [parDefaut, setParDefaut] = useState<string | null>(null);
+  // Notre logo marque le modèle par défaut : chez le client d'une agence, celui du fournisseur.
+  const defautANous = useChezNous() ? parDefaut : null;
   useEffect(() => {
     let vivant = true;
     void modeleParDefaut(tenantId).then((m) => { if (vivant) setParDefaut(m); });
@@ -405,7 +408,7 @@ function Ecran({ tenantId }: { tenantId: string }) {
          * et c'est le `null` qu'il faut laisser passer (« on ne sait pas encore »).
          */}
         <EnteteAgent
-          logo={logoAffiche(ouvert.modele, parDefaut)}
+          logo={logoAffiche(ouvert.modele, defautANous)}
           pastille={pastilleDuModele(ouvert.modele)}
           nom={ouvert.label}
           precision={ouvert.modele}
@@ -631,7 +634,7 @@ function Ecran({ tenantId }: { tenantId: string }) {
         {(agents ?? []).map((a) => {
           // Calculé UNE fois par ligne : le logo et son repli se décident sur le même préfixe, et l'appeler
           // deux fois dans le marquage laisserait les deux branches se désaccorder au premier changement.
-          const logo = logoAffiche(a.modele, parDefaut);
+          const logo = logoAffiche(a.modele, defautANous);
           return (
             <div
               key={a.id}
