@@ -456,7 +456,7 @@ describe('le conteneur de l’API chez Scaleway et le budget de connexions', () 
     expect(lues).toContain('eur');
     expect(lues.filter((d) => !estDevise(d))).toEqual([]);
     // Un worker qui l'ignorerait dirait un prix en euros à qui paie en livres (`src/offres/refus.ts`).
-    for (const s of ['mba-worker', 'mba-worker-analyse']) expect(valeur(blocNiveau2(COMPOSE_SCALEWAY, s), 'DEVISES_EN_VENTE'), s).toBe(env.DEVISES_EN_VENTE);
+    for (const s of ['mba-worker', 'mba-worker-analyse', 'mba-application']) expect(valeur(blocNiveau2(COMPOSE_SCALEWAY, s), 'DEVISES_EN_VENTE'), s).toBe(env.DEVISES_EN_VENTE);
   });
 
   it('⚠️ le certificat de la base de production entre dans l’image, sans clé, valable pour son adresse', () => {

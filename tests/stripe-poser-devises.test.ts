@@ -87,6 +87,22 @@ describe('poser les devises chez Stripe', () => {
     expect((await relever(faux({ sans: 'siege_mois' }).a)).absents).toEqual(['siege, 15 € par mois']);
   });
 
+  it('🔴 le compte sert à d’autres activités : un prix de trop au même montant se dit, et écarté il n’est jamais écrit', async () => {
+    const f = faux();
+    expect((await relever(f.a)).enTrop).toEqual([]);
+    f.prix.push({ ...f.prix[0]!, id: 'plan_autre_activite', product: { name: 'Une autre activité' }, currency_options: {} });
+    f.bons.push({ ...f.bons[0]!, id: 'AUTRE', currency_options: {} });
+    expect((await relever(f.a)).enTrop).toEqual(['1 prix de trop à 15 € par mois', '1 bon de trop à 3,50 €']);
+    const r = await relever(f.a, new Set(['plan_autre_activite', 'AUTRE']));
+    expect(r.enTrop).toEqual([]);
+    expect(r.absents).toEqual([]);
+    for (const o of r.objets) await poser(f.a, o);
+    expect(f.ecrits.map(([id]) => id).filter((id) => /autre/i.test(id))).toEqual([]);
+    expect(f.ecrits).toHaveLength(11);
+    // Écarter un prix à nous par erreur se voit : l'article devient introuvable, et le script s'arrête sans écrire.
+    expect((await relever(f.a, new Set(['price_pro_an', 'plan_autre_activite', 'AUTRE']))).absents).toEqual(['pro, 490 € par an']);
+  });
+
   it('un refus de Stripe s’arrête sans dire la clé', async () => {
     const f = faux();
     f.a.transport.get = async () => ({ status: 401, json: { error: { message: `Clé refusée : ${'rk'}_live_${'x'.repeat(8)}` } } });

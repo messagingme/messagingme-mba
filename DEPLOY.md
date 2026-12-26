@@ -299,8 +299,9 @@ du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, voir 
 
 1. **Les montants d'abord, chez Stripe** : `npx tsx scripts/stripe/poser-devises.ts` (geste de Julien, dans son terminal). Il demande une clé
    RESTREINTE temporaire (Prix et Bons de réduction en écriture, Produits en lecture), montre ce qui manque, attend un OUI, pose, relit et
-   conclut « PRÊT ». Relancé ensuite, il vérifie sans rien écrire. La clé se révoque après. 🔴 Un montant posé ne se change plus.
-2. **La vente ensuite** : `DEVISES_EN_VENTE` dans `ops/scaleway/conteneur-api.json` ET dans les deux workers de
+   conclut « PRÊT ». Le compte Stripe sert aussi à d'autres activités : un prix au même montant qu'un des nôtres est annoncé « EN TROP », et
+   se laisse de côté par son numéro. Relancé ensuite, il vérifie sans rien écrire. La clé se révoque après. 🔴 Un montant posé ne se change plus.
+2. **La vente ensuite** : `DEVISES_EN_VENTE` dans `ops/scaleway/conteneur-api.json` ET dans les trois services de
    `ops/scaleway/docker-compose.workers.yml` (un test les tient égaux), puis un déploiement ordinaire, `migration=aucune`. Rien à poser à la
    main : ces fichiers l'emportent sur le `.env.prod` et sur les variables du conteneur à chaque déploiement.
 

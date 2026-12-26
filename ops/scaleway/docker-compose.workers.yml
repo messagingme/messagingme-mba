@@ -93,5 +93,6 @@ services:
         max-file: "5"
     environment:
       DB_POOL_MAX: "2"
+      DEVISES_EN_VENTE: "eur,usd,gbp,brl,try"
     mem_limit: 512m
     cpus: 0.5

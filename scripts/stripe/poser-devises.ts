@@ -17,7 +17,9 @@ import { DEVISES, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
  *
  * Nos prix se reconnaissent à leur montant en euros et à leur période, sans lire la configuration de la production : tout prix
  * qu'elle vend est actif et au montant de la grille, donc il est dans le relevé. Deux articles au même prix en euros (le Solo
- * et un utilisateur en plus) ont le même prix dans chaque devise, sinon le relevé s'arrête.
+ * et un utilisateur en plus) ont le même prix dans chaque devise, sinon le relevé s'arrête. 🔴 L'inverse est faux : le compte
+ * Stripe sert aussi à d'autres activités, et l'un de leurs prix peut tomber sur un montant à nous. Un objet de TROP se dit, et le
+ * script demande lesquels laisser de côté avant de rien écrire.
  */
 const API = 'https://api.stripe.com/v1';
 const AUTRES = DEVISES.filter((d): d is Exclude<Devise, 'eur'> => d !== 'eur');
@@ -33,7 +35,7 @@ const optionsSchema = z.record(z.string(), z.object({
   unit_amount: z.number().nullable().optional(), amount_off: z.number().nullable().optional(), tax_behavior: z.string().nullable().optional(),
 })).optional();
 const prixSchema = z.object({
-  id: z.string().startsWith('price_'), unit_amount: z.number().nullable(), tax_behavior: z.string().nullable().optional(),
+  id: z.string(), unit_amount: z.number().nullable(), tax_behavior: z.string().nullable().optional(),
   recurring: z.object({ interval: z.string(), interval_count: z.number() }).nullable(),
   product: z.union([z.string(), z.object({ name: z.string().optional() })]), currency_options: optionsSchema,
 });
@@ -83,14 +85,20 @@ function comparer(voulus: Montants, poses: z.infer<typeof optionsSchema>, champ:
   return { manquants, faux };
 }
 
-/** Tout ce que la grille vend chez Stripe, et ce qu'il y manque. `absents` : un article dont aucun prix actif n'a le montant. */
-export async function relever(a: Acces): Promise<{ objets: Objet[]; absents: string[] }> {
+export interface Releve { objets: Objet[]; absents: string[]; enTrop: string[] }
+
+/**
+ * Tout ce que la grille vend chez Stripe, et ce qu'il y manque. `absents` : un article dont aucun prix actif n'a le montant.
+ * `enTrop` : plus d'objets à un montant que nous n'en vendons, l'un d'eux n'est donc peut-être pas à nous. `ecartes` : les
+ * identifiants que la personne a laissés de côté, ils ne comptent plus nulle part.
+ */
+export async function relever(a: Acces, ecartes: ReadonlySet<string> = new Set()): Promise<Releve> {
   const prix = await lister(a, '/prices', { active: 'true', type: 'recurring', currency: 'eur', 'expand[0]': 'data.currency_options', 'expand[1]': 'data.product' }, prixSchema);
   const objets: Objet[] = [];
   const vus = new Map<string, number>();
   const cle = (euros: number, periode: 'mois' | 'an'): string => `${euros} ${periode}`;
   for (const p of prix) {
-    if (p.recurring?.interval_count !== 1) continue;
+    if (p.recurring?.interval_count !== 1 || ecartes.has(p.id)) continue;
     const articles = ARTICLES.filter((x) => tarif('eur', x) === p.unit_amount && (x.periode === 'an' ? 'year' : 'month') === p.recurring?.interval);
     const premier = articles[0];
     if (!premier) continue;
@@ -113,12 +121,14 @@ export async function relever(a: Acces): Promise<{ objets: Objet[]; absents: str
     if (reste < 0) absents.push(`${x.article}, ${tarif('eur', x) / 100} € par ${x.periode}`);
     vus.set(k, reste);
   }
+  const enTrop = [...vus].filter(([, reste]) => reste > 0).map(([k, reste]) => `${reste} prix de trop à ${Number(k.split(' ')[0]) / 100} € par ${k.split(' ')[1]}`);
   const numero = Object.fromEntries(AUTRES.map((d) => [d, TARIFS_HT[d].numero.mois])) as Montants;
   const bons = (await lister(a, '/coupons', { 'expand[0]': 'data.currency_options' }, bonSchema))
-    .filter((b) => b.valid && b.duration === 'once' && b.currency === 'eur' && b.amount_off === TARIFS_HT.eur.numero.mois);
+    .filter((b) => !ecartes.has(b.id) && b.valid && b.duration === 'once' && b.currency === 'eur' && b.amount_off === TARIFS_HT.eur.numero.mois);
   for (const b of bons) objets.push({ genre: 'bon', id: b.id, nom: b.name ?? b.id, euros: b.amount_off!, periode: null, ...comparer(numero, b.currency_options, 'amount_off') });
   if (bons.length === 0) absents.push('le bon « une fois » de 3,50 € du numéro payé pendant l’essai');
-  return { objets, absents };
+  if (bons.length > 1) enTrop.push(`${bons.length - 1} bon de trop à 3,50 €`);
+  return { objets, absents, enTrop };
 }
 
 /** Pose les seuls montants manquants ; ceux qui sont là, l'euro compris, ne sont pas renvoyés. */
@@ -130,16 +140,17 @@ export async function poser(a: Acces, o: Objet): Promise<void> {
   await appeler(a, `/${o.genre === 'bon' ? 'coupons' : 'prices'}/${encodeURIComponent(o.id)}`, champs);
 }
 
-export const estPret = (r: { objets: Objet[]; absents: string[] }): boolean =>
+export const estPret = (r: Pick<Releve, 'objets' | 'absents'>): boolean =>
   r.absents.length === 0 && r.objets.every((o) => o.faux.length === 0 && Object.keys(o.manquants).length === 0);
 
-function montrer(r: { objets: Objet[]; absents: string[] }): void {
-  for (const o of r.objets) {
+function montrer(r: Releve): void {
+  for (const [i, o] of r.objets.entries()) {
     const quoi = o.genre === 'bon' ? 'bon, une fois' : `par ${o.periode}`;
     const reste = Object.entries(o.manquants).map(([d, m]) => `${d.toUpperCase()} ${m / 100}`).join(', ');
-    console.log(`- ${o.nom}, ${o.euros / 100} € ${quoi} : ${[reste && `à poser ${reste}`, ...o.faux.map((f) => `FAUX, ${f}`)].filter(Boolean).join(' ; ') || 'tout est posé'}`);
+    console.log(`${String(i + 1).padStart(3)}. ${o.nom}, ${o.euros / 100} € ${quoi} [${o.id}] : ${[reste && `à poser ${reste}`, ...o.faux.map((f) => `FAUX, ${f}`)].filter(Boolean).join(' ; ') || 'tout est posé'}`);
   }
-  for (const x of r.absents) console.log(`- INTROUVABLE : ${x}`);
+  for (const x of r.absents) console.log(`  INTROUVABLE : ${x}`);
+  for (const x of r.enTrop) console.log(`  EN TROP : ${x}`);
 }
 
 /** Une saisie au terminal ; masquée, rien ne s'affiche. */
@@ -166,20 +177,31 @@ function demander(question: string, masquee: boolean): Promise<string> {
 }
 
 async function principal(): Promise<number> {
-  const cle = process.env.STRIPE_CLE_DEVISES ?? await demander('Clé restreinte Stripe (rk_live_...), collez-la puis Entrée (rien ne s’affiche) : ', true);
+  // La variable ne sert qu'à l'essai : une vraie clé écrite sur une ligne de commande resterait dans l'historique du terminal.
+  const essai = /^(sk|rk)_test_\w+$/.exec(process.env.STRIPE_CLE_DEVISES ?? '')?.[0];
+  const cle = essai ?? await demander('Clé restreinte Stripe (rk_live_...), collez-la puis Entrée (rien ne s’affiche) : ', true);
   if (!/^(rk_live|rk_test|sk_test)_\w+$/.test(cle)) { console.log('Refusé : il faut une clé RESTREINTE (rk_live_...). Rien n’a été envoyé.'); return 1; }
+  const compte = cle.includes('_test_') ? 'le compte de TEST de Stripe (pas le vrai)' : 'Stripe';
   const a: Acces = { transport: new FetchTransportStripe(), cle };
-  const avant = await relever(a);
+  const ecartes = new Set<string>();
+  let avant = await relever(a);
   montrer(avant);
-  if (estPret(avant)) { console.log('\nPRÊT : tous les montants sont chez Stripe. Rien à poser.'); return 0; }
+  if (avant.enTrop.length > 0) {
+    const n = await demander('\nCes objets doivent tous être ceux de Messaging Me. Numéros à LAISSER DE CÔTÉ (par exemple 3, 7), ou Entrée si tous sont à nous : ', false);
+    const choisis = n.split(/[\s,;]+/).filter((x) => x !== '').map((x) => avant.objets[Number(x) - 1]);
+    if (choisis.includes(undefined)) { console.log('Un numéro n’est pas dans la liste. Rien n’a été écrit.'); return 1; }
+    for (const o of choisis) ecartes.add(o!.id);
+    if (ecartes.size > 0) { avant = await relever(a, ecartes); console.log('\nIl reste :'); montrer(avant); }
+  }
+  if (estPret(avant)) { console.log(`\nPRÊT : tous les montants sont dans ${compte}. Rien à poser.`); return 0; }
   if (avant.absents.length > 0 || avant.objets.some((o) => o.faux.length > 0)) { console.log('\nARRÊT : un prix est introuvable ou posé autrement que la grille. Rien n’a été écrit.'); return 1; }
-  const oui = await demander('\nUn montant posé ne se change plus. Tapez OUI pour poser ces montants : ', false);
+  const oui = await demander(`\nUn montant posé ne se change plus. Vérifiez que chaque nom est un produit de Messaging Me, puis tapez OUI pour poser dans ${compte} : `, false);
   if (oui !== 'OUI') { console.log('Rien n’a été écrit.'); return 1; }
   for (const o of avant.objets) await poser(a, o);
-  const apres = await relever(a);
+  const apres = await relever(a, ecartes);
   console.log('\nRelu chez Stripe :');
   montrer(apres);
-  console.log(estPret(apres) ? '\nPRÊT : tous les montants sont chez Stripe. Révoquez la clé.' : '\nPAS PRÊT : relancez le script, il ne pose que ce qui manque.');
+  console.log(estPret(apres) ? `\nPRÊT : tous les montants sont dans ${compte}. Révoquez la clé.` : '\nPAS PRÊT : relancez le script, il ne pose que ce qui manque.');
   return estPret(apres) ? 0 : 1;
 }
 
