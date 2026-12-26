@@ -110,7 +110,7 @@ const APRES_LE_COMPTE = [
 const CHEMINS = ['compte-oui', 'compte-non', 'compte-nsp'].flatMap((compte) => APRES_LE_COMPTE.map((x) => ({ ...x, reponses: [compte, ...x.reponses] })));
 
 /** Répond jusqu'à la fenêtre de Meta, et rend ce que la page a montré en chemin. */
-async function suivre(page: Page, reponses: readonly string[]): Promise<string[]> {
+async function suivre(page: Page, reponses: readonly string[], conseil = ''): Promise<string[]> {
   const vus: string[] = [];
   for (const r of reponses) {
     const question = page.getByTestId(`question-${r.slice(0, r.lastIndexOf('-'))}`);
@@ -120,6 +120,8 @@ async function suivre(page: Page, reponses: readonly string[]): Promise<string[]
   }
   const bouton = page.getByTestId('ouvrir-fenetre-meta').or(page.getByTestId('ouvrir-fenetre-coexistence'));
   await expect(bouton.or(page.getByTestId('obtenir-numero'))).toBeVisible();
+  // Le conseil du téléphone paraît un instant après le bouton : lire la page sans l'attendre rougissait au hasard.
+  if (conseil !== '') await expect(page.locator('main')).toContainText(conseil);
   vus.push(await page.locator('main').innerText());
   if (await page.getByTestId('obtenir-numero').isVisible()) {
     await page.getByTestId('obtenir-numero').click();
@@ -158,10 +160,10 @@ test.describe('sur un téléphone', () => {
   for (const c of CHEMINS.slice(0, APRES_LE_COMPTE.length)) {
     test(`${c.reponses.join(' > ')} : l’ancienne fenêtre de Meta, le conseil nomme l’IA, jamais « Claude »`, async ({ page }) => {
       await ouvrir(page, '/brancher');
-      const vus = (await suivre(page, c.reponses)).join('\n');
+      const conseil = c.fenetre === 'garde' && c.destination === undefined ? 'Demandez à Muse, depuis votre ordinateur, un nouveau lien de connexion' : '';
+      const vus = (await suivre(page, c.reponses, conseil)).join('\n');
       expect(await demandes(page)).toEqual([FENETRES[c.fenetre]]);
       expect(vus).not.toContain('Claude');
-      if (c.fenetre === 'garde' && c.destination === undefined) expect(vus).toContain('Demandez à Muse, depuis votre ordinateur, un nouveau lien de connexion');
     });
   }
 
