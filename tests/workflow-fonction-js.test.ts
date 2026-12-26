@@ -3,7 +3,12 @@ import { avecGardesDEtatInertes, depsInertes } from './executeur-inerte';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { executerFonctionJs, MAX_CODE_JS } from '../src/workflow/fonction-js';
+import { spawnSync } from 'node:child_process';
+import Fastify from 'fastify';
+import type { FastifyRequest } from 'fastify';
+import { compteursDuBacJs, executerFonctionJs, MAX_CODE_JS, MEMOIRE_JS_OCTETS, SORTIE_JS_MAX } from '../src/workflow/fonction-js';
+import { ESSAIS_JS_PAR_MINUTE, registerWorkflows, type WorkflowRouteDeps } from '../src/http/workflows';
+import { monterAvecEtapeEspace } from '../src/http/scope';
 import { walk } from '../src/workflow/engine';
 import { WorkflowExecutor, type WorkflowExecutorDeps } from '../src/workflow/executor';
 import type { WorkflowGraph } from '../src/workflow/graph';
@@ -91,6 +96,129 @@ describe('🔴 fonction JS : ce qu’elle NE PEUT PAS faire', () => {
     // plus banale, et `JSON.stringify` est ce qui la ferme.
     const r = await executerFonctionJs('return valeur;', "l'entrée \" du client\n");
     expect(r).toEqual({ ok: true, valeur: "l'entrée \" du client\n" });
+  });
+});
+
+/**
+ * 🔴 LE CODE DU CLIENT TOURNE DANS UN FIL À PART, QUE LE FIL PRINCIPAL PEUT TUER (2026-12-26).
+ *
+ * Le gestionnaire d'interruption de QuickJS n'est consulté qu'entre deux instructions : une fonction NATIVE longue
+ * lui échappait, et tenait la boucle d'événements du process pour tous les clients. `setMemoryLimit`, lui, ne borne
+ * pas des octets sous WebAssembly. Chaque test ci-dessous rejoue une charge qui passait.
+ */
+describe('🔴 fonction JS : ni le temps ni la mémoire du serveur', () => {
+  /** Une fonction native de QuickJS qui ne rend jamais la main à son gestionnaire d'interruption. */
+  const NATIF_SANS_FIN = "return new Array(4294967295).join('').length;";
+
+  it('🔴 une fonction NATIVE longue est tuée à l’échéance, et la boucle d’événements continue de battre', async () => {
+    let battements = 0;
+    const minuteur = setInterval(() => { battements += 1; }, 10);
+    const avant = compteursDuBacJs().tues;
+    const t0 = Date.now();
+    const r = await executerFonctionJs(NATIF_SANS_FIN, 'x', { delaiMs: 100 });
+    clearInterval(minuteur);
+    expect(r).toEqual({ ok: false, valeur: '', erreur: 'la fonction a dépassé 100 ms' });
+    // Sans le fil à part, cet appel durait des minutes. Large, pour une machine chargée.
+    expect(Date.now() - t0).toBeLessThan(5000);
+    // 🔴 La preuve que le process n'était pas tenu : son minuteur a battu PENDANT l'appel (zéro fois avant le correctif).
+    expect(battements).toBeGreaterThan(10);
+    expect(compteursDuBacJs().tues).toBe(avant + 1);
+  });
+
+  it('🔴 après un fil tué, la fonction suivante tourne dans un fil neuf', async () => {
+    await executerFonctionJs(NATIF_SANS_FIN, 'x', { delaiMs: 50 });
+    const avant = compteursDuBacJs().demarres;
+    expect(await executerFonctionJs('return valeur + "!";', 'encore')).toEqual({ ok: true, valeur: 'encore!' });
+    expect(compteursDuBacJs().demarres).toBe(avant + 1);
+  });
+
+  it('🔴 une allocation sans fin échoue sur le plafond du bac, pas sur la mémoire du process', async () => {
+    const r = await executerFonctionJs("var a = []; for (;;) { a.push('x'.repeat(4e6)); }", 'x');
+    expect(r).toEqual({ ok: false, valeur: '', erreur: 'la fonction demande trop de mémoire' });
+    // Un seul appel natif, qui demandait 512 Mo d'un coup.
+    expect(await executerFonctionJs("return 'x'.repeat(2 ** 29).length;", 'x'))
+      .toEqual({ ok: false, valeur: '', erreur: 'la fonction demande trop de mémoire' });
+  });
+
+  it('🔴 un tas qui a grandi est rendu : le fil est jeté, le suivant repart de zéro', async () => {
+    await executerFonctionJs("var a = []; for (;;) { a.push('x'.repeat(4e6)); }", 'x');
+    const avant = compteursDuBacJs().demarres;
+    expect(await executerFonctionJs('return 1 + 1;', 'x')).toEqual({ ok: true, valeur: '2' });
+    expect(compteursDuBacJs().demarres).toBe(avant + 1);
+  });
+
+  it('les Mo que l’aide annonce au client tiennent dans le bac', async () => {
+    // `MEMOIRE_JS_OCTETS` est le chiffre de la fiche d'aide (`tests/aide-blocs-bornes.test.ts`) : une fonction qui
+    // garde autant de texte doit passer, sinon la fiche promet plus que le bac ne donne.
+    const mo = MEMOIRE_JS_OCTETS / (1024 * 1024);
+    const r = await executerFonctionJs(`var a = []; for (var i = 0; i < ${mo}; i++) { a.push('x'.repeat(1048576)); } return a.length;`, 'x');
+    expect(r).toEqual({ ok: true, valeur: String(mo) });
+  });
+
+  it('🔴 une récursion sans fin est une erreur LISIBLE, elle ne lève pas et ne casse pas le bac', async () => {
+    // Avant : la pile de l'hôte débordait, puis la libération du runtime levait hors de `executerFonctionJs`.
+    const r = await executerFonctionJs('function f() { return f() + 1; } return f();', 'x');
+    expect(r.ok).toBe(false);
+    expect(r.erreur).toMatch(/stack overflow/);
+    expect(await executerFonctionJs('return valeur;', 'après')).toEqual({ ok: true, valeur: 'après' });
+  });
+
+  it('⚠️ un résultat démesuré est refusé, le fil principal ne le reçoit pas', async () => {
+    const trop = await executerFonctionJs(`return 'x'.repeat(${SORTIE_JS_MAX + 1});`, 'x');
+    expect(trop).toEqual({ ok: false, valeur: '', erreur: `le résultat dépasse ${SORTIE_JS_MAX} caractères` });
+    const juste = await executerFonctionJs(`return 'x'.repeat(${SORTIE_JS_MAX});`, 'x');
+    expect(juste.ok).toBe(true);
+    expect(juste.valeur.length).toBe(SORTIE_JS_MAX);
+  });
+
+  it('🔴 plusieurs appels à la fois : chacun reçoit SA réponse, même quand celui du milieu est tué', async () => {
+    const r = await Promise.all([
+      executerFonctionJs('return "a" + valeur;', '1'),
+      executerFonctionJs(NATIF_SANS_FIN, 'x', { delaiMs: 50 }),
+      executerFonctionJs('return "c" + valeur;', '3'),
+      executerFonctionJs('return JSON.parse(valeur).n;', '{"n":4}'),
+    ]);
+    expect(r.map((x) => (x.ok ? x.valeur : x.erreur))).toEqual(['a1', 'la fonction a dépassé 50 ms', 'c3', '4']);
+  });
+
+  it('⚠️ attendre son tour ne coûte rien au client : le budget part à l’envoi du travail', async () => {
+    // Cinq fonctions lentes devant une fonction rapide : sans cela, celle-ci échouerait pour le temps des autres.
+    const lentes = Array.from({ length: 5 }, () => executerFonctionJs('var t = Date.now(); while (Date.now() - t < 60) {} return 1;', 'x', { delaiMs: 150 }));
+    const rapide = executerFonctionJs('return valeur;', 'ok', { delaiMs: 150 });
+    expect((await Promise.all(lentes)).every((x) => x.ok)).toBe(true);
+    expect(await rapide).toEqual({ ok: true, valeur: 'ok' });
+  });
+
+  it('🔴 un fil au repos ne retient pas le process', () => {
+    // Un `unref` posé avant l'écouteur de `message` est défait par Node : le process d'un script, ou d'un arrêt
+    // propre, ne sortait plus. Vu à l'écriture du correctif, d'où ce test, dans un vrai process.
+    const script = "import { executerFonctionJs } from './src/workflow/fonction-js.ts';"
+      + "console.log(JSON.stringify(await executerFonctionJs('return valeur;', 'sorti')));";
+    const p = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', script],
+      { cwd: resolve(__dirname, '..'), encoding: 'utf8', timeout: 30_000 });
+    expect(p.stdout).toContain('{"ok":true,"valeur":"sorti"}');
+    // `null` : tué par le délai, donc retenu.
+    expect(p.status).toBe(0);
+  }, 40_000);
+});
+
+describe('la route d’essai est plafonnée par espace', () => {
+  it('🔴 au-delà du plafond, 429 ; un autre espace essaie encore', async () => {
+    const app = Fastify();
+    const garde = async (req: FastifyRequest): Promise<void> => {
+      req.auth = { userId: 'u1', tenantId: (req.params as { tenantId: string }).tenantId, role: 'admin' };
+    };
+    // La route d'essai ne lit aucune dépendance : le bac à sable est importé, pas injecté.
+    monterAvecEtapeEspace(app, () => registerWorkflows(app, {} as WorkflowRouteDeps, garde));
+    const essayer = (espace: string) => app.inject({ method: 'POST', url: `/tenants/${espace}/workflows/js-test`, payload: { code: 'return valeur;', valeur: 'x' } });
+    for (let i = 0; i < ESSAIS_JS_PAR_MINUTE; i++) expect((await essayer('t1')).statusCode).toBe(200);
+    const refuse = await essayer('t1');
+    expect(refuse.statusCode).toBe(429);
+    expect(refuse.json()).toEqual({ error: 'Trop d’essais en une minute : patientez un instant.' });
+    const autre = await essayer('t2');
+    expect(autre.statusCode).toBe(200);
+    expect(autre.json()).toEqual({ ok: true, valeur: 'x' });
+    await app.close();
   });
 });
 
