@@ -1,12 +1,13 @@
 ---
 description: What you need at Meta to connect WhatsApp: before, a Meta Business account (created along the way) and a number; after, your card, except with the credit line.
 slug: what-you-need-at-meta
-traduit_de: 6fe19a
+traduit_de: a5d085
 ---
 # What you need at Meta, before and after connecting
 
 WhatsApp goes through Meta: your WhatsApp account, your number and the billing of messages live with them. Here is
-what you need, in order. The “Connect WhatsApp” page and Claude tell you exactly the same thing.
+what you need, in order. The “Connect WhatsApp” page follows the same order. If you go through your AI, it then guides
+you for the card.
 
 ## Before connecting
 

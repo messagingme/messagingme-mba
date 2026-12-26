@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Modale } from './Modale';
@@ -12,9 +12,10 @@ import { useAdresseApi, useChezNous } from '@/lib/marque-contexte';
 
 /**
  * « UTILISER AVEC CLAUDE / CHATGPT » (demande de Julien, 2026-11-19) : l'entrée posée en bas de la barre, au-dessus de
- * Paramètres, et sa fenêtre qui dit comment piloter l'espace depuis Claude, ChatGPT ou Claude Code.
+ * Paramètres, et sa fenêtre qui dit comment piloter l'espace depuis Claude, ChatGPT, Claude Code ou une autre IA (plan
+ * 2026-12-25, lot 4 : le chemin commun à toutes, l'adresse du connecteur).
  *
- * 🔴 AUCUNE CLÉ D'API : les trois chemins passent par l'autorisation OAuth de `/mcp`, sur l'API publique (jamais le domaine
+ * 🔴 AUCUNE CLÉ D'API : les quatre chemins passent par l'autorisation OAuth de `/mcp`, sur l'API publique (jamais le domaine
  * de la console, où `/mcp` rend 404). Une clé ouvrirait MOINS d'outils (ceux qui agissent au nom d'une personne exigent
  * OAuth) : la proposer ici serait le mauvais conseil. Le détail et le chemin à clé restent sur Developers > Serveur MCP.
  *
@@ -23,11 +24,13 @@ import { useAdresseApi, useChezNous } from '@/lib/marque-contexte';
  *
  * ⚠️ RÉSERVÉE AUX ADMINS par l'appelant (décision de Julien) : seul un administrateur peut autoriser la connexion.
  *
+ * Les onglets servent aussi l'accueil d'une Free et `/demarrer` (`PiloterDepuisClaude`), ouverts sur Claude Code.
+ *
  * ⚠️ Les menus de Claude et de ChatGPT sont ceux de leurs aides au 2026-11-19 (Anthropic : Personnaliser > Connecteurs ;
  * OpenAI : la page des plugins, « Add custom MCP server »). Ils bougent : à relire quand un client ne les trouve pas.
  */
 
-type Onglet = 'claude' | 'chatgpt' | 'claude-code';
+type Onglet = 'claude' | 'chatgpt' | 'claude-code' | 'autre';
 
 /** Le nom du serveur dans Claude Code, chez le client d'une agence. */
 const SERVEUR_NEUTRE = 'console';
@@ -35,9 +38,8 @@ const SERVEUR_NEUTRE = 'console';
 export function UtiliserAvecIA() {
   const t = useT();
   const chezNous = useChezNous();
-  const adresse = `${useAdresseApi()}/mcp`;
   const [ouverte, setOuverte] = useState(false);
-  const [onglet, setOnglet] = useState<Onglet>('claude');
+  const [dernier, setDernier] = useState<Onglet>('claude');
 
   return (
     <>
@@ -71,93 +73,7 @@ export function UtiliserAvecIA() {
           onClose={() => setOuverte(false)}
         >
           <div className="space-y-4">
-            <MbaTabs
-              tabs={[
-                { key: 'claude', label: 'Claude' },
-                { key: 'chatgpt', label: 'ChatGPT' },
-                { key: 'claude-code', label: 'Claude Code' },
-              ]}
-              active={onglet}
-              onSelect={(k) => setOnglet(k as Onglet)}
-            />
-
-            <div className="space-y-3 text-sm leading-relaxed text-ink-700" data-testid={`ia-onglet-${onglet}`}>
-              {onglet === 'claude' && (
-                <Etapes>
-                  <li>
-                    {t('Dans Claude (site ou application) : ', 'In Claude (web or app): ')}
-                    <strong className="text-ink-900">{t('Personnaliser > Connecteurs', 'Customize > Connectors')}</strong>
-                    {t(', puis « + » et « Ajouter un connecteur personnalisé ».', ', then “+” and “Add custom connector”.')}
-                  </li>
-                  <li className="space-y-2">
-                    <p>{t('Nom : Messaging Me. Adresse du serveur :', 'Name: Messaging Me. Server URL:')}</p>
-                    <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-claude">{adresse}</Bloc>
-                  </li>
-                  <li>
-                    {t(
-                      'Cliquez « Ajouter », puis « Se connecter ». Notre page d’autorisation s’ouvre : connectez-vous et choisissez cet espace.',
-                      'Click “Add”, then “Connect”. Our authorization page opens: sign in and pick this workspace.',
-                    )}
-                  </li>
-                  <li>{t('Essayez : « Où en est mon espace Messaging Me ? »', 'Try: “Where does my Messaging Me workspace stand?”')}</li>
-                </Etapes>
-              )}
-
-              {onglet === 'chatgpt' && (
-                <Etapes>
-                  <li>
-                    {t('Sur chatgpt.com, ouvrez ', 'On chatgpt.com, open ')}
-                    <strong className="text-ink-900">{t('Plugins', 'Plugins')}</strong>
-                    {t(', puis « + » et « Add custom MCP server ».', ', then “+” and “Add custom MCP server”.')}
-                  </li>
-                  <li className="space-y-2">
-                    <p>{t('Nom : Messaging Me. Server URL :', 'Name: Messaging Me. Server URL:')}</p>
-                    <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-chatgpt">{adresse}</Bloc>
-                  </li>
-                  <li>
-                    {t(
-                      'Authentification : OAuth. Acceptez l’avertissement, « Create as a plugin », puis installez-le. Notre page d’autorisation s’ouvre : connectez-vous et choisissez cet espace.',
-                      'Authentication: OAuth. Accept the warning, “Create as a plugin”, then install it. Our authorization page opens: sign in and pick this workspace.',
-                    )}
-                  </li>
-                  <li>
-                    {t(
-                      'Dans une conversation, tapez « @ », choisissez Messaging Me et demandez : « Où en est mon espace ? ». ChatGPT vous demande votre accord avant chaque action qui écrit.',
-                      'In a chat, type “@”, pick Messaging Me and ask: “Where does my workspace stand?”. ChatGPT asks for your approval before each action that writes.',
-                    )}
-                  </li>
-                </Etapes>
-              )}
-
-              {onglet === 'claude-code' && (
-                <Etapes>
-                  {chezNous ? (
-                    <li className="space-y-2">
-                      <p>{t('Installez le plugin, une commande après l’autre :', 'Install the plugin, one command after the other:')}</p>
-                      {COMMANDES_PLUGIN.map((c, i) => (
-                        <Bloc key={c} legende={t(`Commande ${i + 1}`, `Command ${i + 1}`)}>{c}</Bloc>
-                      ))}
-                    </li>
-                  ) : (
-                    <li className="space-y-2">
-                      <p>{t('Ajoutez le serveur, dans un terminal :', 'Add the server, in a terminal:')}</p>
-                      <Bloc legende={t('Commande', 'Command')}>{`claude mcp add --transport http ${SERVEUR_NEUTRE} ${adresse}`}</Bloc>
-                    </li>
-                  )}
-                  <li>
-                    {t('Autorisez : ', 'Authorize: ')}<code className="font-mono text-ink-900">/mcp</code>
-                    {t(', choisissez ', ', pick ')}<code className="font-mono text-ink-900">{chezNous ? SERVEUR_PLUGIN_MCP : SERVEUR_NEUTRE}</code>
-                    {t(', puis « Authenticate », et choisissez cet espace.', ', then “Authenticate”, and pick this workspace.')}
-                  </li>
-                  {chezNous && (
-                    <li className="space-y-2">
-                      <p>{t('Lancez la mise en service guidée :', 'Start the guided setup:')}</p>
-                      <Bloc legende={t('Commande', 'Command')}>{COMMANDE_DEMARRAGE}</Bloc>
-                    </li>
-                  )}
-                </Etapes>
-              )}
-            </div>
+            <OngletsIA depart={dernier} surChoix={setDernier} />
 
             <p className="border-t border-ink-100 pt-3 text-xs text-ink-500">
               {t(
@@ -177,6 +93,132 @@ export function UtiliserAvecIA() {
           </div>
         </Modale>,
         document.body,
+      )}
+    </>
+  );
+}
+
+/**
+ * Les gestes pour relier son IA, un onglet par IA. `claudeCode` : ce qu'une page montre à la place des trois commandes
+ * (l'accueil d'une Free y ajoute la clé de l'application) ; les autres onglets y prennent alors le cadre de ses blocs.
+ */
+export function OngletsIA({ depart = 'claude', surChoix, claudeCode }: { depart?: Onglet; surChoix?: (o: Onglet) => void; claudeCode?: ReactNode }) {
+  const t = useT();
+  const chezNous = useChezNous();
+  const adresse = `${useAdresseApi()}/mcp`;
+  const [onglet, setOnglet] = useState<Onglet>(depart);
+  return (
+    <>
+      <MbaTabs
+        tabs={[
+          { key: 'claude', label: 'Claude' },
+          { key: 'chatgpt', label: 'ChatGPT' },
+          { key: 'claude-code', label: 'Claude Code' },
+          { key: 'autre', label: t('Une autre IA', 'Another AI') },
+        ]}
+        active={onglet}
+        onSelect={(k) => { setOnglet(k as Onglet); surChoix?.(k as Onglet); }}
+      />
+      {onglet === 'claude-code' && claudeCode ? claudeCode : (
+        <div className={`space-y-3 text-sm leading-relaxed text-ink-700 ${claudeCode ? 'rounded-carte border border-ink-200 bg-white p-5' : ''}`} data-testid={`ia-onglet-${onglet}`}>
+          {onglet === 'claude' && (
+            <Etapes>
+              <li>
+                {t('Dans Claude (site ou application) : ', 'In Claude (web or app): ')}
+                <strong className="text-ink-900">{t('Personnaliser > Connecteurs', 'Customize > Connectors')}</strong>
+                {t(', puis « + » et « Ajouter un connecteur personnalisé ».', ', then “+” and “Add custom connector”.')}
+              </li>
+              <li className="space-y-2">
+                <p>{t('Nom : Messaging Me. Adresse du serveur :', 'Name: Messaging Me. Server URL:')}</p>
+                <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-claude">{adresse}</Bloc>
+              </li>
+              <li>
+                {t(
+                  'Cliquez « Ajouter », puis « Se connecter ». Notre page d’autorisation s’ouvre : connectez-vous et choisissez cet espace.',
+                  'Click “Add”, then “Connect”. Our authorization page opens: sign in and pick this workspace.',
+                )}
+              </li>
+              <li>{t('Essayez : « Où en est mon espace Messaging Me ? »', 'Try: “Where does my Messaging Me workspace stand?”')}</li>
+            </Etapes>
+          )}
+
+          {onglet === 'chatgpt' && (
+            <Etapes>
+              <li>
+                {t('Sur chatgpt.com, ouvrez ', 'On chatgpt.com, open ')}
+                <strong className="text-ink-900">{t('Plugins', 'Plugins')}</strong>
+                {t(', puis « + » et « Add custom MCP server ».', ', then “+” and “Add custom MCP server”.')}
+              </li>
+              <li className="space-y-2">
+                <p>{t('Nom : Messaging Me. Server URL :', 'Name: Messaging Me. Server URL:')}</p>
+                <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-chatgpt">{adresse}</Bloc>
+              </li>
+              <li>
+                {t(
+                  'Authentification : OAuth. Acceptez l’avertissement, « Create as a plugin », puis installez-le. Notre page d’autorisation s’ouvre : connectez-vous et choisissez cet espace.',
+                  'Authentication: OAuth. Accept the warning, “Create as a plugin”, then install it. Our authorization page opens: sign in and pick this workspace.',
+                )}
+              </li>
+              <li>
+                {t(
+                  'Dans une conversation, tapez « @ », choisissez Messaging Me et demandez : « Où en est mon espace ? ». ChatGPT vous demande votre accord avant chaque action qui écrit.',
+                  'In a chat, type “@”, pick Messaging Me and ask: “Where does my workspace stand?”. ChatGPT asks for your approval before each action that writes.',
+                )}
+              </li>
+            </Etapes>
+          )}
+
+          {onglet === 'claude-code' && (
+            <Etapes>
+              {chezNous ? (
+                <li className="space-y-2">
+                  <p>{t('Installez le plugin, une commande après l’autre :', 'Install the plugin, one command after the other:')}</p>
+                  {COMMANDES_PLUGIN.map((c, i) => (
+                    <Bloc key={c} legende={t(`Commande ${i + 1}`, `Command ${i + 1}`)}>{c}</Bloc>
+                  ))}
+                </li>
+              ) : (
+                <li className="space-y-2">
+                  <p>{t('Ajoutez le serveur, dans un terminal :', 'Add the server, in a terminal:')}</p>
+                  <Bloc legende={t('Commande', 'Command')}>{`claude mcp add --transport http ${SERVEUR_NEUTRE} ${adresse}`}</Bloc>
+                </li>
+              )}
+              <li>
+                {t('Autorisez : ', 'Authorize: ')}<code className="font-mono text-ink-900">/mcp</code>
+                {t(', choisissez ', ', pick ')}<code className="font-mono text-ink-900">{chezNous ? SERVEUR_PLUGIN_MCP : SERVEUR_NEUTRE}</code>
+                {t(', puis « Authenticate », et choisissez cet espace.', ', then “Authenticate”, and pick this workspace.')}
+              </li>
+              {chezNous && (
+                <li className="space-y-2">
+                  <p>{t('Lancez la mise en service guidée :', 'Start the guided setup:')}</p>
+                  <Bloc legende={t('Commande', 'Command')}>{COMMANDE_DEMARRAGE}</Bloc>
+                </li>
+              )}
+            </Etapes>
+          )}
+
+          {onglet === 'autre' && (
+            <Etapes>
+              <li>
+                {t(
+                  'Dans les réglages de votre IA (Codex, Cursor, Mistral, Perplexity ou une autre), ajoutez un connecteur MCP personnalisé.',
+                  'In your AI’s settings (Codex, Cursor, Mistral, Perplexity or another), add a custom MCP connector.',
+                )}
+              </li>
+              <li className="space-y-2">
+                <p>{t('Nom : Messaging Me. Adresse du serveur :', 'Name: Messaging Me. Server URL:')}</p>
+                <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-autre">{adresse}</Bloc>
+              </li>
+              <li>
+                {t(
+                  'Autorisez-le : notre page d’autorisation s’ouvre, connectez-vous et choisissez cet espace.',
+                  'Authorize it: our authorization page opens, sign in and pick this workspace.',
+                )}
+              </li>
+              <li>{t('Essayez : « Où en est mon espace Messaging Me ? »', 'Try: “Where does my Messaging Me workspace stand?”')}</li>
+            </Etapes>
+          )}
+        </div>
       )}
     </>
   );

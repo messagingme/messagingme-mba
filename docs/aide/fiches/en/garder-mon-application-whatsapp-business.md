@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: 336705
+traduit_de: addcd0
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -11,8 +11,12 @@ Is your number already used in the WhatsApp Business app on your phone? Keep it:
 best of both worlds. You still reply there, for free, and Messaging Me sends the messages of your website, your
 software or your store.
 
-**1. [claude] Open the Meta window.** Ask Claude Code: it gives you a link to the “Connect WhatsApp”
-page. The page sums up what changes, then the button opens Meta’s window, where you sign in with your Facebook profile.
+**1. [claude] Open the Meta window.** Tell your AI (Claude, ChatGPT, Codex…) “Connect my WhatsApp number”: it gives you
+a link to the “Connect WhatsApp” page. Answer its questions, with “Yes” to “Do you use the WhatsApp Business app?” and
+“Yes” to “Do you want to use that number?”, then click “Open the Meta window”, where you sign in with your Facebook profile.
+
+The link is valid for one hour: after that, your AI gives you another one. In the video, Claude still asks these
+questions itself; your answers are the same.
 
 **1. [console] Open the Meta window.** On the “Connect WhatsApp” page, with or without a Meta Business account, answer
 “Yes” to “Do you use the WhatsApp Business app?”, then “Yes” to “Do you want to use that number?”, and click “Open the

@@ -2,7 +2,7 @@
 description: Bien démarrer sur Messaging Me : les cinq étapes que la console coche d'elle-même, et la carte qui vous guide écran par écran.
 ecran: accueil
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: a14812
+source_empreinte: d569e2
 publique: oui
 rubrique: demarrer-console
 rang: 2

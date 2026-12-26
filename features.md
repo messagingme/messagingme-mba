@@ -69,6 +69,15 @@ au suivant ; survol ou focus le met en pause, un clic le choisit. Les étapes ga
 l'adresse du serveur MCP à ajouter comme connecteur dans ChatGPT, Claude, Mistral, Perplexity ou Cursor. Les scénarios
 entrent dans « Ce que vous pouvez construire », et « Piloter depuis Claude » y devient « Piloter depuis votre IA ».
 
+✅ **« Avec votre IA » parle d'abord à toute IA, puis à celle qui travaille seule** (2026-12-25, même adresse) : le titre
+devient « Votre numéro WhatsApp, piloté depuis… ». **Run** passe devant et s'ouvre sur un cinquième volet, « Relier votre
+numéro » : « Connecte mon numéro WhatsApp », l'IA donne un lien, la page pose les questions. Le volet de la campagne montre
+le clic de l'administrateur avant l'envoi. Les étapes commencent par « Votre IA » (l'adresse du serveur, l'autorisation, la
+phrase à dire), avant Claude Code et Codex. Une section nouvelle, « Votre IA travaille seule ? Confiez-lui WhatsApp », nomme
+Hermes, Muse, OpenClaw et Manus, et dit ce que l'IA fait sans vous, ce qui attend un clic et ce que l'on garde. La liste
+« Ce que vous pouvez construire » dit « votre IA », sauf Shopify et la clé rangée dans le `.env`, qui passent par le
+terminal. En français, en anglais et en portugais.
+
 ✅ **La vitrine a ses pages de cas d'usage** (2026-10-20) : la page chapeau « SaaS et app builders »
 (`app.messagingme.fr/solutions/saas-et-app-builders/`, jumelle `/en/solutions/saas-and-app-builders/`) les rassemble.
 Sa une montre Claude Code, Codex et GitHub en tuiles 3D reliées à WhatsApp (« Tout se fait depuis votre assistant IA »),
@@ -367,7 +376,7 @@ ils le règlent, comme Developers. Aucune adresse n'a changé.
   événements en continu (Developers > Webhooks sortants), ou à un moment précis d'un scénario (un connecteur API joué par
   le bloc Appel API). Il renvoie au guide « Brancher Make, n8n ou Zapier » du centre d'aide.
 - ✅ **En Free, la console se réduit à l'essentiel** (spec offres v2, 2026-10-17) : **Accueil** (le numéro, et les
-  trois gestes pour piloter l'espace depuis Claude Code, Cursor ou l'API), **Clés d'API**, **Documentation API**,
+  onglets pour piloter l'espace depuis Claude, ChatGPT, Claude Code ou une autre IA), **Clés d'API**, **Documentation API**,
   **Serveur MCP**, **Offre**, le **Compte** et le **Support**. Les autres écrans restent dans la barre, grisés, et
   mènent à l'offre Pro ; ouverts par une adresse, ils montrent un encart qui renvoie vers l'accueil. Le serveur ferme
   aussi leurs routes : la Free fait tout le reste depuis le MCP ou l'API, la recharge du crédit IA comprise.
@@ -3806,13 +3815,12 @@ scénario, comment importer des contacts.
 - ✅ **Sans numéro dans l'application** (2026-11-17) : l'application, mais aucun numéro qui y fonctionne, ou pas
   celui-là, ou pas encore d'application. Après « Avec l'application » à « Comment voulez-vous utiliser WhatsApp ? », on
   y met un numéro de chez nous (son code de vérification de WhatsApp s'affiche sur la page de connexion, et dans
-  Claude), ou un numéro à soi, une ligne mobile qui reçoit le code de WhatsApp par SMS ou par appel ; puis la même
+  l'IA qui a donné le lien), ou un numéro à soi, une ligne mobile qui reçoit le code de WhatsApp par SMS ou par appel ; puis la même
   fenêtre de Meta garde l'application. Un autre numéro que celui de l'application s'y ajoute en 2e compte : une
   application en porte deux au plus. Un numéro neuf se garde tout de suite, sans ancienneté à attendre.
-- ✅ **Lancer** : depuis Claude (`start_whatsapp_connection` en mode `coexistence`, ou `fourni_application` pour un
-  numéro de chez nous, puis `watch_whatsapp_connection` dans le même mode), ou, dans la console, la page « Connecter
-  WhatsApp » (« Continuer la mise en service » sur l'Accueil), dont les questions mènent au bouton « Garder mon
-  application WhatsApp Business ». La fenêtre de Meta demande le numéro et sa vérification, montre le profil de
+- ✅ **Lancer** : la page « Connecter WhatsApp », ouverte depuis la console (« Continuer la mise en service » sur
+  l'Accueil) ou par le lien que donne une IA reliée à l'espace, Claude, ChatGPT ou une autre (`start_whatsapp_connection`,
+  sans mode depuis le 2026-12-25). Ses questions mènent au bouton « Ouvrir la fenêtre de Meta ». La fenêtre de Meta demande le numéro et sa vérification, montre le profil de
   l'application, fait choisir ou créer le portefeuille business (nom de l'entreprise, e-mail, pays, site), fait relier
   l'application (un code QR à scanner, ou un code d'accès), confirme le compte WhatsApp Business et le partage avec
   Messaging Me, puis propose d'ajouter un moyen de paiement chez Meta. Messaging Me ne reprend ni les contacts ni les
@@ -6325,7 +6333,7 @@ Le même écran que côté Meta Business Agent, pour l'agent IA : **ce qui a cha
   d'un coup. Il n'y a pas de corbeille : cette ligne en est le seul exemplaire.
 - ✅ **Chaque modification de l'agent y figure** (2026-10-03) : sa fiche, son modèle, ses réglages, son
   activation, avec les champs qui ont changé. Un enregistrement qui ne change rien n'en laisse aucune.
-- ✅ **Chaque ligne dit qui, quand, et d'où** : depuis les onglets, ou par Claude quand il travaille dans
+- ✅ **Chaque ligne dit qui, quand, et d'où** : depuis les onglets, ou « par votre IA » quand elle travaille dans
   l'espace (voir « Serveur MCP »). Ce que l'assistant de construction applique passe par les onglets, et s'y
   affiche comme tel.
   ⚠️ **Les fiches de connaissance ajoutées ou importées, et les outils, n'y figurent pas** : l'écran le dit
@@ -7702,31 +7710,30 @@ lien de Claude Code comme dans la console. Depuis le 2026-12-17, l'encadré vien
 bouton juste sous le titre (il fallait parfois descendre pour le voir). Chaque cas s'inscrit au journal de l'espace
 (« Fenêtre de Meta sans retour ») et alerte l'équipe Messaging Me, une fois par espace et par demi-heure, pour relancer le client.
 
-**Les questions d'abord (2026-10-30).** Avant le lien, Claude pose celles du tunnel de la vitrine, une à une, chacune
-sans en supposer la réponse : l'offre, qui paie Meta, le compte Meta Business (Oui : numéro libre ou fourni, ou
-l'application gardée), l'application WhatsApp Business, puis le numéro. Avec l'application (2026-11-17) : le numéro qui
-y fonctionne déjà, si c'est celui-là, la garde (mode `coexistence`). Sinon, et sans l'application (lot 4 du
-2026-11-17) : « Comment voulez-vous utiliser WhatsApp ? », l'application (à installer d'abord quand on ne l'a pas ; un
-2e compte, deux au plus, pour un autre numéro que le sien) ou l'API. L'application mène à « Souhaitez-vous qu'on vous
-fournisse un numéro ? » : Oui, un numéro fourni mis DANS l'application (mode `fourni_application` : son code de
-vérification relayé par Claude, puis la fenêtre de Meta en coexistence), Non, un numéro à soi qu'on y installe avant de
-la garder (mode `coexistence`). L'API mène à la même question depuis le 2026-12-17 : Oui, un numéro fourni par la
-fenêtre de Meta (mode `fourni`), le compte Meta Business créé en chemin ; Non merci, son propre numéro seul en numéro
-API (mode `apporte`). Le mode `fourni_application`, retiré le 2026-11-12, est
-de nouveau proposé depuis le 2026-11-17 ; il reprend aussi une connexion commencée ainsi.
+**Les questions, sur la page du lien (2026-12-25).** Toutes les IA donnent le même lien, et c'est la page qui demande,
+une question à la fois : le compte Meta Business, l'application WhatsApp Business, puis le numéro. L'IA ne les pose pas et
+ne choisit rien à la place du client. Claude Code et Codex règlent seulement avant, dans la conversation, l'offre et qui
+paie Meta. Avec l'application : le numéro qui y fonctionne déjà, si c'est celui-là, la garde. Sinon, et sans
+l'application : « Comment voulez-vous utiliser WhatsApp ? », l'application (à installer d'abord quand on ne l'a pas ; un
+2e compte, deux au plus, pour un autre numéro que le sien) ou l'API. Les deux mènent à « Souhaitez-vous qu'on vous
+fournisse un numéro ? » : Oui, un numéro de chez nous, mis dans l'application ou relié par la fenêtre de Meta ; Non, un
+numéro à soi. Par le lien de ChatGPT ou de Codex, et pour l'espace d'une agence ou de son marchand, la page ne propose pas
+le numéro fourni ; le client de ChatGPT ou de Codex le prend dans la console. Une connexion déjà commencée se rouvre à
+l'étape où elle s'est arrêtée. Avant cette date, Claude posait ces questions lui-même, et une autre IA choisissait à la
+place du client.
 
-**Sans carte chez Meta (2026-11-11, lot 3v-2b).** L'option Ligne de crédit payée et aucun numéro encore, le lien ouvre
-de lui-même la connexion sans carte chez Meta (la fenêtre du partenaire), pour un numéro fourni ou apporté ; Claude en
-dit les conditions (le compte Meta Business, sans carte) et le crédit qui paie, à recharger. Le numéro connecté, il ne
-demande la carte chez Meta que si elle paie. Un numéro connecté avec sa carte alors que l'option est prise (ou en
+**Sans carte chez Meta (2026-11-11, lot 3v-2b).** L'option Ligne de crédit payée et aucun numéro encore, la page du
+lien ne demande plus que « Votre numéro, ou le nôtre ? », dit que la carte n'est pas nécessaire, et ouvre la connexion
+sans carte chez Meta (la fenêtre du partenaire). Le numéro connecté, Claude ne demande la carte chez Meta que si elle
+paie, et propose sinon de recharger la ligne de crédit. Un numéro connecté avec sa carte alors que l'option est prise (ou en
 Entreprise) ne passera pas sur la ligne de crédit (2026-11-13) : Claude le dit comme la console, le Support pour
 changer, et donne les étapes de la carte chez Meta.
 
 **Ce qu'il faut savoir.** Le lien vaut une heure, peut se rouvrir pendant ce temps, et cesse de servir dès que le
 numéro est connecté ; passé l'heure, Claude en donne un autre. Il n'ouvre que la connexion du numéro de cet espace,
 rien d'autre de la console. Il est donné au nom de la personne connectée à Claude, qui doit être admin de l'espace :
-si elle cesse de l'être, le lien ne sert plus. Deux outils pour Claude : `start_whatsapp_connection` (numéro fourni
-ou apporté) et `watch_whatsapp_connection`, invisibles derrière une clé d'API. Un numéro relié que Meta n'a pas encore
+si elle cesse de l'être, le lien ne sert plus. Deux outils : `start_whatsapp_connection` (le lien, sans rien à
+choisir) et `watch_whatsapp_connection` (l'attente), invisibles derrière une clé d'API. Un numéro relié que Meta n'a pas encore
 activé n'est pas annoncé « connecté » : Claude dit qu'il reste à finir la vérification. Livraison B (l'abonnement à
 3,50 € HT par mois) : la page du lien porte le paiement, l'attente annonce le paiement confirmé, et deux outils de plus,
 `get_number_subscription` (le statut et la prochaine échéance) et `manage_number_subscription` (le portail de Stripe :
@@ -7791,7 +7798,7 @@ fonctions de la console, avec les mêmes contrôles : l'agent se retrouve à l'i
 - **Écrire sa fiche** : son nom dans la console et celui qu'il se donne face au contact (2026-12-01),
   objectif, ton, personnalité, quand passer la main, règles d'arrêt, et le modèle, choisi dans
   la liste de la console. Sur un agent actif, une modification qui le rendrait incomplet est refusée, comme dans la
-  console. Chaque modification est journalisée au nom de la personne, et l'onglet Historique la dit « par Claude ».
+  console. Chaque modification est journalisée au nom de la personne, et l'onglet Historique la dit « par votre IA ».
 - **Lui donner sa connaissance** : lire un site depuis le serveur, voir ce qu'un import en ferait, puis l'importer
   (une page relue remplace ses fiches) ; envoyer le texte d'un document, rangé comme un document déposé ; écrire des
   fiches. Supprimer des fiches, dont le contenu reste dans l'historique.

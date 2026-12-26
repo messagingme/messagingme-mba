@@ -49,6 +49,11 @@ test('🔴 la clé de l’application : créée avec les droits par défaut et l
   await page.getByTestId('demarrer-creer-cle').click();
   await expect(page.getByTestId('demarrer-cle')).toHaveText('MESSAGINGME_API_KEY=mm_live_e2e');
   await expect(page.getByTestId('demarrer-creer-cle')).toHaveCount(0);
+  // Elle ne se montre qu'une fois : regarder l'onglet d'une autre IA, puis revenir, ne la perd pas.
+  await page.getByRole('tab', { name: 'ChatGPT' }).click();
+  await expect(page.getByTestId('demarrer-cle')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Claude Code' }).click();
+  await expect(page.getByTestId('demarrer-cle')).toHaveText('MESSAGINGME_API_KEY=mm_live_e2e');
   expect(demandes).toHaveLength(1);
   // Plus la lecture des fils (lot 13) : l'application répond aux messages, et répondre demande le contexte.
   expect(demandes[0]!.scopes).toEqual(['contacts:write', 'sends:create', 'conversations:read']);

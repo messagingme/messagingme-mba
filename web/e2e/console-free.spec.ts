@@ -1,4 +1,5 @@
 import { test, expect, type Page } from './aide/test';
+import { ADRESSE_MCP } from '../lib/demarrer';
 
 /**
  * LA CONSOLE D'UNE FREE (spec offres v2, livraison 3). La Free se pilote depuis Claude Code, Cursor ou l'API : la console
@@ -53,6 +54,11 @@ test.describe('La console d’une Free', () => {
     await expect(page.getByTestId('demarrer-lancement')).toBeVisible();
     await expect(page.getByTestId('accueil-free-lien-pro')).toHaveAttribute('href', '/offre?fonction=console');
     await expect(page.getByText('30 derniers jours')).toHaveCount(0);
+    // Les autres IA ont leur onglet, avec l'adresse à y coller (plan 2026-12-25, lot 4).
+    await page.getByRole('tab', { name: 'Une autre IA' }).click();
+    // L'adresse vient du code, pas d'un texte écrit ici : un spec ne nomme aucun vrai backend (`tests/ci-decoupage.test.ts`).
+    await expect(page.getByTestId('ia-adresse-autre')).toHaveText(ADRESSE_MCP);
+    await expect(page.getByTestId('demarrer-commande-1')).toHaveCount(0);
     // Le serveur refuse ces lectures à une Free : l'écran ne doit même pas les tenter.
     expect(appels.filter((a) => /\/settings|\/stats|\/accueil\/volumes|\/phone-numbers|\/repondeur/.test(a))).toEqual([]);
   });

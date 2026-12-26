@@ -12,7 +12,8 @@ offre: non
 # Ce qu'il faut chez Meta, avant et après la connexion
 
 WhatsApp passe par Meta : votre compte WhatsApp, votre numéro et la facturation des messages vivent chez eux. Voici
-ce qu'il faut, dans l'ordre. La page « Connecter WhatsApp » et Claude vous disent exactement la même chose.
+ce qu'il faut, dans l'ordre. La page « Connecter WhatsApp » suit le même ordre. Si vous passez par votre IA, elle vous
+guide ensuite pour la carte.
 
 ## Avant la connexion
 

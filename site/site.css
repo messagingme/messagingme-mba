@@ -1843,6 +1843,7 @@ h1 > .f-surtitre{display:flex;width:fit-content;line-height:1.6}
 [data-depannage][data-ou="claude"] .dev-faq details:not([data-ou-pour~="claude"]),[data-depannage][data-ou="console"] .dev-faq details:not([data-ou-pour~="console"]){display:none}
 [data-ou-choix][aria-pressed="true"]{background:var(--action);border-color:transparent;color:var(--on-action)}
 .depannage-question{margin:8px 0 10px}
+.depannage-filtre .bouton{font-family:inherit;cursor:pointer}
 .depannage-titre{margin:36px 0 14px;font-size:1.3rem}
 .dev-pas .code + .dev-copier{margin-top:-4px}
 

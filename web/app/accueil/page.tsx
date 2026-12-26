@@ -1068,8 +1068,8 @@ function AccueilInner({ session }: { session: Session }) {
           <h2 className="mt-2 text-base font-semibold text-ink-900">{t('Piloter votre espace depuis votre IA', 'Run your workspace from your AI')}</h2>
           <p className="mt-1 text-sm text-ink-500">
             {t(
-              'En formule Free, tout se fait depuis Claude Code, Cursor ou l’API : vos contacts, vos modèles, vos envois, votre agent IA et la bulle de votre site. Trois gestes suffisent pour commencer.',
-              'On Free, everything is done from Claude Code, Cursor or the API: your contacts, templates, sends, AI agent and your site’s bubble. Three steps are enough to start.',
+              'En formule Free, tout se fait depuis votre IA (Claude, ChatGPT, Cursor ou une autre) ou par l’API : vos contacts, vos modèles, vos envois, votre agent IA et la bulle de votre site. Quelques gestes suffisent pour commencer.',
+              'On Free, everything is done from your AI (Claude, ChatGPT, Cursor or another) or the API: your contacts, templates, sends, AI agent and your site’s bubble. A few steps are enough to start.',
             )}
           </p>
           <PiloterDepuisClaude tenantId={session.tenantId} isAdmin={isAdmin} />

@@ -48,6 +48,17 @@ describe('le dépannage de la connexion du numéro', () => {
       expect(html).toContain('<details id="a-activer" data-ou-pour="console">');
     });
 
+    it(`🔴 ${langue} : la fenêtre de Meta sans retour se dit avec les mots de l’encadré de la page`, () => {
+      const encadre = readFileSync(join(process.cwd(), 'web/components/ContactPerdu.tsx'), 'utf8');
+      const remedes = DEPANNAGE.symptomes.find((s) => s.id === 'fin-non-recue')!.remede;
+      expect(remedes.length).toBeGreaterThan(2);
+      // Les deux premiers sont ceux de l’encadré ; le dernier dit quoi faire quand la page n’est plus là.
+      for (const r of remedes.slice(0, 2)) {
+        expect(encadre, r[langue]).toContain(`'${r[langue]}'`);
+        expect(page, r[langue]).toContain(plat(r[langue]));
+      }
+    });
+
     it(`🔴 ${langue} : chaque lien mène à une page qui existe`, () => {
       const liens = [...DEPANNAGE.symptomes.map((s) => s.lien.href[langue]), ...DEPANNAGE.macro.choix.map((c) => c.href[langue])];
       for (const l of liens) {

@@ -18,17 +18,22 @@ Pas de numéro pour WhatsApp ? Nous vous fournissons un numéro britannique, rel
 officielle de WhatsApp, ou mis dans votre application WhatsApp Business : 3,50 € par mois, inclus dans la formule Pro.
 Pas de compte Meta Business ? La fenêtre de Meta le crée en chemin.
 
-**1. [claude] Lancer la mise en service.** Dans Claude Code, tapez « /messagingme:demarrer » : Claude fait le point sur
-votre espace et commence par votre numéro WhatsApp.
+**1. [claude] Demander le lien.** Dites à votre IA « Connecte mon numéro WhatsApp » : elle vous donne un lien vers la
+page « Connecter WhatsApp », valable une heure.
+
+Dans Claude Code, « /messagingme:demarrer » fait d'abord le point sur votre espace, puis commence par votre numéro. Dans
+ChatGPT et Codex, la page du lien ne propose pas notre numéro : prenez-le dans la console, sur la page « Connecter
+WhatsApp ».
 
 **1. [console] Ouvrir « Connecter WhatsApp ».** Sur l'Accueil, tant qu'aucun numéro n'est rattaché, cliquez sur
 « Continuer la mise en service ».
 
-**2. [claude] Répondre aux questions de Claude.** Pas de compte Meta Business ni d'application WhatsApp Business, l'API
-officielle plutôt que l'application, et pas de numéro à vous : Claude vous propose un numéro fourni.
+**2. [claude] Répondre aux questions de la page.** Dites si vous avez un compte Meta Business, puis répondez « Non » à
+« Utilisez-vous l'application WhatsApp Business ? », « Par l'API » à « Comment voulez-vous utiliser WhatsApp ? » et
+« Oui, Messaging Me fournit un numéro » à « Souhaitez-vous qu'on vous fournisse un numéro ? ».
 
-La vidéo reste sur la formule Free : Meta facture vos modèles sur une carte, que vous ajouterez une fois le numéro
-relié. Vous avez l'application WhatsApp Business ? Le numéro fourni peut y aller : voir « Avec votre application
+Dans la vidéo, Claude pose encore ces questions lui-même ; vos réponses sont les mêmes. Elle reste sur la formule Free :
+Meta facture vos modèles sur une carte, que vous ajouterez une fois le numéro relié. Vous avez l'application WhatsApp Business ? Le numéro fourni peut y aller : voir « Avec votre application
 WhatsApp Business », plus bas.
 
 **2. [console] Répondre « Oui, Messaging Me fournit un numéro ».** Répondez aux questions de la page : un numéro dédié,
@@ -44,17 +49,17 @@ remboursés si vous ne la gardez pas) : votre
 numéro britannique s'affiche. Cliquez sur « Ouvrir la fenêtre de Meta ».
 
 Sous le bouton, les étapes à venir s'affichent en gris, jusqu'à la fenêtre de Meta. Gardez la page ouverte jusqu'au
-bout : le code de vérification s'y affichera. Depuis Claude Code, Claude vous donne le lien de cette page ; il vaut une
-heure, et passé ce délai Claude en donne un neuf.
+bout : le code de vérification s'y affichera. Le lien de votre IA vaut une heure : passé ce délai, demandez-lui-en un
+autre, et la page reprend avec le numéro que vous avez payé.
 
 **4. Relier le numéro dans la fenêtre de Meta.** Connectez-vous avec Facebook. À l'écran du numéro, saisissez un
 nouveau numéro : le pays GB (+44), puis les chiffres qui suivent +44. **Pour le code, cochez « Appel téléphonique »,
 surtout pas « Message texte ».**
 
 Après un contrôle de sécurité, Meta appelle le numéro : nous captons l'appel, et le code s'affiche sur la page de
-connexion, dans l'encadré « Le code s'affichera ici », et dans Claude, en général en quelques secondes. Tapez-le dans la fenêtre de Meta.
+connexion, dans l'encadré « Le code s'affichera ici », et dans votre IA, en général en quelques secondes. Tapez-le dans la fenêtre de Meta.
 
-Pas de code au bout de 30 secondes : demandez à Claude s'il l'a reçu. Toujours rien au bout de 45 secondes : attendez
+Pas de code au bout de 30 secondes : demandez à votre IA si elle l'a reçu. Toujours rien au bout de 45 secondes : attendez
 que Meta propose de le renvoyer, et redemandez-le, toujours par l'appel.
 
 Si la fenêtre ne propose que « Message texte », prenez-le : le SMS nous parvient lu à voix haute par un appel, et le
@@ -69,9 +74,9 @@ Pour un nouveau portefeuille, Meta demande le nom de votre entreprise, une adres
 votre site.
 
 **6. Terminer.** « Votre compte est associé à Messaging Me » : cliquez sur « Ignorer et terminer la configuration ».
-La page de connexion et Claude disent alors « Votre numéro WhatsApp est connecté ».
+La page de connexion et votre IA disent alors « Votre numéro WhatsApp est connecté ».
 
-La carte chez Meta s'ajoute ensuite, avant vos premiers modèles : Claude vous en donne les étapes.
+La carte chez Meta s'ajoute ensuite, avant vos premiers modèles : votre IA vous en donne les étapes.
 
 ## Avec votre application WhatsApp Business
 
@@ -84,13 +89,13 @@ Business porte deux comptes au plus.
   vous fournisse un numéro ? », et payez le numéro (en formule Pro, « Obtenir mon numéro ») : il s'affiche sur la page
   de connexion.
 - Ajoutez-le dans votre application WhatsApp Business. Pour la vérification, choisissez l'appel : le code s'affiche sur
-  la page de connexion, et dans Claude. Saisissez-le dans l'application.
+  la page de connexion, et dans votre IA. Saisissez-le dans l'application.
 - Cliquez sur « Ouvrir la fenêtre de Meta » : elle relie votre application à Messaging Me, et vous la gardez. Ses écrans sont ceux du guide « Garder mon application WhatsApp Business ».
 
 **Bon à savoir.** Si Meta refuse ce numéro, « Meta refuse ce numéro ? En obtenir un autre », sur la page de connexion,
 vous en donne un nouveau. Pour un numéro mis dans l'application, c'est « Le code n'arrive pas ? En obtenir un autre ».
 
 **Résilier le numéro.** Sur la page Offre de la console, « Gérer l'abonnement du numéro » ouvre la page de Stripe, où
-il se résilie ; depuis Claude Code, demandez-le à Claude. Le numéro envoie jusqu'à la fin du mois déjà payé, sans
+il se résilie ; depuis Claude, demandez-le-lui. Le numéro envoie jusqu'à la fin du mois déjà payé, sans
 remboursement. Ensuite ses envois s'arrêtent, vous avez 7 jours pour vous réabonner et garder le même numéro, puis il
 quitte votre espace.

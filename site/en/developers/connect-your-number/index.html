@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Connect your WhatsApp number from Claude · Messaging Me</title>
-<meta name="description" content="Claude gives you the link to Meta’s window, follows the connection while you go through it, and tells you when the number is ready.">
+<meta name="description" content="Claude gives you a link: its page asks a few questions, then opens Meta’s window. Claude follows the connection and tells you when the number is ready.">
 <link rel="canonical" href="https://app.messagingme.fr/en/developers/connect-your-number/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/developpeurs/connecter-son-numero/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/developers/connect-your-number/">
@@ -17,7 +17,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
 <meta property="og:title" content="Connect your WhatsApp number from Claude · Messaging Me">
-<meta property="og:description" content="Claude gives you the link to Meta’s window, follows the connection while you go through it, and tells you when the number is ready.">
+<meta property="og:description" content="Claude gives you a link: its page asks a few questions, then opens Meta’s window. Claude follows the connection and tells you when the number is ready.">
 <meta property="og:image" content="https://app.messagingme.fr/films/claude-numero-en.webp?v=05af64d0">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -58,29 +58,29 @@
   {
    "@type": "HowTo",
    "name": "Connect your WhatsApp number from Claude",
-   "description": "Claude gives you the link to Meta’s window, follows the connection while you go through it, and tells you when the number is ready.",
+   "description": "Claude gives you a link: its page asks a few questions, then opens Meta’s window. Claude follows the connection and tells you when the number is ready.",
    "inLanguage": "en-US",
    "url": "https://app.messagingme.fr/en/developers/connect-your-number/",
    "step": [
     {
      "@type": "HowToStep",
      "position": 1,
-     "name": "Choose the number",
-     "text": "Claude recalls what Meta requires (a Meta Business account) and asks which number to use: a number we provide, yours if it is used in no WhatsApp app, or the number of your WhatsApp Business app, which stays in it (a number of WhatsApp, the regular app, moves to it first, with its chats).",
+     "name": "Ask for the link",
+     "text": "Claude reads where your workspace stands, asks if needed for your plan and how you pay Meta, then gives you the link, valid for one hour.",
      "url": "https://app.messagingme.fr/en/developers/connect-your-number/#etape-1"
     },
     {
      "@type": "HowToStep",
      "position": 2,
-     "name": "Open the link",
-     "text": "Claude first says what you need at Meta, how the code arrives and who pays for your messages, then writes the link, valid for one hour, and the steps of Meta’s window, one per line: the same as on the page.",
+     "name": "Answer the page’s questions",
+     "text": "Claude follows the connection while you answer. The page asks whether you have a Meta Business account, whether you use the WhatsApp Business app, and which number to connect: yours, or a number we provide. Then it opens the right Meta window.",
      "url": "https://app.messagingme.fr/en/developers/connect-your-number/#etape-2"
     },
     {
      "@type": "HowToStep",
      "position": 3,
-     "name": "Follow the connection",
-     "text": "Claude follows the connection and writes the verification code as soon as it arrives: you type it into Meta’s window, then go all the way to the last screen, “Finish”.",
+     "name": "Go through Meta’s window",
+     "text": "Meta verifies your number. If it comes from us, the page and Claude write its code as soon as it arrives. If it is yours, keep your phone at hand: Meta sends it a code or, with the WhatsApp Business app, a request to accept. Go all the way to the last screen, “Finish”.",
      "url": "https://app.messagingme.fr/en/developers/connect-your-number/#etape-3"
     },
     {
@@ -373,7 +373,7 @@
   <div>
     <p class="aide-fil"><a href="/en/buildwithyourai/">With your AI</a> › Connect your WhatsApp number from Claude</p>
     <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg>From Claude Code</span> Connect your WhatsApp number from Claude</h1>
-    <p class="chapeau">Claude gives you the link to Meta’s window, follows the connection while you go through it, and tells you when the number is ready.</p>
+    <p class="chapeau">Claude gives you a link: its page asks a few questions, then opens Meta’s window. Claude follows the connection and tells you when the number is ready.</p>
     <div class="appels">
       <a class="bouton bouton-plein" href="https://github.com/messagingme/messagingme-plugin">See the plugin on GitHub</a>
     </div>
@@ -400,12 +400,12 @@
       <figure class="aide-video">
         <video class="f-video aide-film" src="/films/claude-numero-en.mp4?v=e184a7a4" poster="/films/claude-numero-en.webp?v=05af64d0" width="1280" height="720" controls muted playsinline preload="none" aria-label="Connect your WhatsApp number from Claude"></video>
       </figure>
-      <div class="aide-encadre" id="autre-ia"><strong>In another AI (ChatGPT, Claude, Cursor…)</strong> Add the connector <code>https://api.messagingme.app/mcp</code>, authorize it, then say the same sentence: “Connect my WhatsApp number”. Your AI gives you the link, and the rest is the same.</div>
-      <div class="aide-etape sans-capture" id="etape-1"><div><h2>1. Choose the number</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> Connect my WhatsApp number.</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="get_setup_state">get_setup_state</code></p><p class="aide-claude"><span>Claude</span> Claude recalls what Meta requires (a Meta Business account) and asks which number to use: a number we provide, yours if it is used in no WhatsApp app, or the number of your WhatsApp Business app, which stays in it (a number of WhatsApp, the regular app, moves to it first, with its chats).</p></div></div></div>
-      <div class="aide-etape sans-capture" id="etape-2"><div><h2>2. Open the link</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> A provided number, please.</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="start_whatsapp_connection">start_whatsapp_connection</code></p><p class="aide-claude"><span>Claude</span> Claude first says what you need at Meta, how the code arrives and who pays for your messages, then writes the link, valid for one hour, and the steps of Meta’s window, one per line: the same as on the page.</p></div></div></div>
-      <div class="aide-etape sans-capture" id="etape-3"><div><h2>3. Follow the connection</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> I opened Meta’s window.</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="watch_whatsapp_connection">watch_whatsapp_connection</code></p><p class="aide-claude"><span>Claude</span> Claude follows the connection and writes the verification code as soon as it arrives: you type it into Meta’s window, then go all the way to the last screen, “Finish”.</p></div></div></div>
+      <div class="aide-encadre" id="autre-ia"><strong>In another AI (ChatGPT, Claude, Cursor…)</strong> Add the connector <code>https://api.messagingme.app/mcp</code>, authorize it, then say the same sentence: “Connect my WhatsApp number”. Your AI gives you the link, and the rest is the same. In ChatGPT and Codex, our number and the credit line are taken in the console first.</div>
+      <div class="aide-etape sans-capture" id="etape-1"><div><h2>1. Ask for the link</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> Connect my WhatsApp number.</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="get_setup_state">get_setup_state</code>, <code data-outil="start_whatsapp_connection">start_whatsapp_connection</code></p><p class="aide-claude"><span>Claude</span> Claude reads where your workspace stands, asks if needed for your plan and how you pay Meta, then gives you the link, valid for one hour.</p></div></div></div>
+      <div class="aide-etape sans-capture" id="etape-2"><div><h2>2. Answer the page’s questions</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> I opened the page.</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="watch_whatsapp_connection">watch_whatsapp_connection</code></p><p class="aide-claude"><span>Claude</span> Claude follows the connection while you answer. The page asks whether you have a Meta Business account, whether you use the WhatsApp Business app, and which number to connect: yours, or a number we provide. Then it opens the right Meta window.</p></div></div></div>
+      <div class="aide-etape sans-capture" id="etape-3"><div><h2>3. Go through Meta’s window</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> I opened Meta’s window.</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="watch_whatsapp_connection">watch_whatsapp_connection</code></p><p class="aide-claude"><span>Claude</span> Meta verifies your number. If it comes from us, the page and Claude write its code as soon as it arrives. If it is yours, keep your phone at hand: Meta sends it a code or, with the WhatsApp Business app, a request to accept. Go all the way to the last screen, “Finish”.</p></div></div></div>
       <div class="aide-etape sans-capture" id="etape-4"><div><h2>4. Add the card at Meta</h2><div class="aide-echange"><p class="aide-vous"><span>You</span> Is it done?</p><p class="aide-outils"><span>Claude calls</span> <code data-outil="get_setup_state">get_setup_state</code></p><p class="aide-claude"><span>Claude</span> Claude confirms the connected number and gives you the steps to add a Visa or Mastercard card at Meta: without it, templates do not go out.</p></div></div></div>
-      <div class="aide-encadre"><strong>Good to know</strong> Your workspace’s first number receives €1 of AI credit as soon as Meta has verified it. What you need at Meta is detailed in the Meta Business account guide.</div>
+      <div class="aide-encadre"><strong>Good to know</strong> In the video, Claude still asks which number to use: the page asks it now. Your workspace’s first number receives €1 of AI credit as soon as Meta has verified it. What you need at Meta is detailed in the Meta Business account guide.</div>
       <div class="aide-pied-page">
         <a class="aide-precedente" href="/en/developers/install-the-plugin/">Previous: Install the plugin and link your workspace</a>
         <a class="aide-suivante" href="/en/developers/connect-your-shopify-store/">Next: Connect your Shopify store from Claude</a>

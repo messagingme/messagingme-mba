@@ -1,7 +1,7 @@
 ---
 description: The credit line, with no card at Meta: take the option, connect your number without a card, then top up the line that pays your messages.
 slug: pay-for-your-messages-without-a-card-at-meta
-traduit_de: ab14e7
+traduit_de: c94b4c
 ---
 # Pay for your messages without a card at Meta
 
@@ -18,8 +18,8 @@ workspace's administrators only.
 Stripe’s payment page opens. The option is paid when taken, even during the Pro plan trial. The “Credit line” card of
 the “Connect WhatsApp” page offers it too.
 
-From Claude Code or Codex, tell it “I want my messages paid by the credit line”: it gives you the option’s payment
-page, then the connection link once the option is paid.
+From Claude, tell it “I want my messages paid by the credit line”: it gives you the option’s payment page, then the
+connection link once the option is paid. From ChatGPT or Codex, take it in the console.
 
 **2. Connect your number without a card.** On the “Connect WhatsApp” page, the “Credit line” card asks “Your number, or
 ours?”. Your number: “I’ll use an existing number”, then “Connect my number”. Ours: “I need a number”, “Get my number”,
@@ -27,7 +27,7 @@ then “Open the Meta window”. Either way, Meta’s window opens without askin
 
 “I’ll use an existing number”: your number, with the phone that holds it, where Meta sends a code. “I need a number”: a
 number we provide, included in your plan. Your number’s line opens on connection, within 24 business hours at most.
-From Claude Code, the connection link opens the same window, with no card.
+Once the option is paid, the link your AI gives you opens the same window, with no card.
 
 Is your number already connected with your card at Meta? The credit line can’t take it over: to change this, write to
 Support. To benefit from it, connect your number without a card from the start.

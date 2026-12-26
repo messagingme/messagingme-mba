@@ -53,16 +53,16 @@ export const DEPANNAGE = {
   adresse: { fr: '/aide/depanner-la-connexion-du-numero/', en: '/en/help/troubleshoot-the-number-connection/' },
   titre: { fr: 'Dépanner la connexion de votre numéro WhatsApp', en: 'Troubleshoot your WhatsApp number connection' },
   chapeau: {
-    fr: 'Ce qui bloque le plus souvent, sa cause et ce qu’il faut faire, depuis Claude Code ou Codex comme depuis la console.',
-    en: 'What most often gets stuck, why, and what to do, from Claude Code or Codex as from the console.',
+    fr: 'Ce qui bloque le plus souvent, sa cause et ce qu’il faut faire, que vous passiez par votre IA ou par la console.',
+    en: 'What most often gets stuck, why, and what to do, whether you go through your AI or the console.',
   },
   description: {
     fr: 'Pas de lien, pas de code, numéro non éligible, fenêtre de Meta qui ne s’ouvre pas : les causes et les remèdes de la connexion d’un numéro WhatsApp.',
     en: 'No link, no code, number not eligible, Meta’s window that does not open: the causes and fixes when connecting a WhatsApp number.',
   },
   ou: {
-    question: { fr: 'Vous êtes dans Claude Code ou Codex, ou dans la console ?', en: 'Are you in Claude Code or Codex, or in the console?' },
-    claude: { fr: 'Claude Code ou Codex', en: 'Claude Code or Codex' },
+    question: { fr: 'Vous passez par votre IA, ou par la console ?', en: 'Are you going through your AI, or the console?' },
+    claude: { fr: 'Votre IA (Claude, ChatGPT, Codex…)', en: 'Your AI (Claude, ChatGPT, Codex…)' },
     console: { fr: 'La console', en: 'The console' },
     tout: { fr: 'Tout voir', en: 'Show all' },
     /** Ce que le filtre annonce (`role="status"`), `{n}` les situations montrées sur `{total}`. */
@@ -84,11 +84,19 @@ export const DEPANNAGE = {
   symptomes: [
     {
       id: 'pas-de-lien', ou: ['claude'],
-      titre: { fr: 'Claude dit qu’il attend, mais je n’ai pas de lien', en: 'Claude says it is waiting, but I have no link' },
+      titre: { fr: 'Mon IA attend, mais je n’ai pas de lien, ou il a expiré', en: 'My AI is waiting, but I have no link, or it has expired' },
       cause: { fr: 'Le lien n’a pas été écrit en entier, ou l’heure pendant laquelle il vaut est passée.', en: 'The link was not written out in full, or the hour it is valid for has passed.' },
       // `src/mcp/outils-numero.ts` : le lien vaut une heure, et l'attente en rend un neuf.
-      remede: [{ fr: 'Demandez-lui « donne-moi le lien de connexion ». Le lien vaut une heure ; si l’heure est passée, Claude en donne un neuf.', en: 'Ask it “give me the connection link”. The link is valid for one hour; if the hour has passed, Claude gives a new one.' }],
+      remede: [{ fr: 'Demandez-lui « donne-moi le lien de connexion ». Le lien vaut une heure ; si l’heure est passée, elle en donne un neuf.', en: 'Ask it “give me the connection link”. The link is valid for one hour; if the hour has passed, it gives a new one.' }],
       lien: { libelle: { fr: 'Connecter votre numéro depuis Claude', en: 'Connect your number from Claude' }, href: NUMERO_CLAUDE },
+    },
+    {
+      // `sansVente` du lien (`src/mcp/vente.ts`) : par une IA d'OpenAI, la page ne pose pas la question du numéro fourni.
+      id: 'numero-pas-propose', ou: ['claude'],
+      titre: { fr: 'La page ne me propose pas de numéro', en: 'The page does not offer me a number' },
+      cause: { fr: 'Par le lien de ChatGPT ou de Codex, la page connecte un numéro à vous : elle ne propose pas le nôtre.', en: 'Through the link of ChatGPT or Codex, the page connects a number of yours: it does not offer ours.' },
+      remede: [{ fr: 'Prenez-le dans la console, sur la page « Connecter WhatsApp » : répondez « Oui, Messaging Me fournit un numéro ».', en: 'Get it in the console, on the “Connect WhatsApp” page: answer “Yes, Messaging Me provides a number”.' }],
+      lien: { libelle: NUMERO_FOURNI_TITRE, href: NUMERO_FOURNI },
     },
     {
       id: 'saisir-le-numero', ou: ['claude', 'console'],
@@ -130,6 +138,18 @@ export const DEPANNAGE = {
       titre: { fr: 'La fenêtre de Meta ne s’ouvre pas', en: 'Meta’s window does not open' },
       cause: { fr: 'Le plus souvent, le navigateur bloque les fenêtres surgissantes de la page.', en: 'Most often, the browser blocks the page’s pop-ups.' },
       remede: [{ fr: FENETRE_BLOQUEE.fr, en: FENETRE_BLOQUEE.en }],
+      lien: { libelle: { fr: 'Connecter mon numéro WhatsApp', en: 'Connect my WhatsApp number' }, href: NUMERO_CONSOLE },
+    },
+    {
+      // Les mots de l'encadré que la page affiche alors (`web/components/ContactPerdu.tsx`) : le test les tient égaux.
+      id: 'fin-non-recue', ou: ['claude', 'console'],
+      titre: { fr: 'J’ai fini chez Meta, mais mon numéro n’est pas connecté', en: 'I finished at Meta, but my number is not connected' },
+      cause: { fr: 'La page n’a pas reçu la fin de la fenêtre de Meta : elle a été fermée avant le dernier écran, ou un écran de Meta a coupé le lien entre les deux.', en: 'The page did not receive the end of Meta’s window: it was closed before the last screen, or one of Meta’s screens cut the link between the two.' },
+      remede: [
+        { fr: 'Si elle est encore ouverte, allez au bout, puis cliquez sur « Reprendre la connexion » : Meta reconnaît ce qui est déjà fait et ne vous demande que la confirmation. Inutile de redémarrer votre navigateur.', en: 'If it is still open, finish it, then click “Resume the connection”: Meta recognises what is already done and only asks you to confirm. No need to restart your browser.' },
+        { fr: 'Si vous l’avez fermée, cliquez sur « Reprendre la connexion » quand vous voulez recommencer.', en: 'If you closed it, click “Resume the connection” whenever you want to start again.' },
+        { fr: 'Vous n’avez plus la page ? Rouvrez-la depuis la console, ou demandez un lien à votre IA.', en: 'No longer have the page? Open it again from the console, or ask your AI for a link.' },
+      ],
       lien: { libelle: { fr: 'Connecter mon numéro WhatsApp', en: 'Connect my WhatsApp number' }, href: NUMERO_CONSOLE },
     },
     {

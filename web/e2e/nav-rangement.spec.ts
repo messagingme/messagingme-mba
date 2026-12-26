@@ -41,7 +41,7 @@ test.describe('Barre : où sont rangées les entrées', () => {
     expect(textes.indexOf('Support')).toBeLessThan(textes.indexOf('Developers'));
   });
 
-  test('🔴 « Utiliser avec Claude / ChatGPT » est au-dessus de Paramètres et ouvre ses trois onglets, sans clé', async ({ page }) => {
+  test('🔴 « Utiliser avec Claude / ChatGPT » est au-dessus de Paramètres et ouvre ses quatre onglets, sans clé', async ({ page }) => {
     // Demande de Julien du 2026-11-19 : la fenêtre explique la connexion OAuth de `/mcp`, sur l'API publique (son nom
     // n'est pas écrit ici : `tests/ci-decoupage.test.ts` refuse un spec qui nomme le vrai backend).
     await mock(page);
@@ -58,6 +58,9 @@ test.describe('Barre : où sont rangées les entrées', () => {
     await expect(fenetre.getByTestId('ia-adresse-chatgpt')).toHaveText(/^https:\/\/api\.[^/]+\/mcp$/);
     await fenetre.getByRole('tab', { name: 'Claude Code' }).click();
     await expect(fenetre.getByTestId('ia-onglet-claude-code')).toContainText('/plugin install messagingme@messagingme');
+    // Toute autre IA (plan 2026-12-25, lot 4) : la même adresse, dans un connecteur MCP personnalisé.
+    await fenetre.getByRole('tab', { name: 'Une autre IA' }).click();
+    await expect(fenetre.getByTestId('ia-adresse-autre')).toHaveText(/^https:\/\/api\.[^/]+\/mcp$/);
     // Aucun chemin ne passe par une clé d'API : elle ouvrirait moins d'outils qu'OAuth.
     await expect(fenetre).not.toContainText('VOTRE_CLE');
   });

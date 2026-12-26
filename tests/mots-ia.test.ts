@@ -17,7 +17,6 @@ const LUS = ['src', 'web/app', 'web/components', 'web/lib'];
 /** Un fichier ou un dossier entier (préfixe du chemin). */
 const BLOCS: ReadonlyArray<readonly [prefixe: string, raison: string]> = [
   ['web/components/PiloterDepuisClaude.tsx', 'l’installation du plugin de Claude Code'],
-  ['web/app/demarrer/', 'la page du plugin de Claude Code'],
   ['web/lib/demarrer.ts', 'les commandes du plugin, et le bloc « brancher votre IA » de llms.txt, qui nomme chaque produit'],
   ['web/components/ShopifyBrancher.tsx', 'Shopify branché par le plugin'],
   ['web/components/ReglageShopify.tsx', 'Shopify branché par le plugin'],
@@ -39,13 +38,12 @@ const PHRASES: ReadonlyArray<readonly [fichier: string, extrait: string, raison:
   ['src/mise-en-ligne/envois.ts', 'déclaré dans Claude par ', 'la source de consentement d’un envoi au oui entre dans l’empreinte de sa clé d’idempotence : la réécrire ferait repartir un envoi repris autour d’un déploiement'],
   ['web/lib/aide-fiche.ts', 'Depuis Claude Code : ', 'l’usage du plugin dans une fiche d’aide'],
   ['web/lib/aide-fiche.ts', 'From Claude Code: ', 'l’usage du plugin dans une fiche d’aide'],
-  ['web/app/accueil/page.tsx', 'depuis Claude Code, Cursor ou l’API', 'une liste de produits'],
-  ['web/app/accueil/page.tsx', 'from Claude Code, Cursor or the API', 'une liste de produits'],
-  ['web/components/EncartOffre.tsx', 'depuis Claude Code, Cursor ou l’API', 'une liste de produits'],
-  ['web/components/EncartOffre.tsx', 'from Claude Code, Cursor or the API', 'une liste de produits'],
+  ['web/app/accueil/page.tsx', 'votre IA (Claude, ChatGPT, Cursor ou une autre)', 'une liste de produits'],
+  ['web/app/accueil/page.tsx', 'your AI (Claude, ChatGPT, Cursor or another)', 'une liste de produits'],
   ['web/components/OutilsParFormule.tsx', 'Claude Code, Codex ou ChatGPT', 'une liste de produits'],
   ['web/components/OutilsParFormule.tsx', 'Claude Code, Codex or ChatGPT', 'une liste de produits'],
-  ['web/lib/questions-numero.ts', 'Claude Code / Codex', 'une liste de produits'],
+  ['web/lib/questions-numero.ts', 'votre IA : Claude, Codex ou une autre', 'une liste de produits'],
+  ['web/lib/questions-numero.ts', 'your AI: Claude, Codex or another', 'une liste de produits'],
   ['web/components/CarteFormule.tsx', 'Claude Code', 'le logo et le compte d’outils de ce produit'],
   ['web/app/autoriser/page.tsx', '(Claude, ChatGPT…)', 'une liste de produits'],
   ['web/app/autoriser/page.tsx', 'lues par Claude et traitées par Anthropic, qui édite Claude', 'affichée quand le client EST Claude'],
@@ -129,7 +127,7 @@ describe('« votre IA », pas « Claude »', () => {
     expect(lues('a.tsx', '// Claude\n/* Claude */ const a = "à Claude"; const b = `par Claude ${a} et Claude`; const c = <p>Chez Claude</p>;'))
       .toEqual(['à Claude', 'par Claude ', ' et Claude', 'Chez Claude']);
     expect(lues('a.pg.ts', 'const q = `select 1 -- Claude\n from t`;')).toEqual([]);
-    expect(horsExceptions('web/components/EncartOffre.tsx', 'depuis Claude Code, Cursor ou l’API, ou par Claude')).toBe(true);
-    expect(horsExceptions('web/components/EncartOffre.tsx', 'depuis Claude Code, Cursor ou l’API')).toBe(false);
+    expect(horsExceptions('web/components/OutilsParFormule.tsx', 'Claude Code, Codex ou ChatGPT, ou par Claude')).toBe(true);
+    expect(horsExceptions('web/components/OutilsParFormule.tsx', 'Claude Code, Codex ou ChatGPT')).toBe(false);
   });
 });

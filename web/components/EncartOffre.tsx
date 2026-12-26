@@ -34,8 +34,8 @@ export function EncartOffre({ fonction, vue }: { fonction: FonctionOffre; vue: V
           dit comment. Sans ce renvoi, l'encart ne proposerait que de payer. */}
       {fonction === 'console' && (
         <p className="mt-2 text-sm text-ink-500" data-testid="encart-offre-console">
-          {t('En Free, votre espace se pilote depuis Claude Code, Cursor ou l’API : l’accueil vous montre comment.',
-            'On Free, your workspace is run from Claude Code, Cursor or the API: the home page shows you how.')}
+          {t('En formule Free, votre espace se pilote depuis votre IA ou par l’API : l’accueil vous montre comment.',
+            'On Free, your workspace is run from your AI or the API: the home page shows you how.')}
         </p>
       )}
       <div className="mt-5 flex flex-wrap justify-center gap-2">

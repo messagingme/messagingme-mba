@@ -1,6 +1,6 @@
 ---
 slug: test-an-ai-agent
-traduit_de: 7308a6
+traduit_de: d5e445
 description: Test an AI agent before activating it: write to it like a customer, see its tools, ask a question again, then read its history.
 ---
 # Test an AI agent and read its history
@@ -43,7 +43,7 @@ same question with its current settings.
   without opening anything. “See the exchange” replays it in full.
 
 **5. Find what changed.** “History” tab: each change to the agent (its record, its model, its settings, its
-activation), with who made it, when, and from where: from the tabs, or by Claude.
+activation), with who made it, when, and from where: from the tabs, or by your AI.
 
 - A deleted knowledge entry leaves its content there, even deleted along with fifty others: “show deleted content”.
   There is no recycle bin, that line is the only copy.

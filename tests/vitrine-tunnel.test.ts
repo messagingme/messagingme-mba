@@ -219,6 +219,19 @@ describe('le tunnel du numéro WhatsApp', () => {
     }
   });
 
+  it('🔴 une phrase qui demande notre numéro ou la ligne de crédit dit où les prendre depuis ChatGPT et Codex, à qui rien ne se vend (`src/mcp/vente.ts`)', () => {
+    for (const langue of ['fr', 'en'] as const) {
+      for (const x of TEXTES_TUNNEL[langue].issues) {
+        const demande = Object.values(x.numero ?? {}).join(' ');
+        const notreNumero = /fournis-|\bprovide\b/.test(demande);
+        const option = /ouvre-moi l’option|open the option/.test(demande);
+        const dit = (r: RegExp): boolean => x.textes.some((p) => r.test(p));
+        expect(dit(/Dans ChatGPT et Codex, ce numéro se prend dans la console|In ChatGPT and Codex, you get this number in the console/), `${langue} ${x.id}`).toBe(notreNumero);
+        expect(dit(/Dans ChatGPT et Codex, prenez d’abord l’option dans la console|In ChatGPT and Codex, take the option in the console first/), `${langue} ${x.id}`).toBe(option);
+      }
+    }
+  });
+
   it('🔴 avec l’application et ce numéro-là, on la garde, et le numéro fourni n’y est jamais proposé (Julien, 2026-10-31)', () => {
     for (const langue of ['fr', 'en'] as const) {
       const garder = TEXTES_TUNNEL[langue].issues.find((x) => x.id === 'garder')!;

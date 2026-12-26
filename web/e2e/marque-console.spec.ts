@@ -138,6 +138,10 @@ test('🔴 « Utiliser avec Claude / ChatGPT » : l’adresse neutre, et aucune 
   await fenetre.getByRole('tab', { name: 'Claude Code' }).click();
   await expect(fenetre.getByTestId('ia-onglet-claude-code')).toContainText(`claude mcp add --transport http console ${API}/mcp`);
   expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
+  // Le quatrième onglet (plan 2026-12-25, lot 4) donne la même adresse neutre.
+  await fenetre.getByRole('tab', { name: 'Une autre IA' }).click();
+  await expect(fenetre.getByTestId('ia-adresse-autre')).toHaveText(`${API}/mcp`);
+  expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
   await expect(fenetre.getByRole('link')).toHaveCount(0);
 });
 

@@ -275,7 +275,7 @@ prépare pas ce oui) : chez Meta il n'est plus à nous. Seule une reconnexion du
 numéro API seul (`connecterNumero` appelle `leverCoupure` après le jeton neuf, quelle que soit la voie ; `ACCOUNT_RECONNECTED`
 aussi), et les campagnes en pause reprennent. La date de coupure ne se lit qu'en coexistence (`getPhoneNumber`). Tant qu'elle dure,
 l'Accueil et « Connecter WhatsApp » la disent (`coexistenceCoupeeLe` de l'état du compte), et l'état de connexion la porte
-(`NumeroConnecte.coupee`) : le lien de Claude reste ouvert et `start_whatsapp_connection` accepte `coexistence`, mais un
+(`NumeroConnecte.coupee`) : le lien de l'IA reste ouvert et mène à cette même fenêtre (`lienDuServeur`), mais un
 numéro fourni ne s'attribue pas (un espace n'a qu'un numéro). Les autres `account_update` sont tus s'ils ont été relevés à
 chaque connexion (`PARTNER_ADDED`, `MM_LITE_TERMS_SIGNED`...), journalisés en entier sinon.
 
@@ -7341,7 +7341,7 @@ l'activer, et d'ouvrir une recharge du crédit.
   vue que rendent `create_agent` et `update_agent` ne change pas.
 - **La personne signe** : la ligne `fiche_agent` de l'historique (origine `mcp`), l'activation des outils sûrs
   (`active_par`), la suppression d'une fiche de connaissance (origine `mcp`, par `journaliserSuppressionDe`), et le
-  payeur d'une recharge. L'historique de la console l'affiche « par Claude ».
+  payeur d'une recharge. L'historique de la console l'affiche « par votre IA ».
 - **`create_api_key` et `subscribe_pro` appellent les fonctions de la console** (`creerCleApi`, `ouvrirPro`,
   `src/mcp/outils-offre.ts`) : l'outil n'y ajoute que la personne (`exigePersonne`, donc invisibles derrière une clé) et
   le plafond des opérations coûteuses. La clé est rendue une fois avec la variable où la ranger (`VARIABLE_CLE`), et la
@@ -8793,11 +8793,10 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   La carte du numéro de l'Accueil dit son moyen de paiement (`moyenDePaiementNumero`, `web/lib/partage/credit-whatsapp.ts`) :
   un numéro payé par la ligne de crédit lit « Ligne de crédit active » (ou en cours d'ouverture, ou arrêtée) et le crédit
   restant (« Illimité » pour une Entreprise), jamais le renvoi vers Business Manager Meta, gardé pour les autres. Les
-  textes viennent de `web/lib/partage/etapes-meta.ts` (`PREREQUIS_META`, dits aussi par la page « Connecter WhatsApp »
-  et la consigne de `start_whatsapp_connection`, lus PAR POSITION : la console
-  montre [0] en gardant l'application, [0] et [1] au numéro fourni, tout au numéro apporté, Claude [0] et [1] au numéro
-  fourni et tout au numéro apporté ; `PREREQUIS_LIGNE` en est la version sans carte ; `ETAPES_CARTE_META`), et la fiche `ce-qu-il-faut-chez-meta` les
-  reprend mot pour mot (`tests/etapes-meta.test.ts`).
+  textes viennent de `web/lib/partage/etapes-meta.ts` (`PREREQUIS_META`, dits par la page « Connecter WhatsApp », ouverte
+  depuis la console ou par le lien d'une IA, et lus PAR POSITION : [0] en gardant l'application, [0] et [1] au numéro
+  fourni, tout au numéro apporté ; `PREREQUIS_LIGNE` en est la version sans carte ; `ETAPES_CARTE_META`), et la fiche
+  `ce-qu-il-faut-chez-meta` les reprend mot pour mot (`tests/etapes-meta.test.ts`).
 - 🔴 **Le contenu des messages stocké en Allemagne** (stockage local de la Cloud API, plan
   `docs/superpowers/plans/2026-11-12-stockage-local-whatsapp.md`). `MetaEmbeddedSignupClient.register`, seule source de
   `/register` (connexion et « Activer le numéro »), pose JUSTE AVANT `POST /{numéro}/settings`
@@ -8871,7 +8870,7 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   note obligatoire) en le passant en `bloque` ; rien ne l'y remet depuis l'écran. ⚠️ La garde déduite ne vit que tant que
   sa preuve existe : l'espace supprimé (cascade) ou son compte d'application relié à un autre numéro, le numéro redevient
   attribuable. Un numéro qu'on sait utilisé hors de nos écrans se sort donc de la réserve.
-- 🔴 **Le lien de connexion du numéro que donne Claude Code** (lot 3c, `start_whatsapp_connection`, page `/brancher`).
+- 🔴 **Le lien de connexion du numéro que donne une IA** (lot 3c, `start_whatsapp_connection`, page `/brancher`).
   Un JWT d'un genre à part (`kind: 'lien_numero'`, `signLienNumero`, une heure) : `verifySession` le refuse, donc
   aucune route d'espace ne s'ouvre avec lui. Seule la garde `adminOuLien` (`makeRequireAdminOuLien`) l'accepte, et
   elle n'est posée que sur les modules `numeroFourni` et `embeddedSignup` : `tests/scope-tenant.test.ts` appelle
@@ -8884,22 +8883,26 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   main au plus tard à 25 s : le proxy de `api.messagingme.app` coupe une réponse à 45 (`proxy_read_timeout`).
   Ce que les deux outils disent à Claude est écrit pour une personne qui ne voit pas leurs résultats : la `consigne`
   porte l'adresse DANS la phrase qui exige le lien EN ENTIER, en texte simple (un bloc de code est coupé par un
-  terminal), avec la page gardée ouverte ; et elle fait dire AVANT le lien ce qui va se passer et qui paie, selon le
-  mode, depuis les textes partagés de `web/lib/partage/` (`ETAPES_FENETRE_GARDER`, `CODE_VERIFICATION_FOURNI`,
-  `CE_QUI_EST_FACTURE`, l'adresse du mode op et, en fin de consigne, celle du dépannage dans `aide-connexion.ts`). Les
-  adresses d'aide n'ont que cette source : `get_setup_state` en rend quatre aux deux étapes du numéro (`aide`), la
-  skill les nomme par ce champ, et `tests/aide-connexion-adresses.test.ts` vérifie chacune sur le site et refuse une
-  adresse d'aide tapée à la main dans le plugin ou `src/mcp/`.
-  La `suite` (`suiteDe`, `src/mcp/outils-numero.ts`) dit, selon l'étape, où la personne doit être (la page, la fenêtre de
+  terminal), avec la page gardée ouverte. 🔴 **L'outil ne prend aucun mode, et la page pose les questions**
+  (2026-12-25, plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`) : elle porte aussi ce que la
+  consigne disait avant le lien (les prérequis, qui paie, les étapes). `mode` et `filiere`, qu'une IA restée sur une
+  ancienne liste d'outils envoie encore, sont acceptés et ignorés (`CLES_HERITEES`), sauf `filiere: application` devant un
+  QR code préparé et pas encore scanné. `lienDuServeur` (`src/mcp/connexion-numero.ts`) ne signe un mode que pour une
+  reprise que l'ÉTAT prouve : une coexistence coupée par Meta, un numéro fourni déjà attribué (`modeDeReprise`), un compte
+  de l'application déjà relié par QR code. Le jeton porte aussi l'IA qui l'a demandé (`ia`) et `sansVente` (un client
+  d'OpenAI, l'espace d'une agence ou de son marchand), qui retire de la page la question du numéro fourni.
+  L'option ligne de crédit payée, la page ne monte pas les questions : elle ne pose que celle du numéro
+  (`QuestionsDuLien`, `web/components/ParcoursDuLien.tsx`), les autres menant à une fenêtre où Meta le refuserait ensuite.
+  Les adresses d'aide n'ont qu'une source, `web/lib/partage/aide-connexion.ts` : `get_setup_state` les rend aux étapes du
+  numéro (`aide`, `AIDE_NUMERO`), la skill les nomme par ce champ, et `tests/aide-connexion-adresses.test.ts` vérifie
+  chacune sur le site et refuse une adresse d'aide tapée à la main dans le plugin ou `src/mcp/`.
+  La `suite` (`suiteDe`, `src/mcp/connexion-numero.ts`) dit, selon l'étape, où la personne doit être (la page, la fenêtre de
   Meta, le numéro attribué ; payé sans numéro, « en préparation »), puis, une fois connecté, fait relire
   `get_setup_state` : le crédit offert y apparaît quelques secondes après la liaison, écrit quand Meta dit le numéro
-  vérifié (`offrirCredit`). 🔴 **Le filet du lien** : sur les deux suites d'une attente SANS SIGNE de la personne
-  (`COEXISTENCE_EN_COURS`, `RIEN_ENCORE`), la réponse porte un lien neuf (`lien`) et le rappel de l'écrire si le dernier
-  message de Claude n'en contenait aucun. Ce lien ne se signe que dans le mode que `start_whatsapp_connection` aurait
-  donné tel quel (`modeDuLienNeuf` : sur l'API seulement, et pour un numéro fourni dans le mode de la destination
-  retenue, celle que la suite suit, sauf la reprise que le serveur prescrit lui-même, `modeDeReprise` en
-  `coexistence`, qui donne le lien de la coexistence) ; sinon `null`, et le rappel renvoie au lien de
-  `start_whatsapp_connection`. D'où
+  vérifié (`offrirCredit`). 🔴 **Le filet du lien** : tant que la personne n'a donné aucun signe (`RIEN_ENCORE`), et sur
+  les suites qui lui demandent de rouvrir la page (`avecLien`), la réponse porte un lien neuf (`lien`) et le rappel de
+  l'écrire si le dernier message de l'IA n'en contenait aucun (`rappelDuLien`). Il est signé par la même fonction que
+  celui de `start_whatsapp_connection` (`lienDuServeur`) : deux règles ouvriraient deux étapes différentes. D'où
   `idempotentHint: false` sur l'attente comme sur `start_whatsapp_connection` : chacune signe un lien de plus.
   🔴 **L'abonnement du numéro fourni** (lot 3c, livraison B, migration 0214, `src/stripe/abonnement.ts`,
   `src/stripe/abonnements.pg.ts`). 3,50 € HT par mois en abonnement Stripe (`STRIPE_PRIX_NUMERO`, relu chez Stripe
@@ -8995,22 +8998,20 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   (`vuDeMeta`), quelle que soit la voie.
   🔴 **La reprise d'un numéro fourni se CALCULE, elle ne se devine pas** (plan 2026-11-06, migration 0280). La destination
   du numéro (`tenants.numero_fourni_destination` : `api`, la fenêtre de Meta ; `application`, dans l'application WhatsApp
-  Business) est retenue par `start_whatsapp_connection` (modes `fourni` et `fourni_application`, jamais `coexistence`, qui
-  peut porter le numéro de la personne), avec son heure (`numero_fourni_destination_le`), et seulement quand elle CHANGE.
+  Business) est retenue par la page, quand la personne y choisit un numéro de chez nous, depuis la console comme par le
+  lien d'une IA (`POST /tenants/:tenantId/numero-fourni/destination`), avec son heure (`numero_fourni_destination_le`), et
+  seulement quand elle CHANGE ; `start_whatsapp_connection` ne la pose plus depuis le 2026-12-25.
   L'état de la connexion la porte (`destination`), avec `codeDejaCapte` : un code arrivé depuis l'attribution ET depuis
   cette heure, sans autre borne. 🔴 Les deux bornes comptent : un code reçu par la fenêtre de Meta avant que la personne
   ne choisisse l'application ne prouve aucun compte de l'application, et reposer l'heure à chaque lien redemandé ferait
   oublier un compte déjà créé. `modeDeReprise` (`src/otp/etat-connexion.ts`) en tire le mode du lien
   neuf : `application` vérifiée = `coexistence` (le compte de l'application existe, il ne reste qu'à le garder),
-  `application` sans code = `fourni_application`, `api` = `fourni`, inconnue = `null`. `get_setup_state` le rend
-  (`numero.reprise`) ; la suite de `watch_whatsapp_connection` suit la destination retenue, le `mode` passé seulement à
-  défaut ; `start_whatsapp_connection` refuse `fourni` quand la reprise est `coexistence`. Sans elle, le jeton d'une heure,
-  le code de 15 minutes et le `mode` facultatif étaient les seuls à savoir où allait le numéro : passé l'un d'eux, Claude
-  redonnait les étapes de création du compte ou celles d'un numéro neuf. ⚠️ La console garde sa variante dans le
-  `localStorage` (`varianteGardee`) et ne lit pas cette destination, mais elle la RETIENT depuis le lot 3 du 2026-11-17 :
-  le choix d'un numéro de chez nous dans son arbre appelle `POST /tenants/:tenantId/numero-fourni/destination` (`api`
-  ou `application`), qui ne la pose que quand elle change, la règle de Claude. Sans elle, la garde qui suit cachait le
-  code de l'application à un numéro mis dans l'application depuis la console.
+  `application` sans code = `fourni_application`, `api` = `fourni`, inconnue = `null`. La suite de
+  `watch_whatsapp_connection` ne suit que la destination retenue ; inconnue avec un code déjà capté, elle le dit et mène au
+  Support si Meta refuse (`destinationInconnue`). Sans elle, le jeton d'une heure et le code de 15 minutes étaient les seuls
+  à savoir où allait le numéro : passé l'un d'eux, Claude redonnait les étapes de création du compte ou celles d'un numéro
+  neuf, et la garde qui suit cachait le code de l'application à un numéro mis dans l'application. La page lit cette
+  destination avant sa variante gardée dans le `localStorage` (`varianteGardee`), qui n'est plus qu'un repli.
   🔴 **Le code d'un appel de l'application WhatsApp ne se montre que sur la voie de l'application** (lot 1 du
   2026-11-17). Un numéro fourni tapé dans l'application WhatsApp au lieu de la fenêtre de Meta y crée un compte à
   l'insu de tout le monde : son appel se reconnaît à son menu (`MOTIF_MENU_APPLICATION`, « press » ou « appuyez » dans
@@ -9025,10 +9026,10 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   précisé par la route MCP, plus haut) : un p95 de cet outil qui grimpe sur /ops ne dit pas une régression.
   **La connexion sans carte par le lien (lot 3v-2b).** La configuration du lien (`GET /embedded-signup/config`, garde
   `adminOuLien`) rend `solutionId` par la même règle que la console (`solutionDuPartenaire`) ; `/brancher` passe
-  `parLaLigne="si-ouverte"` à `ParcoursNumero`, qui ouvre alors la fenêtre du partenaire en `apporte` (conditions
-  `PREREQUIS_LIGNE` et `NUMERO_LIGNE_MIEN`) et en `fourni`, jamais en gardant l'application. `start_whatsapp_connection`
-  lit la même règle (`fenetrePartenaire` de `DepsNumeroMcp`, câblée dans `src/index.ts`) et dit la connexion sans carte,
-  ses conditions et le crédit à recharger. Connecté, `watch_whatsapp_connection` choisit sa suite par qui paie
+  `parLaLigne="si-ouverte"` à `ParcoursNumero` quand le lien porte une reprise, et la question du numéro sinon
+  (`QuestionsDuLien`) : la fenêtre du partenaire s'ouvre pour un numéro apporté (conditions `PREREQUIS_LIGNE` et
+  `NUMERO_LIGNE_MIEN`) ou fourni, jamais en gardant l'application. C'est la page qui dit la connexion sans carte
+  (`CONNEXION_SANS_CARTE`) ; `start_whatsapp_connection` ne lit pas cette règle. Connecté, `watch_whatsapp_connection` choisit sa suite par qui paie
   (`paiementDuNumero`) : la carte chez Meta, la ligne de crédit (ligne active ; en attente de sa ligne, sans recharge,
   refusée avant), ou la carte quand même : connecté avec elle (`numeroAvecCarte`) alors que la ligne aurait pu le prendre
   (l'option payée, ou une Entreprise), le numéro n'y passera jamais, et Claude le dit comme la console (le Support pour
@@ -9925,8 +9926,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   jamais le message, qui peut reprendre le corps). S'y
   ajoutent les traces d'avant : `numero.contact_perdu`, `compte.relie_sans_numero`, `numero.connecte`, `numero.active`, et
   `mcp.ecriture` des outils du parcours (`OUTILS_PARCOURS`, chaque appel de l'attente compris), dont celle de
-  `start_whatsapp_connection` porte le `mode` demandé (`detailTrace` de l'outil, une liste fermée, jamais un argument
-  libre). Le passage (`passageDe`) se lit sur le canal et la marque du lien.
+  `start_whatsapp_connection` porte `mode_herite` quand une IA restée sur une ancienne liste d'outils envoie encore un
+  mode (`detailTrace` de l'outil, une liste fermée, jamais un argument libre). Le passage (`passageDe`) se lit sur le canal et la marque du lien.
 - **Le numéro de l'application refusé sur le chemin API** (#3441072 et #3441070, plan
   `docs/superpowers/plans/2026-12-17-tunnel-fenetre-meta.md`) : Meta le rend quand la fenêtre est ouverte sans
   `featureType: whatsapp_business_app_onboarding` pour un numéro qui sert dans l'application. La page l'explique

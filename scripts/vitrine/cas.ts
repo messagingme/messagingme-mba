@@ -327,13 +327,13 @@ function assistants(langue: Langue): string {
   const fil = (d: string, retard: string) => `<path d="${d}"/><path class="as-flux" d="${d}" pathLength="100" style="--d:${retard}"/>`;
   const fr = langue === 'fr';
   return [
-    `    <figure class="assistants" role="img" aria-label="${fr ? 'Claude Code, Codex et GitHub, reliés à WhatsApp : tout se fait depuis votre assistant IA' : 'Claude Code, Codex and GitHub, connected to WhatsApp: everything happens from your AI assistant'}">`,
+    `    <figure class="assistants" role="img" aria-label="${fr ? 'Claude Code, Codex et GitHub, reliés à WhatsApp : tout se fait depuis votre IA' : 'Claude Code, Codex and GitHub, connected to WhatsApp: everything happens from your AI'}">`,
     `      <svg class="as-fils" viewBox="0 0 560 470" aria-hidden="true">${fil('M280 216 L280 312', '0s')}${fil('M120 300 C150 356 196 371 228 371', '.9s')}${fil('M440 300 C410 356 364 371 332 371', '1.8s')}</svg>`,
     tuile('claude', 'Claude Code', LOGOS_ASSISTANTS.claude, '0s'),
     tuile('codex', 'Codex', LOGOS_ASSISTANTS.codex, '-2.3s'),
     tuile('github', 'GitHub', LOGOS_ASSISTANTS.github, '-4.6s'),
     `      <div class="as-wa">${svg(LOGOS_ASSISTANTS.whatsapp, 'as-wa-logo')}</div>`,
-    `      <figcaption>${fr ? 'Tout se fait depuis votre assistant IA.' : 'Everything happens from your AI assistant.'}</figcaption>`,
+    `      <figcaption>${fr ? 'Tout se fait depuis votre IA.' : 'Everything happens from your AI.'}</figcaption>`,
     '    </figure>',
   ].join('\n');
 }

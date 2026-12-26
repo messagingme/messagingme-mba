@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox et Performance Lab : les trois onglets de la console Messaging Me, ce que chacun range, et où trouver le compte et les paramètres.
 source_section: Navigation (trois onglets en haut, barre latérale par onglet)
-source_empreinte: a14812
+source_empreinte: d569e2
 publique: oui
 rubrique: demarrer-console
 rang: 6
@@ -61,9 +61,9 @@ de fin précède l'heure de début est signalé en rouge, et rien n'est enregist
 manager n'y voit qu'un seul réglage, celui qui autorise vos agents à prendre eux-mêmes une conversation.
 
 **Bon à savoir.** En offre Free, la console se réduit à l'essentiel : l'Accueil (votre numéro, et comment piloter
-l'espace depuis Claude Code, Cursor ou l'API), les Clés d'API, la documentation de l'API et du serveur MCP, l'Offre,
+l'espace depuis votre IA ou par l'API), les Clés d'API, la documentation de l'API et du serveur MCP, l'Offre,
 votre Compte et le Support. Les autres écrans restent visibles, grisés : ils s'ouvrent avec l'offre Pro. En
-attendant, tout ce qu'ils font se demande à Claude ou se fait par l'API.
+attendant, tout ce qu'ils font se demande à votre IA ou se fait par l'API.
 
 Les groupes qui contiennent plusieurs écrans se replient d'un clic sur leur en-tête. Ils s'ouvrent d'office quand
 vous êtes sur une de leurs pages. Chaque écran garde son adresse propre : vous pouvez la mettre en favori ou

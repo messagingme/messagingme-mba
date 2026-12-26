@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Bouton } from './Bouton';
+import { OngletsIA } from './UtiliserAvecIA';
 import { Bloc } from './doc-api/elements';
 import { useT } from '@/lib/i18n';
 import { DROITS_CLE_APPLICATION, createApiKey } from '@/lib/api';
@@ -11,7 +12,8 @@ import { COMMANDE_DEMARRAGE, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP, VARIABLE_CLE 
 /**
  * PILOTER L'ESPACE DEPUIS CLAUDE CODE, EN TROIS GESTES (lot 19, puis l'accueil d'une Free, spec offres v2) : installer le
  * plugin, créer la clé de son application, lancer la mise en service. La fin du tunnel (`/demarrer`) et l'accueil d'une
- * Free, qui n'a pas d'autre console, montrent les mêmes trois sections : une seule source.
+ * Free, qui n'a pas d'autre console, montrent les mêmes trois sections : une seule source. Les autres IA (Claude, ChatGPT,
+ * ou une autre) sont à côté, dans les onglets de la fenêtre `UtiliserAvecIA`.
  */
 export function PiloterDepuisClaude({ tenantId, isAdmin }: { tenantId: string; isAdmin: boolean }) {
   const t = useT();
@@ -28,7 +30,7 @@ export function PiloterDepuisClaude({ tenantId, isAdmin }: { tenantId: string; i
     }
   };
 
-  return (
+  const claudeCode = (
     <>
       <section className="mt-4 space-y-3 rounded-carte border border-ink-200 bg-white p-5">
         <h2 className="text-base font-semibold text-ink-900">{t('1. Installer le plugin dans Claude Code', '1. Install the Claude Code plugin')}</h2>
@@ -82,4 +84,5 @@ export function PiloterDepuisClaude({ tenantId, isAdmin }: { tenantId: string; i
       </section>
     </>
   );
+  return <div className="mt-4 space-y-4"><OngletsIA depart="claude-code" claudeCode={claudeCode} /></div>;
 }

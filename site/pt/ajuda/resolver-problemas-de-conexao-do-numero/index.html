@@ -63,10 +63,18 @@
    "mainEntity": [
     {
      "@type": "Question",
-     "name": "O Claude diz que está esperando, mas não tenho nenhum link",
+     "name": "Minha IA está esperando, mas não tenho nenhum link, ou ele expirou",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "O link não foi escrito por inteiro, ou a hora em que ele vale já passou. Peça a ele “me passe o link de conexão”. O link vale por uma hora; se a hora já passou, o Claude gera um novo. Para saber mais: Conectar seu número pelo Claude"
+      "text": "O link não foi escrito por inteiro, ou a hora em que ele vale já passou. Peça a ela “me passe o link de conexão”. O link vale por uma hora; se a hora já passou, ela gera um novo. Para saber mais: Conectar seu número pelo Claude"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "A página não me oferece um número",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Pelo link do ChatGPT ou do Codex, a página conecta um número seu: ela não oferece o nosso. Pegue-o no console, na página “Connect WhatsApp”: responda “Yes, Messaging Me provides a number”. Para saber mais: Obter um número fornecido pela Messaging Me"
      }
     },
     {
@@ -107,6 +115,14 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "Na maioria das vezes, o navegador bloqueia os pop-ups da página. A janela da Meta não abriu? Permita pop-ups para este site e recarregue a página. Para saber mais: Conectar meu número do WhatsApp"
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Terminei na Meta, mas meu número não está conectado",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "A página não recebeu o fim da janela da Meta: ela foi fechada antes da última tela, ou uma tela da Meta cortou a ligação entre as duas. Se ela ainda estiver aberta, vá até o fim e depois clique em “Resume the connection”: a Meta reconhece o que já foi feito e só pede a confirmação. Não é preciso reiniciar o navegador. Se você a fechou, clique em “Resume the connection” quando quiser recomeçar. Não tem mais a página? Abra-a de novo pelo console ou peça um link à sua IA. Para saber mais: Conectar meu número do WhatsApp"
      }
     },
     {
@@ -410,7 +426,7 @@
   <div>
     <p class="aide-fil"><a href="/pt/ajuda/">Ajuda</a> › <a href="/pt/ajuda/#demarrer-claude" class="fil-claude">Começar com o Claude Code ou o Codex</a><a href="/pt/ajuda/#demarrer-console" class="fil-console fil-autre">Começar com o console</a> › Resolver problemas na conexão do seu número do WhatsApp</p>
     <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Ajuda</span> Resolver problemas na conexão do seu número do WhatsApp</h1>
-    <p class="chapeau">O que mais costuma travar, a causa e o que fazer, pelo Claude Code ou pelo Codex e também pelo console.</p>
+    <p class="chapeau">O que mais costuma travar, a causa e o que fazer, pela sua IA ou pelo console.</p>
   </div>
 </section>
 
@@ -506,15 +522,20 @@
       <div id="symptomes" data-depannage>
       <h2 class="depannage-titre">O que trava, e o que fazer</h2>
       <div class="depannage-filtre" data-filtre hidden>
-        <p class="depannage-question"><strong>Você está no Claude Code ou no Codex, ou no console?</strong></p>
-        <p class="bt-liens"><button type="button" class="bouton bouton-trait" data-ou-choix="claude" aria-pressed="false">Claude Code ou Codex</button><button type="button" class="bouton bouton-trait" data-ou-choix="console" aria-pressed="false">O console</button><button type="button" class="bouton bouton-trait" data-ou-choix="" aria-pressed="false">Ver tudo</button></p>
+        <p class="depannage-question"><strong>Você usa a sua IA ou o console?</strong></p>
+        <p class="bt-liens"><button type="button" class="bouton bouton-trait" data-ou-choix="claude" aria-pressed="false">Sua IA (Claude, ChatGPT, Codex…)</button><button type="button" class="bouton bouton-trait" data-ou-choix="console" aria-pressed="false">O console</button><button type="button" class="bouton bouton-trait" data-ou-choix="" aria-pressed="false">Ver tudo</button></p>
         <p class="depannage-compte" role="status" data-compte="{n} situations sur {total}"></p>
       </div>
       <div class="dev-faq">
-        <details id="pas-de-lien" data-ou-pour="claude"><summary>O Claude diz que está esperando, mas não tenho nenhum link</summary>
+        <details id="pas-de-lien" data-ou-pour="claude"><summary>Minha IA está esperando, mas não tenho nenhum link, ou ele expirou</summary>
           <p>O link não foi escrito por inteiro, ou a hora em que ele vale já passou.</p>
-          <p>Peça a ele “me passe o link de conexão”. O link vale por uma hora; se a hora já passou, o Claude gera um novo.</p>
+          <p>Peça a ela “me passe o link de conexão”. O link vale por uma hora; se a hora já passou, ela gera um novo.</p>
           <p>Para saber mais: <a href="/pt/desenvolvedores/conectar-seu-numero/">Conectar seu número pelo Claude</a></p>
+        </details>
+        <details id="numero-pas-propose" data-ou-pour="claude"><summary>A página não me oferece um número</summary>
+          <p>Pelo link do ChatGPT ou do Codex, a página conecta um número seu: ela não oferece o nosso.</p>
+          <p>Pegue-o no console, na página “Connect WhatsApp”: responda “Yes, Messaging Me provides a number”.</p>
+          <p>Para saber mais: <a href="/pt/ajuda/numero-fornecido-pela-messaging-me/">Obter um número fornecido pela Messaging Me</a></p>
         </details>
         <details id="saisir-le-numero" data-ou-pour="claude console"><summary>Tenho um número fornecido e não consigo digitá-lo</summary>
           <p>A janela da Meta pede o país separadamente, e depois o número sem o código do país.</p>
@@ -543,6 +564,13 @@
         <details id="fenetre-bloquee" data-ou-pour="claude console"><summary>A janela da Meta não abre</summary>
           <p>Na maioria das vezes, o navegador bloqueia os pop-ups da página.</p>
           <p>A janela da Meta não abriu? Permita pop-ups para este site e recarregue a página.</p>
+          <p>Para saber mais: <a href="/pt/ajuda/conectar-meu-numero-whatsapp/">Conectar meu número do WhatsApp</a></p>
+        </details>
+        <details id="fin-non-recue" data-ou-pour="claude console"><summary>Terminei na Meta, mas meu número não está conectado</summary>
+          <p>A página não recebeu o fim da janela da Meta: ela foi fechada antes da última tela, ou uma tela da Meta cortou a ligação entre as duas.</p>
+          <p>Se ela ainda estiver aberta, vá até o fim e depois clique em “Resume the connection”: a Meta reconhece o que já foi feito e só pede a confirmação. Não é preciso reiniciar o navegador.</p>
+          <p>Se você a fechou, clique em “Resume the connection” quando quiser recomeçar.</p>
+          <p>Não tem mais a página? Abra-a de novo pelo console ou peça um link à sua IA.</p>
           <p>Para saber mais: <a href="/pt/ajuda/conectar-meu-numero-whatsapp/">Conectar meu número do WhatsApp</a></p>
         </details>
         <details id="a-activer" data-ou-pour="console"><summary>Meu número está conectado, mas a Meta ainda não o verificou</summary>

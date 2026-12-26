@@ -2,7 +2,7 @@
 description: Tester un agent IA avant de l'activer : lui écrire comme un client, voir ses outils, reposer une question, puis lire son historique.
 ecran: agents
 source_section: Agent IA (menu « AI Agent » > Other AI agent)
-source_empreinte: df262b
+source_empreinte: 5ac687
 publique: oui
 rubrique: parler-aux-clients
 rang: 16
@@ -49,7 +49,7 @@ même question à l'agent tel qu'il est réglé maintenant.
   visibles sans rien ouvrir. « Voir l'échange » le rejoue en entier.
 
 **5. Retrouver ce qui a changé.** Onglet « Historique » : chaque modification de l'agent (sa fiche, son modèle, ses
-réglages, son activation), avec qui l'a faite, quand, et d'où : depuis les onglets, ou par Claude.
+réglages, son activation), avec qui l'a faite, quand, et d'où : depuis les onglets, ou par votre IA.
 
 - Une fiche de connaissance supprimée y laisse son contenu, même supprimée avec cinquante autres : « voir le contenu
   effacé ». Il n'y a pas de corbeille, cette ligne en est le seul exemplaire.

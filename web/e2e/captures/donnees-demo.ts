@@ -150,7 +150,8 @@ export const NAVIGATEUR: Readonly<Record<Locale, { locale: string; timezoneId: s
 
 /**
  * La capture d'une étape, dans `e2e/captures/sortie/<clé>/etape-<n>[-en].png` (le script de la racine en fait des
- * .webp). `zone` est l'élément que l'étape montre : la page défile pour le placer en haut, sous la barre.
+ * .webp). `zone` est l'élément que l'étape montre : la page défile pour le placer en haut, sous la barre (un nombre : à tant de
+ * pixels du haut, pour une page sans la barre de la console).
  *
  * À côté, `etape-<n>[-en].json` : la boîte de `pointeur` (le geste de l'étape) et celle de `zone`, mesurées dans l'état
  * exact de la capture. Le film de la page (`~/engageme-motion/engageme-aide`) y pose son curseur et son zoom : il se
@@ -165,7 +166,7 @@ export const NAVIGATEUR: Readonly<Record<Locale, { locale: string; timezoneId: s
  * large coupait ses lignes, et une cible près du haut faisait entrer la barre de la console dans la photo.
  */
 export async function capturer(
-  page: Page, cle: string, numero: number | string, locale: Locale, zone?: Locator, ou: 'haut' | 'bas' = 'haut', pointeur?: Locator,
+  page: Page, cle: string, numero: number | string, locale: Locale, zone?: Locator, ou: 'haut' | 'bas' | number = 'haut', pointeur?: Locator,
   fleche = false, contexte?: Locator,
 ): Promise<void> {
   await page.waitForLoadState('networkidle');
@@ -177,11 +178,11 @@ export async function capturer(
       window.scrollTo(0, Math.max(0, r.top + window.scrollY - (window.innerHeight - r.height) / 2));
     });
   } else if (zone) {
-    await zone.evaluate((e, bas) => {
+    await zone.evaluate((e, place) => {
       const r = e.getBoundingClientRect();
-      const cible = bas ? r.bottom + window.scrollY - window.innerHeight + 60 : r.top + window.scrollY - 130;
+      const cible = place === 'bas' ? r.bottom + window.scrollY - window.innerHeight + 60 : r.top + window.scrollY - (typeof place === 'number' ? place : 130);
       window.scrollTo(0, Math.max(0, cible));
-    }, ou === 'bas');
+    }, ou);
   } else {
     await page.evaluate(() => window.scrollTo(0, 0));
   }

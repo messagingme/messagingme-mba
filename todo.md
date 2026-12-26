@@ -15,20 +15,41 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 2
   part et d'autre d'un déploiement. À changer seulement avec une parade (une version dans la clé, ou un déploiement fait
   quand aucune mise en ligne acceptée de moins de 24 heures ne porte un envoi). L'import Shopify, sans clé, dit déjà « une
   IA connectée ».
-- **Le titre de l'accueil Free dit « Piloter votre espace depuis votre IA », au-dessus des trois gestes qui installent le
-  plugin de Claude Code** (`web/app/accueil/page.tsx`, `PiloterDepuisClaude`, et `EncartOffre.tsx` qui y mène) : un client
-  venu par une autre IA suit des étapes qui ne sont pas les siennes. Le lot 4 prévoit les onglets par IA.
 - **« Branchée par Claude Code » s'affiche pour toute IA** (`web/components/ReglageShopify.tsx`) : `origine ===
   'claude_code'` vaut pour tout appel MCP qui n'est pas le CSM (`src/mcp/via.ts`). La page propose aussi de rebrancher
   sur place, personne n'est bloqué.
 - **Trois exceptions de `tests/mots-ia.test.ts` sont trop larges** : `ReglageShopify.tsx` et `ShopifyBrancher.tsx` exemptés
   en entier pour une phrase chacun, et l'extrait « Claude Code » de `CarteFormule.tsx`. Une exception par phrase suffit.
-- **Les exceptions du lot 4 deviendront mortes** quand il passera (`web/app/developers/**`, la doc) : le test le dira, il
-  faudra les retirer. `features.md`, `documentation.md` et `web/app/developers/api/sends/page.tsx` citent encore
-  « par Claude » et « en le demandant à Claude ».
+- **`web/app/developers/**` et la doc de l'API gardent leurs exceptions** : ces pages nomment chaque produit. Seule
+  `web/app/developers/api/sends/page.tsx` dit encore « en le demandant à Claude » pour toute IA.
 - **Quelqu'un venu de la console d'une agence lit « demandez à votre IA de le résilier »** s'il rend un numéro fourni sur
   `/brancher?retour=console` : il n'a pas d'IA, il vient de sa console.
 - **Les traductions des e-mails et de la console n'ont pas été relues par un natif**, l'arabe et l'indonésien d'abord.
+
+## 🟡 L'aide et le site sur la page du lien : ce que la relecture a laissé (2026-12-25)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 4. Un rouge, corrigé avant de publier.
+
+- **Trois vidéos montrent encore l'ancien début**, où Claude pose les questions : `site/films/claude-numero`,
+  `aide-numero-fourni-par-messaging-me` et `aide-garder-mon-application-whatsapp-business`. Les fiches le disent (« Dans la
+  vidéo, Claude pose encore ces questions lui-même ») : cette phrase part avec les nouvelles vidéos.
+- **« par le lien de Claude »** reste dans la FAQ (`src/aide/faq.ts`) et le README du plugin. La FAQ se recopie dans une
+  skill : la changer demande une version du plugin. À prendre avec la prochaine.
+- **Un client de ChatGPT ou de Codex lit « demandez à ChatGPT de le résilier »** quand il rend un numéro fourni par le lien
+  (`web/components/ParcoursNumero.tsx`) : `manage_number_subscription` n'est pas dans son catalogue (`src/mcp/vente.ts`).
+  Lui dire la console.
+- **Aucune étape propre à Muse ou à Hermes** : à écrire après un essai réel dans chacun.
+- **OpenClaw et Manus sont nommés sur leur seule documentation** (`/buildwithyourai/`, section « Votre IA travaille seule ? ») :
+  un essai réel qui échoue retire le nom de la page (règle du 2026-11-18, un moteur nommé qui ne marche pas sort).
+- **Le plugin 0.3.155 attend sa publication** (README seul : la liste dit « your AI ») : `gh workflow run plugin.yml --ref main`,
+  avec la prochaine publication du plugin.
+- **Les annuaires propres aux agents** (« nous trouver ») : le catalogue de Hermes (`hermes mcp install`), ClawHub pour OpenClaw,
+  les connecteurs de Manus. À proposer à Julien.
+- **Les liens « Démarrer avec Claude Code » des pages de cas** (`scripts/vitrine/cas-textes.ts`) visent `/buildwithyourai/#demarrer`,
+  qui s'ouvre désormais sur la voie « Votre IA » : donner son ancre à la voie Claude Code, et les y mener.
+- **À décider avec Julien : une IA branchée se crée seule une clé d'API** (`create_api_key`, sans clic, ouverte à la Free), et une
+  clé envoie un modèle sans le clic d'un administrateur (`POST /v1/sends`). La page le dit (« Une clé d'API, elle, envoie sans ce
+  clic »). Avec des agents qui travaillent seuls, faut-il un clic pour créer la clé ? Conversation « Agents IA : numéro, outils et limites ».
 
 ## 🟡 Le quota de `/mcp` et la porte OAuth : ce que la relecture a laissé (2026-12-25, aucun rouge)
 

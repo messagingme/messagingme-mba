@@ -50,8 +50,12 @@ export const PRIX_NUMERO_AFFICHE_HT_CENTIMES = 350;
 
 /** La ligne de crédit depuis Claude (plan 2026-11-13) : l'option payée d'abord, le lien ensuite. */
 const ligneDAbord = (langue: Langue): string => (langue === 'fr'
-  ? `Claude ouvre d’abord le paiement de l’option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois, payée dès sa prise, même pendant l’essai de la formule Pro. Une fois l’option payée, il vous donne le lien : la fenêtre de Meta relie votre numéro sans demander de moyen de paiement.`
-  : `Claude first opens the payment of the option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month, paid when taken, even during the Pro plan trial. Once the option is paid, it gives you the link: Meta’s window connects your number without asking for a payment method.`);
+  ? `Claude ouvre d’abord le paiement de l’option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois, payée dès sa prise, même pendant l’essai de la formule Pro. Une fois l’option payée, il vous donne le lien : la fenêtre de Meta relie votre numéro sans demander de moyen de paiement. Dans ChatGPT et Codex, prenez d’abord l’option dans la console, page Offre, onglet « Ligne de crédit ».`
+  : `Claude first opens the payment of the option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month, paid when taken, even during the Pro plan trial. Once the option is paid, it gives you the link: Meta’s window connects your number without asking for a payment method. In ChatGPT and Codex, take the option in the console first, on the Plan page, “Credit line” tab.`);
+/** 🔴 Rien ne se vend par ChatGPT ni Codex (`src/mcp/vente.ts`) : leur lien ne propose pas notre numéro, et la phrase à dire n'y suffit pas. */
+const numeroDansLaConsole = (langue: Langue): string => (langue === 'fr'
+  ? 'Dans ChatGPT et Codex, ce numéro se prend dans la console, sur la page « Connecter WhatsApp ».'
+  : 'In ChatGPT and Codex, you get this number in the console, on the “Connect WhatsApp” page.');
 const ligneRecharge = (langue: Langue): string => (langue === 'fr'
   ? 'Son solde part de zéro : rechargez votre ligne de crédit avant vos premiers modèles, Claude vous en donne le lien.'
   : 'Its balance starts at zero: top up your credit line before your first templates, Claude gives you the link.');
@@ -231,7 +235,7 @@ export interface TexteTunnel {
    * LE GUIDE DU CENTRE D'AIDE (lot 4a de l'aide à la connexion) : le même arbre, à partir de « Qui paie vos messages à
    * Meta ? », pour qui a déjà son offre. `{n}` : le plus long parcours depuis cette question, que `tunnel.ts` calcule.
    * Ses cinq points se lisent en tête, HORS du tunnel : c'est le seul endroit de la page qui nomme la coexistence, le mot
-   * que l'on cherche (spec, choix de Claude). Sa fin : le pas-à-pas, la console, et la phrase à dire à Claude, sans le
+   * que l'on cherche (spec, choix de Claude). Sa fin : le pas-à-pas, la console, et la phrase à dire à son IA, sans le
    * prix (`retirer`), que Claude lit dans l'offre de l'espace.
    */
   readonly guide: {
@@ -467,6 +471,7 @@ const fr = (): TexteTunnel => {
           relierEnGardant,
           garder,
           carteAvecApplication,
+          numeroDansLaConsole('fr'),
         ],
         prix: prixNumero(0),
         numero: {
@@ -494,7 +499,7 @@ const fr = (): TexteTunnel => {
         // numéro de chez nous, relié par la fenêtre de Meta (`fourni`), qui crée le compte en chemin ; son code se reçoit
         // par l'appel (lot 2c).
         id: 'fourni', situation: 'Par l’API, sans numéro', titre: deChezNous,
-        textes: [numeroDeChezNous, codeParLAppel('fr'), garder, metaFacture],
+        textes: [numeroDeChezNous, codeParLAppel('fr'), garder, metaFacture, numeroDansLaConsole('fr')],
         prix: prixNumero(0),
         numero: {
           free: `Par l’API, sans numéro à moi : fournis-m’en un (${numero} par mois), relie-le par Meta en numéro API, et guide-moi pour créer mon compte Meta Business en chemin.`,
@@ -512,7 +517,7 @@ const fr = (): TexteTunnel => {
       },
       {
         id: 'ligne-fourni', situation: 'Avec la ligne de crédit, un numéro de chez nous', titre: 'Un numéro de chez nous, payé par la ligne de crédit',
-        textes: [ligneDAbord('fr'), 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp.', codeParLAppel('fr'), ligneRecharge('fr')],
+        textes: [ligneDAbord('fr'), 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp.', codeParLAppel('fr'), ligneRecharge('fr'), numeroDansLaConsole('fr')],
         prix: { apres: 1, pro: prixEssai },
         numero: memes('Je veux payer mes messages par la ligne de crédit : ouvre-moi l’option, puis fournis-moi un numéro (inclus en formule Pro), relié par Meta en numéro API, sans carte chez Meta.'),
         pasAPas: '/aide/payer-ses-messages-sans-carte-chez-meta/',
@@ -614,7 +619,7 @@ const fr = (): TexteTunnel => {
       adresse: '/aide/guide-du-numero-whatsapp/',
       titre: 'Connecter son numéro WhatsApp : le guide en {n} questions',
       description: 'WhatsApp Business, coexistence ou API : trouvez en {n} questions comment connecter votre numéro WhatsApp, et le pas-à-pas de votre cas.',
-      chapeau: 'Répondez aux questions, une à la fois : le guide vous mène au pas-à-pas de votre situation, à la console, et à la phrase à dire à Claude. Ce sont les questions que la page « Connecter WhatsApp » et Claude vous posent.',
+      chapeau: 'Répondez aux questions, une à la fois : le guide vous mène au pas-à-pas de votre situation, à la console, et à la phrase à dire à votre IA. Ce sont les questions de la page « Connecter WhatsApp ».',
       points: {
         titre: 'Les cinq points à vérifier',
         liste: [
@@ -817,6 +822,7 @@ const en = (): TexteTunnel => {
           relierEnGardant,
           garder,
           carteAvecApplication,
+          numeroDansLaConsole('en'),
         ],
         prix: prixNumero(0),
         numero: {
@@ -838,7 +844,7 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'fourni', situation: 'Through the API, without a number', titre: deChezNous,
-        textes: [numeroDeChezNous, codeParLAppel('en'), garder, metaFacture],
+        textes: [numeroDeChezNous, codeParLAppel('en'), garder, metaFacture, numeroDansLaConsole('en')],
         prix: prixNumero(0),
         numero: {
           free: `Through the API, without a number of mine: provide one (${numero} a month), connect it through Meta as an API number, and walk me through creating my Meta Business account along the way.`,
@@ -855,7 +861,7 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'ligne-fourni', situation: 'With the credit line, a number from us', titre: 'A number from us, paid by the credit line',
-        textes: [ligneDAbord('en'), 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API.', codeParLAppel('en'), ligneRecharge('en')],
+        textes: [ligneDAbord('en'), 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API.', codeParLAppel('en'), ligneRecharge('en'), numeroDansLaConsole('en')],
         prix: { apres: 1, pro: prixEssai },
         numero: memes('I want my messages paid by the credit line: open the option for me, then provide a number (included in Pro), connected through Meta as an API number, with no card at Meta.'),
         pasAPas: '/en/help/pay-for-your-messages-without-a-card-at-meta/',
@@ -950,7 +956,7 @@ const en = (): TexteTunnel => {
       adresse: '/en/help/whatsapp-number-guide/',
       titre: 'Connect your WhatsApp number: the guide in {n} questions',
       description: 'WhatsApp Business, coexistence or API: find out in {n} questions how to connect your WhatsApp number, and the walkthrough for your case.',
-      chapeau: 'Answer the questions, one at a time: the guide leads you to the walkthrough for your situation, to the console, and to the sentence to tell Claude. They are the questions the “Connect WhatsApp” page and Claude ask you.',
+      chapeau: 'Answer the questions, one at a time: the guide leads you to the walkthrough for your situation, to the console, and to the sentence to tell your AI. They are the questions of the “Connect WhatsApp” page.',
       points: {
         titre: 'The five points to check',
         liste: [

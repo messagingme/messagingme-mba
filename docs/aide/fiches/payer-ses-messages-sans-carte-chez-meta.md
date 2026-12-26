@@ -25,8 +25,8 @@ réservé aux administrateurs de l'espace.
 « Prendre l'option » : la page de paiement de Stripe s'ouvre. L'option se paie dès sa prise, même pendant l'essai de la
 formule Pro. La carte « Ligne de crédit » de la page « Connecter WhatsApp » la propose aussi.
 
-Depuis Claude Code ou Codex, dites-lui « je veux payer mes messages par la ligne de crédit » : il vous donne la page de
-paiement de l'option, puis le lien de connexion une fois l'option payée.
+Depuis Claude, dites-lui « je veux payer mes messages par la ligne de crédit » : il vous donne la page de paiement de
+l'option, puis le lien de connexion une fois l'option payée. Depuis ChatGPT ou Codex, prenez-la dans la console.
 
 **2. Connecter votre numéro sans carte.** Sur la page « Connecter WhatsApp », la carte « Ligne de crédit » demande
 « Votre numéro, ou le nôtre ? ». Votre numéro : « J'utilise un numéro existant », puis « Connecter mon numéro ». Le
@@ -35,7 +35,7 @@ fenêtre de Meta s'ouvre sans demander de moyen de paiement.
 
 « J'utilise un numéro existant » : votre numéro, avec le téléphone qui le porte, où Meta envoie un code. « J'ai besoin
 d'un numéro » : un numéro que nous vous fournissons, inclus dans votre formule. La ligne de votre numéro s'ouvre à la
-connexion, sous 24 h ouvrées au plus. Depuis Claude Code, le lien de connexion ouvre la même fenêtre, sans carte.
+connexion, sous 24 h ouvrées au plus. L'option payée, le lien que donne votre IA ouvre la même fenêtre, sans carte.
 
 Votre numéro est déjà connecté avec votre carte chez Meta ? La ligne de crédit ne peut pas le prendre en charge : pour
 changer, écrivez au Support. Pour en profiter, connectez votre numéro sans carte dès le départ.

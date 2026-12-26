@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-26 : l'aide et le site disent la page du lien, pour toute IA
+
+Le lien de connexion du numéro ne porte plus de mode et la page pose les questions (lots 1 à 3 du plan
+`docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`). Le lot 4 met l'aide à jour en deux temps : le jour même ce que
+la page ne changeait pas (site, `llms.txt`, annuaires), puis les fiches, le dépannage, le guide du numéro et l'accueil d'une Free,
+une fois la page en ligne. En direct, une relecture.
+
+- **« Dites la même phrase à toute IA » n'est vrai que si toutes ont les mêmes outils.** Le guide faisait demander notre numéro ou la
+  ligne de crédit à ChatGPT et à Codex, à qui rien ne se vend (`src/mcp/vente.ts`) : le client aurait tourné en rond. Vu à la relecture ;
+  un test lie maintenant chaque phrase qui demande un achat à celle qui dit de le prendre dans la console.
+- **Une vidéo ne se corrige pas comme une page.** Trois films montrent encore l'ancien début : les fiches le disent à côté, plutôt que de
+  laisser le client croire qu'il s'est trompé de page.
+- **La page « Avec votre IA » parlait d'abord au développeur.** Julien : « il faut qu'elle parle aussi à celui qui utilise son agent pour
+  faire à sa place (hermes, muse, regarde qui d'autres on peut citer,...) ». Run passe devant Build, la voie de toute IA devant le plugin, et
+  une section nomme Hermes, Muse, OpenClaw et Manus. Les preuves sont de force inégale : ChatGPT, Codex, Muse et Claude Code ont relié des
+  numéros chez des clients (relevé privé) ; Hermes entre avec sa fiche publique, lue par notre code ; OpenClaw et Manus ne sont nommés que
+  sur leur documentation (serveur MCP distant, connexion OAuth). Aucune étape propre à l'un d'eux : elles attendent un essai réel.
+- **Une démonstration montre le clic qu'elle promet.** Le volet « Lancer une campagne » faisait partir la campagne sur un « Oui » tapé
+  dans la conversation ; le produit attend le clic d'un administrateur sur sa page. La section des IA qui travaillent seules le dit, le
+  volet aussi désormais.
+- **La liste « Ce que vous pouvez construire » nourrit aussi le README du plugin** (ses textes anglais) : le changer monte la version
+  du plugin (0.3.155, README seul), qui part avec sa prochaine publication.
+- **La relecture a trouvé deux promesses trop larges.** Le volet « Créer un scénario » montrait le message reçu sans le clic qu'exige
+  `send_scenario_to_contact` (un texte d'avant le lot, que la nouvelle section contredisait sur la même page) ; et « un message après
+  24 heures attend votre clic » n'est vrai que des outils : une clé d'API envoie sans clic, et une IA branchée peut s'en créer une.
+  La page le dit, un test lie tout volet qui prépare un envoi à la ligne du clic, et la question de la clé est posée à Julien.
+- **La suite entière a vu ce que les tests ciblés ne voyaient pas** : l'essai d'écran de l'accueil Free citait l'adresse du serveur
+  en toutes lettres, ce que `tests/ci-decoupage.test.ts` refuse à tout spec (aucun vrai backend nommé). L'adresse vient de la constante.
+- **Rejoué sur la règle des agences, publiée entre-temps** (`80b571d55`) : la fenêtre « Utiliser avec Claude / ChatGPT » y donne
+  l'adresse neutre et la commande ordinaire de Claude Code. Ses onglets servent désormais aussi l'accueil d'une Free et `/demarrer` :
+  la règle vit dans les onglets, pas dans la fenêtre, et l'essai d'écran des agences regarde aussi le quatrième, « Une autre IA ».
+  Git a fusionné la fenêtre sans rien dire des onglets déplacés : c'est la lecture des deux versions qui l'a vu.
+
 ## 2026-12-26 : six pages d'un client d'agence n'étaient jamais vraiment regardées
 
 L'essai qui garantit qu'un client d'agence ne lit jamais notre nom répondait un objet vide à presque tout. Six pages sur dix-huit plantaient

@@ -52,11 +52,12 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
         const sansCarte = { fr: ', sans carte', en: ', no card' }[langue];
         if (v.badge !== undefined) expect(texte(v.badge), c.offre).toMatch(new RegExp(`${sansCarte}$`));
         expect(c.badge?.[langue], c.offre).toBe(v.badge === undefined ? undefined : texte(v.badge).replace(sansCarte, ''));
-        // Le prix, son unité et la mention au pied (2026-11-13) ; la vitrine y met les logos de Claude Code et de Codex.
+        // Le prix, son unité et la mention au pied (2026-11-13) : celle des pages ouvertes à toute IA (2026-12-25) ; la vitrine y met des logos.
         const prix = prixDeLaCarte(c.offre, 'eur');
         expect(prix === null ? SUR_DEVIS[langue] : enEuros(prix, langue), c.offre).toBe(texte(v.prix!));
         expect(c.unite?.[langue], c.offre).toBe(v.unite === undefined ? undefined : texte(v.unite));
-        expect(c.note?.[langue], c.offre).toBe(v.note === undefined ? undefined : texte(v.note).replace('{claude}', 'Claude Code').replace('{codex}', 'Codex'));
+        const note = v.noteToutes ?? v.note;
+        expect(c.note?.[langue], c.offre).toBe(note === undefined ? undefined : texte(note).replace('{claude} {codex}', 'Claude, Codex'));
         expect(c.plus.map((x) => x[langue]), c.offre).toEqual(v.plus.map(texte));
         expect(c.moins.map((x) => x[langue]), c.offre).toEqual(v.moins.map(texte));
       });

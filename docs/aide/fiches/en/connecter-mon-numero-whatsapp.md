@@ -1,7 +1,7 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: 08468c
+traduit_de: 64bab1
 ---
 # Connect my WhatsApp number, and read its status
 
@@ -9,7 +9,7 @@ As long as no number is attached, the Home screen offers “Continue the setup�
 you in five steps (four on the Free plan), one question at a time. Your answers stay as long as the tab is open: a
 detour through Support does not make you start over.
 
-**1. Choose your plan.** Free, at no cost, is run from Claude Code or Codex. The Pro plan, at €49 a month, opens the
+**1. Choose your plan.** Free, at no cost, is run from your AI (Claude, ChatGPT, Codex…). The Pro plan, at €49 a month, opens the
 whole console and starts with a 14-day free trial, with no card: “Try Pro for 14 days” opens it in one click, and you
 move on to the next step.
 Business and Enterprise are requested through the contact form. On the Free plan, “Change plan” takes you back to the
@@ -33,6 +33,9 @@ WhatsApp Business app stays on your payment method at Meta.
 WhatsApp Business app, do you want the app or the API, would you like us to provide a number. “No thanks”: you connect
 yours. “Yes, Messaging Me provides a number”: a dedicated UK number, included in the Pro plan, and €3.50
 a month without it.
+
+Going through your AI? Tell it “Connect my WhatsApp number”: it gives you a link, and the page asks you these same
+questions. In ChatGPT and Codex, it does not offer a provided number: get it in the console.
 
 “How do you want to use WhatsApp?” lets you choose, unless you keep your app's number. “With the app”: the number,
 yours or ours, goes in your WhatsApp Business app (to install first if you don't have it, two accounts at most per

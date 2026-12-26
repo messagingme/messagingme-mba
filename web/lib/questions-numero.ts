@@ -38,7 +38,7 @@ export const CARTES_OFFRE: ReadonlyArray<{
   {
     offre: 'free', libelle: { fr: 'Free', en: 'Free' }, titre: { fr: 'Free', en: 'Free' },
     unite: { fr: 'sans limite de durée', en: 'with no time limit' },
-    note: { fr: 'Besoin d’un IDE ou de Claude Code / Codex', en: 'Needs an IDE or Claude Code / Codex' },
+    note: { fr: 'Se pilote depuis votre IA : Claude, Codex ou une autre', en: 'Run it from your AI: Claude, Codex or another' },
     plus: [], moins: [],
   },
   {

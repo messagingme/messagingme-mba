@@ -242,8 +242,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Vos conversations lues et répondues depuis Claude, dans la fenêtre de 24 heures ou par un modèle, puis la main rendue au répondeur automatique.',
-          en: 'Your conversations read and answered from Claude, within the 24-hour window or with a template, then handed back to the automatic responder.',
+          fr: 'Vos conversations lues et répondues depuis votre IA, dans la fenêtre de 24 heures ou par un modèle, puis la main rendue au répondeur automatique.',
+          en: 'Your conversations read and answered from your AI, within the 24-hour window or with a template, then handed back to the automatic responder.',
         },
         icone: 'arrowBendUpLeft',
         lien: { page: { fr: '/developpeurs/repondre-a-une-conversation/', en: '/en/developers/reply-to-a-conversation/' } },
@@ -251,8 +251,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Votre équipe dans l’Inbox de la console : Claude lui confie et étiquette les conversations.',
-          en: 'Your team in the console Inbox: Claude assigns and tags conversations for it.',
+          fr: 'Votre équipe dans l’Inbox de la console : votre IA lui confie et étiquette les conversations.',
+          en: 'Your team in the console Inbox: your AI assigns and tags conversations for it.',
         },
         icone: 'usersThree',
         lien: { outil: 'assign_conversation' },
@@ -283,8 +283,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Votre compte Klaviyo branché par Claude : vos segments Klaviyo deviennent des audiences de campagnes WhatsApp.',
-          en: 'Your Klaviyo account connected by Claude: your Klaviyo segments become WhatsApp campaign audiences.',
+          fr: 'Votre compte Klaviyo branché par votre IA : vos segments Klaviyo deviennent des audiences de campagnes WhatsApp.',
+          en: 'Your Klaviyo account connected by your AI: your Klaviyo segments become WhatsApp campaign audiences.',
         },
         icone: 'megaphone',
         lien: { page: { fr: '/solutions/klaviyo/', en: '/en/solutions/klaviyo/' } },
@@ -292,8 +292,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Votre canal RCS branché par Claude, et vos messages RCS (carte, carrousel, boutons) rangés dans la bibliothèque, prêts pour vos campagnes.',
-          en: 'Your RCS channel connected by Claude, and your RCS messages (card, carousel, buttons) saved in the library, ready for your campaigns.',
+          fr: 'Votre canal RCS branché par votre IA, et vos messages RCS (carte, carrousel, boutons) rangés dans la bibliothèque, prêts pour vos campagnes.',
+          en: 'Your RCS channel connected by your AI, and your RCS messages (card, carousel, buttons) saved in the library, ready for your campaigns.',
         },
         icone: 'megaphone',
         lien: { page: { fr: '/comparatif-rcs-sms-whatsapp/', en: '/en/rcs-sms-whatsapp-comparison/' } },
@@ -301,8 +301,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Votre portail HubSpot relié par Claude : l’analyse de chaque conversation sur la fiche, les tâches, l’Inbox HubSpot et la réponse depuis la carte.',
-          en: 'Your HubSpot portal connected by Claude: each conversation’s analysis on the record, the tasks, the HubSpot Inbox and replies from the card.',
+          fr: 'Votre portail HubSpot relié par votre IA : l’analyse de chaque conversation sur la fiche, les tâches, l’Inbox HubSpot et la réponse depuis la carte.',
+          en: 'Your HubSpot portal connected by your AI: each conversation’s analysis on the record, the tasks, the HubSpot Inbox and replies from the card.',
         },
         icone: 'addressBook',
         lien: { page: { fr: '/solutions/deep-hubspot-integration/', en: '/en/solutions/deep-hubspot-integration/' } },
@@ -310,8 +310,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Votre chaîne WhatsApp pilotée par Claude : un post dont le bouton « Discuter » lance un scénario, publié au clic d’un administrateur.',
-          en: 'Your WhatsApp channel run by Claude: a post whose "Chat" button starts a scenario, published when an administrator clicks.',
+          fr: 'Votre chaîne WhatsApp pilotée par votre IA : un post dont le bouton « Discuter » lance un scénario, publié au clic d’un administrateur.',
+          en: 'Your WhatsApp channel run by your AI: a post whose "Chat" button starts a scenario, published when an administrator clicks.',
         },
         icone: 'megaphone',
         lien: { outil: 'prepare_channel_post' },
@@ -319,8 +319,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Vos publicités Click-to-WhatsApp suivies par Claude : les chiffres et l’entonnoir de chaque pub, la pause en un message, et des brouillons prêts pour la console.',
-          en: 'Your Click-to-WhatsApp ads followed by Claude: each ad’s figures and funnel, pausing in one message, and drafts ready for the console.',
+          fr: 'Vos publicités Click-to-WhatsApp suivies par votre IA : les chiffres et l’entonnoir de chaque pub, la pause en un message, et des brouillons prêts pour la console.',
+          en: 'Your Click-to-WhatsApp ads followed by your AI: each ad’s figures and funnel, pausing in one message, and drafts ready for the console.',
         },
         icone: 'megaphone',
         lien: { outil: 'create_ad_draft' },
@@ -328,8 +328,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Votre boutique WooCommerce branchée par Claude, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
-          en: 'Your WooCommerce store connected by Claude, with no plugin: order confirmation and completed order message on WhatsApp.',
+          fr: 'Votre boutique WooCommerce branchée par votre IA, sans extension : confirmation de commande et message de commande terminée sur WhatsApp.',
+          en: 'Your WooCommerce store connected by your AI, with no plugin: order confirmation and completed order message on WhatsApp.',
         },
         icone: 'shoppingBag',
         lien: { page: { fr: '/integrations/', en: '/en/integrations/' } },
@@ -337,8 +337,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Calendly branché à votre espace : Claude monte la confirmation et le rappel WhatsApp de chaque rendez-vous pris.',
-          en: 'Calendly connected to your workspace: Claude builds the WhatsApp confirmation and reminder of each meeting booked.',
+          fr: 'Calendly branché à votre espace : votre IA monte la confirmation et le rappel WhatsApp de chaque rendez-vous pris.',
+          en: 'Calendly connected to your workspace: your AI builds the WhatsApp confirmation and reminder of each meeting booked.',
         },
         icone: 'clock',
         lien: { page: { fr: '/integrations/', en: '/en/integrations/' } },
@@ -346,8 +346,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Google Sheets branché à votre espace : Claude règle le scénario qui écrit la ligne de chaque contact dans votre Sheet de suivi.',
-          en: 'Google Sheets connected to your workspace: Claude sets up the scenario that writes each contact’s row in your tracking Sheet.',
+          fr: 'Google Sheets branché à votre espace : votre IA règle le scénario qui écrit la ligne de chaque contact dans votre Sheet de suivi.',
+          en: 'Google Sheets connected to your workspace: your AI sets up the scenario that writes each contact’s row in your tracking Sheet.',
         },
         icone: 'listChecks',
         lien: { page: { fr: '/integrations/', en: '/en/integrations/' } },
@@ -379,8 +379,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Une campagne vers vos contacts, préparée par Claude et lancée avec votre oui.',
-          en: 'A campaign to your contacts, prepared by Claude and launched with your yes.',
+          fr: 'Une campagne vers vos contacts, préparée par votre IA et lancée avec votre oui.',
+          en: 'A campaign to your contacts, prepared by your AI and launched with your yes.',
         },
         icone: 'megaphone',
         lien: { page: { fr: '/developpeurs/preparer-une-campagne/', en: '/en/developers/prepare-a-campaign/' } },
@@ -390,8 +390,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
         // Les scénarios entrent au catalogue avec la page « Avec votre IA » (Julien, 2026-11-18 : « même créer des
         // scénarios, je sais pas si on a mis ça »). Ils n'y étaient pas, alors que le MCP les crée depuis le 2026-11-02.
         texte: {
-          fr: 'Un scénario décrit en une phrase, construit par Claude à partir d’un modèle approuvé, puis envoyé à un contact pour l’essayer.',
-          en: 'A scenario described in one sentence, built by Claude from an approved template, then sent to a contact to try it.',
+          fr: 'Un scénario décrit en une phrase, construit par votre IA à partir d’un modèle approuvé, puis envoyé à un contact pour l’essayer.',
+          en: 'A scenario described in one sentence, built by your AI from an approved template, then sent to a contact to try it.',
         },
         icone: 'lightning',
         lien: { outil: 'create_scenario' },
@@ -408,8 +408,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Vos modèles écrits par Claude et soumis à Meta, et le motif d’un refus.',
-          en: 'Your templates written by Claude and submitted to Meta, and the reason for a rejection.',
+          fr: 'Vos modèles écrits par votre IA et soumis à Meta, et le motif d’un refus.',
+          en: 'Your templates written by your AI and submitted to Meta, and the reason for a rejection.',
         },
         icone: 'notePencil',
         lien: { doc: 'templates' },
@@ -417,8 +417,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Les e-mails de vos scénarios : leurs modèles écrits par Claude, vos boîtes d’envoi testées.',
-          en: 'Your scenarios’ emails: their templates written by Claude, your mailboxes tested.',
+          fr: 'Les e-mails de vos scénarios : leurs modèles écrits par votre IA, vos boîtes d’envoi testées.',
+          en: 'Your scenarios’ emails: their templates written by your AI, your mailboxes tested.',
         },
         icone: 'notePencil',
         lien: { outil: 'create_email_template' },
@@ -426,8 +426,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Vos formulaires WhatsApp : construits par Claude, publiés au clic d’un administrateur qui a relu chaque question.',
-          en: 'Your WhatsApp forms: built by Claude, published at the click of an admin who read every question.',
+          fr: 'Vos formulaires WhatsApp : construits par votre IA, publiés au clic d’un administrateur qui a relu chaque question.',
+          en: 'Your WhatsApp forms: built by your AI, published at the click of an admin who read every question.',
         },
         icone: 'listChecks',
         lien: { outil: 'create_whatsapp_form' },
@@ -449,8 +449,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Vos webhooks créés, testés et rejoués depuis Claude.',
-          en: 'Your webhooks created, tested and replayed from Claude.',
+          fr: 'Vos webhooks créés, testés et rejoués depuis votre IA.',
+          en: 'Your webhooks created, tested and replayed from your AI.',
         },
         icone: 'arrowsClockwise',
         lien: { doc: 'webhook-endpoints' },
@@ -484,8 +484,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'Vos contacts et leur consentement tenus à jour depuis votre app, et les champs de vos fiches créés par Claude.',
-          en: 'Your contacts and their consent kept up to date from your app, and your record fields created by Claude.',
+          fr: 'Vos contacts et leur consentement tenus à jour depuis votre app, et les champs de vos fiches créés par votre IA.',
+          en: 'Your contacts and their consent kept up to date from your app, and your record fields created by your AI.',
         },
         icone: 'addressBook',
         lien: { doc: 'contacts' },
@@ -499,8 +499,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
     capacites: [
       {
         texte: {
-          fr: 'Vos modèles envoyés, livrés, lus ou en échec : il suffit de demander à Claude.',
-          en: 'Your templates sent, delivered, read or failed: just ask Claude.',
+          fr: 'Vos modèles envoyés, livrés, lus ou en échec : il suffit de demander à votre IA.',
+          en: 'Your templates sent, delivered, read or failed: just ask your AI.',
         },
         icone: 'chartBar',
         lien: { outil: 'get_message_stats' },
@@ -544,8 +544,8 @@ export const CONSTRUIRE: readonly FamilleCapacites[] = [
       },
       {
         texte: {
-          fr: 'La formule Pro, la ligne de crédit, le crédit IA et l’abonnement du numéro fourni, réglés depuis Claude.',
-          en: 'The Pro plan, the credit line, AI credit and the provided number’s subscription, handled from Claude.',
+          fr: 'La formule Pro, la ligne de crédit, le crédit IA et l’abonnement du numéro fourni, réglés depuis votre IA (dans la console avec ChatGPT et Codex).',
+          en: 'The Pro plan, the credit line, AI credit and the provided number’s subscription, handled from your AI (in the console with ChatGPT and Codex).',
         },
         icone: 'wallet',
         lien: { page: { fr: '/tarifs/', en: '/en/pricing/' } },

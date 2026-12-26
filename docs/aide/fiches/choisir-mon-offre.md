@@ -67,8 +67,8 @@ montant et leur statut. Chacune s'ouvre sur la page de Stripe, avec son PDF.
 
 ## Ce que comprend chaque offre
 
-**Ce que l'offre Free comprend.** Votre numéro WhatsApp, l'API et la connexion à Claude, avec des plafonds :
-contacts, modèles envoyés chaque mois, un seul utilisateur. Claude et l'API lisent vos conversations,
+**Ce que l'offre Free comprend.** Votre numéro WhatsApp, l'API et la connexion de votre IA (Claude, ChatGPT, Codex…),
+avec des plafonds : contacts, modèles envoyés chaque mois, un seul utilisateur. Votre IA et l'API lisent vos conversations,
 répondent à vos clients dans les 24 heures, envoient vos modèles et construisent votre agent IA. Dans la console,
 Free garde l'accueil (votre numéro), les clés d'API, la documentation, l'offre, votre compte et le support.
 
@@ -93,7 +93,7 @@ Batch, l'analyse dans les automations, le ciblage et les statistiques, et le Per
 écrivent les premiers compris. Quand votre espace est plein, créer ou importer un contact est refusé, et un nouveau
 client qui vous écrit n'entre pas dans Messaging Me : son message n'est pas enregistré et votre agent IA ne lui répond
 pas. Un e-mail vous prévient, une fois par jour au plus. Vos contacts déjà présents vous écrivent comme avant, et un
-contact supprimé libère sa place : demandez à Claude de supprimer ceux dont vous n'avez plus besoin. En formule Pro et
+contact supprimé libère sa place : demandez à votre IA de supprimer ceux dont vous n'avez plus besoin. En formule Pro et
 en offre Business, des contacts de plus s'achètent par pack de 1 000 (plus bas) ; en Entreprise, leur nombre se règle avec vous, ou
 reste sans limite.
 
@@ -144,9 +144,9 @@ nouvelles conversations, et les membres au-delà de la limite de l'offre Free vo
 console. Vos contacts restent tous, même au-delà de la limite de la formule Free : tant qu'il y en a trop, vous ne pouvez plus
 en créer ni en importer, et un nouveau client qui vous écrit n'entre pas.
 
-Un e-mail, la page Offre et Claude vous disent combien en supprimer pour revenir à la limite. Demandez à Claude de les
+Un e-mail et la page Offre vous disent combien en supprimer pour revenir à la limite. Demandez à votre IA de les
 supprimer, d'un coup, et quelques-uns de plus pour laisser entrer de nouveaux clients : les plus anciens, ou ceux d'une
-étiquette. Il vous montre d'abord leur nombre et quelques fiches, et ne supprime qu'après votre accord. Tant que votre
+étiquette. Elle vous montre d'abord leur nombre et quelques fiches, et ne supprime qu'après votre accord. Tant que votre
 espace dépasse sa limite, ces suppressions ne sont pas limitées par jour.
 
 ## Votre numéro fourni

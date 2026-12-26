@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: fd668c
+traduit_de: 164e0d
 ---
 # Choose my plan
 
@@ -60,8 +60,8 @@ one opens on Stripe’s page, with its PDF.
 
 ## What each plan includes
 
-**What the Free plan includes.** Your WhatsApp number, the API and the connection to Claude, with caps: contacts,
-templates sent each month, a single user. Claude and the API read your conversations, reply to your
+**What the Free plan includes.** Your WhatsApp number, the API and the connection of your AI (Claude, ChatGPT, Codex…),
+with caps: contacts, templates sent each month, a single user. Your AI and the API read your conversations, reply to your
 customers within 24 hours, send your templates and build your AI agent. In the console, Free keeps the Home screen
 (your number), the API keys, the documentation, the plan, your account and support.
 
@@ -83,7 +83,7 @@ Performance Lab require Enterprise.
 first. When your workspace is full, creating or importing a contact is refused, and a new customer who writes to you
 does not get into Messaging Me: their message is not recorded and your AI agent does not reply to them. An email lets
 you know, at most once a day. Your existing contacts write to you as before, and a deleted contact frees its place: ask
-Claude to delete the ones you no longer need. On Pro and Business, more contacts are bought in packs of 1,000 (below); on
+your AI to delete the ones you no longer need. On Pro and Business, more contacts are bought in packs of 1,000 (below); on
 Enterprise, their number is agreed with you, or stays unlimited.
 
 **On Business and Enterprise: delete the oldest instead of refusing.** In Settings, the box "When the workspace is full,
@@ -130,7 +130,7 @@ soon as the workspace is back on Pro, “Retry” gives them the console back. A
 Free plan’s limit: as long as there are too many, you can no longer create or import any, and a new customer who
 writes to you does not get in.
 
-An email, the Plan page and Claude tell you how many to delete to get back to the limit. Ask Claude to delete them, in
+An email and the Plan page tell you how many to delete to get back to the limit. Ask your AI to delete them, in
 one go, and a few more to let new customers in: the oldest, or those with a tag. It first shows you how many there are
 and a few records, and only deletes once you agree. As long as your workspace is above its limit, these deletions are
 not capped per day.

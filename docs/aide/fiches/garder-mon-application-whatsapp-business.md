@@ -1,7 +1,7 @@
 ---
 description: Garder votre application WhatsApp Business et relier le même numéro à Messaging Me, écran par écran, avec le compte Meta Business créé en chemin s'il manque.
 source_section: Garder son application WhatsApp Business (2026-10-25)
-source_empreinte: b0bd2a
+source_empreinte: e1e245
 publique: oui
 video: oui
 video_voie: claude
@@ -18,9 +18,13 @@ Votre numéro sert déjà dans l'application WhatsApp Business de votre téléph
 de Meta, le meilleur des deux mondes. Vous y répondez toujours, gratuitement, et Messaging Me envoie les messages de
 votre site, de votre logiciel ou de votre boutique.
 
-**1. [claude] Ouvrir la fenêtre de Meta.** Demandez-le à Claude Code : il vous donne un lien
-vers la page « Connecter WhatsApp ». La page rappelle ce qui change, puis le bouton ouvre la fenêtre de Meta, où vous
-vous connectez avec votre profil Facebook.
+**1. [claude] Ouvrir la fenêtre de Meta.** Dites à votre IA (Claude, ChatGPT, Codex…) « Connecte mon numéro
+WhatsApp » : elle vous donne un lien vers la page « Connecter WhatsApp ». Répondez à ses questions, dont « Oui » à
+« Utilisez-vous l'application WhatsApp Business ? » et « Oui » à « Voulez-vous utiliser ce numéro-là ? », puis cliquez sur
+« Ouvrir la fenêtre de Meta », où vous vous connectez avec votre profil Facebook.
+
+Le lien vaut une heure : passé ce délai, votre IA vous en donne un autre. Dans la vidéo, Claude pose encore ces
+questions lui-même ; vos réponses sont les mêmes.
 
 **1. [console] Ouvrir la fenêtre de Meta.** Sur la page « Connecter WhatsApp », avec ou sans compte Meta Business,
 répondez « Oui » à « Utilisez-vous l'application WhatsApp Business ? », puis « Oui » à « Voulez-vous utiliser ce

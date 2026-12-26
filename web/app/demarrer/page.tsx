@@ -36,7 +36,7 @@ function Demarrer({ session }: { session: Session }) {
   return (
     <div className="mx-auto max-w-formulaire">
       <TitrePage>{t('Votre espace est prêt', 'Your workspace is ready')}</TitrePage>
-      <IntroPage>{t('Tout pour piloter WhatsApp depuis Claude Code, en quelques copier-coller.', 'Everything to run WhatsApp from Claude Code, in a few copy-pastes.')}</IntroPage>
+      <IntroPage>{t('Tout pour piloter WhatsApp depuis votre IA, en quelques copier-coller.', 'Everything to run WhatsApp from your AI, in a few copy-pastes.')}</IntroPage>
 
       <section className="mt-6 rounded-carte border border-ink-200 bg-white p-5" data-testid="demarrer-numero">
         <h2 className="text-base font-semibold text-ink-900">{t('Votre numéro WhatsApp', 'Your WhatsApp number')}</h2>
@@ -45,7 +45,7 @@ function Demarrer({ session }: { session: Session }) {
         ) : (
           <>
             <p className="mt-1 text-sm text-ink-500">
-              {t('Pas encore connecté. Vous pouvez le faire maintenant, ou plus tard : Claude saura vous y mener.', 'Not connected yet. Do it now, or later: Claude will guide you there.')}
+              {t('Pas encore connecté. Vous pouvez le faire maintenant, ou plus tard : votre IA saura vous y mener.', 'Not connected yet. Do it now, or later: your AI will guide you there.')}
             </p>
             {compte && (
               <Link href={`/connecter-whatsapp?suite=${SUITE_DEMARRER}`} className={classesBouton('secondaire', 'petite', 'mt-3 inline-flex')} data-testid="demarrer-connecter-numero">

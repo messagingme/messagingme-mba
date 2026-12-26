@@ -1,7 +1,7 @@
 ---
 description: Console, Inbox and Performance Lab: the three tabs of the Messaging Me console, what each one holds, and where the account and settings are.
 slug: find-your-way-around-the-console
-traduit_de: 70f320
+traduit_de: 768964
 ---
 # Find your way around the console
 
@@ -53,9 +53,9 @@ closing time is before its opening time is flagged in red, and nothing is saved 
 sees one setting there, the one that lets your agents take a conversation themselves.
 
 **Good to know.** On the Free plan, the console comes down to the essentials: the Home screen (your number, and how
-to run the workspace from Claude Code, Cursor or the API), the API keys, the API and MCP server documentation, the
+to run the workspace from your AI or the API), the API keys, the API and MCP server documentation, the
 Plan, your Account and Support. The other screens stay visible, greyed out: they open with the Pro plan. Meanwhile,
-everything they do can be asked of Claude or done through the API.
+everything they do can be asked of your AI or done through the API.
 
 Groups that contain several screens fold with a click on their header. They open automatically when you are on one
 of their pages. Each screen keeps its own address: you can bookmark it or send it to a colleague, it reopens the same

@@ -109,43 +109,45 @@ export const PAGES_CLAUDE: readonly PageClaude[] = [
     adresse: { fr: '/developpeurs/connecter-son-numero/', en: '/en/developers/connect-your-number/' },
     titre: { fr: 'Connecter votre numéro WhatsApp depuis Claude', en: 'Connect your WhatsApp number from Claude' },
     chapeau: {
-      fr: 'Claude vous donne le lien de la fenêtre de Meta, suit la connexion pendant que vous la faites, et vous dit quand le numéro est prêt.',
-      en: 'Claude gives you the link to Meta’s window, follows the connection while you go through it, and tells you when the number is ready.',
+      fr: 'Claude vous donne un lien : la page pose quelques questions, puis ouvre la fenêtre de Meta. Claude suit la connexion et vous dit quand le numéro est prêt.',
+      en: 'Claude gives you a link: its page asks a few questions, then opens Meta’s window. Claude follows the connection and tells you when the number is ready.',
     },
     film: 'claude-numero',
     autreIA: {
       titre: { fr: 'Dans une autre IA (ChatGPT, Claude, Cursor…)', en: 'In another AI (ChatGPT, Claude, Cursor…)' },
       texte: {
-        fr: `Ajoutez le connecteur \`${ADRESSE_MCP}\`, autorisez-le, puis dites la même phrase : « Connecte mon numéro WhatsApp ». Votre IA vous donne le lien, et la suite est la même.`,
-        en: `Add the connector \`${ADRESSE_MCP}\`, authorize it, then say the same sentence: “Connect my WhatsApp number”. Your AI gives you the link, and the rest is the same.`,
+        fr: `Ajoutez le connecteur \`${ADRESSE_MCP}\`, autorisez-le, puis dites la même phrase : « Connecte mon numéro WhatsApp ». Votre IA vous donne le lien, et la suite est la même. Dans ChatGPT et Codex, notre numéro et la ligne de crédit se prennent d’abord dans la console.`,
+        en: `Add the connector \`${ADRESSE_MCP}\`, authorize it, then say the same sentence: “Connect my WhatsApp number”. Your AI gives you the link, and the rest is the same. In ChatGPT and Codex, our number and the credit line are taken in the console first.`,
       },
     },
     etapes: [
       {
-        titre: { fr: 'Choisir le numéro', en: 'Choose the number' },
+        // Depuis le 2026-12-25, le lien ne porte plus de mode : la page pose les questions du numéro, Claude aucune
+        // (`src/mcp/outils-numero.ts`, skill `mise-en-service`). Il ne règle que la formule et qui paie Meta.
+        titre: { fr: 'Demander le lien', en: 'Ask for the link' },
         dire: { fr: 'Connecte mon numéro WhatsApp.', en: 'Connect my WhatsApp number.' },
-        outils: ['get_setup_state'],
+        outils: ['get_setup_state', 'start_whatsapp_connection'],
         reponse: {
-          fr: 'Claude rappelle ce que Meta exige (un compte Meta Business) et demande quel numéro utiliser : un numéro que nous fournissons, le vôtre s’il ne sert dans aucune application WhatsApp, ou celui de votre application WhatsApp Business, qui y reste (un numéro de WhatsApp, l’application ordinaire, y passe d’abord, avec ses conversations).',
-          en: 'Claude recalls what Meta requires (a Meta Business account) and asks which number to use: a number we provide, yours if it is used in no WhatsApp app, or the number of your WhatsApp Business app, which stays in it (a number of WhatsApp, the regular app, moves to it first, with its chats).',
+          fr: 'Claude lit où en est votre espace, vous demande au besoin votre formule et comment vous payez Meta, puis vous donne le lien, valable une heure.',
+          en: 'Claude reads where your workspace stands, asks if needed for your plan and how you pay Meta, then gives you the link, valid for one hour.',
         },
       },
       {
-        titre: { fr: 'Ouvrir le lien', en: 'Open the link' },
-        dire: { fr: 'Un numéro fourni, s’il te plaît.', en: 'A provided number, please.' },
-        outils: ['start_whatsapp_connection'],
+        titre: { fr: 'Répondre aux questions de la page', en: 'Answer the page’s questions' },
+        dire: { fr: 'J’ai ouvert la page.', en: 'I opened the page.' },
+        outils: ['watch_whatsapp_connection'],
         reponse: {
-          fr: 'Claude dit d’abord ce qu’il faut chez Meta, comment arrive le code et qui paie vos messages, puis écrit le lien, valable une heure, et les étapes de la fenêtre de Meta, une par ligne : les mêmes que sur la page.',
-          en: 'Claude first says what you need at Meta, how the code arrives and who pays for your messages, then writes the link, valid for one hour, and the steps of Meta’s window, one per line: the same as on the page.',
+          fr: 'Claude suit la connexion pendant que vous répondez. La page demande si vous avez un compte Meta Business, si vous utilisez l’application WhatsApp Business, et quel numéro connecter : le vôtre, ou un numéro que nous vous fournissons. Puis elle ouvre la fenêtre de Meta qui convient.',
+          en: 'Claude follows the connection while you answer. The page asks whether you have a Meta Business account, whether you use the WhatsApp Business app, and which number to connect: yours, or a number we provide. Then it opens the right Meta window.',
         },
       },
       {
-        titre: { fr: 'Suivre la connexion', en: 'Follow the connection' },
+        titre: { fr: 'Aller au bout de la fenêtre de Meta', en: 'Go through Meta’s window' },
         dire: { fr: 'J’ai ouvert la fenêtre de Meta.', en: 'I opened Meta’s window.' },
         outils: ['watch_whatsapp_connection'],
         reponse: {
-          fr: 'Claude suit la connexion et vous écrit le code de vérification dès qu’il arrive : vous le tapez dans la fenêtre de Meta, puis vous allez jusqu’au dernier écran, « Finish ».',
-          en: 'Claude follows the connection and writes the verification code as soon as it arrives: you type it into Meta’s window, then go all the way to the last screen, “Finish”.',
+          fr: 'Meta vérifie votre numéro. S’il vient de nous, la page et Claude vous écrivent son code dès qu’il arrive. Si c’est le vôtre, gardez votre téléphone sous la main : Meta y envoie un code ou, avec l’application WhatsApp Business, une demande à accepter. Allez jusqu’au dernier écran, « Finish ».',
+          en: 'Meta verifies your number. If it comes from us, the page and Claude write its code as soon as it arrives. If it is yours, keep your phone at hand: Meta sends it a code or, with the WhatsApp Business app, a request to accept. Go all the way to the last screen, “Finish”.',
         },
       },
       {
@@ -159,8 +161,8 @@ export const PAGES_CLAUDE: readonly PageClaude[] = [
       },
     ],
     bonASavoir: {
-      fr: 'Le premier numéro de votre espace reçoit 1 € de crédit IA dès que Meta l’a vérifié. Le détail de ce qu’il faut chez Meta est dans le guide du compte Meta Business.',
-      en: 'Your workspace’s first number receives €1 of AI credit as soon as Meta has verified it. What you need at Meta is detailed in the Meta Business account guide.',
+      fr: 'Dans la vidéo, Claude demande encore lui-même quel numéro utiliser : c’est maintenant la page qui le demande. Le premier numéro de votre espace reçoit 1 € de crédit IA dès que Meta l’a vérifié. Le détail de ce qu’il faut chez Meta est dans le guide du compte Meta Business.',
+      en: 'In the video, Claude still asks which number to use: the page asks it now. Your workspace’s first number receives €1 of AI credit as soon as Meta has verified it. What you need at Meta is detailed in the Meta Business account guide.',
     },
   },
   {

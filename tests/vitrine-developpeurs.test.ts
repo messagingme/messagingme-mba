@@ -157,9 +157,9 @@ describe('le terminal montre de vrais outils et la vraie balise', () => {
 describe('les volets Build et Run', () => {
   const MOTEURS = ['Claude', 'ChatGPT', 'Mistral', 'Perplexity', 'Codex', 'Cursor'];
   for (const [langue, html] of Object.entries(PAGES) as Array<['fr' | 'en', string]>) {
-    it(`page ${langue} : quatre volets Run, de vrais outils, et la pastille de l’offre qui les ouvre`, () => {
+    it(`page ${langue} : cinq volets Run, de vrais outils, et la pastille de l’offre qui les ouvre`, () => {
       const volets = [...colonne(html, 'run').matchAll(/<details class="ia-volet"[^>]*data-offre-volet="(\w+)"[^>]*>([\s\S]*?)<\/details>/g)];
-      expect(volets).toHaveLength(4);
+      expect(volets).toHaveLength(5);
       volets.forEach(([, offre, contenu], i) => {
         const outils = parAttribut(contenu!, 'data-outil').map((o) => o.valeur);
         expect(outils.length, `volet ${i + 1}`).toBeGreaterThan(0);
@@ -168,13 +168,60 @@ describe('les volets Build et Run', () => {
         expect(offre, `volet ${i + 1} (${outils.join(', ')})`).toBe(attendue);
         expect(contenu, `volet ${i + 1}`).toContain(`<span class="ia-offre">${NOMS_OFFRES[langue][attendue]}</span>`);
       });
-      expect(parAttribut(volets[0]![2]!, 'data-outil').map((o) => o.valeur)).toEqual(['create_scenario', 'send_scenario_to_contact']);
+      // Le premier geste est le numéro, relié depuis toute IA par le lien qu'elle donne (2026-12-25, plan
+      // 2026-12-25-tunnel-numero-tous-assistants) ; le scénario suit.
+      expect(parAttribut(volets[0]![2]!, 'data-outil').map((o) => o.valeur)).toEqual(['start_whatsapp_connection', 'watch_whatsapp_connection']);
+      expect(parAttribut(volets[1]![2]!, 'data-outil').map((o) => o.valeur)).toEqual(['create_scenario', 'send_scenario_to_contact']);
     });
 
     it(`page ${langue} : la colonne Build est gratuite, quatre volets`, () => {
       const build = colonne(html, 'build');
       expect(build.match(/<details class="ia-volet"/g)).toHaveLength(4);
       expect(build).toContain('class="dev-gratuit"');
+    });
+
+    it(`page ${langue} : toute IA d’abord, puis celle qui travaille seule, puis le plugin (Julien, 2026-12-25)`, () => {
+      // La voie « Votre IA » (l'adresse du serveur) précède celles du plugin ; Run précède Build ; et la section des IA
+      // qui travaillent seules nomme Hermes, Muse, OpenClaw et Manus, sans étapes propres à chacun.
+      const rang = (s: string) => {
+        expect(html.split(s).length - 1, s).toBe(1);
+        return html.indexOf(s);
+      };
+      expect(rang('data-adresse="mcp"')).toBeLessThan(rang('data-commande="plugin-1"'));
+      expect(rang('data-commande="plugin-1"')).toBeLessThan(rang('data-commande="codex-1"'));
+      expect(rang('data-colonne="run"')).toBeLessThan(rang('data-colonne="build"'));
+      const seule = html.split('<section class="f-bloc bande-claire" id="agents">')[1]?.split('</section>')[0] ?? '';
+      for (const nom of ['Hermes', 'Muse', 'OpenClaw', 'Manus']) expect(texte(seule), nom).toContain(nom);
+      expect(seule.split('<li>').length - 1).toBe(3);
+      expect(rang('id="demarrer"')).toBeLessThan(rang('id="agents"'));
+      expect(rang('id="agents"')).toBeLessThan(rang('id="construire"'));
+      // « Ce que vous gardez » nomme la formule qui suffit et celle qui ouvre le reste : celles que le code calcule.
+      const payant = offreDeLaCarte({ outils: ['tag_contacts', 'create_scenario', 'prepare_campaign', 'get_campaign_stats'] });
+      expect(payant).not.toBe('base');
+      expect(offreDeLaCarte({ outils: ['start_whatsapp_connection', 'watch_whatsapp_connection', 'get_conversation', 'reply_in_open_window'] })).toBe('base');
+      for (const offre of [payant, 'base'] as const) expect(texte(seule), offre).toContain(NOMS_OFFRES[langue][offre]);
+    });
+
+    it(`page ${langue} : 🔴 un volet qui prépare un envoi montre le clic avant que rien ne parte (relecture du 2026-12-26)`, () => {
+      // Ces trois outils PRÉPARENT : l'envoi attend le clic d'un administrateur (`src/mcp/outils-scenarios.ts`, « NOTHING IS
+      // SENT BEFORE THAT CLICK » ; `src/aide/faq.ts` pour la campagne). Le volet « Créer un scénario » montrait le message
+      // reçu sans ce clic : une promesse que le produit refuse. `data-clic` marque la ligne où la personne dit avoir cliqué.
+      const PREPARENT = ['send_scenario_to_contact', 'send_template_to_contact', 'prepare_campaign'] as const;
+      for (const p of PREPARENT) expect(Object.keys(CATALOGUE_MCP), p).toContain(p);
+      const volets = [...colonne(html, 'run').matchAll(/<details class="ia-volet"[^>]*>([\s\S]*?)<\/details>/g)].map((m) => m[1]!);
+      let vus = 0;
+      for (const contenu of volets) {
+        const prepare = Math.max(...PREPARENT.map((p) => contenu.indexOf(`data-outil="${p}"`)));
+        if (prepare < 0) continue;
+        vus++;
+        const clic = contenu.indexOf(' data-clic');
+        expect(clic, 'la ligne du clic vient après l’outil qui prépare').toBeGreaterThan(prepare);
+        // Rien ne part avant : ni le résultat montré, ni la lecture de ce que le clic a fait.
+        expect(contenu.indexOf('class="ia-resultat"'), 'le résultat vient après le clic').toBeGreaterThan(clic);
+        const lance = contenu.indexOf('data-outil="launch_campaign"');
+        if (lance >= 0) expect(lance, 'launch_campaign lit ce que le clic a fait').toBeGreaterThan(clic);
+      }
+      expect(vus).toBeGreaterThan(0);
     });
 
     it(`page ${langue} : le titre nomme les moteurs dans l’ordre, et jamais Gemini (Julien, 2026-11-18)`, () => {
