@@ -128,6 +128,64 @@
     {
       "source": "/devis/:nom/",
       "destination": "/devis/index.html"
+    },
+    {
+      "source": "/prix.json",
+      "missing": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country"
+        }
+      ],
+      "destination": "/prix/eur.json"
+    },
+    {
+      "source": "/prix.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "(?:AD|AL|AT|AX|BA|BE|BF|BG|BJ|BL|BY|CF|CG|CH|CI|CM|CY|CZ|DE|DK|EE|ES|FI|FO|FR|GA|GF|GP|GQ|GR|GW|HR|HU|IE|IS|IT|KM|LI|LT|LU|LV|MA|MC|MD|ME|MF|MK|ML|MQ|MT|NC|NE|NL|NO|PF|PL|PM|PT|RE|RO|RS|RU|SE|SI|SJ|SK|SM|SN|TD|TF|TG|TN|UA|VA|WF|XK|YT)"
+        }
+      ],
+      "destination": "/prix/eur.json"
+    },
+    {
+      "source": "/prix.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "(?:GB|GG|GI|IM|JE)"
+        }
+      ],
+      "destination": "/prix/gbp.json"
+    },
+    {
+      "source": "/prix.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "(?:BR)"
+        }
+      ],
+      "destination": "/prix/brl.json"
+    },
+    {
+      "source": "/prix.json",
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "(?:TR)"
+        }
+      ],
+      "destination": "/prix/try.json"
+    },
+    {
+      "source": "/prix.json",
+      "destination": "/prix/usd.json"
     }
   ],
   "headers": [

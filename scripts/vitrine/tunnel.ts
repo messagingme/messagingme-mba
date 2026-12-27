@@ -309,7 +309,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   ];
   const html = [
     // Le guide (lot 4a) ne pose pas la question de l'offre : `data-mode` y laisse lire chaque raison d'une carte grisée.
-    `      <div class="bt-guide" data-guide-numero${mode === 'guide' ? ' data-mode="guide"' : ''}>`,
+    `      <div class="bt-guide" data-guide-numero data-prix${mode === 'guide' ? ' data-mode="guide"' : ''}>`,
     '        <div class="bt-tunnel">',
     `          <div class="bt-progression" data-progression="${progression}" data-max="${max}" data-fin="${n.fin}" hidden>`,
     `            <p class="bt-etape" data-etape>${progression.replace('{n}', '1')}</p>`,

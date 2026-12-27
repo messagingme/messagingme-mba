@@ -39,7 +39,7 @@ const corps = (html: string): string => texte(html
   .replace(/<header class="cadre entete">[\s\S]*?<\/header>/, '')
   .replace(/<footer class="pied">[\s\S]*?<\/footer>/, '')
   .replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, ''));
-const guide = (html: string): string => html.match(/<div class="bt-guide" data-guide-numero>[\s\S]*?<\/details>\n {6}<\/div>/)?.[0] ?? '';
+const guide = (html: string): string => html.match(/<div class="bt-guide" data-guide-numero data-prix>[\s\S]*?<\/details>\n {6}<\/div>/)?.[0] ?? '';
 /** Les commandes d'un morceau de HTML, dans l'ordre, telles qu'on les copie : balises (`<wbr>`) retirées, entités décodées. */
 const codes = (h: string): string[] => [...h.matchAll(/<code>([\s\S]*?)<\/code>/g)].map((m) => texte(m[1]!));
 /** Ce qu'on choisit dans une liste plutôt qu'on ne le tape (`.bt-choix`), dans l'ordre et tel qu'on le lit. */

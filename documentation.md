@@ -6676,6 +6676,13 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   la même pour l'API et les workers (`tests/deploy-scaleway.test.ts`).
   `DEVISES_EN_VENTE` (défaut `eur`, lue par l'API et les workers) ouvre une devise une fois ses montants posés sur CHAQUE prix ;
   l'en retirer n'arrête que les nouveaux. ⚠️ Un montant posé chez Stripe ne se change plus : une révision crée un nouveau prix.
+  🔴 **La vitrine est écrite en euros, et `site/site.js` y met les prix du pays du visiteur** (`npm run vitrine:prix`,
+  `scripts/vitrine/prix.ts`). Il demande `/prix.json` ; les règles de `site/vercel.json` y répondent, d'après le pays que Vercel
+  déduit de l'IP, par `site/prix/<devise>.json` (vide en euros). Changent : les chiffres `data-offre` d'un prix de formule, et tout
+  montant de la grille dans une zone `data-prix`. **On ne pose `data-prix` que là où tout montant de la grille est un prix à nous** :
+  un crédit offert, un tarif de Meta, un concurrent n'y entrent pas. L'aide reste en euros et le dit, sauf son guide du numéro (le tunnel du site). `robots.txt` ferme `/prix.json` et `/prix/` :
+  un moteur lit depuis les États-Unis et contredirait les données structurées. `?devise=try` montre une monnaie sans VPN. Une grille
+  ou une liste de pays changée se régénère (`tests/vitrine-prix.test.ts`) ; retirée de `DEVISES_EN_VENTE`, une devise a une table vide, donc l'euro, comme dans la console.
   🔴 **Le Pro se gère depuis la console** (2026-10-26, `src/stripe/gestion-pro.ts`). La vue de l'offre porte `abonnement`
   (`PgAbonnementsOffreStore.resume` : le vivant, sinon le dernier fini, avec `cree_le`), son statut calculé une seule fois
   par `statutDuPro` (`src/offres/vue.ts`, fini > en retard > fin posée > essai > actif) ; `prochaineEcheanceLe` est nul en

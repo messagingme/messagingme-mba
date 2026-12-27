@@ -51,6 +51,17 @@ Ce que la réunion des lots a montré :
   mutations des essais d'écran neufs n'ont pas été jouées, faute de mémoire sur le poste ; les traductions n'ont pas été relues par un
   natif. Cinq essais réels sont dus, dans la liste privée.
 
+## 2026-12-27 : le site affiche nos prix dans la monnaie du visiteur
+
+Tâche 9 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. En direct, une relecture, aucun déploiement de l'API.
+
+- **Le plan passait par la console, l'hébergeur suffisait.** Vercel connaît le pays et sait servir un fichier différent selon lui : ni
+  appel d'un autre domaine, ni programme, ni cookie. Avant d'ouvrir une route à un second site, regarder ce que le premier sait déjà faire.
+- **Un script qui adapte une page au visiteur l'adapte aussi au moteur de recherche**, qui lit depuis les États-Unis : il aurait vu des
+  dollars là où les données structurées disent des euros. La table est donc fermée aux robots.
+- **Un même montant n'a pas partout le même sens.** « 10 € » est un utilisateur en plus sur une ligne et un crédit offert sur la suivante :
+  on marque les zones où tout est un prix à nous, plutôt que de chercher des euros dans toute la page.
+
 ## 2026-12-27 : une carte de prix dit « Formule Business » aux machines, « Business » à l'écran
 
 Le lendemain des six fiches par question (entrée du 2026-12-25), l'agent de notre site annonçait « 10 000 contacts » pour la formule Business, dans deux

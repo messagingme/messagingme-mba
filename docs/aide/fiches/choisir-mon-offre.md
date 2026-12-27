@@ -2,7 +2,7 @@
 description: Free, Solo, Pro, Business ou Entreprise : ce que chaque offre de Messaging Me ouvre, ses limites, et comment changer d'offre ou gérer l'abonnement.
 ecran: offre
 source_section: Offres (menu « Paramètres » > Offre)
-source_empreinte: 5dd05e
+source_empreinte: 40c89d
 publique: oui
 rubrique: demarrer-console
 rang: 1

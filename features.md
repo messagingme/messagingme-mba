@@ -6752,6 +6752,8 @@ du 2026-10-27.
   real ou livre turque, à des prix ronds et fixes, affichés et prélevés dans cette monnaie. Le pays du visiteur la propose ;
   un menu sous les formules du tunnel et sur la page Offre en change, jusqu'au premier abonnement, qui la fige. Claude, le
   CSM et nos e-mails disent le même prix. Les recharges de crédit et les agences restent en euros.
+  ✅ **Notre site aussi** (2026-12-27) : la page Tarifs, les accueils et le guide de démarrage affichent les prix dans la monnaie
+  du pays du visiteur, dans les trois langues. Les fiches du centre d'aide restent en euros, la FAQ le dit.
 - ✅ **Le Pro se paie en ligne** (livraison B1) : un espace en Free choisit « Mensuel » ou « Annuel » sur la page Offre et
   paie sur la page de Stripe, code promo accepté. L'espace passe en Pro dès que Stripe confirme le paiement (dans la
   minute), et la page Offre le dit au retour. Passer du mensuel à l'annuel n'est pas ouvert (réglage du portail). Une
