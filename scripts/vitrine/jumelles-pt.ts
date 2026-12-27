@@ -11,6 +11,7 @@ export const JUMELLES_PT: Readonly<Record<string, string>> = {
   '/aide/gerer-les-clients-de-mon-agence/': '/pt/ajuda/gerenciar-os-clientes-da-minha-agencia/',
   '/aide/mettre-un-client-en-route/': '/pt/ajuda/colocar-um-cliente-no-ar/',
   '/agences/': '/pt/agencias/',
+  '/tarifs/agences/': '/pt/precos/agencias/',
   '/developpeurs/': '/pt/desenvolvedores/',
   '/api-whatsapp-business/': '/pt/api-oficial-whatsapp/',
   '/coexistence-whatsapp/': '/pt/coexistencia-whatsapp/',

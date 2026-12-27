@@ -94,6 +94,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/api-whatsapp-business/': '/en/whatsapp-business-api/',
   // L'offre marque blanche (2026-12-24) : la page des agences, qui mène à l'inscription (`signup?offre=agence`).
   '/agences/': '/en/agencies/',
+  '/tarifs/agences/': '/en/pricing/agencies/',
   // Les outils gratuits (2026-12-15) : lien wa.me, QR code et bulle, calculés dans le navigateur.
   '/outils/lien-whatsapp/': '/en/tools/whatsapp-link/',
   // Une page par recherche (2026-12-15, volumes OpenSEO : « qr code whatsapp » 720, « widget whatsapp » 90), même outil.

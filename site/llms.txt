@@ -318,6 +318,8 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 - [Pricing](https://app.messagingme.fr/en/pricing/) : the same page in English.
 - [Agences : WhatsApp en marque blanche](https://app.messagingme.fr/agences/) : une agence donne à chacun de ses clients un espace WhatsApp à son nom, son logo et sa couleur. L’espace d’agence est gratuit. Elle paie par client, une fois son numéro connecté, par mois HT : le premier à 15 € (Solo) ou 49 € (Pro), les suivants à 10 € ou 30 €, et 0 € en formule Free. Elle s’inscrit et ouvre seule.
 - [Agencies: white-label WhatsApp](https://app.messagingme.fr/en/agencies/) : the same page in English.
+- [Tarifs agences](https://app.messagingme.fr/tarifs/agences/) : Messaging Me en marque blanche. La console à la marque de l’agence est gratuite ; par client, 10 € par mois en Solo et 30 € en Pro dès le deuxième (15 € et 49 € pour le premier), sans engagement.
+- [Agency pricing](https://app.messagingme.fr/en/pricing/agencies/) : the same page in English.
 
 ## Livre blanc
 
@@ -353,6 +355,7 @@ O plano Free é gratuito, sem limite de tempo, para 100 contatos; a Meta cobra a
 - [Plataforma WhatsApp Business e RCS](https://app.messagingme.fr/pt/) : WhatsApp e RCS, campanhas e atendimento ao cliente em um só console. Você escolhe quem responde, e cada conversa é qualificada para o seu CRM.
 - [Preços: Free, Solo, Pro, Business e mensagens WhatsApp](https://app.messagingme.fr/pt/precos/) : Os preços da Messaging Me: Free gratuito, Solo para controlar sozinho no console, Pro, Business, Enterprise sob consulta, o crédito de IA e o que a Meta cobra.
 - [Agências: WhatsApp white label](https://app.messagingme.fr/pt/agencias/) : Uma agência dá a cada cliente um espaço WhatsApp com o seu nome, o seu logo e a sua cor. O espaço de agência é gratuito. Ela paga por cliente, quando o número dele está conectado, por mês sem impostos: o primeiro 15 € no Solo ou 49 € no Pro, os seguintes 10 € ou 30 €, e 0 € no Free.
+- [Preços para agências](https://app.messagingme.fr/pt/precos/agencias/) : Messaging Me em white label. O console com a marca da agência é gratuito; por cliente, 10 € por mês no Solo e 30 € no Pro a partir do segundo, sem compromisso.
 - [Desenvolvedores: API, MCP, plugin e SDK](https://app.messagingme.fr/pt/desenvolvedores/) : A documentação da API do WhatsApp, o servidor MCP, o plugin do Claude Code e o SDK TypeScript da Messaging Me, em um só lugar.
 - [API oficial do WhatsApp Business: preço e primeiro envio](https://app.messagingme.fr/pt/api-oficial-whatsapp/) : API oficial do WhatsApp, da Meta: o que é, quanto custa, se existe versão gratuita e seu primeiro envio pela API REST, pelo SDK ou pelo servidor MCP.
 - [Coexistência WhatsApp: manter o app e usar a API](https://app.messagingme.fr/pt/coexistencia-whatsapp/) : Mantenha seu app WhatsApp Business e conecte a API no mesmo número: o que você ganha, o que muda e quando escolher um número dedicado.
