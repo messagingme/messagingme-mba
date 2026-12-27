@@ -1,7 +1,22 @@
+import { NOMS_OFFRES, nomDeLOffre, type NomOffre } from './offre';
+
 /**
  * Les règles de la fenêtre « Offre Entreprise » de `/ops` (`web/app/ops/page.tsx`), à part pour être testées : une
  * page Next ne peut rien exporter d'autre que son composant.
  */
+
+/**
+ * L'offre telle que `offre_de_l_espace` la rend (`base` est la Free), dite comme la console la dit (`nomDeLOffre`). Un nom
+ * inconnu (un serveur plus récent) sort tel quel. Les onglets Clients, Activation et Crédits la lisent ici : deux copies
+ * locales de cette fonction ignoraient le Solo (2026-12-27).
+ */
+export function nomOffreLue(o: string, t: (fr: string, en: string) => string): string {
+  const nom = o === 'base' ? 'free' : o;
+  return (NOMS_OFFRES as readonly string[]).includes(nom) ? nomDeLOffre(nom as NomOffre, t) : o;
+}
+
+/** Les offres dans l'ordre de la grille, telles que la base les nomme : le choix de l'onglet Clients. */
+export const OFFRES_LUES = ['base', 'solo', 'pro', 'business', 'entreprise'] as const;
 
 /** Une conservation saisie : vide = le défaut de l'instance (`null`), sinon un entier de 0 (jamais purgée) à 3650. */
 export function lireConservation(saisie: string): number | null | 'invalide' {

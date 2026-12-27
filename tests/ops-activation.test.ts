@@ -6,14 +6,14 @@ import type { OpsActivationDeps } from '../src/http/ops-activation';
 import { PgActivationStore, fusionnerFil, type LigneEmail } from '../src/ops/activation.pg';
 import { PgInscriptionsSansSuite } from '../src/user/inscriptions-sans-suite.pg';
 import {
-  aPaye, bilanDesEssais, entonnoir, etatDeLEssai, joursEntre,
-  type AbonnementLu, type CohorteJours, type LigneActivation, type VueActivation, type VueFil,
+  aPaye, bilanDesEssais, entonnoir, etatDeLEssai, formulePrise, garderFormule, joursEntre,
+  type AbonnementLu, type CohorteJours, type EssaiDeLEspace, type LigneActivation, type VueActivation, type VueFil,
 } from '../web/lib/partage/activation';
 
 /**
- * L'ONGLET « ACTIVATION » DE /ops (lot 0 du CSM virtuel) : l'état de l'essai Pro et l'entonnoir (fonctions pures,
- * partagées avec la console), la limite de la lecture, puis la route, sous la garde d'exploitation. La requête
- * elle-même se joue sur Postgres (`tests/integration/ops-activation.integration.test.ts`).
+ * L'ONGLET « ACTIVATION » DE /ops (lot 0 du CSM virtuel) : l'état de l'essai, Solo ou Pro, la formule prise et
+ * l'entonnoir (fonctions pures, partagées avec la console), la limite de la lecture, puis la route, sous la garde
+ * d'exploitation. La requête elle-même se joue sur Postgres (`tests/integration/ops-activation.integration.test.ts`).
  */
 
 const MAINTENANT = new Date('2026-12-04T12:00:00.000Z');
@@ -32,12 +32,12 @@ const plusUnMois = (iso: string): string => new Date(Date.parse(iso) + 30 * 86_4
 
 describe('l’état de l’essai Pro', () => {
   it('aucun Pro : `aucun`', () => {
-    expect(etatDeLEssai([], MAINTENANT)).toEqual({ etat: 'aucun', finLe: null });
+    expect(etatDeLEssai([], MAINTENANT)).toEqual({ etat: 'aucun', finLe: null, formule: null, payee: null });
   });
 
   it('un essai dont la fin est à venir : `en_cours`, avec sa fin', () => {
     const e = essai(3);
-    expect(etatDeLEssai([e], MAINTENANT)).toEqual({ etat: 'en_cours', finLe: e.essaiFinLe });
+    expect(etatDeLEssai([e], MAINTENANT)).toEqual({ etat: 'en_cours', finLe: e.essaiFinLe, formule: 'pro', payee: null });
   });
 
   it('un essai fini dont la première facture a été payée (la période repoussée d’un mois) : `converti`', () => {
@@ -87,7 +87,84 @@ describe('l’état de l’essai Pro', () => {
   it('un essai perdu, puis un Pro payé plus tard : l’espace est `converti`, la fin d’essai reste celle du premier', () => {
     const perdu = essai(60, { finiLe: ilYa(46), statut: 'resilie' });
     expect(etatDeLEssai([perdu, abo({ creeLe: ilYa(10), periodeFin: dans(20) })], MAINTENANT))
-      .toEqual({ etat: 'converti', finLe: perdu.essaiFinLe });
+      .toEqual({ etat: 'converti', finLe: perdu.essaiFinLe, formule: 'pro', payee: 'pro' });
+  });
+});
+
+/**
+ * 🔴 L'ESSAI SANS CARTE (0363, depuis le 2026-12-17 le seul qui s'ouvre) vit sur l'espace, pas dans les abonnements : ne
+ * lire qu'eux rendait `aucun` pour chaque essai ouvert depuis, et aucun essai Solo ne paraissait dans `/ops` (2026-12-27).
+ */
+describe('l’essai sans carte, Solo ou Pro, et la formule prise', () => {
+  const solo = (finLe: string | null) => ({ formule: 'solo' as const, finLe });
+
+  it('🔴 choisi sans canal relié : `en_attente`, sans fin ; lancé : `en_cours`, avec sa fin et sa formule', () => {
+    expect(etatDeLEssai([], MAINTENANT, solo(null))).toEqual({ etat: 'en_attente', finLe: null, formule: 'solo', payee: null });
+    expect(etatDeLEssai([], MAINTENANT, solo(dans(5)))).toEqual({ etat: 'en_cours', finLe: dans(5), formule: 'solo', payee: null });
+    expect(etatDeLEssai([], MAINTENANT, { formule: 'pro', finLe: dans(12) })).toMatchObject({ etat: 'en_cours', formule: 'pro' });
+  });
+
+  it('🔴 fini sans rien payer : `perdu`, sa formule gardée ; un abonnement vivant qui n’a encore rien payé : `impaye`', () => {
+    expect(etatDeLEssai([], MAINTENANT, solo(ilYa(2)))).toEqual({ etat: 'perdu', finLe: ilYa(2), formule: 'solo', payee: null });
+    const sansPaiement = abo({ formule: 'solo', creeLe: ilYa(1), periodeFin: null });
+    expect(etatDeLEssai([sansPaiement], MAINTENANT, solo(ilYa(2))).etat).toBe('impaye');
+    expect(etatDeLEssai([{ ...sansPaiement, finiLe: ilYa(1), statut: 'resilie' }], MAINTENANT, solo(ilYa(2))).etat).toBe('perdu');
+  });
+
+  it('🔴 payé : `converti`, la formule payée à côté de la formule essayée (un essai Solo payé en Pro garde les deux)', () => {
+    const fin = ilYa(3);
+    expect(etatDeLEssai([abo({ formule: 'solo', creeLe: fin, periodeFin: dans(27) })], MAINTENANT, solo(fin)))
+      .toEqual({ etat: 'converti', finLe: fin, formule: 'solo', payee: 'solo' });
+    expect(etatDeLEssai([abo({ formule: 'pro', creeLe: fin, periodeFin: dans(27) })], MAINTENANT, solo(fin)))
+      .toEqual({ etat: 'converti', finLe: fin, formule: 'solo', payee: 'pro' });
+  });
+
+  it('un Solo payé dès le départ : `paye_sans_essai`, payé en Solo ; la formule payée est celle du DERNIER abonnement payé', () => {
+    expect(etatDeLEssai([abo({ formule: 'solo' })], MAINTENANT)).toEqual({ etat: 'paye_sans_essai', finLe: null, formule: null, payee: 'solo' });
+    const pro = abo({ formule: 'pro', creeLe: ilYa(70), periodeFin: ilYa(10), finiLe: ilYa(10), statut: 'resilie' });
+    expect(etatDeLEssai([pro, abo({ formule: 'solo', creeLe: ilYa(10), periodeFin: dans(20) })], MAINTENANT).payee).toBe('solo');
+    // Un abonnement d'avant la colonne `formule` : le Pro.
+    expect(etatDeLEssai([abo({})], MAINTENANT).payee).toBe('pro');
+  });
+
+  const l = (offre: LigneActivation['offre'], essai: EssaiDeLEspace) => ({ offre, essai });
+  const AUCUN: EssaiDeLEspace = { etat: 'aucun', finLe: null, formule: null, payee: null };
+
+  it('la formule prise : la payée, sinon l’essayée, sinon celle en place (le client d’une agence) ; `null` sans aucune', () => {
+    expect(formulePrise(l('pro', { etat: 'converti', finLe: ilYa(3), formule: 'solo', payee: 'pro' }))).toBe('pro');
+    expect(formulePrise(l('base', { etat: 'perdu', finLe: ilYa(3), formule: 'solo', payee: null }))).toBe('solo');
+    expect(formulePrise(l('solo', AUCUN))).toBe('solo');
+    expect(formulePrise(l('base', AUCUN))).toBeNull();
+    expect(formulePrise(l('entreprise', AUCUN))).toBeNull();
+  });
+
+  it('🔴 le choix de l’écran : Solo garde un Solo essayé, payé ou en place, jamais un Pro ; un essai Solo payé en Pro est des deux', () => {
+    const perduSolo = l('base', { etat: 'perdu', finLe: ilYa(3), formule: 'solo', payee: null });
+    const proEnCours = l('pro', { etat: 'en_cours', finLe: dans(3), formule: 'pro', payee: null });
+    const soloPuisPro = l('pro', { etat: 'converti', finLe: ilYa(3), formule: 'solo', payee: 'pro' });
+    const parAgence = l('solo', AUCUN);
+    const free = l('base', AUCUN);
+    const garde = (c: Parameters<typeof garderFormule>[0]) => [perduSolo, proEnCours, soloPuisPro, parAgence, free].map((x) => garderFormule(c, x));
+    expect(garde('toutes')).toEqual([true, true, true, true, true]);
+    expect(garde('prise')).toEqual([true, true, true, true, false]);
+    expect(garde('solo')).toEqual([true, false, true, true, false]);
+    expect(garde('pro')).toEqual([false, true, true, false, false]);
+  });
+
+  it('une API d’avant (ni formule ni payée) : un essai reste « une formule prise », sans être rangé en Solo ni en Pro à tort', () => {
+    const ancien = l('base', { etat: 'perdu', finLe: ilYa(3) });
+    expect(formulePrise(ancien)).toBeNull();
+    expect([garderFormule('prise', ancien), garderFormule('solo', ancien), garderFormule('pro', ancien)]).toEqual([true, false, false]);
+    // Son offre en place, elle, se lit déjà.
+    expect(garderFormule('solo', l('solo', { etat: 'aucun', finLe: null }))).toBe(true);
+  });
+
+  it('le bilan compte les essais en attente à part : ils ne pèsent ni pour ni contre le taux', () => {
+    const b = bilanDesEssais([
+      { essai: { etat: 'en_attente', finLe: null } }, { essai: { etat: 'converti', finLe: ilYa(3) } }, { essai: { etat: 'perdu', finLe: ilYa(3) } },
+    ]);
+    expect(b.parEtat.en_attente).toBe(1);
+    expect(b.taux).toBe(0.5);
   });
 });
 
@@ -142,7 +219,9 @@ describe('la limite de la lecture', () => {
         return {
           rows: Array.from({ length: n }, (_, i) => ({
             id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `e${i}`, public_code: null,
-            created_at: new Date(MAINTENANT.getTime() - i * 60_000), offre: 'base', notre: false, numero_statut: null,
+            created_at: new Date(MAINTENANT.getTime() - i * 60_000), offre: i === 0 ? 'solo' : 'base', notre: false, numero_statut: null,
+            // Le premier : un essai Solo sans carte en attente de son canal (sa fin `'infinity'` sort nulle de la requête).
+            essai_formule: i === 0 ? 'solo' : null, essai_fin_le: null, par_agence: false,
             abonnements: [], numero_le: null, agent_le: null, scenario_le: null, automation_le: null, bulle_le: null,
             modele_le: null, conversation_le: null,
           })),
@@ -168,6 +247,14 @@ describe('la limite de la lecture', () => {
     const vue = await new PgActivationStore(pool(3, []) as never).lire(30, { maintenant: MAINTENANT, limite: 3 });
     expect(vue).toMatchObject({ jours: 30, tronquee: false, genereLe: MAINTENANT.toISOString() });
     expect(vue.espaces).toHaveLength(3);
+  });
+
+  it('🔴 l’essai sans carte de la ligne passe à l’état de l’essai : un Solo en attente, les autres sans rien', async () => {
+    const vue = await new PgActivationStore(pool(2, []) as never).lire(30, { maintenant: MAINTENANT, limite: 3 });
+    expect(vue.espaces.map((e) => [e.offre, e.essai, e.parAgence])).toEqual([
+      ['solo', { etat: 'en_attente', finLe: null, formule: 'solo', payee: null }, false],
+      ['base', { etat: 'aucun', finLe: null, formule: null, payee: null }, false],
+    ]);
   });
 });
 

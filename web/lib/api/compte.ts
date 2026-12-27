@@ -218,6 +218,8 @@ export interface TenantOverviewRow {
   /** Le code d'espace (filtre et affichage de `/ops`) ; absent d'une API d'avant le 2026-11-19. */
   code?: string;
   createdAt: string;
+  /** L'offre de l'espace (`base` est la Free), essai en cours compris ; absente d'une API d'avant le 2026-12-27. */
+  offre?: string;
   mbaEnabled: boolean;
   users: number;
   contacts: number;
@@ -1133,7 +1135,11 @@ export type EtapeSuppressionNom =
   | 'verrou' | 'cle_vercel' | 'mba_eteint' | 'mba_liste' | 'waba_desabonne' | 'salesforce' | 'hubspot' | 'numero_fourni' | 'fichiers' | 'purge';
 
 /** Un objet Stripe, avec le lien du tableau de bord (dans le bon mode) : Julien y résilie à la main. */
-export interface AbonnementStripeOps { id: string; produit: 'numero' | 'offre' | 'option_credit_whatsapp' | 'packs_contacts_business' | 'agence'; statut: string; livemode: boolean; vivant: boolean; lien: string }
+export interface AbonnementStripeOps {
+  id: string; produit: 'numero' | 'offre' | 'option_credit_whatsapp' | 'packs_contacts_business' | 'agence'; statut: string; livemode: boolean; vivant: boolean; lien: string;
+  /** La formule d'un abonnement d'offre, Solo ou Pro ; absente des autres produits et d'une API d'avant le 2026-12-27. */
+  formule?: 'solo' | 'pro';
+}
 export interface ClientStripeOps { customerId: string; livemode: boolean; lien: string }
 
 /** Ce que la cascade emportera, lu AVANT la suppression (`GET /ops/espaces/:tenantId/suppression`). */

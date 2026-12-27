@@ -9884,10 +9884,30 @@ tracé à jeton (`/r/<code>/{{1}}`) et ne voit jamais le champ.
   un bouton à champs fait REFUSER la soumission (422 lisible) au lieu du repli sur l'adresse saisie, qui enverrait
   `{cle}` en clair chez Meta.
 
+### `/ops` au téléphone
+
+La console d'exploitation se lit au téléphone, onglet par onglet. Trois invariants, tenus par `web/e2e/ops-mobile.spec.ts`
+sur une console PLEINE (`web/e2e/aide/ops-plein.ts` : chaque onglet avec de quoi remplir ses cartes, noms longs compris ;
+un écran vide ne déborde jamais), à 390 et 360 px de large :
+- 🔴 **La page n'est jamais plus large que l'écran.** Un seul élément qui dépasse élargit le document entier : le
+  téléphone laisse alors dézoomer jusqu'à cette largeur, et tout le reste paraît tassé à gauche d'un vide. Un tableau
+  large défile DANS son cadre (`overflow-x-auto`) ; le test nomme l'élément qui pousse la page, hors de tout cadre.
+- **Une ligne de mesure de Capacité** (`LigneMesure`, `web/app/ops/page.tsx` : files, latences, routes HTTP, tâches de
+  fond, équité) met son nom et ses chiffres côte à côte quand la place y est, sinon les chiffres SOUS le nom. Jamais de
+  chiffres en `shrink-0` (ils poussent la page), ni de rangée sans retour à la ligne (le nom s'écrit une lettre par
+  ligne). Le nom porte `overflow-wrap: anywhere`, le seul qui réduise sa largeur MINIMALE : avec `break-words`, une
+  route sans espace élargit la grille qui porte la ligne.
+- **La barre du haut est collée** (`sticky`, le titre, « Quitter » et les onglets, sur deux lignes) ; qui parle et la
+  révision de l'API défilent dessous. 🔴 Aucun de ses ancêtres ne porte `overflow` : il deviendrait son cadre de
+  défilement et la barre ne collerait plus à l'écran. Un bloc vers lequel on fait défiler (`scrollIntoView`) porte une
+  marge de défilement (`scroll-mt-28`), sans quoi il s'arrête SOUS elle.
+Le tableau des e-mails (Réglages) est un tableau à partir de `md` et une pile en dessous, par les seules classes : un
+seul marquage, aucun repère de test en double.
+
 ### L'activation des espaces (onglet « Activation » de `/ops`)
 
 Le lot 0 du CSM virtuel (plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`) : où les espaces s'arrêtent
-dans la mise en service, et combien d'essais Pro passent au payant. Une route `session-ops`, en lecture seule, dans un
+dans la mise en service, qui a pris une formule (Solo ou Pro) et combien d'essais passent au payant. Une route `session-ops`, en lecture seule, dans un
 module à part (`src/http/ops-activation.ts`, entrée `opsActivation` du registre) : `GET /ops/activation?jours=30|90|365`
 (90 par défaut, toute autre valeur en 400, une lecture en échec en 503). La lecture (`src/ops/activation.pg.ts`) tient en
 une requête, dans une transaction en lecture seule sous un délai de 20 s posé en `set local`, sur les espaces créés dans
@@ -9900,12 +9920,21 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   entrante (un message reçu), ces deux derniers hors conversations d'essai (`is_test`) et cherchés conversation par
   conversation (`order by created_at limit 1` sur l'index `(conversation_id, created_at)`), jamais par un `min` sur tous
   les messages de l'espace. Le modèle approuvé ne se lit pas en base : le premier modèle envoyé le remplace.
-- L'essai Pro (`etatDeLEssai`) se lit sur les abonnements `livemode` de `abonnements_offre` : `en_cours`, `converti`,
-  `impaye` (l'essai passé, l'abonnement vivant sans rien avoir payé : sa première facture se joue encore), `perdu`,
-  `paye_sans_essai`, `aucun`. 🔴 « A payé » (`aPaye`) se lit sur la fin de la période payée (`periode_fin`, repoussée par
-  chaque facture payée, jamais par un échec), jamais sur la date de fin : un essai dont la première facture échoue finit
-  des jours après son terme, Stripe ayant réessayé, sans avoir rien payé. Le taux de passage se calcule sur les essais
-  tranchés (convertis sur convertis et perdus).
+- L'essai (`etatDeLEssai`) se lit à DEUX endroits. 🔴 L'essai sans carte, le seul qui s'ouvre, vit sur l'espace
+  (`tenants.essai_formule` et `essai_fin_le`, `'infinity'` tant qu'il attend son premier canal) et n'a aucune ligne chez
+  Stripe tant que rien n'est payé : une lecture des seuls abonnements rend `aucun` pour chacun. Les essais de Stripe
+  d'avant, et tout paiement, se lisent sur les abonnements `livemode` de `abonnements_offre`, dont la `formule` (Solo ou
+  Pro) est lue aussi. États : `en_attente` (choisi, pas lancé), `en_cours`, `converti`, `impaye` (l'essai passé, un
+  abonnement vivant sans rien avoir payé : sa première facture se joue encore), `perdu`, `paye_sans_essai`, `aucun`.
+  🔴 « A payé » (`aPaye`) se lit sur la fin de la période payée (`periode_fin`, repoussée par chaque facture payée,
+  jamais par un échec), jamais sur la date de fin : un essai dont la première facture échoue finit des jours après son
+  terme, Stripe ayant réessayé, sans avoir rien payé. Le taux de passage se calcule sur les essais tranchés (convertis
+  sur convertis et perdus).
+- La formule prise (`formulePrise`) : la formule payée (celle du dernier abonnement qui a payé), sinon la formule
+  essayée, sinon celle que l'espace a aujourd'hui sans l'une ni l'autre (le client d'une agence, `parAgence`). Le choix
+  de l'écran (`garderFormule`) garde en Solo ou en Pro un espace qui a essayé, payé ou qui porte cette formule : un essai
+  Solo payé en Pro paraît dans les deux. Une API d'avant ne dit pas la formule d'un essai : il reste « une formule
+  prise », sans être rangé dans l'une ou l'autre.
 - Nos espaces (`notre`) : jugé en base, un membre actif à l'adresse `DOMAINE_INTERNE` ; les adresses ne sortent pas du
   serveur. Aucun drapeau ne distingue en base les autres espaces d'essai.
 - **Mes espaces et les autres** : `GET /ops/mes-espaces`, même module, rend les identifiants des espaces où l'adresse de
@@ -11495,7 +11524,7 @@ avec elle) garde son test de parité.
 | `web/lib/format.ts`, `web/lib/day.ts` | les seuls porteurs des tags BCP47. ⚠️ Un nombre affiché passe par `fmtNum`, jamais par un `toLocaleString('fr-FR')` écrit sur place : celui-là ignore la langue choisie |
 | `web/lib/cout-moyen.ts` -> `coutMoyenParEngagement`, `coutToutConfondu` | 🔴 le chiffre du haut de la carte Coûts : le rapport des TOTAUX, pas la moyenne des ratios. Une campagne sans coût connu sort des deux termes, une campagne sans engagé GARDE sa dépense (Julien, 2026-09-30). Campagnes push et publicités ne se réunissent que dans une même devise connue, sinon le chiffre reste celui du push et `raison` fait dire pourquoi |
 | `web/components/EnteteAgent.tsx` | l'en-tête des DEUX écrans de réglage d'agent (l'agent de Meta, la fiche d'un agent IA) : logo, identité, état, ce qui reste à régler, ce qu'on ne sait pas, et le nombre de messages. 🔴 Purement présentationnel, il ne lit rien : les deux écrans le remplissent depuis des sources différentes. Trois de ses props distinguent `null` (« on ne sait pas ») d'une liste vide (« tout est réglé ») ; les confondre fait AFFIRMER à l'écran ce que personne n'a mesuré |
-| `web/components/MbaTabs.tsx` | le menu d'onglets de ces deux mêmes écrans, en barre ou en colonne (`orientation`). 🔴 Une SEULE liste est rendue dans les deux cas : un second bloc ferait exister chaque `data-testid` en double et casserait les clics de toutes les suites e2e qui les utilisent |
+| `web/components/MbaTabs.tsx` | le menu d'onglets de ces deux mêmes écrans et de `/ops`, en barre ou en colonne (`orientation`). 🔴 Une SEULE liste est rendue dans les deux cas : un second bloc ferait exister chaque `data-testid` en double et casserait les clics de toutes les suites e2e qui les utilisent. L'onglet courant reste en vue dans une barre qui défile : c'est la BARRE qui se déplace (`scrollLeft`), jamais la page (`scrollIntoView` ramènerait en haut qui lit le bas) |
 | `web/components/PastilleNumero.tsx` | l'état d'un numéro WhatsApp (puce colorée + libellé), tel que `getAccountStatus` le rend. Extrait de l'Accueil pour l'en-tête de l'agent de Meta |
 | `web/lib/ui.ts` -> `DOT_HEX` | la couleur d'une pastille de statut, en hexadécimal DIRECT : une classe `bg-<couleur>-500` calculée n'est pas vue par le balayage de Tailwind, donc absente du CSS, donc la pastille sort sans couleur |
 | `web/lib/couleurs.ts` | la palette : `brand` seul accent, `ink` neutres, une teinte par état (`danger`, `alerte`, `succes`, nuances 50 à 900, `DEFAULT` = la nuance lisible en texte sur blanc). `tailwind.config.ts` la lit ; le canevas, les pastilles et les graphiques l'importent au lieu d'écrire un hexadécimal. Texte gris : 900 courant, 500 secondaire. `ink-400` est réservé aux icônes, aux indications de saisie, aux états désactivés et à « n/d ». Un texte blanc se pose sur `brand-600`, jamais sur `brand-500` |

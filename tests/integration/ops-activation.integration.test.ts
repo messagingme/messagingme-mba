@@ -121,7 +121,7 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
        values ($1, $2, 'mois', false, 'resilie', now() - interval '20 days', now() - interval '20 days', 'resiliation')`,
       ['sub_' + randomUUID().replace(/-/g, ''), t],
     );
-    expect((await lire(t))?.essai).toEqual({ etat: 'aucun', finLe: null });
+    expect((await lire(t))?.essai).toEqual({ etat: 'aucun', finLe: null, formule: null, payee: null });
     expect((await lire(t))?.offre).toBe('base');
 
     await pool.query(
@@ -151,6 +151,53 @@ describe.skipIf(!url)('l’activation des espaces (lot 0 du CSM virtuel)', () =>
       ['sub_' + randomUUID().replace(/-/g, ''), impaye],
     );
     expect((await lire(impaye))?.essai.etat).toBe('perdu');
+  });
+
+  /**
+   * 🔴 Depuis le 2026-12-17, l'essai est sans carte et vit sur l'espace (0363) : sans le lire, chaque essai ouvert depuis
+   * restait `aucun`, et aucun essai Solo ne paraissait dans `/ops` (2026-12-27). Les quatre temps d'un essai Solo, sur la base.
+   */
+  it('🔴 l’essai sans carte : un Solo en attente de son canal, lancé, fini sans payer, puis payé', async () => {
+    const t = await espace('itest-activation-solo');
+    await pool.query(`update tenants set essai_formule = 'solo', essai_debut_le = now(), essai_fin_le = 'infinity' where id = $1`, [t]);
+    expect(await lire(t)).toMatchObject({
+      offre: 'solo', parAgence: false, essai: { etat: 'en_attente', finLe: null, formule: 'solo', payee: null },
+    });
+
+    await pool.query(`update tenants set essai_fin_le = now() + interval '5 days' where id = $1`, [t]);
+    const lance = (await lire(t))!;
+    expect(lance).toMatchObject({ offre: 'solo', essai: { etat: 'en_cours', formule: 'solo', payee: null } });
+    expect(Date.parse(lance.essai.finLe!)).toBeGreaterThan(Date.now() + 4 * 86_400_000);
+
+    // Fini sans payer : l'espace est revenu en Free de lui-même, et la ligne garde la formule qu'il a essayée.
+    await pool.query(
+      `update tenants set essai_debut_le = now() - interval '9 days', essai_fin_le = now() - interval '2 days' where id = $1`, [t],
+    );
+    expect(await lire(t)).toMatchObject({ offre: 'base', essai: { etat: 'perdu', formule: 'solo', payee: null } });
+
+    // Il paie le Solo : converti, et l'offre redevient Solo par son abonnement.
+    await pool.query(
+      `insert into abonnements_offre (stripe_subscription_id, tenant_id, periodicite, livemode, statut, periode_fin, formule)
+       values ($1, $2, 'mois', true, 'actif', now() + interval '30 days', 'solo')`,
+      ['sub_' + randomUUID().replace(/-/g, ''), t],
+    );
+    expect(await lire(t)).toMatchObject({ offre: 'solo', essai: { etat: 'converti', formule: 'solo', payee: 'solo' } });
+  });
+
+  it('un essai Pro sans carte se lit aussi ; un Solo payé dès le départ est `paye_sans_essai`, payé en Solo', async () => {
+    const pro = await espace('itest-activation-pro-sans-carte');
+    await pool.query(
+      `update tenants set essai_formule = 'pro', essai_debut_le = now(), essai_fin_le = now() + interval '14 days' where id = $1`, [pro],
+    );
+    expect(await lire(pro)).toMatchObject({ offre: 'pro', essai: { etat: 'en_cours', formule: 'pro', payee: null } });
+
+    const solo = await espace('itest-activation-solo-paye');
+    await pool.query(
+      `insert into abonnements_offre (stripe_subscription_id, tenant_id, periodicite, livemode, statut, periode_fin, formule)
+       values ($1, $2, 'mois', true, 'actif', now() + interval '30 days', 'solo')`,
+      ['sub_' + randomUUID().replace(/-/g, ''), solo],
+    );
+    expect(await lire(solo)).toMatchObject({ offre: 'solo', essai: { etat: 'paye_sans_essai', finLe: null, formule: null, payee: 'solo' } });
   });
 
   it('nos espaces : un membre ACTIF à l’adresse @messagingme.fr, jamais un désactivé ni une invitation en attente', async () => {

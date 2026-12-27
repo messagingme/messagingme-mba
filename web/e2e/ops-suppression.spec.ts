@@ -14,7 +14,12 @@ const ESPACE = {
 };
 const STRIPE = {
   clients: [{ customerId: 'cus_1', livemode: true, lien: 'https://dashboard.stripe.com/customers/cus_1' }],
-  abonnements: [{ id: 'sub_1', produit: 'numero', statut: 'actif', livemode: true, vivant: true, lien: 'https://dashboard.stripe.com/subscriptions/sub_1' }],
+  abonnements: [
+    { id: 'sub_1', produit: 'numero', statut: 'actif', livemode: true, vivant: true, lien: 'https://dashboard.stripe.com/subscriptions/sub_1' },
+    // Un abonnement d'offre dit sa formule (2026-12-27) ; une API d'avant ne la dit pas.
+    { id: 'sub_solo', produit: 'offre', formule: 'solo', statut: 'actif', livemode: true, vivant: true, lien: 'https://dashboard.stripe.com/subscriptions/sub_solo' },
+    { id: 'sub_avant', produit: 'offre', statut: 'resilie', livemode: true, vivant: false, lien: 'https://dashboard.stripe.com/subscriptions/sub_avant' },
+  ],
 };
 
 test.describe('Ops : supprimer un espace', () => {
@@ -66,6 +71,9 @@ test.describe('Ops : supprimer un espace', () => {
     const stripe = modale.getByTestId('suppression-stripe');
     await expect(stripe).toContainText(/à résilier à la main|cancel by hand/);
     await expect(stripe.getByRole('link', { name: 'sub_1' })).toHaveAttribute('href', 'https://dashboard.stripe.com/subscriptions/sub_1');
+    // Un Solo n'est pas annoncé « Pro » ; sans formule (une API d'avant), l'écran ne tranche pas.
+    await expect(stripe.locator('li', { hasText: 'sub_solo' })).toContainText('Abonnement Solo');
+    await expect(stripe.locator('li', { hasText: 'sub_avant' })).toContainText('Abonnement de formule (Solo ou Pro)');
     await expect(modale.getByTestId('etape-waba_desabonne')).toContainText('aucun compte WhatsApp');
 
     // 🔴 Rien ne part avant le nom exact.

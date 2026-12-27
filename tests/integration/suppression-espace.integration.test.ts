@@ -182,6 +182,21 @@ describe.skipIf(!url)('la purge d’un espace supprimé (RC8)', () => {
     expect(await magasin.bilan(randomUUID())).toBeNull();
   });
 
+  it('un abonnement d’offre dit sa formule : un Solo n’est pas annoncé « Pro » à qui doit le résilier chez Stripe', async () => {
+    const sub = `sub_itestsolo${s}`;
+    await pool.query(
+      `insert into abonnements_offre (stripe_subscription_id, tenant_id, periodicite, livemode, statut, formule) values ($1, $2, 'mois', true, 'actif', 'solo')`,
+      [sub, A.id],
+    );
+    try {
+      expect((await magasin.bilan(A.id))!.stripe.abonnements.find((a) => a.produit === 'offre')).toEqual({
+        id: sub, produit: 'offre', statut: 'actif', livemode: true, vivant: true, formule: 'solo', lien: `https://dashboard.stripe.com/subscriptions/${sub}`,
+      });
+    } finally {
+      await pool.query('delete from abonnements_offre where stripe_subscription_id = $1', [sub]);
+    }
+  });
+
   it('🔴 un numéro d’un AUTRE espace sous le compte WhatsApp de A : partagé, rien ne se fera chez Meta', async () => {
     const pn = `itest-sup-pn-${randomUUID()}`;
     await pool.query(`insert into phone_numbers (id, tenant_id, waba_id, status) values ($1, $2, $3, 'CONNECTED')`, [pn, B.id, A.waba]);

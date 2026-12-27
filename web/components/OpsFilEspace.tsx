@@ -45,7 +45,7 @@ export function OpsFilEspace({ jeton, code, onPerdue, onFermer }: {
   }, [jeton, code, onPerdue, t]);
 
   return (
-    <div ref={cadre} className="rounded-carte border border-ink-200 bg-white p-5" data-testid="ops-fil">
+    <div ref={cadre} className="scroll-mt-28 rounded-carte border border-ink-200 bg-white p-5" data-testid="ops-fil">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-ink-900">

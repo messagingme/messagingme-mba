@@ -10,6 +10,12 @@ export interface TenantOverviewRow {
   /** Le code d'espace (`codeDEspace`, 2026-11-19) : affiché et filtrable dans `/ops`, jamais un paramètre de route. */
   code: string;
   createdAt: string;
+  /**
+   * L'offre de l'espace, telle que `offre_de_l_espace` la rend (`base` est la Free) : essai sans carte en cours et formule
+   * choisie par son agence compris. L'onglet Clients de `/ops` la montre et la filtre (2026-12-27 : la liste des espaces ne
+   * disait l'offre de personne).
+   */
+  offre: string;
   mbaEnabled: boolean;
   users: number;
   contacts: number;
@@ -132,13 +138,14 @@ export class PgOpsStore {
 
   async getTenantOverview(): Promise<TenantOverviewRow[]> {
     const res = await this.pool.query<{
-      id: string; name: string; public_code: string | null; created_at: Date; mba_enabled: boolean;
+      id: string; name: string; public_code: string | null; created_at: Date; offre: string; mba_enabled: boolean;
       users: number; contacts: number; messages: number; templates_used: number;
       last_send_at: Date | null; phone: string | null; phone_status: string | null; quality: string | null;
       emails: string[];
     }>(
       `select
          t.id, t.name, t.public_code, t.created_at,
+         offre_de_l_espace(t.id) as offre,
          coalesce(ts.mba_enabled, false) as mba_enabled,
          (select count(*) from users u where u.tenant_id = t.id)::int as users,
          (select count(*) from contacts c where c.tenant_id = t.id)::int as contacts,
@@ -166,6 +173,7 @@ export class PgOpsStore {
       name: r.name,
       code: codeDEspace(r.id, r.public_code),
       createdAt: r.created_at.toISOString(),
+      offre: r.offre,
       mbaEnabled: r.mba_enabled,
       users: Number(r.users),
       contacts: Number(r.contacts),

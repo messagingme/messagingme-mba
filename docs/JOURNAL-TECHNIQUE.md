@@ -28,6 +28,43 @@ n'était gardée nulle part entre la vitrine et l'inscription. Écrit en direct,
   ignorait encore `offre: 'solo'`. Une adresse laissée dans cet intervalle n'est pas marquée, comme avant le lot.
 - **Restent** la relecture de la colonne en base, depuis la machine, et l'essai réel (`wip.md`).
 
+## 2026-12-27 : `/ops` au téléphone, sans page plus large que l'écran, la barre du haut collée
+
+Demande de Julien : « c'est pas lisible, notamment l'onglet Capacité qui dépasse du cadre quand tu dézoomes, même chose pour
+l'onglet Réglages. Il faut aussi garder la head bar sticky ». En direct, la console seule : aucun déploiement d'API.
+
+- **Reproduit avant de corriger**, sur une console pleine (les specs voisins montent des listes vides, et un écran vide ne
+  déborde jamais) : à 390 px, Capacité faisait 482 px de large et Réglages 469. Deux fautifs, un par onglet : les chiffres
+  des tâches de fond en `shrink-0`, et le tableau des e-mails, six colonnes dans un téléphone.
+- **Le plus illisible ne débordait pas** : une route HTTP s'écrivait une lettre par ligne, son nom encaissant seul le manque
+  de place. Même cause, effet inverse. Une seule ligne de mesure (`LigneMesure`) pour les cinq cartes concernées.
+- **`break-words` ne suffisait pas** : il coupe un mot trop long sans réduire sa largeur minimale, et la grille qui portait
+  la ligne gardait la longueur de la route. `overflow-wrap: anywhere` sur le nom.
+- **La barre collée** : le titre, « Quitter » et les onglets ; qui parle et la révision passent dessous. L'onglet courant est
+  ramené en vue par la barre elle-même, jamais par un défilement de la page.
+- **Hors de la demande, vu en regardant** : le titre des courbes coupé au téléphone (la légende passe dessous), un nombre à
+  six chiffres qui sortait de sa tuile dans Clients.
+
+## 2026-12-27 : `/ops` montre enfin ceux qui ont pris la formule Solo
+
+Demande de Julien : « dans ops, je ne vois que ceux qui ont la formule Pro ». En direct, sans migration ; l'API se déploie pour que
+les écrans disent tout, et ils tolèrent celle d'avant.
+
+- **La cause n'était pas un libellé.** L'onglet Activation lisait l'essai dans les seuls abonnements de Stripe, alors que depuis le
+  2026-12-17 l'essai est sans carte et vit sur l'espace (0363) : chaque essai ouvert depuis sortait « Aucun », Solo comme Pro, et
+  la case « Seulement ceux qui ont pris la formule Pro » les cachait tous. Ne paraissaient que les abonnés de Stripe.
+- **Ce que l'onglet lit désormais** : l'essai de l'espace et la formule de chaque abonnement. Chaque ligne dit la formule prise
+  (payée, sinon essayée, sinon en place) et où elle en est, avec un état de plus, « En attente » (l'essai choisi, pas lancé faute
+  de canal). Le choix « Formule prise » remplace la case : tous, Solo ou Pro, Solo, Pro ; le taux de passage suit le choix.
+- **Le tour des autres écrans** : Clients ne disait l'offre de personne (elle s'affiche et se filtre) ; Crédits écrivait « solo »
+  brut, deux copies d'une même fonction ignorant le Solo (une seule désormais, `nomOffreLue`) ; la fenêtre de l'offre et le bilan
+  de suppression annonçaient « Pro » pour tout abonnement payé.
+- **Vérifié sur un vrai Postgres** (les 390 migrations, puis les tests d'intégration), dans les deux sens : sans la correction,
+  l'essai Solo en attente, lancé, fini puis payé sort « Aucun » à chaque temps.
+- **Vu en faisant le tour, livré le même jour par l'entrée du dessus** (migration 0393) : l'inscription ne gardait pas l'envie
+  de Solo. `/demarrer/?offre=solo` menait à `signup` sans offre, et la liste « E-mail laissé, espace pas créé » ne pouvait dire
+  que « voulait le Pro ».
+
 ## 2026-12-25 : une IA donne un lien, la page pose les questions (lots 1 à 3, le quota de `/mcp`, la porte OAuth)
 
 Jusque-là, l'IA posait elle-même les questions du numéro (quelle voie, quel numéro) avant de demander un lien, et seul le plugin de

@@ -5,8 +5,12 @@ import { test, expect } from './aide/test';
  * `tests/ops-activation.test.ts` et `tests/integration/ops-activation.integration.test.ts`).
  *
  * Ce que ces tests protègent à l'écran : l'entonnoir et le taux de passage au payant calculés sur les espaces AFFICHÉS
- * (masquer les nôtres les retire des deux), la ligne d'un espace avec ses étapes en J+n, la fenêtre demandée à la
- * route, et une API plus ancienne qui dit « pas encore disponible » au lieu d'une erreur brute.
+ * (masquer les nôtres les retire des deux), la ligne d'un espace avec ses étapes en J+n, la formule prise (Solo ou Pro,
+ * essai sans carte compris) et son choix, la fenêtre demandée à la route, et une API plus ancienne qui dit « pas encore
+ * disponible » au lieu d'une erreur brute.
+ *
+ * ⚠️ `CLIENT`, `PERDU` et `NOTRE` gardent la forme d'une API d'avant le 2026-12-27 (un essai sans `formule` ni `payee`) :
+ * la console est publiée avant l'API, l'onglet doit les lire.
  */
 const SESSION_OPS = { token: 'session-ops-e2e', email: 'exploitant@e2e.test' };
 const GENERE = '2026-12-04T12:00:00.000Z';
@@ -28,6 +32,17 @@ const NOTRE = {
   essai: { etat: 'converti', finLe: '2026-11-15T09:00:00.000Z' },
   etapes: { ...VIDE, numero: '2026-11-01T10:00:00.000Z', agent: '2026-11-02T10:00:00.000Z' },
 };
+/** Les formes d'après : la formule essayée, la formule payée, le client d'une agence. */
+const ligne = (id: string, nom: string, offre: string, essai: Record<string, unknown>, o: Record<string, unknown> = {}) => ({
+  id, code: id.slice(2, 6).toUpperCase(), nom, creeLe: '2026-11-25T09:00:00.000Z', offre, notre: false, numeroStatut: null, essai, etapes: VIDE, ...o,
+});
+const SOLO_ATTENTE = ligne('t-fleuriste', 'Fleuriste Rose', 'solo', { etat: 'en_attente', finLe: null, formule: 'solo', payee: null });
+const SOLO_PERDU = ligne('t-coiffeur', 'Coiffure Léa', 'base', { etat: 'perdu', finLe: '2026-12-02T09:00:00.000Z', formule: 'solo', payee: null });
+const SOLO_PUIS_PRO = ligne('t-traiteur', 'Traiteur Paul', 'pro', { etat: 'converti', finLe: '2026-11-30T09:00:00.000Z', formule: 'solo', payee: 'pro' });
+const PAR_AGENCE = ligne('t-marchand', 'Marchand d’agence', 'solo', { etat: 'aucun', finLe: null, formule: null, payee: null }, { parAgence: true });
+const FREE = ligne('t-libraire', 'Librairie Zoé', 'base', { etat: 'aucun', finLe: null, formule: null, payee: null });
+const AVEC_SOLO = { jours: 90, genereLe: GENERE, tronquee: false, espaces: [CLIENT, PERDU, SOLO_ATTENTE, SOLO_PERDU, SOLO_PUIS_PRO, PAR_AGENCE, FREE] };
+
 const FIL = {
   code: 'BOUL', nom: 'Boulangerie Martin', creeLe: '2026-11-20T09:00:00.000Z', origine: 'client_mcp', genereLe: GENERE,
   tronque: false,
@@ -88,6 +103,42 @@ test.describe('Ops : l’onglet Activation', () => {
     await expect(l.getByTestId('ops-activation-numero')).toHaveText('J+1');
     await expect(l.getByTestId('ops-activation-modele')).toHaveText('J+5');
     await expect(l.getByTestId('ops-activation-agent')).toHaveText('·');
+  });
+
+  test('🔴 ceux qui ont pris la formule Solo se voient : essai sans carte en attente, perdu, payé en Pro, par son agence', async ({ page }) => {
+    await ouvrir(page, { body: AVEC_SOLO });
+    const l = (id: string) => page.getByTestId(`ops-activation-ligne-${id}`);
+    const formule = (id: string) => l(id).getByTestId('ops-activation-etat-essai');
+    // Tous les espaces à l'ouverture, chacun avec sa formule et où elle en est.
+    await expect(page.getByTestId('ops-activation-formule')).toHaveValue('toutes');
+    await expect(page.getByTestId('ops-activation-etape-inscription')).toContainText('7');
+    await expect(l('t-fleuriste')).toContainText('Solo');
+    await expect(formule('t-fleuriste')).toHaveText('Solo · En attentedémarre au premier canal relié');
+    await expect(formule('t-coiffeur')).toContainText('Solo · Perdu');
+    await expect(formule('t-traiteur')).toContainText('Pro · Converti');
+    await expect(formule('t-traiteur')).toContainText('essai Solo · fin le');
+    await expect(formule('t-marchand')).toHaveText('Solo · Par son agence');
+    await expect(formule('t-libraire')).toHaveText('Aucune');
+    await expect(page.getByTestId('ops-activation-essais-en_attente')).toContainText('1');
+
+    // Solo : essayé, payé ou en place. Le bilan ne compte plus que ses essais : un converti, un perdu.
+    await page.getByTestId('ops-activation-formule').selectOption('solo');
+    await expect(page.getByTestId('ops-activation-etape-inscription')).toContainText('4');
+    for (const id of ['t-fleuriste', 't-coiffeur', 't-traiteur', 't-marchand']) await expect(l(id)).toBeVisible();
+    for (const id of ['t-boulangerie', 't-garage', 't-libraire']) await expect(l(id)).toHaveCount(0);
+    await expect(page.getByTestId('ops-activation-essais')).toContainText('Essais de la formule Solo');
+    await expect(page.getByTestId('ops-activation-taux')).toHaveText(/50\s?%/);
+
+    // Pro : celui qui l'a aujourd'hui et celui qui l'a payé après un essai Solo ; jamais un Solo.
+    await page.getByTestId('ops-activation-formule').selectOption('pro');
+    for (const id of ['t-boulangerie', 't-traiteur']) await expect(l(id)).toBeVisible();
+    for (const id of ['t-fleuriste', 't-coiffeur', 't-marchand', 't-garage', 't-libraire']) await expect(l(id)).toHaveCount(0);
+
+    // Solo ou Pro : tous sauf la Free ; un essai dont une API d'avant ne dit pas la formule y reste.
+    await page.getByTestId('ops-activation-formule').selectOption('prise');
+    await expect(page.getByTestId('ops-activation-etape-inscription')).toContainText('6');
+    await expect(l('t-garage')).toBeVisible();
+    await expect(l('t-libraire')).toHaveCount(0);
   });
 
   test('la fenêtre demandée part à la route : 90 jours à l’ouverture, puis celle choisie', async ({ page }) => {

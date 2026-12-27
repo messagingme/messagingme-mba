@@ -1,8 +1,8 @@
 /**
  * L'ACTIVATION DES ESPACES (lot 0 du CSM virtuel, plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`) : où
- * les espaces s'arrêtent dans la mise en service, et combien d'essais Pro passent au payant. Le serveur lit les lignes
- * (`src/ops/activation.pg.ts`), la console calcule l'entonnoir sur celles qu'elle affiche (onglet « Activation » de
- * `/ops`) : les deux parlent des mêmes étapes et du même état d'essai, écrits ici une fois.
+ * les espaces s'arrêtent dans la mise en service, qui a pris une formule (Solo ou Pro) et combien d'essais passent au
+ * payant. Le serveur lit les lignes (`src/ops/activation.pg.ts`), la console calcule l'entonnoir sur celles qu'elle
+ * affiche (onglet « Activation » de `/ops`) : les deux parlent des mêmes étapes et du même état d'essai, écrits ici une fois.
  */
 
 /**
@@ -33,8 +33,13 @@ export const LIMITE_ESPACES_ACTIVATION = 500;
 
 export type OffreDeLEspace = 'base' | 'solo' | 'pro' | 'business' | 'entreprise';
 
-/** Un abonnement Pro réel (`livemode`) de l'espace, tel que la base le garde (`abonnements_offre`), dates en ISO. */
+/** Une formule qui se prend en ligne, à l'essai ou payée (`FormulePayee`, `src/offres/offres.ts`). */
+export type FormulePrise = 'solo' | 'pro';
+
+/** Un abonnement d'offre réel (`livemode`) de l'espace, Solo ou Pro, tel que la base le garde (`abonnements_offre`), dates en ISO. */
 export interface AbonnementLu {
+  /** La formule payée (0360) ; absente : le Pro, comme un abonnement d'avant la colonne. */
+  formule?: FormulePrise;
   creeLe: string;
   essaiFinLe: string | null;
   /**
@@ -49,16 +54,38 @@ export interface AbonnementLu {
 }
 
 /**
- * L'état de l'essai Pro d'un espace :
- * - `en_cours` : la fin d'essai est à venir et l'abonnement vit ;
- * - `converti` : un abonnement de l'espace a payé (voir `aPaye`) ;
- * - `impaye` : l'essai est fini, l'abonnement vit sans avoir rien payé : sa première facture n'est pas encore tranchée ;
- * - `perdu` : l'essai est fini sans paiement ;
- * - `paye_sans_essai` : un Pro payé dès le départ ;
- * - `aucun` : jamais de Pro.
+ * L'essai SANS CARTE de l'espace (0363, `tenants.essai_*`, depuis le 2026-12-17 le seul essai qui s'ouvre) : la formule
+ * essayée et sa fin. `finLe` nul : l'essai est EN ATTENTE, choisi mais pas lancé, faute de numéro relié ou de premier
+ * visiteur du Live Chat (`'infinity'` en base).
  */
-export const ETATS_ESSAI = ['en_cours', 'converti', 'impaye', 'perdu', 'paye_sans_essai', 'aucun'] as const;
+export interface EssaiSansCarteLu {
+  formule: FormulePrise;
+  finLe: string | null;
+}
+
+/**
+ * L'état de l'essai d'un espace, Solo ou Pro :
+ * - `en_attente` : l'essai sans carte est choisi, pas encore lancé (aucun canal relié) ;
+ * - `en_cours` : la fin d'essai est à venir (et l'abonnement vit, pour un essai de Stripe) ;
+ * - `converti` : un abonnement de l'espace a payé (voir `aPaye`) ;
+ * - `impaye` : l'essai est fini, un abonnement vit sans avoir rien payé : sa première facture n'est pas encore tranchée ;
+ * - `perdu` : l'essai est fini sans paiement ;
+ * - `paye_sans_essai` : une formule payée dès le départ ;
+ * - `aucun` : ni essai ni paiement.
+ */
+export const ETATS_ESSAI = ['en_attente', 'en_cours', 'converti', 'impaye', 'perdu', 'paye_sans_essai', 'aucun'] as const;
 export type EtatEssai = (typeof ETATS_ESSAI)[number];
+
+/** L'essai d'un espace tel que la vue le rend. */
+export interface EssaiDeLEspace {
+  etat: EtatEssai;
+  /** La fin de l'essai ; `null` sans essai, ou en attente. */
+  finLe: string | null;
+  /** La formule ESSAYÉE ; `null` sans essai. Absente d'une API d'avant le 2026-12-27 : inconnue. */
+  formule?: FormulePrise | null;
+  /** La formule PAYÉE, celle du dernier abonnement qui a payé ; `null` si rien n'a été payé. Absente d'une API d'avant. */
+  payee?: FormulePrise | null;
+}
 
 const UN_JOUR_MS = 86_400_000;
 
@@ -73,21 +100,44 @@ export function aPaye(a: AbonnementLu): boolean {
   return Date.parse(a.periodeFin) > Date.parse(a.essaiFinLe ?? a.creeLe) + UN_JOUR_MS;
 }
 
-/** L'état de l'essai, et sa fin (celle du premier abonnement qui en avait un, les abonnements triés par création). */
-export function etatDeLEssai(abonnements: readonly AbonnementLu[], maintenant: Date): { etat: EtatEssai; finLe: string | null } {
+/**
+ * L'état de l'essai, sa fin, la formule essayée et la formule payée (les abonnements triés par création).
+ *
+ * 🔴 DEUX ESSAIS SE LISENT, ET L'UN N'EST PAS DANS LES ABONNEMENTS. Depuis le 2026-12-17 l'essai est SANS CARTE : il vit
+ * sur l'espace (`sansCarte`), sans aucune ligne chez Stripe tant que rien n'est payé. Ne lire que les abonnements rendait
+ * `aucun` pour chaque essai ouvert depuis, Solo comme Pro (relevé le 2026-12-27 : aucun essai Solo ne paraissait dans `/ops`).
+ * Les essais de Stripe ouverts avant restent lus sur leur abonnement. Un espace n'a qu'un essai (`ouvrirEssai` le refuse
+ * après un abonnement) ; s'il portait les deux, celui de l'espace l'emporte.
+ */
+export function etatDeLEssai(
+  abonnements: readonly AbonnementLu[], maintenant: Date, sansCarte: EssaiSansCarteLu | null = null,
+): Required<EssaiDeLEspace> {
   const ms = maintenant.getTime();
-  const paye = abonnements.some(aPaye);
+  const payes = abonnements.filter(aPaye);
+  const paye = payes.length > 0;
+  const payee = payes.at(-1)?.formule ?? (paye ? 'pro' : null);
+  if (sansCarte) {
+    const { formule, finLe } = sansCarte;
+    // Payer termine l'essai (`PgEssaisStore.terminer` ramène sa fin au paiement) : il est converti, lancé ou non.
+    if (paye) return { etat: 'converti', finLe, formule, payee };
+    if (finLe === null) return { etat: 'en_attente', finLe: null, formule, payee };
+    if (Date.parse(finLe) > ms) return { etat: 'en_cours', finLe, formule, payee };
+    // Fini sans rien payer : l'espace est revenu en Free de lui-même. Un abonnement vivant qui n'a encore rien payé
+    // joue sa première facture.
+    return { etat: abonnements.some((a) => a.finiLe === null) ? 'impaye' : 'perdu', finLe, formule, payee };
+  }
   const essai = abonnements.find((a) => a.essaiFinLe !== null);
-  if (!essai || essai.essaiFinLe === null) return { etat: paye ? 'paye_sans_essai' : 'aucun', finLe: null };
+  if (!essai || essai.essaiFinLe === null) return { etat: paye ? 'paye_sans_essai' : 'aucun', finLe: null, formule: null, payee };
   const finLe = essai.essaiFinLe;
-  if (paye) return { etat: 'converti', finLe };
-  if (essai.finiLe === null && Date.parse(finLe) > ms) return { etat: 'en_cours', finLe };
+  const formule = essai.formule ?? 'pro';
+  if (paye) return { etat: 'converti', finLe, formule, payee };
+  if (essai.finiLe === null && Date.parse(finLe) > ms) return { etat: 'en_cours', finLe, formule, payee };
   // L'essai est passé sans rien payer. Vivant et sans résiliation échue, sa première facture se joue encore (en attente
   // ou en retard pendant que Stripe réessaie) ; fini, ou résilié à une date passée (le webhook de fin peut tarder), il
   // est perdu.
   const resilieEchu = essai.finPrevueLe !== null && Date.parse(essai.finPrevueLe) <= ms;
-  if (essai.finiLe === null && !resilieEchu) return { etat: 'impaye', finLe };
-  return { etat: 'perdu', finLe };
+  if (essai.finiLe === null && !resilieEchu) return { etat: 'impaye', finLe, formule, payee };
+  return { etat: 'perdu', finLe, formule, payee };
 }
 
 /** Un espace de la cohorte : chaque étape porte la date où elle a été atteinte la première fois, `null` sinon. */
@@ -106,7 +156,9 @@ export interface LigneActivation {
   numeroStatut: string | null;
   /** D'où vient l'inscription (« source | page d'entrée ») ; `null` ou absente (API d'avant) : inconnue. */
   provenance?: string | null;
-  essai: { etat: EtatEssai; finLe: string | null };
+  essai: EssaiDeLEspace;
+  /** Le client d'une agence (0367) : c'est elle qui choisit et paie sa formule. Absent d'une API d'avant le 2026-12-27. */
+  parAgence?: boolean;
   /** `chat` manque à une API d'avant le 2026-12-24 : lu comme pas atteint. */
   etapes: Record<Exclude<EtapeActivation, 'chat'>, string | null> & { chat?: string | null };
 }
@@ -132,13 +184,37 @@ export function entonnoir(lignes: readonly Pick<LigneActivation, 'etapes'>[]): {
 
 /**
  * Les essais par état, et le taux de passage au payant : convertis sur essais tranchés (convertis et perdus) ; `null`
- * tant qu'aucun essai n'est tranché. Les impayés attendent leur issue, ils ne comptent ni pour ni contre.
+ * tant qu'aucun essai n'est tranché. Les impayés et les essais en attente ou en cours attendent leur issue, ils ne
+ * comptent ni pour ni contre.
  */
 export function bilanDesEssais(lignes: readonly Pick<LigneActivation, 'essai'>[]): { parEtat: Record<EtatEssai, number>; taux: number | null } {
   const parEtat = Object.fromEntries(ETATS_ESSAI.map((e) => [e, 0])) as Record<EtatEssai, number>;
   for (const l of lignes) parEtat[l.essai.etat] += 1;
   const tranches = parEtat.converti + parEtat.perdu;
   return { parEtat, taux: tranches === 0 ? null : parEtat.converti / tranches };
+}
+
+/**
+ * La formule que l'espace a prise, Solo ou Pro : celle qu'il a payée, sinon celle qu'il a essayée, sinon celle qu'il a
+ * aujourd'hui sans l'une ni l'autre (le client d'une agence, un abonnement dont le premier paiement se joue). `null` :
+ * aucune, ou inconnue (une API d'avant ne dit pas la formule d'un essai fini).
+ */
+export function formulePrise(l: Pick<LigneActivation, 'essai' | 'offre'>): FormulePrise | null {
+  return l.essai.payee ?? l.essai.formule ?? (l.offre === 'solo' || l.offre === 'pro' ? l.offre : null);
+}
+
+/** Le choix de l'écran : tous les espaces, ceux qui ont pris une formule, ou une seule des deux. */
+export const CHOIX_FORMULES = ['toutes', 'prise', 'solo', 'pro'] as const;
+export type ChoixFormule = (typeof CHOIX_FORMULES)[number];
+
+/**
+ * L'espace entre-t-il dans le choix ? « Une formule prise » garde aussi un essai dont la formule est inconnue (API
+ * d'avant). Solo ou Pro : la formule payée, essayée ou en place ; un essai Solo payé en Pro paraît donc dans les deux.
+ */
+export function garderFormule(choix: ChoixFormule, l: Pick<LigneActivation, 'essai' | 'offre'>): boolean {
+  if (choix === 'toutes') return true;
+  if (choix === 'prise') return l.essai.etat !== 'aucun' || formulePrise(l) !== null;
+  return l.essai.payee === choix || l.essai.formule === choix || (l.essai.payee == null && l.essai.formule == null && l.offre === choix);
 }
 
 /** Jours entiers écoulés entre deux instants ISO (J+0 le jour même) ; sert à dire « numéro relié à J+3 ». */
