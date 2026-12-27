@@ -62,6 +62,7 @@
   {"fr": "Messaging Me en marque blanche pour les agences : console gratuite, puis 10 € par client en formule Solo et 30 € en formule Pro. Sans engagement.", "en": "Messaging Me white label for agencies: free console, then €10 per client on Solo and €30 on Pro. No commitment."},
   {"fr": "Les prix d’une agence", "en": "Agency prices"},
   {"fr": "Votre nom, votre logo, votre adresse&nbsp;: vos clients pilotent WhatsApp dans une console à votre marque. Votre agence est gratuite, vous ne payez que vos clients actifs.", "en": "Your name, your logo, your address: your clients run WhatsApp in a console under your brand. Your agency is free, you only pay for your active clients."},
+  {"fr": "Vidéo de 38 secondes, sous-titrée, sans son.", "en": "38-second video, captioned, no sound."},
   {"fr": "Votre marque, pas la nôtre.", "en": "Your brand, not ours."},
   {"fr": "Dans la console de vos clients, du menu aux boutons.", "en": "In your clients’ console, from the menu to the buttons."},
   {"fr": "Vos clients se connectent à votre nom, ou sur votre propre domaine.", "en": "Your clients log in under your name, or on your own domain."},
@@ -99,5 +100,8 @@
   {"fr": "Vous arrêtez quand vous voulez.", "en": "Stop whenever you want."},
   {"fr": "Factures et historique, en CSV et en PDF.", "en": "Invoices and history, in CSV and PDF."},
   {"fr": "Tous les prix", "en": "All prices"},
-  {"fr": "Vous l’arrêtez quand vous voulez, sans engagement. Il garde sa formule jusqu’à la fin de son mois, et plus rien n’est débité ensuite.", "en": "You stop them whenever you want, with no commitment. They keep their plan until the end of their month, and nothing is charged after that."}
+  {"fr": "Vous l’arrêtez quand vous voulez, sans engagement. Il garde sa formule jusqu’à la fin de son mois, et plus rien n’est débité ensuite.", "en": "You stop them whenever you want, with no commitment. They keep their plan until the end of their month, and nothing is charged after that."},
+  {"fr": "Film : Messaging Me en marque blanche pour les agences", "en": "Film: Messaging Me white label for agencies"},
+  {"fr": "Messaging Me en marque blanche pour les agences", "en": "Messaging Me white label for agencies"},
+  {"fr": "Une agence pose son logo, son nom et sa couleur, crée un client en un clic, et suit tous ses clients sur un seul écran.", "en": "An agency sets its logo, name and color, creates a client in one click, and follows all its clients on one screen."}
 ]

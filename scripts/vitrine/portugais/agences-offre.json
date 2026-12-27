@@ -62,6 +62,7 @@
   {"fr": "Messaging Me en marque blanche pour les agences : console gratuite, puis 10 € par client en formule Solo et 30 € en formule Pro. Sans engagement.", "pt": "Messaging Me em white label para agências: console gratuito, depois 10 € por cliente no Solo e 30 € no Pro. Sem compromisso."},
   {"fr": "Les prix d’une agence", "pt": "Os preços de uma agência"},
   {"fr": "Votre nom, votre logo, votre adresse&nbsp;: vos clients pilotent WhatsApp dans une console à votre marque. Votre agence est gratuite, vous ne payez que vos clients actifs.", "pt": "Seu nome, seu logo, seu endereço: seus clientes operam o WhatsApp em um console com a sua marca. Sua agência é gratuita, você só paga pelos clientes ativos."},
+  {"fr": "Vidéo de 38 secondes, sous-titrée, sans son.", "pt": "Vídeo de 38 segundos, legendado, sem som."},
   {"fr": "Votre marque, pas la nôtre.", "pt": "Sua marca, não a nossa."},
   {"fr": "Dans la console de vos clients, du menu aux boutons.", "pt": "No console dos seus clientes, do menu aos botões."},
   {"fr": "Vos clients se connectent à votre nom, ou sur votre propre domaine.", "pt": "Seus clientes entram com o seu nome, ou no seu próprio domínio."},
@@ -99,5 +100,8 @@
   {"fr": "Vous arrêtez quand vous voulez.", "pt": "Você para quando quiser."},
   {"fr": "Factures et historique, en CSV et en PDF.", "pt": "Faturas e histórico, em CSV e em PDF."},
   {"fr": "Tous les prix", "pt": "Todos os preços"},
-  {"fr": "Vous l’arrêtez quand vous voulez, sans engagement. Il garde sa formule jusqu’à la fin de son mois, et plus rien n’est débité ensuite.", "pt": "Você o interrompe quando quiser, sem compromisso. Ele mantém o plano até o fim do mês dele, e nada mais é cobrado depois."}
+  {"fr": "Vous l’arrêtez quand vous voulez, sans engagement. Il garde sa formule jusqu’à la fin de son mois, et plus rien n’est débité ensuite.", "pt": "Você o interrompe quando quiser, sem compromisso. Ele mantém o plano até o fim do mês dele, e nada mais é cobrado depois."},
+  {"fr": "Film : Messaging Me en marque blanche pour les agences", "pt": "Filme: Messaging Me em white label para agências"},
+  {"fr": "Messaging Me en marque blanche pour les agences", "pt": "Messaging Me em white label para agências"},
+  {"fr": "Une agence pose son logo, son nom et sa couleur, crée un client en un clic, et suit tous ses clients sur un seul écran.", "pt": "Uma agência define seu logo, nome e cor, cria um cliente em um clique e acompanha todos os clientes em uma única tela."}
 ]

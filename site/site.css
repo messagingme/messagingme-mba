@@ -1980,7 +1980,8 @@ h1 > .f-surtitre{display:flex;width:fit-content;line-height:1.6}
 @media (max-width:860px){.tarifs-etapes,.tarifs-options{grid-template-columns:minmax(0,1fr)}}
 /* La page des agences (/agences/) : le film en tête, des blocs en deux colonnes, les prix en grand. */
 .agences-film{margin:0;min-width:0}
-.agences-film video{display:block;width:100%;height:auto;border-radius:12px}
+.agences-film figcaption{margin-top:12px;color:var(--muted);font-size:.85rem;text-align:center}
+.agences-capture{max-width:980px;margin:36px auto 0;box-shadow:0 30px 60px -40px var(--ombre)}
 .agences-duo{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center;gap:clamp(28px,5vw,64px)}
 .agences-duo .f-titre,.agences-duo h3{margin-top:0}
 .agences-duo h3{font-size:1.4rem;letter-spacing:-.02em}
