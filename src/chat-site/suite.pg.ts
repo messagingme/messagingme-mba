@@ -33,8 +33,6 @@ export const HORS_DE_LA_REUNION: Readonly<Record<string, string>> = {
   messages_repris: 'l’historique repris de WhatsApp', mba_test_runs: 'un essai de l’agent de Meta écrit à un numéro',
   aides_connexion: 'un numéro WhatsApp', application_premiers_messages: 'un numéro WhatsApp', mba_liste: 'un numéro WhatsApp',
   workflow_runs: 'son écriture est dans `relier`',
-  // Les e-mails d'une conversation (migration 0394, poussée seule) : leur code arrive dans le commit suivant, qui les fait suivre le fil.
-  email_fils: 'aucune ligne avant le code de l’e-mail aller-retour', conversation_emails: 'aucune ligne avant le code de l’e-mail aller-retour',
 };
 
 /** Ce qu'un message WhatsApp porteur d'un code a réuni : le visiteur, son parcours en cours sur le site, et si l'équipe tient la conversation. */
