@@ -10115,7 +10115,7 @@ rend 503, jamais une liste vide (elle se lirait « personne n'appelle »). La fo
 - **Deux lectures du compteur en tout**, une par préfixe (`PREFIXE_JOURS_D_APPELS`, `PREFIXE_HEURES_D_APPELS`), jamais
   une par espace : les lignes sont celles que `PlafondEspace.consommer` écrit et garde (`src/auth/plafond-jour.ts`), lues
   sous ses préfixes. Les noms et les codes viennent d'une seule requête (`src/ops/appels.pg.ts`) ; l'offre et le réglage
-  de chaque espace, des caches du limiteur, huit espaces à la fois.
+  de chaque espace, des caches du limiteur, quatre espaces à la fois.
 - **La fenêtre** : aujourd'hui (jour civil de Paris) et les sept jours pleins qui le précèdent. La moyenne porte sur les
   jours pleins ; un jour sans appel y compte pour zéro, mais seulement depuis le premier jour où l'espace a une ligne
   au compteur, pour qu'un espace neuf ne soit pas écrasé. Sans aucun jour plein, la moyenne est `null`. Le pic et les
@@ -10127,7 +10127,10 @@ rend 503, jamais une liste vide (elle se lirait « personne n'appelle »). La fo
   lui : `tests/ops-appels.test.ts` compare ce qu'elle rend aux en-têtes que `consommer` annonce, formule par formule.
 - **Un jour « au plafond »** : son compte vaut au moins le plafond du jour (il continue de monter sur les appels
   refusés). **Une heure « au plafond »** : son compte vaut le plafond de l'heure (un appel refusé par l'heure n'est pas
-  compté). Les deux se lisent contre le plafond que l'espace a aujourd'hui.
+  compté). 🔴 Chaque jour et chaque heure se jugent contre le plafond qui s'appliquait ALORS (`plafondsLe`, la même
+  fonction rejouée à cet instant) : avant la date d'application et pendant les 24 premières heures d'un espace, 500 par
+  heure et aucun plafond par jour. Les juger contre le plafond d'aujourd'hui ferait dire qu'un client a été bloqué
+  alors que rien ne lui a été refusé. L'offre et le réglage restent ceux d'aujourd'hui.
 - **Un espace supprimé depuis ses appels** n'a pas de ligne ; la vue ne rend que le code public et le nom, aucun
   identifiant d'espace ni donnée de contact.
 - **L'écran** (`web/components/OpsAppels.tsx`) lit la route à l'ouverture de l'onglet ; un 404 (une API d'avant) s'y lit

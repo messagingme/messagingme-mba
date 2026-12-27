@@ -17,7 +17,7 @@ export function registerOpsAppels(app: FastifyInstance, deps: OpsAppelsDeps, gar
     try {
       return reply.code(200).send(await lireLesAppels(deps));
     } catch (err) {
-      // Le compteur muet, une offre illisible : l'écran le dit. Jamais une liste vide, qui se lirait « personne n'appelle ».
+      // Le compteur muet, les noms illisibles : l'écran le dit. Jamais une liste vide, qui se lirait « personne n'appelle ».
       journaliser('error', 'ops_appels_illisibles', { err: messageDe(err) });
       return reply.code(503).send({ error: 'appels illisibles pour le moment' });
     }

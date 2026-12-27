@@ -9,6 +9,16 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
   `PlafondEspace.consommer` (l'état `desLe`) et de `lignePlafondDuJour` (« À partir du… »), `appelsDuJourEnVigueur`
   (qui redevient `appelsDuJour`), les tests « avant la date », et dans la doc publique `BORNES.plafondJourDesLe` et la
   phrase « À partir du 29 décembre 2026 » (`web/app/developers/api/reference/page.tsx`, puis `npm run doc:md`).
+- **L'onglet « Appels » de `/ops`, les jaunes de sa relecture** (2026-12-27, `src/ops/appels.ts`) :
+  - l'historique se juge avec l'offre et le réglage d'AUJOURD'HUI : après un changement d'offre, les jours et les heures
+    d'avant se lisent contre les plafonds de la nouvelle ;
+  - le plafond par minute n'est pas suivi : seuls le jour et l'heure se gardent ;
+  - un premier jour partiel compte pour un jour entier dans la moyenne ;
+  - un ancien espace sans aucune ligne depuis 35 jours est traité comme un espace neuf ;
+  - `lister` cherche par `starts_with`, que la clé primaire ne sert pas : chaque lecture balaie la table du compteur ;
+  - l'onglet n'est ni dans `web/e2e/ops-mobile.spec.ts` ni dans `web/e2e/aide/ops-plein.ts` ;
+  - aucun test ne tient le câblage `opsAppels` de `src/index.ts` ;
+  - le test de la route lit `Date.now()` : il peut rougir une fois autour de minuit de Paris.
 - **La page Offre de la console** (lot 2) ne montre pas encore les appels par heure et par jour : c'est là que mène le
   lien des refus et des e-mails. `web/lib/offre.ts` lit déjà `appelsJour`.
 - **La fiche publique « Choisir mon offre »** et la section « Offres » de `features.md` disent encore que le Solo a

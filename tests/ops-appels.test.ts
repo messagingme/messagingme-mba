@@ -42,7 +42,22 @@ const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const ligneJour = (id: string, jour: string, n: number): LigneCompteur => ({ cle: `${PREFIXE_JOURS_D_APPELS}${id}|${jour}`, debutMs: bornesDuJour(jour).debutMs, n });
 /** Une heure de Paris du jour donné (`heure` de 0 à 23, en hiver : UTC+1). */
 const ligneHeure = (id: string, jour: string, heure: number, n: number): LigneCompteur => ({ cle: `${PREFIXE_HEURES_D_APPELS}${id}`, debutMs: bornesDuJour(jour).debutMs + heure * FENETRE_HEURE_MS, n });
-const espace = (id: string, code: string, o: Partial<EspaceDesAppels> = {}): EspaceDesAppels => ({ id, code, nom: `Espace ${code}`, offre: 'base', plafondHeure: 100, plafondJour: 1000, ...o });
+const E = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+const F = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+/** Une minute hors de portée : c'est l'heure que `consommer` annonce ; une heure de configuration reconnaissable. */
+const DEFAUTS: PlafondsAppelsParDefaut = { minute: 5_000_000, heure: 777_000 };
+const VIEUX = new Date(Date.UTC(2026, 0, 1));
+/**
+ * Un espace tel que le lecteur le donne à la vue : ses plafonds viennent de la VRAIE fonction du limiteur, rejouée à
+ * l'instant voulu (`plafondsLe`), jamais de nombres posés à la main.
+ */
+function espace(id: string, code: string, o: { offre?: Offre; creeLe?: Date; reglage?: ReglagePlafondApi; defauts?: PlafondsAppelsParDefaut } = {}): EspaceDesAppels {
+  const offre = o.offre ?? 'base';
+  const limites: LimitesApiOffre = { ...DROITS[offre].limites, creeLe: o.creeLe ?? VIEUX };
+  const plafondsLe = (instantMs: number) => plafondsDAppelsEffectifs(o.reglage ?? SANS_REGLAGE, limites, o.defauts ?? DEFAUTS, instantMs);
+  const maintenant = plafondsLe(MIDI_30);
+  return { id, code, nom: `Espace ${code}`, offre, plafondHeure: maintenant.heure, plafondJour: maintenant.jour, plafondsLe };
+}
 
 describe('la fenêtre de la vue', () => {
   it('aujourd’hui à Paris, et les sept jours pleins qui le précèdent, du plus ancien au plus récent', () => {
@@ -58,7 +73,7 @@ describe('la fenêtre de la vue', () => {
 
 describe('la vue des appels, sur un jeu de lignes connu', () => {
   const jours: LigneCompteur[] = [
-    // A, ancien : une ligne d'avant la fenêtre (il existait déjà), un jour sans appel (le 24), un jour au-dessus de son plafond.
+    // A, ancien : une ligne d'avant la fenêtre (il existait déjà), un jour sans appel (le 24), un gros jour d'avant la date d'application.
     ligneJour(A, '2026-12-10', 50), ligneJour(A, '2026-12-23', 700), ligneJour(A, '2026-12-25', 1400), ligneJour(A, '2026-12-26', 700),
     ligneJour(A, '2026-12-27', 700), ligneJour(A, '2026-12-28', 700), ligneJour(A, '2026-12-29', 700), ligneJour(A, '2026-12-30', 300),
     // B, neuf : sa première ligne est d'hier.
@@ -67,6 +82,10 @@ describe('la vue des appels, sur un jeu de lignes connu', () => {
     ligneJour(C, '2026-12-30', 500),
     // D a appelé, mais l'espace a été supprimé depuis : il n'est pas nommé.
     ligneJour(D, '2026-12-29', 9999),
+    // E, ancien : 1 400 appels le 27, AVANT la date d'application, puis 1 000 le 29, son plafond.
+    ligneJour(E, '2026-12-27', 1400), ligneJour(E, '2026-12-29', 1000),
+    // F, neuf : créé le 29, 180 appels ce jour-là.
+    ligneJour(F, '2026-12-29', 180),
     // Une clé d'une autre famille, que la lecture par préfixe ne rend jamais : ignorée si elle arrivait.
     { cle: `${PREFIXE_APPELS}protocole.jour|${A}|2026-12-29`, debutMs: 0, n: 123456 },
   ];
@@ -75,8 +94,15 @@ describe('la vue des appels, sur un jeu de lignes connu', () => {
     // Une heure d'avant la fenêtre : hors du pic.
     ligneHeure(A, '2026-12-22', 9, 5000),
     ligneHeure(B, '2026-12-29', 16, 60), ligneHeure(C, '2026-12-30', 11, 500),
+    // E : 300 sur une heure avant la date (500 alors), 100 sur une heure le 29 (100 alors).
+    ligneHeure(E, '2026-12-27', 15, 300), ligneHeure(E, '2026-12-29', 10, 100),
+    // F : 180 sur une heure pendant ses 24 premières heures (500 alors).
+    ligneHeure(F, '2026-12-29', 10, 180),
   ];
-  const espaces = [espace(A, 'aaaaaa'), espace(B, 'bbbbbb', { offre: 'solo', plafondHeure: 250, plafondJour: 5000 }), espace(C, 'cccccc', { plafondHeure: APPELS_HEURE_PREMIER_JOUR })];
+  const espaces = [
+    espace(A, 'aaaaaa'), espace(B, 'bbbbbb', { offre: 'solo' }), espace(C, 'cccccc', { creeLe: new Date(MIDI_30 - 2 * FENETRE_HEURE_MS) }),
+    espace(E, 'eeeeee'), espace(F, 'ffffff', { creeLe: new Date(bornesDuJour('2026-12-29').debutMs + 9 * FENETRE_HEURE_MS) }),
+  ];
   const vue = vueDesAppels({ jours, heures, espaces, maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
   const de = (code: string) => vue.espaces.find((e) => e.code === code)!;
 
@@ -97,29 +123,44 @@ describe('la vue des appels, sur un jeu de lignes connu', () => {
     expect(de('bbbbbb')).toMatchObject({ picHeure: 60 });
   });
 
-  it('🔴 les jours et les heures au plafond se comptent contre le plafond de l’espace, aujourd’hui compris', () => {
-    // A : le 25 (1 400 pour 1 000) ; trois heures à 100 ou plus (180, 100, 120), celle à 99 non.
-    expect(de('aaaaaa')).toMatchObject({ joursAuPlafond: 1, heuresAuPlafond: 3 });
+  it('🔴 un jour ou une heure n’est « au plafond » que contre le plafond qui s’appliquait ALORS', () => {
+    // A : ses 1 400 appels du 25 et ses heures à 180 et 100 du 27 sont d'AVANT la date d'application (aucun plafond par
+    // jour, 500 par heure) : rien ne lui a été refusé. Seule l'heure du 30, à 120 pour 100, a atteint son plafond.
+    expect(de('aaaaaa')).toMatchObject({ plafondHeure: 100, plafondJour: 1000, joursAuPlafond: 0, heuresAuPlafond: 1 });
     expect(aAtteintUnPlafond(de('aaaaaa'))).toBe(true);
     // B, en Solo : rien n'atteint 250 ni 5 000.
-    expect(de('bbbbbb')).toMatchObject({ joursAuPlafond: 0, heuresAuPlafond: 0 });
+    expect(de('bbbbbb')).toMatchObject({ plafondHeure: 250, plafondJour: 5000, joursAuPlafond: 0, heuresAuPlafond: 0 });
     expect(aAtteintUnPlafond(de('bbbbbb'))).toBe(false);
-    // C, dans ses 24 premières heures : 500 sur l'heure atteint son plafond de 500.
-    expect(de('cccccc')).toMatchObject({ joursAuPlafond: 0, heuresAuPlafond: 1 });
+    // C, dans ses 24 premières heures : 500 sur l'heure atteint le plafond de 500 qu'il a encore.
+    expect(de('cccccc')).toMatchObject({ plafondHeure: APPELS_HEURE_PREMIER_JOUR, joursAuPlafond: 0, heuresAuPlafond: 1 });
+  });
+
+  it('🔴 avant la date d’application, 1 400 appels un jour et 300 sur une heure ne sont PAS un plafond atteint ; les 1 000 et les 100 du 29, si', () => {
+    // E, une Free ancienne : le 27, rien ne plafonnait son jour et son heure valait 500. Le 29, le plafond s'applique.
+    expect(de('eeeeee')).toMatchObject({ plafondHeure: 100, plafondJour: 1000, picHeure: 300, joursAuPlafond: 1, heuresAuPlafond: 1 });
+  });
+
+  it('🔴 un espace neuf qui a fait 180 appels sur une heure pendant son installation n’est pas « au plafond » une fois passé à 100', () => {
+    // F, créé le 29 à 9 h : son heure de 10 h valait 500. Lu le 30 à midi, il est à 100, et son pic reste 180.
+    expect(de('ffffff')).toMatchObject({ plafondHeure: 100, picHeure: 180, joursAuPlafond: 0, heuresAuPlafond: 0 });
+    expect(aAtteintUnPlafond(de('ffffff'))).toBe(false);
   });
 
   it('sans plafond, rien ne se compte « au plafond »', () => {
-    const v = vueDesAppels({ jours, heures, espaces: [espace(A, 'aaaaaa', { offre: 'pro', plafondHeure: null, plafondJour: null })], maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
+    const libre = espace(A, 'aaaaaa', { offre: 'entreprise', defauts: { minute: 0, heure: 0 } });
+    expect(libre).toMatchObject({ plafondHeure: null, plafondJour: null });
+    const v = vueDesAppels({ jours, heures, espaces: [libre], maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
     expect(v.espaces[0]).toMatchObject({ joursAuPlafond: 0, heuresAuPlafond: 0, moyenneJour: 700, picHeure: 180 });
   });
 
   it('🔴 triée du plus gros au plus petit : la moyenne, ou les appels du jour pour un espace sans jour plein', () => {
-    expect(vue.espaces.map((e) => e.code)).toEqual(['aaaaaa', 'cccccc', 'bbbbbb']);
+    // E : (1 400 + 0 + 1 000) / 3 = 800 ; A : 700 ; C, sans jour plein : ses 500 du jour ; F : 180 ; B : 90.
+    expect(vue.espaces.map((e) => e.code)).toEqual(['eeeeee', 'aaaaaa', 'cccccc', 'ffffff', 'bbbbbb']);
   });
 
   it('un espace que personne ne nomme (supprimé depuis) n’a pas de ligne, mais il est bien de la fenêtre', () => {
     expect(vue.espaces.map((e) => e.code)).not.toContain('dddddd');
-    expect(espacesDeLaFenetre(jours, heures, MIDI_30).sort()).toEqual([A, B, C, D]);
+    expect(espacesDeLaFenetre(jours, heures, MIDI_30).sort()).toEqual([A, B, C, D, E, F]);
   });
 
   it('la vue dit sa fenêtre, et ce qui ne s’applique pas encore', () => {
@@ -151,7 +192,6 @@ function offreDe(offre: Offre, o: { creeLe?: Date; agence?: boolean } = {}): Off
   } as OffreEspace;
 }
 
-const DEFAUTS: PlafondsAppelsParDefaut = { minute: 5_000_000, heure: 777_000 };
 const sansReglage = { reglage: async () => SANS_REGLAGE };
 
 function lecteur(o: {
@@ -231,6 +271,37 @@ describe('la vue relit ce que le VRAI plafond écrit', () => {
   it('🔴 un compteur muet LÈVE : jamais une vue vide, qui se lirait « personne n’appelle »', async () => {
     const d = lecteur({ compteur: { lister: async () => { throw new Error('base indisponible'); } }, now: () => MIDI_30 });
     await expect(lireLesAppels(d)).rejects.toThrow('base indisponible');
+  });
+
+  it('🔴 1 400 appels un jour et 300 sur une heure AVANT la date : lus le 30, ni jour ni heure au plafond', async () => {
+    const h = horloge(Date.UTC(2026, 11, 27, 11, 0, 0));
+    const compteur = new CompteurDebitMemoire(h.now);
+    await compteur.compter([
+      { ...comptageDuJour(PREFIXE_APPELS, A, h.now()).comptage, pas: 1400 },
+      { cle: `${PREFIXE_HEURES_D_APPELS}${A}`, dureeMs: FENETRE_HEURE_MS, max: null, pas: 300, garderMs: GARDER_HEURE_MS },
+    ]);
+    h.avancer(3 * 86_400_000);
+    const vue = await lireLesAppels(lecteur({ compteur, now: h.now }));
+    // Le 30, la Free est à 100 par heure et 1 000 par jour, mais le 27 rien de cela ne s'appliquait : rien ne lui a été refusé.
+    expect(vue.espaces[0]).toMatchObject({ plafondHeure: 100, plafondJour: 1000, picHeure: 300, moyenneJour: 467, joursAuPlafond: 0, heuresAuPlafond: 0 });
+  });
+
+  it('🔴 un espace neuf : 180 appels sur une heure pendant son installation ne sont pas un plafond atteint ; 100 sur une heure, une fois ancien, si', async () => {
+    const h = horloge(MIDI_30);
+    const compteur = new CompteurDebitMemoire(h.now);
+    const creeLe = new Date(MIDI_30 - FENETRE_HEURE_MS);
+    const p = plafond(h.now, compteur, { ...free, creeLe });
+    for (let i = 0; i < 180; i += 1) expect(await p.consommer(A, fauxReply().reply, 'appel')).toBe(true);
+    const offres = { [A]: offreDe('base', { creeLe }) };
+    // Dans ses 24 premières heures : 500 par heure, 180 n'y touche pas.
+    expect((await lireLesAppels(lecteur({ compteur, now: h.now, offres }))).espaces[0]).toMatchObject({ plafondHeure: 500, picHeure: 180, heuresAuPlafond: 0 });
+    // Deux jours plus tard, il est à 100 par heure : son heure d'installation ne devient pas un plafond atteint.
+    h.avancer(2 * 86_400_000);
+    expect((await lireLesAppels(lecteur({ compteur, now: h.now, offres }))).espaces[0]).toMatchObject({ plafondHeure: 100, picHeure: 180, heuresAuPlafond: 0 });
+    // Une fois ancien, 100 appels sur une heure atteignent son plafond, et le 101e est refusé.
+    for (let i = 0; i < 100; i += 1) expect(await p.consommer(A, fauxReply().reply, 'appel')).toBe(true);
+    expect(await p.consommer(A, fauxReply().reply, 'appel')).toBe(false);
+    expect((await lireLesAppels(lecteur({ compteur, now: h.now, offres }))).espaces[0]).toMatchObject({ plafondHeure: 100, picHeure: 180, heuresAuPlafond: 1 });
   });
 
   it('la vue dit la date des plafonds tant qu’ils ne s’appliquent pas, et le levier d’urgence quand il est tiré', async () => {

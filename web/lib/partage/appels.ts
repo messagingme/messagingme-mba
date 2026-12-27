@@ -31,9 +31,10 @@ export interface LigneAppels {
   picHeure: number;
   picHeureLe: string | null;
   /**
-   * Sur la fenêtre, aujourd'hui compris : les jours et les heures où le compte a atteint le plafond que l'espace a
-   * aujourd'hui (0 sans plafond). Le compte d'un jour continue de monter sur les appels que son plafond refuse ; celui
-   * d'une heure s'arrête à son plafond.
+   * Sur la fenêtre, aujourd'hui compris : les jours et les heures où le compte a atteint le plafond qui s'appliquait ALORS.
+   * Avant la date d'application, et pendant les 24 premières heures d'un espace, la Free et le Solo avaient 500 appels par
+   * heure et aucun plafond par jour : ces moments-là ne comptent que contre ces valeurs. Le compte d'un jour continue de
+   * monter sur les appels que son plafond refuse ; celui d'une heure s'arrête à son plafond.
    */
   joursAuPlafond: number;
   heuresAuPlafond: number;

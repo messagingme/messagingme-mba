@@ -24,14 +24,29 @@ const JOUR_MS = 86_400_000;
 const HEURE_MS = 3_600_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Les plafonds d'appels d'un espace à un instant : `null` = aucun. */
+export interface PlafondsDUnInstant {
+  heure: number | null;
+  jour: number | null;
+}
+
 /** Ce que la vue sait d'un espace avant de compter : qui il est, et les plafonds que le limiteur lui applique. */
 export interface EspaceDesAppels {
   id: string;
   code: string;
   nom: string;
   offre: string;
+  /** Les plafonds à l'instant de la lecture : ceux que l'écran montre. */
   plafondHeure: number | null;
   plafondJour: number | null;
+  /**
+   * Les plafonds qui s'appliquaient à un instant PASSÉ de la fenêtre (`plafondsDAppelsEffectifs`, donc le plancher de
+   * l'heure et la date d'application du jour). 🔴 Un jour ou une heure n'est « au plafond » que contre le plafond de CE
+   * moment-là : avant la date d'application, et pendant les 24 premières heures d'un espace, l'heure valait 500 et le
+   * jour n'avait pas de plafond. Les juger contre le plafond d'aujourd'hui ferait dire qu'un client a été bloqué alors que
+   * rien ne lui a été refusé. L'offre et le réglage sont ceux d'aujourd'hui : un changement d'offre n'est pas rejoué.
+   */
+  plafondsLe(instantMs: number): PlafondsDUnInstant;
 }
 
 /** La fenêtre de la vue : aujourd'hui (jour de Paris), ses jours pleins du plus ancien au plus récent, et son début. */
@@ -107,8 +122,15 @@ export function vueDesAppels(o: {
       joursComptes: comptes.length,
       picHeure: pic?.n ?? 0,
       picHeureLe: pic === null ? null : new Date(pic.debutMs).toISOString(),
-      joursAuPlafond: e.plafondJour === null ? 0 : [...pleins, jour].filter((d) => (jours.get(d) ?? 0) >= e.plafondJour!).length,
-      heuresAuPlafond: e.plafondHeure === null ? 0 : heures.filter((h) => h.n >= e.plafondHeure!).length,
+      // Chaque jour et chaque heure contre le plafond qui s'appliquait ALORS (`plafondsLe`), jamais contre celui d'aujourd'hui.
+      joursAuPlafond: [...pleins, jour].filter((d) => {
+        const plafond = e.plafondsLe(bornesDuJour(d).debutMs).jour;
+        return plafond !== null && (jours.get(d) ?? 0) >= plafond;
+      }).length,
+      heuresAuPlafond: heures.filter((h) => {
+        const plafond = e.plafondsLe(h.debutMs).heure;
+        return plafond !== null && h.n >= plafond;
+      }).length,
     };
   });
   const poids = (l: LigneAppels): number => l.moyenneJour ?? l.aujourdhui;
@@ -133,10 +155,18 @@ export interface LecteurDesAppelsDeps {
   maintenant?: () => number;
 }
 
-/** Combien d'espaces se lisent à la fois (leur offre et leur réglage, en cache pour qui appelle l'API). */
-const EN_VOL = 8;
+/**
+ * Combien d'espaces se lisent à la fois (leur offre et leur réglage, en cache pour qui appelle l'API) : deux lectures par
+ * espace, donc huit requêtes au plus, sur un pool que `/v1` partage.
+ */
+const EN_VOL = 4;
 
-/** Lit la vue. Lève si le compteur ou une offre ne répond pas : la route dit « illisible », jamais une liste vide. */
+/**
+ * Lit la vue. Lève si le compteur ne répond pas, ou la lecture des noms : la route dit « illisible », jamais une liste
+ * vide. Une OFFRE illisible, elle, ne lève pas : le cache des offres rend « entreprise », sans limite
+ * (`OFFRE_ILLISIBLE`, `src/offres/cache.ts`), et la ligne de l'espace se lit ainsi le temps de la panne, que le
+ * journal signale. Un réglage illisible retombe de même sur le dernier connu, sinon sur les défauts.
+ */
 export async function lireLesAppels(d: LecteurDesAppelsDeps): Promise<VueAppels> {
   const maintenantMs = (d.maintenant ?? Date.now)();
   // Un jour de marge sur ce que le compteur garde : `lister` compare à l'horloge de la base, pas à celle de la copie.
@@ -150,8 +180,12 @@ export async function lireLesAppels(d: LecteurDesAppelsDeps): Promise<VueAppels>
   for (let i = 0; i < noms.length; i += EN_VOL) {
     espaces.push(...await Promise.all(noms.slice(i, i + EN_VOL).map(async (e): Promise<EspaceDesAppels> => {
       const [offre, reglage] = await Promise.all([d.offres.offreDe(e.id), d.reglages.reglage(e.id)]);
-      const plafonds = plafondsDAppelsEffectifs(reglage, { ...offre.droits.limites, creeLe: offre.creeLe ?? null }, d.defauts, maintenantMs);
-      return { id: e.id.toLowerCase(), code: e.code, nom: e.nom, offre: offre.offre, plafondHeure: plafonds.heure, plafondJour: plafonds.jour };
+      const limites = { ...offre.droits.limites, creeLe: offre.creeLe ?? null };
+      // La règle du limiteur, rejouée à l'instant voulu : celui de la lecture pour l'écran, celui de chaque jour et de
+      // chaque heure pour dire s'ils ont atteint leur plafond.
+      const plafondsLe = (instantMs: number): PlafondsDUnInstant => plafondsDAppelsEffectifs(reglage, limites, d.defauts, instantMs);
+      const plafonds = plafondsLe(maintenantMs);
+      return { id: e.id.toLowerCase(), code: e.code, nom: e.nom, offre: offre.offre, plafondHeure: plafonds.heure, plafondJour: plafonds.jour, plafondsLe };
     })));
   }
   return vueDesAppels({
