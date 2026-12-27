@@ -5,6 +5,39 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : l'annonce de Meta marque l'espace qui a fini chez elle sans être relié
+
+**Ce qui part.** La section « Quand Meta a fini et que notre page ne le sait pas » du plan
+`docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, sur l'accord de Julien. Meta annonce chaque compte partagé
+(`account_update`, `PARTNER_ADDED`) avant que la page reçoive le code ; l'annonce était ignorée. Elle marque désormais le seul
+espace qui attend (`numero.fini_chez_meta`), et quatre lecteurs le disent quand rien n'est relié : la page (deux minutes), l'IA
+qui attend, l'e-mail d'aide `aide_connexion_finie` (trois minutes), une alerte Telegram (dix minutes). Aucune migration.
+Commit `3e19f6761`, parti dans le déploiement run 52135705802, épinglé à `2210df615` avec trois autres lots (`migration=avant` pour la
+0394 de l'e-mail aller-retour ; ce lot-ci n'a aucune migration).
+
+**Ce que la construction a montré.**
+- L'espace se devine par le moment, donc la ligne du journal ne porte rien du compte de Meta : une attribution fausse ne
+  montre le compte de personne. Le compte ne vit que dans le journal serveur et dans une retenue par compte.
+- « Une marque ne suit pas déjà cette ouverture » ne suffisait pas : une fois le premier client marqué, l'annonce redélivrée
+  trouvait le client suivant seul à attendre. D'où la retenue par compte, rendue quand rien n'est marqué.
+- La première définition de « sans retour » ne lisait que `numero.connecte`. Un compte partagé sans numéro
+  (`compte.relie_sans_numero`) ou une connexion refusée par notre serveur (`numero.connexion_echouee`) prouvent aussi que le
+  retour est arrivé : la page et l'e-mail auraient dit à tort « notre page n'a pas reçu la fin ». Vu à la relecture du diff,
+  avant tout push ; les trois issues de la route qui reçoit le code éteignent la marque.
+- Une marque dans `ETAPES_FENETRE` change ses lecteurs : la réouverture n'écrit plus « sans issue » après elle, la frise ne dit
+  plus « restée sans réponse », et `finsDeFenetre` l'ignore pour que la connexion qui suit garde sa durée.
+
+**Vérifié.** Types, lint, auto-attaque et les suites entières de la racine et de la console sur l'arbre réuni (deux
+dépassements de délai de la suite racine sur un poste saturé, hors du lot, verts rejoués seuls) ; les tests
+d'intégration sur le banc PGlite puis en CI ; les essais d'écran de la page du lien ; chaque test vu rouge sur son code fautif.
+Une relecture indépendante : aucun rouge, les jaunes dans `todo.md`. En production, par une sonde en lecture seule dans le
+worker : le module est dans l'image (révision `2210df615`), la lecture « fini sans retour » jouée par le vrai code répond en
+quelques dizaines de millisecondes par les index du journal (`audit_log_purge_idx`, `idx_audit_log_tenant_at`), sans
+balayage entier, et aucune marque n'était encore posée.
+
+**Pas vérifié.** Deux annonces vraiment simultanées (le verrou n'a pas d'essai de concurrence). L'essai réel, l'e-mail et
+l'alerte reçus pour de vrai : essai 452 de la liste des essais réels. Les sept traductions, par quelqu'un dont c'est la langue.
+
 ## 2026-12-27 : les e-mails qui partent au nom d'une agence (plafond, noms, mot de passe perdu)
 
 Trois défauts relevés par l'audit de sécurité du 2026-12-26 sur les e-mails que notre domaine d'envoi signe du nom d'une agence. Un lot, sans

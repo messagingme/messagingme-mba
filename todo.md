@@ -125,6 +125,33 @@ reçoit toute la liste d'un coup, et les deux outils par où une mise en service
 L'essai réel 444 tranche (une IA qui n'est pas Claude, de la connexion au numéro relié) : si elle trouve le lien sans aide,
 ne rien construire.
 
+## 🟡 « Fini chez Meta » : ce que la relecture a laissé (2026-12-27, aucun rouge)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, code `src/account/fini-chez-meta.ts`. À reprendre avec
+le prochain lot qui touche la connexion du numéro.
+
+- **Qui « attend » ?** Une fenêtre que Meta a dite annulée ou en erreur attend encore une heure : elle fait deux avec le vrai
+  client (personne n'est marqué), ou prend la marque d'un autre. L'exclure se décide avec Julien, sur une mesure : le journal
+  serveur compte les annonces non attribuées (`fini_chez_meta_non_attribue`, champ `attendent`). ⚠️ L'annonce peut arriver
+  quelques secondes après une croix sur le dernier écran de Meta : exclure trop tôt priverait justement ce client-là.
+- **Un espace déjà relié qui relie un compte neuf** n'attend pas : son annonce peut marquer un autre espace, seul à attendre,
+  qui reçoit alors à tort l'e-mail « tout est fait chez Meta », son seul e-mail d'aide.
+- **Un refus de Meta venu après la marque** (#3441072) ne l'éteint pas : la page montre les deux consignes, l'e-mail prend le
+  texte « tout est fait », et l'IA y revient quand le refus sort de son heure de lecture.
+- **L'encadré ne vient qu'après la première question** pour qui revient dans un navigateur neuf : hors Free, « Qui paie vos
+  messages à Meta ? » (`QuiRegleMeta`) ; sur la page du lien avec la ligne de crédit, « le mien ou le vôtre ».
+- **Aucun essai de deux annonces simultanées** : deux `marquer()` par `Promise.all` dans
+  `tests/integration/fini-chez-meta.integration.test.ts`, que seule la CI joue sur un vrai Postgres.
+- **La retenue par compte (25 heures)** tait une seconde annonce du même compte après une connexion que notre serveur a refusée.
+- **L'encadré réapparaît un instant** à la fermeture de la fenêtre, sur son ancienne lecture (`useFiniChezMeta`), et relit l'état
+  toutes les trente secondes, onglet caché compris.
+- **Deux formules pour la même chose** : l'encadré « Reprendre la connexion » et la suite `fenetreSansRetour` disent « Meta ne
+  redemande que la confirmation », les textes neufs « Meta reprend en général ce que vous avez déjà rempli ». À aligner sur ce
+  que l'essai réel montre.
+- **Aucun essai d'écran** de l'encadré dans la console ni dans la ligne de crédit (les deux essais portent sur la page du lien),
+  aucun espace d'agence dans le test d'intégration, et les sept traductions sans relecture par quelqu'un dont c'est la langue.
+- **Relier sans que la personne revienne** : hors du lot, demande d'abord une mesure chez Meta (le plan).
+
 ## 🟡 La skill du plugin sans les questions du numéro : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 3.

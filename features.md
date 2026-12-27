@@ -7741,6 +7741,14 @@ lien de Claude Code comme dans la console. Depuis le 2026-12-17, l'encadré vien
 bouton juste sous le titre (il fallait parfois descendre pour le voir). Chaque cas s'inscrit au journal de l'espace
 (« Fenêtre de Meta sans retour ») et alerte l'équipe Messaging Me, une fois par espace et par demi-heure, pour relancer le client.
 
+**Quand Meta nous dit que tout est fait, et que rien n'est relié (2026-12-27, en production).** Meta nous annonce chaque
+compte qu'un client vient de nous partager, un peu avant que la page reçoive la fin de la connexion. Quand cette fin n'arrive
+jamais (onglet fermé, téléphone, autre navigateur) et que cet espace était le seul à attendre, la page de connexion affiche
+deux minutes plus tard « Tout est fait du côté de Meta » au-dessus du bouton qui rouvre la fenêtre, et l'IA qui attend le dit
+aussi. Trois minutes après l'annonce, un e-mail part aux administrateurs (toujours un seul e-mail d'aide à la connexion par
+espace, et aucun au client d'une agence) ; dix minutes après, l'équipe Messaging Me est alertée. Le journal de l'espace porte
+« Étapes de Meta terminées ». Le numéro ne se relie pas tout seul : il reste à rouvrir la fenêtre de Meta.
+
 **Les questions, sur la page du lien (2026-12-25).** Toutes les IA donnent le même lien, et c'est la page qui demande,
 une question à la fois : le compte Meta Business, l'application WhatsApp Business, puis le numéro. L'IA ne les pose pas et
 ne choisit rien à la place du client. Claude Code et Codex règlent seulement avant, dans la conversation, l'offre et qui

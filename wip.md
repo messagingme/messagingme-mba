@@ -85,7 +85,8 @@ production depuis le 2026-12-25 ; le lot 4 (l'aide et le site) est poussé le 26
 - **les essais réels 444 à 448** par Julien (`docs/prive/ESSAIS-REELS.md`), le 444 d'abord : un lien demandé à une IA qui n'est pas
   Claude, ouvert et suivi jusqu'au numéro relié. Aucun lien sans mode n'a encore été ouvert sur un espace sans numéro ;
 - **la liste des outils d'une IA branchée**, à décider après l'essai 444 : `todo.md` ;
-- **« Quand Meta a fini et que notre page ne le sait pas »** (section du plan) : pas commencée, attend l'accord de Julien ;
+- **« Quand Meta a fini et que notre page ne le sait pas »** : en production le 2026-12-27 (`3e19f6761`, run 52135705802) ; reste son
+  essai réel (452), et ce que la relecture a laissé (`todo.md`) ;
 - **l'ouverture de la fenêtre de Meta sur un téléphone** : attend l'essai 391 de Julien, sur iPhone ;
 - **une clé d'API qu'une IA se crée sans clic** : question posée à Julien, `todo.md`.
 

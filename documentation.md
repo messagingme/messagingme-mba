@@ -276,8 +276,10 @@ numéro API seul (`connecterNumero` appelle `leverCoupure` après le jeton neuf,
 aussi), et les campagnes en pause reprennent. La date de coupure ne se lit qu'en coexistence (`getPhoneNumber`). Tant qu'elle dure,
 l'Accueil et « Connecter WhatsApp » la disent (`coexistenceCoupeeLe` de l'état du compte), et l'état de connexion la porte
 (`NumeroConnecte.coupee`) : le lien de l'IA reste ouvert et mène à cette même fenêtre (`lienDuServeur`), mais un
-numéro fourni ne s'attribue pas (un espace n'a qu'un numéro). Les autres `account_update` sont tus s'ils ont été relevés à
-chaque connexion (`PARTNER_ADDED`, `MM_LITE_TERMS_SIGNED`...), journalisés en entier sinon.
+numéro fourni ne s'attribue pas (un espace n'a qu'un numéro). `PARTNER_ADDED`, l'annonce d'un compte qu'un client vient de nous
+partager, marque l'espace qui a fini chez Meta quand ce compte n'est encore à aucun espace (« Fini chez Meta, sans retour chez
+nous », dans la connexion du numéro) ; déjà à un espace, c'est une reconnexion et rien ne se passe. Les autres `account_update`
+sont tus s'ils ont été relevés à chaque connexion (`MM_LITE_TERMS_SIGNED`...), journalisés en entier sinon.
 
 🔴 **LE NUMÉRO COUPÉ PEUT REVENIR SOUS UN AUTRE IDENTIFIANT META.** À la reconnexion, Meta peut recréer un compte
 WhatsApp : même numéro affiché, nouveaux `waba_id` et `phone_number_id`. `linkTenant` remplace alors l'identifiant sur la
@@ -460,7 +462,7 @@ garde les numéros laissés avant le 2026-12-24, effacés à 30 jours : plus rie
 
 **Où son numéro se montre** : en tête du panneau d'aide de la console (`AideParWhatsApp`), et sur la page de connexion, sous le
 bouton qui ouvre la fenêtre de Meta et dans le panneau de ses étapes (`EcrireSurWhatsApp`), pour toutes les offres ; et dans les
-quatre e-mails d'aide à la connexion, pour qui a fermé la console. La page le
+e-mails d'aide à la connexion, pour qui a fermé la console. La page le
 lit dans la configuration de la fenêtre (`numeroAide`), que la console et le lien de Claude Code demandent tous les deux ; le panneau, par une route à lui.
 `GET /tenants/:tenantId/support/whatsapp` le rend, dans le module `support` et pas dans `aide`, que l'offre ferme en Free. Il est lu
 sur le compte relié de l'espace d'aide (`numeroMontre`), jamais écrit dans le code : téléphone débranché, aide éteinte ou client
@@ -10054,11 +10056,12 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   de Meta qui n'aboutit pas, le balayage `aide-connexion-email` (worker, chaque minute) prend les espaces dont la
   dernière étape de fenêtre (`ETAPES_FENETRE`), autre qu'une connexion, a plus de trois minutes si elle dit un échec (`ECHECS_DITS`),
   plus de vingt sinon (une ouverture, une page quittée : sur un téléphone, la fenêtre continue dans un autre onglet), et moins d'une journée, sans numéro relié, par Meta ou par
-  l'application. `cleAideConnexion` choisit parmi quatre e-mails de service : le lien perdu (`aide_connexion_perdue`), l'arrêt
+  l'application. Un espace fini chez Meta sans retour (plus bas) reçoit `aide_connexion_finie`, trois minutes après l'annonce de
+  Meta, vingt après une fenêtre rouverte depuis. Sinon `cleAideConnexion` choisit : le lien perdu (`aide_connexion_perdue`), l'arrêt
   au code QR (`aide_connexion_code`), l'arrêt au choix du compte Meta (`aide_connexion_compte`, écrans `ASSET_*`), et le
   texte général (`aide_connexion`). La cause est la dernière étape qui dit quelque chose : ni une
-  ouverture, ni une page quittée, ni une fenêtre sans issue. 🔴 Un seul des quatre par espace : l'occasion en base ne dédoublonne que dans une clé, c'est
-  `dejaPartie` qui relit les quatre. L'API n'émet rien : elle écrit les étapes, le worker lit.
+  ouverture, ni une page quittée, ni une fenêtre sans issue, ni l'annonce de Meta. 🔴 Un seul de ces e-mails par espace : l'occasion en base ne dédoublonne que dans une clé, c'est
+  `dejaPartie` qui les relit tous (`CLES_AIDE_CONNEXION`). L'API n'émet rien : elle écrit les étapes, le worker lit.
 - **Notre assistant WhatsApp, dans l'e-mail** (`src/emails-produit/assistant.ts`) : `assistant` sur `ModeleEmail`, comme `film`,
   vient du code et reste sous un texte réécrit dans `/ops`. L'encadré porte le numéro (`numeroMontre`), figé à l'émission sous
   `_assistant`, et un lien `wa.me` au message déjà écrit ; ses mots sont ceux de la console, un test compare chaque langue. Pas
@@ -10108,6 +10111,25 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   réponse » dans la frise de `/ops` passé `SANS_REPONSE_APRES_MS` (`marquerSansReponse`, déduit à la lecture), et chaque
   étape y dit son appareil (`appareilDe`, sur `audit_log.agent_utilisateur` ; « Linux » peut être un Android en version
   ordinateur). Deux pages ouvertes à la suite ne se regroupent pas si l'appareil change.
+- 🔴 **Fini chez Meta, sans retour chez nous** (`src/account/fini-chez-meta.ts`, plan
+  `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`) : Meta annonce par webhook (`account_update`,
+  `PARTNER_ADDED`) chaque compte qu'un client vient de nous partager, un peu avant que la page reçoive le code qui relie le
+  numéro. Quand ce compte n'est à aucun espace et qu'UN SEUL espace attend (sa dernière `numero.fenetre_ouverte` a moins d'une
+  heure, ni retour reçu ni marque ne la suit, aucun numéro relié, espace non verrouillé), le worker écrit
+  `numero.fini_chez_meta` au journal de cet espace ; zéro ou plusieurs, rien que le journal serveur, avec leur nombre.
+  🔴 L'espace se DEVINE par le moment : la ligne ne porte rien du compte de Meta (le client lit son journal), le compte ne va
+  que dans le journal serveur et dans une retenue par compte (`verrous_courts`), qui empêche l'annonce redélivrée d'un client
+  de marquer le suivant ; une annonce sans aucun compte ne marque rien. Compte et écriture tiennent dans une instruction, sous
+  un verrou consultatif, par le client qui le tient. « Fini sans retour » a UNE définition (`PgFinisChezMeta.lire`) : une
+  marque de moins d'une journée et de plus de deux minutes (l'annonce précède normalement le code), qu'aucun retour reçu ne
+  suit (`RETOURS_RECUS` : `numero.connecte`, `compte.relie_sans_numero`, `numero.connexion_echouee`, les trois issues de la
+  route qui reçoit le code), sans numéro relié. Ses lecteurs : l'état de la connexion (`EtatConnexion.finiChezMeta`), donc
+  l'encadré `FiniChezMeta` de la page (jamais pendant une fenêtre de cette page, relu toutes les trente secondes) et la suite
+  de `watch_whatsapp_connection` (`fini_chez_meta_le`, avant la fenêtre sans retour, après un code ou un refus plus récents) ;
+  l'e-mail d'aide ; la phrase de l'aide par WhatsApp ; et la tâche `fini-chez-meta-alerte`, qui prévient l'équipe par Telegram
+  dix minutes après la marque, une fois par marque (retenue en base, rendue si Telegram n'a rien reçu). La marque est une étape
+  de fenêtre (`ETAPES_FENETRE`) qui n'est pas un échec : une fenêtre suivie d'elle n'est ni « sans issue » ni « restée sans
+  réponse », et `finsDeFenetre` ne la compte pas comme une fin. Rien ne relie le numéro sans que la personne rouvre la fenêtre.
 - 🔴 **Une fenêtre sans retour, c'est le contact perdu OU la page quittée pendant la fenêtre** (`ACTIONS_SANS_RETOUR`,
   plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais
   le code de Meta, même si le client va au bout chez Meta (warxg3 : page quittée la minute où Meta annonçait « association

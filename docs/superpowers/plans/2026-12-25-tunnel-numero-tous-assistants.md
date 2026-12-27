@@ -5,8 +5,9 @@ téléphone), puis réparti par Julien (ci-dessous). Fait le 2026-12-25, chaque 
 (aucun rouge, les jaunes dans `todo.md`) : le lot 1 est en production (la page puis l'API, `d17322a11`) ; le lot 3 est
 publié (plugin 0.3.153, `52b471b1e`) ; le quota, la porte d'entrée et le lot 2 sont poussés, leur déploiement suit.
 Restent : les essais réels (le lien sans mode depuis une IA qui n'est pas Claude, le plugin, la liste des outils chez
-une IA installée sur l'ordinateur), la décision sur la liste des outils, le lot 4 et le téléphone (pas commencés ici),
-et « Quand Meta a fini et que notre page ne le sait pas » (pas commencé, à décider avec Julien).
+une IA installée sur l'ordinateur), la décision sur la liste des outils, le lot 4 et le téléphone (pas commencés ici).
+« Quand Meta a fini et que notre page ne le sait pas » est en production le 2026-12-27 (`3e19f6761`, une relecture indépendante,
+aucun rouge, les jaunes dans `todo.md`) : reste son essai réel (452).
 
 ## Qui fait quoi (décision de Julien, 2026-12-25)
 
@@ -154,7 +155,7 @@ le départ venait du lien (l'état signé le porte déjà), et lever l'exception
 ## Quand Meta a fini et que notre page ne le sait pas
 
 Meta nous annonce chaque compte qu'un client vient de nous partager (`account_update`, `PARTNER_ADDED`), une vingtaine
-de secondes avant que notre page reçoive le code. Cette annonce est ignorée aujourd'hui
+de secondes avant que notre page reçoive le code. Cette annonce était ignorée jusqu'au 2026-12-27
 (`src/webhooks/coupures-coexistence.ts`). Depuis le 18 décembre, une part notable des clients (chiffres dans le relevé
 privé) avait fini chez Meta sans que notre page le sache : ils sont revenus refaire la fenêtre, de quelques minutes à
 plusieurs heures plus tard.
