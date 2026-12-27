@@ -442,12 +442,14 @@ describe('le tunnel du numéro WhatsApp', () => {
         const article = html.match(new RegExp(`<article class="bt-chemin" data-chemin="${x.id}"[\\s\\S]*?</article>`))?.[0] ?? '';
         if (x.console) {
           // Le Pro par la console (lot 3c) : l'inscription qui mène à la souscription du Pro, et le pas-à-pas de la
-          // console ; pas de demande à coller. Le Solo (2026-12-17) : l'inscription sans formule, la console la fait
-          // choisir. Un bloc par offre, chacun marqué.
-          expect(article, `${p.adresse} : ${x.id}`).toContain(`<div class="bt-appels" data-offre="pro">`);
-          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup?offre=pro&amp;src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}"`);
-          expect(article, `${p.adresse} : ${x.id}`).toContain(`<div class="bt-appels" data-offre="solo">`);
-          expect(article, `${p.adresse} : ${x.id}`).toContain(`href="https://console.messagingme.app/signup?src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}"`);
+          // console ; pas de demande à coller. Le Solo (2026-12-17) : la console lui fait choisir sa formule, et son
+          // inscription dit quand même d'où il vient (`?offre=solo`, 2026-12-27) : sans ce drapeau, `/ops` ne sait pas
+          // qu'une adresse laissée sans suite voulait le Solo. Un bloc par offre, chacun marqué, chacun avec SON lien.
+          for (const offre of ['pro', 'solo'] as const) {
+            const bloc = article.match(new RegExp(`<div class="bt-appels" data-offre="${offre}">[\\s\\S]*?</div>\\s*</div>`))?.[0] ?? '';
+            const liens = [...bloc.matchAll(/href="(https:\/\/console\.messagingme\.app\/signup[^"]*)"/g)].map((m) => m[1]);
+            expect(liens, `${p.adresse} : ${x.id}, ${offre}`).toEqual([`https://console.messagingme.app/signup?offre=${offre}&amp;src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}`]);
+          }
           expect(article, `${p.adresse} : ${x.id}`).toContain(`href="${x.pasAPas}"`);
           expect(article, `${p.adresse} : ${x.id}`).not.toContain('data-copier');
           expect(existsSync(join(process.cwd(), 'site', x.pasAPas, 'index.html')), x.pasAPas).toBe(true);

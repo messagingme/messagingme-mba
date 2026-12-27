@@ -27,6 +27,8 @@ export interface AdresseSansSuite {
   offrePro: boolean;
   /** Venue de la page des agences ; absente d'une API d'avant la 0380. */
   offreAgence?: boolean;
+  /** Venue du chemin Solo du tunnel de la vitrine (`signup?offre=solo`) ; absente d'une API d'avant la 0393. */
+  offreSolo?: boolean;
   /** La demande venait de la connexion d'une application (Claude Code). */
   application: boolean;
   provenance: string | null;

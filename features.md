@@ -558,6 +558,7 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   rappels dans sa langue, trois heures puis trois jours après, chacun avec un lien neuf valable sept jours ; jamais un troisième.
   « Ne plus recevoir ces e-mails », au bas de chacun, efface l'adresse. Rien ne part à qui a créé son espace entre-temps, par
   le lien ou par Google. Côté exploitation, `/ops` (onglet « Activation ») liste ces adresses : quand, d'où elles venaient, ce
+  qu'elles voulaient (« voulait le Pro », « voulait le Solo » depuis le 2026-12-27, pour qui vient du chemin Solo de la vitrine), ce
   qu'elles ont déjà reçu. Elles se gardent trois ans, la durée annoncée pour un prospect dans la politique de
   confidentialité, et l'annonce Telegram d'un espace né d'un rappel le dit.
 - ✅ **Double authentification** (2026-09-26) : un code d'application d'authentification (six chiffres, renouvelés
@@ -639,7 +640,7 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   à prendre, « Passer en Pro » ouvre la page de Stripe, mensuelle, puis ramène au numéro. Business et Entreprise mènent
   au formulaire de contact, leur sujet prérempli. Le
   **Solo** (2026-12-17) s'y ajoute entre la Free et le Pro quand il est en vente, « Essayer Solo 7 jours » ouvrant son essai sans
-  carte (« Passer en Solo » et la page de Stripe sans essai à prendre) ; la vitrine `/demarrer/` le propose aussi, son chemin celui du Pro (la console, ou Claude Code qui le souscrit),
+  carte (« Passer en Solo » et la page de Stripe sans essai à prendre) ; la vitrine `/demarrer/` le propose aussi, son chemin celui du Pro (la console, ou Claude Code qui le souscrit ; « Créer mon espace » y ouvre `/signup?offre=solo`, et l'espace arrive sur ce choix de formule, où il prend son essai),
   son numéro payé à part comme en Free, sans ligne de crédit. Les cartes sont **en carrousel** : Free, Solo et Pro dans
   le cadre, Business et Entreprise à droite, au défilement ou par « Voir Business et Entreprise » ; Free choisie, les autres cartes s'effacent, la sienne glisse
   au milieu et devient « Étape 1 : Formule Free choisie », « Changer de formule » dessous. Puis

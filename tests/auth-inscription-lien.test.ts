@@ -73,7 +73,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
         for (const x of cap.demandes) if (x.email === d.email) x.vivante = false;
         mfa.ajouterCompte({ userId: 'uNeuf', tenantId: 'tNeuf', role: 'admin', email: d.email });
         return {
-          statut: 'cree', tenantId: 'tNeuf', userId: 'uNeuf', email: d.email, langue: d.langue, offrePro: d.offrePro, offreAgence: d.offreAgence,
+          statut: 'cree', tenantId: 'tNeuf', userId: 'uNeuf', email: d.email, langue: d.langue, offrePro: d.offrePro, offreAgence: d.offreAgence, offreSolo: d.offreSolo,
           application: d.application, pubFbc: d.pubFbc, pubFbp: d.pubFbp, provenance: d.provenance, relance: null, identiteNeuve: cap.identiteNeuve,
         };
       },
@@ -126,7 +126,7 @@ describe('🔴 la demande : une adresse inconnue ne crée rien, un lien part', (
     expect(cap.crees).toEqual([]);
     expect(cap.demandes).toHaveLength(1);
     const { jeton, vivante: _vivante, ...gardee } = cap.demandes[0]!;
-    expect(gardee).toEqual({ email: 'neuve@x.fr', langue: 'en', offrePro: true, offreAgence: false, application: true, pubFbc: 'fb.1.1793300000000.formulaire', pubFbp: 'fb.1.1793300000000.p', provenance: 'google.com | /tarifs/' });
+    expect(gardee).toEqual({ email: 'neuve@x.fr', langue: 'en', offrePro: true, offreAgence: false, offreSolo: false, application: true, pubFbc: 'fb.1.1793300000000.formulaire', pubFbp: 'fb.1.1793300000000.p', provenance: 'google.com | /tarifs/' });
     // Rien de l'accord publicitaire à la demande : il se donne au clic.
     expect(p.notes).toEqual([]);
     // Ni la réponse ni le journal ne portent le jeton.
@@ -333,6 +333,25 @@ describe('🔴 le clic sur le lien', () => {
     expect(await verifyPassword('mot-de-passe-du-clic', espace.passwordHash)).toBe(true);
     expect(await verifyPassword('mot-de-passe-du-formulaire', espace.passwordHash)).toBe(false);
     await server.close();
+  });
+
+  it('🔴 venue du chemin Solo du tunnel (`offre: solo`), la demande garde l’envie de Solo, et le clic la rend à la console', async () => {
+    const { server, cap, jeton } = await parcours({ offre: 'solo' });
+    expect(cap.demandes[0]).toMatchObject({ offreSolo: true, offrePro: false, offreAgence: false });
+    const res = await cliquer(server, { jeton, workspaceName: 'Espace', password: 'mot-de-passe-du-clic' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json<{ inscription: unknown }>().inscription).toEqual({ offre: 'solo', application: false, langue: 'fr' });
+    await server.close();
+  });
+
+  it('une offre que l’inscription ne connaît pas ne laisse aucune envie : ni Pro, ni Solo, ni agence', async () => {
+    for (const offre of ['free', 'SOLO', 'business', ['solo'], true]) {
+      const { server, cap, jeton } = await parcours({ offre });
+      expect(cap.demandes[0], String(offre)).toMatchObject({ offreSolo: false, offrePro: false, offreAgence: false });
+      const res = await cliquer(server, { jeton, workspaceName: 'Espace', password: 'mot-de-passe-du-clic' });
+      expect(res.json<{ inscription: { offre: unknown } }>().inscription.offre, String(offre)).toBeNull();
+      await server.close();
+    }
   });
 
   it('🔴 un lien ne sert qu’une fois : recliqué, 400 `lien_invalide`, jamais 401', async () => {

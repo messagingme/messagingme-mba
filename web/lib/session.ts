@@ -111,6 +111,10 @@ export function pageDArrivee(role: string): '/accueil' | '/inbox' {
  * Pro », le mensuel ou l'annuel et l'essai de 14 jours ; `suite=demarrer` (lot 3b) l'inscrit dans le tunnel, pour que le
  * retour de Stripe ramène à la connexion du numéro (`suiteApresPro`). Une destination fixe : l'adresse ne fait voyager
  * qu'un drapeau, jamais une page. Venu de la page des agences (`?offre=agence`, 0380), l'ouverture de son agence : `/agence`.
+ * Venu du choix du Solo (`?offre=solo`, le chemin Solo du tunnel de la vitrine, 2026-12-27), le tunnel, comme sans offre :
+ * son premier écran pose « Quelle formule voulez-vous ? » (`ChoixOffre`), où se prend « Essayer Solo 7 jours », et la
+ * carte choisie y devient l'étape 1, le numéro juste après. La page de l'offre propose le même essai (`SoloOffre`), mais
+ * hors du tunnel : rien n'y ramène au numéro. Le drapeau sert à l'exploitation (`/ops`, « voulait le Solo »).
  */
 export function arriveeDUnNouvelEspace(offre: OffreVoulue | null): '/agence' | '/offre?fonction=console&suite=demarrer' | '/connecter-whatsapp?suite=demarrer' {
   if (offre === 'agence') return '/agence';
@@ -118,10 +122,10 @@ export function arriveeDUnNouvelEspace(offre: OffreVoulue | null): '/agence' | '
 }
 
 /** Ce que la personne est venue souscrire, porté de la vitrine jusqu'à son espace neuf. */
-export type OffreVoulue = 'pro' | 'agence';
+export type OffreVoulue = 'pro' | 'agence' | 'solo';
 
-/** L'offre de `?offre=` : seules `pro` et `agence` comptent. */
+/** L'offre de `?offre=` : seules `pro`, `agence` et `solo` comptent. */
 export function offreVoulue(recherche: string): OffreVoulue | null {
   const v = new URLSearchParams(recherche).get('offre');
-  return v === 'pro' || v === 'agence' ? v : null;
+  return v === 'pro' || v === 'agence' || v === 'solo' ? v : null;
 }
