@@ -63,6 +63,10 @@ essais sur trois. La page dit 5 000, et aucune fiche ne porte 10 000. La veille,
 - **Le faire à l'import, pour tous, ne marche pas** : précédée du titre de la page, la carte sort 5e ou 15e. C'est le mot juste qui compte, pas la longueur.
 - **Le coût réel des six fiches** : 11 % de crédit IA de plus par réponse, 0,0168 € contre 0,0151 €, sur quatre questions posées avant et après.
 - Un test passe la page au vrai découpage de l'agent et exige ces cinq titres. Géométrie de la page identique, à 1 280 et à 375 pixels.
+- **Vérifié une fois cette seule page relue par l'agent** (douze fiches remplacées) : Business juste trois fois sur trois, 5 000 contacts compris, et les cinq
+  nombres d'outils MCP trois fois sur quatre ; la quatrième, il a demandé une précision sans chercher. Attendre une minute avant de rejouer : une fiche
+  neuve ne se trouve par le sens qu'au balayage suivant.
+- **Reste, vu dès le 25** : à « quelles sont vos formules ? », il oublie souvent Entreprise. Deux phrases de consignes proposées, Julien laisse l'agent tel quel.
 
 ## 2026-12-27 : une agence saisit un code promo sur sa recharge
 

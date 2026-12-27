@@ -1789,7 +1789,10 @@ moins bien notées jusqu'à tenir sous `REPONSE_MAX_OCTETS`, et une base écrite
 🔴 Deux fiches au même titre et au même texte sont la même : un site répète ses blocs d'une page à l'autre. Les deux rappels
 (`src/agent/knowledge.pg.ts`) les écartent AVANT leur limite, sinon un bloc répété prendrait toutes les places, et la
 fusion se fait sur le texte, jamais sur l'identifiant. Le même texte sous deux titres reste deux fiches : c'est le titre qui
-dit de quel produit on parle. Le bot d'aide tient le même invariant de longueur à sa façon :
+dit de quel produit on parle. 🔴 Le titre d'une fiche importée est celui de sa section (`pageEnFiches`), et le reclassement le lit : d'un
+seul mot (« Business »), la fiche sort derrière des pages qui parlent du sujet en passant. Les cartes de `site/tarifs/` portent donc
+« Formule » devant leur nom, masqué à l'écran (classe `masque`), et `tests/vitrine-seo.test.ts` l'exige par le vrai découpage.
+Le bot d'aide tient le même invariant de longueur à sa façon :
 `db/charger-aide.ts` charge chaque fiche du mode d'emploi plus longue que `MORCEAU_MAX` en morceaux
 `<fiche>#<n>` (`decouperFiche`, `src/aide/fiches.ts`), une étape par morceau, chacun commençant par son marqueur
 `**N. Titre.**`, et `src/aide/repondre.ts` importe la même borne ; une fiche plus courte reste entière sous sa clé.
@@ -2658,6 +2661,10 @@ cinq traductions (`tests/nom-du-live-chat.test.ts`). « Chat du site » n'est qu
 
 🔴 **Il s'ajoute à un espace qui a WhatsApp, et le tunnel d'inscription n'en dit pas un mot.** Un espace qui ne veut que lui passe par nous : nous
 l'ajoutons à `CHAT_SITE_ESPACES`. `web/e2e/live-chat.spec.ts` compare le tunnel d'un espace permis à celui d'aujourd'hui, au caractère près.
+
+🔴 **La bulle des trois accueils de la vitrine est un widget de la SANDBOX, et l'agent IA qui y répond garde une COPIE de pages du site.** Une
+page de prix ou d'offre changée ne l'atteint qu'une fois relue (`import_site` sur cette page seule, après sa mise en ligne), sur l'accord de
+Julien. Il ne connaît que des pages choisies : une page de plus dispute les places de sa recherche à celle des tarifs.
 
 🔴 **Le canal se lit sur l'ADRESSE, jamais sur un réglage ni sur la fiche.** L'identifiant d'un visiteur (`site_` et
 trente-deux caractères au hasard) est aussi le `wa_id` de son fil et de ses parcours : chaque chemin qui reçoit une adresse
