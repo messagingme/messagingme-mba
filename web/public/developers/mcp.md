@@ -318,7 +318,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | --- | --- | --- |
 | list_conversations | mcp:read | Les conversations, la plus active en premier, sur une période si besoin, par dossier (urgentes, signalées, traitées, archivées), par membre, par groupe ou par recherche, avec le contact de chacune. |
 | get_conversation | mcp:read | Le détail d’un fil, à qui ou à quel groupe il est confié, et surtout si la fenêtre de 24 h est ouverte. |
-| get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin ; les messages reçus traduits dans l’une des langues de la console si on le demande, sur le crédit IA. |
+| get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin, e-mails de la conversation compris ; les messages reçus traduits dans l’une des langues de la console si on le demande, sur le crédit IA. |
 | wait_for_messages | mcp:read | Attendre le prochain message d’un client, 25 secondes au plus, et recevoir les nouveaux messages reçus avec leur conversation, sans relire la liste en boucle ; le repère rendu se repasse tel quel, rien n’est perdu ni répété. |
 | reply_in_open_window | mcp:write | Répondre, uniquement si la fenêtre de 24 h est ouverte ; sur un numéro relié par QR code, hors de la fenêtre, la réponse à un client qui a écrit part en file ; ce numéro n’écrit jamais en premier. |
 | send_message | mcp:write | Envoyer dans la fenêtre de 24 h une image, un document, un lieu, des boutons, une liste ou un bouton lien, au format de Meta ; un fichier de la médiathèque se donne par son adresse. |
@@ -565,7 +565,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | Outil | Droit | Ce qu’il fait |
 | --- | --- | --- |
 | list_email_accounts | mcp:read connexion OAuth requise | Les boîtes d’envoi du bloc « Envoi de mail », jamais leur mot de passe, et les scénarios qui envoient par elles. |
-| update_email_account | mcp:write connexion OAuth requise | Modifier une boîte d’envoi ; son serveur et son mot de passe se règlent dans la console. |
+| update_email_account | mcp:write connexion OAuth requise | Modifier une boîte d’envoi, et lui faire recevoir les réponses dans l’Inbox ; son serveur et son mot de passe se règlent dans la console. |
 | delete_email_account | mcp:write connexion OAuth requise | Préparer la suppression d’une boîte d’envoi ; rien ne change avant le clic d’un admin. |
 | test_email_account | mcp:write connexion OAuth requise | Envoyer le message de test d’une boîte d’envoi à une adresse. |
 | list_email_templates | mcp:read connexion OAuth requise | Les modèles d’e-mail et les scénarios qui les envoient. |

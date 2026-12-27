@@ -318,7 +318,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | --- | --- | --- |
 | list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, archived), by member, by group or by search, with each one’s contact. |
 | get_conversation | mcp:read | Thread details, the member or group it is assigned to, and whether the 24 h window is open. |
-| get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back; the received messages translated into any of the console languages on request, from the AI credit. |
+| get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back, the emails of the conversation included; the received messages translated into any of the console languages on request, from the AI credit. |
 | wait_for_messages | mcp:read | Wait for the next customer message, 25 seconds at most, and get the new incoming messages with their conversation, without calling the list in a loop; the returned cursor is passed back unchanged, nothing lost and nothing twice. |
 | reply_in_open_window | mcp:write | Reply, only while the 24 h window is open; on a number linked by QR code, outside the window, a reply to a customer who wrote is queued; this number never writes first. |
 | send_message | mcp:write | Send within the 24-hour window an image, a document, a location, buttons, a list or a link button, in Meta’s format; a media library file is given by its address. |
@@ -565,7 +565,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | Tool | Scope | What it does |
 | --- | --- | --- |
 | list_email_accounts | mcp:read OAuth connection required | The mailboxes of the “Send email” block, never their password, and the scenarios that send through them. |
-| update_email_account | mcp:write OAuth connection required | Change a mailbox; its server and password are set in the console. |
+| update_email_account | mcp:write OAuth connection required | Change a mailbox, and have it receive replies in the Inbox; its server and password are set in the console. |
 | delete_email_account | mcp:write OAuth connection required | Prepare deleting a mailbox; nothing changes before an admin’s click. |
 | test_email_account | mcp:write OAuth connection required | Send a mailbox’s test message to an address. |
 | list_email_templates | mcp:read OAuth connection required | The email templates and the scenarios that send them. |
