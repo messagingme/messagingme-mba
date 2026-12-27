@@ -18,6 +18,7 @@ import type { ImportReport } from './contacts';
 // La grille de prix : le TYPE vit avec les autres types de stats, les deux appels d'exploitation ici.
 import type { DailyPoint, GrillePrix } from './stats';
 import type { CohorteJours, VueActivation, VueFil } from '../partage/activation';
+import type { VueAppels } from '../partage/appels';
 import type { VueAdressesSansSuite } from '../partage/inscription';
 
 // --- Accueil : profil courant + statut compte WhatsApp ---
@@ -829,6 +830,11 @@ export function getOpsCredits(sessionOps: string): Promise<VueCreditsOps> {
 /** Lue à l'ouverture de l'onglet « Activation » (lot 0 du CSM virtuel) ; 404 sur une API plus ancienne. */
 export function getOpsActivation(sessionOps: string, jours: CohorteJours): Promise<VueActivation> {
   return appelOps(sessionOps, `/ops/activation?jours=${jours}`);
+}
+
+/** Lue à l'ouverture de l'onglet « Appels » (2026-12-27) ; 404 sur une API plus ancienne (la console part avant l'API). */
+export function getOpsAppels(sessionOps: string): Promise<VueAppels> {
+  return appelOps(sessionOps, '/ops/appels');
 }
 
 /** Les espaces où l'exploitant connecté a un compte ; 404 sur une API plus ancienne : les onglets cachent alors le choix. */

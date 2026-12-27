@@ -43,6 +43,7 @@ import { OpsSante } from '@/components/OpsSante';
 import { OpsCapacite } from '@/components/OpsCapacite';
 import { OpsCredits } from '@/components/OpsCredits';
 import { OpsActivation } from '@/components/OpsActivation';
+import { OpsAppels } from '@/components/OpsAppels';
 import { OpsAgences } from '@/components/OpsAgences';
 import { OpsConnexions } from '@/components/OpsConnexions';
 import { ChoixDesEspaces, MarqueAMoi } from '@/components/OpsMesEspaces';
@@ -55,7 +56,7 @@ import { OpsSeuils } from '@/components/OpsSeuils';
  * le lot 0 du CSM virtuel). Santé d'abord : c'est l'écran du téléphone. L'onglet vit dans l'adresse (`?tab=`), lu au
  * montage et réécrit sans recharger.
  */
-const ONGLETS = ['sante', 'capacite', 'clients', 'agences', 'activation', 'connexions', 'credits', 'devis', 'reglages', 'dupliquer', 'villes'] as const;
+const ONGLETS = ['sante', 'capacite', 'clients', 'agences', 'activation', 'connexions', 'appels', 'credits', 'devis', 'reglages', 'dupliquer', 'villes'] as const;
 type Onglet = (typeof ONGLETS)[number];
 const ongletDe = (valeur: string | null): Onglet => (ONGLETS as readonly string[]).includes(valeur ?? '') ? valeur as Onglet : 'sante';
 
@@ -142,7 +143,7 @@ export default function OpsPage() {
   // La vue d'ensemble est lourde (charge et latence des files, lues dans la table des jobs de pg-boss) : l'onglet Santé,
   // celui du téléphone et de l'incident, n'en a pas besoin. Elle se relit en arrivant sur un autre onglet.
   // Les Crédits non plus (lot C) : leur onglet lit sa propre route. La duplication de scénarios et l'activation non plus.
-  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'agences' && onglet !== 'connexions' && onglet !== 'villes' && onglet !== 'devis';
+  const besoinVue = onglet !== 'sante' && onglet !== 'credits' && onglet !== 'dupliquer' && onglet !== 'activation' && onglet !== 'agences' && onglet !== 'connexions' && onglet !== 'appels' && onglet !== 'villes' && onglet !== 'devis';
   useEffect(() => {
     if (session && besoinVue) void load(session.token);
   }, [session, besoinVue, load]);
@@ -242,6 +243,7 @@ export default function OpsPage() {
               { key: 'agences', label: t('Agences', 'Agencies') },
               { key: 'activation', label: t('Activation', 'Activation') },
               { key: 'connexions', label: t('Connexions', 'Connections') },
+              { key: 'appels', label: t('Appels', 'Calls') },
               { key: 'credits', label: t('Crédits', 'Credits') },
               { key: 'devis', label: t('Pages devis', 'Quote pages') },
               { key: 'reglages', label: t('Réglages', 'Settings') },
@@ -271,6 +273,8 @@ export default function OpsPage() {
         {onglet === 'activation' && <OpsActivation jeton={session.token} miens={miens} onPerdue={perdue} />}
         {/* Le parcours de connexion du numéro, espace par espace (le parcours disséqué) : sa propre route. */}
         {onglet === 'connexions' && <OpsConnexions jeton={session.token} miens={miens} onPerdue={perdue} />}
+        {/* Les appels à l'API et au MCP par espace, leur moyenne par jour et leur pic sur une heure : sa propre route. */}
+        {onglet === 'appels' && <OpsAppels jeton={session.token} onPerdue={perdue} />}
         {/* La duplication d'un scénario entre espaces : sa propre route, comme Crédits. */}
         {onglet === 'dupliquer' && <OpsDuplication jeton={session.token} onPerdue={perdue} />}
         {onglet === 'villes' && <OpsVillesCard jeton={session.token} onPerdue={perdue} />}

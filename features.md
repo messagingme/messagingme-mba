@@ -5601,6 +5601,11 @@ boîte par sous-menu.
   d'une route ou d'une tâche tient sur sa ligne et ses chiffres passent dessous (une route s'écrivait une lettre par
   ligne) ; dans **Réglages**, chaque e-mail est un bloc, son nom en entier, ses quatre chiffres nommés, puis ses boutons.
   Le titre d'une courbe ne se coupe plus : sa légende passe dessous quand la place manque.
+- ✅ **Les appels à l'API et au MCP, espace par espace** (onglet **Appels**, 2026-12-27). Pour chaque espace qui appelle :
+  ses appels d'aujourd'hui, sa moyenne par jour sur les sept derniers jours pleins, son pic sur une heure et l'heure où il
+  a eu lieu, les plafonds de sa formule, et le nombre de jours et d'heures où il les a atteints. Les espaces qui ont
+  atteint un plafond ressortent en couleur, et la liste commence par ceux qui appellent le plus. Un espace neuf dit sur
+  combien de jours porte sa moyenne. Les chiffres s'accumulent depuis la mise en service du suivi.
 - ✅ **Les onglets, Santé d'abord** (refonte, du 2026-10-27 au 2026-10-30). **Santé** s'ouvre en premier et se lit au
   téléphone : une pastille par brique (API, workers et leur mémoire, machine des workers, base et son processeur,
   messages entrants, accusés de Meta, porte HubSpot), une jauge de marge, les derniers signaux de Meta et les incidents
