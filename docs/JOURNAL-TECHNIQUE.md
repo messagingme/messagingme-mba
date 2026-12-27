@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : une carte de prix dit « Formule Business » aux machines, « Business » à l'écran
+
+Le lendemain des six fiches par question (entrée du 2026-12-25), l'agent de notre site annonçait « 10 000 contacts » pour la formule Business, dans deux
+essais sur trois. La page dit 5 000, et aucune fiche ne porte 10 000. La veille, avec trois fiches, il se taisait sur les contacts.
+
+- **La bonne fiche manquait dans les deux cas**, 8e au reclassement. Avec six fiches, une voisine est entrée, la carte Pro d'une autre page (« 1 000 contacts,
+  3 utilisateurs ») : elle lui a montré qu'une formule a un nombre de contacts, et il a extrapolé. Sa consigne lui interdit pourtant d'inventer.
+- **La cause est le titre, un seul mot.** Les cinq titres de /tarifs/ portent « Formule » devant le nom, masqué à l'écran (classe `masque`), lu par les machines
+  et les lecteurs d'écran. Simulé sur la base de production : « Formule Business » sort 1re, et les cinq cartes sortent ensemble pour « combien d'outils MCP ».
+- **Le faire à l'import, pour tous, ne marche pas** : précédée du titre de la page, la carte sort 5e ou 15e. C'est le mot juste qui compte, pas la longueur.
+- **Le coût réel des six fiches** : 11 % de crédit IA de plus par réponse, 0,0168 € contre 0,0151 €, sur quatre questions posées avant et après.
+- Un test passe la page au vrai découpage de l'agent et exige ces cinq titres. Géométrie de la page identique, à 1 280 et à 375 pixels.
+
 ## 2026-12-27 : une agence saisit un code promo sur sa recharge
 
 Julien, au moment de faire l'essai réel : « je veux pouvoir mettre un code de réduction ». Le champ était fermé pour les agences seules, par

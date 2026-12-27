@@ -15,7 +15,7 @@ import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, DEP
 import { commandeHtml } from '../scripts/vitrine/tunnel';
 import { FAQ } from '../src/aide/faq';
 import { ETAPES_NUMERO_FOURNI } from '../web/lib/partage/etapes-numero-fourni';
-import { lire, pagesHtml, texte } from './vitrine-lecture';
+import { lire, pagesHtml, texte, vue } from './vitrine-lecture';
 
 /**
  * LE TUNNEL DU NUMÉRO WHATSAPP (l'arbre de Julien du 2026-10-30, plan `docs/superpowers/plans/2026-10-30-tunnel-numero-generique.md`) :
@@ -591,7 +591,7 @@ describe('le tunnel du numéro WhatsApp', () => {
       expect(html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0], p).toContain(`href="${adresse}"`);
     }
     for (const [fichier, demarrer] of [['tarifs/index.html', DEMARRER.fr], ['en/pricing/index.html', DEMARRER.en]] as const) {
-      const html = lire(fichier);
+      const html = vue(lire(fichier));
       const offres = html.match(/<ul class="cadre tarifs-grille">[\s\S]*?<\/ul>\n {2}<\/section>/)?.[0] ?? '';
       const boutons = [...offres.matchAll(/<h2 class="tarif-nom">([^<]+)<\/h2>[\s\S]*?<a class="bouton [^"]+" href="([^"]+)">/g)].map((m) => [m[1], m[2]]);
       // Le Solo a son chemin dans le tunnel et son essai (2026-12-17) : sa carte ouvre le tunnel sur le Solo.

@@ -11,7 +11,7 @@ import { MARQUE_DEBUT } from '../scripts/plugin/generer';
 import { EXEMPLES_SDK, VERSION_SDK } from '../web/lib/exemples-code';
 import { CATALOGUE_MCP, type NomOutilMcp } from '../web/lib/partage/catalogue-mcp';
 import { NOMS_OFFRES, offreDeLaCarte } from '../scripts/vitrine/offres-outils';
-import { SITE, lire, pagesHtml, parAttribut, texte } from './vitrine-lecture';
+import { SITE, lire, pagesHtml, parAttribut, texte, vue } from './vitrine-lecture';
 
 /**
  * LA SECTION DÉVELOPPEURS DE LA VITRINE DIT CE QUE LE PRODUIT FAIT (lot 18). La vitrine est du HTML statique, publiée par
@@ -313,7 +313,7 @@ describe('le démarrage passe par le plugin, sans créer d’espace avant (Julie
     // Depuis le 2026-10-30, chaque offre ouvre le tunnel du numéro, l'offre déjà choisie (`tests/vitrine-tunnel.test.ts`) :
     // son bout mène la Free au plugin et le Pro à sa souscription, jamais l'une à l'inscription de l'autre.
     it(`${page} : la Free se démarre par le tunnel, qui mène au plugin, jamais par l’inscription`, () => {
-      const html = lire(page);
+      const html = vue(lire(page));
       const free = html.slice(html.indexOf('<h2 class="tarif-nom">Free</h2>'), html.indexOf('<h2 class="tarif-nom">Pro</h2>'));
       expect(free.length).toBeGreaterThan(0);
       expect(free).toMatch(/href="\/(en\/get-started|demarrer)\/\?offre=free"/);
@@ -321,7 +321,7 @@ describe('le démarrage passe par le plugin, sans créer d’espace avant (Julie
     });
 
     it(`${page} : le Pro s'ouvre sur le tunnel, l’offre Pro choisie, jamais sur l’inscription de la Free (Julien, 2026-10-28)`, () => {
-      const html = lire(page);
+      const html = vue(lire(page));
       const debut = html.indexOf('<h2 class="tarif-nom">Pro</h2>');
       const pro = html.slice(debut, html.indexOf('<h2 class="tarif-nom">', debut + 1));
       expect(pro.length).toBeGreaterThan(0);
