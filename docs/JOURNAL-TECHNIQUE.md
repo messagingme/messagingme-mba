@@ -31,6 +31,11 @@ lui répond par e-mail. Le manuel en porte l'état (`documentation.md`, « Les r
 - **Parti avec le lot** : un refus durable de l'analyse (contenu refusé, message trop lourd) marque la conversation en échec au
   lieu d'être repris toutes les quinze minutes, un espace redescendu avec une analyse en file ne la paie plus, et les cinq outils
   HubSpot ouverts à la console s'annoncent « Business » dans `tools/list`.
+- **Le code, ensuite.** `0a5eb2b5a`, poussé à 19 h 19 par-dessus les lots de quatre sessions voisines (un recalage à chaque
+  push, les conflits dans le journal et la doc générée seulement). CI verte job par job (52151364881 : securite, integration, unit ;
+  52151364895 : la console), puis le run 52153390875, `migration=aucune`, terminé à 19 h 43. Relu aussitôt : la porte
+  `/webhooks/email-entrant` répond 401 au lieu de 404 (montée, secret vide), la santé 200, les workers en `0a5eb2b5a`, et les
+  requêtes des chemins chauds qui nomment les colonnes de la 0394 passent, sans une erreur SQL dans leurs journaux.
 - **Reste** : les réglages chez Cloudflare et le secret du conteneur (`DEPLOY.md`, « La réception des e-mails »), l'essai réel,
   puis les trois fiches d'aide, mises de côté tant que le réglage ne se voit pas.
 ## 2026-12-27 : 50 invitations par jour au nom d'une agence
