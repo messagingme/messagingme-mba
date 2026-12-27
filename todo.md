@@ -4284,8 +4284,8 @@ Aucun rouge. À reprendre avec le prochain lot de fonctionnalité qui touche ce 
 
 - **La dernière épreuve en base survit à un changement d'adresse ou d'en-tête.** L'écran remplace le verdict affiché
   par « pas encore éprouvé » juste après l'enregistrement, mais au rechargement il relit `last_ok_at` et `last_error`,
-  qui parlent de l'ancienne adresse : un vert qui n'a jamais été mesuré. Piste : `patch` (`src/agent/sources.pg.ts`)
-  remet les deux à null quand `base_url` ou `auth_header_name` change, comme il remet déjà `secret_publie_le`.
+  qui parlent de l'ancienne adresse : un vert qui n'a jamais été mesuré. Piste : que `patch` (`src/agent/sources.pg.ts`)
+  remette les deux à null quand `base_url` ou `auth_header_name` change.
 
 ## 🟡 Le champ JSON, lot 1 : ce que la relecture laisse (spec `docs/superpowers/specs/2026-11-11-champ-json-appel-api-design.md`)
 
