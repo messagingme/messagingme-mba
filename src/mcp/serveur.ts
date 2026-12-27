@@ -1,7 +1,9 @@
 import { outilsPour, RefusOutil, type DepsMcp, type OutilMcp, type PersonneMcp, type SchemaEntree } from './outils';
 import { messageDe } from '../lib/erreur';
 import { rappelDeLAbonnement, rappelDeLaSuiteDuPro } from './outils-numero';
-import { adresseOffre, corpsRefusFonction, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour, soloEnVente } from '../offres/refus';
+import {
+  adresseOffre, corpsRefusFonction, lignePlafondDuJour, phraseDesPlafondsPourUneIa, phrasePlafondDeLHeure, phrasePlafondDuJour, soloEnVente,
+} from '../offres/refus';
 import type { EtatDuJour } from '../auth/plafond-jour';
 import { fonctionAnnoncee, offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
 import { phraseOutilSansObjet, sansObjetSurApplication } from '../application/garde-outils';
@@ -43,6 +45,18 @@ export const INSTRUCTIONS_MCP =
   + 'A tool that the workspace plan does not include stays listed and refuses with the plan link, which explains the '
   + 'refusal. To set up a workspace, or to resume a setup, get_setup_state is the starting point: it tells what is '
   + 'done and the next step.';
+
+/**
+ * Les instructions d'un `initialize` : le texte commun, puis la phrase des plafonds d'appels (`phraseDesPlafondsPourUneIa`),
+ * que toute IA lit en ouvrant sa session (décision de Julien du 2026-12-27). `sansPlafonds` : l'espace d'une agence ou d'un
+ * de ses marchands, que ces plafonds ne concernent pas (`appelsHorsVente`) et dont la marque ne doit pas lire nos formules.
+ */
+export function instructionsMcp(instantMs: number, o: { sansPlafonds?: boolean; sansOffre?: boolean } = {}): string {
+  // Un client d'OpenAI lit ses propres instructions (`./openai.ts`), et la phrase des plafonds sans aucune autre formule.
+  const base = o.sansOffre === true ? instructionsOpenai(INSTRUCTIONS_MCP) : INSTRUCTIONS_MCP;
+  const plafonds = o.sansPlafonds === true ? null : phraseDesPlafondsPourUneIa(instantMs, { sansOffre: o.sansOffre === true });
+  return plafonds === null ? base : `${base} ${plafonds}`;
+}
 
 /** Codes d'erreur JSON-RPC 2.0. Les seuls dont ce serveur a besoin. */
 const ERREUR = { PARSE: -32700, REQUETE_INVALIDE: -32600, METHODE_INCONNUE: -32601, PARAMS_INVALIDES: -32602, INTERNE: -32603 } as const;
@@ -89,17 +103,18 @@ export interface ContexteMcp {
   /**
    * L'état des plafonds d'appels vendus de l'espace (le jour, et l'heure de sa formule), tel que la garde de clé vient de
    * le compter pour CET appel (`SuiviDuJour`, `src/auth/plafond-espace.ts`). Absent ou `null` : une offre sans plafond du
-   * jour, ou un appelant que la garde ne compte pas (le CSM de la console). Trois lectures le redisent en une ligne
-   * (`OUTILS_QUI_DISENT_LE_PLAFOND`) ; `refuse` (le jour ou l'heure) : aucun outil ne s'exécute, l'appel rend le refus
-   * (`refusDuPlafondDuJour`).
+   * jour, ou un appelant que la garde ne compte pas (le CSM de la console). CHAQUE appel réussi le redit en une ligne, la
+   * complète pour trois lectures (`OUTILS_QUI_DISENT_LE_PLAFOND`) ; `refuse` (le jour ou l'heure) : aucun outil ne
+   * s'exécute, l'appel rend le refus (`refusDuPlafondDuJour`).
    */
   plafondDuJour?: EtatDuJour | null;
 }
 
 /**
- * Les lectures qui redisent le plafond du jour à chaque appel par `/mcp` (décision de Julien du 2026-12-27) : qui pilote
- * par une IA doit SAVOIR sa limite, et la seule formule qui en ouvre plus, avant de buter dessus. Ce sont celles qu'un
- * assistant relit pour savoir où en est l'espace.
+ * Les lectures qui redisent TOUJOURS la ligne complète des plafonds (décision de Julien du 2026-12-27) : qui pilote par une
+ * IA doit SAVOIR sa limite, et la seule formule qui en ouvre plus, avant de buter dessus. Ce sont celles qu'un assistant
+ * relit pour savoir où en est l'espace. Tout autre appel réussi porte la ligne courte, puis la complète dès 80 % du jour
+ * (`lignePlafondDuJour`).
  */
 export const OUTILS_QUI_DISENT_LE_PLAFOND: ReadonlySet<string> = new Set(['get_account_status', 'get_plan', 'get_setup_state']);
 
@@ -180,11 +195,11 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
  * est dans `action` ; `retry_after_s` dit l'attente jusqu'à minuit de Paris, ou jusqu'à la fin de l'heure ; `cause` porte
  * le code que l'API publique rend pour le même refus (`quota_exceeded` pour le jour, `rate_limited` pour l'heure).
  */
-function refusBrutDuPlafondDuJour(id: string | number, etat: EtatDuJour): ReponseRpc {
+function refusBrutDuPlafondDuJour(id: string | number, etat: EtatDuJour, sansOffre: boolean): ReponseRpc {
   const deLHeure = etat.refuse === 'heure' && etat.maxHeure !== null;
   const phrase = deLHeure
-    ? phrasePlafondDeLHeure(etat.maxHeure!) ?? `trop de requêtes : plafond de l’espace atteint, ${etat.maxHeure} appels par heure`
-    : phrasePlafondDuJour(etat.max);
+    ? phrasePlafondDeLHeure(etat.maxHeure!, { sansOffre }) ?? `trop de requêtes : plafond de l’espace atteint, ${etat.maxHeure} appels par heure`
+    : phrasePlafondDuJour(etat.max, { sansOffre });
   const r = rendreRefus(phrase, 'plan_limit', {
     ...(etat.attenteS === null ? {} : { reessayerDansS: etat.attenteS }), action: adresseOffre(), cause: deLHeure ? 'rate_limited' : 'quota_exceeded',
   });
@@ -193,13 +208,14 @@ function refusBrutDuPlafondDuJour(id: string | number, etat: EtatDuJour): Repons
 
 /**
  * Le même refus, rendu par la route `/mcp` AVANT tout outil et avant le détour d'une agence (qui le prendrait pour la
- * formule de son client). Sans vente (un client d'OpenAI), l'adresse de l'Offre devient la page des tarifs, comme pour tout
- * refus d'offre. `null` pour un message sans identifiant : rien à répondre, et rien ne s'exécute.
+ * formule de son client). Sans vente (un client d'OpenAI), la phrase ne nomme pas la formule suivante (`DireLePlafond`),
+ * et l'adresse de l'Offre devient la page des tarifs, comme pour tout refus d'offre. `null` pour un message sans
+ * identifiant : rien à répondre, et rien ne s'exécute.
  */
 export function refusDuPlafondDuJour(message: unknown, etat: EtatDuJour, sansVente: boolean): ReponseRpc {
   const id = typeof message === 'object' && message !== null ? (message as RequeteRpc).id : undefined;
   if (typeof id !== 'string' && typeof id !== 'number') return null;
-  const r = refusBrutDuPlafondDuJour(id, etat);
+  const r = refusBrutDuPlafondDuJour(id, etat, sansVente);
   return sansVente ? sansLienDeVente(r) : r;
 }
 
@@ -221,13 +237,18 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
     case 'initialize': {
       const demandee = (m.params as { protocolVersion?: unknown } | undefined)?.protocolVersion;
       const version = typeof demandee === 'string' && VERSIONS_CONNUES.has(demandee) ? demandee : VERSION_PROTOCOLE;
+      // La phrase des plafonds ne se dit qu'à un espace qui A un plafond du jour dans ses droits : la Free et le Solo. Un Pro
+      // n'en a pas besoin ; une agence et ses marchands n'en ont plus (`appelsHorsVente`) ; et une offre que le cache n'a
+      // pas pu lire se rend « entreprise », sans plafond : dans le doute, on se tait plutôt que de dire nos formules à la
+      // marque d'un autre.
+      const horsVente = await Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.droits.limites.appelsJour === null, () => true);
       return ok(id, {
         protocolVersion: version,
         // `listChanged: false` : le catalogue est figé dans le code, `true` ferait attendre une notification qui ne
         // viendra jamais.
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVEUR_INFO,
-        instructions: ctx.sansVente === true ? instructionsOpenai(INSTRUCTIONS_MCP) : INSTRUCTIONS_MCP,
+        instructions: instructionsMcp(Date.now(), { sansPlafonds: horsVente, sansOffre: ctx.sansVente === true }),
       });
     }
     case 'ping':
@@ -239,7 +260,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
     case 'tools/call': {
       // 🔴 Le plafond du jour, avant tout : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil.
       // La route le rend déjà (`refusDuPlafondDuJour`) ; cette ligne tient pour tout autre appelant de ce contexte.
-      if (ctx.plafondDuJour != null && ctx.plafondDuJour.refuse !== null) return refusBrutDuPlafondDuJour(id, ctx.plafondDuJour);
+      if (ctx.plafondDuJour != null && ctx.plafondDuJour.refuse !== null) return refusBrutDuPlafondDuJour(id, ctx.plafondDuJour, ctx.sansVente === true);
       const params = (m.params ?? {}) as { name?: unknown; arguments?: unknown };
       const nom = typeof params.name === 'string' ? params.name : '';
       const visibles = outilsPour(ctx);
@@ -325,9 +346,13 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         const blocEcran = adresse === undefined ? [] : [{ type: 'text', text: JSON.stringify({ ecran: adresse }) }];
         // Des blocs (une image, B10 livraison 2c) partent tels quels ; tout autre résultat, sérialisé comme toujours.
         const contenu = resultat instanceof BlocsMcp ? [...resultat.blocs] : [{ type: 'text', text: JSON.stringify(resultat, null, 2) }];
-        // Le plafond du jour, redit par les lectures qui disent où en est l'espace (`OUTILS_QUI_DISENT_LE_PLAFOND`).
+        // Les plafonds d'appels, redits à la suite de CHAQUE résultat d'un espace qui en a : la ligne complète pour les
+        // lectures qui disent où en est l'espace (`OUTILS_QUI_DISENT_LE_PLAFOND`), la courte ailleurs, jusqu'à 80 % du jour.
         const duJour = ctx.plafondDuJour;
-        const blocPlafond = duJour != null && OUTILS_QUI_DISENT_LE_PLAFOND.has(outil.nom) ? [{ type: 'text', text: lignePlafondDuJour(duJour) }] : [];
+        const blocPlafond = duJour == null ? [] : [{
+          type: 'text',
+          text: lignePlafondDuJour(duJour, { courteAvantLeSeuil: !OUTILS_QUI_DISENT_LE_PLAFOND.has(outil.nom), sansOffre: ctx.sansVente === true }),
+        }];
         return ok(id, { content: [...contenu, ...blocEcran, ...blocPlafond, ...blocsRappels], isError: false });
       } catch (err) {
         // Un filtre de contacts refusé par le magasin (un critère de collection sans lecture aboutie, segments Shopify

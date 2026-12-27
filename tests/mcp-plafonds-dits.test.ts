@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest';
+import { INSTRUCTIONS_MCP, instructionsMcp, refusDuPlafondDuJour, traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
+import { BlocsMcp } from '../src/mcp/saisie';
+import type { DepsMcp, OutilMcp } from '../src/mcp/outils';
+import { PAGE_TARIFS } from '../src/mcp/vente';
+import { PLAFOND_JOUR_DES_LE, type EtatDuJour } from '../src/auth/plafond-jour';
+import {
+  SEUIL_LIGNE_COMPLETE_PCT, adresseOffre, lignePlafondDuJour, phraseDesPlafondsPourUneIa, phrasePlafondDeLHeure, phrasePlafondDuJour,
+} from '../src/offres/refus';
+import { DROITS } from '../src/offres/offres';
+import { config } from '../src/config';
+
+/**
+ * TOUTE IA SAIT LES PLAFONDS D'APPELS (demande de Julien du 2026-12-27 : « dès que quelqu'un fait des appels, préciser les
+ * limites »). Trois endroits : les instructions du serveur, lues à l'ouverture de la session ; une ligne à la suite de
+ * CHAQUE résultat d'outil d'un espace plafonné, courte puis complète dès 80 % du jour ; et les refus.
+ *
+ * 🔴 CE QUE CE FICHIER TIENT : les valeurs viennent de la grille ; aucun de ces textes ne dit comment rester sous un plafond
+ * sans payer ; et un client à qui aucune offre ne se dit (ceux d'OpenAI) ne lit ni la formule suivante ni ce qu'elle ouvre.
+ */
+type Resultat = { content: Array<{ type: string; text?: string; data?: string }>; structuredContent?: Record<string, unknown>; isError: boolean };
+const resultatDe = (r: unknown): Resultat => (r as { result: Resultat }).result;
+
+/** Minuit de Paris du 29 décembre 2026 : le premier instant où les plafonds s'appliquent. */
+const APRES = Date.UTC(2026, 11, 28, 23, 0, 0) + 9 * 3_600_000;
+const AVANT = Date.UTC(2026, 11, 27, 12, 0, 0);
+const en = (n: number): string => n.toLocaleString('en-US');
+/** Rien, dans un texte de plafond, ne dit comment y rester sans payer. */
+const SORTIE_GRATUITE = /webhook|wait_for_messages|list_conversations|moins souvent|less often|écrivez|contact us|support|boucle|loop/i;
+
+/** Le Solo en vente en euros, ou non, le temps d'un cas : la formule que les textes proposent en dépend. */
+async function avecSolo<T>(enVente: boolean, f: () => T | Promise<T>): Promise<T> {
+  const avant = { cle: config.STRIPE_SECRET_KEY, mois: config.STRIPE_PRIX_SOLO_MOIS, an: config.STRIPE_PRIX_SOLO_AN, devises: config.DEVISES_EN_VENTE };
+  Object.assign(config, enVente
+    ? { STRIPE_SECRET_KEY: 'rk_test_x', STRIPE_PRIX_SOLO_MOIS: 'price_solo_mois', STRIPE_PRIX_SOLO_AN: 'price_solo_an', DEVISES_EN_VENTE: ['eur'] }
+    : { STRIPE_SECRET_KEY: '', STRIPE_PRIX_SOLO_MOIS: '', STRIPE_PRIX_SOLO_AN: '' });
+  try {
+    return await f();
+  } finally {
+    Object.assign(config, { STRIPE_SECRET_KEY: avant.cle, STRIPE_PRIX_SOLO_MOIS: avant.mois, STRIPE_PRIX_SOLO_AN: avant.an, DEVISES_EN_VENTE: avant.devises });
+  }
+}
+
+const FREE: EtatDuJour = { max: 1000, consomme: 412, desLe: null, maxHeure: 100, refuse: null, attenteS: 54_000 };
+const SOLO: EtatDuJour = { max: 5000, consomme: 40, desLe: null, maxHeure: 250, refuse: null, attenteS: 54_000 };
+const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, refuse: null, attenteS: null };
+/** `attenteS` : un nombre qui ne ressemble à aucune limite d'une autre formule, que les cas sans offre cherchent dans la réponse entière. */
+const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, refuse: 'jour', attenteS: 43_200 };
+const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, refuse: 'heure', attenteS: 1_800 };
+const CLE: ContexteMcp = { tenantId: 't1', scopes: ['mcp:read', 'mcp:write'], personne: null, acces: 'cle:k1' };
+
+/** Deux outils d'essai, hors du catalogue : une lecture quelconque, et une lecture qui rend des blocs (une image). */
+const outil = (nom: string, rendu: unknown, fonction: OutilMcp['fonction'] = null): OutilMcp => ({
+  nom, fonction, description: 'essai', scope: 'mcp:read', annotations: { title: nom, readOnlyHint: true, openWorldHint: false },
+  entree: { type: 'object', properties: {}, additionalProperties: false }, executer: async () => rendu,
+} as unknown as OutilMcp);
+const OUTILS_D_ESSAI = [
+  outil('lecture_quelconque', { vu: true }),
+  outil('lecture_en_image', new BlocsMcp([{ type: 'image', data: 'AAAA', mimeType: 'image/png' }])),
+  outil('lecture_hors_offre', { vu: true }, 'scenarios'),
+  outil('get_plan', { offre: 'free' }),
+  // Une lecture d'état qu'un client sans vente garde (`get_plan`, qui affiche la grille, ne lui est pas listé).
+  outil('get_account_status', { hasNumber: true }),
+];
+
+type Agence = { role: 'agence'; suspendue: boolean; supportPrioritaire: boolean } | { role: 'marchand'; nom: string; nomSousLeWidget: null } | null;
+function monter(o: { offre?: 'base' | 'solo' | 'pro'; agence?: Agence; offreIllisible?: boolean } = {}): DepsMcp {
+  return {
+    numero: { abonnement: async () => null, suiteDuPro: async () => null },
+    offres: { offreDe: async () => { if (o.offreIllisible) throw new Error('base muette'); return { offre: o.offre ?? 'base', droits: DROITS[o.offre ?? 'base'], agence: o.agence ?? null }; } },
+    application: { filiere: async () => 'api' },
+    journal: async () => {},
+  } as unknown as DepsMcp;
+}
+const appeler = async (ctx: ContexteMcp, nom: string, deps = monter()): Promise<Resultat> =>
+  resultatDe(await traiterMessage(deps, { ...ctx, outils: OUTILS_D_ESSAI }, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: nom, arguments: {} } }));
+const textes = (r: Resultat): string[] => r.content.flatMap((b) => (b.type === 'text' && typeof b.text === 'string' ? [b.text] : []));
+const ouvrir = async (deps: DepsMcp, ctx: ContexteMcp = CLE): Promise<string> =>
+  (resultatDe(await traiterMessage(deps, ctx, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } })) as unknown as { instructions: string }).instructions;
+
+describe('les instructions du serveur disent les plafonds à toute IA qui ouvre sa session', () => {
+  it('🔴 les valeurs de la Free et du Solo, lues dans la grille, puis la première formule sans plafond par jour', async () => {
+    await avecSolo(true, () => {
+      const p = phraseDesPlafondsPourUneIa(APRES)!;
+      const { base, solo } = DROITS;
+      expect(p).toContain(`Free allows ${en(base.limites.appelsHeure!)} calls an hour and ${en(base.limites.appelsJour!)} a day`);
+      expect(p).toContain(`Solo allows ${en(solo.limites.appelsHeure!)} calls an hour and ${en(solo.limites.appelsJour!)} a day`);
+      expect(p).toContain('and from Pro up there is no daily limit');
+      expect(p).toMatch(/^Calls to this server and to the API are limited by the workspace plan, per hour and per day: /);
+      expect(p).toMatch(/refused until the next hour, or until midnight Paris time for the daily limit, and only a higher plan raises these limits\.$/);
+    });
+  });
+
+  it('🔴 elles suivent la grille : une valeur changée dans `DROITS` change la phrase', async () => {
+    await avecSolo(true, () => {
+      const limites = DROITS.base.limites as { appelsJour: number | null; appelsHeure: number | null };
+      const avant = { ...limites };
+      try {
+        Object.assign(limites, { appelsJour: 1234, appelsHeure: 77 });
+        expect(phraseDesPlafondsPourUneIa(APRES)).toContain('Free allows 77 calls an hour and 1,234 a day');
+        // Une formule qui perd son plafond du jour sort de la liste, et devient la première sans plafond.
+        Object.assign(limites, { appelsJour: null });
+        expect(phraseDesPlafondsPourUneIa(APRES)).not.toContain('Free allows');
+        expect(phraseDesPlafondsPourUneIa(APRES)).toContain('from Free up there is no daily limit');
+      } finally {
+        Object.assign(limites, avant);
+      }
+      expect(phraseDesPlafondsPourUneIa(APRES)).toContain('Free allows 100 calls an hour and 1,000 a day');
+    });
+  });
+
+  it('🔴 avant le 29 décembre 2026, elles disent à partir de quand ; ensuite, plus de date', async () => {
+    await avecSolo(true, () => {
+      expect(phraseDesPlafondsPourUneIa(AVANT)).toMatch(/^From 29 December 2026, calls to this server and to the API are limited/);
+      expect(phraseDesPlafondsPourUneIa(APRES)).not.toMatch(/2026/);
+    });
+  });
+
+  it('🔴 la même pour tous les clients : ni prix, ni lien, ni façon de rester sous le plafond', async () => {
+    for (const enVente of [true, false]) {
+      await avecSolo(enVente, () => {
+        for (const instant of [AVANT, APRES]) {
+          const p = phraseDesPlafondsPourUneIa(instant)!;
+          expect(p).not.toMatch(/€|EUR|\$|http|\/offre|pricing|excl\.|per month|a month/i);
+          expect(p).not.toMatch(SORTIE_GRATUITE);
+        }
+      });
+    }
+  });
+
+  it('le Solo hors vente n’y est pas : seule une formule que l’espace peut avoir se dit', async () => {
+    await avecSolo(false, () => {
+      expect(phraseDesPlafondsPourUneIa(APRES)).toContain('Free allows 100 calls an hour and 1,000 a day, and from Pro up');
+      expect(phraseDesPlafondsPourUneIa(APRES)).not.toContain('Solo');
+    });
+  });
+
+  it('🔴 le levier d’urgence tiré (`API_PLAFOND_JOUR=0`) : plus de phrase, les instructions d’avant', () => {
+    const avant = config.API_PLAFOND_JOUR;
+    try {
+      Object.assign(config, { API_PLAFOND_JOUR: 0 });
+      expect(phraseDesPlafondsPourUneIa(APRES)).toBeNull();
+      expect(instructionsMcp(APRES)).toBe(INSTRUCTIONS_MCP);
+    } finally {
+      Object.assign(config, { API_PLAFOND_JOUR: avant });
+    }
+  });
+
+  it('🔴 `initialize` les rend à un client direct, quelle que soit sa formule ; jamais à une agence, à son marchand, ni sur une offre illisible', async () => {
+    await avecSolo(true, async () => {
+      for (const offre of ['base', 'solo', 'pro'] as const) {
+        const lues = await ouvrir(monter({ offre }));
+        expect(lues.startsWith(`${INSTRUCTIONS_MCP} `), offre).toBe(true);
+        expect(lues, offre).toContain('Free allows 100 calls an hour and 1,000 a day');
+        expect(lues, offre).toContain('only a higher plan raises these limits.');
+      }
+      expect(await ouvrir(monter({ agence: { role: 'agence', suspendue: false, supportPrioritaire: false } }))).toBe(INSTRUCTIONS_MCP);
+      expect(await ouvrir(monter({ agence: { role: 'agence', suspendue: true, supportPrioritaire: false } }))).toBe(INSTRUCTIONS_MCP);
+      expect(await ouvrir(monter({ agence: { role: 'marchand', nom: 'Une agence', nomSousLeWidget: null } }))).toBe(INSTRUCTIONS_MCP);
+      expect(await ouvrir(monter({ offreIllisible: true }))).toBe(INSTRUCTIONS_MCP);
+      // Un client d'OpenAI lit les mêmes : elles ne portent rien à lui retirer.
+      expect(await ouvrir(monter(), { ...CLE, sansVente: true })).toBe(await ouvrir(monter()));
+    });
+  });
+});
+
+describe('chaque appel d’outil réussi d’un espace plafonné dit ses plafonds', () => {
+  it('🔴 en Free, sous 80 % du jour : la ligne COURTE, les limites et le consommé, à la suite du résultat', async () => {
+    const r = await appeler({ ...CLE, plafondDuJour: FREE }, 'lecture_quelconque');
+    expect(r.isError).toBe(false);
+    expect(JSON.parse(textes(r)[0]!)).toEqual({ vu: true });
+    expect(textes(r)[1]).toMatch(/^Plafonds : 100 appels par heure et 1.000 par jour en offre Free, 412 utilisés aujourd’hui\.$/);
+    expect(textes(r)).toHaveLength(2);
+    expect(textes(r)[1]).toBe(lignePlafondDuJour(FREE, { courteAvantLeSeuil: true }));
+  });
+
+  it('🔴 en Solo : ses limites à lui', async () => {
+    const r = await appeler({ ...CLE, plafondDuJour: SOLO }, 'lecture_quelconque');
+    expect(textes(r)[1]).toMatch(/^Plafonds : 250 appels par heure et 5.000 par jour en formule Solo, 40 utilisés aujourd’hui\.$/);
+  });
+
+  it('🔴 la ligne courte ne nomme ni formule suivante, ni adresse, ni façon de rester sous le plafond', async () => {
+    await avecSolo(true, async () => {
+      for (const etat of [FREE, SOLO, A_VENIR]) {
+        const ligne = textes(await appeler({ ...CLE, plafondDuJour: etat }, 'lecture_quelconque'))[1]!;
+        expect(ligne).not.toMatch(/Seule|autre formule|http|Pro\b/);
+        expect(ligne).not.toMatch(SORTIE_GRATUITE);
+        if (etat !== SOLO) expect(ligne).not.toMatch(/Solo/);
+      }
+    });
+  });
+
+  it('🔴 à partir de 80 % du jour : la ligne COMPLÈTE, avec la seule formule qui en ouvre plus et son adresse', async () => {
+    await avecSolo(true, async () => {
+      const seuil = Math.ceil((1000 * SEUIL_LIGNE_COMPLETE_PCT) / 100);
+      expect(seuil).toBe(800);
+      const juste = await appeler({ ...CLE, plafondDuJour: { ...FREE, consomme: seuil - 1 } }, 'lecture_quelconque');
+      expect(textes(juste)[1]).toMatch(/^Plafonds : 100 appels par heure et 1.000 par jour en offre Free, 799 utilisés aujourd’hui\.$/);
+      const etat = { ...FREE, consomme: seuil };
+      const au = await appeler({ ...CLE, plafondDuJour: etat }, 'lecture_quelconque');
+      expect(textes(au)[1]).toBe(lignePlafondDuJour(etat));
+      expect(textes(au)[1]).toMatch(/800 utilisés aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/.*\/offre$/);
+      expect(textes(au)[1]).not.toMatch(SORTIE_GRATUITE);
+    });
+  });
+
+  it('🔴 avant le 29 décembre 2026 : la ligne courte dit à partir de quand', async () => {
+    const r = await appeler({ ...CLE, plafondDuJour: A_VENIR }, 'lecture_quelconque');
+    expect(textes(r)[1]).toMatch(/^À partir du 29 décembre 2026 : 100 appels par heure et 1.000 par jour en offre Free\.$/);
+  });
+
+  it('🔴 les lectures d’état gardent la ligne complète, même loin du seuil', async () => {
+    const r = await appeler({ ...CLE, plafondDuJour: FREE }, 'get_plan');
+    expect(textes(r)[1]).toBe(lignePlafondDuJour(FREE));
+    expect(textes(r)[1]).toMatch(/412 utilisés aujourd’hui, remise à zéro du jour à minuit/);
+  });
+
+  it('🔴 un outil qui rend des blocs (une image) garde ses blocs, la ligne les suit', async () => {
+    const r = await appeler({ ...CLE, plafondDuJour: FREE }, 'lecture_en_image');
+    expect(r.content[0]).toEqual({ type: 'image', data: 'AAAA', mimeType: 'image/png' });
+    expect(textes(r)).toEqual([lignePlafondDuJour(FREE, { courteAvantLeSeuil: true })]);
+  });
+
+  it('🔴 sans état du jour (un Pro, une agence, le CSM de la console) : aucune ligne, le résultat seul', async () => {
+    for (const ctx of [CLE, { ...CLE, plafondDuJour: null }, { ...CLE, via: 'csm' } as ContexteMcp]) {
+      const r = await appeler(ctx, 'lecture_quelconque', monter({ offre: 'pro' }));
+      expect(r.content).toHaveLength(1);
+      expect(JSON.stringify(r)).not.toMatch(/Plafond|par heure|par jour/);
+    }
+  });
+
+  it('🔴 un refus garde sa propre phrase : ni un refus d’offre ni un refus de plafond ne portent la ligne', async () => {
+    const horsOffre = await appeler({ ...CLE, plafondDuJour: FREE }, 'lecture_hors_offre');
+    expect(horsOffre.isError).toBe(true);
+    expect(JSON.stringify(horsOffre)).not.toMatch(/Plafonds :|utilisés aujourd’hui/);
+    const auPlafond = await appeler({ ...CLE, plafondDuJour: ATTEINT }, 'lecture_quelconque');
+    expect(auPlafond.isError).toBe(true);
+    expect(textes(auPlafond)[0]).toBe(phrasePlafondDuJour(1000));
+    expect(JSON.stringify(auPlafond)).not.toMatch(/utilisés aujourd’hui/);
+  });
+});
+
+describe('à un client à qui aucune offre ne se dit (ceux d’OpenAI)', () => {
+  /** Ni la formule suivante, ni ce qu'elle ouvre, ni l'adresse de l'Offre de la console. */
+  const SANS_OFFRE = /Solo|Pro\b|Business|250|5.000|15 €|\/offre/;
+
+  it('🔴 la ligne courte reste telle quelle : elle ne dit que les limites de l’espace', async () => {
+    const avec = await appeler({ ...CLE, plafondDuJour: FREE }, 'lecture_quelconque');
+    const sans = await appeler({ ...CLE, sansVente: true, plafondDuJour: FREE }, 'lecture_quelconque');
+    expect(textes(sans)).toEqual(textes(avec));
+    expect(textes(sans)[1]).not.toMatch(SANS_OFFRE);
+  });
+
+  it('🔴 la ligne complète dit qu’une autre formule relève ces limites, sans la nommer, avec la page des tarifs', async () => {
+    await avecSolo(true, async () => {
+      for (const [nom, etat] of [['get_account_status', FREE], ['lecture_quelconque', { ...FREE, consomme: 900 }]] as const) {
+        const ligne = textes(await appeler({ ...CLE, sansVente: true, plafondDuJour: etat }, nom))[1]!;
+        expect(ligne, nom).toMatch(new RegExp(`utilisés aujourd’hui, remise à zéro du jour à minuit \\(heure de Paris\\)\\. Une autre formule relève ces limites : ${PAGE_TARIFS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+        expect(ligne, nom).not.toMatch(SANS_OFFRE);
+        expect(ligne, nom).not.toMatch(SORTIE_GRATUITE);
+        // Pour tout autre client, rien ne change : la formule et l'adresse de l'Offre.
+        const pourLesAutres = textes(await appeler({ ...CLE, plafondDuJour: etat }, nom))[1]!;
+        expect(pourLesAutres, nom).toBe(lignePlafondDuJour(etat));
+        expect(pourLesAutres, nom).toMatch(/Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/.*\/offre$/);
+      }
+    });
+  });
+
+  it('🔴 le refus du jour et celui de l’heure : « une autre formule relève cette limite », la page des tarifs, rien d’autre', async () => {
+    await avecSolo(true, () => {
+      for (const [etat, debut] of [[ATTEINT, /^Limite du jour atteinte : 1.000 appels par jour en offre Free, remise à zéro à minuit \(heure de Paris\)\. /], [HEURE_PLEINE, /^Limite de l’heure atteinte : 100 appels par heure en offre Free\. /]] as const) {
+        const sans = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 1, method: 'tools/call' }, etat, true));
+        expect(sans.isError).toBe(true);
+        expect(textes(sans)[0]).toMatch(debut);
+        expect(textes(sans)[0]!.endsWith(`Une autre formule relève cette limite : ${PAGE_TARIFS}`)).toBe(true);
+        expect(JSON.stringify(sans)).not.toMatch(SANS_OFFRE);
+        expect(JSON.stringify(sans)).not.toMatch(SORTIE_GRATUITE);
+        expect(sans.structuredContent).toMatchObject({ code: 'plan_limit', action: PAGE_TARIFS });
+        // Pour tout autre client, la formule suivante et l'adresse de l'Offre, comme avant.
+        const avec = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 1, method: 'tools/call' }, etat, false));
+        expect(textes(avec)[0]).toBe(etat.refuse === 'heure' ? phrasePlafondDeLHeure(100) : phrasePlafondDuJour(1000));
+        expect(textes(avec)[0]).toMatch(/La formule Solo \(15 € HT par mois\) en permet (250|5.000) : https?:\/\/.*\/offre$/);
+        expect(avec.structuredContent).toMatchObject({ action: adresseOffre() });
+      }
+    });
+  });
+
+  it('🔴 le même refus par un contexte sans vente, hors de la route : aucun outil exécuté, aucune formule', async () => {
+    await avecSolo(true, async () => {
+      const r = await appeler({ ...CLE, sansVente: true, plafondDuJour: ATTEINT }, 'lecture_quelconque');
+      expect(r.isError).toBe(true);
+      expect(JSON.stringify(r)).not.toMatch(SANS_OFFRE);
+      expect(JSON.stringify(r)).toContain(PAGE_TARIFS);
+    });
+  });
+});

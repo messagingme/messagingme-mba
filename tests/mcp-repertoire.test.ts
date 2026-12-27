@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { OUTILS, type ProprieteEntree } from '../src/mcp/outils';
-import { INSTRUCTIONS_MCP, traiterMessage } from '../src/mcp/serveur';
+import { INSTRUCTIONS_MCP, instructionsMcp, traiterMessage } from '../src/mcp/serveur';
 import type { DepsMcp } from '../src/mcp/outils';
 import { ACTION_WEBHOOK, ACTION_WEBHOOK_EN } from '../src/mcp/outils-agent';
 
@@ -21,7 +21,13 @@ import { ACTION_WEBHOOK, ACTION_WEBHOOK_EN } from '../src/mcp/outils-agent';
  * listes (à toute profondeur) et dans chaque forme d'un élément (`oneOf`, le format de Meta d'un modèle, B10, livraison 9a).
  */
 function textesDe(): Array<{ ou: string; texte: string }> {
-  const textes: Array<{ ou: string; texte: string }> = [{ ou: 'instructions du serveur', texte: INSTRUCTIONS_MCP }];
+  // Les instructions telles qu'un client les lit : le texte commun, puis la phrase des plafonds d'appels, avant et après
+  // sa date d'application (`instructionsMcp`).
+  const textes: Array<{ ou: string; texte: string }> = [
+    { ou: 'instructions du serveur', texte: INSTRUCTIONS_MCP },
+    { ou: 'instructions du serveur, avant la date des plafonds', texte: instructionsMcp(Date.UTC(2026, 11, 27, 12)) },
+    { ou: 'instructions du serveur, après la date des plafonds', texte: instructionsMcp(Date.UTC(2026, 11, 30, 12)) },
+  ];
   const proprietes = (chemin: string, props: Record<string, ProprieteEntree> | undefined): void => {
     for (const [cle, p] of Object.entries(props ?? {})) {
       textes.push({ ou: `${chemin}.${cle}`, texte: p.description });

@@ -453,10 +453,14 @@ export class PlafondEspace {
       // L'HEURE d'une formule qui vend ses appels : le refus nomme la formule suivante, son prix et l'adresse de l'offre,
       // sous le même code de débit. Sur `/mcp`, il se rend en résultat d'outil, comme celui du jour.
       const vendue = heureVendue && bloquante.nom === 'heure' ? corpsRefusPlafondDeLHeure(bloquante.max) : null;
-      if (vendue !== null) {
+      // 🔴 Qui rend le refus lui-même (`/mcp`) et a épuisé sa borne de refus rendus reçoit le 429 de DÉBIT d'avant, sans
+      // formule : la garde ne sait pas si son client est de ceux à qui aucune offre ne se dit (`DireLePlafond`), et les
+      // refus rendus juste avant ont déjà dit la formule à qui pouvait la lire.
+      const rendu = suivi?.rendLeRefus === true && maxJour !== null;
+      if (vendue !== null && (!rendu || await this.refusRendable(tenantId))) {
         const attenteMs = bloquante.etat.finMs - verdict.maintenantMs;
-        if (suivi?.rendLeRefus === true && maxJour !== null && await this.refusRendable(tenantId)) {
-          suivi.noter({
+        if (rendu) {
+          suivi?.noter({
             max: maxJour, consomme: null, desLe: null, maxHeure: bloquante.max, refuse: 'heure', attenteS: Math.max(1, Math.ceil(attenteMs / 1000)),
           });
           return true;

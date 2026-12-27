@@ -582,10 +582,15 @@ describe('le plafond par HEURE qui se vend avec le jour : 100 en Free, 250 en So
     const suivi: SuiviDuJour = { noter: () => {}, rendLeRefus: true };
     await passer(p, 100);
     for (let i = 1; i <= REFUS_RENDUS_PAR_MINUTE; i += 1) expect((await appel(p, 'appel', suivi)).ok, `refus rendu ${i}`).toBe(true);
+    // Au-delà de la borne : le 429 de DÉBIT d'avant, sans formule. La garde ne sait pas si son client est de ceux à qui
+    // aucune offre ne se dit, et les refus rendus juste avant ont déjà dit la formule à qui pouvait la lire.
     const au_dela = await appel(p, 'appel', suivi);
     expect(au_dela.ok).toBe(false);
     expect(au_dela.statusCode).toBe(429);
-    expect(au_dela.body).toEqual(corpsRefusPlafondDeLHeure(100));
+    expect(au_dela.body).toEqual({ error: 'trop de requêtes : plafond de l’espace atteint, 100 appels par heure', code: 'rate_limited' });
+    expect(JSON.stringify(au_dela.body)).not.toMatch(/Solo|Pro\b|offre|upgradeUrl/);
+    // Sans personne pour rendre le refus (`/v1`), le même plafond garde son 429 qui nomme la formule.
+    expect((await appel(p)).body).toEqual(corpsRefusPlafondDeLHeure(100));
     // La minute suivante en rend de nouveau.
     h.avancer(60_000);
     expect((await appel(p, 'appel', suivi)).ok).toBe(true);

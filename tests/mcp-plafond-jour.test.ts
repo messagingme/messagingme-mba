@@ -53,12 +53,14 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
     expect((refusDuPlafondDuJour({ jsonrpc: '2.0', id: 'abc', method: 'tools/call' }, ATTEINT, false) as { id: string }).id).toBe('abc');
   });
 
-  it('🔴 sans vente (un client d’OpenAI) : la même phrase, la page des tarifs à la place de l’Offre de la console, comme tout refus d’offre', () => {
+  it('🔴 sans vente (un client d’OpenAI) : la limite, « une autre formule » sans la nommer, et la page des tarifs à la place de l’Offre de la console', () => {
     const r = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 1, method: 'tools/call' }, ATTEINT, true));
     const tout = JSON.stringify(r);
     expect(tout).not.toContain(adresseOffre());
     expect(tout).toContain(PAGE_TARIFS);
-    expect(r.content[0]!.text).toBe(phrasePlafondDuJour(1000).replace(adresseOffre(), PAGE_TARIFS));
+    expect(r.content[0]!.text).toBe(phrasePlafondDuJour(1000, { sansOffre: true }).replace(adresseOffre(), PAGE_TARIFS));
+    expect(r.content[0]!.text).toMatch(/Une autre formule relève cette limite : /);
+    expect(tout).not.toMatch(/Solo|Pro\b/);
     expect(r.structuredContent).toMatchObject({ code: 'plan_limit', action: PAGE_TARIFS });
   });
 
@@ -68,10 +70,11 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
     expect(r.content[0]!.text).toBe(phrasePlafondDeLHeure(100));
     expect(r.content[0]!.text).toMatch(/^Limite de l’heure atteinte : 100 appels par heure en offre Free\./);
     expect(r.structuredContent).toEqual({ code: 'plan_limit', message: phrasePlafondDeLHeure(100), retry_after_s: 1_800, action: adresseOffre(), cause: 'rate_limited' });
-    // Sans vente : la page des tarifs, comme pour le jour.
+    // Sans vente : la page des tarifs, et aucune formule nommée, comme pour le jour.
     const sans = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 7, method: 'tools/call' }, HEURE_PLEINE, true));
     expect(JSON.stringify(sans)).not.toContain(adresseOffre());
-    expect(sans.content[0]!.text).toBe(phrasePlafondDeLHeure(100)!.replace(adresseOffre(), PAGE_TARIFS));
+    expect(sans.content[0]!.text).toBe(phrasePlafondDeLHeure(100, { sansOffre: true })!.replace(adresseOffre(), PAGE_TARIFS));
+    expect(JSON.stringify(sans)).not.toMatch(/Solo|Pro\b/);
   });
 
   it('un message sans identifiant ne reçoit rien : il n’y a personne à qui répondre', () => {
@@ -92,7 +95,7 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
   });
 });
 
-describe('la ligne du plafond du jour, redite par trois lectures', () => {
+describe('la ligne complète du plafond du jour, toujours redite par trois lectures', () => {
   it('ce sont trois lectures du catalogue : l’état du compte, l’offre, la mise en service', () => {
     expect([...OUTILS_QUI_DISENT_LE_PLAFOND].sort()).toEqual(['get_account_status', 'get_plan', 'get_setup_state']);
     for (const nom of OUTILS_QUI_DISENT_LE_PLAFOND) expect(OUTILS.find((o) => o.nom === nom)?.scope, nom).toBe('mcp:read');
@@ -139,12 +142,14 @@ describe('la ligne du plafond du jour, redite par trois lectures', () => {
     expect((plan as { error?: { message: string } }).error?.message).toMatch(/outil inconnu ou non autorisé/);
     const compte = await appeler(deps, ctx, 'get_account_status');
     const ligne = compte.content.map((b) => b.text).find((t) => t.startsWith('Plafonds'));
-    expect(ligne).toBe(lignePlafondDuJour(EN_COURS).replace(adresseOffre(), PAGE_TARIFS));
+    expect(ligne).toBe(lignePlafondDuJour(EN_COURS, { sansOffre: true }).replace(adresseOffre(), PAGE_TARIFS));
+    expect(ligne).toMatch(/Une autre formule relève ces limites : /);
+    expect(ligne).not.toMatch(/Solo|Pro\b/);
     expect(JSON.stringify(compte)).not.toContain(adresseOffre());
     expect(lus).toEqual(['compte']);
   });
 
-  it('un outil qui n’est pas de la liste ne porte pas la ligne', async () => {
+  it('la liste des outils, elle, ne porte aucune ligne (celle de chaque appel : `tests/mcp-plafonds-dits.test.ts`)', async () => {
     const { deps } = monter('base');
     const r = await traiterMessage(deps, { ...CLE, plafondDuJour: EN_COURS }, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
     expect(JSON.stringify(r)).not.toMatch(/Plafond/);
@@ -199,6 +204,8 @@ describe('par la route `/mcp`, avec l’état que la garde a compté', () => {
     const { r } = await parLaRoute({ etat: ATTEINT, client: { id: 'https://chatgpt.com/oauth/fiche', hote: 'chatgpt.com', nom: 'ChatGPT' } });
     expect(r.body).not.toContain(adresseOffre());
     expect(r.body).toContain(PAGE_TARIFS);
+    expect(r.body).not.toMatch(/Solo|Pro\b/);
+    expect(resultatDe(r.json()).content[0]!.text).toMatch(/Une autre formule relève cette limite : /);
     expect(resultatDe(r.json()).isError).toBe(true);
   });
 
