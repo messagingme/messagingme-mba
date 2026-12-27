@@ -96,6 +96,8 @@ import { PgWorkflowRunStore } from './workflow/run-store.pg';
 import { creerControleDuFil } from './inbox/fil';
 import { creerListeDeLAgent } from './mba/liste';
 import { tenter } from './lib/tenter';
+import { creerAlerteRemplacements } from './crm/alerte-remplacements';
+import { sendTelegram } from './ops/telegram';
 import { PgListeStore } from './mba/liste.pg';
 import { PgVerrousCourts } from './db/verrous-courts.pg';
 import { PgCompteurDebit } from './db/debit.pg';
@@ -270,7 +272,8 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     async (tenant) => limiteContactsDe(await offres.offreDe(tenant)),
     annonceHubspotStop ?? undefined,
     // Le plus ancien laisse sa place (lot 2 du 2026-11-24), après le `commit` de sa purge : le retrait chez Meta des lignes
-    // de la liste de l'agent, puis la trace de l'espace, chacun isolé. `listeDeLAgent` et `auditStore` naissent plus bas,
+    // de la liste de l'agent, la trace de l'espace, puis l'alerte à l'équipe quand ce sont des entrants qui purgent
+    // (`alerteRemplacements`), chacun isolé. `listeDeLAgent`, `auditStore` et `alerteRemplacements` naissent plus bas,
     // cette fonction ne s'appelle qu'en service.
     async (r) => {
       if (r.listeAgent.length > 0) await tenter('remplacement : retrait chez Meta en échec', () => listeDeLAgent.oublierChezMeta(r.tenantId, r.listeAgent));
@@ -278,6 +281,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
         r.tenantId, { userId: null, email: null }, 'contacts.remplaces', { kind: 'tenant', id: r.tenantId },
         { nombre: r.contactIds.length, contactIds: r.contactIds, chemin: r.chemin, effacement: r.effacement },
       ));
+      await tenter('remplacement : alerte ignorée', () => alerteRemplacements(r));
     },
   );
   // Les définitions de champs : l'API les écrit (import, API publique), le worker déclare les champs « Pub » la
@@ -318,12 +322,19 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   /**
    * Le compteur des plafonds de débit (`src/db/debit.ts`, migration 0186) : ce qui doit être tenu au TOTAL de toutes
    * les copies de l'API (l'API publique par espace, les opérations coûteuses, la connexion, l'usage de `/ops`). L'API
-   * compte, le worker efface les fenêtres échues. Aucun cache ici : la mémoire des fenêtres pleines, propre à une
+   * compte, le worker efface les fenêtres échues ; il y compte aussi les contacts remplacés par des entrants (`alerteRemplacements`). Aucun cache ici : la mémoire des fenêtres pleines, propre à une
    * copie, est posée par `buildServer`.
    */
   const compteurDebit = new PgCompteurDebit(pool);
   const phoneStatusStore = new PgPhoneStatusStore(pool);
   const opsStore = new PgOpsStore(pool, config.PGBOSS_SCHEMA);
+  // Les contacts remplacés par des entrants (WhatsApp ou Live Chat), comptés par espace et par jour dans le compteur
+  // partagé : l'équipe est prévenue au franchissement du seuil. Appelée par la suite d'un remplacement, plus haut.
+  const alerteRemplacements = creerAlerteRemplacements({
+    compteur: compteurDebit,
+    alerter: (texte) => { void sendTelegram(`[mba] ${texte}`); },
+    nomDeLEspace: (tenant) => opsStore.getTenantName(tenant),
+  });
   const heartbeatStore = new PgWorkerHeartbeatStore(pool);
   const workflowStore = new PgWorkflowStore(pool);
   const automationStore = new PgAutomationStore(pool, async (tenant) => (await offres.offreDe(tenant)).droits.limites.automations);

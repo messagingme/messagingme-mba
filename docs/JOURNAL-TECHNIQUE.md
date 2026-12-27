@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : l'équipe est prévenue quand des entrants font remplacer beaucoup de contacts
+
+Décision de Julien : « le plus ancien laisse sa place » garde sa mécanique, on y ajoute seulement une alerte.
+
+- **Ce qui compte** : les remplacements du chemin `entrant` (WhatsApp, Live Chat), où le rythme ne dépend pas de l'espace. Un
+  import, une création dans la console ou par l'API sont ses propres gestes : ils ne comptent pas.
+- **Une alerte par espace et par jour, sans retenue à tenir** : elle part à l'appel qui franchit le seuil, jamais aux suivants. Le
+  compte vit dans le compteur partagé, donc il est le même pour toutes les copies de l'API et pour les deux workers.
+- **Le seuil (50) est une constante choisie sans mesure de production** : à ajuster si elle sonne pour un espace qui tourne
+  normalement.
+
 ## 2026-12-26 : la fonction JS d'un client ne tourne plus dans la boucle d'événements
 
 Relevé par l'audit de sécurité du jour : les deux plafonds du bac à sable (`src/workflow/fonction-js.ts`) ne tenaient pas. Aucune

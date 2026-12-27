@@ -6499,7 +6499,11 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   serait tracée et retirée chez Meta même si l'appelant annulait ; le rattrapage compte alors « au-delà du plafond ».
   Après le `commit`, `apresRemplacement` (`src/socle.ts`) retire chez Meta les lignes de la liste de l'agent, puis écrit
   `contacts.remplaces` au journal de l'espace : le nombre, les identifiants internes et le chemin (`entrant`, `import`,
-  `console`, `api`), jamais un numéro ni un nom. Le quota des suppressions du jour ne s'applique pas (il ne vaut qu'en
+  `console`, `api`), jamais un numéro ni un nom. Pour le chemin `entrant` seulement (WhatsApp ou Live Chat : le rythme ne
+  dépend plus de l'espace), `alerteRemplacements` (`src/crm/alerte-remplacements.ts`) compte ensuite les fiches purgées par
+  espace et par jour (UTC) dans le compteur partagé, et prévient l'équipe par Telegram à l'appel qui franchit
+  `SEUIL_REMPLACEMENTS_ENTRANTS` : une alerte par espace et par jour, la même pour toutes les copies et les deux workers.
+  Le quota des suppressions du jour ne s'applique pas (il ne vaut qu'en
   Free, où l'option n'existe pas). Réglée par `PATCH /tenants/:tenantId/settings/contacts-remplacer-anciens` (un
   administrateur, 409 `offre_business_requise` hors Business et Entreprise, décocher passe toujours) et par la fiche
   d'offre de `/ops` (`remplacerAnciens`, tracée). Les aperçus le disent : l'import CSV rend `remplacement { nouveaux,
