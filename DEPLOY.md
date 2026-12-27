@@ -307,6 +307,12 @@ du visiteur, pour un écran qui annonce des euros. Pour fermer une devise, voir 
 
 Pour fermer : retirer la devise de ces fichiers et déployer. Plus personne n'y entre, les abonnés en place la gardent.
 
+🔴 **Changer un prix d'abonnement n'est PAS remplacer sa variable.** Une révision crée un nouveau prix chez Stripe, et un abonné garde
+l'ancien. Le webhook reconnaît la formule en comparant le prix de l'abonnement à `STRIPE_PRIX_SOLO_*` et `STRIPE_PRIX_PRO_*`
+(`formuleDuPrix`, `src/index.ts`), une seule valeur par variable : la remplacer rend l'abonné en place inconnu. Les utilisateurs et les
+packs de contacts payés en plus se reconnaissent de la même façon. D'abord le code qui accepte plusieurs prix (`todo.md`, « Avant la
+première révision d'un prix d'abonnement »), ensuite la variable.
+
 ## ⚠️ Retour arrière d'une image d'avant « écrire en premier » (migration 0252, lot B de 2026-10-23-shopify-numero-qr)
 
 Une fois des messages Shopify réglés en TEXTE (`shopify_messages.texte`, filière application), une image d'avant ce lot
