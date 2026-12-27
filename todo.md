@@ -25,6 +25,19 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
 - **Une clé de `/v1` chez le client d'une agence** reçoit, au refus, notre formule et notre adresse d'offre, comme tout
   refus d'offre de `/v1` ; `/mcp` et les e-mails sont à sa marque ou muets.
 
+## 🟡 Avant la première révision d'un prix d'abonnement (reste du plan des prix par devise, 2026-12-27)
+
+Plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`, fin de la tâche 9. Les cinq devises sont en vente ; rien de ceci ne presse tant
+qu'aucun prix ne change.
+
+- **Plusieurs prix reconnus par variable, OBLIGATOIRE avant de changer un prix.** Stripe refuse de changer un montant posé : une révision crée
+  un nouveau prix, et un abonné garde l'ancien. Chaque `STRIPE_PRIX_*` d'abonnement accepte alors une liste, le premier vendu, les suivants
+  reconnus dans `gestion-pro.ts`, `sieges.ts`, les packs de contacts et la ligne de crédit. Sans cela, les abonnés en place ne seraient plus
+  reconnus.
+- **`npm run prix:cours`** : lire les cours de la BCE et signaler tout prix passé sous son équivalent en euros. Julien décide, rien ne change
+  seul. Première relecture utile : avec la grille de Meta du 1er avril 2027. La livre turque est celle qui bouge.
+- **À chaque révision** : `npm run vitrine:prix` pour le site, puis la grille des consignes de l'agent IA du site (script dans `docs/prive/outils`).
+
 ## 🔴 Au 1er janvier 2027 : la grille de Meta et le taux du dollar du simulateur de coûts
 
 La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne signale qu'ils ont vieilli. Si Meta publie une
