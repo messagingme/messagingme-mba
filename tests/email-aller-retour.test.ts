@@ -73,6 +73,14 @@ describe('le mail d’un scénario et son adresse de réponse', () => {
   });
 });
 
+it('🔴 la réception coupée sur l’instance (domaine vide) : le mail part comme avant, à tous ensemble, et aucun fil ne s’ouvre', async () => {
+  const m = monter({ domaine: async () => null });
+  await m.envoyer(['lea@exemple.fr', 'ventes@boutique.test']);
+  expect(m.partis).toEqual([{ to: 'lea@exemple.fr', bcc: ['ventes@boutique.test'], subject: 'Devis', text: 'Mardi ?' }]);
+  expect(m.fils.ouvrir).not.toHaveBeenCalled();
+  expect(m.fils.inscrireEnvoi).not.toHaveBeenCalled();
+});
+
 it('l’adresse de réponse et son jeton se relisent, quels que soient la casse et le domaine', () => {
   expect(adresseDeReponse(JETON, 'reponses.exemple.test')).toBe(REPONSE);
   expect(jetonDeLAdresse(REPONSE.toUpperCase())).toBe(JETON);

@@ -464,7 +464,10 @@ export const schema = z.object({
    * (`ops/cloudflare/reception-email/`) ; vide, la porte refuse tout et le réglage d'une boîte ne s'allume pas. Posé sur l'API seule.
    */
   EMAIL_ENTRANT_SECRET: z.string().trim().default(''),
-  /** Le domaine des adresses de réponse, chez nous. Celui des espaces d'agence se dérive de `DOMAINE_AGENCES`. */
+  /**
+   * Le domaine des adresses de réponse, chez nous ; celui des espaces d'agence se dérive de `DOMAINE_AGENCES`. Sur l'API ET les workers.
+   * 🔴 Vide : le levier d'arrêt. Plus aucun e-mail ne part avec une adresse de réponse à nous, et le réglage ne s'allume plus.
+   */
   EMAIL_REPONSES_DOMAINE: z.string().trim().toLowerCase().default('reponses.messagingme.app'),
   /**
    * La clé SECRÈTE du widget Cloudflare Turnstile (lot identité B) : le défi anti-robot de la demande d'un lien

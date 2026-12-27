@@ -837,7 +837,7 @@ async function main(): Promise<void> {
   // Les réponses aux e-mails des scénarios (0394) : les fils, et ce qui permet d'allumer le réglage d'une boîte.
   const filsEmail = new PgFilsEmail(pool);
   const reponsesEmail: ReponsesEmailDep = {
-    pretes: config.EMAIL_ENTRANT_SECRET !== '',
+    pretes: config.EMAIL_ENTRANT_SECRET !== '' && config.EMAIL_REPONSES_DOMAINE !== '',
     comprises: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('email_aller_retour'),
   };
   // La lecture des fils par l'API et par Claude (lot 13) : un magasin en lecture seule, filtré sur l'espace.

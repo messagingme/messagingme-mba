@@ -5050,6 +5050,54 @@ SMTP (`toutes('email')`).
   connexion réussit et chaque envoi rend 403), et l'adresse `/settings/email/gmail` de chaque origine de la console
   déclarée parmi les adresses de retour du client OAuth.
 
+### Les réponses par e-mail dans l'Inbox (migration 0394)
+
+Un contact répond à l'e-mail d'un scénario, sa réponse arrive dans sa conversation, l'équipe lui répond par e-mail depuis
+l'Inbox (plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`). Fonction d'offre `email_aller_retour`
+(Business et Entreprise) ; `email`, l'envoi seul, reste au Pro.
+
+- **le rangement** : `email_accounts.reponses_dans_inbox` (l'interrupteur de la boîte), `email_fils` (un jeton par
+  e-mail envoyé : il désigne l'espace, la conversation et la boîte, et garde de quoi répondre dans le même fil),
+  `conversation_emails` (les e-mails, envoyés et reçus), `conversations.email_a_traiter_le` (un e-mail reçu attend
+  quelqu'un).
+- 🔴 **les e-mails ne sont pas dans `conversation_messages`**, et c'est ce qui les rend invisibles PAR CONSTRUCTION à la
+  fenêtre de 24 heures, à l'agent IA, à l'analyse, aux statistiques, à l'API publique et à HubSpot, qui lisent tous
+  cette table. `tests/email-inventaire.test.ts` refuse un fichier de plus qui nommerait les tables des e-mails.
+- **l'envoi** (`src/email/aller-retour.ts`) : quand la boîte range les réponses, que l'offre le comprend et qu'un domaine
+  de réponse existe, le destinataire dont l'adresse est celle du champ `email` de la fiche reçoit un e-mail à lui, avec
+  `Reply-To: reponse+<jeton>@<domaine>`, et l'envoi s'inscrit dans sa conversation. Les autres destinataires du bloc
+  reçoivent le leur ensemble, sans cette adresse : elle ouvrirait la conversation d'un autre. Le fil s'ouvre AVANT
+  l'envoi ; une base qui ne répond pas laisse partir le mail sans adresse de réponse.
+- **la réception** : Cloudflare Email Routing remet le message au Worker `reception-email`
+  (`ops/cloudflare/reception-email/`), qui le signe et le poste à `POST /webhooks/email-entrant`
+  (`src/http/webhook-email.ts`, classe `signature-service`). Deux contrôles, dans cet ordre : la **clé de la porte**
+  (`x-mm-porte`, l'instant signé), vérifiée sur les en-têtes avant de lire un octet du corps ; puis la **signature**
+  (`x-mm-signature` : l'instant, le destinataire, l'expéditeur et l'empreinte du corps), sur le message brut. Cinq
+  minutes de tolérance. Secret vide : tout est refusé.
+- **les réponses de la porte** : 200 (rangé, déjà reçu, ou écarté), 410 (adresse inconnue : le Worker refuse le message
+  et l'expéditeur en est prévenu par son propre serveur), 503 (plafond atteint : le Worker réessaie, puis échoue, ce qui
+  fait réessayer Cloudflare). Aucune file : la porte écrit en base, et une panne se rejoue depuis le Worker.
+- **le traitement** (`src/email/entrant.ts`, `src/email/lecture.ts`) : le texte neuf est séparé de l'historique cité
+  (les deux se gardent) ; une réponse automatique d'absence est écartée ; un message se dédoublonne sur son
+  `Message-ID`, ou sur son contenu quand il n'en a pas (`conversation_emails_recu_unique`) ; un STOP seul écrit
+  `opted_out` avec la source `email_stop`, AVANT l'inscription, pour qu'une panne fasse tout rejouer. Plafonds : 30
+  messages par heure et par fil, 2 000 par heure et par espace (`compteurs_debit`).
+- **les pièces jointes** passent par `deposerPiece`, le dépôt des fichiers du Live Chat : mêmes types acceptés, même
+  quota, purge à sept jours. Cinq par e-mail au plus ; une pièce refusée reste nommée dans la ligne, avec sa raison.
+  Elles se lisent par `GET /tenants/:tenantId/conversations/:conversationId/emails/:emailId/pieces/:rang`, en pièce
+  jointe et sans type deviné (`enTetesMedia`).
+- **dans l'Inbox** : le fil mêle messages et e-mails par date (`lireEmailsDuFil`) ; `A_TRAITER_SQL` et la cloche
+  (`src/inbox/guet.pg.ts`) comptent un e-mail qui attend, même quand un scénario ou un agent tient la conversation. La
+  réponse (`POST .../reply-email`, `envoyerEmailDansLeFil`) part par la boîte du fil, avec `In-Reply-To` et
+  `References`, sans fenêtre de 24 heures et SANS prendre la conversation. La traduction du fil saute les e-mails : elle
+  se range sur `conversation_messages`, donc elle serait repayée à chaque lecture.
+- **les deux leviers** : `EMAIL_ENTRANT_SECRET` vide ferme la porte et empêche d'allumer l'interrupteur d'une boîte ;
+  `EMAIL_REPONSES_DOMAINE` vide (API et workers) fait repartir tous les e-mails sans adresse de réponse à nous, agences
+  comprises (`domaineReponses`). Le second est celui d'une urgence : le premier seul laisserait partir des e-mails dont
+  la réponse serait refusée.
+- **les agences** : leurs marchands ont leurs adresses sous `reponses.<DOMAINE_AGENCES>`. Une règle Email Routing par
+  zone, le même Worker pour les deux.
+
 ### Les tables `woocommerce_*` (l'intégration WooCommerce)
 
 Une boutique WooCommerce se branche par l'écran « Approuver » de son propre WordPress, sans extension (migration 0347,

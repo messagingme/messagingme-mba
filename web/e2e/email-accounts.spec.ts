@@ -19,7 +19,7 @@ function baseAccount(over: Partial<Account> = {}): Account {
   };
 }
 
-async function mockPage(page: import('@playwright/test').Page, accounts: Account[]) {
+async function mockPage(page: import('@playwright/test').Page, accounts: Account[], o: { reponsesDisponibles?: boolean; offre?: unknown } = {}) {
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
   const created: Account[] = [];
   const patched: Array<{ id: string; body: Record<string, unknown> }> = [];
@@ -57,7 +57,8 @@ async function mockPage(page: import('@playwright/test').Page, accounts: Account
       deletedIds.push(id);
       return json({ ok: true });
     }
-    if (path.includes('/email/accounts')) return json({ accounts });
+    if (path.includes('/email/accounts')) return json({ accounts, ...(o.reponsesDisponibles ? { reponsesDisponibles: true } : {}) });
+    if (o.offre !== undefined && path.endsWith('/offre')) return json(o.offre);
     if (path.endsWith('/me')) return json({ email: 'admin@e2e.test', name: 'Jean Test', role: 'admin' });
     return json({});
   });
@@ -292,5 +293,75 @@ test.describe('Réglages : boîtes email (Gmail)', () => {
     await mockGmail(page, [boiteGmail({ accesRetireLe: '2026-12-06T09:00:00.000Z' })], true);
     await page.goto('/settings/email');
     await expect(page.getByText('Accès retiré')).toBeVisible();
+  });
+});
+
+/** Une vue d'offre où « Recevoir les réponses dans l'Inbox » ouvre au Business, comme le serveur la rend. */
+const PRO_F = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
+const BUSINESS_F = [...PRO_F, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux', 'email_aller_retour'];
+const LIMITES = {
+  utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,
+  adressesWebhook: 10, journalWebhooksJours: 30, conservationJours: 90, badge: false, numeroInclus: true,
+};
+const GRILLE = {
+  free: { fonctions: [], limites: LIMITES }, pro: { fonctions: PRO_F, limites: LIMITES }, business: { fonctions: BUSINESS_F, limites: LIMITES },
+  entreprise: { fonctions: [...BUSINESS_F, 'analyse_avancee', 'publicites', 'chaines', 'crm', 'rcs', 'performance_lab'], limites: LIMITES },
+};
+const vueOffre = (offre: 'pro' | 'business') => ({
+  offre, ...GRILLE[offre], usage: { envoisModelesMois: null, contacts: 10, automations: 1, membres: 2 }, grille: GRILLE, upgradeUrl: 'https://console.e2e.test/offre',
+});
+
+test.describe('Recevoir les réponses dans l’Inbox (2026-12-27)', () => {
+  test('🔴 une boîte neuve en Business part avec le réglage allumé ; sur une boîte en place, il ne part que si on le change', async ({ page }) => {
+    const accounts: Account[] = [baseAccount({ reponsesDansInbox: false })];
+    const { created, patched } = await mockPage(page, accounts, { reponsesDisponibles: true, offre: vueOffre('business') });
+    await page.goto('/settings/email');
+    await page.getByRole('cell', { name: 'Support', exact: true }).waitFor();
+    await expect(page.getByTestId('boite-reponses-a1')).toHaveCount(0);
+
+    // Éditer sans y toucher : le réglage ne part pas avec le reste du formulaire.
+    await page.getByRole('button', { name: 'Modifier' }).click();
+    await expect(page.getByTestId('email-account-reponses-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('email-account-label').fill('Support (renommé)');
+    await page.getByTestId('email-account-save').click();
+    await expect.poll(() => patched.length).toBe(1);
+    expect(patched[0]!.body).not.toHaveProperty('reponsesDansInbox');
+
+    // L'allumer : il part, et la liste le dit.
+    await page.getByRole('button', { name: 'Modifier' }).click();
+    await page.getByTestId('email-account-reponses-toggle').click();
+    await page.getByTestId('email-account-save').click();
+    await expect.poll(() => patched.length).toBe(2);
+    expect(patched[1]!.body).toMatchObject({ reponsesDansInbox: true });
+    await expect(page.getByTestId('boite-reponses-a1')).toBeVisible();
+
+    // Une boîte neuve : allumé d'office.
+    await page.getByRole('button', { name: /Connecter une boîte/i }).click();
+    await expect(page.getByTestId('email-account-reponses-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('email-account-label').fill('Ventes');
+    await page.getByTestId('email-account-host').fill('ssl0.ovh.net');
+    await page.getByTestId('email-account-username').fill('ventes@exemple.fr');
+    await page.getByTestId('email-account-password').fill('s3cret');
+    await page.getByTestId('email-account-from').fill('ventes@exemple.fr');
+    await page.getByTestId('email-account-save').click();
+    await expect.poll(() => created.length).toBe(1);
+    expect(created[0]).toMatchObject({ label: 'Ventes', reponsesDansInbox: true });
+  });
+
+  test('🔴 hors du Business, le réglage ne s’allume pas et dit la formule qui l’ouvre ; sans réception sur l’instance, il n’existe pas', async ({ page }) => {
+    await mockPage(page, [baseAccount({ reponsesDansInbox: false })], { reponsesDisponibles: true, offre: vueOffre('pro') });
+    await page.goto('/settings/email');
+    await page.getByRole('cell', { name: 'Support', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Modifier' }).click();
+    await expect(page.getByTestId('email-account-reponses-toggle')).toBeDisabled();
+    await expect(page.getByTestId('hors-offre-email_aller_retour')).toContainText('Business');
+
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await mockPage(page, [baseAccount()], { offre: vueOffre('business') });
+    await page.goto('/settings/email');
+    await page.getByRole('cell', { name: 'Support', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Modifier' }).click();
+    await expect(page.getByTestId('email-account-label')).toBeVisible();
+    await expect(page.getByTestId('email-account-reponses')).toHaveCount(0);
   });
 });

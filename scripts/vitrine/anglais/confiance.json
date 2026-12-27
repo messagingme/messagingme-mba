@@ -229,7 +229,7 @@
  {"fr":"Hébergement de l’API, de la console, de la base de données et des sauvegardes","en":"Hosting of the API, the console, the database and the backups"},
  {"fr":"Pays-Bas (Amsterdam, UE), société française","en":"Netherlands (Amsterdam, EU), French company"},
  {"fr":"Établi dans l’Union européenne","en":"Established in the European Union"},
- {"fr":"Protection et acheminement du trafic (pare-feu applicatif, anti-DDoS)","en":"Traffic protection and routing (web application firewall, anti-DDoS)"},
+ {"fr":"Protection et acheminement du trafic (pare-feu applicatif, anti-DDoS), réception des réponses par e-mail","en":"Traffic protection and routing (web application firewall, anti-DDoS), receiving email replies"},
  {"fr":"États-Unis","en":"United States"},
  {"fr":"Data Privacy Framework et clauses contractuelles types","en":"Data Privacy Framework and standard contractual clauses"},
  {"fr":"Irlande, contenu des messages stocké en Allemagne","en":"Ireland, message content stored in Germany"},

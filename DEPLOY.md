@@ -563,6 +563,44 @@ relancer à l'aveugle : lire `sudo docker inspect -f '{{.Created}}' mba-api mba-
 `pull` ?), puis un `grep` du changement DANS le conteneur, et refaire le `nginx -s reload`, que la coupure a
 empêché. Ce jour-là, les trois conteneurs avaient été recréés sur le bon code malgré la coupure.
 
+## La réception des e-mails (Cloudflare Email Routing, migration 0394)
+
+Les réponses des contacts aux e-mails des scénarios arrivent par Cloudflare : Email Routing remet chaque message adressé
+à `reponse+<jeton>@reponses.<domaine>` au Worker `reception-email` (`ops/cloudflare/reception-email/`), qui le signe et
+le poste à `https://api.messagingme.app/webhooks/email-entrant`. Offre gratuite de Cloudflare ; un message de plus de
+15 Mo est refusé à son expéditeur.
+
+### Les gestes uniques de Julien, dans cet ordre
+
+1. **Sur chaque zone** (la nôtre, et celle des agences) : Cloudflare > Email > Email Routing, l'activer, puis ajouter le
+   sous-domaine `reponses` (Settings > Subdomains). Cloudflare pose lui-même les enregistrements MX et SPF du sous-domaine.
+2. **Déposer le Worker** : `ops/cloudflare/reception-email/deposer.ps1`, dans PowerShell. Il dépose le Worker, tire un
+   secret, le lui donne, et le laisse dans le presse-papiers. Il n'est ni affiché ni écrit sur le disque.
+3. **Sur chaque zone** : Email Routing > Routing rules, une adresse personnalisée `reponse@reponses.<domaine>`, action
+   « Send to a Worker », `reception-email` ; puis, dans Settings, activer les sous-adresses (les adresses « + »).
+4. **Vérifier que les deux domaines reçoivent** : `Resolve-DnsName -Type MX reponses.<domaine>` rend les serveurs de
+   Cloudflare, pour les deux zones.
+5. **Coller le secret** dans `EMAIL_ENTRANT_SECRET`, sur le conteneur de l'API seulement, comme ses autres secrets.
+
+🔴 **Le secret en DERNIER.** Tant qu'il est vide, aucune boîte ne peut allumer « Recevoir les réponses dans l'Inbox »,
+donc aucun e-mail ne part avec une adresse de réponse. Posé avant que les deux domaines reçoivent, il laisserait partir
+des e-mails dont la réponse serait refusée.
+
+⚠️ Relancer `deposer.ps1` change le secret du Worker : celui du conteneur se recolle aussitôt, sinon chaque réponse
+est refusée (401) et son expéditeur reçoit un avis de non-remise au bout des essais de Cloudflare.
+
+### Couper
+
+`EMAIL_REPONSES_DOMAINE=` (vide), sur le conteneur de l'API ET dans le `.env.prod` de la machine des workers : plus aucun
+e-mail ne part avec une adresse de réponse à nous, et l'interrupteur ne s'allume plus. Les réponses aux e-mails déjà
+partis continuent d'arriver. Retirer la variable ensuite, sinon son défaut ne s'applique jamais.
+
+### Retour arrière d'une image d'avant la 0394
+
+Rien à défaire en base : l'ancien code ignore les colonnes et les tables. Les e-mails déjà partis gardent leur adresse
+de réponse, que l'ancienne image ne sait pas recevoir : la porte rend 404, le Worker échoue, et l'expéditeur reçoit un
+avis de non-remise. Éteindre d'abord les boîtes (`update email_accounts set reponses_dans_inbox = false`).
+
 ## 🔴 Dernière étape OBLIGATOIRE : le contrôle de fumée public
 
 À lancer depuis un checkout qui possède Node et ses dépendances (par exemple le poste de développement) : le VPS

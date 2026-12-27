@@ -58,7 +58,7 @@ export function InboxReponseEmail({ tenantId, conversationId, destinataire, obje
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-ink-500">{t('À', 'To')}</dt>
         <dd className="min-w-0 break-all text-ink-900" data-testid="reponse-email-destinataire">{destinataire ?? '…'}</dd>
-        <dt className="text-ink-500">{t('Objet', 'Subject')}</dt>
+        <dt className="text-ink-500">{t('Sujet', 'Subject')}</dt>
         <dd className="min-w-0 break-words text-ink-900">{/^(re|aw|rv|sv|r|ref)\s*:/i.test(objet) ? objet : `Re: ${objet}`.trim()}</dd>
       </dl>
       <label htmlFor="reponse-email-texte" className="mb-1 mt-4 block text-xs font-medium text-ink-500">{t('Votre message', 'Your message')}</label>

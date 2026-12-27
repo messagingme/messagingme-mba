@@ -14,8 +14,8 @@ import type { SmtpMessage } from './smtp';
 export interface DepsAllerRetour {
   /** Cette boîte range-t-elle les réponses dans l'Inbox (son réglage, et l'offre de l'espace) ? */
   rangeLesReponses(tenantId: string, emailAccountId: string): Promise<boolean>;
-  /** Le domaine des adresses de réponse de cet espace. */
-  domaine(tenantId: string): Promise<string>;
+  /** Le domaine des adresses de réponse de cet espace ; `null` : la réception est coupée sur l'instance, le mail part comme avant. */
+  domaine(tenantId: string): Promise<string | null>;
   fils: Pick<PgFilsEmail, 'ouvrir' | 'inscrireEnvoi'>;
 }
 
@@ -56,6 +56,7 @@ async function ouvrirLeFil(
   try {
     if (!(await deps.rangeLesReponses(e.tenantId, e.emailAccountId))) return null;
     const domaine = await deps.domaine(e.tenantId);
+    if (domaine === null) return null;
     const jeton = await deps.fils.ouvrir(e.tenantId, e.waId, e.emailAccountId, e.message.subject);
     return { jeton, adresse: adresseDeReponse(jeton, domaine) };
   } catch (err) {

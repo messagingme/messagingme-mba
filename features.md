@@ -1271,8 +1271,27 @@ En haut de l'onglet **Historique** d'une fiche contact, deux chiffres face à fa
 
 ## E-mail (menu Tools > SMTP email, menu Contenu > Modèles d'email)
 
-Troisième canal, réservé aux scénarios : il n'existe ni campagne e-mail ni inbox e-mail. Un bloc
-de scénario envoie un mail à l'adresse portée par la fiche du contact.
+Troisième canal. L'envoi est réservé aux scénarios : il n'existe pas de campagne e-mail. Un bloc
+de scénario envoie un mail à l'adresse portée par la fiche du contact, et la réponse du contact peut revenir dans
+l'Inbox, où l'équipe lui répond par e-mail (Business et Entreprise).
+
+- ✅ **Recevoir les réponses dans l'Inbox** (2026-12-27, Business et Entreprise, plan
+  `docs/superpowers/plans/2026-12-27-email-aller-retour.md`) : chaque boîte porte l'interrupteur « Recevoir les réponses
+  dans l'Inbox », dans son formulaire (Tools > SMTP email) ; la liste le dit d'une pastille. Allumé, l'e-mail qu'un
+  bloc envoie à l'adresse du champ « E-mail » de la fiche part avec une adresse de réponse à nous : quand le contact
+  répond, sa réponse arrive dans sa conversation de l'Inbox, qui passe dans « À traiter ».
+  - Allumé d'office sur une boîte connectée en Business ou en Entreprise, éteint sur les boîtes déjà en place. Dans une
+    autre formule, l'interrupteur dit celle qui l'ouvre. Éteint, rien ne change : la réponse part dans la boîte de
+    l'entreprise.
+  - Les autres destinataires du bloc (une adresse fixe, un autre champ de la fiche) reçoivent leur e-mail à part, avec
+    l'adresse de réponse de la boîte : leurs réponses ne viennent pas dans l'Inbox.
+  - Un contact qui répond STOP, seul, est désabonné, comme sur WhatsApp. Une réponse automatique d'absence n'entre pas.
+  - Les pièces jointes d'une réponse sont gardées sept jours, cinq par e-mail au plus ; un message de plus de 15 Mo est
+    refusé, et son expéditeur en est prévenu par sa propre messagerie.
+  - Un e-mail reçu ne déclenche aucune automation et n'arrête ni le scénario ni l'agent IA qui suit le contact sur
+    WhatsApp. L'agent IA, l'analyse, les statistiques, l'API et HubSpot ne lisent pas les e-mails.
+  - Claude règle l'interrupteur (`update_email_account`, `replies_in_inbox`) et lit les e-mails d'une conversation
+    (`get_messages`) ; il ne répond pas encore par e-mail.
 
 - ✅ **Connecter sa boîte** (menu **Tools** > **SMTP email**, admin ; c'était « Boîtes email », dans le menu du
   compte en haut à droite, jusqu'au 2026-10-13) : par « Connecter une boîte SMTP », on
@@ -2216,6 +2235,18 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   « Renvoyer » : le message repart tel quel, ce qui suffit quand la cause était un défaut d'envoi corrigé depuis.
 
 ## Inbox
+
+- **LES E-MAILS DANS LA CONVERSATION** (2026-12-27, Business et Entreprise) : quand une boîte reçoit les réponses dans
+  l'Inbox (Tools > SMTP email), l'e-mail envoyé par un scénario et la réponse du contact s'affichent dans sa
+  conversation, parmi les messages WhatsApp, sur une feuille blanche bordée qui porte leur objet.
+  - Seul le texte neuf est montré ; « Afficher les messages précédents » déplie le message entier. Les pièces jointes se
+    téléchargent d'un clic, pendant sept jours ; une pièce refusée (type, poids, place) reste nommée, avec sa raison.
+  - La conversation passe dans « À traiter » et la cloche sonne, même quand un scénario ou un agent tient la
+    conversation sur WhatsApp.
+  - « Répondre par e-mail », l'enveloppe de la barre de réponse, ouvre une fenêtre : la réponse part de la boîte qui
+    avait écrit, dans le même fil de la messagerie du contact, et porte le prénom de qui l'a écrite. Aucune fenêtre de
+    24 heures. Répondre par e-mail ne prend la conversation ni au scénario ni à l'agent.
+  - La traduction ne s'applique pas aux e-mails.
 
 - **LA CLOCHE** (2026-12-25) : un son et une notification dès qu'une conversation entre dans « À traiter », quel que soit
   le canal, sur toutes les pages de la console, même quand elle est derrière un autre onglet. Chacun l'allume pour son

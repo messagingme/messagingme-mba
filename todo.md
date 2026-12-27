@@ -44,6 +44,21 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## 🟡 L'e-mail aller-retour : laissé hors du lot (2026-12-27)
+
+Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
+
+- **Claude ne répond pas par e-mail** : il lit les e-mails d'une conversation (`get_messages`) et règle la boîte
+  (`update_email_account`), mais aucun outil ne fait ce que fait « Répondre par e-mail ». Un outil ajouté touche six
+  listes (catalogue, familles, tarifs, doc, vitrine, CSM).
+- **L'adresse de réponse ne va qu'à l'adresse du champ `email` de la fiche.** Un espace qui range l'e-mail dans un champ
+  à lui n'a pas ses réponses dans l'Inbox ; l'aide le dit. Lire un champ désigné par le bloc le lèverait.
+- **Aucune automation « E-mail reçu »**, et l'agent IA comme l'analyse ne lisent pas les e-mails (décision de Julien du
+  2026-12-27). Le jour où ils les liront, une union avec `conversation_emails` suffit.
+- **L'export de l'historique d'un contact et le certificat d'effacement ne comptent pas les e-mails** : ils partent avec
+  la conversation (cascade), sans figurer dans l'export.
+- **La réponse de l'équipe part en texte seul**, sans pièce jointe ni mise en forme.
+- **Une pièce jointe ne s'affiche pas dans le fil** : elle se télécharge, même une image.
 ## L'attente des messages : la suite (plan `docs/superpowers/plans/2026-12-27-attente-des-messages.md`)
 
 - Le second lot de l'étude : l'abonnement aux événements MCP, pour les assistants qui acceptent un webhook.
@@ -5212,19 +5227,16 @@ eux est une promesse publique en attente.
 
 - **Lot 2, ce qui reste** (HubSpot, l'analyse des conversations et « Mes tableaux » sont ouverts depuis le 2026-12-24) : le
   plafond mensuel de l'analyse d'une Entreprise, qui reste sur notre clé (choix de la spec : 10 000 par espace, réglable).
-- **L'analyse d'une conversation, les jaunes de la relecture du 2026-12-24** : un refus durable du modèle se retente toutes les
-  quinze minutes sans fin (à marquer `failed`) ; une conversation dont le numéro change de groupe pendant un repêchage peut
-  s'analyser, donc se débiter, deux fois ; un espace redescendu avec une analyse en file la paie encore ; la garde
-  `analyse_avancee` du worker n'a pas de test.
-- **Les cinq outils HubSpot ouverts à la console** (état, réglages, Inbox, synchro, déconnexion) s'annoncent « Plan: Solo or above »
-  dans `tools/list` et « Business » dans le tableau : passer l'annonce par `offreDeLOutil`. Et le clic à la souris sur « Outils MCP »
-  d'une carte au survol pose le focus dans un bloc `aria-hidden`.
+- **L'analyse d'une conversation, ce qui reste de la relecture du 2026-12-24** (le refus durable du modèle et l'espace
+  redescendu sont corrigés le 2026-12-27) : une conversation dont le numéro change de groupe pendant un repêchage peut
+  s'analyser, donc se débiter, deux fois ; la garde `analyse_avancee` du worker n'a pas de test.
+- **Le clic à la souris sur « Outils MCP »** d'une carte au survol pose le focus dans un bloc `aria-hidden` (les cinq outils
+  HubSpot ouverts à la console s'annoncent « Business » dans `tools/list` depuis le 2026-12-27).
 - **L'analyse sur un modèle plus récent et moins cher** (relevé le 2026-12-24) : elle tourne sur Claude Haiku 4.5 ; un
   modèle plus récent d'Anthropic coûte nettement moins par jeton. À comparer sur de vraies conversations avant de changer
   `LLM_MODEL`, son prix ajouté d'abord à `src/analysis/cout.ts`.
-- **Lot 3, l'e-mail aller-retour** : la réponse à un e-mail de scénario revient dans la conversation, l'équipe répond par
-  e-mail depuis l'Inbox. Plan écrit le 2026-12-27, réception par Cloudflare, à valider par Julien :
-  `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
+- **Lot 3, l'e-mail aller-retour** : construit le 2026-12-27 (plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`).
+  Sa mise en service est dans `wip.md`, ce qu'il a laissé dans « L'e-mail aller-retour : laissé hors du lot », plus haut.
 - **La réserve de numéros fournis, les jaunes de la relecture du 2026-10-28** (plan
   `docs/superpowers/plans/2026-10-28-reserve-numeros-ailleurs.md`) : (1) `libres` du GET de `/ops` filtre le résultat de
   `lister` quand `compterLibres` porte le même prédicat en SQL : faire lire `compterLibres` par la route, ou un test de

@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 18b4ff
+source_empreinte: 798859
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -66,6 +66,13 @@ vous a écrit il y a moins de 24 h.
 
 Passé ce délai, le bouton « Envoyer un template » prend la place de la barre de réponse : choisissez un modèle
 approuvé, et la barre revient dès que le client répond.
+
+Quand le client a répondu par e-mail à un e-mail d'un de vos scénarios, sa réponse s'affiche dans la conversation,
+sur fond blanc, avec son objet et ses pièces jointes, et la conversation passe dans « À traiter ». Cliquez sur
+l'enveloppe de la barre de réponse, « Répondre par e-mail » : votre réponse part de votre boîte, dans le même fil que
+son e-mail, à tout moment, car la règle des 24 h ne vaut que pour WhatsApp. Le scénario ou l'agent IA qui lui parle
+sur WhatsApp continue. Il faut une formule Business ou Entreprise, et une boîte qui reçoit les réponses dans l'Inbox
+(Tools > SMTP email).
 
 L'interrupteur « Traduire les messages reçus », en haut de la conversation, affiche les messages dans la langue
 de votre console. Le réglage vaut pour votre navigateur seulement : un collègue peut lire le même fil en anglais

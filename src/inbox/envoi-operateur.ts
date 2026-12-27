@@ -139,8 +139,8 @@ export interface DepsReponseEmail {
   fils: Pick<PgFilsEmail, 'aRepondre' | 'inscrireEnvoi'>;
   /** L'envoi par une boîte de l'espace ; `null` : elle a été supprimée. */
   preparer(tenantId: string, emailAccountId: string): Promise<PreparedEmailSender | null>;
-  /** Le domaine des adresses de réponse de l'espace. */
-  domaine(tenantId: string): Promise<string>;
+  /** Le domaine des adresses de réponse de l'espace ; `null` : la réception est coupée, la réponse part avec l'adresse de réponse de la boîte. */
+  domaine(tenantId: string): Promise<string | null>;
 }
 
 const PREFIXE_REPONSE = /^(re|aw|rv|sv|r|ref)\s*:/i;
@@ -161,9 +161,10 @@ export async function envoyerEmailDansLeFil(
     return { ok: false, statut: 422, error: 'la boîte qui a envoyé cet e-mail n’existe plus : répondez-lui depuis votre messagerie, ou sur WhatsApp', code: 'mailbox_deleted' };
   }
   const sujet = PREFIXE_REPONSE.test(fil.sujet) ? fil.sujet : `Re: ${fil.sujet}`.trim();
+  const domaine = await deps.domaine(tenantId);
   try {
     await send({
-      to: fil.expediteur, replyTo: adresseDeReponse(fil.jeton, await deps.domaine(tenantId)), subject: sujet, text: reponse.text,
+      to: fil.expediteur, ...(domaine === null ? {} : { replyTo: adresseDeReponse(fil.jeton, domaine) }), subject: sujet, text: reponse.text,
       ...(fil.dernierRecuId === null ? {} : { inReplyTo: fil.dernierRecuId }), ...(fil.chaine === null ? {} : { references: fil.chaine }),
     });
   } catch (err) {

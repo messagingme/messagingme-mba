@@ -33,7 +33,7 @@ const FIL: FilARepondre = {
   dernierRecuId: '<recu-2@exemple.fr>', chaine: '<envoi-1@nous> <recu-2@exemple.fr>',
 };
 
-function banc(o: { fil?: FilARepondre | null; boite?: boolean; panne?: Error; piece?: { nom: string; mime: string; media: string } | null; octets?: Buffer | null } = {}) {
+function banc(o: { fil?: FilARepondre | null; boite?: boolean; coupee?: boolean; panne?: Error; piece?: { nom: string; mime: string; media: string } | null; octets?: Buffer | null } = {}) {
   const partis: SmtpMessage[] = [];
   const inscrits: Array<{ jeton: string; e: Record<string, unknown> }> = [];
   const lus: string[] = [];
@@ -62,7 +62,7 @@ function banc(o: { fil?: FilARepondre | null; boite?: boolean; panne?: Error; pi
         if (o.panne) throw o.panne;
         partis.push(m);
       }),
-      domaine: async () => 'reponses.exemple.test',
+      domaine: async () => (o.coupee ? null : 'reponses.exemple.test'),
       lirePiece: async (tenant, media) => { lus.push(`${tenant}:${media}`); return o.octets === undefined ? Buffer.from('%PDF-1.4') : o.octets; },
     },
   };
@@ -90,6 +90,14 @@ describe('répondre par e-mail depuis l’Inbox', () => {
     const { a, partis } = banc({ fil: { ...FIL, sujet: 'RE: Votre devis', dernierRecuId: null, chaine: null } });
     await a.inject({ method: 'POST', url: URL_REPONSE, ...auth(), payload: { text: 'Bien reçu.' } });
     expect(partis[0]).toEqual({ to: 'client@exemple.fr', replyTo: `reponse+${JETON}@reponses.exemple.test`, subject: 'RE: Votre devis', text: 'Bien reçu.' });
+    await a.close();
+  });
+
+  it('la réception coupée sur l’instance : la réponse part quand même, sans notre adresse de réponse (celle de la boîte s’applique)', async () => {
+    const { a, partis } = banc({ coupee: true });
+    expect((await a.inject({ method: 'POST', url: URL_REPONSE, ...auth(), payload: { text: 'Bien reçu.' } })).statusCode).toBe(200);
+    expect(partis[0]).not.toHaveProperty('replyTo');
+    expect(partis[0]).toMatchObject({ to: 'client@exemple.fr', inReplyTo: '<recu-2@exemple.fr>' });
     await a.close();
   });
 
