@@ -21,7 +21,7 @@ const COUPURE = evenement({
 });
 const MARQUEE: CoupureMarquee = { phoneNumberId: 'pn1', numero: '+33 6 12 34 56 78', coupeeLe: new Date('2026-12-15T08:00:00Z'), campagnesEnPause: 2 };
 
-function banc(o: { comptes?: Record<string, string>; horsCoexistence?: boolean; prevenirLeve?: boolean; espaceLeve?: string } = {}) {
+function banc(o: { comptes?: Record<string, string>; horsCoexistence?: boolean; prevenirLeve?: boolean; espaceLeve?: string; finiLeve?: boolean } = {}) {
   const vu: string[] = [];
   const deps: DepsCoupuresCoexistence = {
     espaceDuCompte: async (w) => {
@@ -33,6 +33,10 @@ function banc(o: { comptes?: Record<string, string>; horsCoexistence?: boolean; 
     prevenir: async (t, c, raison) => {
       if (o.prevenirLeve) throw new Error('e-mail en panne');
       vu.push(`prevenir:${t}:${c.phoneNumberId}:${raison ?? '-'}`);
+    },
+    finiChezMeta: async (comptes) => {
+      if (o.finiLeve) throw new Error('base indisponible');
+      vu.push(`fini:${comptes.join(',')}`);
     },
   };
   return { deps, vu };
@@ -72,14 +76,37 @@ describe('la coupure d’une coexistence par Meta', () => {
     expect(vu).toEqual(['lever:t1']);
   });
 
-  it('🔴 les événements de toute connexion (PARTNER_ADDED, MM_LITE_TERMS_SIGNED...) : rien, et en silence', async () => {
+  it('🔴 les autres événements de toute connexion (PARTNER_APP_INSTALLED, MM_LITE_TERMS_SIGNED...) : rien, et en silence, compte connu ou pas', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const { deps, vu } = banc();
-    for (const e of ['PARTNER_ADDED', 'PARTNER_APP_INSTALLED', 'MM_LITE_TERMS_SIGNED', 'WEBHOOK_CONFIG_UPDATED']) {
-      await traiter(evenement({ event: e, waba_info: { waba_id: COMPTE } }), deps);
+    for (const o of [{}, { comptes: {} }]) {
+      const { deps, vu } = banc(o);
+      for (const e of ['PARTNER_APP_INSTALLED', 'MM_LITE_TERMS_SIGNED', 'WEBHOOK_CONFIG_UPDATED']) {
+        await traiter(evenement({ event: e, waba_info: { waba_id: COMPTE } }), deps);
+      }
+      expect(vu).toEqual([]);
     }
-    expect(vu).toEqual([]);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('🔴 PARTNER_ADDED : le compte déjà à un espace, rien et en silence ; à aucun, l’annonce est traitée, sans journal « inconnu »', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const annonce = evenement({ event: 'PARTNER_ADDED', waba_info: { waba_id: COMPTE } });
+    const connu = banc();
+    await traiter(annonce, connu.deps);
+    expect(connu.vu).toEqual([]);
+    const neuf = banc({ comptes: {} });
+    await traiter(annonce, neuf.deps);
+    expect(neuf.vu).toEqual([`fini:${COMPTE},2949482758682047`]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('🔴 une annonce en échec est journalisée et n’emporte pas l’événement suivant', async () => {
+    const erreur = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { deps, vu } = banc({ finiLeve: true });
+    await traiter({ entry: [{ id: 'w-neuf', changes: [{ field: 'account_update', value: { event: 'PARTNER_ADDED' } }] }, COUPURE.entry[0]] }, deps);
+    expect(vu).toEqual(['couper:t1:PRIMARY_INACTIVITY', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
+    expect(erreur.mock.calls.map((c) => String(c[0])).join()).toContain('account_update_echec');
   });
 
   it('un événement inconnu : rien d’écrit, journalisé en entier pour qu’on apprenne sa forme', async () => {

@@ -6,7 +6,7 @@ import { AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_
 
 /**
  * QUI REÇOIT L'E-MAIL D'AIDE À LA CONNEXION, ET POUR QUEL ÉCHEC, sur une vraie base : le délai après la DERNIÈRE étape,
- * jamais après une connexion, un seul des quatre textes par espace.
+ * jamais après une connexion, un seul de ses textes par espace (`CLES_AIDE_CONNEXION`).
  *
  * ⚠️ CI SEULEMENT : le `DATABASE_URL` local est l'ancienne production.
  */

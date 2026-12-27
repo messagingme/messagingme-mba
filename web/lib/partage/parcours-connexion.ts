@@ -61,7 +61,7 @@ export const OUTILS_PARCOURS = ['start_whatsapp_connection', 'watch_whatsapp_con
 /** Les actions du journal qui composent le parcours. Un échec compte dans le bilan d'un espace. */
 export const ACTIONS_PARCOURS = [
   'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee',
-  'numero.contact_perdu', 'numero.fenetre_sans_issue', 'numero.fenetre_non_ouverte',
+  'numero.contact_perdu', 'numero.fenetre_sans_issue', 'numero.fenetre_non_ouverte', 'numero.fini_chez_meta',
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
   // Le client a écrit au support pendant sa connexion (« Écrivez-nous », lot 4 du tunnel) : la frise le montre.
   'numero.support_ecrit',
@@ -76,12 +76,13 @@ export const ACTIONS_ECHEC = [
  * LES ÉTAPES QUI DISENT CE QU'EST DEVENUE UNE FENÊTRE DE META (2026-12-21, l'espace azw1y0), et son ouverture : sans
  * `page_ouverte`, qui ne dit rien de la fenêtre. Quand la dernière d'entre elles est encore une ouverture, la fenêtre n'a
  * rien rendu : le serveur l'écrit à la réouverture (`numero.fenetre_sans_issue`), la frise le déduit passé
- * `SANS_REPONSE_APRES_MS`.
+ * `SANS_REPONSE_APRES_MS`. L'annonce de Meta (`numero.fini_chez_meta`) en est une : la fenêtre a abouti chez Meta, elle n'est
+ * ni « sans issue » ni « sans réponse ».
  */
 export const ETAPES_FENETRE = [
   'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee', 'numero.contact_perdu',
   'numero.fenetre_sans_issue', 'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte',
-  'numero.fenetre_non_ouverte',
+  'numero.fenetre_non_ouverte', 'numero.fini_chez_meta',
 ] as const;
 
 /**
@@ -126,6 +127,8 @@ export function finsDeFenetre(etapes: readonly Pick<EtapeParcours, 'at' | 'actio
   let ouverte: Pick<EtapeParcours, 'at' | 'appareil'> | null = null;
   return etapes.map((e) => {
     if (e.action === 'numero.fenetre_ouverte') { ouverte = e; return undefined; }
+    // L'annonce de Meta arrive pendant la fenêtre, avant sa fin : elle ne la clôt pas, sinon la connexion perdrait sa durée.
+    if (e.action === 'numero.fini_chez_meta') return undefined;
     if (!FINS.has(e.action)) {
       // Les autres étapes de fenêtre la closent sans durée à dire : « sans issue » s'écrit à la réouverture suivante, et un
       // échec côté serveur suit la fenêtre, il ne la mesure pas.

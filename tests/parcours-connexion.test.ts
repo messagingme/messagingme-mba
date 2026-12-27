@@ -107,6 +107,8 @@ describe('les étapes de la page', () => {
         { action: 'numero.contact_perdu', at: OUVERTE_LE },
         { action: 'numero.fenetre_annulee', at: OUVERTE_LE },
         { action: 'numero.connecte', at: OUVERTE_LE },
+        // Meta a annoncé que tout est fait chez elle : la fenêtre a abouti, elle n'est pas muette.
+        { action: 'numero.fini_chez_meta', at: OUVERTE_LE },
         // nbgpp1 (2026-12-21) : trois clics en huit secondes, la fenêtre jamais ouverte ; ce n'est pas une fenêtre muette.
         { action: 'numero.fenetre_non_ouverte', at: OUVERTE_LE },
         new Error('base injoignable'),
@@ -227,6 +229,7 @@ describe('l’appareil et la fenêtre restée sans réponse, dans la frise (2026
     expect(marquees(frise, t0 + SANS_REPONSE_APRES_MS - 1)).toEqual([false, false, false]);
     // Une issue après l'ouverture : rien.
     expect(marquees([e(t0, 'numero.fenetre_ouverte'), e(t0 + 1000, 'numero.connecte')], t0 + 2 * SANS_REPONSE_APRES_MS)).toEqual([false, false]);
+    expect(marquees([e(t0, 'numero.fenetre_ouverte'), e(t0 + 1000, 'numero.fini_chez_meta')], t0 + 2 * SANS_REPONSE_APRES_MS)).toEqual([false, false]);
     // Une ouverture plus ancienne suivie d'une autre ouverture : seule la dernière (le serveur a écrit l'autre).
     expect(marquees([e(t0, 'numero.fenetre_ouverte'), e(t0 + 1000, 'numero.fenetre_ouverte')], t0 + 2 * SANS_REPONSE_APRES_MS)).toEqual([false, true]);
     expect(marquerSansReponse([], t0)).toEqual([]);
@@ -244,6 +247,13 @@ describe('la fin d’une fenêtre de Meta, dans la frise (2026-12-22)', () => {
     expect(fin(706, 'fenetre_annulee')).toEqual({ minutes: 12, coupee: false });
     expect(fin(4306, 'contact_perdu')).toEqual({ minutes: 72, coupee: false });
     expect(fin(3610, 'connecte')).toEqual({ minutes: 60, coupee: false });
+  });
+
+  it('🔴 l’annonce de Meta arrive pendant la fenêtre : elle ne la clôt pas, la connexion garde sa durée ; ce n’est pas un échec', () => {
+    expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(260, 'fini_chez_meta'), e(300, 'connecte')])).toEqual([undefined, undefined, { minutes: 5, coupee: false }]);
+    expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(260, 'fini_chez_meta'), e(300, 'fenetre_quittee')])[2]).toEqual({ minutes: 5, coupee: false });
+    expect(ACTIONS_PARCOURS).toContain('numero.fini_chez_meta');
+    expect(ACTIONS_ECHEC).not.toContain('numero.fini_chez_meta' as never);
   });
 
   it('🔴 le téléphone laissé ouvert puis fermé n’est pas un essai de plus', () => {

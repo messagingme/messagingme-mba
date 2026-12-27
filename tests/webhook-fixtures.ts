@@ -115,4 +115,5 @@ export const aucuneCoupureCoexistence: DepsCoupuresCoexistence = {
   couperCoexistence: async () => pasDeCoupure(),
   leverCoupure: async () => pasDeCoupure(),
   prevenir: async () => pasDeCoupure(),
+  finiChezMeta: async () => pasDeCoupure(),
 };

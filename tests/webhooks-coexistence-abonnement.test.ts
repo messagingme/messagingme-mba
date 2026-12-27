@@ -123,6 +123,7 @@ function reception() {
       },
       leverCoupure: async () => false,
       prevenir: async (t, _c, raison) => { vu.prevenus.push(`${t}:${raison ?? 'sans raison'}`); },
+      finiChezMeta: async () => { throw new Error('aucun compte partagé attendu'); },
     },
     handover: {
       marquerEscalade: async (_t, waId) => { vu.escalades.push(waId); },

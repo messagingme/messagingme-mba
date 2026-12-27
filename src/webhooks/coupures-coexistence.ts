@@ -15,19 +15,25 @@ import type { CoupureMarquee } from '../account/numero-delie.pg';
  *
  * Une coupure ne vaut que pour un numéro relié EN COEXISTENCE (`couperCoexistence` ne touche rien d'autre) : il est délié
  * et marqué coupé, ses campagnes WhatsApp passent en pause, et les administrateurs reçoivent la marche à suivre, une fois
- * par coupure. Les autres événements du compte (`PARTNER_ADDED`, `MM_LITE_TERMS_SIGNED`...) arrivent à chaque connexion
- * d'un numéro : ignorés en silence, sauf un événement inconnu, journalisé en entier pour qu'on apprenne sa forme.
+ * par coupure.
+ *
+ * `PARTNER_ADDED` annonce un compte qu'un client vient de nous partager. S'il n'est à aucun espace, il dit que ce client a fini
+ * chez Meta (`src/account/fini-chez-meta.ts`) ; s'il est déjà à un espace, c'est une reconnexion, et rien ne se passe. Les autres
+ * événements d'une connexion (`MM_LITE_TERMS_SIGNED`...) sont ignorés en silence, sauf un événement inconnu, journalisé en
+ * entier pour qu'on apprenne sa forme.
  */
 
 /** Les événements qui coupent une coexistence. */
 export const EVENEMENTS_COUPURE: ReadonlySet<string> = new Set(['PARTNER_REMOVED', 'ACCOUNT_OFFBOARDED']);
 /** L'événement qui la rétablit. */
 export const EVENEMENT_RECONNEXION = 'ACCOUNT_RECONNECTED';
+/** L'événement d'un compte qu'un client vient de nous partager. */
+export const EVENEMENT_PARTAGE = 'PARTNER_ADDED';
 /**
- * Les événements du compte RELEVÉS en production à chaque connexion d'un numéro (journal du 2026-11-06), sans effet ici et
- * tus. Tout autre événement (une restriction, une violation...) est journalisé en entier : on ne tait que ce qu'on a vu.
+ * Les événements du compte RELEVÉS en production à chaque connexion d'un numéro (journal du 2026-11-06), jamais journalisés
+ * comme inconnus. Tout autre événement (une restriction, une violation...) est journalisé en entier : on ne tait que ce qu'on a vu.
  */
-const EVENEMENTS_CONNUS: ReadonlySet<string> = new Set(['PARTNER_ADDED', 'PARTNER_APP_INSTALLED', 'MM_LITE_TERMS_SIGNED', 'WEBHOOK_CONFIG_UPDATED']);
+const EVENEMENTS_CONNUS: ReadonlySet<string> = new Set([EVENEMENT_PARTAGE, 'PARTNER_APP_INSTALLED', 'MM_LITE_TERMS_SIGNED', 'WEBHOOK_CONFIG_UPDATED']);
 
 /** Un `account_update` du payload : le compte qu'il nomme, son événement, et la raison d'une coupure. */
 export interface EvenementDuCompte {
@@ -67,6 +73,8 @@ export interface DepsCoupuresCoexistence {
   leverCoupure(tenantId: string): Promise<boolean>;
   /** Prévient les administrateurs, une fois par coupure (l'e-mail `coexistence_coupee`, occasion stable). */
   prevenir(tenantId: string, coupure: CoupureMarquee, raison: string | null): Promise<void>;
+  /** Un compte partagé qui n'est à aucun espace : marque celui qui attend, s'il est seul (`marquerFiniChezMeta`). */
+  finiChezMeta(comptes: readonly string[]): Promise<void>;
 }
 
 /**
@@ -76,6 +84,14 @@ export interface DepsCoupuresCoexistence {
 export async function traiterCoupuresCoexistence(evenements: readonly EvenementDuCompte[], deps: DepsCoupuresCoexistence): Promise<void> {
   for (const e of evenements) {
     const coupure = EVENEMENTS_COUPURE.has(e.evenement);
+    if (e.evenement === EVENEMENT_PARTAGE) {
+      try {
+        if (await espaceDesComptes(e.comptes, deps) === null) await deps.finiChezMeta(e.comptes);
+      } catch (err) {
+        journaliser('error', 'account_update_echec', { comptes: e.comptes, evenement: e.evenement, err });
+      }
+      continue;
+    }
     if (!coupure && e.evenement !== EVENEMENT_RECONNEXION) {
       if (!EVENEMENTS_CONNUS.has(e.evenement)) journaliser('info', 'account_update_inconnu', { comptes: e.comptes, evenement: e.evenement, valeur: e.valeur });
       continue;

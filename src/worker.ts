@@ -180,7 +180,7 @@ import { PgRelancesCalendlyStore } from './calendly/relances.pg';
 import { DryRunSender } from './campaign/dry-run-sender';
 import type { MessageSender } from './campaign/engine';
 import type { Campaign } from './campaign/types';
-import { sendTelegram, brancherLibelleur } from './ops/telegram';
+import { envoyerTelegram, sendTelegram, brancherLibelleur } from './ops/telegram';
 import { creerLibelleurEspaces } from './ops/libelle-espaces';
 import { installGracefulShutdown } from './shutdown';
 import { registreDeTaches } from './worker/taches';
@@ -244,6 +244,7 @@ import { PgPremiersMessages } from './application/premier-message.pg';
 import { espaceAideDe } from './application/aide-connexion';
 import { creerAideEnReponse, numeroMontre } from './application/aide-reponse';
 import { lireCapture, telechargerCapture } from './application/capture';
+import { alerterFinisSansRetour, marquerFiniChezMeta, PgFinisChezMeta } from './account/fini-chez-meta';
 import { balayerAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
 import { relancerInscriptions } from './auth/relance-inscription';
 import { PgInscriptionsSansSuite, RETENTION_INSCRIPTIONS_ANS } from './user/inscriptions-sans-suite.pg';
@@ -338,6 +339,7 @@ export async function demarrerWorker(): Promise<void> {
   } = construireSocle({ pool, queue, config });
   // Chaque alerte Telegram qui cite un espace par son uuid le cite aussi par « Nom » (code) (2026-11-19).
   brancherLibelleur(creerLibelleurEspaces(pool));
+  const finisChezMeta = new PgFinisChezMeta(pool);
   // La commission sur le crédit IA, celle de l'offre de l'espace (lot 6, C) : le cerveau des tours d'agent la lit.
   const commissionDeLEspace = commissionPour(offres);
   /**
@@ -1045,6 +1047,7 @@ export async function demarrerWorker(): Promise<void> {
             valeurs: { numero: coupure.numero, cause: raison ?? 'INCONNUE', lien_numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp` },
           });
         },
+        finiChezMeta: (comptes) => marquerFiniChezMeta({ finis: finisChezMeta, verrous: verrousCourts }, comptes),
       },
       // Bascules de contrôle et messages de l'agent de Meta.
       handover: {
@@ -1157,6 +1160,7 @@ export async function demarrerWorker(): Promise<void> {
     espace: espaceAide,
     aides: aidesConnexion,
     numeroRelie,
+    finiChezMeta: (t) => finisChezMeta.depuis(t),
     ecrireChamps: (t, waId, champs) => contactStore.mergeFieldsByPhone(t, waId, champs),
     lireCapture: gatewayAgent === null || config.AGENT_VISION_MODEL === '' ? null : (t, m) => lireCapture({
       telecharger: telechargerCapture,
@@ -2063,11 +2067,18 @@ export async function demarrerWorker(): Promise<void> {
   const echecsConnexion = new PgEchecsConnexion(pool);
   taches.programmer('aide-connexion-email', 60_000, () => balayerAideParEmail({
     echecs: echecsConnexion,
+    finis: finisChezMeta,
     emettre: (e) => emetteurEmails.emettre(e),
     pages: { numero: `${consoleEmails}/connecter-whatsapp`, support: `${consoleEmails}/support` },
     numeroRelie,
     numeroAssistant: (t) => numeroMontre({ espaceAide, agence: async (u) => (await offres.offreDe(u)).agence, comptes: comptesApplication }, t),
   }), { enEchec: echecDeBalayage('aide-connexion-email', 'sweeper:aide-connexion-email', 'balayage de l’e-mail d’aide à la connexion') });
+  // Fini chez Meta, rien de relié dix minutes après : Julien est prévenu, une fois par marque (`src/account/fini-chez-meta.ts`).
+  taches.programmer('fini-chez-meta-alerte', 60_000, () => alerterFinisSansRetour({
+    finis: finisChezMeta,
+    verrous: verrousCourts,
+    alerter: (texte) => envoyerTelegram(`[mba-${nomDuProcessus(config.WORKER_ROLE)}] ${texte}`),
+  }), { enEchec: echecDeBalayage('fini-chez-meta-alerte', 'sweeper:fini-chez-meta-alerte', 'alerte des connexions finies chez Meta sans retour') });
   // Les relances d'une inscription sans suite (2026-12-23, `src/auth/relance-inscription.ts`) : trois heures, puis trois jours après.
   if (envoisResend !== null && consoleEmails !== '' && config.INSCRIPTION_RELANCES_PAR_JOUR > 0) {
     const { produit } = envoisResend;

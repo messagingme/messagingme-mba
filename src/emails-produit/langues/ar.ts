@@ -86,6 +86,15 @@ export const AR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'متابعة الربط',
     },
+    aide_connexion_finie: {
+      sujet: 'رقم WhatsApp الخاص بك: اكتمل كل شيء لدى Meta، ولم يبقَ سوى زر واحد',
+      corps: [
+        'مرحبًا،',
+        'أكملت خطوات Meta لرقم مساحة العمل {{espace}}، لكن صفحتنا لم تتلقَّ نهاية الربط: لم يُربط رقمك بعد.',
+        'افتح صفحة ربط WhatsApp من جديد وتابع الربط: تستأنف Meta عادةً مما سبق أن أدخلته. أبقِ الصفحة مفتوحة حتى تخبرك بأن رقمك قد رُبط.',
+      ].join('\n\n'),
+      bouton: 'متابعة الربط',
+    },
     coexistence_coupee: {
       sujet: 'لم يعد رقم WhatsApp الخاص بك يرسل الرسائل عبر Messaging Me',
       corps: [

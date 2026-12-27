@@ -86,6 +86,15 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Riprendere il collegamento',
     },
+    aide_connexion_finie: {
+      sujet: 'Il suo numero WhatsApp: su Meta è tutto fatto, manca solo un pulsante',
+      corps: [
+        'Buongiorno,',
+        'Ha completato i passaggi di Meta per il numero dello spazio {{espace}}, ma la nostra pagina non ha ricevuto la fine del collegamento: il suo numero non è ancora collegato.',
+        'Riapra «Collega WhatsApp» e riprenda il collegamento: Meta di solito riprende ciò che ha già compilato. Tenga aperta la pagina finché non le segnala che il numero è collegato.',
+      ].join('\n\n'),
+      bouton: 'Riprendere il collegamento',
+    },
     coexistence_coupee: {
       sujet: 'Il suo numero WhatsApp non invia più messaggi con Messaging Me',
       corps: [

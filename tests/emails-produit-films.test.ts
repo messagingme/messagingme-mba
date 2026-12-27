@@ -55,8 +55,8 @@ describe('les films cités', () => {
 });
 
 describe('quel film pour quel blocage', () => {
-  it('🔴 chacun des quatre e-mails d’aide porte le sien, avec sa version pour téléphone', () => {
-    expect(CLES_AIDE_CONNEXION.map((c) => modeleDe(c)?.film?.ordinateur)).toEqual([FILMS.parcours, FILMS.parcours, FILMS.code, FILMS.compte]);
+  it('🔴 chacun des cinq e-mails d’aide porte le sien, avec sa version pour téléphone', () => {
+    expect(CLES_AIDE_CONNEXION.map((c) => modeleDe(c)?.film?.ordinateur)).toEqual([FILMS.parcours, FILMS.parcours, FILMS.code, FILMS.compte, FILMS.parcours]);
     for (const c of CLES_AIDE_CONNEXION) expect(modeleDe(c)?.film?.telephone, c).toBe(FILMS.telephone);
     expect(modeleDe('coexistence_coupee')?.film?.ordinateur).toBe(FILMS.parcours);
     expect(modeleDe('bienvenue')?.film).toEqual({ ordinateur: FILMS.demarrer });

@@ -3,6 +3,7 @@
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
+import { FiniChezMeta, useFiniChezMeta } from '@/components/FiniChezMeta';
 import { ConseilOrdinateur } from '@/components/ConseilOrdinateur';
 import { EcrireAuSupport } from '@/components/EcrireAuSupport';
 import { ModeOperatoire } from '@/components/ModeOperatoire';
@@ -294,6 +295,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   useEffect(() => { if (attendReprise && apresErreurMeta) amenerALEcran(questionReprise.current); }, [attendReprise, apresErreurMeta]);
   // La page de connexion montrée sans numéro relié (le parcours disséqué) : `/brancher`, `/connecter-whatsapp`.
   useSignalerPageOuverte(tenantId, api, !connecte);
+  /** Tout est fait chez Meta et rien n'est relié ici ; jamais pendant qu'une fenêtre de cette page est en cours. */
+  const finiChezMeta = useFiniChezMeta(tenantId, api, !connecte && !connexion.busy);
   /** La session de la console seule sait écrire au support (`ApiConnexionNumero.ecrireAuSupport`, lot 4 du tunnel). */
   const ecrireAuSupport = api.ecrireAuSupport?.bind(api);
   // Le lien « la page Support » de la bulle d'aide ouvre la fenêtre au lieu de quitter la page : cet écran prend
@@ -453,8 +456,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const pret = connexion.cfg?.enabled === true && (!ligne || (connexion.cfg.solutionId ?? null) !== null);
   const boutonFenetre = (
     <>
-      <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta"
-        aFaire={{ fr: 'Ouvrir la fenêtre de Meta', en: 'Open the Meta window' }} />
+      {finiChezMeta && <FiniChezMeta connexion={connexion} aFaire={COEXISTENCE_BOUTON} />}
+      <BoutonFenetreMeta connexion={connexion} pret={pret} onClick={ouvrir} testid="ouvrir-fenetre-meta" aFaire={COEXISTENCE_BOUTON} />
       <AideSousLeBouton numero={connexion.cfg?.numeroAide} />
     </>
   );
@@ -481,6 +484,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const garderLApplication = () => { void connexion.connect({ coexistence: true, historique: historique !== null && reprise === 'oui' }); };
   const boutonCoexistence = (taille: TailleBouton = 'normale') => (
     <>
+      {finiChezMeta && <FiniChezMeta connexion={connexion} aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON} />}
       <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON}
         onClick={garderLApplication} />
       <AideSousLeBouton numero={connexion.cfg?.numeroAide} />
@@ -629,6 +633,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
 
   return (
     <>
+      {/* Le navigateur neuf d'une personne qui revient : ses réponses n'y sont pas, donc aucun bouton non plus. */}
+      {finiChezMeta && !application && (issue === null || attendReprise) && <div className="mt-6"><FiniChezMeta connexion={connexion} /></div>}
       {/* Ce qu'il faut chez Meta, avant toute fenêtre de Meta : la même source que Claude (guide « compte Meta »). La filière
           application n'a pas de fenêtre de Meta. Le tunnel de la console (`choixInitial` nul) ne l'a pas : ses questions
           disent la même chose une à une, et un pavé au-dessus brouillait le parcours (Julien, 2026-11-17). */}

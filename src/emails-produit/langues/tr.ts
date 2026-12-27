@@ -86,6 +86,15 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Bağlantıya devam et',
     },
+    aide_connexion_finie: {
+      sujet: 'WhatsApp numaranız: Meta tarafında her şey tamam, geriye tek bir düğme kaldı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanının numarası için Meta’daki adımları tamamladınız, ancak sayfamız bağlantının sonunu almadı: numaranız henüz bağlanmadı.',
+        '“WhatsApp’ı bağla” sayfasını yeniden açın ve bağlantıya devam edin: Meta genellikle daha önce doldurduklarınızı hatırlar. Sayfa numaranızın bağlandığını bildirene kadar onu açık tutun.',
+      ].join('\n\n'),
+      bouton: 'Bağlantıya devam et',
+    },
     coexistence_coupee: {
       sujet: 'WhatsApp numaranız artık Messaging Me üzerinden mesaj göndermiyor',
       corps: [

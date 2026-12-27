@@ -86,6 +86,15 @@ export const ID: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Lanjutkan koneksi',
     },
+    aide_connexion_finie: {
+      sujet: 'Nomor WhatsApp Anda: semua sudah selesai di Meta, tinggal satu tombol',
+      corps: [
+        'Halo,',
+        'Anda sudah menyelesaikan langkah-langkah Meta untuk nomor ruang kerja {{espace}}, tetapi halaman kami tidak menerima akhir koneksinya: nomor Anda belum terhubung.',
+        'Buka lagi “Hubungkan WhatsApp” dan lanjutkan koneksi: Meta biasanya melanjutkan dari yang sudah Anda isi. Biarkan halaman tetap terbuka sampai muncul pemberitahuan bahwa nomor Anda sudah terhubung.',
+      ].join('\n\n'),
+      bouton: 'Lanjutkan koneksi',
+    },
     coexistence_coupee: {
       sujet: 'Nomor WhatsApp Anda tidak lagi mengirim pesan lewat Messaging Me',
       corps: [

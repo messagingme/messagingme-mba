@@ -3,6 +3,7 @@
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
+import { FiniChezMeta, useFiniChezMeta } from '@/components/FiniChezMeta';
 import { FenetreCompteMeta, FenetrePaiement } from '@/components/FenetresExplication';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -686,7 +687,7 @@ export function NumeroExistantParLaLigne({ surLaPageDuLien = false, ...props }: 
  */
 function BoutonParLaLigne({ tenantId, api, surConnexion, surOccupe }: {
   tenantId: string;
-  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape'>;
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'etat'>;
   surConnexion: (avertissements: string[]) => void;
   /** Sa fenêtre s'ouvre ou se ferme : la carte ferme les gestes qui le démonteraient (jaune du lot 3v-1). */
   surOccupe: (occupe: boolean) => void;
@@ -696,8 +697,10 @@ function BoutonParLaLigne({ tenantId, api, surConnexion, surOccupe }: {
   useEffect(() => { surOccupe(connexion.busy); }, [connexion.busy, surOccupe]);
   useEffect(() => () => { surOccupe(false); }, [surOccupe]);
   const pret = connexion.cfg?.enabled === true && (connexion.cfg.solutionId ?? null) !== null;
+  const finiChezMeta = useFiniChezMeta(tenantId, api, !connexion.busy);
   return (
     <div className="space-y-2">
+      {finiChezMeta && <FiniChezMeta connexion={connexion} aFaire={PAR_LA_LIGNE.bouton} />}
       <BoutonFenetreMeta connexion={connexion} pret={pret} testid="carte-credit-wa-connecter-ligne" aFaire={PAR_LA_LIGNE.bouton}
         onClick={() => { void connexion.connect({ parLaLigne: true }); }} />
       <AideSousLeBouton numero={connexion.cfg?.numeroAide} />

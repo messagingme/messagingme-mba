@@ -15,12 +15,13 @@ const suivi = (o: Partial<SuiviAide> = {}): SuiviAide => ({
   tenantId: T, etape: 'numero.fenetre_annulee', ecran: 'QR', code: null, at: new Date(MAINTENANT.getTime() - 20 * 60_000), ...o,
 });
 
-function monter(o: { relie?: boolean | 'panne'; vision?: boolean } = {}) {
+function monter(o: { relie?: boolean | 'panne'; vision?: boolean; fini?: boolean } = {}) {
   const gestes: unknown[] = [];
   const aide = creerAideEnReponse({
     espace: AIDE,
     aides: { suivi: async (...a) => { gestes.push(['suivi', ...a]); return suivi(); } },
     numeroRelie: async (t) => { if (o.relie === 'panne') throw new Error('base muette'); gestes.push(['relie', t]); return o.relie === true; },
+    finiChezMeta: async (t) => (o.fini && t === T ? MAINTENANT : null),
     ecrireChamps: async (...a) => { gestes.push(['champs', ...a]); },
     lireCapture: o.vision === false ? null : async (t, m) => { gestes.push(['capture', t, m.id, m.legende]); },
     maintenant: () => MAINTENANT,
@@ -31,13 +32,13 @@ const recu = { waId: '33612345678', id: 'app:c:WA1', legende: 'ici', image: { cl
 
 describe('ce que l’agent sait de la connexion', () => {
   it('🔴 la dernière étape dans les mots du journal, l’écran, le code de Meta ; relié, c’est fini', () => {
-    const p = phraseDeConnexion({ ...suivi({ code: '#3441072' }), relie: false }, MAINTENANT);
+    const p = phraseDeConnexion({ ...suivi({ code: '#3441072' }), relie: false, finiChezMeta: false }, MAINTENANT);
     expect(p).toContain('n’est pas encore relié');
     expect(p).toContain('il y a 20 min');
     expect(p).toContain('écran QR, code d’erreur #3441072');
     expect(p).not.toContain('numero.');
-    expect(phraseDeConnexion({ ...suivi(), relie: true }, MAINTENANT)).toBe('Son numéro est relié : la connexion est finie.');
-    expect(phraseDeConnexion({ ...suivi({ etape: null, at: null }), relie: false }, MAINTENANT)).toContain('Aucune étape récente');
+    expect(phraseDeConnexion({ ...suivi(), relie: true, finiChezMeta: false }, MAINTENANT)).toBe('Son numéro est relié : la connexion est finie.');
+    expect(phraseDeConnexion({ ...suivi({ etape: null, at: null }), relie: false, finiChezMeta: false }, MAINTENANT)).toContain('Aucune étape récente');
     // Chaque étape de fenêtre a ses mots : sinon l'agent lirait un identifiant technique, et pourrait le répéter.
     for (const e of ETAPES_FENETRE) expect(ACTIONS_JOURNAL[e]?.[0], e).toBeTruthy();
   });
@@ -49,6 +50,14 @@ describe('ce que l’agent sait de la connexion', () => {
       ['relie', T], ['champs', AIDE, '33612345678', { [CHAMP_ETAT]: 'Son numéro est relié : la connexion est finie.' }],
       ['capture', AIDE, 'app:c:WA1', 'ici'],
     ]);
+  });
+
+  it('🔴 tout est fait chez Meta : la fiche dit de rouvrir la page, quelle que soit la dernière étape', async () => {
+    const m = monter({ fini: true });
+    await m.aide.preparer(suivi(), { ...recu, image: null });
+    expect(m.gestes).toContainEqual(['champs', AIDE, '33612345678', { [CHAMP_ETAT]: expect.stringMatching(/tout est fait du côté de Meta.*rouvrir la page de connexion/) }]);
+    // Relié entre-temps, c'est fini : l'annonce ne dit plus rien.
+    expect(phraseDeConnexion({ ...suivi(), relie: true, finiChezMeta: true }, MAINTENANT)).toBe('Son numéro est relié : la connexion est finie.');
   });
 
   it('🔴 rien ne lève : l’état illisible n’empêche ni la capture ni la réponse', async () => {

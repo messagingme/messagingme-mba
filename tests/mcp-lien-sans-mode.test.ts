@@ -176,6 +176,7 @@ describe('🔴 aucune phrase rendue à l’IA ne lui demande un mode', () => {
       { ...VIDE, connecte: { chiffres: '33600000000', aActiver: false } }, { ...VIDE, connecte: { chiffres: '33600000000', aActiver: true } },
       { ...VIDE, abonnement: { statut: 'actif', periodeFin: null } },
       { ...VIDE, fenetreSansRetour: '2026-12-15T18:19:28.000Z' }, { ...VIDE, numeroDeLApplication: '2026-12-17T00:05:44.000Z' },
+      { ...VIDE, finiChezMeta: '2026-12-15T18:19:28.000Z' },
       ...([undefined, 'api', 'application'] as const).flatMap((destination) => {
         const f: EtatConnexion = { ...VIDE, fourni: '+441235619343', ...(destination ? { destination } : {}) };
         return [f, { ...f, codeDejaCapte: true as const }, { ...f, appelApplication: true as const }, { ...f, code: { code: '123456', recuLe: '2026-10-06T08:53:01.000Z' } }];

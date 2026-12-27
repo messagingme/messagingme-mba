@@ -119,6 +119,8 @@ export interface EtatConnexion {
   devise?: Devise;
   /** Le compte de l'application WhatsApp Business (filière application) ; absent sans compte. */
   application?: { statut: QrApplication['statut']; numero: string };
+  /** Meta a annoncé que tout est fait chez elle, et rien n'est relié ici : l'heure de l'annonce. Absent d'une API plus ancienne. */
+  finiChezMeta?: string;
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS, balayerAideParEmail, cleAideConnexion, CLES_AIDE_CONNEXION, emettreAideParEmail,
   type CauseEchec, type DepsBalayageEmail,
 } from '../src/emails-produit/aide-connexion';
+import type { FiniSansRetour } from '../src/account/fini-chez-meta';
 import { CLE_ASSISTANT, MOTS_ASSISTANT, NUMERO_EXEMPLE } from '../src/emails-produit/assistant';
 import { CATALOGUE, modeleDe, type ModeleEmail } from '../src/emails-produit/catalogue';
 import { CLE_APPAREIL, CLE_VOIE, SANS_APPLICATION, TELEPHONE } from '../src/emails-produit/films';
@@ -20,9 +21,10 @@ const T = 'aaaaaaaa-0000-4000-8000-000000000001';
 const T2 = 'aaaaaaaa-0000-4000-8000-000000000002';
 const QR = 'WHATSAPP_BUSINESS_APP_ONBOARDING_QR_CODE';
 
-function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean }; assistant?: () => Promise<string | null> } = {}) {
+function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boolean; relie?: string; panne?: string; ouverture?: { agent: string | null; coexistence: boolean }; assistant?: () => Promise<string | null>; finis?: Array<Partial<FiniSansRetour>>; fini?: boolean } = {}) {
   const emis: Emission[] = [];
   const bornes: number[][] = [];
+  const ages: number[] = [];
   const d: DepsBalayageEmail = {
     echecs: {
       aAider: async (...b) => { bornes.push(b); return o.espaces ?? [T]; },
@@ -30,12 +32,19 @@ function monter(o: { espaces?: string[]; cause?: CauseEchec | null; partie?: boo
       derniereOuverture: async (t) => (t === T ? o.ouverture ?? null : null),
       dejaPartie: async () => o.partie === true,
     },
+    finis: {
+      sansRetour: async (age) => {
+        ages.push(age);
+        return (o.finis ?? []).map((f) => ({ tenantId: T, depuis: new Date(0), marchand: false, rouverte: false, ...f }));
+      },
+      depuis: async () => (o.fini || o.finis ? new Date(0) : null),
+    },
     emettre: async (e) => { emis.push(e); return { destinataires: 1, reserves: 1 }; },
     pages: { numero: 'https://c/connecter-whatsapp', support: 'https://c/support' },
     numeroRelie: async (t) => o.relie === t,
     numeroAssistant: o.assistant ?? (async () => null),
   };
-  return { d, emis, bornes };
+  return { d, emis, bornes, ages };
 }
 
 describe('le texte suit l’échec', () => {
@@ -49,7 +58,7 @@ describe('le texte suit l’échec', () => {
     expect([annulee('PHONE_NUMBER_SETUP'), annulee(null), cleAideConnexion(null), cleAideConnexion({ action: 'numero.fenetre_erreur', ecran: null })]).toEqual(Array(4).fill('aide_connexion'));
   });
 
-  it('les quatre sont au catalogue, de service : ils partent aussi à qui s’est désinscrit', () => {
+  it('les cinq sont au catalogue, de service : ils partent aussi à qui s’est désinscrit', () => {
     for (const cle of CLES_AIDE_CONNEXION) expect(modeleDe(cle)?.categorie, cle).toBe('service');
   });
 });
@@ -86,11 +95,30 @@ describe('le balayage', () => {
     expect(relie.emis.map((e) => e.tenantId)).toEqual([T2]);
   });
 
-  it('🔴 un seul des quatre par espace', async () => {
+  it('🔴 un seul des cinq par espace', async () => {
     const m = monter({ partie: true, cause: { action: 'numero.contact_perdu', ecran: null } });
     expect(await emettreAideParEmail(m.d, T)).toBe(false);
     expect(await balayerAideParEmail(m.d)).toBe(0);
     expect(m.emis).toEqual([]);
+  });
+
+  it('🔴 fini chez Meta sans retour : son texte, trois minutes après l’annonce, quelle que soit la cause d’avant', async () => {
+    const m = monter({ espaces: [], finis: [{}], cause: { action: 'numero.fenetre_annulee', ecran: QR } });
+    expect(await balayerAideParEmail(m.d)).toBe(1);
+    expect(m.ages).toEqual([3 * 60_000]);
+    expect(m.emis.map((e) => [e.cle, e.tenantId, e.occasion])).toEqual([['aide_connexion_finie', T, 'aide_connexion']]);
+    // Le même espace rendu aussi par l'échec : un seul e-mail. Déjà parti ou relié : aucun.
+    const deux = monter({ espaces: [T], finis: [{}] });
+    expect(await balayerAideParEmail(deux.d)).toBe(1);
+    for (const o of [{ partie: true }, { relie: T }]) expect(await balayerAideParEmail(monter({ espaces: [], finis: [{}], ...o }).d)).toBe(0);
+  });
+
+  it('🔴 rien chez le client d’une agence, ni tant que la fenêtre rouverte peut aboutir', async () => {
+    for (const f of [{ marchand: true }, { rouverte: true }]) expect(await balayerAideParEmail(monter({ espaces: [], finis: [f] }).d)).toBe(0);
+    // La fenêtre rouverte n'a rien rendu à son tour : le délai de l'échec la reprend, avec le texte de l'annonce.
+    const m = monter({ espaces: [T], finis: [{ rouverte: true }] });
+    await balayerAideParEmail(m.d);
+    expect(m.emis.map((e) => e.cle)).toEqual(['aide_connexion_finie']);
   });
 
   it('un espace en panne n’arrête pas les autres', async () => {
@@ -126,7 +154,7 @@ describe('l’encadré de notre assistant WhatsApp', () => {
     expect(await de(async () => { throw new Error('base injoignable'); })).not.toHaveProperty(CLE_ASSISTANT);
   });
 
-  it('🔴 les quatre e-mails le montrent dans chaque langue, sous le bouton, le message déjà écrit', () => {
+  it('🔴 les cinq e-mails le montrent dans chaque langue, sous le bouton, le message déjà écrit', () => {
     for (const cle of CLES_AIDE_CONNEXION) for (const l of LANGUES) {
       const { html, text } = ecrit(cle, l, { [CLE_ASSISTANT]: NUMERO });
       const lien = `https://wa.me/33612345678?text=${encodeURIComponent(MOTS_ASSISTANT[l].message)}`;

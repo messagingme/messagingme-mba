@@ -41,6 +41,8 @@ export interface NumeroFourniRouteDeps {
   fenetreSansRetour(tenantId: string): Promise<Date | null>;
   /** La dernière fenêtre fermée sur un numéro de l'application (#3441072), que l'état de la connexion transmet. */
   erreurNumeroDeLApplication(tenantId: string): Promise<Date | null>;
+  /** L'espace a fini chez Meta sans que rien ne soit relié, que l'état de la connexion transmet. */
+  finiChezMeta(tenantId: string): Promise<Date | null>;
   /** La devise où l'espace paie le numéro : la page en écrit le prix, même sans session (le lien de connexion). */
   deviseDe(tenantId: string): Promise<Devise>;
   /**

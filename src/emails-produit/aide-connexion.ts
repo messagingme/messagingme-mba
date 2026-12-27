@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { FinisChezMeta } from '../account/fini-chez-meta';
 import { ECHECS_DITS, ETAPES_FENETRE } from '../../web/lib/partage/parcours-connexion';
 import { journaliser } from '../lib/journal';
 import { CLE_ASSISTANT } from './assistant';
@@ -11,13 +12,13 @@ import { CLE_APPAREIL, CLE_VOIE, estUnTelephone, SANS_APPLICATION, TELEPHONE } f
  * blocage. Avant, il attendait le deuxième échec, et un seul texte valait pour tous.
  *
  * 🔴 UN SEUL E-MAIL PAR ESPACE, QUEL QUE SOIT LE TEXTE : l'occasion en base ne dédoublonne qu'à l'intérieur d'une clé, donc
- * `dejaPartie` relit les quatre. Le seul message d'aide qui part de nous : par WhatsApp, c'est la personne qui écrit
+ * `dejaPartie` les relit toutes. Le seul message d'aide qui part de nous : par WhatsApp, c'est la personne qui écrit
  * (`src/application/aide-connexion.ts`, 2026-12-24).
  */
-export const CLES_AIDE_CONNEXION = ['aide_connexion', 'aide_connexion_perdue', 'aide_connexion_code', 'aide_connexion_compte'] as const;
+export const CLES_AIDE_CONNEXION = ['aide_connexion', 'aide_connexion_perdue', 'aide_connexion_code', 'aide_connexion_compte', 'aide_connexion_finie'] as const;
 export type CleAideConnexion = (typeof CLES_AIDE_CONNEXION)[number];
 
-/** Après un échec que la fenêtre a dit (`ECHECS_DITS`) : le temps de la rouvrir d'elle-même. */
+/** Après un échec que la fenêtre a dit (`ECHECS_DITS`), ou l'annonce de Meta sans retour : le temps de la rouvrir d'elle-même. */
 export const AIDE_EMAIL_APRES_MS = 3 * 60_000;
 /**
  * Une fenêtre ouverte sans rien après peut encore aboutir : 28 connexions réussies sur 30 finissent en vingt minutes (mesuré le
@@ -28,8 +29,13 @@ export const AIDE_EMAIL_FENETRE_OUVERTE_MS = 20 * 60_000;
 /** Au-delà d'une journée, « vous étiez en train de » n'a plus de sens. */
 export const AIDE_EMAIL_PERIMEE_MS = 24 * 3_600_000;
 
-/** Ces étapes ne disent pas où la personne s'est arrêtée : la cause se cherche avant elles, et jamais avant une autre. */
-const ETAPES_MUETTES: readonly string[] = ['numero.fenetre_ouverte', 'numero.fenetre_sans_issue', 'numero.fenetre_quittee'];
+/**
+ * Ces étapes ne disent pas où la personne s'est arrêtée : la cause se cherche avant elles, et jamais avant une autre. L'annonce de
+ * Meta n'est pas un blocage : `depuis` (`src/account/fini-chez-meta.ts`) décide seule si son texte part.
+ */
+const ETAPES_MUETTES: readonly string[] = [
+  'numero.fenetre_ouverte', 'numero.fenetre_sans_issue', 'numero.fenetre_quittee', 'numero.fini_chez_meta',
+];
 
 export interface CauseEchec { action: string; ecran: string | null }
 
@@ -54,6 +60,8 @@ export interface EchecsConnexion {
 
 export interface DepsAideParEmail {
   echecs: Pick<EchecsConnexion, 'cause' | 'derniereOuverture' | 'dejaPartie'>;
+  /** Fini chez Meta sans retour : ce texte passe avant celui de tout blocage. */
+  finis: Pick<FinisChezMeta, 'depuis'>;
   emettre: EmetteurEmails['emettre'];
   pages: { numero: string; support: string };
   /** Le numéro de notre assistant à montrer à cet espace (`numeroMontre`) ; `null` : aucun. */
@@ -69,8 +77,10 @@ export async function emettreAideParEmail(d: DepsAideParEmail, tenantId: string)
     journaliser('error', 'aide_connexion_numero_illisible', { tenantId, err });
     return null;
   });
+  const cle = await d.finis.depuis(tenantId) !== null ? 'aide_connexion_finie'
+    : cleAideConnexion(await d.echecs.cause(tenantId, AIDE_EMAIL_PERIMEE_MS));
   const { reserves } = await d.emettre({
-    cle: cleAideConnexion(await d.echecs.cause(tenantId, AIDE_EMAIL_PERIMEE_MS)), tenantId, occasion: 'aide_connexion', a: 'admins',
+    cle, tenantId, occasion: 'aide_connexion', a: 'admins',
     valeurs: {
       lien_numero: d.pages.numero, lien_support: d.pages.support,
       ...(estUnTelephone(ouverture?.agent) ? { [CLE_APPAREIL]: TELEPHONE } : {}),
@@ -83,13 +93,18 @@ export async function emettreAideParEmail(d: DepsAideParEmail, tenantId: string)
 
 export interface DepsBalayageEmail extends DepsAideParEmail {
   echecs: EchecsConnexion;
+  finis: Pick<FinisChezMeta, 'depuis' | 'sansRetour'>;
   numeroRelie(tenantId: string): Promise<boolean>;
 }
 
 /** La passe. Un espace en échec n'arrête pas les autres : la suivante le reprend. Rend le nombre d'e-mails émis. */
 export async function balayerAideParEmail(d: DepsBalayageEmail): Promise<number> {
   let n = 0;
-  for (const tenantId of await d.echecs.aAider(AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS)) {
+  // Fini chez Meta sans retour : trois minutes après l'annonce. Pas chez le client d'une agence, et une fenêtre rouverte depuis
+  // attend son propre délai (`aAider`) : la personne est peut-être en train de terminer.
+  const finis = (await d.finis.sansRetour(AIDE_EMAIL_APRES_MS)).filter((f) => !f.marchand && !f.rouverte).map((f) => f.tenantId);
+  const enEchec = await d.echecs.aAider(AIDE_EMAIL_APRES_MS, AIDE_EMAIL_FENETRE_OUVERTE_MS, AIDE_EMAIL_PERIMEE_MS);
+  for (const tenantId of new Set([...finis, ...enEchec])) {
     try {
       if (await d.numeroRelie(tenantId)) continue;
       if (await emettreAideParEmail(d, tenantId)) n += 1;

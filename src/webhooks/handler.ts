@@ -389,7 +389,8 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
     await tenter('handleWebhookJob: écho de l’application ignoré:', async () => traiterEchosCoexistence(await lireLesEchosCoexistence(raw, espaceDe), echosCoexistence));
   }
   /**
-   * La coupure d'une coexistence par Meta (`account_update`) : le numéro délié et marqué coupé, les administrateurs prévenus.
+   * La coupure d'une coexistence par Meta (`account_update`) : le numéro délié et marqué coupé, les administrateurs prévenus ;
+   * et l'annonce d'un compte partagé, qui marque l'espace « fini chez Meta ».
    * Isolé comme les échos ; le compte, pas un numéro, nomme l'espace, donc aucune lecture de `espaceDe`.
    */
   const { coupuresCoexistence } = deps;

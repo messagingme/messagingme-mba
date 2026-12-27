@@ -343,6 +343,25 @@ const NUMERO_DE_L_APPLICATION = 'Meta a refusé le numéro (erreur 3441072) : il
   + 'questions, et elle y répond que son numéro sert dans l’application WhatsApp Business. Si elle veut au contraire relier un autre numéro, '
   + 'qui ne sert dans aucune application WhatsApp, la même page le permet. ' + RAPPEL_ATTENTE;
 
+/**
+ * TOUT EST FAIT CHEZ META, ET RIEN N'EST RELIÉ CHEZ NOUS (`EtatConnexion.finiChezMeta`) : la page n'a jamais reçu le code. La
+ * personne se croit au bout : c'est à l'IA de lui dire qu'il reste un bouton.
+ */
+const FINI_CHEZ_META = 'Tout est fait du côté de Meta, mais notre page n’a pas reçu la fin de la connexion : le numéro n’est pas encore relié. '
+  + `Dis-le à la personne simplement, sans parler de panne : qu’elle rouvre la page et touche « ${BOUTON_REPRENDRE} », ou le bouton qui ouvre la `
+  + 'fenêtre de Meta. Meta reprend en général ce qui est déjà rempli. Si elle a déjà rouvert la fenêtre, qu’elle '
+  + 'aille au bout. Si la page n’est plus ouverte, ou si l’heure du lien est passée, rappelle start_whatsapp_connection et écris-lui le '
+  + `lien neuf en entier. ${RAPPEL_ATTENTE}`;
+
+/**
+ * L'annonce de Meta est-elle le DERNIER signe ? Un code reçu, ou un numéro refusé parce qu'il sert dans l'application, venus
+ * APRÈS elle disent que la personne a recommencé, et leur suite est plus précise. Une fenêtre fermée ou une page quittée, non :
+ * c'est justement ainsi que le retour s'est perdu.
+ */
+const finiChezMetaEnSuspens = (e: EtatConnexion): boolean => e.finiChezMeta !== undefined
+  && !(e.code !== null && e.code.recuLe > e.finiChezMeta)
+  && !(e.numeroDeLApplication !== undefined && e.numeroDeLApplication > e.finiChezMeta);
+
 /** Un refus sur un numéro de l'application que rien n'a suivi : pas de code arrivé APRÈS lui. */
 const numeroDeLApplicationEnSuspens = (e: EtatConnexion): boolean => e.numeroDeLApplication !== undefined
   && !(e.code !== null && e.code.recuLe > e.numeroDeLApplication);
@@ -370,7 +389,9 @@ const refusDuNumeroEnDernier = (e: EtatConnexion): boolean => numeroDeLApplicati
  */
 function suiteDe(e: EtatConnexion, filiereHeritee: unknown, paiement: PaiementDuNumero, numeroAide: string | null): Suite {
   // Avant tout le reste, coexistence comprise (p1xel, 2026-12-15) : l'état ne la dit que tant qu'aucun numéro n'est relié.
-  // Le refus d'un numéro de l'application en API (2026-12-17) passe avant : sa sortie est une autre fenêtre, pas une reprise.
+  // L'annonce de Meta d'abord : tout est fait chez elle, il ne reste qu'un bouton.
+  if (finiChezMetaEnSuspens(e)) return sansLien(FINI_CHEZ_META);
+  // Le refus d'un numéro de l'application en API (2026-12-17) passe avant la reprise : sa sortie est une autre fenêtre.
   if (refusDuNumeroEnDernier(e)) return avecLien(NUMERO_DE_L_APPLICATION);
   if (sansRetourEnSuspens(e)) return sansLien(fenetreSansRetour(numeroAide));
   if (e.connecte?.coupee === true) return avecLien(coexistenceCoupee(e.connecte.raisonCoupure));
@@ -435,6 +456,7 @@ function vueEtat(e: EtatConnexion): Record<string, unknown> {
     ...(e.connecte?.coupee === true ? { coexistence_coupee: true } : {}),
     ...(e.fenetreSansRetour !== undefined ? { fenetre_sans_retour_le: e.fenetreSansRetour } : {}),
     ...(e.numeroDeLApplication !== undefined ? { numero_de_l_application_le: e.numeroDeLApplication } : {}),
+    ...(e.finiChezMeta !== undefined ? { fini_chez_meta_le: e.finiChezMeta } : {}),
   };
 }
 export function creerAccompagnementConnexionNumeroMcp(

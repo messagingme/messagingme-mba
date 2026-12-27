@@ -284,7 +284,7 @@ export const CATALOGUE = [
     },
   },
   {
-    // LES QUATRE TEXTES DE L'AIDE À LA CONNEXION, un par blocage : `src/emails-produit/aide-connexion.ts` choisit.
+    // LES CINQ TEXTES DE L'AIDE À LA CONNEXION, un par blocage : `src/emails-produit/aide-connexion.ts` choisit.
     // Service, et non commercial (sa décision du 2026-12-17) : ils aident à finir un geste en cours.
     cle: 'aide_connexion',
     categorie: 'service',
@@ -292,7 +292,7 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.depannage,
     film: PARCOURS,
     nom: 'Connexion du numéro : pas encore relié',
-    quand: 'La fenêtre de Meta a été quittée, laissée sans réponse, ou fermée sur un autre écran que le code ou le choix du compte ; ou elle ne s’est pas ouverte, a fini sur une erreur, ou a relié le compte sans numéro. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta a été quittée, laissée sans réponse, ou fermée sur un autre écran que le code ou le choix du compte ; ou elle ne s’est pas ouverte, a fini sur une erreur, ou a relié le compte sans numéro. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des cinq e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {
@@ -318,7 +318,7 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.depannage,
     film: PARCOURS,
     nom: 'Connexion du numéro : le lien avec Meta s’est perdu',
-    quand: 'La fenêtre de Meta s’est fermée sans rien rendre à la console. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta s’est fermée sans rien rendre à la console. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des cinq e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
     textes: {
       fr: {
@@ -347,7 +347,7 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.application,
     film: { ordinateur: FILMS.code, telephone: FILMS.telephone },
     nom: 'Connexion du numéro : arrêt au code de Meta',
-    quand: 'La fenêtre de Meta a été fermée sur l’écran du code QR, application WhatsApp Business gardée. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta a été fermée sur l’écran du code QR, application WhatsApp Business gardée. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des cinq e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
     textes: {
       fr: {
@@ -375,7 +375,7 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.chezMeta,
     film: { ordinateur: FILMS.compte, telephone: FILMS.telephone },
     nom: 'Connexion du numéro : arrêt au choix du compte Meta',
-    quand: 'La fenêtre de Meta a été fermée sur le choix ou la création du portefeuille business. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des quatre e-mails de connexion par espace.',
+    quand: 'La fenêtre de Meta a été fermée sur le choix ou la création du portefeuille business. Trois minutes après (vingt si la fenêtre de Meta n’a rien rendu), si aucun numéro n’est relié. Un seul des cinq e-mails de connexion par espace.',
     variables: { lien_numero: LIEN_NUMERO },
     textes: {
       fr: {
@@ -388,6 +388,34 @@ export const CATALOGUE = [
         sujet: 'Which Meta account should you choose?',
         corps: 'Hello,\n\nIs your business in the list? Choose it. If not, choose “Create a business portfolio” and enter '
           + 'its name.\n\nNo bank card is needed at this step.',
+        bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
+      },
+    },
+  },
+  {
+    cle: 'aide_connexion_finie',
+    categorie: 'service',
+    assistant: true,
+    aide: LIGNES_AIDE.depannage,
+    film: PARCOURS,
+    nom: 'Connexion du numéro : tout est fait chez Meta',
+    quand: 'Meta a annoncé que le client a fini de son côté, et aucun numéro n’est relié trois minutes après. Un seul des cinq e-mails de connexion par espace.',
+    variables: { lien_numero: LIEN_NUMERO },
+    textes: {
+      fr: {
+        sujet: 'Votre numéro WhatsApp : tout est fait chez Meta, il reste un bouton',
+        corps: 'Bonjour,\n\nVous avez terminé les étapes de Meta pour le numéro de l’espace {{espace}}, mais notre page n’a pas '
+          + 'reçu la fin de la connexion : votre numéro n’est pas encore relié.\n\nRouvrez « Connecter WhatsApp » et reprenez la '
+          + 'connexion : Meta reprend en général ce que vous avez déjà rempli. Gardez la page ouverte '
+          + 'jusqu’à ce qu’elle annonce votre numéro connecté.',
+        bouton: { libelle: 'Reprendre la connexion', lien: '{{lien_numero}}' },
+      },
+      en: {
+        sujet: 'Your WhatsApp number: all done at Meta, one button left',
+        corps: 'Hello,\n\nYou have completed Meta’s steps for the number of the {{espace}} workspace, but our page did not receive '
+          + 'the end of the connection: your number is not connected yet.\n\nOpen “Connect WhatsApp” again and resume the '
+          + 'connection: Meta usually picks up what you have already filled in. Keep the page open until it says '
+          + 'that your number is connected.',
         bouton: { libelle: 'Resume the connection', lien: '{{lien_numero}}' },
       },
     },

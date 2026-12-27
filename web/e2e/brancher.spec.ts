@@ -14,7 +14,7 @@ function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence'
 }
 
 /** Le serveur de la page : le numéro fourni, la fenêtre de Meta et l'état. Chaque en-tête Authorization est gardé. */
-async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string; historique?: { places: number; jours: number } } = {}) {
+async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string; finiChezMeta?: boolean; historique?: { places: number; jours: number } } = {}) {
   const s = {
     numero: null as string | null, lectures: 0, autorisations: [] as string[], connecte: o.connecte === true, retours: [] as string[], fins: [] as unknown[],
     /** Les signalements d'une fenêtre de Meta rendue sans code (`POST /embedded-signup/contact-perdu`), avec leur autorité. */
@@ -48,7 +48,7 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     }
     if (chemin.endsWith('/connexion-numero')) {
       const relie = s.connecte || o.aActiver === true;
-      return route.fulfill(json({ etat: { fourni: s.numero, code: null, connecte: relie ? { chiffres: '441235619343', aActiver: o.aActiver === true } : null, abonnement }, empreinte: '0123456789abcdef' }));
+      return route.fulfill(json({ etat: { fourni: s.numero, code: null, connecte: relie ? { chiffres: '441235619343', aActiver: o.aActiver === true } : null, abonnement, ...(o.finiChezMeta ? { finiChezMeta: '2026-12-26T10:00:00.000Z' } : {}) }, empreinte: '0123456789abcdef' }));
     }
     if (req.method() === 'POST' && chemin.endsWith('/numero-fourni/abonnement')) {
       s.retours.push((req.postDataJSON() as { retour: string }).retour);
@@ -78,6 +78,34 @@ test('🔴 le jeton est lu, effacé de l’adresse, et part en Bearer sur CHAQUE
   await expect(page).toHaveURL(/\/brancher$/);
   expect(s.autorisations.length).toBeGreaterThan(0);
   expect(new Set(s.autorisations)).toEqual(new Set([`Bearer ${j}`]));
+});
+
+test('🔴 tout est fait chez Meta : l’encadré, au-dessus du bouton qu’il cite, sauf pendant une fenêtre de cette page', async ({ page }) => {
+  await simuler(page, { finiChezMeta: true });
+  // Une fenêtre de Meta qui reste ouverte jusqu'à ce que le test la ferme.
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({
+    status: 200, contentType: 'application/javascript', body: 'window.FB={init:function(){},login:function(cb){window.__fermerMeta=function(){cb({})}}};',
+  }));
+  await page.goto(`/brancher#${jeton('coexistence')}`);
+  const encadre = page.getByTestId('fini-chez-meta');
+  const bouton = page.getByTestId('ouvrir-fenetre-coexistence');
+  await expect(encadre).toContainText('« Ouvrir la fenêtre de Meta »');
+  expect((await encadre.boundingBox())!.y).toBeLessThan((await bouton.boundingBox())!.y);
+  await bouton.click();
+  await expect(bouton).toHaveAttribute('data-etat', 'ouverte');
+  await expect(encadre).toHaveCount(0);
+  await page.waitForFunction(() => '__fermerMeta' in window);
+  await page.evaluate(() => (window as unknown as { __fermerMeta(): void }).__fermerMeta());
+  await expect(encadre).toContainText('« Reprendre la connexion »');
+});
+
+test('🔴 une API d’avant n’a pas le champ : aucun encadré', async ({ page }) => {
+  await simuler(page);
+  const lue = page.waitForResponse((r) => r.url().endsWith('/connexion-numero'));
+  await page.goto(`/brancher#${jeton('coexistence')}`);
+  await lue;
+  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  await expect(page.getByTestId('fini-chez-meta')).toHaveCount(0);
 });
 
 test('🔴 un navigateur qui porte AUSSI une session de la console : seul le jeton du lien part', async ({ page }) => {

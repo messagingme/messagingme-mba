@@ -278,6 +278,7 @@ import { depsCeQuiPart } from './mise-en-ligne/ce-qui-part';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fetchUrlBorne } from './lib/page-distante';
 import { signSession, signLienNumero } from './auth/token';
+import { PgFinisChezMeta } from './account/fini-chez-meta';
 import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, numeroConnecteDe } from './otp/etat-connexion';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { ouvrirAbonnement, ouvrirPortail, programmerFinDuNumero, type DepsAbonnement } from './stripe/abonnement';
@@ -1075,6 +1076,9 @@ async function main(): Promise<void> {
   const fenetreSansRetour = (tenant: string) => auditStore.derniere(tenant, ACTIONS_SANS_RETOUR, FENETRE_SANS_RETOUR_DITE_MS);
   // La fenêtre ouverte en API sur un numéro de l'application (#3441072, 2026-12-17) : Claude relance en coexistence.
   const erreurNumeroDeLApplication = (tenant: string) => auditStore.derniereErreurFenetre(tenant, CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS);
+  // Tout est fait chez Meta et rien n'est relié chez nous : la page de connexion et l'attente de l'IA le disent.
+  const finisChezMeta = new PgFinisChezMeta(pool);
+  const finiChezMeta = (tenant: string) => finisChezMeta.depuis(tenant);
   const transcrireAppelOtp = async (audio: Buffer): Promise<string> => {
     if (!config.AI_GATEWAY_API_KEY || !config.TRANSCRIPTION_MODELE) throw new Error('transcription non configurée');
     const r = await transcrire(new FetchTransport(HTTP_TIMEOUT_MODELE_MS), {
@@ -3002,7 +3006,7 @@ async function main(): Promise<void> {
   /** L'état de la connexion du numéro : la lecture de `get_setup_state`, et, SANS son effet (le crédit servi), celle du support. */
   const depsEtatConnexion = {
     numeros: numerosFournis, numeroConnecte, abonnements: abonnementsNumero,
-    offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication, deviseDe,
+    offre: offreQuiInclutLeNumero, application: connexionApplication, fenetreSansRetour, erreurNumeroDeLApplication, finiChezMeta, deviseDe,
   };
   const lireEtatNumeroMcp = async (tenant: string) => servirLeCreditSiRelie(
     await lireEtatConnexion(depsEtatConnexion, tenant),
@@ -5033,6 +5037,7 @@ async function main(): Promise<void> {
       numeroConnecte,
       fenetreSansRetour,
       erreurNumeroDeLApplication,
+      finiChezMeta,
       deviseDe,
       verrous: verrousCourts,
       alertes: creerAlertesReserve({ verrous: verrousCourts, envoyer: (texte) => sendTelegram(`[mba-${NOM_API}] ${texte}`) }),

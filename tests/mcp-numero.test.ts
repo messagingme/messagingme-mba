@@ -722,6 +722,39 @@ describe('watch_whatsapp_connection après une fenêtre de Meta sans retour', ()
   });
 });
 
+describe('watch_whatsapp_connection quand tout est fait chez Meta', () => {
+  const FINI = '2026-12-15T18:19:28.000Z';
+  const attendre = (etat: EtatConnexion) =>
+    outil('watch_whatsapp_connection').executer(monter(() => etat).deps, 't1', {}, PERSONNE) as Promise<{ etat: Record<string, unknown>; suite: string }>;
+  const DIT = /Tout est fait du côté de Meta/;
+
+  it('🔴 la suite dit de rouvrir la page et de toucher Reprendre, et de redemander un lien expiré', async () => {
+    const r = await attendre({ ...VIDE, finiChezMeta: FINI });
+    expect(r.suite).toMatch(DIT);
+    expect(r.suite).toContain(`« ${BOUTON_REPRENDRE} »`);
+    expect(r.suite).toMatch(/l’heure du lien est passée, rappelle start_whatsapp_connection/);
+    expect(r.suite).toMatch(/etat_connu/);
+    expect(r.etat).toMatchObject({ connecte: false, fini_chez_meta_le: FINI });
+    expect((await attendre(VIDE)).suite).not.toMatch(DIT);
+  });
+
+  it('🔴 la fenêtre fermée ou la page quittée après l’annonce n’y change rien : c’est ainsi que le retour s’est perdu', async () => {
+    expect((await attendre({ ...VIDE, finiChezMeta: FINI, fenetreSansRetour: '2026-12-15T18:25:00.000Z' })).suite).toMatch(DIT);
+  });
+
+  it('🔴 un code reçu ou un numéro refusé APRÈS l’annonce l’emportent ; avant elle, non', async () => {
+    const code = (recuLe: string): EtatConnexion => ({ ...VIDE, fourni: '+441235619343', finiChezMeta: FINI, code: { code: '123456', recuLe } });
+    expect((await attendre(code('2026-12-15T18:21:00.000Z'))).suite).toMatch(/Écris ce code/);
+    expect((await attendre(code('2026-12-15T18:10:00.000Z'))).suite).toMatch(DIT);
+    expect((await attendre({ ...VIDE, finiChezMeta: FINI, numeroDeLApplication: '2026-12-15T18:21:00.000Z' })).suite).toMatch(/erreur 3441072/);
+    expect((await attendre({ ...VIDE, finiChezMeta: FINI, numeroDeLApplication: '2026-12-15T18:10:00.000Z' })).suite).toMatch(DIT);
+  });
+
+  it('🔴 l’attente se réveille à l’annonce', () => {
+    expect(empreinteEtat({ ...VIDE, finiChezMeta: FINI })).not.toBe(empreinteEtat(VIDE));
+  });
+});
+
 /** Le numéro inclus dans le Pro (lot 6, B2b) : la suite que Claude rappelle, et le choix de rendre le numéro. */
 describe('le numéro inclus dans le Pro', () => {
   const FIN = new Date('2026-11-08T10:00:00Z');

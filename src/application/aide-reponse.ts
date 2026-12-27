@@ -23,8 +23,12 @@ export const CHAMP_ETAT = 'aide_connexion';
 export const PHRASE_INCONNU = 'Cette personne vous a écrit la première, depuis la console ou notre e-mail d’aide. Vous ne voyez rien de son compte : demandez-lui ce qu’elle cherche à faire.';
 
 /** L'état en une phrase. `etape` porte la dernière étape de la fenêtre de Meta, avec les mots du journal. */
-export function phraseDeConnexion(s: Omit<SuiviAide, 'tenantId'> & { relie: boolean }, maintenant: Date): string {
+export function phraseDeConnexion(s: Omit<SuiviAide, 'tenantId'> & { relie: boolean; finiChezMeta: boolean }, maintenant: Date): string {
   if (s.relie) return 'Son numéro est relié : la connexion est finie.';
+  if (s.finiChezMeta) {
+    return 'Son numéro n’est pas encore relié, mais tout est fait du côté de Meta : il lui reste à rouvrir la page de connexion et à '
+      + 'reprendre la connexion. Meta reprend en général ce qui est déjà rempli.';
+  }
   if (s.etape === null) return 'Son numéro n’est pas relié. Aucune étape récente connue.';
   const minutes = s.at === null ? null : Math.max(0, Math.round((maintenant.getTime() - s.at.getTime()) / 60_000));
   const quand = minutes === null ? '' : minutes < 120 ? `, il y a ${minutes} min` : `, il y a ${Math.round(minutes / 60)} h`;
@@ -44,6 +48,8 @@ export function creerAideEnReponse(d: {
   espace: string;
   aides: Pick<AidesConnexion, 'suivi'>;
   numeroRelie(tenantId: string): Promise<boolean>;
+  /** L'espace a fini chez Meta sans que rien ne soit relié (`PgFinisChezMeta.depuis`), `null` sinon. */
+  finiChezMeta(tenantId: string): Promise<Date | null>;
   ecrireChamps(tenantId: string, waId: string, champs: Record<string, string>): Promise<unknown>;
   /** Lire une capture ; `null` : aucun modèle qui lit les images, l'agent demande de recopier l'écran. */
   lireCapture: ((tenantId: string, m: { id: string; legende: string | null; image: ImageRecue }) => Promise<void>) | null;
@@ -56,7 +62,9 @@ export function creerAideEnReponse(d: {
       try {
         // Au-delà de trente jours, l'aide n'est plus reliée à son espace (la purge) : on ne sait plus rien de sa connexion.
         const etat = suivi === null ? PHRASE_INCONNU : suivi.tenantId === null ? 'Connexion trop ancienne pour être suivie : demandez-lui où elle en est.'
-          : phraseDeConnexion({ ...suivi, relie: await d.numeroRelie(suivi.tenantId) }, (d.maintenant ?? (() => new Date()))());
+          : phraseDeConnexion({
+            ...suivi, relie: await d.numeroRelie(suivi.tenantId), finiChezMeta: await d.finiChezMeta(suivi.tenantId) !== null,
+          }, (d.maintenant ?? (() => new Date()))());
         await d.ecrireChamps(d.espace, m.waId, { [CHAMP_ETAT]: etat });
       } catch (err) {
         journaliser('error', 'aide_etat_non_ecrit', { tenantId: d.espace, err });
