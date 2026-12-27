@@ -25,6 +25,17 @@ prudence, alors que sa décision du 2026-09-29 l'ouvre à tous. Ouvert en retira
 déjà créditer le prix avant remise, un test le tient sur le montant libre d'une agence. Ce qu'un code offre se règle chez Stripe, par code :
 produit, nombre d'usages, date de fin.
 
+## 2026-12-27 : l'équipe est prévenue quand des entrants font remplacer beaucoup de contacts
+
+Décision de Julien : « le plus ancien laisse sa place » garde sa mécanique, on y ajoute seulement une alerte.
+
+- **Ce qui compte** : les remplacements du chemin `entrant` (WhatsApp, Live Chat), où le rythme ne dépend pas de l'espace. Un
+  import, une création dans la console ou par l'API sont ses propres gestes : ils ne comptent pas.
+- **Une alerte par espace et par jour, sans retenue à tenir** : elle part à l'appel qui franchit le seuil, jamais aux suivants. Le
+  compte vit dans le compteur partagé, donc il est le même pour toutes les copies de l'API et pour les deux workers.
+- **Le seuil (50) est une constante choisie sans mesure de production** : à ajuster si elle sonne pour un espace qui tourne
+  normalement.
+
 ## 2026-12-27 : la veille d'éligibilité de l'agent de Meta est supprimée
 
 Elle demandait à Meta, toutes les six heures depuis le VPS, si son agent nous était ouvert. Il l'est depuis le 18 août, et son dernier
