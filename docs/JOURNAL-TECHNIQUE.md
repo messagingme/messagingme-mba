@@ -173,6 +173,10 @@ restreinte, avant que ce commit n'ouvre la vente par `DEVISES_EN_VENTE` (`ops/sc
 
 - **Un outil qui reconnaît ses objets à une valeur dit quand il en trouve trop.** Le compte Stripe sert à plusieurs activités : un prix d'ailleurs au
   même montant aurait reçu nos tarifs, sans retour. Trouvé par la relecture, avant toute écriture réelle ; le compte n'en portait aucun.
+- **En production le jour même** (74a9abc1f) : l'API et les trois services annoncent les cinq devises, et le vrai code relit les prix configurés
+  dans chacune, sans écart.
+- **Une page retouchée rejoue TOUS les essais qui l'ouvrent, pas seulement les siens.** La page d'autorisation demandait le pays même sans demande à
+  autoriser ; l'essai qui l'a vu est celui de la langue, que je n'avais pas rejoué. Elle ne le demande plus que pour une vraie demande.
 
 ## 2026-12-26 : l'outil qui pose nos prix en cinq devises chez Stripe
 

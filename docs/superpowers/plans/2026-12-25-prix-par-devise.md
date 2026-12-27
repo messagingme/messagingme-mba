@@ -194,7 +194,7 @@ production.
 - ✅ une devise refermée ne se lit plus dans les e-mails d'un espace sans abonnement (`src/worker.ts`) ;
 - ✅ la page d'autorisation demande le pays à son ouverture, plus au clic.
 
-L'ordre : lots 1 et 2 en production, montants posés, l'outil relancé qui répond « PRÊT », puis `DEVISES_EN_VENTE=eur,usd,gbp,brl,try`.
+✅ **Ouvert en production le 2026-12-27.** L'ordre : lots 1 et 2 en production, montants posés, l'outil relancé qui répond « PRÊT », puis `DEVISES_EN_VENTE=eur,usd,gbp,brl,try`.
 
 ### Tâche 8 : l'essai réel
 

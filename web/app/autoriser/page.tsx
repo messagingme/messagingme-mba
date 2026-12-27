@@ -62,8 +62,8 @@ export default function AutoriserPage() {
     setDemande(lue);
     setSession(s);
     let vivant = true;
-    // Demandé dès l'ouverture, et gardé pour l'onglet : le clic « Autoriser » ne l'attend pas.
-    void paysDuVisiteur();
+    // Pour la monnaie des prix, demandé dès l'ouverture et gardé pour l'onglet : le clic « Autoriser » ne l'attend pas.
+    if (lue) void paysDuVisiteur();
     void ouvrirConsentement(lue, s).then((o) => { if (vivant) setOuverture(o); });
     return () => { vivant = false; };
   }, [essai]);
