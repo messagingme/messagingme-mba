@@ -1,0 +1,110 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error : le Worker est un module JavaScript nu, déposé tel quel chez Cloudflare.
+import worker, { REFUS, TAILLE_MAX, entetesSignes } from '../ops/cloudflare/reception-email/worker.js';
+import { TAILLE_EMAIL_MAX, TOLERANCE_SIGNATURE_EMAIL_S, verifierSignatureEmail } from '../src/email/reception-signature';
+
+/**
+ * LE WORKER ET LA PORTE SIGNENT LA MÊME CHAÎNE. Deux codes, deux moteurs (WebCrypto là-bas, `node:crypto` ici) : une ligne changée
+ * d'un seul côté refuserait toutes les réponses des clients, et rien d'autre ne le verrait.
+ */
+
+const SECRET = 'secret-d-essai';
+const CORPS = Buffer.from('From: lea@exemple.fr\r\n\r\nBonjour é\r\n', 'utf8');
+const INSTANT = 1_800_000_000;
+type Entetes = Record<string, string>;
+
+const lus = (h: Entetes) => ({
+  instant: h['x-mm-instant'], destinataire: h['x-mm-destinataire'], expediteur: h['x-mm-expediteur'], signature: h['x-mm-signature'],
+});
+const signer = (o: Partial<{ destinataire: string; expediteur: string; corps: Buffer; instant: number }> = {}): Promise<Entetes> =>
+  entetesSignes(SECRET, { destinataire: 'reponse+abc@reponses.exemple.test', expediteur: 'lea@exemple.fr', corps: CORPS, instant: INSTANT, ...o });
+
+describe('la signature du Worker est celle que la porte attend', () => {
+  it('un message signé rend son enveloppe, accents compris', async () => {
+    const h = await signer({ expediteur: 'léa+x@exemple.fr' });
+    expect(verifierSignatureEmail(CORPS, lus(h), SECRET, INSTANT * 1000)).toEqual({ destinataire: 'reponse+abc@reponses.exemple.test', expediteur: 'léa+x@exemple.fr' });
+  });
+
+  it('un avis de non-remise a un expéditeur vide : il est signé aussi', async () => {
+    expect(verifierSignatureEmail(CORPS, lus(await signer({ expediteur: '' })), SECRET, INSTANT * 1000)?.expediteur).toBe('');
+  });
+
+  it('refuse un corps, un destinataire ou un expéditeur changé, un autre secret, un secret vide', async () => {
+    const h = lus(await signer());
+    const a = INSTANT * 1000;
+    expect(verifierSignatureEmail(Buffer.from('autre'), h, SECRET, a)).toBeNull();
+    expect(verifierSignatureEmail(CORPS, { ...h, destinataire: encodeURIComponent('reponse+zzz@reponses.exemple.test') }, SECRET, a)).toBeNull();
+    expect(verifierSignatureEmail(CORPS, { ...h, expediteur: encodeURIComponent('autre@exemple.fr') }, SECRET, a)).toBeNull();
+    expect(verifierSignatureEmail(CORPS, h, 'autre-secret', a)).toBeNull();
+    expect(verifierSignatureEmail(CORPS, h, '', a)).toBeNull();
+    expect(verifierSignatureEmail(CORPS, { ...h, signature: 'pas-de-l-hexa' }, SECRET, a)).toBeNull();
+  });
+
+  it('refuse une signature de plus de cinq minutes, dans les deux sens', async () => {
+    const h = lus(await signer());
+    expect(verifierSignatureEmail(CORPS, h, SECRET, (INSTANT + TOLERANCE_SIGNATURE_EMAIL_S) * 1000)).not.toBeNull();
+    expect(verifierSignatureEmail(CORPS, h, SECRET, (INSTANT + TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBeNull();
+    expect(verifierSignatureEmail(CORPS, h, SECRET, (INSTANT - TOLERANCE_SIGNATURE_EMAIL_S - 1) * 1000)).toBeNull();
+  });
+
+  it('le même plafond des deux côtés', () => {
+    expect(TAILLE_MAX).toBe(TAILLE_EMAIL_MAX);
+  });
+});
+
+describe('ce que le Worker fait de la réponse de notre API', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const ENV = { API_URL: 'https://api.exemple.test', EMAIL_ENTRANT_SECRET: SECRET, SANS_ATTENTE: '1' };
+  const message = (rawSize = CORPS.length) => ({ from: 'lea@exemple.fr', to: 'reponse+abc@reponses.exemple.test', raw: new Blob([CORPS]).stream(), rawSize, setReject: vi.fn() });
+  const api = (...statuts: Array<number | Error>) => {
+    const f = vi.fn();
+    for (const s of statuts) f.mockImplementationOnce(async () => { if (s instanceof Error) throw s; return new Response(null, { status: s }); });
+    vi.stubGlobal('fetch', f);
+    return f;
+  };
+
+  it('pris : un seul appel, à la bonne adresse, le corps au complet', async () => {
+    const f = api(200);
+    const m = message();
+    await worker.email(m, ENV);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(f.mock.calls[0]![0]).toBe('https://api.exemple.test/webhooks/email-entrant');
+    expect(Buffer.from(f.mock.calls[0]![1].body)).toEqual(CORPS);
+    expect(m.setReject).not.toHaveBeenCalled();
+  });
+
+  it.each([[410, 'inconnue'], [413, 'lourd']] as const)('un %i est un refus définitif, dit à l’expéditeur, sans nouvel essai', async (statut, phrase) => {
+    const f = api(statut);
+    const m = message();
+    await worker.email(m, ENV);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(m.setReject).toHaveBeenCalledWith(REFUS[phrase]);
+  });
+
+  it('trop lourd : refusé sans rien poster', async () => {
+    const f = api();
+    const m = message(TAILLE_MAX + 1);
+    await worker.email(m, ENV);
+    expect(f).not.toHaveBeenCalled();
+    expect(m.setReject).toHaveBeenCalledWith(REFUS.lourd);
+  });
+
+  it('une panne passagère se rejoue', async () => {
+    const f = api(503, new TypeError('réseau'), 200);
+    await worker.email(message(), ENV);
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it('🔴 une panne qui dure fait ÉCHOUER le Worker, sans jamais refuser ni nommer une adresse', async () => {
+    api(500, 429, 401);
+    const m = message();
+    await expect(worker.email(m, ENV)).rejects.toThrow(/statut 401/);
+    expect(m.setReject).not.toHaveBeenCalled();
+    api(500, 500, 500);
+    await expect(worker.email(message(), ENV)).rejects.not.toThrow(/exemple/);
+  });
+
+  it('les phrases de refus sont en ASCII : un serveur peut tronquer ou refuser le reste', () => {
+    for (const p of Object.values(REFUS as Record<string, string>)) expect(p).toMatch(/^[\x20-\x7e]+$/);
+  });
+});

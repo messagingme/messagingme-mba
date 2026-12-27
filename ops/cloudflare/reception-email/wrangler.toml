@@ -1,0 +1,17 @@
+# Le Worker de réception des réponses par e-mail. Se dépose à la main, par Julien : voir DEPLOY.md, « La réception des e-mails ».
+# La règle de l'adresse se crée dans le tableau de bord (Email Routing), une par domaine : le domaine des agences n'est jamais
+# écrit dans ce dépôt public. Le secret EMAIL_ENTRANT_SECRET se pose par `wrangler secret put`, jamais ici.
+name = "reception-email"
+main = "worker.js"
+compatibility_date = "2026-12-25"
+workers_dev = false
+
+[vars]
+API_URL = "https://api.messagingme.app"
+
+[observability]
+enabled = true
+
+[observability.logs]
+# Le journal d'appel porterait l'adresse de l'expéditeur et celle de réponse : seules nos erreurs se gardent.
+invocation_logs = false
