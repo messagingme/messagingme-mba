@@ -178,7 +178,7 @@ de l'espace, pas celle de l'abonnement.
 
 ### Tâche 7 : les montants chez Stripe
 
-✅ Écrit et essayé sur le compte Stripe de test le 2026-12-26 ; il reste à le lancer sur le vrai compte. `scripts/stripe/poser-devises.ts` lit `TARIFS_HT`, montre l'écart avec Stripe, puis pose les montants manquants, taxe en sus dans chaque devise, sur les dix prix d'abonnement et
+✅ Écrit et essayé sur le compte Stripe de test le 2026-12-26 ; lancé par Julien sur le vrai compte le 2026-12-27, onze objets posés et relus. `scripts/stripe/poser-devises.ts` lit `TARIFS_HT`, montre l'écart avec Stripe, puis pose les montants manquants, taxe en sus dans chaque devise, sur les dix prix d'abonnement et
 le bon du numéro (`currency_options` aussi : sans elles, Stripe refuse la remise de l'essai hors de l'euro, et Julien est prévenu de la poser). Rejouable, il ne touche jamais un montant en euros. 🔴 Un montant posé est
 définitif : il affiche tout et attend un oui avant d'écrire. **Geste de Julien** : une clé restreinte temporaire (prix et coupons en
 écriture, produits en lecture), saisie dans son terminal, puis révoquée. Relancé, il vérifie sans rien écrire : pas d'option à part.
@@ -189,7 +189,7 @@ production.
 
 **À régler avant d'ouvrir** (relecture du lot 2, aucun rouge) :
 
-- les textes d'e-mails réécrits dans `/ops` qui disent un prix en toutes lettres (« 3,50 € », « {{prix_pack_mois}} euros ») : les relire en base ;
+- les textes d'e-mails réécrits dans `/ops` qui disent un prix en toutes lettres (« 3,50 € », « {{prix_pack_mois}} euros ») : ✅ relus en base le 2026-12-26, aucun e-mail n'est réécrit ;
 - ✅ un pays qui n'a pas répondu se retient aussi pour l'onglet (`web/lib/devise.ts`) ;
 - ✅ une devise refermée ne se lit plus dans les e-mails d'un espace sans abonnement (`src/worker.ts`) ;
 - ✅ la page d'autorisation demande le pays à son ouverture, plus au clic.

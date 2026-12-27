@@ -89,6 +89,14 @@ voisine. En direct, sans agent, aucun déploiement d'API.
   agence commencent : il y restait notre plugin et `MESSAGINGME_API_KEY`. Vu le même jour en relisant le lot d'un pair sur ces onglets.
   L'accueil d'un marchand en Free ne montre plus que les onglets des IA, à l'adresse neutre ; sa clé se crée dans « Clés d'API ».
 
+## 2026-12-27 : quatre monnaies de plus en vente (dollar, livre sterling, real, livre turque)
+
+Lot 3 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Les onze montants ont été posés sur le vrai compte Stripe par Julien, avec une clé
+restreinte, avant que ce commit n'ouvre la vente par `DEVISES_EN_VENTE` (`ops/scaleway/`). Le plugin 0.3.156 emporte la réponse de la FAQ.
+
+- **Un outil qui reconnaît ses objets à une valeur dit quand il en trouve trop.** Le compte Stripe sert à plusieurs activités : un prix d'ailleurs au
+  même montant aurait reçu nos tarifs, sans retour. Trouvé par la relecture, avant toute écriture réelle ; le compte n'en portait aucun.
+
 ## 2026-12-26 : l'outil qui pose nos prix en cinq devises chez Stripe
 
 Tâche 7 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Essayé par de vrais appels sur le compte de test : onze objets créés, posés
