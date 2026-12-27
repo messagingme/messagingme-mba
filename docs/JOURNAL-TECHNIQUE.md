@@ -120,6 +120,22 @@ Décision de Julien : « le plus ancien laisse sa place » garde sa mécanique, 
 - **Le seuil (50) est une constante choisie sans mesure de production** : à ajuster si elle sonne pour un espace qui tourne
   normalement.
 
+## 2026-12-27 : les dépendances de production n'ont plus d'alerte de sécurité
+
+Dependabot, activé ce jour, a relevé treize alertes sur le code servi (toutes moyennes ou faibles). Six paquets montent : `fastify`
+5.12.6, `nodemailer` 10.1.7, `fast-uri` 3.1.9, `semver` 7.8.6 (API et console), `cron-parser` 5.10.1, `next` 15.5.29.
+
+- **La version corrigée la plus ancienne, pas la dernière** : chaque version retenue a plus d'un mois. `cron-parser` 5.12.0 et
+  `nodemailer` 10.6.11 avaient quelques jours ; `nodemailer` s'arrête à 10.1.7, la dernière de la série du jour qui a réécrit la
+  lecture des adresses.
+- **`cron-parser` n'est jamais appelé ici** : c'est le planificateur de pg-boss, que `maintenanceOptions` éteint
+  (`schedule: false`).
+- **npm 10 retire les champs `libc` du fichier de verrouillage** (écrits par npm 11, ils désignent la variante musl ou glibc d'un
+  paquet natif). Les deux fichiers sont donc réécrits entrée par entrée, puis `npm ci` les rejoue sans les modifier : l'installation
+  vérifie les empreintes.
+- **Mesuré** : `npm audit --omit=dev` rend zéro des deux côtés. Le test SMTP qui dialogue avec un faux serveur local passe avec le
+  nouveau nodemailer, la console se construit et sert ses pages avec le nouveau Next.
+
 ## 2026-12-27 : la veille d'éligibilité de l'agent de Meta est supprimée
 
 Elle demandait à Meta, toutes les six heures depuis le VPS, si son agent nous était ouvert. Il l'est depuis le 18 août, et son dernier
