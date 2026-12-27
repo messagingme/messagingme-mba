@@ -37,9 +37,11 @@ class ConversationsClasse implements ConversationsOuverture {
     return this.contexte;
   }
 
+  /** Ce que le fil rend ; par défaut, un message WhatsApp. */
+  fil: ConversationMessage[] = [MESSAGE];
   async getMessages(conversationId: string, apres?: { at: string; id: string }) {
     this.appels.push(`messages:${conversationId}:${apres?.at ?? '-'}:${apres?.id ?? '-'}`);
-    return [MESSAGE];
+    return this.fil;
   }
 
   repris: ConversationMessage[] = [];
@@ -104,6 +106,26 @@ describe('ouverture d’une conversation Inbox', () => {
 
     expect(await ouvrir('t-autre', 'c1')).toBeNull();
     expect(conversations.appels).toEqual(['contexte:t-autre:c1']);
+  });
+
+  it('🔴 un e-mail du fil ne part jamais au traducteur (sa traduction ne se rangerait nulle part) et garde sa place', async () => {
+    const conversations = new ConversationsClasse();
+    const email: ConversationMessage = {
+      ...MESSAGE, id: 'e1', type: 'email', channel: 'email', body: 'Hola, gracias por el presupuesto.',
+      email: { sujet: 'Re: Presupuesto', expediteur: 'cliente@exemple.es', texteEntier: null, pieces: [] },
+    };
+    conversations.fil = [email, MESSAGE];
+    const envoyes: string[][] = [];
+    const { ouvrir } = monter({
+      conversations,
+      traduireFil: async (_t, _c, messages) => {
+        envoyes.push(messages.map((m) => m.id));
+        return { indisponible: null, messages: messages.map((m) => ({ ...m, affiche: 'Bonjour', traduit: true, traductionEchouee: false })) };
+      },
+    });
+    const lu = await (await ouvrir('t1', 'c1'))?.lire(undefined, 'fr');
+    expect(envoyes).toEqual([[MESSAGE.id]]);
+    expect(lu?.messages).toEqual([email, { ...MESSAGE, affiche: 'Bonjour', traduit: true, traductionEchouee: false }]);
   });
 
   it('lit le contexte, le curseur exact, le propriétaire et la traduction derrière une seule capacité', async () => {

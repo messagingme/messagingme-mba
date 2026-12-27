@@ -71,8 +71,8 @@ export const EVENEMENTS_SIGNAUX: readonly EntreeEvenement[] = [
   {
     nom: 'em_opted_out', quand: PRIORITAIRE, champs: ['canal', 'source'],
     note: [
-      'canal : seulement quand la personne a écrit STOP sur ce canal ; absent pour un désabonnement posé par votre équipe ou par l’API. source : d’où vient le refus (whatsapp_stop, rcs_stop, crm, api…).',
-      'canal: only when the person wrote STOP on that channel; absent for an unsubscribe set by your team or through the API. source: where the refusal comes from (whatsapp_stop, rcs_stop, crm, api…).',
+      'canal : seulement quand la personne a écrit STOP sur ce canal ; absent pour un désabonnement posé par votre équipe ou par l’API. source : d’où vient le refus (whatsapp_stop, rcs_stop, email_stop, crm, api…).',
+      'canal: only when the person wrote STOP on that channel; absent for an unsubscribe set by your team or through the API. source: where the refusal comes from (whatsapp_stop, rcs_stop, email_stop, crm, api…).',
     ],
   },
   {

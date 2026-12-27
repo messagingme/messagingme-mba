@@ -130,6 +130,7 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'POST /webhooks/meta': tiers('les webhooks de Meta, signés du secret de l’application'),
   'POST /webhooks/stripe': tiers('les webhooks de paiement de Stripe, signés'),
   'POST /webhooks/resend': tiers('les retours d’envoi des e-mails, de Resend, signés'),
+  'POST /webhooks/email-entrant': tiers('les réponses des contacts aux e-mails des scénarios, postées par notre Worker de réception, signées'),
   'POST /shopify/webhooks': tiers('les webhooks de Shopify, signés'),
   'POST /calendly/webhooks/:compteId': tiers('les webhooks de Calendly, signés par la clé de l’abonnement du compte'),
   'POST /woocommerce/webhooks/:reception': tiers('les webhooks des boutiques WooCommerce, signés, par leur chemin de réception opaque'),

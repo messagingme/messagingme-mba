@@ -25,7 +25,8 @@ import { FichierNonPrepare, LEGENDE_MAX, messageDePieceJointe, type PreparerFich
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
 import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
 import { estAdresseDeVisiteur } from '../crm/identity';
-import { envoyerModeleDansLeFil, envoyerRcsDansLeFil, type IssueEnvoiOperateur } from '../inbox/envoi-operateur';
+import type { PgFilsEmail } from '../email/fils.pg';
+import { envoyerEmailDansLeFil, envoyerModeleDansLeFil, envoyerRcsDansLeFil, type DepsReponseEmail, type IssueEnvoiOperateur } from '../inbox/envoi-operateur';
 import {
   estCodeLangue, estLangueConsole, TEXTE_MAX_CARACTERES, type CauseSansTraduction, type Traduction,
 } from '../traduction/traduire';
@@ -143,6 +144,12 @@ export interface InboxRouteDeps extends DepsRepondre {
   inbox: InboxDep;
   /** Ce qui fait sonner la console. */
   guet: Pick<PgGuetInbox, 'derniereAttente'>;
+  /** Les e-mails d'une conversation (0394) : y répondre, et servir leurs pièces. */
+  emails: DepsReponseEmail & {
+    fils: Pick<PgFilsEmail, 'piece'>;
+    /** Le fichier d'une pièce de cet espace ; `null` : effacé, au bout de sept jours comme un média de WhatsApp. */
+    lirePiece(tenantId: string, media: string): Promise<Buffer | null>;
+  };
   /** L'envoi d'un message au format de Meta (`envoyerMessage` du câblage, celui de `send_message`) : la pièce jointe. */
   envoyerMessage: (tenantId: string, phoneNumberId: string, to: string, corps: Record<string, unknown>) => Promise<string>;
   /** Le dépôt chez Meta d'un fichier de la médiathèque (`prepareFichier`, le chemin du bloc « message rapide »). */
@@ -355,6 +362,10 @@ export const corpsReponse = z.object({
   text: texteNonBlanc,
   redactionOrigine: z.string().max(TEXTE_MAX_CARACTERES).refine((s) => s.length <= TEXTE_MAX_CARACTERES).trim().min(1).nullish(),
 });
+
+/** `POST .../reply-email` : le même corps, avec la place d'un e-mail. */
+export const REPONSE_EMAIL_MAX = 20_000;
+export const corpsReponseEmail = corpsReponse.extend({ text: texteNonBlanc.pipe(z.string().max(REPONSE_EMAIL_MAX)) });
 
 /**
  * `POST .../send-file` : l'adresse d'un fichier de la médiathèque de l'espace (celle que rend son dépôt ou sa liste), et la
@@ -751,6 +762,24 @@ export function registerInbox(
     }
   });
 
+  /** Le fichier joint à un e-mail, par son rang : les mêmes en-têtes que le média d'un message, pour la même raison. */
+  app.get('/tenants/:tenantId/conversations/:conversationId/emails/:emailId/pieces/:rang', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const { conversationId, emailId, rang } = req.params as { conversationId: string; emailId: string; rang: string };
+    if (!estUuid(emailId) || !/^\d{1,2}$/.test(rang)) return reply.code(404).send({ error: 'pièce inconnue' });
+    if (!(await deps.ouvrirConversation(tenant, conversationId))) return reply.code(404).send({ error: 'conversation inconnue' });
+    const piece = await deps.emails.fils.piece(tenant, conversationId, emailId, Number(rang));
+    if (piece === null) return reply.code(404).send({ error: 'pièce inconnue' });
+    try {
+      const octets = await deps.emails.lirePiece(tenant, piece.media);
+      if (octets === null) return reply.code(410).send({ error: 'ce fichier n’est plus disponible (conservation de 7 jours)', code: 'media_expire' });
+      return reply.headers(enTetesMedia(piece.mime, piece.nom, `piece-jointe-${emailId.slice(0, 8)}`)).send(octets);
+    } catch (err) {
+      journaliser('error', 'piece_email_illisible', { err, tenantId: tenant, emailId });
+      return reply.code(422).send({ error: 'ce fichier n’a pas pu être récupéré' });
+    }
+  });
+
   /** Transcrire le vocal d'un message, à la demande (`transcrireVocal`, que l'outil appelle aussi). */
   app.post('/tenants/:tenantId/conversations/:conversationId/messages/:messageId/transcrire', couteux, async (req, reply) => {
     const { conversationId, messageId } = req.params as { conversationId: string; messageId: string };
@@ -1112,6 +1141,20 @@ export function registerInbox(
     // « humain » : cette route n'est atteignable qu'avec un JWT de console, donc c'est toujours un opérateur
     // qui écrit. L'origine est posée et non déduite, cf. le commentaire de `repondreDansLaFenetre`.
     return repondreAuResultat(reply, tenant, await repondreDansLaFenetre(deps, tenant, conversationId, text, req.auth?.userId ?? null, 'humain', redactionOrigine));
+  });
+
+  /** Répondre à l'e-mail reçu dans cette conversation : même corps que `.../reply`, sans fenêtre de 24 h ni prise du fil. */
+  app.post('/tenants/:tenantId/conversations/:conversationId/reply-email', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const { conversationId } = req.params as { conversationId: string };
+    const lu = corpsReponseEmail.safeParse(objetOuNull(req.body) ?? {});
+    if (!lu.success) {
+      return reply.code(400).send({ error: lu.error.issues.some((i) => i.path[0] === 'text') ? `text requis (${REPONSE_EMAIL_MAX} caractères au plus)` : 'redactionOrigine invalide' });
+    }
+    if ((await deps.inbox.getConversationContext(conversationId, tenant)) === null) return reply.code(404).send({ error: 'conversation inconnue' });
+    const refus = await refusAffectation(req, tenant, conversationId);
+    if (refus) return reply.code(403).send({ error: refus, code: 'assigned_to_other' });
+    return envoiOperateur(reply, tenant, await envoyerEmailDansLeFil(deps.emails, tenant, conversationId, lu.data, req.auth?.userId ?? null));
   });
 
   /**

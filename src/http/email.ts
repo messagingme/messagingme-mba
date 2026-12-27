@@ -7,7 +7,8 @@ import type { Langue } from '../../web/lib/partage/langues';
 import { espaceVerifie } from './scope';
 import { messageDe } from '../lib/erreur';
 import { makeJournal, type AuditSink } from '../audit/journal';
-import { corpsDuRefus, refus, type Issue, type StatutRefus } from '../lib/issue';
+import { corpsDuRefus, refus, type Issue, type Refus, type StatutRefus } from '../lib/issue';
+import { refusFonction } from '../offres/refus';
 import { AccesGmailRetire, GmailIndisponible, PlafondGmailAtteint } from '../email/gmail';
 import { echangerCodeGmail, type ConfigOauthGoogle, type RefusEchangeGoogle } from '../google/oauth';
 import { CHEMIN_RETOUR_GMAIL, DUREE_ETAT_GMAIL_MS, adresseAutorisationGmail, lireEtatGmail, signerEtatGmail } from '../google/gmail-autorisation';
@@ -48,6 +49,7 @@ const accountCreate = z.object({
   fromAddress: z.string().email(),
   fromName: z.string().nullish(),
   replyTo: z.string().email().nullish(),
+  reponsesDansInbox: z.boolean().optional(),
 });
 /** Exportés pour la parité des champs (`tests/parite/champs.ts`) : le schéma que la route applique, jamais recopié. */
 export const accountPatch = accountCreate.partial();
@@ -72,7 +74,7 @@ export interface EmailAccountsDep {
   list(tenantId: string): Promise<EmailAccount[]>;
   getById(tenantId: string, id: string): Promise<EmailAccount | null>;
   getDecrypted(tenantId: string, id: string): Promise<DecryptedEmailAccount | null>;
-  creerGmail(tenantId: string, e: { label: string; email: string; jeton: string }): Promise<EmailAccount>;
+  creerGmail(tenantId: string, e: { label: string; email: string; jeton: string; reponsesDansInbox: boolean }): Promise<EmailAccount>;
   renouvelerJetonGmail(tenantId: string, id: string, e: { email: string; jeton: string }): Promise<'ok' | 'autre_adresse' | 'introuvable'>;
   create(tenantId: string, input: EmailAccountInput): Promise<EmailAccount>;
   update(tenantId: string, id: string, patch: EmailAccountUpdate): Promise<EmailAccount | null>;
@@ -107,8 +109,23 @@ export interface DepsRoutesGmail {
   maintenant?: () => number;
 }
 
+/** Recevoir les réponses dans l'Inbox : prêt sur cette instance (le Worker de réception et son secret), et compris dans l'offre ? */
+export interface ReponsesEmailDep {
+  pretes: boolean;
+  comprises(tenantId: string): Promise<boolean>;
+}
+
+export const REPONSES_PAS_PRETES = 'recevoir les réponses dans l’Inbox n’est pas encore ouvert sur cette instance';
+
+/** Pourquoi ce réglage ne peut pas s'allumer, ou `null`. L'éteindre reste toujours permis. */
+async function refusDesReponses(d: ReponsesEmailDep, tenant: string): Promise<Refus | null> {
+  if (!d.pretes) return refus(409, REPONSES_PAS_PRETES);
+  return (await d.comprises(tenant)) ? null : refusFonction('email_aller_retour');
+}
+
 export interface EmailRoutesDeps {
   accounts: EmailAccountsDep;
+  reponses: ReponsesEmailDep;
   templates: EmailTemplatesDep;
   /** Même instance que le scénario dans le processus : les écritures invalident son cache. */
   resolver: Pick<EmailAccountResolver, 'prepareSend' | 'invalidate'>;
@@ -144,7 +161,7 @@ async function sansDoublon<T>(ecrire: () => Promise<T>, message: string): Promis
 
 /** Modifie une boîte : seuls les champs fournis changent ; le transport en cache est invalidé, le geste journalisé. */
 export async function modifierBoite(
-  deps: { accounts: Pick<EmailAccountsDep, 'update' | 'getById'>; resolver: Pick<EmailRoutesDeps['resolver'], 'invalidate'>; audit: AuditSink },
+  deps: { accounts: Pick<EmailAccountsDep, 'update' | 'getById'>; reponses: ReponsesEmailDep; resolver: Pick<EmailRoutesDeps['resolver'], 'invalidate'>; audit: AuditSink },
   tenant: string, id: string, saisie: unknown, auteur: Auteur,
 ): Promise<Issue<EmailAccount & { hasPassword: true }>> {
   const parsed = accountPatch.safeParse(saisie);
@@ -153,6 +170,10 @@ export async function modifierBoite(
   // d'envoi changés la casseraient, ou changeraient l'expéditeur des scénarios en silence.
   if (CHAMPS_SMTP.some((c) => parsed.data[c] !== undefined) && (await deps.accounts.getById(tenant, id))?.fournisseur === 'gmail') {
     return refus(400, GMAIL_CHAMPS_FIGES);
+  }
+  if (parsed.data.reponsesDansInbox === true) {
+    const non = await refusDesReponses(deps.reponses, tenant);
+    if (non !== null) return non;
   }
   const ecrit = await sansDoublon(() => deps.accounts.update(tenant, id, parsed.data), LIBELLE_PRIS);
   if (!ecrit.ok) return ecrit;
@@ -163,7 +184,7 @@ export async function modifierBoite(
   // La console renvoie tout le formulaire à chaque édition : lister les champs reçus ne dirait rien de ce qui a changé.
   // Le mot de passe se dit par sa seule présence ; l'hôte et le port sont relus sur la boîte écrite.
   await makeJournal(deps.audit)(tenant, auteur, 'email.boite_modifiee', { kind: 'boite_email', id }, {
-    hote: updated.host, port: updated.port, motDePasseChange: 'password' in parsed.data,
+    hote: updated.host, port: updated.port, motDePasseChange: 'password' in parsed.data, reponsesDansInbox: updated.reponsesDansInbox,
   });
   return { ok: true, valeur: publicAccount(updated) };
 }
@@ -276,7 +297,7 @@ const SUFFIXES_LIBELLE = 9;
 
 /** Connecter une boîte Gmail, ou la reconnecter : le code échangé chez Google, la boîte créée ou son jeton renouvelé. */
 async function connecterGmail(
-  deps: Pick<EmailRoutesDeps, 'accounts' | 'resolver' | 'audit' | 'gmail'>, tenant: string, saisie: unknown, auteur: Auteur,
+  deps: Pick<EmailRoutesDeps, 'accounts' | 'reponses' | 'resolver' | 'audit' | 'gmail'>, tenant: string, saisie: unknown, auteur: Auteur,
 ): Promise<Issue<EmailAccount & { hasPassword: true }>> {
   const g = deps.gmail;
   if (!g.disponible) return refus(503, 'La connexion à Gmail n’est pas configurée sur cette instance.');
@@ -304,9 +325,10 @@ async function connecterGmail(
   }
 
   const email = r.email.trim().toLowerCase();
+  const reponsesDansInbox = (await refusDesReponses(deps.reponses, tenant)) === null;
   for (let n = 1; n <= SUFFIXES_LIBELLE; n += 1) {
     const label = n === 1 ? email : `${email} (${n})`;
-    const cree = await sansDoublon(() => deps.accounts.creerGmail(tenant, { label, email, jeton: r.jetonRafraichissement }), LIBELLE_PRIS);
+    const cree = await sansDoublon(() => deps.accounts.creerGmail(tenant, { label, email, jeton: r.jetonRafraichissement, reponsesDansInbox }), LIBELLE_PRIS);
     if (!cree.ok && cree.statut === 409) continue;
     if (!cree.ok) return cree;
     await journal(tenant, auteur, 'email.boite_ajoutee', { kind: 'boite_email', id: cree.valeur.id }, { fournisseur: 'gmail' });
@@ -325,7 +347,7 @@ export function registerEmailRoutes(app: FastifyInstance, deps: EmailRoutesDeps,
   app.get('/tenants/:tenantId/email/accounts', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const accounts = await deps.accounts.list(tenant);
-    return reply.code(200).send({ accounts: accounts.map(publicAccount), gmailDisponible: deps.gmail.disponible });
+    return reply.code(200).send({ accounts: accounts.map(publicAccount), gmailDisponible: deps.gmail.disponible, reponsesDisponibles: deps.reponses.pretes });
   });
 
   // ---- Boîtes Gmail ----
@@ -363,7 +385,9 @@ export function registerEmailRoutes(app: FastifyInstance, deps: EmailRoutesDeps,
     const tenant = espaceVerifie(req);
     const parsed = accountCreate.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'compte invalide' });
-    const cree = await sansDoublon(() => deps.accounts.create(tenant, parsed.data), LIBELLE_PRIS);
+    // Une boîte neuve range les réponses dans l'Inbox dès que l'offre le permet (décision de Julien du 2026-12-27), sauf refus dit.
+    const reponsesDansInbox = parsed.data.reponsesDansInbox !== false && (await refusDesReponses(deps.reponses, tenant)) === null;
+    const cree = await sansDoublon(() => deps.accounts.create(tenant, { ...parsed.data, reponsesDansInbox }), LIBELLE_PRIS);
     if (!cree.ok) return reply.code(cree.statut).send(corpsDuRefus(cree));
     const created = cree.valeur;
     await journal(tenant, req, 'email.boite_ajoutee', { kind: 'boite_email', id: created.id }, { hote: parsed.data.host, port: parsed.data.port });

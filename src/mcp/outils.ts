@@ -936,7 +936,9 @@ export const OUTILS: OutilMcp[] = [
       + 'contact read (texte with its values, titre the text header, fichier the kind and name of the header file, pied the footer, '
       + 'boutons, cartes); absent when that text was not kept (an older template, or unreadable when it was sent): body then only gives the name. '
       + 'imported = true: a message from before the number was connected, brought over from the WhatsApp Business app: read here '
-      + 'only, never translated. tronque = true: the thread has messages older than those '
+      + 'only, never translated. type "email": an email of the conversation (the contact\'s answer to an email a scenario sent, or the '
+      + 'team\'s reply by email from the Inbox), with email: its subject, who wrote it (from, null for ours) and the names of its '
+      + 'attachments; never translated, and get_message_status does not know it. tronque = true: the thread has messages older than those '
       + 'returned, and before reads them (the returned before value, passed back, goes up one page). translate_to also '
       + 'gives the received messages of the page in one of the console languages, as the conversation screen does: it SPENDS the '
       + 'workspace AI credit like in the console, so it needs a signed-in person (OAuth, never an API key) and the '
@@ -1029,6 +1031,8 @@ export const OUTILS: OutilMcp[] = [
           body: m.body,
           at: m.createdAt,
           ...(m.modele ? { template: m.modele } : {}),
+          // Un e-mail du fil (`type: "email"`) : son objet, qui l'a écrit, et le nom de ses pièces jointes gardées.
+          ...(m.email ? { email: { subject: m.email.sujet, from: m.email.expediteur, attachments: m.email.pieces.filter((p) => !p.refus).map((p) => p.nom) } } : {}),
           ...(m.repris === true ? { imported: true } : {}),
           ...(m.traduit === true ? { translation: m.affiche } : {}),
           ...(m.traductionEchouee === true ? { translation_failed: true } : {}),

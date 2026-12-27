@@ -54,7 +54,7 @@ function depot() {
       const id = `cccccccc-0000-4000-8000-00000000000${++n}`;
       const l: DecryptedEmailAccount = {
         id, tenantId: t, fournisseur: 'gmail', accesRetireLe: null, label: e.label, host: 'gmail.googleapis.com', port: 443, secure: true,
-        username: e.email, password: e.jeton, fromAddress: e.email, fromName: null, replyTo: null, verifiedAt: null, createdAt: '2026-12-06T10:00:00.000Z',
+        username: e.email, password: e.jeton, fromAddress: e.email, fromName: null, replyTo: null, reponsesDansInbox: e.reponsesDansInbox, verifiedAt: null, createdAt: '2026-12-06T10:00:00.000Z',
       };
       lignes.set(id, l);
       return sans(l);
@@ -120,7 +120,7 @@ function monter(o: { disponible?: boolean; usages?: number; maintenant?: () => n
     gmail: { jetons: { jetonAcces: async () => 'a', oublier: () => {} }, http: g.http, marquerAccesRetire: async () => true },
   });
   const deps: EmailRoutesDeps = {
-    accounts: d.dep, templates: modeles,
+    accounts: d.dep, templates: modeles, reponses: { pretes: true, comprises: async (t) => t === T1 },
     resolver: { prepareSend: (t, id) => resolver.prepareSend(t, id), invalidate: (id) => { invalides.push(id); resolver.invalidate(id); } },
     audit: async (_t, _a, action, cible, detail) => { audits.push({ action, cible, detail }); },
     gmail: {
@@ -272,7 +272,7 @@ describe('une boîte Gmail : édition, test, suppression', () => {
     d.lignes.set('eeeeeeee-0000-4000-8000-000000000001', {
       id: 'eeeeeeee-0000-4000-8000-000000000001', tenantId: T1, fournisseur: 'smtp', accesRetireLe: null, label: 'Support', host: 'ssl0.ovh.net',
       port: 465, secure: true, username: 'support@exemple.fr', password: 'indechiffrable', fromAddress: 'support@exemple.fr', fromName: null,
-      replyTo: null, verifiedAt: null, createdAt: '2026-12-06T10:00:00.000Z',
+      replyTo: null, reponsesDansInbox: false, verifiedAt: null, createdAt: '2026-12-06T10:00:00.000Z',
     });
     expect((await app.inject({ method: 'DELETE', url: `${URL_T1}/accounts/eeeeeeee-0000-4000-8000-000000000001`, ...en(admin) })).statusCode).toBe(200);
     expect(g.revocations()).toBe(0);

@@ -583,7 +583,7 @@ export const OUTILS_FICHES: OutilMcp[] = [
     ...ficheOutilMcp('list_unsubscribed_contacts'),
     fonction: null,
     description: 'The contacts who asked not to be contacted any more, most recent first (500 at most): name, number, when '
-      + '(null for refusals older than that date) and where the refusal came from (whatsapp_stop: the person sent STOP; '
+      + '(null for refusals older than that date) and where the refusal came from (whatsapp_stop: the person sent STOP; email_stop: they answered STOP to an email; '
       + 'crm: set by the team; scenario, flow or webhook:<name>: through a scenario, a form or a tool; liste_de_refus: the '
       + 'STOP of an erased record, kept). They receive no marketing message.',
     annotations: lecture('List unsubscribed contacts'),

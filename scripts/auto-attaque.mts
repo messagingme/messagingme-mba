@@ -68,6 +68,7 @@ import type { HubspotConversationDeps } from '../src/http/hubspot-conversation';
 import type { HubspotWorkflowDeps } from '../src/http/hubspot-workflow';
 import type { StripeWebhookRouteDeps } from '../src/http/credit-stripe';
 import type { ResendWebhookRouteDeps } from '../src/http/webhook-resend';
+import type { EmailEntrantRouteDeps } from '../src/http/webhook-email';
 import type { ShopifyWebhooksRouteDeps } from '../src/http/shopify-webhooks';
 import type { CalendlyWebhooksRouteDeps } from '../src/http/calendly-webhooks';
 import type { WooWebhooksRouteDeps } from '../src/http/woocommerce-webhooks';
@@ -483,6 +484,14 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     noterEvenement: async () => { throw new Error('auto-attaque : le journal n’est jamais atteint'); },
     desinscrireDesCommerciaux: async () => { throw new Error('auto-attaque : aucune désinscription'); },
   } satisfies ResendWebhookRouteDeps,
+  // Les e-mails reçus : un vrai secret, sinon tout est refusé avant la signature et la sonde ne prouverait rien. Rien n'est atteint.
+  emailEntrant: {
+    secret: SECRET_SERVICE,
+    fils: inconnu('emailEntrant.fils'),
+    compteur: inconnu('emailEntrant.compteur'),
+    rangerPiece: null,
+    optOut: inconnu('emailEntrant.optOut'),
+  } satisfies EmailEntrantRouteDeps,
   // Clé d'API : aucune clé ne se résout. `inconnu()` étant une fonction, donc une valeur vraie, les quatre
   // montages de l'entrée (`/v1`, les envois, `/mcp`, le relais du Meta Business Agent) ont bien lieu.
   v1: inconnu('v1'),
@@ -1132,6 +1141,10 @@ async function main(): Promise<void> {
           'x-mm-service-signature': `v1=${Date.now()}.${randomBytes(8).toString('hex')}.${randomBytes(32).toString('hex')}`,
           'x-shopify-shop-domain': BOUTIQUE_SONDE,
           'x-shopify-hmac-sha256': randomBytes(32).toString('base64'),
+          // Ceux de la porte des e-mails reçus, bien formés et faux.
+          'x-mm-instant': String(Math.floor(Date.now() / 1000)),
+          'x-mm-porte': randomBytes(32).toString('hex'),
+          'x-mm-signature': randomBytes(32).toString('hex'),
         },
       });
       verifier('12. signature de service fausse', `${methode} ${r.chemin}`, fausse.statut === 401, '401', String(fausse.statut));

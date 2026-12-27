@@ -17,7 +17,7 @@ const JETON_RAFRAICHISSEMENT = 'rafraichissement-secret-1';
 const boite: DecryptedEmailAccount = {
   id: 'b1', tenantId: 't1', fournisseur: 'gmail', accesRetireLe: null, label: 'Ventes', host: 'gmail.googleapis.com', port: 443,
   secure: true, username: 'ventes@exemple.fr', password: JETON_RAFRAICHISSEMENT, fromAddress: 'ventes@exemple.fr',
-  fromName: 'Équipe Ventes', replyTo: 'reponses@exemple.fr', verifiedAt: null, createdAt: '2026-12-06T10:00:00.000Z',
+  fromName: 'Équipe Ventes', replyTo: 'reponses@exemple.fr', reponsesDansInbox: false, verifiedAt: null, createdAt: '2026-12-06T10:00:00.000Z',
 };
 
 const rep = (status: number, json: unknown = {}, headers: Record<string, string> = {}): ReponseGoogle => ({ status, json, headers });

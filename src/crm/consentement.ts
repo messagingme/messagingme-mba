@@ -84,3 +84,5 @@ export function estUnStop(m: { waId: string; type: string; body: string | null }
 
 /** La valeur écrite dans `contacts.opt_in_source` quand le refus vient d'un message WhatsApp entrant. */
 export const SOURCE_STOP_WHATSAPP = 'whatsapp_stop';
+/** La même, quand la personne a répondu STOP à un e-mail (`src/email/entrant.ts`). */
+export const SOURCE_STOP_EMAIL = 'email_stop';

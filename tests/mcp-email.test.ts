@@ -25,17 +25,19 @@ function monterOutils() {
   const m = monter({ envois, offre: 'business' });
   const audit: Array<{ action: string; userId: string | null; detail?: Record<string, unknown> }> = [];
   const plafond = { accepte: true };
+  /** « Recevoir les réponses dans l'Inbox » : ouvert par défaut ici, un test le referme. */
+  const reponses = { pretes: true, comprises: async () => true };
   const deps = {
     misesEnLigne: m.deps,
     couteux: { consommer: async () => (plafond.accepte ? { accepte: true } : { accepte: false, attenteMs: 30_000 }) },
     email: {
-      comptes, modeles, resolver,
+      comptes, modeles, resolver, reponses,
       audit: async (_t: string, acteur: { userId: string | null }, action: string, _c: unknown, detail?: Record<string, unknown>) => {
         audit.push({ action, userId: acteur.userId, ...(detail ? { detail } : {}) });
       },
     },
   } as unknown as DepsMcp;
-  return { deps, comptes, modeles, resolver, audit, plafond };
+  return { deps, comptes, modeles, resolver, audit, plafond, reponses };
 }
 type Bouton = { go_live: { bouton: string } };
 
@@ -46,7 +48,7 @@ describe('les outils de l’e-mail (CSM, B10, livraison 7b)', () => {
     const r = await outil('list_email_accounts').executer(deps, T, {}, CSM) as { boites: Array<Record<string, unknown>> };
     expect(r.boites).toEqual([{
       id: BX, provider: 'smtp', label: 'Support', host: 'smtp.exemple.fr', port: 587, secure: false, username: 'support@exemple.fr',
-      from_address: 'support@exemple.fr', from_name: 'Support', reply_to: null, verified_at: null, access_withdrawn_at: null,
+      from_address: 'support@exemple.fr', from_name: 'Support', reply_to: null, replies_in_inbox: false, verified_at: null, access_withdrawn_at: null,
       scenarios: ['Relance devis'],
     }]);
     expect(JSON.stringify(r)).not.toMatch(/password|mot_de_passe/i);
@@ -66,7 +68,7 @@ describe('les outils de l’e-mail (CSM, B10, livraison 7b)', () => {
     expect(r.boite).toMatchObject({ label: 'Ventes', from_name: 'Support' });
     expect(comptes.appels).toEqual(['update fromName,label']);
     expect(resolver.invalides).toEqual([BX]);
-    expect(audit).toEqual([{ action: 'email.boite_modifiee', userId: CSM.userId, detail: { hote: 'smtp.exemple.fr', port: 587, motDePasseChange: false } }]);
+    expect(audit).toEqual([{ action: 'email.boite_modifiee', userId: CSM.userId, detail: { hote: 'smtp.exemple.fr', port: 587, motDePasseChange: false, reponsesDansInbox: false } }]);
   });
 
   it('🔴 l’expéditeur d’une boîte qu’un scénario utilise (nom, adresse, réponse) ne change que dans la console ; sans scénario, directement', async () => {
@@ -82,6 +84,21 @@ describe('les outils de l’e-mail (CSM, B10, livraison 7b)', () => {
     const r = await outil('update_email_account').executer(deps, T, { account_id: BX, reply_to: 'contact@exemple.fr', from_name: null }, CSM) as { boite: Record<string, unknown> };
     expect(r.boite).toMatchObject({ reply_to: 'contact@exemple.fr', from_name: null });
     expect(comptes.appels).toEqual(['update fromAddress', 'update fromName,replyTo']);
+  });
+
+  it('🔴 recevoir les réponses dans l’Inbox s’allume par l’outil, même sur une boîte qu’un scénario utilise ; hors offre, le refus nomme la formule', async () => {
+    const { deps, comptes, reponses } = monterOutils();
+    comptes.scenarios = ['Relance devis'];
+    const r = await outil('update_email_account').executer(deps, T, { account_id: BX, replies_in_inbox: true }, CSM) as { boite: Record<string, unknown> };
+    expect(r.boite).toMatchObject({ replies_in_inbox: true });
+    expect(comptes.lignes.get(BX)!.reponsesDansInbox).toBe(true);
+    comptes.lignes.get(BX)!.reponsesDansInbox = false;
+    reponses.comprises = async () => false;
+    await expect(outil('update_email_account').executer(deps, T, { account_id: BX, replies_in_inbox: true }, CSM))
+      .rejects.toMatchObject({ message: expect.stringContaining('Business') });
+    expect(comptes.lignes.get(BX)!.reponsesDansInbox).toBe(false);
+    // L'éteindre ne demande rien.
+    await outil('update_email_account').executer(deps, T, { account_id: BX, replies_in_inbox: false }, CSM);
   });
 
   it('une boîte Gmail : la liste dit son fournisseur et son accès retiré ; son adresse d’envoi ne change pas, son libellé si', async () => {

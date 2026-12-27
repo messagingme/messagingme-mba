@@ -142,7 +142,7 @@ describe.skipIf(!url)('PgEmailAccountStore (Postgres réel, Supabase)', () => {
 
   it('creerGmail range une boîte gmail : point d’accès de l’API, adresse en minuscules, jeton chiffré', async () => {
     const store = new PgEmailAccountStore(pool);
-    const acc = await store.creerGmail(tenantId, { label: 'gmail-itest', email: 'Ventes@Exemple.fr', jeton: 'jeton-rafraichissement-1' });
+    const acc = await store.creerGmail(tenantId, { label: 'gmail-itest', email: 'Ventes@Exemple.fr', jeton: 'jeton-rafraichissement-1', reponsesDansInbox: true });
     expect(acc).toMatchObject({ fournisseur: 'gmail', host: 'gmail.googleapis.com', port: 443, secure: true, username: 'ventes@exemple.fr', fromAddress: 'ventes@exemple.fr', accesRetireLe: null });
     const dec = await store.getDecrypted(tenantId, acc.id);
     expect(dec?.password).toBe('jeton-rafraichissement-1');
@@ -152,7 +152,7 @@ describe.skipIf(!url)('PgEmailAccountStore (Postgres réel, Supabase)', () => {
 
   it('marquerAccesRetire : vrai au premier marquage seulement, sans effet depuis un autre espace ; renouvelerJetonGmail le lève', async () => {
     const store = new PgEmailAccountStore(pool);
-    const acc = await store.creerGmail(tenantId, { label: 'gmail-retire-itest', email: 'support@exemple.fr', jeton: 'jeton-avant' });
+    const acc = await store.creerGmail(tenantId, { label: 'gmail-retire-itest', email: 'support@exemple.fr', jeton: 'jeton-avant', reponsesDansInbox: true });
     expect(await store.marquerAccesRetire(otherTenantId, acc.id)).toBe(false);
     expect(await store.marquerAccesRetire(tenantId, acc.id)).toBe(true);
     expect(await store.marquerAccesRetire(tenantId, acc.id)).toBe(false);
@@ -191,8 +191,8 @@ describe.skipIf(!url)('PgEmailAccountStore (Postgres réel, Supabase)', () => {
     const store = new PgEmailAccountStore(pool);
     const email = 'compte-partage@exemple.fr';
     expect(await store.boitesGmailDuCompte(email)).toBe(0);
-    await store.creerGmail(tenantId, { label: 'gmail-compte-1', email, jeton: 'a' });
-    const deux = await store.creerGmail(otherTenantId, { label: 'gmail-compte-2', email: 'Compte-Partage@exemple.fr', jeton: 'b' });
+    await store.creerGmail(tenantId, { label: 'gmail-compte-1', email, jeton: 'a', reponsesDansInbox: true });
+    const deux = await store.creerGmail(otherTenantId, { label: 'gmail-compte-2', email: 'Compte-Partage@exemple.fr', jeton: 'b', reponsesDansInbox: true });
     await store.create(tenantId, baseInput('smtp-meme-adresse', email));
     expect(await store.boitesGmailDuCompte(email)).toBe(2);
     await store.softDelete(otherTenantId, deux.id);

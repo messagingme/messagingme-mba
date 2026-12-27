@@ -23,10 +23,12 @@ import {
   cibleDeLecture, ecrireTraductionActive, lireTraductionActive, marqueTraduction, texteDeBulle, texteDuVocal,
 } from '@/lib/traduction-lecture';
 import { ContactDetail } from '@/components/ContactDetail';
+import { BulleEmail } from '@/components/BulleEmail';
 import { BulleModele } from '@/components/BulleModele';
 import { PieceJointeRecue } from '@/components/PieceJointeRecue';
 import { DUREE_MEDIA_RECU_JOURS_AFFICHEE, legendeDePieceJointe, natureDePieceJointe } from '@/lib/piece-jointe';
 import { InboxRcsPanel } from '@/components/InboxRcsPanel';
+import { InboxReponseEmail } from '@/components/InboxReponseEmail';
 import { InboxPieceJointe } from '@/components/InboxPieceJointe';
 import { ClocheInbox } from '@/components/ClocheInbox';
 import { PresenceVisiteur, VisiteurParti } from '@/components/PresenceVisiteur';
@@ -1510,6 +1512,7 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   /** « Joindre un fichier » (2026-12-09) : une image, une vidéo ou un PDF dans la fenêtre de 24 h. */
   const [showPieceJointe, setShowPieceJointe] = useState(false);
   const [showRcs, setShowRcs] = useState(false);
+  const [showEmail, setShowEmail] = useState(false);
   // Canal RCS allumé pour cet espace ? Déduit du dépôt d'agent côté serveur, comme dans les campagnes et le
   // builder. Éteint -> aucun bouton RCS : proposer un envoi qui finira en 422 n'aide personne.
   const [rcsEnabled, setRcsEnabled] = useState(false);
@@ -1845,6 +1848,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
 
   const nom = conversation.profileName ?? t(...nomSansProfil(conversation.waId));
   const fil = repris.length > 0 ? [...repris, ...messages] : messages;
+  /** Le dernier e-mail que cette personne a écrit : c'est à lui qu'on répond par e-mail. Aucun : le bouton ne s'affiche pas. */
+  const dernierEmailRecu = messages.findLast((m) => m.channel === 'email' && m.direction === 'in') ?? null;
   return (
     <div className="flex h-full flex-col bg-white lg:rounded-carte lg:border lg:border-ink-200">
       {/* ⚠️ `flex-wrap` sur l'en-tête et sur son groupe de droite : un 13 pouces laisse environ 700 px à
@@ -2102,9 +2107,12 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                     d'avant la migration 0056) -> WhatsApp, jamais une couleur muette. */}
                 <div
                   className={`max-w-[75%] break-words rounded-carte px-3 py-1.5 text-sm ${
-                    m.channel === 'rcs'
-                      ? (m.direction === 'out' ? 'bg-navy-600 text-white' : 'bg-navy-50 text-ink-900')
-                      : (m.direction === 'out' ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-900')
+                    m.channel === 'email'
+                      // Un e-mail est une lettre : une feuille blanche bordée, dans les deux sens, à côté des bulles de messagerie.
+                      ? 'border border-ink-200 bg-white text-ink-900'
+                      : m.channel === 'rcs'
+                        ? (m.direction === 'out' ? 'bg-navy-600 text-white' : 'bg-navy-50 text-ink-900')
+                        : (m.direction === 'out' ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-900')
                   }`}
                   title={m.channel === 'rcs' ? 'RCS' : undefined}
                 >
@@ -2113,7 +2121,9 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                       D'ORIGINE pour un sortant (sur un sortant traduit, `body` porte ce qui est PARTI,
                       donc l'opérateur y verrait sa propre phrase en espagnol). Sans `traduire`, le champ
                       est absent et tout retombe sur `body`, mot pour mot comme avant. */}
-                  {m.modele ? <BulleModele modele={m.modele} /> : m.type === 'template' ? (
+                  {m.channel === 'email' ? (
+                    <BulleEmail tenantId={session.tenantId} conversationId={conversation.id} message={m} />
+                  ) : m.modele ? <BulleModele modele={m.modele} /> : m.type === 'template' ? (
                     <span className="italic opacity-90"><Icone nom="modele" taille="petite" className="mr-1 inline align-[-0.15em]" />{texteDeBulle(m)}</span>
                   ) : m.type === 'audio' && m.aMedia === true && m.direction === 'in' ? (
                     // Le vocal remplace le libellé `[audio]`, qui ne disait rien de ce que le client a dit.
@@ -2136,7 +2146,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                   <MarqueDeTraduction message={m} />
                   {/* 🔴 LE NOM DE QUI A RÉPONDU, EN CLAIR (Julien, 2026-12-02) : la pastille d'à côté ne montrait que ses
                       initiales, le nom n'apparaissait qu'au survol. Rien pour un message sans auteur (scénario, agent). */}
-                  <div className={`mt-0.5 text-right text-xs ${m.direction === 'out' ? 'text-white/70' : 'text-ink-500'}`}>
+                  <div className={`mt-0.5 text-right text-xs ${m.direction === 'out' && m.channel !== 'email' ? 'text-white/70' : 'text-ink-500'}`}>
+                    {m.channel === 'email' ? <span data-testid="message-email">{t('E-mail', 'Email')} · </span> : null}
                     {/* Dit sur le site, avant que la conversation continue sur WhatsApp. Un visiteur, lui, n'a que ça : son en-tête le dit. */}
                     {m.channel === 'site' && !visiteur ? <span data-testid="message-live-chat">Live Chat · </span> : null}
                     {m.direction === 'out' && m.senderName ? <span data-testid="message-auteur">{m.senderName} · </span> : null}
@@ -2234,6 +2245,17 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
               <Icone nom="mobile" />
             </button>
           )}
+          {dernierEmailRecu && (
+            <button
+              onClick={() => setShowEmail(true)}
+              title={t('Répondre par e-mail', 'Reply by email')}
+              data-testid="inbox-open-email"
+              aria-label={t('Répondre par e-mail', 'Reply by email')}
+              className="shrink-0 rounded-controle border border-ink-300 p-2 text-ink-500 transition-colors duration-150 hover:bg-ink-50"
+            >
+              <Icone nom="email" />
+            </button>
+          )}
           <input
             value={text}
             onChange={(e) => ecrire(e.target.value)}
@@ -2300,6 +2322,15 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
               {t('…ou envoyer un message RCS (pas de fenêtre de 24 h)', '…or send an RCS message (no 24h window)')}
             </button>
           )}
+          {dernierEmailRecu && (
+            <button
+              onClick={() => setShowEmail(true)}
+              data-testid="inbox-open-email"
+              className="mt-2 w-full rounded-controle border border-ink-300 px-3 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50"
+            >
+              {t('…ou répondre par e-mail (pas de fenêtre de 24 h)', '…or reply by email (no 24h window)')}
+            </button>
+          )}
           <Bouton variante="secondaire"
             onClick={() => setShowScenario(true)}
             data-testid="inbox-open-scenario"
@@ -2331,6 +2362,22 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
           onClose={() => setShowRcs(false)}
           onSent={async (resultat) => {
             setShowRcs(false);
+            if (resultat.journal === 'unrecorded') setJournalManquant(resultat.messageId);
+            await load().catch(() => {});
+            onSent();
+          }}
+        />
+      )}
+
+      {showEmail && dernierEmailRecu && (
+        <InboxReponseEmail
+          tenantId={session.tenantId}
+          conversationId={conversation.id}
+          destinataire={dernierEmailRecu.email?.expediteur ?? null}
+          objet={dernierEmailRecu.email?.sujet ?? ''}
+          onClose={() => setShowEmail(false)}
+          onSent={async (resultat) => {
+            setShowEmail(false);
             if (resultat.journal === 'unrecorded') setJournalManquant(resultat.messageId);
             await load().catch(() => {});
             onSent();

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error : le Worker est un module JavaScript nu, déposé tel quel chez Cloudflare.
 import worker, { REFUS, TAILLE_MAX, entetesSignes } from '../ops/cloudflare/reception-email/worker.js';
-import { TAILLE_EMAIL_MAX, TOLERANCE_SIGNATURE_EMAIL_S, verifierSignatureEmail } from '../src/email/reception-signature';
+import { TAILLE_EMAIL_MAX, TOLERANCE_SIGNATURE_EMAIL_S, verifierPorteEmail, verifierSignatureEmail } from '../src/email/reception-signature';
 
 /**
  * LE WORKER ET LA PORTE SIGNENT LA MÊME CHAÎNE. Deux codes, deux moteurs (WebCrypto là-bas, `node:crypto` ici) : une ligne changée
@@ -23,6 +23,20 @@ describe('la signature du Worker est celle que la porte attend', () => {
   it('un message signé rend son enveloppe, accents compris', async () => {
     const h = await signer({ expediteur: 'léa+x@exemple.fr' });
     expect(verifierSignatureEmail(CORPS, lus(h), SECRET, INSTANT * 1000)).toEqual({ destinataire: 'reponse+abc@reponses.exemple.test', expediteur: 'léa+x@exemple.fr' });
+  });
+
+  it('🔴 la clé de la porte : celle du Worker passe, une autre, un autre instant, un autre secret ou cinq minutes de trop ne passent pas', async () => {
+    const h = await signer();
+    const cle = { instant: h['x-mm-instant'], porte: h['x-mm-porte'] };
+    const a = INSTANT * 1000;
+    expect(verifierPorteEmail(cle, SECRET, a)).toBe(true);
+    expect(verifierPorteEmail({ ...cle, porte: h['x-mm-signature'] }, SECRET, a)).toBe(false);
+    expect(verifierPorteEmail({ ...cle, instant: String(INSTANT + 1) }, SECRET, a)).toBe(false);
+    expect(verifierPorteEmail(cle, 'autre', a)).toBe(false);
+    expect(verifierPorteEmail(cle, '', a)).toBe(false);
+    expect(verifierPorteEmail({ instant: cle.instant }, SECRET, a)).toBe(false);
+    expect(verifierPorteEmail(cle, SECRET, a + (TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBe(false);
+    expect(verifierPorteEmail(cle, SECRET, a - (TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBe(false);
   });
 
   it('un avis de non-remise a un expéditeur vide : il est signé aussi', async () => {

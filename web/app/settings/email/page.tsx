@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import type { Session } from '@/lib/session';
+import type { VueOffre } from '@/lib/offre';
 import {
   listEmailAccounts, createEmailAccount, updateEmailAccount, deleteEmailAccount, testEmailAccount, autoriserGmail,
   type EmailAccount, type EmailAccountInput,
 } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { useFermeture } from '@/lib/use-offre';
+import { HorsOffre } from '@/components/HorsOffre';
+import { Toggle } from '@/components/Toggle';
 import { useChezNous } from '@/lib/marque-contexte';
 import { inputCls } from '@/lib/ui';
 import { Bouton } from '@/components/Bouton';
@@ -50,11 +54,16 @@ function EmailAccountsInner({ session }: { session: Session }) {
   const [gmailCable, setGmailCable] = useState(false);
   const gmailDisponible = gmailCable && chezNous;
   const [gmailConnectee, setGmailConnectee] = useState(false);
+  /** L'instance sait-elle recevoir les réponses par e-mail ? Sans elle, le réglage ne s'affiche pas. */
+  const [reponsesDisponibles, setReponsesDisponibles] = useState(false);
+  /** L'offre si elle ferme « Recevoir les réponses dans l'Inbox », `null` si elle l'ouvre. */
+  const reponsesFermees = useFermeture(session.tenantId, 'email_aller_retour');
 
   const charger = useCallback(async () => {
     const r = await listEmailAccounts(session.tenantId);
     setAccounts(r.accounts);
     setGmailCable(r.gmailDisponible === true);
+    setReponsesDisponibles(r.reponsesDisponibles === true);
   }, [session.tenantId]);
   const { chargement: loading, erreur: error, setErreur: setError, recharger: load } = useChargement(charger);
 
@@ -80,15 +89,26 @@ function EmailAccountsInner({ session }: { session: Session }) {
 
   function startCreate() {
     setEditing('new');
-    setForm(EMPTY);
+    // Une boîte neuve range les réponses dans l'Inbox dès que l'offre le permet : le serveur en décide, l'écran montre ce qu'il fera.
+    setForm({ ...EMPTY, reponsesDansInbox: reponsesDisponibles && reponsesFermees === null });
   }
   function startEdit(a: EmailAccount) {
     setEditing(a.id);
-    setForm({ label: a.label, host: a.host, port: a.port, secure: a.secure, username: a.username, password: '', fromAddress: a.fromAddress, fromName: a.fromName ?? '', replyTo: a.replyTo ?? '' });
+    setForm({ label: a.label, host: a.host, port: a.port, secure: a.secure, username: a.username, password: '', fromAddress: a.fromAddress, fromName: a.fromName ?? '', replyTo: a.replyTo ?? '', reponsesDansInbox: a.reponsesDansInbox === true });
   }
   function cancelEdit() {
     setEditing(null);
     setForm(EMPTY);
+  }
+
+  /**
+   * Le réglage ne part que s'il est montré et s'il a changé : l'écran renvoie tout le formulaire à chaque édition, et une boîte dont
+   * l'offre est redescendue refuserait sinon jusqu'à son changement de libellé.
+   */
+  function reponsesSiChangees(): { reponsesDansInbox?: boolean } {
+    if (!reponsesDisponibles || form.reponsesDansInbox === undefined) return {};
+    const avant = editing === 'new' ? undefined : accounts.find((a) => a.id === editing)?.reponsesDansInbox === true;
+    return form.reponsesDansInbox === avant ? {} : { reponsesDansInbox: form.reponsesDansInbox };
   }
 
   async function save() {
@@ -99,7 +119,7 @@ function EmailAccountsInner({ session }: { session: Session }) {
       setBusy(true);
       setError(null);
       try {
-        await updateEmailAccount(session.tenantId, editing, { label: form.label, fromName: form.fromName?.trim() || null, replyTo: form.replyTo?.trim() || null });
+        await updateEmailAccount(session.tenantId, editing, { label: form.label, fromName: form.fromName?.trim() || null, replyTo: form.replyTo?.trim() || null, ...reponsesSiChangees() });
         cancelEdit();
         await load();
       } catch (err) {
@@ -114,7 +134,8 @@ function EmailAccountsInner({ session }: { session: Session }) {
     setBusy(true);
     setError(null);
     try {
-      const clean = { ...form, fromName: form.fromName?.trim() || null, replyTo: form.replyTo?.trim() || null };
+      const { reponsesDansInbox: _r, ...saisi } = form;
+      const clean = { ...saisi, fromName: form.fromName?.trim() || null, replyTo: form.replyTo?.trim() || null, ...reponsesSiChangees() };
       if (isNew) {
         await createEmailAccount(session.tenantId, clean);
       } else if (editing) {
@@ -187,7 +208,8 @@ function EmailAccountsInner({ session }: { session: Session }) {
       )}
 
       {editing ? (
-        <AccountForm form={form} setForm={setForm} isNew={isNew} gmail={enEditionGmail} busy={busy} onSave={() => void save()} onCancel={cancelEdit} />
+        <AccountForm form={form} setForm={setForm} isNew={isNew} gmail={enEditionGmail} busy={busy} onSave={() => void save()} onCancel={cancelEdit}
+          reponses={reponsesDisponibles ? { fermees: reponsesFermees ?? null } : null} />
       ) : (
         <div className="flex flex-wrap gap-2">
           {gmailDisponible && (
@@ -228,6 +250,11 @@ function EmailAccountsInner({ session }: { session: Session }) {
                     {a.label}
                     {a.fournisseur === 'gmail' && (
                       <span className="ml-2 inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">Gmail</span>
+                    )}
+                    {a.reponsesDansInbox === true && (
+                      <span data-testid={`boite-reponses-${a.id}`} className="ml-2 inline-flex items-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">
+                        {t('Réponses dans l’Inbox', 'Replies in the Inbox')}
+                      </span>
                     )}
                   </td>
                   <td className="px-5 py-3 text-ink-500">{a.fromAddress}</td>
@@ -289,13 +316,15 @@ function EmailAccountsInner({ session }: { session: Session }) {
   );
 }
 
-function AccountForm({ form, setForm, isNew, gmail, busy, onSave, onCancel }: {
+function AccountForm({ form, setForm, isNew, gmail, busy, reponses, onSave, onCancel }: {
   form: EmailAccountInput;
   setForm: (updater: (f: EmailAccountInput) => EmailAccountInput) => void;
   isNew: boolean;
   /** Une boîte Gmail : son adresse est celle du compte connecté, son serveur celui de Google ; rien de cela ne s'édite. */
   gmail: boolean;
   busy: boolean;
+  /** « Recevoir les réponses dans l'Inbox » : `null` quand l'instance ne reçoit pas d'e-mail ; `fermees` porte l'offre qui le ferme. */
+  reponses: { fermees: VueOffre | null } | null;
   onSave: () => void;
   onCancel: () => void;
 }) {
@@ -376,6 +405,30 @@ function AccountForm({ form, setForm, isNew, gmail, busy, onSave, onCancel }: {
           <input data-testid="email-account-replyto" type="email" value={form.replyTo ?? ''} onChange={(e) => setForm((f) => ({ ...f, replyTo: e.target.value }))} className={inputCls} placeholder="contact@exemple.fr" />
         </div>
       </div>
+      {reponses && (
+        <div className="rounded-controle border border-ink-200 p-3" data-testid="email-account-reponses">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink-900">{t('Recevoir les réponses dans l’Inbox', 'Receive replies in the Inbox')}</p>
+              <p className="mt-0.5 text-xs text-ink-500">
+                {t(
+                  'Quand un contact répond à un e-mail d’un scénario, sa réponse arrive dans sa conversation de l’Inbox, et votre équipe lui répond de là. Le Reply-to ci-dessus ne sert alors plus que pour les autres destinataires du bloc.',
+                  'When a contact replies to a scenario email, their reply lands in their conversation in the Inbox, and your team answers from there. The Reply-to above is then only used for the other recipients of the block.',
+                )}
+              </p>
+            </div>
+            <Toggle
+              checked={form.reponsesDansInbox === true}
+              onChange={() => setForm((f) => ({ ...f, reponsesDansInbox: f.reponsesDansInbox !== true }))}
+              // Hors offre, il ne s'allume pas ; allumé avant un changement d'offre, il s'éteint encore.
+              disabled={reponses.fermees !== null && form.reponsesDansInbox !== true}
+              libelle={t('Recevoir les réponses dans l’Inbox', 'Receive replies in the Inbox')}
+              testid="email-account-reponses-toggle"
+            />
+          </div>
+          {reponses.fermees !== null && <HorsOffre fonction="email_aller_retour" vue={reponses.fermees} className="mt-2" />}
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <button onClick={onCancel} className="rounded-controle px-3 py-2 text-sm text-ink-500 hover:text-ink-900">{t('Annuler', 'Cancel')}</button>
         <Bouton enCours={busy} data-testid="email-account-save" onClick={onSave} disabled={busy || !canSave}>

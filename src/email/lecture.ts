@@ -26,9 +26,9 @@ export interface EmailLu {
   chaine: string | null;
   /** Une réponse d'absence, un accusé, un envoi en liste : personne ne l'a écrite. */
   automatique: boolean;
-  /** Les pièces jointes dans l'ordre, images de signature écartées. `enTrop` : combien ont été laissées de côté. */
+  /** Les pièces jointes dans l'ordre, images de signature écartées. `enTrop` : le nom de celles laissées de côté. */
   pieces: Array<{ nom: string | null; octets: Buffer }>;
-  enTrop: number;
+  enTrop: Array<string | null>;
 }
 
 const BLOC = /^\/?(p|div|li|tr|h[1-6]|table|ul|ol|blockquote|pre)$/;
@@ -135,7 +135,7 @@ export async function lireEmail(brut: Buffer): Promise<EmailLu> {
     pieces: jointes.slice(0, PIECES_EMAIL_MAX).map((p) => ({
       nom: p.filename, octets: typeof p.content === 'string' ? Buffer.from(p.content) : Buffer.from(p.content as ArrayBuffer),
     })),
-    enTrop: Math.max(0, jointes.length - PIECES_EMAIL_MAX),
+    enTrop: jointes.slice(PIECES_EMAIL_MAX, PIECES_EMAIL_MAX + 20).map((p) => p.filename),
   };
 }
 

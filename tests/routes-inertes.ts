@@ -382,7 +382,7 @@ export const COMPTEURS_VIDES = { tout: 0, aTraiter: 0, aTraiterNonLues: 0, urgen
 export const inboxInerte: Pick<InboxRouteDeps,
   'audit' | 'ouvrirConversation' | 'guet' | 'agentsPeuventPrendre' | 'takeControl' | 'filTenuParLApplication' | 'application' | 'ecrirePremier' | 'reprendreLaMain' | 'releaseControl'
   | 'resolveTemplateParams' | 'sendRcsFromInbox' | 'categorieDuModele' | 'affichageDuModele' | 'prepareCarousel' | 'startWorkflow'
-  | 'envoyerMessage' | 'preparerFichier'> = {
+  | 'envoyerMessage' | 'preparerFichier' | 'emails'> = {
   audit: journalMuet,
   ouvrirConversation: async () => null,
   // Personne n'attend : la cloche se tait.
@@ -413,6 +413,12 @@ export const inboxInerte: Pick<InboxRouteDeps,
   // La pièce jointe (2026-12-09) : un banc qui ne l'essaie pas ne doit ni envoyer ni déposer.
   envoyerMessage: neDevraitPasEtreAppelee('envoyerMessage'),
   preparerFichier: async () => null,
+  // Les e-mails (0394) : personne n'a écrit, aucune pièce.
+  emails: {
+    fils: { aRepondre: async () => null, inscrireEnvoi: neDevraitPasEtreAppelee('emails.inscrireEnvoi'), piece: async () => null },
+    preparer: neDevraitPasEtreAppelee('emails.preparer'), domaine: neDevraitPasEtreAppelee('emails.domaine'),
+    lirePiece: neDevraitPasEtreAppelee('emails.lirePiece'),
+  },
 };
 
 /** Un banc sans visiteur du site : aucune présence à lire. */
@@ -1342,6 +1348,7 @@ function emailInerte(nom: string): DepsMcp['email'] {
       softDelete: neDevraitPasEtreAppelee(`${nom}.modeles.softDelete`),
     },
     resolver: { prepareSend: neDevraitPasEtreAppelee(`${nom}.prepareSend`), invalidate: () => {} },
+    reponses: { pretes: false, comprises: async () => false },
     audit: async () => {},
   };
 }

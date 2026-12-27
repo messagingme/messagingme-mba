@@ -6,6 +6,7 @@ import { ecriture, lecture, personneRequise, plafondCouteux } from './outils-age
 import { estUuid } from '../http/scope';
 import {
   BOITE_INCONNUE, MODELE_EMAIL_INCONNU, creerModeleEmail, modifierBoite, modifierModeleEmail, supprimerModeleEmail, templatePatch, testerBoite,
+  type ReponsesEmailDep,
 } from '../http/email';
 import type { EmailAccount, EmailTemplate, EmailTemplateInput } from '../email/types';
 import type { PgEmailAccountStore } from '../email/account-store.pg';
@@ -33,6 +34,8 @@ export interface DepsEmailMcp {
   modeles: Pick<PgEmailTemplateStore, 'list' | 'getById' | 'create' | 'update' | 'softDelete' | 'scenariosQuiEnvoient'>;
   /** Le MÊME résolveur que le scénario : un test l'utilise, une écriture invalide son cache. */
   resolver: Pick<EmailAccountResolver, 'prepareSend' | 'invalidate'>;
+  /** Ce qui permet d'allumer « Recevoir les réponses dans l'Inbox » : le même que la route. */
+  reponses: ReponsesEmailDep;
   audit: AuditSink;
 }
 
@@ -58,7 +61,7 @@ function idDe(args: Record<string, unknown>, cle: 'account_id' | 'template_id', 
 function vueBoite(b: EmailAccount, scenarios: string[]) {
   return {
     id: b.id, provider: b.fournisseur, label: b.label, host: b.host, port: b.port, secure: b.secure, username: b.username,
-    from_address: b.fromAddress, from_name: b.fromName, reply_to: b.replyTo, verified_at: b.verifiedAt,
+    from_address: b.fromAddress, from_name: b.fromName, reply_to: b.replyTo, replies_in_inbox: b.reponsesDansInbox, verified_at: b.verifiedAt,
     access_withdrawn_at: b.accesRetireLe, scenarios,
   };
 }
@@ -118,6 +121,11 @@ export const OUTILS_EMAIL: OutilMcp[] = [
         from_name: { type: ['string', 'null'], maxLength: 120, description: 'The sender name, or null for none.' },
         from_address: { type: 'string', format: 'email', pattern: MOTIF_EMAIL, maxLength: 254, description: 'The sender address.' },
         reply_to: { type: ['string', 'null'], format: 'email', pattern: MOTIF_EMAIL, maxLength: 254, description: 'The reply address, or null for none.' },
+        replies_in_inbox: {
+          type: 'boolean',
+          description: 'true: when a contact answers an email a scenario sent from this mailbox, the answer lands in their conversation in the Inbox, '
+            + 'where the team answers by email (Business and Enterprise plans). reply_to is then not used for them.',
+        },
       },
       required: ['account_id'],
       additionalProperties: false,
@@ -128,7 +136,7 @@ export const OUTILS_EMAIL: OutilMcp[] = [
       const p = personneRequise(personne);
       const d = deps.email;
       const id = idDe(args, 'account_id', 'list_email_accounts');
-      const corps = corpsDe(args, { label: 'label', from_name: 'fromName', from_address: 'fromAddress', reply_to: 'replyTo' });
+      const corps = corpsDe(args, { label: 'label', from_name: 'fromName', from_address: 'fromAddress', reply_to: 'replyTo', replies_in_inbox: 'reponsesDansInbox' });
       const b = await d.comptes.getById(tenantId, id);
       if (!b) throw new RefusOutil(BOITE_INCONNUE, 'not_found');
       // 🔴 L'expéditeur d'une boîte qu'un scénario utilise (son nom, son adresse, l'adresse de réponse) : dans la console.
@@ -143,7 +151,7 @@ export const OUTILS_EMAIL: OutilMcp[] = [
           'conflict', { action: adresseEcran(LISTES.boitesEmail) },
         );
       }
-      const r = valeurOuRefus(await modifierBoite({ accounts: d.comptes, resolver: d.resolver, audit: d.audit }, tenantId, id, corps, { auth: { userId: p.userId } }));
+      const r = valeurOuRefus(await modifierBoite({ accounts: d.comptes, reponses: d.reponses, resolver: d.resolver, audit: d.audit }, tenantId, id, corps, { auth: { userId: p.userId } }));
       return { boite: vueBoite(r, scenarios) };
     },
   },

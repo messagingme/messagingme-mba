@@ -116,6 +116,10 @@ export interface Conversation {
    */
   signalee?: boolean;
 }
+/** Une pièce jointe d'un e-mail reçu : gardée (elle se télécharge par son rang), ou refusée et pourquoi. */
+export interface PieceEmail { nom: string; type?: string; refus?: 'type' | 'poids' | 'place' | 'nombre' }
+export interface EmailDuFil { sujet: string; expediteur: string | null; texteEntier: string | null; pieces: PieceEmail[] }
+
 export interface InboxMessage {
   id: string;
   direction: 'in' | 'out';
@@ -136,7 +140,9 @@ export interface InboxMessage {
   senderName?: string | null;
   /** Canal de CETTE bulle : le fil est unique par contact, c'est le message qui porte le tuyau emprunté.
    *  Absent (message d'avant la migration 0056) = WhatsApp. */
-  channel?: Canal;
+  channel?: Canal | 'email';
+  /** Un e-mail (`channel` vaut `email`) : son objet, qui l'a écrit, le message entier quand `body` n'en est que la partie neuve, ses pièces. */
+  email?: EmailDuFil;
   /** Ce message porte un fichier chez Meta (migration 0125). Le serveur ne rend PAS son identifiant :
    *  celui-ci ne sert qu'a aller chercher les octets, et l'ecran n'en ferait rien. */
   aMedia?: boolean;
@@ -744,6 +750,16 @@ export function sendTemplateToConversation(tenantId: string, conversationId: str
  */
 export function lireMediaMessage(tenantId: string, conversationId: string, messageId: string): Promise<Blob> {
   return requestBlob(`/tenants/${tenantId}/conversations/${conversationId}/messages/${messageId}/media`);
+}
+
+/** Le fichier joint à un e-mail reçu, par son rang dans l'e-mail. 410 : effacé, au bout de sept jours. */
+export function lirePieceEmail(tenantId: string, conversationId: string, emailId: string, rang: number): Promise<Blob> {
+  return requestBlob(`/tenants/${tenantId}/conversations/${conversationId}/emails/${emailId}/pieces/${rang}`);
+}
+
+/** Répond au dernier e-mail reçu dans cette conversation, par la boîte qui avait écrit. Aucune fenêtre de 24 h. */
+export function replyEmailConversation(tenantId: string, conversationId: string, text: string): Promise<ReponseEnvoiInteractif> {
+  return request(`/tenants/${tenantId}/conversations/${conversationId}/reply-email`, { method: 'POST', body: JSON.stringify({ text }) });
 }
 
 /**

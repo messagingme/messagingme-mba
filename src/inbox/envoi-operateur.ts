@@ -1,13 +1,17 @@
 import { estAdresseDeVisiteur } from '../crm/identity';
 import { EnteteDeLaFicheRefusee } from '../documents/entete';
+import { adresseDeReponse, type PgFilsEmail } from '../email/fils.pg';
+import { AccesGmailRetire, GmailIndisponible, PlafondGmailAtteint } from '../email/gmail';
+import type { PreparedEmailSender } from '../email/resolver';
 import type { InboxDep, InboxRouteDeps, OutboundTemplate } from '../http/inbox';
+import { messageDe } from '../lib/erreur';
 import { buildTemplateComponents } from '../meta/template-components';
 import { contenuDuModeleEnvoye } from './contenu-modele';
 import type { AuteurDuChangement } from './evenements';
 import { journaliserEnvoiAccepte, type EtatJournalSortant } from './journal-sortant';
 
 /**
- * CE QU'UN OPÉRATEUR ENVOIE DANS UN FIL HORS DE LA RÉPONSE TEXTE : un modèle WhatsApp, un message RCS (audit de structure
+ * CE QU'UN OPÉRATEUR ENVOIE DANS UN FIL HORS DE LA RÉPONSE TEXTE : un modèle WhatsApp, un message RCS, un e-mail (audit de structure
  * du 2026-10-25, lot C du plan `docs/superpowers/plans/2026-10-26-audits-simplicite-structure.md`). Le pendant de
  * `repondreAvec` (`repondre.ts`) pour la réponse texte. Les routes (`send-template`, `send-rcs`) lisent le corps,
  * vérifient le fil et son affectation, puis traduisent l'issue ; le protocole vit ici (invariant 60 du manuel).
@@ -129,4 +133,50 @@ export async function envoyerRcsDansLeFil(
   const journal = await prendreLeFilPuisInscrire(deps, tenantId, fil, { collaborateur: operateur }, issue.messageId, () =>
     deps.inbox.recordOutbound(fil.conversationId, issue.apercu, issue.messageId, 'humain', 'rcs', null, null, operateur, 'rcs'));
   return { ok: true, messageId: issue.messageId, journal };
+}
+
+export interface DepsReponseEmail {
+  fils: Pick<PgFilsEmail, 'aRepondre' | 'inscrireEnvoi'>;
+  /** L'envoi par une boîte de l'espace ; `null` : elle a été supprimée. */
+  preparer(tenantId: string, emailAccountId: string): Promise<PreparedEmailSender | null>;
+  /** Le domaine des adresses de réponse de l'espace. */
+  domaine(tenantId: string): Promise<string>;
+}
+
+const PREFIXE_REPONSE = /^(re|aw|rv|sv|r|ref)\s*:/i;
+
+/**
+ * La réponse de l'équipe au dernier e-mail reçu, par la boîte qui avait écrit, dans le même fil. 🔴 Sans prendre la conversation : le
+ * scénario ou l'agent IA qui suit le contact sur WhatsApp continue (décision de Julien du 2026-12-27). Aucune fenêtre de 24 heures : c'est
+ * une règle de WhatsApp.
+ */
+export async function envoyerEmailDansLeFil(
+  deps: DepsReponseEmail, tenantId: string, conversationId: string,
+  reponse: { text: string; redactionOrigine?: string | null }, operateur: string | null,
+): Promise<IssueEnvoiOperateur> {
+  const fil = await deps.fils.aRepondre(tenantId, conversationId);
+  if (fil === null) return { ok: false, statut: 409, error: 'cette personne ne vous a pas encore écrit par e-mail', code: 'no_email_to_answer' };
+  const send = await deps.preparer(tenantId, fil.emailAccountId);
+  if (send === null) {
+    return { ok: false, statut: 422, error: 'la boîte qui a envoyé cet e-mail n’existe plus : répondez-lui depuis votre messagerie, ou sur WhatsApp', code: 'mailbox_deleted' };
+  }
+  const sujet = PREFIXE_REPONSE.test(fil.sujet) ? fil.sujet : `Re: ${fil.sujet}`.trim();
+  try {
+    await send({
+      to: fil.expediteur, replyTo: adresseDeReponse(fil.jeton, await deps.domaine(tenantId)), subject: sujet, text: reponse.text,
+      ...(fil.dernierRecuId === null ? {} : { inReplyTo: fil.dernierRecuId }), ...(fil.chaine === null ? {} : { references: fil.chaine }),
+    });
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`email: réponse non partie (boîte ${fil.emailAccountId}):`, messageDe(err));
+    const connu = err instanceof AccesGmailRetire || err instanceof PlafondGmailAtteint || err instanceof GmailIndisponible;
+    return { ok: false, statut: 422, error: connu ? err.message : 'votre boîte e-mail a refusé ce message : vérifiez-la dans Tools > SMTP email', code: 'email_not_sent' };
+  }
+  const messageId = `email:${conversationId}`;
+  const journal = await journaliserEnvoiAccepte(tenantId, conversationId, messageId, async () => {
+    await deps.fils.inscrireEnvoi(fil.jeton, {
+      texte: reponse.text, sujet, origine: 'humain', operateur, redactionOrigine: reponse.redactionOrigine ?? null,
+    });
+  });
+  return { ok: true, messageId, journal };
 }

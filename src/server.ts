@@ -164,6 +164,7 @@ import { registerOpsPropositions } from './http/ops-propositions';
 import { registerPropositions, type PropositionsPubliquesDeps } from './http/propositions';
 import type { Propositions } from './propositions/service';
 import { registerResendWebhook, type ResendWebhookRouteDeps } from './http/webhook-resend';
+import { registerEmailEntrant, type EmailEntrantRouteDeps } from './http/webhook-email';
 import { registerDesinscriptionEmails, type DesinscriptionRouteDeps } from './http/emails-desinscription';
 import { registerEmbeddedSignupRetour, type EmbeddedSignupRetourDeps } from './http/embedded-signup-retour';
 import { registerPieceQuestion, type PieceQuestionRouteDeps } from './http/piece-question';
@@ -636,6 +637,8 @@ export interface ServerDeps {
   propositionsPubliques?: PropositionsPubliquesDeps;
   /** Le webhook signé de Resend (lot 7, `/webhooks/resend`) : livrés, ouverts, cliqués, rebonds, plaintes. */
   resendWebhook?: ResendWebhookRouteDeps;
+  /** Les réponses des clients aux e-mails des scénarios, postées par le Worker de Cloudflare. */
+  emailEntrant?: EmailEntrantRouteDeps;
   /** Le lien de désinscription des e-mails du produit (lot 7, `/e/desinscription/:code`). */
   desinscriptionEmails?: DesinscriptionRouteDeps;
   /** Le retour de Meta après la connexion du numéro par redirection (téléphone, `/embedded-signup/retour`), `state` signé. */
@@ -1037,6 +1040,7 @@ export function modulesDeRoutes(
     entree('calendlyWebhooks', 'signature-service', deps.calendlyWebhooks, (app, d) => registerCalendlyWebhooks(app, d)),
     // Ce que deviennent les e-mails du produit (lot 7), signé par Resend (Svix).
     entree('resendWebhook', 'signature-service', deps.resendWebhook, (app, d) => registerResendWebhook(app, d)),
+    entree('emailEntrant', 'signature-service', deps.emailEntrant, (app, d) => registerEmailEntrant(app, d)),
     // Le pont du code (lot 3a) : l'Asterisk du VPS y poste chaque enregistrement, signé avec `OTP_PONT_SECRET`.
     entree('otpPont', 'signature-service', deps.otpPont, (app, d) => registerOtpPont(app, d)),
     // Le rapport de la tâche cloud sur un incident (plan 2026-11-21) : autorité = le jeton `INCIDENTS_RAPPORT_TOKEN`,

@@ -360,7 +360,11 @@ import { googleSheetsDisponible } from './google/lecture';
 import { PgConnexionsGoogle } from './google/connexions.pg';
 import { fetchGoogle } from './google/http';
 import { creerJetonsGoogle, revoquerGoogle, type ConfigOauthGoogle } from './google/oauth';
-import type { RevocationGmail } from './http/email';
+import type { ReponsesEmailDep, RevocationGmail } from './http/email';
+import { PgFilsEmail } from './email/fils.pg';
+import { codeDePiece } from './chat-site/pieces';
+import { SOURCE_STOP_EMAIL } from './crm/consentement';
+import { FILE_RETRAIT_STOP, creerOptOutEntrant } from './mba/retrait-stop';
 import { traiterInvite, type DepsTraitementCalendly } from './calendly/traitement';
 import { creerMarqueurCalendly, marquerCorpsDeMessage } from './calendly/marque';
 import { mediaDeLaMediatheque } from './inbox/fichier-joint';
@@ -830,6 +834,12 @@ async function main(): Promise<void> {
   const mediaClient = new MetaMediaClient(config.META_ACCESS_TOKEN, config.META_APP_ID, config.META_GRAPH_VERSION);
   // Les médias REÇUS : chez Meta avec le jeton global, ou les pièces d'un visiteur du site, dans l'espace de son message.
   const mediasRecus = mediasRecusParEspace({ global: mediaClient, pieces: documentsContact });
+  // Les réponses aux e-mails des scénarios (0394) : les fils, et ce qui permet d'allumer le réglage d'une boîte.
+  const filsEmail = new PgFilsEmail(pool);
+  const reponsesEmail: ReponsesEmailDep = {
+    pretes: config.EMAIL_ENTRANT_SECRET !== '',
+    comprises: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('email_aller_retour'),
+  };
   // La lecture des fils par l'API et par Claude (lot 13) : un magasin en lecture seule, filtré sur l'espace.
   const conversationsV1 = new PgConversationsV1(pool);
   /**
@@ -4002,6 +4012,15 @@ async function main(): Promise<void> {
       ...depsRepondre,
       // La pièce jointe de l'Inbox (2026-12-09) : l'envoi de `send_message`, et le dépôt d'un fichier de la médiathèque.
       envoyerMessage,
+      emails: {
+        fils: filsEmail,
+        preparer: (tenant, boite) => emailResolver.prepareSend(tenant, boite),
+        domaine: (tenant) => adresses.domaineReponses(tenant, config.EMAIL_REPONSES_DOMAINE),
+        lirePiece: async (tenant, media) => {
+          const code = codeDePiece(media);
+          return code === null ? null : documentsContact.lirePiece(tenant, code, config.MEDIA_ENTRANT_TAILLE_MAX_KO * 1024);
+        },
+      },
       preparerFichier: workflowRuntime.prepareFichierDuBloc,
       audit: auditSink,
       ouvrirConversation: ouvrirConversationInbox,
@@ -4714,7 +4733,7 @@ async function main(): Promise<void> {
     // Node « Envoi de mail » : boîtes SMTP + modèles (Contenu), et le résolveur qu'invalident les routes
     // d'écriture pour ne jamais garder un transport périmé (hôte/mot de passe changés).
     email: {
-      accounts: emailAccounts, templates: emailTemplates, resolver: emailResolver, audit: auditSink,
+      accounts: emailAccounts, templates: emailTemplates, resolver: emailResolver, audit: auditSink, reponses: reponsesEmail,
       // « Connecter Gmail » : le client OAuth de Google Sheets, l'état signé d'une clé dérivée de AUTH_SECRET.
       gmail: {
         oauth: oauthGoogle, secretEtat: config.AUTH_SECRET, originesConsole, revocation: revocationGmail,
@@ -5085,6 +5104,20 @@ async function main(): Promise<void> {
     opsPropositions: propositions,
     marquePublique: { marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES, estDomainePropre: adresses.estDomainePropre },
     propositionsPubliques: { propositions, secret: config.AUTH_SECRET, alerter: (texte) => { void sendTelegram(`[mba-${NOM_API}] ${texte}`); } },
+    emailEntrant: {
+      secret: config.EMAIL_ENTRANT_SECRET,
+      fils: filsEmail,
+      compteur: compteurDebit,
+      rangerPiece: magasinObjets !== null && config.CHAT_SITE_FICHIERS_MO > 0
+        ? (piece) => documentsContact.deposerPiece(piece, config.CHAT_SITE_FICHIERS_MO * 1024 * 1024)
+        : null,
+      optOut: creerOptOutEntrant({
+        desabonner: (tenant, waId, messageId) => contactStore.setOptInByWaId(tenant, waId, 'opted_out', 'personne', SOURCE_STOP_EMAIL, messageId),
+        liste: listeDeLAgent,
+        programmer: (job, quand) => queue.enqueue(FILE_RETRAIT_STOP, job, { groupId: job.tenantId, startAfter: quand }),
+        now: () => Date.now(),
+      }),
+    },
     resendWebhook: {
       secret: config.RESEND_WEBHOOK_SECRET,
       noterEvenement: (resendId, ev, le) => emailsProduit.noterEvenementResend(resendId, ev, le),
@@ -5404,7 +5437,7 @@ async function main(): Promise<void> {
         // Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt (passé entier), la MÊME base et le MÊME journal que l'écran Webhooks.
         webhooksEntrants: { depot: webhookStore, baseUrl: adresses.api, audit: auditSink },
         // L'e-mail (B10, livraison 7b) : les MÊMES dépôts (passés entiers), le MÊME résolveur et le MÊME journal que ses écrans.
-        email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, audit: auditSink },
+        email: { comptes: emailAccounts, modeles: emailTemplates, resolver: emailResolver, audit: auditSink, reponses: reponsesEmail },
         // Les formulaires WhatsApp (B10, livraison 7c) : le MÊME câblage que l'écran Formulaires et le oui.
         formulaires: depsFormulaires,
         // Les automations (B10, livraison 7d) : le MÊME câblage que l'écran Automation et le oui.

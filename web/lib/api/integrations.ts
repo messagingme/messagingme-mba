@@ -403,6 +403,8 @@ export interface EmailAccount {
   fromAddress: string;
   fromName: string | null;
   replyTo: string | null;
+  /** Les réponses de vos contacts aux e-mails de cette boîte arrivent dans leur conversation de l'Inbox. Absent : API d'avant. */
+  reponsesDansInbox?: boolean;
   /** Dernier test d'envoi réussi (ISO). null = jamais testée. */
   verifiedAt: string | null;
   createdAt: string;
@@ -419,10 +421,14 @@ export interface EmailAccountInput {
   fromAddress: string;
   fromName?: string | null;
   replyTo?: string | null;
+  reponsesDansInbox?: boolean;
 }
-/** `gmailDisponible` : l'instance a son client OAuth Google, le bouton « Connecter Gmail » s'affiche. */
-export function listEmailAccounts(tenantId: string): Promise<{ accounts: EmailAccount[]; gmailDisponible: boolean }> {
-  return request<{ accounts: EmailAccount[]; gmailDisponible: boolean }>(`/tenants/${tenantId}/email/accounts`);
+/**
+ * `gmailDisponible` : l'instance a son client OAuth Google, le bouton « Connecter Gmail » s'affiche. `reponsesDisponibles` : elle sait
+ * recevoir les réponses par e-mail (absent sur une API d'avant : le réglage ne s'affiche pas).
+ */
+export function listEmailAccounts(tenantId: string): Promise<{ accounts: EmailAccount[]; gmailDisponible: boolean; reponsesDisponibles?: boolean }> {
+  return request(`/tenants/${tenantId}/email/accounts`);
 }
 /** L'adresse de Google où envoyer l'admin, pour une boîte neuve ou pour reconnecter `boiteId`. */
 export function autoriserGmail(tenantId: string, corps: { origine: string; boiteId?: string }): Promise<{ adresse: string }> {

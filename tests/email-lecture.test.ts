@@ -65,7 +65,7 @@ describe('le texte neuf, séparé de l’historique cité', () => {
 describe('un e-mail reçu', () => {
   it('sujet et nom encodés, texte neuf, message entier, identifiant et chaîne du fil', async () => {
     const lu = await lireEmail(mail(TETE, GMAIL));
-    expect(lu).toMatchObject({ sujet: 'Re: Votre devis n°12', expediteur: 'lea@exemple.fr', texte: 'Bonjour, oui pour mardi.', messageId: '<r1@exemple.fr>', chaine: '<a@x> <b@x> <r1@exemple.fr>', automatique: false, pieces: [], enTrop: 0 });
+    expect(lu).toMatchObject({ sujet: 'Re: Votre devis n°12', expediteur: 'lea@exemple.fr', texte: 'Bonjour, oui pour mardi.', messageId: '<r1@exemple.fr>', chaine: '<a@x> <b@x> <r1@exemple.fr>', automatique: false, pieces: [], enTrop: [] });
     expect(lu.texteEntier).toContain('mardi vous convient ?');
   });
 
@@ -105,7 +105,7 @@ describe('un e-mail reçu', () => {
     const lu = await lireEmail(mail([...TETE.slice(0, 5), 'Content-Type: multipart/mixed; boundary=b'], corps));
     expect(lu.pieces.map((p) => p.nom)).toEqual([1, 2, 3, 4, 5].map((n) => `devis-${n}.pdf`));
     expect(lu.pieces[0]!.octets.toString()).toBe('%PDF-1');
-    expect(lu.enTrop).toBe(2);
+    expect(lu.enTrop).toEqual(['devis-6.pdf', 'devis-7.pdf']);
   });
 
   it('🔴 un identifiant de message ne peut pas injecter un en-tête', async () => {

@@ -14,7 +14,7 @@ import type { DecryptedEmailAccount } from '../src/email/types';
 const account: DecryptedEmailAccount = {
   id: 'a1', tenantId: 't1', fournisseur: 'smtp', accesRetireLe: null, label: 'support', host: 'h', port: 465, secure: true,
   username: 'u', password: 'p', fromAddress: 'support@ex.fr', fromName: 'Support',
-  replyTo: 'rep@ex.fr', verifiedAt: null, createdAt: 'now',
+  replyTo: 'rep@ex.fr', reponsesDansInbox: false, verifiedAt: null, createdAt: 'now',
 };
 
 describe('sendSmtpEmail', () => {

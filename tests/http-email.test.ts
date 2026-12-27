@@ -60,7 +60,7 @@ function fakeAccountsStore(): { dep: EmailAccountsDep; rows: Map<string, StoredA
       const row: StoredAccount = {
         id, tenantId, fournisseur: 'smtp', accesRetireLe: null, label: input.label, host: input.host, port: input.port, secure: input.secure,
         username: input.username, password: input.password, fromAddress: input.fromAddress,
-        fromName: input.fromName ?? null, replyTo: input.replyTo ?? null, verifiedAt: null,
+        fromName: input.fromName ?? null, replyTo: input.replyTo ?? null, reponsesDansInbox: input.reponsesDansInbox ?? false, verifiedAt: null,
         createdAt: new Date().toISOString(),
       };
       rows.set(id, row);
@@ -141,14 +141,14 @@ function fakeResolver(accountRows: Map<string, StoredAccount>, sendMail: (msg: u
   return { dep, invalidated };
 }
 
-function app(sendMail: (msg: unknown) => Promise<unknown> = vi.fn().mockResolvedValue({})) {
+function app(sendMail: (msg: unknown) => Promise<unknown> = vi.fn().mockResolvedValue({}), reponses: EmailRoutesDeps['reponses'] = { pretes: false, comprises: async () => false }) {
   const accounts = fakeAccountsStore();
   const templates = fakeTemplatesStore();
   const resolver = fakeResolver(accounts.rows, sendMail);
   const audits: Array<{ tenant: string; acteur: { userId: string | null; email: string | null }; action: string; cible: { kind: string; id: string }; detail: Record<string, unknown> | undefined }> = [];
   const audit: AuditSink = async (tenant, acteur, action, cible, detail) => { audits.push({ tenant, acteur, action, cible, detail }); };
   const deps: EmailRoutesDeps = {
-    audit, accounts: accounts.dep, templates: templates.dep, resolver: resolver.dep,
+    audit, accounts: accounts.dep, templates: templates.dep, resolver: resolver.dep, reponses,
     // Gmail indisponible ici : ses routes ont leur suite (`tests/http-email-gmail.test.ts`).
     gmail: { oauth: { clientId: '', clientSecret: '', http: { requete: async () => { throw new Error('Google non attendu'); } } }, secretEtat: SECRET, originesConsole: [], disponible: false, revocation: revocationGmailInutilisee },
   };
@@ -162,6 +162,38 @@ const validAccountPayload = {
 };
 
 describe('routes email : comptes SMTP', () => {
+  it('🔴 « Recevoir les réponses dans l’Inbox » : allumé d’office à la création quand l’offre le comprend, jamais sans elle', async () => {
+    const creer = async (reponses: EmailRoutesDeps['reponses'], plus: object = {}) => {
+      const { server } = app(undefined, reponses);
+      const res = await server.inject({ method: 'POST', url: '/tenants/t1/email/accounts', ...h(adminTok), payload: { ...validAccountPayload, ...plus } });
+      const liste = (await server.inject({ method: 'GET', url: '/tenants/t1/email/accounts', ...h(adminTok) })).json();
+      await server.close();
+      return { cree: res.json().reponsesDansInbox as boolean, disponibles: liste.reponsesDisponibles as boolean };
+    };
+    const ouverte = { pretes: true, comprises: async () => true };
+    expect(await creer(ouverte)).toEqual({ cree: true, disponibles: true });
+    expect(await creer(ouverte, { reponsesDansInbox: false })).toEqual({ cree: false, disponibles: true });
+    // Hors offre, ou sur une instance sans réception : éteint, même demandé.
+    expect(await creer({ pretes: true, comprises: async () => false }, { reponsesDansInbox: true })).toEqual({ cree: false, disponibles: true });
+    expect(await creer({ pretes: false, comprises: async () => true }, { reponsesDansInbox: true })).toEqual({ cree: false, disponibles: false });
+  });
+
+  it('🔴 l’allumer sur une boîte en place : 402 hors offre, 409 sans réception sur l’instance ; l’éteindre passe toujours', async () => {
+    const patch = async (reponses: EmailRoutesDeps['reponses'], valeur: boolean) => {
+      const { server, accountRows } = app(undefined, reponses);
+      const id = (await server.inject({ method: 'POST', url: '/tenants/t1/email/accounts', ...h(adminTok), payload: validAccountPayload })).json().id as string;
+      accountRows.get(id)!.reponsesDansInbox = !valeur;
+      const res = await server.inject({ method: 'PATCH', url: `/tenants/t1/email/accounts/${id}`, ...h(adminTok), payload: { reponsesDansInbox: valeur } });
+      const apres = accountRows.get(id)!.reponsesDansInbox;
+      await server.close();
+      return { statut: res.statusCode, code: res.json().code as string | undefined, apres };
+    };
+    expect(await patch({ pretes: true, comprises: async () => true }, true)).toEqual({ statut: 200, code: undefined, apres: true });
+    expect(await patch({ pretes: true, comprises: async () => false }, true)).toMatchObject({ statut: 402, code: 'plan_feature_unavailable', apres: false });
+    expect(await patch({ pretes: false, comprises: async () => true }, true)).toMatchObject({ statut: 409, apres: false });
+    expect(await patch({ pretes: false, comprises: async () => false }, false)).toEqual({ statut: 200, code: undefined, apres: false });
+  });
+
   it('agent (non-admin) -> 403 sur la création', async () => {
     const { server } = app();
     const res = await server.inject({ method: 'POST', url: '/tenants/t1/email/accounts', ...h(agentTok), payload: validAccountPayload });
@@ -363,7 +395,7 @@ describe('routes email : le journal des actions (lot 5)', () => {
     expect(audits.map((a) => a.action)).toEqual(['email.boite_ajoutee', 'email.boite_modifiee', 'email.boite_supprimee']);
     expect(audits.every((a) => a.tenant === 't1' && a.acteur.userId === 'u1' && a.cible.id === id)).toBe(true);
     expect(audits[0]!.detail).toEqual({ hote: 'ssl0.ovh.net', port: 465 });
-    expect(audits[1]!.detail).toEqual({ hote: 'ssl0.ovh.net', port: 465, motDePasseChange: true });
+    expect(audits[1]!.detail).toEqual({ hote: 'ssl0.ovh.net', port: 465, motDePasseChange: true, reponsesDansInbox: false });
     const tout = JSON.stringify(audits);
     expect(tout).not.toContain('s3cr3t');
     expect(tout).not.toContain('n0uveau-secret');
@@ -376,7 +408,7 @@ describe('routes email : le journal des actions (lot 5)', () => {
     const cree = await server.inject({ method: 'POST', url: '/tenants/t1/email/accounts', ...h(adminTok), payload: validAccountPayload });
     const { password: _p, ...sansMotDePasse } = validAccountPayload;
     await server.inject({ method: 'PATCH', url: `/tenants/t1/email/accounts/${cree.json<{ id: string }>().id}`, ...h(adminTok), payload: { ...sansMotDePasse, port: 587 } });
-    expect(audits[1]!.detail).toEqual({ hote: 'ssl0.ovh.net', port: 587, motDePasseChange: false });
+    expect(audits[1]!.detail).toEqual({ hote: 'ssl0.ovh.net', port: 587, motDePasseChange: false, reponsesDansInbox: false });
     await server.close();
   });
 

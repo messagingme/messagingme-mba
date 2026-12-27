@@ -28,9 +28,12 @@ export async function entetesSignes(secret, { destinataire, expediteur, corps, i
   const empreinte = hexa(await crypto.subtle.digest('SHA-256', corps));
   const cle = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const signature = hexa(await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(`${instant}\n${a}\n${de}\n${empreinte}`)));
+  // La clé de la porte : l'API la vérifie avant de lire le corps (`verifierPorteEmail`).
+  const porte = hexa(await crypto.subtle.sign('HMAC', cle, new TextEncoder().encode(`porte\n${instant}`)));
   return {
     'content-type': 'message/rfc822',
     'x-mm-instant': String(instant),
+    'x-mm-porte': porte,
     'x-mm-destinataire': a,
     'x-mm-expediteur': de,
     'x-mm-signature': signature,

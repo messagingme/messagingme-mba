@@ -29,7 +29,7 @@ export const MD = 'eeeeeeee-2222-4222-8222-222222222222';
 
 export const BOITE: EmailAccount = {
   id: BX, tenantId: T, fournisseur: 'smtp', accesRetireLe: null, label: 'Support', host: 'smtp.exemple.fr', port: 587, secure: false, username: 'support@exemple.fr',
-  fromAddress: 'support@exemple.fr', fromName: 'Support', replyTo: null, verifiedAt: null, createdAt: '2026-11-01T10:00:00.000Z',
+  fromAddress: 'support@exemple.fr', fromName: 'Support', replyTo: null, reponsesDansInbox: false, verifiedAt: null, createdAt: '2026-11-01T10:00:00.000Z',
 };
 export const MODELE: EmailTemplate = {
   id: MD, tenantId: T, name: 'Bienvenue', format: 'basic', subject: 'Bienvenue {{prenom}}', body: 'Merci de votre inscription.',

@@ -19,6 +19,17 @@ const lireAdresse = (encodee: string): string | null => {
   try { return decodeURIComponent(encodee); } catch { return null; }
 };
 
+/**
+ * LA CLÉ DE LA PORTE : l'instant seul, signé. Elle se vérifie sur les en-têtes, AVANT de lire le corps : sans elle, n'importe qui ferait
+ * lire 15 Mo à l'API pour un refus. Elle ne remplace pas la signature, qui seule couvre le message et son enveloppe.
+ */
+export function verifierPorteEmail(entetes: { instant?: string; porte?: string }, secret: string, maintenantMs: number): boolean {
+  const { instant, porte } = entetes;
+  if (!secret || !instant || !porte || !/^\d{1,12}$/.test(instant) || !/^[0-9a-f]{64}$/.test(porte)) return false;
+  const attendue = createHmac('sha256', secret).update(`porte\n${instant}`, 'utf8').digest();
+  return timingSafeEqual(attendue, Buffer.from(porte, 'hex')) && Math.abs(maintenantMs / 1000 - Number(instant)) <= TOLERANCE_SIGNATURE_EMAIL_S;
+}
+
 /** L'enveloppe si la signature est la nôtre et a moins de cinq minutes, sinon `null`. Secret vide : tout est refusé. */
 export function verifierSignatureEmail(
   brut: Buffer,

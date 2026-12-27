@@ -111,10 +111,13 @@ export function creerOuvertureConversationInbox(deps: DepsOuvertureConversationI
 
     // Sans traducteur sur l'instance, la cause est `instance` : rien à faire côté client.
     const traduire = async (messages: ConversationMessage[], cible: LangueConsole): Promise<MessagesTraduits> => {
-      const traduit = deps.traduireFil ? await deps.traduireFil(tenantId, conversationId, messages, cible) : null;
+      // 🔴 Un e-mail ne se traduit pas : la traduction se range sur `conversation_messages`, où il n'est pas, donc elle serait repayée
+      // à chaque lecture du fil.
+      const traduit = deps.traduireFil ? await deps.traduireFil(tenantId, conversationId, messages.filter((m) => m.channel !== 'email'), cible) : null;
       const traductionCause = traduit === null ? 'instance' : traduit.indisponible ?? undefined;
+      const parId = new Map((traduit?.messages ?? []).map((m) => [m.id, m] as const));
       return {
-        messages: traduit?.messages ?? messages,
+        messages: messages.map((m) => parId.get(m.id) ?? m),
         traductionIndisponible: traductionCause !== undefined,
         ...(traductionCause !== undefined ? { traductionCause } : {}),
       };
