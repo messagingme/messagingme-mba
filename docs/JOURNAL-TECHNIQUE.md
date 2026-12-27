@@ -5,6 +5,13 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : « Redeploy » chez Vercel était sauté en silence
+
+Une variable `NEXT_PUBLIC_*` posée puis « Redeploy » : Vercel reconstruit le MÊME commit, l'Ignored Build Step n'y voyait aucun changement et
+annulait. La console gardait l'ancienne valeur, sans erreur, alors que le manuel demande ce geste depuis des mois. La commande construit
+désormais quand le commit déjà en ligne est celui qu'on redéploie, et un essai la joue sur un vrai dépôt (`tests/console-ignored-build.test.ts`).
+Vercel refuse une commande de plus de 256 caractères : l'essai le tient aussi.
+
 ## 2026-12-27 : un agent IA ne perd plus la réponse écrite à côté d'un appel d'outil
 
 Vu en éprouvant l'agent IA du site sur ses prix, une fois sur une vingtaine d'essais : à une question de prix en portugais, seules les trois
