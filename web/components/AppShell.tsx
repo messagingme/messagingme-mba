@@ -777,7 +777,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
           )}
           <Link href={session.role === 'admin' ? '/accueil' : '/inbox'} className="flex min-w-0 shrink items-center gap-2" title={t('Accueil', 'Home')}>
             <Logo className="h-5 w-auto shrink-0 sm:hidden" />
-            <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" />
+            <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" nomCls="hidden sm:block" />
           </Link>
         </div>
         {/**

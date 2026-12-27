@@ -3707,7 +3707,7 @@
  "Powered by {0}": "{0} tarafından sunulmaktadır",
  "Pre-filled message": "Hazır mesaj",
  "Pre-filled message…": "Hazır mesaj…",
- "Preferably on a transparent background. Without a logo, your name is shown.": "Tercihen şeffaf arka planlı. Logo yoksa adınız gösterilir.",
+ "Preferably on a transparent background. Without a logo, your name is shown. At the top of the console, your name follows a square logo; a wide logo, which already carries it, stays alone.": "Tercihen şeffaf arka planlı. Logo yoksa adınız gösterilir. Konsolun üst kısmında adınız kare bir logonun yanında yer alır; adınızı zaten taşıyan geniş bir logo tek başına kalır.",
  "Prepared by your AI, awaiting your click": "Yapay zekânız hazırladı, tıklamanızı bekliyor",
  "Prepared for": "Öngörülen tarih:",
  "Preparing a HubSpot automation, off": "Kapalı bir HubSpot otomasyonu hazırlıyorum",

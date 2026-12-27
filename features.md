@@ -3316,7 +3316,8 @@ espace d'agence est gratuit.
   de ce client. Chacune se coche seule ; une fois tout fait, elles disparaissent.
 - **Sa marque** (onglet « Ma marque ») : le nom, le logo, l'icône de l'onglet, la couleur des boutons et, au choix, du menu, la phrase
   de la page de connexion, son mot dans l'e-mail d'invitation, sa page d'aide derrière le bouton « Aide », son e-mail de support et
-  l'adresse web de ses clients. En ligne dès l'enregistrement.
+  l'adresse web de ses clients. En ligne dès l'enregistrement. En haut de la console, son nom s'écrit à côté d'un logo carré ; un logo
+  large, qui le porte déjà, reste seul.
 - **Son propre domaine** (`app.son-agence.fr`, au choix) : elle copie un enregistrement chez l'hébergeur de son domaine, clique sur
   « Vérifier et ouvrir », et ses clients entrent par là. Son adresse de départ marche toujours : les invitations et les mots de
   passe oubliés y passent, et sur ordinateur la connexion d'un numéro aussi, à la marque de l'agence.

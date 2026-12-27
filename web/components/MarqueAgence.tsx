@@ -206,7 +206,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
             <ChoisirImage libelle={t('Choisir un logo', 'Choose a logo')} testid="marque-logo" onChoix={(f) => { void choisir(f, reduireLogo); }} />
             {logo && <Bouton type="button" variante="secondaire" onClick={() => setLogo(null)}>{t('Retirer le logo', 'Remove the logo')}</Bouton>}
           </div>
-          <p className="mt-1 text-xs text-ink-500">{t('De préférence sur fond transparent. Sans logo, votre nom s’affiche.', 'Preferably on a transparent background. Without a logo, your name is shown.')}</p>
+          <p className="mt-1 text-xs text-ink-500">{t('De préférence sur fond transparent. Sans logo, votre nom s’affiche. En haut de la console, votre nom suit un logo carré ; un logo large, qui le porte déjà, reste seul.', 'Preferably on a transparent background. Without a logo, your name is shown. At the top of the console, your name follows a square logo; a wide logo, which already carries it, stays alone.')}</p>
         </div>
         <div>
           <label htmlFor="marque-couleur" className={libelle}>{t('Couleur des boutons', 'Button color')}</label>

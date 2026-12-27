@@ -55,7 +55,7 @@ export function CoquilleAgence({ onglet, children }: { onglet: OngletAgence | 'a
         <div className="mx-auto flex w-full max-w-liste flex-wrap items-center gap-x-6 px-4 sm:px-6">
           <Link href={agence ? '/clients' : '/accueil'} className="flex h-14 items-center gap-2" title={t('Accueil', 'Home')}>
             <Logo className="h-5 w-auto shrink-0 sm:hidden" />
-            <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" />
+            <LogoComplet className="hidden h-5 w-auto shrink-0 sm:block" nomCls="hidden sm:block" />
             {chezNous && <span className="whitespace-nowrap text-sm font-medium text-ink-500">{SUITE_DU_NOM}</span>}
           </Link>
           {onglets.length > 0 && (

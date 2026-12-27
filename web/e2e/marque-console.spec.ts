@@ -195,6 +195,24 @@ test('🔴 ce que l’agence a réglé en plus : la phrase de la connexion, le m
   await expect(page.getByTestId('aide-guide')).toHaveAttribute('href', 'https://paul.test/aide');
 });
 
+for (const [forme, largeur, attendu] of [['carré', 40, true], ['large, qui porte déjà le nom', 200, false]] as const) {
+  test(`l’en-tête de la console : à côté d’un logo ${forme}, le nom de l’agence ${attendu ? 's’écrit' : 'ne se répète pas'}`, async ({ page }) => {
+    const avecLogo = { ...MARQUE, logo: '/marque/logo/paul.png' };
+    await api(page, API, { marque: avecLogo, agence: { role: 'marchand', nom: 'Agence Paul', marque: avecLogo } });
+    await page.route(`${API}/marque/logo/**`, (route) => route.fulfill({
+      status: 200, contentType: 'image/svg+xml', headers: { 'access-control-allow-origin': '*' },
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${largeur}" height="40"><rect width="${largeur}" height="40" fill="#8a1c5b"/></svg>`,
+    }));
+    await session(page);
+    await page.goto(`${PAUL}/contacts`);
+    const logo = page.locator('header img[alt="Agence Paul"]:visible');
+    await expect(logo).toHaveJSProperty('complete', true);
+    await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(largeur);
+    await expect(page.getByTestId('nom-agence')).toHaveCount(attendu ? 1 : 0);
+    if (attendu) await expect(page.getByTestId('nom-agence')).toHaveText('Agence Paul');
+  });
+}
+
 test('🔴 sous le domaine propre d’une agence, la même console : sa marque et l’API neutre', async ({ page }) => {
   const PROPRE = 'http://app.paul.localhost:3000';
   const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
