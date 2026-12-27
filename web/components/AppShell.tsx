@@ -39,7 +39,7 @@ import { lireShopify } from '@/lib/api-shopify';
 import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from '@/lib/api-klaviyo';
 import { lireWoo } from '@/lib/api-woocommerce';
 import { useOffre } from '@/lib/use-offre';
-import { enEspaceAgence } from '@/lib/espace-agence';
+import { enEspaceAgence, clientOuvert } from '@/lib/espace-agence';
 import { ACCES_SUSPENDU_EVENT, MARQUE_ESPACE_EVENT, OFFRE_REFUSEE_EVENT, agenceDuMarchand, constatDuRefus, essaiTerminePour, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
 /** Les pages de la console qu'une agence lit dans SA coquille, et l'onglet qu'elles y allument. */
@@ -885,6 +885,8 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
               <span data-testid="refus-offre-phrase">
                 {/* Chez un marchand, « Passez en Pro » devient son agence : c'est elle qui tient sa formule. */}
                 {agenceTenante === null ? phraseSansAdresse(refusOffre.phrase)
+                  // L'agence entrée chez son client : c'est elle qui tient sa formule, on ne la renvoie pas à elle-même.
+                  : clientOuvert(session.tenantId) !== null ? `${constatDuRefus(refusOffre.phrase)} ${t('Changez sa formule depuis « Mes clients ».', 'Change their plan from “My clients”.')}`
                   : `${constatDuRefus(refusOffre.phrase)} ${t(`Voyez avec ${agenceTenante}.`, `Ask ${agenceTenante}.`)}`}
               </span>
               <Link
@@ -943,7 +945,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
           {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage
             ? (essaiTerminePour(vueOffre, fonctionDeCettePage)
               ? <EssaiTermine tenantId={session.tenantId} vue={vueOffre} admin={session.role === 'admin'} />
-              : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} />)
+              : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} tenantId={session.tenantId} />)
             : children(session)}
           </ZoneLangue>
         </main>

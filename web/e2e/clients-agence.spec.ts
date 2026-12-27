@@ -33,7 +33,7 @@ const boulangerie = {
 };
 
 type Ecriture = { methode: string; chemin: string; corps: unknown };
-async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; clients?: unknown[]; manque?: { le: string; centimes: number }; ligneEnVente?: boolean; etatLigne?: unknown; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
+async function monter(page: Page, o: { agence?: unknown; solde?: number; facture?: number; offre?: 'free' | 'solo' | 'pro'; offreClient?: 'free' | 'solo'; clients?: unknown[]; manque?: { le: string; centimes: number }; ligneEnVente?: boolean; etatLigne?: unknown; ia?: unknown; suspendue?: boolean; refus?: { status: number; corps: unknown } } = {}) {
   const ecritures: Ecriture[] = [];
   let clients = o.clients ?? [boulangerie];
   await page.addInitScript((s) => {
@@ -47,7 +47,7 @@ async function monter(page: Page, o: { agence?: unknown; solde?: number; facture
     if (req.method() !== 'GET') ecritures.push({ methode: req.method(), chemin, corps: req.postData() ? req.postDataJSON() : null });
     if (chemin.endsWith('/offre')) {
       // L'espace d'une agence est en Free ; `offre` pose une autre formule.
-      return json(tenant === 't-marie' ? vue('solo', MARCHAND) : vue(o.offre ?? (o.agence === undefined ? 'free' : 'pro'), o.agence === undefined ? { ...AGENCE, suspendue: o.suspendue === true } : o.agence));
+      return json(tenant === 't-marie' ? vue(o.offreClient ?? 'solo', MARCHAND) : vue(o.offre ?? (o.agence === undefined ? 'free' : 'pro'), o.agence === undefined ? { ...AGENCE, suspendue: o.suspendue === true } : o.agence));
     }
     if (chemin === '/tenants/t-agence/clients') {
       if (req.method() === 'GET') return json({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: o.suspendue === true }, clients, ...(o.ligneEnVente === undefined ? {} : { ligne: { enVente: o.ligneEnVente, prixCentimes: 2_000, recharges: [{ offre: 'wa_50', htCentimes: 5_000 }, { offre: 'wa_100', htCentimes: 10_000 }] } }) });
@@ -368,6 +368,22 @@ test.describe('L’espace d’une agence', () => {
     await page.waitForURL('**/clients');
     await expect.poll(() => espaceActuel(page)).toBe('t-agence');
     await expect(page.getByTestId('client-t-marie')).toBeVisible();
+  });
+
+  test('🔴 chez un client en Free, l’écran fermé dit à l’agence de changer sa formule, et l’y ramène', async ({ page }) => {
+    await monter(page, { offreClient: 'free' });
+    await page.goto('/clients');
+    await page.getByTestId('client-entrer-t-marie').click();
+    await expect.poll(() => espaceActuel(page)).toBe('t-marie');
+    await page.goto('/tags');
+    await expect(page.getByTestId('encart-offre')).toContainText('la formule de Boutique Marie, Free. Changez sa formule pour l’ouvrir.');
+    // « Voyez avec Agence Paul » est la phrase du marchand : à l'agence, elle dirait de se voir elle-même.
+    await expect(page.getByTestId('encart-offre')).not.toContainText('Voyez avec');
+    await page.getByTestId('encart-offre-agence').click();
+    await page.waitForURL(/\/clients/);
+    await expect.poll(() => espaceActuel(page)).toBe('t-agence');
+    // Sa fiche est ouverte, là où la formule se change.
+    await expect(page.getByTestId('client-formule-t-marie')).toBeVisible();
   });
 
   test('la formule se change après confirmation ; le refus du serveur s’affiche dans la création', async ({ page }) => {
