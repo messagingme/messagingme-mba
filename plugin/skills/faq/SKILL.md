@@ -269,6 +269,14 @@ Three limits. The plan’s: 1,000 templates a month on Free as on Solo, unlimite
 
 Trois limites. Celle de l’offre : 1 000 modèles par mois en formule Free comme en formule Solo, illimités en formule Pro ; les réponses dans la fenêtre de 24 heures n’y comptent jamais. Celle de l’API : un quota par jour et par espace, selon l’offre, où les modèles et les réponses se comptent à part (un envoi de modèles ne prend jamais la place des réponses), relevable sur demande ; au-delà, le refus quota_exceeded jusqu’au lendemain. Et celle de Meta, qui fixe ce qu’un numéro peut envoyer et l’augmente avec sa qualité.
 
+## What currency are your prices in?
+
+Our subscriptions are paid in euros, US dollars, pounds sterling, Brazilian reais or Turkish lira. The console shows prices in your country’s currency, and that is the amount charged, with no conversion; outside Europe, Morocco, Tunisia, Brazil and Turkey, it is usually the dollar. You can pick another one below the plans or on the Plan page, until your first subscription. Prices quoted in the help and on our website are the euro ones. Credit top-ups are always paid in euros.
+
+**FR · Dans quelle monnaie sont vos prix ?**
+
+Nos abonnements se paient en euros, en dollars américains, en livres sterling, en reals brésiliens ou en livres turques. La console affiche les prix dans la monnaie de votre pays, et c’est ce montant qui est prélevé, sans conversion ; hors de l’Europe, du Maroc, de la Tunisie, du Brésil et de la Turquie, c’est en général le dollar. Vous pouvez en choisir une autre sous les formules ou sur la page Offre, jusqu’à votre premier abonnement. Les prix cités dans l’aide et sur notre site sont ceux en euros. Les recharges de crédit se paient toujours en euros.
+
 ## What happens when my Free workspace reaches 100 contacts?
 
 On Free, all your contacts count, those who write to you first included. Once the workspace is full, creating or importing a contact is refused (plan_limit_reached), and a new customer who writes to you does not get in: no record, no conversation, no reply from your AI agent. An email lets you know, one a day at most. If that customer wrote STOP, their refusal is still kept. Your existing contacts write and receive as before. To make room, ask Claude to delete the contacts you no longer need, in bulk: the oldest, those with a tag, by consent or from a list (`prepare_contacts_deletion`, then `delete_contacts`). It first shows you how many and a few records, then deletes on your go-ahead, 1,000 at most at a time; the deletion is permanent. Or move to Solo (€15 excl. VAT a month, a single user), which allows 250, or to Pro, which allows 1,000, those who write to you included.

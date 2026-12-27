@@ -41,6 +41,22 @@ les écrans disent tout, et ils tolèrent celle d'avant.
 - **Resté ouvert** : l'inscription ne garde pas l'envie de Solo. `/demarrer/?offre=solo` mène à `signup` sans offre, donc la liste
   « E-mail laissé, espace pas créé » ne peut dire que « voulait le Pro ».
 
+## 2026-12-27 : une agence saisit un code promo sur sa recharge
+
+Julien, au moment de faire l'essai réel : « je veux pouvoir mettre un code de réduction ». Le champ était fermé pour les agences seules, par
+prudence, alors que sa décision du 2026-09-29 l'ouvre à tous. Ouvert en retirant une option (`src/stripe/paiement.ts`) ; le webhook savait
+déjà créditer le prix avant remise, un test le tient sur le montant libre d'une agence. Ce qu'un code offre se règle chez Stripe, par code :
+produit, nombre d'usages, date de fin.
+
+## 2026-12-27 : la veille d'éligibilité de l'agent de Meta est supprimée
+
+Elle demandait à Meta, toutes les six heures depuis le VPS, si son agent nous était ouvert. Il l'est depuis le 18 août, et son dernier
+passage rendait encore `is_eligible: true` : plus rien à guetter. Suite de l'audit de simplicité, sur l'accord de Julien.
+
+- **Du VPS** partent sa ligne de crontab et son dossier `/home/ubuntu/veille-mba` (script, état, journal, clé), ainsi que les deux
+  lignes commentées de la veille de la doc, dont le script avait quitté le dépôt le 25 décembre.
+- **Du dépôt** part `ops/mba-eligibility-watch.mjs`, identique à la copie du VPS. Il se relit au commit `edc35a247`.
+
 ## 2026-12-26 : la fonction JS d'un client ne tourne plus dans la boucle d'événements
 
 Relevé par l'audit de sécurité du jour : les deux plafonds du bac à sable (`src/workflow/fonction-js.ts`) ne tenaient pas. Aucune
@@ -115,6 +131,25 @@ voisine. En direct, sans agent, aucun déploiement d'API.
 - **Et que c'est la bonne page.** L'essai ouvrait toute la console, donc jamais l'accueil d'une Free, où la plupart des clients d'une
   agence commencent : il y restait notre plugin et `MESSAGINGME_API_KEY`. Vu le même jour en relisant le lot d'un pair sur ces onglets.
   L'accueil d'un marchand en Free ne montre plus que les onglets des IA, à l'adresse neutre ; sa clé se crée dans « Clés d'API ».
+
+## 2026-12-27 : quatre monnaies de plus en vente (dollar, livre sterling, real, livre turque)
+
+Lot 3 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Les onze montants ont été posés sur le vrai compte Stripe par Julien, avec une clé
+restreinte, avant que ce commit n'ouvre la vente par `DEVISES_EN_VENTE` (`ops/scaleway/`). Le plugin 0.3.156 emporte la réponse de la FAQ.
+
+- **Un outil qui reconnaît ses objets à une valeur dit quand il en trouve trop.** Le compte Stripe sert à plusieurs activités : un prix d'ailleurs au
+  même montant aurait reçu nos tarifs, sans retour. Trouvé par la relecture, avant toute écriture réelle ; le compte n'en portait aucun.
+
+## 2026-12-26 : l'outil qui pose nos prix en cinq devises chez Stripe
+
+Tâche 7 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. Essayé par de vrais appels sur le compte de test : onze objets créés, posés
+en deux fois pour simuler une interruption, relus, rejoués sans écriture, retirés.
+
+- **Reconnaître nos prix sans lire la production.** Leurs identifiants sont des variables secrètes du conteneur, illisibles d'ailleurs. L'outil les retrouve
+  par leur montant en euros et leur période : tout prix vendu y est forcément. Le Solo et l'utilisateur en plus partagent 15 €, sans danger tant qu'ils
+  partagent aussi leurs autres prix ; il s'arrête sinon.
+- **Un réglage commun à deux machines se déclare dans le dépôt.** `DEVISES_EN_VENTE` devait se poser à la main dans le conteneur et sur la machine des
+  workers : deux gestes, donc une occasion d'écart. Il est dans `ops/scaleway/`, un test tient l'égalité, et ouvrir une devise devient un déploiement.
 
 ## 2026-12-26 : la console, Claude et les e-mails disent le prix dans la devise de l'espace, encore éteint
 

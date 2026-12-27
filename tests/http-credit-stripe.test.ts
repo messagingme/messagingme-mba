@@ -635,6 +635,12 @@ describe('POST /webhooks/stripe', () => {
     expect((await envoyer(w.srv, evenement(gratuite))).statusCode).toBe(200);
     expect((await envoyer(w.srv, evenement(gratuite))).statusCode).toBe(200);
     expect(w.paiements.credits).toHaveLength(1);
+    // Une agence, sur son montant libre : 15 €, le prix avant remise, que le code offre tout ou une partie.
+    for (const [id, payment_status, amount_total] of [['cs_agence_offerte', 'no_payment_required', 0], ['cs_agence_remise', 'paid', 900]] as const) {
+      const agence = session({ id, payment_status, amount_subtotal: 1_500, amount_total, metadata: { tenant_id: T1, offre: 'refill_5', quantite: '3' } });
+      expect((await envoyer(w.srv, evenement(agence))).json(), id).toMatchObject({ credite: true });
+    }
+    expect(w.paiements.credits.slice(1).map((c) => [c.creditMicroEur, c.htCentimes])).toEqual([[15_000_000, 1_500], [15_000_000, 1_500]]);
     await w.srv.close();
   });
 

@@ -1,12 +1,16 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 164e0d
+traduit_de: 999498
 ---
 # Choose my plan
 
 Your workspace has a plan: **Free**, **Solo** or **Pro** (a subscription, monthly or yearly), **Business** (monthly,
 set up by us) or **Enterprise** (on quote). It decides which features are open, and the limits on what you can create or send.
+
+Prices on this page are in euros. The console shows its own in your country’s currency (euro, dollar, pound sterling, real or
+Turkish lira), and that is the amount charged. “Prices excluding VAT in”, below the plans, changes it until your first
+subscription.
 
 **1. See where you stand.** The Settings > Plan menu shows your plan, how much of each limit your workspace uses
 (contacts, templates sent this month, automations switched on, users), and the plans side by side. Outside Free, its

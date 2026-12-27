@@ -41,8 +41,6 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 4
 - **Aucune étape propre à Muse ou à Hermes** : à écrire après un essai réel dans chacun.
 - **OpenClaw et Manus sont nommés sur leur seule documentation** (`/buildwithyourai/`, section « Votre IA travaille seule ? ») :
   un essai réel qui échoue retire le nom de la page (règle du 2026-11-18, un moteur nommé qui ne marche pas sort).
-- **Le plugin 0.3.155 attend sa publication** (README seul : la liste dit « your AI ») : `gh workflow run plugin.yml --ref main`,
-  avec la prochaine publication du plugin.
 - **Les annuaires propres aux agents** (« nous trouver ») : le catalogue de Hermes (`hermes mcp install`), ClawHub pour OpenClaw,
   les connecteurs de Manus. À proposer à Julien.
 - **Les liens « Démarrer avec Claude Code » des pages de cas** (`scripts/vitrine/cas-textes.ts`) visent `/buildwithyourai/#demarrer`,
@@ -5819,14 +5817,12 @@ Livré le 2026-10-20 (moteur `82a775bb` en production, console `71c25867`). Jaun
 
 - **La fin de l'observation : le VPS est fait le 2026-11-03** (accord de Julien, journal du jour) : conteneurs et
   images Messaging Me supprimés, tâche `sauvegarde-base.sh` retirée et ses neuf copies effacées, `/home/ubuntu/mba`
-  effacé avec son `.env.prod` et ses copies. Les deux outils qui le lisaient ont leur propre clé : la veille
-  d'éligibilité tourne depuis `/home/ubuntu/veille-mba` (`MBA_ENV_FILE`, `MBA_STATE_FILE` dans sa ligne de crontab),
-  le guetteur lit `/home/ubuntu/otp-asterisk/.cle-gateway`. Restent :
+  effacé avec son `.env.prod` et ses copies. Des deux outils qui le lisaient, un seul reste, le guetteur du pont des codes,
+  avec sa propre clé (`/home/ubuntu/otp-asterisk/.cle-gateway`). Restent :
   - **Supabase** (Londres, hors UE, figé depuis le 2026-10-26) : mis en PAUSE puis supprimé par Julien dans son tableau
     de bord, le projet n'étant visible d'aucun connecteur de Claude. Le `DATABASE_URL` du `.env` du poste y pointe
     encore : à repointer ou retirer avant, sinon `npm run migrations` échoue.
-  - L'hôte NPM 21 de `mba.` (inerte, le nom n'existe plus chez Cloudflare) et la ligne commentée de `mba-docs-watch`
-    dans la crontab.
+  - L'hôte NPM 21 de `mba.` (inerte, le nom n'existe plus chez Cloudflare).
 - **Le pont des codes RESTE sur le VPS d'OVH** (décidé le 2026-10-26) : `otp-asterisk` a son dossier, son compose et
   ses identifiants DIDWW, il poste à `api.` et marche donc chez Scaleway sans rien changer ; le VPS reste (il porte
   d'autres clients), dans l'Union européenne. Seulement si le VPS entier s'arrête : une petite machine Scaleway avec
