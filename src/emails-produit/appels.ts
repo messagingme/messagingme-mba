@@ -119,6 +119,9 @@ export async function balayerAppels(d: DepsAppels): Promise<number> {
       // L'HEURE : atteinte quand son compte vaut son plafond (il s'y arrête), et que ce plafond est bien celui de la grille
       // à ce moment-là. La plus récente d'abord ; l'occasion est le jour de Paris de cette heure : un e-mail par jour au plus.
       for (const h of [...(heures.get(tenantId) ?? [])].sort((a, b) => b.debutMs - a.debutMs)) {
+        // Le jour déjà atteint : son refus laisse compter l'appel dans l'heure, et les réessais d'une intégration la remplissent.
+        // Mais c'est jusqu'à MINUIT que les appels sont refusés, et l'e-mail du jour l'a dit : « jusqu'à l'heure suivante » serait faux.
+        if (plafondJour !== null && faits >= plafondJour && jourDeParis(h.debutMs) === jour) continue;
         const plafondHeure = plafondsDAppelsEffectifs(reglage, limites, d.defauts, h.debutMs).heure;
         if (reglage.heure !== null || plafondHeure === null || plafondHeure !== limites.appelsHeure || h.n < plafondHeure) continue;
         const r = await d.emettre({

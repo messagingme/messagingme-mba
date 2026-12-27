@@ -30,6 +30,7 @@ const MIDI_30 = Date.UTC(2026, 11, 30, 11, 0, 0);
 const JOUR_MS = 86_400_000;
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const C = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const VIEUX = new Date(Date.UTC(2026, 0, 1));
 const DEFAUTS: PlafondsAppelsParDefaut = { minute: 5_000_000, heure: 777_000 };
 const PAGE = 'https://c/offre';
@@ -314,11 +315,32 @@ describe('ce que le balayage lit', () => {
 });
 
 describe('ce que le balayage passe à chaque modèle', () => {
+  it('🔴 le jour atteint, puis l’heure remplie par les réessais : seul l’e-mail du jour part, jamais « jusqu’à l’heure suivante »', async () => {
+    const b = banc();
+    // Le matin, une heure pleine alors que le jour ne l'est pas : l'e-mail de l'heure dit vrai, il part.
+    await b.jour(A, 300);
+    await b.heure(A, 100);
+    await balayerAppels(b.d);
+    expect(b.reservees).toEqual([`limite_appels_heure|${A}|jour:2026-12-30`]);
+    // Le lendemain : le jour est atteint, et les réessais que son refus n'arrête pas remplissent l'heure dans le même passage.
+    b.h.avancer(JOUR_MS);
+    await b.jour(A, 1000);
+    await b.heure(A, 100);
+    await balayerAppels(b.d);
+    b.h.avancer(FENETRE_HEURE_MS);
+    await b.heure(A, 100);
+    await balayerAppels(b.d);
+    expect(b.reservees).toEqual([`limite_appels_heure|${A}|jour:2026-12-30`, `limite_appels_100|${A}|jour:2026-12-31`]);
+    expect(b.emissions.filter((e) => e.occasion === 'jour:2026-12-31').every((e) => e.cle === 'limite_appels_100')).toBe(true);
+    expect(b.telegrams.filter((t) => t.includes('heure suivante'))).toHaveLength(1);
+  });
+
   it('🔴 chaque variable du modèle, sauf l’espace et les prix (lus dans la grille, à la devise de l’espace) : rien ne reste entre accolades', async () => {
     for (const [offre, n] of [['base', { j: 1000, h: 100 }], ['solo', { j: 5000, h: 250 }]] as const) {
-      const b = banc({ offres: { [A]: offreDe(offre), [B]: offreDe(offre) } });
+      // Trois espaces, un par modèle : le jour atteint (A), 80 % du jour (B), l'heure atteinte un jour qui ne l'est pas (C).
+      const b = banc({ offres: { [A]: offreDe(offre), [B]: offreDe(offre), [C]: offreDe(offre) } });
       await b.jour(A, n.j);
-      await b.heure(A, n.h);
+      await b.heure(C, n.h);
       await b.jour(B, Math.ceil(n.j * 0.8));
       await balayerAppels(b.d);
       expect(b.emissions.map((e) => e.cle).sort()).toHaveLength(3);
