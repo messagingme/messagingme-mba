@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : une IA attend le prochain message au lieu de relire la liste en boucle
+
+Plan `docs/superpowers/plans/2026-12-27-attente-des-messages.md`, premier des deux lots de l'étude « agents IA au quotidien ».
+Une IA sans serveur à elle ne reçoit pas les webhooks : un agent mesuré relisait `list_conversations` toutes les sept secondes
+et butait sur la limite horaire des appels. `wait_for_messages` attend pour elle, vingt-cinq secondes au plus.
+
+- **Le repère.** La première idée, avancer jusqu'au dernier message rendu, perd un message sans erreur : une ligne porte
+  l'heure du début de son écriture, et une écriture retenue par un verrou devient visible après une ligne plus récente déjà
+  rendue. Un retard fixe avant de rendre aurait coûté ce retard à chaque message. Retenu : le repère reste quinze secondes
+  derrière l'horloge de la base et porte les identifiants déjà rendus dans cette marge.
+- **La borne des fils.** `recordInbound` écrit le fil, puis le message, en deux requêtes : la lecture élague les fils sur leur
+  dernier message avec une minute de marge sur la borne des messages, sinon un fil écrit juste avant la borne emporterait
+  son message.
+- **Les plafonds.** Une attente tient une requête ouverte : une par accès, vingt par copie de l'API, sous le seuil de
+  trente-cinq requêtes simultanées qui lance la seconde copie.
+- **Piège du lot** : un test dont l'horloge de remplacement n'avançait pas a tourné sans fin, sans rendre la main à la boucle
+  d'événements ; `timeout` n'y pouvait rien, il a fallu arrêter le lancement. Une attente se teste avec une horloge que la
+  sieste fait avancer.
+- Lecture prouvée sur le banc PGlite avant la CI. Aucune migration.
+
 ## 2026-12-27 : l'annonce de Meta marque l'espace qui a fini chez elle sans être relié
 
 **Ce qui part.** La section « Quand Meta a fini et que notre page ne le sait pas » du plan

@@ -44,6 +44,34 @@ La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne sign
 nouvelle grille : la charger dans `/ops`, `npm run vitrine:grille -- <csv> <AAAA-MM-JJ>`, puis reporter à la main le taux
 de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-couts-whatsapp.js`). À refaire chaque trimestre.
 
+## L'attente des messages : la suite (plan `docs/superpowers/plans/2026-12-27-attente-des-messages.md`)
+
+- Le second lot de l'étude : l'abonnement aux événements MCP, pour les assistants qui acceptent un webhook.
+- Le refus de la limite horaire des appels (`rate_limited`) pourrait nommer `wait_for_messages` à qui relit
+  `list_conversations` en boucle : il appartient au comptage des appels.
+- Une attente abandonnée par l'IA garde sa place jusqu'à sa fin (vingt-cinq secondes au plus) : l'appel suivant du même
+  accès rend alors tout de suite, avec `retry_after_seconds`. À libérer à la fermeture de la requête si cela gêne.
+- 🟡 Ce que la relecture a laissé (2026-12-27, aucun rouge) : au-delà de cent messages reçus en quinze secondes, la marge du
+  repère se resserre aux cent derniers, et un message visible plus tard que cette marge serait sauté ; « à traiter » ne signale
+  pas un fil qui le devient sans nouveau message (l'outil le dit, `list_conversations` le montre) ; l'instantané d'incident
+  (`src/ops/incidents.pg.ts`, `http_lent` et `http_par_espace`) comptera ces requêtes de vingt-cinq secondes, donc l'espace d'une
+  IA qui attend y sortira en tête, sans qu'aucune alerte en dépende ; plus de trois cents messages de la même microseconde
+  feraient rappeler sans fin, ce qu'aucune écriture ne produit ; le plan réel de la lecture avec un `since` de 24 heures sur
+  un espace très actif n'a pas été lu en production.
+
+## 🟡 Le CSM et la relance de devis avec son PDF : ce que l'essai réel a montré (2026-12-27, aucun rouge)
+
+- Le détail de la garde « le CSM a lu des fiches, il demande votre accord » montre le JSON de l'appel (`trigger_kind`,
+  `fieldKey`, `enabled: true`) : une personne n'y lit pas ce qu'elle autorise. À dire en une phrase, comme le récapitulatif
+  d'une mise en ligne.
+- Après avoir rempli une fiche, le CSM ouvre le mini-CRM et dit « Ce que je voulais vous montrer n'est pas affiché sur cet
+  écran » : la fiche n'est pas à l'écran, la flèche ne pointe rien.
+- Le CSM annonce « Bonjour [prénom] », la recette remplit la variable par l'attribut `name`, le nom entier.
+- En préparant l'essai sur le téléphone de la personne, le CSM ne dit pas que la relance ne part pas si elle a écrit au
+  numéro depuis moins de trois jours : celui qui essaie vient presque toujours d'écrire.
+- À la question « automatique, ou vous déclenchez vous-même ? », répondre « moi-même » mène à l'envoi PDF par PDF et quitte
+  le PDF lu sur la fiche, sans que le CSM dise qu'il change de chemin.
+
 ## 🟡 « Votre IA » à la place de « Claude » : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 2.

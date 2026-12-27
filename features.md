@@ -7596,6 +7596,16 @@ La page `/demarrer`, les pages développeurs de la vitrine et l'écran Serveur M
 déjà branché à la main à la même adresse est gardé par Claude Code, qui met celui du plugin de côté (aucun outil en
 double). Le plugin ne se met pas à jour tout seul chez les gens : la FAQ dit comment.
 
+✅ **Attendre le prochain message, sans relire la liste en boucle** (2026-12-27) : une IA sans serveur à elle (un agent
+dans le nuage, un assistant de conversation) ne peut pas recevoir les webhooks sortants. L'outil `wait_for_messages`
+attend pour elle : il rend les messages reçus (WhatsApp et Live Chat) dès qu'il y en a, sinon au bout de 25 secondes,
+chacun avec sa conversation et qui la tient déjà (un scénario ou un agent IA, l'agent de Meta, l'équipe). Le `cursor`
+rendu se repasse tel quel : d'un appel au suivant, rien n'est perdu ni rendu deux fois. Il sait ne suivre qu'une
+conversation, ou seulement celles « à traiter ». Ouvert à toutes les offres et à une clé en lecture ; une attente à la
+fois par accès, et chaque appel compte comme un appel ordinaire dans le plafond de l'espace (une IA qui attend sans
+arrêt en fait environ 150 par heure). `list_conversations` appelé avec `since` signale l'outil. Le CSM de la console
+ne l'a pas : la console a son Inbox.
+
 **Comment ça s'utilise.** Menu **Developers > Serveur MCP**, public comme la doc de l'API. Depuis le 2026-10-31,
 l'écran s'ouvre sur « API ou MCP ? », puis trois chemins numérotés, chacun avec ses étapes et une vérification qui
 ne change rien (« Où en est mon espace ? ») : **Claude Code avec le plugin** (recommandé) ; **un autre client par

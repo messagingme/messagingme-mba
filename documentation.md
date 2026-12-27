@@ -7275,6 +7275,23 @@ l'activer, et d'ouvrir une recharge du crédit.
   `update_scenario`) ; `tests/mcp-modification.test.ts` oblige un outil de modification ajouté à choisir.
   Un écran qui ne se calcule pas (une panne de `ecran` ou de `adresseEcran`) ne fait jamais d'une écriture faite un
   échec : elle revient sans écran (`sansPanne`, `src/mcp/serveur.ts`), sinon l'agent la rejouerait.
+- 🔴 **L'ATTENTE DU PROCHAIN MESSAGE** (`wait_for_messages`, `src/mcp/attente-messages.ts`) : une lecture toutes les
+  deux secondes, vingt-cinq au plus, aucune connexion tenue entre deux pas, sur le modèle de `watch_whatsapp_connection`.
+  **Le repère ne perd ni ne répète un message** : une ligne de `conversation_messages` porte l'heure du DÉBUT de son
+  écriture, donc une écriture ralentie (le verrou d'une migration) devient visible après une ligne plus récente déjà
+  rendue. Le repère reste toujours `MARGE_REPERE_MS` derrière l'horloge de la base et porte le début de l'identifiant
+  (`court`) de chaque message déjà rendu dans cette marge (`depouiller`), resserrée en rafale aux `VUS_MAX` derniers
+  messages : là seulement, un message visible plus tard que la marge resserrée serait sauté. Une somme de contrôle refuse
+  un repère mal recopié, qui décalerait la lecture sans rien dire. **Un message déjà rendu est relu même quand un filtre
+  l'écarte désormais** (`dejaRendus` de `PgInboxStore.entrantsDepuis` : son fil n'est plus « à traiter » parce que l'IA y
+  a répondu), sinon il sortirait du repère et reviendrait une seconde fois ; l'espace, lui, n'est jamais levé. **La borne
+  des fils recule sur celle des messages** (`MARGE_DU_FIL_S`) : un message reçu écrit son fil, puis sa ligne dans une
+  seconde requête. **Trois plafonds tiennent l'API libre** : une attente à la fois par accès (`ContexteMcp.acces`, passé
+  aux outils dans `AppelantMcp`), `ATTENTES_MAX_PAR_ESPACE` par espace, et `ATTENTES_MAX_PAR_COPIE` par processus, sous
+  le seuil qui lance la seconde copie (`ops/scaleway/conteneur-api.json`, tenu par `tests/mcp-attente-messages.test.ts`) ;
+  au-delà, l'outil lit une fois et rend `retry_after_seconds`. L'attente est construite UNE fois au câblage
+  (`DepsMcp.attente`), sinon elle ne compterait rien. `since` ne remonte pas au-delà de `DEPUIS_MAX_MS`. Le CSM de la
+  console ne l'a pas (`NOMS_JAMAIS`), et `list_conversations` appelé avec `since` la signale à une IA, pas à lui.
 - 🔴 **LE OUI DE MISE EN LIGNE** (lot 1 du CSM virtuel, B2 ; `src/mise-en-ligne/`, table `mises_en_ligne`, migration
   0316 ; décisions de Julien du 24 novembre). `propose_go_live` (au nom d'une personne) relit l'état de chaque action sans
   rien écrire et garde une mise en ligne : les actions dans l'ordre qui tient (les publications, puis le répondeur), ce qui
