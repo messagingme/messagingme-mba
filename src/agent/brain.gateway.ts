@@ -347,8 +347,9 @@ async function boucler(
        * 🔴 UNE RÉPONSE FINALE VIDE REPREND LE TEXTE ÉCRIT À CÔTÉ D'UN OUTIL (essai réel du 2026-12-06, Eduservices). Un
        * modèle écrit sa réponse en même temps qu'il appelle un outil (noter le niveau d'études), puis, l'outil passé, ne
        * rend plus rien : il a déjà répondu. Sans ce repli, ce texte, qui ne part jamais seul, se perdait et le contact
-       * restait sans réponse, la session en cours. Le texte final garde la priorité quand il en a un : celui d'à côté
-       * précède souvent le résultat de l'outil.
+       * restait sans réponse, la session en cours. Le modèle rappelé ne voit plus ce texte (plus bas), mais rien ne l'oblige
+       * à répondre : le repli reste. Le texte final garde la priorité quand il en a un : celui d'à côté précède souvent le
+       * résultat de l'outil.
        */
       const texte = (reponse.texte ?? '').trim() === '' && texteAvecOutil !== '' ? texteAvecOutil : (reponse.texte ?? '');
       /**
@@ -364,11 +365,17 @@ async function boucler(
     }
 
     if ((reponse.texte ?? '').trim() !== '') texteAvecOutil = reponse.texte ?? '';
-    // Le message `assistant` qui porte `tool_calls` est obligatoire, avec tous les appels de cette réponse tels
-    // que le modèle les a produits : sinon le message `tool` est refusé en 400, terminal.
+    /**
+     * Le message `assistant` qui porte `tool_calls` est obligatoire, avec tous les appels de cette réponse tels
+     * que le modèle les a produits : sinon le message `tool` est refusé en 400, terminal.
+     * 🔴 SANS LE TEXTE ÉCRIT À CÔTÉ : il n'est pas parti au contact, et un modèle qui le relit dans son historique croit
+     * l'avoir dit. Il n'en rend alors que la suite (le prix demandé perdu, les questions seules, 2026-12-27), ou plus rien
+     * (2026-12-06). Sans lui, rien ne lui dit qu'il a déjà répondu. Coller les deux textes enverrait ce qu'il a écrit
+     * AVANT le résultat de l'outil, parfois démenti par lui.
+     */
     messages.push({
       role: 'assistant',
-      content: reponse.texte,
+      content: null,
       tool_calls: reponse.appelsOutils.map((a) => ({ id: a.id, type: 'function' as const, function: { name: a.nom, arguments: a.argumentsJson } })),
     });
 

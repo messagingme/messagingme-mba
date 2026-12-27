@@ -2113,9 +2113,11 @@ porte l'appel s'il n'est pas vide, sinon ce message, sinon rien ; un message qui
 et alerté, la sortie reste. La phrase d'annonce d'IA s'y ajoute ensuite comme sur tout texte (`pourLeContact`, § 4.4).
 `run-turn` l'envoie avant de faire sortir le parcours, comme tout texte de décision, et le bac à sable le montre
 et l'archive. Le texte écrit à côté d'un appel d'outil ne part pas seul, SAUF en repli : quand la réponse finale du
-tour (sans appel) est vide, le cerveau envoie le dernier texte écrit à côté d'un appel pendant ce tour (un modèle qui
-répond en notant un champ ne réécrit rien après l'outil ; sans ce repli, le contact ne recevait rien). Ce repli passe
+tour (sans appel) est vide, le cerveau envoie le dernier texte écrit à côté d'un appel pendant ce tour (un modèle
+peut ne rien rendre après l'outil ; sans ce repli, le contact ne recevait rien). Ce repli passe
 par `ressembleAUnBlocOutil` comme toute réponse finale ; hors repli, un texte d'à côté n'y passe pas.
+🔴 **Et le modèle rappelé après l'outil ne relit pas ce texte** : son message porte ses appels, `content` à `null`.
+Dans l'historique d'un agent IA, un texte de l'agent n'entre que s'il est parti au contact ; sinon il croit avoir déjà répondu.
 
 🔴 **LES OUTILS À CIBLE D'UN AGENT IA (RC4, 2026-10-06), alignés sur ceux de l'agent de Meta.** `poser_tag`,
 `ecrire_variable`, `envoyer_bloc` et `lancer_scenario` agissent sur une cible FIXÉE par l'administrateur, écrite dans

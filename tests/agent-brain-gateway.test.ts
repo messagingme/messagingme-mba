@@ -151,6 +151,32 @@ describe('penserTrace', () => {
     expect(r.texte).toBe('C’est noté.');
   });
 
+  it('🔴 le modèle rappelé après un outil ne voit PAS le texte qu’il a écrit à côté : ce texte n’est pas parti (2026-12-27)', async () => {
+    // Le prix écrit à côté de l'outil, puis les seules questions une fois l'outil passé : il croyait avoir déjà donné le prix.
+    // Le faux modèle fait de même : il ne redit que ce qui manque à son historique.
+    const PRIX = 'Le Pro coûte 49 € par mois.';
+    const QUESTIONS = 'Quel est votre besoin ?';
+    const { cap, d } = deps([], undefined, SANS_ANNONCE);
+    d.client.completer = async ({ messages }) => {
+      cap.messages.push([...messages]);
+      if (cap.messages.length === 1) return { ...appelOutil('mba_poser_tag', '{"tag":"vip"}'), texte: PRIX };
+      const croitAvoirDit = messages.some((m) => m.role === 'assistant' && (m.content ?? '').includes(PRIX));
+      return texte(croitAvoirDit ? QUESTIONS : `${PRIX} ${QUESTIONS}`);
+    };
+    const r = await penserTrace(entree(), TOUR, d);
+    expect(r.texte).toBe(`${PRIX} ${QUESTIONS}`);
+    // L'appel, lui, reste dans l'historique : sans lui, le message `tool` qui suit est refusé en 400.
+    const assistant = cap.messages[1]!.find((m) => m.role === 'assistant')!;
+    expect(assistant.content).toBeNull();
+    expect(assistant.tool_calls).toHaveLength(1);
+  });
+
+  it('ce que l’agent a VRAIMENT dit au contact reste dans l’historique du modèle', async () => {
+    const { cap, d } = deps([appelOutil('mba_poser_tag', '{"tag":"vip"}'), texte('C’est noté.')], undefined, SANS_ANNONCE);
+    await penserTrace(entree([{ role: 'contact', texte: 'Bonjour' }, { role: 'agent', texte: 'Que cherchez-vous ?' }, { role: 'contact', texte: 'Un prix' }]), TOUR, d);
+    expect(cap.messages[1]).toContainEqual({ role: 'assistant', content: 'Que cherchez-vous ?' });
+  });
+
   it('🔴 une SORTIE d’outil arrête la boucle', async () => {
     const sortant: ResolveurOutil = async () => ({ contenu: { sortie: 'fini' }, sortie: 'fini' });
     const { cap, d } = deps([appelOutil('mba_poser_tag', '{"tag":"vip"}'), texte('jamais atteint')], sortant);
