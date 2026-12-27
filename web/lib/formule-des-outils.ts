@@ -350,6 +350,7 @@ export const FORMULE_DES_OUTILS: Readonly<Record<NomOutilMcp, FormuleChoisie>> =
   "update_webhook_endpoint": 'free',
   "update_whatsapp_form": 'solo',
   "update_widget": 'free',
+  "wait_for_messages": 'free',
   "watch_whatsapp_connection": 'free',
   "withdraw_shopify_consent": 'free',
 };

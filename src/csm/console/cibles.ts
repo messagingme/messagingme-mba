@@ -924,6 +924,7 @@ export const BOUTONS_DES_EXCLUSIONS: Readonly<Record<string, BoutonDExclusion>> 
 export const EXCLUSIONS_SANS_BOUTON: Readonly<Record<string, string>> = {
   start_whatsapp_connection: 'le numéro se branche sur la page « Connecter WhatsApp », que le CSM ouvre et mène question par question (objet `tunnel`)',
   watch_whatsapp_connection: 'l’attente de ce même branchement : la page transmet elle-même chaque étape au CSM',
+  wait_for_messages: 'l’attente d’un message reçu sert une IA sans écran : dans la console, l’Inbox montre déjà chaque message qui arrive',
 };
 
 /**

@@ -437,6 +437,7 @@ import { commissionPour } from './offres/commission';
 import { inclutLeNumero, surFinDeLOffreManuelle, surFinDuPro, surNumeroPayePendantLEssai, surPassageEnPro, type DepsNumeroInclus } from './offres/numero-inclus';
 import { contratOpenapi } from './api/openapi';
 import { adresseDuLien, creerAccompagnementConnexionNumeroMcp } from './mcp/connexion-numero';
+import { creerAttenteMessages } from './mcp/attente-messages';
 import { lireEtatDuCompte } from './http/account';
 import { activerNumero, demanderCodeNumero } from './account/connexion-numero';
 
@@ -3015,6 +3016,13 @@ async function main(): Promise<void> {
     await lireEtatConnexion(depsEtatConnexion, tenant),
     tenant, (t) => connexionApplication.offrirCredit(t),
   );
+  // L'attente du prochain message entrant (`wait_for_messages`) : UNE pour le processus, elle compte ses attentes ouvertes.
+  const attenteMessagesMcp = creerAttenteMessages({
+    // Le magasin appelé sur son objet : il lit `this.pool`.
+    entrantsDepuis: (tenant, o) => inboxStore.entrantsDepuis(tenant, o),
+    attendre: (ms) => dormir(ms),
+    maintenant: () => Date.now(),
+  });
   const connexionNumeroMcp = creerAccompagnementConnexionNumeroMcp({
     signerLien: (lien) => signLienNumero(lien, config.AUTH_SECRET),
     etat: lireEtatNumeroMcp,
@@ -5405,6 +5413,7 @@ async function main(): Promise<void> {
         medias: { depot: depsMediatheque, telecharger: telechargerFichierProduction, places: placesDeTelechargement },
         // Le journal d'audit de l'espace (lot 1 du CSM virtuel, B0c) : le serveur MCP y trace chaque écriture réussie.
         journal: auditSink,
+        attente: attenteMessagesMcp,
         // Les modèles (lot 13, domaine 3) : la MÊME création que `POST /v1/templates`, la MÊME liste que le catalogue. La
         // grille de Meta du Crédit WhatsApp donne à Claude le prix d'un message (plan 2026-11-06).
         modeles: { ...creationModeles, lister: listerModeles, oublier: oublierModeles, grilleMeta: () => reglagesCreditWhatsapp.grilleEnVigueur() },

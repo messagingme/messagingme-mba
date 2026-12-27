@@ -15,7 +15,7 @@ import * as catalogue from '../src/mcp/outils';
 import { API_SCOPES } from '../web/lib/partage/droits-api';
 import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
-import { mcpAgenceInerte, mcpAgentInerte, mcpNumeroInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
+import { mcpAgenceInerte, mcpAgentInerte, mcpNumeroInerte, mcpAttenteInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { creerPoseEtiquette, LONGUEUR_MAX_ETIQUETTE } from '../src/crm/poser-etiquette';
 import { DROITS } from '../src/offres/offres';
 import { MetaTemplateClient, type FetchLike, type TemplateSummary } from '../src/meta/templates';
@@ -145,6 +145,7 @@ function app(
     ...mcpWidgetsInertes,
     ...mcpAgentInerte,
     ...mcpNumeroInerte,
+    ...mcpAttenteInerte,
     ...mcpAgentMetaInerte,
     ...mcpDerouleInerte,
     ...mcpPrerequisInerte,
@@ -383,6 +384,8 @@ describe('serveur MCP : protocole', () => {
     expect(instructions).toMatch(/plan does not include .* refuses with the plan link/);
     // Le plugin et tout client qui reprend une mise en service (lot 10) partent de là.
     expect(instructions).toMatch(/get_setup_state is the starting point/);
+    // L'attente d'un message, dite à la connexion : sans elle, une IA guette en relisant la liste en boucle (plan 2026-12-27).
+    expect(instructions).toMatch(/wait_for_messages waits for the next incoming message/);
     await server.close();
   });
 
@@ -2205,5 +2208,69 @@ describe('serveur MCP : par où l’appel arrive, passé à l’outil (parité d
       outil.executer = reel;
     }
     expect(vus).toEqual(['csm', 'mcp']);
+  });
+});
+
+describe('serveur MCP : wait_for_messages, l’attente du prochain message (plan 2026-12-27)', () => {
+  /** L'attente vue du serveur : ce que l'outil lui passe. */
+  function avecAttente() {
+    const appels: Array<{ tenant: string; acces: string; entree: unknown }> = [];
+    const { server } = app({
+      attente: {
+        attendre: async (tenant, acces, entree) => {
+          appels.push({ tenant, acces, entree });
+          return { messages: [], cursor: 'w1.x', more: false, suite: 'Rien de nouveau.' };
+        },
+      },
+    });
+    return { server, appels };
+  }
+  const envoyer = (server: ReturnType<typeof app>['server'], cle: string, payload: unknown) =>
+    server.inject({ method: 'POST', url: '/mcp', ...auth(cle), payload: payload as never });
+
+  it('une clé en lecture seule le voit et l’appelle : l’espace, l’accès et les filtres vont à l’attente', async () => {
+    const { server, appels } = avecAttente();
+    const liste = await envoyer(server, CLE_LECTURE, rpc('tools/list'));
+    expect(liste.json<{ result: { tools: Array<{ name: string }> } }>().result.tools.map((t) => t.name)).toContain('wait_for_messages');
+    const res = await envoyer(server, CLE_LECTURE, appeler('wait_for_messages', {
+      conversation_id: 'cv1', a_traiter: true, since: '2026-12-27T10:00:00+01:00',
+    }));
+    expect(contenu(res).isError).toBe(false);
+    expect(JSON.parse(contenu(res).texte)).toMatchObject({ messages: [], cursor: 'w1.x', more: false });
+    // L'accès est celui de la clé : c'est lui qui borne à une attente à la fois.
+    expect(appels).toEqual([{
+      tenant: 't1', acces: 'k2',
+      entree: { cursor: undefined, depuis: new Date('2026-12-27T09:00:00.000Z'), conversationId: 'cv1', aTraiter: true },
+    }]);
+    // Deux clés du même espace n'ont pas le même accès.
+    await envoyer(server, CLE_TOUT, appeler('wait_for_messages', { cursor: 'w1.x' }));
+    expect(appels[1]).toEqual({ tenant: 't1', acces: 'k1', entree: { cursor: 'w1.x' } });
+    await server.close();
+  });
+
+  it('🔴 un fil inconnu de l’espace est refusé avant toute attente', async () => {
+    const { server, appels } = avecAttente();
+    const res = await envoyer(server, CLE_TOUT, appeler('wait_for_messages', { conversation_id: 'cv-d-un-autre-espace' }));
+    expect(contenu(res).isError).toBe(true);
+    expect(contenu(res).texte).toMatch(/conversation inconnue/);
+    expect(appels).toEqual([]);
+    await server.close();
+  });
+
+  it('refuse un paramètre hors de son schéma', async () => {
+    const { server, appels } = avecAttente();
+    const res = await envoyer(server, CLE_TOUT, appeler('wait_for_messages', { limit: 5 }));
+    expect(contenu(res).texte).toMatch(/^paramètre inconnu : limit \(wait_for_messages accepte /);
+    expect(appels).toEqual([]);
+    await server.close();
+  });
+
+  it('list_conversations appelé avec since dit que l’attente existe, et seulement alors', async () => {
+    const { server } = app();
+    const avec = JSON.parse(contenu(await envoyer(server, CLE_TOUT, appeler('list_conversations', { since: '2026-12-27T00:00:00+01:00' }))).texte) as { tip?: string };
+    expect(avec.tip).toContain('wait_for_messages');
+    const sans = JSON.parse(contenu(await envoyer(server, CLE_TOUT, appeler('list_conversations'))).texte) as { tip?: string };
+    expect(sans).not.toHaveProperty('tip');
+    await server.close();
   });
 });

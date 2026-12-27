@@ -382,6 +382,22 @@ function melerParCurseur(a: ConversationMessage[], b: ConversationMessage[]): Co
   return [...a, ...b].sort((x, y) => (cle(x) < cle(y) ? -1 : 1));
 }
 
+/** Un message entrant et le fil qui le porte (`PgInboxStore.entrantsDepuis`). `curseur` : sa date à la microseconde. */
+export interface EntrantDuFil {
+  id: string; metaMessageId: string | null; type: string | null; body: string | null; buttonPayload: string | null;
+  createdAt: string; curseur: string; channel: Canal;
+  conversationId: string; waId: string; contactId: string | null; profileName: string | null; controlOwner: ControlOwner;
+}
+/** La ligne de l'horloge seule (aucun message) porte `maintenant` et des colonnes nulles. */
+interface LigneEntrant {
+  maintenant: string; id: string | null; meta_message_id: string | null; type: string | null; body: string | null;
+  button_payload: string | null; created_at: Date | null; curseur: string | null; channel: string | null;
+  conversation_id: string | null; wa_id: string | null; contact_id: string | null; control_owner: ControlOwner | null;
+  profile_name: string | null;
+}
+/** De combien la borne des fils recule sur celle des messages, en secondes (`entrantsDepuis`). */
+const MARGE_DU_FIL_S = 60;
+
 /** Voir `PgInboxStore.empreinteDuFil`. */
 export interface EmpreinteDuFil { detenteur: string | null; changeLe: string | null; dernierEnvoi: string | null }
 
@@ -2297,6 +2313,78 @@ export class PgInboxStore implements InboxStore {
       avant ? [conversationId, n, avant.at, avant.id] : [conversationId, n],
     );
     return res.rows.reverse().map(messageDeLigne);
+  }
+
+  /**
+   * LES MESSAGES ENTRANTS D'UN ESPACE ÉCRITS DEPUIS UN INSTANT, du plus ancien au plus récent, avec leur fil, et l'heure de la
+   * base (`wait_for_messages`). Deux index déjà là : `conversations` par (espace, dernier message), puis les messages par
+   * (conversation, date).
+   * 🔴 `c.tenant_id = $1` est le contrôle d'isolation : `conversation_messages` ne porte pas d'espace, un fil d'un autre
+   * espace ne sort jamais d'ici, même nommé par `conversationId`.
+   * 🔴 La borne des CONVERSATIONS recule d'une minute sur celle des messages : chaque message reçu écrit d'abord son fil
+   * (`upsertConversationByWaId`), puis sa ligne dans une seconde requête. Sans cette marge, un fil écrit juste avant la
+   * borne et dont le message suit serait élagué, et le message perdu sans erreur.
+   * Un contact bloqué n'y est pas, comme dans la liste. `aTraiter` : le prédicat de « À traiter », lu maintenant.
+   * `dejaRendus` : les messages déjà rendus à l'appelant, relus malgré ces deux filtres (voir `garde`).
+   * `apres` nul : à partir de maintenant, donc rien, sauf l'heure de la base, d'où part la première attente.
+   */
+  async entrantsDepuis(
+    tenantId: string,
+    o: { apres: string | null; limite: number; dejaRendus?: readonly string[]; conversationId?: string; aTraiter?: boolean },
+  ): Promise<{ maintenant: string; messages: EntrantDuFil[] }> {
+    const params: unknown[] = [tenantId, o.apres, Math.min(Math.max(Math.trunc(o.limite), 1), 500), [...(o.dejaRendus ?? [])]];
+    const filtres: string[] = [];
+    if (o.conversationId !== undefined) {
+      params.push(o.conversationId);
+      filtres.push(`c.id = $${params.length}::uuid`);
+    }
+    // 🔴 Un message DÉJÀ rendu ($4, le début de son identifiant) est relu même quand un filtre l'écarte désormais (son fil
+    // n'est plus « à traiter » parce que l'IA y a répondu, son contact vient d'être bloqué) : l'appelant le garde dans son
+    // repère, sinon il le rendrait une seconde fois dès que le filtre le reprend.
+    const garde = `(left(replace(m.id::text, '-', ''), 12) = any($4::text[])
+                   or (ct.blocked_at is null${o.aTraiter === true ? ` and ${A_TRAITER_SQL}` : ''}))`;
+    const instant = (colonne: string): string => `to_char(${colonne} at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+    const res = await this.pool.query<LigneEntrant>(
+      // Une ligne au moins, celle de l'horloge : une lecture vide rend quand même l'heure de la base.
+      `with h as (select now() as t)
+       select ${instant('h.t')} as maintenant, x.*
+         from h left join lateral (
+           select m.id, m.meta_message_id, m.type, m.body, m.button_payload, m.created_at, m.channel,
+                  ${instant('m.created_at')} as curseur,
+                  c.id as conversation_id, c.wa_id, c.contact_id, c.control_owner, ct.profile_name
+             from conversations c
+             join conversation_messages m on m.conversation_id = c.id
+             left join contacts ct on ct.id = c.contact_id
+            where c.tenant_id = $1
+              and c.last_message_at >= coalesce($2::timestamptz, h.t) - interval '${MARGE_DU_FIL_S} seconds'
+              and m.direction = 'in'
+              and m.created_at >= coalesce($2::timestamptz, h.t)
+              and ${garde}
+              ${filtres.map((f) => `and ${f}`).join(' ')}
+            order by m.created_at, m.id
+            limit $3
+         ) x on true
+        order by x.created_at, x.id`,
+      params,
+    );
+    return {
+      maintenant: res.rows[0]!.maintenant,
+      messages: res.rows.filter((r): r is LigneEntrant & { id: string } => r.id !== null).map((r) => ({
+        id: r.id,
+        metaMessageId: r.meta_message_id,
+        type: r.type,
+        body: r.body,
+        buttonPayload: r.button_payload,
+        createdAt: r.created_at!.toISOString(),
+        curseur: r.curseur!,
+        channel: canalLu(r.channel),
+        conversationId: r.conversation_id!,
+        waId: r.wa_id!,
+        contactId: r.contact_id,
+        profileName: r.profile_name,
+        controlOwner: r.control_owner!,
+      })),
+    };
   }
 
   /** Les `n` derniers messages repris de WhatsApp dans ce fil, du plus ancien au plus récent (mêmes règles que `getDerniersMessages`). */

@@ -10,6 +10,7 @@ export const CATALOGUE_MCP = {
    * le dépensent, la lecture restant telle quelle.
    */
   get_messages: { scope: 'mcp:read' },
+  wait_for_messages: { scope: 'mcp:read' },
   get_message_status: { scope: 'mcp:read' },
   get_message_stats: { scope: 'mcp:read' },
   get_campaign_stats: { scope: 'mcp:read' },

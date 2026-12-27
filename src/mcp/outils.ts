@@ -75,6 +75,7 @@ import { scenariosDesRayons, type WorkflowRouteDeps } from '../http/workflows';
 import type { AutomationRouteDeps } from '../http/automations';
 import { OUTILS_CHIFFRES, type DepsChiffresMcp } from './outils-chiffres';
 import { OUTILS_NUMERO, type DepsNumeroMcp } from './outils-numero';
+import { DELAI_ATTENTE_MESSAGES_MS, MESSAGES_MAX, RAPPEL_SI_PLEIN_S, REPERE_MAX, type AttenteMessagesMcp } from './attente-messages';
 import { OUTILS_PREREQUIS, type DepsPrerequisMcp } from './outils-prerequis';
 import { OUTILS_MODELES, type DepsModelesMcp } from './outils-modeles';
 import { OUTILS_CAMPAGNES, type DepsCampagnesMcp } from './outils-campagnes';
@@ -182,6 +183,11 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
     /** Les fiches de conversations désignées par l'assistant (`tag_contacts`), dans l'espace seulement. */
     contactIdsDesConversations(tenantId: string, conversationIds: string[]): Promise<string[]>;
   };
+  /**
+   * L'attente du prochain message entrant (`wait_for_messages`), construite UNE fois par processus (`creerAttenteMessages`) :
+   * elle compte les attentes ouvertes sur cette copie de l'API. 🔴 REQUISE : fabriquée à chaque appel, elle n'aurait aucun plafond.
+   */
+  attente: AttenteMessagesMcp;
   contacts: {
     /** Recherche de contacts (le même moteur de filtres que le mini-CRM). */
     query(tenantId: string, filtres: ContactFilters, limit: number, offset: number): Promise<ContactRow[]>;
@@ -505,6 +511,8 @@ export interface AppelantMcp {
   sansVente: boolean;
   /** Cet outil est-il listé pour cet accès (`outilsPour`) ? */
   voit(nom: string): boolean;
+  /** L'accès qui appelle (`ContexteMcp.acces`) : la clé d'API, l'autorisation OAuth ou la séance du CSM. */
+  acces: string;
 }
 
 /**
@@ -752,7 +760,7 @@ const CHAMPS_WIDGET = {
   },
 } satisfies Record<ChampWidget, ProprieteEntree>;
 
-/** L'identifiant de conversation, tel que cinq outils le lisent (`texteObligatoire(args, 'conversation_id', 100)`). */
+/** L'identifiant de conversation, tel que les outils de conversation le lisent (`texteObligatoire(args, 'conversation_id', 100)`). */
 const CONVERSATION_ID: ProprieteEntree = {
   type: 'string', minLength: 1, maxLength: 100, description: 'The id returned by list_conversations.',
 };
@@ -775,6 +783,10 @@ const LIMITE_WIDGETS = (['base', 'pro', 'business', 'entreprise'] as const)
 
 /** Les annotations d'une lecture : rien n'est touché, ni dans l'espace ni au-dehors. */
 const lecture = (title: string): AnnotationsMcp => ({ title, readOnlyHint: true, openWorldHint: false });
+
+/** Ce que `list_conversations` dit à qui guette avec `since` : une IA déjà branchée ne relit pas la liste des outils. */
+const CONSEIL_ATTENTE = 'To be told of the next incoming message, do not call this list in a loop: wait_for_messages waits '
+  + 'for it. If your tool list does not have it, reconnect to this server to refresh the list.';
 
 export const OUTILS: OutilMcp[] = [
   {
@@ -825,7 +837,7 @@ export const OUTILS: OutilMcp[] = [
         cursor: { type: 'string', description: 'The `next_cursor` of the previous page, unchanged.' },
       },
     },
-    async executer(deps, tenantId, args) {
+    async executer(deps, tenantId, args, _personne, via) {
       const limit = entierBorne(args, 'limit', 50, 1, 200);
       const depuis = dateAvecFuseau(args, 'since');
       const jusqua = dateAvecFuseau(args, 'until');
@@ -859,6 +871,9 @@ export const OUTILS: OutilMcp[] = [
           assigned_group_id: c.assignedGroup ?? null,
         })),
         ...(dernier?.curseur ? { next_cursor: curseurDeListe(dernier.curseur, dernier.id, dernier.urgente === true) } : {}),
+        // Dit dans le RÉSULTAT : une IA déjà branchée garde son ancienne liste d'outils, et c'est avec `since` qu'elle guette.
+        // Pas au CSM de la console, qui n'aura jamais l'outil (`NOMS_JAMAIS`).
+        ...(depuis && via !== 'csm' ? { tip: CONSEIL_ATTENTE } : {}),
       };
     },
   },
@@ -1023,6 +1038,51 @@ export const OUTILS: OutilMcp[] = [
         // Le point d'où remonter : le plus ancien message rendu, à la microseconde (`curseur`, jamais `createdAt`).
         before: tronque && premier?.curseur ? encoderCurseur({ at: premier.curseur, id: premier.id }) : null,
       };
+    },
+  },
+  {
+    ...ficheOutilMcp('wait_for_messages'),
+    // Ouvert à toutes les offres, comme la lecture des fils (`list_conversations`).
+    fonction: null,
+    description:
+      'Waits for the next message a customer sends to the workspace (WhatsApp, or the Live Chat of the site) and returns '
+      + `the new incoming messages with their conversation, after ${DELAI_ATTENTE_MESSAGES_MS / 1000} seconds at most: use it `
+      + 'instead of calling list_conversations in a loop. Without `cursor`, it waits from now, or from `since`. Each answer '
+      + 'gives `cursor`: pass it back unchanged, and the next call returns what arrived since, nothing lost and nothing '
+      + 'twice. An empty answer is normal: call again with the cursor. `conversation_id` watches a single conversation; '
+      + '`a_traiter` keeps only the messages of the conversations no scenario handles and that await a reply (a '
+      + 'conversation that becomes to handle without a new message, when an AI agent hands it over or a scenario ends, is '
+      + 'not signaled here: list_conversations with a_traiter shows it). Each message '
+      + 'gives `handled_by`, who already handles its conversation: app_workflow (a scenario or an AI agent of the workspace '
+      + `answers), mba (Meta's agent), app_human (the team). ${MESSAGES_MAX} messages at most per call: \`more\` true means `
+      + 'others are waiting, call again at once. One wait at a time per access: a second one, or too many at once on the '
+      + `platform, reads once and returns with \`retry_after_seconds\` (${RAPPEL_SI_PLEIN_S}). To reply: reply_in_open_window.`,
+    annotations: lecture('Wait for incoming messages'),
+    entree: {
+      type: 'object',
+      properties: {
+        cursor: {
+          type: 'string', minLength: 1, maxLength: REPERE_MAX,
+          description: 'The `cursor` of the previous answer, unchanged; absent on the initial call.',
+        },
+        since: { type: 'string', description: 'Initial call only. ISO 8601 date WITH its time zone (e.g. 2026-10-13T00:00:00+02:00), 24 hours back at most: messages received at or after it.' },
+        conversation_id: CONVERSATION_ID,
+        a_traiter: { type: 'boolean', description: 'true keeps only the messages of the conversations to handle.' },
+      },
+      additionalProperties: false,
+    },
+    async executer(deps, tenantId, args, _personne, _via, appelant) {
+      const depuis = dateAvecFuseau(args, 'since');
+      const conversationId = args.conversation_id === undefined || args.conversation_id === null
+        ? undefined : texteObligatoire(args, 'conversation_id', 100);
+      // Garde d'espace, et un fil inconnu refusé tout de suite plutôt qu'attendu pour rien.
+      if (conversationId !== undefined) await contexteOuRefus(deps, tenantId, conversationId);
+      return deps.attente.attendre(tenantId, appelant?.acces ?? 'inconnu', {
+        cursor: args.cursor,
+        ...(depuis ? { depuis } : {}),
+        ...(conversationId === undefined ? {} : { conversationId }),
+        ...(args.a_traiter === true ? { aTraiter: true } : {}),
+      });
     },
   },
   {

@@ -55,6 +55,8 @@ const NOMS_JAMAIS = new Set([
   // Claude Code choisirait la voie (un numéro fourni est payant) à la place de la personne, et son attente tiendrait le
   // panneau occupé jusqu'à quinze minutes (relecture de la 4.5).
   'start_whatsapp_connection', 'watch_whatsapp_connection',
+  // L'attente d'un message tiendrait le panneau occupé vingt-cinq secondes par pas, pour rien : la console a son Inbox.
+  'wait_for_messages',
 ]);
 
 /** Un outil que le CSM de la console n'a jamais : les préfixes qui défont ou connectent, et les noms de `NOMS_JAMAIS`. */

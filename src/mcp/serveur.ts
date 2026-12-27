@@ -37,6 +37,8 @@ export const SERVEUR_INFO = { name: 'messagingme-mba', title: 'Messaging Me', ve
 export const INSTRUCTIONS_MCP =
   'Tools of the Messaging Me console (WhatsApp). To reply to a conversation: list_conversations, then '
   + 'get_conversation, which tells whether the 24-hour customer service window is open before any reply is attempted. '
+  + 'To be told when a customer writes, wait_for_messages waits for the next incoming message: do not call '
+  + 'list_conversations in a loop. '
   + 'A tool that the workspace plan does not include stays listed and refuses with the plan link, which explains the '
   + 'refusal. To set up a workspace, or to resume a setup, get_setup_state is the starting point: it tells what is '
   + 'done and the next step.';
@@ -281,7 +283,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         const refus = refusDesClesInconnues(outil, (outil.selonInstance?.(deps) ?? outil).entree, args);
         if (refus !== null) return refuser(refus, 'invalid_args');
         const resultat = await outil.executer(deps, ctx.tenantId, args, ctx.personne, ctx.via ?? 'mcp', {
-          ia: ctx.ia ?? null, sansVente, voit: (autre) => visibles.some((o) => o.nom === autre),
+          ia: ctx.ia ?? null, sansVente, voit: (autre) => visibles.some((o) => o.nom === autre), acces: ctx.acces,
         });
         // L'écran de ce qui vient d'être fait (B0b), entre le résultat et les rappels : le résultat lui-même ne change pas.
         // 🔴 Sans panne possible : une écriture FAITE ne revient jamais en « échec interne » (l'agent la rejouerait) parce

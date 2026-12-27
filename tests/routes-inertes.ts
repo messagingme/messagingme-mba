@@ -951,6 +951,11 @@ export const mcpPrerequisInerte: Pick<DepsMcp, 'prerequis'> = {
   },
 };
 
+/** L'attente d'un message (`wait_for_messages`), qui ne lit rien et rend tout de suite : un montage qui l'essaie branche la vraie. */
+export const mcpAttenteInerte: Pick<DepsMcp, 'attente'> = {
+  attente: { attendre: async () => ({ messages: [], cursor: '', more: false, suite: '' }) },
+};
+
 export const mcpNumeroInerte: Pick<DepsMcp, 'numero' | 'demarrage'> = {
   // La checklist « Bien démarrer » (B10, livraison 7g-1), que get_setup_state lit à côté du numéro : rien n'y est fait.
   demarrage: { etat: async () => ({ numero: false, outil: false, scenarioOuCampagne: false, agent: false, bulle: false }) },

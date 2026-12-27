@@ -112,7 +112,7 @@ async function jetonDe(lien: string | null | undefined): Promise<Record<string, 
   return reste;
 }
 const A_QUI = { tenantId: 't1', userId: 'u-admin' };
-const appelant = (o: Partial<AppelantMcp> = {}): AppelantMcp => ({ ia: null, sansVente: false, voit: () => true, ...o });
+const appelant = (o: Partial<AppelantMcp> = {}): AppelantMcp => ({ ia: null, sansVente: false, voit: () => true, acces: 'cle:essai', ...o });
 
 const FOURNI_ATTRIBUE: EtatConnexion = { ...VIDE, fourni: '+441235619343' };
 /** Relié par QR code : son compte de l'application vaut « connecté », sous son numéro. */
