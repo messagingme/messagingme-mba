@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import Fastify from 'fastify';
 import type { FastifyRequest } from 'fastify';
-import { compteursDuBacJs, executerFonctionJs, MAX_CODE_JS, MEMOIRE_JS_OCTETS, SORTIE_JS_MAX } from '../src/workflow/fonction-js';
+import { compteursDuBacJs, executerFonctionJs, MAX_CODE_JS, MEMOIRE_JS_OCTETS, SORTIE_JS_MAX, TAS_JS_OCTETS } from '../src/workflow/fonction-js';
 import { ESSAIS_JS_PAR_MINUTE, registerWorkflows, type WorkflowRouteDeps } from '../src/http/workflows';
 import { monterAvecEtapeEspace } from '../src/http/scope';
 import { walk } from '../src/workflow/engine';
@@ -109,6 +109,13 @@ describe('🔴 fonction JS : ce qu’elle NE PEUT PAS faire', () => {
 describe('🔴 fonction JS : ni le temps ni la mémoire du serveur', () => {
   /** Une fonction native de QuickJS qui ne rend jamais la main à son gestionnaire d'interruption. */
   const NATIF_SANS_FIN = "return new Array(4294967295).join('').length;";
+  const ALLOUE_SANS_FIN = "var a = []; for (;;) { a.push('x'.repeat(4e6)); }";
+  /**
+   * ⚠️ Un test de MÉMOIRE ne dépend pas de la vitesse de la machine : avec le budget de 200 ms, remplir le bac prend
+   * 150 ms sur un poste et davantage en CI, où c'est alors le temps qui coupait la fonction (vu sur le premier run de
+   * la PR : refusée comme il faut, mais pour l'autre raison). Un budget large laisse la mémoire répondre la première.
+   */
+  const LARGE = { delaiMs: 3000 };
 
   it('🔴 une fonction NATIVE longue est tuée à l’échéance, et la boucle d’événements continue de battre', async () => {
     let battements = 0;
@@ -133,15 +140,23 @@ describe('🔴 fonction JS : ni le temps ni la mémoire du serveur', () => {
   });
 
   it('🔴 une allocation sans fin échoue sur le plafond du bac, pas sur la mémoire du process', async () => {
-    const r = await executerFonctionJs("var a = []; for (;;) { a.push('x'.repeat(4e6)); }", 'x');
+    // 🔴 C'est le PLAFOND qu'on mesure, pas un message : la fonction compte elle-même les Mo obtenus avant le refus.
+    // Sans plafond, elle en obtiendrait des centaines avant d'échouer avec le même message.
+    const compte = await executerFonctionJs(
+      "var a = [], n = 0; try { for (;;) { a.push('x'.repeat(1048576)); n++; } } catch (e) { a.length = 0; return n; }", 'x', LARGE);
+    expect(compte.ok).toBe(true);
+    expect(Number(compte.valeur)).toBeGreaterThanOrEqual(MEMOIRE_JS_OCTETS / 1048576);
+    expect(Number(compte.valeur)).toBeLessThan(TAS_JS_OCTETS / 1048576);
+    // Sans `catch`, le refus est nommé.
+    const r = await executerFonctionJs(ALLOUE_SANS_FIN, 'x', LARGE);
     expect(r).toEqual({ ok: false, valeur: '', erreur: 'la fonction demande trop de mémoire' });
     // Un seul appel natif, qui demandait 512 Mo d'un coup.
-    expect(await executerFonctionJs("return 'x'.repeat(2 ** 29).length;", 'x'))
+    expect(await executerFonctionJs("return 'x'.repeat(2 ** 29).length;", 'x', LARGE))
       .toEqual({ ok: false, valeur: '', erreur: 'la fonction demande trop de mémoire' });
   });
 
   it('🔴 un tas qui a grandi est rendu : le fil est jeté, le suivant repart de zéro', async () => {
-    await executerFonctionJs("var a = []; for (;;) { a.push('x'.repeat(4e6)); }", 'x');
+    await executerFonctionJs(ALLOUE_SANS_FIN, 'x', LARGE);
     const avant = compteursDuBacJs().demarres;
     expect(await executerFonctionJs('return 1 + 1;', 'x')).toEqual({ ok: true, valeur: '2' });
     expect(compteursDuBacJs().demarres).toBe(avant + 1);
@@ -151,22 +166,22 @@ describe('🔴 fonction JS : ni le temps ni la mémoire du serveur', () => {
     // `MEMOIRE_JS_OCTETS` est le chiffre de la fiche d'aide (`tests/aide-blocs-bornes.test.ts`) : une fonction qui
     // garde autant de texte doit passer, sinon la fiche promet plus que le bac ne donne.
     const mo = MEMOIRE_JS_OCTETS / (1024 * 1024);
-    const r = await executerFonctionJs(`var a = []; for (var i = 0; i < ${mo}; i++) { a.push('x'.repeat(1048576)); } return a.length;`, 'x');
+    const r = await executerFonctionJs(`var a = []; for (var i = 0; i < ${mo}; i++) { a.push('x'.repeat(1048576)); } return a.length;`, 'x', LARGE);
     expect(r).toEqual({ ok: true, valeur: String(mo) });
   });
 
   it('🔴 une récursion sans fin est une erreur LISIBLE, elle ne lève pas et ne casse pas le bac', async () => {
     // Avant : la pile de l'hôte débordait, puis la libération du runtime levait hors de `executerFonctionJs`.
-    const r = await executerFonctionJs('function f() { return f() + 1; } return f();', 'x');
+    const r = await executerFonctionJs('function f() { return f() + 1; } return f();', 'x', LARGE);
     expect(r.ok).toBe(false);
     expect(r.erreur).toMatch(/stack overflow/);
     expect(await executerFonctionJs('return valeur;', 'après')).toEqual({ ok: true, valeur: 'après' });
   });
 
   it('⚠️ un résultat démesuré est refusé, le fil principal ne le reçoit pas', async () => {
-    const trop = await executerFonctionJs(`return 'x'.repeat(${SORTIE_JS_MAX + 1});`, 'x');
+    const trop = await executerFonctionJs(`return 'x'.repeat(${SORTIE_JS_MAX + 1});`, 'x', LARGE);
     expect(trop).toEqual({ ok: false, valeur: '', erreur: `le résultat dépasse ${SORTIE_JS_MAX} caractères` });
-    const juste = await executerFonctionJs(`return 'x'.repeat(${SORTIE_JS_MAX});`, 'x');
+    const juste = await executerFonctionJs(`return 'x'.repeat(${SORTIE_JS_MAX});`, 'x', LARGE);
     expect(juste.ok).toBe(true);
     expect(juste.valeur.length).toBe(SORTIE_JS_MAX);
   });
@@ -182,9 +197,10 @@ describe('🔴 fonction JS : ni le temps ni la mémoire du serveur', () => {
   });
 
   it('⚠️ attendre son tour ne coûte rien au client : le budget part à l’envoi du travail', async () => {
-    // Cinq fonctions lentes devant une fonction rapide : sans cela, celle-ci échouerait pour le temps des autres.
-    const lentes = Array.from({ length: 5 }, () => executerFonctionJs('var t = Date.now(); while (Date.now() - t < 60) {} return 1;', 'x', { delaiMs: 150 }));
-    const rapide = executerFonctionJs('return valeur;', 'ok', { delaiMs: 150 });
+    // Cinq fonctions de 100 ms devant une fonction rapide qui n'en a que 100 : un budget compté depuis l'entrée dans
+    // la file la ferait tuer (400 ms, marge comprise) avant son tour, qui vient après 500.
+    const lentes = Array.from({ length: 5 }, () => executerFonctionJs('var t = Date.now(); while (Date.now() - t < 100) {} return 1;', 'x', LARGE));
+    const rapide = executerFonctionJs('return valeur;', 'ok', { delaiMs: 100 });
     expect((await Promise.all(lentes)).every((x) => x.ok)).toBe(true);
     expect(await rapide).toEqual({ ok: true, valeur: 'ok' });
   });
