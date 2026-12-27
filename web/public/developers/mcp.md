@@ -114,13 +114,13 @@ Un outil MCP est un geste que Claude Code, Codex ou ChatGPT fait pour vous. Un p
 
 |  | Free | Solo | Pro | Business | Entreprise |
 | --- | --- | --- | --- | --- | --- |
-| Outils MCP | 147 | 251 | 251 | 316 | 346 |
+| Outils MCP | 148 | 252 | 252 | 317 | 347 |
 | Mise en service et offre | 27 | 27 | 27 | 31 | 31 |
 | Numéro WhatsApp | 12 | 12 | 12 | 12 | 12 |
 | Agent IA | 23 | 42 | 42 | 42 | 42 |
 | Connaissance de l’agent IA | 7 | 7 | 7 | 7 | 7 |
 | Meta Business Agent | 0 | 0 | 0 | 41 | 41 |
-| Conversations | 6 | 14 | 14 | 14 | 16 |
+| Conversations | 7 | 15 | 15 | 15 | 17 |
 | Modèles | 8 | 8 | 8 | 8 | 8 |
 | Contacts et campagnes | 30 | 65 | 65 | 65 | 65 |
 | Bulle WhatsApp | 4 | 4 | 4 | 4 | 4 |
@@ -319,6 +319,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | list_conversations | mcp:read | Les conversations, la plus active en premier, sur une période si besoin, par dossier (urgentes, signalées, traitées, archivées), par membre, par groupe ou par recherche, avec le contact de chacune. |
 | get_conversation | mcp:read | Le détail d’un fil, à qui ou à quel groupe il est confié, et surtout si la fenêtre de 24 h est ouverte. |
 | get_messages | mcp:read | Les 50 derniers messages d’un fil, du plus ancien au plus récent, et before pour remonter plus loin ; les messages reçus traduits dans l’une des langues de la console si on le demande, sur le crédit IA. |
+| wait_for_messages | mcp:read | Attendre le prochain message d’un client, 25 secondes au plus, et recevoir les nouveaux messages reçus avec leur conversation, sans relire la liste en boucle ; le repère rendu se repasse tel quel, rien n’est perdu ni répété. |
 | reply_in_open_window | mcp:write | Répondre, uniquement si la fenêtre de 24 h est ouverte ; sur un numéro relié par QR code, hors de la fenêtre, la réponse à un client qui a écrit part en file ; ce numéro n’écrit jamais en premier. |
 | send_message | mcp:write | Envoyer dans la fenêtre de 24 h une image, un document, un lieu, des boutons, une liste ou un bouton lien, au format de Meta ; un fichier de la médiathèque se donne par son adresse. |
 | control_conversation | mcp:write | Prendre la main sur un fil, ou la rendre au répondeur automatique, qui répondra au message suivant. |

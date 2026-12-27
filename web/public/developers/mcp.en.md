@@ -114,13 +114,13 @@ An MCP tool is something Claude Code, Codex or ChatGPT does for you. An API endp
 
 |  | Free | Solo | Pro | Business | Enterprise |
 | --- | --- | --- | --- | --- | --- |
-| MCP tools | 147 | 251 | 251 | 316 | 346 |
+| MCP tools | 148 | 252 | 252 | 317 | 347 |
 | Setup and plan | 27 | 27 | 27 | 31 | 31 |
 | WhatsApp number | 12 | 12 | 12 | 12 | 12 |
 | AI agent | 23 | 42 | 42 | 42 | 42 |
 | Agent knowledge | 7 | 7 | 7 | 7 | 7 |
 | Meta Business Agent | 0 | 0 | 0 | 41 | 41 |
-| Conversations | 6 | 14 | 14 | 14 | 16 |
+| Conversations | 7 | 15 | 15 | 15 | 17 |
 | Templates | 8 | 8 | 8 | 8 | 8 |
 | Contacts and campaigns | 30 | 65 | 65 | 65 | 65 |
 | Chat bubble | 4 | 4 | 4 | 4 | 4 |
@@ -319,6 +319,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, archived), by member, by group or by search, with each one’s contact. |
 | get_conversation | mcp:read | Thread details, the member or group it is assigned to, and whether the 24 h window is open. |
 | get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back; the received messages translated into any of the console languages on request, from the AI credit. |
+| wait_for_messages | mcp:read | Wait for the next customer message, 25 seconds at most, and get the new incoming messages with their conversation, without calling the list in a loop; the returned cursor is passed back unchanged, nothing lost and nothing twice. |
 | reply_in_open_window | mcp:write | Reply, only while the 24 h window is open; on a number linked by QR code, outside the window, a reply to a customer who wrote is queued; this number never writes first. |
 | send_message | mcp:write | Send within the 24-hour window an image, a document, a location, buttons, a list or a link button, in Meta’s format; a media library file is given by its address. |
 | control_conversation | mcp:write | Take over a thread, or hand it back to the automatic responder, which answers the next message. |
