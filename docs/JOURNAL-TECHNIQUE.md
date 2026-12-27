@@ -5,6 +5,13 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : une agence saisit un code promo sur sa recharge
+
+Julien, au moment de faire l'essai réel : « je veux pouvoir mettre un code de réduction ». Le champ était fermé pour les agences seules, par
+prudence, alors que sa décision du 2026-09-29 l'ouvre à tous. Ouvert en retirant une option (`src/stripe/paiement.ts`) ; le webhook savait
+déjà créditer le prix avant remise, un test le tient sur le montant libre d'une agence. Ce qu'un code offre se règle chez Stripe, par code :
+produit, nombre d'usages, date de fin.
+
 ## 2026-12-27 : la veille d'éligibilité de l'agent de Meta est supprimée
 
 Elle demandait à Meta, toutes les six heures depuis le VPS, si son agent nous était ouvert. Il l'est depuis le 18 août, et son dernier

@@ -85,12 +85,12 @@ describe('ouvrirPaiement', () => {
     expect(payeurs).toEqual([]);
   });
 
-  it('🔴 une agence charge le montant qu’elle veut, par tranches de 5 €, sans code promo, et revient sur sa page Facturation', async () => {
+  it('🔴 une agence charge le montant qu’elle veut, par tranches de 5 €, code promo accepté, et revient sur sa page Facturation', async () => {
     const d = deps([], true, false, true);
     expect(await ouvrirPaiement(d, T1, { euros: 65 }, 'p', 'console')).toEqual({ ok: true, valeur: { url: 'https://checkout.stripe.com/c/pay/cs_test_1', htCentimes: 6_500 } });
     const corps = Object.fromEntries((d.stripe!.transport as FauxStripe).corps.at(-1)!);
     expect(corps).toMatchObject({
-      'line_items[0][price]': 'price_5', 'line_items[0][quantity]': '13', 'metadata[offre]': 'refill_5', 'metadata[quantite]': '13', allow_promotion_codes: 'false',
+      'line_items[0][price]': 'price_5', 'line_items[0][quantity]': '13', 'metadata[offre]': 'refill_5', 'metadata[quantite]': '13', allow_promotion_codes: 'true',
       success_url: 'https://console.test/agence?paiement=recu', cancel_url: 'https://console.test/agence?paiement=abandon',
     });
     expect(corps['invoice_creation[invoice_data][description]']).toContain('Crédit prépayé de votre agence');
@@ -98,11 +98,11 @@ describe('ouvrirPaiement', () => {
       const r = await ouvrirPaiement(deps([], true, false, true), T1, { euros }, 'p', 'console');
       expect(r, String(euros)).toMatchObject({ ok: false, statut: 400, details: { code: 'montant_invalide' } });
     }
-    // Par Claude (`buy_credit`), une agence choisit une offre : une fois, sans code promo non plus.
+    // Par Claude (`buy_credit`), une agence choisit une offre : une fois, code promo accepté aussi.
     const claude = deps([], true, false, true);
     expect(await ouvrirPaiement(claude, T1, { offre: 'refill_50' }, 'p', 'claude')).toMatchObject({ ok: true, valeur: { htCentimes: 5_000 } });
     const parClaude = Object.fromEntries((claude.stripe!.transport as FauxStripe).corps.at(-1)!);
-    expect(parClaude).toMatchObject({ 'line_items[0][quantity]': '1', allow_promotion_codes: 'false' });
+    expect(parClaude).toMatchObject({ 'line_items[0][quantity]': '1', allow_promotion_codes: 'true' });
     expect(parClaude).not.toHaveProperty('metadata[quantite]');
   });
 

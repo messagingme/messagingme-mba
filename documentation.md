@@ -7780,8 +7780,9 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   - 🔴 **L'ordre des verrous : l'agence, son crédit, puis le client**, jamais l'inverse. Un débit d'IA prend le crédit puis le client.
   - **Elle est prévenue** sept jours et un jour avant la première échéance que le crédit ne couvre pas, puis quand un client passe en Free
     (`prevenirLAgence`) ; une recharge remet ces e-mails à zéro.
-  - **La recharge est libre, par tranches de 5 €** : `refill_5` multiplié, la TVA en plus, une facture chacune, ni code promo ni remise
-    (`src/stripe/paiement.ts`). Claude garde les montants fixes de `buy_credit`.
+  - **La recharge est libre, par tranches de 5 €** : `refill_5` multiplié, la TVA en plus, une facture chacune, sans rabais au volume
+    (`src/stripe/paiement.ts`). Le champ du code promo est ouvert, comme aux clients directs (Julien, 2026-12-27) : la remise baisse le prix
+    payé, jamais le crédit. 🔴 Un code à 100 % sans plafond d'usage ni restriction de produit y donne donc jusqu'à 5 000 € de crédit. Claude garde les montants fixes de `buy_credit`.
   - `agences.suspendue_le` ne vient que de nous (`/ops`) : aucun mois ne se débite, tous ses clients sont en Free.
   - ⚠️ `abonnements_agence` (0380 à 0387) n'est plus ni lue ni écrite ; elle se supprime dans une migration à venir.
 - 🔴 **Ce que paie une agence se calcule au serveur** (`compteDeLAgence`, `src/agences/prix.ts`), sur la même règle que la passe : une ligne par
