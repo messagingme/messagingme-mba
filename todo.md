@@ -72,6 +72,21 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, « Le
   continue : vérifier qu'aucune alerte de l'hébergeur ne lit ce niveau.
 - Vu en passant : **`/ops/usage` tait `scenarios.write` et `scenarios.read`**, absents de `OPERATIONS`
   (`src/api/usage-guard.compteur.ts`).
+
+## La liste des outils d'une IA branchée : à décider avec Julien (2026-12-25, rien de construit)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, « La porte d'entrée, à part ». Une connexion OAuth
+reçoit toute la liste d'un coup, et les deux outils par où une mise en service commence (`get_setup_state`,
+`start_whatsapp_connection`) n'y sont pas en tête : la mesure est au journal du 2026-12-25. Deux façons, aucune choisie :
+
+- **Remettre le démarrage en tête de la liste** : un ordre à changer dans le catalogue, sans effet sur les connexions en
+  place. Le poids de la liste ne bouge pas, et rien ne prouve qu'une IA lise la liste dans l'ordre.
+- **Une seconde adresse à liste courte**, pour la mise en service seule : la liste s'allège vraiment. En échange, une
+  adresse de plus à documenter, à déclarer dans les annuaires et à garder alignée sur la première.
+
+L'essai réel 444 tranche (une IA qui n'est pas Claude, de la connexion au numéro relié) : si elle trouve le lien sans aide,
+ne rien construire.
+
 ## 🟡 La skill du plugin sans les questions du numéro : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 3.
@@ -4284,8 +4299,8 @@ Aucun rouge. À reprendre avec le prochain lot de fonctionnalité qui touche ce 
 
 - **La dernière épreuve en base survit à un changement d'adresse ou d'en-tête.** L'écran remplace le verdict affiché
   par « pas encore éprouvé » juste après l'enregistrement, mais au rechargement il relit `last_ok_at` et `last_error`,
-  qui parlent de l'ancienne adresse : un vert qui n'a jamais été mesuré. Piste : `patch` (`src/agent/sources.pg.ts`)
-  remet les deux à null quand `base_url` ou `auth_header_name` change, comme il remet déjà `secret_publie_le`.
+  qui parlent de l'ancienne adresse : un vert qui n'a jamais été mesuré. Piste : que `patch` (`src/agent/sources.pg.ts`)
+  remette les deux à null quand `base_url` ou `auth_header_name` change.
 
 ## 🟡 Le champ JSON, lot 1 : ce que la relecture laisse (spec `docs/superpowers/specs/2026-11-11-champ-json-appel-api-design.md`)
 

@@ -68,6 +68,18 @@ l'onglet, ce qu'il reste à faire une fois connecté) est poussé le 2026-12-17,
   `docs/superpowers/plans/2026-12-18-tunnel-numero-lot-3.md`) ; restent l'essai réel de Julien sous Windows (Chrome, Edge)
   et le panneau de la ligne de crédit, qui attend ses captures de la fenêtre du partenaire.
 
+## LE LIEN DU NUMÉRO POUR TOUTE IA (EN PRODUCTION LE 2026-12-25 ; RESTENT LES ESSAIS RÉELS ET CE QUE JULIEN TRANCHE)
+
+Une IA donne un lien et la page pose les questions, quelle que soit l'IA (plan
+`docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`). Les lots 1 à 3, le quota de `/mcp` et la porte OAuth sont en
+production depuis le 2026-12-25 ; le lot 4 (l'aide et le site) est poussé le 26. Récits au journal, jaunes dans `todo.md`. Reste :
+- **les essais réels 444 à 448** par Julien (`docs/prive/ESSAIS-REELS.md`), le 444 d'abord : un lien demandé à une IA qui n'est pas
+  Claude, ouvert et suivi jusqu'au numéro relié. Aucun lien sans mode n'a encore été ouvert sur un espace sans numéro ;
+- **la liste des outils d'une IA branchée**, à décider après l'essai 444 : `todo.md` ;
+- **« Quand Meta a fini et que notre page ne le sait pas »** (section du plan) : pas commencée, attend l'accord de Julien ;
+- **l'ouverture de la fenêtre de Meta sur un téléphone** : attend l'essai 391 de Julien, sur iPhone ;
+- **une clé d'API qu'une IA se crée sans clic** : question posée à Julien, `todo.md`.
+
 ## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (EN PRODUCTION LE 2026-12-18 ; RESTENT L'ESSAI RÉEL ET DEUX DÉCISIONS)
 
 Spec `docs/superpowers/specs/2026-12-17-essai-sans-carte-design.md`, plan

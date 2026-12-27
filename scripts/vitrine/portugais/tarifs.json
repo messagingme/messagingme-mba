@@ -1,5 +1,9 @@
 [
   {
+    "contexte": "<span class=\"masque\">Formule </span>",
+    "pt": "<span class=\"masque\">Plano </span>"
+  },
+  {
     "contexte": "<li><strong><span data-offre=\"base.envois-modeles-mois\">1&nbsp;000</span> modèles</strong> envoyés par mois</li>",
     "pt": "<li><strong><span data-offre=\"base.envois-modeles-mois\">1.000</span> modelos</strong> enviados por mês</li>"
   },

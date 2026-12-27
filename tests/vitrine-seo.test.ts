@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pageEnFiches } from '../src/agent/scrape';
 import { DROITS, PRIX_BUSINESS_HT_CENTIMES, PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES } from '../src/offres/offres';
 import { BRANCHER_SON_IA } from '../web/lib/demarrer';
 import { lire, pagesHtml, parAttribut, texte } from './vitrine-lecture';
@@ -199,5 +200,14 @@ describe('les prix du JSON-LD', () => {
       }
     }
     expect(vues).toEqual(expect.arrayContaining(['index.html', 'tarifs/index.html', 'en/index.html', 'en/pricing/index.html']));
+  });
+});
+
+describe('les cartes de prix', () => {
+  // Un agent IA fait une fiche par titre. Titrée « Business », la carte sortait huitième d'une recherche, et l'agent du site
+  // inventait ses contacts ; titrée « Formule Business », première (2026-12-26). Le mot est masqué à l'écran.
+  it('🔴 portent un titre qui se comprend seul, par le découpage que l’agent fait vraiment', () => {
+    const titres = pageEnFiches(lire('tarifs/index.html'), 'https://app.messagingme.fr/tarifs').map((f) => f.titre);
+    expect(titres).toEqual(expect.arrayContaining(['Free', 'Solo', 'Pro', 'Business', 'Entreprise'].map((n) => `Formule ${n}`)));
   });
 });

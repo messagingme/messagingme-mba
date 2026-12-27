@@ -37,6 +37,9 @@ export function texte(html: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** La page telle qu'on la voit : sans les mots que `site.css` masque à l'écran (« Formule » devant le nom d'une carte de prix). */
+export const vue = (html: string): string => html.replace(/<span class="masque">[^<]*<\/span>/g, '');
+
 /** Le contenu de chaque élément qui porte l'attribut `attr`, par valeur d'attribut. */
 export function parAttribut(html: string, attr: string): Array<{ valeur: string; contenu: string }> {
   const re = new RegExp(`<(\\w+)[^>]*\\s${attr}="([^"]+)"[^>]*>([\\s\\S]*?)</\\1>`, 'g');

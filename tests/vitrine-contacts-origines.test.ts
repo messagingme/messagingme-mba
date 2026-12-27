@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { FAQ } from '../src/aide/faq';
-import { lire, pagesHtml } from './vitrine-lecture';
+import { lire, pagesHtml, vue } from './vitrine-lecture';
 
 /**
  * CE QUE COMPTE LA LIMITE DE CONTACTS, DIT COMME LE CODE LE DÉCIDE (décisions de Julien du 2026-10-25, plan
@@ -29,7 +29,7 @@ function entre(html: string, debut: string, fin: string, ou: string): string {
 describe('la limite de contacts de Free, Pro et Business, dite comme le code la compte', () => {
   for (const [page, nomEntreprise] of [['tarifs/index.html', 'Entreprise'], ['en/pricing/index.html', 'Enterprise']] as const) {
     it(`${page} : la carte Free, la carte Pro et la question des limites`, () => {
-      const html = lire(page);
+      const html = vue(lire(page));
       const free = entre(html, '<h2 class="tarif-nom">Free</h2>', '<h2 class="tarif-nom">Pro</h2>', page);
       const pro = entre(html, '<h2 class="tarif-nom">Pro</h2>', '<h2 class="tarif-nom">Business</h2>', page);
       const business = entre(html, '<h2 class="tarif-nom">Business</h2>', `<h2 class="tarif-nom">${nomEntreprise}</h2>`, page);
