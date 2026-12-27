@@ -3493,6 +3493,7 @@
  "Option stopped by the agency": "Ajansın durdurduğu seçenek",
  "Option stopped: {0}": "Durdurulan seçenek: {0}",
  "Option taken by the agency": "Ajansın aldığı seçenek",
+ "Optional. Without it, your clients enter through {0}.": "İsteğe bağlı. Olmadan müşterileriniz {0} üzerinden girer.",
  "Optional: when the agent must simply stop, for example “if the customer insults it”. Each becomes an output of the agent block in the scenario, where you connect what happens next. Handing over to a human or starting a scenario have their own tools.": "İsteğe bağlı: temsilcinin doğrudan durması gereken durumlar, örneğin “müşteri hakaret ederse”. Her biri, senaryodaki temsilci bloğunda bir çıkış olur ve devamını oraya bağlarsınız. Bir insana devretmenin veya senaryo başlatmanın kendi araçları vardır.",
  "Options": "Seçenekler",
  "Options (at least 2)": "Seçenekler (en az 2)",

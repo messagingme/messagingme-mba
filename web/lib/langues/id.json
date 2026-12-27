@@ -3495,6 +3495,7 @@
  "Option stopped by the agency": "Opsi dihentikan oleh agensi",
  "Option stopped: {0}": "Opsi dihentikan: {0}",
  "Option taken by the agency": "Opsi diambil oleh agensi",
+ "Optional. Without it, your clients enter through {0}.": "Opsional. Tanpa itu, klien Anda masuk lewat {0}.",
  "Optional: when the agent must simply stop, for example “if the customer insults it”. Each becomes an output of the agent block in the scenario, where you connect what happens next. Handing over to a human or starting a scenario have their own tools.": "Opsional: kapan agen harus berhenti begitu saja, misalnya “jika pelanggan menghinanya”. Masing-masing menjadi keluaran blok agen di skenario, tempat Anda menyambungkan langkah berikutnya. Mengalihkan ke manusia atau memulai skenario memiliki alatnya sendiri.",
  "Options": "Opsi",
  "Options (at least 2)": "Opsi (minimal 2)",

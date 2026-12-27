@@ -3493,6 +3493,7 @@
  "Option stopped by the agency": "Opzione interrotta dall’agenzia",
  "Option stopped: {0}": "Opzione interrotta: {0}",
  "Option taken by the agency": "Opzione attivata dall’agenzia",
+ "Optional. Without it, your clients enter through {0}.": "Facoltativo. Senza, i suoi clienti entrano da {0}.",
  "Optional: when the agent must simply stop, for example “if the customer insults it”. Each becomes an output of the agent block in the scenario, where you connect what happens next. Handing over to a human or starting a scenario have their own tools.": "Facoltative: quando l’agente deve semplicemente fermarsi, per esempio «se il cliente lo insulta». Ognuna diventa un’uscita del blocco agente nello scenario, dove collega ciò che succede dopo. Passare a una persona o avviare uno scenario hanno i propri strumenti.",
  "Options": "Opzioni",
  "Options (at least 2)": "Opzioni (almeno 2)",

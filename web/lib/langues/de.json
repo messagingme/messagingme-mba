@@ -3493,6 +3493,7 @@
  "Option stopped by the agency": "Option von der Agentur beendet",
  "Option stopped: {0}": "Option beendet: {0}",
  "Option taken by the agency": "Option von der Agentur gebucht",
+ "Optional. Without it, your clients enter through {0}.": "Optional. Ohne eigene Domain öffnen Ihre Kunden {0}.",
  "Optional: when the agent must simply stop, for example “if the customer insults it”. Each becomes an output of the agent block in the scenario, where you connect what happens next. Handing over to a human or starting a scenario have their own tools.": "Optional: wann der Agent einfach aufhören muss, zum Beispiel „wenn der Kunde ihn beleidigt“. Jede Regel wird im Szenario zu einem Ausgang des Agentenblocks, an den Sie anschließen, was danach geschieht. Für die Übergabe an einen Menschen und den Start eines Szenarios gibt es eigene Tools.",
  "Options": "Optionen",
  "Options (at least 2)": "Optionen (mindestens 2)",

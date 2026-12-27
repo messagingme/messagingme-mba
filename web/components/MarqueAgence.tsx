@@ -63,12 +63,17 @@ export function MarqueAgence({ tenantId, nomAgence }: { tenantId: string; nomAge
         onPubliee={(m) => setMarque({ ...m, domaine: marque.domaine, domainePropre: marque.domainePropre })} />
       {/* `undefined` : une API d'avant 0383, qui n'a pas la route. */}
       {marque.domaine && marque.validee && marque.domainePropre !== undefined && (
-        <DomainePropre tenantId={tenantId} cible={`${marque.validee.sousDomaine}.${marque.domaine}`} ouvert={marque.domainePropre}
-          onChange={(domainePropre) => setMarque({ ...marque, domainePropre })} />
+        <div className={grilleCls}>
+          <DomainePropre tenantId={tenantId} cible={`${marque.validee.sousDomaine}.${marque.domaine}`} ouvert={marque.domainePropre}
+            onChange={(domainePropre) => setMarque({ ...marque, domainePropre })} />
+        </div>
       )}
     </div>
   );
 }
+
+/** Le formulaire et son aperçu ; le domaine propre s'aligne sur la même première colonne. */
+const grilleCls = 'grid gap-5 lg:grid-cols-[1fr_18rem]';
 
 /** Le domaine propre : l'agence copie un enregistrement chez son hébergeur, puis le serveur le lit et ouvre l'adresse. */
 function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string; cible: string; ouvert: string | null; onChange: (d: string | null) => void }) {
@@ -114,6 +119,8 @@ function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string
           <Bouton type="button" variante="secondaire" enCours={busy} disabled={busy} onClick={() => { void retirer(); }}>{t('Retirer mon domaine', 'Remove my domain')}</Bouton>
         </>
       ) : (
+        <>
+        <p className="text-sm text-ink-500">{t(`Facultatif. Sans lui, vos clients entrent par ${cible}.`, `Optional. Without it, your clients enter through ${cible}.`)}</p>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (propre !== '' && !busy) void jouer(async () => (await ouvrirDomaine(tenantId, propre)).domainePropre); }}>
           <div>
             <label htmlFor="domaine-nom" className="mb-1 block text-xs font-medium text-ink-500">{t('L’adresse que vos clients ouvriront', 'The address your clients will open')}</label>
@@ -130,6 +137,7 @@ function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string
           </div>
           <Bouton type="submit" enCours={busy} disabled={busy || propre === ''} data-testid="domaine-ouvrir">{t('Vérifier et ouvrir', 'Check and open')}</Bouton>
         </form>
+        </>
       )}
       {erreur && <MbaNotice kind="error" testid="domaine-refus">{erreur}</MbaNotice>}
     </section>
@@ -183,7 +191,7 @@ function Formulaire({ tenantId, nomAgence, depart, domaine, onPubliee }: {
 
   const libelle = 'mb-1 block text-xs font-medium text-ink-500';
   return (
-    <form className="grid gap-5 lg:grid-cols-[1fr_18rem]" onSubmit={(e) => { void envoyer(e); }} data-testid="marque-formulaire">
+    <form className={grilleCls} onSubmit={(e) => { void envoyer(e); }} data-testid="marque-formulaire">
       <div className={`${cardCls} space-y-4`}>
         <p className="text-sm text-ink-500">
           {t('Ce que vos clients verront à la place de notre nom. Vos changements sont en ligne dès que vous enregistrez.', 'What your clients will see instead of our name. Your changes go live as soon as you save.')}
