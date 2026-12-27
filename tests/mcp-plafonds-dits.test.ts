@@ -3,11 +3,12 @@ import { INSTRUCTIONS_MCP, instructionsMcp, refusDuPlafondDuJour, traiterMessage
 import { BlocsMcp } from '../src/mcp/saisie';
 import type { DepsMcp, OutilMcp } from '../src/mcp/outils';
 import { PAGE_TARIFS } from '../src/mcp/vente';
+import { instructionsOpenai } from '../src/mcp/openai';
 import { PLAFOND_JOUR_DES_LE, type EtatDuJour } from '../src/auth/plafond-jour';
 import {
   SEUIL_LIGNE_COMPLETE_PCT, adresseOffre, lignePlafondDuJour, phraseDesPlafondsPourUneIa, phrasePlafondDeLHeure, phrasePlafondDuJour,
 } from '../src/offres/refus';
-import { DROITS } from '../src/offres/offres';
+import { DROITS, appelsHorsVente } from '../src/offres/offres';
 import { config } from '../src/config';
 
 /**
@@ -67,7 +68,14 @@ type Agence = { role: 'agence'; suspendue: boolean; supportPrioritaire: boolean 
 function monter(o: { offre?: 'base' | 'solo' | 'pro'; agence?: Agence; offreIllisible?: boolean } = {}): DepsMcp {
   return {
     numero: { abonnement: async () => null, suiteDuPro: async () => null },
-    offres: { offreDe: async () => { if (o.offreIllisible) throw new Error('base muette'); return { offre: o.offre ?? 'base', droits: DROITS[o.offre ?? 'base'], agence: o.agence ?? null }; } },
+    // Comme en production (`PgOffresStore.offreDe`) : les droits d'un espace d'agence ou de marchand n'ont plus de plafond du jour.
+    offres: {
+      offreDe: async () => {
+        if (o.offreIllisible) throw new Error('base muette');
+        const droits = DROITS[o.offre ?? 'base'];
+        return { offre: o.offre ?? 'base', droits: o.agence ? { ...droits, limites: { ...droits.limites, ...appelsHorsVente(droits.limites) } } : droits, agence: o.agence ?? null };
+      },
+    },
     application: { filiere: async () => 'api' },
     journal: async () => {},
   } as unknown as DepsMcp;
@@ -146,20 +154,40 @@ describe('les instructions du serveur disent les plafonds à toute IA qui ouvre 
     }
   });
 
-  it('🔴 `initialize` les rend à un client direct, quelle que soit sa formule ; jamais à une agence, à son marchand, ni sur une offre illisible', async () => {
+  it('🔴 `initialize` les rend à un espace qui A un plafond du jour (la Free, le Solo) ; jamais à un Pro, à une agence, à son marchand, ni sur une offre illisible', async () => {
     await avecSolo(true, async () => {
-      for (const offre of ['base', 'solo', 'pro'] as const) {
+      for (const offre of ['base', 'solo'] as const) {
         const lues = await ouvrir(monter({ offre }));
         expect(lues.startsWith(`${INSTRUCTIONS_MCP} `), offre).toBe(true);
         expect(lues, offre).toContain('Free allows 100 calls an hour and 1,000 a day');
         expect(lues, offre).toContain('only a higher plan raises these limits.');
       }
+      // Un Pro n'a pas de plafond du jour : rien à lui dire.
+      expect(await ouvrir(monter({ offre: 'pro' }))).toBe(INSTRUCTIONS_MCP);
       expect(await ouvrir(monter({ agence: { role: 'agence', suspendue: false, supportPrioritaire: false } }))).toBe(INSTRUCTIONS_MCP);
       expect(await ouvrir(monter({ agence: { role: 'agence', suspendue: true, supportPrioritaire: false } }))).toBe(INSTRUCTIONS_MCP);
       expect(await ouvrir(monter({ agence: { role: 'marchand', nom: 'Une agence', nomSousLeWidget: null } }))).toBe(INSTRUCTIONS_MCP);
       expect(await ouvrir(monter({ offreIllisible: true }))).toBe(INSTRUCTIONS_MCP);
-      // Un client d'OpenAI lit les mêmes : elles ne portent rien à lui retirer.
-      expect(await ouvrir(monter(), { ...CLE, sansVente: true })).toBe(await ouvrir(monter()));
+    });
+  });
+
+  it('🔴 un client d’OpenAI ne lit ni les valeurs d’une formule, ni une formule nommée, ni `get_plan`, qu’il ne voit pas', async () => {
+    await avecSolo(true, async () => {
+      for (const instant of [AVANT, APRES]) {
+        const p = phraseDesPlafondsPourUneIa(instant, { sansOffre: true })!;
+        expect(p).toContain('are limited by the workspace plan, per hour and per day.');
+        expect(p).toContain('another plan raises these limits.');
+        expect(p).not.toMatch(/Free|Solo|Pro\b|get_plan|\b(100|250|1,000|5,000)\b|higher plan/);
+        expect(p).not.toMatch(/€|EUR|\$|http|\/offre|pricing/i);
+        expect(p).not.toMatch(SORTIE_GRATUITE);
+      }
+      // À l'ouverture de sa session : ses propres instructions (`instructionsOpenai`), puis cette phrase-là.
+      const lues = await ouvrir(monter(), { ...CLE, sansVente: true });
+      expect(lues.startsWith(`${instructionsOpenai(INSTRUCTIONS_MCP)} `)).toBe(true);
+      expect(lues).toContain('another plan raises these limits.');
+      expect(lues).not.toMatch(/Solo allows|Free allows|from Pro up|get_plan gives/);
+      // Un autre client garde la phrase entière.
+      expect(await ouvrir(monter())).toContain('Solo allows 250 calls an hour and 5,000 a day');
     });
   });
 });

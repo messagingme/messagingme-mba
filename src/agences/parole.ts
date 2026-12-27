@@ -60,5 +60,7 @@ export const ficheServie = (cle: string, p: Parole | null): boolean => p === nul
 /** Les entrées de la FAQ dans le même cas, et celles du plugin, qui porte notre nom. */
 const FAQ_TUE: ReadonlySet<string> = new Set([
   'numero-fourni', 'numero-britannique', 'espace-free-plein', 'resilier', 'ajouter-un-collegue', 'mettre-a-jour-le-plugin', 'serveur-ajoute-a-la-main',
+  // Les plafonds d'appels de nos formules : un marchand n'en a pas (`appelsHorsVente`), et il lirait nos formules et des chiffres faux pour lui.
+  'limites-d-appels',
 ]);
 export const entreeServie = (id: string, p: Parole | null): boolean => p === null || !FAQ_TUE.has(id);

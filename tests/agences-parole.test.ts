@@ -79,6 +79,12 @@ describe('les sources, telles que le client d’une agence les lit', () => {
     expect(ficheServie('choisir-mon-offre', null)).toBe(true);
   });
 
+  it('🔴 la FAQ des plafonds d’appels n’est pas servie chez un marchand : ces plafonds ne sont pas les siens', () => {
+    expect(FAQ.some((x) => x.id === 'limites-d-appels')).toBe(true);
+    expect(entreeServie('limites-d-appels', PAUL)).toBe(false);
+    expect(entreeServie('limites-d-appels', null)).toBe(true);
+  });
+
   it('🔴 la FAQ servie et les règles de WhatsApp non plus', () => {
     for (const e of FAQ.filter((x) => entreeServie(x.id, PAUL))) expect(source(entreeDeLaFaq(e.id)!, PAUL), e.id).not.toMatch(A_NOUS);
     expect(source(reglesPourLaConsole(), PAUL)).not.toMatch(A_NOUS);
