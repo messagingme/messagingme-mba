@@ -241,7 +241,9 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       // n'en a pas besoin ; une agence et ses marchands n'en ont plus (`appelsHorsVente`) ; et une offre que le cache n'a
       // pas pu lire se rend « entreprise », sans plafond : dans le doute, on se tait plutôt que de dire nos formules à la
       // marque d'un autre.
-      const horsVente = await Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.droits.limites.appelsJour === null, () => true);
+      // 🔴 `.catch`, et non un second argument de `.then` : une offre rendue sans ses droits lèverait DANS la lecture, et
+      // l'ouverture de la session échouerait pour une phrase d'information. Tout échec se tait.
+      const horsVente = await Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.droits.limites.appelsJour === null).catch(() => true);
       return ok(id, {
         protocolVersion: version,
         // `listChanged: false` : le catalogue est figé dans le code, `true` ferait attendre une notification qui ne

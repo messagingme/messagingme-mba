@@ -168,6 +168,9 @@ describe('les instructions du serveur disent les plafonds à toute IA qui ouvre 
       expect(await ouvrir(monter({ agence: { role: 'agence', suspendue: true, supportPrioritaire: false } }))).toBe(INSTRUCTIONS_MCP);
       expect(await ouvrir(monter({ agence: { role: 'marchand', nom: 'Une agence', nomSousLeWidget: null } }))).toBe(INSTRUCTIONS_MCP);
       expect(await ouvrir(monter({ offreIllisible: true }))).toBe(INSTRUCTIONS_MCP);
+      // Une offre rendue SANS ses droits (un câblage incomplet) : la session s'ouvre quand même, sans la phrase.
+      const sansDroits = { ...monter(), offres: { offreDe: async () => ({ offre: 'base', agence: null }) } } as unknown as DepsMcp;
+      expect(await ouvrir(sansDroits)).toBe(INSTRUCTIONS_MCP);
     });
   });
 
