@@ -7481,7 +7481,8 @@ par un `pfbid…` de 106 caractères : avec le défaut de 100, aucune modificati
 🔴 **Deux plafonds de débit, et 0 les désactive.** `RATE_LIMIT_USER_PAR_MINUTE` (clé = utilisateur, posé DANS
 `makeRequireAuth` donc hérité par tous les modules gardés) et `RATE_LIMIT_COUTEUX_PAR_MINUTE` (clé = ESPACE)
 sur import, aperçu, action en masse, purge, export, lancement de campagne, et les routes lourdes de la
-connaissance d'un agent (suppression en masse, import d'un document, aperçu et import d'un site), plus les outils MCP
+connaissance d'un agent (suppression en masse, import d'un document, aperçu et import d'un site), l'invitation d'un membre
+(celle de Compte & équipe comme celle d'une agence chez son client : chacune fait partir un e-mail), plus les outils MCP
 coûteux de l'agent IA, sur la MÊME instance (`Gardes.plafondCouteux`, ci-dessus). Mettre l'une à 0 est le levier
 d'urgence : un mauvais calibrage couperait la console de tous les clients, et un `--force-recreate` va plus
 vite qu'un déploiement de code. ⚠️ Le premier reste LOCAL À LA COPIE, délibérément (ci-dessous) ; le second compte
@@ -7905,7 +7906,13 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   vers le public (`src/agences/marque.pg.ts`). Les garde-fous sont automatiques (`src/agences/marque.ts` : adresses réservées, noms
   de WhatsApp, de Meta et le nôtre refusés), l'équipe est prévenue d'un nom, d'une adresse ou d'un logo neufs, et `/ops` retire
   une marque ; pour qu'elle ne soit pas republiée, il suspend l'agence.
-  Le mot de l'e-mail d'invitation ne porte aucun lien (`saisieMarque`) : l'e-mail part de notre domaine. L'icône passe par la même
+  Le mot de l'e-mail d'invitation ne porte aucun lien (`saisieMarque`) : l'e-mail part de notre domaine. 🔴 Ce qu'un nom ne contient
+  pas vit dans `src/lib/nom-presentable.ts` : une autre marque (lue collée, sans accent, par ses lettres sosies d'un autre alphabet
+  et ses chiffres mis pour une lettre ; « Meta » en mot entier), un lien (un nom de domaine nu suffit, une seule lettre devant le
+  point aussi), un numéro de téléphone, un mot qui mêle deux alphabets. La saisie de la marque refuse avec sa phrase ; l'ENVOI ne se
+  fie pas à elle (`nomPresentable`) : le nom qui signe un e-mail (`signatureDe`, la marque ou, sans elle, le nom de l'agence recopié
+  de celui de son espace) devient « Console » s'il ne passe pas, et l'e-mail d'invitation tait le nom de l'espace ou de qui invite
+  s'il ne passe pas (l'adresse de qui invite reste), dans les invitations de tous les espaces. L'icône passe par la même
   route que le logo. Une colonne publique de plus s'ajoute à `PUBLIQUES`, que lisent la page de connexion, l'offre et les e-mails.
   La marque habille, elle n'autorise jamais : aucune garde ne la lit. Le logo est un PNG ou un JPEG jugé sur ses octets, jamais un
   SVG. `GET /marque?hote=` répond pareil à une adresse inventée, à une marque retirée et à une agence suspendue. Les adresses
@@ -7917,7 +7924,10 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   les nôtres. `api.<domaine>` ne se retire plus après le premier message envoyé. Le CORS et les rapports CSP acceptent toute page
   `https://<un nom>.<domaine>` sans lire la base : le domaine est à nous, et un marchand entre encore quand la marque de son agence
   est retirée. Un mot de passe perdu ramène à la console d'où il a été demandé, si c'est une adresse OUVERTE (`consoleDeLaPage`), à la
-  neutre sinon : l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton.
+  neutre sinon : l'origine est écrite par l'appelant, et un nom libre du domaine recevrait un vrai jeton. 🔴 Et elle ne choisit que
+  parmi les consoles où LE COMPTE a un espace (`consoleDuCompte`, sur les espaces de ses comptes ouverts, `compteAReinitialiser`) :
+  la page d'une agence où il n'en a aucun ne choisit ni l'adresse ni la marque de son e-mail, qui part alors de notre console s'il
+  a un espace hors d'un marchand, sinon de celle de l'agence qui tient son espace.
 - 🔴 **Publier une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
   elle ne s'ouvre pas, la saisie est gardée et rien ne change en ligne. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
   `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et

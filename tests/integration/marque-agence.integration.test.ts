@@ -197,6 +197,51 @@ describe.skipIf(!url)('0377 : la marque d’une agence', () => {
     expect(await adresses.signature(marchand)).toMatchObject({ nom: 'Agence', couleur: null, logo: null, support: null });
   });
 
+  it('🔴 mot de passe perdu : la page ne choisit que parmi les consoles DU COMPTE, et un nom qui imite une autre marque ne signe rien', async () => {
+    const [paul, autre, sansMarque] = [await agence(), await agence(), await agence()];
+    const creer = async (prenom: string, de: { id: string } | null) => {
+      const { tenantId } = await new PgUserStore(pool).createTenantWithAdmin('itest-0377', { email: `${prenom}.${espaces.length}.${suffixe}@marque.invalid`, name: null, passwordHash: 'scrypt$aa$bb' });
+      espaces.unshift(tenantId); // effacé avant son agence
+      if (de) await pool.query(`update tenants set agence_id = $2, formule_agence = 'base', formule_agence_le = now() where id = $1`, [tenantId, de.id]);
+      return tenantId;
+    };
+    const [marchand, direct, sansNom] = [await creer('nina', paul), await creer('omar', null), await creer('rose', sansMarque)];
+    for (const [a, nom] of [[paul, 'perdu-paul'], [autre, 'perdu-autre']] as const) {
+      await marques.proposer(a.id, marque(`Marque ${nom}`, nom), null);
+      expect(await marques.valider(a.tenantId, (await de(a.id)).proposee!.version, 'ops@itest.invalid')).toBe('ok');
+    }
+    const adresses = new AdressesDesEspaces(pool, { APP_URL: 'https://console.nous.invalid', PUBLIC_API_URL: 'https://api.nous.invalid', DOMAINE_AGENCES: 'agences.invalid' });
+    const [PAUL, AUTRE, NOUS, NEUTRE] = [`https://perdu-paul-${suffixe}.agences.invalid`, `https://perdu-autre-${suffixe}.agences.invalid`, 'https://console.nous.invalid', 'https://connexion.agences.invalid'];
+
+    // La page de son agence, la nôtre ou aucune : elle choisit, comme avant.
+    expect(await adresses.consoleDuCompte(PAUL, [marchand])).toBe(PAUL);
+    for (const o of [NOUS, undefined, 'https://ailleurs.invalid']) expect(await adresses.consoleDuCompte(o, [marchand]), String(o)).toBe(NOUS);
+    expect(await adresses.consoleDuCompte(NEUTRE, [marchand])).toBe(NEUTRE);
+    // 🔴 La page d'une AUTRE agence ne choisit rien : le marchand garde la console de la sienne, tout autre compte la nôtre.
+    expect(await adresses.consoleDuCompte(AUTRE, [marchand])).toBe(PAUL);
+    expect(await adresses.consoleDuCompte(AUTRE, [marchand.toUpperCase()])).toBe(PAUL);
+    expect(await adresses.consoleDuCompte(AUTRE, [sansNom])).toBe(NEUTRE);
+    for (const compte of [[direct], [direct, marchand], [paul.tenantId], [paul.tenantId, marchand], []]) {
+      expect(await adresses.consoleDuCompte(AUTRE, compte), compte.join()).toBe(NOUS);
+    }
+    // Et l'e-mail prend la marque de cette console-là, jamais celle de la page.
+    expect((await adresses.signatureDeLaConsole(await adresses.consoleDuCompte(AUTRE, [marchand])))?.nom).toBe('Marque perdu-paul');
+    expect(await adresses.signatureDeLaConsole(await adresses.consoleDuCompte(AUTRE, [direct]))).toBeNull();
+    // L'autre agence garde sa page pour ses propres comptes.
+    expect(await adresses.consoleDuCompte(AUTRE, [autre.tenantId])).toBe(AUTRE);
+
+    // 🔴 Sans marque en ligne, c'est le nom de l'agence qui signe, recopié de celui de son espace : il passe le filet de l'envoi.
+    expect((await adresses.signature(sansNom))?.nom).toBe('Agence');
+    for (const nom of ['WhatsApp Business', 'Meta Business', 'Whats\u0410pp', 'paul-connexion.com', 'Rappelez le 06 12 34 56 78']) {
+      await pool.query('update agences set nom = $2 where id = $1', [sansMarque.id, nom]);
+      expect(await adresses.signature(sansNom), nom).toMatchObject({ nom: 'Console', couleur: null, logo: null, support: null });
+      expect(await adresses.nomDuProduit(sansNom), nom).toBe('Console');
+    }
+    // Une marque rangée avant ces règles : son nom tombe, sa couleur et son adresse d'aide restent.
+    await pool.query(`update agences_marques set nom = 'Facebook Ads' where agence_id = $1 and etat = 'validee'`, [paul.id]);
+    expect(await adresses.signature(marchand)).toMatchObject({ nom: 'Console', couleur: '#0066aa', support: 'aide@agence.invalid' });
+  });
+
   it('🔴 le domaine propre (0383) : un par agence, sa marque et ses seuls espaces ; retiré, il ne vaut plus rien', async () => {
     const [a, b] = [await agence(), await agence()];
     const D = `app.${suffixe}.invalid`;

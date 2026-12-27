@@ -84,8 +84,11 @@ export interface AuthRouteDeps extends MfaDeps {
   inscriptionPlafondHeure?: number;
   /** Base URL du front pour les liens d'email. */
   appUrl?: string;
-  /** La console d'où vient la demande (`AdressesDesEspaces.consoleDeLaPage`) : un mot de passe perdu y ramène. Absente : `appUrl`. */
-  consoleDeLaPage?(origine: string | undefined): Promise<string>;
+  /**
+   * La console où ramener ce compte pour un mot de passe perdu (`AdressesDesEspaces.consoleDuCompte`). 🔴 Elle prend les espaces du
+   * compte : la page qui demande ne choisit que parmi les siennes, jamais la marque de l'e-mail d'un autre. Absente : `appUrl`.
+   */
+  consoleDuCompte?(origine: string | undefined, tenantIds: readonly string[]): Promise<string>;
   /** Au nom de qui écrire, d'après cette console (`AdressesDesEspaces.signatureDeLaConsole`). Absente : au nôtre. */
   signatureDeLaConsole?(laConsole: string): Promise<Signature | null>;
   /** Ceux de ces espaces que la page d'où l'on se connecte ouvre (`AdressesDesEspaces.espacesDeLaPage`). Absente : tous. */
@@ -579,7 +582,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthRouteDeps, garde: G
         // l'adresse et n'ouvre aucun compte, et un membre réinvité qui a oublié son mot de passe doit pouvoir le reprendre.
         const compte = await deps.comptes.compteAReinitialiser(email); // null si inconnue, sans mdp ou tout révoqué
         if (compte) {
-          const laConsole = (await deps.consoleDeLaPage?.(req.headers.origin)) ?? deps.appUrl;
+          const laConsole = (await deps.consoleDuCompte?.(req.headers.origin, compte.espaces)) ?? deps.appUrl;
           const signature = (await deps.signatureDeLaConsole?.(laConsole)) ?? null;
           const raw = await deps.tokens.create('reset', compte.id, deps.resetTtlMs ?? 60 * 60 * 1000);
           journaliserMotDePasse(deps, compte.id, 'mot_de_passe.lien_demande');

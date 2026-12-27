@@ -3847,7 +3847,7 @@ async function main(): Promise<void> {
       comptes: userStore,
       tokens: authTokenStore,
       appUrl: config.APP_URL,
-      consoleDeLaPage: (origine) => adresses.consoleDeLaPage(origine),
+      consoleDuCompte: (origine, espaces) => adresses.consoleDuCompte(origine, espaces),
       signatureDeLaConsole: (laConsole) => adresses.signatureDeLaConsole(laConsole),
       espacesDeLaPage: (origine, espaces) => adresses.espacesDeLaPage(origine, espaces),
       resetTtlMs: config.RESET_TOKEN_TTL_MS,

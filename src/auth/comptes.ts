@@ -48,7 +48,7 @@ export interface ComptesAuthDep {
    * Le compte auquel rattacher un lien de réinitialisation, invitation en attente comprise : la réinitialisation prouve
    * l'adresse et n'ouvre rien. `langue` : celle de ses e-mails. `null` = adresse inconnue, sans mot de passe, ou tout révoqué. Absente : aucun lien.
    */
-  compteAReinitialiser?(email: string): Promise<{ id: string; langue: Langue } | null>;
+  compteAReinitialiser?(email: string): Promise<{ id: string; langue: Langue; espaces: readonly string[] } | null>;
   /** Ce que la page d'une invitation affiche avant tout geste. `null` = compte inconnu. */
   apercuInvitation?(userId: string): Promise<ApercuInvitation | null>;
   /**

@@ -2,6 +2,7 @@ import { libelleInvitant } from '../../web/lib/partage/invitation';
 import type { Langue } from '../../web/lib/partage/langues';
 import { auNomDe, type Signature } from '../agences/signature';
 import { escapeHtml } from '../crm/render';
+import { nomPresentable } from '../lib/nom-presentable';
 import { renderBrandedEmail } from '../support/email-templates';
 
 /**
@@ -188,8 +189,11 @@ const SANS_GOOGLE: Readonly<Record<Langue, { entrer: string; lien: string }>> = 
 export function emailInvitation(langue: Langue, i: Invitation, signature: Signature | null = null): EmailCompte {
   const t = signature === null ? INVITATION[langue] : { ...INVITATION[langue], ...SANS_GOOGLE[langue] };
   const n = (texte: string): string => auNomDe(texte, signature);
-  const qui = libelleInvitant(i.inviterName, i.inviterEmail);
-  const espace = (i.workspaceName ?? '').trim();
+  // 🔴 Le filet de l'envoi : le nom d'un membre et celui d'un espace se choisissent librement et arrivent chez une personne qui
+  // ne les a pas choisis. Un nom qui imite une autre marque, ou qui porte un lien ou un numéro, tombe : l'adresse de qui invite
+  // reste, la formule sans nom d'espace aussi.
+  const qui = libelleInvitant(nomPresentable(i.inviterName) ? i.inviterName : null, i.inviterEmail);
+  const espace = nomPresentable(i.workspaceName) ? i.workspaceName.trim() : '';
   const role = t.roles[i.role] ?? i.role;
   const gras = (v: string) => (v ? `<strong>${escapeHtml(v)}</strong>` : '');
   const titre = n(t.titre(espace));

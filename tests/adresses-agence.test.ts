@@ -65,6 +65,45 @@ describe('les adresses d’un espace', () => {
     expect(await monter('').adresses.consoleDeLaPage('https://paul.agences.exemple')).toBe('https://console.nous.test');
   });
 
+  it('🔴 mot de passe perdu : sans domaine d’agences, notre console sans rien lire ; avec, la page d’une autre agence ne choisit rien', async () => {
+    // Le détail des cas se joue sur une vraie base (`tests/integration/marque-agence.integration.test.ts`) : ici, ce que le
+    // code décide de ce que la base lui rend.
+    const sans = monter('');
+    expect(await sans.adresses.consoleDuCompte('https://paul.agences.exemple', [MARCHAND])).toBe('https://console.nous.test');
+    expect(sans.lectures()).toBe(0);
+
+    const pool = {
+      query: async (sql: string, params: unknown[]) => {
+        // « paul » et « autre » sont deux agences en ligne ; le compte n'a qu'un espace, marchand de Paul.
+        if (sql.startsWith('select 1')) return { rows: ['paul', 'autre'].includes(params[0] as string) ? [{}] : [] };
+        if (sql.startsWith('select t.id from tenants t')) return { rows: params[1] === 'paul' ? [{ id: MARCHAND }] : [] };
+        if (sql.includes('any($1::uuid[])')) return { rows: (params[0] as string[]).filter((id) => id === MARCHAND).map((id) => ({ id, sous_domaine: 'paul' })) };
+        throw new Error(`requête inattendue : ${sql}`);
+      },
+    };
+    const adresses = new AdressesDesEspaces(pool as never, { ...NOUS, DOMAINE_AGENCES: DOMAINE });
+    expect(await adresses.consoleDuCompte('https://paul.agences.exemple', [MARCHAND])).toBe('https://paul.agences.exemple');
+    expect(await adresses.consoleDuCompte('https://autre.agences.exemple', [MARCHAND])).toBe('https://paul.agences.exemple');
+    expect(await adresses.consoleDuCompte('https://autre.agences.exemple', [MARCHAND.toUpperCase()])).toBe('https://paul.agences.exemple');
+    // Un espace qui n'est pas celui d'un marchand, seul ou à côté : notre console.
+    for (const compte of [[DIRECT], [DIRECT, MARCHAND], []]) {
+      expect(await adresses.consoleDuCompte('https://autre.agences.exemple', compte), compte.join()).toBe('https://console.nous.test');
+    }
+  });
+
+  it('🔴 le nom qui signe un e-mail passe le filet de l’envoi : une autre marque, un lien ou un numéro laissent « Console »', async () => {
+    const ligne = { nom: 'Agence Paul', couleur: '#0066aa', email_support: 'aide@paul.test', logo_code: null, logo_mime: null, icone_code: null, icone_mime: null, accueil: null, menu_fonce: false, lien_aide: null, invitation: null };
+    const signer = async (rendue: object) => new AdressesDesEspaces({ query: async () => ({ rows: [rendue] }) } as never, { ...NOUS, DOMAINE_AGENCES: DOMAINE }).signature(MARCHAND);
+    expect(await signer({ agence: 'Agence', ...ligne })).toMatchObject({ nom: 'Agence Paul', support: 'aide@paul.test', domaine: DOMAINE });
+    // Sans marque en ligne (`nom` nul) : le nom de l'agence, recopié de celui de son espace.
+    expect((await signer({ agence: 'Agence Dupont', nom: null }))?.nom).toBe('Agence Dupont');
+    for (const agence of ['WhatsApp Business', 'Meta Business', 'Whats\u0410pp Support', 'connexion-espace.com', 'Rappelez le 06 12 34 56 78']) {
+      expect(await signer({ agence, nom: null }), agence).toMatchObject({ nom: 'Console', couleur: null, support: null });
+    }
+    // Une marque rangée avant ces règles : son nom tombe, le reste de sa marque demeure.
+    expect(await signer({ agence: 'Agence', ...ligne, nom: 'Facebook Ads' })).toMatchObject({ nom: 'Console', couleur: '#0066aa', support: 'aide@paul.test' });
+  });
+
   it('🔴 la console se relit à chaque invitation ; les liens servent une demi-minute, et une lecture ratée n’est pas gardée', async () => {
     let panne = false;
     const m = monter(DOMAINE, { panne: () => panne });

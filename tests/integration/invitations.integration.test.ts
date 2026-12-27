@@ -139,9 +139,15 @@ describe.skipIf(!url)('les invitations en attente, en base', () => {
     await pool.query('insert into identities (email, password_hash) values ($1, $2)', [v, 'scrypt$v5$ancien']);
     const invite = await users.createPending(t.tenantId, v, 'agent', '', t.userId);
     expect(await auth.findIdentity(v)).toBeNull();
-    expect(await users.compteAReinitialiser(v)).toEqual({ id: invite.id, langue: 'fr' });
+    // Ses espaces disent au nom de qui l'e-mail part : l'invitation en attente tant qu'elle n'a que cela…
+    expect(await users.compteAReinitialiser(v)).toEqual({ id: invite.id, langue: 'fr', espaces: [t.tenantId] });
     const ouvert = await espace('Espace à elle 5', v, 'scrypt$v5$ancien');
-    expect(await users.compteAReinitialiser(v)).toEqual({ id: ouvert.userId, langue: 'fr' });
+    // … puis ses comptes OUVERTS seuls : une invitation se pose sans son accord, elle ne choisit pas la marque de son e-mail.
+    expect(await users.compteAReinitialiser(v)).toEqual({ id: ouvert.userId, langue: 'fr', espaces: [ouvert.tenantId] });
+    const second = await espace('Espace à elle 5 bis', v, 'scrypt$v5$ancien');
+    expect((await users.compteAReinitialiser(v))?.espaces).toEqual([ouvert.tenantId, second.tenantId].sort());
+    await pool.query('update users set disabled_at = now() where id = $1', [second.userId]);
+    expect((await users.compteAReinitialiser(v))?.espaces).toEqual([ouvert.tenantId]);
     expect(await users.compteAReinitialiser(adresse('inconnue5'))).toBeNull();
   });
 

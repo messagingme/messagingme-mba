@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { INVISIBLE, LIEN, NUMERO, meleDeuxAlphabets, usurpe } from '../lib/nom-presentable';
 import { octetsDepuisDataUrl, typeImage } from '../rcs/image';
 
 /** Les règles de la marque d'une agence (0377), sans la base. */
@@ -15,12 +16,6 @@ const RESERVES = new Set([
   'mta-sts', 'ops', 'send', 'smtp', 'static', 'status', 'support', 'test', 'webhook', 'webhooks', 'widget', 'www',
 ]);
 
-/**
- * 🔴 La marque part en ligne sans relecture : ni son nom ni son adresse ne se font passer pour WhatsApp, pour Meta ou pour nous.
- * Le reste se retire après coup dans `/ops`.
- */
-const USURPE = /whats\s*-?app|facebook|instagram|messaging\s*-?me|^meta$/i;
-
 const canal = (v: number): number => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
 /** Le contraste WCAG d'une couleur `#rrggbb` avec le blanc : un bouton porte un texte blanc sur elle. */
 export function contrasteSurBlanc(couleur: string): number {
@@ -29,14 +24,6 @@ export function contrasteSurBlanc(couleur: string): number {
 }
 export const CONTRASTE_MIN = 4.5;
 
-/** Contrôle, format et largeur nulle (`src/user/nom-espace.ts`) : un texte invisible ou à l'envers. Le retour à la ligne reste permis. */
-const INVISIBLE = /(?!\n)[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0]/u;
-/**
- * 🔴 Une messagerie rend CLIQUABLE un nom de domaine nu (« connexion-espace.com »), sans `https` ni barre. Le nom et le mot de l'agence
- * partent dans des e-mails de NOTRE domaine d'envoi : aucun `mot.mot` n'y entre, quitte à refuser « prêt.Merci » sans espace.
- */
-const LIEN = /https?:|www[.。．｡]|[\p{L}\p{N}-]{2,}[.。．｡]\p{L}{2,}/iu;
-
 /** Un texte facultatif : vide, il n'y en a pas. */
 const facultatif = (max: number, trop: string) => z.string().trim().max(max, trop)
   .refine((v) => !INVISIBLE.test(v), 'Ce texte contient un caractère interdit.').nullable().default(null).transform((v) => v || null);
@@ -44,18 +31,24 @@ const facultatif = (max: number, trop: string) => z.string().trim().max(max, tro
 /**
  * Ce que l'agence publie. `logo` absent : le logo d'avant reste ; `null` : plus de logo. Chaque message est lu tel quel par
  * l'agence sous son formulaire.
+ *
+ * 🔴 La marque part en ligne sans relecture : ni son nom ni son adresse ne se font passer pour WhatsApp, pour Meta ou pour nous
+ * (`usurpe`), et son nom ne porte ni lien ni numéro. Ces règles vivent dans `src/lib/nom-presentable.ts`, que l'envoi d'un e-mail
+ * relit de son côté. Le reste se retire après coup dans `/ops`.
  */
 export const saisieMarque = z.object({
   nom: z.string().trim().min(1, 'Donnez le nom à afficher.').max(60, 'Le nom affiché tient en 60 caractères.')
     .refine((v) => !INVISIBLE.test(v) && !v.includes('\n'), 'Le nom affiché contient un caractère interdit.')
     .refine((v) => !LIEN.test(v), 'Le nom affiché ne porte pas d’adresse de site : écrivez « Paul », pas « paul.fr ».')
-    .refine((v) => !USURPE.test(v), 'Ce nom est celui d’une autre marque : prenez celui de votre agence.'),
+    .refine((v) => !NUMERO.test(v), 'Le nom affiché ne porte pas de numéro de téléphone.')
+    .refine((v) => !usurpe(v), 'Ce nom est celui d’une autre marque : prenez celui de votre agence.')
+    .refine((v) => !meleDeuxAlphabets(v), 'Le nom affiché mêle deux alphabets dans un même mot : écrivez chaque mot dans un seul.'),
   couleur: z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'La couleur s’écrit comme #0066aa.')
     .refine((v) => contrasteSurBlanc(v) >= CONTRASTE_MIN, 'Cette couleur est trop claire : un texte blanc ne s’y lit pas. Prenez-en une plus foncée.'),
   emailSupport: z.string().trim().toLowerCase().max(254, 'L’e-mail de support est trop long.').pipe(z.email('L’e-mail de support n’est pas une adresse valide.')),
   sousDomaine: z.string().trim().toLowerCase()
     .regex(/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/, 'L’adresse prend de 3 à 40 lettres sans accent, chiffres ou tirets, sans tiret au début ni à la fin.')
-    .refine((v) => !v.startsWith('xn--') && !RESERVES.has(v) && !USURPE.test(v), 'Cette adresse est réservée : choisissez-en une autre.'),
+    .refine((v) => !v.startsWith('xn--') && !RESERVES.has(v) && !usurpe(v), 'Cette adresse est réservée : choisissez-en une autre.'),
   logo: z.string().nullable().optional(),
   icone: z.string().nullable().optional(),
   accueil: facultatif(160, 'La phrase d’accueil tient en 160 caractères.'),
