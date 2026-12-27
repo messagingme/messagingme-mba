@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { A_TRAITER_SQL } from './store.pg';
+import { ATTEND_UN_MESSAGE_SQL } from './store.pg';
 import { FENETRE_SERVICE_MS } from '../workflow/engine';
 import { matchWaIdPredicat } from '../crm/contact-store.pg';
 import { estAdresseDeVisiteur } from '../crm/identity';
@@ -10,7 +10,7 @@ import { estAdresseDeVisiteur } from '../crm/identity';
  * Lecture seule, à part du magasin de l'Inbox, comme celui de l'API (`src/api/conversations-v1.pg.ts`) : la liste de la
  * console est sur le chemin chaud de l'écran, ces champs ne la concernent pas.
  *
- * Décision A : le dossier « À traiter » de la console (`A_TRAITER_SQL`, le même texte), restreint aux fils que tient
+ * Décision A : le dossier « À traiter » de la console (`ATTEND_UN_MESSAGE_SQL`, le même texte, donc sans les e-mails), restreint aux fils que tient
  * l'équipe (`app_human` : ceux de l'agent de Meta ont un robot qui répond), ni archivés, sans fin de parcours en attente
  * (`release_mba_apres_message`), d'un contact ni bloqué ni STOP. 🔴 STOP ET BLOQUÉ SE LISENT PAR LE NUMÉRO, comme les
  * routes d'envoi (`contactMuet` : `estDesabonneParWaId`, `isBlockedByWaId`), sur toute fiche du numéro : une conversation
@@ -49,7 +49,7 @@ export const CONTACT_JOIGNABLE_SQL = `ct.blocked_at is null
             )`;
 
 export const ATTEND_UN_HUMAIN_SQL = `c.control_owner = 'app_human'
-            and ${A_TRAITER_SQL}
+            and ${ATTEND_UN_MESSAGE_SQL}
             and c.archived_at is null
             and c.release_mba_apres_message is null
             and ${CONTACT_JOIGNABLE_SQL}`;

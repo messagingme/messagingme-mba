@@ -105,7 +105,7 @@ describe('les formes publiques', () => {
   });
 
   it('🔴 « À traiter » est le MÊME prédicat que l’Inbox (recopié pour ne pas toucher son chemin chaud)', () => {
-    expect(readFileSync('src/inbox/store.pg.ts', 'utf8')).toContain(`const A_TRAITER_SQL = \`${A_TRAITER_V1_SQL}\`;`);
+    expect(readFileSync('src/inbox/store.pg.ts', 'utf8')).toContain(`const ATTEND_UN_MESSAGE_SQL = \`${A_TRAITER_V1_SQL}\`;`);
   });
 
   it('qui tient le fil, en trois valeurs publiques', () => {

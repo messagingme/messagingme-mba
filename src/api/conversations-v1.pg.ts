@@ -17,7 +17,10 @@ import {
  * jointure sur `conversations` EST le contrôle (la RLS est contournée par le pooler).
  */
 
-/** « À traiter » : le MÊME prédicat que l'Inbox (`A_TRAITER_SQL`, `src/inbox/store.pg.ts`), recopié et tenu par un test. */
+/**
+ * « À traiter » : le MÊME prédicat que l'Inbox (`ATTEND_UN_MESSAGE_SQL`, `src/inbox/store.pg.ts`), recopié et tenu par un test. Sans les
+ * e-mails, que l'API publique ne montre pas.
+ */
 export const A_TRAITER_V1_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null`;
 
 /** Le dernier message WhatsApp du contact, par l'index `(conversation_id, created_at)` : la fenêtre de 24 h en part. */

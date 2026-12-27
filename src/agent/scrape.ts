@@ -76,7 +76,7 @@ const NOMMEES: Record<string, string> = {
  * Décodage des entités HTML, en une seule passe : une suite de `replace` finirait par rendre `<` à partir
  * de `&amp;lt;`, et la base de connaissance contiendrait une balise.
  */
-function decoder(s: string): string {
+export function decoder(s: string): string {
   return s.replace(/&(#\d{1,6}|#x[0-9a-f]{1,5}|[a-z]{2,8});/gi, (_brut, corps: string) => {
     const c = corps.toLowerCase();
     if (c.startsWith('#')) {

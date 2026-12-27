@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { estVisiteurSql } from '../crm/identity';
-import { A_TRAITER_SQL } from '../inbox/store.pg';
+import { ATTEND_UN_MESSAGE_SQL } from '../inbox/store.pg';
 import { formulairesDe, reponseDe, type ContenuDuSite } from './contenu';
 
 /** Un message tel que le panneau d'un visiteur le montre. */
@@ -47,7 +47,7 @@ export class PgLectureDuSite {
   /** Où en est le fil de ce visiteur ; `null` : il n'en a pas. */
   async etat(tenantId: string, visiteurId: string): Promise<EtatDuFil | null> {
     const r = await this.pool.query<{ robot: boolean; attend_equipe: boolean; muet_depuis_ms: number; vu_il_y_a_ms: number | null; page: string | null }>(
-      `select c.control_owner = 'app_workflow' as robot, (c.control_owner = 'app_human' and ${A_TRAITER_SQL}) as attend_equipe,
+      `select c.control_owner = 'app_workflow' as robot, (c.control_owner = 'app_human' and ${ATTEND_UN_MESSAGE_SQL}) as attend_equipe,
               (extract(epoch from now() - c.last_message_at) * 1000)::float8 as muet_depuis_ms,
               (extract(epoch from now() - c.visiteur_vu_le) * 1000)::float8 as vu_il_y_a_ms, c.visiteur_page as page
          from conversations c where ${SON_FIL}`,

@@ -23,6 +23,7 @@ import { debutDAdresseCherche } from '../../web/lib/partage/visiteur';
 import type { ContenuDuSite } from '../chat-site/contenu';
 import type { ContenuDuModele, ModeleRecu } from '../../web/lib/partage/contenu-modele';
 import { canalLu, type Canal } from '../../web/lib/partage/canaux';
+import { lireEmailsDuFil, type EmailDuFil } from '../email/fils.pg';
 import {
   CAUSE_MESSAGE_DU_CONTACT, HISTORIQUE_MAX, acteurSql, automatique, borner, colonnesAuteur,
   type AuteurDuChangement, type DetailConversation, type EvenementConversation, type QuiEvenement, type TypeEvenement,
@@ -244,7 +245,10 @@ export interface ConversationMessage {
   senderName?: string | null;
   /** Canal de cette bulle : le fil est unique par contact, c'est le message qui porte le tuyau emprunté.
    *  Optionnel : les faux de test qui omettent le champ restent valides (traités en WhatsApp). */
-  channel?: Canal;
+  /** `email` : un e-mail de `conversation_emails` (0394), que seuls l'Inbox et `get_messages` reçoivent. */
+  channel?: Canal | 'email';
+  /** Seulement sur un e-mail. */
+  email?: EmailDuFil;
   /**
    * Ce message porte-t-il un fichier chez Meta ? Un booléen, jamais l'identifiant : seul le serveur s'en sert
    * (l'URL de Meta exige notre jeton), l'écran doit seulement savoir s'il propose le fichier.
@@ -285,13 +289,13 @@ export interface ConversationMessage {
  * « Non lu » = un message entrant plus récent que la dernière ouverture du fil (`last_read_at` null = jamais
  * ouvert). Seul l'entrant compte, sinon chaque campagne rallumerait le compteur. Fragment partagé par la liste
  * et le compteur, pour que la pastille ne montre pas un nombre que la liste ignore. `c` = alias de
- * `conversations`.
+ * `conversations`. Un e-mail resté sans réponse compte aussi, sur la date que la conversation porte.
  */
-const UNREAD_SQL = `exists (
+const UNREAD_SQL = `(exists (
   select 1 from conversation_messages m
   where m.conversation_id = c.id and m.direction = 'in'
     and m.created_at > coalesce(c.last_read_at, to_timestamp(0))
-)`;
+) or c.email_a_traiter_le > coalesce(c.last_read_at, to_timestamp(0)))`;
 
 /**
  * Le dossier « À traiter », défini une fois : « quelqu'un attend quelque chose de nous ». Fragment partagé par
@@ -306,8 +310,16 @@ const UNREAD_SQL = `exists (
  *    humain, jusqu'à la première réponse d'un opérateur ;
  *  - et personne ne l'a marqué « Traité » : le prochain vrai message du contact efface ce statut, une réaction
  *    (👍) non.
+ *
+ * 🔴 Sans les e-mails : la page HubSpot, l'API publique et le panneau du chat du site lisent ce fragment, et n'en montrent aucun.
  */
-export const A_TRAITER_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null`;
+export const ATTEND_UN_MESSAGE_SQL = `c.control_owner <> 'app_workflow' and ((c.last_direction is not null and c.last_direction <> 'out') or c.escaladee_le is not null) and c.traitee_le is null`;
+
+/**
+ * Le dossier « À traiter » de l'Inbox : ce qui précède, ou un e-mail reçu auquel personne n'a répondu, MÊME si un scénario ou un agent IA
+ * suit le contact sur WhatsApp (décision de Julien du 2026-12-27 : le robot continue, l'e-mail attend l'équipe).
+ */
+export const A_TRAITER_SQL = `((${ATTEND_UN_MESSAGE_SQL}) or (c.email_a_traiter_le is not null and c.traitee_le is null))`;
 
 /**
  * Le dossier « Le client a répondu », défini une fois : le client a écrit AU MOINS UNE FOIS dans ce fil, qu'il réponde à
@@ -455,7 +467,7 @@ export const CONSOMMER_REMISE_MBA_SQL = `with accuse as (
        returning c.tenant_id, c.wa_id`;
 
 /** Ce qui désigne une conversation par `conversation_id`, et passe dans celle de WhatsApp quand un visiteur du site y continue (`reunirLesFils`). */
-export const SUIVENT_LE_FIL = ['conversation_messages', 'conversation_evenements', 'agent_actions', 'chat_site_suites'] as const;
+export const SUIVENT_LE_FIL = ['conversation_messages', 'conversation_evenements', 'agent_actions', 'chat_site_suites', 'email_fils', 'conversation_emails'] as const;
 /** Pourquoi l'agent de Meta perd un client que l'équipe suivait sur le site : la même phrase dans la frise, que le geste vienne de la réunion ou de sa liste. */
 export const CAUSE_EQUIPE_DU_LIVE_CHAT = automatique('l’équipe suivait déjà ce contact sur le Live Chat');
 
@@ -1141,6 +1153,7 @@ export class PgInboxStore implements InboxStore {
            control_owner = case when v.control_owner = 'app_human' then 'app_human' else c.control_owner end,
            control_changed_at = case when v.control_owner = 'app_human' then greatest(c.control_changed_at, v.control_changed_at) else c.control_changed_at end,
            escaladee_le = coalesce(c.escaladee_le, v.escaladee_le),
+           email_a_traiter_le = greatest(c.email_a_traiter_le, v.email_a_traiter_le),
            assigned_to = case when ${libre} then v.assigned_to else c.assigned_to end,
            assigned_group = case when ${libre} then v.assigned_group else c.assigned_group end,
            assigned_at = case when ${libre} then v.assigned_at else c.assigned_at end,
@@ -1661,7 +1674,8 @@ export class PgInboxStore implements InboxStore {
          update conversations c set ${colonne} = case when $3::boolean then now() else null end,
                 urgente_le = case when $3::boolean then null else c.urgente_le end,
                 urgente_par = case when $3::boolean then null else c.urgente_par end,
-                escaladee_le = case when $3::boolean then null else c.escaladee_le end${relance}
+                escaladee_le = case when $3::boolean then null else c.escaladee_le end,
+                email_a_traiter_le = case when $3::boolean then null else c.email_a_traiter_le end${relance}
            from (select id as avant_id, ${colonne} as avant_valeur, urgente_le as avant_urgente
                    from conversations where id = $1 and tenant_id = $2 for no key update) avant
           where c.id = avant.avant_id
@@ -2282,7 +2296,8 @@ export class PgInboxStore implements InboxStore {
        order by m.created_at, m.id limit 500`,
       [conversationId, apres?.at ?? null, apres?.id ?? null],
     );
-    return res.rows.map(messageDeLigne);
+    const emails = await lireEmailsDuFil(this.pool, conversationId, 500, { apres });
+    return melerParCurseur(res.rows.map(messageDeLigne), emails).slice(0, 500);
   }
 
   /**
@@ -2291,17 +2306,17 @@ export class PgInboxStore implements InboxStore {
    * sa fin (le serveur MCP résumait le passé en croyant lire le présent, 2026-10-03). Le tri à rebours porte les
    * deux mêmes colonnes, donc deux messages simultanés tombent du même côté de la coupe que dans `getMessages`.
    * ⚠️ Aucune garde d'espace ici, comme `getMessages` : l'appelant l'a posée avant (`getConversationContext`).
-   * `avecRepris` : mêlés aux messages repris de WhatsApp. Seule la lecture par l'équipe ou son Claude le demande : la carte
+   * `avecRepris` : mêlés aux messages repris de WhatsApp et aux e-mails. Seule la lecture par l'équipe ou son Claude le demande : la carte
    * HubSpot ne les montre pas (décision du 2026-12-22).
    */
   async getDerniersMessages(
     conversationId: string, n: number, avant?: { at: string; id: string }, o?: { avecRepris: true },
   ): Promise<ConversationMessage[]> {
     if (o?.avecRepris) {
-      const [ici, repris] = await Promise.all([
-        this.getDerniersMessages(conversationId, n, avant), this.getDerniersRepris(conversationId, n, avant),
+      const [ici, repris, emails] = await Promise.all([
+        this.getDerniersMessages(conversationId, n, avant), this.getDerniersRepris(conversationId, n, avant), lireEmailsDuFil(this.pool, conversationId, n, { avant }),
       ]);
-      return melerParCurseur(ici, repris).slice(-n);
+      return melerParCurseur(melerParCurseur(ici, repris), emails).slice(-n);
     }
     // `avant` (lot 13) : les `n` derniers messages ANTÉRIEURS à ce point, pour remonter un fil long page par page. La
     // comparaison de tuple suit exactement le tri, même à horodatage égal.
@@ -2537,7 +2552,8 @@ export class PgInboxStore implements InboxStore {
   async etatDesMessages(tenantId: string, conversationId: string): Promise<{ nombre: number; dernier: string | null } | null> {
     const res = await this.pool.query<{ n: string; dernier: string | null }>(
       `select (select count(*) from conversation_messages m where m.conversation_id = c.id)
-                + (select count(*) from messages_repris r where r.conversation_id = c.id) as n,
+                + (select count(*) from messages_repris r where r.conversation_id = c.id)
+                + (select count(*) from conversation_emails e where e.conversation_id = c.id) as n,
               (select m.id from conversation_messages m where m.conversation_id = c.id
                 order by m.created_at desc, m.id desc limit 1) as dernier
          from conversations c
@@ -2565,8 +2581,12 @@ export class PgInboxStore implements InboxStore {
             recus as (delete from conversation_messages m using cible where m.conversation_id = cible.id returning m.media_id),
             pieces as (update documents_contact d set wa_id = null, nom = null, a_effacer_le = now() from recus
                         where d.tenant_id = $2 and recus.media_id = 'site:' || d.code),
-            repris as (delete from messages_repris r using cible where r.conversation_id = cible.id returning 1)
-       select ((select count(*) from recus) + (select count(*) from repris))::int as n`,
+            repris as (delete from messages_repris r using cible where r.conversation_id = cible.id returning 1),
+            emails as (delete from conversation_emails e using cible where e.conversation_id = cible.id returning e.pieces),
+            jointes as (update documents_contact d set wa_id = null, nom = null, a_effacer_le = now()
+                         from emails cross join lateral jsonb_array_elements(emails.pieces) p
+                        where d.tenant_id = $2 and p->>'media' = 'site:' || d.code)
+       select ((select count(*) from recus) + (select count(*) from repris) + (select count(*) from emails))::int as n`,
       [conversationId, tenantId],
     );
     // Un compte à 0 ne dit pas si la conversation existe : une lecture scopée tranche, pour rendre 404.
@@ -2577,7 +2597,7 @@ export class PgInboxStore implements InboxStore {
     if (existe.rowCount === 0) return null;
     // Un visiteur du site : la page où il était part aussi (0388, que rien ne nomme pour un numéro).
     await this.pool.query(
-      `update conversations set last_preview = null${estAdresseDeVisiteur(existe.rows[0]!.wa_id) ? ', visiteur_page = null' : ''} where id = $1 and tenant_id = $2`,
+      `update conversations set last_preview = null, email_a_traiter_le = null${estAdresseDeVisiteur(existe.rows[0]!.wa_id) ? ', visiteur_page = null' : ''} where id = $1 and tenant_id = $2`,
       [conversationId, tenantId],
     );
     return res.rows[0]?.n ?? 0;
@@ -2757,8 +2777,9 @@ export class PgInboxStore implements InboxStore {
          update conversations set last_message_at = now(), last_preview = $2, last_direction = 'out',
            control_changed_at = case when $11::boolean and control_owner = 'app_human'
                                      then now() else control_changed_at end,
-           -- La première réponse de l'équipe clôt l'escalade ; un automate ne la clôt pas.
+           -- La première réponse de l'équipe clôt l'escalade, et l'attente d'un e-mail ; un automate ne les clôt pas.
            escaladee_le = case when $11::boolean then null else escaladee_le end,
+           email_a_traiter_le = case when $11::boolean then null else email_a_traiter_le end,
            analysis_status = case when analysis_status in ('done', 'failed', 'hors_offre') then 'pending' else analysis_status end
          where id = $1 and exists (select 1 from inserted)
          returning id

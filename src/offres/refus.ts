@@ -52,7 +52,7 @@ const LIBELLE_FONCTION: Record<Fonction, string> = {
   crm: 'les connecteurs Salesforce, Dynamics et Batch', rcs: 'le RCS', performance_lab: 'le Performance Lab', console: 'la console complète',
   widget_personnalise: 'le widget personnalisable', groupes: 'les groupes de l’Inbox',
   hubspot: 'HubSpot', analyse_avancee: 'l’analyse des conversations dans les automations, le ciblage et les statistiques',
-  tableaux: 'les tableaux de bord personnalisés',
+  tableaux: 'les tableaux de bord personnalisés', email_aller_retour: 'la réception des réponses par e-mail dans l’Inbox',
 };
 
 /** Un nombre écrit à la française (« 5 000 contacts ») : la phrase est lue par une personne, ou redite par Claude. */

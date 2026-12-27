@@ -222,6 +222,11 @@ export class AdressesDesEspaces {
   /** Les routes d'API distribuées : `/w/`, `/widget/`, `/f/`. */
   readonly api: AdresseParEspace = async (tenantId) => (await this.neutreDe(tenantId)) ?? this.notres.avecPrefixe;
 
+  /** Le domaine des adresses de réponse des e-mails d'un espace : `notre`, ou celui des agences pour un de leurs marchands. */
+  readonly domaineReponses = async (tenantId: string, notre: string): Promise<string> => (
+    (await this.neutreDe(tenantId)) === null ? notre : `reponses.${this.config.DOMAINE_AGENCES}`
+  );
+
   /** Toutes les racines que nous servons : un lien qui commence par l'une est déjà le nôtre, quel que soit son espace. */
   get racines(): readonly string[] {
     return this.neutre === null ? [this.notres.racine] : [this.notres.racine, this.neutre];

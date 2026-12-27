@@ -18,7 +18,7 @@ import { prixEn } from './prix';
 export const FONCTIONS_OFFRE = [
   'inbox', 'scenarios', 'statistiques', 'agent_meta', 'aide', 'assistants', 'analyse', 'publicites', 'email', 'chaines',
   'crm', 'rcs', 'performance_lab', 'console', 'widget_personnalise', 'groupes',
-  'hubspot', 'analyse_avancee', 'tableaux',
+  'hubspot', 'analyse_avancee', 'tableaux', 'email_aller_retour',
 ] as const;
 export type FonctionOffre = (typeof FONCTIONS_OFFRE)[number];
 
@@ -540,7 +540,8 @@ export function libelleFonction(f: FonctionOffre, t: (fr: string, en: string) =>
     analyse: ['Analyse des conversations', 'Conversation analysis'],
     analyse_avancee: ['L’analyse dans les automations, le ciblage et les statistiques', 'Analysis in automations, targeting and statistics'],
     publicites: ['Publicités', 'Ads'],
-    email: ['E-mail', 'Email'],
+    email: ['Envoi d’e-mails', 'Sending emails'],
+    email_aller_retour: ['Réponses par e-mail dans l’Inbox', 'Email replies in the Inbox'],
     chaines: ['Chaînes', 'Channels'],
     hubspot: ['HubSpot', 'HubSpot'],
     crm: ['Salesforce, Dynamics et Batch', 'Salesforce, Dynamics and Batch'],

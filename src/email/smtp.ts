@@ -11,6 +11,24 @@ export interface SmtpMessage {
   subject: string;
   text?: string;
   html?: string;
+  /** L'adresse de réponse de CE message, à la place de celle de la boîte (`src/email/aller-retour.ts`). */
+  replyTo?: string;
+  /** Le message auquel on répond, et ceux d'avant : la boîte du destinataire garde le fil. */
+  inReplyTo?: string;
+  references?: string;
+}
+
+/** Les en-têtes de réponse d'un message, les mêmes en SMTP et par Gmail. */
+export function entetesDeReponse(account: DecryptedEmailAccount, msg: SmtpMessage): {
+  replyTo?: string | { name: string; address: string }; inReplyTo?: string; references?: string;
+} {
+  // L'adresse d'un fil est illisible : elle porte le nom de la boîte.
+  const replyTo = msg.replyTo !== undefined ? { name: account.fromName ?? account.fromAddress, address: msg.replyTo } : account.replyTo;
+  return {
+    ...(replyTo ? { replyTo } : {}),
+    ...(msg.inReplyTo ? { inReplyTo: msg.inReplyTo } : {}),
+    ...(msg.references ? { references: msg.references } : {}),
+  };
 }
 
 /**
@@ -51,7 +69,7 @@ export async function sendSmtpEmail(
     to: msg.to,
     // Posé seulement s'il y a des destinataires cachés : les tests comparent l'objet remis à nodemailer au caractère près.
     ...(msg.bcc && msg.bcc.length > 0 ? { bcc: msg.bcc } : {}),
-    replyTo: account.replyTo ?? undefined,
+    ...entetesDeReponse(account, msg),
     subject: msg.subject,
     text: msg.text,
     html: msg.html,

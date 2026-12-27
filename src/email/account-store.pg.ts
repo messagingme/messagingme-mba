@@ -7,7 +7,7 @@ import { langueDeLaPersonne } from './langue-personne.pg';
 import type { Langue } from '../../web/lib/partage/langues';
 
 const COLS = `id, tenant_id, fournisseur, acces_retire_le, label, host, port, secure, username, from_address, from_name, reply_to,
-  verified_at, created_at`;
+  reponses_dans_inbox, verified_at, created_at`;
 
 /** Forme brute d'une ligne `email_accounts` (colonnes de COLS, jamais le secret). */
 interface EmailAccountRow {
@@ -23,6 +23,7 @@ interface EmailAccountRow {
   from_address: string;
   from_name: string | null;
   reply_to: string | null;
+  reponses_dans_inbox: boolean;
   verified_at: Date | null;
   created_at: Date;
 }
@@ -47,6 +48,7 @@ function toAccount(r: EmailAccountRow): EmailAccount {
     fromAddress: r.from_address,
     fromName: r.from_name,
     replyTo: r.reply_to,
+    reponsesDansInbox: r.reponses_dans_inbox,
     verifiedAt: r.verified_at ? r.verified_at.toISOString() : null,
     createdAt: r.created_at.toISOString(),
   };
@@ -89,11 +91,11 @@ export class PgEmailAccountStore {
   async create(tenantId: string, input: EmailAccountInput): Promise<EmailAccount> {
     const { rows } = await this.pool.query<EmailAccountRow>(
       `insert into email_accounts
-         (tenant_id, label, host, port, secure, username, password_enc, from_address, from_name, reply_to)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning ${COLS}`,
+         (tenant_id, label, host, port, secure, username, password_enc, from_address, from_name, reply_to, reponses_dans_inbox)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning ${COLS}`,
       [tenantId, input.label, input.host, input.port, input.secure, input.username,
        encryptSecret(input.password, config.ENCRYPTION_KEY), input.fromAddress,
-       input.fromName ?? null, input.replyTo ?? null],
+       input.fromName ?? null, input.replyTo ?? null, input.reponsesDansInbox ?? false],
     );
     return toAccount(rows[0]!);
   }
@@ -112,6 +114,7 @@ export class PgEmailAccountStore {
     if (patch.fromAddress !== undefined) push('from_address', patch.fromAddress);
     if (patch.fromName !== undefined) push('from_name', patch.fromName);
     if (patch.replyTo !== undefined) push('reply_to', patch.replyTo);
+    if (patch.reponsesDansInbox !== undefined) push('reponses_dans_inbox', patch.reponsesDansInbox);
     // Patch vide : pas d'UPDATE, on relit l'état actuel pour rendre la même forme.
     if (sets.length === 0) return this.getById(tenantId, id);
     sets.push('updated_at=now()');
@@ -128,13 +131,13 @@ export class PgEmailAccountStore {
    * Range une boîte Gmail connectée par OAuth (`src/http/email.ts`). Le jeton de rafraîchissement est chiffré ici, comme
    * un mot de passe SMTP ; l'adresse du compte, vérifiée par Google, devient l'identifiant ET l'adresse d'envoi.
    */
-  async creerGmail(tenantId: string, e: { label: string; email: string; jeton: string }): Promise<EmailAccount> {
+  async creerGmail(tenantId: string, e: { label: string; email: string; jeton: string; reponsesDansInbox: boolean }): Promise<EmailAccount> {
     const email = e.email.trim().toLowerCase();
     const { rows } = await this.pool.query<EmailAccountRow>(
       `insert into email_accounts
-         (tenant_id, fournisseur, label, host, port, secure, username, password_enc, from_address)
-       values ($1, 'gmail', $2, $3, 443, true, $4, $5, $4) returning ${COLS}`,
-      [tenantId, e.label, HOTE_API_GMAIL, email, encryptSecret(e.jeton, config.ENCRYPTION_KEY)],
+         (tenant_id, fournisseur, label, host, port, secure, username, password_enc, from_address, reponses_dans_inbox)
+       values ($1, 'gmail', $2, $3, 443, true, $4, $5, $4, $6) returning ${COLS}`,
+      [tenantId, e.label, HOTE_API_GMAIL, email, encryptSecret(e.jeton, config.ENCRYPTION_KEY), e.reponsesDansInbox],
     );
     return toAccount(rows[0]!);
   }

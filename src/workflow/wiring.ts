@@ -2,6 +2,9 @@ import { PgDocumentsContact } from '../documents/store.pg';
 import { recopierDocumentDonne, telechargerDocumentProduction } from '../documents/recopie';
 import type { Pool } from 'pg';
 import { AdressesDesEspaces } from '../agences/adresses';
+import { PgEmailAccountStore } from '../email/account-store.pg';
+import { envoyerMailDuBloc, type DepsAllerRetour } from '../email/aller-retour';
+import { PgFilsEmail } from '../email/fils.pg';
 import { config } from '../config';
 import type { PgWorkflowRunStore } from './run-store.pg';
 import { creerAppelHttpScenario } from './appel-http';
@@ -425,6 +428,14 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
    */
   /** Un accès Gmail retiré ou un plafond atteint, au journal des erreurs système (plan 2026-12-06-gmail-smtp-email.md). */
   const noterEchecsGmail = creerNoteurEchecsGmail(new PgJournalAppels(pool));
+  const boitesEmail = new PgEmailAccountStore(pool);
+  const allerRetourEmail: DepsAllerRetour = {
+    // Le réglage se lit à chaque envoi, hors du cache du résolveur : l'éteindre vaut tout de suite dans les workers aussi.
+    rangeLesReponses: async (tenant, id) => (await boitesEmail.getById(tenant, id))?.reponsesDansInbox === true
+      && (await offres.offreDe(tenant)).droits.fonctions.has('email_aller_retour'),
+    domaine: (tenant) => adresses.domaineReponses(tenant, config.EMAIL_REPONSES_DOMAINE),
+    fils: new PgFilsEmail(pool),
+  };
   const sendEmail = async (tenant: string, waId: string, action: SendEmailAction): Promise<string | void> => {
     const template = await emailTemplates.getById(tenant, action.templateId);
     if (!template) {
@@ -442,25 +453,23 @@ export function buildWorkflowRuntime(deps: WorkflowRuntimeDeps) {
     // base -> objet vide (variables système à null).
     const contact = await contactStore.getResolvableByPhone(tenant, waId);
     const vars = contactVars(contact ?? {});
-    const adresses = adressesDestinataires(action.to, vars);
-    if (adresses.length === 0) {
+    const destinataires = adressesDestinataires(action.to, vars);
+    if (destinataires.length === 0) {
       // eslint-disable-next-line no-console
       console.error(`workflow sendEmail: aucun destinataire résolu pour ${waId} (${tenant}), envoi ignoré`);
       // Typiquement : le bloc vise le champ « mail », vide, alors que le contact a « email ».
       return 'aucune adresse : le champ choisi est vide sur cette fiche contact';
     }
     const html = template.format === 'html';
-    // 🔴 Le 1er en « À », les suivants en copie cachée : les destinataires peuvent être des clients, et les
-    // mettre tous en « À » exposerait leurs adresses les uns aux autres (fuite de données personnelles).
-    const [premier, ...caches] = adresses;
     try {
-      await send({
-        to: premier as string,
-        ...(caches.length > 0 ? { bcc: caches } : {}),
-        subject: renderText(template.subject, vars, { html: false }),
-        ...(html
-          ? { html: renderText(template.body, vars, { html: true }) }
-          : { text: renderText(template.body, vars, { html: false }) }),
+      await envoyerMailDuBloc(allerRetourEmail, send, {
+        tenantId: tenant, waId, emailAccountId: action.emailAccountId, adresses: destinataires, emailDuContact: vars.email,
+        message: {
+          subject: renderText(template.subject, vars, { html: false }),
+          ...(html
+            ? { html: renderText(template.body, vars, { html: true }) }
+            : { text: renderText(template.body, vars, { html: false }) }),
+        },
       });
     } catch (err) {
       // L'échec remonte toujours à l'exécuteur (best-effort, compté) ; Gmail y ajoute sa ligne nommée au journal des erreurs.

@@ -460,6 +460,13 @@ export const schema = z.object({
    */
   RESEND_WEBHOOK_SECRET: z.string().default(''),
   /**
+   * Les réponses aux e-mails des scénarios (`src/http/webhook-email.ts`). Le secret est partagé avec le Worker de réception
+   * (`ops/cloudflare/reception-email/`) ; vide, la porte refuse tout et le réglage d'une boîte ne s'allume pas. Posé sur l'API seule.
+   */
+  EMAIL_ENTRANT_SECRET: z.string().trim().default(''),
+  /** Le domaine des adresses de réponse, chez nous. Celui des espaces d'agence se dérive de `DOMAINE_AGENCES`. */
+  EMAIL_REPONSES_DOMAINE: z.string().trim().toLowerCase().default('reponses.messagingme.app'),
+  /**
    * La clé SECRÈTE du widget Cloudflare Turnstile (lot identité B) : le défi anti-robot de la demande d'un lien
    * d'inscription, vérifié par l'API. Vide -> pas de défi, les plafonds seuls. Posée par Julien (conteneur et
    * `.env.prod`), APRÈS la clé du site dans la console (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`), sinon chaque demande arrive

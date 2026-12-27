@@ -52,6 +52,7 @@
     "papaparse": "^5.7.2",
     "pg": "^8.22.0",
     "pg-boss": "^12.25.1",
+    "postal-mime": "^4.3.1",
     "qrcode": "^1.5.4",
     "quickjs-emscripten": "^0.32.0",
     "secure-json-parse": "^4.1.0",

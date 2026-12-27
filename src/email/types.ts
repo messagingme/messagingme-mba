@@ -20,6 +20,8 @@ export interface EmailAccount {
   fromAddress: string;
   fromName: string | null;
   replyTo: string | null;
+  /** Les réponses des contacts arrivent dans leur conversation de l'Inbox (`src/email/aller-retour.ts`), à la place de `replyTo`. */
+  reponsesDansInbox: boolean;
   verifiedAt: string | null;
   createdAt: string;
 }
@@ -42,6 +44,7 @@ export interface EmailAccountInput {
   fromAddress: string;
   fromName?: string | null;
   replyTo?: string | null;
+  reponsesDansInbox?: boolean;
 }
 
 /** Mise à jour : le mot de passe n'est re-chiffré que s'il est fourni. */

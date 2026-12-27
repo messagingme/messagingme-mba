@@ -46,6 +46,9 @@ export const FONCTIONS = [
   // « Mes tableaux » : les tableaux enregistrés d'un scénario et ses compteurs bloc par bloc (spec Business, lot 2). Business
   // (4 tableaux, `Limites.tableaux`) et Entreprise ; `performance_lab` garde la Synthèse et l'écran d'analyse, l'Entreprise seule.
   'tableaux',
+  // Recevoir dans l'Inbox les réponses aux e-mails d'un scénario, et y répondre (spec Business, lot 3) : Business et
+  // Entreprise. `email`, l'envoi seul, reste au Pro.
+  'email_aller_retour',
 ] as const;
 export type Fonction = (typeof FONCTIONS)[number];
 
@@ -154,11 +157,11 @@ const MO = 1024 * 1024;
  * l'e-mail et les assistants de configuration (décision de Julien du 2026-11-20 : un Pro arrivait sur l'écran de son agent
  * IA devant un cadenas, l'assistant de construction en étant l'onglet d'entrée ; celui du MBA reste derrière l'écran du
  * MBA, fermé en Pro). L'agent de Meta, l'assistant d'aide, le widget personnalisable, les groupes, HubSpot, l'analyse de
- * chaque conversation et « Mes tableaux » font le Business ; l'analyse qui sert ailleurs (`analyse_avancee`), les
+ * chaque conversation, « Mes tableaux » et l'e-mail aller-retour font le Business ; l'analyse qui sert ailleurs (`analyse_avancee`), les
  * publicités, les chaînes, les autres CRM, le RCS et le reste du Performance Lab, l'Entreprise.
  */
 const FONCTIONS_PRO: readonly Fonction[] = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
-const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux'];
+const FONCTIONS_BUSINESS: readonly Fonction[] = [...FONCTIONS_PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux', 'email_aller_retour'];
 
 export const DROITS: Readonly<Record<Offre, Droits>> = {
   base: {

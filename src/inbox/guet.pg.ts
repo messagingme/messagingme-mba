@@ -24,7 +24,7 @@ const OUVERTE_LE = `coalesce(c.last_read_at, to_timestamp(0))`;
 
 /**
  * CE QUI FAIT SONNER LA CONSOLE, quel que soit le canal. « Attend un humain » est la règle de la page HubSpot : un fil auquel un robot va
- * répondre ne sonne pas. Et il concerne cette personne, comme sa pastille.
+ * répondre ne sonne pas. Un e-mail reçu, si : aucun robot n'y répond. Et il concerne cette personne, comme sa pastille.
  *
  * L'attente part de l'escalade, sinon du premier message resté sans réponse, que personne n'a encore ouverts : qui insiste ne sonne pas une
  * seconde fois, et un « merci » lu sans y répondre ne rend pas muette la question d'après. Une réaction (👍) ne demande rien.
@@ -46,12 +46,16 @@ export class PgGuetInbox {
          select id from conversations where tenant_id = $1 and control_owner <> 'app_workflow' and control_changed_at > ${RECENT}
        ), attendent as (
          select c.id, c.wa_id, ct.profile_name as nom, left(c.last_preview, 140) as apercu,
-                case when c.escaladee_le > ${OUVERTE_LE} then c.escaladee_le
-                     else ${premierSansReponse('c.id', ` and m.type is distinct from 'reaction' and m.created_at > ${OUVERTE_LE}`)} end as depuis
+                greatest(
+                  case when not (${ATTEND_UN_HUMAIN_SQL}) then null
+                       when c.escaladee_le > ${OUVERTE_LE} then c.escaladee_le
+                       else ${premierSansReponse('c.id', ` and m.type is distinct from 'reaction' and m.created_at > ${OUVERTE_LE}`)} end,
+                  case when c.email_a_traiter_le > ${OUVERTE_LE} and c.archived_at is null and ct.blocked_at is null then c.email_a_traiter_le end
+                ) as depuis
            from bougees b
            join conversations c on c.id = b.id
            left join contacts ct on ct.id = c.contact_id
-          where c.tenant_id = $1 and ${concerne} and ${ATTEND_UN_HUMAIN_SQL}
+          where c.tenant_id = $1 and ${concerne}
        )
        select * from attendent where depuis > ${RECENT} and depuis < ${LAISSE_LE_TEMPS_DE_LIRE} order by depuis desc, id desc limit 1`,
       params,

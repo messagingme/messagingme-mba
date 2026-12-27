@@ -5,7 +5,7 @@ import { ConnexionGoogleRefusee, type JetonsGoogle } from '../google/oauth';
 import { DELAI_GOOGLE_MS, GoogleRejouable, type HttpGoogle, type ReponseGoogle } from '../google/http';
 import type { JournalAppels } from '../agent/catalog';
 import type { DecryptedEmailAccount } from './types';
-import type { SmtpMessage } from './smtp';
+import { entetesDeReponse, type SmtpMessage } from './smtp';
 import type { PreparedEmailSender } from './resolver';
 
 /**
@@ -61,7 +61,7 @@ export async function compilerMessageBrut(account: DecryptedEmailAccount, msg: S
     from: account.fromName ? { name: account.fromName, address: account.fromAddress } : account.fromAddress,
     to: msg.to,
     ...(msg.bcc && msg.bcc.length > 0 ? { bcc: msg.bcc } : {}),
-    ...(account.replyTo ? { replyTo: account.replyTo } : {}),
+    ...entetesDeReponse(account, msg),
     subject: msg.subject,
     ...(msg.text !== undefined ? { text: msg.text } : {}),
     ...(msg.html !== undefined ? { html: msg.html } : {}),
