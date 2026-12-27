@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : un agent IA ne perd plus la réponse écrite à côté d'un appel d'outil
+
+Vu en éprouvant l'agent IA du site sur ses prix, une fois sur une vingtaine d'essais : à une question de prix en portugais, seules les trois
+questions de qualification sont parties, sans le prix. Même cause que le 2026-12-06, dont le repli ne traitait qu'un symptôme.
+
+- **La cause** : le modèle (Claude Haiku 4.5) répondait dans la même réponse qu'un appel d'outil. Ce texte n'est jamais envoyé, mais la boucle le
+  lui rendait dans l'historique, à côté de l'appel. Il croyait donc avoir répondu et ne rendait que la suite. Le repli du 2026-12-06 ne joue que
+  si le texte final est vide : il ne l'était pas.
+- **Correctif** (`src/agent/brain.gateway.ts`, une ligne) : le message `assistant` rendu au modèle garde ses appels, son texte devient `null`.
+  C'est la forme qu'il avait déjà quand le modèle appelle un outil sans écrire. Le repli reste. Coller les deux textes a été écarté : celui d'à
+  côté est écrit avant le résultat de l'outil, donc parfois démenti par lui.
+- **Hors de cause** : le CSM de la console garde ce texte dans son fil, et c'est juste, la personne le voit à l'écran.
+- **Test** : un faux modèle qui ne redit que ce qui manque à son historique ; il échoue sans le correctif, avec le symptôme exact (les questions
+  sans le prix). Une relecture indépendante, sans point bloquant : trois formulations qui promettaient le comportement du modèle, resserrées.
+- **En production le jour même à 14 h 37** (déploiement 52113418700, commit `20a45066a`, sans migration), relu dans l'image en service. Seize essais
+  par le bac à sable de l'agent du site ensuite : aucune réponse sans son prix. Le défaut étant rare, c'est le test qui prouve, pas ces essais.
+- **Deux erreurs de l'agent lui-même, vues pendant ces essais** et corrigées dans ses consignes (réglage de l'espace, aucun code) : pour 4 vendeurs il
+  conseillait Business à 349 € au lieu de Pro avec un utilisateur de plus (64 €), et il a additionné 2 990 et 899 en 2 129. Les totaux à 4 et 5
+  utilisateurs lui sont désormais donnés tout calculés, dans les cinq monnaies.
+
 ## 2026-12-27 : une adresse venue pour le Solo se lit « voulait le Solo » dans /ops (migration 0393)
 
 Demande de Julien : la carte « E-mail laissé, espace pas créé » disait « voulait le Pro », et rien pour le Solo, parce que l'envie de Solo
