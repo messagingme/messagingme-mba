@@ -13,7 +13,8 @@ export type MimeLogo = 'image/png' | 'image/jpeg';
 /** Des noms que nos propres services portent ou porteront sur le domaine des agences. */
 const RESERVES = new Set([
   'admin', 'aide', 'api', 'app', 'assets', 'auth', 'cdn', 'connexion', 'console', 'dns', 'docs', 'email', 'ftp', 'help', 'login', 'mail', 'mcp',
-  'mta-sts', 'ops', 'send', 'smtp', 'static', 'status', 'support', 'test', 'webhook', 'webhooks', 'widget', 'www',
+  // `reponses` : les adresses de réponse des e-mails de leurs marchands y vivent (`domaineReponses`), avec leurs propres MX.
+  'mta-sts', 'ops', 'reponses', 'send', 'smtp', 'static', 'status', 'support', 'test', 'webhook', 'webhooks', 'widget', 'www',
 ]);
 
 const canal = (v: number): number => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };

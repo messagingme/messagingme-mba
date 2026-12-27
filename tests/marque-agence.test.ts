@@ -69,6 +69,12 @@ describe('la marque d’une adresse d’agence', () => {
     expect(sousDomaineDe('paulagences.exemple', 'agences.exemple')).toBeNull();
   });
 
+  it('🔴 une agence ne prend pas `reponses` pour adresse de console : les réponses par e-mail de ses marchands y arrivent', () => {
+    const base = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test' };
+    expect(saisieMarque.safeParse({ ...base, sousDomaine: 'reponses' }).success).toBe(false);
+    expect(saisieMarque.safeParse({ ...base, sousDomaine: 'paul' }).success).toBe(true);
+  });
+
   it('🔴 le mot de l’invitation ne porte aucun lien, le lien d’aide est une adresse https, et un texte vide n’en est pas un', () => {
     const base = { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul' };
     const lire = (plus: object) => saisieMarque.safeParse({ ...base, ...plus });
