@@ -117,25 +117,29 @@ const estDecorative = (p: Attachment): boolean => p.related === true && p.dispos
 /** Un identifiant de message sur une ligne, `null` s'il est illisible : il repart dans nos en-têtes. */
 const identifiant = (brut: string | undefined): string | null => /<[^<>\s]{1,400}>/.exec(brut ?? '')?.[0] ?? null;
 
+const sansNul = (t: string): string => t.replaceAll('\u0000', '');
+const nomSansNul = <N extends string | null | undefined>(nom: N): N => (typeof nom === 'string' ? sansNul(nom) as N : nom);
+
 export async function lireEmail(brut: Buffer): Promise<EmailLu> {
   const m = await PostalMime.parse(brut, { attachmentEncoding: 'arraybuffer' });
-  const entier = borner((m.text ?? '').trim().replace(/\r\n?/g, '\n') || texteDuHtml(m.html ?? ''), TEXTE_EMAIL_MAX);
+  // Sans caractère nul : Postgres le refuse dans un texte, et le message serait rejoué sans fin.
+  const entier = borner(sansNul((m.text ?? '').trim().replace(/\r\n?/g, '\n') || texteDuHtml(m.html ?? '')), TEXTE_EMAIL_MAX);
   const { texte, coupe } = separerLHistorique(entier);
   const jointes = m.attachments.filter((p) => !estDecorative(p));
-  const messageId = identifiant(m.messageId);
-  const references = [...(m.references ?? '').matchAll(/<[^<>\s]{1,400}>/g)].map((r) => r[0]).filter((r) => r !== messageId).slice(-10);
+  const messageId = identifiant(sansNul(m.messageId ?? ''));
+  const references = [...sansNul(m.references ?? '').matchAll(/<[^<>\s]{1,400}>/g)].map((r) => r[0]).filter((r) => r !== messageId).slice(-10);
   return {
-    sujet: borner((m.subject ?? '').replace(/\s+/g, ' ').trim(), SUJET_MAX),
-    expediteur: m.from?.address?.trim().slice(0, 320) || null,
+    sujet: borner(sansNul(m.subject ?? '').replace(/\s+/g, ' ').trim(), SUJET_MAX),
+    expediteur: sansNul(m.from?.address ?? '').trim().slice(0, 320) || null,
     texte,
     texteEntier: coupe ? entier : null,
     messageId,
     chaine: [...references, ...(messageId === null ? [] : [messageId])].join(' ') || null,
     automatique: estAutomatique(m),
     pieces: jointes.slice(0, PIECES_EMAIL_MAX).map((p) => ({
-      nom: p.filename, octets: typeof p.content === 'string' ? Buffer.from(p.content) : Buffer.from(p.content as ArrayBuffer),
+      nom: nomSansNul(p.filename), octets: typeof p.content === 'string' ? Buffer.from(p.content) : Buffer.from(p.content as ArrayBuffer),
     })),
-    enTrop: jointes.slice(PIECES_EMAIL_MAX, PIECES_EMAIL_MAX + 20).map((p) => p.filename),
+    enTrop: jointes.slice(PIECES_EMAIL_MAX, PIECES_EMAIL_MAX + 20).map((p) => nomSansNul(p.filename)),
   };
 }
 

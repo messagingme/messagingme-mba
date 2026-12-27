@@ -33,7 +33,7 @@ const FIL: FilARepondre = {
   dernierRecuId: '<recu-2@exemple.fr>', chaine: '<envoi-1@nous> <recu-2@exemple.fr>',
 };
 
-function banc(o: { fil?: FilARepondre | null; boite?: boolean; coupee?: boolean; panne?: Error; piece?: { nom: string; mime: string; media: string } | null; octets?: Buffer | null } = {}) {
+function banc(o: { fil?: FilARepondre | null; boite?: boolean; coupee?: boolean; affecteeA?: string; panne?: Error; piece?: { nom: string; mime: string; media: string } | null; octets?: Buffer | null } = {}) {
   const partis: SmtpMessage[] = [];
   const inscrits: Array<{ jeton: string; e: Record<string, unknown> }> = [];
   const lus: string[] = [];
@@ -44,6 +44,7 @@ function banc(o: { fil?: FilARepondre | null; boite?: boolean; coupee?: boolean;
       ...inboxDepInerte,
       getConversationContext: async (id, tenant) => (id === CONV && tenant === 't1' ? { waId: '33611', windowOpen: false, lastInboundAt: null } : null),
       listConversations: async () => [],
+      cibleDe: async () => ({ assignedTo: o.affecteeA ?? null, assignedGroup: null }),
       recordOutbound: async () => { throw new Error('une réponse par e-mail ne s’inscrit pas parmi les messages WhatsApp'); },
     },
     ouvrirConversation: async (tenant, id) => (tenant === 't1' && id === CONV ? ({} as never) : null),
@@ -98,6 +99,15 @@ describe('répondre par e-mail depuis l’Inbox', () => {
     expect((await a.inject({ method: 'POST', url: URL_REPONSE, ...auth(), payload: { text: 'Bien reçu.' } })).statusCode).toBe(200);
     expect(partis[0]).not.toHaveProperty('replyTo');
     expect(partis[0]).toMatchObject({ to: 'client@exemple.fr', inReplyTo: '<recu-2@exemple.fr>' });
+    await a.close();
+  });
+
+  it('🔴 une conversation affectée à un autre membre : 403 pour un agent, rien ne part (la même garde que la réponse WhatsApp)', async () => {
+    const { a, partis, inscrits } = banc({ affecteeA: 'u-autre' });
+    const res = await a.inject({ method: 'POST', url: URL_REPONSE, ...auth(), payload: { text: 'Bonjour' } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toMatchObject({ code: 'assigned_to_other' });
+    expect([partis, inscrits]).toEqual([[], []]);
     await a.close();
   });
 

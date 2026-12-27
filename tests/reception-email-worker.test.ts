@@ -27,16 +27,19 @@ describe('la signature du Worker est celle que la porte attend', () => {
 
   it('🔴 la clé de la porte : celle du Worker passe, une autre, un autre instant, un autre secret ou cinq minutes de trop ne passent pas', async () => {
     const h = await signer();
-    const cle = { instant: h['x-mm-instant'], porte: h['x-mm-porte'] };
+    const cle = { instant: h['x-mm-instant'], destinataire: h['x-mm-destinataire'], porte: h['x-mm-porte'] };
     const a = INSTANT * 1000;
-    expect(verifierPorteEmail(cle, SECRET, a)).toBe(true);
-    expect(verifierPorteEmail({ ...cle, porte: h['x-mm-signature'] }, SECRET, a)).toBe(false);
-    expect(verifierPorteEmail({ ...cle, instant: String(INSTANT + 1) }, SECRET, a)).toBe(false);
-    expect(verifierPorteEmail(cle, 'autre', a)).toBe(false);
-    expect(verifierPorteEmail(cle, '', a)).toBe(false);
-    expect(verifierPorteEmail({ instant: cle.instant }, SECRET, a)).toBe(false);
-    expect(verifierPorteEmail(cle, SECRET, a + (TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBe(false);
-    expect(verifierPorteEmail(cle, SECRET, a - (TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBe(false);
+    // Elle rend le destinataire qu'elle a signé : c'est lui que la porte cherche avant de lire le corps.
+    expect(verifierPorteEmail(cle, SECRET, a)).toBe('reponse+abc@reponses.exemple.test');
+    expect(verifierPorteEmail({ ...cle, porte: h['x-mm-signature'] }, SECRET, a)).toBeNull();
+    expect(verifierPorteEmail({ ...cle, instant: String(INSTANT + 1) }, SECRET, a)).toBeNull();
+    // Un autre destinataire sous la même clé : refusé, sinon une clé captée ouvrirait toutes les adresses.
+    expect(verifierPorteEmail({ ...cle, destinataire: encodeURIComponent('reponse+autre@reponses.exemple.test') }, SECRET, a)).toBeNull();
+    expect(verifierPorteEmail(cle, 'autre', a)).toBeNull();
+    expect(verifierPorteEmail(cle, '', a)).toBeNull();
+    expect(verifierPorteEmail({ instant: cle.instant, destinataire: cle.destinataire }, SECRET, a)).toBeNull();
+    expect(verifierPorteEmail(cle, SECRET, a + (TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBeNull();
+    expect(verifierPorteEmail(cle, SECRET, a - (TOLERANCE_SIGNATURE_EMAIL_S + 1) * 1000)).toBeNull();
   });
 
   it('un avis de non-remise a un expéditeur vide : il est signé aussi', async () => {

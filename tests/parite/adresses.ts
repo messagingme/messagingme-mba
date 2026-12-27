@@ -409,6 +409,8 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'POST /conversations/:conversationId/reply': outil('reply_in_open_window', 'send_message'),
   // La pièce jointe de l'Inbox (2026-12-09) : `send_message` envoie le même fichier par son adresse de la médiathèque.
   'POST /conversations/:conversationId/send-file': outil('send_message'),
+  'POST /conversations/:conversationId/reply-email': exclue('répondre par e-mail au dernier e-mail reçu : Claude lit les e-mails d’une conversation (get_messages) mais n’a pas encore d’outil pour y répondre (backlog du 2026-12-27)'),
+  'GET /conversations/:conversationId/emails/:emailId/pieces/:rang': exclue('la pièce jointe d’un e-mail reçu se télécharge dans la console ; get_messages en rend le nom'),
   'POST /conversations/:conversationId/send-rcs': lot7('le RCS'),
   'GET /conversations/:conversationId/template-params': ecran('les variables d’un modèle préremplies depuis la fiche, pour l’écran d’envoi'),
   'POST /conversations/:conversationId/send-template': outil('send_template_to_contact'),

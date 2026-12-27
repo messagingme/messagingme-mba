@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { traiterEmailEntrant, type DepsEmailEntrant, type IssueEmailEntrant } from '../email/entrant';
+import { jetonDeLAdresse } from '../email/fils.pg';
 import { TAILLE_EMAIL_MAX, verifierPorteEmail, verifierSignatureEmail } from '../email/reception-signature';
 import { journaliser } from '../lib/journal';
 
@@ -28,10 +29,17 @@ export function registerEmailEntrant(app: FastifyInstance, deps: EmailEntrantRou
   // L'analyseur du message brut vit dans CETTE portée : déclaré sur l'application, il vaudrait pour toutes les routes.
   void app.register(async (portee) => {
     portee.addContentTypeParser('message/rfc822', { parseAs: 'buffer', bodyLimit: TAILLE_EMAIL_MAX }, (_req, corps, fait) => { fait(null, corps); });
-    // 🔴 Avant le corps : sans la clé de la porte, que seul notre Worker sait signer, l'API ne lit pas un octet du message.
+    // 🔴 Avant le corps : sans la clé de la porte, que seul notre Worker sait signer, l'API ne lit pas un octet du message. Et une
+    // adresse que nous n'avons pas donnée (ou dont la conversation est effacée) se refuse ici, sans rien lire non plus.
     portee.addHook('onRequest', async (req, reply) => {
-      if (!verifierPorteEmail({ instant: entete(req, 'x-mm-instant'), porte: entete(req, 'x-mm-porte') }, deps.secret, maintenant())) {
-        return reply.code(401).send({ error: 'signature invalide' });
+      const destinataire = verifierPorteEmail(
+        { instant: entete(req, 'x-mm-instant'), destinataire: entete(req, 'x-mm-destinataire'), porte: entete(req, 'x-mm-porte') }, deps.secret, maintenant(),
+      );
+      if (destinataire === null) return reply.code(401).send({ error: 'signature invalide' });
+      const jeton = jetonDeLAdresse(destinataire);
+      if (jeton === null || (await deps.fils.fil(jeton)) === null) {
+        journaliser('info', 'email_entrant', { issue: 'inconnue', octets: 0 });
+        return reply.code(STATUT.inconnue).send({ issue: 'inconnue' });
       }
     });
     portee.post('/webhooks/email-entrant', { bodyLimit: TAILLE_EMAIL_MAX }, async (req, reply) => {

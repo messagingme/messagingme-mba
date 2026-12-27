@@ -25,7 +25,8 @@ export function entetesDeReponse(account: DecryptedEmailAccount, msg: SmtpMessag
   // L'adresse d'un fil est illisible : elle porte le nom de la boîte.
   const replyTo = msg.replyTo !== undefined ? { name: account.fromName ?? account.fromAddress, address: msg.replyTo } : account.replyTo;
   return {
-    ...(replyTo ? { replyTo } : {}),
+    // La clé reste quand il n'y en a pas (`undefined`, jamais `null`) : la forme d'avant ce lot.
+    replyTo: replyTo ?? undefined,
     ...(msg.inReplyTo ? { inReplyTo: msg.inReplyTo } : {}),
     ...(msg.references ? { references: msg.references } : {}),
   };

@@ -38,7 +38,8 @@ export async function traiterEmailEntrant(deps: DepsEmailEntrant, enveloppe: Env
   const fil = jeton === null ? null : await deps.fils.fil(jeton);
   if (jeton === null || fil === null) return 'inconnue';
   const { accepte } = await deps.compteur.compter([
-    { cle: `email.recu.fil|${jeton}`, dureeMs: HEURE_MS, max: PAR_FIL_ET_PAR_HEURE },
+    // L'empreinte du jeton : la clé d'un compteur se lit dans `/ops`, et le jeton ouvre une conversation.
+    { cle: `email.recu.fil|${createHash('sha256').update(jeton).digest('hex').slice(0, 24)}`, dureeMs: HEURE_MS, max: PAR_FIL_ET_PAR_HEURE },
     { cle: `email.recu.espace|${fil.tenantId}`, dureeMs: HEURE_MS, max: PAR_ESPACE_ET_PAR_HEURE },
   ]);
   if (!accepte) {
@@ -47,7 +48,11 @@ export async function traiterEmailEntrant(deps: DepsEmailEntrant, enveloppe: Env
   }
 
   const lu = await lireEmail(brut);
-  if (lu.automatique) return 'ignore';
+  if (lu.automatique) {
+    // Une réponse d'absence, ou une liste de diffusion : écartée, mais retrouvable (ni adresse ni texte dans le journal).
+    journaliser('info', 'email_entrant_ecarte', { tenantId: fil.tenantId, conversationId: fil.conversationId, raison: 'automatique' });
+    return 'ignore';
+  }
   const cle = lu.messageId ?? `sha256:${createHash('sha256').update(brut).digest('hex')}`;
   // Avant l'inscription, et une panne remonte : le message rejoué le réécrit, là où une réponse déjà inscrite ne le relirait plus.
   if (estUnStopParEmail(lu.texte)) await deps.optOut(fil.tenantId, fil.waId, `email:${cle}`);

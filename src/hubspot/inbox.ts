@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { classifyWaId, estVisiteurSql } from '../crm/identity';
 import { e164DepuisSaisie } from '../crm/phone';
+import { dernierMessageHorsEmail } from '../email/dernier-message';
 import { journaliser } from '../lib/journal';
 import type { OrigineMessage } from '../inbox/origine';
 import type { AffectationInbox, IssueAffectations, IssueEtats, IssueInbox, MessageInboxHubspot } from '../crm/hubspot-service';
@@ -307,7 +308,8 @@ export class PgInboxHubspotStore implements InboxHubspotStore, MarqueurReponsesI
           and ${ATTEND_UN_HUMAIN_SQL}
           -- Un visiteur du site n'a ni numéro ni e-mail : HubSpot ne saurait pas à qui ranger sa conversation.
           and not ${estVisiteurSql('c.wa_id')}
-          and greatest(c.last_message_at, c.escaladee_le) >= coalesce(s.hubspot_inbox_branche_le, '-infinity'::timestamptz)
+          -- Le dernier message HORS e-mail : un e-mail ne fait pas entrer une conversation d'avant le branchement.
+          and greatest(${dernierMessageHorsEmail('c')}, c.escaladee_le) >= coalesce(s.hubspot_inbox_branche_le, '-infinity'::timestamptz)
           and not exists (select 1 from inbox_hubspot_entrees e where e.conversation_id = c.id and e.sortie_le is null)
         order by c.last_message_at asc
         limit $2`,

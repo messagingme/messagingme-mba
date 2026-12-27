@@ -112,4 +112,30 @@ describe.skipIf(!url)('PgPassagesHubspot (passages_hubspot)', () => {
     await store.inscrire({ occasion: occasionRelance(due, r.depuis), tenantId, conversationId: due, nature: 'relance', depuis: r.depuis });
     expect((await store.relancesDues(10, 500)).map((x) => x.conversationId)).not.toContain(due);
   });
+
+  it('🔴 un e-mail du fil (0394) ne recrée pas une relance déjà faite et n’en fait pas perdre une : elle se date du dernier message WhatsApp', async () => {
+    // Un e-mail écrit `last_message_at` et `email_dernier_le` au même instant, dans la même instruction (`PgFilsEmail`).
+    const email = (c: string, il: string) => pool.query(
+      `update conversations set last_message_at = now() - $2::interval, email_dernier_le = now() - $2::interval where id = $1`, [c, il]);
+    // Déjà relancée pour son message d'il y a 30 minutes, puis un e-mail il y a 12 minutes : sans le fragment, elle revenait.
+    const relancee = await conv(tenantId, '33600000120', { il: '30 minutes' });
+    await message(relancee, 'in', null, '30 minutes');
+    const ecrit = (await pool.query<{ d: Date }>(`select max(created_at) as d from conversation_messages where conversation_id = $1`, [relancee])).rows[0]!.d;
+    await store.inscrire({ occasion: occasionRelance(relancee, ecrit), tenantId, conversationId: relancee, nature: 'relance', depuis: ecrit });
+    await email(relancee, '12 minutes');
+    // Pas encore relancée : son message a 15 minutes, un e-mail de scénario vient de partir. Elle reste due, datée du message.
+    const due = await conv(tenantId, '33600000121', { il: '15 minutes' });
+    await message(due, 'in', null, '15 minutes');
+    await email(due, '1 minute');
+    // Que des e-mails, aucun message WhatsApp : rien à relancer.
+    const sansWhatsApp = await conv(tenantId, '33600000122', { il: '15 minutes' });
+    await email(sansWhatsApp, '15 minutes');
+
+    const dues = await store.relancesDues(10, 500);
+    const ids = dues.map((r) => r.conversationId);
+    expect(ids).toContain(due);
+    expect(ids).not.toContain(relancee);
+    expect(ids).not.toContain(sansWhatsApp);
+    expect(Date.now() - dues.find((r) => r.conversationId === due)!.depuis.getTime()).toBeGreaterThan(14 * 60_000);
+  });
 });

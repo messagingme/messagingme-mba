@@ -291,4 +291,28 @@ describe.skipIf(!url)('Inbox HubSpot : seules les conversations qui attendent un
     const ouvertes = await pool.query(`select count(*)::int as n from inbox_hubspot_entrees where tenant_id = $1 and sortie_le is null`, [t1]);
     expect(ouvertes.rows[0]!.n).toBe(0);
   });
+
+  it('🔴 un e-mail du fil (0394) ne fait pas entrer une conversation qui attendait avant le branchement', async () => {
+    const t3 = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-inbox-entrees-email') returning id`)).rows[0]!.id;
+    try {
+      await store.brancher(t3, '81');
+      await pool.query(`update tenant_settings set hubspot_inbox_branche_le = now() - interval '1 hour' where tenant_id = $1`, [t3]);
+      const contact = (await pool.query<{ id: string }>(`insert into contacts (tenant_id, phone_e164, profile_name) values ($1, '+33600009210', 'Claire') returning id`, [t3])).rows[0]!.id;
+      const conv = (await pool.query<{ id: string }>(
+        `insert into conversations (tenant_id, wa_id, contact_id, last_message_at, last_direction, control_owner)
+         values ($1, '33600009210', $2, now() - interval '3 hours', 'in', 'app_human') returning id`, [t3, contact])).rows[0]!.id;
+      await pool.query(
+        `insert into conversation_messages (conversation_id, direction, type, body, created_at, channel) values ($1, 'in', 'text', 'x', now() - interval '3 hours', 'whatsapp')`, [conv]);
+      expect(await store.aFaireEntrer(t3, ENTREES_PAR_TOUR)).toEqual([]);
+      // L'e-mail d'un scénario part : la conversation remonte dans l'Inbox de la console, pas dans celle de HubSpot.
+      await pool.query(`update conversations set last_message_at = now(), email_dernier_le = now() where id = $1`, [conv]);
+      expect(await store.aFaireEntrer(t3, ENTREES_PAR_TOUR)).toEqual([]);
+      // Un vrai message WhatsApp, lui, la fait entrer.
+      await pool.query(`insert into conversation_messages (conversation_id, direction, type, body, channel) values ($1, 'in', 'text', 'y', 'whatsapp')`, [conv]);
+      await pool.query(`update conversations set last_message_at = now() where id = $1`, [conv]);
+      expect(await store.aFaireEntrer(t3, ENTREES_PAR_TOUR)).toEqual([conv]);
+    } finally {
+      await pool.query('delete from tenants where id = $1', [t3]).catch(() => {});
+    }
+  });
 });

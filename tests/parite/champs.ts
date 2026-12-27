@@ -357,7 +357,7 @@ export const CHAMPS: Readonly<Record<string, Corps>> = {
   // L'e-mail (B10, livraison 7b).
   'PATCH /email/accounts/:id': {
     schema: accountPatch,
-    noms: { fromName: 'from_name', fromAddress: 'from_address', replyTo: 'reply_to' },
+    noms: { fromName: 'from_name', fromAddress: 'from_address', replyTo: 'reply_to', reponsesDansInbox: 'replies_in_inbox' },
     absents: {
       host: 'le serveur d’une boîte se règle dans la console : le mot de passe stocké partirait vers le nouveau serveur',
       port: 'idem', secure: 'idem', username: 'idem',

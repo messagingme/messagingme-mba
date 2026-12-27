@@ -83,7 +83,7 @@ export class PgFilsEmail {
          select f.conversation_id, f.jeton, 'out', $2, $3, $4, $5::uuid, $6 from email_fils f where f.jeton = $1
          returning id, conversation_id
        ), maj as (
-         update conversations c set last_message_at = now(), last_preview = $7,
+         update conversations c set last_message_at = now(), email_dernier_le = now(), last_preview = $7,
                 email_a_traiter_le = case when $4 = 'humain' then null else c.email_a_traiter_le end
            from ecrit where c.id = ecrit.conversation_id
        )
@@ -123,7 +123,8 @@ export class PgFilsEmail {
          select c.id, c.archived_at, c.traitee_le from conversations c join ecrit on ecrit.conversation_id = c.id for no key update of c
        ),
        maj as (
-         update conversations c set last_message_at = now(), last_preview = $8, email_a_traiter_le = now(), archived_at = null, traitee_le = null
+         update conversations c set last_message_at = now(), email_dernier_le = now(), last_preview = $8, email_a_traiter_le = now(),
+                archived_at = null, traitee_le = null
            from avant where c.id = avant.id
          returning c.id, c.tenant_id, c.contact_id
        ),

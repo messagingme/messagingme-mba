@@ -108,6 +108,12 @@ describe('un e-mail reçu', () => {
     expect(lu.enTrop).toEqual(['devis-6.pdf', 'devis-7.pdf']);
   });
 
+  it('🔴 aucun caractère nul ne sort de la lecture : Postgres le refuse, et le message serait rejoué sans fin', async () => {
+    const lu = await lireEmail(mail(['From: lea@exemple.fr', 'Subject: Re: De\u0000vis', 'Message-ID: <r\u00001@exemple.fr>', 'Content-Type: text/plain; charset=utf-8'], 'Oui\u0000 pour mardi'));
+    expect(lu).toMatchObject({ sujet: 'Re: Devis', texte: 'Oui pour mardi', messageId: '<r1@exemple.fr>' });
+    expect(JSON.stringify(lu)).not.toContain('\\u0000');
+  });
+
   it('🔴 un identifiant de message ne peut pas injecter un en-tête', async () => {
     const lu = await lireEmail(mail([...TETE.slice(0, 2), 'Message-ID: <a b> <ok@x>', 'References: <c@x>\t<d@x>', ...TETE.slice(4)], 'x'));
     expect(lu.messageId).toBe('<ok@x>');

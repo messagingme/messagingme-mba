@@ -20,14 +20,19 @@ const lireAdresse = (encodee: string): string | null => {
 };
 
 /**
- * LA CLÉ DE LA PORTE : l'instant seul, signé. Elle se vérifie sur les en-têtes, AVANT de lire le corps : sans elle, n'importe qui ferait
- * lire 15 Mo à l'API pour un refus. Elle ne remplace pas la signature, qui seule couvre le message et son enveloppe.
+ * LA CLÉ DE LA PORTE : l'instant et le destinataire, signés. Elle se vérifie sur les en-têtes, AVANT de lire le corps : sans elle,
+ * n'importe qui ferait lire 15 Mo à l'API pour un refus, et avec elle une adresse inconnue se refuse sans rien lire. Rend le
+ * destinataire, ou `null`. Elle ne remplace pas la signature, qui seule couvre le message et son expéditeur.
  */
-export function verifierPorteEmail(entetes: { instant?: string; porte?: string }, secret: string, maintenantMs: number): boolean {
-  const { instant, porte } = entetes;
-  if (!secret || !instant || !porte || !/^\d{1,12}$/.test(instant) || !/^[0-9a-f]{64}$/.test(porte)) return false;
-  const attendue = createHmac('sha256', secret).update(`porte\n${instant}`, 'utf8').digest();
-  return timingSafeEqual(attendue, Buffer.from(porte, 'hex')) && Math.abs(maintenantMs / 1000 - Number(instant)) <= TOLERANCE_SIGNATURE_EMAIL_S;
+export function verifierPorteEmail(
+  entetes: { instant?: string; destinataire?: string; porte?: string }, secret: string, maintenantMs: number,
+): string | null {
+  const { instant, destinataire, porte } = entetes;
+  if (!secret || !instant || !destinataire || !porte || !/^\d{1,12}$/.test(instant) || !/^[0-9a-f]{64}$/.test(porte)) return null;
+  const attendue = createHmac('sha256', secret).update(`porte\n${instant}\n${destinataire}`, 'utf8').digest();
+  if (!timingSafeEqual(attendue, Buffer.from(porte, 'hex'))) return null;
+  if (Math.abs(maintenantMs / 1000 - Number(instant)) > TOLERANCE_SIGNATURE_EMAIL_S) return null;
+  return lireAdresse(destinataire);
 }
 
 /** L'enveloppe si la signature est la nôtre et a moins de cinq minutes, sinon `null`. Secret vide : tout est refusé. */

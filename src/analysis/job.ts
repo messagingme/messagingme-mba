@@ -63,12 +63,12 @@ async function facturer(f: FacturationAnalyse, tenantId: string, conversationId:
 }
 
 /**
- * Un refus qui tient à CETTE conversation : le modèle refuse son contenu (200), ou la requête ne passera jamais pour elle
- * (400, 413, 422). La rejouer ne changerait rien, et le balayage la reprendrait toutes les quinze minutes, sans fin.
- * 🔴 Une clé ou un modèle refusés (401, 403, 404) touchent TOUTES les conversations : ceux-là se rejouent, sinon une panne de
- * réglage marquerait en échec tout ce qui passe pendant qu'elle dure.
+ * Un refus qui tient à CETTE conversation : le modèle refuse son contenu (200), ou elle est trop lourde pour lui (413). La rejouer
+ * ne changerait rien, et le balayage la reprendrait toutes les quinze minutes, sans fin.
+ * 🔴 Tout autre refus se rejoue : une clé ou un modèle refusés (401, 403, 404) et une requête mal formée par NOUS (400, 422)
+ * touchent TOUTES les conversations, et une panne de réglage marquerait en échec tout ce qui passe pendant qu'elle dure.
  */
-const REFUS_DE_CETTE_CONVERSATION: readonly number[] = [200, 400, 413, 422];
+const REFUS_DE_CETTE_CONVERSATION: readonly number[] = [200, 413];
 const estRefusDurable = (err: unknown): boolean =>
   err instanceof InvalidLlmOutputError || (err instanceof LlmApiError && !err.retryable && REFUS_DE_CETTE_CONVERSATION.includes(err.status));
 

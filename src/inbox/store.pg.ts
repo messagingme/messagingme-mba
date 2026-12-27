@@ -289,13 +289,14 @@ export interface ConversationMessage {
  * « Non lu » = un message entrant plus récent que la dernière ouverture du fil (`last_read_at` null = jamais
  * ouvert). Seul l'entrant compte, sinon chaque campagne rallumerait le compteur. Fragment partagé par la liste
  * et le compteur, pour que la pastille ne montre pas un nombre que la liste ignore. `c` = alias de
- * `conversations`. Un e-mail resté sans réponse compte aussi, sur la date que la conversation porte.
+ * `conversations`. Un e-mail resté sans réponse compte aussi, sur la date que la conversation porte ; sous `coalesce`, sinon
+ * une conversation sans e-mail rendrait « faux ou NULL », donc un `unread` nul.
  */
 const UNREAD_SQL = `(exists (
   select 1 from conversation_messages m
   where m.conversation_id = c.id and m.direction = 'in'
     and m.created_at > coalesce(c.last_read_at, to_timestamp(0))
-) or c.email_a_traiter_le > coalesce(c.last_read_at, to_timestamp(0)))`;
+) or coalesce(c.email_a_traiter_le > coalesce(c.last_read_at, to_timestamp(0)), false))`;
 
 /**
  * Le dossier « À traiter », défini une fois : « quelqu'un attend quelque chose de nous ». Fragment partagé par
@@ -1154,6 +1155,7 @@ export class PgInboxStore implements InboxStore {
            control_changed_at = case when v.control_owner = 'app_human' then greatest(c.control_changed_at, v.control_changed_at) else c.control_changed_at end,
            escaladee_le = coalesce(c.escaladee_le, v.escaladee_le),
            email_a_traiter_le = greatest(c.email_a_traiter_le, v.email_a_traiter_le),
+           email_dernier_le = greatest(c.email_dernier_le, v.email_dernier_le),
            assigned_to = case when ${libre} then v.assigned_to else c.assigned_to end,
            assigned_group = case when ${libre} then v.assigned_group else c.assigned_group end,
            assigned_at = case when ${libre} then v.assigned_at else c.assigned_at end,
@@ -1674,8 +1676,8 @@ export class PgInboxStore implements InboxStore {
          update conversations c set ${colonne} = case when $3::boolean then now() else null end,
                 urgente_le = case when $3::boolean then null else c.urgente_le end,
                 urgente_par = case when $3::boolean then null else c.urgente_par end,
-                escaladee_le = case when $3::boolean then null else c.escaladee_le end,
-                email_a_traiter_le = case when $3::boolean then null else c.email_a_traiter_le end${relance}
+                email_a_traiter_le = case when $3::boolean then null else c.email_a_traiter_le end,
+                escaladee_le = case when $3::boolean then null else c.escaladee_le end${relance}
            from (select id as avant_id, ${colonne} as avant_valeur, urgente_le as avant_urgente
                    from conversations where id = $1 and tenant_id = $2 for no key update) avant
           where c.id = avant.avant_id

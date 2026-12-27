@@ -5059,7 +5059,13 @@ l'Inbox (plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`). Foncti
 - **le rangement** : `email_accounts.reponses_dans_inbox` (l'interrupteur de la boîte), `email_fils` (un jeton par
   e-mail envoyé : il désigne l'espace, la conversation et la boîte, et garde de quoi répondre dans le même fil),
   `conversation_emails` (les e-mails, envoyés et reçus), `conversations.email_a_traiter_le` (un e-mail reçu attend
-  quelqu'un).
+  quelqu'un), `conversations.email_dernier_le` (l'instant du dernier e-mail).
+- 🔴 **un e-mail fait remonter la conversation dans l'Inbox, donc il écrit `last_message_at` et `last_preview`**, que
+  d'autres lisent comme « le client a écrit sur WhatsApp ». Il pose `email_dernier_le` au même instant, dans la même
+  instruction : égaux, le dernier « message » est un e-mail. Les relances et l'Inbox de HubSpot passent par
+  `dernierMessageHorsEmail` (`src/email/dernier-message.ts`), qui lit alors le vrai dernier message dans
+  `conversation_messages` ; sans lui, chaque e-mail recréerait une tâche chez HubSpot. L'API publique rend
+  `lastMessageAt` tel quel, e-mail compris.
 - 🔴 **les e-mails ne sont pas dans `conversation_messages`**, et c'est ce qui les rend invisibles PAR CONSTRUCTION à la
   fenêtre de 24 heures, à l'agent IA, à l'analyse, aux statistiques, à l'API publique et à HubSpot, qui lisent tous
   cette table. `tests/email-inventaire.test.ts` refuse un fichier de plus qui nommerait les tables des e-mails.
@@ -5071,7 +5077,8 @@ l'Inbox (plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`). Foncti
 - **la réception** : Cloudflare Email Routing remet le message au Worker `reception-email`
   (`ops/cloudflare/reception-email/`), qui le signe et le poste à `POST /webhooks/email-entrant`
   (`src/http/webhook-email.ts`, classe `signature-service`). Deux contrôles, dans cet ordre : la **clé de la porte**
-  (`x-mm-porte`, l'instant signé), vérifiée sur les en-têtes avant de lire un octet du corps ; puis la **signature**
+  (`x-mm-porte`, l'instant et le destinataire signés), vérifiée sur les en-têtes avant de lire un octet du corps, et
+  une adresse que nous n'avons pas donnée y est refusée (410) sans rien lire non plus ; puis la **signature**
   (`x-mm-signature` : l'instant, le destinataire, l'expéditeur et l'empreinte du corps), sur le message brut. Cinq
   minutes de tolérance. Secret vide : tout est refusé.
 - **les réponses de la porte** : 200 (rangé, déjà reçu, ou écarté), 410 (adresse inconnue : le Worker refuse le message

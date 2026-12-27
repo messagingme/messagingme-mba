@@ -66,7 +66,17 @@ describe('un e-mail reçu', () => {
     // Et une bonne clé ne dispense pas de la signature : un corps changé après elle est refusé.
     const petit = await entetesSignes(SECRET, { destinataire: ADRESSE, expediteur: 'lea@exemple.fr', corps: message('x'), instant: MAINTENANT / 1000 });
     expect((await m.poster(message('autre chose'), { entetes: petit })).statusCode).toBe(401);
-    expect(m.deps.fils.fil).not.toHaveBeenCalled();
+    expect(m.deps.fils.inscrireRecu).not.toHaveBeenCalled();
+  });
+
+  it('🔴 une adresse que nous n’avons pas donnée se refuse AVANT de lire le corps : 410 même pour un message trop lourd', async () => {
+    const m = monter();
+    const lourd = Buffer.alloc(TAILLE_EMAIL_MAX + 1, 0x61);
+    const inconnue = await entetesSignes(SECRET, { destinataire: 'reponse+zzzzzzzzzzzzzzzzzzzzzzzzzzz@r.test', expediteur: 'x@exemple.fr', corps: lourd, instant: MAINTENANT / 1000 });
+    expect((await m.poster(lourd, { entetes: inconnue })).statusCode).toBe(410);
+    // La même, à une adresse connue : le corps est lu, et c'est la taille qui refuse.
+    const connue = await entetesSignes(SECRET, { destinataire: ADRESSE, expediteur: 'x@exemple.fr', corps: lourd, instant: MAINTENANT / 1000 });
+    expect((await m.poster(lourd, { entetes: connue })).statusCode).toBe(413);
   });
 
   it('🔴 sans secret posé, tout est refusé', async () => {

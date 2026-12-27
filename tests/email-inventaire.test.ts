@@ -21,6 +21,11 @@ describe('l’inventaire des e-mails d’une conversation', () => {
     expect(quiNomment(/email_a_traiter_le/)).toEqual(['src/email/fils.pg.ts', 'src/inbox/guet.pg.ts', 'src/inbox/store.pg.ts']);
   });
 
+  it('🔴 « le dernier message est un e-mail » se lit par un seul fragment, que les relances et l’Inbox de HubSpot emploient', () => {
+    expect(quiNomment(/email_dernier_le/)).toEqual(['src/email/dernier-message.ts', 'src/email/fils.pg.ts', 'src/inbox/store.pg.ts']);
+    expect(quiNomment(/dernierMessageHorsEmail\(/)).toEqual(['src/analysis/passages-hubspot.ts', 'src/hubspot/inbox.ts']);
+  });
+
   it('🔴 un e-mail entre par une seule porte et sort par deux : le bloc d’un scénario et la réponse de l’équipe', () => {
     expect(quiNomment(/\.inscrireRecu\(/)).toEqual(['src/email/entrant.ts']);
     expect(quiNomment(/\.inscrireEnvoi\(/)).toEqual(['src/email/aller-retour.ts', 'src/inbox/envoi-operateur.ts']);

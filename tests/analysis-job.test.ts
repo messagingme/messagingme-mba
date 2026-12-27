@@ -93,7 +93,7 @@ describe('analyzeConversationJob', () => {
   });
 
   it.each([
-    ['le modèle refuse ce contenu (200)', 200], ['une requête invalide pour elle (400)', 400], ['trop longue (413)', 413], ['illisible (422)', 422],
+    ['le modèle refuse ce contenu (200)', 200], ['trop lourde pour lui (413)', 413],
   ])('🔴 %s : markFailed, sans rethrow, sinon le balayage la reprendrait sans fin', async (_nom, statut) => {
     const { store, cap } = fakeStore(ctx);
     await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(new LlmApiError(statut, 'refus', false)), onAnalyzed: async () => {}, model, facturation: entreprise });
@@ -101,7 +101,7 @@ describe('analyzeConversationJob', () => {
     expect(cap.saved).toHaveLength(0);
   });
 
-  it.each([[401], [403], [404]])('🔴 une clé ou un modèle refusés (%i) se rejouent : ils touchent toutes les conversations, aucune n’est marquée en échec', async (statut) => {
+  it.each([[400], [401], [403], [404], [422]])('🔴 un refus de réglage (%i : clé, modèle, requête mal formée par nous) se rejoue : il touche toutes les conversations, aucune n’est marquée en échec', async (statut) => {
     const { store, cap } = fakeStore(ctx);
     await expect(analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(new LlmApiError(statut, 'clé refusée', false)), onAnalyzed: async () => {}, model, facturation: entreprise }))
       .rejects.toThrow('clé refusée');

@@ -90,7 +90,8 @@ function EmailAccountsInner({ session }: { session: Session }) {
   function startCreate() {
     setEditing('new');
     // Une boîte neuve range les réponses dans l'Inbox dès que l'offre le permet : le serveur en décide, l'écran montre ce qu'il fera.
-    setForm({ ...EMPTY, reponsesDansInbox: reponsesDisponibles && reponsesFermees === null });
+    // Offre pas encore lue (`undefined`) : comme ouverte, le serveur tranche de toute façon.
+    setForm({ ...EMPTY, reponsesDansInbox: reponsesDisponibles && (reponsesFermees ?? null) === null });
   }
   function startEdit(a: EmailAccount) {
     setEditing(a.id);
