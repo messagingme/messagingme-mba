@@ -92,6 +92,27 @@ export const PREFIXE_HEURES_D_APPELS = `${PREFIXE_APPELS}heure|`;
 export const GARDER_JOUR_MS = 35 * 86_400_000;
 export const GARDER_HEURE_MS = 8 * 86_400_000;
 
+const UUID_D_ESPACE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Une ligne du JOUR relue sous son préfixe (`api.jour|<espace>|<AAAA-MM-JJ>`) : l'espace et le jour de Paris. `null`
+ * pour toute autre clé. 🔴 Le seul lecteur de ces clés, à côté de leur fabrique : l'onglet « Appels » de `/ops` et le
+ * balayage des e-mails de limite relisent par ici ce que `PlafondEspace.consommer` écrit.
+ */
+export function lireCleDuJour(l: { cle: string; n: number }): { tenantId: string; jour: string; n: number } | null {
+  if (!l.cle.startsWith(PREFIXE_JOURS_D_APPELS)) return null;
+  const [id, jour, ...reste] = l.cle.slice(PREFIXE_JOURS_D_APPELS.length).split('|');
+  return id !== undefined && jour !== undefined && reste.length === 0 && UUID_D_ESPACE.test(id) && /^\d{4}-\d{2}-\d{2}$/.test(jour)
+    ? { tenantId: id.toLowerCase(), jour, n: l.n } : null;
+}
+
+/** Une ligne de l'HEURE relue sous son préfixe (`api.heure|<espace>`) : l'espace, et sa fenêtre, qui dit l'heure. */
+export function lireCleDeLHeure(l: { cle: string; debutMs: number; n: number }): { tenantId: string; debutMs: number; n: number } | null {
+  if (!l.cle.startsWith(PREFIXE_HEURES_D_APPELS)) return null;
+  const id = l.cle.slice(PREFIXE_HEURES_D_APPELS.length);
+  return UUID_D_ESPACE.test(id) ? { tenantId: id.toLowerCase(), debutMs: l.debutMs, n: l.n } : null;
+}
+
 /**
  * Le comptage du jour d'un espace, sous un préfixe de famille (`api.` pour les appels, `api.protocole.` pour le protocole),
  * et la fin de sa fenêtre : le minuit de Paris suivant. La clé porte le jour, chaque jour a donc sa ligne.

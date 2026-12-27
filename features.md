@@ -4794,8 +4794,9 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   l'assistant (`get_account_status`, `get_plan`, `get_setup_state`), avec ce qui est déjà consommé du jour. Atteints :
   l'API répond 429 (`rate_limited` pour l'heure, `quota_exceeded` pour le jour), le serveur MCP un refus que
   l'assistant redit, avec la formule qui en ouvre plus (le Solo pour une Free, le Pro pour un Solo) et l'adresse de la
-  page Offre. Pour le plafond du jour, les administrateurs reçoivent un e-mail à 80 % (une fois par mois) et un autre
-  quand il est atteint (une fois par semaine au plus), chacun avec son bouton vers la page Offre.
+  page Offre. Les administrateurs reçoivent un e-mail dans les cinq minutes : quand le plafond du jour est
+  atteint (chaque jour où il l'est), quand celui de l'heure est atteint (au plus une fois par jour), et à 80 % du jour
+  (une fois par mois), chacun avec son bouton vers la page Offre.
 - ✅ **Plafond de toute la plateforme, Free d'abord** (lot 14, 2026-10-12) : un plafond commun à tous les espaces sur
   l'API publique et le serveur MCP, 105 appels par seconde pour l'instant (valeur provisoire, mesurée sur
   l'infrastructure actuelle et à remesurer sur Scaleway). Quand la

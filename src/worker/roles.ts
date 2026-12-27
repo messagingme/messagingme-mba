@@ -173,6 +173,8 @@ export const TACHES_PAR_ROLE: Record<string, Appartenance> = {
   'audiences-entretien': 'analyse',
   'conversions-meta-reprise': 'principal',
   'emails-produit-limites': 'principal',
+  // Les plafonds d'appels atteints (2026-12-27) : un e-mail dans les cinq minutes, comme les limites, sur le principal.
+  'emails-produit-appels': 'principal',
   'emails-produit-accompagnement': 'principal',
   'files-echec': 'principal',
   'handoff-mba': 'principal',

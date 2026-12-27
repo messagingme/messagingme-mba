@@ -347,8 +347,8 @@ export const ID: TraductionsEmails = {
       sujet: 'Mulai {{date}}, {{limite_heure}} panggilan per jam dan {{limite_jour}} per hari di paket Free',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} melakukan hingga {{appels_heure}} panggilan dalam satu jam dan {{appels_jour}} dalam satu hari ke API kami dalam tujuh hari terakhir. Mulai {{date}}, paket Free mengizinkan {{limite_heure}} panggilan per jam dan {{limite_jour}} per hari. Di atas batas itu, panggilan akan ditolak sampai jam berikutnya, atau sampai tengah malam waktu Paris.',
-        'Agar tetap berjalan tanpa gangguan, paket Solo mengizinkan {{limite_heure_solo}} panggilan per jam dan {{limite_jour_solo}} per hari, seharga {{prix_solo}} belum termasuk PPN per bulan.',
+        'Mulai {{date}}, paket Free mengizinkan {{limite_heure}} panggilan ke API kami per jam dan {{limite_jour}} per hari. Di atas batas itu, panggilan akan ditolak sampai jam berikutnya, atau sampai tengah malam waktu Paris.',
+        'Agar tetap berjalan tanpa gangguan, paket Solo mengizinkan {{limite_heure_solo}} panggilan per jam dan {{limite_jour_solo}} per hari, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
       ].join('\n\n'),
       bouton: 'Beralih ke Solo',
     },
@@ -357,7 +357,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah memakai 80 % dari {{limite}} panggilan API yang diizinkan paket Free per hari. Di atas batas itu, panggilan akan ditolak sampai tengah malam waktu Paris.',
-        'Paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan.',
+        'Paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
       ].join('\n\n'),
       bouton: 'Beralih ke Solo',
     },
@@ -366,7 +366,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai {{limite}} panggilan API yang diizinkan paket Free per hari. Panggilan ditolak sampai tengah malam waktu Paris.',
-        'Paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan.',
+        'Paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
       ].join('\n\n'),
       bouton: 'Beralih ke Solo',
     },
@@ -375,7 +375,7 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah memakai 80 % dari {{limite}} panggilan API yang diizinkan paket Solo per hari. Di atas batas itu, panggilan akan ditolak sampai tengah malam waktu Paris.',
-        'Paket Pro tidak memiliki batas harian.',
+        'Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
     },
@@ -384,7 +384,25 @@ export const ID: TraductionsEmails = {
       corps: [
         'Halo,',
         'Ruang kerja {{espace}} telah mencapai {{limite}} panggilan API yang diizinkan paket Solo per hari. Panggilan ditolak sampai tengah malam waktu Paris.',
-        'Paket Pro tidak memiliki batas harian.',
+        'Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Lihat paket',
+    },
+    limite_appels_heure: {
+      sujet: 'Ruang kerja Anda telah mencapai batas panggilan per jam',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah mencapai {{limite_heure}} panggilan API yang diizinkan paket Free per jam. Panggilan ditolak sampai jam berikutnya.',
+        'Paket Solo mengizinkan {{limite_heure_solo}} panggilan per jam dan {{limite_jour_solo}} per hari, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_solo_heure: {
+      sujet: 'Ruang kerja Anda telah mencapai batas panggilan per jam',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah mencapai {{limite_heure}} panggilan API yang diizinkan paket Solo per jam. Panggilan ditolak sampai jam berikutnya.',
+        'Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
     },

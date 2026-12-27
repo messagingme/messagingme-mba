@@ -347,8 +347,8 @@ export const DE: TraductionsEmails = {
       sujet: 'Ab dem {{date}}: {{limite_heure}} Aufrufe pro Stunde und {{limite_jour}} pro Tag im Free-Tarif',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat in den letzten sieben Tagen bis zu {{appels_heure}} Aufrufe in einer Stunde und {{appels_jour}} an einem Tag an unsere API gesendet. Ab dem {{date}} erlaubt der Free-Tarif {{limite_heure}} Aufrufe pro Stunde und {{limite_jour}} pro Tag. Darüber hinaus werden Aufrufe bis zur nächsten Stunde oder bis Mitternacht (Pariser Zeit) abgelehnt.',
-        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_heure_solo}} Aufrufe pro Stunde und {{limite_jour_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+        'Ab dem {{date}} erlaubt der Free-Tarif {{limite_heure}} Aufrufe unserer API pro Stunde und {{limite_jour}} pro Tag. Darüber hinaus werden Aufrufe bis zur nächsten Stunde oder bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_heure_solo}} Aufrufe pro Stunde und {{limite_jour_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Zu Solo wechseln',
     },
@@ -357,7 +357,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} API-Aufrufe verbraucht, die der Free-Tarif pro Tag erlaubt. Darüber hinaus werden Aufrufe bis Mitternacht (Pariser Zeit) abgelehnt.',
-        'Der Solo-Tarif erlaubt {{limite_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+        'Der Solo-Tarif erlaubt {{limite_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Zu Solo wechseln',
     },
@@ -366,7 +366,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat die {{limite}} API-Aufrufe erreicht, die der Free-Tarif pro Tag erlaubt. Aufrufe werden bis Mitternacht (Pariser Zeit) abgelehnt.',
-        'Der Solo-Tarif erlaubt {{limite_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+        'Der Solo-Tarif erlaubt {{limite_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Zu Solo wechseln',
     },
@@ -375,7 +375,7 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} API-Aufrufe verbraucht, die der Solo-Tarif pro Tag erlaubt. Darüber hinaus werden Aufrufe bis Mitternacht (Pariser Zeit) abgelehnt.',
-        'Der Pro-Tarif hat kein Tageslimit.',
+        'Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
     },
@@ -384,7 +384,25 @@ export const DE: TraductionsEmails = {
       corps: [
         'Guten Tag,',
         'Der Arbeitsbereich {{espace}} hat die {{limite}} API-Aufrufe erreicht, die der Solo-Tarif pro Tag erlaubt. Aufrufe werden bis Mitternacht (Pariser Zeit) abgelehnt.',
-        'Der Pro-Tarif hat kein Tageslimit.',
+        'Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Tarife ansehen',
+    },
+    limite_appels_heure: {
+      sujet: 'Ihr Arbeitsbereich hat sein Stundenlimit für Aufrufe erreicht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat die {{limite_heure}} API-Aufrufe erreicht, die der Free-Tarif pro Stunde erlaubt. Aufrufe werden bis zur nächsten Stunde abgelehnt.',
+        'Der Solo-Tarif erlaubt {{limite_heure_solo}} pro Stunde und {{limite_jour_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_solo_heure: {
+      sujet: 'Ihr Arbeitsbereich hat sein Stundenlimit für Aufrufe erreicht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat die {{limite_heure}} API-Aufrufe erreicht, die der Solo-Tarif pro Stunde erlaubt. Aufrufe werden bis zur nächsten Stunde abgelehnt.',
+        'Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
     },

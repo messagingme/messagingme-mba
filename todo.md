@@ -19,6 +19,15 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
   - l'onglet n'est ni dans `web/e2e/ops-mobile.spec.ts` ni dans `web/e2e/aide/ops-plein.ts` ;
   - aucun test ne tient le câblage `opsAppels` de `src/index.ts` ;
   - le test de la route lit `Date.now()` : il peut rougir une fois autour de minuit de Paris.
+- **Les e-mails des plafonds d'appels, ce qui reste** (2026-12-27, `src/emails-produit/appels.ts`) :
+  - une heure se juge au plafond qu'elle avait à son DÉBUT : l'heure où un espace passe ses 24 premières heures (500
+    puis 100 en cours d'heure) peut refuser des appels sans e-mail ; l'heure pleine suivante l'envoie ;
+  - tant qu'un espace reste à son plafond, chaque passage (cinq minutes) redemande une réservation déjà faite : trois
+    lectures par espace et par passage, et un journal `email_produit_sans_destinataire` par passage pour un espace sans
+    administrateur ;
+  - une heure réglée par `/ops` n'envoie aucun e-mail quand elle est atteinte : aucun texte ne dit ce plafond-là.
+- **`semaineDeParis` (`src/offres/compteurs.ts`) ne sert plus** depuis que le plafond du jour atteint écrit chaque jour
+  (son seul appelant était l'e-mail hebdomadaire) : à retirer avec son test de `tests/plafond-jour.test.ts`.
 - **La page Offre de la console** (lot 2) ne montre pas encore les appels par heure et par jour : c'est là que mène le
   lien des refus et des e-mails. `web/lib/offre.ts` lit déjà `appelsJour`.
 - **La fiche publique « Choisir mon offre »** et la section « Offres » de `features.md` disent encore que le Solo a

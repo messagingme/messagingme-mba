@@ -2,7 +2,7 @@ import type { CompteurDebit, LigneCompteur } from '../db/debit';
 import { bornesDuJour, jourDeParis } from '../api/quotas';
 import { addDays } from '../stats/range';
 import {
-  GARDER_JOUR_MS, PLAFOND_JOUR_DES_LE, PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS, plafondDuJourEnVigueur,
+  GARDER_JOUR_MS, PLAFOND_JOUR_DES_LE, PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS, lireCleDeLHeure, lireCleDuJour, plafondDuJourEnVigueur,
 } from '../auth/plafond-jour';
 import {
   plafondsDAppelsEffectifs, type LecteurReglagePlafond, type PlafondsAppelsParDefaut,
@@ -22,7 +22,6 @@ import { JOURS_PLEINS_APPELS, type LigneAppels, type VueAppels } from '../../web
 
 const JOUR_MS = 86_400_000;
 const HEURE_MS = 3_600_000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Les plafonds d'appels d'un espace à un instant : `null` = aucun. */
 export interface PlafondsDUnInstant {
@@ -56,19 +55,15 @@ export function fenetreDesAppels(maintenantMs: number): { jour: string; pleins: 
   return { jour, pleins, debutMs: bornesDuJour(pleins[0]!).debutMs };
 }
 
-/** Une ligne du jour, lue sous son préfixe : `<espace>|<AAAA-MM-JJ>`. `null` pour une clé qui n'a pas cette forme. */
-function ligneDuJour(l: LigneCompteur): { id: string; jour: string; n: number } | null {
-  if (!l.cle.startsWith(PREFIXE_JOURS_D_APPELS)) return null;
-  const [id, jour, ...reste] = l.cle.slice(PREFIXE_JOURS_D_APPELS.length).split('|');
-  return id !== undefined && jour !== undefined && reste.length === 0 && UUID.test(id) && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? { id: id.toLowerCase(), jour, n: l.n } : null;
-}
-
-/** Une ligne de l'heure, lue sous son préfixe : `<espace>`, sa fenêtre disant l'heure. */
-function ligneDeLHeure(l: LigneCompteur): { id: string; debutMs: number; n: number } | null {
-  if (!l.cle.startsWith(PREFIXE_HEURES_D_APPELS)) return null;
-  const id = l.cle.slice(PREFIXE_HEURES_D_APPELS.length);
-  return UUID.test(id) ? { id: id.toLowerCase(), debutMs: l.debutMs, n: l.n } : null;
-}
+/** Une ligne du jour et une ligne de l'heure, relues par les lecteurs du plafond (`src/auth/plafond-jour.ts`). */
+const ligneDuJour = (l: LigneCompteur): { id: string; jour: string; n: number } | null => {
+  const j = lireCleDuJour(l);
+  return j === null ? null : { id: j.tenantId, jour: j.jour, n: j.n };
+};
+const ligneDeLHeure = (l: LigneCompteur): { id: string; debutMs: number; n: number } | null => {
+  const h = lireCleDeLHeure(l);
+  return h === null ? null : { id: h.tenantId, debutMs: h.debutMs, n: h.n };
+};
 
 /** Les espaces qui ont au moins un appel compté dans la fenêtre, aujourd'hui compris. */
 export function espacesDeLaFenetre(jours: readonly LigneCompteur[], heures: readonly LigneCompteur[], maintenantMs: number): string[] {

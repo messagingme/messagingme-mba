@@ -128,6 +128,8 @@ const LIMITE_APPELS: Variable = { description: 'Le plafond d’appels par jour d
 const LIMITE_APPELS_SOLO: Variable = { description: 'Le plafond d’appels par jour de la formule Solo', forme: 'texte', exemple: '5 000' };
 const LIMITE_APPELS_HEURE: Variable = { description: 'Le plafond d’appels par heure de l’offre Free', forme: 'texte', exemple: '100' };
 const LIMITE_APPELS_HEURE_SOLO: Variable = { description: 'Le plafond d’appels par heure de la formule Solo', forme: 'texte', exemple: '250' };
+const LIMITE_APPELS_HEURE_DE_LA_FORMULE: Variable = { description: 'Le plafond d’appels par heure de la formule de l’espace', forme: 'texte', exemple: '250' };
+const LIMITE_APPELS_HEURE_PRO: Variable = { description: 'Le plafond d’appels par heure de l’offre Pro', forme: 'texte', exemple: '1 000' };
 const BOUTIQUE_SHOPIFY: Variable = { description: 'Le domaine de la boutique Shopify branchée', forme: 'texte', exemple: 'ma-boutique.myshopify.com' };
 const LIEN_INTEGRATIONS: Variable = { description: 'La page Intégrations de la console', forme: 'lien', exemple: 'https://console.messagingme.app/integrations' };
 const BOUTIQUE_WOO: Variable = { description: 'L’adresse de la boutique WooCommerce branchée', forme: 'texte', exemple: 'https://ma-boutique.fr' };
@@ -147,6 +149,7 @@ const PRIX_PACK_AN = variablePrix('Le prix HT d’un pack de contacts à l’an,
 const PRIX_NUMERO = variablePrix('Le prix HT du numéro fourni au mois, avec sa devise', (t) => t.numero.mois);
 const PRIX_LIGNE = variablePrix('Le prix HT de la ligne de crédit, par numéro et par mois, avec sa devise', (t) => t.ligneCredit.mois);
 const PRIX_SOLO_MOIS = variablePrix('Le prix HT du Solo au mois, avec sa devise', (t) => t.solo.mois);
+const PRIX_PRO_MOIS = variablePrix('Le prix HT du Pro au mois, avec sa devise', (t) => t.pro.mois);
 const PRIX_SOLO_AN = variablePrix('Le prix HT du Solo à l’an, avec sa devise', (t) => t.solo.an);
 const LIEN_PACK: Variable = { description: 'L’achat d’un pack de contacts, sur la page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre?pack=ajouter' };
 const LIEN_CONSOLE: Variable = { description: 'L’accueil de la console', forme: 'lien', exemple: 'https://console.messagingme.app/accueil' };
@@ -1187,9 +1190,9 @@ export const CATALOGUE = [
       },
     },
   },
-  // LE PLAFOND D'APPELS PAR JOUR (plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, textes validés par Julien le
-  // 2026-12-27). 🔴 Ces cinq textes ne nomment qu'une sortie, la formule payante et la page Offre : aucun ne dit comment rester
-  // sous le plafond sans payer.
+  // LES PLAFONDS D'APPELS, PAR JOUR ET PAR HEURE (plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, textes validés
+  // par Julien le 2026-12-27). 🔴 Ces sept textes ne nomment qu'une sortie, la formule payante et la page Offre : aucun ne dit
+  // comment rester sous un plafond sans payer. L'annonce est la même pour tous : elle ne cite pas les appels de l'espace.
   {
     cle: 'annonce_plafond_appels',
     categorie: 'service',
@@ -1197,32 +1200,28 @@ export const CATALOGUE = [
     nom: 'Annonce des plafonds d’appels par heure et par jour',
     quand: 'Une seule fois, la veille de l’application des plafonds d’appels par heure et par jour, aux administrateurs des espaces Free qui les dépassent déjà, par un script lancé après l’accord de Julien sur le texte et la liste.',
     variables: {
-      appels_heure: { description: 'Le plus grand nombre d’appels de l’espace en une heure, sur les sept derniers jours', forme: 'texte', exemple: '310' },
-      appels_jour: { description: 'Le plus grand nombre d’appels de l’espace en un jour, sur les sept derniers', forme: 'texte', exemple: '4 300' },
       date: { description: 'Le jour où les plafonds s’appliquent', forme: 'date', exemple: '2026-12-29T10:00:00.000Z' },
       limite_heure: LIMITE_APPELS_HEURE, limite_jour: LIMITE_APPELS,
       limite_heure_solo: LIMITE_APPELS_HEURE_SOLO, limite_jour_solo: LIMITE_APPELS_SOLO,
-      prix_solo: PRIX_SOLO_MOIS, lien_offre: LIEN_OFFRE,
+      prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE,
     },
     textes: {
       fr: {
         sujet: 'À partir du {{date}}, {{limite_heure}} appels par heure et {{limite_jour}} par jour en offre Free',
         corps: 'Bonjour,\n\n'
-          + 'L’espace {{espace}} a fait jusqu’à {{appels_heure}} appels en une heure et {{appels_jour}} en un jour à notre API ces sept derniers '
-          + 'jours. À partir du {{date}}, l’offre Free permet {{limite_heure}} appels par heure et {{limite_jour}} par jour. Au-delà, les appels '
+          + 'À partir du {{date}}, l’offre Free permet {{limite_heure}} appels à notre API par heure et {{limite_jour}} par jour. Au-delà, les appels '
           + 'seront refusés jusqu’à l’heure suivante, ou jusqu’à minuit, heure de Paris.\n\n'
           + 'Pour continuer sans interruption, la formule Solo permet {{limite_heure_solo}} appels par heure et {{limite_jour_solo}} par jour, '
-          + 'pour {{prix_solo}} HT par mois.',
+          + 'pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
         bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'From {{date}}, {{limite_heure}} API calls an hour and {{limite_jour}} a day on the Free plan',
         corps: 'Hello,\n\n'
-          + 'The {{espace}} workspace made up to {{appels_heure}} calls in an hour and {{appels_jour}} in a day to our API over the last seven '
-          + 'days. From {{date}}, the Free plan allows {{limite_heure}} calls an hour and {{limite_jour}} a day. Beyond that, calls will be '
+          + 'From {{date}}, the Free plan allows {{limite_heure}} calls to our API an hour and {{limite_jour}} a day. Beyond that, calls will be '
           + 'refused until the next hour, or until midnight, Paris time.\n\n'
           + 'To carry on without interruption, the Solo plan allows {{limite_heure_solo}} calls an hour and {{limite_jour_solo}} a day, for '
-          + '{{prix_solo}} excl. VAT a month.',
+          + '{{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
       },
     },
@@ -1233,20 +1232,20 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Free : 80 % des appels du jour',
     quand: 'Une fois par mois, la première fois que l’espace atteint 80 % de son plafond d’appels du jour à l’API et au MCP.',
-    variables: { limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, lien_offre: LIEN_OFFRE },
+    variables: { limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Vous avez utilisé 80 % de vos appels du jour',
         corps: 'Bonjour,\n\n'
           + 'L’espace {{espace}} a utilisé 80 % des {{limite}} appels à l’API que l’offre Free permet par jour. Au-delà, les appels seront refusés jusqu’à minuit, heure de Paris.\n\n'
-          + 'La formule Solo en permet {{limite_solo}} par jour, pour {{prix_solo}} HT par mois.',
+          + 'La formule Solo en permet {{limite_solo}} par jour, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
         bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'You have used 80% of today’s API calls',
         corps: 'Hello,\n\n'
           + 'The {{espace}} workspace has used 80% of the {{limite}} API calls the Free plan allows per day. Beyond that, calls will be refused until midnight, Paris time.\n\n'
-          + 'The Solo plan allows {{limite_solo}} a day, for {{prix_solo}} excl. VAT a month.',
+          + 'The Solo plan allows {{limite_solo}} a day, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
       },
     },
@@ -1256,21 +1255,21 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Free : plafond d’appels du jour atteint',
-    quand: 'Un espace atteint son plafond d’appels du jour à l’API et au MCP. Une fois par semaine au plus.',
-    variables: { limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, lien_offre: LIEN_OFFRE },
+    quand: 'Chaque jour où l’espace atteint son plafond d’appels du jour à l’API et au MCP, dans les cinq minutes. Une fois par jour.',
+    variables: { limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Votre espace a atteint sa limite d’appels du jour',
         corps: 'Bonjour,\n\n'
           + 'L’espace {{espace}} a atteint les {{limite}} appels à l’API que l’offre Free permet par jour. Les appels sont refusés jusqu’à minuit, heure de Paris.\n\n'
-          + 'La formule Solo en permet {{limite_solo}} par jour, pour {{prix_solo}} HT par mois.',
+          + 'La formule Solo en permet {{limite_solo}} par jour, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
         bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'Your workspace has reached its daily API call limit',
         corps: 'Hello,\n\n'
           + 'The {{espace}} workspace has reached the {{limite}} API calls the Free plan allows per day. Calls are refused until midnight, Paris time.\n\n'
-          + 'The Solo plan allows {{limite_solo}} a day, for {{prix_solo}} excl. VAT a month.',
+          + 'The Solo plan allows {{limite_solo}} a day, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
       },
     },
@@ -1282,20 +1281,20 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Formule Solo : 80 % des appels du jour',
     quand: 'Une fois par mois, la première fois que l’espace atteint 80 % de son plafond d’appels du jour à l’API et au MCP.',
-    variables: { limite: LIMITE_APPELS, lien_offre: LIEN_OFFRE },
+    variables: { limite: LIMITE_APPELS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Vous avez utilisé 80 % de vos appels du jour',
         corps: 'Bonjour,\n\n'
           + 'L’espace {{espace}} a utilisé 80 % des {{limite}} appels à l’API que la formule Solo permet par jour. Au-delà, les appels seront refusés jusqu’à minuit, heure de Paris.\n\n'
-          + 'L’offre Pro n’a pas de plafond par jour.',
+          + 'L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
         bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'You have used 80% of today’s API calls',
         corps: 'Hello,\n\n'
           + 'The {{espace}} workspace has used 80% of the {{limite}} API calls the Solo plan allows per day. Beyond that, calls will be refused until midnight, Paris time.\n\n'
-          + 'The Pro plan has no daily limit.',
+          + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
       },
     },
@@ -1305,21 +1304,74 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Formule Solo : plafond d’appels du jour atteint',
-    quand: 'Un espace atteint son plafond d’appels du jour à l’API et au MCP. Une fois par semaine au plus.',
-    variables: { limite: LIMITE_APPELS, lien_offre: LIEN_OFFRE },
+    quand: 'Chaque jour où l’espace atteint son plafond d’appels du jour à l’API et au MCP, dans les cinq minutes. Une fois par jour.',
+    variables: { limite: LIMITE_APPELS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Votre espace a atteint sa limite d’appels du jour',
         corps: 'Bonjour,\n\n'
           + 'L’espace {{espace}} a atteint les {{limite}} appels à l’API que la formule Solo permet par jour. Les appels sont refusés jusqu’à minuit, heure de Paris.\n\n'
-          + 'L’offre Pro n’a pas de plafond par jour.',
+          + 'L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
         bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'Your workspace has reached its daily API call limit',
         corps: 'Hello,\n\n'
           + 'The {{espace}} workspace has reached the {{limite}} API calls the Solo plan allows per day. Calls are refused until midnight, Paris time.\n\n'
-          + 'The Pro plan has no daily limit.',
+          + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  // LE PLAFOND DE L'HEURE ATTEINT (décision de Julien du 2026-12-27) : au plus UN e-mail par espace et par jour de Paris, même
+  // quand dix heures se remplissent. Le balayage des appels le décide (`src/emails-produit/appels.ts`).
+  {
+    cle: 'limite_appels_heure',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Offre Free : plafond d’appels de l’heure atteint',
+    quand: 'Un espace Free atteint son plafond d’appels par heure à l’API et au MCP, dans les cinq minutes. Au plus une fois par jour, même si plusieurs heures se remplissent.',
+    variables: {
+      limite_heure: LIMITE_APPELS_HEURE, limite_heure_solo: LIMITE_APPELS_HEURE_SOLO, limite_jour_solo: LIMITE_APPELS_SOLO,
+      prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE,
+    },
+    textes: {
+      fr: {
+        sujet: 'Votre espace a atteint sa limite d’appels de l’heure',
+        corps: 'Bonjour,\n\n'
+          + 'L’espace {{espace}} a atteint les {{limite_heure}} appels à l’API que l’offre Free permet par heure. Les appels sont refusés jusqu’à l’heure suivante.\n\n'
+          + 'La formule Solo en permet {{limite_heure_solo}} par heure et {{limite_jour_solo}} par jour, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your workspace has reached its hourly API call limit',
+        corps: 'Hello,\n\n'
+          + 'The {{espace}} workspace has reached the {{limite_heure}} API calls the Free plan allows per hour. Calls are refused until the next hour.\n\n'
+          + 'The Solo plan allows {{limite_heure_solo}} an hour and {{limite_jour_solo}} a day, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'limite_appels_solo_heure',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : plafond d’appels de l’heure atteint',
+    quand: 'Un espace Solo atteint son plafond d’appels par heure à l’API et au MCP, dans les cinq minutes. Au plus une fois par jour, même si plusieurs heures se remplissent.',
+    variables: { limite_heure: LIMITE_APPELS_HEURE_DE_LA_FORMULE, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Votre espace a atteint sa limite d’appels de l’heure',
+        corps: 'Bonjour,\n\n'
+          + 'L’espace {{espace}} a atteint les {{limite_heure}} appels à l’API que la formule Solo permet par heure. Les appels sont refusés jusqu’à l’heure suivante.\n\n'
+          + 'L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your workspace has reached its hourly API call limit',
+        corps: 'Hello,\n\n'
+          + 'The {{espace}} workspace has reached the {{limite_heure}} API calls the Solo plan allows per hour. Calls are refused until the next hour.\n\n'
+          + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
       },
     },

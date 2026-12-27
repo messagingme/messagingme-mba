@@ -209,8 +209,9 @@ import type { EspacesPleins } from './webhooks/espace-plein';
 import { balayerAccompagnement, balayerRecap } from './emails-produit/accompagnement';
 import { PgOffresStore } from './offres/offre.pg';
 import { creerRealignementDesAudiences } from './mba/audience';
-import { moisDeParis, semaineDeParis } from './offres/compteurs';
-import { appelsDuJourEnVigueur } from './auth/plafond-jour';
+import { moisDeParis } from './offres/compteurs';
+import { PERIODE_BALAYAGE_APPELS_MS, balayerAppels } from './emails-produit/appels';
+import { PgPlafondEspaceStore } from './auth/plafond-espace.pg';
 import { FILE_EMAILS_PRODUIT } from './emails-produit/emission';
 import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
 import { creerClientConversions, creerTravailConversion, reprendreLesConversions } from './pub/envoi';
@@ -1645,9 +1646,6 @@ export async function demarrerWorker(): Promise<void> {
       const e = await quotaModeles.etatDuMois(t);
       return e === null ? null : e.max - e.reste;
     },
-    // Les appels du jour (plafond du jour de la Free et du Solo), sous la clé que le plafond écrit ; un compteur muet
-    // rend « inconnu », et l'alerte attend le tour suivant.
-    appelsDuJour: (t) => appelsDuJourEnVigueur(compteurDebit, t, Date.now()).catch(() => null),
     contactsCrees: async (t) => (await usageDesOffres.usage(t)).contacts,
     franchir: (t, seuil, atteint) => emailsProduit.franchir(t, seuil, atteint),
     emettre: (e) => emetteurEmails.emettre(e),
@@ -1658,8 +1656,24 @@ export async function demarrerWorker(): Promise<void> {
     // Les alertes du Business proposent le pack de contacts, quand il est en vente (2026-11-26).
     packsEnVente: packsContactsEnVente(),
     moisDeParis: () => moisDeParis(Date.now()),
-    semaineDeParis: () => semaineDeParis(Date.now()),
   }), { enEchec: echecDeBalayage('emails-produit-limites', 'sweeper:emails-produit-limites') });
+  /**
+   * Les plafonds d'appels (décisions de Julien du 2026-12-27) : dès qu'un espace Free ou Solo atteint son plafond du jour
+   * ou de l'heure, un e-mail avec la formule suivante, et à 80 % du jour une fois par mois. Un balayage à part, toutes les
+   * cinq minutes, qui lit le compteur en deux lectures pour tous les espaces (`src/emails-produit/appels.ts`). Le
+   * levier d'urgence (`API_PLAFOND_JOUR=0`) l'éteint avec le comptage.
+   */
+  // Le réglage de l'heure posé par /ops, lu seul : le worker ne règle aucun plafond, son audit lève s'il y était appelé.
+  const reglagesPlafondApi = new PgPlafondEspaceStore(pool, { record: async () => { throw new Error('le worker ne règle aucun plafond d’API'); } });
+  taches.programmer('emails-produit-appels', PERIODE_BALAYAGE_APPELS_MS, () => balayerAppels({
+    compteur: compteurDebit,
+    offres,
+    reglage: async (t) => (await reglagesPlafondApi.lire(t)) ?? { heure: null },
+    defauts: { minute: config.API_PLAFOND_MINUTE, heure: config.API_PLAFOND_HEURE, jour: config.API_PLAFOND_JOUR },
+    emettre: (e) => emetteurEmails.emettre(e),
+    alerterEquipe: async (texte) => { alert(`appels:${texte}`, texte); },
+    pageOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,
+  }), { enEchec: echecDeBalayage('emails-produit-appels', 'sweeper:emails-produit-appels') });
   /**
    * L'accompagnement (lot 7, livraison C) : la bienvenue, les trois relances et le récapitulatif de la semaine du Free.
    * Des e-mails `commercial`, que la désinscription coupe. Toutes les trente minutes ; chacun a son occasion en base.

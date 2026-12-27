@@ -7724,11 +7724,21 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   le détour d'une agence ; la parole d'un marchand et le catalogue sans vente s'y appliquent comme à tout refus d'offre.
   `get_account_status`, `get_plan` et `get_setup_state` redisent en une ligne l'heure de la formule, le plafond du jour et
   ce qui en est consommé (`lignePlafondDuJour`).
-  🔴 Aucun de ces textes, ni les cinq e-mails du plafond, ne dit comment rester sous le plafond sans payer : la limite,
+  🔴 Aucun de ces textes, ni les sept e-mails des plafonds, ne dit comment rester sous un plafond sans payer : la limite,
   quand elle repart, la formule qui en ouvre plus et l'adresse de l'offre, rien d'autre. La vue de l'offre porte
-  `limites.appelsJour` et `usage.appelsJour`. Le balayage des limites (toutes les trente minutes) envoie
-  `limite_appels_80` (occasion : le mois) et `limite_appels_100` (occasion : la semaine ISO de Paris, avec une alerte
-  Telegram quand l'e-mail est réservé), et leurs jumeaux du Solo ; `annonce_plafond_appels` ne part que d'un script.
+  `limites.appelsJour` et `usage.appelsJour`. Les e-mails partent d'un balayage à part,
+  `emails-produit-appels` (`src/emails-produit/appels.ts`), toutes les CINQ minutes : il lit le compteur en deux lectures
+  pour tous les espaces (les lignes du jour, celles des deux dernières heures), puis l'offre et le réglage des seuls
+  espaces qui approchent un seuil de la grille. Le jour atteint envoie `limite_appels_100` chaque jour où il l'est
+  (occasion : le jour de Paris) ; l'heure atteinte, `limite_appels_heure`, au plus un par espace et par jour, même quand
+  dix heures se remplissent ; 80 % du jour, `limite_appels_80`, une fois par mois ; chacun a son jumeau du Solo. Une
+  alerte Telegram suit la réservation du jour et de l'heure atteints. Les plafonds sont ceux du limiteur, rejoués à
+  l'instant jugé (`plafondsDAppelsEffectifs`) : un espace de moins de 24 heures, une agence, un Pro, et tout le monde
+  avant la date d'application ne reçoivent rien ; une heure réglée par `/ops` n'est pas celle de la grille et n'envoie
+  rien. `API_PLAFOND_JOUR=0` éteint ce balayage. Le balayage des limites (`balayerLimites`) ne lit plus les appels.
+  `annonce_plafond_appels`, la même pour tous (elle ne cite ni l'espace ni ses appels), ne part que d'un script. Les
+  sept textes disent aussi ce que le Pro ouvre : sa limite par heure, lue dans la grille (`limite_heure_pro`), et son
+  prix dans la devise de l'espace (`prix_pro`) ; ceux de la Free nomment le Solo d'abord, et leur bouton y mène.
   ⚠️ `PLAFOND_API_DEFAUT` vit dans `src/auth/plafond-defauts.ts`, sans import : la configuration le lit, et
   `plafond-espace.ts` dépend par ce refus d'un module qui lit la configuration.
 - 🔴 **Le plafond de TOUTE la plateforme** (`src/auth/plafond-global.ts`, lot 14) : un compteur partagé par fenêtre de

@@ -347,8 +347,8 @@ export const ES: TraductionsEmails = {
       sujet: 'A partir del {{date}}, {{limite_heure}} llamadas por hora y {{limite_jour}} al día en el plan Free',
       corps: [
         'Hola,',
-        'El espacio {{espace}} ha hecho hasta {{appels_heure}} llamadas en una hora y {{appels_jour}} en un día a nuestra API en los últimos siete días. A partir del {{date}}, el plan Free permite {{limite_heure}} llamadas por hora y {{limite_jour}} al día. Por encima de ese límite, las llamadas se rechazarán hasta la hora siguiente, o hasta la medianoche, hora de París.',
-        'Para continuar sin interrupción, el plan Solo permite {{limite_heure_solo}} llamadas por hora y {{limite_jour_solo}} al día, por {{prix_solo}} sin IVA al mes.',
+        'A partir del {{date}}, el plan Free permite {{limite_heure}} llamadas a nuestra API por hora y {{limite_jour}} al día. Por encima de ese límite, las llamadas se rechazarán hasta la hora siguiente, o hasta la medianoche, hora de París.',
+        'Para continuar sin interrupción, el plan Solo permite {{limite_heure_solo}} llamadas por hora y {{limite_jour_solo}} al día, por {{prix_solo}} sin IVA al mes. El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
       ].join('\n\n'),
       bouton: 'Pasar a Solo',
     },
@@ -357,7 +357,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} ha usado el 80 % de las {{limite}} llamadas a la API que el plan Free permite al día. Por encima de ese límite, las llamadas se rechazarán hasta la medianoche, hora de París.',
-        'El plan Solo permite {{limite_solo}} al día, por {{prix_solo}} sin IVA al mes.',
+        'El plan Solo permite {{limite_solo}} al día, por {{prix_solo}} sin IVA al mes. El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
       ].join('\n\n'),
       bouton: 'Pasar a Solo',
     },
@@ -366,7 +366,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} ha alcanzado las {{limite}} llamadas a la API que el plan Free permite al día. Las llamadas se rechazan hasta la medianoche, hora de París.',
-        'El plan Solo permite {{limite_solo}} al día, por {{prix_solo}} sin IVA al mes.',
+        'El plan Solo permite {{limite_solo}} al día, por {{prix_solo}} sin IVA al mes. El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
       ].join('\n\n'),
       bouton: 'Pasar a Solo',
     },
@@ -375,7 +375,7 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} ha usado el 80 % de las {{limite}} llamadas a la API que el plan Solo permite al día. Por encima de ese límite, las llamadas se rechazarán hasta la medianoche, hora de París.',
-        'El plan Pro no tiene límite diario.',
+        'El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
       ].join('\n\n'),
       bouton: 'Ver los planes',
     },
@@ -384,7 +384,25 @@ export const ES: TraductionsEmails = {
       corps: [
         'Hola,',
         'El espacio {{espace}} ha alcanzado las {{limite}} llamadas a la API que el plan Solo permite al día. Las llamadas se rechazan hasta la medianoche, hora de París.',
-        'El plan Pro no tiene límite diario.',
+        'El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
+      ].join('\n\n'),
+      bouton: 'Ver los planes',
+    },
+    limite_appels_heure: {
+      sujet: 'Su espacio ha alcanzado su límite de llamadas por hora',
+      corps: [
+        'Hola,',
+        'El espacio {{espace}} ha alcanzado las {{limite_heure}} llamadas a la API que el plan Free permite por hora. Las llamadas se rechazan hasta la hora siguiente.',
+        'El plan Solo permite {{limite_heure_solo}} por hora y {{limite_jour_solo}} al día, por {{prix_solo}} sin IVA al mes. El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
+      ].join('\n\n'),
+      bouton: 'Pasar a Solo',
+    },
+    limite_appels_solo_heure: {
+      sujet: 'Su espacio ha alcanzado su límite de llamadas por hora',
+      corps: [
+        'Hola,',
+        'El espacio {{espace}} ha alcanzado las {{limite_heure}} llamadas a la API que el plan Solo permite por hora. Las llamadas se rechazan hasta la hora siguiente.',
+        'El plan Pro permite {{limite_heure_pro}} por hora, sin límite diario, por {{prix_pro}} sin IVA al mes.',
       ].join('\n\n'),
       bouton: 'Ver los planes',
     },

@@ -347,8 +347,8 @@ export const TR: TraductionsEmails = {
       sujet: '{{date}} tarihinden itibaren Free planında saatte {{limite_heure}}, günde {{limite_jour}} çağrı',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı son yedi günde API’mize bir saatte en fazla {{appels_heure}}, bir günde en fazla {{appels_jour}} çağrı yaptı. {{date}} tarihinden itibaren Free planı saatte {{limite_heure}}, günde {{limite_jour}} çağrıya izin verir. Bu sınırın üzerindeki çağrılar bir sonraki saate veya Paris saatiyle gece yarısına kadar reddedilecektir.',
-        'Kesintisiz devam etmek için Solo planı saatte {{limite_heure_solo}}, günde {{limite_jour_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}.',
+        '{{date}} tarihinden itibaren Free planı, API’mize saatte {{limite_heure}}, günde {{limite_jour}} çağrıya izin verir. Bu sınırın üzerindeki çağrılar bir sonraki saate veya Paris saatiyle gece yarısına kadar reddedilecektir.',
+        'Kesintisiz devam etmek için Solo planı saatte {{limite_heure_solo}}, günde {{limite_jour_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
       ].join('\n\n'),
       bouton: 'Solo planına geç',
     },
@@ -357,7 +357,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, Free planının günde izin verdiği {{limite}} API çağrısının %80’ini kullandı. Bu sınırın üzerindeki çağrılar, Paris saatiyle gece yarısına kadar reddedilecektir.',
-        'Solo planı günde {{limite_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}.',
+        'Solo planı günde {{limite_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
       ].join('\n\n'),
       bouton: 'Solo planına geç',
     },
@@ -366,7 +366,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, Free planının günde izin verdiği {{limite}} API çağrısına ulaştı. Çağrılar, Paris saatiyle gece yarısına kadar reddediliyor.',
-        'Solo planı günde {{limite_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}.',
+        'Solo planı günde {{limite_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
       ].join('\n\n'),
       bouton: 'Solo planına geç',
     },
@@ -375,7 +375,7 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, Solo planının günde izin verdiği {{limite}} API çağrısının %80’ini kullandı. Bu sınırın üzerindeki çağrılar, Paris saatiyle gece yarısına kadar reddedilecektir.',
-        'Pro planında günlük sınır yoktur.',
+        'Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
     },
@@ -384,7 +384,25 @@ export const TR: TraductionsEmails = {
       corps: [
         'Merhaba,',
         '{{espace}} çalışma alanı, Solo planının günde izin verdiği {{limite}} API çağrısına ulaştı. Çağrılar, Paris saatiyle gece yarısına kadar reddediliyor.',
-        'Pro planında günlük sınır yoktur.',
+        'Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_appels_heure: {
+      sujet: 'Çalışma alanınız saatlik çağrı sınırına ulaştı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Free planının saatte izin verdiği {{limite_heure}} API çağrısına ulaştı. Çağrılar bir sonraki saate kadar reddediliyor.',
+        'Solo planı saatte {{limite_heure_solo}}, günde {{limite_jour_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Solo planına geç',
+    },
+    limite_appels_solo_heure: {
+      sujet: 'Çalışma alanınız saatlik çağrı sınırına ulaştı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Solo planının saatte izin verdiği {{limite_heure}} API çağrısına ulaştı. Çağrılar bir sonraki saate kadar reddediliyor.',
+        'Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
     },
