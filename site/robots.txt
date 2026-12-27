@@ -1,5 +1,8 @@
 # Vitrine Messaging Me : tout est ouvert aux robots, ceux des assistants IA compris.
 User-agent: *
 Allow: /
+# Nos prix restent en euros pour les robots : site.js les change selon le pays du visiteur.
+Disallow: /prix.json
+Disallow: /prix/
 
 Sitemap: https://app.messagingme.fr/sitemap.xml

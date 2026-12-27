@@ -57,7 +57,7 @@ describe('les données structurées de la vitrine', () => {
       const html = lire(p);
       const faq = noeuds(html).find((n) => n['@type'] === 'FAQPage')!;
       const balisees = (faq.mainEntity as Noeud[]).map((q) => plat(String(q.name)));
-      const affichees = [...html.matchAll(/<div class="dev-faq">([\s\S]*?)<\/div>/g)]
+      const affichees = [...html.matchAll(/<div class="dev-faq"[^>]*>([\s\S]*?)<\/div>/g)]
         .flatMap((m) => [...m[1]!.matchAll(/<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((s) => plat(s[1]!)));
       expect(balisees, p).toEqual(affichees);
     }
@@ -75,7 +75,7 @@ describe('les données structurées de la vitrine', () => {
       const html = lire(p);
       const faq = noeuds(html).find((n) => n['@type'] === 'FAQPage')!;
       const balisees = (faq.mainEntity as Noeud[]).map((q) => plat(String((q.acceptedAnswer as Noeud).text)));
-      const affichees = [...html.matchAll(/<div class="dev-faq">([\s\S]*?)<\/div>/g)]
+      const affichees = [...html.matchAll(/<div class="dev-faq"[^>]*>([\s\S]*?)<\/div>/g)]
         .flatMap((m) => [...m[1]!.matchAll(/<details[^>]*><summary[^>]*>[\s\S]*?<\/summary>([\s\S]*?)<\/details>/g)].map((s) => plat(s[1]!)));
       expect(balisees, p).toEqual(affichees);
     }

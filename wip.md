@@ -18,17 +18,14 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## L'ENVIE DE SOLO À L'INSCRIPTION (ÉCRIT LE 2026-12-27, À DÉPLOYER : MIGRATION 0393 D'ABORD)
+## L'ENVIE DE SOLO À L'INSCRIPTION (EN PRODUCTION LE 2026-12-27 ; RESTENT LA RELECTURE EN BASE ET L'ESSAI RÉEL)
 
-Une adresse venue du chemin Solo du tunnel de la vitrine se lit « voulait le Solo » dans `/ops`, onglet Activation : le lien du Solo porte
-`signup?offre=solo`, la demande d'inscription le garde (`offre_solo`), la relance le recopie, le clic le rend à la console, qui mène au tunnel
-(son premier écran pose la formule, où se prend l'essai du Solo). Reste, dans cet ordre :
-- 🔴 **la migration 0393, AVANT le code** (`migration=avant`, avant l'API ET les workers) : l'inscription par e-mail et la relance nomment
-  `offre_solo`, une image du lot sur une base sans la colonne échoue en 42703 à chaque demande de lien. Un ajout à défaut constant, sans
-  réécriture ; l'ancienne image l'ignore, un retour arrière d'image ne perd rien ;
-- le reste dans n'importe quel ordre : une API d'avant ignore `offre: 'solo'`, une console d'avant ignore `?offre=solo` et retombe sur le
-  tunnel pour une réponse `solo`, et la carte tolère une API d'avant (champ absent, rien d'affiché) ;
-- l'essai réel : une adresse laissée depuis `/demarrer/` par le chemin Solo, relue dans la carte « E-mail laissé, espace pas créé ».
+Une adresse venue du chemin Solo du tunnel de la vitrine se lit « voulait le Solo » dans `/ops`, onglet Activation (migration 0393,
+récit au journal). Reste :
+- la relecture de `inscriptions_attente.offre_solo` en base, depuis la machine des workers (booléen, non nul, défaut faux) : le run de
+  déploiement n'en remonte que la ligne `0393 ... ok` ;
+- l'essai réel : une adresse laissée depuis `/demarrer/` par le chemin Solo, relue dans la carte « E-mail laissé, espace pas créé », puis
+  son rappel de trois heures, dont le lien doit mener au tunnel.
 
 ## LE LIVE CHAT, TROISIÈME CANAL (CONSTRUIT, OUVERT À LA SANDBOX SEULE ; RESTENT LES ESSAIS RÉELS, PUIS LA MISE EN VENTE)
 

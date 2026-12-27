@@ -271,11 +271,11 @@ Trois limites. Celle de l’offre : 1 000 modèles par mois en formule Free comm
 
 ## What currency are your prices in?
 
-Our subscriptions are paid in euros, US dollars, pounds sterling, Brazilian reais or Turkish lira. The console shows prices in your country’s currency, and that is the amount charged, with no conversion; outside Europe, Morocco, Tunisia, Brazil and Turkey, it is usually the dollar. You can pick another one below the plans or on the Plan page, until your first subscription. Prices quoted in the help and on our website are the euro ones. Credit top-ups are always paid in euros.
+Our subscriptions are paid in euros, US dollars, pounds sterling, Brazilian reais or Turkish lira. Our website and the console show prices in your country’s currency, and that is the amount charged, with no conversion; outside Europe, Morocco, Tunisia, Brazil and Turkey, it is usually the dollar. You can pick another one below the plans or on the Plan page, until your first subscription. Prices quoted in the help are the euro ones. Credit top-ups are always paid in euros.
 
 **FR · Dans quelle monnaie sont vos prix ?**
 
-Nos abonnements se paient en euros, en dollars américains, en livres sterling, en reals brésiliens ou en livres turques. La console affiche les prix dans la monnaie de votre pays, et c’est ce montant qui est prélevé, sans conversion ; hors de l’Europe, du Maroc, de la Tunisie, du Brésil et de la Turquie, c’est en général le dollar. Vous pouvez en choisir une autre sous les formules ou sur la page Offre, jusqu’à votre premier abonnement. Les prix cités dans l’aide et sur notre site sont ceux en euros. Les recharges de crédit se paient toujours en euros.
+Nos abonnements se paient en euros, en dollars américains, en livres sterling, en reals brésiliens ou en livres turques. Notre site et la console affichent les prix dans la monnaie de votre pays, et c’est ce montant qui est prélevé, sans conversion ; hors de l’Europe, du Maroc, de la Tunisie, du Brésil et de la Turquie, c’est en général le dollar. Vous pouvez en choisir une autre sous les formules ou sur la page Offre, jusqu’à votre premier abonnement. Les prix cités dans l’aide sont ceux en euros. Les recharges de crédit se paient toujours en euros.
 
 ## What happens when my Free workspace reaches 100 contacts?
 

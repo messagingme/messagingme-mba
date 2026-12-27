@@ -739,6 +739,37 @@
   });
 })();
 
+// Les prix dans la monnaie du visiteur (2026-12-27). Les pages sont écrites en euros. Vercel répond à /prix.json par la
+// table du pays du visiteur (vercel.json, `npm run vitrine:prix`), vide en euros : sans réponse, la page ne change pas.
+// `data-prix` marque une zone où tout montant de la grille est un prix à nous ; ailleurs, seuls les chiffres des prix de nos
+// formules (`data-offre`) changent. Un crédit, un tarif de Meta, un exemple restent en euros. `?devise=try` montre une monnaie.
+(function () {
+  var CHIFFRES = '[data-offre*=".prix-"],[data-offre*=".siege-"],[data-offre*=".pack-contacts-"]';
+  if (!window.fetch || !document.querySelector('[data-prix],' + CHIFFRES)) return;
+  var voulue = /[?&]devise=(eur|usd|gbp|brl|try)(&|$)/.exec(window.location.search);
+  fetch(voulue ? '/prix/' + voulue[1] + '.json' : '/prix.json').then(function (r) { return r.ok ? r.json() : {}; }).then(function (tables) {
+    var langue = document.documentElement.lang.slice(0, 2), prix = tables[langue];
+    if (!prix) return;
+    var euros = langue === 'en' ? /€(\d+(?:\.\d\d)?)(?![\d.,]*\d)/g : /(\d+(?:[.,\s]\d{3})*(?:,\d\d)?)\s€/g;
+    // Le chiffre a sa balise, et « € » est dans le texte voisin : après lui en français et en portugais, avant en anglais.
+    document.querySelectorAll(CHIFFRES).forEach(function (c) {
+      var p = prix[c.textContent], avant = c.previousSibling, apres = c.nextSibling;
+      if (!p) return;
+      if (apres && /^\s€/.test(apres.data)) apres.data = apres.data.slice(2);
+      else if (avant && /€$/.test(avant.data)) avant.data = avant.data.slice(0, -1);
+      else return;
+      c.textContent = p;
+    });
+    document.querySelectorAll('[data-prix]').forEach(function (zone) {
+      var textes = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT), t;
+      while ((t = textes.nextNode())) {
+        var ecrit = t.data.replace(euros, function (tout, n) { return prix[n] || tout; });
+        if (ecrit !== t.data) t.data = ecrit;
+      }
+    });
+  }).catch(function () {});
+})();
+
 // Les cookies de la vitrine : deux usages, chacun seulement avec l'accord du visiteur, et rien avant (ni script ni cookie).
 // - `mesure` : Google Analytics 4, la propriété de www.messagingme.fr (plan docs/superpowers/plans/2026-11-06-ga4-vitrine.md).
 //   Ses cookies `_ga*` sont posés sur messagingme.fr : www et app y lisent le même visiteur. Aucune fonction publicitaire.

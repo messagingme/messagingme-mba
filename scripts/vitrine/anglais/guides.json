@@ -1000,12 +1000,8 @@
     "en": "Your number, or ours"
   },
   {
-    "fr": "Branchez un numéro libre, gardez celui de votre application WhatsApp Business avec la coexistence, ou prenez un numéro fourni par Messaging&nbsp;Me&nbsp;:",
-    "en": "Connect a free number, keep the one from your WhatsApp Business app with coexistence, or take a number provided by Messaging&nbsp;Me:"
-  },
-  {
-    "fr": "&nbsp;€ par mois, inclus dans la formule Pro.",
-    "en": "&nbsp;€ per month, included in the Pro plan."
+    "contexte": "<p>Branchez un numéro libre, gardez celui de votre application WhatsApp Business avec la coexistence, ou prenez un numéro fourni par Messaging&nbsp;Me&nbsp;: <span data-offre=\"numero.prix-mois\">3,50</span>&nbsp;€ par mois, inclus dans la formule Pro.</p>",
+    "en": "<p>Connect a free number, keep the one from your WhatsApp Business app with coexistence, or take a number provided by Messaging&nbsp;Me: €<span data-offre=\"numero.prix-mois\">3.50</span> per month, included in the Pro plan.</p>"
   },
   {
     "fr": "Combien coûte l’API WhatsApp Business&nbsp;?",

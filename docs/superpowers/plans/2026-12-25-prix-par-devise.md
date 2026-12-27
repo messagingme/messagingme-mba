@@ -204,9 +204,9 @@ cartes depuis les États-Unis, le Brésil et la France.
 
 ### Tâche 9 : le site et la relecture des prix
 
-- Le site, APRÈS l'ouverture : `site/site.js` lit la devise (la route `/pays` de la console, ouverte à `app.messagingme.fr`) et remplace les prix
-  des pages Tarifs, des accueils et du tunnel, dans les trois langues. Sans réponse, ou pour un moteur de recherche : l'euro.
-  `site/prix-devises.json` est généré depuis `TARIFS_HT`, et un test les tient égaux.
+- ✅ Le site (2026-12-27) : `site/site.js` remplace les prix des pages Tarifs, des accueils et du tunnel, dans les trois langues. Sans réponse, ou
+  pour un moteur de recherche : l'euro. La console n'est pas appelée : Vercel sert `/prix.json` selon le pays (`site/vercel.json`), et
+  `npm run vitrine:prix` écrit les tables depuis `TARIFS_HT`, tenues par un test. Reste à voir : la page Tarifs depuis la Turquie (essai 450).
 - ✅ La FAQ (reprise par l'aide, le plugin et le CSM), la fiche « Choisir mon offre » et `features.md`, avec l'ouverture.
 - `npm run prix:cours`, au rendez-vous trimestriel de la grille de Meta : il lit les cours de la BCE et signale tout prix passé sous son
   équivalent en euros. Julien décide, rien ne change seul.
@@ -216,7 +216,7 @@ cartes depuis les États-Unis, le Brésil et la France.
 
 ## Retour arrière
 
-`DEVISES_EN_VENTE=eur` : plus personne n'entre dans une autre devise, les abonnés en place gardent la leur. 🔴 Une fois les montants posés chez
+`DEVISES_EN_VENTE=eur` : plus personne n'entre dans une autre devise, les abonnés en place gardent la leur. Le site suit la même déclaration : `npm run vitrine:prix`, puis pousser. 🔴 Une fois les montants posés chez
 Stripe, jamais une image d'avant le lot 1 : elle n'impose pas la devise, et Checkout la choisirait seul.
 
 ## Hors de ce plan

@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : une adresse venue pour le Solo se lit « voulait le Solo » dans /ops (migration 0393)
+
+Demande de Julien : la carte « E-mail laissé, espace pas créé » disait « voulait le Pro », et rien pour le Solo, parce que l'envie de Solo
+n'était gardée nulle part entre la vitrine et l'inscription. Écrit en direct, sans relecture indépendante.
+
+- **Un troisième booléen, `offre_solo`, plutôt qu'une colonne de texte** à la place de `offre_pro` et `offre_agence` : c'est le seul ajout que
+  l'ancien code ignore sans rien perdre. Le texte demandait de reprendre les lignes gardées trois ans, d'écrire les deux formes le temps de
+  la bascule, puis une seconde migration pour retirer les booléens ; une image d'avant, remise en service entre les deux, perdait l'envie de Pro.
+- **L'espace venu pour le Solo arrive dans le tunnel**, comme sans offre : son premier écran pose la formule, où se prend « Essayer Solo
+  7 jours », et le numéro suit. La page de l'offre propose le même essai hors du tunnel, où rien ne ramène au numéro. Le drapeau ne sert
+  qu'à l'exploitation.
+- **Le lien du Solo porte `signup?offre=solo`** sur les neuf pages du tunnel (Démarrer, Boutiques Shopify, SaaS et app builders, en trois
+  langues) ; les deux fonctions du générateur, une par offre, n'en font plus qu'une.
+- **La relance recopie chaque envie dans SA colonne** : un test aligne la liste d'insertion et la liste de valeurs de `reserver`, où un rang
+  décalé recopierait le Pro en Solo. Trois mutations (mauvaise colonne recopiée, formulaire qui ne lit plus `solo`, lien de la vitrine sans
+  l'offre) rendent chacune leur test rouge.
+- **La migration, seule dans son commit** (`371d309`), est partie en `migration=avant` avec le code (`dc24dd9`, run 52102566680) : une seule
+  ligne au journal du run, `0393 ... ok`, puis les workers et l'API. La production était à jour jusqu'à la 0392, relu dans les journaux des
+  déploiements précédents. Contrôle de fumée public et fiches OAuth conformes.
+- **Tout le reste tolérait tout ordre**, et l'a montré : la vitrine et la console sont parties au push, quarante minutes avant l'API, qui
+  ignorait encore `offre: 'solo'`. Une adresse laissée dans cet intervalle n'est pas marquée, comme avant le lot.
+- **Restent** la relecture de la colonne en base, depuis la machine, et l'essai réel (`wip.md`).
+
 ## 2026-12-27 : `/ops` au téléphone, sans page plus large que l'écran, la barre du haut collée
 
 Demande de Julien : « c'est pas lisible, notamment l'onglet Capacité qui dépasse du cadre quand tu dézoomes, même chose pour
@@ -38,8 +61,9 @@ les écrans disent tout, et ils tolèrent celle d'avant.
   de suppression annonçaient « Pro » pour tout abonnement payé.
 - **Vérifié sur un vrai Postgres** (les 390 migrations, puis les tests d'intégration), dans les deux sens : sans la correction,
   l'essai Solo en attente, lancé, fini puis payé sort « Aucun » à chaque temps.
-- **Resté ouvert** : l'inscription ne garde pas l'envie de Solo. `/demarrer/?offre=solo` mène à `signup` sans offre, donc la liste
-  « E-mail laissé, espace pas créé » ne peut dire que « voulait le Pro ».
+- **Vu en faisant le tour, livré le même jour par l'entrée du dessus** (migration 0393) : l'inscription ne gardait pas l'envie
+  de Solo. `/demarrer/?offre=solo` menait à `signup` sans offre, et la liste « E-mail laissé, espace pas créé » ne pouvait dire
+  que « voulait le Pro ».
 
 ## 2026-12-25 : une IA donne un lien, la page pose les questions (lots 1 à 3, le quota de `/mcp`, la porte OAuth)
 
@@ -86,6 +110,17 @@ Ce que la réunion des lots a montré :
 - **Pas vérifié** : aucun lien sans mode n'a été ouvert sur un espace sans numéro (les espaces d'essai en ont tous un) ; les
   mutations des essais d'écran neufs n'ont pas été jouées, faute de mémoire sur le poste ; les traductions n'ont pas été relues par un
   natif. Cinq essais réels sont dus, dans la liste privée.
+
+## 2026-12-27 : le site affiche nos prix dans la monnaie du visiteur
+
+Tâche 9 du plan `docs/superpowers/plans/2026-12-25-prix-par-devise.md`. En direct, une relecture, aucun déploiement de l'API.
+
+- **Le plan passait par la console, l'hébergeur suffisait.** Vercel connaît le pays et sait servir un fichier différent selon lui : ni
+  appel d'un autre domaine, ni programme, ni cookie. Avant d'ouvrir une route à un second site, regarder ce que le premier sait déjà faire.
+- **Un script qui adapte une page au visiteur l'adapte aussi au moteur de recherche**, qui lit depuis les États-Unis : il aurait vu des
+  dollars là où les données structurées disent des euros. La table est donc fermée aux robots.
+- **Un même montant n'a pas partout le même sens.** « 10 € » est un utilisateur en plus sur une ligne et un crédit offert sur la suivante :
+  on marque les zones où tout est un prix à nous, plutôt que de chercher des euros dans toute la page.
 
 ## 2026-12-27 : une carte de prix dit « Formule Business » aux machines, « Business » à l'écran
 

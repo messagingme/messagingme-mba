@@ -170,7 +170,7 @@ export function blocFaqVitrine(langue: Langue): string {
   };
   return [
     MARQUE_DEBUT,
-    '<div class="dev-faq">',
+    '<div class="dev-faq" data-prix>',
     ...FAQ.map((e) => `  <details id="faq-${e.id}"><summary>${echapper(e.question[langue])}</summary><p>${enHtml(e.reponse[langue])}</p></details>`),
     '</div>',
     `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`,
