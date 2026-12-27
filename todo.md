@@ -5127,7 +5127,8 @@ eux est une promesse publique en attente.
   modèle plus récent d'Anthropic coûte nettement moins par jeton. À comparer sur de vraies conversations avant de changer
   `LLM_MODEL`, son prix ajouté d'abord à `src/analysis/cout.ts`.
 - **Lot 3, l'e-mail aller-retour** : la réponse à un e-mail de scénario revient dans la conversation, l'équipe répond par
-  e-mail depuis l'Inbox (fournisseur de réception à choisir, webhook signé, STOP sur le nouveau chemin d'envoi).
+  e-mail depuis l'Inbox. Plan écrit le 2026-12-27, réception par Cloudflare, à valider par Julien :
+  `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
 - **La réserve de numéros fournis, les jaunes de la relecture du 2026-10-28** (plan
   `docs/superpowers/plans/2026-10-28-reserve-numeros-ailleurs.md`) : (1) `libres` du GET de `/ops` filtre le résultat de
   `lister` quand `compterLibres` porte le même prédicat en SQL : faire lire `compterLibres` par la route, ou un test de

@@ -231,7 +231,9 @@ rétention » lisent toujours le même texte SQL.
 
 Décisions : la réponse revient à une adresse chez nous ; l'équipe répond par e-mail depuis l'Inbox (humains seulement,
 pas l'agent IA) ; seuls les e-mails envoyés à l'adresse du contact ouvrent un aller/retour ; l'étage e-mail des campagnes
-reste à part ; les pièces jointes reçues entrent, l'envoi de pièces jointes vient plus tard.
+reste à part ; les pièces jointes reçues entrent, l'envoi de pièces jointes vient plus tard. Le 2026-12-27 : un e-mail reçu va
+dans « À traiter » sans arrêter le scénario ni l'agent IA, et un interrupteur par boîte, éteint sur les boîtes en place, décide
+si les réponses viennent dans l'Inbox. Plan : `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
 
 - **Une fonction propre** (Business et Entreprise). Le Pro garde l'envoi seul (`email`), tel qu'aujourd'hui.
 - **L'aller** : un e-mail qu'un scénario envoie à l'adresse de la fiche du contact (le champ `email`), dans un espace qui a
