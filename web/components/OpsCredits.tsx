@@ -7,6 +7,7 @@ import { useT, useLocale } from '@/lib/i18n';
 import type { Locale } from '@/lib/locale';
 import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
+import { nomOffreLue } from '@/lib/ops-offre';
 
 /**
  * L'ONGLET « CRÉDITS » DE `/ops` (Entreprise illimitée, lot C ; décision de Julien du 2026-11-02 : le suivi du crédit
@@ -101,7 +102,7 @@ function Ligne({ e }: { e: LigneCreditsOps }) {
     <tr data-testid={`ops-credits-${e.tenantId}`}>
       <td className="px-4 py-3">
         <div className="font-medium text-ink-900">{e.nom}</div>
-        <div className="text-xs text-ink-500">{nomOffre(e.offre, t)}</div>
+        <div className="text-xs text-ink-500">{nomOffreLue(e.offre, t)}</div>
       </td>
       <td className="px-3 py-3 text-xs">
         {e.ia.illimite ? (
@@ -143,8 +144,3 @@ function deuxMois(d: DeuxMoisOps, locale: Locale): string {
   return `${euros(d.moisMicroEur, locale)} / ${euros(d.moisPrecedentMicroEur, locale)}`;
 }
 
-/** L'offre telle que `offre_de_l_espace` la rend : `base` est la Free. */
-function nomOffre(o: string, t: (fr: string, en: string) => string): string {
-  return o === 'base' ? t('Free', 'Free') : o === 'pro' ? t('Pro', 'Pro') : o === 'business' ? t('Business', 'Business')
-    : o === 'entreprise' ? t('Entreprise', 'Enterprise') : o;
-}

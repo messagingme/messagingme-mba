@@ -99,16 +99,19 @@ export class PgSuppressionEspaceStore {
     const clients = (await this.pool.query<{ customer_id: string; livemode: boolean }>(
       'select customer_id, livemode from stripe_clients where tenant_id = $1 order by livemode desc', [tenantId],
     )).rows.map((r) => ({ customerId: r.customer_id, livemode: r.livemode, lien: lienTableauStripe('customers', r.customer_id, r.livemode) }));
-    // Les abonnements que Stripe peut encore facturer : le numéro fourni (lot 3c), l'offre Pro (lot 6), l'option du Crédit
+    // Les abonnements que Stripe peut encore facturer : le numéro fourni (lot 3c), l'offre Solo ou Pro (lot 6), l'option du Crédit
     // WhatsApp (lot 4a) et les packs de contacts du Business (2026-11-26). Vivant = pas encore résilié (numéro) ou sans fin
     // annoncée par Stripe (offre, option, packs), la définition de chacun des magasins.
     const abonnements: AbonnementStripe[] = [
       ...(await this.pool.query<{ id: string; statut: string; livemode: boolean }>(
         'select stripe_subscription_id as id, statut, livemode from abonnements_numero where tenant_id = $1 order by cree_le', [tenantId],
       )).rows.map((r) => ({ id: r.id, produit: 'numero' as const, statut: r.statut, livemode: r.livemode, vivant: r.statut !== 'resilie', lien: lienTableauStripe('subscriptions', r.id, r.livemode) })),
-      ...(await this.pool.query<{ id: string; statut: string; livemode: boolean; vivant: boolean }>(
-        'select stripe_subscription_id as id, statut, livemode, fini_le is null as vivant from abonnements_offre where tenant_id = $1 order by cree_le', [tenantId],
-      )).rows.map((r) => ({ id: r.id, produit: 'offre' as const, statut: r.statut, livemode: r.livemode, vivant: r.vivant, lien: lienTableauStripe('subscriptions', r.id, r.livemode) })),
+      ...(await this.pool.query<{ id: string; statut: string; livemode: boolean; vivant: boolean; formule: string }>(
+        'select stripe_subscription_id as id, statut, livemode, fini_le is null as vivant, formule from abonnements_offre where tenant_id = $1 order by cree_le', [tenantId],
+      )).rows.map((r) => ({
+        id: r.id, produit: 'offre' as const, statut: r.statut, livemode: r.livemode, vivant: r.vivant,
+        formule: r.formule === 'solo' ? 'solo' as const : 'pro' as const, lien: lienTableauStripe('subscriptions', r.id, r.livemode),
+      })),
       ...(await this.pool.query<{ id: string; statut: string; livemode: boolean; vivant: boolean }>(
         'select stripe_subscription_id as id, statut, livemode, fini_le is null as vivant from options_credit_whatsapp where tenant_id = $1 order by cree_le', [tenantId],
       )).rows.map((r) => ({ id: r.id, produit: 'option_credit_whatsapp' as const, statut: r.statut, livemode: r.livemode, vivant: r.vivant, lien: lienTableauStripe('subscriptions', r.id, r.livemode) })),

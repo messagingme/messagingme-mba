@@ -32,7 +32,7 @@ import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { Nd } from '@/components/Nd';
 import { lireConservation, conservationPeutPurger, lireLimiteContacts, lireCommissionEntreprise, lireCommissionMessages, lirePlafondIa } from '@/lib/ops-offre';
-import { lireFinEssaiBusiness, lireUtilisateursBusiness, retraitCoupeLeNumero } from '@/lib/ops-offre';
+import { lireFinEssaiBusiness, lireUtilisateursBusiness, retraitCoupeLeNumero, nomOffreLue, OFFRES_LUES } from '@/lib/ops-offre';
 import { OpsEmailsCard } from '@/components/OpsEmailsCard';
 import { OpsVillesCard } from '@/components/OpsVillesCard';
 import { lienGmail } from '@/lib/ops-email';
@@ -80,7 +80,7 @@ export default function OpsPage() {
   /** L'espace dont on ouvre le bilan de suppression (RC8). */
   const [aSupprimer, setASupprimer] = useState<{ id: string; nom: string } | null>(null);
   const [quotasDe, setQuotasDe] = useState<{ id: string; nom: string } | null>(null);
-  const [offreDe, setOffreDe] = useState<{ id: string; nom: string; membres: number } | null>(null);
+  const [offreDe, setOffreDe] = useState<{ id: string; nom: string; membres: number; offre?: string } | null>(null);
   const [onglet, setOnglet] = useState<Onglet>('sante');
   /** La révision lue par l'onglet Santé, qui ne charge pas la vue d'ensemble. */
   const [revisionSante, setRevisionSante] = useState<string | null>(null);
@@ -309,7 +309,7 @@ export default function OpsPage() {
                   onObserver={(id, nom) => { void observer(id, nom); }}
                   onSupprimer={(id, nom) => setASupprimer({ id, nom })}
                   onQuotas={(id, nom) => setQuotasDe({ id, nom })}
-                  onOffre={(id, nom, membres) => setOffreDe({ id, nom, membres })}
+                  onOffre={(id, nom, membres, offre) => setOffreDe({ id, nom, membres, offre })}
                   tenants={data.tenants}
                   miens={miens}
                   expediteur={session.email}
@@ -329,7 +329,7 @@ export default function OpsPage() {
           </>
         ) : null}
         {quotasDe && <QuotasApi jeton={session.token} tenantId={quotasDe.id} nom={quotasDe.nom} onFermer={() => setQuotasDe(null)} />}
-        {offreDe && <OffreEspace jeton={session.token} tenantId={offreDe.id} nom={offreDe.nom} membres={offreDe.membres} onFermer={() => setOffreDe(null)} />}
+        {offreDe && <OffreEspace jeton={session.token} tenantId={offreDe.id} nom={offreDe.nom} membres={offreDe.membres} offreEnLigne={offreDe.offre} onFermer={() => setOffreDe(null)} />}
         {aSupprimer && (
           <SuppressionEspace
             jeton={session.token}
@@ -1418,7 +1418,9 @@ function SuppressionEspace({ jeton, tenantId, nom, onFermer, onPerdue }: {
                     : a.produit === 'option_credit_whatsapp' ? t('Option Ligne de crédit', 'Credit line option')
                       : a.produit === 'packs_contacts_business' ? t('Packs de contacts du Business', 'Business contact packs')
                         : a.produit === 'agence' ? t('Abonnement agence', 'Agency subscription')
-                        : t('Abonnement Pro', 'Pro subscription')}
+                        : a.formule === 'solo' ? t('Abonnement Solo', 'Solo subscription')
+                        : a.formule === 'pro' ? t('Abonnement Pro', 'Pro subscription')
+                        : t('Abonnement de formule (Solo ou Pro)', 'Plan subscription (Solo or Pro)')}
                   {' '}({a.statut}{a.livemode ? '' : ', test'}) :{' '}
                   <a href={a.lien} target="_blank" rel="noreferrer" className="font-mono text-brand-600 underline">{a.id}</a>
                 </li>
@@ -1582,8 +1584,14 @@ function QuotasApi({ jeton, tenantId, nom, onFermer }: { jeton: string; tenantId
  * qu'une valeur plus basse lance la purge irréversible des conversations plus anciennes. Un raccourcissement l'annonce
  * en rouge avant l'enregistrement.
  */
-function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: string; tenantId: string; nom: string; membres: number; onFermer: () => void }) {
+function OffreEspace({ jeton, tenantId, nom, membres, offreEnLigne, onFermer }: {
+  jeton: string; tenantId: string; nom: string; membres: number;
+  /** L'offre de la ligne de l'onglet Clients, lue à l'ouverture : seule une offre en ligne (Free, Solo, Pro) est citée. */
+  offreEnLigne?: string;
+  onFermer: () => void;
+}) {
   const t = useT();
+  const enLigne = offreEnLigne === 'base' || offreEnLigne === 'solo' || offreEnLigne === 'pro' ? nomOffreLue(offreEnLigne, t) : null;
   const [etat, setEtat] = useState<OffreEntrepriseOps | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const [entreprise, setEntreprise] = useState(false);
@@ -1734,7 +1742,7 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
       const offre = r.entreprise
         ? t('Espace passé en Entreprise.', 'Workspace moved to Enterprise.')
         : r.business ? t('Espace passé en Business.', 'Workspace moved to Business.')
-          : t('Espace hors Entreprise : il suit son offre en ligne (Free ou Pro).', 'Workspace out of Enterprise: it follows its online plan (Free or Pro).');
+          : t('Espace hors Entreprise : il suit son offre en ligne (Free, Solo ou Pro).', 'Workspace out of Enterprise: it follows its online plan (Free, Solo or Pro).');
       const g = r.gestes;
       const suite = [
         g?.creditOffert ? t(`${(g.creditOffert / 1_000_000).toFixed(2)} € de crédit IA offerts.`, `€${(g.creditOffert / 1_000_000).toFixed(2)} of AI credit offered.`) : '',
@@ -1774,8 +1782,11 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
               : etat.business
                 ? t(`Actuellement en Business, ${etat.utilisateursBusiness == null ? 'les cinq utilisateurs de la grille' : `${etat.utilisateursBusiness} utilisateurs au plus`}. Conversations : ${conservationLue(etat.conservationJours)}.`,
                   `Currently on Business, ${etat.utilisateursBusiness == null ? 'the five users of the grid' : `${etat.utilisateursBusiness} users at most`}. Conversations: ${conservationLue(etat.conservationJours)}.`)
-                : t(`Actuellement hors Entreprise (offre en ligne). Conversations : ${conservationLue(etat.conservationJours)}.`,
-                  `Currently not on Enterprise (online plan). Conversations: ${conservationLue(etat.conservationJours)}.`)}
+                : enLigne
+                  ? t(`Actuellement hors Entreprise, en ${enLigne} (son offre en ligne). Conversations : ${conservationLue(etat.conservationJours)}.`,
+                    `Currently not on Enterprise, on ${enLigne} (its online plan). Conversations: ${conservationLue(etat.conservationJours)}.`)
+                  : t(`Actuellement hors Entreprise (offre en ligne). Conversations : ${conservationLue(etat.conservationJours)}.`,
+                    `Currently not on Enterprise (online plan). Conversations: ${conservationLue(etat.conservationJours)}.`)}
           </p>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={business} onChange={(e) => { setBusiness(e.target.checked); if (e.target.checked) setEntreprise(false); }} data-testid="offre-business" className="h-4 w-4" />
@@ -1808,7 +1819,7 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
               {!finEssaiValide && <span className="text-xs text-danger-700">{t('Une date de fin, au format du calendrier.', 'An end date, from the calendar.')}</span>}
               {etat.business !== true && etat.alertes?.proPayeVivant && (
                 <p className="rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte" data-testid="offre-alerte-pro">
-                  {t('Un Pro payé est encore vivant chez Stripe : résiliez-le dans Stripe, sinon le client paiera deux fois.', 'A paid Pro is still live at Stripe: cancel it in Stripe, or the customer pays twice.')}
+                  {t('Une formule payée (Solo ou Pro) est encore vivante chez Stripe : résiliez-la dans Stripe, sinon le client paiera deux fois.', 'A paid plan (Solo or Pro) is still live at Stripe: cancel it in Stripe, or the customer pays twice.')}
                 </p>
               )}
               {etat.business !== true && etat.alertes?.numeroSeulVivant && (
@@ -1909,8 +1920,8 @@ function OffreEspace({ jeton, tenantId, nom, membres, onFermer }: { jeton: strin
           )}
           {etat.entreprise && !entreprise && !business && (
             <p className="rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700" data-testid="offre-retour-base">
-              {t(`L’espace suivra son offre en ligne. En Base, seuls 1 utilisateur et 1 administrateur restent actifs (il en compte ${membres}) : les autres sont bloqués tout de suite. Et 30 jours après, les conversations de plus de 30 jours sont effacées, sans retour. En Pro : 3 utilisateurs, tous administrateurs, 60 jours.`,
-                `The workspace will follow its online plan. On Base, only 1 user and 1 administrator stay active (it has ${membres}): the others are blocked at once. And 30 days later, conversations older than 30 days are erased, for good. On Pro: 3 users, all administrators, 60 days.`)}
+              {t(`L’espace suivra son offre en ligne. En Free comme en Solo, seuls 1 utilisateur et 1 administrateur restent actifs (il en compte ${membres}) : les autres sont bloqués tout de suite. Et 30 jours après, les conversations de plus de 30 jours sont effacées, sans retour. En Pro : 3 utilisateurs, tous administrateurs, 60 jours.`,
+                `The workspace will follow its online plan. On Free as on Solo, only 1 user and 1 administrator stay active (it has ${membres}): the others are blocked at once. And 30 days later, conversations older than 30 days are erased, for good. On Pro: 3 users, all administrators, 60 days.`)}
             </p>
           )}
           <div className="grid gap-2">
@@ -1977,7 +1988,7 @@ function TenantTable({ tenants, miens, expediteur, onObserver, onSupprimer, onQu
   onObserver: (id: string, nom: string) => void;
   onSupprimer: (id: string, nom: string) => void;
   onQuotas: (id: string, nom: string) => void;
-  onOffre: (id: string, nom: string, membres: number) => void;
+  onOffre: (id: string, nom: string, membres: number, offre: string | undefined) => void;
 }) {
   const t = useT();
   const { locale } = useLocale();
@@ -1986,7 +1997,13 @@ function TenantTable({ tenants, miens, expediteur, onObserver, onSupprimer, onQu
   // Retrouver un espace par son nom ou son code d'espace, celui que le client donne au support (2026-11-19).
   const [recherche, setRecherche] = useState('');
   const [choix, setChoix] = useState<ChoixEspaces>('tous');
-  const affiches = filtrerEspaces(tenants, recherche).filter((tn) => garderEspace(choix, miens, tn.id));
+  // L'offre de chaque espace (2026-12-27 : « je ne vois que ceux qui ont la formule Pro »), essai en cours compris. Le choix
+  // ne paraît que si l'API la rend : une API d'avant ne la porte pas, et un choix sans effet mentirait.
+  const [offre, setOffre] = useState('');
+  const parOffre = OFFRES_LUES.map((o) => ({ offre: o, nombre: tenants.filter((tn) => tn.offre === o).length }));
+  const avecOffre = tenants.some((tn) => tn.offre !== undefined);
+  const affiches = filtrerEspaces(tenants, recherche)
+    .filter((tn) => garderEspace(choix, miens, tn.id) && (offre === '' || tn.offre === offre));
   return (
     <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-4">
@@ -1999,6 +2016,20 @@ function TenantTable({ tenants, miens, expediteur, onObserver, onSupprimer, onQu
         data-testid="ops-filtre-espaces"
       />
       <ChoixDesEspaces miens={miens} choix={choix} onChoix={setChoix} />
+      {avecOffre && (
+        <label className="flex items-center gap-2 text-sm text-ink-700">
+          {t('Offre', 'Plan')}
+          <select
+            className="rounded-controle border border-ink-200 bg-white px-2 py-1 text-sm"
+            value={offre}
+            onChange={(e) => setOffre(e.target.value)}
+            data-testid="ops-filtre-offre"
+          >
+            <option value="">{t('Toutes', 'All')}</option>
+            {parOffre.map((o) => <option key={o.offre} value={o.offre}>{`${nomOffreLue(o.offre, t)} (${o.nombre})`}</option>)}
+          </select>
+        </label>
+      )}
     </div>
     <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
       <table className="w-full min-w-[820px] text-sm">
@@ -2023,7 +2054,10 @@ function TenantTable({ tenants, miens, expediteur, onObserver, onSupprimer, onQu
                   {tn.code && <span className="ml-1.5 font-mono text-xs font-normal text-ink-500" data-testid={`code-${tn.id}`}>{tn.code}</span>}
                   <MarqueAMoi miens={miens} id={tn.id} />
                 </div>
-                <div className="text-xs text-ink-500">{t('créé le', 'created on')} {fmtDate(tn.createdAt)}</div>
+                <div className="text-xs text-ink-500">
+                  {tn.offre !== undefined && <><span className="font-medium text-ink-700" data-testid={`offre-de-${tn.id}`}>{nomOffreLue(tn.offre, t)}</span>{' · '}</>}
+                  {t('créé le', 'created on')} {fmtDate(tn.createdAt)}
+                </div>
                 {/* Entrer dans l'espace pour VOIR ce que le client voit. Session en lecture seule, d'une
                     heure : elle ne peut rien modifier et ne marque rien comme lu. */}
                 <button
@@ -2041,7 +2075,7 @@ function TenantTable({ tenants, miens, expediteur, onObserver, onSupprimer, onQu
                   {t('quotas API', 'API quotas')}
                 </button>
                 <button
-                  onClick={() => onOffre(tn.id, tn.name, tn.users)}
+                  onClick={() => onOffre(tn.id, tn.name, tn.users, tn.offre)}
                   data-testid={`offre-${tn.id}`}
                   className="ml-3 mt-1 text-xs font-medium text-brand-600 underline decoration-dotted hover:text-brand-700"
                 >

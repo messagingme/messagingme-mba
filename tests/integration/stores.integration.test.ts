@@ -1546,6 +1546,8 @@ describe.skipIf(!url)('adaptateurs Postgres (Supabase)', () => {
     expect(mine!.contacts).toBeGreaterThan(0);
     expect(mine!.templatesUsed).toBeGreaterThan(0);
     expect(typeof mine!.mbaEnabled).toBe('boolean');
+    // L'offre de chaque espace (2026-12-27) : celle que `offre_de_l_espace` rend, sans abonnement ni essai la Free.
+    expect(['base', 'solo', 'pro', 'business', 'entreprise']).toContain(mine!.offre);
 
     const daily = await ops.getGlobalDaily(14);
     expect(Array.isArray(daily)).toBe(true);

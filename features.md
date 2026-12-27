@@ -5553,10 +5553,15 @@ boîte par sous-menu.
   messages entrants, accusés de Meta, porte HubSpot), une jauge de marge, les derniers signaux de Meta et les incidents
   des 24 heures, dont les alertes Telegram envoyées. **Capacité** : trente jours de courbes (copies de l'API, retard des
   files, mesures Scaleway de la base et de la machine des workers, mémoire des workers), leurs seuils en pointillés, et
-  le coût Scaleway du mois avec sa projection. **Clients** : la table des espaces et ses fenêtres. **Activation** (lot 0
+  le coût Scaleway du mois avec sa projection. **Clients** : la table des espaces et ses fenêtres ; chaque espace y dit
+  son offre (Free, Solo, Pro, Business, Entreprise, essai en cours compris), et un choix ne garde que ceux d'une offre,
+  avec leur nombre (2026-12-27). **Activation** (lot 0
   du CSM virtuel, 2026-12-04) : jusqu'où vont les espaces créés dans les 30, 90 ou 365 derniers jours (numéro relié,
   agent IA actif, scénario publié, automation allumée, bulle posée, modèle envoyé, conversation entrante), chacun avec
-  ses étapes en J+n depuis l'inscription, l'état de son essai Pro, et le taux de passage de l'essai au payant ; vos
+  ses étapes en J+n depuis l'inscription, la formule qu'il a prise (Solo ou Pro) et où elle en est (essai en attente de
+  son premier canal, en cours, converti, perdu, payée sans essai, choisie par son agence), et le taux de passage de
+  l'essai au payant ; un choix « Formule prise » montre tous les espaces, ceux qui ont pris Solo ou Pro, ou une seule des
+  deux, et le taux suit ce choix (2026-12-27) ; vos
   espaces et ceux de l'équipe (une adresse @messagingme.fr) sont masqués par défaut. Dans ces deux onglets et dans
   **Connexions**, vos espaces (ceux où votre adresse, ou un de ses alias `+`, a un compte) portent la marque « à moi », et
   un choix montre tous les espaces, les vôtres ou les autres (2026-12-23). **Connexions** (2026-12-15) : qui connecte son

@@ -22,8 +22,10 @@ const PREPAYE = {
   whatsapp: { surLaLigne: false, soldeMicroEur: 0, consommation: DEUX(0, 0) },
   aFacturer: null,
 };
+/** Un Solo : son offre se lit par son nom, comme les autres (2026-12-27 : elle sortait brute, « solo »). */
+const SOLO = { ...PREPAYE, tenantId: 't-solo', nom: 'Fleuriste Rose', offre: 'solo' };
 const vue = (dollars: number) => ({
-  espaces: [ENTREPRISE, PREPAYE], plafondIaParDefautMicroEur: 100_000_000,
+  espaces: [ENTREPRISE, PREPAYE, SOLO], plafondIaParDefautMicroEur: 100_000_000,
   plafondsEntreprisesAvecCleMicroEur: dollars * 920_000, plafondsEntreprisesAvecCleDollars: dollars,
 });
 
@@ -57,6 +59,8 @@ test.describe('Ops : l’onglet Crédits', () => {
     const p = page.getByTestId('ops-credits-t-free');
     await expect(p).toContainText('Free');
     await expect(p.getByTestId('ops-credits-a-facturer')).toHaveText('prépayé');
+    await expect(page.getByTestId('ops-credits-t-solo')).toContainText('Solo');
+    await expect(page.getByTestId('ops-credits-t-solo')).not.toContainText('solo');
     // 108,70 $ de plafonds sous un budget de 300 $ : pas d'alerte.
     await expect(page.getByTestId('ops-credits-somme')).toContainText(/300\s\$US|300\s\$|\$300/);
     await expect(page.getByTestId('ops-credits-depassement')).toHaveCount(0);

@@ -9861,7 +9861,7 @@ tracé à jeton (`/r/<code>/{{1}}`) et ne voit jamais le champ.
 ### L'activation des espaces (onglet « Activation » de `/ops`)
 
 Le lot 0 du CSM virtuel (plan `docs/superpowers/plans/2026-12-04-csm-lot0-activation.md`) : où les espaces s'arrêtent
-dans la mise en service, et combien d'essais Pro passent au payant. Une route `session-ops`, en lecture seule, dans un
+dans la mise en service, qui a pris une formule (Solo ou Pro) et combien d'essais passent au payant. Une route `session-ops`, en lecture seule, dans un
 module à part (`src/http/ops-activation.ts`, entrée `opsActivation` du registre) : `GET /ops/activation?jours=30|90|365`
 (90 par défaut, toute autre valeur en 400, une lecture en échec en 503). La lecture (`src/ops/activation.pg.ts`) tient en
 une requête, dans une transaction en lecture seule sous un délai de 20 s posé en `set local`, sur les espaces créés dans
@@ -9874,12 +9874,21 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   entrante (un message reçu), ces deux derniers hors conversations d'essai (`is_test`) et cherchés conversation par
   conversation (`order by created_at limit 1` sur l'index `(conversation_id, created_at)`), jamais par un `min` sur tous
   les messages de l'espace. Le modèle approuvé ne se lit pas en base : le premier modèle envoyé le remplace.
-- L'essai Pro (`etatDeLEssai`) se lit sur les abonnements `livemode` de `abonnements_offre` : `en_cours`, `converti`,
-  `impaye` (l'essai passé, l'abonnement vivant sans rien avoir payé : sa première facture se joue encore), `perdu`,
-  `paye_sans_essai`, `aucun`. 🔴 « A payé » (`aPaye`) se lit sur la fin de la période payée (`periode_fin`, repoussée par
-  chaque facture payée, jamais par un échec), jamais sur la date de fin : un essai dont la première facture échoue finit
-  des jours après son terme, Stripe ayant réessayé, sans avoir rien payé. Le taux de passage se calcule sur les essais
-  tranchés (convertis sur convertis et perdus).
+- L'essai (`etatDeLEssai`) se lit à DEUX endroits. 🔴 L'essai sans carte, le seul qui s'ouvre, vit sur l'espace
+  (`tenants.essai_formule` et `essai_fin_le`, `'infinity'` tant qu'il attend son premier canal) et n'a aucune ligne chez
+  Stripe tant que rien n'est payé : une lecture des seuls abonnements rend `aucun` pour chacun. Les essais de Stripe
+  d'avant, et tout paiement, se lisent sur les abonnements `livemode` de `abonnements_offre`, dont la `formule` (Solo ou
+  Pro) est lue aussi. États : `en_attente` (choisi, pas lancé), `en_cours`, `converti`, `impaye` (l'essai passé, un
+  abonnement vivant sans rien avoir payé : sa première facture se joue encore), `perdu`, `paye_sans_essai`, `aucun`.
+  🔴 « A payé » (`aPaye`) se lit sur la fin de la période payée (`periode_fin`, repoussée par chaque facture payée,
+  jamais par un échec), jamais sur la date de fin : un essai dont la première facture échoue finit des jours après son
+  terme, Stripe ayant réessayé, sans avoir rien payé. Le taux de passage se calcule sur les essais tranchés (convertis
+  sur convertis et perdus).
+- La formule prise (`formulePrise`) : la formule payée (celle du dernier abonnement qui a payé), sinon la formule
+  essayée, sinon celle que l'espace a aujourd'hui sans l'une ni l'autre (le client d'une agence, `parAgence`). Le choix
+  de l'écran (`garderFormule`) garde en Solo ou en Pro un espace qui a essayé, payé ou qui porte cette formule : un essai
+  Solo payé en Pro paraît dans les deux. Une API d'avant ne dit pas la formule d'un essai : il reste « une formule
+  prise », sans être rangé dans l'une ou l'autre.
 - Nos espaces (`notre`) : jugé en base, un membre actif à l'adresse `DOMAINE_INTERNE` ; les adresses ne sortent pas du
   serveur. Aucun drapeau ne distingue en base les autres espaces d'essai.
 - **Mes espaces et les autres** : `GET /ops/mes-espaces`, même module, rend les identifiants des espaces où l'adresse de

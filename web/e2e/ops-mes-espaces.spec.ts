@@ -12,7 +12,10 @@ const VIDE = { numero: null, agent: null, scenario: null, automation: null, bull
 const NOMS = { 't-moi': 'Mon essai', 't-equipe': 'Essai d’un collègue', 't-client': 'Boulangerie Martin' };
 const ESPACES = Object.entries(NOMS).map(([id, nom]) => ({ id, nom }));
 
-async function ouvrir(page: import('@playwright/test').Page, onglet: string, o: { sansRoute?: boolean } = {}) {
+/** L'offre de chaque espace dans l'onglet Clients (2026-12-27) ; absente d'une API d'avant. */
+const OFFRES: Record<string, string> = { 't-moi': 'base', 't-equipe': 'pro', 't-client': 'solo' };
+
+async function ouvrir(page: import('@playwright/test').Page, onglet: string, o: { sansRoute?: boolean; sansOffre?: boolean } = {}) {
   await page.addInitScript((s) => window.localStorage.setItem('mba.sessionOps', JSON.stringify(s)), SESSION_OPS);
   await page.route('**/api/backend/**', async (route) => {
     const chemin = new URL(route.request().url()).pathname;
@@ -23,7 +26,7 @@ async function ouvrir(page: import('@playwright/test').Page, onglet: string, o: 
     if (chemin.endsWith('/ops/overview')) {
       return json({
         tenants: ESPACES.map(({ id, nom }) => ({
-          id, name: nom, code: id, createdAt: '2026-12-01T00:00:00Z', mbaEnabled: false, users: 1, contacts: 0, messages: 0,
+          id, name: nom, code: id, createdAt: '2026-12-01T00:00:00Z', ...(o.sansOffre ? {} : { offre: OFFRES[id] }), mbaEnabled: false, users: 1, contacts: 0, messages: 0,
           templatesUsed: 0, lastSendAt: null, phone: null, phoneStatus: null, quality: null, emails: [],
         })),
         daily: [], queues: [], worker: null,
@@ -72,6 +75,27 @@ test.describe('Ops : mes espaces et les autres', () => {
       await expect(ligne('t-equipe')).toBeVisible();
     });
   }
+
+  test('🔴 clients : chaque espace dit son offre, Solo compris, et le choix de l’offre ne garde que les siens', async ({ page }) => {
+    await ouvrir(page, 'clients');
+    await expect(page.getByTestId('offre-de-t-client')).toHaveText('Solo');
+    await expect(page.getByTestId('offre-de-t-moi')).toHaveText('Free');
+    await expect(page.getByTestId('ops-filtre-offre').locator('option')).toHaveText(['Toutes', 'Free (1)', 'Solo (1)', 'Pro (1)', 'Business (0)', 'Entreprise (0)']);
+    await page.getByTestId('ops-filtre-offre').selectOption('solo');
+    await expect(page.getByTestId('observe-t-client')).toBeVisible();
+    await expect(page.getByTestId('observe-t-moi')).toHaveCount(0);
+    await expect(page.getByTestId('observe-t-equipe')).toHaveCount(0);
+    // La fenêtre de l'offre dit où il en est en ligne.
+    await page.getByTestId('offre-t-client').click();
+    await expect(page.getByTestId('offre-modale')).toBeVisible();
+  });
+
+  test('une API d’avant, sans l’offre des espaces : ni nom ni choix, la liste reste entière', async ({ page }) => {
+    await ouvrir(page, 'clients', { sansOffre: true });
+    await expect(page.getByTestId('observe-t-client')).toBeVisible();
+    await expect(page.getByTestId('offre-de-t-client')).toHaveCount(0);
+    await expect(page.getByTestId('ops-filtre-offre')).toHaveCount(0);
+  });
 
   test('🔴 activation : ouverte sur les autres sans l’équipe ; les miens se montrent sans décocher l’équipe', async ({ page }) => {
     await ouvrir(page, 'activation');

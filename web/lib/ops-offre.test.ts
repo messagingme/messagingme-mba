@@ -1,5 +1,21 @@
 import { describe, it, expect } from 'vitest';
-import { lireConservation, conservationPeutPurger, lireLimiteContacts, lireCommissionEntreprise, lireCommissionMessages, lireFinEssaiBusiness, lirePlafondIa, lireUtilisateursBusiness, retraitCoupeLeNumero } from './ops-offre';
+import { lireConservation, conservationPeutPurger, lireLimiteContacts, lireCommissionEntreprise, lireCommissionMessages, lireFinEssaiBusiness, lirePlafondIa, lireUtilisateursBusiness, retraitCoupeLeNumero, nomOffreLue, OFFRES_LUES } from './ops-offre';
+
+/**
+ * 🔴 L'offre lue en base se nomme à UN endroit (2026-12-27) : deux copies locales, dans les onglets Activation et Crédits,
+ * ignoraient le Solo et l'affichaient brut, en minuscules.
+ */
+describe('le nom de l’offre lue en base', () => {
+  const t = (fr: string) => fr;
+
+  it('chaque offre de la grille a son nom, `base` étant la Free et le Solo compris', () => {
+    expect(OFFRES_LUES.map((o) => nomOffreLue(o, t))).toEqual(['Free', 'Solo', 'Pro', 'Business', 'Entreprise']);
+  });
+
+  it('un nom inconnu (un serveur plus récent) sort tel quel, sans devenir une autre offre', () => {
+    expect(nomOffreLue('premium', t)).toBe('premium');
+  });
+});
 
 /** L'essai du Business (révision du Crédit WhatsApp, 2026-11-04) : sa date de fin, saisie dans /ops. */
 describe('la fin de l’essai du Business saisie', () => {

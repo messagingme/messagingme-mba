@@ -3,14 +3,15 @@ import { enTransaction } from '../db/transaction';
 import { codeDEspace } from '../ids/code';
 import {
   DOMAINE_INTERNE, LIMITE_ESPACES_ACTIVATION, LIMITE_FIL_ACTIONS, LIMITE_FIL_EMAILS, etatDeLEssai,
-  type AbonnementLu, type CohorteJours, type EvenementFil, type LigneActivation, type OffreDeLEspace, type VueActivation,
-  type VueFil,
+  type AbonnementLu, type CohorteJours, type EvenementFil, type FormulePrise, type LigneActivation, type OffreDeLEspace,
+  type VueActivation, type VueFil,
 } from '../../web/lib/partage/activation';
 
 /**
  * LA LECTURE DE L'ACTIVATION (lot 0 du CSM virtuel, onglet « Activation » de `/ops`) : pour chaque espace créé dans la
- * fenêtre, la date où il a atteint chaque étape de la mise en service, et ses abonnements Pro réels, dont l'état de
- * l'essai se déduit (`etatDeLEssai`, partagé avec la console).
+ * fenêtre, la date où il a atteint chaque étape de la mise en service, son essai sans carte (`tenants.essai_*`, 0363) et
+ * ses abonnements d'offre réels, Solo ou Pro, dont l'état de l'essai et la formule prise se déduisent (`etatDeLEssai`,
+ * partagé avec la console).
  *
  * 🔴 LECTURE SEULE ET BORNÉE : une requête, dans une transaction en lecture seule, sous un délai de 20 s posé en
  * `set local` (un `set` de session resterait sur la connexion du pool) ; au plus `LIMITE_ESPACES_ACTIVATION` espaces,
@@ -32,9 +33,13 @@ interface Ligne {
   notre: boolean;
   numero_statut: string | null;
   provenance: string | null;
+  /** L'essai sans carte de l'espace ; sa fin est nulle tant qu'il attend son premier canal (`'infinity'` en base). */
+  essai_formule: FormulePrise | null;
+  essai_fin_le: Date | null;
+  par_agence: boolean;
   abonnements: {
     cree_le: string; essai_fin_le: string | null; periode_fin: string | null; fin_prevue_le: string | null;
-    fini_le: string | null; statut: AbonnementLu['statut'];
+    fini_le: string | null; statut: AbonnementLu['statut']; formule: FormulePrise;
   }[];
   numero_le: Date | null;
   chat_le: Date | null;
@@ -54,9 +59,12 @@ const SQL_ACTIVATION = `
              where u.tenant_id = t.id and u.disabled_at is null and not u.invitation_en_attente
                and lower(u.email) like $3) as notre,
     (select p.status from phone_numbers p where p.tenant_id = t.id order by p.created_at limit 1) as numero_statut,
+    -- Une fin 'infinity' (l'essai en attente de son canal) sort nulle : le pilote la lirait en nombre, pas en date.
+    t.essai_formule, nullif(t.essai_fin_le, 'infinity') as essai_fin_le,
+    t.agence_id is not null as par_agence,
     coalesce((select json_agg(json_build_object(
                 'cree_le', a.cree_le, 'essai_fin_le', a.essai_fin_le, 'periode_fin', a.periode_fin,
-                'fin_prevue_le', a.fin_prevue_le, 'fini_le', a.fini_le, 'statut', a.statut)
+                'fin_prevue_le', a.fin_prevue_le, 'fini_le', a.fini_le, 'statut', a.statut, 'formule', a.formule)
                 order by a.cree_le)
               from abonnements_offre a where a.tenant_id = t.id and a.livemode), '[]'::json) as abonnements,
     (select min(p.created_at) from phone_numbers p where p.tenant_id = t.id) as numero_le,
@@ -113,13 +121,15 @@ export class PgActivationStore {
       numeroStatut: r.numero_statut,
       provenance: r.provenance,
       essai: etatDeLEssai(r.abonnements.map((a) => ({
+        formule: a.formule === 'solo' ? 'solo' as const : 'pro' as const,
         creeLe: isoTexte(a.cree_le) ?? r.created_at.toISOString(),
         essaiFinLe: isoTexte(a.essai_fin_le),
         periodeFin: isoTexte(a.periode_fin),
         finPrevueLe: isoTexte(a.fin_prevue_le),
         finiLe: isoTexte(a.fini_le),
         statut: a.statut,
-      })), maintenant),
+      })), maintenant, r.essai_formule ? { formule: r.essai_formule, finLe: iso(r.essai_fin_le ?? null) } : null),
+      parAgence: r.par_agence === true,
       etapes: {
         numero: iso(r.numero_le),
         chat: iso(r.chat_le),

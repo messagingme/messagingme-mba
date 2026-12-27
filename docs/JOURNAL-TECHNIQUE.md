@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : `/ops` montre enfin ceux qui ont pris la formule Solo
+
+Demande de Julien : « dans ops, je ne vois que ceux qui ont la formule Pro ». En direct, sans migration ; l'API se déploie pour que
+les écrans disent tout, et ils tolèrent celle d'avant.
+
+- **La cause n'était pas un libellé.** L'onglet Activation lisait l'essai dans les seuls abonnements de Stripe, alors que depuis le
+  2026-12-17 l'essai est sans carte et vit sur l'espace (0363) : chaque essai ouvert depuis sortait « Aucun », Solo comme Pro, et
+  la case « Seulement ceux qui ont pris la formule Pro » les cachait tous. Ne paraissaient que les abonnés de Stripe.
+- **Ce que l'onglet lit désormais** : l'essai de l'espace et la formule de chaque abonnement. Chaque ligne dit la formule prise
+  (payée, sinon essayée, sinon en place) et où elle en est, avec un état de plus, « En attente » (l'essai choisi, pas lancé faute
+  de canal). Le choix « Formule prise » remplace la case : tous, Solo ou Pro, Solo, Pro ; le taux de passage suit le choix.
+- **Le tour des autres écrans** : Clients ne disait l'offre de personne (elle s'affiche et se filtre) ; Crédits écrivait « solo »
+  brut, deux copies d'une même fonction ignorant le Solo (une seule désormais, `nomOffreLue`) ; la fenêtre de l'offre et le bilan
+  de suppression annonçaient « Pro » pour tout abonnement payé.
+- **Vérifié sur un vrai Postgres** (les 390 migrations, puis les tests d'intégration), dans les deux sens : sans la correction,
+  l'essai Solo en attente, lancé, fini puis payé sort « Aucun » à chaque temps.
+- **Resté ouvert** : l'inscription ne garde pas l'envie de Solo. `/demarrer/?offre=solo` mène à `signup` sans offre, donc la liste
+  « E-mail laissé, espace pas créé » ne peut dire que « voulait le Pro ».
+
 ## 2026-12-26 : la fonction JS d'un client ne tourne plus dans la boucle d'événements
 
 Relevé par l'audit de sécurité du jour : les deux plafonds du bac à sable (`src/workflow/fonction-js.ts`) ne tenaient pas. Aucune
