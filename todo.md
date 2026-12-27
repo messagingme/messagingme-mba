@@ -41,8 +41,6 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 4
 - **Aucune étape propre à Muse ou à Hermes** : à écrire après un essai réel dans chacun.
 - **OpenClaw et Manus sont nommés sur leur seule documentation** (`/buildwithyourai/`, section « Votre IA travaille seule ? ») :
   un essai réel qui échoue retire le nom de la page (règle du 2026-11-18, un moteur nommé qui ne marche pas sort).
-- **Le plugin 0.3.155 attend sa publication** (README seul : la liste dit « your AI ») : `gh workflow run plugin.yml --ref main`,
-  avec la prochaine publication du plugin.
 - **Les annuaires propres aux agents** (« nous trouver ») : le catalogue de Hermes (`hermes mcp install`), ClawHub pour OpenClaw,
   les connecteurs de Manus. À proposer à Julien.
 - **Les liens « Démarrer avec Claude Code » des pages de cas** (`scripts/vitrine/cas-textes.ts`) visent `/buildwithyourai/#demarrer`,

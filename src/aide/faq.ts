@@ -327,6 +327,15 @@ export const FAQ: readonly EntreeFaq[] = [
     source: 'src/offres/offres.ts (DROITS) ; src/api/quotas.ts (les familles du quota) ; docs/aide/fiches/choisir-mon-offre.md',
   },
   {
+    id: 'monnaie-des-prix',
+    question: { fr: 'Dans quelle monnaie sont vos prix ?', en: 'What currency are your prices in?' },
+    reponse: {
+      fr: 'Nos abonnements se paient en euros, en dollars américains, en livres sterling, en reals brésiliens ou en livres turques. La console affiche les prix dans la monnaie de votre pays, et c’est ce montant qui est prélevé, sans conversion ; hors de l’Europe, du Maroc, de la Tunisie, du Brésil et de la Turquie, c’est en général le dollar. Vous pouvez en choisir une autre sous les formules ou sur la page Offre, jusqu’à votre premier abonnement. Les prix cités dans l’aide et sur notre site sont ceux en euros. Les recharges de crédit se paient toujours en euros.',
+      en: 'Our subscriptions are paid in euros, US dollars, pounds sterling, Brazilian reais or Turkish lira. The console shows prices in your country’s currency, and that is the amount charged, with no conversion; outside Europe, Morocco, Tunisia, Brazil and Turkey, it is usually the dollar. You can pick another one below the plans or on the Plan page, until your first subscription. Prices quoted in the help and on our website are the euro ones. Credit top-ups are always paid in euros.',
+    },
+    source: 'web/lib/partage/devises.ts (la grille et les pays) ; src/offres/devise.pg.ts (quand la devise se fige)',
+  },
+  {
     id: 'espace-free-plein',
     question: {
       fr: `Que se passe-t-il quand mon espace Free atteint ses ${nombre(CONTACTS_FREE, 'fr')} contacts ?`,

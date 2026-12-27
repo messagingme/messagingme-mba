@@ -5,6 +5,7 @@ import { X509Certificate } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { schema } from '../src/config';
 import { ECRITURES_EN_VOL } from '../src/api/contacts-upsert';
+import { estDevise } from '../web/lib/partage/devises';
 
 /**
  * LE BOUTON DE DÉPLOIEMENT DE SCALEWAY, ET CE QU'IL N'A PAS LE DROIT DE DEVENIR (docs/ARCHITECTURE-CIBLE.md §10 bis).
@@ -444,7 +445,18 @@ describe('le conteneur de l’API chez Scaleway et le budget de connexions', () 
     // de la base et son certificat (`DB_SSL_CA_FILE`) changent d'un environnement à l'autre : ils restent au script.
     expect(Object.keys(CONTENEUR).sort()).toEqual(['environment_variables', 'liveness_probe', 'max_scale',
       'memory_limit_bytes', 'min_scale', 'mvcpu_limit', 'scaling_option']);
-    expect(Object.keys(env).sort()).toEqual(['API_COPIE', 'API_PLAFOND_GLOBAL_PAR_10S', 'DB_POOL_MAX', 'DB_POOL_RECEPTION_MAX']);
+    expect(Object.keys(env).sort()).toEqual([
+      'API_COPIE',
+      'API_PLAFOND_GLOBAL_PAR_10S',
+      'DB_POOL_MAX', 'DB_POOL_RECEPTION_MAX', 'DEVISES_EN_VENTE']);
+  });
+
+  it('🔴 les devises en vente sont les mêmes pour l’API et les workers, et la configuration les accepte', () => {
+    const lues = env.DEVISES_EN_VENTE!.split(',');
+    expect(lues).toContain('eur');
+    expect(lues.filter((d) => !estDevise(d))).toEqual([]);
+    // Un worker qui l'ignorerait dirait un prix en euros à qui paie en livres (`src/offres/refus.ts`).
+    for (const s of ['mba-worker', 'mba-worker-analyse', 'mba-application']) expect(valeur(blocNiveau2(COMPOSE_SCALEWAY, s), 'DEVISES_EN_VENTE'), s).toBe(env.DEVISES_EN_VENTE);
   });
 
   it('⚠️ le certificat de la base de production entre dans l’image, sans clé, valable pour son adresse', () => {

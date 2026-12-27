@@ -149,7 +149,7 @@ export async function ouvrirPaiement(
       urlSucces: retour === 'claude' ? `${s.pageClaude}?produit=credit` : `${agence ? s.pageAgence : s.pageCredit}?paiement=recu`,
       urlAbandon: retour === 'claude' ? `${s.pageClaude}?produit=credit&abonnement=abandon` : `${agence ? s.pageAgence : s.pageCredit}?paiement=abandon`,
       ...(quantite === undefined ? {} : { quantite }),
-      ...(agence ? { codesPromo: false, description: 'Crédit prépayé de votre agence : les formules de vos clients, vos options et l’IA.' } : {}),
+      ...(agence ? { description: 'Crédit prépayé de votre agence : les formules de vos clients, vos options et l’IA.' } : {}),
       idempotence: `session-${tenantId}-${randomUUID()}`,
     });
     return { ok: true, valeur: { url: session.url, htCentimes: attendu * (quantite ?? 1) } };

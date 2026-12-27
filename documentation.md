@@ -6660,6 +6660,9 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'offre d'un admin, AVANT de rendre la vue ; l'autorisation d'un outil d'IA la propose aussi (`pays`, `src/oauth/autoriser.ts`) ;
   `ChoixDevise` la change. Un refus d'offre (`src/offres/refus.ts`) ne connaît pas l'espace : il dit un prix tant que l'euro est
   seul en vente, puis renvoie à la page Offre. Restent en euros : les recharges, les agences, `/ops`, les tarifs de Meta.
+  `scripts/stripe/poser-devises.ts` pose les montants : il reconnaît nos prix à leur montant en euros et à leur période, ne pose que
+  ce qui manque et s'arrête sur un montant déjà posé autrement. En production, la variable qui suit se déclare dans `ops/scaleway/`,
+  la même pour l'API et les workers (`tests/deploy-scaleway.test.ts`).
   `DEVISES_EN_VENTE` (défaut `eur`, lue par l'API et les workers) ouvre une devise une fois ses montants posés sur CHAQUE prix ;
   l'en retirer n'arrête que les nouveaux. ⚠️ Un montant posé chez Stripe ne se change plus : une révision crée un nouveau prix.
   🔴 **Le Pro se gère depuis la console** (2026-10-26, `src/stripe/gestion-pro.ts`). La vue de l'offre porte `abonnement`
@@ -7781,8 +7784,9 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   - 🔴 **L'ordre des verrous : l'agence, son crédit, puis le client**, jamais l'inverse. Un débit d'IA prend le crédit puis le client.
   - **Elle est prévenue** sept jours et un jour avant la première échéance que le crédit ne couvre pas, puis quand un client passe en Free
     (`prevenirLAgence`) ; une recharge remet ces e-mails à zéro.
-  - **La recharge est libre, par tranches de 5 €** : `refill_5` multiplié, la TVA en plus, une facture chacune, ni code promo ni remise
-    (`src/stripe/paiement.ts`). Claude garde les montants fixes de `buy_credit`.
+  - **La recharge est libre, par tranches de 5 €** : `refill_5` multiplié, la TVA en plus, une facture chacune, sans rabais au volume
+    (`src/stripe/paiement.ts`). Le champ du code promo est ouvert, comme aux clients directs (Julien, 2026-12-27) : la remise baisse le prix
+    payé, jamais le crédit. 🔴 Un code à 100 % sans plafond d'usage ni restriction de produit y donne donc jusqu'à 5 000 € de crédit. Claude garde les montants fixes de `buy_credit`.
   - `agences.suspendue_le` ne vient que de nous (`/ops`) : aucun mois ne se débite, tous ses clients sont en Free.
   - ⚠️ `abonnements_agence` (0380 à 0387) n'est plus ni lue ni écrite ; elle se supprime dans une migration à venir.
 - 🔴 **Ce que paie une agence se calcule au serveur** (`compteDeLAgence`, `src/agences/prix.ts`), sur la même règle que la passe : une ligne par

@@ -77,6 +77,10 @@ describe('proposerDevise', () => {
     const recue = vue();
     expect(await proposerDevise('t1', recue)).toBe(recue);
     expect(appels).toEqual(['GET /pays']);
+    // Une fois par onglet là aussi, même si la mémoire du pays n'a rien gardé (la route a tardé) : la page suivante n'attend pas.
+    window.sessionStorage.removeItem('mba_pays');
+    await proposerDevise('t1', recue);
+    expect(appels).toEqual(['GET /pays']);
   });
 
   it('🔴 une panne rend la vue reçue : la page s’ouvre avec ses prix en euros', async () => {
