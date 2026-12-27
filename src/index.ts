@@ -117,6 +117,7 @@ import { signalerConversion, signalerConversionDuPro, type DepsConversion } from
 import { lireEtatLigne } from './credit-whatsapp/etat-ligne';
 import { changerResiliationPro, demarrerProMaintenant, type DepsDemarrerPro, facturesDeLEspace, finPrevueChezStripe, tarifDuPro, type DepsGestionPro } from './stripe/gestion-pro';
 import { creerVueOffre } from './offres/vue';
+import { appelsDuJourEnVigueur } from './auth/plafond-jour';
 import { upsertContactsFromApi } from './api/contacts-upsert';
 import { creerServiceContactsV1 } from './api/contacts-v1';
 import { PgReachabilityStore } from './rcs/reachability.pg';
@@ -1700,6 +1701,8 @@ async function main(): Promise<void> {
   const limiteClesDeLOffre = async (tenant: string): Promise<number | null> => (await offres.offreDe(tenant)).droits.limites.clesApi;
   const vueOffre = creerVueOffre({
     offres, usage: (tenant) => offresStore.usage(tenant), modelesDuMois: quotaModeles,
+    // Les appels du jour (plafond du jour de la Free et du Solo), lus sous la clé que le plafond écrit.
+    appelsDuJour: (tenant) => appelsDuJourEnVigueur(compteurDebit, tenant, Date.now()),
     proEnVente: proDeLaConsole.stripe !== null && proDeLaConsole.prixProMois !== '' && proDeLaConsole.prixProAn !== '',
     soloEnVente: proDeLaConsole.stripe !== null && proDeLaConsole.prixSoloMois !== '' && proDeLaConsole.prixSoloAn !== '',
     // La suite du numéro fourni que le Pro annonce (lot 6, B2b).

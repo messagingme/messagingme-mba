@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { FastifyReply } from 'fastify';
 import { FAMILLES, PlafondEspace, SANS_REGLAGE } from '../src/auth/plafond-espace';
+import { comptageDuJour } from '../src/auth/plafond-jour';
 import { PlafondGlobal, FENETRE_GLOBALE_MS, CLE_GLOBALE, CLE_REFUS_GLOBAL } from '../src/auth/plafond-global';
 import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import { memoireDesPleines, type CompteurDebit } from '../src/db/debit';
@@ -190,10 +191,15 @@ describe('🔴 le plafond global, Free d’abord', () => {
   it('🔴 la clé de la plateforme se trie APRÈS celles de l’espace : la ligne chaude se verrouille en dernier', () => {
     // `PgCompteurDebit` écrit `order by cle` : la ligne que TOUS les appels se disputent est tenue le moins longtemps
     // possible si elle vient en dernier. Vrai dans l'ordre binaire (collation C) comme dans l'ordre linguistique.
-    const espace = Object.values(FAMILLES).flatMap((f) => ['minute', 'heure'].map((w) => `${f.prefixe}${w}|ffffffff-ffff-4fff-bfff-ffffffffffff`));
+    // La fenêtre du JOUR (plan du 2026-12-27) y entre aussi : sa clé porte la date, après l'espace.
+    const T = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+    // Celle du jour est celle que le plafond écrit (`comptageDuJour`), un jour d'un siècle lointain : la date ne change rien au tri.
+    const espace = Object.values(FAMILLES).flatMap((f) => [
+      ...['minute', 'heure'].map((w) => `${f.prefixe}${w}|${T}`), comptageDuJour(f.prefixe, T, Date.UTC(2099, 11, 31, 12)).comptage.cle,
+    ]);
     expect(espace).toEqual([
-      'api.minute|ffffffff-ffff-4fff-bfff-ffffffffffff', 'api.heure|ffffffff-ffff-4fff-bfff-ffffffffffff',
-      'api.protocole.minute|ffffffff-ffff-4fff-bfff-ffffffffffff', 'api.protocole.heure|ffffffff-ffff-4fff-bfff-ffffffffffff',
+      `api.minute|${T}`, `api.heure|${T}`, `api.jour|${T}|2099-12-31`,
+      `api.protocole.minute|${T}`, `api.protocole.heure|${T}`, `api.protocole.jour|${T}|2099-12-31`,
     ]);
     for (const e of espace) {
       expect(CLE_GLOBALE > e, `binaire : ${e}`).toBe(true);

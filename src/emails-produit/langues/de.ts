@@ -343,6 +343,51 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Zu Pro wechseln',
     },
+    annonce_plafond_appels: {
+      sujet: 'Ab dem {{date}}: {{limite}} Aufrufe pro Tag im Free-Tarif',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat in den letzten sieben Tagen bis zu {{appels}} Aufrufe pro Tag an unsere API gesendet. Ab dem {{date}} erlaubt der Free-Tarif {{limite}} pro Tag. Darüber hinaus werden Aufrufe bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_solo}} Aufrufe pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_80: {
+      sujet: 'Sie haben 80 % Ihrer heutigen Aufrufe verbraucht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} API-Aufrufe verbraucht, die der Free-Tarif pro Tag erlaubt. Darüber hinaus werden Aufrufe bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Der Solo-Tarif erlaubt {{limite_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_100: {
+      sujet: 'Ihr Arbeitsbereich hat sein Tageslimit für Aufrufe erreicht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat die {{limite}} API-Aufrufe erreicht, die der Free-Tarif pro Tag erlaubt. Aufrufe werden bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Der Solo-Tarif erlaubt {{limite_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_solo_80: {
+      sujet: 'Sie haben 80 % Ihrer heutigen Aufrufe verbraucht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} API-Aufrufe verbraucht, die der Solo-Tarif pro Tag erlaubt. Darüber hinaus werden Aufrufe bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Der Pro-Tarif hat kein Tageslimit.',
+      ].join('\n\n'),
+      bouton: 'Tarife ansehen',
+    },
+    limite_appels_solo_100: {
+      sujet: 'Ihr Arbeitsbereich hat sein Tageslimit für Aufrufe erreicht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat die {{limite}} API-Aufrufe erreicht, die der Solo-Tarif pro Tag erlaubt. Aufrufe werden bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Der Pro-Tarif hat kein Tageslimit.',
+      ].join('\n\n'),
+      bouton: 'Tarife ansehen',
+    },
     limite_contacts_80: {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [

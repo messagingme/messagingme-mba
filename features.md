@@ -4750,6 +4750,16 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   minute ou l'heure qui est pleine. L'exploitation peut régler le plafond d'un espace précis sans toucher les
   autres. L'agent de Meta n'est jamais privé de ses outils par un intégrateur qui charge l'API : sa clé a son
   propre compteur.
+- ✅ **Plafond d'appels par jour, en Free et en Solo** (2026-12-27) : 1 000 appels par jour en Free, 5 000 en Solo,
+  aucun plafond par jour en Pro, en Business et en Entreprise. Il compte chaque appel de l'API et chaque appel d'outil
+  du serveur MCP, toutes clés de l'espace confondues, se remet à zéro à minuit (heure de Paris), et s'applique à partir
+  du 29 décembre 2026. À l'inverse des plafonds par minute et par heure, il est public : chaque réponse le dit
+  (`x-daily-limit`, `x-daily-remaining`, `x-daily-reset`), la documentation de l'API aussi, et trois lectures du
+  serveur MCP le redisent à l'assistant (`get_account_status`, `get_plan`, `get_setup_state`), avec ce qui est déjà
+  consommé. Atteint : l'API répond 429 `quota_exceeded`, le serveur MCP un refus que l'assistant redit, avec la
+  formule qui en ouvre plus (le Solo pour une Free, le Pro pour un Solo) et l'adresse de la page Offre. Les
+  administrateurs reçoivent un e-mail à 80 % (une fois par mois) et un autre quand le plafond est atteint (une fois par
+  semaine au plus), chacun avec son bouton vers la page Offre.
 - ✅ **Plafond de toute la plateforme, Free d'abord** (lot 14, 2026-10-12) : un plafond commun à tous les espaces sur
   l'API publique et le serveur MCP, 105 appels par seconde pour l'instant (valeur provisoire, mesurée sur
   l'infrastructure actuelle et à remesurer sur Scaleway). Quand la

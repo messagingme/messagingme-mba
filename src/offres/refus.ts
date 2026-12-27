@@ -219,3 +219,75 @@ export function corpsRefusLimite(e: LimiteOffreError): {
     ...(e.contexte.siege ? { siege: e.contexte.siege } : {}),
   };
 }
+
+/**
+ * LE PLAFOND D'APPELS PAR JOUR (`Limites.appelsJour`, `src/auth/plafond-jour.ts`), tel qu'il se DIT : au refus (le 429 de
+ * `/v1`, le résultat d'outil de `/mcp`) et dans la ligne que trois outils redisent à chaque lecture.
+ *
+ * 🔴 CES TEXTES NE NOMMENT QU'UNE SORTIE, LA FORMULE PAYANTE ET SON ADRESSE (décision de Julien du 2026-12-27). Aucun ne dit
+ * comment rester sous le plafond ni le relever autrement : la limite, quand elle repart, la formule qui en ouvre plus.
+ */
+
+/** L'offre dont `max` est le plafond du jour dans la grille, la moins chère d'abord ; `null` hors grille. */
+function offreDuPlafondDuJour(max: number): Offre | null {
+  return ORDRE_DES_OFFRES.find((o) => DROITS[o].limites.appelsJour === max) ?? null;
+}
+
+/** « en offre Free », « en formule Solo » : la formule dont c'est le plafond, comme les e-mails de limite la nomment. */
+function enSaFormule(max: number): string {
+  const o = offreDuPlafondDuJour(max);
+  return o === null ? '' : o === 'solo' ? ' en formule Solo' : ` en offre ${NOM_OFFRE[o]}`;
+}
+
+/**
+ * La formule suivante qui en ouvre plus, parmi celles qui se proposent (le Solo seulement en vente) : « la formule Solo
+ * (15 € HT par mois) en permet 5 000 », ou « l’offre Pro n’a pas de plafond par jour ». `null` quand aucune ne va plus haut,
+ * ou pour un plafond qui n'est celui d'aucune formule.
+ */
+function suiteDuPlafondDuJour(max: number, verbe: 'permet' | 'ouvre'): string | null {
+  const de = offreDuPlafondDuJour(max);
+  // Un plafond hors grille n'est celui d'aucune formule : rien à proposer, plutôt qu'une formule devinée.
+  if (de === null) return null;
+  const rang = ORDRE_DES_OFFRES.indexOf(de);
+  const o = offresProposables().filter((x) => ORDRE_DES_OFFRES.indexOf(x) > rang).find((x) => {
+    const v = DROITS[x].limites.appelsJour;
+    return v === null || v > max;
+  });
+  if (o === undefined) return null;
+  const v = DROITS[o].limites.appelsJour;
+  const nom = o === 'solo' ? `la formule ${nomPropose(o)}` : `l’offre ${nomPropose(o)}`;
+  return v === null ? `${nom} n’a pas de plafond par jour` : `${nom} en ${verbe} ${nb(v)}`;
+}
+
+const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** La phrase du refus : le plafond, quand il repart, la formule qui en ouvre plus et l'adresse de l'offre. */
+export function phrasePlafondDuJour(max: number): string {
+  const suite = suiteDuPlafondDuJour(max, 'permet');
+  return `Limite du jour atteinte : ${nb(max)} appels par jour${enSaFormule(max)}, remise à zéro à minuit (heure de Paris).`
+    + (suite === null ? '' : ` ${majuscule(suite)} : ${adresseOffre()}`);
+}
+
+/** Le corps du 429 de `/v1` quand le plafond du jour refuse : le code des quotas du jour, la limite et l'adresse de l'offre. */
+export function corpsRefusPlafondDuJour(max: number): { error: string; code: 'quota_exceeded'; limite: 'appelsJour'; max: number; upgradeUrl: string } {
+  return { error: phrasePlafondDuJour(max), code: 'quota_exceeded', limite: 'appelsJour', max, upgradeUrl: adresseOffre() };
+}
+
+/** Un jour `AAAA-MM-JJ` écrit pour une personne : « 29 décembre 2026 ». */
+const jourLisible = (jour: string): string =>
+  new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * La ligne que `get_account_status`, `get_plan` et `get_setup_state` redisent à chaque lecture par `/mcp` : qui pilote par
+ * une IA doit SAVOIR son plafond avant de buter dessus. `desLe` : le plafond ne s'applique pas encore, la ligne dit sa date.
+ */
+export function lignePlafondDuJour(etat: { max: number; consomme: number | null; desLe: string | null }): string {
+  const suite = suiteDuPlafondDuJour(etat.max, 'ouvre');
+  const seule = suite === null ? '' : ` Seule ${suite} : ${adresseOffre()}`;
+  if (etat.desLe !== null || etat.consomme === null) {
+    const quand = etat.desLe === null ? '' : `À partir du ${jourLisible(etat.desLe)} : `;
+    return `${quand}${nb(etat.max)} appels à l’API et au MCP par jour${enSaFormule(etat.max)}, remise à zéro à minuit (heure de Paris).${seule}`;
+  }
+  return `Plafond du jour : ${nb(etat.max)} appels à l’API et au MCP par jour${enSaFormule(etat.max)}, ${nb(Math.min(etat.consomme, etat.max))} `
+    + `utilisés aujourd’hui, remise à zéro à minuit (heure de Paris).${seule}`;
+}

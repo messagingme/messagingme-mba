@@ -287,11 +287,12 @@ export interface ServerDeps {
    * Plafonds de débit des routes authentifiées, en appels par minute. Absents -> les valeurs de `config`
    * (`RATE_LIMIT_USER_PAR_MINUTE`, `RATE_LIMIT_COUTEUX_PAR_MINUTE`). 0 désactive le plafond concerné.
    * Injectables pour que les tests visent un plafond bas sans dépendre de l'environnement.
-   * `apiParMinute` et `apiParHeure` : les défauts du plafond de l'API par espace (`API_PLAFOND_*`).
+   * `apiParMinute` et `apiParHeure` : les défauts du plafond de l'API par espace (`API_PLAFOND_*`) ; `apiParJour` : le
+   * levier d'urgence du plafond du jour (`API_PLAFOND_JOUR`, 0 l'éteint).
    * `quotaEnvoisJour` et `quotaFichesJour` : les défauts des quotas quotidiens par espace (`API_QUOTA_*`).
    */
   plafonds?: {
-    utilisateurParMinute?: number; couteuxParMinute?: number; apiParMinute?: number; apiParHeure?: number;
+    utilisateurParMinute?: number; couteuxParMinute?: number; apiParMinute?: number; apiParHeure?: number; apiParJour?: number;
     quotaEnvoisJour?: number; quotaFichesJour?: number;
   };
   /**
@@ -864,6 +865,7 @@ function reglagesEtDefauts(deps: ServerDeps): ReglagesEtDefauts {
     defauts: () => ({
       minute: deps.plafonds?.apiParMinute ?? config.API_PLAFOND_MINUTE,
       heure: deps.plafonds?.apiParHeure ?? config.API_PLAFOND_HEURE,
+      jour: deps.plafonds?.apiParJour ?? config.API_PLAFOND_JOUR,
       envoisJour: deps.plafonds?.quotaEnvoisJour ?? config.API_QUOTA_ENVOIS_JOUR,
       fichesJour: deps.plafonds?.quotaFichesJour ?? config.API_QUOTA_FICHES_JOUR,
     }),

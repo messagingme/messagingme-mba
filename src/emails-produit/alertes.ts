@@ -308,12 +308,20 @@ export function creerAlertesAgence(d: {
 /** Les seuils, du plus haut au plus bas : un balayage n'envoie que le plus haut franchi (100 % rend 80 % superflu). */
 export const SEUILS_LIMITES = [100, 80] as const;
 
+/** Un nombre tel qu'un e-mail l'écrit (« 1 000 »), comme les contacts d'un pack : la même écriture dans toutes les langues. */
+const nombreLisible = (n: number): string => n.toLocaleString('fr-FR');
+
 export interface DepsLimites {
   espaces(): Promise<string[]>;
   /** Les limites surveillées de l'espace (`limitesAlertables`) : `null` = rien à surveiller ; `offre` choisit les textes. */
   limites(tenantId: string): Promise<LimitesAlertables>;
   /** Les modèles envoyés ce mois-ci, `null` si le compteur ne répond pas. */
   modelesDuMois(tenantId: string): Promise<number | null>;
+  /**
+   * Les appels à l'API et au MCP comptés aujourd'hui (`appelsDuJourEnVigueur`, la clé que le plafond écrit) : `null` tant
+   * que le plafond du jour ne s'applique pas encore, ou si le compteur ne répond pas.
+   */
+  appelsDuJour(tenantId: string): Promise<number | null>;
   contactsCrees(tenantId: string): Promise<number>;
   /**
    * Pose l'état d'un seuil des contacts : `atteint` vrai rend la nouvelle génération SEULEMENT si le seuil vient d'être
@@ -338,11 +346,15 @@ export interface DepsLimites {
   packsEnVente: boolean;
   /** Le mois civil de Paris (`AAAA-MM`) : l'occasion des modèles, dont le compteur repart chaque mois. */
   moisDeParis(): string;
+  /** La semaine ISO de Paris (`AAAA-Snn`) : l'occasion de l'e-mail du plafond d'appels du jour atteint, un par semaine au plus. */
+  semaineDeParis(): string;
 }
 
 /** Ce que surveille le balayage d'un espace, et les textes de quelle offre (`null` : aucun, rien n'est surveillé). */
 export interface LimitesAlertables {
   modelesMois: number | null;
+  /** Le plafond d'appels du jour (`Limites.appelsJour`) : la Free et le Solo ; `null` ailleurs, rien n'est lu. */
+  appelsJour: number | null;
   contacts: number | null;
   offre: 'free' | 'solo' | 'pro' | 'business' | 'entreprise' | null;
 }
@@ -356,13 +368,14 @@ export interface LimitesAlertables {
  * sommes prévenus. Sans limite (`null`), rien à surveiller.
  */
 export function limitesAlertables(
-  offre: Offre, l: { envoisModelesMois: number | null; contacts: number | null },
+  offre: Offre, l: { envoisModelesMois: number | null; contacts: number | null; appelsJour: number | null },
 ): LimitesAlertables {
-  if (offre === 'base') return { modelesMois: l.envoisModelesMois, contacts: l.contacts, offre: 'free' };
+  if (offre === 'base') return { modelesMois: l.envoisModelesMois, appelsJour: l.appelsJour, contacts: l.contacts, offre: 'free' };
   // Le Solo (lot 2) : les seuils de la Free (modèles du mois, contacts, « dépassée »), avec ses propres textes, qui
-  // proposent le Pro.
-  if (offre === 'solo') return { modelesMois: l.envoisModelesMois, contacts: l.contacts, offre: 'solo' };
-  return { modelesMois: null, contacts: l.contacts, offre: offre === 'pro' || offre === 'business' ? offre : 'entreprise' };
+  // proposent le Pro. Le plafond d'appels du jour (plan du 2026-12-27) : celui de sa formule, mêmes seuils.
+  if (offre === 'solo') return { modelesMois: l.envoisModelesMois, appelsJour: l.appelsJour, contacts: l.contacts, offre: 'solo' };
+  // Au-delà, aucun plafond du jour dans la grille : rien à lire, même si une valeur y entrait un jour sans ses textes.
+  return { modelesMois: null, appelsJour: null, contacts: l.contacts, offre: offre === 'pro' || offre === 'business' ? offre : 'entreprise' };
 }
 
 /** Le seuil atteint : `usage` vaut au moins `pct` % de `limite`, arrondi au supérieur (80 % de 100, c'est 80). */
@@ -456,6 +469,27 @@ export async function balayerLimites(d: DepsLimites): Promise<number> {
             cle: l.offre === 'solo' ? `limite_modeles_solo_${pct}` as const : `limite_modeles_${pct}` as const, tenantId, occasion: `mois:${mois}`, a: 'admins',
             valeurs: { limite: String(l.modelesMois), lien_offre: d.pageOffre },
           });
+          n += 1;
+        }
+      }
+      // Le plafond d'appels du jour (plan du 2026-12-27) : à 80 % une fois par mois, atteint une fois par semaine au plus.
+      // Le balayage passe toutes les trente minutes : un espace qui franchit les deux seuils entre deux tours ne reçoit
+      // que le plus haut. Nous sommes prévenus quand l'e-mail du plafond atteint est réservé, donc une fois par semaine.
+      if (l.appelsJour !== null && (l.offre === 'free' || l.offre === 'solo')) {
+        const faits = await d.appelsDuJour(tenantId);
+        const pct = faits === null ? undefined : SEUILS_LIMITES.find((s) => seuilAtteint(faits, l.appelsJour!, s));
+        if (pct !== undefined) {
+          const r = await d.emettre({
+            cle: l.offre === 'solo' ? `limite_appels_solo_${pct}` as const : `limite_appels_${pct}` as const, tenantId,
+            occasion: pct === 100 ? `semaine:${d.semaineDeParis()}` : `mois:${mois}`, a: 'admins',
+            valeurs: { limite: nombreLisible(l.appelsJour), limite_solo: nombreLisible(DROITS.solo.limites.appelsJour ?? 0), lien_offre: d.pageOffre },
+          });
+          if (pct === 100 && r.reserves > 0) {
+            await d.alerterEquipe(`Appels du jour : l'espace ${tenantId} (${l.offre === 'solo' ? 'Solo' : 'Free'}) a atteint son plafond de `
+              + `${l.appelsJour} appels par jour à l'API et au MCP. Ses appels sont refusés jusqu'à minuit, heure de Paris.`).catch((err: unknown) => {
+              journaliser('error', 'alerte_equipe_appels_jour_impossible', { err, tenantId });
+            });
+          }
           n += 1;
         }
       }

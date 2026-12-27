@@ -46,9 +46,9 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 - A cap on calls per minute and per hour, set by the workspace’s plan.
 - Shared by all the workspace’s keys and the MCP server, where only a tool call counts.
 - A call counts as one whatever its size (50 records at once: one call).
-- Higher limit for a workspace: on request.
+- Higher per-minute and per-hour limit for a workspace: on request.
 
-Every counted response carries, in headers, the counter closest to its limit:
+Every counted response carries, in headers, the minute or hour counter closest to its limit:
 
 | Header | Meaning |
 | --- | --- |
@@ -59,6 +59,30 @@ Every counted response carries, in headers, the counter closest to its limit:
 
 - On overflow: 429 `rate_limited`. A refused call does not count.
 - Unknown key (401): none of these headers.
+
+<a id="plafond-du-jour"></a>
+
+From 29 December 2026, a DAILY cap on calls is added, set by the workspace’s plan:
+
+| Plan | Calls per day |
+| --- | --- |
+| Free | 1000 |
+| Solo | 5000 |
+| Pro, Business, Enterprise | No daily cap |
+
+- It counts every /v1 call and every MCP server tool call, across all the workspace’s keys.
+- Reset at midnight, Paris time.
+
+Every counted response of a plan with a daily cap says it in three headers of its own:
+
+| Header | Meaning |
+| --- | --- |
+| `x-daily-limit` | The plan’s daily call cap. |
+| `x-daily-remaining` | The calls left today. |
+| `x-daily-reset` | The next Paris midnight, in seconds since 1970. |
+
+- Cap reached: 429 `quota_exceeded`, with retry-after until midnight and upgradeUrl, the address of the Plan page. Through the MCP server, this refusal is the tool’s result.
+- This cap is only raised by changing plan, on the console’s Plan page: `https://console.messagingme.app/offre`
 
 <a id="quotas"></a>
 

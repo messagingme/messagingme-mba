@@ -343,6 +343,51 @@ export const PT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Passar para o Pro',
     },
+    annonce_plafond_appels: {
+      sujet: 'A partir de {{date}}, {{limite}} chamadas por dia no plano Free',
+      corps: [
+        'Olá,',
+        'O espaço {{espace}} fez até {{appels}} chamadas por dia à nossa API nos últimos sete dias. A partir de {{date}}, o plano Free permite {{limite}} por dia. Acima desse limite, as chamadas serão recusadas até a meia-noite, horário de Paris.',
+        'Para continuar sem interrupção, o plano Solo permite {{limite_solo}} chamadas por dia, por {{prix_solo}} sem impostos por mês.',
+      ].join('\n\n'),
+      bouton: 'Passar para o Solo',
+    },
+    limite_appels_80: {
+      sujet: 'Você usou 80 % das suas chamadas de hoje',
+      corps: [
+        'Olá,',
+        'O espaço {{espace}} usou 80 % das {{limite}} chamadas à API que o plano Free permite por dia. Acima desse limite, as chamadas serão recusadas até a meia-noite, horário de Paris.',
+        'O plano Solo permite {{limite_solo}} por dia, por {{prix_solo}} sem impostos por mês.',
+      ].join('\n\n'),
+      bouton: 'Passar para o Solo',
+    },
+    limite_appels_100: {
+      sujet: 'Seu espaço atingiu o limite de chamadas de hoje',
+      corps: [
+        'Olá,',
+        'O espaço {{espace}} atingiu as {{limite}} chamadas à API que o plano Free permite por dia. As chamadas são recusadas até a meia-noite, horário de Paris.',
+        'O plano Solo permite {{limite_solo}} por dia, por {{prix_solo}} sem impostos por mês.',
+      ].join('\n\n'),
+      bouton: 'Passar para o Solo',
+    },
+    limite_appels_solo_80: {
+      sujet: 'Você usou 80 % das suas chamadas de hoje',
+      corps: [
+        'Olá,',
+        'O espaço {{espace}} usou 80 % das {{limite}} chamadas à API que o plano Solo permite por dia. Acima desse limite, as chamadas serão recusadas até a meia-noite, horário de Paris.',
+        'O plano Pro não tem limite diário.',
+      ].join('\n\n'),
+      bouton: 'Ver os planos',
+    },
+    limite_appels_solo_100: {
+      sujet: 'Seu espaço atingiu o limite de chamadas de hoje',
+      corps: [
+        'Olá,',
+        'O espaço {{espace}} atingiu as {{limite}} chamadas à API que o plano Solo permite por dia. As chamadas são recusadas até a meia-noite, horário de Paris.',
+        'O plano Pro não tem limite diário.',
+      ].join('\n\n'),
+      bouton: 'Ver os planos',
+    },
     limite_contacts_80: {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [

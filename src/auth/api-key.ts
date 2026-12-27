@@ -5,7 +5,8 @@ import { API_KEY_PREFIX } from './api-key-store.pg';
 import { sha256Hex } from '../lib/signature';
 import { ClesResolues, consommerAvecEntetes, consommerEnSilence, type RateLimiter } from './rate-limit';
 import type { PlafondEspace } from './plafond-espace';
-import { familleDeLaRequete, type FamilleAppel } from './famille-appel';
+import type { EtatDuJour } from './plafond-jour';
+import { estAppelDOutilMcp, familleDeLaRequete, type FamilleAppel } from './famille-appel';
 import { refuser } from '../api/erreurs';
 import { DROIT_RELAIS } from '../../web/lib/partage/droits-api';
 import type { AccesOauthLookup } from '../oauth/store.pg';
@@ -48,6 +49,12 @@ declare module 'fastify' {
     apiPersonne?: { userId: string; autorisationId: string } | null;
     /** Le client OAuth du jeton (`client_id` et hôte de retour) ; `null` derrière une clé. `/mcp` en tire `sansVente` et `ia`. */
     apiClientOauth?: { id: string; hote: string | null; nom: string | null } | null;
+    /**
+     * L'état du plafond du JOUR de l'espace, posé par la garde sur un appel d'outil de `/mcp` d'une offre qui en a un
+     * (`SuiviDuJour`). 🔴 `refuse` : la garde a laissé passer l'appel SANS l'exécuter ni le refuser, pour que la route le
+     * rende en résultat d'outil ; la route le lit avant tout outil (`src/http/mcp.ts`).
+     */
+    plafondDuJour?: EtatDuJour;
   }
 }
 
@@ -116,9 +123,14 @@ export function makeRequireApiKey(
   // droit de relais de leur clé, pour que le plafond se prenne avant la base. Clés et jetons partagent la table :
   // leurs empreintes ne se rencontrent pas, et un jeton n'est jamais du relais.
   const connues = new ClesResolues<CleResolue>(1000);
-  const plafonner = (cle: CleResolue, empreinte: string, reply: FastifyReply, famille: FamilleAppel): Promise<boolean> => (cle.relais
+  // Le plafond du jour d'un appel d'outil de `/mcp` : la route le redit à l'assistant, refus compris (`req.plafondDuJour`).
+  // Partout ailleurs (`/v1`), aucun suivi : `consommer` rend lui-même le 429 du jour.
+  const plafonner = (cle: CleResolue, empreinte: string, req: FastifyRequest, reply: FastifyReply, famille: FamilleAppel): Promise<boolean> => (cle.relais
     ? consommerAvecEntetes(plafonds.relais, empreinte, reply, 'trop de requêtes', 'rate_limited')
-    : plafonds.espace.consommer(cle.tenantId, reply, famille));
+    : plafonds.espace.consommer(
+      cle.tenantId, reply, famille,
+      estAppelDOutilMcp(req) ? { noter: (etat) => { req.plafondDuJour = etat; }, rendLeRefus: true } : undefined,
+    ));
   /** La base, à chaque appel : une révocation, une désactivation ou une rétrogradation prend effet tout de suite. */
   const resoudre = async (empreinte: string, jeton: boolean): Promise<Porteur | null> => {
     if (jeton) {
@@ -176,7 +188,7 @@ export function makeRequireApiKey(
      * sans plafond de clés (qui rouvrirait l'éviction). Un espace suspendu au-delà de son plafond reçoit 429
      * avant 403. Le lookup reste fait à chaque appel accepté : une révocation prend effet tout de suite.
      */
-    if (vue !== undefined && !(await plafonner(vue, empreinte, reply, famille))) return;
+    if (vue !== undefined && !(await plafonner(vue, empreinte, req, reply, famille))) return;
     const found = await resoudre(empreinte, jeton);
     if (!found) {
       // Elle ne se résout plus (révoquée, échue, ou jamais valide) : elle perd son laissez-passer et repasse
@@ -189,7 +201,7 @@ export function makeRequireApiKey(
     const resolue: CleResolue = { tenantId: found.tenantId, relais: found.scopes.includes(DROIT_RELAIS) };
     connues.retenir(empreinte, resolue);
     // Première résolution dans ce process : le plafond se prend ici, sur une clé qui existe.
-    if (!connue && !(await plafonner(resolue, empreinte, reply, famille))) return;
+    if (!connue && !(await plafonner(resolue, empreinte, req, reply, famille))) return;
     /**
      * 🔴 L'arrêt d'urgence d'un espace s'étend à la surface publique : un espace `locked` perd `/v1` et `/mcp`,
      * les deux portes par où des messages partent. 403 et non 401 : la clé est bonne, un 401 ferait régénérer

@@ -343,6 +343,51 @@ export const ID: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Beralih ke Pro',
     },
+    annonce_plafond_appels: {
+      sujet: 'Mulai {{date}}, {{limite}} panggilan per hari di paket Free',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} melakukan hingga {{appels}} panggilan per hari ke API kami dalam tujuh hari terakhir. Mulai {{date}}, paket Free mengizinkan {{limite}} panggilan per hari. Di atas batas itu, panggilan akan ditolak sampai tengah malam waktu Paris.',
+        'Agar tetap berjalan tanpa gangguan, paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_80: {
+      sujet: 'Anda telah memakai 80 % panggilan hari ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah memakai 80 % dari {{limite}} panggilan API yang diizinkan paket Free per hari. Di atas batas itu, panggilan akan ditolak sampai tengah malam waktu Paris.',
+        'Paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_100: {
+      sujet: 'Ruang kerja Anda telah mencapai batas panggilan hari ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah mencapai {{limite}} panggilan API yang diizinkan paket Free per hari. Panggilan ditolak sampai tengah malam waktu Paris.',
+        'Paket Solo mengizinkan {{limite_solo}} panggilan per hari, seharga {{prix_solo}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_solo_80: {
+      sujet: 'Anda telah memakai 80 % panggilan hari ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah memakai 80 % dari {{limite}} panggilan API yang diizinkan paket Solo per hari. Di atas batas itu, panggilan akan ditolak sampai tengah malam waktu Paris.',
+        'Paket Pro tidak memiliki batas harian.',
+      ].join('\n\n'),
+      bouton: 'Lihat paket',
+    },
+    limite_appels_solo_100: {
+      sujet: 'Ruang kerja Anda telah mencapai batas panggilan hari ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah mencapai {{limite}} panggilan API yang diizinkan paket Solo per hari. Panggilan ditolak sampai tengah malam waktu Paris.',
+        'Paket Pro tidak memiliki batas harian.',
+      ].join('\n\n'),
+      bouton: 'Lihat paket',
+    },
     limite_contacts_80: {
       sujet: 'Anda mendekati batas kontak',
       corps: [

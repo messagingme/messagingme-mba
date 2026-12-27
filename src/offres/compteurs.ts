@@ -18,6 +18,19 @@ export function moisDeParis(instantMs: number): string {
   return new Date(instantMs).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).slice(0, 7);
 }
 
+/**
+ * La semaine ISO du jour civil de Paris qui contient `instantMs` (`AAAA-Snn`, l'année étant celle de la semaine : le 1er
+ * janvier 2027, un vendredi, est encore dans `2026-S53`). L'occasion d'un e-mail qui ne part qu'une fois par semaine.
+ */
+export function semaineDeParis(instantMs: number): string {
+  const [a, m, j] = jourDeParis(instantMs).split('-').map(Number) as [number, number, number];
+  const d = new Date(Date.UTC(a, m - 1, j));
+  // Le jeudi de la semaine décide de son année (ISO 8601) ; lundi = 1, dimanche = 7.
+  d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+  const n = Math.ceil(((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7);
+  return `${d.getUTCFullYear()}-S${String(n).padStart(2, '0')}`;
+}
+
 /** Le début et la fin du mois civil de Paris, en millisecondes : minuit de Paris, changement d'heure compris. */
 export function bornesDuMois(mois: string): { debutMs: number; finMs: number } {
   const [a, m] = mois.split('-').map(Number) as [number, number];

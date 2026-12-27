@@ -374,15 +374,18 @@ describe('le paiement refusé', () => {
 describe('les limites de la Free et du Pro', () => {
   it('🔴 chaque offre reçoit les alertes de LA SIENNE ; l’Entreprise, celles de la limite posée par /ops (2026-11-26)', () => {
     // L'Entreprise a ses propres textes (« contactez-nous ») : un e-mail qui la dirait en Free ou en Pro serait faux.
-    const limites = { envoisModelesMois: 1000, contacts: 20000 };
-    expect(limitesAlertables('base', limites)).toEqual({ modelesMois: 1000, contacts: 20000, offre: 'free' });
-    // Le Pro n'a pas de limite de modèles : ses alertes ne portent que sur les contacts.
-    expect(limitesAlertables('pro', limites)).toEqual({ modelesMois: null, contacts: 20000, offre: 'pro' });
+    const limites = { envoisModelesMois: 1000, contacts: 20000, appelsJour: 1000 };
+    expect(limitesAlertables('base', limites)).toEqual({ modelesMois: 1000, appelsJour: 1000, contacts: 20000, offre: 'free' });
+    // Le Solo a les seuils de la Free, sur ses propres limites, plafond d'appels du jour compris.
+    expect(limitesAlertables('solo', { ...limites, appelsJour: 5000 })).toEqual({ modelesMois: 1000, appelsJour: 5000, contacts: 20000, offre: 'solo' });
+    // Le Pro n'a pas de limite de modèles ni de plafond du jour : ses alertes ne portent que sur les contacts.
+    expect(limitesAlertables('pro', limites)).toEqual({ modelesMois: null, appelsJour: null, contacts: 20000, offre: 'pro' });
     // Le Business compte ceux qui lui écrivent depuis le 2026-11-13 : ses contacts sont surveillés, avec ses textes.
-    expect(limitesAlertables('business', limites)).toEqual({ modelesMois: null, contacts: 20000, offre: 'business' });
-    expect(limitesAlertables('entreprise', limites)).toEqual({ modelesMois: null, contacts: 20000, offre: 'entreprise' });
+    expect(limitesAlertables('business', limites)).toEqual({ modelesMois: null, appelsJour: null, contacts: 20000, offre: 'business' });
+    expect(limitesAlertables('entreprise', limites)).toEqual({ modelesMois: null, appelsJour: null, contacts: 20000, offre: 'entreprise' });
     // Sans limite posée par /ops, rien à surveiller.
-    expect(limitesAlertables('entreprise', { envoisModelesMois: null, contacts: null })).toEqual({ modelesMois: null, contacts: null, offre: 'entreprise' });
+    expect(limitesAlertables('entreprise', { envoisModelesMois: null, contacts: null, appelsJour: null }))
+      .toEqual({ modelesMois: null, appelsJour: null, contacts: null, offre: 'entreprise' });
   });
 
   it('🔴 une Entreprise limitée : 80 %, puis 100 % (ou « les plus anciens laissent leur place » avec l’option), le Support, et un Telegram par franchissement', async () => {
@@ -512,15 +515,21 @@ describe('les limites de la Free et du Pro', () => {
   });
 
   /** Un banc : des espaces, leurs usages, et l'état des seuils comme en base (migration 0235). */
-  function banc(espaces: Record<string, { modelesMois: number | null; contacts: number | null; modeles?: number | null; crees?: number; offre?: 'free' | 'solo' | 'pro' | 'business' | 'entreprise' }>, packsEnVente = false) {
+  function banc(espaces: Record<string, {
+    modelesMois: number | null; contacts: number | null; modeles?: number | null; crees?: number; offre?: 'free' | 'solo' | 'pro' | 'business' | 'entreprise';
+    /** Le plafond d'appels du jour de l'espace, et ses appels d'aujourd'hui (`null` : pas encore en vigueur, ou compteur muet). */
+    appelsJour?: number | null; appels?: number | null;
+  }>, packsEnVente = false) {
     const e = emetteur();
+    const appelsLus: string[] = [];
     const seuils = new Map<string, { atteint: boolean; generation: number }>();
     const telegrams: string[] = [];
     const remplacer = new Set<string>();
     const d: DepsLimites = {
       espaces: async () => Object.keys(espaces),
-      limites: async (t) => ({ modelesMois: espaces[t]!.modelesMois, contacts: espaces[t]!.contacts, offre: espaces[t]!.offre ?? 'free' }),
+      limites: async (t) => ({ modelesMois: espaces[t]!.modelesMois, appelsJour: espaces[t]!.appelsJour ?? null, contacts: espaces[t]!.contacts, offre: espaces[t]!.offre ?? 'free' }),
       modelesDuMois: async (t) => espaces[t]!.modeles ?? 0,
+      appelsDuJour: async (t) => { appelsLus.push(t); return espaces[t]!.appels ?? null; },
       contactsCrees: async (t) => espaces[t]!.crees ?? 0,
       franchir: async (t, seuil, atteint) => {
         const k = `${t}/${seuil}`;
@@ -537,9 +546,75 @@ describe('les limites de la Free et du Pro', () => {
       alerterEquipe: async (t) => { telegrams.push(t); },
       packsEnVente,
       moisDeParis: () => '2026-10',
+      semaineDeParis: () => '2026-S44',
     };
-    return { d, e, espaces, telegrams, remplacer };
+    return { d, e, espaces, telegrams, remplacer, appelsLus };
   }
+
+  it('🔴 le plafond d’appels du jour d’une Free : 80 % une fois par MOIS, atteint une fois par SEMAINE, avec la limite, celle du Solo et la page Offre', async () => {
+    const { d, e, espaces, telegrams } = banc({ f: { modelesMois: null, contacts: null, appelsJour: 1000, appels: 799 } });
+    await balayerLimites(d);
+    expect(e.emissions).toEqual([]);
+    espaces.f!.appels = 800;
+    await balayerLimites(d);
+    // Le compteur compte aussi les appels refusés : au-delà du plafond, c'est toujours « atteint ».
+    espaces.f!.appels = 1375;
+    await balayerLimites(d);
+    expect(e.emissions).toEqual([
+      { cle: 'limite_appels_80', tenantId: 'f', occasion: 'mois:2026-10', a: 'admins', valeurs: { limite: '1\u202f000', limite_solo: '5\u202f000', lien_offre: 'https://c/offre' } },
+      { cle: 'limite_appels_100', tenantId: 'f', occasion: 'semaine:2026-S44', a: 'admins', valeurs: { limite: '1\u202f000', limite_solo: '5\u202f000', lien_offre: 'https://c/offre' } },
+    ]);
+    // Nous sommes prévenus quand l'e-mail du plafond atteint est réservé, pas à 80 %.
+    expect(telegrams).toHaveLength(1);
+    expect(telegrams[0]).toMatch(/l'espace f \(Free\) a atteint son plafond de 1000 appels par jour/);
+  });
+
+  it('🔴 un e-mail du plafond atteint déjà parti cette semaine (aucune réservation) ne nous alerte pas une seconde fois', async () => {
+    const { d, telegrams } = banc({ f: { modelesMois: null, contacts: null, appelsJour: 1000, appels: 1000 } });
+    d.emettre = async () => ({ destinataires: 1, reserves: 0 });
+    await balayerLimites(d);
+    expect(telegrams).toEqual([]);
+  });
+
+  it('🔴 le Solo a ses propres textes du plafond du jour, qui proposent le Pro ; le Pro et un compte inconnu ne reçoivent rien', async () => {
+    const { d, e, appelsLus } = banc({
+      s: { modelesMois: null, contacts: null, appelsJour: 5000, appels: 5000, offre: 'solo' },
+      // Avant la date d'application, ou compteur muet : le compte est inconnu, rien ne part.
+      attend: { modelesMois: null, contacts: null, appelsJour: 1000, appels: null },
+      // Un Pro n'a pas de plafond du jour : son compte n'est même pas lu.
+      p: { modelesMois: null, contacts: null, appelsJour: null, appels: 99999, offre: 'pro' },
+    });
+    await balayerLimites(d);
+    expect(e.emissions.map((x) => [x.cle, x.tenantId, x.occasion])).toEqual([['limite_appels_solo_100', 's', 'semaine:2026-S44']]);
+    expect(appelsLus).toEqual(['s', 'attend']);
+  });
+
+  it('🔴 les cinq textes du plafond du jour : la limite, quand elle repart, la formule suivante et son bouton, et AUCUN moyen de rester gratuit', () => {
+    const valeurs = { espace: 'A', appels: '4 300', date: '2026-12-29T10:00:00.000Z', limite: '1 000', limite_solo: '5 000', prix_solo: '15 €', lien_offre: 'https://c/offre' };
+    for (const cle of ['annonce_plafond_appels', 'limite_appels_80', 'limite_appels_100', 'limite_appels_solo_80', 'limite_appels_solo_100'] as const) {
+      const m = modeleDe(cle)!;
+      expect(m.categorie, cle).toBe('service');
+      for (const l of ['fr', 'en'] as const) {
+        const texte = JSON.stringify(rendre(m, m.textes[l], valeurs, l));
+        expect(texte, `${cle} ${l}`).not.toMatch(/webhook|relis|relire|re-read|polling|poll |moins souvent|less often|écrivez-nous|contact us|continuent|keep arriving/i);
+        expect(texte, `${cle} ${l}`).toMatch(/minuit, heure de Paris|midnight, Paris time/);
+        expect(texte, `${cle} ${l}`).toContain('https://c/offre');
+        expect(texte, `${cle} ${l}`).toMatch(cle.includes('solo') ? /Pro/ : /Solo/);
+        if (cle.includes('solo')) expect(texte, `${cle} ${l}`).not.toMatch(/Free/);
+      }
+      expect(m.textes.fr.bouton?.libelle, cle).toBe(cle.includes('solo') ? 'Voir les offres' : 'Passer en Solo');
+    }
+    // L'annonce dit le chiffre de l'espace et la date ; les textes validés par Julien, mot pour mot.
+    const annonce = rendre(modeleDe('annonce_plafond_appels')!, modeleDe('annonce_plafond_appels')!.textes.fr, valeurs, 'fr');
+    expect(annonce.sujet).toBe('À partir du 29 décembre 2026, 1 000 appels par jour en offre Free');
+    expect(annonce.text).toContain('L’espace A a fait jusqu’à 4 300 appels par jour à notre API ces sept derniers jours. À partir du 29 décembre 2026, l’offre Free en permet 1 000 par jour. Au-delà, les appels seront refusés jusqu’à minuit, heure de Paris.');
+    // Le prix vient de la grille, écrit avec sa devise (une espace insécable avant « € »).
+    expect(annonce.text).toMatch(/Pour continuer sans interruption, la formule Solo permet 5 000 appels par jour, pour 15\s€ HT par mois\./);
+    const atteint = rendre(modeleDe('limite_appels_100')!, modeleDe('limite_appels_100')!.textes.fr, valeurs, 'fr');
+    expect(atteint.sujet).toBe('Votre espace a atteint sa limite d’appels du jour');
+    expect(atteint.text).toContain('L’espace A a atteint les 1 000 appels à l’API que l’offre Free permet par jour. Les appels sont refusés jusqu’à minuit, heure de Paris.');
+    expect(atteint.text).toMatch(/La formule Solo en permet 5 000 par jour, pour 15\s€ HT par mois\./);
+  });
 
   it('🔴 le Solo (lot 2) : ses propres textes pour les modèles du mois et les contacts, « dépassée » compris', async () => {
     const { d, e, espaces } = banc({ solo: { modelesMois: 1000, contacts: 250, modeles: 800, crees: 200, offre: 'solo' } });

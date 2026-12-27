@@ -22,7 +22,7 @@ function vue(
 ) {
   return creerVueOffre({
     offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
-    usage: async () => ({ contacts: 42, automations: 3, membres: 1 }),
+    usage: async () => ({ contacts: 42, automations: 3, membres: 1 }), appelsDuJour: async () => null,
     modelesDuMois: { etatDuMois: async () => mois },
     proEnVente,
     soloEnVente: false,
@@ -52,7 +52,7 @@ describe('la suite du numéro fourni dans la vue (lot 6, B2b)', () => {
 describe('le lien avec une agence dans la vue (0367)', () => {
   const avec = (agence: AgenceDeLEspace, essai: { formule: 'pro'; finLe: Date } | null = null) => creerVueOffre({
     offres: { offreDe: async () => ({ offre: 'base' as const, droits: DROITS.base, retourEnBaseLe: null, agence }) },
-    usage: async () => ({ contacts: 0, automations: 0, membres: 1 }),
+    usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), appelsDuJour: async () => null,
     modelesDuMois: { etatDuMois: async () => null },
     proEnVente: true, soloEnVente: true, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
     abonnement: async () => null, ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => essai,
@@ -79,7 +79,7 @@ describe('la devise de l’espace (0392)', () => {
   it('🔴 tous les prix de la vue sont dans sa devise, avec celle-ci, son état et celles en vente', async () => {
     const v = await creerVueOffre({
       offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null }) },
-      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null },
+      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), appelsDuJour: async () => null, modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: true, siegesEnVente: true, packsContactsEnVente: true,
       suiteDuNumero: async () => null, abonnement: async () => null, ongletCreditWhatsapp: async () => false, essaiSansCarte: async () => null,
       devises: { enVente: ['eur', 'try'], lire: async () => ({ devise: 'try', figee: true }) },
@@ -99,7 +99,7 @@ describe('creerVueOffre', () => {
     expect(v.offre).toBe('free');
     expect(v.fonctions).toEqual([]);
     expect(v.limites).toEqual(sansMarge(DROITS.base.limites));
-    expect(v.usage).toEqual({ envoisModelesMois: 250, contacts: 42, automations: 3, membres: 1 });
+    expect(v.usage).toEqual({ envoisModelesMois: 250, contacts: 42, automations: 3, membres: 1, appelsJour: null });
     expect(v.upgradeUrl).toMatch(/\/offre$/);
   });
 
@@ -113,7 +113,7 @@ describe('creerVueOffre', () => {
   it('🔴 la vue dit combien de contacts dépassent la limite (2026-10-26) : 0 sous elle et pile à elle, 0 sans limite', async () => {
     const avecContacts = (offre: Offre, contacts: number) => creerVueOffre({
       offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
-      usage: async () => ({ contacts, automations: 0, membres: 1 }),
+      usage: async () => ({ contacts, automations: 0, membres: 1 }), appelsDuJour: async () => null,
       modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true,
       abonnement: async () => null,
@@ -261,7 +261,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
         pro: pro && { ...pro, packsContacts: pro.packsContacts ?? 0 },
       }),
     },
-    usage: async () => ({ contacts: 0, automations: 0, membres: 4 }),
+    usage: async () => ({ contacts: 0, automations: 0, membres: 4 }), appelsDuJour: async () => null,
     modelesDuMois: { etatDuMois: async () => null },
     proEnVente: true,
     soloEnVente: false,
@@ -301,7 +301,7 @@ describe('les sièges du Pro dans la vue (spec offres v2, livraison 7)', () => {
           droits: droitsDe('business', { utilisateurs: null, conservationJours: null, contacts: 8000 }, 0, 2),
         }),
       },
-      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: false,
+      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), appelsDuJour: async () => null, modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: false,
       suiteDuNumero: async () => null, siegesEnVente: true, packsContactsEnVente: true, abonnement: async () => null,
       ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
     })('t1');
@@ -387,5 +387,41 @@ describe('l’abonnement Pro dit en clair (2026-10-26)', () => {
 
   it('un espace qui n’a jamais eu de Pro : aucun abonnement', async () => {
     expect((await vue('base', null)('t1')).abonnement).toBeNull();
+  });
+});
+
+describe('le plafond d’appels du jour dans la vue (plan du 2026-12-27)', () => {
+  const avecAppels = (offre: Offre, appelsDuJour: () => Promise<number | null>) => creerVueOffre({
+    offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) },
+    usage: async () => ({ contacts: 1, automations: 0, membres: 1 }), appelsDuJour,
+    modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: true, suiteDuNumero: async () => null,
+    siegesEnVente: true, packsContactsEnVente: true, abonnement: async () => null, ongletCreditWhatsapp: async () => false,
+    devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
+  });
+
+  it('🔴 la console et `get_plan` lisent le plafond de l’espace et celui de chaque formule : 1 000 en Free, 5 000 en Solo, aucun au-delà', async () => {
+    const v = await avecAppels('base', async () => 812)('t1');
+    expect(v.limites.appelsJour).toBe(1000);
+    expect(v.usage.appelsJour).toBe(812);
+    expect([v.grille.free.limites.appelsJour, v.grille.solo?.limites.appelsJour, v.grille.pro.limites.appelsJour, v.grille.business.limites.appelsJour, v.grille.entreprise.limites.appelsJour])
+      .toEqual([1000, 5000, null, null, null]);
+  });
+
+  it('🔴 le compte du jour ne dépasse jamais le plafond : le compteur compte aussi les appels refusés', async () => {
+    expect((await avecAppels('base', async () => 1375)('t1')).usage.appelsJour).toBe(1000);
+    expect((await avecAppels('solo', async () => 5001)('t1')).usage.appelsJour).toBe(5000);
+  });
+
+  it('avant la date d’application ou compteur muet : « inconnu », jamais zéro, et la vue reste lisible', async () => {
+    expect((await avecAppels('base', async () => null)('t1')).usage.appelsJour).toBeNull();
+    const muet = await avecAppels('base', async () => { throw new Error('base indisponible'); })('t1');
+    expect(muet.usage.appelsJour).toBeNull();
+    expect(muet.offre).toBe('free');
+  });
+
+  it('🔴 un Pro n’a pas de plafond du jour : son compte n’est même pas lu', async () => {
+    let lus = 0;
+    const v = await avecAppels('pro', async () => { lus += 1; return 99; })('t1');
+    expect([v.limites.appelsJour, v.usage.appelsJour, lus]).toEqual([null, null, 0]);
   });
 });

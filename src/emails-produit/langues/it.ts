@@ -343,6 +343,51 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Passa a Pro',
     },
+    annonce_plafond_appels: {
+      sujet: 'Dal {{date}}, {{limite}} chiamate al giorno nel piano Free',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha effettuato fino a {{appels}} chiamate al giorno alla nostra API negli ultimi sette giorni. Dal {{date}}, il piano Free ne consente {{limite}} al giorno. Oltre questo limite, le chiamate saranno rifiutate fino a mezzanotte, ora di Parigi.',
+        'Per continuare senza interruzioni, il piano Solo consente {{limite_solo}} chiamate al giorno, a {{prix_solo}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Passa a Solo',
+    },
+    limite_appels_80: {
+      sujet: 'Ha usato l’80 % delle chiamate di oggi',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha usato l’80 % delle {{limite}} chiamate all’API consentite ogni giorno dal piano Free. Oltre questo limite, le chiamate saranno rifiutate fino a mezzanotte, ora di Parigi.',
+        'Il piano Solo ne consente {{limite_solo}} al giorno, a {{prix_solo}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Passa a Solo',
+    },
+    limite_appels_100: {
+      sujet: 'Il suo spazio ha raggiunto il limite di chiamate di oggi',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha raggiunto le {{limite}} chiamate all’API consentite ogni giorno dal piano Free. Le chiamate vengono rifiutate fino a mezzanotte, ora di Parigi.',
+        'Il piano Solo ne consente {{limite_solo}} al giorno, a {{prix_solo}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Passa a Solo',
+    },
+    limite_appels_solo_80: {
+      sujet: 'Ha usato l’80 % delle chiamate di oggi',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha usato l’80 % delle {{limite}} chiamate all’API consentite ogni giorno dal piano Solo. Oltre questo limite, le chiamate saranno rifiutate fino a mezzanotte, ora di Parigi.',
+        'Il piano Pro non ha un limite giornaliero.',
+      ].join('\n\n'),
+      bouton: 'Vedi i piani',
+    },
+    limite_appels_solo_100: {
+      sujet: 'Il suo spazio ha raggiunto il limite di chiamate di oggi',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha raggiunto le {{limite}} chiamate all’API consentite ogni giorno dal piano Solo. Le chiamate vengono rifiutate fino a mezzanotte, ora di Parigi.',
+        'Il piano Pro non ha un limite giornaliero.',
+      ].join('\n\n'),
+      bouton: 'Vedi i piani',
+    },
     limite_contacts_80: {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [

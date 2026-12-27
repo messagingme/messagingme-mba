@@ -33,3 +33,11 @@ export function familleDeLaRequete(req: FastifyRequest): FamilleAppel {
   // Une requête sans route montée (un double de test, un appel hors de Fastify) est un appel, le compte le plus strict.
   return familleDAppel({ route: req.routeOptions?.url, methode: req.method, corps: req.body });
 }
+
+/**
+ * La requête est-elle un appel d'outil de `/mcp` (`tools/call`) ? C'est là, et là seulement, que le refus du plafond du jour
+ * se rend en résultat d'outil plutôt qu'en 429 (`SuiviDuJour`, `src/auth/plafond-espace.ts`) : la route `/mcp` le lit.
+ */
+export function estAppelDOutilMcp(req: FastifyRequest): boolean {
+  return req.routeOptions?.url === CHEMIN_MCP && familleDeLaRequete(req) === 'appel';
+}

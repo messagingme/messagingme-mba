@@ -46,9 +46,9 @@ Authorization: Bearer mba_xxxxxxxxxxxxxxxx
 - Un plafond d’appels par minute et par heure, selon l’offre de l’espace.
 - Partagé par toutes les clés de l’espace et le serveur MCP, où seul un appel d’outil compte.
 - Un appel compte pour un, quel que soit son volume (50 fiches en un lot : un appel).
-- Plafond relevé pour un espace : sur demande.
+- Plafond par minute et par heure relevé pour un espace : sur demande.
 
-Chaque réponse comptée porte, en en-têtes, le compteur le plus proche de son plafond :
+Chaque réponse comptée porte, en en-têtes, le compteur de minute ou d’heure le plus proche de son plafond :
 
 | En-tête | Sens |
 | --- | --- |
@@ -59,6 +59,30 @@ Chaque réponse comptée porte, en en-têtes, le compteur le plus proche de son 
 
 - Au dépassement : 429 `rate_limited`. Un appel refusé ne compte pas.
 - Clé inconnue (401) : aucun de ces en-têtes.
+
+<a id="plafond-du-jour"></a>
+
+À partir du 29 décembre 2026, un plafond d’appels par JOUR s’y ajoute, selon la formule de l’espace :
+
+| Formule | Appels par jour |
+| --- | --- |
+| Free | 1000 |
+| Solo | 5000 |
+| Pro, Business, Entreprise | Aucun plafond par jour |
+
+- Il compte chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.
+- Remise à zéro à minuit, heure de Paris.
+
+Chaque réponse comptée d’une formule qui a un plafond du jour le dit dans trois en-têtes à lui :
+
+| En-tête | Sens |
+| --- | --- |
+| `x-daily-limit` | Le plafond d’appels du jour de la formule. |
+| `x-daily-remaining` | Les appels qui restent aujourd’hui. |
+| `x-daily-reset` | Le minuit de Paris suivant, en secondes depuis 1970. |
+
+- Plafond atteint : 429 `quota_exceeded`, avec retry-after jusqu’à minuit et upgradeUrl, l’adresse de la page Offre. Par le serveur MCP, ce refus est le résultat de l’outil.
+- Ce plafond ne se relève qu’en changeant de formule, sur la page Offre de la console : `https://console.messagingme.app/offre`
 
 <a id="quotas"></a>
 

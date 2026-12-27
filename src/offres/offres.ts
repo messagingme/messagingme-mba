@@ -106,6 +106,14 @@ export interface Limites {
   appelsMinute: number | null;
   appelsHeure: number | null;
   /**
+   * Les appels à l'API et au MCP par JOUR civil de Paris (décision de Julien du 2026-12-27, plan
+   * `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`) : `/v1` et les appels d'outils de `/mcp` confondus, comptés
+   * à part des messages de protocole (`src/auth/plafond-espace.ts`). 🔴 Ici `null` ne veut PAS dire « la configuration »,
+   * comme pour la minute et l'heure : il veut dire AUCUN plafond par jour. Relire une liste une fois par minute fait 1 440
+   * appels par jour sans jamais toucher le plafond horaire : c'est la limite qui fait la marche entre la Free et le Solo.
+   */
+  appelsJour: number | null;
+  /**
    * Les quotas quotidiens de l'API, par famille (`src/api/quotas.ts`), mêmes règles : les modèles envoyés (`/v1/sends`)
    * et les messages libres dans la fenêtre de 24 h. 🔴 Les réponses ne descendent jamais sous
    * 2 000 : ne jamais bloquer les clients du client.
@@ -156,7 +164,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
-      stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
+      stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
     },
   },
   /**
@@ -170,7 +178,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
-      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, modelesJour: 500, reponsesJour: 2000,
+      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
     },
   },
   pro: {
@@ -179,7 +187,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
       // Tous administrateurs (spec du 2026-10-27, `roleEffectif`) : plus de limite d'administrateurs à part.
       utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 60, commissionPct: 20, badge: false, numeroInclus: true,
-      stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, modelesJour: 2000, reponsesJour: 2000,
+      stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, appelsJour: null, modelesJour: 2000, reponsesJour: 2000,
     },
   },
   /**
@@ -191,7 +199,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux: 4, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: 10, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 15, badge: false, numeroInclus: true,
-      stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, modelesJour: 5000, reponsesJour: 5000,
+      stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, appelsJour: null, modelesJour: 5000, reponsesJour: 5000,
     },
   },
   entreprise: {
@@ -199,7 +207,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: null, admins: null, contacts: null, widgets: null, tableaux: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: null, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 10, badge: false, numeroInclus: true,
-      stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, modelesJour: null, reponsesJour: null,
+      stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, appelsJour: null, modelesJour: null, reponsesJour: null,
     },
   },
 };

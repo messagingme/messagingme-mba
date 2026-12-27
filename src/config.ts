@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PLAFOND_DESTINATAIRES_DEFAUT } from './campaign/plafond';
-import { PLAFOND_API_DEFAUT } from './auth/plafond-espace';
+import { PLAFOND_API_DEFAUT } from './auth/plafond-defauts';
 import { QUOTAS_API_DEFAUT } from './api/quotas';
 import { DELAI_PARCOURS_TIENT_LE_FIL_MS } from './inbox/parcours-tient-le-fil';
 import { prixConnu } from './analysis/cout';
@@ -278,6 +278,13 @@ export const schema = z.object({
    */
   API_PLAFOND_MINUTE: z.coerce.number().int().min(0).default(PLAFOND_API_DEFAUT.minute),
   API_PLAFOND_HEURE: z.coerce.number().int().min(0).default(PLAFOND_API_DEFAUT.heure),
+  /**
+   * Le levier d'urgence du plafond d'appels par JOUR (`Limites.appelsJour`, `src/auth/plafond-jour.ts`) : 1 000 appels par
+   * jour civil de Paris en Free, 5 000 en Solo, aucun au-delà, et c'est la grille des offres qui le décide. `0` l'éteint
+   * pour TOUS les espaces, sans déployer. 🔴 Ce n'est PAS un plafond : toute autre valeur laisse la grille décider, et
+   * `2000` ici ne donne 2 000 appels à personne.
+   */
+  API_PLAFOND_JOUR: z.coerce.number().int().min(0).default(1),
   /**
    * Le plafond de TOUTE la plateforme sur `/v1` et `/mcp` (lot 14, `src/auth/plafond-global.ts`) : appels par fenêtre
    * de 10 secondes, tous espaces confondus, compté au total des copies. 🔴 0 = éteint, le défaut jusqu'à la mesure du

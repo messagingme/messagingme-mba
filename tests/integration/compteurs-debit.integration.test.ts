@@ -5,6 +5,7 @@ import { setTimeout as dormir } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgCompteurDebit } from '../../src/db/debit.pg';
+import { PREFIXE_APPELS, appelsDuJour, comptageDuJour } from '../../src/auth/plafond-jour';
 import { attendreQueLaPurgeAttende, verrouillerPuisPurger } from './aide-verrous-ordonnes';
 
 /**
@@ -131,6 +132,30 @@ describe.skipIf(!url)('les compteurs de débit, en base', () => {
     // Tout ou rien : deux de plus dépasseraient trois, refusé, et la seconde copie voit le même compte.
     expect((await copieB.compter([c])).accepte).toBe(false);
     expect((await copieB.compter([{ ...c, pas: 1 }])).accepte).toBe(true);
+  });
+
+  it('🔴 le JOUR d’un espace (plafond d’appels du jour) : compté SANS plafond dans l’instruction de la minute, rendu avec elle, relu sous la même clé', async () => {
+    const tenant = randomUUID();
+    const instant = Date.now();
+    const { comptage, finMs } = comptageDuJour(PREFIXE_APPELS, tenant, instant);
+    // Une « minute » d'un jour, pour que les trois appels ne tombent pas à cheval sur deux fenêtres.
+    const minute = { cle: cle(`jour-minute:${tenant}`), dureeMs: JOUR_MS, max: 2 };
+    try {
+      const un = await copieA.compter([minute, comptage]);
+      const deux = await copieB.compter([minute, comptage]);
+      expect([un.accepte, deux.accepte]).toEqual([true, true]);
+      // La fenêtre du jour finit au minuit de Paris suivant, celui que le plafond annonce.
+      expect(deux.fenetres[1]).toMatchObject({ pleine: false, compte: 2, finMs });
+      // La minute pleine refuse : le jour, compté dans la même instruction, est RENDU (toutes ou aucune).
+      expect((await copieA.compter([minute, comptage])).accepte).toBe(false);
+      expect(await appelsDuJour(copieB, tenant, instant)).toBe(2);
+      // Le jour, lui, compte au-delà de tout plafond : c'est `PlafondEspace.consommer` qui compare.
+      expect((await copieA.compter([{ ...comptage, pas: 1000 }])).accepte).toBe(true);
+      expect(await appelsDuJour(copieA, tenant, instant)).toBe(1002);
+      expect(await appelsDuJour(copieA, randomUUID(), instant)).toBe(0);
+    } finally {
+      await poolA.query(`delete from compteurs_debit where cle = $1`, [comptage.cle]).catch(() => {});
+    }
   });
 
   it('🔴 un pas plus grand que le plafond ne s’écrit même pas', async () => {

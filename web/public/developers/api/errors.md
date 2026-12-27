@@ -539,7 +539,7 @@ Que faire : Attendre retry-after secondes, puis réessayer.
 
 ### `quota_exceeded` 429
 
-Quota quotidien de l’espace atteint (modèles, réponses ou fiches écrites), ou dépassé par ce lot : retry-after donne l’attente jusqu’à minuit, heure de Paris. Un lot plus petit peut encore passer.
+Quota quotidien de l’espace atteint (modèles, réponses ou fiches écrites), ou dépassé par ce lot : retry-after donne l’attente jusqu’à minuit, heure de Paris. Un lot plus petit peut encore passer. Ou plafond d’appels du jour de la formule atteint : upgradeUrl mène à la page de l’offre.
 
 Que faire : Attendre la remise à zéro que donne retry-after (minuit, heure de Paris), ou envoyer un lot plus petit.
 

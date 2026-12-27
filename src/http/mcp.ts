@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { estClientOpenai, iaDuClient } from '../oauth/clients';
 import type { PreHandler } from '../auth/middleware';
-import { traiterMessage, erreurDeParsing, lotRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
+import { traiterMessage, erreurDeParsing, lotRefuse, refusDuPlafondDuJour, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
 import { OUTILS, type DepsMcp } from '../mcp/outils';
 import { cleIdDe, compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { adresseDeLHote, enTeteWwwAuthenticate, type AdressesOauth } from '../oauth/metadonnees';
@@ -71,6 +71,8 @@ export function registerMcp(
     const ctx: ContexteMcp = {
       tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req),
       sansVente: client !== null && estClientOpenai(client), ia: iaDuClient(client),
+      // Le plafond du jour que la garde vient de compter pour cet appel d'outil (`SuiviDuJour`) : trois lectures le redisent.
+      plafondDuJour: req.plafondDuJour ?? null,
     };
 
     // Un message par requête, donc une unité : c'est le refus du lot JSON-RPC, plus bas, qui rend ce compte honnête. Un
@@ -99,7 +101,12 @@ export function registerMcp(
     const parole = await paroleDe(tenantId);
     const { personne } = ctx;
     const dUneAgence = personne !== null && (await deps.offres.offreDe(tenantId)).agence?.role === 'agence';
-    const brute = dUneAgence ? await traiterPourUneAgence(deps, agence, { ...ctx, personne }, corps) : await traiterMessage(deps, ctx, corps);
+    // 🔴 Le plafond du jour atteint : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil que
+    // l'assistant redit, avant tout outil et avant le détour d'une agence. La parole d'un marchand s'y applique ensuite.
+    const duJour = req.plafondDuJour;
+    const brute = duJour?.refuse === true
+      ? refusDuPlafondDuJour(corps, duJour, ctx.sansVente === true)
+      : dUneAgence ? await traiterPourUneAgence(deps, agence, { ...ctx, personne }, corps) : await traiterMessage(deps, ctx, corps);
     const reponse = parole === null ? brute : reponseDuMarchand(corps, brute, parole);
     // Notification : rien à répondre. 202 avec un corps vide, pas un 200 avec `null`, qu'un client lirait
     // comme une réponse malformée.

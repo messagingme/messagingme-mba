@@ -7495,7 +7495,7 @@ construction) :
 
 | Plafond | Où il compte | Base muette |
 |---|---|---|
-| API publique par espace (`/v1` et `/mcp`, minute et heure), et ses `x-ratelimit-*` | compteur partagé | l'appel PASSE, sans en-têtes (refuser tous les intégrateurs sur une panne passagère déclencherait leurs rejeux au retour de la base, et la route a de toute façon besoin de la base) |
+| API publique par espace (`/v1` et `/mcp`, minute, heure et jour), et ses `x-ratelimit-*` et `x-daily-*` | compteur partagé | l'appel PASSE, sans en-têtes (refuser tous les intégrateurs sur une panne passagère déclencherait leurs rejeux au retour de la base, et la route a de toute façon besoin de la base) |
 | opérations coûteuses d'un espace (`RATE_LIMIT_COUTEUX_PAR_MINUTE`), routes de la console et outils MCP coûteux confondus | compteur partagé | l'opération PASSE (même raison) |
 | usage de l'API publique (`/ops/usage`, et le quota par espace le jour où il existera) | compteur partagé | l'appel PASSE (le garde observe, il ne devient pas la panne) |
 | connexion : un essai de mot de passe (`login` et l'inscription d'une adresse connue : le réseau du client et l'adresse, plus le filet de l'adresse), `signup` (réseau et adresse), `forgot-password` (le réseau, puis l'adresse seule, par jour), le choix d'espace, `reset-password`, `invitations/accept` et `google` (clé sur leur jeton) ; clé = l’EMPREINTE de `source::discriminant` (jamais l’adresse ni le jeton en clair : la clé vit en base, donc dans ses sauvegardes) | compteur partagé | la tentative est REFUSÉE (429, « vérification momentanément impossible ») : une panne n'ouvre jamais un essai de plus |
@@ -7607,6 +7607,31 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   tous ses appels. Accepté, il ne pose aucun `x-ratelimit-*` ; refusé, 429 `rate_limited` avec `Retry-After` et la
   consigne de garder la session ouverte. Le plafond de la plateforme compte les deux familles, et `/ops/usage` les
   montre à part (`mcp.call`, `mcp.protocole`).
+- 🔴 **Une troisième fenêtre, le JOUR, pour la Free et le Solo** (`Limites.appelsJour`, `src/auth/plafond-jour.ts`) :
+  1 000 appels par jour civil de Paris en Free, 5 000 en Solo, aucune au-delà. Dans la grille, `null` y veut dire « aucun
+  plafond du jour », jamais « la configuration ». Elle compte tout appel, `/v1` et `tools/call` confondus, sous
+  `api.jour|<espace>|<AAAA-MM-JJ>` ; le protocole de `/mcp` a la sienne (`api.protocole.jour|`), à trois fois ce
+  plafond. Elle est comptée dans la MÊME instruction que la minute et l'heure, mais SANS plafond dans le compteur :
+  `PlafondEspace.consommer` compare le compte au plafond après coup. Un appel refusé par le jour reste donc compté dans
+  la minute et dans l'heure (une boucle qui bute sur son jour retombe sous le plafond par minute), et le compte du jour
+  peut dépasser le plafond : qui l'affiche le borne. Le jour de Paris et ses bornes sont gardés en mémoire tant que
+  l'instant y reste : ils se lisent à chaque appel. Elle s'applique à partir de `PLAFOND_JOUR_DES_LE` ; avant, rien
+  n'est compté ni refusé. `API_PLAFOND_JOUR=0` l'éteint pour tous (levier d'urgence) ; aucune autre valeur n'est un
+  plafond, et il n'y a pas de réglage par espace (l'offre d'un espace se change dans `/ops`). Chaque appel compté
+  d'une offre qui en a une porte `x-daily-limit`, `x-daily-remaining` et `x-daily-reset`, à côté des
+  `x-ratelimit-*` de la minute et de l'heure. Refus sur `/v1` : 429 `quota_exceeded`, `limite: 'appelsJour'`,
+  `upgradeUrl`, `Retry-After` jusqu'à minuit de Paris, et la phrase de `phrasePlafondDuJour` (`src/offres/refus.ts`).
+  Sur `/mcp`, la garde de clé ne refuse pas : elle laisse passer l'appel avec `req.plafondDuJour.refuse`
+  (`SuiviDuJour`), et la route le rend en résultat d'outil en erreur (famille `plan_limit`), avant tout outil et avant
+  le détour d'une agence ; la parole d'un marchand et le catalogue sans vente s'y appliquent comme à tout refus d'offre.
+  `get_account_status`, `get_plan` et `get_setup_state` redisent l'état du jour en une ligne (`lignePlafondDuJour`).
+  🔴 Aucun de ces textes, ni les cinq e-mails du plafond, ne dit comment rester sous le plafond sans payer : la limite,
+  quand elle repart, la formule qui en ouvre plus et l'adresse de l'offre, rien d'autre. La vue de l'offre porte
+  `limites.appelsJour` et `usage.appelsJour`. Le balayage des limites (toutes les trente minutes) envoie
+  `limite_appels_80` (occasion : le mois) et `limite_appels_100` (occasion : la semaine ISO de Paris, avec une alerte
+  Telegram quand l'e-mail est réservé), et leurs jumeaux du Solo ; `annonce_plafond_appels` ne part que d'un script.
+  ⚠️ `PLAFOND_API_DEFAUT` vit dans `src/auth/plafond-defauts.ts`, sans import : la configuration le lit, et
+  `plafond-espace.ts` dépend par ce refus d'un module qui lit la configuration.
 - 🔴 **Le plafond de TOUTE la plateforme** (`src/auth/plafond-global.ts`, lot 14) : un compteur partagé par fenêtre de
   10 secondes, tous espaces, clés et jetons OAuth confondus (`api.zz-plateforme`, triée après celles de l'espace), compté dans la MÊME instruction
   que les deux fenêtres de l'espace (toutes ou aucune : un refus de l'espace ne consomme pas la plateforme, et

@@ -37,6 +37,8 @@ import { PLAFOND_DOCUMENT_API } from '../src/documents/recopie';
 import { STATUT_PAR_CODE, type CodeApi } from '../src/api/erreurs';
 import { PLAFOND_API_DEFAUT } from '../src/auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
+import { PLAFOND_JOUR_DES_LE } from '../src/auth/plafond-jour';
+import { DROITS } from '../src/offres/offres';
 import { CODES_ECART } from '../src/api/sends-build';
 import type { FicheApi, LastAnalysis, ResultatFiche } from '../src/api/contacts-v1';
 import type { ConversationV1, MessageV1, PageV1 } from '../src/api/conversations-v1';
@@ -252,6 +254,22 @@ describe('les bornes affichées sont celles des routes', () => {
     expect(Object.values(BORNES)).not.toContain(PLAFOND_API_DEFAUT.minute);
     // Le quota de fiches, commun à toutes les offres, reste dit : c'est celui de la configuration.
     expect(BORNES.quotaFichesJour).toBe(QUOTAS_API_DEFAUT.fiches);
+  });
+
+  it('🔴 le plafond d’appels du JOUR, lui, est public : la doc dit celui de la Free, celui du Solo et sa date, ceux du serveur', () => {
+    // Décision de Julien du 2026-12-27 : qui utilise l'API doit savoir sa limite du jour, et la formule qui en ouvre plus.
+    expect(BORNES.appelsJourFree).toBe(DROITS.base.limites.appelsJour);
+    expect(BORNES.appelsJourSolo).toBe(DROITS.solo.limites.appelsJour);
+    expect(BORNES.plafondJourDesLe).toBe(PLAFOND_JOUR_DES_LE);
+    for (const o of ['pro', 'business', 'entreprise'] as const) expect(DROITS[o].limites.appelsJour, o).toBeNull();
+    const page = readFileSync('web/app/developers/api/reference/page.tsx', 'utf8');
+    for (const morceau of ['x-daily-limit', 'x-daily-remaining', 'x-daily-reset', 'BORNES.appelsJourFree', 'BORNES.appelsJourSolo', 'https://console.messagingme.app/offre']) {
+      expect(page, morceau).toContain(morceau);
+    }
+    // 🔴 La section ne dit qu'une façon de relever le plafond : changer de formule. Ni webhook, ni fréquence, ni « sur demande ».
+    const section = page.slice(page.indexOf('id="plafond-du-jour"'), page.indexOf('id="quotas"'));
+    expect(section).toMatch(/ne se relève qu’en changeant de formule/);
+    expect(section).not.toMatch(/webhook|sur demande|on request|moins souvent|less often|écrivez|contact/i);
   });
 
   it('longueurs de texte et d’identifiant externe : ce que les validateurs acceptent, pas un caractère de plus', () => {
