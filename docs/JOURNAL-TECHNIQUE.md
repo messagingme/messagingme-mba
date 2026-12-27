@@ -5,6 +5,52 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-25 : une IA donne un lien, la page pose les questions (lots 1 à 3, le quota de `/mcp`, la porte OAuth)
+
+Jusque-là, l'IA posait elle-même les questions du numéro (quelle voie, quel numéro) avant de demander un lien, et seul le plugin de
+Claude savait les poser. Le plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md` les déplace sur la page : toute IA
+donne le même lien. Un implémenteur par lot, une relecture indépendante par lot (trois, aucun rouge), deux déploiements de l'API et une
+publication du plugin dans la soirée. Le lot 4 (l'aide et le site) a son entrée au 2026-12-26.
+
+- **Lot 1, le lien sans mode** (`d17322a11`, déploiement 51840411255). `start_whatsapp_connection` n'annonce plus `mode`, `filiere`
+  ni `numero`. Ils restent acceptés et ignorés : une IA déjà branchée garde l'ancien schéma en mémoire, un refus la bloquerait. Le
+  serveur ne signe un mode que pour une reprise que l'état de l'espace prouve. Le lien porte le nom de l'IA vu à l'autorisation
+  (`nomDIa` : 40 caractères, ni adresse ni notre nom), « votre IA » quand il est inconnu ; un lien de ChatGPT ou de Codex ne propose
+  pas notre numéro.
+- **Lot 3, le plugin** (`52b471b1e`, version 0.3.153, publication 51842952177). La skill de mise en service ne pose plus les
+  questions du numéro, elle donne le lien : sa section passe de 204 à 73 lignes.
+- **Le quota de `/mcp`** (`b9f32f645`). Une IA qui rouvre sa session à chaque action y laissait plusieurs messages de protocole par
+  appel d'outil, et chacun comptait pour un appel. Seul `tools/call` en est un désormais ; le reste a son propre compteur, au triple du
+  plafond, et son opération dans `/ops/usage` (`mcp.protocole`).
+- **La porte OAuth** (`4e06ad1f1`). Une inscription refusée par `/oauth/register` ou une page d'autorisation qui ne se lit pas ne
+  laissait rien : impossible de savoir quelle IA échouait à entrer. Chacune laisse une trace, bornée à 60 par minute et par sorte, et
+  `http://[::1]` entre comme `127.0.0.1`.
+- **Lot 2, « votre IA » à la place de « Claude »** (`a15e82208`, déploiement 51856822144, avec le quota et la porte). La console, les
+  e-mails et les réponses des outils ne nomment plus Claude devant quelqu'un venu par une autre IA. `tests/mots-ia.test.ts` tient
+  l'inventaire, et refuse une exception qui ne sert plus.
+
+Ce que la réunion des lots a montré :
+
+- **Une fusion sans conflit n'est pas un arbre qui compile.** Pendant le lot 1, le ménage d'un pair a retiré `tientLeNumero`
+  (`c4101f7fd`), que le lot appelait. Git a fusionné sans rien dire. Vu en listant les exports que le delta d'origin retirait et en les
+  cherchant dans le lot ; le typage de l'arbre fusionné l'aurait dit, mais plus tard et sans dire d'où.
+- **Une phrase peut être une clé.** « déclaré dans Claude par … » (`src/mise-en-ligne/envois.ts`) entre dans l'empreinte
+  d'idempotence d'un envoi : la passer à « votre IA » aurait fait repartir un envoi repris de part et d'autre du déploiement. Gardée
+  telle quelle, avec son exception dans le test et sa ligne au `todo.md`.
+- **Trois défauts du lot 1 corrigés à la réunion, avant le push** : un QR code encore en attente suffisait à signer un lien
+  « coexistence » (`A_ETE_RELIE` exige un compte qui a été relié) ; un refus 3441072 de Meta masquait une fenêtre revenue sans réponse
+  après lui (`refusDuNumeroEnDernier`) ; la suite rendue à l'IA quand la destination est inconnue ne disait pas ce que la page fait.
+- **Une borne commune aux deux sortes de traces** laissait les inscriptions refusées faire taire les lectures ratées : une par sorte.
+- **La liste des outils, mesurée et laissée telle quelle.** Une connexion OAuth reçoit 346 outils, 721,5 Ko, de l'ordre de 185 000
+  jetons ; une clé d'API, 89 outils et 136 Ko. `get_setup_state` y est 20e, `start_whatsapp_connection` 47e. Rien n'est construit :
+  deux façons de faire sont au `todo.md`, et l'essai réel d'une IA qui n'est pas Claude tranche.
+- **Vérifié en production le soir même** : la page du lien ouverte sans lien dit « Redemandez-en un à votre IA » ; l'état d'un espace
+  ne rend plus `numero.reprise` ; un `mode` hérité est accepté sans effet ; le refus d'une inscription OAuth invalide nomme `[::1]` ;
+  la console dit « Préparé par votre IA, à votre clic ».
+- **Pas vérifié** : aucun lien sans mode n'a été ouvert sur un espace sans numéro (les espaces d'essai en ont tous un) ; les
+  mutations des essais d'écran neufs n'ont pas été jouées, faute de mémoire sur le poste ; les traductions n'ont pas été relues par un
+  natif. Cinq essais réels sont dus, dans la liste privée.
+
 ## 2026-12-27 : une carte de prix dit « Formule Business » aux machines, « Business » à l'écran
 
 Le lendemain des six fiches par question (entrée du 2026-12-25), l'agent de notre site annonçait « 10 000 contacts » pour la formule Business, dans deux
