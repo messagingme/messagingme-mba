@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { ficheActive } from '../crm/contact-store.pg';
-import { DROITS, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './offres';
+import { DROITS, appelsHorsVente, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './offres';
 import { automationComptee } from './automations';
 import { OCCUPE_UNE_PLACE_SQL } from './membres';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
@@ -118,6 +118,8 @@ export class PgOffresStore implements SourceOffres {
       : l?.agence_suspendue != null ? { role: 'agence', suspendue: l.agence_suspendue, supportPrioritaire: l.agence_support === true } : null;
     // L'équipe d'une agence pilote ses clients (0384) : elle ne se compte pas, quelle que soit la formule de son propre espace.
     if (agence?.role === 'agence' && !agence.suspendue) Object.assign(droits.limites, { utilisateurs: null, admins: null });
+    // Une agence, suspendue ou non, et ses marchands n'achètent aucune formule : les plafonds d'appels vendus ne valent pas pour eux.
+    if (agence !== null) Object.assign(droits.limites, appelsHorsVente(droits.limites));
     return {
       offre,
       droits,

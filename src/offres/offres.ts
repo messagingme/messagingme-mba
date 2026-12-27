@@ -223,6 +223,21 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
  */
 export const offreRemplaceLesAnciens = (offre: Offre): boolean => offre === 'business' || offre === 'entreprise';
 
+/**
+ * DANS UNE RELATION D'AGENCE, LES PLAFONDS D'APPELS QUI SE VENDENT NE VALENT PAS (relecture du lot des plafonds, 2026-12-27).
+ * Ni l'espace d'une agence, ni celui d'un de ses marchands ne peut acheter la formule que le refus nommerait
+ * (`refusDAchat`, `src/agences/achats.ts`), et l'équipe d'une agence compte sur SON espace les appels qu'elle fait chez
+ * tous ses clients (`src/mcp/agence.ts`) : à 100 appels par heure, elle serait refusée sans aucune sortie. Ces espaces
+ * gardent les appels d'avant : aucun plafond par jour, et `APPELS_HEURE_D_AGENCE` par heure au moins.
+ *
+ * 🔴 Appliquée aux DROITS de l'espace (`PgOffresStore.offreDe`), pas chez chacun de ceux qui les lisent : le plafond, le
+ * balayage des e-mails de limite, la vue de l'offre et la ligne des outils en héritent ensemble.
+ */
+export const APPELS_HEURE_D_AGENCE = 500;
+export function appelsHorsVente(l: Pick<Limites, 'appelsHeure'>): Pick<Limites, 'appelsJour' | 'appelsHeure'> {
+  return { appelsJour: null, appelsHeure: l.appelsHeure === null ? null : Math.max(l.appelsHeure, APPELS_HEURE_D_AGENCE) };
+}
+
 /** La limite de contacts d'un espace, et l'offre qui la fixe : elle dit si l'espace plein remplace ses plus anciens (`offreRemplaceLesAnciens`). */
 export interface LimiteContacts {
   max: number;

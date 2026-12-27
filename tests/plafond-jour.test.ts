@@ -14,7 +14,9 @@ import {
 import {
   adresseOffre, corpsRefusPlafondDeLHeure, corpsRefusPlafondDuJour, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour,
 } from '../src/offres/refus';
-import { DROITS } from '../src/offres/offres';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { APPELS_HEURE_D_AGENCE, DROITS, appelsHorsVente } from '../src/offres/offres';
 import { semaineDeParis } from '../src/offres/compteurs';
 import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import type { CompteurDebit } from '../src/db/debit';
@@ -689,5 +691,43 @@ describe('la semaine de Paris, l’occasion de l’e-mail du plafond atteint', (
     // Lundi 4 janvier 2027 à minuit de Paris (23 h UTC la veille) : la première semaine de 2027.
     expect(semaineDeParis(Date.UTC(2027, 0, 3, 23, 0, 0))).toBe('2027-S01');
     expect(semaineDeParis(Date.UTC(2027, 5, 15, 12, 0, 0))).toBe('2027-S24');
+  });
+});
+
+/**
+ * DANS UNE RELATION D'AGENCE (relecture du lot, 2026-12-27) : ni une agence ni son marchand ne peut acheter la formule qu'un
+ * refus nommerait, et l'équipe d'une agence compte sur SON espace les appels faits chez tous ses clients. Ces espaces gardent
+ * les appels d'avant, et la règle se pose sur les droits de l'espace, d'où tout le reste la lit.
+ */
+describe('dans une relation d’agence, les plafonds vendus ne valent pas', () => {
+  it('🔴 la règle : aucun plafond du jour, 500 appels par heure au moins, quelle que soit la formule', () => {
+    expect(APPELS_HEURE_D_AGENCE).toBe(500);
+    expect(appelsHorsVente(DROITS.base.limites)).toEqual({ appelsJour: null, appelsHeure: 500 });
+    expect(appelsHorsVente(DROITS.solo.limites)).toEqual({ appelsJour: null, appelsHeure: 500 });
+    // Une formule plus large garde son heure ; « sans plafond » reste sans plafond.
+    expect(appelsHorsVente(DROITS.pro.limites)).toEqual({ appelsJour: null, appelsHeure: DROITS.pro.limites.appelsHeure });
+    expect(appelsHorsVente({ appelsHeure: null })).toEqual({ appelsJour: null, appelsHeure: null });
+  });
+
+  it('🔴 elle se pose sur les DROITS de l’espace, pour l’agence (suspendue ou non) comme pour son marchand', () => {
+    const src = readFileSync(resolve(__dirname, '../src/offres/offre.pg.ts'), 'utf8');
+    expect(src).toContain('if (agence !== null) Object.assign(droits.limites, appelsHorsVente(droits.limites));');
+  });
+
+  it('🔴 avec ces droits, une Free d’agence passe le 101e appel de l’heure et le 1 001e du jour ; sa 501e est un refus de débit, sans formule', async () => {
+    const limites: LimitesApiOffre = { ...SANS_LIMITE_D_OFFRE, ...appelsHorsVente(DROITS.base.limites) };
+    const { p, compteur, h } = plafond({ limites });
+    // Le jour est déjà au-delà de ce qu'une Free aurait : rien ne le plafonne ici.
+    await dejaFaits(compteur, 1000, h.now());
+    for (let i = 1; i <= 500; i += 1) {
+      const r = await appel(p);
+      if (!r.ok) throw new Error(`appel ${i} refusé`);
+      if (r.headers['x-daily-limit'] !== undefined) throw new Error(`appel ${i} : un en-tête du jour sans plafond du jour`);
+    }
+    const refus = await appel(p);
+    expect(refus.ok).toBe(false);
+    expect(refus.statusCode).toBe(429);
+    expect(refus.body).toMatchObject({ code: 'rate_limited' });
+    expect(JSON.stringify(refus.body)).not.toMatch(/Solo|Pro|upgradeUrl/);
   });
 });
