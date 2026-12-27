@@ -160,8 +160,12 @@ export function DailyChart({
 
   return (
     <div id={zonePdf} className="rounded-carte border border-ink-200/80 bg-white p-6">
-      {/* En-tête : libellé + grand chiffre + tendance / métriques */}
-      <div className="mb-4 flex items-start justify-between gap-4">
+      {/*
+        En-tête : libellé + grand chiffre + tendance / métriques. Quand les deux ne tiennent pas de front (un téléphone, une
+        légende à trois séries), la légende passe SOUS le titre au lieu de le couper : « Processeur (%, moyenn… » ne disait
+        plus ce que la courbe mesure (2026-12-27). Elle reste calée à droite (`ml-auto`), dessous comme à côté.
+      */}
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs font-medium text-ink-500">
             <span className="truncate">{title}</span>
@@ -184,9 +188,9 @@ export function DailyChart({
         </div>
 
         {actions ? (
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
         ) : multi ? (
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <div className="ml-auto flex shrink-0 flex-col items-end gap-1.5">
             {data.map((s) => (
               <span key={s.label} className="flex items-center gap-1.5 text-xs text-ink-500">
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
@@ -196,7 +200,7 @@ export function DailyChart({
             ))}
           </div>
         ) : (
-          <div className="flex shrink-0 gap-2">
+          <div className="ml-auto flex shrink-0 gap-2">
             <MiniStat label={t('Pic', 'Peak')} value={fmt(peak)} />
             <MiniStat label={t('Moy.', 'Avg.')} value={fmt(avg)} />
           </div>

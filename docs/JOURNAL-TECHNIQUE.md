@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : `/ops` au téléphone, sans page plus large que l'écran, la barre du haut collée
+
+Demande de Julien : « c'est pas lisible, notamment l'onglet Capacité qui dépasse du cadre quand tu dézoomes, même chose pour
+l'onglet Réglages. Il faut aussi garder la head bar sticky ». En direct, la console seule : aucun déploiement d'API.
+
+- **Reproduit avant de corriger**, sur une console pleine (les specs voisins montent des listes vides, et un écran vide ne
+  déborde jamais) : à 390 px, Capacité faisait 482 px de large et Réglages 469. Deux fautifs, un par onglet : les chiffres
+  des tâches de fond en `shrink-0`, et le tableau des e-mails, six colonnes dans un téléphone.
+- **Le plus illisible ne débordait pas** : une route HTTP s'écrivait une lettre par ligne, son nom encaissant seul le manque
+  de place. Même cause, effet inverse. Une seule ligne de mesure (`LigneMesure`) pour les cinq cartes concernées.
+- **`break-words` ne suffisait pas** : il coupe un mot trop long sans réduire sa largeur minimale, et la grille qui portait
+  la ligne gardait la longueur de la route. `overflow-wrap: anywhere` sur le nom.
+- **La barre collée** : le titre, « Quitter » et les onglets ; qui parle et la révision passent dessous. L'onglet courant est
+  ramené en vue par la barre elle-même, jamais par un défilement de la page.
+- **Hors de la demande, vu en regardant** : le titre des courbes coupé au téléphone (la légende passe dessous), un nombre à
+  six chiffres qui sortait de sa tuile dans Clients.
+
 ## 2026-12-27 : `/ops` montre enfin ceux qui ont pris la formule Solo
 
 Demande de Julien : « dans ops, je ne vois que ceux qui ont la formule Pro ». En direct, sans migration ; l'API se déploie pour que

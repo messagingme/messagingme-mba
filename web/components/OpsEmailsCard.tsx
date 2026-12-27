@@ -39,6 +39,10 @@ function depuisBrouillon(b: Brouillon): TexteEmailOps {
   return { sujet: b.sujet, corps: b.corps, bouton: libelle === '' && lien === '' ? null : { libelle, lien } };
 }
 
+/** Un chiffre du tableau : petit et précédé de son nom au téléphone, une cellule alignée à droite sur grand écran. */
+const CHIFFRE = 'text-xs tabular-nums md:py-2 md:pr-3 md:text-right md:text-sm';
+const NOM_DU_CHIFFRE = 'text-ink-500 md:hidden';
+
 export function OpsEmailsCard({ token }: { token: string }) {
   const t = useT();
   const { locale } = useLocale();
@@ -137,8 +141,14 @@ export function OpsEmailsCard({ token }: { token: string }) {
         return (
           <div key={c.cle} className="mt-5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-500">{locale === 'en' ? c.en : c.fr}</h3>
-            <table className="mt-2 w-full text-left text-sm">
-              <thead className="text-xs text-ink-500">
+            {/*
+              UN TABLEAU SUR GRAND ÉCRAN, UNE PILE AU TÉLÉPHONE (2026-12-27), par les seules classes : un seul marquage, donc
+              aucun repère de test en double. Sous `md`, six colonnes dans un écran de téléphone écrasaient le nom à un mot
+              par ligne et sortaient du cadre : chaque e-mail y devient un bloc, son nom sur toute la largeur, ses quatre
+              chiffres nommés dessous (l'en-tête est caché), puis ses deux boutons.
+            */}
+            <table className="mt-2 block w-full text-left text-sm md:table">
+              <thead className="hidden text-xs text-ink-500 md:table-header-group">
                 <tr>
                   <th className="py-1 pr-3 font-medium">{t('E-mail', 'E-mail')}</th>
                   <th className="py-1 pr-3 text-right font-medium">{t('Envoyés', 'Sent')}</th>
@@ -148,21 +158,21 @@ export function OpsEmailsCard({ token }: { token: string }) {
                   <th className="py-1 font-medium" />
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block md:table-row-group">
                 {liste.map((m) => (
-                  <tr key={m.cle} className="border-t border-ink-100" data-testid={`ops-email-${m.cle}`}>
-                    <td className="py-2 pr-3">
+                  <tr key={m.cle} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ink-100 py-2 md:table-row md:py-0" data-testid={`ops-email-${m.cle}`}>
+                    <td className="basis-full md:py-2 md:pr-3">
                       <div className="font-medium text-ink-900">{m.nom}</div>
                       <div className="text-xs text-ink-500">{m.quand}</div>
                       {(m.textes.fr.modifie || m.textes.en.modifie) && (
                         <div className="text-xs text-brand-700">{t('Texte modifié', 'Text edited')}</div>
                       )}
                     </td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{fmtNum(m.chiffres.envoyes, locale)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{fmtNum(m.chiffres.echecs, locale)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{fmtNum(m.chiffres.ouverts, locale)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums">{fmtNum(m.chiffres.cliques, locale)}</td>
-                    <td className="py-2 text-right">
+                    <td className={CHIFFRE}><span className={NOM_DU_CHIFFRE}>{t('Envoyés', 'Sent')} </span>{fmtNum(m.chiffres.envoyes, locale)}</td>
+                    <td className={CHIFFRE}><span className={NOM_DU_CHIFFRE}>{t('Échecs', 'Failed')} </span>{fmtNum(m.chiffres.echecs, locale)}</td>
+                    <td className={CHIFFRE}><span className={NOM_DU_CHIFFRE}>{t('Ouverts', 'Opened')} </span>{fmtNum(m.chiffres.ouverts, locale)}</td>
+                    <td className={CHIFFRE}><span className={NOM_DU_CHIFFRE}>{t('Cliqués', 'Clicked')} </span>{fmtNum(m.chiffres.cliques, locale)}</td>
+                    <td className="ml-auto md:py-2 md:text-right">
                       <div className="flex justify-end gap-2">
                         <Bouton
                           type="button" variante="secondaire" taille="petite" disabled={enCours}
@@ -192,7 +202,7 @@ export function OpsEmailsCard({ token }: { token: string }) {
       })}
 
       {modele && brouillon && (
-        <div ref={edition} className="mt-6 scroll-mt-20 border-t border-ink-100 pt-5" data-testid="ops-email-edition">
+        <div ref={edition} className="mt-6 scroll-mt-28 border-t border-ink-100 pt-5" data-testid="ops-email-edition">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-ink-900">{modele.nom}</h3>
             <div className="inline-flex overflow-hidden rounded-controle border border-ink-200 text-xs">

@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
+
 /**
  * Barre d'onglets de la configuration MBA. Purement présentationnelle : elle ne sait pas ce qu'il y a derrière.
  *
@@ -50,8 +52,25 @@ export function MbaTabs({ tabs, active, onSelect, orientation = 'horizontale' }:
     ? 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'
     : 'border-transparent text-ink-500 hover:text-ink-900';
 
+  /**
+   * L'ONGLET COURANT RESTE EN VUE (2026-12-27). Au téléphone la barre défile : ouverte sur le neuvième onglet, elle montrait
+   * les cinq premiers, aucun sélectionné. 🔴 On déplace la BARRE (`scrollLeft`), jamais la page : `scrollIntoView` ferait
+   * aussi défiler l'écran, et ramènerait en haut qui lit le bas. Une barre qui ne défile pas (grand écran, colonne) ne bouge pas.
+   */
+  const barre = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const b = barre.current;
+    const courant = b?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!b || !courant || b.scrollWidth <= b.clientWidth) return;
+    const debut = courant.offsetLeft - b.offsetLeft;
+    if (debut < b.scrollLeft || debut + courant.offsetWidth > b.scrollLeft + b.clientWidth) {
+      b.scrollLeft = Math.max(0, debut - (b.clientWidth - courant.offsetWidth) / 2);
+    }
+  }, [active]);
+
   return (
     <div
+      ref={barre}
       className={conteneur}
       role="tablist"
       aria-orientation={vertical ? 'vertical' : 'horizontal'}

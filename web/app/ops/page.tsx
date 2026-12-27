@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { DailyChart } from '@/components/DailyChart';
 import { getOpsOverview, getMesEspacesOps, getOpsStockage, getOpsVercel, type JaugeVercel, observerTenant, lireGrillePrixOps, ecrireGrillePrixOps, loginOps, loginOpsGoogle, estEtapeSecondFacteur, type OpsOverview,
   lireNumerosFournis, declarerNumeroFourni, sortirNumeroDeLaReserve, type ReserveNumerosOps, lirePlafondApiOps, type PlafondApiOps, type FenetrePlafondOps,
@@ -219,42 +219,49 @@ export default function OpsPage() {
   const dailyTo = data?.daily[data.daily.length - 1]?.date;
 
   return (
-    <main className="min-h-screen bg-surface-subtle px-4 py-8 sm:px-6">
+    // `break-words` s'hérite : un mot plus long que sa ligne (une adresse, un nom de table) se coupe au lieu de pousser son cadre.
+    <main className="min-h-screen break-words bg-surface-subtle px-4 pb-8 sm:px-6">
       {/* Pleine largeur, à dessein : la console d'exploitation est un poste de travail (tableaux, villes en cadre), pas une page de lecture. */}
       <div className="mx-auto w-full space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <TitrePage>{t("Console d’exploitation", 'Operations console')}</TitrePage>
-            {(data?.revision ?? revisionSante) && (
-              <p className="-mt-2 text-xs text-ink-500" data-testid="ops-revision">
-                {t('API en production : révision', 'API in production: revision')} <span className="font-mono text-ink-900">{data?.revision ?? revisionSante}</span>
-              </p>
-            )}
-            <p className="text-sm text-ink-500">
-              {t('Vue cross-tenant, au nom de', 'Cross-tenant view, as')} <span className="font-medium text-ink-900" data-testid="ops-exploitant">{session.email}</span>
-            </p>
+        {/*
+          LA BARRE DU HAUT RESTE COLLÉE (Julien, 2026-12-27) : le titre, « Quitter » et les onglets, sur deux lignes, pour changer
+          d'onglet du bas d'une page de plusieurs écrans. Elle déborde des marges de la page (`-mx`) : le contenu qui défile
+          dessous ne paraît pas sur ses côtés. 🔴 Aucun ancêtre ne porte `overflow` : il en ferait son cadre de défilement et la
+          barre ne collerait plus à l'écran. Qui parle et la révision de l'API défilent, juste dessous.
+        */}
+        <header className="sticky top-0 z-20 -mx-4 space-y-2 bg-surface-subtle px-4 pt-3 sm:-mx-6 sm:px-6 sm:pt-5" data-testid="ops-entete">
+          <div className="flex items-center justify-between gap-3">
+            <TitrePage className="min-w-0 truncate">{t("Console d’exploitation", 'Operations console')}</TitrePage>
+            <Bouton variante="secondaire" taille="petite" className="shrink-0" onClick={() => { void quitter(); }}>{t('Quitter', 'Exit')}</Bouton>
           </div>
-          <Bouton variante="secondaire" onClick={() => { void quitter(); }}>{t('Quitter', 'Exit')}</Bouton>
-        </div>
+          <MbaTabs
+            tabs={[
+              { key: 'sante', label: t('Santé', 'Health') },
+              { key: 'capacite', label: t('Capacité', 'Capacity') },
+              { key: 'clients', label: t('Clients', 'Clients') },
+              { key: 'agences', label: t('Agences', 'Agencies') },
+              { key: 'activation', label: t('Activation', 'Activation') },
+              { key: 'connexions', label: t('Connexions', 'Connections') },
+              { key: 'credits', label: t('Crédits', 'Credits') },
+              { key: 'devis', label: t('Pages devis', 'Quote pages') },
+              { key: 'reglages', label: t('Réglages', 'Settings') },
+              { key: 'dupliquer', label: t('Dupliquer', 'Duplicate') },
+              { key: 'villes', label: t('Villes', 'Cities') },
+            ]}
+            active={onglet}
+            onSelect={(cle) => { void choisirOnglet(cle); }}
+          />
+        </header>
+        <p className="!mt-2 text-xs text-ink-500">
+          {t('Vue cross-tenant, au nom de', 'Cross-tenant view, as')} <span className="font-medium text-ink-900" data-testid="ops-exploitant">{session.email}</span>
+          {(data?.revision ?? revisionSante) && (
+            <span data-testid="ops-revision">
+              {' · '}{t('API en production : révision', 'API in production: revision')} <span className="break-all font-mono text-ink-900">{data?.revision ?? revisionSante}</span>
+            </span>
+          )}
+        </p>
 
         {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
-        <MbaTabs
-          tabs={[
-            { key: 'sante', label: t('Santé', 'Health') },
-            { key: 'capacite', label: t('Capacité', 'Capacity') },
-            { key: 'clients', label: t('Clients', 'Clients') },
-            { key: 'agences', label: t('Agences', 'Agencies') },
-            { key: 'activation', label: t('Activation', 'Activation') },
-            { key: 'connexions', label: t('Connexions', 'Connections') },
-            { key: 'credits', label: t('Crédits', 'Credits') },
-            { key: 'devis', label: t('Pages devis', 'Quote pages') },
-            { key: 'reglages', label: t('Réglages', 'Settings') },
-            { key: 'dupliquer', label: t('Dupliquer', 'Duplicate') },
-            { key: 'villes', label: t('Villes', 'Cities') },
-          ]}
-          active={onglet}
-          onSelect={(cle) => { void choisirOnglet(cle); }}
-        />
         {/* Santé et Capacité lisent leurs propres routes : elles n'attendent pas la vue d'ensemble. */}
         {onglet === 'sante' && <OpsSante jeton={session.token} onPerdue={perdue} onRevision={setRevisionSante} />}
         {onglet === 'capacite' && <OpsCapacite jeton={session.token} onPerdue={perdue} />}
@@ -289,7 +296,7 @@ export default function OpsPage() {
 
             {onglet === 'clients' && (
               <>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-3 gap-2 sm:gap-4">
                   <Stat label={t('Clients', 'Clients')} value={fmtNum(data.tenants.length, locale)} />
                   <Stat label={t('Messages', 'Messages')} value={fmtNum(totalMessages, locale)} />
                   <Stat label={t('Contacts', 'Contacts')} value={fmtNum(totalContacts, locale)} />
@@ -571,9 +578,31 @@ function GrillePrixCard({ token }: { token: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-carte border border-ink-200 bg-white p-4">
+    <div className="min-w-0 rounded-carte border border-ink-200 bg-white p-3 sm:p-4">
       <div className="text-xs font-medium text-ink-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-ink-900">{value}</div>
+      {/* Plus petit au téléphone : trois tuiles de front, et un nombre à six chiffres sortait de la sienne. */}
+      <div className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-ink-900 sm:text-2xl">{value}</div>
+    </div>
+  );
+}
+
+/**
+ * UNE LIGNE DE MESURE DE L'ONGLET CAPACITÉ : un nom (une file, une route, une tâche), puis ses chiffres. Côte à côte quand
+ * la place y est ; sinon les chiffres passent SOUS le nom, puis à la ligne entre eux. Aucun point de rupture : c'est la
+ * place qui décide, au téléphone comme dans une colonne étroite.
+ *
+ * 🔴 DEUX FAUTES QUE CETTE LIGNE INTERDIT, vues au téléphone le 2026-12-27. Des chiffres en `shrink-0` ne peuvent pas
+ * rétrécir : ils poussaient la page plus large que l'écran (les tâches de fond). Sans retour à la ligne, c'est le nom qui
+ * encaisse tout : une route s'écrivait une lettre par ligne (la latence HTTP). `e2e/ops-mobile.spec.ts` tient les deux.
+ *
+ * ⚠️ `overflow-wrap: anywhere` sur le nom, pas `break-words` : seul le premier réduit la largeur MINIMALE du nom. Avec le
+ * second, une route sans espace gardait sa longueur pour plancher, et la grille qui porte la ligne s'élargissait d'autant.
+ */
+function LigneMesure({ nom, children, titre }: { nom: ReactNode; children: ReactNode; titre?: string }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-controle bg-ink-50 px-3 py-2" data-ligne-mesure>
+      <span className="min-w-0 font-mono text-xs text-ink-900 [overflow-wrap:anywhere]" title={titre}>{nom}</span>
+      <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs tabular-nums">{children}</span>
     </div>
   );
 }
@@ -653,18 +682,12 @@ function EquiteCard({ groupes }: { groupes: QueueGroupLoadRow[] }) {
       </p>
       <div className="space-y-1.5">
         {groupes.map((g) => (
-          <div key={`${g.queue}:${g.groupe}`} className="flex items-center justify-between rounded-controle bg-ink-50 px-3 py-2 text-xs">
-            <span className="flex min-w-0 gap-2">
-              <span className="font-mono text-ink-900">{g.queue}</span>
-              <span className="truncate font-mono text-ink-500" title={g.groupe}>{g.groupe}</span>
+          <LigneMesure key={`${g.queue}:${g.groupe}`} titre={g.groupe} nom={<>{g.queue} <span className="text-ink-500">{g.groupe}</span></>}>
+            <span className="text-ink-500">{fmtNum(g.backlog, locale)} {t('en file', 'queued')}</span>
+            <span className={g.ageMaxSecondes >= SEUIL_S ? 'font-medium text-danger' : 'text-ink-500'}>
+              {g.ageMaxSecondes >= 60 ? `${Math.round(g.ageMaxSecondes / 60)} min` : `${g.ageMaxSecondes} s`}
             </span>
-            <span className="flex shrink-0 gap-3 tabular-nums">
-              <span className="text-ink-500">{fmtNum(g.backlog, locale)} {t('en file', 'queued')}</span>
-              <span className={g.ageMaxSecondes >= SEUIL_S ? 'font-medium text-danger' : 'text-ink-500'}>
-                {g.ageMaxSecondes >= 60 ? `${Math.round(g.ageMaxSecondes / 60)} min` : `${g.ageMaxSecondes} s`}
-              </span>
-            </span>
-          </div>
+          </LigneMesure>
         ))}
       </div>
     </div>
@@ -730,8 +753,8 @@ function PoolCard({ instantane, points }: { instantane: PoolInstantane | null; p
       ) : (
         [...parProcess.entries()].map(([processus, liste]) => (
           <div key={processus} className="mt-3">
-            <div className="mb-1 flex items-baseline justify-between text-xs">
-              <span className="font-mono text-ink-500">{processus}</span>
+            <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
+              <span className="font-mono text-ink-900">{processus}</span>
               <span className="text-ink-500">
                 {t('acquisition max par minute, rouge = attente sur pool saturé', 'max acquisition per minute, red = wait on a saturated pool')} · {fmtNum(liste.reduce((n, p) => n + p.attentes, 0), locale)} {t('attente(s) sur pool saturé', 'wait(s) on a saturated pool')}
               </span>
@@ -766,9 +789,7 @@ function QueueCard({ queues }: { queues: QueueLoadRow[] }) {
       <h3 className="mb-3 text-sm font-semibold text-ink-900">{t('Files de traitement (pg-boss)', 'Processing queues (pg-boss)')}</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         {queues.map((q) => (
-          <div key={q.queue} className="flex items-center justify-between rounded-controle bg-ink-50 px-3 py-2">
-            <span className="font-mono text-xs text-ink-900">{q.queue}</span>
-            <span className="flex gap-3 text-xs tabular-nums">
+          <LigneMesure key={q.queue} nom={q.queue}>
               <span title={t('en attente', 'pending')} className="text-ink-500">{fmtNum(q.backlog, locale)} {t('en file', 'queued')}</span>
               <span title={t('actifs', 'active')} className="text-brand-600">{fmtNum(q.active, locale)} {t('actifs', 'active')}</span>
               <span title={t('échoués', 'failed')} className={q.failed > 0 ? 'font-medium text-danger' : 'text-ink-500'}>{fmtNum(q.failed, locale)} {t('échoués', 'failed')}</span>
@@ -785,8 +806,7 @@ function QueueCard({ queues }: { queues: QueueLoadRow[] }) {
                   {q.ageMaxSecondes >= 60 ? `${Math.round(q.ageMaxSecondes / 60)} min` : `${q.ageMaxSecondes} s`} {t('d’attente', 'waiting')}
                 </span>
               )}
-            </span>
-          </div>
+          </LigneMesure>
         ))}
       </div>
     </div>
@@ -840,9 +860,7 @@ function LatenceCard({ lignes }: { lignes: QueueLatenceRow[] }) {
       ) : (
         <div className="grid gap-2">
           {utiles.map((l) => (
-            <div key={l.queue} className="flex items-center justify-between rounded-controle bg-ink-50 px-3 py-2">
-              <span className="font-mono text-xs text-ink-900">{l.queue}</span>
-              <span className="flex gap-3 text-xs tabular-nums">
+            <LigneMesure key={l.queue} nom={l.queue}>
                 {/* L'effectif EN PREMIER : un p95 sur trois jobs ne veut rien dire. */}
                 <span className="text-ink-500" title={t('jobs terminés sur la fenêtre', 'jobs completed in window')}>
                   {fmtNum(l.echantillons, locale)} {t('jobs', 'jobs')}
@@ -877,8 +895,7 @@ function LatenceCard({ lignes }: { lignes: QueueLatenceRow[] }) {
                 >
                   {t('pire', 'worst')} {fmtSecondes(l.boutEnBoutMaxSecondes)}
                 </span>
-              </span>
-            </div>
+            </LigneMesure>
           ))}
         </div>
       )}
@@ -920,12 +937,10 @@ function LatenceHttpCard({ lignes }: { lignes: LatenceHttpRow[] }) {
                 {g.abandons > 0 && <span className="font-normal text-danger"> · {fmtNum(g.abandons, locale)} {t('abandonnée(s)', 'abandoned')}</span>}
               </p>
               {g.lignes.map((l) => (
-                <div key={`${l.methode} ${l.code} ${l.route}`} className="flex items-center justify-between gap-3 rounded-controle bg-ink-50 px-3 py-2">
-                  <span className="min-w-0 break-all font-mono text-xs text-ink-900">
-                    {l.methode} {l.route}{' '}
-                    <span className={l.code >= CODE_ABANDON ? 'font-medium text-danger' : 'text-ink-500'}>{l.code}</span>
-                  </span>
-                  <span className="flex shrink-0 gap-3 text-xs tabular-nums">
+                <LigneMesure
+                  key={`${l.methode} ${l.code} ${l.route}`}
+                  nom={<>{l.methode} {l.route}{' '}<span className={l.code >= CODE_ABANDON ? 'font-medium text-danger' : 'text-ink-500'}>{l.code}</span></>}
+                >
                     {/* L'effectif EN PREMIER : un p95 sur trois requêtes ne veut rien dire. */}
                     <span className="text-ink-500">{fmtNum(l.requetes, locale)} {t('req.', 'req.')}</span>
                     <span className="text-ink-500">p50 ≤ {fmtMs(l.p50Ms)}</span>
@@ -936,8 +951,7 @@ function LatenceHttpCard({ lignes }: { lignes: LatenceHttpRow[] }) {
                       p95 ≤ {fmtMs(l.p95Ms)}
                     </span>
                     <span className="text-ink-500">{t('pire', 'worst')} {fmtMs(l.maxMs)}</span>
-                  </span>
-                </div>
+                </LigneMesure>
               ))}
               {g.cachees > 0 && (
                 <p className="text-xs text-ink-500">
@@ -974,11 +988,10 @@ function TachesFondCard({ taches }: { taches: TacheFondRow[] }) {
       ) : (
         <div className="grid gap-1.5">
           {taches.map((tf) => (
-            <div key={`${tf.process} ${tf.tache}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-controle bg-ink-50 px-3 py-2">
-              <span className="min-w-0 break-all font-mono text-xs text-ink-900">
-                {tf.tache} <span className="text-ink-500">{tf.process.replace(/^worker-?/, '') || 'worker'}</span>
-              </span>
-              <span className="flex shrink-0 flex-wrap gap-3 text-xs tabular-nums">
+            <LigneMesure
+              key={`${tf.process} ${tf.tache}`}
+              nom={<>{tf.tache} <span className="text-ink-500">{tf.process.replace(/^worker-?/, '') || 'worker'}</span></>}
+            >
                 <span className="text-ink-500">{fmtNum(tf.passes, locale)} {t('passe(s)', 'pass(es)')}</span>
                 {tf.echecs > 0 && <span className="font-medium text-danger">{fmtNum(tf.echecs, locale)} {t('échec(s)', 'failed')}</span>}
                 {tf.sautees > 0 && <span className="font-medium text-danger">{fmtNum(tf.sautees, locale)} {t('tour(s) sauté(s)', 'skipped run(s)')}</span>}
@@ -991,8 +1004,7 @@ function TachesFondCard({ taches }: { taches: TacheFondRow[] }) {
                     {fmtNum(tf.lignes, locale)} {t('ligne(s)', 'row(s)')}{tf.maxLignes !== null ? ` · ${t('max', 'max')} ${fmtNum(tf.maxLignes, locale)}` : ''}
                   </span>
                 )}
-              </span>
-            </div>
+            </LigneMesure>
           ))}
         </div>
       )}

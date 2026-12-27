@@ -5548,6 +5548,12 @@ boîte par sous-menu.
 
 ## Exploitation `/ops` (interne, hors console client)
 
+- ✅ **`/ops` se lit au téléphone, sa barre du haut toujours à l'écran** (2026-12-27). Le titre, « Quitter » et les
+  onglets restent collés en haut pendant qu'on fait défiler, sur grand écran aussi ; l'onglet ouvert se voit dans la
+  barre, même le neuvième. Plus aucun onglet ne dépasse la largeur de l'écran : dans **Capacité**, le nom d'une file,
+  d'une route ou d'une tâche tient sur sa ligne et ses chiffres passent dessous (une route s'écrivait une lettre par
+  ligne) ; dans **Réglages**, chaque e-mail est un bloc, son nom en entier, ses quatre chiffres nommés, puis ses boutons.
+  Le titre d'une courbe ne se coupe plus : sa légende passe dessous quand la place manque.
 - ✅ **Les onglets, Santé d'abord** (refonte, du 2026-10-27 au 2026-10-30). **Santé** s'ouvre en premier et se lit au
   téléphone : une pastille par brique (API, workers et leur mémoire, machine des workers, base et son processeur,
   messages entrants, accusés de Meta, porte HubSpot), une jauge de marge, les derniers signaux de Meta et les incidents
