@@ -9,7 +9,9 @@ import { useT } from '@/lib/i18n';
 import { OUTILS_MCP } from '@/lib/mcp-outils';
 import { FAMILLES_OUTILS } from '@/lib/partage/familles-outils';
 import { listApiKeys } from '@/lib/api';
-import { useMarque } from '@/lib/marque-contexte';
+import { useChezNous } from '@/lib/marque-contexte';
+import { agenceDuMarchand } from '@/lib/offre';
+import { useOffre } from '@/lib/use-offre';
 import { BASE } from '@/lib/http';
 import { COMMANDE_DEMARRAGE, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '@/lib/demarrer';
 import type { Session } from '@/lib/session';
@@ -47,10 +49,24 @@ export default function McpPage() {
 
 function McpInner({ session }: { session: Session | null }) {
   const t = useT();
-  const { nom, sue } = useMarque();
-  const chezUneAgence = sue && nom !== null;
+  const chezNous = useChezNous();
   const [etatCle, setEtatCle] = useState<EtatCle>(null);
   const tenantId = session?.tenantId;
+  /**
+   * NOS FORMULES NE SE MONTRENT QU'UNE FOIS SU QU'ELLES SONT CELLES DE L'ESPACE : le client d'une agence ne les choisit pas. Sans
+   * session, l'adresse le dit ; avec, l'offre de l'espace, qu'on attend. 🔴 Montrées d'abord puis retirées (la marque de l'espace
+   * n'arrive qu'avec son offre), elles passaient une seconde sous les yeux d'un marchand entré par notre adresse, puis disparaissaient.
+   */
+  const vueOffre = useOffre(tenantId ?? null);
+  const formules = chezNous && (!tenantId || (vueOffre !== undefined && agenceDuMarchand(vueOffre) === null));
+  // Le tableau arrive après le montage, quand le cadre a déjà cherché l'ancre de l'adresse : on la suit de nouveau, la sienne
+  // (les tarifs de la vitrine y mènent) comme celle d'un outil plus bas, que son arrivée vient de pousser.
+  useEffect(() => {
+    if (!formules) return;
+    let ancre: string;
+    try { ancre = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
+    if (ancre) document.getElementById(ancre)?.scrollIntoView();
+  }, [formules]);
 
   // La commande à clé ne peut pas marcher sans une clé portant un droit `mcp:*`. La copier puis se heurter à un
   // 401 est un aller-retour de support garanti, alors que la réponse tient en une phrase. Sans espace (lecture
@@ -267,8 +283,7 @@ function McpInner({ session }: { session: Session | null }) {
         </Liste>
       </Section>
 
-      {/* Nos formules, pas celles d'une agence : son client ne les choisit pas. */}
-      {!chezUneAgence && (
+      {formules && (
         <Section id="par-formule" titre={t('Les outils, formule par formule', 'The tools, plan by plan')}>
           <OutilsParFormule />
         </Section>

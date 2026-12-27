@@ -246,3 +246,40 @@ test('🔴 par notre adresse, un marchand voit la marque de son agence, et un cl
   await expect(page).toHaveTitle('Messaging Me');
   expect(await accent(page)).toBe('0 102 170');
 });
+
+/** L'offre de l'espace, retenue jusqu'à l'appel rendu : ce qu'une page montre AVANT de savoir à qui est l'espace. */
+async function retenirLOffre(page: Page): Promise<() => void> {
+  let rendre = (): void => {};
+  const attente = new Promise<void>((r) => { rendre = r; });
+  await page.route('http://127.0.0.1:3000/api/backend/tenants/*/offre', async (route) => { await attente; await route.fallback(); });
+  return rendre;
+}
+
+test('🔴 par notre adresse, nos formules ne passent jamais sous les yeux d’un marchand, pas même le temps que son offre soit lue', async ({ page }) => {
+  await session(page);
+  await api(page, 'http://127.0.0.1:3000/api/backend', { agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+  const rendre = await retenirLOffre(page);
+  // Un passage, même d'une image : le tableau se montrait une seconde puis disparaissait, ce qu'aucune attente sur l'état final ne voit.
+  await page.addInitScript(() => {
+    const w = window as unknown as { formulesVues: boolean };
+    w.formulesVues = false;
+    new MutationObserver(() => { if (document.querySelector('[data-testid="outils-par-formule"]')) w.formulesVues = true; }).observe(document, { childList: true, subtree: true });
+  });
+  // Le lien des tarifs de notre site, suivi dans un navigateur qui tient la session d'un marchand.
+  await page.goto('/developers/mcp#par-formule');
+  await expect(page.getByTestId('mcp-adresse')).toBeVisible();
+  rendre();
+  await expect(page).toHaveTitle('Agence Paul');
+  expect(await page.evaluate(() => (window as unknown as { formulesVues: boolean }).formulesVues)).toBe(false);
+});
+
+test('🔴 par notre adresse, un client direct arrive sur le tableau de nos formules dès que son offre est lue', async ({ page }) => {
+  await session(page);
+  await api(page, 'http://127.0.0.1:3000/api/backend');
+  const rendre = await retenirLOffre(page);
+  await page.goto('/developers/mcp#par-formule');
+  await expect(page.getByTestId('mcp-adresse')).toBeVisible();
+  rendre();
+  // Le tableau n'existait pas quand la page a cherché son ancre : elle la suit de nouveau à son arrivée.
+  await expect(page.getByTestId('outils-par-formule')).toBeInViewport();
+});
