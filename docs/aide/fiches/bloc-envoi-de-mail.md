@@ -31,6 +31,4 @@ Envoie un e-mail depuis votre boîte, à partir d'un modèle, à une adresse de 
 - Exception : un contact qui a dit STOP ne reçoit pas l'e-mail ; si rien d'autre n'est parti, la conversation passe
   à votre équipe.
 - Pas de fenêtre de 24 heures : l'e-mail part à tout moment.
-- Si la boîte reçoit les réponses dans l'Inbox (formules Business et Entreprise), la réponse du contact arrive dans sa
-  conversation, et le parcours continue sans l'attendre.
 - Il peut suivre la sortie « Puis, sans attendre » d'un message rapide.

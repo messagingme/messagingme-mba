@@ -29,7 +29,10 @@ l'e-mail d'un scénario, sa réponse arrive dans sa conversation de l'Inbox, l'�
 - l'essai réel sur SANDBOX (`docs/prive/ESSAIS-REELS.md`) : un scénario envoie un e-mail, on y répond depuis une vraie
   messagerie avec une pièce jointe, la réponse arrive dans l'Inbox, on répond de là, et la réponse retombe dans le même
   fil de la messagerie ;
-- `aide:charger` en production pour le bot d'aide (trois fiches retouchées).
+- les trois fiches d'aide (« Répondre à un client dans l'Inbox », « Le bloc Envoi de mail », « Envoyer un e-mail depuis un
+  scénario ») et leurs pages du site, en français, anglais et portugais : écrites, mises de côté jusqu'à l'essai réel
+  (`docs/prive/outils/reception-email/aide-apres-essai.patch`), parce que le réglage ne se voit pas tant que le secret
+  n'est pas posé. Leur empreinte suit déjà `features.md`.
 
 ## L'ENVIE DE SOLO À L'INSCRIPTION (EN PRODUCTION LE 2026-12-27 ; RESTENT LA RELECTURE EN BASE ET L'ESSAI RÉEL)
 

@@ -502,6 +502,5 @@
  {"fr":"L'exemple ne vérifie pas le type du champ&nbsp;: il peut montrer une valeur que le champ refusera.","pt":"O exemplo não verifica o tipo do campo: ele pode mostrar um valor que o campo vai recusar."},
  {"fr":"Une réponse de plus de 20 000 caractères ne s'affiche plus en exemple.","pt":"Uma resposta com mais de 20.000 caracteres não aparece mais como exemplo."},
  {"fr":"Une Condition placée après lit les valeurs extraites. Dans une campagne, placez une Attente entre l'Appel API et ce bloc, après le premier template.","pt":"Um bloco Condition colocado depois lê os valores extraídos. Em uma campanha, coloque um bloco Wait entre o bloco API call e este bloco, depois do primeiro modelo."},
- {"fr":"Précédent&nbsp;: Le bloc Appel API","pt":"Anterior: O bloco API call"},
- {"fr":"Si la boîte reçoit les réponses dans l'Inbox (formules Business et Entreprise), la réponse du contact arrive dans sa conversation, et le parcours continue sans l'attendre.","pt":"Se a caixa de envio recebe as respostas na Inbox (planos Business e Enterprise), a resposta do contato chega à conversa dele, e a jornada continua sem esperar por ela."}
+ {"fr":"Précédent&nbsp;: Le bloc Appel API","pt":"Anterior: O bloco API call"}
 ]

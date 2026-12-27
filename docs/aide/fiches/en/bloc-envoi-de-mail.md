@@ -1,7 +1,7 @@
 ---
 description: The Send email block of a scenario: the sending mailbox, the template, recipients from the record or fixed, and what happens on failure.
 slug: send-email-block
-traduit_de: 27177f
+traduit_de: b853be
 ---
 # The Send email block
 
@@ -28,6 +28,4 @@ waiting for the email.
 - Exception: a contact who said STOP does not receive the email; if nothing else went out, the conversation goes to
   your team.
 - No 24-hour window: the email goes out at any time.
-- If the mailbox receives replies in the Inbox (Business and Enterprise plans), the contact's reply lands in their
-  conversation, and the path carries on without waiting for it.
 - It can follow the "Then, without waiting" output of a quick message.

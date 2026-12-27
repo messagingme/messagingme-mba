@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: ea7491
+traduit_de: 2af835
 ---
 # Reply to a customer in the Inbox
 
@@ -59,13 +59,6 @@ only goes out if the customer wrote to you less than 24 hours ago.
 
 After that, the “Send a template” button takes the place of the reply bar: pick an approved template, and the bar
 comes back as soon as the customer replies.
-
-When the customer has answered by email an email one of your scenarios sent, their reply shows in the conversation,
-on a white background, with its subject and attachments, and the conversation moves to “To handle”. Click the
-envelope in the reply bar, “Reply by email”: your reply leaves from your mailbox, in the same thread as their email,
-at any time, since the 24-hour rule only applies to WhatsApp. The scenario or AI agent talking to them on WhatsApp
-carries on. You need a Business or Enterprise plan, and a mailbox that receives replies in the Inbox
-(Tools > SMTP email).
 
 The “Translate incoming messages” switch, at the top of the conversation, shows messages in your console’s
 language. The setting applies to your browser only: a colleague can read the same thread in English while you read
