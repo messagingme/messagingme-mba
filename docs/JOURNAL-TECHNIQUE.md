@@ -16,6 +16,15 @@ Décision de Julien : « le plus ancien laisse sa place » garde sa mécanique, 
 - **Le seuil (50) est une constante choisie sans mesure de production** : à ajuster si elle sonne pour un espace qui tourne
   normalement.
 
+## 2026-12-27 : la veille d'éligibilité de l'agent de Meta est supprimée
+
+Elle demandait à Meta, toutes les six heures depuis le VPS, si son agent nous était ouvert. Il l'est depuis le 18 août, et son dernier
+passage rendait encore `is_eligible: true` : plus rien à guetter. Suite de l'audit de simplicité, sur l'accord de Julien.
+
+- **Du VPS** partent sa ligne de crontab et son dossier `/home/ubuntu/veille-mba` (script, état, journal, clé), ainsi que les deux
+  lignes commentées de la veille de la doc, dont le script avait quitté le dépôt le 25 décembre.
+- **Du dépôt** part `ops/mba-eligibility-watch.mjs`, identique à la copie du VPS. Il se relit au commit `edc35a247`.
+
 ## 2026-12-26 : la fonction JS d'un client ne tourne plus dans la boucle d'événements
 
 Relevé par l'audit de sécurité du jour : les deux plafonds du bac à sable (`src/workflow/fonction-js.ts`) ne tenaient pas. Aucune

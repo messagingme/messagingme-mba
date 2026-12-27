@@ -104,10 +104,9 @@ messages de service deviennent facturables sauf si c'est MBA qui répond**. MBA 
 une option pour les clients. Reste le point d'entrée, qui est notre terrain : un bouton sur le site
 laisse MBA répondre, sinon il faut des campagnes ou des pubs CTWA.
 
-**Blocage actuel, contractuel et non technique.** `agent_eligibility` renvoie 403 « Terms of Service
-must be accepted ». Aucune ligne de code n'accélère cette date. Deux veilles tournent sur le VPS,
-toutes les 6 heures, avec alerte Telegram : `ops/mba-eligibility-watch.mjs` (l'accès) et
-`ops/mba-docs-watch.mjs` (la doc, qui arrive au compte-gouttes avant le 01/08).
+**Blocage d'alors, contractuel et non technique, levé le 2026-08-18.** `agent_eligibility` renvoyait 403
+« Terms of Service must be accepted », et aucune ligne de code n'accélérait cette date. Deux veilles
+guettaient l'accès et la doc de Meta depuis le VPS ; elles sont supprimées depuis décembre 2026.
 
 ---
 
