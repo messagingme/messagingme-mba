@@ -7699,8 +7699,8 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   `api.heure|<espace>` et `api.jour|<espace>|<AAAA-MM-JJ>` ; là où aucun plafond ne s'applique, sans plafond
   (`max: null`). Une fenêtre comptée sans plafond ne refuse rien, ne s'annonce dans aucun en-tête et n'entre pas dans
   `Retry-After` : seules les fenêtres plafonnées le font. Les lignes se gardent après leur fenêtre (`garderMs` : 8 jours
-  pour l'heure, 35 pour le jour), pour que l'exploitation lise par espace la moyenne par jour et le pic sur une heure,
-  par `lister` sous `PREFIXE_HEURES_D_APPELS` et `PREFIXE_JOURS_D_APPELS`. Une ligne compte les appels acceptés, plus
+  pour l'heure, 35 pour le jour), pour que l'onglet « Appels » de `/ops` lise par espace la moyenne par jour et le pic sur une heure,
+  par `lister` sous `PREFIXE_HEURES_D_APPELS` et `PREFIXE_JOURS_D_APPELS` (`src/ops/appels.ts`). Une ligne compte les appels acceptés, plus
   ceux que le plafond du jour a refusés ; un appel refusé par la minute, l'heure ou la plateforme n'y entre pas. Le
   volume : une ligne par espace et par heure active sur huit jours, une par espace et par jour sur trente-cinq ; le
   chemin chaud passe par la clé unique `(cle, fenetre)`, que la taille de la table ne ralentit pas, et la purge du worker
@@ -10103,6 +10103,36 @@ espaces s'écrivent une fois, dans `web/lib/partage/activation.ts`, que le serve
   nuls : ce nul ne dit pas « pas lu ».
 Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integration.test.ts`,
 `web/e2e/ops-activation.spec.ts` et `web/e2e/ops-mes-espaces.spec.ts`.
+
+### Le suivi des appels (onglet « Appels » de `/ops`)
+
+Par espace, les appels à l'API et au MCP : ceux d'aujourd'hui, leur moyenne par jour, leur pic sur une heure, et les
+jours et les heures où l'espace a atteint son plafond. Une route `session-ops`, en lecture seule, dans un module à part
+(`src/http/ops-appels.ts`, entrée `opsAppels` du registre) : `GET /ops/appels`, sans paramètre ; une lecture en échec
+rend 503, jamais une liste vide (elle se lirait « personne n'appelle »). La forme de la vue est écrite une fois
+(`web/lib/partage/appels.ts`) et calculée par `src/ops/appels.ts`.
+
+- **Deux lectures du compteur en tout**, une par préfixe (`PREFIXE_JOURS_D_APPELS`, `PREFIXE_HEURES_D_APPELS`), jamais
+  une par espace : les lignes sont celles que `PlafondEspace.consommer` écrit et garde (`src/auth/plafond-jour.ts`), lues
+  sous ses préfixes. Les noms et les codes viennent d'une seule requête (`src/ops/appels.pg.ts`) ; l'offre et le réglage
+  de chaque espace, des caches du limiteur, huit espaces à la fois.
+- **La fenêtre** : aujourd'hui (jour civil de Paris) et les sept jours pleins qui le précèdent. La moyenne porte sur les
+  jours pleins ; un jour sans appel y compte pour zéro, mais seulement depuis le premier jour où l'espace a une ligne
+  au compteur, pour qu'un espace neuf ne soit pas écrasé. Sans aucun jour plein, la moyenne est `null`. Le pic et les
+  plafonds atteints comptent aussi aujourd'hui.
+- **Les plafonds montrés sont ceux que le limiteur applique à l'instant de la lecture** (`plafondsDAppelsEffectifs`,
+  `src/auth/plafond-espace.ts`) : le réglage de `/ops`, sinon l'heure de l'offre relevée à son plancher (les 24 premières
+  heures de l'espace, le levier d'urgence), et le jour de l'offre une fois en vigueur. Une agence et ses marchands y
+  lisent donc 500 par heure, sans plafond par jour. 🔴 Cette fonction recompose la règle de `consommer` sans passer par
+  lui : `tests/ops-appels.test.ts` compare ce qu'elle rend aux en-têtes que `consommer` annonce, formule par formule.
+- **Un jour « au plafond »** : son compte vaut au moins le plafond du jour (il continue de monter sur les appels
+  refusés). **Une heure « au plafond »** : son compte vaut le plafond de l'heure (un appel refusé par l'heure n'est pas
+  compté). Les deux se lisent contre le plafond que l'espace a aujourd'hui.
+- **Un espace supprimé depuis ses appels** n'a pas de ligne ; la vue ne rend que le code public et le nom, aucun
+  identifiant d'espace ni donnée de contact.
+- **L'écran** (`web/components/OpsAppels.tsx`) lit la route à l'ouverture de l'onglet ; un 404 (une API d'avant) s'y lit
+  « pas encore disponible ». Il dit la date d'application tant que les plafonds de la Free et du Solo ne s'appliquent
+  pas encore (`plafondsDesLe`), et le levier d'urgence quand il est tiré (`suiviEteint`).
 
 ### Le parcours de connexion du numéro (onglet « Connexions » de `/ops`)
 

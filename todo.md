@@ -9,11 +9,6 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
   `PlafondEspace.consommer` (l'état `desLe`) et de `lignePlafondDuJour` (« À partir du… »), `appelsDuJourEnVigueur`
   (qui redevient `appelsDuJour`), les tests « avant la date », et dans la doc publique `BORNES.plafondJourDesLe` et la
   phrase « À partir du 29 décembre 2026 » (`web/app/developers/api/reference/page.tsx`, puis `npm run doc:md`).
-- **La route `/ops/appels` et son écran ne sont pas faits.** Le serveur compte et garde déjà (l'heure 8 jours, le jour
-  35, `src/auth/plafond-jour.ts`) : la route lira par `lister` sous `PREFIXE_HEURES_D_APPELS` et
-  `PREFIXE_JOURS_D_APPELS`, classe `session-ops`, au registre et dans l'auto-attaque comme ses voisines. Par espace : la
-  moyenne par jour sur sept jours pleins, le pic sur une heure et son instant, les jours et les heures au-dessus des
-  plafonds, les plafonds effectifs (le plancher du premier jour compris, `plancherDeLHeure`).
 - **La page Offre de la console** (lot 2) ne montre pas encore les appels par heure et par jour : c'est là que mène le
   lien des refus et des e-mails. `web/lib/offre.ts` lit déjà `appelsJour`.
 - **La fiche publique « Choisir mon offre »** et la section « Offres » de `features.md` disent encore que le Solo a

@@ -219,6 +219,25 @@ export function valeurEffective(reglage: number | null, offre: number | null, co
 }
 
 /**
+ * Les plafonds d'appels qui s'appliquent à un espace à cet instant, pour la famille des appels : ce que l'onglet « Appels »
+ * de `/ops` montre (`src/ops/appels.ts`). `null` = aucun plafond.
+ *
+ * 🔴 LA MÊME COMPOSITION QUE `PlafondEspace.consommer` (le plancher de l'heure, la valeur effective, le jour de l'offre
+ * une fois en vigueur), écrite une seconde fois pour ne pas toucher au chemin de chaque appel. Elles ne se relisent pas
+ * l'une contre l'autre : `tests/ops-appels.test.ts` compare ce que rend cette fonction à ce que `consommer` annonce dans
+ * ses en-têtes, formule par formule. Qui change l'une sans l'autre rend ce test rouge.
+ */
+export function plafondsDAppelsEffectifs(
+  reglage: Pick<ReglagePlafondApi, 'heure'>, offre: LimitesApiOffre, defauts: PlafondsAppelsParDefaut, instantMs: number,
+): { heure: number | null; jour: number | null } {
+  const eteint = defauts.jour === 0;
+  const heureOffre = offre.appelsHeure === null ? null : Math.max(offre.appelsHeure, plancherDeLHeure(instantMs, offre.creeLe, eteint));
+  const heure = valeurEffective(reglage.heure, heureOffre, defauts.heure);
+  const jour = eteint || offre.appelsJour === null || !plafondDuJourEnVigueur(instantMs) ? null : Math.min(offre.appelsJour, PLAFOND_COMPTABLE_MAX);
+  return { heure: heure > 0 ? Math.min(heure, PLAFOND_COMPTABLE_MAX) : null, jour };
+}
+
+/**
  * Le réglage d'un espace, gardé `DUREE_CACHE_REGLAGE_MS` et remplacé par `poser` à l'écriture. Une lecture
  * en vol est partagée : une rafale d'un même espace ne fait qu'une requête.
  *

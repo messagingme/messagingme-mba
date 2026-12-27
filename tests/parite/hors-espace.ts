@@ -245,6 +245,8 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /ops/inscriptions-sans-suite': OPS,
   // Le fil d'un espace (plan 2026-12-18) : ses actions et ses e-mails, en lecture seule.
   'GET /ops/activation/:code/fil': OPS,
+  // L'onglet « Appels » (2026-12-27) : les appels à l'API et au MCP par espace, leur moyenne et leur pic, en lecture seule.
+  'GET /ops/appels': OPS,
   // L'onglet « Connexions » (le parcours disséqué) : la liste des parcours et la frise d'un espace.
   'GET /ops/parcours-connexion': OPS,
   'GET /ops/parcours-connexion/:tenantId': OPS,

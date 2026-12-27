@@ -157,6 +157,7 @@ import { registerOffrePaiement, type OffrePaiementRouteDeps } from './http/offre
 import { registerOpsOffre, type OpsOffreDeps } from './http/ops-offre';
 import { registerOpsNumeros, type OpsNumerosDeps } from './http/ops-numeros';
 import { registerOpsActivation, type OpsActivationDeps } from './http/ops-activation';
+import { registerOpsAppels, type OpsAppelsDeps } from './http/ops-appels';
 import { registerOpsParcours, type OpsParcoursDeps } from './http/ops-parcours';
 import { registerOpsEmails, type OpsEmailsDeps } from './http/ops-emails';
 import { registerOpsPages, type OpsPagesDeps } from './http/ops-pages';
@@ -395,6 +396,11 @@ export interface ServerDeps {
   opsNumeros?: OpsNumerosDeps;
   /** L'activation des espaces dans `/ops` (lot 0 du CSM virtuel). Même autorité que `/ops`, module à part, lecture seule. */
   opsActivation?: OpsActivationDeps;
+  /**
+   * L'onglet « Appels » de `/ops` (2026-12-27) : le lecteur des noms et des codes des espaces. Le reste (le compteur, les
+   * offres, les réglages du plafond) est celui du limiteur, que le registre lui passe. Absent : la route n'est pas montée.
+   */
+  opsAppels?: OpsAppelsDeps['espaces'];
   /** L'onglet « Connexions » de `/ops` : le parcours de connexion du numéro, espace par espace. */
   opsParcours?: OpsParcoursDeps;
   /** Stats du dashboard (séries 1 pt/jour). */
@@ -938,6 +944,10 @@ export function modulesDeRoutes(
     entree('opsNumeros', 'session-ops', deps.opsNumeros, (app, d, g) => registerOpsNumeros(app, d, g.ops)),
     // L'activation des espaces (lot 0 du CSM virtuel) : même autorité que `/ops`, lecture seule, module à part.
     entree('opsActivation', 'session-ops', deps.opsActivation, (app, d, g) => registerOpsActivation(app, d, g.ops)),
+    // Le suivi des appels par espace (2026-12-27) : lecture seule, sur le compteur, les offres et les réglages du limiteur.
+    entree('opsAppels', 'session-ops', deps.opsAppels, (app, d, g) => registerOpsAppels(
+      app, { espaces: d, offres: deps.offres ?? toutOuvert, reglages: reglagesPlafond, defauts: defautsPlafond(), compteur: debit }, g.ops,
+    )),
     entree('opsParcours', 'session-ops', deps.opsParcours, (app, d, g) => registerOpsParcours(app, d, g.ops)),
     // Les e-mails du produit (lot 7) : leurs textes, interrupteurs et chiffres, pour tous les espaces.
     entree('opsEmails', 'session-ops', deps.opsEmails, (app, d, g) => registerOpsEmails(app, d, g.ops)),

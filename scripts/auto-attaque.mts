@@ -414,6 +414,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   opsNumeros: inconnu('opsNumeros'),
   // L'activation des espaces (lot 0 du CSM virtuel) : même session d'exploitation, vérifiée avant toute dépendance.
   opsActivation: inconnu('opsActivation'),
+  // Le suivi des appels par espace dans /ops (2026-12-27) : même session d'exploitation, vérifiée avant toute dépendance.
+  opsAppels: inconnu('opsAppels'),
   opsParcours: inconnu('opsParcours'),
   // Les e-mails du produit dans /ops (lot 7) : même session d'exploitation, vérifiée avant toute dépendance.
   opsEmails: inconnu('opsEmails'),

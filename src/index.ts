@@ -11,6 +11,7 @@ import type { DepsPubInscription } from './pub/inscription';
 import { puisSignaler } from './pub/declencheurs';
 import { surveillerOps } from './ops/tentatives';
 import { PgActivationStore } from './ops/activation.pg';
+import { PgEspacesDesAppels } from './ops/appels.pg';
 import { PgPaysDesClients } from './account/pays-des-clients.pg';
 import { PgParcoursConnexionStore } from './ops/parcours-connexion.pg';
 import { PgOpsPagesStore } from './ops/pages.pg';
@@ -5151,6 +5152,8 @@ async function main(): Promise<void> {
     },
     // L'activation des espaces dans `/ops` (lot 0 du CSM virtuel) : une lecture seule, bornée et sous délai.
     opsActivation: { lecteur: new PgActivationStore(pool), inscriptions: inscriptionsSansSuite },
+    // L'onglet « Appels » de /ops : les noms et les codes des espaces ; le compteur et les offres sont ceux du limiteur.
+    opsAppels: new PgEspacesDesAppels(pool),
     opsParcours: { lecteur: lecteurParcours },
     support: depsSupport,
     // Le contrat OpenAPI (lot 16) : il ne dépend que du code, `GET /openapi.json` le sert tel quel.
