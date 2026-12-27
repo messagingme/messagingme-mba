@@ -318,7 +318,7 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 - [Pricing](https://app.messagingme.fr/en/pricing/) : the same page in English.
 - [Agences : WhatsApp en marque blanche](https://app.messagingme.fr/agences/) : une agence donne à chacun de ses clients un espace WhatsApp à son nom, son logo et sa couleur. L’espace d’agence est gratuit. Elle paie par client, une fois son numéro connecté, par mois HT : le premier à 15 € (Solo) ou 49 € (Pro), les suivants à 10 € ou 30 €, et 0 € en formule Free. Elle s’inscrit et ouvre seule.
 - [Agencies: white-label WhatsApp](https://app.messagingme.fr/en/agencies/) : the same page in English.
-- [Tarifs agences](https://app.messagingme.fr/tarifs/agences/) : Messaging Me en marque blanche. La console à la marque de l’agence est gratuite ; par client, 10 € par mois en Solo et 30 € en Pro dès le deuxième (15 € et 49 € pour le premier), sans engagement.
+- [Tarifs agences](https://app.messagingme.fr/tarifs/agences/) : Messaging Me en marque blanche. La console à la marque de l’agence est gratuite ; par client, 10 € par mois en formule Solo et 30 € en formule Pro dès le deuxième (15 € et 49 € pour le premier), sans engagement.
 - [Agency pricing](https://app.messagingme.fr/en/pricing/agencies/) : the same page in English.
 
 ## Livre blanc
