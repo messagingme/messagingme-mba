@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : une adresse venue pour le Solo se lit « voulait le Solo » dans /ops (migration 0393)
+
+Demande de Julien : la carte « E-mail laissé, espace pas créé » disait « voulait le Pro », et rien pour le Solo, parce que l'envie de Solo
+n'était gardée nulle part entre la vitrine et l'inscription. Écrit en direct, sans relecture indépendante.
+
+- **Un troisième booléen, `offre_solo`, plutôt qu'une colonne de texte** à la place de `offre_pro` et `offre_agence` : c'est le seul ajout que
+  l'ancien code ignore sans rien perdre. Le texte demandait de reprendre les lignes gardées trois ans, d'écrire les deux formes le temps de
+  la bascule, puis une seconde migration pour retirer les booléens ; une image d'avant, remise en service entre les deux, perdait l'envie de Pro.
+- **L'espace venu pour le Solo arrive dans le tunnel**, comme sans offre : son premier écran pose la formule, où se prend « Essayer Solo
+  7 jours », et le numéro suit. La page de l'offre propose le même essai hors du tunnel, où rien ne ramène au numéro. Le drapeau ne sert
+  qu'à l'exploitation.
+- **Le lien du Solo porte `signup?offre=solo`** sur les neuf pages du tunnel (Démarrer, Boutiques Shopify, SaaS et app builders, en trois
+  langues) ; les deux fonctions du générateur, une par offre, n'en font plus qu'une.
+- **La relance recopie chaque envie dans SA colonne** : un test aligne la liste d'insertion et la liste de valeurs de `reserver`, où un rang
+  décalé recopierait le Pro en Solo. Trois mutations (mauvaise colonne recopiée, formulaire qui ne lit plus `solo`, lien de la vitrine sans
+  l'offre) rendent chacune leur test rouge.
+- **La migration, seule dans son commit** (`371d309`), est partie en `migration=avant` avec le code (`dc24dd9`, run 52102566680) : une seule
+  ligne au journal du run, `0393 ... ok`, puis les workers et l'API. La production était à jour jusqu'à la 0392, relu dans les journaux des
+  déploiements précédents. Contrôle de fumée public et fiches OAuth conformes.
+- **Tout le reste tolérait tout ordre**, et l'a montré : la vitrine et la console sont parties au push, quarante minutes avant l'API, qui
+  ignorait encore `offre: 'solo'`. Une adresse laissée dans cet intervalle n'est pas marquée, comme avant le lot.
+- **Restent** la relecture de la colonne en base, depuis la machine, et l'essai réel (`wip.md`).
+
 ## 2026-12-25 : une IA donne un lien, la page pose les questions (lots 1 à 3, le quota de `/mcp`, la porte OAuth)
 
 Jusque-là, l'IA posait elle-même les questions du numéro (quelle voie, quel numéro) avant de demander un lien, et seul le plugin de
