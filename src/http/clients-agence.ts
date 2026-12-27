@@ -169,6 +169,10 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     return r.ok ? reply.code(200).send({ url: r.valeur.url }) : refuser(reply, r);
   }, lourd);
 
+  /**
+   * 🔴 Une route lourde, comme l'invitation de Compte & équipe : chaque appel fait partir un e-mail de notre domaine, au nom de
+   * l'agence, vers une adresse qu'elle choisit.
+   */
   poser('POST', '/:clientId/invitations', async (c, req, reply) => {
     const corps = corpsInvitation.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'email requis, nom facultatif' });
@@ -180,5 +184,5 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     // Le journal du marchand porte déjà l'invitation (`inviterMembre`) ; celui de l'agence, ici.
     await journal(c.tenant, req, 'agence.client_invite', { kind: 'tenant', id: c.clientId }, { emailSent: r.valeur.emailSent });
     return reply.code(201).send(r.valeur);
-  });
+  }, lourd);
 }

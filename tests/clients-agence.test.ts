@@ -4,6 +4,7 @@ import Fastify, { type FastifyRequest } from 'fastify';
 import type { VersionMarque } from '../src/agences/marque.pg';
 import type { Agence, EspaceMarchand } from '../src/agences/store.pg';
 import type { ClientsAgenceRouteDeps } from '../src/http/clients-agence';
+import type { PreHandler } from '../src/auth/middleware';
 import { modulesDeRoutes } from '../src/server';
 import { DuplicateEmailError } from '../src/user/store.pg';
 import { gardesOuvertes } from './gardes';
@@ -115,13 +116,13 @@ function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number;
 }
 
 /** Le module, monté PAR LE REGISTRE (étape d'espace comprise), pour la session de l'espace `espace`. */
-async function app(deps: ClientsAgenceRouteDeps, espace: string) {
+async function app(deps: ClientsAgenceRouteDeps, espace: string, limiteCouteuse?: PreHandler) {
   const f = Fastify({ logger: false });
   const routes: Array<{ methode: string; chemin: string }> = [];
   f.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD') routes.push({ methode: m, chemin: r.path }); });
   const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: espace, userId: 'u1', role: 'admin' }; };
   const module = modulesDeRoutes({ clientsAgence: deps } as never, new GardeUsageMemoire(120, 0, () => Date.now(), 0)).find((m) => m.nom === 'clientsAgence')!;
-  module.monte(f, { ...gardesOuvertes, auth: session, admin: session, encadrement: session, adminOuLien: session });
+  module.monte(f, { ...gardesOuvertes, auth: session, admin: session, encadrement: session, adminOuLien: session, ...(limiteCouteuse ? { limiteCouteuse } : {}) });
   await f.ready();
   return { f, routes };
 }
@@ -384,6 +385,22 @@ describe('les clients d’une agence', () => {
     expect(m.invites).toEqual([{ tenant: MARCHAND, email: 'chef@exemple.test', role: 'admin' }]);
     expect(m.audit.map((e) => e.tenantId).sort()).toEqual([AGENCE, MARCHAND].sort());
     expect((await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'deja@exemple.test' })).statusCode).toBe(409);
+    await a.f.close();
+  });
+
+  it('🔴 inviter chez un client passe le plafond des routes lourdes de l’espace : au refus, aucun e-mail ne part', async () => {
+    // Chaque appel fait partir un e-mail de notre domaine vers une adresse que l'agence choisit : la route ordinaire d'invitation
+    // est plafonnée, celle-ci ne l'était pas.
+    const m = monter();
+    const passees: string[] = [];
+    const a = await app(m.deps, AGENCE, async (req, reply) => {
+      passees.push(`${req.method} ${req.routeOptions.url}`);
+      if (passees.length > 1) await reply.code(429).send({ error: 'trop de demandes' });
+    });
+    expect((await appeler(a, INVITER, AGENCE, MARCHAND)).statusCode).toBe(201);
+    expect((await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'autre@exemple.test' })).statusCode).toBe(429);
+    expect(passees).toEqual(Array(2).fill('POST /tenants/:tenantId/clients/:clientId/invitations'));
+    expect(m.invites).toEqual([{ tenant: MARCHAND, email: 'chef@exemple.test', role: 'admin' }]);
     await a.f.close();
   });
 

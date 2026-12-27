@@ -80,6 +80,19 @@ describe('la marque d’une adresse d’agence', () => {
     for (const lienAide of ['http://paul.test', 'javascript:alert(1)', 'paul.test', 'https://']) expect(lire({ lienAide }).success, lienAide).toBe(false);
     for (const nom of ['paul.fr', 'Pa\u200bul', 'Agence\nPaul']) expect(lire({ nom }).success, nom).toBe(false);
     for (const nom of ['Agence J. Paul', 'Paul & Fils 2.0', 'L’Été']) expect(lire({ nom }).success, nom).toBe(true);
+    // Le nom signe les e-mails de notre domaine : ni une autre marque sous un déguisement, ni un lien court, ni un numéro.
+    const refus = (champs: Record<string, unknown>) => lire(champs).error?.issues[0]?.message;
+    for (const nom of ['Meta Business', 'Whats\u0410pp Business', 'What’s App', 'Faceb00k Ads']) expect(refus({ nom }), nom).toBe('Ce nom est celui d’une autre marque : prenez celui de votre agence.');
+    expect(refus({ nom: 'P\u0430ul Conseil' })).toBe('Le nom affiché mêle deux alphabets dans un même mot : écrivez chaque mot dans un seul.');
+    for (const nom of ['t.me/paul', 'Paul x.com/paul']) expect(refus({ nom }), nom).toBe('Le nom affiché ne porte pas d’adresse de site : écrivez « Paul », pas « paul.fr ».');
+    expect(refus({ nom: 'Paul 06 12 34 56 78' })).toBe('Le nom affiché ne porte pas de numéro de téléphone.');
+    for (const nom of ['Metaverse Studio', 'Agence Москва', 'Paul 2019-2026']) expect(lire({ nom }).success, nom).toBe(true);
+    // L'adresse suit la même règle : « meta » en mot entier se refuse, un mot qui le contient passe.
+    for (const sousDomaine of ['meta-business', 'whats-app-paris', 'faceb00k']) expect(lire({ sousDomaine }).success, sousDomaine).toBe(false);
+    expect(lire({ sousDomaine: 'metaverse' }).success).toBe(true);
+    // Le mot de l'invitation garde son numéro de téléphone (une agence y laisse le sien), jamais un lien, même court.
+    expect(lire({ invitation: 'Appelez-moi au 06 12 34 56 78.' }).success).toBe(true);
+    expect(lire({ invitation: 'Écrivez-moi sur t.me/paul' }).success).toBe(false);
     for (const accueil of ['<b>x</b>', 'x'.repeat(161)]) expect(lire({ accueil }).success).toBe(false);
   });
 

@@ -5,12 +5,44 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : les e-mails qui partent au nom d'une agence (plafond, noms, mot de passe perdu)
+
+Trois défauts relevés par l'audit de sécurité du 2026-12-26 sur les e-mails que notre domaine d'envoi signe du nom d'une agence. Un lot, sans
+migration.
+
+- **L'invitation d'une agence chez son client n'avait pas de plafond.** `POST /tenants/:tenantId/clients/:clientId/invitations` passait la garde
+  ordinaire, quand l'invitation de Compte & équipe passe celle des routes lourdes. Elle la passe aussi (`lourd`, `src/http/clients-agence.ts`) :
+  le même compteur par espace que les autres opérations coûteuses. Un plafond par jour, par agence, n'est pas posé : son nombre reste à décider.
+- **Le nom qui signe n'était filtré qu'à la saisie de la marque, et le filtre avait des passages.** Les règles vivent désormais dans
+  `src/lib/nom-presentable.ts`, pour deux usages. La SAISIE de la marque (`saisieMarque`) refuse en plus : « Meta » accompagné (l'ancienne règle
+  ne refusait que le mot seul), une marque écrite avec une lettre sosie d'un autre alphabet ou un chiffre mis pour une lettre, un mot qui mêle
+  deux alphabets, un lien dont le nom tient en une lettre, un numéro de téléphone. L'ENVOI ne se fie plus à la saisie (`nomPresentable`) : sans
+  marque en ligne, c'est le nom de l'agence qui signe, recopié de celui de son espace, que rien ne relisait. Un nom qui ne passe pas laisse
+  « Console » (`AdressesDesEspaces.signatureDe`, le seul endroit où ce nom se fabrique), et l'e-mail d'invitation tait le nom de l'espace ou de
+  qui invite s'il ne passe pas (`emailInvitation`), en gardant l'adresse de qui invite.
+- **L'e-mail de mot de passe perdu prenait la marque de la page qui le demandait**, et cette page est écrite par l'appelant. Elle ne choisit plus
+  que parmi les consoles où le compte a un espace (`AdressesDesEspaces.consoleDuCompte`, à la place de `consoleDeLaPage` dans la route) :
+  `compteAReinitialiser` rend les espaces des comptes OUVERTS de la personne (une invitation en attente se pose sans son accord, elle ne compte
+  que si la personne n'a rien d'autre). Une page étrangère au compte ne choisit rien : notre console s'il a un espace hors d'un marchand, sinon
+  celle de l'agence qui tient son espace.
+- **Ce que ça change pour un nom honnête.** Un nom d'espace ou d'agence écrit comme une adresse de site (« paul.fr »), ou « J.Paul » sans espace,
+  ne paraît plus dans ces e-mails : la formule sans nom le remplace, et « Console » signe pour une agence sans marque. Le même filet s'applique
+  aux invitations de TOUS les espaces, les nôtres compris : le danger est le même, et un seul code le tient. Le nom que WooCommerce montre pour
+  l'application d'un marchand (`nomDuProduit`) suit la même règle : pour une agence dont le nom ne passe pas, une clé créée avant ce lot garde
+  son ancien nom chez WooCommerce, et l'écran qui dit quelle clé révoquer la nomme désormais « Console ».
+- **Hors du lot, relevé** : une demande faite depuis notre console, ou sans origine, garde notre nom dans l'e-mail, même pour un compte qui n'a
+  que l'espace d'un marchand. C'était déjà le cas, et ce n'est pas une marque choisie par un tiers.
+- **Tests** : chaque correctif a le sien, vérifié dans les deux sens (il échoue quand on retire le correctif). Les requêtes neuves ont été jouées
+  sur un Postgres jetable local, toutes les migrations appliquées, avant la CI (`tests/integration/marque-agence.integration.test.ts`,
+  `tests/integration/invitations.integration.test.ts`).
+
 ## 2026-12-27 : « Redeploy » chez Vercel était sauté en silence
 
 Une variable `NEXT_PUBLIC_*` posée puis « Redeploy » : Vercel reconstruit le MÊME commit, l'Ignored Build Step n'y voyait aucun changement et
 annulait. La console gardait l'ancienne valeur, sans erreur, alors que le manuel demande ce geste depuis des mois. La commande construit
 désormais quand le commit déjà en ligne est celui qu'on redéploie, et un essai la joue sur un vrai dépôt (`tests/console-ignored-build.test.ts`).
 Vercel refuse une commande de plus de 256 caractères : l'essai le tient aussi.
+
 
 ## 2026-12-27 : un agent IA ne perd plus la réponse écrite à côté d'un appel d'outil
 

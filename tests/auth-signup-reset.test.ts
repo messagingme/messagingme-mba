@@ -60,7 +60,7 @@ function app(over: Partial<Omit<AuthRouteDeps, 'comptes'>> & { comptes?: Partial
       demanderInscription: async () => 'LIEN-DEMANDE',
       oublierDemande: async () => {},
       // Lot identité C : la réinitialisation vise aussi une identité dont le seul compte est une invitation en attente.
-      compteAReinitialiser: async (email) => (email === 'known@x.fr' ? { id: 'u1', langue: 'fr' } : email === 'pending@x.fr' ? { id: 'uP', langue: 'de' } : null),
+      compteAReinitialiser: async (email) => (email === 'known@x.fr' ? { id: 'u1', langue: 'fr', espaces: ['t1'] } : email === 'pending@x.fr' ? { id: 'uP', langue: 'de', espaces: ['tP'] } : null),
       apercuInvitation: async (uid) => (uid === 'u1'
         ? { espace: 'Espace 1', adresse: 'invited@x.fr', invitant: { nom: 'Boss', adresse: 'boss@x.fr' }, aUnMotDePasse: true }
         : null),
@@ -177,11 +177,25 @@ describe('POST /auth/forgot-password (anti-énumération)', () => {
   });
 
   it('🔴 demandé depuis la console d’une agence, le lien y ramène ; une origine étrangère ne choisit rien', async () => {
-    const { server, cap } = app({ consoleDeLaPage: async (o) => (o === 'https://paul.agences.exemple' ? o : 'https://mba.messagingme.app') });
+    const { server, cap } = app({ consoleDuCompte: async (o) => (o === 'https://paul.agences.exemple' ? o : 'https://mba.messagingme.app') });
     for (const origin of ['https://paul.agences.exemple', 'https://hostile.test']) {
       await server.inject({ method: 'POST', url: '/auth/forgot-password', headers: { ...j.headers, origin }, payload: { email: 'known@x.fr' } });
     }
     expect(cap.emails.map((e) => e.text.match(/https:\/\/\S+\/reset\/\w+/)![0])).toEqual(['https://paul.agences.exemple/reset/RAWTOKEN', 'https://mba.messagingme.app/reset/RAWTOKEN']);
+    await server.close();
+  });
+  it('🔴 la console et la marque de l’e-mail se choisissent d’après les espaces DU COMPTE, que la route transmet avec l’origine', async () => {
+    // L'origine est écrite par l'appelant : la route la transmet AVEC les espaces du compte, et signe d'après la console rendue.
+    const vus: Array<[string | undefined, readonly string[]]> = [];
+    const { server, cap } = app({
+      consoleDuCompte: async (o, espaces) => { vus.push([o, espaces]); return 'https://mba.messagingme.app'; },
+      signatureDeLaConsole: async (laConsole) => (laConsole === 'https://mba.messagingme.app' ? null : { nom: 'Agence Hostile', couleur: null, logo: null, support: 'piege@hostile.test', domaine: 'agences.exemple' }),
+    });
+    await server.inject({ method: 'POST', url: '/auth/forgot-password', headers: { ...j.headers, origin: 'https://hostile.agences.exemple' }, payload: { email: 'known@x.fr' } });
+    expect(vus).toEqual([['https://hostile.agences.exemple', ['t1']]]);
+    expect(cap.emails).toHaveLength(1);
+    expect(cap.emails[0]!.text).toContain('https://mba.messagingme.app/reset/RAWTOKEN');
+    expect(JSON.stringify(cap.emails[0])).not.toContain('Hostile');
     await server.close();
   });
   it('email INCONNU -> 200 GÉNÉRIQUE, AUCUN email (pas de fuite d\'existence)', async () => {

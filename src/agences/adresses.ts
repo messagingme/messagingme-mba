@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { adressesPubliques, type AdressesPubliques } from '../lib/adresses-publiques';
+import { nomPresentable } from '../lib/nom-presentable';
 import { PUBLIQUES_SQL, marquePublique, type LignePublique } from './marque.pg';
 import type { Parole } from './parole';
 import type { Signature } from './signature';
@@ -9,6 +10,8 @@ export type AdresseParEspace = (tenantId: string) => Promise<string>;
 
 /** L'espace d'un marchand entre par là quand son agence n'a aucune marque validée. Réservé (`src/agences/marque.ts`). */
 const CONSOLE_NEUTRE = 'connexion';
+/** Le nom qui signe quand aucun autre ne le peut : une agence sans marque en ligne, ou un nom qui ne part pas dans un e-mail. */
+const NOM_NEUTRE = 'Console';
 const FRAICHEUR_MS = 30_000;
 const MARCHANDS_SQL = `select t.id, m.sous_domaine from tenants t
   left join agences_marques m on m.agence_id = t.agence_id and m.etat = 'validee'
@@ -108,6 +111,24 @@ export class AdressesDesEspaces {
   }
 
   /**
+   * La console où ramener CE COMPTE pour un mot de passe perdu, et donc la marque de son e-mail. 🔴 L'origine est écrite par
+   * l'appelant : elle ne choisit que parmi les consoles où le compte a un espace. La marque d'un e-mail ne se choisit pas par qui
+   * le demande : son nom, son logo et son adresse de réponse sont ceux d'une console du compte.
+   *
+   * Une page étrangère au compte ne choisit donc rien : notre console s'il a un espace chez nous (le sien, ou celui d'une agence),
+   * sinon celle de l'agence qui tient son espace.
+   */
+  async consoleDuCompte(origine: string | undefined, tenantIds: readonly string[]): Promise<string> {
+    if (this.neutre === null) return this.notreConsole;
+    if ((await this.espacesDeLaPage(origine, tenantIds)).size > 0) return this.consoleDeLaPage(origine);
+    const espaces = [...new Set(tenantIds.map((t) => t.toLowerCase()))];
+    const { rows } = await this.pool.query<{ id: string; sous_domaine: string | null }>(
+      `${MARCHANDS_SQL} and t.id = any($1::uuid[]) order by t.id`, [espaces],
+    );
+    return rows[0] === undefined || rows.length < espaces.length ? this.notreConsole : this.neutreConsole(rows[0].sous_domaine);
+  }
+
+  /**
    * Parmi ces espaces, ceux qui s'ouvrent sous l'adresse d'où l'on se connecte. Chez nous, tous ; chez une agence, les siens et
    * ceux de ses marchands ; sous un nom qu'aucune agence ne porte (l'adresse neutre, une marque retirée, une adresse changée), ceux
    * de tous les marchands : la page répond encore, et y refuser un bon mot de passe les enfermerait dehors. ⚠️ Un tri d'affichage, pas une garde : la même
@@ -175,13 +196,18 @@ export class AdressesDesEspaces {
         where m.etat = 'validee' and g.suspendue_le is null and m.sous_domaine = $1`,
       [sousDomaineDeLaPage(laConsole)],
     );
-    return this.signatureDe(rows[0] ?? null, 'Console');
+    return this.signatureDe(rows[0] ?? null, NOM_NEUTRE);
   }
 
+  /**
+   * 🔴 Le nom qui signe passe le filet de l'envoi (`nomPresentable`) : sans marque en ligne, c'est le nom de l'agence, recopié de
+   * celui de son espace, que rien n'a relu. « WhatsApp Business » ne signe aucun e-mail de notre domaine.
+   */
   private signatureDe(l: LigneMarque | null, nomSansMarque: string): Signature {
     const m = l === null || l.nom === null ? null : { ...marquePublique(l), invitation: l.invitation };
+    const nom = m?.nom ?? nomSansMarque;
     return {
-      nom: m?.nom ?? nomSansMarque, couleur: m?.couleur ?? null, support: m?.emailSupport ?? null,
+      nom: nomPresentable(nom) ? nom : NOM_NEUTRE, couleur: m?.couleur ?? null, support: m?.emailSupport ?? null,
       logo: m?.logo ? `${this.neutre}${m.logo}` : null, invitation: m?.invitation ?? null, domaine: this.config.DOMAINE_AGENCES,
     };
   }

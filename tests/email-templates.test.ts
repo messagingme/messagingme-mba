@@ -105,6 +105,7 @@ describe('emailInvitation', () => {
   });
 
   it('échappe un nom d\'invitant/espace malveillant (pas d\'injection de markup)', () => {
+    // Un nom porteur de balises ne part plus du tout (le filet de l'envoi, `nomPresentable`) : ni rendu, ni même échappé.
     const html = rendre({
       inviterName: '<img src=x onerror=alert(1)>',
       workspaceName: 'A & B <script>',
@@ -113,7 +114,13 @@ describe('emailInvitation', () => {
     });
     expect(html).not.toContain('<img src=x onerror=alert(1)>');
     expect(html).not.toContain('<script>');
-    expect(html).toContain('&lt;img src=x');
-    expect(html).toContain('A &amp; B');
+    expect(html).not.toContain('img src=x');
+    expect(html).not.toContain('A &amp; B');
+    // 🔴 L'échappement reste, et il se prouve sur ce qui passe le filet et sur l'adresse de qui invite, que le filet ne lit pas.
+    const passe = rendre({ inviterName: 'Léa "la cheffe"', inviterEmail: 'lea<script>@exemple.fr', workspaceName: 'A & B', acceptUrl, role: 'agent' });
+    expect(passe).not.toContain('<script>');
+    expect(passe).toContain('lea&lt;script&gt;@exemple.fr');
+    expect(passe).toContain('A &amp; B');
+    expect(passe).toContain('Léa &quot;la cheffe&quot;');
   });
 });

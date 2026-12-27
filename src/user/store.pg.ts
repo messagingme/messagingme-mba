@@ -306,10 +306,17 @@ export class PgUserStore {
    * aucun compte (`setPassword` ne lève aucun drapeau) : un membre retiré puis réinvité, qui a oublié son mot de passe, le
    * reprend ainsi avant d'accepter sur la page de l'invitation, qui lui demande l'actuel (lot identité C).
    * `null` = adresse inconnue, sans mot de passe, ou dont tous les comptes sont révoqués.
+   *
+   * `espaces` : les espaces de l'identité, par ses comptes non révoqués. L'e-mail se signe d'après eux, jamais d'après la page qui
+   * le demande (`AdressesDesEspaces.consoleDuCompte`). 🔴 Ses comptes OUVERTS seuls, dès qu'elle en a un : une invitation en
+   * attente se pose sans son accord, et qui l'inviterait dans un espace à lui choisirait alors la marque de son e-mail.
    */
-  async compteAReinitialiser(email: string): Promise<{ id: string; langue: Langue } | null> {
-    const res = await this.pool.query<{ id: string; langue: string }>(
-      `select u.id, i.langue
+  async compteAReinitialiser(email: string): Promise<{ id: string; langue: Langue; espaces: string[] } | null> {
+    const res = await this.pool.query<{ id: string; langue: string; espaces: string[] }>(
+      `select u.id, i.langue,
+              array(select o.tenant_id::text from users o
+                     where o.identity_id = i.id and o.disabled_at is null and o.invitation_en_attente = u.invitation_en_attente
+                     order by o.tenant_id) as espaces
          from identities i
          join users u on u.identity_id = i.id
         where lower(i.email) = lower($1) and i.password_hash is not null and u.disabled_at is null
@@ -318,7 +325,7 @@ export class PgUserStore {
       [email],
     );
     const r = res.rows[0];
-    return r ? { id: r.id, langue: langueOuFrancais(r.langue) } : null;
+    return r ? { id: r.id, langue: langueOuFrancais(r.langue), espaces: r.espaces } : null;
   }
 
   /** {tenantId, role, email} d'un compte, pour émettre une session après acceptation d'invitation. */
