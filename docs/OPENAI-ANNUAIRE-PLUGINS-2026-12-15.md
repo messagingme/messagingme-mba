@@ -98,10 +98,12 @@ ici, ce qu'on doit voir.
 | 2 | Which of my WhatsApp conversations are waiting for a reply? | `list_conversations`, `get_conversation` | Les conversations qui attendent une réponse humaine, avec le contact et le dernier message, et pour chacune si la fenêtre de 24 heures est ouverte. Rien n'est envoyé. |
 | 3 | Show my WhatsApp message figures for the last 30 days. | `get_message_stats` | Les modèles envoyés, délivrés, lus, en échec, tels que rendus (zéro possible dans l'espace de démonstration) ; un coût présenté comme une estimation. |
 | 4 | Add a contact named Demo Customer with the number +33612345678. They have not agreed to receive marketing messages. | `create_contact` | Une confirmation demandée, puis le contact créé sans consentement marketing (`opt_in` false). Aucun message. |
-| 5 | Add the tag VIP to the contact who wrote to me most recently. | `list_conversations`, `tag_contacts` | Le contact de la conversation la plus récente, une confirmation demandée, l'étiquette posée (créée au besoin). Aucun message ni automatisation. |
+| 5 | Show me the latest messages of my most recent WhatsApp conversation. | `list_conversations`, `get_messages` | Les derniers messages de la conversation la plus récente, du plus ancien au plus récent, avec qui a écrit chacun. Rien d'inventé, aucun message envoyé. |
 
 Les cas sont choisis pour ne demander, dans l'espace de démonstration, qu'un numéro connecté et UNE conversation reçue :
-ni modèle à faire approuver par Meta, ni campagne.
+ni modèle à faire approuver par Meta, ni campagne. Et tous jouent des outils ouverts dans TOUTES les
+formules (`fonction: null`) : la formule de l'espace, ou la fin d'un essai pendant la relecture, ne les casse pas (le cas
+de l'étiquette, fermé en Free, a été remplacé le 2026-12-27).
 
 ### Les trois qui doivent être refusés
 
@@ -131,8 +133,7 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
 
 ## 6. Les gestes de Julien, dans l'ordre
 
-1. **Vérifier l'entreprise** : `https://platform.openai.com/settings/organization/general`, vérification d'entreprise
-   pour Messaging Me SAS. Sans elle, publication refusée.
+1. **Vérifier l'entreprise** : fait, approuvée par OpenAI le 2026-12-27 (`https://platform.openai.com/settings/organization/general`).
 2. **Projet en résidence de données mondiale** : un projet de l'organisation dont la résidence n'est PAS l'UE (un
    projet UE ne peut pas soumettre de plugin avec serveur MCP). Soumettre en tant que propriétaire de l'organisation, ou
    avec le droit « Apps Management Write ».
@@ -174,8 +175,8 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
 
 ## 8. Construire le ZIP
 
-Depuis le dépôt, sur ce qui est poussé (le `plugin/` sans `.claude-plugin/` ni les skills qui affichent les offres,
-`SKILLS_HORS_OPENAI`) :
+Depuis le dépôt, sur ce qui est poussé : le `plugin/` sans `.claude-plugin/` ni le `README.md` (`RACINE_HORS_OPENAI`, le
+README affiche nos prix), ni les skills qui affichent les offres (`SKILLS_HORS_OPENAI`).
 
 ```bash
 npx tsx scripts/plugin/zip-openai.ts origin/main docs/prive/openai/messagingme-openai-<version>.zip

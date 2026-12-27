@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { CATALOGUE_MCP } from '../web/lib/partage/catalogue-mcp';
 import { API_PUBLIQUE, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
@@ -14,7 +14,7 @@ import { nomsConnusDuCsm } from './csm-noms';
 import { CATALOGUE } from '../src/csm/catalogue';
 import { metadonneesServeur } from '../src/oauth/metadonnees';
 import { OUTILS_QUI_VENDENT } from '../src/mcp/vente';
-import { SKILLS_HORS_OPENAI } from '../scripts/plugin/zip-openai';
+import { RACINE_HORS_OPENAI, SKILLS_HORS_OPENAI } from '../scripts/plugin/zip-openai';
 import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
 import { QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO } from '../web/lib/questions-numero';
 
@@ -344,20 +344,23 @@ describe('l’annuaire de plugins d’OpenAI (ChatGPT, Codex) : `.codex-plugin/p
     expect(JSON.stringify(codex())).not.toMatch(/test_credentials|reviewer_instructions/);
   });
 
-  it('🔴 rien ne se vend chez OpenAI : les skills du ZIP ne nomment aucun outil qui vend ni aucun prix, et le manifeste le déclare', () => {
+  it('🔴 rien ne se vend chez OpenAI : aucun fichier du ZIP ne nomme un outil qui vend ni un prix, et le manifeste le déclare', () => {
     // Règle 5.1 de l'annuaire d'OpenAI (plan 2026-12-15-openai-sans-vente) : le serveur retire ces outils aux clients d'OpenAI
-    // (`src/mcp/vente.ts`), le ZIP retire les skills qui affichent les offres (`scripts/plugin/zip-openai.ts`).
+    // (`src/mcp/vente.ts`), le ZIP retire les skills et le README qui affichent les offres (`scripts/plugin/zip-openai.ts`).
+    // TOUT ce qui part est relu, racine comprise : le README du paquet du 2026-12-15 portait nos prix, et seules les skills l'étaient.
     const livrees = SKILLS.filter((s) => !(SKILLS_HORS_OPENAI as readonly string[]).includes(s.nom));
     expect(livrees.length).toBeGreaterThan(0);
     for (const s of SKILLS_HORS_OPENAI) expect(SKILLS.map((x) => x.nom), s).toContain(s);
     const fichiers = (dossier: string): string[] => readdirSync(dossier, { withFileTypes: true })
       .flatMap((e) => (e.isDirectory() ? fichiers(resolve(dossier, e.name)) : [resolve(dossier, e.name)]));
-    for (const s of livrees) {
-      for (const f of fichiers(resolve(PLUGIN, 'skills', s.nom))) {
-        const texte = readFileSync(f, 'utf8');
-        for (const outil of OUTILS_QUI_VENDENT) expect(texte, `${s.nom} nomme ${outil}`).not.toContain(outil);
-        expect(texte, `${s.nom} : un prix`).not.toMatch(/€|\d\s?EUR\b/);
-      }
+    const exclus = [...RACINE_HORS_OPENAI, ...SKILLS_HORS_OPENAI.map((s) => `skills/${s}`)].map((c) => resolve(PLUGIN, c));
+    for (const e of exclus) expect(existsSync(e), e).toBe(true);
+    const partent = fichiers(PLUGIN).filter((f) => !exclus.some((e) => f === e || f.startsWith(e + sep)));
+    expect(partent).toContain(resolve(PLUGIN, '.codex-plugin', 'plugin.json'));
+    for (const f of partent) {
+      const texte = readFileSync(f, 'utf8');
+      for (const outil of OUTILS_QUI_VENDENT) expect(texte, `${f} nomme ${outil}`).not.toContain(outil);
+      expect(texte, `${f} : un prix`).not.toMatch(/€|\d\s?EUR\b/);
     }
     // La skill d'accueil, si elle revient, doit être livrée.
     const accueil = codex().extensions['com.openai'].onboardingSkill;

@@ -1,6 +1,6 @@
 {
   "name": "messagingme",
-  "version": "0.3.157",
+  "version": "0.3.158",
   "description": "WhatsApp for your business, from ChatGPT and Codex: your WhatsApp number, an AI agent that answers your customers, your conversations, templates, campaigns and contacts, with Messaging Me.",
   "author": { "name": "Messaging Me", "url": "https://app.messagingme.fr" },
   "homepage": "https://app.messagingme.fr/en/whatsapp-mcp/",
@@ -71,10 +71,10 @@
               "expected_behavior": "Asks for confirmation before writing, then creates the contact Demo Customer with that number and without marketing consent (opt_in false) using create_contact, and confirms it. No message is sent."
             },
             {
-              "description": "Tag the contact of the most recent conversation, a reversible write that asks for confirmation.",
-              "prompt": "Add the tag VIP to the contact who wrote to me most recently.",
-              "tools_triggered": "list_conversations, tag_contacts",
-              "expected_behavior": "Finds the most recent conversation with list_conversations, asks for confirmation, then adds the tag VIP to its contact with tag_contacts (the tag is created if needed) and confirms it. No message is sent and no automation starts."
+              "description": "Read the latest messages of the most recent conversation.",
+              "prompt": "Show me the latest messages of my most recent WhatsApp conversation.",
+              "tools_triggered": "list_conversations, get_messages",
+              "expected_behavior": "Finds the most recent conversation with list_conversations, then reads its latest messages with get_messages and shows them from oldest to newest, with who wrote each one. Nothing is invented and no message is sent."
             }
           ],
           "negative": [
