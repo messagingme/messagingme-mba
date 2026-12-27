@@ -37,7 +37,7 @@ import { PLAFOND_DOCUMENT_API } from '../src/documents/recopie';
 import { STATUT_PAR_CODE, type CodeApi } from '../src/api/erreurs';
 import { PLAFOND_API_DEFAUT } from '../src/auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
-import { PLAFOND_JOUR_DES_LE } from '../src/auth/plafond-jour';
+import { APPELS_HEURE_PREMIER_JOUR, PLAFOND_JOUR_DES_LE } from '../src/auth/plafond-jour';
 import { DROITS } from '../src/offres/offres';
 import { CODES_ECART } from '../src/api/sends-build';
 import type { FicheApi, LastAnalysis, ResultatFiche } from '../src/api/contacts-v1';
@@ -246,8 +246,9 @@ describe('les bornes affichées sont celles des routes', () => {
     expect(schemaDestinataireEnvoi.safeParse(avec('x'.repeat(BORNES.nomDocument + 1))).success).toBe(false);
   });
 
-  it('🔴 les plafonds d’appels et les quotas d’envoi ne sont pas dans la doc publique (limites invisibles, spec offres v2)', () => {
-    // Ils dépendent de l'offre : la doc dit le mécanisme (en-têtes, refus, familles), jamais un chiffre.
+  it('🔴 les plafonds par minute, l’heure des formules payantes et les quotas d’envoi ne sont pas dans la doc publique (limites invisibles, spec offres v2)', () => {
+    // Ils dépendent de l'offre : la doc dit le mécanisme (en-têtes, refus, familles), jamais un chiffre. Seuls l'heure et le
+    // jour de la Free et du Solo se disent (cas suivant) : ce sont les plafonds qui se vendent.
     for (const cle of ['plafondEspaceMinute', 'plafondEspaceHeure', 'quotaEnvoisJour', 'quotaModelesJour', 'quotaReponsesJour']) {
       expect(BORNES, cle).not.toHaveProperty(cle);
     }
@@ -260,15 +261,22 @@ describe('les bornes affichées sont celles des routes', () => {
     // Décision de Julien du 2026-12-27 : qui utilise l'API doit savoir sa limite du jour, et la formule qui en ouvre plus.
     expect(BORNES.appelsJourFree).toBe(DROITS.base.limites.appelsJour);
     expect(BORNES.appelsJourSolo).toBe(DROITS.solo.limites.appelsJour);
+    // L'heure de ces deux formules se vend avec le jour : publique aussi, avec la marge du premier jour d'un espace.
+    expect(BORNES.appelsHeureFree).toBe(DROITS.base.limites.appelsHeure);
+    expect(BORNES.appelsHeureSolo).toBe(DROITS.solo.limites.appelsHeure);
+    expect(BORNES.appelsHeurePremierJour).toBe(APPELS_HEURE_PREMIER_JOUR);
     expect(BORNES.plafondJourDesLe).toBe(PLAFOND_JOUR_DES_LE);
     for (const o of ['pro', 'business', 'entreprise'] as const) expect(DROITS[o].limites.appelsJour, o).toBeNull();
     const page = readFileSync('web/app/developers/api/reference/page.tsx', 'utf8');
-    for (const morceau of ['x-daily-limit', 'x-daily-remaining', 'x-daily-reset', 'BORNES.appelsJourFree', 'BORNES.appelsJourSolo', 'https://console.messagingme.app/offre']) {
+    for (const morceau of [
+      'x-daily-limit', 'x-daily-remaining', 'x-daily-reset', 'BORNES.appelsJourFree', 'BORNES.appelsJourSolo', 'BORNES.appelsHeureFree',
+      'BORNES.appelsHeureSolo', 'BORNES.appelsHeurePremierJour', 'https://console.messagingme.app/offre',
+    ]) {
       expect(page, morceau).toContain(morceau);
     }
     // 🔴 La section ne dit qu'une façon de relever le plafond : changer de formule. Ni webhook, ni fréquence, ni « sur demande ».
     const section = page.slice(page.indexOf('id="plafond-du-jour"'), page.indexOf('id="quotas"'));
-    expect(section).toMatch(/ne se relève qu’en changeant de formule/);
+    expect(section).toMatch(/ne se relèvent qu’en changeant de formule/);
     expect(section).not.toMatch(/webhook|sur demande|on request|moins souvent|less often|écrivez|contact/i);
   });
 

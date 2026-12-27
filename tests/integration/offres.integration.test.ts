@@ -77,6 +77,11 @@ describe.skipIf(!url)('l’offre calculée (0218)', () => {
     expect(o.offre).toBe('base');
     expect(o.droits.limites.contacts).toBe(100);
     expect(o.retourEnBaseLe).toBeNull();
+    // La création de l'espace voyage avec son offre (le plafond d'appels par heure de ses 24 premières heures la lit dans
+    // ce cache) : celle de la ligne `tenants`, à l'instant près, et `null` pour un espace inconnu.
+    const cree = (await pool.query<{ created_at: Date }>('select created_at from tenants where id = $1', [t])).rows[0]!.created_at;
+    expect(o.creeLe?.getTime()).toBe(cree.getTime());
+    expect((await offres.offreDe('11111111-2222-4333-8444-555555555555')).creeLe).toBeNull();
   });
 
   it('un abonnement Pro vivant fait le Pro, quel que soit son mode', async () => {

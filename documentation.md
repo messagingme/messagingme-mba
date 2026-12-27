@@ -7607,6 +7607,28 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   tous ses appels. Accepté, il ne pose aucun `x-ratelimit-*` ; refusé, 429 `rate_limited` avec `Retry-After` et la
   consigne de garder la session ouverte. Le plafond de la plateforme compte les deux familles, et `/ops/usage` les
   montre à part (`mcp.call`, `mcp.protocole`).
+- 🔴 **L'heure de la Free et du Solo se VEND** (`Limites.appelsHeure` : 100 appels par heure en Free, 250 en Solo, 1 000
+  en Pro). Deux planchers la relèvent à 500 (`plancherDeLHeure`, `src/auth/plafond-jour.ts`) : les 24 premières heures de
+  l'espace (`OffreEspace.creeLe`, lue avec l'offre dans son cache, donc sans requête de plus par appel), et, jusqu'au
+  `PLAFOND_JOUR_DES_LE`, la transition (`APPELS_HEURE_AVANT_LA_DATE`, à retirer ensuite, `todo.md`). Un plancher ne relève
+  que ce qui est plus bas : un Pro garde son heure. Le levier `API_PLAFOND_JOUR=0` pose ce même plancher pour tous : il
+  éteint le jour ET rend l'heure d'avant, sans déployer. Quand c'est l'heure de la grille qui refuse (ni un réglage de
+  `/ops`, ni un plancher), le 429 garde le code `rate_limited` et `Retry-After`, mais sa phrase nomme la formule suivante
+  et il porte `upgradeUrl` (`phrasePlafondDeLHeure`) ; partout ailleurs, le texte de débit d'avant. Sur `/mcp`, ce refus
+  se rend comme celui du jour, en résultat d'outil, et la garde borne ce qu'elle laisse ainsi passer à
+  `REFUS_RENDUS_PAR_MINUTE` par espace (`api.refus-rendus|<espace>`) : une heure pleine ne compte plus rien, et un refus
+  rendu traverse la lecture de la clé.
+- 🔴 **Le suivi des appels : l'heure et le jour de CHAQUE espace sont comptés, et gardés** (`src/auth/plafond-jour.ts`).
+  Sur chaque appel de la famille des appels (jamais le protocole), quelle que soit la formule, `consommer` compte
+  `api.heure|<espace>` et `api.jour|<espace>|<AAAA-MM-JJ>` ; là où aucun plafond ne s'applique, sans plafond
+  (`max: null`). Une fenêtre comptée sans plafond ne refuse rien, ne s'annonce dans aucun en-tête et n'entre pas dans
+  `Retry-After` : seules les fenêtres plafonnées le font. Les lignes se gardent après leur fenêtre (`garderMs` : 8 jours
+  pour l'heure, 35 pour le jour), pour que l'exploitation lise par espace la moyenne par jour et le pic sur une heure,
+  par `lister` sous `PREFIXE_HEURES_D_APPELS` et `PREFIXE_JOURS_D_APPELS`. Une ligne compte les appels acceptés, plus
+  ceux que le plafond du jour a refusés ; un appel refusé par la minute, l'heure ou la plateforme n'y entre pas. Le
+  volume : une ligne par espace et par heure active sur huit jours, une par espace et par jour sur trente-cinq ; le
+  chemin chaud passe par la clé unique `(cle, fenetre)`, que la taille de la table ne ralentit pas, et la purge du worker
+  efface les lignes échues. `API_PLAFOND_JOUR=0` éteint aussi ce comptage.
 - 🔴 **Une troisième fenêtre, le JOUR, pour la Free et le Solo** (`Limites.appelsJour`, `src/auth/plafond-jour.ts`) :
   1 000 appels par jour civil de Paris en Free, 5 000 en Solo, aucune au-delà. Dans la grille, `null` y veut dire « aucun
   plafond du jour », jamais « la configuration ». Elle compte tout appel, `/v1` et `tools/call` confondus, sous
@@ -7624,7 +7646,8 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   Sur `/mcp`, la garde de clé ne refuse pas : elle laisse passer l'appel avec `req.plafondDuJour.refuse`
   (`SuiviDuJour`), et la route le rend en résultat d'outil en erreur (famille `plan_limit`), avant tout outil et avant
   le détour d'une agence ; la parole d'un marchand et le catalogue sans vente s'y appliquent comme à tout refus d'offre.
-  `get_account_status`, `get_plan` et `get_setup_state` redisent l'état du jour en une ligne (`lignePlafondDuJour`).
+  `get_account_status`, `get_plan` et `get_setup_state` redisent en une ligne l'heure de la formule, le plafond du jour et
+  ce qui en est consommé (`lignePlafondDuJour`).
   🔴 Aucun de ces textes, ni les cinq e-mails du plafond, ne dit comment rester sous le plafond sans payer : la limite,
   quand elle repart, la formule qui en ouvre plus et l'adresse de l'offre, rien d'autre. La vue de l'offre porte
   `limites.appelsJour` et `usage.appelsJour`. Le balayage des limites (toutes les trente minutes) envoie

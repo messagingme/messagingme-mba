@@ -531,7 +531,7 @@ What to do: Use a new key for a different body.
 
 ### `rate_limited` 429
 
-Rate limit exceeded, here or at Meta (a temporary Meta limit or outage): wait for retry-after.
+Rate limit exceeded, here or at Meta (a temporary Meta limit or outage): wait for retry-after. On the hourly cap of a Free or Solo plan, upgradeUrl leads to the plan page.
 
 What to do: Wait retry-after seconds, then retry.
 

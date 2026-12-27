@@ -5,8 +5,10 @@ import { journaliser } from '../lib/journal';
 import { FENETRE_GLOBALE_MS, MESSAGE_PLATEFORME_SATUREE, type PlafondGlobal } from './plafond-global';
 import type { Limites } from '../offres/offres';
 import type { FamilleAppel } from './famille-appel';
-import { PLAFOND_JOUR_DES_LE, PREFIXE_APPELS, comptageDuJour, plafondDuJourEnVigueur, type EtatDuJour } from './plafond-jour';
-import { corpsRefusPlafondDuJour } from '../offres/refus';
+import {
+  GARDER_HEURE_MS, PLAFOND_JOUR_DES_LE, PREFIXE_APPELS, comptageDuJour, plafondDuJourEnVigueur, plancherDeLHeure, type EtatDuJour,
+} from './plafond-jour';
+import { corpsRefusPlafondDeLHeure, corpsRefusPlafondDuJour } from '../offres/refus';
 
 /**
  * Le plafond de l'API publique par espace, commun à toutes les clés d'un espace, `/v1` et `/mcp` confondus,
@@ -101,8 +103,9 @@ export interface PlafondsAppelsParDefaut {
   readonly minute: number;
   readonly heure: number;
   /**
-   * Le levier d'urgence du plafond du JOUR (`API_PLAFOND_JOUR`) : `0` l'éteint pour tous les espaces. Toute autre valeur,
-   * ou son absence, laisse la grille des offres décider (`Limites.appelsJour`) : ce n'est jamais un plafond en soi.
+   * Le levier d'urgence du plafond du JOUR (`API_PLAFOND_JOUR`) : `0` l'éteint pour tous les espaces, et rend à la Free
+   * et au Solo l'heure d'avant (`plancherDeLHeure`). Toute autre valeur, ou son absence, laisse la grille des offres
+   * décider (`Limites.appelsJour`, `appelsHeure`) : ce n'est jamais un plafond en soi.
    */
   readonly jour?: number;
 }
@@ -149,7 +152,20 @@ export interface LecteurReglagePlafond {
 }
 
 /** Les plafonds d'appels et les quotas que l'offre de l'espace donne par défaut (spec offres v2) ; `null` = la configuration. */
-export type LimitesApiOffre = Readonly<Pick<Limites, 'appelsMinute' | 'appelsHeure' | 'appelsJour' | 'modelesJour' | 'reponsesJour'>>;
+export type LimitesApiOffre = Readonly<Pick<Limites, 'appelsMinute' | 'appelsHeure' | 'appelsJour' | 'modelesJour' | 'reponsesJour'>> & {
+  /**
+   * La création de l'espace, lue avec son offre (`OffreEspace.creeLe`) : un espace de moins de 24 heures garde 500 appels
+   * par heure (`plancherDeLHeure`). Absente ou `null` : un espace ancien, sans cette marge.
+   */
+  readonly creeLe?: Date | null;
+};
+
+/**
+ * Combien de refus de l'heure un espace peut se faire RENDRE en résultat d'outil par minute (`SuiviDuJour`). Un refus
+ * rendu traverse la garde, donc la lecture de la clé : sans cette borne, une boucle sur une heure pleine, que rien ne
+ * compte, frapperait la base sans frein. Au-delà, le 429 d'avant, servi sans la base.
+ */
+export const REFUS_RENDUS_PAR_MINUTE = 30;
 
 export const SANS_LIMITE_D_OFFRE: LimitesApiOffre = { appelsMinute: null, appelsHeure: null, appelsJour: null, modelesJour: null, reponsesJour: null };
 
@@ -159,14 +175,16 @@ export const SANS_LIMITE_D_OFFRE: LimitesApiOffre = { appelsMinute: null, appels
  */
 export interface SuiviDuJour {
   /**
-   * Reçoit l'état du plafond du jour, que l'appel passe ou qu'il soit refusé par le jour. Jamais appelé pour une offre sans
-   * plafond du jour, pour un message de protocole, ni quand la minute ou l'heure a refusé l'appel.
+   * Reçoit l'état du plafond du jour, que l'appel passe ou qu'il soit refusé par le jour, ou par l'heure quand ce refus
+   * se rend ailleurs. Jamais appelé pour une offre sans plafond du jour, pour un message de protocole, ni quand la minute
+   * (ou une heure qui ne se vend pas) a refusé l'appel.
    */
   noter(etat: EtatDuJour): void;
   /**
-   * `true` : au refus du jour, `consommer` n'envoie RIEN et rend `true` ; l'appelant rend le refus lui-même, là où il sera
-   * lu (un résultat d'outil, que l'assistant redit, plutôt qu'un 429 que son client avale). 🔴 Qui le passe DOIT lire
-   * `etat.refuse` avant d'exécuter quoi que ce soit : un état ignoré ferait passer l'appel au-delà du plafond.
+   * `true` : au refus du jour, ou de l'heure d'une formule qui vend ses appels, `consommer` n'envoie RIEN et rend `true` ;
+   * l'appelant rend le refus lui-même, là où il sera lu (un résultat d'outil, que l'assistant redit, plutôt qu'un 429 que
+   * son client avale). 🔴 Qui le passe DOIT lire `etat.refuse` avant d'exécuter quoi que ce soit : un état ignoré ferait
+   * passer l'appel au-delà du plafond.
    */
   readonly rendLeRefus: boolean;
 }
@@ -177,8 +195,16 @@ export interface SourceLimitesApi {
 }
 
 /** La source sur les offres du serveur : l'offre de l'espace et ses limites. */
-export function limitesApiDesOffres(offres: { offreDe(tenantId: string): Promise<{ readonly droits: { readonly limites: LimitesApiOffre } }> }): SourceLimitesApi {
-  return { limitesApi: async (tenantId) => (await offres.offreDe(tenantId)).droits.limites };
+export function limitesApiDesOffres(
+  offres: { offreDe(tenantId: string): Promise<{ readonly droits: { readonly limites: LimitesApiOffre }; readonly creeLe?: Date | null }> },
+): SourceLimitesApi {
+  return {
+    limitesApi: async (tenantId) => {
+      const o = await offres.offreDe(tenantId);
+      // La création de l'espace voyage avec ses limites : le plafond par heure de son premier jour la lit ici.
+      return { ...o.droits.limites, creeLe: o.creeLe ?? null };
+    },
+  };
 }
 
 /**
@@ -287,6 +313,19 @@ export class PlafondEspace {
   }
 
   /**
+   * Ce refus de l'heure peut-il encore se rendre en résultat d'outil cette minute (`REFUS_RENDUS_PAR_MINUTE`) ? Une heure
+   * pleine ne compte plus rien : c'est ce compteur à lui qui borne ce que la garde laisse passer jusqu'à la base. Un
+   * compteur muet répond non : le 429 d'avant, qui ne coûte rien.
+   */
+  private async refusRendable(tenantId: string): Promise<boolean> {
+    try {
+      return (await this.compteur.compter([{ cle: `${PREFIXE_APPELS}refus-rendus|${tenantId}`, dureeMs: FENETRE_MINUTE_MS, max: REFUS_RENDUS_PAR_MINUTE }])).accepte;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Compte un appel de l'espace et pose les en-têtes `x-ratelimit-*` ; `false` = refusé, le 429 est déjà
    * parti. Les en-têtes décrivent la fenêtre de minute ou d'heure la plus proche de son plafond. Au refus, `retry-after`
    * vaut l'attente de la fenêtre pleine qui se libère le plus tard : réessayer à la fin de la minute quand l'heure
@@ -296,6 +335,10 @@ export class PlafondEspace {
    * en-tête, accepté ou refusé : ces en-têtes décrivent les fenêtres des appels, et deux familles qui y alterneraient
    * tromperaient un client.
    *
+   * L'HEURE d'une formule qui vend ses appels (la Free, le Solo, hors des 24 premières heures de l'espace) : son refus
+   * garde le code `rate_limited` et `retry-after`, mais nomme la formule suivante et porte `upgradeUrl`
+   * (`corpsRefusPlafondDeLHeure`). `suivi` le reçoit à la place quand il rend le refus lui-même.
+   *
    * Le JOUR (`./plafond-jour.ts`) : un appel d'une offre qui a un plafond du jour porte aussi `x-daily-limit`,
    * `x-daily-remaining` et `x-daily-reset`, des noms à lui pour ne jamais se confondre avec la fenêtre la plus proche. Au
    * refus du jour, 429 `quota_exceeded` avec la formule qui en ouvre plus (`corpsRefusPlafondDuJour`), et `retry-after`
@@ -304,19 +347,40 @@ export class PlafondEspace {
   async consommer(tenantId: string, reply: FastifyReply, famille: FamilleAppel, suivi?: SuiviDuJour): Promise<boolean> {
     const { prefixe, facteur } = FAMILLES[famille];
     const [reglage, offre] = await Promise.all([this.reglages.reglage(tenantId), this.limitesDeLOffre(tenantId)]);
-    const fenetres = [
-      { nom: 'minute', dureeMs: FENETRE_MINUTE_MS, max: valeurEffective(reglage.minute, offre.appelsMinute, this.defauts.minute) },
-      { nom: 'heure', dureeMs: FENETRE_HEURE_MS, max: valeurEffective(reglage.heure, offre.appelsHeure, this.defauts.heure) },
-    ].filter((f) => f.max > 0).map((f) => ({ ...f, max: Math.min(f.max * facteur, PLAFOND_COMPTABLE_MAX) }));
+    const instant = this.maintenant();
+    // L'heure de l'offre, relevée à son plancher : les 500 appels d'avant la date d'application (transition), ceux des
+    // 24 premières heures de l'espace, ou ceux que rend le levier d'urgence, qui éteint avec le jour l'heure de la Free
+    // et du Solo. Un plancher ne relève que ce qui est plus bas : un Pro garde ses 1 000.
+    const plancher = plancherDeLHeure(instant, offre.creeLe, this.defauts.jour === 0);
+    const heureOffre = offre.appelsHeure === null ? null : Math.max(offre.appelsHeure, plancher);
+    // LE SUIVI (`./plafond-jour.ts`) : l'heure et le jour de chaque espace se comptent sur chaque appel, plafonnés ou non, et
+    // leurs lignes se gardent pour l'exploitation. Le levier d'urgence l'éteint avec le reste ; le protocole n'y entre pas.
+    const suivre = famille === 'appel' && this.defauts.jour !== 0;
+    // `max: null` : une fenêtre comptée SANS plafond (l'heure d'un espace que rien ne plafonne). Elle ne refuse rien, ne
+    // s'annonce dans aucun en-tête et n'entre pas dans le délai de réessai : seules les fenêtres plafonnées font `etats`.
+    const fenetres: Array<{ nom: string; dureeMs: number; garderMs: number; max: number | null }> = [
+      { nom: 'minute', dureeMs: FENETRE_MINUTE_MS, garderMs: 0, max: valeurEffective(reglage.minute, offre.appelsMinute, this.defauts.minute) },
+      {
+        nom: 'heure', dureeMs: FENETRE_HEURE_MS, garderMs: famille === 'appel' ? GARDER_HEURE_MS : 0,
+        max: valeurEffective(reglage.heure, heureOffre, this.defauts.heure),
+      },
+    ].filter((f) => f.max > 0 || (suivre && f.nom === 'heure'))
+      .map((f) => ({ ...f, max: f.max > 0 ? Math.min(f.max * facteur, PLAFOND_COMPTABLE_MAX) : null }));
     // Le jour : celui de l'offre seule (`null` = aucun), que la configuration à 0 éteint pour tous (levier d'urgence), et
     // qui dort avant sa date d'application : ni compté, ni refusé.
     const maxJour = this.defauts.jour === 0 || offre.appelsJour === null ? null : Math.min(offre.appelsJour * facteur, PLAFOND_COMPTABLE_MAX);
-    const instant = this.maintenant();
-    const jour = maxJour !== null && plafondDuJourEnVigueur(instant) ? { max: maxJour, ...comptageDuJour(prefixe, tenantId, instant) } : null;
-    /** L'appel passe sans que le jour soit compté : avant sa date, `suivi` apprend qu'il arrive, et à partir de quand. */
+    // L'heure que la ligne des outils dit avec le jour : celle de la formule, quand elle vend ses appels (la Free, le Solo).
+    const heureDeLaFormule = offre.appelsJour === null ? null : offre.appelsHeure;
+    // L'heure se refuse avec la formule suivante quand c'est bien celle de la grille qui s'applique : ni un réglage de
+    // l'espace, ni un plancher, ni un message de protocole (`corpsRefusPlafondDeLHeure` rend `null` pour tout autre plafond).
+    const heureVendue = famille === 'appel' && reglage.heure === null && heureOffre !== null && heureOffre === offre.appelsHeure;
+    // Le jour se compte dès qu'il est plafonné et en vigueur, ou suivi ; son plafond (`max`) ne vaut que dans le premier cas.
+    const jourEnVigueur = maxJour !== null && plafondDuJourEnVigueur(instant);
+    const jour = jourEnVigueur || suivre ? { max: jourEnVigueur ? maxJour : null, ...comptageDuJour(prefixe, tenantId, instant) } : null;
+    /** L'appel passe sans que le jour soit plafonné : avant sa date, `suivi` apprend qu'il arrive, et à partir de quand. */
     const passer = (): true => {
-      if (famille === 'appel' && maxJour !== null && jour === null) {
-        suivi?.noter({ max: maxJour, consomme: null, desLe: PLAFOND_JOUR_DES_LE, refuse: false, attenteS: null });
+      if (famille === 'appel' && maxJour !== null && !jourEnVigueur) {
+        suivi?.noter({ max: maxJour, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: heureDeLaFormule, refuse: null, attenteS: null });
       }
       return true;
     };
@@ -333,7 +397,7 @@ export class PlafondEspace {
     try {
       // 🔴 L'ordre des comptages est celui où le verdict se relit : la minute et l'heure, le jour, la plateforme.
       verdict = await this.compteur.compter([
-        ...fenetres.map((f) => ({ cle: `${prefixe}${f.nom}|${tenantId}`, dureeMs: f.dureeMs, max: f.max })),
+        ...fenetres.map((f) => ({ cle: `${prefixe}${f.nom}|${tenantId}`, dureeMs: f.dureeMs, max: f.max, ...(f.garderMs > 0 ? { garderMs: f.garderMs } : {}) })),
         ...(jour ? [jour.comptage] : []),
         ...(plateforme ? [plateforme.comptage] : []),
       ]);
@@ -346,7 +410,10 @@ export class PlafondEspace {
       }
       return true;
     }
-    const etats: Array<{ nom: string; max: number; etat: EtatFenetre }> = fenetres.map((f, i) => ({ nom: f.nom, max: f.max, etat: verdict.fenetres[i]! }));
+    // Les fenêtres PLAFONNÉES de la minute et de l'heure : elles seules refusent et s'annoncent.
+    const etats: Array<{ nom: string; max: number; etat: EtatFenetre }> = fenetres.flatMap((f, i) => (
+      f.max === null ? [] : [{ nom: f.nom, max: f.max, etat: verdict.fenetres[i]! }]
+    ));
     const etatJour = jour ? verdict.fenetres[fenetres.length]! : null;
 
     if (!verdict.accepte) {
@@ -358,9 +425,27 @@ export class PlafondEspace {
         await refuserTropDeRequetes(reply, fin - verdict.maintenantMs, MESSAGE_PLATEFORME_SATUREE, 'rate_limited');
         return false;
       }
-      // Une fenêtre au moins est pleine (c'est la seule raison d'un refus) ; le repli sur toutes n'est qu'une ceinture.
-      const bloquante = (pleines.length > 0 ? pleines : etats).reduce((a, b) => (b.etat.finMs > a.etat.finMs ? b : a));
+      // Une fenêtre au moins est pleine (c'est la seule raison d'un refus) ; le repli sur toutes n'est qu'une ceinture, et
+      // sans aucune fenêtre plafonnée rien n'a pu refuser : l'appel passe, comme devant un compteur muet.
+      const candidates = pleines.length > 0 ? pleines : etats;
+      if (candidates.length === 0) return true;
+      const bloquante = candidates.reduce((a, b) => (b.etat.finMs > a.etat.finMs ? b : a));
       if (famille === 'appel') annoncer(reply, bloquante.max, 0, bloquante.etat.finMs);
+      // L'HEURE d'une formule qui vend ses appels : le refus nomme la formule suivante, son prix et l'adresse de l'offre,
+      // sous le même code de débit. Sur `/mcp`, il se rend en résultat d'outil, comme celui du jour.
+      const vendue = heureVendue && bloquante.nom === 'heure' ? corpsRefusPlafondDeLHeure(bloquante.max) : null;
+      if (vendue !== null) {
+        const attenteMs = bloquante.etat.finMs - verdict.maintenantMs;
+        if (suivi?.rendLeRefus === true && maxJour !== null && await this.refusRendable(tenantId)) {
+          suivi.noter({
+            max: maxJour, consomme: null, desLe: null, maxHeure: bloquante.max, refuse: 'heure', attenteS: Math.max(1, Math.ceil(attenteMs / 1000)),
+          });
+          return true;
+        }
+        reply.header('retry-after', String(Math.max(1, Math.ceil(attenteMs / 1000))));
+        await reply.code(429).send(vendue);
+        return false;
+      }
       await refuserTropDeRequetes(
         reply,
         bloquante.etat.finMs - verdict.maintenantMs,
@@ -375,30 +460,32 @@ export class PlafondEspace {
     // Le jour se compare ICI : le compteur l'a compté sans plafond (`comptageDuJour`), la minute et l'heure sont donc
     // consommées même par l'appel qu'il refuse. Un compte inconnu laisse passer, comme un compteur muet.
     const compteJour = etatJour?.compte ?? null;
-    if (jour && etatJour && compteJour !== null) {
+    // `plafondDuJour` nul : le jour n'est compté que pour le suivi (une formule sans plafond du jour, ou avant sa date).
+    const plafondDuJour = jour?.max ?? null;
+    if (plafondDuJour !== null && etatJour && compteJour !== null) {
       const attenteS = Math.max(1, Math.ceil((etatJour.finMs - verdict.maintenantMs) / 1000));
-      if (compteJour > jour.max) {
+      if (compteJour > plafondDuJour) {
         if (famille === 'protocole') {
           await refuserTropDeRequetes(
             reply, etatJour.finMs - verdict.maintenantMs,
-            `trop de messages de protocole MCP, ${jour.max} par jour au plus : gardez la session ouverte entre deux appels d’outils`, 'rate_limited',
+            `trop de messages de protocole MCP, ${plafondDuJour} par jour au plus : gardez la session ouverte entre deux appels d’outils`, 'rate_limited',
           );
           return false;
         }
         // Les `x-ratelimit-*` décrivent au refus la fenêtre qui refuse, comme pour la minute et l'heure.
-        annoncer(reply, jour.max, 0, etatJour.finMs);
-        annoncerLeJour(reply, jour.max, 0, etatJour.finMs);
+        annoncer(reply, plafondDuJour, 0, etatJour.finMs);
+        annoncerLeJour(reply, plafondDuJour, 0, etatJour.finMs);
         if (suivi?.rendLeRefus === true) {
-          suivi.noter({ max: jour.max, consomme: compteJour, desLe: null, refuse: true, attenteS });
+          suivi.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, refuse: 'jour', attenteS });
           return true;
         }
         reply.header('retry-after', String(attenteS));
-        await reply.code(429).send(corpsRefusPlafondDuJour(jour.max));
+        await reply.code(429).send(corpsRefusPlafondDuJour(plafondDuJour));
         return false;
       }
       if (famille === 'appel') {
-        annoncerLeJour(reply, jour.max, jour.max - compteJour, etatJour.finMs);
-        suivi?.noter({ max: jour.max, consomme: compteJour, desLe: null, refuse: false, attenteS });
+        annoncerLeJour(reply, plafondDuJour, plafondDuJour - compteJour, etatJour.finMs);
+        suivi?.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, refuse: null, attenteS });
       }
     }
     if (famille === 'protocole') return true;

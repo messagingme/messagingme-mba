@@ -126,6 +126,8 @@ const LIEN_OFFRE: Variable = { description: 'La page Offre de la console', forme
 const LIMITE: Variable = { description: 'La limite de l’offre de l’espace', forme: 'texte', exemple: '1000' };
 const LIMITE_APPELS: Variable = { description: 'Le plafond d’appels par jour de la formule de l’espace', forme: 'texte', exemple: '1 000' };
 const LIMITE_APPELS_SOLO: Variable = { description: 'Le plafond d’appels par jour de la formule Solo', forme: 'texte', exemple: '5 000' };
+const LIMITE_APPELS_HEURE: Variable = { description: 'Le plafond d’appels par heure de l’offre Free', forme: 'texte', exemple: '100' };
+const LIMITE_APPELS_HEURE_SOLO: Variable = { description: 'Le plafond d’appels par heure de la formule Solo', forme: 'texte', exemple: '250' };
 const BOUTIQUE_SHOPIFY: Variable = { description: 'Le domaine de la boutique Shopify branchée', forme: 'texte', exemple: 'ma-boutique.myshopify.com' };
 const LIEN_INTEGRATIONS: Variable = { description: 'La page Intégrations de la console', forme: 'lien', exemple: 'https://console.messagingme.app/integrations' };
 const BOUTIQUE_WOO: Variable = { description: 'L’adresse de la boutique WooCommerce branchée', forme: 'texte', exemple: 'https://ma-boutique.fr' };
@@ -1192,26 +1194,35 @@ export const CATALOGUE = [
     cle: 'annonce_plafond_appels',
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
-    nom: 'Annonce du plafond d’appels par jour',
-    quand: 'Une seule fois, la veille de l’application du plafond d’appels par jour, aux administrateurs des espaces Free qui le dépassent déjà, par un script lancé après l’accord de Julien sur le texte et la liste.',
+    nom: 'Annonce des plafonds d’appels par heure et par jour',
+    quand: 'Une seule fois, la veille de l’application des plafonds d’appels par heure et par jour, aux administrateurs des espaces Free qui les dépassent déjà, par un script lancé après l’accord de Julien sur le texte et la liste.',
     variables: {
-      appels: { description: 'Le plus grand nombre d’appels de l’espace en un jour, sur les sept derniers', forme: 'texte', exemple: '4 300' },
-      date: { description: 'Le jour où le plafond s’applique', forme: 'date', exemple: '2026-12-29T10:00:00.000Z' },
-      limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, lien_offre: LIEN_OFFRE,
+      appels_heure: { description: 'Le plus grand nombre d’appels de l’espace en une heure, sur les sept derniers jours', forme: 'texte', exemple: '310' },
+      appels_jour: { description: 'Le plus grand nombre d’appels de l’espace en un jour, sur les sept derniers', forme: 'texte', exemple: '4 300' },
+      date: { description: 'Le jour où les plafonds s’appliquent', forme: 'date', exemple: '2026-12-29T10:00:00.000Z' },
+      limite_heure: LIMITE_APPELS_HEURE, limite_jour: LIMITE_APPELS,
+      limite_heure_solo: LIMITE_APPELS_HEURE_SOLO, limite_jour_solo: LIMITE_APPELS_SOLO,
+      prix_solo: PRIX_SOLO_MOIS, lien_offre: LIEN_OFFRE,
     },
     textes: {
       fr: {
-        sujet: 'À partir du {{date}}, {{limite}} appels par jour en offre Free',
+        sujet: 'À partir du {{date}}, {{limite_heure}} appels par heure et {{limite_jour}} par jour en offre Free',
         corps: 'Bonjour,\n\n'
-          + 'L’espace {{espace}} a fait jusqu’à {{appels}} appels par jour à notre API ces sept derniers jours. À partir du {{date}}, l’offre Free en permet {{limite}} par jour. Au-delà, les appels seront refusés jusqu’à minuit, heure de Paris.\n\n'
-          + 'Pour continuer sans interruption, la formule Solo permet {{limite_solo}} appels par jour, pour {{prix_solo}} HT par mois.',
+          + 'L’espace {{espace}} a fait jusqu’à {{appels_heure}} appels en une heure et {{appels_jour}} en un jour à notre API ces sept derniers '
+          + 'jours. À partir du {{date}}, l’offre Free permet {{limite_heure}} appels par heure et {{limite_jour}} par jour. Au-delà, les appels '
+          + 'seront refusés jusqu’à l’heure suivante, ou jusqu’à minuit, heure de Paris.\n\n'
+          + 'Pour continuer sans interruption, la formule Solo permet {{limite_heure_solo}} appels par heure et {{limite_jour_solo}} par jour, '
+          + 'pour {{prix_solo}} HT par mois.',
         bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
       },
       en: {
-        sujet: 'From {{date}}, {{limite}} API calls a day on the Free plan',
+        sujet: 'From {{date}}, {{limite_heure}} API calls an hour and {{limite_jour}} a day on the Free plan',
         corps: 'Hello,\n\n'
-          + 'The {{espace}} workspace made up to {{appels}} calls a day to our API over the last seven days. From {{date}}, the Free plan allows {{limite}} a day. Beyond that, calls will be refused until midnight, Paris time.\n\n'
-          + 'To carry on without interruption, the Solo plan allows {{limite_solo}} calls a day, for {{prix_solo}} excl. VAT a month.',
+          + 'The {{espace}} workspace made up to {{appels_heure}} calls in an hour and {{appels_jour}} in a day to our API over the last seven '
+          + 'days. From {{date}}, the Free plan allows {{limite_heure}} calls an hour and {{limite_jour}} a day. Beyond that, calls will be '
+          + 'refused until the next hour, or until midnight, Paris time.\n\n'
+          + 'To carry on without interruption, the Solo plan allows {{limite_heure_solo}} calls an hour and {{limite_jour_solo}} a day, for '
+          + '{{prix_solo}} excl. VAT a month.',
         bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
       },
     },

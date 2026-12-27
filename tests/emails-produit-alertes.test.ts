@@ -590,7 +590,10 @@ describe('les limites de la Free et du Pro', () => {
   });
 
   it('🔴 les cinq textes du plafond du jour : la limite, quand elle repart, la formule suivante et son bouton, et AUCUN moyen de rester gratuit', () => {
-    const valeurs = { espace: 'A', appels: '4 300', date: '2026-12-29T10:00:00.000Z', limite: '1 000', limite_solo: '5 000', prix_solo: '15 €', lien_offre: 'https://c/offre' };
+    const valeurs = {
+      espace: 'A', appels_heure: '310', appels_jour: '4 300', date: '2026-12-29T10:00:00.000Z', limite: '1 000', limite_solo: '5 000',
+      limite_heure: '100', limite_jour: '1 000', limite_heure_solo: '250', limite_jour_solo: '5 000', prix_solo: '15 €', lien_offre: 'https://c/offre',
+    };
     for (const cle of ['annonce_plafond_appels', 'limite_appels_80', 'limite_appels_100', 'limite_appels_solo_80', 'limite_appels_solo_100'] as const) {
       const m = modeleDe(cle)!;
       expect(m.categorie, cle).toBe('service');
@@ -598,6 +601,7 @@ describe('les limites de la Free et du Pro', () => {
         const texte = JSON.stringify(rendre(m, m.textes[l], valeurs, l));
         expect(texte, `${cle} ${l}`).not.toMatch(/webhook|relis|relire|re-read|polling|poll |moins souvent|less often|écrivez-nous|contact us|continuent|keep arriving/i);
         expect(texte, `${cle} ${l}`).toMatch(/minuit, heure de Paris|midnight, Paris time/);
+        expect(texte, `${cle} ${l}`).not.toMatch(/\{\{|\}\}/);
         expect(texte, `${cle} ${l}`).toContain('https://c/offre');
         expect(texte, `${cle} ${l}`).toMatch(cle.includes('solo') ? /Pro/ : /Solo/);
         if (cle.includes('solo')) expect(texte, `${cle} ${l}`).not.toMatch(/Free/);
@@ -606,10 +610,10 @@ describe('les limites de la Free et du Pro', () => {
     }
     // L'annonce dit le chiffre de l'espace et la date ; les textes validés par Julien, mot pour mot.
     const annonce = rendre(modeleDe('annonce_plafond_appels')!, modeleDe('annonce_plafond_appels')!.textes.fr, valeurs, 'fr');
-    expect(annonce.sujet).toBe('À partir du 29 décembre 2026, 1 000 appels par jour en offre Free');
-    expect(annonce.text).toContain('L’espace A a fait jusqu’à 4 300 appels par jour à notre API ces sept derniers jours. À partir du 29 décembre 2026, l’offre Free en permet 1 000 par jour. Au-delà, les appels seront refusés jusqu’à minuit, heure de Paris.');
+    expect(annonce.sujet).toBe('À partir du 29 décembre 2026, 100 appels par heure et 1 000 par jour en offre Free');
+    expect(annonce.text).toContain('L’espace A a fait jusqu’à 310 appels en une heure et 4 300 en un jour à notre API ces sept derniers jours. À partir du 29 décembre 2026, l’offre Free permet 100 appels par heure et 1 000 par jour. Au-delà, les appels seront refusés jusqu’à l’heure suivante, ou jusqu’à minuit, heure de Paris.');
     // Le prix vient de la grille, écrit avec sa devise (une espace insécable avant « € »).
-    expect(annonce.text).toMatch(/Pour continuer sans interruption, la formule Solo permet 5 000 appels par jour, pour 15\s€ HT par mois\./);
+    expect(annonce.text).toMatch(/Pour continuer sans interruption, la formule Solo permet 250 appels par heure et 5 000 par jour, pour 15\s€ HT par mois\./);
     const atteint = rendre(modeleDe('limite_appels_100')!, modeleDe('limite_appels_100')!.textes.fr, valeurs, 'fr');
     expect(atteint.sujet).toBe('Votre espace a atteint sa limite d’appels du jour');
     expect(atteint.text).toContain('L’espace A a atteint les 1 000 appels à l’API que l’offre Free permet par jour. Les appels sont refusés jusqu’à minuit, heure de Paris.');

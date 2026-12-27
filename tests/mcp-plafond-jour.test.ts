@@ -5,7 +5,7 @@ import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { OUTILS_QUI_DISENT_LE_PLAFOND, refusDuPlafondDuJour, traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
 import { PAGE_TARIFS } from '../src/mcp/vente';
 import { PLAFOND_JOUR_DES_LE, type EtatDuJour } from '../src/auth/plafond-jour';
-import { adresseOffre, lignePlafondDuJour, phrasePlafondDuJour } from '../src/offres/refus';
+import { adresseOffre, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour } from '../src/offres/refus';
 import { DROITS } from '../src/offres/offres';
 import { GardeUsageMemoire } from './aide/usage';
 import { mcpAgenceInerte } from './routes-inertes';
@@ -18,9 +18,11 @@ import { mcpAgenceInerte } from './routes-inertes';
 type Resultat = { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown>; isError: boolean };
 const resultatDe = (r: unknown): Resultat => (r as { result: Resultat }).result;
 
-const EN_COURS: EtatDuJour = { max: 1000, consomme: 812, desLe: null, refuse: false, attenteS: 54_000 };
-const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, refuse: true, attenteS: 54_000 };
-const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, refuse: false, attenteS: null };
+const EN_COURS: EtatDuJour = { max: 1000, consomme: 812, desLe: null, maxHeure: 100, refuse: null, attenteS: 54_000 };
+const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, refuse: 'jour', attenteS: 54_000 };
+/** L'heure de la Free pleine : la garde n'a rien compté (`consomme` inconnu), et l'attente va à la fin de l'heure. */
+const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, refuse: 'heure', attenteS: 1_800 };
+const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, refuse: null, attenteS: null };
 const PERSONNE: ContexteMcp = { tenantId: 't1', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u1', autorisationId: 'a1' }, acces: 'oauth:a1' };
 const CLE: ContexteMcp = { ...PERSONNE, personne: null, acces: 'cle:k1' };
 
@@ -60,6 +62,18 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
     expect(r.structuredContent).toMatchObject({ code: 'plan_limit', action: PAGE_TARIFS });
   });
 
+  it('🔴 le refus de l’HEURE : la phrase de l’heure et sa formule suivante, la même famille, le code du débit pour cause, l’attente jusqu’à la fin de l’heure', () => {
+    const r = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 7, method: 'tools/call' }, HEURE_PLEINE, false));
+    expect(r.isError).toBe(true);
+    expect(r.content[0]!.text).toBe(phrasePlafondDeLHeure(100));
+    expect(r.content[0]!.text).toMatch(/^Limite de l’heure atteinte : 100 appels par heure en offre Free\./);
+    expect(r.structuredContent).toEqual({ code: 'plan_limit', message: phrasePlafondDeLHeure(100), retry_after_s: 1_800, action: adresseOffre(), cause: 'rate_limited' });
+    // Sans vente : la page des tarifs, comme pour le jour.
+    const sans = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 7, method: 'tools/call' }, HEURE_PLEINE, true));
+    expect(JSON.stringify(sans)).not.toContain(adresseOffre());
+    expect(sans.content[0]!.text).toBe(phrasePlafondDeLHeure(100)!.replace(adresseOffre(), PAGE_TARIFS));
+  });
+
   it('un message sans identifiant ne reçoit rien : il n’y a personne à qui répondre', () => {
     expect(refusDuPlafondDuJour({ jsonrpc: '2.0', method: 'tools/call' }, ATTEINT, false)).toBeNull();
     expect(refusDuPlafondDuJour('pas un message', ATTEINT, false)).toBeNull();
@@ -70,6 +84,10 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
     const r = await appeler(deps, { ...CLE, plafondDuJour: ATTEINT }, 'get_plan');
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(phrasePlafondDuJour(1000));
+    // Le refus de l'heure aussi.
+    const heure = await appeler(deps, { ...CLE, plafondDuJour: HEURE_PLEINE }, 'get_plan');
+    expect(heure.isError).toBe(true);
+    expect(heure.content[0]!.text).toBe(phrasePlafondDeLHeure(100));
     expect(lus).toEqual([]);
   });
 });
@@ -86,17 +104,17 @@ describe('la ligne du plafond du jour, redite par trois lectures', () => {
     expect(plan.isError).toBe(false);
     expect(JSON.parse(plan.content[0]!.text)).toEqual({ offre: 'free' });
     expect(plan.content.map((b) => b.text)).toContain(lignePlafondDuJour(EN_COURS));
-    expect(lignePlafondDuJour(EN_COURS)).toMatch(/1.000 appels à l’API et au MCP par jour en offre Free, 812 utilisés aujourd’hui/);
+    expect(lignePlafondDuJour(EN_COURS)).toMatch(/^Plafonds : 100 appels à l’API et au MCP par heure et 1.000 par jour en offre Free, 812 utilisés aujourd’hui/);
     const compte = await appeler(deps, { ...PERSONNE, plafondDuJour: EN_COURS }, 'get_account_status');
     expect(compte.content.map((b) => b.text)).toContain(lignePlafondDuJour(EN_COURS));
   });
 
   it('🔴 en Solo : son plafond de 5 000, et le Pro sans plafond par jour', async () => {
     const { deps } = monter('solo');
-    const etat: EtatDuJour = { max: 5000, consomme: 40, desLe: null, refuse: false, attenteS: 100 };
+    const etat: EtatDuJour = { max: 5000, consomme: 40, desLe: null, maxHeure: 250, refuse: null, attenteS: 100 };
     const textes = (await appeler(deps, { ...CLE, plafondDuJour: etat }, 'get_plan')).content.map((b) => b.text);
     expect(textes).toContain(lignePlafondDuJour(etat));
-    expect(textes.join('\n')).toMatch(/5.000 appels à l’API et au MCP par jour en formule Solo, 40 utilisés aujourd’hui.*Seule l’offre Pro n’a pas de plafond par jour/);
+    expect(textes.join('\n')).toMatch(/250 appels à l’API et au MCP par heure et 5.000 par jour en formule Solo, 40 utilisés aujourd’hui.*Seule l’offre Pro en ouvre 1.000 par heure, sans plafond par jour/);
   });
 
   it('🔴 en Pro : aucun plafond du jour, donc aucune ligne ; le résultat de l’outil reste seul', async () => {
@@ -104,14 +122,14 @@ describe('la ligne du plafond du jour, redite par trois lectures', () => {
     for (const ctx of [CLE, { ...CLE, plafondDuJour: null }]) {
       const plan = await appeler(deps, ctx, 'get_plan');
       expect(plan.content).toHaveLength(1);
-      expect(JSON.stringify(plan)).not.toMatch(/Plafond du jour|par jour/);
+      expect(JSON.stringify(plan)).not.toMatch(/Plafond|par jour|par heure/);
     }
   });
 
   it('🔴 avant le 29 décembre 2026 : la ligne dit à partir de quand la limite s’applique', async () => {
     const { deps } = monter('base');
     const textes = (await appeler(deps, { ...CLE, plafondDuJour: A_VENIR }, 'get_plan')).content.map((b) => b.text).join('\n');
-    expect(textes).toMatch(/À partir du 29 décembre 2026 : 1.000 appels à l’API et au MCP par jour en offre Free/);
+    expect(textes).toMatch(/À partir du 29 décembre 2026 : 100 appels à l’API et au MCP par heure et 1.000 par jour en offre Free/);
   });
 
   it('🔴 sans vente (un client d’OpenAI) : `get_plan` n’existe pas, et la ligne de l’état du compte renvoie à la page des tarifs', async () => {
@@ -120,7 +138,7 @@ describe('la ligne du plafond du jour, redite par trois lectures', () => {
     const plan = await traiterMessage(deps, ctx, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_plan', arguments: {} } });
     expect((plan as { error?: { message: string } }).error?.message).toMatch(/outil inconnu ou non autorisé/);
     const compte = await appeler(deps, ctx, 'get_account_status');
-    const ligne = compte.content.map((b) => b.text).find((t) => t.startsWith('Plafond du jour'));
+    const ligne = compte.content.map((b) => b.text).find((t) => t.startsWith('Plafonds'));
     expect(ligne).toBe(lignePlafondDuJour(EN_COURS).replace(adresseOffre(), PAGE_TARIFS));
     expect(JSON.stringify(compte)).not.toContain(adresseOffre());
     expect(lus).toEqual(['compte']);
@@ -129,7 +147,7 @@ describe('la ligne du plafond du jour, redite par trois lectures', () => {
   it('un outil qui n’est pas de la liste ne porte pas la ligne', async () => {
     const { deps } = monter('base');
     const r = await traiterMessage(deps, { ...CLE, plafondDuJour: EN_COURS }, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
-    expect(JSON.stringify(r)).not.toMatch(/Plafond du jour/);
+    expect(JSON.stringify(r)).not.toMatch(/Plafond/);
   });
 });
 
@@ -164,6 +182,16 @@ describe('par la route `/mcp`, avec l’état que la garde a compté', () => {
     expect(res.isError).toBe(true);
     expect(res.content[0]!.text).toBe(phrasePlafondDuJour(1000));
     expect(res.structuredContent).toMatchObject({ code: 'plan_limit', action: adresseOffre() });
+    expect(lus).toEqual([]);
+  });
+
+  it('🔴 l’HEURE pleine : le même résultat d’outil en erreur, avec la phrase de l’heure, et l’outil n’a PAS été exécuté', async () => {
+    const { r, lus } = await parLaRoute({ etat: HEURE_PLEINE });
+    expect(r.statusCode).toBe(200);
+    const res = resultatDe(r.json());
+    expect(res.isError).toBe(true);
+    expect(res.content[0]!.text).toBe(phrasePlafondDeLHeure(100));
+    expect(res.structuredContent).toMatchObject({ code: 'plan_limit', cause: 'rate_limited', retry_after_s: 1_800 });
     expect(lus).toEqual([]);
   });
 

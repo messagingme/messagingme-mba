@@ -1,8 +1,11 @@
-# Plafond d'appels par jour : 1 000 en Free, 5 000 en Solo
+# Plafonds d'appels de la Free et du Solo : par jour, et par heure
 
 Décisions de Julien du 2026-12-27, après le relevé d'activité des espaces Free reliés :
 
-- **Les valeurs** : 1 000 appels par jour en Free, 5 000 en Solo. Pro, Business et Entreprise : pas de plafond par jour.
+- **Par jour** : 1 000 appels en Free, 5 000 en Solo. Pro, Business et Entreprise : pas de plafond par jour.
+- **Par heure** : 100 appels en Free (500 avant), 250 en Solo (500 avant). Un espace créé depuis moins de 24 heures
+  garde 500 par heure : mesuré sur sept jours, un espace neuf sur quatre dépassait 100 par heure pendant que son IA
+  l'installait, parfois avant d'avoir relié son numéro. Le plafond du jour, lui, vaut dès la première minute.
 - **Ce qui compte** : tous les appels, `/v1` et les appels d'outils de `/mcp` confondus, comme le plafond par minute
   et par heure. Les messages de protocole de `/mcp` restent comptés à part.
 - **Qui** : tous les espaces, ceux d'avant compris.
@@ -32,11 +35,13 @@ la date d'application, relire en production que les espaces au-dessus du plafond
 
 **Lot 1, serveur**
 
-1. La grille : `Limites.appelsJour` (`base` 1 000, `solo` 5 000, les autres `null` = aucun plafond par jour).
+1. La grille : `Limites.appelsJour` (`base` 1 000, `solo` 5 000, les autres `null` = aucun plafond par jour), et
+   `appelsHeure` à 100 en `base` et 250 en `solo`. Jusqu'à la date d'application, les deux gardent leurs 500 par
+   heure (code de transition, à retirer ensuite). Les 24 premières heures d'un espace : 500 par heure.
 2. Le plafond : une troisième fenêtre « jour » dans `PlafondEspace.consommer`, comptée dans la même instruction que la
    minute et l'heure. Jour civil de Paris, comme les quotas (`src/api/quotas.ts`). Elle ne s'applique qu'à partir de la
    date d'application, écrite une fois dans le code, et `API_PLAFOND_JOUR=0` l'éteint pour tous (levier d'urgence).
-3. Le refus : un 429 qui dit le plafond, l'heure de la remise à zéro, et la formule suivante avec son prix et
+3. Le refus, du jour comme de l'heure : un 429 qui dit le plafond, l'heure de la remise à zéro, et la formule suivante avec son prix et
    l'adresse de la page Offre (`src/offres/refus.ts` sait déjà la nommer). `retry-after` vaut l'attente jusqu'à
    minuit. 🔴 Aucun texte du lot (refus, e-mails, annonce) n'indique comment rester sous le plafond sans payer
    (décision de Julien du 2026-12-27) : la seule sortie nommée est la formule payante.

@@ -344,11 +344,11 @@ export const TR: TraductionsEmails = {
       bouton: 'Pro planına geç',
     },
     annonce_plafond_appels: {
-      sujet: '{{date}} tarihinden itibaren Free planında günde {{limite}} çağrı',
+      sujet: '{{date}} tarihinden itibaren Free planında saatte {{limite_heure}}, günde {{limite_jour}} çağrı',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı son yedi günde API’mize günde en fazla {{appels}} çağrı yaptı. {{date}} tarihinden itibaren Free planı günde {{limite}} çağrıya izin verir. Bu sınırın üzerindeki çağrılar, Paris saatiyle gece yarısına kadar reddedilecektir.',
-        'Kesintisiz devam etmek için Solo planı günde {{limite_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}.',
+        '{{espace}} çalışma alanı son yedi günde API’mize bir saatte en fazla {{appels_heure}}, bir günde en fazla {{appels_jour}} çağrı yaptı. {{date}} tarihinden itibaren Free planı saatte {{limite_heure}}, günde {{limite_jour}} çağrıya izin verir. Bu sınırın üzerindeki çağrılar bir sonraki saate veya Paris saatiyle gece yarısına kadar reddedilecektir.',
+        'Kesintisiz devam etmek için Solo planı saatte {{limite_heure_solo}}, günde {{limite_jour_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}.',
       ].join('\n\n'),
       bouton: 'Solo planına geç',
     },

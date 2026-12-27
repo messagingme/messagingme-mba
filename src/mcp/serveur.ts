@@ -1,7 +1,7 @@
 import { outilsPour, RefusOutil, type DepsMcp, type OutilMcp, type PersonneMcp, type SchemaEntree } from './outils';
 import { messageDe } from '../lib/erreur';
 import { rappelDeLAbonnement, rappelDeLaSuiteDuPro } from './outils-numero';
-import { adresseOffre, corpsRefusFonction, lignePlafondDuJour, phrasePlafondDuJour, soloEnVente } from '../offres/refus';
+import { adresseOffre, corpsRefusFonction, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour, soloEnVente } from '../offres/refus';
 import type { EtatDuJour } from '../auth/plafond-jour';
 import { offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
 import { phraseOutilSansObjet, sansObjetSurApplication } from '../application/garde-outils';
@@ -84,10 +84,11 @@ export interface ContexteMcp {
   /** Le catalogue de cet appel, à la place de `OUTILS` : les gestes d'une agence (`src/mcp/agence.ts`). */
   outils?: readonly OutilMcp[];
   /**
-   * L'état du plafond d'appels du JOUR de l'espace, tel que la garde de clé vient de le compter pour CET appel
-   * (`SuiviDuJour`, `src/auth/plafond-espace.ts`). Absent ou `null` : une offre sans plafond du jour, ou un appelant que la
-   * garde ne compte pas (le CSM de la console). Trois lectures le redisent en une ligne (`OUTILS_QUI_DISENT_LE_PLAFOND`) ;
-   * `refuse` : aucun outil ne s'exécute, l'appel rend le refus (`refusDuPlafondDuJour`).
+   * L'état des plafonds d'appels vendus de l'espace (le jour, et l'heure de sa formule), tel que la garde de clé vient de
+   * le compter pour CET appel (`SuiviDuJour`, `src/auth/plafond-espace.ts`). Absent ou `null` : une offre sans plafond du
+   * jour, ou un appelant que la garde ne compte pas (le CSM de la console). Trois lectures le redisent en une ligne
+   * (`OUTILS_QUI_DISENT_LE_PLAFOND`) ; `refuse` (le jour ou l'heure) : aucun outil ne s'exécute, l'appel rend le refus
+   * (`refusDuPlafondDuJour`).
    */
   plafondDuJour?: EtatDuJour | null;
 }
@@ -165,13 +166,18 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
 }
 
 /**
- * Le refus du plafond du jour d'un appel d'outil : un résultat d'outil en erreur, que l'assistant redit à la personne (un
- * 429 nu, son client l'avalerait). La famille `plan_limit` lui dit de proposer la formule, dont l'adresse est dans
- * `action` ; `retry_after_s` dit l'attente jusqu'à minuit de Paris.
+ * Le refus du plafond du jour, ou de l'heure, d'un appel d'outil : un résultat d'outil en erreur, que l'assistant redit à
+ * la personne (un 429 nu, son client l'avalerait). La famille `plan_limit` lui dit de proposer la formule, dont l'adresse
+ * est dans `action` ; `retry_after_s` dit l'attente jusqu'à minuit de Paris, ou jusqu'à la fin de l'heure ; `cause` porte
+ * le code que l'API publique rend pour le même refus (`quota_exceeded` pour le jour, `rate_limited` pour l'heure).
  */
 function refusBrutDuPlafondDuJour(id: string | number, etat: EtatDuJour): ReponseRpc {
-  const r = rendreRefus(phrasePlafondDuJour(etat.max), 'plan_limit', {
-    ...(etat.attenteS === null ? {} : { reessayerDansS: etat.attenteS }), action: adresseOffre(), cause: 'quota_exceeded',
+  const deLHeure = etat.refuse === 'heure' && etat.maxHeure !== null;
+  const phrase = deLHeure
+    ? phrasePlafondDeLHeure(etat.maxHeure!) ?? `trop de requêtes : plafond de l’espace atteint, ${etat.maxHeure} appels par heure`
+    : phrasePlafondDuJour(etat.max);
+  const r = rendreRefus(phrase, 'plan_limit', {
+    ...(etat.attenteS === null ? {} : { reessayerDansS: etat.attenteS }), action: adresseOffre(), cause: deLHeure ? 'rate_limited' : 'quota_exceeded',
   });
   return ok(id, { content: r.content, structuredContent: r.structuredContent, isError: true });
 }
@@ -224,7 +230,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
     case 'tools/call': {
       // 🔴 Le plafond du jour, avant tout : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil.
       // La route le rend déjà (`refusDuPlafondDuJour`) ; cette ligne tient pour tout autre appelant de ce contexte.
-      if (ctx.plafondDuJour?.refuse === true) return refusBrutDuPlafondDuJour(id, ctx.plafondDuJour);
+      if (ctx.plafondDuJour != null && ctx.plafondDuJour.refuse !== null) return refusBrutDuPlafondDuJour(id, ctx.plafondDuJour);
       const params = (m.params ?? {}) as { name?: unknown; arguments?: unknown };
       const nom = typeof params.name === 'string' ? params.name : '';
       const visibles = outilsPour(ctx);

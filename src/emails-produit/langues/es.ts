@@ -344,11 +344,11 @@ export const ES: TraductionsEmails = {
       bouton: 'Pasar a Pro',
     },
     annonce_plafond_appels: {
-      sujet: 'A partir del {{date}}, {{limite}} llamadas al día en el plan Free',
+      sujet: 'A partir del {{date}}, {{limite_heure}} llamadas por hora y {{limite_jour}} al día en el plan Free',
       corps: [
         'Hola,',
-        'El espacio {{espace}} ha hecho hasta {{appels}} llamadas al día a nuestra API en los últimos siete días. A partir del {{date}}, el plan Free permite {{limite}} al día. Por encima de ese límite, las llamadas se rechazarán hasta la medianoche, hora de París.',
-        'Para continuar sin interrupción, el plan Solo permite {{limite_solo}} llamadas al día, por {{prix_solo}} sin IVA al mes.',
+        'El espacio {{espace}} ha hecho hasta {{appels_heure}} llamadas en una hora y {{appels_jour}} en un día a nuestra API en los últimos siete días. A partir del {{date}}, el plan Free permite {{limite_heure}} llamadas por hora y {{limite_jour}} al día. Por encima de ese límite, las llamadas se rechazarán hasta la hora siguiente, o hasta la medianoche, hora de París.',
+        'Para continuar sin interrupción, el plan Solo permite {{limite_heure_solo}} llamadas por hora y {{limite_jour_solo}} al día, por {{prix_solo}} sin IVA al mes.',
       ].join('\n\n'),
       bouton: 'Pasar a Solo',
     },

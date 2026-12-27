@@ -51,8 +51,8 @@ declare module 'fastify' {
     apiClientOauth?: { id: string; hote: string | null; nom: string | null } | null;
     /**
      * L'état du plafond du JOUR de l'espace, posé par la garde sur un appel d'outil de `/mcp` d'une offre qui en a un
-     * (`SuiviDuJour`). 🔴 `refuse` : la garde a laissé passer l'appel SANS l'exécuter ni le refuser, pour que la route le
-     * rende en résultat d'outil ; la route le lit avant tout outil (`src/http/mcp.ts`).
+     * (`SuiviDuJour`). 🔴 `refuse` (par le jour ou par l'heure) : la garde a laissé passer l'appel SANS l'exécuter ni le
+     * refuser, pour que la route le rende en résultat d'outil ; la route le lit avant tout outil (`src/http/mcp.ts`).
      */
     plafondDuJour?: EtatDuJour;
   }

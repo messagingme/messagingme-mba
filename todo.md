@@ -1,5 +1,30 @@
 # todo.md : backlog
 
+## 🟡 Les plafonds d'appels de la Free et du Solo : la transition à retirer, et ce que le lot serveur a laissé (2026-12-27)
+
+Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
+
+- **Du code de transition, à retirer après le 2026-12-29** : `APPELS_HEURE_AVANT_LA_DATE` et sa branche dans
+  `plancherDeLHeure`, `plafondDuJourEnVigueur` et `PLAFOND_JOUR_DES_LE`, les branches « avant la date » de
+  `PlafondEspace.consommer` (l'état `desLe`) et de `lignePlafondDuJour` (« À partir du… »), `appelsDuJourEnVigueur`
+  (qui redevient `appelsDuJour`), les tests « avant la date », et dans la doc publique `BORNES.plafondJourDesLe` et la
+  phrase « À partir du 29 décembre 2026 » (`web/app/developers/api/reference/page.tsx`, puis `npm run doc:md`).
+- **La route `/ops/appels` et son écran ne sont pas faits.** Le serveur compte et garde déjà (l'heure 8 jours, le jour
+  35, `src/auth/plafond-jour.ts`) : la route lira par `lister` sous `PREFIXE_HEURES_D_APPELS` et
+  `PREFIXE_JOURS_D_APPELS`, classe `session-ops`, au registre et dans l'auto-attaque comme ses voisines. Par espace : la
+  moyenne par jour sur sept jours pleins, le pic sur une heure et son instant, les jours et les heures au-dessus des
+  plafonds, les plafonds effectifs (le plancher du premier jour compris, `plancherDeLHeure`).
+- **La page Offre de la console** (lot 2) ne montre pas encore les appels par heure et par jour : c'est là que mène le
+  lien des refus et des e-mails. `web/lib/offre.ts` lit déjà `appelsJour`.
+- **La fiche publique « Choisir mon offre »** et la section « Offres » de `features.md` disent encore que le Solo a
+  « les limites de la Free, sauf trois » : ses appels par heure et par jour sont la quatrième. À reprendre avec la
+  vitrine (`npm run vitrine:aide`, versions traduites), et la page des tarifs.
+- **Un réglage du plafond du jour par espace** dans `/ops` (une migration) ; d'ici là, l'offre d'un espace s'y change.
+  L'écran des limites de `/ops` montre l'heure de la grille, pas le plancher d'un espace de moins de 24 heures.
+- **La FAQ du plugin** (`src/aide/faq.ts`) ne dit rien des plafonds d'appels.
+- **Une clé de `/v1` chez le client d'une agence** reçoit, au refus, notre formule et notre adresse d'offre, comme tout
+  refus d'offre de `/v1` ; `/mcp` et les e-mails sont à sa marque ou muets.
+
 ## 🔴 Au 1er janvier 2027 : la grille de Meta et le taux du dollar du simulateur de coûts
 
 La copie de la vitrine date du 2026-10-01 et le taux du 2026-12-15. Rien ne signale qu'ils ont vieilli. Si Meta publie une

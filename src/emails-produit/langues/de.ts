@@ -344,11 +344,11 @@ export const DE: TraductionsEmails = {
       bouton: 'Zu Pro wechseln',
     },
     annonce_plafond_appels: {
-      sujet: 'Ab dem {{date}}: {{limite}} Aufrufe pro Tag im Free-Tarif',
+      sujet: 'Ab dem {{date}}: {{limite_heure}} Aufrufe pro Stunde und {{limite_jour}} pro Tag im Free-Tarif',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat in den letzten sieben Tagen bis zu {{appels}} Aufrufe pro Tag an unsere API gesendet. Ab dem {{date}} erlaubt der Free-Tarif {{limite}} pro Tag. Darüber hinaus werden Aufrufe bis Mitternacht (Pariser Zeit) abgelehnt.',
-        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_solo}} Aufrufe pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
+        'Der Arbeitsbereich {{espace}} hat in den letzten sieben Tagen bis zu {{appels_heure}} Aufrufe in einer Stunde und {{appels_jour}} an einem Tag an unsere API gesendet. Ab dem {{date}} erlaubt der Free-Tarif {{limite_heure}} Aufrufe pro Stunde und {{limite_jour}} pro Tag. Darüber hinaus werden Aufrufe bis zur nächsten Stunde oder bis Mitternacht (Pariser Zeit) abgelehnt.',
+        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_heure_solo}} Aufrufe pro Stunde und {{limite_jour_solo}} pro Tag, für {{prix_solo}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Zu Solo wechseln',
     },

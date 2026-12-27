@@ -531,7 +531,7 @@ Que faire : Prendre une clé neuve pour un corps différent.
 
 ### `rate_limited` 429
 
-Débit dépassé, ici ou chez Meta (limite ou panne passagère de Meta) : attendez la durée de retry-after.
+Débit dépassé, ici ou chez Meta (limite ou panne passagère de Meta) : attendez la durée de retry-after. Sur le plafond par heure d’une formule Free ou Solo, upgradeUrl mène à la page de l’offre.
 
 Que faire : Attendre retry-after secondes, puis réessayer.
 

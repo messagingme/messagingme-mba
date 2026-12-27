@@ -254,7 +254,8 @@ describe('la route d’exploitation /ops/plafond-api/:tenantId', () => {
     const res = await server.inject({ method: 'GET', url: `/ops/plafond-api/${T1}`, headers: ops });
     expect(res.json()).toMatchObject({
       minute: { reglage: null, defaut: 30, effectif: 30 },
-      heure: { reglage: null, defaut: 500, effectif: 500 },
+      // L'heure de la grille (100 depuis le 2026-12-27) : l'écran ne montre pas le plancher d'un espace de moins de 24 heures.
+      heure: { reglage: null, defaut: 100, effectif: 100 },
       modelesJour: { reglage: null, defaut: 500, effectif: 500 },
       reponsesJour: { reglage: null, defaut: 2000, effectif: 2000 },
       fichesJour: { reglage: null, defaut: 300, effectif: 300 },

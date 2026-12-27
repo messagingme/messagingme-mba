@@ -90,7 +90,7 @@ function Reference() {
           <li>{t('Un plafond d’appels par minute et par heure, selon l’offre de l’espace.', 'A cap on calls per minute and per hour, set by the workspace’s plan.')}</li>
           <li>{t('Partagé par toutes les clés de l’espace et le serveur MCP, où seul un appel d’outil compte.', 'Shared by all the workspace’s keys and the MCP server, where only a tool call counts.')}</li>
           <li>{t(`Un appel compte pour un, quel que soit son volume (${BORNES.contactsParLot} fiches en un lot : un appel).`, `A call counts as one whatever its size (${BORNES.contactsParLot} records at once: one call).`)}</li>
-          <li>{t('Plafond par minute et par heure relevé pour un espace : sur demande.', 'Higher per-minute and per-hour limit for a workspace: on request.')}</li>
+          <li>{t('En Pro, Business et Entreprise : plafond par minute et par heure relevé sur demande.', 'On Pro, Business and Enterprise: higher per-minute and per-hour limit on request.')}</li>
         </Liste>
         <p>{t('Chaque réponse comptée porte, en en-têtes, le compteur de minute ou d’heure le plus proche de son plafond :', 'Every counted response carries, in headers, the minute or hour counter closest to its limit:')}</p>
         <Tableau
@@ -106,18 +106,19 @@ function Reference() {
           <li>{t('Au dépassement :', 'On overflow:')}{' '}<Refus c="rate_limited" />{t('. Un appel refusé ne compte pas.', '. A refused call does not count.')}</li>
           <li>{t('Clé inconnue (401) : aucun de ces en-têtes.', 'Unknown key (401): none of these headers.')}</li>
         </Liste>
-        <p id="plafond-du-jour">{t(`À partir du ${jourLisible(BORNES.plafondJourDesLe, 'fr')}, un plafond d’appels par JOUR s’y ajoute, selon la formule de l’espace :`, `From ${jourLisible(BORNES.plafondJourDesLe, 'en')}, a DAILY cap on calls is added, set by the workspace’s plan:`)}</p>
+        <p id="plafond-du-jour">{t(`À partir du ${jourLisible(BORNES.plafondJourDesLe, 'fr')}, les formules Free et Solo ont un plafond d’appels par heure et un plafond par JOUR :`, `From ${jourLisible(BORNES.plafondJourDesLe, 'en')}, the Free and Solo plans have an hourly cap and a DAILY cap on calls:`)}</p>
         <Tableau
-          entetes={[t('Formule', 'Plan'), t('Appels par jour', 'Calls per day')]}
+          entetes={[t('Formule', 'Plan'), t('Appels par heure', 'Calls per hour'), t('Appels par jour', 'Calls per day')]}
           lignes={[
-            { cle: 'free', cellules: ['Free', String(BORNES.appelsJourFree)] },
-            { cle: 'solo', cellules: ['Solo', String(BORNES.appelsJourSolo)] },
-            { cle: 'pro', cellules: [t('Pro, Business, Entreprise', 'Pro, Business, Enterprise'), t('Aucun plafond par jour', 'No daily cap')] },
+            { cle: 'free', cellules: ['Free', String(BORNES.appelsHeureFree), String(BORNES.appelsJourFree)] },
+            { cle: 'solo', cellules: ['Solo', String(BORNES.appelsHeureSolo), String(BORNES.appelsJourSolo)] },
+            { cle: 'pro', cellules: [t('Pro, Business, Entreprise', 'Pro, Business, Enterprise'), t('Selon l’offre', 'Set by the plan'), t('Aucun plafond par jour', 'No daily cap')] },
           ]}
         />
         <Liste>
-          <li>{t('Il compte chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.', 'It counts every /v1 call and every MCP server tool call, across all the workspace’s keys.')}</li>
-          <li>{t('Remise à zéro à minuit, heure de Paris.', 'Reset at midnight, Paris time.')}</li>
+          <li>{t('Ils comptent chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.', 'They count every /v1 call and every MCP server tool call, across all the workspace’s keys.')}</li>
+          <li>{t('L’heure se remet à zéro à l’heure pleine, le jour à minuit, heure de Paris.', 'The hour resets on the hour, the day at midnight, Paris time.')}</li>
+          <li>{t(`Un espace créé depuis moins de 24 heures garde ${BORNES.appelsHeurePremierJour} appels par heure ; son plafond du jour s’applique dès sa création.`, `A workspace created less than 24 hours ago keeps ${BORNES.appelsHeurePremierJour} calls per hour; its daily cap applies from its creation.`)}</li>
         </Liste>
         <p>{t('Chaque réponse comptée d’une formule qui a un plafond du jour le dit dans trois en-têtes à lui :', 'Every counted response of a plan with a daily cap says it in three headers of its own:')}</p>
         <Tableau
@@ -129,8 +130,9 @@ function Reference() {
           ]}
         />
         <Liste>
-          <li>{t('Plafond atteint :', 'Cap reached:')}{' '}<Refus c="quota_exceeded" />{t(', avec retry-after jusqu’à minuit et upgradeUrl, l’adresse de la page Offre. Par le serveur MCP, ce refus est le résultat de l’outil.', ', with retry-after until midnight and upgradeUrl, the address of the Plan page. Through the MCP server, this refusal is the tool’s result.')}</li>
-          <li>{t('Ce plafond ne se relève qu’en changeant de formule, sur la page Offre de la console :', 'This cap is only raised by changing plan, on the console’s Plan page:')}{' '}<C>https://console.messagingme.app/offre</C></li>
+          <li>{t('Heure atteinte :', 'Hourly cap reached:')}{' '}<Refus c="rate_limited" />{t(', avec retry-after jusqu’à la fin de l’heure et upgradeUrl, l’adresse de la page Offre.', ', with retry-after until the end of the hour and upgradeUrl, the address of the Plan page.')}</li>
+          <li>{t('Jour atteint :', 'Daily cap reached:')}{' '}<Refus c="quota_exceeded" />{t(', avec retry-after jusqu’à minuit et upgradeUrl. Par le serveur MCP, ces deux refus sont le résultat de l’outil.', ', with retry-after until midnight and upgradeUrl. Through the MCP server, both refusals are the tool’s result.')}</li>
+          <li>{t('Ces plafonds ne se relèvent qu’en changeant de formule, sur la page Offre de la console :', 'These caps are only raised by changing plan, on the console’s Plan page:')}{' '}<C>https://console.messagingme.app/offre</C></li>
         </Liste>
         <p id="quotas">{t('En plus du débit, des quotas QUOTIDIENS par espace comptent le travail DEMANDÉ (un destinataire écarté ensuite compte quand même), en trois familles qui se comptent à part :', 'On top of the rate limit, DAILY quotas per workspace count the work REQUESTED (a recipient skipped later still counts), in three families counted separately:')}</p>
         <Tableau

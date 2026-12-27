@@ -573,7 +573,7 @@ export const CODES_DOCUMENTES = [
   { code: 'idempotency_key_required', statut: 400, ecart: false, quoi: ['Clé d’idempotence absente (en-tête ou corps).', 'Idempotency key missing (header or body).'] },
   { code: 'idempotency_in_progress', statut: 409, ecart: false, quoi: ['Un envoi avec cette clé est en cours.', 'A send with this key is in progress.'] },
   { code: 'idempotency_key_reused', statut: 422, ecart: false, quoi: ['Cette clé a déjà servi pour un autre corps.', 'This key was already used for a different body.'] },
-  { code: 'rate_limited', statut: 429, ecart: false, quoi: ['Débit dépassé, ici ou chez Meta (limite ou panne passagère de Meta) : attendez la durée de retry-after.', 'Rate limit exceeded, here or at Meta (a temporary Meta limit or outage): wait for retry-after.'] },
+  { code: 'rate_limited', statut: 429, ecart: false, quoi: ['Débit dépassé, ici ou chez Meta (limite ou panne passagère de Meta) : attendez la durée de retry-after. Sur le plafond par heure d’une formule Free ou Solo, upgradeUrl mène à la page de l’offre.', 'Rate limit exceeded, here or at Meta (a temporary Meta limit or outage): wait for retry-after. On the hourly cap of a Free or Solo plan, upgradeUrl leads to the plan page.'] },
   { code: 'quota_exceeded', statut: 429, ecart: false, quoi: ['Quota quotidien de l’espace atteint (modèles, réponses ou fiches écrites), ou dépassé par ce lot : retry-after donne l’attente jusqu’à minuit, heure de Paris. Un lot plus petit peut encore passer. Ou plafond d’appels du jour de la formule atteint : upgradeUrl mène à la page de l’offre.', 'Daily workspace quota reached (templates, replies or written contacts), or exceeded by this request: retry-after gives the wait until midnight, Paris time. A smaller request may still go through. Or the plan’s daily call cap is reached: upgradeUrl leads to the plan page.'] },
   { code: 'plan_feature_unavailable', statut: 402, ecart: false, quoi: ['Cette fonction n’est pas comprise dans l’offre de l’espace : upgradeUrl mène à la page de l’offre.', 'This feature is not included in the workspace plan: upgradeUrl leads to the plan page.'] },
   { code: 'plan_limit_reached', statut: 402, ecart: true, quoi: ['Une limite de l’offre de l’espace est atteinte (contacts, modèles du mois…) : upgradeUrl mène à la page de l’offre. Les réponses dans la fenêtre de 24 h ne sont jamais concernées.', 'A workspace plan limit is reached (contacts, templates this month…): upgradeUrl leads to the plan page. Replies within the 24-hour window are never affected.'] },
@@ -619,11 +619,15 @@ export const BORNES = {
    */
   quotaFichesJour: 20000,
   /**
-   * Le plafond d'appels par JOUR (plan du 2026-12-27) : celui de la Free et celui du Solo, et le jour de Paris où il
-   * s'applique. 🔴 Lui est PUBLIC, à l'inverse des plafonds par minute et par heure (décision de Julien du 2026-12-27) : qui
-   * utilise l'API doit savoir sa limite du jour, et que seule la formule suivante en ouvre plus. Tenus égaux à la grille
-   * (`DROITS`) et à `PLAFOND_JOUR_DES_LE` par `tests/api-exemples.test.ts`.
+   * Les plafonds d'appels par HEURE et par JOUR de la Free et du Solo (plan du 2026-12-27), les 500 appels par heure
+   * d'un espace de moins de 24 heures, et le jour de Paris où ils s'appliquent. 🔴 Eux sont PUBLICS, à l'inverse des
+   * plafonds par minute et de l'heure des autres formules (décision de Julien du 2026-12-27) : qui utilise l'API doit
+   * savoir ses limites, et que seule la formule suivante en ouvre plus. Tenus égaux à la grille (`DROITS`), à
+   * `APPELS_HEURE_PREMIER_JOUR` et à `PLAFOND_JOUR_DES_LE` par `tests/api-exemples.test.ts`.
    */
+  appelsHeureFree: 100,
+  appelsHeureSolo: 250,
+  appelsHeurePremierJour: 500,
   appelsJourFree: 1000,
   appelsJourSolo: 5000,
   plafondJourDesLe: '2026-12-29',

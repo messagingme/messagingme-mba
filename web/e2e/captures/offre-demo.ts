@@ -20,7 +20,7 @@ export const LIMITES_DEMO = {
   free: {
     utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
-    stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
+    stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
   },
   pro: {
     utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,

@@ -111,6 +111,8 @@ export interface Limites {
    * à part des messages de protocole (`src/auth/plafond-espace.ts`). 🔴 Ici `null` ne veut PAS dire « la configuration »,
    * comme pour la minute et l'heure : il veut dire AUCUN plafond par jour. Relire une liste une fois par minute fait 1 440
    * appels par jour sans jamais toucher le plafond horaire : c'est la limite qui fait la marche entre la Free et le Solo.
+   * Les appels par HEURE de ces deux formules se vendent avec lui (100 en Free, 250 en Solo) : leur refus nomme la formule
+   * suivante, et un espace de moins de 24 heures garde 500 appels par heure (`src/auth/plafond-jour.ts`).
    */
   appelsJour: number | null;
   /**
@@ -164,21 +166,23 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
-      stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
+      stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
     },
   },
   /**
    * Le Solo (spec du 2026-12-16, décisions de Julien) : tout ce qu'ouvre le Pro, avec les limites de la Free sauf quatre
    * (250 contacts, 50 % de commission, sans badge, 25 Mo de médiathèque). On passe au Pro parce qu'on grandit (un
    * collègue, des contacts), jamais pour un cadenas. Ni siège, ni pack, ni option Ligne de crédit, ni numéro inclus.
-   * Les limites invisibles (clés, appels, quotas du jour) sont celles de la Free : un choix de Claude relu dans la spec.
+   * Les limites invisibles (clés, appels par minute, quotas du jour) sont celles de la Free : un choix de Claude relu dans
+   * la spec. Depuis le 2026-12-27 (décision de Julien), ses appels par heure et par jour sont au-dessus de ceux de la Free
+   * (250 et 5 000, pour 100 et 1 000) : c'est la marche que franchit un espace qui intègre l'API.
    */
   solo: {
     fonctions: new Set<Fonction>(FONCTIONS_PRO),
     limites: {
       utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
-      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
+      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 250, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
     },
   },
   pro: {

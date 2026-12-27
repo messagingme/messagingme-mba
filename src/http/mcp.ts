@@ -101,10 +101,11 @@ export function registerMcp(
     const parole = await paroleDe(tenantId);
     const { personne } = ctx;
     const dUneAgence = personne !== null && (await deps.offres.offreDe(tenantId)).agence?.role === 'agence';
-    // 🔴 Le plafond du jour atteint : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil que
-    // l'assistant redit, avant tout outil et avant le détour d'une agence. La parole d'un marchand s'y applique ensuite.
+    // 🔴 Le plafond du jour, ou de l'heure, atteint : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en
+    // résultat d'outil que l'assistant redit, avant tout outil et avant le détour d'une agence. La parole d'un marchand
+    // s'y applique ensuite.
     const duJour = req.plafondDuJour;
-    const brute = duJour?.refuse === true
+    const brute = duJour != null && duJour.refuse !== null
       ? refusDuPlafondDuJour(corps, duJour, ctx.sansVente === true)
       : dUneAgence ? await traiterPourUneAgence(deps, agence, { ...ctx, personne }, corps) : await traiterMessage(deps, ctx, corps);
     const reponse = parole === null ? brute : reponseDuMarchand(corps, brute, parole);

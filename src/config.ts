@@ -281,8 +281,9 @@ export const schema = z.object({
   /**
    * Le levier d'urgence du plafond d'appels par JOUR (`Limites.appelsJour`, `src/auth/plafond-jour.ts`) : 1 000 appels par
    * jour civil de Paris en Free, 5 000 en Solo, aucun au-delà, et c'est la grille des offres qui le décide. `0` l'éteint
-   * pour TOUS les espaces, sans déployer. 🔴 Ce n'est PAS un plafond : toute autre valeur laisse la grille décider, et
-   * `2000` ici ne donne 2 000 appels à personne.
+   * pour TOUS les espaces, sans déployer, et rend avec lui à la Free et au Solo leurs 500 appels par heure d'avant (100 et
+   * 250 dans la grille), et arrête le comptage de suivi (`src/auth/plafond-jour.ts`) : le retour arrière du lot tient dans cette seule variable. 🔴 Ce n'est PAS un
+   * plafond : toute autre valeur laisse la grille décider, et `2000` ici ne donne 2 000 appels à personne.
    */
   API_PLAFOND_JOUR: z.coerce.number().int().min(0).default(1),
   /**

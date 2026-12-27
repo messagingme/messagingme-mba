@@ -63,45 +63,63 @@ const cles: ApiKeyLookup = {
   touchLastUsed: async () => {},
 };
 
-/** La garde de production sur un compteur et une horloge de test, avec les plafonds de l'offre Free. */
-function monter(o: { reglage?: ReglagePlafondApi; defauts?: { minute: number; heure: number }; relais?: number } = {}) {
+/**
+ * La garde de production sur un compteur et une horloge de test, avec les plafonds de l'offre Free. 🔴 L'horloge de test
+ * est aussi celle du plafond (janvier 2027) : la Free y a sa grille d'après le 2026-12-29, 100 appels par heure et son
+ * plafond du jour. Sur l'horloge du poste, ces cas changeraient de résultat le jour où le plafond s'applique.
+ */
+function monter(o: { reglage?: ReglagePlafondApi; defauts?: { minute: number; heure: number; jour?: number }; relais?: number } = {}) {
   let t = 1_800_000_000_000;
   const now = () => t;
   const compteur = new CompteurDebitMemoire(now);
   const espace = new PlafondEspace(
     o.defauts ?? { minute: 60, heure: 1000 }, { reglage: async () => o.reglage ?? SANS_REGLAGE }, compteur, plafondGlobalEteint(),
-    { limitesApi: async () => DROITS.base.limites },
+    { limitesApi: async () => DROITS.base.limites }, now,
   );
   const garde = makeRequireApiKey(cles, { espace, relais: new RateLimiter(o.relais ?? 1000, 60_000, now) }, new RateLimiter(1000, 60_000, now), aucunJetonOauth);
   const recevoir = async (corps: unknown, r: { route?: string; methode?: string; cle?: string } = {}) => {
-    const etat: { code: number | null; corps: unknown; entetes: Record<string, string> } = { code: null, corps: undefined, entetes: {} };
+    const etat: { code: number | null; corps: unknown; entetes: Record<string, string>; plafondDuJour?: FastifyRequest['plafondDuJour'] } = { code: null, corps: undefined, entetes: {} };
     const reply = {
       code(c: number) { etat.code = c; return reply; },
       header(k: string, v: string) { etat.entetes[k.toLowerCase()] = v; return reply; },
       async send(b: unknown) { etat.corps = b; return reply; },
     };
-    await garde({
+    const req = {
       headers: { authorization: `Bearer ${r.cle ?? CLE}` }, method: r.methode ?? 'POST', routeOptions: { url: r.route ?? '/mcp' }, body: corps,
-    } as unknown as FastifyRequest, reply as unknown as FastifyReply);
+    } as unknown as FastifyRequest;
+    await garde(req, reply as unknown as FastifyReply);
+    // L'état des plafonds vendus que la garde remet à la route `/mcp` (un refus de l'heure ou du jour s'y rend en résultat d'outil).
+    etat.plafondDuJour = req.plafondDuJour;
     return etat;
   };
   return { recevoir, compteur, avancer: (ms: number) => { t += ms; } };
 }
 
 describe('le plafond de chaque famille, par la garde de clé, en Free', () => {
-  it('🔴 une IA qui rouvre sa session à chaque appel garde ses 500 appels d’outils par heure ; le 501e est refusé par le plafond d’appels', async () => {
-    expect(DROITS.base.limites).toMatchObject({ appelsMinute: 30, appelsHeure: 500 });
+  it('🔴 une IA qui rouvre sa session à chaque appel garde ses 100 appels d’outils par heure ; le 101e est refusé par le plafond de l’heure', async () => {
+    expect(DROITS.base.limites).toMatchObject({ appelsMinute: 30, appelsHeure: 100 });
     const { recevoir, avancer } = monter();
-    for (let i = 1; i <= 500; i += 1) {
-      for (const message of [INITIALISER, NOTIFICATION, APPELER]) expect((await recevoir(message)).code, `action ${i}, ${message.method}`).toBeNull();
+    for (let i = 1; i <= 100; i += 1) {
+      for (const message of [INITIALISER, NOTIFICATION, APPELER]) {
+        const r = await recevoir(message);
+        expect(r.code, `action ${i}, ${message.method}`).toBeNull();
+        expect(r.plafondDuJour?.refuse ?? null, `action ${i}, ${message.method}`).toBeNull();
+      }
       avancer(7_000);
     }
     expect((await recevoir(INITIALISER)).code).toBeNull();
     expect((await recevoir(NOTIFICATION)).code).toBeNull();
+    // Le 101e appel d'outil : l'heure de la Free est pleine. Sur `/mcp`, la garde ne rend pas de 429 : elle remet le refus à
+    // la route, qui le rend en résultat d'outil avec la formule suivante (`tests/mcp-plafond-jour.test.ts`).
     const refus = await recevoir(APPELER);
-    expect(refus.code).toBe(429);
-    expect(refus.corps).toEqual({ error: 'trop de requêtes : plafond de l’espace atteint, 500 appels par heure', code: 'rate_limited' });
-    expect(refus.entetes).toMatchObject({ 'retry-after': '100', 'x-ratelimit-limit': '500', 'x-ratelimit-remaining': '0' });
+    expect(refus.code).toBeNull();
+    expect(refus.plafondDuJour).toMatchObject({ refuse: 'heure', maxHeure: 100, attenteS: 3600 - 700 });
+    expect(refus.entetes).toMatchObject({ 'x-ratelimit-limit': '100', 'x-ratelimit-remaining': '0' });
+    // Le même espace par `/v1` reçoit le 429, sous le code du débit, avec la formule qui en ouvre plus.
+    const v1 = await recevoir(undefined, { route: '/v1/conversations', methode: 'GET' });
+    expect(v1.code).toBe(429);
+    expect(v1.corps).toMatchObject({ code: 'rate_limited', limite: 'appelsHeure', max: 100 });
+    expect(v1.entetes).toMatchObject({ 'retry-after': String(3600 - 700), 'x-ratelimit-limit': '100', 'x-ratelimit-remaining': '0' });
   });
 
   it('🔴 le protocole a son plafond, trois fois celui des appels, refusé avec SON message, sans rien prendre aux appels', async () => {
@@ -140,7 +158,8 @@ describe('le plafond de chaque famille, par la garde de clé, en Free', () => {
     const regle = monter({ reglage: { ...SANS_REGLAGE, minute: 2 } });
     for (let i = 0; i < 6; i += 1) expect((await regle.recevoir(INITIALISER)).code).toBeNull();
     expect((await regle.recevoir(INITIALISER)).corps).toMatchObject({ error: expect.stringContaining('6 par minute') });
-    const eteint = monter({ defauts: { minute: 0, heure: 0 } });
+    // Les trois leviers à 0 : la minute, l'heure, et le jour, qui a le sien (`API_PLAFOND_JOUR`).
+    const eteint = monter({ defauts: { minute: 0, heure: 0, jour: 0 } });
     for (let i = 0; i < 200; i += 1) expect((await eteint.recevoir(INITIALISER)).code).toBeNull();
     expect(await eteint.compteur.lister('api.', 3_600_000)).toEqual([]);
   });
@@ -153,9 +172,10 @@ describe('le plafond de chaque famille, par la garde de clé, en Free', () => {
         return { accepte: true, maintenantMs: 0, fenetres: c.map((x) => ({ cle: x.cle, max: x.max, pleine: false, compte: 1, finMs: 1 })) };
       },
       lister: async () => [],
-    }, plafondGlobalEteint(), { limitesApi: async () => DROITS.base.limites });
+    }, plafondGlobalEteint(), { limitesApi: async () => DROITS.base.limites }, () => 1_800_000_000_000);
     expect(await espace.consommer('t1', {} as FastifyReply, 'protocole')).toBe(true);
-    expect(vus).toEqual([2_147_483_647, 1500]);
+    // La minute réglée, l'heure de la Free (100, trois fois), et le jour, compté sans plafond dans le compteur.
+    expect(vus).toEqual([2_147_483_647, 300, null]);
   });
 
   it('la clé du relais garde son compteur par clé, quel que soit le corps', async () => {

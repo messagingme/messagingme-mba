@@ -8,20 +8,21 @@ const MO = 1024 * 1024;
 /**
  * LA GRILLE DES OFFRES (lot 6, spec `docs/superpowers/specs/2026-10-07-offres-et-limites-design.md`, § 1). Le tableau de
  * ce test EST la grille de la spec : une valeur qui bouge dans le code sans bouger ici, ou l'inverse, rend le test rouge.
- * `null` veut dire « sans limite ». `appelsJour` (plan du 2026-12-27) : 1 000 appels par jour en Free, 5 000 en Solo, et
- * aucun plafond par jour au-delà.
+ * `null` veut dire « sans limite ». Les appels qui se vendent (plan du 2026-12-27) : 100 appels par heure et 1 000 par jour
+ * en Free, 250 et 5 000 en Solo ; au-delà, l'heure d'avant et aucun plafond par jour.
  */
 const GRILLE: Record<Offre, Limites> = {
   base: {
     utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
-    stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
+    stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
   },
-  // Le Solo (spec du 2026-12-16) : les limites de la Free, sauf 250 contacts, 50 % de commission, sans badge, 25 Mo.
+  // Le Solo (spec du 2026-12-16) : les limites de la Free, sauf 250 contacts, 50 % de commission, sans badge, 25 Mo, et
+  // depuis le 2026-12-27 ses appels par heure et par jour (250 et 5 000).
   solo: {
     utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
-    stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 500, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
+    stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 250, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
   },
   pro: {
     utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,

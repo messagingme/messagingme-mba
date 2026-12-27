@@ -36,6 +36,12 @@ export interface OffreEspace {
    * le sien), ou ni l'un ni l'autre. Requis : l'oublier ouvrirait les achats chez un marchand sans rien signaler.
    */
   agence: AgenceDeLEspace;
+  /**
+   * La création de l'espace, lue avec son offre pour ne rien coûter de plus : le plafond d'appels par heure d'un espace de
+   * moins de 24 heures la lit à chaque appel, dans ce cache (`src/auth/plafond-espace.ts`). Absente ou `null` (un espace
+   * inconnu, une offre illisible) : un espace ancien, sans la marge du premier jour.
+   */
+  creeLe?: Date | null;
 }
 
 /** `marque` : celle de l'agence, validée et servie (0377), dont la console d'un marchand s'habille ; `null` sans elle. */
@@ -61,9 +67,10 @@ export class PgOffresStore implements SourceOffres {
       sieges: number | null; packs_contacts: number | null; periodicite: 'mois' | 'an' | null; business_utilisateurs: number | null;
       business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; agence_suspendue: boolean | null;
       agence_support: boolean | null; agence_widget: boolean | null;
-      marque: LignePublique | null;
+      marque: LignePublique | null; cree_le: Date | null;
     }>(
       `select offre_de_l_espace($1::uuid) as offre,
+              (select t.created_at from tenants t where t.id = $1::uuid) as cree_le,
               ${PACKS_BUSINESS_VIVANTS_SQL('$1::uuid')} as packs_business,
               (select t.entreprise_utilisateurs from tenants t where t.id = $1::uuid) as entreprise_utilisateurs,
               (select t.business_utilisateurs from tenants t where t.id = $1::uuid) as business_utilisateurs,
@@ -118,6 +125,7 @@ export class PgOffresStore implements SourceOffres {
       pro,
       business,
       agence,
+      creeLe: l?.cree_le ?? null,
     };
   }
 

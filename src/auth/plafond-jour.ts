@@ -40,8 +40,57 @@ export function plafondDuJourEnVigueur(instantMs: number): boolean {
   return jourEtBornes(instantMs).jour >= PLAFOND_JOUR_DES_LE;
 }
 
+/**
+ * LE PLAFOND PAR HEURE QUI SE VEND AVEC LUI (décision de Julien du 2026-12-27) : 100 appels par heure en Free, 250 en Solo
+ * (`Limites.appelsHeure`), dont le refus nomme la formule suivante, comme celui du jour.
+ *
+ * Un espace de MOINS DE 24 HEURES garde 500 appels par heure, en Free comme en Solo : mesuré sur la production, un espace
+ * neuf sur quatre dépassait 100 appels par heure pendant que son IA l'installait. Le plafond du jour, lui, vaut dès la
+ * première minute. La création de l'espace se lit avec son offre, dans le cache des offres (`OffreEspace.creeLe`).
+ */
+export const APPELS_HEURE_PREMIER_JOUR = 500;
+export const PREMIER_JOUR_MS = 24 * 3_600_000;
+
+/**
+ * ⚠️ TRANSITION, À RETIRER après le 2026-12-29 (`todo.md`) : avant `PLAFOND_JOUR_DES_LE`, la Free et le Solo gardent les
+ * 500 appels par heure qu'ils avaient. Passé ce jour, cette constante, `plafondDuJourEnVigueur` et les branches « avant
+ * la date » de `PlafondEspace.consommer` ne servent plus.
+ */
+export const APPELS_HEURE_AVANT_LA_DATE = 500;
+
+/**
+ * Le plancher du plafond par heure d'un espace à cet instant : celui d'avant la date d'application, celui de son premier
+ * jour, ou aucun (0). Il ne RELÈVE que les formules dont la grille est plus basse : un Pro garde ses 1 000.
+ *
+ * `eteint` : le levier d'urgence (`API_PLAFOND_JOUR=0`) rend AUSSI l'heure d'avant à la Free et au Solo. Le retour
+ * arrière du lot tient ainsi dans une variable : sans lui, éteindre le jour laisserait l'heure à 100, à défaire par un
+ * déploiement de code pendant que des intégrations sont refusées.
+ */
+export function plancherDeLHeure(instantMs: number, creeLe: Date | null | undefined, eteint = false): number {
+  if (eteint) return APPELS_HEURE_PREMIER_JOUR;
+  if (!plafondDuJourEnVigueur(instantMs)) return APPELS_HEURE_AVANT_LA_DATE;
+  return creeLe != null && instantMs - creeLe.getTime() < PREMIER_JOUR_MS ? APPELS_HEURE_PREMIER_JOUR : 0;
+}
+
 /** Le préfixe des clés des appels (`FAMILLES.appel`, `plafond-espace.ts`) : celui que lit qui montre le compte du jour. */
 export const PREFIXE_APPELS = 'api.';
+
+/**
+ * LE SUIVI DES APPELS (décision de Julien du 2026-12-27) : le jour et l'heure de CHAQUE espace se comptent sur chaque appel
+ * à l'API et au MCP (la famille des appels, pas le protocole), quelle que soit sa formule et dès avant la date
+ * d'application. Là où aucun plafond ne s'applique, le compteur compte sans plafond (`max: null`). Leurs lignes se gardent
+ * après la fin de leur fenêtre pour que l'exploitation lise, par espace, la moyenne par jour et le pic sur une heure : 35
+ * jours pour le jour, 8 jours pour l'heure. Le levier d'urgence (`API_PLAFOND_JOUR=0`) éteint aussi ce comptage.
+ *
+ * 🔴 Qui lit ces lignes les cherche sous CES préfixes (`lister`), ceux des clés que `PlafondEspace.consommer` écrit
+ * (`api.jour|<espace>|<AAAA-MM-JJ>`, `api.heure|<espace>`) : `tests/plafond-jour.test.ts` tient les deux ensemble.
+ * Une ligne compte les appels acceptés, plus ceux que le plafond du jour a refusés ; un appel refusé par la minute, par
+ * l'heure ou par la plateforme n'y entre pas (le compteur compte dans toutes les fenêtres ou dans aucune).
+ */
+export const PREFIXE_JOURS_D_APPELS = `${PREFIXE_APPELS}jour|`;
+export const PREFIXE_HEURES_D_APPELS = `${PREFIXE_APPELS}heure|`;
+export const GARDER_JOUR_MS = 35 * 86_400_000;
+export const GARDER_HEURE_MS = 8 * 86_400_000;
 
 /**
  * Le comptage du jour d'un espace, sous un préfixe de famille (`api.` pour les appels, `api.protocole.` pour le protocole),
@@ -54,7 +103,9 @@ export const PREFIXE_APPELS = 'api.';
  */
 export function comptageDuJour(prefixe: string, tenantId: string, instantMs: number): { comptage: Comptage; finMs: number } {
   const { jour, debutMs, finMs } = jourEtBornes(instantMs);
-  return { comptage: { cle: `${prefixe}jour|${tenantId}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max: null }, finMs };
+  // Le jour des APPELS se garde pour le suivi (`GARDER_JOUR_MS`) ; celui du protocole s'efface avec sa fenêtre.
+  const garde = prefixe === PREFIXE_APPELS ? { garderMs: GARDER_JOUR_MS } : {};
+  return { comptage: { cle: `${prefixe}jour|${tenantId}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max: null, ...garde }, finMs };
 }
 
 /**
@@ -88,8 +139,16 @@ export interface EtatDuJour {
   readonly consomme: number | null;
   /** Le jour de Paris (`AAAA-MM-JJ`) à partir duquel il s'applique, tant qu'il ne s'applique pas encore ; `null` ensuite. */
   readonly desLe: string | null;
-  /** Cet appel est refusé par le plafond du jour. */
-  readonly refuse: boolean;
-  /** L'attente jusqu'à la remise à zéro, en secondes (au moins 1) ; `null` tant que le plafond ne s'applique pas encore. */
+  /**
+   * Le plafond par heure de la formule (la grille : 100 en Free, 250 en Solo), que la ligne des outils dit avec celui du
+   * jour. Pendant ses 24 premières heures, l'espace en a davantage : la ligne dit la limite de sa formule.
+   */
+  readonly maxHeure: number | null;
+  /** Ce qui refuse cet appel : le plafond du jour, celui de l'heure, ou rien (`null`). */
+  readonly refuse: 'jour' | 'heure' | null;
+  /**
+   * L'attente en secondes (au moins 1) : jusqu'à la fin de l'heure pour un refus de l'heure, sinon jusqu'à la remise à zéro
+   * du jour ; `null` tant que le plafond ne s'applique pas encore.
+   */
   readonly attenteS: number | null;
 }
