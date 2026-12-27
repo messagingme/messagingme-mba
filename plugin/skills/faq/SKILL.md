@@ -277,6 +277,14 @@ Three limits. The plan’s: 1,000 templates a month on Free as on Solo, unlimite
 
 Trois limites. Celle de l’offre : 1 000 modèles par mois en formule Free comme en formule Solo, illimités en formule Pro ; les réponses dans la fenêtre de 24 heures n’y comptent jamais. Celle de l’API : un quota par jour et par espace, selon l’offre, où les modèles et les réponses se comptent à part (un envoi de modèles ne prend jamais la place des réponses), relevable sur demande ; au-delà, le refus quota_exceeded jusqu’au lendemain. Et celle de Meta, qui fixe ce qu’un numéro peut envoyer et l’augmente avec sa qualité.
 
+## How many API and MCP calls does my plan allow?
+
+On Free, 100 calls an hour and 1,000 a day; on Solo, 250 an hour and 5,000 a day; on Pro, 1,000 an hour, with no daily limit. These limits apply from 29 December 2026. The count is the workspace’s: API and MCP calls add up, across all keys. Beyond a limit, calls are refused until the next hour, or until midnight (Paris time) for the daily limit. Every API response tells what is left of the day (the x-daily-limit, x-daily-remaining and x-daily-reset headers), every tool result says it again, and `get_plan` gives your limits and what you have used of them. Only a higher plan raises these limits: it is taken on the Plan page of the console.
+
+**FR · Combien d’appels à l’API et au MCP ma formule permet-elle ?**
+
+En formule Free, 100 appels par heure et 1 000 par jour ; en formule Solo, 250 par heure et 5 000 par jour ; en formule Pro, 1 000 par heure, sans plafond par jour. Ces limites s’appliquent à partir du 29 décembre 2026. Le compte est celui de l’espace : les appels à l’API et au MCP s’y additionnent, toutes clés confondues. Au-delà, les appels sont refusés jusqu’à l’heure suivante, ou jusqu’à minuit (heure de Paris) pour le plafond du jour. Chaque réponse de l’API dit ce qu’il reste du jour (en-têtes x-daily-limit, x-daily-remaining et x-daily-reset), chaque résultat d’outil le redit, et `get_plan` donne vos limites et ce que vous en avez utilisé. Seule une formule plus haute relève ces limites : elle se prend sur la page Offre de la console.
+
 ## What currency are your prices in?
 
 Our subscriptions are paid in euros, US dollars, pounds sterling, Brazilian reais or Turkish lira. Our website and the console show prices in your country’s currency, and that is the amount charged, with no conversion; outside Europe, Morocco, Tunisia, Brazil and Turkey, it is usually the dollar. You can pick another one below the plans or on the Plan page, until your first subscription. Prices quoted in the help are the euro ones. Credit top-ups are always paid in euros.

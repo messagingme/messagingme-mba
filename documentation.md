@@ -7722,8 +7722,20 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   Sur `/mcp`, la garde de clé ne refuse pas : elle laisse passer l'appel avec `req.plafondDuJour.refuse`
   (`SuiviDuJour`), et la route le rend en résultat d'outil en erreur (famille `plan_limit`), avant tout outil et avant
   le détour d'une agence ; la parole d'un marchand et le catalogue sans vente s'y appliquent comme à tout refus d'offre.
-  `get_account_status`, `get_plan` et `get_setup_state` redisent en une ligne l'heure de la formule, le plafond du jour et
-  ce qui en est consommé (`lignePlafondDuJour`).
+  Chaque appel d'outil réussi d'un espace qui a un plafond du jour porte, à la suite de son résultat, la ligne des
+  plafonds (`lignePlafondDuJour`) : la courte (les limites de la formule et le consommé du jour), puis la complète (avec
+  la remise à zéro et la formule qui en ouvre plus) dès 80 % du jour (`SEUIL_LIGNE_COMPLETE_PCT`) ; `get_account_status`,
+  `get_plan` et `get_setup_state` portent toujours la complète. Un refus garde sa propre phrase, sans cette ligne. Les
+  instructions rendues à `initialize` (`instructionsMcp`) finissent par la phrase des plafonds
+  (`phraseDesPlafondsPourUneIa`), pour un espace qui a un plafond du jour dans ses droits (la Free, le Solo) : les valeurs
+  des formules plafonnées lues dans la grille, la première formule sans plafond par jour, sans prix ni lien. Un Pro, une
+  agence et ses marchands ne la lisent pas, ni personne quand le levier est à 0. À un client sans vente
+  (`DireLePlafond.sansOffre`, ceux d'OpenAI), ni les instructions, ni la ligne complète, ni les refus du jour et de l'heure
+  ne nomment une autre formule ou ce qu'elle ouvre : ils disent qu'une autre formule relève la limite, avec la page des
+  tarifs pour la ligne et les refus ; la ligne courte est la même pour lui. Sur `/mcp`, au-delà de
+  `REFUS_RENDUS_PAR_MINUTE` refus de l'heure rendus en résultat d'outil, le 429 est celui du débit, sans formule. La
+  FAQ (`limites-d-appels`, `src/aide/faq.ts`) et la compétence de mise en service du plugin disent les mêmes limites,
+  lues dans la grille ou par `get_plan` ; l'assistant de la console d'un marchand ne sert pas cette entrée (`FAQ_TUE`).
   🔴 Aucun de ces textes, ni les sept e-mails des plafonds, ne dit comment rester sous un plafond sans payer : la limite,
   quand elle repart, la formule qui en ouvre plus et l'adresse de l'offre, rien d'autre. La vue de l'offre porte
   `limites.appelsJour` et `usage.appelsJour`. Les e-mails partent d'un balayage à part,

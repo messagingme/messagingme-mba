@@ -4790,8 +4790,10 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   29 décembre 2026. L'heure se remet à zéro à l'heure pleine, le jour à minuit (heure de Paris). Un espace créé depuis
   moins de 24 heures garde 500 appels par heure, le temps que son IA l'installe ; son plafond du jour vaut dès sa
   création. Ces plafonds sont publics : la documentation de l'API les dit, chaque réponse dit celui du jour
-  (`x-daily-limit`, `x-daily-remaining`, `x-daily-reset`), et trois lectures du serveur MCP les redisent à
-  l'assistant (`get_account_status`, `get_plan`, `get_setup_state`), avec ce qui est déjà consommé du jour. Atteints :
+  (`x-daily-limit`, `x-daily-remaining`, `x-daily-reset`), et le serveur MCP les dit à l'assistant dès l'ouverture de
+  sa session (ses instructions), puis à la suite de chaque résultat d'outil, avec ce qui est déjà consommé du jour ;
+  `get_account_status`, `get_plan` et `get_setup_state`, et tout appel à partir de 80 % du jour, y ajoutent la remise
+  à zéro et la formule qui en ouvre plus. La FAQ et la mise en service du plugin les disent aussi. Atteints :
   l'API répond 429 (`rate_limited` pour l'heure, `quota_exceeded` pour le jour), le serveur MCP un refus que
   l'assistant redit, avec la formule qui en ouvre plus (le Solo pour une Free, le Pro pour un Solo) et l'adresse de la
   page Offre. Les administrateurs reçoivent un e-mail dans les cinq minutes : quand le plafond du jour est

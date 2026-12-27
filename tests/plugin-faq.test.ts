@@ -54,6 +54,28 @@ describe('la source', () => {
     expect(`${e.reponse.fr} ${e.reponse.en}`).not.toMatch(/de notre part|from us/);
   });
 
+  it('🔴 les plafonds d’appels sont ceux de la grille, et la seule sortie nommée est une formule plus haute', () => {
+    const e = FAQ.find((x) => x.id === 'limites-d-appels')!;
+    const fr = (n: number) => n.toLocaleString('fr-FR').replace(/\u202f/g, ' ');
+    const en = (n: number) => n.toLocaleString('en-US');
+    const { base, solo, pro } = DROITS;
+    expect(e.reponse.fr).toContain(`En formule Free, ${fr(base.limites.appelsHeure!)} appels par heure et ${fr(base.limites.appelsJour!)} par jour`);
+    expect(e.reponse.fr).toContain(`en formule Solo, ${fr(solo.limites.appelsHeure!)} par heure et ${fr(solo.limites.appelsJour!)} par jour`);
+    expect(e.reponse.fr).toContain(`en formule Pro, ${fr(pro.limites.appelsHeure!)} par heure, sans plafond par jour`);
+    expect(e.reponse.en).toContain(`On Free, ${en(base.limites.appelsHeure!)} calls an hour and ${en(base.limites.appelsJour!)} a day`);
+    expect(e.reponse.en).toContain(`on Solo, ${en(solo.limites.appelsHeure!)} an hour and ${en(solo.limites.appelsJour!)} a day`);
+    // « Sans plafond par jour » ne se dit du Pro que si la grille n'en pose aucun.
+    expect(pro.limites.appelsJour).toBeNull();
+    expect(e.reponse.fr).toMatch(/à partir du 29 décembre 2026/);
+    expect(e.reponse.en).toMatch(/from 29 December 2026/);
+    // 🔴 Décision de Julien du 2026-12-27 : la limite, quand elle repart, la formule payante. Rien qui aide à s'en passer.
+    for (const texte of [e.reponse.fr, e.reponse.en]) {
+      expect(texte).not.toMatch(/webhook|wait_for_messages|list_conversations|moins souvent|less often|écrivez|contact us|sur demande|on request|boucle|loop/i);
+    }
+    expect(e.reponse.fr).toMatch(/Seule une formule plus haute relève ces limites/);
+    expect(e.reponse.en).toMatch(/Only a higher plan raises these limits/);
+  });
+
   it('🔴 WhatsApp ordinaire (lot 3a) : aucune réponse ne l’envoie vers un autre numéro, celle qui en parle dit la reprise par WhatsApp Business', () => {
     const ordinaire = { fr: /WhatsApp ordinaire|WhatsApp, l’application ordinaire/, en: /regular WhatsApp|WhatsApp, the regular app/ };
     const reprise = {

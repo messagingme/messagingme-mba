@@ -14,6 +14,7 @@ import { PRIX_NUMERO_HT_CENTIMES } from '../stripe/abonnement';
 import { ETAPES_CARTE_META, PREREQUIS_META, WHATSAPP_ORDINAIRE } from '../../web/lib/partage/etapes-meta';
 import { AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI, VITRINE_AIDE, type AdresseAide } from '../../web/lib/partage/aide-connexion';
 import { NOMS_DU_RECAPITULATIF } from '../mcp/outils-campagnes';
+import { PLAFOND_JOUR_DES_LE } from '../auth/plafond-jour';
 
 export interface EntreeFaq {
   /** L'ancre, stable : la vitrine et la skill la portent. */
@@ -56,6 +57,17 @@ const ESSAI_FR = DROITS.pro.limites.numeroInclus
   ? ` Pendant l’essai de la formule Pro, il se paie ${prix(PRIX_NUMERO_HT_CENTIMES, 'fr')}, déduits de votre première facture de formule Pro, et non remboursés si vous ne la gardez pas au bout de l’essai.` : '';
 const ESSAI_EN = DROITS.pro.limites.numeroInclus
   ? ` During the Pro trial, it costs ${prix(PRIX_NUMERO_HT_CENTIMES, 'en')}, deducted from your first Pro plan invoice, and not refunded if you do not keep it at the end of the trial.` : '';
+/**
+ * Les plafonds d'appels à l'API et au MCP, par heure et par jour (plan du 2026-12-27), lus dans la grille : ceux de la Free
+ * et du Solo, l'heure du Pro, qui n'a pas de plafond par jour, et le jour où ils commencent à s'appliquer.
+ */
+const APPELS = {
+  free: { heure: DROITS.base.limites.appelsHeure!, jour: DROITS.base.limites.appelsJour! },
+  solo: { heure: DROITS.solo.limites.appelsHeure!, jour: DROITS.solo.limites.appelsJour! },
+  proHeure: DROITS.pro.limites.appelsHeure!,
+};
+const jourDesPlafonds = (langue: 'fr' | 'en'): string => new Date(`${PLAFOND_JOUR_DES_LE}T12:00:00Z`)
+  .toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** La grille officielle de Meta : la FAQ la cite, les pages du centre composées de sources en font un bouton. */
 export const GRILLE_META = 'https://developers.facebook.com/docs/whatsapp/pricing';
 /** Les étapes chez Meta, de la même source que la console et que Claude (`web/lib/partage/etapes-meta.ts`). */
@@ -334,6 +346,15 @@ export const FAQ: readonly EntreeFaq[] = [
     },
     // Le quota du jour ne se chiffre pas : une limite invisible (spec offres v2), comme les plafonds d'appels.
     source: 'src/offres/offres.ts (DROITS) ; src/api/quotas.ts (les familles du quota) ; docs/aide/fiches/choisir-mon-offre.md',
+  },
+  {
+    id: 'limites-d-appels',
+    question: { fr: 'Combien d’appels à l’API et au MCP ma formule permet-elle ?', en: 'How many API and MCP calls does my plan allow?' },
+    reponse: {
+      fr: `En formule Free, ${nombre(APPELS.free.heure, 'fr')} appels par heure et ${nombre(APPELS.free.jour, 'fr')} par jour ; en formule Solo, ${nombre(APPELS.solo.heure, 'fr')} par heure et ${nombre(APPELS.solo.jour, 'fr')} par jour ; en formule Pro, ${nombre(APPELS.proHeure, 'fr')} par heure, sans plafond par jour. Ces limites s’appliquent à partir du ${jourDesPlafonds('fr')}. Le compte est celui de l’espace : les appels à l’API et au MCP s’y additionnent, toutes clés confondues. Au-delà, les appels sont refusés jusqu’à l’heure suivante, ou jusqu’à minuit (heure de Paris) pour le plafond du jour. Chaque réponse de l’API dit ce qu’il reste du jour (en-têtes x-daily-limit, x-daily-remaining et x-daily-reset), chaque résultat d’outil le redit, et get_plan donne vos limites et ce que vous en avez utilisé. Seule une formule plus haute relève ces limites : elle se prend sur la page Offre de la console.`,
+      en: `On Free, ${nombre(APPELS.free.heure, 'en')} calls an hour and ${nombre(APPELS.free.jour, 'en')} a day; on Solo, ${nombre(APPELS.solo.heure, 'en')} an hour and ${nombre(APPELS.solo.jour, 'en')} a day; on Pro, ${nombre(APPELS.proHeure, 'en')} an hour, with no daily limit. These limits apply from ${jourDesPlafonds('en')}. The count is the workspace’s: API and MCP calls add up, across all keys. Beyond a limit, calls are refused until the next hour, or until midnight (Paris time) for the daily limit. Every API response tells what is left of the day (the x-daily-limit, x-daily-remaining and x-daily-reset headers), every tool result says it again, and get_plan gives your limits and what you have used of them. Only a higher plan raises these limits: it is taken on the Plan page of the console.`,
+    },
+    source: 'src/offres/offres.ts (DROITS : appelsHeure, appelsJour) ; src/auth/plafond-jour.ts (la date) ; src/offres/refus.ts (ce que disent les refus et la ligne des outils)',
   },
   {
     id: 'monnaie-des-prix',
