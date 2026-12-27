@@ -14,6 +14,7 @@ import { espaceVerifie, estUuid } from './scope';
 import { objetOuNull } from '../webhooks/json';
 import { corpsCreationScenario, corpsModificationScenario, GRAPHE_INVALIDE } from './corps-scenario';
 import { executerFonctionJs } from '../workflow/fonction-js';
+import { RateLimiter } from '../auth/rate-limit';
 import { sautsDeLaCopie } from '../workflow/aller-a';
 import { publierScenario } from '../workflow/publier';
 import {
@@ -112,6 +113,9 @@ async function vueDeLaProgrammation(
 
 /** Un scénario que l'espace n'a pas. */
 export const WORKFLOW_INCONNU = 'workflow inconnu';
+
+/** Les essais d'une « Fonction JS » par minute et par espace, depuis l'écran du bloc (`js-test`). */
+export const ESSAIS_JS_PAR_MINUTE = 30;
 
 /**
  * LES GESTES DE L'ÉDITEUR DE SCÉNARIO (lot 1 du CSM virtuel, B10, livraison 7e-1) : la route de la console et les outils
@@ -267,9 +271,15 @@ export function registerWorkflows(app: FastifyInstance, deps: WorkflowRouteDeps,
    * Éprouver une « Fonction JS » sur une valeur d'essai, depuis l'écran du bloc. Déclarée avant `/workflows/:id`
    * (sinon `js-test` serait lu comme un identifiant). 🔴 Du code écrit par le client tourne ici sur notre
    * infrastructure : par le même bac à sable et les mêmes plafonds que le parcours.
+   *
+   * Plafonnée par espace : un essai occupe jusqu'à une demi-seconde le fil des fonctions JS, le seul de cette copie
+   * (`src/workflow/fonction-js.ts`). `ESSAIS_JS_PAR_MINUTE` laisse mettre une fonction au point, sans qu'un espace tienne
+   * ce fil pour les autres. Local à la copie, comme le plafond par utilisateur.
    */
+  const essaisJs = new RateLimiter(ESSAIS_JS_PAR_MINUTE, 60_000);
   app.post('/tenants/:tenantId/workflows/js-test', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
+    if (!essaisJs.take(tenant)) return reply.code(429).send({ error: 'Trop d’essais en une minute : patientez un instant.' });
     const b = (req.body ?? {}) as { code?: unknown; valeur?: unknown; champSource?: unknown };
     if (typeof b.code !== 'string') return reply.code(400).send({ error: 'code requis' });
     // La valeur d'essai est une chaîne, comme le sera le champ source à l'exécution : accepter un nombre ici

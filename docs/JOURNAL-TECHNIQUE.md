@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-26 : la fonction JS d'un client ne tourne plus dans la boucle d'événements
+
+Relevé par l'audit de sécurité du jour : les deux plafonds du bac à sable (`src/workflow/fonction-js.ts`) ne tenaient pas. Aucune
+donnée ne pouvait en sortir, mais un seul espace pouvait immobiliser le process pour tous.
+
+- **Le temps.** Le gestionnaire d'interruption de QuickJS n'est consulté qu'entre deux instructions : il coupe une boucle, pas une
+  fonction native. Rejoué sur le poste : une ligne (`join` sur un tableau géant) rendait la main après 4,3 s au lieu de 200 ms, sans
+  un battement de la boucle d'événements entre-temps.
+- **La mémoire.** `setMemoryLimit` ne compte pas le poids des blocs sous WebAssembly (8 octets par allocation, quelle que soit sa
+  taille) : 580 Mo pris sous une limite de 8.
+- **Le correctif.** Le code tourne dans un fil à part, que le fil principal tue à l'échéance, quoi qu'il fasse. La mémoire du module
+  WebAssembly est plafonnée à 32 Mio, et un tas qui a grandi est rendu en jetant le fil. Rejoué : la même ligne est refusée en 0,5 s,
+  la boucle bat 49 fois sur 50, la mémoire du process ne bouge pas.
+- **Les 8 Mo de la fiche d'aide restent vrais** : une fonction range 25 Mo de chaînes avant le refus. Le chiffre de la fiche n'a pas
+  bougé, c'est le plafond réel qui est neuf.
+- **Un débordement de pile faisait lever `executerFonctionJs`**, contre son contrat : la pile de l'hôte cédait avant celle de QuickJS,
+  et la libération du runtime levait à son tour. Dans un fil à 4 Mo de pile, QuickJS refuse le premier (« stack overflow »).
+- **Pas le fil de `hors-boucle`** : il charge tsx, une demi-seconde par démarrage, pour un bloc qui a 200 ms. Celui-ci est en
+  JavaScript nu, 50 ms.
+- **Le piège de l'écriture** : un `unref` posé avant l'écouteur de `message` est défait par Node, et le process d'un script ne
+  sortait plus. Un test le tient, dans un vrai process.
+- **Chaque test échoue sans sa protection** : l'échéance neutralisée, le plafond de mémoire retiré, l'`unref` déplacé, le plafond de
+  la route retiré.
+- **Reste** : un seul fil par process, donc une fonction lente fait attendre celles des autres espaces ; et le worker n'a pas de
+  sonde de vie.
+
 ## 2026-12-26 : l'aide et le site disent la page du lien, pour toute IA
 
 Le lien de connexion du numéro ne porte plus de mode et la page pose les questions (lots 1 à 3 du plan

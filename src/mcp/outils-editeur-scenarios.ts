@@ -86,12 +86,13 @@ export const OUTILS_EDITEUR_SCENARIOS: OutilMcp[] = [
       const code = texteFacultatif(args, 'code', MAX_CODE_JS) ?? '';
       const valeur = texteFacultatif(args, 'value', VALEUR_ESSAI_MAX) ?? '';
       const champ = texteFacultatif(args, 'source_field', CHAMP_SOURCE_MAX);
-      // Du code écrit par le client tourne chez nous, et un essai bloque la boucle de l'API jusqu'à son délai : sous le
-      // plafond des opérations coûteuses de l'espace, consommé AVANT l'essai (relecture de la livraison 7e-1).
+      // Du code écrit par le client tourne chez nous, et un essai occupe jusqu'à son échéance le fil des fonctions JS, le
+      // seul de cette copie : sous le plafond des opérations coûteuses de l'espace, consommé AVANT l'essai (relecture de
+      // la livraison 7e-1).
       await plafondCouteux(deps, tenantId);
       // Le MÊME bac à sable et les MÊMES plafonds que le parcours et l'écran du bloc.
       const r = await executerFonctionJs(code, valeur, champ === undefined ? {} : { nomParametre: champ });
-      // La valeur rendue est bornée, jamais coupée en silence : le bac à sable la laisse aller jusqu'à sa mémoire.
+      // La valeur rendue est bornée, jamais coupée en silence : le bac à sable la laisse aller jusqu'à `SORTIE_JS_MAX`.
       return r.valeur.length > VALEUR_ESSAI_MAX ? { ...r, valeur: couperSansDemi(r.valeur, VALEUR_ESSAI_MAX), tronque: true } : r;
     },
   },
