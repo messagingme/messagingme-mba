@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgOffresStore } from '../../src/offres/offre.pg';
-import { DROITS } from '../../src/offres/offres';
+import { APPELS_HEURE_D_AGENCE, DROITS } from '../../src/offres/offres';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -116,6 +116,21 @@ describe.skipIf(!url)('0367 : l’offre des agences et de leurs marchands', () =
     expect(await limites()).toEqual({ utilisateurs: DROITS.base.limites.utilisateurs, admins: DROITS.base.limites.admins });
     // Les droits de la grille, eux, n'ont pas bougé.
     expect(DROITS.base.limites.utilisateurs).not.toBeNull();
+  });
+
+  it('🔴 les plafonds d’appels vendus ne valent pas pour l’espace d’une agence, suspendue ou non ; un client direct garde la grille', async () => {
+    const t = await espace();
+    const store = new PgOffresStore(pool);
+    const appels = async () => (({ appelsJour, appelsHeure }) => ({ appelsJour, appelsHeure }))((await store.offreDe(t)).droits.limites);
+    // Un client direct en Free : la grille, donc le plafond du jour et l'heure qui se vendent.
+    expect(await appels()).toEqual({ appelsJour: DROITS.base.limites.appelsJour, appelsHeure: DROITS.base.limites.appelsHeure });
+    expect(DROITS.base.limites.appelsJour).not.toBeNull();
+    // Devenu l'espace d'une agence, il ne peut acheter aucune formule : aucun plafond du jour, l'heure d'avant.
+    const a = await agence(t);
+    expect(await appels()).toEqual({ appelsJour: null, appelsHeure: APPELS_HEURE_D_AGENCE });
+    // Suspendue, l'agence ne peut toujours rien acheter (`refusDAchat`) : la règle tient.
+    await suspendre(a, new Date());
+    expect(await appels()).toEqual({ appelsJour: null, appelsHeure: APPELS_HEURE_D_AGENCE });
   });
 
   it('🔴 le lien avec l’agence, tel que les gardes des achats le lisent ; un client direct n’en a aucun', async () => {
