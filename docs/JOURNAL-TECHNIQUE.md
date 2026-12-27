@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : 50 invitations par jour au nom d'une agence
+
+Suite du lot des e-mails d'agence du même jour, qui avait laissé ce plafond sans nombre. Décision de Julien : 50 par jour et par agence. Sans
+migration : le compteur partagé existe (`compteurs_debit`, 0186).
+
+- **Ce qui est compté.** Toute invitation dans l'espace d'un marchand, donc tout e-mail d'invitation que notre domaine signe du nom de son
+  agence (`src/agences/plafond-invitations.ts`). Le plafond est posé dans le geste commun (`inviterMembre`), pas sur la route de l'agence : ses
+  trois portes y passent (l'agence chez son client, un administrateur du marchand dans Compte & équipe, le oui d'une invitation préparée par
+  Claude). Posé sur la seule route de l'agence, il n'aurait rien plafonné : l'agence s'invite une fois chez un client, puis invite depuis l'espace
+  de ce client, sous la même signature et au débit des routes lourdes.
+- **Comment.** Une place par invitation, prise AVANT le compte en attente et l'e-mail, dans une fenêtre d'un jour de Paris dont la clé porte
+  l'espace de l'agence (`agence.invitations.jour|<espace de l'agence>|<jour>`). Plein, le geste rend un refus 429 `invitations_jour` : l'agence y
+  lit son nombre, le marchand seulement que le plafond du jour est atteint. `StatutRefus` gagne 429 pour lui. `placeDuJour` est une dépendance
+  REQUISE du geste, comme le STOP : absente, l'invitation partirait sans être comptée.
+- **Ce que ça coûte à une agence honnête.** Les invitations que ses marchands envoient depuis leur propre espace comptent dans ses 50. Une
+  invitation refusée après sa place (adresse déjà membre, limite de la formule) l'a prise. `AGENCE_INVITATIONS_PAR_JOUR` relève le nombre pour
+  toutes les agences sans déployer de code, et 0 l'éteint.
+- **Le oui de Claude reste rejouable.** Une reprise après une coupure retrouve le compte déjà créé et dit « déjà invité » ; elle le dit aussi
+  quand elle trouve le plafond plein, qui se lit avant le compte (`executerInvitation`).
+- **Hors du lot.** Le lien d'une invitation en attente se copie toujours sans e-mail (`/lien-invitation`) : il ne fait rien partir de notre
+  domaine. Une agence qui atteint son plafond laisse une ligne `agence_invitations_plafond` au journal de l'API, sans alerte à l'équipe.
+- **Tests** : le plafond seul, les trois portes, le câblage, et sur un Postgres jetable local la vraie lecture, la vraie ligne du compteur, deux
+  copies qui se disputent les dernières places et le geste entier (`tests/integration/plafond-invitations-agence.integration.test.ts`). Seize
+  retraits du correctif, un par un : chacun rend un test rouge.
 ## 2026-12-27 : une IA attend le prochain message au lieu de relire la liste en boucle
 
 Plan `docs/superpowers/plans/2026-12-27-attente-des-messages.md`, premier des deux lots de l'étude « agents IA au quotidien ».

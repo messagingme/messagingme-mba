@@ -7501,7 +7501,8 @@ par un `pfbid…` de 106 caractères : avec le défaut de 100, aucune modificati
 `makeRequireAuth` donc hérité par tous les modules gardés) et `RATE_LIMIT_COUTEUX_PAR_MINUTE` (clé = ESPACE)
 sur import, aperçu, action en masse, purge, export, lancement de campagne, et les routes lourdes de la
 connaissance d'un agent (suppression en masse, import d'un document, aperçu et import d'un site), l'invitation d'un membre
-(celle de Compte & équipe comme celle d'une agence chez son client : chacune fait partir un e-mail), plus les outils MCP
+(celle de Compte & équipe comme celle d'une agence chez son client : chacune fait partir un e-mail ; celles qui partent au nom
+d'une agence ont en plus leur plafond par jour, § les agences), plus les outils MCP
 coûteux de l'agent IA, sur la MÊME instance (`Gardes.plafondCouteux`, ci-dessus). Mettre l'une à 0 est le levier
 d'urgence : un mauvais calibrage couperait la console de tous les clients, et un `--force-recreate` va plus
 vite qu'un déploiement de code. ⚠️ Le premier reste LOCAL À LA COPIE, délibérément (ci-dessous) ; le second compte
@@ -7947,6 +7948,17 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   parmi les consoles où LE COMPTE a un espace (`consoleDuCompte`, sur les espaces de ses comptes ouverts, `compteAReinitialiser`) :
   la page d'une agence où il n'en a aucun ne choisit ni l'adresse ni la marque de son e-mail, qui part alors de notre console s'il
   a un espace hors d'un marchand, sinon de celle de l'agence qui tient son espace.
+- 🔴 **Les invitations au nom d'une agence ont un plafond par jour** (`src/agences/plafond-invitations.ts`,
+  `AGENCE_INVITATIONS_PAR_JOUR`, 50, 0 désactive). Il compte toute invitation dans l'espace d'un MARCHAND, donc tout e-mail
+  d'invitation signé du nom de son agence, par les trois portes du geste (`inviterMembre`) : l'agence chez son client, un
+  administrateur du marchand dans Compte & équipe, le oui d'une invitation préparée par Claude. Compter la seule porte de l'agence
+  ne plafonnerait rien : elle s'inviterait une fois chez un client, puis inviterait depuis l'espace de ce client. Le compte est
+  celui de l'agence, tous ses marchands confondus, au total des copies (`compteurs_debit`), sur le jour de Paris. La place se
+  prend AVANT le compte en attente : plein, rien n'est créé, rien ne part, et le refus est un 429 `invitations_jour` (le nombre
+  dit à l'agence, jamais au marchand). Une invitation refusée ensuite (adresse déjà membre, limite de la formule) a pris sa
+  place. Un client direct et l'espace de l'agence elle-même ne sont pas comptés : leurs invitations partent à notre nom. Base
+  muette : il lève, l'invitation ne part pas. `placeDuJour` est REQUISE dans le geste ; une fixture qui ne l'observe pas passe
+  `sansPlafondDuJour` (`tests/invitations.ts`).
 - 🔴 **Publier une marque ouvre d'abord son adresse** dans le projet Vercel de la console (`src/agences/vercel.ts`, DNS compris) ; si
   elle ne s'ouvre pas, la saisie est gardée et rien ne change en ligne. `DOMAINE_AGENCES` se pose sur l'API ET le worker ; `VERCEL_JETON`, `VERCEL_PROJET` et
   `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et

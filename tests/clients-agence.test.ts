@@ -8,6 +8,7 @@ import type { PreHandler } from '../src/auth/middleware';
 import { modulesDeRoutes } from '../src/server';
 import { DuplicateEmailError } from '../src/user/store.pg';
 import { gardesOuvertes } from './gardes';
+import { plafondDuJourPlein, sansPlafondDuJour } from './invitations';
 import { GardeUsageMemoire } from './aide/usage';
 
 /**
@@ -100,6 +101,7 @@ function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number;
         getTenantName: async () => 'Boutique',
       },
       createInviteToken: async () => 'jeton', consoleDe: async () => 'https://console.exemple.test', signatureDe: async () => null,
+      placeDuJour: sansPlafondDuJour,
     },
     audit: async (tenantId, _acteur, action, _cible, detail) => { audit.push({ tenantId, action, detail }); },
     ligne: {
@@ -401,6 +403,30 @@ describe('les clients d’une agence', () => {
     expect((await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'autre@exemple.test' })).statusCode).toBe(429);
     expect(passees).toEqual(Array(2).fill('POST /tenants/:tenantId/clients/:clientId/invitations'));
     expect(m.invites).toEqual([{ tenant: MARCHAND, email: 'chef@exemple.test', role: 'admin' }]);
+    await a.f.close();
+  });
+
+  it('🔴 inviter chez un client prend une place dans le plafond du jour de l’agence : plein, 429 avec son nombre, rien ne part', async () => {
+    const m = monter();
+    const demandes: string[] = [];
+    const envois: string[] = [];
+    const invitation = {
+      ...m.deps.invitation, sendEmail: async (e: { to: string }) => { envois.push(e.to); },
+      placeDuJour: async (t: string) => { demandes.push(t); return demandes.length > 1 ? plafondDuJourPlein(t) : null; },
+    };
+    const a = await app({ ...m.deps, invitation }, AGENCE);
+    expect((await appeler(a, INVITER, AGENCE, MARCHAND)).statusCode).toBe(201);
+    const r = await appeler(a, INVITER, AGENCE, MARCHAND, { email: 'autre@exemple.test' });
+    expect(r.statusCode).toBe(429);
+    expect(r.json()).toEqual({
+      error: 'Votre agence a atteint son plafond de 50 invitations par jour, tous clients confondus. Il repart à minuit, heure de Paris.',
+      code: 'invitations_jour', reessayerDansS: 3_600,
+    });
+    // La place se demande pour l'espace du CLIENT : c'est lui que le plafond rattache à son agence.
+    expect(demandes).toEqual([MARCHAND, MARCHAND]);
+    expect(m.invites).toEqual([{ tenant: MARCHAND, email: 'chef@exemple.test', role: 'admin' }]);
+    expect(envois).toEqual(['chef@exemple.test']);
+    expect(m.audit.filter((e) => e.action === 'agence.client_invite')).toHaveLength(1);
     await a.f.close();
   });
 

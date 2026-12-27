@@ -5,6 +5,7 @@ import type { VueOffre } from '../src/offres/vue';
 import { DuplicateEmailError, type UserMutation, type UserRow } from '../src/user/store.pg';
 import { LimiteOffreError } from '../src/offres/refus';
 import { envoisAuOuiInertes } from './routes-inertes';
+import { plafondDuJourPlein, sansPlafondDuJour } from './invitations';
 import { ADMIN, AUTRE, CSM, T, monter } from './mise-en-ligne-fixtures';
 
 /**
@@ -95,6 +96,7 @@ function monterEquipe() {
         createInviteToken: async () => 'jeton-brut',
         sendEmail: async (m) => { envoyes.push({ to: m.to, subject: m.subject, text: m.text }); },
         consoleDe: async () => 'https://console.example', signatureDe: async () => null,
+        placeDuJour: sansPlafondDuJour,
       },
     },
   };
@@ -167,6 +169,33 @@ describe('inviter un membre au oui (CSM, B10, livraison 6c)', () => {
     expect(coupee.ok && coupee.valeur.etat).toBe('interrompue');
     // L'invitation acceptée entre-temps : elle est faite, la reprise le dit aussi.
     membres.lignes.find((l) => l.email === 'paul@client.fr')!.pending = false;
+    const v = await reprendre(m.deps, T, r.valeur.id);
+    expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'deja_invite' } }] });
+    expect(membres.crees).toHaveLength(1);
+    expect(envoyes).toEqual([]);
+  });
+
+  it('🔴 le plafond du jour des invitations au nom d’une agence vaut aussi au oui : refusée avec sa phrase, rien n’est créé ni envoyé', async () => {
+    const { m, membres, envoyes, envois } = monterEquipe();
+    envois.equipe.invitation.placeDuJour = plafondDuJourPlein;
+    const r = await proposer(m.deps, T, CSM, [{ type: 'invitation_membre', email: 'paul@client.fr', role: 'agent', nom: 'Paul' }]);
+    if (!r.ok) throw new Error(r.erreur);
+    const v = await accepter(m.deps, T, r.valeur.id, ADMIN);
+    expect(v.ok && v.valeur.actions[0]!.resultat).toEqual({
+      ok: false, code: 'refuse', message: 'Le plafond d’invitations du jour est atteint. Réessayez demain : il repart à minuit, heure de Paris.',
+    });
+    expect(membres.crees).toEqual([]);
+    expect(envoyes).toEqual([]);
+  });
+
+  it('🔴 une reprise qui trouve le plafond plein, le compte déjà créé : « déjà invité », pas un refus', async () => {
+    const { m, membres, envoyes, envois } = monterEquipe();
+    membres.panne = true;
+    const r = await proposer(m.deps, T, CSM, [{ type: 'invitation_membre', email: 'paul@client.fr', role: 'agent', nom: 'Paul' }]);
+    if (!r.ok) throw new Error(r.erreur);
+    expect((await accepter(m.deps, T, r.valeur.id, ADMIN)).ok).toBe(true);
+    // Entre la coupure et la reprise, l'agence a dépensé le reste de son jour.
+    envois.equipe.invitation.placeDuJour = plafondDuJourPlein;
     const v = await reprendre(m.deps, T, r.valeur.id);
     expect(v.ok && v.valeur).toMatchObject({ etat: 'faite', actions: [{ resultat: { ok: true, etat: 'deja_invite' } }] });
     expect(membres.crees).toHaveLength(1);

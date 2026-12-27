@@ -521,6 +521,12 @@ export const schema = z.object({
   PUBLIC_API_URL_SECONDE: z.string().trim().default(''),
   APP_URL_SECONDE: z.string().trim().default(''),
   /**
+   * Les invitations qui partent au nom d'une agence, par jour de Paris et par agence, tous ses marchands confondus, au total
+   * des copies (`src/agences/plafond-invitations.ts`, décision de Julien du 2026-12-27). Chacune est un e-mail de notre
+   * domaine signé d'un nom que l'agence choisit. 0 désactive : le levier d'urgence si le nombre gêne une agence honnête.
+   */
+  AGENCE_INVITATIONS_PAR_JOUR: z.coerce.number().int().min(0).default(50),
+  /**
    * Le domaine sous lequel chaque agence a son adresse (`<agence>.<domaine>`, `src/agences/marque.ts`), sans `https://` ni
    * point au début. Vide : aucune adresse d'agence, et la marque d'une agence ne s'affiche nulle part.
    */
