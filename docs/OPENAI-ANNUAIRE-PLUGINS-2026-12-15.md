@@ -55,7 +55,7 @@ et le crédit se prennent dans la console. Ce qui le tient (plan `docs/superpowe
   du numéro disent de régler dans la console ;
 - la connexion du numéro ne propose pas le numéro fourni, payant (`start_whatsapp_connection`,
   `watch_whatsapp_connection`) : la personne branche le sien, ou prend un numéro fourni dans la console ;
-- le ZIP ne porte pas les skills qui affichent les offres (`demarrer`, `mise-en-service`, `faq`, `accompagner`) ;
+- le ZIP ne porte pas les skills qui affichent les offres (`demarrer`, `mise-en-service`, `faq`, `accompagner`, `shopify`) ;
 - le manifeste le déclare (`review.commerce: false`, avec sa description).
 
 Claude, Claude Code, la console et l'API ne changent pas (tests : le catalogue de Claude est celui d'avant).
@@ -63,6 +63,19 @@ Claude, Claude Code, la console et l'API ne changent pas (tests : le catalogue d
 **À vérifier au branchement dans le portail (section 6, geste 5)** : l'autorisation qu'OpenAI crée doit être reconnue.
 Claude relit en base son `client_id` et son `client_hote` ; si OpenAI se présente par un autre domaine, l'ajouter à
 `DOMAINES_OPENAI` (`src/oauth/clients.ts`) et redéployer avant la relecture.
+
+### Le premier scan du portail (2026-12-27) : une trentaine d'outils signalés sur 334
+
+`src/mcp/openai.ts` porte ce qui ne vaut que pour ChatGPT et Codex, chaque retrait avec l'article qui l'impose ; Claude, les
+clés, la console, les agences et les marchands n'en lisent rien (`tests/mcp-openai.test.ts`).
+
+- **« Needs further review », sans cause dite** : tous les outils visibles dont la description nommait encore un outil qui
+  vend l'étaient. Plus aucun outil visible ne nomme un outil masqué. Ceux qui demandent une clé ou un code (§ 4.2 b) sont
+  masqués, la skill `shopify` ne part plus. Restent sans cause connue l'import de clients Shopify et de listes HubSpot, et les
+  automations HubSpot : une relecture humaine tranche (« Request manual review »).
+- **« Operations not individually exposed »** (§ 6.2 b) : les appels d'API libres et la bibliothèque d'outils sont masqués ;
+  `get_agent`, `test_agent` et `update_agent_tool` disent ce qu'ils font, et ce que l'essai garde et interroge.
+- **Indices** (§ 6.3) : corrigés pour OpenAI seulement (`INDICES_OPENAI`).
 
 ## 3. La fiche (textes du portail)
 
@@ -143,7 +156,7 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
    `mba-api` (console Scaleway, Containers, `mba-api`, variables d'environnement) sous le nom
    `OPENAI_APPS_CHALLENGE`, en clair (il est public par nature), puis déployer le conteneur. Vérifier :
    `curl https://api.messagingme.app/.well-known/openai-apps-challenge` rend le jeton seul. Puis « Verify Domain ».
-5. **Connecter et scanner** : terminer l'OAuth dans la fenêtre du portail (Continuer avec Google, ou e-mail et mot de
+5. **Connecter et scanner** (fait le 2026-12-27, jeton posé, domaine validé, client reconnu) : terminer l'OAuth dans la fenêtre du portail (Continuer avec Google, ou e-mail et mot de
    passe), puis « Scan Tools » et lire les constats de « Issues ». Si l'OAuth échoue sur la fiche d'identité d'OpenAI
    (sa récupération par notre serveur peut buter sur un pare-feu, comme celle de claude.ai le 2026-10-03), repli :
    `client.mode: "dcr"` et `registrationUrl: "https://api.messagingme.app/oauth/register"` dans `plugin/.mcp.json`,

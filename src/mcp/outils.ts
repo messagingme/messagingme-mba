@@ -1,7 +1,7 @@
 import { ficheOutilMcp, MAX_MESSAGES_MCP as LIMITE_MESSAGES_MCP, type ScopeMcp } from '../../web/lib/partage/catalogue-mcp';
 import type { ViaMcp } from './via';
 import type { DepsAgenceMcp } from './outils-agence';
-import { OUTILS_DE_VENTE } from './vente';
+import { OUTILS_HORS_OPENAI } from './openai';
 import type { ConversationSummary, ConversationMessage, ListConversationsOptions, ControlOwner } from '../inbox/store.pg';
 import { RECHERCHE_CONVERSATIONS_MAX } from '../inbox/store.pg';
 import type { InboxDep } from '../http/inbox';
@@ -1872,8 +1872,8 @@ export const OUTILS: OutilMcp[] = [
  */
 export function outilsPour(ctx: { scopes: readonly string[]; personne: PersonneMcp | null; sansVente?: boolean; outils?: readonly OutilMcp[] }): OutilMcp[] {
   return (ctx.outils ?? OUTILS).filter((o) => ctx.scopes.includes(o.scope) && (o.exigePersonne !== true || ctx.personne != null)
-    // Un client d'OpenAI ne voit pas les outils qui vendent (`src/mcp/vente.ts`).
-    && !(ctx.sansVente === true && OUTILS_DE_VENTE.has(o.nom)));
+    // Un client d'OpenAI ne voit ni ce qui vend, ni ce que ses règles refusent (`src/mcp/openai.ts`).
+    && !(ctx.sansVente === true && OUTILS_HORS_OPENAI.has(o.nom)));
 }
 
 /**

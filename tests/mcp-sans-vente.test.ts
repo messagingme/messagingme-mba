@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
 import { LIGNE_DE_CREDIT_AVANT_LE_LIEN, OUTILS_DE_VENTE, PAGE_TARIFS, sansLienDeVente } from '../src/mcp/vente';
+import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
 import { estClientOpenai } from '../src/oauth/clients';
 import { adresseOffre } from '../src/offres/refus';
 import { rappelDeLAbonnement } from '../src/mcp/outils-numero';
@@ -52,9 +53,10 @@ describe('tools/list et tools/call d’un client sans vente', () => {
     expect((await lister({ ...tout, sansVente: false })).length).toBe(OUTILS.length);
   });
 
-  it('avec le drapeau, exactement les outils de vente en moins', async () => {
+  it('avec le drapeau, exactement les outils masqués en moins, ceux de vente compris', async () => {
     const sans = await lister({ ...tout, sansVente: true });
-    expect(OUTILS.map((o) => o.nom).filter((n) => !sans.includes(n)).sort()).toEqual([...OUTILS_DE_VENTE].sort());
+    expect(OUTILS.map((o) => o.nom).filter((n) => !sans.includes(n)).sort()).toEqual([...OUTILS_HORS_OPENAI].sort());
+    for (const n of OUTILS_DE_VENTE) expect(sans, n).not.toContain(n);
   });
 
   it('🔴 la connexion du numéro : la même description pour tous, sans prix ni numéro fourni ; sans vente, sans l’outil qui vend', async () => {
@@ -66,7 +68,7 @@ describe('tools/list et tools/call d’un client sans vente', () => {
     const [claude, chatgpt] = [await decrire(tout), await decrire({ ...tout, sansVente: true })];
     for (const d of [claude, chatgpt]) expect(d).not.toMatch(/€|fourni|provided/);
     expect(claude).toContain(LIGNE_DE_CREDIT_AVANT_LE_LIEN);
-    expect(chatgpt).toBe(claude.replace(LIGNE_DE_CREDIT_AVANT_LE_LIEN, ''));
+    expect(chatgpt).not.toContain(LIGNE_DE_CREDIT_AVANT_LE_LIEN);
     for (const n of OUTILS_DE_VENTE) expect(chatgpt, n).not.toContain(n);
   });
 

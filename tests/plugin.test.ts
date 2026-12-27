@@ -13,7 +13,8 @@ import { commandeLue, monterReprise, page } from './reprise-faux';
 import { nomsConnusDuCsm } from './csm-noms';
 import { CATALOGUE } from '../src/csm/catalogue';
 import { metadonneesServeur } from '../src/oauth/metadonnees';
-import { OUTILS_QUI_VENDENT } from '../src/mcp/vente';
+import { OUTILS_DES_OFFRES } from '../src/mcp/vente';
+import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
 import { RACINE_HORS_OPENAI, SKILLS_HORS_OPENAI } from '../scripts/plugin/zip-openai';
 import { MODES_NUMERO } from '../web/lib/partage/parcours-numero';
 import { QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO, QUESTION_NUMERO } from '../web/lib/questions-numero';
@@ -359,7 +360,8 @@ describe('l’annuaire de plugins d’OpenAI (ChatGPT, Codex) : `.codex-plugin/p
     expect(partent).toContain(resolve(PLUGIN, '.codex-plugin', 'plugin.json'));
     for (const f of partent) {
       const texte = readFileSync(f, 'utf8');
-      for (const outil of OUTILS_QUI_VENDENT) expect(texte, `${f} nomme ${outil}`).not.toContain(outil);
+      // Aucun outil que ChatGPT n'a pas, sauf une lecture de l'offre : une skill qui en nomme une reste juste (`vente.ts`).
+      for (const outil of OUTILS_HORS_OPENAI) if (!OUTILS_DES_OFFRES.has(outil)) expect(texte, `${f} nomme ${outil}`).not.toContain(outil);
       expect(texte, `${f} : un prix`).not.toMatch(/€|\d\s?EUR\b/);
     }
     // La skill d'accueil, si elle revient, doit être livrée.

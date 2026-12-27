@@ -13,7 +13,7 @@ import { contactsV1Muets } from './aide/contacts-v1';
 import { jamaisDesabonne } from './consentement';
 import { mcpAgenceInerte, mcpAgentInerte, mcpNumeroInerte, mcpAttenteInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
 import { filiereApiSeule, aucunPremierMessage } from './gardes';
-import { OUTILS_DE_VENTE } from '../src/mcp/vente';
+import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
 import { budgetMessagesMuet } from './aide/budget-messages';
 
 /**
@@ -298,7 +298,7 @@ describe('le catalogue sans vente des clients d’OpenAI, de la garde jusqu’à
     expect(chatgpt).not.toContain('subscribe_pro');
     expect(chatgpt).not.toContain('buy_credit');
     expect(chatgpt.length).toBeGreaterThan(0);
-    expect(claude.filter((n) => !chatgpt.includes(n)).sort()).toEqual([...OUTILS_DE_VENTE].sort());
+    expect(claude.filter((n) => !chatgpt.includes(n)).sort()).toEqual([...OUTILS_HORS_OPENAI].sort());
   });
 
   it('ni appelable : un outil de vente appelé par ChatGPT est « inconnu », comme un outil hors de ses droits', async () => {

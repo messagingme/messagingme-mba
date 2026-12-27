@@ -7,12 +7,12 @@ import { dirname } from 'node:path';
  * commit poussé, à la racine de l'archive, sans ce qui est propre à Claude Code (`.claude-plugin/`), ni le `README.md`
  * (il est écrit pour GitHub et affiche les offres et leurs prix), ni les skills qui
  * affichent les offres ou conduisent à un achat, que la règle 5.1 d'OpenAI interdit dans ChatGPT et Codex (plan
- * `2026-12-15-openai-sans-vente`). `tests/plugin.test.ts` vérifie que les fichiers livrés ne nomment aucun outil qui vend
+ * `2026-12-15-openai-sans-vente`), ni la skill `shopify`, qui fait passer la clé de l'application par la conversation (§ 4.2 b). `tests/plugin.test.ts` vérifie que les fichiers livrés ne nomment aucun outil qui vend
  * ni aucun prix.
  *
  * Usage : `npx tsx scripts/plugin/zip-openai.ts <commit> <fichier.zip>` (le commit vaut `origin/main` par défaut).
  */
-export const SKILLS_HORS_OPENAI = ['demarrer', 'mise-en-service', 'faq', 'accompagner'] as const;
+export const SKILLS_HORS_OPENAI = ['demarrer', 'mise-en-service', 'faq', 'accompagner', 'shopify'] as const;
 export const RACINE_HORS_OPENAI = ['.claude-plugin', 'README.md'] as const;
 
 if (process.argv[1]?.endsWith('zip-openai.ts')) {

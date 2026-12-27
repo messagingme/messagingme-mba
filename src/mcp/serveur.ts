@@ -10,6 +10,7 @@ import { BlocsMcp, familleDuRefus, type CodeRefus, type PrecisionsRefus } from '
 import { adresseEcran } from './ecran';
 import { tenter } from '../lib/tenter';
 import { achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
+import { INDICES_OPENAI, instructionsOpenai, reponseOpenai, varianteOpenai } from './openai';
 import { refusDAchat } from '../agences/achats';
 
 /**
@@ -125,13 +126,17 @@ export function phraseDeLOffre(o: Pick<OutilMcp, 'fonction'>, sansVente: boolean
 
 function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Record<string, unknown> {
   const brut = o.selonInstance?.(deps) ?? o;
-  // Sans vente (un client d'OpenAI) : aucune description ne renvoie vers un outil qu'il n'a pas (`src/mcp/vente.ts`).
-  const { description, entree } = sansVente ? varianteSansVente(o.nom, brut) : brut;
+  // Sans vente (un client d'OpenAI) : aucune description ne renvoie vers un outil qu'il n'a pas (`vente.ts`, `openai.ts`).
+  const { description, entree } = sansVente ? varianteOpenai(o.nom, varianteSansVente(o.nom, brut)) : brut;
   // `additionalProperties: false` pour TOUT outil : `tools/call` refuse une clé hors schéma (`refusDesClesInconnues`),
   // et une borne appliquée s'annonce.
   // `destructiveHint: false` DIT sur chaque lecture : l'annuaire de plugins d'OpenAI exige les trois indices en booléens
   // explicites sur chaque outil (le défaut de la spécification, `true`, n'y vaut pas), et une lecture ne détruit rien.
-  const annotations = o.annotations.readOnlyHint ? { ...o.annotations, destructiveHint: false } : o.annotations;
+  const annotations = {
+    ...(o.annotations.readOnlyHint ? { ...o.annotations, destructiveHint: false } : o.annotations),
+    // Les indices que l'annuaire d'OpenAI juge autrement que celui de Claude, pour ses seuls clients (`openai.ts`).
+    ...(sansVente ? INDICES_OPENAI[o.nom] : {}),
+  };
   // La phrase de l'offre s'ajoute seulement quand elle existe : la description d'un outil ouvert reste telle quelle.
   const offre = phraseDeLOffre(o, sansVente);
   return { name: o.nom, title: o.annotations.title, description: offre === '' ? description : `${description}${offre}`, inputSchema: { ...entree, additionalProperties: false }, annotations };
@@ -164,7 +169,7 @@ export function refusDesClesInconnues(
  */
 export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: unknown): Promise<ReponseRpc> {
   const reponse = await traiterMessageBrut(deps, ctx, message);
-  return ctx.sansVente === true ? sansLienDeVente(reponse) : reponse;
+  return ctx.sansVente === true ? reponseOpenai(sansLienDeVente(reponse)) : reponse;
 }
 
 /**
@@ -220,7 +225,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         // viendra jamais.
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVEUR_INFO,
-        instructions: INSTRUCTIONS_MCP,
+        instructions: ctx.sansVente === true ? instructionsOpenai(INSTRUCTIONS_MCP) : INSTRUCTIONS_MCP,
       });
     }
     case 'ping':
@@ -280,7 +285,8 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       }
       try {
         // Sur le schéma que `tools/list` annonce (celui de l'instance), avant l'outil : rien ne part avec une clé inconnue.
-        const refus = refusDesClesInconnues(outil, (outil.selonInstance?.(deps) ?? outil).entree, args);
+        const annonce = outil.selonInstance?.(deps) ?? outil;
+        const refus = refusDesClesInconnues(outil, sansVente ? varianteOpenai(outil.nom, annonce).entree : annonce.entree, args);
         if (refus !== null) return refuser(refus, 'invalid_args');
         const resultat = await outil.executer(deps, ctx.tenantId, args, ctx.personne, ctx.via ?? 'mcp', {
           ia: ctx.ia ?? null, sansVente, voit: (autre) => visibles.some((o) => o.nom === autre), acces: ctx.acces,
