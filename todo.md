@@ -151,6 +151,9 @@ le prochain lot qui touche la connexion du numéro.
 - **Aucun essai d'écran** de l'encadré dans la console ni dans la ligne de crédit (les deux essais portent sur la page du lien),
   aucun espace d'agence dans le test d'intégration, et les sept traductions sans relecture par quelqu'un dont c'est la langue.
 - **Relier sans que la personne revienne** : hors du lot, demande d'abord une mesure chez Meta (le plan).
+- **L'aide ne le dit pas** : la fiche « Connecter mon numéro WhatsApp » (`docs/aide/fiches/connecter-mon-numero-whatsapp.md`), donc
+  le bot d'aide, ne parle ni de l'encadré « Tout est fait du côté de Meta » ni de son e-mail. À écrire après l'essai réel, qui dira
+  ce que Meta redemande vraiment. Fiche publique : `npm run vitrine:aide`, ses versions traduites et `aide:charger` dans le même geste.
 
 ## 🟡 La skill du plugin sans les questions du numéro : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
