@@ -23,7 +23,7 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
   afterAll(async () => { await pool.end(); });
 
   const demande = (email: string, autre: Partial<DemandeInscription> = {}): DemandeInscription => ({
-    email, langue: 'fr', offrePro: false, offreAgence: false, application: false, pubFbc: null, pubFbp: null, provenance: null, ...autre,
+    email, langue: 'fr', offrePro: false, offreAgence: false, offreSolo: false, application: false, pubFbc: null, pubFbp: null, provenance: null, ...autre,
   });
   const nettoyer = async (email: string): Promise<void> => {
     await pool.query(
@@ -264,6 +264,36 @@ describe.skipIf(!url)('les demandes d’inscription, en base', () => {
         expect(await demandesDe(email)).toBe(0);
       } finally {
         await nettoyer(email);
+      }
+    });
+
+    it('🔴 l’envie de Solo (0393) se garde, se lit dans /ops, se recopie à la relance et revient au clic', async () => {
+      const users = new PgUserStore(pool);
+      const email = `insc.solo.${Date.now()}@exemple.fr`;
+      const autre = `insc.sanssolo.${Date.now()}@exemple.fr`;
+      const listee = async (adresse: string) => (await suite.lister()).adresses.find((a) => a.email === adresse);
+      try {
+        await users.demanderInscription(demande(email, { offreSolo: true, provenance: 'google.com | /demarrer/' }), JOUR);
+        await users.demanderInscription(demande(autre, { offrePro: true }), JOUR);
+        expect(await listee(email)).toMatchObject({ offreSolo: true, offrePro: false, offreAgence: false, provenance: 'google.com | /demarrer/' });
+        // Une demande venue du Pro ne se lit pas « Solo » : chaque envie a sa colonne.
+        expect(await listee(autre)).toMatchObject({ offreSolo: false, offrePro: true });
+
+        await vieillir(email, '4 hours');
+        const [due] = await du(email);
+        const r = await suite.reserver(due!.demandeId, 1, SEMAINE);
+        const ligne = await pool.query('select offre_solo, offre_pro, offre_agence, relance from inscriptions_attente where id = $1', [r!.id]);
+        expect(ligne.rows).toEqual([{ offre_solo: true, offre_pro: false, offre_agence: false, relance: 1 }]);
+        // La liste lit la DEMANDE de la personne, relancée ou non : l'envie y reste.
+        expect(await listee(email)).toMatchObject({ offreSolo: true });
+        expect((await listee(email))?.relances).toHaveLength(1);
+        // Le lien de la relance, cliqué : l'espace naît, et la console apprend qu'il venait pour le Solo.
+        expect(await users.confirmerInscription(r!.jeton, { workspaceName: 'Espace Solo', name: null, passwordHash: 'scrypt$solo$1' }))
+          .toMatchObject({ statut: 'cree', offreSolo: true, offrePro: false, offreAgence: false, relance: 1 });
+        expect(await listee(email)).toBeUndefined();
+      } finally {
+        await nettoyer(email);
+        await nettoyer(autre);
       }
     });
 

@@ -57,6 +57,16 @@ test.describe('Inscription par e-mail : la demande du lien', () => {
     await expect(page.locator('input[type="email"]')).toBeVisible();
   });
 
+  test('🔴 venue du chemin Solo du tunnel de la vitrine, la demande du lien porte `offre: solo`', async ({ page }) => {
+    const appels = await monter(page, (chemin) => (chemin === '/auth/signup' ? { status: 202, body: { lienEnvoye: true } } : undefined));
+    // Le lien de la vitrine tel qu'un clic le décore (`site/site.js`) : l'offre, la source, l'accord.
+    await page.goto('/signup?offre=solo&src=site-demarrer&accord=0');
+    await remplirLaDemande(page);
+    await expect(page.getByText(/Vérifiez votre boîte de réception|Check your inbox/)).toBeVisible();
+    // Sans elle, `/ops` ne sait pas qu'une adresse laissée sans suite voulait le Solo.
+    expect(appels.find((a) => a.chemin === '/auth/signup')?.corps).toMatchObject({ email: 'neuve@b.co', offre: 'solo' });
+  });
+
   test('venue d’une demande d’autorisation : la demande le dit, et « Continuer » ramène à /autoriser', async ({ page }) => {
     const appels = await monter(page, (chemin) => (chemin === '/auth/signup' ? { status: 202, body: { lienEnvoye: true } } : undefined));
     await page.goto('/signup?demande=d-e2e');
@@ -119,6 +129,15 @@ test.describe('Inscription par e-mail : la page du lien', () => {
     });
     const session = await page.evaluate(() => window.localStorage.getItem('mba.session'));
     expect(JSON.parse(session ?? '{}')).toMatchObject({ token: 'jeton-neuf', tenantId: 'tNeuf' });
+  });
+
+  test('🔴 venue pour le Solo : au clic, le tunnel, dont le premier écran pose la formule, jamais la page de l’offre', async ({ page }) => {
+    await monter(page, (chemin) => (chemin === '/auth/signup/confirm'
+      ? { status: 201, body: { ...SESSION_NEUVE, inscription: { offre: 'solo', application: false, langue: 'fr' } } }
+      : undefined));
+    await page.goto('/signup/confirm/jeton-e2e');
+    await remplirLeLien(page);
+    await page.waitForURL('**/connecter-whatsapp?suite=demarrer', { timeout: 15_000 });
   });
 
   test('venue d’une application : la page dit de revenir à l’onglet de connexion, sans ouvrir le tunnel', async ({ page }) => {

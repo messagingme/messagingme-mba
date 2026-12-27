@@ -45,14 +45,13 @@ export const DEMARRER: Readonly<Record<Langue, string>> = { fr: '/demarrer/', en
  */
 const PAGE_LUE: Readonly<Record<Origine, string>> = { generique: 'site-demarrer', shopify: 'site-shopify', saas: 'site-saas' };
 /**
- * L'inscription qui mène à la souscription du Pro (`?offre=pro`, `arriveeDUnNouvelEspace`, `web/lib/session.ts`), jamais
- * au tunnel de la Free, qui est le chemin d'une inscription sans ce drapeau.
+ * L'inscription de l'issue « La console », avec la formule choisie plus haut (`?offre=`, `offreVoulue`, `web/lib/session.ts`).
+ * Le Pro mène à sa souscription, jamais au tunnel de la Free (`arriveeDUnNouvelEspace`). Le Solo (2026-12-17) garde le
+ * tunnel : l'espace créé, la console pose « Quelle formule voulez-vous ? », Solo compris ; son drapeau (2026-12-27) ne sert
+ * qu'à garder l'envie de Solo sur la demande d'inscription, que `/ops` montre pour une adresse laissée sans suite.
  */
-export const inscriptionPro = (langue: Langue, origine: Origine): string =>
-  `${CONSOLE}/signup?offre=pro&amp;src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
-/** Le Solo par la console (2026-12-17) : l'espace créé, la console pose « Quelle formule voulez-vous ? », Solo compris. */
-export const inscription = (langue: Langue, origine: Origine): string =>
-  `${CONSOLE}/signup?src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
+export const inscription = (offre: 'pro' | 'solo', langue: Langue, origine: Origine): string =>
+  `${CONSOLE}/signup?offre=${offre}&amp;src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
 
 const deux = (l: readonly [string, string]) => `${l[0]} <span class="sec-accent">${l[1]}</span>`;
 
@@ -264,14 +263,14 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
     : x.console
       // Le Pro par la console (lot 3c) : l'espace en Pro, et le pas-à-pas de la console ; la console pose la suite.
       ? [
-        // Le Solo par la console (2026-12-17) : l'espace créé sans formule, la console la fait choisir.
+        // Le Solo par la console (2026-12-17) : la console lui fait choisir sa formule, son lien dit seulement d'où il vient.
         '          <div class="bt-appels" data-offre="pro">',
         `            <p class="bt-appels-titre">${a.pro}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscriptionPro(langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
+        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription('pro', langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
         '          </div>',
         '          <div class="bt-appels" data-offre="solo">',
         `            <p class="bt-appels-titre">${a.solo}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription(langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
+        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription('solo', langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
         '          </div>',
       ]
       : [

@@ -4,6 +4,7 @@ import { ADRESSE_OPS, accesOps } from './acces-ops';
 import { FakeQueue } from './fake-queue';
 import type { OpsActivationDeps } from '../src/http/ops-activation';
 import { PgActivationStore, fusionnerFil, type LigneEmail } from '../src/ops/activation.pg';
+import { PgInscriptionsSansSuite } from '../src/user/inscriptions-sans-suite.pg';
 import {
   aPaye, bilanDesEssais, entonnoir, etatDeLEssai, formulePrise, garderFormule, joursEntre,
   type AbonnementLu, type CohorteJours, type EssaiDeLEspace, type LigneActivation, type VueActivation, type VueFil,
@@ -285,6 +286,74 @@ describe('GET /ops/inscriptions-sans-suite', () => {
     expect(r.statusCode).toBe(503);
     expect(r.body).not.toContain('relation');
     await server.close();
+  });
+
+  it('🔴 l’envie de Solo que le magasin lit arrive à l’écran telle quelle (« voulait le Solo », 0393)', async () => {
+    const lignes = [
+      ligneAttente({ email: 'zoe@exemple.fr', offre_solo: true, provenance: 'google.com | /demarrer/' }),
+      ligneAttente({ email: 'lea@exemple.fr', offre_pro: true }),
+    ];
+    const magasin = new PgInscriptionsSansSuite(fauxPool(lignes).pool as never);
+    const server = monter(() => magasin.lister());
+    const r = await server.inject({ method: 'GET', url, headers: { authorization: `Bearer ${await acces.jeton(server)}` } });
+    expect(r.statusCode).toBe(200);
+    expect(r.json<{ adresses: Array<Record<string, unknown>> }>().adresses.map((a) => ({ email: a.email, solo: a.offreSolo, pro: a.offrePro, agence: a.offreAgence }))).toEqual([
+      { email: 'zoe@exemple.fr', solo: true, pro: false, agence: false },
+      { email: 'lea@exemple.fr', solo: false, pro: true, agence: false },
+    ]);
+    await server.close();
+  });
+});
+
+/** Un faux pool qui garde ses requêtes et rend les lignes données ; la vraie requête se joue en intégration. */
+function fauxPool(lignes: unknown[]) {
+  const requetes: string[] = [];
+  return { requetes, pool: { query: async (sql: string) => { requetes.push(sql); return { rows: lignes, rowCount: lignes.length }; } } };
+}
+/** Une ligne de `lister`, telle que Postgres la rend. */
+const ligneAttente = (o: Record<string, unknown>) => ({
+  email: 'a@b.fr', demandee_le: MAINTENANT, langue: 'fr', offre_pro: false, offre_agence: false, offre_solo: false, application: false, provenance: null, relances: [], ...o,
+});
+/** Les éléments d'une liste SQL, coupée aux virgules hors parenthèses. */
+function elements(liste: string): string[] {
+  const sortie: string[] = [];
+  let courant = '';
+  let profondeur = 0;
+  for (const c of liste) {
+    if (c === '(') profondeur += 1;
+    if (c === ')') profondeur -= 1;
+    if (c === ',' && profondeur === 0) { sortie.push(courant.trim()); courant = ''; } else courant += c;
+  }
+  return [...sortie, courant.trim()];
+}
+
+describe('les adresses sans suite : ce que la personne voulait (0393)', () => {
+  it('🔴 `lister` lit l’envie sur la DEMANDE de la personne, jamais sur une relance', async () => {
+    const { pool, requetes } = fauxPool([ligneAttente({ offre_solo: true })]);
+    const vue = await new PgInscriptionsSansSuite(pool as never).lister();
+    expect(vue.adresses[0]).toMatchObject({ offreSolo: true, offrePro: false, offreAgence: false });
+    const sql = requetes[0]!;
+    // La sous-requête de la demande (`relance is null`) la porte, et la liste la rend.
+    const demande = /from \(select distinct on \(lower\(email\)\)([^]*?)from inscriptions_attente where relance is null/.exec(sql)?.[1] ?? '';
+    for (const colonne of ['offre_pro', 'offre_agence', 'offre_solo']) {
+      expect(elements(demande), colonne).toContain(colonne);
+      expect(elements(/^select ([^]*?)\s+from \(/.exec(sql)?.[1] ?? ''), colonne).toContain(`d.${colonne}`);
+    }
+  });
+
+  it('🔴 `reserver` recopie chaque envie dans SA colonne : la relance d’un Solo reste un Solo', async () => {
+    const { pool, requetes } = fauxPool([{ id: 'r1', email: 'zoe@exemple.fr', langue: 'fr' }]);
+    expect(await new PgInscriptionsSansSuite(pool as never).reserver('d1', 1, 7 * 86_400_000)).toMatchObject({ id: 'r1', email: 'zoe@exemple.fr' });
+    const sql = requetes[0]!;
+    const colonnes = elements(/insert into inscriptions_attente \(([^)]*)\)/.exec(sql)?.[1] ?? '');
+    const valeurs = elements(/\)\s+select ([^]*?)\s+from inscriptions_attente where id = \$1/.exec(sql)?.[1] ?? '');
+    expect(valeurs).toHaveLength(colonnes.length);
+    // Une liste d'insertion et une liste de valeurs s'alignent à la main : un rang décalé recopierait le Pro en Solo.
+    for (const colonne of ['email', 'langue', 'offre_pro', 'offre_agence', 'offre_solo', 'pub_fbc', 'pub_fbp', 'provenance']) {
+      expect(valeurs[colonnes.indexOf(colonne)], colonne).toBe(colonne);
+    }
+    // « Venue d'une application » ne se recopie pas : l'onglet qui attendait est fermé.
+    expect(valeurs[colonnes.indexOf('application')]).toBe('false');
   });
 });
 

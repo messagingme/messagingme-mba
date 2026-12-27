@@ -31,10 +31,17 @@ describe('arriveeDUnNouvelEspace et offreVoulue (la fin Pro du guide du numéro,
     expect(arriveeDUnNouvelEspace('agence')).toBe('/agence');
   });
 
-  it('seules « pro » et « agence » comptent dans ?offre=, où qu’elles soient dans l’adresse', () => {
+  it('🔴 venu du choix du Solo, le tunnel : son premier écran pose la formule, où se prend l’essai du Solo (2026-12-27)', () => {
+    // Pas la page de l'offre, qui propose le même essai hors du tunnel : rien n'y ramènerait au numéro.
+    expect(arriveeDUnNouvelEspace('solo')).toBe('/connecter-whatsapp?suite=demarrer');
+  });
+
+  it('seules « pro », « agence » et « solo » comptent dans ?offre=, où qu’elles soient dans l’adresse', () => {
     expect(offreVoulue('?offre=pro')).toBe('pro');
     expect(offreVoulue('?lang=en&offre=pro')).toBe('pro');
     expect(offreVoulue('?offre=agence&lang=en')).toBe('agence');
-    for (const autre of ['', '?offre=', '?offre=free', '?offre=PRO', '?offre=/agence']) expect(offreVoulue(autre), autre).toBeNull();
+    // Le lien du chemin Solo du tunnel de la vitrine, tel qu'un clic le décore (`site/site.js`).
+    expect(offreVoulue('?offre=solo&src=site-demarrer&accord=mp')).toBe('solo');
+    for (const autre of ['', '?offre=', '?offre=free', '?offre=PRO', '?offre=SOLO', '?offre=business', '?offre=/agence']) expect(offreVoulue(autre), autre).toBeNull();
   });
 });

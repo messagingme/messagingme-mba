@@ -17,6 +17,8 @@ export interface DemandeInscription {
   offrePro: boolean;
   /** La demande vient de la page des agences (`signup?offre=agence`, 0380) : l'arrivée après le clic mène à `/agence`. */
   offreAgence: boolean;
+  /** La demande vient du chemin Solo du tunnel de la vitrine (`signup?offre=solo`, 0393) : `/ops` le dit, la relance le recopie. */
+  offreSolo: boolean;
   /** La demande vient d'une connexion d'application (`/autoriser`) : après le clic, retour à l'onglet de connexion. */
   application: boolean;
   /** Les identifiants publicitaires du formulaire, servis seulement si l'accord est donné au clic. */
@@ -42,6 +44,7 @@ export type ConfirmationInscription =
       langue: Langue;
       offrePro: boolean;
       offreAgence: boolean;
+      offreSolo: boolean;
       application: boolean;
       pubFbc: string | null;
       pubFbp: string | null;

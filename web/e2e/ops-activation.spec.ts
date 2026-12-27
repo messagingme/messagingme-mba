@@ -185,6 +185,24 @@ test.describe('Ops : l’onglet Activation', () => {
     await expect(page.getByTestId('ops-activation-table')).toBeVisible();
   });
 
+  test('🔴 une adresse laissée depuis le chemin Solo du tunnel se lit « voulait le Solo » ; une API d’avant ne le dit pas', async ({ page }) => {
+    await ouvrir(page, { sansSuite: { tronquee: false, adresses: [
+      // Ce que rend `GET /ops/inscriptions-sans-suite` pour une demande venue de `signup?offre=solo` (migration 0393).
+      { email: 'zoe@exemple.fr', demandeeLe: '2026-12-27T09:00:00.000Z', langue: 'fr', offrePro: false, offreAgence: false, offreSolo: true, application: false, provenance: 'google.com | /demarrer/', relances: [] },
+      // Une API d'avant la 0393 ne rend pas le champ : la ligne s'affiche, sans rien dire du Solo.
+      { email: 'lea@exemple.fr', demandeeLe: '2026-12-22T09:00:00.000Z', langue: 'fr', offrePro: true, application: false, provenance: 'google.com | /tarifs/', relances: [] },
+      { email: 'max@exemple.fr', demandeeLe: '2026-12-21T09:00:00.000Z', langue: 'fr', offrePro: false, offreAgence: false, offreSolo: false, application: false, provenance: null, relances: [] },
+    ] } });
+    const lignes = page.getByTestId('ops-sans-suite-ligne');
+    await expect(lignes).toHaveCount(3);
+    await expect(lignes.nth(0)).toContainText('Français · voulait le Solo');
+    await expect(lignes.nth(0)).toContainText('google.com | /demarrer/');
+    await expect(lignes.nth(0)).not.toContainText('voulait le Pro');
+    await expect(lignes.nth(1)).toContainText('voulait le Pro');
+    await expect(lignes.nth(1)).not.toContainText('voulait le Solo');
+    await expect(lignes.nth(2)).not.toContainText('voulait');
+  });
+
   test('une API sans cette liste : l’activation s’affiche, la liste non', async ({ page }) => {
     await ouvrir(page);
     await expect(page.getByTestId('ops-activation-table')).toBeVisible();
