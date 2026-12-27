@@ -52,7 +52,8 @@ async function monter(page: import('@playwright/test').Page, o: { messages: unkn
   });
   await page.goto('/inbox');
   await page.getByRole('button', { name: /Ouvrir la conversation|Open conversation/ }).first().click();
-  await page.getByTestId('fil-messages').getByText('Bonjour', { exact: true }).waitFor();
+  // La bulle porte aussi son heure : on attend le texte DANS le fil, pas un élément qui ne contiendrait que lui.
+  await expect(page.getByTestId('fil-messages')).toContainText('Bonjour');
   return { partis };
 }
 
