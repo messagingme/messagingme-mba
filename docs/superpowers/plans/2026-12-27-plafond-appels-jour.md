@@ -52,11 +52,14 @@ la date d'application, relire en production que les espaces au-dessus du plafond
    en anglais, plus les sept traductions. Le balayage des limites lit le compte du jour. Occasions : le mois pour
    80 %, la semaine pour 100 %. Une alerte Telegram la première fois du jour où un espace bute.
 6. Ce que l'espace voit : la vue de l'offre et `get_plan` disent le plafond du jour et ce qui en est consommé.
-7. La documentation : `documentation.md` (les plafonds), `features.md` et la fiche d'aide de l'offre, la doc publique
+7. Le suivi dans `/ops` (demande de Julien) : les appels se comptent pour tous les espaces, plafonnés ou non, et se
+   gardent (35 jours pour le jour, 8 pour l'heure). Une route `/ops/appels` rend par espace la moyenne par jour, le
+   pic sur une heure, et les dépassements des sept derniers jours.
+8. La documentation : `documentation.md` (les plafonds), `features.md` et la fiche d'aide de l'offre, la doc publique
    de l'API.
 
-**Lot 2, console** (poussé après le déploiement de l'API) : la page Offre montre « appels par jour » sur les cartes
-Free et Solo, dans les neuf langues. C'est la page où mène le lien des e-mails : elle doit montrer la différence.
+**Lot 2, console** (poussé après le déploiement de l'API) : un écran « Appels » dans `/ops`, lu sur `/ops/appels`, et la
+page Offre, qui montre « appels par heure » et « appels par jour » sur les cartes Free et Solo, dans les neuf langues. C'est la page où mène le lien des e-mails : elle doit montrer la différence.
 Montrée en capture à Julien avant d'être poussée.
 
 **L'annonce** : un script ponctuel, non versionné, lancé dans l'image en service. À blanc d'abord (il liste les
