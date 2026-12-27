@@ -3258,7 +3258,8 @@ espace d'agence est gratuit.
   le dit avant. Un numéro sur la ligne ne garde pas l'application WhatsApp
   Business. Tant qu'elle court, la formule du client reste en Pro.
 - **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
-  à ses clients. Lui ne le voit jamais.
+  à ses clients. Lui ne le voit jamais. Les invitations qui partent au nom d'une agence sont plafonnées à 50 par jour, tous ses clients confondus
+  (celles qu'un client envoie depuis son propre espace comptent aussi) : au-delà, l'écran le dit, et elles repartent à minuit, heure de Paris.
 - **Gérer ses clients avec Claude** : l'agence branche Claude (ou ChatGPT, Cursor…) une fois, sur son propre espace, et y travaille pour tous ses
   clients, chaque demande nommant le sien : lister ses clients et leur état, en créer un, régler son IA, relire son crédit, ce qu'il paie et l'historique, et faire
   chez lui tout ce que Claude fait dans un espace (connecter le numéro, écrire un modèle, monter un scénario, répondre, inviter). Ce qui change la

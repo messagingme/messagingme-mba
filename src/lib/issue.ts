@@ -9,8 +9,11 @@
  * interne, sans son message. Le statut ne sert qu'à la route.
  */
 
-/** Les statuts qu'un refus explicable peut prendre. Jamais un 5xx autre que 503 : Cloudflare en remplacerait le corps. */
-export type StatutRefus = 400 | 402 | 403 | 404 | 409 | 413 | 415 | 422 | 503;
+/**
+ * Les statuts qu'un refus explicable peut prendre. Jamais un 5xx autre que 503 : Cloudflare en remplacerait le corps. 429 : un
+ * plafond que le geste lui-même compte (les invitations du jour d'une agence), à part des plafonds de débit posés au montage.
+ */
+export type StatutRefus = 400 | 402 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 503;
 
 /**
  * Un refus explicable. `details` porte ce que la route ajoute au corps à côté de `error` (la liste des manques d'un

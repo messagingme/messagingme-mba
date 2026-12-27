@@ -84,6 +84,7 @@ import { AdressesDesEspaces, originesDesAgences } from './agences/adresses';
 import { PgMarquesStore } from './agences/marque.pg';
 import { fermerAdresse, ouvrirAdresse } from './agences/vercel';
 import { PgAgencesStore } from './agences/store.pg';
+import { plafondDesInvitations } from './agences/plafond-invitations';
 import { PgDevisesStore } from './offres/devise.pg';
 import { deviseDuPays, type Devise } from '../web/lib/partage/devises';
 import { alignerLesLignes } from './agences/ligne';
@@ -881,8 +882,10 @@ async function main(): Promise<void> {
     createInviteToken: (userId: string) => authTokenStore.create('invite', userId, config.INVITE_TOKEN_TTL_MS),
     consoleDe: adresses.console,
     signatureDe: adresses.signature,
+    // Le plafond par jour des invitations au nom d'une agence : la MÊME place pour les trois portes du geste.
+    placeDuJour: plafondDesInvitations({ agences: agencesStore, compteur: compteurDebit, parJour: config.AGENCE_INVITATIONS_PAR_JOUR }),
     ...(sendAuthEmail ? { sendEmail: sendAuthEmail } : {}),
-  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'>;
+  } satisfies Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe' | 'placeDuJour'>;
   // Le défi anti-robot : la demande d'un lien d'inscription (lot identité B) et le filet plein d'un essai de mot de passe
   // (lot E de l'audit). Sans clé secrète, aucun défi, et un filet plein REFUSE la connexion du titulaire.
   const turnstile = config.TURNSTILE_SECRET_KEY ? creerVerificateurTurnstile(config.TURNSTILE_SECRET_KEY) : undefined;

@@ -9,6 +9,7 @@ import type { MembresDep, UsersRouteDeps } from '../src/http/users';
 import { detailSansDonneesPersonnelles } from '../src/audit/store.pg';
 import { hashPasswordSync } from '../src/auth/password';
 import { membresDepInertes, membresInertes } from './routes-inertes';
+import { plafondDuJourPlein } from './invitations';
 
 const SECRET = 'test-secret';
 let adminTok = '';
@@ -379,6 +380,27 @@ describe('users route — invitation', () => {
     expect(res.statusCode).toBe(201);
     expect(cap.invited).toEqual([{ tenant: 't1', email: 'new@demo.test', role: 'agent', invitePar: admin }]);
     await server.close();
+  });
+  it('🔴 le plafond du jour des invitations au nom d’une agence : plein, 429 avec sa phrase, aucun compte créé, aucun e-mail', async () => {
+    const demandes: string[] = [];
+    const pleine = app({ placeDuJour: async (t) => { demandes.push(t); return plafondDuJourPlein(t); } });
+    const res = await pleine.server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'new@demo.test', role: 'agent' } });
+    expect(res.statusCode).toBe(429);
+    // Un membre du marchand invite : il ne lit pas qu'il partage ce plafond avec d'autres.
+    expect(res.json()).toEqual({
+      error: 'Le plafond d’invitations du jour est atteint. Réessayez demain : il repart à minuit, heure de Paris.',
+      code: 'invitations_jour', reessayerDansS: 3_600,
+    });
+    // La place est demandée pour l'espace de la session, et avant toute écriture.
+    expect(demandes).toEqual(['t1']);
+    expect(pleine.cap.invited).toEqual([]);
+    expect(pleine.cap.emails).toEqual([]);
+    await pleine.server.close();
+    // Une saisie refusée ne prend pas de place : elle ne ferait partir aucun e-mail.
+    const invalide = app({ placeDuJour: async (t) => { demandes.push(t); return null; } });
+    expect((await invalide.server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'pas-une-adresse', role: 'agent' } })).statusCode).toBe(400);
+    expect(demandes).toEqual(['t1']);
+    await invalide.server.close();
   });
   it('POST /invitations email déjà pris -> 409', async () => {
     const { server } = app();

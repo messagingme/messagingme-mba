@@ -11,6 +11,7 @@ import { langueOuFrancais, type Langue } from '../../web/lib/partage/langues';
 import { espaceVerifie, estUuid } from './scope';
 import type { IssueReinitialisation } from '../auth/mfa-store.pg';
 import type { AdresseParEspace } from '../agences/adresses';
+import { refusDuPlafond, type PlaceDuJour } from '../agences/plafond-invitations';
 import { makeJournal, type AuditSink } from '../audit/journal';
 import { nomEspace, MESSAGE_NOM_ESPACE_INVALIDE } from '../user/nom-espace';
 import { corpsDuRefus, refus, type Issue } from '../lib/issue';
@@ -35,6 +36,12 @@ export interface UsersRouteDeps {
   sendEmail?(input: { to: string; subject: string; text: string; html?: string; signature?: Signature | null }): Promise<void>;
   /** Au nom de qui part l'invitation : l'agence qui tient l'espace, ou `null`. Une lecture ratée retient l'e-mail, pas l'invitation. */
   signatureDe(tenantId: string): Promise<Signature | null>;
+  /**
+   * Le plafond par jour des invitations qui partent au nom d'une agence (`src/agences/plafond-invitations.ts`) : prend une
+   * place pour cet espace, ou rend le plafond atteint. 🔴 REQUISE : absente, l'invitation partirait sans être comptée. Une
+   * fixture qui ne l'observe pas passe `sansPlafondDuJour` (`tests/invitations.ts`).
+   */
+  placeDuJour: PlaceDuJour;
   mfa: {
     /**
      * Réinitialise le second facteur d'un membre (téléphone perdu, codes de secours épuisés). `autres_espaces` =
@@ -111,7 +118,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const nomEspaceSchema = z.object({ nom: nomEspace });
 
 /** Ce qu'une invitation demande : le dépôt des membres, le lien, l'e-mail, l'adresse de la console, le journal. */
-export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'> & {
+export type DepsInvitation = Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe' | 'placeDuJour'> & {
   users: Pick<MembresDep, 'createPending' | 'getById' | 'getTenantName'>; audit: AuditSink | undefined;
   /** L'agence invite elle-même : son mot part avec l'e-mail. Absent : un membre de l'espace en invite un autre, le mot n'est pas le sien. */
   motDeLAgence?: true;
@@ -143,11 +150,16 @@ export function lireInvitation(corps: unknown): Issue<SaisieInvitation> {
  * Inviter un membre : crée un compte en attente (sans mot de passe) et envoie un lien pour qu'il choisisse le sien. La
  * MÊME règle pour Compte & équipe et pour le oui d'une invitation préparée par Claude (B10, livraison 6c), où l'auteur est
  * l'administrateur qui clique. Une limite de l'offre LÈVE (`LimiteOffreError`), comme `createPending`.
+ *
+ * 🔴 La place du jour se prend D'ABORD (`placeDuJour`) : dans l'espace d'un marchand, l'e-mail part au nom de son agence, et
+ * elle en a un nombre par jour. Plein, rien n'est créé et rien ne part.
  */
 export async function inviterMembre(
   deps: DepsInvitation, tenant: string, saisie: SaisieInvitation, auteur: { auth?: { userId: string } },
 ): Promise<Issue<{ user: UserRow; emailSent: boolean }>> {
   const { email, role, nom } = saisie;
+  const plein = await deps.placeDuJour(tenant);
+  if (plein !== null) return refusDuPlafond(plein, deps.motDeLAgence === true);
   try {
     // Le compte qui invite, que la page de l'invitation affiche (lot identité C). Une session d'observation (`/ops`)
     // n'a pas d'identifiant de compte, et n'écrit de toute façon rien.

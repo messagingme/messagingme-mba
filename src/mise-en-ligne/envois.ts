@@ -211,7 +211,7 @@ export interface DepsEnvoisAuOui {
     users: Pick<MembresDep, 'list' | 'createPending' | 'getById' | 'getTenantName' | 'setRole' | 'setDisabled' | 'deleteUser'> & {
       roleDInvitation(tenantId: string, role: string): Promise<string>;
     };
-    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe'>;
+    invitation: Pick<UsersRouteDeps, 'createInviteToken' | 'sendEmail' | 'consoleDe' | 'signatureDe' | 'placeDuJour'>;
   };
   /**
    * Les gestes du numéro (B10, livraison 6d) : les MÊMES fonctions que l'Accueil (`depsEmbeddedSignup`, `src/index.ts`),
@@ -1531,7 +1531,9 @@ async function executerInvitation(
   try {
     const r = await inviterMembre({ ...deps.equipe.invitation, users: deps.equipe.users, audit }, tenant, { email, role: g.role, nom: g.destinataire.nom }, auteur);
     if (r.ok) return { ok: true, etat: 'invite', emailEnvoye: r.valeur.emailSent };
-    if (r.statut === 409 && (await deps.equipe.users.list(tenant)).some((u) => u.email.toLowerCase() === email)) {
+    // 409 : le compte existe déjà. 429 : le plafond du jour de l'agence, qui se lit avant lui ; une reprise le trouve plein et
+    // doit pourtant dire « déjà invité », pas « refusé ».
+    if ((r.statut === 409 || r.statut === 429) && (await deps.equipe.users.list(tenant)).some((u) => u.email.toLowerCase() === email)) {
       return { ok: true, etat: 'deja_invite' };
     }
     return { ok: false, code: 'refuse', message: r.erreur };
