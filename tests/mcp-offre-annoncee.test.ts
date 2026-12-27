@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect } from 'vitest';
 import { config } from '../src/config';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
 import { phraseDeLOffre, traiterMessage } from '../src/mcp/serveur';
-import { offreAnnonceeDeLaFonction } from '../src/offres/offre-des-outils';
+import { fonctionAnnoncee, offreAnnonceeDeLaFonction, offreDeLOutil } from '../src/offres/offre-des-outils';
 import { DROITS, ORDRE_DES_OFFRES } from '../src/offres/offres';
 import { consigneDeLaConsole, fichiersDuCsm } from '../src/csm/consigne';
 import { chercherOutils, decrireOutil } from '../src/csm/console/outils';
@@ -48,7 +48,9 @@ describe('l’offre annoncée dans la description des outils fermés (parité de
     for (const o of OUTILS) {
       const phrase = phraseDeLOffre(o, false);
       if (o.fonction === null) { expect(phrase, o.nom).toBe(''); continue; }
-      const attendue = ORDRE_DES_OFFRES.filter((x) => x !== 'solo').find((x) => DROITS[x].fonctions.has(o.fonction!));
+      // Les outils HubSpot ouverts à la console annoncent l'offre qui relie un portail (voir le test d'après).
+      const fonction = fonctionAnnoncee(o)!;
+      const attendue = ORDRE_DES_OFFRES.filter((x) => x !== 'solo').find((x) => DROITS[x].fonctions.has(fonction));
       if (attendue === 'base') { expect(phrase, o.nom).toBe(''); continue; }
       fermes++;
       expect(phrase, o.nom).toMatch(/^ Plan: (Pro|Business|Enterprise) or above\.$/);
@@ -56,6 +58,18 @@ describe('l’offre annoncée dans la description des outils fermés (parité de
     }
     // Le catalogue a des outils fermés à la Free : une phrase qui ne s'ajoute jamais passerait ce test sans lui.
     expect(fermes).toBeGreaterThan(100);
+  });
+
+  it('🔴 les outils HubSpot ouverts à la console annoncent le Business, comme les tarifs : un Solo n’a aucun portail à y brancher', () => {
+    const ouverts = OUTILS.filter((o) => o.fonction === 'console' && /_hubspot(_|$)/.test(o.nom)).map((o) => o.nom).sort();
+    expect(ouverts).toEqual(['disconnect_hubspot', 'get_hubspot_state', 'set_hubspot_features', 'set_hubspot_inbox', 'set_hubspot_sync']);
+    mettreSoloEnVente();
+    for (const nom of ouverts) {
+      expect(phraseDeLOffre(outil(nom), false), nom).toBe(' Plan: Business or above.');
+      expect(offreDeLOutil(nom as Parameters<typeof offreDeLOutil>[0]), nom).toBe('business');
+    }
+    // Un outil de la console qui n'est pas de HubSpot garde l'offre de la console.
+    expect(phraseDeLOffre(outil('launch_campaign'), false)).toBe(' Plan: Solo or above.');
   });
 
   it('🔴 le Solo s’annonce dès qu’il est en vente, jamais avant (la règle des refus)', () => {

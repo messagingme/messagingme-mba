@@ -2,6 +2,7 @@ import type { AccesCreditIa } from '../agent/acces-credit';
 import { prixClientMicroEur } from '../agent/devise';
 import { NOTE_ANALYSE } from '../agent/natures-credit';
 import { journaliser } from '../lib/journal';
+import { LlmApiError } from '../llm/errors';
 import { analyzeConversation, InvalidLlmOutputError, type AnalyseEtCout, type AnalysisContext } from './analyzer';
 import type { LlmClient } from './llm-client';
 import type { OnConversationAnalyzed } from './events';
@@ -25,6 +26,11 @@ export interface AnalyzeStore {
  * un câblage qui l'oublierait analyserait gratuitement, sans un mot.
  */
 export interface FacturationAnalyse {
+  /**
+   * L'offre de l'espace comprend-elle ENCORE l'analyse ? Relue à l'exécution : un espace redescendu avec une conversation en file
+   * ne la paie pas.
+   */
+  comprise(tenantId: string): Promise<boolean>;
   /** L'espace paie-t-il ses analyses ? Faux pour une Entreprise. */
   surSonCredit(tenantId: string): Promise<boolean>;
   /** L'accès au Crédit IA (`PgAccesCreditIaStore.acces`), celui de son agence pour un marchand. */
@@ -57,9 +63,19 @@ async function facturer(f: FacturationAnalyse, tenantId: string, conversationId:
 }
 
 /**
+ * Un refus qui tient à CETTE conversation : le modèle refuse son contenu (200), ou la requête ne passera jamais pour elle
+ * (400, 413, 422). La rejouer ne changerait rien, et le balayage la reprendrait toutes les quinze minutes, sans fin.
+ * 🔴 Une clé ou un modèle refusés (401, 403, 404) touchent TOUTES les conversations : ceux-là se rejouent, sinon une panne de
+ * réglage marquerait en échec tout ce qui passe pendant qu'elle dure.
+ */
+const REFUS_DE_CETTE_CONVERSATION: readonly number[] = [200, 400, 413, 422];
+const estRefusDurable = (err: unknown): boolean =>
+  err instanceof InvalidLlmOutputError || (err instanceof LlmApiError && !err.retryable && REFUS_DE_CETTE_CONVERSATION.includes(err.status));
+
+/**
  * Handler du job `analyze-conversation` : valide le payload, charge le contexte, analyse, persiste, appelle le point
- * de sortie. Sortie LLM invalide : markFailed sans rethrow (on ne rejoue pas un contenu cassé) ; réseau, 429, 5xx :
- * rethrow (pg-boss rejoue, DLQ à l'épuisement).
+ * de sortie. Sortie LLM invalide ou refus durable du modèle pour cette conversation : markFailed sans rethrow (on ne rejoue
+ * pas un contenu cassé) ; réseau, 429, 5xx, clé ou modèle refusés : rethrow (pg-boss rejoue, DLQ à l'épuisement).
  */
 export async function analyzeConversationJob(data: unknown, deps: AnalyzeJobDeps): Promise<void> {
   const d = data as { conversationId?: unknown; tenantId?: unknown } | null;
@@ -76,6 +92,11 @@ export async function analyzeConversationJob(data: unknown, deps: AnalyzeJobDeps
     return;
   }
 
+  // Hors de l'offre depuis sa mise en file : écartée comme sans crédit, le prochain message la reprendra si l'offre revient.
+  if (!(await deps.facturation.comprise(tenantId))) {
+    await deps.store.markSansCredit(conversationId);
+    return;
+  }
   const surSonCredit = await deps.facturation.surSonCredit(tenantId);
   if (surSonCredit && (await deps.facturation.acces(tenantId)) !== 'ok') {
     await deps.store.markSansCredit(conversationId);
@@ -86,7 +107,7 @@ export async function analyzeConversationJob(data: unknown, deps: AnalyzeJobDeps
   try {
     resultat = await analyzeConversation(ctx, { llm: deps.llm });
   } catch (err) {
-    if (err instanceof InvalidLlmOutputError) {
+    if (estRefusDurable(err)) {
       await deps.store.markFailed(conversationId);
       return; // terminal : pas de rethrow
     }

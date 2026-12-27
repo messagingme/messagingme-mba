@@ -57,8 +57,13 @@ export const sansPhraseDOffre = (description: string): string =>
 export function offreDeLOutil(nom: NomOutilMcp): Offre {
   const outil = OUTILS.find((o) => o.nom === nom);
   if (!outil) throw new Error(`offres-outils : ${nom} n'est pas au catalogue du serveur MCP`);
-  return offreDeLaFonction(outil.fonction === 'console' && /_hubspot(_|$)/.test(nom) ? 'hubspot' : outil.fonction);
+  return offreDeLaFonction(fonctionAnnoncee(outil));
 }
+
+/** La fonction dont l'offre s'ANNONCE pour un outil (les tarifs, le tableau du tunnel, `tools/list`) : la sienne, sauf ces outils HubSpot. */
+export const fonctionAnnoncee = (o: { readonly nom: string; readonly fonction: Fonction | null }): Fonction | null => (
+  o.fonction === 'console' && /_hubspot(_|$)/.test(o.nom) ? 'hubspot' : o.fonction
+);
 
 /**
  * L'offre d'une carte : la plus haute de ses outils, et de la fonction de la console qui la porte quand il y en a une

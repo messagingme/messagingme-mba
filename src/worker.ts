@@ -1864,6 +1864,7 @@ export async function demarrerWorker(): Promise<void> {
         onAnalyzed, // push connecteur, signaux et automations (voir ci-dessus)
         model: { provider: 'anthropic', model: config.LLM_MODEL },
         facturation: {
+          comprise: async (t) => (await offres.offreDe(t)).droits.fonctions.has('analyse'),
           surSonCredit: async (t) => (await offres.offreDe(t)).offre !== 'entreprise',
           acces: (t) => accesCreditIa.acces(t),
           commissionPour: commissionDeLEspace,

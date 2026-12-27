@@ -3,6 +3,7 @@ import { analyzeConversationJob, type AnalyzeStore, type FacturationAnalyse } fr
 import type { AnalysisContext } from '../src/analysis/analyzer';
 import type { LlmClient, LlmReponse } from '../src/analysis/llm-client';
 import { NOTE_ANALYSE } from '../src/agent/natures-credit';
+import { LlmApiError } from '../src/llm/errors';
 import type { AccesCreditIa } from '../src/agent/acces-credit';
 import type { AnalyseTerminee, StoredConversationAnalysis } from '../src/analysis/events';
 import type { ConversationAnalysis } from '../src/analysis/schema';
@@ -41,6 +42,7 @@ const model = { provider: 'anthropic', model: 'm' };
 
 /** Une Entreprise. ⚠️ Un `debiter` qui lèverait ne prouverait rien, le job avale l'échec d'un débit : son absence se compte plus bas. */
 const entreprise: FacturationAnalyse = {
+  comprise: async () => true,
   surSonCredit: async () => false,
   acces: async () => { throw new Error('l’accès d’une Entreprise ne se lit pas ici'); },
   commissionPour: async () => 10, tauxEurParDollar: 1,
@@ -90,6 +92,22 @@ describe('analyzeConversationJob', () => {
     expect(cap.saved).toHaveLength(0);
   });
 
+  it.each([
+    ['le modèle refuse ce contenu (200)', 200], ['une requête invalide pour elle (400)', 400], ['trop longue (413)', 413], ['illisible (422)', 422],
+  ])('🔴 %s : markFailed, sans rethrow, sinon le balayage la reprendrait sans fin', async (_nom, statut) => {
+    const { store, cap } = fakeStore(ctx);
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(new LlmApiError(statut, 'refus', false)), onAnalyzed: async () => {}, model, facturation: entreprise });
+    expect(cap.failed).toEqual(['c1']);
+    expect(cap.saved).toHaveLength(0);
+  });
+
+  it.each([[401], [403], [404]])('🔴 une clé ou un modèle refusés (%i) se rejouent : ils touchent toutes les conversations, aucune n’est marquée en échec', async (statut) => {
+    const { store, cap } = fakeStore(ctx);
+    await expect(analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(new LlmApiError(statut, 'clé refusée', false)), onAnalyzed: async () => {}, model, facturation: entreprise }))
+      .rejects.toThrow('clé refusée');
+    expect(cap.failed).toHaveLength(0);
+  });
+
   it('contexte vide (rien de nouveau) -> markDone, aucun appel LLM/save', async () => {
     const { store, cap } = fakeStore({ messages: [], signals: { hasHumanOutbound: false } });
     await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model, facturation: entreprise });
@@ -116,13 +134,14 @@ describe('analyzeConversationJob', () => {
  * crédit pas d'analyse ; l'Entreprise à nos frais.
  */
 describe('l’analyse d’un Business se paie sur son Crédit IA', () => {
-  function monter(o: { acces?: AccesCreditIa; cout?: number | null; debit?: () => Promise<void>; surSonCredit?: boolean; save?: AnalyzeStore['save'] } = {}) {
+  function monter(o: { comprise?: boolean; acces?: AccesCreditIa; cout?: number | null; debit?: () => Promise<void>; surSonCredit?: boolean; save?: AnalyzeStore['save'] } = {}) {
     const { store: base, cap } = fakeStore(ctx);
     const store: AnalyzeStore = { ...base, save: o.save ?? base.save };
     const llm = new Llm(validJson, o.cout === undefined ? 0.004 : o.cout);
     const debits: Array<[string, number, string]> = [];
     const analysees: string[] = [];
     const facturation: FacturationAnalyse = {
+      comprise: async () => o.comprise ?? true,
       surSonCredit: async () => o.surSonCredit ?? true,
       acces: async () => o.acces ?? 'ok',
       commissionPour: async () => 15,
@@ -134,6 +153,13 @@ describe('l’analyse d’un Business se paie sur son Crédit IA', () => {
     });
     return { cap, llm, debits, analysees, jouer };
   }
+
+  it('🔴 un espace redescendu avec une conversation en file : ni appel au modèle, ni débit, la conversation est écartée', async () => {
+    const m = monter({ comprise: false });
+    await m.jouer();
+    expect([m.llm.appels, m.debits, m.cap.saved, m.analysees]).toEqual([0, [], [], []]);
+    expect(m.cap.sansCredit).toEqual(['c1']);
+  });
 
   it('🔴 débitée une fois, au prix client, après l’écriture', async () => {
     const m = monter();

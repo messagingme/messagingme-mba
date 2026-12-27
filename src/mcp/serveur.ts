@@ -3,7 +3,7 @@ import { messageDe } from '../lib/erreur';
 import { rappelDeLAbonnement, rappelDeLaSuiteDuPro } from './outils-numero';
 import { adresseOffre, corpsRefusFonction, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour, soloEnVente } from '../offres/refus';
 import type { EtatDuJour } from '../auth/plafond-jour';
-import { offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
+import { fonctionAnnoncee, offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
 import { phraseOutilSansObjet, sansObjetSurApplication } from '../application/garde-outils';
 import { FiltreContactInvalide } from '../crm/contact-filters';
 import { BlocsMcp, familleDuRefus, type CodeRefus, type PrecisionsRefus } from './saisie';
@@ -118,9 +118,11 @@ function ko(id: string | number, code: number, message: string): ReponseRpc {
  * l'apprenait qu'au refus, après avoir construit autour. La phrase se dérive de `DROITS`, jamais écrite à la main, et
  * ne s'ajoute ni pour un client d'OpenAI (catalogue sans vente) ni pour une offre qui n'est pas en vente.
  */
-export function phraseDeLOffre(o: Pick<OutilMcp, 'fonction'>, sansVente: boolean): string {
-  if (o.fonction === null || sansVente) return '';
-  const offre = offreAnnonceeDeLaFonction(o.fonction, soloEnVente());
+export function phraseDeLOffre(o: Pick<OutilMcp, 'fonction' | 'nom'>, sansVente: boolean): string {
+  // La fonction ANNONCÉE : les outils HubSpot ouverts à la console disent l'offre qui relie un portail, comme les tarifs.
+  const fonction = fonctionAnnoncee(o);
+  if (fonction === null || sansVente) return '';
+  const offre = offreAnnonceeDeLaFonction(fonction, soloEnVente());
   return offre === null ? '' : phraseDOffre(offre);
 }
 
