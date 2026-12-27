@@ -5,6 +5,34 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-27 : l'e-mail aller-retour du Business, et la migration 0394 partie seule
+
+Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`. Un contact répond à l'e-mail d'un scénario, sa réponse arrive
+dans sa conversation de l'Inbox (Cloudflare Email Routing, le Worker `reception-email`, `POST /webhooks/email-entrant`), l'équipe
+lui répond par e-mail. Le manuel en porte l'état (`documentation.md`, « Les réponses par e-mail dans l'Inbox »).
+
+- **La migration 0394, seule d'abord.** L'Inbox et l'envoi d'e-mail nomment ses colonnes sur leurs chemins chauds : la relecture
+  l'a fait partir seule (`31537d515`, 15 h 53), avant le code. Avant de l'appliquer, la production était en `20a45066a`, la 0393
+  la dernière, sans transaction longue ni verrou sur les tables touchées. Appliquée par le run 52135705802 (épinglé à `2210df615`,
+  `migration=avant`, approuvé à 17 h 13) : `-> 0394_email_aller_retour.sql ... ok`. Relue en base ensuite : les trois colonnes
+  (`reponses_dans_inbox` non nulle à défaut faux, `email_a_traiter_le` et `email_dernier_le` nullables), les deux tables, dix
+  contraintes sous leur nom (quatre clés étrangères en cascade, une en mise à nul), huit index valides, zéro ligne.
+- 🔴 **`main` rouge de 15 h 58 à 16 h 30, par cette migration seule.** Un test d'intégration dérive un inventaire du schéma
+  (`chat-site-suites`, « chaque table qui désigne une fiche, une conversation ou une adresse suit la personne, ou dit pourquoi
+  non ») : les deux tables neuves portent `conversation_id`, et leur déclaration vivait dans le code resté en arrière. Le banc
+  avait été joué avec tout le code, jamais avec la migration seule. Correctif `5d4c98ad5` : les deux tables dans
+  `HORS_DE_LA_REUNION`, que seul ce test lit ; le code les fait ensuite suivre le fil (`SUIVENT_LE_FIL`). La règle est dans
+  `DEPLOY.md` (« Une migration poussée seule »).
+- **Ce que la relecture a trouvé avant le push.** Un e-mail fait remonter la conversation dans l'Inbox, donc il écrit
+  `last_message_at`, que les relances et l'Inbox de HubSpot lisent comme « le client a écrit sur WhatsApp » : chaque e-mail aurait
+  recréé une tâche. D'où `email_dernier_le` et `dernierMessageHorsEmail`. La clé de la porte ne signait que l'instant : n'importe
+  quelle adresse faisait lire 15 Mo avant le refus, elle signe désormais le destinataire. Et le banc a montré « non lu » rendu nul
+  au lieu de faux pour une conversation sans e-mail (`false or null`), qu'aucun test unitaire ne voyait.
+- **Parti avec le lot** : un refus durable de l'analyse (contenu refusé, message trop lourd) marque la conversation en échec au
+  lieu d'être repris toutes les quinze minutes, un espace redescendu avec une analyse en file ne la paie plus, et les cinq outils
+  HubSpot ouverts à la console s'annoncent « Business » dans `tools/list`.
+- **Reste** : les réglages chez Cloudflare et le secret du conteneur (`DEPLOY.md`, « La réception des e-mails »), l'essai réel,
+  puis les trois fiches d'aide, mises de côté tant que le réglage ne se voit pas.
 ## 2026-12-27 : 50 invitations par jour au nom d'une agence
 
 Suite du lot des e-mails d'agence du même jour, qui avait laissé ce plafond sans nombre. Décision de Julien : 50 par jour et par agence. Sans

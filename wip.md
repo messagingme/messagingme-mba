@@ -18,9 +18,9 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## L'E-MAIL ALLER-RETOUR DU BUSINESS (CODE POUSSÉ LE 2026-12-27 ; RESTENT LE DÉPLOIEMENT, CLOUDFLARE ET L'ESSAI RÉEL)
+## L'E-MAIL ALLER-RETOUR DU BUSINESS (MIGRATION APPLIQUÉE ET CODE POUSSÉ LE 2026-12-27 ; RESTENT CLOUDFLARE ET L'ESSAI RÉEL)
 
-Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`, migration 0394 (`migration=avant`). Un contact répond à
+Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`, migration 0394 (appliquée seule, avant le code : récit au journal). Un contact répond à
 l'e-mail d'un scénario, sa réponse arrive dans sa conversation de l'Inbox, l'équipe lui répond par e-mail. Reste :
 - les gestes de Julien chez Cloudflare et le secret du conteneur, dans l'ordre de `DEPLOY.md` § « La réception des
   e-mails ». Tant que le secret est vide, rien ne change pour personne : l'interrupteur d'une boîte ne s'allume pas ;

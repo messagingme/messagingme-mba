@@ -563,6 +563,15 @@ relancer à l'aveugle : lire `sudo docker inspect -f '{{.Created}}' mba-api mba-
 `pull` ?), puis un `grep` du changement DANS le conteneur, et refaire le `nginx -s reload`, que la coupure a
 empêché. Ce jour-là, les trois conteneurs avaient été recréés sur le bon code malgré la coupure.
 
+## 🔴 Une migration poussée seule se joue seule avant de partir
+
+Une migration qu'un chemin chaud nomme part seule sur `main`, avant son code. Elle doit donc passer la CI SANS lui, et un
+test d'intégration dérive un inventaire du schéma : `tests/integration/chat-site-suites.integration.test.ts` refuse toute
+table neuve portant `contact_id`, `conversation_id` ou `wa_id` qui n'est déclarée ni dans ce qui suit la personne, ni dans
+`HORS_DE_LA_REUNION` (`src/chat-site/suite.pg.ts`). Avant de la pousser : jouer ce test sur le banc depuis une copie qui n'a
+QUE la migration, et déclarer ses tables dans le même commit, dans `HORS_DE_LA_REUNION`, avec leur raison (une constante que
+seul ce test lit) ; le commit de code les fait ensuite passer dans la bonne liste.
+
 ## La réception des e-mails (Cloudflare Email Routing, migration 0394)
 
 Les réponses des contacts aux e-mails des scénarios arrivent par Cloudflare : Email Routing remet chaque message adressé
