@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './aide/test';
 import { inscrireUneAdresseConnue, signupAdresseConnue } from './aide/inscription';
+import { pasDeDebordement } from './aide/largeur';
 
 /**
  * LE CONSENTEMENT DE CLAUDE (`/autoriser`, spec `docs/superpowers/specs/2026-10-03-oauth-mcp-design.md`, section 3).
@@ -14,7 +15,7 @@ import { inscrireUneAdresseConnue, signupAdresseConnue } from './aide/inscriptio
 type Appel = { chemin: string; methode: string; corps: Record<string, unknown> | null; autorisation?: string };
 type Reponse = { status?: number; body: unknown };
 
-const DEMANDE = { client: 'Claude Code', hoteDeRetour: 'localhost', droits: ['mcp:read', 'mcp:write'] };
+const DEMANDE = { client: 'Claude Code', hoteDeRetour: 'localhost', droits: ['mcp:read', 'mcp:write'], outilsMasques: [] as string[] };
 const RETOUR = 'http://localhost:5555/callback?code=mbc_e2e&state=etat-e2e&iss=https%3A%2F%2Fapi.e2e.test';
 const SESSION_ADMIN = { token: 'jeton-console', email: 'admin@e2e.test', role: 'admin', tenantId: 't1' };
 
@@ -105,6 +106,97 @@ test.describe('Autoriser un autre client MCP', () => {
   });
 });
 
+/**
+ * LA LISTE COMPLÈTE (2026-12-28) : repliée au départ, chargée au premier clic, rangée par famille. Ce qu'elle contient est tenu
+ * par `tests/consentement-outils.test.ts` (contre le serveur) et `lib/consentement.test.ts` ; ici, le geste et la mise en page.
+ */
+test.describe('Autoriser : la liste complète', () => {
+  const ouvrir = async (page: Page, demande: Record<string, unknown>): Promise<void> => {
+    await avecSession(page, SESSION_ADMIN);
+    await monter(page, (chemin) => {
+      if (chemin === '/oauth/consentement/demande') return { body: { ...DEMANDE, client: 'ChatGPT', marque: 'domaine', domaine: 'chatgpt.com', hoteDeRetour: 'chatgpt.com', ...demande } };
+      if (chemin === '/tenants/t1/nom') return { body: { nom: 'Mon espace' } };
+      return undefined;
+    });
+    await page.goto('/autoriser?demande=d-e2e');
+    await expect(page.getByRole('button', { name: 'Autoriser dans Mon espace' })).toBeVisible();
+  };
+
+  test.describe('au téléphone', () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test('🔴 repliée puis dépliée, rien ne déborde, et le bouton « Autoriser » ne descend que de la hauteur du cadre', async ({ page }) => {
+      await ouvrir(page, {});
+      const bouton = page.getByRole('button', { name: 'Voir tout ce que ChatGPT pourra faire' });
+      await expect(bouton).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByTestId('autoriser-liste')).toBeHidden();
+      await pasDeDebordement(page);
+      const direct = page.getByRole('button', { name: 'Autoriser dans Mon espace' });
+      const hautDe = async (): Promise<number> => (await direct.boundingBox())!.y + await page.evaluate(() => window.scrollY);
+      const avant = await hautDe();
+
+      await bouton.click();
+      await expect(bouton).toHaveAttribute('aria-expanded', 'true');
+      const liste = page.getByTestId('autoriser-liste');
+      const familles = liste.locator('summary');
+      await expect(familles.first()).toHaveText('Mise en service et offre');
+      expect(await familles.count()).toBeGreaterThan(20);
+      await familles.filter({ hasText: 'Contacts et campagnes' }).click();
+      await expect(liste.getByText('En lecture', { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(liste.getByText('En action', { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(liste.getByText('Supprimer la sélection, sur l’accord de la personne', { exact: false })).toBeVisible();
+      await pasDeDebordement(page);
+      expect(await liste.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      // Le cadre défile : le bouton ne descend que de sa hauteur (et de sa marge), pas de celle de la liste.
+      const cadre = (await liste.boundingBox())!.height;
+      expect(cadre).toBeLessThan(812 / 2);
+      expect(await liste.evaluate((e) => e.scrollHeight)).toBeGreaterThan(cadre * 2);
+      expect(await hautDe() - avant).toBeLessThanOrEqual(cadre + 16);
+
+      await bouton.click();
+      await expect(liste).toBeHidden();
+      await expect(bouton).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  test('🔴 lecture seule : « pourra lire », et aucune action dans la liste', async ({ page }) => {
+    await ouvrir(page, { droits: ['mcp:read'] });
+    await expect(page.getByTestId('autoriser-droits')).not.toContainText('à votre place');
+    await page.getByRole('button', { name: 'Voir tout ce que ChatGPT pourra lire' }).click();
+    await expect(page.getByTestId('autoriser-liste')).toContainText('En lecture');
+    await expect(page.getByTestId('autoriser-liste')).not.toContainText('En action');
+  });
+
+  test('🔴 des outils masqués par le serveur : ni dans la liste, ni achat dans la phrase', async ({ page }) => {
+    await ouvrir(page, { outilsMasques: ['subscribe_pro', 'buy_credit'] });
+    await expect(page.getByTestId('autoriser-droits')).not.toContainText('achat');
+    await page.getByTestId('autoriser-tout-voir').click();
+    await expect(page.getByTestId('autoriser-liste')).toContainText('Renommer l’espace');
+    await expect(page.getByTestId('autoriser-liste')).not.toContainText('Ouvrir le paiement d’une recharge');
+  });
+
+  test('🔴 l’API d’avant, qui ne dit pas ce qu’elle masque : le texte court, sans liste, et on peut autoriser', async ({ page }) => {
+    await ouvrir(page, { outilsMasques: undefined });
+    await expect(page.getByTestId('autoriser-droits')).toContainText('ChatGPT pourra lire votre espace');
+    await expect(page.getByTestId('autoriser-droits')).not.toContainText('achat');
+    await expect(page.getByTestId('autoriser-tout-voir')).toHaveCount(0);
+    await expect(page.getByTestId('autoriser-direct')).toBeEnabled();
+  });
+
+  test('la liste n’arrive pas (réseau) : le cadre le dit, le consentement reste, et rouvrir réessaie', async ({ page }) => {
+    await ouvrir(page, {});
+    await page.route('**/_next/static/chunks/**', (route) => route.abort());
+    const bouton = page.getByTestId('autoriser-tout-voir');
+    await bouton.click();
+    await expect(page.getByTestId('autoriser-liste').getByRole('alert')).toContainText('La liste n’a pas pu être chargée');
+    await expect(page.getByTestId('autoriser-direct')).toBeVisible();
+    await page.unroute('**/_next/static/chunks/**');
+    await bouton.click();
+    await bouton.click();
+    await expect(page.getByTestId('autoriser-liste')).toContainText('Mise en service et offre');
+  });
+});
+
 test.describe('Autoriser Claude : avec la session de la console', () => {
   test('🔴 tout est affiché avant le bouton, rien ne part avant le clic, puis la page part vers Claude', async ({ page }) => {
     await avecSession(page, SESSION_ADMIN);
@@ -118,8 +210,10 @@ test.describe('Autoriser Claude : avec la session de la console', () => {
 
     await expect(page.getByRole('heading', { name: 'Claude Code demande l’accès à votre espace' })).toBeVisible();
     await expect(page.getByTestId('autoriser-hote')).toHaveText('localhost');
-    await expect(page.getByTestId('autoriser-droits')).toContainText('Claude Code pourra lire vos conversations');
-    await expect(page.getByTestId('autoriser-droits')).toContainText('répondre dans une conversation ouverte');
+    await expect(page.getByTestId('autoriser-droits')).toContainText('Claude Code pourra lire votre espace : conversations, contacts');
+    await expect(page.getByTestId('autoriser-droits')).toContainText('Claude Code pourra agir à votre place : répondre à un client');
+    await expect(page.getByTestId('autoriser-droits')).toContainText('attend votre clic dans la console');
+    await expect(page.getByTestId('autoriser-droits')).toContainText('gérer et supprimer vos contacts');
     await expect(page.getByTestId('autoriser-droits')).toContainText('traitées par Anthropic');
     await expect(page.getByRole('link', { name: 'Notre politique de confidentialité' }))
       .toHaveAttribute('href', 'https://www.messagingme.fr/politique-de-confidentialite-messaging-me/');

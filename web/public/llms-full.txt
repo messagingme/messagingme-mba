@@ -6316,7 +6316,7 @@ Les outils marqués « connexion OAuth requise » agissent au nom d’une person
 | get_webhook_deliveries | mcp:read connexion OAuth requise | Le journal d’une adresse : chaque envoi, son statut, la réponse de l’application et le corps envoyé. |
 | replay_webhook_delivery | mcp:write connexion OAuth requise | Rejouer un envoi terminé : même corps, même identifiant d’événement. |
 | replay_failed_deliveries | mcp:write connexion OAuth requise | Rejouer d’un coup les échecs d’une adresse depuis une date. |
-| list_incoming_webhooks | mcp:read connexion OAuth requise | Les webhooks entrants : leur adresse, leur secret, ce qu’ils rangent et les contacts qu’ils ont créés. |
+| list_incoming_webhooks | mcp:read connexion OAuth requise | Les webhooks entrants : s’ils exigent un secret, ce qu’ils rangent et les contacts qu’ils ont créés ; leur adresse ne se relit que dans la console. |
 | get_incoming_webhook | mcp:read connexion OAuth requise | Un webhook entrant et le dernier contenu qu’il a reçu, sur lequel se règle ce qu’il range. |
 | create_incoming_webhook | mcp:write connexion OAuth requise | Créer un webhook entrant, l’adresse qu’un formulaire, un outil d’automatisation ou une application appelle pour écrire des contacts. |
 | update_incoming_webhook | mcp:write connexion OAuth requise | Modifier un webhook entrant ; ce qui change ce qu’envoie un webhook actif passe au clic d’un admin. |

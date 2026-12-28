@@ -553,7 +553,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_webhook_deliveries | mcp:read OAuth connection required | An endpoint’s log: each delivery, its status, the app’s answer and the body sent. |
 | replay_webhook_delivery | mcp:write OAuth connection required | Replay a finished delivery: same body, same event id. |
 | replay_failed_deliveries | mcp:write OAuth connection required | Replay at once the failed deliveries of an endpoint since a date. |
-| list_incoming_webhooks | mcp:read OAuth connection required | The incoming webhooks: their address, their secret, what they file and the contacts they created. |
+| list_incoming_webhooks | mcp:read OAuth connection required | The incoming webhooks: whether they require a secret, what they file and the contacts they created; their address can only be read again in the console. |
 | get_incoming_webhook | mcp:read OAuth connection required | An incoming webhook and the last content it received, on which what it files is set. |
 | create_incoming_webhook | mcp:write OAuth connection required | Create an incoming webhook, the address a form, an automation tool or an app calls to write contacts. |
 | update_incoming_webhook | mcp:write OAuth connection required | Change an incoming webhook; what changes what an active webhook sends goes through an admin’s click. |

@@ -10,7 +10,9 @@ import type { AccesOauthResolu, CodeConsomme, NouveauxJetons, NouvelleAutorisati
 import type { OauthRouteDeps } from '../src/http/oauth';
 import type { OauthConsentementRouteDeps } from '../src/http/oauth-consentement';
 import type { GoogleIdentity } from '../src/auth/google';
-import type { CablageMcp } from '../src/mcp/outils';
+import { OUTILS, type CablageMcp } from '../src/mcp/outils';
+import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
+import { OUTILS_DE_VENTE } from '../src/mcp/vente';
 import type { ClientResolu } from '../src/oauth/clients';
 import { nouvelIdentifiantClient } from '../src/oauth/clients.pg';
 import { FakeQueue } from './fake-queue';
@@ -127,7 +129,7 @@ class FauxMagasin {
   async resoudreAcces(empreinte: string): Promise<AccesOauthResolu | null> {
     const a = [...this.lignes.values()].find((l) => l.acces === empreinte);
     if (!a) return null;
-    return { autorisationId: a.id, tenantId: a.tenantId, userId: a.userId, scopes: a.scopes, tenantStatus: 'active', valide: !a.revoque && this.admin(a), horsOffre: null, client: { id: 'https://claude.ai/oauth/claude-code-client-metadata', hote: null, nom: null } };
+    return { autorisationId: a.id, tenantId: a.tenantId, userId: a.userId, scopes: a.scopes, tenantStatus: 'active', valide: !a.revoque && this.admin(a), horsOffre: null, client: { id: a.clientId, hote: a.client?.hote ?? null, nom: a.client?.nom ?? null } };
   }
   async revoquerParJeton(empreinte: string): Promise<boolean> {
     const a = [...this.lignes.values()].find((l) => !l.revoque && (l.acces === empreinte || l.refresh === empreinte));
@@ -444,7 +446,7 @@ describe('le parcours de Claude', () => {
     const demande = await demander(server);
 
     const vue = await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } });
-    expect(vue.json()).toEqual({ client: 'Claude Code', marque: 'epingle', domaine: null, hoteDeRetour: 'localhost', droits: ['mcp:read', 'mcp:write'] });
+    expect(vue.json()).toEqual({ client: 'Claude Code', marque: 'epingle', domaine: null, hoteDeRetour: 'localhost', droits: ['mcp:read', 'mcp:write'], outilsMasques: [] });
 
     const g = await parGoogle(server, demande, 'G:admin@x.fr');
     expect(g.statusCode).toBe(200);
@@ -836,6 +838,16 @@ describe('la seconde adresse', () => {
     await server.close();
   });
 
+  it('🔴 la page d’une demande née sur la seconde, celle des agences et de leurs clients, n’annonce rien qui se vende', async () => {
+    const { server } = monter({ seconde: true });
+    const masques = async (demande: string) => (await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } }))
+      .json<{ outilsMasques: string[] }>().outilsMasques;
+    expect([...await masques(await demanderSurLaSeconde(server))].sort()).toEqual([...OUTILS_DE_VENTE].sort());
+    const chezNous = new URL(String((await versAutoriser(server, 'api.exemple.test')).headers.location)).searchParams.get('demande') ?? '';
+    expect(await masques(chezNous)).toEqual([]);
+    await server.close();
+  });
+
   it('🔴 sans seconde adresse, son hôte rend ce que rend tout autre hôte : la principale', async () => {
     const { server } = monter();
     for (const f of FICHES) {
@@ -999,7 +1011,7 @@ describe('lot 15 : les autres clients MCP', () => {
     // Le port de la boucle locale change à chaque session : un autre port est accepté.
     const { demande, jetons } = await parcours(server, id, 'http://127.0.0.1:51234/callback');
     const vue = await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } });
-    expect(vue.json()).toEqual({ client: 'Cursor', marque: 'declaree', domaine: null, hoteDeRetour: '127.0.0.1', droits: ['mcp:read', 'mcp:write'] });
+    expect(vue.json()).toEqual({ client: 'Cursor', marque: 'declaree', domaine: null, hoteDeRetour: '127.0.0.1', droits: ['mcp:read', 'mcp:write'], outilsMasques: [] });
     expect(audits.at(-1)?.detail).toMatchObject({ client: 'Cursor', marque: 'declaree' });
     expect([...magasin.lignes.values()].at(-1)?.client).toEqual({ nom: 'Cursor', marque: 'declaree', hote: '127.0.0.1' });
     expect((await appelerMcp(server, jetons.access_token)).statusCode).toBe(200);
@@ -1155,12 +1167,39 @@ describe('lot 15 : les autres clients MCP', () => {
     const { server, fichesLues, crees } = monter({ fiches: { [FICHE]: GPT } });
     const { demande, jetons } = await parcours(server, FICHE, RETOUR_GPT);
     const vue = await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } });
-    expect(vue.json()).toEqual({ client: 'ChatGPT', marque: 'domaine', domaine: 'chatgpt.com', hoteDeRetour: 'chatgpt.com', droits: ['mcp:read', 'mcp:write'] });
+    expect(vue.json()).toEqual({ client: 'ChatGPT', marque: 'domaine', domaine: 'chatgpt.com', hoteDeRetour: 'chatgpt.com', droits: ['mcp:read', 'mcp:write'], outilsMasques: [...OUTILS_HORS_OPENAI] });
     expect(fichesLues).toEqual([FICHE]);
     expect((await appelerMcp(server, jetons.access_token)).statusCode).toBe(200);
     expect((await echanger(server, { grant_type: 'refresh_token', refresh_token: jetons.refresh_token, client_id: FICHE })).statusCode).toBe(200);
     expect(fichesLues).toEqual([FICHE]);
     expect(crees).toHaveLength(0);
+    await server.close();
+  });
+
+  /**
+   * La page annonce les outils AVANT l'autorisation, `/mcp` les liste APRÈS : les deux jugent le même client par deux chemins (la
+   * demande signée, puis ce que l'autorisation a scellé). Codex en ligne de commande n'a que son nom déclaré pour se dire.
+   */
+  it('🔴 les outils que la page dit masqués sont exactement ceux que `/mcp` ne montrera pas à ce client', async () => {
+    const { server } = monter({ fiches: { [FICHE]: GPT } });
+    const inscrit = async (nom: string): Promise<string> =>
+      (await enregistrer(server, { client_name: nom, redirect_uris: ['http://127.0.0.1:8787/callback'] })).json<{ client_id: string }>().client_id;
+    const LOCAL = 'http://127.0.0.1:8787/callback';
+    for (const [nom, id, retour, masque] of [
+      ['Claude Code', CC, RETOUR, false], ['ChatGPT', FICHE, RETOUR_GPT, true],
+      ['Codex', await inscrit('Codex'), LOCAL, true], ['Muse', await inscrit('Muse'), LOCAL, false],
+    ] as const) {
+      const { demande, jetons } = await parcours(server, id, retour);
+      const vue = await server.inject({ method: 'POST', url: '/oauth/consentement/demande', headers: json, payload: { demande } });
+      const { client, outilsMasques } = vue.json<{ client: string; outilsMasques: string[] }>();
+      expect(client).toBe(nom);
+      expect(outilsMasques.length > 0, nom).toBe(masque);
+      const r = await server.inject({
+        method: 'POST', url: '/mcp', headers: { ...json, authorization: `Bearer ${jetons.access_token}` }, payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      });
+      const montres = new Set(r.json<{ result: { tools: Array<{ name: string }> } }>().result.tools.map((t) => t.name));
+      expect(OUTILS.map((o) => o.nom).filter((n) => !montres.has(n)).sort(), nom).toEqual([...outilsMasques].sort());
+    }
     await server.close();
   });
 

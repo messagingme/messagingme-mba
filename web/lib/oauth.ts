@@ -33,6 +33,11 @@ export interface DemandeAffichee {
   hoteDeRetour: string;
   /** `mcp:read`, `mcp:write`, ou les deux. */
   droits: string[];
+  /**
+   * Les outils que le serveur ne montrera pas à ce client, vide quand il les voit tous. Absent d'une API plus ancienne : la
+   * page ne sait alors pas ce qui est masqué, et n'annonce ni liste complète ni achat.
+   */
+  outilsMasques?: string[];
 }
 
 /** Un espace de la personne connectée par Google. `admin` dit si elle peut y autoriser Claude ; le serveur le relit au clic. */

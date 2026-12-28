@@ -9,7 +9,9 @@ import { empreinteTentative, verifierTentative } from '../auth/tentatives';
 import { signChoixOauth, signDemandeOauth, verifyChoixOauth } from '../auth/token';
 import type { CompteurDebit } from '../db/debit';
 import { sha256Hex } from '../lib/signature';
-import { adresseDeRetourAcceptee, adresseDeRetourPermise, clientConnu, estAdresseDeFiche } from '../oauth/clients';
+import { adresseDeRetourAcceptee, adresseDeRetourPermise, clientConnu, estAdresseDeFiche, estClientOpenai } from '../oauth/clients';
+import { OUTILS_HORS_OPENAI } from '../mcp/openai';
+import { OUTILS_DE_VENTE } from '../mcp/vente';
 import { clientEncoreReconnu, formeDeClient, resoudreClient, type DepsClients } from '../oauth/resolution';
 import { nomAffichable } from '../oauth/fiche-client';
 import type { PgOauthClientsStore } from '../oauth/clients.pg';
@@ -390,7 +392,7 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
 
     /**
      * Ce que la page de consentement affiche AVANT tout bouton : le client, l'hôte de retour (exigé par la
-     * spécification MCP) et les droits. Rien d'autre ne sort de la demande.
+     * spécification MCP), les droits et les outils masqués à ce client. Rien d'autre ne sort de la demande.
      */
     portee.post('/oauth/consentement/demande', async (req, reply) => {
       const lu = DemandeSeule.safeParse(req.body);
@@ -398,13 +400,22 @@ export function registerOauth(app: FastifyInstance, deps: OauthRouteDeps, adress
       const lue = await lireDemande(adresses, lu.data.demande, deps.secret);
       if (!lue) return demandeRatee(req, reply, lu.data.demande);
       const { demande } = lue;
+      const client = nomDuClient(demande);
+      // La seconde adresse est celle des agences et de leurs clients : `/mcp` y retire ce qui vend (`outilsDuMarchand`), et leur
+      // marque ne lit pas nos formules.
+      const chezUneAgence = lue.emetteur === adresses.seconde?.api;
+      const hoteDeRetour = new URL(demande.redirectUri).hostname;
       return reply.code(200).send({
-        client: nomDuClient(demande),
+        client,
         // Lot 15 : comment ce nom est établi. `epingle` pour Claude et Claude Code (et pour une demande d'avant le lot).
         marque: demande.client?.marque ?? 'epingle',
         domaine: demande.client?.domaine ?? null,
-        hoteDeRetour: new URL(demande.redirectUri).hostname,
+        hoteDeRetour,
         droits: demande.scopes,
+        // Ce que `tools/list` ne montrera pas à ce client (le même jugement que `/mcp`, sur ce que l'autorisation scellera) :
+        // la page n'annonce ni ces outils, ni un achat.
+        outilsMasques: estClientOpenai({ id: demande.clientId, hote: hoteDeRetour, nom: client }) ? [...OUTILS_HORS_OPENAI]
+          : chezUneAgence ? [...OUTILS_DE_VENTE] : [],
       });
     });
 
