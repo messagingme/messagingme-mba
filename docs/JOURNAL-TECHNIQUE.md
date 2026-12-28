@@ -21,7 +21,8 @@ remplace, sans `continue-on-error`.
   « 0 commits scanned », « no leaks found » et le code 0. L'étape lit donc son journal et refuse ces deux cas.
 - Essayé sur l'étape telle qu'écrite dans le workflow : dépôt actuel vert ; secret factice, historique illisible et somme fausse
   rouges, la valeur factice absente de toute sortie. Rejoué chez GitHub : la branche d'essai rend le job `securite` rouge en
-  citant l'empreinte (run 52284879049), l'étape y prend 17 secondes. La branche est supprimée.
+  citant l'empreinte (run 52284879049), l'étape y prend 17 secondes. Cette branche ne se fusionne pas ; tant
+  qu'elle existe, elle ne rougit rien d'autre (`--log-opts=HEAD`).
 
 ## 2026-12-28 : la réception des e-mails ouverte chez Cloudflare, et un Worker que notre propre API refusait
 
