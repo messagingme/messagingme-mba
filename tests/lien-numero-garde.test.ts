@@ -29,6 +29,7 @@ describe('la garde adminOuLien', () => {
       loadState,
       numeroActif: async (tenantId) => connectes.has(tenantId) && !aActiver.has(tenantId),
       ecrituresApresConnexion: new Set(['/abandonner']),
+      lecturesQuiRelient: new Set(['/depart']),
     });
     const sansChargeur = makeRequireAdminOuLien({
       requireAdmin: [requireAuth, makeRequireRole(['admin'])],
@@ -36,11 +37,13 @@ describe('la garde adminOuLien', () => {
       loadState: undefined,
       numeroActif: async () => false,
       ecrituresApresConnexion: new Set(),
+      lecturesQuiRelient: new Set(),
     });
     app = Fastify();
     app.get('/x', { preHandler: garde }, async (req) => ({ auth: req.auth }));
     app.post('/x', { preHandler: garde }, async (req) => ({ auth: req.auth }));
     app.post('/abandonner', { preHandler: garde }, async () => ({ ok: true }));
+    app.get('/depart', { preHandler: garde }, async () => ({ ok: true }));
     app.get('/sans-chargeur', { preHandler: sansChargeur }, async () => ({ ok: true }));
     await app.ready();
   });
@@ -108,6 +111,15 @@ describe('la garde adminOuLien', () => {
     expect((await appeler('GET', jeton)).statusCode).toBe(200);
     // Le numéro pas encore connecté : l'écriture passe.
     expect((await appeler('POST', await lien('u-admin', 't-1'))).statusCode).toBe(200);
+  });
+
+  it('🔴 le départ signé vers Meta, une lecture qui relie un numéro ensuite : ouvert avant la connexion, fermé après', async () => {
+    etats.set('u-admin', { role: 'admin', disabled: false });
+    connectes.add('t-5');
+    const partir = async (espace: string) => app.inject({ method: 'GET', url: '/depart', headers: { authorization: `Bearer ${await lien('u-admin', espace)}` } });
+    expect((await partir('t-1')).statusCode).toBe(200);
+    const apres = await partir('t-5');
+    expect([apres.statusCode, apres.json().code]).toEqual([409, 'lien_termine']);
   });
 
   it('un numéro relié mais pas encore activé ne tue pas le lien : l’activation reste possible', async () => {

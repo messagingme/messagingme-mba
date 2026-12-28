@@ -28,9 +28,9 @@ export const ETAPES_PAGE = [
 ] as const;
 
 /**
- * Ce que la console lit au retour de Meta après un départ par redirection (`?connexion=`, téléphone, 2026-12-21), une
- * liste fermée : la route de retour (`src/http/embedded-signup-retour.ts`) n'écrit qu'elles, la page de connexion les dit
- * toutes (sa table est typée sur cette liste).
+ * Ce que la console et la page du lien lisent au retour de Meta après un départ par redirection (`?connexion=`, téléphone,
+ * 2026-12-21), une liste fermée : la route de retour (`src/http/embedded-signup-retour.ts`) n'écrit qu'elles, les deux pages
+ * les disent toutes (leur table, `web/lib/retour-meta.ts`, est typée sur cette liste).
  */
 export const ISSUES_RETOUR = ['ok', 'a_activer', 'sans_numero', 'annulee', 'echec', 'lien_invalide'] as const;
 export type IssueRetour = (typeof ISSUES_RETOUR)[number];

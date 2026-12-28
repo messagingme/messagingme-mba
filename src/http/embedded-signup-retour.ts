@@ -14,12 +14,16 @@ import type { IssueRetour } from '../../web/lib/partage/parcours-connexion';
  * L'espace voyage dans `state`, signé et daté : c'est lui qui autorise la route de retour (classe `code-url`), aucune session n'y arrive.
  */
 
-/** Ce que porte `state` : l'espace, le membre, la coexistence, le lien de Claude Code, le Oui à l'import des anciennes conversations, l'échéance (ms) et un aléa. */
+/**
+ * Ce que porte `state` : l'espace, le membre, la coexistence, le lien de l'IA et la console où sa page était ouverte, le Oui à
+ * l'import des anciennes conversations, l'échéance (ms) et un aléa.
+ */
 export interface EtatRedirection {
   t: string;
   u: string;
   c: boolean;
   l?: true;
+  o?: string;
   h?: true;
   e: number;
   n: string;
@@ -34,10 +38,11 @@ const sceau = (secret: string, charge: string): Buffer => createHmac('sha256', s
 
 /** Signe l'état d'un départ vers Meta. `maintenant` est injecté pour les tests. */
 export function signerEtat(
-  secret: string, e: { tenantId: string; userId: string; coexistence: boolean; viaLien: boolean; historique?: boolean }, maintenant = Date.now(),
+  secret: string, e: { tenantId: string; userId: string; coexistence: boolean; viaLien: boolean; page?: string; historique?: boolean }, maintenant = Date.now(),
 ): string {
   const etat: EtatRedirection = {
-    t: e.tenantId, u: e.userId, c: e.coexistence, ...(e.viaLien ? { l: true as const } : {}), ...(e.historique ? { h: true as const } : {}),
+    t: e.tenantId, u: e.userId, c: e.coexistence, ...(e.viaLien ? { l: true as const, ...(e.page === undefined ? {} : { o: e.page }) } : {}),
+    ...(e.historique ? { h: true as const } : {}),
     e: maintenant + DUREE_ETAT_REDIRECTION_MS, n: randomBytes(9).toString('base64url'),
   };
   const charge = enB64(JSON.stringify(etat));
@@ -62,7 +67,8 @@ export function lireEtat(secret: string, texte: unknown, maintenant = Date.now()
   }
   const o = e as Partial<EtatRedirection> | null;
   if (!o || typeof o !== 'object' || typeof o.t !== 'string' || !UUID.test(o.t) || typeof o.u !== 'string' || o.u === ''
-    || typeof o.c !== 'boolean' || typeof o.e !== 'number' || typeof o.n !== 'string' || (o.l !== undefined && o.l !== true) || (o.h !== undefined && o.h !== true)) return null;
+    || typeof o.c !== 'boolean' || typeof o.e !== 'number' || typeof o.n !== 'string' || (o.l !== undefined && o.l !== true) || (o.h !== undefined && o.h !== true)
+    || (o.o !== undefined && typeof o.o !== 'string')) return null;
   if (o.e < maintenant) return null;
   return o as EtatRedirection;
 }
@@ -91,7 +97,7 @@ export function adresseDeMeta(p: {
 }
 
 
-/** L'issue de la connexion faite au retour : celle de `connecterNumero`, réduite à ce que la console doit dire. */
+/** L'issue de la connexion faite au retour : celle de `connecterNumero`, réduite à ce que la page doit dire. */
 export type IssueTerminer =
   | { ok: true; connected: true; aActiver: boolean }
   | { ok: true; connected: false }
@@ -102,16 +108,22 @@ export interface EmbeddedSignupRetourDeps {
   secret: string;
   /** L'adresse de cette route telle que Meta l'appelle (déclarée dans l'app Meta), redonnée à l'échange du code. */
   adresseRetour: string;
-  /** La console (`APP_URL`), où le client revient. */
+  /** La console (`APP_URL`), où le client revient quand l'état ne dit pas mieux. */
   adresseConsole: string;
   /** La console de l'espace de l'état : celle de son agence pour un marchand. */
   consoleDe: AdresseParEspace;
   /**
    * Le membre qui est parti chez Meta peut-il encore connecter le numéro de cet espace (membre actif, admin effectif,
    * espace non suspendu) ? Relu au retour : l'état vaut une heure, un rôle retiré entre-temps ne doit pas relier un
-   * numéro (relecture du lot). Peut lever : la route le traite comme un refus.
+   * numéro (relecture du lot). `departLe` (secondes, comme l'`iat` d'une session) : un départ d'avant la reprise du compte
+   * (mot de passe changé) tombe comme la session ou le lien qui l'a demandé. Peut lever : la route le traite comme un refus.
    */
-  autorise(tenantId: string, userId: string): Promise<boolean>;
+  autorise(tenantId: string, userId: string, departLe: number): Promise<boolean>;
+  /**
+   * L'espace a-t-il un numéro ACTIF (`numeroActifPourLeLien`) ? Le lien de l'IA ne relie alors plus rien
+   * (`makeRequireAdminOuLien`) : un départ signé avant la connexion ne doit pas lui survivre. Peut lever : rien n'est relié.
+   */
+  numeroActif(tenantId: string): Promise<boolean>;
   /**
    * La connexion avec le code reçu (`connecterParRedirection`, `src/http/embedded-signup.ts`), `depart` étant ce que le
    * départ demandait. Peut lever.
@@ -129,21 +141,24 @@ const raisonDe = (v: unknown): string | null => (typeof v === 'string' && /^[a-z
 
 /**
  * `GET /embedded-signup/retour` : Meta y renvoie l'onglet du client avec `code` et `state`, ou `error` s'il a quitté. La
- * réponse est TOUJOURS une redirection vers la console avec l'issue : le client est dans son navigateur, pas dans une API.
+ * réponse est TOUJOURS une redirection avec l'issue, vers la page d'où il est parti : le client est dans son navigateur, pas
+ * dans une API. Un état illisible ou échu ne dit pas d'où il vient : la console.
  */
 export function registerEmbeddedSignupRetour(app: FastifyInstance, deps: EmbeddedSignupRetourDeps): void {
   const console_ = deps.adresseConsole.replace(/\/+$/, '');
-  const versLa = (laConsole: string) => (issue: IssueRetour, cause?: string | null) =>
-    `${laConsole}/connecter-whatsapp?connexion=${issue}${cause ? `&cause=${encodeURIComponent(cause)}` : ''}`;
+  const versLa = (page: string) => (issue: IssueRetour, cause?: string | null) =>
+    `${page}?connexion=${issue}${cause ? `&cause=${encodeURIComponent(cause)}` : ''}`;
 
   app.get('/embedded-signup/retour', async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
     const etat = lireEtat(deps.secret, q['state']);
-    if (!etat) return reply.redirect(versLa(console_)('lien_invalide'), 303);
-    const vers = versLa(await deps.consoleDe(etat.t).catch(() => console_));
+    if (!etat) return reply.redirect(versLa(`${console_}/connecter-whatsapp`)('lien_invalide'), 303);
+    // 🔴 La page du lien, sur le domaine où elle était ouverte : son jeton n'est lisible que là, et le client d'une agence l'ouvre
+    // sous le nom de son agence (`/mcp` réécrit le lien), quand l'agence elle-même l'ouvre chez nous pour le même espace.
+    const vers = versLa(etat.l ? `${etat.o ?? console_}/brancher` : `${await deps.consoleDe(etat.t).catch(() => console_)}/connecter-whatsapp`);
     let autorise = false;
     try {
-      autorise = await deps.autorise(etat.t, etat.u);
+      autorise = await deps.autorise(etat.t, etat.u, Math.floor((etat.e - DUREE_ETAT_REDIRECTION_MS) / 1000));
     } catch (err) {
       journaliser('error', 'es_retour_autorisation_illisible', { tenantId: etat.t, err: messageDe(err) });
     }
@@ -159,6 +174,8 @@ export function registerEmbeddedSignupRetour(app: FastifyInstance, deps: Embedde
     }
     let r: IssueTerminer;
     try {
+      // Le retour rejoué d'une connexion réussie passe aussi par ici : « relié » est alors vrai.
+      if (etat.l && await deps.numeroActif(etat.t)) return reply.redirect(vers('ok'), 303);
       r = await deps.terminer(etat.t, auteur, q['code'].trim(), deps.adresseRetour, { coexistence: etat.c, historique: etat.h === true });
     } catch (err) {
       journaliser('error', 'es_retour_connexion_impossible', { tenantId: etat.t, err: messageDe(err) });

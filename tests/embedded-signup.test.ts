@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
-import Fastify, { type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
-import { signSession } from '../src/auth/token';
+import { signLienNumero, signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import { connecterParRedirection, registerEmbeddedSignup, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import type { MetaInscriptionDep } from '../src/account/connexion-numero';
@@ -132,6 +132,162 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
     const sans = app();
     expect((await sans.server.inject({ method: 'GET', url: '/tenants/t1/embedded-signup/lien', ...h(adminTok) })).statusCode).toBe(503);
     await sans.server.close();
+  });
+
+  it('🔴 le départ par le lien de l’IA : pour SON espace seulement, marqué « lien » ; 503 sans configuration', async () => {
+    const { deps, server } = app();
+    await server.close();
+    const demandes: unknown[] = [];
+    let url: string | null = 'https://www.facebook.com/v25.0/dialog/oauth?x=1';
+    deps.lienRedirection = (e) => { demandes.push(e); return url; };
+    const parLien = Fastify();
+    const garde = async (req: FastifyRequest): Promise<void> => { req.auth = { userId: 'u1', tenantId: 't1', role: 'admin', viaLien: true }; };
+    // La garde d'une session d'admin refuse un lien : la route qui la porterait rendrait 401 ici.
+    const gardeAdmin = async (_req: FastifyRequest, reply: FastifyReply): Promise<void> => { await reply.code(401).send({ error: 'token invalide ou expiré' }); };
+    monterAvecEtapeEspace(parLien, () => registerEmbeddedSignup(parLien, deps, garde, gardeAdmin));
+    const partir = (espace: string, suite = '') => parLien.inject({
+      method: 'GET', url: `/tenants/${espace}/embedded-signup/lien?coexistence=1${suite}`, headers: { origin: 'https://paul.agences.exemple' },
+    });
+    const res = await partir('t1', '&historique=1');
+    expect([res.statusCode, res.json()]).toEqual([200, { url }]);
+    expect(demandes).toEqual([{ tenantId: 't1', userId: 'u1', viaLien: true, coexistence: true, historique: true, origine: 'https://paul.agences.exemple' }]);
+    expect((await partir('t2')).statusCode).toBe(403);
+    expect(demandes).toHaveLength(1);
+    url = null;
+    expect((await partir('t1')).statusCode).toBe(503);
+    await parLien.close();
+  });
+
+  it('🔴 sur le serveur construit, un vrai lien : le départ avant la connexion, plus rien après, jamais pour un autre espace', async () => {
+    const { deps, server } = app();
+    await server.close();
+    const demandes: unknown[] = [];
+    let actif = false;
+    deps.lienRedirection = (e) => { demandes.push(e); return 'https://www.facebook.com/v25.0/dialog/oauth?x=1'; };
+    const vrai = buildServer({
+      queue: new FakeQueue(), embeddedSignup: deps,
+      auth: { users: noUsers, secret: SECRET, getUserState: async () => ({ role: 'admin', disabled: false, horsOffre: null, sessionsDepuis: null }) },
+      numeroFourni: { numeroConnecte: async () => (actif ? { chiffres: '33600000000', aActiver: false } : null) } as never,
+    });
+    const lien = await signLienNumero({ tenantId: 't1', userId: 'u1' }, SECRET);
+    const partir = (espace: string, jeton: string) => vrai.inject({ method: 'GET', url: `/tenants/${espace}/embedded-signup/lien?coexistence=1`, ...h(jeton) });
+    expect((await partir('t1', lien)).statusCode).toBe(200);
+    expect(demandes).toEqual([{ tenantId: 't1', userId: 'u1', viaLien: true, coexistence: true, historique: false }]);
+    expect((await partir('t2', lien)).statusCode).toBe(403);
+    actif = true;
+    const apres = await partir('t1', lien);
+    expect([apres.statusCode, apres.json().code]).toEqual([409, 'lien_termine']);
+    expect(demandes).toHaveLength(1);
+    // La session d'admin, elle, relie encore : une coexistence à refaire, un autre numéro.
+    expect((await partir('t1', adminTok)).statusCode).toBe(200);
+    await vrai.close();
+  });
+
+  it('🔴 au retour, l’échange du code redonne l’adresse de retour, et la connexion se trace marquée « redirection »', async () => {
+    const adresses: Array<string | undefined> = [];
+    const { cap, deps, server } = app({
+      exchangeCode: async (code, adresse) => { cap.exchanged.push(code); adresses.push(adresse); return 'BIZ_TOKEN'; },
+      wabasForToken: async () => ['waba-1'],
+      listPhones: async () => [{ id: 'pn-1' }],
+    });
+    const r = await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://api.exemple.test/embedded-signup/retour');
+    expect(r).toEqual({ ok: true, connected: true, aActiver: false });
+    expect(adresses).toEqual(['https://api.exemple.test/embedded-signup/retour']);
+    expect(cap.linked).toEqual([expect.objectContaining({ tenantId: 't1', wabaId: 'waba-1', phoneNumberId: 'pn-1' })]);
+    expect(cap.audits).toContainEqual({ action: 'numero.connecte', detail: expect.objectContaining({ redirection: true, parLaLigne: false }) });
+    await server.close();
+  });
+
+  it('🔴 un départ en coexistence passe l’événement de fin : la coexistence tient même si Meta dément is_on_biz_app, sans /register', async () => {
+    const { cap, deps, server } = app({
+      wabasForToken: async () => ['waba-1'],
+      listPhones: async () => [{ id: 'pn-1' }],
+      getPhone: async () => ({ displayPhoneNumber: '+33600000000', verifiedName: 'X', status: 'PENDING', codeVerificationStatus: 'VERIFIED' }),
+      surApplication: async () => false,
+    });
+    await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r', { coexistence: true, historique: false });
+    expect(cap.coexistences).toEqual([true]);
+    expect(cap.registered).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 plusieurs comptes chez Meta : le SEUL possible, jamais le plus probable (essai du 2026-12-22)', async () => {
+    type Compte = { phones?: number; app: boolean | null };
+    const monter = (comptes: Record<string, Compte>, o: { ailleurs?: string[]; numero?: string } = {}) => app({
+      ailleurs: o.ailleurs ?? [],
+      numeroDuTenant: async () => o.numero ?? null,
+      wabasForToken: async () => Object.keys(comptes),
+      listPhones: async (w) => Array.from({ length: comptes[w]!.phones ?? 1 }, (_x, k) => ({ id: `pn-${w}-${k}` })),
+      surApplication: async (id) => comptes[id.split('-')[1]!]!.app,
+    });
+    const aller = async (m: ReturnType<typeof monter>, coexistence: boolean) => {
+      const r = await connecterParRedirection(m.deps, 't1', { auth: { userId: 'u1' } }, 'c', 'https://r', { coexistence, historique: false });
+      await m.server.close();
+      return r;
+    };
+    // Un compte de l'API et un de l'application : le mode du départ désigne le bon.
+    for (const [coexistence, attendu] of [[true, 'app'], [false, 'api']] as const) {
+      const m = monter({ api: { app: false }, app: { app: true } });
+      expect(await aller(m, coexistence)).toMatchObject({ ok: true, connected: true });
+      expect(m.cap.linked).toEqual([expect.objectContaining({ wabaId: attendu, phoneNumberId: `pn-${attendu}-0` })]);
+    }
+    // Celui d'un autre espace ne compte pas.
+    const pris = monter({ pris: { app: true }, libre: { app: true } }, { ailleurs: ['pris'] });
+    await aller(pris, true);
+    expect(pris.cap.linked).toEqual([expect.objectContaining({ wabaId: 'libre' })]);
+    // Le moindre doute refuse : deux possibles, un compte pas encore garni, deux numéros, Meta muet, un espace déjà numéroté.
+    for (const [quoi, m] of Object.entries({
+      deux: monter({ a: { app: true }, b: { app: true } }),
+      vide: monter({ a: { app: true }, neuf: { app: true, phones: 0 } }),
+      double: monter({ a: { app: true }, b: { app: true, phones: 2 } }),
+      muet: monter({ a: { app: true }, neuf: { app: null } }),
+      numerote: monter({ a: { app: true }, b: { app: false } }, { numero: 'pn-ailleurs' }),
+    })) {
+      expect(await aller(m, true), quoi).toEqual({ ok: false, cause: 'plusieurs_comptes' });
+      expect(m.cap.linked, quoi).toEqual([]);
+    }
+  });
+
+  it('🔴 la fenêtre muette, elle, ne devine jamais : son mode n’est pas connu', async () => {
+    const { server, cap } = app({
+      numeroDuTenant: async () => null,
+      wabasForToken: async () => ['api', 'app'],
+      listPhones: async (w) => [{ id: `pn-${w}` }],
+      surApplication: async (id) => id === 'pn-app',
+    });
+    const res = await server.inject({ method: 'POST', url: '/tenants/t1/embedded-signup/complete', ...h(adminTok), payload: JSON.stringify({ code: 'c' }) });
+    expect(res.statusCode).toBe(409);
+    expect(cap.linked).toEqual([]);
+    await server.close();
+  });
+
+  it('un retour rejoué (code déjà échangé) sur un espace qui a son numéro : « relié », sans trace d’échec', async () => {
+    const { cap, deps, server } = app({
+      exchangeCode: async () => { throw new Error('code déjà utilisé'); },
+      numeroDuTenant: async () => 'pn-1',
+    });
+    expect(await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r')).toEqual({ ok: true, connected: true, aActiver: false });
+    expect(cap.audits.map((a) => a.action)).not.toContain('numero.connexion_echouee');
+    const sans = app({ exchangeCode: async () => { throw new Error('code déjà utilisé'); }, numeroDuTenant: async () => null });
+    expect(await connecterParRedirection(sans.deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r')).toEqual({ ok: false, cause: 'echange_code' });
+    expect(sans.cap.audits.map((a) => a.action)).toContain('numero.connexion_echouee');
+    // 🔴 Un numéro que Meta a coupé était à l'espace avant ce départ, qui devait le refaire : l'échec se dit et se trace.
+    const coupe = app({ exchangeCode: async () => { throw new Error('refusé'); }, numeroDuTenant: async () => 'pn-1' });
+    coupe.deps.numeroCoupe = async () => ({ id: 'pn-1', affiche: null });
+    expect(await connecterParRedirection(coupe.deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r')).toEqual({ ok: false, cause: 'echange_code' });
+    expect(coupe.cap.audits.map((a) => a.action)).toContain('numero.connexion_echouee');
+    await server.close();
+    await sans.server.close();
+    await coupe.server.close();
+  });
+
+  it('un refus au retour se trace comme celui de la fenêtre, marqué « redirection », et rend sa cause', async () => {
+    const { cap, deps, server } = app({ wabasForToken: async () => [] });
+    const r = await connecterParRedirection(deps, 't1', { auth: { userId: 'u1' } }, 'code-r', 'https://r');
+    expect(r).toEqual({ ok: false, cause: 'aucun_compte' });
+    expect(cap.audits).toContainEqual({ action: 'numero.connexion_echouee', detail: { statut: 422, parLaLigne: false, redirection: true, cause: 'aucun_compte' } });
+    expect([cap.linked, cap.saved]).toEqual([[], []]);
+    await server.close();
   });
 });
 

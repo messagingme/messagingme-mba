@@ -277,6 +277,8 @@ const ROUTES_DU_LIEN = new Set([
   // Où va le numéro fourni : la page du lien pose la question, et sans la réponse le code de l'application resterait caché.
   'POST /tenants/:tenantId/numero-fourni/destination',
   'GET /tenants/:tenantId/embedded-signup/config', 'POST /tenants/:tenantId/embedded-signup/complete',
+  // Le départ chez Meta sur téléphone, l'application gardée : l'onglet lui-même part, et Meta le ramène sur la page du lien.
+  'GET /tenants/:tenantId/embedded-signup/lien',
   // La fenêtre de Meta rendue sans code (2026-12-15) : la page du lien la signale aussi.
   'POST /tenants/:tenantId/embedded-signup/contact-perdu',
   // Les étapes de la fenêtre de Meta (le parcours disséqué) : la page du lien les signale aussi.

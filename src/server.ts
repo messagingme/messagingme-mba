@@ -1600,6 +1600,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       numeroActif: async (tenantId) => numeroActifPourLeLien(await numeroFourni.numeroConnecte(tenantId)),
       // « Abandonner » le numéro fourni juge lui-même : refusé si c'est LUI qui est connecté, permis si c'en est un autre.
       ecrituresApresConnexion: new Set(['/tenants/:tenantId/numero-fourni/abandonner']),
+      // Le départ par redirection rend un état signé qui relie un numéro une heure durant, sans repasser par cette garde.
+      lecturesQuiRelient: new Set(['/tenants/:tenantId/embedded-signup/lien']),
     })
     : requireAdmin;
 

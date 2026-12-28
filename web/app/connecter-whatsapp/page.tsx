@@ -26,7 +26,7 @@ import { TARIFS_HT } from '@/lib/partage/devises';
 import { prixEn } from '@/lib/prix';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 import { estTelephone } from '@/lib/conseil-ordinateur';
-import type { IssueRetour } from '@/lib/partage/parcours-connexion';
+import { lireRetourMeta, RETOUR_META, type RetourMeta } from '@/lib/retour-meta';
 
 /**
  * « CONNECTER WHATSAPP » dans la console (lot 3b, spec `docs/superpowers/specs/2026-10-05-numero-fourni-design.md`).
@@ -37,18 +37,6 @@ import type { IssueRetour } from '@/lib/partage/parcours-connexion';
  * carte chez Meta y mène, une fois choisie (aucune voie n'est choisie d'avance, Julien, 2026-11-17). Un numéro connecté garde les deux cartes, qui disent l'état de son Crédit
  * WhatsApp ; une fois l'option arrêtée, la carte chez Meta y rouvre le guide.
  */
-/** Ce que la page dit au retour de Meta (`?connexion=`, `ISSUES_RETOUR` de `src/http/embedded-signup-retour.ts`). */
-const RETOUR_META = {
-  ok: { genre: 'success', fr: 'Votre numéro WhatsApp est relié.', en: 'Your WhatsApp number is connected.' },
-  a_activer: { genre: 'success', fr: 'Votre numéro est relié. Il reste à l’activer : suivez l’étape ci-dessous.', en: 'Your number is connected. It still needs activating: follow the step below.' },
-  sans_numero: { genre: 'warning', fr: 'Votre compte WhatsApp est relié, sans numéro pour l’instant. Relancez la connexion et saisissez votre numéro chez Meta.', en: 'Your WhatsApp account is connected, without a number for now. Start the connection again and enter your number at Meta.' },
-  annulee: { genre: 'warning', fr: 'La connexion chez Meta n’est pas allée au bout. Vous pouvez la reprendre.', en: 'The connection at Meta did not finish. You can start it again.' },
-  echec: { genre: 'error', fr: 'La connexion n’a pas pu se terminer. Réessayez, ou écrivez-nous depuis la page Support.', en: 'The connection could not finish. Try again, or write to us from the Support page.' },
-  lien_invalide: { genre: 'error', fr: 'Ce retour de Meta n’est plus valable. Relancez la connexion.', en: 'This return from Meta is no longer valid. Start the connection again.' },
-  // Une cause de l'échec, pas une issue : la seule que le client règle lui-même, la fenêtre d'un ordinateur annonçant le bon compte.
-  plusieurs_comptes: { genre: 'error', fr: 'Votre compte Meta porte plusieurs numéros WhatsApp, et nous n’avons pas pu savoir lequel relier. Refaites la connexion depuis un ordinateur : là, Meta nous dit lequel.', en: 'Your Meta account has several WhatsApp numbers, and we could not tell which one to connect. Connect again from a computer: there, Meta tells us which one.' },
-} as const satisfies Record<IssueRetour | 'plusieurs_comptes', { genre: 'success' | 'warning' | 'error'; fr: string; en: string }>;
-
 /** L'onglet de départ retrouvé (téléphone) : douze relectures, une toutes les cinq secondes, puis plus rien. */
 const RELECTURES_AU_RETOUR = 12;
 const RELECTURE_MS = 5_000;
@@ -229,17 +217,8 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   }, [connecte, isAdmin, api]);
   // Le retour de Meta après un départ par redirection (téléphone, 2026-12-21) : l'issue dans l'adresse, lue une fois, puis
   // retirée de l'adresse pour qu'un rechargement ne la redise pas.
-  const [retourMeta, setRetourMeta] = useState<string | null>(null);
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    const issue = p.get('connexion');
-    if (!issue) return;
-    setRetourMeta(p.get('cause') === 'plusieurs_comptes' ? 'plusieurs_comptes' : issue);
-    p.delete('connexion');
-    p.delete('cause');
-    const reste = p.toString();
-    window.history.replaceState(null, '', `${window.location.pathname}${reste ? `?${reste}` : ''}`);
-  }, []);
+  const [retourMeta, setRetourMeta] = useState<RetourMeta | null>(null);
+  useEffect(() => { const issue = lireRetourMeta(); if (issue !== null) setRetourMeta(issue); }, []);
   // La mesure de l'inscription s'arrête au numéro : un espace déjà connecté n'est plus un visiteur, et ne la voit jamais.
   // Relié sous les yeux de la personne, ou au retour de Meta sur un téléphone, c'est l'étape `numero_connecte`.
   const connecteAvant = useRef<boolean | null>(null);
@@ -255,7 +234,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
   }, [compte, connecte, retourMeta]);
   const devise = vue?.devise.code ?? 'eur';
   const prixNumero = prixEn(TARIFS_HT[devise].numero.mois, devise);
-  const messageRetour = retourMeta === null ? null : RETOUR_META[retourMeta as keyof typeof RETOUR_META] ?? RETOUR_META.echec;
+  const messageRetour = retourMeta === null ? null : RETOUR_META[retourMeta];
   return (
     <div className={`mx-auto ${formuleAChoisir ? 'max-w-liste' : 'max-w-formulaire'}`}>
       {premierEcran && <AccueilTunnel />}

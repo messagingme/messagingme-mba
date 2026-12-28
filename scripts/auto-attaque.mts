@@ -448,6 +448,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     adresseRetour: 'https://api.exemple.test/embedded-signup/retour',
     adresseConsole: 'https://console.exemple.test',
     autorise: inconnu('embeddedSignupRetour'),
+    numeroActif: inconnu('embeddedSignupRetour'),
     terminer: inconnu('embeddedSignupRetour'),
     annulee: inconnu('embeddedSignupRetour'),
   },

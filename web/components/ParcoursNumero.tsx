@@ -511,7 +511,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const surLeLienDeClaude = retour === 'brancher';
   // Sur téléphone, l'onglet lui-même part chez Meta (redirection) : le bouton le dit, il n'ouvre pas de fenêtre.
   const [redirection, setRedirection] = useState(false);
-  useEffect(() => { setRedirection(!surLeLienDeClaude && redirectionPossible()); }, [surLeLienDeClaude]);
+  useEffect(() => { setRedirection(redirectionPossible()); }, []);
   /**
    * Deux lignes et un gros bouton (Julien, 2026-12-17 : « c'est quoi ce blabla indigeste ») : sans compte Meta Business,
    * qu'il se crée en chemin ; dans tous les cas, où saisir son numéro. Les phrases sur ce que l'application garde et perd,

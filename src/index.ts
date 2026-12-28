@@ -62,7 +62,7 @@ import { creerPrevenirDuSuivi } from './csm/suivi/email';
 import type { CsmRouteDeps } from './http/csm';
 import { PgUserAuthStore } from './auth/store';
 import { PgMfaStore } from './auth/mfa-store.pg';
-import { estAdresseOps } from './auth/middleware';
+import { estAdresseOps, sessionAnterieure } from './auth/middleware';
 import type { ActionMfa } from './auth/mfa';
 import { PgUserStore, type EspaceNe } from './user/store.pg';
 import { PgInscriptionsSansSuite } from './user/inscriptions-sans-suite.pg';
@@ -282,7 +282,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { fetchUrlBorne } from './lib/page-distante';
 import { signSession, signLienNumero } from './auth/token';
 import { PgFinisChezMeta } from './account/fini-chez-meta';
-import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, numeroConnecteDe } from './otp/etat-connexion';
+import { CODES_NUMERO_DE_L_APPLICATION, FENETRE_SANS_RETOUR_DITE_MS, lireEtatConnexion, numeroActifPourLeLien, numeroConnecteDe } from './otp/etat-connexion';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { ouvrirAbonnement, ouvrirPortail, programmerFinDuNumero, type DepsAbonnement } from './stripe/abonnement';
 import { reglerModeHandoff } from './mba/handoff';
@@ -3114,11 +3114,13 @@ async function main(): Promise<void> {
       configId: config.META_ES_CONFIG_ID,
       appId: config.META_APP_ID,
       graphVersion: config.META_GRAPH_VERSION,
-      lienRedirection: (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean }) => {
+      lienRedirection: async (e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean; origine?: string }) => {
         if (config.META_ES_CONFIG_ID === '' || config.AUTH_SECRET === '') return null;
+        // 🔴 L'origine est écrite par l'appelant : `consoleDeLaPage` n'en tire que notre console ou une adresse ouverte des agences.
+        const page = e.viaLien ? await adresses.consoleDeLaPage(e.origine) : undefined;
         return adresseDeMeta({
           appId: config.META_APP_ID, configId: config.META_ES_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION,
-          adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, e), coexistence: e.coexistence,
+          adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, { ...e, ...(page === undefined ? {} : { page }) }), coexistence: e.coexistence,
         });
       },
       // La fenêtre du partenaire (lot E du Crédit WhatsApp) : l'identifiant de la solution, seulement à l'espace que sa
@@ -4697,14 +4699,15 @@ async function main(): Promise<void> {
       consoleDe: adresses.console,
       terminer: (tenant, auteur, code, adresse, depart) => connecterParRedirection(depsEmbeddedSignup, tenant, auteur, code, adresse, depart),
       // La même relecture que la garde d'une session ou du lien de Claude Code : membre actif de CET espace, espace non
-      // suspendu, dans l'offre, admin effectif (en Pro, tout membre l'est).
-      autorise: async (tenant, userId) => {
+      // suspendu, dans l'offre, admin effectif (en Pro, tout membre l'est), départ d'après l'époque de ses sessions.
+      autorise: async (tenant, userId, departLe) => {
         const [s, membre, horsOffre, o] = await Promise.all([
           userStore.getAuthState(userId), userStore.getSessionUser(userId), gelMembres.horsOffre(tenant, userId), offres.offreDe(tenant),
         ]);
         return s !== null && !s.disabled && s.tenantStatus !== 'locked' && membre?.tenantId === tenant && !horsOffre
-          && roleEffectif(o.offre, s.role) === 'admin';
+          && roleEffectif(o.offre, s.role) === 'admin' && !sessionAnterieure(departLe, s.sessionsDepuis);
       },
+      numeroActif: async (tenant) => numeroActifPourLeLien(await numeroConnecte(tenant)),
       annulee: (tenant, auteur, raison) => annuleeParRedirection(depsEmbeddedSignup, tenant, auteur, raison),
     },
     /**

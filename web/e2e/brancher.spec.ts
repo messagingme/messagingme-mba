@@ -14,8 +14,11 @@ function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence'
 }
 
 /** Le serveur de la page : le numéro fourni, la fenêtre de Meta et l'état. Chaque en-tête Authorization est gardé. */
-async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string; finiChezMeta?: boolean; historique?: { places: number; jours: number } } = {}) {
+async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string; finiChezMeta?: boolean; historique?: { places: number; jours: number };
+  /** Le statut du départ par redirection (`GET /embedded-signup/lien`) ; absent, la route n'existe pas (404). */
+  depart?: 200 | 401 | 403 } = {}) {
   const s = {
+    departs: [] as string[],
     numero: null as string | null, lectures: 0, autorisations: [] as string[], connecte: o.connecte === true, retours: [] as string[], fins: [] as unknown[],
     /** Les signalements d'une fenêtre de Meta rendue sans code (`POST /embedded-signup/contact-perdu`), avec leur autorité. */
     sansRetour: [] as string[],
@@ -41,6 +44,10 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/etape')) {
       s.etapes.push(req.postDataJSON() as Record<string, unknown>);
       return route.fulfill({ status: 204, body: '' });
+    }
+    if (o.depart !== undefined && chemin.endsWith('/embedded-signup/lien')) {
+      s.departs.push(new URL(req.url()).search);
+      return route.fulfill(o.depart === 200 ? json({ url: 'https://www.facebook.com/v25.0/dialog/oauth?state=e2e' }) : json({ error: 'token invalide ou expiré' }, o.depart));
     }
     if (req.method() === 'POST' && chemin.endsWith('/embedded-signup/complete')) {
       s.fins.push(req.postDataJSON());
@@ -442,22 +449,117 @@ test('🔴 « Garder mon application » après #3441072 pose d’abord la questi
 test.describe('sur un téléphone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('🔴 garder l’application : le conseil de l’ordinateur s’affiche, et le bouton de la fenêtre reste', async ({ page }) => {
-    await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_ATTEND }));
-    await simuler(page);
-    await page.goto(`/brancher#${jeton('coexistence')}`);
-    await expect(page.getByTestId('conseil-ordinateur')).toContainText('depuis un ordinateur');
-    // Le lien de Claude efface son jeton de l'adresse : pas de copie, la consigne de redemander le lien (relecture du lot D).
-    await expect(page.getByTestId('conseil-ordinateur')).toContainText('un nouveau lien de connexion');
-    await expect(page.getByTestId('copier-adresse-page')).toHaveCount(0);
-    await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  /**
+   * Meta renvoie l'onglet sur la page, comme le fait notre route de retour, AVEC le fragment que Facebook ajoute (`#_=_`) et
+   * que les redirections gardent. L'onglet est le même : son jeton l'attend.
+   */
+  const metaRenvoie = async (page: Page, vers: string) => {
+    const origine = new URL(page.url()).origin;
+    await page.route('https://www.facebook.com/**', (route) => route.fulfill({
+      status: 200, contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(`${origine}${vers}#_=_`)})</script>`,
+    }));
+  };
+
+  test('🔴 garder l’application, l’aller-retour : la préparation, le départ avec le jeton, et « connecté » au retour', async ({ page }) => {
+    const s = await simuler(page, { depart: 200 });
+    const j = jeton('coexistence', 'Muse');
+    await page.goto(`/brancher#${j}`);
+    await expect(page.getByTestId('preparation-code-acces').getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
+    await metaRenvoie(page, '/brancher?connexion=ok');
+    await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveText('J’ai compris, aller chez Meta');
+    s.connecte = true;
+    await page.getByTestId('ouvrir-fenetre-coexistence').click();
+    await expect(page.getByTestId('brancher-connecte')).toContainText('retournez dans Muse.');
+    await expect(page.getByTestId('retour-meta')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/brancher$/);
+    expect(s.departs).toEqual(['?coexistence=1']);
+    expect(s.etapes.find((e) => e.etape === 'fenetre_ouverte')).toMatchObject({ coexistence: true, redirection: true });
+    expect(new Set(s.autorisations)).toEqual(new Set([`Bearer ${j}`]));
   });
+
+  test('🔴 le « Oui » aux anciennes conversations part avec le lien', async ({ page }) => {
+    const s = await simuler(page, { depart: 200, historique: { places: 80, jours: 30 } });
+    await page.goto(`/brancher#${jeton('coexistence')}`);
+    await metaRenvoie(page, '/brancher?connexion=annulee');
+    await page.getByTestId('question-historique-oui').click();
+    await page.getByTestId('ouvrir-fenetre-coexistence').click();
+    await expect.poll(() => s.departs).toEqual(['?coexistence=1&historique=1']);
+  });
+
+  test('🔴 revenu sans être allé au bout, le même onglet : l’issue, puis le bouton pour reprendre', async ({ page }) => {
+    await simuler(page, { depart: 200 });
+    await page.goto(`/brancher#${jeton('coexistence')}`);
+    await metaRenvoie(page, '/brancher?connexion=annulee');
+    await page.getByTestId('ouvrir-fenetre-coexistence').click();
+    await expect(page.getByTestId('retour-meta')).toHaveText('La connexion chez Meta n’est pas allée au bout. Reprenez la connexion ci-dessous.');
+    await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeEnabled();
+    await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+  });
+
+  for (const depart of [401, 403] as const) {
+    test(`🔴 une API qui n’ouvre pas encore le départ au lien (${depart}) : la fenêtre d’avant, jamais « ce lien a expiré »`, async ({ page }) => {
+      await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_RETIENT }));
+      const s = await simuler(page, { depart });
+      await page.goto(`/brancher#${jeton('coexistence')}`);
+      const bouton = page.getByTestId('ouvrir-fenetre-coexistence');
+      await bouton.click();
+      await expect(page.getByTestId('erreur-connexion')).toContainText('touchez de nouveau le bouton');
+      await bouton.click();
+      await expect.poll(() => s.fins.length, { timeout: 15_000 }).toBe(1);
+      expect((await optionsFb(page))?.extras).toMatchObject({ featureType: 'whatsapp_business_app_onboarding' });
+      expect(s.departs).toEqual(['?coexistence=1']);
+      await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+      // La suite de l'onglet garde la fenêtre, avec le conseil qui va avec elle.
+      await page.reload();
+      await expect(page.getByTestId('conseil-ordinateur')).toContainText('un nouveau lien de connexion');
+    });
+  }
 });
 
-test('sur un ordinateur, pas de conseil de l’ordinateur', async ({ page }) => {
-  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_ATTEND }));
+/** Meta rend la main dans un AUTRE onglet, ou après l'heure du lien : l'issue est dans l'adresse, le jeton n'est plus là. */
+test('🔴 au retour sans jeton, relié : « connecté », retourner voir son IA, et aucun appel', async ({ page }) => {
+  const s = await simuler(page);
+  await page.goto('/brancher?connexion=ok#_=_');
+  await expect(page.getByTestId('brancher-connecte')).toContainText('retournez voir votre IA.');
+  await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/brancher$/);
+  expect(s.autorisations).toEqual([]);
+});
+
+test('🔴 au retour sans jeton, pas relié : l’issue seule et un nouveau lien à demander, jamais « ce lien a expiré »', async ({ page }) => {
   await simuler(page);
+  for (const [issue, fait] of [
+    ['annulee', 'La connexion chez Meta n’est pas allée au bout.'], ['echec', 'La connexion n’a pas pu se terminer.'],
+    ['sans_numero', 'Votre compte WhatsApp est relié, sans numéro pour l’instant.'], ['lien_invalide', 'Ce retour de Meta n’est plus valable.'],
+  ] as const) {
+    await page.goto(`/brancher?connexion=${issue}`);
+    await expect(page.getByTestId('retour-meta'), issue).toHaveText(`${fait} Demandez un nouveau lien de connexion à votre IA.`);
+    await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+  }
+  await page.goto('/brancher?connexion=a_activer');
+  await expect(page.getByTestId('brancher-a-activer')).toContainText('Votre IA vous dira comment la terminer.');
+  await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+});
+
+test('🔴 le lien échu pendant le parcours : relié reste relié, et un échec demande un nouveau lien', async ({ page }) => {
+  await simuler(page, { refus401: true });
+  await page.goto(`/brancher#${jeton('coexistence', 'Muse')}`);
+  await expect(page.getByTestId('brancher-sans-lien')).toBeVisible();
+  await page.goto('/brancher?connexion=ok');
+  await expect(page.getByTestId('brancher-connecte')).toContainText('retournez voir votre IA.');
+  await page.goto('/brancher?connexion=echec&cause=echange_code');
+  await expect(page.getByTestId('retour-meta')).toContainText('Demandez un nouveau lien de connexion à votre IA.');
+  await expect(page.locator('main')).not.toContainText(/a expiré|Muse|echange_code/);
+});
+
+test('🔴 sur un ordinateur, la fenêtre de Meta comme avant : ni conseil, ni préparation, ni départ', async ({ page }) => {
+  await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_RETIENT }));
+  const s = await simuler(page, { depart: 200 });
   await page.goto(`/brancher#${jeton('coexistence')}`);
-  await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
+  await page.getByTestId('ouvrir-fenetre-coexistence').click();
+  await expect.poll(() => s.fins.length, { timeout: 15_000 }).toBe(1);
+  expect(s.departs).toEqual([]);
   await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
+  await expect(page.getByTestId('preparation-code-acces')).toHaveCount(0);
 });

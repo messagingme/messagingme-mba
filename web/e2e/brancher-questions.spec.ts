@@ -109,8 +109,8 @@ const APRES_LE_COMPTE = [
 ];
 const CHEMINS = ['compte-oui', 'compte-non', 'compte-nsp'].flatMap((compte) => APRES_LE_COMPTE.map((x) => ({ ...x, reponses: [compte, ...x.reponses] })));
 
-/** Répond jusqu'à la fenêtre de Meta, et rend ce que la page a montré en chemin. */
-async function suivre(page: Page, reponses: readonly string[], conseil = ''): Promise<string[]> {
+/** Répond jusqu'à la fenêtre de Meta, et rend ce que la page a montré en chemin. `parti` : l'onglet lui-même part chez Meta. */
+async function suivre(page: Page, reponses: readonly string[], conseil = '', parti = false): Promise<string[]> {
   const vus: string[] = [];
   for (const r of reponses) {
     const question = page.getByTestId(`question-${r.slice(0, r.lastIndexOf('-'))}`);
@@ -130,7 +130,8 @@ async function suivre(page: Page, reponses: readonly string[], conseil = ''): Pr
   }
   await expect(bouton).toBeEnabled();
   await bouton.click();
-  await expect.poll(async () => (await demandes(page)).length).toBe(1);
+  if (parti) await expect(page).toHaveURL(/facebook\.com\/v25\.0\/dialog\/oauth/);
+  else await expect.poll(async () => (await demandes(page)).length).toBe(1);
   return vus;
 }
 
@@ -158,19 +159,38 @@ test('la table couvre l’arbre entier : 39 chemins, tous différents', () => {
 test.describe('sur un téléphone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   for (const c of CHEMINS.slice(0, APRES_LE_COMPTE.length)) {
-    test(`${c.reponses.join(' > ')} : l’ancienne fenêtre de Meta, le conseil nomme l’IA, jamais « Claude »`, async ({ page }) => {
-      await ouvrir(page, '/brancher');
-      const conseil = c.fenetre === 'garde' && c.destination === undefined ? 'Demandez à Muse, depuis votre ordinateur, un nouveau lien de connexion' : '';
-      const vus = (await suivre(page, c.reponses, conseil)).join('\n');
-      expect(await demandes(page)).toEqual([FENETRES[c.fenetre]]);
-      expect(vus).not.toContain('Claude');
+    const garde = c.fenetre === 'garde';
+    test(`🔴 ${c.reponses.join(' > ')} : ${garde ? 'l’onglet part chez Meta' : 'la fenêtre de Meta'}, la même demande par le lien et dans la console`, async ({ page, context }) => {
+      const console_ = await context.newPage();
+      for (const [adresse, p] of [['/brancher', page], ['/connecter-whatsapp', console_]] as const) {
+        const departs: string[] = [];
+        await p.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Chez Meta</h1>' }));
+        await ouvrir(p, adresse);
+        await p.route('**/api/backend/tenants/*/embedded-signup/lien**', (route) => {
+          departs.push(new URL(route.request().url()).search);
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url: 'https://www.facebook.com/v25.0/dialog/oauth?state=e2e' }) });
+        });
+        const vus = (await suivre(p, c.reponses, garde && c.destination === undefined ? 'Avant de partir chez Meta : 4 étapes à retenir' : '', garde)).join('\n');
+        expect(departs, adresse).toEqual(garde ? ['?coexistence=1'] : []);
+        if (!garde) expect(await demandes(p), adresse).toEqual([FENETRES.api]);
+        expect(vus, adresse).not.toMatch(/Claude|depuis un ordinateur/);
+      }
     });
   }
 
-  test('sans nom : « votre IA »', async ({ page }) => {
-    await ouvrir(page, '/brancher', {}, { mode: 'coexistence' });
-    await expect(page.getByTestId('conseil-ordinateur')).toContainText('Demandez à votre IA, depuis votre ordinateur');
-  });
+  /** Le départ a raté dans cet onglet : la fenêtre de Meta y sert de nouveau, et le conseil de l'ordinateur avec elle. */
+  const departRate = (page: Page) => page.addInitScript(() => { window.sessionStorage.setItem('mm.redirection.coupee', '1'); });
+
+  for (const [ia, dit] of [['Muse', 'Demandez à Muse, depuis votre ordinateur, un nouveau lien'], [undefined, 'Demandez à votre IA, depuis votre ordinateur']] as const) {
+    test(`un départ raté : le conseil de l’ordinateur, ${ia ?? 'sans nom'}`, async ({ page }) => {
+      await departRate(page);
+      await ouvrir(page, '/brancher', {}, { mode: 'coexistence', ...(ia ? { ia } : {}) });
+      await expect(page.getByTestId('conseil-ordinateur')).toContainText(dit);
+      await expect(page.getByTestId('copier-adresse-page')).toHaveCount(0);
+      await page.getByTestId('ouvrir-fenetre-coexistence').click();
+      await expect.poll(() => demandes(page)).toEqual([FENETRES.garde]);
+    });
+  }
 });
 
 test.describe('la ligne de crédit déjà payée', () => {

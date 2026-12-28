@@ -6,11 +6,13 @@ import { LocaleToggle } from '@/components/LocaleToggle';
 import { TitrePage, IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { ParcoursDuLien } from '@/components/ParcoursDuLien';
+import { MbaNotice } from '@/components/MbaNotice';
 import { MesureEntree } from '@/components/MesureEntree';
 import { noterEtape } from '@/lib/mesure';
 import { useT, ZoneLangue } from '@/lib/i18n';
 import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
 import { apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
+import { lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from '@/lib/retour-meta';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
@@ -24,6 +26,10 @@ import { oublierTunnel } from '@/lib/tunnel-garde';
  *
  * Le lien ne porte plus de mode (2026-12-25) : la page pose alors les questions de la console. Un lien d'avant, avec le
  * sien, ouvre son étape comme avant.
+ *
+ * Sur téléphone, l'application gardée, l'onglet part chez Meta et revient ici avec l'issue (`lireRetourMeta`). 🔴 Il peut
+ * revenir SANS jeton (un autre onglet, une heure passée) : la page dit alors l'issue seule, jamais « ce lien a expiré » à
+ * quelqu'un dont le numéro vient d'être relié.
  */
 export default function BrancherPage() {
   const t = useT();
@@ -36,8 +42,13 @@ export default function BrancherPage() {
   /** Relié, mais Meta ne l'a pas encore activé : ce n'est pas « connecté », la vérification reste à finir. */
   const [aActiver, setAActiver] = useState(false);
   const [avertissements, setAvertissements] = useState<string[]>([]);
+  /** L'issue rapportée de chez Meta. */
+  const [retour, setRetour] = useState<RetourMeta | null>(null);
 
   useEffect(() => {
+    // Avant le fragment : au retour de Meta, il n'est pas un jeton, et le lire comme tel écraserait celui de l'onglet.
+    const issue = lireRetourMeta();
+    if (issue !== null) setRetour(issue);
     let jeton = window.location.hash.slice(1);
     if (jeton) {
       try { window.sessionStorage.setItem(CLE_JETON_LIEN, jeton); } catch { /* onglet sans stockage : le jeton vit en mémoire */ }
@@ -60,8 +71,9 @@ export default function BrancherPage() {
   useEffect(() => {
     if (!api || connecte || refuse) return undefined;
     let vivant = true;
-    // Déjà connecté à la première lecture : le lien est rouvert après coup, ce n'est pas l'étape `numero_connecte`.
-    let premiere = true;
+    // Déjà connecté à la première lecture : le lien est rouvert après coup, ce n'est pas l'étape `numero_connecte`. Sauf au
+    // retour de Meta, qui vient de le relier.
+    let premiere = retour !== 'ok';
     const lire = () => {
       api.etat().then((r) => {
         if (!vivant) return;
@@ -79,9 +91,26 @@ export default function BrancherPage() {
     lire();
     const minuterie = setInterval(lire, 3_000);
     return () => { vivant = false; clearInterval(minuterie); };
-  }, [api, filiere, connecte, refuse]);
+  }, [api, filiere, connecte, refuse, retour]);
   // Le numéro connecté, les réponses gardées dans l'onglet n'ont plus rien à reprendre, comme dans la console.
   useEffect(() => { if (connecte && tenantId) oublierTunnel(tenantId); }, [connecte, tenantId]);
+
+  const sansLien = lien === null || refuse;
+  const relie = connecte || (sansLien && retour === 'ok');
+  // « À activer » a son propre encadré, que l'état relu montre ; sans lien pour le relire, l'issue suffit.
+  const messageRetour = retour === null || retour === 'a_activer' || relie ? null : RETOUR_META[retour];
+  const suite = retour === null ? null : suiteDuLien(retour, { lienUtilisable: !sansLien, ia });
+  const encadreAActiver = (
+    <p data-testid="brancher-a-activer" className="mt-4 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-700">
+      {ia ? t(
+        'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. {ia} vous dira comment la terminer.',
+        'Your number is linked, but Meta has not activated it yet: verification did not complete. {ia} will tell you how to finish it.',
+      ).replace('{ia}', ia) : t(
+        'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Votre IA vous dira comment la terminer.',
+        'Your number is linked, but Meta has not activated it yet: verification did not complete. Your AI will tell you how to finish it.',
+      )}
+    </p>
+  );
 
   return (
     <>
@@ -90,39 +119,36 @@ export default function BrancherPage() {
       <div className="w-full max-w-formulaire">
         <Logo className="mx-auto mb-6 h-9 w-auto" />
         <TitrePage>{t('Connecter WhatsApp', 'Connect WhatsApp')}</TitrePage>
+        {messageRetour && (
+          <div className="mt-4"><MbaNotice kind={messageRetour.genre} testid="retour-meta">
+            {'lien' in messageRetour ? t(messageRetour.lien.fr, messageRetour.lien.en) : t(messageRetour.fr, messageRetour.en)}
+            {suite && <> {t(suite.fr, suite.en).replace('{ia}', ia ?? '')}</>}
+          </MbaNotice></div>
+        )}
         {lien === undefined ? (
           <Squelette forme="carte" />
-        ) : lien === null || refuse || !api ? (
-          <p data-testid="brancher-sans-lien" className="mt-6 rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-700">
-            {t(
-              'Ce lien a expiré ou ne vaut plus. Redemandez-en un à votre IA : elle vous en donnera un nouveau.',
-              'This link has expired or is no longer valid. Ask your AI for one: it will give you a new link.',
-            )}
-          </p>
-        ) : connecte ? (
+        ) : relie ? (
           <div data-testid="brancher-connecte" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
             <div className="text-lg font-semibold text-ink-900">{t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}</div>
             <p className="mt-1 text-sm text-ink-500">{ia
               ? t('C’est bon, retournez dans {ia}.', 'All set, go back to {ia}.').replace('{ia}', ia)
               : t('C’est bon, retournez voir votre IA.', 'All set, go back to your AI.')}</p>
           </div>
-        ) : (
+        ) : lien === null || refuse || !api ? (retour === 'a_activer' ? encadreAActiver : !messageRetour && (
+          <p data-testid="brancher-sans-lien" className="mt-6 rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-700">
+            {t(
+              'Ce lien a expiré ou ne vaut plus. Redemandez-en un à votre IA : elle vous en donnera un nouveau.',
+              'This link has expired or is no longer valid. Ask your AI for one: it will give you a new link.',
+            )}
+          </p>
+        )) : (
           <>
             <IntroPage>{ia
               ? t('La connexion de votre numéro WhatsApp, ouverte par {ia}.', 'Your WhatsApp number connection, opened by {ia}.').replace('{ia}', ia)
               : t('La connexion de votre numéro WhatsApp, ouverte par votre IA.', 'Your WhatsApp number connection, opened by your AI.')}</IntroPage>
-            {aActiver && (
-              <p data-testid="brancher-a-activer" className="mt-4 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-700">
-                {ia ? t(
-                  'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. {ia} vous dira comment la terminer.',
-                  'Your number is linked, but Meta has not activated it yet: verification did not complete. {ia} will tell you how to finish it.',
-                ).replace('{ia}', ia) : t(
-                  'Votre numéro est relié, mais Meta ne l’a pas encore activé : la vérification n’est pas allée au bout. Votre IA vous dira comment la terminer.',
-                  'Your number is linked, but Meta has not activated it yet: verification did not complete. Your AI will tell you how to finish it.',
-                )}
-              </p>
-            )}
-            <ParcoursDuLien
+            {aActiver && encadreAActiver}
+            {/* Relié chez Meta : rien à refaire tant que l'état n'est pas relu, sinon le bouton du départ s'offrirait encore. */}
+            {retour === 'ok' && !accepte ? <Squelette forme="carte" /> : <ParcoursDuLien
               tenantId={lien.lu.tenantId}
               api={api}
               choixInitial={lien.lu.mode}
@@ -132,7 +158,7 @@ export default function BrancherPage() {
               connecte={connecte}
               // « Connecté » vient de l'état relu, pas de la fin de la fenêtre : un compte relié sans numéro n'est pas connecté.
               surConnexion={setAvertissements}
-            />
+            />}
           </>
         )}
         {avertissements.length > 0 && (

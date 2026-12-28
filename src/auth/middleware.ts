@@ -232,7 +232,7 @@ export function makeRequireAuth(secret: string, loadState?: UserStateLoader, lim
  *    mourir le lien. Un numéro relié que Meta n'a pas encore activé le laisse vivre (l'activation reste à faire), et
  *    `ecrituresApresConnexion` nomme les routes qui jugent elles-mêmes (« Abandonner » le numéro fourni quand c'est un
  *    AUTRE numéro qui s'est connecté). Les lectures restent permises jusqu'à son échéance, pour que la page affiche
- *    « connecté ».
+ *    « connecté », sauf `lecturesQuiRelient` : une lecture qui rend de quoi relier un numéro ensuite se juge comme une écriture.
  *  - 🔴 sans chargeur d'état, aucun lien n'est accepté : jamais de lien sans relecture de son auteur.
  * Elle pose `req.auth` sur l'espace DU JETON : l'étape d'espace, posée après elle au montage, compare ensuite l'URL,
  * comme pour une session. ⚠️ Elle n'est posée que sur les modules de la page (`src/server.ts`) : c'est la liste
@@ -247,6 +247,8 @@ export function makeRequireAdminOuLien(o: {
   numeroActif(tenantId: string): Promise<boolean>;
   /** Les adresses de route (`/tenants/:tenantId/...`) dont l'écriture reste permise au lien après la connexion. */
   ecrituresApresConnexion: ReadonlySet<string>;
+  /** Les adresses de route dont la LECTURE donne de quoi relier un numéro (le départ signé vers Meta) : fermées au lien après la connexion. */
+  lecturesQuiRelient: ReadonlySet<string>;
 }): PreHandler {
   return async function adminOuLien(req: FastifyRequest, reply: FastifyReply): Promise<void> {
     const header = req.headers.authorization;
@@ -287,8 +289,9 @@ export function makeRequireAdminOuLien(o: {
       return;
     }
     const methode = req.method.toUpperCase();
-    const ecriture = methode !== 'GET' && methode !== 'HEAD';
-    if (ecriture && !o.ecrituresApresConnexion.has(req.routeOptions.url ?? '') && (await o.numeroActif(lien.tenantId))) {
+    const route = req.routeOptions.url ?? '';
+    const ecriture = (methode !== 'GET' && methode !== 'HEAD') || o.lecturesQuiRelient.has(route);
+    if (ecriture && !o.ecrituresApresConnexion.has(route) && (await o.numeroActif(lien.tenantId))) {
       await reply.code(409).send({ error: 'le numéro est connecté : ce lien ne sert plus', code: 'lien_termine' });
       return;
     }

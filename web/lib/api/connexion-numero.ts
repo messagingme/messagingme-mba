@@ -28,10 +28,10 @@ export interface ApiConnexionNumero {
   /** Une étape de la fenêtre de Meta (`POST /embedded-signup/etape`, le parcours disséqué) : au mieux, l'appelant avale l'erreur. */
   signalerEtape(signal: SignalEtape): Promise<unknown>;
   /**
-   * L'adresse de Meta pour un départ par redirection (téléphone, 2026-12-21, `GET /embedded-signup/lien`). La console
-   * seulement : Meta renvoie le client sur `/connecter-whatsapp`, que la page du lien de Claude Code ne peut pas suivre.
+   * L'adresse de Meta pour un départ par redirection (téléphone, 2026-12-21, `GET /embedded-signup/lien`) : Meta renvoie le
+   * client sur la page d'où il part, `/connecter-whatsapp` ou `/brancher`.
    */
-  lienRedirection?(o: { coexistence: boolean; historique: boolean }): Promise<{ url: string }>;
+  lienRedirection(o: DepartRedirection): Promise<{ url: string }>;
   obtenir(): Promise<{ numero: string }>;
   lire(): Promise<NumeroFourniEtat>;
   remplacer(): Promise<{ numero: string }>;
@@ -63,6 +63,11 @@ export interface ApiConnexionNumero {
   qrApplication(): Promise<QrApplication>;
 }
 
+interface DepartRedirection { coexistence: boolean; historique: boolean }
+/** La même demande pour les deux autorités : le serveur sait par elles sur quelle page revenir. */
+const demandeDeDepart = (o: DepartRedirection): string =>
+  `/embedded-signup/lien?coexistence=${o.coexistence ? '1' : '0'}${o.historique ? '&historique=1' : ''}`;
+
 /** Ce que rend `GET /tenants/:tenantId/application/qr`. */
 export interface QrApplication {
   statut: 'en_attente' | 'relie' | 'sommeil' | 'banni' | 'deconnecte' | 'retire' | null;
@@ -78,7 +83,7 @@ export function apiDeLaSession(tenantId: string): ApiConnexionNumero {
     signalerContactPerdu: () => request(`/tenants/${tenantId}/embedded-signup/contact-perdu`, { method: 'POST', body: '{}' }),
     // `keepalive` : la page quittée fenêtre ouverte (`fenetre_quittee`) part au déchargement ; une étape pèse quelques octets.
     signalerEtape: (signal) => request(`/tenants/${tenantId}/embedded-signup/etape`, { method: 'POST', body: JSON.stringify(signal), keepalive: true }),
-    lienRedirection: (o) => request(`/tenants/${tenantId}/embedded-signup/lien?coexistence=${o.coexistence ? '1' : '0'}${o.historique ? '&historique=1' : ''}`),
+    lienRedirection: (o) => request(`/tenants/${tenantId}${demandeDeDepart(o)}`),
     obtenir: () => obtenirNumeroFourni(tenantId),
     lire: () => lireNumeroFourni(tenantId),
     remplacer: () => remplacerNumeroFourni(tenantId),
@@ -147,6 +152,7 @@ export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
     completer: (input) => poster('/embedded-signup/complete', input),
     signalerContactPerdu: () => poster('/embedded-signup/contact-perdu'),
     signalerEtape: (signal) => appel('/embedded-signup/etape', { method: 'POST', body: JSON.stringify(signal), keepalive: true }),
+    lienRedirection: (o) => appel(demandeDeDepart(o)),
     obtenir: () => poster('/numero-fourni'),
     lire: () => appel('/numero-fourni'),
     remplacer: () => poster('/numero-fourni/remplacer'),

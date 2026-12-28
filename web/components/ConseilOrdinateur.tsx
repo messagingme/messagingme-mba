@@ -81,10 +81,11 @@ export const CONSEIL_ORDINATEUR = {
 } as const;
 
 /**
- * GARDER L'APPLICATION, C'EST SUR UN ORDINATEUR (plan `2026-12-17-tunnel-fenetre-meta.md`, lot D) : sur un téléphone, le
- * passage dans WhatsApp Business pour scanner coupe le lien entre la fenêtre de Meta et la page (f243gv et pvksg2, cinq et
- * trois « contacts perdus » le 2026-12-17). Le conseil ne bloque rien : le bouton de la fenêtre reste, pour qui veut
- * essayer. « Copier l'adresse » ne sert que dans la console (la session se reprend à la connexion) : la page du lien de
+ * GARDER L'APPLICATION, CE QU'IL FAUT SAVOIR AVANT D'ALLER CHEZ META. Sur un téléphone, l'onglet lui-même part chez Meta
+ * (`redirectionPossible`), depuis la console comme depuis la page du lien : les étapes à retenir. Quand il ne le peut pas (un
+ * départ raté dans l'onglet), la fenêtre s'ouvre dans un autre onglet, et le passage dans WhatsApp Business coupe son lien avec
+ * la page (plan `2026-12-17-tunnel-fenetre-meta.md`, lot D) : le conseil de l'ordinateur, qui ne bloque rien, le bouton reste.
+ * « Copier l'adresse » ne sert que dans la console (la session se reprend à la connexion) : la page du lien de
  * Claude efface son jeton de l'adresse, et l'adresse copiée mènerait l'ordinateur à « lien expiré » ; elle dit de redemander
  * le lien.
  */
@@ -106,8 +107,8 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
   const film = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     setTelephone(estTelephone(window));
-    setRedirection(!surLeLienDeClaude && redirectionPossible());
-  }, [surLeLienDeClaude]);
+    setRedirection(redirectionPossible());
+  }, []);
   if (telephone === null) return null;
   // Sur un ordinateur, ce qu'il faut sous la main avant d'ouvrir la fenêtre.
   if (!telephone) return aPortee ? <p data-testid="coexistence-a-portee" className="mb-2 text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.aPortee.fr, GARDER_APPLICATION_COURT.aPortee.en)}</p> : null;

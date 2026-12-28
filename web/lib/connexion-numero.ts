@@ -219,12 +219,13 @@ export function useConnexionNumero(
     setError(null);
     await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: true, parLaLigne: false, redirection: true });
     try {
-      const { url } = await apiRef.current.lienRedirection!({ coexistence: true, historique });
+      const { url } = await apiRef.current.lienRedirection({ coexistence: true, historique });
       // Le retour en arrière depuis Meta rend la page telle qu'elle était (mémoire du navigateur) : le bouton doit resservir.
       window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); }, { once: true });
       window.location.assign(url);
     } catch {
-      // Une API sans la route (404) ou sans la configuration (503) : la page revient à la fenêtre pour la suite de l'onglet.
+      // Une API sans la route (404), sans la configuration (503), ou qui ne l'ouvre pas encore au lien de l'IA (401, 403) : la
+      // page revient à la fenêtre pour la suite de l'onglet. Un lien vraiment refusé, sa page le lit elle-même, par l'état.
       couperRedirection();
       void envoyer({ etape: 'fenetre_non_ouverte', cause: 'autre' });
       setError(t('La connexion n’a pas pu partir chez Meta : touchez de nouveau le bouton.', 'The connection could not leave for Meta: tap the button again.'));
@@ -244,8 +245,8 @@ export function useConnexionNumero(
     // 🔴 SUR TÉLÉPHONE, LA REDIRECTION (2026-12-21) : l'onglet part chez Meta et Meta le renvoie sur notre API avec le code,
     // sans le lien entre deux onglets que le passage dans WhatsApp Business cassait. Pour l'application gardée seulement :
     // le code d'un numéro fourni s'affiche sur NOTRE page, que l'onglet quitterait. Pas pour la ligne de crédit (la
-    // fenêtre du partenaire), ni pour la page du lien de Claude Code (pas de `lienRedirection`).
-    const redirigeable = o.coexistence === true && solution === null && apiRef.current.lienRedirection !== undefined;
+    // fenêtre du partenaire).
+    const redirigeable = o.coexistence === true && solution === null;
     // Un clic, une ouverture : le secours par redirection après un script bloqué n'est pas une reprise du client.
     ouvertureRef.current += 1;
     if (redirigeable && redirectionPossible()) { await partirChezMeta(o.historique === true); return; }

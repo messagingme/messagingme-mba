@@ -126,9 +126,10 @@ export interface EmbeddedSignupRouteDeps extends DepsConnexionNumero, DepsDemand
   /**
    * L'adresse de la boîte de dialogue de Meta pour un départ par redirection, l'état signé dedans (`adresseDeMeta`,
    * `signerEtat`, `src/http/embedded-signup-retour.ts`) ; `null` quand la redirection n'est pas configurée (pas de
-   * secret, d'adresse de retour ou de configuration Meta).
+   * secret, d'adresse de retour ou de configuration Meta). `origine` : l'en-tête de la page qui demande, à ne jamais recopier tel
+   * quel ; il désigne la console où la page du lien était ouverte.
    */
-  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean }): string | null | Promise<string | null>;
+  lienRedirection(e: { tenantId: string; userId: string; viaLien: boolean; coexistence: boolean; historique: boolean; origine?: string }): string | null | Promise<string | null>;
 
   // ----- L'import des anciennes conversations (plan 2026-12-24-import-historique-whatsapp-lot-2) -----
 
@@ -371,8 +372,10 @@ export async function connecterParRedirection(
   }
   if (!r.ok) {
     // Un retour rejoué (page rechargée, lien rouvert) présente un code déjà échangé : si l'espace a son numéro, c'est que
-    // le premier passage l'a relié, et la console le dit au lieu d'un échec (relecture du lot).
-    if (r.cause === 'echange_code' && (await deps.numeroDuTenant(tenant).catch(() => null)) !== null) {
+    // le premier passage l'a relié, et la page le dit au lieu d'un échec (relecture du lot). Pas un numéro que Meta a coupé : il
+    // est à l'espace depuis avant, et le retour devait justement le refaire. Illisible, l'échec se dit.
+    if (r.cause === 'echange_code' && (await deps.numeroDuTenant(tenant).catch(() => null)) !== null
+      && (await deps.numeroCoupe(tenant).catch(() => undefined)) === null) {
       return { ok: true, connected: true, aActiver: false };
     }
     await echec(r.statut, r.cause);
@@ -480,7 +483,7 @@ export function registerEmbeddedSignup(
   app: FastifyInstance,
   deps: EmbeddedSignupRouteDeps,
   /**
-   * La garde des quatre routes de la connexion : `adminOuLien`, la session d'admin OU le lien que donne Claude Code
+   * La garde des routes de la connexion : `adminOuLien`, la session d'admin OU le lien que donne Claude Code
    * (lot 3c). « Délier » et « relier » ne sont pas de la connexion : elles restent sur `gardeAdmin`.
    */
   garde: Guard,
@@ -542,18 +545,20 @@ export function registerEmbeddedSignup(
   });
 
   /**
-   * Le départ par redirection (téléphone, 2026-12-21) : l'adresse de Meta où la console envoie l'onglet, l'espace et le
-   * membre signés dedans. 503 quand la redirection n'est pas configurée : la console garde alors la fenêtre.
-   * 🔴 Session d'admin SEULE (`optsAdmin`), pas le lien de Claude Code : Meta renvoie le client sur `/connecter-whatsapp`,
-   * que la page du lien ne peut pas suivre (`tests/scope-tenant.test.ts`, `ROUTES_DU_LIEN`).
+   * Le départ par redirection (téléphone, 2026-12-21) : l'adresse de Meta où la page envoie l'onglet, l'espace et le
+   * membre signés dedans. 503 quand la redirection n'est pas configurée : la page garde alors la fenêtre.
+   * Même garde que la connexion : la console, ou le lien de l'IA, que Meta ramène sur `/brancher`. 🔴 L'état rendu relie un
+   * numéro sans repasser par cette garde : elle juge donc cette lecture comme une écriture (`lecturesQuiRelient`,
+   * `src/server.ts`), et le retour relit ce qu'elle relit (`autorise`, `numeroActif`).
    */
-  app.get('/tenants/:tenantId/embedded-signup/lien', optsAdmin, async (req, reply) => {
+  app.get('/tenants/:tenantId/embedded-signup/lien', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     const userId = req.auth?.userId;
     if (!userId) return reply.code(401).send({ error: 'session requise' });
     const q = (req.query ?? {}) as { coexistence?: unknown; historique?: unknown };
     const url = await deps.lienRedirection({
       tenantId: tenant, userId, viaLien: req.auth?.viaLien === true, coexistence: q.coexistence === '1', historique: q.historique === '1',
+      ...(req.headers.origin === undefined ? {} : { origine: req.headers.origin }),
     });
     if (url === null) return reply.code(503).send({ error: 'connexion par redirection non configurée' });
     return reply.code(200).send({ url });

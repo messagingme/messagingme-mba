@@ -1,9 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Fastify from 'fastify';
 import {
   adresseDeMeta, DUREE_ETAT_REDIRECTION_MS, lireEtat, registerEmbeddedSignupRetour, signerEtat, type EmbeddedSignupRetourDeps, type IssueTerminer,
 } from '../src/http/embedded-signup-retour';
+import { adresseDuLien } from '../src/mcp/connexion-numero';
 import { ISSUES_RETOUR } from '../web/lib/partage/parcours-connexion';
 
 /**
@@ -62,7 +65,11 @@ describe('l’adresse de Meta', () => {
 });
 
 describe('GET /embedded-signup/retour', () => {
-  function monter(issue: IssueTerminer | Error = { ok: true, connected: true, aActiver: false }, autorise: boolean | Error = true, consoleDe: () => string = () => 'https://console.exemple.test') {
+  function monter(
+    issue: IssueTerminer | Error = { ok: true, connected: true, aActiver: false }, autorise: boolean | Error = true,
+    consoleDe: () => string = () => 'https://console.exemple.test', numeroActif: boolean | Error = false,
+  ) {
+    const departs: number[] = [];
     const terminees: Array<{ tenant: string; userId: string; code: string; adresse: string; depart: { coexistence: boolean; historique: boolean } }> = [];
     const annulees: Array<{ tenant: string; raison: string | null }> = [];
     const deps: EmbeddedSignupRetourDeps = {
@@ -70,7 +77,8 @@ describe('GET /embedded-signup/retour', () => {
       adresseRetour: 'https://api.exemple.test/embedded-signup/retour',
       adresseConsole: 'https://console.exemple.test/',
       consoleDe: async () => consoleDe(),
-      autorise: async () => { if (autorise instanceof Error) throw autorise; return autorise; },
+      autorise: async (_tenant, _userId, departLe) => { departs.push(departLe); if (autorise instanceof Error) throw autorise; return autorise; },
+      numeroActif: async () => { if (numeroActif instanceof Error) throw numeroActif; return numeroActif; },
       terminer: async (tenant, auteur, code, adresse, depart) => {
         terminees.push({ tenant, userId: auteur.auth.userId, code, adresse, depart });
         if (issue instanceof Error) throw issue;
@@ -80,9 +88,9 @@ describe('GET /embedded-signup/retour', () => {
     };
     const app = Fastify();
     registerEmbeddedSignupRetour(app, deps);
-    return { app, terminees, annulees };
+    return { app, terminees, annulees, departs };
   }
-  const etat = () => encodeURIComponent(signerEtat(SECRET, E));
+  const etat = (viaLien = false) => encodeURIComponent(signerEtat(SECRET, { ...E, viaLien }));
   const lieu = (res: { headers: Record<string, unknown> }) => String(res.headers['location']);
 
   it('🔴 un code et un état valides : la connexion avec la MÊME adresse de retour, puis la console dit « relié »', async () => {
@@ -155,6 +163,69 @@ describe('GET /embedded-signup/retour', () => {
       const res = await m.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat()}` });
       expect(lieu(res), attendu).toBe(`https://console.exemple.test/connecter-whatsapp?${attendu}`);
     }
+  });
+
+  it('🔴 parti de la page du lien, chaque issue y ramène, et l’annulation aussi', async () => {
+    const cas: Array<[IssueTerminer | Error, string]> = [
+      [{ ok: true, connected: true, aActiver: false }, 'connexion=ok'],
+      [{ ok: true, connected: true, aActiver: true }, 'connexion=a_activer'],
+      [{ ok: true, connected: false }, 'connexion=sans_numero'],
+      [{ ok: false, cause: 'plusieurs_comptes' }, 'connexion=echec&cause=plusieurs_comptes'],
+      [new Error('Meta injoignable'), 'connexion=echec'],
+    ];
+    for (const [issue, attendu] of cas) {
+      const m = monter(issue);
+      expect(lieu(await m.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat(true)}` })), attendu).toBe(`https://console.exemple.test/brancher?${attendu}`);
+    }
+    expect(lieu(await monter().app.inject({ method: 'GET', url: `/embedded-signup/retour?error=x&state=${etat(true)}` }))).toBe('https://console.exemple.test/brancher?connexion=annulee');
+    expect(lieu(await monter(undefined, false).app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat(true)}` }))).toBe('https://console.exemple.test/brancher?connexion=lien_invalide');
+    // Un état qu'on ne sait pas lire ne dit pas d'où il vient : la console.
+    expect(lieu(await monter().app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat(true)}x` }))).toBe('https://console.exemple.test/connecter-whatsapp?connexion=lien_invalide');
+  });
+
+  it('🔴 la page du lien revient au domaine où elle était ouverte, le seul où l’onglet garde le jeton : celui de l’agence pour son client, le nôtre pour l’agence', async () => {
+    const chez = monter(undefined, true, () => 'https://paul.agences.exemple');
+    const retour = async (state: string) => lieu(await chez.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${state}` }));
+    const aller = (viaLien: boolean) => retour(etat(viaLien));
+    const depuis = (page: string) => encodeURIComponent(signerEtat(SECRET, { ...E, viaLien: true, page }));
+    // Le même espace, deux pages de départ : la sienne, sous le nom de son agence, et celle que l'agence ouvre chez nous.
+    expect(await retour(depuis('https://paul.agences.exemple'))).toBe('https://paul.agences.exemple/brancher?connexion=ok');
+    expect(await retour(depuis('https://console.exemple.test'))).toBe('https://console.exemple.test/brancher?connexion=ok');
+    // Un état qui ne le dit pas : chez nous. La console, elle, revient à celle de l'espace.
+    expect(await aller(true)).toBe('https://console.exemple.test/brancher?connexion=ok');
+    expect(await aller(false)).toBe('https://paul.agences.exemple/connecter-whatsapp?connexion=ok');
+    // La même adresse que celle du lien, au jeton près : c'est ce qui rend le jeton à la page.
+    const [page] = adresseDuLien('https://console.exemple.test/', 'JETON').split('#');
+    expect((await aller(true)).split('?')[0]).toBe(page);
+  });
+
+  it('🔴 dans le câblage, une seule fabrique du lien de l’IA, et le domaine du retour choisi parmi NOS adresses, jamais recopié de l’en-tête', () => {
+    const source = readFileSync(join(process.cwd(), 'src', 'index.ts'), 'utf8');
+    expect(source.match(/signLienNumero\(/g)).toHaveLength(1);
+    expect(source).toMatch(/signerLien: \(lien\) => signLienNumero\(lien, config\.AUTH_SECRET\),\s+etat: [^\n]+\s+urlConsole: config\.APP_URL,/);
+    expect(source).toMatch(/adresseRetour: adresseRetourEs,\s+adresseConsole: config\.APP_URL,/);
+    expect(source).toMatch(/const page = e\.viaLien \? await adresses\.consoleDeLaPage\(e\.origine\) : undefined;/);
+    expect(source).toMatch(/signerEtat\(config\.AUTH_SECRET, \{ \.\.\.e, \.\.\.\(page === undefined \? \{\} : \{ page \}\) \}\)/);
+  });
+
+  it('🔴 le numéro devenu actif depuis le départ : le lien de l’IA ne relie plus rien, même d’un état signé avant ; la console, si', async () => {
+    const m = monter(undefined, true, undefined, true);
+    const aller = async (viaLien: boolean) => lieu(await m.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat(viaLien)}` }));
+    expect(await aller(true)).toBe('https://console.exemple.test/brancher?connexion=ok');
+    expect(m.terminees).toEqual([]);
+    expect(await aller(false)).toBe('https://console.exemple.test/connecter-whatsapp?connexion=ok');
+    expect(m.terminees).toHaveLength(1);
+    // Illisible : dans le doute, rien n'est relié.
+    const panne = monter(undefined, true, undefined, new Error('base muette'));
+    expect(lieu(await panne.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat(true)}` }))).toBe('https://console.exemple.test/brancher?connexion=echec');
+    expect(panne.terminees).toEqual([]);
+  });
+
+  it('🔴 l’autorisation se relit avec l’heure du DÉPART, pas celle du retour : un compte repris entre-temps ferme l’état', async () => {
+    const m = monter();
+    const depart = Date.now() - 10 * 60_000;
+    await m.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${encodeURIComponent(signerEtat(SECRET, E, depart))}` });
+    expect(m.departs).toEqual([Math.floor(depart / 1000)]);
   });
 
   it('🔴 la route n’écrit que des issues que la console sait dire', async () => {

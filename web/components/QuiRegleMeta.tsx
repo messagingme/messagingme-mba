@@ -687,7 +687,7 @@ export function NumeroExistantParLaLigne({ surLaPageDuLien = false, ...props }: 
  */
 function BoutonParLaLigne({ tenantId, api, surConnexion, surOccupe }: {
   tenantId: string;
-  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'etat'>;
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'lienRedirection' | 'etat'>;
   surConnexion: (avertissements: string[]) => void;
   /** Sa fenêtre s'ouvre ou se ferme : la carte ferme les gestes qui le démonteraient (jaune du lot 3v-1). */
   surOccupe: (occupe: boolean) => void;
