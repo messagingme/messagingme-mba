@@ -1,3 +1,4 @@
+import { TOUR_EN_COURS_MAX_S } from '../../src/agent/session-store';
 import '../../src/charger-env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
@@ -65,6 +66,10 @@ describe.skipIf(!url)('PgAgentSessionStore (Postgres)', () => {
     await pool.end();
   });
 
+  const vieillirDe = (sessionId: string, secondes: number) => pool.query(
+    `update agent_sessions set tour_commence_le = now() - make_interval(secs => $2::int) where id = $1`, [sessionId, secondes],
+  );
+
   it('open puis byRun rend la session, avec ses compteurs à zéro', async () => {
     const runId = await nouveauRun();
     const s = await store.open({ tenantId, runId, agentId, nodeId: 'n1', waId: '33600000000' });
@@ -91,14 +96,63 @@ describe.skipIf(!url)('PgAgentSessionStore (Postgres)', () => {
     const s = await store.open({ tenantId, runId, agentId, nodeId: 'n1', waId: '33600000000' });
 
     const premier = await store.prendreLeTour(tenantId, s.id, 0);
-    expect(premier?.tours).toBe(1);
+    expect(premier).toMatchObject({ tours: 1 });
 
     const rejeu = await store.prendreLeTour(tenantId, s.id, 0);
     expect(rejeu).toBeNull();
 
-    // Le tour suivant, lui, passe : le verrou bloque le rejeu, pas la progression.
+    // Le tour suivant, lui, passe, une fois le premier fini : le verrou bloque le rejeu, pas la progression.
+    await store.finirLeTour(tenantId, s.id);
     const suivant = await store.prendreLeTour(tenantId, s.id, 1);
-    expect(suivant?.tours).toBe(2);
+    expect(suivant).toMatchObject({ tours: 2 });
+  });
+
+  it('🔴 un seul tour EN COURS par session : le suivant est « occupé » jusqu’à la fin du premier, ou au-delà de la borne', async () => {
+    // Deux messages à trois secondes d'écart ouvraient deux tours en parallèle : deux réponses qui s'ignoraient (2026-12-28).
+    const s = await store.open({ tenantId, runId: await nouveauRun(), agentId, nodeId: 'n1', waId: '33600000000' });
+    await store.prendreLeTour(tenantId, s.id, 0);
+    expect(await store.prendreLeTour(tenantId, s.id, 1), 'le premier tour est en cours').toBe('occupe');
+    expect(await store.prendreLeTour(tenantId, s.id, 0), 'un rejeu n’est pas un tour en attente').toBeNull();
+    expect(await store.prendreLeTour(autreTenantId, s.id, 1), 'rien ne se dit à un autre espace').toBeNull();
+    await store.finirLeTour(tenantId, s.id);
+    // Le filet ne joue que si le tour est mort : fini proprement, il a rattrapé le message lui-même.
+    expect(await store.prendreLeTour(tenantId, s.id, 1, true)).toBeNull();
+    expect(await store.prendreLeTour(tenantId, s.id, 1)).toMatchObject({ tours: 2 });
+
+    // Un worker mort en plein tour laisse sa marque : le message suivant du contact n'attend pas le balayage.
+    await vieillirDe(s.id, TOUR_EN_COURS_MAX_S - 10);
+    expect(await store.prendreLeTour(tenantId, s.id, 2)).toBe('occupe');
+    expect(await store.prendreLeTour(tenantId, s.id, 2, true)).toBeNull();
+    await vieillirDe(s.id, TOUR_EN_COURS_MAX_S + 1);
+    expect(await store.prendreLeTour(tenantId, s.id, 2, true), 'le filet prend la suite d’un tour mort').toMatchObject({ tours: 3 });
+  });
+
+  it('🔴 un tour qui a levé ne retient plus le suivant, et le balayage retrouve encore sa session', async () => {
+    const s = await store.open({ tenantId, runId: await nouveauRun(), agentId, nodeId: 'n1', waId: '33600000000' });
+    await store.vieillirLeTour(tenantId, s.id);
+    const marque = async () => (await pool.query<{ m: Date | null }>('select tour_commence_le as m from agent_sessions where id = $1', [s.id])).rows[0]!.m;
+    expect(await marque(), 'aucun tour en cours : aucune marque n’apparaît').toBeNull();
+    await store.prendreLeTour(tenantId, s.id, 0);
+    await store.vieillirLeTour(autreTenantId, s.id);
+    expect(await store.prendreLeTour(tenantId, s.id, 1), 'un autre espace n’y touche pas').toBe('occupe');
+    await store.vieillirLeTour(tenantId, s.id);
+    expect(await marque()).not.toBeNull();
+    expect(await store.prendreLeTour(tenantId, s.id, 1)).toMatchObject({ tours: 2 });
+  });
+
+  it('clore dit si la session était encore à clore', async () => {
+    const s = await store.open({ tenantId, runId: await nouveauRun(), agentId, nodeId: 'n1', waId: '33600000000' });
+    expect(await store.clore(tenantId, s.id, 'sortie', 'sortie:fini')).toBe(true);
+    expect(await store.clore(tenantId, s.id, 'erreur', 'sortie:echec')).toBe(false);
+  });
+
+  it('la session rend sa dernière réponse et ce qu’elle a lu ; une entrée d’avant ce champ n’en rend aucune', async () => {
+    const s = await store.open({ tenantId, runId: await nouveauRun(), agentId, nodeId: 'n1', waId: '33600000000' });
+    expect(s.derniereReponse).toBeNull();
+    await store.ajouterAuTranscript(tenantId, s.id, { role: 'agent', texte: 'ancienne' });
+    expect((await store.byRun(tenantId, s.runId))?.derniereReponse).toBeNull();
+    await store.ajouterAuTranscript(tenantId, s.id, { role: 'agent', texte: 'Bonjour !', lu: '2026-12-28T11:11:57.024Z' });
+    expect(await store.prendreLeTour(tenantId, s.id, 0)).toMatchObject({ derniereReponse: { texte: 'Bonjour !', lu: '2026-12-28T11:11:57.024Z' } });
   });
 
   it('🔴 prendreLeTour rend null avec un AUTRE tenant (isolation, le pooler est superuser)', async () => {

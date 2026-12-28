@@ -3,12 +3,16 @@ import type { UsageTour } from './brain';
 import type {
   AgentSession, AgentSessionStatus, AgentSessionStore, ConsommationAgent, TourBloque,
 } from './session-store';
+import { TOUR_EN_COURS_MAX_S } from './session-store';
 
 /** Un entier positif qui tient dans un `integer` Postgres. */
 const borner = (n: number): number => Math.min(2_147_483_647, Math.max(1, Math.round(n)));
 
-/** Colonnes lues par toutes les requêtes de ce store. `cout_micro_eur` est un `bigint`, donc rendu en `string`. */
-const COLONNES = 'id, tenant_id, run_id, agent_id, node_id, wa_id, tours, appels_outils, cout_micro_eur, status, created_at';
+/**
+ * Colonnes lues par toutes les requêtes de ce store. `cout_micro_eur` est un `bigint`, donc rendu en `string`. `derniere` :
+ * la dernière entrée du transcript, celle de la dernière réponse de l'agent (`runTurn`).
+ */
+const COLONNES = 'id, tenant_id, run_id, agent_id, node_id, wa_id, tours, appels_outils, cout_micro_eur, status, created_at, transcript -> -1 as derniere';
 
 interface Ligne {
   id: string;
@@ -22,6 +26,14 @@ interface Ligne {
   cout_micro_eur: string;
   status: AgentSessionStatus;
   created_at: Date;
+  derniere: unknown;
+}
+
+/** L'entrée écrite par `runTurn`, relue défensivement : une session d'avant `lu`, ou sans réponse, n'en a pas. */
+function derniereReponse(brut: unknown): AgentSession['derniereReponse'] {
+  if (!brut || typeof brut !== 'object') return null;
+  const { texte, lu } = brut as Record<string, unknown>;
+  return typeof texte === 'string' && typeof lu === 'string' ? { texte, lu } : null;
 }
 
 function versSession(r: Ligne): AgentSession {
@@ -37,6 +49,7 @@ function versSession(r: Ligne): AgentSession {
     coutMicroEur: Number(r.cout_micro_eur ?? 0),
     status: r.status,
     ouvertLe: r.created_at.toISOString(),
+    derniereReponse: derniereReponse(r.derniere),
   };
 }
 
@@ -70,18 +83,35 @@ export class PgAgentSessionStore implements AgentSessionStore {
     return r ? versSession(r) : null;
   }
 
-  async prendreLeTour(tenantId: string, sessionId: string, toursAttendus: number): Promise<AgentSession | null> {
+  async prendreLeTour(tenantId: string, sessionId: string, toursAttendus: number, filet = false): Promise<AgentSession | 'occupe' | null> {
     // Une seule requête : test et incrément atomiques, deux jobs ne prennent pas le même tour ; zéro ligne vaut
     // rejeu. `tour_commence_le` est posé dans la même requête : posé après, un crash laisserait un tour
-    // incrémenté sans marque, invisible du balayage.
+    // incrémenté sans marque, invisible du balayage. La même marque refuse un second tour pendant le premier.
     const res = await this.pool.query<Ligne>(
       `update agent_sessions set tours = tours + 1, derniere_activite = now(), tour_commence_le = now()
        where id = $1 and tenant_id = $2 and status = 'en_cours' and tours = $3
+         and ((tour_commence_le is null and not $5::boolean) or tour_commence_le < now() - make_interval(secs => $4::int))
        returning ${COLONNES}`,
-      [sessionId, tenantId, toursAttendus],
+      [sessionId, tenantId, toursAttendus, TOUR_EN_COURS_MAX_S, filet],
     );
     const r = res.rows[0];
-    return r ? versSession(r) : null;
+    if (r) return versSession(r);
+    if (filet) return null;
+    // Refusé : un rejeu (le numéro a avancé, la session est close), ou un autre tour en cours au même numéro. Une marque
+    // tombée entre les deux requêtes se lit « occupé » : le tour qui vient de finir relit le dernier message après elle.
+    const occupe = await this.pool.query(
+      `select 1 from agent_sessions where id = $1 and tenant_id = $2 and status = 'en_cours' and tours = $3`,
+      [sessionId, tenantId, toursAttendus],
+    );
+    return occupe.rows.length > 0 ? 'occupe' : null;
+  }
+
+  async vieillirLeTour(tenantId: string, sessionId: string): Promise<void> {
+    await this.pool.query(
+      `update agent_sessions set tour_commence_le = least(tour_commence_le, now() - make_interval(secs => $3::int))
+        where id = $1 and tenant_id = $2 and status = 'en_cours' and tour_commence_le is not null`,
+      [sessionId, tenantId, TOUR_EN_COURS_MAX_S],
+    );
   }
 
   async ajouterAuTranscript(tenantId: string, sessionId: string, entree: unknown): Promise<void> {
@@ -147,17 +177,18 @@ export class PgAgentSessionStore implements AgentSessionStore {
   async clore(
     tenantId: string, sessionId: string, status: AgentSessionStatus, sortie?: string,
     options?: { sortieDue?: boolean },
-  ): Promise<void> {
+  ): Promise<boolean> {
     // `status = 'en_cours'` : clore une session close est sans effet (un rejeu ne transforme pas une `sortie`
     // en `erreur`). La marque reste quand une sortie est due, pour que le balayage retrouve la ligne si
     // l'appelant meurt avant la sortie du parcours.
-    await this.pool.query(
+    const res = await this.pool.query(
       `update agent_sessions
           set status = $3, sortie = $4, derniere_activite = now(),
               tour_commence_le = case when $5::boolean then tour_commence_le else null end
         where id = $1 and tenant_id = $2 and status = 'en_cours'`,
       [sessionId, tenantId, status, sortie ?? null, options?.sortieDue === true],
     );
+    return (res.rowCount ?? 0) > 0;
   }
 
   /**

@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { describe, it, expect } from 'vitest';
 import { jamaisDesabonne, jamaisNosMachines } from './consentement';
 import { runTurn, type RunTurnDeps } from '../src/agent/run-turn';
@@ -58,6 +59,7 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
     estDesabonne: jamaisDesabonne,
     sortiesMuettes: async () => ({ humain: true, sansSource: true }),
     numeroBloque: async () => false,
+    relais: aucunMessageArrive,
     ecritParNosMachines: ecritParNosMachines === 'journal' ? parLeJournal : ecritParNosMachines,
     sessions: {
       prendreLeTour: async (): Promise<AgentSession> => {
@@ -68,7 +70,7 @@ function monde(ecritParNosMachines: RunTurnDeps['ecritParNosMachines'] | 'journa
           tours: n, appelsOutils: 0, coutMicroEur: 0, status: 'en_cours', ouvertLe: '2026-10-30T19:28:00.000Z',
         };
       },
-      clore: async () => {},
+      clore: async () => {}, byRun: async () => null,
       ajouterAuTranscript: async () => {},
       ajouterCout: async () => {},
       finirLeTour: async () => {},

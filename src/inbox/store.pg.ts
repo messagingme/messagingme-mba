@@ -1,3 +1,4 @@
+import type { DernierRecu } from '../agent/relais';
 import type { Pool, PoolClient } from 'pg';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
@@ -2667,8 +2668,13 @@ export class PgInboxStore implements InboxStore {
    * de l'agent de Meta. Une réaction n'est pas une demande. Servie par `conversation_messages_conv_idx`.
    */
   async dernierMessageDuClient(tenantId: string, waId: string): Promise<string | null> {
-    const res = await this.pool.query<{ id: string }>(
-      `select m.id
+    return (await this.dernierRecuDuClient(tenantId, waId))?.id ?? null;
+  }
+
+  /** Le même message, en entier : ce que le tour d'un agent IA compare à sa fin (`src/agent/relais.ts`). */
+  async dernierRecuDuClient(tenantId: string, waId: string): Promise<DernierRecu | null> {
+    const res = await this.pool.query<{ id: string; meta_message_id: string | null; body: string | null; created_at: Date }>(
+      `select m.id, m.meta_message_id, m.body, m.created_at
          from conversation_messages m
          join conversations c on c.id = m.conversation_id
         where c.tenant_id = $1 and c.wa_id = $2 and m.direction = 'in' and m.type is distinct from 'reaction'
@@ -2676,7 +2682,8 @@ export class PgInboxStore implements InboxStore {
         limit 1`,
       [tenantId, waId],
     );
-    return res.rows[0]?.id ?? null;
+    const r = res.rows[0];
+    return r ? { id: r.id, metaId: r.meta_message_id, texte: r.body, le: r.created_at.toISOString() } : null;
   }
 
   /**

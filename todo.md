@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 Un tour d'agent IA à la fois : ce que le lot a laissé (2026-12-28)
+
+Plan `docs/superpowers/plans/2026-12-28-un-tour-a-la-fois.md`.
+
+- **Un message arrivé pendant un tour qui CLÔT la conversation, confié au répondeur** : la nouvelle session n'a pas de réponse à elle,
+  donc rien ne range ce message après la dernière phrase de l'agent, et le modèle lit un fil qui finit par elle. Piste : lire la
+  dernière réponse au niveau du contact, pas de la session.
+- **Espace dont l'agent de Meta est le répondeur** : une sortie qui finit la chaîne met le fil à l'équipe le temps de l'accusé de Meta,
+  donc le message confié à cet instant n'est transmis à personne (`src/inbox/fil.ts`, `rendreApresParcours`). Piste : le joindre à la
+  remise sur accusé.
+- **Une réponse de trop, très étroite** : un message enregistré juste avant la fin d'un tour, dont le job lit le numéro du tour suivant
+  déjà pris, attend la fin de celui-ci si l'espace est à ses quatre tours, puis passe alors qu'il a été lu.
+
 ## 🟡 Les pays que Meta exclut de sa plateforme : ce que la relecture du texte a laissé (2026-12-28)
 
 L'entrée `pays-non-couverts` de la FAQ (`src/aide/faq.ts`) et l'encadré de la fiche « Garder mon application WhatsApp

@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { jamaisDesabonne, jamaisNosMachines, numeroJamaisBloque, toujoursDAccord } from './consentement';
@@ -495,13 +496,14 @@ describe('🔴 de bout en bout : un espace sans scénario, l’agent IA répond'
     };
     const tour: RunTurnDeps = {
       sessions: {
-        prendreLeTour: async () => session(), clore: async () => {}, ajouterAuTranscript: async () => {},
+        prendreLeTour: async () => session(), byRun: async () => null, clore: async () => {}, ajouterAuTranscript: async () => {},
         ajouterCout: async () => {}, finirLeTour: async () => {}, sortieAppliquee: async () => {},
       },
       brain: { penser: async () => ({ texte: 'Bonjour, que puis-je pour vous ?', sortie: null }) },
       lireRun: async (_t, id) => { const l = m.mo.lignes.find((x) => x.id === id); return l ? { status: l.status, currentNode: l.currentNode } : null; },
       agents: { byId: async () => fiche },
       mayAct: m.b.fil.peutAgir,
+      relais: aucunMessageArrive,
       estDesabonne: jamaisDesabonne, numeroBloque: numeroJamaisBloque, ecritParNosMachines: jamaisNosMachines,
       sortiesMuettes: async () => ({ humain: true, sansSource: true }),
       envoyer: async (_t, _w, texte) => { envois.push(texte); },

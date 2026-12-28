@@ -109,6 +109,7 @@ import { balayerRisque, jourABalayer } from './engagement/balayage';
 import { depsBalayageRisque } from './engagement/cablage';
 import { AUTOMATION_EVENT_QUEUE, enfilerEvenementAutomation, parseAutomationEventJob, type AutomationEventJob } from './automation/event-job';
 import { AGENT_TURN_QUEUE, parseAgentTurnJob } from './agent/turn-job';
+import { creerRelaisDuTour } from './agent/relais';
 import { creerEcritParNosMachines } from './agent/nos-machines.pg';
 
 /** Messages de conversation donnés au cerveau à chaque tour. Borné : le contexte se paie à chaque appel de
@@ -3277,6 +3278,8 @@ export async function demarrerWorker(): Promise<void> {
       numeroBloque: async (t) => (await numeroBloqueDeLEspace(t)) || (await creditWhatsappBloque(t)),
       // 🔴 Deux agents de Messaging Me ne se répondent pas en boucle (2026-10-30).
       ecritParNosMachines: creerEcritParNosMachines(pool),
+      // 🔴 Le message arrivé pendant un tour : le tour suivant, ou la remise « personne ne suit » quand la session est close.
+      relais: creerRelaisDuTour({ inbox: inboxStore, queue, remettre: (...message) => fil.remettreSiPersonneNeSuit(...message) }),
       envoyer: (t, waId, texte) => envoyerTexteAgent(t, waId, texte),
       mesures: nodeEventStore,
       sortir: async ({ tenantId, waId, sessionId, sortie }) => {

@@ -33,7 +33,20 @@ export interface AgentSession {
    * ancien ferait payer tout son historique à chaque tour.
    */
   ouvertLe: string;
+  /**
+   * La dernière réponse envoyée par l'agent, et l'instant du dernier message du contact qu'elle a lu : de quoi replacer
+   * APRÈS elle ce qui est arrivé pendant qu'il la préparait (`nonLusApresLaReponse`). Absente ou nulle : aucune réponse.
+   */
+  derniereReponse?: { texte: string; lu: string } | null;
 }
+
+/**
+ * Au-delà, un tour en cours ne retient plus le suivant : il est mort (worker tué), et le message du contact ne doit pas
+ * attendre les quinze minutes du balayage (`AGE_TOUR_MORT_S`). 🔴 Au-dessus de la durée d'un tour (une passe de vocaux, dont
+ * la dernière transcription peut partir à la fin du budget, puis le modèle), sinon deux tours se rejoueraient en
+ * parallèle : tenu par `tests/agent-un-tour-a-la-fois.test.ts`.
+ */
+export const TOUR_EN_COURS_MAX_S = 90;
 
 /**
  * 🔴 `tenantId` est exigé par chaque méthode, même celles qui connaissent déjà la session : la RLS est
@@ -57,8 +70,18 @@ export interface AgentSessionStore {
    * Verrou optimiste : incrémente le tour si et seulement si `tours` vaut `toursAttendus`. Rend `null` quand
    * la ligne n'a pas bougé, ce qui vaut rejeu : pg-boss est at-least-once, et sans ce verrou un job périmé
    * enverrait un second message WhatsApp et rappellerait les outils.
+   *
+   * 🔴 `occupe` tant qu'un autre tour est EN COURS dans la session (`TOUR_EN_COURS_MAX_S`) : deux tours en parallèle
+   * donnaient deux réponses qui s'ignorent. Le message de ce tour refusé n'est pas perdu (`src/agent/relais.ts`).
+   * `filet` : ne prendre le tour que si celui qui l'occupait est mort.
    */
-  prendreLeTour(tenantId: string, sessionId: string, toursAttendus: number): Promise<AgentSession | null>;
+  prendreLeTour(tenantId: string, sessionId: string, toursAttendus: number, filet?: boolean): Promise<AgentSession | 'occupe' | null>;
+
+  /**
+   * Le tour a levé : sa marque ne retient plus le message suivant, mais elle reste, plus vieille que la borne, pour que
+   * le balayage des tours morts retrouve la session si personne n'écrit plus. Optionnelle pour les stores de test.
+   */
+  vieillirLeTour?(tenantId: string, sessionId: string): Promise<void>;
 
   /** Empile une entrée dans le transcript (message du contact, réponse du modèle, résultat d'outil). */
   ajouterAuTranscript(tenantId: string, sessionId: string, entree: unknown): Promise<void>;
@@ -101,6 +124,8 @@ export interface AgentSessionStore {
    * un crash entre les deux doit laisser un état que le balayage réclame. On clôt quand même avant de sortir :
    * `sortirDuBlocAgent` fait avancer le parcours, qui peut retomber sur un autre bloc agent et réutiliserait
    * alors la session encore vivante, tours et budget déjà consommés.
+   *
+   * Rend `false` si la session était déjà close (un scénario ou un opérateur l'a prise) : l'appelant n'a rien conclu.
    */
   clore(
     tenantId: string,
@@ -108,7 +133,7 @@ export interface AgentSessionStore {
     status: AgentSessionStatus,
     sortie?: string,
     options?: { sortieDue?: boolean },
-  ): Promise<void>;
+  ): Promise<boolean | void>;
 }
 
 /** Une session dont le tour est mort en vol, réclamée et close par le balayage. */

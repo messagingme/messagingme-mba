@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { jamaisDesabonne, jamaisNosMachines, numeroJamaisBloque } from './consentement';
 import { describe, it, expect } from 'vitest';
 import { runTurn, reposApresReponse } from '../src/agent/run-turn';
@@ -43,6 +44,7 @@ function make(fiche: FicheAgent = FICHE, decision?: DecisionAgent, session: Agen
   const deps: RunTurnDeps = {
     estDesabonne: jamaisDesabonne,
     sortiesMuettes: async () => ({ humain: false, sansSource: false }),
+    relais: aucunMessageArrive,
     numeroBloque: numeroJamaisBloque, ecritParNosMachines: jamaisNosMachines,
     sessions: {
       prendreLeTour: async () => session,

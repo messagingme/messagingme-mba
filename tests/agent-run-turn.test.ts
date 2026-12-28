@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { jamaisDesabonne, jamaisNosMachines } from './consentement';
 import { describe, it, expect, vi } from 'vitest';
 import { MEMOIRE_JOURS, runTurn } from '../src/agent/run-turn';
@@ -69,6 +70,7 @@ function make(over: Partial<RunTurnDeps> = {}, decision?: DecisionAgent) {
     estDesabonne: jamaisDesabonne,
     sortiesMuettes: async () => ({ humain: false, sansSource: false }),
     numeroBloque: async () => false,
+    relais: aucunMessageArrive,
     ecritParNosMachines: jamaisNosMachines,
     sessions: {
       ...sessionsOk(),

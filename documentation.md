@@ -1582,6 +1582,26 @@ le lire. Chaque entrée porte son instant (`at`) : l'annonce d'IA « une fois pa
 datées de l'ouverture de la session ou après (`dejaAnnonce`, `src/agent/brain.gateway.ts` ; le tour passe
 `sessionOuverteLe`), sinon un modèle de campagne de la veille la ferait taire.
 
+🔴 **UN SEUL TOUR EN COURS PAR CONVERSATION, ET C'EST LUI QUI RATTRAPE LE MESSAGE ARRIVÉ PENDANT QU'IL SE JOUE.**
+`prendreLeTour` refuse un tour tant que la session porte la marque d'un autre (`tour_commence_le`), jusqu'à
+`TOUR_EN_COURS_MAX_S` (au-dessus de la durée d'un tour, sous le balayage des tours morts, tenu par un test) ; deux tours en
+parallèle donnaient deux réponses qui s'ignorent et la mention d'IA écrite deux fois. Le tour note le dernier message du
+contact AVANT de transcrire ses vocaux et de lire la conversation (`preparerLaLecture` : la passe des vocaux se rejoue si un
+message est arrivé pendant elle, sinon un second vocal se lirait `[audio]` et passerait pour lu), et le relit une fois sa
+marque retirée (`rattraperLeMessageArrive`, `src/agent/run-turn.ts` ; `src/agent/relais.ts`) : s'il a changé, il demande le
+tour suivant, au numéro que porte la session (le job du message, arrivé après la marque, porte le même : un seul passe) ; s'il
+a clos la session, le message part à la remise « personne ne suit », comme s'il arrivait à l'instant, avec ses gardes (pas si
+un autre l'avait déjà close : un scénario lancé par ce message l'a pris). Rien quand un humain a pris la main. Un visiteur du
+site passé sur WhatsApp pendant le tour a emporté sa session : le tour se rejoue à sa nouvelle adresse. **Les pannes** : un tour
+qui lève (Meta à l'envoi, la base) vieillit sa marque au-delà de la borne sans l'effacer (`vieillirLeTour`), pour ne pas refuser
+la relance du contact et rester visible du balayage ; un worker tué laisse un filet, le job refusé gardé en différé
+(`garder`, `filet`), qui ne joue que si la marque est toujours là passée la borne. ⚠️ Un job différé d'`agent-turn` attend le
+filet de sondage de la file (`SONDAGE_FILET_NOTIFIE` : elle est réveillée par notification, et un job différé n'en émet pas) :
+jamais de `startAfter` sur le chemin normal. Le message rattrapé est enregistré AVANT la réponse
+qui ne l'a pas lu : chaque réponse garde dans le transcript de la session l'instant du dernier message qu'elle a lu (`lu`), et
+la mémoire du tour suivant range le reste après elle (`nonLusApresLaReponse`), sans quoi le modèle finirait sur sa propre
+réponse et tiendrait la question pour traitée.
+
 🔴 **UN MODÈLE ENVOYÉ N'ENTRE JAMAIS DANS CETTE MÉMOIRE PAR SON LIBELLÉ** (B10, livraison 9f, essai réel R2 du
 2026-12-03 : la première réponse d'un agent après un modèle de scénario recopiait « Template
 « essai_9a_format_complet » »). Le CORPS du fil n'est qu'un libellé d'aperçu : « Template « nom » » pour un

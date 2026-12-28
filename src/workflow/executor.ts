@@ -2852,7 +2852,7 @@ export class WorkflowExecutor {
       // On enfile avant de marquer le message consommé (l'effet réel d'abord, `lastMessageId` ensuite) : si
       // l'enfilage lève, une redélivrance n'est pas dédupliquée et le tour finit par partir. Dans l'autre sens
       // (enfilage réussi, `setState` en échec), un rejeu réémet un job au même `tours`, que le verrou optimiste de
-      // `prendreLeTour` absorbe.
+      // `prendreLeTour` absorbe. Il refuse aussi ce job tant qu'un tour est en cours : ce tour relit le message à sa fin.
       //
       // 🔴 Même garde que devant un envoi : enfiler un tour commande un appel modèle facturé, et le nouveau
       // porteur du tour a commandé le sien. `return` sec, sans écrire `lastMessageId`.

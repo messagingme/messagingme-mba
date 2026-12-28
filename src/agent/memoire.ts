@@ -150,3 +150,22 @@ export function entreeDeMemoire(m: MessageDuFil): EntreeDeMemoire {
   if (dit !== '') return { role, texte: borneTranscription(dit), at: m.at };
   return { role, texte: m.body, at: m.at };
 }
+
+/**
+ * 🔴 CE QUE LA DERNIÈRE RÉPONSE N'A PAS LU PASSE APRÈS ELLE. Un message arrivé pendant que l'agent préparait sa réponse est
+ * enregistré AVANT elle : rangé par instant, il se lirait entre la question précédente et cette réponse, le fil finirait
+ * dans la bouche de l'agent, et le modèle le tiendrait pour traité. `lu` : l'instant du dernier message que la réponse a
+ * lu. La réponse se retrouve à son texte, pas à une horloge : un bloc envoyé par un outil du même tour la précède.
+ */
+export function nonLusApresLaReponse(transcript: unknown[], derniere: { texte: string; lu: string }): unknown[] {
+  const entrees = transcript as Array<Partial<EntreeDeMemoire>>;
+  const suitLaLecture = (e: Partial<EntreeDeMemoire>): boolean => typeof e.at === 'string' && e.at > derniere.lu;
+  let reponse = entrees.length - 1;
+  while (reponse >= 0 && !(entrees[reponse]!.role === 'agent' && entrees[reponse]!.texte === derniere.texte && suitLaLecture(entrees[reponse]!))) reponse -= 1;
+  const nonLu = (e: Partial<EntreeDeMemoire>, i: number): boolean => i < reponse && e.role === 'contact' && suitLaLecture(e);
+  return [
+    ...entrees.filter((e, i) => i <= reponse && !nonLu(e, i)),
+    ...entrees.filter(nonLu),
+    ...entrees.slice(reponse + 1),
+  ];
+}

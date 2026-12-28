@@ -5895,6 +5895,9 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
   pré-enregistré est parti, et plus par son nom technique, que l'agent recopiait parfois dans sa première réponse
   (« Template « … » »). Depuis le 2026-12-24, cette note porte ce que le contact a lu : le texte avec ses valeurs, le nom du
   fichier joint, les boutons. À « c'est quoi ce document ? », l'agent sait de quoi on lui parle.
+- ✅ **Il répond à un message à la fois.** Si le contact écrit encore pendant que l'agent prépare sa réponse, l'agent finit
+  d'abord celle-ci, puis répond à la suite en l'ayant sous les yeux. Plusieurs messages arrivés entre-temps reçoivent une seule
+  réponse. Cela vaut pour tous les agents IA, dans un scénario aussi.
 - 🔴 **Crédit IA épuisé : la conversation passe à votre équipe**, dans « À traiter », sans réponse automatique, et
   les administrateurs de l'espace reçoivent une alerte par e-mail, une par jour au plus, avec le lien de recharge.
 - ⚠️ **Désactiver ou supprimer l'agent qui répond le retire de ce rôle** : les messages que personne ne tient vont

@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { runTurn, type RunTurnDeps } from '../src/agent/run-turn';
@@ -359,6 +360,7 @@ describe('l’agent IA se tait devant un contact désabonné', () => {
       agents: { byId: async () => FICHE },
       envoyer: async (_t: string, _w: string, texte: string) => { envois.push(texte); },
       sortiesMuettes: async () => ({ humain: false, sansSource: false }),
+      relais: aucunMessageArrive,
       numeroBloque: numeroJamaisBloque, ecritParNosMachines: jamaisNosMachines,
       ...over,
     } as unknown as RunTurnDeps;

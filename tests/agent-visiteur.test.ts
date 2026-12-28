@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { describe, it, expect } from 'vitest';
 import { creerAppelConnecteur, type AppelConnecteur } from '../src/agent/resolvers/http';
 import { creerTransportConnecteurHttp } from '../src/agent/transport-connecteur-http';
@@ -148,13 +149,14 @@ describe('le tour de l’agent', () => {
     const envois: string[] = [];
     const deps: RunTurnDeps = {
       estDesabonne: jamaisDesabonne, sortiesMuettes: async () => ({ humain: false, sansSource: false }),
+      relais: aucunMessageArrive,
       numeroBloque: async () => true, ecritParNosMachines: jamaisNosMachines,
       sessions: {
         prendreLeTour: async () => ({
           id: 's1', tenantId: 't1', runId: 'r1', agentId: 'ag1', nodeId: 'a', waId, tours: 1, appelsOutils: 0, coutMicroEur: 0,
           status: 'en_cours', ouvertLe: '2026-12-23T10:00:00.000Z',
         }),
-        clore: async () => {}, ajouterAuTranscript: async () => {}, ajouterCout: async () => {},
+        clore: async () => {}, ajouterAuTranscript: async () => {}, ajouterCout: async () => {}, byRun: async () => null,
       } as unknown as RunTurnDeps['sessions'],
       brain: new FakeAgentBrain({ texte: 'Bonjour', sortie: null }),
       lireRun: async () => ({ status: 'waiting', currentNode: 'a' }),

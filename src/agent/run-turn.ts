@@ -5,6 +5,8 @@ import { TourInterrompu } from './brain';
 import type { FicheAgent } from './agent-store';
 import type { AgentSession, AgentSessionStatus, AgentSessionStore } from './session-store';
 import type { AgentTurnJob } from './turn-job';
+import type { DernierRecu, RelaisDuTour } from './relais';
+import { nonLusApresLaReponse } from './memoire';
 import { SORTIE_ECHEC, SORTIE_PLAFOND } from '../../web/lib/partage/sorties-agent';
 import { restToState } from '../workflow/executor';
 import type { SendRefusal } from '../workflow/executor';
@@ -23,7 +25,8 @@ export interface EtatRun {
 export type ResultatEnvoi = SendRefusal;
 
 export interface RunTurnDeps {
-  sessions: Pick<AgentSessionStore, 'prendreLeTour' | 'clore' | 'ajouterAuTranscript' | 'ajouterCout' | 'finirLeTour' | 'sortieAppliquee'>;
+  sessions: Pick<AgentSessionStore,
+    'prendreLeTour' | 'clore' | 'ajouterAuTranscript' | 'ajouterCout' | 'finirLeTour' | 'sortieAppliquee' | 'vieillirLeTour' | 'byRun'>;
   brain: AgentBrain;
   /** Relit le run par son id. `null` = introuvable, donc traité comme un run mort. */
   lireRun(tenantId: string, runId: string): Promise<EtatRun | null>;
@@ -101,6 +104,12 @@ export interface RunTurnDeps {
    * sans modèle ni débit. Requise : un câblage qui l'oublierait rouvrirait la boucle.
    */
   ecritParNosMachines(tenantId: string, waId: string): Promise<boolean>;
+  /**
+   * 🔴 Le message arrivé pendant ce tour (`src/agent/relais.ts`) : le tour qu'il demandait est refusé, un seul est en cours
+   * par conversation, et c'est celui-ci qui le rattrape à sa fin. Requise : un câblage qui l'oublierait laisserait ce
+   * message sans réponse.
+   */
+  relais: RelaisDuTour;
   /** Envoie le texte de l'agent, par la même dépendance que le reste du scénario (DRY_RUN honoré, message
    *  journalisé dans le fil). */
   envoyer(tenantId: string, waId: string, texte: string): Promise<ResultatEnvoi>;
@@ -122,7 +131,7 @@ export interface ReposApresTour {
 
 /** Ce que le tour a fait, pour le journal et les tests. Jamais une exception sur un cas métier. */
 export interface ResultatTour {
-  fait: 'rejeu' | 'run_mort' | 'plafond' | 'main_perdue' | 'desabonne' | 'numero_bloque' | 'nos_machines' | 'repondu' | 'sorti' | 'scenario_lance' | 'erreur';
+  fait: 'rejeu' | 'occupe' | 'run_mort' | 'plafond' | 'main_perdue' | 'desabonne' | 'numero_bloque' | 'nos_machines' | 'repondu' | 'sorti' | 'scenario_lance' | 'erreur';
   sortie?: string;
   /**
    * Le repos posé sur le parcours, quand le tour s'est terminé en attente. Pour le journal et les tests
@@ -146,7 +155,7 @@ export function reposApresReponse(nodeId: string, inactiviteMinutes: number): Re
 }
 
 /** Budget de temps d'un tour. Au-delà, on préfère une sortie propre à une conversation qui pend. */
-const DEADLINE_MS = 30_000;
+export const DEADLINE_MS = 30_000;
 
 /**
  * 🔴 LA MÉMOIRE D'UN AGENT, pour TOUS les agents (lot 5, amendement du plan du 2026-10-05) : les derniers messages
@@ -233,25 +242,136 @@ async function cloreEtSortir(
   statut: AgentSessionStatus,
   sortie: string,
   deps: RunTurnDeps,
+  suivi?: SuiviDuTour,
 ): Promise<void> {
   // `sortieDue` seulement s'il y a quelqu'un pour l'appliquer : sans `sortir` câblé, laisser la marque
   // ferait tourner le balayage sur une ligne que personne ne dénouera jamais.
-  await deps.sessions.clore(job.tenantId, sessionId, statut, sortie, { sortieDue: deps.sortir !== undefined });
+  const close = await deps.sessions.clore(job.tenantId, sessionId, statut, sortie, { sortieDue: deps.sortir !== undefined });
+  if (suivi && close === false) suivi.prisParUnAutre = true;
   if (!deps.sortir) return;
   await deps.sortir({ tenantId: job.tenantId, waId: job.waId, runId: job.runId, sessionId, sortie });
   await deps.sessions.sortieAppliquee?.(job.tenantId, sessionId);
 }
 
-export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise<ResultatTour> {
-  const maintenant = deps.now ? deps.now() : Date.now();
+/** Ce que le tour retient pour le message arrivé pendant lui. */
+interface SuiviDuTour {
+  /** Le dernier message du contact que ce tour a lu. `undefined` : il n'est pas allé jusqu'à la conversation. */
+  lu?: DernierRecu | null;
+  /** La session était déjà close quand ce tour a voulu la clore : un autre a pris la conversation, et ce message avec. */
+  prisParUnAutre?: boolean;
+}
 
+const SESSION_CLOSE_PAR_LE_TOUR: ReadonlySet<ResultatTour['fait']> = new Set(['sorti', 'erreur', 'plafond', 'scenario_lance']);
+
+/**
+ * Un message est-il arrivé pendant ce tour ? Relu une fois la marque de tour retirée : le job de ce message, refusé avant,
+ * n'est plus qu'un filet ; arrivé après, il prend son tour tout seul, et les deux demandes portent le même numéro, donc une
+ * seule passe. Rien quand un humain a pris la main (`main_perdue`), ni quand la machine se tait : ce message n'attend pas
+ * l'agent. `resultat` nul : le tour a levé.
+ *
+ * Best-effort : le tour a parlé, lever remettrait son job en file.
+ */
+async function rattraperLeMessageArrive(
+  job: AgentTurnJob, session: AgentSession, resultat: ResultatTour | null, suivi: SuiviDuTour, deps: RunTurnDeps,
+): Promise<void> {
+  const suivant = { ...job, raison: 'message' as const, tours: session.tours };
+  try {
+    /**
+     * 🔴 Un visiteur du site passé sur WhatsApp pendant le tour (`PgSuites.relier`) a emporté sa session et son fil. Le tour a lu
+     * `mayAct` sur l'ancienne adresse, qui ne porte plus rien : sa réponse a été jetée (`main_perdue`), et le message écrit
+     * sur WhatsApp, refusé pendant lui. Le tour se rejoue à la nouvelle adresse.
+     */
+    if (estAdresseDeVisiteur(job.waId)) {
+      const actuelle = await deps.sessions.byRun(job.tenantId, job.runId);
+      if (actuelle && actuelle.waId !== job.waId) return await deps.relais.redemander({ ...suivant, waId: actuelle.waId });
+    }
+    if (suivi.lu === undefined || suivi.prisParUnAutre) return;
+    const vivante = resultat === null || resultat.fait === 'repondu';
+    if (!vivante && !SESSION_CLOSE_PAR_LE_TOUR.has(resultat.fait)) return;
+    const arrive = await deps.relais.dernierRecu(job.tenantId, job.waId);
+    if (arrive === null || arrive.id === suivi.lu?.id) return;
+    if (vivante) await deps.relais.redemander(suivant);
+    else await deps.relais.confier(job.tenantId, job.waId, arrive);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`agent: MESSAGE ARRIVÉ PENDANT LE TOUR NON RATTRAPÉ (session ${session.id})`, messageDe(err));
+  }
+}
+
+export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise<ResultatTour> {
   // 1. Prendre le tour (verrou optimiste). `null` vaut rejeu : pg-boss est at-least-once, et un réveil
-  // différé peut arriver après que le contact a fait avancer le tour.
-  const session: AgentSession | null = await deps.sessions.prendreLeTour(demande.tenantId, demande.sessionId, demande.tours);
+  // différé peut arriver après que le contact a fait avancer le tour. `occupe` : un autre tour est en cours dans la
+  // session, c'est lui qui rattrape ce message ; le job n'est gardé qu'au cas où il mourrait.
+  const session = await deps.sessions.prendreLeTour(demande.tenantId, demande.sessionId, demande.tours, demande.filet === true);
+  if (session === 'occupe') {
+    await deps.relais.garder(demande);
+    return { fait: 'occupe' };
+  }
   if (!session) return { fait: 'rejeu' };
   // 🔴 L'adresse de la session, pas celle de la demande : un visiteur du Live Chat passé sur WhatsApp entre les deux
   // (`PgSuites.relier`) y a emporté sa conversation, et ce tour prend le rang de celui que son message WhatsApp a demandé.
-  const job: AgentTurnJob = { ...demande, waId: session.waId };
+  const { filet: _filet, ...sansFilet } = demande;
+  const job: AgentTurnJob = { ...sansFilet, waId: session.waId };
+  const suivi: SuiviDuTour = {};
+  let resultat: ResultatTour;
+  try {
+    resultat = await jouerLeTour(job, session, suivi, deps);
+  } catch (err) {
+    // 🔴 Un tour qui lève (la base, ou Meta à l'envoi) laisse sa marque : pg-boss le rejoue, le numéro a avancé, donc rien
+    // ne repart. Sans ce geste, la marque refuserait aussi la relance du contact, seule à pouvoir ranimer la conversation.
+    try {
+      await deps.sessions.vieillirLeTour?.(job.tenantId, session.id);
+    } catch (panne) {
+      // eslint-disable-next-line no-console
+      console.error(`agent: marque du tour en échec non vieillie (session ${session.id})`, messageDe(panne));
+    }
+    await rattraperLeMessageArrive(job, session, null, suivi, deps);
+    throw err;
+  }
+  await rattraperLeMessageArrive(job, session, resultat, suivi, deps);
+  return resultat;
+}
+
+/** Combien de fois la passe des vocaux se rejoue quand un message arrive pendant elle. */
+const PASSES_VOCAUX = 2;
+
+/**
+ * Les vocaux transcrits, puis le dernier message que le tour aura lu.
+ *
+ * 🔴 Noté AVANT chaque passe : un vocal arrivé pendant qu'on transcrit le précédent se lirait `[audio]`, et passerait pour lu.
+ * La passe se rejoue donc quand un message est arrivé pendant elle ; s'il en arrive encore, il reste non lu, et le tour
+ * suivant le prend. Noté avant la lecture de la conversation aussi : après, un message arrivé entre les deux serait perdu.
+ */
+async function preparerLaLecture(job: AgentTurnJob, session: AgentSession, maintenant: number, suivi: SuiviDuTour, deps: RunTurnDeps): Promise<void> {
+  const dernier = async (): Promise<DernierRecu | null | undefined> => {
+    try {
+      return await deps.relais.dernierRecu(job.tenantId, job.waId);
+    } catch (err) {
+      // Le tour se joue quand même ; un message arrivé pendant lui ne serait pas rattrapé.
+      // eslint-disable-next-line no-console
+      console.error(`agent: dernier message du contact illisible pour la session ${session.id}`, messageDe(err));
+      return undefined;
+    }
+  };
+  suivi.lu = await dernier();
+  if (!deps.transcrireVocaux) return;
+  for (let passe = 1; passe <= PASSES_VOCAUX; passe += 1) {
+    try {
+      await deps.transcrireVocaux(job.tenantId, job.waId, maintenant);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`agent: vocaux non transcrits pour la session ${session.id}`, messageDe(err));
+    }
+    const ensuite = await dernier();
+    if (ensuite === undefined || ensuite?.id === suivi.lu?.id || passe === PASSES_VOCAUX) return;
+    suivi.lu = ensuite;
+  }
+}
+
+async function jouerLeTour(
+  job: AgentTurnJob, session: AgentSession, suivi: SuiviDuTour, deps: RunTurnDeps,
+): Promise<ResultatTour> {
+  const maintenant = deps.now ? deps.now() : Date.now();
 
   // 2. Relire le run : exiger qu'il attende toujours sur ce bloc rend sûr tout chemin qui tue un run
   // `waiting` sans connaître les sessions d'agent, présent ou futur.
@@ -338,16 +458,10 @@ export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise
     let transcript: unknown[] = [];
     if (deps.lireConversation) {
       // Les vocaux d'abord : leur transcription rangée, la lecture qui suit la trouve (`entreeDeMemoire`).
-      if (deps.transcrireVocaux) {
-        try {
-          await deps.transcrireVocaux(job.tenantId, job.waId, maintenant);
-        } catch (err) {
-          // eslint-disable-next-line no-console
-          console.error(`agent: vocaux non transcrits pour la session ${session.id}`, messageDe(err));
-        }
-      }
+      await preparerLaLecture(job, session, maintenant, suivi, deps);
       try {
         transcript = await deps.lireConversation(job.tenantId, job.waId, new Date(maintenant - MEMOIRE_JOURS * 86_400_000).toISOString());
+        if (session.derniereReponse) transcript = nonLusApresLaReponse(transcript, session.derniereReponse);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error(`agent: conversation illisible pour la session ${session.id}, tour sans mémoire`, messageDe(err));
@@ -396,12 +510,12 @@ export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise
       } else {
         await deps.alerterCreditEpuise?.(job.tenantId);
       }
-      await cloreEtSortir(job, session.id, 'plafond', SORTIE_PLAFOND, deps);
+      await cloreEtSortir(job, session.id, 'plafond', SORTIE_PLAFOND, deps, suivi);
       return { fait: 'plafond', sortie: SORTIE_PLAFOND };
     }
     // eslint-disable-next-line no-console
     console.error(`agent: le tour a échoué pour la session ${session.id}`, messageDe(err));
-    await cloreEtSortir(job, session.id, 'erreur', SORTIE_ECHEC, deps);
+    await cloreEtSortir(job, session.id, 'erreur', SORTIE_ECHEC, deps, suivi);
     return { fait: 'erreur', sortie: SORTIE_ECHEC };
   }
 
@@ -444,10 +558,13 @@ export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise
       // Le contact n'a rien reçu : sortie par la branche d'échec, le scénario reprend avec le repli du client.
       // eslint-disable-next-line no-console
       console.error(`agent: envoi refusé pour ${job.waId} : ${res}`);
-      await cloreEtSortir(job, session.id, 'erreur', SORTIE_ECHEC, deps);
+      await cloreEtSortir(job, session.id, 'erreur', SORTIE_ECHEC, deps, suivi);
       return { fait: 'erreur', sortie: SORTIE_ECHEC };
     }
-    await deps.sessions.ajouterAuTranscript(job.tenantId, session.id, { role: 'agent', texte: decision.texte });
+    // `lu` : ce que cette réponse a lu du contact, pour que le tour suivant replace le reste après elle.
+    await deps.sessions.ajouterAuTranscript(job.tenantId, session.id, {
+      role: 'agent', texte: decision.texte, ...(suivi.lu ? { lu: suivi.lu.le } : {}),
+    });
   }
 
   // 8. Sortir, ou attendre sous échéance : le run reste `waiting` (une réponse du contact le reprend) et
@@ -458,6 +575,6 @@ export async function runTurn(demande: AgentTurnJob, deps: RunTurnDeps): Promise
     await finirLeTour(job, session.id, deps);
     return { fait: 'repondu', repos };
   }
-  await cloreEtSortir(job, session.id, 'sortie', decision.sortie, deps);
+  await cloreEtSortir(job, session.id, 'sortie', decision.sortie, deps, suivi);
   return { fait: 'sorti', sortie: decision.sortie };
 }

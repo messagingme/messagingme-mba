@@ -263,6 +263,9 @@ describe.skipIf(!url)('PgInboxStore : le marqueur de remise à l’agent de Meta
     await ecrire('out', 'text', 2);
     await ecrire('in', 'reaction', 3); // une réaction ne demande rien
     expect(await store.dernierMessageDuClient(tenantId, waId)).toBe(client);
+    // Le même message, en entier : le tour d'un agent IA le compare à sa fin (src/agent/relais.ts).
+    expect(await store.dernierRecuDuClient(tenantId, waId)).toEqual({ id: client, metaId: null, texte: 'x', le: expect.stringMatching(/^\d{4}-.*Z$/) });
+    expect(await store.dernierRecuDuClient('00000000-0000-4000-8000-000000000000', waId)).toBeNull();
     expect(await store.dernierMessageDuClient('00000000-0000-4000-8000-000000000000', waId)).toBeNull();
   });
 });

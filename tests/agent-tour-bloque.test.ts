@@ -1,3 +1,4 @@
+import { aucunMessageArrive } from './relais-du-tour';
 import { jamaisDesabonne, jamaisNosMachines, numeroJamaisBloque } from './consentement';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -156,6 +157,7 @@ describe('runTurn : la marque de tour en vol est retirée sur les sorties VIVANT
     const deps: RunTurnDeps = {
       estDesabonne: jamaisDesabonne,
       sortiesMuettes: async () => ({ humain: false, sansSource: false }),
+      relais: aucunMessageArrive,
       numeroBloque: numeroJamaisBloque, ecritParNosMachines: jamaisNosMachines,
       sessions: {
         prendreLeTour: async () => SESSION,

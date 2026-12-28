@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : un agent IA qui répondait deux fois, et un chiffre annoncé faux
+
+Pendant un essai de `wait_for_messages` sur un vrai téléphone, « Bonjour message 1 » et « Et message 2 », à trois secondes d'écart,
+ont reçu deux réponses de l'agent IA à une seconde et demie l'une de l'autre, chacune avec « Vous échangez avec un assistant
+automatique ». Plan : `docs/superpowers/plans/2026-12-28-un-tour-a-la-fois.md`.
+
+- **La cause** : le second message, arrivé pendant le premier tour, portait un numéro de tour neuf, que le verrou acceptait. Ce
+  verrou ne protégeait que du rejeu d'un même job, pas de deux tours en parallèle.
+- **La première idée, écartée deux fois.** Attendre trois ou quatre secondes avant chaque réponse pour regrouper les messages. En
+  différant le job, d'abord : la lecture de la file a montré qu'il aurait attendu jusqu'à 60 secondes, un job différé ne réveillant
+  pas une file notifiée. Puis sur le principe : ralentir toutes les conversations pour une sur vingt-cinq.
+- **Un chiffre faux, rattrapé avant le code.** Le premier compte donnait une conversation sur huit : il prenait tout message arrivé
+  moins de dix secondes après le précédent, y compris quand l'agent avait répondu entre les deux. Le vrai compte, sur trente jours :
+  11 messages sur 556, 10 conversations sur 254. Le lot a été rechoisi sur ce chiffre.
+- **Ce qui est livré** : un seul tour en cours par conversation, sans délai ni migration ; le tour en cours relit le dernier message à
+  sa fin et le rattrape. Il a fallu aussi ranger ce message APRÈS la réponse qui ne l'avait pas lu : à l'heure d'arrivée, le modèle
+  aurait fini sur sa propre phrase.
+- **Trois rouges à la relecture, tous du même genre.** Le second tour en parallèle, qu'on supprimait, réparait sans le dire trois cas :
+  un second vocal arrivé pendant la transcription du premier, la relance d'un client après un tour en panne, un visiteur du site passé
+  sur WhatsApp pendant la réponse. **La règle qui en sort : avant de supprimer un comportement jugé fautif, chercher ce qu'il
+  rattrapait.** Corrigés, avec un filet pour le worker tué en plein tour.
+
 ## 2026-12-28 : le domaine propre d'une agence renvoie, il ne sert plus la console
 
 Suite de l'audit de sécurité du 2026-12-26, décision de Julien (version « A » : renvoyer, plutôt que borner la session à l'agence). Sans

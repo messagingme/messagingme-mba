@@ -28,6 +28,11 @@ export interface AgentTurnJob {
    * être redélivré après que le contact a fait avancer le tour. Le consommateur ignore alors le job périmé.
    */
   tours: number;
+  /**
+   * Le filet d'un tour refusé parce qu'un autre était en cours (`RelaisDuTour.garder`) : il ne joue que si cet autre tour
+   * est mort, sa marque toujours là passée la borne. Fini proprement, il a rattrapé lui-même le message.
+   */
+  filet?: true;
 }
 
 const RAISONS: readonly RaisonTour[] = ['demarrage', 'message'];
@@ -52,5 +57,5 @@ export function parseAgentTurnJob(raw: unknown): AgentTurnJob | null {
   if (!tenantId || !runId || !sessionId || !workflowId || !nodeId || !waId || !raison || tours === null) {
     return null;
   }
-  return { tenantId, runId, sessionId, workflowId, nodeId, waId, raison, tours };
+  return { tenantId, runId, sessionId, workflowId, nodeId, waId, raison, tours, ...(o.filet === true ? { filet: true as const } : {}) };
 }
