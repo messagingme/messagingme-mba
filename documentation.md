@@ -11440,10 +11440,12 @@ Ajouté par le lot 4 de l'API publique :
     plus récentes, sous les noms de l'outil qui les a préparées, le libellé seul et jamais le récapitulatif, qui peut
     nommer une personne), pour qu'une session reprise sans l'identifiant d'un bouton de la veille le retrouve ; et il rend
     l'étape suivante avec ses outils (`OUTILS_DE_L_ETAPE`, un nom inconnu ne compile pas).
-    Trois règles le rendent sûr : 🔴 **un répondeur CHOISI n'est jamais défait** (agent de Meta, scénario,
+    Quatre règles le rendent sûr : 🔴 **un répondeur CHOISI n'est jamais défait** (agent de Meta, scénario,
     application, lus sur le mode ÉCRIT, même gelé par l'offre, qui le dit par `repondeur_gele_par_l_offre`) : il saute
     les étapes de l'agent IA et du répondeur ; 🔴 **une source en panne rend `null` et `lecture_manquee:<source>`**
-    (et une trace au journal), l'étape qu'elle aurait dite est sautée, l'outil n'échoue jamais en entier ; et rien n'est
+    (et une trace au journal), l'étape qu'elle aurait dite est sautée, l'outil n'échoue jamais en entier ; un numéro
+    coupé par Meta n'y est jamais `connecte` (`numeroActifPourLeLien`, la règle de `watch_whatsapp_connection`) : il rend
+    `numero_coupe` et l'étape `connecter_numero`, et la carte lue avant la coupure se tait ; et rien n'est
     refusé ailleurs (la « troisième couche » du plan, un outil refusé avant son étape, est hors
     du lot). La consigne d'initialisation du serveur le nomme pour toute mise en service.
 53. **Le plugin Claude Code vit dans `plugin/`, se publie à la main, et sa FAQ a une seule source** (lot 10).

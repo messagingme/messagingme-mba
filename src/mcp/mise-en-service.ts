@@ -6,7 +6,7 @@ import { manquesDeLAgent, type DepsGestionAgents } from '../agent/gestion';
 import { eurosDepuisMicro } from '../agent/devise';
 import type { AgentResume } from '../agent/agent-store';
 import type { EtatCreditIa } from '../agent/acces-credit';
-import type { EtatConnexion } from '../otp/etat-connexion';
+import { numeroActifPourLeLien, type EtatConnexion } from '../otp/etat-connexion';
 import type { VueOffre } from '../offres/vue';
 import type { WidgetRow } from '../widgets/store.pg';
 import { journaliser } from '../lib/journal';
@@ -95,7 +95,8 @@ export const AVERTISSEMENTS = [
   // Le Crédit WhatsApp sous un euro (plan du Crédit WhatsApp, tâche 11) : il ne couvre plus le prix d'un message, et une
   // campagne arrêtée faute de crédit ne repart pas ; à zéro, plus rien ne part du numéro, réponses comprises.
   'credit_whatsapp_epuise',
-  // La filière application (2026-10-22) : WhatsApp a coupé le numéro, ou l'appareil a été retiré depuis le téléphone ;
+  // Meta a coupé la liaison d'un numéro gardé dans l'application (`coupee`, 2026-12-28), et la filière application
+  // (2026-10-22) : WhatsApp a coupé le numéro, ou l'appareil a été retiré depuis le téléphone ;
   // ou le compte dort faute de messages. Le développeur est prévenu par courriel, et Claude le lui dit dans sa session.
   'numero_coupe', 'numero_en_sommeil',
   // Une Entreprise (Crédit IA illimité, 2026-11-02) à son plafond de sécurité du mois : son IA s'arrête, Messaging Me le
@@ -243,7 +244,8 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
   }
 
   const numero = l.numero === null ? null : {
-    connecte: l.numero.connecte !== null && !l.numero.connecte.aActiver,
+    // Coupé par Meta, il reste rattaché ici mais rien ne passe : la même règle que `watch_whatsapp_connection` et la garde du lien.
+    connecte: numeroActifPourLeLien(l.numero.connecte),
     a_activer: l.numero.connecte?.aActiver ?? false,
     chiffres: l.numero.connecte?.chiffres || null,
     fourni: l.numero.fourni,
@@ -252,7 +254,7 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
   };
   if (numero?.a_activer) avertissements.push('numero_a_activer');
   const statutApplication = l.numero?.application?.statut;
-  if (statutApplication === 'banni' || statutApplication === 'deconnecte') avertissements.push('numero_coupe');
+  if (l.numero?.connecte?.coupee === true || statutApplication === 'banni' || statutApplication === 'deconnecte') avertissements.push('numero_coupe');
   if (statutApplication === 'sommeil') avertissements.push('numero_en_sommeil');
   // Connecté mais bloqué chez Meta pour sa carte : les modèles ne partent pas (erreur 141006, guide « compte Meta »).
   // Sauf si le Crédit WhatsApp paie Meta (`creditPaieMeta`) : la ligne posée, ou l'option payée qui l'attend, pour un

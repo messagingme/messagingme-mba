@@ -58,6 +58,12 @@ async function contexteDeLEspace(deps: DepsMcp, tenantId: string): Promise<strin
   }
 }
 
+/** Avec l'état d'un numéro coupé par Meta (2026-12-28) : une IA y lisait « CONNECTED » comme l'état du jour. */
+const CONSIGNE_COUPE = 'Meta a coupé la liaison de ce numéro (coexistenceCoupeeLe) : aucun message ne passe. Les autres états (numberStatus, '
+  + 'quality, wabaHealthStatus, accountReviewStatus, paiementMetaBloque…) peuvent dater d’avant la coupure : ne les donne pas comme actuels. '
+  + 'Le numéro se relie de nouveau sans le déconnecter, par start_whatsapp_connection ou la page « Connecter WhatsApp » de la console, '
+  + 'l’application WhatsApp Business ouverte sur le téléphone : les conversations restent.';
+
 export const OUTILS_PREREQUIS: OutilMcp[] = [
   {
     ...ficheOutilMcp('get_account_status'),
@@ -74,7 +80,9 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
     annotations: { title: 'Read the WhatsApp account status', readOnlyHint: true, openWorldHint: true },
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps: DepsMcp, tenantId) {
-      return deps.prerequis.etatDuCompte(tenantId);
+      const etat = await deps.prerequis.etatDuCompte(tenantId);
+      // Coupé, Meta ne répond plus toujours : les états rendus sont alors les derniers lus, un « CONNECTED » compris.
+      return etat.coexistenceCoupeeLe ? { ...etat, consigne: CONSIGNE_COUPE } : etat;
     },
   },
   {

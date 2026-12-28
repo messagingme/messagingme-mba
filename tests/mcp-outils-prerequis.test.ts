@@ -58,6 +58,16 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     expect(prerequis.etatDuCompte).toHaveBeenCalledWith(TENANT);
   });
 
+  it('🔴 un numéro coupé par Meta : les états sont rendus avec la consigne de ne pas les croire actuels ; sans coupure, aucune consigne', async () => {
+    const { deps, prerequis } = monter();
+    expect(await outil('get_account_status').executer(deps, TENANT, {}, personne('u0'))).not.toHaveProperty('consigne');
+    prerequis.etatDuCompte.mockResolvedValueOnce({ hasNumber: true, quality: 'GREEN', numberStatus: 'CONNECTED', coexistenceCoupeeLe: '2026-12-27T14:24:06.154Z' } as never);
+    const r = await outil('get_account_status').executer(deps, TENANT, {}, personne('u0')) as { numberStatus: string; consigne: string };
+    expect(r.numberStatus).toBe('CONNECTED');
+    expect(r.consigne).toMatch(/avant la coupure/);
+    expect(r.consigne).toContain('start_whatsapp_connection');
+  });
+
   it('le code : l’appel vocal par défaut, le SMS au choix, rien d’autre ; la limite des opérations lourdes AVANT Meta ; les refus dits', async () => {
     const { deps, prerequis, couteux } = monter();
     expect(await outil('request_number_code').executer(deps, TENANT, {}, personne('u1'))).toMatchObject({ envoye: true, methode: 'VOICE' });

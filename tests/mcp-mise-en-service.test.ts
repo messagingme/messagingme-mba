@@ -110,6 +110,20 @@ describe('l’étape suivante', () => {
     expect(e.numero?.fourni).toBe('+442071234567');
   });
 
+  it('🔴 un numéro que Meta a coupé (2026-12-28) : jamais « connecté », l’avertissement le dit, l’étape le reconnecte, et la carte lue avant la coupure se tait', () => {
+    const coupe: EtatConnexion = { ...NUMERO_CONNECTE, connecte: { chiffres: '336', aActiver: false, paiementBloque: true, coexistence: true, coupee: true, raisonCoupure: 'BUSINESS_DOWNGRADE' } };
+    const e = etatMiseEnService({ ...PRET, numero: coupe, widgets: [] });
+    expect(e.numero).toMatchObject({ connecte: false, a_activer: false, chiffres: '336' });
+    expect(e.avertissements).toEqual(['numero_coupe']);
+    expect(e.etape_suivante).toBe('connecter_numero');
+    expect(e.outils_suggeres).toContain('start_whatsapp_connection');
+    // Le chat du site ouvert garde un canal : la coupure reste dite, elle n'arrête plus le parcours.
+    expect(etatMiseEnService({ ...PRET, numero: coupe, chatOuvert: true })).toMatchObject({ etape_suivante: 'pret', avertissements: ['numero_coupe'] });
+    // La même liaison, tenue : rien de tout cela.
+    const tenue = etatMiseEnService({ ...PRET, numero: { ...NUMERO_CONNECTE, connecte: { chiffres: '336', aActiver: false, coexistence: true } } });
+    expect(tenue).toMatchObject({ numero: { connecte: true }, etape_suivante: 'pret', avertissements: [] });
+  });
+
   it('🔴 un numéro fourni pas encore relié : l’étape reste au numéro, sans nommer de mode (le lien reprend seul la bonne étape)', () => {
     const fourni: EtatConnexion = { ...SANS_NUMERO, fourni: '+442071234567' };
     for (const n of [{ ...fourni, destination: 'application', codeDejaCapte: true }, { ...fourni, destination: 'api' }, fourni] as EtatConnexion[]) {

@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : un numéro coupé par Meta, que l'outil d'état disait « connecté »
+
+Un client dont Meta avait coupé la liaison avec l'application WhatsApp Business demandait, par son IA, comment la refaire. Notre propre outil
+la trompait : `get_setup_state` rendait `connecte: true`, l'étape « poser la bulle » et une carte à régler chez Meta, lue avant la coupure ;
+`get_account_status` rendait `CONNECTED` et `GREEN` à côté de la date de coupure. `watch_whatsapp_connection` et la garde du lien, eux,
+disaient déjà vrai : la règle existait (`numeroActifPourLeLien`), un troisième lecteur l'avait réécrite sans la coupure.
+
+**Ce qui part.** `get_setup_state` lit cette règle : numéro non connecté, avertissement `numero_coupe`, étape `connecter_numero`, et plus de
+carte à régler. `get_account_status` garde ses états et y ajoute une consigne : ils peuvent dater d'avant la coupure. L'état joint aux
+demandes de support suit, c'est la même lecture. Aucune description d'outil ne change, le plugin est en relecture chez OpenAI.
+
 ## 2026-12-28 : « vous êtes connu dans nos dossiers », dit par un agent IA à un client
 
 L'essai réel de « un tour à la fois » est passé (deux messages à 3,1 secondes d'écart, la mention d'IA une seule fois, la seconde réponse
