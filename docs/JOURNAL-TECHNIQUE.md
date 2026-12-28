@@ -5,6 +5,14 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : « vous êtes connu dans nos dossiers », dit par un agent IA à un client
+
+L'essai réel de « un tour à la fois » est passé (deux messages à 3,1 secondes d'écart, la mention d'IA une seule fois, la seconde réponse
+sur la question), et sa seconde réponse commençait par « Vous êtes connu dans nos dossiers, mais je n'ai pas accès à vos données
+personnelles ». La consigne disait « sa fiche est lisible par un outil » de tout contact connu, même quand l'agent n'a pas cet outil : il
+s'en excusait. Elle ne le dit plus que si l'outil est actif (`peutLireLaFiche`), et ne met rien à la place : une phrase sur ce qu'il ne
+peut pas lire l'inviterait à en parler.
+
 ## 2026-12-28 : changer de formule depuis une IA attend un clic, et une clé d'idempotence qui enfermait le client
 
 **Ce qui part.** Le point 6 de « Décidé le 28 décembre » (plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`).

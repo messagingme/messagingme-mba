@@ -178,7 +178,12 @@ describe('le tour de l’agent', () => {
 });
 
 describe('la consigne de l’agent', () => {
-  const consigne = async (waId: string): Promise<string> => {
+  const LIRE_LA_FICHE: OutilDefini = {
+    ...SANS_MCP, ...AUCUN_GESTE(), id: 'o1', tenantId: 't1', origin: 'mba', name: 'fiche_client', description: 'Lit la fiche.', params: [],
+    binding: { handler: 'lire_contact' }, sourceId: null, requestId: null, nePasUtiliser: '', nature: 'integre' as const, outputPaths: [], risk: 'read',
+    timeoutMs: 8000, maxBytes: 16384, autonome: false,
+  };
+  const consigne = async (waId: string, outilsActifs: OutilDefini[] = [LIRE_LA_FICHE]): Promise<string> => {
     let systeme = '';
     const cerveau = creerCerveauGateway({
       client: {
@@ -189,7 +194,7 @@ describe('la consigne de l’agent', () => {
       },
       contexte: async () => ({
         mentionIa: 'IA.', mentionIaFrequence: 'jamais', modele: 'm', contenu: { ...ficheVide(), objectif: 'Répondre aux questions.' },
-        plafonds: { maxTours: 8, maxAppelsOutils: 12, budgetMicroEur: 30_000 }, contactInconnu: 'tous', outilsActifs: [], sorties: [],
+        plafonds: { maxTours: 8, maxAppelsOutils: 12, budgetMicroEur: 30_000 }, contactInconnu: 'tous', outilsActifs, sorties: [],
       }),
       commissionPour: async () => 0,
       contacts: { projectionPourTiers: async () => ({ nom: 'Camille', tags: [], champs: {} }) },
@@ -220,5 +225,11 @@ describe('la consigne de l’agent', () => {
     expect(s).toContain('- Écris du texte WhatsApp, pas du Markdown');
     expect(s).toContain('- Tu sais à qui tu parles : sa fiche est lisible par un outil.');
     expect(s).not.toContain('site internet');
+  });
+
+  it('🔴 sur WhatsApp, un agent sans l’outil qui lit la fiche n’entend pas parler d’elle', async () => {
+    const s = await consigne(W, []);
+    expect(s).toContain('Répondre aux questions.');
+    expect(s).not.toContain('fiche');
   });
 });

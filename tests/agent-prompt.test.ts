@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { blocResultatOutil, peutPasserLaMain, ressembleAUnBlocOutil, promptSysteme } from '../src/agent/prompt';
+import { blocResultatOutil, peutPasserLaMain, ressembleAUnBlocOutil, peutLireLaFiche, promptSysteme } from '../src/agent/prompt';
 import { ficheVide } from '../src/agent/fiche';
 
 /**
@@ -15,6 +15,7 @@ const CTX = (over: Partial<Parameters<typeof promptSysteme>[0]> = {}) => ({
   mentionIa: 'Vous échangez avec un assistant automatique.', annoncerIa: true,
   contenu: ficheVide(),
   contactConnu: false,
+  peutLireLaFiche: false,
   peutPasserLaMain: true,
   ...over,
 });
@@ -87,8 +88,22 @@ describe('promptSysteme', () => {
   });
 
   it('dit si le contact est connu, et l’inverse quand il ne l’est pas', () => {
-    expect(promptSysteme(CTX({ contactConnu: true }))).toContain('Tu sais à qui tu parles');
-    expect(promptSysteme(CTX({ contactConnu: false }))).toContain('Ne fais aucune supposition sur son identité');
+    expect(promptSysteme(CTX({ contactConnu: true, peutLireLaFiche: true }))).toContain('Tu sais à qui tu parles');
+    expect(promptSysteme(CTX({ contactConnu: false, peutLireLaFiche: true }))).toContain('Ne fais aucune supposition sur son identité');
+  });
+
+  it('🔴 sans l’outil qui lit la fiche, la consigne ne la dit pas lisible : l’agent s’en excusait auprès du client', () => {
+    // Essai réel du 2026-12-28 : « Vous êtes connu dans nos dossiers, mais je n’ai pas accès à vos données personnelles. »
+    const p = promptSysteme(CTX({ contactConnu: true }));
+    expect(p).not.toContain('Tu sais à qui tu parles');
+    expect(p).not.toContain('fiche');
+    // Rien à la place : une phrase sur ce qu'il ne peut pas lire l'inviterait à en parler.
+    expect(p).not.toContain('Tu ne sais pas à qui tu parles');
+  });
+
+  it('l’outil se reconnaît à ce qu’il fait, pas à son nom', () => {
+    expect(peutLireLaFiche([{ binding: { handler: 'lire_contact' } }])).toBe(true);
+    expect(peutLireLaFiche([{ binding: { handler: 'poser_tag' } }, { binding: null }, { binding: {} }])).toBe(false);
   });
 
   it('🔴 « Quand passer la main » ne se lit plus dans la fiche : c’est la description de l’outil (2026-11-25)', () => {
