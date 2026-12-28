@@ -252,10 +252,10 @@ describe('câblage des quotas', () => {
     const lire = (role: string | null) => limitesApiDesOffres({
       offreDe: async () => ({ droits: DROITS.base, agence: role === null ? null : { role } }),
     }).limitesApi('t1');
-    const { appelsMinute, appelsHeure } = DROITS.business.limites;
-    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure });
-    expect(await lire('marchand')).toEqual(DROITS.base.limites);
-    expect(await lire(null)).toEqual(DROITS.base.limites);
+    const { appelsMinute, appelsHeure, appelsJour } = DROITS.business.limites;
+    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure, appelsJour, creeLe: null });
+    expect(await lire('marchand')).toEqual({ ...DROITS.base.limites, creeLe: null });
+    expect(await lire(null)).toEqual({ ...DROITS.base.limites, creeLe: null });
   });
 
   it('🔴 le serveur de production donne une alerte Telegram aux quotas', () => {
