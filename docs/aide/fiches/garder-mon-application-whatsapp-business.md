@@ -90,6 +90,11 @@ quand vous répondez depuis la console.
 Le nom et la photo de votre numéro se règlent dans l'application, sur votre téléphone. Et vous payez Meta avec votre
 carte : la ligne de crédit n'est pas possible avec l'application.
 
+**Bon à savoir.** Un client vous écrit depuis Cuba, l'Iran, la Corée du Nord, la Syrie ou l'une de trois régions
+d'Ukraine (Crimée, Donetsk, Louhansk) ? Meta n'ouvre pas sa plateforme à ces pays : son message reste dans votre
+application, il n'arrive pas dans Messaging Me, et ni un agent IA ni un scénario ne peuvent lui répondre. Répondez-lui
+depuis l'application : votre réponse, elle, apparaît dans Messaging Me.
+
 **Bon à savoir.** Bloqué ? Notre numéro WhatsApp s'affiche sous le bouton qui ouvre la fenêtre de Meta : touchez-le, votre
 message est prêt à partir. Notre assistant IA vous répond et vous guide un geste à la fois. Envoyez-lui une capture de l'écran
 où vous êtes : il la lit. S'il ne trouve pas, il passe la main à notre équipe.

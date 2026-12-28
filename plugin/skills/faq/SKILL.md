@@ -221,6 +221,14 @@ They hide their number in WhatsApp, which does not pass it on. Instead, they car
 
 Il cache son numéro dans WhatsApp, qui ne le transmet pas. À la place, il porte un identifiant WhatsApp (BSUID) qui commence par le code de son pays, par exemple « TR.1862640498115478 ». Dans Claude, `list_conversations` le montre à la place du numéro, et `get_contact` le rend en bsuid ; dans l’API, GET /v1/conversations rend contact.phone à null et contact.bsuid. Vous lui répondez comme à n’importe qui, dans les 24 h qui suivent son dernier message (`reply_in_open_window`, ou POST /v1/messages/whatsapp avec contactId ou bsuid). S’il vous avait déjà écrit avec son numéro visible, il peut avoir une seconde fiche, sous cet identifiant.
 
+## A customer from Syria, Cuba or Iran writes to me and their message does not arrive.
+
+Meta does not open its WhatsApp Business platform to users in Cuba, Iran, North Korea, Syria and three regions of Ukraine (Crimea, Donetsk, Luhansk). Meta does not pass their messages on to us: neither the Inbox nor `list_conversations` shows them, and neither an AI agent, nor a scenario, nor `reply_in_open_window` can reply to them. If you kept your WhatsApp Business app, the message shows there: reply there, and your reply does show in Messaging Me. It is neither a setting of your workspace nor an outage, and customers from other countries are not affected. Meta’s list: https://developers.facebook.com/documentation/business-messaging/whatsapp/support
+
+**FR · Un client de Syrie, de Cuba ou d’Iran m’écrit et son message n’arrive pas.**
+
+Meta n’ouvre pas sa plateforme WhatsApp Business aux utilisateurs de Cuba, d’Iran, de Corée du Nord, de Syrie et de trois régions d’Ukraine (Crimée, Donetsk, Louhansk). Meta ne nous transmet pas leurs messages : ni l’Inbox ni `list_conversations` ne les montrent, et ni un agent IA, ni un scénario, ni `reply_in_open_window` ne peuvent leur répondre. Si vous avez gardé votre application WhatsApp Business, le message y apparaît : répondez-y, et votre réponse, elle, s’affiche dans Messaging Me. Ce n’est ni un réglage de votre espace ni une panne, et les clients des autres pays ne sont pas concernés. La liste de Meta : https://developers.facebook.com/documentation/business-messaging/whatsapp/support
+
 ## The verification code does not arrive.
 
 **With a number provided by Messaging Me**, the code is captured for you: it shows on the connection page, and Claude shows it too (`watch_whatsapp_connection`).

@@ -70,6 +70,8 @@ const jourDesPlafonds = (langue: 'fr' | 'en'): string => new Date(`${PLAFOND_JOU
   .toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** La grille officielle de Meta : la FAQ la cite, les pages du centre composées de sources en font un bouton. */
 export const GRILLE_META = 'https://developers.facebook.com/docs/whatsapp/pricing';
+/** Les pays que Meta exclut de sa plateforme, à la section « Country restrictions » de sa page support. */
+const PAYS_EXCLUS_META = 'https://developers.facebook.com/documentation/business-messaging/whatsapp/support';
 /** Les étapes chez Meta, de la même source que la console et que Claude (`web/lib/partage/etapes-meta.ts`). */
 const enUnBloc = (etapes: ReadonlyArray<{ fr: string; en: string }>, langue: 'fr' | 'en'): string =>
   etapes.map((e, i) => `${i + 1}) ${e[langue]}`).join('\n');
@@ -284,6 +286,17 @@ export const FAQ: readonly EntreeFaq[] = [
       en: 'They hide their number in WhatsApp, which does not pass it on. Instead, they carry a WhatsApp ID (BSUID) that starts with their country code, for example “TR.1862640498115478”. In Claude, list_conversations shows it in place of the number, and get_contact returns it as bsuid; in the API, GET /v1/conversations returns contact.phone as null and contact.bsuid. You reply to them like anyone else, within 24 hours of their last message (reply_in_open_window, or POST /v1/messages/whatsapp with contactId or bsuid). If they had already written to you with their number visible, they may have a second record, under this ID.',
     },
     source: 'src/webhooks/parse.ts (expediteurDuMessage) ; src/api/conversations-v1.pg.ts (contact.bsuid) ; src/mcp/outils.ts (list_conversations, get_contact) ; docs/aide/fiches/repondre-dans-l-inbox.md (« Quand un client cache son numéro »)',
+  },
+  {
+    id: 'pays-non-couverts',
+    question: { fr: 'Un client de Syrie, de Cuba ou d’Iran m’écrit et son message n’arrive pas.', en: 'A customer from Syria, Cuba or Iran writes to me and their message does not arrive.' },
+    reponse: {
+      fr: `Meta n’ouvre pas sa plateforme WhatsApp Business aux utilisateurs de Cuba, d’Iran, de Corée du Nord, de Syrie et de trois régions d’Ukraine (Crimée, Donetsk, Louhansk). Meta ne nous transmet pas leurs messages : ni l’Inbox ni list_conversations ne les montrent, et ni un agent IA, ni un scénario, ni reply_in_open_window ne peuvent leur répondre. Si vous avez gardé votre application WhatsApp Business, le message y apparaît : répondez-y, et votre réponse, elle, s’affiche dans Messaging Me. Ce n’est ni un réglage de votre espace ni une panne, et les clients des autres pays ne sont pas concernés. La liste de Meta : ${PAYS_EXCLUS_META}`,
+      en: `Meta does not open its WhatsApp Business platform to users in Cuba, Iran, North Korea, Syria and three regions of Ukraine (Crimea, Donetsk, Luhansk). Meta does not pass their messages on to us: neither the Inbox nor list_conversations shows them, and neither an AI agent, nor a scenario, nor reply_in_open_window can reply to them. If you kept your WhatsApp Business app, the message shows there: reply there, and your reply does show in Messaging Me. It is neither a setting of your workspace nor an outage, and customers from other countries are not affected. Meta’s list: ${PAYS_EXCLUS_META}`,
+    },
+    // Deux moitiés, de deux sources : la page de Meta dit que ces utilisateurs ne reçoivent rien de la plateforme ; que
+    // leurs messages ENTRANTS ne nous arrivent pas est notre mesure (numéros syriens, en coexistence), pas son texte.
+    source: `Page support de Meta, « Country restrictions » (${PAYS_EXCLUS_META}, relue le 2026-12-28) ; mesure en production du 2026-12-28 sur des numéros syriens en coexistence : aucun message reçu, les échos de l’application et leurs accusés arrivent ; docs/aide/fiches/garder-mon-application-whatsapp-business.md (son encadré)`,
   },
   {
     id: 'code-de-verification',

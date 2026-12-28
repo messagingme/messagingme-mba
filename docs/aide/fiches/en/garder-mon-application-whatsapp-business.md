@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: addcd0
+traduit_de: 0747ae
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -79,6 +79,11 @@ from the console.
 
 Your number’s name and photo are set in the app, on your phone. And you pay Meta with your card: the credit line is not
 possible with the app.
+
+**Good to know.** Is a customer writing to you from Cuba, Iran, North Korea, Syria or one of three regions of Ukraine
+(Crimea, Donetsk, Luhansk)? Meta does not open its platform to these countries: their message stays in your app, it
+does not reach Messaging Me, and neither an AI agent nor a scenario can reply to them. Reply to them from the app: your
+reply does show in Messaging Me.
 
 **Good to know.** Stuck? Our WhatsApp number shows below the button that opens Meta’s window: tap it, your message is ready
 to send. Our AI assistant answers and guides you one step at a time. Send it a screenshot of the screen you are on: it
