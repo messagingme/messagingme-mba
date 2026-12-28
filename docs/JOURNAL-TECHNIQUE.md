@@ -20,7 +20,45 @@ remplace, sans `continue-on-error`.
 - 🔴 **Trouvé en l'essayant : gitleaks échoue ouvert.** Une référence inconnue ou un dossier que git refuse de lire donnent
   « 0 commits scanned », « no leaks found » et le code 0. L'étape lit donc son journal et refuse ces deux cas.
 - Essayé sur l'étape telle qu'écrite dans le workflow : dépôt actuel vert ; secret factice, historique illisible et somme fausse
-  rouges, la valeur factice absente de toute sortie.
+  rouges, la valeur factice absente de toute sortie. Rejoué chez GitHub : la branche d'essai rend le job `securite` rouge en
+  citant l'empreinte (run 52284879049), l'étape y prend 17 secondes. La branche est supprimée.
+
+## 2026-12-28 : la réception des e-mails ouverte chez Cloudflare, et un Worker que notre propre API refusait
+
+Julien a fait les gestes de `DEPLOY.md` (« La réception des e-mails ») sur les deux zones, puis posé le secret du conteneur à
+11 h 46. Le menu de Cloudflare avait changé de nom depuis la rédaction, et le poste refuse les scripts : les deux sont corrigés.
+
+- **Le premier essai est resté sans réponse.** Un e-mail à une adresse inconnue devait revenir avec notre phrase de refus : rien,
+  un quart d'heure après. Le Worker et le conteneur avaient bien chacun leur secret.
+- **Une fausse piste, écartée par une mesure.** Dans un terminal en UTF-8, PowerShell 5.1 ajoute trois octets (`efbbbf`) devant ce
+  qu'il passe à un programme, et chaque signature serait fausse. Reproduit, mais pas dans le terminal de Julien (page de code 850).
+  Le script s'en protège quand même.
+- **La cause.** Le conteneur de l'API est privé : il n'accepte que le jeton posé par la règle de Cloudflare. Or un Worker qui appelle
+  une adresse de sa propre zone va droit à l'origine, sans passer par les règles (doc de Cloudflare, « Global fetch() strictly
+  public »). Il arrivait donc sans jeton, et le conteneur répond 403 dans ce cas. Le 403 a été mesuré sur le conteneur en direct,
+  pas lu sur le premier message : l'écoute du Worker n'était pas encore branchée.
+- **Le correctif** : `compatibility_flags = ["global_fetch_strictly_public"]`. Redéposé à 12 h 11, les deux e-mails d'essai suivants,
+  un par zone, sont traités du premier coup, sans erreur (128 et 241 ms, 1 ms de calcul).
+- **Ce que les tests ne pouvaient pas voir** : ils appellent le Worker avec un faux `fetch`. Le trajet entre deux machines de
+  Cloudflare n'existe qu'en production, d'où le geste 6 de `DEPLOY.md`, un e-mail par zone.
+- **Reste** : l'essai réel complet, puis les fiches d'aide.
+
+## 2026-12-28 : un entrant absent, et les pays que Meta exclut de sa plateforme
+
+Un client en coexistence signale un message visible dans son application WhatsApp Business, absent de Messaging Me, et un
+agent IA muet. Ni panne ni porte à nous : la personne écrivait depuis un numéro syrien, et Meta n'a rien envoyé au webhook.
+
+- **Comment on l'a su.** `webhook_events` ne tranche pas entre « Meta n'a rien livré » et « une porte l'a écarté », parce que
+  la porte d'un espace plein et celle d'un numéro délié retirent le message AVANT ce journal. La file `webhook` de pg-boss,
+  elle, garde le payload entier une huitaine de jours : rien n'y nommait cette personne avant l'écho de la réponse du marchand.
+- **La règle, et sa limite.** Sur les numéros syriens de tous les espaces, aucun message reçu, alors que les échos de
+  l'application et leurs accusés arrivent. La page support de Meta (« Country restrictions ») exclut Cuba, l'Iran, la Corée du
+  Nord, la Syrie, la Crimée, Donetsk et Louhansk, mais ne parle que des messages envoyés vers leurs utilisateurs : que leurs
+  entrants ne soient pas transmis est notre mesure, faite sur la Syrie seulement.
+- **Livré.** `6ba1cd5bf` : l'entrée de FAQ `pays-non-couverts` et un encadré de la fiche « Garder mon application WhatsApp
+  Business », en trois langues, le plugin en 0.3.163. CI verte (52274855357). Relecture : 0 rouge, 8 jaunes, au backlog. En
+  production sur `af6f8f9e3` par le run 52281510081, `migration=aucune` ; plugin publié par le run 52283033761, à 12 h 14.
+
 
 ## 2026-12-28 : le calculateur porte ses prix dans la page, et « MCP WhatsApp » devient un guide
 

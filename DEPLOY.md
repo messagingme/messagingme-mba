@@ -581,22 +581,33 @@ le poste à `https://api.messagingme.app/webhooks/email-entrant`. Offre gratuite
 
 ### Les gestes uniques de Julien, dans cet ordre
 
-1. **Sur chaque zone** (la nôtre, et celle des agences) : Cloudflare > Email > Email Routing, l'activer, puis ajouter le
-   sous-domaine `reponses` (Settings > Subdomains). Cloudflare pose lui-même les enregistrements MX et SPF du sous-domaine.
-2. **Déposer le Worker** : `ops/cloudflare/reception-email/deposer.ps1`, dans PowerShell. Il dépose le Worker, tire un
-   secret, le lui donne, et le laisse dans le presse-papiers. Il n'est ni affiché ni écrit sur le disque.
-3. **Sur chaque zone** : Email Routing > Routing rules, une adresse personnalisée `reponse@reponses.<domaine>`, action
-   « Send to a Worker », `reception-email` ; puis, dans Settings, activer les sous-adresses (les adresses « + »).
+1. **Sur chaque zone** (la nôtre, et celle des agences) : Cloudflare > Compute > Email Service > Email Routing, « Onboard
+   Domain », puis le domaine > Settings > Subdomains, ajouter `reponses`. Cloudflare pose lui-même les MX et le SPF.
+2. **Déposer le Worker** : `npx --yes wrangler@4 login`, puis
+   `powershell -NoProfile -ExecutionPolicy Bypass -File ops/cloudflare/reception-email/deposer.ps1` (le poste refuse sinon
+   un script). Il dépose le Worker, tire un secret, le lui donne, et le laisse dans le presse-papiers, sans l'afficher.
+3. **Sur chaque zone** : Routing rules > « Create routing rule », `reponse` sur `reponses.<domaine>`, action « Send to a
+   Worker », `reception-email` ; puis, dans Settings, activer « Subaddressing » (les adresses « + »).
 4. **Vérifier que les deux domaines reçoivent** : `Resolve-DnsName -Type MX reponses.<domaine>` rend les serveurs de
    Cloudflare, pour les deux zones.
 5. **Coller le secret** dans `EMAIL_ENTRANT_SECRET`, sur le conteneur de l'API seulement, comme ses autres secrets.
+6. **Prouver la chaîne** : un e-mail à `reponse+essai@reponses.<domaine>`, une fois par zone. L'adresse n'existe pas : l'avis
+   de non-remise « This address no longer accepts replies » prouve d'un coup les MX, la règle, le Worker, le secret et l'API.
 
 🔴 **Le secret en DERNIER.** Tant qu'il est vide, aucune boîte ne peut allumer « Recevoir les réponses dans l'Inbox »,
 donc aucun e-mail ne part avec une adresse de réponse. Posé avant que les deux domaines reçoivent, il laisserait partir
 des e-mails dont la réponse serait refusée.
 
 ⚠️ Relancer `deposer.ps1` change le secret du Worker : celui du conteneur se recolle aussitôt, sinon chaque réponse
-est refusée (401) et son expéditeur reçoit un avis de non-remise au bout des essais de Cloudflare.
+est refusée (401). Pour redéposer le code SEUL, le secret gardé : `npx --yes wrangler@4 deploy --config <wrangler.toml>`.
+
+🔴 **Quand l'API refuse le Worker, l'expéditeur n'en sait rien sur le moment** : aucun avis un quart d'heure après (2026-12-28).
+Pour lire ce que l'API répond : `npx --yes wrangler@4 tail reception-email --format json` (`CLOUDFLARE_ACCOUNT_ID` posé si
+le compte en a plusieurs), puis renvoyer un message ; `statut 401` dit le secret, `statut 403` le jeton d'origine.
+
+🔴 **`global_fetch_strictly_public` (`wrangler.toml`) ne se retire pas.** L'API est dans la zone d'où viennent les e-mails : sans
+ce réglage, Cloudflare envoie l'appel du Worker droit à l'origine, sans la règle « Jeton d'origine api », et le conteneur
+privé le refuse.
 
 ### Couper
 

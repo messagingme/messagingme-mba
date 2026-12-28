@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error : le Worker est un module JavaScript nu, déposé tel quel chez Cloudflare.
 import worker, { REFUS, TAILLE_MAX, entetesSignes } from '../ops/cloudflare/reception-email/worker.js';
@@ -123,5 +124,21 @@ describe('ce que le Worker fait de la réponse de notre API', () => {
 
   it('les phrases de refus sont en ASCII : un serveur peut tronquer ou refuser le reste', () => {
     for (const p of Object.values(REFUS as Record<string, string>)) expect(p).toMatch(/^[\x20-\x7e]+$/);
+  });
+});
+
+describe('le dépôt du Worker', () => {
+  const lire = (f: string): string => readFileSync(new URL(`../ops/cloudflare/reception-email/${f}`, import.meta.url), 'utf8');
+
+  it('🔴 il appelle l\'API par la porte de Cloudflare : droit à l\'origine, il arriverait sans le jeton d\'origine (403)', () => {
+    expect(lire('wrangler.toml')).toMatch(/^compatibility_flags = \["global_fetch_strictly_public"\]$/m);
+    // Une clé posée après une table TOML lui appartiendrait, et le réglage serait ignoré.
+    expect(lire('wrangler.toml').split(/^\[/m)[0]).toContain('compatibility_flags');
+  });
+
+  it('le secret part sans octets de tête : PowerShell en ajoute trois dans un terminal en UTF-8', () => {
+    const s = lire('deposer.ps1');
+    expect(s.indexOf('[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false')).toBeGreaterThan(-1);
+    expect(s.indexOf('[Console]::InputEncoding')).toBeLessThan(s.indexOf('secret put'));
   });
 });

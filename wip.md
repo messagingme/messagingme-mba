@@ -18,21 +18,19 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## L'E-MAIL ALLER-RETOUR DU BUSINESS (EN PRODUCTION LE 2026-12-27, ÉTEINT ; RESTENT CLOUDFLARE, LE SECRET ET L'ESSAI RÉEL)
+## L'E-MAIL ALLER-RETOUR DU BUSINESS (EN PRODUCTION LE 2026-12-27, RÉCEPTION OUVERTE LE 2026-12-28 ; RESTE L'ESSAI RÉEL)
 
 Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`, migration 0394 (appliquée seule, avant le code : récit au journal). Un contact répond à
 l'e-mail d'un scénario, sa réponse arrive dans sa conversation de l'Inbox, l'équipe lui répond par e-mail. Reste :
-- les gestes de Julien chez Cloudflare et le secret du conteneur, dans l'ordre de `DEPLOY.md` § « La réception des
-  e-mails ». Tant que le secret est vide, rien ne change pour personne : l'interrupteur d'une boîte ne s'allume pas ;
-- trois mesures à faire le Worker déposé : ce que lit l'expéditeur quand le Worker échoue, le temps de calcul d'un
-  message de 15 Mo dans l'offre gratuite, et le verdict SPF et DKIM d'une réponse reçue ;
+- deux mesures à faire pendant l'essai : le temps de calcul d'un message de 15 Mo dans l'offre gratuite, et le verdict SPF
+  et DKIM d'une réponse reçue ;
 - l'essai réel sur SANDBOX (`docs/prive/ESSAIS-REELS.md`) : un scénario envoie un e-mail, on y répond depuis une vraie
   messagerie avec une pièce jointe, la réponse arrive dans l'Inbox, on répond de là, et la réponse retombe dans le même
   fil de la messagerie ;
 - les trois fiches d'aide (« Répondre à un client dans l'Inbox », « Le bloc Envoi de mail », « Envoyer un e-mail depuis un
   scénario ») et leurs pages du site, en français, anglais et portugais : écrites, mises de côté jusqu'à l'essai réel
-  (`docs/prive/outils/reception-email/aide-apres-essai.patch`), parce que le réglage ne se voit pas tant que le secret
-  n'est pas posé. Leur empreinte suit déjà `features.md`.
+  (`docs/prive/outils/reception-email/aide-apres-essai.patch`), parce que le réglage ne se voyait pas avant la pose du
+  secret. Leur empreinte suit déjà `features.md`.
 
 ## L'ENVIE DE SOLO À L'INSCRIPTION (EN PRODUCTION LE 2026-12-27 ; RESTENT LA RELECTURE EN BASE ET L'ESSAI RÉEL)
 

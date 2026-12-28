@@ -5,6 +5,9 @@ name = "reception-email"
 main = "worker.js"
 compatibility_date = "2026-12-25"
 workers_dev = false
+# 🔴 L'API est dans la zone d'où viennent les e-mails : sans ce réglage, le Worker l'appelle droit à l'origine, sans passer par la règle
+# de Cloudflare qui pose le jeton d'origine, et le conteneur privé répond 403 à chaque message.
+compatibility_flags = ["global_fetch_strictly_public"]
 
 [vars]
 API_URL = "https://api.messagingme.app"
