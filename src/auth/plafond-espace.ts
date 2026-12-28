@@ -194,7 +194,7 @@ export interface SourceLimitesApi {
   limitesApi(tenantId: string): Promise<LimitesApiOffre>;
 }
 
-type OffreLimitee = { readonly droits: { readonly limites: LimitesApiOffre }; readonly agence: { readonly role: string } | null; readonly creeLe?: Date | null };
+type OffreLimitee = { readonly droits: { readonly limites: LimitesApiOffre }; readonly agence?: { readonly role: string } | null; readonly creeLe?: Date | null };
 /**
  * La source sur les offres du serveur : l'offre de l'espace et ses limites. Une agence, en Free, appelle pour TOUS ses clients
  * (`X-Client-Id`, et Claude) : son débit est celui d'une Business, à la minute, à l'heure et au jour.

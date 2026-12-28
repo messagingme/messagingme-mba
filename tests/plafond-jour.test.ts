@@ -23,7 +23,7 @@ import type { CompteurDebit } from '../src/db/debit';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
 import { sha256Hex } from '../src/lib/signature';
 import { config } from '../src/config';
-import { cleApiDeTest, aucunJetonOauth } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
 import { plafondGlobalEteint } from './aide/plafonds';
 
 /**
@@ -297,7 +297,7 @@ describe('la garde de clé remet le plafond du jour à la route `/mcp`, et à el
 
   function garde() {
     const { p, h, compteur } = plafond();
-    const g = makeRequireApiKey(new FauxCles(), { espace: p, relais: new RateLimiter(1000, 60_000, h.now) }, new RateLimiter(1000, 60_000, h.now), aucunJetonOauth);
+    const g = makeRequireApiKey(new FauxCles(), { espace: p, relais: new RateLimiter(1000, 60_000, h.now) }, new RateLimiter(1000, 60_000, h.now), aucunJetonOauth, aucunClient);
     return { g, h, compteur };
   }
 
