@@ -28,6 +28,14 @@
     "pt": "O acesso à API da Meta é gratuito, e o plano Free da Messaging Me também, sem limite de tempo. O que a Meta cobra são as mensagens, conforme a tabela dela por país e por categoria."
   },
   {
+    "fr": "L’accès à l’API de Meta est gratuit, et la formule Free de Messaging Me aussi, sans limite de durée. Ce que Meta facture, ce sont les messages, selon sa grille par pays et par catégorie. Les cinq offres gratuites officielles, comparées.",
+    "pt": "O acesso à API da Meta é gratuito, e o plano Free da Messaging Me também, sem limite de tempo. O que a Meta cobra são as mensagens, conforme a tabela dela por país e por categoria. Os cinco planos gratuitos oficiais, comparados."
+  },
+  {
+    "fr": "Les cinq offres gratuites officielles, comparées",
+    "pt": "Os cinco planos gratuitos oficiais, comparados"
+  },
+  {
     "fr": "Envoyez un modèle quand un client prend rendez-vous dans votre application, créez ou mettez à jour sa fiche avec son consentement, et recevez sa réponse par un webhook signé.",
     "pt": "Envie um modelo quando um cliente marca um horário na sua aplicação, crie ou atualize a ficha do cliente com o consentimento dele e receba a resposta por um webhook assinado."
   },

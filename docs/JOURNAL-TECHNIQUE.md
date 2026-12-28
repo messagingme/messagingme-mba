@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : le comparatif « API WhatsApp gratuite » lié depuis tout le site
+
+Accord de Julien du jour, sur la proposition 4 de l'agent SEO et GEO. Le comparatif n'était lié, dans chaque langue, que depuis la
+liste des guides. Il l'est désormais depuis le pied de page (toutes les pages), la réponse « Existe-t-il une API WhatsApp
+gratuite ? » de la page API, l'appel final des tarifs et la page développeurs (carte et liste balisée), en français, anglais et
+portugais. Aucune page nouvelle. À re-mesurer le 25 janvier 2027 : affichages et place des trois pages dans Search Console.
+
+- ⚠️ Vu en route : dans une page développeurs, le premier `itemListElement` est celui du fil d'Ariane, pas de la liste. Une
+  renumérotation qui vise « le premier » laisse la nouvelle entrée sans rang ; aucun test ne vérifie la suite des rangs.
+
 ## 2026-12-27 : l'e-mail aller-retour du Business, et la migration 0394 partie seule
 
 Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`. Un contact répond à l'e-mail d'un scénario, sa réponse arrive
