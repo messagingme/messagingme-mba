@@ -262,6 +262,13 @@ administrateurs. Un écho déjà dans une conversation de l'espace ne refait rie
 `reaction` ne sont que journalisés ; un média s'inscrit sous sa légende ou `[type]`, sans téléchargement. Du lot 1 de la
 coexistence au 2026-12-14, ces échos n'allaient qu'au journal brut (`webhook_events`, clé `standby:<wamid>`).
 
+🔴 **UN CLIENT D'UN PAYS QUE META EXCLUT N'ARRIVE PAS PAR LE WEBHOOK, ET SEUL L'ÉCHO DU MARCHAND LE FAIT NAÎTRE.** Cuba, Iran, Corée du
+Nord, Syrie, Crimée, Donetsk, Louhansk (page support de Meta, « Country restrictions »). En coexistence, son message reste dans
+l'application WhatsApp Business ; quand le marchand y répond, l'écho crée la fiche et la conversation, avec cette seule réponse.
+Mesuré sur des numéros syriens ; Meta n'écrit que la moitié sortante (ces utilisateurs ne reçoivent rien de la plateforme).
+Devant un « entrant absent », la file `webhook` de pg-boss dit ce que Meta a livré, avant toute porte ; `webhook_events` ne le
+dit pas, la porte d'un espace plein et celle d'un numéro délié retirant le message avant lui.
+
 🔴 **QUAND META COUPE LA COEXISTENCE, LE NUMÉRO EST DÉLIÉ ET MARQUÉ COUPÉ.** Meta coupe la liaison entre l'application et
 l'API (par exemple après environ 14 jours sans ouvrir l'application) et l'annonce par `account_update` (`PARTNER_REMOVED`,
 sa raison dans `disconnection_info.reason`, ou `ACCOUNT_OFFBOARDED`). L'étape `coupuresCoexistence` de `handleWebhookJob`

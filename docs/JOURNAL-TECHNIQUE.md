@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : un entrant absent, et les pays que Meta exclut de sa plateforme
+
+Un client en coexistence signale un message visible dans son application WhatsApp Business, absent de Messaging Me, et un
+agent IA muet. Ni panne ni porte à nous : la personne écrivait depuis un numéro syrien, et Meta n'a rien envoyé au webhook.
+
+- **Comment on l'a su.** `webhook_events` ne tranche pas entre « Meta n'a rien livré » et « une porte l'a écarté », parce que
+  la porte d'un espace plein et celle d'un numéro délié retirent le message AVANT ce journal. La file `webhook` de pg-boss,
+  elle, garde le payload entier une huitaine de jours : rien n'y nommait cette personne avant l'écho de la réponse du marchand.
+- **La règle, et sa limite.** Sur les numéros syriens de tous les espaces, aucun message reçu, alors que les échos de
+  l'application et leurs accusés arrivent. La page support de Meta (« Country restrictions ») exclut Cuba, l'Iran, la Corée du
+  Nord, la Syrie, la Crimée, Donetsk et Louhansk, mais ne parle que des messages envoyés vers leurs utilisateurs : que leurs
+  entrants ne soient pas transmis est notre mesure, faite sur la Syrie seulement.
+- **Livré.** `6ba1cd5bf` : l'entrée de FAQ `pays-non-couverts` et un encadré de la fiche « Garder mon application WhatsApp
+  Business », en trois langues, le plugin en 0.3.163. CI verte (52274855357). Relecture : 0 rouge, 8 jaunes, au backlog. En
+  production sur `af6f8f9e3` par le run 52281510081, `migration=aucune` ; plugin publié par le run 52283033761, à 12 h 14.
+
 ## 2026-12-28 : le calculateur porte ses prix dans la page, et « MCP WhatsApp » devient un guide
 
 Accord de Julien du jour, sur les propositions 1 et 2 de l'agent SEO et GEO.

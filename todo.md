@@ -1,5 +1,24 @@
 # todo.md : backlog
 
+## 🟡 Les pays que Meta exclut de sa plateforme : ce que la relecture du texte a laissé (2026-12-28)
+
+L'entrée `pays-non-couverts` de la FAQ (`src/aide/faq.ts`) et l'encadré de la fiche « Garder mon application WhatsApp
+Business ». À reprendre ensemble, en trois langues, avec le prochain lot qui touche la FAQ ou cette fiche
+(`plugin:generer`, puis `vitrine:aide`, `vitrine:portugais`, et une montée de version du plugin).
+
+- **Le texte affirme plus que la mesure** : « Meta ne nous transmet pas leurs messages » vaut pour les sept pays et régions,
+  et seuls des numéros syriens ont été mesurés. La page de Meta ne parle que des messages envoyés VERS ces personnes. Le dire
+  plus prudemment, ou mesurer un autre pays quand un cas se présente.
+- **Il manque la moitié que Meta documente** : ni un modèle ni une campagne n'atteignent ces personnes (code 130497, déjà
+  expliqué par `web/lib/erreurs-meta.ts`).
+- **« Votre réponse, elle, s'affiche dans Messaging Me » est faux dans un espace plein** : l'écho vers un inconnu y est écarté
+  (`src/webhooks/echos-coexistence.ts`), et ces clients sont toujours des inconnus au premier échange.
+- **Portugais** : « uma das três regiões da Ucrânia » dit que l'Ukraine n'en a que trois ; écrire « uma de três regiões »
+  (`scripts/vitrine/portugais/aide-2.json`).
+- **Le comparatif « API WhatsApp gratuite »**, vu dans la même relecture : il donne à notre Free « 100 contacts et 1 000
+  modèles par mois » sans ses appels par heure et par jour, et la conseille pour « beaucoup d'échanges ». Le lien « Les cinq
+  offres gratuites officielles, comparées » laisse croire qu'il n'y en a que cinq, quand la page dit sa liste non exhaustive.
+
 ## 🟡 Les plafonds d'appels de la Free et du Solo : la transition à retirer, et ce que le lot serveur a laissé (2026-12-27)
 
 Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
