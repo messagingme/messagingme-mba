@@ -198,14 +198,16 @@ describe('ce qui attend un clic, et ce qui n’en attend pas', () => {
     expect(DROITS_CLE_APPLICATION).toContain('sends:create');
   });
 
-  it('🔴 un achat : un clic ou une page de paiement, sauf le passage entre Solo et Pro', () => {
-    expect(PHRASES_CONSENTEMENT.achat[0]).toMatch(/ce clic ou votre paiement, sauf un passage entre Solo et Pro/);
-    // Rendre ou garder le numéro à la fin de la formule n'achète rien : c'est le seul outil de vente sans clic ni page.
+  it('🔴 un achat : un clic ou une page de paiement, le passage entre Solo et Pro compris', () => {
+    // « Ce clic » est celui de la phrase d'avant, dans la console.
+    expect(PHRASES_CONSENTEMENT.clic[0]).toMatch(/attend votre clic dans la console/);
+    expect(PHRASES_CONSENTEMENT.achat).toEqual(['Un achat attend ce clic ou votre paiement.', 'A purchase waits for that click or for your payment.']);
+    // Rendre le numéro fourni à la fin de la formule, ou revenir sur ce choix : c'est le seul outil de vente sans clic ni page.
     for (const nom of OUTILS_QUI_VENDENT) {
       if (nom !== 'return_number_at_plan_end') expect(auClic(nom) || /Stripe|\bURL\b/.test(outil(nom).description), nom).toBe(true);
     }
-    expect(auClic('subscribe_pro')).toBe(false);
-    expect(outil('subscribe_pro').description).toMatch(/upgrades it to Pro right away, the difference charged pro rata/);
+    expect(auClic('subscribe_pro')).toBe(true);
+    expect(outil('subscribe_pro').description).toMatch(/nothing is charged before an administrator clicks the button of go_live/);
   });
 
   it('🔴 l’achat ne s’annonce qu’à un client dont on sait qu’il peut acheter', () => {

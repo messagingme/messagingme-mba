@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cibleDeLEcriture, CIBLES_DES_ECRITURES, ECRITURES_A_CARTOGRAPHIER } from '../src/csm/console/cibles';
-import { creerExecuteurCsm } from '../src/csm/console/executeur';
-import { ACCORDS_LUS_EN_BASE, raisonDAccord, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
+import { filSchema, raisonDAccord, type EntreeFil, type EntreeOutil } from '../src/csm/console/fil';
 import { ECRITURES_QUI_OUVRENT_STRIPE, LIGNE_PAGE_STRIPE, pageStripeDeLEcriture } from '../src/csm/console/page-stripe';
 import { accorder, ecrireMessage, vueDeLaSeance } from '../src/csm/console/pas';
 import { methode } from '../src/csm/methode';
 import { modelesParDestinataire, cleDuModele } from '../src/documents/entete';
-import { OUTILS, type DepsMcp } from '../src/mcp/outils';
+import { OUTILS } from '../src/mcp/outils';
 import { OFFRES_RECHARGE } from '../src/stripe/offres';
 import { OFFRES_WHATSAPP } from '../src/stripe/offres-whatsapp';
 import { LIBELLE_PAGE_STRIPE, PAGE_STRIPE_VIE_MS, pageDeStripe, PORTAIL_STRIPE_VIE_MS } from '../web/lib/partage/page-stripe';
@@ -41,6 +40,12 @@ async function appeler(m: Monte, nom: string, valeur: unknown, args: Record<stri
   await tour(m, qui);
   return qui;
 }
+/** Ce que `subscribe_pro` rend à un espace qui paie déjà l'autre formule (`tests/changement-de-formule.test.ts`). */
+const OUI = 'a3bb189e-8bf9-4888-9912-ace4e6543002';
+const CHANGEMENT_PREPARE = {
+  formule: 'pro', periodicite: 'an', debit_au_clic: true, montant_ht_eur: 490, difference_ht_eur: 340, recapitulatif: ['Votre espace passe…'],
+  go_live: { go_live_id: OUI, bouton: 'Passer en formule Pro maintenant', lien: `https://console.example/mise-en-ligne?id=${OUI}` },
+};
 const vue = async (m: Monte, qui: { seanceId: string }) => vueDeLaSeance(m.deps, (await m.seances.lire(T, U, qui.seanceId))!);
 
 describe('lot 12 : la page de Stripe, en bouton sous l’action', () => {
@@ -83,12 +88,11 @@ describe('lot 12 : la page de Stripe, en bouton sous l’action', () => {
     expect(await page()).toEqual([null]);
   });
 
-  it('🔴 rien à payer (une montée déjà réglée, une descente programmée), un refus ou une adresse illisible : aucun bouton', async () => {
+  it('🔴 rien à payer chez Stripe (un essai, un changement de formule préparé), un refus ou une adresse illisible : aucun bouton', async () => {
     const texte = JSON.stringify({ url: PAGE });
-    for (const valeur of [{ url: PAGE, facture_a_payer: false }, { url: PAGE, paiement_maintenant: false }]) {
-      expect(pageStripeDeLEcriture('subscribe_pro', valeur, texte)).toEqual({ page: null, texte: '{"url":"[adresse retirée]"}' });
-    }
-    expect(pageStripeDeLEcriture('subscribe_pro', { url: PAGE, facture_a_payer: true }, texte)?.page).toBe(PAGE);
+    expect(pageStripeDeLEcriture('subscribe_pro', { url: PAGE }, texte)?.page).toBe(PAGE);
+    // D'une formule payée à l'autre, le résultat porte un bouton du oui, et son lien n'est pas une page de Stripe.
+    expect(pageStripeDeLEcriture('subscribe_pro', CHANGEMENT_PREPARE, JSON.stringify(CHANGEMENT_PREPARE))).toBeNull();
     expect(pageStripeDeLEcriture('buy_credit', { url: 'http://checkout.stripe.com/x' }, 'x')?.page).toBeNull();
     // Un essai qui commence sans carte ne rend pas d'adresse ; un autre outil n'ouvre jamais de page.
     expect(pageStripeDeLEcriture('subscribe_pro', { essai: true }, 'x')).toBeNull();
@@ -114,50 +118,48 @@ describe('lot 12 : la page de Stripe, en bouton sous l’action', () => {
 });
 
 describe('lot 12 : rien ne se prélève sans un clic', () => {
-  /** Le Solo annuel qui passe au Pro : la formule qui vient, à la période de l'abonnement, et son prix. */
-  const PRO_ANNUEL = { formule: 'pro' as const, periodicite: 'an' as const, prix_ht_centimes: 49_000 };
-  it('🔴 un espace qui paie déjà l’autre formule : le changement attend l’accord, et part une fois accordé', async () => {
+  it('🔴 un espace qui paie déjà l’autre formule : l’outil prépare, le panneau ouvre la page du clic, sans accord ni page de Stripe', async () => {
     const m = monter();
-    m.deps.outils = { ...m.deps.outils, changementDAbonnement: async (_t, nom, args) => (nom === 'subscribe_pro' && args.formule === 'pro' ? PRO_ANNUEL : null) };
-    const qui = await appeler(m, 'subscribe_pro', { url: PAGE, facture_a_payer: false }, { formule: 'pro' });
-    const accord = (await vue(m, qui)).accord!;
-    // L'accord dit la formule, sa période et son prix : une « Pro mensuelle » annoncée ne cache pas un Pro annuel (relecture).
-    expect(accord).toMatchObject({ outil: 'subscribe_pro', raison: 'abonnement', changement: PRO_ANNUEL });
-    expect(m.appelsOutils.filter((a) => a.nom === 'subscribe_pro')).toEqual([]);
-    await accorder(m.deps, qui, accord.appel_id, true);
-    await tour(m, qui);
-    expect(m.appelsOutils.filter((a) => a.nom === 'subscribe_pro')).toHaveLength(1);
+    const qui = await appeler(m, 'subscribe_pro', CHANGEMENT_PREPARE, { formule: 'pro', periodicite: 'an' });
+    // Un accord dirait un prélèvement que le clic du panneau ne fait pas : la page du oui dit le prix, et son bouton débite.
+    expect((await vue(m, qui)).accord).toBeNull();
+    const sortie = sortieDe(await filDe(m, qui), 'subscribe_pro');
+    expect(sortie).toMatchObject({ erreur: false, page_stripe: null, go_live: OUI, montrer: 'mise-en-ligne-bouton' });
+    expect(sortie.emmener).toContain(OUI);
+    expect(sortie.resultat).not.toContain(LIGNE_PAGE_STRIPE);
   });
 
-  it('🔴 l’abonnement illisible demande l’accord, et le journal le dit', async () => {
-    const m = monter();
-    m.deps.outils = { ...m.deps.outils, changementDAbonnement: async () => { throw new Error('base muette'); } };
-    const qui = await appeler(m, 'subscribe_pro', { url: PAGE });
-    expect((await vue(m, qui)).accord).toMatchObject({ outil: 'subscribe_pro', raison: 'abonnement', changement: null });
-    expect(m.journal).toContain('csm_abonnement_illisible');
-    expect(m.appelsOutils.filter((a) => a.nom === 'subscribe_pro')).toEqual([]);
-  });
-
-  it('🔴 accordé pour une autre raison, puis le Solo payé entre-temps : l’accord se redemande avec son prix', async () => {
+  it('🔴 accordé après une lecture de contacts, puis le Solo payé entre-temps : l’accord ne débite rien, il prépare le bouton', async () => {
     const m = monter();
     let paye = false;
-    m.deps.outils = { ...m.deps.outils, changementDAbonnement: async (_t, nom) => (paye && nom === 'subscribe_pro' ? PRO_ANNUEL : null) };
+    const reel = m.deps.outils.appeler;
+    m.deps.outils = { ...m.deps.outils, appeler: async (q, nom, args) => {
+      if (nom !== 'subscribe_pro') return reel(q, nom, args);
+      m.appelsOutils.push({ qui: q, nom, args });
+      const valeur = paye ? CHANGEMENT_PREPARE : { url: PAGE };
+      return { texte: JSON.stringify(valeur), erreur: false, ecran: null, valeur };
+    } };
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [appel('get_messages', { conversation_id: 'c1' })]), reponse(null, [appel('subscribe_pro', { formule: 'pro' })]), reponse('C’est fait.'));
+    m.reponses.push(reponse(null, [appel('get_messages', { conversation_id: 'c1' })]), reponse(null, [appel('subscribe_pro', { formule: 'pro' })]), reponse('Cliquez sur le bouton de la page.'));
     await ecrireMessage(m.deps, qui, 'Allez-y', null);
     await tour(m, qui);
     const premier = (await vue(m, qui)).accord!;
-    expect(premier).toMatchObject({ outil: 'subscribe_pro', raison: 'ecriture_apres_lecture', changement: null });
+    expect(premier).toMatchObject({ outil: 'subscribe_pro', raison: 'ecriture_apres_lecture' });
+    expect(m.appelsOutils.filter((a) => a.nom === 'subscribe_pro')).toEqual([]);
     paye = true;
     await accorder(m.deps, qui, premier.appel_id, true);
     await tour(m, qui);
-    expect(m.appelsOutils.filter((a) => a.nom === 'subscribe_pro')).toEqual([]);
-    const second = (await vue(m, qui)).accord!;
-    expect(second).toMatchObject({ outil: 'subscribe_pro', raison: 'abonnement', changement: PRO_ANNUEL });
-    // Accordé en connaissance du prix, il part, une fois.
-    await accorder(m.deps, qui, second.appel_id, true);
-    await tour(m, qui);
     expect(m.appelsOutils.filter((a) => a.nom === 'subscribe_pro')).toHaveLength(1);
+    expect((await vue(m, qui)).accord).toBeNull();
+    expect(sortieDe(await filDe(m, qui), 'subscribe_pro')).toMatchObject({ go_live: OUI, page_stripe: null });
+  });
+
+  it('un fil écrit quand le panneau demandait un accord pour la formule se relit toujours', () => {
+    const entree = {
+      id: 'o1', role: 'outil', appel_id: 'a1', outil: 'subscribe_pro', etat: 'a_accorder', resultat: null, ecran: null, erreur: false, emmener: null,
+      montrer: null, rendez_vous: null, go_live: null, raison: 'abonnement', changement: { formule: 'pro', periodicite: 'an', prix_ht_centimes: 49_000 }, le: '2026-12-20T10:00:00.000Z',
+    };
+    expect(filSchema.safeParse([entree]).success).toBe(true);
   });
 
   it('sans abonnement payé, la page de Stripe suffit : aucun accord de plus', async () => {
@@ -167,40 +169,15 @@ describe('lot 12 : rien ne se prélève sans un clic', () => {
     expect(sortieDe(await filDe(m, qui), 'subscribe_pro').page_stripe).toBe(PAGE);
   });
 
-  it('🔴 la lecture de l’abonnement : l’autre formule en cours, et elle seule', async () => {
-    const avec = (abonnement: unknown, devise = 'eur') => creerExecuteurCsm({ offre: { vue: async (t: string) => { expect(t).toBe('esp'); return { abonnement, devise: { code: devise } }; } } } as unknown as DepsMcp);
-    const solo = avec({ formule: 'solo', statut: 'actif', periodicite: 'an', finPrevueLe: null });
-    const change = (e: ReturnType<typeof avec>, args: Record<string, unknown>, nom = 'subscribe_pro') => e.changementDAbonnement('esp', nom, args);
-    expect(await change(solo, { formule: 'pro', periodicite: 'an' })).toEqual(PRO_ANNUEL);
-    // Résilié, il continue en Pro : l'accord le dit.
-    const resilie = avec({ formule: 'solo', statut: 'resiliation_programmee', periodicite: 'an', finPrevueLe: '2027-01-08T10:00:00.000Z' });
-    expect(await change(resilie, { formule: 'pro', periodicite: 'an' })).toEqual({ ...PRO_ANNUEL, reprise: true });
-    // Sans formule, l'outil prend le Pro.
-    expect(await change(solo, { periodicite: 'an' })).toEqual(PRO_ANNUEL);
-    // Une autre période que celle de l'abonnement : l'outil la refuse sans rien changer (`tests/stripe-pro.test.ts`).
-    expect(await change(solo, { formule: 'pro', periodicite: 'mois' })).toBeNull();
-    expect(await change(solo, { formule: 'solo', periodicite: 'an' })).toBeNull();
-    expect(await change(solo, { periodicite: 'an' }, 'buy_credit')).toBeNull();
-    const pro = avec({ formule: 'pro', statut: 'actif', periodicite: 'mois', finPrevueLe: null });
-    expect(await change(pro, { formule: 'solo', periodicite: 'mois' })).toEqual({ formule: 'solo', periodicite: 'mois', prix_ht_centimes: 1500 });
-    // Hors de l'euro, le prix de la grille dans la devise de l'espace, et cette devise pour que l'accord l'écrive.
-    const turc = avec({ formule: 'pro', statut: 'actif', periodicite: 'mois', finPrevueLe: null }, 'try');
-    expect(await change(turc, { formule: 'solo', periodicite: 'mois' })).toEqual({ formule: 'solo', periodicite: 'mois', prix_ht_centimes: 89_900, devise: 'try' });
-    // Un Pro qui rappelle l'outil sans formule n'en change pas : le portail, sans accord.
-    expect(await change(pro, { periodicite: 'mois' })).toBeNull();
-    expect(await change(avec({ formule: 'solo', statut: 'termine', periodicite: 'an' }), { periodicite: 'an' })).toBeNull();
-    expect(await change(avec(null), { periodicite: 'an' })).toBeNull();
-  });
-
-  it('🔴 les trois outils qui préparent un bouton du oui l’ouvrent, et le numéro rendu ou gardé attend toujours l’accord', () => {
-    // Qu'ils ne fassent que préparer se teste à leur source (`tests/mise-en-ligne-offre.test.ts`, `tests/mcp-serveur.test.ts`).
-    const parLeOui = ['change_plan_quantity', 'start_pro_now', 'set_pro_cancellation'];
+  it('🔴 les quatre outils qui préparent un bouton du oui l’ouvrent, et le numéro rendu ou gardé attend toujours l’accord', () => {
+    // Qu'ils ne fassent que préparer se teste à leur source (`tests/mise-en-ligne-offre.test.ts`, `tests/changement-de-formule.test.ts`).
+    const parLeOui = ['change_plan_quantity', 'start_pro_now', 'set_pro_cancellation', 'subscribe_pro'];
     for (const nom of parLeOui) {
-      expect(cibleDeLEcriture(nom, {}, { go_live: { go_live_id: 'a3bb189e-8bf9-4888-9912-ace4e6543002' } })?.chemin, nom).toContain('a3bb189e-8bf9-4888-9912-ace4e6543002');
+      expect(cibleDeLEcriture(nom, {}, { go_live: { go_live_id: OUI } })?.chemin, nom).toContain(OUI);
     }
     expect(raisonDAccord('return_number_at_plan_end', [], { rendre: false })).toBe('abonnement');
     expect(raisonDAccord('return_number_at_plan_end', [], { rendre: true })).toBe('abonnement');
-    expect([...ACCORDS_LUS_EN_BASE]).toEqual(['subscribe_pro']);
+    expect(raisonDAccord('subscribe_pro', [], { formule: 'pro', periodicite: 'an' })).toBeNull();
   });
 });
 
@@ -227,11 +204,9 @@ describe('lot 12 : chaque geste montre son endroit', () => {
     expect(cibleDeLEcriture('subscribe_pro', { formule: 'solo' }, {})).toEqual({ chemin: '/offre', testid: 'offre-solo' });
     expect(cibleDeLEcriture('subscribe_pro', { formule: 'pro' }, {})).toEqual({ chemin: '/offre', testid: 'offre-passer' });
     expect(cibleDeLEcriture('subscribe_pro', {}, {})).toEqual({ chemin: '/offre', testid: 'offre-passer' });
-    // Rien à payer : l'essai qui commence, l'abonnement qui a changé, son portail.
+    // Rien à payer : l'essai qui commence, le portail de l'abonnement.
     expect(cibleDeLEcriture('subscribe_pro', { formule: 'solo' }, { essai: true })?.testid).toBe('offre-essai-en-cours');
-    for (const v of [{ montee: true, facture_a_payer: false }, { portail: true }, { descente_le: '2027-01-08T00:00:00.000Z' }]) {
-      expect(cibleDeLEcriture('subscribe_pro', { formule: 'solo' }, v)?.testid, JSON.stringify(v)).toBe('offre-abonnement-pro');
-    }
+    expect(cibleDeLEcriture('subscribe_pro', { formule: 'solo' }, { portail: true })?.testid).toBe('offre-abonnement-pro');
     expect(cibleDeLEcriture('subscribe_pro', { formule: 'pro' }, { url: PAGE, portail: false })?.testid).toBe('offre-passer');
     // Payer pendant l'essai sans carte : le bloc de l'essai porte les boutons « Payer » ; ceux d'une Free n'y sont pas.
     for (const formule of ['pro', 'solo']) {

@@ -3171,9 +3171,9 @@ avant d'être mis en ligne.
   montre le bouton « Ouvrir la page de Stripe », qui l'ouvre dans un autre onglet et disparaît quand Stripe ne la sert plus
   (24 heures pour un paiement, 5 minutes pour la gestion d'un abonnement). Ajouter
   ou retirer un utilisateur, des contacts ou un numéro, démarrer le Pro pendant l'essai, le résilier ou annuler sa
-  résiliation : il prépare la page qui dit le montant, et entoure son bouton. Deux gestes sans page à payer attendent votre
-  accord dans le panneau : changer de formule quand vous en payez déjà une (l'accord dit la formule, sa période et son prix ;
-  vers le Pro, la différence est prélevée aussitôt au prorata), et garder ou rendre votre numéro fourni à la fin du Pro. Il marque aussi un modèle « Un document par
+  résiliation, changer de formule quand vous en payez déjà une (vers le Pro, la différence est débitée à votre clic, au
+  prorata) : il prépare la page qui dit le montant, et entoure son bouton. Un geste sans page attend votre accord dans le
+  panneau : garder ou rendre votre numéro fourni à la fin du Pro. Il marque aussi un modèle « Un document par
   destinataire ».
 - **Tout ce qui reste votre geste a son bouton entouré** (2026-12-24) : ce qui efface, ce qui donne ou coupe un accès et ce
   qui sort un secret, il ne le fait jamais lui-même. Demandez-le : il ouvre l'écran là où le bouton existe et l'entoure, sous
@@ -3861,11 +3861,12 @@ scénario, comment importer des contacts.
   l'application (un code QR à scanner, ou un code d'accès), confirme le compte WhatsApp Business et le partage avec
   Messaging Me, puis propose d'ajouter un moyen de paiement chez Meta. Messaging Me ne reprend ni les contacts ni les
   anciennes conversations de l'application.
-- ✅ **Tout depuis le téléphone** (2026-12-22, dans la console) : plus besoin d'un ordinateur. Meta s'ouvre dans le même
+- ✅ **Tout depuis le téléphone** (2026-12-22 dans la console, 2026-12-28 depuis le lien donné par une IA) : plus besoin d'un ordinateur. Meta s'ouvre dans le même
   onglet et donne un code d'accès à copier, au lieu d'un code QR ; le client le colle dans WhatsApp Business (le message de
   « Facebook Business », « Connect »), puis revient dans son navigateur finir chez Meta, jusqu'au bouton bleu. Avant de
-  partir, la page dit les quatre étapes et les montre en vidéo ; au retour, elle se met à jour seule. Le lien donné par
-  Claude et le numéro fourni par Messaging Me gardent la fenêtre de Meta. Éprouvé sur Android, pas encore sur un iPhone.
+  partir, la page dit les quatre étapes et les montre en vidéo ; au retour, elle se met à jour seule, et la page du lien
+  dit de retourner voir son IA. Le numéro fourni par Messaging Me garde la fenêtre de Meta. Dans la console, des clients ont relié
+  leur numéro depuis Android et depuis un iPhone ; par le lien d'une IA, l'essai réel reste à faire.
 - ✅ **Une aide pendant et après** : au bout de dix minutes dans la fenêtre de Meta, la page dit quoi faire au code QR et
   propose d'écrire au support (2026-12-22) ; un navigateur qui bloque Facebook est nommé, avec le geste à faire
   (2026-12-23) ; et une connexion restée en route reçoit un e-mail d'aide (« Les e-mails de Messaging Me aux
@@ -3887,7 +3888,8 @@ scénario, comment importer des contacts.
   conversation de Messaging Me (Inbox et API) et la passe à l'équipe : un agent IA se retire, comme après une réponse
   depuis la console (2026-12-14). Sans ouvrir l'application pendant environ deux semaines, ou si le numéro passe dans l'application WhatsApp ordinaire, Meta
   coupe la liaison (l'e-mail, l'écran et Claude disent la raison que Meta donne) : le
-  numéro est délié, ses campagnes WhatsApp en pause, et les administrateurs reçoivent un e-mail avec la marche à suivre ;
+  numéro est délié, ses campagnes WhatsApp en pause, et les administrateurs reçoivent un e-mail avec la marche à suivre
+  (quand Meta annonce seulement que le compte est parti, l'e-mail attend trente minutes, et ne part pas si la liaison est revenue) ;
   l'Accueil et « Connecter WhatsApp » le disent, et l'application se garde de nouveau comme la première fois (dans la
   console ou avec Claude), ce qui fait reprendre les campagnes (2026-12-15), sauf si Meta crée un nouveau compte : le client les relance alors lui-même. Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
   la carte : pas de ligne de crédit avec l'application. La bulle « Ce que ça change » de la carte de l'application
@@ -7723,7 +7725,9 @@ sur la page « Autoriser » ; aucun ne passe par une clé d'API, qui ouvrirait m
 Serveur MCP pour les autres clients.
 
 **La page « Autoriser ».** Avant tout bouton, elle dit quel client demande l'accès (« Claude Code » ou « Claude »),
-vers quelle adresse il repartira (`localhost` ou `claude.ai`), ce qu'il pourra lire et faire, et que ces données
+vers quelle adresse il repartira (`localhost` ou `claude.ai`), ce qu'il pourra lire et faire en trois phrases (ce qui attend un
+clic dans la console, et ce qui n'en attend pas), un lien qui déplie la liste complète des outils par famille, lecture et action
+séparées, et que ces données
 seront lues par Claude et traitées par Anthropic, avec un lien vers notre politique de confidentialité. Puis deux
 façons de prouver qui l'on est :
 - **déjà connecté à la console comme administrateur** : un bouton « Autoriser dans <espace> ». **Sans compte Google**
@@ -8089,6 +8093,8 @@ restaient (spec offres v2, livraison 4).
 **À quoi ça sert.** La Free n'a plus de console : un geste que les outils laissaient « à la console » n'avait plus aucun
 chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de la console :
 
+  À un espace qui paie déjà l'autre formule (Solo ou Pro), il prépare le changement : le prix, ce qui sera débité, et un bouton
+  qu'un administrateur clique. Rien n'est débité avant (2026-12-28).
 - **La main du fil** (`control_conversation`) : la prendre sans écrire au contact, ou la rendre au répondeur
   automatique (agent IA, agent de Meta, scénario), qui répond au message SUIVANT du contact. Une réponse de Claude
   prend le fil : sans ce geste, l'agent IA d'une Free se taisait jusqu'au délai de reprise. Toutes les offres, et aussi

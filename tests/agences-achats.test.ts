@@ -166,6 +166,7 @@ describe('le « oui » d’une mise en ligne', () => {
     quantite_offre: { type: 'quantite_offre', objet: 'sieges', depuis: 0, cible: 1 },
     resiliation_pro: { type: 'resiliation_pro', resilier: true },
     demarrer_pro: { type: 'demarrer_pro' },
+    changer_formule: { type: 'changer_formule', vers: 'pro', periodicite: 'mois' },
   };
   const avec = (agence: AgenceDeLEspace) => {
     const m = monter({ offre: 'pro' });
@@ -178,6 +179,13 @@ describe('le « oui » d’une mise en ligne', () => {
       expect(await proposer(avec(MARCHAND).deps, T, CSM, [d]), nom).toMatchObject({ ok: false, statut: 409, erreur: PHRASE, details: { code: 'gere_par_agence' } });
       const direct = await proposer(avec(null).deps, T, CSM, [d]).catch((e: unknown) => e);
       expect(JSON.stringify(direct), nom).not.toContain('gere_par_agence');
+    }
+  });
+
+  it('🔴 l’espace d’une agence ne change pas de formule par un clic non plus ; ses autres achats lui restent', async () => {
+    for (const [nom, d] of Object.entries(DEMANDES)) {
+      const r = await proposer(avec(AGENCE).deps, T, CSM, [d]).catch((e: unknown) => e);
+      expect(JSON.stringify(r).includes('gere_par_agence'), nom).toBe(nom === 'changer_formule');
     }
   });
 

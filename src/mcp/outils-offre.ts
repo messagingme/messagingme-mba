@@ -5,7 +5,7 @@ import { RefusOutil, texteObligatoire, valeurOuRefus } from './saisie';
 import { LOURDE, ecriture, lecture, montantHt, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { creerCleApi } from '../auth/creer-cle';
 import { PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type FormulePayee } from '../offres/offres';
-import type { PeriodicitePro, RetourPro } from '../stripe/pro';
+import { CHANGEMENT_AU_CLIC, type PeriodicitePro, type RetourPro } from '../stripe/pro';
 import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES } from '../stripe/option-credit-whatsapp';
 import { TARIFS_HT } from '../../web/lib/partage/devises';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
@@ -38,10 +38,14 @@ export interface DepsBudgetMessagesMcp {
  * la personne (un consentement OAuth, que seul un administrateur donne) et le plafond des opérations lourdes.
  */
 export interface DepsOffreMcp {
-  /** Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). */
+  /**
+   * Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). D'une formule payée à
+   * l'autre, elle refuse avec le code `CHANGEMENT_AU_CLIC` : l'outil prépare alors le clic. 🔴 `claude` et rien d'autre : le
+   * type interdit à un outil de se dire la page Offre ou le clic, les deux seuls qui débitent.
+   */
   ouvrir(
-    tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee,
-  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string | null }; montee?: { enAttente: boolean }; descenteLe?: string }>>;
+    tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: Extract<RetourPro, 'claude'>, formule: FormulePayee,
+  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string | null } }>>;
 }
 
 /**
@@ -144,10 +148,13 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + 'an Entreprise workspace is refused. '
       + `formule (optional, default pro): solo opens the Solo plan instead (monthly: €${PRIX_SOLO_HT_CENTIMES.mois / 100}, yearly: `
       + `€${PRIX_SOLO_HT_CENTIMES.an / 100}, excluding tax), ONLY when get_plan gives prixSolo (otherwise it is not on `
-      + 'sale and is refused). On a Solo workspace, formule pro upgrades it to Pro right away, the difference charged pro rata '
-      + '(montee; if the charge waits for payment, url is the invoice to pay); a cancellation already scheduled is withdrawn '
-      + 'with it, the subscription goes on. On a Pro workspace, formule solo schedules the '
-      + 'move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
+      + 'sale and is refused). A workspace that already pays for the other plan has no payment page: the call only PREPARES the '
+      + 'change and returns a summary and go_live, no url. Nothing changes and nothing is charged before an administrator clicks '
+      + 'the button of go_live in the console (the person clicks it, never you): show the summary, then give the link. From Solo '
+      + 'to Pro (debit_au_clic: true), the click charges the difference on the card of the subscription, pro rata '
+      + '(difference_ht_eur is for a full period), and Pro opens at once; a cancellation already scheduled is withdrawn '
+      + 'with it, the subscription goes on; if the card fails, the go-live gives the invoice to pay. From Pro to Solo, the click '
+      + 'schedules the move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
       + 'set_pro_cancellation with cancel false cancels both. Either way the running billing period is kept: periodicite must '
       + 'be the one of the running subscription (get_plan, abonnement.periodicite), any other is refused with the price that '
       + 'applies, nothing changed. ' + LOURDE,
@@ -170,18 +177,33 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       if (formule !== 'pro' && formule !== 'solo') throw new RefusOutil('formule : pro ou solo', 'invalid_args');
       await plafondCouteux(deps, tenantId);
       // Retour sur la page publique « paiement reçu » : la personne de Claude Code n'a pas de session de console.
-      const p = valeurOuRefus(await deps.offre.pro.ouvrir(tenantId, periodicite, payeur, 'claude', formule));
+      const ouvert = await deps.offre.pro.ouvrir(tenantId, periodicite, payeur, 'claude', formule);
+      // 🔴 D'une formule payée à l'autre, rien ne se débite sans clic : `ouvrirPro` l'a jugé possible et s'est arrêté là.
+      if (!ouvert.ok && ouvert.details?.code === CHANGEMENT_AU_CLIC) {
+        const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, personneRequise(personne), [{ type: 'changer_formule', vers: formule, periodicite }]));
+        // Le récapitulatif dit déjà le prix et les dates : la vue illisible ne prive pas la personne de son bouton.
+        const vue = await deps.offre.vue(tenantId).catch(() => null);
+        const prix = vue === null ? null : TARIFS_HT[vue.devise.code];
+        return {
+          formule, periodicite, debit_au_clic: formule === 'pro',
+          ...(vue === null || prix === null ? {} : {
+            ...montantHt('montant_ht_eur', prix[formule][periodicite], vue.devise.code),
+            ...(formule === 'pro'
+              ? montantHt('difference_ht_eur', prix.pro[periodicite] - prix.solo[periodicite], vue.devise.code)
+              : { descente_le: vue.abonnement?.finPrevueLe ?? vue.abonnement?.prochaineEcheanceLe ?? null }),
+          }),
+          recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui),
+        };
+      }
+      const p = valeurOuRefus(ouvert);
       // L'essai sans carte (2026-12-17) : l'espace y avait droit, `ouvrirPro` l'a ouvert au lieu de Stripe. Rien à payer,
       // aucune adresse à donner. Un essai qui court déjà, ou déjà pris, rend le paiement, comme avant.
       if (p.essai) return { essai: true, formule, essai_fin_le: p.essai.finLe, rien_a_payer: true };
       // Le portail d'un espace déjà Pro n'est pas un paiement : aucun montant que Claude annoncerait « à payer ».
       if (p.portail) return { url: p.url, portail: true };
-      // La montée du Solo au Pro (lot 1b) : un prorata, jamais le prix plein ; la descente : aucun paiement maintenant.
       // La vue dit la devise de l'espace et son essai ; illisible, elle ne prive pas la personne de son lien, le montant se tait.
       const vue = await deps.offre.vue(tenantId).catch(() => null);
       const montant = vue === null ? {} : montantHt('montant_ht_eur', TARIFS_HT[vue.devise.code][formule][periodicite], vue.devise.code);
-      if (p.montee) return { url: p.url, formule: 'pro', periodicite, ...montant, montee: true, facture_a_payer: p.montee.enAttente };
-      if (p.descenteLe) return { url: p.url, formule: 'solo', periodicite, ...montant, descente_le: p.descenteLe, paiement_maintenant: false };
       return {
         url: p.url,
         periodicite,

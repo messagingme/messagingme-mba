@@ -179,8 +179,9 @@ async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonl
   if (seule !== undefined) {
     if (demandes.length !== 1) return refus(400, 'un envoi est seul dans sa mise en ligne');
     const offre = await deps.repondeur.offres.offreDe(tenant);
-    // Un achat chez un marchand (0367) : refusé à la préparation et relu au clic.
-    const achat = ACTIONS_D_ACHAT.has(seule.type) ? refusDAchat(offre.agence, false) : null;
+    // Un achat chez un marchand (0367) : refusé à la préparation et relu au clic. Une formule se refuse aussi à l'espace d'une
+    // agence, comme par l'outil (`achatDeLOutil`).
+    const achat = ACTIONS_D_ACHAT.has(seule.type) ? refusDAchat(offre.agence, seule.type === 'changer_formule') : null;
     if (achat !== null) return achat;
     // Ce que le scénario d'une campagne, ou le scénario répondeur, fait partir hors de WhatsApp (B10, livraison 9c) : nommé
     // par les MÊMES dépôts que la page d'une publication (`tiers`).
@@ -276,6 +277,7 @@ const demandeDe = (g: ActionGardee): DemandeAction => {
     case 'quantite_offre': return { type: 'quantite_offre', objet: g.objet, depuis: g.depuis, cible: g.cible };
     case 'resiliation_pro': return { type: 'resiliation_pro', resilier: g.resilier };
     case 'demarrer_pro': return { type: 'demarrer_pro' };
+    case 'changer_formule': return { type: 'changer_formule', vers: g.vers, periodicite: g.periodicite };
     case 'revocation_cle': return { type: 'revocation_cle', cle: g.cle };
     case 'revocation_application': return { type: 'revocation_application', autorisation: g.autorisation, courante: g.courante };
     // Une invitation effacée (trop ancienne) se relit vide : le relevé la refuse, rien n'est envoyé.
@@ -506,6 +508,7 @@ async function recapitulatifDe(
       case 'quantite_offre':
       case 'resiliation_pro':
       case 'demarrer_pro':
+      case 'changer_formule':
       case 'revocation_cle':
       case 'revocation_application':
       case 'invitation_membre':
@@ -631,7 +634,7 @@ export async function accepter(deps: DepsMisesEnLigne, tenant: string, id: strin
       return refus(409, `${r.erreur}. Rien n’est parti, et ce bouton reste valable : recliquez à ce moment-là.`, { code: MODELE_EN_VALIDATION });
     }
     if (!r.ok) {
-      return refus(409, `ce qui vous a été montré n’est plus possible : ${r.erreur}. Demandez à votre IA de préparer à nouveau la mise en ligne.`, { code: 'impossible' });
+      return refus(409, `ce qui vous a été montré n’est plus possible : ${r.erreur.replace(/\.$/, '')}. Demandez à votre IA de préparer à nouveau la mise en ligne.`, { code: 'impossible' });
     }
     const issue = await deps.store.accepter(tenant, id, admin.userId, empreinteDe(r.valeur));
     if (issue === 'inconnue') return refus(404, INCONNUE);
@@ -746,6 +749,7 @@ function fonctionDe(a: ActionGardee): Fonction | null {
     case 'quantite_offre':
     case 'resiliation_pro':
     case 'demarrer_pro':
+    case 'changer_formule':
     // Les révocations du compte (B10, livraison 6b) : les clés et les applications se gèrent dans toutes les offres.
     case 'revocation_cle':
     case 'revocation_application':

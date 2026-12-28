@@ -75,7 +75,10 @@ describe('le câblage de l’offre', () => {
     // constante, gardée par `satisfies` sur l'objet étalé ; le oui lit la MÊME vue et l'option de l'onglet.
     expect(api).toMatch(/const offreDeLaConsole = \{[\s\S]*?\} satisfies Pick<OffrePaiementRouteDeps, 'sieges' \| 'packsContacts' \| 'resiliation' \| 'demarrerPro' \| 'factures' \| 'tarif'>;/);
     expect(api).toMatch(/rendreLeNumero: \(tenant, rendre\) => abonnementsOffre\.rendreLeNumero\(tenant, rendre\),\s+\.\.\.offreDeLaConsole,\s+\},/);
-    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+optionVivante: \(tenant\) => creditWhatsappDeLaConsole\.option\.options\.vivante\(tenant\),\s+paiements: offreDeLaConsole,\s+places: \(tenant, demande, payeur\) => changerPlaces\(creditWhatsappDeLaConsole\.option, tenant, demande, payeur\),\s+\},/);
+    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+optionVivante: \(tenant\) => creditWhatsappDeLaConsole\.option\.options\.vivante\(tenant\),\s+paiements: offreDeLaConsole,\s+places: \(tenant, demande, payeur\) => changerPlaces\(creditWhatsappDeLaConsole\.option, tenant, demande, payeur\),/);
+    // D'une formule payée à l'autre, le clic passe par la porte de la page Offre, et par `oui`, seule à écrire pour une IA.
+    expect(api).toMatch(/formule: \{\s+juger: \(tenant, vers, periodicite\) => jugerChangementDeFormule\(proDeLaConsole, tenant, periodicite, vers\),\s+changer: \(tenant, vers, periodicite, payeur\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, 'oui', vers\),\s+\},/);
+    expect(api.match(/'oui', vers\)/g)).toHaveLength(1);
     expect(api.match(/gestion: offreDeLaConsole,/g)).toHaveLength(1);
     // La clé d'API créée par Claude bute sur le MÊME plafond de l'offre que la console.
     expect(api.match(/limiteCles: limiteClesDeLOffre/g)).toHaveLength(2);

@@ -202,6 +202,12 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
         ? t('démarrée : le premier paiement est fait', 'started: the first payment is made')
         : t('démarrée : le premier paiement est en cours chez Stripe', 'started: the first payment is in progress at Stripe');
       case 'pro_deja_demarre': return t('déjà payée : rien n’a été prélevé de plus', 'already paid: nothing more was charged');
+      // D'une formule payée à l'autre : la différence débitée, ou le Solo programmé à l'échéance.
+      case 'formule_changee': return t('payée : votre espace passe en formule Pro dans quelques instants', 'paid: your workspace moves to Pro in a few moments');
+      case 'descente_programmee': return r.finPrevueLe === null
+        ? t('programmé : votre espace passe en formule Solo à la fin de la période en cours', 'scheduled: your workspace moves to Solo at the end of the current period')
+        : t(`programmé : votre espace passe en formule Solo le ${date(r.finPrevueLe)}`, `scheduled: your workspace moves to Solo on ${date(r.finPrevueLe)}`);
+      case 'formule_deja_changee': return t('déjà fait : rien n’a été débité de plus', 'already done: nothing more was charged');
       // Les révocations du compte (B10, livraison 6b).
       case 'revoquee': return t('révoquée', 'revoked');
       case 'deja_revoquee': return t('déjà révoquée : rien n’a été refait', 'already revoked: nothing was done again');
@@ -343,7 +349,10 @@ function MiseEnLigneInner({ session, id }: { session: Session; id: string | null
           {vue.etat === 'echouee' && (
             <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">
               {vue.actions.some((a) => a.resultat !== null && !a.resultat.ok && lienDePaiement(a.resultat) !== null)
-                ? t('Le paiement attend sur sa facture : réglez-la avec le lien ci-dessous. Ne redemandez pas de bouton, l’ajout serait facturé une seconde fois.', 'The payment is waiting on its invoice: pay it with the link below. Do not ask for a new button, the addition would be charged a second time.')
+                // Un changement de formule redemandé ne se facturerait pas deux fois : Stripe annule la facture qui attend.
+                ? vue.actions.some((a) => a.type === 'changer_formule')
+                  ? t('Le paiement attend sur sa facture : réglez-la avec le lien ci-dessous, la formule Pro suivra.', 'The payment is waiting on its invoice: pay it with the link below, and Pro will follow.')
+                  : t('Le paiement attend sur sa facture : réglez-la avec le lien ci-dessous. Ne redemandez pas de bouton, l’ajout serait facturé une seconde fois.', 'The payment is waiting on its invoice: pay it with the link below. Do not ask for a new button, the addition would be charged a second time.')
                 : t('Il s’est arrêté sur un refus : ce qui suit n’a pas été fait. Demandez à votre IA de corriger, puis de vous redonner un bouton.', 'It stopped on a refusal: what follows was not done. Ask your AI to fix it, then to give you a new button.')}
             </p>
           )}

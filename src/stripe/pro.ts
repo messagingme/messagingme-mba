@@ -3,10 +3,11 @@ import { changerFinAbonnement, changerLigneAbonnement, creerSessionAbonnement, l
 import { ecartDePrix } from './prix';
 import { clientDeLEspace, ouvrirPortail, page, refusDeStripe, type DepsPortail } from './abonnement';
 import type { FormulePayee, Offre } from '../offres/offres';
-import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
+import { passagere } from './gestion-pro';
+import { estDevise, prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import { refusFiliereApplication } from '../offres/essai';
 import { journaliser } from '../lib/journal';
-import { refus, type Issue } from '../lib/issue';
+import { refus, type Issue, type Refus } from '../lib/issue';
 import type { Filiere } from '../application/comptes';
 
 /**
@@ -55,42 +56,62 @@ export interface DepsPro extends DepsPortail {
 /**
  * D'où le paiement est ouvert : la page de l'offre de la console, ou Claude (`subscribe_pro`, spec offres v2), qui revient
  * sur la page publique « paiement reçu » : la personne de Claude Code n'a pas de session de console. Le portail d'un
- * espace déjà Pro revient toujours sur la page de l'offre.
+ * espace déjà Pro revient toujours sur la page de l'offre. `oui` : le clic d'un administrateur sur un changement de formule
+ * qu'une IA a préparé (`changer_formule`, `src/mise-en-ligne/envois.ts`), et rien d'autre.
  */
-export type RetourPro = 'offre' | 'claude';
+export type RetourPro = 'offre' | 'claude' | 'oui';
 
 export const PRO_INDISPONIBLE = refus(503, 'la formule Pro n’est pas encore en vente', { code: 'pro_indisponible' });
 export const SOLO_INDISPONIBLE = refus(503, 'la formule Solo n’est pas encore en vente', { code: 'solo_indisponible' });
-
-const NOM_FORMULE: Readonly<Record<FormulePayee, string>> = { pro: 'Pro', solo: 'Solo' };
+const INDISPONIBLE = { pro: PRO_INDISPONIBLE, solo: SOLO_INDISPONIBLE } as const;
 
 /**
- * Ouvre la session Checkout du Pro. `payeur` est l'utilisateur de la session, jamais une valeur du corps. 🔴 Le prix
- * configuré est relu chez Stripe AVANT tout et recoupé avec la grille : sinon rien n'est créé chez Stripe et le journal le
- * dit. Un espace déjà Pro reçoit l'adresse du portail (`portail: true`) : deux abonnements Pro vivants ne se paient pas.
+ * 🔴 AUCUN ACHAT DEPUIS UNE IA SANS LE CLIC D'UN ADMINISTRATEUR OU SON PAIEMENT (Julien, 2026-12-28). Passer de Solo à Pro, ou
+ * de Pro à Solo, débite la carte de l'abonnement sans page de Stripe : demandé par une IA (`claude`), le changement est jugé,
+ * puis refusé ici avec ce code. L'outil le prépare alors, et seul le clic (`oui`) l'exécute.
  */
-export async function ouvrirPro(
-  d: DepsPro, tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee = 'pro',
-): Promise<Ouverture> {
-  const s = d.stripe;
+export const CHANGEMENT_AU_CLIC = 'changement_au_clic';
+const AU_CLIC = refus(409, 'Changer de formule payée attend le clic d’un administrateur dans la console.', { code: CHANGEMENT_AU_CLIC });
+
+/**
+ * L'issue d'une écriture que Stripe n'a pas confirmée, ou une lecture sans réponse : peut-être rien, peut-être tout. Le clic
+ * reste à reprendre (`executerChangementDeFormule`), et la reprise relit Stripe avant d'écrire.
+ */
+export const ISSUES_A_REPRENDRE: ReadonlySet<string> = new Set(['paiement_muet', 'changement_incertain', 'montee_en_cours']);
+/**
+ * Combien de temps deux montées partagent leur clé d'idempotence. 🔴 Bornée : Stripe enregistre AUSSI ses erreurs (400, 500) et les
+ * rejoue au moins 24 heures sous la même clé ; sans borne, une panne passée ou une carte ajoutée depuis rendrait la même erreur un
+ * jour entier, page Offre comprise. Au-delà, le second débit est tenu par la relecture d'avant l'écriture (`DEJA_EN_PRO`).
+ */
+const TRANCHE_CLE_MONTEE_MS = 10 * 60_000;
+/** L'abonnement est déjà au prix du Pro chez Stripe : payé, le webhook va l'écrire en base. */
+export const DEJA_EN_PRO = 'deja_en_pro';
+
+export const NOM_FORMULE: Readonly<Record<FormulePayee, string>> = { pro: 'Pro', solo: 'Solo' };
+const prixDe = (d: DepsPro, formule: FormulePayee, periodicite: PeriodicitePro): string => (formule === 'solo'
+  ? (periodicite === 'mois' ? d.prixSoloMois : d.prixSoloAn)
+  : (periodicite === 'mois' ? d.prixProMois : d.prixProAn));
+
+/**
+ * Où mène cette demande, sans rien écrire : le portail de la formule déjà vivante, un changement de formule sur le MÊME
+ * abonnement, ou un paiement. Un refus sinon, le même pour la page Offre, une IA qui prépare et le clic.
+ */
+type Aiguillage = { geste: 'portail' } | { geste: 'changement'; changement: Changement } | { geste: 'paiement'; offre: Offre };
+
+async function aiguiller(
+  d: DepsPro, s: StripePro, tenantId: string, periodicite: PeriodicitePro, retour: RetourPro, formule: FormulePayee,
+): Promise<Issue<Aiguillage>> {
   const nom = NOM_FORMULE[formule];
-  const indisponible = formule === 'solo' ? SOLO_INDISPONIBLE : PRO_INDISPONIBLE;
-  const prixId = formule === 'solo'
-    ? (periodicite === 'mois' ? d.prixSoloMois : d.prixSoloAn)
-    : (periodicite === 'mois' ? d.prixProMois : d.prixProAn);
-  if (s === null || prixId === '') return indisponible;
-  if (!(await d.payeurAutorise(payeur))) return indisponible;
   const vivante = await d.formuleVivante(tenantId);
-  if (vivante === formule) {
-    const portail = await ouvrirPortail(d, tenantId, 'offre', payeur);
-    return portail.ok ? { ok: true, valeur: { url: portail.valeur.url, portail: true } } : portail;
-  }
+  if (vivante === formule) return { ok: true, valeur: { geste: 'portail' } };
   const offre = await d.offreDe(tenantId);
   // 🔴 L'autre formule vivante : jamais un second paiement (l'index `abonnements_offre_un_vivant_par_espace` refuserait le
   // second abonnement, payé quand même). Le Solo monte au Pro sur le MÊME abonnement, tout de suite ; le Pro descend au Solo
   // par sa résiliation à l'échéance, puis un Solo créé sur sa carte (lot 1b, décision de Julien du 2026-12-16).
-  if (vivante === 'solo' && offre === 'solo') return monterAuPro(d, s, tenantId, periodicite, retour);
-  if (vivante === 'pro' && offre === 'pro') return programmerLaDescente(d, s, tenantId, periodicite, retour);
+  if (vivante !== null && vivante === offre) {
+    const c = await jugerLeChangement(d, s, tenantId, periodicite, retour, formule);
+    return c.ok ? { ok: true, valeur: { geste: 'changement', changement: c.valeur } } : c;
+  }
   // 🔴 Toute autre formule vivante (une Entreprise ou un Business qui garde un abonnement) : jamais un second paiement.
   if (vivante !== null) {
     return refus(409, `Votre espace a déjà un abonnement en formule ${NOM_FORMULE[vivante]} : la formule ${nom} ne s’y ajoute pas. `
@@ -105,6 +126,59 @@ export async function ouvrirPro(
   }
   // Le même refus que l'essai (`refusFiliereApplication`) : il renvoie vers la coexistence.
   if ((await d.filiereDe(tenantId)) === 'application') return refusFiliereApplication(nom);
+  return { ok: true, valeur: { geste: 'paiement', offre } };
+}
+
+/** Un clic ne fait QUE changer la formule d'un abonnement qui court : il n'ouvre ni portail, ni essai, ni page de paiement. */
+const plusRienAChanger = (geste: 'portail' | 'paiement', formule: FormulePayee): Refus => (geste === 'portail'
+  ? refus(409, `Votre espace est déjà en formule ${NOM_FORMULE[formule]}.`, { code: 'deja_dans_la_formule' })
+  : refus(409, 'Cet espace n’a plus d’abonnement en cours dont changer la formule.', { code: 'aucun_abonnement' }));
+
+/** Ce que la page du clic dit d'un changement : le prix, relu chez Stripe, dans la devise de l'abonnement. */
+export interface ChangementJuge { devise: Devise; prixHtCentimes: number; reprise: boolean }
+
+/**
+ * CE QU'UN CHANGEMENT DE FORMULE FERAIT, relu à la préparation et au clic, sans rien écrire ni ouvrir. 🔴 Les refus sont ceux
+ * de l'exécution (`aiguiller`) : personne ne clique pour apprendre que c'était impossible. Le payeur, lui, se juge à l'appel
+ * de l'outil, puis à l'exécution.
+ */
+export async function jugerChangementDeFormule(
+  d: DepsPro, tenantId: string, periodicite: PeriodicitePro, vers: FormulePayee,
+): Promise<Issue<ChangementJuge>> {
+  if (d.stripe === null || prixDe(d, vers, periodicite) === '') return INDISPONIBLE[vers];
+  const a = await aiguiller(d, d.stripe, tenantId, periodicite, 'oui', vers);
+  if (!a.ok) return a;
+  if (a.valeur.geste !== 'changement') return plusRienAChanger(a.valeur.geste, vers);
+  const c = a.valeur.changement;
+  return { ok: true, valeur: { devise: c.devise, prixHtCentimes: TARIFS_HT[c.devise][vers][c.periodicite], reprise: c.vers === 'pro' && c.reprise } };
+}
+
+/**
+ * Ouvre la session Checkout du Pro. `payeur` est l'utilisateur de la session, jamais une valeur du corps. 🔴 Le prix
+ * configuré est relu chez Stripe AVANT tout et recoupé avec la grille : sinon rien n'est créé chez Stripe et le journal le
+ * dit. Un espace déjà Pro reçoit l'adresse du portail (`portail: true`) : deux abonnements Pro vivants ne se paient pas.
+ */
+export async function ouvrirPro(
+  d: DepsPro, tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: RetourPro, formule: FormulePayee = 'pro',
+): Promise<Ouverture> {
+  const s = d.stripe;
+  const nom = NOM_FORMULE[formule];
+  const prixId = prixDe(d, formule, periodicite);
+  if (s === null || prixId === '') return INDISPONIBLE[formule];
+  if (!(await d.payeurAutorise(payeur))) return INDISPONIBLE[formule];
+  const a = await aiguiller(d, s, tenantId, periodicite, retour, formule);
+  if (!a.ok) return a;
+  if (a.valeur.geste === 'changement') {
+    // 🔴 Une IA n'exécute jamais un changement de formule : jugé possible, il attend le clic.
+    if (retour === 'claude') return AU_CLIC;
+    const c = a.valeur.changement;
+    return c.vers === 'pro' ? monterAuPro(d, s, tenantId, c, retour) : programmerLaDescente(d, s, tenantId, c, retour);
+  }
+  if (retour === 'oui') return plusRienAChanger(a.valeur.geste, formule);
+  if (a.valeur.geste === 'portail') {
+    const portail = await ouvrirPortail(d, tenantId, 'offre', payeur);
+    return portail.ok ? { ok: true, valeur: { url: portail.valeur.url, portail: true } } : portail;
+  }
   const urlSucces = retour === 'claude' ? `${page(d, 'claude')}?produit=${formule}` : `${page(d, 'offre')}?${formule}=recu`;
   // 🔴 L'ESSAI SANS CARTE D'ABORD (2026-12-17) : un espace qui y a droit (jamais d'essai ni d'abonnement) ne paie pas, il
   // essaie, QUELLE QUE SOIT la console qui appelle. Une console d'avant, restée ouverte, promet « Essayer Pro 14 jours » et
@@ -112,7 +186,7 @@ export async function ouvrirPro(
   // un paiement, sans page de Stripe. Un essai qui court déjà, ou déjà pris, laisse payer (`nouveau` faux, ou refus).
   // Seulement en Free : un essai EN ATTENTE du numéro (2026-12-18) fait déjà la formule, et « Payer » y veut payer, pas
   // changer l'essai de formule (`ouvrirEssai` le ferait).
-  const essai = offre === 'base' ? await d.essai(tenantId, formule) : null;
+  const essai = a.valeur.offre === 'base' ? await d.essai(tenantId, formule) : null;
   if (essai?.ok && essai.valeur.nouveau) {
     journaliser('info', 'essai_sans_carte_ouvert', { tenantId, formule, finLe: essai.valeur.finLe, retour });
     return { ok: true, valeur: { url: urlSucces, portail: false, essai: { finLe: essai.valeur.finLe } } };
@@ -162,20 +236,103 @@ export async function ouvrirPortailPro(d: DepsPro, tenantId: string, payeur: str
 
 /**
  * 🔴 CHANGER DE FORMULE GARDE LA PÉRIODICITÉ DE L'ABONNEMENT (relecture du lot 12 de la parité) : un Solo annuel monte au Pro
- * annuel. Claude annonce le prix de la période qu'il demande ; une autre est donc refusée, sinon un « Pro mensuel » annoncé à
- * 49 € prélèverait un Pro annuel. La console, elle, ne demande pas de période pour ce geste, et ne passe pas ici.
+ * annuel. Claude annonce le prix de la période qu'il demande, et le clic vaut pour celui qu'il a montré ; une autre est donc
+ * refusée, sinon un « Pro mensuel » annoncé à 49 € prélèverait un Pro annuel. La console, elle, ne demande pas de période pour
+ * ce geste, et ne passe pas ici. La suite, dite à l'IA qui prépare, n'est pas pour l'administrateur qui clique.
  */
 function refusDAutrePeriodicite(demandee: PeriodicitePro, vivante: PeriodicitePro, vers: FormulePayee, retour: RetourPro, devise: Devise) {
-  if (retour !== 'claude' || demandee === vivante) return null;
+  if (retour === 'offre' || demandee === vivante) return null;
   const an = vivante === 'an';
   return refus(409, `L’abonnement en cours est ${an ? 'annuel' : 'mensuel'} : le passage en ${NOM_FORMULE[vers]} garde cette période, à `
-    + `${prixLisible(TARIFS_HT[devise][vers][vivante], devise, 'fr')} HT par ${an ? 'an' : 'mois'}. Rien n’a changé. Dites ce prix à la personne, puis `
-    + `rappelez l’outil avec periodicite = ${vivante} si elle est d’accord.`, { code: 'periodicite_de_l_abonnement' });
+    + `${prixLisible(TARIFS_HT[devise][vers][vivante], devise, 'fr')} HT par ${an ? 'an' : 'mois'}. Rien n’a changé.`
+    + (retour === 'claude' ? ` Dites ce prix à la personne, puis rappelez l’outil avec periodicite = ${vivante} si elle est d’accord.` : ''),
+  { code: 'periodicite_de_l_abonnement' });
 }
 
 type StripePro = NonNullable<DepsPro['stripe']>;
 /** `essai` : rien n'a été ouvert chez Stripe, l'essai sans carte vient de commencer (`url` : la page du retour). */
 type Ouverture = Issue<{ url: string; portail: boolean; essai?: { finLe: string | null }; montee?: { enAttente: boolean }; descenteLe?: string }>;
+
+/** Un changement de formule jugé possible : l'abonnement, sa période et sa devise, et ce que la montée écrit chez Stripe. */
+type Changement = { abonnementId: string; periodicite: PeriodicitePro; devise: Devise } & (
+  | { vers: 'solo' }
+  /** `ligne` : celle du Solo ; `derniereFacture` : l'état de départ (`monterAuPro`) ; `reprise` : une résiliation à retirer. */
+  | { vers: 'pro'; ligne: string; derniereFacture: string | null; reprise: boolean });
+
+/**
+ * Une fin posée hors de la console (`cancel_at` seul) : par nous au tableau de bord, ou par la personne sur la page de Stripe,
+ * dont le portail écrit cette forme. Stripe ne dit pas qu'elle part avec le changement de formule : rien n'est prélevé pour un
+ * abonnement qui s'arrêterait quand même, et le refus dit où la retirer.
+ */
+const finDatee = (vers: FormulePayee): Refus => refus(409,
+  'Votre abonnement a été résilié hors de la console : rien n’est prélevé. Retirez d’abord cette résiliation sur la page de Stripe, '
+  + `qu’ouvre « Changer de carte bancaire » sur la page Offre, ou contactez-nous, puis passez en ${NOM_FORMULE[vers]}.`, { code: 'fin_datee' });
+
+/**
+ * LE CHANGEMENT DE FORMULE JUGÉ, en lecture seule : la période, l'essai, le prix de la grille, la ligne et la fin relus chez
+ * Stripe. ⚠️ La page Offre programme la descente sans relire Stripe : elle montre déjà la fin prévue, et l'abonnement est relu
+ * à l'échéance (`creerSoloApresDescente`). Préparée par une IA et cliquée, la descente relit tout, comme la montée.
+ */
+async function jugerLeChangement(
+  d: DepsPro, s: StripePro, tenantId: string, periodicite: PeriodicitePro, retour: RetourPro, vers: FormulePayee,
+): Promise<Issue<Changement>> {
+  const a = await d.abonnementVivant(tenantId);
+  if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
+  const deviseDeLEspace = await d.deviseDe(tenantId);
+  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, vers, retour, deviseDeLEspace);
+  if (autre !== null) return autre;
+  if (vers === 'solo' && a.essaiFinLe !== null && a.essaiFinLe.getTime() > Date.now()) {
+    return refus(409, 'Votre formule Pro est en essai : résiliez l’essai, puis choisissez la formule Solo une fois revenu en Free.', { code: 'descente_pendant_essai' });
+  }
+  const prix = prixDe(d, vers, a.periodicite);
+  if (prix === '') return INDISPONIBLE[vers];
+  const base = { abonnementId: a.abonnementId, periodicite: a.periodicite };
+  if (vers === 'solo' && retour === 'offre') return { ok: true, valeur: { ...base, devise: deviseDeLEspace, vers } };
+  try {
+    const lu = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: a.abonnementId });
+    const ecart = await ecartDePrix(s, { prix, article: vers, periodicite: a.periodicite, devise: lu.devise });
+    if (ecart !== null || !estDevise(lu.devise)) {
+      journaliser('error', 'stripe_prix_pro_incoherent', { tenantId, formule: vers, periodicite: a.periodicite, changement: true, ...ecart });
+      return refus(422, `La formule ${NOM_FORMULE[vers]} est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.`,
+        { code: 'prix_incoherent' });
+    }
+    if (vers === 'solo') return lu.finDatee ? finDatee(vers) : { ok: true, valeur: { ...base, devise: lu.devise, vers } };
+    // Déjà monté chez Stripe, le webhook pas encore passé : un second clic ne débite rien.
+    if (lu.lignes.some((l) => l.prix === prix)) {
+      return refus(409, 'Votre passage en formule Pro est déjà payé : elle s’ouvre dans un instant.', { code: DEJA_EN_PRO });
+    }
+    const ligne = lu.lignes.find((l) => l.prix === prixDe(d, 'solo', a.periodicite));
+    if (!ligne) {
+      journaliser('error', 'montee_solo_ligne_introuvable', { tenantId, abonnement: a.abonnementId, prix: lu.lignes.map((l) => l.prix) });
+      return refus(409, 'Votre abonnement n’a pas pu être lu pour passer en Pro : contactez-nous, nous le faisons pour vous.', { code: 'montee_impossible' });
+    }
+    if (lu.finDatee) {
+      journaliser('warn', 'montee_solo_fin_datee', { tenantId, abonnement: a.abonnementId, finPrevueLe: lu.finPrevueLe?.toISOString() ?? null });
+      return finDatee(vers);
+    }
+    return { ok: true, valeur: { ...base, devise: lu.devise, vers, ligne: ligne.id, derniereFacture: lu.derniereFacture, reprise: lu.finPrevueLe !== null } };
+  } catch (err) {
+    if (!(err instanceof StripeError)) throw err;
+    const r = refusDeStripe(err, tenantId, 'pro');
+    // Rien n'est parti : 503, et le bouton du clic reste valable (`accepter`).
+    return retour !== 'offre' && passagere(err) ? refus(503, 'Notre prestataire de paiement n’a pas répondu', { code: 'paiement_muet' }) : r;
+  }
+}
+
+/**
+ * L'échec d'une écriture chez Stripe, dit à qui a cliqué. 🔴 Un refus net ne change rien, et la phrase le dit. Sans réponse
+ * lisible (réseau, 5xx, un 200 hors schéma), l'issue est inconnue : ni « c'est fait », ni « rien n'a changé ».
+ */
+function echecDuClic(err: StripeError, tenantId: string, vers: FormulePayee): Refus {
+  // Pour son journal : le message de Stripe parle de notre compte, il ne se montre pas.
+  refusDeStripe(err, tenantId, 'pro');
+  if (passagere(err) || err.status === 200) {
+    return refus(503, 'Notre prestataire de paiement n’a pas confirmé le changement de formule.', { code: 'changement_incertain' });
+  }
+  return vers === 'pro'
+    ? refus(422, 'Le paiement n’a pas pu être fait : rien n’est débité, votre espace reste en formule Solo. Vérifiez votre carte avec « Changer de carte bancaire », sur la page Offre, ou contactez-nous.', { code: 'paiement_impossible' })
+    : refus(422, 'Le passage en formule Solo n’a pas pu être programmé : votre formule Pro ne change pas. Réessayez dans un instant ; si cela persiste, contactez-nous.', { code: 'descente_impossible' });
+}
 
 /**
  * MONTER DU SOLO AU PRO, TOUT DE SUITE (spec Solo, lot 1b, décision de Julien) : le prix de la ligne du Solo passe au prix
@@ -183,54 +340,40 @@ type Ouverture = Issue<{ url: string; portail: boolean; essai?: { finLe: string 
  * facture est payée (`pending_if_incomplete`) : sinon rien ne change et son adresse est rendue. Le webhook lit le nouveau
  * prix, note la formule `pro` et fait le passage en Pro (le numéro fourni devient inclus). Aucun essai.
  */
-async function monterAuPro(d: DepsPro, s: StripePro, tenantId: string, periodicite: PeriodicitePro, retour: RetourPro): Promise<Ouverture> {
-  const a = await d.abonnementVivant(tenantId);
-  if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
-  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, 'pro', retour, await d.deviseDe(tenantId));
-  if (autre !== null) return autre;
-  const prixPro = a.periodicite === 'mois' ? d.prixProMois : d.prixProAn;
-  const prixSolo = a.periodicite === 'mois' ? d.prixSoloMois : d.prixSoloAn;
-  if (prixPro === '') return PRO_INDISPONIBLE;
+async function monterAuPro(
+  d: DepsPro, s: StripePro, tenantId: string, c: Extract<Changement, { vers: 'pro' }>, retour: 'offre' | 'oui',
+): Promise<Ouverture> {
   try {
-    const lu = await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId: a.abonnementId });
-    const ecart = await ecartDePrix(s, { prix: prixPro, article: 'pro', periodicite: a.periodicite, devise: lu.devise });
-    if (ecart !== null) {
-      journaliser('error', 'stripe_prix_pro_incoherent', { tenantId, formule: 'pro', periodicite: a.periodicite, montee: true, ...ecart });
-      return refus(422, 'La formule Pro est momentanément indisponible : son tarif est en cours de correction. Réessayez plus tard, ou contactez-nous.',
-        { code: 'prix_incoherent' });
-    }
-    const ligne = lu.lignes.find((l) => l.prix === prixSolo);
-    if (!ligne) {
-      journaliser('error', 'montee_solo_ligne_introuvable', { tenantId, abonnement: a.abonnementId, prix: lu.lignes.map((l) => l.prix) });
-      return refus(409, 'Votre abonnement n’a pas pu être lu pour passer en Pro : contactez-nous, nous le faisons pour vous.', { code: 'montee_impossible' });
-    }
-    // Une fin posée hors de la console (`cancel_at` seul) : par nous au tableau de bord, ou par la personne sur la page de
-    // Stripe, dont le portail écrit cette forme. Stripe ne dit pas qu'elle part avec la montée : rien n'est prélevé pour un Pro
-    // qui s'arrêterait quand même, et le refus dit où la retirer.
-    if (lu.finDatee) {
-      journaliser('warn', 'montee_solo_fin_datee', { tenantId, abonnement: a.abonnementId, finPrevueLe: lu.finPrevueLe?.toISOString() ?? null });
-      return refus(409, 'Votre abonnement a été résilié hors de la console : rien n’est prélevé. Retirez d’abord cette résiliation sur la page de Stripe, '
-        + 'qu’ouvre « Changer de carte bancaire » sur la page Offre, ou contactez-nous, puis passez en Pro.', { code: 'fin_datee' });
-    }
-    // 🔴 Un Solo résilié qui passe en Pro CONTINUE (Julien, 2026-12-23) : sa résiliation part avec la montée, sinon il paierait
-    // la différence pour un Pro arrêté à la date prévue. Le webhook, qui relit Stripe, efface la fin en base.
-    const reprise = lu.finPrevueLe !== null;
+    // 🔴 Un Solo résilié qui passe en Pro CONTINUE (Julien, 2026-12-23) : sa résiliation part avec la montée (`reprise`), sinon
+    // il paierait la différence pour un Pro arrêté à la date prévue. Le webhook, qui relit Stripe, efface la fin en base.
     const r = await changerLigneAbonnement(s.transport, {
-      cle: s.cle, abonnementId: a.abonnementId, ligne: { id: ligne.id, prix: prixPro }, quantite: 1, facturerMaintenant: true,
-      metadonnees: { formule: 'pro' }, retirerLaFin: reprise, idempotence: `montee-${a.abonnementId}-${randomUUID()}`,
+      cle: s.cle, abonnementId: c.abonnementId, ligne: { id: c.ligne, prix: prixDe(d, 'pro', c.periodicite) }, quantite: 1, facturerMaintenant: true,
+      metadonnees: { formule: 'pro' }, retirerLaFin: c.reprise,
+      // 🔴 UN SEUL DÉBIT : la clé dit l'état de départ (la dernière facture), comme les sièges. Un double clic, deux
+      // administrateurs, la page Offre et un clic préparé, ou une reprise après une réponse perdue rejouent la même réponse.
+      // Une fois la différence facturée, la dernière facture a changé, et avec elle la clé d'une nouvelle tentative ; une erreur ne
+      // crée pas de facture, d'où la tranche de temps.
+      idempotence: `montee-${c.abonnementId}-${c.derniereFacture ?? 'aucune'}${c.reprise ? '-reprise' : ''}-${Math.floor(Date.now() / TRANCHE_CLE_MONTEE_MS)}`,
     });
-    journaliser('info', 'montee_solo_pro', { tenantId, abonnement: a.abonnementId, enAttente: r.enAttente, reprise });
-    const recu = retour === 'claude' ? `${page(d, 'claude')}?produit=pro` : `${page(d, 'offre')}?pro=recu`;
+    journaliser('info', 'montee_solo_pro', { tenantId, abonnement: c.abonnementId, enAttente: r.enAttente, reprise: c.reprise });
     // En attente sans adresse de facture : la page du retour dirait « paiement reçu », pour un paiement qui ne l'est pas.
     if (r.enAttente && r.urlFacture === null) {
       return refus(409, 'Le paiement de la différence attend, et Stripe n’a pas donné l’adresse de sa facture. Rien ne change d’ici là : '
         + 'réglez-la dans « Vos factures », sur la page Offre de la console.', { code: 'montee_en_attente' });
     }
-    const url = r.enAttente && r.urlFacture ? r.urlFacture : recu;
+    // La carte refusée, ou une authentification à faire : le clic rend l'adresse de la facture, comme un siège payé en plus.
+    if (r.enAttente && retour === 'oui') {
+      return refus(402, 'Le paiement de la différence n’a pas abouti : votre espace reste en formule Solo tant que sa facture n’est pas '
+        + 'réglée. Réglez-la sur sa page, la formule Pro suivra.', { code: 'montee_en_attente', url: r.urlFacture });
+    }
+    const url = r.enAttente && r.urlFacture ? r.urlFacture : `${page(d, 'offre')}?pro=recu`;
     return { ok: true, valeur: { url, portail: false, montee: { enAttente: r.enAttente } } };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
-    return refusDeStripe(err, tenantId, 'pro');
+    if (err.code === 'idempotency_key_in_use') {
+      return refus(409, 'Votre passage en formule Pro est déjà en cours : regardez la page Offre dans quelques secondes.', { code: 'montee_en_cours' });
+    }
+    return retour === 'oui' ? echecDuClic(err, tenantId, 'pro') : refusDeStripe(err, tenantId, 'pro');
   }
 }
 
@@ -240,33 +383,27 @@ async function monterAuPro(d: DepsPro, s: StripePro, tenantId: string, periodici
  * créera le Solo sur sa carte (`creerSoloApresDescente`). Jusque-là, rien ne change. Retirer la résiliation retire la
  * descente. Refusée pendant l'essai : il n'y a pas de période payée à finir, résilier l'essai suffit.
  */
-async function programmerLaDescente(d: DepsPro, s: StripePro, tenantId: string, periodicite: PeriodicitePro, retour: RetourPro): Promise<Ouverture> {
-  const a = await d.abonnementVivant(tenantId);
-  if (a === null) return refus(409, 'Cet espace n’a pas d’abonnement en cours.', { code: 'aucun_abonnement' });
-  const autre = refusDAutrePeriodicite(periodicite, a.periodicite, 'solo', retour, await d.deviseDe(tenantId));
-  if (autre !== null) return autre;
-  if (a.essaiFinLe !== null && a.essaiFinLe.getTime() > Date.now()) {
-    return refus(409, 'Votre formule Pro est en essai : résiliez l’essai, puis choisissez la formule Solo une fois revenu en Free.', { code: 'descente_pendant_essai' });
-  }
+async function programmerLaDescente(
+  d: DepsPro, s: StripePro, tenantId: string, c: Extract<Changement, { vers: 'solo' }>, retour: 'offre' | 'oui',
+): Promise<Ouverture> {
   // La marque est posée AVANT la résiliation (jaune de la relecture du lot 1b) : une panne de base après Stripe laisserait
   // sinon un Pro résilié sans Solo à la fin. Retirée si Stripe refuse, reposée après (un webhook en vol, qui avait lu « pas
   // de fin », l'aurait effacée entre-temps).
   await d.noterDescenteSolo(tenantId, true);
   try {
-    const { finPrevueLe, finDatee } = await changerFinAbonnement(s.transport, {
-      cle: s.cle, abonnementId: a.abonnementId, resilier: true, idempotence: `descente-${a.abonnementId}-${randomUUID()}`,
+    const { finPrevueLe, finDatee: datee } = await changerFinAbonnement(s.transport, {
+      cle: s.cle, abonnementId: c.abonnementId, resilier: true, idempotence: `descente-${c.abonnementId}-${randomUUID()}`,
     });
-    if (finDatee || finPrevueLe === null) {
+    if (datee || finPrevueLe === null) {
       await d.noterDescenteSolo(tenantId, false);
-      return refus(409, 'Votre abonnement porte une fin posée par nous : contactez-nous pour passer en Solo.', { code: 'fin_datee' });
+      return finDatee('solo');
     }
     await d.noterDescenteSolo(tenantId, true);
-    journaliser('info', 'descente_solo_programmee', { tenantId, abonnement: a.abonnementId, finPrevueLe: finPrevueLe.toISOString() });
-    const url = retour === 'claude' ? `${page(d, 'claude')}?produit=solo&descente=programmee` : `${page(d, 'offre')}?descente=programmee`;
-    return { ok: true, valeur: { url, portail: false, descenteLe: finPrevueLe.toISOString() } };
+    journaliser('info', 'descente_solo_programmee', { tenantId, abonnement: c.abonnementId, finPrevueLe: finPrevueLe.toISOString() });
+    return { ok: true, valeur: { url: `${page(d, 'offre')}?descente=programmee`, portail: false, descenteLe: finPrevueLe.toISOString() } };
   } catch (err) {
     if (!(err instanceof StripeError)) throw err;
     await d.noterDescenteSolo(tenantId, false);
-    return refusDeStripe(err, tenantId, 'pro');
+    return retour === 'oui' ? echecDuClic(err, tenantId, 'solo') : refusDeStripe(err, tenantId, 'pro');
   }
 }

@@ -317,9 +317,10 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
 '- Une demande au-dessus de l’offre de l’espace se répond par la plus petite offre qui l’ouvre, même deux crans au-dessus,',
     '  avec son prix ou « sur devis » ; ce qu’une recette propose d’elle-même reste à une offre au plus au-dessus, celle qui',
     // L'essai sans carte (2026-12-17, Solo 7 jours, Pro 14 jours) : `subscribe_pro` l'ouvre à l'espace qui n'a jamais eu ni
-    // offre payée ni essai, sans page de paiement ; sinon il rend le paiement, comme avant.
+    // offre payée ni essai, sans page de paiement ; sinon il rend le paiement, ou, d'une formule payée à l'autre, le bouton
+    // d'un clic (`changer_formule`).
     '  suit la sienne, avec son prix. Rien ne se construit au-dessus avant l’offre ouverte : pour le Solo et le Pro,',
-    '  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon la page de paiement ; le Business et',
+    '  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon un paiement ou un clic ; le Business et',
     '  l’Entreprise se demandent à Messaging Me (`contact_support`). `get_plan` dit quand l’offre a changé.'] : [
       '- **L’offre d’abord**, avant de concevoir : celle de l’espace (`offre` de `get_setup_state`). Chaque niveau du catalogue',
       '  porte la sienne.',

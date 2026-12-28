@@ -32,7 +32,7 @@ import type { PgInboxStore } from '../inbox/store.pg';
 import { devenirEffectif } from '../inbox/assignation-campagne';
 import { refus, type Issue, type Refus, type StatutRefus } from '../lib/issue';
 import { journaliser } from '../lib/journal';
-import type { Fonction } from '../offres/offres';
+import { DROITS, type Fonction, type FormulePayee } from '../offres/offres';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite, refusFonction } from '../offres/refus';
 import { roleEffectif } from '../offres/membres';
 import { deconnecterLeNumero, delierLeNumero, relierLeNumero, type DepsGestesNumero } from '../http/embedded-signup';
@@ -88,6 +88,7 @@ import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
 import { PLACES_OPTION_MAX, type DemandePlaces } from '../stripe/option-credit-whatsapp';
+import { DEJA_EN_PRO, ISSUES_A_REPRENDRE, NOM_FORMULE, type ChangementJuge, type PeriodicitePro } from '../stripe/pro';
 import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
 import type { ApiKeyRow } from '../auth/api-key-store.pg';
@@ -202,6 +203,15 @@ export interface DepsEnvoisAuOui {
     optionVivante(tenantId: string): Promise<{ places: number; statut: StatutOption; finPrevueLe: Date | null } | null>;
     paiements: Pick<OffrePaiementRouteDeps, 'sieges' | 'packsContacts' | 'resiliation' | 'demarrerPro'>;
     places(tenantId: string, demande: DemandePlaces, payeur: string): Promise<Issue<{ places: number }>>;
+    /**
+     * Passer d'une formule payée à l'autre (`changer_formule`, préparé par `subscribe_pro`) : `juger` ne fait que lire
+     * (`jugerChangementDeFormule`), `changer` débite la carte ou programme la descente, par la porte de la page Offre
+     * (`ouvrirPro`), au nom de l'administrateur qui clique.
+     */
+    formule: {
+      juger(tenantId: string, vers: FormulePayee, periodicite: PeriodicitePro): Promise<Issue<ChangementJuge>>;
+      changer(tenantId: string, vers: FormulePayee, periodicite: PeriodicitePro, payeur: string): Promise<Issue<{ descenteLe?: string }>>;
+    };
   };
   /**
    * L'équipe (B10, livraison 6c) : le MÊME dépôt que Compte & équipe (`PgUserStore`, passé entier : ses méthodes lisent
@@ -449,6 +459,8 @@ export type DemandeEnvoi =
   | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number }
   | { type: 'resiliation_pro'; resilier: boolean }
   | { type: 'demarrer_pro' }
+  /** Passer de Solo à Pro (débité au clic) ou de Pro à Solo (à l'échéance) ; `periodicite` : celle de l'abonnement en cours. */
+  | { type: 'changer_formule'; vers: FormulePayee; periodicite: PeriodicitePro }
   /** Une clé d'API, ou une application autorisée et ce qu'elle a créé, révoquées (B10, livraison 6b). */
   | { type: 'revocation_cle'; cle: string }
   /** `courante` : c'est la connexion par laquelle Claude prépare le bouton, ce que sait l'outil (la personne connectée). */
@@ -574,9 +586,19 @@ export type EnvoiGarde =
    * l'annulation retire ; `enEssai` et `numero` (le numéro fourni rendu, ou facturé seul) : ce que la confirmation de la
    * console dit aussi. Ils entrent dans l'empreinte.
    */
-  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: 'rendu' | 'facture' | null; formule?: 'solo'; devise?: Devise }
+  | { type: 'resiliation_pro'; resilier: boolean; nom: string; finLe: string | null; enEssai: boolean; numero: SuiteDuNumero; formule?: 'solo'; devise?: Devise }
   /** `prixHtCentimes` : le prix de la formule pour sa période, dit avant le prélèvement comme dans la console (`null` : inconnu). */
   | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an'; devise?: Devise }
+  /**
+   * `prixHtCentimes` : le prix de la formule visée, relu chez Stripe ; `finLe` : la fin de la période payée, où s'arrête le
+   * prorata de la montée et où la descente se fait ; `reprise` : la résiliation que la montée retire ; `numero` : ce que devient
+   * le numéro fourni après une descente. Tout entre dans l'empreinte : un tarif, une échéance ou une résiliation changés depuis
+   * rendent le clic caduc.
+   */
+  | {
+    type: 'changer_formule'; vers: FormulePayee; periodicite: PeriodicitePro; nom: string; prixHtCentimes: number; finLe: string | null;
+    reprise: boolean; numero: SuiteDuNumero; devise?: Devise;
+  }
   /**
    * `cleNom` : le nom de la clé, montré ; `application` : l'application connectée qui l'a créée, s'il y en a une, avec la
    * marque de son nom (un nom déclaré se dit « non vérifié ») ; `aServi` : elle a déjà été appelée ; `relais` : c'est la
@@ -741,6 +763,9 @@ export interface ConfigConnecteurMontree {
   label: string; baseUrl: string; authKind: AuthSource; authHeaderName: string | null; status: StatutSource; oauth: ConfigOAuth | null;
 }
 
+/** Ce que devient le numéro fourni à la fin du Pro : rendu, ou facturé seul (`null` : l'espace n'en a pas). */
+type SuiteDuNumero = 'rendu' | 'facture' | null;
+
 /** Les quantités de l'offre qu'un pas change (B10, livraison 6a), chacune par la fonction de son écran. */
 export const OBJETS_QUANTITE = ['sieges', 'packs', 'places'] as const;
 export type ObjetQuantite = (typeof OBJETS_QUANTITE)[number];
@@ -766,7 +791,7 @@ interface GardeMembre {
 
 const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'campagne', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
-  'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
+  'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'changer_formule', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
@@ -779,7 +804,7 @@ const TYPES_D_ENVOI: ReadonlySet<string> = new Set([
   'configuration_connecteur',
 ]);
 /** Les actions qui achètent, ou changent un abonnement payé : aucune dans l'espace d'un marchand (0367, `src/agences/achats.ts`). */
-export const ACTIONS_D_ACHAT: ReadonlySet<string> = new Set(['quantite_offre', 'resiliation_pro', 'demarrer_pro']);
+export const ACTIONS_D_ACHAT: ReadonlySet<string> = new Set(['quantite_offre', 'resiliation_pro', 'demarrer_pro', 'changer_formule']);
 export const estDemandeEnvoi = (d: { type: string }): d is DemandeEnvoi => TYPES_D_ENVOI.has(d.type);
 export const estEnvoiGarde = (g: { type: string }): g is EnvoiGarde => TYPES_D_ENVOI.has(g.type);
 
@@ -809,6 +834,7 @@ export async function releverEnvoi(
   if (d.type === 'quantite_offre') return releverQuantite(deps, tenant, d);
   if (d.type === 'resiliation_pro') return releverResiliation(deps, tenant, d.resilier);
   if (d.type === 'demarrer_pro') return releverDemarrage(deps, tenant);
+  if (d.type === 'changer_formule') return releverChangementDeFormule(deps, tenant, d);
   if (d.type === 'revocation_cle') return releverRevocationCle(deps, tenant, d.cle);
   if (d.type === 'revocation_application') return releverRevocationApplication(deps, tenant, d.autorisation, d.courante);
   if (d.type === 'invitation_membre') return releverInvitation(deps, tenant, d);
@@ -1317,6 +1343,8 @@ async function releverQuantite(deps: DepsEnvoisAuOui, tenant: string, d: Extract
   return { ok: true, valeur: { type: 'quantite_offre', objet, depuis, cible, nom: QUANTITES[objet].nom, prixHtCentimes, periodicite, paiementAOuvrir, ...horsEuro(vue) } };
 }
 
+const suiteDuNumero = (vue: VueOffre): SuiteDuNumero => (vue.suiteDuNumero === null ? null : vue.suiteDuNumero.rendreNumero ? 'rendu' : 'facture');
+
 /** La résiliation relue : un Pro en cours, et rien à refaire (déjà résilié, ou rien à annuler). */
 async function releverResiliation(deps: DepsEnvoisAuOui, tenant: string, resilier: unknown): Promise<Issue<EnvoiGarde>> {
   if (typeof resilier !== 'boolean') return refus(400, 'resilier : true ou false');
@@ -1331,7 +1359,6 @@ async function releverResiliation(deps: DepsEnvoisAuOui, tenant: string, resilie
   if (!resilier && a.finPrevueLe === null) return refus(409, `La formule ${formule} n’est pas résiliée : il n’y a rien à annuler.`, { code: 'aucune_resiliation' });
   // Ce que la confirmation de la page Offre dit aussi : la fin (celle de l'essai qui court, sinon la prochaine échéance),
   // l'essai (rien n'est prélevé), et ce que devient le numéro fourni.
-  const suite = vue.suiteDuNumero;
   return {
     ok: true,
     valeur: {
@@ -1339,7 +1366,7 @@ async function releverResiliation(deps: DepsEnvoisAuOui, tenant: string, resilie
       // avant garde le même état relu.
       ...(a.formule === 'solo' ? { formule: 'solo' as const } : {}),
       type: 'resiliation_pro', resilier, nom: `la formule ${formule}`, finLe: resilier ? (a.essaiFinLe ?? a.prochaineEcheanceLe) : a.finPrevueLe,
-      enEssai: a.essaiFinLe !== null, numero: suite === null ? null : suite.rendreNumero ? 'rendu' : 'facture', ...horsEuro(vue),
+      enEssai: a.essaiFinLe !== null, numero: suiteDuNumero(vue), ...horsEuro(vue),
     },
   };
 }
@@ -1358,6 +1385,36 @@ async function releverDemarrage(deps: DepsEnvoisAuOui, tenant: string): Promise<
   // code promo rendrait faux.
   const prixHtCentimes = vue.prixPro === null ? null : a.periodicite === 'an' ? vue.prixPro.anCentimes : vue.prixPro.moisCentimes;
   return { ok: true, valeur: { type: 'demarrer_pro', nom: 'la formule Pro', essaiFinLe: a.essaiFinLe, prixHtCentimes, periodicite: a.periodicite, ...horsEuro(vue) } };
+}
+
+/**
+ * La descente vers le Solo est-elle posée ? 🔴 La marque ET la fin du Pro : la marque s'écrit avant la résiliation chez Stripe
+ * (`programmerLaDescente`), et une copie arrêtée entre les deux la laisse seule, sur un Pro qui se renouvelle toujours.
+ */
+const descenteProgrammee = (a: VueOffre['abonnement']): boolean => a !== null && a.descenteSolo && a.finPrevueLe !== null;
+
+/**
+ * Le changement de formule relu, à la préparation et au clic : jugé par la porte qui l'exécutera (`jugerChangementDeFormule`,
+ * ses refus et le prix relu chez Stripe), et les dates de l'abonnement que la page Offre montre.
+ */
+async function releverChangementDeFormule(deps: DepsEnvoisAuOui, tenant: string, d: Extract<DemandeEnvoi, { type: 'changer_formule' }>): Promise<Issue<EnvoiGarde>> {
+  const { vers, periodicite } = d;
+  const vue = await deps.offre.vue(tenant);
+  const a = vue.abonnement;
+  const finLe = a === null ? null : a.finPrevueLe ?? a.prochaineEcheanceLe;
+  if (vers === 'solo' && descenteProgrammee(a)) {
+    return refus(409, `Le passage en formule Solo est déjà programmé${finLe === null ? '' : ` pour le ${dateDeParis(finLe)}`}.`, { code: 'descente_deja_programmee' });
+  }
+  const j = await deps.offre.formule.juger(tenant, vers, periodicite);
+  if (!j.ok) return j;
+  const { devise, prixHtCentimes, reprise } = j.valeur;
+  return {
+    ok: true,
+    valeur: {
+      type: 'changer_formule', vers, periodicite, nom: `la formule ${NOM_FORMULE[vers]}`, prixHtCentimes, finLe, reprise,
+      numero: vers === 'solo' ? suiteDuNumero(vue) : null, ...horsEuro({ devise: { code: devise } }),
+    },
+  };
 }
 
 /** Le refus d'une fonction de l'offre, tel quel : sa phrase, son code, et l'adresse d'une facture à régler s'il en donne une. */
@@ -1413,6 +1470,34 @@ async function executerDemarrage(deps: DepsEnvoisAuOui, tenant: string, payeur: 
   const r = await deps.offre.paiements.demarrerPro(tenant, payeur);
   if (r.ok) return { ok: true, etat: 'pro_demarre', paye: r.valeur.paye };
   if (r.details?.code === 'pas_en_essai') return { ok: true, etat: 'pro_deja_demarre' };
+  return refusDeLOffre(r);
+}
+
+/**
+ * Changer de formule, par la porte de la page Offre (`ouvrirPro`). 🔴 Rejouable sans second débit : une reprise trouve la
+ * formule déjà changée (en base, ou chez Stripe avant le webhook) et ne refait rien ; sinon la clé d'idempotence de la montée
+ * rejoue la première réponse. Une issue inconnue LÈVE, comme une panne : le oui reste accepté, la page propose de reprendre,
+ * au lieu de dire « refusé » d'un débit peut-être fait.
+ */
+async function executerChangementDeFormule(deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'changer_formule' }>, payeur: string, ctx: Pick<ContexteExecution, 'maintenant' | 'accepteeLe'>): Promise<ResultatAction> {
+  const a = (await deps.offre.vue(tenant)).abonnement;
+  if (a !== null && a.statut !== 'termine' && (a.formule === g.vers || (g.vers === 'solo' && descenteProgrammee(a)))) return { ok: true, etat: 'formule_deja_changee' };
+  if (ctx.maintenant - Date.parse(ctx.accepteeLe) > DELAI_DE_REPRISE_INDIVIDUELLE_MS) {
+    return {
+      ok: false, code: 'trop_tard',
+      message: `ce clic, du ${dateDeParis(ctx.accepteeLe)}, date de plus de 23 heures : il ne change plus votre formule, dont le prix et l’échéance ont `
+        + 'pu bouger depuis. Regardez votre formule sur la page Offre, puis demandez à votre IA un nouveau bouton si elle n’a pas changé.',
+    };
+  }
+  // Une reprise ne repasse pas par le relevé : un tarif changé depuis le clic ne se débite pas.
+  if (TARIFS_HT[g.devise ?? 'eur'][g.vers][g.periodicite] !== g.prixHtCentimes) {
+    return { ok: false, code: 'modifiee', message: `le prix de la formule ${NOM_FORMULE[g.vers]} a changé depuis votre clic : rien n’est débité. Demandez à votre IA un nouveau bouton.` };
+  }
+  const r = await deps.offre.formule.changer(tenant, g.vers, g.periodicite, payeur);
+  if (r.ok) return g.vers === 'solo' ? { ok: true, etat: 'descente_programmee', finPrevueLe: r.valeur.descenteLe ?? g.finLe } : { ok: true, etat: 'formule_changee' };
+  const code = typeof r.details?.code === 'string' ? r.details.code : '';
+  if (code === DEJA_EN_PRO) return { ok: true, etat: 'formule_deja_changee' };
+  if (ISSUES_A_REPRENDRE.has(code)) throw new Error(`changement de formule sans réponse de Stripe (${code})`);
   return refusDeLOffre(r);
 }
 
@@ -2798,6 +2883,40 @@ function recapitulatifQuantite(g: Extract<EnvoiGarde, { type: 'quantite_offre' }
     : [`La ligne de crédit passe ${passe}. Le retrait ne passe pas sous les numéros qu’elle paie déjà.`];
 }
 
+/** Le numéro fourni à la fin du Pro, avec les mots de la confirmation de la page Offre. */
+const lignesDuNumero = (numero: SuiteDuNumero, devise: Devise | undefined): string[] => (numero === 'rendu'
+  ? ['Votre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.']
+  : numero === 'facture'
+    ? [`Votre numéro WhatsApp fourni passera alors à ${prixHt(TARIFS_HT[devise ?? 'eur'].numero.mois, devise)} par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.`]
+    : []);
+
+/**
+ * Ce que la page dit d'un changement de formule. 🔴 La montée dit la différence de la grille et son prorata, jamais un montant
+ * exact : Stripe le calcule au clic, à la seconde, et un code promo le change.
+ */
+function recapitulatifChangementDeFormule(g: Extract<EnvoiGarde, { type: 'changer_formule' }>): string[] {
+  const an = g.periodicite === 'an';
+  const periode = an ? 'an' : 'mois';
+  const prix = `${prixHt(g.prixHtCentimes, g.devise)} par ${periode}`;
+  if (g.vers === 'pro') {
+    const solo = TARIFS_HT[g.devise ?? 'eur'].solo[g.periodicite];
+    return [
+      `Votre espace passe de la formule Solo à la formule Pro dès votre clic : ${prix}, au lieu de ${prixHt(solo, g.devise)}, sur la carte de votre abonnement.`,
+      `La différence est débitée tout de suite : ${prixHt(g.prixHtCentimes - solo, g.devise)} pour ${an ? 'une année entière' : 'un mois entier'}, hors code promo, au prorata du temps qui reste jusqu’${g.finLe === null ? 'à la fin de la période en cours' : `au ${dateDeParis(g.finLe)}`}.`,
+      ...(g.reprise ? ['Votre résiliation programmée est annulée : l’abonnement continue.'] : []),
+      'Si le paiement n’aboutit pas, rien ne change : votre espace reste en formule Solo.',
+    ];
+  }
+  const { contacts, conservationJours } = DROITS.solo.limites;
+  return [
+    `Votre formule Pro reste ouverte ${g.finLe === null ? 'jusqu’à la fin de la période en cours' : `jusqu’au ${dateDeParis(g.finLe)}`} : vous gardez tout jusque-là. Rien n’est débité à votre clic, et rien n’est remboursé.`,
+    `Ensuite, votre espace passe en formule Solo, à ${prix}, débités sur la même carte.`,
+    `En Solo : un seul utilisateur (les autres seront suspendus), ${contacts} contacts et ${conservationJours} jours d’historique.`,
+    ...lignesDuNumero(g.numero, g.devise),
+    'Vous pourrez annuler ce passage jusqu’à cette date.',
+  ];
+}
+
 /** La personne seule, sans le reste de l'action : un numéro, ou une fiche. */
 export const personneDe = (p: PersonneDEnvoi): PersonneDEnvoi => ('telephone' in p ? { telephone: p.telephone } : { contact: p.contact });
 
@@ -2938,6 +3057,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   }
   if (g.type === 'resiliation_pro') return `${g.resilier ? 'Résilier' : 'Garder'} la formule ${g.formule === 'solo' ? 'Solo' : 'Pro'}`;
   if (g.type === 'demarrer_pro') return 'Démarrer la formule Pro maintenant';
+  if (g.type === 'changer_formule') return g.vers === 'pro' ? 'Passer en formule Pro maintenant' : 'Passer en formule Solo à l’échéance';
   // Le bouton nomme l'effet, pas la clé ni l'application (leurs noms dépasseraient la borne du libellé) : le récapitulatif
   // les nomme en entier.
   if (g.type === 'revocation_cle') return 'Révoquer la clé d’API';
@@ -3058,17 +3178,13 @@ export function recapitulatifEnvoi(g: EnvoiGarde): string[] {
     if (!g.resilier) return [`La résiliation de la formule ${formule} est annulée : elle continue, et se renouvelle à son échéance, sur la même carte.`];
     // Les mots de la confirmation de la page Offre (`AbonnementPro.tsx`), l'essai et le numéro fourni compris.
     const quand = g.finLe === null ? 'jusqu’à la fin de la période en cours' : `jusqu’au ${dateDeParis(g.finLe)}`;
-    const numero = g.numero === 'rendu'
-      ? ['Votre numéro WhatsApp fourni sera alors rendu : ses envois seront coupés, puis il sera libéré 7 jours après.']
-      : g.numero === 'facture'
-        ? [`Votre numéro WhatsApp fourni passera alors à ${prixHt(TARIFS_HT[g.devise ?? 'eur'].numero.mois, g.devise)} par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.`]
-        : [];
     return [
       `Votre formule ${formule} reste ouverte ${quand} : vous gardez tout jusque-là.${g.enEssai ? ' Vous ne serez pas prélevé.' : ' Rien n’est remboursé.'} Ensuite, votre espace repasse en formule Free.`,
-      ...numero,
+      ...lignesDuNumero(g.numero, g.devise),
       'Vous pourrez annuler cette résiliation jusqu’à cette date.',
     ];
   }
+  if (g.type === 'changer_formule') return recapitulatifChangementDeFormule(g);
   if (g.type === 'demarrer_pro') {
     // Les mots de la confirmation de la page Offre (`DemarrerPro.tsx`) : l'essai qui s'arrête, et le prix de la formule.
     const an = g.periodicite === 'an';
@@ -3625,6 +3741,7 @@ export async function executerEnvoi(
   if (g.type === 'quantite_offre') return executerQuantite(deps, tenant, g, auteur.auth.userId);
   if (g.type === 'resiliation_pro') return executerResiliation(deps, tenant, g, auteur.auth.userId);
   if (g.type === 'demarrer_pro') return executerDemarrage(deps, tenant, auteur.auth.userId);
+  if (g.type === 'changer_formule') return executerChangementDeFormule(deps, tenant, g, auteur.auth.userId, ctx);
   // Les révocations du compte (B10, livraison 6b), journalisées au nom de l'administrateur qui clique.
   if (g.type === 'revocation_cle') return executerRevocationCle(deps, tenant, g, auteur, audit);
   if (g.type === 'revocation_application') return executerRevocationApplication(deps, tenant, g, auteur, audit);

@@ -3,11 +3,11 @@ import { besoinPourLaConsole, consigneDeLaConsole, famillePourLaConsole } from '
 import { etatDuBudget, solderLePas, voieDuPas, type DepsBudgetCsm, type EtatBudgetCsm } from './budget';
 import type { AppelantCsm, ExecuteurOutilsCsm, ResultatOutilCsm } from './executeur';
 import {
-  accordAttendu, ACCORDS_LUS_EN_BASE, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, atteste, borneDuResultat,
+  accordAttendu, annulerLesAppelsEnAttente, APPELER_OUTIL, appelsEnAttente, argumentsEffectifs, argumentsLus, atteste, borneDuResultat,
   ECRITURES_QUI_REMPLACENT_UN_CONTENU, estLectureDeTiers,
   filVersMessages, MAX_ENTREES, MAX_PAS_PAR_MESSAGE, nomEffectif, nouvelId, OUI_MAX, poseSaQuestion, sortVersUneAdresse,
   raisonDAccord, reduireLesAnciens, RESULTAT_INCONNU, RESULTAT_REFUSE, suiteDue, texteDeLEssai, texteDuTunnel, tronquer, vueDuFil,
-  type AppelDuCsm, type AppelEnAttente, type ChangementDAbonnement, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
+  type AppelDuCsm, type AppelEnAttente, type EntreeFil, type EntreeOutil, type EssaiConsole, type EtapeTunnel, type RaisonDAccord,
   type VueEntree,
 } from './fil';
 import {
@@ -366,18 +366,8 @@ async function executerLesAppels(
         await ecrire({ fil });
         return { issue: 'ok', suite: true };
       }
-      const change = await changementLu(deps, qui.tenantId, a.appel);
-      if (change !== null || raisonDAccord(nomEffectif(a.appel), fil, argumentsLus(a.appel)) !== null) {
-        fil = [...fil, { ...entreeOutil(a.appel, 'a_accorder', le), ...change }];
-        await ecrire({ fil });
-        return { issue: 'ok', suite: false };
-      }
-    } else if (a.entree.raison !== 'abonnement') {
-      // Accordé pour une autre raison (une lecture de contacts) alors que rien n'était payé : si l'espace paie l'autre formule
-      // depuis, l'accord d'avant ne parlait pas du prélèvement. Il se redemande, avec son prix (relecture du lot 12).
-      const change = await changementLu(deps, qui.tenantId, a.appel);
-      if (change !== null) {
-        fil = remplacer(fil, a.entree.id, { ...a.entree, etat: 'a_accorder', le, ...change });
+      if (raisonDAccord(nomEffectif(a.appel), fil, argumentsLus(a.appel)) !== null) {
+        fil = [...fil, entreeOutil(a.appel, 'a_accorder', le)];
         await ecrire({ fil });
         return { issue: 'ok', suite: false };
       }
@@ -398,23 +388,6 @@ async function executerLesAppels(
     return { issue: 'ok', suite: true };
   }
   return { issue: 'ok', suite: true };
-}
-
-/**
- * 🔴 L'appel changerait-il un abonnement déjà payé (`ACCORDS_LUS_EN_BASE`, parité des deux CSM, lot 12) ? Ce que l'entrée à
- * accorder en garde, `null` si rien ne change. Lu en base au moment de l'appel ; une lecture en panne demande l'accord, sans
- * dire quoi : au pire un clic de trop, jamais un prélèvement sans clic.
- */
-async function changementLu(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<Pick<EntreeOutil, 'raison' | 'changement'> | null> {
-  const nom = nomEffectif(appel);
-  if (!ACCORDS_LUS_EN_BASE.has(nom)) return null;
-  try {
-    const changement = await deps.outils.changementDAbonnement(tenantId, nom, argumentsLus(appel));
-    return changement === null ? null : { raison: 'abonnement', changement };
-  } catch (err) {
-    deps.journaliser('csm_abonnement_illisible', { err, tenantId, outil: nom });
-    return { raison: 'abonnement', changement: null };
-  }
 }
 
 function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): EntreeOutil {
@@ -983,8 +956,6 @@ export interface VueSeanceCsm {
     attestation: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; `null` s'il ne se lit pas. */
     objet: string | null;
-    /** Le changement de formule que l'appel ferait à un abonnement payé (lot 12) ; `null` ailleurs, ou s'il n'a pas pu se lire. */
-    changement: ChangementDAbonnement | null;
   } | null;
   budget: EtatBudgetCsm;
   /**
@@ -1079,9 +1050,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
   const destination = a === null ? null
     : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
       : destinationDe(a.appel);
-  const raison: RaisonDAccord | null = a === null ? null
-    // La raison lue en base au moment de l'appel (`changementLu`) prime : elle dit le prélèvement.
-    : a.entree?.raison === 'abonnement' ? 'abonnement' : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
+  const raison: RaisonDAccord | null = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
   const objet = a !== null && (raison === 'allumage' || (raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))))
     ? await nomDeLObjet(deps, seance.tenantId, a.appel) : null;
   return {
@@ -1101,7 +1070,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       // L'administrateur accorde ce qui partira vraiment : sous `appeler_outil`, l'outil appelé et ses arguments (tâche 1.1).
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
-      raison: raison ?? 'ecriture_apres_lecture', objet, changement: a.entree?.changement ?? null,
+      raison: raison ?? 'ecriture_apres_lecture', objet,
       // 🔴 L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé, elle seule) : l'accord le dit.
       attestation: atteste(argumentsLus(a.appel)),
       fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,

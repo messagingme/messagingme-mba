@@ -99,7 +99,7 @@ import { refusDevenirAgence, type DepsDevenirAgence } from './agences/ouverture'
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
-import { ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
+import { jugerChangementDeFormule, ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
 import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
 import { packsContactsChezStripe, type DepsPacksContacts } from './stripe/packs-contacts';
@@ -2934,6 +2934,11 @@ async function main(): Promise<void> {
         optionVivante: (tenant) => creditWhatsappDeLaConsole.option.options.vivante(tenant),
         paiements: offreDeLaConsole,
         places: (tenant, demande, payeur) => changerPlaces(creditWhatsappDeLaConsole.option, tenant, demande, payeur),
+        // Passer de Solo à Pro ou de Pro à Solo, préparé par une IA : la MÊME porte que la page Offre, ouverte par le clic (`oui`).
+        formule: {
+          juger: (tenant, vers, periodicite) => jugerChangementDeFormule(proDeLaConsole, tenant, periodicite, vers),
+          changer: (tenant, vers, periodicite, payeur) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'oui', vers),
+        },
       },
       // Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications
       // autorisées, passés entiers (leurs méthodes lisent `this`).

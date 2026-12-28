@@ -95,7 +95,7 @@ export const PHRASES_OPENAI: ReadonlyArray<readonly [string, string]> = [
   [' until Messaging Me raises it; nothing to buy)', ' until Messaging Me raises it)'],
   ['it takes at least the equivalent of $1 of credit (less than one euro), otherwise the creation is refused and buy_credit opens a top-up (get_credit gives the balance).', 'the creation is refused when the AI balance is too low.'],
   ['(plan_limit, with the seat that would lift it: change_plan_quantity)', '(plan_limit)'],
-  ['the paid change prepared by change_plan_quantity, set_pro_cancellation or start_pro_now, ', ''],
+  ['the paid change prepared by subscribe_pro (between two paid plans), change_plan_quantity, set_pro_cancellation or start_pro_now, ', ''],
   ['(get_plan: contactsEnTrop, the contacts above the limit)', '(more contacts than the workspace can hold)'],
   ['an older period is refused with the link to the Pro plan', 'an older period is then refused'],
   ['With the plan\'s statistics (Pro, Business, Enterprise), in addition:', 'When the workspace has the full statistics, in addition:'],

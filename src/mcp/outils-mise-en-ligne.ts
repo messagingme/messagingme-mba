@@ -175,7 +175,7 @@ export const OUTILS_MISE_EN_LIGNE: OutilMcp[] = [
       + 'send_template_to_contact or send_scenario_to_contact, the choice of set_optout_push, the consent change prepared by '
       + 'set_contacts_consent, the erasure prepared by '
       + 'erase_conversation_messages, the deletion prepared by delete_agent, the resend prepared by '
-      + 'retry_campaign_recipient, the paid change prepared by change_plan_quantity, set_pro_cancellation or '
+      + 'retry_campaign_recipient, the paid change prepared by subscribe_pro (between two paid plans), change_plan_quantity, set_pro_cancellation or '
       + 'start_pro_now, the revocation prepared by revoke_api_key or revoke_authorized_app, or the team change prepared by '
       + 'invite_member, set_member_role, set_member_disabled or remove_member, or the number change prepared by '
       + 'set_number_link or disconnect_number, or the responder prepared by set_default_responder (its go_live_id); a '

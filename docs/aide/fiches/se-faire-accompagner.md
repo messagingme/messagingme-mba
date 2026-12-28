@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: b1a661
+source_empreinte: df57c7
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -51,8 +51,8 @@ garde un « voir » pour y revenir. « Votre besoin », en tête du panneau, ré
   la chaîne et délier le numéro attendent votre clic.
 - Votre abonnement et vos crédits : il change de formule, recharge un crédit, prend l'option Ligne de crédit, ajoute un
   utilisateur, prépare la résiliation. C'est toujours vous qui payez : le bouton « Ouvrir la page de Stripe » s'affiche sous
-  son action, ou il ouvre la page qui dit le montant et entoure le bouton. Changer une formule que vous payez déjà attend
-  votre accord, qui dit son prix : passer en formule Pro prélève la différence dès que vous l'autorisez.
+  son action, ou il ouvre la page qui dit le montant et entoure le bouton. Changer une formule que vous payez déjà passe
+  par cette même page : rien n'est débité avant que vous cliquiez son bouton.
 - Ses adresses se cliquent : celles de la console ouvrent l'écran à côté du panneau. Un document de votre poste (un PDF,
   une image) entre dans la médiathèque par le bouton « Ajouter un document à la médiathèque », sous la conversation, et
   le CSM reçoit son adresse.

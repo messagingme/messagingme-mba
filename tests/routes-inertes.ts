@@ -803,6 +803,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       demarrerPro: neDevraitPasEtreAppelee('envois.offre.demarrerPro'),
     },
     places: neDevraitPasEtreAppelee('envois.offre.places'),
+    formule: { juger: neDevraitPasEtreAppelee('envois.offre.formule.juger'), changer: neDevraitPasEtreAppelee('envois.offre.formule.changer') },
   },
   // Les révocations du compte (B10, livraison 6b).
   revocations: {

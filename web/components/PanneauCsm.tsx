@@ -417,7 +417,9 @@ const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
 /**
  * Ce que chaque changement de l'abonnement dit avant de partir (raison `abonnement`, lot 12). Une formule qui change se dit dans
  * SON sens, celui que le serveur a lu (`changement`) : le Pro prélève aussitôt, le Solo attend l'échéance ; illisible, la
- * phrase ne promet ni l'un ni l'autre. Son prix s'affiche à part (`csm-accord-prix`).
+ * phrase ne promet ni l'un ni l'autre. Son prix s'affiche à part (`csm-accord-prix`). ⚠️ Pour une formule, seule une API qui
+ * change l'abonnement aussitôt demande cet accord : la console se publie avant elle, et doit le dire tant qu'elle le fait. L'API
+ * qui prépare un clic (`changer_formule`) ne l'envoie jamais. Le numéro fourni, lui, l'attend toujours.
  */
 const CHANGEMENTS_D_ABONNEMENT: Readonly<Record<'pro' | 'solo' | 'illisible' | 'numero_rendu', readonly [string, string]>> = {
   pro: [

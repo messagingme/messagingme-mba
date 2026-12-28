@@ -13,13 +13,13 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * rien ne les rattrape), supprimer un agent IA (B10, livraison 3b), renvoyer une campagne à un destinataire en échec
  * (B10, livraison 5a), et les gestes payants de l'offre (B10, livraison 6a : un utilisateur, un pack de contacts ou un
  * numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer avant la fin
- * de l'essai : la carte est débitée dès le clic), et les révocations du compte (B10, livraison 6b : une clé d'API, une
+ * de l'essai, passer de Solo à Pro ou de Pro à Solo : la carte est débitée dès le clic, ou à l'échéance), et les révocations du compte (B10, livraison 6b : une clé d'API, une
  * application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en masse
  * (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse), et la suppression d'un scénario fait dans
  * la console (B10, livraison 7g-6 : ses parcours en cours s'arrêtent). Ils sont préparés par LEURS outils
  * (`prepare_campaign`, `control_campaign`, `set_contacts_consent`, `send_template_to_contact`,
  * `send_scenario_to_contact`, `set_optout_push`, `erase_conversation_messages`, `delete_agent`,
- * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `revoke_api_key`,
+ * `retry_campaign_recipient`, `change_plan_quantity`, `set_pro_cancellation`, `start_pro_now`, `subscribe_pro`, `revoke_api_key`,
  * `revoke_authorized_app`, `invite_member`, `set_member_role`, `set_member_disabled`, `remove_member`,
  * `set_number_link`, `disconnect_number`, `update_incoming_webhook`, `delete_incoming_webhook`,
  * `set_incoming_webhook_secret`, `delete_email_account`, `update_email_template`, `delete_email_template`,
@@ -32,7 +32,7 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  */
 export const TYPES_ENVOI = [
   'campagne', 'consentement_contacts', 'modele', 'envoi_scenario', 'poussee_optout', 'effacement_messages', 'suppression_agent', 'renvoi_destinataire',
-  'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'revocation_cle', 'revocation_application',
+  'quantite_offre', 'resiliation_pro', 'demarrer_pro', 'changer_formule', 'revocation_cle', 'revocation_application',
   'invitation_membre', 'promotion_admin', 'reactivation_membre', 'retrait_membre',
   'delier_numero', 'relier_numero', 'deconnexion_numero',
   'configuration_webhook', 'suppression_webhook', 'retrait_secret_webhook',
@@ -99,6 +99,13 @@ export type ResultatAction =
   /** La formule Pro démarrée avant la fin de l'essai (`paye` : la facture relue payée), ou déjà payée à la reprise. */
   | { ok: true; etat: 'pro_demarre'; paye: boolean }
   | { ok: true; etat: 'pro_deja_demarre' }
+  /**
+   * Un changement de formule payée : `formule_changee`, la différence payée (le webhook de Stripe ouvre le Pro dans l'instant) ;
+   * `descente_programmee`, le Solo prend la suite du Pro à `finPrevueLe` ; `formule_deja_changee`, une reprise, ou la page Offre
+   * entre-temps : rien n'est débité de plus.
+   */
+  | { ok: true; etat: 'formule_changee' | 'formule_deja_changee' }
+  | { ok: true; etat: 'descente_programmee'; finPrevueLe: string | null }
   /** Une clé d'API ou une application autorisée (B10, livraison 6b) : révoquée par CETTE exécution, ou déjà (une reprise, la console). */
   | { ok: true; etat: 'revoquee' | 'deja_revoquee' }
   /**

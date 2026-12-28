@@ -3,7 +3,6 @@ import { z } from 'zod';
 import type { ChatMessage } from '../../agent/llm/chat-client';
 import { blocResultatOutil } from '../../agent/prompt';
 import { CATALOGUE_MCP } from '../../../web/lib/partage/catalogue-mcp';
-import { DEVISES, type Devise } from '../../../web/lib/partage/devises';
 
 /**
  * LE FIL D'UNE SÉANCE DU CSM DE LA CONSOLE (lot 4, livraison 4.2) : ce que la personne a écrit, ce que le CSM a répondu
@@ -73,24 +72,10 @@ export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_m
 /**
  * 🔴 LES ÉCRITURES DE L'ABONNEMENT QUI ATTENDENT TOUJOURS L'ACCORD (`'abonnement'`, parité des deux CSM, lot 12) : le numéro
  * fourni rendu ou gardé à la fin du Pro. Rendu, il est perdu ; gardé, il est facturé chaque mois. Les autres écritures qui
- * engagent une dépense ont déjà leur clic : la page de Stripe (`page-stripe.ts`) ou celle du oui, avec son montant. Une raison à
- * part de `cout` : une console d'avant ce lot dirait d'elle « transcrire ce vocal est payé ».
+ * engagent une dépense ont déjà leur clic, `subscribe_pro` compris : la page de Stripe (`page-stripe.ts`) ou celle du oui, avec
+ * son montant. Une raison à part de `cout` : une console d'avant ce lot dirait d'elle « transcrire ce vocal est payé ».
  */
 export const ECRITURES_DE_L_ABONNEMENT: ReadonlySet<string> = new Set(['return_number_at_plan_end']);
-
-/**
- * 🔴 L'ACCORD QUI SE LIT EN BASE (lot 12) : `subscribe_pro` ouvre un essai gratuit ou une page de paiement, sauf sur un espace
- * qui paie déjà l'autre formule. Là, il change l'abonnement aussitôt, la différence prélevée sur la carte sans aucune page : le
- * clic du panneau d'abord (`changementDAbonnement`, `executeur.ts`). Le pas garde sur l'entrée la raison, `abonnement`, et ce
- * qui change (`changement`), que l'accord dit avec son prix.
- */
-export const ACCORDS_LUS_EN_BASE: ReadonlySet<string> = new Set(['subscribe_pro']);
-
-/**
- * Le changement de formule qu'un `subscribe_pro` ferait : la formule qui vient, à la période de l'abonnement, et son prix.
- * `reprise` : l'abonnement est résilié, et passer en Pro retire cette résiliation (`monterAuPro`).
- */
-export interface ChangementDAbonnement { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number; /** Celle du prix, dite seulement hors de l'euro. */ devise?: Devise; reprise?: boolean }
 
 /**
  * 🔴 LES ÉCRITURES DONT LE RÉSULTAT PORTE UN TEXTE DE TIERS (relecture du lot 7 de la parité) : comme une lecture de tiers,
@@ -386,10 +371,6 @@ const entreeSchema = z.discriminatedUnion('role', [
     // La page de Stripe que l'outil a rendue (parité des deux CSM, lot 12), ouverte par un bouton du panneau. ⚠️ Aucune règle de
     // forme, comme `rendez_vous` : le pas et le panneau la vérifient. Absente des fils d'avant.
     page_stripe: z.string().nullable().optional(),
-    // Pourquoi l'accord est demandé, quand la raison se lit en base (`ACCORDS_LUS_EN_BASE`) : `abonnement`, et ce qui change
-    // (`null` : l'abonnement n'a pas pu être lu). Absents sinon.
-    raison: z.string().nullable().optional(),
-    changement: z.object({ formule: z.enum(['pro', 'solo']), periodicite: z.enum(['mois', 'an']), prix_ht_centimes: z.number(), devise: z.enum(DEVISES).optional(), reprise: z.boolean().optional() }).nullable().optional(),
     le: z.string(),
   }),
   // L'essai que la personne a fait dans la console (4.4 f) : son clic sur « Essayer », transmis par le panneau. Le texte

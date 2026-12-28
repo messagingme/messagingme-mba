@@ -9,7 +9,7 @@
  * - `agir` nomme ce qui se fait sans clic et surprendrait : supprimer des contacts ou des modèles, débrancher un outil, allumer
  *   les messages automatiques d'une boutique ou de HubSpot, créer une clé d'API, dépenser le crédit IA ;
  * - `clic` dit ses deux exceptions : ces messages automatiques et cette clé envoient sans lui ;
- * - `achat` nomme le passage entre Solo et Pro, que `subscribe_pro` fait sur la carte de l'abonnement, sans page de paiement.
+ * - `achat` reprend le clic de la phrase d'avant : un achat préparé attend ce même clic, un autre se paie sur la page de Stripe.
  */
 export const PHRASES_CONSENTEMENT: Record<'lire' | 'agir' | 'clic' | 'achat', readonly [string, string]> = {
   lire: [
@@ -25,8 +25,8 @@ export const PHRASES_CONSENTEMENT: Record<'lire' | 'agir' | 'clic' | 'achat', re
     'Sending a campaign, or a template to a customer, waits for your click in the console, except those automatic messages and what is sent with an API key.',
   ],
   achat: [
-    'Un achat attend ce clic ou votre paiement, sauf un passage entre Solo et Pro, débité sur votre carte enregistrée.',
-    'A purchase waits for that click or for your payment, except a move between Solo and Pro, charged to your saved card.',
+    'Un achat attend ce clic ou votre paiement.',
+    'A purchase waits for that click or for your payment.',
   ],
 };
 

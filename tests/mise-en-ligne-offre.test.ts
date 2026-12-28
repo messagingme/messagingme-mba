@@ -119,6 +119,8 @@ function monterOffre(regler: (f: FausseOffre) => void = () => {}) {
   const f = new FausseOffre();
   regler(f);
   const offre: DepsEnvoisAuOui['offre'] = {
+    // Passer d'une formule payée à l'autre a son fichier : `tests/changement-de-formule.test.ts`.
+    formule: envoisAuOuiInertes.offre.formule,
     vue: (t) => f.vue(t),
     optionVivante: async () => (f.places === null ? null : { places: f.places, statut: f.statutOption, finPrevueLe: f.finOption }),
     paiements: f.paiements,

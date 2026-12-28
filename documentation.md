@@ -1391,7 +1391,7 @@ le même `effacerMessages` que le bouton « Effacer le contenu » ; le nombre de
 `etatDesMessages`, entrent dans l'empreinte, et le clic comme une reprise refusent si l'un ou l'autre a changé, sans rien
 effacer, car le même nombre peut être fait d'autres messages ; une reprise qui n'en trouve plus aucun rend « déjà
 effacés » sans rien refaire ; la page du oui lie la conversation), et les gestes payants de l'offre (B10 livraison 6a,
-actions `quantite_offre`, `resiliation_pro`, `demarrer_pro` : un siège, un pack de contacts ou un numéro de la ligne de
+actions `quantite_offre`, `resiliation_pro`, `demarrer_pro`, et `changer_formule`, de Solo à Pro ou de Pro à Solo : un siège, un pack de contacts ou un numéro de la ligne de
 crédit en plus ou en moins, résilier ou garder la formule Pro, la démarrer pendant l'essai ; les MÊMES fonctions que la
 page Offre et l'onglet de la ligne de crédit, `offreDeLaConsole` et `changerPlaces` dans `src/index.ts`, 🔴 au nom de
 l'administrateur qui clique, jamais de la personne qui a préparé ; la quantité de départ et son prix entrent dans
@@ -6728,7 +6728,10 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   nul, donc la console montre le Support au lieu des boutons). Le prix est relu chez Stripe et recoupé avec
   la grille, dans la devise de l'espace (sinon 422 `prix_incoherent`) ; la métadonnée `produit: pro` est posée sur la session ET sur
   l'abonnement, et le code promo est ouvert. Le retour dépend de l'appelant (`RetourPro`) : la console revient sur `/offre`,
-  l'outil MCP `subscribe_pro` sur la page publique `/paiement-recu?produit=pro`, faute de session de console. Un espace déjà Pro reçoit le portail (`portail: true`), que
+  l'outil MCP `subscribe_pro` sur la page publique `/paiement-recu?produit=pro`, faute de session de console. 🔴 D'une formule payée à
+  l'autre, une IA (`claude`) est jugée puis refusée (`changement_au_clic`) : l'outil prépare un oui, et seul le clic d'un administrateur
+  (`oui`, action `changer_formule`) exécute, après avoir tout relu (`jugerChangementDeFormule`). Une issue inconnue chez Stripe laisse
+  le oui interrompu, à reprendre. Un espace déjà Pro reçoit le portail (`portail: true`), que
   `POST .../offre/portail` ouvre aussi ; une Entreprise sans Pro vivant est refusée (409 `deja_entreprise`), un Business
   aussi (409 `deja_business`). Le webhook
   Stripe aiguille sur `produit: pro` (par `safeParse`) AVANT le chemin du numéro et écrit `abonnements_offre` par
@@ -7924,7 +7927,9 @@ Spec `docs/superpowers/specs/2026-12-16-offre-solo-design.md`. Une cinquième of
   filtre `formule = 'pro'` (le passage en Pro et la fin du Pro dans le webhook, la libération, la suite du numéro,
   son annonce par e-mail, « rendre à la fin », la couverture d'`etatDeLEspace`). Un Solo paie son numéro à part.
 - **La montée** (Solo vers Pro) change le prix de la ligne de l'abonnement, au prorata, facture payée d'abord
-  (`pending_if_incomplete`), le passage en Pro écrit AVANT la formule pour qu'un rejeu le refasse. Une résiliation programmée
+  (`pending_if_incomplete`), le passage en Pro écrit AVANT la formule pour qu'un rejeu le refasse. Sa clé d'idempotence dit l'état de
+  départ (la dernière facture), comme les sièges : un double clic, deux administrateurs, ou la page Offre et un oui préparé ne
+  débitent qu'une fois. Une résiliation programmée
   du Solo est annulée par la MÊME modification (`cancel_at_period_end: false`), et la confirmation le dit ; une fin posée à une
   date précise (`cancel_at`), hors de nos écrans, refuse la montée avant tout prélèvement (409 `fin_datee`). **La descente** (Pro
   vers Solo) résilie le Pro à l'échéance en posant `descente_solo` (migration 0361), puis la fin du Pro crée un Solo de la
@@ -9629,13 +9634,9 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   `src/csm/console/page-stripe.ts`, comparée aux descriptions du catalogue par `tests/csm-paiements.test.ts`) : l'entrée du
   fil porte `page_stripe`, prise dans le résultat de l'outil, et le panneau en fait un bouton ; l'adresse est retirée du texte
   que le modèle lit, elle se revérifie à l'affichage et tombe quand Stripe ne la sert plus (`pageDeStripeServie` : le portail
-  bien avant un paiement), et rien ne s'ouvre quand rien n'est
-  à payer (`facture_a_payer: false`, `paiement_maintenant: false`). La page du oui, avec son montant :
-  `change_plan_quantity`, `start_pro_now`, `set_pro_cancellation`. L'accord du panneau : `return_number_at_plan_end`, et
-  `subscribe_pro` quand l'espace paie déjà l'autre formule, que Stripe change sans page. Ce dernier ne se lit pas dans
-  l'appel : `ACCORDS_LUS_EN_BASE` fait lire l'abonnement au moment de l'appel (`changementDAbonnement`), une lecture en panne
-  demande l'accord, et l'entrée garde sa `raison` et le `changement` (la formule qui vient, sa période, son prix), que
-  l'accord affiche ; un accord donné pour une autre raison se redemande s'il change maintenant un abonnement. L'outil refuse
+  bien avant un paiement). La page du oui, avec son montant :
+  `change_plan_quantity`, `start_pro_now`, `set_pro_cancellation`, et `subscribe_pro` quand l'espace paie déjà l'autre formule.
+  L'accord du panneau : `return_number_at_plan_end`. L'outil refuse
   une autre période que celle de l'abonnement (`periodicite_de_l_abonnement`, `src/stripe/pro.ts`) : Claude annoncerait un
   prix mensuel et le client paierait l'année. Dès qu'un appel porte `customers_consent_attested: true`
   (`atteste`), l'accord montre l'attestation, et son clic la vaut. La fiche d'un contact

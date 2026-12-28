@@ -187,6 +187,10 @@ Cinq réponses de Julien, dont quatre à construire. Mesure du matin, en lecture
    démarrage passe devant, dans les 512 premiers caractères qu'OpenAI demande de rendre autonomes.
 5. **La clé d'API qu'une IA se crée** : on laisse tel quel, ne pas rouvrir.
 
+6. **Changer de formule depuis une IA attend le clic d'un administrateur** (« Au clic »), dans les deux sens, Solo vers Pro et Pro
+   vers Solo : aucun achat depuis une IA sans ce clic ou le paiement de la personne. `subscribe_pro` prépare un oui
+   (`changer_formule`), la page Offre ne change pas. Lot à part, avec sa relecture et son essai réel.
+
 Et, le même jour : « tout est fait chez Meta » ne part pas en second e-mail. **Un seul e-mail d'aide à la connexion par
 espace, en tout** ; ne pas le reproposer.
 

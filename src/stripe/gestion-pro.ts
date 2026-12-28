@@ -58,7 +58,7 @@ export type DepsDemarrerPro = DepsGestionPro & {
 const DUREE_VERROU_DEMARRAGE_MS = 60_000;
 
 /** Une panne passagère de Stripe (réseau, 5xx, 429) : l'appelant la laisse remonter, pour qu'elle se rejoue. */
-const passagere = (err: StripeError): boolean => err.status === null || err.status === 429 || err.status >= 500;
+export const passagere = (err: StripeError): boolean => err.status === null || err.status === 429 || err.status >= 500;
 
 /**
  * LA FIN PRÉVUE DU PRO, RELUE CHEZ STRIPE, pour `customer.subscription.updated` (relecture du lot A, 2026-10-26). La charge

@@ -190,7 +190,7 @@ son oui.
 - Une demande au-dessus de l’offre de l’espace se répond par la plus petite offre qui l’ouvre, même deux crans au-dessus,
   avec son prix ou « sur devis » ; ce qu’une recette propose d’elle-même reste à une offre au plus au-dessus, celle qui
   suit la sienne, avec son prix. Rien ne se construit au-dessus avant l’offre ouverte : pour le Solo et le Pro,
-  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon la page de paiement ; le Business et
+  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon un paiement ou un clic ; le Business et
   l’Entreprise se demandent à Messaging Me (`contact_support`). `get_plan` dit quand l’offre a changé.
 - Un prix de Messaging Me ne se dit que si le catalogue le donne. Un prix de Meta se dit lu dans l’outil
   (`list_templates`, ou `create_template` pour sa catégorie), comme le prix de Meta et non le nôtre, avec la date de

@@ -5327,6 +5327,21 @@ Lot identité B (journal du 2026-11-05). Rien ne bloque.
   « clé absente » tourne, et `useDefiALaDemande` n'a pas de test unitaire (la console n'a pas d'outil de rendu React).
   L'essai réel n° 265 couvre la connexion, `/ops` et l'étape « adresse connue » de l'inscription.
 
+## 🟡 Changer de formule au clic : ce que la relecture a laissé (2026-12-28, le rouge corrigé avant le push)
+
+Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md` (« Décidé le 28 décembre »), code `src/stripe/pro.ts` et
+`changer_formule` dans `src/mise-en-ligne/envois.ts`.
+
+- 🟡 **Les sièges, les packs de contacts et les places de la ligne de crédit** portent une clé d'idempotence sans borne de temps, en
+  production : après une ERREUR de Stripe (500, ou 400 faute de carte), le même achat relit la même erreur au moins 24 heures. La
+  montée au Pro borne la sienne à dix minutes (`TRANCHE_CLE_MONTEE_MS`) : même correctif, trois endroits. Rare.
+- **Les phrases d'accord du panneau du CSM** pour ce changement (`CHANGEMENTS_D_ABONNEMENT`, `prixDuChangement`,
+  `ChangementDAbonnementCsm` de `web/components/PanneauCsm.tsx`, et leurs cas de `web/e2e/csm-panneau.spec.ts`) ne servent plus une fois
+  l'API déployée : à retirer.
+- **La page du clic** ne dit pas que le numéro fourni devient inclus dans le Pro (la page Offre, si), et l'état « interrompu » ne dit pas
+  qu'un débit a peut-être eu lieu.
+- **Le vrai Stripe** n'a pas confirmé ce que devient la dernière facture quand une facture en attente expire.
+
 ## 🟡 Ce qu'une application connectée crée : ce que le lot laisse (lot D de l'audit de sécurité, 2026-11-06)
 
 - 🟡 **Une agence lit « votre espace »** sur la page de consentement, alors que son IA agit chez CHACUN de ses clients, avec des outils

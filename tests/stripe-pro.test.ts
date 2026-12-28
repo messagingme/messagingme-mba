@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { ReponseStripe, TransportStripe } from '../src/stripe/client';
-import { ouvrirPro, ouvrirPortailPro, PRO_INDISPONIBLE, type DepsPro } from '../src/stripe/pro';
+import { CHANGEMENT_AU_CLIC, ouvrirPro, ouvrirPortailPro, PRO_INDISPONIBLE, type DepsPro } from '../src/stripe/pro';
 import type { Offre } from '../src/offres/offres';
 
 /**
@@ -337,11 +337,25 @@ describe('la montée et la descente', () => {
     expect(transport.posts.some((x) => x.url.endsWith('/checkout/sessions'))).toBe(false);
   });
 
-  it('🔴 la facture de la montée attend son paiement : rien n’est appliqué, son adresse est rendue', async () => {
-    const { d } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [change(true)] });
-    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'claude', 'pro')).toMatchObject({
+  it('🔴 la facture de la montée attend son paiement : rien n’est appliqué, son adresse est rendue, à la page Offre comme au clic', async () => {
+    const { d } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [change(true), change(true)] });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'offre', 'pro')).toMatchObject({
       ok: true, valeur: { url: 'https://invoice.stripe.com/i/1', montee: { enAttente: true } },
     });
+    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'oui', 'pro')).toMatchObject({
+      ok: false, statut: 402, details: { code: 'montee_en_attente', url: 'https://invoice.stripe.com/i/1' },
+    });
+  });
+
+  it('🔴 demandé par une IA, un changement de formule se juge et s’arrête là : aucune écriture chez Stripe, aucune descente notée', async () => {
+    const descentes: boolean[] = [];
+    const monte = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [] });
+    const descend = deps({ prix: lu('price_pro_mois'), formuleVivante: 'pro', offre: 'pro', abonnement: ABONNEMENT, descentes, reponses: [] });
+    for (const [{ d, transport }, vers] of [[monte, 'pro'], [descend, 'solo']] as const) {
+      expect(await ouvrirPro(d, T1, 'mois', 'u1', 'claude', vers), vers).toMatchObject({ ok: false, statut: 409, details: { code: CHANGEMENT_AU_CLIC } });
+      expect(transport.posts).toEqual([]);
+    }
+    expect(descentes).toEqual([]);
   });
 
   it('🔴 un Solo résilié qui passe en Pro continue : la résiliation est retirée dans le MÊME appel que le prélèvement', async () => {
@@ -381,8 +395,19 @@ describe('la montée et la descente', () => {
   it('🔴 la montée attend son paiement et Stripe ne rend pas l’adresse de la facture : un refus clair, jamais « paiement reçu »', async () => {
     const sans = change(true);
     sans.json.latest_invoice = { id: 'in_1', hosted_invoice_url: null as unknown as string };
-    const { d } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [sans] });
-    expect(await ouvrirPro(d, T1, 'mois', 'u1', 'claude', 'pro')).toMatchObject({ ok: false, statut: 409, details: { code: 'montee_en_attente' } });
+    const { d } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [sans, sans] });
+    for (const retour of ['offre', 'oui'] as const) {
+      expect(await ouvrirPro(d, T1, 'mois', 'u1', retour, 'pro'), retour).toMatchObject({ ok: false, statut: 409, details: { code: 'montee_en_attente' } });
+    }
+  });
+
+  it('🔴 la même montée encore en vol chez Stripe (deux clics très rapprochés) : « déjà en cours », jamais une seconde écriture', async () => {
+    const enVol = { status: 409, json: { error: { type: 'idempotency_error', code: 'idempotency_key_in_use', message: 'There is currently another in-progress request using this idempotent key' } } };
+    for (const retour of ['offre', 'oui'] as const) {
+      const { d, transport } = deps({ prix: lu('price_solo_mois'), formuleVivante: 'solo', offre: 'solo', abonnement: ABONNEMENT, reponses: [enVol] });
+      expect(await ouvrirPro(d, T1, 'mois', 'u1', retour, 'pro'), retour).toMatchObject({ ok: false, statut: 409, details: { code: 'montee_en_cours' } });
+      expect(transport.posts).toHaveLength(1);
+    }
   });
 
   it('🔴 un abonnement sans ligne au prix du Solo : refusé, rien changé chez Stripe', async () => {

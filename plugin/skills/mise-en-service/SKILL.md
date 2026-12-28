@@ -231,7 +231,8 @@ for their app).
 
 - `plan_limit_reached` or `plan_feature_unavailable`: tell the user, with the upgrade link from `get_plan`. If they want
   the Pro plan, `subscribe_pro` opens its free trial when the workspace still has one, otherwise it returns its payment
-  link. Never work around a plan limit.
+  link; on a workspace that already pays for Solo, it returns the link of a button that an administrator clicks in the
+  console, and nothing is charged before. Never work around a plan limit.
 - Outside the 24-hour window, only an approved template can be sent: see the `regles-whatsapp` skill.
 - Any other refusal: read its message to the user, plainly, and suggest the gesture it names.
 
@@ -255,4 +256,4 @@ keys; revoking one in the console frees a place.
 - Never state what Meta charges from memory: prices change every quarter. Quote only the price a tool returns
   (`prix_meta` of `list_templates`, see the `regles-whatsapp` skill), or point to Meta's rate card.
 - Never pay for the user: `buy_credit`, `subscribe_pro` (outside its free trial) and the number's page return a payment
-  link; paying is their gesture.
+  link, or a button to click in the console; paying is their gesture.
