@@ -26,6 +26,11 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
     lectures par espace et par passage, et un journal `email_produit_sans_destinataire` par passage pour un espace sans
     administrateur ;
   - une heure réglée par `/ops` n'envoie aucun e-mail quand elle est atteinte : aucun texte ne dit ce plafond-là.
+- **La reprise des e-mails du produit enfile d'un coup tout ce qui attend** (`emails-produit-reprise`, vu le 2026-12-28 sur
+  l'annonce) : au-delà de dix envois dans la même seconde, Resend refuse le surplus en 429, et le réessai n'arrive que cinq
+  minutes plus tard. Sans conséquence à ce volume ; à espacer avant un envoi à plusieurs dizaines de destinataires.
+- **Les nombres des e-mails de plafond s'écrivent à la française dans toutes les langues** (« 1 000 » en anglais et en
+  allemand aussi) : le script de l'annonce et le balayage passent des chaînes déjà formatées.
 - **`semaineDeParis` (`src/offres/compteurs.ts`) ne sert plus** depuis que le plafond du jour atteint écrit chaque jour
   (son seul appelant était l'e-mail hebdomadaire) : à retirer avec son test de `tests/plafond-jour.test.ts`.
 - **La page Offre de la console** (lot 2) ne montre pas encore les appels par heure et par jour : c'est là que mène le

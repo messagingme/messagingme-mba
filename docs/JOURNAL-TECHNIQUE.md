@@ -42,10 +42,14 @@ Application le mardi 29 décembre à minuit, heure de Paris. Le manuel en porte 
 - **Relu en production après le déploiement** : `/ops/appels` répond 401 sans session (montée, plus 404), les trois conteneurs
   des workers sont en `408aae459`, `get_plan` rend la grille par le MCP, et la tâche neuve n'a rien écrit au journal des erreurs.
   L'annonce a été jouée à blanc dans l'image en service : le texte rendu est celui du catalogue, rien n'est parti.
+- **L'annonce, le même jour, sur l'accord de Julien (texte et liste).** Réservée à 11 h 24 pour les espaces Free au-dessus d'un
+  plafond, un administrateur chacun, dans sept langues ; partie à 11 h 33 au passage de la reprise. Tous les envois sont livrés.
+  ⚠️ Deux ont d'abord reçu un 429 du fournisseur (« 10 requests per second ») : la reprise remet en file d'un coup tout ce qui
+  attend, et au-delà de dix envois dans la même seconde le surplus est refusé. Le réessai à cinq minutes les a fait partir seuls.
 - **Pas vérifié** : personne n'a ouvert l'onglet « Appels », aucun e-mail de blocage n'est réellement parti (les plafonds ne
   s'appliquent que le 29), aucune IA réelle n'a ouvert de session sur ce code, et les traductions des e-mails n'ont été relues
   par aucun locuteur.
-- **Reste** : l'annonce aux espaces au-dessus des plafonds, sur l'accord de Julien ; la relecture de la production le 29 au
+- **Reste** : la relecture de la production le 29 au
   matin ; l'essai réel ; le code de transition d'avant la date, et les jaunes des relectures (`todo.md`).
 
 ## 2026-12-28 : le comparatif « API WhatsApp gratuite » lié depuis tout le site
