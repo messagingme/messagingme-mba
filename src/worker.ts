@@ -249,6 +249,7 @@ import { creerAideEnReponse, numeroMontre } from './application/aide-reponse';
 import { lireCapture, telechargerCapture } from './application/capture';
 import { alerterFinisSansRetour, marquerFiniChezMeta, PgFinisChezMeta } from './account/fini-chez-meta';
 import { balayerAideParEmail, PgEchecsConnexion } from './emails-produit/aide-connexion';
+import { balayerCoupures, direLaCoupure, PgCoupuresADire, type AvisDeCoupure } from './emails-produit/coupure-coexistence';
 import { relancerInscriptions } from './auth/relance-inscription';
 import { PgInscriptionsSansSuite, RETENTION_INSCRIPTIONS_ANS } from './user/inscriptions-sans-suite.pg';
 import { PgAidesConnexion } from './application/aide-connexion.pg';
@@ -902,6 +903,11 @@ export async function demarrerWorker(): Promise<void> {
     }),
   };
 
+  // L'e-mail d'une coexistence coupée par Meta : l'étape `coupuresCoexistence` et le balayage `coexistence-coupee-email`.
+  const avisDeCoupure: AvisDeCoupure = {
+    emettre: (e) => emetteurEmails.emettre(e), pageNumero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp`,
+  };
+
   await queue.work('webhook', async (data) => {
     await handleWebhookJob(data, {
       store: eventStore,
@@ -1036,20 +1042,14 @@ export async function demarrerWorker(): Promise<void> {
       },
       /**
        * Meta coupe la coexistence d'un numéro (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro délié et
-       * marqué coupé, ses campagnes en pause, les administrateurs prévenus une fois par coupure (l'instant de la PREMIÈRE
-       * livraison, gardé aux suivantes, fait l'occasion). Le compte nomme l'espace, comme pour les statuts de modèles.
+       * marqué coupé, ses campagnes en pause, les administrateurs prévenus une fois par coupure (`direLaCoupure`). Le compte
+       * nomme l'espace, comme pour les statuts de modèles.
        */
       coupuresCoexistence: {
         espaceDuCompte: (waba) => repo.espaceDuCompteWhatsapp(waba),
         couperCoexistence: (t, raison) => numeroDelieStore.couperCoexistence(t, raison),
         leverCoupure: (t) => numeroDelieStore.leverCoupure(t),
-        prevenir: async (t, coupure, raison) => {
-          await emetteurEmails.emettre({
-            cle: 'coexistence_coupee', tenantId: t, a: 'admins',
-            occasion: `coupure:${coupure.phoneNumberId}:${coupure.coupeeLe.toISOString()}`,
-            valeurs: { numero: coupure.numero, cause: raison ?? 'INCONNUE', lien_numero: `${config.APP_URL.trim().replace(/\/+$/, '')}/connecter-whatsapp` },
-          });
-        },
+        prevenir: async (t, coupure, raison) => { await direLaCoupure(avisDeCoupure, t, coupure, raison); },
         finiChezMeta: (comptes) => marquerFiniChezMeta({ finis: finisChezMeta, verrous: verrousCourts }, comptes),
       },
       // Bascules de contrôle et messages de l'agent de Meta.
@@ -2100,6 +2100,13 @@ export async function demarrerWorker(): Promise<void> {
     verrous: verrousCourts,
     alerter: (texte) => envoyerTelegram(`[mba-${nomDuProcessus(config.WORKER_ROLE)}] ${texte}`),
   }), { enEchec: echecDeBalayage('fini-chez-meta-alerte', 'sweeper:fini-chez-meta-alerte', 'alerte des connexions finies chez Meta sans retour') });
+  // Une coexistence coupée par Meta qui tient encore trente minutes après, et que personne n'a dite (`src/emails-produit/coupure-coexistence.ts`).
+  const coupuresADire = new PgCoupuresADire(pool);
+  taches.programmer('coexistence-coupee-email', 60_000, () => balayerCoupures({
+    ...avisDeCoupure,
+    coupures: coupuresADire,
+    adminsConnectes: (t) => emailsProduit.adminsConnectes(t),
+  }), { enEchec: echecDeBalayage('coexistence-coupee-email', 'sweeper:coexistence-coupee-email', 'balayage de l’e-mail d’une coexistence coupée') });
   // Les relances d'une inscription sans suite (2026-12-23, `src/auth/relance-inscription.ts`) : trois heures, puis trois jours après.
   if (envoisResend !== null && consoleEmails !== '' && config.INSCRIPTION_RELANCES_PAR_JOUR > 0) {
     const { produit } = envoisResend;

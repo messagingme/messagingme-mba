@@ -15,7 +15,8 @@ import type { CoupureMarquee } from '../account/numero-delie.pg';
  *
  * Une coupure ne vaut que pour un numéro relié EN COEXISTENCE (`couperCoexistence` ne touche rien d'autre) : il est délié
  * et marqué coupé, ses campagnes WhatsApp passent en pause, et les administrateurs reçoivent la marche à suivre, une fois
- * par coupure.
+ * par coupure : tout de suite sur `PARTNER_REMOVED` ; sur `ACCOUNT_OFFBOARDED`, seulement si la coupure tient encore trente
+ * minutes après (`balayerCoupures`, `src/emails-produit/coupure-coexistence.ts`).
  *
  * `PARTNER_ADDED` annonce un compte qu'un client vient de nous partager. S'il n'est à aucun espace, il dit que ce client a fini
  * chez Meta (`src/account/fini-chez-meta.ts`) ; s'il est déjà à un espace, c'est une reconnexion, et rien ne se passe. Les autres
@@ -25,6 +26,8 @@ import type { CoupureMarquee } from '../account/numero-delie.pg';
 
 /** Les événements qui coupent une coexistence. */
 export const EVENEMENTS_COUPURE: ReadonlySet<string> = new Set(['PARTNER_REMOVED', 'ACCOUNT_OFFBOARDED']);
+/** Celui des deux dont l'e-mail attend : le compte parti revient souvent de lui-même en quelques minutes. */
+const EVENEMENT_DEPART = 'ACCOUNT_OFFBOARDED';
 /** L'événement qui la rétablit. */
 export const EVENEMENT_RECONNEXION = 'ACCOUNT_RECONNECTED';
 /** L'événement d'un compte qu'un client vient de nous partager. */
@@ -71,7 +74,7 @@ export interface DepsCoupuresCoexistence {
   couperCoexistence(tenantId: string, raison: string | null): Promise<CoupureMarquee | null>;
   /** Lève la coupure (`PgNumeroDelieStore.leverCoupure`). */
   leverCoupure(tenantId: string): Promise<boolean>;
-  /** Prévient les administrateurs, une fois par coupure (l'e-mail `coexistence_coupee`, occasion stable). */
+  /** Prévient les administrateurs tout de suite, une fois par coupure (`direLaCoupure`, l'e-mail `coexistence_coupee`). */
   prevenir(tenantId: string, coupure: CoupureMarquee, raison: string | null): Promise<void>;
   /** Un compte partagé qui n'est à aucun espace : marque celui qui attend, s'il est seul (`marquerFiniChezMeta`). */
   finiChezMeta(comptes: readonly string[]): Promise<void>;
@@ -116,10 +119,11 @@ export async function traiterCoupuresCoexistence(evenements: readonly EvenementD
         tenantId, phoneNumberId: marquee.phoneNumberId, evenement: e.evenement, raison: e.raison,
         campagnesEnPause: marquee.campagnesEnPause, coupeeLe: marquee.coupeeLe.toISOString(),
       });
+      if (e.evenement === EVENEMENT_DEPART) continue;
       try {
         await deps.prevenir(tenantId, marquee, e.raison);
       } catch (err) {
-        // La coupure est écrite : l'écran et Claude la disent. Seul l'e-mail manque, journalisé.
+        // La coupure est écrite : l'écran et Claude la disent. Seul l'e-mail manque, journalisé ; le balayage le reprend.
         journaliser('error', 'coexistence_coupee_email_impossible', { tenantId, err });
       }
     } catch (err) {

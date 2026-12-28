@@ -13,7 +13,7 @@ import { aucunStop } from './consentement';
  * tâche 2). Julien abonne l'app de Meta à `smb_message_echoes` (ce que le marchand tape dans son application WhatsApp
  * Business) et à `account_update` (dont les coupures) dès le lot 1 en production. L'écho est lu depuis le 2026-12-14
  * (`src/webhooks/echos-coexistence.ts`, détaillé dans `tests/webhooks-echos-coexistence.test.ts`) ; `account_update`
- * traverse encore la réception SANS rien produire. Ni l'un ni l'autre n'est un entrant (un écho n'est pas un message du
+ * coupe et rétablit la coexistence (`src/webhooks/coupures-coexistence.ts`, `tests/webhooks-coupures-coexistence.test.ts`). Ni l'un ni l'autre n'est un entrant (un écho n'est pas un message du
  * client), un message de l'agent de Meta, une bascule du fil ou une erreur qui emporterait le job.
  *
  * Les payloads sont ceux de la documentation de Meta, relevés le 2026-10-25 :
@@ -161,15 +161,15 @@ describe('smb_message_echoes et account_update, abonnés au lot 1, l’écho lu 
     }
   });
 
-  it('🔴 composé comme le worker : une coupure et une désinscription délient et préviennent ; ni journal brut, ni entrant, ni erreur', async () => {
+  it('🔴 composé comme le worker : une coupure et une désinscription délient, la coupure seule prévient au moment même ; ni journal brut, ni entrant, ni erreur', async () => {
     const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const attendu = { COUPURE: 't1:PRIMARY_INACTIVITY', DESINSCRIT: 't1:sans raison' };
+    const attendu = { COUPURE: ['t1:PRIMARY_INACTIVITY'], DESINSCRIT: [] };
     for (const [nom, payload] of [['COUPURE', COUPURE], ['DESINSCRIT', DESINSCRIT]] as const) {
       const { deps, vu } = reception();
       await expect(handleWebhookJob(payload, deps)).resolves.toBeUndefined();
       expect(vu).toEqual({
         bruts: [], accuses: [], entrants: [], agent: [], escalades: [], standby: [], delies: [], sortants: [], reprises: [],
-        coupures: ['t1'], prevenus: [attendu[nom]],
+        coupures: ['t1'], prevenus: attendu[nom],
       });
     }
     expect(erreurs).not.toHaveBeenCalled();

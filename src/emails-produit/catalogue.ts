@@ -429,14 +429,16 @@ export const CATALOGUE = [
   },
   {
     // Tâche 6 du plan de la coexistence : Meta a coupé la liaison d'un numéro gardé dans l'application WhatsApp Business
-    // (`account_update`, `src/webhooks/coupures-coexistence.ts`). Une fois par coupure (occasion `coupure:<numéro>:<instant>`).
+    // (`account_update`, `src/webhooks/coupures-coexistence.ts`). Une fois par coupure (occasion `coupure:<numéro>:<instant>`),
+    // tout de suite ou trente minutes après (`./coupure-coexistence.ts`).
     // Face au client, jamais le mot « coexistence » : « garder votre application WhatsApp Business ».
     cle: 'coexistence_coupee',
     categorie: 'service',
     aide: LIGNES_AIDE.application,
     film: PARCOURS,
     nom: 'Application WhatsApp Business : Meta a coupé la liaison',
-    quand: 'Meta coupe la liaison d’un numéro gardé dans l’application WhatsApp Business (webhook account_update) : le numéro est délié et ses campagnes WhatsApp mises en pause.',
+    quand: 'Meta coupe la liaison d’un numéro gardé dans l’application WhatsApp Business (webhook account_update) : le numéro est délié et ses campagnes WhatsApp mises en pause. '
+      + 'Tout de suite si Meta retire l’accès (PARTNER_REMOVED) ; si elle annonce un compte parti (ACCOUNT_OFFBOARDED), seulement quand la coupure tient encore trente minutes après.',
     variables: {
       numero: { description: 'Le numéro WhatsApp coupé, tel que Meta l’affiche', forme: 'texte', exemple: '+33 6 12 34 56 78' },
       cause: { description: 'Pourquoi Meta a coupé la liaison (la raison de Meta, écrite dans la langue de la personne)', forme: 'cause_coupure', exemple: 'PRIMARY_INACTIVITY' },

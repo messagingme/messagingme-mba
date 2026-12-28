@@ -52,10 +52,19 @@ describe('la coupure d’une coexistence par Meta', () => {
     expect(vu).toEqual(['couper:t1:PRIMARY_INACTIVITY', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
   });
 
-  it('ACCOUNT_OFFBOARDED sans waba_info : l’espace par entry.id', async () => {
+  it('🔴 ACCOUNT_OFFBOARDED sans waba_info : l’espace par entry.id ; la coupure écrite et journalisée, personne de prévenu au moment même', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { deps, vu } = banc({ comptes: { '102290129340398': 't2' } });
     await traiter(evenement({ event: 'ACCOUNT_OFFBOARDED' }, '102290129340398'), deps);
-    expect(vu).toEqual(['couper:t2:-', 'prevenir:t2:pn1:-']);
+    expect(vu).toEqual(['couper:t2:-']);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('coexistence_coupee');
+  });
+
+  it('🔴 un compte parti n’emporte pas l’événement suivant du même payload : l’accès retiré prévient', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { deps, vu } = banc();
+    await traiter({ entry: [{ id: COMPTE, changes: [{ field: 'account_update', value: { event: 'ACCOUNT_OFFBOARDED' } }] }, COUPURE.entry[0]] }, deps);
+    expect(vu).toEqual(['couper:t1:-', 'couper:t1:PRIMARY_INACTIVITY', 'prevenir:t1:pn1:PRIMARY_INACTIVITY']);
   });
 
   it('un waba_info inconnu de nous retombe sur entry.id', async () => {
