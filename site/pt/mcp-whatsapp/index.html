@@ -6,8 +6,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MCP WhatsApp: a API oficial no Claude · Messaging Me</title>
-<meta name="description" content="Um servidor MCP na API oficial do WhatsApp: no Claude Code, Codex, ChatGPT ou Cursor, construa seus cenários, agentes de IA e campanhas de WhatsApp.">
+<title>MCP WhatsApp: conectar o Claude ou o ChatGPT, o guia</title>
+<meta name="description" content="Claude e ChatGPT podem enviar mensagens de WhatsApp por um servidor MCP. O da Meta, o da Messaging Me, os não oficiais: qual escolher e como conectar.">
 <link rel="canonical" href="https://app.messagingme.fr/pt/mcp-whatsapp/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/mcp-whatsapp/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/whatsapp-mcp/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
-<meta property="og:title" content="MCP WhatsApp: a API oficial no Claude · Messaging Me">
-<meta property="og:description" content="Um servidor MCP na API oficial do WhatsApp: no Claude Code, Codex, ChatGPT ou Cursor, construa seus cenários, agentes de IA e campanhas de WhatsApp.">
+<meta property="og:title" content="MCP WhatsApp: conectar o Claude ou o ChatGPT, o guia">
+<meta property="og:description" content="Claude e ChatGPT podem enviar mensagens de WhatsApp por um servidor MCP. O da Meta, o da Messaging Me, os não oficiais: qual escolher e como conectar.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -372,9 +372,9 @@
 <main class="confiance-page guide-page">
   <section class="cadre f-une-large confiance-une">
     <div>
-      <h1><a class="f-surtitre confiance-retour" href="/pt/guias/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guias</a> MCP WhatsApp: construa suas conversas de WhatsApp pelo Claude.</h1>
-      <p class="chapeau">O servidor MCP da Messaging&nbsp;Me conecta sua IA à API oficial do WhatsApp. Você descreve o fluxo em uma frase, e o Claude o constrói, testa e coloca no ar. O plano Free é gratuito, sem limite de tempo.</p>
-      <p class="guide-date">Atualizado em 25 de dezembro de 2026</p>
+      <h1><a class="f-surtitre confiance-retour" href="/pt/guias/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guias</a> MCP WhatsApp: conecte o Claude, o ChatGPT ou outra IA ao WhatsApp.</h1>
+      <p class="chapeau">Sim, o Claude e o ChatGPT podem enviar mensagens de WhatsApp. Eles precisam de um servidor MCP, que dá as ferramentas a eles. Veja quais existem, qual escolher e como conectar em três passos.</p>
+      <p class="guide-date">Atualizado em 28&nbsp;de&nbsp;dezembro&nbsp;de&nbsp;2026</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/pt/desenvolvedores/instalar-o-plugin/">Instalar o plugin</a>
         <a class="bouton bouton-texte" href="https://console.messagingme.app/developers/mcp?lang=pt">Ler a documentação do servidor MCP <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -384,29 +384,42 @@
 
   <div class="f-bloc bande-claire confiance-clair">
   <div class="cadre confiance-detail">
-    <section id="construire" aria-labelledby="construire-titre">
-      <h2 id="construire-titre">O que você constrói só pedindo</h2>
-      <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Um cenário conversacional completo.</strong> Perguntas, botões, condições, esperas, chamada à sua API, agente de IA, transferência para a sua equipe. O Claude simula o cenário, envia um link de teste para o seu celular e depois o coloca no ar.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Um agente de IA</strong> que responde com base no seu site e nos seus documentos, com suas ferramentas e suas proteções.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Campanhas.</strong> O público, o modelo a ser aprovado pela Meta, o envio e depois os números.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A configuração.</strong> O número do WhatsApp, o botão no seu site, sua loja Shopify ou WooCommerce.</li>
-      </ul>
-      <p>Por exemplo, em uma frase:</p>
-      <pre class="code guide-code"><code>Quando um cliente escrever “agendamento”, pergunte a cidade e o motivo,
-chame a minha API para oferecer três horários,
-e passe a conversa para a equipe se ele hesitar.</code></pre>
+    <section id="possible" aria-labelledby="possible-titre">
+      <h2 id="possible-titre">O Claude ou o ChatGPT podem enviar mensagens de WhatsApp?</h2>
+      <p>Sozinhos, não. Uma IA não tem acesso ao WhatsApp até você adicionar um servidor MCP: um endereço que você cola nas configurações dela e que dá ferramentas a ela. A partir daí, ela pode enviar uma mensagem e, conforme o servidor, ler as respostas, lançar uma campanha ou construir um cenário.</p>
+      <p>A regra do WhatsApp continua a mesma com uma IA: você responde livremente nas 24&nbsp;horas seguintes à mensagem de um cliente; depois, é preciso um modelo aprovado pela Meta. <a href="/pt/ajuda/a-janela-de-24-horas/">A janela de 24&nbsp;horas, explicada</a>.</p>
     </section>
 
     <section id="officiel" aria-labelledby="officiel-titre">
-      <h2 id="officiel-titre">MCP na API oficial ou em uma conta pessoal</h2>
-      <p>A maioria dos servidores MCP de WhatsApp que se encontram no GitHub controla uma conta pessoal pelo WhatsApp Web. Prático para ler as próprias mensagens, mas para uma empresa:</p>
+      <h2 id="officiel-titre">Existe um servidor MCP oficial do WhatsApp?</h2>
+      <p>Sim. A Meta apresentou o dela, WhatsApp Business Tools, em 15&nbsp;de&nbsp;setembro de 2026. Está em beta e é liberado aos poucos. Existem três tipos de servidores:</p>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>isso viola os termos do WhatsApp, e o número corre o risco de ser banido;</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>não há modelos aprovados, nem campanhas, nem equipe.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>O da Meta.</strong> Ajuda um desenvolvedor a instalar e depurar a integração: número, modelos, webhooks, mensagem de teste. A Meta o apresenta para desenvolvimento e testes, não para envio em grande escala.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Os das plataformas ligadas à API oficial,</strong> como a Messaging&nbsp;Me. Servem para construir e manter suas conversas no dia a dia.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Os que controlam uma conta pessoal</strong> pelo WhatsApp Web, comuns no GitHub. Práticos para ler as próprias mensagens, mas contrários aos termos do WhatsApp: o número corre o risco de ser banido.</li>
       </ul>
-      <p>Com a Messaging&nbsp;Me, tudo usa <a href="/pt/api-oficial-whatsapp/">a API oficial do WhatsApp</a>: o número da sua empresa, modelos aprovados pela Meta, o STOP respeitado e uma confirmação antes de cada campanha.</p>
-      <p>A Meta também publica um servidor MCP, pensado para gerenciar e depurar uma integração com o WhatsApp Business. O da Messaging&nbsp;Me serve para construir e operar suas conversas: cenários, agente de IA, campanhas e Inbox.</p>
+    </section>
+
+    <section id="comparer" aria-labelledby="comparer-titre">
+      <h2 id="comparer-titre">O da Meta ou o da Messaging&nbsp;Me: qual escolher?</h2>
+      <div class="confiance-tableau tableau-etroit">
+        <table>
+          <thead><tr><th scope="col">Sua necessidade</th><th scope="col">Meta</th><th scope="col">Messaging&nbsp;Me</th></tr></thead>
+          <tbody>
+            <tr><td>Feito para</td><td>Instalar, configurar e depurar uma integração</td><td>Construir e manter suas conversas</td></tr>
+            <tr><td>O que é preciso antes</td><td>Um aplicativo Meta com WhatsApp, ligado à sua empresa, e ser administrador dos dois</td><td>Nem aplicativo Meta, nem código: seu espaço é criado quando você autoriza a sua IA, no plano Free</td></tr>
+            <tr><td>Enviar uma mensagem</td><td>Uma por vez, com o destinatário confirmado antes do envio</td><td>Uma por vez, já no plano Free. Em campanha com o plano Solo, após a sua confirmação</td></tr>
+            <tr><td>Ler e responder aos clientes</td><td>Nenhuma ferramenta para ler as mensagens recebidas: elas chegam ao seu webhook</td><td>Sim, na conversa de cada cliente</td></tr>
+            <tr><td>Cenários e agente de IA</td><td>Não, você desenvolve por conta própria</td><td>Sim: um agente de IA já no plano Free, os cenários com o plano Solo</td></tr>
+            <tr><td>IAs aceitas</td><td>Claude Code, Claude Desktop, ChatGPT, Codex, Muse Code</td><td>Qualquer IA que aceite um conector MCP</td></tr>
+            <tr><td>Situação</td><td>Beta, liberação gradual</td><td>Em operação</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Consultado em 28&nbsp;de&nbsp;dezembro de 2026 na <a href="https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp">documentação da Meta</a> e <a href="https://developers.facebook.com/blog/post/2026/09/15/whatsapp-business-messaging-mcp-ai-agent">no anúncio dela</a>.</p>
+      <p>Com um ou com outro, a Meta cobra as mensagens.</p>
+      <p><strong>Escolha o da Meta</strong> se você desenvolve sua própria ferramenta sobre a API e já tem um aplicativo Meta.</p>
+      <p><strong>Escolha o da Messaging&nbsp;Me</strong> se você quer que o WhatsApp responda, faça o acompanhamento e envie suas campanhas, sem desenvolver nada em volta.</p>
     </section>
 
     <section id="installer" aria-labelledby="installer-titre">
@@ -428,9 +441,24 @@ e passe a conversa para a equipe se ele hesitar.</code></pre>
       <p><strong>Diretórios.</strong> O servidor está publicado no registro oficial do MCP, e <a href="https://glama.ai/mcp/connectors/app.messagingme/whatsapp">sua página no Glama</a> acompanha a qualidade e a disponibilidade dele.</p>
     </section>
 
+    <section id="construire" aria-labelledby="construire-titre">
+      <h2 id="construire-titre">O que você constrói depois, só de pedir</h2>
+      <ul class="confiance-liste">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Um cenário conversacional completo.</strong> Perguntas, botões, condições, esperas, chamada à sua API, agente de IA, transferência para a sua equipe. O Claude simula o cenário, envia um link de teste para o seu celular e depois o coloca no ar.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Um agente de IA</strong> que responde com base no seu site e nos seus documentos, com suas ferramentas e suas proteções.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Campanhas.</strong> O público, o modelo a ser aprovado pela Meta, o envio e depois os números.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A configuração.</strong> O número do WhatsApp, o botão no seu site, sua loja Shopify ou WooCommerce.</li>
+      </ul>
+      <p>Por exemplo, em uma frase:</p>
+      <pre class="code guide-code"><code>Quando um cliente escrever “agendamento”, pergunte a cidade e o motivo,
+chame a minha API para oferecer três horários,
+e passe a conversa para a equipe se ele hesitar.</code></pre>
+      <p>Com a Messaging&nbsp;Me, tudo usa <a href="/pt/api-oficial-whatsapp/">a API oficial do WhatsApp</a>: o número da sua empresa, modelos aprovados pela Meta, o STOP respeitado e uma confirmação antes de cada campanha.</p>
+    </section>
+
     <section id="couts" aria-labelledby="couts-titre">
       <h2 id="couts-titre">Quanto custa</h2>
-      <p>O plano Free é gratuito, sem limite de tempo: a API, o servidor MCP e um agente de IA. A Meta cobra as mensagens conforme a tabela dela, e o agente de IA consome um crédito de IA pré-pago. <a href="/pt/precos/">Todos os planos</a>.</p>
+      <p>O plano Free é gratuito, sem limite de tempo: a API, o servidor MCP e um agente de IA. A Meta cobra as mensagens conforme a tabela dela, e o agente de IA consome um crédito de IA pré-pago. <strong>Os cenários e as campanhas exigem o plano Solo, por 15&nbsp;€ por mês, ou um plano superior.</strong> <a href="/pt/precos/">Todos os planos</a>.</p>
     </section>
   </div>
   </div>

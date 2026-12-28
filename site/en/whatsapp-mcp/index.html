@@ -6,8 +6,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WhatsApp MCP server on the official API · Messaging Me</title>
-<meta name="description" content="An MCP server on the official WhatsApp API: from Claude Code, Codex, ChatGPT or Cursor, build your WhatsApp scenarios, AI agents and campaigns.">
+<title>WhatsApp MCP server: connect Claude or ChatGPT, the guide</title>
+<meta name="description" content="Claude and ChatGPT can send WhatsApp messages through an MCP server. Meta’s own, the Messaging Me one, the unofficial ones: which to choose, and how to connect.">
 <link rel="canonical" href="https://app.messagingme.fr/en/whatsapp-mcp/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/mcp-whatsapp/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/whatsapp-mcp/">
@@ -18,8 +18,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
-<meta property="og:title" content="WhatsApp MCP server on the official API · Messaging Me">
-<meta property="og:description" content="An MCP server on the official WhatsApp API: from Claude Code, Codex, ChatGPT or Cursor, build your WhatsApp scenarios, AI agents and campaigns.">
+<meta property="og:title" content="WhatsApp MCP server: connect Claude or ChatGPT, the guide">
+<meta property="og:description" content="Claude and ChatGPT can send WhatsApp messages through an MCP server. Meta’s own, the Messaging Me one, the unofficial ones: which to choose, and how to connect.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -370,9 +370,9 @@
 <main class="confiance-page guide-page">
   <section class="cadre f-une-large confiance-une">
     <div>
-      <h1><a class="f-surtitre confiance-retour" href="/en/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> WhatsApp MCP: build your WhatsApp conversations from Claude.</h1>
-      <p class="chapeau">The Messaging&nbsp;Me MCP server connects your AI to the official WhatsApp API. You describe the flow in one sentence, Claude builds it, tests it and puts it live. The Free plan is free, with no time limit.</p>
-      <p class="guide-date">Updated on December&nbsp;25, 2026</p>
+      <h1><a class="f-surtitre confiance-retour" href="/en/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> WhatsApp MCP: connect Claude, ChatGPT or any other AI to WhatsApp.</h1>
+      <p class="chapeau">Yes, Claude and ChatGPT can send WhatsApp messages. They need an MCP server, which gives them the tools. Here are the ones that exist, which to choose, and how to connect it in three steps.</p>
+      <p class="guide-date">Updated on December&nbsp;28, 2026</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/en/developers/install-the-plugin/">Install the plugin</a>
         <a class="bouton bouton-texte" href="https://console.messagingme.app/developers/mcp?lang=en">Read the MCP server documentation <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -382,29 +382,42 @@
 
   <div class="f-bloc bande-claire confiance-clair">
   <div class="cadre confiance-detail">
-    <section id="construire" aria-labelledby="construire-titre">
-      <h2 id="construire-titre">What you build just by asking</h2>
-      <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A complete conversational scenario.</strong> Questions, buttons, conditions, waits, calls to your API, AI agent, handover to your team. Claude simulates it, sends you a test link on your phone, then puts it live.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>An AI agent</strong> that answers from your website and your documents, with its tools and its guardrails.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Campaigns.</strong> The audience, the template to get approved by Meta, the send, then the numbers.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The setup.</strong> The WhatsApp number, the bubble on your website, your Shopify or WooCommerce store.</li>
-      </ul>
-      <p>For example, in one sentence:</p>
-      <pre class="code guide-code"><code>When a customer writes “appointment”, ask for their city and the reason,
-call my API to offer three slots,
-and hand over to the team if they hesitate.</code></pre>
+    <section id="possible" aria-labelledby="possible-titre">
+      <h2 id="possible-titre">Can Claude or ChatGPT send WhatsApp messages?</h2>
+      <p>Not on their own. An AI has no access to WhatsApp until you add an MCP server to it: an address you paste into its settings, which gives it tools. It can then send a message and, depending on the server, read the replies, launch a campaign or build a scenario.</p>
+      <p>WhatsApp’s rule stays the same with an AI: you reply freely within 24&nbsp;hours of a customer’s message; after that, you need a template approved by Meta. <a href="/en/help/the-24-hour-window/">The 24-hour window, explained</a>.</p>
     </section>
 
     <section id="officiel" aria-labelledby="officiel-titre">
-      <h2 id="officiel-titre">MCP on the official API or on a personal account</h2>
-      <p>Most WhatsApp MCP servers found on GitHub drive a personal account through WhatsApp Web. Handy to read your own messages, but for a business:</p>
+      <h2 id="officiel-titre">Is there an official WhatsApp MCP server?</h2>
+      <p>Yes. Meta announced its own, WhatsApp Business Tools, on September&nbsp;15, 2026. It is in beta and rolling out gradually. Three kinds of servers exist side by side:</p>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>it breaks WhatsApp’s terms, and the number risks being banned;</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>there are no approved templates, no campaigns and no team.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Meta’s own.</strong> It helps a developer set up and debug an integration: number, templates, webhooks, test message. Meta describes it as made for development and testing, not for sending at scale.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Those of platforms connected to the official API,</strong> such as Messaging&nbsp;Me. They are for building and running your conversations.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Those that drive a personal account</strong> through WhatsApp Web, common on GitHub. Handy for reading your own messages, but against WhatsApp’s terms: the number risks being banned.</li>
       </ul>
-      <p>With Messaging&nbsp;Me, everything goes through <a href="/en/whatsapp-business-api/">the official WhatsApp API</a>: your business number, templates approved by Meta, STOP respected, and a confirmation before every campaign.</p>
-      <p>Meta also publishes an MCP server, built to manage and debug a WhatsApp Business integration. The Messaging&nbsp;Me server is for building and running your conversations: scenarios, AI agent, campaigns and Inbox.</p>
+    </section>
+
+    <section id="comparer" aria-labelledby="comparer-titre">
+      <h2 id="comparer-titre">Meta’s server or the Messaging&nbsp;Me one: which to choose?</h2>
+      <div class="confiance-tableau tableau-etroit">
+        <table>
+          <thead><tr><th scope="col">Your need</th><th scope="col">Meta</th><th scope="col">Messaging&nbsp;Me</th></tr></thead>
+          <tbody>
+            <tr><td>Made for</td><td>Setting up and debugging an integration</td><td>Building and running your conversations</td></tr>
+            <tr><td>What you need first</td><td>A Meta app with WhatsApp, connected to your business, and admin access to both</td><td>No Meta app and no code: your workspace is created when you authorize your AI, on the Free plan</td></tr>
+            <tr><td>Send a message</td><td>One at a time, the recipient confirmed before sending</td><td>One at a time, from the Free plan. As a campaign with the Solo plan, after your confirmation</td></tr>
+            <tr><td>Read and reply to customers</td><td>No tool to read incoming messages: they go to your webhook</td><td>Yes, in each customer’s conversation</td></tr>
+            <tr><td>Scenarios and AI agent</td><td>No, you develop them yourself</td><td>Yes: one AI agent from the Free plan, scenarios with the Solo plan</td></tr>
+            <tr><td>Supported AIs</td><td>Claude Code, Claude Desktop, ChatGPT, Codex, Muse Code</td><td>Any AI that accepts an MCP connector</td></tr>
+            <tr><td>Status</td><td>Beta, gradual rollout</td><td>Live</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Read on December&nbsp;28, 2026 in <a href="https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp">Meta’s documentation</a> and <a href="https://developers.facebook.com/blog/post/2026/09/15/whatsapp-business-messaging-mcp-ai-agent">its announcement</a>.</p>
+      <p>With either one, Meta bills the messages.</p>
+      <p><strong>Choose Meta’s</strong> if you are developing your own tool on the API and already have a Meta app.</p>
+      <p><strong>Choose the Messaging&nbsp;Me one</strong> if you want WhatsApp to reply, follow up and send your campaigns, with nothing to develop around it.</p>
     </section>
 
     <section id="installer" aria-labelledby="installer-titre">
@@ -426,9 +439,24 @@ and hand over to the team if they hesitate.</code></pre>
       <p><strong>Directories.</strong> The server is published in the official MCP Registry, and <a href="https://glama.ai/mcp/connectors/app.messagingme/whatsapp">its Glama listing</a> tracks its quality and availability.</p>
     </section>
 
+    <section id="construire" aria-labelledby="construire-titre">
+      <h2 id="construire-titre">What you build next, just by asking</h2>
+      <ul class="confiance-liste">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A complete conversational scenario.</strong> Questions, buttons, conditions, waits, calls to your API, AI agent, handover to your team. Claude simulates it, sends you a test link on your phone, then puts it live.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>An AI agent</strong> that answers from your website and your documents, with its tools and its guardrails.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Campaigns.</strong> The audience, the template to get approved by Meta, the send, then the numbers.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>The setup.</strong> The WhatsApp number, the bubble on your website, your Shopify or WooCommerce store.</li>
+      </ul>
+      <p>For example, in one sentence:</p>
+      <pre class="code guide-code"><code>When a customer writes “appointment”, ask for their city and the reason,
+call my API to offer three slots,
+and hand over to the team if they hesitate.</code></pre>
+      <p>With Messaging&nbsp;Me, everything goes through <a href="/en/whatsapp-business-api/">the official WhatsApp API</a>: your business number, templates approved by Meta, STOP respected, and a confirmation before every campaign.</p>
+    </section>
+
     <section id="couts" aria-labelledby="couts-titre">
       <h2 id="couts-titre">What it costs</h2>
-      <p>The Free plan is free, with no time limit: the API, the MCP server and one AI agent. Meta bills messages according to its rates, and the AI agent uses prepaid AI credit. <a href="/en/pricing/">All plans</a>.</p>
+      <p>The Free plan is free, with no time limit: the API, the MCP server and one AI agent. Meta bills messages according to its rates, and the AI agent uses prepaid AI credit. <strong>Scenarios and campaigns need the Solo plan, at €15 per month, or a higher plan.</strong> <a href="/en/pricing/">All plans</a>.</p>
     </section>
   </div>
   </div>

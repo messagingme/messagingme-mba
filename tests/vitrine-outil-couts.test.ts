@@ -4,6 +4,7 @@ import { runInNewContext } from 'node:vm';
 import { MARCHES_META } from '../src/credit-whatsapp/marches-meta';
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../src/stripe/option-credit-whatsapp';
 import type { GrilleVitrine, PrixDuMarche } from '../scripts/vitrine/grille-whatsapp';
+import { TABLEAU_GRILLE, tableauGrille, type LangueTableau } from '../scripts/vitrine/tableau-grille';
 
 /**
  * LE SIMULATEUR DE COÛTS WHATSAPP (2026-12-15, /outils/simulateur-couts-whatsapp/). La vitrine est statique : elle
@@ -43,6 +44,28 @@ describe('la copie de la grille de Meta', () => {
         expect(Number.isInteger(prix[c]) && prix[c] >= 0, `${cle} ${c}`).toBe(true);
       }
     }
+  });
+});
+
+// Le tableau écrit dans la page (2026-12-28) : le seul prix qu'une IA ou un moteur sans JavaScript y lit.
+describe('le tableau des prix par pays', () => {
+  const PAGES: Array<[LangueTableau, string]> = [['fr', 'site/outils/simulateur-couts-whatsapp/index.html'], ['en', 'site/en/tools/whatsapp-cost-calculator/index.html'],
+    ['pt', 'site/pt/ferramentas/calculadora-de-custos-whatsapp/index.html']];
+
+  it.each(PAGES)('%s : c’est celui de la grille', (l, page) => {
+    expect(TABLEAU_GRILLE.exec(lire(page))?.[0], 'npm run vitrine:grille, puis vitrine:anglais et vitrine:portugais').toBe(tableauGrille(grille, l));
+  });
+
+  it.each(PAGES)('%s : la grille en PDF que la page propose existe', (_, page) => {
+    const pdf = /href="(\/outils\/[^"]+\.pdf)"/.exec(lire(page))?.[1];
+    expect(pdf).toBeDefined();
+    expect(readFileSync(new URL(`../site${pdf}`, import.meta.url)).subarray(0, 5).toString()).toBe('%PDF-');
+  });
+
+  it('refuse d’écrire une seule colonne le jour où Meta sépare les trois prix', () => {
+    const g = structuredClone(grille);
+    g.marches.FR!.prix.service += 100;
+    expect(() => tableauGrille(g, 'fr')).toThrow(/FR/);
   });
 });
 

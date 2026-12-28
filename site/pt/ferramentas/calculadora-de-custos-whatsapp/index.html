@@ -1,14 +1,14 @@
 <!doctype html>
 <!-- Page de la vitrine Messaging Me. L'en-tête, le pied et les icônes sont RECOPIÉS de l'accueil (site/index.html) :
      une modification de l'un d'eux se reporte dans toutes les pages. Le style et le script sont communs
-     (/site.css, /site.js). Le simulateur se calcule dans le navigateur (/outils/simulateur-couts-whatsapp.js), sur la
+     (/site.css, /site.js). Le calculateur se calcule dans le navigateur (/outils/simulateur-couts-whatsapp.js), sur la
      copie datée de la grille de Meta (/outils/grille-whatsapp.json, npm run vitrine:grille). -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Calculadora de custos do WhatsApp Business · Messaging Me</title>
-<meta name="description" content="Quanto custam suas mensagens de WhatsApp? Escolha o país e o volume por categoria: a calculadora mostra o que a Meta cobra por mês.">
+<title>Preço da API do WhatsApp Business: calculadora 2027 por país</title>
+<meta name="description" content="No Brasil, uma mensagem de marketing custa 0,0518 € e uma utility 0,0056 €. Calcule seu gasto por país, com a tabela da Meta de 1º de janeiro de 2027.">
 <link rel="canonical" href="https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/">
 <link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/outils/simulateur-couts-whatsapp/">
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/tools/whatsapp-cost-calculator/">
@@ -19,8 +19,8 @@
 <meta property="og:locale" content="pt_BR">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta property="og:site_name" content="Messaging Me">
-<meta property="og:title" content="Calculadora de custos do WhatsApp Business · Messaging Me">
-<meta property="og:description" content="Quanto custam suas mensagens de WhatsApp? Escolha o país e o volume por categoria: a calculadora mostra o que a Meta cobra por mês.">
+<meta property="og:title" content="Preço da API do WhatsApp Business: calculadora 2027 por país">
+<meta property="og:description" content="No Brasil, uma mensagem de marketing custa 0,0518 € e uma utility 0,0056 €. Calcule seu gasto por país, com a tabela da Meta de 1º de janeiro de 2027.">
 <meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -48,14 +48,14 @@
     {
      "@type": "ListItem",
      "position": 2,
-     "name": "Calculadora de custos do WhatsApp",
+     "name": "Calculadora de preços do WhatsApp",
      "item": "https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/"
     }
    ]
   },
   {
    "@type": "WebApplication",
-   "name": "Calculadora de custos do WhatsApp",
+   "name": "Calculadora de preços do WhatsApp",
    "url": "https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/",
    "description": "O que a Meta cobra por mês pelas mensagens de WhatsApp, conforme o país e o volume por categoria, com base na tabela dela em euros.",
    "applicationCategory": "BusinessApplication",
@@ -82,6 +82,22 @@
      "acceptedAnswer": {
       "@type": "Answer",
       "text": "Na tarifa básica da Meta, uma mensagem de marketing custa 0,0712 €, e uma mensagem utility, um código de autenticação ou uma resposta a um cliente custa 0,0248 €."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "A API do WhatsApp Business é paga?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "O acesso à API é gratuito. A Meta cobra as mensagens que você envia, conforme o país do destinatário e a categoria da mensagem. A ferramenta que conecta você à API pode ter a própria assinatura: o plano Free da Messaging Me é gratuito, sem limite de tempo."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Os preços do WhatsApp mudam em 2027?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Em euros, quase nada. Em 1º de janeiro de 2027, os preços continuam os mesmos em todos os países, menos na Colômbia. A Meta pode revisar a tabela no início de cada trimestre."
      }
     },
     {
@@ -372,7 +388,7 @@
 <main class="outil-page">
   <section class="cadre f-une-large confiance-une">
     <div>
-      <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg>Ferramenta gratuita</span> Calculadora de custos do WhatsApp Business.</h1>
+      <h1><span class="f-surtitre"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg>Ferramenta gratuita</span> Preço da API do WhatsApp Business: a calculadora por país.</h1>
       <p class="chapeau">O país dos seus clientes, o volume de cada tipo de mensagem: veja o que a Meta cobra de você por mês.</p>
     </div>
   </section>
@@ -439,6 +455,70 @@
 
   <div class="f-bloc">
     <div class="cadre">
+      <h2 class="f-titre">O preço de uma mensagem de WhatsApp, país por país.</h2>
+      <p>O que conta é o país do destinatário, não o seu. Uma mensagem utility, um código de autenticação e uma resposta a um cliente têm o mesmo preço em cada país.</p>
+      <div class="confiance-tableau tableau-grille tableau-etroit" tabindex="0" role="region" aria-label="O preço de uma mensagem de WhatsApp, país por país">
+        <table data-grille>
+          <caption>Preço por mensagem em euros, tarifa básica da Meta, em vigor desde 1º de outubro de 2026</caption>
+          <thead><tr><th scope="col">País do destinatário</th><th scope="col">Marketing</th><th scope="col">Utility, autenticação, resposta</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">África do Sul</th><td>0,0314&nbsp;€</td><td>0,0079&nbsp;€</td></tr>
+            <tr><th scope="row">Alemanha</th><td>0,1131&nbsp;€</td><td>0,0456&nbsp;€</td></tr>
+            <tr><th scope="row">Arábia Saudita</th><td>0,0476&nbsp;€</td><td>0,0088&nbsp;€</td></tr>
+            <tr><th scope="row">Argentina</th><td>0,0512&nbsp;€</td><td>0,0216&nbsp;€</td></tr>
+            <tr><th scope="row">Bangladesh</th><td>0,0606&nbsp;€</td><td>0,0031&nbsp;€</td></tr>
+            <tr><th scope="row">Brasil</th><td>0,0518&nbsp;€</td><td>0,0056&nbsp;€</td></tr>
+            <tr><th scope="row">Catar</th><td>0,0282&nbsp;€</td><td>0,0099&nbsp;€</td></tr>
+            <tr><th scope="row">Cazaquistão</th><td>0,0500&nbsp;€</td><td>0,0150&nbsp;€</td></tr>
+            <tr><th scope="row">Chile</th><td>0,0736&nbsp;€</td><td>0,0166&nbsp;€</td></tr>
+            <tr><th scope="row">Colômbia</th><td>0,0104&nbsp;€</td><td>0,0008&nbsp;€</td></tr>
+            <tr><th scope="row">Egito</th><td>0,0533&nbsp;€</td><td>0,0030&nbsp;€</td></tr>
+            <tr><th scope="row">Emirados Árabes Unidos</th><td>0,0476&nbsp;€</td><td>0,0130&nbsp;€</td></tr>
+            <tr><th scope="row">Espanha</th><td>0,0585&nbsp;€</td><td>0,0166&nbsp;€</td></tr>
+            <tr><th scope="row">Estados Unidos e Canadá</th><td>0,0207&nbsp;€</td><td>0,0028&nbsp;€</td></tr>
+            <tr><th scope="row">França</th><td>0,0712&nbsp;€</td><td>0,0248&nbsp;€</td></tr>
+            <tr><th scope="row">Hong Kong</th><td>0,0606&nbsp;€</td><td>0,0216&nbsp;€</td></tr>
+            <tr><th scope="row">Hungria</th><td>0,0712&nbsp;€</td><td>0,0289&nbsp;€</td></tr>
+            <tr><th scope="row">Índia</th><td>0,0099&nbsp;€</td><td>0,0012&nbsp;€</td></tr>
+            <tr><th scope="row">Indonésia</th><td>0,0341&nbsp;€</td><td>0,0208&nbsp;€</td></tr>
+            <tr><th scope="row">Iraque</th><td>0,0282&nbsp;€</td><td>0,0065&nbsp;€</td></tr>
+            <tr><th scope="row">Israel</th><td>0,0292&nbsp;€</td><td>0,0044&nbsp;€</td></tr>
+            <tr><th scope="row">Itália</th><td>0,0658&nbsp;€</td><td>0,0248&nbsp;€</td></tr>
+            <tr><th scope="row">Kuwait</th><td>0,0655&nbsp;€</td><td>0,0363&nbsp;€</td></tr>
+            <tr><th scope="row">Malásia</th><td>0,0712&nbsp;€</td><td>0,0116&nbsp;€</td></tr>
+            <tr><th scope="row">Marrocos</th><td>0,0342&nbsp;€</td><td>0,0190&nbsp;€</td></tr>
+            <tr><th scope="row">México</th><td>0,0329&nbsp;€</td><td>0,0071&nbsp;€</td></tr>
+            <tr><th scope="row">Nepal</th><td>0,0606&nbsp;€</td><td>0,0028&nbsp;€</td></tr>
+            <tr><th scope="row">Nigéria</th><td>0,0428&nbsp;€</td><td>0,0056&nbsp;€</td></tr>
+            <tr><th scope="row">Omã</th><td>0,0282&nbsp;€</td><td>0,0204&nbsp;€</td></tr>
+            <tr><th scope="row">Países Baixos</th><td>0,1323&nbsp;€</td><td>0,0414&nbsp;€</td></tr>
+            <tr><th scope="row">Paquistão</th><td>0,0392&nbsp;€</td><td>0,0125&nbsp;€</td></tr>
+            <tr><th scope="row">Peru</th><td>0,0582&nbsp;€</td><td>0,0249&nbsp;€</td></tr>
+            <tr><th scope="row">Polônia</th><td>0,0303&nbsp;€</td><td>0,0101&nbsp;€</td></tr>
+            <tr><th scope="row">Reino Unido</th><td>0,0526&nbsp;€</td><td>0,0182&nbsp;€</td></tr>
+            <tr><th scope="row">Romênia</th><td>0,0712&nbsp;€</td><td>0,0239&nbsp;€</td></tr>
+            <tr><th scope="row">Rússia</th><td>0,0664&nbsp;€</td><td>0,0331&nbsp;€</td></tr>
+            <tr><th scope="row">Singapura</th><td>0,0606&nbsp;€</td><td>0,0133&nbsp;€</td></tr>
+            <tr><th scope="row">Sri Lanka</th><td>0,0606&nbsp;€</td><td>0,0017&nbsp;€</td></tr>
+            <tr><th scope="row">Turquia</th><td>0,0090&nbsp;€</td><td>0,0007&nbsp;€</td></tr>
+            <tr><th scope="row">Ucrânia</th><td>0,0712&nbsp;€</td><td>0,0246&nbsp;€</td></tr>
+            <tr><th scope="row">Outros países da Europa Ocidental (Portugal, Bélgica, Suíça…)</th><td>0,0490&nbsp;€</td><td>0,0142&nbsp;€</td></tr>
+            <tr><th scope="row">Outros países da Europa Central e Oriental (Grécia, Bulgária, Croácia…)</th><td>0,0712&nbsp;€</td><td>0,0175&nbsp;€</td></tr>
+            <tr><th scope="row">Outros países da África (Angola, Moçambique, Quênia…)</th><td>0,0186&nbsp;€</td><td>0,0033&nbsp;€</td></tr>
+            <tr><th scope="row">Outros países do Oriente Médio (Jordânia, Líbano, Bahrein, Iêmen)</th><td>0,0324&nbsp;€</td><td>0,0075&nbsp;€</td></tr>
+            <tr><th scope="row">Outros países da Ásia e do Pacífico (Japão, Austrália, Filipinas…)</th><td>0,0697&nbsp;€</td><td>0,0094&nbsp;€</td></tr>
+            <tr><th scope="row">Outros países da América Latina (Equador, Paraguai, Uruguai…)</th><td>0,0612&nbsp;€</td><td>0,0094&nbsp;€</td></tr>
+            <tr><th scope="row">Todos os outros países</th><td>0,0500&nbsp;€</td><td>0,0064&nbsp;€</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><strong>Em 1º&nbsp;de&nbsp;janeiro de 2027, nada muda no Brasil na tabela em euros.</strong> Só um preço muda: na Colômbia, uma mensagem utility, um código ou uma resposta passa de 0,0008&nbsp;€ para 0,0020&nbsp;€. Consultado em 24&nbsp;de dezembro de 2026 na <a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing">tabela da Meta</a>.</p>
+      <p><a class="bouton bouton-texte" href="/outils/precos-whatsapp-por-pais-2027.pdf">A tabela de 2027 em PDF <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a></p>
+    </div>
+  </div>
+
+  <div class="f-bloc bande-claire">
+    <div class="cadre">
       <h2 class="f-titre">Em qual categoria entra cada mensagem.</h2>
       <p>Cada mensagem que você envia entra em uma categoria da Meta, e é a categoria que define o preço:</p>
       <ul class="confiance-liste">
@@ -451,7 +531,7 @@
     </div>
   </div>
 
-  <div class="f-bloc bande-claire">
+  <div class="f-bloc">
     <div class="cadre">
       <h2 class="f-titre">Pagar a Meta sem cartão de crédito.</h2>
       <div class="outil-duel">
@@ -484,6 +564,8 @@
       <h2 class="f-titre">Perguntas frequentes.</h2>
       <div class="dev-faq">
         <details><summary>Quanto custa uma mensagem de WhatsApp na França?</summary><p>Na tarifa básica da Meta, uma mensagem de marketing custa 0,0712 €, e uma mensagem utility, um código de autenticação ou uma resposta a um cliente custa 0,0248 €.</p></details>
+        <details><summary>A API do WhatsApp Business é paga?</summary><p>O acesso à API é gratuito. A Meta cobra as mensagens que você envia, conforme o país do destinatário e a categoria da mensagem. A ferramenta que conecta você à API pode ter a própria assinatura: o plano Free da Messaging Me é gratuito, sem limite de tempo.</p></details>
+        <details><summary>Os preços do WhatsApp mudam em 2027?</summary><p>Em euros, quase nada. Em 1º de janeiro de 2027, os preços continuam os mesmos em todos os países, menos na Colômbia. A Meta pode revisar a tabela no início de cada trimestre.</p></details>
         <details><summary>As mensagens que meus clientes me enviam são cobradas?</summary><p>Não. Só as mensagens que você envia são cobradas, no momento da entrega.</p></details>
         <details><summary>O que são as 1.000 respostas gratuitas?</summary><p>Todo mês, a Meta oferece as 1.000 primeiras respostas aos seus clientes, por número de WhatsApp. Acima disso, cada resposta é cobrada pela tarifa de serviço do país.</p></details>
         <details><summary>Quem cobra as mensagens de WhatsApp?</summary><p>A Meta, diretamente da sua empresa, na forma de pagamento do seu Business Manager, exceto com a linha de crédito: nesse caso, você paga as mensagens antecipadamente na Messaging Me, sem cartão na Meta.</p></details>

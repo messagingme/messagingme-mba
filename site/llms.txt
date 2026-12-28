@@ -256,9 +256,9 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 
 - [WhatsApp coexistence (English)](https://app.messagingme.fr/en/whatsapp-coexistence/) : keeping the WhatsApp Business app and connecting the API on the same number, what changes, and when to choose a dedicated number.
 
-- [MCP WhatsApp](https://app.messagingme.fr/mcp-whatsapp/) : le serveur MCP de Messaging Me sur l’API WhatsApp officielle, pour construire scénarios, agents IA et campagnes depuis Claude Code, Codex, ChatGPT ou Cursor, la différence avec un MCP sur compte personnel, l’installation et le prix.
+- [MCP WhatsApp](https://app.messagingme.fr/mcp-whatsapp/) : brancher Claude, ChatGPT ou une autre IA sur WhatsApp par un serveur MCP : ce qu’une IA peut faire, le serveur officiel de Meta (bêta, pour le développement et les tests) comparé à celui de Messaging Me, le risque des serveurs sur compte personnel, le branchement en trois gestes et le prix.
 
-- [WhatsApp MCP (English)](https://app.messagingme.fr/en/whatsapp-mcp/) : the Messaging Me MCP server on the official WhatsApp API, to build scenarios, AI agents and campaigns from Claude Code, Codex, ChatGPT or Cursor, how it differs from an MCP on a personal account, setup and price.
+- [WhatsApp MCP (English)](https://app.messagingme.fr/en/whatsapp-mcp/) : connect Claude, ChatGPT or any other AI to WhatsApp through an MCP server: what an AI can do, Meta’s official server (beta, for development and testing) compared with the Messaging Me one, the risk of servers on a personal account, setup in three steps and price.
 
 - [Chatbot WhatsApp](https://app.messagingme.fr/chatbot-whatsapp/) : bot à scénario ou agent IA, les briques d’un bon bot WhatsApp, le construire depuis Claude Code ou Codex, les garde-fous de l’agent IA et ce que ça coûte.
 
@@ -277,7 +277,7 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 
 ## Outils gratuits
 
-- [Outils WhatsApp gratuits](https://app.messagingme.fr/outils/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et simulateur de coûts ([en anglais](https://app.messagingme.fr/en/tools/)).
+- [Outils WhatsApp gratuits](https://app.messagingme.fr/outils/) : les quatre outils gratuits, sans inscription : lien, QR code, widget et calculateur de prix ([en anglais](https://app.messagingme.fr/en/tools/)).
 - [Générateur de lien WhatsApp](https://app.messagingme.fr/outils/lien-whatsapp/) : le lien wa.me d’un numéro, avec un message déjà écrit, son QR code (PNG ou SVG) et le code d’une bulle WhatsApp pour un site. Gratuit, sans inscription, calculé dans le navigateur.
 - [Générateur de QR code WhatsApp](https://app.messagingme.fr/outils/qr-code-whatsapp/) : le QR code d’un numéro WhatsApp, avec un message déjà écrit, personnalisé avec votre logo au centre et votre couleur, en PNG pour un écran ou en SVG pour l’impression, et les conseils pour bien l’imprimer. Gratuit, sans inscription.
 - [Widget WhatsApp pour un site](https://app.messagingme.fr/outils/widget-whatsapp/) : le code d’une bulle WhatsApp à coller sur un site (WordPress, Shopify, Wix), sans script, qui ouvre la conversation avec le message déjà écrit. Gratuit, sans inscription.
@@ -286,9 +286,9 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 - [WhatsApp QR code generator (English)](https://app.messagingme.fr/en/tools/whatsapp-qr-code/) : the QR code of a WhatsApp number, with a pre-filled message, customized with your logo in the center and your color, as PNG for a screen or SVG for print, with tips to print it well. Free, no sign-up.
 - [WhatsApp widget for a website (English)](https://app.messagingme.fr/en/tools/whatsapp-widget/) : the code of a WhatsApp chat bubble to paste on a website (WordPress, Shopify, Wix), with no script, opening the chat with the message already typed. Free, no sign-up.
 
-- [Simulateur de coûts WhatsApp](https://app.messagingme.fr/outils/simulateur-couts-whatsapp/) : ce que Meta facture chaque mois, selon le pays des destinataires et le volume de messages marketing, utility, d’authentification et de réponses, d’après sa grille en euros (1 000 réponses offertes par numéro).
+- [Prix de l’API WhatsApp Business, calculateur par pays](https://app.messagingme.fr/outils/simulateur-couts-whatsapp/) : ce que Meta facture chaque mois, selon le pays des destinataires et le volume de messages marketing, utility, d’authentification et de réponses, d’après sa grille en euros (1 000 réponses offertes par numéro).
 
-- [WhatsApp cost calculator (English)](https://app.messagingme.fr/en/tools/whatsapp-cost-calculator/) : what Meta bills each month, by recipient country and volume of marketing, utility, authentication and service messages, from its euro rate card (1,000 free replies per number).
+- [WhatsApp Business API pricing, calculator by country (English)](https://app.messagingme.fr/en/tools/whatsapp-cost-calculator/) : what Meta bills each month, by recipient country and volume of marketing, utility, authentication and service messages, from its euro rate card (1,000 free replies per number).
 
 ## Centre de confiance
 
@@ -348,7 +348,7 @@ O plano Free é gratuito, sem limite de tempo, para 100 contatos; a Meta cobra a
 - [API oficial do WhatsApp Business: preço e primeiro envio](https://app.messagingme.fr/pt/api-oficial-whatsapp/) : API oficial do WhatsApp, da Meta: o que é, quanto custa, se existe versão gratuita e seu primeiro envio pela API REST, pelo SDK ou pelo servidor MCP.
 - [Coexistência WhatsApp: manter o app e usar a API](https://app.messagingme.fr/pt/coexistencia-whatsapp/) : Mantenha seu app WhatsApp Business e conecte a API no mesmo número: o que você ganha, o que muda e quando escolher um número dedicado.
 - [Chatbot WhatsApp: bot de cenário ou agente IA](https://app.messagingme.fr/pt/chatbot-whatsapp/) : Criar um chatbot WhatsApp: bot de cenário ou agente de IA, os blocos de um bom bot, como construí-lo no Claude ou no Codex e quanto custa na API oficial.
-- [MCP WhatsApp: a API oficial no Claude](https://app.messagingme.fr/pt/mcp-whatsapp/) : Um servidor MCP na API oficial do WhatsApp: no Claude Code, Codex, ChatGPT ou Cursor, construa seus cenários, agentes de IA e campanhas de WhatsApp.
+- [MCP WhatsApp: conectar o Claude ou o ChatGPT, o guia](https://app.messagingme.fr/pt/mcp-whatsapp/) : Claude e ChatGPT podem enviar mensagens de WhatsApp por um servidor MCP. O da Meta, o da Messaging Me, os não oficiais: qual escolher e como conectar.
 - [Servidor MCP: definição e exemplo concreto](https://app.messagingme.fr/pt/servidor-mcp/) : Um servidor MCP dá ferramentas a um assistente de IA (Claude, ChatGPT, Cursor, Codex). Definição, diferença para uma API, local ou remoto, exemplo concreto.
 - [Evolution API, Z-API ou API oficial?](https://app.messagingme.fr/pt/evolution-api-z-api/) : Evolution API e Z-API conectam o WhatsApp por uma sessão do WhatsApp Web ou pela API oficial da Meta. O que muda em cada caminho: risco, custo, hospedagem.
 - [Gerador de link WhatsApp grátis](https://app.messagingme.fr/pt/ferramentas/gerador-de-link-whatsapp/) : Crie grátis seu link do WhatsApp (wa.me), o QR code dele e um botão do WhatsApp para o seu site. Sem cadastro, e nada sai do seu navegador.
@@ -402,7 +402,7 @@ O plano Free é gratuito, sem limite de tempo, para 100 contatos; a Meta cobra a
 - [API WhatsApp gratuita](https://app.messagingme.fr/pt/api-whatsapp-gratuita/) : os planos oficiais gratuitos comparados (Meta direto, AiSensy, Kapso, Messaging Me, SendZen), preços e limites conferidos em 24 de dezembro de 2026, o que a Meta cobra, e como manter o WhatsApp Business e o WhatsApp Web.
 - [Ferramentas de WhatsApp grátis, sem cadastro](https://app.messagingme.fr/pt/ferramentas/) : Crie um link do WhatsApp, um QR code ou um botão para o seu site, e estime o que a Meta cobra: grátis, sem cadastro.
 - [Widget do WhatsApp grátis para o seu site](https://app.messagingme.fr/pt/ferramentas/widget-whatsapp/) : Um widget do WhatsApp grátis para o seu site: um botão para colar, sem script, que abre a conversa com uma mensagem já escrita. WordPress, Shopify, Wix.
-- [Calculadora de custos do WhatsApp Business](https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/) : Quanto custam suas mensagens de WhatsApp? Escolha o país e o volume por categoria: a calculadora mostra o que a Meta cobra por mês.
+- [Preço da API do WhatsApp Business: calculadora 2027 por país](https://app.messagingme.fr/pt/ferramentas/calculadora-de-custos-whatsapp/) : No Brasil, uma mensagem de marketing custa 0,0518 € e uma utility 0,0056 €. Calcule seu gasto por país, com a tabela da Meta de 1º de janeiro de 2027.
 - [Central de ajuda | Messaging Me](https://app.messagingme.fr/pt/ajuda/) : Guias práticos do console da Messaging Me, passo a passo: começar e depois falar com os seus clientes.
 - [Conectar seu número do WhatsApp: o guia em 7 perguntas](https://app.messagingme.fr/pt/ajuda/guia-do-numero-whatsapp/) : WhatsApp Business, coexistência ou API: descubra em 7 perguntas como conectar seu número do WhatsApp, e o passo a passo para o seu caso.
 - [Resolver problemas na conexão do seu número do WhatsApp](https://app.messagingme.fr/pt/ajuda/resolver-problemas-de-conexao-do-numero/) : Sem link, sem código, número não elegível, janela da Meta que não abre: as causas e as soluções na conexão de um número do WhatsApp.

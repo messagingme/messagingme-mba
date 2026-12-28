@@ -17,6 +17,8 @@ import { ADRESSES_CLAUDE_FR, jumellesAide } from './aide-pages';
 import { pageAvecEntete } from './entete';
 import { versionnee } from './images';
 import { JUMELLES_PT } from './jumelles-pt';
+import { FICHIER_GRILLE, type GrilleVitrine } from './grille-whatsapp';
+import { TABLEAU_GRILLE, tableauGrille, type LangueTableau } from './tableau-grille';
 
 const ORIGINE = 'https://app.messagingme.fr';
 const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
@@ -195,7 +197,9 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
   // L'en-tête et le pied ne se traduisent pas : `pageAvecEntete` les réécrit à la fin.
   const entete = html.match(ENTETE)?.[0], pied = html.match(PIED)?.[0];
   if (!entete || !pied) throw new Error(`${fr} : en-tête ou pied de page introuvable`);
-  let h = html.replace(ENTETE, '\u0002E\u0002').replace(PIED, '\u0002P\u0002');
+  // Le tableau des prix par pays non plus : il se refait dans la langue, depuis la grille (`tableau-grille.ts`).
+  const tableau = TABLEAU_GRILLE.test(html) ? tableauGrille(JSON.parse(readFileSync(FICHIER_GRILLE, 'utf8')) as GrilleVitrine, cible.cle as LangueTableau) : '';
+  let h = html.replace(ENTETE, '\u0002E\u0002').replace(PIED, '\u0002P\u0002').replace(TABLEAU_GRILLE, '\u0002T\u0002');
 
   // 1. Les contextes exacts, d'abord
   for (const e of entrees) {
@@ -293,7 +297,7 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
     if (/\s/.test(v!) && francais(v!)) restes.add(v!);
   }
 
-  h = h.replace('\u0002E\u0002', () => entete).replace('\u0002P\u0002', () => pied);
+  h = h.replace('\u0002E\u0002', () => entete).replace('\u0002P\u0002', () => pied).replace('\u0002T\u0002', () => tableau);
   return {
     html: pageAvecEntete(h, `${en.slice(1)}index.html`),
     servies,

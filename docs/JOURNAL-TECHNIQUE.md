@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : le calculateur porte ses prix dans la page, et « MCP WhatsApp » devient un guide
+
+Accord de Julien du jour, sur les propositions 1 et 2 de l'agent SEO et GEO.
+
+- **Le calculateur** (`/outils/simulateur-couts-whatsapp/`, même adresse) s'appelle « Prix de l'API WhatsApp Business : calculateur
+  2027 par pays ». Ses prix ne s'affichaient que par script : une IA qui lit la page n'en voyait aucun. Un tableau de 47 lignes les
+  écrit dans la page, dérivé de `grille-whatsapp.json` (`scripts/vitrine/tableau-grille.ts`), dans les trois langues sans passer par
+  les dictionnaires. La grille du 1er janvier 2027 s'annonce sous le tableau (en euros, seule la Colombie bouge) et se télécharge en
+  PDF (`grille-pdf.mts`). ⚠️ Au passage à la grille de janvier, cette phrase se retire à la main, avec ses deux traductions.
+- **Le guide** (`/mcp-whatsapp/`) répond d'abord aux questions des gens, puis compare le serveur de Meta (bêta, annoncé le
+  15 septembre 2026 pour le développement et les tests) et le nôtre, sur la documentation de Meta du 11 décembre 2026.
+
 ## 2026-12-28 : les plafonds d'appels par heure et par jour, en deux lots
 
 Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`. Décision de Julien du 27, après le relevé des espaces Free
