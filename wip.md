@@ -18,6 +18,18 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## UNE IA PRÉVENUE À CHAQUE MESSAGE REÇU (CONSTRUIT, FERMÉ À TOUS ; RESTE L'ESSAI RÉEL)
+
+« Préviens-moi quand un client m'écrit », dit à ChatGPT : il s'abonne aux messages reçus par `/mcp` et une tâche se réveille à chacun, sans que
+personne ne rappelle `wait_for_messages` (plan `docs/superpowers/plans/2026-12-28-evenements-mcp.md`). Réservé à partir du Pro (Julien, 2026-12-28),
+et derrière `MCP_EVENEMENTS_ESPACES`, vide. Reste, dans cet ordre :
+- l'espace SANDBOX dans la variable, sur le conteneur de l'API ;
+- **l'essai réel** : un compte ChatGPT payant relié à la SANDBOX. La tâche se réveille-t-elle, en combien de temps, et l'envoi d'une réponse
+  attend-il un accord ? L'aide d'OpenAI ne dit pas si un serveur ajouté à la main suffit, ou s'il faut le plugin de l'annuaire ;
+- l'ouverture aux espaces Pro et plus, une fois la relecture du plugin par OpenAI finie, avec ce qui n'est PAS encore écrit : la fiche d'aide
+  « Brancher Messaging Me dans ChatGPT », les tarifs du site, la FAQ du plugin, la recette de l'IA, la fiche de l'annuaire, la limite dans la vue de
+  l'offre (`limitesVue`), et « Applications autorisées », qui appelle encore l'abonnement « un webhook » (`web/lib/oauth.ts`).
+
 ## L'ENVIE DE SOLO À L'INSCRIPTION (EN PRODUCTION LE 2026-12-27 ; RESTENT LA RELECTURE EN BASE ET L'ESSAI RÉEL)
 
 Une adresse venue du chemin Solo du tunnel de la vitrine se lit « voulait le Solo » dans `/ops`, onglet Activation (migration 0393,

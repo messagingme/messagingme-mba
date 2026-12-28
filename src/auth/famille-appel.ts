@@ -7,10 +7,11 @@ import type { FastifyRequest } from 'fastify';
  * 🔴 UNE SEULE RÈGLE, LUE AUX DEUX ENDROITS QUI COMPTENT : la garde de clé (`makeRequireApiKey`, le plafond) et la route
  * `/mcp` (le garde d'usage).
  *
- * 🔴 SEUL `tools/call` EXÉCUTE UN OUTIL. Tout le reste de `/mcp` est un message de protocole : `initialize`, une
- * notification, `ping`, `tools/list`, une méthode inconnue, un corps illisible, un lot (refusé par la route) et le `GET`
- * (405). Aucun n'atteint quoi que ce soit de coûteux : ni outil, ni écriture, ni appel à Meta ou à un modèle. Une méthode
- * de `src/mcp/serveur.ts` qui travaillerait pour de bon doit donc devenir un appel ici.
+ * 🔴 SEUL `tools/call` EXÉCUTE UN OUTIL, et `events/subscribe` appelle une adresse et écrit en base : les deux sont des appels
+ * (`METHODES_APPEL`). Tout le reste de `/mcp` est un message de protocole : `initialize`, une notification, `ping`,
+ * `tools/list`, `events/list`, `events/unsubscribe` (une suppression, sans appel sortant), une méthode inconnue, un corps
+ * illisible, un lot (refusé par la route) et le `GET` (405). Aucun n'atteint quoi que ce soit de coûteux : ni outil, ni appel
+ * à Meta ou à un modèle. Une méthode de `src/mcp/serveur.ts` qui travaillerait pour de bon doit donc entrer dans cette liste.
  *
  * Seule la méthode compte : un `tools/call` mal formé (sans `jsonrpc`, sans `id`) reste un appel, pour qu'aucune forme ne
  * fasse passer un outil hors du plafond des appels.
@@ -19,13 +20,14 @@ export type FamilleAppel = 'appel' | 'protocole';
 
 /** Le chemin du serveur MCP, tel que la route le déclare (`src/http/mcp.ts`). */
 const CHEMIN_MCP = '/mcp';
+const METHODES_APPEL: ReadonlySet<unknown> = new Set(['tools/call', 'events/subscribe']);
 
 /** `route` : le motif de la route montée (`req.routeOptions.url`), jamais l'adresse reçue, que l'appelant écrit. */
 export function familleDAppel(requete: { route: string | undefined; methode: string; corps: unknown }): FamilleAppel {
   if (requete.route !== CHEMIN_MCP) return 'appel';
   const { methode, corps } = requete;
   if (methode !== 'POST' || typeof corps !== 'object' || corps === null || Array.isArray(corps)) return 'protocole';
-  return (corps as { method?: unknown }).method === 'tools/call' ? 'appel' : 'protocole';
+  return METHODES_APPEL.has((corps as { method?: unknown }).method) ? 'appel' : 'protocole';
 }
 
 /** La famille d'une requête reçue. Le corps est déjà lu quand la garde passe (`preHandler`). */
@@ -39,5 +41,5 @@ export function familleDeLaRequete(req: FastifyRequest): FamilleAppel {
  * se rend en résultat d'outil plutôt qu'en 429 (`SuiviDuJour`, `src/auth/plafond-espace.ts`) : la route `/mcp` le lit.
  */
 export function estAppelDOutilMcp(req: FastifyRequest): boolean {
-  return req.routeOptions?.url === CHEMIN_MCP && familleDeLaRequete(req) === 'appel';
+  return familleDeLaRequete(req) === 'appel' && req.routeOptions?.url === CHEMIN_MCP && (req.body as { method?: unknown }).method === 'tools/call';
 }

@@ -34,7 +34,7 @@ function deps(o: { limite?: number | null; couteuxAccepte?: boolean; revoquee?: 
       creees.push(autorisation);
       return { ...vue, types: [...a.types] };
     },
-    pourEnvoi: async () => ({ url: vue.url, active: true, rang: 1, secretChiffre: 'c:whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', secretPrecedentChiffre: null, secretPrecedentJusqua: null }),
+    pourEnvoi: async () => ({ url: vue.url, active: true, ia: null, rang: 1, secretChiffre: 'c:whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', secretPrecedentChiffre: null, secretPrecedentJusqua: null }),
   };
   gestion.envois = { ...gestion.envois, noterEssai: async () => {} };
   gestion.chiffrer = (c) => `c:${c}`;

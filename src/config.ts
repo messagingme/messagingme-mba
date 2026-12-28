@@ -559,6 +559,12 @@ export const schema = z.object({
    */
   OPENAI_APPS_CHALLENGE: z.string().trim().default(''),
   /**
+   * Les espaces où une IA connectée peut s'abonner aux messages reçus (événements MCP, `src/mcp/evenements.ts`), séparés par
+   * des virgules. Vide par défaut : fermé à tous, `/mcp` ne les annonce pas. Lue par l'API seule. Retirer un espace empêche
+   * de s'abonner et de renouveler : ses abonnements en place s'éteignent à leur échéance, une semaine par défaut.
+   */
+  MCP_EVENEMENTS_ESPACES: listeDEspaces('MCP_EVENEMENTS_ESPACES'),
+  /**
    * Origines autorisées à appeler cette API depuis un navigateur, séparées par des virgules.
    * Ex. `https://console.messagingme.app,https://engageme.messagingme.app`.
    * Vide = aucun en-tête CORS, le défaut voulu. La vitrine ne s'y inscrit pas : elle a le sien, sous `/propositions/` seulement.

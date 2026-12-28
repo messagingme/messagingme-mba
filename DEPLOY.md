@@ -29,6 +29,13 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   `platform.openai.com/plugins` (MCPs, Connect), posé par Julien sur le conteneur `mba-api` SEULEMENT, en clair (il est
   public : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut). Vide, la route n'existe pas (404).
   Le dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
+- **Une IA prévenue à chaque message reçu** (`events/*` sur `/mcp`, `src/mcp/evenements.ts`) : `MCP_EVENEMENTS_ESPACES`, les identifiants des
+  espaces ouverts, séparés par des virgules, posé par Julien sur le conteneur `mba-api` SEULEMENT. Vide : fermé à tous, et `/mcp` n'en dit
+  rien. Un identifiant illisible empêche l'API de démarrer. L'espace doit aussi avoir une offre qui l'inclut (`limites.abonnementsIa`, à partir
+  du Pro). **Refermer** : retirer l'espace empêche de s'abonner, de renouveler et de résilier ; ses abonnements en place s'éteignent à leur
+  échéance (une semaine par défaut, trente jours au plus). 🔴 **Tout couper tout de suite, et AVANT de revenir à une image d'avant** (elle ne
+  connaît pas la colonne, et servirait ces lignes comme des adresses de webhook) : vider la variable D'ABORD, sinon le prochain renouvellement
+  les remet, puis `delete from adresses_evenements where ia_evenement is not null`.
 - **Le Live Chat** (`src/chat-site/`) : trois réglages, posés par Julien sur le conteneur `mba-api` SEULEMENT (l'API seule
   les lit), dans cet ordre :
   1. chez Cloudflare (Turnstile, le widget qui sert déjà l'inscription, « Settings », « Hostname Management »), l'adresse de l'API

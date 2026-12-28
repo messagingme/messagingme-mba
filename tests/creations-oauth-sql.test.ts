@@ -89,7 +89,7 @@ describe('la liste et la purge des autorisations', () => {
     await new PgOauthStore(pool).lister(T);
     const s = sqls()[0]!;
     expect(s).toMatch(/as connectee/);
-    expect(s).toMatch(/where a\.tenant_id = \$1 and \(\(a\.revoque_le is null .*\) or \(exists \(select 1 from api_keys k where k\.tenant_id = a\.tenant_id and k\.oauth_autorisation_id = a\.id and k\.revoked_at is null\) or exists \(select 1 from adresses_evenements e where e\.tenant_id = a\.tenant_id and e\.oauth_autorisation_id = a\.id and e\.active\)\)\)/);
+    expect(s).toMatch(/where a\.tenant_id = \$1 and \(\(a\.revoque_le is null .*\) or \(exists \(select 1 from api_keys k where k\.tenant_id = a\.tenant_id and k\.oauth_autorisation_id = a\.id and k\.revoked_at is null\) or exists \(select 1 from adresses_evenements e where e\.tenant_id = a\.tenant_id and e\.oauth_autorisation_id = a\.id and e\.active and e\.ia_evenement is null\)\)\)/);
   });
 
   it('🔴 la purge épargne une autorisation qui porte une création vivante', async () => {

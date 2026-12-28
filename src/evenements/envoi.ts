@@ -21,6 +21,14 @@ export const FILE_EVENEMENTS_ENVOI = 'evenements-envoi';
 export const DELAIS_REESSAI_MS: readonly number[] = [30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000, 60 * 60_000];
 /** La fenêtre des réessais, depuis la première tentative (ou depuis le dernier rejeu). */
 export const FENETRE_REESSAIS_MS = 24 * 60 * 60_000;
+/**
+ * La fenêtre d'un abonnement d'IA (0395) : trois réessais, à 30 s, 2 min puis 10 min. Un message vieux de plusieurs heures ne
+ * doit pas être retenté : il réveillerait une tâche qui répondrait à un client passé à autre chose. Le PREMIER essai, lui, part
+ * même en retard (un worker arrêté) : le corps porte l'heure du message, et une alerte tardive vaut mieux qu'aucune.
+ */
+export const FENETRE_REESSAIS_IA_MS = 15 * 60_000;
+/** L'en-tête qui dit à l'IA de quel abonnement vient la livraison (événements MCP), au défi comme à chaque envoi. */
+export const ENTETE_ABONNEMENT_IA = 'x-mcp-subscription-id';
 /** Une tentative, lecture de la réponse comprise. */
 export const DELAI_APPEL_MS = 10_000;
 /** Ce qu'on garde de la réponse dans le journal, et ce qu'on en lit au plus. */
@@ -28,11 +36,11 @@ export const EXTRAIT_MAX = 1000;
 /** Assez pour lire le début d'une page d'erreur HTML : au-delà, `lireCorpsBorne` ne rend rien du tout. */
 const REPONSE_LUE_MAX_OCTETS = 64 * 1024;
 
-/** Le prochain essai après `tentativesFaites` échecs, ou `null` s'il tomberait hors de la fenêtre de 24 h. */
-export function prochainEssai(tentativesFaites: number, essaisDepuis: Date, maintenant: Date): Date | null {
+/** Le prochain essai après `tentativesFaites` échecs, ou `null` s'il tomberait hors de la fenêtre (24 h pour l'adresse d'un client). */
+export function prochainEssai(tentativesFaites: number, essaisDepuis: Date, maintenant: Date, fenetreMs: number = FENETRE_REESSAIS_MS): Date | null {
   const delai = DELAIS_REESSAI_MS[Math.min(Math.max(tentativesFaites, 1), DELAIS_REESSAI_MS.length) - 1]!;
   const t = maintenant.getTime() + delai;
-  return t > essaisDepuis.getTime() + FENETRE_REESSAIS_MS ? null : new Date(t);
+  return t > essaisDepuis.getTime() + fenetreMs ? null : new Date(t);
 }
 
 /** L'issue d'une tentative. `definitif` : ne pas réessayer cet envoi (410). `code` : `null` sans réponse HTTP. */
@@ -41,6 +49,8 @@ export interface IssueAppel {
   definitif: boolean;
   code: number | null;
   extrait: string;
+  /** Vrai quand l'adresse n'a pas répondu à temps, pour qui doit distinguer un délai d'une adresse injoignable (le défi d'une IA). */
+  delaiDepasse?: true;
 }
 
 export interface DepsAppel {
@@ -80,7 +90,7 @@ export async function appelerAdresse(deps: DepsAppel, o: { url: string; corps: s
       : estRefusAdresseInterne(err) ? 'ce nom pointe vers une adresse interne'
         : estRedirectionRefusee(err) ? 'l’adresse répond par une redirection, qui n’est pas suivie'
           : texteDe(err);
-    return { livre: false, definitif: false, code: null, extrait: borne(raison) };
+    return { livre: false, definitif: false, code: null, extrait: borne(raison), ...(controle.signal.aborted ? { delaiDepasse: true as const } : {}) };
   } finally {
     clearTimeout(minuteur);
   }
@@ -116,6 +126,8 @@ export interface EnvoiAFaire {
     id: string;
     url: string;
     active: boolean;
+    /** Un abonnement d'IA (0395) et sa personne : son en-tête, sa limite et sa fenêtre de réessai. `null` : une adresse du client. */
+    ia: { userId: string | null } | null;
     rang: number;
     secret: string;
     secretPrecedent: string | null;
@@ -141,6 +153,10 @@ export interface DepsTravailEnvoi {
   espaceVerrouille(tenantId: string): Promise<boolean>;
   /** Le nombre d'adresses actives de l'offre, `null` = sans limite. */
   limiteAdresses(tenantId: string): Promise<number | null>;
+  /** Le nombre d'abonnements d'IA servis par l'offre, `null` = sans limite, 0 = fermé. */
+  limiteAbonnementsIa(tenantId: string): Promise<number | null>;
+  /** La personne d'un abonnement dépasse-t-elle les places de l'offre ? Comme à la distribution (`DepsDistribution.membreGele`). */
+  membreGele(tenantId: string, userId: string): Promise<boolean>;
   appeler(o: { url: string; corps: string; enTetes: Record<string, string> }): Promise<IssueAppel>;
   maintenant?: () => Date;
   log?: (message: string) => void;
@@ -161,8 +177,10 @@ export function creerTravailEnvoi(deps: DepsTravailEnvoi): (data: unknown) => Pr
     if (e === null || e.statut !== 'en_cours' || e.tentatives !== job.tentative) return;
 
     // L'adresse ne reçoit plus : l'envoi s'arrête, et le journal dit pourquoi. Un rejeu le relancera.
-    const limite = await deps.limiteAdresses(job.tenantId);
-    const arret = !e.adresse.active ? 'adresse en pause'
+    const { ia } = e.adresse;
+    const limite = await (ia !== null ? deps.limiteAbonnementsIa(job.tenantId) : deps.limiteAdresses(job.tenantId));
+    const gele = ia !== null && e.adresse.active && (ia.userId === null || await deps.membreGele(job.tenantId, ia.userId));
+    const arret = !e.adresse.active || gele ? (ia !== null ? 'abonnement terminé' : 'adresse en pause')
       : limite !== null && e.adresse.rang > limite ? `adresse au-delà de votre offre (${limite} active${limite > 1 ? 's' : ''})`
         : null;
     if (arret !== null) {
@@ -172,14 +190,18 @@ export function creerTravailEnvoi(deps: DepsTravailEnvoi): (data: unknown) => Pr
 
     const instant = maintenant();
     const secrets = secretsQuiSignent({ actuel: e.adresse.secret, precedent: e.adresse.secretPrecedent, precedentJusqua: e.adresse.secretPrecedentJusqua }, instant);
-    const enTetes: Record<string, string> = { ...enTetesSignes({ secrets, id: e.evenementId, maintenant: instant, corps: e.corps }) };
+    const enTetes: Record<string, string> = {
+      ...enTetesSignes({ secrets, id: e.evenementId, maintenant: instant, corps: e.corps }), ...(ia !== null ? { [ENTETE_ABONNEMENT_IA]: e.adresse.id } : {}),
+    };
     const issue = await deps.appeler({ url: e.adresse.url, corps: e.corps, enTetes });
 
     if (issue.livre) {
       await deps.noter(job.tenantId, e.id, job.tentative, { statut: 'livre', code: issue.code, extrait: issue.extrait, prochainEssai: null });
       return;
     }
-    const suivant = issue.definitif ? null : prochainEssai(job.tentative + 1, e.essaisDepuis, maintenant());
+    // Une IA dit par 413 qu'elle ne prendra jamais ce corps, comme par 410 : ni l'un ni l'autre ne se réessaie.
+    const definitif = issue.definitif || (ia !== null && issue.code === 413);
+    const suivant = definitif ? null : prochainEssai(job.tentative + 1, e.essaisDepuis, maintenant(), ia !== null ? FENETRE_REESSAIS_IA_MS : FENETRE_REESSAIS_MS);
     if (suivant === null) {
       await deps.noter(job.tenantId, e.id, job.tentative, { statut: 'echec', code: issue.code, extrait: issue.extrait, prochainEssai: null });
       return;

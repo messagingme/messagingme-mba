@@ -133,6 +133,7 @@ import { creerPuitsSignauxMeta, signalAnalyse } from './signaux/emetteur';
 import { FILE_SIGNAUX_BATCH, POUSSABLE_BATCH, pousserVersBatch } from './signaux/batch';
 import { FILE_EVENEMENTS_DISTRIBUTION, creerTravailDistribution, distribuerEvenementEspace, type DepsDistributionEspace } from './evenements/distribution';
 import { FILE_EVENEMENTS_ENVOI, appelProduction, creerTravailEnvoi } from './evenements/envoi';
+import { PgAbonnementsIaStore } from './evenements/abonnements-ia.pg';
 import { creerTravailSignauxBatch } from './signaux/travail-batch';
 import { FILE_SIGNAUX_KLAVIYO, pousserEvenementKlaviyo } from './signaux/klaviyo';
 import { creerTravailSignauxKlaviyo } from './signaux/travail-klaviyo';
@@ -226,6 +227,8 @@ import { poserConsoleDesEspaces } from './lib/lien-conversation';
 import { creerPierreTombale } from './ops/espaces-supprimes.pg';
 import { PgAbonnementsOffreStore } from './offres/abonnements-offre.pg';
 import { commissionPour } from './offres/commission';
+import { creerGelMembres } from './offres/membres';
+import { PgUserStore } from './user/store.pg';
 import { transcrireMessage } from './inbox/transcrire';
 import { affichageDansLaLangue } from './inbox/contenu-modele';
 import { mediasRecusParEspace } from './inbox/media-entrant';
@@ -352,6 +355,13 @@ export async function demarrerWorker(): Promise<void> {
    * adresses, le MÊME gel par l'offre, les MÊMES lignes d'envoi. Déclaré ici, avant toute file qui le lit.
    */
   const limiteAdressesEvenements = async (t: string) => (await offres.offreDe(t)).droits.limites.adressesWebhook;
+  // Les abonnements d'une IA connectée aux messages reçus (0395) : la même table, leur propre limite.
+  const limiteAbonnementsIa = async (t: string) => (await offres.offreDe(t)).droits.limites.abonnementsIa;
+  const abonnementsIa = new PgAbonnementsIaStore(pool);
+  // La même question que la garde de `/mcp` (`src/index.ts`) : un membre en trop au retour en Pro n'a plus d'accès, son IA non plus.
+  const membres = new PgUserStore(pool);
+  const gelMembres = creerGelMembres({ offres, rang: (t, u) => membres.rangMembre(t, u) });
+  const membreGele = async (t: string, u: string) => (await gelMembres.horsOffre(t, u)) !== null;
   const depsDistributionEspace: DepsDistributionEspace = {
     adresses: (t) => adressesEvenements.activesPourDistribution(t),
     limiteAdresses: limiteAdressesEvenements,
@@ -1545,6 +1555,9 @@ export async function demarrerWorker(): Promise<void> {
     // La relecture complète : un webhook désigne la fiche par notre identifiant, pas par celui d'un outil.
     completer: (t, s) => completerSignal(signauxStore, t, s, TOUTES_POUSSABLES),
     messageRecu: (t, m) => envoisEvenements.messageRecu(t, m),
+    limiteAbonnementsIa,
+    membreGele,
+    messagePourIa: (t, m) => envoisEvenements.messagePourIa(t, m),
   }), { concurrency: 2, groupConcurrency: 1 });
   await queue.work(FILE_EVENEMENTS_ENVOI, creerTravailEnvoi({
     lire: async (t, envoiId) => {
@@ -1556,7 +1569,7 @@ export async function demarrerWorker(): Promise<void> {
         id: e.id, tenantId: t, statut: e.statut, tentatives: e.tentatives, essaisDepuis: e.essaisDepuis, evenementId: e.evenementId,
         type: e.type, corps: e.corps,
         adresse: {
-          id: e.adresseId, url: a.url, active: a.active, rang: a.rang,
+          id: e.adresseId, url: a.url, active: a.active, ia: a.ia, rang: a.rang,
           secret: decryptSecret(a.secretChiffre, config.ENCRYPTION_KEY),
           secretPrecedent: a.secretPrecedentChiffre === null ? null : decryptSecret(a.secretPrecedentChiffre, config.ENCRYPTION_KEY),
           secretPrecedentJusqua: a.secretPrecedentJusqua,
@@ -1569,6 +1582,8 @@ export async function demarrerWorker(): Promise<void> {
     }),
     espaceVerrouille: (t) => envoisEvenements.espaceVerrouille(t),
     limiteAdresses: limiteAdressesEvenements,
+    limiteAbonnementsIa,
+    membreGele,
     appeler: appelProduction,
     // eslint-disable-next-line no-console
     log: (m) => console.warn(m),
@@ -2670,6 +2685,8 @@ export async function demarrerWorker(): Promise<void> {
     const joursJournal = (o: keyof typeof DROITS): number => DROITS[o].limites.journalWebhooksJours ?? 36_500;
     await etape('webhooks-sortants', 'envoi(s) de webhook sortant effacé(s) (durée de l’offre)',
       () => envoisEvenements.purger({ base: joursJournal('base'), solo: joursJournal('solo'), pro: joursJournal('pro'), entreprise: joursJournal('entreprise') }));
+    // Les abonnements d'IA que personne n'a renouvelés depuis une semaine, ou dont l'autorisation est partie : leur journal suit.
+    await etape('abonnements-ia', 'abonnement(s) d’IA échu(s) effacé(s)', () => abonnementsIa.purger());
     // Le journal des e-mails du produit (lot 7) : treize mois, pour comparer un mois à celui de l'an passé.
     await etape('emails-produit', 'envoi(s) d’e-mail du produit effacé(s) (au-delà de 13 mois)', () => emailsProduit.purgerAnciens());
     // Les premiers messages de la filière application (0252) : le numéro et le texte d'un client, trente jours une fois finis.

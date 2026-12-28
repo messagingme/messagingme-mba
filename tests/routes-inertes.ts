@@ -1451,6 +1451,16 @@ export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrant
       invaliderCache: () => {},
     },
     audit: async () => {},
+    // Les événements MCP, fermés : `/mcp` se comporte comme avant eux.
+    abonnementsIa: {
+      ouvertA: () => false,
+      abonnements: {
+        lire: neDevraitPasEtreAppelee('abonnementsIa.lire'), compter: neDevraitPasEtreAppelee('abonnementsIa.compter'),
+        poser: neDevraitPasEtreAppelee('abonnementsIa.poser'), retirer: neDevraitPasEtreAppelee('abonnementsIa.retirer'),
+      },
+      chiffrementPret: true, chiffrer: neDevraitPasEtreAppelee('abonnementsIa.chiffrer'), dechiffrer: neDevraitPasEtreAppelee('abonnementsIa.dechiffrer'),
+      appeler: neDevraitPasEtreAppelee('abonnementsIa.appeler'), invaliderCache: neDevraitPasEtreAppelee('abonnementsIa.invaliderCache'),
+    },
   },
 };
 

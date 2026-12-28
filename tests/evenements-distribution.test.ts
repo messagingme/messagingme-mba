@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { creerTravailDistribution, type DepsDistribution, type LigneEnvoi } from '../src/evenements/distribution';
+import { creerTravailDistribution, distribuerEvenementEspace, type DepsDistribution, type LigneEnvoi } from '../src/evenements/distribution';
 import { idSignal, type Signal, type SignalComplet } from '../src/signaux/types';
 import type { JobEnvoi } from '../src/evenements/envoi';
+import type { FiltreIa, MessagePourIa } from '../src/evenements/abonnements-ia';
 
 /**
  * LA DISTRIBUTION (lot 12, livraison A) : les signaux d'un espace arrivent par le bus existant ; chacun devient un
@@ -23,13 +24,26 @@ function complet(s: Signal): SignalComplet {
   return { id: s.id, le: s.le, contact, contenu: { nom: 'em_replied', canal: 'whatsapp', bouton: null } };
 }
 
-function banc(o: { adresses?: Array<{ id: string; types: string[] }>; limite?: number | null; verrouille?: boolean; dejaLa?: Set<string> } = {}) {
+const CONV = 'e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7081';
+const pourIa: MessagePourIa = {
+  messageId: 'wamid.1', conversationId: CONV, contactId: C, contact: 'Claire', telephone: '33611111111', canal: 'whatsapp',
+  type: 'text', texte: 'Bonjour, mon colis ?', detenteur: 'app_human', bloque: false,
+};
+
+function banc(o: {
+  adresses?: Array<{ id: string; types: string[]; ia?: FiltreIa }>; limite?: number | null; limiteIa?: number | null; verrouille?: boolean; dejaLa?: Set<string>;
+  messageIa?: MessagePourIa | null; geles?: string[];
+} = {}) {
   const lignes: LigneEnvoi[] = [];
   const jobs: Array<{ job: JobEnvoi; priorite: number }> = [];
   let lectures = 0;
+  let lecturesIa = 0;
   const deps: DepsDistribution = {
-    adresses: async () => o.adresses ?? [{ id: A1, types: ['message.received'] }],
+    adresses: async () => (o.adresses ?? [{ id: A1, types: ['message.received'] }]).map((a) => ({ ...a, ia: a.ia ? { filtre: a.ia, userId: `u-${a.id}` } : null })),
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
+    limiteAbonnementsIa: async () => (o.limiteIa === undefined ? null : o.limiteIa),
+    membreGele: async (t, u) => t === T && (o.geles ?? []).includes(u),
+    messagePourIa: async () => { lecturesIa += 1; return o.messageIa === undefined ? pourIa : o.messageIa; },
     espaceVerrouille: async () => o.verrouille ?? false,
     completer: async (_t, s) => { lectures += 1; return complet(s); },
     messageRecu: async () => ({ type: 'text', text: 'Bonjour, mon colis ?', transcription: null }),
@@ -40,7 +54,7 @@ function banc(o: { adresses?: Array<{ id: string; types: string[] }>; limite?: n
     },
     enfiler: async (job, priorite) => { jobs.push({ job, priorite }); },
   };
-  return { travail: creerTravailDistribution(deps), lignes, jobs, lectures: () => lectures };
+  return { travail: creerTravailDistribution(deps), lignes, jobs, lectures: () => lectures, lecturesIa: () => lecturesIa };
 }
 
 describe('la distribution des signaux en événements', () => {
@@ -94,5 +108,88 @@ describe('la distribution des signaux en événements', () => {
 
   it('un job hors contrat lève', async () => {
     await expect(banc().travail({ tenantId: T, signaux: [] })).rejects.toThrow(/payload invalide/);
+  });
+});
+
+/** Une IA connectée abonnée aux messages (0395) : la même file, un autre corps, sa propre limite. */
+describe('la distribution à une IA abonnée', () => {
+  const IA1 = 'f6a7b8c9-d0e1-4f2a-9b3c-4d5e6f708192';
+  const IA2 = '07b8c9d0-e1f2-4a3b-8c4d-5e6f70819203';
+  const types = ['message.received'];
+
+  it('🔴 l’application du client reçoit l’enveloppe du webhook, l’IA le corps du protocole, pour le même événement', async () => {
+    const b = banc({ adresses: [{ id: A1, types }, { id: IA1, types, ia: {} }] });
+    await b.travail({ tenantId: T, signaux: [reponse] });
+    const parAdresse = new Map(b.lignes.map((l) => [l.adresseId, JSON.parse(l.corps)]));
+    expect(Object.keys(parAdresse.get(A1))).toEqual(['id', 'type', 'created_at', 'workspace_id', 'data']);
+    expect(parAdresse.get(IA1)).toEqual({
+      eventId: `evt_${reponse.id}`, name: 'message.received', timestamp: LE, cursor: null,
+      data: {
+        message_id: 'wamid.1', conversation_id: CONV, contact_id: C, contact: 'Claire', phone: '33611111111', channel: 'whatsapp',
+        type: 'text', body: 'Bonjour, mon colis ?', handled_by: 'app_human',
+      },
+    });
+    expect(b.lignes.find((l) => l.adresseId === IA1)).toMatchObject({ contactId: C, evenementId: `evt_${reponse.id}`, type: 'message.received' });
+    expect(b.jobs).toHaveLength(2);
+  });
+
+  it('🔴 une IA seule : ni la fiche ni la limite des adresses ne sont lues, et un autre événement ne lit rien', async () => {
+    const b = banc({ adresses: [{ id: IA1, types, ia: {} }], limite: 0 });
+    await b.travail({ tenantId: T, signaux: [lu, reponse] });
+    expect(b.lignes.map((l) => l.adresseId)).toEqual([IA1]);
+    expect(b.lectures()).toBe(0);
+    expect(b.lecturesIa()).toBe(1);
+  });
+
+  it('un espace sans abonnement ne relit pas le message une seconde fois', async () => {
+    const b = banc();
+    await b.travail({ tenantId: T, signaux: [reponse] });
+    expect(b.lecturesIa()).toBe(0);
+  });
+
+  it('🔴 la limite de l’offre gèle les abonnements les plus récents, sans toucher aux adresses du client ; zéro les ferme tous', async () => {
+    const deux = [{ id: A1, types }, { id: IA1, types, ia: {} }, { id: IA2, types, ia: {} }];
+    const un = banc({ adresses: deux, limite: 1, limiteIa: 1 });
+    await un.travail({ tenantId: T, signaux: [reponse] });
+    expect(un.lignes.map((l) => l.adresseId).sort()).toEqual([A1, IA1].sort());
+    const ferme = banc({ adresses: deux, limiteIa: 0 });
+    await ferme.travail({ tenantId: T, signaux: [reponse] });
+    expect(ferme.lignes.map((l) => l.adresseId)).toEqual([A1]);
+  });
+
+  it('🔴 le filtre d’une conversation, un contact bloqué, un message disparu : rien ne part à l’IA', async () => {
+    const filtre = banc({ adresses: [{ id: IA1, types, ia: { conversation_id: CONV } }, { id: IA2, types, ia: { conversation_id: A2 } }] });
+    await filtre.travail({ tenantId: T, signaux: [reponse] });
+    expect(filtre.lignes.map((l) => l.adresseId)).toEqual([IA1]);
+    for (const messageIa of [{ ...pourIa, bloque: true }, null]) {
+      const b = banc({ adresses: [{ id: IA1, types, ia: {} }], messageIa });
+      await b.travail({ tenantId: T, signaux: [reponse] });
+      expect(b.lignes).toEqual([]);
+      expect(b.jobs).toEqual([]);
+    }
+  });
+
+  it('🔴 l’IA d’un membre au-delà des places de l’offre ne reçoit plus rien, les autres si', async () => {
+    const b = banc({ adresses: [{ id: IA1, types, ia: {} }, { id: IA2, types, ia: {} }], geles: [`u-${IA1}`] });
+    await b.travail({ tenantId: T, signaux: [reponse] });
+    expect(b.lignes.map((l) => l.adresseId)).toEqual([IA2]);
+  });
+
+  it('🔴 une conversation née avant sa fiche (premier message RCS) : la fiche se retrouve par le numéro, et son effacement emportera la ligne', async () => {
+    const b = banc({ adresses: [{ id: IA1, types, ia: {} }], messageIa: { ...pourIa, contactId: null, contact: '33611111111' } });
+    await b.travail({ tenantId: T, signaux: [reponse] });
+    expect(b.lignes[0]!.contactId).toBe(C);
+    expect(JSON.parse(b.lignes[0]!.corps).data).toMatchObject({ contact_id: C, contact: 'Claire' });
+  });
+
+  it('🔴 un événement d’espace (un template, un agent) ne part jamais à une IA abonnée aux messages', async () => {
+    const lignes: LigneEnvoi[] = [];
+    const n = await distribuerEvenementEspace({
+      adresses: async () => [{ id: A1, types: ['template.status_changed'], ia: null }, { id: IA1, types: ['template.status_changed'], ia: { filtre: {}, userId: 'u1' } }],
+      limiteAdresses: async () => null, espaceVerrouille: async () => false,
+      creerEnvois: async (ls) => { lignes.push(...ls); return ls.map((l) => ({ id: randomUUID(), type: l.type })); }, enfiler: async () => {},
+    }, T, { id: 'evt_x', type: 'template.status_changed', le: LE, data: {} });
+    expect(n).toBe(1);
+    expect(lignes.map((l) => l.adresseId)).toEqual([A1]);
   });
 });

@@ -66,7 +66,7 @@ function monter(o: { limite?: number | null; couteux?: number } = {}) {
       supprimer: async (t, id) => (de(t, id) ? adresses.delete(id) : false),
       pourEnvoi: async (t, id) => {
         const a = de(t, id);
-        return a ? { url: a.url, active: a.active, rang: 1, secretChiffre: a.secretChiffre, secretPrecedentChiffre: null, secretPrecedentJusqua: null } : null;
+        return a ? { url: a.url, active: a.active, ia: null, rang: 1, secretChiffre: a.secretChiffre, secretPrecedentChiffre: null, secretPrecedentJusqua: null } : null;
       },
     },
     envois: {

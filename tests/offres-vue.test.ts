@@ -12,8 +12,9 @@ import {
  */
 
 /** Les limites telles que la vue les montre : toutes, sauf la commission, que personne ne voit (spec Business). */
-function sansMarge(l: Limites): Omit<Limites, 'commissionPct'> {
-  const { commissionPct: _marge, ...publiques } = l;
+/** Sans la marge, ni les abonnements d'une IA tant que la fonction est fermée (`limitesVue`). */
+function sansMarge(l: Limites): Omit<Limites, 'commissionPct' | 'abonnementsIa'> {
+  const { commissionPct: _marge, abonnementsIa: _fermes, ...publiques } = l;
   return publiques;
 }
 function vue(

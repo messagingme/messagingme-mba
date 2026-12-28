@@ -97,6 +97,8 @@ export function registerMcp(
     // catalogue reste sous `/mcp` : la mesure ne doit pas compter une ligne par nom inventé.
     const outil = outilAppele(corps);
     if (outil !== null) preciserRoute(req, `/mcp tools/call:${outil}`);
+    // Un abonnement attend la réponse d'une adresse d'ailleurs, dix secondes au plus : à part, sinon `/mcp` paraîtrait lent.
+    else if ((corps as { method?: unknown }).method === 'events/subscribe') preciserRoute(req, '/mcp events/subscribe');
 
     const parole = await paroleDe(tenantId);
     const { personne } = ctx;

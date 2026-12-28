@@ -23,6 +23,8 @@ describe('la console et le serveur nomment l’offre de la même façon', () => 
     // La vue ne montre jamais la commission (spec Business) : la console ne la lit donc plus.
     const cles = Object.keys(grilleDesOffres().free.limites).sort();
     expect(cles).not.toContain('commissionPct');
+    // Ni les abonnements d'une IA, tant que la fonction n'est ouverte qu'à quelques espaces : `get_plan` les promettrait à tous.
+    expect(cles).not.toContain('abonnementsIa');
     expect([...LIMITES_NOMBRE, ...LIMITES_TOLERANTES, 'conservationJours', 'badge', 'numeroInclus'].sort()).toEqual(cles);
     const lue = lireVueOffre(JSON.parse(JSON.stringify(vueDe('free', grilleDesOffres()))));
     expect(lue).not.toBeNull();

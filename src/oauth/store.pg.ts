@@ -103,14 +103,25 @@ export const AUTORISATION_REVOQUEE = 'autorisation_revoquee' as const;
  * Une autorisation vivante : non révoquée, avec un renouvellement encore valide. Celles dont le code n'a jamais été
  * échangé ne servent à rien. Écrite une fois, pour la liste et le drapeau `connectee`.
  */
-const VIVANTE = `(a.revoque_le is null and a.refresh_hash is not null and least(a.refresh_expire_le, a.refresh_max_le) > now())`;
+export const autorisationVivanteSql = (a: string): string =>
+  `(${a}.revoque_le is null and ${a}.refresh_hash is not null and least(${a}.refresh_expire_le, ${a}.refresh_max_le) > now())`;
+const VIVANTE = autorisationVivanteSql('a');
+
+/**
+ * La personne d'une autorisation a-t-elle encore l'accès : compte actif, invitation acceptée, administratrice de l'espace ?
+ * Écrite une fois, pour la garde de chaque appel (`resoudreAcces`) et pour ce qui part sans appel (les abonnements d'une IA,
+ * `src/evenements/store.pg.ts`).
+ */
+export const accesDeLaPersonneSql = (u: string): string =>
+  `${u}.disabled_at is null and not ${u}.invitation_en_attente and ${roleAdminEffectifSql(u)}`;
 
 /**
  * L'autorisation `a` porte-t-elle encore une création vivante (une clé active, une adresse active) ? `tenant_id` y est
  * reposé : le lien seul ne suffit pas à l'isolation. Servi par les index partiels de 0282.
+ * Un abonnement d'IA (0395) n'en est pas une : il finit avec l'autorisation, il ne la retient ni dans la liste ni à la purge.
  */
 const CREATIONS_VIVANTES = `(exists (select 1 from api_keys k where k.tenant_id = a.tenant_id and k.oauth_autorisation_id = a.id and k.revoked_at is null)
-  or exists (select 1 from adresses_evenements e where e.tenant_id = a.tenant_id and e.oauth_autorisation_id = a.id and e.active))`;
+  or exists (select 1 from adresses_evenements e where e.tenant_id = a.tenant_id and e.oauth_autorisation_id = a.id and e.active and e.ia_evenement is null))`;
 
 /**
  * Ce qu'une application connectée a créé d'accès durable sous son autorisation (lot D de l'audit, migration 0282) : ses
@@ -268,7 +279,7 @@ export class PgOauthStore {
       `with a as (
          select a.id, a.tenant_id, a.user_id, a.scopes, t.status as tenant_status, a.dernier_usage_le, a.client_id, a.client_hote, a.client_nom,
                 coalesce(a.revoque_le is null and a.acces_expire_le > now()
-                         and u.disabled_at is null and not u.invitation_en_attente and ${roleAdminEffectifSql('u')}, false) as valide
+                         and ${accesDeLaPersonneSql('u')}, false) as valide
            from oauth_autorisations a
            join users u on u.id = a.user_id and u.tenant_id = a.tenant_id
            join tenants t on t.id = a.tenant_id
@@ -326,7 +337,8 @@ export class PgOauthStore {
                          where k.tenant_id = a.tenant_id and k.oauth_autorisation_id = a.id and k.revoked_at is null), '[]'::json) as cles,
               coalesce((select json_agg(json_build_object('id', e.id, 'url', e.url) order by e.cree_le, e.id)
                           from adresses_evenements e
-                         where e.tenant_id = a.tenant_id and e.oauth_autorisation_id = a.id and e.active), '[]'::json) as adresses
+                         where e.tenant_id = a.tenant_id and e.oauth_autorisation_id = a.id and e.active
+                           and (e.ia_evenement is null or e.expire_le > now())), '[]'::json) as adresses
          from oauth_autorisations a join users u on u.id = a.user_id and u.tenant_id = a.tenant_id
         where a.tenant_id = $1 and (${VIVANTE} or ${CREATIONS_VIVANTES})
         order by a.cree_le desc`,

@@ -12,6 +12,8 @@ const T = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
 const E = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
 const A = 'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f';
 const DEBUT = new Date('2026-10-08T10:00:00Z');
+/** Un secret d'essai, construit : écrit en clair, le contrôle des secrets le prendrait pour un vrai. */
+const SECRET = `whsec_${Buffer.alloc(24, 7).toString('base64')}`;
 const plus = (ms: number) => new Date(DEBUT.getTime() + ms);
 const MIN = 60_000;
 const HEURE = 60 * MIN;
@@ -79,12 +81,12 @@ function envoi(over: Partial<EnvoiAFaire> = {}): EnvoiAFaire {
   return {
     id: E, tenantId: T, statut: 'en_cours', tentatives: 0, essaisDepuis: DEBUT, evenementId: 'evt_1', type: 'message.received',
     corps: '{"id":"evt_1"}',
-    adresse: { id: A, url: 'https://app.client.fr/hook', active: true, rang: 1, secret: 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', secretPrecedent: null, secretPrecedentJusqua: null },
+    adresse: { id: A, url: 'https://app.client.fr/hook', active: true, ia: null, rang: 1, secret: SECRET, secretPrecedent: null, secretPrecedentJusqua: null },
     ...over,
   };
 }
 
-function banc(o: { envoi?: EnvoiAFaire | null; issue?: IssueAppel; verrouille?: boolean; limite?: number | null; maintenant?: Date } = {}) {
+function banc(o: { envoi?: EnvoiAFaire | null; issue?: IssueAppel; verrouille?: boolean; limite?: number | null; limiteIa?: number | null; geles?: string[]; maintenant?: Date } = {}) {
   const gestes: string[] = [];
   const notes: Array<{ tentative: number; statut: string; prochainEssai: Date | null; code: number | null }> = [];
   const jobs: Array<{ job: JobEnvoi; startAfter: Date }> = [];
@@ -96,6 +98,8 @@ function banc(o: { envoi?: EnvoiAFaire | null; issue?: IssueAppel; verrouille?: 
     enfiler: async (job, startAfter, priorite) => { gestes.push('enfiler'); jobs.push({ job, startAfter }); priorites.push(priorite); },
     espaceVerrouille: async () => o.verrouille ?? false,
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
+    limiteAbonnementsIa: async () => (o.limiteIa === undefined ? null : o.limiteIa),
+    membreGele: async (t, u) => t === T && (o.geles ?? []).includes(u),
     appeler: async (a) => { appels.push({ url: a.url, enTetes: a.enTetes }); return o.issue ?? { livre: true, definitif: false, code: 200, extrait: '' }; },
     maintenant: () => o.maintenant ?? DEBUT,
   };
@@ -171,6 +175,61 @@ describe('le travail de la file d’envoi', () => {
     await gelee.travail(job());
     expect(gelee.appels).toEqual([]);
     expect(gelee.notes[0]).toMatchObject({ statut: 'echec' });
+  });
+
+  /** Un abonnement d'IA (0395) : le même envoi, son en-tête, une fenêtre courte et sa propre limite. */
+  describe('vers une IA abonnée', () => {
+    const ia = (over: Partial<EnvoiAFaire['adresse']> = {}) => envoi({ adresse: { ...envoi().adresse, ia: { userId: 'u1' }, ...over } });
+    const echec = (code: number | null): IssueAppel => ({ livre: false, definitif: false, code, extrait: '' });
+
+    it('🔴 l’abonnement est nommé dans l’en-tête, et jamais dans l’envoi à une adresse du client', async () => {
+      const b = banc({ envoi: ia() });
+      await b.travail(job());
+      expect(b.appels[0]!.enTetes['x-mcp-subscription-id']).toBe(A);
+      expect(b.appels[0]!.enTetes['webhook-signature']).toMatch(/^v1,/);
+      const client = banc();
+      await client.travail(job());
+      expect(client.appels[0]!.enTetes).not.toHaveProperty('x-mcp-subscription-id');
+    });
+
+    it('🔴 trois réessais en un quart d’heure, puis l’échec : une réponse périmée ne réveille personne', async () => {
+      const deuxieme = banc({ envoi: ia(), issue: echec(503), maintenant: plus(2.5 * MIN) });
+      await deuxieme.travail({ ...job(), tentative: 0 });
+      expect(deuxieme.notes[0]!.statut).toBe('en_cours');
+      const troisieme = banc({ envoi: envoi({ ...ia(), tentatives: 2 }), issue: echec(503), maintenant: plus(2.5 * MIN) });
+      await troisieme.travail(job(2));
+      expect(troisieme.jobs).toEqual([{ job: job(3), startAfter: plus(12.5 * MIN) }]);
+      const quatrieme = banc({ envoi: envoi({ ...ia(), tentatives: 3 }), issue: echec(503), maintenant: plus(12.5 * MIN) });
+      await quatrieme.travail(job(3));
+      expect(quatrieme.jobs).toEqual([]);
+      expect(quatrieme.notes[0]).toMatchObject({ statut: 'echec' });
+    });
+
+    it('🔴 413 arrête l’envoi à une IA, et se réessaie toujours vers une adresse du client', async () => {
+      const b = banc({ envoi: ia(), issue: echec(413) });
+      await b.travail(job());
+      expect(b.jobs).toEqual([]);
+      expect(b.notes[0]).toMatchObject({ statut: 'echec', code: 413 });
+      const client = banc({ issue: echec(413) });
+      await client.travail(job());
+      expect(client.jobs).toHaveLength(1);
+    });
+
+    it('🔴 échu ou gelé par SA limite : rien ne part ; la limite des adresses ne le concerne pas', async () => {
+      for (const b of [banc({ envoi: ia({ active: false }) }), banc({ envoi: ia({ rang: 2 }), limiteIa: 1 }), banc({ envoi: ia(), limiteIa: 0 })]) {
+        await b.travail(job());
+        expect(b.appels).toEqual([]);
+        expect(b.notes[0]).toMatchObject({ statut: 'echec', code: null });
+      }
+      // 🔴 Un membre au-delà des places de l'offre n'a plus `/mcp` : son IA ne reçoit plus rien non plus.
+      const gele = banc({ envoi: ia(), geles: ['u1'] });
+      await gele.travail(job());
+      expect(gele.appels).toEqual([]);
+      expect(gele.notes[0]).toMatchObject({ statut: 'echec', code: null });
+      const servi = banc({ envoi: ia({ rang: 2 }), limite: 1, limiteIa: 5, geles: ['u2'] });
+      await servi.travail(job());
+      expect(servi.appels).toHaveLength(1);
+    });
   });
 
   it('un job hors contrat lève : la file le rejoue puis le range en DLQ, visible de /ops', async () => {

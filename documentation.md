@@ -6130,7 +6130,10 @@ un arrêt entre les deux laisse un job de trop, jamais un envoi « en cours » q
 `src/evenements/envoi.ts`, qui câble lui-même `fetchPublic` et `resolutionPublique`. L'adresse n'est jamais suspendue ;
 un `410` n'arrête que cet envoi. Au-delà de la limite de l'offre, les adresses les plus récentes sont gelées au point
 d'envoi, dans le même ordre (`cree_le, id`) côté distribution et côté envoi. Signature : Standard Webhooks
-(`src/evenements/signature.ts`, tenue par le vecteur publié). Purges : le journal par l'offre (balayage de rétention
+(`src/evenements/signature.ts`, tenue par le vecteur publié). Un abonnement d'IA (0395) prend le même chemin, avec un autre corps (`corpsPourIa`), l'en-tête `x-mcp-subscription-id`, sa propre
+limite, et trois réessais en un quart d'heure (`FENETRE_REESSAIS_IA_MS`), jamais vingt-quatre heures : répondre à un client passé à autre
+chose serait pire que se taire. Le premier essai part toujours, même en retard : le corps porte l'heure du message.
+Purges : le journal par l'offre (balayage de rétention
 générale) et les envois d'un contact par `PgContactStore.purgeMany`. Le mode « Application » du répondeur écrit ses
 lignes `conversation.needs_reply` hors du bus (sans abonnement, vers l'adresse désignée seule) et les enfile en priorité 2,
 devant les autres envois (§ 4.4). Une action de l'agent IA (`agent.action`, décochée par défaut) passe aussi par
@@ -7393,6 +7396,18 @@ l'activer, et d'ouvrir une recharge du crédit.
   au-delà, l'outil lit une fois et rend `retry_after_seconds`. L'attente est construite UNE fois au câblage
   (`DepsMcp.attente`), sinon elle ne compterait rien. `since` ne remonte pas au-delà de `DEPUIS_MAX_MS`. Le CSM de la
   console ne l'a pas (`NOMS_JAMAIS`), et `list_conversations` appelé avec `since` la signale à une IA, pas à lui.
+- 🔴 **UNE IA S'ABONNE AUX MESSAGES REÇUS** (`events/list`, `events/subscribe`, `events/unsubscribe`, `src/mcp/evenements.ts`,
+  migration 0395) : la forme est celle que ChatGPT lit (`developers.openai.com/plugins/build/mcp-events`), un seul événement,
+  `message.received`, WhatsApp et RCS. **Trois portes, toutes requises** (`evenementsDe`, `src/mcp/serveur.ts`) : une personne derrière un jeton
+  OAuth, l'espace dans `MCP_EVENEMENTS_ESPACES`, et une offre dont `limites.abonnementsIa` n'est pas nul. Fermé, `initialize` n'annonce rien et les
+  méthodes sont inconnues, comme si elles n'existaient pas. 🔴 La fonction commence au Pro parce qu'une IA prévenue ne relit plus en
+  boucle : en Free et en Solo, elle retirerait la limite d'appels qui fait changer de formule. **Rien ne part avant le défi** : l'adresse reçoit un
+  aléa signé et doit le rendre, à chaque abonnement et à chaque renouvellement. **L'abonnement est une ligne d'`adresses_evenements`**
+  (`ia_evenement`, `ia_arguments`, `expire_le`), donc le moteur des webhooks sortants (§ 6), et ne se mêle jamais aux adresses du client :
+  ni dans leur liste, ni dans leur limite, ni dans leur gel (`tests/evenements-ia-inventaire.test.ts` relit chaque requête sur la table). Son
+  identifiant se DÉRIVE du compte, de l'adresse, de l'événement et du filtre : redemandé, il retombe sur sa ligne. **Il ne vit que tant que l'accès
+  tient** (`serviSql`, `src/evenements/store.pg.ts`, puis `membreGele`) : non échu, autorisation vivante, personne toujours administratrice et
+  dans les places de l'offre, relu à la distribution ET à l'envoi. À l'inverse d'une adresse créée par une application, il s'éteint donc aussi à la simple déconnexion.
 - 🔴 **LE OUI DE MISE EN LIGNE** (lot 1 du CSM virtuel, B2 ; `src/mise-en-ligne/`, table `mises_en_ligne`, migration
   0316 ; décisions de Julien du 24 novembre). `propose_go_live` (au nom d'une personne) relit l'état de chaque action sans
   rien écrire et garde une mise en ligne : les actions dans l'ordre qui tient (les publications, puis le répondeur), ce qui
@@ -7721,7 +7736,7 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   d'urgence) ; un réglage d'espace reste appliqué. Le `GET` de `/ops` rend en `defaut` ce qui s'applique sans
   réglage, donc la valeur de l'offre de l'espace. ⚠️ Le cache du réglage, lui, reste par copie : un plafond relevé par `/ops`
   s'applique tout de suite sur la copie qui a servi l'écriture, dans les 30 s sur les autres.
-- 🔴 **Sur `/mcp`, seul un `tools/call` compte dans le plafond d'appels** (`familleDAppel`, `src/auth/famille-appel.ts`,
+- 🔴 **Sur `/mcp`, seuls un `tools/call` et un `events/subscribe` comptent dans le plafond d'appels** (`familleDAppel`, `src/auth/famille-appel.ts`,
   la règle que lisent la garde de clé et la route). Tout le reste, `initialize`, les notifications, `ping`, `tools/list`,
   une méthode inconnue, un corps illisible, un lot, le `GET`, est un message de protocole : il a ses deux fenêtres
   (`api.protocole.minute|` et `api.protocole.heure|`), à trois fois le plafond d'appels de l'espace

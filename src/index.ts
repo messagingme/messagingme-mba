@@ -372,6 +372,8 @@ import { mediaDeLaMediatheque } from './inbox/fichier-joint';
 import { resolutionPublique } from './lib/adresse-privee';
 import { FILE_EVENEMENTS_ENVOI, appelProduction } from './evenements/envoi';
 import type { DepsGestionEvenements } from './evenements/gestion';
+import { PgAbonnementsIaStore } from './evenements/abonnements-ia.pg';
+import type { DepsAbonnementsIa } from './mcp/evenements';
 import { PgBrouillonsPubStore } from './pubs/brouillons.pg';
 import type { DemandeCreation } from './pubs/creation';
 import { creerAccesPublicitaire } from './pubs/acces-publicitaire';
@@ -556,6 +558,17 @@ async function main(): Promise<void> {
     appeler: appelProduction,
     enfiler: (job) => queue.enqueue(FILE_EVENEMENTS_ENVOI, job, { groupId: job.tenantId, priority: 1 }),
     invaliderCache: () => espacesEvenements.invalider('actifs'),
+  };
+  // Une IA connectée s'abonne aux messages reçus (événements MCP) : le même chiffrement, le même appel gardé, son interrupteur.
+  const espacesDesAbonnementsIa = espacesDe(config.MCP_EVENEMENTS_ESPACES);
+  const abonnementsIa: DepsAbonnementsIa = {
+    ouvertA: (tenant) => espacesDesAbonnementsIa.has(tenant.toLowerCase()),
+    abonnements: new PgAbonnementsIaStore(pool),
+    chiffrementPret,
+    chiffrer: (clair) => gestionEvenements.chiffrer(clair),
+    dechiffrer: (chiffre) => gestionEvenements.dechiffrer(chiffre),
+    appeler: (o) => gestionEvenements.appeler(o),
+    invaliderCache: () => gestionEvenements.invaliderCache(),
   };
 
   const campaignDraftStore = new PgCampaignDraftStore(pool);
@@ -5589,8 +5602,8 @@ async function main(): Promise<void> {
         scenarios: workflowStore,
         // La checklist « Bien démarrer » (B10, livraison 7g-1), pour `get_setup_state` : le MÊME dépôt que sa route, passé entier.
         demarrage: demarrageStore,
-        // Les webhooks sortants : la MÊME gestion que la route, et le même audit.
-        evenements: { gestion: gestionEvenements, audit: auditSink },
+        // Les webhooks sortants : la MÊME gestion que la route, et le même audit. À côté, les abonnements d'une IA (`events/*`).
+        evenements: { gestion: gestionEvenements, audit: auditSink, abonnementsIa },
         // Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console.
         chiffres: {
           stats: statsStore, conversationStats: conversationStatsStore,

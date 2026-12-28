@@ -97,9 +97,9 @@ describe('la distribution d’un événement d’espace (sans contact)', () => {
     const enfiles: string[] = [];
     const d: DepsDistributionEspace = {
       adresses: async () => [
-        { id: 'a1', types: ['template.status_changed', 'message.received'] },
-        { id: 'a2', types: ['message.received'] },
-        { id: 'a3', types: ['template.status_changed'] },
+        { id: 'a1', types: ['template.status_changed', 'message.received'], ia: null },
+        { id: 'a2', types: ['message.received'], ia: null },
+        { id: 'a3', types: ['template.status_changed'], ia: null },
       ],
       limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
       espaceVerrouille: async () => o.verrouille === true,

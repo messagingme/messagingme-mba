@@ -21,10 +21,12 @@ export function offrePublique(o: Offre): OffrePublique {
  * 🔴 LES LIMITES TELLES QUE LA VUE LES MONTRE : toutes, sauf la commission sur le crédit IA (décision de Julien du
  * 2026-10-27, « on ne parle jamais de notre marge »). Elle reste dans `DROITS` et s'applique ; aucun écran, aucune page,
  * aucune réponse de Claude ne la lit, parce que la console et `get_plan` ne lisent que cette vue.
+ * Et sauf les abonnements d'une IA (`abonnementsIa`), tant que `MCP_EVENEMENTS_ESPACES` les réserve à quelques espaces : `get_plan`
+ * les promettrait à tous. Ils y entrent le jour où la fonction s'ouvre, avec leur ligne dans la console (`web/lib/offre.ts`).
  */
-export type LimitesVue = Omit<Limites, 'commissionPct'>;
+export type LimitesVue = Omit<Limites, 'commissionPct' | 'abonnementsIa'>;
 function limitesVue(l: Limites): LimitesVue {
-  const { commissionPct: _marge, ...vue } = l;
+  const { commissionPct: _marge, abonnementsIa: _fermes, ...vue } = l;
   return vue;
 }
 

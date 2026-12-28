@@ -11,6 +11,7 @@ import {
 import { deliveryV1, webhookV1 } from '../http/v1-webhooks';
 import { journaliser } from '../lib/journal';
 import { LISTES } from './ecran';
+import type { DepsAbonnementsIa } from './evenements';
 
 /**
  * LES WEBHOOKS SORTANTS DEPUIS CLAUDE CODE (lot 12, livraison A, décision de Julien du 2026-10-08 : la console, plus un
@@ -28,6 +29,8 @@ import { LISTES } from './ecran';
 export interface DepsEvenementsMcp {
   gestion: DepsGestionEvenements;
   audit: AuditSink;
+  /** Les abonnements d'une IA (`events/*`, `./evenements.ts`) : le même moteur d'envoi, une autre porte. */
+  abonnementsIa: DepsAbonnementsIa;
 }
 
 export const OUTILS_EVENEMENTS: OutilMcp[] = [

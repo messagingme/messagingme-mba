@@ -23,6 +23,8 @@ function banc(o: {
   actives?: number; limite?: number | null; adresse?: AdresseVue | null; verdict?: { ok: boolean; raison?: string };
   /** Le magasin dit que l'autorisation de l'application vient d'être révoquée (lot D de l'audit). */
   revoquee?: boolean;
+  /** La ligne est un abonnement d'IA (0395). */
+  ia?: boolean;
 } = {}) {
   const ecrits: Array<{ secretChiffre: string; types: readonly string[]; autorisation: string | null }> = [];
   /** L'autorisation que chaque modification passe au magasin (lot D de l'audit). */
@@ -48,7 +50,7 @@ function banc(o: {
       },
       tourner: async () => true,
       supprimer: async () => true,
-      pourEnvoi: async () => ({ url: URL_OK, active: true, rang: 1, secretChiffre: 'chiffre:whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', secretPrecedentChiffre: null, secretPrecedentJusqua: null }),
+      pourEnvoi: async () => ({ url: URL_OK, active: true, ia: o.ia ? { userId: 'u1' } : null, rang: 1, secretChiffre: 'chiffre:whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', secretPrecedentChiffre: null, secretPrecedentJusqua: null }),
     },
     envois: {
       noterEssai: async (_t, _a, e) => { essais.push(e); },
@@ -160,6 +162,12 @@ describe('modifier, faire tourner, essayer, rejouer', () => {
     expect(r).toMatchObject({ ok: true, valeur: { livre: true, code: 200 } });
     expect(b.essais).toHaveLength(1);
     expect(JSON.parse((b.essais[0] as { corps: string }).corps)).toMatchObject({ type: 'test', workspace_id: T });
+  });
+
+  it('🔴 l’essai ne part jamais vers l’abonnement d’une IA : pour la gestion, il n’existe pas', async () => {
+    const b = banc({ ia: true });
+    expect(await envoyerEssai(b.deps, T, A)).toMatchObject({ ok: false, statut: 404 });
+    expect(b.essais).toEqual([]);
   });
 
   it('rejouer un envoi encore en cours rend 409 et n’enfile rien', async () => {

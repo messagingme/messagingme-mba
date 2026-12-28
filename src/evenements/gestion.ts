@@ -165,7 +165,8 @@ export async function envoyerEssai(
 ): Promise<Issue<{ evenementId: string; livre: boolean; code: number | null; reponse: string }>> {
   if (!estUuid(id)) return refus(404, 'Adresse introuvable.');
   const a = await deps.adresses.pourEnvoi(tenantId, id);
-  if (a === null) return refus(404, 'Adresse introuvable.');
+  // Un abonnement d'IA n'est pas une adresse du client : il ne se gère ni ne s'essaie d'ici (`lister` ne le rend pas non plus).
+  if (a === null || a.ia !== null) return refus(404, 'Adresse introuvable.');
   if (!deps.chiffrementPret) return refus(503, 'Le chiffrement des secrets n’est pas configuré sur cette instance.');
   const maintenant = deps.maintenant?.() ?? new Date();
   const evenementId = idEssai();

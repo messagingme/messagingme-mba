@@ -4,7 +4,9 @@ import type { LigneEnvoi } from './distribution';
 import type { MajEnvoi } from './envoi';
 import { enTransaction } from '../db/transaction';
 import { clientDeLAutorisation, type ClientAffiche } from '../oauth/clients';
-import { AUTORISATION_REVOQUEE, verrouillerAutorisationVivante } from '../oauth/store.pg';
+import { AUTORISATION_REVOQUEE, accesDeLaPersonneSql, autorisationVivanteSql, verrouillerAutorisationVivante } from '../oauth/store.pg';
+import { canalLu } from '../../web/lib/partage/canaux';
+import type { FiltreIa, MessagePourIa } from './abonnements-ia';
 
 /**
  * 🔴 Les webhooks sortants en Postgres (migration 0223). `tenant_id = $1` sur chaque requête qui sert un espace : le
@@ -13,6 +15,11 @@ import { AUTORISATION_REVOQUEE, verrouillerAutorisationVivante } from '../oauth/
  *
  * Le secret ne sort jamais vers un écran : `lister` et `lire` ne le sélectionnent pas, seul `pourEnvoi` (le worker et
  * l'essai) le rend, chiffré.
+ *
+ * 🔴 DEUX SORTES DE LIGNES DANS LA TABLE depuis 0395 : les adresses d'un client (`ia_evenement` nul), et les abonnements d'une
+ * IA connectée (`abonnements-ia.pg.ts`). La gestion (lister, compter, modifier, supprimer) ne voit que les premières ; la
+ * distribution et l'envoi servent les deux, chacune avec sa limite. Toute requête sur la table dit laquelle elle lit
+ * (`tests/evenements-ia-inventaire.test.ts`).
  */
 export interface AdresseVue {
   id: string;
@@ -44,7 +51,15 @@ export interface SecretsAdresse {
   secretChiffre: string;
   secretPrecedentChiffre: string | null;
   secretPrecedentJusqua: Date | null;
+  /**
+   * Un abonnement d'IA, et non une adresse du client (`null`) : ses en-têtes, sa fenêtre de réessai et sa limite sont les siens.
+   * `userId` : la personne qui l'a demandé, `null` si son autorisation n'existe plus (la ligne n'est alors plus active).
+   */
+  ia: { userId: string | null } | null;
 }
+
+/** Une ligne servie, vue par la distribution : `ia` porte le filtre d'un abonnement et sa personne, `null` pour une adresse ordinaire. */
+export interface AdresseServie { id: string; types: string[]; ia: { filtre: FiltreIa; userId: string } | null }
 
 type LigneAdresse = {
   id: string; url: string; description: string; types: string[]; active: boolean; cree_le: Date;
@@ -75,18 +90,31 @@ const COLONNES_VUE = `a.id, a.url, a.description, a.types, a.active, a.cree_le, 
      from oauth_autorisations o where o.id = a.oauth_autorisation_id and o.tenant_id = a.tenant_id) as application`;
 
 /**
- * Le rang d'une adresse parmi les actives de son espace, la plus ancienne d'abord, à égalité par identifiant : le même
- * ordre que `activesPourDistribution`, sinon la distribution et l'envoi ne gèleraient pas la même adresse.
+ * Cette ligne reçoit-elle ? Une adresse ordinaire, tant qu'elle est active. 🔴 Un abonnement d'IA, tant qu'il n'est pas échu ET
+ * que son accès tient : l'autorisation vit, sa personne administre toujours l'espace. Les mêmes conditions que la garde de
+ * chaque appel (`resoudreAcces`) : l'IA à qui l'on ferme la porte ne reçoit plus rien non plus. Lu à la distribution et relu à
+ * l'envoi. La dernière condition de la garde, le membre au-delà de l'offre, ne se lit pas en SQL : `membreGele`, aux deux mêmes endroits.
+ */
+const PERSONNE_IA_SQL = `(select o.user_id from oauth_autorisations o where o.id = a.oauth_autorisation_id and o.tenant_id = a.tenant_id)`;
+export const serviSql = (a: string): string => `(${a}.active and (${a}.ia_evenement is null or (${a}.expire_le > now() and exists (
+   select 1 from oauth_autorisations o join users u on u.id = o.user_id and u.tenant_id = o.tenant_id
+    where o.id = ${a}.oauth_autorisation_id and o.tenant_id = ${a}.tenant_id and ${autorisationVivanteSql('o')} and ${accesDeLaPersonneSql('u')}))))`;
+
+/**
+ * Le rang d'une ligne parmi celles qui reçoivent dans son espace, la plus ancienne d'abord, à égalité par identifiant : le même
+ * ordre que `activesPourDistribution`, sinon la distribution et l'envoi ne gèleraient pas la même. Les abonnements d'IA se
+ * rangent entre eux : ils ont leur propre limite, et ne gèlent jamais l'adresse d'un client.
  */
 const RANG_SQL = `(select count(*)::int from adresses_evenements b
-   where b.tenant_id = a.tenant_id and b.active and (b.cree_le, b.id) <= (a.cree_le, a.id))`;
+   where b.tenant_id = a.tenant_id and (b.ia_evenement is null) = (a.ia_evenement is null) and ${serviSql('b')}
+     and (b.cree_le, b.id) <= (a.cree_le, a.id))`;
 
 export class PgAdressesEvenementsStore {
   constructor(private readonly pool: Pool) {}
 
   async lister(tenantId: string): Promise<AdresseVue[]> {
     const res = await this.pool.query<LigneAdresse>(
-      `select ${COLONNES_VUE} from adresses_evenements a where a.tenant_id = $1 order by a.cree_le, a.id`,
+      `select ${COLONNES_VUE} from adresses_evenements a where a.tenant_id = $1 and a.ia_evenement is null order by a.cree_le, a.id`,
       [tenantId],
     );
     return res.rows.map(vue);
@@ -94,7 +122,7 @@ export class PgAdressesEvenementsStore {
 
   async lire(tenantId: string, id: string): Promise<AdresseVue | null> {
     const res = await this.pool.query<LigneAdresse>(
-      `select ${COLONNES_VUE} from adresses_evenements a where a.tenant_id = $1 and a.id = $2`,
+      `select ${COLONNES_VUE} from adresses_evenements a where a.tenant_id = $1 and a.id = $2 and a.ia_evenement is null`,
       [tenantId, id],
     );
     return res.rows[0] ? vue(res.rows[0]) : null;
@@ -102,14 +130,15 @@ export class PgAdressesEvenementsStore {
 
   /** L'adresse existe-t-elle dans cet espace ? Sans agrégat : la garde du journal et du rejeu ne lit pas le journal. */
   async existe(tenantId: string, id: string): Promise<boolean> {
-    const res = await this.pool.query(`select 1 from adresses_evenements where tenant_id = $1 and id = $2`, [tenantId, id]);
+    const res = await this.pool.query(`select 1 from adresses_evenements where tenant_id = $1 and id = $2 and ia_evenement is null`, [tenantId, id]);
     return (res.rowCount ?? 0) > 0;
   }
 
   /** Les adresses actives, `exclure` à part (celle qu'on réactive ne se compte pas elle-même). */
   async compterActives(tenantId: string, exclure: string | null = null): Promise<number> {
     const res = await this.pool.query<{ n: number }>(
-      `select count(*)::int as n from adresses_evenements where tenant_id = $1 and active and ($2::uuid is null or id <> $2::uuid)`,
+      `select count(*)::int as n from adresses_evenements
+        where tenant_id = $1 and active and ia_evenement is null and ($2::uuid is null or id <> $2::uuid)`,
       [tenantId, exclure],
     );
     return res.rows[0]?.n ?? 0;
@@ -150,7 +179,7 @@ export class PgAdressesEvenementsStore {
          types = coalesce($4::text[], types),
          active = coalesce($5::boolean, active),
          maj_le = now()
-       where tenant_id = $1 and id = $2`;
+       where tenant_id = $1 and id = $2 and ia_evenement is null`;
     const valeurs = [tenantId, id, m.description ?? null, m.types === undefined ? null : [...m.types], m.active ?? null];
     const n = autorisationId === null || m.active !== true
       ? (await this.pool.query(maj, valeurs)).rowCount ?? 0
@@ -167,7 +196,7 @@ export class PgAdressesEvenementsStore {
     const res = await this.pool.query(
       `update adresses_evenements set
          secret_precedent_chiffre = secret_chiffre, secret_precedent_jusqua = $4, secret_chiffre = $3, maj_le = now()
-       where tenant_id = $1 and id = $2`,
+       where tenant_id = $1 and id = $2 and ia_evenement is null`,
       [tenantId, id, secretChiffre, ancienJusqua],
     );
     return (res.rowCount ?? 0) > 0;
@@ -175,30 +204,31 @@ export class PgAdressesEvenementsStore {
 
   /** Supprimer une adresse emporte son journal (cascade) : ses envois en attente deviennent périmés. */
   async supprimer(tenantId: string, id: string): Promise<boolean> {
-    const res = await this.pool.query(`delete from adresses_evenements where tenant_id = $1 and id = $2`, [tenantId, id]);
+    const res = await this.pool.query(`delete from adresses_evenements where tenant_id = $1 and id = $2 and ia_evenement is null`, [tenantId, id]);
     return (res.rowCount ?? 0) > 0;
   }
 
-  /** Les adresses ACTIVES, dans l'ordre du gel par l'offre : la plus ancienne d'abord. */
-  async activesPourDistribution(tenantId: string): Promise<Array<{ id: string; types: string[] }>> {
-    const res = await this.pool.query<{ id: string; types: string[] }>(
-      `select id, types from adresses_evenements where tenant_id = $1 and active order by cree_le, id`,
+  /** Ce qui reçoit dans l'espace, adresses et abonnements d'IA, dans l'ordre du gel par l'offre : la plus ancienne d'abord. */
+  async activesPourDistribution(tenantId: string): Promise<AdresseServie[]> {
+    const res = await this.pool.query<{ id: string; types: string[]; ia_arguments: FiltreIa | null; ia_user: string }>(
+      `select a.id, a.types, a.ia_arguments, ${PERSONNE_IA_SQL} as ia_user from adresses_evenements a
+        where a.tenant_id = $1 and ${serviSql('a')} order by a.cree_le, a.id`,
       [tenantId],
     );
-    return res.rows;
+    return res.rows.map((r) => ({ id: r.id, types: r.types, ia: r.ia_arguments === null ? null : { filtre: r.ia_arguments, userId: r.ia_user } }));
   }
 
   async pourEnvoi(tenantId: string, id: string): Promise<SecretsAdresse | null> {
     const res = await this.pool.query<{
-      url: string; active: boolean; rang: number; secret_chiffre: string; secret_precedent_chiffre: string | null; secret_precedent_jusqua: Date | null;
+      url: string; active: boolean; ia: boolean; ia_user: string | null; rang: number; secret_chiffre: string; secret_precedent_chiffre: string | null; secret_precedent_jusqua: Date | null;
     }>(
-      `select a.url, a.active, ${RANG_SQL} as rang, a.secret_chiffre, a.secret_precedent_chiffre, a.secret_precedent_jusqua
+      `select a.url, ${serviSql('a')} as active, a.ia_evenement is not null as ia, ${PERSONNE_IA_SQL} as ia_user, ${RANG_SQL} as rang, a.secret_chiffre, a.secret_precedent_chiffre, a.secret_precedent_jusqua
          from adresses_evenements a where a.tenant_id = $1 and a.id = $2`,
       [tenantId, id],
     );
     const r = res.rows[0];
     return r ? {
-      url: r.url, active: r.active, rang: r.rang, secretChiffre: r.secret_chiffre,
+      url: r.url, active: r.active, ia: r.ia ? { userId: r.ia_user } : null, rang: r.rang, secretChiffre: r.secret_chiffre,
       secretPrecedentChiffre: r.secret_precedent_chiffre, secretPrecedentJusqua: r.secret_precedent_jusqua,
     } : null;
   }
@@ -207,7 +237,8 @@ export class PgAdressesEvenementsStore {
   async espacesEtTypes(): Promise<Map<string, Set<string>>> {
     const res = await this.pool.query<{ tenant_id: string; types: string[] }>(
       `select tenant_id, array_agg(distinct t) as types
-         from adresses_evenements, unnest(types) as t where active group by tenant_id`,
+         from adresses_evenements, unnest(types) as t
+        where active and (ia_evenement is null or expire_le > now()) group by tenant_id`,
     );
     return new Map(res.rows.map((r) => [r.tenant_id, new Set(r.types)]));
   }
@@ -393,6 +424,29 @@ export class PgEnvoisEvenementsStore {
     return r
       ? { type: r.type, text: r.body, transcription: r.transcription, formulaire: reponseFormulaireStockee(r.type, r.button_payload) }
       : null;
+  }
+
+  /**
+   * Le message d'un contact, tel qu'une IA abonnée le reçoit : les champs de `wait_for_messages`, relus par l'espace. `null` :
+   * le message n'est pas (ou plus) là, rien ne part.
+   */
+  async messagePourIa(tenantId: string, messageId: string): Promise<MessagePourIa | null> {
+    const res = await this.pool.query<{
+      type: string; body: string | null; button_payload: string | null; channel: string | null; conversation_id: string; wa_id: string;
+      contact_id: string | null; control_owner: string; profile_name: string | null; bloque: boolean;
+    }>(
+      `select m.type, m.body, m.button_payload, m.channel, c.id as conversation_id, c.wa_id, c.contact_id, c.control_owner, ct.profile_name,
+              ct.blocked_at is not null as bloque
+         from conversation_messages m join conversations c on c.id = m.conversation_id
+         left join contacts ct on ct.id = c.contact_id and ct.tenant_id = c.tenant_id
+        where c.tenant_id = $1 and m.meta_message_id = $2 and m.direction = 'in' limit 1`,
+      [tenantId, messageId],
+    );
+    const r = res.rows[0];
+    return r ? {
+      messageId, conversationId: r.conversation_id, contactId: r.contact_id, contact: r.profile_name ?? r.wa_id, telephone: r.wa_id,
+      canal: canalLu(r.channel), type: r.type, texte: r.body ?? r.button_payload, detenteur: r.control_owner, bloque: r.bloque,
+    } : null;
   }
 
   /**

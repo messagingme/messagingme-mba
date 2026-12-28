@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : une IA abonnée aux messages reçus, construite et fermée à tous
+
+**Ce qui part.** Les événements MCP (`events/list`, `events/subscribe`, `events/unsubscribe`), à la forme que ChatGPT lit depuis cette semaine : une tâche
+se réveille à chaque message d'un client, sans rappeler `wait_for_messages`. Migration 0395 (trois colonnes et une contrainte sur
+`adresses_evenements`), poussée et jouée seule, avant son code. Fermé à tous par `MCP_EVENEMENTS_ESPACES`.
+
+**Réservé à partir du Pro, et pourquoi.** Julien, à la proposition : « ça va limiter le nombre d'appels API consommés par le client ? Or, c'est un levier
+important pour qu'ils passent de Free à Solo ». Une IA prévenue ne relit plus en boucle ; la limite d'appels ne se remplirait plus.
+
+**Pourquoi la table des webhooks, et ce que ça coûte.** Le moteur existait (signature, réessais, garde de l'adresse à la connexion, effacement d'un
+contact) ; une table à part l'aurait recopié. Le prix : onze requêtes supposaient que chaque ligne était une adresse du client. Un test relit
+désormais chacune, et l'oubli rougit.
+
+**Ce que l'aide d'OpenAI ne promet pas.** ChatGPT payant seulement, trente réveils par heure et 720 par jour, un envoi peut attendre un accord, et rien ne dit si
+un serveur ajouté à la main suffit. Seul l'essai réel le dira.
+
 ## 2026-12-28 : un numéro coupé par Meta, que l'outil d'état disait « connecté »
 
 Un client dont Meta avait coupé la liaison avec l'application WhatsApp Business demandait, par son IA, comment la refaire. Notre propre outil

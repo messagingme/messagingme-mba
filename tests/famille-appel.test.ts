@@ -27,9 +27,9 @@ const APPELER = rpc('tools/call', { id: 1, params: { name: 'list_conversations' 
 describe('la règle : un appel, ou un message de protocole', () => {
   const mcp = (corps: unknown, methode = 'POST') => familleDAppel({ route: '/mcp', methode, corps });
 
-  it('🔴 sur /mcp, seul un POST dont le corps est un objet de méthode `tools/call` est un appel, même mal formé', () => {
+  it('🔴 sur /mcp, seul un POST dont le corps est un objet de méthode `tools/call` ou `events/subscribe` est un appel, même mal formé', () => {
     for (const corps of [
-      APPELER,
+      APPELER, rpc('events/subscribe'), { method: 'events/subscribe' },
       { method: 'tools/call' },
       { jsonrpc: '1.0', id: 1, method: 'tools/call' },
       rpc('tools/call', {}),
@@ -38,7 +38,7 @@ describe('la règle : un appel, ou un message de protocole', () => {
 
   it('tout le reste de /mcp est un message de protocole', () => {
     for (const corps of [
-      INITIALISER, NOTIFICATION, rpc('ping'), LISTER, rpc('resources/list'), rpc('TOOLS/CALL'), rpc('tools/call '),
+      INITIALISER, NOTIFICATION, rpc('ping'), LISTER, rpc('resources/list'), rpc('events/list'), rpc('events/unsubscribe'), rpc('TOOLS/CALL'), rpc('tools/call '),
       {}, { method: ['tools/call'] }, { method: null },
       [APPELER], [], undefined, null, 'tools/call', 42,
     ]) expect(mcp(corps), JSON.stringify(corps)).toBe('protocole');

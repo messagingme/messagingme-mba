@@ -15,6 +15,7 @@ import { achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
 import { INDICES_OPENAI, instructionsOpenai, reponseOpenai, varianteOpenai } from './openai';
 import { refusDAchat } from '../agences/achats';
 import { OUTILS_DE_L_ETAPE } from './mise-en-service';
+import { RefusEvenement, traiterEvenements, type DemandeEvenements } from './evenements';
 
 /**
  * Le transport MCP : du JSON-RPC 2.0 sur un seul POST, sans état.
@@ -68,7 +69,7 @@ interface RequeteRpc { jsonrpc?: unknown; id?: unknown; method?: unknown; params
 
 /** Une réponse à renvoyer, ou `null` quand l'entrée était une notification (pas d'`id` : rien à répondre). */
 export type ReponseRpc = { jsonrpc: '2.0'; id: string | number; result: unknown }
-  | { jsonrpc: '2.0'; id: string | number; error: { code: number; message: string } }
+  | { jsonrpc: '2.0'; id: string | number; error: { code: number; message: string; data?: unknown } }
   | null;
 
 export interface ContexteMcp {
@@ -136,8 +137,25 @@ function demarrageEnTete(outils: readonly OutilMcp[]): OutilMcp[] {
 function ok(id: string | number, result: unknown): ReponseRpc {
   return { jsonrpc: '2.0', id, result };
 }
-function ko(id: string | number, code: number, message: string): ReponseRpc {
-  return { jsonrpc: '2.0', id, error: { code, message } };
+function ko(id: string | number, code: number, message: string, data?: unknown): ReponseRpc {
+  return { jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } };
+}
+
+/**
+ * Les événements MCP sont-ils ouverts à cet appel (`./evenements.ts`) ? Une personne derrière un jeton OAuth qui peut lire,
+ * l'interrupteur de l'espace, et une offre qui en a (à partir du Pro). `null` : fermés, rien n'est annoncé et les méthodes sont inconnues,
+ * exactement comme avant eux. L'offre ne se lit que pour un espace ouvert.
+ */
+async function evenementsDe(deps: DepsMcp, ctx: ContexteMcp): Promise<DemandeEvenements | null> {
+  const autorisationId = ctx.personne?.autorisationId ?? null;
+  if (ctx.personne === null || autorisationId === null || !ctx.scopes.includes('mcp:read')) return null;
+  if (!deps.evenements.abonnementsIa.ouvertA(ctx.tenantId)) return null;
+  const limite = (await deps.offres.offreDe(ctx.tenantId)).droits.limites.abonnementsIa;
+  if (limite === 0) return null;
+  return {
+    tenantId: ctx.tenantId, personne: { userId: ctx.personne.userId, autorisationId }, limite,
+    conversationConnue: async (id) => (await deps.inbox.getConversationContext(id, ctx.tenantId)) !== null,
+  };
 }
 
 /**
@@ -262,8 +280,8 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       return ok(id, {
         protocolVersion: version,
         // `listChanged: false` : le catalogue est figé dans le code, `true` ferait attendre une notification qui ne
-        // viendra jamais.
-        capabilities: { tools: { listChanged: false } },
+        // viendra jamais. `events` seulement où l'on peut s'abonner ; une panne de lecture le tait, comme les plafonds.
+        capabilities: { tools: { listChanged: false }, ...((await evenementsDe(deps, ctx).catch(() => null)) === null ? {} : { events: {} }) },
         serverInfo: SERVEUR_INFO,
         instructions: instructionsMcp(Date.now(), { sansPlafonds: horsVente, sansOffre: ctx.sansVente === true }),
       });
@@ -380,6 +398,29 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         // eslint-disable-next-line no-console
         console.error(`mcp: échec de l'outil ${nom} (tenant ${ctx.tenantId}):`, messageDe(err));
         return ko(id, ERREUR.INTERNE, 'échec interne de l’outil');
+      }
+    }
+    case 'events/list':
+    case 'events/subscribe':
+    case 'events/unsubscribe': {
+      const demande = await evenementsDe(deps, ctx);
+      if (demande === null) return ko(id, ERREUR.METHODE_INCONNUE, `méthode inconnue : ${methode}`);
+      try {
+        const r = await traiterEvenements(deps.evenements.abonnementsIa, demande, methode, m.params);
+        // La même trace qu'une écriture par un outil (« Écriture par une IA connectée »), sans l'adresse ni le filtre.
+        if (r.trace !== undefined) {
+          const { trace } = r;
+          await tenter('audit MCP ignoré:', () => deps.journal(
+            ctx.tenantId, { userId: demande.personne.userId, email: null }, 'mcp.ecriture', { kind: 'outil', id: trace },
+            { via: ctx.via ?? 'mcp', par: 'personne', acces: ctx.acces, autorisation: demande.personne.autorisationId },
+          ));
+        }
+        return ok(id, r.resultat);
+      } catch (err) {
+        if (err instanceof RefusEvenement) return ko(id, err.code, err.message, err.data);
+        // eslint-disable-next-line no-console
+        console.error(`mcp: échec de ${methode} (tenant ${ctx.tenantId}):`, messageDe(err));
+        return ko(id, ERREUR.INTERNE, 'échec interne de l’abonnement');
       }
     }
     default:
