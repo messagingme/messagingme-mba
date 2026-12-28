@@ -1,13 +1,16 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import { DROITS_CLE_APPLICATION, VARIABLE_CLE, type ApiScope } from '../../web/lib/partage/droits-api';
-import type { OutilMcp } from './outils';
+import type { DepsMcp, OutilMcp } from './outils';
+import type { ViaMcp } from './via';
+import { DELAI_ATTENTE_MS, PAS_ATTENTE_MS } from './connexion-numero';
 import { RefusOutil, texteObligatoire, valeurOuRefus } from './saisie';
 import { LOURDE, ecriture, lecture, montantHt, personneRequise, plafondCouteux, signataire } from './outils-agent';
 import { creerCleApi } from '../auth/creer-cle';
 import { PRIX_PRO_HT_CENTIMES, PRIX_SOLO_HT_CENTIMES, type FormulePayee } from '../offres/offres';
-import { CHANGEMENT_AU_CLIC, type PeriodicitePro, type RetourPro } from '../stripe/pro';
+import { CHANGEMENT_AU_CLIC, NOM_FORMULE, type PeriodicitePro, type RetourPro } from '../stripe/pro';
 import { PLACES_OPTION_MAX, PRIX_OPTION_WA_HT_CENTIMES } from '../stripe/option-credit-whatsapp';
 import { TARIFS_HT } from '../../web/lib/partage/devises';
+import type { VueOffre } from '../offres/vue';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
 import type { Issue } from '../lib/issue';
 import { LISTES } from './ecran';
@@ -39,13 +42,85 @@ export interface DepsBudgetMessagesMcp {
  */
 export interface DepsOffreMcp {
   /**
-   * Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). D'une formule payée à
-   * l'autre, elle refuse avec le code `CHANGEMENT_AU_CLIC` : l'outil prépare alors le clic. 🔴 `claude` et rien d'autre : le
-   * type interdit à un outil de se dire la page Offre ou le clic, les deux seuls qui débitent.
+   * Le paiement du Pro, la MÊME ouverture que `POST /offre/paiement` (`ouvrirPro`, `src/stripe/pro.ts`). De Solo à Pro, elle rend
+   * la page de Stripe où payer la différence (`monteeAPayer`) ; de Pro à Solo, rien n'est à payer : elle refuse avec le code
+   * `CHANGEMENT_AU_CLIC`, et l'outil prépare le clic. 🔴 `claude` et rien d'autre : le type interdit à un outil de se dire la
+   * page Offre ou le clic, les deux seuls qui changent un abonnement sans page de Stripe.
    */
   ouvrir(
     tenantId: string, periodicite: PeriodicitePro, payeur: string, retour: Extract<RetourPro, 'claude'>, formule: FormulePayee,
-  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string | null } }>>;
+  ): Promise<Issue<{ url: string; portail: boolean; essai?: { finLe: string | null }; monteeAPayer?: 'stripe' | 'page_offre' }>>;
+  /**
+   * L'attente du paiement (`get_plan`, `attendre_formule`). `formuleVivante` : celle de l'abonnement, lue en BASE (le webhook de
+   * Stripe l'écrit, parfois sur une autre copie de l'API) ; `invalider` : oublie l'offre que cette copie gardait.
+   */
+  attente: {
+    formuleVivante(tenantId: string): Promise<FormulePayee | null>;
+    invalider(tenantId: string): void;
+    attendre(ms: number): Promise<void>;
+    maintenant(): number;
+  };
+}
+
+/**
+ * L'ATTENTE NE REND PAS LA MAIN, la leçon de `RAPPEL_ATTENTE` (`./connexion-numero.ts`) : taper sa carte prend une à deux minutes,
+ * un appel en attend moins d'une demie, et l'IA qui finit son tour ne peut plus rien écrire avant le prochain message.
+ */
+const SANS_RENDRE_LA_MAIN = 'sans rendre la main : dès que vous la rendez, vous ne pouvez plus rien écrire avant le prochain message de '
+  + 'la personne, et elle est sur la page de paiement, pas ici. Ne lui demandez pas de vous faire signe pendant cette attente. Ne vous '
+  + 'arrêtez qu’après une douzaine d’appels de suite sans paiement (cinq minutes environ), en lui disant alors de vous écrire quand elle a payé.';
+
+/**
+ * L'attente, dite dans les deux descriptions en FAITS : une consigne y est refusée par le répertoire de Claude
+ * (`tests/mcp-repertoire.test.ts`), elle vit dans la `suite` rendue. Le CSM de la console ne la lit pas (`sansAttenteDuPaiement`) :
+ * chaque appel y est un pas de modèle, et la personne doit pouvoir cliquer le bouton du panneau.
+ */
+export const ATTENTE_DU_PAIEMENT = {
+  get_plan: 'After a payment link of subscribe_pro, attendre_formule makes it wait until that plan is paid and open '
+    + `(${DELAI_ATTENTE_MS / 1000} seconds at most). formule_ouverte false comes alone with suite: no payment yet, and successive calls follow it `
+    + 'until formule_ouverte true, which comes with the whole plan and is the only proof of the payment. ',
+  subscribe_pro: 'After the link, successive calls of get_plan with attendre_formule (solo or pro) follow the payment until the plan '
+    + 'is open; paying takes a few minutes. ',
+} as const;
+
+/**
+ * ATTENDRE QU'UN PAIEMENT OUVRE LA FORMULE (Julien, 2026-12-28 : « que l'IA soit au courant que le client a changé de formule,
+ * c'est ça le plus important »). Une lecture par pas, la main rendue avant la coupure du proxy, comme `watch_whatsapp_connection`.
+ * 🔴 Jamais par le cache de l'offre, qui garderait l'ancienne formule ; et la vue rendue une fois ouverte est relue en base.
+ */
+export async function vueApresPaiement(
+  deps: Pick<DepsMcp['offre'], 'vue'> & { pro: Pick<DepsOffreMcp, 'attente'> }, tenantId: string, formule: FormulePayee,
+): Promise<{ formule_ouverte: false; suite: string } | (VueOffre & { formule_ouverte: true; suite: string })> {
+  const { attente } = deps.pro;
+  const debut = attente.maintenant();
+  let ouverte = (await attente.formuleVivante(tenantId)) === formule;
+  while (!ouverte && attente.maintenant() - debut + PAS_ATTENTE_MS <= DELAI_ATTENTE_MS) {
+    await attente.attendre(PAS_ATTENTE_MS);
+    ouverte = (await attente.formuleVivante(tenantId)) === formule;
+  }
+  const nom = NOM_FORMULE[formule];
+  if (!ouverte) {
+    return {
+      formule_ouverte: false,
+      suite: `Aucun paiement confirmé pour l’instant : la formule ${nom} n’est pas ouverte, ne dites pas qu’elle l’est. Rappelez tout de suite `
+        + `get_plan avec attendre_formule = ${formule}, ${SANS_RENDRE_LA_MAIN} Si son lien ne s’ouvre plus, rappelez subscribe_pro pour un nouveau.`,
+    };
+  }
+  attente.invalider(tenantId);
+  return {
+    ...await deps.vue(tenantId),
+    formule_ouverte: true,
+    suite: `Le paiement est confirmé, la formule ${nom} est ouverte : dites-le à la personne, puis reprenez ce qu’elle voulait faire `
+      + '(un outil qui refuserait encore selon l’ancienne formule l’acceptera dans la demi-minute).',
+  };
+}
+
+/** La suite d'un lien de paiement, dite à l'IA qui vient de le recevoir. `via` : le CSM de la console relit l'offre, sans attendre. */
+function suiteDuPaiement(formule: FormulePayee, via: ViaMcp | undefined, lien?: string): string {
+  const nom = NOM_FORMULE[formule];
+  if (via === 'csm') return `${lien ?? 'La personne paie par le bouton du panneau'}. Quand elle revient, relisez get_plan : ne dites la formule ${nom} ouverte que s’il le dit.`;
+  return `${lien ?? 'Donnez ce lien à la personne'}, puis appelez aussitôt get_plan avec attendre_formule = ${formule} : il attend le paiement et dit `
+    + `quand la formule ${nom} est ouverte. Confirmez-le alors à la personne, jamais avant ; d’ici là, rappelez-le ${SANS_RENDRE_LA_MAIN}`;
 }
 
 /**
@@ -138,7 +213,9 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + `person on that page (monthly: €${PRIX_PRO_HT_CENTIMES.mois / 100}, yearly: €${PRIX_PRO_HT_CENTIMES.an / 100}, `
       + 'EXCLUDING TAX, the tax calculated by Stripe from the country and VAT number entered there; a workspace that pays in another '
       + 'currency has its own prices, get_plan gives them: the result then has montant_ht and devise). The plan switches '
-      + 'once Stripe has confirmed it (get_plan). A workspace that never had a paid plan nor a trial gets a FREE TRIAL '
+      + 'once Stripe has confirmed it, not before (get_plan). '
+      + ATTENTE_DU_PAIEMENT.subscribe_pro
+      + 'A workspace that never had a paid plan nor a trial gets a FREE TRIAL '
       + 'instead, with no card and no payment page: Pro 14 days, Solo 7 days; the plan opens at once and the result is '
       + 'essai: true with essai_fin_le, and no url (nothing to pay; at the end, without payment, the workspace goes back to '
       + 'Free). The trial STARTS when the WhatsApp number is connected: until then essai_fin_le is null and the trial does not '
@@ -148,14 +225,15 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       + 'an Entreprise workspace is refused. '
       + `formule (optional, default pro): solo opens the Solo plan instead (monthly: €${PRIX_SOLO_HT_CENTIMES.mois / 100}, yearly: `
       + `€${PRIX_SOLO_HT_CENTIMES.an / 100}, excluding tax), ONLY when get_plan gives prixSolo (otherwise it is not on `
-      + 'sale and is refused). A workspace that already pays for the other plan has no payment page: the call only PREPARES the '
-      + 'change and returns a summary and go_live, no url. Nothing changes and nothing is charged before an administrator clicks '
-      + 'the button of go_live in the console (the person clicks it, never you): show the summary, then give the link. From Solo '
-      + 'to Pro (debit_au_clic: true), the click charges the difference on the card of the subscription, pro rata '
-      + '(difference_ht_eur is for a full period), and Pro opens at once; a cancellation already scheduled is withdrawn '
-      + 'with it, the subscription goes on; if the card fails, the go-live gives the invoice to pay. From Pro to Solo, the click '
-      + 'schedules the move down: Pro is cancelled at the end of the paid period (descente_le), then Solo starts on the same card; '
-      + 'set_pro_cancellation with cancel false cancels both. Either way the running billing period is kept: periodicite must '
+      + 'sale and is refused). From a paid Solo to Pro (depuis_formule: solo), url is the Stripe page that shows and charges the '
+      + 'difference, pro rata (difference_ht_eur is for a full period), on the same subscription: nothing is charged before the '
+      + 'person confirms there. That link expires after 5 minutes if it is not opened: call again for a new one. When Stripe '
+      + 'cannot open it, page_offre comes instead of url: the Plan page of the console, where an administrator clicks '
+      + '"Passer en Pro maintenant". From a paid Pro to Solo there is nothing to pay, so no url: the call only PREPARES the '
+      + 'change and returns a summary and go_live. Nothing changes before an administrator clicks the button of go_live in the '
+      + 'console (the person clicks it, never you): show the summary, then give the link. The click cancels Pro at the end of the '
+      + 'paid period (descente_le), then Solo starts on the same card; set_pro_cancellation with cancel false cancels both. '
+      + 'Either way the running billing period is kept: periodicite must '
       + 'be the one of the running subscription (get_plan, abonnement.periodicite), any other is refused with the price that '
       + 'applies, nothing changed. ' + LOURDE,
     // Monde ouvert : elle crée une session chez Stripe. Non idempotente : une session de plus à chaque appel.
@@ -169,7 +247,7 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       required: ['periodicite'],
     },
     ecran: () => LISTES.offre,
-    async executer(deps, tenantId, args, personne) {
+    async executer(deps, tenantId, args, personne, via) {
       const payeur = signataire(personne);
       const periodicite = args.periodicite;
       if (periodicite !== 'mois' && periodicite !== 'an') throw new RefusOutil('periodicite : mois ou an', 'invalid_args');
@@ -178,19 +256,16 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       await plafondCouteux(deps, tenantId);
       // Retour sur la page publique « paiement reçu » : la personne de Claude Code n'a pas de session de console.
       const ouvert = await deps.offre.pro.ouvrir(tenantId, periodicite, payeur, 'claude', formule);
-      // 🔴 D'une formule payée à l'autre, rien ne se débite sans clic : `ouvrirPro` l'a jugé possible et s'est arrêté là.
+      // 🔴 De Pro à Solo, rien à payer, donc aucune page de Stripe : `ouvrirPro` l'a jugé possible, et seul un clic le programme.
       if (!ouvert.ok && ouvert.details?.code === CHANGEMENT_AU_CLIC) {
         const oui = valeurOuRefus(await proposer(deps.misesEnLigne, tenantId, personneRequise(personne), [{ type: 'changer_formule', vers: formule, periodicite }]));
         // Le récapitulatif dit déjà le prix et les dates : la vue illisible ne prive pas la personne de son bouton.
         const vue = await deps.offre.vue(tenantId).catch(() => null);
-        const prix = vue === null ? null : TARIFS_HT[vue.devise.code];
         return {
-          formule, periodicite, debit_au_clic: formule === 'pro',
-          ...(vue === null || prix === null ? {} : {
-            ...montantHt('montant_ht_eur', prix[formule][periodicite], vue.devise.code),
-            ...(formule === 'pro'
-              ? montantHt('difference_ht_eur', prix.pro[periodicite] - prix.solo[periodicite], vue.devise.code)
-              : { descente_le: vue.abonnement?.finPrevueLe ?? vue.abonnement?.prochaineEcheanceLe ?? null }),
+          formule, periodicite,
+          ...(vue === null ? {} : {
+            ...montantHt('montant_ht_eur', TARIFS_HT[vue.devise.code][formule][periodicite], vue.devise.code),
+            descente_le: vue.abonnement?.finPrevueLe ?? vue.abonnement?.prochaineEcheanceLe ?? null,
           }),
           recapitulatif: oui.recapitulatif, go_live: boutonDuOui(oui),
         };
@@ -203,7 +278,19 @@ export const OUTILS_OFFRE: OutilMcp[] = [
       if (p.portail) return { url: p.url, portail: true };
       // La vue dit la devise de l'espace et son essai ; illisible, elle ne prive pas la personne de son lien, le montant se tait.
       const vue = await deps.offre.vue(tenantId).catch(() => null);
-      const montant = vue === null ? {} : montantHt('montant_ht_eur', TARIFS_HT[vue.devise.code][formule][periodicite], vue.devise.code);
+      const prix = vue === null ? null : TARIFS_HT[vue.devise.code];
+      const montant = vue === null || prix === null ? {} : montantHt('montant_ht_eur', prix[formule][periodicite], vue.devise.code);
+      if (p.monteeAPayer) {
+        return {
+          ...(p.monteeAPayer === 'stripe' ? { url: p.url, expire_dans_minutes: 5 } : { page_offre: p.url }),
+          periodicite, formule, depuis_formule: 'solo',
+          ...montant,
+          ...(vue === null || prix === null ? {} : montantHt('difference_ht_eur', prix.pro[periodicite] - prix.solo[periodicite], vue.devise.code)),
+          suite: suiteDuPaiement(formule, via, p.monteeAPayer === 'stripe' ? undefined
+            : 'Stripe n’a pas pu ouvrir la page de ce paiement : donnez ce lien, la page Offre de la console, où un administrateur clique sur '
+              + '« Passer en Pro maintenant » ; rien n’est débité avant ce clic'),
+        };
+      }
       return {
         url: p.url,
         periodicite,
@@ -213,6 +300,7 @@ export const OUTILS_OFFRE: OutilMcp[] = [
         ...(vue !== null && vue.essai.formule !== null ? { essai_en_cours: true } : {}),
         ...montant,
         taxe: 'calculée par Stripe sur la page de paiement, selon le pays et le numéro de TVA saisis',
+        suite: suiteDuPaiement(formule, via),
       };
     },
   },

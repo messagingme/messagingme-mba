@@ -44,7 +44,7 @@ import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
 import { OUTILS_AGENT, personneRequise, signataire, type DepsAgentMcp } from './outils-agent';
 import { proposer } from '../mise-en-ligne/mise-en-ligne';
 import { estUuid } from '../http/scope';
-import { OUTILS_OFFRE, type DepsBudgetMessagesMcp, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
+import { ATTENTE_DU_PAIEMENT, OUTILS_OFFRE, vueApresPaiement, type DepsBudgetMessagesMcp, type DepsGestionOffreMcp, type DepsOffreMcp, type DepsOptionMcp } from './outils-offre';
 import { OUTILS_COMPTE, type DepsCompteMcp } from './outils-compte';
 import { OUTILS_EQUIPE } from './outils-equipe';
 import { OUTILS_GROUPES } from './outils-groupes';
@@ -1729,16 +1729,30 @@ export const OUTILS: OutilMcp[] = [
       + 'statut is termine, en_retard (a payment failed: the card must be updated, even if an end is set), '
       + 'resiliation_programmee (cancelled: Pro stays open until finPrevueLe, then the workspace goes back to Free), essai '
       + '(the free trial runs until essaiFinLe) or actif; debutLe is the start, prochaineEcheanceLe the next renewal (null '
-      + 'once an end is set, overdue or ended). subscribe_pro prepares moving a paid plan from Solo to Pro or back, '
-      + 'set_pro_cancellation cancelling it, or keeping a cancelled one, '
-      + 'and start_pro_now starting it during its trial, each at the click of an admin; get_billing gives the invoices and '
+      + 'once an end is set, overdue or ended). subscribe_pro moves a paid Solo to Pro (a Stripe page) or prepares moving a paid '
+      + 'Pro to Solo, set_pro_cancellation cancelling it, or keeping a cancelled one, '
+      + 'and start_pro_now starting it during its trial, these three at the click of an admin; get_billing gives the invoices and '
       + 'the real price. '
+      + ATTENTE_DU_PAIEMENT.get_plan
       + 'It explains an action refused with plan_limit_reached or plan_feature_unavailable; '
       + 'replies within the 24-hour window are never limited.',
     annotations: lecture('Read the plan'),
-    entree: { type: 'object', properties: {} },
-    async executer(deps, tenantId) {
-      return deps.offre.vue(tenantId);
+    entree: {
+      type: 'object',
+      properties: {
+        attendre_formule: {
+          type: 'string', enum: ['solo', 'pro'],
+          description: 'Only after a payment link: the plan being paid, to wait until it is open. Omit to read the plan at once.',
+        },
+      },
+    },
+    async executer(deps, tenantId, args, _personne, via) {
+      const formule = args.attendre_formule;
+      // Le CSM de la console ne tient jamais le panneau occupé à attendre : une lecture, sans l'offre que cette copie gardait.
+      if (via === 'csm') deps.offre.pro.attente.invalider(tenantId);
+      if (formule === undefined || via === 'csm') return deps.offre.vue(tenantId);
+      if (formule !== 'solo' && formule !== 'pro') throw new RefusOutil('attendre_formule : solo ou pro', 'invalid_args');
+      return vueApresPaiement(deps.offre, tenantId, formule);
     },
   },
   /**

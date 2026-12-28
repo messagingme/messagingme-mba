@@ -3,6 +3,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import type { StripeWebhookRouteDeps } from '../src/http/credit-stripe';
+import type { AbonnementRelu } from '../src/stripe/gestion-pro';
 import type { AbonnementOffre, IssueEnregistrementPro, PeriodiciteOffre, RaisonFinOffre } from '../src/offres/abonnements-offre.pg';
 import { stripeNumeroInerte, stripeOptionInerte, stripePacksBusinessInerte } from './routes-inertes';
 import type { FinDuPro } from '../src/offres/numero-inclus';
@@ -28,7 +29,7 @@ function ligne(abonnementId: string, over: Partial<AbonnementOffre> = {}): Abonn
 function monter(o: {
   connus?: string[]; issue?: IssueEnregistrementPro; panne?: unknown; rendre?: boolean; formule?: 'pro' | 'solo'; descente?: boolean;
   finPrevue?: Date; pannePassage?: unknown; sieges?: number | null | Error; packs?: number | null | Error;
-  relue?: Date | null | Error; panneDevise?: boolean;
+  relu?: AbonnementRelu | Error; panneDevise?: boolean;
 } = {}) {
   const cap = {
     enregistres: [] as Array<{ tenantId: string; abonnementId: string; periodicite: PeriodiciteOffre; formule?: string; livemode: boolean; periodeFin: Date | null; essaiFinLe?: Date | null }>,
@@ -114,13 +115,13 @@ function monter(o: {
         if (o.packs instanceof Error) throw o.packs;
         return o.packs ?? null;
       },
-      // Sans `relue`, rien n'est relu chez Stripe (`undefined`) : la charge de l'événement sert, comme avant.
+      // Sans `relu`, rien n'est relu chez Stripe (`undefined`) : la charge de l'événement sert, comme avant.
       formuleDe: async (abonnementId) => (connus.has(abonnementId) ? (o.formule ?? 'pro') : null),
       formuleDuPrix: (prix) => (prix === 'price_solo_mois' ? 'solo' : prix === 'price_pro_mois' || prix === 'price_pro_an' ? 'pro' : null),
       creerSoloApresDescente: async (f) => { cap.soloApresDescente.push(f); },
-      finPrevueChezStripe: async () => {
-        if (o.relue instanceof Error) throw o.relue;
-        return o.relue;
+      abonnementChezStripe: async () => {
+        if (o.relu instanceof Error) throw o.relu;
+        return o.relu;
       },
     },
     now: () => NOW,
@@ -233,17 +234,17 @@ describe('le webhook Stripe et le Pro', () => {
 
   it('🔴 un événement en retard ne remet pas une fin retirée depuis : la fin RELUE chez Stripe est écrite, pas celle de la charge', async () => {
     // « Résilier » puis « Annuler la résiliation » dans la console, puis le premier événement rejoué en retard (2026-10-26).
-    const { srv, cap } = monter({ connus: ['sub_pro'], relue: null });
+    const { srv, cap } = monter({ connus: ['sub_pro'], relu: { statut: 'active', finPrevueLe: null, lignes: [] } });
     expect((await envoyer(srv, evenement(abonnementPro({ cancel_at_period_end: true }), 'customer.subscription.updated'))).statusCode).toBe(200);
     expect(cap.modifs).toEqual([{ abonnementId: 'sub_pro', finPrevueLe: null, periodicite: 'an' }]);
     // Et dans l'autre sens : la charge ne dit aucune fin, Stripe en a une, c'est la sienne qui compte.
-    const autre = monter({ connus: ['sub_pro'], relue: new Date(FIN * 1000) });
+    const autre = monter({ connus: ['sub_pro'], relu: { statut: 'active', finPrevueLe: new Date(FIN * 1000), lignes: [] } });
     await envoyer(autre.srv, evenement(abonnementPro(), 'customer.subscription.updated'));
     expect(autre.cap.modifs[0]).toMatchObject({ finPrevueLe: new Date(FIN * 1000) });
   });
 
   it('🔴 une relecture de la fin en panne passagère : le webhook échoue (Stripe rejouera), rien n’est écrit', async () => {
-    const { srv, cap } = monter({ connus: ['sub_pro'], relue: new Error('stripe : siege impossible (reseau)') });
+    const { srv, cap } = monter({ connus: ['sub_pro'], relu: new Error('stripe : siege impossible (reseau)') });
     expect((await envoyer(srv, evenement(abonnementPro({ cancel_at_period_end: true }), 'customer.subscription.updated'))).statusCode).toBeGreaterThanOrEqual(500);
     expect(cap.modifs).toEqual([]);
   });
@@ -629,7 +630,8 @@ describe('le webhook Stripe et le Solo', () => {
  * le Pro : à sa fin, et seulement pour une résiliation, le Solo est demandé sur sa carte.
  */
 describe('le webhook Stripe, la montée et la descente du Solo', () => {
-  const avecPrix = (prix: string) => abonnementPro({ items: { data: [{ current_period_end: FIN, price: { id: prix, recurring: { interval: 'month', interval_count: 1 } } }] } });
+  const META_SOLO_VIVANT = { tenant_id: T1, produit: 'pro', periodicite: 'mois', formule: 'solo' };
+  const avecPrix = (prix: string, status = 'active') => abonnementPro({ status, items: { data: [{ current_period_end: FIN, price: { id: prix, recurring: { interval: 'month', interval_count: 1 } } }] } });
 
   it('🔴 un Solo dont le prix passe au Pro : la formule notée Pro, et le passage en Pro arrête le numéro seul', async () => {
     const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo' });
@@ -637,6 +639,48 @@ describe('le webhook Stripe, la montée et la descente du Solo', () => {
     expect(cap.modifs.at(-1)).toMatchObject({ formule: 'pro' });
     expect(cap.passages).toEqual([{ tenantId: T1, arreter: true }]);
     expect(cap.alertes).toEqual([`Solo passé en Pro : espace ${T1} (sub_pro).`]);
+  });
+
+  it('🔴 le prix du Pro sur un abonnement impayé (la page de Stripe l’a posé, la facture attend) : le Pro ne s’ouvre pas ; payée, il s’ouvre', async () => {
+    // Ses métadonnées disent encore `solo`, le portail de Stripe ne les réécrit pas : c'est le prix qui fait foi.
+    const payeurSolo = (status: string) => ({ ...avecPrix('price_pro_mois', status), metadata: META_SOLO_VIVANT });
+    for (const status of ['past_due', 'incomplete', 'unpaid']) {
+      const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo' });
+      await envoyer(srv, evenement(payeurSolo(status), 'customer.subscription.updated'));
+      expect(cap.modifs.at(-1)?.formule, status).toBeUndefined();
+      expect([cap.passages, cap.alertes], status).toEqual([[], []]);
+      await envoyer(srv, evenement(payeurSolo('active'), 'customer.subscription.updated'));
+      expect(cap.modifs.at(-1), status).toMatchObject({ formule: 'pro' });
+      expect(cap.passages, status).toEqual([{ tenantId: T1, arreter: true }]);
+    }
+  });
+
+  it('🔴 le statut et le prix qui ouvrent le Pro sont ceux de MAINTENANT : un « active » émis juste avant l’échec de la carte ne l’ouvre pas', async () => {
+    const charge = (status = 'active') => evenement({ ...avecPrix('price_pro_mois', status), metadata: META_SOLO_VIVANT }, 'customer.subscription.updated');
+    const etat = (statut: string, prix = 'price_pro_mois'): AbonnementRelu => ({ statut, finPrevueLe: null, lignes: [{ prix }] });
+    // La carte a échoué depuis ; ou Stripe a déjà remis le prix du Solo ; ou il rejoue un vieil avis d'impayé sur ce Solo remis.
+    for (const [relu, status] of [[etat('past_due'), 'active'], [etat('active', 'price_solo_mois'), 'active'], [etat('active', 'price_solo_mois'), 'past_due']] as const) {
+      const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo', relu });
+      await envoyer(srv, charge(status));
+      expect(cap.modifs.at(-1)?.formule, JSON.stringify(relu)).toBeUndefined();
+      expect([cap.passages, cap.alertes]).toEqual([[], []]);
+    }
+    // Payé : ouvert, même par un avis d'impayé rejoué en retard.
+    for (const status of ['active', 'past_due']) {
+      const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'solo', relu: etat('active') });
+      await envoyer(srv, charge(status));
+      expect(cap.modifs.at(-1), status).toMatchObject({ formule: 'pro' });
+      expect(cap.passages, status).toEqual([{ tenantId: T1, arreter: true }]);
+    }
+  });
+
+  it('🔴 un Pro monté par la page de Stripe garde la marque `solo` : ses factures suivantes ne le font pas redescendre', async () => {
+    const { srv, cap } = monter({ connus: ['sub_pro'], formule: 'pro' });
+    const details = { type: 'subscription_details', subscription_details: { subscription: 'sub_pro', metadata: META_SOLO_VIVANT } };
+    await envoyer(srv, evenement(facturePro({ parent: details, billing_reason: 'subscription_cycle' }), 'invoice.paid'));
+    await envoyer(srv, evenement({ ...avecPrix('price_pro_mois'), metadata: META_SOLO_VIVANT }, 'customer.subscription.updated'));
+    expect(cap.enregistres.concat(cap.modifs as never[]).filter((x) => x.formule === 'solo')).toEqual([]);
+    expect(cap.finsDuPro).toEqual([]);
   });
 
   it('🔴 un Pro dont le prix reste le Pro (rejeu, renouvellement) : aucun passage de plus', async () => {

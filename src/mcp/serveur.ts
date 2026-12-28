@@ -383,7 +383,8 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         const contenu = resultat instanceof BlocsMcp ? [...resultat.blocs] : [{ type: 'text', text: JSON.stringify(resultat, null, 2) }];
         // Les plafonds d'appels, redits à la suite de CHAQUE résultat d'un espace qui en a : la ligne complète pour les
         // lectures qui disent où en est l'espace (`OUTILS_QUI_DISENT_LE_PLAFOND`), la courte ailleurs, jusqu'à 80 % du jour.
-        const duJour = ctx.plafondDuJour;
+        // Comptés avant l'appel : après l'attente d'un paiement qui vient d'ouvrir une formule, ils diraient ceux de l'ancienne.
+        const duJour = (resultat as { formule_ouverte?: unknown } | null)?.formule_ouverte === true ? null : ctx.plafondDuJour;
         const blocPlafond = duJour == null ? [] : [{
           type: 'text',
           text: lignePlafondDuJour(duJour, { courteAvantLeSeuil: !OUTILS_QUI_DISENT_LE_PLAFOND.has(outil.nom), sansOffre: ctx.sansVente === true }),

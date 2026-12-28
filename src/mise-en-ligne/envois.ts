@@ -88,7 +88,7 @@ import type { MagasinScenariosApi } from '../workflow/scenarios-api';
 import type { OffrePaiementRouteDeps } from '../http/offre-paiement';
 import type { VueOffre } from '../offres/vue';
 import { PLACES_OPTION_MAX, type DemandePlaces } from '../stripe/option-credit-whatsapp';
-import { DEJA_EN_PRO, ISSUES_A_REPRENDRE, NOM_FORMULE, type ChangementJuge, type PeriodicitePro } from '../stripe/pro';
+import { ISSUES_A_REPRENDRE, type DescenteJugee, type PeriodicitePro } from '../stripe/pro';
 import { prixLisible, TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import type { StatutOption } from '../credit-whatsapp/options.pg';
 import type { ApiKeyRow } from '../auth/api-key-store.pg';
@@ -204,13 +204,12 @@ export interface DepsEnvoisAuOui {
     paiements: Pick<OffrePaiementRouteDeps, 'sieges' | 'packsContacts' | 'resiliation' | 'demarrerPro'>;
     places(tenantId: string, demande: DemandePlaces, payeur: string): Promise<Issue<{ places: number }>>;
     /**
-     * Passer d'une formule payée à l'autre (`changer_formule`, préparé par `subscribe_pro`) : `juger` ne fait que lire
-     * (`jugerChangementDeFormule`), `changer` débite la carte ou programme la descente, par la porte de la page Offre
-     * (`ouvrirPro`), au nom de l'administrateur qui clique.
+     * Passer de Pro à Solo (`changer_formule`, préparé par `subscribe_pro`) : `juger` ne fait que lire (`jugerDescente`),
+     * `programmer` pose la descente, par la porte de la page Offre (`ouvrirPro`), au nom de l'administrateur qui clique.
      */
-    formule: {
-      juger(tenantId: string, vers: FormulePayee, periodicite: PeriodicitePro): Promise<Issue<ChangementJuge>>;
-      changer(tenantId: string, vers: FormulePayee, periodicite: PeriodicitePro, payeur: string): Promise<Issue<{ descenteLe?: string }>>;
+    descente: {
+      juger(tenantId: string, periodicite: PeriodicitePro): Promise<Issue<DescenteJugee>>;
+      programmer(tenantId: string, periodicite: PeriodicitePro, payeur: string): Promise<Issue<{ descenteLe?: string }>>;
     };
   };
   /**
@@ -459,7 +458,10 @@ export type DemandeEnvoi =
   | { type: 'quantite_offre'; objet: ObjetQuantite; depuis: number; cible: number }
   | { type: 'resiliation_pro'; resilier: boolean }
   | { type: 'demarrer_pro' }
-  /** Passer de Solo à Pro (débité au clic) ou de Pro à Solo (à l'échéance) ; `periodicite` : celle de l'abonnement en cours. */
+  /**
+   * Passer de Pro à Solo, à l'échéance ; `periodicite` : celle de l'abonnement en cours. ⚠️ `pro` ne se prépare plus depuis le
+   * 2026-12-28 (la différence se paie sur la page de Stripe) : une demande d'avant se refuse (`MONTEE_SUR_STRIPE`).
+   */
   | { type: 'changer_formule'; vers: FormulePayee; periodicite: PeriodicitePro }
   /** Une clé d'API, ou une application autorisée et ce qu'elle a créé, révoquées (B10, livraison 6b). */
   | { type: 'revocation_cle'; cle: string }
@@ -590,14 +592,13 @@ export type EnvoiGarde =
   /** `prixHtCentimes` : le prix de la formule pour sa période, dit avant le prélèvement comme dans la console (`null` : inconnu). */
   | { type: 'demarrer_pro'; nom: string; essaiFinLe: string; prixHtCentimes: number | null; periodicite: 'mois' | 'an'; devise?: Devise }
   /**
-   * `prixHtCentimes` : le prix de la formule visée, relu chez Stripe ; `finLe` : la fin de la période payée, où s'arrête le
-   * prorata de la montée et où la descente se fait ; `reprise` : la résiliation que la montée retire ; `numero` : ce que devient
-   * le numéro fourni après une descente. Tout entre dans l'empreinte : un tarif, une échéance ou une résiliation changés depuis
+   * `prixHtCentimes` : le prix du Solo, relu chez Stripe ; `finLe` : la fin de la période payée, où la descente se fait ;
+   * `numero` : ce que devient alors le numéro fourni. Tout entre dans l'empreinte : un tarif ou une échéance changés depuis
    * rendent le clic caduc.
    */
   | {
     type: 'changer_formule'; vers: FormulePayee; periodicite: PeriodicitePro; nom: string; prixHtCentimes: number; finLe: string | null;
-    reprise: boolean; numero: SuiteDuNumero; devise?: Devise;
+    numero: SuiteDuNumero; devise?: Devise;
   }
   /**
    * `cleNom` : le nom de la clé, montré ; `application` : l'application connectée qui l'a créée, s'il y en a une, avec la
@@ -1393,26 +1394,31 @@ async function releverDemarrage(deps: DepsEnvoisAuOui, tenant: string): Promise<
  */
 const descenteProgrammee = (a: VueOffre['abonnement']): boolean => a !== null && a.descenteSolo && a.finPrevueLe !== null;
 
+/** Ce qu'une demande de passage en Pro préparée avant le 2026-12-28 rend, sur sa page et au clic : rien ne s'y débite plus. */
+const MONTEE_SUR_STRIPE = 'Ce bouton ne sert plus : le passage en formule Pro se paie sur la page de Stripe. Rien n’est débité ici. '
+  + 'Demandez le lien à votre IA, ou ouvrez la page Offre de la console.';
+
 /**
- * Le changement de formule relu, à la préparation et au clic : jugé par la porte qui l'exécutera (`jugerChangementDeFormule`,
- * ses refus et le prix relu chez Stripe), et les dates de l'abonnement que la page Offre montre.
+ * La descente en Solo relue, à la préparation et au clic : jugée par la porte qui l'exécutera (`jugerDescente`, ses refus et le
+ * prix relu chez Stripe), et les dates de l'abonnement que la page Offre montre.
  */
 async function releverChangementDeFormule(deps: DepsEnvoisAuOui, tenant: string, d: Extract<DemandeEnvoi, { type: 'changer_formule' }>): Promise<Issue<EnvoiGarde>> {
   const { vers, periodicite } = d;
+  if (vers === 'pro') return refus(409, MONTEE_SUR_STRIPE, { code: 'montee_sur_stripe' });
   const vue = await deps.offre.vue(tenant);
   const a = vue.abonnement;
   const finLe = a === null ? null : a.finPrevueLe ?? a.prochaineEcheanceLe;
-  if (vers === 'solo' && descenteProgrammee(a)) {
+  if (descenteProgrammee(a)) {
     return refus(409, `Le passage en formule Solo est déjà programmé${finLe === null ? '' : ` pour le ${dateDeParis(finLe)}`}.`, { code: 'descente_deja_programmee' });
   }
-  const j = await deps.offre.formule.juger(tenant, vers, periodicite);
+  const j = await deps.offre.descente.juger(tenant, periodicite);
   if (!j.ok) return j;
-  const { devise, prixHtCentimes, reprise } = j.valeur;
+  const { devise, prixHtCentimes } = j.valeur;
   return {
     ok: true,
     valeur: {
-      type: 'changer_formule', vers, periodicite, nom: `la formule ${NOM_FORMULE[vers]}`, prixHtCentimes, finLe, reprise,
-      numero: vers === 'solo' ? suiteDuNumero(vue) : null, ...horsEuro({ devise: { code: devise } }),
+      type: 'changer_formule', vers, periodicite, nom: 'la formule Solo', prixHtCentimes, finLe, numero: suiteDuNumero(vue),
+      ...horsEuro({ devise: { code: devise } }),
     },
   };
 }
@@ -1474,14 +1480,15 @@ async function executerDemarrage(deps: DepsEnvoisAuOui, tenant: string, payeur: 
 }
 
 /**
- * Changer de formule, par la porte de la page Offre (`ouvrirPro`). 🔴 Rejouable sans second débit : une reprise trouve la
- * formule déjà changée (en base, ou chez Stripe avant le webhook) et ne refait rien ; sinon la clé d'idempotence de la montée
- * rejoue la première réponse. Une issue inconnue LÈVE, comme une panne : le oui reste accepté, la page propose de reprendre,
- * au lieu de dire « refusé » d'un débit peut-être fait.
+ * Programmer la descente en Solo, par la porte de la page Offre (`ouvrirPro`). Rejouable : une reprise la trouve déjà programmée
+ * et ne refait rien. Une issue inconnue LÈVE, comme une panne : le oui reste accepté, la page propose de reprendre, au lieu de
+ * dire « refusé » d'une résiliation peut-être posée.
  */
 async function executerChangementDeFormule(deps: DepsEnvoisAuOui, tenant: string, g: Extract<EnvoiGarde, { type: 'changer_formule' }>, payeur: string, ctx: Pick<ContexteExecution, 'maintenant' | 'accepteeLe'>): Promise<ResultatAction> {
   const a = (await deps.offre.vue(tenant)).abonnement;
   if (a !== null && a.statut !== 'termine' && (a.formule === g.vers || (g.vers === 'solo' && descenteProgrammee(a)))) return { ok: true, etat: 'formule_deja_changee' };
+  // Une demande d'avant, acceptée puis reprise : la reprise ne repasse pas par le relevé. Déjà payée, elle vient d'être dite faite.
+  if (g.vers === 'pro') return { ok: false, code: 'montee_sur_stripe', message: MONTEE_SUR_STRIPE };
   if (ctx.maintenant - Date.parse(ctx.accepteeLe) > DELAI_DE_REPRISE_INDIVIDUELLE_MS) {
     return {
       ok: false, code: 'trop_tard',
@@ -1489,14 +1496,13 @@ async function executerChangementDeFormule(deps: DepsEnvoisAuOui, tenant: string
         + 'pu bouger depuis. Regardez votre formule sur la page Offre, puis demandez à votre IA un nouveau bouton si elle n’a pas changé.',
     };
   }
-  // Une reprise ne repasse pas par le relevé : un tarif changé depuis le clic ne se débite pas.
-  if (TARIFS_HT[g.devise ?? 'eur'][g.vers][g.periodicite] !== g.prixHtCentimes) {
-    return { ok: false, code: 'modifiee', message: `le prix de la formule ${NOM_FORMULE[g.vers]} a changé depuis votre clic : rien n’est débité. Demandez à votre IA un nouveau bouton.` };
+  // Ni par lui, un tarif changé depuis le clic : la personne n'a accepté que le prix montré.
+  if (TARIFS_HT[g.devise ?? 'eur'].solo[g.periodicite] !== g.prixHtCentimes) {
+    return { ok: false, code: 'modifiee', message: 'le prix de la formule Solo a changé depuis votre clic : rien ne change. Demandez à votre IA un nouveau bouton.' };
   }
-  const r = await deps.offre.formule.changer(tenant, g.vers, g.periodicite, payeur);
-  if (r.ok) return g.vers === 'solo' ? { ok: true, etat: 'descente_programmee', finPrevueLe: r.valeur.descenteLe ?? g.finLe } : { ok: true, etat: 'formule_changee' };
+  const r = await deps.offre.descente.programmer(tenant, g.periodicite, payeur);
+  if (r.ok) return { ok: true, etat: 'descente_programmee', finPrevueLe: r.valeur.descenteLe ?? g.finLe };
   const code = typeof r.details?.code === 'string' ? r.details.code : '';
-  if (code === DEJA_EN_PRO) return { ok: true, etat: 'formule_deja_changee' };
   if (ISSUES_A_REPRENDRE.has(code)) throw new Error(`changement de formule sans réponse de Stripe (${code})`);
   return refusDeLOffre(r);
 }
@@ -2890,27 +2896,13 @@ const lignesDuNumero = (numero: SuiteDuNumero, devise: Devise | undefined): stri
     ? [`Votre numéro WhatsApp fourni passera alors à ${prixHt(TARIFS_HT[devise ?? 'eur'].numero.mois, devise)} par mois, sur la même carte. Vous pouvez aussi choisir de le rendre, sur la page Offre de la console.`]
     : []);
 
-/**
- * Ce que la page dit d'un changement de formule. 🔴 La montée dit la différence de la grille et son prorata, jamais un montant
- * exact : Stripe le calcule au clic, à la seconde, et un code promo le change.
- */
+/** Ce que la page dit de la descente en Solo. */
 function recapitulatifChangementDeFormule(g: Extract<EnvoiGarde, { type: 'changer_formule' }>): string[] {
-  const an = g.periodicite === 'an';
-  const periode = an ? 'an' : 'mois';
-  const prix = `${prixHt(g.prixHtCentimes, g.devise)} par ${periode}`;
-  if (g.vers === 'pro') {
-    const solo = TARIFS_HT[g.devise ?? 'eur'].solo[g.periodicite];
-    return [
-      `Votre espace passe de la formule Solo à la formule Pro dès votre clic : ${prix}, au lieu de ${prixHt(solo, g.devise)}, sur la carte de votre abonnement.`,
-      `La différence est débitée tout de suite : ${prixHt(g.prixHtCentimes - solo, g.devise)} pour ${an ? 'une année entière' : 'un mois entier'}, hors code promo, au prorata du temps qui reste jusqu’${g.finLe === null ? 'à la fin de la période en cours' : `au ${dateDeParis(g.finLe)}`}.`,
-      ...(g.reprise ? ['Votre résiliation programmée est annulée : l’abonnement continue.'] : []),
-      'Si le paiement n’aboutit pas, rien ne change : votre espace reste en formule Solo.',
-    ];
-  }
+  if (g.vers === 'pro') return [MONTEE_SUR_STRIPE];
   const { contacts, conservationJours } = DROITS.solo.limites;
   return [
     `Votre formule Pro reste ouverte ${g.finLe === null ? 'jusqu’à la fin de la période en cours' : `jusqu’au ${dateDeParis(g.finLe)}`} : vous gardez tout jusque-là. Rien n’est débité à votre clic, et rien n’est remboursé.`,
-    `Ensuite, votre espace passe en formule Solo, à ${prix}, débités sur la même carte.`,
+    `Ensuite, votre espace passe en formule Solo, à ${prixHt(g.prixHtCentimes, g.devise)} par ${g.periodicite === 'an' ? 'an' : 'mois'}, débités sur la même carte.`,
     `En Solo : un seul utilisateur (les autres seront suspendus), ${contacts} contacts et ${conservationJours} jours d’historique.`,
     ...lignesDuNumero(g.numero, g.devise),
     'Vous pourrez annuler ce passage jusqu’à cette date.',
@@ -3057,7 +3049,7 @@ export function libelleEnvoi(g: EnvoiGarde): string {
   }
   if (g.type === 'resiliation_pro') return `${g.resilier ? 'Résilier' : 'Garder'} la formule ${g.formule === 'solo' ? 'Solo' : 'Pro'}`;
   if (g.type === 'demarrer_pro') return 'Démarrer la formule Pro maintenant';
-  if (g.type === 'changer_formule') return g.vers === 'pro' ? 'Passer en formule Pro maintenant' : 'Passer en formule Solo à l’échéance';
+  if (g.type === 'changer_formule') return `Passer en formule ${g.vers === 'pro' ? 'Pro' : 'Solo à l’échéance'}`;
   // Le bouton nomme l'effet, pas la clé ni l'application (leurs noms dépasseraient la borne du libellé) : le récapitulatif
   // les nomme en entier.
   if (g.type === 'revocation_cle') return 'Révoquer la clé d’API';

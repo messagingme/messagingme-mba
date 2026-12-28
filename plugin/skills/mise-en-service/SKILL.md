@@ -107,8 +107,8 @@ straight to the link, which resumes where the person stopped.
      after all, the page of the link does not offer it: they do it from the console, Connect WhatsApp page, or write to
      Support). On Pro (from the first day of its trial) or
      on a confirmed Business, take it from here, in this order: if the workspace is not on Pro yet, `subscribe_pro` first
-     (its free trial opens Pro at once; after a payment, wait until `get_plan` shows Pro); then `take_credit_line` (ask
-     how many numbers, 1 by default), which returns the Stripe payment link (paying is their gesture); call it again once
+     (its free trial opens Pro at once; after a payment link, `get_plan` with `attendre_formule: pro`, called until the plan is open); then
+     `take_credit_line` (ask how many numbers, 1 by default), which returns the Stripe payment link (paying is their gesture); call it again once
      they say it is paid: `deja_prise` with `statut` `actif` means paid. If it refuses, give its reason as it is (a
      number already connected with its card at Meta: they write to Support). Never give the connection link before the
      option is paid: a number connected before stays paid by its card at Meta. They can also take it in the console (the
@@ -230,9 +230,10 @@ for their app).
 ## When a tool refuses
 
 - `plan_limit_reached` or `plan_feature_unavailable`: tell the user, with the upgrade link from `get_plan`. If they want
-  the Pro plan, `subscribe_pro` opens its free trial when the workspace still has one, otherwise it returns its payment
-  link; on a workspace that already pays for Solo, it returns the link of a button that an administrator clicks in the
-  console, and nothing is charged before. Never work around a plan limit.
+  the Pro plan, `subscribe_pro` opens its free trial when the workspace still has one, otherwise it returns its Stripe
+  payment link, also on a workspace that already pays for Solo (Stripe shows the difference to pay). Give the link, then
+  call `get_plan` with `attendre_formule`, again and again without ending your turn, until it says the plan is open.
+  Never work around a plan limit.
 - Outside the 24-hour window, only an approved template can be sent: see the `regles-whatsapp` skill.
 - Any other refusal: read its message to the user, plainly, and suggest the gesture it names.
 

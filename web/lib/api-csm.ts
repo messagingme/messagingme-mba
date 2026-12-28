@@ -2,7 +2,6 @@ import { request } from './http';
 import type { ResultatTest } from './api-agent-requetes';
 import { corpsDuTunnel, type EtapeAffichee } from './partage/tunnel-csm';
 import type { RefusDuOui } from './partage/cibles-console';
-import type { Devise } from './partage/devises';
 
 /**
  * LA SÉANCE DU CSM DE LA CONSOLE (lot 4 du CSM virtuel) : les routes de `src/http/csm.ts`, sous la session de l'admin. Le
@@ -61,9 +60,6 @@ export interface FicheCsm {
   questions_ouvertes?: string[];
 }
 
-/** Le changement de formule qu'un accord ferait à l'abonnement payé, à sa période (lot 12). `reprise` : sa résiliation est retirée. */
-export interface ChangementDAbonnementCsm { formule: 'pro' | 'solo'; periodicite: 'mois' | 'an'; prix_ht_centimes: number; /** Absente : l'euro. */ devise?: Devise; reprise?: boolean }
-
 export interface SeanceCsm {
   id: string;
   fil: EntreeCsm[];
@@ -80,7 +76,7 @@ export interface SeanceCsm {
      * brouillon de publicité, un tableau, lot 8), toujours soumise à l'accord, jamais rendue non plus par une API d'avant ; sa
      * phrase dépend de l'outil ; `allumage` : un message automatique allumé (ou laissé allumé), qui part ensuite tout seul à de
      * vrais clients, et `attestation` : l'attestation du marchand donnée sans rien allumer (lot 10), jamais rendues non plus par
-     * une API d'avant ; `abonnement` : l'abonnement payé qui change, ou le numéro rendu ou gardé (lot 12).
+     * une API d'avant ; `abonnement` : le numéro fourni rendu ou gardé à la fin du Pro (lot 12).
      */
     raison: 'allumage' | 'sortie' | 'import' | 'cout' | 'abonnement' | 'ecrasement' | 'attestation' | 'ecriture_apres_lecture';
     /** La fiche de besoin qui part avec une demande au Support (4.6 a), telle qu'elle partira ; absente d'une API d'avant. */
@@ -89,8 +85,6 @@ export interface SeanceCsm {
     attestation?: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; absent d'une API d'avant. */
     objet?: string | null;
-    /** La formule qui vient et son prix (lot 12) ; `null` si l'abonnement n'a pas pu être lu, absent ailleurs. */
-    changement?: ChangementDAbonnementCsm | null;
   } | null;
   budget: { offert_restant_eur: number; sur_credit: boolean };
   /** L'outil que le prochain pas exécutera, pour dire l'activité en clair ; `null` : le modèle réfléchit. */

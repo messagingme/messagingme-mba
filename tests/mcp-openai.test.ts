@@ -31,7 +31,7 @@ describe('le catalogue de ChatGPT et Codex, aux règles de l’annuaire d’Open
     for (const t of vus) {
       const texte = texteDe(t);
       for (const n of OUTILS_HORS_OPENAI) expect(new RegExp(`\\b${n}\\b`).test(texte), `${t.name} nomme ${n}`).toBe(false);
-      expect(texte, t.name).not.toMatch(/€|Stripe|top-up|free trial|plan link|link to the \w+ plan|\brecharg|shopify skill/i);
+      expect(texte, t.name).not.toMatch(/€|Stripe|top-up|free trial|plan link|link to the \w+ plan|\brecharg|shopify skill|attendre_formule/i);
     }
     const init = await traiterMessage(bouchon() as DepsMcp, { ...tout, sansVente: true }, { jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
     expect((init as { result: { instructions: string } }).result.instructions).not.toMatch(/plan link/);

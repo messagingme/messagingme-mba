@@ -166,7 +166,7 @@ describe('le « oui » d’une mise en ligne', () => {
     quantite_offre: { type: 'quantite_offre', objet: 'sieges', depuis: 0, cible: 1 },
     resiliation_pro: { type: 'resiliation_pro', resilier: true },
     demarrer_pro: { type: 'demarrer_pro' },
-    changer_formule: { type: 'changer_formule', vers: 'pro', periodicite: 'mois' },
+    changer_formule: { type: 'changer_formule', vers: 'solo', periodicite: 'mois' },
   };
   const avec = (agence: AgenceDeLEspace) => {
     const m = monter({ offre: 'pro' });

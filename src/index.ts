@@ -99,7 +99,7 @@ import { refusDevenirAgence, type DepsDevenirAgence } from './agences/ouverture'
 import { abandonnerEssai, ouvrirEssai, type DepsEssai as DepsEssaiOffre } from './offres/essai';
 import { finirLesOptionsDesEssais } from './offres/fin-essai-option';
 import { etatPourLeSupport } from './http/support-connexion';
-import { jugerChangementDeFormule, ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
+import { jugerDescente, ouvrirPro, ouvrirPortailPro, type DepsPro } from './stripe/pro';
 import { creerSoloApresDescente } from './stripe/descente-solo';
 import { changerSieges, siegesChezStripe, type DepsSieges } from './stripe/sieges';
 import { packsContactsChezStripe, type DepsPacksContacts } from './stripe/packs-contacts';
@@ -117,7 +117,7 @@ import {
 import { brancherFinDeDroit, changerPlaces, finDeDroitOption, optionChezStripe, optionEnVente, ouvrirOption, resilierOptionChezStripe, type DepsFinDeDroitOption, type DepsOptionCredit } from './stripe/option-credit-whatsapp';
 import { signalerConversion, signalerConversionDuPro, type DepsConversion } from './credit-whatsapp/conversion';
 import { lireEtatLigne } from './credit-whatsapp/etat-ligne';
-import { changerResiliationPro, demarrerProMaintenant, type DepsDemarrerPro, facturesDeLEspace, finPrevueChezStripe, tarifDuPro, type DepsGestionPro } from './stripe/gestion-pro';
+import { changerResiliationPro, demarrerProMaintenant, type DepsDemarrerPro, facturesDeLEspace, abonnementChezStripe, tarifDuPro, type DepsGestionPro } from './stripe/gestion-pro';
 import { creerVueOffre } from './offres/vue';
 import { appelsDuJourEnVigueur } from './auth/plafond-jour';
 import { upsertContactsFromApi } from './api/contacts-upsert';
@@ -2947,10 +2947,10 @@ async function main(): Promise<void> {
         optionVivante: (tenant) => creditWhatsappDeLaConsole.option.options.vivante(tenant),
         paiements: offreDeLaConsole,
         places: (tenant, demande, payeur) => changerPlaces(creditWhatsappDeLaConsole.option, tenant, demande, payeur),
-        // Passer de Solo à Pro ou de Pro à Solo, préparé par une IA : la MÊME porte que la page Offre, ouverte par le clic (`oui`).
-        formule: {
-          juger: (tenant, vers, periodicite) => jugerChangementDeFormule(proDeLaConsole, tenant, periodicite, vers),
-          changer: (tenant, vers, periodicite, payeur) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'oui', vers),
+        // Passer de Pro à Solo, préparé par une IA : la MÊME porte que la page Offre, ouverte par le clic (`oui`).
+        descente: {
+          juger: (tenant, periodicite) => jugerDescente(proDeLaConsole, tenant, periodicite),
+          programmer: (tenant, periodicite, payeur) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, 'oui', 'solo'),
         },
       },
       // Les révocations du compte (B10, livraison 6b) : les MÊMES dépôts que les pages Clés d'API et Applications
@@ -4316,8 +4316,8 @@ async function main(): Promise<void> {
           siegesChezStripe: (abonnementId) => siegesChezStripe(siegesDeLaConsole, abonnementId),
           // Les packs de contacts (2026-11-24), relus de même.
           packsContactsChezStripe: (abonnementId) => packsContactsChezStripe(packsContactsDeLaConsole, abonnementId),
-          // La fin prévue relue chez Stripe (2026-10-26) : un événement en retard ne remet pas une fin retirée depuis.
-          finPrevueChezStripe: (abonnementId) => finPrevueChezStripe(gestionProDeLaConsole, abonnementId),
+          // L'abonnement relu chez Stripe : un événement en retard ne remet pas une fin retirée, ni n'ouvre un Pro impayé.
+          abonnementChezStripe: (abonnementId) => abonnementChezStripe(gestionProDeLaConsole, abonnementId),
         },
         // L'option du Crédit WhatsApp (lot 4a) : ses places relues chez Stripe à chaque événement, ses lignes arrêtées à sa
         // fin, et sa fin de droit après celle du Pro.
@@ -5428,7 +5428,16 @@ async function main(): Promise<void> {
         // la page de l'offre, pour `subscribe_pro` (spec offres v2), qui revient sur la page publique « paiement reçu ».
         offre: {
           vue: vueOffre,
-          pro: { ouvrir: (tenant, periodicite, payeur, retour, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, retour, formule) },
+          pro: {
+            ouvrir: (tenant, periodicite, payeur, retour, formule) => ouvrirPro(proDeLaConsole, tenant, periodicite, payeur, retour, formule),
+            // La base, jamais `offres` (son cache) : c'est elle que le webhook de Stripe écrit.
+            attente: {
+              formuleVivante: (tenant) => abonnementsOffre.formuleVivante(tenant),
+              invalider: (tenant) => offres.invalider(tenant),
+              attendre: (ms) => dormir(ms),
+              maintenant: () => Date.now(),
+            },
+          },
           // Les factures et le tarif réel (`get_billing`, B10, livraison 6a) : les MÊMES lectures que l'onglet Facturation.
           gestion: offreDeLaConsole,
           // L'option ligne de crédit prise depuis Claude (`take_credit_line`, plan 2026-11-13) : la MÊME prise que l'onglet,

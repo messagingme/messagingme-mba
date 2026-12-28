@@ -182,7 +182,7 @@ export class PgAbonnementsOffreStore {
 
   /**
    * Une modification (`customer.subscription.updated`) : la résiliation programmée posée ou retirée, et la périodicité
-   * (relue sur le prix, si le portail ouvre un jour le changement de formule, fermé aujourd'hui). Un abonnement fini ne
+   * (relue sur le prix : la montée au Pro, par la page Offre ou par la page de Stripe, change le prix du même abonnement). Un abonnement fini ne
    * change plus. Une fin retirée efface l'annonce de la suite du numéro (B2b) : reposée, elle s'annonce de nouveau.
    */
   async modifier(

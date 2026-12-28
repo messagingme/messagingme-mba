@@ -12,6 +12,7 @@ import { CONTACTS_PAR_PACK, type FormulePayee } from '../offres/offres';
 import type { FinDuProDescendu } from './descente-solo';
 import { MARGE_FIN_PREVUE_MS } from '../offres/numero-inclus';
 import { finPrevueDe } from './client';
+import type { AbonnementRelu } from './gestion-pro';
 import { lienTableauStripe } from './liens';
 import { estDevise, prixLisible, type Devise } from '../../web/lib/partage/devises';
 
@@ -86,11 +87,11 @@ export interface DepsTraitementAbonnements {
      */
     packsContactsChezStripe(abonnementId: string): Promise<number | null>;
     /**
-     * 🔴 La fin prévue du Pro, RELUE CHEZ STRIPE (`finPrevueChezStripe`, 2026-10-26) : un événement en retard ne remet pas
-     * une fin que la console vient de retirer. `undefined` : rien de relu, la charge de l'événement sert. Une panne de
-     * Stripe lève : le webhook échoue, Stripe rejouera.
+     * 🔴 L'abonnement du Pro, RELU CHEZ STRIPE (`abonnementChezStripe`, 2026-10-26) : un événement en retard ne remet pas une fin
+     * que la console vient de retirer, et n'ouvre pas un Pro dont la carte a échoué depuis. `undefined` : rien de relu, la
+     * charge de l'événement sert. Une panne de Stripe lève : le webhook échoue, Stripe rejouera.
      */
-    finPrevueChezStripe(abonnementId: string): Promise<Date | null | undefined>;
+    abonnementChezStripe(abonnementId: string): Promise<AbonnementRelu | undefined>;
   };
   /**
    * L'option du Crédit WhatsApp (lot 4a, `src/stripe/option-credit-whatsapp.ts`) : son abonnement, ses places RELUES chez
@@ -596,19 +597,24 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         return ACQUITTE;
       }
       const intervalle = lignes.map((l) => l.price?.recurring?.interval).find((v): v is string => typeof v === 'string');
-      // La formule lue sur le prix (lot 1b) : la seule trace d'une montée du Solo au Pro, qui change le prix du même abonnement.
-      const formule = lignes.map((l) => (l.price?.id ? deps.pro.formuleDuPrix(l.price.id) : null)).find((f): f is FormulePayee => f !== null);
       const sieges = await deps.pro.siegesChezStripe(lu.data.id);
       const packsContacts = await deps.pro.packsContactsChezStripe(lu.data.id);
-      // La fin RELUE chez Stripe, l'état de maintenant : un événement en retard ne remet pas une fin retirée depuis. Lue en
+      // L'abonnement RELU chez Stripe, l'état de maintenant : un événement en retard ne remet pas une fin retirée depuis. Lu en
       // DERNIER, au plus près de l'écriture. Sans relecture, la charge, par le même calcul que la résiliation de la console.
-      const relue = await deps.pro.finPrevueChezStripe(lu.data.id);
-      const finPrevue = relue === undefined ? finPrevueDe(lu.data) : relue;
+      const relu = await deps.pro.abonnementChezStripe(lu.data.id);
+      const finPrevue = relu === undefined ? finPrevueDe(lu.data) : relu.finPrevueLe;
+      // La formule lue sur le prix (lot 1b) : la seule trace d'une montée du Solo au Pro, qui change le prix du même abonnement.
+      const prix = relu === undefined ? lignes.map((l) => l.price?.id) : relu.lignes.map((l) => l.prix);
+      const formule = prix.map((p) => (p ? deps.pro.formuleDuPrix(p) : null)).find((f): f is FormulePayee => f !== null);
       // 🔴 La montée du Solo au Pro (lot 1b) : le Pro inclut le numéro fourni, l'abonnement payé à part s'arrête avec un avoir.
       // Le passage part AVANT d'écrire la formule (rouge 3 de la relecture du lot 1b) : s'il échoue, rien n'est écrit et le
       // rejeu de Stripe le refait ; écrit après, un échec l'aurait perdu pour toujours. Il est rejouable (un numéro seul
       // déjà arrêté n'est pas arrêté deux fois).
-      const monte = formule === 'pro' && (await deps.pro.formuleDe(lu.data.id)) === 'solo';
+      // 🔴 Et payée : la page de Stripe (`lienDeLaMontee`) peut poser le prix du Pro sur un abonnement dont la facture attend
+      // (`past_due`, `incomplete`), et l'événement l'avoir dit `active` juste avant l'échec de la carte : la formule ne redescend
+      // pas, donc le prix et le statut sont ceux de MAINTENANT. Le Pro s'ouvre à la mise à jour qui suit le paiement.
+      const enPro = formule === 'pro' && (relu?.statut ?? lu.data.status) === 'active';
+      const monte = enPro && (await deps.pro.formuleDe(lu.data.id)) === 'solo';
       if (monte) await deps.pro.surPassageEnPro(lu.data.metadata.tenant_id, { arreterLeNumeroSeul: true });
       const a = await deps.pro.modifier(lu.data.id, {
         finPrevueLe: finPrevue,
@@ -619,8 +625,8 @@ export function creerTraitementAbonnements(deps: DepsTraitementAbonnements) {
         // abonnement actif dont la fin d'essai a avancé (révision du 2026-11-04, décision 6). Une fin déjà passée en base
         // ne recule plus : un avis en retard, encore « en essai », ne rouvre pas l'essai (`PgAbonnementsOffreStore.modifier`).
         ...(lu.data.trial_end ? { essaiFinLe: new Date(lu.data.trial_end * 1000) } : {}),
-        // La formule ne fait que monter (le magasin ignore toute autre) : seul le prix du Pro est transmis.
-        ...(formule === 'pro' ? { formule } : {}),
+        // La formule ne fait que monter (le magasin ignore toute autre) : seul le prix du Pro, payé, est transmis.
+        ...(enPro ? { formule } : {}),
       });
       if (a) deps.pro.invalider(a.tenantId);
       // L'alerte de la montée, une fois : au changement réel noté en base (la formule d'avant, verrouillée).

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { HTTP_TIMEOUT_DEFAUT_MS } from '../meta/http';
 import type { Devise } from '../../web/lib/partage/devises';
@@ -426,6 +427,59 @@ export async function creerSessionPortail(transport: TransportStripe, o: { cle: 
     cle: o.cle, idempotence: `portail-${o.customerId}-${Date.now()}`,
   }, portailSchema);
   return { url: r.url };
+}
+
+/** Ce qui désigne NOS configurations du portail, avec le prix qu'elles vendent : celle du compte sert à tout le reste. */
+const USAGE_CHANGEMENT = 'changement_de_formule';
+const configurationSchema = z.object({ id: z.string().startsWith('bpc_'), metadata: z.record(z.string(), z.string()).nullable().optional() });
+const configurationsSchema = z.object({ data: z.array(configurationSchema) });
+const produitDuPrixSchema = z.object({ product: z.union([z.string(), z.object({ id: z.string() })]) });
+
+/**
+ * La configuration du portail qui laisse passer à CE prix, trouvée par ses métadonnées, sinon créée (un prix changé en crée donc
+ * une autre). 🔴 Jamais celle par défaut du compte : tous nos portails s'en servent, et elle ne vend aucun changement de formule.
+ * Deux premières demandes simultanées en créent deux, sans effet. La clé restreinte doit pouvoir lire et créer ces
+ * configurations. `payment_method_update` : une carte refusée se change sur cette page.
+ */
+async function configurationDuChangement(transport: TransportStripe, o: { cle: string; prix: string }): Promise<string> {
+  const { data } = await appeler(transport, 'portail', '/billing_portal/configurations?active=true&limit=100', null, { cle: o.cle }, configurationsSchema);
+  const deja = data.find((c) => c.metadata?.usage === USAGE_CHANGEMENT && c.metadata.prix === o.prix);
+  if (deja) return deja.id;
+  const { product } = await appeler(transport, 'prix', `/prices/${encodeURIComponent(o.prix)}`, null, { cle: o.cle }, produitDuPrixSchema);
+  const creee = await appeler(transport, 'portail', '/billing_portal/configurations', {
+    'features[subscription_update][enabled]': 'true',
+    'features[subscription_update][default_allowed_updates][0]': 'price',
+    'features[subscription_update][proration_behavior]': 'always_invoice',
+    'features[subscription_update][products][0][product]': typeof product === 'string' ? product : product.id,
+    'features[subscription_update][products][0][prices][0]': o.prix,
+    'features[payment_method_update][enabled]': 'true',
+    'metadata[usage]': USAGE_CHANGEMENT,
+    'metadata[prix]': o.prix,
+  }, { cle: o.cle, idempotence: `portail-configuration-${randomUUID()}` }, configurationSchema);
+  return creee.id;
+}
+
+/**
+ * LA PAGE DE STRIPE QUI FAIT PAYER UN CHANGEMENT DE PRIX (flux `subscription_update_confirm` du portail) : elle montre la
+ * différence au prorata, l'encaisse, et gère la carte refusée et l'authentification. Rien n'est débité avant. ⚠️ Un abonnement
+ * d'une seule ligne seulement (limite de Stripe), et l'adresse expire au bout de cinq minutes si personne ne l'ouvre.
+ */
+export async function creerSessionChangementDePrix(transport: TransportStripe, o: {
+  cle: string; customerId: string; abonnementId: string; ligne: { id: string; prix: string }; urlSucces: string; urlAbandon: string;
+}): Promise<{ url: string }> {
+  const flux = 'flow_data[subscription_update_confirm]';
+  return appeler(transport, 'portail', '/billing_portal/sessions', {
+    customer: o.customerId,
+    configuration: await configurationDuChangement(transport, { cle: o.cle, prix: o.ligne.prix }),
+    return_url: o.urlAbandon,
+    'flow_data[type]': 'subscription_update_confirm',
+    [`${flux}[subscription]`]: o.abonnementId,
+    [`${flux}[items][0][id]`]: o.ligne.id,
+    [`${flux}[items][0][price]`]: o.ligne.prix,
+    [`${flux}[items][0][quantity]`]: '1',
+    'flow_data[after_completion][type]': 'redirect',
+    'flow_data[after_completion][redirect][return_url]': o.urlSucces,
+  }, { cle: o.cle, idempotence: `changement-${randomUUID()}` }, portailSchema);
 }
 
 const finProgrammeeSchema = z.object({ id: z.string().startsWith('sub_'), cancel_at_period_end: z.literal(true) });

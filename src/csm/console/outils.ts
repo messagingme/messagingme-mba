@@ -3,6 +3,7 @@ import { CARTE_CONSOLE } from '../../aide/carte-console';
 import { REPERES } from '../reperes';
 import { OUTILS } from '../../mcp/outils';
 import { OUTILS_DE_L_ETAPE } from '../../mcp/mise-en-service';
+import { ATTENTE_DU_PAIEMENT } from '../../mcp/outils-offre';
 import type { OutilExpose } from '../../agent/llm/chat-client';
 import { besoinPourLaConsole, besoinsDe, consigneDeLaConsole, famillePourLaConsole, FAMILLES_LISIBLES } from '../consigne';
 import { ficheBesoinSchema, SCHEMA_FICHE_BESOIN } from '../fiche-besoin';
@@ -227,6 +228,16 @@ export function decrireOutil(o: OutilExpose): OutilTrouve {
     aFaireFaire: jamaisDansLaConsole(o.name),
     ...(mcp?.annotations.readOnlyHint === true ? { parametres: nomsDesParametres(o) } : {}),
   };
+}
+
+/**
+ * Un outil tel que le CSM de la console le lit : sans l'attente d'un paiement (`ATTENTE_DU_PAIEMENT`), écartée comme
+ * `watch_whatsapp_connection` et `wait_for_messages`, et pour la même raison. `get_plan` reste, sans son paramètre d'attente.
+ */
+export function sansAttenteDuPaiement(o: OutilExpose): OutilExpose {
+  if (o.name !== 'get_plan' && o.name !== 'subscribe_pro') return o;
+  const description = o.description.replace(ATTENTE_DU_PAIEMENT[o.name], '');
+  return o.name === 'get_plan' ? { ...o, description, parameters: { ...(o.parameters as object), properties: {} } } : { ...o, description };
 }
 
 /** Un mot-clé ramené à sa racine : un pluriel anglais trouve son singulier (« contacts » trouve `get_contact`). */

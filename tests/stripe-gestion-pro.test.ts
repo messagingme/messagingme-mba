@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { finPrevueDe, type ReponseStripe, type TransportStripe } from '../src/stripe/client';
-import { changerResiliationPro, demarrerProMaintenant, facturesDeLEspace, finPrevueChezStripe, tarifDuPro, FACTURES_MONTREES, type DepsDemarrerPro, type DepsGestionPro } from '../src/stripe/gestion-pro';
+import { changerResiliationPro, demarrerProMaintenant, facturesDeLEspace, abonnementChezStripe, tarifDuPro, FACTURES_MONTREES, type DepsDemarrerPro, type DepsGestionPro } from '../src/stripe/gestion-pro';
 import type { StripeConfigure } from '../src/stripe/paiement';
 
 /**
@@ -220,17 +220,19 @@ const lu = (o: { cancel_at?: number | null; cancel_at_period_end?: boolean; disc
   },
 });
 
-describe('finPrevueChezStripe : la fin relue pour le webhook (2026-10-26)', () => {
-  it('🔴 rend la fin que Stripe a MAINTENANT : aucune, ou la fin de période posée', async () => {
-    expect(await finPrevueChezStripe(monter({ reponses: [lu()] }).d, 'sub_1')).toBeNull();
-    expect(await finPrevueChezStripe(monter({ reponses: [lu({ cancel_at_period_end: true })] }).d, 'sub_1')).toEqual(new Date(FIN_PERIODE * 1000));
+describe('abonnementChezStripe : l’abonnement relu pour le webhook (2026-10-26)', () => {
+  it('🔴 rend le statut, les prix et la fin que Stripe a MAINTENANT, en un seul appel', async () => {
+    const m = monter({ reponses: [lu()] });
+    expect(await abonnementChezStripe(m.d, 'sub_1')).toMatchObject({ statut: 'active', finPrevueLe: null, lignes: [{ prix: 'price_pro_mois' }, { prix: 'price_siege_mois' }] });
+    expect(m.transport.appels).toHaveLength(1);
+    expect(await abonnementChezStripe(monter({ reponses: [lu({ cancel_at_period_end: true })] }).d, 'sub_1')).toMatchObject({ finPrevueLe: new Date(FIN_PERIODE * 1000) });
   });
 
   it('🔴 une panne passagère lève (le webhook échoue, Stripe rejouera) ; un refus durable rend undefined (la charge sert)', async () => {
-    await expect(finPrevueChezStripe(monter({ reponses: [{ status: 503, json: null }] }).d, 'sub_1')).rejects.toThrow();
-    await expect(finPrevueChezStripe(monter({ reponses: [new Error('réseau')] }).d, 'sub_1')).rejects.toThrow();
-    expect(await finPrevueChezStripe(monter({ reponses: [{ status: 404, json: { error: { type: 'invalid_request_error' } } }] }).d, 'sub_1')).toBeUndefined();
-    expect(await finPrevueChezStripe(monter({ stripe: null }).d, 'sub_1')).toBeUndefined();
+    await expect(abonnementChezStripe(monter({ reponses: [{ status: 503, json: null }] }).d, 'sub_1')).rejects.toThrow();
+    await expect(abonnementChezStripe(monter({ reponses: [new Error('réseau')] }).d, 'sub_1')).rejects.toThrow();
+    expect(await abonnementChezStripe(monter({ reponses: [{ status: 404, json: { error: { type: 'invalid_request_error' } } }] }).d, 'sub_1')).toBeUndefined();
+    expect(await abonnementChezStripe(monter({ stripe: null }).d, 'sub_1')).toBeUndefined();
   });
 });
 

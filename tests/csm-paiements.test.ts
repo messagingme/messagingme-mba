@@ -40,11 +40,11 @@ async function appeler(m: Monte, nom: string, valeur: unknown, args: Record<stri
   await tour(m, qui);
   return qui;
 }
-/** Ce que `subscribe_pro` rend à un espace qui paie déjà l'autre formule (`tests/changement-de-formule.test.ts`). */
+/** Ce que `subscribe_pro` rend à un Pro qui passe en Solo (`tests/changement-de-formule.test.ts`). */
 const OUI = 'a3bb189e-8bf9-4888-9912-ace4e6543002';
-const CHANGEMENT_PREPARE = {
-  formule: 'pro', periodicite: 'an', debit_au_clic: true, montant_ht_eur: 490, difference_ht_eur: 340, recapitulatif: ['Votre espace passe…'],
-  go_live: { go_live_id: OUI, bouton: 'Passer en formule Pro maintenant', lien: `https://console.example/mise-en-ligne?id=${OUI}` },
+const DESCENTE_PREPAREE = {
+  formule: 'solo', periodicite: 'an', montant_ht_eur: 150, descente_le: '2027-01-08T10:00:00.000Z', recapitulatif: ['Votre formule Pro reste ouverte…'],
+  go_live: { go_live_id: OUI, bouton: 'Passer en formule Solo à l’échéance', lien: `https://console.example/mise-en-ligne?id=${OUI}` },
 };
 const vue = async (m: Monte, qui: { seanceId: string }) => vueDeLaSeance(m.deps, (await m.seances.lire(T, U, qui.seanceId))!);
 
@@ -88,11 +88,11 @@ describe('lot 12 : la page de Stripe, en bouton sous l’action', () => {
     expect(await page()).toEqual([null]);
   });
 
-  it('🔴 rien à payer chez Stripe (un essai, un changement de formule préparé), un refus ou une adresse illisible : aucun bouton', async () => {
+  it('🔴 rien à payer chez Stripe (un essai, une descente en Solo préparée), un refus ou une adresse illisible : aucun bouton', async () => {
     const texte = JSON.stringify({ url: PAGE });
     expect(pageStripeDeLEcriture('subscribe_pro', { url: PAGE }, texte)?.page).toBe(PAGE);
-    // D'une formule payée à l'autre, le résultat porte un bouton du oui, et son lien n'est pas une page de Stripe.
-    expect(pageStripeDeLEcriture('subscribe_pro', CHANGEMENT_PREPARE, JSON.stringify(CHANGEMENT_PREPARE))).toBeNull();
+    // De Pro à Solo, le résultat porte un bouton du oui, et son lien n'est pas une page de Stripe.
+    expect(pageStripeDeLEcriture('subscribe_pro', DESCENTE_PREPAREE, JSON.stringify(DESCENTE_PREPAREE))).toBeNull();
     expect(pageStripeDeLEcriture('buy_credit', { url: 'http://checkout.stripe.com/x' }, 'x')?.page).toBeNull();
     // Un essai qui commence sans carte ne rend pas d'adresse ; un autre outil n'ouvre jamais de page.
     expect(pageStripeDeLEcriture('subscribe_pro', { essai: true }, 'x')).toBeNull();
@@ -114,14 +114,26 @@ describe('lot 12 : la page de Stripe, en bouton sous l’action', () => {
     expect(LIGNE_PAGE_STRIPE).toContain(`« ${LIBELLE_PAGE_STRIPE.en} »`);
     expect(methode('console')).toContain(`« ${LIBELLE_PAGE_STRIPE.fr} »`);
     expect(methode()).not.toContain(LIBELLE_PAGE_STRIPE.fr);
+    // Aucun des deux textes de la console ne parle d'attendre le paiement : une lecture quand la personne revient.
+    for (const t of [LIGNE_PAGE_STRIPE, methode('console')]) expect(t).not.toContain('attendre_formule');
+    expect(methode('console')).toMatch(/quand la personne revient, relisez `get_plan` ou\s+`get_credit`/);
+    expect(methode()).toContain('`get_plan` avec `attendre_formule`');
   });
 });
 
 describe('lot 12 : rien ne se prélève sans un clic', () => {
-  it('🔴 un espace qui paie déjà l’autre formule : l’outil prépare, le panneau ouvre la page du clic, sans accord ni page de Stripe', async () => {
+  it('🔴 de Solo à Pro : la page de Stripe où payer, devant le bloc de l’Offre qui fait le même passage, sans accord', async () => {
     const m = monter();
-    const qui = await appeler(m, 'subscribe_pro', CHANGEMENT_PREPARE, { formule: 'pro', periodicite: 'an' });
-    // Un accord dirait un prélèvement que le clic du panneau ne fait pas : la page du oui dit le prix, et son bouton débite.
+    const portail = 'https://billing.stripe.com/p/session/test_1/flow';
+    const qui = await appeler(m, 'subscribe_pro', { url: portail, expire_dans_minutes: 5, formule: 'pro', depuis_formule: 'solo' }, { periodicite: 'mois' });
+    expect((await vue(m, qui)).accord).toBeNull();
+    expect(sortieDe(await filDe(m, qui), 'subscribe_pro')).toMatchObject({ page_stripe: portail, go_live: null, emmener: '/offre', montrer: 'offre-solo-montee' });
+  });
+
+  it('🔴 de Pro à Solo : l’outil prépare, le panneau ouvre la page du clic, sans accord ni page de Stripe', async () => {
+    const m = monter();
+    const qui = await appeler(m, 'subscribe_pro', DESCENTE_PREPAREE, { formule: 'solo', periodicite: 'an' });
+    // Un accord ferait cliquer deux fois : la page du oui dit le prix et la date, et son bouton suffit.
     expect((await vue(m, qui)).accord).toBeNull();
     const sortie = sortieDe(await filDe(m, qui), 'subscribe_pro');
     expect(sortie).toMatchObject({ erreur: false, page_stripe: null, go_live: OUI, montrer: 'mise-en-ligne-bouton' });
@@ -129,18 +141,18 @@ describe('lot 12 : rien ne se prélève sans un clic', () => {
     expect(sortie.resultat).not.toContain(LIGNE_PAGE_STRIPE);
   });
 
-  it('🔴 accordé après une lecture de contacts, puis le Solo payé entre-temps : l’accord ne débite rien, il prépare le bouton', async () => {
+  it('🔴 accordé après une lecture de contacts, puis le Pro payé entre-temps : l’accord ne change rien, il prépare le bouton', async () => {
     const m = monter();
     let paye = false;
     const reel = m.deps.outils.appeler;
     m.deps.outils = { ...m.deps.outils, appeler: async (q, nom, args) => {
       if (nom !== 'subscribe_pro') return reel(q, nom, args);
       m.appelsOutils.push({ qui: q, nom, args });
-      const valeur = paye ? CHANGEMENT_PREPARE : { url: PAGE };
+      const valeur = paye ? DESCENTE_PREPAREE : { url: PAGE };
       return { texte: JSON.stringify(valeur), erreur: false, ecran: null, valeur };
     } };
     const qui = await ouvrir(m);
-    m.reponses.push(reponse(null, [appel('get_messages', { conversation_id: 'c1' })]), reponse(null, [appel('subscribe_pro', { formule: 'pro' })]), reponse('Cliquez sur le bouton de la page.'));
+    m.reponses.push(reponse(null, [appel('get_messages', { conversation_id: 'c1' })]), reponse(null, [appel('subscribe_pro', { formule: 'solo' })]), reponse('Cliquez sur le bouton de la page.'));
     await ecrireMessage(m.deps, qui, 'Allez-y', null);
     await tour(m, qui);
     const premier = (await vue(m, qui)).accord!;

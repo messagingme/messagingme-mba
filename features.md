@@ -3171,8 +3171,8 @@ avant d'être mis en ligne.
   montre le bouton « Ouvrir la page de Stripe », qui l'ouvre dans un autre onglet et disparaît quand Stripe ne la sert plus
   (24 heures pour un paiement, 5 minutes pour la gestion d'un abonnement). Ajouter
   ou retirer un utilisateur, des contacts ou un numéro, démarrer le Pro pendant l'essai, le résilier ou annuler sa
-  résiliation, changer de formule quand vous en payez déjà une (vers le Pro, la différence est débitée à votre clic, au
-  prorata) : il prépare la page qui dit le montant, et entoure son bouton. Un geste sans page attend votre accord dans le
+  résiliation, passer du Pro au Solo à l'échéance : il prépare la page qui dit le montant, et entoure son bouton. Du Solo au
+  Pro, c'est la page de Stripe : elle dit la différence au prorata, vous payez, et il le vérifie à votre retour. Un geste sans page attend votre accord dans le
   panneau : garder ou rendre votre numéro fourni à la fin du Pro. Il marque aussi un modèle « Un document par
   destinataire ».
 - **Tout ce qui reste votre geste a son bouton entouré** (2026-12-24) : ce qui efface, ce qui donne ou coupe un accès et ce
@@ -8077,7 +8077,11 @@ restaient (spec offres v2, livraison 4).
   clé avec elle (lot D de l'audit de sécurité, 2026-11-06).
 - **`subscribe_pro`** ouvre le paiement du Pro, au mois ou à l'année : Claude donne l'adresse de la page de paiement
   de Stripe, avec le montant hors taxe (la taxe est calculée sur cette page), et c'est la personne qui paie. Après le
-  paiement, Stripe renvoie sur une page publique qui invite à retourner dans Claude, où `get_plan` dit l'offre passée.
+  paiement, Stripe renvoie sur une page publique qui invite à retourner dans Claude, où `get_plan`, avec
+  `attendre_formule`, attend le paiement et dit que la formule est ouverte : Claude le confirme sans qu'on le lui dise. Il
+  attend cinq minutes environ ; sans paiement d'ici là, il vous demande de lui écrire une fois que c'est payé.
+  Un espace qui paie déjà le Solo reçoit la page de Stripe où payer la différence (2026-12-28) ; si Stripe ne peut pas
+  l'ouvrir, Claude donne la page Offre, qui fait le même passage. Du Pro au Solo, rien à payer : un clic dans la console.
   Un espace déjà en Pro reçoit le portail de Stripe ; un espace Entreprise est refusé.
 
 **Les garde-fous.**

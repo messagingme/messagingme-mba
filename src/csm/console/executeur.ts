@@ -9,7 +9,7 @@ import type { MbaClient } from '../../mba/client';
 import { estUuid } from '../../http/scope';
 import { estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '../../../web/lib/partage/woocommerce-messages';
-import { outilsDuCsmConsole } from './outils';
+import { outilsDuCsmConsole, sansAttenteDuPaiement } from './outils';
 
 /**
  * LES OUTILS MCP DU CSM DE LA CONSOLE, SUR LE CHEMIN DU SERVEUR MCP (lot 4, livraison 4.2). L'exécuteur ne réécrit aucune
@@ -220,7 +220,7 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
     // factice suffit, et le résultat se garde pour la vie du processus (les schémas ne changent qu'au déploiement).
     const r = await traiterMessage(deps, contexte({ tenantId: '', userId: '', seanceId: '' }), { jsonrpc: '2.0', id: 0, method: 'tools/list' });
     const lus = r !== null && 'result' in r ? (r.result as { tools?: Array<{ name: string; description: string; inputSchema: unknown }> }).tools ?? [] : [];
-    const outils = lus.map((o) => ({ name: o.name, description: o.description, parameters: o.inputSchema }));
+    const outils = lus.map((o) => sansAttenteDuPaiement({ name: o.name, description: o.description, parameters: o.inputSchema }));
     // Une liste vide (`tools/list` en échec) ne se garde pas (jaune du lot 1) : la prochaine lecture la redemande, au lieu
     // d'un CSM sans aucun outil pour la vie du processus.
     if (outils.length > 0) tous = outils;

@@ -803,7 +803,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
       demarrerPro: neDevraitPasEtreAppelee('envois.offre.demarrerPro'),
     },
     places: neDevraitPasEtreAppelee('envois.offre.places'),
-    formule: { juger: neDevraitPasEtreAppelee('envois.offre.formule.juger'), changer: neDevraitPasEtreAppelee('envois.offre.formule.changer') },
+    descente: { juger: neDevraitPasEtreAppelee('envois.offre.descente.juger'), programmer: neDevraitPasEtreAppelee('envois.offre.descente.programmer') },
   },
   // Les révocations du compte (B10, livraison 6b).
   revocations: {
@@ -1036,7 +1036,13 @@ export const mcpOffreInerte: Pick<DepsMcp, 'offre' | 'offres' | 'cles' | 'compte
       agence: null,
       devise: { code: 'eur', figee: false, enVente: ['eur'] },
     }),
-    pro: { ouvrir: neDevraitPasEtreAppelee('offre.pro.ouvrir') },
+    pro: {
+      ouvrir: neDevraitPasEtreAppelee('offre.pro.ouvrir'),
+      attente: {
+        formuleVivante: neDevraitPasEtreAppelee('offre.pro.attente.formuleVivante'), invalider: neDevraitPasEtreAppelee('offre.pro.attente.invalider'),
+        attendre: neDevraitPasEtreAppelee('offre.pro.attente.attendre'), maintenant: neDevraitPasEtreAppelee('offre.pro.attente.maintenant'),
+      },
+    },
     option: { ouvrir: neDevraitPasEtreAppelee('offre.option.ouvrir'), etat: neDevraitPasEtreAppelee('offre.option.etat') },
     // Les factures et le tarif réel (B10, livraison 6a).
     gestion: { factures: neDevraitPasEtreAppelee('offre.gestion.factures'), tarif: neDevraitPasEtreAppelee('offre.gestion.tarif') },
@@ -1178,7 +1184,7 @@ export const stripeProInerte: StripeWebhookRouteDeps['pro'] = {
   surFinDuPro: neDevraitPasEtreAppelee('stripe.pro.surFinDuPro'),
   siegesChezStripe: neDevraitPasEtreAppelee('stripe.pro.siegesChezStripe'),
   packsContactsChezStripe: neDevraitPasEtreAppelee('stripe.pro.packsContactsChezStripe'),
-  finPrevueChezStripe: neDevraitPasEtreAppelee('stripe.pro.finPrevueChezStripe'),
+  abonnementChezStripe: neDevraitPasEtreAppelee('stripe.pro.abonnementChezStripe'),
   formuleDuPrix: neDevraitPasEtreAppelee('stripe.pro.formuleDuPrix'),
   formuleDe: neDevraitPasEtreAppelee('stripe.pro.formuleDe'),
   creerSoloApresDescente: neDevraitPasEtreAppelee('stripe.pro.creerSoloApresDescente'),

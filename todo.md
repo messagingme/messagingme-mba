@@ -5341,11 +5341,12 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md` (« D�
 - 🟡 **Les sièges, les packs de contacts et les places de la ligne de crédit** portent une clé d'idempotence sans borne de temps, en
   production : après une ERREUR de Stripe (500, ou 400 faute de carte), le même achat relit la même erreur au moins 24 heures. La
   montée au Pro borne la sienne à dix minutes (`TRANCHE_CLE_MONTEE_MS`) : même correctif, trois endroits. Rare.
-- **Les phrases d'accord du panneau du CSM** pour ce changement (`CHANGEMENTS_D_ABONNEMENT`, `prixDuChangement`,
-  `ChangementDAbonnementCsm` de `web/components/PanneauCsm.tsx`, et leurs cas de `web/e2e/csm-panneau.spec.ts`) ne servent plus une fois
-  l'API déployée : à retirer.
-- **La page du clic** ne dit pas que le numéro fourni devient inclus dans le Pro (la page Offre, si), et l'état « interrompu » ne dit pas
-  qu'un débit a peut-être eu lieu.
+- **De Solo à Pro par une IA, la page de Stripe** (2026-12-28) attend son premier vrai paiement : les droits de la clé sur les
+  configurations du portail (lire, créer), et ce que Stripe envoie quand la carte est refusée sur cette page.
+- 🟡 **Carte refusée sur la page de Stripe** (de Solo à Pro) : ni e-mail à l'administrateur ni alerte (l'échec d'une facture
+  `subscription_update` est ignoré, règle des sièges), et la fin des relances de Stripe clorait le Solo.
+- 🟡 **Un Solo déjà en retard de paiement** : la page de Stripe pourrait lui proposer sa facture due au lieu de la différence.
+- 🟡 **`get_plan` avec `attendre_formule`** n'a pas de plafond d'attentes simultanées (25 s par appel, une lecture en base toutes les 2 s).
 - **Le vrai Stripe** n'a pas confirmé ce que devient la dernière facture quand une facture en attente expire.
 
 ## 🟡 Ce qu'une application connectée crée : ce que le lot laisse (lot D de l'audit de sécurité, 2026-11-06)

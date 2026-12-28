@@ -362,6 +362,7 @@ export const TESTID_CSM = {
   /** Le passage à une offre supérieure, dans l'Offre. */
   passerAuPro: 'offre-passer',
   prendreLeSolo: 'offre-solo',
+  monterAuPro: 'offre-solo-montee',
   essaiEnCours: 'offre-essai-en-cours',
   abonnementPro: 'offre-abonnement-pro',
   // L'argent et l'abonnement (parité des deux CSM, lot 12). Une recharge, le bouton de son montant ; l'option Ligne de crédit,

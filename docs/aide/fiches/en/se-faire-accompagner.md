@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 375ef0
+traduit_de: a2fc8c
 ---
 # Get guided in the console
 
@@ -47,8 +47,8 @@ chosen solution.
   number wait for your click.
 - Your subscription and your credits: it changes your plan, tops up a credit, takes the Credit line option, adds a user,
   prepares the cancellation. You are always the one who pays: the "Open the Stripe page" button shows under its action,
-  or it opens the page that states the amount and highlights the button. Changing a plan you already pay for goes
-  through that same page: nothing is charged before you click its button.
+  or it opens the page that states the amount and highlights the button. Moving from Solo to Pro is also paid on the
+  Stripe page, which shows the difference; from Pro to Solo there is nothing to pay, one click in the console is enough.
 - Its addresses are clickable: those of the console open the screen next to the panel. A document from your computer (a
   PDF, an image) goes into the media library with the "Add a document to the media library" button, under the
   conversation, and the assistant receives its address.

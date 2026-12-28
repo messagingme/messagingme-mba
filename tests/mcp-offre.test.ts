@@ -164,12 +164,17 @@ describe('les outils MCP d’une Free : la clé de son application et le Pro', (
     expect(outil('subscribe_pro').description).toMatch(/FREE TRIAL instead, with no card and no payment page: Pro 14 days, Solo 7 days/);
   });
 
-  it('🔴 changer de formule se prépare, au prix de la période gardée ; payer pendant l’essai sans carte le dit aussi', async () => {
-    // Le bouton, le clic et le débit, sur le vrai `ouvrirPro` : `tests/changement-de-formule.test.ts`. Ici, la promesse du texte.
+  it('🔴 de Solo à Pro, la page de Stripe ; de Pro à Solo, un clic ; puis attendre le paiement ; payer pendant l’essai sans carte le dit aussi', async () => {
+    // Le lien, le clic et l'attente, sur le vrai `ouvrirPro` : `tests/changement-de-formule.test.ts`. Ici, la promesse du texte.
     const d = outil('subscribe_pro').description;
-    expect(d).toMatch(/already pays for the other plan has no payment page: the call only PREPARES the change and returns a summary and go_live, no url/);
-    expect(d).toMatch(/nothing is charged before an administrator clicks the button of go_live in the console \(the person clicks it, never you\)/);
-    expect(d).not.toMatch(/right away|montee|facture_a_payer/);
+    expect(d).toMatch(/From a paid Solo to Pro \(depuis_formule: solo\), url is the Stripe page that shows and charges the difference/);
+    expect(d).toMatch(/nothing is charged before the person confirms there/);
+    expect(d).toMatch(/From a paid Pro to Solo there is nothing to pay, so no url: the call only PREPARES the change and returns a summary and go_live/);
+    expect(d).toMatch(/Nothing changes before an administrator clicks the button of go_live in the console \(the person clicks it, never you\)/);
+    // Les deux outils disent comment savoir que c'est payé.
+    expect(d).toMatch(/successive calls of get_plan with attendre_formule \(solo or pro\) follow the payment until the plan is open/);
+    expect(outil('get_plan').description).toMatch(/After a payment link of subscribe_pro, attendre_formule makes it wait until that plan is paid and open/);
+    expect(d).not.toMatch(/debit_au_clic|montee|facture_a_payer/);
     expect(d).toMatch(/periodicite must be the one of the running subscription/);
     expect(d).toMatch(/set_pro_cancellation with cancel false/);
     const payer = (enEssai?: boolean | 'illisible') => outil('subscribe_pro').executer(deps({ enEssai }).d, T, { periodicite: 'mois' }, PERSONNE);

@@ -304,12 +304,14 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   },
   // Le Pro ou le Solo se paie chez Stripe, par le bouton du panneau : l'Offre montre le bloc de la formule demandée. Quand un
   // essai a commencé sans rien à payer ou qu'il court pendant qu'on paie, ce bloc n'y est pas : l'essai, dont les boutons paient
-  // aussi ; déjà sur cette formule, l'abonnement. D'une formule payée à l'autre, le bouton du oui passe devant (`cibleDeLEcriture`).
+  // aussi ; déjà sur cette formule, l'abonnement. D'un Solo payé, le bloc dont le bouton fait le même passage en Pro (le seul
+  // chemin quand Stripe n'a pas ouvert sa page) ; de Pro à Solo, le bouton du oui passe devant (`cibleDeLEcriture`).
   subscribe_pro: (args, v) => ({
     chemin: CHEMIN_CSM.offre,
     testid: lu(v, 'essai') === true || lu(v, 'essai_en_cours') === true ? TESTID_CSM.essaiEnCours
       : lu(v, 'portail') === true ? TESTID_CSM.abonnementPro
-        : args.formule === 'solo' ? TESTID_CSM.prendreLeSolo : TESTID_CSM.passerAuPro,
+        : lu(v, 'depuis_formule') === 'solo' ? TESTID_CSM.monterAuPro
+          : args.formule === 'solo' ? TESTID_CSM.prendreLeSolo : TESTID_CSM.passerAuPro,
   }),
   // L'argent et l'abonnement (parité des deux CSM, lot 12). Une recharge montre le bouton de son montant, celui que la page de
   // Stripe ouverte par le panneau fait payer : les deux paient la même chose.

@@ -305,8 +305,11 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
       `  de Stripe, que le bouton « ${LIBELLE_PAGE_STRIPE.fr} » du panneau ouvre (n’en écrivez jamais l’adresse), ou d’un clic`,
       '  sur la page que l’outil prépare.'] : []),
     ]),
-    ...(vend ? ['- Un paiement se confirme par le serveur, pas par la parole : relisez `get_plan` ou `get_credit` avant de dire',
-      '  « c’est fait ».'] : []),
+    // Claude Code attend le paiement sans rendre la main (`vueApresPaiement`) ; dans la console, une lecture quand elle revient.
+    ...(vend ? cc ? ['- Un paiement se confirme par le serveur, pas par la parole : `get_plan` avec `attendre_formule`, qui l’attend,',
+      '  ou `get_credit`, avant de dire « c’est fait ».'] : [
+      '- Un paiement se confirme par le serveur, pas par la parole : quand la personne revient, relisez `get_plan` ou',
+      '  `get_credit` avant de dire « c’est fait ».'] : []),
     '',
     '## L’offre d’un niveau',
     '',
@@ -317,11 +320,11 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
 '- Une demande au-dessus de l’offre de l’espace se répond par la plus petite offre qui l’ouvre, même deux crans au-dessus,',
     '  avec son prix ou « sur devis » ; ce qu’une recette propose d’elle-même reste à une offre au plus au-dessus, celle qui',
     // L'essai sans carte (2026-12-17, Solo 7 jours, Pro 14 jours) : `subscribe_pro` l'ouvre à l'espace qui n'a jamais eu ni
-    // offre payée ni essai, sans page de paiement ; sinon il rend le paiement, ou, d'une formule payée à l'autre, le bouton
-    // d'un clic (`changer_formule`).
+    // offre payée ni essai, sans page de paiement ; sinon il rend le paiement, de Solo à Pro compris (la différence). De Pro à
+    // Solo, rien n'est à payer : le bouton d'un clic (`changer_formule`).
     '  suit la sienne, avec son prix. Rien ne se construit au-dessus avant l’offre ouverte : pour le Solo et le Pro,',
-    '  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon un paiement ou un clic ; le Business et',
-    '  l’Entreprise se demandent à Messaging Me (`contact_support`). `get_plan` dit quand l’offre a changé.'] : [
+    '  `subscribe_pro` ouvre l’essai sans carte s’il reste à prendre, sinon la page de Stripe où payer ; le Business et',
+    '  l’Entreprise se demandent à Messaging Me (`contact_support`).'] : [
       '- **L’offre d’abord**, avant de concevoir : celle de l’espace (`offre` de `get_setup_state`). Chaque niveau du catalogue',
       '  porte la sienne.',
       '- Une demande au-dessus de l’offre de l’espace : c’est son agence qui l’ouvre. Dites-le, proposez de le lui demander',

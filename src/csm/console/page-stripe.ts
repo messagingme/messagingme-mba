@@ -3,8 +3,8 @@ import { lu } from './cibles';
 
 /**
  * LES ÉCRITURES QUI RENDENT UNE PAGE DE STRIPE (parité des deux CSM, lot 12) : le panneau l'ouvre par un bouton sous leur
- * ligne. Rien n'est payé sans cette page : elle tient lieu d'accord. `subscribe_pro` y est pour l'essai pris ou la Free ; d'une
- * formule payée à l'autre, il ne rend aucune page, mais un bouton du oui (`go_live`), que `cibles.ts` ouvre.
+ * ligne. Rien n'est payé sans cette page : elle tient lieu d'accord. `subscribe_pro` y est pour tout paiement, de Solo à Pro
+ * compris ; de Pro à Solo, rien n'est à payer : il ne rend aucune page, mais un bouton du oui (`go_live`), que `cibles.ts` ouvre.
  * `tests/csm-paiements.test.ts` les compare aux outils du catalogue dont la description annonce une page de Stripe.
  */
 export const ECRITURES_QUI_OUVRENT_STRIPE: ReadonlySet<string> = new Set([

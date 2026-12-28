@@ -13,8 +13,9 @@ export const TYPES_ACTION = ['publier', 'restaurer', 'repondeur'] as const;
  * rien ne les rattrape), supprimer un agent IA (B10, livraison 3b), renvoyer une campagne à un destinataire en échec
  * (B10, livraison 5a), et les gestes payants de l'offre (B10, livraison 6a : un utilisateur, un pack de contacts ou un
  * numéro de la ligne de crédit en plus ou en moins, résilier le Pro ou garder un Pro résilié, le démarrer avant la fin
- * de l'essai, passer de Solo à Pro ou de Pro à Solo : la carte est débitée dès le clic, ou à l'échéance), et les révocations du compte (B10, livraison 6b : une clé d'API, une
- * application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le consentement de contacts posé en masse
+ * de l'essai, passer de Pro à Solo à l'échéance ; de Solo à Pro, la page de Stripe suffit), et les révocations du
+ * compte (B10, livraison 6b : une clé d'API, une application autorisée et ce qu'elle a créé ; rien ne les rattrape), et le
+ * consentement de contacts posé en masse
  * (B10, livraison 7g-4 : un désabonnement en masse ne se lève plus en masse), et la suppression d'un scénario fait dans
  * la console (B10, livraison 7g-6 : ses parcours en cours s'arrêtent). Ils sont préparés par LEURS outils
  * (`prepare_campaign`, `control_campaign`, `set_contacts_consent`, `send_template_to_contact`,
@@ -100,9 +101,9 @@ export type ResultatAction =
   | { ok: true; etat: 'pro_demarre'; paye: boolean }
   | { ok: true; etat: 'pro_deja_demarre' }
   /**
-   * Un changement de formule payée : `formule_changee`, la différence payée (le webhook de Stripe ouvre le Pro dans l'instant) ;
-   * `descente_programmee`, le Solo prend la suite du Pro à `finPrevueLe` ; `formule_deja_changee`, une reprise, ou la page Offre
-   * entre-temps : rien n'est débité de plus.
+   * De Pro à Solo : `descente_programmee`, le Solo prend la suite du Pro à `finPrevueLe` ; `formule_deja_changee`, une reprise, ou
+   * la page Offre entre-temps : rien n'est débité de plus. `formule_changee` : la différence débitée au clic, par l'API d'avant
+   * la page de Stripe, gardée en base sur ses demandes.
    */
   | { ok: true; etat: 'formule_changee' | 'formule_deja_changee' }
   | { ok: true; etat: 'descente_programmee'; finPrevueLe: string | null }

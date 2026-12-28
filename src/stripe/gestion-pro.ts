@@ -60,21 +60,25 @@ const DUREE_VERROU_DEMARRAGE_MS = 60_000;
 /** Une panne passagère de Stripe (réseau, 5xx, 429) : l'appelant la laisse remonter, pour qu'elle se rejoue. */
 export const passagere = (err: StripeError): boolean => err.status === null || err.status === 429 || err.status >= 500;
 
+/** Ce que le webhook relit d'un abonnement : son statut, le prix de ses lignes et sa fin prévue, en un seul appel. */
+export type AbonnementRelu = Pick<Awaited<ReturnType<typeof lireAbonnementStripe>>, 'statut' | 'finPrevueLe'> & { lignes: Array<{ prix: string }> };
+
 /**
- * LA FIN PRÉVUE DU PRO, RELUE CHEZ STRIPE, pour `customer.subscription.updated` (relecture du lot A, 2026-10-26). La charge
+ * L'ABONNEMENT DU PRO, RELU CHEZ STRIPE, pour `customer.subscription.updated` (relecture du lot A, 2026-10-26). La charge
  * d'un événement peut arriver après un plus récent : « Résilier » puis « Annuler la résiliation » en quelques secondes, et
  * le premier événement, rejoué en retard, remettait une fin que Stripe n'avait plus (avec l'e-mail de la suite du numéro).
+ * De même, un événement émis « active » juste avant l'échec de la carte ouvrirait un Pro jamais payé (2026-12-28).
  * L'abonnement relu est l'état de maintenant. `undefined` : Stripe n'est pas configuré, ou il refuse durablement ; la charge
  * de l'événement sert alors, comme avant. Une panne passagère lève : le webhook échoue, Stripe rejouera.
  */
-export async function finPrevueChezStripe(d: Pick<DepsGestionPro, 'stripe'>, abonnementId: string): Promise<Date | null | undefined> {
+export async function abonnementChezStripe(d: Pick<DepsGestionPro, 'stripe'>, abonnementId: string): Promise<AbonnementRelu | undefined> {
   const s = d.stripe;
   if (s === null) return undefined;
   try {
-    return (await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId })).finPrevueLe;
+    return await lireAbonnementStripe(s.transport, { cle: s.cle, abonnementId });
   } catch (err) {
     if (!(err instanceof StripeError) || passagere(err)) throw err;
-    journaliser('error', 'stripe_fin_prevue_illisible', { abonnementId, status: err.status, code: err.code, err: err.message });
+    journaliser('error', 'stripe_abonnement_illisible', { abonnementId, status: err.status, code: err.code, err: err.message });
     return undefined;
   }
 }

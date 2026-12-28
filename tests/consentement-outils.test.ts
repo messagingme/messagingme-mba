@@ -206,8 +206,10 @@ describe('ce qui attend un clic, et ce qui n’en attend pas', () => {
     for (const nom of OUTILS_QUI_VENDENT) {
       if (nom !== 'return_number_at_plan_end') expect(auClic(nom) || /Stripe|\bURL\b/.test(outil(nom).description), nom).toBe(true);
     }
+    // De Solo à Pro, la page de Stripe ; de Pro à Solo, le clic.
     expect(auClic('subscribe_pro')).toBe(true);
-    expect(outil('subscribe_pro').description).toMatch(/nothing is charged before an administrator clicks the button of go_live/);
+    expect(outil('subscribe_pro').description).toMatch(/url is the Stripe page that shows and charges the difference[^:]*: nothing is charged before the person confirms there/);
+    expect(outil('subscribe_pro').description).toMatch(/Nothing changes before an administrator clicks the button of go_live/);
   });
 
   it('🔴 l’achat ne s’annonce qu’à un client dont on sait qu’il peut acheter', () => {

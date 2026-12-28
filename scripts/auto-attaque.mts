@@ -365,7 +365,7 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
       siegesChezStripe: async () => null,
       // Les packs de contacts (2026-11-24) : pas en vente, rien à relire.
       packsContactsChezStripe: async () => null,
-      finPrevueChezStripe: async () => undefined,
+      abonnementChezStripe: async () => undefined,
       // Le numéro inclus (B2b) : aucun Pro, rien à arrêter ni à recréer.
       vivant: async () => false, surPassageEnPro: async () => undefined, surFinDuPro: async () => undefined,
       terminerEssaiSansCarte: async () => undefined,

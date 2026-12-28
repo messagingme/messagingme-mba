@@ -80,11 +80,13 @@ describe('GET /tenants/:tenantId/offre', () => {
 describe('l’outil MCP get_plan', () => {
   const outil = OUTILS.find((o) => o.nom === 'get_plan');
 
-  it('🔴 il est en lecture (mcp:read), sans argument, et n’exige pas de personne', () => {
+  it('🔴 il est en lecture (mcp:read), sans argument obligatoire, et n’exige pas de personne', () => {
     expect(outil).toBeDefined();
     expect(outil!.scope).toBe('mcp:read');
     expect(outil!.exigePersonne).not.toBe(true);
-    expect(outil!.entree).toEqual({ type: 'object', properties: {} });
+    // Seule l'attente d'un paiement en a un, facultatif : `tests/changement-de-formule.test.ts`.
+    expect(Object.keys(outil!.entree.properties as object)).toEqual(['attendre_formule']);
+    expect(outil!.entree).not.toHaveProperty('required');
   });
 
   it('🔴 il rend la MÊME vue que la console, pour l’espace du jeton', async () => {

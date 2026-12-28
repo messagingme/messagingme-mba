@@ -21,6 +21,28 @@ désormais chacune, et l'oubli rougit.
 **Ce que l'aide d'OpenAI ne promet pas.** ChatGPT payant seulement, trente réveils par heure et 720 par jour, un envoi peut attendre un accord, et rien ne dit si
 un serveur ajouté à la main suffit. Seul l'essai réel le dira.
 
+## 2026-12-28 : de Solo à Pro depuis une IA, un lien Stripe et plus de page à nous
+
+Livré l'après-midi, le changement de formule par une IA passait par une page de confirmation à nous, où un administrateur cliquait avant le
+débit. Julien, le soir : « l'agent IA doit donner le lien pour aller sur Stripe, le mec paye et c'est tout », et « il faut que l'IA soit au
+courant que le client a changé de formule, c'est ça le plus important ». La page à nous était une étape de trop : celle de Stripe montre
+déjà la différence et vaut accord.
+
+**Ce qui part.** `subscribe_pro`, sur un Solo payé, ouvre une session du portail de Stripe sur la confirmation du changement (flux
+`subscription_update_confirm`), avec une configuration du portail à elle, par prix, créée à la première demande. Si Stripe ne peut pas
+l'ouvrir (clé sans ce droit, abonnement résilié à l'échéance), l'outil rend la page Offre, dont le bouton n'a pas changé. De Pro à Solo, rien
+à payer : le clic reste. Une montée préparée avant le déploiement est refusée au clic, sans débit.
+
+**Comment l'IA l'apprend.** `get_plan` prend `attendre_formule` : il lit la base toutes les deux secondes, vingt-cinq au plus, et dit
+`formule_ouverte`. Première version rendue au bout de ces vingt-cinq secondes avec « rappelez-le quand la personne revient » : c'était la
+leçon du 2026-11-13 oubliée (tour fini, l'IA ne peut plus rien écrire). La suite dit maintenant de rappeler sans rendre la main, une
+douzaine de fois. L'assistant de la console ne reçoit ni le paramètre ni la consigne : son panneau montre un bouton.
+
+**Ce que la relecture a changé.** Aucun rouge. Le webhook ouvrait le Pro dès que le prix changeait ; or la page de Stripe peut poser ce prix
+sur un abonnement dont la carte échoue, et la formule ne redescend jamais. Le prix et le statut sont donc relus chez Stripe au traitement, et
+le Pro ne s'ouvre que sur un abonnement `active`. Reste à voir en vrai (essai 458) : si notre clé a le droit d'ouvrir cette page, et ce que
+Stripe fait d'une carte refusée dessus.
+
 ## 2026-12-28 : un numéro coupé par Meta, que l'outil d'état disait « connecté »
 
 Un client dont Meta avait coupé la liaison avec l'application WhatsApp Business demandait, par son IA, comment la refaire. Notre propre outil

@@ -147,7 +147,7 @@ export function SoloOffre({ tenantId, vue }: { tenantId: string; vue: VueOffre }
   // Un Solo payé monte au Pro au prorata de SON abonnement ; un Solo en essai sans carte n'en a pas (`EssaiOffre`).
   if (vue.offre === 'solo' && a) {
     return (
-      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid="offre-solo-montee">
+      <section className="flex flex-wrap items-center gap-3 rounded-carte border border-ink-200 bg-white p-5" data-testid={TESTID_CSM.monterAuPro}>
         <p className="min-w-0 flex-1 text-sm text-ink-500">
           {fait ?? t('Besoin d’un collègue ou de plus de contacts ? La formule Pro les ouvre tout de suite, au prorata de votre période.',
             'Need a teammate or more contacts? Pro opens them right away, pro rata for your current period.')}

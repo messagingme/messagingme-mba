@@ -23,7 +23,7 @@ import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import {
   accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, NON_ENREGISTRE,
-  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type ChangementDAbonnementCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
+  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
   type EssaiCsm, type EtatActionCsm, type GesteOuiCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -414,31 +414,11 @@ const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
     'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:',
   ],
 };
-/**
- * Ce que chaque changement de l'abonnement dit avant de partir (raison `abonnement`, lot 12). Une formule qui change se dit dans
- * SON sens, celui que le serveur a lu (`changement`) : le Pro prélève aussitôt, le Solo attend l'échéance ; illisible, la
- * phrase ne promet ni l'un ni l'autre. Son prix s'affiche à part (`csm-accord-prix`). ⚠️ Pour une formule, seule une API qui
- * change l'abonnement aussitôt demande cet accord : la console se publie avant elle, et doit le dire tant qu'elle le fait. L'API
- * qui prépare un clic (`changer_formule`) ne l'envoie jamais. Le numéro fourni, lui, l'attend toujours.
- */
-const CHANGEMENTS_D_ABONNEMENT: Readonly<Record<'pro' | 'solo' | 'illisible' | 'numero_rendu', readonly [string, string]>> = {
-  pro: [
-    'Votre espace passe aussitôt de la formule Solo à la formule Pro : la différence est prélevée maintenant, au prorata, sur la carte de votre abonnement. Ce changement attend votre accord :',
-    'Your workspace moves from Solo to Pro right away: the difference is charged now, pro rata, to your subscription card. This change waits for your consent:',
-  ],
-  solo: [
-    'Votre formule Pro continue jusqu’à la fin de la période déjà payée, puis votre espace passe en formule Solo, sur la même carte. Rien n’est prélevé maintenant. Ce changement attend votre accord :',
-    'Your Pro plan runs until the end of the period already paid, then your workspace moves to Solo, on the same card. Nothing is charged now. This change waits for your consent:',
-  ],
-  illisible: [
-    'Si votre espace paie déjà une formule, ce changement peut être prélevé aussitôt sur la carte de votre abonnement. Il attend votre accord :',
-    'If your workspace already pays for a plan, this change may be charged right away to your subscription card. It waits for your consent:',
-  ],
-  numero_rendu: [
-    'Votre numéro fourni sera rendu à la fin de votre formule Pro : ses envois seront coupés, puis il sera libéré 7 jours après. Ce choix se change tant que la formule court. Il attend votre accord :',
-    'Your provided number will be given back when your Pro plan ends: its sending stops, and it is released 7 days later. You can change this choice while the plan runs. It waits for your consent:',
-  ],
-};
+/** Rendre le numéro fourni à la fin de la formule Pro (raison `abonnement`, lot 12) ; le garder se dit avec son prix (`numeroGarde`). */
+const NUMERO_RENDU: readonly [string, string] = [
+  'Votre numéro fourni sera rendu à la fin de votre formule Pro : ses envois seront coupés, puis il sera libéré 7 jours après. Ce choix se change tant que la formule court. Il attend votre accord :',
+  'Your provided number will be given back when your Pro plan ends: its sending stops, and it is released 7 days later. You can change this choice while the plan runs. It waits for your consent:',
+];
 
 /** Une écriture après une lecture de tiers, et toute raison qu'une API plus récente ajouterait. */
 const ACCORD_APRES_LECTURE: readonly [string, string] = [
@@ -453,23 +433,12 @@ const numeroGarde = (prix: string): readonly [string, string] => [
 ];
 
 /** La phrase d'un accord. */
-function phraseDAccord({ raison, outil, arguments: args, changement }: NonNullable<SeanceCsm['accord']>, devise: Devise): readonly [string, string] {
+function phraseDAccord({ raison, outil, arguments: args }: NonNullable<SeanceCsm['accord']>, devise: Devise): readonly [string, string] {
   // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
   if (raison === 'ecrasement') return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
   if (raison === 'allumage' && Object.hasOwn(ALLUMAGES, outil)) return ALLUMAGES[outil]!;
-  if (raison === 'abonnement') {
-    if (outil !== 'return_number_at_plan_end') return CHANGEMENTS_D_ABONNEMENT[changement?.formule ?? 'illisible'];
-    return args.includes('"rendre":true') ? CHANGEMENTS_D_ABONNEMENT.numero_rendu : numeroGarde(prixEn(TARIFS_HT[devise].numero.mois, devise));
-  }
+  if (raison === 'abonnement') return args.includes('"rendre":true') ? NUMERO_RENDU : numeroGarde(prixEn(TARIFS_HT[devise].numero.mois, devise));
   return (raison !== undefined && Object.hasOwn(PHRASES_DACCORD, raison) ? PHRASES_DACCORD[raison] : undefined) ?? ACCORD_APRES_LECTURE;
-}
-
-/** Le prix de la formule qui vient (`changement`, lot 12), HT, au mois ou à l'année. */
-function prixDuChangement(c: ChangementDAbonnementCsm, t: (fr: string, en?: string) => string): string {
-  const prix = prixEn(c.prix_ht_centimes, c.devise ?? 'eur');
-  const nom = c.formule === 'solo' ? 'Solo' : 'Pro';
-  return c.periodicite === 'an' ? t(`Formule ${nom} annuelle : ${prix} HT par an`, `Yearly ${nom} plan: ${prix} excl. VAT a year`)
-    : t(`Formule ${nom} mensuelle : ${prix} HT par mois`, `Monthly ${nom} plan: ${prix} excl. VAT a month`);
 }
 
 /**
@@ -1615,15 +1584,6 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
             {t(...phraseDAccord(seance.accord, devise))}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
-          {/* Lot 12 : le prix de la formule qui vient, à la période de l'abonnement en cours, qu'elle garde. */}
-          {seance.accord.changement && (
-            <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-prix">{prixDuChangement(seance.accord.changement, t)}</p>
-          )}
-          {seance.accord.changement?.reprise === true && (
-            <p className="mt-1 font-medium text-ink-900" data-testid="csm-accord-reprise">
-              {t('Votre résiliation programmée est annulée : l’abonnement continue.', 'Your scheduled cancellation is withdrawn: the subscription goes on.')}
-            </p>
-          )}
           {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
           {/* Lot 8 : l'objet dont le contenu serait remplacé, par son nom ; l'appel n'en porte que l'identifiant. Absent d'une API d'avant. */}
           {typeof seance.accord.objet === 'string' && (

@@ -1391,7 +1391,7 @@ le même `effacerMessages` que le bouton « Effacer le contenu » ; le nombre de
 `etatDesMessages`, entrent dans l'empreinte, et le clic comme une reprise refusent si l'un ou l'autre a changé, sans rien
 effacer, car le même nombre peut être fait d'autres messages ; une reprise qui n'en trouve plus aucun rend « déjà
 effacés » sans rien refaire ; la page du oui lie la conversation), et les gestes payants de l'offre (B10 livraison 6a,
-actions `quantite_offre`, `resiliation_pro`, `demarrer_pro`, et `changer_formule`, de Solo à Pro ou de Pro à Solo : un siège, un pack de contacts ou un numéro de la ligne de
+actions `quantite_offre`, `resiliation_pro`, `demarrer_pro`, et `changer_formule`, de Pro à Solo : un siège, un pack de contacts ou un numéro de la ligne de
 crédit en plus ou en moins, résilier ou garder la formule Pro, la démarrer pendant l'essai ; les MÊMES fonctions que la
 page Offre et l'onglet de la ligne de crédit, `offreDeLaConsole` et `changerPlaces` dans `src/index.ts`, 🔴 au nom de
 l'administrateur qui clique, jamais de la personne qui a préparé ; la quantité de départ et son prix entrent dans
@@ -6731,10 +6731,19 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   nul, donc la console montre le Support au lieu des boutons). Le prix est relu chez Stripe et recoupé avec
   la grille, dans la devise de l'espace (sinon 422 `prix_incoherent`) ; la métadonnée `produit: pro` est posée sur la session ET sur
   l'abonnement, et le code promo est ouvert. Le retour dépend de l'appelant (`RetourPro`) : la console revient sur `/offre`,
-  l'outil MCP `subscribe_pro` sur la page publique `/paiement-recu?produit=pro`, faute de session de console. 🔴 D'une formule payée à
-  l'autre, une IA (`claude`) est jugée puis refusée (`changement_au_clic`) : l'outil prépare un oui, et seul le clic d'un administrateur
-  (`oui`, action `changer_formule`) exécute, après avoir tout relu (`jugerChangementDeFormule`). Une issue inconnue chez Stripe laisse
-  le oui interrompu, à reprendre. Un espace déjà Pro reçoit le portail (`portail: true`), que
+  l'outil MCP `subscribe_pro` sur la page publique `/paiement-recu?produit=pro`, faute de session de console. 🔴 De Solo à
+  Pro, une IA (`claude`) ne débite jamais : elle reçoit une page de Stripe (`lienDeLaMontee`, portail en flux
+  `subscription_update_confirm`, valable 5 minutes), où la personne voit et paie la différence. La configuration du portail est
+  trouvée par ses métadonnées (`usage`, `prix`) ou créée, jamais celle du compte (`creerSessionChangementDePrix`) ; toute page
+  impossible (client absent, Solo résilié à l'échéance, erreur de Stripe) rend la page Offre (`page_offre`), dont le bouton débite.
+  🔴 Le webhook n'ouvre le Pro que si l'abonnement, RELU chez Stripe, porte le prix du Pro et est `active` : ce prix peut y être
+  posé avant que la facture soit payée, et l'événement dire « active » juste avant l'échec de la carte.
+  De Pro à Solo, rien à payer : l'IA est refusée (`changement_au_clic`), l'outil prépare un oui, et seul le clic d'un administrateur
+  (`oui`, action `changer_formule`) exécute, après avoir tout relu (`jugerDescente`). `get_plan` avec `attendre_formule` relit la BASE
+  (`formuleVivante`, que seul le webhook écrit) jusqu'à la borne des attentes ; pas payé, il ne rend que `formule_ouverte` et
+  `suite`, qui fait rappeler l'outil tout de suite, sans rendre la main, une douzaine de fois ; ouverte, il oublie l'offre que cette
+  copie gardait (les autres la gardent encore 30 s au plus) et rend la vue entière. Le CSM de la console n'attend jamais : ni le
+  paramètre ni la consigne ne lui parviennent (`sansAttenteDuPaiement`), il relit `get_plan` au retour de la personne. Un espace déjà Pro reçoit le portail (`portail: true`), que
   `POST .../offre/portail` ouvre aussi ; une Entreprise sans Pro vivant est refusée (409 `deja_entreprise`), un Business
   aussi (409 `deja_business`). Le webhook
   Stripe aiguille sur `produit: pro` (par `safeParse`) AVANT le chemin du numéro et écrit `abonnements_offre` par
@@ -6795,7 +6804,7 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   l'ancien bloc du portail reste. L'essai de la vue se déduit du même résumé (une seule lecture de la table). La carte lit
   le prix de l'abonné par `GET /tenants/:tenantId/offre/tarif` (`tarifDuPro` : les lignes de l'abonnement chez Stripe, le
   Pro séparé de ses sièges par leurs prix configurés, et la présence d'une remise), la grille à défaut. 🔴 Le webhook
-  `customer.subscription.updated` du Pro écrit la fin RELUE chez Stripe (`finPrevueChezStripe`), pas celle de la charge :
+  `customer.subscription.updated` du Pro écrit la fin RELUE chez Stripe (`abonnementChezStripe`), pas celle de la charge :
   un événement en retard après « Résilier » puis « Annuler la résiliation » remettait une fin que Stripe n'avait plus. Une
   panne passagère de la relecture fait échouer le webhook (Stripe rejoue), un refus durable rend la charge.
   🔴 **L'essai est SANS CARTE et vit chez nous** (spec `docs/superpowers/specs/2026-12-17-essai-sans-carte-design.md`,

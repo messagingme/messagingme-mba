@@ -551,24 +551,16 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect.poll(() => vu.offres).toBeGreaterThan(1);
   });
 
-  for (const [cas, outilCsm, args, changement, phrases] of [
-    ['passer en Pro, d’un Solo annuel', 'subscribe_pro', '{"formule":"pro"}', { formule: 'pro', periodicite: 'an', prix_ht_centimes: 49000 },
-      ['la différence est prélevée maintenant, au prorata', 'Formule Pro annuelle : 490 € HT par an']],
-    ['passer en Pro, d’un Solo résilié', 'subscribe_pro', '{"formule":"pro"}', { formule: 'pro', periodicite: 'mois', prix_ht_centimes: 4900, reprise: true },
-      ['Formule Pro mensuelle : 49 € HT par mois', 'Votre résiliation programmée est annulée : l’abonnement continue.']],
-    ['passer en Solo', 'subscribe_pro', '{"formule":"solo"}', { formule: 'solo', periodicite: 'mois', prix_ht_centimes: 1500 },
-      ['Rien n’est prélevé maintenant', 'Formule Solo mensuelle : 15 € HT par mois']],
-    ['changer un abonnement illisible', 'subscribe_pro', '{"formule":"pro"}', null, ['peut être prélevé aussitôt']],
-    ['garder son numéro', 'return_number_at_plan_end', '{"rendre":false}', null, ['3,50 € HT par mois']],
-    ['rendre son numéro', 'return_number_at_plan_end', '{"rendre":true}', null, ['sera rendu à la fin de votre formule Pro']],
+  for (const [cas, args, phrase] of [
+    ['garder son numéro', '{"rendre":false}', '3,50 € HT par mois'],
+    ['rendre son numéro', '{"rendre":true}', 'sera rendu à la fin de votre formule Pro'],
   ] as const) {
     test(`🔴 parité, lot 12 : l’accord dit ce que coûte ${cas}`, async ({ page }) => {
       const c1 = client('c1', 'Allez-y');
-      await monter(page, { depart: seance([c1], { accord: { appel_id: 'a1', outil: outilCsm, arguments: args, destination: null, raison: 'abonnement', changement } }) });
+      await monter(page, { depart: seance([c1], { accord: { appel_id: 'a1', outil: 'return_number_at_plan_end', arguments: args, destination: null, raison: 'abonnement' } }) });
       await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
       await page.goto('/accueil');
-      for (const phrase of phrases) await expect(page.getByTestId('csm-accord')).toContainText(phrase);
-      await expect(page.getByTestId('csm-accord-prix')).toHaveCount(changement === null ? 0 : 1);
+      await expect(page.getByTestId('csm-accord')).toContainText(phrase);
       await expect(page.getByTestId('csm-accord')).not.toContainText('crédit IA');
     });
   }

@@ -68,7 +68,9 @@ describe('le câblage de l’offre', () => {
     expect(api).toMatch(/proEnVente: proDeLaConsole\.stripe !== null && proDeLaConsole\.prixProMois !== '' && proDeLaConsole\.prixProAn !== '',/);
     expect(api.match(/^\s+offre: \{ vue: vueOffre \},$/gm)).toHaveLength(1);
     // Claude lit la MÊME vue, et paie le Pro par la MÊME ouverture que la console, en revenant où l'outil le demande (offres v2).
-    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+pro: \{ ouvrir: \(tenant, periodicite, payeur, retour, formule\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, retour, formule\) \},/);
+    expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+pro: \{\s+ouvrir: \(tenant, periodicite, payeur, retour, formule\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, retour, formule\),/);
+    // Elle attend le paiement par la BASE, celle que le webhook écrit, puis oublie l'offre que cette copie gardait.
+    expect(api).toMatch(/attente: \{\s+formuleVivante: \(tenant\) => abonnementsOffre\.formuleVivante\(tenant\),\s+invalider: \(tenant\) => offres\.invalider\(tenant\),/);
     // L'option ligne de crédit prise par Claude : la MÊME prise que l'onglet, avec le retour sur « paiement reçu » (plan 2026-11-13).
     expect(api).toMatch(/option: \{\s+ouvrir: \(tenant, places, payeur\) => ouvrirOption\(optionDeLaConsole, tenant, places, payeur, 'claude'\),\s+etat: \(tenant\) => optionsCreditWhatsapp\.vivante\(tenant\),\s+\},\s+\},/);
     // Les gestes payants de l'offre (B10, livraison 6a) : la console, le oui de Claude et `get_billing` passent par la MÊME
@@ -76,9 +78,9 @@ describe('le câblage de l’offre', () => {
     expect(api).toMatch(/const offreDeLaConsole = \{[\s\S]*?\} satisfies Pick<OffrePaiementRouteDeps, 'sieges' \| 'packsContacts' \| 'resiliation' \| 'demarrerPro' \| 'factures' \| 'tarif'>;/);
     expect(api).toMatch(/rendreLeNumero: \(tenant, rendre\) => abonnementsOffre\.rendreLeNumero\(tenant, rendre\),\s+\.\.\.offreDeLaConsole,\s+\},/);
     expect(api).toMatch(/offre: \{\s+vue: vueOffre,\s+optionVivante: \(tenant\) => creditWhatsappDeLaConsole\.option\.options\.vivante\(tenant\),\s+paiements: offreDeLaConsole,\s+places: \(tenant, demande, payeur\) => changerPlaces\(creditWhatsappDeLaConsole\.option, tenant, demande, payeur\),/);
-    // D'une formule payée à l'autre, le clic passe par la porte de la page Offre, et par `oui`, seule à écrire pour une IA.
-    expect(api).toMatch(/formule: \{\s+juger: \(tenant, vers, periodicite\) => jugerChangementDeFormule\(proDeLaConsole, tenant, periodicite, vers\),\s+changer: \(tenant, vers, periodicite, payeur\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, 'oui', vers\),\s+\},/);
-    expect(api.match(/'oui', vers\)/g)).toHaveLength(1);
+    // De Pro à Solo, le clic passe par la porte de la page Offre, et par `oui`, seule à écrire pour une IA.
+    expect(api).toMatch(/descente: \{\s+juger: \(tenant, periodicite\) => jugerDescente\(proDeLaConsole, tenant, periodicite\),\s+programmer: \(tenant, periodicite, payeur\) => ouvrirPro\(proDeLaConsole, tenant, periodicite, payeur, 'oui', 'solo'\),\s+\},/);
+    expect(api.match(/'oui', 'solo'\)/g)).toHaveLength(1);
     expect(api.match(/gestion: offreDeLaConsole,/g)).toHaveLength(1);
     // La clé d'API créée par Claude bute sur le MÊME plafond de l'offre que la console.
     expect(api.match(/limiteCles: limiteClesDeLOffre/g)).toHaveLength(2);
@@ -122,6 +124,6 @@ describe('le câblage de l’offre', () => {
   it('🔴 la vue lit l’abonnement Pro sur le résumé du magasin, et le webhook relit la fin chez Stripe (2026-10-26)', () => {
     const api = lire('index.ts');
     expect(api).toMatch(/abonnement: \(tenant\) => abonnementsOffre\.resume\(tenant\),/);
-    expect(api).toMatch(/finPrevueChezStripe: \(abonnementId\) => finPrevueChezStripe\(gestionProDeLaConsole, abonnementId\),/);
+    expect(api).toMatch(/abonnementChezStripe: \(abonnementId\) => abonnementChezStripe\(gestionProDeLaConsole, abonnementId\),/);
   });
 });
