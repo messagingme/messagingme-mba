@@ -84,11 +84,12 @@ Une IA donne un lien et la page pose les questions, quelle que soit l'IA (plan
 production depuis le 2026-12-25 ; le lot 4 (l'aide et le site) est poussé le 26. Récits au journal, jaunes dans `todo.md`. Reste :
 - **les essais réels 444 à 448** par Julien (`docs/prive/ESSAIS-REELS.md`), le 444 d'abord : un lien demandé à une IA qui n'est pas
   Claude, ouvert et suivi jusqu'au numéro relié. Aucun lien sans mode n'a encore été ouvert sur un espace sans numéro ;
-- **la liste des outils d'une IA branchée**, à décider après l'essai 444 : `todo.md` ;
+- **les décisions du 28 décembre**, en production (`872a3d809`, run 52320774380) : le téléphone aligné sur la console, la page d'autorisation, l'e-mail de
+  coupure à trente minutes, le démarrage en tête de la liste des outils. Restent leurs essais réels (456 et 457) ;
+- **le changement de formule par une IA au clic d'un administrateur** (Solo vers Pro, Pro vers Solo) : décidé le 28 décembre, en construction ;
 - **« Quand Meta a fini et que notre page ne le sait pas »** : en production le 2026-12-27 (`3e19f6761`, run 52135705802) ; reste son
   essai réel (452), et ce que la relecture a laissé (`todo.md`) ;
-- **l'ouverture de la fenêtre de Meta sur un téléphone** : attend l'essai 391 de Julien, sur iPhone ;
-- **une clé d'API qu'une IA se crée sans clic** : question posée à Julien, `todo.md`.
+- **l'essai 391** de Julien, la connexion sur un vrai iPhone.
 
 ## L'ESSAI GRATUIT SANS CARTE, SOLO ET PRO (EN PRODUCTION LE 2026-12-18 ; RESTENT L'ESSAI RÉEL ET DEUX DÉCISIONS)
 

@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : le téléphone par le lien d'une IA, un consentement qui dit vrai, une coupure dite à trente minutes
+
+**Ce qui part.** Les points 1 à 4 de « Décidé le 28 décembre » (plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`).
+Commits jusqu'à `872a3d809`, déploiement run 52320774380, aucune migration.
+
+**Ce que la construction a montré.**
+- Ouvrir une LECTURE au lien d'une IA rouvrait ce lien après sa mort : la garde ne ferme que les écritures une fois le numéro
+  actif, et ce GET rend un état signé qui relie un numéro sans repasser par elle. Un lien gardé par un tiers aurait remplacé le
+  numéro du client. Fermé au départ et au retour, avant tout push.
+- Le client d'une agence ouvre ce lien sous le domaine de son agence (`/mcp` le réécrit), quand l'agence ouvre le même espace chez
+  nous : revenir à une seule adresse perdait le jeton et montrait notre marque. Vu par la relecture indépendante, après une consigne
+  qui n'avait regardé que la fabrique du lien. Le départ signe donc le domaine de sa page.
+- Facebook ajoute `#_=_` à ses redirections : la page l'aurait rangé à la place du jeton de l'onglet.
+- Trois promesses de l'aperçu du consentement étaient fausses dans le code : un achat (Solo vers Pro) part sans clic, une réponse
+  après vingt-quatre heures part en file sur un numéro relié par QR code, et une automation HubSpot s'allume sans clic. La
+  dernière a passé l'implémenteur et son test, dont la liste était écrite à la main ; la relecture indépendante l'a vue. Le test
+  cherche maintenant lui-même tout outil qui peut faire partir un modèle sans clic.
+- `main` a bougé dans les mêmes fichiers pendant la construction (le domaine propre des agences, `0db9466bb`) : le recalage a
+  retiré du code au lieu d'en ajouter. Ce commit avait supprimé avec son sujet six tests de `connecterParRedirection`, toujours en
+  service : ils sont remis.
+- L'occasion d'un e-mail se réserve par personne : un balayage qui réémet chaque minute l'aurait envoyé à un administrateur
+  arrivé dans la journée, pour une coupure déjà dite. L'exclusion se lit par l'espace et par la date.
+
+**Pas vérifié.** Un vrai téléphone contre Meta, parti du lien d'une IA (essai 456) ; la page d'autorisation lue depuis ChatGPT (essai
+457) ; un `ACCOUNT_OFFBOARDED` réel depuis ce lot ; les traductions, par quelqu'un dont c'est la langue.
+
 ## 2026-12-28 : un agent IA qui répondait deux fois, et un chiffre annoncé faux
 
 Pendant un essai de `wait_for_messages` sur un vrai téléphone, « Bonjour message 1 » et « Et message 2 », à trois secondes d'écart,

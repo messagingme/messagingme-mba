@@ -8,6 +8,7 @@ Restent : les essais réels (le lien sans mode depuis une IA qui n'est pas Claud
 une IA installée sur l'ordinateur), la décision sur la liste des outils, le lot 4 et le téléphone (pas commencés ici).
 « Quand Meta a fini et que notre page ne le sait pas » est en production le 2026-12-27 (`3e19f6761`, une relecture indépendante,
 aucun rouge, les jaunes dans `todo.md`) : reste son essai réel (452).
+« Décidé le 28 décembre » (points 1 à 4) est en production (`872a3d809`, run 52320774380) : restent les essais réels 456 et 457.
 
 ## Qui fait quoi (décision de Julien, 2026-12-25)
 
@@ -135,7 +136,8 @@ texte qui cite l'outil).
 
 ## Le téléphone, à part
 
-Le lien garde l'ancienne fenêtre de Meta et le conseil de l'ordinateur, à dessein. Mesuré le 2026-12-25 (relevé dans
+Jusqu'au 28 décembre (« Décidé le 28 décembre »), le lien gardait l'ancienne fenêtre de Meta et le conseil de l'ordinateur, à
+dessein. Mesuré le 2026-12-25 (relevé dans
 `docs/prive/`) :
 
 - **Notre retour n'est pas en cause.** Depuis l'essai du 22, Meta n'a renvoyé aucun des clients partis par redirection,

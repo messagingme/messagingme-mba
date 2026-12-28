@@ -559,7 +559,12 @@ Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.
   ferait finir sur son téléphone.
 - **Essai sur un vrai iPhone** (Safari) : la redirection n'a été éprouvée que sur Android et Chrome. Le menu ⋮ du tutoriel
   d'ordinateur et de la fiche « Garder mon application » est celui d'Android : relever le chemin exact de l'iPhone.
-- **Le lien de Claude Code** sur téléphone garde la fenêtre : son retour devrait mener à une page sans session.
+- **Un état échu** (plus d'une heure chez Meta) ne dit pas d'où il vient : parti du lien d'une IA, il mène à la console, donc à la page de
+  connexion pour qui n'a pas de session, sans explication (2026-12-28).
+- **La raison d'un échec** revenu de Meta ne se dit pas (déjà relié ailleurs, un espace n'a qu'un numéro) : la page propose de
+  recommencer pour rien. À dire comme `plusieurs_comptes`.
+- **Un départ que l'API refuse** fait toucher le bouton une seconde fois avant de rouvrir l'ancienne fenêtre.
+- **Quelqu'un qui s'arrête chez Meta** ne laisse aucune trace : ni « contact perdu », ni « page quittée », la page étant partie.
 
 ## 🟡 Le PDF choisi dans le bloc Envoi template : ce que la relecture a laissé (2026-12-21, aucun rouge)
 
@@ -1143,6 +1148,9 @@ l'Inbox. Tant que ce n'est pas fait, une démo ne montre pas l'e-mail dans l'Inb
   Rare (Meta est acquitté tout de suite). Parade : ignorer une coupure dont `entry.time` précède le dernier rattachement.
 - **`ACCOUNT_RECONNECTED` lève sans jeton neuf** : si le départ avait invalidé le jeton, les envois repartent en 401 et le
   jeton est marqué refusé (le chemin existant) ; la reconnexion par la fenêtre de Meta, elle, apporte un jeton neuf.
+- **Une campagne programmée dont l'heure passe pendant la coupure** part à la reconnexion, en retard, sans limite : une promotion
+  datée peut partir périmée (relevé le 2026-12-28).
+- **Une campagne au fil de l'eau** perd les contacts arrivés pendant la coupure (relevé le 2026-12-28).
 - **Délié à la main, puis coupé, puis reconnecté** : il repasse relié, et les campagnes mises en pause par le déliement
   manuel reprennent aussi (même raison de pause). Geste explicite du client, accepté.
 - **Non vérifié** : un e-mail « Meta a coupé » qui partirait après une déconnexion du numéro par l'espace lui-même, si Meta
@@ -5321,8 +5329,14 @@ Lot identité B (journal du 2026-11-05). Rien ne bloque.
 
 ## 🟡 Ce qu'une application connectée crée : ce que le lot laisse (lot D de l'audit de sécurité, 2026-11-06)
 
-- **La page de consentement** (`web/app/autoriser`) ne dit pas qu'une application peut créer des clés d'API et des webhooks,
-  ni qu'ils s'arrêtent si on la révoque.
+- 🟡 **Une agence lit « votre espace »** sur la page de consentement, alors que son IA agit chez CHACUN de ses clients, avec des outils
+  d'agence que la liste dépliée ne montre pas (relecture du 2026-12-28, le plus haut des jaunes) : la page ne connaît l'espace
+  qu'après le choix, c'est là qu'il faudrait le dire.
+- **La page de consentement** dit la clé d'API (2026-12-28), pas les webhooks sauf dans la liste dépliée, ni que tout s'arrête si on
+  révoque l'application.
+- **Une demande en lecture seule** peut dépenser le crédit IA (`get_messages` avec `translate_to`) : la liste le dit, la phrase non.
+- **`return_number_at_plan_end`** avec `rendre: false`, après un choix de rendre le numéro, le fait facturer au mois sans clic.
+- **Les phrases des outils**, dans la liste dépliée, restent en français ou en anglais dans les autres langues.
 - **Le plugin** recommande `create_api_key` et `create_webhook_endpoint` pour l'application de production (skills
   « rappels » et « mise en service ») sans dire le rattachement : le dire, monter sa version, le publier après l'API. La
   description des deux outils, servie par l'API, le dit déjà à Claude.

@@ -276,8 +276,11 @@ sa raison dans `disconnection_info.reason`, ou `ACCOUNT_OFFBOARDED`). L'étape `
 `entry.id`), puis `PgNumeroDelieStore.couperCoexistence` délie le numéro relié EN COEXISTENCE et pose
 `phone_numbers.coexistence_coupee_le` avec la raison de Meta (`coexistence_coupure_raison`, dite au client par la seule table
 `src/meta/raison-coupure.ts` dans l'e-mail, la console et chez Claude ; inconnue ou absente, les cas courants), met ses campagnes WhatsApp en pause `numero_delie`, et les administrateurs reçoivent
-l'e-mail `coexistence_coupee`, une fois par coupure (l'instant de la première livraison, gardé aux suivantes, fait
-l'occasion). Hors coexistence, rien. « Relier » refuse un numéro coupé (409, `cause: 'coexistence_coupee'`, et Claude ne
+l'e-mail `coexistence_coupee`, une fois par coupure (`src/emails-produit/coupure-coexistence.ts` ; l'instant de la première
+livraison, gardé aux suivantes, fait l'occasion) : tout de suite sur `PARTNER_REMOVED` ; sur `ACCOUNT_OFFBOARDED`, qui se défait
+souvent de lui-même, seulement si la coupure tient encore trente minutes après. Le balayage `coexistence-coupee-email` (chaque
+minute) prend les coupures en place depuis trente minutes à vingt-quatre heures dont l'espace n'a reçu aucun e-mail depuis leur
+date ; jamais un espace verrouillé ni celui d'un client d'agence. Hors coexistence, rien. « Relier » refuse un numéro coupé (409, `cause: 'coexistence_coupee'`, et Claude ne
 prépare pas ce oui) : chez Meta il n'est plus à nous. Seule une reconnexion du numéro lève la coupure, en coexistence ou en
 numéro API seul (`connecterNumero` appelle `leverCoupure` après le jeton neuf, quelle que soit la voie ; `ACCOUNT_RECONNECTED`
 aussi), et les campagnes en pause reprennent. La date de coupure ne se lit qu'en coexistence (`getPhoneNumber`). Tant qu'elle dure,
@@ -7209,7 +7212,10 @@ clique « Autoriser » dans un espace où elle est admin, et Claude reçoit un j
 - **La surface publique** (`src/http/oauth.ts`, classe `anonyme`) : `GET /.well-known/oauth-protected-resource`
   et `.../oauth-protected-resource/mcp` (RFC 9728), `GET /.well-known/oauth-authorization-server` (RFC 8414),
   `GET /oauth/authorize` (302 vers `<APP_URL>/autoriser?demande=<jeton signé>`), `POST /oauth/token`,
-  `POST /oauth/revoke` (toujours 200), `POST /oauth/consentement/demande`, `.../google` et `.../autoriser`. La
+  `POST /oauth/revoke` (toujours 200), `POST /oauth/consentement/demande`, `.../google` et `.../autoriser`. La demande
+  rend aussi `outilsMasques`, ce que `tools/list` ne montrera pas à ce client (OpenAI, la seconde adresse) ; absent, la page n'affiche
+  ni la liste complète ni la phrase sur les achats. Son texte court (`web/lib/consentement.ts`) est tenu au catalogue mot par mot,
+  par `tests/consentement-outils.test.ts` : une famille d'outils ajoutée, ou un outil cité qui change de régime de clic, y rougit. La
   console (`src/http/oauth-consentement.ts`, classe `tenant`, `g.admin`) : `POST /tenants/:tenantId/oauth/autoriser`
   (le même clic avec la session), `GET /tenants/:tenantId/oauth/autorisations` et `DELETE .../:id` (404 si inconnue,
   d'un autre espace ou déjà révoquée ; `oauth.revoque` au journal).
@@ -7297,7 +7303,8 @@ clique « Autoriser » dans un espace où elle est admin, et Claude reçoit un j
 Claude de créer un agent IA, d'écrire sa fiche, de lui donner sa connaissance et ses outils sûrs, de l'essayer, de
 l'activer, et d'ouvrir une recharge du crédit.
 - **Personne requise** : un outil `exigePersonne` n'est ni listé ni appelable quand `ContexteMcp.personne` est nul,
-  c'est-à-dire avec une clé d'API. `outilsPour(ctx)` (`src/mcp/outils.ts`) filtre `tools/list` ET `tools/call`, et le
+  c'est-à-dire avec une clé d'API. `outilsPour(ctx)` (`src/mcp/outils.ts`) filtre `tools/list` ET `tools/call` (la liste met en
+  tête les outils de la mise en service, tirés de `OUTILS_DE_L_ETAPE`, et les instructions du serveur commencent par eux), et le
   refus est mot pour mot celui d'un outil inconnu. La raison : une clé `mcp:write` peut être branchée comme connecteur
   d'un agent qui lit des messages de clients, et une injection y modifierait un agent ou ouvrirait un paiement. Toutes
   les écritures de l'agent le portent ; ses lectures (`list_agents`, `get_agent`, `list_knowledge`, `get_credit`)
@@ -10272,15 +10279,20 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   fenêtre de Meta s'ouvre en onglet, et son code revient à la page par le lien entre deux onglets, que le passage dans
   WhatsApp Business casse. Sur tout téléphone (`redirectionPossible` : `estTelephone`, sauf après un départ raté dans
   l'onglet, qui rend la fenêtre) et pour l'application gardée seulement (le code d'un numéro fourni s'affiche sur notre
-  page, que l'onglet quitterait), la console demande `GET /tenants/:tenantId/embedded-signup/lien` (session
-  d'admin seule) et envoie l'onglet vers `https://www.facebook.com/<v>/dialog/oauth` (`adresseDeMeta` : la configuration
+  page, que l'onglet quitterait), la console et la page du lien (`/brancher`) demandent `GET
+  /tenants/:tenantId/embedded-signup/lien` et envoient l'onglet vers `https://www.facebook.com/<v>/dialog/oauth` (`adresseDeMeta` : la configuration
   et les `extras` de la fenêtre, `redirect_uri`, `state` signé par `signerEtat`). Meta renvoie sur `GET
   /embedded-signup/retour` (module `embedded-signup-retour`, classe `code-url`) : l'état est relu (`lireEtat`), le membre
   relu admin actif de l'espace, puis `connecterParRedirection` (le chemin de `/complete`, l'échange du code avec la MÊME
-  adresse de retour, l'événement de fin de la coexistence si le départ l'était), et 303 vers
-  `/connecter-whatsapp?connexion=<issue>` (`ISSUES_RETOUR`, liste partagée avec la page). L'adresse de retour est
+  adresse de retour, l'événement de fin de la coexistence si le départ l'était), et 303 vers la page de départ,
+  `/connecter-whatsapp` ou `/brancher`, avec `?connexion=<issue>` (`ISSUES_RETOUR` ; les deux pages lisent la même table,
+  `web/lib/retour-meta.ts`). L'adresse de retour est
   `<PUBLIC_API_URL>/embedded-signup/retour`, déclarée dans l'app Meta (« Valid OAuth Redirect URIs »). Pas pour la ligne
-  de crédit ni la page du lien de Claude Code. En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
+  de crédit. 🔴 Le lien d'une IA meurt quand un numéro est actif, et l'état signé relie un numéro sans repasser par sa garde :
+  elle juge donc cette lecture comme une écriture (`lecturesQuiRelient`), et le retour relit le numéro (`numeroActif`), le membre et
+  l'époque de ses sessions. Un départ par le lien revient au domaine où sa page était ouverte (`o` de l'état, tiré d'`Origin` par
+  `consoleDeLaPage`, jamais recopié) : l'onglet ne rend le jeton qu'à lui, et le client d'une agence l'ouvre sous le nom de son agence. Revenue sans jeton (autre onglet, une heure passée), la page dit l'issue seule, jamais « lien
+  expiré » ; le fragment `#_=_` que Facebook ajoute n'est pas un jeton. En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
   dans WhatsApp Business au lieu de renvoyer vers l'ordinateur : l'encart donne quatre étapes (la première suit la réponse du
   tunnel sur le compte Meta Business) et un film (`web/public/films/connecter-telephone[.en].mp4`). 🔴 La redirection ne dit
   pas QUEL compte vient d'être partagé, et le jeton ouvre tous ceux du client : `seulComptePossible` ne choisit que s'il
