@@ -1,12 +1,10 @@
 # todo.md : backlog
 
-## 🟡 Un numéro coupé par Meta, dans la skill du plugin et en Free (2026-12-28, aucun rouge)
+## 🟡 Un numéro coupé par Meta, dans la skill du plugin (2026-12-28, aucun rouge)
 
 - `plugin/skills/mise-en-service/SKILL.md` ne décrit `numero_coupe` que pour un espace relié par QR code. Un numéro gardé dans l'application
   et coupé par Meta arrive maintenant à `connecter_numero` : la skill y pose encore « quelle formule ? » et « comment payer Meta ? » avant
   de donner le lien. Dire que l'avertissement vaut aussi pour lui, et sauter les deux questions, avec la prochaine version du plugin.
-- La phrase d'annonce d'IA ne se réécrit pas en Free : l'outil renvoie à la console, qui y est fermée. Ouvrir la phrase libre, ou dire
-  dans le refus ce qu'une Free peut faire (`set_ai_disclosure`) : à décider par Julien.
 
 ## 🟡 Un tour d'agent IA à la fois : ce que le lot a laissé (2026-12-28)
 
