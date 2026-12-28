@@ -35,7 +35,9 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
   vitrine (`npm run vitrine:aide`, versions traduites), et la page des tarifs.
 - **Un réglage du plafond du jour par espace** dans `/ops` (une migration) ; d'ici là, l'offre d'un espace s'y change.
   L'écran des limites de `/ops` montre l'heure de la grille, pas le plancher d'un espace de moins de 24 heures.
-- **La FAQ du plugin** (`src/aide/faq.ts`) ne dit rien des plafonds d'appels.
+- **L'onglet « Appels » écrit « de la Free et du Solo »** (`web/components/OpsAppels.tsx`, l'encadré d'avant la date) : une
+  tournure à article, à reprendre (« de la formule Free et de la formule Solo ») avec le prochain lot qui touche `web/`.
+- **Les e-mails des plafonds en sept langues** et l'entrée portugaise de la FAQ n'ont été relus par aucun locuteur.
 - **Une clé de `/v1` chez le client d'une agence** reçoit, au refus, notre formule et notre adresse d'offre, comme tout
   refus d'offre de `/v1` ; `/mcp` et les e-mails sont à sa marque ou muets.
 

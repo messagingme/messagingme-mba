@@ -5,6 +5,49 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : les plafonds d'appels par heure et par jour, en deux lots
+
+Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`. Décision de Julien du 27, après le relevé des espaces Free
+(dans `docs/prive/`) : une Free pilotée entièrement par l'API et le MCP ne rencontrait aucune limite qu'une formule payante
+relève. Depuis : 100 appels par heure et 1 000 par jour en Free, 250 et 5 000 en Solo, le Pro inchangé (1 000 par heure, aucun
+plafond du jour). Tous les appels comptent, lectures comprises. Un espace garde 500 par heure pendant ses 24 premières heures ;
+une agence et ses marchands gardent 500 par heure sans plafond du jour, parce qu'ils ne peuvent pas acheter de formule.
+Application le mardi 29 décembre à minuit, heure de Paris. Le manuel en porte l'état (`documentation.md`).
+
+- **Lot 1, le 27 : le plafond et son refus.** Le jour et l'heure se comptent dans `compteurs_debit`, sans migration
+  (`src/auth/plafond-jour.ts`, `PlafondEspace.consommer`). Chaque réponse porte `x-daily-limit`, `x-daily-remaining` et
+  `x-daily-reset` ; le refus du jour est un 429 `quota_exceeded`, celui de l'heure un 429 `rate_limited`, tous deux avec
+  `upgradeUrl`. Levier d'urgence : `API_PLAFOND_JOUR=0`, sur le conteneur de l'API ET dans le `.env.prod` des workers. En
+  production par les runs 52135705802 puis 52145466185 (`2340e2f43`), `migration=aucune`. Sa relecture a rendu un rouge : l'espace
+  d'une agence tombait sous les plafonds de la Free sans pouvoir acheter (`appelsHorsVente`).
+- **Lot 2, le 28 : voir, prévenir, le dire à l'IA.** `408aae459`, dix commits. `/ops` a un onglet « Appels »
+  (`GET /ops/appels`) : par espace, les appels du jour, la moyenne par jour, le pic sur une heure, les jours et les heures au
+  plafond. Une tâche `emails-produit-appels` passe toutes les cinq minutes : le plafond du jour atteint écrit chaque jour, celui
+  de l'heure au plus une fois par jour, et un rappel part à 80 %. L'annonce n'est plus individualisée et donne aussi les limites
+  du Pro. Toute IA lit les plafonds dans les instructions du serveur MCP et à la suite de chaque résultat d'outil ; le plugin
+  passe en 0.3.162. CI verte job par job (52268822467 : unit, integration, securite ; 52268822312 : la console, où le test
+  d'écran de l'onglet tournait pour la première fois), run 52271290603 en `migration=aucune`, terminé à 11 h 17, plugin
+  publié par le run 52274169480.
+- **Ce que les relectures du lot 2 ont rendu, une par sous-lot, quatre rouges.** Un jour ou une heure jugés « au plafond »
+  contre le plafond d'AUJOURD'HUI, alors que l'espace en avait un autre ce jour-là (`plafondsLe`). L'e-mail « refusés jusqu'à
+  l'heure suivante » envoyé à un espace déjà bloqué jusqu'à minuit. Les instructions du serveur qui nommaient les autres formules
+  à un client d'OpenAI (§ 5.1 de leurs règles : ni vente ni montée en gamme ; il lit « une autre formule relève ces limites » et
+  la page des tarifs). La FAQ des plafonds servie chez le marchand d'une agence (`FAQ_TUE`). Chaque correctif a son test, vérifié
+  dans les deux sens.
+- ⚠️ **Vu par la suite entière, pas par les relectures** : `promesse.then(f, g)` ne rattrape pas ce que `f` lève. L'ouverture
+  d'une session MCP lisait l'offre ainsi, et une offre rendue sans ses droits faisait échouer `initialize`. Écrit
+  `.then(f).catch(g)`. La panne ne se voyait que dans un test d'un AUTRE module, celui des agences.
+- 🔴 **La règle que Julien a posée en route** : un texte de limite (refus, e-mail, ligne rendue à une IA) dit la limite, quand
+  elle repart, la formule payante et son lien. Jamais le moyen gratuit de la contourner.
+- **Relu en production après le déploiement** : `/ops/appels` répond 401 sans session (montée, plus 404), les trois conteneurs
+  des workers sont en `408aae459`, `get_plan` rend la grille par le MCP, et la tâche neuve n'a rien écrit au journal des erreurs.
+  L'annonce a été jouée à blanc dans l'image en service : le texte rendu est celui du catalogue, rien n'est parti.
+- **Pas vérifié** : personne n'a ouvert l'onglet « Appels », aucun e-mail de blocage n'est réellement parti (les plafonds ne
+  s'appliquent que le 29), aucune IA réelle n'a ouvert de session sur ce code, et les traductions des e-mails n'ont été relues
+  par aucun locuteur.
+- **Reste** : l'annonce aux espaces au-dessus des plafonds, sur l'accord de Julien ; la relecture de la production le 29 au
+  matin ; l'essai réel ; le code de transition d'avant la date, et les jaunes des relectures (`todo.md`).
+
 ## 2026-12-28 : le comparatif « API WhatsApp gratuite » lié depuis tout le site
 
 Accord de Julien du jour, sur la proposition 4 de l'agent SEO et GEO. Le comparatif n'était lié, dans chaque langue, que depuis la
