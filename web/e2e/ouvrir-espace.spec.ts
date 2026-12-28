@@ -23,6 +23,8 @@ async function monter(page: Page): Promise<{ appels: string[] }> {
     }
     if (chemin.endsWith('/espaces')) return json({ espaces: [{ tenantId: 't-marie', tenantName: 'Boutique Marie', role: 'admin', actuel: true }] });
     if (chemin.endsWith('/me')) return json({ email: EMAIL, name: 'Paul', role: 'admin' });
+    // La page ouverte lit une liste : sans elle, elle tombe juste après son premier rendu, et le bandeau ne se voyait qu'une fois sur deux.
+    if (chemin.endsWith('/tags')) return json({ tags: [] });
     return json({});
   });
   return { appels };
