@@ -77,7 +77,8 @@ moitié.
 ## Ce qui garde le dépôt
 
 - **CI** sur chaque push : `unit`, `integration` (Postgres jetable), `web`. Le verdict se lit job par job.
-- **gitleaks** en pre-commit, sur tous les dépôts de cette machine : aucun secret ne peut être commité.
+- **gitleaks** en pre-commit sur le poste de Julien, et dans la CI sur tout l'historique : un secret committé rend le job
+  `securite` rouge.
 - **`tests/documentation-hygiene.test.ts`** : le manuel ne peut plus recopier un compteur calculable, porter
   un titre daté, ni pointer vers un fichier absent.
 

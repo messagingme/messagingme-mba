@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : la CI cherche de nouveau les secrets, et elle bloque
+
+L'étape gitleaks du job `securite` échouait sur « missing gitleaks license » depuis au moins le 2026-11-26 (l'action demande une
+licence à une organisation), affichée en vert par `continue-on-error`. Le binaire 8.30.1, épinglé par version et par somme, la
+remplace, sans `continue-on-error`.
+
+- **L'historique entier, joué avant de bloquer** : 4 604 commits, 203 Mo, 32 secondes, deux signalements neufs, tous deux faux
+  (des identifiants de scénario inventés dont la constante s'appelle `W_HUBSPOT`). Aucun secret n'est donc passé pendant le mois
+  sans contrôle, au sens des règles de gitleaks. Des dix-neuf exceptions de l'audit du 2026-10-26, seize ont été
+  relues une par une et regroupées sous leur raison ; les trois autres visent un commit absent du dépôt.
+- **Tout l'historique plutôt que les commits du push** : sur la semaine, 58 commits sur 331 ne touchaient que des `.md` (aucun
+  run) et 11 runs ont été annulés par le push suivant.
+- 🔴 **Trouvé en l'essayant : gitleaks échoue ouvert.** Une référence inconnue ou un dossier que git refuse de lire donnent
+  « 0 commits scanned », « no leaks found » et le code 0. L'étape lit donc son journal et refuse ces deux cas.
+- Essayé sur l'étape telle qu'écrite dans le workflow : dépôt actuel vert ; secret factice, historique illisible et somme fausse
+  rouges, la valeur factice absente de toute sortie.
+
 ## 2026-12-28 : le calculateur porte ses prix dans la page, et « MCP WhatsApp » devient un guide
 
 Accord de Julien du jour, sur les propositions 1 et 2 de l'agent SEO et GEO.

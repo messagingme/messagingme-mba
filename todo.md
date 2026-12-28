@@ -2709,14 +2709,6 @@ de `features.md`. Reste, avec le prochain lot qui touche la page :
 - `web/app/securite/consentement/page.tsx` (vers la ligne 132) : le lien `/contacts?c=` ouvre la liste, la page des
   contacts ne lisant aucun paramètre (relevé en B0b).
 
-## 🟡 La CI ne cherche plus de secrets : l'action gitleaks exige une licence (relevé le 2026-12-01)
-
-L'étape « Secrets committes (gitleaks) » du job `securite` échoue sur « missing gitleaks license » depuis au moins le
-2026-11-26 : le dépôt appartient à une organisation, où `gitleaks/gitleaks-action@v2` exige une licence. L'étape étant une
-trace (`continue-on-error`), rien ne l'a signalé. Les commits construits par plomberie (`commit-tree`) échappent aussi au
-hook local : seul un gitleaks lancé à la main avant le push les couvre. Correctif : lancer le binaire gitleaks épinglé
-(version et empreinte) au lieu de l'action, ou demander une licence à gitleaks.io (un compte, geste de Julien).
-
 ## 🟡 CSM virtuel, lot I (B10, livraison 7f-1, les chiffres depuis Claude) : ce qui reste de la relecture (2026-12-01, un rouge corrigé avant de pousser)
 
 - **L'adresse entière d'un webhook sortant est écrite au journal d'audit** (`evenements.adresse_creee`, par
@@ -8150,12 +8142,8 @@ Le seul correctif que npm propose pour les deux premiers est **next 16**, une ma
 chantier à part, avec `tailwindcss` 4, `typescript` 7, `eslint` 10 et `vitest` 5, jamais au passage d'un
 `npm update`.
 
-### 🟡 Trois broutilles relevées au passage
+### 🟡 Deux broutilles relevées au passage
 
-- **Trois faux positifs gitleaks** (`docs/MBA-API-REFERENCE.md`, `mba documentation/*`) : ce sont des
-  exemples de format PEM recopiés de la doc Meta. Le hook `pre-commit` ne scanne que l'index, donc il ne
-  bloque rien aujourd'hui, mais il bloquera le jour où on retouche un de ces trois fichiers. Un
-  `.gitleaksignore` règle ça.
 - **Un webhook entrant SANS secret** est un chemin d'écriture non authentifié (il crée des contacts et
   déclenche des automations, donc des envois facturés). Choix documenté et borné (code non devinable,
   plafond de débit par code, pris après la lecture du code depuis le 2026-09-21), mais l'UI devrait AVERTIR
