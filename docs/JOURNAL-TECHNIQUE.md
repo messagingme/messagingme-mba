@@ -62,6 +62,31 @@ portugais. Aucune page nouvelle. À re-mesurer le 25 janvier 2027 : affichages e
 - ⚠️ Vu en route : dans une page développeurs, le premier `itemListElement` est celui du fil d'Ariane, pas de la liste. Une
   renumérotation qui vise « le premier » laisse la nouvelle entrée sans rang ; aucun test ne vérifie la suite des rangs.
 
+## 2026-12-27 : le tableau des outils par formule ne passe plus sous les yeux du client d'une agence
+
+Le lien des tarifs du site mène à `/developers/mcp#par-formule`. Dans un navigateur qui tenait la session d'un marchand (le client d'une
+agence), le tableau s'affichait une seconde puis disparaissait : la page le montrait dès le montage, et la marque de l'espace, qui le retire,
+n'arrive qu'avec son offre. C'est le seul chemin du code qui retire cette section, reproduit en production en envoyant à la page le signal
+`mba:marque-espace`. Le navigateur de Julien, qui l'a signalé, n'a pas été observé : l'espace qu'il tenait est déduit, pas relevé.
+
+Correctif (`6a1480621`, console seule) : avec une session, la page attend l'offre (`useOffre`, `agenceDuMarchand`) avant de montrer nos
+formules, puis suit de nouveau l'ancre de l'adresse, que le cadre avait cherchée avant que le tableau existe ; sans session, l'adresse décide
+et rien ne change. Deux essais dans `web/e2e/marque-console.spec.ts` (« par notre adresse »), l'offre retenue par l'essai : un
+`MutationObserver` posé avant le chargement prouve que le tableau n'est jamais passé chez le marchand, et le client direct arrive sur le
+tableau quand son offre est lue. Vérifiés dans les deux sens : avec la page d'avant, le premier rougit ; sans le suivi de l'ancre, le second.
+
+Deux mesures du jour, pour qui les reverra :
+
+- La CI de la console a rougi une fois sur `e2e/ouvrir-espace.spec.ts` (le bandeau d'une agence entrée chez son client), sans rapport avec
+  le lot et jamais instable sur les cinq runs précédents ; deux autres essais étaient tombés à leur premier passage dans le même run.
+  Relancé une fois, le job est passé sans aucune reprise.
+- En local, `web/lib/doc-md.test.ts` dépassait ses 30 s sur `/developers/mcp (fr)`, avec le lot comme sans lui : c'est l'import à froid de la
+  page, de 22 s au calme à 107 s sur un poste chargé. Les deux versions rendues en alternance dans un même processus donnent le même HTML
+  et des médianes voisines (948 et 964 ms).
+
+En production, sur un espace direct : la page s'affiche sans le tableau, qui arrive 32 ms plus tard, et le lien des tarifs s'arrête dessus.
+Reste ce que `todo.md` porte déjà : un ancien lien vers notre console montre encore notre marque au marchand jusqu'à la lecture de son offre.
+
 ## 2026-12-27 : l'e-mail aller-retour du Business, et la migration 0394 partie seule
 
 Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`. Un contact répond à l'e-mail d'un scénario, sa réponse arrive
