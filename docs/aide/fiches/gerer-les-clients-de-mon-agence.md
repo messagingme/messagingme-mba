@@ -1,7 +1,7 @@
 ---
 description: Gérer les clients de son agence : leur formule, leur IA, leur invitation, ce que l'agence paie, ses options, et ce que voit chaque client.
 source_section: Les agences
-source_empreinte: 29763f
+source_empreinte: a3b59c
 publique: oui
 rubrique: agences
 rang: 2

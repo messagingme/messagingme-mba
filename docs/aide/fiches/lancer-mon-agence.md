@@ -1,7 +1,7 @@
 ---
 description: Ouvrir une agence en marque blanche sur Messaging Me, gratuitement : votre marque, votre premier client et son numéro WhatsApp, étape par étape.
 source_section: Les agences
-source_empreinte: 29763f
+source_empreinte: a3b59c
 publique: oui
 rubrique: agences
 rang: 1
@@ -22,8 +22,9 @@ l'agence, avec la même adresse e-mail : vous gardez l'autre.
 l'adresse web de vos clients. Vous pouvez aussi choisir l'icône de l'onglet, la phrase de la page de connexion, votre mot
 dans l'e-mail d'invitation et votre propre page d'aide. Dès que vous enregistrez, c'est en ligne.
 
-Vous avez un domaine ? Vos clients peuvent entrer par app.votre-agence.fr : en bas de « Ma marque », copiez
-l'enregistrement affiché chez l'hébergeur de votre domaine, puis cliquez sur « Vérifier et ouvrir ».
+Vous avez un domaine ? Vos clients peuvent taper app.votre-agence.fr : elle les mène à l'adresse web de votre console, où ils
+se connectent. En bas de « Ma marque », copiez l'enregistrement affiché chez l'hébergeur de votre domaine, puis cliquez sur
+« Vérifier et ouvrir ».
 
 **3. Charger votre crédit.** Dans « Facturation », choisissez le montant que vous voulez, par tranches de 5 €. Il faut 15 €
 HT pour démarrer un premier client en formule Solo, 49 € en formule Pro, et rien si tous vos clients sont en formule Free.

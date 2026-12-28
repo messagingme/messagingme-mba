@@ -1,7 +1,7 @@
 ---
 description: Open a white-label agency on Messaging Me, for free: your brand, your first client and their WhatsApp number, step by step.
 slug: launch-my-agency
-traduit_de: 7d94ea
+traduit_de: d6e4ab
 ---
 # Launch my agency
 
@@ -17,8 +17,8 @@ one.
 address. You can also choose the tab icon, the sentence on the sign-in page, your words in the invitation email and your
 own help page. It is live as soon as you save.
 
-You own a domain? Your clients can sign in at app.your-agency.com: at the bottom of “My brand”, copy the record shown to
-your domain host, then click “Check and open”.
+You own a domain? Your clients can type app.your-agency.com: it takes them to your console's web address, where they sign in.
+At the bottom of “My brand”, copy the record shown to your domain host, then click “Check and open”.
 
 **3. Top up your credit.** In “Billing”, choose the amount you want, in steps of €5. You need €15 excl. VAT to start a first
 client on the Solo plan, €49 on the Pro plan, and nothing if all your clients are on the Free plan. The credit does not
