@@ -24,6 +24,20 @@ remplace, sans `continue-on-error`.
   citant l'empreinte (run 52284879049), l'étape y prend 17 secondes. Cette branche ne se fusionne pas ; tant
   qu'elle existe, elle ne rougit rien d'autre (`--log-opts=HEAD`).
 
+## 2026-12-28 : l'e-mail aller-retour essayé sur de vraies messageries, et les fiches d'aide publiées
+
+Essai réel joué par Julien, sur un espace de test en Entreprise, avec une boîte d'envoi Gmail et un contact dans un autre compte Gmail.
+
+- **Ce qui est passé** : le scénario envoie son e-mail (12 h 32) ; le contact y répond avec un PDF, et sa phrase arrive une minute
+  après dans sa conversation, sans l'historique recopié, la conversation dans « À traiter » ; l'équipe répond depuis l'Inbox
+  (12 h 37) ; la seconde réponse du contact revient dans la même conversation (12 h 38) ; « STOP » seul le désabonne
+  (12 h 39, source `email_stop`). Les trois messages reçus sont traités du premier coup par le Worker, en moins d'une seconde.
+- **Le premier contact choisi ne pouvait pas marcher** : une adresse en `+` de la boîte d'envoi elle-même. Gmail prend alors la
+  réponse pour la suite de son propre message et l'adresse à l'ancien destinataire, sans lire l'adresse de réponse. Un contact
+  d'essai se prend donc dans un AUTRE compte que la boîte d'envoi.
+- **Les fiches d'aide**, mises de côté jusqu'ici, sont publiées en français, en anglais et en portugais.
+- **Pas mesuré** : le temps de calcul du Worker sur un message de plusieurs mégaoctets, et le verdict SPF et DKIM chez le contact.
+
 ## 2026-12-28 : la réception des e-mails ouverte chez Cloudflare, et un Worker que notre propre API refusait
 
 Julien a fait les gestes de `DEPLOY.md` (« La réception des e-mails ») sur les deux zones, puis posé le secret du conteneur à

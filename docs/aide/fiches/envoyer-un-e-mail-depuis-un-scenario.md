@@ -5,9 +5,9 @@ source_empreinte: d3d8d9
 ---
 # Envoyer un e-mail depuis un scénario
 
-L'e-mail est le troisième canal, et il est **réservé aux scénarios** : il n'existe ni campagne e-mail ni
-inbox e-mail. Un bloc de scénario envoie un message à l'adresse portée par la fiche du contact. Cela se
-prépare en deux endroits.
+L'e-mail est le troisième canal. L'envoi est **réservé aux scénarios** : il n'existe pas de campagne e-mail. Un
+bloc de scénario envoie un message à l'adresse portée par la fiche du contact, et sa réponse peut revenir dans
+l'Inbox. Cela se prépare en deux endroits.
 
 **Connecter votre boîte**, d'abord, depuis le menu Tools, « SMTP email ».
 
@@ -30,6 +30,19 @@ administrateur de votre Google Workspace qui bloque l'application), la ligne aff
 cliquez **« Reconnecter »**. La boîte reste la même, vos scénarios n'ont rien à changer. Gmail limite aussi le nombre
 de destinataires par jour (500 pour un compte gmail.com, 2 000 pour Google Workspace) : au-delà, les envois
 reprennent le lendemain, et le journal des erreurs le signale.
+
+**Recevoir les réponses dans l'Inbox** (formules Business et Entreprise). Dans le formulaire d'une boîte, allumez
+« Recevoir les réponses dans l'Inbox ». Quand un contact répond à un e-mail de scénario parti de cette boîte, sa
+réponse arrive alors dans sa conversation de l'Inbox, qui passe dans « À traiter », et votre équipe lui répond de là
+par « Répondre par e-mail ».
+
+- L'interrupteur est allumé d'office sur une boîte que vous connectez en Business ou en Entreprise, et éteint sur
+  celles que vous aviez déjà : éteint, la réponse arrive dans votre boîte, comme avant.
+- Il vaut pour l'adresse du champ « E-mail » de la fiche. Un autre destinataire du bloc (une adresse fixe, un champ à
+  vous) reçoit son e-mail à part, et sa réponse part à l'adresse de réponse de la boîte.
+- Un contact qui répond seulement STOP est désabonné, comme sur WhatsApp. Une réponse automatique d'absence n'entre pas.
+- Ses pièces jointes se gardent sept jours, cinq par e-mail au plus.
+- Un e-mail reçu ne déclenche aucune automation, et le scénario ou l'agent IA qui suit ce contact sur WhatsApp continue.
 
 **Écrire vos modèles**, ensuite, dans Contenu > Modèles d'email : un nom, un sujet, un corps, au choix en
 **texte simple** ou en **HTML brut** si vous collez un message préparé ailleurs. En HTML, l'aperçu sous le

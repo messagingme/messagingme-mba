@@ -88,6 +88,9 @@ de référence de la BCE et sa date dans `USD_PAR_EUR` (`site/outils/simulateur-
 
 Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
 
+- **Le temps de calcul du Worker sur un gros message n'est pas mesuré** (essai écarté par Julien le 2026-12-28). Relevé : 3 ms pour
+  149 Ko, l'offre gratuite de Cloudflare en accorde 10 par message. Si un contact dit qu'une grosse pièce n'arrive pas, lire l'issue
+  dans `wrangler tail` (`exceededCpu`) ; la parade serait l'offre payante des Workers. Le verdict SPF et DKIM n'est pas lu non plus.
 - **Claude ne répond pas par e-mail** : il lit les e-mails d'une conversation (`get_messages`) et règle la boîte
   (`update_email_account`), mais aucun outil ne fait ce que fait « Répondre par e-mail ». Un outil ajouté touche six
   listes (catalogue, familles, tarifs, doc, vitrine, CSM).
@@ -5268,7 +5271,7 @@ eux est une promesse publique en attente.
   modèle plus récent d'Anthropic coûte nettement moins par jeton. À comparer sur de vraies conversations avant de changer
   `LLM_MODEL`, son prix ajouté d'abord à `src/analysis/cout.ts`.
 - **Lot 3, l'e-mail aller-retour** : construit le 2026-12-27 (plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`).
-  Sa mise en service est dans `wip.md`, ce qu'il a laissé dans « L'e-mail aller-retour : laissé hors du lot », plus haut.
+  Essai réel passé le 2026-12-28 (journal), ce qu'il a laissé dans « L'e-mail aller-retour : laissé hors du lot », plus haut.
 - **La réserve de numéros fournis, les jaunes de la relecture du 2026-10-28** (plan
   `docs/superpowers/plans/2026-10-28-reserve-numeros-ailleurs.md`) : (1) `libres` du GET de `/ops` filtre le résultat de
   `lister` quand `compterLibres` porte le même prédicat en SQL : faire lire `compterLibres` par la route, ou un test de
