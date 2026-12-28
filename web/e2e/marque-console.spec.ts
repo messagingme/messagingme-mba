@@ -138,6 +138,8 @@ test('🔴 « Utiliser avec Claude / ChatGPT » : l’adresse neutre, et aucune 
   await fenetre.getByRole('tab', { name: 'ChatGPT' }).click();
   await expect(fenetre.getByTestId('ia-adresse-chatgpt')).toHaveText(`${API}/mcp`);
   expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);
+  // Notre guide illustré est sur notre site : l'adresse d'un lien ne se voit pas dans le texte, elle se vérifie à part.
+  await expect(fenetre.getByTestId('ia-guide-chatgpt')).toHaveCount(0);
   await fenetre.getByRole('tab', { name: 'Claude Code' }).click();
   await expect(fenetre.getByTestId('ia-onglet-claude-code')).toContainText(`claude mcp add --transport http console ${API}/mcp`);
   expect(await fenetre.innerText()).not.toMatch(NOTRE_NOM);

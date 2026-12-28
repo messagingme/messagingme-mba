@@ -24,6 +24,15 @@ import { SITE, lire, pagesHtml, parAttribut, texte } from './vitrine-lecture';
 const generees = pagesAide();
 const centre = pagesDuCentre();
 
+/**
+ * Les étapes SANS image d'une page qui en a. Les écrans d'un autre produit ne se refont pas par `npm run aide:captures` : ceux de
+ * ChatGPT sont des photos prises en français, et l'étape 6 n'en a pas. La page anglaise s'en passe plutôt que d'en montrer une
+ * en français ; seule notre page d'autorisation (étape 5) y a la sienne.
+ */
+const SANS_CAPTURE: Readonly<Record<string, Readonly<Record<'fr' | 'en', readonly number[]>>>> = {
+  'brancher-messaging-me-dans-chatgpt': { fr: [6], en: [1, 2, 3, 4, 6] },
+};
+
 describe('le centre d’aide de la vitrine', () => {
   it('l’accueil et une page par fiche publique, dans les deux langues', () => {
     // 22 avec « Le bloc Message rapide », première fiche par bloc du constructeur (2026-11-17) ; 27 avec les cinq du lot 2 ;
@@ -34,8 +43,9 @@ describe('le centre d’aide de la vitrine', () => {
     // « Cibler un segment Klaviyo » (lot B, le même jour) ; 51 avec « Brancher Calendly » (le même jour) ; 52 avec
     // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour) ; 53 avec « Écrire dans Google Sheets »
     // (intégration Google Sheets, 2026-12-05) ; 54 avec « Brancher ma boutique WooCommerce » (2026-12-07) ; 55 avec
-    // « Se faire accompagner dans la console » (CSM de la console, 2026-12-10) ; 58 avec les trois guides d'une agence (2026-12-24).
-    expect(centre.length).toBe(58);
+    // « Se faire accompagner dans la console » (CSM de la console, 2026-12-10) ; 58 avec les trois guides d'une agence (2026-12-24) ;
+    // 59 avec « Brancher Messaging Me dans ChatGPT » (2026-12-28).
+    expect(centre.length).toBe(59);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
@@ -80,7 +90,7 @@ describe('le centre d’aide de la vitrine', () => {
       if (!p.publication.captures) continue;
       for (const langue of ['fr', 'en'] as const) {
         for (const s of structureFiche(p[langue].corps, langue).sections) {
-          if (s.type === 'etape') attendues.push(adresseCapture(p.cle, s.numero, langue, s.voie).slice(1));
+          if (s.type === 'etape' && !SANS_CAPTURE[p.cle]?.[langue].includes(s.numero)) attendues.push(adresseCapture(p.cle, s.numero, langue, s.voie).slice(1));
         }
       }
     }
@@ -179,8 +189,9 @@ describe('le centre d’aide de la vitrine', () => {
     // 466 avec les quatre de « Brancher ma boutique WooCommerce », dans les deux langues (2026-12-07) ; 470 avec ses deux
     // étapes du lot 3 (le rattrapage, le ciblage), dans les deux langues (le même jour).
     // 478 avec les huit de « Se faire accompagner dans la console », dans les deux langues (2026-12-10) ;
-    // 486 avec les quatre du mode Simple de « Construire un agent IA » (étapes 13 à 16), dans les deux langues (2026-12-22).
-    expect(vues).toBe(486);
+    // 486 avec les quatre du mode Simple de « Construire un agent IA » (étapes 13 à 16), dans les deux langues (2026-12-22) ;
+    // 492 avec les six de « Brancher Messaging Me dans ChatGPT », cinq en français et une en anglais (`SANS_CAPTURE`, 2026-12-28).
+    expect(vues).toBe(492);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {
@@ -290,7 +301,7 @@ describe('le centre d’aide de la vitrine', () => {
       expect(html.includes('class="aide-offre"'), p.cle).toBe(p.publication.offre !== null);
     }
     expect(centre.filter((p) => !p.publication.offre).map((p) => p.cle).sort())
-      .toEqual(['ce-qu-il-faut-chez-meta', 'changer-le-nom-et-la-photo-de-mon-numero', 'choisir-mon-offre',
+      .toEqual(['brancher-messaging-me-dans-chatgpt', 'ce-qu-il-faut-chez-meta', 'changer-le-nom-et-la-photo-de-mon-numero', 'choisir-mon-offre',
         'connecter-mon-numero-whatsapp', 'garder-mon-application-whatsapp-business', 'gerer-les-clients-de-mon-agence', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route',
         'numero-fourni-par-messaging-me']);
   });
@@ -355,7 +366,7 @@ describe('le centre d’aide de la vitrine', () => {
   it('🔴 l’accueil du centre mène à chaque page Claude Code, avec la mention Pro sur celles qui la demandent', () => {
     for (const langue of ['fr', 'en'] as const) {
       const accueil = lire(`${langue === 'fr' ? 'aide' : 'en/help'}/index.html`);
-      // Une page de démarrage vit dans la rubrique « Démarrer avec Claude Code ou Codex » (lot 4a), les autres dans
+      // Une page de démarrage vit dans la rubrique « Démarrer avec votre IA » (lot 4a), les autres dans
       // « Depuis Claude Code » : chacune dans la sienne, et une seule fois sur l'accueil.
       const debut = (id: string) => accueil.indexOf(`id="${id}"`);
       const demarrer = accueil.slice(debut('demarrer-claude'), accueil.indexOf('</section>', debut('demarrer-claude')));

@@ -27,7 +27,8 @@ import { useAdresseApi, useChezNous } from '@/lib/marque-contexte';
  * Les onglets servent aussi l'accueil d'une Free et `/demarrer` (`PiloterDepuisClaude`), ouverts sur Claude Code.
  *
  * ⚠️ Les menus de Claude et de ChatGPT sont ceux de leurs aides au 2026-11-19 (Anthropic : Personnaliser > Connecteurs ;
- * OpenAI : la page des plugins, « Add custom MCP server »). Ils bougent : à relire quand un client ne les trouve pas.
+ * OpenAI : la page des plugins, « Add custom MCP server ») ; les libellés français de ChatGPT sont ceux de son application pour
+ * Windows au 2026-12-27. Ils bougent : à relire quand un client ne les trouve pas.
  */
 
 type Onglet = 'claude' | 'chatgpt' | 'claude-code' | 'autre';
@@ -145,17 +146,17 @@ export function OngletsIA({ depart = 'claude', surChoix, claudeCode }: { depart?
           {onglet === 'chatgpt' && (
             <Etapes>
               <li>
-                {t('Sur chatgpt.com, ouvrez ', 'On chatgpt.com, open ')}
+                {t('Sur chatgpt.com ou dans l’application, ouvrez ', 'On chatgpt.com, open ')}
                 <strong className="text-ink-900">{t('Plugins', 'Plugins')}</strong>
-                {t(', puis « + » et « Add custom MCP server ».', ', then “+” and “Add custom MCP server”.')}
+                {t(', puis « + » (« Ajouter » dans l’application) et « Ajouter un serveur MCP personnalisé ».', ', then “+” and “Add custom MCP server”.')}
               </li>
               <li className="space-y-2">
-                <p>{t('Nom : Messaging Me. Server URL :', 'Name: Messaging Me. Server URL:')}</p>
+                <p>{t('Nom : Messaging Me. URL du serveur :', 'Name: Messaging Me. Server URL:')}</p>
                 <Bloc legende={t('Adresse', 'URL')} testid="ia-adresse-chatgpt">{adresse}</Bloc>
               </li>
               <li>
                 {t(
-                  'Authentification : OAuth. Acceptez l’avertissement, « Create as a plugin », puis installez-le. Notre page d’autorisation s’ouvre : connectez-vous et choisissez cet espace.',
+                  'Authentification : OAuth. Cochez « Je comprends et souhaite continuer », puis « Créer en tant que plugin » et « Connecter Messaging Me ». Notre page d’autorisation s’ouvre : connectez-vous et choisissez cet espace.',
                   'Authentication: OAuth. Accept the warning, “Create as a plugin”, then install it. Our authorization page opens: sign in and pick this workspace.',
                 )}
               </li>
@@ -166,6 +167,16 @@ export function OngletsIA({ depart = 'claude', surChoix, claudeCode }: { depart?
                 )}
               </li>
             </Etapes>
+          )}
+          {/* Chaque écran de ChatGPT, en images. Notre site porte notre nom : jamais chez le client d'une agence. */}
+          {onglet === 'chatgpt' && chezNous && (
+            <a
+              href={t('https://app.messagingme.fr/aide/brancher-messaging-me-dans-chatgpt/', 'https://app.messagingme.fr/en/help/connect-messaging-me-to-chatgpt/')}
+              target="_blank" rel="noopener noreferrer" data-testid="ia-guide-chatgpt"
+              className="inline-block text-sm font-medium text-brand-600 hover:underline"
+            >
+              {t('Le guide pas à pas', 'The step-by-step guide')}
+            </a>
           )}
 
           {onglet === 'claude-code' && (

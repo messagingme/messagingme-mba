@@ -276,6 +276,9 @@ export function pageTraduite<K extends string>(html: string, fr: string, entrees
       // refaite resterait en cache sur la page traduite. Un `?v=` en chiffres (posé à la main) tombe, comme avant.
       return version && !/^\?v=\d+$/.test(version) ? versionnee(`/${anglais}`) : `/${anglais}`;
     });
+  // Une capture d'aide sans version `-en` montrerait un écran en français : la page traduite s'en passe, comme l'anglaise du
+  // centre d'aide (`captureExiste`, `./aide.ts`).
+  h = h.replace(/(<div class="aide-etape)("[^\n]*?)<a class="aide-capture" href="[^"]*\/etape-\d+(?:-console)?\.webp[^\n]*?<\/a>(<\/div>)/g, '$1 sans-capture$2$3');
   // La langue que le JSON-LD déclare, pour la page comme pour ses films.
   // Le JSON-LD écrit à la main est parfois compact (`"inLanguage":"fr-FR"`) : l'espace est gardé tel quel.
   h = h.replace(/"inLanguage":(\s*)"fr-FR"/g, (_, espace: string) => `"inLanguage":${espace}"${cible.inLanguage}"`);

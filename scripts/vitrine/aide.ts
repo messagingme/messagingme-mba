@@ -206,7 +206,7 @@ function extras(langue: Langue): Extra[] {
 const claudeDeLaRubrique = (r: Rubrique): PageClaude[] => (r === 'demarrer-claude' ? PAGES_CLAUDE.filter((p) => p.demarrer !== undefined) : []);
 
 /**
- * LA VOIE (Julien, 2026-11-11 : « faut être cohérent ») : une page ouverte depuis « Démarrer avec Claude Code ou Codex »
+ * LA VOIE (Julien, 2026-11-11 : « faut être cohérent ») : une page ouverte depuis « Démarrer avec votre IA »
  * porte `?ou=claude`, depuis « Démarrer avec la console » `?ou=console`. Elle ne montre alors que ce qui sert cette voie
  * (`data-voie`, la règle de `site.css`, que `site.js` arme) : ni bouton de la console côté Claude, ni phrase à dire à
  * Claude côté console. Sans voie (un moteur de recherche, un lien partagé), tout se lit.

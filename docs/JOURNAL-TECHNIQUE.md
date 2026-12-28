@@ -5,6 +5,26 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : « Brancher Messaging Me dans ChatGPT », première fiche d'une IA sans plugin
+
+**Ce qui part.** Une fiche d'aide publique, en français, en anglais et en portugais, avec les vrais écrans de ChatGPT, dans la
+rubrique « Démarrer avec votre IA » (elle s'appelait « Démarrer avec Claude Code ou Codex »). Les textes qui décrivaient ChatGPT
+suivent, et mènent à la fiche : la page « MCP WhatsApp », « Avec votre IA » et la fenêtre « Utiliser avec Claude / ChatGPT » de la console
+(sauf chez le client d'une agence : notre site porte notre nom). Rien côté serveur.
+
+**Ce que la construction a montré.**
+- Nos textes étaient justes et introuvables à la fois : ils donnaient les libellés anglais du web (« + », « Add custom MCP
+  server »), quand l'application pour ordinateur d'un francophone écrit « Ajouter » et « Ajouter un serveur MCP personnalisé ».
+- L'outil des pages traduites gardait la capture française d'une étape quand sa version `-en` manquait ; le générateur anglais
+  de l'aide, lui, s'en passe. Aucune page ne le montrait encore. Les deux suivent désormais la même règle.
+- Le bouton Google d'une page suit le pays de l'appareil, pas la langue de la page : une capture anglaise se prend en ajoutant
+  `hl=en` au script de Google.
+- Une page portugaise neuve entre à la main dans `site/sitemap.xml` et `site/llms.txt`. `tests/vitrine-langues.test.ts` voit
+  l'oubli dans le premier, rien ne le voit dans le second.
+- « Rien ne reste en français » ne regardait pas le JSON-LD d'une page portugaise : deux réponses de la FAQ de « Avec votre IA » y
+  étaient restées en français sous un texte visible traduit, et les six étapes de la fiche neuve auraient suivi. Un test les cherche
+  désormais sur toutes les pages portugaises ; les pages anglaises n'en ont aucune.
+
 ## 2026-12-28 : le téléphone par le lien d'une IA, un consentement qui dit vrai, une coupure dite à trente minutes
 
 **Ce qui part.** Les points 1 à 4 de « Décidé le 28 décembre » (plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`).

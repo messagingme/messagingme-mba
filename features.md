@@ -3375,8 +3375,8 @@ scénario, comment importer des contacts.
   « Connecter mon numéro WhatsApp » se lit en quatre étapes illustrées : comment payer Meta, votre numéro ou le nôtre,
   la fenêtre de Meta et sa vérification par appel, l'état du numéro.
 - ✅ **Le centre d'aide** (`app.messagingme.fr/aide/`, en anglais `/en/help/`, depuis le 2026-10-21) : un mode
-  opératoire par geste, pas à pas. Démarrer, en deux rubriques depuis le 2026-11-10 : avec Claude Code ou Codex
-  (installer le plugin, connecter son numéro depuis Claude, ce qu'il faut chez Meta, brancher sa boutique Shopify depuis Claude, le guide, garder son application, payer
+  opératoire par geste, pas à pas. Démarrer, en deux rubriques depuis le 2026-11-10 : avec votre IA
+  (installer le plugin de Claude Code ou Codex, brancher ChatGPT écran par écran, connecter son numéro depuis Claude, ce qu'il faut chez Meta, brancher sa boutique Shopify depuis Claude, le guide, garder son application, payer
   Meta, les modèles WhatsApp, le dépannage) et avec la console (choisir son offre, ce qu'il faut chez Meta, connecter son numéro, payer ses
   messages sans carte chez Meta (la ligne de crédit), le guide, garder son application, se repérer dans la console, relier HubSpot, brancher sa boutique, payer Meta, le dépannage). Parler aux clients : répondre
   dans l'Inbox, la fenêtre de 24 heures, faire approuver un modèle, importer ses contacts, lancer une campagne,
@@ -3390,7 +3390,7 @@ scénario, comment importer des contacts.
   - **L'accueil** (2026-11-11) : la barre de gauche sépare « Claude Code / Codex » (démarrer, parler aux clients depuis
     Claude Code) et « Console » (démarrer, parler aux clients via la console), dans l'ordre de la page ; un clic sur une
     section y fait défiler la page et déplie la liste de ses guides.
-  - **Une section, un chemin** (2026-11-11) : une page ouverte depuis « Démarrer avec Claude Code ou Codex » ne montre
+  - **Une section, un chemin** (2026-11-11) : une page ouverte depuis « Démarrer avec votre IA » ne montre
     pas les boutons de la console, une page ouverte depuis « Démarrer avec la console » ne montre pas la phrase à dire à
     Claude ; le fil d'Ariane et le menu suivent la section, et ce choix suit d'une page d'aide à l'autre. Arrivée
     d'ailleurs (un moteur de recherche, un lien partagé), la page montre les deux chemins.
@@ -7719,7 +7719,7 @@ clique « Autoriser », et Claude travaille dans son espace. Les clés d'API ne 
 
 **Le mode d'emploi dans la console (2026-11-19).** En bas de la barre de la Console, au-dessus de Paramètres, l'entrée
 « Utiliser avec Claude / ChatGPT » (les deux logos, administrateurs seulement) ouvre une fenêtre à trois onglets :
-Claude (Personnaliser > Connecteurs, connecteur personnalisé), ChatGPT (Plugins, « Add custom MCP server », OAuth) et
+Claude (Personnaliser > Connecteurs, connecteur personnalisé), ChatGPT (Plugins, « + », « Ajouter un serveur MCP personnalisé », OAuth, et un lien vers la fiche qui montre chaque écran) et
 Claude Code (les deux commandes du plugin, `/mcp`, puis la mise en service). Chacun donne l'adresse à copier et finit
 sur la page « Autoriser » ; aucun ne passe par une clé d'API, qui ouvrirait moins d'outils. Un lien mène à Developers >
 Serveur MCP pour les autres clients.

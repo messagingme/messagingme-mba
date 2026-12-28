@@ -1,6 +1,6 @@
 // scripts/vitrine/aide-sources-textes.ts
 // LES PAGES DU CENTRE COMPOSÉES DE SOURCES (lot 4a-2 de l'aide à la connexion, spec `2026-11-08-aide-connexion-numero-
-// design.md`, « Démarrer avec Claude Code ou Codex », 6 et 7) : « Payer Meta » et « Les modèles WhatsApp ». Comme le
+// design.md`, « Démarrer avec votre IA », 6 et 7) : « Payer Meta » et « Les modèles WhatsApp ». Comme le
 // dépannage, aucune phrase n'y est recopiée : chaque section cite une réponse de la FAQ du plugin
 // (`src/aide/faq.ts`), les étapes de la carte chez Meta et ce que Meta facture selon le chemin
 // (`web/lib/partage/etapes-meta.ts`), ou la carte du Crédit WhatsApp (`web/lib/questions-numero.ts`). Seuls les titres
@@ -133,7 +133,7 @@ export const PAGES_SOURCES: readonly PageSource[] = [
       fr: 'Pour écrire en premier, WhatsApp exige un modèle approuvé par Meta. Ce qui décide de sa catégorie, ce qu’il coûte, et que faire s’il est refusé.',
       en: 'To write first to someone, WhatsApp requires a template approved by Meta. What decides its category, what it costs, and what to do if it is rejected.',
     },
-    // Dans « Démarrer avec Claude Code ou Codex » seulement : ses réponses nomment les outils de Claude.
+    // Dans « Démarrer avec votre IA » seulement : ses réponses nomment les outils de Claude.
     places: [{ rubrique: 'demarrer-claude', rang: 7 }],
     sections: [
       { ...faq('fenetre-24-heures', { fr: 'Pourquoi un modèle', en: 'Why a template' }), lien: { fiche: 'la-fenetre-de-24-heures' } },

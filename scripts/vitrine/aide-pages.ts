@@ -36,7 +36,7 @@ export const PLACES_DEPANNAGE: ReadonlyArray<{ rubrique: Rubrique; rang: number 
 
 /** Le nom de chaque rubrique, dans l'ordre du menu (`RUBRIQUES`). */
 export const NOMS_RUBRIQUES: Readonly<Record<Rubrique, Readonly<Record<Langue, string>>>> = {
-  'demarrer-claude': { fr: 'Démarrer avec Claude Code ou Codex', en: 'Get started with Claude Code or Codex' },
+  'demarrer-claude': { fr: 'Démarrer avec votre IA', en: 'Get started with your AI' },
   'demarrer-console': { fr: 'Démarrer avec la console', en: 'Get started with the console' },
   'parler-aux-clients': { fr: 'Parler aux clients', en: 'Talk to customers' },
   // Une fiche par bloc du constructeur (spec `2026-11-17-fiches-par-bloc-design.md`), dans l'ordre de la palette.

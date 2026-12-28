@@ -95,6 +95,7 @@ export const JUMELLES_PT: Readonly<Record<string, string>> = {
   '/aide/me-reperer-dans-la-console/': '/pt/ajuda/orientar-se-no-console/',
   '/aide/integrer-whatsapp-a-hubspot/': '/pt/ajuda/integrar-whatsapp-ao-hubspot/',
   '/aide/changer-le-nom-et-la-photo-de-mon-numero/': '/pt/ajuda/mudar-nome-e-foto-do-meu-numero/',
+  '/aide/brancher-messaging-me-dans-chatgpt/': '/pt/ajuda/conectar-messaging-me-ao-chatgpt/',
   '/aide/repondre-dans-l-inbox/': '/pt/ajuda/responder-na-inbox/',
   '/aide/la-fenetre-de-24-heures/': '/pt/ajuda/a-janela-de-24-horas/',
   '/aide/faire-approuver-un-modele/': '/pt/ajuda/aprovar-um-modelo/',

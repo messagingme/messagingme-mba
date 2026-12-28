@@ -237,6 +237,8 @@ describe('les fiches publiques', () => {
     // Le nom et la photo du numéro, qui se changent chez Meta (Julien, 2026-11-17, avec ses captures) : en fin des deux
     // rubriques de démarrage, la console d'abord.
     'changer-le-nom-et-la-photo-de-mon-numero': ['demarrer-console', 10],
+    // ChatGPT (Julien, 2026-12-27, avec ses captures) : la voie d'une IA sans plugin, à côté de l'installation du plugin.
+    'brancher-messaging-me-dans-chatgpt': ['demarrer-claude', 2],
     // Une fiche par bloc du constructeur de scénario (spec `2026-11-17-fiches-par-bloc-design.md`), dans l'ordre de la palette.
     // Lot 3 : « Créer un scénario » publique en tête, puis les blocs dans l'ordre de la palette (`NODE_ORDER`), puis ceux
     // qu'elle présente à part.
@@ -307,9 +309,10 @@ describe('les fiches publiques', () => {
         'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route', 'poser-une-bulle-whatsapp-sur-mon-site',
         'publier-sur-ma-chaine-whatsapp']);
     // Connecter son numéro et garder son application se font depuis Claude Code (Free) ou l'Accueil, ouvert à la
-    // Free (`ECRANS_FREE`, `MODULES_OUVERTS_AU_FREE`) : aucune offre à dire.
+    // Free (`ECRANS_FREE`, `MODULES_OUVERTS_AU_FREE`) : aucune offre à dire. Brancher ChatGPT non plus : la Free se pilote
+    // depuis une IA.
     expect(publiques.filter((f) => !f.publication.offre).map((f) => f.cle).sort())
-      .toEqual(['ce-qu-il-faut-chez-meta', 'changer-le-nom-et-la-photo-de-mon-numero', 'choisir-mon-offre',
+      .toEqual(['brancher-messaging-me-dans-chatgpt', 'ce-qu-il-faut-chez-meta', 'changer-le-nom-et-la-photo-de-mon-numero', 'choisir-mon-offre',
         'connecter-mon-numero-whatsapp', 'garder-mon-application-whatsapp-business', 'gerer-les-clients-de-mon-agence', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route',
         'numero-fourni-par-messaging-me']);
   });

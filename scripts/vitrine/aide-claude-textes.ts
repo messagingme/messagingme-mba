@@ -40,7 +40,7 @@ export interface PageClaude {
   /** Un film de `site/films/` (et sa version `-en`), 16:9. */
   readonly film?: string;
   /**
-   * Son rang dans la rubrique « Démarrer avec Claude Code ou Codex » du centre d'aide (lot 4a de l'aide à la connexion) :
+   * Son rang dans la rubrique « Démarrer avec votre IA » du centre d'aide (lot 4a de l'aide à la connexion) :
    * la page y paraît telle quelle, à côté des fiches, au lieu d'être recopiée en fiche. Absent : une page d'usage, rangée
    * dans « Depuis Claude Code ».
    */

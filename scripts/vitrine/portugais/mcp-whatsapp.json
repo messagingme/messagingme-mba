@@ -168,8 +168,12 @@
     "pt": "Onde colar o endereço no ChatGPT."
   },
   {
-    "fr": "Sur le web, ouvrez Plugins, cliquez sur «&nbsp;+&nbsp;», puis «&nbsp;Add custom MCP server&nbsp;». OpenAI l’ouvre selon votre formule. Une fois le connecteur installé, appelez-le par «&nbsp;@&nbsp;» dans la conversation.",
-    "pt": "Na web, abra Plugins, clique em “+” e depois em “Add custom MCP server”. A OpenAI libera essa opção conforme o seu plano. Com o conector instalado, chame-o com “@” na conversa."
+    "fr": "Sur le web ou dans l’application pour ordinateur, ouvrez Plugins, cliquez sur «&nbsp;+&nbsp;» («&nbsp;Ajouter&nbsp;» dans l’application), puis «&nbsp;Ajouter un serveur MCP personnalisé&nbsp;». OpenAI l’ouvre selon votre formule. Une fois le connecteur installé, appelez-le par «&nbsp;@&nbsp;» dans la conversation.",
+    "pt": "Na web ou no aplicativo para computador, abra Plugins, clique em “+” e depois em “Add custom MCP server”. A OpenAI libera essa opção conforme o seu plano. Com o conector instalado, chame-o com “@” na conversa."
+  },
+  {
+    "fr": "Voir chaque écran",
+    "pt": "Ver cada tela"
   },
   {
     "fr": "La documentation du serveur MCP",

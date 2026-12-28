@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { JUMELLES } from '../scripts/vitrine/anglais';
-import { GENEREES_PT, JUMELLES_PT, dictionnairesPt, pagePortugaise, type EntreePt } from '../scripts/vitrine/portugais';
+import { FRANCAIS_CITE_PT, FRANCAIS_PT, GENEREES_PT, JUMELLES_PT, dictionnairesPt, pagePortugaise, type EntreePt } from '../scripts/vitrine/portugais';
 import { ORIGINE_VITRINE, lire, pagesHtml } from './vitrine-lecture';
 
 /**
@@ -44,6 +44,21 @@ describe('chaque page portugaise est la traduction de sa jumelle', () => {
   it('le JSON-LD garde les types de schema.org de la française (« Question » ne se traduit pas)', () => {
     const types = (html: string): string[] => [...html.matchAll(/"@type":\s*"([^"]*)"/g)].map((m) => m[1]!).sort();
     for (const { fr } of traductions) expect(types(lire(fichier(JUMELLES_PT[fr]!))), fr).toEqual(types(lire(fichier(fr))));
+  });
+
+  it('🔴 le JSON-LD que lit Google n’a plus de français : `restes` ne regarde pas les scripts (2026-12-28)', () => {
+    const francais: string[] = [];
+    let lues = 0;
+    for (const pt of Object.values(JUMELLES_PT)) {
+      for (const [, bloc] of lire(fichier(pt)).matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+        for (const [, texte] of bloc!.matchAll(/"(?:text|name|description|headline)":\s*"((?:[^"\\]|\\.)*)"/g)) {
+          lues++;
+          if (FRANCAIS_PT.test(FRANCAIS_CITE_PT.reduce((t, cite) => t.split(cite).join(' '), texte!))) francais.push(`${pt} : ${texte!.slice(0, 80)}`);
+        }
+      }
+    }
+    expect(lues).toBeGreaterThan(1000);
+    expect(francais).toEqual([]);
   });
 
   it('toute page sous /pt/ est la jumelle d’une page française', () => {

@@ -56,6 +56,8 @@ test.describe('Barre : où sont rangées les entrées', () => {
     await expect(fenetre.getByTestId('ia-adresse-claude')).toHaveText(/^https:\/\/api\.[^/]+\/mcp$/);
     await fenetre.getByRole('tab', { name: 'ChatGPT' }).click();
     await expect(fenetre.getByTestId('ia-adresse-chatgpt')).toHaveText(/^https:\/\/api\.[^/]+\/mcp$/);
+    // Chaque écran de ChatGPT, en images (2026-12-28).
+    await expect(fenetre.getByTestId('ia-guide-chatgpt')).toHaveAttribute('href', 'https://app.messagingme.fr/aide/brancher-messaging-me-dans-chatgpt/');
     await fenetre.getByRole('tab', { name: 'Claude Code' }).click();
     await expect(fenetre.getByTestId('ia-onglet-claude-code')).toContainText('/plugin install messagingme@messagingme');
     // Toute autre IA (plan 2026-12-25, lot 4) : la même adresse, dans un connecteur MCP personnalisé.
