@@ -172,7 +172,18 @@ OpenAI, c'est prudent (ChatGPT demandera confirmation pour poser une étiquette)
 8. **La vidéo** (faite le 2026-12-28) : les huit cas joués dans ChatGPT sur « Demo OpenAI ». Son adresse se saisit dans
    « Review details », pas dans le ZIP (dépôt public, un numéro personnel y est visible). Relue image par image contre les
    cas : la vidéo était juste, trois cas et la fiche étaient en retard sur le produit (corrigés en 0.3.167).
-9. **Soumettre** : « Submit for review » et les attestations. Suivi dans « Review status », réponses par e-mail.
+9. **Soumettre** (fait par Julien le 2026-12-28, version 0.3.167) : 11 outils encore « à relire » sans cause dite, marqués
+   non bloquants par le portail. Suivi dans « Review status », réponses par e-mail.
+10. **Publier** : une fois le plugin approuvé, « Publish plugin » sur la version approuvée.
+
+⚠️ **Tant que la relecture court**, ne pas toucher au compte `julien+openai@messagingme.fr` (mot de passe, second facteur), à
+l'espace « Demo OpenAI » (ses contacts et sa conversation servent les cas 2, 3 et 5), à `OPENAI_APPS_CHALLENGE` sur
+`mba-api`, ni à la vidéo. Une seule relecture à la fois : pour changer de paquet, attendre la décision ou annuler.
+
+⚠️ **Un comportement d'outil qui change se relit dans le manifeste** (`plugin/.codex-plugin/plugin.json`) : la fiche et ses cas
+de test ont affirmé pendant des jours qu'une suppression de contacts attendait un clic dans la console, ce que `daa153512`
+avait retiré, sans qu'aucun test le voie. Et `zip-openai.ts` se lance dans la version de `main` : celle du dossier partagé,
+en retard, embarquait le README et ses prix.
 
 ## 7. Ce qui peut attendre (🟡)
 
