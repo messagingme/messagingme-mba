@@ -14,6 +14,7 @@ import { tenter } from '../lib/tenter';
 import { achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
 import { INDICES_OPENAI, instructionsOpenai, reponseOpenai, varianteOpenai } from './openai';
 import { refusDAchat } from '../agences/achats';
+import { OUTILS_DE_L_ETAPE } from './mise-en-service';
 
 /**
  * Le transport MCP : du JSON-RPC 2.0 sur un seul POST, sans état.
@@ -36,15 +37,17 @@ export const SERVEUR_INFO = { name: 'messagingme-mba', title: 'Messaging Me', ve
 /**
  * Les instructions envoyées à chaque `initialize`. En anglais, comme les titres et descriptions des outils (décision
  * de Julien du 2026-10-14, pour le répertoire de Claude) : `tests/mcp-repertoire.test.ts` le tient.
+ * Le démarrage puis la réponse à un client d'abord : OpenAI demande que les 512 premiers caractères se suffisent
+ * (`tests/mcp-sans-vente.test.ts`).
  */
 export const INSTRUCTIONS_MCP =
-  'Tools of the Messaging Me console (WhatsApp). To reply to a conversation: list_conversations, then '
+  'Tools of the Messaging Me console (WhatsApp). To set up a workspace, or to resume a setup, get_setup_state is the '
+  + 'starting point: it tells what is done and the next step. To reply to a conversation: list_conversations, then '
   + 'get_conversation, which tells whether the 24-hour customer service window is open before any reply is attempted. '
   + 'To be told when a customer writes, wait_for_messages waits for the next incoming message: do not call '
   + 'list_conversations in a loop. '
   + 'A tool that the workspace plan does not include stays listed and refuses with the plan link, which explains the '
-  + 'refusal. To set up a workspace, or to resume a setup, get_setup_state is the starting point: it tells what is '
-  + 'done and the next step.';
+  + 'refusal.';
 
 /**
  * Les instructions d'un `initialize` : le texte commun, puis la phrase des plafonds d'appels (`phraseDesPlafondsPourUneIa`),
@@ -117,6 +120,18 @@ export interface ContexteMcp {
  * (`lignePlafondDuJour`).
  */
 export const OUTILS_QUI_DISENT_LE_PLAFOND: ReadonlySet<string> = new Set(['get_account_status', 'get_plan', 'get_setup_state']);
+
+/**
+ * LE DÉMARRAGE EN TÊTE DE `tools/list` (décision de Julien du 2026-12-28) : le catalogue pèse plusieurs centaines d'outils, et
+ * une IA qui n'en lit que le début doit y trouver de quoi mettre l'espace en service. Lu dans les étapes de la mise en
+ * service (`OUTILS_DE_L_ETAPE`), dans leur ordre : un outil ajouté à une étape remonte de lui-même. Le reste garde l'ordre du
+ * catalogue. Seule la liste rendue change : aucun nom, aucune description, aucun droit.
+ */
+const EN_TETE: readonly string[] = ['get_setup_state', ...Object.values(OUTILS_DE_L_ETAPE).flat()];
+function demarrageEnTete(outils: readonly OutilMcp[]): OutilMcp[] {
+  const rang = (o: OutilMcp) => { const i = EN_TETE.indexOf(o.nom); return i === -1 ? EN_TETE.length : i; };
+  return [...outils].sort((a, b) => rang(a) - rang(b));
+}
 
 function ok(id: string | number, result: unknown): ReponseRpc {
   return { jsonrpc: '2.0', id, result };
@@ -258,7 +273,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
     case 'tools/list':
       // Un outil hors des scopes de la clé n'est même pas listé, ni un outil qui exige une personne derrière une clé :
       // la liste dit exactement ce que cet appel permet.
-      return ok(id, { tools: outilsPour(ctx).map((o) => descriptionOutil(o, deps, ctx.sansVente === true)) });
+      return ok(id, { tools: demarrageEnTete(outilsPour(ctx)).map((o) => descriptionOutil(o, deps, ctx.sansVente === true)) });
     case 'tools/call': {
       // 🔴 Le plafond du jour, avant tout : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil.
       // La route le rend déjà (`refusDuPlafondDuJour`) ; cette ligne tient pour tout autre appelant de ce contexte.

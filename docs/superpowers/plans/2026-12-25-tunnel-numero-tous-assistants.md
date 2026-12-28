@@ -16,7 +16,7 @@ aucun rouge, les jaunes dans `todo.md`) : reste son essai réel (452).
 | Relier le numéro (lots 1 à 3), comprendre quoi faire (la porte, la liste des outils), limites d'appels (le quota) | la conversation « Agents IA : numéro, outils et limites », qui part de ce plan |
 | Nous trouver (lot 4, `llms.txt`, annuaires d'agents) | la conversation « Installation OpenSEO sur VPS » |
 | Travailler au quotidien (savoir qu'un message est arrivé sans redemander en boucle) | la conversation « Reprise CSM virtuel » |
-| Le téléphone | attend l'essai de Julien sur un vrai iPhone (391) |
+| Le téléphone | la même conversation, depuis la décision de Julien du 2026-12-28 (« Décidé le 28 décembre ») |
 
 Le lot 4 ne publie rien qui promette la nouvelle page avant que le lot 1 soit en ligne.
 
@@ -166,6 +166,32 @@ fenêtre ouverte dans l'heure, aucun numéro relié), le marquer « fini chez Me
 `watch_whatsapp_connection` disent alors « tout est fait chez Meta : rouvrez le lien et touchez Reprendre », et Julien est
 alerté si rien n'est relié dix minutes plus tard. Relier sans que la personne revienne demande d'abord une mesure chez
 Meta (notre propre jeton atteint-il un compte partagé ?) : pas dans ce plan.
+
+## Décidé le 28 décembre
+
+Cinq réponses de Julien, dont quatre à construire. Mesure du matin, en lecture seule (détail dans `docs/prive/`) : depuis le
+25, les trois clients partis d'un téléphone par redirection, dans la console, ont relié leur numéro.
+
+1. **Le téléphone s'aligne sur la console** : les quatre gestes de « Le téléphone, à part » se font, pour l'application gardée
+   seulement. Au retour de Meta, la page relit son jeton dans l'onglet ; sans lui (autre onglet, lien échu), elle dit l'issue
+   seule et n'annonce jamais « lien expiré » à qui vient de relier son numéro. Aucun jeton n'est redonné au retour.
+2. **La page d'autorisation dit vrai** : un texte court, et la liste complète des outils, repliée, rangée par famille et tirée du
+   catalogue. Lecture seule et clients d'OpenAI (sans vente) compris.
+3. **L'e-mail « coexistence coupée » attend trente minutes** quand Meta annonce `ACCOUNT_OFFBOARDED`, que
+   `ACCOUNT_RECONNECTED` a toujours suivi dans ce qui a été mesuré ; `PARTNER_REMOVED` prévient tout de suite. La coupure
+   elle-même ne change pas.
+4. **Les outils du démarrage en tête de `tools/list`**, tirés des étapes de la mise en service (`OUTILS_DE_L_ETAPE`). Rien n'est
+   retiré ni renommé, et il n'y aura pas de seconde adresse à liste courte. Même geste dans les instructions du serveur : le
+   démarrage passe devant, dans les 512 premiers caractères qu'OpenAI demande de rendre autonomes.
+5. **La clé d'API qu'une IA se crée** : on laisse tel quel, ne pas rouvrir.
+
+Et, le même jour : « tout est fait chez Meta » ne part pas en second e-mail. **Un seul e-mail d'aide à la connexion par
+espace, en tout** ; ne pas le reproposer.
+
+Méthode : implémenteur par lot et revue humaine du diff pour 1, 2 et 3 (une garde de route, un consentement, un e-mail que la
+production envoie) ; 4 en direct (un tri, réversible, tenu par un test). Une relecture indépendante, un seul déploiement, la
+console publiée avant l'API. Les essais réels qui closent : un vrai téléphone parti du lien d'une IA, et la page d'autorisation
+lue depuis ChatGPT.
 
 ## Lot 2 : les mots, hors de la page du lien
 

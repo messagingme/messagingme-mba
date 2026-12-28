@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { OUTILS, type DepsMcp } from '../src/mcp/outils';
-import { traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
+import { OUTILS, outilsPour, type DepsMcp } from '../src/mcp/outils';
+import { OUTILS_DE_L_ETAPE } from '../src/mcp/mise-en-service';
+import { INSTRUCTIONS_MCP, instructionsMcp, traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
 import { LIGNE_DE_CREDIT_AVANT_LE_LIEN, OUTILS_DE_VENTE, PAGE_TARIFS, sansLienDeVente } from '../src/mcp/vente';
 import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
 import { estClientOpenai } from '../src/oauth/clients';
@@ -20,6 +21,39 @@ const lister = async (ctx: ContexteMcp): Promise<string[]> => {
   const rep = await traiterMessage(bouchon() as DepsMcp, ctx, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
   return (rep as { result: { tools: Array<{ name: string }> } }).result.tools.map((t) => t.name);
 };
+
+describe('le démarrage en tête de tools/list', () => {
+  const demarrage: string[] = ['get_setup_state', ...Object.values(OUTILS_DE_L_ETAPE).flat()];
+
+  it('🔴 la mise en service d’abord, dans l’ordre de ses étapes, le lien du numéro juste après l’état', async () => {
+    const noms = await lister(tout);
+    expect(noms.slice(0, 3)).toEqual(['get_setup_state', 'start_whatsapp_connection', 'watch_whatsapp_connection']);
+    expect(noms.slice(0, demarrage.length)).toEqual(demarrage);
+  });
+
+  it('🔴 rien n’est ajouté, retiré ni doublé, et le reste garde l’ordre du catalogue', async () => {
+    for (const ctx of [tout, { ...tout, sansVente: true }, { ...tout, scopes: ['mcp:read'] }, { ...tout, personne: null }]) {
+      const noms = await lister(ctx);
+      const catalogue = outilsPour(ctx).map((o) => o.nom);
+      expect([...noms].sort()).toEqual([...catalogue].sort());
+      expect(noms.filter((n) => !demarrage.includes(n))).toEqual(catalogue.filter((n) => !demarrage.includes(n)));
+      expect(noms.slice(0, noms.filter((n) => demarrage.includes(n)).length)).toEqual(demarrage.filter((n) => catalogue.includes(n)));
+    }
+  });
+});
+
+describe('les 512 premiers caractères des instructions se suffisent', () => {
+  // OpenAI (« custom MCP server ») : « Keep the first 512 characters self-contained ». Le texte d'une agence s'ajoute après.
+  it('🔴 le démarrage, la règle de réponse et l’attente y sont, texte commun comme texte d’OpenAI, plafonds dits ou non', () => {
+    for (const o of [{}, { sansPlafonds: true }, { sansOffre: true }, { sansOffre: true, sansPlafonds: true }]) {
+      const debut = instructionsMcp(Date.UTC(2027, 0, 5), o).slice(0, 512);
+      for (const mot of ['get_setup_state is the starting point: it tells what is done and the next step.', 'list_conversations, then get_conversation', '24-hour customer service window is open before any reply is attempted.', 'wait_for_messages']) {
+        expect(debut, JSON.stringify(o)).toContain(mot);
+      }
+      expect(debut.indexOf('get_setup_state')).toBeLessThan(debut.indexOf('list_conversations'));
+    }
+  });
+});
 
 describe('qui est un client d’OpenAI', () => {
   it('la fiche d’identité ou l’adresse de retour chez openai.com ou chatgpt.com, sous-domaines compris', () => {
