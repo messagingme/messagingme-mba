@@ -100,7 +100,8 @@ production depuis le 2026-12-25 ; le lot 4 (l'aide et le site) est poussé le 26
   coupure à trente minutes, le démarrage en tête de la liste des outils. Restent leurs essais réels (456 et 457) ;
 - **le changement de formule par une IA au clic d'un administrateur** (Solo vers Pro, Pro vers Solo) : en production le 28 décembre
   (`60884c372`, run 52336065973), puis simplifié le soir : de Solo à Pro, l'IA donne une page de Stripe et attend elle-même le paiement
-  (`get_plan`, `attendre_formule`). Restent son déploiement, son essai réel (458), avec une vraie carte, et les jaunes (`todo.md`) ;
+  (`get_plan`, `attendre_formule`), en production le soir même (`25fe40d63`, run 52386215071, plugin 0.3.169). Restent son essai réel
+  (458), avec une vraie carte, et les jaunes (`todo.md`) ;
 - **« Quand Meta a fini et que notre page ne le sait pas »** : en production le 2026-12-27 (`3e19f6761`, run 52135705802) ; reste son
   essai réel (452), et ce que la relecture a laissé (`todo.md`) ;
 - **l'essai 391** de Julien, la connexion sur un vrai iPhone.

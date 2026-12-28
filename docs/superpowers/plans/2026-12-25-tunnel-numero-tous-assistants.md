@@ -193,7 +193,8 @@ Cinq réponses de Julien, dont quatre à construire. Mesure du matin, en lecture
    (`changer_formule`), la page Offre ne change pas. Lot à part, avec sa relecture et son essai réel.
    **Simplifié le soir même par Julien** : « l'agent IA doit donner le lien pour aller sur Stripe, le mec paye et c'est tout ». De Solo à
    Pro, `subscribe_pro` rend une page de Stripe qui montre la différence et l'encaisse, plus de page à nous ; `get_plan` avec
-   `attendre_formule` attend le paiement, pour que l'IA l'annonce d'elle-même. De Pro à Solo, rien à payer : le clic reste.
+   `attendre_formule` attend le paiement, pour que l'IA l'annonce d'elle-même. De Pro à Solo, rien à payer : le clic reste. En production
+   le 28 décembre au soir (`25fe40d63`, run 52386215071) ; reste l'essai 458, le premier vrai paiement.
 
 Et, le même jour : « tout est fait chez Meta » ne part pas en second e-mail. **Un seul e-mail d'aide à la connexion par
 espace, en tout** ; ne pas le reproposer.
