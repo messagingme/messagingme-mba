@@ -75,7 +75,7 @@ export function MarqueAgence({ tenantId, nomAgence }: { tenantId: string; nomAge
 /** Le formulaire et son aperçu ; le domaine propre s'aligne sur la même première colonne. */
 const grilleCls = 'grid gap-5 lg:grid-cols-[1fr_18rem]';
 
-/** Le domaine propre : l'agence copie un enregistrement chez son hébergeur, puis le serveur le lit et ouvre l'adresse. */
+/** Le domaine propre : l'agence copie un enregistrement chez son hébergeur, puis le serveur le lit. Il mène à son adresse neutre, où est la console. */
 function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string; cible: string; ouvert: string | null; onChange: (d: string | null) => void }) {
   const t = useT();
   const confirmer = useConfirmation();
@@ -97,7 +97,7 @@ function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string
   const retirer = async (): Promise<void> => {
     if (!(await confirmer({
       titre: t('Retirer votre domaine ?', 'Remove your domain?'),
-      message: t(`${ouvert} n’ouvrira plus la console. Vos clients y entreront par ${cible}.`, `${ouvert} will no longer open the console. Your clients will enter through ${cible}.`),
+      message: t(`${ouvert} ne mènera plus à votre console. Vos clients y entreront par ${cible}.`, `${ouvert} will no longer lead to your console. Your clients will enter through ${cible}.`),
       confirmer: t('Retirer', 'Remove'),
     }))) return;
     await jouer(async () => { await retirerDomaine(tenantId); return null; });
@@ -109,18 +109,19 @@ function DomainePropre({ tenantId, cible, ouvert, onChange }: { tenantId: string
       {ouvert ? (
         <>
           <p className="text-sm text-ink-500">
-            {t('Vos clients entrent par', 'Your clients enter through')} <a href={`https://${ouvert}`} target="_blank" rel="noreferrer" className="font-medium text-brand-600 underline">{ouvert}</a>.
+            {t('Vos clients ouvrent', 'Your clients open')} <a href={`https://${ouvert}`} target="_blank" rel="noreferrer" className="font-medium text-brand-600 underline">{ouvert}</a>
+            {' '}{t(`et arrivent sur ${cible}, où ils se connectent.`, `and land on ${cible}, where they sign in.`)}
             {' '}{t('S’il vient d’être ouvert, il répond dans la minute.', 'If you just opened it, it answers within a minute.')}
           </p>
           <p className="text-sm text-ink-500">
-            {t(`L’adresse ${cible} marche toujours : gardez l’enregistrement en place chez votre hébergeur.`, `The address ${cible} still works: keep the record in place at your provider.`)}
-            {' '}{t('Les invitations et les mots de passe oubliés passent par elle.', 'Invitations and forgotten passwords go through it.')}
+            {t('Gardez l’enregistrement en place chez votre hébergeur.', 'Keep the record in place at your provider.')}
+            {' '}{t(`Les invitations et les mots de passe oubliés mènent directement à ${cible}.`, `Invitations and forgotten passwords lead straight to ${cible}.`)}
           </p>
           <Bouton type="button" variante="secondaire" enCours={busy} disabled={busy} onClick={() => { void retirer(); }}>{t('Retirer mon domaine', 'Remove my domain')}</Bouton>
         </>
       ) : (
         <>
-        <p className="text-sm text-ink-500">{t(`Facultatif. Sans lui, vos clients entrent par ${cible}.`, `Optional. Without it, your clients enter through ${cible}.`)}</p>
+        <p className="text-sm text-ink-500">{t(`Facultatif. Votre adresse mènera vos clients à ${cible}, où ils se connectent.`, `Optional. Your address will take your clients to ${cible}, where they sign in.`)}</p>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (propre !== '' && !busy) void jouer(async () => (await ouvrirDomaine(tenantId, propre)).domainePropre); }}>
           <div>
             <label htmlFor="domaine-nom" className="mb-1 block text-xs font-medium text-ink-500">{t('L’adresse que vos clients ouvriront', 'The address your clients will open')}</label>

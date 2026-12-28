@@ -7,7 +7,7 @@ import { FakeQueue } from './fake-queue';
 /** LA MARQUE D'UNE ADRESSE D'AGENCE (0377), par la route publique. La base : `tests/integration/marque-agence.integration.test.ts`. */
 const LOGO = { bytes: Buffer.from([0x89, 0x50]), mime: 'image/png' as const };
 const CODE = 'a'.repeat(32);
-const PAUL = { agenceId: 'g1', nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', domainePropre: 'app.paul.fr', logo: `/marque/logo/${CODE}.png`, icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: null };
+const PAUL = { agenceId: 'g1', nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', sousDomaine: 'paul', logo: `/marque/logo/${CODE}.png`, icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: null };
 
 function monter(domaineAgences = 'agences.exemple') {
   const lus: string[] = [];
@@ -16,10 +16,9 @@ function monter(domaineAgences = 'agences.exemple') {
     server: buildServer({
       queue: new FakeQueue(),
       marquePublique: {
-        domaineAgences, estDomainePropre: async () => false,
+        domaineAgences,
         marques: {
           duSousDomaine: async (s) => { lus.push(s); return s === 'paul' ? PAUL : null; },
-          duDomainePropre: async (h) => { lus.push(h); return h === 'app.paul.fr' ? PAUL : null; },
           logo: async (c) => (c === CODE ? LOGO : null),
         },
       },
@@ -32,11 +31,11 @@ describe('la marque d’une adresse d’agence', () => {
     const m = monter();
     const lire = async (q: string) => (await m.server.inject({ method: 'GET', url: `/marque${q}` }));
     expect((await lire('?hote=Paul.agences.exemple')).json()).toEqual({
-      marque: { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: `/marque/logo/${CODE}.png`, icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: null, domainePropre: 'app.paul.fr' },
+      marque: { nom: 'Agence Paul', couleur: '#0066aa', emailSupport: 'aide@paul.test', logo: `/marque/logo/${CODE}.png`, icone: null, accueil: 'Bienvenue', menuFonce: true, lienAide: null },
     });
-    expect((await lire('?hote=App.paul.fr')).body).toBe((await lire('?hote=paul.agences.exemple')).body);
     const vides = new Set<string>();
-    for (const q of ['', '?hote=', '?hote=marie.agences.exemple', '?hote=paul.autre.exemple', '?hote=agences.exemple', '?hote=x.paul.agences.exemple', '?hote=a&hote=b']) {
+    // Le domaine propre d'une agence (`app.paul.fr`) n'est la page de personne : il renvoie.
+    for (const q of ['', '?hote=', '?hote=app.paul.fr', '?hote=marie.agences.exemple', '?hote=paul.autre.exemple', '?hote=agences.exemple', '?hote=x.paul.agences.exemple', '?hote=a&hote=b']) {
       const res = await lire(q);
       expect(res.statusCode, q).toBe(200);
       vides.add(res.body);

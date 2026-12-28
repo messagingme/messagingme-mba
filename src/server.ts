@@ -1408,9 +1408,6 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const agences = originesDesAgences(deps.marquePublique?.domaineAgences ?? '');
   const origines = [...(deps.corsOrigins?.map((o) => o.trim()).filter((o) => o !== '') ?? []), ...(agences === null ? [] : [agences])];
   const pagesDeProposition = deps.propositionsPubliques !== undefined;
-  // Le domaine propre d'une agence (0383) se lit en base à la demande : seulement pour une origine qu'aucune liste ne connaît.
-  const domainePropre = agences === null ? null : (o: string) => deps.marquePublique!.estDomainePropre(o);
-  const connue = (o: string): boolean => origines.some((x) => (typeof x === 'string' ? x === o : x.test(o)));
   if (origines.length > 0 || pagesDeProposition) {
     const pourLaConsole: FastifyCorsOptions = {
       origin: origines.length > 0 ? origines : false,
@@ -1427,12 +1424,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     // lui ouvrirait toute l'API. Un seul `register`, qui choisit selon l'adresse : deux répondraient au même préalable.
     const pourLaPage: FastifyCorsOptions = { ...pourLaConsole, origin: [VITRINE], methods: ['GET', 'POST', 'OPTIONS'] };
     void app.register(cors, {
-      delegator: (req, fait) => {
-        const { origin } = req.headers;
-        if (pagesDeProposition && req.url.startsWith('/propositions/')) return fait(null, pourLaPage);
-        if (domainePropre === null || origin === undefined || connue(origin)) return fait(null, pourLaConsole);
-        domainePropre(origin).then((oui) => fait(null, oui ? { ...pourLaConsole, origin: [origin] } : pourLaConsole), () => fait(null, pourLaConsole));
-      },
+      // Le domaine propre d'une agence n'entre pas : il renvoie, aucune page n'y vit (`src/agences/domaine-propre.ts`).
+      delegator: (req, fait) => fait(null, pagesDeProposition && req.url.startsWith('/propositions/') ? pourLaPage : pourLaConsole),
     });
   }
 

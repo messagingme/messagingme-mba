@@ -8,8 +8,6 @@ export interface Marque {
   nom: string; couleur: string; emailSupport: string; logo: string | null; icone: string | null;
   /** La phrase de la page de connexion ; le menu à la couleur de l'agence ; sa page d'aide. */
   accueil: string | null; menuFonce: boolean; lienAide: string | null;
-  /** Son propre domaine (0383), en plus de son adresse neutre. */
-  domainePropre: string | null;
 }
 
 /** Figé au build, comme toute variable `NEXT_PUBLIC_*`. Vide : aucune agence n'a d'adresse, rien ne change. */
@@ -18,7 +16,7 @@ export const NOM_NEUTRE = 'Console';
 const NOTRE_NOM = 'Messaging Me';
 
 /**
- * NOS adresses ; toute AUTRE est celle d'une agence, son adresse neutre ou son propre domaine, que ce build ne peut pas connaître.
+ * NOS adresses ; toute AUTRE est celle d'une agence. Le domaine propre d'une agence, lui, renvoie avant toute page (`next.config.mjs`).
  * 🔴 Un nom inconnu tombe donc sur la console neutre, jamais sur la nôtre. ⚠️ `next.config.mjs` porte la même expression, tenue
  * égale par `web/lib/marque.test.ts`.
  */
@@ -26,10 +24,6 @@ export const NOS_HOTES = '(?:localhost|127\\.0\\.0\\.1|(?:[a-z0-9-]+\\.)*messagi
 const NOTRE_HOTE = new RegExp(`^${NOS_HOTES}$`);
 export function estAdresseDAgence(hote: string, domaine: string = DOMAINE_AGENCES): boolean {
   return domaine !== '' && hote !== '' && !NOTRE_HOTE.test(hote.toLowerCase());
-}
-/** La console ouverte sous le domaine propre d'une agence (`app.son-agence.fr`), et non sous son adresse neutre. */
-export function estDomainePropre(hote: string, domaine: string = DOMAINE_AGENCES): boolean {
-  return estAdresseDAgence(hote, domaine) && !hote.toLowerCase().endsWith(`.${domaine}`);
 }
 
 /** Une marque telle que l'API la rend ; son logo devient une adresse complète. Une réponse incomplète n'en est pas une. */
@@ -42,7 +36,6 @@ export function lireMarque(v: unknown, base: string): Marque | null {
     logo: image(m.logo), icone: image(m.icone),
     accueil: typeof m.accueil === 'string' && m.accueil !== '' ? m.accueil : null, menuFonce: m.menuFonce === true,
     lienAide: typeof m.lienAide === 'string' && m.lienAide.startsWith('https://') ? m.lienAide : null,
-    domainePropre: typeof m.domainePropre === 'string' && /^[a-z0-9.-]+$/.test(m.domainePropre) ? m.domainePropre : null,
   };
 }
 

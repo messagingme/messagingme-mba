@@ -112,12 +112,13 @@ describe('GET /embedded-signup/retour', () => {
     expect(lieu(await panne.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${etat()}` }))).toBe('https://console.exemple.test/connecter-whatsapp?connexion=ok');
   });
 
-  it('🔴 parti du domaine propre de l’agence, il y revient ; un état qui y glisse autre chose qu’un texte ne vaut rien', async () => {
+  it('🔴 aucun retour ne mène hors de nos adresses : un état d’avant, signé avec un domaine propre, ramène à la console de l’espace', async () => {
     const chez = monter(undefined, true, () => 'https://paul.agences.exemple');
-    const parti = encodeURIComponent(signerEtat(SECRET, { ...E, depuis: 'https://app.paul.fr' }));
-    expect(lieu(await chez.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${parti}` }))).toBe('https://app.paul.fr/connecter-whatsapp?connexion=ok');
-    expect(lireEtat(SECRET, signerEtat(SECRET, { ...E, depuis: null }))?.o).toBeUndefined();
-    expect(lireEtat(SECRET, signerEtat(SECRET, { ...E, depuis: 1 as never }))).toBeNull();
+    const [charge] = signerEtat(SECRET, E).split('.');
+    const avecDepart = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(charge!, 'base64url').toString()), o: 'https://app.paul.fr' })).toString('base64url');
+    const signe = `${avecDepart}.${createHmac('sha256', SECRET).update(`es-redirection.v1.${avecDepart}`).digest('base64url')}`;
+    expect(lireEtat(SECRET, signe)).not.toBeNull();
+    expect(lieu(await chez.app.inject({ method: 'GET', url: `/embedded-signup/retour?code=C&state=${encodeURIComponent(signe)}` }))).toBe('https://paul.agences.exemple/connecter-whatsapp?connexion=ok');
   });
 
   it('🔴 un état faux ou absent : rien n’est relié, la console dit « lien invalide »', async () => {

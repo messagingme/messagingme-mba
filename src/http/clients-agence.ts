@@ -21,14 +21,16 @@ import { inviterMembre, lireInvitation, type DepsInvitation } from './users';
  * marchands. Administrateurs seulement.
  */
 export interface ClientsAgenceRouteDeps extends DepsGestesAgence {
-  agences: DepsGestesAgence['agences'] & Pick<PgAgencesStore, 'marchands' | 'domainePropre' | 'poserDomainePropre'>;
+  agences: DepsGestesAgence['agences'] & Pick<PgAgencesStore, 'marchands' | 'domainePropre' | 'domainePris' | 'poserDomainePropre'>;
   /** La marque de l'agence (0377) : elle la publie elle-même, `/ops` peut la retirer. */
   marques: Pick<PgMarquesStore, 'deAgences' | 'proposer' | 'valider'>;
   /** Le domaine des adresses d'agence (`DOMAINE_AGENCES`), `''` : aucun. */
   domaineAgences: string;
   /** Ouvre `<agence>.<domaine>` sur la console (`src/agences/vercel.ts`). Sans domaine, rien à ouvrir : jamais appelée. */
   ouvrirAdresse(nom: string): Promise<boolean>;
-  /** Ferme un domaine propre quitté. Au mieux : un échec est au journal, la console n'y reconnaît déjà plus l'agence. */
+  /** Fait RENVOYER un domaine propre vers l'adresse neutre de l'agence (`src/agences/vercel.ts`) : aucune page n'y est servie. */
+  renvoyerAdresse(nom: string, vers: string): Promise<boolean>;
+  /** Ferme un domaine propre quitté. Au mieux : un échec est au journal, et ce qui reste ne fait que renvoyer. */
   fermerAdresse(nom: string): Promise<void>;
   /** Le DNS de ce domaine mène-t-il à cette adresse ? (`src/agences/domaine-propre.ts`) */
   meneA?: typeof meneA;
@@ -113,6 +115,13 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     if (r === 'inconnu') return refuser(reply, CLIENT_INCONNU);
     if (r === 'changee') return refuser(reply, MARQUE_CHANGEE);
     if (r === 'prise') return refuser(reply, ADRESSE_PRISE);
+    // Une adresse neuve : son domaine propre renvoyait vers l'ancienne, qu'une autre agence peut désormais prendre.
+    if (deps.domaineAgences !== '' && avant.validee?.sousDomaine !== marque.sousDomaine) {
+      const propre = await deps.agences.domainePropre(agence.id);
+      if (propre !== null && !(await deps.renvoyerAdresse(propre, adresse))) {
+        deps.prevenir(`Le domaine ${propre} de l’agence « ${agence.nom} » ne renvoie pas vers sa nouvelle adresse ${adresse} (la raison est au journal) : à corriger chez Vercel.`);
+      }
+    }
     await journal(tenant, req, 'agence.marque_publiee', { kind: 'tenant', id: tenant }, { sousDomaine: marque.sousDomaine, couleur: marque.couleur });
     // La même marque réenregistrée ne prévient pas ; un nom, une adresse ou un logo neufs, si : l'équipe les regarde après coup.
     const apres = await lire();
@@ -123,8 +132,11 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
   }, lourd);
 
   /**
-   * Le domaine propre de l'agence (0383), écrit seulement une fois son DNS lu et son nom ouvert : une adresse rangée est une
-   * adresse qui marche. L'adresse neutre reste ouverte à côté.
+   * Le domaine propre de l'agence (0383), écrit seulement une fois son DNS lu et son renvoi posé : une adresse rangée est une
+   * adresse qui marche. Il renvoie vers l'adresse neutre, où est la console.
+   *
+   * 🔴 « Pris » se lit AVANT Vercel : une agence qui reprend l'ancien sous-domaine d'une autre passe la preuve du DNS de cette
+   * autre, et changerait où mène son domaine avant que la base ne la refuse.
    */
   poser('PUT', '/domaine', async ({ tenant, agence }, req, reply) => {
     if (deps.domaineAgences === '') return refuser(reply, CLIENT_INCONNU);
@@ -134,8 +146,9 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     const servie = (await deps.marques.deAgences([agence.id])).get(agence.id)!.validee;
     if (servie === null) return refuser(reply, MARQUE_D_ABORD);
     const cible = `${servie.sousDomaine}.${deps.domaineAgences}`;
+    if (await deps.agences.domainePris(agence.id, domaine)) return refuser(reply, DOMAINE_PRIS);
     if (!(await (deps.meneA ?? meneA)(domaine, cible))) return refuser(reply, DNS_ABSENT);
-    if (!(await deps.ouvrirAdresse(domaine))) {
+    if (!(await deps.renvoyerAdresse(domaine, cible))) {
       deps.prevenir(`Le domaine ${domaine} de l’agence « ${agence.nom} » ne s’ouvre pas chez Vercel, alors que son DNS est bon (la raison est au journal).`);
       return refuser(reply, DOMAINE_FERME);
     }
@@ -144,7 +157,7 @@ export function registerClientsAgence(app: FastifyInstance, deps: ClientsAgenceR
     if (r.avant !== null && r.avant !== domaine) await deps.fermerAdresse(r.avant);
     if (r.avant !== domaine) {
       await journal(tenant, req, 'agence.domaine_ouvert', { kind: 'tenant', id: tenant }, { domaine });
-      deps.prevenir(`L’agence « ${agence.nom} » ouvre sa console sous ${domaine}.`);
+      deps.prevenir(`L’agence « ${agence.nom} » fait mener ${domaine} à sa console, ${cible}.`);
     }
     return reply.code(200).send({ domainePropre: domaine });
   }, lourd);

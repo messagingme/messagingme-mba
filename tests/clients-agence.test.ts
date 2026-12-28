@@ -20,7 +20,7 @@ const [AGENCE, AUTRE_AGENCE, MARCHAND, MARCHAND_DE_L_AUTRE, DIRECT, INVENTE] = [
 /** Qui appartient à qui : l'espace marchand et l'espace de son agence. */
 const RATTACHES: Record<string, string> = { [MARCHAND]: AGENCE, [MARCHAND_DE_L_AUTRE]: AUTRE_AGENCE };
 
-function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean; sansLigne?: boolean; avecCarte?: boolean; pro?: boolean } = {}) {
+function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number; ouverture?: boolean; validation?: 'inconnu' | 'changee' | 'prise'; dns?: boolean; pris?: boolean; renvoi?: boolean; sansLigne?: boolean; avecCarte?: boolean; pro?: boolean } = {}) {
   const agences = new Map<string, Agence>([AGENCE, AUTRE_AGENCE].map((t) => [t, {
     id: `g-${t}`, tenantId: t, nom: 'Agence', plafondFree: o.plafondFree ?? 20, suspendueLe: o.suspendue ? '2026-12-22T00:00:00.000Z' : null, options: [],
   }]));
@@ -63,6 +63,7 @@ function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number;
       },
       reglerIa: async (id, client, ia) => { ecrits.push(`ia ${id} ${client} ${JSON.stringify(ia)}`); return { avant: 'aucune' }; },
       domainePropre: async () => domainePropre,
+      domainePris: async () => o.pris === true,
       poserDomainePropre: async (id, d) => {
         if (o.pris) return 'pris';
         gestes.push(`ranger ${id} ${d ?? '-'}`);
@@ -86,6 +87,7 @@ function monter(o: { suspendue?: boolean; manque?: number; plafondFree?: number;
       },
     },
     ouvrirAdresse: async (nom) => { gestes.push(`ouvrir ${nom}`); return o.ouverture ?? true; },
+    renvoyerAdresse: async (nom, vers) => { gestes.push(`renvoyer ${nom} ${vers}`); return o.renvoi ?? true; },
     fermerAdresse: async (nom) => { gestes.push(`fermer ${nom}`); },
     meneA: async (d, c) => { gestes.push(`dns ${d} ${c}`); return o.dns ?? true; },
     domaineAgences: 'agences.exemple',
@@ -440,7 +442,7 @@ describe('les clients d’une agence', () => {
     expect((await appeler(a, PROPOSER, AGENCE, '', MARQUE)).statusCode).toBe(200);
     m.gestes.length = 0;
     expect((await poser('app.paul.fr')).json()).toEqual({ domainePropre: 'app.paul.fr' });
-    expect(m.gestes).toEqual(['dns app.paul.fr paul.agences.exemple', 'ouvrir app.paul.fr', `ranger g-${AGENCE} app.paul.fr`]);
+    expect(m.gestes).toEqual(['dns app.paul.fr paul.agences.exemple', 'renvoyer app.paul.fr paul.agences.exemple', `ranger g-${AGENCE} app.paul.fr`]);
     expect((await poser('chat.paul.fr')).statusCode).toBe(200);
     expect(m.gestes.at(-1)).toBe('fermer app.paul.fr');
     expect((await poser('chat.paul.fr')).statusCode).toBe(200);
@@ -458,16 +460,36 @@ describe('les clients d’une agence', () => {
       await appeler(a, PROPOSER, AGENCE, '', MARQUE);
       const r = await appeler(a, DOMAINE, AGENCE, '', { domaine });
       expect([r.statusCode, r.json().code]).toEqual([code ? 409 : 400, code]);
-      expect(m.gestes.filter((g) => g.startsWith('ranger'))).toEqual([]);
+      // 🔴 Ni rangé, ni touché chez Vercel : le domaine d'une autre agence garde son renvoi à elle.
+      expect(m.gestes.filter((g) => /^(ranger|renvoyer)/.test(g))).toEqual([]);
       await a.f.close();
     }
-    const m = monter();
-    const a = await app({ ...m.deps, ouvrirAdresse: async (n) => n !== 'app.paul.fr' }, AGENCE);
+    const m = monter({ renvoi: false });
+    const a = await app(m.deps, AGENCE);
     await appeler(a, PROPOSER, AGENCE, '', MARQUE);
     expect((await appeler(a, DOMAINE, AGENCE, '', { domaine: 'app.paul.fr' })).json()).toMatchObject({ code: 'domaine_non_ouvert' });
     expect(m.gestes.some((g) => g.startsWith('ranger'))).toBe(false);
     expect(m.prevenus.at(-1)).toContain('app.paul.fr');
     await a.f.close();
+  });
+
+  it('🔴 l’agence change d’adresse : son domaine propre renvoie vers la neuve, une fois celle-ci en ligne ; un échec prévient l’équipe', async () => {
+    for (const renvoi of [true, false]) {
+      const m = monter({ renvoi: true });
+      const a = await app(m.deps, AGENCE);
+      await appeler(a, PROPOSER, AGENCE, '', MARQUE);
+      expect((await appeler(a, DOMAINE, AGENCE, '', { domaine: 'app.paul.fr' })).statusCode).toBe(200);
+      m.gestes.length = 0;
+      m.prevenus.length = 0;
+      // La même adresse réenregistrée ne touche à rien.
+      expect((await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, couleur: '#aa0066' })).statusCode).toBe(200);
+      expect(m.gestes.some((g) => g.startsWith('renvoyer'))).toBe(false);
+      m.deps.renvoyerAdresse = async (nom, vers) => { m.gestes.push(`renvoyer ${nom} ${vers}`); return renvoi; };
+      expect((await appeler(a, PROPOSER, AGENCE, '', { ...MARQUE, sousDomaine: 'paul-et-fils' })).statusCode).toBe(200);
+      expect(m.gestes.map((g) => g.split(' ').slice(0, 3).join(' ')).slice(-3)).toEqual(['ouvrir paul-et-fils.agences.exemple', expect.stringMatching(/^valider /), 'renvoyer app.paul.fr paul-et-fils.agences.exemple']);
+      expect(m.prevenus.some((t) => t.includes('app.paul.fr') && t.includes('paul-et-fils.agences.exemple'))).toBe(!renvoi);
+      await a.f.close();
+    }
   });
 
   it('le mot de l’agence part quand ELLE invite, jamais quand un membre du client en invite un autre', async () => {

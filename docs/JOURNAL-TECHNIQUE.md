@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : le domaine propre d'une agence renvoie, il ne sert plus la console
+
+Suite de l'audit de sécurité du 2026-12-26, décision de Julien (version « A » : renvoyer, plutôt que borner la session à l'agence). Sans
+migration. Aucune agence n'avait encore posé de domaine propre (relu chez Vercel le jour même) : rien à reprendre.
+
+- **Avant.** `app.son-agence.fr` servait la console, avec sa session, à côté de l'adresse neutre. Le code refusait déjà d'y envoyer un lien à
+  jeton, parce que le DNS de ce nom est à l'agence ; la session, elle, y vivait.
+- **Maintenant, trois gardes, chacune seule suffisante.** Le renvoi 307 chez Vercel, posé dans le même appel que le nom et relu dans la réponse
+  (`renvoyerAdresse`) ; la première règle de `redirects()` de la console, qui renvoie tout hôte que nous ne tenons pas ; le CORS, qui ne lit plus
+  aucun domaine en base. 307 et pas 308 : un navigateur garde un 308, et une agence peut changer d'adresse.
+- **Un détournement évité en route.** Une agence qui change de sous-domaine libère l'ancien ; celle qui le reprend passait la preuve du DNS de
+  la première, dont le CNAME y mène encore. Sans effet tant que « prise » se lisait à l'écriture en base ; avec un renvoi posé AVANT, elle aurait
+  changé où mène le domaine de l'autre. « Pris par une autre » se lit désormais avant Vercel (`domainePris`), et le renvoi suit l'agence quand
+  elle change d'adresse.
+- **Ce qui disparaît avec lui.** Tout ce qui n'existait que pour une session ouverte là : la lecture des domaines propres en base
+  (`estDomainePropre`, `duDomainePropre`), le détour par `/brancher?retour=console` pour connecter un numéro sur ordinateur (`lienDePage`), le
+  domaine de départ dans l'état signé du retour de Meta. Sous l'adresse neutre, la connexion se fait comme partout.
+- **Ce que l'agence y perd.** Ses clients tapent son adresse et voient ensuite l'adresse neutre dans leur navigateur. L'écran « Ma marque » le dit
+  avant qu'elle le pose.
+- **Déploiement.** La console part au push, l'API après : entre les deux, un domaine posé par l'ancienne API entrerait dans le projet sans renvoi
+  chez Vercel ; la règle de la console le renvoie quand même, vers `connexion.<domaine>`, sans la marque.
+- **Tests** : le renvoi chez Vercel (neuf, déjà là, sans renvoi, vers une autre), les routes, le changement d'adresse, le CORS, la règle de la
+  console sur des hôtes ressemblants, et le vrai serveur Next (`web/e2e/marque-console.spec.ts`).
+
 ## 2026-12-28 : la réception des e-mails ouverte chez Cloudflare, et un Worker que notre propre API refusait
 
 Julien a fait les gestes de `DEPLOY.md` (« La réception des e-mails ») sur les deux zones, puis posé le secret du conteneur à

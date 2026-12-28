@@ -32,11 +32,10 @@ if (domaineAgences !== '' && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domaineAgences)
   throw new Error('NEXT_PUBLIC_DOMAINE_AGENCES : un nom de domaine nu est attendu');
 }
 const apiNeutre = `https://api.${domaineAgences}`;
-/**
- * NOS adresses (`NOS_HOTES`, `lib/marque.ts`) : une règle d'agence vaut partout AILLEURS (`missing`), son domaine propre compris, que ce
- * build ne peut pas connaître.
- */
+/** NOS adresses (`NOS_HOTES`, `lib/marque.ts`) : une règle d'agence vaut partout AILLEURS (`missing`). */
 const chezNous = [{ type: 'host', value: '(?:localhost|127\\.0\\.0\\.1|(?:[a-z0-9-]+\\.)*messagingme\\.app|[a-z0-9-]+\\.vercel\\.app)' }];
+/** Nos adresses et celles du domaine des agences, un seul niveau : tout ce que NOUS tenons. */
+const tenuesParNous = [{ type: 'host', value: `(?:${chezNous[0].value}|[a-z0-9-]+\\.${domaineAgences.replaceAll('.', '\\.')})` }];
 
 const nextConfig = {
   // Build autonome pour un conteneur léger (server.js + deps minimales).
@@ -160,6 +159,12 @@ const nextConfig = {
    */
   async redirects() {
     return [
+      // 🔴 AUCUNE PAGE NE SE SERT SOUS UN NOM QUE NOUS NE TENONS PAS, le domaine propre d'une agence (0383) compris : une session vit
+      // dans le stockage de l'adresse qui l'a ouverte, et le DNS de celle-là est à un tiers. Vercel y renvoie déjà vers l'adresse de
+      // l'agence (`src/agences/vercel.ts`) ; ceci tient sans lui, vers l'adresse neutre commune. EN PREMIER : la première règle gagne.
+      ...(domaineAgences === '' ? [] : [
+        { source: '/:path*', missing: tenuesParNous, destination: `https://connexion.${domaineAgences}/:path*`, permanent: false },
+      ]),
       { source: '/outils', destination: '/mba/parametres?tab=outils', permanent: false },
       { source: '/agents/credit', destination: '/offre?tab=credit', permanent: false },
       { source: '/parametres/credit', destination: '/offre?tab=credit', permanent: false },

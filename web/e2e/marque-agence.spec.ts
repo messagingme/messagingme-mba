@@ -46,7 +46,7 @@ test('🔴 l’agence publie sa marque : son logo part en PNG, un refus du serve
     icone: expect.stringMatching(/^data:image\/png;base64,/), accueil: 'Bienvenue chez Paul', invitation: 'À demain !', menuFonce: true, lienAide: 'https://paul.test/aide' });
 });
 
-test('🔴 son propre domaine : l’enregistrement à copier, un DNS pas encore visible, puis ouvert, et retiré après confirmation', async ({ page }) => {
+test('🔴 son propre domaine : l’enregistrement à copier, un DNS pas encore visible, puis ouvert vers l’adresse neutre, et retiré après confirmation', async ({ page }) => {
   const envois: string[] = [];
   let pret = false;
   await page.addInitScript(() => window.localStorage.setItem('mba.session', JSON.stringify({ token: 'j', email: 'paul@e2e.test', role: 'admin', tenantId: 't-agence' })));
@@ -65,6 +65,7 @@ test('🔴 son propre domaine : l’enregistrement à copier, un DNS pas encore 
   });
   await page.goto('/clients/marque');
   const bloc = page.getByTestId('domaine-propre');
+  await expect(bloc).toContainText('Votre adresse mènera vos clients à paul.agences.exemple, où ils se connectent.');
   await expect(bloc.getByTestId('domaine-ouvrir')).toBeDisabled();
   await bloc.getByLabel('L’adresse que vos clients ouvriront').fill('App.paul.fr');
   await expect(bloc.getByTestId('domaine-dns')).toContainText('app.paul.fr');
@@ -74,6 +75,7 @@ test('🔴 son propre domaine : l’enregistrement à copier, un DNS pas encore 
   pret = true;
   await bloc.getByTestId('domaine-ouvrir').click();
   await expect(bloc.getByRole('link', { name: 'app.paul.fr' })).toHaveAttribute('href', 'https://app.paul.fr');
+  await expect(bloc).toContainText('et arrivent sur paul.agences.exemple, où ils se connectent.');
   await bloc.getByRole('button', { name: 'Retirer mon domaine' }).click();
   await page.getByTestId('confirmation-oui').click();
   await expect(bloc.getByTestId('domaine-ouvrir')).toBeVisible();

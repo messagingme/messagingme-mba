@@ -6206,12 +6206,9 @@ l'écran et en Telegram, boucle de purge bornée. Restent :
   après un 409 `deja_detache` ou `detachement`, l'écran ne recharge pas la carte ; après un succès, les KPIs de l'Accueil
   ne se rechargent pas.
 
-## 🟡 Lot 16, le SDK publié : trois décisions à faire valider par Julien (2026-10-10)
+## 🟡 Lot 16, le SDK publié : deux décisions à faire valider par Julien (2026-10-10)
 
 - **Node 20 au minimum, licence MIT au nom de SmartLink** : posées sans lui dans `sdk/package.json` et `sdk/LICENSE`.
-- **Réserver la portée npm `@messagingme`** (une organisation npm gratuite, rien à y publier) : un `npm i @messagingme/sdk`
-  tapé par erreur ne doit jamais trouver le paquet d'un tiers. Le SDK s'installe depuis GitHub
-  (`messagingme/messagingme-sdk`) ; une nouvelle version se publie à la main après le `up` de l'API (`DEPLOY.md`).
 
 ## 🟡 Lot 17, la doc pour développeurs : ce qui reste hors périmètre (2026-10-12)
 

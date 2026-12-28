@@ -77,7 +77,7 @@ export interface MarqueAgence { proposee: VersionMarque | null; validee: Version
 export const lireMarque = (tenantId: string): Promise<MarqueAgence> => request<MarqueAgence>(`/tenants/${tenantId}/clients/marque`);
 export const publierMarque = (tenantId: string, m: SaisieMarque): Promise<Omit<MarqueAgence, 'domaine'>> =>
   ecrire(`/tenants/${tenantId}/clients/marque`, 'PUT', m);
-/** Le domaine propre de l'agence (0383) : le serveur lit son DNS et l'ouvre, ou dit ce qui manque. */
+/** Le domaine propre de l'agence (0383) : le serveur lit son DNS et le fait mener à son adresse neutre, ou dit ce qui manque. */
 export const ouvrirDomaine = (tenantId: string, domaine: string): Promise<{ domainePropre: string }> =>
   ecrire(`/tenants/${tenantId}/clients/domaine`, 'PUT', { domaine });
 export const retirerDomaine = (tenantId: string): Promise<unknown> => request(`/tenants/${tenantId}/clients/domaine`, { method: 'DELETE' });

@@ -2,12 +2,17 @@ import { resolveCname } from 'node:dns/promises';
 import { z } from 'zod';
 
 /**
- * LE DOMAINE PROPRE D'UNE AGENCE (0383) : `app.son-agence.fr` ouvre la console de ses clients, EN PLUS de son adresse neutre.
+ * LE DOMAINE PROPRE D'UNE AGENCE (0383) : `app.son-agence.fr` mène ses clients à son adresse neutre, où est la console.
+ *
+ * 🔴 Il RENVOIE, il ne sert aucune page (2026-12-28) : son DNS est à l'agence, elle peut le faire pointer ailleurs ou laisser
+ * expirer le domaine, et une session vit dans le stockage de l'adresse qui l'a ouverte. Trois gardes le tiennent, chacune seule
+ * suffisante : le renvoi chez Vercel (`renvoyerAdresse`), celui de la console pour tout hôte qui n'est pas à nous
+ * (`web/next.config.mjs`), et le CORS, qui ne connaît que nos adresses et celles du domaine des agences.
  *
  * 🔴 Son CNAME mène à l'adresse neutre de CETTE agence : le même enregistrement branche le domaine et prouve à qui il est. Mener à
  * « chez nous » ne suffirait pas, une autre agence prendrait un domaine dont le DNS vient d'être posé.
  *
- * 🔴 On y ENTRE, on n'y ENVOIE jamais : aucun lien à jeton (invitation, mot de passe) n'y mène, son DNS est à elle (`adresses.ts`).
+ * 🔴 On n'y ENVOIE jamais : aucun lien à jeton (invitation, mot de passe) n'y mène (`adresses.ts`).
  */
 
 /** Un nom sous un de ces domaines est à nous, ou à notre hébergeur : aucune agence ne le prend. */

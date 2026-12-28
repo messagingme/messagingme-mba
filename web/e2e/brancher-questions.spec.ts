@@ -171,12 +171,6 @@ test.describe('sur un téléphone', () => {
     await ouvrir(page, '/brancher', {}, { mode: 'coexistence' });
     await expect(page.getByTestId('conseil-ordinateur')).toContainText('Demandez à votre IA, depuis votre ordinateur');
   });
-
-  test('🔴 venu de la console d’une agence : rouvrir sa console sur l’ordinateur, jamais « votre IA »', async ({ page }) => {
-    await ouvrir(page, '/brancher', {}, { mode: 'coexistence' }, '?retour=console');
-    await expect(page.getByTestId('conseil-ordinateur')).toContainText('Ouvrez votre console sur votre ordinateur et recommencez-y la connexion');
-    await expect(page.getByTestId('conseil-ordinateur')).not.toContainText('votre IA');
-  });
 });
 
 test.describe('la ligne de crédit déjà payée', () => {
