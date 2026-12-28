@@ -8057,16 +8057,18 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   `VERCEL_EQUIPE` sur l'API seule. Avant de le poser : le domaine est rattaché à l'équipe Vercel, son joker DNS y mène, et
   `connexion.<domaine>` est ouverte à la main dans le projet (aucun code ne l'ouvre). Côté console, `NEXT_PUBLIC_DOMAINE_AGENCES`, figée au build, choisit l'API neutre (`baseDeLaPage`,
   `web/lib/http.ts`) et la politique de sécurité des pages d'agence (`web/next.config.mjs`) : elle porte la même valeur.
-- **Le domaine propre d'une agence** (0383, `agences.domaine_propre`) s'AJOUTE à son adresse neutre. Il n'est rangé qu'une fois son CNAME lu
-  vers l'adresse neutre de CETTE agence (`meneA`, `src/agences/domaine-propre.ts` : le même enregistrement branche et prouve), puis le nom
-  ouvert chez Vercel. 🔴 On y ENTRE, on n'y envoie JAMAIS un lien qui porte un jeton (invitation, mot de passe) : son DNS est à l'agence, qui
-  lirait le jeton et entrerait dans tous les espaces de la personne. Ces liens partent à l'adresse neutre, et les liens distribués
-  (`/r/`, `/m/`, `/w/`) restent sous `api.<DOMAINE_AGENCES>`. Le CORS le reconnaît en base (`estDomainePropre`, une demi-minute de cache), et
-  une base muette ne ferme que lui. Côté console, tout hôte qui n'est pas un des NÔTRES (`NOS_HOTES`, `web/lib/marque.ts`, et la
-  même expression dans `web/next.config.mjs`) est celui d'une agence : ⚠️ un nouveau nom de notre console s'y ajoute d'abord, sinon elle s'y
-  affiche neutre. Meta n'accepte que des adresses déclarées : sur ordinateur, la connexion du numéro passe par `/brancher` sous
-  l'adresse neutre (`lienDePage`), qui ramène au domaine lu dans la marque ; sur téléphone, la redirection s'en passe, et l'état signé retient le domaine
-  d'où l'on part.
+- 🔴 **Le domaine propre d'une agence RENVOIE, il ne sert aucune page** (0383, `agences.domaine_propre`) : `app.son-agence.fr` mène à son
+  adresse neutre, où est la console. Son DNS est à elle, et une session vit dans le stockage de l'adresse qui l'a ouverte : ouverte là, elle
+  serait lisible par qui tient ce DNS, et elle ouvre tous les espaces de la personne. Trois gardes, chacune seule suffisante : le renvoi (307)
+  posé chez Vercel dans le même appel que le nom (`renvoyerAdresse`, `src/agences/vercel.ts`) ; la première règle de `redirects()`
+  (`web/next.config.mjs`), qui renvoie à `connexion.<domaine>` tout hôte qui n'est ni un des nôtres ni un nom du domaine des agences ; le CORS,
+  qui ne connaît que nos adresses et celles-là. ⚠️ Un nouveau nom de notre console s'ajoute donc d'abord à `NOS_HOTES` (`web/lib/marque.ts`,
+  et la même expression dans `web/next.config.mjs`), sinon il renvoie au lieu de répondre.
+  Le domaine n'est rangé qu'une fois son CNAME lu vers l'adresse neutre de CETTE agence (`meneA`, `src/agences/domaine-propre.ts` : le même
+  enregistrement branche et prouve), puis son renvoi posé et relu. « Pris par une autre » se lit AVANT Vercel (`domainePris`) : qui reprend
+  l'ancien sous-domaine d'une agence passe la preuve du DNS de cette agence. Une agence qui change de sous-domaine voit son renvoi suivre, une
+  fois la neuve en ligne ; un échec prévient l'équipe. Aucun lien distribué n'y mène : ceux à jeton partent à l'adresse neutre, `/r/`, `/m/` et
+  `/w/` restent sous `api.<DOMAINE_AGENCES>`.
 - 🔴 **La console d'une agence ne dit jamais notre nom.** `MarqueProvider` (`web/lib/marque-contexte.tsx`) lit la marque de l'adresse,
   puis celle de l'espace ouvert, et `useT` comme `dire` remplacent notre nom par celui de l'agence : c'est le seul endroit, un texte
   écrit hors de `t(...)` y échappe et `tests/web-marque-agence.test.ts` le refuse. `useTEcranTiers` garde notre nom quand le texte

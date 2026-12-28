@@ -461,11 +461,3 @@ test('sur un ordinateur, pas de conseil de l’ordinateur', async ({ page }) => 
   await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeVisible();
   await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
 });
-
-test('venue de la console d’une agence (`?retour=console`), la page ne parle d’aucune IA ; son retour : `marque-console.spec.ts`', async ({ page }) => {
-  await simuler(page, { connecte: true });
-  await page.goto(`/brancher?retour=console#${jeton('apporte')}`, { referer: 'https://hostile.test/' });
-  await expect(page.getByTestId('brancher-connecte')).toContainText('retournez dans votre console');
-  await expect(page.locator('main')).not.toContainText(/Claude|votre IA/);
-  await expect(page.getByTestId('brancher-retour')).toHaveCount(0);
-});

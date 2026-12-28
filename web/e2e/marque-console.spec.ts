@@ -213,28 +213,20 @@ for (const [forme, largeur, attendu] of [['carré', 40, true], ['large, qui port
   });
 }
 
-test('🔴 sous le domaine propre d’une agence, la même console : sa marque et l’API neutre', async ({ page }) => {
-  const PROPRE = 'http://app.paul.localhost:3000';
-  const demandes = await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
-  const reponse = await page.goto(`${PROPRE}/login`);
-  expect(await reponse!.text()).not.toMatch(/Messaging Me/);
-  expect(reponse!.headers()['content-security-policy']).toContain(`connect-src 'self' ${API} `);
-  await expect(page).toHaveTitle('Agence Paul');
-  await expect(page.locator('body')).not.toContainText(NOTRE_NOM);
-  expect(demandes).toEqual(['/marque']);
-});
-
-test('🔴 le numéro relié sous l’adresse neutre, le retour mène au domaine que l’agence a prouvé, jamais à la page d’où vient l’onglet', async ({ page }) => {
-  await api(page, API, { marque: { ...MARQUE, domainePropre: 'app.paul.test' } });
-  await page.route(`${API}/**/connexion-numero*`, (route) => route.fulfill({
-    status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' },
-    body: JSON.stringify({ etat: { fourni: null, code: null, connecte: { chiffres: '441235619343', aActiver: false }, abonnement: null }, empreinte: '0123456789abcdef' }),
-  }));
-  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const jeton = `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: 'aaaaaaaa-0000-4000-8000-000000000001', userId: 'u-1', mode: 'apporte', exp: 4102444800 })}.signature`;
-  await page.goto(`${PAUL}/brancher?retour=console#${jeton}`, { referer: 'https://hostile.test/' });
-  await expect(page.getByTestId('brancher-retour')).toHaveAttribute('href', 'https://app.paul.test');
-  await expect(page.locator('main')).not.toContainText('Claude');
+test('🔴 le domaine propre d’une agence ne sert aucune page : tout y renvoie à l’adresse neutre, chemin et question gardés', async ({ request }) => {
+  const aller = async (chemin: string, host: string) => {
+    const r = await request.get(`http://127.0.0.1:3000${chemin}`, { headers: { host }, maxRedirects: 0 });
+    // Relue comme une adresse : Next rend la racine sans sa barre finale.
+    const vers = r.headers().location;
+    return [r.status(), vers === undefined ? undefined : new URL(vers, 'http://ici.test').href];
+  };
+  for (const chemin of ['/', '/login', '/inbox', '/signup', '/ops', '/brancher', '/mesure.html', '/icon.svg', '/api/backend/health']) {
+    expect(await aller(chemin, 'app.paul.fr'), chemin).toEqual([307, `https://connexion.agences.localhost${chemin}`]);
+  }
+  expect(await aller('/offre?tab=credit', 'app.paul.fr')).toEqual([307, 'https://connexion.agences.localhost/offre?tab=credit']);
+  // Ni le domaine nu, ni un nom qui ne fait que ressembler au nôtre ou à celui des agences.
+  for (const host of ['agences.localhost', 'a.paul.agences.localhost', 'console.messagingme.app.hostile.test']) expect((await aller('/login', host))[0], host).toBe(307);
+  for (const host of ['paul.agences.localhost', 'connexion.agences.localhost', 'console.messagingme.app', 'x.vercel.app']) expect((await aller('/login', host))[0], host).toBe(200);
 });
 
 test('🔴 nos propres pages ne s’ouvrent pas sous l’adresse d’une agence', async ({ request }) => {
@@ -242,7 +234,6 @@ test('🔴 nos propres pages ne s’ouvrent pas sous l’adresse d’une agence'
     const r = await request.get(`http://127.0.0.1:3000${chemin}`, { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 });
     expect([r.status(), r.headers().location], chemin).toEqual([307, '/accueil']);
   }
-  expect((await request.get('http://127.0.0.1:3000/signup', { headers: { host: 'app.paul.fr' }, maxRedirects: 0 })).headers().location).toBe('/accueil');
   // Et chez nous, rien ne bouge.
   for (const host of ['console.messagingme.app', '127.0.0.1:3000']) expect((await request.get('http://127.0.0.1:3000/signup', { headers: { host }, maxRedirects: 0 })).status(), host).toBe(200);
   expect((await request.get('http://127.0.0.1:3000/icon.svg', { headers: { host: 'paul.agences.localhost' }, maxRedirects: 0 })).headers().location).toBe('/icone-neutre.svg');

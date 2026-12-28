@@ -115,6 +115,11 @@ export class PgAgencesStore {
     return (await this.pool.query<{ domaine_propre: string | null }>('select domaine_propre from agences where id = $1', [agenceId])).rows[0]?.domaine_propre ?? null;
   }
 
+  /** Ce domaine est-il celui d'une AUTRE agence ? À lire avant de toucher à son renvoi chez Vercel. */
+  async domainePris(agenceId: string, domaine: string): Promise<boolean> {
+    return ((await this.pool.query('select 1 from agences where domaine_propre = $2 and id <> $1', [agenceId, domaine])).rowCount ?? 0) > 0;
+  }
+
   /** L'écrit, DÉJÀ vérifié par l'appelant, ou le retire. `pris` : c'est celui d'une autre agence. Rend celui d'avant. */
   async poserDomainePropre(agenceId: string, domaine: string | null): Promise<{ avant: string | null } | 'pris'> {
     try {

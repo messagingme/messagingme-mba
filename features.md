@@ -3319,8 +3319,8 @@ espace d'agence est gratuit.
   l'adresse web de ses clients. En ligne dès l'enregistrement. En haut de la console, son nom s'écrit à côté d'un logo carré ; un logo
   large, qui le porte déjà, reste seul.
 - **Son propre domaine** (`app.son-agence.fr`, au choix) : elle copie un enregistrement chez l'hébergeur de son domaine, clique sur
-  « Vérifier et ouvrir », et ses clients entrent par là. Son adresse de départ marche toujours : les invitations et les mots de
-  passe oubliés y passent, et sur ordinateur la connexion d'un numéro aussi, à la marque de l'agence.
+  « Vérifier et ouvrir », et ses clients peuvent taper cette adresse. Elle les mène à l'adresse web choisie dans « Ma marque », où ils se
+  connectent : c'est celle-là qu'ils voient ensuite dans leur navigateur, et celle des invitations et des mots de passe oubliés.
 - **L'aide et l'assistant chez ses clients** : ils portent le nom de l'agence et ne parlent ni de nos prix, ni de nos formules à
   acheter, ni de nos numéros. Une question de prix ou de facture se renvoie à l'agence. Son propre Claude, une fois branché, suit la même
   règle.

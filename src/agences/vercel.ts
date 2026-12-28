@@ -8,24 +8,33 @@ import { journaliser } from '../lib/journal';
 export interface AccesVercel { jeton: string; projet: string; equipe: string }
 
 const DELAI_MS = 10_000;
-const domaine = z.object({ verified: z.boolean() });
+const domaine = z.object({ verified: z.boolean(), redirect: z.string().nullish() });
 const reglage = z.object({ misconfigured: z.boolean() });
 
 /**
  * `true` quand la console répond sous ce nom : il est dans le projet, vérifié, ET son DNS mène à Vercel (`verified` seul ne le
  * dit pas). Le rejouer sur un nom déjà ouvert rend `true` aussi.
  */
-export async function ouvrirAdresse(acces: AccesVercel, nom: string, aller: typeof fetch = fetch): Promise<boolean> {
+export const ouvrirAdresse = (acces: AccesVercel, nom: string, aller: typeof fetch = fetch): Promise<boolean> => placer(acces, nom, null, aller);
+
+/**
+ * `true` quand ce nom RENVOIE vers cet autre, au bord de Vercel : la console n'y sert aucune page, donc aucune session n'y naît.
+ * 🔴 Le renvoi se pose dans le MÊME appel que le nom, et se relit dans la réponse : un nom entré sans lui servirait la console.
+ * 307, jamais 308 : un navigateur garde un 308 pour toujours, et l'agence peut changer d'adresse.
+ */
+export const renvoyerAdresse = (acces: AccesVercel, nom: string, vers: string, aller: typeof fetch = fetch): Promise<boolean> => placer(acces, nom, vers, aller);
+
+async function placer(acces: AccesVercel, nom: string, vers: string | null, aller: typeof fetch): Promise<boolean> {
   const fermee = (raison: string, detail: Record<string, unknown> = {}): false => {
-    journaliser('error', 'adresse_agence_non_ouverte', { nom, raison, ...detail });
+    journaliser('error', 'adresse_agence_non_ouverte', { nom, ...(vers === null ? {} : { vers }), raison, ...detail });
     return false;
   };
   if (acces.jeton === '' || acces.projet === '' || acces.equipe === '') return fermee('VERCEL_JETON, VERCEL_PROJET ou VERCEL_EQUIPE vide');
-  const appeler = async <T>(forme: z.ZodType<T>, chemin: string, ajout?: object): Promise<{ statut: number; lu: T | null }> => {
+  const appeler = async <T>(forme: z.ZodType<T>, chemin: string, ecrit?: { methode: 'POST' | 'PATCH'; corps: object }): Promise<{ statut: number; lu: T | null }> => {
     const r = await aller(`https://api.vercel.com${chemin}?teamId=${encodeURIComponent(acces.equipe)}`, {
-      method: ajout ? 'POST' : 'GET',
-      headers: { authorization: `Bearer ${acces.jeton}`, ...(ajout ? { 'content-type': 'application/json' } : {}) },
-      ...(ajout ? { body: JSON.stringify(ajout) } : {}),
+      method: ecrit?.methode ?? 'GET',
+      headers: { authorization: `Bearer ${acces.jeton}`, ...(ecrit ? { 'content-type': 'application/json' } : {}) },
+      ...(ecrit ? { body: JSON.stringify(ecrit.corps) } : {}),
       signal: AbortSignal.timeout(DELAI_MS),
     });
     const lu = forme.safeParse(await r.json().catch(() => null));
@@ -33,9 +42,16 @@ export async function ouvrirAdresse(acces: AccesVercel, nom: string, aller: type
   };
   const projet = `/projects/${encodeURIComponent(acces.projet)}/domains`;
   try {
-    if (!(await appeler(domaine, `/v9${projet}/${encodeURIComponent(nom)}`)).lu?.verified) {
-      const ajout = await appeler(domaine, `/v10${projet}`, { name: nom });
-      if (!ajout.lu?.verified) return fermee('nom refusé ou non vérifié', { statut: ajout.statut });
+    const enPlace = (d: z.infer<typeof domaine> | null): boolean => d?.verified === true && (vers === null || d.redirect === vers);
+    const chemin = `/v9${projet}/${encodeURIComponent(nom)}`;
+    const la = (await appeler(domaine, chemin)).lu;
+    if (!enPlace(la)) {
+      const renvoi = vers === null ? {} : { redirect: vers, redirectStatusCode: 307 };
+      // Déjà dans le projet, son renvoi se change sur place ; absent, il y entre avec lui.
+      const ecrit = la !== null && vers !== null
+        ? await appeler(domaine, chemin, { methode: 'PATCH', corps: renvoi })
+        : await appeler(domaine, `/v10${projet}`, { methode: 'POST', corps: { name: nom, ...renvoi } });
+      if (!enPlace(ecrit.lu)) return fermee(vers === null ? 'nom refusé ou non vérifié' : 'nom refusé, non vérifié ou sans son renvoi', { statut: ecrit.statut });
     }
     const dns = await appeler(reglage, `/v6/domains/${encodeURIComponent(nom)}/config`);
     return dns.lu?.misconfigured === false || fermee('le DNS ne mène pas à Vercel', { statut: dns.statut });
