@@ -5,6 +5,24 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-28 : changer de formule depuis une IA attend un clic, et une clé d'idempotence qui enfermait le client
+
+**Ce qui part.** Le point 6 de « Décidé le 28 décembre » (plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`).
+`subscribe_pro` et l'assistant de la console préparent un bouton pour passer de Solo à Pro ou l'inverse ; un administrateur clique. Avant,
+un Solo vers Pro demandé par une IA était débité sans aucun clic. Commit `60884c372`, déploiement run 52336065973, plugin 0.3.166, aucune
+migration.
+
+**Le rouge de la relecture.** La clé d'idempotence de la montée tenait à l'abonnement et à sa dernière facture, sans borne de temps.
+Stripe enregistre aussi les ERREURS sous une clé et les rejoue vingt-quatre heures : une seule panne passagère aurait bloqué le client une
+journée, page Offre comprise. La clé change maintenant toutes les dix minutes, ce qui garde le double clic sans enfermer personne. **La
+règle qui en sort : une clé d'idempotence se borne dans le temps, ou un échec passager devient définitif.** Le même défaut existe sur les
+sièges, les packs et les places (`todo.md`).
+
+**La fenêtre.** La console est partie au push, à 17 h 06, et l'API à 19 h 02 : entre les deux, la page d'autorisation promettait un clic que
+l'API ne demandait pas. Relu en base après coup : aucun abonnement n'a bougé pendant ces deux heures, donc personne n'a été débité sans clic.
+
+**Pas vérifié.** Un vrai débit : Stripe n'a jamais été appelé pour de vrai, ni par les tests ni par la sonde (essai 458).
+
 ## 2026-12-28 : « Brancher Messaging Me dans ChatGPT », première fiche d'une IA sans plugin
 
 **Ce qui part.** Une fiche d'aide publique, en français, en anglais et en portugais, avec les vrais écrans de ChatGPT, dans la

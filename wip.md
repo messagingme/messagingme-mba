@@ -86,7 +86,8 @@ production depuis le 2026-12-25 ; le lot 4 (l'aide et le site) est poussé le 26
   Claude, ouvert et suivi jusqu'au numéro relié. Aucun lien sans mode n'a encore été ouvert sur un espace sans numéro ;
 - **les décisions du 28 décembre**, en production (`872a3d809`, run 52320774380) : le téléphone aligné sur la console, la page d'autorisation, l'e-mail de
   coupure à trente minutes, le démarrage en tête de la liste des outils. Restent leurs essais réels (456 et 457) ;
-- **le changement de formule par une IA au clic d'un administrateur** (Solo vers Pro, Pro vers Solo) : décidé le 28 décembre, en construction ;
+- **le changement de formule par une IA au clic d'un administrateur** (Solo vers Pro, Pro vers Solo) : en production le 28 décembre
+  (`60884c372`, run 52336065973) ; reste son essai réel (458), avec une vraie carte, et les jaunes de sa relecture (`todo.md`) ;
 - **« Quand Meta a fini et que notre page ne le sait pas »** : en production le 2026-12-27 (`3e19f6761`, run 52135705802) ; reste son
   essai réel (452), et ce que la relecture a laissé (`todo.md`) ;
 - **l'essai 391** de Julien, la connexion sur un vrai iPhone.
