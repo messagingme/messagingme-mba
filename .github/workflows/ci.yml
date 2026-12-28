@@ -37,11 +37,12 @@ concurrency:
 
 jobs:
   # 🔴 SECURITE : CE QUI BLOQUE, ET CE QUI RESTE UNE TRACE (plan RSSI du 2026-09-09 ; seuils du lot 6 du bilan des
-  # audits, livraison B2). BLOQUENT : les failles hautes et critiques des dependances de PRODUCTION de l API et de la
-  # console (`scripts/audit-production.ts`, exceptions datees dans `scripts/audit-exceptions.json`), les failles
-  # critiques des images de l API et de la console, et l uid des deux images. RESTENT UNE TRACE : gitleaks, semgrep,
-  # l audit complet (developpement compris) et les failles hautes des images. Un controle ne bloque que sur un perimetre qu on sait
-  # tenir : un job qui casse au premier CVE transitif d un outil de build est un job qu on desactive au bout de deux
+  # audits, livraison B2). BLOQUENT : un secret committe (gitleaks, exceptions motivees dans `.gitleaksignore`), les
+  # failles hautes et critiques des dependances de PRODUCTION de l API et de la console (`scripts/audit-production.ts`,
+  # exceptions datees dans `scripts/audit-exceptions.json`), les failles critiques des images de l API et de la
+  # console, et l uid des deux images. RESTENT UNE TRACE : semgrep, l audit complet (developpement compris) et les
+  # failles hautes des images. Un controle ne bloque que sur un perimetre qu on sait tenir : un job qui casse au
+  # premier CVE transitif d un outil de build est un job qu on desactive au bout de deux
   # jours. La regle et la procedure d exception : `documentation.md` § les controles de securite de la CI.
   #
   # ⚠️ gitleaks tourne DEJA en pre-commit sur le poste de Julien (hook global). Ce n est pas un doublon :
@@ -54,22 +55,54 @@ jobs:
       # et une etiquette mobile executerait ce que l editeur publie au moment du run, sans relecture. Monter de
       # version = changer les deux, sur une version publiee depuis au moins deux semaines.
       TRIVY: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+      # Meme regle pour le binaire de gitleaks : la somme est celle de l archive linux_x64 de cette version (publiee le
+      # 2026-02-21). Monter de version = changer les deux, et rejouer l historique : une regle neuve peut y sonner.
+      GITLEAKS_VERSION: '8.30.1'
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@v5
         with:
           # L historique complet : gitleaks compare des commits, un clone superficiel ne lui donnerait
           # qu un instantane et il ne verrait pas un secret introduit puis retire.
           fetch-depth: 0
+      # 🔴 LE BINAIRE, PAS L ACTION : `gitleaks-action` exige une licence pour une organisation. Elle echouait donc a
+      # CHAQUE run sans rien lire, et `continue-on-error` l affichait en vert (du 2026-11-26 au moins au 2026-12-28).
+      # 🔴 TOUT L HISTORIQUE DU COMMIT TESTE (`--log-opts=HEAD`, une demi-minute), donc les commits du push ou de la pull
+      # request ET ceux qu aucun run n a lus : un push de `.md` seuls ne lance rien (`paths-ignore`), un push annule le
+      # run d avant, et un rouge s effacerait tout seul au push suivant. Sans `HEAD`, gitleaks lirait toutes les branches
+      # du clone, et un secret pose sur l une rendrait `main` rouge.
+      # 🔴 GITLEAKS ECHOUE OUVERT : quand git ne lui rend rien, il ecrit « 0 commits scanned », « no leaks found », et
+      # sort en 0. D ou la garde sur son journal, sans laquelle l etape redeviendrait un vert qui n a rien verifie.
+      # 🔴 LES JOURNAUX SONT PUBLICS : jamais `--verbose` ni le rapport entier, seulement l empreinte (commit, fichier,
+      # regle, ligne). `--ignore-gitleaks-allow` : une exception s ecrit dans `.gitleaksignore`, avec sa raison, jamais
+      # dans un commentaire de code. Avant `npm ci` : aucun script d installation n a encore touche a la copie.
+      - name: Secrets committes (gitleaks, bloquant)
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          journal="$RUNNER_TEMP/gitleaks.log"
+          rapport="$RUNNER_TEMP/gitleaks.json"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          code=0
+          "$RUNNER_TEMP/gitleaks" git --log-opts=HEAD --redact --ignore-gitleaks-allow --no-banner --no-color \
+            --report-format json --report-path "$rapport" . 2>&1 | tee "$journal" || code=$?
+          if grep -q ' ERR ' "$journal" || ! grep -qE ' [1-9][0-9]* commits scanned' "$journal"; then
+            echo "::error::gitleaks n a pas pu lire l historique : ce run n a RIEN verifie."
+            exit 1
+          fi
+          if [ "$code" -ne 0 ]; then
+            jq -r '.[] | "::error::Secret probable, empreinte \(.Fingerprint)"' "$rapport"
+            echo "Vrai secret : le REVOQUER d abord (le depot est public, le retirer du code ne suffit pas), puis inscrire son empreinte."
+            echo "Faux positif : inscrire son empreinte dans .gitleaksignore, sous une ligne qui dit pourquoi."
+            exit 1
+          fi
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Secrets committes (gitleaks)
-        continue-on-error: true
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Une etape par dossier : enchainees dans un meme `run`, le `bash -e` s arretait apres le premier audit en
       # echec, et celui de la console ne tournait jamais.
       - name: Dependances de PRODUCTION de l API (npm audit, bloquant)

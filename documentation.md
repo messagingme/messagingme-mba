@@ -7073,10 +7073,10 @@ l'API comme pour celle de la console (`mba-web`), et ce contrôle bloque.
 🔴 **LES CONTRÔLES DE SÉCURITÉ DE LA CI : CE QUI BLOQUE, ET L'EXCEPTION DATÉE** (job `securite` de `ci.yml`, et
 `codeql.yml`). Un contrôle ne bloque que sur un périmètre qu'on sait tenir ; le reste laisse une trace datée, lue à
 chaque lot qui touche aux dépendances.
-- **Bloquent** : les failles hautes et critiques des dépendances de PRODUCTION de l'API et de la console
-  (`scripts/audit-production.ts`, une étape par dossier), les failles critiques avec correctif des images de l'API et
-  de la console (trivy épinglé par empreinte), et l'uid des deux images.
-- **Laissent une trace** : gitleaks, semgrep, l'audit complet (développement compris), les failles hautes des images,
+- **Bloquent** : un secret committé (gitleaks), les failles hautes et critiques des dépendances de PRODUCTION de l'API
+  et de la console (`scripts/audit-production.ts`, une étape par dossier), les failles critiques avec correctif des
+  images de l'API et de la console (trivy épinglé par empreinte), et l'uid des deux images.
+- **Laissent une trace** : semgrep, l'audit complet (développement compris), les failles hautes des images,
   et CodeQL (`security-extended`, alertes dans l'onglet Security de GitHub), chaque nuit et après chaque déploiement
   réussi, plus à chaque push (`.github/workflows/codeql.yml`). ⚠️ `workflow_run` désigne le déploiement par son NOM :
   renommer « Deploiement Scaleway (API et workers) » la ferait taire sans erreur (`tests/ci-decoupage.test.ts`).
@@ -7093,6 +7093,15 @@ chaque lot qui touche aux dépendances.
   en `exp:` (deux mois au plus), que trivy applique lui-même. Seules les deux étapes bloquantes le lisent
   (`--ignorefile`) : la trace montre encore la faille excusée. Trivy ne signale pas une entrée devenue inutile : la
   retirer quand l'image de base est corrigée. Le même test tient l'échéance et la raison de chaque entrée.
+- **Un secret committé** : gitleaks, en binaire épinglé par version et par somme (l'action exige une licence pour une
+  organisation), lit TOUT l'historique du commit testé, une demi-minute. Pas les seuls commits du push : ceux d'un push de
+  `.md` (aucun run) ou d'un run annulé ne seraient lus par personne, et un rouge s'effacerait au push suivant. Le journal,
+  public, ne montre que l'empreinte (commit, fichier, règle, ligne). Un vrai secret se RÉVOQUE d'abord, puis son empreinte
+  s'inscrit dans `.gitleaksignore` ; un faux positif s'y inscrit sous sa raison, dans le commit SUIVANT (l'empreinte
+  contient le commit). Jamais de règle élargie (`.gitleaks.toml`), et `gitleaks:allow` dans le code est sans effet. ⚠️
+  gitleaks sort en 0 quand git ne lui rend rien : l'étape refuse donc un journal en erreur ou « 0 commits scanned ». Hors de
+  sa vue : une branche sans pull request, et ce qu'un commit de FUSION ajoute lui-même (`git log -p` ne le montre pas).
+  Un secret poussé dans un `.md` seul n'est vu qu'au push de code suivant.
 - **Un rapport illisible** (registre de npm injoignable) bloque aussi : relancer, comme un `toomanyrequests`.
 - **Un avis paraît sans aucun commit** : le job rougit entre deux runs, sur tous les lots à la fois. Le rouge se lit par
   l'avis qu'il cite, pas par le dernier commit. Quand une version corrigée entre dans la plage du paquet qui la tire, elle
