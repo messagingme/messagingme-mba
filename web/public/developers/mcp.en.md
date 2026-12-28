@@ -105,6 +105,7 @@ For a client that cannot do OAuth, or a script.
 - **Connected, but no tool.** The key has no MCP scope: give it `mcp:read`, and `mcp:write` to act.
 - **The setup tools are missing in Claude Code.** A server added by hand with a key hides the plugin’s one: remove it (`claude mcp remove mba`, or the name you gave it).
 - **The plugin does not update itself.** In Claude Code: /plugin, Marketplaces tab, messagingme, “Update marketplace”.
+- **A tool refuses because of too many calls.** The workspace has reached its number of calls for the hour or the day; the refusal says when they resume. [The details](https://console.messagingme.app/developers/api/reference.en.md#debit).
 
 <a id="par-formule"></a>
 

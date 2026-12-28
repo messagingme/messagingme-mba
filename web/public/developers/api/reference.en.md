@@ -68,7 +68,8 @@ From 29 December 2026, the Free and Solo plans have an hourly cap and a DAILY ca
 | --- | --- | --- |
 | Free | 100 | 1000 |
 | Solo | 250 | 5000 |
-| Pro, Business, Enterprise | Set by the plan | No daily cap |
+| Pro | 1000 | No daily cap |
+| Business, Enterprise | Set by the plan | No daily cap |
 
 - They count every /v1 call and every MCP server tool call, across all the workspace’s keys.
 - The hour resets on the hour, the day at midnight, Paris time.

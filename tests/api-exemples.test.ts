@@ -246,9 +246,9 @@ describe('les bornes affichées sont celles des routes', () => {
     expect(schemaDestinataireEnvoi.safeParse(avec('x'.repeat(BORNES.nomDocument + 1))).success).toBe(false);
   });
 
-  it('🔴 les plafonds par minute, l’heure des formules payantes et les quotas d’envoi ne sont pas dans la doc publique (limites invisibles, spec offres v2)', () => {
+  it('🔴 les plafonds par minute, l’heure du Business et les quotas d’envoi ne sont pas dans la doc publique (limites invisibles, spec offres v2)', () => {
     // Ils dépendent de l'offre : la doc dit le mécanisme (en-têtes, refus, familles), jamais un chiffre. Seuls l'heure et le
-    // jour de la Free et du Solo se disent (cas suivant) : ce sont les plafonds qui se vendent.
+    // jour de la Free et du Solo, et l'heure du Pro, se disent (cas suivant) : ce sont les plafonds qui se vendent.
     for (const cle of ['plafondEspaceMinute', 'plafondEspaceHeure', 'quotaEnvoisJour', 'quotaModelesJour', 'quotaReponsesJour']) {
       expect(BORNES, cle).not.toHaveProperty(cle);
     }
@@ -264,13 +264,14 @@ describe('les bornes affichées sont celles des routes', () => {
     // L'heure de ces deux formules se vend avec le jour : publique aussi, avec la marge du premier jour d'un espace.
     expect(BORNES.appelsHeureFree).toBe(DROITS.base.limites.appelsHeure);
     expect(BORNES.appelsHeureSolo).toBe(DROITS.solo.limites.appelsHeure);
+    expect(BORNES.appelsHeurePro).toBe(DROITS.pro.limites.appelsHeure);
     expect(BORNES.appelsHeurePremierJour).toBe(APPELS_HEURE_PREMIER_JOUR);
     expect(BORNES.plafondJourDesLe).toBe(PLAFOND_JOUR_DES_LE);
     for (const o of ['pro', 'business', 'entreprise'] as const) expect(DROITS[o].limites.appelsJour, o).toBeNull();
     const page = readFileSync('web/app/developers/api/reference/page.tsx', 'utf8');
     for (const morceau of [
       'x-daily-limit', 'x-daily-remaining', 'x-daily-reset', 'BORNES.appelsJourFree', 'BORNES.appelsJourSolo', 'BORNES.appelsHeureFree',
-      'BORNES.appelsHeureSolo', 'BORNES.appelsHeurePremierJour', 'https://console.messagingme.app/offre',
+      'BORNES.appelsHeureSolo', 'BORNES.appelsHeurePro', 'BORNES.appelsHeurePremierJour', 'https://console.messagingme.app/offre',
     ]) {
       expect(page, morceau).toContain(morceau);
     }

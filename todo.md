@@ -52,11 +52,11 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
   allemand aussi) : le script de l'annonce et le balayage passent des chaînes déjà formatées.
 - **`semaineDeParis` (`src/offres/compteurs.ts`) ne sert plus** depuis que le plafond du jour atteint écrit chaque jour
   (son seul appelant était l'e-mail hebdomadaire) : à retirer avec son test de `tests/plafond-jour.test.ts`.
-- **La page Offre de la console** (lot 2) ne montre pas encore les appels par heure et par jour : c'est là que mène le
-  lien des refus et des e-mails. `web/lib/offre.ts` lit déjà `appelsJour`.
-- **La fiche publique « Choisir mon offre »** et la section « Offres » de `features.md` disent encore que le Solo a
-  « les limites de la Free, sauf trois » : ses appels par heure et par jour sont la quatrième. À reprendre avec la
-  vitrine (`npm run vitrine:aide`, versions traduites), et la page des tarifs.
+- 🔴 **Ces limites se disent dans la documentation, jamais en vitrine** (Julien, 2026-12-28) : la doc de l'API et la FAQ portent
+  les chiffres ; la page MCP, le démarrage de l'API et la fiche « Choisir mon offre » y renvoient sans chiffre. Rien sur la page
+  des tarifs, ni sur les cartes de la page Offre : ne pas le rajouter.
+- **La section « Offres » de `features.md`** dit encore que le Solo a « les limites de la Free, sauf trois » : ses appels par
+  heure et par jour sont la quatrième.
 - **Un réglage du plafond du jour par espace** dans `/ops` (une migration) ; d'ici là, l'offre d'un espace s'y change.
   L'écran des limites de `/ops` montre l'heure de la grille, pas le plancher d'un espace de moins de 24 heures.
 - **L'onglet « Appels » écrit « de la Free et du Solo »** (`web/components/OpsAppels.tsx`, l'encadré d'avant la date) : une

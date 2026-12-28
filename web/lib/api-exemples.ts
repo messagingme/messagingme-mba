@@ -619,14 +619,18 @@ export const BORNES = {
    */
   quotaFichesJour: 20000,
   /**
-   * Les plafonds d'appels par HEURE et par JOUR de la Free et du Solo (plan du 2026-12-27), les 500 appels par heure
-   * d'un espace de moins de 24 heures, et le jour de Paris où ils s'appliquent. 🔴 Eux sont PUBLICS, à l'inverse des
-   * plafonds par minute et de l'heure des autres formules (décision de Julien du 2026-12-27) : qui utilise l'API doit
+   * Les plafonds d'appels par HEURE et par JOUR de la Free et du Solo (plan du 2026-12-27), l'heure du Pro, les 500 appels
+   * par heure d'un espace de moins de 24 heures, et le jour de Paris où ils s'appliquent. 🔴 Eux sont PUBLICS, à l'inverse des
+   * plafonds par minute et de l'heure du Business (décision de Julien du 2026-12-27) : qui utilise l'API doit
    * savoir ses limites, et que seule la formule suivante en ouvre plus. Tenus égaux à la grille (`DROITS`), à
    * `APPELS_HEURE_PREMIER_JOUR` et à `PLAFOND_JOUR_DES_LE` par `tests/api-exemples.test.ts`.
+   *
+   * 🔴 DANS LA DOC, JAMAIS EN VITRINE (décision de Julien du 2026-12-28) : ni la page des tarifs, ni les cartes de la page
+   * Offre ne montrent ces limites. Une page de vente dit ce que la formule ouvre.
    */
   appelsHeureFree: 100,
   appelsHeureSolo: 250,
+  appelsHeurePro: 1000,
   appelsHeurePremierJour: 500,
   appelsJourFree: 1000,
   appelsJourSolo: 5000,

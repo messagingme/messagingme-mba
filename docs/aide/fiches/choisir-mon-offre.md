@@ -78,7 +78,7 @@ Free garde l'accueil (votre numéro), les clés d'API, la documentation, l'offre
 
 **Ce que la formule Solo comprend.** La console, comme en formule Pro (l'Inbox, les scénarios, les statistiques, l'e-mail
 et l'assistant qui construit votre agent IA), pour un seul utilisateur, avec les plafonds de la formule Free, sauf
-deux : 250 contacts, et une médiathèque. Votre widget n'y porte pas la mention Messaging Me. Le numéro fourni n'y est
+trois : 250 contacts, une médiathèque, et davantage d'appels à l'API et au serveur MCP. Votre widget n'y porte pas la mention Messaging Me. Le numéro fourni n'y est
 pas inclus, et il n'y a ni utilisateur en plus, ni pack de contacts, ni ligne de crédit : pour cela, passez en formule
 Pro.
 
@@ -138,6 +138,9 @@ la page Offre. Si une action est refusée parce qu'une limite est atteinte, un m
 Entreprise, la durée réglée avec vous. Une durée plus courte ne s'applique que 30 jours après l'entrée dans l'offre (à
 la création de l'espace, à la fin de votre Pro, au départ du Business ou de l'Entreprise) : changer d'offre n'efface
 rien sur le coup.
+
+**Les appels à l'API et au serveur MCP.** Leur nombre par heure et par jour dépend de l'offre. Le détail est dans
+Developers > Documentation API, à la page « Authentification, limites et erreurs ».
 
 ## Si votre espace revient en formule Free
 

@@ -105,6 +105,7 @@ Pour un client qui ne sait pas faire OAuth, ou un script.
 - **Connecté, mais aucun outil.** La clé n’a pas de droit MCP : donnez-lui `mcp:read`, et `mcp:write` pour agir.
 - **Les outils de mise en service manquent dans Claude Code.** Un serveur ajouté à la main avec une clé masque celui du plugin : retirez-le (`claude mcp remove mba`, ou le nom que vous lui avez donné).
 - **Le plugin ne se met pas à jour tout seul.** Dans Claude Code : /plugin, onglet Marketplaces, messagingme, « Update marketplace ».
+- **Un outil refuse pour trop d’appels.** L’espace a atteint son nombre d’appels de l’heure ou du jour ; le refus dit quand ils reprennent. [Le détail](https://console.messagingme.app/developers/api/reference.md#debit).
 
 <a id="par-formule"></a>
 

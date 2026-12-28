@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CadreDoc } from '@/components/doc-api/CadreDoc';
-import { ApiOuMcp, Bloc, C, Encadre, EnTetePage, Etapes, Liste, Section, Sous, Tableau } from '@/components/doc-api/elements';
+import { ApiOuMcp, Bloc, C, Encadre, EnTetePage, Etapes, LienDoc, Liste, Section, Sous, Tableau } from '@/components/doc-api/elements';
 import { OutilsParFormule } from '@/components/OutilsParFormule';
 import { useT } from '@/lib/i18n';
 import { OUTILS_MCP } from '@/lib/mcp-outils';
@@ -279,6 +279,11 @@ function McpInner({ session }: { session: Session | null }) {
           <li>
             <strong className="text-ink-900">{t('Le plugin ne se met pas à jour tout seul.', 'The plugin does not update itself.')}</strong>{' '}
             {t('Dans Claude Code : /plugin, onglet Marketplaces, messagingme, « Update marketplace ».', 'In Claude Code: /plugin, Marketplaces tab, messagingme, “Update marketplace”.')}
+          </li>
+          <li>
+            <strong className="text-ink-900">{t('Un outil refuse pour trop d’appels.', 'A tool refuses because of too many calls.')}</strong>{' '}
+            {t('L’espace a atteint son nombre d’appels de l’heure ou du jour ; le refus dit quand ils reprennent. ', 'The workspace has reached its number of calls for the hour or the day; the refusal says when they resume. ')}
+            <LienDoc page="reference" ancre="debit">{t('Le détail', 'The details')}</LienDoc>.
           </li>
         </Liste>
       </Section>

@@ -68,7 +68,8 @@ Chaque réponse comptée porte, en en-têtes, le compteur de minute ou d’heure
 | --- | --- | --- |
 | Free | 100 | 1000 |
 | Solo | 250 | 5000 |
-| Pro, Business, Entreprise | Selon l’offre | Aucun plafond par jour |
+| Pro | 1000 | Aucun plafond par jour |
+| Business, Entreprise | Selon l’offre | Aucun plafond par jour |
 
 - Ils comptent chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.
 - L’heure se remet à zéro à l’heure pleine, le jour à minuit, heure de Paris.

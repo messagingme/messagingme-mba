@@ -322,6 +322,7 @@ curl -X POST https://api.messagingme.app/v1/sends \
 - [Meta pitfalls](https://console.messagingme.app/developers/api/guides/meta-pitfalls.en.md): what Meta imposes, before your first bulk send.
 - [The Next.js recipe](https://console.messagingme.app/developers/api/guides/nextjs.en.md): the same steps in a project, with a prompt to paste.
 - [The error catalog](https://console.messagingme.app/developers/api/errors.en.md): every code and what to do.
+- [Rate limits](https://console.messagingme.app/developers/api/reference.en.md#debit): calls per hour and per day, and the headers that say how many are left.
 
 > **Note**
 >
@@ -4536,7 +4537,8 @@ From 29 December 2026, the Free and Solo plans have an hourly cap and a DAILY ca
 | --- | --- | --- |
 | Free | 100 | 1000 |
 | Solo | 250 | 5000 |
-| Pro, Business, Enterprise | Set by the plan | No daily cap |
+| Pro | 1000 | No daily cap |
+| Business, Enterprise | Set by the plan | No daily cap |
 
 - They count every /v1 call and every MCP server tool call, across all the workspace’s keys.
 - The hour resets on the hour, the day at midnight, Paris time.
@@ -5656,6 +5658,7 @@ For a client that cannot do OAuth, or a script.
 - **Connected, but no tool.** The key has no MCP scope: give it `mcp:read`, and `mcp:write` to act.
 - **The setup tools are missing in Claude Code.** A server added by hand with a key hides the plugin’s one: remove it (`claude mcp remove mba`, or the name you gave it).
 - **The plugin does not update itself.** In Claude Code: /plugin, Marketplaces tab, messagingme, “Update marketplace”.
+- **A tool refuses because of too many calls.** The workspace has reached its number of calls for the hour or the day; the refusal says when they resume. [The details](https://console.messagingme.app/developers/api/reference.en.md#debit).
 
 <a id="par-formule"></a>
 

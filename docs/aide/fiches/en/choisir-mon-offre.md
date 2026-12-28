@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 999498
+traduit_de: ab5c50
 ---
 # Choose my plan
 
@@ -70,7 +70,8 @@ customers within 24 hours, send your templates and build your AI agent. In the c
 (your number), the API keys, the documentation, the plan, your account and support.
 
 **What Solo includes.** The console, as on Pro (the Inbox, scenarios, statistics, email and the assistant that builds
-your AI agent), for a single user, with the caps of Free except two: 250 contacts, and a media library. Your widget
+your AI agent), for a single user, with the caps of Free except three: 250 contacts, a media library, and more calls
+to the API and the MCP server. Your widget
 does not carry the Messaging Me mention. The provided number is not included, and there is no extra user, no contact
 pack and no credit line: for these, move to Pro.
 
@@ -124,6 +125,9 @@ page. If an action is refused because a limit is reached, a message tells you so
 **How long your conversations are kept.** 30 days on Free and Solo, 60 days on Pro, 90 days on Business; on Enterprise, the
 duration agreed with you. A shorter duration only applies 30 days after entering the plan (when the workspace is
 created, when your Pro ends, when you leave Business or Enterprise): changing plan deletes nothing on the spot.
+
+**Calls to the API and the MCP server.** How many you can make per hour and per day depends on the plan. The details are
+in Developers > API documentation, on the “Authentication, limits and errors” page.
 
 ## If your workspace goes back to Free
 

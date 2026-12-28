@@ -112,7 +112,8 @@ function Reference() {
           lignes={[
             { cle: 'free', cellules: ['Free', String(BORNES.appelsHeureFree), String(BORNES.appelsJourFree)] },
             { cle: 'solo', cellules: ['Solo', String(BORNES.appelsHeureSolo), String(BORNES.appelsJourSolo)] },
-            { cle: 'pro', cellules: [t('Pro, Business, Entreprise', 'Pro, Business, Enterprise'), t('Selon l’offre', 'Set by the plan'), t('Aucun plafond par jour', 'No daily cap')] },
+            { cle: 'pro', cellules: ['Pro', String(BORNES.appelsHeurePro), t('Aucun plafond par jour', 'No daily cap')] },
+            { cle: 'business', cellules: [t('Business, Entreprise', 'Business, Enterprise'), t('Selon l’offre', 'Set by the plan'), t('Aucun plafond par jour', 'No daily cap')] },
           ]}
         />
         <Liste>

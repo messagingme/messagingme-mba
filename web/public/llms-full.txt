@@ -322,6 +322,7 @@ curl -X POST https://api.messagingme.app/v1/sends \
 - [Les pièges de Meta](https://console.messagingme.app/developers/api/guides/meta-pitfalls.md) : ce que Meta impose, avant votre premier envoi en nombre.
 - [La recette Next.js](https://console.messagingme.app/developers/api/guides/nextjs.md) : les mêmes étapes dans un projet, avec un prompt à coller.
 - [Le catalogue des erreurs](https://console.messagingme.app/developers/api/errors.md) : chaque code et quoi faire.
+- [Le débit](https://console.messagingme.app/developers/api/reference.md#debit) : les appels par heure et par jour, et les en-têtes qui disent ce qu’il en reste.
 
 > **Note**
 >
@@ -4537,7 +4538,8 @@ Chaque réponse comptée porte, en en-têtes, le compteur de minute ou d’heure
 | --- | --- | --- |
 | Free | 100 | 1000 |
 | Solo | 250 | 5000 |
-| Pro, Business, Entreprise | Selon l’offre | Aucun plafond par jour |
+| Pro | 1000 | Aucun plafond par jour |
+| Business, Entreprise | Selon l’offre | Aucun plafond par jour |
 
 - Ils comptent chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.
 - L’heure se remet à zéro à l’heure pleine, le jour à minuit, heure de Paris.
@@ -5657,6 +5659,7 @@ Pour un client qui ne sait pas faire OAuth, ou un script.
 - **Connecté, mais aucun outil.** La clé n’a pas de droit MCP : donnez-lui `mcp:read`, et `mcp:write` pour agir.
 - **Les outils de mise en service manquent dans Claude Code.** Un serveur ajouté à la main avec une clé masque celui du plugin : retirez-le (`claude mcp remove mba`, ou le nom que vous lui avez donné).
 - **Le plugin ne se met pas à jour tout seul.** Dans Claude Code : /plugin, onglet Marketplaces, messagingme, « Update marketplace ».
+- **Un outil refuse pour trop d’appels.** L’espace a atteint son nombre d’appels de l’heure ou du jour ; le refus dit quand ils reprennent. [Le détail](https://console.messagingme.app/developers/api/reference.md#debit).
 
 <a id="par-formule"></a>
 
