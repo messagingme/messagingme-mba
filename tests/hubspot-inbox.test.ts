@@ -482,6 +482,11 @@ describe('versConnecteur', () => {
     expect(versConnecteur(message({ body: null, buttonPayload: 'Oui' }))?.texte).toBe('Oui');
   });
 
+  it('une correction se dit telle (l’original est déjà dans HubSpot), une suppression ne publie pas l’identifiant du message visé', () => {
+    expect(versConnecteur(message({ type: 'edit', body: 'à 10 h', buttonPayload: 'wamid.X' }))?.texte).toBe('Message modifié : à 10 h');
+    expect(versConnecteur(message({ type: 'revoke', body: '[supprimé]', buttonPayload: 'wamid.X' }))?.texte).toBe('[supprimé]');
+  });
+
   it('un nom de plus de 200 caractères est tronqué (le connecteur refuserait tout le lot)', () => {
     const long = 'x'.repeat(300);
     expect(versConnecteur(message({ nom: long }))?.contactNom).toHaveLength(200);

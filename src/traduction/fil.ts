@@ -77,7 +77,7 @@ export interface FilTraduit<M> {
  * Le libellé d'un média sans légende, tel que `contentOf` l'écrit (`[audio]`, `[image]`...). Le traduire serait un
  * appel payé pour rien, et l'aperçu changerait d'un rechargement à l'autre selon ce que rend le modèle.
  */
-const LIBELLE_MEDIA = /^\[[a-z]+\]$/;
+const LIBELLE_MEDIA = /^\[\p{Ll}+\]$/u;
 
 /**
  * Le texte d'un entrant qu'on traduit, ou `null`. Pour un vocal, c'est la transcription, jamais le corps

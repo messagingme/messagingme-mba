@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: fa7015
+source_empreinte: ed3e67
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -180,6 +180,10 @@ passé ce délai, la conversation indique « Fichier expiré ».
 
 **Quand la conversation affiche « [illisible] »**, le client a envoyé un message que WhatsApp ne nous transmet pas.
 Demandez-lui de le réécrire. Si un agent IA tient la conversation, il le demande lui-même.
+
+**Quand un client modifie ou supprime un message**, la conversation suit. Le nouveau texte remplace l'ancien, avec la
+mention « Modifié » ; si vous aviez déjà répondu, les deux restent affichés. Un message supprimé reste lisible, avec la mention
+« Supprimé par le client ». WhatsApp ne nous signale ces gestes que si votre numéro est aussi dans l'application WhatsApp Business.
 
 **Quand un client cache son numéro**, WhatsApp ne vous le transmet pas. Sa conversation et sa fiche portent son nom
 WhatsApp et, à la place du téléphone, un identifiant WhatsApp qui commence par le code de son pays (par exemple

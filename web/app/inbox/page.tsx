@@ -15,6 +15,7 @@ import { inputCls } from '@/lib/ui';
 import { varCountOf } from '@/lib/fields';
 import { repeterAvecGigue } from '@/lib/poll';
 import { doitDescendre, estEnBas } from '@/lib/defilement-fil';
+import { etatsDesMessages } from '@/lib/partage/corrections';
 import { apresChangementDeLangue, apresEffacement, demandeDuTour, ETAT_INITIAL_FIL, tourDuFil, type EtatSynchroFil } from '@/lib/fil-synchro';
 import { ApiError, estAnnulation, erreurDeChargement } from '@/lib/http';
 import { langueSortanteParDefaut, nomDeLangue } from '@/lib/langue-nom';
@@ -1847,7 +1848,11 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
   }
 
   const nom = conversation.profileName ?? t(...nomSansProfil(conversation.waId));
-  const fil = repris.length > 0 ? [...repris, ...messages] : messages;
+  // Une correction prend la place de son message, une suppression marque le sien (`etatsDesMessages`).
+  const etats = etatsDesMessages(messages);
+  const supprimes = new Set(messages.filter((_, i) => etats[i] === 'supprime').map((m) => m.id));
+  const visibles = messages.filter((_, i) => etats[i] !== 'masque');
+  const fil = repris.length > 0 ? [...repris, ...visibles] : visibles;
   /** Le dernier e-mail que cette personne a écrit : c'est à lui qu'on répond par e-mail. Aucun : le bouton ne s'affiche pas. */
   const dernierEmailRecu = messages.findLast((m) => m.channel === 'email' && m.direction === 'in') ?? null;
   return (
@@ -2138,7 +2143,9 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                       nature={natureDePieceJointe(m.type)!}
                       legende={legendeDePieceJointe(texteDeBulle(m), m.type)}
                     />
-                  ) : m.buttonPayload && m.direction === 'in' ? (
+                  ) : m.type === 'revoke' ? (
+                    <span className="italic opacity-70">{t('Message supprimé par le client', 'Message deleted by the customer')}</span>
+                  ) : m.buttonPayload && m.direction === 'in' && m.type !== 'edit' ? (
                     <InboundPayload body={texteDeBulle(m)} payload={m.buttonPayload} />
                   ) : (
                     texteDeBulle(m) ?? <span className="italic opacity-70">[{m.type}]</span>
@@ -2150,6 +2157,8 @@ function Thread({ session, conversation, dossier, peutPrendre, onSent, onRange, 
                     {m.channel === 'email' ? <span data-testid="message-email">{t('E-mail', 'Email')} · </span> : null}
                     {/* Dit sur le site, avant que la conversation continue sur WhatsApp. Un visiteur, lui, n'a que ça : son en-tête le dit. */}
                     {m.channel === 'site' && !visiteur ? <span data-testid="message-live-chat">Live Chat · </span> : null}
+                    {supprimes.has(m.id) ? <span data-testid="message-supprime">{t('Supprimé par le client', 'Deleted by the customer')} · </span>
+                      : m.type === 'edit' ? <span data-testid="message-modifie">{t('Modifié', 'Edited')} · </span> : null}
                     {m.direction === 'out' && m.senderName ? <span data-testid="message-auteur">{m.senderName} · </span> : null}
                     {hourMin(m.createdAt, locale)}
                   </div>

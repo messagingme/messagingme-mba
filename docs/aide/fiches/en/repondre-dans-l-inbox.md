@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 0a01c3
+traduit_de: 2c8bf3
 ---
 # Reply to a customer in the Inbox
 
@@ -166,6 +166,10 @@ says “File expired”.
 
 **When the conversation shows “[illisible]”** (unreadable), the customer sent a message that WhatsApp does not pass on
 to us. Ask them to write it again. If an AI agent is handling the conversation, it asks them itself.
+
+**When a customer edits or deletes a message**, the conversation follows. The new text replaces the old one, marked “Edited”; if
+you had already replied, both stay on screen. A deleted message stays readable, marked “Deleted by the customer”. WhatsApp only
+tells us about these actions if your number is also in the WhatsApp Business app.
 
 **When a customer hides their number**, WhatsApp does not pass it on to you. Their conversation and record show
 their WhatsApp name and, instead of the phone number, a WhatsApp ID that starts with their country code (for example

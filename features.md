@@ -2446,6 +2446,12 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Une fiche de contact partagée affiche « [contacts] », une commande du catalogue « [commande] ». Plusieurs photos envoyées ensemble
   n'ajoutent plus de message vide devant les photos. Un contact qui change de numéro, qui modifie ou qui supprime un message
   ne fait plus partir ni le message d'accueil, ni une automation, ni une réponse de l'agent.
+- ✅ **UN MESSAGE QUE LE CLIENT MODIFIE OU SUPPRIME SE VOIT COMME SUR SON TÉLÉPHONE** (2026-12-29). Le nouveau texte prend la place
+  de l'ancien, avec la mention « Modifié » ; si l'équipe avait déjà répondu, les deux restent. Un message supprimé reste lisible par
+  l'équipe, avec la mention « Supprimé par le client ». L'agent IA et l'analyse des conversations lisent le texte corrigé, et plus rien d'un message
+  supprimé. Un message corrigé en « STOP » désabonne. Quand le marchand corrige sa réponse dans l'application WhatsApp Business, l'Inbox la corrige
+  aussi. Avant, la conversation affichait « [edit] » ou « [revoke] ». Ne concerne que les numéros gardés dans l'application WhatsApp Business : Meta
+  ne signale pas ces gestes pour les autres.
 - ✅ **« JE M'EN OCCUPE » : UN AGENT PREND UNE CONVERSATION DU POT COMMUN** (2026-09-19, déployé le jour
   même, essai réel à faire). Réglage dans **Paramètres**, à la main des **admins et des managers** :
   « Les agents peuvent prendre une conversation non affectée ». Activé, un agent voit **« Je m'en occupe »** sur

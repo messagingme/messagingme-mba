@@ -29,16 +29,18 @@ ceci ne peut arriver tant qu'aucun compte n'existe.
 - **Deux phrases à faire valider par Julien** : `MESSAGE_NUMERO_GELE` (`src/meta/numero-delie.ts`) et le message de la pause
   `numero_gele` (`src/campaign/pause.ts`).
 
-## 🟡 Un message modifié par le client ne montre pas son nouveau texte (relevé le 2026-12-29)
+## 🟡 Un message modifié ou supprimé : ce que le lot a laissé (2026-12-29, aucun rouge)
 
-Meta envoie le texte corrigé (`edit.message`), l'Inbox n'affiche que `[edit]`, et l'agent IA ne le lit pas au tour suivant : 82 en trente jours,
-15 espaces. Piste : lui donner pour corps le texte corrigé dans `contentOf`, et dire « modifié » dans la bulle. Une suppression
-(`revoke`, 84) s'affiche de même `[revoke]`.
-
-Restes de la même relecture, à prendre avec un prochain lot de l'Inbox :
-- un contact connu par son seul changement de numéro (`system`) a déjà sa fiche : son vrai premier message ne compte plus comme un nouveau contact ;
-- un message modifié rouvre une conversation « Traité » sans ouvrir de demande pour l'équipe ;
-- une annonce d'album qui porterait l'origine d'une publicité la perdrait : non vu chez Meta, à regarder sur les données brutes ;
+- **Le marchand qui supprime son propre message** dans l'application (55 en trente jours) : l'Inbox le garde, sans mention. Il faudrait une colonne.
+- **Une correction ne prévient personne** : ni `message.received`, ni nouveau tour d'agent IA. L'agent lit le bon texte au tour suivant.
+- **Le délai de 24 h affiché** compte aussi à partir d'une correction ou d'une suppression, comme avant ; Meta ne dit pas si elles l'ouvrent.
+- **Une correction sort la conversation de « Traité »**, sans ouvrir de demande pour l'équipe.
+- **Un message supprimé reste la « dernière saisie »** envoyée au système d'un client par un appel d'API (`derniereSaisieDuContact`).
+- **Une correction enregistrée AVANT son original** (le job de l'original a échoué puis rejoué) : rien n'est masqué, l'agent lit l'ancien texte en dernier.
+- **`wait_for_messages` rend une correction** comme un message de plus (type `edit`) : une IA en boucle peut répondre deux fois.
+- **`buttonPayload` de l'API publique** porte l'identifiant du message visé sur `edit`, `revoke` et `reaction` : à dire dans la référence.
+- Un contact connu par son seul changement de numéro (`system`) a déjà sa fiche : son vrai premier message ne compte plus comme un nouveau contact.
+- Une annonce d'album qui porterait l'origine d'une publicité la perdrait : non vu chez Meta, à regarder sur les données brutes.
 - `[illisible]` peut partir comme dernière saisie du contact vers le système d'un client, comme `[image]` aujourd'hui.
 
 ## 🟡 Un numéro coupé par Meta, dans la skill du plugin (2026-12-28, aucun rouge)

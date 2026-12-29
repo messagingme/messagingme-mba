@@ -125,7 +125,9 @@ export interface InboxMessage {
   direction: 'in' | 'out';
   type: string | null;
   body: string | null;
+  /** Le bouton touché ou la réponse d'un formulaire ; d'une correction ou d'une suppression, l'identifiant du message visé (`metaMessageId`). */
   buttonPayload: string | null;
+  metaMessageId?: string | null;
   createdAt: string;
   /**
    * 🔴 LE POINT DE REPRISE DU DELTA, OPAQUE. À renvoyer TEL QUEL dans `apres.at`, jamais à reconstruire.

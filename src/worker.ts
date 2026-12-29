@@ -116,7 +116,7 @@ import { creerEcritParNosMachines } from './agent/nos-machines.pg';
  *  modèle, et un fil bavard ferait payer au client une conversation qu'il a déjà réglée. */
 const MESSAGES_DE_CONTEXTE = 30;
 import { runTurn, type RunTurnDeps } from './agent/run-turn';
-import { entreeDeMemoire } from './agent/memoire';
+import { memoireDuFil } from './agent/memoire';
 import { balayerVectorisation, balayerVectorisationPayee } from './agent/recherche';
 import { balayerPlafondsIa } from './agent/plafond-ia';
 import { remonterPlafondCle } from './agent/provisionner-cle';
@@ -3282,7 +3282,7 @@ export async function demarrerWorker(): Promise<void> {
       // mention, jamais par son libellé d'aperçu, que l'agent recopiait (`entreeDeMemoire`, B10, livraison 9f).
       lireConversation: async (t, waId, depuis) => {
         const messages = await inboxStore.messagesDepuis(t, waId, depuis, MESSAGES_DE_CONTEXTE);
-        return messages.map(entreeDeMemoire);
+        return memoireDuFil(messages);
       },
       // Les vocaux transcrits avant le tour (2026-12-10), par le module du bouton de l'Inbox : même crédit, même débit,
       // même idempotence. Sans clé du Gateway ou sans modèle de transcription, rien : les vocaux restent `[audio]`.

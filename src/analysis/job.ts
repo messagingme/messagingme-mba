@@ -14,7 +14,7 @@ export interface AnalyzeStore {
   getContext(conversationId: string): Promise<AnalysisContext | null>;
   /** Rend ce que l'analyse a recopié sur la fiche du contact (`CopieFiche`), ou `null`. */
   save(conversationId: string, tenantId: string, a: ConversationAnalysis, model: { provider: string; model: string }, windowEnd: string | null): Promise<CopieFiche | null>;
-  markDone(conversationId: string): Promise<void>;
+  markDone(conversationId: string, windowEnd: string | null): Promise<void>;
   markFailed(conversationId: string): Promise<void>;
   /** Pas de crédit pour la payer : écartée, reprise au prochain message (l'état `hors_offre`). */
   markSansCredit(conversationId: string): Promise<void>;
@@ -87,8 +87,10 @@ export async function analyzeConversationJob(data: unknown, deps: AnalyzeJobDeps
 
   const ctx = await deps.store.getContext(conversationId);
   if (!ctx) return; // conversation disparue -> rien à faire (cascade de suppression fera le ménage)
-  if (ctx.messages.length === 0) {
-    await deps.store.markDone(conversationId); // rien de nouveau depuis la dernière analyse -> ne pas re-claim en boucle
+  // Rien du client à lire : rien de neuf, ou un message qu'il a supprimé (`getContext` l'écarte). 🔴 `markDone` reçoit
+  // jusqu'où on a lu : sinon la suppression ferait réclamer la conversation à chaque tour, à la place de celles qui attendent une analyse.
+  if (!ctx.messages.some((m) => m.direction === 'in')) {
+    await deps.store.markDone(conversationId, ctx.windowEnd ?? null);
     return;
   }
 

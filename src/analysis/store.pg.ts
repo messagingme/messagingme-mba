@@ -4,6 +4,7 @@ import { MATCH_BY_WAID_SQL } from '../crm/contact-store.pg';
 import { waIdOf } from '../crm/identity';
 import type { AnalysisContext } from './analyzer';
 import type { ContenuDuModele } from '../../web/lib/partage/contenu-modele';
+import { etatsDesMessages } from '../../web/lib/partage/corrections';
 import type { AnalysisMessage } from './engine';
 import type { ConversationAnalysis } from './schema';
 import type { StoredConversationAnalysis } from './events';
@@ -129,17 +130,19 @@ export class PgConversationAnalysisStore {
     if ((conv.rowCount ?? 0) === 0) return null;
     // `created_at::text` : un Date JS tronque aux ms, la borne retomberait sous le dernier message et la
     // conversation serait réanalysée en boucle. La borne voyage donc en texte.
-    const rows = await this.pool.query<{ direction: 'in' | 'out'; body: string | null; type: string | null; sender_user_id: string | null; modele: ContenuDuModele | null; created_at: string }>(
+    const rows = await this.pool.query<{ direction: 'in' | 'out'; body: string | null; type: string | null; sender_user_id: string | null; modele: ContenuDuModele | null; created_at: string; meta_message_id: string | null; button_payload: string | null }>(
       // Une réponse écrite par Claude (origine mcp) n'est pas une réponse humaine, même signée de la personne qui
       // l'a autorisé (OAuth, lot 2) : elle se lit comme sans expéditeur, exactement comme avec une clé d'API.
       `select direction, body, type, case when origin = 'mcp' then null else sender_user_id end as sender_user_id,
-              case when type = 'template' then contenu end as modele, created_at::text as created_at from conversation_messages
+              case when type = 'template' then contenu end as modele, created_at::text as created_at, meta_message_id, button_payload from conversation_messages
        where conversation_id = $1 and created_at > coalesce((select analyzed_at from conversations where id = $1), '-infinity'::timestamptz)
        order by created_at asc, id asc
        limit 500`,
       [conversationId],
     );
-    const messages: AnalysisMessage[] = rows.rows.map((r) => ({ direction: r.direction, body: r.body, type: r.type, senderUserId: r.sender_user_id, modele: r.modele }));
+    // Le fil comme l'Inbox et l'agent IA le lisent : une correction remplace son message, un message supprimé n'est pas résumé.
+    const etats = etatsDesMessages(rows.rows.map((r) => ({ ...r, metaMessageId: r.meta_message_id, buttonPayload: r.button_payload })));
+    const messages: AnalysisMessage[] = rows.rows.filter((r, i) => etats[i] === null && r.type !== 'revoke').map((r) => ({ direction: r.direction, body: r.body, type: r.type, senderUserId: r.sender_user_id, modele: r.modele }));
     const hasHumanOutbound = messages.some((m) => m.direction === 'out' && m.senderUserId != null);
     // Ordre ASC et limit 500 : le dernier lu est la borne de la fenêtre (au-delà de 500, le reste sera repris).
     const windowEnd = rows.rows.length > 0 ? rows.rows[rows.rows.length - 1]!.created_at : null;
@@ -194,18 +197,19 @@ export class PgConversationAnalysisStore {
   }
 
   /**
-   * Marque `done` sans analyse (rien de nouveau), pour ne pas réclamer en boucle. N'avance pas `analyzed_at` : un
-   * message arrivé pendant la réclamation repasse la conversation en `pending`.
+   * Marque `done` sans analyse (rien du client à lire), pour ne pas réclamer en boucle. Un message arrivé après ce qui a été lu (`windowEnd`,
+   * nul quand la fenêtre était vide) repasse la conversation en `pending`. `analyzed_at` n'avance pas : la prochaine analyse lira aussi nos
+   * messages de cette fenêtre, comme pour une campagne restée sans réponse (`claimForAnalysis`).
    */
-  async markDone(conversationId: string): Promise<void> {
+  async markDone(conversationId: string, windowEnd: string | null): Promise<void> {
     await this.pool.query(
       `update conversations set analysis_status = case
          when exists (
            select 1 from conversation_messages m
-           where m.conversation_id = $1 and m.created_at > coalesce(conversations.analyzed_at, '-infinity'::timestamptz)
+           where m.conversation_id = $1 and m.created_at > coalesce($2::timestamptz, conversations.analyzed_at, '-infinity'::timestamptz)
          ) then 'pending' else 'done' end
        where id = $1`,
-      [conversationId],
+      [conversationId, windowEnd],
     );
   }
 

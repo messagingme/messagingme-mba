@@ -1,4 +1,5 @@
 import type { ContenuDuModele } from '../../web/lib/partage/contenu-modele';
+import { etatsDesMessages } from '../../web/lib/partage/corrections';
 
 /**
  * LA MÉMOIRE D'UN AGENT IA, message par message : ce que son cerveau lit du fil de la conversation (B10, livraison
@@ -31,6 +32,9 @@ export interface MessageDuFil {
   transcription?: string | null;
   /** Ce que le contact a lu d'un modèle envoyé (`conversation_messages.contenu`). Absent ou nul : pas gardé. */
   modele?: ContenuDuModele | null;
+  /** L'identifiant de Meta, et le message que vise une correction ou une suppression (`etatsDesMessages`). */
+  metaMessageId?: string | null;
+  buttonPayload?: string | null;
 }
 
 /** Une entrée de la mémoire : ce que le cerveau lit (`versMessages`, `dejaAnnonce`, `src/agent/brain.gateway.ts`). */
@@ -149,6 +153,15 @@ export function entreeDeMemoire(m: MessageDuFil): EntreeDeMemoire {
   const dit = m.direction === 'in' ? (m.transcription ?? '').trim() : '';
   if (dit !== '') return { role, texte: borneTranscription(dit), at: m.at };
   return { role, texte: m.body, at: m.at };
+}
+
+/**
+ * La mémoire d'un fil entier : la correction d'un message à la place de son original, et rien d'un message que le contact a supprimé, pas même sa
+ * suppression. Le reste entre message par message (`entreeDeMemoire`).
+ */
+export function memoireDuFil(messages: readonly MessageDuFil[]): EntreeDeMemoire[] {
+  const etats = etatsDesMessages(messages);
+  return messages.filter((m, i) => etats[i] === null && m.type !== 'revoke').map(entreeDeMemoire);
 }
 
 /**

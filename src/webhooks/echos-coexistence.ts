@@ -14,8 +14,8 @@ import type { OrigineMessage } from '../inbox/origine';
  * Ce n'est PAS l'écho de l'agent de Meta (`standby.message_echoes`, lu par `./handover.ts`), ni un message du client.
  *
  * Chaque écho devient un message sortant `humain` de la conversation (Inbox et API), puis le fil passe à l'équipe :
- * l'agent IA et l'agent de Meta se retirent, comme quand un opérateur répond depuis la console. Un retrait (`revoke`), une
- * modification (`edit`) ou une réaction sont journalisés, rien d'autre. Un inconnu devient une fiche qui compte dans la
+ * l'agent IA et l'agent de Meta se retirent, comme quand un opérateur répond depuis la console. Une modification (`edit`) change
+ * le texte du message déjà inscrit ; un retrait (`revoke`) ou une réaction sont journalisés, rien d'autre. Un inconnu devient une fiche qui compte dans la
  * limite de l'offre ; à la limite (la même porte que les entrants, `./espace-plein.ts`), rien n'est enregistré et les
  * administrateurs sont prévenus. Un média est enregistré sous sa légende ou son type entre crochets, sans téléchargement.
  */
@@ -39,6 +39,8 @@ export interface DepsEchosCoexistence {
   ficheDuDestinataire(tenantId: string, waId: string): Promise<unknown>;
   inbox: {
     recordOutboundByWaId(tenantId: string, waId: string, msg: { body: string; messageId: string | null; type?: string; origine: OrigineMessage }): Promise<void>;
+    /** Le texte corrigé d'un message déjà inscrit ; faux s'il n'y est pas. */
+    corrigerMessageEnvoye(tenantId: string, messageId: string, texte: string): Promise<boolean>;
   };
   /** Le fil à l'équipe, le contact retiré de la liste de l'agent de Meta s'il y est (`ControleDuFil.reprendreLaMain`). */
   reprendreLaMain(tenantId: string, waId: string, par: AuteurDuChangement): Promise<'pris' | 'refuse'>;
@@ -93,6 +95,10 @@ async function traiterUnEcho({ tenantId, phoneNumberId, echo }: EchoCoexistence,
     journaliser('info', 'echo_application_inattribuable', { phoneNumberId: phoneNumberId ?? null, tenantId, messageId, aUnDestinataire: waId !== undefined });
     return;
   }
+  const correction = asRecord(echo['edit']);
+  const vise = texteNonVide(correction['original_message_id']);
+  const corrige = texteNonVide(asRecord(asRecord(correction['message'])['text'])['body']);
+  if (type === 'edit' && vise && corrige && await deps.inbox.corrigerMessageEnvoye(tenantId, vise, corrige)) return;
   if (NON_MESSAGES.has(type)) {
     journaliser('info', 'echo_application_ignore', { tenantId, messageId, type });
     return;

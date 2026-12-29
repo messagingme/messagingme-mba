@@ -23,13 +23,13 @@ class Llm implements LlmClient {
   }
 }
 
-interface Cap { saved: Array<{ id: string; a: ConversationAnalysis; windowEnd: string | null }>; failed: string[]; done: string[]; sansCredit: string[] }
+interface Cap { saved: Array<{ id: string; a: ConversationAnalysis; windowEnd: string | null }>; failed: string[]; done: string[]; bornes: Array<string | null>; sansCredit: string[] }
 function fakeStore(ctx: AnalysisContext | null): { store: AnalyzeStore; cap: Cap } {
-  const cap: Cap = { saved: [], failed: [], done: [], sansCredit: [] };
+  const cap: Cap = { saved: [], failed: [], done: [], bornes: [], sansCredit: [] };
   const store: AnalyzeStore = {
     getContext: async () => ctx,
     save: async (id, _t, a, _m, windowEnd) => { cap.saved.push({ id, a, windowEnd }); return null; },
-    markDone: async (id) => { cap.done.push(id); },
+    markDone: async (id, borne) => { cap.done.push(id); cap.bornes.push(borne); },
     markFailed: async (id) => { cap.failed.push(id); },
     markSansCredit: async (id) => { cap.sansCredit.push(id); },
   };
@@ -113,6 +113,13 @@ describe('analyzeConversationJob', () => {
     await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm: new Llm(validJson), onAnalyzed: async () => {}, model, facturation: entreprise });
     expect(cap.done).toEqual(['c1']);
     expect(cap.saved).toHaveLength(0);
+  });
+
+  it('🔴 plus rien du client à lire (son message supprimé, seul reste le nôtre) : ni modèle ni analyse, et `markDone` sait jusqu’où on a lu', async () => {
+    const { store, cap } = fakeStore({ messages: [{ direction: 'out', body: 'Bonjour', type: 'text' }], signals: { hasHumanOutbound: false }, windowEnd });
+    const llm = new Llm(validJson);
+    await analyzeConversationJob({ conversationId: 'c1', tenantId: 't1' }, { store, llm, onAnalyzed: async () => {}, model, facturation: entreprise });
+    expect([llm.appels, cap.saved.length, cap.done, cap.bornes]).toEqual([0, 0, ['c1'], [windowEnd]]);
   });
 
   it('conversation disparue -> no-op', async () => {

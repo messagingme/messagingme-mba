@@ -75,11 +75,11 @@ export function classerDemandeArret(texte: string | null): VerdictArret {
 }
 
 /**
- * Ce message désabonne-t-il qui l'écrit ? Les messages TEXTE seulement : un bouton porte son libellé dans son texte, et « Stopper la
- * simulation » ne désabonne personne. Sur le chat du site, « stop » est un mot ordinaire : rien n'y est envoyé à qui est parti.
+ * Ce message désabonne-t-il qui l'écrit ? Les messages TEXTE seulement, et le texte corrigé d'un message (`edit`) : un bouton porte son libellé
+ * dans son texte, et « Stopper la simulation » ne désabonne personne. Sur le chat du site, « stop » est un mot ordinaire : rien n'y est envoyé à qui est parti.
  */
 export function estUnStop(m: { waId: string; type: string; body: string | null }): boolean {
-  return m.type === 'text' && !estAdresseDeVisiteur(m.waId) && estDemandeArret(m.body);
+  return (m.type === 'text' || m.type === 'edit') && !estAdresseDeVisiteur(m.waId) && estDemandeArret(m.body);
 }
 
 /** La valeur écrite dans `contacts.opt_in_source` quand le refus vient d'un message WhatsApp entrant. */

@@ -5,6 +5,27 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : un message modifié ou supprimé par le client s'affichait `[edit]` ou `[revoke]`
+
+**Le constat.** Sur trente jours, 89 corrections dans 18 espaces et 84 suppressions dans 21. Le nouveau texte arrivait bien de Meta (`edit.message`), mais
+nous ne le gardions pas : l'Inbox affichait `[edit]`, et l'agent IA répondait sur l'ancien texte. Une correction suit son message de dix secondes en
+médiane, et douze fois sur 89 nous avions déjà répondu entre les deux.
+
+**Le choix.** Aucune migration : la correction garde son texte et l'identifiant du message visé dans `button_payload`, comme une réaction. La base garde
+tout, et une seule règle de lecture (`etatsDesMessages`) sert l'Inbox, l'agent et l'analyse. Remplacer le texte en base aurait effacé ce à quoi
+l'équipe avait répondu.
+
+**Ce que le message supprimé devient.** L'équipe le voit encore, avec la mention ; l'agent et l'analyse ne le lisent plus. La doc de Meta ne demande
+pas de l'effacer.
+
+**Trouvé en passant.** Un message corrigé en STOP ne désabonnait pas ; un lien de test corrigé aurait relancé le scénario dès que la correction a eu un corps ;
+l'identifiant technique du message visé serait parti dans HubSpot. Les trois sont tenus par `tests/messages-modifies.test.ts` et `tests/hubspot-inbox.test.ts`.
+
+**La relecture** a trouvé un rouge, introduit par le lot lui-même. Un message supprimé n'étant plus résumé, la fenêtre d'analyse d'une conversation pouvait
+être vide alors que des lignes étaient arrivées ; or `markDone` cherchait une ligne plus récente que la dernière analyse, sur l'hypothèse « vide = rien de neuf », et trouvait la suppression. La conversation serait
+revenue à chaque tour, en tête de file, et cent d'entre elles auraient arrêté l'analyse de tous les espaces, sans une erreur. Corrigés avec lui : la carte
+HubSpot, une correction déjà lue qui revenait comme non traitée au tour suivant, et une correction sans texte dont l'identifiant technique s'affichait.
+
 ## 2026-12-29 : plusieurs numéros sous une formule, le lot 1 (le compte et le gel), et deux migrations
 
 Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, plan `docs/superpowers/plans/2026-12-29-plusieurs-numeros-lot-1.md`.

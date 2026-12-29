@@ -157,6 +157,8 @@ function reponseDuFormulaire(rj: unknown): Record<string, unknown> | undefined {
  * changement de numéro faisait partir le message d'accueil. Une réaction n'est pas ici : chaque étape la reconnaît déjà.
  */
 const SANS_PAROLE: ReadonlySet<string> = new Set(['edit', 'revoke', 'system']);
+/** Le corps d'une suppression : jamais vide, sinon ses lecteurs se rabattraient sur l'identifiant du message visé. */
+export const LIBELLE_SUPPRIME = '[supprimé]';
 export const estUneParole = (m: Pick<InboundMessage, 'type'>): boolean => !SANS_PAROLE.has(m.type);
 
 /**
@@ -216,6 +218,15 @@ export function contentOf(msg: Record<string, unknown>): { body: string | null; 
     const loc = asRecord(msg['location']);
     return { body: str(loc['name']) ?? str(loc['address']) ?? '[localisation]', buttonPayload: null };
   }
+  // Le texte corrigé, et le message visé dans `buttonPayload`, comme une réaction : ce que lit `etatsDesMessages` (l'écran, la mémoire de l'agent).
+  if (type === 'edit') {
+    const e = asRecord(msg['edit']);
+    const corrige = asRecord(e['message']);
+    const body = str(corrige['type']) === null ? null : contentOf(corrige).body;
+    // Sans texte, pas de message visé non plus : l'aperçu et HubSpot, à défaut de corps, afficheraient cet identifiant.
+    return { body, buttonPayload: body === null ? null : str(e['original_message_id']) };
+  }
+  if (type === 'revoke') return { body: LIBELLE_SUPPRIME, buttonPayload: str(asRecord(msg['revoke'])['original_message_id']) };
   if (SANS_PAROLE.has(type)) return { body: null, buttonPayload: null };
   // 🔴 JAMAIS UN CORPS VIDE POUR UN MESSAGE DU CONTACT : la mémoire de l'agent IA saute un corps vide, son tour n'avait alors
   // rien à lire, échouait, et le contact restait sans réponse. À `[illisible]`, l'agent demande de réécrire. Un seul mot,

@@ -411,6 +411,17 @@ describe('lire le fil', () => {
     await server.close();
   });
 
+  it('🔴 comme l’Inbox : la correction à la place de l’original, le message supprimé dit tel, sa ligne technique absente', async () => {
+    const recu = (n: number, id: string, m: Partial<ConversationMessage>): ConversationMessage => ({ ...message(n), direction: 'in', type: 'text', metaMessageId: id, buttonPayload: null, ...m });
+    const { server } = app({ messages: [
+      recu(1, 'wamid.O', { body: 'à 9 h' }), recu(2, 'wamid.E', { type: 'edit', body: 'à 10 h', buttonPayload: 'wamid.O' }),
+      recu(3, 'wamid.P', { body: 'à effacer' }), recu(4, 'wamid.R', { type: 'revoke', body: '[supprimé]', buttonPayload: 'wamid.P' }),
+    ] });
+    const res = await server.inject(envoi('fil', { tenantId: T1, conversationId: C1, auteurEmail: null }));
+    expect(res.json<{ messages: Array<{ texte: string }> }>().messages.map((m) => m.texte)).toEqual(['à 10 h', 'Supprimé par le client : à effacer']);
+    await server.close();
+  });
+
   it('une page pleine rend le point d’où remonter, qui ramène les messages plus anciens ; un curseur bricolé est un 400', async () => {
     const messages = Array.from({ length: MESSAGES_PAR_PAGE + 5 }, (_, i) => message(i + 1));
     const { server } = app({ messages });

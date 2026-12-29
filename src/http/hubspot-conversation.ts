@@ -15,6 +15,7 @@ import { AgentDeMetaGardeLeFil, type ControleDuFil } from '../inbox/fil';
 import type { ConversationMessage, ControlOwner } from '../inbox/store.pg';
 import { decoderCurseur, encoderCurseur } from '../api/conversations-v1';
 import { empreinteCorps } from '../api/idempotence';
+import { etatsDesMessages } from '../../web/lib/partage/corrections';
 import type { IdempotencyClaim } from '../api/idempotency-store.pg';
 import { PHRASE_FORMAT_APPLICATION, phraseApplicationIndisponible, phrasePremierMessage } from '../application/envoi';
 import { PHRASE_FORMAT_DU_SITE } from '../chat-site/contenu';
@@ -443,6 +444,8 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
       deps.estBloque(tenantId, g.ctx.waId),
     ]);
     const rendus = lus.slice(-MESSAGES_PAR_PAGE);
+    // Comme l'Inbox : une correction remplace son message, une suppression marque le sien.
+    const etats = etatsDesMessages(rendus);
     const premier = rendus[0];
     const lien = deps.lienConversation(tenantId, conversationId);
     return reply.code(200).send({
@@ -458,13 +461,13 @@ export function registerHubspotConversation(app: FastifyInstance, deps: HubspotC
       peutRepondre: !desabonne && !bloque && peutEcrire(g.portee, g.cible),
       // Comme l'analyse poussée (`buildEvent`) : seulement une adresse https, celle qu'une carte peut ouvrir.
       lien: lien.startsWith('https://') ? lien : null,
-      messages: rendus.map((m) => ({
+      messages: rendus.flatMap((m, i) => (etats[i] === 'masque' ? [] : [{
         id: m.id, direction: m.direction, type: m.type, le: m.createdAt, auteur: m.senderName ?? null,
         // D'un modèle, ce que le contact a lu ; à défaut son libellé (« Template « nom » »).
-        texte: m.modele?.texte ?? m.body,
+        texte: etats[i] === 'supprime' ? `Supprimé par le client : ${m.body ?? ''}` : m.modele?.texte ?? m.body,
         // Le statut de Meta (`failed` : la carte dit un modèle non délivré au lieu de « Modèle envoyé », sous-lot « relancer »).
         statut: m.statut ?? null,
-      })),
+      }])),
       // Le point d'où remonter : le plus ancien message rendu, à la microseconde (`curseur`, jamais `createdAt`).
       avant: lus.length > MESSAGES_PAR_PAGE && premier?.curseur ? encoderCurseur({ at: premier.curseur, id: premier.id }) : null,
     });

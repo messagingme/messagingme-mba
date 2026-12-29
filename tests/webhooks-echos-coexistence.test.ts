@@ -27,7 +27,7 @@ const payload = (...echos: Array<Record<string, unknown>>) => ({
 });
 const texte = (id: string, body: string) => ({ id, type: 'text', text: { body } });
 
-function banc(o: { dejaRecus?: string[]; plein?: boolean; gele?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string } = {}) {
+function banc(o: { dejaRecus?: string[]; inscrits?: string[]; plein?: boolean; gele?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string } = {}) {
   const vu: string[] = [];
   const deps: DepsEchosCoexistence = {
     dejaRecu: async (_t, id) => (o.dejaRecus ?? []).includes(id),
@@ -40,6 +40,11 @@ function banc(o: { dejaRecus?: string[]; plein?: boolean; gele?: boolean; repris
       recordOutboundByWaId: async (t, w, m) => {
         if (m.messageId === o.ecritureEnPanne) throw new Error('base indisponible');
         vu.push(`sortant:${t}:${w}:${m.origine}:${m.type}:${m.body}`);
+      },
+      corrigerMessageEnvoye: async (t, id, corps) => {
+        if (!(o.inscrits ?? []).includes(id)) return false;
+        vu.push(`corrige:${t}:${id}:${corps}`);
+        return true;
       },
     },
     reprendreLaMain: async (t, w, par) => { vu.push(`reprise:${t}:${w}:${JSON.stringify(par)}`); return o.reprise ?? 'pris'; },
@@ -94,7 +99,13 @@ describe('les échos de l’application WhatsApp Business', () => {
     expect(vu.filter((l) => l.startsWith('sortant'))).toEqual([`sortant:t1:${CLIENT}:humain:text:Bonjour`]);
   });
 
-  it('un retrait, une modification ou une réaction : rien d’autre qu’une ligne de journal', async () => {
+  it('🔴 le marchand corrige son message : celui de l’Inbox change de texte, sans nouvelle ligne ni reprise du fil', async () => {
+    const { deps, vu } = banc({ inscrits: ['wamid.X'] });
+    await traiter(payload({ id: 'wamid.E', type: 'edit', edit: { original_message_id: 'wamid.X', message: { type: 'text', text: { body: 'à 10 h' } } } }), deps);
+    expect(vu).toEqual(['corrige:t1:wamid.X:à 10 h']);
+  });
+
+  it('un retrait, une réaction, ou la modification d’un message que nous n’avons pas : rien d’autre qu’une ligne de journal', async () => {
     const { deps, vu } = banc();
     await traiter(payload(
       { id: 'wamid.R', type: 'revoke', revoke: { original_message_id: 'wamid.X' } },

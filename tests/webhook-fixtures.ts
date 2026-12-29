@@ -100,7 +100,7 @@ export const aucunEchoCoexistence: DepsEchosCoexistence = {
   dejaRecu: async () => pasDEcho(),
   espacesPleins: { refuses: async () => pasDEcho(), prevenir: async () => pasDEcho() },
   ficheDuDestinataire: async () => pasDEcho(),
-  inbox: { recordOutboundByWaId: async () => pasDEcho() },
+  inbox: { recordOutboundByWaId: async () => pasDEcho(), corrigerMessageEnvoye: async () => pasDEcho() },
   reprendreLaMain: async () => pasDEcho(),
 };
 

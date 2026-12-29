@@ -1109,8 +1109,8 @@ export class PgInboxStore implements InboxStore {
   async recordInbound(tenantId: string, m: InboundMessage, channel: Canal = 'whatsapp'): Promise<{ rouverte: boolean }> {
     const preview = m.body ?? m.buttonPayload ?? `[${m.type}]`;
     // Un message du contact rouvre la conversation (hors d'Archivé, plus « Traité ») : seul chemin qui le fait.
-    // Une réaction (👍) sort seulement d'Archivé, sans retirer « Traité » ni changer qui a parlé en dernier.
-    const reaction = m.type === 'reaction';
+    // Une réaction (👍) sort seulement d'Archivé, sans retirer « Traité » ni changer qui a parlé en dernier ; un message supprimé non plus.
+    const reaction = m.type === 'reaction' || m.type === 'revoke';
     const { id: conversationId, rouverte } = await this.upsertConversationByWaId(
       tenantId, m.waId, preview, { archive: true, traite: !reaction }, reaction ? 'reaction' : 'in',
     );
@@ -1191,6 +1191,28 @@ export class PgInboxStore implements InboxStore {
     ).catch((err: unknown) => {
       journaliser('warn', 'activite_non_notee', { tenantId, erreur: messageDe(err) });
     });
+  }
+
+  /**
+   * Le marchand corrige, dans son application WhatsApp Business, un message déjà envoyé : la bulle change de texte, comme chez le client. En place,
+   * sans ligne de plus : les statistiques comptent les messages envoyés. L'ancienne traduction part avec l'ancien texte ; l'aperçu suit s'il le
+   * portait. Faux : message inconnu de cet espace. ponytail: deux corrections redélivrées à l'envers garderaient la plus ancienne ; dater si ça se voit.
+   */
+  async corrigerMessageEnvoye(tenantId: string, messageId: string, texte: string): Promise<boolean> {
+    const res = await this.pool.query<{ n: number }>(
+      `with avant as (
+         select m.id, m.conversation_id, m.body from conversation_messages m join conversations c on c.id = m.conversation_id
+          where c.tenant_id = $1 and m.meta_message_id = $2 and m.direction = 'out' and m.type is distinct from 'template'
+       ), maj as (
+         update conversation_messages m set body = $3, traduction = null, traduction_langue = null, redaction_origine = null
+           from avant where m.id = avant.id returning m.id
+       ), apercu as (
+         update conversations c set last_preview = $3 from avant where c.id = avant.conversation_id and c.tenant_id = $1 and c.last_preview = avant.body
+       )
+       select count(*)::int as n from maj`,
+      [tenantId, messageId, texte],
+    );
+    return (res.rows[0]?.n ?? 0) > 0;
   }
 
   /**
@@ -2497,15 +2519,16 @@ export class PgInboxStore implements InboxStore {
     tenantId: string, waId: string, depuis: string, limite: number,
   ): Promise<Array<{
     direction: 'in' | 'out'; body: string; at: string; type: string | null; templateName: string | null; transcription: string | null;
-    modele: ContenuDuModele | null;
+    modele: ContenuDuModele | null; metaMessageId: string | null; buttonPayload: string | null;
   }>> {
     const res = await this.pool.query<{
       direction: 'in' | 'out'; body: string | null; created_at: Date; type: string | null; template_name: string | null;
-      transcription: string | null; modele: ContenuDuModele | null;
+      transcription: string | null; modele: ContenuDuModele | null; meta_message_id: string | null; button_payload: string | null;
     }>(
       // `transcription` : ce qu'un vocal a dit, que la mémoire de l'agent lit à la place de `[audio]` (`entreeDeMemoire`).
-      `select direction, body, created_at, type, template_name, transcription, modele from (
-         select m.direction, m.body, m.created_at, m.type, m.template_name, m.transcription,
+      // `meta_message_id` et `button_payload` : quel message une correction ou une suppression vise (`memoireDuFil`).
+      `select direction, body, created_at, type, template_name, transcription, modele, meta_message_id, button_payload from (
+         select m.direction, m.body, m.created_at, m.type, m.template_name, m.transcription, m.meta_message_id, m.button_payload,
                 case when m.type = 'template' then m.contenu end as modele
            from conversation_messages m
            join conversations c on c.id = m.conversation_id
@@ -2519,6 +2542,7 @@ export class PgInboxStore implements InboxStore {
     return res.rows.map((r) => ({
       direction: r.direction, body: r.body ?? '', at: r.created_at.toISOString(),
       type: r.type, templateName: r.template_name, transcription: r.transcription, modele: r.modele,
+      metaMessageId: r.meta_message_id, buttonPayload: r.button_payload,
     }));
   }
 
@@ -2672,15 +2696,23 @@ export class PgInboxStore implements InboxStore {
     return (await this.dernierRecuDuClient(tenantId, waId))?.id ?? null;
   }
 
-  /** Le même message, en entier : ce que le tour d'un agent IA compare à sa fin (`src/agent/relais.ts`). */
+  /**
+   * Le même message, en entier : ce que le tour d'un agent IA compare à sa fin (`src/agent/relais.ts`). Avec son texte corrigé, et l'heure de
+   * la dernière correction reçue depuis : le tour l'a lue, elle ne revient pas comme non traitée (`nonLusApresLaReponse`).
+   */
   async dernierRecuDuClient(tenantId: string, waId: string): Promise<DernierRecu | null> {
     const res = await this.pool.query<{ id: string; meta_message_id: string | null; body: string | null; created_at: Date }>(
-      `select m.id, m.meta_message_id, m.body, m.created_at
-         from conversation_messages m
-         join conversations c on c.id = m.conversation_id
-        where c.tenant_id = $1 and c.wa_id = $2 and m.direction = 'in' and coalesce(m.type, '') not in ('reaction', 'edit', 'revoke', 'system')
-        order by m.created_at desc, m.id desc
-        limit 1`,
+      `select d.id, d.meta_message_id,
+              coalesce((select e.body from conversation_messages e where e.conversation_id = d.conversation_id and e.direction = 'in' and e.type = 'edit'
+                          and e.button_payload = d.meta_message_id and e.created_at > d.created_at order by e.created_at desc limit 1), d.body) as body,
+              greatest(d.created_at, (select max(e.created_at) from conversation_messages e where e.conversation_id = d.conversation_id
+                          and e.direction = 'in' and e.type = 'edit' and e.created_at > d.created_at)) as created_at
+         from (select m.id, m.conversation_id, m.meta_message_id, m.body, m.created_at
+                 from conversation_messages m
+                 join conversations c on c.id = m.conversation_id
+                where c.tenant_id = $1 and c.wa_id = $2 and m.direction = 'in' and coalesce(m.type, '') not in ('reaction', 'edit', 'revoke', 'system')
+                order by m.created_at desc, m.id desc
+                limit 1) d`,
       [tenantId, waId],
     );
     const r = res.rows[0];
@@ -2700,7 +2732,7 @@ export class PgInboxStore implements InboxStore {
          from conversation_messages m
          join conversations c on c.id = m.conversation_id
         where c.tenant_id = $1 and c.wa_id = $2 and m.direction = 'in'
-          and m.body is not null and m.body <> ''
+          and m.body is not null and m.body <> '' and m.type is distinct from 'revoke'
         order by m.created_at desc, m.id desc
         limit 1`,
       [tenantId, waId],
@@ -2717,7 +2749,8 @@ export class PgInboxStore implements InboxStore {
    */
   async saisieSansReponse(tenantId: string, waId: string): Promise<string | null> {
     const res = await this.pool.query<{ direction: string; body: string | null }>(
-      `select m.direction, m.body
+      // Un message supprimé n'attend pas de réponse : son libellé ne part pas à l'agent de Meta.
+      `select m.direction, case when m.type is distinct from 'revoke' then m.body end as body
          from conversation_messages m
          join conversations c on c.id = m.conversation_id
         where c.tenant_id = $1 and c.wa_id = $2 and m.type is distinct from 'reaction'

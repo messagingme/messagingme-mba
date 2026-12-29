@@ -25,6 +25,8 @@ const INDISPONIBLE = nonTransmis('unknown', 131060);
 const INCONNU = nonTransmis('unknown', 131051);
 const ALBUM = nonTransmis('album', 131051);
 const PHOTO = message('image', { image: { id: 'media-1', mime_type: 'image/jpeg' } });
+/** Le corps que chacun laisse dans l'Inbox : `tests/messages-modifies.test.ts` tient ce qu'on en fait. */
+const CORPS = { edit: 'le 13', revoke: '[supprimé]', system: null };
 const NON_PAROLES = {
   edit: message('edit', { edit: { original_message_id: 'wamid.o', message: { type: 'text', text: { body: 'le 13' } } } }),
   revoke: message('revoke', { revoke: { original_message_id: 'wamid.o' } }),
@@ -106,7 +108,7 @@ describe('ce que Meta range parmi les messages sans que le contact ait parlé', 
   for (const [type, m] of Object.entries(NON_PAROLES)) {
     it(`🔴 « ${type} » entre dans l’Inbox et ne fait parler ni automation, ni parcours, ni répondeur`, async () => {
       const vus = await recevoir(m);
-      expect(vus.enregistres).toEqual([`${type}:null`]);
+      expect(vus.enregistres).toEqual([`${type}:${CORPS[type as keyof typeof CORPS]}`]);
       expect([vus.automations, vus.avances, vus.remises]).toEqual([[], [], []]);
     });
   }

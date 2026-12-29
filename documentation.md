@@ -258,8 +258,9 @@ sortant `origine = 'humain'` de la conversation (Inbox et `GET /v1/conversations
 l'équipe (`ControleDuFil.reprendreLaMain` : l'agent IA se tait, le contact quitte la liste de l'agent de Meta s'il y est ;
 un refus de Meta laisse le message inscrit). Un inconnu devient une fiche (`upsertFromInbound`, consentement inconnu) qui
 compte dans la limite de l'offre ; à la limite, la porte des entrants (`EspacesPleins`) écarte l'écho et prévient les
-administrateurs. Un écho déjà dans une conversation de l'espace ne refait rien (`creerDejaRecu`) ; `edit`, `revoke` et
-`reaction` ne sont que journalisés ; un média s'inscrit sous sa légende ou `[type]`, sans téléchargement. Du lot 1 de la
+administrateurs. Un écho déjà dans une conversation de l'espace ne refait rien (`creerDejaRecu`). Un `edit`
+corrige en place le message sortant qu'il vise (`corrigerMessageEnvoye` : son texte, sa traduction effacée, l'aperçu s'il le montrait), sans
+reprendre le fil ; `revoke`, `reaction` et la correction d'un message absent ne sont que journalisés ; un média s'inscrit sous sa légende ou `[type]`, sans téléchargement. Du lot 1 de la
 coexistence au 2026-12-14, ces échos n'allaient qu'au journal brut (`webhook_events`, clé `standby:<wamid>`).
 
 🔴 **UN CLIENT D'UN PAYS QUE META EXCLUT N'ARRIVE PAS PAR LE WEBHOOK, ET SEUL L'ÉCHO DU MARCHAND LE FAIT NAÎTRE.** Cuba, Iran, Corée du
@@ -1807,7 +1808,15 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   reconnaît pour ne pas le traduire (`LIBELLE_MEDIA`). L'annonce d'un album (`unsupported`, sous-type `album`) n'entre pas : Meta livre chaque
   photo dans son propre message.
 - 🔴 **CE QUE META RANGE PARMI LES MESSAGES SANS QUE LE CONTACT AIT PARLÉ** (`edit`, `revoke`, `system` : `estUneParole`) entre dans l'Inbox et
-  n'atteint ni les automations, ni l'avance d'un parcours, ni la remise au répondeur : `handleWebhookJob` leur passe les seules paroles.
+  n'atteint ni les automations, ni l'avance d'un parcours, ni la remise au répondeur, ni les liens de test : `handleWebhookJob` leur passe les
+  seules paroles. Seul le STOP se lit aussi dans une correction (`estUnStop`).
+- 🔴 **UN MESSAGE MODIFIÉ OU SUPPRIMÉ PAR LE CONTACT SE LIT PAR UNE SEULE RÈGLE** (`etatsDesMessages`, `web/lib/partage/corrections.ts`), dans
+  l'Inbox, la carte HubSpot, la mémoire de l'agent (`memoireDuFil`) et l'analyse des conversations (`getContext`). La base garde chaque message : la correction
+  (`edit`) avec son nouveau texte, la suppression (`revoke`) avec `[supprimé]`, et l'identifiant du message visé dans `button_payload`, comme
+  une réaction. La correction prend la place de l'original, sauf si nous avons répondu entre les deux ou si l'original portait un fichier. Un message
+  supprimé reste lisible par l'équipe, avec la mention, et n'est plus lu ni par l'agent, ni par l'analyse. 🔴 Une fenêtre d'analyse peut donc être vide
+  alors que des lignes sont arrivées : `markDone` se juge sur ce qui a été lu (`windowEnd`), sinon la conversation serait réclamée à chaque tour. Une suppression ne retire pas
+  « Traité ». Meta n'envoie ces deux événements que pour un numéro en coexistence.
 - **L'alerte de crédit épuisé** (`src/repondeur/alerte-credit.ts`) : un e-mail du produit (modèle `credit_epuise`,
   § 6) aux admins déjà connectés de l'espace, avec le lien de recharge, une fois par jour du fuseau de l'espace au
   plus. 🔴 Le « une par jour » est l'occasion `jour:AAAA-MM-JJ` du journal des envois, unique par personne : une

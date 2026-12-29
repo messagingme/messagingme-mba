@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  DEBUT_DE_NOTE, TEXTE_MODELE_MAX, VALEURS_MAX, entreeDeMemoire, TRANSCRIPTION_EN_MEMOIRE_MAX, mentionDuModele, sansNoteRecopiee, valeursDuLibelle, valeursEnDonnee,
+  DEBUT_DE_NOTE, TEXTE_MODELE_MAX, VALEURS_MAX, entreeDeMemoire, memoireDuFil, TRANSCRIPTION_EN_MEMOIRE_MAX, mentionDuModele, sansNoteRecopiee, valeursDuLibelle, valeursEnDonnee,
   type EntreeDeMemoire, type MessageDuFil,
 } from '../src/agent/memoire';
 import { penserTrace, type ContexteAgentComplet, type ContexteTour, type GatewayBrainDeps } from '../src/agent/brain.gateway';
@@ -29,7 +29,7 @@ import { GESTE_MUET } from './gestes';
  *  3. 🔴 le différentiel : sur des conversations engendrées d'une graine fixe, l'historique construit par la ligne
  *     d'avant la livraison et celui d'aujourd'hui, comparés entrée par entrée PUIS tels que le vrai cerveau les envoie au
  *     modèle (`penserTrace`) : en dehors des modèles envoyés, rien ne change, à l'octet ;
- *  4. le câblage du tour : `lireConversation` construit la mémoire par `entreeDeMemoire` ;
+ *  4. le câblage du tour : `lireConversation` construit la mémoire par `memoireDuFil`, donc par `entreeDeMemoire` ;
  *  5. 🔴 les valeurs d'un libellé, écrites en DONNÉE dans la note (relecture de la 9f) : bornées, sans crochet, en chaîne
  *     JSON, une valeur hostile ne referme pas la note et n'en ouvre pas une autre ;
  *  6. 🔴 la garde de sortie (relecture de la 9f) : une réponse du modèle qui recopie la note la perd avant de partir, et
@@ -559,13 +559,18 @@ describe('le câblage du tour', () => {
     expect(bloc).toContain('transcrireMessage(');
   });
 
-  it('🔴 `lireConversation` construit la mémoire par `entreeDeMemoire`, plus par la ligne d’avant', () => {
+  it('un fil sans correction ni suppression entre message par message, par `entreeDeMemoire`', () => {
+    const messages = [fil({ direction: 'in' }), fil({ type: 'template', body: `Template « ${NOM} »`, templateName: NOM }), fil({ body: 'Au revoir' })];
+    expect(memoireDuFil(messages)).toEqual(messages.map(entreeDeMemoire));
+  });
+
+  it('🔴 `lireConversation` construit la mémoire par `memoireDuFil`, plus par la ligne d’avant', () => {
     const worker = readFileSync(resolve(__dirname, '../src/worker.ts'), 'utf8');
     const debut = worker.indexOf('lireConversation: async');
     expect(debut).toBeGreaterThan(0);
     const bloc = worker.slice(debut, worker.indexOf('},', debut));
     expect(bloc).toContain('inboxStore.messagesDepuis(');
-    expect(bloc).toContain('.map(entreeDeMemoire)');
+    expect(bloc).toContain('return memoireDuFil(messages)');
     expect(bloc).not.toContain('texte: m.body');
   });
 });

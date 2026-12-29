@@ -301,6 +301,8 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
     });
     await tenter('handleWebhookJob: mapping flow ignoré:', () => processFlowCompletions(raw, flowMapping.lookup, flowMapping.writer, parLesParcours, flowMapping.audit));
   }
+  // Ce qui peut faire PARLER l'espace (jetons, automations, avance, remise) ne voit que les messages où le contact a parlé.
+  const paroles = entrants.filter(({ message }) => estUneParole(message));
   // Jetons de test d'un scénario, en premier : un jeton n'est ni une réponse à un parcours ni un mot-clé. Ordre :
   // jetons -> automations -> avance, chacune retirant à la suivante les messages qu'elle a consommés. Isolé.
   // `consumed` part de ce que les widgets ont pris dans `processInbound` : un message qui a démarré le scénario d'un
@@ -308,7 +310,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
   let consumed: ReadonlySet<string> = prisParUnWidget;
   if (testTokens) {
     try {
-      const parJeton = await processTestTokens(entrants, testTokens, alreadySeen);
+      const parJeton = await processTestTokens(paroles, testTokens, alreadySeen);
       if (parJeton.size > 0) consumed = new Set([...consumed, ...parJeton]);
     } catch (err) {
       // eslint-disable-next-line no-console
@@ -320,8 +322,6 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
       consumed = new Set([...consumed, ...await reposerLesQuestions(entrants, reliees, suitesDuSite)]);
     });
   }
-  // Ce qui peut faire PARLER l'espace (automations, avance, remise) ne voit que les messages où le contact a parlé.
-  const paroles = entrants.filter(({ message }) => estUneParole(message));
   /**
    * Automations déclenchées par un message (mot-clé, 1er message d'un nouveau contact), avant l'avance : quand un
    * message est à la fois la réponse attendue par un parcours et le déclencheur d'un autre scénario, le

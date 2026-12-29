@@ -446,7 +446,9 @@ export function expediteur(origin: OrigineMessage | null, membre: string | null)
 export function versConnecteur(m: LigneMessage): MessageInboxHubspot | null {
   const e164 = classifyWaId(m.waId).phoneE164;
   if (!e164) return null;
-  const texte = (m.body?.trim() || m.buttonPayload?.trim() || `[${m.type ?? 'message'}]`).slice(0, 20_000);
+  const lu = m.body?.trim() || m.buttonPayload?.trim() || `[${m.type ?? 'message'}]`;
+  // L'original est déjà dans HubSpot : une correction y entre comme un message de plus, qui se dit telle.
+  const texte = (m.type === 'edit' && m.body ? `Message modifié : ${lu}` : lu).slice(0, 20_000);
   return {
     id: m.id,
     conversationId: m.conversationId,
