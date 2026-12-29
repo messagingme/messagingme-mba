@@ -5640,7 +5640,8 @@ boîte par sous-menu.
   tierce) y paraît dès sa création, numéro commencé ou non, avec le nom de l'outil (2026-12-24), sauf s'il a été créé par
   e-mail plutôt qu'avec Google sur la page d'autorisation : il n'y entre alors qu'en commençant son numéro ; un clic ouvre
   la frise de l'espace, étape par étape (page ouverte, fenêtre de Meta ouverte, fermée avant la fin avec l'écran de Meta, fermée sur une erreur avec son code, sans retour,
-  enregistrement refusé, numéro connecté, outil d'IA autorisé, et les appels de cet outil). **Crédits** : ce
+  enregistrement refusé, numéro connecté, numéro déconnecté, outil d'IA autorisé, et les appels de cet outil). Un numéro qui a
+  quitté l'espace s'y lit « déconnecté le… », ou « n'a plus de numéro » quand la date manque (2026-12-29). **Crédits** : ce
   qu'il faut facturer à chaque Entreprise, le mois en cours et le précédent, et la somme de leurs plafonds IA face au
   budget d'équipe de Vercel. **Réglages** : les seuils, la grille de prix, les numéros fournis, les adresses
   d'exploitation. **Dupliquer** : la copie d'un scénario dans un autre espace (ci-dessous). **Villes** (2026-12-15) : la
