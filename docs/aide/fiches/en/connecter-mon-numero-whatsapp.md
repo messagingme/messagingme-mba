@@ -1,7 +1,7 @@
 ---
 description: Connect your WhatsApp number step by step: the plan, paying for your Meta messages, your number or ours, Meta's window, then the number's status.
 slug: connect-my-whatsapp-number
-traduit_de: 64bab1
+traduit_de: d712c6
 ---
 # Connect my WhatsApp number, and read its status
 
@@ -9,11 +9,10 @@ As long as no number is attached, the Home screen offers “Continue the setup�
 you in five steps (four on the Free plan), one question at a time. Your answers stay as long as the tab is open: a
 detour through Support does not make you start over.
 
-**1. Choose your plan.** Free, at no cost, is run from your AI (Claude, ChatGPT, Codex…). The Pro plan, at €49 a month, opens the
-whole console and starts with a 14-day free trial, with no card: “Try Pro for 14 days” opens it in one click, and you
-move on to the next step.
-Business and Enterprise are requested through the contact form. On the Free plan, “Change plan” takes you back to the
-four plans.
+**1. Choose your plan.** Free, at no cost, is run from your AI (Claude, ChatGPT, Codex…). Solo (€15 a month) opens the
+console to one person, Pro (€49 a month) to a team: “Try Solo for 7 days” and “Try Pro for 14 days” open them in one
+click, with no card. Business and Enterprise are requested through the contact form. On the Free plan, “Change plan” takes you back to the
+five plans.
 
 **2. Choose how to pay for your Meta messages.** Meta bills each template you send. Two solutions: you pay Meta
 yourself, with a payment method on your Meta Business account, or Messaging Me advances these costs for you, with the
@@ -75,7 +74,7 @@ coloured badge, the number's quality, your display name and how many customers y
 
 The number of customers reads “Not yet evaluated by Meta” until Meta decides. When a status cannot be read, the screen
 says “Status unavailable” with a Retry button. Just below, the **WhatsApp Business account** panel shows Meta's
-review of the account, your business verification and the owning business. With the Pro plan, four figures over 30
+review of the account, your business verification and the owning business. From the Solo plan, four figures over 30
 days open the page: contacts, messages exchanged, templates sent and estimated cost.
 
 **Good to know.** For your workspace's first number, €1 of AI credit is offered as soon as Meta has verified it,

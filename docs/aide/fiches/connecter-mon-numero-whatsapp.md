@@ -17,10 +17,9 @@ Tant qu'aucun numéro n'est rattaché, l'Accueil vous propose « Continuer la mi
 WhatsApp » vous guide en cinq étapes (quatre en formule Free), une question à la fois. Vos réponses restent tant que
 l'onglet est ouvert : un détour par le Support ne vous fait pas recommencer.
 
-**1. Choisir votre formule.** Free, gratuite, se pilote depuis votre IA (Claude, ChatGPT, Codex…). La formule Pro, à
-49 € par mois, ouvre toute la console et commence par 14 jours d'essai gratuit, sans carte : « Essayer Pro 14 jours » l'ouvre d'un
-clic, et vous passez à la suite. Business et Entreprise se demandent depuis le formulaire de contact. En formule Free, « Changer de
-formule » vous ramène aux quatre formules.
+**1. Choisir votre formule.** Free, gratuite, se pilote depuis votre IA (Claude, ChatGPT, Codex…). Solo (15 € par mois)
+ouvre la console à une personne, Pro (49 € par mois) à une équipe : « Essayer Solo 7 jours » et « Essayer Pro 14 jours » les ouvrent
+d'un clic, sans carte. Business et Entreprise se demandent par le formulaire de contact. En formule Free, « Changer de formule » vous ramène aux cinq formules.
 
 **2. Choisir comment payer vos messages Meta.** Meta facture chaque modèle que vous envoyez. Deux solutions : vous
 payez Meta vous-même, avec un moyen de paiement sur votre compte Meta Business, ou Messaging Me avance ces frais pour
@@ -86,7 +85,7 @@ par tranche de 24 heures.
 Le nombre de clients indique « Pas encore évalué par Meta » tant que Meta n'a pas tranché. Quand un état ne peut pas
 être lu, l'écran écrit « Statut indisponible » avec un bouton Réessayer. Juste en dessous, le panneau **Compte
 WhatsApp Business** reprend la revue du compte par Meta, la vérification de votre entreprise et le business
-propriétaire. Avec la formule Pro, quatre chiffres sur 30 jours ouvrent la page : contacts, messages échangés,
+propriétaire. Dès la formule Solo, quatre chiffres sur 30 jours ouvrent la page : contacts, messages échangés,
 modèles envoyés et coût estimé.
 
 **Bon à savoir.** Pour le premier numéro de votre espace, 1 € de crédit IA vous est offert dès que Meta l'a
