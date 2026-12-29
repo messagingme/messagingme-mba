@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : deux « tour d'agent en échec », pour un premier message que Meta ne transmet pas
+
+**L'alerte.** Deux alertes Telegram à cinq minutes d'écart, sur le même espace et le même agent (Claude Haiku 4.5) : « tour d'agent en
+échec, sortie echec ». Les journaux du worker étaient partis avec le conteneur, remplacé par un déploiement vingt minutes plus tard : la
+cause a été lue en base, en lecture seule.
+
+**La cause.** Deux numéros inconnus ont écrit pour la première fois, et leur message est arrivé de Meta au type `unsupported` (131060
+« This message is unavailable », 131051 « Message type unknown »), donc sans corps. Il a démarré le scénario et ouvert un tour. La mémoire de
+l'agent ne lit que les messages qui ont un corps : elle était vide. Le modèle a été appelé avec sa seule consigne, l'appel a échoué en moins de
+deux secondes, à coût nul, et le tour est sorti par l'échec. Le texte du refus n'a pas été lu (journaux perdus) : il est déduit des deux
+sessions, les seules en soixante jours à s'être ouvertes sur un message sans corps.
+
+**Ce que Meta envoie sous ce type**, relevé sur trente jours de webhooks : 198 messages, dont 96 de sous-type `album` (94 arrivent avec leurs
+photos ou vidéos, reçues une à une à côté), 7 `list` (tous avec du texte à côté), 50 de format inconnu et 45 « indisponibles », ces deux
+derniers arrivant seuls trois fois sur quatre.
+
+**Ce qui change.** Un tour dont la conversation, lue, est vide se tait : ni modèle, ni débit, ni échec, ni alerte. La session reste ouverte.
+Julien a écarté l'autre voie (dire à l'agent qu'un message illisible vient d'arriver, pour qu'il demande au contact de l'écrire).
+
+**Ce que le silence coûte.** Avant, la sortie par l'échec remontait la conversation à l'équipe dans le répondeur. Elle reste désormais aux
+robots, puis sort par `timeout` : un premier message sans corps qui en vaudrait la peine (une fiche de contact partagée, un panier du
+catalogue) n'est plus signalé à personne. Rare, et au backlog.
+
+**Ce qu'on n'a pas fait.** Les fiches d'aide et `features.md` ne le disent pas. Un message sans corps qui arrive dans une conversation qui a
+déjà un fil réveille toujours l'agent, qui relit ce fil.
+
 ## 2026-12-29 : gratuit, et l'application WhatsApp Business gardée, dès la une
 
 **La demande.** Julien, devant la fiche Glama : ce qui nous distingue est « gratuit » et le numéro de l'application WhatsApp Business connecté en

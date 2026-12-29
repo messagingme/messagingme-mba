@@ -6,6 +6,14 @@
   et coupé par Meta arrive maintenant à `connecter_numero` : la skill y pose encore « quelle formule ? » et « comment payer Meta ? » avant
   de donner le lien. Dire que l'avertissement vaut aussi pour lui, et sauter les deux questions, avec la prochaine version du plugin.
 
+## 🟡 Le tour qui n'a rien à lire : ce que le lot a laissé (2026-12-29, aucun rouge)
+
+- **Un premier message sans corps n'arrive plus à l'équipe** : fiche de contact partagée, panier du catalogue (`order`), format que Meta ne
+  transmet pas. L'agent se tait et le parcours sort par `timeout`. À trancher : remonter à l'équipe les types qui portent une intention
+  (`contacts`, `order`), ou dire à l'agent qu'un message illisible est arrivé (voie écartée par Julien le 2026-12-29 pour `unsupported`).
+- **Chaque tour muet compte dans `maxTours`**, comme le tour d'un contact désabonné.
+- **`features.md` et les fiches de l'agent IA** ne disent pas ce silence.
+
 ## 🟡 Un tour d'agent IA à la fois : ce que le lot a laissé (2026-12-28)
 
 Plan `docs/superpowers/plans/2026-12-28-un-tour-a-la-fois.md`.

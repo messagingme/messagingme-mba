@@ -140,13 +140,47 @@ describe('runTurn : une machine d’un autre espace écrit (2026-10-30)', () => 
   });
 });
 
+describe('runTurn : rien à lire (2026-12-29)', () => {
+  it('🔴 une conversation lue et VIDE : ni modèle, ni débit, ni envoi, ni échec ; la session reste ouverte, l’échéance est posée', async () => {
+    // Le premier message d'un contact est d'un format que Meta ne transmet pas (`unsupported`, sans corps) : la mémoire ne
+    // lit que les messages qui ont un corps, donc rien. Appelé avec sa seule consigne, le modèle refusait, et le tour sortait
+    // par l'échec avec une alerte (deux fois en production le 2026-12-29).
+    const debits: number[] = [];
+    const finis: string[] = [];
+    const echeances: string[] = [];
+    const { deps, brain, envois, clotures, sorties } = make({
+      lireConversation: async () => [],
+      debiterTenant: async (_t, m) => { debits.push(m); },
+      majRun: async (_t, runId) => { echeances.push(runId); },
+    });
+    deps.sessions = { ...deps.sessions, finirLeTour: async (_t: string, id: string) => { finis.push(id); } } as RunTurnDeps['sessions'];
+    const r = await runTurn(JOB, deps);
+    expect(r.fait).toBe('rien_a_lire');
+    expect(r.repos?.status).toBe('waiting');
+    expect(brain.appels).toEqual([]);
+    expect(debits).toEqual([]);
+    expect(envois).toEqual([]);
+    expect(clotures).toEqual([]);
+    expect(sorties).toEqual([]);
+    expect(finis).toEqual(['s1']);
+    expect(echeances).toEqual(['r1']);
+  });
+
+  it('un seul message lisible suffit : le tour suit son cours', async () => {
+    const { deps, brain, envois } = make({ lireConversation: async () => [{ role: 'contact', texte: 'Bonjour' }] });
+    expect((await runTurn(JOB, deps)).fait).toBe('repondu');
+    expect(brain.appels).toHaveLength(1);
+    expect(envois).toEqual(['Bonjour']);
+  });
+});
+
 describe('runTurn : un visiteur du site passé sur WhatsApp pendant que son tour attendait son rang', () => {
   it('🔴 le tour suit la session : il lit la conversation, vérifie la main et répond là où elle continue, une seule fois', async () => {
     const vus: string[] = [];
     const { deps } = make({
       sessions: { ...sessionsOk(), prendreLeTour: async () => ({ ...SESSION, waId: '33600000001' }) } as unknown as RunTurnDeps['sessions'],
       estDesabonne: async (_t, w) => { vus.push(`stop:${w}`); return false; },
-      lireConversation: async (_t, w) => { vus.push(`lit:${w}`); return []; },
+      lireConversation: async (_t, w) => { vus.push(`lit:${w}`); return [{ role: 'contact', texte: 'Bonjour' }]; },
       mayAct: async (_t, w) => { vus.push(`main:${w}`); return true; },
       envoyer: async (_t, w) => { vus.push(`écrit:${w}`); },
     });
@@ -358,7 +392,7 @@ describe('la MÉMOIRE du tour', () => {
     const vus: Array<string | undefined> = [];
     const { deps } = make({
       now: () => Date.parse('2026-10-05T12:00:00.000Z'),
-      lireConversation: async (_t, waId, depuis) => { bornes.push({ waId, depuis }); return []; },
+      lireConversation: async (_t, waId, depuis) => { bornes.push({ waId, depuis }); return [{ role: 'contact', texte: 'Bonjour' }]; },
       brain: { penser: async (i) => { vus.push(i.tour?.sessionOuverteLe); return { texte: 'ok', sortie: null }; } },
     });
     await runTurn(JOB, deps);
@@ -420,7 +454,7 @@ describe('la MÉMOIRE du tour', () => {
     const { deps } = make({
       now: () => Date.parse('2026-12-10T12:00:00.000Z'),
       transcrireVocaux: async (_t, waId, maintenant) => { ordre.push(`vocaux ${waId} ${new Date(maintenant).toISOString()}`); },
-      lireConversation: async () => { ordre.push('lecture'); return []; },
+      lireConversation: async () => { ordre.push('lecture'); return [{ role: 'contact', texte: '[audio]' }]; },
     });
     await runTurn(JOB, deps);
     expect(ordre).toEqual([`vocaux ${JOB.waId} 2026-12-10T12:00:00.000Z`, 'lecture']);
@@ -433,7 +467,7 @@ describe('la MÉMOIRE du tour', () => {
     const { deps } = make({
       now: () => t,
       transcrireVocaux: async () => { t += 31_000; },
-      lireConversation: async () => [],
+      lireConversation: async () => [{ role: 'contact', texte: '[audio]' }],
       brain: { penser: async (i) => { echeances.push(i.deadline - t); return { texte: 'ok', sortie: null }; } },
     });
     await runTurn(JOB, deps);

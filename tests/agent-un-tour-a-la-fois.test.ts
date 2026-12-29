@@ -68,7 +68,7 @@ function monde(o: { apres: DernierRecu | null | Error; decision?: { texte: strin
       id: 'ag1', tenantId: 't1', mentionIa: 'Je suis une IA.', mentionIaFrequence: 'session' as const, modele: 'm', status: 'active' as const,
       plafonds: { maxTours: 8, maxAppelsOutils: 12, budgetMicroEur: 30_000 }, inactiviteMinutes: 30, contactInconnu: 'lecture_seule' as const,
     }) },
-    lireConversation: async () => { ordre.push('lireConversation'); return []; },
+    lireConversation: async () => { ordre.push('lireConversation'); return [{ role: 'contact', texte: M1.texte, at: M1.le }]; },
     envoyer: async () => { ordre.push('envoyer'); },
     sortir: async () => { ordre.push('sortir'); },
     ...o.over,
@@ -92,6 +92,21 @@ describe('runTurn : un message arrivé pendant le tour', () => {
   it('aucun message n’est arrivé : rien n’est redemandé', async () => {
     const m = monde({ apres: M1 });
     await runTurn(JOB, m.deps);
+    expect(m.redemandes).toEqual([]);
+    expect(m.confies).toEqual([]);
+  });
+
+  it('🔴 un tour qui n’avait rien à lire redemande aussi le suivant : le message arrivé pendant lui n’attend pas le prochain', async () => {
+    // Un message sans corps (`unsupported`) ouvre un tour muet ; le texte écrit juste après a été refusé pendant lui (`occupe`).
+    const m = monde({ apres: M2, over: { lireConversation: async () => [] } });
+    expect((await runTurn(JOB, m.deps)).fait).toBe('rien_a_lire');
+    expect(m.redemandes).toEqual([{ ...JOB, raison: 'message', tours: 1 }]);
+    expect(m.ordre.slice(-3)).toEqual(['finirLeTour', 'dernierRecu 2', 'redemander']);
+  });
+
+  it('rien à lire et aucun message arrivé : rien n’est redemandé, le tour ne se rejoue pas en boucle', async () => {
+    const m = monde({ apres: M1, over: { lireConversation: async () => [] } });
+    expect((await runTurn(JOB, m.deps)).fait).toBe('rien_a_lire');
     expect(m.redemandes).toEqual([]);
     expect(m.confies).toEqual([]);
   });

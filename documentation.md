@@ -1794,6 +1794,12 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   d'emoji, une réaction peut arriver sans identifiant.
   Le contrôle du fil se construit avant l'exécuteur : le socle branche le démarreur par une liaison tardive qui LÈVE
   tant qu'elle n'est pas faite (`src/socle.ts`, tenue par `tests/socle.test.ts`).
+- 🔴 **UN TOUR QUI N'A RIEN À LIRE SE TAIT** (`rien_a_lire`, `src/agent/run-turn.ts`). La mémoire de l'agent ne lit que
+  les messages qui ont un corps (`messagesDepuis`). Quand la conversation a été lue et qu'elle est vide, le modèle n'est pas appelé : ni débit, ni envoi, ni sortie par l'échec. L'échéance
+  d'inactivité est posée, la session reste ouverte, et le prochain message lisible relance l'agent ; un texte arrivé
+  pendant ce tour redemande le suivant, comme après une réponse. Le fil reste aux robots : rien n'est remonté à
+  l'équipe, et sans message lisible le parcours sort par `timeout` à l'échéance. Une lecture EN ÉCHEC n'y entre pas : le tour se joue
+  alors sans mémoire.
 - **L'alerte de crédit épuisé** (`src/repondeur/alerte-credit.ts`) : un e-mail du produit (modèle `credit_epuise`,
   § 6) aux admins déjà connectés de l'espace, avec le lien de recharge, une fois par jour du fuseau de l'espace au
   plus. 🔴 Le « une par jour » est l'occasion `jour:AAAA-MM-JJ` du journal des envois, unique par personne : une

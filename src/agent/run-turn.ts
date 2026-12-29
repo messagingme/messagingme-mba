@@ -131,7 +131,7 @@ export interface ReposApresTour {
 
 /** Ce que le tour a fait, pour le journal et les tests. Jamais une exception sur un cas métier. */
 export interface ResultatTour {
-  fait: 'rejeu' | 'occupe' | 'run_mort' | 'plafond' | 'main_perdue' | 'desabonne' | 'numero_bloque' | 'nos_machines' | 'repondu' | 'sorti' | 'scenario_lance' | 'erreur';
+  fait: 'rejeu' | 'occupe' | 'run_mort' | 'plafond' | 'main_perdue' | 'desabonne' | 'numero_bloque' | 'nos_machines' | 'rien_a_lire' | 'repondu' | 'sorti' | 'scenario_lance' | 'erreur';
   sortie?: string;
   /**
    * Le repos posé sur le parcours, quand le tour s'est terminé en attente. Pour le journal et les tests
@@ -266,8 +266,8 @@ const SESSION_CLOSE_PAR_LE_TOUR: ReadonlySet<ResultatTour['fait']> = new Set(['s
 /**
  * Un message est-il arrivé pendant ce tour ? Relu une fois la marque de tour retirée : le job de ce message, refusé avant,
  * n'est plus qu'un filet ; arrivé après, il prend son tour tout seul, et les deux demandes portent le même numéro, donc une
- * seule passe. Rien quand un humain a pris la main (`main_perdue`), ni quand la machine se tait : ce message n'attend pas
- * l'agent. `resultat` nul : le tour a levé.
+ * seule passe. Rien quand un humain a pris la main (`main_perdue`), ni quand la machine se tait devant un refus, un numéro
+ * bloqué ou une autre machine : ce message n'attend pas l'agent. `resultat` nul : le tour a levé.
  *
  * Best-effort : le tour a parlé, lever remettrait son job en file.
  */
@@ -286,7 +286,8 @@ async function rattraperLeMessageArrive(
       if (actuelle && actuelle.waId !== job.waId) return await deps.relais.redemander({ ...suivant, waId: actuelle.waId });
     }
     if (suivi.lu === undefined || suivi.prisParUnAutre) return;
-    const vivante = resultat === null || resultat.fait === 'repondu';
+    // `rien_a_lire` : le tour s'est tu sur un message sans corps, la session vit, et un texte arrivé pendant lui attend l'agent.
+    const vivante = resultat === null || resultat.fait === 'repondu' || resultat.fait === 'rien_a_lire';
     if (!vivante && !SESSION_CLOSE_PAR_LE_TOUR.has(resultat.fait)) return;
     const arrive = await deps.relais.dernierRecu(job.tenantId, job.waId);
     if (arrive === null || arrive.id === suivi.lu?.id) return;
@@ -450,23 +451,42 @@ async function jouerLeTour(
    */
   const muettes = await deps.sortiesMuettes(job.tenantId, job.workflowId, job.runId, job.nodeId);
 
+  // La conversation est lue après les plafonds. Une lecture qui échoue ne tue pas le tour : l'agent parlera
+  // sans mémoire, dégradé mais utilisable. Hors du `try` du cerveau : rien ici ne lève (chaque lecture a le sien).
+  let transcript: unknown[] = [];
+  let lue = false;
+  if (deps.lireConversation) {
+    // Les vocaux d'abord : leur transcription rangée, la lecture qui suit la trouve (`entreeDeMemoire`).
+    await preparerLaLecture(job, session, maintenant, suivi, deps);
+    try {
+      transcript = await deps.lireConversation(job.tenantId, job.waId, new Date(maintenant - MEMOIRE_JOURS * 86_400_000).toISOString());
+      if (session.derniereReponse) transcript = nonLusApresLaReponse(transcript, session.derniereReponse);
+      lue = true;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(`agent: conversation illisible pour la session ${session.id}, tour sans mémoire`, messageDe(err));
+    }
+  }
+
+  /**
+   * 3quinquies. Rien à lire (2026-12-29) : la conversation a été lue et elle est vide. La mémoire ne garde que les messages
+   * qui ont un corps, et un premier message peut ne pas en avoir (celui que Meta ne transmettait pas, ce jour-là). Un
+   * modèle appelé avec sa seule consigne refuse (Claude Haiku, deux fois en production ce jour-là : sortie par l'échec et
+   * alerte) ou salue dans le vide. La machine se tait donc, comme devant un refus du contact : ni modèle ni débit, la
+   * session reste ouverte et le prochain message lisible relance l'agent. Une lecture EN ÉCHEC n'entre pas ici.
+   */
+  if (lue && transcript.length === 0) {
+    // eslint-disable-next-line no-console
+    console.warn(`agent: rien à lire pour la session ${session.id}, le tour se tait`);
+    const repos = reposApresReponse(job.nodeId, fiche.inactiviteMinutes);
+    await poserEcheance(job, repos, maintenant, deps);
+    await finirLeTour(job, session.id, deps);
+    return { fait: 'rien_a_lire', repos };
+  }
+
   // 4. Le cerveau, sous une échéance dure.
   let decision;
   try {
-    // La conversation est lue après les plafonds. Une lecture qui échoue ne tue pas le tour : l'agent parlera
-    // sans mémoire, dégradé mais utilisable.
-    let transcript: unknown[] = [];
-    if (deps.lireConversation) {
-      // Les vocaux d'abord : leur transcription rangée, la lecture qui suit la trouve (`entreeDeMemoire`).
-      await preparerLaLecture(job, session, maintenant, suivi, deps);
-      try {
-        transcript = await deps.lireConversation(job.tenantId, job.waId, new Date(maintenant - MEMOIRE_JOURS * 86_400_000).toISOString());
-        if (session.derniereReponse) transcript = nonLusApresLaReponse(transcript, session.derniereReponse);
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.error(`agent: conversation illisible pour la session ${session.id}, tour sans mémoire`, messageDe(err));
-      }
-    }
     // 🔴 L'échéance du cerveau part d'ICI, après la transcription des vocaux : prise en tête du tour, la passe la
     // mangeait, et un vocal long faisait sortir la conversation par l'échec (relecture du 2026-12-10). `DEADLINE_MS`
     // reste le budget du seul cerveau ; la passe a le sien (`BUDGET_VOCAUX_MS`, `src/agent/vocaux.ts`).
