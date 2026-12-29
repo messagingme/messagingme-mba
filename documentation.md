@@ -7420,6 +7420,9 @@ l'activer, et d'ouvrir une recharge du crédit.
   identifiant se DÉRIVE du compte, de l'adresse, de l'événement et du filtre : redemandé, il retombe sur sa ligne. **Il ne vit que tant que l'accès
   tient** (`serviSql`, `src/evenements/store.pg.ts`, puis `membreGele`) : non échu, autorisation vivante, personne toujours administratrice et
   dans les places de l'offre, relu à la distribution ET à l'envoi. À l'inverse d'une adresse créée par une application, il s'éteint donc aussi à la simple déconnexion.
+  **Où il est ouvert, il se dit AVANT l'attente** (`ABONNEMENT_DABORD_INSTRUCTION`, `ABONNEMENT_DABORD_OUTIL`) : dans les instructions d'`initialize` et en
+  tête de `wait_for_messages`. Sans ces deux phrases, une IA qu'on prie de prévenir ouvre une attente, qui s'arrête avec la conversation. Un serveur ajouté
+  à la main dans ChatGPT suffit, l'annuaire n'est pas requis ; ChatGPT garde l'ancienne liste d'outils jusqu'à son « Refresh ».
 - 🔴 **LE OUI DE MISE EN LIGNE** (lot 1 du CSM virtuel, B2 ; `src/mise-en-ligne/`, table `mises_en_ligne`, migration
   0316 ; décisions de Julien du 24 novembre). `propose_go_live` (au nom d'une personne) relit l'état de chaque action sans
   rien écrire et garde une mise en ligne : les actions dans l'ordre qui tient (les publications, puis le répondeur), ce qui

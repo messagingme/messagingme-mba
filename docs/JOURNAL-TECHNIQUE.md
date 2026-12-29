@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : ChatGPT abonné pour de vrai, et la phrase qui l'en empêchait
+
+**L'essai réel.** ChatGPT payant, serveur ajouté à la main, espace de test. ChatGPT fermé, un message écrit d'un téléphone lui est livré en cinq
+secondes et le réveille : une notification arrive. L'annuaire d'OpenAI n'est donc pas requis, ce que leur aide ne disait pas.
+
+**Le défaut trouvé.** À « Préviens-moi dès qu'un client m'écrit », il ouvrait `wait_for_messages`, qui s'arrête avec la conversation, et ne s'abonnait pas ;
+à « Abonne-toi à l'événement message.received », si. Nos instructions ne connaissaient que l'attente. Où l'abonnement est ouvert, il se dit maintenant
+d'abord, dans les instructions et en tête de l'outil d'attente ; ailleurs, pas un mot ne change. Première explication écartée : la conversation qui ne
+tournerait pas « dans le cloud ». Le second essai, dans le même projet, l'a démentie.
+
 ## 2026-12-29 : un numéro déconnecté, que l'onglet « Connexions » de /ops disait encore connecté
 
 Un espace relie son numéro à minuit neuf et le déconnecte vingt et une minutes plus tard. Julien le cherche dans `/ops` : l'onglet « Clients » ne lui

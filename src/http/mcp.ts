@@ -10,6 +10,7 @@ import { preciserRoute } from '../ops/latence-http';
 import { rattacherAuBudgetDeLEspace } from '../db/budget-requete';
 import type { Parole } from '../agences/parole';
 import { traiterPourUneAgence } from '../mcp/agence';
+import { METHODES_EVENEMENTS } from '../mcp/evenements';
 import { reponseDuMarchand } from '../mcp/marchand';
 import { NOMS_OUTILS_AGENCE, type DepsAgenceMcp } from '../mcp/outils-agence';
 import { familleDeLaRequete } from '../auth/famille-appel';
@@ -97,8 +98,12 @@ export function registerMcp(
     // catalogue reste sous `/mcp` : la mesure ne doit pas compter une ligne par nom inventé.
     const outil = outilAppele(corps);
     if (outil !== null) preciserRoute(req, `/mcp tools/call:${outil}`);
-    // Un abonnement attend la réponse d'une adresse d'ailleurs, dix secondes au plus : à part, sinon `/mcp` paraîtrait lent.
-    else if ((corps as { method?: unknown }).method === 'events/subscribe') preciserRoute(req, '/mcp events/subscribe');
+    // Les événements à part : un abonnement attend la réponse d'une adresse d'ailleurs, dix secondes au plus, et `events/list` dit
+    // qu'un client les voit. Trois noms connus, jamais celui du corps.
+    else {
+      const evenement = METHODES_EVENEMENTS.find((m) => m === (corps as { method?: unknown }).method);
+      if (evenement !== undefined) preciserRoute(req, `/mcp ${evenement}`);
+    }
 
     const parole = await paroleDe(tenantId);
     const { personne } = ctx;

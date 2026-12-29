@@ -15,7 +15,9 @@ import { achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
 import { INDICES_OPENAI, instructionsOpenai, reponseOpenai, varianteOpenai } from './openai';
 import { refusDAchat } from '../agences/achats';
 import { OUTILS_DE_L_ETAPE } from './mise-en-service';
-import { RefusEvenement, traiterEvenements, type DemandeEvenements } from './evenements';
+import {
+  ABONNEMENT_DABORD_INSTRUCTION, ABONNEMENT_DABORD_OUTIL, ATTENTE_SEULE_INSTRUCTION, RefusEvenement, traiterEvenements, type DemandeEvenements,
+} from './evenements';
 
 /**
  * Le transport MCP : du JSON-RPC 2.0 sur un seul POST, sans état.
@@ -45,8 +47,7 @@ export const INSTRUCTIONS_MCP =
   'Tools of the Messaging Me console (WhatsApp). To set up a workspace, or to resume a setup, get_setup_state is the '
   + 'starting point: it tells what is done and the next step. To reply to a conversation: list_conversations, then '
   + 'get_conversation, which tells whether the 24-hour customer service window is open before any reply is attempted. '
-  + 'To be told when a customer writes, wait_for_messages waits for the next incoming message: do not call '
-  + 'list_conversations in a loop. '
+  + ATTENTE_SEULE_INSTRUCTION + 'do not call list_conversations in a loop. '
   + 'A tool that the workspace plan does not include stays listed and refuses with the plan link, which explains the '
   + 'refusal.';
 
@@ -54,10 +55,12 @@ export const INSTRUCTIONS_MCP =
  * Les instructions d'un `initialize` : le texte commun, puis la phrase des plafonds d'appels (`phraseDesPlafondsPourUneIa`),
  * que toute IA lit en ouvrant sa session (décision de Julien du 2026-12-27). `sansPlafonds` : l'espace d'une agence ou d'un
  * de ses marchands, que ces plafonds ne concernent pas (`appelsHorsVente`) et dont la marque ne doit pas lire nos formules.
+ * `evenements` : l'appelant peut s'abonner aux messages reçus (`evenementsDe`).
  */
-export function instructionsMcp(instantMs: number, o: { sansPlafonds?: boolean; sansOffre?: boolean } = {}): string {
+export function instructionsMcp(instantMs: number, o: { sansPlafonds?: boolean; sansOffre?: boolean; evenements?: boolean } = {}): string {
   // Un client d'OpenAI lit ses propres instructions (`./openai.ts`), et la phrase des plafonds sans aucune autre formule.
-  const base = o.sansOffre === true ? instructionsOpenai(INSTRUCTIONS_MCP) : INSTRUCTIONS_MCP;
+  const texte = o.evenements === true ? INSTRUCTIONS_MCP.replace(ATTENTE_SEULE_INSTRUCTION, ABONNEMENT_DABORD_INSTRUCTION) : INSTRUCTIONS_MCP;
+  const base = o.sansOffre === true ? instructionsOpenai(texte) : texte;
   const plafonds = o.sansPlafonds === true ? null : phraseDesPlafondsPourUneIa(instantMs, { sansOffre: o.sansOffre === true });
   return plafonds === null ? base : `${base} ${plafonds}`;
 }
@@ -158,6 +161,9 @@ async function evenementsDe(deps: DepsMcp, ctx: ContexteMcp): Promise<DemandeEve
   };
 }
 
+/** Les annoncer ? Une panne de lecture les tait, comme les plafonds : l'ouverture de la session ne tient pas à eux. */
+const evenementsOuverts = async (deps: DepsMcp, ctx: ContexteMcp): Promise<boolean> => (await evenementsDe(deps, ctx).catch(() => null)) !== null;
+
 /**
  * La description d'un outil telle que MCP l'attend dans `tools/list`. `title` est aussi au premier niveau : c'est là
  * que la spécification 2025-06-18 le lit en premier, l'annotation n'étant que son repli. La description et le schéma
@@ -174,7 +180,7 @@ export function phraseDeLOffre(o: Pick<OutilMcp, 'fonction' | 'nom'>, sansVente:
   return offre === null ? '' : phraseDOffre(offre);
 }
 
-function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Record<string, unknown> {
+function descriptionOutil(o: OutilMcp, deps: DepsMcp, sansVente: boolean): Record<string, unknown> & { description: string } {
   const brut = o.selonInstance?.(deps) ?? o;
   // Sans vente (un client d'OpenAI) : aucune description ne renvoie vers un outil qu'il n'a pas (`vente.ts`, `openai.ts`).
   const { description, entree } = sansVente ? varianteOpenai(o.nom, varianteSansVente(o.nom, brut)) : brut;
@@ -277,21 +283,29 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       // 🔴 `.catch`, et non un second argument de `.then` : une offre rendue sans ses droits lèverait DANS la lecture, et
       // l'ouverture de la session échouerait pour une phrase d'information. Tout échec se tait.
       const horsVente = await Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.droits.limites.appelsJour === null).catch(() => true);
+      const evenements = await evenementsOuverts(deps, ctx);
       return ok(id, {
         protocolVersion: version,
         // `listChanged: false` : le catalogue est figé dans le code, `true` ferait attendre une notification qui ne
         // viendra jamais. `events` seulement où l'on peut s'abonner ; une panne de lecture le tait, comme les plafonds.
-        capabilities: { tools: { listChanged: false }, ...((await evenementsDe(deps, ctx).catch(() => null)) === null ? {} : { events: {} }) },
+        capabilities: { tools: { listChanged: false }, ...(evenements ? { events: {} } : {}) },
         serverInfo: SERVEUR_INFO,
-        instructions: instructionsMcp(Date.now(), { sansPlafonds: horsVente, sansOffre: ctx.sansVente === true }),
+        instructions: instructionsMcp(Date.now(), { sansPlafonds: horsVente, sansOffre: ctx.sansVente === true, evenements }),
       });
     }
     case 'ping':
       return ok(id, {});
-    case 'tools/list':
+    case 'tools/list': {
       // Un outil hors des scopes de la clé n'est même pas listé, ni un outil qui exige une personne derrière une clé :
       // la liste dit exactement ce que cet appel permet.
-      return ok(id, { tools: demarrageEnTete(outilsPour(ctx)).map((o) => descriptionOutil(o, deps, ctx.sansVente === true)) });
+      const evenements = await evenementsOuverts(deps, ctx);
+      return ok(id, {
+        tools: demarrageEnTete(outilsPour(ctx)).map((o) => {
+          const d = descriptionOutil(o, deps, ctx.sansVente === true);
+          return evenements && o.nom === 'wait_for_messages' ? { ...d, description: `${ABONNEMENT_DABORD_OUTIL}${d.description}` } : d;
+        }),
+      });
+    }
     case 'tools/call': {
       // 🔴 Le plafond du jour, avant tout : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil.
       // La route le rend déjà (`refusDuPlafondDuJour`) ; cette ligne tient pour tout autre appelant de ce contexte.

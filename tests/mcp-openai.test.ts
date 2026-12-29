@@ -11,7 +11,8 @@ import { resolve } from 'node:path';
  * outil visible qui nommait un achat masqué y était signalé, à chaque fois. Lu par le VRAI `tools/list`.
  */
 const bouchon = (): unknown => new Proxy(function () {} as never, {
-  get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+  // Les événements MCP fermés, le cas général : ouverts, `wait_for_messages` dit d'abord l'abonnement (`tests/evenements-ia.test.ts`).
+  get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : p === 'ouvertA' ? () => false : bouchon()),
   apply: () => bouchon(),
 });
 const tout = { tenantId: 't', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u', autorisationId: 'a' }, acces: 'oauth:a' };

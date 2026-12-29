@@ -20,6 +20,17 @@ import { urlRecuperable } from '../lib/page-distante';
  * cache à tenir, et une adresse abandonnée tombe d'elle-même.
  */
 
+/**
+ * Où l'abonnement est ouvert, il se dit AVANT l'attente : dans les instructions, et en tête de `wait_for_messages`. Essai réel du
+ * 2026-12-29 : à « préviens-moi dès qu'un client m'écrit », ChatGPT ouvrait une attente, qui s'arrête avec la conversation.
+ * « If this client handles MCP events » : Claude n'en a pas, et garde l'attente.
+ */
+export const ATTENTE_SEULE_INSTRUCTION = 'To be told when a customer writes, wait_for_messages waits for the next incoming message: ';
+export const ABONNEMENT_DABORD_INSTRUCTION = 'To be told each time a customer writes, even once this chat is closed, subscribe to the '
+  + `${EVENEMENT_MESSAGE_RECU} event if this client handles MCP events; otherwise wait_for_messages waits for the next incoming message: `;
+export const ABONNEMENT_DABORD_OUTIL = 'Waits while this chat is open, and stops with it. To notify someone each time a customer writes, '
+  + `subscribe to the ${EVENEMENT_MESSAGE_RECU} event instead, if this client handles MCP events. `;
+
 /** Combien de temps un abonnement vit sans être renouvelé : ce que l'IA demande (`ttlMs`), entre ces bornes. */
 export const DUREE_DEFAUT_MS = 7 * 24 * 60 * 60_000;
 export const DUREE_MIN_MS = 60 * 60_000;
@@ -181,7 +192,8 @@ async function resilier(deps: DepsAbonnementsIa, d: DemandeEvenements, params: u
   return { resultat: {}, ...(retire ? { trace: 'events/unsubscribe' as const } : {}) };
 }
 
-export type MethodeEvenements = 'events/list' | 'events/subscribe' | 'events/unsubscribe';
+export const METHODES_EVENEMENTS = ['events/list', 'events/subscribe', 'events/unsubscribe'] as const;
+export type MethodeEvenements = (typeof METHODES_EVENEMENTS)[number];
 
 /** Une méthode `events/*` d'un espace ouvert. Lève `RefusEvenement`. */
 export async function traiterEvenements(deps: DepsAbonnementsIa, d: DemandeEvenements, methode: MethodeEvenements, params: unknown): Promise<ReponseEvenements> {

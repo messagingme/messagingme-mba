@@ -373,6 +373,13 @@ describe('🔴 le temps de chaque outil MCP, sous son nom (incidents 12 à 14)',
     expect(lignes.map((l) => `${l.methode} ${l.route} ${l.code}`)).toEqual(['POST /mcp tools/call:get_setup_state 200']);
   });
 
+  it('les trois méthodes d’événements ont leur ligne : `events/list` dit qu’un client les voit', async () => {
+    for (const method of ['events/list', 'events/subscribe', 'events/unsubscribe']) {
+      expect((await appeler({ jsonrpc: '2.0', id: 1, method, params: {} })).map((l) => l.route)).toEqual([`/mcp ${method}`]);
+    }
+    expect((await appeler({ jsonrpc: '2.0', id: 1, method: 'events/invente', params: {} })).map((l) => l.route)).toEqual(['/mcp']);
+  });
+
   it('la charge par espace range aussi l’appel sous le nom de l’outil', async () => {
     const espaces = new MesureHttpEspaces();
     const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureEspaces: espaces, v1: { apiKeys: cles, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as unknown as CablageMcp } });

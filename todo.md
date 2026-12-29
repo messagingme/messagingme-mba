@@ -123,7 +123,6 @@ Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
 - **Une pièce jointe ne s'affiche pas dans le fil** : elle se télécharge, même une image.
 ## L'attente des messages : la suite (plan `docs/superpowers/plans/2026-12-27-attente-des-messages.md`)
 
-- Le second lot de l'étude : l'abonnement aux événements MCP, pour les assistants qui acceptent un webhook.
 - Le refus de la limite horaire des appels (`rate_limited`) pourrait nommer `wait_for_messages` à qui relit
   `list_conversations` en boucle : il appartient au comptage des appels.
 - Une attente abandonnée par l'IA garde sa place jusqu'à sa fin (vingt-cinq secondes au plus) : l'appel suivant du même

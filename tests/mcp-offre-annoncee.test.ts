@@ -34,7 +34,8 @@ const outil = (nom: string) => {
 /** Le VRAI `tools/list`, pour un jeton qui a tout : un bouchon suffit aux dépendances (comme `mcp-repertoire`). */
 async function liste(sansVente = false): Promise<Array<{ name: string; description: string }>> {
   const bouchon = (): unknown => new Proxy(function () {} as never, {
-    get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
+    // Les événements MCP fermés, le cas général : ouverts, `wait_for_messages` dit d'abord l'abonnement (`tests/evenements-ia.test.ts`).
+  get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : p === 'ouvertA' ? () => false : bouchon()),
     apply: () => bouchon(),
   });
   const ctx = { tenantId: 't', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u', autorisationId: 'a' }, acces: 'oauth:a', sansVente };

@@ -54,6 +54,8 @@ function banc(o: {
     offres: { offreDe: async (t: string) => { lus.push(t); return { droits: { limites: { appelsJour: null, abonnementsIa: o.limite === undefined ? 5 : o.limite } } }; } },
     inbox: { getConversationContext: async (id: string, t: string) => (id === CONV && t === T ? { waId: '33600000001' } : null) },
     journal: async (...a: unknown[]) => { traces.push(a); },
+    // `tools/list` lit ce que l'instance vend.
+    agentIa: { paiement: { stripe: null }, creditWhatsapp: { achat: { stripe: null } } },
   } as unknown as DepsMcp;
   const ctx: ContexteMcp = { tenantId: T, scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u1', autorisationId: AUT }, acces: `oauth:${AUT}` };
   const appeler = async (methode: string, params: unknown = {}, over: Partial<ContexteMcp> = {}) =>
@@ -92,6 +94,28 @@ describe('la porte : qui voit les événements', () => {
     expect(liste.events.map((e) => e.name)).toEqual(['message.received']);
     expect(Object.keys(liste.events[0]!).sort()).toEqual(['delivery', 'description', 'inputSchema', 'name', 'payloadSchema']);
     expect(liste.events[0]!.delivery).toEqual(['webhook']);
+  });
+
+  it('🔴 ouvert, l’abonnement se dit AVANT l’attente, à ChatGPT comme aux autres ; fermé, rien ne change', async () => {
+    const lire = async (o: Parameters<typeof banc>[0], sansVente: boolean) => {
+      const b = banc(o);
+      const outils = (await b.appeler('tools/list', {}, { sansVente })).result!.tools as Array<{ name: string; description: string }>;
+      return { instructions: String((await b.appeler('initialize', {}, { sansVente })).result!.instructions), outils };
+    };
+    for (const sansVente of [false, true]) {
+      const ouvert = await lire({}, sansVente);
+      const ferme = await lire({ ouvert: false }, sansVente);
+      const attente = (l: typeof ouvert) => l.outils.find((x) => x.name === 'wait_for_messages')!.description;
+      expect(ouvert.instructions.indexOf('subscribe to the message.received event')).toBeGreaterThan(0);
+      expect(ouvert.instructions.indexOf('subscribe to the message.received event')).toBeLessThan(ouvert.instructions.indexOf('wait_for_messages'));
+      expect(attente(ouvert)).toMatch(/^Waits while this chat is open.*subscribe to the message\.received event instead, if this client handles MCP events\. Waits for the next message/);
+      expect(attente(ouvert).endsWith(attente(ferme))).toBe(true);
+      expect(ferme.instructions).toContain('To be told when a customer writes, wait_for_messages waits for the next incoming message: do not call list_conversations in a loop. ');
+      expect(JSON.stringify(ferme)).not.toMatch(/subscribe to the message|MCP events/);
+      // Aucun autre outil ne bouge.
+      const autres = (l: typeof ouvert) => l.outils.filter((x) => x.name !== 'wait_for_messages');
+      expect(autres(ouvert)).toEqual(autres(ferme));
+    }
   });
 
   it('events/stream et toute autre méthode restent inconnues', async () => {
