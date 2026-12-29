@@ -52,6 +52,8 @@ export interface ConnexionNumero {
    * « annulée » (retour d'un utilisateur de Claude Code, 2026-12-15).
    */
   contactPerdu: boolean;
+  /** Le contact n'est pas perdu : l'onglet est parti chez Meta, et la page a été retrouvée avant la fin. L'encadré le dit autrement. */
+  pageRetrouvee: boolean;
   /** Rouvre la fenêtre de Meta avec les options de la dernière ouverture (coexistence, fenêtre du partenaire). */
   reprendre(): void;
   /**
@@ -107,7 +109,7 @@ export function optionsDeRenouvellement(compte: { coexistence?: boolean } | null
 export function useConnexionNumero(
   tenantId: string,
   /** L'autorité des appels : la session de la console (`apiDeLaSession`) ou le lien de Claude Code (`apiDuLien`, lot 3c). */
-  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'signalerContactPerdu' | 'signalerEtape' | 'lienRedirection'>,
+  api: Pick<ApiConnexionNumero, 'config' | 'completer' | 'etat' | 'signalerContactPerdu' | 'signalerEtape' | 'lienRedirection'>,
   onConnected: (avertissements: string[]) => void,
 ): ConnexionNumero {
   const t = useT();
@@ -127,6 +129,7 @@ export function useConnexionNumero(
   // Une fenêtre de Meta est ouverte et n'a encore rien rendu : la page quittée à ce moment le signale (`fenetre_quittee`).
   const fenetreEnCoursRef = useRef(false);
   const [contactPerdu, setContactPerdu] = useState(false);
+  const [pageRetrouvee, setPageRetrouvee] = useState(false);
   // Les options de la dernière ouverture, que « Reprendre » rejoue.
   const optionsRef = useRef<OptionsConnexion>({});
   // waba_id / phone_number_id arrivent par postMessage, PAS par le callback FB.login -> stash dans une ref. Le
@@ -217,11 +220,30 @@ export function useConnexionNumero(
     optionsRef.current = { coexistence: true, historique };
     setBusy(true);
     setError(null);
+    setErreurMeta(null);
+    setContactPerdu(false);
     await envoyer({ etape: 'fenetre_ouverte', reprise: ouvertureRef.current > 1, coexistence: true, parLaLigne: false, redirection: true });
     try {
       const { url } = await apiRef.current.lienRedirection({ coexistence: true, historique });
-      // Le retour en arrière depuis Meta rend la page telle qu'elle était (mémoire du navigateur) : le bouton doit resservir.
-      window.addEventListener('pageshow', (e) => { if (e.persisted) setBusy(false); }, { once: true });
+      // 🔴 LA PAGE RETROUVÉE N'EST PAS UN CUL-DE-SAC (2026-12-29). Sur Android, Meta s'ouvre hors de l'onglet : cette page n'est
+      // jamais partie, et WhatsApp y renvoie après le code, avant la fin. Le retour en arrière la rend aussi telle quelle
+      // (`pageshow`, mémoire du navigateur). Une fois par départ, si rien n'est relié : « Reprendre la connexion », et le serveur
+      // prévient l'IA. Un numéro déjà relié (une connexion finie dans l'autre page, ou renouvelée) n'a rien à reprendre ; l'état
+      // illisible, si : mieux vaut un bouton de trop. Le bouton, lui, resert sans attendre la lecture.
+      const retrouvee = async () => {
+        document.removeEventListener('visibilitychange', surVisibilite);
+        window.removeEventListener('pageshow', surPageshow);
+        setBusy(false);
+        const connecte = await apiRef.current.etat().then((r) => r.etat.connecte, () => null);
+        if (connecte && connecte.coupee !== true) return;
+        setPageRetrouvee(true);
+        setContactPerdu(true);
+        signaler({ etape: 'page_retrouvee' });
+      };
+      const surVisibilite = () => { if (document.visibilityState === 'visible') void retrouvee(); };
+      const surPageshow = (e: PageTransitionEvent) => { if (e.persisted) void retrouvee(); };
+      document.addEventListener('visibilitychange', surVisibilite);
+      window.addEventListener('pageshow', surPageshow);
       window.location.assign(url);
     } catch {
       // Une API sans la route (404), sans la configuration (503), ou qui ne l'ouvre pas encore au lien de l'IA (401, 403) : la
@@ -275,6 +297,7 @@ export function useConnexionNumero(
                 await waitFor(() => (erreurRef.current !== null || fermetureRef.current ? true : undefined), 1000);
                 const issue = issueSansCode({ erreur: erreurRef.current, fermetureAnnoncee: fermetureRef.current });
                 if (issue === 'contact_perdu') {
+                  setPageRetrouvee(false);
                   setContactPerdu(true);
                   // Le serveur le journalise et alerte Julien (2026-12-15) ; rien n'en dépend ici, une route absente (la
                   // console part au push, avant l'API) ou une panne s'avalent.
@@ -331,7 +354,7 @@ export function useConnexionNumero(
   const reprendre = () => { void connect(optionsRef.current); };
 
   // La fenêtre finie, le serveur termine (`validation`) : la personne n'est plus bloquée.
-  return { cfg, busy, peutEtreBloquee, toujoursLa: toujoursLa && !validation, error, erreurMeta, validation, contactPerdu, reprendre, connect };
+  return { cfg, busy, peutEtreBloquee, toujoursLa: toujoursLa && !validation, error, erreurMeta, validation, contactPerdu, pageRetrouvee, reprendre, connect };
 }
 
 /** Un départ raté (l'API sans la route ou sans sa configuration) : la fenêtre de Meta sert pour la suite de l'onglet. */

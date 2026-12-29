@@ -34,7 +34,7 @@ export const AIDE_EMAIL_PERIMEE_MS = 24 * 3_600_000;
  * Meta n'est pas un blocage : `depuis` (`src/account/fini-chez-meta.ts`) décide seule si son texte part.
  */
 const ETAPES_MUETTES: readonly string[] = [
-  'numero.fenetre_ouverte', 'numero.fenetre_sans_issue', 'numero.fenetre_quittee', 'numero.fini_chez_meta',
+  'numero.fenetre_ouverte', 'numero.fenetre_sans_issue', 'numero.fenetre_quittee', 'numero.fini_chez_meta', 'numero.page_retrouvee',
 ];
 
 export interface CauseEchec { action: string; ecran: string | null }

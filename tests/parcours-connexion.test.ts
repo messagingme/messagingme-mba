@@ -4,11 +4,11 @@ import { accesOps } from './acces-ops';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
 import type { OpsParcoursDeps } from '../src/http/ops-parcours';
-import { corpsEtape, journaliserEtape, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
+import { ACTIONS_SANS_RETOUR, corpsEtape, journaliserEtape, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import { ACTIONS_JOURNAL } from '../web/lib/partage/actions-journal';
 import {
   finsDeFenetre,
-  ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ETAPES_FENETRE, ETAPES_PAGE, passageDe, regrouper, SANS_REPONSE_APRES_MS,
+  ACTIONS_ECHEC, ACTIONS_PARCOURS, appareilDe, ECHECS_DITS, ETAPES_FENETRE, ETAPES_PAGE, passageDe, regrouper, SANS_REPONSE_APRES_MS,
   type EspaceParcours, type EtapeParcours, type JoursParcours,
 } from '../web/lib/partage/parcours-connexion';
 import { marquerSansReponse } from '../src/ops/parcours-connexion.pg';
@@ -39,6 +39,7 @@ describe('les étapes de la page', () => {
     expect(corpsEtape.safeParse({ etape: 'fenetre_quittee' }).success).toBe(true);
     expect(corpsEtape.safeParse({ etape: 'fenetre_non_ouverte', cause: 'sdk_bloque' }).success).toBe(true);
     expect(corpsEtape.safeParse({ etape: 'fenetre_non_ouverte', cause: 'autre' }).success).toBe(true);
+    expect(corpsEtape.safeParse({ etape: 'page_retrouvee' }).success).toBe(true);
     for (const refus of [
       { etape: 'inconnue' }, {}, null, 'fenetre_bloquee',
       { etape: 'page_ouverte', telephone: '+33600000000' },
@@ -46,6 +47,7 @@ describe('les étapes de la page', () => {
       { etape: 'fenetre_annulee', ecran: 'écran libre' },
       { etape: 'fenetre_erreur', code: 'abc' },
       { etape: 'fenetre_quittee', depuis: 12 },
+      { etape: 'page_retrouvee', depuis: 12 },
       { etape: 'fenetre_non_ouverte' },
       { etape: 'fenetre_non_ouverte', cause: 'le message du navigateur' },
       { etape: 'fenetre_ouverte', reprise: 'oui', coexistence: false, parLaLigne: false },
@@ -116,6 +118,32 @@ describe('les étapes de la page', () => {
         const m = monter(derniere);
         await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, OUVERTURE);
         expect(m.lignes.map((l) => l.action), String(derniere)).toEqual(['numero.fenetre_ouverte']);
+        expect(m.alertes).toEqual([]);
+      }
+    });
+
+    it('🔴 la page retrouvée avant la fin (2026-12-29) : écrite une fois, sans alerte, et la reprise n’alerte pas non plus', async () => {
+      const m = monter({ action: 'numero.fenetre_ouverte', at: OUVERTE_LE });
+      await journaliserEtape(m.d, T, { auth: { userId: 'u1', viaLien: true } }, { etape: 'page_retrouvee' });
+      expect(m.lignes).toEqual([{ action: 'numero.page_retrouvee', detail: { via: 'lien_claude_code' } }]);
+      expect(m.alertes).toEqual([]);
+      // L'attente de l'IA la lit : c'est elle qui la réveille.
+      expect(ACTIONS_SANS_RETOUR).toContain('numero.page_retrouvee');
+      // Reprise depuis la page : la fenêtre d'avant n'est pas « restée sans issue ».
+      const reprise = monter({ action: 'numero.page_retrouvee', at: OUVERTE_LE });
+      await journaliserEtape(reprise.d, T, { auth: { userId: 'u1' } }, OUVERTURE);
+      expect(reprise.lignes.map((l) => l.action)).toEqual(['numero.fenetre_ouverte']);
+      expect(reprise.alertes).toEqual([]);
+    });
+
+    it('🔴 la page retrouvée ne dit rien quand la fenêtre a déjà rendu : reliée, fermée chez Meta, ou déjà dite', async () => {
+      for (const derniere of [
+        null, { action: 'numero.connecte', at: OUVERTE_LE }, { action: 'numero.fenetre_annulee', at: OUVERTE_LE },
+        { action: 'numero.page_retrouvee', at: OUVERTE_LE }, { action: 'numero.fini_chez_meta', at: OUVERTE_LE }, new Error('base injoignable'),
+      ]) {
+        const m = monter(derniere);
+        await journaliserEtape(m.d, T, { auth: { userId: 'u1' } }, { etape: 'page_retrouvee' });
+        expect(m.lignes, String(derniere)).toEqual([]);
         expect(m.alertes).toEqual([]);
       }
     });
@@ -254,6 +282,13 @@ describe('la fin d’une fenêtre de Meta, dans la frise (2026-12-22)', () => {
     expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(260, 'fini_chez_meta'), e(300, 'fenetre_quittee')])[2]).toEqual({ minutes: 5, coupee: false });
     expect(ACTIONS_PARCOURS).toContain('numero.fini_chez_meta');
     expect(ACTIONS_ECHEC).not.toContain('numero.fini_chez_meta' as never);
+  });
+
+  it('🔴 la page retrouvée non plus : ni une fin, ni un échec, ni de quoi presser l’e-mail d’aide', () => {
+    expect(finsDeFenetre([e(0, 'fenetre_ouverte'), e(120, 'page_retrouvee'), e(300, 'connecte')])).toEqual([undefined, undefined, { minutes: 5, coupee: false }]);
+    expect(ACTIONS_PARCOURS).toContain('numero.page_retrouvee');
+    expect(ACTIONS_ECHEC).not.toContain('numero.page_retrouvee' as never);
+    expect(ECHECS_DITS).not.toContain('numero.page_retrouvee' as never);
   });
 
   it('🔴 le téléphone laissé ouvert puis fermé n’est pas un essai de plus', () => {

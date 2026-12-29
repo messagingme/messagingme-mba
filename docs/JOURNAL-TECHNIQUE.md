@@ -5,6 +5,32 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : abandonner chez Meta sur Android, puis reprendre
+
+**L'essai réel.** Julien ouvre le lien d'une IA sur son Android, part chez Meta, abandonne. Il lit « La connexion chez Meta n'est pas allée au bout.
+Demandez un nouveau lien de connexion à votre IA. », sans aucun bouton, avec un lien encore valable quarante-cinq minutes. Dix minutes plus
+tard, l'IA disait toujours « Rien n'a encore bougé ».
+
+**La cause.** Sur ce téléphone, Meta s'est ouvert hors de l'onglet. La page d'origine est restée vivante derrière, son bouton gris (il attendait un
+retour en arrière qui ne vient pas quand on n'est pas parti), et le retour est arrivé dans une autre page, sans le jeton que garde l'onglet
+d'origine. La console n'a pas ce défaut : sa session est commune à tous les onglets.
+
+**Ce qui se passe même sans abandon.** Une fois le code collé, WhatsApp Business renvoie vers Messaging Me, donc sur la page d'origine, alors
+que les derniers écrans de Meta restent à passer. Le client qui suit WhatsApp tombait sur le bouton gris.
+
+**Ce qui change.** Les deux pages portent « Reprendre la connexion » : celle du retour repart avec l'état signé du départ, celle d'origine le montre
+dès qu'elle redevient visible. La quatrième étape dit « Revenez sur la fenêtre de Meta », au téléphone et à l'ordinateur. L'IA apprend les
+deux cas, l'annulation et le retour sur la page, par un seul texte qui parle d'un numéro pas encore relié, jamais d'un abandon.
+
+**Ce qu'on ne sait pas.** Ce que Meta montre quand on rouvre sa fenêtre code déjà validé, avant la fin. Les reconnexions relevées en production
+en donnent la durée, jamais les écrans, et la documentation de Meta n'en dit rien : les textes neufs n'en promettent donc rien.
+
+**Trouvé en chemin.** Le conseil de la connexion lisait l'appareil après son premier affichage : ses lignes arrivaient une fois la page déjà placée
+sur la carte, et une ligne de plus poussait « Ouvrir la fenêtre de Meta » sous l'écran. Il le lit désormais dès le premier affichage.
+
+**Ce qu'on a écarté.** Ranger le jeton du lien dans la mémoire commune aux onglets, ou en refabriquer un au retour : il ouvre aussi le paiement du
+numéro, alors que l'état ne permet que ce départ, jusqu'à la même heure.
+
 ## 2026-12-29 : la mention « Propulsé par Messaging Me » mène à notre site
 
 Sous la bulle WhatsApp, sous celle du Live Chat et au bas de son panneau, la mention des espaces en Free devient un lien vers la vitrine, en

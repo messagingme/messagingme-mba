@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Bouton } from '@/components/Bouton';
 import { useT } from '@/lib/i18n';
 import { useChezNous } from '@/lib/marque-contexte';
@@ -18,7 +18,7 @@ export const CONSEIL_ORDINATEUR = {
   /**
    * Sur téléphone, par la redirection (2026-12-21) : plus besoin d'ordinateur, mais le code d'accès se tape dans WhatsApp
    * Business. Quatre étapes, relevées sur l'essai filmé de Julien (2026-12-22) : le message de Facebook mène droit à la
-   * saisie, là où le menu « Plateforme Business » a déménagé ; et le retour au navigateur est l'étape qu'on oublie.
+   * saisie, là où le menu « Plateforme Business » a déménagé ; et le retour sur la fenêtre de Meta est l'étape qu'on oublie.
    */
   preparation: {
     titre: { fr: 'Avant de partir chez Meta : 4 étapes à retenir', en: 'Before you go to Meta: 4 steps to remember' },
@@ -55,14 +55,22 @@ export const CONSEIL_ORDINATEUR = {
           en: 'Open the message from “Facebook Business”, tap “Connect”, then paste the code.',
         },
       },
-      {
-        titre: { fr: 'Revenez ici, dans votre navigateur', en: 'Come back here, to your browser' },
-        texte: {
-          fr: 'Rien n’est relié sans cela. Allez jusqu’au bout chez Meta. À la fin, touchez le bouton bleu, pas « Ajouter un moyen de paiement ».',
-          en: 'Nothing is connected without this. Go through Meta’s last screens. At the end, tap the blue button, not “Add payment method”.',
-        },
-      },
     ],
+    /**
+     * L'étape qu'on oublie (Julien, 2026-12-29) : après le code, WhatsApp renvoie vers Messaging Me, alors qu'il reste à finir
+     * chez Meta. `sansNom` : chez le client d'une agence, où notre nom ne paraît pas.
+     */
+    fin: {
+      titre: { fr: 'Revenez sur la fenêtre de Meta', en: 'Go back to Meta’s window' },
+      texte: {
+        fr: 'WhatsApp vous dira de finir dans Messaging Me. Revenez d’abord sur la fenêtre de Meta et allez jusqu’au bout : à la fin, touchez le bouton bleu, pas « Ajouter un moyen de paiement ». Vous reviendrez alors sur Messaging Me, et votre numéro sera connecté.',
+        en: 'WhatsApp will tell you to finish in Messaging Me. Go back to Meta’s window first and go through to the end: there, tap the blue button, not “Add payment method”. You will then come back to Messaging Me, and your number will be connected.',
+      },
+      sansNom: {
+        fr: 'WhatsApp vous dira de finir ailleurs. Revenez d’abord sur la fenêtre de Meta et allez jusqu’au bout : à la fin, touchez le bouton bleu, pas « Ajouter un moyen de paiement ». Vous reviendrez alors ici, et votre numéro sera connecté.',
+        en: 'WhatsApp will tell you to finish elsewhere. Go back to Meta’s window first and go through to the end: there, tap the blue button, not “Add payment method”. You will then come back here, and your number will be connected.',
+      },
+    },
     film: {
       titre: { fr: 'Voir la vidéo', en: 'Watch the video' },
       texte: { fr: 'Les étapes filmées sur un téléphone, 1 min 25', en: 'The steps filmed on a phone, 1 min 25' },
@@ -100,24 +108,30 @@ export function ConseilOrdinateur({ surLeLienDeClaude = false, ia = null, compte
 }) {
   const t = useT();
   const chezNous = useChezNous();
-  /** `null` : pas encore lu, rien ne s'affiche (la ligne de l'ordinateur clignoterait sur un téléphone). */
-  const [telephone, setTelephone] = useState<boolean | null>(null);
-  const [redirection, setRedirection] = useState(false);
+  // Lus dès le premier affichage, pas après : la page se place sur la carte à ce moment-là, et des lignes venues ensuite
+  // poussaient le bouton hors de l'écran (2026-12-29). Le bloc ne naît qu'après un geste ou une lecture, jamais au serveur.
+  const [telephone] = useState(() => (typeof window === 'undefined' ? null : estTelephone(window)));
+  const [redirection] = useState(redirectionPossible);
   const [copie, setCopie] = useState(false);
   const film = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    setTelephone(estTelephone(window));
-    setRedirection(redirectionPossible());
-  }, []);
   if (telephone === null) return null;
   // Sur un ordinateur, ce qu'il faut sous la main avant d'ouvrir la fenêtre.
-  if (!telephone) return aPortee ? <p data-testid="coexistence-a-portee" className="mb-2 text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.aPortee.fr, GARDER_APPLICATION_COURT.aPortee.en)}</p> : null;
+  if (!telephone) {
+    const apresLeCode = GARDER_APPLICATION_COURT[chezNous ? 'apresLeCode' : 'apresLeCodeSansNom'];
+    return aPortee ? (
+      <>
+        <p data-testid="coexistence-a-portee" className="mb-2 text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.aPortee.fr, GARDER_APPLICATION_COURT.aPortee.en)}</p>
+        <p data-testid="coexistence-apres-le-code" className="mb-2 text-sm text-ink-700">{t(apresLeCode.fr, apresLeCode.en)}</p>
+      </>
+    ) : null;
+  }
   if (redirection) {
+    const { compte, etapes, fin } = CONSEIL_ORDINATEUR.preparation;
     return (
       <div data-testid="preparation-code-acces" className="mb-4 rounded-carte bg-brand-600 p-4 text-sm text-white">
         <p className="text-base font-semibold">{t(CONSEIL_ORDINATEUR.preparation.titre.fr, CONSEIL_ORDINATEUR.preparation.titre.en)}</p>
         <ol className="mt-3 space-y-3">
-          {[CONSEIL_ORDINATEUR.preparation.compte[compteMeta], ...CONSEIL_ORDINATEUR.preparation.etapes].map((e, i) => (
+          {[compte[compteMeta], ...etapes, { titre: fin.titre, texte: chezNous ? fin.texte : fin.sansNom }].map((e, i) => (
             <li key={e.titre.fr} className="flex gap-3">
               <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-brand-700">{i + 1}</span>
               <span>

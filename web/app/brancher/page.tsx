@@ -6,13 +6,16 @@ import { LocaleToggle } from '@/components/LocaleToggle';
 import { TitrePage, IntroPage } from '@/components/TitrePage';
 import { Squelette } from '@/components/Squelette';
 import { ParcoursDuLien } from '@/components/ParcoursDuLien';
+import { ConseilOrdinateur } from '@/components/ConseilOrdinateur';
+import { classesBouton } from '@/components/Bouton';
+import { REPRENDRE_CONNEXION } from '@/components/BoutonFenetreMeta';
 import { MbaNotice } from '@/components/MbaNotice';
 import { MesureEntree } from '@/components/MesureEntree';
 import { noterEtape } from '@/lib/mesure';
 import { useT, ZoneLangue } from '@/lib/i18n';
 import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
-import { apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
-import { lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from '@/lib/retour-meta';
+import { adresseDeReprise, apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
+import { etatDeReprise, lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from '@/lib/retour-meta';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
@@ -28,8 +31,8 @@ import { oublierTunnel } from '@/lib/tunnel-garde';
  * sien, ouvre son étape comme avant.
  *
  * Sur téléphone, l'application gardée, l'onglet part chez Meta et revient ici avec l'issue (`lireRetourMeta`). 🔴 Il peut
- * revenir SANS jeton (un autre onglet, une heure passée) : la page dit alors l'issue seule, jamais « ce lien a expiré » à
- * quelqu'un dont le numéro vient d'être relié.
+ * revenir SANS jeton (un autre onglet, une heure passée) : la page dit alors l'issue, jamais « ce lien a expiré » à
+ * quelqu'un dont le numéro vient d'être relié, et repart chez Meta avec l'état du départ s'il lui est rendu (`etatDeReprise`).
  */
 export default function BrancherPage() {
   const t = useT();
@@ -44,11 +47,14 @@ export default function BrancherPage() {
   const [avertissements, setAvertissements] = useState<string[]>([]);
   /** L'issue rapportée de chez Meta. */
   const [retour, setRetour] = useState<RetourMeta | null>(null);
+  /** L'état du départ, pour reprendre sans le jeton. En mémoire seulement : il vaut une heure depuis ce départ. */
+  const [reprise, setReprise] = useState<string | null>(null);
 
   useEffect(() => {
     // Avant le fragment : au retour de Meta, il n'est pas un jeton, et le lire comme tel écraserait celui de l'onglet.
+    const fragment = window.location.hash;
     const issue = lireRetourMeta();
-    if (issue !== null) setRetour(issue);
+    if (issue !== null) { setRetour(issue); setReprise(etatDeReprise(issue, fragment)); }
     let jeton = window.location.hash.slice(1);
     if (jeton) {
       try { window.sessionStorage.setItem(CLE_JETON_LIEN, jeton); } catch { /* onglet sans stockage : le jeton vit en mémoire */ }
@@ -99,7 +105,7 @@ export default function BrancherPage() {
   const relie = connecte || (sansLien && retour === 'ok');
   // « À activer » a son propre encadré, que l'état relu montre ; sans lien pour le relire, l'issue suffit.
   const messageRetour = retour === null || retour === 'a_activer' || relie ? null : RETOUR_META[retour];
-  const suite = retour === null ? null : suiteDuLien(retour, { lienUtilisable: !sansLien, ia });
+  const suite = retour === null ? null : suiteDuLien(retour, { lienUtilisable: !sansLien || reprise !== null, ia });
   const encadreAActiver = (
     <p data-testid="brancher-a-activer" className="mt-4 rounded-controle bg-alerte-50 px-3 py-2 text-xs text-alerte-700">
       {ia ? t(
@@ -134,7 +140,14 @@ export default function BrancherPage() {
               ? t('C’est bon, retournez dans {ia}.', 'All set, go back to {ia}.').replace('{ia}', ia)
               : t('C’est bon, retournez voir votre IA.', 'All set, go back to your AI.')}</p>
           </div>
-        ) : lien === null || refuse || !api ? (retour === 'a_activer' ? encadreAActiver : !messageRetour && (
+        ) : lien === null || refuse || !api ? (retour === 'a_activer' ? encadreAActiver : reprise !== null ? (
+          <div className="mt-6">
+            <ConseilOrdinateur surLeLienDeClaude />
+            <a href={adresseDeReprise(reprise)} data-testid="reprendre-chez-meta" className={classesBouton('principal', 'grande')}>
+              {t(REPRENDRE_CONNEXION.fr, REPRENDRE_CONNEXION.en)}
+            </a>
+          </div>
+        ) : !messageRetour && (
           <p data-testid="brancher-sans-lien" className="mt-6 rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-700">
             {t(
               'Ce lien a expiré ou ne vaut plus. Redemandez-en un à votre IA : elle vous en donnera un nouveau.',

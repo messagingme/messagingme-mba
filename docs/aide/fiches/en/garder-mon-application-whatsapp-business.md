@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: af2057
+traduit_de: 98ef5e
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -44,13 +44,15 @@ Facebook business account, or go through the ⋮ menu: “Settings”, “Accoun
 and services”.
 
 Confirm sharing your chat history, then scan the QR code the window shows. If scanning does
-not work, choose on the phone to enter the access code instead, and type the code the window shows. Messaging Me does not take
+not work, choose on the phone to enter the access code instead, and type the code the window shows. WhatsApp will then tell you
+to finish in Messaging Me: go back to Meta’s window first and go through to the end. Messaging Me does not take
 over your contacts or past conversations: they stay in the app.
 
 Doing everything from your phone? Meta opens in the same tab and shows a code to copy, not a QR code. Tap
-“Copy”, open the message from “Facebook Business” in WhatsApp Business, tap “Connect” and paste the code. Then come back
-to your browser and go on to the blue button: nothing is connected without this. The “Connect WhatsApp” page shows you
-these steps in a video before you leave.
+“Copy”, open the message from “Facebook Business” in WhatsApp Business, tap “Connect” and paste the code. WhatsApp will
+tell you to finish in Messaging Me: go back to Meta’s window first and go on to the blue button. Nothing is connected
+without this. Already back on Messaging Me, and Meta’s window is closed? Tap “Resume the connection”. The “Connect
+WhatsApp” page shows you these steps in a video before you leave.
 
 **7. Confirm your WhatsApp Business account.** Check its name and time zone, then continue.
 

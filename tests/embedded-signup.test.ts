@@ -4,7 +4,7 @@ import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signLienNumero, signSession } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
-import { connecterParRedirection, registerEmbeddedSignup, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
+import { ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, registerEmbeddedSignup, type EmbeddedSignupRouteDeps } from '../src/http/embedded-signup';
 import type { MetaInscriptionDep } from '../src/account/connexion-numero';
 import { monterAvecEtapeEspace } from '../src/http/scope';
 import { TenantConflictError, SecondNumeroRefuseError } from '../src/account/es-store.pg';
@@ -195,6 +195,14 @@ describe('la connexion par redirection, sur téléphone (2026-12-21)', () => {
     expect(adresses).toEqual(['https://api.exemple.test/embedded-signup/retour']);
     expect(cap.linked).toEqual([expect.objectContaining({ tenantId: 't1', wabaId: 'waba-1', phoneNumberId: 'pn-1' })]);
     expect(cap.audits).toContainEqual({ action: 'numero.connecte', detail: expect.objectContaining({ redirection: true, parLaLigne: false }) });
+    await server.close();
+  });
+
+  it('🔴 le client quitte Meta : la trace est de celles que l’attente de l’IA lit, la page en dit autant', async () => {
+    const { cap, deps, server } = app();
+    await annuleeParRedirection(deps, 't1', { auth: { userId: 'u1', viaLien: true } }, 'user_denied');
+    expect(cap.audits).toEqual([{ action: 'numero.fenetre_annulee', detail: { redirection: true, raison: 'user_denied', via: 'lien_claude_code' } }]);
+    expect(ACTIONS_SANS_RETOUR).toContain(cap.audits[0]!.action);
     await server.close();
   });
 

@@ -462,6 +462,16 @@ export const GARDER_APPLICATION_COURT = {
     fr: 'Gardez à portée de main votre téléphone avec WhatsApp Business (vous y scannerez un code QR) et votre accès Facebook.',
     en: 'Keep your phone with WhatsApp Business at hand (you will scan a QR code with it), and your Facebook login.',
   },
+  /** À la suite, sur un ordinateur (Julien, 2026-12-29) : après le code, WhatsApp renvoie vers nous, avant la fin chez Meta. */
+  apresLeCode: {
+    fr: 'Après le code QR, WhatsApp vous dira de finir dans Messaging Me. Revenez d’abord sur la fenêtre de Meta et allez jusqu’au bout : votre numéro s’affichera ensuite ici, connecté.',
+    en: 'After the QR code, WhatsApp will tell you to finish in Messaging Me. Go back to Meta’s window first and go through to the end: your number will then appear here, connected.',
+  },
+  /** La même chez le client d'une agence, où notre nom ne paraît pas. */
+  apresLeCodeSansNom: {
+    fr: 'Après le code QR, WhatsApp vous dira de finir ailleurs. Revenez d’abord sur la fenêtre de Meta et allez jusqu’au bout : votre numéro s’affichera ensuite ici, connecté.',
+    en: 'After the QR code, WhatsApp will tell you to finish elsewhere. Go back to Meta’s window first and go through to the end: your number will then appear here, connected.',
+  },
 } as const satisfies Record<string, Texte>;
 
 /** WHATSAPP ORDINAIRE (lot 3a) : la phrase vit dans la source partagée, que lisent aussi la 3e condition chez Meta et Claude. */

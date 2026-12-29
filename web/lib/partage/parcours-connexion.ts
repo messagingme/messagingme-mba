@@ -17,6 +17,9 @@
  * - `fenetre_non_ouverte` : la fenêtre n'a pas pu s'ouvrir (2026-12-21, nbgpp1 sous Firefox) ; `cause`, le SDK de Facebook
  *   refusé ou absent (`CAUSES_NON_OUVERTE`). Elle clôt la fenêtre signalée juste avant : sans elle, la réouverture suivante
  *   se lisait « restée sans issue ».
+ * - `page_retrouvee` : la page est redevenue visible après un départ chez Meta par redirection (2026-12-29). Sur Android, Meta
+ *   s'ouvre hors de l'onglet, et WhatsApp renvoie vers notre page après le code, avant la fin : c'est le chemin normal, pas un
+ *   échec. Le serveur ne l'écrit que si la fenêtre n'a encore rien rendu ; l'attente de l'IA la dit.
  * La fenêtre revenue sans retour garde sa propre route (`/embedded-signup/contact-perdu`), qui alerte aussi Julien.
  */
 /**
@@ -24,7 +27,7 @@
  * presque chaque connexion réussie (relecture du lot 2). Un bloqueur ne se mesure pas d'ici.
  */
 export const ETAPES_PAGE = [
-  'page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur', 'fenetre_quittee', 'fenetre_non_ouverte',
+  'page_ouverte', 'fenetre_ouverte', 'fenetre_annulee', 'fenetre_erreur', 'fenetre_quittee', 'fenetre_non_ouverte', 'page_retrouvee',
 ] as const;
 
 /**
@@ -34,6 +37,12 @@ export const ETAPES_PAGE = [
  */
 export const ISSUES_RETOUR = ['ok', 'a_activer', 'sans_numero', 'annulee', 'echec', 'lien_invalide'] as const;
 export type IssueRetour = (typeof ISSUES_RETOUR)[number];
+
+/**
+ * Les issues après lesquelles la page du lien peut repartir chez Meta avec l'état signé du départ, que la route de retour lui
+ * rend : revenue dans une autre page que celle d'où elle est partie, elle n'a plus son jeton (Android, 2026-12-29).
+ */
+export const ISSUES_REPRENABLES: readonly string[] = ['sans_numero', 'annulee', 'echec'] satisfies IssueRetour[];
 
 /** Pourquoi la fenêtre de Meta ne s'est pas ouverte : le SDK refusé, chargé sans `FB`, ou autre chose (liste fermée). */
 export const CAUSES_NON_OUVERTE = ['sdk_bloque', 'sdk_absent', 'autre'] as const;
@@ -50,7 +59,8 @@ export type SignalEtape =
   | { etape: 'fenetre_annulee'; ecran?: string }
   | { etape: 'fenetre_erreur'; code: string }
   | { etape: 'fenetre_quittee' }
-  | { etape: 'fenetre_non_ouverte'; cause: CauseNonOuverte };
+  | { etape: 'fenetre_non_ouverte'; cause: CauseNonOuverte }
+  | { etape: 'page_retrouvee' };
 
 /**
  * Les outils de Claude qui font partie du parcours : leur trace est `mcp.ecriture`, l'outil en cible. L'attente
@@ -62,7 +72,7 @@ export const OUTILS_PARCOURS = ['start_whatsapp_connection', 'watch_whatsapp_con
 export const ACTIONS_PARCOURS = [
   'numero.page_ouverte', 'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee',
   'numero.contact_perdu', 'numero.fenetre_sans_issue', 'numero.fenetre_non_ouverte', 'numero.fini_chez_meta',
-  'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
+  'numero.page_retrouvee', 'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
   // Le client a écrit au support pendant sa connexion (« Écrivez-nous », lot 4 du tunnel) : la frise le montre.
   'numero.support_ecrit',
   // La sortie du numéro (2026-12-29, na6q6t : relié puis déconnecté en vingt minutes, l'onglet le disait encore connecté).
@@ -79,12 +89,13 @@ export const ACTIONS_ECHEC = [
  * `page_ouverte`, qui ne dit rien de la fenêtre. Quand la dernière d'entre elles est encore une ouverture, la fenêtre n'a
  * rien rendu : le serveur l'écrit à la réouverture (`numero.fenetre_sans_issue`), la frise le déduit passé
  * `SANS_REPONSE_APRES_MS`. L'annonce de Meta (`numero.fini_chez_meta`) en est une : la fenêtre a abouti chez Meta, elle n'est
- * ni « sans issue » ni « sans réponse ».
+ * ni « sans issue » ni « sans réponse ». La page retrouvée (`numero.page_retrouvee`) aussi : on sait où est la personne, et sa
+ * reprise n'alerte pas Julien.
  */
 export const ETAPES_FENETRE = [
   'numero.fenetre_ouverte', 'numero.fenetre_annulee', 'numero.fenetre_erreur', 'numero.fenetre_quittee', 'numero.contact_perdu',
   'numero.fenetre_sans_issue', 'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte',
-  'numero.fenetre_non_ouverte', 'numero.fini_chez_meta',
+  'numero.fenetre_non_ouverte', 'numero.fini_chez_meta', 'numero.page_retrouvee',
 ] as const;
 
 /**
@@ -129,8 +140,9 @@ export function finsDeFenetre(etapes: readonly Pick<EtapeParcours, 'at' | 'actio
   let ouverte: Pick<EtapeParcours, 'at' | 'appareil'> | null = null;
   return etapes.map((e) => {
     if (e.action === 'numero.fenetre_ouverte') { ouverte = e; return undefined; }
-    // L'annonce de Meta arrive pendant la fenêtre, avant sa fin : elle ne la clôt pas, sinon la connexion perdrait sa durée.
-    if (e.action === 'numero.fini_chez_meta') return undefined;
+    // L'annonce de Meta et la page retrouvée arrivent pendant la fenêtre, avant sa fin : elles ne la closent pas, sinon la
+    // connexion perdrait sa durée.
+    if (e.action === 'numero.fini_chez_meta' || e.action === 'numero.page_retrouvee') return undefined;
     if (!FINS.has(e.action)) {
       // Les autres étapes de fenêtre la closent sans durée à dire : « sans issue » s'écrit à la réouverture suivante, et un
       // échec côté serveur suit la fenêtre, il ne la mesure pas.

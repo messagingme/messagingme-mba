@@ -553,6 +553,20 @@ fini sur le WhatsApp Manager de Meta, `secoursParRedirection` se retire.
 Déjà là avant ce lot : le bouton se libère avant que `fenetre_non_ouverte` soit écrite (`web/lib/connexion-numero.ts`). Un second
 clic très rapide peut donc se lire « restée sans issue » et alerter à tort.
 
+## 🟡 Reprendre la connexion sur un téléphone : ce que la relecture a laissé (2026-12-29, aucun rouge)
+
+- **Un état échu mène à notre domaine**, même parti du domaine d'une agence (`embeddedSignupRetour`) : son client y voit notre
+  logo, une heure après son départ. Lire `o` d'un état bien signé mais échu, pour la seule adresse de retour.
+- **« Reprendre » deux fois depuis la page du retour alerte à tort** : ce bouton est un simple lien, sans autorité pour signaler
+  `page_retrouvee`. La seconde ouverture écrit donc `numero.fenetre_sans_issue`, et le départ attend l'envoi Telegram.
+- **Une coexistence coupée, refaite dans l'autre page**, laisse l'encadré sur la page d'origine jusqu'au rechargement
+  (`/connecter-whatsapp` ne relit plus le compte dès qu'un numéro y est). `/brancher` n'est pas touchée.
+- **Une page retrouvée se dit « contact perdu »** dans le message écrit au support (`web/lib/support-connexion.ts`).
+- **L'annulation dite à l'IA passe une heure avant une étape plus précise** (le numéro fourni attribué, le paiement reçu), comme le
+  contact perdu avant elle (`suiteDe`, `src/mcp/connexion-numero.ts`).
+- **Le panneau « Dans la fenêtre de Meta » parle d'Alt+Tab et de barre des tâches sur un téléphone**, où il n'y en a pas : le conseil
+  de la fenêtre passée derrière ne vaut que sur ordinateur (vu sur la capture de la page retrouvée).
+
 ## 🟡 La connexion par redirection sur téléphone : ce que la relecture a laissé (2026-12-21, aucun rouge en production)
 
 Plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`.

@@ -317,13 +317,15 @@ export const BOUTON_REPRENDRE = 'Reprendre la connexion';
 /**
  * LA FENÊTRE DE META EST REVENUE SANS RETOUR (`EtatConnexion.fenetreSansRetour`, 2026-12-15) : la page affiche son encadré,
  * Claude le dit aussi. Avant, il attendait un quart d'heure sans rien voir, puis rendait la main, pendant que la personne
- * refaisait tout le parcours après avoir redémarré son navigateur (Geral, 2026-12-14). Meta reconnaît ce qui est déjà
- * fait : la reprise ne redemande que la confirmation.
+ * refaisait tout le parcours après avoir redémarré son navigateur (Geral, 2026-12-14).
+ * 🔴 UN SEUL TEXTE, QUI NE PARLE PAS D'ABANDON (2026-12-29) : après le code, WhatsApp renvoie vers notre page alors qu'il
+ * reste à finir chez Meta (`numero.page_retrouvee`). C'est le chemin normal, et rien ne le distingue d'un départ. Le bouton n'a
+ * pas le même nom partout (« Rouvrir la fenêtre de Meta » sur un ordinateur, après une fermeture) : les deux sont dits.
  */
-const fenetreSansRetour = (numeroAide: string | null): string => 'La fenêtre de Meta est revenue sans réponse à la page (fermée par la croix, coupée de la '
-  + 'page par un écran de Meta, ou la page quittée pendant qu’elle était ouverte) : le numéro n’est pas encore relié. Dis-le à la personne simplement, sans parler de panne : si '
-  + `la fenêtre de Meta est encore ouverte, qu’elle aille au bout ; puis, sur la page, « ${BOUTON_REPRENDRE} » : Meta `
-  + 'reconnaît ce qui est déjà fait et ne redemande que la confirmation. Inutile de redémarrer le navigateur ou de tout '
+const fenetreSansRetour = (numeroAide: string | null): string => 'Le numéro n’est pas encore relié : il reste à finir chez Meta. C’est courant : après le code, '
+  + 'WhatsApp propose de revenir à la page de connexion, avant la fin. Dis-le à la personne simplement, sans parler de panne ni d’abandon : si '
+  + `la fenêtre de Meta est encore ouverte, qu’elle y retourne et aille au bout ; sinon, sur la page, « ${BOUTON_REPRENDRE} », ou le bouton qui ouvre la fenêtre de Meta. `
+  + 'Inutile de redémarrer le navigateur ou de tout '
   + 'refaire. Si la page n’est plus ouverte, ou si l’heure du lien est passée, rappelle start_whatsapp_connection '
   + 'et écris-lui le lien neuf en entier. '
   + (numeroAide === null ? '' : `Si elle reste bloquée, elle peut nous écrire sur WhatsApp au ${numeroAide} : dis-le-lui. `)

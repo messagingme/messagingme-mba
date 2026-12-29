@@ -131,6 +131,9 @@ export interface EtatConnexion {
  */
 export class LienRefuse extends Error {}
 
+/** Où repart, chez Meta, la page du lien revenue sans son jeton : une adresse que le navigateur suit, pas un appel. */
+export const adresseDeReprise = (etat: string): string => `${BASE}/embedded-signup/reprendre?state=${encodeURIComponent(etat)}`;
+
 /**
  * Le jeton du lien. 🔴 Il ne lit JAMAIS la session de la console : un navigateur qui porte les deux (un admin qui teste)
  * enverrait sinon la session, et la page ne prouverait rien du lien. Un 401 n'efface aucune session non plus.

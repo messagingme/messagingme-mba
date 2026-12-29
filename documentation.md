@@ -10323,8 +10323,14 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   de crédit. 🔴 Le lien d'une IA meurt quand un numéro est actif, et l'état signé relie un numéro sans repasser par sa garde :
   elle juge donc cette lecture comme une écriture (`lecturesQuiRelient`), et le retour relit le numéro (`numeroActif`), le membre et
   l'époque de ses sessions. Un départ par le lien revient au domaine où sa page était ouverte (`o` de l'état, tiré d'`Origin` par
-  `consoleDeLaPage`, jamais recopié) : l'onglet ne rend le jeton qu'à lui, et le client d'une agence l'ouvre sous le nom de son agence. Revenue sans jeton (autre onglet, une heure passée), la page dit l'issue seule, jamais « lien
-  expiré » ; le fragment `#_=_` que Facebook ajoute n'est pas un jeton. En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
+  `consoleDeLaPage`, jamais recopié) : l'onglet ne rend le jeton qu'à lui, et le client d'une agence l'ouvre sous le nom de son agence. Revenue sans jeton (autre onglet, une heure passée), la page dit l'issue, jamais « lien
+  expiré » ; le fragment `#_=_` que Facebook ajoute n'est pas un jeton. 🔴 Sur Android, Meta peut s'ouvrir HORS de l'onglet, et le retour
+  arrive alors dans une page sans jeton : pour une issue qui se reprend (`ISSUES_REPRENABLES`, sauf `plusieurs_comptes`), le 303 rend
+  l'état signé dans le fragment, et « Reprendre la connexion » suit `GET /embedded-signup/reprendre` (même module), qui refait les
+  relectures du retour, trace `fenetre_ouverte` et renvoie chez Meta avec le MÊME état, dont l'échéance ne bouge pas. Le jeton du lien n'est
+  ni rangé dans `localStorage`, ni refabriqué : il ouvre plus que l'état (le paiement du numéro). La page d'origine, elle, n'est
+  jamais partie, et c'est là que WhatsApp renvoie après le code, avant la fin : redevenue visible (`partirChezMeta`, une fois par
+  départ), elle relit l'état et, si rien n'est relié, montre l'encadré de reprise (`pageRetrouvee`) et le signale (`page_retrouvee`). En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
   dans WhatsApp Business au lieu de renvoyer vers l'ordinateur : l'encart donne quatre étapes (la première suit la réponse du
   tunnel sur le compte Meta Business) et un film (`web/public/films/connecter-telephone[.en].mp4`). 🔴 La redirection ne dit
   pas QUEL compte vient d'être partagé, et le jeton ouvre tous ceux du client : `seulComptePossible` ne choisit que s'il
@@ -10361,12 +10367,18 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   dix minutes après la marque, une fois par marque (retenue en base, rendue si Telegram n'a rien reçu). La marque est une étape
   de fenêtre (`ETAPES_FENETRE`) qui n'est pas un échec : une fenêtre suivie d'elle n'est ni « sans issue » ni « restée sans
   réponse », et `finsDeFenetre` ne la compte pas comme une fin. Rien ne relie le numéro sans que la personne rouvre la fenêtre.
-- 🔴 **Une fenêtre sans retour, c'est le contact perdu OU la page quittée pendant la fenêtre** (`ACTIONS_SANS_RETOUR`,
-  plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais
+- 🔴 **Une fenêtre sans retour, c'est le contact perdu, la page quittée pendant la fenêtre, OU la fenêtre fermée ou abandonnée
+  avant la fin** (`ACTIONS_SANS_RETOUR`, plan `docs/superpowers/plans/2026-12-17-page-quittee-alerte.md`). Une page déchargée fenêtre ouverte ne recevra jamais
   le code de Meta, même si le client va au bout chez Meta (warxg3 : page quittée la minute où Meta annonçait « association
-  réussie »). Les deux prennent la même suite (`suiteSansRetour`) : l'alerte Telegram, sous UNE clé de retenue par espace
-  (une alerte par demi-heure, quelle que soit la cause, le texte la dit). Les
-  deux nourrissent aussi l'état que lit l'attente de Claude (`fenetreSansRetour`) et le bilan d'échecs de `/ops`. Le
+  réussie »). Les deux premiers prennent la même suite (`suiteSansRetour`) : l'alerte Telegram, sous UNE clé de retenue par espace
+  (une alerte par demi-heure, quelle que soit la cause, le texte la dit), et comptent au bilan d'échecs de `/ops`. La troisième,
+  que Meta annonce (`numero.fenetre_annulee`), n'alerte pas. Les trois nourrissent l'état que lit l'attente de l'IA
+  (`fenetreSansRetour`), dont le texte vaut pour le téléphone et pour l'ordinateur, où le bouton n'a pas le même nom.
+- 🔴 **La page retrouvée avant la fin** (`numero.page_retrouvee`) nourrit le même état, et rien d'autre : c'est le chemin normal d'un
+  téléphone. Le serveur ne l'écrit que si la dernière étape de fenêtre est encore une ouverture : un numéro relié, ou une annulation
+  déjà dite, ne réveille pas l'IA une seconde fois. Étape de fenêtre (`ETAPES_FENETRE`), elle n'est ni un échec (`ACTIONS_ECHEC`,
+  `ECHECS_DITS`) ni une cause (`ETAPES_MUETTES`) ni une fin (`finsDeFenetre`) : pas d'alerte, reprise comprise, et l'e-mail d'aide
+  garde ses vingt minutes. Le texte dit à l'IA ne parle donc jamais d'abandon. Le
   téléphone d'une page quittée se lit sur `audit_log.agent_utilisateur` (0351), pas dans le signal.
 - **La fenêtre de Meta accompagnée** (lot 3 du tunnel, spec § 9). Les trois boutons qui l'ouvrent (son numéro,
   l'application gardée, la ligne de crédit) passent par `web/components/BoutonFenetreMeta.tsx` : sa couleur et son

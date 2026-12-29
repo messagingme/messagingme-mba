@@ -1406,6 +1406,7 @@ test('🔴 dix minutes dans la fenêtre de Meta : le panneau dit en tête quoi f
   await page.getByTestId('question-meme-numero-oui').click();
   // Sur un ordinateur, ce qu'il faut sous la main se dit AVANT d'ouvrir la fenêtre.
   await expect(page.getByTestId('coexistence-a-portee')).toContainText('votre téléphone avec WhatsApp Business');
+  await expect(page.getByTestId('coexistence-apres-le-code')).toHaveText('Après le code QR, WhatsApp vous dira de finir dans Messaging Me. Revenez d’abord sur la fenêtre de Meta et allez jusqu’au bout : votre numéro s’affichera ensuite ici, connecté.');
   await page.getByTestId('ouvrir-fenetre-coexistence').click();
   await expect(page.getByTestId('mode-operatoire')).toBeVisible();
   // Le panneau est alors ce que la personne a sous les yeux : notre numéro WhatsApp y est aussi, après les étapes.
@@ -1534,7 +1535,11 @@ test.describe('sur un téléphone, par la redirection (2026-12-22)', () => {
       const encart = page.getByTestId('preparation-code-acces');
       await expect(encart.getByRole('listitem')).toHaveCount(4);
       await expect(encart.getByRole('listitem').first()).toContainText(consigne);
-      await expect(encart).toContainText('Revenez ici, dans votre navigateur');
+      // Après le code, WhatsApp renvoie vers nous : la dernière étape dit de finir chez Meta d'abord (Julien, 2026-12-29).
+      const derniere = encart.getByRole('listitem').last();
+      await expect(derniere).toContainText('Revenez sur la fenêtre de Meta');
+      await expect(derniere).toContainText('WhatsApp vous dira de finir dans Messaging Me.');
+      await expect(derniere).toContainText('Vous reviendrez alors sur Messaging Me, et votre numéro sera connecté.');
       await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
       await expect(page.getByTestId('voir-film-connexion')).toContainText('Voir la vidéo');
       await page.getByTestId('voir-film-connexion').click();

@@ -77,8 +77,8 @@ export interface EtatConnexion {
   application?: { statut: StatutCompte; numero: string };
   /**
    * LA FENÊTRE DE META EST REVENUE SANS RETOUR (2026-12-15) : l'heure de la dernière (`ACTIONS_SANS_RETOUR`, le contact
-   * perdu ou la page quittée pendant la fenêtre, signalés par la page) depuis moins d'une heure, la durée d'un lien. Fermée par la croix, ou coupée de la page par un écran de Meta :
-   * la page affiche « Reprendre la connexion », et Claude, qui attend dans le terminal, doit le dire aussi. Dite seulement
+   * perdu, la page quittée pendant la fenêtre, ou la fenêtre fermée avant la fin) depuis moins d'une heure, la durée d'un
+   * lien. La page offre de reprendre, et l'IA, qui attend, doit le dire aussi. Dite seulement
    * tant qu'aucun numéro de Meta n'est relié (ou que sa coexistence est coupée) : une connexion réussie la fait taire.
    */
   fenetreSansRetour?: string;

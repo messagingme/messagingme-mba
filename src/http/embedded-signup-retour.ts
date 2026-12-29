@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AdresseParEspace } from '../agences/adresses';
 import { journaliser } from '../lib/journal';
 import { messageDe } from '../lib/erreur';
-import type { IssueRetour } from '../../web/lib/partage/parcours-connexion';
+import { ISSUES_REPRENABLES, type IssueRetour } from '../../web/lib/partage/parcours-connexion';
 
 /**
  * LA CONNEXION DU NUMÉRO PAR REDIRECTION, SUR TÉLÉPHONE (plan `docs/superpowers/plans/2026-12-21-redirection-mobile.md`).
@@ -134,35 +134,65 @@ export interface EmbeddedSignupRetourDeps {
   ): Promise<IssueTerminer>;
   /** Le client a quitté le parcours chez Meta (`error` au retour) : trace et aide, au mieux. */
   annulee(tenantId: string, auteur: { auth: { userId: string; viaLien?: true } }, raison: string | null): Promise<void>;
+  /** L'adresse de Meta pour cet état (`adresseDeMeta`), celle du premier départ. */
+  versMeta(etat: string, coexistence: boolean): string;
+  /** Le client repart chez Meta : la trace d'une fenêtre rouverte (`journaliserEtape`). Ne lève pas. */
+  reprise(tenantId: string, auteur: { auth: { userId: string; viaLien?: true } }, depart: { coexistence: boolean }): Promise<void>;
 }
 
 /** Une raison rendue par Meta, réduite à un identifiant : jamais son texte libre. */
 const raisonDe = (v: unknown): string | null => (typeof v === 'string' && /^[a-z_]{1,40}$/i.test(v) ? v : null);
 
 /**
+ * `GET /embedded-signup/reprendre` : le bouton « Reprendre la connexion » de la page du lien revenue sans son jeton. Sur
+ * Android, Meta s'ouvre hors de l'onglet, et le retour arrive dans une autre page (essai du 2026-12-29). L'état que le retour
+ * lui a rendu repart tel quel, son échéance comprise, après les mêmes relectures : il ne permet que ce qu'il permettait déjà.
+ *
  * `GET /embedded-signup/retour` : Meta y renvoie l'onglet du client avec `code` et `state`, ou `error` s'il a quitté. La
  * réponse est TOUJOURS une redirection avec l'issue, vers la page d'où il est parti : le client est dans son navigateur, pas
  * dans une API. Un état illisible ou échu ne dit pas d'où il vient : la console.
  */
 export function registerEmbeddedSignupRetour(app: FastifyInstance, deps: EmbeddedSignupRetourDeps): void {
   const console_ = deps.adresseConsole.replace(/\/+$/, '');
-  const versLa = (page: string) => (issue: IssueRetour, cause?: string | null) =>
-    `${page}?connexion=${issue}${cause ? `&cause=${encodeURIComponent(cause)}` : ''}`;
+  /** `reprise` : l'état rendu à la page du lien, dans le fragment, qu'aucun serveur ne reçoit. */
+  const versLa = (page: string, reprise?: string) => (issue: IssueRetour, cause?: string | null) =>
+    `${page}?connexion=${issue}${cause ? `&cause=${encodeURIComponent(cause)}` : ''}${
+      reprise !== undefined && ISSUES_REPRENABLES.includes(issue) && cause !== 'plusieurs_comptes' ? `#${reprise}` : ''}`;
+  // 🔴 La page du lien, sur le domaine où elle était ouverte : son jeton n'est lisible que là, et le client d'une agence l'ouvre
+  // sous le nom de son agence (`/mcp` réécrit le lien), quand l'agence elle-même l'ouvre chez nous pour le même espace.
+  const versLaPageDuLien = (etat: EtatRedirection, texte: string) => versLa(`${etat.o ?? console_}/brancher`, texte);
+  const autorise = async (etat: EtatRedirection): Promise<boolean> => {
+    try {
+      return await deps.autorise(etat.t, etat.u, Math.floor((etat.e - DUREE_ETAT_REDIRECTION_MS) / 1000));
+    } catch (err) {
+      journaliser('error', 'es_retour_autorisation_illisible', { tenantId: etat.t, err: messageDe(err) });
+      return false;
+    }
+  };
+
+  app.get('/embedded-signup/reprendre', async (req, reply) => {
+    const texte = String((req.query as Record<string, unknown> | undefined)?.['state'] ?? '');
+    const etat = lireEtat(deps.secret, texte);
+    // Seule la page du lien repart d'ici : la console, elle, a toujours sa session.
+    if (!etat?.l) return reply.redirect(versLa(`${console_}/brancher`)('lien_invalide'), 303);
+    const vers = versLaPageDuLien(etat, texte);
+    if (!await autorise(etat)) return reply.redirect(vers('lien_invalide'), 303);
+    try {
+      if (await deps.numeroActif(etat.t)) return reply.redirect(vers('ok'), 303);
+    } catch (err) {
+      journaliser('error', 'es_reprise_impossible', { tenantId: etat.t, err: messageDe(err) });
+      return reply.redirect(vers('echec'), 303);
+    }
+    await deps.reprise(etat.t, { auth: { userId: etat.u, viaLien: true } }, { coexistence: etat.c });
+    return reply.redirect(deps.versMeta(texte, etat.c), 303);
+  });
 
   app.get('/embedded-signup/retour', async (req, reply) => {
     const q = (req.query ?? {}) as Record<string, unknown>;
     const etat = lireEtat(deps.secret, q['state']);
     if (!etat) return reply.redirect(versLa(`${console_}/connecter-whatsapp`)('lien_invalide'), 303);
-    // 🔴 La page du lien, sur le domaine où elle était ouverte : son jeton n'est lisible que là, et le client d'une agence l'ouvre
-    // sous le nom de son agence (`/mcp` réécrit le lien), quand l'agence elle-même l'ouvre chez nous pour le même espace.
-    const vers = versLa(etat.l ? `${etat.o ?? console_}/brancher` : `${await deps.consoleDe(etat.t).catch(() => console_)}/connecter-whatsapp`);
-    let autorise = false;
-    try {
-      autorise = await deps.autorise(etat.t, etat.u, Math.floor((etat.e - DUREE_ETAT_REDIRECTION_MS) / 1000));
-    } catch (err) {
-      journaliser('error', 'es_retour_autorisation_illisible', { tenantId: etat.t, err: messageDe(err) });
-    }
-    if (!autorise) return reply.redirect(vers('lien_invalide'), 303);
+    const vers = etat.l ? versLaPageDuLien(etat, String(q['state'])) : versLa(`${await deps.consoleDe(etat.t).catch(() => console_)}/connecter-whatsapp`);
+    if (!await autorise(etat)) return reply.redirect(vers('lien_invalide'), 303);
     const auteur = { auth: { userId: etat.u, ...(etat.l ? { viaLien: true as const } : {}) } };
     if (typeof q['code'] !== 'string' || q['code'].trim() === '') {
       try {

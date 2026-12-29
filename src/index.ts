@@ -265,7 +265,7 @@ import { MetaEmbeddedSignupClient } from './meta/embedded-signup';
 import { noteurDHistorique } from './historique-whatsapp/passe';
 import { PgHistoriqueWhatsAppStore } from './historique-whatsapp/store.pg';
 import {
-  ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, FENETRE_AIDE_CONNEXION_MS,
+  ACTIONS_SANS_RETOUR, annuleeParRedirection, connecterParRedirection, FENETRE_AIDE_CONNEXION_MS, journaliserEtape,
 } from './http/embedded-signup';
 import { adresseDeMeta, signerEtat } from './http/embedded-signup-retour';
 import { ETAPES_FENETRE } from '../web/lib/partage/parcours-connexion';
@@ -3124,6 +3124,10 @@ async function main(): Promise<void> {
     conservationJours: (tenant) => inboxStore.conservationJours(tenant, config.CONVERSATION_RETENTION_DAYS),
   });
   const historiqueOuvert = config.HISTORIQUE_WHATSAPP === 'ouvert';
+  /** L'adresse de Meta d'un départ par redirection : le premier (`lienRedirection`) et sa reprise. */
+  const versMeta = (etat: string, coexistence: boolean): string => adresseDeMeta({
+    appId: config.META_APP_ID, configId: config.META_ES_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION, adresseRetour: adresseRetourEs, etat, coexistence,
+  });
   const depsEmbeddedSignup: NonNullable<DepsServeur['embeddedSignup']> = (() => {
     const esClient = new MetaEmbeddedSignupClient(
       config.META_APP_ID, config.META_APP_SECRET, config.META_GRAPH_VERSION, config.META_STOCKAGE_LOCAL,
@@ -3137,10 +3141,7 @@ async function main(): Promise<void> {
         if (config.META_ES_CONFIG_ID === '' || config.AUTH_SECRET === '') return null;
         // 🔴 L'origine est écrite par l'appelant : `consoleDeLaPage` n'en tire que notre console ou une adresse ouverte des agences.
         const page = e.viaLien ? await adresses.consoleDeLaPage(e.origine) : undefined;
-        return adresseDeMeta({
-          appId: config.META_APP_ID, configId: config.META_ES_CONFIG_ID, graphVersion: config.META_GRAPH_VERSION,
-          adresseRetour: adresseRetourEs, etat: signerEtat(config.AUTH_SECRET, { ...e, ...(page === undefined ? {} : { page }) }), coexistence: e.coexistence,
-        });
+        return versMeta(signerEtat(config.AUTH_SECRET, { ...e, ...(page === undefined ? {} : { page }) }), e.coexistence);
       },
       // La fenêtre du partenaire (lot E du Crédit WhatsApp) : l'identifiant de la solution, seulement à l'espace que sa
       // règle désigne, la connexion faite par elle signalée à Julien, et refusée chez nous aussi (relecture, jaune 1).
@@ -4728,6 +4729,10 @@ async function main(): Promise<void> {
       },
       numeroActif: async (tenant) => numeroActifPourLeLien(await numeroConnecte(tenant)),
       annulee: (tenant, auteur, raison) => annuleeParRedirection(depsEmbeddedSignup, tenant, auteur, raison),
+      versMeta,
+      reprise: (tenant, auteur, { coexistence }) => journaliserEtape(depsEmbeddedSignup, tenant, auteur, {
+        etape: 'fenetre_ouverte', reprise: true, coexistence, parLaLigne: false, redirection: true,
+      }),
     },
     /**
      * Les publicités Click-to-WhatsApp.

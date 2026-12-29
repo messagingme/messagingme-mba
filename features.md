@@ -3863,9 +3863,10 @@ scénario, comment importer des contacts.
   anciennes conversations de l'application.
 - ✅ **Tout depuis le téléphone** (2026-12-22 dans la console, 2026-12-28 depuis le lien donné par une IA) : plus besoin d'un ordinateur. Meta s'ouvre dans le même
   onglet et donne un code d'accès à copier, au lieu d'un code QR ; le client le colle dans WhatsApp Business (le message de
-  « Facebook Business », « Connect »), puis revient dans son navigateur finir chez Meta, jusqu'au bouton bleu. Avant de
-  partir, la page dit les quatre étapes et les montre en vidéo ; au retour, elle se met à jour seule, et la page du lien
-  dit de retourner voir son IA. Le numéro fourni par Messaging Me garde la fenêtre de Meta. Dans la console, des clients ont relié
+  « Facebook Business », « Connect »). WhatsApp lui dit alors de finir dans Messaging Me : il revient d'abord sur la fenêtre de Meta,
+  jusqu'au bouton bleu. Avant de partir, la page dit les quatre étapes et les montre en vidéo ; au retour, elle se met à jour seule, et la page du lien
+  dit de retourner voir son IA. Revenu trop tôt, ou parti sans finir, il touche « Reprendre la connexion », sur la page du départ
+  comme sur celle où Meta l'a renvoyé, et son IA lui dit la même chose sans qu'il ait à la prévenir. Le numéro fourni par Messaging Me garde la fenêtre de Meta. Dans la console, des clients ont relié
   leur numéro depuis Android et depuis un iPhone ; par le lien d'une IA, l'essai réel reste à faire.
 - ✅ **Une aide pendant et après** : au bout de dix minutes dans la fenêtre de Meta, la page dit quoi faire au code QR et
   propose d'écrire au support (2026-12-22) ; un navigateur qui bloque Facebook est nommé, avec le geste à faire
@@ -7849,7 +7850,7 @@ rend le même numéro s'il est fini, le portail de Stripe s'il est impayé ou si
 ensuite sur une page publique qui invite à retourner dans Claude. Une fenêtre de Meta qui revient sans réponse (fermée par la croix, ou coupée de la page
 par un écran de Meta, 2026-12-15) : la page ne dit plus « annulée » mais « Nous n'avons pas reçu la fin de la fenêtre de
 Meta », aller au bout si elle est encore ouverte, puis « Reprendre la connexion » (Meta ne redemande que la
-confirmation), sans redémarrer le navigateur ; Claude, qui attend, le dit de lui-même dans la seconde (essai réel 382),
+confirmation), sans redémarrer le navigateur ; Claude, qui attend, le dit de lui-même dans la seconde (essai réel 382), comme d'une fenêtre fermée avant la fin ou d'un retour trop tôt sur la page (2026-12-29),
 et Julien est prévenu sur Telegram, une fois par espace et par demi-heure. ⚠️ Révoquer l'accès de Claude
 (« Applications autorisées ») ne coupe pas un lien déjà donné : il sert jusqu'à son heure, ou jusqu'à la connexion du
 numéro.

@@ -18,10 +18,13 @@ import type { ConnexionNumero } from '@/lib/connexion-numero';
  * 🔴 IL VIENT À L'ÉCRAN (Julien, 2026-12-17 : « il faut parfois scroller pour le voir apparaître en bas ») : posé sous le
  * parcours, il naissait hors de la vue sur une page longue. À son apparition, la page le centre ; son bouton suit le
  * titre, avant les explications.
+ *
+ * LA PAGE RETROUVÉE AVANT LA FIN (`pageRetrouvee`, téléphone, 2026-12-29) : le même encadré, sans parler de fenêtre perdue.
+ * WhatsApp renvoie ici après le code : la personne a tout bien fait, il lui reste à finir chez Meta.
  */
 export function ContactPerdu({ connexion, avantDeReprendre }: {
   /** `cfg` : notre numéro WhatsApp d'aide, que la configuration rend ; sans lui, l'encadré n'en montre aucun. */
-  connexion: Pick<ConnexionNumero, 'cfg' | 'contactPerdu' | 'busy' | 'reprendre'>;
+  connexion: Pick<ConnexionNumero, 'cfg' | 'contactPerdu' | 'pageRetrouvee' | 'busy' | 'reprendre'>;
   /** Ce que l'écran remet à zéro avant de rouvrir, comme son propre bouton (le code de vérification affiché du parcours). */
   avantDeReprendre?: () => void;
 }) {
@@ -36,11 +39,21 @@ export function ContactPerdu({ connexion, avantDeReprendre }: {
   return (
     <div ref={cadre} data-testid="contact-perdu" role="status" className="mt-4 rounded-carte border-2 border-alerte-200 bg-alerte-50 p-5 text-sm text-ink-900">
       <p className="text-base font-semibold">
-        {t('Nous n’avons pas reçu la fin de la fenêtre de Meta.', 'We did not receive the end of Meta’s window.')}
+        {connexion.pageRetrouvee
+          ? t('Votre numéro n’est pas encore connecté : il reste à finir chez Meta.', 'Your number is not connected yet: you still need to finish at Meta.')
+          : t('Nous n’avons pas reçu la fin de la fenêtre de Meta.', 'We did not receive the end of Meta’s window.')}
       </p>
       <Bouton type="button" className="mt-3" enCours={connexion.busy} disabled={connexion.busy} onClick={() => { avantDeReprendre?.(); connexion.reprendre(); }} data-testid="reprendre-connexion">
         {t('Reprendre la connexion', 'Resume the connection')}
       </Bouton>
+      {connexion.pageRetrouvee ? (
+        <p className="mt-3 text-ink-700">
+          {t(
+            'Si la fenêtre de Meta est encore ouverte, revenez dessus et allez jusqu’au bout. Sinon, touchez « Reprendre la connexion ».',
+            'If Meta’s window is still open, go back to it and finish. If not, tap “Resume the connection”.',
+          )}
+        </p>
+      ) : (<>
       <p className="mt-3 text-ink-700">
         {t(
           'Si elle est encore ouverte, allez au bout, puis cliquez sur « Reprendre la connexion » : Meta reconnaît ce qui est déjà fait et ne vous demande que la confirmation. Inutile de redémarrer votre navigateur.',
@@ -50,6 +63,7 @@ export function ContactPerdu({ connexion, avantDeReprendre }: {
       <p className="mt-1 text-ink-700">
         {t('Si vous l’avez fermée, cliquez sur « Reprendre la connexion » quand vous voulez recommencer.', 'If you closed it, click “Resume the connection” whenever you want to start again.')}
       </p>
+      </>)}
       {connexion.cfg?.numeroAide && (
         <div data-testid="contact-perdu-aide" className="mt-3 border-t border-alerte-200 pt-3">
           <EcrireSurWhatsApp numero={connexion.cfg.numeroAide} connexion />

@@ -1,7 +1,7 @@
 ---
 description: Garder votre application WhatsApp Business et relier le même numéro à Messaging Me, écran par écran, avec le compte Meta Business créé en chemin s'il manque.
 source_section: Garder son application WhatsApp Business (2026-10-25)
-source_empreinte: 4b87c4
+source_empreinte: 33f0a2
 publique: oui
 video: oui
 video_voie: claude
@@ -54,13 +54,15 @@ dans le message du compte Facebook officiel, ou passez par le menu ⋮ : « Para
 « Applications et services professionnels ».
 
 Confirmez le partage de l'historique, puis scannez le code QR que montre la fenêtre. Si le scan ne passe pas, « Saisir plutôt le code d'accès » sur le téléphone, et tapez le code
-que la fenêtre affiche. Messaging Me ne reprend ni vos contacts ni vos anciennes conversations : ils restent dans
+que la fenêtre affiche. WhatsApp vous dira ensuite de finir dans Messaging Me : revenez d'abord sur la fenêtre de Meta et allez
+jusqu'au bout. Messaging Me ne reprend ni vos contacts ni vos anciennes conversations : ils restent dans
 l'application.
 
 Vous faites tout depuis votre téléphone ? Meta s'ouvre dans le même onglet et affiche un code à copier,
 pas un code QR. Touchez « Copier », ouvrez dans WhatsApp Business le message de « Facebook Business », touchez
-« Connect » et collez le code. Revenez ensuite dans votre navigateur et allez jusqu'au bouton bleu : sans cela, rien
-n'est relié. La page « Connecter WhatsApp » vous montre ces étapes en vidéo avant de partir.
+« Connect » et collez le code. WhatsApp vous dira de finir dans Messaging Me : revenez d'abord sur la fenêtre de Meta et
+allez jusqu'au bouton bleu. Sans cela, rien n'est relié. Vous voilà déjà sur Messaging Me, et la fenêtre de Meta est fermée ?
+Touchez « Reprendre la connexion ». La page « Connecter WhatsApp » vous montre ces étapes en vidéo avant de partir.
 
 **7. Confirmer votre compte WhatsApp Business.** Vérifiez son nom et son fuseau horaire, puis continuez.
 

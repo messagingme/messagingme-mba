@@ -74,6 +74,26 @@ describe.skipIf(!url)('la dernière fenêtre de Meta sans retour', () => {
     expect(Date.now() - le!.getTime()).toBeLessThan(6 * 60_000);
   });
 
+  it('🔴 la connexion abandonnée chez Meta aussi (essai du 2026-12-29 : l’IA disait « rien n’a encore bougé »)', async () => {
+    const t = await espace('itest-parcours-abandonnee');
+    const audit = new PgAuditStore(pool);
+    await ligne(t, 12, 'numero.fenetre_ouverte', { redirection: true });
+    await ligne(t, 10, 'numero.fenetre_annulee', { redirection: true, raison: 'user_denied' });
+    const le = await audit.derniere(t, ACTIONS_SANS_RETOUR, FENETRE_SANS_RETOUR_DITE_MS);
+    expect(le).not.toBeNull();
+    expect(Date.now() - le!.getTime()).toBeLessThan(11 * 60_000);
+  });
+
+  it('🔴 la page retrouvée avant la fin aussi (2026-12-29) : l’attente de l’IA se réveille', async () => {
+    const t = await espace('itest-parcours-retrouvee');
+    const audit = new PgAuditStore(pool);
+    await ligne(t, 6, 'numero.fenetre_ouverte', { redirection: true });
+    expect(await audit.derniere(t, ACTIONS_SANS_RETOUR, FENETRE_SANS_RETOUR_DITE_MS)).toBeNull();
+    await ligne(t, 3, 'numero.page_retrouvee');
+    expect(await audit.derniere(t, ACTIONS_SANS_RETOUR, FENETRE_SANS_RETOUR_DITE_MS)).not.toBeNull();
+    expect((await audit.derniereParmi(t, ETAPES_FENETRE, 3_600_000))?.action).toBe('numero.page_retrouvee');
+  });
+
   it('🔴 la dernière étape de fenêtre, avec son action : la page ouverte n’en est pas une, l’autre espace non plus (2026-12-21)', async () => {
     const t = await espace('itest-parcours-sans-issue');
     const autre = await espace('itest-parcours-sans-issue-autre');

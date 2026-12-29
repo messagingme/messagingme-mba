@@ -178,9 +178,20 @@ test.describe('au téléphone', () => {
     await page.getByTestId('question-compte-oui').click();
     await page.getByTestId('question-application-oui').click();
     await page.getByTestId('question-meme-numero-oui').click();
-    await expect(page.getByTestId('preparation-code-acces').getByRole('listitem')).toHaveCount(4);
+    const encart = page.getByTestId('preparation-code-acces');
+    await expect(encart.getByRole('listitem')).toHaveCount(4);
+    await expect(encart).toContainText('Vous reviendrez alors ici, et votre numéro sera connecté.');
+    await expect(encart).not.toContainText('Messaging Me');
     await expect(page.getByTestId('voir-film-connexion')).toHaveCount(0);
   });
+});
+
+test('🔴 sur un ordinateur, la suite du code QR ne nous nomme pas non plus chez le client d’une agence', async ({ page }) => {
+  await session(page);
+  await api(page, API, { marque: MARQUE, agence: { role: 'marchand', nom: 'Agence Paul', marque: MARQUE } });
+  await page.goto(`${PAUL}/connecter-whatsapp`);
+  for (const q of ['question-compte-oui', 'question-application-oui', 'question-meme-numero-oui']) await page.getByTestId(q).click();
+  await expect(page.getByTestId('coexistence-apres-le-code')).toHaveText('Après le code QR, WhatsApp vous dira de finir ailleurs. Revenez d’abord sur la fenêtre de Meta et allez jusqu’au bout : votre numéro s’affichera ensuite ici, connecté.');
 });
 
 test('🔴 ce que l’agence a réglé en plus : la phrase de la connexion, le menu à sa couleur, et « Aide » vers sa page', async ({ page }) => {

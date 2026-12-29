@@ -671,6 +671,12 @@ describe('watch_whatsapp_connection après une fenêtre de Meta sans retour', ()
     const r = await attendre({ ...VIDE, fenetreSansRetour: ECHEC });
     expect(r.suite).toContain(`« ${BOUTON_REPRENDRE} »`);
     expect(r.suite).toMatch(/Inutile de redémarrer le navigateur ou de tout refaire/);
+    // Une fenêtre fermée sur un ordinateur laisse « Rouvrir la fenêtre de Meta », pas « Reprendre » : les deux sont dits.
+    // Revenir sur la page après le code est le chemin normal : un numéro pas encore relié, jamais un abandon.
+    expect(r.suite).toMatch(/^Le numéro n’est pas encore relié : il reste à finir chez Meta/);
+    expect(r.suite).toMatch(/si la fenêtre de Meta est encore ouverte, qu’elle y retourne et aille au bout ; sinon/);
+    expect(r.suite).toMatch(/sans parler de panne ni d’abandon/);
+    expect(r.suite).toContain(`« ${BOUTON_REPRENDRE} », ou le bouton qui ouvre la fenêtre de Meta`);
     expect(r.suite).toMatch(/etat_connu/);
     expect(r.etat).toMatchObject({ connecte: false, fenetre_sans_retour_le: ECHEC });
   });

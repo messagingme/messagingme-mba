@@ -83,7 +83,8 @@ test('🔴 le jeton est lu, effacé de l’adresse, et part en Bearer sur CHAQUE
   await page.goto(`/brancher#${j}`);
   await expect(page.getByTestId('choix-fourni-ouvert')).toBeVisible();
   await expect(page).toHaveURL(/\/brancher$/);
-  expect(s.autorisations.length).toBeGreaterThan(0);
+  // Le premier appel part après l'affichage : sans l'attendre, le test comptait parfois zéro.
+  await expect.poll(() => s.autorisations.length).toBeGreaterThan(0);
   expect(new Set(s.autorisations)).toEqual(new Set([`Bearer ${j}`]));
 });
 
@@ -497,6 +498,89 @@ test.describe('sur un téléphone', () => {
     await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
   });
 
+  test('🔴 un départ qui s’ouvre HORS de l’onglet (Android) : la page retrouvée dit quoi faire, prévient le serveur une fois, et repart', async ({ page }) => {
+    const s = await simuler(page, { depart: 200 });
+    // Une réponse 204 ne change pas de page : l'onglet reste là, comme quand le téléphone ouvre Meta ailleurs.
+    await page.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 204, body: '' }));
+    await page.goto(`/brancher#${jeton('coexistence')}`);
+    const bouton = page.getByTestId('ouvrir-fenetre-coexistence');
+    await bouton.click();
+    await expect.poll(() => s.departs.length).toBe(1);
+    const passer = (etat: 'hidden' | 'visible') => page.evaluate((e) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => e });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, etat);
+    await passer('hidden');
+    await expect(bouton).toBeDisabled();
+    await passer('visible');
+    const encadre = page.getByTestId('contact-perdu');
+    await expect(encadre).toContainText('Votre numéro n’est pas encore connecté : il reste à finir chez Meta.');
+    await expect(encadre).toContainText('Si la fenêtre de Meta est encore ouverte, revenez dessus et allez jusqu’au bout.');
+    await expect(encadre).not.toContainText('Nous n’avons pas reçu');
+    // Un seul bouton chez Meta : le bouton gris s'efface, « Reprendre la connexion » est actif.
+    await expect(bouton).toHaveCount(0);
+    const reprendre = page.getByTestId('reprendre-connexion');
+    await expect(reprendre).toBeEnabled();
+    await expect(reprendre).toHaveText('Reprendre la connexion');
+    // Aller et venir entre les applications ne le redit pas ; ce n'est pas un contact perdu, qui alerterait.
+    await passer('hidden');
+    await passer('visible');
+    const retrouvees = () => s.etapes.filter((e) => e.etape === 'page_retrouvee').length;
+    await expect.poll(retrouvees).toBe(1);
+    expect(s.sansRetour).toEqual([]);
+    await reprendre.click();
+    await expect.poll(() => s.departs.length).toBe(2);
+    await expect(encadre).toHaveCount(0);
+    await passer('hidden');
+    await passer('visible');
+    await expect(encadre).toBeVisible();
+    await expect.poll(retrouvees).toBe(2);
+    expect(s.etapes.filter((e) => e.etape === 'fenetre_ouverte').map((e) => e.reprise)).toEqual([false, true]);
+  });
+
+  test('🔴 la page retrouvée, le numéro déjà relié : rien à reprendre, et rien à dire à l’IA', async ({ page }) => {
+    const s = await simuler(page, { depart: 200, aActiver: true });
+    await page.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 204, body: '' }));
+    await page.goto(`/brancher#${jeton('coexistence')}`);
+    const bouton = page.getByTestId('ouvrir-fenetre-coexistence');
+    await bouton.click();
+    await expect.poll(() => s.departs.length).toBe(1);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(bouton).toBeEnabled();
+    await page.waitForTimeout(500);
+    await expect(page.getByTestId('contact-perdu')).toHaveCount(0);
+    expect(s.etapes.filter((e) => e.etape === 'page_retrouvee')).toEqual([]);
+  });
+
+  test('🔴 revenu dans une AUTRE page, sans jeton : les quatre étapes, et « Reprendre la connexion » repart avec l’état', async ({ page }) => {
+    const s = await simuler(page);
+    const reprises: string[] = [];
+    await page.route('**/embedded-signup/reprendre**', (route) => {
+      reprises.push(new URL(route.request().url()).search);
+      return route.fulfill({ status: 204, body: '' });
+    });
+    for (const [issue, fait] of [
+      ['annulee', 'La connexion chez Meta n’est pas allée au bout.'], ['echec', 'La connexion n’a pas pu se terminer.'],
+      ['sans_numero', 'Votre compte WhatsApp est relié, sans numéro pour l’instant.'],
+    ] as const) {
+      await page.goto(`/brancher?connexion=${issue}#charge.signature`);
+      await expect(page.getByTestId('retour-meta'), issue).toHaveText(`${fait} Reprenez la connexion ci-dessous.`);
+      await expect(page.getByTestId('preparation-code-acces').getByRole('listitem')).toHaveCount(4);
+      await expect(page).toHaveURL(/\/brancher$/);
+      await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+    }
+    await expect(page.getByTestId('reprendre-chez-meta')).toHaveText('Reprendre la connexion');
+    await page.getByTestId('reprendre-chez-meta').click();
+    await expect.poll(() => reprises).toEqual(['?state=charge.signature']);
+    // L'état n'est pas le jeton du lien : il n'est ni rangé dans l'onglet, ni envoyé à une route de l'espace.
+    expect(s.autorisations).toEqual([]);
+    expect(await page.evaluate(() => JSON.stringify(window.sessionStorage))).not.toContain('charge.signature');
+    // Ce que l'état ne reprend pas garde sa suite.
+    await page.goto('/brancher?connexion=lien_invalide#charge.signature');
+    await expect(page.getByTestId('retour-meta')).toHaveText('Ce retour de Meta n’est plus valable. Demandez un nouveau lien de connexion à votre IA.');
+    await expect(page.getByTestId('reprendre-chez-meta')).toHaveCount(0);
+  });
+
   for (const depart of [401, 403] as const) {
     test(`🔴 une API qui n’ouvre pas encore le départ au lien (${depart}) : la fenêtre d’avant, jamais « ce lien a expiré »`, async ({ page }) => {
       await page.route('https://connect.facebook.net/**', (route) => route.fulfill({ status: 200, contentType: 'application/javascript', body: SDK_QUI_RETIENT }));
@@ -527,7 +611,7 @@ test('🔴 au retour sans jeton, relié : « connecté », retourner voir son IA
   expect(s.autorisations).toEqual([]);
 });
 
-test('🔴 au retour sans jeton, pas relié : l’issue seule et un nouveau lien à demander, jamais « ce lien a expiré »', async ({ page }) => {
+test('🔴 au retour sans jeton ni état, pas relié : l’issue seule et un nouveau lien à demander, jamais « ce lien a expiré »', async ({ page }) => {
   await simuler(page);
   for (const [issue, fait] of [
     ['annulee', 'La connexion chez Meta n’est pas allée au bout.'], ['echec', 'La connexion n’a pas pu se terminer.'],
@@ -536,6 +620,7 @@ test('🔴 au retour sans jeton, pas relié : l’issue seule et un nouveau lien
     await page.goto(`/brancher?connexion=${issue}`);
     await expect(page.getByTestId('retour-meta'), issue).toHaveText(`${fait} Demandez un nouveau lien de connexion à votre IA.`);
     await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+    await expect(page.getByTestId('reprendre-chez-meta')).toHaveCount(0);
   }
   await page.goto('/brancher?connexion=a_activer');
   await expect(page.getByTestId('brancher-a-activer')).toContainText('Votre IA vous dira comment la terminer.');

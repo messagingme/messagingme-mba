@@ -152,10 +152,11 @@ export const RETENUE_ALERTE_CONTACT_PERDU_MS = 30 * 60_000;
 /**
  * LES FENÊTRES DE META SANS RETOUR, au journal de l'espace : le contact perdu (la page a reçu une réponse vide) et la page
  * quittée pendant que la fenêtre était ouverte (le code, s'il vient, n'a plus de page où arriver ; plan
- * `2026-12-17-page-quittee-alerte.md`, l'espace warxg3). Les deux comptent pour ce que l'attente de
- * Claude dit ; une seule clé de retenue pour l'alerte.
+ * `2026-12-17-page-quittee-alerte.md`), une seule clé de retenue pour l'alerte. Et la fenêtre fermée ou
+ * abandonnée, que Meta annonce, et la page retrouvée avant la fin (2026-12-29) : aucune alerte, mais l'attente de l'IA doit
+ * les dire comme les deux autres.
  */
-export const ACTIONS_SANS_RETOUR = ['numero.contact_perdu', 'numero.fenetre_quittee'] as const;
+export const ACTIONS_SANS_RETOUR = ['numero.contact_perdu', 'numero.fenetre_quittee', 'numero.fenetre_annulee', 'numero.page_retrouvee'] as const;
 
 /** Ce que l'alerte à Julien dit de la cause, par chemin. */
 const CAUSE_SANS_RETOUR = {
@@ -242,6 +243,7 @@ export const corpsEtape = z.discriminatedUnion('etape', [
   z.object({ etape: z.literal('fenetre_erreur'), code: z.string().regex(CODE_ERREUR_META) }).strict(),
   z.object({ etape: z.literal('fenetre_quittee') }).strict(),
   z.object({ etape: z.literal('fenetre_non_ouverte'), cause: z.enum(CAUSES_NON_OUVERTE) }).strict(),
+  z.object({ etape: z.literal('page_retrouvee') }).strict(),
 ]);
 
 /**
@@ -262,8 +264,23 @@ export async function journaliserEtape(
   // encore une ouverture, ni code, ni annonce, ni page quittée ne sont venus. Rien d'autre ne pouvait le dire : un iPhone
   // qui change d'onglet ne décharge pas la page. Écrite AVANT la nouvelle ouverture, qu'elle précède dans la frise.
   if (etape === 'fenetre_ouverte') await fenetreSansIssue(deps, tenant, auteur);
+  // La page retrouvée ne dit quelque chose que si la fenêtre n'a encore rien rendu : reliée, ou fermée chez Meta dans l'autre
+  // page, l'IA le sait déjà, et la réveiller une seconde fois lui ferait redire la même chose.
+  if (etape === 'page_retrouvee' && (await derniereFenetre(deps, tenant))?.action !== 'numero.fenetre_ouverte') return;
   await makeJournal(deps.audit)(tenant, auteur, `numero.${etape}` as const, { kind: 'tenant', id: tenant }, detail);
   if (etape === 'fenetre_quittee') await suiteSansRetour(deps, tenant, auteur, 'page_quittee');
+}
+
+/** La dernière étape de fenêtre de l'espace ; `null` : aucune, ou illisible. Ne lève jamais. */
+async function derniereFenetre(
+  deps: Pick<EmbeddedSignupRouteDeps, 'derniereEtapeFenetre'>, tenant: string,
+): Promise<{ action: string; at: Date; agent: string | null } | null> {
+  try {
+    return await deps.derniereEtapeFenetre(tenant);
+  } catch (err) {
+    journaliser('error', 'fenetre_sans_issue_illisible', { tenantId: tenant, err });
+    return null;
+  }
 }
 
 /** La trace de la fenêtre restée sans issue, puis l'alerte. Ne lève jamais : la page n'attend rien. */
@@ -272,13 +289,7 @@ async function fenetreSansIssue(
   tenant: string,
   auteur: { auth?: { userId: string; viaLien?: true } },
 ): Promise<void> {
-  let derniere: { action: string; at: Date; agent: string | null } | null;
-  try {
-    derniere = await deps.derniereEtapeFenetre(tenant);
-  } catch (err) {
-    journaliser('error', 'fenetre_sans_issue_illisible', { tenantId: tenant, err });
-    return;
-  }
+  const derniere = await derniereFenetre(deps, tenant);
   if (derniere?.action !== 'numero.fenetre_ouverte') return;
   // L'appareil de la fenêtre ABANDONNÉE : la ligne, elle, porte l'agent de la requête qui rouvre (relecture du lot).
   const appareil = appareilDe(derniere.agent);

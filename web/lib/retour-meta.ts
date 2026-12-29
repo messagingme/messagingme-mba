@@ -1,4 +1,4 @@
-import { ISSUES_RETOUR, type IssueRetour } from './partage/parcours-connexion';
+import { ISSUES_REPRENABLES, ISSUES_RETOUR, type IssueRetour } from './partage/parcours-connexion';
 
 /**
  * LE RETOUR DE META APRÈS UN DÉPART PAR REDIRECTION (téléphone, 2026-12-21) : ce que disent la console
@@ -53,7 +53,16 @@ export function lireRetourMeta(): RetourMeta | null {
 }
 
 /**
- * Ce qu'il faut faire ensuite, sur la page du lien. Le lien sert encore : le bouton est dessous. Il ne sert plus (échu, ou un
+ * L'état signé du départ, que l'API rend dans le fragment à la page du lien (`src/http/embedded-signup-retour.ts`) : de quoi
+ * repartir chez Meta sans le jeton. `null` : rien à reprendre, ou une API d'avant (le fragment est alors vide, ou à Facebook).
+ */
+export function etatDeReprise(retour: RetourMeta | null, fragment: string): string | null {
+  if (retour === null || !ISSUES_REPRENABLES.includes(retour) || fragment.length > 1001) return null;
+  return /^#([\w-]+\.[\w-]+)$/.exec(fragment)?.[1] ?? null;
+}
+
+/**
+ * Ce qu'il faut faire ensuite, sur la page du lien. Le lien sert encore, ou l'état du départ (`etatDeReprise`) : le bouton est dessous. Il ne sert plus (échu, ou un
  * autre onglet, qui n'a pas son jeton), ou il faut un autre appareil : un nouveau lien, demandé à l'IA par son nom quand le
  * serveur l'a accepté. `null` : rien à faire, le numéro est relié.
  */

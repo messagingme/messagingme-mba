@@ -451,6 +451,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
     numeroActif: inconnu('embeddedSignupRetour'),
     terminer: inconnu('embeddedSignupRetour'),
     annulee: inconnu('embeddedSignupRetour'),
+    versMeta: () => 'https://meta.exemple.test',
+    reprise: inconnu('embeddedSignupRetour'),
   },
   // Les webhooks Shopify : la boutique inventée de la sonde a un VRAI secret, sans quoi la comparaison du HMAC n'est
   // jamais exercée ; toute autre boutique est inconnue. Une signature fausse ou absente doit tomber avant le traitement
@@ -803,8 +805,8 @@ const CODE_INCONNU_SAUF: Readonly<Record<string, { attendu: string; juste: (r: R
   // Le retour de Meta (connexion par redirection, 2026-12-21) : le client arrive dans son NAVIGATEUR, la réponse est
   // donc toujours une redirection vers la console, ici « lien invalide », sans rien relier.
   embeddedSignupRetour: {
-    attendu: '303 vers la console, connexion=lien_invalide',
-    juste: (r) => r.statut === 303 && (r.entetes['location'] ?? '').endsWith('/connecter-whatsapp?connexion=lien_invalide'),
+    attendu: '303 vers la console ou la page du lien, connexion=lien_invalide',
+    juste: (r) => r.statut === 303 && /\/(connecter-whatsapp|brancher)\?connexion=lien_invalide$/.test(r.entetes['location'] ?? ''),
   },
 };
 

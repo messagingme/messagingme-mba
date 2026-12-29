@@ -144,6 +144,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'numero.fenetre_sans_issue': ['Fenêtre de Meta restée sans issue', 'Meta window left without an outcome'],
   // Signalée par la page (2026-12-21, nbgpp1) : la fenêtre n'a pas pu s'ouvrir ; le détail porte la cause (`CAUSES_NON_OUVERTE`).
   'numero.fenetre_non_ouverte': ['Fenêtre de Meta pas ouverte', 'Meta window did not open'],
+  // Signalée par la page (2026-12-29) : redevenue visible après un départ chez Meta, avant que la fenêtre ait rien rendu.
+  'numero.page_retrouvee': ['Retour sur la page, sans la fin chez Meta', 'Back on the page, Meta not finished'],
   // Écrite par le serveur à l'annonce de Meta (`src/account/fini-chez-meta.ts`) : un compte vient de nous être partagé, et cet
   // espace était le seul à attendre. Le détail est vide : l'attribution se devine, le compte de Meta n'y entre pas.
   'numero.fini_chez_meta': ['Étapes de Meta terminées', 'Meta steps completed'],

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiDeLaSession, apiDuLien, LienRefuse } from './api/connexion-numero';
 import { ISSUES_RETOUR } from './partage/parcours-connexion';
-import { lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from './retour-meta';
+import { etatDeReprise, lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from './retour-meta';
 
 /** LE RETOUR DE META PAR REDIRECTION : ce que la console et la page du lien lisent dans l'adresse, et ce qu'elles disent. */
 const T = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -37,6 +37,18 @@ describe('lireRetourMeta', () => {
     const adresses = ouvrir('/brancher?abonnement=recu#jeton');
     expect(lireRetourMeta()).toBeNull();
     expect(adresses).toEqual([]);
+  });
+});
+
+describe('etatDeReprise', () => {
+  const ETAT = 'eyJ0IjoiYSJ9.c2lnbmF0dXJl-_';
+  it('🔴 l’état rendu par l’API dans le fragment, pour les seules issues qui se reprennent', () => {
+    for (const r of ['annulee', 'echec', 'sans_numero'] as const) expect(etatDeReprise(r, `#${ETAT}`), r).toBe(ETAT);
+    for (const r of [null, 'ok', 'a_activer', 'lien_invalide', 'plusieurs_comptes'] as const) expect(etatDeReprise(r, `#${ETAT}`), String(r)).toBeNull();
+  });
+
+  it('🔴 le fragment de Facebook, un jeton de lien ou rien : pas de reprise', () => {
+    for (const f of ['', '#', '#_=_', '#a.b.c', '#a', '#a.b?x=1', `#${'a'.repeat(1000)}.b`]) expect(etatDeReprise('annulee', f), f.slice(0, 20)).toBeNull();
   });
 });
 
