@@ -23,6 +23,8 @@ interface Props {
   /** Le nom de l'IA, une fois le lien accepté par le serveur. */
   ia: string | null;
   connecte: boolean;
+  /** De retour de chez Meta dans cet onglet, sans être allé au bout (`seReprend`). */
+  auRetour: boolean;
   surConnexion(avertissements: string[]): void;
 }
 
@@ -46,7 +48,7 @@ const RELIRE_MS = 3_000;
  * configuration ; payée, l'arbre n'est jamais monté, et seule la question de la console pour cette ligne se pose, ses deux
  * réponses par la fenêtre du partenaire. Garder l'application malgré la ligne reste un geste de la console.
  */
-function QuestionsDuLien({ tenantId, api, sansNumeroFourni, ia, connecte, surConnexion }: Props) {
+function QuestionsDuLien({ tenantId, api, sansNumeroFourni, ia, connecte, auRetour, surConnexion }: Props) {
   const t = useT();
   const [cfg, setCfg] = useState<EsConfig | null>(null);
   const [reponse, setReponse] = useState<'mien' | 'notre' | null>(null);
@@ -85,7 +87,7 @@ function QuestionsDuLien({ tenantId, api, sansNumeroFourni, ia, connecte, surCon
   if ((cfg.solutionId ?? null) === null) {
     return (
       <ParcoursNumero tenantId={tenantId} api={apiLue} choixInitial={null} retour="brancher" connecte={connecte} surConnexion={surConnexion}
-        sansNumeroFourni={sansNumeroFourni} ia={ia} />
+        sansNumeroFourni={sansNumeroFourni} ia={ia} auRetour={auRetour} />
     );
   }
 

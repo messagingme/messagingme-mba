@@ -18,6 +18,8 @@ export interface TunnelGarde {
   reponses: ReponseQuestionNumero[];
   /** L'issue choisie au bout des questions. */
   choix: ModeNumero | null;
+  /** « Reprendre vos conversations récentes ? » : relue au seul retour de Meta, où la connexion se reprend sans reposer la question. */
+  historique: 'oui' | 'non' | null;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface TunnelGarde {
  */
 const VERSION = 2;
 const cle = (tenantId: string) => `mba.tunnel-numero.${tenantId}`;
-const VIDE: TunnelGarde = { carte: null, ligne: null, reponses: [], choix: null };
+const VIDE: TunnelGarde = { carte: null, ligne: null, reponses: [], choix: null, historique: null };
 
 export function lireTunnel(tenantId: string): TunnelGarde | null {
   try {
@@ -34,12 +36,12 @@ export function lireTunnel(tenantId: string): TunnelGarde | null {
     if (brut === null) return null;
     const lu: unknown = JSON.parse(brut);
     if (typeof lu !== 'object' || lu === null) return null;
-    const { v, carte, ligne, reponses, choix } = lu as Record<string, unknown>;
+    const { v, carte, ligne, reponses, choix, historique } = lu as Record<string, unknown>;
     if (v !== VERSION || !Array.isArray(reponses)) return null;
     if (carte !== null && typeof carte !== 'boolean') return null;
     if (ligne !== null && ligne !== 'mien' && ligne !== 'notre') return null;
     if (choix !== null && !estModeNumero(choix)) return null;
-    return { carte, ligne, reponses: reponses.filter(estReponseQuestionNumero), choix };
+    return { carte, ligne, reponses: reponses.filter(estReponseQuestionNumero), choix, historique: historique === 'oui' || historique === 'non' ? historique : null };
   } catch {
     return null;
   }

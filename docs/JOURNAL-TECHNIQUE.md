@@ -83,6 +83,10 @@ deux cas, l'annulation et le retour sur la page, par un seul texte qui parle d'u
 **Ce qu'on ne sait pas.** Ce que Meta montre quand on rouvre sa fenêtre code déjà validé, avant la fin. Les reconnexions relevées en production
 en donnent la durée, jamais les écrans, et la documentation de Meta n'en dit rien : les textes neufs n'en promettent donc rien.
 
+**Le même après-midi, l'ordre au retour.** Julien, devant la page de retour : le bouton était sous les quatre étapes et la vidéo, il fallait défiler.
+« Reprendre la connexion » passe donc avant l'encart bleu, que l'onglet ait changé ou non, et en rouge : du même bleu que l'encart, il s'y fondait. Dans le même onglet, une réponse gardée emmenait
+aussi la page jusqu'à la dernière question, et « Reprendre vos conversations récentes ? » était reposée : ni l'un ni l'autre au retour.
+
 **Trouvé en chemin.** Le conseil de la connexion lisait l'appareil après son premier affichage : ses lignes arrivaient une fois la page déjà placée
 sur la carte, et une ligne de plus poussait « Ouvrir la fenêtre de Meta » sous l'écran. Il le lit désormais dès le premier affichage.
 

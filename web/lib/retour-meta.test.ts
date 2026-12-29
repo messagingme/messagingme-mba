@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiDeLaSession, apiDuLien, LienRefuse } from './api/connexion-numero';
 import { ISSUES_RETOUR } from './partage/parcours-connexion';
-import { etatDeReprise, lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from './retour-meta';
+import { etatDeReprise, lireRetourMeta, RETOUR_META, seReprend, suiteDuLien, type RetourMeta } from './retour-meta';
 
 /** LE RETOUR DE META PAR REDIRECTION : ce que la console et la page du lien lisent dans l'adresse, et ce qu'elles disent. */
 const T = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -74,7 +74,8 @@ describe('la page du lien, au retour', () => {
 
   it('le lien sert encore : le bouton est dessous ; plusieurs numéros possibles : un ordinateur, donc un nouveau lien, demandé à l’IA par son nom', () => {
     const avec = { lienUtilisable: true, ia: 'Muse' };
-    for (const r of ['sans_numero', 'annulee', 'echec', 'lien_invalide'] as const) expect(suiteDuLien(r, avec)?.fr, r).toBe('Reprenez la connexion ci-dessous.');
+    for (const r of ['sans_numero', 'annulee', 'echec', 'lien_invalide'] as const) expect([seReprend(r), suiteDuLien(r, avec)?.fr], r).toEqual([true, 'Reprenez la connexion ci-dessous.']);
+    for (const r of [null, 'ok', 'a_activer', 'plusieurs_comptes'] as const) expect(seReprend(r), String(r)).toBe(false);
     expect(suiteDuLien('plusieurs_comptes', avec)?.fr).toBe('Demandez un nouveau lien de connexion à {ia}.');
   });
 });

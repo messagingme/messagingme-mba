@@ -28,7 +28,8 @@ export function libelleDuBoutonMeta(connexion: Pick<ConnexionNumero, 'busy' | 'v
 /**
  * LE BOUTON QUI OUVRE LA FENÊTRE DE META, partout où elle s'ouvre (lot 3 du tunnel, spec § 9.1) : son numéro, l'application
  * gardée, la ligne de crédit. Bleu à faire, orange ouverte puis validation, rouge à reprendre. Le libellé « à faire » est
- * celui de l'écran ; les trois autres sont communs.
+ * celui de l'écran ; les trois autres sont communs. « Reprendre la connexion » est rouge partout, au retour de Meta aussi :
+ * en bleu, il se fondait dans l'encart des étapes (Julien, 2026-12-29).
  */
 export function BoutonFenetreMeta({ connexion, aFaire, pret, onClick, testid, taille = 'normale' }: {
   connexion: Pick<ConnexionNumero, 'busy' | 'validation' | 'error' | 'erreurMeta' | 'contactPerdu'>;
@@ -47,7 +48,7 @@ export function BoutonFenetreMeta({ connexion, aFaire, pret, onClick, testid, ta
   if (etat === 'a_reprendre' && connexion.contactPerdu) return null;
   const libelle = libelleDuBoutonMeta(connexion, aFaire);
   return (
-    <Bouton type="button" variante={VARIANTE[etat]} taille={taille} enCours={connexion.busy} disabled={!pret || connexion.busy}
+    <Bouton type="button" variante={libelle === REPRENDRE_CONNEXION ? 'echec' : VARIANTE[etat]} taille={taille} enCours={connexion.busy} disabled={!pret || connexion.busy}
       onClick={onClick} data-testid={testid} data-etat={etat}>
       {t(libelle.fr, libelle.en)}
     </Bouton>

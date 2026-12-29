@@ -15,7 +15,7 @@ import { noterEtape } from '@/lib/mesure';
 import { useT, ZoneLangue } from '@/lib/i18n';
 import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
 import { adresseDeReprise, apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
-import { etatDeReprise, lireRetourMeta, RETOUR_META, suiteDuLien, type RetourMeta } from '@/lib/retour-meta';
+import { etatDeReprise, lireRetourMeta, RETOUR_META, seReprend, suiteDuLien, type RetourMeta } from '@/lib/retour-meta';
 import { oublierTunnel } from '@/lib/tunnel-garde';
 
 /**
@@ -142,10 +142,11 @@ export default function BrancherPage() {
           </div>
         ) : lien === null || refuse || !api ? (retour === 'a_activer' ? encadreAActiver : reprise !== null ? (
           <div className="mt-6">
-            <ConseilOrdinateur surLeLienDeClaude />
-            <a href={adresseDeReprise(reprise)} data-testid="reprendre-chez-meta" className={classesBouton('principal', 'grande')}>
+            {/* Le bouton d'abord (Julien, 2026-12-29) : sous les étapes et la vidéo, il fallait défiler pour le trouver. */}
+            <a href={adresseDeReprise(reprise)} data-testid="reprendre-chez-meta" className={classesBouton('echec', 'grande')}>
               {t(REPRENDRE_CONNEXION.fr, REPRENDRE_CONNEXION.en)}
             </a>
+            <div className="mt-6"><ConseilOrdinateur surLeLienDeClaude /></div>
           </div>
         ) : !messageRetour && (
           <p data-testid="brancher-sans-lien" className="mt-6 rounded-carte border border-ink-200 bg-white p-5 text-sm text-ink-700">
@@ -156,9 +157,9 @@ export default function BrancherPage() {
           </p>
         )) : (
           <>
-            <IntroPage>{ia
+            {!seReprend(retour) && <IntroPage>{ia
               ? t('La connexion de votre numéro WhatsApp, ouverte par {ia}.', 'Your WhatsApp number connection, opened by {ia}.').replace('{ia}', ia)
-              : t('La connexion de votre numéro WhatsApp, ouverte par votre IA.', 'Your WhatsApp number connection, opened by your AI.')}</IntroPage>
+              : t('La connexion de votre numéro WhatsApp, ouverte par votre IA.', 'Your WhatsApp number connection, opened by your AI.')}</IntroPage>}
             {aActiver && encadreAActiver}
             {/* Relié chez Meta : rien à refaire tant que l'état n'est pas relu, sinon le bouton du départ s'offrirait encore. */}
             {retour === 'ok' && !accepte ? <Squelette forme="carte" /> : <ParcoursDuLien
@@ -169,6 +170,7 @@ export default function BrancherPage() {
               sansNumeroFourni={lien.lu.sansVente}
               ia={ia}
               connecte={connecte}
+              auRetour={seReprend(retour)}
               // « Connecté » vient de l'état relu, pas de la fin de la fenêtre : un compte relié sans numéro n'est pas connecté.
               surConnexion={setAvertissements}
             />}

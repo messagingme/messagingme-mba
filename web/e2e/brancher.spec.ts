@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './aide/test';
+import { test, expect, type Locator, type Page } from './aide/test';
 
 /**
  * « /brancher » (lot 3c, livraison A) : la page de connexion du numéro que l'IA du client ouvre par un lien, SANS la
@@ -8,9 +8,9 @@ import { test, expect, type Page } from './aide/test';
 const TENANT = 'aaaaaaaa-0000-4000-8000-000000000001';
 
 /** Un jeton à la forme d'un JWT : la page lit l'espace et le mode dans sa charge, le serveur (simulé ici) le vérifie. */
-function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence' = 'fourni', ia?: string): string {
+function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence' | null = 'fourni', ia?: string): string {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  return `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: TENANT, userId: 'u-1', mode, ...(ia ? { ia } : {}), exp: 4102444800 })}.signature`;
+  return `${b64({ alg: 'HS256' })}.${b64({ kind: 'lien_numero', tenantId: TENANT, userId: 'u-1', ...(mode ? { mode } : {}), ...(ia ? { ia } : {}), exp: 4102444800 })}.signature`;
 }
 
 /** Le serveur de la page : le numéro fourni, la fenêtre de Meta et l'état. Chaque en-tête Authorization est gardé. */
@@ -461,6 +461,25 @@ test.describe('sur un téléphone', () => {
     }));
   };
 
+  /** Un petit téléphone : le geste doit s'y voir sans défiler. */
+  const PETIT = { width: 375, height: 667 };
+  const fond = (l: Locator) => l.evaluate((e) => getComputedStyle(e).backgroundColor);
+  /** Le rouge d'une connexion à reprendre : dans le bleu de l'encart, le bouton ne se voyait pas (Julien, 2026-12-29). */
+  const ROUGE = 'rgb(201, 69, 47)';
+  /** Le bouton, à l'écran sans défiler, d'une autre couleur que l'encart des étapes, qui vient en dessous de lui. */
+  const boutonAvantLesEtapes = async (page: Page, testid: string) => {
+    const bouton = page.getByTestId(testid);
+    const etapes = page.getByTestId('preparation-code-acces');
+    await expect(bouton).toHaveText('Reprendre la connexion');
+    await expect(etapes.getByRole('listitem')).toHaveCount(4);
+    // Le défilement qu'une page s'offre en arrivant est animé : on le laisse finir avant de juger.
+    await page.waitForTimeout(600);
+    await expect(bouton).toBeInViewport({ ratio: 1 });
+    expect((await bouton.boundingBox())!.y).toBeLessThan((await etapes.boundingBox())!.y);
+    expect(await fond(bouton)).toBe(ROUGE);
+    expect(await fond(etapes)).not.toBe(ROUGE);
+  };
+
   test('🔴 garder l’application, l’aller-retour : la préparation, le départ avec le jeton, et « connecté » au retour', async ({ page }) => {
     const s = await simuler(page, { depart: 200 });
     const j = jeton('coexistence', 'Muse');
@@ -469,6 +488,8 @@ test.describe('sur un téléphone', () => {
     await expect(page.getByTestId('conseil-ordinateur')).toHaveCount(0);
     await metaRenvoie(page, '/brancher?connexion=ok');
     await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toHaveText('J’ai compris, aller chez Meta');
+    // Au premier départ, les étapes d'abord : c'est à la reprise seulement que le bouton passe devant.
+    expect((await page.getByTestId('preparation-code-acces').boundingBox())!.y).toBeLessThan((await page.getByTestId('ouvrir-fenetre-coexistence').boundingBox())!.y);
     s.connecte = true;
     await page.getByTestId('ouvrir-fenetre-coexistence').click();
     await expect(page.getByTestId('brancher-connecte')).toContainText('retournez dans Muse.');
@@ -488,17 +509,47 @@ test.describe('sur un téléphone', () => {
     await expect.poll(() => s.departs).toEqual(['?coexistence=1&historique=1']);
   });
 
-  test('🔴 revenu sans être allé au bout, le même onglet : l’issue, puis le bouton pour reprendre', async ({ page }) => {
-    await simuler(page, { depart: 200 });
+  test('🔴 revenu sans être allé au bout, le même onglet : l’issue, puis le bouton pour reprendre, puis les étapes', async ({ page }) => {
+    await page.setViewportSize(PETIT);
+    const s = await simuler(page, { depart: 200 });
     await page.goto(`/brancher#${jeton('coexistence')}`);
     await metaRenvoie(page, '/brancher?connexion=annulee');
     await page.getByTestId('ouvrir-fenetre-coexistence').click();
     await expect(page.getByTestId('retour-meta')).toHaveText('La connexion chez Meta n’est pas allée au bout. Reprenez la connexion ci-dessous.');
     await expect(page.getByTestId('ouvrir-fenetre-coexistence')).toBeEnabled();
     await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+    await boutonAvantLesEtapes(page, 'ouvrir-fenetre-coexistence');
+    // La même page que sans le lien : ni les conditions d'avant le départ, ni une seconde carte avec son bouton.
+    await expect(page.getByTestId('prerequis-meta')).toHaveCount(0);
+    await expect(page.getByTestId('choix-coexistence-ouvert')).toHaveCount(0);
+    await page.getByTestId('ouvrir-fenetre-coexistence').click();
+    await expect.poll(() => s.departs.length).toBe(2);
+  });
+
+  test('🔴 le même onglet, un lien qui pose les questions : le bouton reste à l’écran, la reprise des conversations n’est pas redemandée', async ({ page }) => {
+    await page.setViewportSize(PETIT);
+    const s = await simuler(page, { depart: 200, historique: { places: 80, jours: 30 } });
+    await page.goto(`/brancher#${jeton(null)}`);
+    for (const q of ['question-compte-oui', 'question-application-oui', 'question-meme-numero-oui', 'question-historique-oui']) await page.getByTestId(q).click();
+    await metaRenvoie(page, '/brancher?connexion=annulee');
+    await page.getByTestId('ouvrir-fenetre-coexistence').click();
+    await expect(page.getByTestId('retour-meta')).toContainText('n’est pas allée au bout');
+    await boutonAvantLesEtapes(page, 'ouvrir-fenetre-coexistence');
+    await expect(page.getByTestId('historique-a-accepter')).toBeVisible();
+    // La marque dit que la page a vraiment changé : le message du retour, lui, est déjà sur celle qu'on quitte.
+    await page.evaluate(() => { document.documentElement.dataset.avant = '1'; });
+    await page.getByTestId('ouvrir-fenetre-coexistence').click();
+    await expect(page.locator('html[data-avant]')).toHaveCount(0);
+    expect(s.departs).toEqual(['?coexistence=1&historique=1', '?coexistence=1&historique=1']);
+    // Les questions restent dessous : y répondre de nouveau rend l'ordre du premier départ.
+    await expect(page.getByTestId('reprise-en-tete')).toBeVisible();
+    await page.getByTestId('question-historique-non').click();
+    await expect(page.getByTestId('reprise-en-tete')).toHaveCount(0);
+    await expect(page.getByTestId('choix-coexistence-ouvert').getByTestId('ouvrir-fenetre-coexistence')).toHaveText('J’ai compris, aller chez Meta');
   });
 
   test('🔴 un départ qui s’ouvre HORS de l’onglet (Android) : la page retrouvée dit quoi faire, prévient le serveur une fois, et repart', async ({ page }) => {
+    await page.setViewportSize(PETIT);
     const s = await simuler(page, { depart: 200 });
     // Une réponse 204 ne change pas de page : l'onglet reste là, comme quand le téléphone ouvre Meta ailleurs.
     await page.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 204, body: '' }));
@@ -522,6 +573,9 @@ test.describe('sur un téléphone', () => {
     const reprendre = page.getByTestId('reprendre-connexion');
     await expect(reprendre).toBeEnabled();
     await expect(reprendre).toHaveText('Reprendre la connexion');
+    // La page amène l'encadré à l'écran : son bouton se voit sans défiler.
+    await expect(reprendre).toBeInViewport({ ratio: 1 });
+    expect(await fond(reprendre)).toBe(ROUGE);
     // Aller et venir entre les applications ne le redit pas ; ce n'est pas un contact perdu, qui alerterait.
     await passer('hidden');
     await passer('visible');
@@ -552,7 +606,8 @@ test.describe('sur un téléphone', () => {
     expect(s.etapes.filter((e) => e.etape === 'page_retrouvee')).toEqual([]);
   });
 
-  test('🔴 revenu dans une AUTRE page, sans jeton : les quatre étapes, et « Reprendre la connexion » repart avec l’état', async ({ page }) => {
+  test('🔴 revenu dans une AUTRE page, sans jeton : « Reprendre la connexion », qui repart avec l’état, puis les quatre étapes', async ({ page }) => {
+    await page.setViewportSize(PETIT);
     const s = await simuler(page);
     const reprises: string[] = [];
     await page.route('**/embedded-signup/reprendre**', (route) => {
@@ -565,11 +620,10 @@ test.describe('sur un téléphone', () => {
     ] as const) {
       await page.goto(`/brancher?connexion=${issue}#charge.signature`);
       await expect(page.getByTestId('retour-meta'), issue).toHaveText(`${fait} Reprenez la connexion ci-dessous.`);
-      await expect(page.getByTestId('preparation-code-acces').getByRole('listitem')).toHaveCount(4);
+      await boutonAvantLesEtapes(page, 'reprendre-chez-meta');
       await expect(page).toHaveURL(/\/brancher$/);
       await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
     }
-    await expect(page.getByTestId('reprendre-chez-meta')).toHaveText('Reprendre la connexion');
     await page.getByTestId('reprendre-chez-meta').click();
     await expect.poll(() => reprises).toEqual(['?state=charge.signature']);
     // L'état n'est pas le jeton du lien : il n'est ni rangé dans l'onglet, ni envoyé à une route de l'espace.

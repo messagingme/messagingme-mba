@@ -10344,7 +10344,10 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   relectures du retour, trace `fenetre_ouverte` et renvoie chez Meta avec le MÊME état, dont l'échéance ne bouge pas. Le jeton du lien n'est
   ni rangé dans `localStorage`, ni refabriqué : il ouvre plus que l'état (le paiement du numéro). La page d'origine, elle, n'est
   jamais partie, et c'est là que WhatsApp renvoie après le code, avant la fin : redevenue visible (`partirChezMeta`, une fois par
-  départ), elle relit l'état et, si rien n'est relié, montre l'encadré de reprise (`pageRetrouvee`) et le signale (`page_retrouvee`). En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
+  départ), elle relit l'état et, si rien n'est relié, montre l'encadré de reprise (`pageRetrouvee`) et le signale (`page_retrouvee`). 🔴 Revenue de chez Meta, la page met le bouton AVANT
+  les étapes, avec ou sans le jeton (`reprendreEnTete` de `ParcoursNumero`, `seReprend` ; la page d'origine, elle, amène son encadré à l'écran), il est
+  rouge comme partout où il paraît (`BoutonFenetreMeta`), et la page ne défile plus vers les réponses
+  rejouées, qui l'éloigneraient du bouton ; une autre réponse rend l'ordre du premier départ, les étapes d'abord. En coexistence, `ConseilOrdinateur` dit alors la saisie du code d'accès
   dans WhatsApp Business au lieu de renvoyer vers l'ordinateur : l'encart donne quatre étapes (la première suit la réponse du
   tunnel sur le compte Meta Business) et un film (`web/public/films/connecter-telephone[.en].mp4`). 🔴 La redirection ne dit
   pas QUEL compte vient d'être partagé, et le jeton ouvre tous ceux du client : `seulComptePossible` ne choisit que s'il

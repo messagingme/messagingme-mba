@@ -61,6 +61,9 @@ export function etatDeReprise(retour: RetourMeta | null, fragment: string): stri
   return /^#([\w-]+\.[\w-]+)$/.exec(fragment)?.[1] ?? null;
 }
 
+/** Cette issue se reprend sur la page du lien, avec ce lien : ni reliée, ni à refaire depuis un autre appareil. */
+export const seReprend = (retour: RetourMeta | null): boolean => retour !== null && retour !== 'ok' && retour !== 'a_activer' && retour !== 'plusieurs_comptes';
+
 /**
  * Ce qu'il faut faire ensuite, sur la page du lien. Le lien sert encore, ou l'état du départ (`etatDeReprise`) : le bouton est dessous. Il ne sert plus (échu, ou un
  * autre onglet, qui n'a pas son jeton), ou il faut un autre appareil : un nouveau lien, demandé à l'IA par son nom quand le
@@ -68,7 +71,7 @@ export function etatDeReprise(retour: RetourMeta | null, fragment: string): stri
  */
 export function suiteDuLien(retour: RetourMeta, o: { lienUtilisable: boolean; ia: string | null }): Texte | null {
   if (retour === 'ok' || retour === 'a_activer') return null;
-  if (o.lienUtilisable && retour !== 'plusieurs_comptes') return { fr: 'Reprenez la connexion ci-dessous.', en: 'Resume the connection below.' };
+  if (o.lienUtilisable && seReprend(retour)) return { fr: 'Reprenez la connexion ci-dessous.', en: 'Resume the connection below.' };
   return o.ia !== null
     ? { fr: 'Demandez un nouveau lien de connexion à {ia}.', en: 'Ask {ia} for a new connection link.' }
     : { fr: 'Demandez un nouveau lien de connexion à votre IA.', en: 'Ask your AI for a new connection link.' };

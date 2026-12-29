@@ -10,7 +10,7 @@ import { ModeOperatoire } from '@/components/ModeOperatoire';
 import { casDuModeOperatoire } from '@/lib/partage/mode-operatoire';
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { Bouton, classesBouton, type TailleBouton } from '@/components/Bouton';
-import { BoutonFenetreMeta } from '@/components/BoutonFenetreMeta';
+import { BoutonFenetreMeta, REPRENDRE_CONNEXION } from '@/components/BoutonFenetreMeta';
 import { AideSousLeBouton } from '@/components/AideParWhatsApp';
 import { Icone } from '@/components/Icone';
 import { useLocale, useT } from '@/lib/i18n';
@@ -100,7 +100,7 @@ function amenerALEcran(bloc: HTMLElement | null): void {
  * ⚠️ EN v4, RIEN NE FAIT SAUTER L'ÉCRAN DU NUMÉRO DE LA FENÊTRE DE META (mesuré le 2026-10-06) : le client y tape donc
  * le numéro, d'où les consignes. La fenêtre vérifie le code, puis la suite actuelle relie et active le numéro.
  */
-export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, surConnexion, filiere = 'api', parLaLigne = false, surOccupe, sansNumeroFourni = false, ia = null }: {
+export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, surConnexion, filiere = 'api', parLaLigne = false, surOccupe, sansNumeroFourni = false, ia = null, auRetour = false }: {
   tenantId: string;
   api: ApiConnexionNumero;
   /**
@@ -110,6 +110,11 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   surOccupe?: (occupe: boolean) => void;
   /** Le nom de l'IA qui a donné le lien, une fois le lien accepté par le serveur ; `null` : « votre IA ». */
   ia?: string | null;
+  /**
+   * L'onglet revient de chez Meta sans être allé au bout (téléphone, page du lien) : « Reprendre la connexion » et les étapes
+   * passent en tête, sous le message du retour (Julien, 2026-12-29). Une autre réponse rend l'ordre du premier départ.
+   */
+  auRetour?: boolean;
   /** L'espace d'une agence ou de son marchand, un lien sans vente : aucun numéro n'est fourni, la question ne se pose pas (0367). */
   sansNumeroFourni?: boolean;
   /**
@@ -166,7 +171,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   const [ecrire, setEcrire] = useState(false);
   const { locale } = useLocale();
   /** « Reprendre vos conversations récentes ? » : sa réponse, `null` tant qu'elle n'est pas donnée. */
-  const [reprise, setReprise] = useState<'oui' | 'non' | null>(null);
+  const [reprise, setReprise] = useState<'oui' | 'non' | null>(() => (auRetour ? lireTunnel(tenantId)?.historique ?? null : null));
+  const [repriseEnTete, setRepriseEnTete] = useState(auRetour);
   /**
    * Le questionnaire est un seul état valide. Le réducteur possède l'ordre des questions et retire toute ancienne
    * descendance quand une réponse parente change ; le rendu ne remet plus sept états indépendants à zéro.
@@ -196,6 +202,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    * Business, ou WhatsApp, qu'on installe d'abord). Toute autre réponse efface l'issue ouverte : sa suite a changé.
    */
   const repondreA = (action: Parameters<typeof repondre>[0]) => {
+    setRepriseEnTete(false);
     repondre(action);
     if (action.question === 'numero' && action.reponse === 'oui') choisirFourni();
     else if (action.question === 'sert') setChoix(action.reponse === 'libre' ? 'apporte' : 'coexistence');
@@ -218,19 +225,6 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     if (enCours || ((choix === 'fourni' || choix === 'fourni_application') && numero === null && abonnement === undefined)) return;
     annonce.current = annoncerEtape(etapeAffichee(questions, choix, t, reprise === null ? historique : null), annonce.current);
   });
-  /**
-   * Chaque nouvelle question vient à l'écran (Julien, 2026-11-17, lot 4 : « on est obligé de scroller à la main ») : le
-   * dernier élément de l'arbre, après chaque réponse, sans animation pour qui la refuse. Rien au chargement.
-   */
-  const arbre = useRef<HTMLDivElement>(null);
-  const reponses = [compte, appli, memeNumero, deploiement, fournir, numeroPerso].join('|');
-  useEffect(() => {
-    if (compte === null) return;
-    const dernier = arbre.current?.lastElementChild;
-    if (!(dernier instanceof HTMLElement)) return;
-    const sansAnimation = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    dernier.scrollIntoView({ behavior: sansAnimation ? 'auto' : 'smooth', block: 'nearest' });
-  }, [reponses, compte]);
   /**
    * L'issue ouverte par une réponse vient à l'écran, sous les questions (suivi du lot 1) : rien au chargement, ni sur le
    * lien de Claude, qui arrive avec son choix.
@@ -286,6 +280,23 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
    */
   const historique = choix === 'coexistence' || (choix === null && memeNumero === 'oui') ? connexion.cfg?.historique ?? null : null;
   const attendReprise = historique !== null && reprise === null;
+  // Sur téléphone, l'onglet lui-même part chez Meta (redirection) : le bouton le dit, il n'ouvre pas de fenêtre.
+  const [redirection] = useState(redirectionPossible);
+  const reprendreEnTete = repriseEnTete && redirection && issue === 'coexistence' && !attendReprise;
+  /**
+   * Chaque nouvelle question vient à l'écran (Julien, 2026-11-17, lot 4 : « on est obligé de scroller à la main ») : le
+   * dernier élément de l'arbre, après chaque réponse, sans animation pour qui la refuse. Rien au chargement. 🔴 Ni au retour
+   * de Meta : les réponses rejouées emmèneraient la page loin du bouton, qui est en tête.
+   */
+  const arbre = useRef<HTMLDivElement>(null);
+  const reponses = [compte, appli, memeNumero, deploiement, fournir, numeroPerso].join('|');
+  useEffect(() => {
+    if (compte === null || reprendreEnTete) return;
+    const dernier = arbre.current?.lastElementChild;
+    if (!(dernier instanceof HTMLElement)) return;
+    const sansAnimation = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    dernier.scrollIntoView({ behavior: sansAnimation ? 'auto' : 'smooth', block: 'nearest' });
+  }, [reponses, compte, reprendreEnTete]);
   const questionReprise = useRef<HTMLDivElement>(null);
   const carteOuverte = useRef<HTMLDivElement>(null);
   // La réponse donnée, la carte de la fenêtre de Meta vient à l'écran, comme après chaque question.
@@ -482,10 +493,11 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       : choix === 'fourni' ? PREREQUIS_META.slice(0, 2) : PREREQUIS_META;
   /** Ouvre la fenêtre qui garde l'application, avec la reprise des conversations si la personne vient de la demander. */
   const garderLApplication = () => { void connexion.connect({ coexistence: true, historique: historique !== null && reprise === 'oui' }); };
+  const aFaireCoexistence = reprendreEnTete ? REPRENDRE_CONNEXION : redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON;
   const boutonCoexistence = (taille: TailleBouton = 'normale') => (
     <>
-      {finiChezMeta && <FiniChezMeta connexion={connexion} aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON} />}
-      <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={redirection ? REDIRECTION_BOUTON : COEXISTENCE_BOUTON}
+      {finiChezMeta && <FiniChezMeta connexion={connexion} aFaire={aFaireCoexistence} />}
+      <BoutonFenetreMeta connexion={connexion} pret={pret} taille={taille} testid="ouvrir-fenetre-coexistence" aFaire={aFaireCoexistence}
         onClick={garderLApplication} />
       <AideSousLeBouton numero={connexion.cfg?.numeroAide} />
     </>
@@ -509,15 +521,15 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   );
   // La page du lien de Claude efface son jeton de l'adresse : l'y copier mènerait l'ordinateur à « lien expiré » (relecture du lot D).
   const surLeLienDeClaude = retour === 'brancher';
-  // Sur téléphone, l'onglet lui-même part chez Meta (redirection) : le bouton le dit, il n'ouvre pas de fenêtre.
-  const [redirection, setRedirection] = useState(false);
-  useEffect(() => { setRedirection(redirectionPossible()); }, []);
   /**
    * Deux lignes et un gros bouton (Julien, 2026-12-17 : « c'est quoi ce blabla indigeste ») : sans compte Meta Business,
    * qu'il se crée en chemin ; dans tous les cas, où saisir son numéro. Les phrases sur ce que l'application garde et perd,
    * Claude les dit (`COEXISTENCE_PHRASES`) ; les écrans de Meta, illustrés, viennent au lot 3.
    */
   const sansCompte = compte === 'non' || compte === 'nsp';
+  const conseil = (aPortee: boolean) => <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} ia={ia} compteMeta={compte ?? 'nsp'} aPortee={aPortee} />;
+  const historiqueAAccepter = historique !== null && reprise === 'oui'
+    && <p data-testid="historique-a-accepter" className="mt-2 text-sm font-semibold text-ink-900">{t(HISTORIQUE_A_ACCEPTER.fr, HISTORIQUE_A_ACCEPTER.en)}</p>;
   const carteCoexistence = (ordinaire: boolean, aPortee = true) => (
     <>
     {historique !== null && (
@@ -527,11 +539,11 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
           texte={QUESTION_HISTORIQUE.texte}
           precision={precisionHistorique(historique)}
           choisie={reprise}
-          reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_HISTORIQUE[r], choisir: () => setReprise(r) }))}
+          reponses={(['oui', 'non'] as const).map((r) => ({ cle: r, libelle: QUESTION_HISTORIQUE[r], choisir: () => { setRepriseEnTete(false); garderTunnel(tenantId, { historique: r }); setReprise(r); } }))}
         />
       </div>
     )}
-    {(historique === null || reprise !== null) && (
+    {(historique === null || reprise !== null) && !reprendreEnTete && (
     <div ref={carteOuverte} data-testid="choix-coexistence-ouvert" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
       {ordinaire && (
         <div data-testid="whatsapp-ordinaire" className="mb-4">
@@ -540,10 +552,10 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         </div>
       )}
       {/* Sur un téléphone, le conseil de l'ordinateur (lot D du 2026-12-17) : il ne retire pas le bouton. */}
-      <ConseilOrdinateur surLeLienDeClaude={surLeLienDeClaude} ia={ia} compteMeta={compte ?? 'nsp'} aPortee={aPortee} />
+      {conseil(aPortee)}
       {sansCompte && <p data-testid="coexistence-sans-compte" className="text-sm text-ink-700">{t(GARDER_APPLICATION_COURT.sansCompte.fr, GARDER_APPLICATION_COURT.sansCompte.en)}</p>}
       <p data-testid="coexistence-numero" className="mt-2 text-sm font-medium text-ink-900 first:mt-0">{t(GARDER_APPLICATION_COURT.numero.fr, GARDER_APPLICATION_COURT.numero.en)}</p>
-      {historique !== null && reprise === 'oui' && <p data-testid="historique-a-accepter" className="mt-2 text-sm font-semibold text-ink-900">{t(HISTORIQUE_A_ACCEPTER.fr, HISTORIQUE_A_ACCEPTER.en)}</p>}
+      {historiqueAAccepter}
       <div className="mt-4">{boutonCoexistence('grande')}</div>
     </div>
     )}
@@ -631,14 +643,25 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
     </>
   );
 
+  const messageErreur = (erreur ?? connexion.error)
+    && <p data-testid="erreur-connexion" className="mt-4 rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">{erreur ?? connexion.error}</p>;
+
   return (
     <>
+      {reprendreEnTete && (
+        <div data-testid="reprise-en-tete" className="mt-6">
+          {boutonCoexistence('grande')}
+          {messageErreur}
+          <div className="mt-6">{conseil(true)}</div>
+          {historiqueAAccepter}
+        </div>
+      )}
       {/* Le navigateur neuf d'une personne qui revient : ses réponses n'y sont pas, donc aucun bouton non plus. */}
       {finiChezMeta && !application && (issue === null || attendReprise) && <div className="mt-6"><FiniChezMeta connexion={connexion} /></div>}
       {/* Ce qu'il faut chez Meta, avant toute fenêtre de Meta : la même source que Claude (guide « compte Meta »). La filière
           application n'a pas de fenêtre de Meta. Le tunnel de la console (`choixInitial` nul) ne l'a pas : ses questions
           disent la même chose une à une, et un pavé au-dessus brouillait le parcours (Julien, 2026-11-17). */}
-      {!application && !conditionsEnLecture && choixInitial !== null && <EncadreChezMeta prerequis={prerequis} />}
+      {!application && !conditionsEnLecture && choixInitial !== null && !reprendreEnTete && <EncadreChezMeta prerequis={prerequis} />}
       {/* Le lien de Claude ouvre la connexion sans carte d'elle-même (lot 3v-2b) : la page le dit, la console le dit déjà. */}
       {ligne && parLaLigne === 'si-ouverte' && (
         <p data-testid="connexion-sans-carte" className="mt-3 text-sm text-ink-700">
@@ -876,12 +899,13 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
       )}
       </div>
       {connexion.peutEtreBloquee && <p data-testid="fenetre-bloquee" className="mt-4 text-xs text-ink-500">{t(FENETRE_BLOQUEE.fr, FENETRE_BLOQUEE.en)}</p>}
-      {(erreur ?? connexion.error) && <p data-testid="erreur-connexion" className="mt-4 rounded-controle bg-danger-50 px-3 py-2 text-xs text-danger-700">{erreur ?? connexion.error}</p>}
+      {!reprendreEnTete && messageErreur}
       <ValidationConnexion visible={connexion.validation} />
       {/* #3441072 : le numéro sert dans l'application ; la sortie rouvre la fenêtre en la gardant (lot D du 2026-12-17). La
           ligne de crédit exclut l'application : pas de bouton par elle. Pas de bouton non plus tant que la question de la reprise
           attend sa réponse, au-dessus : il ouvrirait la fenêtre sans elle. */}
       <AideErreurMeta code={connexion.erreurMeta} garder={ligne || choix === 'fourni' || attendReprise ? undefined : () => {
+        setRepriseEnTete(false);
         // La question de la reprise d'abord, si elle se pose : Meta ne la permet qu'à cette connexion.
         if (choix === 'apporte' && connexion.cfg?.historique) setChoix('coexistence'); else garderLApplication();
       }} />

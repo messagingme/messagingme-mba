@@ -43,7 +43,7 @@ export function ContactPerdu({ connexion, avantDeReprendre }: {
           ? t('Votre numéro n’est pas encore connecté : il reste à finir chez Meta.', 'Your number is not connected yet: you still need to finish at Meta.')
           : t('Nous n’avons pas reçu la fin de la fenêtre de Meta.', 'We did not receive the end of Meta’s window.')}
       </p>
-      <Bouton type="button" className="mt-3" enCours={connexion.busy} disabled={connexion.busy} onClick={() => { avantDeReprendre?.(); connexion.reprendre(); }} data-testid="reprendre-connexion">
+      <Bouton type="button" variante="echec" className="mt-3" enCours={connexion.busy} disabled={connexion.busy} onClick={() => { avantDeReprendre?.(); connexion.reprendre(); }} data-testid="reprendre-connexion">
         {t('Reprendre la connexion', 'Resume the connection')}
       </Bouton>
       {connexion.pageRetrouvee ? (
