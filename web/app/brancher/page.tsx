@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Logo } from '@/components/Logo';
 import { LocaleToggle } from '@/components/LocaleToggle';
 import { TitrePage, IntroPage } from '@/components/TitrePage';
+import { AnnonceConnecte, CADRE_CONNECTE } from '@/components/AnnonceConnecte';
 import { Squelette } from '@/components/Squelette';
 import { ParcoursDuLien } from '@/components/ParcoursDuLien';
 import { ConseilOrdinateur } from '@/components/ConseilOrdinateur';
@@ -134,9 +135,9 @@ export default function BrancherPage() {
         {lien === undefined ? (
           <Squelette forme="carte" />
         ) : relie ? (
-          <div data-testid="brancher-connecte" className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
-            <div className="text-lg font-semibold text-ink-900">{t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}</div>
-            <p className="mt-1 text-sm text-ink-500">{ia
+          <div data-testid="brancher-connecte" className={CADRE_CONNECTE}>
+            <AnnonceConnecte />
+            <p className="mt-2 text-lg text-ink-700">{ia
               ? t('C’est bon, retournez dans {ia}.', 'All set, go back to {ia}.').replace('{ia}', ia)
               : t('C’est bon, retournez voir votre IA.', 'All set, go back to your AI.')}</p>
           </div>

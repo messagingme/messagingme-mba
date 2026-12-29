@@ -209,6 +209,17 @@ html[data-menu='fonce'] .menu-marque .bg-brand-50 * {
 @keyframes main-qui-salue { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(18deg); } 40%, 80% { transform: rotate(-10deg); } }
 @media (prefers-reduced-motion: reduce) { .main-qui-salue { animation: none; } }
 
+/* Le numéro connecté (`components/AnnonceConnecte.tsx`) : l'emoji surgit, se secoue, puis s'arrête. */
+.emoji-fete { animation: emoji-fete 1.2s ease-out both; }
+@keyframes emoji-fete {
+  0% { transform: scale(0); }
+  35% { transform: scale(1.35) rotate(-14deg); }
+  55% { transform: scale(1) rotate(12deg); }
+  75% { transform: rotate(-7deg); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .emoji-fete { animation: none; } }
+
 /*
  * L'ARABE (`ZoneLangue`, `lib/i18n.tsx`), de droite à gauche. Ses lettres se lient : un espacement entre elles les casse. Un
  * numéro, un code, une adresse ou un mot de passe se lit de gauche à droite : « +33 6 12 » s'afficherait « 12 6 33+ ».

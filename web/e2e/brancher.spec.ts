@@ -405,6 +405,9 @@ test('🔴 la fenêtre de Meta fermée sur un succès : la page dit la validatio
   await page.getByTestId('ouvrir-fenetre-meta').click();
   // Sans les identifiants du compte, la page les attend quelques secondes avant de finir : la validation se voit.
   await expect(page.getByTestId('validation-connexion')).toContainText('nous finalisons la connexion');
+  // Entière à l'écran, sans avoir à la chercher (Julien, 2026-12-29), et sans le mode d'emploi de la fenêtre par-dessus.
+  await expect(page.getByTestId('validation-connexion')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('mode-operatoire')).toHaveCount(0);
   await expect(page.getByTestId('ouvrir-fenetre-meta')).toHaveText('Validation de la connexion…');
   await expect.poll(() => s.fins.length, { timeout: 15_000 }).toBe(1);
   await expect(page.getByTestId('validation-connexion')).toHaveCount(0);

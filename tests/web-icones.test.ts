@@ -45,6 +45,8 @@ describe('Les icônes de la console', () => {
       'lib/questions-numero.ts',
       // La main qui salue, au premier écran d'un espace neuf (Julien, 2026-12-23) : un bonjour, pas une icône.
       'components/AccueilTunnel.tsx',
+      // La fête du numéro connecté (Julien, 2026-12-29) : la fin du tunnel, pas une icône.
+      'components/AnnonceConnecte.tsx',
     ]);
     const fautifs: string[] = [];
     for (const f of SOURCES) {

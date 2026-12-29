@@ -1,6 +1,7 @@
 'use client';
 
 import { ValidationConnexion, VALIDATION_BOUTON } from '@/components/ValidationConnexion';
+import { amenerALEcran } from '@/lib/amener-a-l-ecran';
 import { AideErreurMeta } from '@/components/AideErreurMeta';
 import { ContactPerdu } from '@/components/ContactPerdu';
 import { FiniChezMeta, useFiniChezMeta } from '@/components/FiniChezMeta';
@@ -60,12 +61,6 @@ export function EncadreChezMeta({ prerequis }: { prerequis: ReadonlyArray<{ read
       </ol>
     </div>
   );
-}
-
-/** Amène un bloc à l'écran, sans animation si la personne l'a demandé. */
-function amenerALEcran(bloc: HTMLElement | null): void {
-  const sansAnimation = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-  bloc?.scrollIntoView({ behavior: sansAnimation ? 'auto' : 'smooth', block: 'nearest' });
 }
 
 /**
@@ -910,7 +905,8 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
         if (choix === 'apporte' && connexion.cfg?.historique) setChoix('coexistence'); else garderLApplication();
       }} />
       <ContactPerdu connexion={connexion} avantDeReprendre={oublierCode} />
-      {casMeta && !connecte && (panneauMeta ? (
+      {/* Pendant la validation, la fenêtre de Meta est fermée : son mode d'emploi recouvrirait l'attente. */}
+      {casMeta && !connecte && !connexion.validation && (panneauMeta ? (
         <ModeOperatoire cas={casMeta} fenetreOuverte={connexion.busy && !redirection} toujoursLa={connexion.toujoursLa} numero={choix === 'fourni' ? numero : null} code={choix === 'fourni' ? code : null}
           onMasquer={() => setPanneauMeta(false)} onEcrire={ecrireAuSupport ? () => setEcrire(true) : undefined} numeroAide={connexion.cfg?.numeroAide} />
       ) : (

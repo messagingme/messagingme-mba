@@ -10,6 +10,7 @@ import { QuiRegleMeta } from '@/components/QuiRegleMeta';
 import { ChoixOffre } from '@/components/ChoixOffre';
 import { ChoixLangue } from '@/components/ChoixLangue';
 import { AccueilTunnel } from '@/components/AccueilTunnel';
+import { AnnonceConnecte, CADRE_CONNECTE } from '@/components/AnnonceConnecte';
 import { MbaNotice } from '@/components/MbaNotice';
 import { MesureEntree } from '@/components/MesureEntree';
 import { RepriseHistorique } from '@/components/RepriseHistorique';
@@ -257,13 +258,13 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
       )}
 
       {connecte ? (
-        <div data-testid={coupee ? 'numero-coupe' : 'numero-connecte'} className="mt-6 rounded-carte border border-ink-200 bg-white p-5">
-          <div className="text-lg font-semibold text-ink-900">
-            {coupee
-              ? t('Meta a coupé la liaison avec votre application WhatsApp Business', 'Meta cut the link with your WhatsApp Business app')
-              : t('Votre numéro WhatsApp est connecté', 'Your WhatsApp number is connected')}
-          </div>
-          <p className="mt-1 text-sm text-ink-500"><bdi dir="ltr">{compte?.number ?? ''}</bdi></p>
+        <div data-testid={coupee ? 'numero-coupe' : 'numero-connecte'} className={coupee ? 'mt-6 rounded-carte border border-ink-200 bg-white p-5' : CADRE_CONNECTE}>
+          {coupee ? (
+            <div className="text-lg font-semibold text-ink-900">
+              {t('Meta a coupé la liaison avec votre application WhatsApp Business', 'Meta cut the link with your WhatsApp Business app')}
+            </div>
+          ) : <AnnonceConnecte />}
+          <p className={coupee ? 'mt-1 text-sm text-ink-500' : 'mt-2 text-xl font-semibold text-ink-700'}><bdi dir="ltr">{compte?.number ?? ''}</bdi></p>
           {!coupee && <RepriseHistorique etat={compte?.historiqueWhatsapp} />}
           {coupee && compte?.coexistenceCoupureCause && (
             <p data-testid="cause-coupure" className="mt-2 text-sm text-ink-700">{t(compte.coexistenceCoupureCause.fr, compte.coexistenceCoupureCause.en)}</p>
@@ -276,7 +277,7 @@ function ConnecterWhatsapp({ session }: { session: Session }) {
               )}
             </p>
           )}
-          <div className="mt-4 flex flex-wrap items-center gap-4">
+          <div className={`mt-4 flex flex-wrap items-center gap-4${coupee ? '' : ' justify-center'}`}>
             {tunnel ? (
               <Link href="/demarrer" className={classesBouton('principal', 'petite')} data-testid="numero-continuer">{t('Continuer', 'Continue')}</Link>
             ) : (
