@@ -139,6 +139,7 @@ function fabrique(o: { delies?: string[]; suspendus?: string[] }, transport: Tra
     resolver, transport, version: 'v25.0', marketingViaLite: false,
     numerosDelies: { estDelie: async (pn) => (o.delies ?? []).includes(pn) },
     numerosSuspendus: { estSuspendu: async (pn) => (o.suspendus ?? []).includes(pn) },
+    numerosGeles: { estGele: async () => false },
     listeDeLAgent: { retirerAvantUnModele: async () => {} },
     // Les modèles du mois sans limite (lot 6) : ces tests ne portent pas sur l'offre.
     quotaModeles: { consommer: async () => ({ ok: true }) },
@@ -278,8 +279,8 @@ describe('le CHECK des motifs de pause, à sa DERNIÈRE définition', () => {
   const migrations = readdirSync(new URL('../db/migrations/', import.meta.url)).filter((f) => f.endsWith('.sql')).sort();
   const derniere = [...migrations].reverse().find((f) => lire(`../db/migrations/${f}`).includes('add constraint campaigns_pause_reason_check'));
 
-  it('🔴 la dernière migration qui le pose porte EXACTEMENT les motifs du code (0264 aujourd’hui)', () => {
-    expect(derniere).toBe('0264_credit_whatsapp.sql');
+  it('🔴 la dernière migration qui le pose porte EXACTEMENT les motifs du code (0397 aujourd’hui)', () => {
+    expect(derniere).toBe('0397_pause_numero_gele.sql');
     const instructions = decouperInstructions(lire(`../db/migrations/${derniere!}`)).map(sansCommentaires).map((i) => i.trim());
     const pose = instructions.find((x) => x.includes('add constraint campaigns_pause_reason_check'))!;
     const codes = [...pose.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]!);

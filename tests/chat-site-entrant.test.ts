@@ -64,7 +64,7 @@ function banc(sur: Partial<Monde> = {}) {
     dejaRecu: async () => monde.dejaRecu,
     suivie: async () => monde.suivie,
     espacesPleins: {
-      refuses: async (_t, ids) => (monde.plein ? { waIds: new Set(ids), limite: 1 } : null),
+      refuses: async (_t, ids) => (monde.plein ? { waIds: new Set(ids), limite: 1, cause: 'plein' } : null),
       prevenir: async () => { journal.push('équipe prévenue'); },
     },
     inbox: { recordInbound: async (_t, m, canal) => { ecrits.push(m); journal.push(`écrit ${m.type} ${m.body}${canal ? ` (${canal})` : ''}`); return { rouverte: false }; } },

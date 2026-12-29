@@ -504,7 +504,7 @@ async function main(): Promise<void> {
     httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
     automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
     reglageBudgetMeta, lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
-    numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
+    numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gelNumeros, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
     clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
     emailsProduit, envoisResend, paiementRefuse, optionSansDroit, optionArretee, emetteurEmails, envoiApplication, comptesApplication, clientApplication,
     lienConversation,
@@ -5235,6 +5235,7 @@ async function main(): Promise<void> {
     },
     v1: {
       apiKeys: apiKeyStore,
+      gelNumeros,
       /**
        * Le jeton de Claude, résolu par le magasin puis gelé si sa personne dépasse les limites de l'offre (lot 6, B2a) :
        * la garde refuse alors en 402. Le rang n'est lu que pour un accès valide d'un espace limité.

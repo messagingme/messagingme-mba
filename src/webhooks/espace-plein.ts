@@ -1,5 +1,6 @@
 import { estUnStop } from '../crm/consentement';
 import { journaliser } from '../lib/journal';
+import type { GelNumeros } from '../comptes/gel';
 import { asArray, asRecord } from './json';
 import { extractInbound, type InboundContactUpsert, type InboundMessage, type InboundOptOut } from './inbound';
 import { rattacherLesEntrants, type EntrantRattache, type EspaceDuNumero } from './rattachement';
@@ -24,6 +25,11 @@ import { rattacherLesEntrants, type EntrantRattache, type EspaceDuNumero } from 
  * jamais : une lecture en échec laisse tout entrer, puisqu'une limite commerciale ne coupe jamais la réception. Deux
  * portes l'appellent : la réception de Meta (`handleWebhookJob`) et la filière
  * application (`traiterEntrantApplication`).
+ *
+ * 🔴 LA MÊME PORTE SERT UN ESPACE GELÉ (comptes à plusieurs numéros, spec du 2026-12-29, `src/comptes/gel.ts`) : l'espace
+ * ajouté que la formule de son compte ne couvre plus garde ses contacts connus et ne prend aucun inconnu, quelle que soit la
+ * place qui lui reste ; le STOP d'un inconnu y est retenu de la même façon. Ce n'est pas un espace plein : personne n'est
+ * prévenu, et aucun ancien contact ne laisse sa place (`creerRefusDesEntrants`).
  */
 
 /**
@@ -33,13 +39,41 @@ import { rattacherLesEntrants, type EntrantRattache, type EspaceDuNumero } from 
  */
 export interface EspacesPleins {
   /**
-   * Parmi ces `wa_id` qui écrivent à l'espace, ceux qui n'y entrent pas, et la limite qui les refuse
-   * (`PgContactStore.inconnusRefuses`) ; `null` quand aucun ne l'est (sans limite, une Entreprise sans limite posée dans
-   * `/ops` comprise ; sous la limite ; tous connus ; ou le plus ancien a laissé sa place).
+   * Parmi ces `wa_id` qui écrivent à l'espace, ceux qui n'y entrent pas, et pourquoi (`creerRefusDesEntrants`) ; `null`
+   * quand aucun ne l'est (sans limite, une Entreprise sans limite posée dans `/ops` comprise ; sous la limite ; tous connus ;
+   * ou le plus ancien a laissé sa place).
    */
-  refuses(tenantId: string, waIds: readonly string[]): Promise<{ waIds: ReadonlySet<string>; limite: number } | null>;
+  refuses(tenantId: string, waIds: readonly string[]): Promise<RefusDEntrants | null>;
   /** Prévient les administrateurs, au plus une fois par jour et par espace (`creerAlerteEspacePlein`). */
   prevenir(tenantId: string, limite: number): Promise<void>;
+}
+
+/**
+ * Ceux qui n'entrent pas, et la cause. `plein` : la limite de contacts qui les refuse, celle que l'alerte redit. `gele` :
+ * aucune limite à redire, donc aucune alerte à envoyer, et le type le tient (`prevenir` exige une limite).
+ */
+export type RefusDEntrants =
+  | { waIds: ReadonlySet<string>; cause: 'plein'; limite: number }
+  | { waIds: ReadonlySet<string>; cause: 'gele' };
+
+/**
+ * La lecture de la porte : le gel d'abord, la limite de contacts ensuite. Un espace gelé refuse tout `wa_id` sans fiche
+ * active et ne lit PAS sa limite de contacts : c'est cette lecture qui fait laisser sa place au plus ancien
+ * (`PgContactStore.inconnusRefuses`), et un espace gelé n'efface personne.
+ */
+export function creerRefusDesEntrants(d: {
+  gel: GelNumeros;
+  sansFiche(tenantId: string, waIds: readonly string[]): Promise<string[]>;
+  plein(tenantId: string, waIds: readonly string[]): Promise<{ waIds: ReadonlySet<string>; limite: number } | null>;
+}): EspacesPleins['refuses'] {
+  return async (tenantId, waIds) => {
+    if ((await d.gel.horsOffre(tenantId)) === null) {
+      const plein = await d.plein(tenantId, waIds);
+      return plein && { ...plein, cause: 'plein' };
+    }
+    const inconnus = await d.sansFiche(tenantId, waIds);
+    return inconnus.length === 0 ? null : { waIds: new Set(inconnus), cause: 'gele' };
+  };
 }
 
 /** Les deux écritures du STOP de `processInbound` : la fiche, puis son refus. Les mêmes dépendances que lui. */
@@ -84,10 +118,11 @@ export async function messagesEcartes(
       ecartes.add(m.messageId);
       if (!estStop) unClientEcarte = true;
       journaliser('info', 'entrant_ecarte_espace_plein', {
-        tenantId, ...(m.phoneNumberId ? { phoneNumberId: m.phoneNumberId } : {}), messageId: m.messageId, stop: estStop,
+        tenantId, ...(m.phoneNumberId ? { phoneNumberId: m.phoneNumberId } : {}), messageId: m.messageId, stop: estStop, cause: refus.cause,
       });
     }
-    if (!unClientEcarte) continue;
+    // Un espace gelé n'est pas plein : l'alerte, qui propose de faire de la place ou de changer de formule de contacts, n'y part pas.
+    if (!unClientEcarte || refus.cause !== 'plein') continue;
     try {
       await deps.prevenir(tenantId, refus.limite);
     } catch (err) {

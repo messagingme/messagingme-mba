@@ -50,7 +50,8 @@ describe('le câblage de l’offre', () => {
 
   it('🔴 la porte d’une Free pleine (2026-10-25) : le worker la pose sur chaque file d’entrants, sur le magasin des contacts', () => {
     const worker = lire('worker.ts');
-    expect(worker).toMatch(/refuses: \(t, waIds\) => contactStore\.inconnusRefuses\(t, waIds\),/);
+    // Devant elle, le gel d'un numéro que la formule de son compte ne couvre plus (comptes, lot 1) : les inconnus n'entrent pas.
+    expect(worker).toMatch(/refuses: creerRefusDesEntrants\(\{\s+gel: gelNumeros,\s+sansFiche: \(t, waIds\) => contactStore\.sansFicheActive\(t, waIds\),\s+plein: \(t, waIds\) => contactStore\.inconnusRefuses\(t, waIds\),\s+\}\),/);
     expect(worker).toMatch(/prevenir: creerAlerteEspacePlein\(\{/);
     for (const file of ["await queue.work('webhook',", "await queue.work('application-entrant',"]) {
       const bloc = worker.slice(worker.indexOf(file));
@@ -58,6 +59,25 @@ describe('le câblage de l’offre', () => {
     }
     // Le chat du site la reçoit par son assemblage, que joue le test d'intégration.
     expect(worker).toMatch(/const entrantsDuSite = depsEntrantDuSite\(pool, \{\s+dejaRecu: dejaRecuDansLEspace,\s+espacesPleins,/);
+  });
+
+  it('🔴 le numéro gelé d’un compte (lot 1 des comptes) : UNE règle du socle, lue par l’envoi, l’API, la réception et les événements', () => {
+    const socle = lire('socle.ts');
+    const worker = lire('worker.ts');
+    const api = lire('index.ts');
+    expect(socle).toMatch(/const gelNumeros = creerGelNumeros\(\{ offres, rang: \(tenant\) => comptesNumeros\.rang\(tenant\) \}\);/);
+    const fabrique = socle.slice(socle.indexOf('new MetaClientFactory({'));
+    expect(fabrique.slice(0, fabrique.indexOf('\n  });'))).toMatch(/^\s+numerosGeles: gardeNumeroGele,$/m);
+    // L'API et l'IA : la garde des clés et des jetons.
+    expect(api).toMatch(/v1: \{\s+apiKeys: apiKeyStore,\s+gelNumeros,/);
+    // Les événements : un espace gelé est fermé comme un espace suspendu, à la distribution seulement (une ligne déjà écrite part).
+    expect(worker).toMatch(/espaceVerrouille: creerEspaceFerme\(\{ verrouille: \(t\) => envoisEvenements\.espaceVerrouille\(t\), gel: gelNumeros \}\),/);
+    expect(worker.match(/creerEspaceFerme\(/g)).toHaveLength(1);
+    // Le dégel des campagnes suit le tour des abonnements du numéro, et lit l'offre À LA SOURCE : le cache rend « tout ouvert »
+    // quand elle ne se lit pas (une panne ne gèle aucun envoi), ce qui lèverait la pause ÉCRITE d'un numéro encore gelé. À la
+    // source, la lecture lève, et le balayage garde la pause jusqu'au tour suivant.
+    expect(socle).toMatch(/const gelNumerosALaSource = creerGelNumeros\(\{ offres: new PgOffresStore\(pool\), rang: \(tenant\) => comptesNumeros\.rang\(tenant\) \}\);/);
+    expect(worker).toMatch(/leverLesPausesDuGel\(\{\s+espacesEnPause: \(\) => numeroDelieStore\.espacesEnPauseGel\(\),\s+gel: gelNumerosALaSource,\s+leverPauses: \(t\) => numeroDelieStore\.leverPausesGel\(t\),\s+\}\)/);
   });
 
   it('🔴 la console, Claude, l’exploitation et le badge lisent la MÊME offre en cache', () => {

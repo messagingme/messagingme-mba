@@ -1,4 +1,4 @@
-import { aucunClient } from './aide/cle-api';
+import { aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { describe, it, expect, vi } from 'vitest';
 import { hash, randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT } from 'jose';
@@ -298,7 +298,7 @@ function monter(o: { publicApiUrl?: string; seconde?: boolean; fiches?: Record<s
     oauthConsentement: deps,
     v1: {
       apiKeys: { findActiveByHash: async () => null, touchLastUsed: async () => {} },
-      oauth: magasin, clients: aucunClient,
+      oauth: magasin, clients: aucunClient, gelNumeros: aucunNumeroGele,
       contacts: contactsV1Muets(),
       mcp,
     },

@@ -105,10 +105,13 @@ async function traiterUnEcho({ tenantId, phoneNumberId, echo }: EchoCoexistence,
     return null;
   });
   if (refus?.waIds.has(waId)) {
-    journaliser('info', 'echo_application_ecarte_espace_plein', { tenantId, messageId });
-    await deps.espacesPleins.prevenir(tenantId, refus.limite).catch((err: unknown) => {
-      journaliser('error', 'espace_plein_alerte_impossible', { tenantId, err });
-    });
+    journaliser('info', 'echo_application_ecarte_espace_plein', { tenantId, messageId, cause: refus.cause });
+    // Un espace gelé (comptes) n'est pas plein : personne n'est prévenu.
+    if (refus.cause === 'plein') {
+      await deps.espacesPleins.prevenir(tenantId, refus.limite).catch((err: unknown) => {
+        journaliser('error', 'espace_plein_alerte_impossible', { tenantId, err });
+      });
+    }
     return;
   }
 

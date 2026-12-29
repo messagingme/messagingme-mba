@@ -36,6 +36,8 @@ export interface SiegeRequis {
 export interface ContexteLimite {
   offre?: Offre;
   siege?: SiegeRequis;
+  /** Le rang d'un numéro gelé dans son compte (0 pour le principal, `src/comptes/gel.ts`) : la formule à nommer est celle qui le couvre. */
+  rang?: number;
 }
 
 /** Une limite de l'offre est atteinte : levée par le magasin ou la fabrique, traduite en 402 par l'appelant. */
@@ -126,8 +128,10 @@ function offreDeLaLimite(limite: NomLimite, max: number): Offre | null {
  * L'offre qui lève une limite (spec offres v2) : la première, après celle dont c'est la limite dans la grille, qui va plus
  * haut. Le refus ne connaît pas l'offre de l'espace, mais la grille la dit : 100 contacts est la limite de la Free, 3
  * utilisateurs celle du Pro. `null` pour une limite qui n'est pas dans la grille (une Entreprise réglée sur devis).
+ * `auDela` : ce que l'offre proposée doit dépasser. Le maximum atteint, sauf pour un numéro gelé, dont c'est le rang : le
+ * troisième numéro d'un compte revenu en Free a besoin du Pro, le Solo ne lui rendrait rien.
  */
-function offreQuiLeve(limite: NomLimite, max: number): Offre | null {
+function offreQuiLeve(limite: NomLimite, max: number, auDela = max): Offre | null {
   const de = offreDeLaLimite(limite, max);
   if (de === null) return null;
   // Le Solo partage plusieurs limites avec la Free (1 utilisateur, 1 widget, 10 automations) : il ne les lève pas, et la
@@ -135,7 +139,7 @@ function offreQuiLeve(limite: NomLimite, max: number): Offre | null {
   const rang = ORDRE_DES_OFFRES.indexOf(de);
   return offresProposables().filter((o) => ORDRE_DES_OFFRES.indexOf(o) > rang).find((o) => {
     const v = DROITS[o].limites[limite];
-    return v === null || v > max;
+    return v === null || v > auDela;
   }) ?? null;
 }
 
@@ -178,7 +182,7 @@ export function phraseLimite(limite: NomLimite, max: number, contexte: ContexteL
     return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. Demandez un utilisateur de plus`
       + `${siEnEuros(`${nb(PRIX_SIEGE_BUSINESS_HT_CENTIMES.mois / 100)} € HT par mois`)} depuis le Support, ou passez en Entreprise : ${adresseOffre()}`;
   }
-  const o = offreQuiLeve(limite, max);
+  const o = offreQuiLeve(limite, max, contexte.rang);
   const suite = o === null ? 'Contactez-nous pour la relever' : `Passez en ${nomPropose(o)} pour la lever`;
   return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. ${suite} : ${adresseOffre()}`;
 }

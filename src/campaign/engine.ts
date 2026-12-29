@@ -325,9 +325,15 @@ export const RAISON_NUMERO_RELIE_ENTRE_TEMPS =
 export const RAISON_SUSPENDU_SANS_PAUSE =
   'numéro WhatsApp suspendu, mais la campagne ne tourne plus : run arrêté sans écrire de pause';
 
+/** La même chose pour un numéro GELÉ (comptes) : sa pause s'écrit elle aussi sans relecture du numéro. */
+export const RAISON_GELE_SANS_PAUSE =
+  'numéro WhatsApp que la formule ne couvre plus, mais la campagne ne tourne plus : run arrêté sans écrire de pause';
+
 /** La raison d'un arrêt sur un numéro bloqué dont la pause n'a pas été écrite, selon le motif du blocage. */
-export const raisonPauseNonEcrite = (motif: MotifBlocage): string =>
-  (motif === 'numero_suspendu' ? RAISON_SUSPENDU_SANS_PAUSE : RAISON_NUMERO_RELIE_ENTRE_TEMPS);
+const RAISON_SANS_PAUSE: Record<MotifBlocage, string> = {
+  numero_delie: RAISON_NUMERO_RELIE_ENTRE_TEMPS, numero_suspendu: RAISON_SUSPENDU_SANS_PAUSE, numero_gele: RAISON_GELE_SANS_PAUSE,
+};
+export const raisonPauseNonEcrite = (motif: MotifBlocage): string => RAISON_SANS_PAUSE[motif];
 
 /**
  * La raison d'un destinataire dont l'étage WhatsApp n'a plus rien à envoyer, ni modèle ni scénario (B10, livraison 9d) :

@@ -10,7 +10,7 @@ import { MetaApiError } from '../src/meta/errors';
 import { NumeroDelieError } from '../src/meta/numero-delie';
 import { CreditWhatsappRefus } from '../src/credit-whatsapp/refus';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 
 /**
  * 🔴 TOUTE RÉPONSE D'ERREUR DE `/v1` PORTE UN `code` DE LA TABLE (lot 17, livraison A).
@@ -39,7 +39,7 @@ function serveur(catalogues: Record<string, unknown> = {}) {
     queue: new FakeQueue(),
     usage: new GardeUsageMemoire(),
     v1: {
-      apiKeys: new Cles(), oauth: aucunJetonOauth, clients: aucunClient, contacts: {}, sends: {}, catalogues, messages: {}, messagesRcs: {},
+      apiKeys: new Cles(), oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: {}, sends: {}, catalogues, messages: {}, messagesRcs: {},
       conversations: {}, templates: {}, scenarios: {}, webhooks: {}, contactsAdmin: {}, budget: {}, agence: {},
     } as never,
   });

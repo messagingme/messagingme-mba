@@ -165,14 +165,15 @@ export class PgNumeroDelieStore {
    * 🔴 `tenant_id = $2` sur les deux tables : un numéro d'un espace ne décide jamais pour un autre.
    */
   async pauserCampagne(campaignId: string, tenantId: string, phoneNumberId: string, motif: MotifBlocage): Promise<boolean> {
-    if (motif === 'numero_suspendu') {
-      // La suspension (lot 4) ne se relit pas en SQL (elle se calcule sur des dates) : la pause est écrite sur la foi
-      // de la garde, et une pause devenue fausse (paiement dans la fenêtre du cache) est levée par le balayage des
-      // abonnements, toutes les 15 minutes, ou par le paiement lui-même. Toujours sur une campagne qui tourne encore.
+    if (motif !== 'numero_delie') {
+      // La suspension (lot 4) ne se relit pas en SQL (elle se calcule sur des dates), le gel non plus (il se calcule de
+      // l'offre du compte, 0397) : la pause est écrite sur la foi de la garde, et une pause devenue fausse (paiement ou
+      // formule revenue dans la fenêtre du cache) est levée par le balayage des abonnements, toutes les 15 minutes, ou par
+      // le paiement lui-même. Toujours sur une campagne qui tourne encore.
       const res = await this.pool.query(
-        `update campaigns c set status = 'paused', pause_reason = 'numero_suspendu', paused_until = null
+        `update campaigns c set status = 'paused', pause_reason = $3, paused_until = null
           where c.id = $1 and c.tenant_id = $2 and c.status in ('running', 'scheduled')`,
-        [campaignId, tenantId],
+        [campaignId, tenantId, motif],
       );
       return (res.rowCount ?? 0) > 0;
     }
@@ -220,12 +221,25 @@ export class PgNumeroDelieStore {
    * campagnes gelées) ; seules ces pauses-là sont levées. Rend le nombre de campagnes reprises.
    */
   async leverPausesSuspension(tenantId: string): Promise<number> {
+    return this.leverPausesDe(tenantId, 'numero_suspendu');
+  }
+
+  /**
+   * Lève les pauses `numero_gele` de l'espace (comptes, 0397) : la formule de son compte couvre de nouveau son numéro.
+   * Même reprise que pour une suspension, et sans regarder les autres blocages, comme elle : si le numéro est aussi délié
+   * ou suspendu, le run suivant bute sur la garde et repose la pause qui dit vrai.
+   */
+  async leverPausesGel(tenantId: string): Promise<number> {
+    return this.leverPausesDe(tenantId, 'numero_gele');
+  }
+
+  private async leverPausesDe(tenantId: string, motif: Exclude<MotifBlocage, 'numero_delie'>): Promise<number> {
     const c = await this.pool.query(
       `update campaigns c
           set status = case when c.scheduled_at is not null then 'scheduled' else 'running' end,
               pause_reason = null, paused_until = null
-        where c.tenant_id = $1 and c.status = 'paused' and c.pause_reason = 'numero_suspendu'`,
-      [tenantId],
+        where c.tenant_id = $1 and c.status = 'paused' and c.pause_reason = $2`,
+      [tenantId, motif],
     );
     return c.rowCount ?? 0;
   }
@@ -304,8 +318,18 @@ export class PgNumeroDelieStore {
    * qui n'est plus suspendu. Toute la table, délibérément : c'est le worker qui la demande.
    */
   async espacesEnPauseSuspension(): Promise<string[]> {
+    return this.espacesEnPauseDe('numero_suspendu');
+  }
+
+  /** Les espaces qui ont une campagne en pause `numero_gele` (comptes, 0397), pour le balayage du dégel (`leverLesPausesDuGel`). */
+  async espacesEnPauseGel(): Promise<string[]> {
+    return this.espacesEnPauseDe('numero_gele');
+  }
+
+  private async espacesEnPauseDe(motif: Exclude<MotifBlocage, 'numero_delie'>): Promise<string[]> {
     const res = await this.pool.query<{ tenant_id: string }>(
-      `select distinct tenant_id from campaigns where status = 'paused' and pause_reason = 'numero_suspendu'`,
+      `select distinct tenant_id from campaigns where status = 'paused' and pause_reason = $1`,
+      [motif],
     );
     return res.rows.map((r) => r.tenant_id);
   }

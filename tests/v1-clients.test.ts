@@ -8,7 +8,7 @@ import type { DepsReglageBudget } from '../src/budget-meta/reglage';
 import { lireBudget } from '../src/budget-meta/reglage';
 import { sha256Hex } from '../src/lib/signature';
 import { FakeQueue } from './fake-queue';
-import { aucunJetonOauth, cleApiDeTest } from './aide/cle-api';
+import { aucunJetonOauth, cleApiDeTest, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { plafondsDeTest } from './aide/plafonds';
 import { GardeUsageMemoire } from './aide/usage';
@@ -51,7 +51,7 @@ function monter(o: { plein?: boolean; suspendue?: boolean; sansCredit?: boolean 
   const server = buildServer({
     queue: new FakeQueue(), usage,
     v1: {
-      apiKeys, oauth: aucunJetonOauth, clients: { statutDuClient }, contacts: contactsV1Muets(),
+      apiKeys, oauth: aucunJetonOauth, clients: { statutDuClient }, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(),
       budget: { lire: (t) => lireBudget(budgets, t), fixer: async () => { throw new Error('non appelé'); } },
       agence: {
         gestes: {
@@ -97,7 +97,7 @@ describe('🔴 X-Client-Id : la clé d’une agence chez SES clients', () => {
   it('hors de /v1, l’en-tête est refusé, jamais ignoré', async () => {
     const apiKeys: ApiKeyLookup = { findActiveByHash: async () => ({ id: 'k1', tenantId: AGENCE, scopes: ['clients:manage', 'mcp:write'] }), touchLastUsed: async () => {} };
     const app = Fastify();
-    const garde = makeRequireApiKey(apiKeys, plafondsDeTest(), new RateLimiter(100, 60_000), aucunJetonOauth, { statutDuClient: async () => 'active' });
+    const garde = makeRequireApiKey(apiKeys, plafondsDeTest(), new RateLimiter(100, 60_000), aucunJetonOauth, { statutDuClient: async () => 'active' }, aucunNumeroGele);
     app.post('/mcp', { preHandler: garde }, async (req) => req.auth);
     const appel = (enTetes: Record<string, string>) => app.inject({ method: 'POST', url: '/mcp', headers: { authorization: `Bearer ${CLE}`, ...enTetes } });
     expect((await appel({ 'x-client-id': MARIE })).statusCode).toBe(403);

@@ -1,3 +1,4 @@
+import { journaliser } from '../lib/journal';
 import type { Offre } from '../offres/offres';
 import type { SourceOffres } from '../offres/offre.pg';
 
@@ -10,11 +11,15 @@ import type { SourceOffres } from '../offres/offre.pg';
  * Une formule qui couvre N numéros sert les rangs 0 à N-1.
  */
 
-/** Un espace au-delà des numéros que couvre la formule de son compte : la limite et son maximum, pour le refus d'offre. */
+/**
+ * Un espace au-delà des numéros que couvre la formule de son compte : la limite et son maximum, pour le refus d'offre, et
+ * son rang, pour que ce refus nomme la formule qui couvre CE numéro (`phraseLimite`).
+ */
 export interface HorsOffreNumero {
   limite: 'numeros';
   max: number;
   offre: Offre;
+  rang: number;
 }
 
 /** La question que posent la fabrique d'envoi, la garde des clés et la réception, au même endroit. */
@@ -37,7 +42,46 @@ export function creerGelNumeros(d: { offres: SourceOffres; rang(tenantId: string
       if (offre === 'entreprise' || offre === 'business') return null;
       const max = droits.limites.numeros;
       if (max === null) return null;
-      return (await d.rang(tenantId)) >= max ? { limite: 'numeros', max, offre } : null;
+      const rang = await d.rang(tenantId);
+      return rang >= max ? { limite: 'numeros', max, offre, rang } : null;
     },
   };
+}
+
+/**
+ * « Ce numéro est-il gelé ? », pour la fabrique d'envoi, qui ne connaît que le numéro : l'espace du numéro, puis la seule
+ * règle du gel (`GelNumeros`). Un numéro inconnu n'est pas gelé, et l'offre n'est pas lue pour lui.
+ */
+export function creerLectureGel(d: { espaceDuNumero(phoneNumberId: string): Promise<string | null>; gel: GelNumeros }): (phoneNumberId: string) => Promise<boolean> {
+  return async (phoneNumberId) => {
+    const tenantId = await d.espaceDuNumero(phoneNumberId);
+    return tenantId !== null && (await d.gel.horsOffre(tenantId)) !== null;
+  };
+}
+
+/**
+ * LE DÉGEL DES CAMPAGNES. Une campagne qui bute sur un numéro gelé passe en pause `numero_gele`, sans échéance. Rien ne
+ * s'écrit quand la formule revient couvrir le numéro : c'est ce balayage qui lève alors les pauses de l'espace, comme celui
+ * des abonnements lève celles d'un numéro suspendu. Une panne sur un espace n'arrête pas les autres. Rend le nombre de
+ * campagnes reprises.
+ */
+export async function leverLesPausesDuGel(d: { espacesEnPause(): Promise<string[]>; gel: GelNumeros; leverPauses(tenantId: string): Promise<number> }): Promise<number> {
+  let reprises = 0;
+  for (const tenantId of await d.espacesEnPause()) {
+    try {
+      if ((await d.gel.horsOffre(tenantId)) !== null) continue;
+      reprises += await d.leverPauses(tenantId);
+    } catch (err) {
+      journaliser('error', 'gel_reprise_des_campagnes', { tenantId, err });
+    }
+  }
+  return reprises;
+}
+
+/**
+ * « Cet espace est-il fermé ? », pour la distribution des événements : suspendu (ou en cours de suppression), ou gelé. Aucune
+ * ligne d'envoi n'est alors écrite, donc rien n'est à rejouer au dégel. Le gel n'est pas lu pour un espace suspendu.
+ */
+export function creerEspaceFerme(d: { verrouille(tenantId: string): Promise<boolean>; gel: GelNumeros }): (tenantId: string) => Promise<boolean> {
+  return async (tenantId) => (await d.verrouille(tenantId)) || (await d.gel.horsOffre(tenantId)) !== null;
 }

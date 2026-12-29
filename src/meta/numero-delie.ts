@@ -30,11 +30,24 @@ export const MESSAGE_COEXISTENCE_COUPEE =
   + 'l’application sur votre téléphone, puis gardez-la de nouveau depuis la page « Connecter WhatsApp », '
   + 'comme la première fois, ou demandez-le à votre IA.';
 
+/**
+ * Le motif d'un numéro gelé (comptes, spec du 2026-12-29) : c'est le numéro d'un espace ajouté que la formule de son
+ * compte ne couvre plus. Même règle que les deux autres : aucun identifiant, il part tel quel dans une réponse HTTP et
+ * dans la trace d'un parcours. Il ne nomme aucune formule : le refus d'offre de l'API et de l'IA le fait, avec son lien.
+ */
+export const MESSAGE_NUMERO_GELE =
+  'Ce numéro n’est plus couvert par votre formule : rien ne part de ce numéro tant qu’elle ne le couvre pas.';
+
 /** Pourquoi le point d'envoi refuse un numéro : les mêmes codes que les motifs de pause d'une campagne. */
-export type MotifBlocage = 'numero_delie' | 'numero_suspendu';
+export type MotifBlocage = 'numero_delie' | 'numero_suspendu' | 'numero_gele';
+
+/** Ce que l'opérateur lit, par motif : tenu par le compilateur, un motif de plus ne part jamais avec le texte d'un autre. */
+const MESSAGE_DU_BLOCAGE: Record<MotifBlocage, string> = {
+  numero_delie: MESSAGE_NUMERO_DELIE, numero_suspendu: MESSAGE_NUMERO_SUSPENDU, numero_gele: MESSAGE_NUMERO_GELE,
+};
 
 /**
- * Un envoi refusé à cause du numéro, délié ou suspendu. `statusCode = 409` : le gestionnaire d'erreurs de
+ * Un envoi refusé à cause du numéro, délié, suspendu ou gelé. `statusCode = 409` : le gestionnaire d'erreurs de
  * `src/server.ts` rend `err.message` sous 500, donc une route qui laisse remonter l'erreur répond un 409 lisible
  * au lieu d'un 500 opaque. Trois surfaces la traduisent elles-mêmes, leur enveloppe n'étant pas `{ error }` :
  * `POST /v1/messages/whatsapp`, `POST /v1/sends` (refus avant création) et le serveur MCP (`RefusOutil`).
@@ -44,7 +57,7 @@ export type MotifBlocage = 'numero_delie' | 'numero_suspendu';
 export class NumeroBloqueError extends Error {
   readonly statusCode = 409;
   constructor(readonly phoneNumberId: string, readonly motif: MotifBlocage) {
-    super(motif === 'numero_delie' ? MESSAGE_NUMERO_DELIE : MESSAGE_NUMERO_SUSPENDU);
+    super(MESSAGE_DU_BLOCAGE[motif]);
     this.name = 'NumeroBloqueError';
   }
 }
@@ -62,6 +75,14 @@ export class NumeroSuspenduError extends NumeroBloqueError {
   constructor(phoneNumberId: string) {
     super(phoneNumberId, 'numero_suspendu');
     this.name = 'NumeroSuspenduError';
+  }
+}
+
+/** La formule du compte ne couvre plus ce numéro (elle le rend en revenant ; rien n'est écrit, `src/comptes/gel.ts`). */
+export class NumeroGeleError extends NumeroBloqueError {
+  constructor(phoneNumberId: string) {
+    super(phoneNumberId, 'numero_gele');
+    this.name = 'NumeroGeleError';
   }
 }
 
@@ -120,6 +141,32 @@ export function creerGardeNumeroSuspendu(
   const cache = cacheCourt<boolean>(ttlMs, maintenant);
   return {
     estSuspendu: (phoneNumberId) => cache.lire(phoneNumberId, () => lire(phoneNumberId)),
+    invaliderTout: () => cache.invaliderPrefixe(''),
+  };
+}
+
+export interface GardeNumeroGele {
+  /** Le numéro est-il gelé ? `false` pour un numéro inconnu, ou celui d'un espace que sa formule couvre. */
+  estGele(phoneNumberId: string): Promise<boolean>;
+  /** Oublie toutes les réponses. */
+  invaliderTout(): void;
+}
+
+/**
+ * La garde du numéro gelé (comptes, spec du 2026-12-29), en cache court comme les deux autres et pour les mêmes raisons :
+ * la fabrique la lit avant chaque envoi. Le gel ne s'écrit nulle part, il se calcule de l'offre du compte, elle-même en
+ * cache trente secondes : après un changement de formule, un envoi peut partir ou être refusé à tort le temps de ces deux
+ * fenêtres, et une campagne mise en pause à tort est reprise par le balayage. La lecture : `creerLectureGel`
+ * (`src/comptes/gel.ts`).
+ */
+export function creerGardeNumeroGele(
+  lire: (phoneNumberId: string) => Promise<boolean>,
+  ttlMs: number = NUMERO_DELIE_TTL_MS,
+  maintenant: () => number = Date.now,
+): GardeNumeroGele {
+  const cache = cacheCourt<boolean>(ttlMs, maintenant);
+  return {
+    estGele: (phoneNumberId) => cache.lire(phoneNumberId, () => lire(phoneNumberId)),
     invaliderTout: () => cache.invaliderPrefixe(''),
   };
 }

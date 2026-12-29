@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
 import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { depsScenarios, recette } from './aide/scenarios-api';
 import { creerScenario, type DepsScenariosApi } from '../src/workflow/scenarios-api';
@@ -34,7 +34,7 @@ function monter(over: Partial<DepsScenariosApi> = {}) {
   const server = buildServer({
     queue: new FakeQueue(),
     usage: new GardeUsageMemoire(),
-    v1: { apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(), scenarios: d },
+    v1: { apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(), scenarios: d },
   });
   const appel = (method: 'POST' | 'GET' | 'PUT' | 'DELETE', url: string, corps?: unknown, cle = AUTEUR, entetes: Record<string, string> = {}) =>
     server.inject({

@@ -11,7 +11,7 @@ import type { ApiUsageGuard, DemandeUsage } from '../src/api/usage-guard';
 import type { MbaRelaisDeps } from '../src/http/mba-relais';
 import { DROIT_RELAIS } from '../web/lib/partage/droits-api';
 import { FakeQueue } from './fake-queue';
-import { cleApiDeTest, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { plafondsDeTest } from './aide/plafonds';
 import { contactsV1Muets } from './aide/contacts-v1';
 
@@ -64,7 +64,7 @@ describe('la garde : un jeton mbo_', () => {
   it('🔴 un jeton valide passe, au rôle `api`, avec son autorisation et sa personne ; le magasin des clés n’est pas lu', async () => {
     const cles = new FaussesCles().ajouter(CLE, { id: 'k1', tenantId: 't1', scopes: ['mcp:read'] });
     const jetons = new FauxJetons().ajouter(JETON.empreinte, { scopes: ['mcp:read'] });
-    const garde = makeRequireApiKey(cles, plafondsDeTest(), large(), jetons, aucunClient);
+    const garde = makeRequireApiKey(cles, plafondsDeTest(), large(), jetons, aucunClient, aucunNumeroGele);
     const req = requete(JETON.brut);
     const { reply, etat } = fauxReply();
     await garde(req, reply);
@@ -82,7 +82,7 @@ describe('la garde : un jeton mbo_', () => {
   it('🔴 et une clé ne va jamais dans le magasin des jetons ; elle n’a pas de personne', async () => {
     const cles = new FaussesCles().ajouter(CLE, { id: 'k1', tenantId: 't1', scopes: ['mcp:read'] });
     const jetons = new FauxJetons();
-    const garde = makeRequireApiKey(cles, plafondsDeTest(), large(), jetons, aucunClient);
+    const garde = makeRequireApiKey(cles, plafondsDeTest(), large(), jetons, aucunClient, aucunNumeroGele);
     const req = requete(CLE);
     const { reply, etat } = fauxReply();
     await garde(req, reply);
@@ -96,7 +96,7 @@ describe('la garde : un jeton mbo_', () => {
   it('🔴 révoqué, échu, compte désactivé ou plus admin (valide: false), ou inconnu : 401', async () => {
     const invalide = nouveauJeton(PREFIXE_ACCES);
     const jetons = new FauxJetons().ajouter(invalide.empreinte, { valide: false });
-    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), large(), jetons, aucunClient);
+    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), large(), jetons, aucunClient, aucunNumeroGele);
     for (const brut of [invalide.brut, nouveauJeton(PREFIXE_ACCES).brut]) {
       const req = requete(brut);
       const { reply, etat } = fauxReply();
@@ -110,7 +110,7 @@ describe('la garde : un jeton mbo_', () => {
   it('🔴 un jeton mal formé est refusé avant toute lecture, dans aucun des deux magasins', async () => {
     const cles = new FaussesCles();
     const jetons = new FauxJetons();
-    const garde = makeRequireApiKey(cles, plafondsDeTest(), large(), jetons, aucunClient);
+    const garde = makeRequireApiKey(cles, plafondsDeTest(), large(), jetons, aucunClient, aucunNumeroGele);
     for (const brut of [`${PREFIXE_ACCES}court`, `${JETON.brut}x`, `${PREFIXE_ACCES}${'a'.repeat(42)}+`, 'mbr_' + JETON.brut.slice(4)]) {
       const { reply, etat } = fauxReply();
       await garde(requete(brut), reply);
@@ -121,7 +121,7 @@ describe('la garde : un jeton mbo_', () => {
 
   it('🔴 un jeton valide d’un espace suspendu : 403 `tenant_locked` (un 401 relancerait la connexion en boucle)', async () => {
     const jetons = new FauxJetons().ajouter(JETON.empreinte, { tenantStatus: 'locked' });
-    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), large(), jetons, aucunClient);
+    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), large(), jetons, aucunClient, aucunNumeroGele);
     const { reply, etat } = fauxReply();
     await garde(requete(JETON.brut), reply);
     expect(etat.statusCode).toBe(403);
@@ -130,7 +130,7 @@ describe('la garde : un jeton mbo_', () => {
 
   it('🔴 la personne du jeton est au-delà de l’offre (lot 6, B2a) : 402 plan_limit_reached, pas un 401 qui relancerait la connexion', async () => {
     const jetons = new FauxJetons().ajouter(JETON.empreinte, { horsOffre: { limite: 'admins', max: 1 } });
-    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), large(), jetons, aucunClient);
+    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), large(), jetons, aucunClient, aucunNumeroGele);
     const { reply, etat } = fauxReply();
     await garde(requete(JETON.brut), reply);
     expect(etat.statusCode).toBe(402);
@@ -142,7 +142,7 @@ describe('la garde : un jeton mbo_', () => {
 
   it('🔴 le budget des empreintes inconnues freine aussi les jetons inventés', async () => {
     const jetons = new FauxJetons().ajouter(JETON.empreinte);
-    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), new RateLimiter(1, 60_000), jetons, aucunClient);
+    const garde = makeRequireApiKey(new FaussesCles(), plafondsDeTest(), new RateLimiter(1, 60_000), jetons, aucunClient, aucunNumeroGele);
     const premier = fauxReply();
     await garde(requete(nouveauJeton(PREFIXE_ACCES).brut), premier.reply);
     expect(premier.etat.statusCode).toBe(401);
@@ -165,7 +165,7 @@ function monter(o: { apiParMinute?: number; usage?: ApiUsageGuard } = {}) {
     queue: new FakeQueue(),
     plafonds: { apiParMinute: o.apiParMinute ?? 1000 },
     ...(o.usage ? { usage: o.usage } : {}),
-    v1: { apiKeys: cles, oauth: jetons, clients: aucunClient, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null, offres: { offreDe: async () => ({ agence: null }) } } as never, mbaRelais: relaisMuet },
+    v1: { apiKeys: cles, oauth: jetons, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null, offres: { offreDe: async () => ({ agence: null }) } } as never, mbaRelais: relaisMuet },
   });
 }
 const avec = (bearer: string) => ({ authorization: `Bearer ${bearer}`, 'content-type': 'application/json' });

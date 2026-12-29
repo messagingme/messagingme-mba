@@ -5,6 +5,7 @@ import { idSignal, type Signal, type SignalComplet } from '../src/signaux/types'
 import type { JobEnvoi } from '../src/evenements/envoi';
 import type { PubDuMessage } from '../src/evenements/types';
 import type { FiltreIa, MessagePourIa } from '../src/evenements/abonnements-ia';
+import { creerEspaceFerme, type GelNumeros } from '../src/comptes/gel';
 
 /**
  * LA DISTRIBUTION (lot 12, livraison A) : les signaux d'un espace arrivent par le bus existant ; chacun devient un
@@ -33,7 +34,7 @@ const pourIa: MessagePourIa = {
 
 function banc(o: {
   adresses?: Array<{ id: string; types: string[]; ia?: FiltreIa }>; limite?: number | null; limiteIa?: number | null; verrouille?: boolean; dejaLa?: Set<string>;
-  messageIa?: MessagePourIa | null; geles?: string[]; pub?: PubDuMessage; pubOuverte?: boolean;
+  messageIa?: MessagePourIa | null; geles?: string[]; pub?: PubDuMessage; pubOuverte?: boolean; ferme?: (tenantId: string) => Promise<boolean>;
 } = {}) {
   const lignes: LigneEnvoi[] = [];
   const jobs: Array<{ job: JobEnvoi; priorite: number }> = [];
@@ -46,7 +47,7 @@ function banc(o: {
     limiteAbonnementsIa: async () => (o.limiteIa === undefined ? null : o.limiteIa),
     membreGele: async (t, u) => t === T && (o.geles ?? []).includes(u),
     messagePourIa: async () => { lecturesIa += 1; return o.messageIa === undefined ? pourIa : o.messageIa; },
-    espaceVerrouille: async () => o.verrouille ?? false,
+    espaceVerrouille: o.ferme ?? (async () => o.verrouille ?? false),
     completer: async (_t, s) => { lectures += 1; return complet(s); },
     messageRecu: async () => ({ type: 'text', text: 'Bonjour, mon colis ?', transcription: null, pub: o.pub ?? null }),
     pubOuverte: async (t) => { lecturesOffre += 1; return t === T && (o.pubOuverte ?? false); },
@@ -128,6 +129,21 @@ describe('la distribution des signaux en événements', () => {
     const b = banc({ verrouille: true });
     await b.travail({ tenantId: T, signaux: [reponse] });
     expect(b.lignes).toEqual([]);
+  });
+
+  it('🔴 un espace gelé (comptes à plusieurs numéros) ne distribue rien, comme un espace suspendu : ni ligne, ni job', async () => {
+    const gel: GelNumeros = { horsOffre: async (t) => (t === T ? { limite: 'numeros', max: 1, offre: 'base', rang: 1 } : null) };
+    const gele = banc({ ferme: creerEspaceFerme({ verrouille: async () => false, gel }) });
+    await gele.travail({ tenantId: T, signaux: [reponse] });
+    expect(gele.lignes).toEqual([]);
+    expect(gele.jobs).toEqual([]);
+    // Le même espace, que sa formule couvre : il distribue.
+    const servi = banc({ ferme: creerEspaceFerme({ verrouille: async () => false, gel: { horsOffre: async () => null } }) });
+    await servi.travail({ tenantId: T, signaux: [reponse] });
+    expect(servi.lignes).toHaveLength(1);
+    // Un espace suspendu reste fermé, et son gel n'est pas lu.
+    const ferme = creerEspaceFerme({ verrouille: async () => true, gel: { horsOffre: async () => { throw new Error('non lu'); } } });
+    expect(await ferme(T)).toBe(true);
   });
 
   it('un job hors contrat lève', async () => {

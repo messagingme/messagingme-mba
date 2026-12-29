@@ -257,8 +257,9 @@ describe('le centre d’aide de la vitrine', () => {
       const g = OFFRE_PRO.grille[demo];
       expect(new Set(g.fonctions), demo).toEqual(DROITS[vraie].fonctions);
       // Dans les deux sens : une limite que la page Offre affiche mais que la démo n'aurait pas disparaîtrait de la grille.
-      // Sauf `abonnementsIa`, que la vue de l'offre tait tant que la fonction est fermée (`limitesVue`, `src/offres/vue.ts`).
-      expect(Object.keys(g.limites).sort(), demo).toEqual(Object.keys(DROITS[vraie].limites).filter((c) => c !== 'abonnementsIa').sort());
+      // Sauf `abonnementsIa`, que la vue de l'offre tait tant que la fonction est fermée (`limitesVue`, `src/offres/vue.ts`),
+      // et `numeros`, qu'elle tait tant qu'aucun écran ne montre les numéros d'un compte.
+      expect(Object.keys(g.limites).sort(), demo).toEqual(Object.keys(DROITS[vraie].limites).filter((c) => c !== 'abonnementsIa' && c !== 'numeros').sort());
       for (const [cle, valeur] of Object.entries(g.limites)) {
         expect(valeur, `${demo}.${cle}`).toBe(DROITS[vraie].limites[cle as keyof typeof DROITS.base.limites]);
       }

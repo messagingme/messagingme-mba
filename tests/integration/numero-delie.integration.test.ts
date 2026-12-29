@@ -221,6 +221,34 @@ describe.skipIf(!url)('Numéro délié (Postgres réel)', () => {
     await pool.query(`update campaigns set status = 'completed' where tenant_id = any($1::uuid[])`, [[tenant, autre]]);
   });
 
+  it('🔴 comptes (0397) : la pause `numero_gele` sur une campagne qui tourne, levée au dégel ; rien d’autre ne bouge', async () => {
+    const enCours = await campagne(tenant, { status: 'running' });
+    const programmee = await campagne(tenant, { status: 'scheduled', scheduledAt: '2030-01-01T09:00:00Z' });
+    const pauseOperateur = await campagne(tenant, { status: 'paused' });
+    const suspendue = await campagne(tenant, { status: 'paused', pauseReason: 'numero_suspendu' });
+    const chezLAutre = await campagne(autre, { status: 'running' });
+    // Le CHECK accepte le motif : sans la 0397, la pause échouerait en pleine campagne.
+    expect(await store.pauserCampagne(enCours, tenant, PN, 'numero_gele')).toBe(true);
+    expect(await store.pauserCampagne(programmee, tenant, PN, 'numero_gele')).toBe(true);
+    expect(await etat(enCours)).toMatchObject({ status: 'paused', pause_reason: 'numero_gele', paused_until: null });
+    expect(await store.espacesEnPauseGel()).toContain(tenant);
+    expect(await store.espacesEnPauseGel()).not.toContain(autre);
+    // Ni le gel ni la suspension ne se prennent l'un pour l'autre.
+    expect(await store.espacesEnPauseSuspension()).toContain(tenant);
+    // La pause d'un opérateur garde sa raison ; une campagne d'un autre espace n'est jamais touchée.
+    expect(await store.pauserCampagne(pauseOperateur, tenant, PN, 'numero_gele')).toBe(false);
+    expect(await store.pauserCampagne(chezLAutre, tenant, PN, 'numero_gele')).toBe(false);
+    expect((await etat(chezLAutre)).status).toBe('running');
+    // Le dégel : seules les pauses `numero_gele` de CET espace sont levées, au bon état.
+    expect(await store.leverPausesGel(tenant)).toBe(2);
+    expect(await etat(enCours)).toMatchObject({ status: 'running', pause_reason: null });
+    expect(await etat(programmee)).toMatchObject({ status: 'scheduled', pause_reason: null });
+    expect(await etat(pauseOperateur)).toMatchObject({ status: 'paused', pause_reason: null });
+    expect(await etat(suspendue)).toMatchObject({ status: 'paused', pause_reason: 'numero_suspendu' });
+    expect(await store.leverPausesGel(autre)).toBe(0);
+    await pool.query(`update campaigns set status = 'completed' where tenant_id = any($1::uuid[])`, [[tenant, autre]]);
+  });
+
   it('🔴 Crédit WhatsApp (0264) : la pause du crédit ne s’écrit que si le solde refuse ENCORE le message (nul, ou sous son prix)', async () => {
     // Aucun solde (zéro) : même un message à zéro est refusé, la pause s'écrit.
     const aZero = await campagne(tenant, { status: 'running' });

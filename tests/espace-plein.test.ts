@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { handleWebhookJob, type WebhookJobDeps } from '../src/webhooks/handler';
 import {
-  ecarterLesInconnusDesEspacesPleins, messagesEcartes, sansCesMessages, type EcrituresDuStop, type EspacesPleins,
+  creerRefusDesEntrants, ecarterLesInconnusDesEspacesPleins, messagesEcartes, sansCesMessages, type EcrituresDuStop, type EspacesPleins,
 } from '../src/webhooks/espace-plein';
+import type { GelNumeros } from '../src/comptes/gel';
 import type { InboundMessage } from '../src/webhooks/inbound';
 import type { EntrantRattache } from '../src/webhooks/rattachement';
 import { aucunEchoCoexistence, aucuneCoupureCoexistence, agentEteintALArrivee, aucunNumeroDelie, aucuneArriveePub, aucuneCorrectionDuDetenteur, aucunRoutagePub } from './webhook-fixtures';
@@ -34,7 +35,7 @@ function freePleine(limite = 100) {
     refuses: async (t, waIds) => {
       lus.push([t, waIds]);
       const refuses = waIds.filter((w) => w !== CONNU);
-      return refuses.length === 0 ? null : { waIds: new Set(refuses), limite };
+      return refuses.length === 0 ? null : { waIds: new Set(refuses), limite, cause: 'plein' };
     },
     prevenir: async (t, l) => { prevenus.push([t, l]); },
   };
@@ -143,9 +144,68 @@ describe('🔴 qui la porte écarte (`messagesEcartes`)', () => {
     vi.spyOn(console, 'log').mockImplementation((l: string) => { lignes.push(l); });
     await messagesEcartes([rattache(message(INCONNU, 'wamid.1', 'Mon adresse est 3 rue des Lilas'))], freePleine().deps, ecritures().stop);
     const ecart = lignes.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.msg === 'entrant_ecarte_espace_plein');
-    expect(ecart).toEqual({ lvl: 'info', msg: 'entrant_ecarte_espace_plein', tenantId: 't1', phoneNumberId: 'pn1', messageId: 'wamid.1', stop: false });
+    expect(ecart).toEqual({ lvl: 'info', msg: 'entrant_ecarte_espace_plein', tenantId: 't1', phoneNumberId: 'pn1', messageId: 'wamid.1', stop: false, cause: 'plein' });
     expect(lignes.join('\n')).not.toContain(INCONNU);
     expect(lignes.join('\n')).not.toContain('Lilas');
+  });
+});
+
+/**
+ * LE NUMÉRO GELÉ (comptes à plusieurs numéros, spec du 2026-12-29, point 6 de la relecture du lot 1) : l'espace ajouté que la
+ * formule de son compte ne couvre plus garde ses contacts connus et ne prend aucun inconnu, quelle que soit la place qui
+ * lui reste. Ce n'est pas un espace plein : personne n'est prévenu, et aucun ancien contact ne laisse sa place.
+ */
+describe('🔴 la porte d’un espace gelé', () => {
+  const GELE: GelNumeros = { horsOffre: async (t) => (t === 't1' ? { limite: 'numeros', max: 1, offre: 'base', rang: 1 } : null) };
+  const TIERS = '33600000003';
+
+  it('tout inconnu est refusé pour cause de gel, le connu entre, et la limite de contacts n’est pas lue', async () => {
+    const lus: string[] = [];
+    const refuses = creerRefusDesEntrants({
+      gel: GELE,
+      sansFiche: async (_t, waIds) => waIds.filter((w) => w !== CONNU),
+      // « Le plus ancien laisse sa place » se joue dans cette lecture : un espace gelé ne doit pas y passer.
+      plein: async (t) => { lus.push(t); return null; },
+    });
+    expect(await refuses('t1', [INCONNU, CONNU, TIERS])).toEqual({ waIds: new Set([INCONNU, TIERS]), cause: 'gele' });
+    expect(await refuses('t1', [CONNU])).toBeNull();
+    expect(lus).toEqual([]);
+  });
+
+  it('un espace que sa formule couvre garde la porte d’un espace plein, telle quelle', async () => {
+    const pleine = creerRefusDesEntrants({
+      gel: GELE,
+      sansFiche: async () => { throw new Error('les fiches ne se lisent que pour un espace gelé'); },
+      plein: async (_t, waIds) => ({ waIds: new Set(waIds), limite: 100 }),
+    });
+    expect(await pleine('t2', [INCONNU])).toEqual({ waIds: new Set([INCONNU]), limite: 100, cause: 'plein' });
+    const libre = creerRefusDesEntrants({ gel: GELE, sansFiche: async () => [], plein: async () => null });
+    expect(await libre('t2', [INCONNU])).toBeNull();
+  });
+
+  it('l’inconnu est écarté, le connu entre, le STOP d’un inconnu est retenu, et personne n’est prévenu d’un « espace plein »', async () => {
+    const prevenus: Array<[string, number]> = [];
+    const deps: EspacesPleins = {
+      refuses: async (_t, waIds) => ({ waIds: new Set(waIds.filter((w) => w !== CONNU)), cause: 'gele' }),
+      prevenir: async (t, l) => { prevenus.push([t, l]); },
+    };
+    const { traces, stop } = ecritures();
+    const ecartes = await messagesEcartes([
+      rattache(message(INCONNU, 'wamid.1', 'Bonjour')), rattache(message(CONNU, 'wamid.2', 'Re')), rattache(message(TIERS, 'wamid.stop', 'STOP')),
+    ], deps, stop);
+    expect([...ecartes].sort()).toEqual(['wamid.1', 'wamid.stop']);
+    expect(traces).toEqual([`fiche:t1:${TIERS}`, `stop:t1:${TIERS}:wamid.stop`]);
+    expect(prevenus).toEqual([]);
+  });
+
+  it('l’écart dit sa cause au journal, toujours sans le numéro de qui écrit', async () => {
+    const lignes: string[] = [];
+    vi.spyOn(console, 'log').mockImplementation((l: string) => { lignes.push(l); });
+    const deps: EspacesPleins = { refuses: async (_t, waIds) => ({ waIds: new Set(waIds), cause: 'gele' }), prevenir: async () => {} };
+    await messagesEcartes([rattache(message(INCONNU, 'wamid.1', 'Bonjour'))], deps, ecritures().stop);
+    const ecart = lignes.map((l) => JSON.parse(l) as Record<string, unknown>).find((l) => l.msg === 'entrant_ecarte_espace_plein');
+    expect(ecart).toEqual({ lvl: 'info', msg: 'entrant_ecarte_espace_plein', tenantId: 't1', phoneNumberId: 'pn1', messageId: 'wamid.1', stop: false, cause: 'gele' });
+    expect(lignes.join('\n')).not.toContain(INCONNU);
   });
 });
 

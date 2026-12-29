@@ -149,6 +149,7 @@ import type { SourceOffres } from './offres/offre.pg';
 import { porteUneOffre, refusChezLAgence } from './agences/signature';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from './offres/refus';
 import { makeRequireApiKey, requireScope, type ClientsDAgence } from './auth/api-key';
+import type { GelNumeros } from './comptes/gel';
 import { RateLimiter } from './auth/rate-limit';
 import { PlafondGlobal } from './auth/plafond-global';
 import { PlafondEspace, ReglagesPlafondEnCache, SANS_REGLAGE, limitesApiDesOffres, type PlafondApiStore, type PlafondsParDefaut } from './auth/plafond-espace';
@@ -535,6 +536,8 @@ export interface ServerDeps {
     oauth: AccesOauthLookup;
     /** Les clients de l'agence d'une clé, que `X-Client-Id` nomme. Requis, pour la même raison. */
     clients: ClientsDAgence;
+    /** Le numéro gelé d'un compte à plusieurs numéros (`src/comptes/gel.ts`), que la garde refuse en 402. Requis, pour la même raison. */
+    gelNumeros: GelNumeros;
     contacts: Omit<V1ContactsRouteDeps, 'usage'>;
     sends?: DepsEnvoiPublic;
     /** Les trois catalogues (`GET /v1/templates`, `/v1/scenarios`, `/v1/rcs-messages`). */
@@ -1188,7 +1191,7 @@ export function modulesDeRoutes(
        * (`CLE_BUDGET_SPECULATIF`), donc sa table ne porte qu'une entrée : pas de plafond de clés.
        */
       const apiPrefiltre = new RateLimiter(config.API_KEY_PREFILTRE_MAX, config.API_KEY_RATE_LIMIT_WINDOW_MS);
-      const requireApiKey = makeRequireApiKey(v1.apiKeys, { espace: plafondEspace, relais: apiLimiter }, apiPrefiltre, v1.oauth, v1.clients);
+      const requireApiKey = makeRequireApiKey(v1.apiKeys, { espace: plafondEspace, relais: apiLimiter }, apiPrefiltre, v1.oauth, v1.clients, v1.gelNumeros);
       // Deux droits, et une clé ne porte que ceux qu'on lui a donnés : lire une fiche (numéro, consentement,
       // joignabilité) n'est pas le droit d'en écrire une, ni l'inverse.
       registerV1Contacts(app, { ...v1.contacts, usage: usageApi }, {

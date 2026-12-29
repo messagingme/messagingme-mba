@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
 import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { modelesInertes, aucuneCampagneActive } from './routes-inertes';
 import { MetaTemplateClient, type FetchLike } from '../src/meta/templates';
@@ -59,7 +59,7 @@ function monter(o: Options = {}) {
     usage,
     v1: {
       apiKeys: keys,
-      oauth: aucunJetonOauth, clients: aucunClient,
+      oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele,
       contacts: contactsV1Muets(),
       templates: {
         modeles: {

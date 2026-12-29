@@ -60,6 +60,20 @@ describe('les refus proposent le Solo seulement quand il est en vente', () => {
     expect(phraseLimite('numeros', DROITS.base.limites.numeros!)).toMatch(/1 numéro WhatsApp\. Passez en Solo \(15 € HT par mois\) pour la lever/);
   });
 
+  it('🔴 un numéro gelé se voit proposer la formule la moins chère qui le COUVRE, pas la première au-dessus de la sienne', () => {
+    mettreEnVente();
+    // Rang 0 pour le principal : le Solo (2 numéros) sert les rangs 0 et 1, le Pro (4) jusqu'au rang 3, le Business (10) jusqu'au rang 9.
+    const phrase = (max: number, offre: 'base' | 'solo' | 'pro', rang: number) => phraseLimite('numeros', max, { offre, rang });
+    expect(phrase(1, 'base', 1)).toMatch(/1 numéro WhatsApp\. Passez en Solo \(15 € HT par mois\) pour la lever/);
+    expect(phrase(1, 'base', 2)).toMatch(/1 numéro WhatsApp\. Passez en Pro pour la lever/);
+    expect(phrase(1, 'base', 3)).toMatch(/Passez en Pro pour la lever/);
+    expect(phrase(2, 'solo', 2)).toMatch(/2 numéros WhatsApp\. Passez en Pro pour la lever/);
+    expect(phrase(2, 'solo', 4)).toMatch(/Passez en Business pour la lever/);
+    expect(phrase(4, 'pro', 4)).toMatch(/4 numéros WhatsApp\. Passez en Business pour la lever/);
+    // Au-delà de ce que le Business couvre : plus aucune formule de la grille ne le lève.
+    expect(phrase(4, 'pro', 10)).toMatch(/Passez en Entreprise pour la lever/);
+  });
+
   it('🔴 en vente : ce que le Solo ne lève pas propose le Pro (utilisateurs, widgets, automations, modèles du mois)', () => {
     mettreEnVente();
     for (const l of ['utilisateurs', 'widgets', 'automations', 'envoisModelesMois'] as const) {

@@ -9,7 +9,7 @@ import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import { DROITS } from '../src/offres/offres';
 import { sha256Hex } from '../src/lib/signature';
 import { DROIT_RELAIS } from '../web/lib/partage/droits-api';
-import { aucunClient, aucunJetonOauth, cleApiDeTest } from './aide/cle-api';
+import { aucunClient, aucunJetonOauth, cleApiDeTest, aucunNumeroGele } from './aide/cle-api';
 import { plafondGlobalEteint } from './aide/plafonds';
 
 /**
@@ -76,7 +76,7 @@ function monter(o: { reglage?: ReglagePlafondApi; defauts?: { minute: number; he
     o.defauts ?? { minute: 60, heure: 1000 }, { reglage: async () => o.reglage ?? SANS_REGLAGE }, compteur, plafondGlobalEteint(),
     { limitesApi: async () => DROITS.base.limites }, now,
   );
-  const garde = makeRequireApiKey(cles, { espace, relais: new RateLimiter(o.relais ?? 1000, 60_000, now) }, new RateLimiter(1000, 60_000, now), aucunJetonOauth, aucunClient);
+  const garde = makeRequireApiKey(cles, { espace, relais: new RateLimiter(o.relais ?? 1000, 60_000, now) }, new RateLimiter(1000, 60_000, now), aucunJetonOauth, aucunClient, aucunNumeroGele);
   const recevoir = async (corps: unknown, r: { route?: string; methode?: string; cle?: string } = {}) => {
     const etat: { code: number | null; corps: unknown; entetes: Record<string, string>; plafondDuJour?: FastifyRequest['plafondDuJour'] } = { code: null, corps: undefined, entetes: {} };
     const reply = {

@@ -505,6 +505,24 @@ export class PgContactStore implements ContactStore {
   }
 
   /**
+   * Parmi ces `wa_id`, ceux qu'aucune fiche active de l'espace ne porte (numéro ou BSUID, `matchWaIdPredicat`) : les inconnus
+   * de la porte d'un espace GELÉ, qui n'en prend aucun quelle que soit sa place (`creerRefusDesEntrants`,
+   * `src/webhooks/espace-plein.ts`). Dans l'ordre reçu, sans doublon.
+   */
+  async sansFicheActive(tenantId: string, waIds: readonly string[]): Promise<string[]> {
+    const uniques = [...new Set(waIds)];
+    if (uniques.length === 0) return [];
+    const r = await this.pool.query<{ wa_id: string }>(
+      `select w.wa_id from unnest($2::text[]) with ordinality as w(wa_id, rang)
+        where not exists (select 1 from contacts x
+                           where x.tenant_id = $1 and ${FICHE_ACTIVE} and ${matchWaIdPredicat('x.', 'w.wa_id')})
+        order by w.rang`,
+      [tenantId, uniques],
+    );
+    return r.rows.map((l) => l.wa_id);
+  }
+
+  /**
    * Un inconnu de plus entrerait-il ? La même lecture que la porte, SANS son geste : elle n'efface jamais personne. Le chat du
    * site la pose avant de répondre à un visiteur, qui est devant son écran (`src/http/chat-site.ts`).
    */

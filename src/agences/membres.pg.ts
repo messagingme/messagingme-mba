@@ -8,7 +8,7 @@ import { deriveTenantCode, makeCode } from '../ids/code';
  */
 
 /** Un membre qui compte dans l'équipe de l'espace `espace` (une agence, ou le principal d'un compte) : actif, et son invitation acceptée. */
-export const DANS_L_EQUIPE =(m: string, espace: string): string => `${m}.tenant_id = ${espace} and ${m}.disabled_at is null and not ${m}.invitation_en_attente`;
+export const DANS_L_EQUIPE = (m: string, espace: string): string => `${m}.tenant_id = ${espace} and ${m}.disabled_at is null and not ${m}.invitation_en_attente`;
 /** La même personne dans deux espaces : la même identité, ou la même adresse pour un compte sans identité. */
 export const MEME_PERSONNE = (a: string, b: string): string => `(${a}.identity_id = ${b}.identity_id or lower(${a}.email) = lower(${b}.email))`;
 

@@ -12,15 +12,18 @@ import type { RaisonDePause } from '../meta/errors';
  * Le Crédit WhatsApp (migration 0264) en ajoute deux, sans échéance non plus : `credit_whatsapp_epuise` (le solde
  * prépayé ne couvre plus l'envoi suivant, levé par un crédit) et `ligne_credit_inactive` (le numéro n'est plus payé
  * par la ligne, levé quand l'option revient).
+ *
+ * Les comptes à plusieurs numéros (migration 0397) en ajoutent un, sans échéance lui aussi : `numero_gele` (la formule du
+ * compte ne couvre plus ce numéro, levé par le balayage du dégel quand elle le couvre de nouveau, `src/comptes/gel.ts`).
  */
 export type MotifDePause =
-  | RaisonDePause | 'hors_horaires' | 'numero_delie' | 'numero_suspendu' | 'credit_whatsapp_epuise' | 'ligne_credit_inactive';
+  | RaisonDePause | 'hors_horaires' | 'numero_delie' | 'numero_suspendu' | 'credit_whatsapp_epuise' | 'ligne_credit_inactive' | 'numero_gele';
 
 /**
  * Une pause que seul un autre geste lève : reprendre la remettrait aussitôt en pause (`messageDePause` dit lequel). Lue par
  * `control_campaign` (`prepare_resume`) et par le oui d'une reprise (lot 1 du CSM virtuel, B8), au relevé comme au clic.
  */
-export const PAUSES_SANS_REPRISE: ReadonlySet<MotifDePause> = new Set(['numero_delie', 'numero_suspendu', 'credit_whatsapp_epuise', 'ligne_credit_inactive']);
+export const PAUSES_SANS_REPRISE: ReadonlySet<MotifDePause> = new Set(['numero_delie', 'numero_suspendu', 'credit_whatsapp_epuise', 'ligne_credit_inactive', 'numero_gele']);
 
 /**
  * Une campagne aux heures ouvrées dans un espace dont les heures réglées n'ouvrent aucun jour (B10, livraison 9b) : le
@@ -38,7 +41,7 @@ export const REFUS_HEURES_SANS_OUVERTURE = 'les heures d’ouverture réglées p
  */
 const MOTIFS: Record<MotifDePause, true> = {
   debit: true, qualite: true, hors_horaires: true, numero_delie: true, numero_suspendu: true,
-  credit_whatsapp_epuise: true, ligne_credit_inactive: true,
+  credit_whatsapp_epuise: true, ligne_credit_inactive: true, numero_gele: true,
 };
 export const MOTIFS_DE_PAUSE = Object.keys(MOTIFS) as MotifDePause[];
 
@@ -85,6 +88,12 @@ export function messageDePause(raison: MotifDePause, reprise: Date | null, code:
     // Lot 4 : la campagne reprend d'elle-même au paiement, personne n'a à la relancer.
     return 'Abonnement du numéro WhatsApp impayé ou terminé : campagne mise en pause. Les destinataires qui n’avaient encore '
       + 'rien reçu restent en attente, et elle reprendra d’elle-même dès que l’abonnement sera renouvelé.';
+  }
+  if (raison === 'numero_gele') {
+    // Comptes à plusieurs numéros : elle reprend d'elle-même quand la formule couvre de nouveau le numéro. La phrase ne
+    // nomme aucune formule : le refus d'offre de l'API et de l'IA le fait, avec son lien.
+    return 'Ce numéro WhatsApp n’est plus couvert par votre formule : campagne mise en pause. Les destinataires qui n’avaient '
+      + 'encore rien reçu restent en attente, et elle reprendra d’elle-même dès que votre formule couvrira ce numéro.';
   }
   if (raison === 'credit_whatsapp_epuise') {
     // Le crédit la lève : un achat, une recharge automatique. Le partenaire n'est jamais nommé.

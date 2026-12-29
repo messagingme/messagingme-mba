@@ -190,6 +190,7 @@ import { ecouteLesFiles, fileDuRole, minuterieDuRole, nomDuProcessus, superviseL
 import { tenter } from './lib/tenter';
 import { messageDe, texteDe } from './lib/erreur';
 import { balayerAbonnements } from './numero/balayage-abonnements';
+import { creerEspaceFerme, leverLesPausesDuGel } from './comptes/gel';
 import { reprendreLesNumerosInutilises } from './numero/reprise-inutilises';
 import { servirLAttente } from './numero/reserve';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
@@ -207,7 +208,7 @@ import { creerTravailEmail, reprendreLesEnvois } from './emails-produit/envoi';
 import { balayerLimites, creerAlerteEspacePlein, limitesAlertables } from './emails-produit/alertes';
 import { packsContactsEnVente } from './offres/refus';
 import { PgDevisesStore } from './offres/devise.pg';
-import type { EspacesPleins } from './webhooks/espace-plein';
+import { creerRefusDesEntrants, type EspacesPleins } from './webhooks/espace-plein';
 import { balayerAccompagnement, balayerRecap } from './emails-produit/accompagnement';
 import { PgOffresStore } from './offres/offre.pg';
 import { creerRealignementDesAudiences } from './mba/audience';
@@ -337,7 +338,7 @@ export async function demarrerWorker(): Promise<void> {
     dryRun, transport, repo, recipientStore, integrationBatch, espacesBatch, signauxKlaviyo, espacesKlaviyo, emetteur, contactStore, fieldStore,
     adressesEvenements, envoisEvenements,
     inboxStore, settingsStore, flowStore, idempotencyStore, auditStore, erreursLivraison, echecsMessages,
-    poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, opsStore,
+    poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, numeroDelieStore, gelNumeros, gelNumerosALaSource, opsStore,
     heartbeatStore, workflowStore, automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog,
     journalAppels, credits, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, metaFactory, connexionsPub, connexionPub,
     publicites, clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, alerteCredit, numeroBloqueDeLEspace, creditWhatsappBloque, ajustementCreditWhatsapp, estimerCreditCampagne, offres,
@@ -366,7 +367,8 @@ export async function demarrerWorker(): Promise<void> {
   const depsDistributionEspace: DepsDistributionEspace = {
     adresses: (t) => adressesEvenements.activesPourDistribution(t),
     limiteAdresses: limiteAdressesEvenements,
-    espaceVerrouille: (t) => envoisEvenements.espaceVerrouille(t),
+    // Un espace gelé (comptes) est fermé comme un espace suspendu : aucune ligne n'est écrite, rien à rejouer au dégel.
+    espaceVerrouille: creerEspaceFerme({ verrouille: (t) => envoisEvenements.espaceVerrouille(t), gel: gelNumeros }),
     creerEnvois: (lignes) => envoisEvenements.creer(lignes),
     enfiler: (job, priority) => queue.enqueue(FILE_EVENEMENTS_ENVOI, job, { groupId: job.tenantId, priority }),
   };
@@ -883,7 +885,12 @@ export async function demarrerWorker(): Promise<void> {
    * (la limite de l'offre, toutes les fiches actives) ; l'alerte part par les e-mails du produit, une par jour.
    */
   const espacesPleins: EspacesPleins = {
-    refuses: (t, waIds) => contactStore.inconnusRefuses(t, waIds),
+    // Le gel d'abord (comptes à plusieurs numéros) : un espace gelé ne prend aucun inconnu, et n'efface aucun ancien contact.
+    refuses: creerRefusDesEntrants({
+      gel: gelNumeros,
+      sansFiche: (t, waIds) => contactStore.sansFicheActive(t, waIds),
+      plein: (t, waIds) => contactStore.inconnusRefuses(t, waIds),
+    }),
     prevenir: creerAlerteEspacePlein({
       emettre: (e) => emetteurEmails.emettre(e),
       fuseau: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
@@ -2201,7 +2208,9 @@ export async function demarrerWorker(): Promise<void> {
   taches.programmer('mois-agence', 60_000, () => passerLesAgences({ comptes: comptesAgence, alertes: alertesAgence }, minutesDesAgences++ % 60 === 0),
     { immediat: true, enEchec: echecDeBalayage('mois-agence', 'sweeper:mois-agence', 'débit du crédit des agences') });
 
-  taches.programmer('abonnements-numero', 15 * 60_000, () => balayerAbonnements({
+  // Le dégel des campagnes (comptes, 0397) suit le même tour : aucune écriture ne dit qu'une formule couvre de nouveau un numéro.
+  // L'offre s'y lit à la source (`gelNumerosALaSource`) : une lecture en échec garde la pause, elle ne la lève pas.
+  taches.programmer('abonnements-numero', 15 * 60_000, async () => (await balayerAbonnements({
     aSurveiller: () => abonnementsDuNumero.aSurveiller(),
     etat: (t) => abonnementsDuNumero.etatDeLEspace(t),
     avisDejaParti: (abonnementId, avis) => abonnementsDuNumero.avisDejaParti(abonnementId, avis),
@@ -2227,6 +2236,10 @@ export async function demarrerWorker(): Promise<void> {
     leverPausesSuspension: (t) => numeroDelieStore.leverPausesSuspension(t),
     prosAAnnoncer: () => abonnementsPro.aAnnoncer(),
     noterAnnonce: (abonnementId) => abonnementsPro.noterAnnonce(abonnementId),
+  })) + await leverLesPausesDuGel({
+    espacesEnPause: () => numeroDelieStore.espacesEnPauseGel(),
+    gel: gelNumerosALaSource,
+    leverPauses: (t) => numeroDelieStore.leverPausesGel(t),
   }), { immediat: true, enEchec: echecDeBalayage('abonnements-numero', 'sweeper:abonnements-numero', 'balayage des abonnements du numéro') });
 
   /**

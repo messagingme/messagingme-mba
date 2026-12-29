@@ -60,8 +60,9 @@ message reçu sur l'espace de test, par le vrai code. L'essai à plusieurs numé
    test) rend l'offre de son parent direct et la fonction ne boucle pas. Tâche 1.
 3. **Le principal supprimé** : ses espaces ajoutés redeviennent des espaces seuls en Free, sans erreur. Tâche 1.
 4. **L'offre illisible** : le cache rend alors « tout ouvert » ; rien ne doit être gelé pendant une panne. Tâche 4.
-5. **L'ordre des gardes d'un numéro** : délié, puis suspendu, puis gelé ; et une campagne en pause pour gel ne repart
-   au dégel que si rien d'autre ne la retient. Tâche 5.
+5. **L'ordre des gardes d'un numéro** : délié, puis suspendu, puis gelé. Au dégel, la pause `numero_gele` se lève sans regarder
+   les autres blocages (décision prise à l'exécution) : si le numéro est aussi délié ou suspendu, le run suivant bute sur sa
+   garde avant tout destinataire et repose la pause qui dit vrai. Tâche 5.
 6. **Ce que reçoit un numéro gelé** : un contact connu est enregistré, un inconnu n'entre pas et ne déclenche pas
    l'alerte « espace plein », le STOP d'un inconnu est enregistré quand même. Tâche 7.
 7. **Deux espaces ajoutés au même instant** : le rang se départage par l'identifiant, toujours dans le même ordre. Tâche 4.
@@ -198,6 +199,7 @@ d'un membre hors offre. Payer et déconnecter passent par le principal jusqu'aux
 - [ ] `documentation.md` : « Le compte » (une seule définition, la formule héritée, le gel calculé, l'accès tenu par le
       compte) et `src/comptes/sql.ts` parmi les modules partagés. Rien dans `features.md` : rien n'est visible.
 - [ ] Une relecture indépendante du lot entier ; un rouge = ce qui casse la production ; les jaunes dans `todo.md`.
-- [ ] Lire la CI job par job ; `gh workflow run deploy-scaleway.yml --ref main -f migration=aucune` ; approbation de
-      Julien ; sonde après déploiement.
+- [ ] Lire la CI job par job ; `gh workflow run deploy-scaleway.yml --ref main -f migration=avant` (la 0397, le CHECK du motif
+      de pause `numero_gele`, part avec le code de la tâche 5 : le test du dépôt impose leur parité à chaque commit) ;
+      approbation de Julien ; sonde après déploiement, et relecture du CHECK en base.
 - [ ] L'essai réel ; le récit de la migration et du lot au journal, dans le commit qui déploie ; `wip.md` à jour.

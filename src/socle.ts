@@ -41,8 +41,10 @@ import { PgTrackedLinkStore } from './links/tracked-links.pg';
 import { PgWebhookStore } from './webhook-entrant/store.pg';
 import { PgPhoneStatusStore } from './account/store.pg';
 import { PgNumeroDelieStore } from './account/numero-delie.pg';
-import { creerGardeNumeroDelie, creerGardeNumeroSuspendu } from './meta/numero-delie';
+import { creerGardeNumeroDelie, creerGardeNumeroGele, creerGardeNumeroSuspendu } from './meta/numero-delie';
 import { creerLectureSuspension, creerNumeroBloqueDeLEspace } from './numero/suspension';
+import { creerGelNumeros, creerLectureGel } from './comptes/gel';
+import { PgComptesStore } from './comptes/store.pg';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
 import { PgNumerosFournisStore } from './otp/store.pg';
 import { PgOpsStore } from './ops/store.pg';
@@ -526,6 +528,23 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     numeroFourni: async (tenant) => (await numerosFournisDuSocle.numeroDeLEspace(tenant))?.numero ?? null,
     etat: (tenant) => abonnementsDuNumero.etatDeLEspace(tenant),
   }));
+  /**
+   * Le numéro gelé (comptes à plusieurs numéros, 0396) : celui d'un espace ajouté que la formule de son compte ne couvre
+   * plus. UNE règle (`gelNumeros`, calculée, jamais écrite), lue par la fabrique d'envoi derrière le même cache court que
+   * les deux autres gardes, par la garde des clés d'API et par la réception.
+   */
+  const comptesNumeros = new PgComptesStore(pool);
+  const gelNumeros = creerGelNumeros({ offres, rang: (tenant) => comptesNumeros.rang(tenant) });
+  /**
+   * La même règle, l'offre lue À LA SOURCE, pour le dégel des campagnes (`leverLesPausesDuGel`). Le cache rend « tout ouvert »
+   * quand l'offre ne se lit pas : voulu pour un envoi (une panne ne gèle rien), mais le balayage y lirait « plus gelé » et
+   * lèverait la pause ÉCRITE d'un numéro qui l'est encore. À la source la lecture lève, et la pause attend le tour suivant.
+   */
+  const gelNumerosALaSource = creerGelNumeros({ offres: new PgOffresStore(pool), rang: (tenant) => comptesNumeros.rang(tenant) });
+  const gardeNumeroGele = creerGardeNumeroGele(creerLectureGel({
+    espaceDuNumero: async (pn) => (await numeroDelieStore.telephone(pn))?.tenantId ?? null,
+    gel: gelNumeros,
+  }));
   // Le crédit offert au premier numéro que Meta dit vérifié (`CREDIT_OFFERT_MICRO_EUR`, cf. `src/config.ts`) : seules
   // les routes de l'inscription et de l'activation le demandent (`offrirCredit`), jamais la liaison elle-même.
   const esCredentialsStore = new PgEmbeddedSignupStore(pool, {
@@ -644,6 +663,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     ),
     numerosDelies: gardeNumeroDelie,
     numerosSuspendus: gardeNumeroSuspendu,
+    numerosGeles: gardeNumeroGele,
     listeDeLAgent,
     quotaModeles,
     creditWhatsapp: gardeCreditWhatsapp,
@@ -924,7 +944,7 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     poolAttentesStore, httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore,
     workflowStore, automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels,
     credits, reglagesCreditWhatsapp, creditWhatsapp, lignesCreditWhatsapp, optionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver,
-    wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,
+    wabaDeLEspace, numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeNumeroGele, gelNumeros, gelNumerosALaSource, numeroBloqueDeLEspace, gardeCreditWhatsapp, creditWhatsappBloque, ajustementCreditWhatsapp, conditionsCreditWhatsapp, alertesCreditWhatsapp, estimerCreditCampagne, esCredentialsStore, metaCredentials, metaFactory, listeDeLAgent,
     connexionsPub, connexionPub, publicites, clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, fil, alerteCredit, offres, quotaModeles,
     emailsProduit, emetteurEmails, envoisResend, paiementRefuse, optionSansDroit, optionArretee, alertesAgence, prevenirEquipe, lienConversation,
     conversionsMeta, emetteurConversions,

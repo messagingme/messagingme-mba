@@ -8,7 +8,7 @@ import type { AccesOauthResolu, AccesOauthLookup } from '../src/oauth/store.pg';
 import type { CablageMcp } from '../src/mcp/outils';
 import type { AuteurDuChangement } from '../src/inbox/evenements';
 import { FakeQueue } from './fake-queue';
-import { cleApiDeTest, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { jamaisDesabonne } from './consentement';
 import { mcpAgenceInerte, mcpAgentInerte, mcpNumeroInerte, mcpAttenteInerte, mcpAgentMetaInerte, mcpDerouleInerte, mcpPrerequisInerte, mcpEvenementsInertes, mcpChiffresInertes, mcpMessagesInertes, mcpOffreInerte, mcpCampagnesInertes, mcpChampsInertes, mcpFichesInertes, mcpInboxInertes, mcpAgentReglagesInertes, mcpConnecteursInertes, mcpAppelsInertes, mcpServeursMcpInertes, mcpSuppressionInerte, mcpShopifyInerte, mcpKlaviyoInerte, mcpRcsInerte, mcpHubspotInerte, mcpChaineInerte, mcpTableauxInerte, mcpPublicitesInerte, mcpWoocommerceInerte, mcpCalendlyInerte, mcpGoogleSheetsInerte, mcpFilInerte, mcpJournalMuet, mcpMisesEnLigneInertes, mcpEtiquettesInertes, mcpInerte, mcpWidgetsInertes, scenariosApiInerte } from './routes-inertes';
@@ -137,7 +137,7 @@ function monter(o: { publicApiUrl?: string; secondeApi?: string; apiParMinute?: 
       secondeApi: o.secondeApi ?? '', secondeConsole: o.secondeApi ? 'https://console.neutre.test' : '',
     }),
     plafonds: { apiParMinute: o.apiParMinute ?? 1000 },
-    v1: { apiKeys: new FaussesCles(), oauth: new FauxJetons(), clients: aucunClient, contacts: contactsV1Muets(), mcp },
+    v1: { apiKeys: new FaussesCles(), oauth: new FauxJetons(), clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(), mcp },
   });
   return { server, traces };
 }

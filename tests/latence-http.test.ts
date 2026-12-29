@@ -16,7 +16,7 @@ import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
 import type { CablageMcp } from '../src/mcp/outils';
 import { outilAppele } from '../src/http/mcp';
 import { GardeUsageMemoire } from './aide/usage';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { MesureHttpEspaces } from '../src/ops/http-espaces';
 
@@ -360,7 +360,7 @@ describe('🔴 le temps de chaque outil MCP, sous son nom (incidents 12 à 14)',
   };
   const appeler = async (corps: unknown): Promise<LigneLatence[]> => {
     const mesure = new MesureLatenceHttp();
-    const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureLatence: mesure, v1: { apiKeys: cles, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as unknown as CablageMcp } });
+    const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureLatence: mesure, v1: { apiKeys: cles, oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as unknown as CablageMcp } });
     const res = await app.inject({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json', authorization: `Bearer ${CLE}` }, payload: corps as object });
     expect(res.statusCode).toBe(200);
     const lignes = mesure.vider();
@@ -382,7 +382,7 @@ describe('🔴 le temps de chaque outil MCP, sous son nom (incidents 12 à 14)',
 
   it('la charge par espace range aussi l’appel sous le nom de l’outil', async () => {
     const espaces = new MesureHttpEspaces();
-    const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureEspaces: espaces, v1: { apiKeys: cles, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as unknown as CablageMcp } });
+    const app = buildServer({ queue: new FakeQueue(), usage: new GardeUsageMemoire(), mesureEspaces: espaces, v1: { apiKeys: cles, oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as unknown as CablageMcp } });
     await app.inject({ method: 'POST', url: '/mcp', headers: { 'content-type': 'application/json', authorization: `Bearer ${CLE}` }, payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_setup_state' } } });
     await app.close();
     expect(espaces.vider()).toEqual([expect.objectContaining({ espace: 't1', requetes: 1, routeMax: '/mcp tools/call:get_setup_state' })]);

@@ -1292,6 +1292,8 @@ async function main(): Promise<void> {
           touchLastUsed: async () => undefined,
         },
         oauth: { resoudreAcces: async () => null }, clients: { statutDuClient: async () => null },
+        // Aucun numéro gelé (comptes à plusieurs numéros) : la garde des clés lit cette règle pour toute clé résolue.
+        gelNumeros: { horsOffre: async () => null },
         contacts: bidon(),
         mcp: { agentIa: inconnu('mcp.agentIa'), paroleDe: async () => null, agence: inconnu('mcp.agence') },
       },

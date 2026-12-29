@@ -1,5 +1,34 @@
 # todo.md : backlog
 
+## 🟡 Plusieurs numéros sous une formule : ce que le lot 1 laisse au lot 2 (2026-12-29, aucun rouge)
+
+Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`. Le lot 1 pose le compte, sa formule, son équipe et le gel
+(`documentation.md`, « Le compte ») ; aucun geste ne compose encore de compte. À faire AVANT d'ouvrir le geste `/ops` du lot 2 : rien de
+ceci ne peut arriver tant qu'aucun compte n'existe.
+
+- **Un code public pour le numéro gelé.** Trois traductions du motif d'un blocage (`src/http/hubspot-modeles.ts`,
+  `src/http/v1-messages.ts`, `src/server.ts`) ne connaissent que deux motifs : un numéro gelé y répond `number_suspended`, avec le bon
+  message. Il faut `number_frozen` : la table des codes, l'OpenAPI, les exemples et les gestes de la console.
+- **`lancerEnvoiPublic` ne pré-refuse pas le gel**, alors qu'il le fait pour « délié » et « suspendu » : l'envoi d'un connecteur serait
+  accepté, mis en pause, et partirait au dégel.
+- **Le premier espace ajouté et un changement d'équipe au même instant** : `alignerSiCompte` regarde sans verrou s'il existe un espace
+  ajouté (`src/comptes/equipe.pg.ts`). Le geste qui ajoute le premier espace doit fermer la course, sinon une personne retirée du
+  principal à cet instant garde un accès dans l'espace ajouté.
+- **Les limites partagées** (contacts, modèles du mois, places) se comptent encore par espace ; la porte d'un espace plein
+  (`inconnusSansPlace`) lit l'offre du principal mais les packs et les réglages de l'espace.
+- **Les accès tenus par le compte** (`users.membre_du_compte`) : les modifier, les désactiver ou les réinviter depuis l'espace ajouté
+  n'est pas encore refusé ; un principal supprimé les laisse actifs dans ses anciens espaces ajoutés (à traiter avec « détacher »).
+- **Deux listes recopiées sans le troisième motif** : `REFUS_NORMAUX` du suivi du CSM (`src/csm/suivi/controle.ts`), qui compterait
+  le refus d'un numéro gelé comme un défaut, et les motifs de pause de `src/numero/liberation.pg.ts`.
+- **Le geste `/ops`** refuse un espace client d'une agence, un espace déjà principal et un espace déjà ajouté.
+- **L'essai gratuit et le crédit offert**, une fois par compte ; **les achats** depuis un espace ajouté.
+- **Le chat du site** d'un espace gelé (`aUnePlace`) ne connaît pas le gel : le visiteur inconnu reçoit une réponse, puis son message
+  est écarté à la porte.
+- **Mineurs** : la garde d'envoi du gel relit le numéro que la garde de suspension lit déjà (une lecture par numéro et par 5 s, à
+  partager) ; le dégel saute son tour si le balayage des abonnements lève dans le même tour.
+- **Deux phrases à faire valider par Julien** : `MESSAGE_NUMERO_GELE` (`src/meta/numero-delie.ts`) et le message de la pause
+  `numero_gele` (`src/campaign/pause.ts`).
+
 ## 🟡 Un message modifié par le client ne montre pas son nouveau texte (relevé le 2026-12-29)
 
 Meta envoie le texte corrigé (`edit.message`), l'Inbox n'affiche que `[edit]`, et l'agent IA ne le lit pas au tour suivant : 82 en trente jours,

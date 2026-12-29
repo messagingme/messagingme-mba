@@ -35,9 +35,9 @@ describe('creerGelNumeros', () => {
   });
 
   it('🔴 au-delà, il est gelé, avec la limite de la formule : rang 2 en Solo, rang 4 en Pro, rang 1 en Free', async () => {
-    expect(await gelDe(offreDe('solo', AJOUTE), 2).gel.horsOffre('e')).toEqual({ limite: 'numeros', max: 2, offre: 'solo' });
-    expect(await gelDe(offreDe('pro', AJOUTE), 4).gel.horsOffre('e')).toEqual({ limite: 'numeros', max: 4, offre: 'pro' });
-    expect(await gelDe(offreDe('base', AJOUTE), 1).gel.horsOffre('e')).toEqual({ limite: 'numeros', max: 1, offre: 'base' });
+    expect(await gelDe(offreDe('solo', AJOUTE), 2).gel.horsOffre('e')).toEqual({ limite: 'numeros', max: 2, offre: 'solo', rang: 2 });
+    expect(await gelDe(offreDe('pro', AJOUTE), 4).gel.horsOffre('e')).toEqual({ limite: 'numeros', max: 4, offre: 'pro', rang: 4 });
+    expect(await gelDe(offreDe('base', AJOUTE), 1).gel.horsOffre('e')).toEqual({ limite: 'numeros', max: 1, offre: 'base', rang: 1 });
   });
 
   it('🔴 jamais en Business ni en Entreprise, même au-delà d’un réglage : la limite n’y bloque que les ajouts', async () => {

@@ -9,7 +9,7 @@ import type { HttpTransport } from './http';
 import type { MessageSender } from '../campaign/engine';
 import type { MetaCredentialsResolver, ResolvedToken } from './credentials';
 import type { ArbitreDeDebit } from './arbitre-debit';
-import { NumeroBloqueError, NumeroDelieError, NumeroSuspenduError } from './numero-delie';
+import { NumeroBloqueError, NumeroDelieError, NumeroGeleError, NumeroSuspenduError } from './numero-delie';
 import { MetaApiError, estTerminalMemeEn5xx } from './errors';
 import type { MarketingParams, SendResult, TemplateSpec } from './types';
 import { RetraitDeLaListeRefuse, type ListeDeLAgent } from '../mba/liste';
@@ -87,6 +87,13 @@ export interface MetaClientFactoryOpts {
    */
   numerosSuspendus: { estSuspendu(phoneNumberId: string): Promise<boolean> };
   /**
+   * Ce numéro est-il gelé (comptes, spec du 2026-12-29 : c'est celui d'un espace ajouté que la formule de son compte ne
+   * couvre plus) ? Oui : `clientForTenant` lève `NumeroGeleError`. 🔴 Requise, pour la même raison que `numerosDelies` :
+   * oubliée par un câblage, elle laisserait envoyer depuis un numéro que plus aucune formule ne paie. Les fixtures disent
+   * leur hypothèse (`jamaisGele`).
+   */
+  numerosGeles: { estGele(phoneNumberId: string): Promise<boolean> };
+  /**
    * La liste de l'agent de Meta (`src/mba/liste.ts`) : le client d'envoi retire le destinataire de la liste avant
    * tout modèle (`sendTemplate`, `sendMarketing`), et un retrait refusé veut dire aucun envoi. Un modèle rend la
    * conversation à l'agent chez Meta (mesuré le 2026-09-29) : sur la liste, l'agent répondrait à la réponse du
@@ -121,13 +128,16 @@ export class MetaClientFactory {
   }
 
   /**
-   * Lève `NumeroDelieError` si ce numéro est délié, `NumeroSuspenduError` s'il est suspendu (le délié prime : c'est
-   * le geste d'un administrateur), sans rien construire : la garde de `clientForTenant`, exposée pour qu'un appelant la
-   * pose avant un effet qui précède l'envoi (`verifierNumeroWhatsApp`, le tour d'un agent). Mêmes lectures, mêmes caches.
+   * Lève `NumeroDelieError` si ce numéro est délié, `NumeroSuspenduError` s'il est suspendu, `NumeroGeleError` s'il est
+   * gelé, dans cet ordre (le délié prime : c'est le geste d'un administrateur ; le gel vient en dernier : c'est le seul
+   * qui se lève sans que personne ne touche au numéro), sans rien construire : la garde de `clientForTenant`, exposée pour
+   * qu'un appelant la pose avant un effet qui précède l'envoi (`verifierNumeroWhatsApp`, le tour d'un agent). Mêmes
+   * lectures, mêmes caches.
    */
   async verifierNumero(phoneNumberId: string): Promise<void> {
     if (await this.o.numerosDelies.estDelie(phoneNumberId)) throw new NumeroDelieError(phoneNumberId);
     if (await this.o.numerosSuspendus.estSuspendu(phoneNumberId)) throw new NumeroSuspenduError(phoneNumberId);
+    if (await this.o.numerosGeles.estGele(phoneNumberId)) throw new NumeroGeleError(phoneNumberId);
   }
 
   /**

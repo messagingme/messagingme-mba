@@ -191,7 +191,7 @@ function banc(o: { enAttente?: boolean; filiere?: 'api' | 'application' | null; 
   const enregistres = new Set<string>();
   // Une Free pleine où personne n'a de fiche : tout correspondant est un inconnu refusé (`PgContactStore.inconnusRefuses`).
   const pleine: EspacesPleins = {
-    refuses: async (_t, waIds) => ({ waIds: new Set(waIds), limite: 100 }),
+    refuses: async (_t, waIds) => ({ waIds: new Set(waIds), limite: 100, cause: 'plein' }),
     prevenir: async (_t, limite) => { traces.push(`plein:${limite}`); },
   };
   const deps: DepsEntrantApplication = {

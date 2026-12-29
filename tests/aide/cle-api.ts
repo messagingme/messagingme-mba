@@ -1,6 +1,7 @@
 import { API_KEY_PREFIX } from '../../src/auth/api-key-store.pg';
 import type { ClientsDAgence } from '../../src/auth/api-key';
 import type { AccesOauthLookup } from '../../src/oauth/store.pg';
+import type { GelNumeros } from '../../src/comptes/gel';
 
 /**
  * UNE CLÉ D'API AU FORMAT QUE LE PRODUIT ÉMET VRAIMENT.
@@ -30,3 +31,10 @@ export const aucunJetonOauth: AccesOauthLookup = { resoudreAcces: async () => nu
 
 /** AUCUNE CLÉ N'EST CELLE D'UNE AGENCE : un test qui ne parle pas de `X-Client-Id` le dit par cet adaptateur, qui refuse tout client. */
 export const aucunClient: ClientsDAgence = { statutDuClient: async () => null };
+
+/**
+ * AUCUN NUMÉRO N'EST GELÉ (comptes à plusieurs numéros, migration 0396). Le sixième paramètre de `makeRequireApiKey` et
+ * `v1.gelNumeros` du serveur sont requis : un test qui ne parle pas des comptes passe cet adaptateur, qui DIT son hypothèse
+ * et reproduit le comportement d'avant le lot (aucun espace n'est hors des numéros de sa formule).
+ */
+export const aucunNumeroGele: GelNumeros = { horsOffre: async () => null };

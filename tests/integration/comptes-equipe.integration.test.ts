@@ -43,10 +43,14 @@ describe.skipIf(!url)('les comptes : l’équipe du principal dans ses espaces a
     await enTransaction(pool, (c) => alignerEquipeDuCompte(c, principalId));
     return id;
   }
-  /** Un membre invité dans un espace, puis son invitation acceptée. */
-  async function rejoindre(tenantId: string, email: string, role = 'agent'): Promise<string> {
+  /**
+   * Un membre invité dans un espace, puis son invitation acceptée. `dejaConnue` : son adresse a déjà un mot de passe (elle
+   * a rejoint un autre espace), aucun n'est reposé ; sinon l'acceptation serait refusée et le compte resterait une invitation.
+   */
+  async function rejoindre(tenantId: string, email: string, role = 'agent', dejaConnue = false): Promise<string> {
     const u = await users.createPending(tenantId, email, role);
-    await users.accepterInvitation(await jetons.create('invite', u.id, JOUR), 'scrypt$cc$dd');
+    const r = await users.accepterInvitation(await jetons.create('invite', u.id, JOUR), dejaConnue ? null : 'scrypt$cc$dd');
+    expect(r.statut, `l’invitation de ${email}`).toBe('acceptee');
     return u.id;
   }
   const chez = async (tenantId: string) => (await pool.query<{ email: string; role: string; desactive: boolean; tenu: boolean; identity_id: string | null }>(
@@ -123,7 +127,7 @@ describe.skipIf(!url)('les comptes : l’équipe du principal dans ses espaces a
     // L'espace vit d'abord seul, avec le compte de cette personne, puis il entre dans le compte (le geste de l'exploitation).
     const seul = (await pool.query<{ id: string }>(`insert into tenants (name) values ('itest-comptes-rattache') returning id`)).rows[0]!.id;
     espaces.push(seul);
-    await rejoindre(seul, agent, 'admin');
+    await rejoindre(seul, agent, 'admin', true);
     await pool.query('update tenants set compte_id = $1, compte_ajoute_le = now() where id = $2', [p.tenantId, seul]);
     await enTransaction(pool, (c) => alignerEquipeDuCompte(c, p.tenantId));
     const sien = [expect.objectContaining({ role: 'admin', desactive: false, tenu: false })];

@@ -14,6 +14,7 @@ import type { AccesOauthLookup } from '../oauth/store.pg';
 import { formeDeJeton, PREFIXE_ACCES } from '../oauth/jetons';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusLimite } from '../offres/refus';
 import type { HorsOffreMembre } from '../offres/membres';
+import type { GelNumeros } from '../comptes/gel';
 
 /**
  * Les deux plafonds d'une clé résolue ; une clé n'est comptée que par l'un des deux. Deux champs requis :
@@ -125,6 +126,9 @@ const CLE_BUDGET_SPECULATIF = 'lookups-speculatifs';
  * 🔴 `X-Client-Id` : la clé d'une AGENCE, avec le droit `clients:manage`, travaille chez un de ses clients. Tout ce qui suit la garde ne
  * voit plus que l'espace du client : son offre, son quota du jour, son journal. Le plafond de débit, pris avant la base, reste celui de
  * l'agence. L'en-tête n'est jamais ignoré : l'appel écrirait alors dans l'espace de l'agence en croyant écrire chez le client.
+ *
+ * 🔴 `gel` : le numéro gelé d'un compte à plusieurs numéros (`src/comptes/gel.ts`). Requis, comme `oauth` et `clients` : un câblage qui
+ * l'oublierait ne compile pas, au lieu de laisser l'API et l'IA agir sur un numéro que la formule ne couvre plus.
  */
 export function makeRequireApiKey(
   store: ApiKeyLookup,
@@ -132,6 +136,7 @@ export function makeRequireApiKey(
   prefiltre: RateLimiter,
   oauth: AccesOauthLookup,
   clients: ClientsDAgence,
+  gel: GelNumeros,
 ): PreHandler {
   // Les empreintes déjà résolues par ce process : hors budget spéculatif (`ClesResolues`), avec l'espace et le
   // droit de relais de leur clé, pour que le plafond se prenne avant la base. Clés et jetons partagent la table :
@@ -226,12 +231,16 @@ export function makeRequireApiKey(
       return;
     }
     /**
-     * 🔴 Le gel des membres en trop (lot 6, B2a) : la personne d'un jeton au-delà de l'offre perd `/mcp` comme la console.
+     * 🔴 Deux gels, un seul refus. Le numéro gelé (comptes à plusieurs numéros) : l'espace ajouté que la formule de son compte ne
+     * couvre plus perd `/v1` et `/mcp`, clé comme jeton ; il passe d'abord, c'est le numéro entier qui est hors de la formule. Puis le gel
+     * des membres en trop (lot 6, B2a) : la personne d'un jeton au-delà de l'offre perd `/mcp` comme la console.
      * 402 et non 401 : un 401 ferait relancer la connexion OAuth à Claude, en boucle.
      */
-    if (found.horsOffre) {
+    const gele = await gel.horsOffre(found.tenantId);
+    const horsOffre = gele ?? found.horsOffre;
+    if (horsOffre) {
       // Le corps de la session de la console (`requireAuth`) : la limite, son maximum et le lien de l'offre.
-      const e = new LimiteOffreError(found.tenantId, found.horsOffre.limite, found.horsOffre.max, { offre: found.horsOffre.offre });
+      const e = new LimiteOffreError(found.tenantId, horsOffre.limite, horsOffre.max, { offre: horsOffre.offre, ...(gele && { rang: gele.rang }) });
       await reply.code(STATUT_REFUS_OFFRE).send({ ...corpsRefusLimite(e), acces: 'suspendu' });
       return;
     }

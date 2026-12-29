@@ -8220,6 +8220,47 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
   tombe, et les sessions avec lui, à la première entrée par Google de cette adresse (`retirerMotDePasseNonProuve`, appelé par toute
   entrée Google) ; une réinitialisation par e-mail lève la marque. Un jeton d'étape d'avant l'époque des sessions est périmé.
 
+### Le compte : plusieurs numéros sous une seule formule
+
+Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`. Un numéro WhatsApp reste un espace. Un **compte** réunit un
+espace **principal** et les espaces qu'on lui a **ajoutés** (`tenants.compte_id` vers le principal, `compte_ajoute_le`, migration
+0396) : la formule, ses limites et son équipe sont celles du compte. C'est une autre offre que celle des agences, où chaque client a
+sa formule. Aucune route ni aucun outil n'écrit `compte_id`.
+
+- 🔴 **UNE SEULE DÉFINITION, EN SQL, ET UN SEUL ÉTAGE** : `compte_de_l_espace(id)` rend le principal, et `offre_de_l_espace(id)`
+  est `offre_propre_de_l_espace` de ce principal. Un saut, jamais de récursion : un espace ajouté dont le principal serait lui-même
+  ajouté lit l'offre de son parent direct, et rien ne boucle. Dans le code, `COMPTE_DE_SQL` et `AJOUTE_AU_COMPTE_SQL`
+  (`src/comptes/sql.ts`) sont les seuls fragments qui disent le compte ; `PgOffresStore.offreDe` lit sur le principal tout ce qui fait
+  l'offre (abonnement, sièges, packs, réglages de `/ops`) et rend `compte: { principalId, ajoute }`.
+- **Le principal supprimé** : `tenants_compte_fk` est `on delete set null`, ses espaces ajoutés redeviennent des espaces seuls.
+- **Les numéros couverts** sont une limite de la grille (`Limites.numeros`, `DROITS`) ; `tenants.entreprise_numeros` la règle pour
+  une Entreprise. Elle ne sort pas dans la vue de l'offre (`src/offres/vue.ts`).
+- 🔴 **LE GEL SE CALCULE, IL NE S'ÉCRIT NULLE PART** (`creerGelNumeros`, `src/comptes/gel.ts`) : un espace ajouté est gelé quand son
+  rang (`PgComptesStore.rang` : 0 pour le principal, puis l'ordre de `compte_ajoute_le`, départagé par l'identifiant, servi par l'index
+  partiel `tenants_compte_idx`) atteint la limite `numeros` de la formule du compte. Les plus anciens restent servis. Jamais le
+  principal, jamais en Business ni en Entreprise, jamais quand l'offre est illisible. Rien n'est effacé, et le gel se lève seul dès que
+  la formule couvre de nouveau le numéro.
+- 🔴 **CE QU'UN GEL FERME, SUR LA MÊME RÈGLE** (`gelNumeros`, construite une fois dans le socle) :
+  - **l'envoi** : `MetaClientFactory.verifierNumero` lève `NumeroGeleError`, après « délié » puis « suspendu » (option requise
+    `numerosGeles`, derrière le cache court des deux autres gardes). Une campagne qui bute passe en pause `numero_gele` (migration
+    0397), sans échéance ; le tour `abonnements-numero` du worker la relance au dégel (`leverLesPausesDuGel`), et si autre chose
+    retient encore le numéro, le run suivant repose la pause qui dit vrai. Ce balayage lit l'offre à la source
+    (`gelNumerosALaSource`), pas le cache : une offre illisible y rend « tout ouvert », et lèverait la pause d'un numéro encore gelé ;
+  - **l'API et l'IA** : `makeRequireApiKey` reçoit le gel (paramètre requis, `v1.gelNumeros`) et rend le refus d'offre à la clé comme
+    au jeton, 402 `plan_limit_reached` avec `limite: 'numeros'`, après le 403 d'un espace suspendu. Le refus nomme la formule la
+    moins chère qui couvre CE numéro (`ContexteLimite.rang`, `phraseLimite`), pas la première au-dessus de celle du compte ;
+  - **la réception** : `creerRefusDesEntrants` (`src/webhooks/espace-plein.ts`) refuse tout `wa_id` sans fiche active
+    (`PgContactStore.sansFicheActive`), sans lire la limite de contacts (aucun ancien contact ne laisse sa place) et sans l'alerte
+    « espace plein ». Un contact connu entre, et le STOP d'un inconnu est retenu comme dans un espace plein ;
+  - **les événements** : `creerEspaceFerme` ferme la distribution comme pour un espace suspendu, aucune ligne d'envoi n'est écrite.
+    Une ligne écrite avant le gel part.
+
+  La console d'un espace gelé reste ouverte.
+- **L'équipe est celle du compte** (`alignerEquipeDuCompte`, `src/comptes/equipe.pg.ts`) : chaque membre du principal a, dans chaque
+  espace ajouté, un accès tenu par le compte (`users.membre_du_compte`), créé, désactivé et remis à son rôle dans la transaction qui
+  change l'équipe du principal, sous un verrou `for no key update` de la ligne du principal. Ces accès n'occupent aucune place de
+  l'offre (`OCCUPE_UNE_PLACE_SQL`).
+
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 
 **Responsabilité.** Un espace dont un numéro est sur la ligne de crédit d'un partenaire paie ses messages WhatsApp sur un
@@ -11881,6 +11922,7 @@ avec elle) garde son test de parité.
 | `src/workflow/engine.ts` -> `FENETRE_SERVICE_MS` | la fenêtre de service de Meta (24 h), pour le balayage de contrôle et la fenêtre ouverte de l'Inbox |
 | `src/crm/render.ts` -> `escapeHtml` | l'échappement HTML du dépôt (gabarits d'e-mail, pages d'erreur des liens tracés) |
 | `src/stats/range.ts` -> `isValidDateStr` | une date `YYYY-MM-DD` qui EXISTE (aller-retour strict), lue aussi par la grille de prix |
+| `src/comptes/sql.ts` -> `COMPTE_DE_SQL`, `AJOUTE_AU_COMPTE_SQL` | 🔴 le principal du compte d'un espace, et « cet espace est-il ajouté à ce principal ? » : les seuls fragments SQL qui disent le compte (§ 7), sur la définition de la migration 0396 ; `src/comptes/gel.ts` -> `GelNumeros` est la seule règle du gel d'un numéro, que l'envoi, la garde des clés, la réception et les événements lisent |
 
 ### Front
 

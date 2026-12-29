@@ -53,7 +53,11 @@ export async function alignerEquipeDuCompte(client: Pick<PoolClient, 'query'>, p
   );
 }
 
-/** Après un changement dans l'équipe de `tenantId`, dans la même transaction : sans effet si aucun espace ne lui est ajouté. */
+/**
+ * Après un changement dans l'équipe de `tenantId`, dans la même transaction : sans effet si aucun espace ne lui est ajouté.
+ * ⚠️ Cette lecture se fait SANS verrou (un espace seul ne paie qu'elle) : le geste qui ajoutera le PREMIER espace d'un compte
+ * devra fermer lui-même la course avec un changement d'équipe en cours, que le verrou d'`alignerEquipeDuCompte` ne voit pas d'ici.
+ */
 export async function alignerSiCompte(client: Pick<PoolClient, 'query'>, tenantId: string): Promise<void> {
   const a = await client.query(`select 1 from tenants t where ${AJOUTE_AU_COMPTE_SQL('t', '$1')} limit 1`, [tenantId]);
   if ((a.rowCount ?? 0) > 0) await alignerEquipeDuCompte(client, tenantId);

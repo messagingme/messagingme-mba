@@ -27,12 +27,12 @@ const payload = (...echos: Array<Record<string, unknown>>) => ({
 });
 const texte = (id: string, body: string) => ({ id, type: 'text', text: { body } });
 
-function banc(o: { dejaRecus?: string[]; plein?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string } = {}) {
+function banc(o: { dejaRecus?: string[]; plein?: boolean; gele?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string } = {}) {
   const vu: string[] = [];
   const deps: DepsEchosCoexistence = {
     dejaRecu: async (_t, id) => (o.dejaRecus ?? []).includes(id),
     espacesPleins: {
-      refuses: async (_t, waIds) => (o.plein ? { waIds: new Set(waIds), limite: 100 } : null),
+      refuses: async (_t, waIds) => (o.plein ? { waIds: new Set(waIds), limite: 100, cause: 'plein' } : o.gele ? { waIds: new Set(waIds), cause: 'gele' } : null),
       prevenir: async (t, limite) => { vu.push(`prevenu:${t}:${limite}`); },
     },
     ficheDuDestinataire: async (t, w) => { vu.push(`fiche:${t}:${w}`); },
@@ -79,6 +79,12 @@ describe('les échos de l’application WhatsApp Business', () => {
     const { deps, vu } = banc({ plein: true });
     await traiter(payload(texte('wamid.A', 'Bonjour')), deps);
     expect(vu).toEqual(['prevenu:t1:100']);
+  });
+
+  it('🔴 un inconnu à un espace gelé (comptes) : rien n’est enregistré, et personne n’est prévenu d’un « espace plein »', async () => {
+    const { deps, vu } = banc({ gele: true });
+    await traiter(payload(texte('wamid.A', 'Bonjour')), deps);
+    expect(vu).toEqual([]);
   });
 
   it('la porte d’un espace plein illisible laisse passer l’écho, comme un entrant', async () => {

@@ -5,7 +5,7 @@ import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
 import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import type { DepsGestionEvenements } from '../src/evenements/gestion';
 import type { AdresseVue, EnvoiVue } from '../src/evenements/store.pg';
@@ -94,7 +94,7 @@ function monter(o: { limite?: number | null; couteux?: number } = {}) {
     usage,
     plafonds: { couteuxParMinute: o.couteux ?? 0, apiParMinute: 100_000, apiParHeure: 100_000 },
     v1: {
-      apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(),
+      apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(),
       // Comme `audit_log.actor_user_id` (uuid) : un acteur qui n'est pas un compte fait échouer l'écriture.
       webhooks: {
         gestion,

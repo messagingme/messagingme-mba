@@ -9,7 +9,7 @@ import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
 import type { DepsRepondre } from '../src/inbox/repondre';
 import type { OrigineMessage } from '../src/inbox/origine';
 import type { ClesFiche, ModeCreation } from '../src/api/fiche';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
 import { MetaApiError } from '../src/meta/errors';
@@ -136,7 +136,7 @@ function app(over: Partial<Monde> = {}) {
     usage,
     v1: {
       apiKeys: keys,
-      oauth: aucunJetonOauth, clients: aucunClient,
+      oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele,
       contacts: contactsV1Muets(),
       messages: {
         repondre,

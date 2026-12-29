@@ -4,7 +4,7 @@ import { FakeQueue } from './fake-queue';
 import { sha256Hex } from '../src/lib/signature';
 import { GardeUsageMemoire } from './aide/usage';
 import type { ApiKeyLookup } from '../src/auth/api-key-store.pg';
-import { cleApiDeTest, aucunJetonOauth, aucunClient } from './aide/cle-api';
+import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
 import { fixerBudget, lireBudget, type DepsReglageBudget } from '../src/budget-meta/reglage';
 import type { BudgetMeta } from '../src/budget-meta/budget';
@@ -48,7 +48,7 @@ function monter() {
     queue: new FakeQueue(),
     usage: new GardeUsageMemoire(),
     v1: {
-      apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, contacts: contactsV1Muets(),
+      apiKeys: keys, oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(),
       budget: {
         lire: (t) => lireBudget(reglage, t),
         fixer: (t, montant) => fixerBudget(reglage, t, montant, { userId: null, email: null, admin: false }),

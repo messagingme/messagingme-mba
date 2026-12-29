@@ -47,7 +47,9 @@ export function receptionDuSite(pool: Pool) {
   };
   const ancienBouton = new PgBoutonApresParcours(pool);
   const espacesPleins: EspacesPleins = {
-    refuses: (t, ids) => contactStore.inconnusRefuses(t, ids), prevenir: async (t) => { enfiles.push({ file: 'espace plein', job: t }); },
+    // Aucun espace de ce banc n'est gelé : la porte d'un espace plein seule, comme le worker la compose (`creerRefusDesEntrants`).
+    refuses: async (t, ids) => { const p = await contactStore.inconnusRefuses(t, ids); return p && { ...p, cause: 'plein' as const }; },
+    prevenir: async (t) => { enfiles.push({ file: 'espace plein', job: t }); },
   };
   const avance: WorkflowAdvanceDeps = {
     advance: avanceDuParcours({
