@@ -45,7 +45,7 @@ export function table(devise: Devise): Partial<Record<LangueDuSite, Record<strin
 }
 
 const PAYS = 'x-vercel-ip-country';
-type Condition = { type: string; key: string; value?: string };
+export type Condition = { type: string; key: string; value?: string };
 export type Regle = { source: string; has?: Condition[]; missing?: Condition[]; destination: string };
 
 /** La table servie à chaque pays, dans l'ordre où Vercel lit ses règles : sans pays, l'euro ; hors de toute liste, le dollar. */

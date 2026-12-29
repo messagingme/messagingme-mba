@@ -275,6 +275,10 @@ posent les mêmes questions.
 ✅ **Le pied de page de la vitrine porte trois labels** (2026-11-16) : La French Tech, Meta Tech Provider 2026 et
 Lauréat French Assurtech 2026, sur des pastilles blanches (gabarits `scripts/vitrine/pied.<langue>.html`).
 
+✅ **Notre site s'ouvre dans la langue du pays du visiteur** (2026-12-29, plan `2026-12-29-vitrine-neuf-langues.md`) : français,
+anglais ou portugais selon le pays ; en Belgique, en Suisse, au Luxembourg, au Canada et au Cameroun, le navigateur départage. La
+planète change de langue, et ce choix est retenu un an. Une adresse déjà en anglais ou en portugais ne change jamais.
+
 ✅ **Free et Pro, sans article, sur toute la vitrine française** (2026-10-30, Julien : « c'est Free ou Pro, ou formule
 Free ou formule Pro ») : jamais « la Free », « le Pro », « en Free » ni « passer au Pro » sur les pages, leurs
 générateurs, les dictionnaires anglais et les fiches d'aide. Le même soir, à la demande de Julien (« oui, partout ») :

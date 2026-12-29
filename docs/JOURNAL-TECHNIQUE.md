@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : le site s'ouvre dans la langue du pays du visiteur (lot 1 des neuf langues)
+
+**Avant.** Tout visiteur qui tapait app.messagingme.fr lisait le français, d'où qu'il vienne. Sur les 28 premiers jours de décembre, les
+États-Unis étaient pourtant le premier pays de la mesure, devant la France.
+
+**Ce qui change.** La carte des pays est celle de Julien, avec la langue officielle là où sa règle par continent la contredisait (20 pays :
+l'Angola en portugais, le Belize en anglais, l'Arabie saoudite en arabe le jour venu). L'accueil est redirigé par Vercel, les autres pages
+françaises par `site.js`. Un middleware a été écarté : du code devant chaque page, et le site tombe avec lui.
+
+**Trouvé en chemin.** Treize liens de la console vers le site portaient `noreferrer` : la page ne pouvait pas savoir qu'on venait de la console,
+et l'aide ouverte en français depuis l'étranger serait passée en anglais. Et une page suivie par `site.js` perdait le site d'avant : il
+voyage dans l'adresse (`depuis`).
+
 ## 2026-12-29 : un message que WhatsApp ne transmet pas laissait le contact sans réponse
 
 **Le constat.** Deux contacts d'un nouveau client écrivent à son agent IA le même après-midi. Aucun ne reçoit de réponse : deux sessions en

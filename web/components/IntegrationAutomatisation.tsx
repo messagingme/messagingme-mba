@@ -46,7 +46,7 @@ export function IntegrationAutomatisation() {
       </div>
       <a
         href={t('https://app.messagingme.fr/aide/brancher-make-n8n-ou-zapier/', 'https://app.messagingme.fr/en/help/connect-make-n8n-or-zapier/')}
-        target="_blank" rel="noopener noreferrer" data-testid="automatisation-guide"
+        target="_blank" rel="noopener" data-testid="automatisation-guide"
         className="inline-block text-sm font-medium text-brand-600 hover:underline"
       >
         {t('Le guide pas à pas', 'The step-by-step guide')}

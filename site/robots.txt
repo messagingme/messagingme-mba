@@ -4,5 +4,8 @@ Allow: /
 # Nos prix restent en euros pour les robots : site.js les change selon le pays du visiteur.
 Disallow: /prix.json
 Disallow: /prix/
+# La langue du pays du visiteur, que site.js demande : un robot lit chaque page dans la langue de son adresse.
+Disallow: /langue.json
+Disallow: /langue/
 
 Sitemap: https://app.messagingme.fr/sitemap.xml

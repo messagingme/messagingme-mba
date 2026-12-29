@@ -52,7 +52,7 @@ export function FenetrePaiement({ ligneDeCredit, onClose }: {
         <span data-testid="fenetre-paiement-date" className="text-xs text-ink-500">
           {t(F.date.fr, F.date.en).replace('{date}', dateDeLaGrille(GRILLE_META_FRANCE.enVigueurLe, langue))}
         </span>
-        <a href={t(AIDE_PAYER_META.fr, AIDE_PAYER_META.en)} target="_blank" rel="noopener noreferrer" className={lienFiche}>{t(F.lien.fr, F.lien.en)}</a>
+        <a href={t(AIDE_PAYER_META.fr, AIDE_PAYER_META.en)} target="_blank" rel="noopener" className={lienFiche}>{t(F.lien.fr, F.lien.en)}</a>
       </div>
     </Modale>
   );
@@ -85,7 +85,7 @@ export function FenetreCompteMeta({ onClose }: { onClose: () => void }) {
           </li>
         ))}
       </ul>
-      <a href={t(AIDE_COMPTE_META_BUSINESS.fr, AIDE_COMPTE_META_BUSINESS.en)} target="_blank" rel="noopener noreferrer" className={`mt-4 inline-block ${lienFiche}`}>
+      <a href={t(AIDE_COMPTE_META_BUSINESS.fr, AIDE_COMPTE_META_BUSINESS.en)} target="_blank" rel="noopener" className={`mt-4 inline-block ${lienFiche}`}>
         {t(F.lien.fr, F.lien.en)}
       </a>
     </Modale>

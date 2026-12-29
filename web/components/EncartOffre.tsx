@@ -69,7 +69,7 @@ export function EncartOffre({ fonction, vue, tenantId }: { fonction: FonctionOff
         )}
         {/* Spec Business : là où le Pro perd un assistant, la fiche qui fait la même chose pas à pas. */}
         {tutoriel && (
-          <a href={locale === 'en' ? tutoriel.en : tutoriel.fr} target="_blank" rel="noreferrer" className={classesBouton('secondaire', 'normale')} data-testid="encart-offre-tutoriel">
+          <a href={locale === 'en' ? tutoriel.en : tutoriel.fr} target="_blank" rel="noopener" className={classesBouton('secondaire', 'normale')} data-testid="encart-offre-tutoriel">
             {t('Le faire pas à pas', 'Do it step by step')}
           </a>
         )}

@@ -22,7 +22,7 @@ export function HorsOffre({ fonction, vue, className = '' }: { fonction: Fonctio
         <Link href={`/offre?fonction=${fonction}`} className="font-medium text-brand-600 hover:underline">{t('Voir les offres', 'See plans')}</Link>
       )}
       {tutoriel && (
-        <a href={locale === 'en' ? tutoriel.en : tutoriel.fr} target="_blank" rel="noreferrer" className="font-medium text-brand-600 hover:underline" data-testid={`hors-offre-tutoriel-${fonction}`}>
+        <a href={locale === 'en' ? tutoriel.en : tutoriel.fr} target="_blank" rel="noopener" className="font-medium text-brand-600 hover:underline" data-testid={`hors-offre-tutoriel-${fonction}`}>
           {t('Le faire pas à pas', 'Do it step by step')}
         </a>
       )}

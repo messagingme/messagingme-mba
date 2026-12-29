@@ -359,6 +359,12 @@ describe('le lien vers la console', () => {
     expect(clic(monter({ recherche: '?fbclid=abc' })).get('src')).toBe('facebook | /');
     expect(clic(monter()).get('src')).toBe('direct | /');
     expect(clic(monter({ page: '/tarifs/', referent: 'https://app.messagingme.fr/' })).get('src')).toBe('site | /tarifs/');
+    // Arrivé par le changement de langue (`depuis`) : le site d'avant, pas le nôtre, pour la console comme pour Google.
+    const depuis = { page: '/en/pricing/', referent: 'https://app.messagingme.fr/tarifs/', recherche: '?depuis=www.google.com' };
+    expect(clic(monter(depuis)).get('src')).toBe('www.google.com | /en/pricing/');
+    expect(monter({ ...depuis, garde: { mesure: true, pub: false, le: recent(), v: 2 } }).file())
+      .toContainEqual(['config', GA, { allow_google_signals: false, allow_ad_personalization_signals: false, page_referrer: 'https://www.google.com/' }]);
+    expect(clic(monter({ ...depuis, recherche: '?depuis=direct' })).get('src')).toBe('direct | /en/pricing/');
   });
 
   it('🔴 chaque lien d’inscription du site nomme sa page pour qui le lit sans cliquer (un assistant IA) ; un vrai clic la remplace', () => {

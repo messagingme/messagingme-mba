@@ -162,7 +162,7 @@ function CalendlyOuvert({ tenantId }: { tenantId: string }) {
       )}
       <a
         href={t('https://app.messagingme.fr/aide/brancher-calendly/', 'https://app.messagingme.fr/en/help/connect-calendly/')}
-        target="_blank" rel="noopener noreferrer" data-testid="calendly-guide"
+        target="_blank" rel="noopener" data-testid="calendly-guide"
         className="inline-block text-sm font-medium text-brand-600 hover:underline"
       >
         {t('Le guide pas à pas', 'The step-by-step guide')}

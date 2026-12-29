@@ -470,7 +470,7 @@ export function ParcoursNumero({ tenantId, api, choixInitial, connecte, retour, 
   // Le numéro fourni par la fenêtre de Meta, en vidéo (lot 6 de l'aide à la connexion) : pas pour l'application, ni pour
   // la ligne, dont la fenêtre n'est pas celle que montre le film.
   const lienVideo = !dansApplication && !ligne ? (
-    <a data-testid="video-numero-fourni" href={t(AIDE_NUMERO_FOURNI.fr, AIDE_NUMERO_FOURNI.en)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-xs font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
+    <a data-testid="video-numero-fourni" href={t(AIDE_NUMERO_FOURNI.fr, AIDE_NUMERO_FOURNI.en)} target="_blank" rel="noopener" className="mt-3 inline-block text-xs font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700">
       {t('Voir la vidéo (3 min)', 'Watch the video (3 min)')}
     </a>
   ) : null;

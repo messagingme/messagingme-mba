@@ -390,7 +390,7 @@ export function AgentSimple({ tenantId, onOuvrir, onQuitter }: {
                 'Your agent is ready and active. It will answer your customers as soon as you place it in a scenario or set it as the responder.',
               )}
               {' '}
-              <a href={t(AIDE_AGENT_IA.fr, AIDE_AGENT_IA.en)} target="_blank" rel="noopener noreferrer" className="font-medium text-brand-600 underline">
+              <a href={t(AIDE_AGENT_IA.fr, AIDE_AGENT_IA.en)} target="_blank" rel="noopener" className="font-medium text-brand-600 underline">
                 {t('Comment faire', 'How to do it')}
               </a>
             </Question>

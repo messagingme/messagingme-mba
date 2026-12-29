@@ -44,7 +44,7 @@ export function IntegrationKlaviyo({ tenantId }: { tenantId: string }) {
       <SegmentsKlaviyo tenantId={tenantId} />
       <a
         href={t('https://app.messagingme.fr/aide/envoyer-un-whatsapp-depuis-un-flow-klaviyo/', 'https://app.messagingme.fr/en/help/send-whatsapp-from-a-klaviyo-flow/')}
-        target="_blank" rel="noopener noreferrer" data-testid="klaviyo-guide"
+        target="_blank" rel="noopener" data-testid="klaviyo-guide"
         className="inline-block text-sm font-medium text-brand-600 hover:underline"
       >
         {t('Le guide pas à pas', 'The step-by-step guide')}
@@ -447,7 +447,7 @@ function EvenementsKlaviyo({ s, enCours, date, regler, formulaireCle }: {
       </p>
       <a
         href={t('https://app.messagingme.fr/aide/envoyer-les-evenements-whatsapp-a-klaviyo/', 'https://app.messagingme.fr/en/help/send-whatsapp-events-to-klaviyo/')}
-        target="_blank" rel="noopener noreferrer" data-testid="klaviyo-evenements-guide"
+        target="_blank" rel="noopener" data-testid="klaviyo-evenements-guide"
         className="inline-block text-xs font-medium text-brand-600 hover:underline"
       >
         {t('Le guide des événements WhatsApp', 'The WhatsApp events guide')}

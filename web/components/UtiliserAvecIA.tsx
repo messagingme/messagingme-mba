@@ -174,7 +174,7 @@ export function OngletsIA({ depart = 'claude', surChoix, claudeCode }: { depart?
           {onglet === 'chatgpt' && chezNous && (
             <a
               href={t('https://app.messagingme.fr/aide/brancher-messaging-me-dans-chatgpt/', 'https://app.messagingme.fr/en/help/connect-messaging-me-to-chatgpt/')}
-              target="_blank" rel="noopener noreferrer" data-testid="ia-guide-chatgpt"
+              target="_blank" rel="noopener" data-testid="ia-guide-chatgpt"
               className="inline-block text-sm font-medium text-brand-600 hover:underline"
             >
               {t('Le guide pas à pas', 'The step-by-step guide')}

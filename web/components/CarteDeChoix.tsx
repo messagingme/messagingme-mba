@@ -59,7 +59,7 @@ export function CarteDeChoix({ carte, choisie, choisir, testid, testidReponse, e
       )}
       {carte.pied && <p className="mt-2 text-xs text-ink-500">{t(carte.pied.fr, carte.pied.en)}</p>}
       {enSavoirPlus && (
-        <a href={enSavoirPlus} target="_blank" rel="noopener noreferrer" className="mt-2 text-xs font-semibold text-ink-900 underline">
+        <a href={enSavoirPlus} target="_blank" rel="noopener" className="mt-2 text-xs font-semibold text-ink-900 underline">
           {t('En savoir plus', 'Learn more')}
         </a>
       )}

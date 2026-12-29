@@ -81,7 +81,7 @@ export default function TutoHubspotPage() {
         <a
           href={t('https://app.messagingme.fr/aide/integrer-whatsapp-a-hubspot/', 'https://app.messagingme.fr/en/help/integrate-whatsapp-with-hubspot/')}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener"
           className="font-medium text-brand-600 hover:underline"
           data-testid="tuto-hubspot-guide"
         >

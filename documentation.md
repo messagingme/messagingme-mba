@@ -6804,6 +6804,15 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
   un crédit offert, un tarif de Meta, un concurrent n'y entrent pas. L'aide reste en euros et le dit, sauf son guide du numéro (le tunnel du site). `robots.txt` ferme `/prix.json` et `/prix/` :
   un moteur lit depuis les États-Unis et contredirait les données structurées. `?devise=try` montre une monnaie sans VPN. Une grille
   ou une liste de pays changée se régénère (`tests/vitrine-prix.test.ts`) ; retirée de `DEVISES_EN_VENTE`, une devise a une table vide, donc l'euro, comme dans la console.
+  🔴 **Chacun arrive sur le site dans la langue de son pays** (`npm run vitrine:langue`, `scripts/vitrine/langue.ts`, qui porte la
+  carte ; un pays à plusieurs langues suit la première langue du navigateur, une langue pas encore en ligne se lit en anglais).
+  L'accueil français est redirigé (307) par les règles de `site/vercel.json` ; les autres pages françaises suivent leur `hreflang`,
+  par `site/site.js` et `/langue.json`, que Vercel sert selon le pays. Jamais pour un robot (Google lit depuis les États-Unis),
+  ni pour une adresse `/en/` ou `/pt/`, ni en venant du site ou de la console : un lien de la console vers le site ne porte donc
+  pas `noreferrer`. Un clic sur la planète l'emporte (cookie `mm-langue`, un an). Une page suivie porte `?depuis=<site d'avant>`,
+  que la provenance et Google Analytics lisent, puis qui quitte l'adresse. Une langue ouverte s'ajoute à `LANGUES_DU_SITE` (`prix.ts`), puis `vitrine:prix` et
+  `vitrine:langue`. ⚠️ Essayer depuis un poste demande un agent de navigateur : `curl` compte comme un robot
+  (`tests/vitrine-langue.test.ts`).
   🔴 **Le Pro se gère depuis la console** (2026-10-26, `src/stripe/gestion-pro.ts`). La vue de l'offre porte `abonnement`
   (`PgAbonnementsOffreStore.resume` : le vivant, sinon le dernier fini, avec `cree_le`), son statut calculé une seule fois
   par `statutDuPro` (`src/offres/vue.ts`, fini > en retard > fin posée > essai > actif) ; `prochaineEcheanceLe` est nul en

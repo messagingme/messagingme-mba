@@ -105,6 +105,32 @@
   document.title = langue === 'en' ? 'Page not found · Messaging Me' : 'Página não encontrada · Messaging Me';
 })();
 
+// Chacun arrive dans sa langue (2026-12-29, `scripts/vitrine/langue.ts`). Vercel redirige l'accueil ; ici, les autres pages
+// françaises suivent leur `hreflang`, d'après `/langue.json`, que Vercel sert selon le pays (en français à un robot). Seulement à
+// l'arrivée, jamais depuis le site ni la console. Un clic sur la planète est retenu un an et l'emporte sur le pays.
+(function () {
+  document.querySelectorAll('a.langue[hreflang]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      document.cookie = 'mm-langue=' + a.getAttribute('hreflang').slice(0, 2) + '; path=/; max-age=31536000; SameSite=Lax; Secure';
+    });
+  });
+  // Le retour d'un formulaire arrive sans page d'avant (l'API n'en envoie pas) : il reste dans la langue du formulaire.
+  if (document.querySelector('.c-merci') || /[?&]erreur=/.test(location.search)) return;
+  if (document.documentElement.lang !== 'fr' || /^https:\/\/(app\.messagingme\.fr|console\.messagingme\.app)\//.test(document.referrer)) return;
+  var aller = function (langue) {
+    var jumelle = langue !== 'fr' && document.querySelector('link[rel="alternate"][hreflang^="' + langue + '"]');
+    if (!jumelle) return;
+    // Le site d'avant passe dans l'adresse (`depuis`) : la page d'arrivée ne verrait que celle-ci, et la provenance serait perdue.
+    var recherche = location.search, avant = 'direct';
+    try { avant = new URL(document.referrer).hostname; } catch (e) {}
+    recherche += (recherche ? '&' : '?') + 'depuis=' + encodeURIComponent(avant);
+    location.replace(new URL(jumelle.getAttribute('href')).pathname + recherche + location.hash);
+  };
+  var choix = /(?:^|; )mm-langue=([a-z]{2})(?:;|$)/.exec(document.cookie);
+  if (choix) aller(choix[1]);
+  else if (window.fetch) fetch('/langue.json').then(function (r) { return r.ok ? r.json() : 'fr'; }).then(aller).catch(function () {});
+})();
+
 // Pages fonctionnalités. Chaque bloc ne fait rien si la page n'a pas l'élément qu'il vise.
 (function () {
   // Au téléphone, un film qui a une version verticale (data-vertical) la prend, avec son affiche. Même seuil que
@@ -790,6 +816,14 @@
 // console lui passe ce choix (`accord`) et d'où vient la visite (`src`). Un accord plus ancien vaut encore ici, mais ne
 // couvre pas l'inscription : il ne voyage pas, et la console ne pose pas la question : le clic qui crée l'espace y vaut accord (`web/lib/mesure.ts`).
 (function () {
+  // Le site d'avant une page suivie dans une autre langue (plus haut), ou « direct ». Lu, puis retiré de l'adresse : copiée, elle
+  // attribuerait les visites suivantes à ce site.
+  var DEPUIS = new URLSearchParams(location.search).get('depuis');
+  if (DEPUIS) try {
+    var propre = new URL(location.href);
+    propre.searchParams.delete('depuis');
+    history.replaceState(history.state, '', propre.pathname + propre.search + propre.hash);
+  } catch (e) {}
   // Les identifiants, publics par nature (la vitrine n'a aucune variable).
   var PIXEL = '430064039366684', GA = 'G-F4KVJ1Z8MR';
   var pied = document.querySelector('[data-cookies]');
@@ -864,7 +898,7 @@
   var provenance = function () {
     try { var g = sessionStorage.getItem(PROVENANCE); if (g) return g; } catch (e) {}
     var q = new URLSearchParams(location.search), avant = '';
-    try { avant = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    try { avant = DEPUIS || (document.referrer ? new URL(document.referrer).hostname : ''); } catch (e) {}
     var utm = ['utm_source', 'utm_medium', 'utm_campaign'].map(function (n) { return q.get(n); }).filter(Boolean).join('/');
     var v = ((utm || (q.get('fbclid') ? 'facebook' : '') || (avant === location.hostname ? 'site' : avant) || 'direct') + ' | ' + location.pathname).slice(0, 200);
     if (actif.mesure) try { sessionStorage.setItem(PROVENANCE, v); } catch (e) {}
@@ -887,7 +921,10 @@
     // La même visite de la vitrine à la console : gtag ajoute `_gl` au lien, que le cadre de la console relit.
     gtag('set', 'linker', { domains: [CONSOLE] });
     gtag('js', new Date());
-    gtag('config', GA, { allow_google_signals: false, allow_ad_personalization_signals: false });
+    var reglages = { allow_google_signals: false, allow_ad_personalization_signals: false };
+    // Arrivé par le changement de langue : sans ceci, Google ne verrait que notre site avant celui-ci.
+    if (DEPUIS) reglages.page_referrer = DEPUIS === 'direct' ? '' : 'https://' + DEPUIS + '/';
+    gtag('config', GA, reglages);
     var s = document.createElement('script');
     s.async = true;
     s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA;
