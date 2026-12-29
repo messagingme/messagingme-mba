@@ -2,7 +2,7 @@
 description: Poser une bulle WhatsApp sur votre site : la créer, choisir son message pré-rempli et qui répond, puis coller la balise sur vos pages.
 ecran: widgets
 source_section: Widget WhatsApp (menu Tools > Widget WhatsApp)
-source_empreinte: da1b66
+source_empreinte: e0bdb5
 publique: oui
 rubrique: parler-aux-clients
 rang: 7
