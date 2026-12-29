@@ -134,13 +134,4 @@ describe.skipIf(!url)('les comptes : l’offre d’un espace ajouté est celle d
     expect(def).toContain('(compte_id, compte_ajoute_le, id)');
     expect(def).toContain('WHERE (compte_id IS NOT NULL)');
   });
-
-  it('une campagne peut être en pause pour un numéro gelé, et les sept autres motifs restent', async () => {
-    const def = (await pool.query<{ d: string }>(
-      `select pg_get_constraintdef(oid) as d from pg_constraint where conname = 'campaigns_pause_reason_check'`,
-    )).rows[0]?.d ?? '';
-    for (const motif of ['debit', 'qualite', 'hors_horaires', 'numero_delie', 'numero_suspendu', 'credit_whatsapp_epuise', 'ligne_credit_inactive', 'numero_gele']) {
-      expect(def).toContain(`'${motif}'`);
-    }
-  });
 });

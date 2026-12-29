@@ -8,7 +8,8 @@
 --   au-dela de la formule se calcule de ce rang et ne s ecrit nulle part.
 -- tenants.entreprise_numeros : le nombre de numeros regle dans /ops pour une Entreprise ; vide = sans limite.
 -- users.membre_du_compte : l acces qu un membre du compte tient dans un espace ajoute (il n y occupe aucune place).
--- campaigns_pause_reason_check : un motif de plus, numero_gele. Meme nom, relu en base avant d etre remplace.
+-- Le motif de pause d un numero gele n est PAS ici : le CHECK des pauses porte exactement les motifs du code
+--   (tests/numero-suspendu.test.ts), il arrivera donc avec le code qui pose ce motif, dans sa propre migration.
 --
 -- LES FONCTIONS. offre_propre_de_l_espace est le corps de offre_de_l_espace tel que la 0389 l a laisse, recopie sans y toucher.
 -- offre_de_l_espace rend desormais l offre propre du PRINCIPAL : ce qu un espace ajoute a en propre (abonnement, essai, offre
@@ -19,17 +20,12 @@
 -- rien effacer d autre. La suppression d un espace depuis /ops ne rencontre donc aucun refus.
 --
 -- A APPLIQUER AVANT LE CODE (migration=avant) : l ancien code ne lit aucune de ces colonnes et appelle offre_de_l_espace sous
--- la meme signature. Tables petites en production (releve du 2026-12-29 : tenants 107 lignes, users 148, campaigns 1 497) :
--- chaque instruction est immediate. L ordre va de la table la moins lue a la plus lue, pour ne jamais tenir tenants pendant
--- qu on attend un autre verrou. Au-dela de 5 s d attente d un verrou, la migration echoue et se rejoue.
+-- la meme signature. Tables petites en production (releve du 2026-12-29 : tenants 107 lignes, users 148) : chaque
+-- instruction est immediate. users passe avant tenants, la plus lue, pour ne jamais tenir tenants pendant qu on attend
+-- un autre verrou. Au-dela de 5 s d attente d un verrou, la migration echoue et se rejoue.
 -- RETOUR A UNE IMAGE D AVANT : sans effet tant qu aucun espace n a de compte_id. Sinon, vider d abord la colonne
 --   (update tenants set compte_id = null, compte_ajoute_le = null) : chaque espace ajoute redevient un espace seul.
 set local lock_timeout = '5s';
-
-alter table campaigns drop constraint if exists campaigns_pause_reason_check;
-alter table campaigns add constraint campaigns_pause_reason_check
-  check (pause_reason in ('debit', 'qualite', 'hors_horaires', 'numero_delie', 'numero_suspendu', 'credit_whatsapp_epuise',
-                          'ligne_credit_inactive', 'numero_gele'));
 
 alter table users add column if not exists membre_du_compte boolean not null default false;
 
