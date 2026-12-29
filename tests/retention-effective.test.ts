@@ -145,7 +145,7 @@ describe('la purge porte la MEME regle que retentionEffective', () => {
     // Spec Solo (2026-12-16) : le Solo y entre avec sa propre branche.
     expect(RETENTION).toContain("in ('base', 'solo', 'pro', 'business')");
     expect(RETENTION).toContain('${BASE_DEPUIS_SQL}');
-    expect(RETENTION).toContain('greatest(t.entreprise_quittee_le, t.business_quitte_le');
+    expect(RETENTION).toContain('greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le');
   });
 
   it('🔴 relecture de B : la descente du Pro compte la fin de son dernier Pro, sinon un Pro qui revient d une Free en grace est purge sans grace', () => {
@@ -154,6 +154,10 @@ describe('la purge porte la MEME regle que retentionEffective', () => {
     const pro = descenteDepuisSql('o').split("when 'pro' then")[1]!.split("when 'business'")[0]!;
     expect(pro).toContain('max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id');
     expect(pro).toContain('t.business_quitte_le');
+  });
+
+  it('🔴 2026-12-29 : la creation date aussi le Pro et le Solo, sinon payer dans ses trente premiers jours efface l historique importe', () => {
+    for (const o of ['pro', 'solo']) expect(descenteDepuisSql('o').split(`when '${o}' then`)[1]!.split(/when '|\bend\b/)[0]!, o).toContain('greatest(t.created_at,');
   });
 
   it('🔴 relecture de A : l entree en Free compte la sortie du Business, sinon un Business retire est purge sans grace', () => {

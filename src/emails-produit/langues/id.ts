@@ -406,6 +406,16 @@ export const ID: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Lihat paket',
     },
+    conversations_bientot_effacees: {
+      sujet: '{{conversations}} percakapan akan dihapus dari Messaging Me dalam {{horizon}} hari',
+      corps: [
+        'Halo,',
+        'Setidaknya {{conversations}} percakapan di ruang kerja {{espace}} akan dihapus dari Messaging Me dalam {{horizon}} hari ke depan: paket Free menyimpan percakapan selama {{conservation}} hari setelah pesan terakhirnya.',
+        'Beralihlah ke Pro sekarang dan percakapan itu tetap tersimpan: riwayat bertahan {{conservation_pro}} hari, di Inbox maupun untuk AI dan alat Anda, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+        'Kontak Anda tetap ada, dan jika Anda juga memakai WhatsApp di ponsel, tidak ada yang dihapus di sana.',
+      ].join('\n\n'),
+      bouton: 'Simpan percakapan saya',
+    },
     limite_contacts_80: {
       sujet: 'Anda mendekati batas kontak',
       corps: [

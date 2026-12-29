@@ -5557,6 +5557,10 @@ boîte par sous-menu.
     qui remplace celle de 100 % (une fois à chaque franchissement) : le nombre de contacts, combien en supprimer pour
     revenir à la limite, en le demandant à Claude, et que ces suppressions ne sont pas limitées par jour tant que
     l'espace dépasse ;
+  - en offre Free, au moins cinq conversations qui s'effacent dans les sept jours (l'offre Free garde une conversation 30
+    jours après son dernier message) : combien au moins, que l'offre Pro les garde 60 jours, son prix, et que ni les contacts ni
+    le téléphone ne sont touchés. Une fois tous les trente jours au plus, et seulement pour des conversations que le Pro
+    garderait ;
   - un espace Free, Pro ou Business plein, un nouveau client qui a écrit et n'est pas entré (une fois par jour au plus,
     quel que soit le nombre de clients écartés) : passer à l'offre supérieure, ou supprimer des contacts en le demandant
     à Claude ; un espace Business plein, la même alerte, qui propose le pack de 1 000 contacts (20 € HT par mois) tant

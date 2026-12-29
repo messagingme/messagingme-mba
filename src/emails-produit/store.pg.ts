@@ -2,9 +2,11 @@ import type { Pool } from 'pg';
 import { BOUNDS_CTE, STATS_TZ } from '../stats/range';
 import { TYPES_OUVERTURE } from '../stats/performance';
 import { FENETRE_JOURS } from './accompagnement';
+import { dureeConservationSql } from '../inbox/retention';
 import { roleAdminEffectifSql } from '../offres/membres';
+import { DROITS, GRACE_RETOUR_BASE_JOURS } from '../offres/offres';
 import { langueOuFrancais, type Langue as LangueDePersonne } from '../../web/lib/partage/langues';
-import { CLES_TRANSFERT, type CategorieCoupable, type Langue, type TexteEmail } from './catalogue';
+import { CLES_TRANSFERT, type CategorieCoupable, type CleEmail, type Langue, type TexteEmail } from './catalogue';
 
 /**
  * LE STORE DES E-MAILS DU PRODUIT (migration 0234). 🔴 Chaque requête qui touche le journal d'un espace porte
@@ -342,6 +344,46 @@ export class PgEmailsProduitStore {
       [tenantId, [...CLES_TRANSFERT]],
     );
     return res.rows[0]?.n ?? 0;
+  }
+
+  /**
+   * Les espaces Free dont au moins `minimum` conversations s'effacent dans les `horizonJours` jours, et combien (tous espaces :
+   * le balayage ne rend que des identifiants et un compte). 🔴 LA RÈGLE EST CELLE DE LA PURGE (`dureeConservationSql`), jugée à la
+   * fin de l'horizon : la grâce d'un espace neuf ou revenu en Free, son réglage et le défaut de l'instance compris.
+   * 🔴 Ne sont comptées que les conversations que le Pro garderait, puisque l'e-mail le promet : ni celles qui ont dépassé sa
+   * durée, ni celles d'un espace qui a réglé une durée plus courte que la sienne. Un fil de test ne compte pas. Ni agence, ni
+   * marchand (ils n'achètent pas nos offres ici), ni espace en cours de suppression, ni espace déjà prévenu sous `cle` depuis
+   * moins de `silenceJours` jours.
+   */
+  async effacementsProches(p: { cle: CleEmail; instance: number; horizonJours: number; silenceJours: number; minimum: number }):
+  Promise<Array<{ tenantId: string; conversations: number }>> {
+    // Le levier d'urgence de la purge : plus rien ne s'efface, nulle part.
+    if (p.instance <= 0) return [];
+    const horizon = 'now() + make_interval(days => $7::int)';
+    const res = await this.pool.query<{ tenant_id: string; n: number }>(
+      `with durees as materialized (
+         select t.id as tenant_id,
+                ${dureeConservationSql({ instance: '$1', grace: '$2', base: '$3', solo: '$4', pro: '$5', business: '$6', le: `(${horizon})` })} as jours
+           from tenants t
+           left join tenant_settings ts on ts.tenant_id = t.id
+          where offre_de_l_espace(t.id) = 'base' and t.status <> 'locked' and t.agence_id is null and ${PAS_UNE_AGENCE_SQL}
+            and (coalesce(ts.conversation_retention_days, 0) <= 0 or ts.conversation_retention_days >= $5::int)
+            and not exists (select 1 from emails_produit_envois e
+                             where e.tenant_id = t.id and e.cle = $8 and e.cree_le > now() - make_interval(days => $9::int))
+       )
+       select d.tenant_id, count(*)::int as n
+         from durees d
+         join conversations cv on cv.tenant_id = d.tenant_id
+        where d.jours = $3::int and not cv.is_test
+          and cv.last_message_at < ${horizon} - make_interval(days => $3::int)
+          and cv.last_message_at >= ${horizon} - make_interval(days => $5::int)
+        group by d.tenant_id
+       having count(*) >= $10::int
+        order by d.tenant_id`,
+      [Math.floor(p.instance), GRACE_RETOUR_BASE_JOURS, DROITS.base.limites.conservationJours, DROITS.solo.limites.conservationJours,
+        DROITS.pro.limites.conservationJours, DROITS.business.limites.conservationJours, p.horizonJours, p.cle, p.silenceJours, p.minimum],
+    );
+    return res.rows.map((r) => ({ tenantId: r.tenant_id, conversations: r.n }));
   }
 
   /** Tous les espaces, pour le balayage des limites (chacun relu ensuite dans son espace). */

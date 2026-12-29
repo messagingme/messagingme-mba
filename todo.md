@@ -81,6 +81,15 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
     lectures par espace et par passage, et un journal `email_produit_sans_destinataire` par passage pour un espace sans
     administrateur ;
   - une heure réglée par `/ops` n'envoie aucun e-mail quand elle est atteinte : aucun texte ne dit ce plafond-là.
+- **L'e-mail avant l'effacement des conversations, ce qui reste** (2026-12-29, `src/emails-produit/effacement.ts`) :
+  - un espace qui ne perd jamais cinq conversations dans la même semaine n'est pas prévenu ;
+  - les conversations déjà plus vieilles que la durée du Pro s'effacent sans être comptées (un historique importé) : l'e-mail
+    dit « au moins » ;
+  - un espace sans administrateur connecté laisse un journal `email_produit_sans_destinataire` par heure, comme les plafonds
+    d'appels ;
+  - `essai_rappel`, `essai_fini`, leurs voisins des agences, `BandeauEssai.tsx`, `EssaiTermine.tsx` et la fiche « Choisir
+    mon offre » (et ses jumelles) disent « rien n'est effacé » au retour en Free : vrai ce jour-là, plus trente jours
+    après. À reformuler avec le prochain lot qui touche ces textes.
 - **La reprise des e-mails du produit enfile d'un coup tout ce qui attend** (`emails-produit-reprise`, vu le 2026-12-28 sur
   l'annonce) : au-delà de dix envois dans la même seconde, Resend refuse le surplus en 429, et le réessai n'arrive que cinq
   minutes plus tard. Sans conséquence à ce volume ; à espacer avant un envoi à plusieurs dizaines de destinataires.

@@ -7051,8 +7051,18 @@ sécurité : c'est un levier commercial, et une route ouverte à tort ne fuit au
     `GRACE_RETOUR_BASE_JOURS` (30) après l'entrée en Base, `BASE_DEPUIS_SQL` : la création de l'espace, la fin de son
     dernier Pro, ou sa sortie de l'Entreprise (`tenants.entreprise_quittee_le`, migration 0221, posée par
     `PgOffresStore.ecrireEntreprise` au seul passage de l'Entreprise à la Base). Avant, et hors Base, la règle d'avant :
-    le réglage de l'espace, sinon le défaut. Changer d'offre ne purge donc jamais sur le coup. L'écran de synthèse
+    le réglage de l'espace, sinon le défaut. Changer d'offre ne purge donc jamais sur le coup, payer dans les trente jours
+    de sa création non plus : `descenteDepuisSql` compte la création pour le Pro et le Solo aussi. L'écran de synthèse
     (`conversation-stats.pg.ts`) lit la même règle. Le levier d'urgence (`CONVERSATION_RETENTION_DAYS=0`) gagne sur tout.
+    🔴 **L'e-mail `conversations_bientot_effacees` prévient avant** (`src/emails-produit/effacement.ts`, balayage
+    `emails-produit-effacement`, toutes les heures) : un espace Free dont au moins cinq conversations s'effacent dans les
+    sept jours, une fois tous les trente jours au plus (le journal des envois tient le silence). Il juge par
+    `dureeConservationSql` à la fin des sept jours (`le`), donc par la règle de la purge, grâce et réglage compris ; un
+    test joue la vraie purge une semaine plus tard et compare. Il ne nomme que le Pro (le Solo garde aussi longtemps que
+    la Free) et ne compte que ce que le Pro garderait : ni une conversation déjà plus vieille que sa durée (d'où son « au
+    moins »), ni un espace qui a réglé une durée plus courte que la sienne. Un envoi ignoré (modèle coupé dans `/ops`) ou en
+    échec fait taire l'espace comme un envoi parti. Ni agence, ni marchand, ni espace verrouillé. Changer la conservation du
+    Solo ou du Pro dans la grille oblige à relire son texte.
 
 🔴 **LE RÔLE ADMIN SE POSE AU MONTAGE, ET `forbidNonAdmin` NE VIT QUE LÀ OÙ UN AGENT PASSE LA GARDE** (lot 3 de
 l'audit ponytail, 2026-09-26). Un module monté sur `g.admin` (`[requireAuth, makeRequireRole(['admin'])]`)

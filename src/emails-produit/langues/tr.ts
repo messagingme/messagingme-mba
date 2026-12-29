@@ -406,6 +406,16 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
     },
+    conversations_bientot_effacees: {
+      sujet: '{{conversations}} konuşma {{horizon}} gün içinde Messaging Me’den silinecek',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanındaki en az {{conversations}} konuşma önümüzdeki {{horizon}} gün içinde Messaging Me’den silinecek: Free planı bir konuşmayı son mesajından sonra {{conservation}} gün saklar.',
+        'Hemen Pro planına geçin, konuşmalarınız kalsın: geçmiş {{conservation_pro}} gün boyunca hem Inbox’ta hem de yapay zekânız ve araçlarınız için saklanır; aylık KDV hariç {{prix_pro}}.',
+        'Kişileriniz kalır; WhatsApp’ı telefonunuzda da kullanıyorsanız orada hiçbir şey silinmez.',
+      ].join('\n\n'),
+      bouton: 'Konuşmalarımı sakla',
+    },
     limite_contacts_80: {
       sujet: 'Kişi sınırınıza yaklaştınız',
       corps: [

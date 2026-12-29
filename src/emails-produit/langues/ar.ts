@@ -406,6 +406,17 @@ export const AR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'عرض الباقات',
     },
+    conversations_bientot_effacees: {
+      // Le nombre après deux-points : l'accord du nom change avec lui (3 à 10, puis 11 et plus).
+      sujet: 'محادثات ستُحذف من Messaging Me خلال {{horizon}} أيام، وعددها: {{conversations}}',
+      corps: [
+        'مرحبًا،',
+        'ستُحذف محادثات من مساحة العمل {{espace}} في Messaging Me خلال {{horizon}} أيام، وعددها {{conversations}} على الأقل. تحتفظ باقة Free بالمحادثة لمدة {{conservation}} يومًا بعد آخر رسالة فيها.',
+        'انتقل إلى Pro الآن لتحتفظ بها: يبقى السجل {{conservation_pro}} يومًا، في Inbox وكذلك لأداة الذكاء الاصطناعي وأدواتك الأخرى، مقابل {{prix_pro}} شهريًا دون ضريبة القيمة المضافة.',
+        'تبقى جهات اتصالك كما هي، وإذا كنت تستخدم WhatsApp على هاتفك أيضًا فلن يُحذف منه شيء.',
+      ].join('\n\n'),
+      bouton: 'الاحتفاظ بمحادثاتي',
+    },
     limite_contacts_80: {
       sujet: 'أنت قريب من حد جهات الاتصال',
       corps: [

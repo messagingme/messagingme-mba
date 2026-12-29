@@ -213,6 +213,7 @@ import { PgOffresStore } from './offres/offre.pg';
 import { creerRealignementDesAudiences } from './mba/audience';
 import { moisDeParis } from './offres/compteurs';
 import { PERIODE_BALAYAGE_APPELS_MS, balayerAppels } from './emails-produit/appels';
+import { balayerEffacements } from './emails-produit/effacement';
 import { PgPlafondEspaceStore } from './auth/plafond-espace.pg';
 import { FILE_EMAILS_PRODUIT } from './emails-produit/emission';
 import { FILE_CONVERSIONS_META } from './pub/conversions-meta';
@@ -1692,6 +1693,16 @@ export async function demarrerWorker(): Promise<void> {
     alerterEquipe: async (texte) => { alert(`appels:${texte}`, texte); },
     pageOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,
   }), { enEchec: echecDeBalayage('emails-produit-appels', 'sweeper:emails-produit-appels') });
+  /**
+   * Des conversations d'un espace Free s'effacent dans la semaine (2026-12-29) : l'e-mail part avant, avec la formule qui les
+   * garde. Toutes les heures, comme la purge dont il lit la règle et le défaut de l'instance (`src/emails-produit/effacement.ts`).
+   */
+  taches.programmer('emails-produit-effacement', 60 * 60_000, () => balayerEffacements({
+    proches: (p) => emailsProduit.effacementsProches(p),
+    instance: config.CONVERSATION_RETENTION_DAYS,
+    emettre: (e) => emetteurEmails.emettre(e),
+    pageOffre: `${config.APP_URL.trim().replace(/\/+$/, '')}/offre`,
+  }), { enEchec: echecDeBalayage('emails-produit-effacement', 'sweeper:emails-produit-effacement') });
   /**
    * L'accompagnement (lot 7, livraison C) : la bienvenue, les trois relances et le récapitulatif de la semaine du Free.
    * Des e-mails `commercial`, que la désinscription coupe. Toutes les trente minutes ; chacun a son occasion en base.

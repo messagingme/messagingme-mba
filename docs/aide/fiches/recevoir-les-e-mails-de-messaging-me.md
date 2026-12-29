@@ -1,6 +1,6 @@
 ---
 source_section: Les e-mails de Messaging Me aux administrateurs | Le suivi après séance
-source_empreinte: 49b3ef | 8b84d7
+source_empreinte: a04290 | 8b84d7
 ---
 # Les e-mails que Messaging Me vous envoie
 
@@ -24,7 +24,9 @@ réponses à vos clients comprises, votre solde conservé. Le numéro fourni sus
 avant sa libération, sa libération, et la suite du numéro quand votre offre Pro se termine. En offre Free, 80 % puis
 100 % des modèles du mois et de vos contacts, ceux qui vous ont écrit les premiers compris : l'alerte de 100 % propose
 de passer en Pro. Au-delà de votre limite de contacts (au retour en formule Free après la formule Pro, par exemple), une alerte vous
-dit combien en supprimer pour y revenir, en le demandant à Claude. Quand votre espace Free, Pro ou Business est plein
+dit combien en supprimer pour y revenir, en le demandant à Claude. Toujours en offre Free, quand au moins cinq conversations s'effacent dans
+les sept jours, un e-mail vous le dit avant, une fois tous les trente jours au plus : l'offre Pro les garde 60 jours, et rien
+n'est effacé dans l'application WhatsApp de votre téléphone. Quand votre espace Free, Pro ou Business est plein
 et qu'un nouveau client vous écrit, un e-mail vous dit que son message n'est pas entré, une fois par jour au plus. En
 offres Pro et Business, 80 % puis 100 % de vos contacts, ceux qui vous ont écrit les premiers compris : l'alerte du Pro
 renvoie au Business ; celle du Business, comme l'e-mail de son espace plein, propose d'ajouter 1 000 contacts pour 20 € HT

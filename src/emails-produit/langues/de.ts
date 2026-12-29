@@ -406,6 +406,16 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
     },
+    conversations_bientot_effacees: {
+      sujet: '{{conversations}} Unterhaltungen werden innerhalb von {{horizon}} Tagen aus Messaging Me gelöscht',
+      corps: [
+        'Guten Tag,',
+        'Mindestens {{conversations}} Unterhaltungen des Arbeitsbereichs {{espace}} werden in den nächsten {{horizon}} Tagen aus Messaging Me gelöscht: Der Free-Tarif bewahrt eine Unterhaltung nach ihrer letzten Nachricht noch {{conservation}} Tage lang auf.',
+        'Wechseln Sie jetzt zu Pro, und Sie behalten sie: Der Verlauf bleibt {{conservation_pro}} Tage erhalten, in der Inbox ebenso wie für Ihre KI und Ihre Tools, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+        'Ihre Kontakte bleiben, und wenn Sie WhatsApp auch auf Ihrem Telefon nutzen, wird dort nichts gelöscht.',
+      ].join('\n\n'),
+      bouton: 'Meine Unterhaltungen behalten',
+    },
     limite_contacts_80: {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [

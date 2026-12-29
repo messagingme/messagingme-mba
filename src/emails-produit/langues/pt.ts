@@ -406,6 +406,16 @@ export const PT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Ver os planos',
     },
+    conversations_bientot_effacees: {
+      sujet: '{{conversations}} conversas serão apagadas da Messaging Me nos próximos {{horizon}} dias',
+      corps: [
+        'Olá,',
+        'Pelo menos {{conversations}} conversas do espaço {{espace}} serão apagadas da Messaging Me nos próximos {{horizon}} dias: o plano Free guarda uma conversa por {{conservation}} dias após a última mensagem.',
+        'Passe para o Pro agora e você as mantém: o histórico fica por {{conservation_pro}} dias, na Inbox e também para sua IA e suas ferramentas, por {{prix_pro}} sem impostos por mês.',
+        'Seus contatos ficam e, se você também usa o WhatsApp no celular, nada é apagado lá.',
+      ].join('\n\n'),
+      bouton: 'Manter minhas conversas',
+    },
     limite_contacts_80: {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [

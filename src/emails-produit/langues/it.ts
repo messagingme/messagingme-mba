@@ -406,6 +406,16 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Vedi i piani',
     },
+    conversations_bientot_effacees: {
+      sujet: '{{conversations}} conversazioni verranno cancellate da Messaging Me entro {{horizon}} giorni',
+      corps: [
+        'Buongiorno,',
+        'Almeno {{conversations}} conversazioni dello spazio {{espace}} verranno cancellate da Messaging Me nei prossimi {{horizon}} giorni: il piano Free conserva una conversazione per {{conservation}} giorni dopo l’ultimo messaggio.',
+        'Passi subito a Pro e le conserva: la cronologia resta {{conservation_pro}} giorni, nell’Inbox e anche per la sua IA e i suoi strumenti, a {{prix_pro}} al mese, IVA esclusa.',
+        'I suoi contatti restano e, se usa WhatsApp anche sul telefono, lì non viene cancellato nulla.',
+      ].join('\n\n'),
+      bouton: 'Conservare le mie conversazioni',
+    },
     limite_contacts_80: {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [

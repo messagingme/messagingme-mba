@@ -130,6 +130,11 @@ const LIMITE_APPELS_HEURE: Variable = { description: 'Le plafond d’appels par 
 const LIMITE_APPELS_HEURE_SOLO: Variable = { description: 'Le plafond d’appels par heure de la formule Solo', forme: 'texte', exemple: '250' };
 const LIMITE_APPELS_HEURE_DE_LA_FORMULE: Variable = { description: 'Le plafond d’appels par heure de la formule de l’espace', forme: 'texte', exemple: '250' };
 const LIMITE_APPELS_HEURE_PRO: Variable = { description: 'Le plafond d’appels par heure de l’offre Pro', forme: 'texte', exemple: '1 000' };
+/** L'effacement à venir (2026-12-29) : ce que le Pro garderait, et les durées des deux formules, lues dans la grille. */
+const CONVERSATIONS_A_EFFACER: Variable = { description: 'Les conversations qui s’effacent dans les jours qui viennent et que le Pro garderait', forme: 'texte', exemple: '10' };
+const HORIZON_EFFACEMENT: Variable = { description: 'Le nombre de jours que regarde l’e-mail', forme: 'texte', exemple: '7' };
+const CONSERVATION_FREE: Variable = { description: 'Le nombre de jours que l’offre Free garde une conversation après son dernier message', forme: 'texte', exemple: '30' };
+const CONSERVATION_PRO: Variable = { description: 'Le même nombre de jours en Pro', forme: 'texte', exemple: '60' };
 const BOUTIQUE_SHOPIFY: Variable = { description: 'Le domaine de la boutique Shopify branchée', forme: 'texte', exemple: 'ma-boutique.myshopify.com' };
 const LIEN_INTEGRATIONS: Variable = { description: 'La page Intégrations de la console', forme: 'lien', exemple: 'https://console.messagingme.app/integrations' };
 const BOUTIQUE_WOO: Variable = { description: 'L’adresse de la boutique WooCommerce branchée', forme: 'texte', exemple: 'https://ma-boutique.fr' };
@@ -1375,6 +1380,42 @@ export const CATALOGUE = [
           + 'The {{espace}} workspace has reached the {{limite_heure}} API calls the Solo plan allows per hour. Calls are refused until the next hour.\n\n'
           + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  // L'effacement des conversations (2026-12-29). 🔴 Le Solo n'y est pas nommé : il garde les conversations aussi longtemps que la
+  // Free. Le nombre ne compte que celles que le Pro garderait (`PgEmailsProduitStore.effacementsProches`) : « au moins », parce qu'un
+  // historique importé peut en perdre de plus vieilles, que le Pro effacerait aussi.
+  {
+    cle: 'conversations_bientot_effacees',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Offre Free : des conversations s’effacent bientôt',
+    quand: 'Au moins cinq conversations d’un espace Free s’effacent dans les sept jours, et le Pro les garderait. Au plus une fois tous les trente jours.',
+    variables: {
+      conversations: CONVERSATIONS_A_EFFACER, horizon: HORIZON_EFFACEMENT, conservation: CONSERVATION_FREE, conservation_pro: CONSERVATION_PRO,
+      prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE,
+    },
+    textes: {
+      fr: {
+        sujet: '{{conversations}} conversations s’effacent de Messaging Me dans les {{horizon}} jours',
+        corps: 'Bonjour,\n\n'
+          + 'Au moins {{conversations}} conversations de l’espace {{espace}} s’effacent de Messaging Me dans les {{horizon}} prochains jours : l’offre Free '
+          + 'garde une conversation {{conservation}} jours après son dernier message.\n\n'
+          + 'Passez en Pro dès maintenant et vous les gardez : l’historique y reste {{conservation_pro}} jours, dans l’Inbox comme pour votre IA et vos outils, '
+          + 'pour {{prix_pro}} HT par mois.\n\n'
+          + 'Vos contacts restent, et si vous utilisez aussi WhatsApp sur votre téléphone, rien n’y est effacé.',
+        bouton: { libelle: 'Garder mes conversations', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: '{{conversations}} conversations will be deleted from Messaging Me within {{horizon}} days',
+        corps: 'Hello,\n\n'
+          + 'At least {{conversations}} conversations in the {{espace}} workspace will be deleted from Messaging Me within the next {{horizon}} days: the Free '
+          + 'plan keeps a conversation for {{conservation}} days after its last message.\n\n'
+          + 'Upgrade to Pro now and you keep them: the history stays for {{conservation_pro}} days, in the Inbox and for your AI and your tools, '
+          + 'for {{prix_pro}} excl. VAT a month.\n\n'
+          + 'Your contacts stay, and if you also use WhatsApp on your phone, nothing is deleted there.',
+        bouton: { libelle: 'Keep my conversations', lien: '{{lien_offre}}' },
       },
     },
   },
