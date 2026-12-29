@@ -2436,6 +2436,12 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   ⚠️ **Sécurité** : seules les images s'affichent. Un document, même annoncé comme une image par son
   expéditeur, se télécharge toujours et ne s'ouvre jamais dans la console. Taille maximale d'une pièce jointe
   ouverte depuis la console : 25 Mo, au-delà l'écran dit la taille.
+- ✅ **UN MESSAGE QUE WHATSAPP NE TRANSMET PAS NE RESTE PLUS SANS RÉPONSE** (2026-12-29, en production). WhatsApp annonce
+  parfois un message sans donner son contenu, souvent le tout premier d'un contact. La conversation affiche
+  « [illisible] », et l'agent IA qui la tient demande au contact de le réécrire, dans sa langue ; avant, il ne disait rien.
+  Une fiche de contact partagée affiche « [contacts] », une commande du catalogue « [commande] ». Plusieurs photos envoyées ensemble
+  n'ajoutent plus de message vide devant les photos. Un contact qui change de numéro, qui modifie ou qui supprime un message
+  ne fait plus partir ni le message d'accueil, ni une automation, ni une réponse de l'agent.
 - ✅ **« JE M'EN OCCUPE » : UN AGENT PREND UNE CONVERSATION DU POT COMMUN** (2026-09-19, déployé le jour
   même, essai réel à faire). Réglage dans **Paramètres**, à la main des **admins et des managers** :
   « Les agents peuvent prendre une conversation non affectée ». Activé, un agent voit **« Je m'en occupe »** sur

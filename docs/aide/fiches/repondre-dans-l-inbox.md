@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: 798859
+source_empreinte: fa7015
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -177,6 +177,9 @@ bouton « Ouvrir la conversation » crée le fil et vous y emmène. Un fil ouver
 **Quand un client envoie une photo ou un fichier**, la photo s'affiche dans la conversation et un document
 se télécharge sous le nom que le client lui a donné. WhatsApp ne garde ces pièces jointes que sept jours :
 passé ce délai, la conversation indique « Fichier expiré ».
+
+**Quand la conversation affiche « [illisible] »**, le client a envoyé un message que WhatsApp ne nous transmet pas.
+Demandez-lui de le réécrire. Si un agent IA tient la conversation, il le demande lui-même.
 
 **Quand un client cache son numéro**, WhatsApp ne vous le transmet pas. Sa conversation et sa fiche portent son nom
 WhatsApp et, à la place du téléphone, un identifiant WhatsApp qui commence par le code de son pays (par exemple

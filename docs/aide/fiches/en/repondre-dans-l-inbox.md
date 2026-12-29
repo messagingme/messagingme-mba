@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: ea7491
+traduit_de: 0a01c3
 ---
 # Reply to a customer in the Inbox
 
@@ -163,6 +163,9 @@ handle”, because nobody is waiting for a reply there; you find it in “All”
 **When a customer sends a photo or a file**, the photo is shown in the conversation and a document downloads under
 the name the customer gave it. WhatsApp only keeps these attachments for seven days: after that, the conversation
 says “File expired”.
+
+**When the conversation shows “[illisible]”** (unreadable), the customer sent a message that WhatsApp does not pass on
+to us. Ask them to write it again. If an AI agent is handling the conversation, it asks them itself.
 
 **When a customer hides their number**, WhatsApp does not pass it on to you. Their conversation and record show
 their WhatsApp name and, instead of the phone number, a WhatsApp ID that starts with their country code (for example
