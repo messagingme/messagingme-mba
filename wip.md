@@ -22,12 +22,12 @@
 
 « Préviens-moi quand un client m'écrit », dit à ChatGPT : il s'abonne aux messages reçus par `/mcp` et une tâche se réveille à chacun, sans que
 personne ne rappelle `wait_for_messages` (plan `docs/superpowers/plans/2026-12-28-evenements-mcp.md`). Réservé à partir du Pro (Julien, 2026-12-28),
-et derrière `MCP_EVENEMENTS_ESPACES`. Reste, dans cet ordre :
-- la fin de l'essai réel (459) : ChatGPT s'abonne et prévient, fermé ; restent la réponse qu'il envoie seul, deux messages rapprochés, la révocation,
-  et la phrase naturelle à rejouer ;
+et derrière `MCP_EVENEMENTS_ESPACES`. L'essai réel (459) est passé le 2026-12-29 : une phrase naturelle abonne ChatGPT, qui répond seul au client sur
+WhatsApp. Reste :
 - l'ouverture aux espaces Pro et plus, une fois la relecture du plugin par OpenAI finie, avec ce qui n'est PAS encore écrit : la fiche d'aide
   « Brancher Messaging Me dans ChatGPT », les tarifs du site, la FAQ du plugin, la recette de l'IA, la fiche de l'annuaire, la limite dans la vue de
-  l'offre (`limitesVue`), et « Applications autorisées », qui appelle encore l'abonnement « un webhook » (`web/lib/oauth.ts`).
+  l'offre (`limitesVue`), et « Applications autorisées », qui appelle encore l'abonnement « un webhook » (`web/lib/oauth.ts`). La fiche dit deux choses
+  vues à l'essai : demander de prévenir ET de répondre dans la même phrase, et qu'un répondeur automatique qui tient le fil répond avant l'IA.
 
 ## L'ENVIE DE SOLO À L'INSCRIPTION (EN PRODUCTION LE 2026-12-27 ; RESTENT LA RELECTURE EN BASE ET L'ESSAI RÉEL)
 
