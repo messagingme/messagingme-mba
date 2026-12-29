@@ -3076,8 +3076,8 @@ phrase ce qu'elle veut faire sur WhatsApp ; le CSM regarde l'espace, propose des
 construit avec elle, écran par écran. Il le dit à l'ouverture d'une séance : c'est une IA, et ce qu'il propose se relit
 avant d'être mis en ligne.
 
-- **Qui y a droit** : les administrateurs d'un espace dont l'offre a les assistants de configuration (formule Pro, essai
-  compris, et au-dessus). Free n'a pas la console, donc pas le panneau.
+- **Qui y a droit** : les administrateurs d'un espace dont l'offre a les assistants de configuration (dès la formule Solo, essai
+  compris). Free n'a pas la console, donc pas le panneau.
 - **Ce qu'il coûte** : Messaging Me offre 10 € d'accompagnement par espace, une fois pour toutes, essai compris. Au-delà,
   la séance continue sur le crédit IA de l'espace, au prix client de l'offre, avec les mêmes gardes que l'agent IA. Les
   essais de l'agent IA et l'import de sa connaissance, qu'il lance pour vous, se paient sur ce crédit dès le départ,
@@ -3311,7 +3311,8 @@ espace d'agence est gratuit.
   clients, chaque demande nommant le sien : lister ses clients et leur état, en créer un, régler son IA, relire son crédit, ce qu'il paie et l'historique, et faire
   chez lui tout ce que Claude fait dans un espace (connecter le numéro, écrire un modèle, monter un scénario, répondre, inviter). Ce qui change la
   facture (une formule, une ligne de crédit) ne se fait jamais d'ici : Claude donne une page où l'agence lit le prix et confirme. Une boutique
-  n'est ouverte que par son agence, et un lien donné par Claude s'ouvre dans la console du bon client.
+  n'est ouverte que par son agence, et un lien donné par Claude s'ouvre dans la console du bon client. Un numéro se relie toujours chez un client :
+  demandé pour l'agence elle-même, Claude demande pour lequel.
 - **Gérer ses clients par l'API** : une seule clé, créée dans l'espace de l'agence avec le droit « Gérer mes clients », liste les clients, en crée
   (en Free), et travaille chez chacun avec toute l'API, en nommant le client dans un en-tête. La documentation publique a sa page « Agences ».
 - **Le WhatsApp de l'agence elle-même** : elle se crée un client à son nom, à son tarif.

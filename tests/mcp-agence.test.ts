@@ -120,6 +120,19 @@ describe('🔴 L’isolation : l’espace servi est celui que la base rend', () 
     expect(vus).toEqual([{ nom: 'list_tags', espace: AGENCE, personne: PATRON, args: {} }]);
   });
 
+  it('🔴 un numéro ne se relie jamais à l’espace de l’agence : l’assistant demande pour quel client', async () => {
+    const vus = temoins();
+    const m = monter();
+    for (const nom of ['get_setup_state', 'start_whatsapp_connection', 'watch_whatsapp_connection']) {
+      const r = await m.appeler(nom, { client: 'agency' });
+      expect(r.structuredContent?.code, nom).toBe('invalid_args');
+      expect(JSON.stringify(r.content), nom).toMatch(/list_clients.*create_client/);
+    }
+    expect(vus).toEqual([]);
+    await m.appeler('start_whatsapp_connection', { client: CLIENT });
+    expect(vus.map((v) => v.espace)).toEqual([CLIENT]);
+  });
+
   it('rien ne se vend chez un client, et aucun accès durable ne s’y crée d’ici', async () => {
     const vus = temoins();
     const m = monter();

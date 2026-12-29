@@ -13,7 +13,7 @@ const WEB = join(process.cwd(), 'web');
 const EXCEPTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^app\/(developers\/(api|mcp)|tuto-hubspot|ops)\//, 'redirigé sous une adresse d’agence (web/next.config.mjs)'],
   [/^components\/(doc-api\/|CadrePublic|Ops|proposition\/)/, 'écrans de ces mêmes pages et de l’exploitation'],
-  [/^lib\/(doc-md|exemples-code|api-exemples|demarrer|arrivee|aide-pages|api\/propositions)\.ts$/, 'documentation, inscription et centre d’aide : pages redirigées ou liens masqués'],
+  [/^lib\/(doc-md|exemples-code|api-exemples|demarrer|arrivee|aide-pages|comment-faire|api\/propositions)\.ts$/, 'documentation, inscription et centre d’aide : pages redirigées ou liens masqués'],
   [/^app\/(login\/)?layout\.tsx$/, 'métadonnées choisies d’après le domaine ou l’hôte'],
   [/^components\/(Logo|AccueilBienvenue)\.tsx$/, 'notre nom seulement sans marque d’agence'],
   [/^lib\/marque(-contexte)?\.tsx?$/, 'le remplacement lui-même'],

@@ -87,7 +87,7 @@ test.describe('Ouvrir son agence', () => {
     const { ecritures } = await monter(page);
     await page.goto('/agence');
     await expect(page.getByTestId('agence-offre')).toContainText('gratuit');
-    await expect(page.getByTestId('agence-offre')).toContainText(/Il faut 15\s€ pour démarrer votre premier client en Solo, et rien si tous sont en Free/);
+    await expect(page.getByTestId('agence-offre')).toContainText(/15\s€ suffisent pour démarrer le premier en Solo, et jusqu’à 20 clients sont gratuits en Free/);
     const lignes = page.getByTestId('agence-grille').getByRole('row');
     await expect(lignes.nth(2)).toHaveText(/Solo\s*15\s€\s*10\s€/);
     await expect(lignes.nth(3)).toHaveText(/Pro\s*49\s€\s*30\s€/);
@@ -315,6 +315,9 @@ test.describe('Les quatre étapes de démarrage', () => {
     await page.goto('/clients');
     for (const cle of ['marque', 'credit', 'client', 'numero']) await expect(faite(page, cle)).toHaveAttribute('data-faite', 'non');
     await expect(page.getByTestId('demarrage-client')).toHaveCount(0);
+    await expect(page.getByTestId('demarrage-film')).toHaveAttribute('href', /\/aide\/lancer-mon-agence\/$/);
+    await expect(page.getByTestId('demarrage-guide-marque')).toHaveAttribute('href', /\/aide\/lancer-mon-agence\/#etape-2$/);
+    await expect(page.getByTestId('demarrage-guide-credit')).toHaveCount(0);
     await page.getByTestId('demarrage-marque').click();
     await page.waitForURL('**/clients/marque');
   });

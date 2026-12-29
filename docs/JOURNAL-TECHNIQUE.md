@@ -5,6 +5,28 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : la formation des agences, trois films, les captures, et un numéro que Claude reliait au mauvais endroit
+
+**Ce que Julien a demandé** : qu'une agence crée son espace puis ses clients sans nous. Les trois guides existaient (« Lancer mon
+agence », « Gérer les clients de mon agence », « Mettre un client en route »), en texte seul, et rien dans la console n'y menait.
+
+- **Trois films et trente captures**, en français et en anglais, sur la vraie console servie avec des données inventées
+  (`web/e2e/captures/agences-demo.ts`, que la page « Agences » de la vitrine partage). L'étape 1 de « Mettre un client en route » n'a pas de
+  capture : elle se passe avant le rendez-vous, hors de la console (`SANS_CAPTURE`).
+- **La console mène au guide** : « Pour démarrer » porte « Voir la vidéo », et l'étape en cours un « Comment faire » qui ouvre le
+  bon passage. Le menu « Aide » d'une page d'agence ouvrait l'accueil général du centre (`PAGES_AGENCE`, `web/lib/comment-faire.ts`).
+- **« Gérer les clients »** passe de quatorze paragraphes à six étapes numérotées, puis « Ce que vous payez » et « Aller plus loin ».
+- **L'écran d'ouverture d'une agence** disait « Tout mois entamé est dû » : c'est une page de vente, elle dit maintenant « vous arrêtez quand vous voulez,
+  sans engagement ». La règle exacte reste sur l'écran de facturation, dans l'aide et dans les conditions.
+- **« Se faire accompagner » disait « formule Pro »** : le CSM est ouvert dès le Solo (`FONCTIONS_PRO` lui sert aussi).
+
+**Ce qu'un essai réel a montré** : le jour où Julien a relié un numéro par Claude depuis l'espace de son agence, l'assistant a ouvert la
+connexion pour l'agence elle-même, sans demander pour quel client. Un numéro posé là n'est payé par personne, et le client attendu
+reste sans rien. `get_setup_state`, `start_whatsapp_connection` et `watch_whatsapp_connection` (qui redonne un lien, vu en relecture) y sont refusés avec `client: "agency"`, et le refus dit quoi
+faire : demander le client, ou créer un client au nom de l'agence (`CHEZ_UN_CLIENT`, `src/mcp/agence.ts`).
+
+**Règle** : quand un outil agit « chez » quelqu'un, la valeur par défaut commode (soi-même) est celle que l'assistant prendra. Si elle n'a
+pas de sens, elle se refuse avec la question à poser, elle ne se décrit pas dans une consigne.
 ## 2026-12-29 : un message modifié ou supprimé par le client s'affichait `[edit]` ou `[revoke]`
 
 **Le constat.** Sur trente jours, 89 corrections dans 18 espaces et 84 suppressions dans 21. Le nouveau texte arrivait bien de Meta (`edit.message`), mais

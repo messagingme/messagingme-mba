@@ -27,6 +27,8 @@ const DANS_SA_CONSOLE: Readonly<Record<string, string>> = {
 };
 const REFUS_DE_FORMULE: ReadonlySet<unknown> = new Set(['plan_required', 'plan_limit']);
 const DE_L_AGENCE: ReadonlySet<string> = new Set(NOMS_OUTILS_AGENCE);
+/** Mettre un WhatsApp en service se fait chez un client : l'agence elle-même en est un, créé à son nom, sinon rien ne paierait ce numéro. */
+const CHEZ_UN_CLIENT: ReadonlySet<string> = new Set(['get_setup_state', 'start_whatsapp_connection', 'watch_whatsapp_connection']);
 
 export const INSTRUCTIONS_AGENCE =
   ' This account is an agency: it manages one workspace per client. list_clients comes first; every other tool takes client, the id of the '
@@ -71,6 +73,9 @@ export async function traiterPourUneAgence(
     return refuser('client requis : l’identifiant d’un client (list_clients), ou « agency » pour l’espace de l’agence. Rien n’a été fait.', 'invalid_args');
   }
   const appel = { ...message, params: { ...params, arguments: reste } };
+  if (client === DANS_L_AGENCE && CHEZ_UN_CLIENT.has(nom)) {
+    return refuser('Un numéro WhatsApp se relie chez un client, jamais dans l’espace de l’agence. Demandez à la personne pour quel client (list_clients) ; pour le WhatsApp de l’agence elle-même, create_client à son nom. Rien n’a été fait.', 'invalid_args');
+  }
   if (client === DANS_L_AGENCE) return dansLEspace(await traiterMessage(deps, ctx, appel), ctx.tenantId, ctx.tenantId);
 
   const chez = typeof client === 'string' && estUuid(client) ? await agence.gestes.agences.entrer(ctx.tenantId, client, ctx.personne.userId) : null;

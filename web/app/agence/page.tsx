@@ -206,8 +206,8 @@ function Offre({ prix, euros }: { prix: PrixAgence; euros: (centimes: number) =>
       </div>
       <Grille prix={prix} euros={euros} />
       <p className="text-sm text-ink-500">
-        {t(`Vous chargez un crédit, du montant que vous voulez, et le prix de vos clients s’en déduit chaque mois. Il faut ${euros(prix.premier.solo)} pour démarrer votre premier client en Solo, et rien si tous sont en Free (20 au plus). Un client ne coûte rien tant que son numéro WhatsApp n’est pas connecté. Tout mois entamé est dû. Vous fixez vous-même vos prix.`,
-          `You top up a credit, for the amount you want, and your clients’ price is taken from it every month. You need ${euros(prix.premier.solo)} to start your first client on Solo, and nothing if they are all on Free (20 at most). A client costs nothing until their WhatsApp number is connected. Any month started is due. You set your own prices.`)}
+        {t(`Vous chargez un crédit, du montant que vous voulez, et le prix de vos clients s’en déduit chaque mois : ${euros(prix.premier.solo)} suffisent pour démarrer le premier en Solo, et jusqu’à 20 clients sont gratuits en Free. Rien n’est débité tant que le numéro WhatsApp d’un client n’est pas connecté. Vous fixez vos prix, et vous arrêtez quand vous voulez, sans engagement.`,
+          `You top up a credit, for the amount you want, and your clients’ price is taken from it every month: ${euros(prix.premier.solo)} is enough to start the first one on Solo, and up to 20 clients are free on Free. Nothing is charged until a client’s WhatsApp number is connected. You set your own prices, and you stop whenever you want, with no commitment.`)}
       </p>
     </div>
   );

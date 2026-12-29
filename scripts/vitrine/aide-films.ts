@@ -25,6 +25,9 @@ export const FILMS_AIDE: Readonly<Record<string, FilmAide>> = {
   'importer-mes-contacts': { publie: '2026-10-21', secondes: { fr: 48, en: 47 } },
   'lancer-une-campagne': { publie: '2026-10-21', secondes: { fr: 53, en: 52 } },
   'bien-demarrer': { publie: '2026-11-24', secondes: { fr: 72, en: 70 } },
+  'lancer-mon-agence': { publie: '2026-12-29', secondes: { fr: 72, en: 71 } },
+  'gerer-les-clients-de-mon-agence': { publie: '2026-12-29', secondes: { fr: 64, en: 64 } },
+  'mettre-un-client-en-route': { publie: '2026-12-29', secondes: { fr: 54, en: 53 } },
   'numero-fourni-par-messaging-me': { publie: '2026-11-13', secondes: { fr: 179, en: 179 }, tutoriel: true },
   'garder-mon-application-whatsapp-business': { publie: '2026-11-13', secondes: { fr: 226, en: 226 }, tutoriel: true },
 };

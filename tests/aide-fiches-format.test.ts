@@ -305,8 +305,8 @@ describe('les fiches publiques', () => {
   it('les pages sans capture et sans mention d’offre sont celles prévues', () => {
     expect(publiques.filter((f) => !f.publication.captures).map((f) => f.cle).sort())
       .toEqual(['brancher-make-n8n-ou-zapier', 'ce-qu-il-faut-chez-meta', 'creer-une-publicite',
-        'ecrire-dans-google-sheets', 'envoyer-un-message-rcs', 'gerer-les-clients-de-mon-agence',
-        'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'lancer-mon-agence', 'mettre-un-client-en-route', 'poser-une-bulle-whatsapp-sur-mon-site',
+        'ecrire-dans-google-sheets', 'envoyer-un-message-rcs',
+        'integrer-whatsapp-a-hubspot', 'la-fenetre-de-24-heures', 'poser-une-bulle-whatsapp-sur-mon-site',
         'publier-sur-ma-chaine-whatsapp']);
     // Connecter son numéro et garder son application se font depuis Claude Code (Free) ou l'Accueil, ouvert à la
     // Free (`ECRANS_FREE`, `MODULES_OUVERTS_AU_FREE`) : aucune offre à dire. Brancher ChatGPT non plus : la Free se pilote

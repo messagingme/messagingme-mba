@@ -31,6 +31,8 @@ const centre = pagesDuCentre();
  */
 const SANS_CAPTURE: Readonly<Record<string, Readonly<Record<'fr' | 'en', readonly number[]>>>> = {
   'brancher-messaging-me-dans-chatgpt': { fr: [6], en: [1, 2, 3, 4, 6] },
+  // L'étape 1 se passe avant le rendez-vous, hors de la console : un message à envoyer, aucun écran à montrer.
+  'mettre-un-client-en-route': { fr: [1], en: [1] },
 };
 
 describe('le centre d’aide de la vitrine', () => {
@@ -190,8 +192,9 @@ describe('le centre d’aide de la vitrine', () => {
     // étapes du lot 3 (le rattrapage, le ciblage), dans les deux langues (le même jour).
     // 478 avec les huit de « Se faire accompagner dans la console », dans les deux langues (2026-12-10) ;
     // 486 avec les quatre du mode Simple de « Construire un agent IA » (étapes 13 à 16), dans les deux langues (2026-12-22) ;
-    // 492 avec les six de « Brancher Messaging Me dans ChatGPT », cinq en français et une en anglais (`SANS_CAPTURE`, 2026-12-28).
-    expect(vues).toBe(492);
+    // 492 avec les six de « Brancher Messaging Me dans ChatGPT », cinq en français et une en anglais (`SANS_CAPTURE`, 2026-12-28) ;
+    // 522 avec les trente des trois guides d'une agence, dans les deux langues (lancer 6, gérer 6, mettre en route 3, 2026-12-29).
+    expect(vues).toBe(522);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {

@@ -1,12 +1,12 @@
 ---
 description: Ouvrir une agence en marque blanche sur Messaging Me, gratuitement : votre marque, votre premier client et son numéro WhatsApp, étape par étape.
 source_section: Les agences
-source_empreinte: a3b59c
+source_empreinte: e42f6d
 publique: oui
 rubrique: agences
 rang: 1
 offre: non
-captures: non
+video: oui
 ---
 # Lancer mon agence
 

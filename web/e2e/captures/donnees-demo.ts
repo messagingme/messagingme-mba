@@ -164,10 +164,13 @@ export const NAVIGATEUR: Readonly<Record<Locale, { locale: string; timezoneId: s
  * `contexte` (fiches Klaviyo, 2026-12-05) : le bloc que la photo fléchée montre EN ENTIER autour du geste (la section, le
  * formulaire qui le porte), centré dans la fenêtre à la place de `zone`. Sans lui, une cible étroite au bord d'un bloc
  * large coupait ses lignes, et une cible près du haut faisait entrer la barre de la console dans la photo.
+ *
+ * `fleche` à `'horizontale'` (guides d'une agence, 2026-12-29) : elle vient droit du côté, quand du texte est écrit juste au-dessus de
+ * la cible, que sa queue oblique recouvrirait.
  */
 export async function capturer(
   page: Page, cle: string, numero: number | string, locale: Locale, zone?: Locator, ou: 'haut' | 'bas' | number = 'haut', pointeur?: Locator,
-  fleche = false, contexte?: Locator,
+  fleche: boolean | 'horizontale' = false, contexte?: Locator,
 ): Promise<void> {
   await page.waitForLoadState('networkidle');
   // Aucun champ en cours de saisie sur une capture : le curseur et la sélection ne disent rien au lecteur.
@@ -193,7 +196,7 @@ export async function capturer(
   const vue = page.viewportSize();
   let cadre: Boite | undefined;
   if (fleche && pointeur && vue) {
-    const autour = await pointeur.evaluate(poserFleche);
+    const autour = await pointeur.evaluate(poserFleche, fleche === 'horizontale');
     const bloc = contexte ? await contexte.boundingBox() : null;
     cadre = cadrer(bloc ? reunir(autour, bloc) : autour, vue);
   }
@@ -238,14 +241,14 @@ function cadrer(b: Boite, vue: { width: number; height: number }): Boite {
  * Une cible plus large que la moitié de la fenêtre (un champ ou une ligne sur toute la largeur) n'a que son cadre, qui
  * suffit à la désigner : la queue d'une flèche venue du côté tombait dans la barre de gauche (fiches Klaviyo, 2026-12-05).
  */
-function poserFleche(cible: Element): { x: number; y: number; width: number; height: number } {
+function poserFleche(cible: Element, horizontale: boolean): { x: number; y: number; width: number; height: number } {
   const r = cible.getBoundingClientRect();
   const largeur = window.innerWidth;
   const large = r.width > largeur / 2;
   const cy = r.top + r.height / 2;
   const parLaGauche = r.left + r.width / 2 > largeur / 2;
   const pointe = { x: parLaGauche ? r.left - 12 : r.right + 12, y: cy };
-  const dy = cy - 70 < 12 ? 70 : -70;
+  const dy = horizontale ? 0 : cy - 70 < 12 ? 70 : -70;
   const queue = { x: Math.min(largeur - 12, Math.max(12, pointe.x + (parLaGauche ? -120 : 120))), y: cy + dy };
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
