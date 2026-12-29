@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : gratuit, et l'application WhatsApp Business gardée, dès la une
+
+**La demande.** Julien, devant la fiche Glama : ce qui nous distingue est « gratuit » et le numéro de l'application WhatsApp Business connecté en
+gardant l'application. L'accueil n'en parlait qu'en bas de page.
+
+**Ce qui change.** Une même ligne (`.promesse`) sous le chapeau de l'accueil, de la page MCP et de la page développeurs, dans les trois langues, avec un
+lien vers la page qui explique comment garder l'application. Les titres et descriptions pour Google ne bougent pas : leur mesure est au 25 janvier 2027.
+La fiche du registre officiel MCP (1.0.2) et le dépôt public `whatsapp-mcp` portent les deux mêmes arguments en tête.
+
 ## 2026-12-29 : abandonner chez Meta sur Android, puis reprendre
 
 **L'essai réel.** Julien ouvre le lien d'une IA sur son Android, part chez Meta, abandonne. Il lit « La connexion chez Meta n'est pas allée au bout.
