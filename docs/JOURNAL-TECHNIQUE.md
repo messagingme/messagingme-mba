@@ -54,6 +54,9 @@ catalogue) n'est plus signalé à personne. Rare, et au backlog.
 **Ce qu'on n'a pas fait.** Les fiches d'aide et `features.md` ne le disent pas. Un message sans corps qui arrive dans une conversation qui a
 déjà un fil réveille toujours l'agent, qui relit ce fil.
 
+**En production** le soir même : `502fb79a0`, déploiement 52567836566, sans migration ; les trois conteneurs de la machine relus sur ce
+commit. Essai réel 461, qui se lit et ne se provoque pas.
+
 ## 2026-12-29 : gratuit, et l'application WhatsApp Business gardée, dès la une
 
 **La demande.** Julien, devant la fiche Glama : ce qui nous distingue est « gratuit » et le numéro de l'application WhatsApp Business connecté en

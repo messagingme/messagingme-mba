@@ -22,6 +22,10 @@ Restes de la même relecture, à prendre avec un prochain lot de l'Inbox :
 
 - **Chaque tour muet compte dans `maxTours`**, comme le tour d'un contact désabonné.
 - **`features.md` et les fiches de l'agent IA** ne disent pas ce silence.
+- **Les journaux des workers partent avec leur conteneur à chaque déploiement** : la cause de l'incident n'a pu se lire qu'en base, le
+  texte du refus du modèle est perdu. Les envoyer à Cockpit comme ceux de l'API, ou les garder quelques jours sur la machine.
+- **`mba_audience_non_realignee` dans les journaux du worker** juste après le déploiement (Meta refuse un identifiant de numéro, « not a
+  valid WhatsApp Business phone number ID for this app ») : vu en passant, pas creusé.
 
 ## 🟡 Un tour d'agent IA à la fois : ce que le lot a laissé (2026-12-28)
 
