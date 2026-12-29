@@ -5,6 +5,48 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : plusieurs numéros sous une formule, le lot 1 (le compte et le gel), et deux migrations
+
+Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, plan `docs/superpowers/plans/2026-12-29-plusieurs-numeros-lot-1.md`.
+Un numéro reste un espace ; un compte réunit un espace principal et des espaces ajoutés, sous une seule formule (Solo 2 numéros, Pro 4,
+Business 10). Ce lot pose la mécanique, sans rien de visible : aucun geste ne compose encore de compte. Le manuel en porte l'état
+(`documentation.md`, « Le compte »).
+
+- **La migration 0396, seule d'abord.** `offre_de_l_espace` est appelée depuis une trentaine de fichiers : la migration est partie
+  seule (`d204dc705`), avant tout code. Avant de l'appliquer, la 0395 était la dernière, sans transaction longue, et l'offre des 107
+  espaces a été relevée. Appliquée par le run 52562545149 (`migration=avant`, épinglé à `f5a0fc18b`) à 16 h 34 UTC. Relue en base :
+  quatre colonnes, `tenants_compte_fk` en mise à nul, deux CHECK, l'index partiel valide et son prédicat, trois fonctions stables, zéro
+  espace ajouté, et les 107 offres identiques ligne à ligne.
+- 🔴 **`main` rouge 23 minutes, par cette migration seule.** Elle ajoutait le motif de pause `numero_gele` au CHECK des campagnes, et
+  un test du dépôt exige que la DERNIÈRE migration de ce CHECK porte exactement les motifs du code (`tests/numero-suspendu.test.ts`).
+  La suite unitaire entière n'avait pas été jouée avant de pousser la migration. Correctif `f5a0fc18b` : le CHECK sort de la 0396
+  (jamais appliquée dans cet état), et le motif part avec son code, dans la 0397.
+- **Ce que la relecture a trouvé avant le push** (un relecteur, aucun rouge de production). Deux défauts auraient rendu la CI rouge :
+  la sonde 15 de l'auto-attaque monte un second serveur, qui ne recevait pas la règle du gel et rendait 500 ; un miroir de la grille
+  des offres ne taisait pas la limite neuve. Et deux défauts de fond : le balayage du dégel lisait l'offre dans le cache, qui rend
+  « tout ouvert » quand elle ne se lit pas, donc il aurait relancé la campagne d'un numéro encore gelé (il la lit maintenant à la
+  source) ; un test d'intégration prenait une invitation jamais acceptée pour un accès existant.
+- **Parti avec le lot** : le refus d'un numéro gelé nomme la formule la moins chère qui couvre CE numéro. Sans cela, le troisième
+  numéro d'un compte revenu en Free lisait « Passez en Solo », qui ne lui rendait rien.
+- **Le poste pendant le lot** : la suite entière n'y tenait pas d'un bloc. Elle a été jouée en seize tranches sur l'arbre fusionné,
+  avec deux rouges étrangers au lot (le `node_modules` du poste a une version de zod en retard sur le verrou), les mêmes sur un arbre
+  sans le lot.
+- **Le code, ensuite.** Deux commits en plomberie (`649825bcf`, `992628b50`, 85 fichiers), posés par fusion à trois sources sur un
+  origin qui a bougé quatre fois pendant les contrôles, sans conflit. CI 52599680053 verte job par job (unit, securite, integration).
+  Run 52601474123, `migration=avant`, épinglé, en file derrière le déploiement d'une session voisine ; approuvé à 21 h 08 :
+  `-> 0397_pause_numero_gele.sql ... ok`, terminé à 21 h 13. Relu aussitôt en lecture seule : workers en `992628b50`, santé 200, le
+  CHECK des pauses sous son nom avec ses huit motifs, les mêmes que le code ; aucun espace ajouté ; et par le vrai code de l'image,
+  sur les 108 espaces, zéro écart entre `PgOffresStore.offreDe` et `offre_de_l_espace`, zéro rang non nul, zéro numéro gelé. Les
+  104 espaces présents avant la 0396 ont la même offre (trois autres ont été supprimés depuis `/ops`, quatre sont nés). Dans les
+  trois minutes qui ont suivi, cinq messages reçus et dix envoyés par trois espaces, dont cinq déjà remis, sans un refus lié au
+  numéro ni une erreur dans les journaux.
+- 🔴 **Mon push a annulé le run de CI d'un pair.** Il est arrivé quinze secondes après le sien : la vérification « aucune CI en
+  cours » datait d'une minute. Le run de ma tête couvrait son commit, et il est vert. La relecture de `gh run list` appartient au
+  script qui pousse, juste avant le `git push`, pas à une commande d'avant.
+- **L'essai sur l'espace de test** avec le téléphone de Julien n'a pas pu se jouer : ce contact y est en STOP depuis le 28 décembre.
+  Le trafic réel d'après déploiement en tient lieu ; l'essai à plusieurs numéros clôt le lot 3.
+- **Reste** : ce que la relecture a laissé pour avant le premier compte (`todo.md`), et deux phrases à faire valider par Julien.
+
 ## 2026-12-29 : le site s'ouvre dans la langue du pays du visiteur (lot 1 des neuf langues)
 
 **Avant.** Tout visiteur qui tapait app.messagingme.fr lisait le français, d'où qu'il vienne. Sur les 28 premiers jours de décembre, les

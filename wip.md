@@ -18,6 +18,15 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
+## PLUSIEURS NUMÉROS SOUS UNE FORMULE (LOT 1 EN PRODUCTION LE 2026-12-29 ; LOTS 2 À 6 À FAIRE)
+
+Solo 2 numéros, Pro 4, Business 10 : une connexion d'IA et une clé pour tous, un espace par numéro (spec
+`docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, six lots). Le lot 1 pose le compte, sa formule, son équipe et le gel
+des numéros en trop, sans rien de visible : aucun geste ne compose encore de compte (`documentation.md`, « Le compte » ; récit au journal).
+Reste :
+- le lot 2 (les limites comptées au compte, le geste `/ops` qui réunit des espaces), avec ses préalables écrits dans `todo.md` ;
+- deux phrases à faire valider par Julien : le message du numéro gelé et celui de la campagne en pause.
+
 ## UNE IA PRÉVENUE À CHAQUE MESSAGE REÇU (EN PRODUCTION, OUVERT À LA SANDBOX SEULE)
 
 « Préviens-moi quand un client m'écrit », dit à ChatGPT : il s'abonne aux messages reçus par `/mcp` et une tâche se réveille à chacun, sans que
