@@ -15,30 +15,30 @@ const GRILLE: Record<Offre, Limites> = {
   base: {
     utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
-    stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
+    stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000, numeros: 1,
   },
   // Le Solo (spec du 2026-12-16) : les limites de la Free, sauf 250 contacts, 50 % de commission, sans badge, 25 Mo, et
   // depuis le 2026-12-27 ses appels par heure et par jour (250 et 5 000).
   solo: {
     utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
-    stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 250, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
+    stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 250, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000, numeros: 2,
   },
   pro: {
     utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: 5, abonnementsIa: 5, journalWebhooksJours: 30, conservationJours: 60, commissionPct: 20, badge: false, numeroInclus: true,
-    stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, appelsJour: null, modelesJour: 2000, reponsesJour: 2000,
+    stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, appelsJour: null, modelesJour: 2000, reponsesJour: 2000, numeros: 4,
   },
   // Le Business (spec du 2026-10-27) : posé à la main dans /ops ; ses limites invisibles sont un choix de Claude relu.
   business: {
     utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux: 4, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: 10, abonnementsIa: 10, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 15, badge: false, numeroInclus: true,
-    stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, appelsJour: null, modelesJour: 5000, reponsesJour: 5000,
+    stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, appelsJour: null, modelesJour: 5000, reponsesJour: 5000, numeros: 10,
   },
   entreprise: {
     utilisateurs: null, admins: null, contacts: null, widgets: null, tableaux: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
     adressesWebhook: null, abonnementsIa: null, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 10, badge: false, numeroInclus: true,
-    stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, appelsJour: null, modelesJour: null, reponsesJour: null,
+    stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, appelsJour: null, modelesJour: null, reponsesJour: null, numeros: null,
   },
 };
 
@@ -103,6 +103,16 @@ describe('les refus nomment l’offre qui lève la limite ou ouvre la fonction (
   it('une limite de la Free renvoie au Pro', () => {
     expect(phraseLimite('contacts', DROITS.base.limites.contacts!)).toMatch(/Passez en Pro/);
     expect(phraseLimite('utilisateurs', DROITS.base.limites.utilisateurs!)).toMatch(/Passez en Pro/);
+  });
+
+  it('🔴 les numéros d’un compte : la phrase dit combien la formule en couvre, et ne nomme que la formule qui en couvre plus', () => {
+    // Le Solo n'est pas en vente dans ce fichier : la Free et le Solo renvoient au Pro (`tests/offre-solo.test.ts` tient l'autre cas).
+    expect(phraseLimite('numeros', DROITS.base.limites.numeros!)).toMatch(/: 1 numéro WhatsApp\. Passez en Pro pour la lever : /);
+    expect(phraseLimite('numeros', DROITS.solo.limites.numeros!)).toMatch(/: 2 numéros WhatsApp\. Passez en Pro pour la lever : /);
+    expect(phraseLimite('numeros', DROITS.pro.limites.numeros!)).toMatch(/: 4 numéros WhatsApp\. Passez en Business pour la lever : /);
+    expect(phraseLimite('numeros', DROITS.business.limites.numeros!)).toMatch(/: 10 numéros WhatsApp\. Passez en Entreprise pour la lever : /);
+    // Un réglage d'Entreprise n'est dans aucune grille : un échange, jamais une formule.
+    expect(phraseLimite('numeros', 6)).toMatch(/Contactez-nous pour la relever/);
   });
 
   it('🔴 une limite du Pro renvoie au Business, l’offre suivante (spec Business), jamais au Pro', () => {
@@ -252,6 +262,14 @@ describe('droitsDe', () => {
   it('la surcharge règle les utilisateurs de l\'Entreprise, et null veut dire sans limite', () => {
     expect(droitsDe('entreprise', { utilisateurs: 10, conservationJours: null }).limites.utilisateurs).toBe(10);
     expect(droitsDe('entreprise', { utilisateurs: null, conservationJours: null }).limites.utilisateurs).toBeNull();
+  });
+
+  it('les numéros d’une Entreprise se règlent dans /ops : vide ou absent, sans limite ; sans effet sur une autre offre', () => {
+    expect(droitsDe('entreprise', { utilisateurs: null, conservationJours: null, numeros: 6 }).limites.numeros).toBe(6);
+    expect(droitsDe('entreprise', { utilisateurs: null, conservationJours: null, numeros: null }).limites.numeros).toBeNull();
+    expect(droitsDe('entreprise', { utilisateurs: null, conservationJours: null }).limites.numeros).toBeNull();
+    expect(droitsDe('business', { utilisateurs: null, conservationJours: null, numeros: 6 }).limites.numeros).toBe(10);
+    expect(droitsDe('pro', { utilisateurs: null, conservationJours: null, numeros: 6 }).limites.numeros).toBe(4);
   });
 
   it('🔴 la conservation posée par l’exploitation est celle de l’Entreprise ; null garde le défaut, 0 veut dire jamais purgée', () => {

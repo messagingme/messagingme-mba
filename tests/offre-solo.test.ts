@@ -56,6 +56,8 @@ describe('les refus proposent le Solo seulement quand il est en vente', () => {
     expect(corpsRefusFonction('inbox').error).toMatch(/Passez en Solo \(15 € HT par mois\)/);
     expect(corpsRefusFonction('console').error).toMatch(/Passez en Solo/);
     expect(phraseLimite('contacts', DROITS.base.limites.contacts!)).toMatch(/Passez en Solo \(15 € HT par mois\) pour la lever/);
+    // Le numéro de la Free (comptes, lot 1) : le Solo en couvre deux.
+    expect(phraseLimite('numeros', DROITS.base.limites.numeros!)).toMatch(/1 numéro WhatsApp\. Passez en Solo \(15 € HT par mois\) pour la lever/);
   });
 
   it('🔴 en vente : ce que le Solo ne lève pas propose le Pro (utilisateurs, widgets, automations, modèles du mois)', () => {

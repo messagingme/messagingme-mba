@@ -25,6 +25,8 @@ describe('la console et le serveur nomment l’offre de la même façon', () => 
     expect(cles).not.toContain('commissionPct');
     // Ni les abonnements d'une IA, tant que la fonction n'est ouverte qu'à quelques espaces : `get_plan` les promettrait à tous.
     expect(cles).not.toContain('abonnementsIa');
+    // Ni les numéros d'un compte, tant qu'aucun geste ne permet d'en ajouter un (comptes, lot 1) : même raison.
+    expect(cles).not.toContain('numeros');
     expect([...LIMITES_NOMBRE, ...LIMITES_TOLERANTES, 'conservationJours', 'badge', 'numeroInclus'].sort()).toEqual(cles);
     const lue = lireVueOffre(JSON.parse(JSON.stringify(vueDe('free', grilleDesOffres()))));
     expect(lue).not.toBeNull();

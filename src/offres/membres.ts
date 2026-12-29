@@ -23,11 +23,12 @@ export function roleAdminEffectifSql(u: string): string {
 }
 
 /**
- * 🔴 UN COMPTE QUI OCCUPE UNE PLACE DE L'OFFRE : actif, et pas tenu par l'agence de l'espace (0367). Le seul texte, lu par la
+ * 🔴 UN COMPTE QUI OCCUPE UNE PLACE DE L'OFFRE : actif, et tenu ni par l'agence de l'espace (0367) ni par le compte dont
+ * l'espace est un numéro ajouté (0396 : la personne occupe déjà sa place dans le principal). Le seul texte, lu par la
  * limite à l'invitation, le rang des membres et l'usage affiché : un écart ferait refuser une place que l'écran dit libre.
  * `u` est l'alias de `users`.
  */
-export const OCCUPE_UNE_PLACE_SQL = (u: string): string => `${u}.disabled_at is null and not ${u}.membre_agence`;
+export const OCCUPE_UNE_PLACE_SQL = (u: string): string => `${u}.disabled_at is null and not ${u}.membre_agence and not ${u}.membre_du_compte`;
 
 /** Les limites de membres d'une offre (`droits.limites`) : `null` = sans limite. */
 export interface LimitesMembres {

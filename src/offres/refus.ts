@@ -15,7 +15,7 @@ import { prixLisible, type Devise } from '../../web/lib/partage/devises';
 export const STATUT_REFUS_OFFRE = 402;
 
 /** Les limites qu'un geste peut atteindre (les autres se lisent sans refuser). */
-export type NomLimite = Extract<keyof Limites, 'utilisateurs' | 'admins' | 'contacts' | 'envoisModelesMois' | 'automations' | 'suppressionsJour' | 'adressesWebhook' | 'stockageOctets' | 'clesApi' | 'widgets' | 'tableaux'>;
+export type NomLimite = Extract<keyof Limites, 'utilisateurs' | 'admins' | 'contacts' | 'envoisModelesMois' | 'automations' | 'suppressionsJour' | 'adressesWebhook' | 'stockageOctets' | 'clesApi' | 'widgets' | 'tableaux' | 'numeros'>;
 
 /**
  * Le siège à acheter pour lever la limite d'utilisateurs d'un Pro (spec offres v2, livraison 7) : le nombre de sièges visé
@@ -73,6 +73,8 @@ const LIBELLE_LIMITE: Record<NomLimite, (max: number, contexte: ContexteLimite) 
   // Un espace descendu de l'Entreprise en garde plus : en supprimer UN ne suffirait pas, la phrase dit le seuil.
   tableaux: (m) => `${m} tableaux enregistrés (il en faut moins de ${m} pour en créer un autre)`,
   clesApi: (m) => `${m} clés d’API actives (révoquez-en une pour en créer une autre ; la clé de l’agent de Meta ne compte pas)`,
+  // Les numéros d'un compte (spec du 2026-12-29) : la phrase ne nomme que la formule qui en couvre plus.
+  numeros: (m) => `${m} numéro${m > 1 ? 's' : ''} WhatsApp`,
 };
 
 /**

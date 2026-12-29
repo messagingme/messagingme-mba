@@ -23,10 +23,11 @@ export function offrePublique(o: Offre): OffrePublique {
  * aucune réponse de Claude ne la lit, parce que la console et `get_plan` ne lisent que cette vue.
  * Et sauf les abonnements d'une IA (`abonnementsIa`), tant que `MCP_EVENEMENTS_ESPACES` les réserve à quelques espaces : `get_plan`
  * les promettrait à tous. Ils y entrent le jour où la fonction s'ouvre, avec leur ligne dans la console (`web/lib/offre.ts`).
+ * Et sauf les numéros d'un compte (`numeros`, spec du 2026-12-29), pour la même raison : aucun geste n'en ajoute encore un.
  */
-export type LimitesVue = Omit<Limites, 'commissionPct' | 'abonnementsIa'>;
+export type LimitesVue = Omit<Limites, 'commissionPct' | 'abonnementsIa' | 'numeros'>;
 function limitesVue(l: Limites): LimitesVue {
-  const { commissionPct: _marge, abonnementsIa: _fermes, ...vue } = l;
+  const { commissionPct: _marge, abonnementsIa: _fermes, numeros: _aVenir, ...vue } = l;
   return vue;
 }
 

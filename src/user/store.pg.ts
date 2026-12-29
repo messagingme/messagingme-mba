@@ -6,6 +6,7 @@ import { makeCode, deriveTenantCode, codeDEspace } from '../ids/code';
 import { resolveTenantCode } from '../ids/tenant-code';
 import { sha256Hex } from '../lib/signature';
 import { alignerSiAgence } from '../agences/membres.pg';
+import { alignerSiCompte } from '../comptes/equipe.pg';
 import { OCCUPE_UNE_PLACE_SQL, verifierPlaceMembre, type LimitesMembres, type RangMembre } from '../offres/membres';
 import type { ConfirmationInscription, DemandeInscription, EspaceAConfirmer } from './inscriptions';
 import type { AcceptationInvitation, ApercuInvitation } from './invitations';
@@ -536,6 +537,7 @@ export class PgUserStore {
         await client.query(`update users set invitation_en_attente = false where id = $1`, [userId]);
         // Dans une agence, le nouveau membre entre aussi chez ses marchands.
         await alignerSiAgence(client, u.rows[0]!.tenant_id);
+        await alignerSiCompte(client, u.rows[0]!.tenant_id);
         return { statut: 'acceptee', userId } as const;
       });
     } catch (err) {
@@ -768,16 +770,22 @@ export class PgUserStore {
     if (role === 'admin' && limites) {
       await verifierPlaceMembre(this.pool, tenantId, { utilisateurs: null, admins: limites.admins }, role, userId);
     }
-    const upd = await this.pool.query(
-      // `role <> 'admin'` et non `role = 'agent'` : un compte non admin peut changer de rôle sans toucher au nombre
-      // d'admins, quel que soit son rôle actuel.
-      `update users set role = $3
-         where id = $1 and tenant_id = $2
-           and ($3 = 'admin' or role <> 'admin' or disabled_at is not null or invitation_en_attente
-                or (select count(*) from users where tenant_id = $2 and role = 'admin' and disabled_at is null and not invitation_en_attente) > 1)`,
-      [userId, tenantId, role],
-    );
-    if ((upd.rowCount ?? 0) > 0) return 'ok';
+    const change = await enTransaction(this.pool, async (client) => {
+      const upd = await client.query(
+        // `role <> 'admin'` et non `role = 'agent'` : un compte non admin peut changer de rôle sans toucher au nombre
+        // d'admins, quel que soit son rôle actuel.
+        `update users set role = $3
+           where id = $1 and tenant_id = $2
+             and ($3 = 'admin' or role <> 'admin' or disabled_at is not null or invitation_en_attente
+                  or (select count(*) from users where tenant_id = $2 and role = 'admin' and disabled_at is null and not invitation_en_attente) > 1)`,
+        [userId, tenantId, role],
+      );
+      if ((upd.rowCount ?? 0) === 0) return false;
+      // Dans un compte, le rôle suit la personne dans chaque espace ajouté (0396), dans la même transaction.
+      await alignerSiCompte(client, tenantId);
+      return true;
+    });
+    if (change) return 'ok';
     // rowCount 0 : id inconnu (ou autre espace), ou invariant qui a bloqué.
     const exists = await this.pool.query(`select 1 from users where id = $1 and tenant_id = $2`, [userId, tenantId]);
     return (exists.rowCount ?? 0) > 0 ? 'last_admin' : 'not_found';
@@ -807,6 +815,7 @@ export class PgUserStore {
       );
       if ((upd.rowCount ?? 0) === 0) return false;
       await alignerSiAgence(client, tenantId);
+      await alignerSiCompte(client, tenantId);
       return true;
     });
     if (fait) return 'ok';
@@ -857,6 +866,7 @@ export class PgUserStore {
       }
       // Parti de l'agence, il n'entre plus chez ses marchands : son compte y est désactivé.
       await alignerSiAgence(client, tenantId);
+      await alignerSiCompte(client, tenantId);
       await client.query('commit');
       const eteints = (liaisonsActives.rowCount ?? 0) + (liaisonsAutonomes.rowCount ?? 0);
       // Journalisé : c'est le seul lien entre un départ et un agent devenu muet.

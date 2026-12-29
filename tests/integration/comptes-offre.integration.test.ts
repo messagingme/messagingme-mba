@@ -2,6 +2,7 @@ import '../../src/charger-env';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
+import { PgOffresStore } from '../../src/offres/offre.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -113,6 +114,38 @@ describe.skipIf(!url)('les comptes : l’offre d’un espace ajouté est celle d
     await pool.query('delete from tenants where id = $1', [principal]);
     expect(await compte(ajoute)).toBe(ajoute);
     expect(await offre(ajoute)).toBe('base');
+  });
+
+  it('PgOffresStore : l’espace ajouté d’un Pro a les limites du compte, achats compris, et dit de quel compte il est', async () => {
+    const principal = await espace();
+    const ajoute = await espace();
+    await pool.query(
+      `insert into abonnements_offre (stripe_subscription_id, tenant_id, periodicite, livemode, statut, formule, sieges, packs_contacts)
+       values ($1, $2, 'mois', true, 'actif', 'pro', 2, 1)`,
+      [`sub_comptes${principal.split('-').join('')}achats`, principal],
+    );
+    await ajouter(principal, ajoute);
+    const offres = new PgOffresStore(pool);
+    const o = await offres.offreDe(ajoute);
+    expect(o.offre).toBe('pro');
+    expect(o.pro).toEqual({ sieges: 2, packsContacts: 1, periodicite: 'mois' });
+    expect(o.droits.limites).toMatchObject({ utilisateurs: 5, contacts: 2000, numeros: 4 });
+    expect(o.compte).toEqual({ principalId: principal, ajoute: true });
+    expect((await offres.offreDe(principal)).compte).toEqual({ principalId: principal, ajoute: false });
+    const seul = await espace();
+    expect((await offres.offreDe(seul)).compte).toEqual({ principalId: seul, ajoute: false });
+  });
+
+  it('PgOffresStore : les réglages d’une Entreprise se lisent sur le principal, numéros compris', async () => {
+    const principal = await espace();
+    const ajoute = await espace();
+    await pool.query('update tenants set offre_entreprise = true, entreprise_utilisateurs = 12, entreprise_numeros = 6 where id = $1', [principal]);
+    // Ce que l'espace ajouté porterait en propre ne compte pas.
+    await pool.query('update tenants set entreprise_utilisateurs = 99, entreprise_numeros = 99 where id = $1', [ajoute]);
+    await ajouter(principal, ajoute);
+    const o = await new PgOffresStore(pool).offreDe(ajoute);
+    expect(o.offre).toBe('entreprise');
+    expect(o.droits.limites).toMatchObject({ utilisateurs: 12, numeros: 6 });
   });
 
   it('les contraintes : un espace n’est pas son propre principal, un réglage de numéros est positif', async () => {

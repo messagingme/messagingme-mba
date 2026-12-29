@@ -4,6 +4,7 @@ import { ficheActive } from '../crm/contact-store.pg';
 import { DROITS, appelsHorsVente, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './offres';
 import { automationComptee } from './automations';
 import { OCCUPE_UNE_PLACE_SQL } from './membres';
+import { COMPTE_DE_SQL } from '../comptes/sql';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
 import { optionActiveSql } from '../agences/options';
 import { PUBLIQUES, marquePublique, type LignePublique, type MarquePublique } from '../agences/marque.pg';
@@ -39,9 +40,15 @@ export interface OffreEspace {
   /**
    * La création de l'espace, lue avec son offre pour ne rien coûter de plus : le plafond d'appels par heure d'un espace de
    * moins de 24 heures la lit à chaque appel, dans ce cache (`src/auth/plafond-espace.ts`). Absente ou `null` (un espace
-   * inconnu, une offre illisible) : un espace ancien, sans la marge du premier jour.
+   * inconnu, une offre illisible) : un espace ancien, sans la marge du premier jour. Celle du principal pour un espace ajouté.
    */
   creeLe?: Date | null;
+  /**
+   * Le compte de l'espace (spec du 2026-12-29) : son espace principal (lui-même s'il est seul ou principal), et s'il lui a
+   * été AJOUTÉ. L'offre, ses achats et ses réglages sont ceux du principal. Absent quand l'offre est illisible : rien n'est
+   * alors tenu pour ajouté, donc rien n'est gelé pendant une panne (`src/comptes/gel.ts`).
+   */
+  compte?: { principalId: string; ajoute: boolean };
 }
 
 /** `marque` : celle de l'agence, validée et servie (0377), dont la console d'un marchand s'habille ; `null` sans elle. */
@@ -59,29 +66,38 @@ const OFFRES: ReadonlySet<string> = new Set<Offre>(ORDRE_DES_OFFRES);
 export class PgOffresStore implements SourceOffres {
   constructor(private readonly pool: Pool) {}
 
-  /** Un espace inconnu est en Base : la fonction SQL le dit aussi. */
+  /**
+   * Un espace inconnu est en Base : la fonction SQL le dit aussi.
+   * 🔴 Tout ce qui fait l'offre se lit sur le PRINCIPAL du compte (`p`, spec du 2026-12-29) : un espace ajouté n'a ni
+   * abonnement ni réglage à lui. Les lectures d'agence restent sur l'espace : ni une agence ni son client n'entre dans un compte.
+   */
   async offreDe(tenantId: string): Promise<OffreEspace> {
+    const P = '(select id from p)';
     const r = await this.pool.query<{
-      offre: string; entreprise_utilisateurs: number | null; entreprise_contacts: number | null;
+      offre: string; principal: string | null; ajoute: boolean | null; entreprise_numeros: number | null;
+      entreprise_utilisateurs: number | null; entreprise_contacts: number | null;
       entreprise_commission_pct: number | null; conservation: number | null; dernier_fini: Date | null;
       sieges: number | null; packs_contacts: number | null; periodicite: 'mois' | 'an' | null; business_utilisateurs: number | null;
       business_contacts: number | null; packs_business: number | null; agence_du_marchand: string | null; agence_suspendue: boolean | null;
       agence_support: boolean | null; agence_widget: boolean | null;
       marque: LignePublique | null; cree_le: Date | null;
     }>(
-      `select offre_de_l_espace($1::uuid) as offre,
-              (select t.created_at from tenants t where t.id = $1::uuid) as cree_le,
-              ${PACKS_BUSINESS_VIVANTS_SQL('$1::uuid')} as packs_business,
-              (select t.entreprise_utilisateurs from tenants t where t.id = $1::uuid) as entreprise_utilisateurs,
-              (select t.business_utilisateurs from tenants t where t.id = $1::uuid) as business_utilisateurs,
-              (select t.business_contacts from tenants t where t.id = $1::uuid) as business_contacts,
-              (select t.entreprise_contacts from tenants t where t.id = $1::uuid) as entreprise_contacts,
-              (select t.entreprise_commission_pct from tenants t where t.id = $1::uuid) as entreprise_commission_pct,
-              (select s.conversation_retention_days from tenant_settings s where s.tenant_id = $1::uuid) as conservation,
-              (select max(a.fini_le) from abonnements_offre a where a.tenant_id = $1::uuid) as dernier_fini,
-              (select a.sieges from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as sieges,
-              (select a.packs_contacts from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as packs_contacts,
-              (select a.periodicite from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as periodicite,
+      `with p as (select ${COMPTE_DE_SQL('$1::uuid')} as id)
+       select offre_de_l_espace($1::uuid) as offre,
+              ${P} as principal, ${P} <> $1::uuid as ajoute,
+              (select t.created_at from tenants t where t.id = ${P}) as cree_le,
+              ${PACKS_BUSINESS_VIVANTS_SQL(P)} as packs_business,
+              (select t.entreprise_utilisateurs from tenants t where t.id = ${P}) as entreprise_utilisateurs,
+              (select t.entreprise_numeros from tenants t where t.id = ${P}) as entreprise_numeros,
+              (select t.business_utilisateurs from tenants t where t.id = ${P}) as business_utilisateurs,
+              (select t.business_contacts from tenants t where t.id = ${P}) as business_contacts,
+              (select t.entreprise_contacts from tenants t where t.id = ${P}) as entreprise_contacts,
+              (select t.entreprise_commission_pct from tenants t where t.id = ${P}) as entreprise_commission_pct,
+              (select s.conversation_retention_days from tenant_settings s where s.tenant_id = ${P}) as conservation,
+              (select max(a.fini_le) from abonnements_offre a where a.tenant_id = ${P}) as dernier_fini,
+              (select a.sieges from abonnements_offre a where a.tenant_id = ${P} and a.fini_le is null) as sieges,
+              (select a.packs_contacts from abonnements_offre a where a.tenant_id = ${P} and a.fini_le is null) as packs_contacts,
+              (select a.periodicite from abonnements_offre a where a.tenant_id = ${P} and a.fini_le is null) as periodicite,
               (select g.nom from tenants t join agences g on g.id = t.agence_id where t.id = $1::uuid) as agence_du_marchand,
               (select json_build_object(${PUBLIQUES.map((c) => `'${c}', m.${c}`).join(', ')})
                  from tenants t join agences g on g.id = t.agence_id join agences_marques m on m.agence_id = g.id
@@ -106,6 +122,7 @@ export class PgOffresStore implements SourceOffres {
       ? {
         utilisateurs: l?.entreprise_utilisateurs ?? null, conservationJours: l?.conservation ?? null,
         contacts: l?.entreprise_contacts ?? null, commissionPct: l?.entreprise_commission_pct ?? null,
+        numeros: l?.entreprise_numeros ?? null,
       }
       // Le Business ne prend de /ops que ses limites d'utilisateurs et de contacts (`droitsDe`) : vides, la grille.
       : offre === 'business'
@@ -128,6 +145,7 @@ export class PgOffresStore implements SourceOffres {
       business,
       agence,
       creeLe: l?.cree_le ?? null,
+      ...(l?.principal ? { compte: { principalId: l.principal, ajoute: l.ajoute === true } } : {}),
     };
   }
 

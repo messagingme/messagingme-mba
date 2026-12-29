@@ -98,6 +98,12 @@ export interface Limites {
   badge: boolean;
   numeroInclus: boolean;
   /**
+   * Les numéros WhatsApp d'un COMPTE (spec du 2026-12-29) : l'espace principal et ceux qu'on lui ajoute, un par numéro. Le
+   * rang d'un espace ajouté contre cette limite dit s'il est gelé (`src/comptes/gel.ts`). `null` = sans limite : une
+   * Entreprise, sauf réglage de `/ops`. Absente de la vue de l'offre tant qu'aucun geste n'ajoute un numéro (`limitesVue`).
+   */
+  numeros: number | null;
+  /**
    * Le poids total des fichiers de la médiathèque (images, vidéos, PDF), en octets (spec médias du 2026-10-14, § 2.1).
    * Un espace au-dessus (changement d'offre) garde ses fichiers et continue d'envoyer : seul un nouveau dépôt est refusé.
    */
@@ -153,6 +159,8 @@ export interface SurchargeEntreprise {
   contacts?: number | null;
   /** La commission sur le crédit IA, négociée sur devis : un entier de 0 à 100 ; absent ou `null` = le défaut (10 %). */
   commissionPct?: number | null;
+  /** Les numéros du compte d'une Entreprise, au contrat (`tenants.entreprise_numeros`) ; absent ou `null` = sans limite. */
+  numeros?: number | null;
 }
 
 /** Un mégaoctet, l'unité des quotas de stockage (la même que les plafonds de dépôt, `src/rcs/image.ts`). */
@@ -175,7 +183,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
-      stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
+      stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000, numeros: 1,
     },
   },
   /**
@@ -191,7 +199,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
       adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,
-      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 250, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000,
+      stockageOctets: 25 * MO, clesApi: 2, appelsMinute: 30, appelsHeure: 250, appelsJour: 5000, modelesJour: 500, reponsesJour: 2000, numeros: 2,
     },
   },
   pro: {
@@ -200,7 +208,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
       // Tous administrateurs (spec du 2026-10-27, `roleEffectif`) : plus de limite d'administrateurs à part.
       utilisateurs: 3, admins: null, contacts: 1000, widgets: 5, tableaux: 0, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: 5, abonnementsIa: 5, journalWebhooksJours: 30, conservationJours: 60, commissionPct: 20, badge: false, numeroInclus: true,
-      stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, appelsJour: null, modelesJour: 2000, reponsesJour: 2000,
+      stockageOctets: 100 * MO, clesApi: 10, appelsMinute: 60, appelsHeure: 1000, appelsJour: null, modelesJour: 2000, reponsesJour: 2000, numeros: 4,
     },
   },
   /**
@@ -212,7 +220,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: 5, admins: null, contacts: 5000, widgets: null, tableaux: 4, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: 10, abonnementsIa: 10, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 15, badge: false, numeroInclus: true,
-      stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, appelsJour: null, modelesJour: 5000, reponsesJour: 5000,
+      stockageOctets: 250 * MO, clesApi: 20, appelsMinute: 120, appelsHeure: 3000, appelsJour: null, modelesJour: 5000, reponsesJour: 5000, numeros: 10,
     },
   },
   entreprise: {
@@ -220,7 +228,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
     limites: {
       utilisateurs: null, admins: null, contacts: null, widgets: null, tableaux: null, envoisModelesMois: null, automations: null, suppressionsJour: null,
       adressesWebhook: null, abonnementsIa: null, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 10, badge: false, numeroInclus: true,
-      stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, appelsJour: null, modelesJour: null, reponsesJour: null,
+      stockageOctets: 500 * MO, clesApi: null, appelsMinute: null, appelsHeure: null, appelsJour: null, modelesJour: null, reponsesJour: null, numeros: null,
     },
   },
 };
@@ -373,6 +381,7 @@ export function droitsDe(offre: Offre, surcharge: SurchargeEntreprise | null, si
     if (surcharge.conservationJours !== null) limites.conservationJours = surcharge.conservationJours;
     if (surcharge.contacts != null) limites.contacts = surcharge.contacts;
     if (surcharge.commissionPct != null) limites.commissionPct = surcharge.commissionPct;
+    if (surcharge.numeros != null) limites.numeros = surcharge.numeros;
   }
   return { fonctions: new Set(d.fonctions), limites };
 }
