@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CHAMPS_DU_TYPE, TYPES_ABONNABLES, TYPES_DECOCHES_PAR_DEFAUT, TYPE_BESOIN_REPONSE, TYPE_ESSAI } from '../src/evenements/types';
-import { TYPES_DOCUMENTES } from '../web/lib/evenements-dictionnaire';
+import { REFERRAL_EXEMPLE, TYPES_DOCUMENTES } from '../web/lib/evenements-dictionnaire';
+import type { PubDuMessage } from '../src/evenements/types';
+import { donneesDe } from '../src/api/openapi/evenements';
 import { PAGES_DOC } from '../web/lib/doc-api-pages';
 
 /**
@@ -14,6 +16,11 @@ describe('la page « Webhooks sortants » et le contrat du serveur', () => {
     const serveur = Object.fromEntries(Object.entries(CHAMPS_DU_TYPE).map(([t, c]) => [t, [...c]]));
     expect(doc).toEqual(serveur);
     expect(TYPES_DOCUMENTES.map((d) => d.type)).toEqual([...TYPES_ABONNABLES, TYPE_BESOIN_REPONSE, TYPE_ESSAI]);
+  });
+
+  it('la publicité d’un message (`referral`) : l’exemple de la page a les champs du contrat', () => {
+    const exemple: PubDuMessage = REFERRAL_EXEMPLE;
+    expect(donneesDe('message.received').pick({ referral: true }).safeParse({ referral: exemple }).data).toEqual({ referral: exemple });
   });
 
   it('les types décochés par défaut sont ceux que la doc annonce', () => {

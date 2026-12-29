@@ -99,8 +99,23 @@ describe.skipIf(!url)('webhooks sortants : adresses et envois (Postgres)', () =>
   });
 
   it('le message reçu se relit par l’espace, jamais par le seul identifiant de Meta', async () => {
-    expect(await envois.messageRecu(tenantId, 'wamid.itest.evenements.1')).toEqual({ type: 'text', text: 'Bonjour, mon colis ?', transcription: null, formulaire: null });
+    expect(await envois.messageRecu(tenantId, 'wamid.itest.evenements.1')).toEqual({ type: 'text', text: 'Bonjour, mon colis ?', transcription: null, formulaire: null, pub: null });
     expect(await envois.messageRecu(autreTenantId, 'wamid.itest.evenements.1')).toBeNull();
+  });
+
+  it('🔴 le premier message après le clic d’une publicité rend cette publicité, relue par l’espace', async () => {
+    await pool.query(
+      `insert into arrivees_pub (tenant_id, contact_id, meta_message_id, ad_id, source_type, titre, url, ctwa_clid, en_standby)
+       values ($1, $2, 'wamid.itest.evenements.1', '120212345678901234', 'ad', 'Offre itest', 'https://fb.me/itest', 'clid-itest', false)`,
+      [tenantId, contactId],
+    );
+    expect((await envois.messageRecu(tenantId, 'wamid.itest.evenements.1'))?.pub).toEqual({
+      source_id: '120212345678901234', source_type: 'ad', source_url: 'https://fb.me/itest', headline: 'Offre itest', ctwa_clid: 'clid-itest',
+    });
+    // La même arrivée, inscrite chez un AUTRE espace, ne remonte pas ici.
+    await pool.query(`update arrivees_pub set tenant_id = $2 where tenant_id = $1 and meta_message_id = 'wamid.itest.evenements.1'`, [tenantId, autreTenantId]);
+    expect((await envois.messageRecu(tenantId, 'wamid.itest.evenements.1'))?.pub).toBeNull();
+    await pool.query(`delete from arrivees_pub where meta_message_id = 'wamid.itest.evenements.1'`);
   });
 
   it('🔴 la purge du journal suit l’offre : un espace en Base garde 3 jours', async () => {

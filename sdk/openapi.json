@@ -13671,6 +13671,56 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "referral": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string",
+                                "description": "The Meta ID of the ad or post."
+                              },
+                              "source_type": {
+                                "description": "ad or post.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "source_url": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "headline": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "ctwa_clid": {
+                                "description": "Meta’s click ID, null when Meta does not send it.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "source_type",
+                              "source_url",
+                              "headline",
+                              "ctwa_clid"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The Click-to-WhatsApp ad this message comes from, on the first message after the click only. From the Solo plan; always null on Free."
                       }
                     },
                     "required": [
@@ -13680,7 +13730,8 @@
                       "message_type",
                       "text",
                       "transcription",
-                      "button"
+                      "button",
+                      "referral"
                     ]
                   }
                 },

@@ -508,7 +508,8 @@ Meta -> POST /webhooks/meta (mba-api)
         auto-création ou mise à jour du contact (isolée : un échec ne casse pas l'inbox)
         capture du referral CTWA (premier message seulement) : champs de la fiche
         enregistrement dans le fil
-        arrivée publicitaire (`arrivees_pub`, ctwa_clid et standby compris), isolée
+        arrivée publicitaire (`arrivees_pub`, ctwa_clid et standby compris), isolée, AVANT le signal :
+          `message.received` la relit en base, et sa file part dès le signal
         routage du lead publicitaire (lot 3), isolé : il ANNOTE l'arrivée ci-dessus et
           RESTREINT les déclencheurs ci-dessous, et il reprend le fil à l'agent de Meta
           (le contact quitte sa liste) quand la publicité confie ses prospects à un
@@ -6133,7 +6134,9 @@ d'envoi, dans le même ordre (`cree_le, id`) côté distribution et côté envoi
 (`src/evenements/signature.ts`, tenue par le vecteur publié). Un abonnement d'IA (0395) prend le même chemin, avec un autre corps (`corpsPourIa`), l'en-tête `x-mcp-subscription-id`, sa propre
 limite, et trois réessais en un quart d'heure (`FENETRE_REESSAIS_IA_MS`), jamais vingt-quatre heures : répondre à un client passé à autre
 chose serait pire que se taire. Le premier essai part toujours, même en retard : le corps porte l'heure du message.
-Purges : le journal par l'offre (balayage de rétention
+`message.received` porte la publicité d'un message (`referral`, les noms de Meta, relue dans `arrivees_pub` par
+`PgEnvoisEvenementsStore.messageRecu`) à partir du Solo : `pubOuverte` (`src/worker.ts`) lit la fonction `console` de l'offre, seulement
+quand le message en porte une, et la Free reçoit `null`. Purges : le journal par l'offre (balayage de rétention
 générale) et les envois d'un contact par `PgContactStore.purgeMany`. Le mode « Application » du répondeur écrit ses
 lignes `conversation.needs_reply` hors du bus (sans abonnement, vers l'adresse désignée seule) et les enfile en priorité 2,
 devant les autres envois (§ 4.4). Une action de l'agent IA (`agent.action`, décochée par défaut) passe aussi par

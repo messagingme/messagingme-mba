@@ -35,7 +35,8 @@ _Corps reçu_
     "message_type": "text",
     "text": "Bonjour, où en est ma commande ?",
     "transcription": null,
-    "button": null
+    "button": null,
+    "referral": null
   }
 }
 ```
@@ -93,7 +94,7 @@ Chaque adresse choisit ses types. Les accusés de livraison sont décochés par 
 
 | Type | Quand | Champs de data |
 | --- | --- | --- |
-| `message.received` | Un contact vous écrit (texte, bouton tapé, média, réponse de formulaire). | contact, channel, message_id, message_type, text, transcription, button |
+| `message.received` | Un contact vous écrit (texte, bouton tapé, média, réponse de formulaire). | contact, channel, message_id, message_type, text, transcription, button, referral |
 | `message.delivered` | Meta confirme la livraison d’un de vos messages. (décoché par défaut) | contact, channel, message_id, origin, send_id |
 | `message.read` | Le contact a lu un de vos messages. (décoché par défaut) | contact, channel, message_id, origin, send_id |
 | `message.failed` | Un de vos messages n’a pas pu être livré. (décoché par défaut) | contact, channel, message_id, origin, send_id, reason, meta_code |
@@ -107,6 +108,28 @@ Chaque adresse choisit ses types. Les accusés de livraison sont décochés par 
 | `test` | Le bouton « Envoyer un essai », ou l’outil MCP send_test_event. | message |
 
 Le contact porte son id, son numéro (phone), son nom, son identifiant externe et ses désabonnements.
+
+<a id="publicite"></a>
+
+## La publicité d’un message
+
+Quand un client vous écrit depuis une publicité Click-to-WhatsApp, `message.received` porte cette publicité dans `data.referral`, à partir de la formule Solo :
+
+_data.referral_
+
+```
+{
+  "source_id": "120212345678901234",
+  "source_type": "ad",
+  "source_url": "https://fb.me/3xAmpLe",
+  "headline": "Essai gratuit en septembre",
+  "ctwa_clid": "ARAkLkA8rmlF…"
+}
+```
+
+- source_id est l’identifiant de la publicité chez Meta (ou de la publication, quand source_type vaut post), headline son titre, source_url son lien.
+- ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas.
+- Meta ne joint la publicité qu’au premier message après le clic : gardez-la à ce moment-là. referral vaut null sur tous les autres messages, et toujours en Free.
 
 <a id="repondre"></a>
 

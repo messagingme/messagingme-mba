@@ -111,6 +111,20 @@ export interface MessageRecu {
   transcription: string | null;
   /** Les réponses d'un WhatsApp Flow renvoyé (`nfm_reply`), relues par `reponseFormulaireStockee`. Absent sinon. */
   formulaire?: Record<string, unknown> | null;
+  /** La publicité qui a amené ce message, déjà sous sa forme publique. `null` ou absente : il ne vient pas d'une publicité. */
+  pub?: PubDuMessage | null;
+}
+
+/**
+ * La publicité Click-to-WhatsApp d'un message (`arrivees_pub`), sous les noms de Meta : une application qui connaît le
+ * `referral` de Meta la relit telle quelle. Meta ne la joint qu'au premier message après le clic, et `ctwa_clid` peut manquer.
+ */
+export interface PubDuMessage {
+  source_id: string;
+  source_type: string | null;
+  source_url: string | null;
+  headline: string | null;
+  ctwa_clid: string | null;
 }
 
 /**
@@ -168,6 +182,7 @@ export function donneesDuSignal(s: Signal, c: SignalComplet, message: MessageRec
         text: message?.text ?? null,
         transcription: message?.transcription ?? null,
         button: k.bouton,
+        referral: message?.pub ?? null,
       };
     case 'em_message_delivered':
     case 'em_message_read':
@@ -204,7 +219,7 @@ export function enveloppe(o: { id: string; type: TypeEvenement; le: string; tena
 
 /** Les champs de `data`, par type : la documentation publique les liste, et un test tient la parité. */
 export const CHAMPS_DU_TYPE: Readonly<Record<TypeEvenement, readonly string[]>> = {
-  'message.received': ['contact', 'channel', 'message_id', 'message_type', 'text', 'transcription', 'button'],
+  'message.received': ['contact', 'channel', 'message_id', 'message_type', 'text', 'transcription', 'button', 'referral'],
   'message.delivered': ['contact', 'channel', 'message_id', 'origin', 'send_id'],
   'message.read': ['contact', 'channel', 'message_id', 'origin', 'send_id'],
   'message.failed': ['contact', 'channel', 'message_id', 'origin', 'send_id', 'reason', 'meta_code'],

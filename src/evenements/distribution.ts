@@ -56,6 +56,11 @@ export interface DepsDistribution {
   completer(tenantId: string, s: Signal): Promise<SignalComplet | null>;
   /** Le message d'un contact, pour `message.received`. `null` = introuvable (purgé) : l'événement part sans le texte. */
   messageRecu(tenantId: string, messageId: string): Promise<MessageRecu | null>;
+  /**
+   * L'offre donne-t-elle la publicité d'un message (`referral`) à l'application ? À partir du Solo (décision de Julien du
+   * 2026-12-29). Lue seulement quand le message en porte une.
+   */
+  pubOuverte(tenantId: string): Promise<boolean>;
   /** Le même, pour une IA abonnée. Lu seulement quand l'espace en a une. `null` = introuvable : rien ne part. */
   messagePourIa(tenantId: string, messageId: string): Promise<MessagePourIa | null>;
   /** Insère les lignes et rend celles qui sont NEUVES (les autres existaient déjà : rien à renvoyer). */
@@ -124,6 +129,12 @@ async function abonnesServis(deps: DepsDistribution, tenantId: string, tous: rea
   return servis.filter((_a, i) => !geles[i]);
 }
 
+/** Le message d'un contact, tel que l'application le reçoit : sans sa publicité quand l'offre ne la donne pas. */
+async function messageDeLApplication(deps: DepsDistribution, tenantId: string, messageId: string): Promise<MessageRecu | null> {
+  const m = await deps.messageRecu(tenantId, messageId);
+  return m?.pub && !(await deps.pubOuverte(tenantId)) ? { ...m, pub: null } : m;
+}
+
 /**
  * Le message d'un contact, tel que l'IA le reçoit. Une conversation neuve peut naître avant sa fiche (le premier message RCS d'un
  * inconnu) : la fiche se retrouve alors par le numéro. 🔴 Sans elle, la ligne d'envoi garderait le texte et le numéro d'une
@@ -164,7 +175,7 @@ export function creerTravailDistribution(deps: DepsDistribution): (data: unknown
       if (destinataires.length === 0) continue;
       const complet = await deps.completer(tenantId, s);
       if (complet === null) continue;
-      const message = s.nom === 'em_replied' && s.messageId !== undefined ? await deps.messageRecu(tenantId, s.messageId) : null;
+      const message = s.nom === 'em_replied' && s.messageId !== undefined ? await messageDeLApplication(deps, tenantId, s.messageId) : null;
       const id = idEvenement(s.id);
       const corps = JSON.stringify(enveloppe({ id, type, le: s.le, tenantId, data: donneesDuSignal(s, complet, message) }));
       for (const a of destinataires) {

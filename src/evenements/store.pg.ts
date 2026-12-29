@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { reponseFormulaireStockee, type MessageRecu } from './types';
+import { reponseFormulaireStockee, type MessageRecu, type PubDuMessage } from './types';
 import type { LigneEnvoi } from './distribution';
 import type { MajEnvoi } from './envoi';
 import { enTransaction } from '../db/transaction';
@@ -412,17 +412,24 @@ export class PgEnvoisEvenementsStore {
 
   /**
    * Le message d'un contact, pour `message.received` et `conversation.needs_reply` : relu par l'espace, jamais par le
-   * seul identifiant de Meta. Un formulaire renvoyé rend aussi ses réponses (`formulaire`).
+   * seul identifiant de Meta. Un formulaire renvoyé rend aussi ses réponses (`formulaire`), et le premier message après le
+   * clic d'une publicité, cette publicité (`pub`).
    */
   async messageRecu(tenantId: string, messageId: string): Promise<MessageRecu | null> {
-    const res = await this.pool.query<{ type: string | null; body: string | null; transcription: string | null; button_payload: string | null }>(
-      `select m.type, m.body, m.transcription, m.button_payload from conversation_messages m join conversations c on c.id = m.conversation_id
+    const res = await this.pool.query<{
+      type: string | null; body: string | null; transcription: string | null; button_payload: string | null; pub: PubDuMessage | null;
+    }>(
+      `select m.type, m.body, m.transcription, m.button_payload,
+              case when a.id is not null then json_build_object('source_id', a.ad_id, 'source_type', a.source_type, 'source_url', a.url,
+                'headline', a.titre, 'ctwa_clid', a.ctwa_clid) end as pub
+         from conversation_messages m join conversations c on c.id = m.conversation_id
+         left join arrivees_pub a on a.tenant_id = c.tenant_id and a.meta_message_id = m.meta_message_id
         where c.tenant_id = $1 and m.meta_message_id = $2 and m.direction = 'in' limit 1`,
       [tenantId, messageId],
     );
     const r = res.rows[0];
     return r
-      ? { type: r.type, text: r.body, transcription: r.transcription, formulaire: reponseFormulaireStockee(r.type, r.button_payload) }
+      ? { type: r.type, text: r.body, transcription: r.transcription, formulaire: reponseFormulaireStockee(r.type, r.button_payload), pub: r.pub }
       : null;
   }
 

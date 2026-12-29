@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { arriveeDepuisMessage, processArriveesPub, type ArriveePub, type IssueArrivee } from '../src/webhooks/arrivees-pub';
 import { handleWebhookJob } from '../src/webhooks/handler';
-import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunSignalReponse, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
+import { aucunEchoCoexistence, aucuneCoupureCoexistence, aucunEspacePlein, agentEteintALArrivee, aucunNumeroDelie, aucuneCorrectionDuDetenteur, entrantsDe } from './webhook-fixtures';
 import { aucunStop } from './consentement';
 import { offresToutOuvert } from './gardes';
 
@@ -104,12 +104,12 @@ describe('handleWebhookJob : l’arrivée publicitaire', () => {
    * n'existe pas. Et les déclencheurs après le routage, puisque c'est eux qu'il restreint, ce que garde le
    * test voisin (`tests/pubs-routage-cablage.test.ts`).
    */
-  it('🔴 arrivée APRÈS l’upsert du contact, routage APRÈS l’arrivée', async () => {
+  it('🔴 arrivée APRÈS l’upsert du contact et AVANT le signal (`message.received` la relit), routage APRÈS l’arrivée', async () => {
     const ordre: string[] = [];
     await handleWebhookJob(payload([message('wamid.h', '33611', referral)]), {
       store: { insertEvent: async () => true },
       inbox: { phoneNumberTenant: async () => 't1', recordInbound: async () => ({ rouverte: false }) },
-      signalReponse: aucunSignalReponse,
+      signalReponse: async () => { ordre.push('signal'); },
       numerosDelies: aucunNumeroDelie,
       espacesPleins: aucunEspacePlein,
       inboundOptOut: aucunStop, detenteur: aucuneCorrectionDuDetenteur, listeALArrivee: agentEteintALArrivee, echosCoexistence: aucunEchoCoexistence, coupuresCoexistence: aucuneCoupureCoexistence,
@@ -129,6 +129,6 @@ describe('handleWebhookJob : l’arrivée publicitaire', () => {
         noterIssue: async () => {},
       },
     });
-    expect(ordre).toEqual(['upsert', 'arrivee', 'routage']);
+    expect(ordre).toEqual(['upsert', 'arrivee', 'signal', 'routage']);
   });
 });

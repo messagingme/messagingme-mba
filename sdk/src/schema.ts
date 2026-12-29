@@ -692,6 +692,17 @@ export interface webhooks {
                             text: string | null;
                             transcription: string | null;
                             button: string | null;
+                            /** @description The Click-to-WhatsApp ad this message comes from, on the first message after the click only. From the Solo plan; always null on Free. */
+                            referral: {
+                                /** @description The Meta ID of the ad or post. */
+                                source_id: string;
+                                /** @description ad or post. */
+                                source_type: string | null;
+                                source_url: string | null;
+                                headline: string | null;
+                                /** @description Meta’s click ID, null when Meta does not send it. */
+                                ctwa_clid: string | null;
+                            } | null;
                         };
                     };
                 };

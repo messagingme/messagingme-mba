@@ -330,6 +330,11 @@ export interface DepsEntrants {
    * affecter sur la toute première réponse d'un contact.
    */
   assignation?: InboundAssignation;
+  /**
+   * L'arrivée publicitaire, après l'upsert (elle retrouve la fiche) et AVANT le signal : l'événement `message.received` la
+   * relit en base, et sa file part dès le signal. Ne lève jamais (`processArriveesPub`).
+   */
+  arriveePub?: (entrant: EntrantRattache) => Promise<void>;
   /** Les signaux, après `recordInbound` : on ne remonte pas un message non enregistré. */
   signalReponse?: SignalReponse;
   /**
@@ -367,7 +372,7 @@ export async function processInbound(
   store: InboxStore,
   deps: DepsEntrants,
 ): Promise<ReadonlySet<string>> {
-  const { upsertContact, optOut, assignation, signalReponse, detenteur, widget } = deps;
+  const { upsertContact, optOut, assignation, arriveePub, signalReponse, detenteur, widget } = deps;
   const rouvertes = new Set<string>();
   for (const { message: m, tenantId } of entrants) {
     if (!tenantId) continue;
@@ -387,6 +392,7 @@ export async function processInbound(
       }
     }
     if ((await store.recordInbound(tenantId, m)).rouverte) rouvertes.add(m.messageId);
+    if (arriveePub) await arriveePub({ message: m, tenantId });
     if (signalReponse) {
       await tenter('processInbound: signal de réponse ignoré:', () => signalReponse(tenantId, m));
     }

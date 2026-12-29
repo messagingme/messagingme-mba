@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { CadreDoc } from '@/components/doc-api/CadreDoc';
 import { Bloc, C, Encadre, EnTetePage, Liste, Section, Tableau } from '@/components/doc-api/elements';
 import { useT } from '@/lib/i18n';
-import { TYPES_DOCUMENTES } from '@/lib/evenements-dictionnaire';
+import { REFERRAL_EXEMPLE, TYPES_DOCUMENTES } from '@/lib/evenements-dictionnaire';
 
 /**
  * LES WEBHOOKS SORTANTS (lot 12) : l'enveloppe, la signature, les réessais et chaque type. Les types et leurs champs
@@ -31,8 +31,12 @@ const ENVELOPPE = JSON.stringify({
     text: 'Bonjour, où en est ma commande ?',
     transcription: null,
     button: null,
+    referral: null,
   },
 }, null, 2);
+
+/** La publicité d'un message, les clés de `PubDuMessage` (`src/evenements/types.ts`), tenues par `tests/web-evenements-parite.test.ts`. */
+const REFERRAL = JSON.stringify(REFERRAL_EXEMPLE, null, 2);
 
 /** La réponse de l'application à `conversation.needs_reply`, sérialisée elle aussi. */
 const REPONSE = JSON.stringify({ contactId: '8b1e07c4-…', text: 'Bonjour Claire, votre commande part demain.' }, null, 2);
@@ -123,6 +127,21 @@ function Contenu() {
           }))}
         />
         <p>{t('Le contact porte son id, son numéro (phone), son nom, son identifiant externe et ses désabonnements.', 'The contact carries its id, number (phone), name, external id and opt-outs.')}</p>
+      </Section>
+
+      <Section id="publicite" titre={t('La publicité d’un message', 'The ad behind a message')}>
+        <p>
+          {t('Quand un client vous écrit depuis une publicité Click-to-WhatsApp, ', 'When a customer writes to you from a Click-to-WhatsApp ad, ')}
+          <C>message.received</C>
+          {t(' porte cette publicité dans ', ' carries that ad in ')}<C>data.referral</C>
+          {t(', à partir de la formule Solo :', ', from the Solo plan:')}
+        </p>
+        <Bloc legende="data.referral">{REFERRAL}</Bloc>
+        <Liste>
+          <li>{t('source_id est l’identifiant de la publicité chez Meta (ou de la publication, quand source_type vaut post), headline son titre, source_url son lien.', 'source_id is the ID of the ad at Meta (or of the post, when source_type is post), headline its title, source_url its link.')}</li>
+          <li>{t('ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas.', 'ctwa_clid identifies the click, to send a conversion back to Meta. It is null when Meta does not send it.')}</li>
+          <li>{t('Meta ne joint la publicité qu’au premier message après le clic : gardez-la à ce moment-là. referral vaut null sur tous les autres messages, et toujours en Free.', 'Meta attaches the ad only to the first message after the click: store it then. referral is null on every other message, and always on Free.')}</li>
+        </Liste>
       </Section>
 
       <Section id="repondre" titre={t('Mon application répond', 'My app answers')}>

@@ -176,7 +176,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
   const {
     store, delivery, flowMapping, workflowAdvance, remiseMbaEntrant, inboundContactUpsert,
     handover, triggers, testTokens, nodeEvents, inboundAssignation, inboundWidget, remiseMba, parcoursSurEchec, livraisonTemplates, sansWhatsapp,
-    tarifsMeta, echecsLibres, ajustementCredit, arriveesPub, routagePub, signauxAccuse, signalReponse, numerosDelies, suitesDuSite,
+    tarifsMeta, echecsLibres, ajustementCredit, routagePub, signauxAccuse, signalReponse, numerosDelies, suitesDuSite,
   } = deps;
   /**
    * La lecture du numéro vers l'espace, une par numéro distinct pour tout le job (`uneLectureParNumero`) : la porte d'une
@@ -270,12 +270,9 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
     entrants = await requalifierLesStandby(await rattacherLesEntrants(extractInbound(raw), espaceDe), deps.listeALArrivee);
     rouvertes = await processInbound(entrants, deps.inbox, {
       upsertContact: upsert, optOut: deps.inboundOptOut, assignation: inboundAssignation, signalReponse, detenteur: deps.detenteur,
-      widget,
+      widget, arriveePub: (e) => processArriveesPub([e], deps.arriveesPub),
     });
   }
-  // L'arrivée publicitaire, après l'upsert du contact qu'elle retrouve par son wa_id. Isolée par message : elle
-  // ne fait jamais échouer le job.
-  if (arriveesPub) await processArriveesPub(entrants, arriveesPub);
   /**
    * Le routage d'un lead publicitaire, entre l'arrivée (dont il annote la ligne) et les déclencheurs (qu'il
    * restreint) : placé après, il regarderait partir les automations qu'il devait écarter. Il reprend le fil pour un

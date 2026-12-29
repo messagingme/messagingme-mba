@@ -1555,6 +1555,8 @@ export async function demarrerWorker(): Promise<void> {
     // La relecture complète : un webhook désigne la fiche par notre identifiant, pas par celui d'un outil.
     completer: (t, s) => completerSignal(signauxStore, t, s, TOUTES_POUSSABLES),
     messageRecu: (t, m) => envoisEvenements.messageRecu(t, m),
+    // La console s'ouvre au Solo : la publicité d'un message n'a pas de fonction à elle, comme Klaviyo et Calendly.
+    pubOuverte: async (t) => (await offres.offreDe(t)).droits.fonctions.has('console'),
     limiteAbonnementsIa,
     membreGele,
     messagePourIa: (t, m) => envoisEvenements.messagePourIa(t, m),

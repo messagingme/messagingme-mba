@@ -103,7 +103,7 @@ describe('le numéro vers l’espace se lit une fois par numéro', () => {
     const vus: string[] = [];
     await handleWebhookJob(payload(messages('pn1', [texte('wamid.1', '33600000001', 'bonjour', REFERRAL)])), toutesLesEtapes(i.inbox, vus));
     expect(i.lectures).toEqual(['pn1']);
-    expect(vus).toEqual(['upsert:t1', 'signal:t1', 'arrivee:t1', 'routage:t1', 'automation:t1', 'avance:t1', 'remise:t1']);
+    expect(vus).toEqual(['upsert:t1', 'arrivee:t1', 'signal:t1', 'routage:t1', 'automation:t1', 'avance:t1', 'remise:t1']);
   });
 
   it('🔴 plusieurs messages et un écho sur le même numéro : toujours UNE lecture', async () => {

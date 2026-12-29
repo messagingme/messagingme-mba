@@ -12,11 +12,20 @@ export interface TypeDocumente {
   decocheParDefaut?: true;
 }
 
+/** La publicité d'un message reçu, telle que la documentation la montre : les clés de `PubDuMessage`, tenues par le même test. */
+export const REFERRAL_EXEMPLE = {
+  source_id: '120212345678901234',
+  source_type: 'ad',
+  source_url: 'https://fb.me/3xAmpLe',
+  headline: 'Essai gratuit en septembre',
+  ctwa_clid: 'ARAkLkA8rmlF…',
+};
+
 export const TYPES_DOCUMENTES: readonly TypeDocumente[] = [
   {
     type: 'message.received',
     quand: ['Un contact vous écrit (texte, bouton tapé, média, réponse de formulaire).', 'A contact writes to you (text, tapped button, media, form reply).'],
-    champs: ['contact', 'channel', 'message_id', 'message_type', 'text', 'transcription', 'button'],
+    champs: ['contact', 'channel', 'message_id', 'message_type', 'text', 'transcription', 'button', 'referral'],
   },
   {
     type: 'message.delivered',

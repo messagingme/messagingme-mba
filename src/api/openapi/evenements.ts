@@ -43,6 +43,13 @@ const DONNEES: Readonly<Record<TypeEvenement, { resume: string; donnees: z.ZodOb
     donnees: z.object({
       contact: contactPublic, channel: canal, message_id: z.string().nullable(), message_type: z.string().nullable(),
       text: z.string().nullable(), transcription: z.string().nullable(), button: z.string().nullable(),
+      referral: z.object({
+        source_id: z.string().describe('The Meta ID of the ad or post.'),
+        source_type: z.string().nullable().describe('ad or post.'),
+        source_url: z.string().nullable(),
+        headline: z.string().nullable(),
+        ctwa_clid: z.string().nullable().describe('Meta’s click ID, null when Meta does not send it.'),
+      }).nullable().describe('The Click-to-WhatsApp ad this message comes from, on the first message after the click only. From the Solo plan; always null on Free.'),
     }),
   },
   'message.delivered': { resume: 'A message we sent was delivered.', donnees: statutMessage },

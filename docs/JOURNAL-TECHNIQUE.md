@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : la publicité d'un message, dans le webhook « message reçu », à partir du Solo
+
+**D'où ça vient.** Un prospect qui branche son propre CRM demande si nos webhooks portent les données d'une publicité Click-to-WhatsApp. On les
+gardait depuis septembre (`arrivees_pub`) sans jamais les rendre. Julien : « on va les mettre oui, mais pas accessible en Free (accessible en Solo) ».
+
+**Ce qui part.** `message.received` gagne `referral`, sous les noms de Meta. En Free, le champ est là et vaut `null`. Aucune migration, aucun
+réglage : la porte est la fonction `console` de la grille, comme Klaviyo et Calendly.
+
+**Le piège.** L'arrivée publicitaire s'écrivait APRÈS le signal de la réponse. La file des webhooks part dès le signal, dans un autre worker :
+elle aurait relu une ligne pas encore écrite, et rendu `null` de temps en temps, sans erreur. L'arrivée s'écrit maintenant avant le signal.
+
 ## 2026-12-28 : une IA abonnée aux messages reçus, construite et fermée à tous
 
 **Ce qui part.** Les événements MCP (`events/list`, `events/subscribe`, `events/unsubscribe`), à la forme que ChatGPT lit depuis cette semaine : une tâche

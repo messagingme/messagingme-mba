@@ -1,7 +1,7 @@
 ---
 description: Send the console’s events (message received, link clicked, unsubscribe…) to your tool through an outgoing webhook: the address, the test, the log.
 slug: send-events-to-your-tool
-traduit_de: 793ad1
+traduit_de: 32f6de
 ---
 # Send events to your tool
 
@@ -15,6 +15,8 @@ the whole workspace, with no scenario to build: each send carries the contact's 
 - The events: message received, delivered, read or failed, link clicked, opt-out, conversation analyzed,
   disengagement risk, template review, AI agent action.
 - The delivery receipts are unticked by default: a campaign produces up to three per recipient.
+- From the Solo plan, a message that comes from a Click-to-WhatsApp ad also carries that ad and the click ID, so your tool
+  knows which ad brings you this customer.
 - Your plan limits the number of active addresses: 5 with the Pro plan, unlimited with the Enterprise plan.
 
 **2. Keep the secret.** The signing secret is shown only once: copy it, then "I copied the secret".

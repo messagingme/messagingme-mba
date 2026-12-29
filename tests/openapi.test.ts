@@ -233,7 +233,10 @@ describe('🔴 les événements du contrat sont ceux que le serveur envoie', () 
     const produits: Array<{ type: TypeEvenement; data: Record<string, unknown> }> = [
       ...SIGNAUX.map(({ s, contenu }) => ({
         type: TYPE_DU_SIGNAL[s.nom],
-        data: donneesDuSignal(s, { id: ID, le: LE, contact: CONTACT, contenu }, { type: 'text', text: 'Bonjour', transcription: null }),
+        data: donneesDuSignal(s, { id: ID, le: LE, contact: CONTACT, contenu }, {
+          type: 'text', text: 'Bonjour', transcription: null,
+          pub: { source_id: '120212345678901234', source_type: 'ad', source_url: null, headline: 'Offre', ctwa_clid: null },
+        }),
       })),
       {
         type: 'template.status_changed',

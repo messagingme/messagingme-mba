@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { creerTravailDistribution, distribuerEvenementEspace, type DepsDistribution, type LigneEnvoi } from '../src/evenements/distribution';
 import { idSignal, type Signal, type SignalComplet } from '../src/signaux/types';
 import type { JobEnvoi } from '../src/evenements/envoi';
+import type { PubDuMessage } from '../src/evenements/types';
 import type { FiltreIa, MessagePourIa } from '../src/evenements/abonnements-ia';
 
 /**
@@ -32,12 +33,13 @@ const pourIa: MessagePourIa = {
 
 function banc(o: {
   adresses?: Array<{ id: string; types: string[]; ia?: FiltreIa }>; limite?: number | null; limiteIa?: number | null; verrouille?: boolean; dejaLa?: Set<string>;
-  messageIa?: MessagePourIa | null; geles?: string[];
+  messageIa?: MessagePourIa | null; geles?: string[]; pub?: PubDuMessage; pubOuverte?: boolean;
 } = {}) {
   const lignes: LigneEnvoi[] = [];
   const jobs: Array<{ job: JobEnvoi; priorite: number }> = [];
   let lectures = 0;
   let lecturesIa = 0;
+  let lecturesOffre = 0;
   const deps: DepsDistribution = {
     adresses: async () => (o.adresses ?? [{ id: A1, types: ['message.received'] }]).map((a) => ({ ...a, ia: a.ia ? { filtre: a.ia, userId: `u-${a.id}` } : null })),
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
@@ -46,7 +48,8 @@ function banc(o: {
     messagePourIa: async () => { lecturesIa += 1; return o.messageIa === undefined ? pourIa : o.messageIa; },
     espaceVerrouille: async () => o.verrouille ?? false,
     completer: async (_t, s) => { lectures += 1; return complet(s); },
-    messageRecu: async () => ({ type: 'text', text: 'Bonjour, mon colis ?', transcription: null }),
+    messageRecu: async () => ({ type: 'text', text: 'Bonjour, mon colis ?', transcription: null, pub: o.pub ?? null }),
+    pubOuverte: async (t) => { lecturesOffre += 1; return t === T && (o.pubOuverte ?? false); },
     creerEnvois: async (ls) => {
       const neufs = ls.filter((l) => !o.dejaLa?.has(`${l.adresseId}:${l.evenementId}`));
       lignes.push(...neufs);
@@ -54,7 +57,7 @@ function banc(o: {
     },
     enfiler: async (job, priorite) => { jobs.push({ job, priorite }); },
   };
-  return { travail: creerTravailDistribution(deps), lignes, jobs, lectures: () => lectures, lecturesIa: () => lecturesIa };
+  return { travail: creerTravailDistribution(deps), lignes, jobs, lectures: () => lectures, lecturesIa: () => lecturesIa, lecturesOffre: () => lecturesOffre };
 }
 
 describe('la distribution des signaux en événements', () => {
@@ -74,6 +77,27 @@ describe('la distribution des signaux en événements', () => {
     expect(Object.keys(corps)).toEqual(['id', 'type', 'created_at', 'workspace_id', 'data']);
     expect(b.lignes[0]).toMatchObject({ tenantId: T, adresseId: A1, contactId: C, type: 'message.received', evenementId: `evt_${reponse.id}` });
     expect(b.jobs).toEqual([{ job: { tenantId: T, envoiId: expect.any(String), tentative: 0 }, priorite: 1 }]);
+  });
+
+  it('🔴 la publicité d’un message part à partir du Solo, et jamais en Free (décision de Julien du 2026-12-29)', async () => {
+    const pub: PubDuMessage = { source_id: '120212345678901234', source_type: 'ad', source_url: 'https://fb.me/x', headline: 'Offre de rentrée', ctwa_clid: 'clid-1' };
+    const solo = banc({ pub, pubOuverte: true });
+    await solo.travail({ tenantId: T, signaux: [reponse] });
+    expect(JSON.parse(solo.lignes[0]!.corps).data.referral).toEqual(pub);
+
+    const free = banc({ pub, pubOuverte: false });
+    await free.travail({ tenantId: T, signaux: [reponse] });
+    const recu = JSON.parse(free.lignes[0]!.corps).data;
+    // Le message part quand même, entier : seule la publicité est tue, et le champ reste, à null.
+    expect(recu).toMatchObject({ text: 'Bonjour, mon colis ?', referral: null });
+    expect(free.lignes[0]!.corps).not.toContain('clid-1');
+  });
+
+  it('un message sans publicité porte un referral à null, et l’offre n’est même pas lue', async () => {
+    const b = banc({ pubOuverte: true });
+    await b.travail({ tenantId: T, signaux: [reponse] });
+    expect(JSON.parse(b.lignes[0]!.corps).data.referral).toBeNull();
+    expect(b.lecturesOffre()).toBe(0);
   });
 
   it('🔴 seules les adresses abonnées au type reçoivent, et un type que personne ne veut n’est même pas relu', async () => {
