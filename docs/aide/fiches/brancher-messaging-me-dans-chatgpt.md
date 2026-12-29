@@ -13,7 +13,16 @@ ou une campagne. Vous lui donnez une adresse, une seule fois. Aucune clé à cop
 **1. Ouvrir l'ajout d'un serveur.** Sur chatgpt.com ou dans l'application pour ordinateur, ouvrez « Plugins » dans le menu
 de gauche. Cliquez sur « + » (« Ajouter » dans l'application), puis sur « Ajouter un serveur MCP personnalisé ».
 
-OpenAI ouvre cette option selon votre formule ChatGPT. Elle n'y est pas ? La même adresse marche dans Claude et dans Codex.
+L'ajout se fait sur ordinateur, pas sur téléphone. OpenAI décide quelles formules ChatGPT ont cette option (relevé de
+décembre 2026) :
+
+- **Business, Enterprise et Edu** : OpenAI l'annonce. L'administrateur de votre compte ChatGPT peut devoir vous l'ouvrir.
+- **Abonnement personnel payant** : OpenAI ne l'annonce pas, mais nous l'avons essayé. Messaging Me y lit vos
+  conversations et y envoie vos réponses.
+- **Compte gratuit** : OpenAI ne l'annonce pas, et nous ne l'avons pas essayé. Regardez si l'option s'affiche.
+
+Elle n'y est pas ? La même adresse marche dans Claude, même avec un compte gratuit, et dans Codex, inclus dans les formules
+ChatGPT.
 
 **2. Donner l'adresse de Messaging Me.** Dans « Nom », écrivez Messaging Me. Dans « URL du serveur », collez
 **https://api.messagingme.app/mcp** et choisissez OAuth comme authentification. Laissez le reste tel quel.
@@ -35,9 +44,11 @@ ce que ChatGPT pourra lire et faire, et ce qui attendra votre clic. Elle vaut di
 **6. Demander en une phrase.** Dans une conversation, tapez « @ », choisissez Messaging Me, puis écrivez « Connecte mon
 numéro WhatsApp ». ChatGPT vous donne un lien : la page pose quelques questions, puis ouvre la fenêtre de Meta.
 
-La suite est la même que depuis la console : voir « Connecter mon numéro WhatsApp ». ChatGPT vous demande votre accord avant
-une action qui écrit. Le reste se demande de la même façon : « Montre-moi mes dernières conversations », « Prépare un modèle
-de rappel de rendez-vous ».
+La suite est la même que depuis la console : voir « Connecter mon numéro WhatsApp ». Le reste se demande de la même façon :
+« Montre-moi mes dernières conversations », « Prépare un modèle de rappel de rendez-vous ».
+
+Pour valider chaque message avant son envoi, ouvrez les réglages de ChatGPT, « Plugins », puis Messaging Me, et n'autorisez
+sans accord que les outils en lecture seule. Par défaut, ChatGPT laisse aussi passer ceux qu'il juge à faible risque.
 
 **Bon à savoir.** Depuis ChatGPT, une formule, une ligne de crédit et un numéro fourni se prennent dans la console. Pour
 retirer l'accès de ChatGPT à votre espace : dans la console, Developers, « Clés d'API », « Applications autorisées ».

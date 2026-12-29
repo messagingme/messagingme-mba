@@ -149,6 +149,8 @@ export function OngletsIA({ depart = 'claude', surChoix, claudeCode }: { depart?
                 {t('Sur chatgpt.com ou dans l’application, ouvrez ', 'On chatgpt.com, open ')}
                 <strong className="text-ink-900">{t('Plugins', 'Plugins')}</strong>
                 {t(', puis « + » (« Ajouter » dans l’application) et « Ajouter un serveur MCP personnalisé ».', ', then “+” and “Add custom MCP server”.')}
+                {' '}
+                {t('Elle n’y est pas ? OpenAI ne l’ouvre pas à toutes les formules ChatGPT.', 'Not there? OpenAI does not open it to every ChatGPT plan.')}
               </li>
               <li className="space-y-2">
                 <p>{t('Nom : Messaging Me. URL du serveur :', 'Name: Messaging Me. Server URL:')}</p>
@@ -162,8 +164,8 @@ export function OngletsIA({ depart = 'claude', surChoix, claudeCode }: { depart?
               </li>
               <li>
                 {t(
-                  'Dans une conversation, tapez « @ », choisissez Messaging Me et demandez : « Où en est mon espace ? ». ChatGPT vous demande votre accord avant chaque action qui écrit.',
-                  'In a chat, type “@”, pick Messaging Me and ask: “Where does my workspace stand?”. ChatGPT asks for your approval before each action that writes.',
+                  'Dans une conversation, tapez « @ », choisissez Messaging Me et demandez : « Où en est mon espace ? ». Pour valider chaque message avant son envoi, n’autorisez sans accord que les outils en lecture seule : réglages de ChatGPT, « Plugins », Messaging Me.',
+                  'In a chat, type “@”, pick Messaging Me and ask: “Where does my workspace stand?”. To approve every message before it is sent, choose “Allow read-only tools” in ChatGPT’s settings, “Plugins”, Messaging Me.',
                 )}
               </li>
             </Etapes>

@@ -168,8 +168,8 @@
     "pt": "Onde colar o endereço no ChatGPT."
   },
   {
-    "fr": "Sur le web ou dans l’application pour ordinateur, ouvrez Plugins, cliquez sur «&nbsp;+&nbsp;» («&nbsp;Ajouter&nbsp;» dans l’application), puis «&nbsp;Ajouter un serveur MCP personnalisé&nbsp;». OpenAI l’ouvre selon votre formule. Une fois le connecteur installé, appelez-le par «&nbsp;@&nbsp;» dans la conversation.",
-    "pt": "Na web ou no aplicativo para computador, abra Plugins, clique em “+” e depois em “Add custom MCP server”. A OpenAI libera essa opção conforme o seu plano. Com o conector instalado, chame-o com “@” na conversa."
+    "fr": "Sur le web ou dans l’application pour ordinateur, ouvrez Plugins, cliquez sur «&nbsp;+&nbsp;» («&nbsp;Ajouter&nbsp;» dans l’application), puis «&nbsp;Ajouter un serveur MCP personnalisé&nbsp;». OpenAI l’annonce pour ChatGPT Business, Enterprise et Edu&nbsp;; dans notre essai, elle marche aussi avec un abonnement personnel payant. Une fois le connecteur installé, appelez-le par «&nbsp;@&nbsp;» dans la conversation.",
+    "pt": "Na web ou no aplicativo para computador, abra Plugins, clique em “+” e depois em “Add custom MCP server”. A OpenAI anuncia essa opção para o ChatGPT Business, Enterprise e Edu; no nosso teste, ela também funciona com uma assinatura pessoal paga. Com o conector instalado, chame-o com “@” na conversa."
   },
   {
     "fr": "Voir chaque écran",
@@ -184,8 +184,8 @@
     "pt": "Posso usar o WhatsApp no ChatGPT?"
   },
   {
-    "fr": "Oui, sur le web : ajoutez le serveur par son adresse, https://api.messagingme.app/mcp, autorisez-le, puis demandez en une phrase. OpenAI ouvre les serveurs personnalisés selon votre formule ChatGPT.",
-    "pt": "Sim, na web: adicione o servidor pelo endereço, https://api.messagingme.app/mcp, autorize-o e peça em uma frase. A OpenAI libera os servidores personalizados conforme o seu plano do ChatGPT."
+    "fr": "Oui, sur ordinateur : ajoutez le serveur par son adresse, https://api.messagingme.app/mcp, autorisez-le, puis demandez en une phrase. OpenAI l’annonce pour ChatGPT Business, Enterprise et Edu, et nous l’avons aussi essayé avec un abonnement personnel payant. Sinon, la même adresse marche dans Claude, même avec un compte gratuit, et dans Codex.",
+    "pt": "Sim, no computador: adicione o servidor pelo endereço, https://api.messagingme.app/mcp, autorize-o e peça em uma frase. A OpenAI anuncia essa opção para o ChatGPT Business, Enterprise e Edu, e nós também a testamos com uma assinatura pessoal paga. Se ela não aparecer, o mesmo endereço funciona no Claude, mesmo com uma conta gratuita, e no Codex."
   },
   {"fr": "MCP WhatsApp : brancher Claude ou ChatGPT, le guide", "pt": "MCP WhatsApp: conectar o Claude ou o ChatGPT, o guia"},
   {"fr": "Claude et ChatGPT peuvent envoyer des messages WhatsApp par un serveur MCP. Celui de Meta, celui de Messaging Me, les non officiels : lequel choisir.", "pt": "Claude e ChatGPT podem enviar mensagens de WhatsApp por um servidor MCP. O da Meta, o da Messaging Me, os não oficiais: qual escolher e como conectar."},

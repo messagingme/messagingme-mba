@@ -81,7 +81,7 @@
      "name": "Can I use WhatsApp in ChatGPT?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Yes, on the web: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI opens custom servers depending on your ChatGPT plan."
+      "text": "Yes, on a computer: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI announces it for ChatGPT Business, Enterprise and Edu, and we also tried it with a paid personal subscription. Otherwise, the same address works in Claude, even with a free account, and in Codex."
      }
     },
     {
@@ -434,7 +434,7 @@
         <li>Say “Connect my WhatsApp number”: your AI gives you a link, you open it and follow Meta’s window.</li>
       </ol>
       <p><strong>Where to paste the address in Claude.</strong> Open the Connectors page, click “+ Add”, then “Add custom connector”. Every Claude plan accepts it: the free one keeps a single custom connector, and in a team, its owner adds it.</p>
-      <p><strong>Where to paste the address in ChatGPT.</strong> On the web or in the desktop app, open Plugins, click “+”, then “Add custom MCP server”. OpenAI opens it depending on your plan. Once the connector is installed, call it with “@” in the conversation. <a href="/en/help/connect-messaging-me-to-chatgpt/">See every screen</a>.</p>
+      <p><strong>Where to paste the address in ChatGPT.</strong> On the web or in the desktop app, open Plugins, click “+”, then “Add custom MCP server”. OpenAI announces it for ChatGPT Business, Enterprise and Edu; in our test, it also works with a paid personal subscription. Once the connector is installed, call it with “@” in the conversation. <a href="/en/help/connect-messaging-me-to-chatgpt/">See every screen</a>.</p>
       <p><strong>Claude Code and Codex.</strong> The plugin connects the same server and guides you to link your number. In Claude Code:</p>
       <pre class="code guide-code"><code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git
 /plugin install messagingme@messagingme
@@ -472,7 +472,7 @@ and hand over to the team if they hesitate.</code></pre>
       <div class="dev-faq">
         <details><summary>What is a WhatsApp MCP server?</summary><p>An MCP server gives tools to an AI assistant. The Messaging Me one opens WhatsApp to it through the official API: it can create a scenario, an AI agent or a campaign, reply to a conversation and read your numbers.</p></details>
         <details><summary>Can I use WhatsApp in Claude?</summary><p>Yes. In Claude Code, the Messaging Me plugin connects the MCP server and guides you to link your number. In Claude and other assistants, add the server by its address and authorize it.</p></details>
-        <details><summary>Can I use WhatsApp in ChatGPT?</summary><p>Yes, on the web: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI opens custom servers depending on your ChatGPT plan.</p></details>
+        <details><summary>Can I use WhatsApp in ChatGPT?</summary><p>Yes, on a computer: add the server by its address, https://api.messagingme.app/mcp, authorize it, then ask in one sentence. OpenAI announces it for ChatGPT Business, Enterprise and Edu, and we also tried it with a paid personal subscription. Otherwise, the same address works in Claude, even with a free account, and in Codex.</p></details>
         <details><summary>Can a WhatsApp MCP get my number banned?</summary><p>Those that drive an ordinary WhatsApp account through WhatsApp Web, yes: it breaks WhatsApp’s terms. The Messaging Me one goes through Meta’s official API, with your business number.</p></details>
         <details><summary>Can Claude launch a campaign without my approval?</summary><p>No. A campaign is prepared first, with its audience and its cost, then its launch waits for your confirmation.</p></details>
         <details><summary>Do I need to know how to code?</summary><p>No. You describe what you want in one sentence, and the assistant builds the scenario or the agent. Developers keep the API and the SDK to go further.</p></details>
