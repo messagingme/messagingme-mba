@@ -3,7 +3,7 @@ import { GUIDE_NUMERO } from '../scripts/vitrine/aide-pages';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
-import { PRIX_BUSINESS_HT_CENTIMES } from '../src/offres/offres';
+import { DROITS, PRIX_BUSINESS_HT_CENTIMES } from '../src/offres/offres';
 import { MAGASINS, PRIX_NUMERO_AFFICHE_HT_CENTIMES, TEXTES_TUNNEL, demandeDe, type Origine } from '../scripts/vitrine/tunnel-textes';
 import { DEMARRER, TEXTES_DEMARRER, profondeurTunnel } from '../scripts/vitrine/tunnel';
 import { TEXTES_CARREFOUR, type Langue } from '../scripts/vitrine/cas-textes';
@@ -102,19 +102,22 @@ describe('le tunnel du numéro WhatsApp', () => {
     expect(TEXTES_TUNNEL.en.issues.map((x) => `${x.id}>${x.autre?.vers ?? ''}`)).toEqual(TEXTES_TUNNEL.fr.issues.map((x) => `${x.id}>${x.autre?.vers ?? ''}`));
   });
 
-  it('🔴 suit l’arbre de Julien : l’offre, en Pro la console ou Claude Code, qui paie Meta, le compte Meta Business, l’application WhatsApp Business, puis le numéro', () => {
+  it('🔴 suit l’arbre de Julien : l’offre, la console ou Claude Code (en Free aussi), qui paie Meta, le compte Meta Business, l’application WhatsApp Business, puis le numéro', () => {
     for (const langue of ['fr', 'en'] as const) {
       const { questions } = TEXTES_TUNNEL[langue];
       const q = (id: string) => questions.find((x) => x.id === id)!;
-      expect(questions.map((x) => x.id), langue).toEqual(['offre', 'pilote', 'paiement', 'numero-ligne', 'compte', 'application', 'meme-numero',
+      expect(questions.map((x) => x.id), langue).toEqual(['offre', 'pilote', 'pilote-free', 'paiement', 'numero-ligne', 'compte', 'application', 'meme-numero',
         'deploiement', 'deploiement-second', 'fournir', 'numero']);
-      // Free mène au compte Meta Business, sans l'étape du paiement (Julien, 2026-12-17 : Free n'a que la carte chez Meta,
-      // la question n'apprend rien et peut faire fuir) ; Pro d'abord à « Console ou Claude Code ? » (lot 3c), dont la
-      // console finit sur son issue et Claude Code rejoint la question du paiement. Business et Entreprise mènent à la
+      // Chaque formule qui se branche seule choisit d'abord « Console ou Claude Code ? » (lot 3c ; en Free aussi, Julien,
+      // 2026-12-29) : la console finit sur son issue. Claude Code rejoint la question du paiement, sauf en Free, qui va au
+      // compte Meta Business (Julien, 2026-12-17 : Free n'a que la carte chez Meta, la question n'apprend rien et peut faire fuir). Business et Entreprise mènent à la
       // démo et au contact, jamais aux questions du numéro (Julien, 2026-10-30).
       expect(q('offre').reponses.filter((r) => r.vers).map((r) => `${r.offre}>${r.vers}`), langue)
-        .toEqual(['free>compte', 'solo>pilote', 'pro>pilote', 'business>echange', 'entreprise>echange']);
+        .toEqual(['free>pilote-free', 'solo>pilote', 'pro>pilote', 'business>echange', 'entreprise>echange']);
       expect(q('pilote').reponses.map((r) => r.vers), langue).toEqual(['console', 'paiement']);
+      expect(q('pilote-free').reponses.map((r) => r.vers), langue).toEqual(['console', 'compte']);
+      expect({ ...q('pilote-free'), id: '', reponses: q('pilote-free').reponses.map((r) => r.libelleToutes ?? r.libelle) }, langue)
+        .toEqual({ ...q('pilote'), id: '', reponses: q('pilote').reponses.map((r) => r.libelleToutes ?? r.libelle) });
       // Qui paie Meta (2026-11-06) : la carte chez Meta mène au compte Meta Business ; la ligne de crédit, grisée en Free,
       // mène en Pro au numéro (plan 2026-11-13) : le sien ou le nôtre, chacun à son issue.
       expect(q('paiement').reponses.map((r) => r.vers), langue).toEqual(['compte', 'numero-ligne']);
@@ -445,11 +448,14 @@ describe('le tunnel du numéro WhatsApp', () => {
           // console ; pas de demande à coller. Le Solo (2026-12-17) : la console lui fait choisir sa formule, et son
           // inscription dit quand même d'où il vient (`?offre=solo`, 2026-12-27) : sans ce drapeau, `/ops` ne sait pas
           // qu'une adresse laissée sans suite voulait le Solo. Un bloc par offre, chacun marqué, chacun avec SON lien.
-          for (const offre of ['pro', 'solo'] as const) {
+          // La Free (2026-12-29) n'a pas de drapeau : c'est l'arrivée d'un espace neuf, qui choisit sa formule dans la console.
+          for (const offre of ['free', 'pro', 'solo'] as const) {
             const bloc = article.match(new RegExp(`<div class="bt-appels" data-offre="${offre}">[\\s\\S]*?</div>\\s*</div>`))?.[0] ?? '';
             const liens = [...bloc.matchAll(/href="(https:\/\/console\.messagingme\.app\/signup[^"]*)"/g)].map((m) => m[1]);
-            expect(liens, `${p.adresse} : ${x.id}, ${offre}`).toEqual([`https://console.messagingme.app/signup?offre=${offre}&amp;src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}`]);
+            expect(liens, `${p.adresse} : ${x.id}, ${offre}`).toEqual([`https://console.messagingme.app/signup?${offre === 'free' ? '' : `offre=${offre}&amp;`}src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}`]);
           }
+          // 🔴 En Free, la console relie le numéro et n'ouvre pas ses écrans de construction : l'issue le dit, et mène au Solo.
+          expect(x.parOffre?.free?.join(' '), `${p.adresse} : ${x.id}`).toMatch(DROITS.base.fonctions.has('console') ? /^$/ : /depuis votre IA.*Essayer Solo|from your AI.*Try Solo/);
           expect(article, `${p.adresse} : ${x.id}`).toContain(`href="${x.pasAPas}"`);
           expect(article, `${p.adresse} : ${x.id}`).not.toContain('data-copier');
           expect(existsSync(join(process.cwd(), 'site', x.pasAPas, 'index.html')), x.pasAPas).toBe(true);
@@ -579,18 +585,24 @@ describe('le tunnel du numéro WhatsApp', () => {
     }
   });
 
-  it('🔴 l’en-tête de chaque page mène à l’inscription en vert et à la connexion en lien, le pied à « Démarrer », et les offres de la page Tarifs ouvrent le tunnel', () => {
+  it('🔴 l’en-tête de chaque page porte « Démarrer » et l’inscription en vert, jamais la connexion hors du burger, le pied à « Démarrer », et les offres de la page Tarifs ouvrent le tunnel', () => {
     for (const p of pagesHtml().filter((x) => lire(x).includes('<header class="cadre entete">'))) {
       const html = lire(p);
       const entete = html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)![0];
       // Julien, 2026-12-24 : le bouton vert était « Se connecter », qui ne sert qu'aux clients déjà inscrits.
       const verts = [...entete.matchAll(/<a class="bouton bouton-vert[^"]*" href="([^"]+)"/g)].map((m) => m[1]!);
-      expect(verts.length, `${p} : le bouton du téléphone, celui du burger, celui du bureau`).toBe(3);
+      expect(verts.length, `${p} : le bouton du burger, celui du bureau`).toBe(2);
       for (const u of verts) expect(u, p).toMatch(/^https:\/\/console\.messagingme\.app\/signup\?src=site-[a-z0-9-]+(&amp;lang=(en|pt))?$/);
-      expect(entete.match(/<a class="(?:lien|burger-ligne)" href="https:\/\/console\.messagingme\.app\/login\?src=site-connexion/g)?.length, p).toBe(2);
+      // Julien, 2026-12-29 : « à la place on voit se connecter, c'est débile ». La connexion reste dans le burger et au pied.
+      const connexion = /<a class="([^"]*)" href="https:\/\/console\.messagingme\.app\/login\?src=site-connexion/g;
+      expect([...entete.matchAll(connexion)].map((m) => m[1]), p).toEqual(['burger-ligne']);
       // La vitrine portugaise (sous pt/) a son tunnel depuis le 2026-12-17 : la jumelle de /demarrer/.
       const adresse = p.startsWith('en/') ? DEMARRER.en : p.startsWith('pt/') ? JUMELLES_PT[DEMARRER.fr] : DEMARRER.fr;
-      expect(html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0], p).toContain(`href="${adresse}"`);
+      expect([...entete.matchAll(/<a class="bouton bouton-plein (entete|nav)-demarrer" href="([^"]+)"/g)].map((m) => [m[1], m[2]]), p)
+        .toEqual([['entete', adresse], ['nav', adresse]]);
+      const pied = html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0];
+      expect(pied, p).toContain(`href="${adresse}"`);
+      expect(pied, p).toContain('href="https://console.messagingme.app/login?src=site-connexion');
     }
     for (const [fichier, demarrer] of [['tarifs/index.html', DEMARRER.fr], ['en/pricing/index.html', DEMARRER.en]] as const) {
       const html = vue(lire(fichier));

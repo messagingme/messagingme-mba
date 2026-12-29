@@ -65,11 +65,12 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
 
     it(`${langue} : « Qui paie vos messages à Meta ? » juste après l’offre ; la carte chez Meta mène à l’arbre, la ligne de crédit au numéro`, () => {
       // Révision du Crédit WhatsApp, lot B (Julien, 2026-11-06) : Pro y mène, par « Claude Code ou Codex » de la question du
-      // pilotage (lot 3c) ; Free n'y passe plus depuis le 2026-12-17 (le compte Meta Business directement) ; Business et
-      // Entreprise, comme avant, à l'échange.
+      // pilotage (lot 3c) ; Free n'y passe plus depuis le 2026-12-17 : sa question du pilotage (2026-12-29) mène au compte
+      // Meta Business ; Business et Entreprise, comme avant, à l'échange.
       const offre = question('offre');
-      expect(offre.reponses.filter((r) => r.offre === 'free' || r.offre === 'pro').map((r) => r.vers)).toEqual(['compte', 'pilote']);
+      expect(offre.reponses.filter((r) => r.offre === 'free' || r.offre === 'pro').map((r) => r.vers)).toEqual(['pilote-free', 'pilote']);
       expect(question('pilote').reponses.map((r) => r.vers)).toEqual(['console', 'paiement']);
+      expect(question('pilote-free').reponses.map((r) => r.vers)).toEqual(['console', 'compte']);
       const q = question('paiement');
       expect(QUESTION_PAIEMENT.texte[langue]).toBe(texte(q.texte));
       // La vitrine y met un emoji, que la console n'a pas (tests/web-icones.test.ts).

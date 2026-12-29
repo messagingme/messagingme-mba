@@ -154,7 +154,7 @@ export interface Voie {
 export type Issue = {
   readonly id: string; readonly situation: string; readonly titre: string; readonly textes: readonly string[];
   /** Des textes propres à la formule choisie plus haut (`data-pour`, la règle de `site.css`), 2026-11-13. */
-  readonly parOffre?: Readonly<Partial<Record<'business' | 'entreprise' | 'pro' | 'solo', readonly string[]>>>;
+  readonly parOffre?: Readonly<Partial<Record<FormuleTunnel, readonly string[]>>>;
   /**
    * Le prix du numéro fourni selon la formule choisie plus haut (Julien, 2026-11-17, lot 5 : « quand tu as choisi le Pro,
    * ne pas parler du Free »), placé après le texte de rang `apres` (`data-pour`, la règle de `site.css`). Sans formule
@@ -166,7 +166,7 @@ export type Issue = {
 } & (
   | { readonly contact?: undefined; readonly console?: undefined; readonly numero: Readonly<Record<OffreTunnel, string>>; readonly pasAPas: string }
   | { readonly contact: true; readonly console?: undefined; readonly numero?: undefined; readonly pasAPas?: undefined }
-  // Le Pro par la console (lot 3c) : la création de l'espace et le pas-à-pas, sans demande à coller.
+  // La console (lot 3c ; en Free aussi depuis le 2026-12-29) : la création de l'espace et le pas-à-pas, sans demande à coller.
   | { readonly console: true; readonly contact?: undefined; readonly numero?: undefined; readonly pasAPas: string }
 );
 /** Un mot du lexique : le mot et sa phrase courte, visibles ; le détail et ses liens, au clic. */
@@ -192,6 +192,8 @@ export interface TexteTunnel {
     readonly proAssistant: string;
     /** Le même, en Solo. */
     readonly soloAssistant: string;
+    /** Le titre du bloc Free au bout de la console (Julien, 2026-12-29). */
+    readonly freeConsole: string;
     readonly copier: string; readonly copie: string;
     readonly compte: string; readonly pasAPas: string;
     /** La fin de Business et Entreprise : son titre, la démo et le contact. */
@@ -325,6 +327,11 @@ const fr = (): TexteTunnel => {
     },
     { titre: 'Non, un autre numéro', plus: [], moins: [], note: 'Vous choisirez ensuite : un 2e compte dans l’application, ou l’API officielle.' },
   ];
+  // Une question, deux places dans l'arbre : seul l'après de l'IA change (`deploiement` fait de même).
+  const pilote = (id: string, ia: string): Question => ({
+    id, texte: 'Où voulez-vous construire ?',
+    reponses: [{ libelle: 'La console Messaging Me', vers: 'console' }, { libelle: 'Claude Code ou Codex', libelleToutes: 'Claude Code, Codex ou une autre IA', vers: ia, assistants: true }],
+  });
   const deploiement = (id: string, application: Voie, note?: string): Question => ({
     id, texte: 'Comment voulez-vous utiliser WhatsApp ?', precision: 'Deux façons de relier votre numéro à Messaging Me.',
     voies: [application, voieApi],
@@ -365,18 +372,17 @@ const fr = (): TexteTunnel => {
         id: 'offre', texte: 'Quelle formule voulez-vous ?', precision: '<a href="/tarifs/">Pour comparer les formules</a>',
         voies: offres,
         reponses: [
-          { libelle: 'Free', vers: 'compte', offre: 'free' },
+          { libelle: 'Free', vers: 'pilote-free', offre: 'free' },
           { libelle: 'Solo', vers: 'pilote', offre: 'solo' },
           { libelle: 'Pro', vers: 'pilote', offre: 'pro' },
           { libelle: 'Business', vers: 'echange', offre: 'business' },
           { libelle: 'Entreprise', vers: 'echange', offre: 'entreprise' },
         ],
       },
-      {
-        // Le Pro a la console ET Claude Code (Julien, 2026-11-09, lot 3c) : la console finit ici, Claude Code suit l'arbre.
-        id: 'pilote', texte: 'Où voulez-vous construire ?',
-        reponses: [{ libelle: 'La console Messaging Me', vers: 'console' }, { libelle: 'Claude Code ou Codex', libelleToutes: 'Claude Code, Codex ou une autre IA', vers: 'paiement', assistants: true }],
-      },
+      // Le Pro a la console ET Claude Code (Julien, 2026-11-09, lot 3c) : la console finit ici, Claude Code suit l'arbre. En Free
+      // aussi depuis le 2026-12-29 (Julien), sans la question du paiement, qui n'y apprend rien (2026-12-17).
+      pilote('pilote', 'paiement'),
+      pilote('pilote-free', 'compte'),
       {
         // Le Crédit WhatsApp ne se prend pas ici : depuis l'ouverture de la vente (2026-11-11, lot 3v-2), dans la console, dès
         // l'essai de la formule Pro ; sa réponse dit où, et la Free, qu'il vient avec la formule Pro.
@@ -524,11 +530,15 @@ const fr = (): TexteTunnel => {
       },
       {
         // Le Pro par la console (lot 3c) : la console pose elle-même les questions du numéro.
-        id: 'console', situation: 'En formule Pro, depuis la console', titre: 'Créez votre espace : la console Messaging Me vous guide', console: true,
+        id: 'console', situation: 'Depuis la console', titre: 'Créez votre espace : la console Messaging Me vous guide', console: true,
         textes: [
           'Suivez le parcours proposé. Si vous avez besoin d’un numéro, nous pourrons vous en fournir un.',
         ],
         parOffre: {
+          // 🔴 En Free, la console crée l'espace et relie le numéro ; ses écrans de construction s'ouvrent avec le Solo
+          // (`DROITS.base`, la fonction `console`) : le dire ici, jamais promettre de construire dans la console en Free.
+          free: ['Une fois votre espace créé, choisissez « Free » à « Quelle formule voulez-vous ? » : la console relie votre numéro pas à pas, gratuitement et sans limite de durée.',
+            `Vous construisez ensuite depuis votre IA. Pour construire aussi dans la console (scénarios, agent IA, Inbox), choisissez « Essayer Solo ${ESSAI_SOLO_JOURS}&nbsp;jours ». L’essai est gratuit, sans carte.`],
           // L'essai sans carte (2026-12-17) : un clic dans la console, ni carte ni page de paiement.
           pro: [`Une fois votre espace créé, choisissez « Essayer Pro ${ESSAI_PRO_JOURS}&nbsp;jours » : l’essai gratuit démarre tout de suite, sans carte ni page de paiement. Pour garder la formule ensuite, vous la payez depuis la page Offre, au mois ou à l’année.`,
             // La ligne de crédit pendant l'essai (décisions de Julien du 2026-11-10 et du 2026-12-17, `fin-essai-option.ts`).
@@ -537,7 +547,7 @@ const fr = (): TexteTunnel => {
         },
         // Le numéro fourni, dit comme une offre (Julien, 2026-12-18). Le prix du Pro reste mot pour mot celui de la
         // console (`PRIX_NUMERO_FOURNI`, `tests/questions-numero-vitrine.test.ts`).
-        prix: { apres: 0, pro: prixEssai, solo: `Ce numéro coûte ${numero} HT par mois.` },
+        prix: { apres: 0, free: prixNumero(0).free, pro: prixEssai, solo: `Ce numéro coûte ${numero} HT par mois.` },
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
       },
       {
@@ -565,7 +575,7 @@ const fr = (): TexteTunnel => {
       free: 'En formule Free, depuis votre IA', pro: 'En formule Pro',
       plugin: 'L’installation pas à pas', github: 'Le dépôt GitHub',
       proAssistant: 'En formule Pro, depuis votre IA',
-      solo: 'En formule Solo', soloAssistant: 'En formule Solo, depuis votre IA',
+      solo: 'En formule Solo', soloAssistant: 'En formule Solo, depuis votre IA', freeConsole: 'En formule Free',
       copier: 'Copier', copie: 'Copié',
       compte: 'Créer mon espace', pasAPas: 'Le pas-à-pas',
       equipe: 'Avec notre équipe', demo: 'Demander une démo', contacter: 'Nous contacter',
@@ -701,6 +711,11 @@ const en = (): TexteTunnel => {
     },
     { titre: 'No, another number', plus: [], moins: [], note: 'You will then choose: a 2nd account in the app, or the official API.' },
   ];
+  // Une question, deux places dans l'arbre : seul l'après de l'IA change (`deploiement` fait de même).
+  const pilote = (id: string, ia: string): Question => ({
+    id, texte: 'Where do you want to build?',
+    reponses: [{ libelle: 'The Messaging Me console', vers: 'console' }, { libelle: 'Claude Code or Codex', libelleToutes: 'Claude Code, Codex or another AI', vers: ia, assistants: true }],
+  });
   const deploiement = (id: string, application: Voie, note?: string): Question => ({
     id, texte: 'How do you want to use WhatsApp?', precision: 'Two ways to connect your number to Messaging Me.',
     voies: [application, voieApi],
@@ -738,17 +753,15 @@ const en = (): TexteTunnel => {
         id: 'offre', texte: 'Which plan do you want?', precision: '<a href="/en/pricing/">Compare the plans</a>',
         voies: offres,
         reponses: [
-          { libelle: 'Free', vers: 'compte', offre: 'free' },
+          { libelle: 'Free', vers: 'pilote-free', offre: 'free' },
           { libelle: 'Solo', vers: 'pilote', offre: 'solo' },
           { libelle: 'Pro', vers: 'pilote', offre: 'pro' },
           { libelle: 'Business', vers: 'echange', offre: 'business' },
           { libelle: 'Enterprise', vers: 'echange', offre: 'entreprise' },
         ],
       },
-      {
-        id: 'pilote', texte: 'Where do you want to build?',
-        reponses: [{ libelle: 'The Messaging Me console', vers: 'console' }, { libelle: 'Claude Code or Codex', libelleToutes: 'Claude Code, Codex or another AI', vers: 'paiement', assistants: true }],
-      },
+      pilote('pilote', 'paiement'),
+      pilote('pilote-free', 'compte'),
       {
         id: 'paiement', texte: 'How do you want to pay for your Meta messages?', precision: 'Yes, Meta bills each template you send 💸',
         complement: 'If you use the WhatsApp Business app, everything you send from the app will still be free.',
@@ -867,16 +880,18 @@ const en = (): TexteTunnel => {
         pasAPas: '/en/help/pay-for-your-messages-without-a-card-at-meta/',
       },
       {
-        id: 'console', situation: 'With the Pro plan, from the console', titre: 'Create your workspace: the Messaging Me console guides you', console: true,
+        id: 'console', situation: 'From the console', titre: 'Create your workspace: the Messaging Me console guides you', console: true,
         textes: [
           'Follow the steps it offers. If you need a number, we can provide one.',
         ],
         parOffre: {
+          free: ['Once your workspace is created, choose “Free” under “Which plan do you want?”: the console connects your number step by step, free of charge and with no time limit.',
+            `You then build from your AI. To build in the console too (scenarios, AI agent, Inbox), choose “Try Solo for ${ESSAI_SOLO_JOURS} days”. The trial is free, with no card.`],
           pro: [`Once your workspace is created, choose “Try Pro for ${ESSAI_PRO_JOURS} days”: the free trial starts at once, with no card and no payment page. To keep the plan afterwards, you pay for it from the Plan page, monthly or yearly.`,
             `During the trial, you can already take the Credit line option, to prepay your WhatsApp messages with us with no card at Meta: it is paid when taken, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month. Without the Pro plan at the end of the trial, it stops, with no refund of the month started.`],
           solo: [`Once your workspace is created, choose “Try Solo for ${ESSAI_SOLO_JOURS} days” under “Which plan do you want?”: the free trial starts at once, with no card. Then ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
         },
-        prix: { apres: 0, pro: prixEssai, solo: `This number costs ${numero} a month, excluding VAT.` },
+        prix: { apres: 0, free: prixNumero(0).free, pro: prixEssai, solo: `This number costs ${numero} a month, excluding VAT.` },
         pasAPas: '/en/help/connect-my-whatsapp-number/',
       },
       {
@@ -902,7 +917,7 @@ const en = (): TexteTunnel => {
       free: 'With the Free plan, from your AI', pro: 'With the Pro plan',
       plugin: 'Installation step by step', github: 'The GitHub repository',
       proAssistant: 'With the Pro plan, from your AI',
-      solo: 'With the Solo plan', soloAssistant: 'With the Solo plan, from your AI',
+      solo: 'With the Solo plan', soloAssistant: 'With the Solo plan, from your AI', freeConsole: 'With the Free plan',
       copier: 'Copy', copie: 'Copied',
       compte: 'Create my workspace', pasAPas: 'The step-by-step guide',
       equipe: 'With our team', demo: 'Request a demo', contacter: 'Contact us',

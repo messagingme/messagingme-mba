@@ -46,12 +46,13 @@ export const DEMARRER: Readonly<Record<Langue, string>> = { fr: '/demarrer/', en
 const PAGE_LUE: Readonly<Record<Origine, string>> = { generique: 'site-demarrer', shopify: 'site-shopify', saas: 'site-saas' };
 /**
  * L'inscription de l'issue « La console », avec la formule choisie plus haut (`?offre=`, `offreVoulue`, `web/lib/session.ts`).
+ * La Free n'en porte pas : c'est l'arrivée d'un espace neuf, au tunnel du numéro, où la console demande la formule.
  * Le Pro mène à sa souscription, jamais au tunnel de la Free (`arriveeDUnNouvelEspace`). Le Solo (2026-12-17) garde le
  * tunnel : l'espace créé, la console pose « Quelle formule voulez-vous ? », Solo compris ; son drapeau (2026-12-27) ne sert
  * qu'à garder l'envie de Solo sur la demande d'inscription, que `/ops` montre pour une adresse laissée sans suite.
  */
-export const inscription = (offre: 'pro' | 'solo', langue: Langue, origine: Origine): string =>
-  `${CONSOLE}/signup?offre=${offre}&amp;src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
+export const inscription = (offre: OffreTunnel, langue: Langue, origine: Origine): string =>
+  `${CONSOLE}/signup?${offre === 'free' ? '' : `offre=${offre}&amp;`}src=${PAGE_LUE[origine]}${langue === 'en' ? '&amp;lang=en' : ''}`;
 
 const deux = (l: readonly [string, string]) => `${l[0]} <span class="sec-accent">${l[1]}</span>`;
 
@@ -261,18 +262,14 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
       '          </div>',
     ]
     : x.console
-      // Le Pro par la console (lot 3c) : l'espace en Pro, et le pas-à-pas de la console ; la console pose la suite.
-      ? [
-        // Le Solo par la console (2026-12-17) : la console lui fait choisir sa formule, son lien dit seulement d'où il vient.
-        '          <div class="bt-appels" data-offre="pro">',
-        `            <p class="bt-appels-titre">${a.pro}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription('pro', langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
+      // La console (lot 3c), un bloc par formule : l'espace, et le pas-à-pas ; la console pose la suite. Free et Solo y
+      // choisissent leur formule (2026-12-17), le lien du Solo dit seulement d'où il vient.
+      ? ([['free', a.freeConsole], ['pro', a.pro], ['solo', a.solo]] as const).flatMap(([offre, titre]) => [
+        `          <div class="bt-appels" data-offre="${offre}">`,
+        `            <p class="bt-appels-titre">${titre}</p>`,
+        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription(offre, langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
         '          </div>',
-        '          <div class="bt-appels" data-offre="solo">',
-        `            <p class="bt-appels-titre">${a.solo}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription('solo', langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
-        '          </div>',
-      ]
+      ])
       : [
         '          <div class="bt-appels">',
         `            <p class="bt-appels-titre" data-offre="free">${a.free}</p>`,

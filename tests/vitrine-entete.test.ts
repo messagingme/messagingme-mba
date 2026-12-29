@@ -40,11 +40,16 @@ describe('chaque page porte l’en-tête et le pied de page générés', () => {
 
 describe('le menu', () => {
   for (const langue of ['fr', 'en', 'pt'] as const) {
-    it(`${langue} : le burger porte les mêmes adresses que le menu de bureau`, () => {
+    it(`${langue} : le burger porte les mêmes adresses que le menu de bureau, plus la connexion`, () => {
       const entete = enteteVitrine(langue, '/nulle-part/', '/jumelle/', { francaise: '/jumelle-fr/', portugaise: '/jumelle-pt/' });
       const coupe = entete.indexOf('<nav class="nav"');
       expect(coupe).toBeGreaterThan(0);
-      expect(new Set(adresses(entete.slice(0, coupe)))).toEqual(new Set(adresses(entete.slice(coupe))));
+      // La connexion ne vit que dans le burger (et au pied de page) : la barre de bureau met « Démarrer » en avant (Julien, 2026-12-29).
+      const bureau = adresses(entete.slice(coupe));
+      const connexion = adresses(entete).filter((a) => a.includes('/login'));
+      expect(connexion).toHaveLength(1);
+      expect(bureau).not.toContain(connexion[0]);
+      expect(new Set(adresses(entete.slice(0, coupe)))).toEqual(new Set([...bureau, ...connexion]));
     });
   }
 

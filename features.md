@@ -239,16 +239,17 @@ boutique : ». Enfin le tunnel du numéro WhatsApp, le même que sur la page « 
 demande à coller parle de la boutique, et une FAQ.
 
 ✅ **La vitrine a sa page « Démarrer » et un tunnel du numéro commun** (2026-10-30, redessiné le 2026-11-16) :
-`app.messagingme.fr/demarrer/`, jumelle `/en/get-started/`, au lien « Démarrer » du pied de chaque page (dans l'en-tête, le bouton vert est « Créer mon espace », et « Se connecter » un lien). Titre :
+`app.messagingme.fr/demarrer/`, jumelle `/en/get-started/`, au lien « Démarrer » du pied de chaque page et au bouton « Démarrer » de l'en-tête, à côté de « Créer mon espace » en vert (« Se connecter » est au pied de page et dans le menu du téléphone). Titre :
 « Branchez votre WhatsApp, en quelques questions », sans chapeau. Chaque question est une rangée de cartes ; avant le
 choix les cartes sont d'une couleur claire, la carte choisie devient blanche et vient au centre, les autres
 disparaissent, et un fil relie les étapes déjà répondues (un clic sur une étape répondue la rouvre). Pas de jauge ni de
 récapitulatif « Votre chemin » à la fin. **La formule** : quatre cartes réduites au nom (en pastille de couleur) et au
 prix, l'essai de 14 jours sous le prix de la formule Pro, « Besoin d'un IDE ou de Claude Code / Codex » (leurs logos)
 sous Free ; côte à côte sur le bureau, en carrousel de cartes égales au téléphone ; « Pour comparer les formules » mène à
-Tarifs. Business et Entreprise mènent à « Parlons de votre projet », chacune ne parlant que d'elle-même. En Pro, **« Où
-voulez-vous construire ? »** : la console (« Créer mon espace », `/signup?offre=pro`) ou « Claude Code ou Codex » (leurs
-logos en grand, le nom en petit). **« Quelle solution pour payer vos messages Meta ? »** (même question dans la console et
+Tarifs. Business et Entreprise mènent à « Parlons de votre projet », chacune ne parlant que d'elle-même. En Free (depuis
+le 2026-12-29), en Solo et en Pro, **« Où voulez-vous construire ? »** : la console (« Créer mon espace ») ou « Claude Code
+ou Codex » (leurs logos en grand, le nom en petit). En Free, la console crée l'espace et relie le numéro ; la suite se
+construit depuis son IA, ou dans la console avec l'essai de la formule Solo, et la fin du tunnel le dit. **« Quelle solution pour payer vos messages Meta ? »** (même question dans la console et
 la skill `mise-en-service`) : le moyen de paiement chez Meta, avec le coche vert « Une étape à faire tout à la fin, une
 fois votre numéro connecté. », ou la ligne de crédit ; au téléphone, « Je mettrai un moyen de paiement » et « Je veux une
 ligne de crédit ». Depuis le 2026-12-17, Free n'a pas cette question : Free n'a que la carte chez Meta, la page passe
