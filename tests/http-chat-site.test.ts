@@ -187,6 +187,7 @@ describe('la page du panneau', () => {
     const config = JSON.parse(/<script type="application\/json" id="config">(.*)<\/script>/.exec(body)![1]!) as Record<string, unknown>;
     expect(config).toEqual({
       ouvert: true, nom: 'X</script><script>alert(1)</script>', accueil: null, phrases: [], ouverture: null, couleur: '#123abc', badge: 'Messaging Me',
+      site: { fr: 'https://app.messagingme.fr/', en: 'https://app.messagingme.fr/en/' },
       whatsapp: { lien: expect.stringContaining('https://wa.me/441887593342'), qr: expect.stringContaining('<svg') }, confidentialite: null, defi: null, fichiers: { accepte: ACCEPTE, max: POIDS_MAX },
     });
     expect(body).not.toMatch(/Nom interne|bbbbbbbb-2222|aaaaaaaa-1111/);
