@@ -1,7 +1,7 @@
 ---
 description: Open a white-label agency on Messaging Me, for free: your brand, your first client and their WhatsApp number, step by step.
 slug: launch-my-agency
-traduit_de: d6e4ab
+traduit_de: cdfbef
 ---
 # Launch my agency
 
@@ -32,8 +32,8 @@ WhatsApp” and go through Meta’s window with them, because it uses their Face
 do it alone: click “Manage”, then “Invite my client”, they receive an email and choose their password. At the top of the
 screen, “Back to my clients” takes you back to your list.
 
-**6. Connect their store.** In their workspace, connect Shopify or WooCommerce, then switch on the order, shipping and
-abandoned cart messages.
+**6. Connect their store.** In their workspace, connect Shopify or WooCommerce, then switch on the order and shipping
+messages. With Shopify, also switch on the abandoned cart reminder.
 
 **The message to send your client.** “Your WhatsApp workspace is ready. Open the invitation email and choose your
 password. Keep the phone of your number and your Facebook access at hand: we connect the number together, in ten

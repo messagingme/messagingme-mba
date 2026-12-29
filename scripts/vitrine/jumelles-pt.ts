@@ -25,6 +25,7 @@ export const JUMELLES_PT: Readonly<Record<string, string>> = {
   // fonctionnalités, les solutions, les cas d'usage, la doc développeurs, la confiance, les outils, le contact.
   '/fonctionnalites/whatsapp-et-rcs/': '/pt/funcionalidades/whatsapp-e-rcs/',
   '/fonctionnalites/campagnes-et-scenarios/': '/pt/funcionalidades/campanhas-e-cenarios/',
+  '/fonctionnalites/csm-virtuel/': '/pt/funcionalidades/csm-virtual/',
   '/fonctionnalites/chaines-whatsapp/': '/pt/funcionalidades/canais-whatsapp/',
   '/fonctionnalites/conversations-en-actions/': '/pt/funcionalidades/conversas-em-acoes/',
   '/fonctionnalites/publicites-click-to-whatsapp/': '/pt/funcionalidades/anuncios-click-to-whatsapp/',

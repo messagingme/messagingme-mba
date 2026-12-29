@@ -2577,3 +2577,12 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
   .simu-ligne output{grid-row:2;grid-column:2}
   .simu-ligne > span{grid-row:3;grid-column:1 / -1;text-align:left;color:var(--muted);font-size:.85rem}
 }
+
+/* La page du CSM virtuel (/fonctionnalites/csm-virtuel/, 2026-12-29) : ce qu'on peut lui dire, en bulles envoyées depuis le téléphone. */
+.csm-phrases{list-style:none;max-width:none;margin:32px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:14px 16px}
+.csm-phrases li{max-width:min(420px,100%);padding:14px 20px;border-radius:20px 20px 5px 20px;background:#D9FDD3;color:#0B1B12;font-size:1.05rem;font-weight:600;line-height:1.4;text-wrap:pretty;box-shadow:0 12px 26px -18px var(--ombre)}
+.csm-phrases + .f-texte{margin-top:32px}
+.csm-page .f-texte + .appels{margin-top:28px}
+.csm-ecran{display:block;width:100%;height:auto;filter:drop-shadow(0 34px 48px rgb(0 2 20 / .6))}
+.agences-duo .csm-phrases{margin:0;flex-direction:column;align-items:flex-end}
+@media (max-width:960px){.agences-duo .csm-phrases{align-items:flex-start}}

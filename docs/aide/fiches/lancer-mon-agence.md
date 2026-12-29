@@ -38,8 +38,8 @@ et son IA. Son espace est prêt tout de suite.
 servent. Il peut aussi le faire seul : cliquez sur « Gérer », puis « Inviter mon client », il reçoit un e-mail et choisit
 son mot de passe. « Revenir à mes clients », en haut, vous ramène à votre liste.
 
-**6. Brancher sa boutique.** Dans son espace, reliez Shopify ou WooCommerce, puis allumez les messages de commande,
-d'expédition et de panier abandonné.
+**6. Brancher sa boutique.** Dans son espace, reliez Shopify ou WooCommerce, puis allumez les messages de commande et
+d'expédition. Avec Shopify, allumez aussi la relance du panier abandonné.
 
 **Le message à envoyer à votre client.** « Votre espace WhatsApp est prêt. Ouvrez l'e-mail d'invitation et choisissez
 votre mot de passe. Gardez sous la main le téléphone de votre numéro et votre accès Facebook : on relie le numéro

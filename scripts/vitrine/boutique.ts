@@ -18,6 +18,7 @@ import { ENTREES, type EntreeVitrine } from '../../web/lib/registre-vitrine';
 const ORIGINE = 'https://app.messagingme.fr';
 const CONSOLE = 'https://console.messagingme.app';
 const TARIFS: Readonly<Record<Langue, string>> = { fr: '/tarifs/', en: '/en/pricing/' };
+const PAGE_CSM: Readonly<Record<Langue, string>> = { fr: '/fonctionnalites/csm-virtuel/', en: '/en/features/virtual-csm/' };
 /**
  * Le bouton « Démo » : le formulaire de contact, son message pré-rempli « démo Shopify de 15 minutes » (`site.js`,
  * `DEMOS`). Julien a choisi le 2026-12-04 une page de réservation de 15 minutes : son adresse remplacera celle-ci,
@@ -171,6 +172,20 @@ function mainBoutique(t: TexteBoutique, langue: Langue, adresse: string): string
     '      </ul>',
     `      <video class="f-video" src="${f}.mp4?v=1" poster="${f}.webp?v=1" data-vertical="${f}-9x16.mp4?v=1" data-affiche-verticale="${f}-9x16.webp?v=1" width="1280" height="720" controls muted playsinline preload="none" aria-label="${m.film.aria}"></video>`,
     `      <p class="bt-note"><a href="${DOC_MCP[langue]}" rel="noopener">${m.doc}</a> ${fleche}</p>`,
+    '    </div>',
+    '  </section>',
+    '',
+    '  <section class="f-bloc" id="csm">',
+    '    <div class="cadre agences-duo">',
+    '      <div>',
+    `        <p class="f-surtitre">${t.csm.surtitre}</p>`,
+    `        <h2 class="f-titre">${deux(t.csm.titre)}</h2>`,
+    `        <p class="f-texte">${t.csm.texte}</p>`,
+    `        <div class="appels"><a class="bouton bouton-texte" href="${PAGE_CSM[langue]}">${t.csm.lien} ${fleche}</a></div>`,
+    '      </div>',
+    '      <ul class="csm-phrases">',
+    ...t.csm.phrases.map((x) => `        <li>${x}</li>`),
+    '      </ul>',
     '    </div>',
     '  </section>',
     '',

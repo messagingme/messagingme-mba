@@ -64,6 +64,8 @@ export interface TexteBoutique {
     readonly exemples: readonly string[]; readonly doc: string;
     readonly film: { readonly nom: string; readonly texte: string; readonly aria: string; readonly duree: string; readonly publie: string };
   };
+  /** Le CSM virtuel de la console, pour qui ne passe pas par Claude : ce qu'on lui dit, tel quel, et sa page. */
+  readonly csm: { readonly surtitre: string; readonly titre: readonly [string, string]; readonly texte: string; readonly phrases: readonly string[]; readonly lien: string };
   readonly commencer: {
     readonly surtitre: string; readonly titre: readonly [string, string]; readonly dedans: string;
     readonly solutions: readonly [Solution, Solution]; readonly note: string; readonly tarifs: string;
@@ -155,6 +157,13 @@ const fr = (): TexteBoutique => {
         aria: 'Film : une boutique Shopify et son WhatsApp branchés depuis Claude Code, puis la relance d’un panier, la réponse de l’agent IA et la commande',
         duree: 'PT41S', publie: '2026-10-28T23:00:00+01:00',
       },
+    },
+    csm: {
+      surtitre: 'Dans la console',
+      titre: ['Votre CSM virtuel règle tout', 'avec vous.'],
+      texte: 'Dites ce que vous voulez pour votre boutique : il propose, ouvre le bon écran, entoure où cliquer, et rien ne part sans votre accord. Dès la formule Solo.',
+      phrases: ['« Relance les clients qui laissent leur panier. »', '« Préviens mes clients quand leur colis part. »', '« Prépare une campagne pour ceux qui ont commandé ce mois-ci. »'],
+      lien: 'Voir le CSM virtuel en action',
     },
     commencer: {
       surtitre: 'Commencer',
@@ -295,6 +304,13 @@ const en = (): TexteBoutique => {
         aria: 'Film: a Shopify store and its WhatsApp connected from Claude Code, then a checkout reminder, the AI agent’s answer and the order',
         duree: 'PT41S', publie: '2026-10-28T23:00:00+01:00',
       },
+    },
+    csm: {
+      surtitre: 'In the console',
+      titre: ['Your virtual CSM sets everything up', 'with you.'],
+      texte: 'Say what you want for your store: it suggests, opens the right screen, circles where to click, and nothing goes out without your approval. From the Solo plan up.',
+      phrases: ['“Remind the customers who leave their cart.”', '“Tell my customers when their parcel ships.”', '“Prepare a campaign for everyone who ordered this month.”'],
+      lien: 'See the virtual CSM in action',
     },
     commencer: {
       surtitre: 'Getting started',

@@ -115,7 +115,7 @@ describe('le menu en cascade', () => {
       const liste = cascades(menu(entete, 'Solutions'));
       expect(liste.map((c) => c.libelle)).toEqual(L.solutions);
       const [fonctionnalites, secteurs, integrations] = liste.map((c) => adresses(c.contenu));
-      expect(fonctionnalites).toHaveLength(7);
+      expect(fonctionnalites).toHaveLength(8);
       for (const a of fonctionnalites!) {
         expect(a.startsWith(L.fonctionnalites), a).toBe(true);
         expect(existsSync(join(SITE, a, 'index.html')), a).toBe(true);

@@ -28,6 +28,7 @@ export const JUMELLES: Readonly<Record<string, string>> = {
   '/': '/en/',
   '/fonctionnalites/whatsapp-et-rcs/': '/en/features/whatsapp-and-rcs/',
   '/fonctionnalites/campagnes-et-scenarios/': '/en/features/campaigns-and-scenarios/',
+  '/fonctionnalites/csm-virtuel/': '/en/features/virtual-csm/',
   '/fonctionnalites/chaines-whatsapp/': '/en/features/whatsapp-channels/',
   '/fonctionnalites/conversations-en-actions/': '/en/features/conversations-into-actions/',
   '/fonctionnalites/publicites-click-to-whatsapp/': '/en/features/click-to-whatsapp-ads/',

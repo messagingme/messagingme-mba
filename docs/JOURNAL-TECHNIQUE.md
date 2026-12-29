@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le CSM virtuel mis en avant sur le site
+
+**Ce que Julien a demandé** : le valoriser à fond. Il existait depuis trois semaines, ne s'ouvrait que par « Aide », et le site n'en disait
+rien hors du centre d'aide.
+
+- **Le site** : une page « CSM virtuel » (`site/fonctionnalites/csm-virtuel/`, jumelles anglaise et portugaise), première de la cascade
+  « Fonctionnalités », avec son film et trois écrans de la vraie console ; un bloc sur l'accueil, « Agences » et « Boutiques Shopify »
+  (celle-ci se fabrique : `csm` de `boutique-textes.ts`) ; une ligne dans la formule Solo et chez le client Solo d'une agence.
+- **Le nom** : « CSM virtuel », jamais « CSM » seul sur une page de vente, la formule Entreprise vendant des heures de CSM humain.
+- **Relevé avant de publier** : la relance de panier n'existe qu'avec Shopify, et la page Agences comme le guide « Lancer mon agence »,
+  déjà en ligne, la promettaient aussi avec WooCommerce. Une ligne d'offre se vérifie dans le catalogue du CSM (`src/csm/besoins/`).
+
 ## 2026-12-30 : l'import à 90 % en production, et l'import éprouvé sans nous
 
 `fe61be656` en production (run 52729717430, sans migration), relu sur la machine des workers : la part, le texte de l'e-mail, et
@@ -57,6 +69,7 @@ faire : demander le client, ou créer un client au nom de l'agence (`CHEZ_UN_CLI
 
 **Règle** : quand un outil agit « chez » quelqu'un, la valeur par défaut commode (soi-même) est celle que l'assistant prendra. Si elle n'a
 pas de sens, elle se refuse avec la question à poser, elle ne se décrit pas dans une consigne.
+
 ## 2026-12-29 : un message modifié ou supprimé par le client s'affichait `[edit]` ou `[revoke]`
 
 **Le constat.** Sur trente jours, 89 corrections dans 18 espaces et 84 suppressions dans 21. Le nouveau texte arrivait bien de Meta (`edit.message`), mais

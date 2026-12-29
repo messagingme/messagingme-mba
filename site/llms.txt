@@ -24,6 +24,7 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 ## Fonctionnalités
 
 - [La plateforme Messaging Me](https://app.messagingme.fr/) : WhatsApp et RCS, campagnes et service client dans une seule console ; vous choisissez qui répond, et chaque conversation est qualifiée pour votre CRM.
+- [CSM virtuel](https://app.messagingme.fr/fonctionnalites/csm-virtuel/) : une IA, dans la console, à qui on dit ce qu’on veut faire sur WhatsApp ; elle propose, ouvre le bon écran, entoure où cliquer et construit avec la personne, qui valide avant tout envoi. Dès la formule Solo.
 - [Campagnes et scénarios](https://app.messagingme.fr/fonctionnalites/campagnes-et-scenarios/) : des campagnes WhatsApp et RCS qui ouvrent des conversations, et des scénarios qui répondent à chaque client (code, question, rendez-vous, ou passage à l’équipe).
 - [Publicités Click-to-WhatsApp](https://app.messagingme.fr/fonctionnalites/publicites-click-to-whatsapp/) : des pubs Meta qui ouvrent une conversation, pas une landing page, pilotées du même endroit (la pub, le scénario qui répond, les résultats).
 - [Chaînes WhatsApp](https://app.messagingme.fr/fonctionnalites/chaines-whatsapp/) : publier gratuitement sur sa chaîne ; un bouton sous chaque publication ouvre une conversation en tête-à-tête.
@@ -335,6 +336,7 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 ## In English
 
 - [The Messaging Me platform](https://app.messagingme.fr/en/) : WhatsApp and RCS, campaigns and customer service in a single console; you choose who answers, and every conversation is qualified for your CRM.
+- [Virtual CSM](https://app.messagingme.fr/en/features/virtual-csm/)
 - [Campaigns and scenarios](https://app.messagingme.fr/en/features/campaigns-and-scenarios/)
 - [Click-to-WhatsApp ads](https://app.messagingme.fr/en/features/click-to-whatsapp-ads/)
 - [WhatsApp Channels](https://app.messagingme.fr/en/features/whatsapp-channels/)
@@ -368,6 +370,7 @@ O plano Free é gratuito, sem limite de tempo, para 100 contatos; a Meta cobra a
 - [Gerador de link WhatsApp grátis](https://app.messagingme.fr/pt/ferramentas/gerador-de-link-whatsapp/) : Crie grátis seu link do WhatsApp (wa.me), o QR code dele e um botão do WhatsApp para o seu site. Sem cadastro, e nada sai do seu navegador.
 - [QR code WhatsApp grátis com seu logo](https://app.messagingme.fr/pt/ferramentas/qr-code-whatsapp/) : Crie grátis o QR code do seu número de WhatsApp, personalizado com seu logo e sua cor, em PNG ou SVG. Sem cadastro.
 - [Campanhas de WhatsApp e RCS com fallback](https://app.messagingme.fr/pt/funcionalidades/whatsapp-e-rcs/) : Não escolha mais entre WhatsApp e RCS: cada cliente recebe a mensagem no seu canal, com fallback no sentido que você quiser e uma única Inbox.
+- [CSM virtual](https://app.messagingme.fr/pt/funcionalidades/csm-virtual/)
 - [Campanhas e cenários de WhatsApp e RCS](https://app.messagingme.fr/pt/funcionalidades/campanhas-e-cenarios/) : Envie suas campanhas de WhatsApp e RCS e deixe um cenário responder a cada cliente: um código, uma pergunta, um agendamento ou sua equipe.
 - [Canais do WhatsApp para empresas](https://app.messagingme.fr/pt/funcionalidades/canais-whatsapp/) : Publique de graça no seu canal do WhatsApp: um botão abaixo de cada publicação abre uma conversa, e seu cenário responde a cada seguidor.
 - [Análise com IA de conversas WhatsApp e RCS](https://app.messagingme.fr/pt/funcionalidades/conversas-em-acoes/) : Cada conversa de WhatsApp e RCS é analisada e vira uma ação no seu CRM: intenção, urgência, satisfação e tarefa a fazer.

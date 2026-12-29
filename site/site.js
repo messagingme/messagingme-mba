@@ -316,6 +316,7 @@
   var EN = document.documentElement.lang === 'en';
   var PT = document.documentElement.lang === 'pt-BR';
   var DEMOS = PT ? {
+    'csm-virtuel': 'CSM virtual',
     'campagnes-et-scenarios': 'Campanhas e cenários',
     'publicites-click-to-whatsapp': 'Anúncios Click-to-WhatsApp',
     'chaines-whatsapp': 'Canais do WhatsApp',
@@ -328,6 +329,7 @@
     'dynamics': 'Dynamics 365',
     'klaviyo': 'Klaviyo'
   } : EN ? {
+    'csm-virtuel': 'Virtual CSM',
     'campagnes-et-scenarios': 'Campaigns and scenarios',
     'publicites-click-to-whatsapp': 'Click-to-WhatsApp ads',
     'chaines-whatsapp': 'WhatsApp Channels',
@@ -340,6 +342,7 @@
     'dynamics': 'Dynamics 365',
     'klaviyo': 'Klaviyo'
   } : {
+    'csm-virtuel': 'CSM virtuel',
     'campagnes-et-scenarios': 'Campagnes et scénarios',
     'publicites-click-to-whatsapp': 'Publicités Click-to-WhatsApp',
     'chaines-whatsapp': 'Chaînes WhatsApp',
