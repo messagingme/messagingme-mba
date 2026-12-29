@@ -1,6 +1,6 @@
 import { asArray, asRecord, texteNonVide } from '../webhooks/json';
 import { numeroBusinessDuChange, valeurEffective } from '../webhooks/change';
-import { contentOf } from '../webhooks/inbound';
+import { contentOf, estUneAnnonceDAlbum } from '../webhooks/inbound';
 import { classifyWaId } from '../crm/identity';
 
 /**
@@ -102,7 +102,7 @@ function lireMessage(brut: unknown, numeroEntreprise: string): MessageLu | null 
   const m = asRecord(brut);
   const id = texteNonVide(m['id']);
   const secondes = Number(m['timestamp'] ?? '');
-  if (id === undefined || !(secondes > 0) || NON_MESSAGES.has(String(m['type']))) return null;
+  if (id === undefined || !(secondes > 0) || NON_MESSAGES.has(String(m['type'])) || estUneAnnonceDAlbum(m)) return null;
   const envoyeLe = new Date(secondes * 1000);
   if (Number.isNaN(envoyeLe.getTime())) return null;
   const direction = numeroEntreprise !== '' && chiffres(m['from']) === numeroEntreprise ? 'out' : 'in';

@@ -2665,7 +2665,8 @@ export class PgInboxStore implements InboxStore {
 
   /**
    * L'identifiant du dernier message reçu du client, ou `null` : il entre dans la clé d'anti-rejeu des outils
-   * de l'agent de Meta. Une réaction n'est pas une demande. Servie par `conversation_messages_conv_idx`.
+   * de l'agent de Meta. Une réaction n'est pas une demande, ni un message modifié, supprimé ou un changement de numéro
+   * (`estUneParole`) : arrivé pendant un tour d'agent, il le ferait parler une seconde fois. Servie par `conversation_messages_conv_idx`.
    */
   async dernierMessageDuClient(tenantId: string, waId: string): Promise<string | null> {
     return (await this.dernierRecuDuClient(tenantId, waId))?.id ?? null;
@@ -2677,7 +2678,7 @@ export class PgInboxStore implements InboxStore {
       `select m.id, m.meta_message_id, m.body, m.created_at
          from conversation_messages m
          join conversations c on c.id = m.conversation_id
-        where c.tenant_id = $1 and c.wa_id = $2 and m.direction = 'in' and m.type is distinct from 'reaction'
+        where c.tenant_id = $1 and c.wa_id = $2 and m.direction = 'in' and coalesce(m.type, '') not in ('reaction', 'edit', 'revoke', 'system')
         order by m.created_at desc, m.id desc
         limit 1`,
       [tenantId, waId],

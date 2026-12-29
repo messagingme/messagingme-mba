@@ -231,10 +231,11 @@ describe('la remise « personne ne suit » démarre le répondeur IA, après les
 type MessageDuLot = { id: string; body: string } | { id: string; reaction: string; vise?: string | null } | { id: string; sansTexte: keyof typeof SANS_TEXTE };
 const POUCE = String.fromCodePoint(0x1f44d);
 /**
- * Des messages SANS TEXTE qui ne sont pas des réactions : `contentOf` rend `body: null` pour une fiche de contact, une
- * commande du catalogue ou un type que Meta ne sait pas transmettre. Le client a écrit quelque chose, on lui doit une
- * réponse : c'est ce qui interdit de reconnaître une réaction à son texte vide.
+ * Des messages SANS TEXTE qui ne sont pas des réactions : une fiche de contact, une commande du catalogue ou un type que
+ * Meta ne sait pas transmettre. Le client a écrit quelque chose, on lui doit une réponse : `contentOf` leur donne un
+ * libellé, pour que le répondeur ait quelque chose à lire (`tests/message-illisible.test.ts`).
  */
+const LIBELLE_SANS_TEXTE = { contacts: '[contacts]', order: '[commande]', unsupported: '[illisible]' } as const;
 const SANS_TEXTE = {
   contacts: { contacts: [{ name: { formatted_name: 'Léa Martin' }, phones: [{ phone: '+33 6 00 00 00 00' }] }] },
   order: { order: { catalog_id: 'cat-1', product_items: [{ product_retailer_id: 'sku-1', quantity: 1, item_price: 12, currency: 'EUR' }] } },
@@ -283,7 +284,7 @@ describe('ce que la remise dit au répondeur : le dernier message, la redélivra
     for (const sansTexte of Object.keys(SANS_TEXTE) as Array<keyof typeof SANS_TEXTE>) {
       const r = remises();
       await processRemiseMbaEntrant(await entrantsDe(LOT([{ id: 'wamid.v', sansTexte }])), r.deps);
-      expect(r.vues, sansTexte).toEqual([{ waId: WA, contenu: '', entree: { rouverte: false, messageDeclencheur: 'wamid.v', redelivre: false, reactionsSeules: false } }]);
+      expect(r.vues, sansTexte).toEqual([{ waId: WA, contenu: LIBELLE_SANS_TEXTE[sansTexte], entree: { rouverte: false, messageDeclencheur: 'wamid.v', redelivre: false, reactionsSeules: false } }]);
     }
   });
 

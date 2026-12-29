@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 Un message modifié par le client ne montre pas son nouveau texte (relevé le 2026-12-29)
+
+Meta envoie le texte corrigé (`edit.message`), l'Inbox n'affiche que `[edit]`, et l'agent IA ne le lit pas au tour suivant : 82 en trente jours,
+15 espaces. Piste : lui donner pour corps le texte corrigé dans `contentOf`, et dire « modifié » dans la bulle. Une suppression
+(`revoke`, 84) s'affiche de même `[revoke]`.
+
+Restes de la même relecture, à prendre avec un prochain lot de l'Inbox :
+- un contact connu par son seul changement de numéro (`system`) a déjà sa fiche : son vrai premier message ne compte plus comme un nouveau contact ;
+- un message modifié rouvre une conversation « Traité » sans ouvrir de demande pour l'équipe ;
+- une annonce d'album qui porterait l'origine d'une publicité la perdrait : non vu chez Meta, à regarder sur les données brutes ;
+- `[illisible]` peut partir comme dernière saisie du contact vers le système d'un client, comme `[image]` aujourd'hui.
+
 ## 🟡 Un numéro coupé par Meta, dans la skill du plugin (2026-12-28, aucun rouge)
 
 - `plugin/skills/mise-en-service/SKILL.md` ne décrit `numero_coupe` que pour un espace relié par QR code. Un numéro gardé dans l'application
@@ -8,9 +20,6 @@
 
 ## 🟡 Le tour qui n'a rien à lire : ce que le lot a laissé (2026-12-29, aucun rouge)
 
-- **Un premier message sans corps n'arrive plus à l'équipe** : fiche de contact partagée, panier du catalogue (`order`), format que Meta ne
-  transmet pas. L'agent se tait et le parcours sort par `timeout`. À trancher : remonter à l'équipe les types qui portent une intention
-  (`contacts`, `order`), ou dire à l'agent qu'un message illisible est arrivé (voie écartée par Julien le 2026-12-29 pour `unsupported`).
 - **Chaque tour muet compte dans `maxTours`**, comme le tour d'un contact désabonné.
 - **`features.md` et les fiches de l'agent IA** ne disent pas ce silence.
 

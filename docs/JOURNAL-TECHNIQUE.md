@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : un message que WhatsApp ne transmet pas laissait le contact sans réponse
+
+**Le constat.** Deux contacts d'un nouveau client écrivent à son agent IA le même après-midi. Aucun ne reçoit de réponse : deux sessions en
+échec, zéro jeton, deux secondes. Leur message était de type `unsupported`, donc sans corps ; la mémoire de l'agent saute les corps vides, le modèle
+n'avait rien à lire, l'appel échouait, et la sortie d'échec passe la conversation à l'équipe sans un mot.
+
+**Ce que ce type recouvre**, sur trente jours : 54 annonces d'album (la photo suit dans les trente secondes, 53 fois sur 54), 79 messages que Meta dit
+indisponibles ou de type inconnu, dont 48 sont le tout PREMIER message du contact, et 7 listes. Peu de tours d'agent perdus à ce jour
+(deux), parce que peu d'espaces concernés avaient un agent IA qui répond.
+
+**Le second défaut, de la même famille.** Un changement de numéro (`system`) passait pour un message : chez un client dont le répondeur est un
+scénario, il a fait partir neuf fois le message d'accueil. Une modification et une suppression prenaient le même chemin, sans dégât relevé.
+
+**Le correctif.** Un corps pour tout message du contact (`[illisible]`), l'annonce d'album écartée, et ce qui n'est pas une parole tenu loin de ce
+qui fait parler l'espace. Vérifié avant d'écrire, au bac à sable, sur trois fils : l'agent demande de réécrire, dans la langue du contact.
+
+**La décision** (Julien, le même jour) : l'agent demande de réécrire, plutôt que de se taire. Il avait d'abord choisi le silence, avant d'avoir le
+chiffre des 48 premiers messages ; l'agent répond donc aussi à un inconnu ou à un spam, sur le crédit du client.
+
+**La relecture** n'a trouvé aucun rouge. Corrigés dans le lot : un libellé posé par nous (`[commande]`, `[contacts]`, `[illisible]`) ne se compare pas
+aux mots-clés d'une automation ; un message modifié, supprimé ou un changement de numéro reçu pendant un tour d'agent ne relance pas le tour ;
+l'import de l'historique n'écrit plus de bulle pour une annonce d'album.
+
 ## 2026-12-29 : deux « tour d'agent en échec », pour un premier message que Meta ne transmet pas
 
 **L'alerte.** Deux alertes Telegram à cinq minutes d'écart, sur le même espace et le même agent (Claude Haiku 4.5) : « tour d'agent en

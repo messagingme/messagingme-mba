@@ -1800,6 +1800,14 @@ webhooks sortants, `repondeur_adresse_id`, 0224). Les invariants :
   pendant ce tour redemande le suivant, comme après une réponse. Le fil reste aux robots : rien n'est remonté à
   l'équipe, et sans message lisible le parcours sort par `timeout` à l'échéance. Une lecture EN ÉCHEC n'y entre pas : le tour se joue
   alors sans mémoire.
+- 🔴 **UN MESSAGE DU CONTACT A TOUJOURS UN CORPS** (`contentOf`, `src/webhooks/inbound.ts`) : la mémoire de l'agent saute un corps vide, et
+  un tour sans rien à lire se tait (ci-dessus). Un message que Meta ne sait pas transmettre (`unsupported`, « indisponible » ou
+  de type inconnu, souvent le tout premier d'un contact) entre donc comme `[illisible]`, et l'agent demande de le réécrire ; une fiche de contact,
+  comme `[contacts]` ; une commande, comme `[commande]`. Un libellé est un seul mot en minuscules sans accent, ce que la traduction
+  reconnaît pour ne pas le traduire (`LIBELLE_MEDIA`). L'annonce d'un album (`unsupported`, sous-type `album`) n'entre pas : Meta livre chaque
+  photo dans son propre message.
+- 🔴 **CE QUE META RANGE PARMI LES MESSAGES SANS QUE LE CONTACT AIT PARLÉ** (`edit`, `revoke`, `system` : `estUneParole`) entre dans l'Inbox et
+  n'atteint ni les automations, ni l'avance d'un parcours, ni la remise au répondeur : `handleWebhookJob` leur passe les seules paroles.
 - **L'alerte de crédit épuisé** (`src/repondeur/alerte-credit.ts`) : un e-mail du produit (modèle `credit_epuise`,
   § 6) aux admins déjà connectés de l'espace, avec le lien de recharge, une fois par jour du fuseau de l'espace au
   plus. 🔴 Le « une par jour » est l'occasion `jour:AAAA-MM-JJ` du journal des envois, unique par personne : une

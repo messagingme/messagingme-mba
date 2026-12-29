@@ -1,7 +1,7 @@
 import { parseWebhook } from './parse';
 import { processStatuses } from './delivery';
 import type { EchecsLibresSink, LivraisonTemplatesSink, NodeStatusSink, ParcoursSurEchecSink, RemiseMbaSurAccuse, SansWhatsappSink } from './delivery';
-import { extractInbound, processInbound } from './inbound';
+import { estUneParole, extractInbound, processInbound } from './inbound';
 import { processFlowCompletions } from './flow-mapping';
 import { rangerParLesParcours, type RangementParLesParcours } from './rangement-par-le-parcours';
 import { processWorkflowAdvance } from './workflow-advance';
@@ -320,6 +320,8 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
       consumed = new Set([...consumed, ...await reposerLesQuestions(entrants, reliees, suitesDuSite)]);
     });
   }
+  // Ce qui peut faire PARLER l'espace (automations, avance, remise) ne voit que les messages où le contact a parlé.
+  const paroles = entrants.filter(({ message }) => estUneParole(message));
   /**
    * Automations déclenchées par un message (mot-clé, 1er message d'un nouveau contact), avant l'avance : quand un
    * message est à la fois la réponse attendue par un parcours et le déclencheur d'un autre scénario, le
@@ -328,7 +330,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
    */
   if (triggers) {
     try {
-      const parAutomation = await processTriggers(entrants, {
+      const parAutomation = await processTriggers(paroles, {
         ...triggers,
         // Consommé une seule fois : si Meta regroupe deux messages d'un même nouveau contact, seul le premier est un
         // « 1er message ».
@@ -354,7 +356,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
     await tenter('handleWebhookJob: avance workflow ignorée:', async () => {
       // Un message qu'un parcours a reçu est à lui : la remise ne le rejoue pas (voir `WorkflowAdvanceDeps.advance`).
       // L'entrée réelle (réouverture, redélivrance) suit le message qu'un parcours d'événement rend (décisions 34 et 35).
-      const parParcours = await processWorkflowAdvance(entrants, workflowAdvance, consumed, { rouvertes, dejaVus: alreadySeen });
+      const parParcours = await processWorkflowAdvance(paroles, workflowAdvance, consumed, { rouvertes, dejaVus: alreadySeen });
       if (parParcours.size > 0) consumed = new Set([...consumed, ...parParcours]);
     });
   }
@@ -366,7 +368,7 @@ export async function handleWebhookJob(recu: unknown, deps: WebhookJobDeps): Pro
    */
   if (remiseMbaEntrant) {
     // `alreadySeen` : un message que Meta redélivre ne démarre pas une seconde fois le répondeur IA de l'espace.
-    await tenter('handleWebhookJob: remise à l’agent de Meta ignorée:', () => processRemiseMbaEntrant(entrants, remiseMbaEntrant, consumed, rouvertes, alreadySeen));
+    await tenter('handleWebhookJob: remise à l’agent de Meta ignorée:', () => processRemiseMbaEntrant(paroles, remiseMbaEntrant, consumed, rouvertes, alreadySeen));
   }
   /**
    * Bascules de contrôle et messages de l'agent de Meta. Isolé : ces événements sont les moins bien documentés, et

@@ -173,8 +173,8 @@ describe('ce que ce module ne porte pas : l’ordre du job, et les gardes du ges
      * utiliser. L'ordre n'est donc pas une préférence de lecture, c'est la correction elle-même.
      */
     const h = sansCommentaires(lire('../src/webhooks/handler.ts'));
-    const avance = h.indexOf('processWorkflowAdvance(entrants');
-    const remise = h.indexOf('processRemiseMbaEntrant(entrants');
+    const avance = h.indexOf('processWorkflowAdvance(paroles');
+    const remise = h.indexOf('processRemiseMbaEntrant(paroles');
     expect(avance, 'l’avance doit être appelée').toBeGreaterThan(-1);
     expect(remise, 'la remise doit être appelée').toBeGreaterThan(-1);
     expect(remise, 'la remise doit venir APRÈS l’avance').toBeGreaterThan(avance);

@@ -151,6 +151,21 @@ function reponseDuFormulaire(rj: unknown): Record<string, unknown> | undefined {
   }
 }
 
+/**
+ * Ce que Meta range parmi les messages sans que le contact ait parlé : un message qu'il modifie ou supprime, un changement
+ * de numéro. L'Inbox les garde ; aucune automation, aucun parcours, aucun répondeur n'y répond (`handler.ts`) : un
+ * changement de numéro faisait partir le message d'accueil. Une réaction n'est pas ici : chaque étape la reconnaît déjà.
+ */
+const SANS_PAROLE: ReadonlySet<string> = new Set(['edit', 'revoke', 'system']);
+export const estUneParole = (m: Pick<InboundMessage, 'type'>): boolean => !SANS_PAROLE.has(m.type);
+
+/**
+ * L'annonce d'un envoi de plusieurs photos ou vidéos : Meta ne sait pas la transmettre (`unsupported`, sous-type `album`),
+ * et livre chaque fichier à part, dans son propre message. Elle ne dit rien : ni bulle vide, ni avance d'un parcours.
+ */
+export const estUneAnnonceDAlbum = (msg: Record<string, unknown>): boolean =>
+  msg['type'] === 'unsupported' && asRecord(msg['unsupported'])['type'] === 'album';
+
 /** Le texte lisible d’un message de Meta. Exporté pour l’import de l’historique, qui porte les mêmes formes. */
 export function contentOf(msg: Record<string, unknown>): { body: string | null; buttonPayload: string | null; formulaire?: true; reponseFormulaire?: Record<string, unknown>; media?: { id: string; mime: string | null; nom?: string | null } } {
   const type = str(msg['type']) ?? '';
@@ -201,7 +216,13 @@ export function contentOf(msg: Record<string, unknown>): { body: string | null; 
     const loc = asRecord(msg['location']);
     return { body: str(loc['name']) ?? str(loc['address']) ?? '[localisation]', buttonPayload: null };
   }
-  return { body: null, buttonPayload: null };
+  if (SANS_PAROLE.has(type)) return { body: null, buttonPayload: null };
+  // 🔴 JAMAIS UN CORPS VIDE POUR UN MESSAGE DU CONTACT : la mémoire de l'agent IA saute un corps vide, son tour n'avait alors
+  // rien à lire, échouait, et le contact restait sans réponse. À `[illisible]`, l'agent demande de réécrire. Un seul mot,
+  // en minuscules sans accent : c'est ce que la traduction reconnaît comme un libellé (`LIBELLE_MEDIA`).
+  if (type === 'contacts') return { body: '[contacts]', buttonPayload: null };
+  if (type === 'order') return { body: '[commande]', buttonPayload: null };
+  return { body: '[illisible]', buttonPayload: null };
 }
 
 export function extractInbound(payload: unknown): InboundMessage[] {
@@ -219,7 +240,7 @@ export function extractInbound(payload: unknown): InboundMessage[] {
         const msg = asRecord(msgRaw);
         const messageId = str(msg['id']);
         const waId = expediteurDuMessage(msg, contacts[0]);
-        if (!messageId || !waId) continue;
+        if (!messageId || !waId || estUneAnnonceDAlbum(msg)) continue;
         const { body, buttonPayload, formulaire, reponseFormulaire, media } = contentOf(msg);
         // `timestamp` est une chaîne de secondes chez Meta. Illisible ou absent : on n'invente pas de date.
         const secondes = Number(str(msg['timestamp']) ?? '');

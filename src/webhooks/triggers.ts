@@ -28,6 +28,12 @@ export interface TriggerDeps {
 }
 
 /**
+ * Les types dont le corps n'est qu'un libellé posé par nous (`contentOf`) : « [commande] » n'est pas le mot-clé « commande ».
+ * `[image]` et les autres médias n'y sont pas : ils se comparent depuis toujours, une automation peut s'en servir.
+ */
+const LIBELLES_SANS_MOT: ReadonlySet<string> = new Set(['contacts', 'order', 'unsupported']);
+
+/**
  * Rend les `messageId` qui ont réellement démarré un scénario. Quand un message est à la fois la réponse
  * attendue par un parcours et le déclencheur d'un autre scénario, le déclencheur gagne : le message est retiré
  * au parcours, sinon le client recevrait deux messages (d'où cette étape avant l'avance). Seuls les messages
@@ -63,7 +69,7 @@ export async function processTriggers(
       const partis = await deps.run(
         tenantId,
         {
-          kind: 'message', waId: m.waId, body: m.body, isNewContact, channel: canalDuFil(m.waId), messageId: m.messageId,
+          kind: 'message', waId: m.waId, body: LIBELLES_SANS_MOT.has(m.type) ? null : m.body, isNewContact, channel: canalDuFil(m.waId), messageId: m.messageId,
           ...(m.referral ? { adId: m.referral.adId } : {}),
           ...(route?.campagneId ? { campagneId: route.campagneId } : {}),
         },
