@@ -78,7 +78,8 @@ Free garde l'accueil (votre numéro), les clés d'API, la documentation, l'offre
 
 **Ce que la formule Solo comprend.** La console, comme en formule Pro (l'Inbox, les scénarios, les statistiques, l'e-mail
 et l'assistant qui construit votre agent IA), pour un seul utilisateur, avec les plafonds de la formule Free, sauf
-trois : 250 contacts, une médiathèque, et davantage d'appels à l'API et au serveur MCP. Votre widget n'y porte pas la mention Messaging Me. Le numéro fourni n'y est
+trois : 250 contacts, une médiathèque, et davantage d'appels à l'API et au serveur MCP. Votre widget n'y porte pas la mention Messaging Me, et vos webhooks sortants
+y disent quelle publicité Click-to-WhatsApp vous amène un client. Le numéro fourni n'y est
 pas inclus, et il n'y a ni utilisateur en plus, ni pack de contacts, ni ligne de crédit : pour cela, passez en formule
 Pro.
 

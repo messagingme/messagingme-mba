@@ -87,6 +87,7 @@ export const DESCRIPTIONS_OPENAI: Readonly<Record<string, string>> = {
  * nomme un masqué : une description retouchée ailleurs rend ce fichier rouge au lieu de repartir au scan avec un achat dedans.
  */
 export const PHRASES_OPENAI: ReadonlyArray<readonly [string, string]> = [
+  ['From the Solo plan, message.received also carries', 'Depending on the workspace plan, message.received also carries'],
   // § 5.1 : ni achat, ni recharge, ni montée en gamme.
   ['credit (the AI credit is used up: recharge it, buy_credit)', 'credit (the AI balance is used up)'],
   ['credit_insuffisant (the credit is positive but below what opens the workspace key: recharging solves it)', 'credit_insuffisant (the AI balance is too low)'],

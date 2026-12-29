@@ -43,7 +43,8 @@ export const OUTILS_EVENEMENTS: OutilMcp[] = [
       + 'analyzed...), and will retry them for 24 hours as long as it does not answer 2xx. Returns the endpoint and its '
       + 'secret (whsec_...), shown ONLY ONCE: it belongs in an environment variable of the application (never in the '
       + 'code), to verify the webhook-signature header. Without types given: all, except delivery receipts and AI agent '
-      + 'actions (agent.action). The limit of active endpoints depends on the plan (refusal plan_limit_reached). The '
+      + 'actions (agent.action). From the Solo plan, message.received also carries the Click-to-WhatsApp ad that brought '
+      + 'the message (data.referral, null otherwise). The limit of active endpoints depends on the plan (refusal plan_limit_reached). The '
       + 'endpoint stays tied to this connection of the assistant: an administrator who revokes this connection in the '
       + 'console (Authorized applications) pauses it, and the application stops receiving events.',
     // Non idempotente : chaque appel qui réussit crée une adresse de plus. Destructrice pour la règle du répertoire de

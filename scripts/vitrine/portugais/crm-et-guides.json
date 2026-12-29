@@ -156,7 +156,7 @@
  {"fr":"Faut-il le WhatsApp de Klaviyo ?","pt":"É preciso ter o WhatsApp do Klaviyo?"},
  {"fr":"Non. Messaging Me relie votre propre numéro WhatsApp, et Klaviyo garde vos e-mails et vos segments.","pt":"Não. A Messaging Me conecta o seu próprio número de WhatsApp, e o Klaviyo continua com seus e-mails e seus segmentos."},
  {"fr":"Qui répond quand le client répond ?","pt":"Quem responde quando o cliente responde?"},
- {"fr":"La formule Pro et au-delà.","pt":"No plano Pro ou superior."},
+ {"fr":"La formule Solo et au-delà.","pt":"No plano Solo ou superior."},
  {"fr":"WhatsApp pour Klaviyo : flows, segments et événements","pt":"WhatsApp para Klaviyo: flows, segmentos e eventos"},
  {"fr":"Panier abandonné, commande, bienvenue : vos flows Klaviyo partent sur WhatsApp, et chaque réponse revient sur le profil.","pt":"Carrinho abandonado, pedido, boas-vindas: seus flows do Klaviyo saem pelo WhatsApp, e cada resposta volta para o perfil."},
  {"fr":"Un flow Klaviyo de panier abandonné : une heure d’attente, puis l’action Webhook « WhatsApp : relance du panier » ouverte, avec l’adresse de Messaging Me, ses deux en-têtes et le corps du message","pt":"Um flow de carrinho abandonado no Klaviyo: uma hora de espera, depois a ação Webhook “WhatsApp: cart reminder” aberta, com o endereço da Messaging Me, os dois cabeçalhos e o corpo da mensagem"},
