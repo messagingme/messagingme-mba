@@ -10264,7 +10264,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   `peutEtreBloquee` vaut vrai dès que la fenêtre reste ouverte cinq secondes. Le serveur écrit `numero.connexion_echouee`
   quand l'enregistrement après la fenêtre échoue (son statut et la cause du refus en liste fermée, `CAUSES_REFUS_CONNEXION`,
   jamais le message, qui peut reprendre le corps). S'y
-  ajoutent les traces d'avant : `numero.contact_perdu`, `compte.relie_sans_numero`, `numero.connecte`, `numero.active`, et
+  ajoutent les traces d'avant : `numero.contact_perdu`, `compte.relie_sans_numero`, `numero.connecte`, `numero.active`,
+  `numero.deconnecte` (une déconnexion FAITE seulement : un essai raté s'écrit sous la même action, `fait: false`), et
   `mcp.ecriture` des outils du parcours (`OUTILS_PARCOURS`, chaque appel de l'attente compris), dont celle de
   `start_whatsapp_connection` porte `mode_herite` quand une IA restée sur une ancienne liste d'outils envoie encore un
   mode (`detailTrace` de l'outil, une liste fermée, jamais un argument libre). Le passage (`passageDe`) se lit sur le canal et la marque du lien.
@@ -10402,7 +10403,9 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
 - **Ce qui se lit** (`src/ops/parcours-connexion.pg.ts`, module `src/http/ops-parcours.ts`, entrée `opsParcours`,
   `session-ops`) : `GET /ops/parcours-connexion?jours=1|7|30` (7 par défaut), les espaces dont le parcours a bougé, ceux
   qui ne sont pas encore connectés en tête (la date de connexion lue sur TOUT le journal de l'espace), avec leurs échecs
-  (`ACTIONS_ECHEC`) et leurs passages. Un espace né d'un outil d'IA (`tenants.origine` autre que `console`) y entre dès sa
+  (`ACTIONS_ECHEC`) et leurs passages. Un espace connecté au journal mais sans ligne dans `phone_numbers` a perdu son numéro
+  (`numeroParti`, avec la date de sa déconnexion si le journal l'a) : 🔴 la présence se lit dans la table, jamais au journal,
+  un numéro fourni repris à la fin d'une formule n'y laisse pas de `numero.deconnecte`. Un espace né d'un outil d'IA (`tenants.origine` autre que `console`) y entre dès sa
   naissance, sans numéro commencé, avec le nom du premier outil autorisé (`outil`) : sa naissance est une étape
   (`NE_D_UN_OUTIL`) lue dans `tenants`, jamais écrite au journal. ⚠️ Sur `/autoriser`, seule l'entrée par Google écrit cette
   origine (`src/http/oauth.ts`) : un espace créé par e-mail depuis la même page porte `console`, et n'entre dans la liste

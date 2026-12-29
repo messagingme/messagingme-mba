@@ -21,6 +21,13 @@ const OUTIL = {
   passages: ['claude'], outil: { nom: 'Outil tiers' },
 };
 const JAMAIS = { ...OUTIL, tenantId: 'aaaaaaaa-0000-4000-8000-000000000003', nom: 'Espace sans accord', outil: { nom: null } };
+/** Relié puis déconnecté (na6q6t, 2026-12-29), et un numéro repris sans trace au journal. */
+const PARTI = {
+  tenantId: 'aaaaaaaa-0000-4000-8000-000000000004', nom: 'Espace parti', debutLe: '2026-12-28T23:02:51.000Z',
+  dernierLe: '2026-12-28T23:30:28.000Z', derniere: 'numero.deconnecte', connecteLe: '2026-12-28T23:09:26.000Z', echecs: 0,
+  passages: ['console'], numeroParti: { le: '2026-12-28T23:30:28.000Z' },
+};
+const REPRIS = { ...PARTI, tenantId: 'aaaaaaaa-0000-4000-8000-000000000005', nom: 'Numéro repris', derniere: 'numero.connecte', numeroParti: { le: null } };
 const FRISE_OUTIL = {
   tronquee: false,
   etapes: [
@@ -47,7 +54,7 @@ async function ouvrir(page: import('@playwright/test').Page, o: { status?: numbe
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
     if (url.pathname.endsWith('/ops/parcours-connexion')) {
       demandes.push(`liste ${url.searchParams.get('jours') ?? ''}`);
-      return o.status ? json({ error: 'non' }, o.status) : json({ espaces: [OUTIL, JAMAIS, P1XEL], tronquee: false });
+      return o.status ? json({ error: 'non' }, o.status) : json({ espaces: [OUTIL, JAMAIS, P1XEL, PARTI, REPRIS], tronquee: false });
     }
     if (url.pathname.includes('/ops/parcours-connexion/')) {
       demandes.push('frise');
@@ -104,6 +111,15 @@ test.describe('Ops : l’onglet Connexions', () => {
     await expect(frise).toContainText('Espace né d’un outil d’IA');
     await expect(frise).toContainText('Outil d’IA autorisé');
     await expect(frise).toContainText('client=Outil tiers');
+  });
+
+  test('🔴 un numéro parti se dit : la date de sa déconnexion, ou « n’a plus de numéro » ; un numéro en place, rien', async ({ page }) => {
+    await ouvrir(page);
+    const parti = page.getByTestId(`ops-connexions-ligne-${PARTI.tenantId}`);
+    await expect(parti).toContainText('Numéro WhatsApp déconnecté de l’espace');
+    await expect(parti.getByTestId('ops-connexions-parti')).toContainText('déconnecté le');
+    await expect(page.getByTestId(`ops-connexions-ligne-${REPRIS.tenantId}`).getByTestId('ops-connexions-parti')).toHaveText('n’a plus de numéro');
+    await expect(page.getByTestId(`ops-connexions-ligne-${P1XEL.tenantId}`).getByTestId('ops-connexions-parti')).toHaveCount(0);
   });
 
   test('une API plus ancienne : l’onglet dit que la vue n’est pas encore là', async ({ page }) => {

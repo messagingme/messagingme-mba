@@ -20,8 +20,15 @@ export const LIMITE_ETAPES_PARCOURS = 600;
 /** La frise d'un espace remonte au plus à ce nombre de jours. */
 export const JOURS_FRISE = 30;
 
-/** Le filtre commun : les actions du parcours, et les outils de Claude qui en font partie. */
-const FILTRE = `(a.action = any($2::text[]) or (a.action = 'mcp.ecriture' and a.target_id = any($3::text[])))`;
+/**
+ * Une déconnexion FAITE : un essai qui échoue s'écrit sous la même action, avec `fait: false`, et le numéro est toujours là.
+ * `is distinct from` : une ligne sans ce détail compte, là où `<>` rendrait nul.
+ */
+const DECONNEXION_FAITE = (l: string): string => `(${l}.action = 'numero.deconnecte' and ${l}.detail->>'fait' is distinct from 'false')`;
+
+/** Le filtre commun : les actions du parcours (une déconnexion, seulement faite), et les outils de Claude qui en font partie. */
+const FILTRE = `((a.action = any($2::text[]) and (a.action <> 'numero.deconnecte' or ${DECONNEXION_FAITE('a')}))
+                 or (a.action = 'mcp.ecriture' and a.target_id = any($3::text[])))`;
 
 /** La naissance d'un espace par un outil d'IA, en ligne de parcours : mêmes colonnes que `audit_log`, sans agent. */
 const NAISSANCES = `select t.id as tenant_id, t.created_at as at, '${NE_D_UN_OUTIL}' as action, null::text as target_id, 'mcp' as canal,
@@ -36,6 +43,8 @@ interface LigneEspace {
   derniere_action: string;
   derniere_cible: string | null;
   connecte_le: Date | null;
+  a_un_numero: boolean;
+  deconnecte_le: Date | null;
   echecs: number;
   passages: Array<{ canal: string | null; via: string | null }>;
   ne_d_un_outil: boolean;
@@ -101,7 +110,10 @@ export class PgParcoursConnexionStore {
                   (select o.detail->>'client' from audit_log o
                     where o.tenant_id = p.tenant_id and o.action = '${OUTIL_AUTORISE}' order by o.at limit 1) end as outil,
                 -- Sur TOUT le journal de l'espace (relecture du lot 2) : un numéro connecté avant la fenêtre reste connecté.
-                (select max(c.at) from audit_log c where c.tenant_id = p.tenant_id and c.action = 'numero.connecte') as connecte_le
+                (select max(c.at) from audit_log c where c.tenant_id = p.tenant_id and c.action = 'numero.connecte') as connecte_le,
+                -- La présence du numéro se lit sur lui, jamais au journal : toutes ses sorties n'y écrivent pas.
+                exists (select 1 from phone_numbers n where n.tenant_id = p.tenant_id) as a_un_numero,
+                (select max(d.at) from audit_log d where d.tenant_id = p.tenant_id and ${DECONNEXION_FAITE('d')}) as deconnecte_le
            from p
            join tenants t on t.id = p.tenant_id
        ) x
@@ -118,6 +130,10 @@ export class PgParcoursConnexionStore {
         dernierLe: l.dernier.toISOString(),
         derniere: nomEtape(l.derniere_action, l.derniere_cible),
         connecteLe: l.connecte_le ? l.connecte_le.toISOString() : null,
+        ...(l.connecte_le && !l.a_un_numero
+          // Une déconnexion d'avant la dernière connexion n'est pas celle de ce numéro.
+          ? { numeroParti: { le: l.deconnecte_le && l.deconnecte_le >= l.connecte_le ? l.deconnecte_le.toISOString() : null } }
+          : {}),
         echecs: l.echecs,
         passages: [...new Set(l.passages.map((p): Passage => passageDe(p.canal, p.via === null ? {} : { via: p.via })))],
         ...(l.ne_d_un_outil ? { outil: { nom: l.outil } } : {}),

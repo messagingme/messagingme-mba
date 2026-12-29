@@ -130,7 +130,14 @@ function LigneEspace({ e, miens, locale, ouvert, onBasculer, jeton, onPerdue }: 
         </td>
         <td className={`px-3 py-3 text-center text-xs tabular-nums ${e.echecs > 0 ? 'font-semibold text-danger-700' : 'text-ink-500'}`}>{e.echecs}</td>
         <td className="px-3 py-3 text-xs" data-testid="ops-connexions-connecte">
-          {e.connecteLe ? <span className="text-ink-900">{heure(e.connecteLe, locale)}</span> : <span className="text-alerte-700">{t('pas encore', 'not yet')}</span>}
+          {e.connecteLe ? <span className={e.numeroParti ? 'text-ink-500' : 'text-ink-900'}>{heure(e.connecteLe, locale)}</span> : <span className="text-alerte-700">{t('pas encore', 'not yet')}</span>}
+          {e.numeroParti && (
+            <div className="font-semibold text-danger-700" data-testid="ops-connexions-parti">
+              {e.numeroParti.le
+                ? t(`déconnecté le ${heure(e.numeroParti.le, locale)}`, `disconnected ${heure(e.numeroParti.le, locale)}`)
+                : t('n’a plus de numéro', 'no number any more')}
+            </div>
+          )}
         </td>
       </tr>
       {ouvert && (

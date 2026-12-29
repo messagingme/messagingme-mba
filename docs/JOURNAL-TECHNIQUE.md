@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : un numéro déconnecté, que l'onglet « Connexions » de /ops disait encore connecté
+
+Un espace relie son numéro à minuit neuf et le déconnecte vingt et une minutes plus tard. Julien le cherche dans `/ops` : l'onglet « Clients » ne lui
+montre aucun numéro, l'onglet « Connexions » le dit connecté. Celui-ci lisait la dernière ligne `numero.connecte` du journal et ignorait la sortie.
+
+**Ce qui part.** La liste dit « déconnecté le… », ou « n'a plus de numéro » quand le journal n'a pas la date ; la frise montre l'étape. Aucune
+migration, un champ de plus dans la réponse (`numeroParti`), que l'ancienne console ignore.
+
+**Les deux pièges.** Une déconnexion qui échoue s'écrit sous la même action, avec `fait: false` : la lire telle quelle aurait annoncé parti un
+numéro resté là. Et un numéro fourni repris à la fin d'une formule quitte l'espace sans cette ligne : la présence se lit donc dans
+`phone_numbers`, le journal ne donne que la date.
+
 ## 2026-12-29 : la publicité d'un message, dans le webhook « message reçu », à partir du Solo
 
 **D'où ça vient.** Un prospect qui branche son propre CRM demande si nos webhooks portent les données d'une publicité Click-to-WhatsApp. On les

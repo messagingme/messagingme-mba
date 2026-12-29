@@ -65,6 +65,8 @@ export const ACTIONS_PARCOURS = [
   'numero.connexion_echouee', 'compte.relie_sans_numero', 'numero.connecte', 'numero.active',
   // Le client a écrit au support pendant sa connexion (« Écrivez-nous », lot 4 du tunnel) : la frise le montre.
   'numero.support_ecrit',
+  // La sortie du numéro (2026-12-29, na6q6t : relié puis déconnecté en vingt minutes, l'onglet le disait encore connecté).
+  'numero.deconnecte',
 ] as const;
 /** Un échec : la page quittée pendant la fenêtre en est un, comme le contact perdu (le code n'a plus où arriver, 2026-12-17). */
 export const ACTIONS_ECHEC = [
@@ -176,6 +178,11 @@ export interface EspaceParcours {
   /** La dernière étape, au sens de `EtapeParcours.action`. */
   derniere: string;
   connecteLe: string | null;
+  /**
+   * Le numéro connecté a quitté l'espace : la date de sa déconnexion, `null` si le journal ne l'a pas (un numéro fourni repris
+   * à la fin d'une formule). Absent : l'espace a encore son numéro, n'en a jamais eu, ou l'API est d'avant.
+   */
+  numeroParti?: { le: string | null };
   echecs: number;
   passages: Passage[];
   /** Né d'un outil d'IA : le premier autorisé, `null` si la personne n'en a autorisé aucun. Absent : né dans la console. */

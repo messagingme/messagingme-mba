@@ -101,6 +101,41 @@ describe.skipIf(!url)('le parcours de connexion du numéro', () => {
     expect((await new PgParcoursConnexionStore(pool).espaces(7)).espaces.some((e) => e.tenantId === ancien)).toBe(true);
   });
 
+  it('🔴 un numéro parti (na6q6t, 2026-12-29) : la déconnexion faite se date et se lit à la frise ; un essai raté, un numéro en place, non', async () => {
+    const numero = async (t: string) => {
+      await pool.query(`insert into waba (id, tenant_id, name) values ($1, $2, 'itest')`, [`itest-${t}`, t]);
+      await pool.query(`insert into phone_numbers (id, tenant_id, waba_id) values ($1, $2, $1)`, [`itest-${t}`, t]);
+    };
+    const parti = await espace('itest-parcours-parti');
+    await ligne(parti, 30, 'numero.connecte');
+    await ligne(parti, 10, 'numero.deconnecte', { detail: { fait: true } });
+    // La déconnexion a échoué : le numéro est toujours là, elle n'est pas une étape.
+    const rate = await espace('itest-parcours-deconnexion-ratee');
+    await numero(rate);
+    await ligne(rate, 30, 'numero.connecte');
+    await ligne(rate, 10, 'numero.deconnecte', { detail: { fait: false } });
+    // Déconnecté puis relié : il a son numéro.
+    const revenu = await espace('itest-parcours-revenu');
+    await numero(revenu);
+    await ligne(revenu, 30, 'numero.deconnecte', { detail: { fait: true } });
+    await ligne(revenu, 10, 'numero.connecte');
+    // Parti sans que le journal le dise (un numéro fourni repris) : la vieille déconnexion n'est pas la sienne.
+    const repris = await espace('itest-parcours-repris');
+    await ligne(repris, 40, 'numero.deconnecte', { detail: { fait: true } });
+    await ligne(repris, 20, 'numero.connecte');
+
+    const store = new PgParcoursConnexionStore(pool);
+    const { espaces } = await store.espaces(1);
+    const de = (id: string) => espaces.find((e) => e.tenantId === id);
+    expect(de(parti)).toMatchObject({ derniere: 'numero.deconnecte', connecteLe: expect.any(String), numeroParti: { le: expect.any(String) } });
+    expect(de(rate)?.derniere).toBe('numero.connecte');
+    expect(de(rate)).not.toHaveProperty('numeroParti');
+    expect(de(revenu)).not.toHaveProperty('numeroParti');
+    expect(de(repris)?.numeroParti).toEqual({ le: null });
+    expect((await store.frise(parti)).etapes.map((e) => e.action)).toEqual(['numero.connecte', 'numero.deconnecte']);
+    expect((await store.frise(rate)).etapes.map((e) => e.action)).toEqual(['numero.connecte']);
+  });
+
   it('🔴 né d’un outil d’IA (q385vs, 2026-12-24) : il paraît sans numéro commencé, avec le nom de l’outil ; né dans la console, non', async () => {
     const q385vs = await espace('itest-parcours-outil', { origine: 'client_mcp', minutes: 30 });
     await ligne(q385vs, 29, 'oauth.autorise', { detail: { client: 'Outil tiers', scopes: ['mcp:read'] } });

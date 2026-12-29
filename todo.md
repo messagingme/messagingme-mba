@@ -816,6 +816,13 @@ dans la page), le panneau d'un autre cas resté ouvert après un changement de r
 - La connexion Facebook et l'écran du code n'ont pas de capture (consigne seule) : à tirer des rushes de
   `~/messagingme-videos`.
 
+## 🟡 L'onglet « Connexions » de `/ops`, un numéro parti : ce que la relecture a laissé (2026-12-29)
+
+- Un espace déconnecté reste rangé avec les connectés, donc sous ceux qui attendent. À juger à l'usage.
+- Un numéro délié ou une coexistence coupée par Meta gardent leur ligne : l'onglet les dit toujours connectés.
+- `deconnecte_le` se cherche dans tout le journal de chaque espace de la liste ; ne le lire que sans ligne `phone_numbers`.
+- Deux cas sans test : un essai de déconnexion raté puis un numéro parti sans trace, et une ligne sans `fait`.
+
 ## 🟡 Le tunnel du numéro, lot 4, la route « Écrivez-nous » : ce que la relecture a laissé (2026-12-18)
 
 Corrigés dans la livraison : le code de vérification du numéro qui partait dans l'e-mail, un faux de test qui aurait cassé
