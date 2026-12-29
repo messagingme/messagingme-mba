@@ -4940,7 +4940,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
 - ✅ **La publicité qui a amené le message, à partir du Solo** (2026-12-29) : quand un client écrit depuis une publicité
   Click-to-WhatsApp, « message reçu » porte la publicité dans `referral` (`source_id`, `source_type`, `source_url`, `headline`) et
   l'identifiant du clic (`ctwa_clid`), pour attribuer un prospect ou renvoyer une conversion à Meta. Meta ne la joint qu'au premier message
-  après le clic : `referral` vaut `null` sur tous les autres, et toujours en Free.
+  après le clic : `referral` vaut `null` sur tous les autres, et toujours en Free. ⚠️ Meta n'envoie pas toujours `ctwa_clid` : sur les numéros
+  européens, jamais à ce jour (0 sur 77 en décembre 2026), alors que l'identifiant, le titre et le lien de la publicité sont toujours là.
 - ✅ **La validation de vos modèles** (lot 13, domaine 3, livraison C, 2026-10-09) : `template.status_changed` part
   quand Meta tranche sur un modèle de l'espace (approuvé, refusé avec son motif, en pause, désactivé), sans donnée de
   contact. Coché par défaut sur une adresse neuve ; une adresse existante le coche elle-même. L'application Meta est

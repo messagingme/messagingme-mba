@@ -4639,7 +4639,7 @@ _data.referral_
 ```
 
 - source_id est l’identifiant de la publicité chez Meta (ou de la publication, quand source_type vaut post), headline son titre, source_url son lien.
-- ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas.
+- ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas, ce qui est courant, surtout sur les numéros européens : pour attribuer un prospect, appuyez-vous sur source_id.
 - Meta ne joint la publicité qu’au premier message après le clic : gardez-la à ce moment-là. referral vaut null sur tous les autres messages, et toujours en Free.
 
 <a id="repondre"></a>

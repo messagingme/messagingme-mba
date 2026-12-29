@@ -128,7 +128,7 @@ _data.referral_
 ```
 
 - source_id is the ID of the ad at Meta (or of the post, when source_type is post), headline its title, source_url its link.
-- ctwa_clid identifies the click, to send a conversion back to Meta. It is null when Meta does not send it.
+- ctwa_clid identifies the click, to send a conversion back to Meta. It is null when Meta does not send it, which is common, especially on European numbers: to attribute a lead, rely on source_id.
 - Meta attaches the ad only to the first message after the click: store it then. referral is null on every other message, and always on Free.
 
 <a id="repondre"></a>

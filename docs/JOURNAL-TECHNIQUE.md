@@ -28,6 +28,11 @@ réglage : la porte est la fonction `console` de la grille, comme Klaviyo et Cal
 **Le piège.** L'arrivée publicitaire s'écrivait APRÈS le signal de la réponse. La file des webhooks part dès le signal, dans un autre worker :
 elle aurait relu une ligne pas encore écrite, et rendu `null` de temps en temps, sans erreur. L'arrivée s'écrit maintenant avant le signal.
 
+**Mesuré après le déploiement : `ctwa_clid` n'arrive pas en Europe.** Sur 80 messages publicitaires dont le brut de Meta est encore gardé, 3 le portent,
+tous sur un numéro hors d'Europe (3 sur 3) ; 0 sur 77 pour les numéros européens, y compris quand le client écrit d'un autre continent : cela semble
+suivre le numéro qui reçoit, pas l'expéditeur. Rien n'est perdu chez nous (brut et arrivée concordent 80 fois sur 80), et Meta ne documente que l'exception des
+publicités dans les statuts. La doc et la fiche d'aide, qui promettaient l'identifiant du clic, ont été corrigées le jour même.
+
 ## 2026-12-28 : une IA abonnée aux messages reçus, construite et fermée à tous
 
 **Ce qui part.** Les événements MCP (`events/list`, `events/subscribe`, `events/unsubscribe`), à la forme que ChatGPT lit depuis cette semaine : une tâche

@@ -139,7 +139,7 @@ function Contenu() {
         <Bloc legende="data.referral">{REFERRAL}</Bloc>
         <Liste>
           <li>{t('source_id est l’identifiant de la publicité chez Meta (ou de la publication, quand source_type vaut post), headline son titre, source_url son lien.', 'source_id is the ID of the ad at Meta (or of the post, when source_type is post), headline its title, source_url its link.')}</li>
-          <li>{t('ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas.', 'ctwa_clid identifies the click, to send a conversion back to Meta. It is null when Meta does not send it.')}</li>
+          <li>{t('ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas, ce qui est courant, surtout sur les numéros européens : pour attribuer un prospect, appuyez-vous sur source_id.', 'ctwa_clid identifies the click, to send a conversion back to Meta. It is null when Meta does not send it, which is common, especially on European numbers: to attribute a lead, rely on source_id.')}</li>
           <li>{t('Meta ne joint la publicité qu’au premier message après le clic : gardez-la à ce moment-là. referral vaut null sur tous les autres messages, et toujours en Free.', 'Meta attaches the ad only to the first message after the click: store it then. referral is null on every other message, and always on Free.')}</li>
         </Liste>
       </Section>

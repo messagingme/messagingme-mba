@@ -2,7 +2,7 @@
 description: Envoyer les événements de la console (message reçu, lien cliqué, désabonnement…) à votre outil par un webhook sortant : l’adresse, l’essai, le journal.
 ecran: webhooks-sortants
 source_section: API publique `/v1` (intégrateurs externes)
-source_empreinte: 0409c1
+source_empreinte: 95577c
 publique: oui
 comment_faire: oui
 rubrique: parler-aux-clients
@@ -20,8 +20,8 @@ cochez les événements, puis « Créer l'adresse ».
 - Les événements : message reçu, livré, lu ou en échec, lien cliqué, désabonnement, conversation analysée, risque de
   désengagement, validation d'un modèle, action d'un agent IA.
 - Les accusés de livraison sont décochés par défaut : une campagne en produit jusqu'à trois par destinataire.
-- À partir de la formule Solo, un message venu d'une publicité Click-to-WhatsApp porte aussi cette publicité et l'identifiant
-  du clic, pour savoir dans votre outil quelle publicité vous amène ce client.
+- À partir de la formule Solo, un message venu d'une publicité Click-to-WhatsApp porte aussi cette publicité (son
+  identifiant, son titre, son lien), pour savoir dans votre outil laquelle vous amène ce client.
 - L'offre limite le nombre d'adresses actives : 5 avec la formule Pro, sans limite avec l'offre Entreprise.
 
 **2. Garder le secret.** Le secret de signature s'affiche une seule fois : copiez-le, puis « J'ai copié le secret ».
