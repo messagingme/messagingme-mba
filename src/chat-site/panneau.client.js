@@ -236,7 +236,10 @@
 
   const bas = el('div', 'bas');
   if (C.confidentialite && estWeb(C.confidentialite)) bas.appendChild(lien(T.confidentialite, C.confidentialite));
-  if (C.badge) bas.appendChild(el('div', 'badge', T.badge + C.badge));
+  if (C.badge) {
+    const mention = el(C.site ? 'a' : 'div', 'badge', T.badge + C.badge);
+    bas.appendChild(C.site ? Object.assign(mention, { href: francais ? C.site.fr : C.site.en, target: '_blank', rel: 'noopener' }) : mention);
+  }
   for (const n of [tete, continuerAilleurs, fil, etat, zoneDuDefi, saisie, bas]) if (n) document.body.appendChild(n);
 
   // ------------------------------------------------------------------------------------------------ la conversation

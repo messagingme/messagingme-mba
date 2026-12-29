@@ -304,4 +304,11 @@ describe('la bulle du chat', () => {
     expect(p.bouton().attributs['aria-label']).toBe('Open the chat');
     expect(p.document.body.parClasse('badge').map((n) => n.textContent)).toEqual(['Powered by Messaging Me']);
   });
+
+  it('🔴 notre badge mène à notre site ; celui d’une agence reste un texte, sans notre adresse dans le code', () => {
+    const badge = (nom: string) => page({ bulle: { badge: nom } }).document.body.parClasse('badge').map((n) => [n.tag, n.href]);
+    expect(badge('Messaging Me')).toEqual([['a', 'https://app.messagingme.fr/']]);
+    expect(badge('Agence Paul')).toEqual([['p', undefined]]);
+    for (const nom of ['Agence Paul', null]) expect(construireBulleDuChat({ ...B, badge: nom })).not.toMatch(/messaging ?me/i);
+  });
 });

@@ -245,6 +245,7 @@ import type { ChannelsMeRouteDeps } from './http/channels-me';
 import type { PubsRouteDeps } from './http/pubs';
 import { PgWidgetStore, type WidgetRow } from './widgets/store.pg';
 import { qrSvg } from './widgets/qr';
+import { NOTRE_BADGE } from './widgets/script';
 import type { DepsPresentation } from './widgets/presentation';
 import { adresseDuPanneau } from './widgets/adresses';
 import { cleDeStockage } from './chat-site/jeton';
@@ -3104,7 +3105,7 @@ async function main(): Promise<void> {
     presentationDeLOffre: async (tenant) => {
       const { droits, agence } = await offres.offreDe(tenant);
       // Notre nom jamais chez le client d'une agence, dont les visiteurs ne le connaissent pas : le sien, si elle en a pris l'option.
-      const badge = agence?.role === 'marchand' ? agence.nomSousLeWidget : droits.limites.badge ? 'Messaging Me' : null;
+      const badge = agence?.role === 'marchand' ? agence.nomSousLeWidget : droits.limites.badge ? NOTRE_BADGE : null;
       return { badge, apparencePersonnalisee: droits.fonctions.has('widget_personnalise') };
     },
   };

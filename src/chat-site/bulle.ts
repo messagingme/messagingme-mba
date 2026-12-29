@@ -202,12 +202,7 @@ ${FONCTIONS_BULLE}function monter() {
   annonce.setAttribute('role', 'status');
   boite.appendChild(annonce);
   annoncer(0, '');
-  if (D.badge) {
-    var badge = document.createElement('p');
-    badge.className = 'badge';
-    badge.textContent = T.badge;
-    boite.appendChild(badge);
-  }
+  if (D.badge) boite.appendChild(mention(T));
 
   window.addEventListener('message', function (e) {
     if (cadre === null || cadre === secours || e.source !== cadre.contentWindow || e.origin !== ORIGINE || !e.data) return;

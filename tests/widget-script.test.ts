@@ -577,6 +577,17 @@ describe('le script exécuté', () => {
     expect(noeuds.find((n) => n.className === 'panneau')?.hidden).toBe(true);
   });
 
+  it('🔴 notre badge mène à notre site, dans la langue du visiteur ; celui d’une agence reste un texte, sans notre adresse dans le code', () => {
+    const badge = (nom: string, langues: string[]) => {
+      const n = executer(construireScript({ ...SERVI, badge: nom }), { langues }).noeuds().find((x) => x.className === 'badge')!;
+      return [n.tag, n.textContent, n.href, n.target, n.rel];
+    };
+    expect(badge('Messaging Me', ['fr-FR'])).toEqual(['a', 'Propulsé par Messaging Me', 'https://app.messagingme.fr/', '_blank', 'noopener']);
+    expect(badge('Messaging Me', ['de-DE'])).toEqual(['a', 'Powered by Messaging Me', 'https://app.messagingme.fr/en/', '_blank', 'noopener']);
+    expect(badge('Agence Paul', ['fr-FR'])).toEqual(['p', 'Propulsé par Agence Paul', undefined, undefined, undefined]);
+    for (const nom of ['Agence Paul', null]) expect(construireScript({ ...SERVI, badge: nom })).not.toMatch(/messaging ?me/i);
+  });
+
   it('sans badge demandé, aucun badge', () => {
     const page = executer(construireScript({ ...SERVI, badge: null }));
     expect(page.noeuds().some((n) => n.className === 'badge')).toBe(false);

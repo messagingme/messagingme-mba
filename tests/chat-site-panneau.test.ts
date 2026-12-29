@@ -188,7 +188,18 @@ describe('à l’ouverture', () => {
     const dit = (badge: string | null) => panneau({ config: { badge } }).badge();
     expect(dit('Agence Paul')).toEqual(['Propulsé par Agence Paul']);
     expect(dit(null)).toEqual([]);
-    expect(pageDuPanneau({ ...CONFIG, badge: null })).not.toMatch(/messaging me/i);
+    for (const badge of ['Agence Paul', null]) expect(pageDuPanneau({ ...CONFIG, badge })).not.toMatch(/messaging ?me/i);
+  });
+
+  it('🔴 notre nom mène à notre site, dans la langue du visiteur ; celui d’une agence reste un texte', () => {
+    const lien = (badge: string, langues: string[]) => {
+      // La configuration telle que la page la porte : c'est elle qui ajoute l'adresse.
+      const servie = JSON.parse(/id="config">(.*?)<\/script>/.exec(pageDuPanneau({ ...CONFIG, badge }))![1]!) as ConfigDuPanneau;
+      return panneau({ config: servie, langues }).page.body.parClasse('badge').map((n) => [n.tag, n.href, n.target, n.rel]);
+    };
+    expect(lien('Messaging Me', ['fr-FR'])).toEqual([['a', 'https://app.messagingme.fr/', '_blank', 'noopener']]);
+    expect(lien('Messaging Me', ['de-DE'])).toEqual([['a', 'https://app.messagingme.fr/en/', '_blank', 'noopener']]);
+    expect(lien('Agence Paul', ['fr-FR'])).toEqual([['div', undefined, undefined, undefined]]);
   });
 
   it('sans réglage, un accueil par défaut, dans la langue du navigateur', async () => {

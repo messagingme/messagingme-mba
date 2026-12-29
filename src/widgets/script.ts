@@ -77,10 +77,21 @@ export const TEXTES_BULLE = {
   },
 } as const;
 
-/** Le nom du badge ne part qu'avec le badge : le code source du site d'un client d'agence ne porte jamais le nôtre. */
-export const textesServis = (badge: string | null): Record<keyof typeof TEXTES_BULLE, Record<keyof typeof TEXTES_BULLE.fr, string>> => {
+/** Le nom que porte le badge d'un espace en formule Free, hors agence. */
+export const NOTRE_BADGE = 'Messaging Me';
+
+/** Où mène le badge : notre site quand il porte notre nom, nulle part quand il porte celui d'une agence, ou aucun. */
+export const adresseDuBadge = (badge: string | null): { fr: string; en: string } | null =>
+  badge === NOTRE_BADGE ? { fr: 'https://app.messagingme.fr/', en: 'https://app.messagingme.fr/en/' } : null;
+
+/** Le nom et l'adresse du badge ne partent qu'avec le badge : le code source du site d'un client d'agence ne porte jamais les nôtres. */
+export const textesServis = (badge: string | null): Record<keyof typeof TEXTES_BULLE, Record<keyof typeof TEXTES_BULLE.fr | 'site', string>> => {
   const { fr, en } = TEXTES_BULLE;
-  return { fr: { ...fr, badge: badge === null ? '' : `${fr.badge} ${badge}` }, en: { ...en, badge: badge === null ? '' : `${en.badge} ${badge}` } };
+  const site = adresseDuBadge(badge) ?? { fr: '', en: '' };
+  return {
+    fr: { ...fr, badge: badge === null ? '' : `${fr.badge} ${badge}`, site: site.fr },
+    en: { ...en, badge: badge === null ? '' : `${en.badge} ${badge}`, site: site.en },
+  };
 };
 
 /** Le texte de la bulle grisée, en `title` et `aria-label` seulement : aucun texte visible au premier lot. */
@@ -169,6 +180,17 @@ function versOnglet(a, lien) {
   a.href = lien;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
+}
+function mention(T) {
+  var badge = document.createElement(T.site ? 'a' : 'p');
+  badge.className = 'badge';
+  badge.textContent = T.badge;
+  if (T.site) {
+    badge.href = T.site;
+    badge.target = '_blank';
+    badge.rel = 'noopener';
+  }
+  return badge;
 }
 function langue() {
   var n = window.navigator;
@@ -283,12 +305,7 @@ ${FONCTIONS_BULLE}function monter() {
     ligne.setAttribute('aria-expanded', panneau.hidden ? 'false' : 'true');
   });
   boite.appendChild(ligne);
-  if (D.badge) {
-    var badge = document.createElement('p');
-    badge.className = 'badge';
-    badge.textContent = T.badge;
-    boite.appendChild(badge);
-  }
+  if (D.badge) boite.appendChild(mention(T));
   document.body.appendChild(hote);
 }
 ${DEPART}`;

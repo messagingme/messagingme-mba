@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-29 : la mention « Propulsé par Messaging Me » mène à notre site
+
+Sous la bulle WhatsApp, sous celle du Live Chat et au bas de son panneau, la mention des espaces en Free devient un lien vers la vitrine, en
+français ou en anglais selon le navigateur. Demandé par Julien (« Oui, fais tout »), pour les visiteurs plus que pour le référencement : Google compte
+peu les liens posés dans des widgets.
+
+**Ce qui ne change pas.** Le nom d'une agence reste un simple texte, et ni notre nom ni notre adresse ne sont dans le code servi à ses clients :
+l'adresse se déduit du nom (`adresseDuBadge`, `src/widgets/script.ts`). Le lien garde le référent (`noopener`, sans `noreferrer`) : c'est ce qui permettra
+de compter les visites qu'il amène.
+
 ## 2026-12-29 : ChatGPT abonné pour de vrai, et la phrase qui l'en empêchait
 
 **L'essai réel.** ChatGPT payant, serveur ajouté à la main, espace de test. ChatGPT fermé, un message écrit d'un téléphone lui est livré en cinq

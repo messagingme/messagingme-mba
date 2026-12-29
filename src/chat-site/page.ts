@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { enJson } from '../widgets/script';
+import { adresseDuBadge, enJson } from '../widgets/script';
 import type { ContenuDuSite } from './contenu';
 
 /**
@@ -70,7 +70,7 @@ export function pageDuPanneau(config: ConfigDuPanneau): string {
 <style>${STYLE}</style>
 </head>
 <body>
-<script type="application/json" id="config">${enJson(config)}</script>
+<script type="application/json" id="config">${enJson({ ...config, site: adresseDuBadge(config.badge) })}</script>
 <script>${SCRIPT}</script>
 </body>
 </html>
