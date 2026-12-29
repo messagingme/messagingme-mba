@@ -239,9 +239,10 @@ le bot d'aide rechargé.
 
 ## Ordre de construction proposé
 
-1. **Le compte en base** : le lien entre espaces, la formule héritée, l'équipe, la limite `numeros`, le gel, et le
-   geste de `/ops`. Rien ne change pour un client.
-2. **Les limites du compte** : les stocks et les flux comptés par compte.
+1. **Le compte en base** : le lien entre espaces, la formule héritée, l'équipe, la limite `numeros`, le gel. Rien ne
+   change pour un client ([plan](../plans/2026-12-29-plusieurs-numeros-lot-1.md)).
+2. **Les limites du compte** : les stocks et les flux comptés par compte, puis le geste de `/ops`, qui crée le premier
+   compte à plusieurs numéros une fois ses limites justes.
 3. **L'IA** : `add_number`, `list_numbers`, l'argument `number`, la porte, `/autoriser`.
 4. **L'application** : la clé pour tous les numéros, l'en-tête, les événements, `GET /v1/numbers`.
 5. **La console et les textes** : ajouter un numéro, la page Offre, les refus, l'écran et l'e-mail du gel.
