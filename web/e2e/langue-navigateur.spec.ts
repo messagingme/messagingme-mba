@@ -70,10 +70,15 @@ test.describe('un navigateur en allemand', () => {
     expect(demandes).toBe(0);
     expect(await memorisee(page)).toBeNull();
   });
+});
 
-  test('🔴 venu de la vitrine anglaise (`?lang=en`), il lit l’allemand, et le paramètre quitte l’adresse', async ({ page }) => {
+// Une langue que la vitrine ne parle pas encore (`VITRINE`, `lib/locale.ts`) : l'anglais du lien y est subi, pas choisi. Le jour où elle a son site, prendre la suivante.
+test.describe('un navigateur en turc', () => {
+  test.use({ locale: 'tr-TR' });
+
+  test('🔴 venu de la vitrine anglaise (`?lang=en`), il lit le turc, et le paramètre quitte l’adresse', async ({ page }) => {
     await ouvrir(page, '/autoriser?lang=en');
-    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('de'));
+    await expect(page.getByTestId('autoriser-absente')).toContainText(traduit('tr'));
     await expect(page).toHaveURL(/\/autoriser$/);
     expect(await memorisee(page)).toBeNull();
   });
