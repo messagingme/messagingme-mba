@@ -84,7 +84,7 @@ describe('langueInitiale : l’adresse, le choix mémorisé, le navigateur, le p
   });
 
   it('🔴 `?lang=en` de la vitrine : un navigateur dans une langue qu’elle n’a pas l’emporte, sans être mémorisé ni demander le pays', () => {
-    for (const [navigateur, langue] of [['de-DE', 'de'], ['es-MX', 'es'], ['it', 'it'], ['tr-TR', 'tr'], ['id-ID', 'id']] as const) {
+    for (const [navigateur, langue] of [['de-DE', 'de'], ['it', 'it'], ['tr-TR', 'tr'], ['id-ID', 'id']] as const) {
       expect(lue({ recherche: '?lang=en', navigateur }), navigateur).toEqual({ langue, memoriser: false, demanderPays: false });
     }
   });
@@ -99,8 +99,8 @@ describe('langueInitiale : l’adresse, le choix mémorisé, le navigateur, le p
     expect(lue({ recherche: '?lang=en', memorisee: 'fr', navigateur: 'de-DE' }).langue).toBe('en');
   });
 
-  it('`?lang=en` reste un choix pour qui y avait sa page (français, portugais), pour une autre langue, et après un clic', () => {
-    for (const navigateur of ['fr-FR', 'pt-BR', 'en-US', 'nl-NL', '']) {
+  it('`?lang=en` reste un choix pour qui y avait sa page (français, portugais, espagnol), pour une autre langue, et après un clic', () => {
+    for (const navigateur of ['fr-FR', 'pt-BR', 'es-MX', 'en-US', 'nl-NL', '']) {
       expect(lue({ recherche: '?lang=en', navigateur }), navigateur).toEqual({ langue: 'en', memoriser: true, demanderPays: false });
     }
     expect(lue({ recherche: '?lang=en', memorisee: 'en', navigateur: 'de-DE' })).toEqual({ langue: 'en', memoriser: true, demanderPays: false });

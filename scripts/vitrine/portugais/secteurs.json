@@ -397,5 +397,6 @@
  {"fr": "Toutes vos réponses et vos envois se font dans Messaging Me.", "pt": "Todas as suas respostas e envios acontecem na Messaging Me."},
  {"fr": "Le nom de votre entreprise s’affiche à la place du numéro.", "pt": "O nome da sua empresa aparece no lugar do número."},
  {"fr": "Pas d’application pour répondre depuis votre téléphone.", "pt": "Sem app para responder pelo celular."},
- {"fr": "Une application WhatsApp Business porte deux comptes au plus.", "pt": "Um app WhatsApp Business comporta no máximo duas contas."}
+ {"fr": "Une application WhatsApp Business porte deux comptes au plus.", "pt": "Um app WhatsApp Business comporta no máximo duas contas."},
+  {"fr":"Contre&nbsp;:","pt":"Desvantagem:"}
 ]

@@ -1,0 +1,14 @@
+[
+  {"contexte":"<a href=\"https://www.messagingme.fr/politique-de-confidentialite-messaging-me/\">Politique de confidentialité</a>","es":"<a href=\"https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/\" hreflang=\"en\">Política de privacidad</a>"},
+  {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">","es":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"es\">"},
+  {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">","es":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"es\">"},
+  {"contexte":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/livre-blanc-recruter-sur-whatsapp.pdf\" download>","es":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/white-paper-recruiting-on-whatsapp.pdf\" hreflang=\"en\" download>"},
+  {"contexte":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Bonjour%2C%20je%20viens%20du%20livre%20blanc%20Recruter%20sur%20WhatsApp\">","es":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Hola%2C%20he%20le%C3%ADdo%20el%20libro%20blanco%20Recruiting%20on%20WhatsApp\">"},
+  {"contexte":"<label for=\"lb-fonction\">Fonction</label>","es":"<label for=\"lb-fonction\">Cargo</label>"},
+  {"contexte":"/img/partage/developpeurs.jpg","es":"/img/partage/developers-en.jpg"},
+  {"contexte":"data-progression=\"Question {n} sur 9 au plus\" data-max=\"9\" data-fin=\"Votre chemin\"","es":"data-progression=\"Pregunta {n} de 9 como máximo\" data-max=\"9\" data-fin=\"Su camino\""},
+  {"contexte":"data-progression=\"Question {n} sur 7 au plus\" data-max=\"7\" data-fin=\"Votre chemin\"","es":"data-progression=\"Pregunta {n} de 7 como máximo\" data-max=\"7\" data-fin=\"Su camino\""},
+  {"contexte":"</svg>Campagnes et scénarios</span> Vos campagnes ouvrent des conversations. Vos scénarios y répondent.</h1>","es":"</svg>Campañas y escenarios</span> Sus campañas abren conversaciones. Sus escenarios responden.</h1>"},
+  {"contexte":"</svg>Inbox partagée</span> Une seule Inbox pour toute votre équipe.</h1>","es":"</svg>Inbox compartida</span> Una sola Inbox para todo su equipo.</h1>"},
+  {"contexte":"</svg>Intégrations</span> Messaging Me se branche aux outils que vous utilisez déjà.</h1>","es":"</svg>Integraciones</span> Messaging Me se conecta a las herramientas que ya usa.</h1>"}
+]

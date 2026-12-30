@@ -7,7 +7,7 @@
 // grille au 1er d'un trimestre avec un mois de préavis : le jour où une nouvelle grille est chargée dans `/ops`, on lance
 //   npm run vitrine:grille -- <fichier.csv> <AAAA-MM-JJ, date d'entrée en vigueur>
 // puis `npm run vitrine:anglais` et `npm run vitrine:langues` : le tableau des prix par pays de la page (`tableau-grille.ts`)
-// suit dans les trois langues. La phrase qui annonce la grille d'APRÈS, sous le tableau, s'écrit et se retire à la main.
+// suit dans toutes les langues. La phrase qui annonce la grille d'APRÈS, sous le tableau, s'écrit et se retire à la main.
 // `tests/vitrine-outil-couts.test.ts` tient la forme du fichier (les marchés et leurs pays sont ceux de `marches-meta.ts`).
 //
 // La console aussi montre les prix de la France (« Pourquoi un moyen de paiement ? », lot 2 du tunnel du numéro,

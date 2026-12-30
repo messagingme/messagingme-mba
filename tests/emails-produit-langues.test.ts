@@ -83,8 +83,9 @@ describe('la langue d’un e-mail', () => {
         const { url } = ligneAide(ligne, l);
         const page = join(__dirname, '..', 'site', new URL(url).pathname, 'index.html');
         expect(existsSync(page), `${l} ${cle} : ${url}`).toBe(true);
-        // La vitrine a son centre d'aide en portugais ; les autres langues neuves ouvrent la page anglaise.
+        // La vitrine a son centre d'aide en portugais et en espagnol ; les autres langues neuves ouvrent la page anglaise.
         if (l === 'pt') expect(url).toContain('/pt/ajuda/');
+        else if (l === 'es') expect(url).toContain('/es/ayuda/');
         else expect(url).toBe(ligne.page.en);
       }
     }

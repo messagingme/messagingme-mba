@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SITE, lire, pagesHtml } from './vitrine-lecture';
 import { enteteVitrine, jumellesDe, normaliserGabarit, pageAvecEntete, piedVitrine } from '../scripts/vitrine/entete';
+import { LANGUES_DU_SITE } from '../scripts/vitrine/prix';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { TEXTES_CARREFOUR } from '../scripts/vitrine/cas-textes';
 import { SOLUTIONS_CRM } from '../scripts/vitrine/hubspot-textes';
@@ -39,9 +40,9 @@ describe('chaque page porte l’en-tête et le pied de page générés', () => {
 });
 
 describe('le menu', () => {
-  for (const langue of ['fr', 'en', 'pt'] as const) {
+  for (const langue of LANGUES_DU_SITE) {
     it(`${langue} : le burger porte les mêmes adresses que le menu de bureau, plus la connexion`, () => {
-      const entete = enteteVitrine(langue, '/nulle-part/', { fr: '/jumelle-fr/', en: '/jumelle/', pt: '/jumelle-pt/' });
+      const entete = enteteVitrine(langue, '/nulle-part/', Object.fromEntries(LANGUES_DU_SITE.map((l) => [l, `/jumelle-${l}/`])));
       const coupe = entete.indexOf('<nav class="nav"');
       expect(coupe).toBeGreaterThan(0);
       // La connexion ne vit que dans le burger (et au pied de page) : la barre de bureau met « Démarrer » en avant (Julien, 2026-12-29).

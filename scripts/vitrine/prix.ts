@@ -12,7 +12,7 @@ import { DEVISES, TARIFS_HT, deviseDuPays, prixLisible, type Devise } from '../.
  */
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const SITE = join(RACINE, 'site');
-export const LANGUES_DU_SITE = ['fr', 'en', 'pt'] as const;
+export const LANGUES_DU_SITE = ['fr', 'en', 'pt', 'es'] as const;
 export type LangueDuSite = (typeof LANGUES_DU_SITE)[number];
 
 /** Un montant en euros tel que les pages l'écrivent, sans son symbole : « 3,50 », « 49 », et « 3.50 » en anglais. */

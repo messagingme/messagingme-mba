@@ -8,7 +8,8 @@ import { MAGASINS, PRIX_NUMERO_AFFICHE_HT_CENTIMES, TEXTES_TUNNEL, demandeDe, ty
 import { DEMARRER, TEXTES_DEMARRER, profondeurTunnel } from '../scripts/vitrine/tunnel';
 import { TEXTES_CARREFOUR, type Langue } from '../scripts/vitrine/cas-textes';
 import { JUMELLES } from '../scripts/vitrine/anglais';
-import { JUMELLES_PT } from '../scripts/vitrine/jumelles-pt';
+import { langueDe } from '../scripts/vitrine/entete';
+import { CLES_TRADUITES, TRADUITES, jumelleEn } from '../scripts/vitrine/langues-traduites';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
 import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
@@ -66,9 +67,9 @@ describe('le tunnel du numéro WhatsApp', () => {
     // Le guide du centre d'aide (lot 4a) le porte aussi, à partir de « Qui paie vos messages à Meta ? », dans ses deux langues.
     const guide = (['fr', 'en'] as const).map((l) => fichierDe(GUIDE_NUMERO[l]));
     for (const g of guide) expect(lire(g).split('data-guide-numero').length - 1, g).toBe(1);
-    // La vitrine portugaise (2026-12-17) le porte sur les jumelles portugaises de ces pages, traduites depuis le français.
-    const portugaises = [...PAGES.filter((p) => p.langue === 'fr').map((p) => p.adresse), GUIDE_NUMERO.fr].map((a) => fichierDe(JUMELLES_PT[a]!));
-    expect(avec).toEqual([...PAGES.map((p) => fichierDe(p.adresse)), ...guide, ...portugaises].sort());
+    // Chaque langue traduite le porte sur les jumelles de ces pages.
+    const traduites = CLES_TRADUITES.flatMap((l) => [...PAGES.filter((p) => p.langue === 'fr').map((p) => p.adresse), GUIDE_NUMERO.fr].map((a) => fichierDe(TRADUITES[l].jumelles[a]!)));
+    expect(avec).toEqual([...PAGES.map((p) => fichierDe(p.adresse)), ...guide, ...traduites].sort());
   });
 
   it('est un arbre : chaque réponse mène quelque part, tout se rejoint, rien ne boucle, et les deux langues ont le même', () => {
@@ -642,12 +643,11 @@ describe('le tunnel du numéro WhatsApp', () => {
       // Julien, 2026-12-24 : le bouton vert était « Se connecter », qui ne sert qu'aux clients déjà inscrits.
       const verts = [...entete.matchAll(/<a class="bouton bouton-vert[^"]*" href="([^"]+)"/g)].map((m) => m[1]!);
       expect(verts.length, `${p} : le bouton du burger, celui du bureau`).toBe(2);
-      for (const u of verts) expect(u, p).toMatch(/^https:\/\/console\.messagingme\.app\/signup\?src=site-[a-z0-9-]+(&amp;lang=(en|pt))?$/);
+      for (const u of verts) expect(u, p).toMatch(/^https:\/\/console\.messagingme\.app\/signup\?src=site-[a-z0-9-]+(&(amp;)?lang=(en|pt|es))?$/);
       // Julien, 2026-12-29 : « à la place on voit se connecter, c'est débile ». La connexion reste dans le burger et au pied.
       const connexion = /<a class="([^"]*)" href="https:\/\/console\.messagingme\.app\/login\?src=site-connexion/g;
       expect([...entete.matchAll(connexion)].map((m) => m[1]), p).toEqual(['burger-ligne']);
-      // La vitrine portugaise (sous pt/) a son tunnel depuis le 2026-12-17 : la jumelle de /demarrer/.
-      const adresse = p.startsWith('en/') ? DEMARRER.en : p.startsWith('pt/') ? JUMELLES_PT[DEMARRER.fr] : DEMARRER.fr;
+      const adresse = jumelleEn(langueDe(p), DEMARRER.fr);
       expect([...entete.matchAll(/<a class="bouton bouton-plein (entete|nav)-demarrer" href="([^"]+)"/g)].map((m) => [m[1], m[2]]), p)
         .toEqual([['entete', adresse], ['nav', adresse]]);
       const pied = html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0];

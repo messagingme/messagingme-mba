@@ -171,7 +171,8 @@ function lignesTraduites(lignesFr: string, { cle, jumelles, menu }: LangueTradui
 export const adressePage = (chemin: string): string =>
   chemin.endsWith('index.html') ? `/${chemin.slice(0, -'index.html'.length)}` : `/${chemin}`;
 
-const langueDe = (chemin: string): LangueDuSite => LANGUES.find((l) => l.cle !== 'fr' && chemin.startsWith(`${l.cle}/`))?.cle ?? 'fr';
+/** La langue d'une page, par son chemin dans `site/`. */
+export const langueDe = (chemin: string): LangueDuSite => LANGUES.find((l) => l.cle !== 'fr' && chemin.startsWith(`${l.cle}/`))?.cle ?? 'fr';
 const declaree = (html: string, hreflang: string): string | undefined =>
   html.match(new RegExp(`<link rel="alternate" hreflang="${hreflang}" href="${ORIGINE.replace(/\./g, '\\.')}(/[^"]*)"`))?.[1];
 

@@ -1,0 +1,572 @@
+<!doctype html>
+<!-- Page de la vitrine Messaging Me. L'en-tête, le pied et les icônes sont RECOPIÉS de l'accueil (site/index.html) :
+     une modification de l'un d'eux se reporte dans toutes les pages. Le style et le script sont communs
+     (/site.css, /site.js). Les écrans des fonctionnalités sont rendus depuis les sources des films du reel. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP de WhatsApp: conectar Claude o ChatGPT, la guía</title>
+<meta name="description" content="Claude y ChatGPT pueden enviar mensajes de WhatsApp mediante un servidor MCP. El de Meta, el de Messaging Me, los no oficiales: cuál elegir.">
+<link rel="canonical" href="https://app.messagingme.fr/es/mcp-whatsapp/">
+<link rel="alternate" hreflang="fr" href="https://app.messagingme.fr/mcp-whatsapp/">
+<link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/whatsapp-mcp/">
+<link rel="alternate" hreflang="pt-BR" href="https://app.messagingme.fr/pt/mcp-whatsapp/">
+<link rel="alternate" hreflang="es" href="https://app.messagingme.fr/es/mcp-whatsapp/">
+<link rel="alternate" hreflang="x-default" href="https://app.messagingme.fr/mcp-whatsapp/">
+<meta property="og:url" content="https://app.messagingme.fr/es/mcp-whatsapp/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:site_name" content="Messaging Me">
+<meta property="og:title" content="MCP de WhatsApp: conectar Claude o ChatGPT, la guía">
+<meta property="og:description" content="Claude y ChatGPT pueden enviar mensajes de WhatsApp mediante un servidor MCP. El de Meta, el de Messaging Me, los no oficiales: cuál elegir.">
+<meta property="og:image" content="https://app.messagingme.fr/img/partage/accueil.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#010630">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<script src="/textes/es.js" defer></script>
+<script src="/site.js" defer></script>
+<link rel="stylesheet" href="/site.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "BreadcrumbList",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Inicio",
+     "item": "https://app.messagingme.fr/es/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Guías",
+     "item": "https://app.messagingme.fr/es/guias/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "MCP de WhatsApp",
+     "item": "https://app.messagingme.fr/es/mcp-whatsapp/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "¿Qué es un servidor MCP de WhatsApp?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Un servidor MCP da herramientas a un asistente de IA. El de Messaging Me le abre WhatsApp por la API oficial: puede crear un escenario, un agente de IA o una campaña, responder a una conversación y consultar sus cifras."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Puedo usar WhatsApp en Claude?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sí. En Claude Code, el plugin de Messaging Me conecta el servidor MCP y le guía para conectar su número. En Claude y los demás asistentes, añada el servidor con su dirección y autorícelo."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Puedo usar WhatsApp en ChatGPT?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Sí, en el ordenador: añada el servidor con su dirección, https://api.messagingme.app/mcp, autorícelo y pida lo que quiera en una frase. OpenAI lo anuncia para ChatGPT Business, Enterprise y Edu, y nosotros también lo hemos probado con una suscripción personal de pago. Si no, la misma dirección funciona en Claude, incluso con una cuenta gratuita, y en Codex."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Un MCP de WhatsApp puede hacer que bloqueen mi número?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Los que manejan una cuenta normal de WhatsApp a través de WhatsApp Web, sí: es contrario a las condiciones de WhatsApp. El de Messaging Me pasa por la API oficial de Meta, con su número de empresa."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Puede Claude lanzar una campaña sin mi aprobación?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Una campaña se prepara primero, con su audiencia y su coste, y su lanzamiento espera su confirmación."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "¿Hay que saber programar?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. Usted describe lo que quiere en una frase, y el asistente construye el escenario o el agente. Los desarrolladores conservan la API y el SDK para ir más lejos."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<!-- Icônes Phosphor (MIT, @phosphor-icons/core 2.1.1, style regular), recopiées telles quelles. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-list" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+  <symbol id="i-caret-down" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+  <symbol id="i-lightning" viewBox="0 0 256 256"><path d="M215.79,118.17a8,8,0,0,0-5-5.66L153.18,90.9l14.66-73.33a8,8,0,0,0-13.69-7l-112,120a8,8,0,0,0,3,13l57.63,21.61L88.16,238.43a8,8,0,0,0,13.69,7l112-120A8,8,0,0,0,215.79,118.17ZM109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 256 256"><path d="M227.32,28.68a16,16,0,0,0-15.66-4.08l-.15,0L19.57,82.84a16,16,0,0,0-2.49,29.8L102,154l41.3,84.87A15.86,15.86,0,0,0,157.74,248q.69,0,1.38-.06a15.88,15.88,0,0,0,14-11.51l58.2-191.94c0-.05,0-.1,0-.15A16,16,0,0,0,227.32,28.68ZM157.83,231.85l-.05.14,0-.07-40.06-82.3,48-48a8,8,0,0,0-11.31-11.31l-48,48L24.08,98.25l-.07,0,.14,0L216,40Z"/></symbol>
+  <symbol id="i-megaphone" viewBox="0 0 256 256"><path d="M248,120a48.05,48.05,0,0,0-48-48H160.2c-2.91-.17-53.62-3.74-101.91-44.24A16,16,0,0,0,32,40V200a16,16,0,0,0,26.29,12.25c37.77-31.68,77-40.76,93.71-43.3v31.72A16,16,0,0,0,159.12,214l11,7.33A16,16,0,0,0,194.5,212l11.77-44.36A48.07,48.07,0,0,0,248,120ZM48,199.93V40h0c42.81,35.91,86.63,45,104,47.24v65.48C134.65,155,90.84,164.07,48,199.93Zm131,8,0,.11-11-7.33V168h21.6ZM200,152H168V88h32a32,32,0,1,1,0,64Z"/></symbol>
+  <symbol id="i-broadcast" viewBox="0 0 256 256"><path d="M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152Zm73.71,7.14a80,80,0,0,1-14.08,22.2,8,8,0,0,1-11.92-10.67,63.95,63.95,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67,80.08,80.08,0,0,1,14.08,84.47ZM69,103.09a64,64,0,0,0,11.26,67.58,8,8,0,0,1-11.92,10.67,79.93,79.93,0,0,1,0-106.67A8,8,0,1,1,80.29,85.34,63.77,63.77,0,0,0,69,103.09ZM248,128a119.58,119.58,0,0,1-34.29,84,8,8,0,1,1-11.42-11.2,103.9,103.9,0,0,0,0-145.56A8,8,0,1,1,213.71,44,119.58,119.58,0,0,1,248,128ZM53.71,200.78A8,8,0,1,1,42.29,212a119.87,119.87,0,0,1,0-168,8,8,0,1,1,11.42,11.2,103.9,103.9,0,0,0,0,145.56Z"/></symbol>
+  <symbol id="i-list-checks" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H128a8,8,0,0,1,0-16h88A8,8,0,0,1,224,128ZM128,72h88a8,8,0,0,0,0-16H128a8,8,0,0,0,0,16Zm88,112H128a8,8,0,0,0,0,16h88a8,8,0,0,0,0-16ZM82.34,42.34,56,68.69,45.66,58.34A8,8,0,0,0,34.34,69.66l16,16a8,8,0,0,0,11.32,0l32-32A8,8,0,0,0,82.34,42.34Zm0,64L56,132.69,45.66,122.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Zm0,64L56,196.69,45.66,186.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32,0l32-32a8,8,0,0,0-11.32-11.32Z"/></symbol>
+  <symbol id="i-arrows-left-right" viewBox="0 0 256 256"><path d="M213.66,181.66l-32,32a8,8,0,0,1-11.32-11.32L188.69,184H48a8,8,0,0,1,0-16H188.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,213.66,181.66Zm-139.32-64a8,8,0,0,0,11.32-11.32L67.31,88H208a8,8,0,0,0,0-16H67.31L85.66,53.66A8,8,0,0,0,74.34,42.34l-32,32a8,8,0,0,0,0,11.32Z"/></symbol>
+  <symbol id="i-chart-line-up" viewBox="0 0 256 256"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0V156.69l50.34-50.35a8,8,0,0,1,11.32,0L128,132.69,180.69,80H160a8,8,0,0,1,0-16h40a8,8,0,0,1,8,8v40a8,8,0,0,1-16,0V91.31l-58.34,58.35a8,8,0,0,1-11.32,0L96,123.31l-56,56V200H224A8,8,0,0,1,232,208Z"/></symbol>
+  <symbol id="i-buildings" viewBox="0 0 256 256"><path d="M240,208H224V96a16,16,0,0,0-16-16H144V32a16,16,0,0,0-24.88-13.32L39.12,72A16,16,0,0,0,32,85.34V208H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM208,96V208H144V96ZM48,85.34,128,32V208H48ZM112,112v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm-32,0v16a8,8,0,0,1-16,0V112a8,8,0,1,1,16,0Zm0,56v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Zm32,0v16a8,8,0,0,1-16,0V168a8,8,0,0,1,16,0Z"/></symbol>
+  <symbol id="i-signal" viewBox="0 0 256 256"><path d="M168,72V200a8,8,0,0,1-16,0V72a8,8,0,0,1,16,0Zm32-48a8,8,0,0,0-8,8V200a8,8,0,0,0,16,0V32A8,8,0,0,0,200,24Zm-80,80a8,8,0,0,0-8,8v88a8,8,0,0,0,16,0V112A8,8,0,0,0,120,104ZM80,144a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V152A8,8,0,0,0,80,144ZM40,184a8,8,0,0,0-8,8v8a8,8,0,0,0,16,0v-8A8,8,0,0,0,40,184Z"/></symbol>
+  <symbol id="i-file-text" viewBox="0 0 256 256"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,51.31,188.69,80H160ZM200,216H56V40h88V88a8,8,0,0,0,8,8h48V216Zm-32-80a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,136Zm0,32a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,168Z"/></symbol>
+  <symbol id="i-key" viewBox="0 0 256 256"><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 256 256"><path d="M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 256 256"><path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z"/></symbol>
+  <symbol id="i-chat-circle-dots" viewBox="0 0 256 256"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128ZM84,116a12,12,0,1,0,12,12A12,12,0,0,0,84,116Zm88,0a12,12,0,1,0,12,12A12,12,0,0,0,172,116Zm60,12A104,104,0,0,1,79.12,219.82L45.07,231.17a16,16,0,0,1-20.24-20.24l11.35-34.05A104,104,0,1,1,232,128Zm-16,0A88,88,0,1,0,51.81,172.06a8,8,0,0,1,.66,6.54L40,216,77.4,203.53a7.85,7.85,0,0,1,2.53-.42,8,8,0,0,1,4,1.08A88,88,0,0,0,216,128Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+  <symbol id="i-package" viewBox="0 0 256 256"><path d="M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32l80.34,44-29.77,16.3-80.35-44ZM128,120,47.66,76l33.9-18.56,80.34,44ZM40,90l80,43.78v85.79L40,175.82Zm176,85.78h0l-80,43.79V133.82l32-17.51V152a8,8,0,0,0,16,0V107.55L216,90v85.77Z"/></symbol>
+  <symbol id="i-question" viewBox="0 0 256 256"><path d="M140,180a12,12,0,1,1-12-12A12,12,0,0,1,140,180ZM128,72c-22.06,0-40,16.15-40,36v4a8,8,0,0,0,16,0v-4c0-11,10.77-20,24-20s24,9,24,20-10.77,20-24,20a8,8,0,0,0-8,8v8a8,8,0,0,0,16,0v-.72c18.24-3.35,32-17.9,32-35.28C168,88.15,150.06,72,128,72Zm104,56A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/></symbol>
+  <symbol id="i-fleche" viewBox="0 0 256 256"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></symbol>
+  <symbol id="i-shield-check" viewBox="0 0 256 256"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0ZM82.34,141.66a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32l-56,56a8,8,0,0,1-11.32,0Z"/></symbol>
+  <symbol id="drapeau-fr" viewBox="0 0 3 2"><path fill="#0055A4" d="M0 0h1v2H0z"/><path fill="#FFFFFF" d="M1 0h1v2H1z"/><path fill="#EF4135" d="M2 0h1v2H2z"/></symbol>
+  <symbol id="drapeau-uk" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice"><path fill="#012169" d="M0 0h60v30H0z"/><path d="M0 0l60 30M60 0L0 30" stroke="#FFFFFF" stroke-width="6"/><path d="M0 0l60 30M60 0L0 30" stroke="#C8102E" stroke-width="2"/><path d="M30 0v30M0 15h60" stroke="#FFFFFF" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#C8102E" stroke-width="6"/></symbol>
+  <symbol id="i-sign-in" viewBox="0 0 256 256"><path d="M141.66,133.66l-40,40a8,8,0,0,1-11.32-11.32L116.69,136H24a8,8,0,0,1,0-16h92.69L90.34,93.66a8,8,0,0,1,11.32-11.32l40,40A8,8,0,0,1,141.66,133.66ZM200,32H136a8,8,0,0,0,0,16h56V208H136a8,8,0,0,0,0,16h64a8,8,0,0,0,8-8V40A8,8,0,0,0,200,32Z"/></symbol>
+  <symbol id="i-caret-left" viewBox="0 0 256 256"><path d="M165.66,202.34a8,8,0,0,1-11.32,11.32l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,128Z"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol>
+  <symbol id="i-instagram" viewBox="0 0 256 256"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160ZM176,24H80A56.06,56.06,0,0,0,24,80v96a56.06,56.06,0,0,0,56,56h96a56.06,56.06,0,0,0,56-56V80A56.06,56.06,0,0,0,176,24Zm40,152a40,40,0,0,1-40,40H80a40,40,0,0,1-40-40V80A40,40,0,0,1,80,40h96a40,40,0,0,1,40,40ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></symbol>
+  <symbol id="i-facebook" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm8,191.63V152h24a8,8,0,0,0,0-16H136V112a16,16,0,0,1,16-16h16a8,8,0,0,0,0-16H152a32,32,0,0,0-32,32v24H96a8,8,0,0,0,0,16h24v63.63a88,88,0,1,1,16,0Z"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 256 256"><path d="M164.44,121.34l-48-32A8,8,0,0,0,104,96v64a8,8,0,0,0,12.44,6.66l48-32a8,8,0,0,0,0-13.32ZM120,145.05V111l25.58,17ZM234.33,69.52a24,24,0,0,0-14.49-16.4C185.56,39.88,131,40,128,40s-57.56-.12-91.84,13.12a24,24,0,0,0-14.49,16.4C19.08,79.5,16,97.74,16,128s3.08,48.5,5.67,58.48a24,24,0,0,0,14.49,16.41C69,215.56,120.4,216,127.34,216h1.32c6.94,0,58.37-.44,91.18-13.11a24,24,0,0,0,14.49-16.410c2.59-10,5.67-28.22,5.67-58.48S236.92,79.5,234.33,69.52Zm-15.49,113a8,8,0,0,1-4.77,5.49c-31.65,12.22-85.48,12-86,12H128c-.54,0-54.33.2-86-12a8,8,0,0,1-4.77-5.49C34.8,173.39,32,156.57,32,128s2.8-45.39,5.16-54.47A8,8,0,0,1,41.93,68c30.52-11.79,81.66-12,85.85-12h.27c.54,0,54.38-.18,86,12a8,8,0,0,1,4.77,5.49C221.2,82.61,224,99.43,224,128S221.2,173.39,218.84,182.47Z"/></symbol>
+  <symbol id="i-linkedin" viewBox="0 0 256 256"><path d="M216,24H40A16,16,0,0,0,24,40V216a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V40A16,16,0,0,0,216,24Zm0,192H40V40H216V216ZM96,112v64a8,8,0,0,1-16,0V112a8,8,0,0,1,16,0Zm88,28v36a8,8,0,0,1-16,0V140a20,20,0,0,0-40,0v36a8,8,0,0,1-16,0V112a8,8,0,0,1,15.79-1.78A36,36,0,0,1,184,140ZM100,84A12,12,0,1,1,88,72,12,12,0,0,1,100,84Z"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 256 256"><path d="M187.58,144.84l-32-16a8,8,0,0,0-8,.5l-14.69,9.8a40.55,40.55,0,0,1-16-16l9.8-14.69a8,8,0,0,0,.5-8l-16-32A8,8,0,0,0,104,64a40,40,0,0,0-40,40,88.1,88.1,0,0,0,88,88,40,40,0,0,0,40-40A8,8,0,0,0,187.58,144.84ZM152,176a72.08,72.08,0,0,1-72-72A24,24,0,0,1,99.29,80.46l11.48,23L101,118a8,8,0,0,0-.73,7.51,56.47,56.47,0,0,0,30.15,30.150A8,8,0,0,0,138,155l14.61-9.74,23,11.48A24,24,0,0,1,152,176ZM128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm0,192a87.87,87.87,0,0,1-44.06-11.81,8,8,0,0,0-6.54-.67L40,216,52.47,178.6a8,8,0,0,0-.66-6.54A88,88,0,1,1,128,216Z"/></symbol>
+  <symbol id="i-telegram" viewBox="0 0 256 256"><path d="M228.88,26.19a9,9,0,0,0-9.16-1.57L17.06,103.93a14.22,14.22,0,0,0,2.43,27.21L72,141.45V200a15.92,15.92,0,0,0,10,14.83,15.91,15.91,0,0,0,17.51-3.73l25.32-26.26L165,220a15.88,15.88,0,0,0,10.51,4,16.3,16.3,0,0,0,5-.79,15.85,15.85,0,0,0,10.67-11.63L231.77,35A9,9,0,0,0,228.88,26.19Zm-61.14,36L78.15,126.35l-49.6-9.73ZM88,200V152.52l24.79,21.74Zm87.53,8L92.85,135.5l119-85.29Z"/></symbol>
+</svg>
+
+<span class="sentinelle" aria-hidden="true"></span>
+<div class="barre">
+<header class="cadre entete">
+  <a class="marque" href="/es/" aria-label="Messaging Me, inicio"><img src="/messagingme-logo-blanc.png" alt="Messaging Me" width="185" height="22"></a>
+  <a class="bouton bouton-plein entete-demarrer" href="/es/empezar/">Empezar</a>
+  <details class="burger">
+    <summary aria-label="Menú"><svg class="ic burger-ouvrir" aria-hidden="true"><use href="#i-list"/></svg><svg class="ic burger-fermer" aria-hidden="true"><use href="#i-x"/></svg></summary>
+    <div class="burger-panneau">
+      <details class="burger-groupe">
+        <summary>Soluciones<svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+        <div class="burger-liens">
+          <details class="burger-sous-groupe">
+            <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-lightning"/></svg></span><span><strong>Funcionalidades</strong><small>Lo que hace la plataforma</small></span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+            <div class="burger-liens">
+              <a href="/es/funcionalidades/csm-virtual/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><span><strong>CSM virtual</strong><small>Lo configura todo con usted</small></span></a>
+              <a href="/es/funcionalidades/campanas-y-escenarios/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg></span><span><strong>Campañas y escenarios</strong><small>El envío que abre una conversación</small></span></a>
+              <a href="/es/funcionalidades/anuncios-click-to-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg></span><span><strong>Anuncios Click-to-WhatsApp</strong><small>El anuncio y su conversación, en un solo lugar</small></span></a>
+              <a href="/es/funcionalidades/canales-de-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-broadcast"/></svg></span><span><strong>Canales de WhatsApp</strong><small>Publique para todos, hable con cada uno</small></span></a>
+              <a href="/es/funcionalidades/inbox-compartida/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Inbox compartida</strong><small>WhatsApp, RCS y correo, por grupos</small></span></a>
+              <a href="/es/funcionalidades/conversaciones-en-acciones/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Análisis de conversaciones</strong><small>La acción que toca, en su CRM</small></span></a>
+              <a href="/es/funcionalidades/whatsapp-y-rcs/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>WhatsApp y RCS</strong><small>El fallback en el sentido que prefiera</small></span></a>
+              <a href="/es/funcionalidades/control-de-costes/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg></span><span><strong>Control de costes</strong><small>Coste por interacción y por cliente potencial</small></span></a>
+            </div>
+          </details>
+          <details class="burger-sous-groupe">
+            <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Sectores</strong><small>WhatsApp en su sector</small></span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+            <div class="burger-liens">
+              <a href="/es/soluciones/transporte-y-movilidad/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg></span><span><strong>Transporte y movilidad</strong><small>La información al viajero por WhatsApp</small></span></a>
+              <a href="/es/soluciones/educacion-superior/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Enseñanza superior</strong><small>La captación de candidatos por WhatsApp</small></span></a>
+              <a href="/es/soluciones/seguros/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Seguros</strong><small>Contactar con sus asegurados por WhatsApp</small></span></a>
+              <a href="/es/soluciones/viajes-y-turismo/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span><span><strong>Viajes y turismo</strong><small>Acompañar cada estancia por WhatsApp</small></span></a>
+              <a href="/es/soluciones/saas-y-app-builders/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>SaaS y app builders</strong><small>Los primeros pasos y todos los casos</small></span></a>
+            </div>
+          </details>
+          <details class="burger-sous-groupe">
+            <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>Integraciones</strong><small>Shopify, HubSpot y Salesforce, a fondo</small></span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+            <div class="burger-liens">
+              <a href="/es/soluciones/tiendas-shopify/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg></span><span><strong>Tiendas Shopify</strong><small>Recuperar los carritos por WhatsApp</small></span></a>
+              <a href="/es/soluciones/integracion-hubspot/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>Integración completa con HubSpot</strong><small>WhatsApp en el corazón de su HubSpot</small></span></a>
+              <a href="/es/soluciones/salesforce/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Salesforce</strong><small>WhatsApp en todo su Salesforce</small></span></a>
+              <a href="/es/soluciones/dynamics-365/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-funnel"/></svg></span><span><strong>Dynamics 365</strong><small>WhatsApp en sus recorridos de Dynamics</small></span></a>
+              <a href="/es/soluciones/klaviyo/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-envelope"/></svg></span><span><strong>Klaviyo</strong><small>WhatsApp en sus flows de Klaviyo</small></span></a>
+              <a href="/es/soluciones/woocommerce-prestashop/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg></span><span><strong>WooCommerce y PrestaShop</strong><small>Pedidos y envíos por WhatsApp</small></span></a>
+            </div>
+          </details>
+          <hr class="menu-separateur">
+          <a href="/es/agencias/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Agencias</strong><small>Nuestra consola, con su marca</small></span></a>
+        </div>
+      </details>
+      <details class="burger-groupe" open>
+        <summary>Recursos<svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+        <div class="burger-liens">
+          <details class="burger-sous-groupe" data-page="/es/desarrolladores/">
+            <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>Documentación para desarrolladores</strong><small>API, MCP, plugin y SDK</small></span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+            <div class="burger-liens">
+              <a href="https://console.messagingme.app/developers/api?lang=es"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Doc. de la API</strong><small>Primeros pasos, referencia, webhooks, errores</small></span></a>
+              <a href="https://console.messagingme.app/developers/mcp?lang=es"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Doc. de MCP</strong><small>Las herramientas, la dirección, la autorización</small></span></a>
+              <a href="https://github.com/messagingme/messagingme-plugin"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span><span><strong>Plugin de Claude Code</strong><small>Su repositorio público en GitHub</small></span></a>
+              <a href="https://github.com/messagingme/messagingme-sdk"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg></span><span><strong>SDK de TypeScript</strong><small>Su repositorio público en GitHub</small></span></a>
+              <a href="https://api.messagingme.app/openapi.json"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Contrato OpenAPI</strong><small>Para generar su propio cliente</small></span></a>
+              <a href="/es/api-whatsapp-business/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>API de WhatsApp Business</strong><small>La API oficial, conectada en una sesión</small></span></a>
+              <a class="menu-tous" href="/es/desarrolladores/"><span>Toda la documentación para desarrolladores</span><svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+            </div>
+          </details>
+          <details class="burger-sous-groupe" data-page="/es/herramientas/">
+            <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span><strong>Herramientas gratuitas</strong><small>Sin registro, en el navegador</small></span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+            <div class="burger-liens">
+              <a href="/es/herramientas/generador-de-enlaces-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span><strong>Enlace de WhatsApp</strong><small>El enlace wa.me, con un mensaje ya escrito</small></span></a>
+              <a href="/es/herramientas/codigo-qr-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Código QR de WhatsApp</strong><small>Para imprimir, en PNG o en SVG</small></span></a>
+              <a href="/es/herramientas/widget-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Widget de WhatsApp</strong><small>La burbuja para pegar en su sitio web</small></span></a>
+              <a href="/es/herramientas/calculadora-de-precios-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg></span><span><strong>Calculadora de precios</strong><small>Lo que cobra Meta, en euros</small></span></a>
+              <a class="menu-tous" href="/es/herramientas/"><span>Todas las herramientas gratuitas</span><svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+            </div>
+          </details>
+          <details class="burger-sous-groupe" data-page="/es/guias/" open>
+            <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Guías</strong><small>Integrar y entender WhatsApp</small></span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+            <div class="burger-liens">
+              <p class="menu-groupe-titre">Guías de integración</p>
+              <a href="/es/soluciones/salesforce/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>WhatsApp para Salesforce</strong><small>Marketing, Sales y Service Cloud</small></span></a>
+              <a href="/es/soluciones/integracion-hubspot/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>Integración con HubSpot</strong><small>En la ficha y en los workflows</small></span></a>
+              <a href="/es/integraciones/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Todas las integraciones</strong><small>Salesforce, Dynamics, HubSpot, Shopify</small></span></a>
+              <p class="menu-groupe-titre">Entenderlo todo: WhatsApp, RCS y SMS</p>
+              <a href="/es/comparativa-rcs-sms-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>RCS, SMS o WhatsApp</strong><small>La comparativa de los tres canales</small></span></a>
+              <a href="/es/opt-in-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><span><strong>Opt-in de WhatsApp</strong><small>Obtener y demostrar el consentimiento</small></span></a>
+              <a href="/es/coexistencia-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span><strong>Coexistencia de WhatsApp</strong><small>Conservar la aplicación y conectar la API</small></span></a>
+              <a href="/es/mcp-whatsapp/" aria-current="page"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>MCP de WhatsApp</strong><small>WhatsApp en Claude, Codex o ChatGPT</small></span></a>
+              <a href="/es/chatbot-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Chatbot de WhatsApp</strong><small>Crear un bot o un agente de IA</small></span></a>
+              <a href="/es/servidor-mcp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg></span><span><strong>Servidor MCP</strong><small>Qué es y cómo conectar uno</small></span></a>
+              <a class="menu-tous" href="/es/guias/"><span>Todas las guías</span><svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+            </div>
+          </details>
+          <hr class="menu-separateur">
+          <a href="/es/ayuda/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-question"/></svg></span><span><strong>Cómo usar Messaging&nbsp;Me</strong><small>Cada pantalla de la consola, paso a paso</small></span></a>
+          <a href="/es/confianza/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg></span><span><strong>Centro de confianza</strong><small>Seguridad, RGPD y AI Act</small></span></a>
+          <a href="https://www.messagingme.fr/blog-messaging-me-agence-conversationelle/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Blog</strong><small>Nuestros artículos sobre lo conversacional</small></span></a>
+        </div>
+      </details>
+      <a class="burger-ligne" href="/es/precios/">Precios</a>
+      <a class="burger-ligne" href="/es/buildwithyourai/">Con su IA</a>
+      <details class="langues burger-langues">
+        <summary class="planete" aria-label="Idioma del sitio: Español" title="Idioma del sitio"><svg class="planete-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z"/></svg></summary>
+        <ul class="langues-liste" aria-label="Idioma del sitio">
+          <li><a class="langue" href="/mcp-whatsapp/" hreflang="fr" lang="fr"><svg aria-hidden="true"><use href="#drapeau-fr"/></svg>Français</a></li>
+          <li><a class="langue" href="/en/whatsapp-mcp/" hreflang="en" lang="en"><svg aria-hidden="true"><use href="#drapeau-uk"/></svg>English</a></li>
+          <li><a class="langue" href="/pt/mcp-whatsapp/" hreflang="pt-BR" lang="pt-BR"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>Português</a></li>
+          <li><span class="langue" aria-current="true" lang="es"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#C60B1E"/><rect y="3.5" width="20" height="7" fill="#FFC400"/></svg>Español<span class="coche" aria-hidden="true">✓</span></span></li>
+        </ul>
+      </details>
+      <a class="burger-ligne" href="https://console.messagingme.app/login?src=site-connexion&lang=es">Iniciar sesión</a>
+      <a class="bouton bouton-vert burger-creer" href="https://console.messagingme.app/signup?src=site-es-mcp-whatsapp&lang=es">Crear mi espacio<span class="bouton-rond" aria-hidden="true"><svg class="ic"><use href="#i-sign-in"/></svg></span></a>
+    </div>
+  </details>
+  <nav class="nav" aria-label="Principal">
+    <details class="menu">
+      <summary class="lien"><span class="menu-bureau">Soluciones</span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+      <div class="menu-panneau">
+        <details class="menu-cascade" name="solutions">
+          <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-lightning"/></svg></span><span><strong>Funcionalidades</strong><small>Lo que hace la plataforma</small></span><svg class="ic menu-suite" aria-hidden="true"><use href="#i-caret-left"/></svg></summary>
+          <div class="menu-sous-panneau">
+            <a href="/es/funcionalidades/csm-virtual/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><span><strong>CSM virtual</strong><small>Lo configura todo con usted</small></span></a>
+            <a href="/es/funcionalidades/campanas-y-escenarios/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg></span><span><strong>Campañas y escenarios</strong><small>El envío que abre una conversación</small></span></a>
+            <a href="/es/funcionalidades/anuncios-click-to-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-megaphone"/></svg></span><span><strong>Anuncios Click-to-WhatsApp</strong><small>El anuncio y su conversación, en un solo lugar</small></span></a>
+            <a href="/es/funcionalidades/canales-de-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-broadcast"/></svg></span><span><strong>Canales de WhatsApp</strong><small>Publique para todos, hable con cada uno</small></span></a>
+            <a href="/es/funcionalidades/inbox-compartida/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Inbox compartida</strong><small>WhatsApp, RCS y correo, por grupos</small></span></a>
+            <a href="/es/funcionalidades/conversaciones-en-acciones/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Análisis de conversaciones</strong><small>La acción que toca, en su CRM</small></span></a>
+            <a href="/es/funcionalidades/whatsapp-y-rcs/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>WhatsApp y RCS</strong><small>El fallback en el sentido que prefiera</small></span></a>
+            <a href="/es/funcionalidades/control-de-costes/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg></span><span><strong>Control de costes</strong><small>Coste por interacción y por cliente potencial</small></span></a>
+          </div>
+        </details>
+        <details class="menu-cascade" name="solutions">
+          <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Sectores</strong><small>WhatsApp en su sector</small></span><svg class="ic menu-suite" aria-hidden="true"><use href="#i-caret-left"/></svg></summary>
+          <div class="menu-sous-panneau">
+            <a href="/es/soluciones/transporte-y-movilidad/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg></span><span><strong>Transporte y movilidad</strong><small>La información al viajero por WhatsApp</small></span></a>
+            <a href="/es/soluciones/educacion-superior/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Enseñanza superior</strong><small>La captación de candidatos por WhatsApp</small></span></a>
+            <a href="/es/soluciones/seguros/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Seguros</strong><small>Contactar con sus asegurados por WhatsApp</small></span></a>
+            <a href="/es/soluciones/viajes-y-turismo/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span><span><strong>Viajes y turismo</strong><small>Acompañar cada estancia por WhatsApp</small></span></a>
+            <a href="/es/soluciones/saas-y-app-builders/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>SaaS y app builders</strong><small>Los primeros pasos y todos los casos</small></span></a>
+          </div>
+        </details>
+        <details class="menu-cascade" name="solutions">
+          <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>Integraciones</strong><small>Shopify, HubSpot y Salesforce, a fondo</small></span><svg class="ic menu-suite" aria-hidden="true"><use href="#i-caret-left"/></svg></summary>
+          <div class="menu-sous-panneau">
+            <a href="/es/soluciones/tiendas-shopify/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg></span><span><strong>Tiendas Shopify</strong><small>Recuperar los carritos por WhatsApp</small></span></a>
+            <a href="/es/soluciones/integracion-hubspot/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>Integración completa con HubSpot</strong><small>WhatsApp en el corazón de su HubSpot</small></span></a>
+            <a href="/es/soluciones/salesforce/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Salesforce</strong><small>WhatsApp en todo su Salesforce</small></span></a>
+            <a href="/es/soluciones/dynamics-365/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-funnel"/></svg></span><span><strong>Dynamics 365</strong><small>WhatsApp en sus recorridos de Dynamics</small></span></a>
+            <a href="/es/soluciones/klaviyo/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-envelope"/></svg></span><span><strong>Klaviyo</strong><small>WhatsApp en sus flows de Klaviyo</small></span></a>
+            <a href="/es/soluciones/woocommerce-prestashop/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg></span><span><strong>WooCommerce y PrestaShop</strong><small>Pedidos y envíos por WhatsApp</small></span></a>
+          </div>
+        </details>
+        <hr class="menu-separateur">
+        <a href="/es/agencias/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>Agencias</strong><small>Nuestra consola, con su marca</small></span></a>
+      </div>
+    </details>
+    <details class="menu">
+      <summary class="lien"><span class="menu-bureau">Recursos</span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></summary>
+      <div class="menu-panneau">
+        <details class="menu-cascade" name="ressources" data-page="/es/desarrolladores/">
+          <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>Documentación para desarrolladores</strong><small>API, MCP, plugin y SDK</small></span><svg class="ic menu-suite" aria-hidden="true"><use href="#i-caret-left"/></svg></summary>
+          <div class="menu-sous-panneau">
+            <a href="https://console.messagingme.app/developers/api?lang=es"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Doc. de la API</strong><small>Primeros pasos, referencia, webhooks, errores</small></span></a>
+            <a href="https://console.messagingme.app/developers/mcp?lang=es"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Doc. de MCP</strong><small>Las herramientas, la dirección, la autorización</small></span></a>
+            <a href="https://github.com/messagingme/messagingme-plugin"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></span><span><strong>Plugin de Claude Code</strong><small>Su repositorio público en GitHub</small></span></a>
+            <a href="https://github.com/messagingme/messagingme-sdk"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-package"/></svg></span><span><strong>SDK de TypeScript</strong><small>Su repositorio público en GitHub</small></span></a>
+            <a href="https://api.messagingme.app/openapi.json"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Contrato OpenAPI</strong><small>Para generar su propio cliente</small></span></a>
+            <a href="/es/api-whatsapp-business/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>API de WhatsApp Business</strong><small>La API oficial, conectada en una sesión</small></span></a>
+            <a class="menu-tous" href="/es/desarrolladores/"><span>Toda la documentación para desarrolladores</span><svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+          </div>
+        </details>
+        <details class="menu-cascade" name="ressources" data-page="/es/herramientas/">
+          <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span><strong>Herramientas gratuitas</strong><small>Sin registro, en el navegador</small></span><svg class="ic menu-suite" aria-hidden="true"><use href="#i-caret-left"/></svg></summary>
+          <div class="menu-sous-panneau">
+            <a href="/es/herramientas/generador-de-enlaces-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span><strong>Enlace de WhatsApp</strong><small>El enlace wa.me, con un mensaje ya escrito</small></span></a>
+            <a href="/es/herramientas/codigo-qr-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Código QR de WhatsApp</strong><small>Para imprimir, en PNG o en SVG</small></span></a>
+            <a href="/es/herramientas/widget-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Widget de WhatsApp</strong><small>La burbuja para pegar en su sitio web</small></span></a>
+            <a href="/es/herramientas/calculadora-de-precios-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chart-line-up"/></svg></span><span><strong>Calculadora de precios</strong><small>Lo que cobra Meta, en euros</small></span></a>
+            <a class="menu-tous" href="/es/herramientas/"><span>Todas las herramientas gratuitas</span><svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+          </div>
+        </details>
+        <details class="menu-cascade" name="ressources" data-page="/es/guias/">
+          <summary><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Guías</strong><small>Integrar y entender WhatsApp</small></span><svg class="ic menu-suite" aria-hidden="true"><use href="#i-caret-left"/></svg></summary>
+          <div class="menu-sous-panneau">
+            <p class="menu-groupe-titre">Guías de integración</p>
+            <a href="/es/soluciones/salesforce/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-buildings"/></svg></span><span><strong>WhatsApp para Salesforce</strong><small>Marketing, Sales y Service Cloud</small></span></a>
+            <a href="/es/soluciones/integracion-hubspot/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>Integración con HubSpot</strong><small>En la ficha y en los workflows</small></span></a>
+            <a href="/es/integraciones/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-list-checks"/></svg></span><span><strong>Todas las integraciones</strong><small>Salesforce, Dynamics, HubSpot, Shopify</small></span></a>
+            <p class="menu-groupe-titre">Entenderlo todo: WhatsApp, RCS y SMS</p>
+            <a href="/es/comparativa-rcs-sms-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-arrows-left-right"/></svg></span><span><strong>RCS, SMS o WhatsApp</strong><small>La comparativa de los tres canales</small></span></a>
+            <a href="/es/opt-in-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><span><strong>Opt-in de WhatsApp</strong><small>Obtener y demostrar el consentimiento</small></span></a>
+            <a href="/es/coexistencia-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></span><span><strong>Coexistencia de WhatsApp</strong><small>Conservar la aplicación y conectar la API</small></span></a>
+            <a href="/es/mcp-whatsapp/" aria-current="page"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></span><span><strong>MCP de WhatsApp</strong><small>WhatsApp en Claude, Codex o ChatGPT</small></span></a>
+            <a href="/es/chatbot-whatsapp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-chat-circle-dots"/></svg></span><span><strong>Chatbot de WhatsApp</strong><small>Crear un bot o un agente de IA</small></span></a>
+            <a href="/es/servidor-mcp/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-signal"/></svg></span><span><strong>Servidor MCP</strong><small>Qué es y cómo conectar uno</small></span></a>
+            <a class="menu-tous" href="/es/guias/"><span>Todas las guías</span><svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+          </div>
+        </details>
+        <hr class="menu-separateur">
+        <a href="/es/ayuda/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-question"/></svg></span><span><strong>Cómo usar Messaging&nbsp;Me</strong><small>Cada pantalla de la consola, paso a paso</small></span></a>
+        <a href="/es/confianza/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-shield-check"/></svg></span><span><strong>Centro de confianza</strong><small>Seguridad, RGPD y AI Act</small></span></a>
+        <a href="https://www.messagingme.fr/blog-messaging-me-agence-conversationelle/"><span class="menu-ic"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg></span><span><strong>Blog</strong><small>Nuestros artículos sobre lo conversacional</small></span></a>
+      </div>
+    </details>
+    <a class="lien" href="/es/precios/">Precios</a>
+    <a class="lien nav-dev" href="/es/buildwithyourai/">Con su IA</a>
+    <div class="nav-droite">
+      <details class="langues">
+        <summary class="planete" aria-label="Idioma del sitio: Español" title="Idioma del sitio"><svg class="planete-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.6 3.6 5.6 3.6 9s-1.2 6.4-3.6 9c-2.4-2.6-3.6-5.6-3.6-9S9.6 5.6 12 3z"/></svg></summary>
+        <ul class="langues-liste" aria-label="Idioma del sitio">
+          <li><a class="langue" href="/mcp-whatsapp/" hreflang="fr" lang="fr"><svg aria-hidden="true"><use href="#drapeau-fr"/></svg>Français</a></li>
+          <li><a class="langue" href="/en/whatsapp-mcp/" hreflang="en" lang="en"><svg aria-hidden="true"><use href="#drapeau-uk"/></svg>English</a></li>
+          <li><a class="langue" href="/pt/mcp-whatsapp/" hreflang="pt-BR" lang="pt-BR"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>Português</a></li>
+          <li><span class="langue" aria-current="true" lang="es"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#C60B1E"/><rect y="3.5" width="20" height="7" fill="#FFC400"/></svg>Español<span class="coche" aria-hidden="true">✓</span></span></li>
+        </ul>
+      </details>
+      <a class="bouton bouton-plein nav-demarrer" href="/es/empezar/">Empezar</a>
+      <a class="bouton bouton-vert" href="https://console.messagingme.app/signup?src=site-es-mcp-whatsapp&lang=es">Crear mi espacio<span class="bouton-rond" aria-hidden="true"><svg class="ic"><use href="#i-sign-in"/></svg></span></a>
+    </div>
+  </nav>
+</header>
+</div>
+<nav class="cadre retour-site" aria-label="Sitio corporativo"><a href="https://www.messagingme.fr/en/" hreflang="en"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg>Volver a messagingme.fr</a></nav>
+
+<main class="confiance-page guide-page">
+  <section class="cadre f-une-large confiance-une">
+    <div>
+      <h1><a class="f-surtitre confiance-retour" href="/es/guias/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guías</a> MCP de WhatsApp: conecte Claude, ChatGPT u otra IA a WhatsApp.</h1>
+      <p class="chapeau">Sí, Claude y ChatGPT pueden enviar mensajes de WhatsApp. Necesitan un servidor MCP, que les da las herramientas. Estos son los que existen, cuál elegir y cómo conectarlo en tres pasos.</p>
+      <p class="promesse"><strong>Gratis para empezar, sin límite de tiempo.</strong> Conecte el número de su aplicación WhatsApp&nbsp;Business y <a href="/es/coexistencia-whatsapp/">conserve la aplicación</a>.</p>
+      <p class="guide-date">Actualizado el 28 de diciembre de 2026</p>
+      <div class="appels">
+        <a class="bouton bouton-plein" href="/es/desarrolladores/instalar-el-plugin/">Instalar el plugin</a>
+        <a class="bouton bouton-texte" href="https://console.messagingme.app/developers/mcp?lang=es">Leer la documentación del servidor MCP <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+      </div>
+    </div>
+  </section>
+
+  <div class="f-bloc bande-claire confiance-clair">
+  <div class="cadre confiance-detail">
+    <section id="possible" aria-labelledby="possible-titre">
+      <h2 id="possible-titre">¿Pueden Claude o ChatGPT enviar mensajes de WhatsApp?</h2>
+      <p>Por sí solos, no. Una IA no tiene acceso a WhatsApp mientras usted no le añada un servidor MCP: una dirección que se pega en sus ajustes y que le da herramientas. Entonces puede enviar un mensaje y, según el servidor, leer las respuestas, lanzar una campaña o construir un escenario.</p>
+      <p>La regla de WhatsApp es la misma con una IA: usted responde libremente en las 24&nbsp;horas siguientes al mensaje de un cliente; después, hace falta una plantilla aprobada por Meta. <a href="/es/ayuda/la-ventana-de-24-horas/">La ventana de 24&nbsp;horas, explicada</a>.</p>
+    </section>
+
+    <section id="officiel" aria-labelledby="officiel-titre">
+      <h2 id="officiel-titre">¿Existe un servidor MCP oficial de WhatsApp?</h2>
+      <p>Sí. Meta presentó el suyo, WhatsApp Business Tools, el 15 de septiembre de 2026. Está en beta y se abre de forma progresiva. Conviven tres tipos de servidores:</p>
+      <ul class="confiance-liste">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>El de Meta.</strong> Ayuda a un desarrollador a instalar y depurar su integración: número, plantillas, webhooks, mensaje de prueba. Meta lo anuncia para el desarrollo y las pruebas, no para los envíos a gran escala.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Los de las plataformas conectadas a la API oficial,</strong> como Messaging&nbsp;Me. Sirven para construir sus conversaciones y mantenerlas en funcionamiento.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Los que manejan una cuenta personal</strong> a través de WhatsApp Web, numerosos en GitHub. Son prácticos para leer los mensajes propios, pero contrarios a las condiciones de WhatsApp: el número corre el riesgo de ser bloqueado.</li>
+      </ul>
+    </section>
+
+    <section id="comparer" aria-labelledby="comparer-titre">
+      <h2 id="comparer-titre">El de Meta o el de Messaging&nbsp;Me: ¿cuál elegir?</h2>
+      <div class="confiance-tableau tableau-etroit">
+        <table>
+          <thead><tr><th scope="col">Su necesidad</th><th scope="col">Meta</th><th scope="col">Messaging&nbsp;Me</th></tr></thead>
+          <tbody>
+            <tr><td>Pensado para</td><td>Instalar, configurar y depurar una integración</td><td>Construir sus conversaciones y mantenerlas en funcionamiento</td></tr>
+            <tr><td>Lo que hace falta antes</td><td>Una aplicación de Meta con WhatsApp, vinculada a su empresa, y ser administrador de ambas</td><td>Ni aplicación de Meta ni código: su espacio se crea cuando autoriza su IA, con el plan Free</td></tr>
+            <tr><td>Enviar un mensaje</td><td>Uno a uno, con el destinatario confirmado antes del envío</td><td>Uno a uno, desde el plan Free. En campaña con el plan Solo, tras su confirmación</td></tr>
+            <tr><td>Leer y responder a los clientes</td><td>Ninguna herramienta para leer los mensajes recibidos: llegan a su webhook</td><td>Sí, en la conversación de cada cliente</td></tr>
+            <tr><td>Escenarios y agente de IA</td><td>No, debe desarrollarlo por su cuenta</td><td>Sí: un agente de IA desde el plan Free, los escenarios con el plan Solo</td></tr>
+            <tr><td>IA compatibles</td><td>Claude Code, Claude Desktop, ChatGPT, Codex, Muse Code</td><td>Cualquier IA que acepte un conector MCP</td></tr>
+            <tr><td>Estado</td><td>Beta, apertura progresiva</td><td>En servicio</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Consultado el 28 de diciembre de 2026 en <a href="https://developers.facebook.com/documentation/mcp/whatsapp-business-tools-mcp">la documentación de Meta</a> y <a href="https://developers.facebook.com/blog/post/2026/09/15/whatsapp-business-messaging-mcp-ai-agent">su anuncio</a>.</p>
+      <p>Tanto con uno como con otro, Meta factura los mensajes.</p>
+      <p><strong>Elija el de Meta</strong> si desarrolla su propia herramienta sobre la API y ya tiene una aplicación de Meta.</p>
+      <p><strong>Elija el de Messaging&nbsp;Me</strong> si quiere que WhatsApp responda, haga seguimiento y envíe sus campañas, sin desarrollar nada alrededor.</p>
+    </section>
+
+    <section id="installer" aria-labelledby="installer-titre">
+      <h2 id="installer-titre">Conectar su IA, en tres pasos</h2>
+      <p>En ChatGPT, Claude, Cursor, Mistral, Perplexity o cualquier otra IA que acepte un conector MCP:</p>
+      <ol class="api-etapes">
+        <li>Añada un conector personalizado, con esta dirección:<pre class="code adresse"><code>https://api.messagingme.app/mcp</code></pre></li>
+        <li>Autorícelo, con Google, su dirección de correo o su contraseña. Si no tiene cuenta, su espacio se crea en ese momento, gratis.</li>
+        <li>Diga «Conecte mi número de WhatsApp»: su IA le da un enlace, usted lo abre y sigue la ventana de Meta.</li>
+      </ol>
+      <p><strong>Dónde pegar la dirección en Claude.</strong> Abra la página Conectores, haga clic en «+» y, después, en «Añadir un conector personalizado». Todos los planes de Claude lo aceptan: el gratuito admite uno solo, y en un equipo es su propietario quien lo añade.</p>
+      <p><strong>Dónde pegar la dirección en ChatGPT.</strong> En la web o en la aplicación para ordenador, abra Plugins, haga clic en «+» («Añadir» en la aplicación) y, después, en «Añadir un servidor MCP personalizado». OpenAI lo anuncia para ChatGPT Business, Enterprise y Edu; en nuestra prueba, también funciona con una suscripción personal de pago. Una vez instalado el conector, llámelo con «@» en la conversación. <a href="/es/ayuda/conectar-messaging-me-a-chatgpt/">Ver cada pantalla</a>.</p>
+      <p><strong>Claude Code y Codex.</strong> El plugin conecta el mismo servidor y le guía para conectar su número. En Claude Code:</p>
+      <pre class="code guide-code"><code>/plugin marketplace add https://github.com/messagingme/messagingme-plugin.git
+/plugin install messagingme@messagingme
+/messagingme:demarrer</code></pre>
+      <p>Los comandos de Codex están en <a href="/es/empezar/">la página Empezar</a>.</p>
+      <p><a href="https://console.messagingme.app/developers/mcp?lang=es">La documentación del servidor MCP</a> muestra cada vía y la lista de herramientas.</p>
+      <p><strong>Directorios.</strong> El servidor está publicado en el registro oficial de MCP, y <a href="https://glama.ai/mcp/connectors/app.messagingme/whatsapp">su ficha en Glama</a> muestra su calidad y su disponibilidad.</p>
+    </section>
+
+    <section id="construire" aria-labelledby="construire-titre">
+      <h2 id="construire-titre">Lo que construye después, con solo pedirlo</h2>
+      <ul class="confiance-liste">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Un escenario conversacional completo.</strong> Preguntas, botones, condiciones, esperas, llamada a su API, agente de IA, relevo a su equipo. Claude lo simula, le envía un enlace de prueba a su teléfono y lo pone en línea.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Un agente de IA</strong> que responde con su sitio web y sus documentos, con sus herramientas y sus límites de seguridad.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Campañas.</strong> La audiencia, la plantilla que Meta debe aprobar, el envío y, después, las cifras.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>La puesta en marcha.</strong> El número de WhatsApp, la burbuja en su sitio web, su tienda Shopify o WooCommerce.</li>
+      </ul>
+      <p>Por ejemplo, en una frase:</p>
+      <pre class="code guide-code"><code>Cuando un cliente escriba «cita», pregúntele su ciudad y el motivo,
+llame a mi API para proponerle tres horarios
+y pase la conversación al equipo si duda.</code></pre>
+      <p>Con Messaging&nbsp;Me, todo pasa por <a href="/es/api-whatsapp-business/">la API oficial de WhatsApp</a>: su número de empresa, plantillas aprobadas por Meta, el STOP respetado y una confirmación antes de cada campaña.</p>
+    </section>
+
+    <section id="couts" aria-labelledby="couts-titre">
+      <h2 id="couts-titre">Cuánto cuesta</h2>
+      <p>El plan Free es gratuito, sin límite de tiempo: la API, el servidor MCP y un agente de IA. Meta factura los mensajes según sus tarifas, y el agente de IA consume un crédito de IA que se paga por adelantado. <strong>Los escenarios y las campañas requieren el plan Solo, por 15&nbsp;€ al mes, o un plan superior.</strong> <a href="/es/precios/">Todos los planes</a>.</p>
+    </section>
+  </div>
+  </div>
+
+  <section class="f-bloc cas-faq" id="faq">
+    <div class="cadre">
+      <h2 class="f-titre">Preguntas frecuentes.</h2>
+      <div class="dev-faq">
+        <details><summary>¿Qué es un servidor MCP de WhatsApp?</summary><p>Un servidor MCP da herramientas a un asistente de IA. El de Messaging Me le abre WhatsApp por la API oficial: puede crear un escenario, un agente de IA o una campaña, responder a una conversación y consultar sus cifras.</p></details>
+        <details><summary>¿Puedo usar WhatsApp en Claude?</summary><p>Sí. En Claude Code, el plugin de Messaging Me conecta el servidor MCP y le guía para conectar su número. En Claude y los demás asistentes, añada el servidor con su dirección y autorícelo.</p></details>
+        <details><summary>¿Puedo usar WhatsApp en ChatGPT?</summary><p>Sí, en el ordenador: añada el servidor con su dirección, https://api.messagingme.app/mcp, autorícelo y pida lo que quiera en una frase. OpenAI lo anuncia para ChatGPT Business, Enterprise y Edu, y nosotros también lo hemos probado con una suscripción personal de pago. Si no, la misma dirección funciona en Claude, incluso con una cuenta gratuita, y en Codex.</p></details>
+        <details><summary>¿Un MCP de WhatsApp puede hacer que bloqueen mi número?</summary><p>Los que manejan una cuenta normal de WhatsApp a través de WhatsApp Web, sí: es contrario a las condiciones de WhatsApp. El de Messaging Me pasa por la API oficial de Meta, con su número de empresa.</p></details>
+        <details><summary>¿Puede Claude lanzar una campaña sin mi aprobación?</summary><p>No. Una campaña se prepara primero, con su audiencia y su coste, y su lanzamiento espera su confirmación.</p></details>
+        <details><summary>¿Hay que saber programar?</summary><p>No. Usted describe lo que quiere en una frase, y el asistente construye el escenario o el agente. Los desarrolladores conservan la API y el SDK para ir más lejos.</p></details>
+      </div>
+    </div>
+  </section>
+  <section class="f-appel">
+    <div class="cadre">
+      <h2 class="f-titre">¿Tiene un proyecto por definir?</h2>
+      <div class="appels">
+        <a class="bouton bouton-plein" href="/es/empezar/">Empezar gratis</a>
+        <a class="bouton bouton-texte" href="/es/contacto/#formulaire">Solicitar una demostración <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
+      </div>
+      <p class="cas-voisins"><a href="/es/guias/">Todas las guías</a> · <a href="/es/servidor-mcp/">¿Qué es un servidor MCP?</a> · <a href="/es/api-whatsapp-business/">API de WhatsApp Business</a> · <a href="/es/buildwithyourai/">Desarrolladores</a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="pied">
+  <div class="cadre pied-haut">
+    <div>
+      <p class="pied-marque"><img src="/messagingme-logo-blanc.png" alt="Messaging Me" width="185" height="22"></p>
+      <p class="pied-accroche">Simplemente conversacional.</p>
+      <p class="pied-definition">Messaging Me es una plataforma de WhatsApp basada en la API oficial de Meta, que se maneja fácilmente desde Claude Code, Codex o cualquier otro agente de IA. En todo el mundo, las empresas conectan a ella su número, envían sus campañas, dejan que un agente de IA o su equipo responda a sus clientes y encuentran cada conversación cualificada en su CRM.</p>
+    </div>
+    <nav aria-label="Plataforma Messaging Me">
+      <h2>Plataforma Messaging&nbsp;Me</h2>
+      <ul>
+        <li><a href="/es/#fonctionnalites">Funcionalidades</a></li>
+        <li><a href="/es/soluciones/">Soluciones</a></li>
+        <li><a href="/es/precios/">Precios</a></li>
+        <li><a href="/es/agencias/">Agencias</a></li>
+        <li><a href="/es/ayuda/">Ayuda</a></li>
+        <li><a href="/es/guias/">Guías</a></li>
+        <li><a href="/es/buildwithyourai/">Con su IA</a></li>
+        <li><a href="/es/api-whatsapp-business/">API de WhatsApp Business</a></li>
+        <li><a href="/es/api-whatsapp-gratis/">API de WhatsApp gratis</a></li>
+        <li><a href="/es/nuestros-clientes-en-el-mundo/">Nuestros clientes en directo</a></li>
+        <li><a href="/es/empezar/">Empezar</a></li>
+        <li><a href="https://console.messagingme.app/login?src=site-connexion&lang=es">Iniciar sesión</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Sitio corporativo">
+      <h2>Sitio corporativo</h2>
+      <ul>
+        <li><a href="https://www.messagingme.fr/">Inicio</a></li>
+        <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2/">Nuestra historia</a></li>
+        <li><a href="https://www.messagingme.fr/services-messaging-me-agence-conversationelle-2-2/">Servicios</a></li>
+        <li><a href="https://www.messagingme.fr/blog-messaging-me-agence-conversationelle/">Noticias</a></li>
+        <li><a href="https://www.messagingme.fr/accelerateur-de-strategies-conversationnelles-2/">Contacto</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Soporte">
+      <h2>Soporte</h2>
+      <ul>
+        <li><a href="/es/confianza/">Centro de confianza</a></li>
+        <li><a href="https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/" hreflang="en">Política de privacidad</a></li>
+        <li><a href="https://www.messagingme.fr/conditions-d-utilisation/">Condiciones de uso</a></li>
+        <li><a href="https://www.messagingme.fr/politique-de-cookies-ue-messaging-me/">Política de cookies de la UE</a></li>
+        <li data-cookies hidden><button type="button" class="pied-cookies">Gestionar cookies</button></li>
+        <li><a href="https://www.messagingme.fr/mentions-legales-messaging-me-agence-conversationelle/">Aviso legal</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2>Contacto</h2>
+      <address>
+        <strong>6, rue d’Armaillé 75017 Paris</strong>
+        <span>¿Hablamos?<br><a href="mailto:contact@messagingme.fr"><strong>contact@<wbr>messagingme.fr</strong></a></span>
+      </address>
+      <ul class="pied-labels" aria-label="Reconocimientos">
+        <li><img src="/img/la-french-tech.webp" alt="La French Tech" width="259" height="357" loading="lazy" decoding="async"></li>
+        <li><img src="/img/meta-tech-provider-2026.webp" alt="Meta Tech Provider 2026" width="394" height="444" loading="lazy" decoding="async"></li>
+        <li><img src="/img/laureat-french-assurtech-2026.webp" alt="Ganador de French Assurtech 2026" width="620" height="326" loading="lazy" decoding="async"></li>
+      </ul>
+    </div>
+  </div>
+  <div class="cadre pied-bas">
+    <span>© 2026 Messaging Me</span>
+    <p class="heberge"><span class="drapeau" aria-hidden="true"></span><span class="heberge-texte">Sus datos, alojados en la Unión Europea, <span class="chez">en <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.605 11.11v5.72a1.77 1.77 0 01-1.54 1.69h-4a1.43 1.43 0 01-1.31-1.22 1.09 1.09 0 010-.18 1.37 1.37 0 011.37-1.36h1.74a1 1 0 001-1v-3.62a1.4 1.4 0 011.18-1.39h.17a1.37 1.37 0 011.39 1.36zm-6.46 1.74V9.26a1 1 0 011-1h1.85a1.37 1.37 0 001.37-1.37 1 1 0 000-.17 1.45 1.45 0 00-1.41-1.2h-3.96a1.81 1.81 0 00-1.58 1.66v5.7a1.37 1.37 0 001.37 1.37h.21a1.4 1.4 0 001.15-1.4zm12-4.29V20a4.53 4.53 0 01-4.15 4h-7.58a8.57 8.57 0 01-8.56-8.57V4.54A4.54 4.54 0 016.395 0h7.18a8.56 8.56 0 018.56 8.56zm-2.74 0a5.83 5.83 0 00-5.82-5.82h-7.19a1.79 1.79 0 00-1.8 1.8v10.89a5.83 5.83 0 005.82 5.8h7.44a1.79 1.79 0 001.54-1.48z"/></svg>Scaleway</span></span></p>
+    <ul class="reseaux">
+      <li><a href="https://www.instagram.com/messaging_me/" aria-label="Instagram"><svg class="ic" aria-hidden="true"><use href="#i-instagram"/></svg></a></li>
+      <li><a href="https://www.facebook.com/messagingmefr" aria-label="Facebook"><svg class="ic" aria-hidden="true"><use href="#i-facebook"/></svg></a></li>
+      <li><a href="https://www.youtube.com/@MessagingMe" aria-label="YouTube"><svg class="ic" aria-hidden="true"><use href="#i-youtube"/></svg></a></li>
+      <li><a href="https://www.linkedin.com/company/messagingme/" aria-label="LinkedIn"><svg class="ic" aria-hidden="true"><use href="#i-linkedin"/></svg></a></li>
+      <li><a href="https://www.whatsapp.com/channel/0029Va8axlL7NoZvgFgns21j" aria-label="Canal de WhatsApp"><svg class="ic" aria-hidden="true"><use href="#i-whatsapp"/></svg></a></li>
+      <li><a href="https://t.me/+JbRaGmhQBbEwMjk0" aria-label="Telegram"><svg class="ic" aria-hidden="true"><use href="#i-telegram"/></svg></a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>

@@ -6,6 +6,7 @@ import { CATALOGUE, type ModeleEmail } from '../src/emails-produit/catalogue';
 import { PAGES } from '../src/http/contact-vitrine';
 import { PAGES_LIVRE_BLANC } from '../src/http/livre-blanc-vitrine';
 import { JUMELLES as PAIRES } from '../scripts/vitrine/anglais';
+import { langueDe } from '../scripts/vitrine/entete';
 import { LANGUES, jumelleEn } from '../scripts/vitrine/langues-traduites';
 import { LANGUES_DU_SITE } from '../scripts/vitrine/prix';
 import { ORIGINE_VITRINE, SITE, adresseDe, lire, pagesHtml } from './vitrine-lecture';
@@ -31,8 +32,8 @@ const anglaises = () => pagesHtml().filter((p) => p.startsWith('en/'));
 
 describe('chaque page a sa jumelle, et elles se déclarent l’une l’autre', () => {
   it('toute page française a sa jumelle, et toute page anglaise est la jumelle d’une page française', () => {
-    // Les pages portugaises du pilote (sous `pt/`) ont leur propre test : `tests/vitrine-portugais.test.ts`.
-    const francaises = pagesHtml().filter((p) => !p.startsWith('en/') && !p.startsWith('pt/') && p !== '404.html');
+    // Les pages des langues traduites ont leur propre test (`vitrine-langue-traduite.ts`).
+    const francaises = pagesHtml().filter((p) => langueDe(p) === 'fr' && p !== '404.html');
     expect(new Set(francaises)).toEqual(new Set(Object.keys(JUMELLES)));
     expect(new Set(anglaises())).toEqual(new Set(Object.values(JUMELLES)));
   });

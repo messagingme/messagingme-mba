@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le site en espagnol (lot 3 des neuf langues)
+
+133 pages sous `/es/`, centre d'aide compris, générées depuis le français ; l'Espagne et l'Amérique hispanophone y arrivent par leur pays.
+C'est la première langue ouverte avec l'outillage du lot 2, sans gabarit d'en-tête ni ligne à elle dans `site.js`.
+
+- **La traduction** : 7 400 textes répartis en lots, un guide commun (ton, vocabulaire, typographie), les vrais libellés de la console
+  joints à chaque texte qui cite un écran, et un contrôle par lot (balises, chiffres, français resté, tutoiement) avant l'assemblage.
+- **Les libellés viennent de la console, pas du traducteur** : les paires `t('fr', 'en')` du code, puis `es.json`, donnent l'espagnol de
+  chaque bouton. L'aide portugaise citait encore en français des écrans traduits depuis ; l'espagnole n'en a repris aucun.
+- **« le », « les », « un », « sur » et « ni » sont aussi de l'espagnol** : le détecteur de français du portugais ne se recopie pas.
+
 ## 2026-12-30 : la coexistence se lit dans la carte Free des tarifs, et l'agent du site ne fait plus payer le numéro à tous
 
 **La demande.** Julien : ceux qui viennent pour la Free gardent presque tous leur application WhatsApp Business, et la page des tarifs ne le disait pas.

@@ -26,7 +26,7 @@ répondre en parallèle, comme secours et pour toutes les adresses déjà distri
 webhook Meta, MCP). Rien de ce qui a été envoyé à un client ne cesse de fonctionner.
 
 ✅ **La vitrine existe en anglais** (2026-10-16) : chaque page a sa jumelle sous `app.messagingme.fr/en/`
-(`/en/features/…`, `/en/contact/`), et le menu des langues de l'en-tête (une planète, qui ouvre la liste Français, English, Português,
+(`/en/features/…`, `/en/contact/`), et le menu des langues de l'en-tête (une planète, qui ouvre la liste Français, English, Português, Español,
 la langue courante cochée) mène à la jumelle de la page affichée. Les chiffres et les opérateurs restent ceux de la France. Le formulaire de contact anglais
 répond en anglais (ses erreurs, sa page de remerciement), et l'équipe reçoit la demande avec la mention de la langue.
 Les liens vers le site institutionnel, qui n'existe qu'en français, le disent (« in French »). Les films (ceux de
@@ -34,7 +34,7 @@ l'accueil, sur une nouvelle musique, et les six courts films des fonctionnalité
 sur les pages existent dans les deux langues. La page « introuvable » parle anglais sous `/en/`.
 
 ✅ **Les téléphones de l'accueil bougent** (2026-12-18) : les deux téléphones de la une flottent doucement, en décalé,
-et penchent de quelques degrés vers la souris, celui de devant un peu plus que celui du fond. Dans les trois langues,
+et penchent de quelques degrés vers la souris, celui de devant un peu plus que celui du fond. Dans toutes les langues,
 à l'ordinateur et à la souris seulement ; coupé pour qui a demandé moins d'animations.
 
 ✅ **La vitrine a sa page développeurs** (2026-10-12, lot 18), devenue « Avec votre IA » : `app.messagingme.fr/buildwithyourai/`
@@ -76,7 +76,7 @@ le clic de l'administrateur avant l'envoi. Les étapes commencent par « Votre I
 phrase à dire), avant Claude Code et Codex. Une section nouvelle, « Votre IA travaille seule ? Confiez-lui WhatsApp », nomme
 Hermes, Muse, OpenClaw et Manus, et dit ce que l'IA fait sans vous, ce qui attend un clic et ce que l'on garde. La liste
 « Ce que vous pouvez construire » dit « votre IA », sauf Shopify et la clé rangée dans le `.env`, qui passent par le
-terminal. En français, en anglais et en portugais.
+terminal. En français, en anglais, en portugais et en espagnol.
 
 ✅ **La vitrine a ses pages de cas d'usage** (2026-10-20) : la page chapeau « SaaS et app builders »
 (`app.messagingme.fr/solutions/saas-et-app-builders/`, jumelle `/en/solutions/saas-and-app-builders/`) les rassemble.
@@ -166,8 +166,8 @@ réception y est annoncé avant d'exister (décision de Julien, « on anticipe �
 l'accueil, dont la grille garde six fonctionnalités.
 
 ✅ **La vitrine a ses outils gratuits** (2026-12-15), dans la cascade « Outils gratuits » de Ressources et sur leur page
-`/outils/` (`/en/tools/`, `/pt/ferramentas/`), en français, en
-anglais et en portugais du Brésil, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
+`/outils/` (`/en/tools/`, `/pt/ferramentas/`, `/es/herramientas/`), en français, en
+anglais, en portugais du Brésil et en espagnol, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
 le lien wa.me d'un numéro avec un message déjà écrit, son QR code en PNG ou SVG et le code d'une bulle à coller sur un
 site, au choix de six icônes, avec la mention « Propulsé par Messaging Me » qui ramène à l'outil ; deux pages le
 présentent sous d'autres recherches (QR code WhatsApp, widget WhatsApp). Le numéro se tape derrière une
@@ -282,8 +282,8 @@ posent les mêmes questions.
 Lauréat French Assurtech 2026, sur des pastilles blanches (gabarits `scripts/vitrine/pied.<langue>.html`).
 
 ✅ **Notre site s'ouvre dans la langue du pays du visiteur** (2026-12-29, plan `2026-12-29-vitrine-neuf-langues.md`) : français,
-anglais ou portugais selon le pays ; en Belgique, en Suisse, au Luxembourg, au Canada et au Cameroun, le navigateur départage. La
-planète change de langue, et ce choix est retenu un an. Une adresse déjà en anglais ou en portugais ne change jamais.
+anglais, portugais ou espagnol selon le pays ; en Belgique, en Suisse, au Luxembourg, au Canada et au Cameroun, le navigateur départage. La
+planète change de langue, et ce choix est retenu un an. Une adresse déjà dans une autre langue que le français ne change jamais.
 
 ✅ **Free et Pro, sans article, sur toute la vitrine française** (2026-10-30, Julien : « c'est Free ou Pro, ou formule
 Free ou formule Pro ») : jamais « la Free », « le Pro », « en Free » ni « passer au Pro » sur les pages, leurs
@@ -335,6 +335,12 @@ simulateur de coûts s'ouvre sur le Brésil. Le formulaire de contact et celui d
 portugaises, et le courriel reçu dit « portugais du Brésil ». Le centre d'aide aussi, sous `/pt/ajuda/` (lot B, le
 même jour) : les 60 pages, leur recherche en portugais, les captures et les films anglais ; elles citent les libellés
 anglais de la console, et en français ceux qu'elle affiche encore en français, comme l'aide anglaise.
+
+✅ **Notre site parle espagnol** (2026-12-30, plan `2026-12-29-vitrine-neuf-langues.md`) : sous `/es/`, tout le site, centre d'aide
+compris (`/es/ayuda/`), dans un espagnol commun à l'Espagne et à l'Amérique latine, au vouvoiement. L'Espagne et toute l'Amérique
+hispanophone y arrivent d'elles-mêmes. L'aide cite les écrans par leur nom dans la console espagnole ; les captures et les films
+restent ceux de l'anglais. Le formulaire, le livre blanc, les cookies et la page 404 répondent en espagnol, le simulateur de coûts
+s'ouvre sur l'Espagne, et les liens d'aide de la console et de nos e-mails en espagnol mènent à ces pages.
 
 ## Navigation (trois onglets en haut, barre latérale par onglet)
 
@@ -6885,7 +6891,7 @@ du 2026-10-27.
   un menu sous les formules du tunnel et sur la page Offre en change, jusqu'au premier abonnement, qui la fige. Claude, le
   CSM et nos e-mails disent le même prix. Les recharges de crédit et les agences restent en euros.
   ✅ **Notre site aussi** (2026-12-27) : la page Tarifs, les accueils et le guide de démarrage affichent les prix dans la monnaie
-  du pays du visiteur, dans les trois langues. Les fiches du centre d'aide restent en euros, la FAQ le dit.
+  du pays du visiteur, dans toutes les langues du site. Les fiches du centre d'aide restent en euros, la FAQ le dit.
 - ✅ **Le Pro se paie en ligne** (livraison B1) : un espace en Free choisit « Mensuel » ou « Annuel » sur la page Offre et
   paie sur la page de Stripe, code promo accepté. L'espace passe en Pro dès que Stripe confirme le paiement (dans la
   minute), et la page Offre le dit au retour. Passer du mensuel à l'annuel n'est pas ouvert (réglage du portail). Une

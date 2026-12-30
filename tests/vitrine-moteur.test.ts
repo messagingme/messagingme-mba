@@ -11,8 +11,8 @@ import { lire } from './vitrine-lecture';
 
 /**
  * LE GÉNÉRATEUR DES LANGUES (plan 2026-12-29-vitrine-neuf-langues.md, lot 2). Les pages en ligne prouvent le moteur sur
- * l'anglais et le portugais ; ici, ce qu'elles ne montrent pas : une langue sans gabarit d'en-tête, comme toutes celles à
- * venir, et ce qu'une langue doit apporter pour être ouverte.
+ * l'anglais et le portugais ; ici, ce qu'elles ne montrent pas : une langue sans gabarit d'en-tête, comme toutes celles d'après
+ * le portugais, et ce qu'une langue doit apporter pour être ouverte.
  */
 
 type Es = EntreeDe<'es'>;
@@ -24,12 +24,12 @@ const ENTREES: Es[] = [
   { fr: 'Site institutionnel', es: 'Sitio corporativo' },
   { contexte: 'aria-label="Langue du site : Français"', es: 'aria-label="Idioma del sitio: Español"' },
 ];
-/** L'espagnol comme si `/tarifs/` était sa seule page traduite. Les types ne connaissent que les langues ouvertes. */
-const ESPAGNOL = {
+/** L'espagnol comme si `/tarifs/` était sa seule page traduite, avec les seules entrées ci-dessus. */
+const ESPAGNOL: LangueTraduite<'es'> = {
   cle: 'es', nom: 'Español', hreflang: 'es', drapeau: '<svg/>', dictionnaires: 'espagnol', jumelles: { '/tarifs/': '/es/precios/' }, repli: JUMELLES,
   lang: 'es', locale: 'es_ES', inLanguage: 'es', francais: /[èùîûœ]|\b(?:vous|votre|avec|pour)\b/i,
-} as unknown as LangueTraduite<'pt'>;
-const entrees = ENTREES as unknown as EntreeDe<'pt'>[];
+};
+const entrees = ENTREES;
 
 describe('une langue sans gabarit d’en-tête', () => {
   const { morceaux: { entete, pied, retour }, servies, restes } = morceauxTraduits(ESPAGNOL, entrees);
@@ -58,7 +58,7 @@ describe('une langue sans gabarit d’en-tête', () => {
     expect(entete).toContain('{{page}}');
     expect(entete.match(/\{\{langues\}\}/g)).toHaveLength(2);
     const sansRetour = entrees.filter((e) => !('fr' in e) || e.fr !== 'Retour sur messagingme.fr');
-    const sur = { ...ESPAGNOL, francais: /Retour sur/ } as typeof ESPAGNOL;
+    const sur = { ...ESPAGNOL, francais: /Retour sur/ };
     expect(morceauxTraduits(sur, sansRetour).restes).toEqual(['Retour sur messagingme.fr']);
   });
 });
@@ -108,7 +108,7 @@ describe('ce qu’une langue apporte pour être ouverte', () => {
     expect(new Set(lus)).toEqual(new Set(Object.keys(FORME)));
   });
 
-  it('🔴 une page d’une langue à venir charge ses textes avant site.js ; l’anglais et le portugais, non', () => {
+  it('🔴 une page d’une langue d’après le portugais charge ses textes avant site.js ; l’anglais et le portugais, non', () => {
     const html = lire('tarifs/index.html').replace(/<table data-grille>[\s\S]*?<\/table>/, '');
     expect(pageTraduite(html, '/tarifs/', entrees, ESPAGNOL).html).toContain('<script src="/textes/es.js" defer></script>\n<script src="/site.js"');
     for (const p of ['en/pricing/index.html', 'pt/precos/index.html']) expect(lire(p)).not.toContain('/textes/');

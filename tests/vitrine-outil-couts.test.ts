@@ -50,10 +50,10 @@ describe('la copie de la grille de Meta', () => {
 // Le tableau écrit dans la page (2026-12-28) : le seul prix qu'une IA ou un moteur sans JavaScript y lit.
 describe('le tableau des prix par pays', () => {
   const PAGES: Array<[LangueTableau, string]> = [['fr', 'site/outils/simulateur-couts-whatsapp/index.html'], ['en', 'site/en/tools/whatsapp-cost-calculator/index.html'],
-    ['pt', 'site/pt/ferramentas/calculadora-de-custos-whatsapp/index.html']];
+    ['pt', 'site/pt/ferramentas/calculadora-de-custos-whatsapp/index.html'], ['es', 'site/es/herramientas/calculadora-de-precios-whatsapp/index.html']];
 
   it.each(PAGES)('%s : c’est celui de la grille', (l, page) => {
-    expect(TABLEAU_GRILLE.exec(lire(page))?.[0], 'npm run vitrine:grille, puis vitrine:anglais et vitrine:portugais').toBe(tableauGrille(grille, l));
+    expect(TABLEAU_GRILLE.exec(lire(page))?.[0], 'npm run vitrine:grille, puis vitrine:anglais et vitrine:langues').toBe(tableauGrille(grille, l));
   });
 
   it.each(PAGES)('%s : la grille en PDF que la page propose existe', (_, page) => {

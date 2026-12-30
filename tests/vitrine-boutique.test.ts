@@ -7,7 +7,8 @@ import { TEXTES_BOUTIQUES } from '../scripts/vitrine/boutique-textes';
 import { PRIX_NUMERO_AFFICHE_HT_CENTIMES } from '../scripts/vitrine/tunnel-textes';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
-import { JUMELLES_PT } from '../scripts/vitrine/jumelles-pt';
+import { langueDe } from '../scripts/vitrine/entete';
+import { jumelleEn } from '../scripts/vitrine/langues-traduites';
 import { SITE, lire, pagesHtml, texte } from './vitrine-lecture';
 import { FAQ } from '../src/aide/faq';
 import { OUTILS } from '../src/mcp/outils';
@@ -33,10 +34,10 @@ describe('la page Boutiques Shopify', () => {
     for (const e of boutiques) {
       expect(lire(fichierDe(e.fr.adresse))).toContain('<html lang="fr"');
       expect(lire(fichierDe(e.en.adresse))).toContain('<html lang="en"');
-      // La vitrine portugaise (sous pt/, 2026-12-17) a le même menu Solutions, vers la jumelle portugaise.
+      // Chaque langue a le même menu Solutions, vers sa jumelle.
       for (const p of pagesHtml().filter((x) => lire(x).includes('<header class="cadre entete">'))) {
-        const attendue = p.startsWith('en/') ? e.en.adresse : p.startsWith('pt/') ? JUMELLES_PT[e.fr.adresse] : e.fr.adresse;
-        expect(attendue, `${e.fr.adresse} : sa jumelle portugaise`).toBeDefined();
+        const attendue = jumelleEn(langueDe(p), e.fr.adresse);
+        expect(attendue, `${e.fr.adresse} : sa jumelle, pour ${p}`).toBeDefined();
         expect(lire(p), p).toContain(`href="${attendue}"`);
       }
     }

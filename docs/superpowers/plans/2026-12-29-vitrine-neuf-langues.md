@@ -92,6 +92,8 @@ Rien à traduire, et l'effet est immédiat pour tous les pays anglophones et le 
 
 ## Lots 3 à 7 : espagnol, allemand, italien, indonésien, turc
 
+**Espagnol écrit le 2026-12-30** : 133 pages publiées en une fois, centre d'aide compris. Allemand, italien, indonésien et turc : pas commencés.
+
 L'espagnol d'abord, il ouvre 25 pays. Chaque langue se publie en deux temps : les pages commerciales (68), puis le centre d'aide (64) ; entre les deux, les liens
 d'aide mènent à l'anglais.
 

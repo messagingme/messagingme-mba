@@ -140,7 +140,7 @@ describe('le bloc des prix de site.js, sur les vraies pages', () => {
   it('🔴 dans une zone marquée, « 10 € » est toujours le prix d’un utilisateur du Business, jamais un crédit offert', () => {
     for (const fichier of PAGES_DE_PRIX) {
       for (const z of tous(arbre(lire(fichier))).filter((n) => /\sdata-prix(?=[\s=]|$)/.test(n.attributs ?? ''))) {
-        for (const m of texteDe(z).matchAll(/.{0,80}(?:€10(?![\d.,]*\d)|(?<![\d.,])10\s€).{0,30}/g)) expect(m[0], fichier).toMatch(/utilisateur|user|usuário/i);
+        for (const m of texteDe(z).matchAll(/.{0,80}(?:€10(?![\d.,]*\d)|(?<![\d.,])10\s€).{0,30}/g)) expect(m[0], fichier).toMatch(/utilisateur|user|usuário|usuario/i);
       }
     }
   });

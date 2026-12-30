@@ -109,6 +109,30 @@ const TEXTES: Readonly<Record<LangueTableau, TextesTableau>> = {
       other: 'Todos os outros países',
     },
   },
+  es: {
+    titres: ['País del destinatario', 'Marketing', 'Utility, autenticación, respuesta', 'Precio por mensaje en euros, tarifa base de Meta, vigente desde el'],
+    mois: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+    date: (j, mois, a) => `${j} de ${mois} de ${a}`,
+    pays: {
+      AR: 'Argentina', BD: 'Bangladés', BR: 'Brasil', CL: 'Chile', CO: 'Colombia',
+      EG: 'Egipto', FR: 'Francia', DE: 'Alemania', HK: 'Hong Kong', HU: 'Hungría',
+      IN: 'India', ID: 'Indonesia', IL: 'Israel', IQ: 'Irak', IT: 'Italia',
+      KZ: 'Kazajistán', KW: 'Kuwait', MY: 'Malasia', MX: 'México', MA: 'Marruecos',
+      NP: 'Nepal', NL: 'Países Bajos', NG: 'Nigeria', OM: 'Omán', PK: 'Pakistán',
+      PE: 'Perú', PL: 'Polonia', QA: 'Catar', RO: 'Rumanía', RU: 'Rusia',
+      SA: 'Arabia Saudí', SG: 'Singapur', LK: 'Sri Lanka', ZA: 'Sudáfrica', ES: 'España',
+      TR: 'Turquía', UA: 'Ucrania', AE: 'Emiratos Árabes Unidos', GB: 'Reino Unido', north_america: 'Estados Unidos y Canadá',
+    },
+    regions: {
+      rest_of_western_europe: 'Otros países de Europa Occidental (Portugal, Bélgica, Suiza…)',
+      rest_of_central_eastern_europe: 'Otros países de Europa Central y del Este (Grecia, Bulgaria, Croacia…)',
+      rest_of_africa: 'Otros países de África (Argelia, Túnez, Kenia…)',
+      rest_of_middle_east: 'Otros países de Oriente Medio (Jordania, Líbano, Baréin, Yemen)',
+      rest_of_asia_pacific: 'Otros países de Asia y el Pacífico (Japón, Australia, Filipinas…)',
+      rest_of_latin_america: 'Otros países de América Latina (Ecuador, Costa Rica, Uruguay…)',
+      other: 'Todos los demás países',
+    },
+  },
 };
 
 export function dateLongue(iso: string, l: LangueTableau): string {

@@ -26,11 +26,11 @@ export const FRANCAIS_PT = /[èùîûœë]|(?<!\p{L})(?:le|les|des|un|une|du|au|
  * laisse entre ses morceaux l'espace insécable française d'avant « : » ou les guillemets « », qu'aucune entrée ne porte.
  * Les scripts (dont le JSON-LD) et les attributs n'y passent pas.
  */
-export const typographiePt = (h: string): string => h.replace(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)|>([^<]*)</g,
+export const typographiePt = (h: string): string => h.replace(/(<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>)|>([^<]*)(?=<)/g,
   (_, bloc: string | undefined, t: string | undefined) => (bloc !== undefined ? bloc : `>${t!
     .replace(/(?:&nbsp;|\u00a0|\u202f)([:;?!])/g, '$1')
     .replace(/«(?:&nbsp;|\u00a0|\u202f| )?/g, '“')
-    .replace(/(?:&nbsp;|\u00a0|\u202f| )?»/g, '”')}<`));
+    .replace(/(?:&nbsp;|\u00a0|\u202f| )?»/g, '”')}`));
 
 /**
  * Le français que l'aide portugaise cite EXPRÈS, entre guillemets (2026-12-17) : des écrans de la console encore en

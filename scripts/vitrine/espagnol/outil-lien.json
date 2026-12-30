@@ -1,0 +1,15 @@
+[
+  {"fr":"Non. Le lien marche avec n’importe quel numéro WhatsApp. Pour répondre à plusieurs, ou laisser un agent IA répondre, il faut l’API officielle : c’est ce que branche Messaging Me.","es":"No. El enlace funciona con cualquier número de WhatsApp. Para responder entre varios, o dejar que responda un agente de IA, hace falta la API oficial: es lo que conecta Messaging Me."},
+  {"fr":"C’est l’adresse officielle de WhatsApp pour ouvrir une conversation avec un numéro, sans l’enregistrer dans ses contacts. Elle marche sur téléphone comme sur ordinateur.","es":"Es la dirección oficial de WhatsApp para abrir una conversación con un número sin guardarlo en los contactos. Funciona tanto en el teléfono como en el ordenador."},
+  {"fr":"Créez gratuitement votre lien WhatsApp (wa.me), son QR code et une bulle WhatsApp pour votre site. Sans inscription, rien ne quitte votre navigateur.","es":"Cree gratis su enlace de WhatsApp (wa.me), su código QR y una burbuja de WhatsApp para su sitio web. Sin registro, nada sale de su navegador."},
+  {"fr":"Votre numéro, et c’est prêt&nbsp;: le lien wa.me, son QR code à imprimer et une bulle WhatsApp à coller sur votre site. Sans inscription.","es":"Su número, y listo: el enlace wa.me, su código QR para imprimir y una burbuja de WhatsApp para pegar en su sitio web. Sin registro."},
+  {"fr":"Non. Le lien, le QR code et la bulle se calculent dans votre navigateur. Rien n’est envoyé ni gardé.","es":"No. El enlace, el código QR y la burbuja se generan en su navegador. No se envía ni se guarda nada."},
+  {"fr":"Générateur de lien WhatsApp, QR code et bulle pour votre site.","es":"Generador de enlaces de WhatsApp, código QR y burbuja para su sitio web."},
+  {"fr":"Générateur de lien WhatsApp gratuit · Messaging Me","es":"Generador de enlaces de WhatsApp gratis · Messaging Me"},
+  {"fr":"Faut-il un compte WhatsApp Business ?","es":"¿Hace falta una cuenta de WhatsApp Business?"},
+  {"fr":"Qu’est-ce qu’un lien wa.me ?","es":"¿Qué es un enlace wa.me?"},
+  {"fr":"Le QR code expire-t-il ?","es":"¿El código QR caduca?"},
+  {"fr":"Lien wa.me, QR code et bulle WhatsApp pour un site, générés dans le navigateur.","es":"Enlace wa.me, código QR y burbuja de WhatsApp para un sitio web, generados en el navegador."},
+  {"contexte":"<strong data-o=\"tel-numero\">+33 6 12 34 56 78</strong>","es":"<strong data-o=\"tel-numero\">+34 612 34 56 78</strong>"},
+  {"contexte":"https://wa.me/33612345678","es":"https://wa.me/34612345678"}
+]
