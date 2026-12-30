@@ -5,6 +5,18 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : « BLOCKED » pour une carte manquante faisait croire la réception coupée
+
+Un client a écrit au Support, en urgence, pour savoir si ses nouveaux clients pouvaient encore lui écrire : son IA avait lu dans
+`get_account_status` `wabaHealthStatus: BLOCKED` et `paiementMetaBloque: true`, sans un mot de plus. Un autre avait posé la même question
+une semaine plus tôt. Ce blocage de Meta (erreur 141006) ne retient que les conversations ouvertes par l'entreprise, donc les modèles.
+
+- **`get_account_status`** joint une consigne : seuls les modèles sont bloqués, la réception, les webhooks et les réponses dans la fenêtre de
+  24 h continuent. Jamais pour un numéro coupé, délié ou pas encore connecté, où la promesse serait fausse.
+- **L'Accueil** dit « Santé du compte : Modèles bloqués », plus « Bloquée » seul (l'arabe ne couvre pas encore cet écran).
+- **`ETAPES_CARTE_META`**, lue par l'Accueil, Claude, la FAQ du plugin, l'aide et le site, finit par la même précision.
+- **La règle** : un état brut d'un fournisseur rendu à une IA se rend avec ce qu'il NE bloque PAS, sinon elle suppose le pire.
+
 ## 2026-12-30 : un lien vers la console, ouvert sans session, menait à l'accueil
 
 **Relevé par Julien** la veille, en suivant un lien donné par une IA vers « Déconnecter le numéro » d'un espace d'agence : pas connecté,
@@ -608,7 +620,6 @@ agent IA muet. Ni panne ni porte à nous : la personne écrivait depuis un numé
   Business », en trois langues, le plugin en 0.3.163. CI verte (52274855357). Relecture : 0 rouge, 8 jaunes, au backlog. En
   production sur `af6f8f9e3` par le run 52281510081, `migration=aucune` ; plugin publié par le run 52283033761, à 12 h 14.
 
-
 ## 2026-12-28 : le calculateur porte ses prix dans la page, et « MCP WhatsApp » devient un guide
 
 Accord de Julien du jour, sur les propositions 1 et 2 de l'agent SEO et GEO.
@@ -850,7 +861,6 @@ Une variable `NEXT_PUBLIC_*` posée puis « Redeploy » : Vercel reconstruit le 
 annulait. La console gardait l'ancienne valeur, sans erreur, alors que le manuel demande ce geste depuis des mois. La commande construit
 désormais quand le commit déjà en ligne est celui qu'on redéploie, et un essai la joue sur un vrai dépôt (`tests/console-ignored-build.test.ts`).
 Vercel refuse une commande de plus de 256 caractères : l'essai le tient aussi.
-
 
 ## 2026-12-27 : un agent IA ne perd plus la réponse écrite à côté d'un appel d'outil
 
@@ -23712,7 +23722,6 @@ code ont suivi dans le lot suivant : le lead d'une publicité passait par DEUX c
 envoyait un texte vide ; une réponse API ne coupait plus un parcours en attente ; un fil resté à l'agent de Meta ;
 les réessais sans leur priorité.
 
-
 Le cinquième mode du répondeur, `application` (migration 0224 : `repondeur_adresse_id` en `on delete set null` vers
 `adresses_evenements`, CHECK à sens unique comme ceux de 0217). La remise d'un entrant que personne ne tient écrit une
 ligne `conversation.needs_reply` vers l'adresse désignée, enfilée en priorité 2 ; l'application répond par
@@ -28020,7 +28029,6 @@ est le pire cas possible et l'argument le plus fort en faveur de la pastille « 
 ⚠️ **Ces mesures viennent du BAC À SABLE, pas d'une conversation WhatsApp réelle.** Tant qu'aucun moyen de
 paiement n'est rattaché au compte, aucun message WhatsApp n'atteint l'agent : l'onglet « Tester » est le seul
 canal. La forme du payload `messaging_handovers` reste donc inconnue, et le restera jusque-là.
-
 
 **Le point à ne pas confondre.** L'agent de Meta décide SEUL de transférer à un humain (« je veux parler à un
 conseiller » produit `handoff_reason: customer_request`, mesuré sur le numéro de test le 2026-08-18). Le champ
@@ -32811,7 +32819,6 @@ sonde déposée à la main sur le VPS devient un obstacle le jour où elle est c
 messages FR et EN, rendu de la transcription du bac à sable).
 
 ### Le détail du chantier (historique)
-
 
 **Reprendre ici : les routes backend `/tenants/:t/mba/*`, puis les écrans.**
 

@@ -49,6 +49,8 @@ describe('ce qu’il faut chez Meta', () => {
     const carte = ETAPES_CARTE_META.map((e) => e.fr).join(' ');
     expect(carte).toMatch(/Paramètres de paiement/);
     expect(carte).toMatch(/Visa ou Mastercard/);
+    // 2026-12-30 : un client a cru sa réception coupée, les étapes ne parlaient que des envois.
+    expect(carte).toMatch(/les messages de vos clients arrivent toujours/);
     expect([...PREREQUIS_META, ...ETAPES_CARTE_META].every((e) => e.fr.length > 0 && e.en.length > 0)).toBe(true);
   });
 

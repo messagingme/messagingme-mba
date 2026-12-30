@@ -64,6 +64,23 @@ const CONSIGNE_COUPE = 'Meta a coupé la liaison de ce numéro (coexistenceCoupe
   + 'Le numéro se relie de nouveau sans le déconnecter, par start_whatsapp_connection ou la page « Connecter WhatsApp » de la console, '
   + 'l’application WhatsApp Business ouverte sur le téléphone : les conversations restent.';
 
+/**
+ * Avec un compte bloqué chez Meta pour sa carte (2026-12-30) : une IA lisait `wabaHealthStatus: BLOCKED` et
+ * `paiementMetaBloque: true` comme une réception coupée, et le client écrivait « urgent » au Support. Mesuré en
+ * production : ces comptes reçoivent (`CODES_PAIEMENT_META`, « business initiated conversations » seulement).
+ */
+const CONSIGNE_CARTE = 'Meta signale un moyen de paiement manquant ou en erreur (paiementMetaBloque) : wabaHealthStatus BLOCKED dit cela. '
+  + 'Seuls les modèles (campagnes, relances) sont bloqués. Les messages des clients continuent d’arriver, ceux d’une personne qui écrit pour la première '
+  + 'fois compris, et les webhooks de partir ; les réponses dans la fenêtre de 24 h partent aussi. Ne dis pas que la réception est bloquée. '
+  + 'Pour la carte, get_setup_state donne les étapes (etapes_carte_meta) quand il y en a une à poser.';
+
+/** Ce que l'état du compte ne dit pas seul. La réception n'est promise qu'à un numéro relié et connecté. */
+function consigneDuCompte(etat: AccountStatusResponse): string | null {
+  // Coupé, Meta ne répond plus toujours : les états rendus sont alors les derniers lus, un « CONNECTED » compris.
+  if (etat.coexistenceCoupeeLe) return CONSIGNE_COUPE;
+  return etat.paiementMetaBloque === true && !etat.delieLe && etat.numberStatus === 'CONNECTED' ? CONSIGNE_CARTE : null;
+}
+
 export const OUTILS_PREREQUIS: OutilMcp[] = [
   {
     ...ficheOutilMcp('get_account_status'),
@@ -81,8 +98,8 @@ export const OUTILS_PREREQUIS: OutilMcp[] = [
     entree: { type: 'object', properties: {}, additionalProperties: false },
     async executer(deps: DepsMcp, tenantId) {
       const etat = await deps.prerequis.etatDuCompte(tenantId);
-      // Coupé, Meta ne répond plus toujours : les états rendus sont alors les derniers lus, un « CONNECTED » compris.
-      return etat.coexistenceCoupeeLe ? { ...etat, consigne: CONSIGNE_COUPE } : etat;
+      const consigne = consigneDuCompte(etat);
+      return consigne ? { ...etat, consigne } : etat;
     },
   },
   {

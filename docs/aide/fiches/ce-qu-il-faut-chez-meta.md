@@ -2,7 +2,7 @@
 description: Ce qu'il faut chez Meta pour WhatsApp : avant, un compte Meta Business (il se crée en chemin) et un numéro ; après, la carte, sauf avec la ligne de crédit.
 ecran: accueil
 source_section: Ce qu'il faut chez Meta (avant de connecter un numéro)
-source_empreinte: 474ac8
+source_empreinte: bf9208
 publique: oui
 rubrique: demarrer-claude, demarrer-console
 rang: 3, 2
@@ -55,7 +55,8 @@ Business, comme suit.
 - Saisissez une carte Visa ou Mastercard (Meta n’accepte ni American Express ni PayPal), puis les informations de
   votre entreprise ; Meta peut demander vos informations fiscales.
 - Il faut être propriétaire du compte WhatsApp, ou avoir le droit « Gérer le compte WhatsApp ». Sans carte
-  valable, seules les réponses dans la fenêtre de 24 h partent : les modèles (campagnes, relances) sont bloqués.
+  valable, seuls vos modèles (campagnes, relances) sont bloqués : les messages de vos clients arrivent toujours, et
+  vos réponses dans la fenêtre de 24 h partent.
 
 **Bon à savoir.** Tant que Meta signale le moyen de paiement comme manquant ou en erreur, un bandeau « Ajoutez
 votre carte chez Meta » reste sur l'Accueil, avec ces étapes. Il disparaît de lui-même une fois la carte posée, en

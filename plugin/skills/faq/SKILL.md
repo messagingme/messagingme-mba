@@ -131,7 +131,7 @@ To add the card:
 
 4) Enter a Visa or Mastercard card (Meta accepts neither American Express nor PayPal), then your business details; Meta may ask for your tax information.
 
-5) You must own the WhatsApp account, or have the “Manage WhatsApp account” permission. Without a valid card, only replies within the 24-hour window go out: templates (campaigns, follow-ups) are blocked.
+5) You must own the WhatsApp account, or have the “Manage WhatsApp account” permission. Without a valid card, only your templates (campaigns, follow-ups) are blocked: your customers’ messages still arrive, and your replies within the 24-hour window go out.
 
 **FR · Pourquoi Meta me demande une carte, et que facture-t-il ?**
 
@@ -151,7 +151,7 @@ Pour ajouter la carte :
 
 4) Saisissez une carte Visa ou Mastercard (Meta n’accepte ni American Express ni PayPal), puis les informations de votre entreprise ; Meta peut demander vos informations fiscales.
 
-5) Il faut être propriétaire du compte WhatsApp, ou avoir le droit « Gérer le compte WhatsApp ». Sans carte valable, seules les réponses dans la fenêtre de 24 h partent : les modèles (campagnes, relances) sont bloqués.
+5) Il faut être propriétaire du compte WhatsApp, ou avoir le droit « Gérer le compte WhatsApp ». Sans carte valable, seuls vos modèles (campagnes, relances) sont bloqués : les messages de vos clients arrivent toujours, et vos réponses dans la fenêtre de 24 h partent.
 
 ## Can I cap what Meta bills me each month?
 

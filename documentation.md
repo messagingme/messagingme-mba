@@ -1373,7 +1373,7 @@ le scénario dans la fenêtre pour un contact qui a peu de passages (mesuré : 1
 🔴 **Les prérequis d'une mise en service (lot 1 du CSM virtuel, B7)**, quatre outils au nom d'une personne :
 `get_account_status` rend la lecture de l'Accueil, que la console réserve aux admins (`lireEtatDuCompte`,
 `src/http/account.ts`, la même pour la route `GET /account-status` et pour l'outil, appel à Meta et enregistrement
-compris) ; `request_number_code` et `activate_number` appellent `demanderCodeNumero` et `activerNumero` sur les
+compris ; pour un numéro coupé, ou un compte bloqué pour sa carte, `consigneDuCompte` ajoute ce qui passe encore) ; `request_number_code` et `activate_number` appellent `demanderCodeNumero` et `activerNumero` sur les
 dépendances mêmes de leurs routes (le quota de Meta, la lecture d'état avant d'agir, la trace `numero.active` au nom de
 la personne) et comptent dans la limite des opérations lourdes, qui
 refuse avant tout appel à Meta ; `contact_support` envoie par le `sendSupport` de la console, aux bornes de son

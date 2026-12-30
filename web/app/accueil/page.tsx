@@ -818,7 +818,7 @@ function AccueilInner({ session }: { session: Session }) {
                       pour tous, a été retiré. Repli honnête si Meta n'a pas encore évalué le palier. */}
                   <Field label={t("Cap d’envoi 24 h", 'Sending limit /24h')} value={sendingLimitLabel(account.tier, locale)} />
                   {account.nameStatus && <Field label={t('Nom', 'Name')} value={nameStatusLabel(account.nameStatus, t)} />}
-                  {account.wabaHealthStatus && <Field label={t('Santé du compte', 'Account health')} value={wabaHealthLabel(account.wabaHealthStatus, t)} />}
+                  {account.wabaHealthStatus && <Field label={t('Santé du compte', 'Account health')} value={wabaHealthLabel(account, t)} />}
                 </div>
               )}
               {/* Statut du compte WhatsApp Business : MM Lite (demande fondateur), revue Meta, vérification
@@ -1493,8 +1493,13 @@ function nameStatusLabel(s: string, t: (fr: string, en?: string) => string): str
   return map[s.toUpperCase()] ?? s;
 }
 
-/** Santé du WABA (health_status.can_send_message) -> libellé humain. */
-function wabaHealthLabel(s: string, t: (fr: string, en?: string) => string): string {
+/**
+ * Santé du WABA (health_status.can_send_message) -> libellé humain. Bloqué pour sa carte, un numéro connecté reçoit et
+ * répond toujours : « Bloquée » seul faisait croire la réception coupée (2026-12-30).
+ */
+function wabaHealthLabel(compte: AccountStatusResponse, t: (fr: string, en?: string) => string): string {
+  const s = compte.wabaHealthStatus ?? '';
+  if (s.toUpperCase() === 'BLOCKED' && compte.paiementMetaBloque === true && compte.numberStatus === 'CONNECTED') return t('Modèles bloqués', 'Templates blocked');
   const map: Record<string, string> = { AVAILABLE: t('Disponible', 'Available'), LIMITED: t('Limitée', 'Limited'), BLOCKED: t('Bloquée', 'Blocked') };
   return map[s.toUpperCase()] ?? s;
 }

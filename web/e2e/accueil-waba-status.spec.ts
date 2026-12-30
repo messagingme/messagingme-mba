@@ -27,9 +27,13 @@ test.describe('Accueil : panneau statut WhatsApp Business (F2)', () => {
   });
 
   test('🔴 le compte bloqué pour sa carte chez Meta : le bandeau et ses étapes ; sinon, rien', async ({ page }) => {
-    await mockAccueil(page, { account: { ...defaultAccount, paiementMetaBloque: true } });
+    await mockAccueil(page, { account: { ...defaultAccount, wabaHealthStatus: 'BLOCKED', paiementMetaBloque: true } });
     const bandeau = page.getByTestId('carte-meta-a-regler');
     await expect(bandeau).toBeVisible();
+    await expect(bandeau).toContainText('les messages de vos clients arrivent toujours');
+    // La santé du compte dit CE qui est bloqué, jamais « Bloquée » seul : la réception continue.
+    await expect(page.getByText('Modèles bloqués', { exact: true })).toBeVisible();
+    await expect(page.getByText('Bloquée', { exact: true })).toHaveCount(0);
     await expect(bandeau).toContainText('Ajoutez votre carte chez Meta');
     await expect(bandeau).toContainText('Paramètres de paiement');
     await page.goto('about:blank');

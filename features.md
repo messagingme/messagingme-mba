@@ -3584,8 +3584,8 @@ scénario, comment importer des contacts.
     ordinateur, avant d'ouvrir la fenêtre, la carte dit de garder à portée de main son téléphone et son accès Facebook. Trois cas : le numéro fourni, son propre numéro, l'application gardée (le numéro fourni mis dans l'application
     compris). Pas de panneau pour la ligne de crédit, dont la fenêtre diffère.
 - ✅ **La carte chez Meta, juste après la connexion.** Dans notre montage, Meta facture le client directement : sans
-  carte valable (Visa ou Mastercard), seules les réponses dans la fenêtre de 24 heures partent, les modèles sont
-  bloqués. Messaging Me le détecte (la santé du compte, relue en général toutes les 20 minutes, et à chaque ouverture
+  carte valable (Visa ou Mastercard), seuls les modèles sont bloqués : la réception continue, et les réponses dans la
+  fenêtre de 24 heures partent. L'Accueil et Claude le disent (« Modèles bloqués », jamais « Bloquée » seul). Messaging Me le détecte (la santé du compte, relue en général toutes les 20 minutes, et à chaque ouverture
   de l'Accueil) : l'Accueil affiche un bandeau « Ajoutez votre carte chez Meta » avec le pas-à-pas complet, et Claude
   le dit avec les mêmes étapes. Le bandeau disparaît de lui-même une fois la carte posée.
 - Ces textes sont écrits une seule fois : la page, l'Accueil, Claude, la FAQ du plugin et de la vitrine, et la fiche

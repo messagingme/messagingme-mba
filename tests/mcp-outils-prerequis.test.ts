@@ -68,6 +68,20 @@ describe('les prérequis d’une mise en service (CSM, B7)', () => {
     expect(r.consigne).toContain('start_whatsapp_connection');
   });
 
+  it('🔴 un compte bloqué pour sa carte : la consigne dit que la réception continue ; jamais pour un numéro coupé, délié ou pas encore connecté', async () => {
+    const { deps, prerequis } = monter();
+    const bloque = { hasNumber: true, numberStatus: 'CONNECTED', wabaHealthStatus: 'BLOCKED', paiementMetaBloque: true, delieLe: null, coexistenceCoupeeLe: null };
+    const lire = async (etat: object) => {
+      prerequis.etatDuCompte.mockResolvedValueOnce(etat as never);
+      return (await outil('get_account_status').executer(deps, TENANT, {}, personne('u0')) as { consigne?: string }).consigne;
+    };
+    expect(await lire(bloque)).toMatch(/Seuls les modèles .* sont bloqués.*continuent d’arriver/);
+    expect(await lire({ ...bloque, paiementMetaBloque: false })).toBeUndefined();
+    expect(await lire({ ...bloque, delieLe: '2026-12-27T14:24:06.154Z' })).toBeUndefined();
+    expect(await lire({ ...bloque, numberStatus: 'PENDING' })).toBeUndefined();
+    expect(await lire({ ...bloque, coexistenceCoupeeLe: '2026-12-27T14:24:06.154Z' })).toMatch(/avant la coupure/);
+  });
+
   it('le code : l’appel vocal par défaut, le SMS au choix, rien d’autre ; la limite des opérations lourdes AVANT Meta ; les refus dits', async () => {
     const { deps, prerequis, couteux } = monter();
     expect(await outil('request_number_code').executer(deps, TENANT, {}, personne('u1'))).toMatchObject({ envoye: true, methode: 'VOICE' });

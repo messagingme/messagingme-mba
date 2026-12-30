@@ -164,8 +164,10 @@ export const ETAPES_CARTE_META: ReadonlyArray<{ fr: string; en: string }> = [
   },
   {
     fr: 'Il faut être propriétaire du compte WhatsApp, ou avoir le droit « Gérer le compte WhatsApp ». Sans carte '
-      + 'valable, seules les réponses dans la fenêtre de 24 h partent : les modèles (campagnes, relances) sont bloqués.',
+      + 'valable, seuls vos modèles (campagnes, relances) sont bloqués : les messages de vos clients arrivent toujours, et '
+      + 'vos réponses dans la fenêtre de 24 h partent.',
     en: 'You must own the WhatsApp account, or have the “Manage WhatsApp account” permission. Without a valid card, only '
-      + 'replies within the 24-hour window go out: templates (campaigns, follow-ups) are blocked.',
+      + 'your templates (campaigns, follow-ups) are blocked: your customers’ messages still arrive, and your replies '
+      + 'within the 24-hour window go out.',
   },
 ];

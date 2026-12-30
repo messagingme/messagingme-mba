@@ -1,7 +1,7 @@
 ---
 description: What you need at Meta to connect WhatsApp: before, a Meta Business account (created along the way) and a number; after, your card, except with the credit line.
 slug: what-you-need-at-meta
-traduit_de: a5d085
+traduit_de: 814d16
 ---
 # What you need at Meta, before and after connecting
 
@@ -48,7 +48,8 @@ follows.
 - Enter a Visa or Mastercard card (Meta accepts neither American Express nor PayPal), then your business details;
   Meta may ask for your tax information.
 - You must own the WhatsApp account, or have the “Manage WhatsApp account” permission. Without a valid card, only
-  replies within the 24-hour window go out: templates (campaigns, follow-ups) are blocked.
+  your templates (campaigns, follow-ups) are blocked: your customers’ messages still arrive, and your replies within
+  the 24-hour window go out.
 
 **Good to know.** As long as Meta reports the payment method as missing or failing, an “Add your card at Meta”
 banner stays on the Home screen, with these steps. It disappears on its own once the card is in place, usually
