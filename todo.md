@@ -1,5 +1,20 @@
 # todo.md : backlog
 
+## 🟡 Douze captures « anglaises » de l'aide sont des copies de la française (2026-12-30)
+
+Décision de Julien : « pour le portugais et les langues suivantes qu'on développe, il faut mettre les captures en anglais ». Les pages traduites prennent
+déjà la version `-en` de chaque image (`scripts/vitrine/fragments.ts`). Mais douze fichiers `-en` de `site/img/aide/` sont identiques à leur version
+française, parce que l'écran est celui de Meta ou de WhatsApp et n'a été filmé qu'en français :
+
+- `garder-mon-application-whatsapp-business` : étapes 5 et 6 (décrire l'entreprise, scanner le code QR) ;
+- `changer-le-nom-et-la-photo-de-mon-numero` : étapes 1, 2 et 3 ;
+- `le-repondeur-de-meta` : étapes 1 et 2 ;
+- `numero-fourni-par-messaging-me` : étapes 1, 3, 4, 5 et 6.
+
+Les refaire demande de rejouer ces écrans avec Facebook et WhatsApp en anglais : c'est un geste de Julien (son compte, son téléphone). Le film anglais
+de « Garder mon application » montre lui aussi la fenêtre de Meta en français, sous-titrée. En attendant, le guide `/evolution-api-z-api/` montre l'étape 9
+à la place de l'étape 6 sur ses pages traduites (entrée `contexte` de ses dictionnaires) : à défaire le jour où l'étape 6 existe en anglais.
+
 ## 🟡 Un test des fonctions JS qui rougit quand le poste est saturé (2026-12-30)
 
 `tests/workflow-fonction-js.test.ts`, « après un fil tué, la fonction suivante tourne dans un fil neuf » (ligne 136), suppose que 50 ms

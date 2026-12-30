@@ -232,8 +232,7 @@
   {"fr": "L’API officielle de Meta", "pt": "A API oficial da Meta"},
   {"fr": "Dans les deux cas, l’application reste sur votre téléphone. Ce qui change, c’est le chemin entre votre appli et vos clients.", "pt": "Nos dois casos, o app continua no seu celular. O que muda é o caminho entre o seu sistema e os seus clientes."},
   {"fr": "L’écran où vous choisissez de garder le numéro de votre application WhatsApp Business", "pt": "A tela em que você escolhe manter o número do seu app WhatsApp Business"},
-  {"fr": "La fenêtre de Meta, qui demande de scanner un QR code avec l’application WhatsApp Business", "pt": "A janela da Meta, que pede para escanear um QR code com o app WhatsApp Business"},
   {"fr": "Vous dites que vous gardez le numéro de votre application.", "pt": "Você informa que vai manter o número do seu app."},
-  {"fr": "Vous scannez un QR code avec l’application, dans la fenêtre de Meta.", "pt": "Você escaneia um QR code com o app, na janela da Meta."},
-  {"fr": "Le pas-à-pas complet, avec son film&nbsp;:", "pt": "O passo a passo completo, com vídeo:"}
+  {"fr": "Le pas-à-pas complet, avec son film&nbsp;:", "pt": "O passo a passo completo, com vídeo:"},
+  {"contexte": "href=\"/img/aide/garder-mon-application-whatsapp-business/etape-6.webp?v=72a9f06b\" title=\"Voir la capture en grand\"><img src=\"/img/aide/garder-mon-application-whatsapp-business/etape-6.webp?v=72a9f06b\" alt=\"La fenêtre de Meta, qui demande de scanner un QR code avec l’application WhatsApp Business\" width=\"1280\" height=\"800\" loading=\"lazy\"></a><figcaption>Vous scannez un QR code avec l’application, dans la fenêtre de Meta.</figcaption>", "pt": "href=\"/img/aide/garder-mon-application-whatsapp-business/etape-9.webp?v=33822dd7\" title=\"Ver a captura de tela ampliada\"><img src=\"/img/aide/garder-mon-application-whatsapp-business/etape-9.webp?v=33822dd7\" alt=\"A janela da Meta, confirmando que a sua conta está conectada à Messaging Me\" width=\"1280\" height=\"800\" loading=\"lazy\"></a><figcaption>No fim, a Meta confirma que a sua conta está conectada à Messaging Me.</figcaption>"}
 ]

@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : sur une page traduite, une capture est en anglais, jamais en français
+
+**La demande.** Julien, devant le guide illustré : « pour le portugais et les langues suivantes qu'on développe, il faut mettre les captures en anglais ».
+La page portugaise du guide « Evolution API, Z-API » montrait la fenêtre du code QR en français : son fichier `-en` est une copie de la française.
+
+**Ce qui change.** Sur les pages anglaise et portugaise du guide, la seconde capture devient l'étape 9 de la fiche d'aide (« Your account is connected to
+Messaging Me »), qui existe en anglais. C'est une entrée `contexte` des dictionnaires du guide : elle remplace la figure entière, légende comprise. La page
+française garde le code QR. Les onze autres copies françaises sont au backlog (`todo.md`).
+
 ## 2026-12-30 : le guide « Evolution API, Z-API » reçoit un schéma et deux captures
 
 **La demande.** Julien, devant le guide complété le matin : « c'est un guide ? on a des copies d'écran, des trucs pour illustrer ? ». Aucun des six guides
