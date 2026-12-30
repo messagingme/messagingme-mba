@@ -59,6 +59,7 @@ export function registerOpsAgences(app: FastifyInstance, deps: OpsAgencesDeps, g
     const r = await deps.agences.regler(tenantId, { nom, plafondFree, suspendue });
     if (r === 'inconnu') return reply.code(404).send({ error: 'espace inconnu' });
     if (r === 'marchand') return reply.code(409).send({ error: 'cet espace est celui d’un marchand : il ne peut pas devenir une agence', code: 'espace_marchand' });
+    if (r === 'compte') return reply.code(409).send({ error: 'cet espace fait partie d’un compte à plusieurs numéros : il ne peut pas devenir une agence', code: 'espace_en_compte' });
     // La formule de tous ses espaces dépend de la suspension, et le leur nomme l'agence.
     const clients = (await deps.agences.marchands([r.apres.id])).get(r.apres.id) ?? [];
     for (const espace of [tenantId, ...clients.map((c) => c.id)]) deps.invaliderOffre(espace);

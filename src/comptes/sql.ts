@@ -11,8 +11,20 @@ import { DROITS, ORDRE_DES_OFFRES } from '../offres/offres';
 /** Le principal du compte d'un espace : lui-même s'il est seul, principal ou inconnu. `espace` : une expression SQL d'uuid. */
 export const COMPTE_DE_SQL = (espace: string): string => `coalesce(compte_de_l_espace(${espace}), ${espace})`;
 
+/** L'espace `t` (alias de `tenants`) fait-il partie d'un compte à plusieurs numéros : ajouté, ou premier numéro d'un autre ? */
+export const DANS_UN_COMPTE_SQL = (t: string): string =>
+  `(${t}.compte_id is not null or exists (select 1 from tenants cv where cv.compte_id = ${t}.id))`;
+
 /** L'espace `t` (alias de `tenants`) est-il AJOUTÉ au principal ? `principal` : une expression SQL d'uuid. Servi par l'index. */
 export const AJOUTE_AU_COMPTE_SQL = (t: string, principal: string): string => `${t}.compte_id = ${principal}`;
+
+/**
+ * L'accès `u` (alias de `users`) est-il TENU PAR UN COMPTE ? `membre_du_compte` dit d'où vient l'accès ; il ne lie que tant que
+ * son espace est ajouté à un compte. Détaché (ou son principal supprimé), l'espace redevient seul : ces accès y restent,
+ * désactivés, et son administrateur en dispose comme des autres. Rattaché de nouveau, le compte les reprend.
+ */
+export const TENU_PAR_LE_COMPTE_SQL = (u: string): string =>
+  `(${u}.membre_du_compte and exists (select 1 from tenants ct where ct.id = ${u}.tenant_id and ct.compte_id is not null))`;
 
 /**
  * L'ordre des espaces ajoutés d'un compte : celui de leur ajout, puis de leur identifiant. Un ajout sans date (aucun magasin

@@ -30,6 +30,7 @@ import { pool, mesureAttentePool, creerPoolReception, mesureAttenteReception } f
 import { PgCspRapportsStore } from './csp/store.pg';
 import { construireSocle } from './socle';
 import { creerPlaceDuVisiteur } from './comptes/gel';
+import { PgGestionDesComptes } from './comptes/gestion.pg';
 import { fixerBudget, lireBudget } from './budget-meta/reglage';
 import { PgContactHistoryStore } from './crm/contact-history.pg';
 import { PgTagStore } from './crm/tag-store.pg';
@@ -3828,6 +3829,8 @@ async function main(): Promise<void> {
     opsAgences: {
       agences: agencesStore, marques: marquesStore, domaineAgences: config.DOMAINE_AGENCES,
       invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
+    // Les comptes à plusieurs numéros (lot 2) : réunir deux espaces sous une formule, détacher un numéro.
+    opsComptes: { comptes: new PgGestionDesComptes(pool, offresSansCache), invaliderOffre: (tenant) => offres.invalider(tenant), audit: auditSink },
     // La duplication d'un scénario entre espaces (lot 1).
     opsDuplication: duplicationScenario,
     /**

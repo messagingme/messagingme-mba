@@ -9,6 +9,7 @@ import { codeDEspace } from '../ids/code';
 import { OCCUPE_UNE_PLACE_SQL, roleAdminEffectifSql } from '../offres/membres';
 import { insererEspace } from '../user/store.pg';
 import { alignerMembres, MEME_PERSONNE } from './membres.pg';
+import { DANS_UN_COMPTE_SQL } from '../comptes/sql';
 
 /** Les formules qu'une agence donne à un marchand, sous leur nom interne (`base` est la Free). */
 export const FORMULES_AGENCE = ['base', 'solo', 'pro'] as const;
@@ -206,7 +207,7 @@ export class PgAgencesStore {
    * suspendue garde sa date, qui fait courir la grâce de la conservation. L'espace d'un marchand n'en devient pas une.
    */
   async regler(tenantId: string, r: { nom: string; plafondFree: number; suspendue: boolean }): Promise<
-    { avant: Agence | null; apres: Agence; abonnementVivant: boolean } | 'inconnu' | 'marchand'
+    { avant: Agence | null; apres: Agence; abonnementVivant: boolean } | 'inconnu' | 'marchand' | 'compte'
   > {
     return enTransaction(this.pool, async (client) => {
       const t = (await client.query<{ agence_id: string | null; abonnement_vivant: boolean }>(
@@ -214,6 +215,10 @@ export class PgAgencesStore {
       )).rows[0];
       if (!t) return 'inconnu';
       if (t.agence_id !== null) return 'marchand';
+      // Un compte à plusieurs numéros et une agence sont deux offres : le premier numéro comme le numéro ajouté sont refusés.
+      // Lu APRÈS le verrou, dans sa propre requête : un rattachement validé pendant l'attente doit se voir.
+      const compte = await client.query(`select 1 from tenants t where t.id = $1 and ${DANS_UN_COMPTE_SQL('t')}`, [tenantId]);
+      if ((compte.rowCount ?? 0) > 0) return 'compte';
       const avant = (await client.query<LigneAgence>(
         `select ${LIGNE} from agences where tenant_id = $1 for update`, [tenantId],
       )).rows[0];

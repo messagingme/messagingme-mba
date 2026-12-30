@@ -83,6 +83,7 @@ import { registerEspaces } from './http/espaces';
 import { registerAgence, type AgenceRouteDeps } from './http/agence';
 import { registerClientsAgence, type ClientsAgenceRouteDeps } from './http/clients-agence';
 import { registerOpsAgences, type OpsAgencesDeps } from './http/ops-agences';
+import { registerOpsComptes, type OpsComptesDeps } from './http/ops-comptes';
 import { etapeAchats, type AchatsDuModule } from './agences/achats';
 import { originesDesAgences } from './agences/adresses';
 import { registerOps } from './http/ops';
@@ -638,6 +639,8 @@ export interface ServerDeps {
   opsSuppression?: OpsSuppressionDeps;
   /** Les agences dans `/ops` (0367) : ouvrir, régler, suspendre. Même autorité, module à part. */
   opsAgences?: OpsAgencesDeps;
+  /** Les comptes à plusieurs numéros (lot 2 des comptes) : réunir deux espaces, détacher un numéro. */
+  opsComptes?: OpsComptesDeps;
   /** La duplication d'un scénario d'un espace à l'autre par l'exploitation (`/ops/duplication`). */
   opsDuplication?: DuplicationScenario;
   /** Les e-mails du produit dans `/ops` (lot 7, `/ops/emails`). */
@@ -981,6 +984,7 @@ export function modulesDeRoutes(
     entree('opsSuppression', 'session-ops', deps.opsSuppression, (app, d, g) => registerOpsSuppression(app, d, g.ops)),
     // Les agences et leurs espaces marchands (0367) : même autorité que `/ops`, dans un module à part.
     entree('opsAgences', 'session-ops', deps.opsAgences, (app, d, g) => registerOpsAgences(app, d, g.ops)),
+    entree('opsComptes', 'session-ops', deps.opsComptes, (app, d, g) => registerOpsComptes(app, d, g.ops)),
     // La duplication d'un scénario entre espaces : même autorité que `/ops`, cross-espace par construction.
     entree('opsDuplication', 'session-ops', deps.opsDuplication, (app, d, g) => registerOpsDuplication(app, d, g.ops)),
     // Redirection des liens tracés : publique (un destinataire clique depuis WhatsApp, sans session), montée

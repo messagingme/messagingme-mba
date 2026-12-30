@@ -23,6 +23,7 @@ function bilan(over: Partial<BilanSuppression> = {}, meta: Partial<BilanSuppress
     cleVercel: true,
     adresses: { effacees: ['a@exemple.test'], gardees: [] },
     marchands: [],
+    numerosAjoutes: [],
     ...over,
   };
 }

@@ -10,6 +10,7 @@ import { alignerSiCompte } from '../comptes/equipe.pg';
 import { OCCUPE_UNE_PLACE_SQL, PERSONNE_SQL, PERSONNES_COMPTEES_SQL, verifierPlaceMembre, type LimitesMembres, type RangMembre } from '../offres/membres';
 import type { ConfirmationInscription, DemandeInscription, EspaceAConfirmer } from './inscriptions';
 import type { AcceptationInvitation, ApercuInvitation } from './invitations';
+import { TENU_PAR_LE_COMPTE_SQL } from '../comptes/sql';
 
 const estDoublon = (err: unknown): boolean =>
   Boolean(err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505');
@@ -268,7 +269,7 @@ export class PgUserStore {
       // `pending` veut dire « invitation pas encore acceptée » et se lit sur le drapeau que pose la seule invitation
       // (migration 0281), jamais sur `last_login_at` (une marque de connexion manquée n'en fait pas une invitation) ni sur
       // `password_hash` (un compte Google n'a pas de mot de passe). Trois écrans excluent les comptes en attente.
-      `select id, email, name, role, code, disabled_at, invitation_en_attente as pending, membre_agence, membre_du_compte, created_at, last_login_at from users
+      `select id, email, name, role, code, disabled_at, invitation_en_attente as pending, membre_agence, ${TENU_PAR_LE_COMPTE_SQL('users')} as membre_du_compte, created_at, last_login_at from users
        where tenant_id = $1 order by created_at asc`,
       [tenantId],
     );
@@ -761,7 +762,7 @@ export class PgUserStore {
    */
   private async tenuPar(tenantId: string, userId: string): Promise<'compte_agence' | 'acces_du_compte' | null> {
     const r = await this.pool.query<{ membre_agence: boolean; membre_du_compte: boolean }>(
-      'select membre_agence, membre_du_compte from users where id = $1 and tenant_id = $2', [userId, tenantId],
+      `select u.membre_agence, ${TENU_PAR_LE_COMPTE_SQL('u')} as membre_du_compte from users u where u.id = $1 and u.tenant_id = $2`, [userId, tenantId],
     );
     return r.rows[0]?.membre_agence === true ? 'compte_agence' : r.rows[0]?.membre_du_compte === true ? 'acces_du_compte' : null;
   }
@@ -840,7 +841,9 @@ export class PgUserStore {
                where id = $1 and tenant_id = $2
                  and (role <> 'admin' or disabled_at is not null or invitation_en_attente
                       or (select count(*) from users where tenant_id = $2 and role = 'admin' and disabled_at is null and not invitation_en_attente) > 1)`
-          : `update users set disabled_at = null where id = $1 and tenant_id = $2`,
+          // Réactivé, l'accès est celui de l'espace : la marque du compte tombe. Dans un compte, on n'arrive pas ici pour un
+          // accès tenu (`tenuPar`) ; dans un espace détaché, c'est ce qui le fait compter, ranger et geler comme tout membre.
+          : `update users set disabled_at = null, membre_du_compte = false where id = $1 and tenant_id = $2`,
         [userId, tenantId],
       );
       if ((upd.rowCount ?? 0) === 0) return false;

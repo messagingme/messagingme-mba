@@ -30,6 +30,7 @@ const BILAN: BilanSuppression = {
   cleVercel: false,
   adresses: { effacees: ['essai@exemple.test'], gardees: [] },
   marchands: [],
+  numerosAjoutes: [],
 };
 
 function monter(o: { verrous?: ReturnType<typeof verrousEnMemoire>; bilan?: BilanSuppression } = {}) {
@@ -135,6 +136,16 @@ describe('la suppression d’un espace depuis /ops', () => {
     const res = await server.inject({ method: 'DELETE', url: `/ops/espaces/${T1}`, headers: ops, payload: { nom: 'Essai Dupont' } });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ code: 'agence_a_des_marchands', marchands });
+    expect([gestes, purges]).toEqual([[], []]);
+    await server.close();
+  });
+
+  it('🔴 le premier numéro d’un compte qui a encore des numéros rattachés : 409 avec leur liste, AVANT tout geste chez un tiers', async () => {
+    const numerosAjoutes = [{ tenantId: INCONNU, nom: 'Second numéro' }];
+    const { server, gestes, purges } = monter({ bilan: { ...BILAN, numerosAjoutes } });
+    const res = await server.inject({ method: 'DELETE', url: `/ops/espaces/${T1}`, headers: ops, payload: { nom: 'Essai Dupont' } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'compte_a_des_numeros', numerosAjoutes });
     expect([gestes, purges]).toEqual([[], []]);
     await server.close();
   });

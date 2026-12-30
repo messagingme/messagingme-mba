@@ -3,6 +3,8 @@ import type { Offre } from '../offres/offres';
 
 export const AGENCE_INDISPONIBLE = refus(503, 'L’offre agence n’est pas encore en vente.', { code: 'agence_indisponible' });
 export const ESPACE_MARCHAND = refus(409, 'Cet espace est celui d’un client d’agence.', { code: 'espace_marchand' });
+/** Un compte à plusieurs numéros et une agence sont deux offres distinctes (spec du 2026-12-29). */
+export const ESPACE_EN_COMPTE = refus(409, 'Cet espace fait partie d’un compte à plusieurs numéros : il ne peut pas devenir une agence.', { code: 'espace_en_compte' });
 
 export interface DepsDevenirAgence {
   /** L'offre relue SANS cache, et ce que l'espace est pour une agence. */

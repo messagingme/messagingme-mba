@@ -4,6 +4,7 @@ import { encryptSecret, decryptSecret } from '../crypto/secretbox';
 import { estUuid } from '../http/scope';
 import { facteurExigeSql } from './facteur-exige';
 import { estAdresseOps } from './middleware';
+import { TENU_PAR_LE_COMPTE_SQL } from '../comptes/sql';
 
 /**
  * Le second facteur d'une identité. 🔴 Il vit sur `identities`, pas sur `users` : c'est la personne qui a un
@@ -206,7 +207,7 @@ export class PgMfaStore implements MfaStore {
         // empêcherait sinon l'admin de son espace de lui réinitialiser son facteur. Ni les comptes que l'agence tient chez ses
         // marchands (0367) : le premier client ouvert enverrait sinon toute son équipe au support pour un téléphone perdu.
         // Ni les accès que le compte tient dans ses numéros ajoutés (0396), pour la même raison : le premier numéro ajouté.
-        `select u.identity_id, i.email, u.membre_agence, u.membre_du_compte,
+        `select u.identity_id, i.email, u.membre_agence, ${TENU_PAR_LE_COMPTE_SQL('u')} as membre_du_compte,
                 exists (select 1 from users o where o.identity_id = u.identity_id and o.tenant_id <> u.tenant_id
                                                 and not o.invitation_en_attente and not o.membre_agence and not o.membre_du_compte) as ailleurs
            from users u

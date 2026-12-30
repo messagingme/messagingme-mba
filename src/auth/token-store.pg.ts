@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
 import { sha256Hex } from '../lib/signature';
 import { enTransaction } from '../db/transaction';
+import { TENU_PAR_LE_COMPTE_SQL } from '../comptes/sql';
 
 export type TokenPurpose = 'invite' | 'reset';
 
@@ -53,7 +54,7 @@ export class PgAuthTokenStore {
         );
         if ((u.rowCount ?? 0) === 0) {
           const a = await client.query<{ membre_agence: boolean; membre_du_compte: boolean }>(
-            'select membre_agence, membre_du_compte from users where id = $1 and tenant_id = $2', [userId, tenantId],
+            `select u.membre_agence, ${TENU_PAR_LE_COMPTE_SQL('u')} as membre_du_compte from users u where u.id = $1 and u.tenant_id = $2`, [userId, tenantId],
           );
           if (a.rows[0]?.membre_agence === true) throw new CompteTenuParLAgence();
           // Un accès tenu par le compte (numéro ajouté, 0396) n'a pas d'invitation non plus : elle vit dans le principal.

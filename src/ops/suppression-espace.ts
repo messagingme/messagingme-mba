@@ -92,6 +92,8 @@ export interface BilanSuppression {
   adresses: { effacees: string[]; gardees: string[] };
   /** Les espaces marchands de l'agence dont cet espace est le sien (0367) : tant qu'il en reste, il ne se supprime pas. */
   marchands: Array<{ tenantId: string; nom: string }>;
+  /** Les numéros rattachés au compte dont cet espace est le premier numéro (0396) : tant qu'il en reste, il ne se supprime pas. */
+  numerosAjoutes: Array<{ tenantId: string; nom: string }>;
 }
 
 /** Ce qui ne vient pas de notre base : le jeton que Meta recevrait, HubSpot, et ce que cette instance sait faire. */
@@ -149,7 +151,7 @@ export interface ComptesPurges {
  */
 export type IssuePurge =
   | { fait: true; comptes: ComptesPurges }
-  | { fait: false; raison: 'disparu' | 'cle_rouverte' };
+  | { fait: false; raison: 'disparu' | 'cle_rouverte' | 'compte' };
 
 export interface IssueSuppression {
   supprime: boolean;
@@ -311,7 +313,9 @@ export async function supprimerEspace(d: DepsSuppression, b: BilanSuppression, c
         etat: 'echec',
         detail: r.raison === 'cle_rouverte'
           ? 'une clé Vercel s’est rouverte depuis la révocation : rien n’est purgé, recommencez'
-          : 'l’espace n’existe plus',
+          : r.raison === 'compte'
+            ? 'un numéro vient d’être rattaché à cet espace : rien n’est purgé, détachez-le d’abord'
+            : 'l’espace n’existe plus',
       };
     }
     comptes = r.comptes;

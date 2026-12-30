@@ -54,11 +54,24 @@ export async function alignerEquipeDuCompte(client: Pick<PoolClient, 'query'>, p
 }
 
 /**
- * Après un changement dans l'équipe de `tenantId`, dans la même transaction : sans effet si aucun espace ne lui est ajouté.
- * ⚠️ Cette lecture se fait SANS verrou (un espace seul ne paie qu'elle) : le geste qui ajoutera le PREMIER espace d'un compte
- * devra fermer lui-même la course avec un changement d'équipe en cours, que le verrou d'`alignerEquipeDuCompte` ne voit pas d'ici.
+ * 🔴 LE VERROU DU COMPTE : consultatif, de transaction, sur la clé du principal. Tout changement d'équipe le prend
+ * (`alignerSiCompte`), et le geste qui rattache ou détache un numéro le prend EN PREMIER (`src/comptes/gestion.pg.ts`) : un
+ * changement d'équipe et le rattachement du premier numéro se suivent donc, aucun ne lit l'état que l'autre n'a pas validé.
+ * Sans lui, la personne retirée du principal à cet instant gardait un accès actif dans l'espace ajouté.
+ * Consultatif, et pas un verrou de la ligne `tenants` : celui-ci croiserait le réglage d'une agence dans `/ops` (`tenants`
+ * puis `agences`, quand l'invitation d'une agence tient `agences` d'abord) et la suppression d'un espace (`tenants` puis la
+ * cascade sur `users`). Celui-là ne rencontre que lui-même. ⚠️ Après lui, toute requête passe par ce client, jamais par le pool.
+ */
+export async function verrouillerLeCompte(client: Pick<PoolClient, 'query'>, principalId: string): Promise<void> {
+  await client.query(`select pg_advisory_xact_lock(hashtextextended('compte:' || $1::text, 0))`, [principalId]);
+}
+
+/**
+ * Après un changement dans l'équipe de `tenantId`, dans la même transaction et à sa fin : sans effet si aucun espace ne lui est
+ * ajouté. Le verrou du compte d'abord, pour que cette lecture voie un rattachement en cours ou l'attende.
  */
 export async function alignerSiCompte(client: Pick<PoolClient, 'query'>, tenantId: string): Promise<void> {
+  await verrouillerLeCompte(client, tenantId);
   const a = await client.query(`select 1 from tenants t where ${AJOUTE_AU_COMPTE_SQL('t', '$1')} limit 1`, [tenantId]);
   if ((a.rowCount ?? 0) > 0) await alignerEquipeDuCompte(client, tenantId);
 }

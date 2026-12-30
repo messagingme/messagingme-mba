@@ -4,7 +4,7 @@ import type { LigneCoutAgence } from '../../web/lib/partage/couts-agence';
 import type { PageHistoriqueAgence } from '../../web/lib/partage/historique-agence';
 import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options-agence';
 import { compteDeLAgence, PRIX_AGENCE_HT_CENTIMES, type EtatDuCompte } from '../agences/prix';
-import { AGENCE_INDISPONIBLE, ESPACE_MARCHAND } from '../agences/ouverture';
+import { AGENCE_INDISPONIBLE, ESPACE_EN_COMPTE, ESPACE_MARCHAND } from '../agences/ouverture';
 import { creditInsuffisant } from '../agences/gestes';
 import type { PeriodeHistoriqueAgence } from '../agences/historique.pg';
 import { makeJournal, type AuditSink } from '../audit/journal';
@@ -26,7 +26,7 @@ export interface AgenceRouteDeps {
   /** `PgComptesAgenceStore.choisirOption` : `false` quand rien n'a changé ; `manque`, ce que son crédit n'a pas. */
   choisirOption(tenantId: string, option: OptionAgence, prise: boolean): Promise<boolean | { manque: number }>;
   /** Ouvre l'agence de cet espace (`PgComptesAgenceStore.ouvrir`). */
-  ouvrir(tenantId: string): Promise<'ouverte' | 'existante' | 'marchand'>;
+  ouvrir(tenantId: string): Promise<'ouverte' | 'existante' | 'marchand' | 'compte'>;
   /** Prévenir l'équipe (Telegram) : une agence vient de s'ouvrir. */
   prevenir(texte: string): void;
   /** Son crédit, ce qu'elle a et ce qu'elle a payé (`PgComptesAgenceStore.compte`) ; `null` : pas une agence. */
@@ -108,6 +108,7 @@ export function registerAgence(app: FastifyInstance, deps: AgenceRouteDeps, gard
     deps.invaliderOffre(tenant);
     // « Existante » est un second clic : rien à redire. « Marchand » : l'espace vient d'être pris par une agence, entre la lecture et ici.
     if (r === 'marchand') return reply.code(ESPACE_MARCHAND.statut).send(corpsDuRefus(ESPACE_MARCHAND));
+    if (r === 'compte') return reply.code(ESPACE_EN_COMPTE.statut).send(corpsDuRefus(ESPACE_EN_COMPTE));
     if (r === 'ouverte') {
       await journal(tenant, req, 'agence.ouverte', { kind: 'tenant', id: tenant });
       deps.prevenir(`Nouvelle agence, ouverte seule : espace ${tenant}. À regarder dans /ops, onglet Agences.`);

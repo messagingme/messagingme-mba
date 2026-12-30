@@ -160,6 +160,11 @@ export function registerOpsOffre(app: FastifyInstance, deps: OpsOffreDeps, garde
     if (avant.agenceDuMarchand !== null && (lu.data.entreprise || lu.data.business === true)) {
       return reply.code(409).send({ error: `cet espace est un client de l’agence « ${avant.agenceDuMarchand} » : c’est elle qui choisit sa formule`, code: 'gere_par_agence' });
     }
+    // 🔴 Dans un numéro ajouté à un compte, la formule est celle du premier numéro : posée ici, elle dormirait, puis
+    // ressortirait au détachement, quand le geste promet un espace en Free. La retirer passe toujours.
+    if (avant.numeroAjoute === true && (lu.data.entreprise || lu.data.business === true)) {
+      return reply.code(409).send({ error: 'cet espace est un numéro ajouté à un compte : sa formule est celle du premier numéro', code: 'gere_par_le_compte' });
+    }
     // La note n'est exigée que pour POSER ou RETIRER une offre (Julien, 2026-11-24 : « hyper chiant » à chaque réglage) ;
     // un réglage de l'offre en place reste tracé avec son auteur, sa note est facultative.
     const offreChange = lu.data.entreprise !== avant.entreprise

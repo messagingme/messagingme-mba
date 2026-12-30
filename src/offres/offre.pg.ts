@@ -184,12 +184,12 @@ export class PgOffresStore implements SourceOffres {
       offre_business: boolean; business_utilisateurs: number | null; offre_business_essai_fin_le: Date | null;
       entreprise_commission_messages_pct: number | null; entreprise_plafond_ia_micro_eur: string | null;
       contacts_remplacer_anciens: boolean | null; business_contacts: number | null; contacts_inactifs_jours: number | null;
-      agence_du_marchand: string | null;
+      agence_du_marchand: string | null; numero_ajoute: boolean;
     }>(
       `select t.offre_entreprise, t.entreprise_utilisateurs, s.conversation_retention_days,
               t.entreprise_contacts, t.entreprise_commission_pct, t.offre_business, t.business_utilisateurs, t.business_contacts,
               t.offre_business_essai_fin_le, t.entreprise_commission_messages_pct, t.entreprise_plafond_ia_micro_eur,
-              s.contacts_remplacer_anciens, s.contacts_inactifs_jours, g.nom as agence_du_marchand
+              s.contacts_remplacer_anciens, s.contacts_inactifs_jours, g.nom as agence_du_marchand, t.compte_id is not null as numero_ajoute
          from tenants t left join tenant_settings s on s.tenant_id = t.id left join agences g on g.id = t.agence_id
         where t.id = $1`,
       [tenantId],
@@ -207,6 +207,8 @@ export class PgOffresStore implements SourceOffres {
         // En euros entiers à l'écran, en micro-euros en base (0268) : la colonne n'accepte que des euros ronds d'ici.
         plafondIaMoisEuros: l.entreprise_plafond_ia_micro_eur === null ? null : Math.round(Number(l.entreprise_plafond_ia_micro_eur) / 1_000_000),
         agenceDuMarchand: l.agence_du_marchand,
+        // Dit seulement quand il l'est : un espace seul rend le même objet qu'avant.
+        ...(l.numero_ajoute ? { numeroAjoute: true } : {}),
       }
       : null;
   }
@@ -395,4 +397,6 @@ export interface ReglageEntreprise {
   contactsInactifsJours: number | null;
   /** L'agence dont cet espace est un client (0367), `null` sinon : c'est elle qui choisit sa formule. */
   agenceDuMarchand: string | null;
+  /** L'espace est un numéro ajouté à un compte (0396) : sa formule est celle du premier numéro, aucune ne se pose ici. Absent : non. */
+  numeroAjoute?: boolean;
 }

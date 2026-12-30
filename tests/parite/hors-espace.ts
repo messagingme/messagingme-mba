@@ -287,6 +287,11 @@ export const HORS_ESPACE: Readonly<Record<string, HorsEspace>> = {
   'GET /ops/agences': OPS,
   'PUT /ops/agences/:tenantId': OPS,
   'POST /ops/agences/:tenantId/marque/retrait': OPS,
+  // Les comptes à plusieurs numéros (lot 2 des comptes).
+  'GET /ops/comptes': OPS,
+  'GET /ops/comptes/:tenantId/rattachement': OPS,
+  'PUT /ops/comptes/:tenantId/espaces/:espaceId': OPS,
+  'DELETE /ops/comptes/:tenantId/espaces/:espaceId': OPS,
   'GET /ops/duplication/espaces': OPS,
   'GET /ops/duplication/espaces/:tenantId/scenarios': OPS,
   'POST /ops/duplication/apercu': OPS,

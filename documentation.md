@@ -8353,6 +8353,35 @@ sa formule. Aucune route ni aucun outil n'écrit `compte_id`.
   - **Le numéro gelé a son code public**, `number_frozen` (409) : `CODE_DU_BLOCAGE` (`src/meta/numero-delie.ts`) est la seule
     traduction d'un motif en code, et `lancerEnvoiPublic` le refuse avant de créer l'envoi. Le chat du site d'un espace gelé ne
     répond pas à un visiteur inconnu (`creerPlaceDuVisiteur`), et le suivi du CSM tient ce refus pour normal.
+- 🔴 **RÉUNIR ET SÉPARER : LE GESTE DE `/ops`** (lot 2, `src/comptes/gestion.pg.ts`, `src/http/ops-comptes.ts`, onglet « Comptes »).
+  - **Rattacher** pose `compte_id` et `compte_ajoute_le` sur l'espace, puis aligne l'équipe. Rien d'autre n'est écrit : la formule de
+    l'espace rattaché est celle du premier numéro par `offre_de_l_espace`.
+  - **L'aperçu joue le vrai rattachement dans une transaction annulée**, et compte par les fragments du compte : ce qu'il annonce
+    (numéros, numéros gelés, personnes, contacts) est ce que le geste laisserait. Il répond 200 même refusé, avec la phrase du refus.
+  - **Les refus se lisent avant la première écriture** (`REFUS_DE_RATTACHEMENT`, `web/lib/partage/comptes.ts`) : une agence ou le
+    client d'une agence, un espace déjà dans un compte, un abonnement vivant (`ABONNE`), un essai en cours, une formule posée dans
+    `/ops`. Les deux lignes se verrouillent d'abord, les faits se lisent ensuite dans une requête à part (un `exists` lu dans la
+    requête qui verrouille garderait l'instantané d'avant l'attente). C'est ce dernier refus qui garantit que détacher rend un espace en Free. Au-delà de la formule, le rattachement est
+    permis et le numéro en trop est gelé ; en Business et en Entreprise, où rien n'est gelé, il est refusé.
+  - **Détacher** remet l'espace seul : `compte_id` nul, `compte_ajoute_le` reposée à l'instant (la date du dernier changement de
+    compte ouvre la grâce de sa conservation), les accès venus du compte désactivés, ses seuils de contacts relâchés. 🔴 Refusé
+    (`sans_administrateur`) quand l'espace n'aurait plus aucun administrateur à lui : une personne du premier numéro a pu
+    désactiver le sien, et plus personne n'y entrerait.
+  - 🔴 **Un premier numéro ne se supprime pas tant qu'il a des numéros rattachés** : la route de suppression le refuse avant tout
+    geste chez un tiers (409 `compte_a_des_numeros`, comme l'agence qui a encore des marchands), et la purge garde le filet
+    (`raison: 'compte'`). La purge ne touche donc jamais un autre espace que le sien.
+  - 🔴 **La marque `membre_du_compte` ne lie que tant que l'espace est dans un compte** (`TENU_PAR_LE_COMPTE_SQL`). Détaché,
+    l'administrateur de l'espace dispose des accès laissés comme des autres ; rattaché de nouveau, le compte les reprend. Un
+    accès qu'il RÉACTIVE devient le sien : la marque tombe (`PgUserStore.setDisabled`), pour qu'il soit compté, rangé et gelé
+    comme tout membre. Les lectures qui excluent la marque brute (les places, l'équipe recopiée) restent ainsi justes.
+  - **`/ops/offre` ne pose aucune formule sur un numéro ajouté** (409 `gere_par_le_compte`) : elle dormirait, puis ressortirait
+    au détachement, quand le geste promet un espace en Free.
+  - 🔴 **Le verrou du compte est CONSULTATIF** (`verrouillerLeCompte`, clé du premier numéro) : tout changement d'équipe le prend à
+    sa fin (`alignerSiCompte`), le geste le prend en premier. Un verrou de la ligne `tenants` à chaque changement d'équipe
+    croiserait le réglage d'une agence et la suppression d'un espace. Sous lui, tout passe par le client de la transaction :
+    l'offre du premier numéro se lit avant d'ouvrir celle-ci.
+  - **Une agence ne s'ouvre pas sur un espace d'un compte**, ni dans `/ops` ni en libre-service (`DANS_UN_COMPTE_SQL`, 409
+    `espace_en_compte`) : ce sont deux offres distinctes.
 
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 

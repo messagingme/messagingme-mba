@@ -2,12 +2,12 @@ import type { Pool } from 'pg';
 import type { Devise } from '../../web/lib/partage/devises';
 
 /** Un abonnement Stripe vit : Stripe refuserait une autre devise au même client (éprouvé le 2026-12-25). */
-const ABONNE = `(exists (select 1 from abonnements_offre a where a.tenant_id = t.id and a.fini_le is null)
+export const ABONNE = `(exists (select 1 from abonnements_offre a where a.tenant_id = t.id and a.fini_le is null)
   or exists (select 1 from abonnements_numero n where n.tenant_id = t.id and n.statut <> 'resilie')
   or exists (select 1 from options_credit_whatsapp o where o.tenant_id = t.id and o.fini_le is null)
   or exists (select 1 from packs_contacts_business p where p.tenant_id = t.id and p.fini_le is null))`;
 /** Une agence, ou l'espace d'un de ses clients : leur crédit prépayé est tenu en euros. */
-const EN_AGENCE = `(t.agence_id is not null or exists (select 1 from agences g where g.tenant_id = t.id))`;
+export const EN_AGENCE = `(t.agence_id is not null or exists (select 1 from agences g where g.tenant_id = t.id))`;
 
 export interface DeviseDeLEspace {
   /** La devise où l'espace lit ses prix et paie ses abonnements. */

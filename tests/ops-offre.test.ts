@@ -196,6 +196,19 @@ describe('la route d’exploitation /ops/offre/:tenantId', () => {
     await server.close();
   });
 
+  it('🔴 un numéro ajouté à un compte : ni Entreprise ni Business posés ici, sa formule est celle du premier numéro', async () => {
+    const { server, magasin } = monter();
+    magasin.reglages.set(T1, { ...SANS_BUSINESS, ...ENTREPRISE, entreprise: false, numeroAjoute: true });
+    const poser = (corps: Record<string, unknown>) => server.inject({ method: 'PUT', url: `/ops/offre/${T1}`, headers: ops, payload: { entreprise: false, utilisateurs: null, note: 'essai', ...corps } });
+    for (const corps of [{ entreprise: true }, { business: true }]) {
+      const res = await poser(corps);
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toMatchObject({ code: 'gere_par_le_compte' });
+    }
+    expect([magasin.ecritures, magasin.invalides]).toEqual([[], []]);
+    await server.close();
+  });
+
   it('🔴 le client d’une agence : ni Entreprise ni Business posés ici, sa formule vient d’elle ; les retirer passe', async () => {
     const { server, magasin } = monter();
     const reglage = { ...SANS_BUSINESS, ...ENTREPRISE, agenceDuMarchand: 'Agence Paul' };

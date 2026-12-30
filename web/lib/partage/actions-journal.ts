@@ -201,6 +201,8 @@ const CATALOGUE_ACTIONS_AUDIT = {
   'ops.offre_posee': ['Offre posée par Messaging Me', 'Plan set by Messaging Me'],
   'ops.agence_reglee': ['Compte agence réglé par Messaging Me', 'Agency account set by Messaging Me'],
   'ops.marque_retiree': ['Marque de l’agence retirée par Messaging Me', 'Agency brand withdrawn by Messaging Me'],
+  'ops.compte_rattache': ['Numéro réuni à un compte par Messaging Me', 'Number brought under an account by Messaging Me'],
+  'ops.compte_detache': ['Numéro détaché de son compte par Messaging Me', 'Number detached from its account by Messaging Me'],
   'ops.scenario_duplique': ['Scénario dupliqué depuis un autre espace par Messaging Me', 'Scenario duplicated from another workspace by Messaging Me'],
   'ops.verrou': ['Espace verrouillé ou déverrouillé par Messaging Me', 'Workspace locked or unlocked by Messaging Me'],
   'ops.cle_modele_revoquee': ['Clé du modèle révoquée par Messaging Me', 'Model key revoked by Messaging Me'],

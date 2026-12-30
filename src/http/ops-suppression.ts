@@ -73,6 +73,13 @@ export function registerOpsSuppression(app: FastifyInstance, deps: OpsSuppressio
           error: `cette agence a encore ${bilan.marchands.length} espace(s) marchand(s) : supprimez-les d’abord`, code: 'agence_a_des_marchands', marchands: bilan.marchands,
         });
       }
+      // Même règle pour le premier numéro d'un compte : ses numéros rattachés se détachent d'abord, un par un, chacun avec sa note.
+      if (bilan.numerosAjoutes.length > 0) {
+        return reply.code(409).send({
+          error: `cet espace est le premier numéro d’un compte qui a encore ${bilan.numerosAjoutes.length} numéro(s) rattaché(s) : détachez-les d’abord (onglet Comptes)`,
+          code: 'compte_a_des_numeros', numerosAjoutes: bilan.numerosAjoutes,
+        });
+      }
       const r = await supprimerEspace(deps.gestes, bilan, await deps.contexte(tenantId), par);
       journaliser('warn', 'ops_suppression_espace', {
         tenantId, nom: bilan.nom, supprime: r.supprime, etapes: r.etapes, comptes: r.comptes, par, at: new Date().toISOString(),

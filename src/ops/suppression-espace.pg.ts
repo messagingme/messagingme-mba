@@ -139,6 +139,10 @@ export class PgSuppressionEspaceStore {
       `select t.id, t.name from tenants t join agences g on g.id = t.agence_id where g.tenant_id = $1 order by lower(t.name), t.id`,
       [tenantId],
     )).rows.map((r) => ({ tenantId: r.id, nom: r.name }));
+    const numerosAjoutes = (await this.pool.query<{ id: string; name: string }>(
+      `select v.id, v.name from tenants t join tenants v on v.compte_id = t.id where t.id = $1 order by lower(v.name), v.id`,
+      [tenantId],
+    )).rows.map((r) => ({ tenantId: r.id, nom: r.name }));
     const gardee = (p: { email: string; ailleurs: boolean }): boolean => p.ailleurs || estAdresseOps(this.opsEmails, p.email);
 
     return {
@@ -164,6 +168,7 @@ export class PgSuppressionEspaceStore {
         gardees: personnes.filter(gardee).map((p) => p.email),
       },
       marchands,
+      numerosAjoutes,
     };
   }
 
@@ -192,6 +197,11 @@ export class PgSuppressionEspaceStore {
       if (!espace) return { fait: false, raison: 'disparu' } as const;
       const cle = await client.query('select 1 from agent_gateway_keys where tenant_id = $1', [tenantId]);
       if ((cle.rowCount ?? 0) > 0) return { fait: false, raison: 'cle_rouverte' } as const;
+      // 🔴 Le premier numéro d'un compte (0396) ne se supprime pas tant qu'il a des numéros rattachés : la clé étrangère les
+      // rendrait à eux-mêmes avec les accès du compte encore actifs, et parfois sans administrateur. Le filet de la route,
+      // qui refuse avant tout geste chez un tiers : ici, un rattachement arrivé depuis le bilan.
+      const ajoutes = await client.query('select 1 from tenants t join tenants v on v.compte_id = t.id where t.id = $1 limit 1', [tenantId]);
+      if ((ajoutes.rowCount ?? 0) > 0) return { fait: false, raison: 'compte' } as const;
 
       const identites = (await client.query<{ identity_id: string }>(
         'select distinct identity_id from users where tenant_id = $1 and identity_id is not null', [tenantId],

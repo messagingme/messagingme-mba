@@ -3,6 +3,7 @@ import { OPTIONS_AGENCE, type OptionAgence } from '../../web/lib/partage/options
 import { debiterForfait } from '../agent/credits.pg';
 import type { AuditAction } from '../audit/store.pg';
 import { enTransaction } from '../db/transaction';
+import { DANS_UN_COMPTE_SQL } from '../comptes/sql';
 import { LIGNE_SERVIE_SQL } from './ligne';
 import { gestesDuMois, microEurDe, prixCentimes, type ClientFacture, type EtatDuCompte, type GesteDuMois, type Vendu } from './prix';
 
@@ -167,15 +168,22 @@ export class PgComptesAgenceStore {
   }
 
   /** Ouvre l'agence de cet espace, à son nom, en libre-service. L'espace du client d'une agence n'en devient pas une. */
-  async ouvrir(tenantId: string): Promise<'ouverte' | 'existante' | 'marchand'> {
-    const res = await this.pool.query<{ marchand: boolean; ouverte: boolean }>(
-      `with t as (select id, agence_id, coalesce(nullif(left(btrim(name), 100), ''), 'Agence') as nom from tenants where id = $1 for no key update),
-            neuve as (insert into agences (tenant_id, nom, libre_service) select id, nom, true from t where agence_id is null on conflict (tenant_id) do nothing returning 1)
-       select agence_id is not null as marchand, exists (select 1 from neuve) as ouverte from t`,
-      [tenantId],
-    );
-    const l = res.rows[0];
+  async ouvrir(tenantId: string): Promise<'ouverte' | 'existante' | 'marchand' | 'compte'> {
+    // La ligne se verrouille d'abord, dans sa transaction : le fait « dans un compte » se lit ensuite, pour voir un
+    // rattachement validé pendant l'attente (dans la requête qui verrouille, il garderait l'instantané d'avant).
+    const l = await enTransaction(this.pool, async (client) => {
+      await client.query('select 1 from tenants where id = $1 for no key update', [tenantId]);
+      return (await client.query<{ marchand: boolean; en_compte: boolean; ouverte: boolean }>(
+        `with t as (select e.id, e.agence_id, ${DANS_UN_COMPTE_SQL('e')} as en_compte, coalesce(nullif(left(btrim(e.name), 100), ''), 'Agence') as nom
+                      from tenants e where e.id = $1),
+              neuve as (insert into agences (tenant_id, nom, libre_service) select id, nom, true from t where agence_id is null and not en_compte
+                        on conflict (tenant_id) do nothing returning 1)
+         select agence_id is not null as marchand, en_compte, exists (select 1 from neuve) as ouverte from t`,
+        [tenantId],
+      )).rows[0];
+    });
     if (!l) return 'existante';
-    return l.marchand ? 'marchand' : l.ouverte ? 'ouverte' : 'existante';
+    // Un compte à plusieurs numéros ne devient pas une agence (deux offres distinctes) : ni son premier numéro, ni un numéro ajouté.
+    return l.marchand ? 'marchand' : l.en_compte ? 'compte' : l.ouverte ? 'ouverte' : 'existante';
   }
 }

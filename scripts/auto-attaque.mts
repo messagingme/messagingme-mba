@@ -270,6 +270,8 @@ const FAUSSES_AUTORITES: Readonly<Record<string, unknown>> = {
   opsSuppression: inconnu('opsSuppression'),
   // Les agences (0367) : même session, module à part. Aucune agence n'existe, rien n'est écrit.
   opsAgences: inconnu('opsAgences'),
+  // Les comptes à plusieurs numéros : même session, module à part. Aucun compte n'existe, rien n'est écrit.
+  opsComptes: inconnu('opsComptes'),
   // La duplication d'un scénario entre espaces : même session, module à part. Aucun espace n'existe, rien n'est écrit.
   opsDuplication: inconnu('opsDuplication'),
   // Code dans l'adresse : aucun code ne se résout.

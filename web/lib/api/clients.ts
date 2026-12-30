@@ -5,6 +5,7 @@ import { request } from '../http';
 import type { NomOffre } from '../offre';
 import type { OptionAgence } from '../partage/options-agence';
 import { appelOps } from './compte';
+import type { ApercuDeRattachement, CompteLu, ReponseApercu } from '../partage/comptes';
 
 /**
  * LES CLIENTS D'UNE AGENCE (0367) : la page « Clients » de la console, et l'onglet « Agences » de `/ops`. Les formules gardent
@@ -98,3 +99,14 @@ export const reglerAgenceOps = (sessionOps: string, tenantId: string, corps: Reg
   appelOps(sessionOps, `/ops/agences/${encodeURIComponent(tenantId)}`, { method: 'PUT', corps });
 export const retirerMarqueOps = (sessionOps: string, tenantId: string, note: string): Promise<unknown> =>
   appelOps(sessionOps, `/ops/agences/${encodeURIComponent(tenantId)}/marque/retrait`, { method: 'POST', corps: { note } });
+
+/** Les comptes à plusieurs numéros, dans `/ops` (`src/http/ops-comptes.ts`) : les lire, voir ce qu'un rattachement donnerait, rattacher, détacher. */
+export const lireComptesOps = (sessionOps: string): Promise<{ comptes: CompteLu[] }> => appelOps(sessionOps, '/ops/comptes');
+const numeroDuCompte = (premier: string, espace: string): string => `/ops/comptes/${encodeURIComponent(premier)}/espaces/${encodeURIComponent(espace)}`;
+/** L'aperçu : ce que le compte deviendrait, ou le refus et sa phrase. Le serveur joue le rattachement sans le garder. */
+export const lireApercuCompteOps = (sessionOps: string, premier: string, espace: string): Promise<ReponseApercu> =>
+  appelOps(sessionOps, `/ops/comptes/${encodeURIComponent(premier)}/rattachement?espace=${encodeURIComponent(espace)}`);
+export const rattacherCompteOps = (sessionOps: string, premier: string, espace: string, note: string): Promise<{ apercu: ApercuDeRattachement }> =>
+  appelOps(sessionOps, numeroDuCompte(premier, espace), { method: 'PUT', corps: { note } });
+export const detacherCompteOps = (sessionOps: string, premier: string, espace: string, note: string): Promise<{ ok: boolean }> =>
+  appelOps(sessionOps, numeroDuCompte(premier, espace), { method: 'DELETE', corps: { note } });
