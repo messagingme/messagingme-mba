@@ -256,6 +256,14 @@
     "pt": "Horas de suporte de CSM dedicadas e personalizáveis"
   },
   {
+    "fr": "Puis-je garder mon application WhatsApp Business avec la formule Free ?",
+    "pt": "Posso continuar com o app WhatsApp Business no plano Free?"
+  },
+  {
+    "fr": "Oui. Votre numéro reste dans l’application de votre téléphone et passe aussi par l’API : c’est ce que Meta appelle la coexistence. Vous répondez depuis l’application comme avant, gratuitement, et votre logiciel, votre boutique et votre agent IA écrivent par l’API.",
+    "pt": "Sim. Seu número continua no app do seu celular e também passa pela API: é o que a Meta chama de coexistência. Você responde pelo app como antes, sem custo, e o seu software, a sua loja e o seu agente de IA escrevem pela API."
+  },
+  {
     "fr": "Pourquoi la formule Free n’a-t-elle pas la console ?",
     "pt": "Por que o plano Free não tem o console?"
   },
