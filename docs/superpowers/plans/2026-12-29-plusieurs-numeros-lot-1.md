@@ -155,7 +155,7 @@ Modifiés : `src/offres/offres.ts`, `offre.pg.ts`, `cache.ts`, `refus.ts`, `memb
 
 **Produit.**
 - `MotifBlocage` gagne `'numero_gele'` ; `NumeroGeleError extends NumeroBloqueError` ; `MESSAGE_NUMERO_GELE`
-  (proposé, **à valider par Julien** : « Ce numéro n'est plus couvert par votre formule : rien ne part de ce numéro
+  (validé par Julien le 2026-12-30, comme le message de la pause : « Ce numéro n'est plus couvert par votre formule : rien ne part de ce numéro
   tant qu'elle ne le couvre pas. »).
 - `MetaClientFactoryOpts.numerosGeles: { estGele(phoneNumberId: string): Promise<boolean> }`, **requise** comme ses
   voisines, lue dans `verifierNumero` après le délié et le suspendu. Elle se fabrique par

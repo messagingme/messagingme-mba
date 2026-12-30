@@ -26,8 +26,6 @@ ceci ne peut arriver tant qu'aucun compte n'existe.
   est écarté à la porte.
 - **Mineurs** : la garde d'envoi du gel relit le numéro que la garde de suspension lit déjà (une lecture par numéro et par 5 s, à
   partager) ; le dégel saute son tour si le balayage des abonnements lève dans le même tour.
-- **Deux phrases à faire valider par Julien** : `MESSAGE_NUMERO_GELE` (`src/meta/numero-delie.ts`) et le message de la pause
-  `numero_gele` (`src/campaign/pause.ts`).
 
 ## 🟡 Un message modifié ou supprimé : ce que le lot a laissé (2026-12-29, aucun rouge)
 

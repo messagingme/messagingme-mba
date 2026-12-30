@@ -24,8 +24,7 @@ Solo 2 numéros, Pro 4, Business 10 : une connexion d'IA et une clé pour tous, 
 `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, six lots). Le lot 1 pose le compte, sa formule, son équipe et le gel
 des numéros en trop, sans rien de visible : aucun geste ne compose encore de compte (`documentation.md`, « Le compte » ; récit au journal).
 Reste :
-- le lot 2 (les limites comptées au compte, le geste `/ops` qui réunit des espaces), avec ses préalables écrits dans `todo.md` ;
-- deux phrases à faire valider par Julien : le message du numéro gelé et celui de la campagne en pause.
+- le lot 2 (les limites comptées au compte, le geste `/ops` qui réunit des espaces), avec ses préalables écrits dans `todo.md`.
 
 ## UNE IA PRÉVENUE À CHAQUE MESSAGE REÇU (EN PRODUCTION, OUVERT À LA SANDBOX SEULE)
 
