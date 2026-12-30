@@ -289,6 +289,16 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Solo ansehen',
     },
+    annonce_plusieurs_numeros: {
+      sujet: 'Neu: zwei WhatsApp-Nummern mit Solo, vier mit Pro',
+      corps: [
+        'Guten Tag,',
+        'Sie haben eine zweite WhatsApp-Nummer, für eine andere Stadt oder ein anderes Geschäft? Sie kann jetzt zur ersten dazukommen, in einem einzigen Tarif und ohne Aufpreis.',
+        'Der Solo-Tarif umfasst 2 Nummern und insgesamt 250 Kontakte, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif umfasst 4 Nummern und insgesamt 1.000 Kontakte, für {{prix_pro}} zzgl. MwSt. pro Monat. Jede Nummer behält ihre Unterhaltungen.',
+        'Wählen Sie Ihren Tarif und schreiben Sie uns dann über den Support in der Konsole: Wir verbinden Ihre zweite Nummer für Sie.',
+      ].join('\n\n'),
+      bouton: 'Tarife ansehen',
+    },
     ligne_credit_sur_demande: {
       sujet: 'Ihre WhatsApp-Nachrichten, bezahlt bei Messaging Me',
       corps: [
@@ -405,15 +415,6 @@ export const DE: TraductionsEmails = {
         'Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tageslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
-    },
-    annonce_plafond_appels_mois: {
-      sujet: 'Ab dem {{date}}: {{limite_mois}} Aufrufe pro Monat im Free-Tarif',
-      corps: [
-        'Guten Tag,',
-        'Ab dem {{date}} erlaubt der Free-Tarif {{limite_mois}} Aufrufe unserer API pro Monat. Darüber hinaus werden Aufrufe bis zum 1. des Folgemonats abgelehnt. Die Limits pro Stunde und pro Tag ändern sich nicht.',
-        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_mois_solo}} Aufrufe pro Monat, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tages- oder Monatslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
-      ].join('\n\n'),
-      bouton: 'Zu Solo wechseln',
     },
     limite_appels_mois_80: {
       sujet: 'Sie haben 80 % Ihrer Aufrufe in diesem Monat verbraucht',

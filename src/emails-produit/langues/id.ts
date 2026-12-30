@@ -289,6 +289,16 @@ export const ID: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Lihat Solo',
     },
+    annonce_plusieurs_numeros: {
+      sujet: 'Baru: dua nomor WhatsApp dengan Solo, empat dengan Pro',
+      corps: [
+        'Halo,',
+        'Anda punya nomor WhatsApp kedua, untuk kota lain atau usaha lain? Kini nomor itu bisa bergabung dengan yang pertama, dalam satu paket dan tanpa biaya tambahan.',
+        'Paket Solo mencakup 2 nomor dan total 250 kontak, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mencakup 4 nomor dan total 1.000 kontak, seharga {{prix_pro}} belum termasuk PPN per bulan. Setiap nomor mempertahankan percakapannya.',
+        'Pilih paket Anda, lalu tulis kepada kami dari Dukungan di konsol: kami yang menghubungkan nomor kedua Anda.',
+      ].join('\n\n'),
+      bouton: 'Lihat paket',
+    },
     ligne_credit_sur_demande: {
       sujet: 'Pesan WhatsApp Anda, dibayar di Messaging Me',
       corps: [
@@ -405,15 +415,6 @@ export const ID: TraductionsEmails = {
         'Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian, seharga {{prix_pro}} belum termasuk PPN per bulan.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
-    },
-    annonce_plafond_appels_mois: {
-      sujet: 'Mulai {{date}}, {{limite_mois}} panggilan per bulan di paket Free',
-      corps: [
-        'Halo,',
-        'Mulai {{date}}, paket Free mengizinkan {{limite_mois}} panggilan ke API kami per bulan. Di atas batas itu, panggilan akan ditolak sampai tanggal 1 bulan berikutnya. Batas per jam dan per hari tidak berubah.',
-        'Agar tetap berjalan tanpa gangguan, paket Solo mengizinkan {{limite_mois_solo}} panggilan per bulan, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian maupun bulanan, seharga {{prix_pro}} belum termasuk PPN per bulan.',
-      ].join('\n\n'),
-      bouton: 'Beralih ke Solo',
     },
     limite_appels_mois_80: {
       sujet: 'Anda telah memakai 80 % panggilan bulan ini',

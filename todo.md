@@ -126,7 +126,7 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
 - **La même transition pour le MOIS, à retirer après le 2027-01-01** (2026-12-30) : `plafondDuMoisEnVigueur`,
   `PLAFOND_MOIS_DES_LE` et `appelsDuMoisEnVigueur` (`src/auth/plafond-mois.ts`), les phrases « à partir du 1er janvier
   2027 » de la FAQ (`src/aide/faq.ts`, puis `plugin:generer`, `vitrine:aide`, `vitrine:cas`, `vitrine:langues`) et de la doc
-  (`BORNES.plafondMoisDesLe`, puis `npm run doc:md`), et le modèle `annonce_plafond_appels_mois` une fois envoyé.
+  (`BORNES.plafondMoisDesLe`, puis `npm run doc:md`).
 - 🟡 **Le plafond du mois, les jaunes de sa relecture** (2026-12-30) : mois plein, l'heure et le jour se remplissent encore des
   appels refusés, donc une boucle finit par lire « l'heure » ou « minuit » alors que tout attend le 1er ; le 1er juste après
   minuit, un espace au mois clos plein peut recevoir l'e-mail de l'heure pour celle de 23 h ; `retry-after` du mois dépasse ce

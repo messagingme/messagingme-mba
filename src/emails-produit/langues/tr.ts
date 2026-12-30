@@ -289,6 +289,16 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Solo planını görüntüle',
     },
+    annonce_plusieurs_numeros: {
+      sujet: 'Yeni: Solo planıyla iki, Pro planıyla dört WhatsApp numarası',
+      corps: [
+        'Merhaba,',
+        'Başka bir şehir ya da başka bir iş için ikinci bir WhatsApp numaranız mı var? Artık tek bir planla ve ek ücret olmadan ilk numaranıza eklenebilir.',
+        'Solo planı 2 numarayı ve toplam 250 kişiyi kapsar; aylık KDV hariç {{prix_solo}}. Pro planı 4 numarayı ve toplam 1.000 kişiyi kapsar; aylık KDV hariç {{prix_pro}}. Her numara kendi konuşmalarını korur.',
+        'Planınızı seçin, ardından konsolun Destek sayfasından bize yazın: ikinci numaranızı sizin için biz bağlarız.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
     ligne_credit_sur_demande: {
       sujet: 'WhatsApp mesajlarınızı Messaging Me’ye ödeyin',
       corps: [
@@ -405,15 +415,6 @@ export const TR: TraductionsEmails = {
         'Pro planı saatte {{limite_heure_pro}} çağrıya izin verir ve günlük sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
-    },
-    annonce_plafond_appels_mois: {
-      sujet: '{{date}} tarihinden itibaren Free planında ayda {{limite_mois}} çağrı',
-      corps: [
-        'Merhaba,',
-        '{{date}} tarihinden itibaren Free planı, API’mize ayda {{limite_mois}} çağrıya izin verir. Bu sınırın üzerindeki çağrılar bir sonraki ayın 1’ine kadar reddedilecektir. Saatlik ve günlük sınırlar değişmiyor.',
-        'Kesintisiz devam etmek için Solo planı ayda {{limite_mois_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir, günlük ve aylık sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
-      ].join('\n\n'),
-      bouton: 'Solo planına geç',
     },
     limite_appels_mois_80: {
       sujet: 'Bu ayki çağrılarınızın %80’ini kullandınız',

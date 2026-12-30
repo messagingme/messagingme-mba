@@ -486,11 +486,11 @@ describe('les sept textes des plafonds d’appels', () => {
   });
 });
 
-describe('les cinq textes du plafond du MOIS', () => {
+describe('les quatre textes du plafond du MOIS', () => {
   const valeurs = {
-    espace: 'A', date: '2027-01-01T10:00:00.000Z', limite_mois: '10 000', limite_mois_solo: '50 000', limite_heure_pro: '1 000', prix_solo: '15 €', prix_pro: '49 €', lien_offre: PAGE,
+    espace: 'A', limite_mois: '10 000', limite_mois_solo: '50 000', limite_heure_pro: '1 000', prix_solo: '15 €', prix_pro: '49 €', lien_offre: PAGE,
   };
-  const CLES = ['annonce_plafond_appels_mois', 'limite_appels_mois_80', 'limite_appels_mois_100', 'limite_appels_mois_solo_80', 'limite_appels_mois_solo_100'] as const;
+  const CLES = ['limite_appels_mois_80', 'limite_appels_mois_100', 'limite_appels_mois_solo_80', 'limite_appels_mois_solo_100'] as const;
 
   it('🔴 la limite, le 1er du mois, la formule suivante et son bouton, et AUCUN moyen de rester gratuit', () => {
     for (const cle of CLES) {
@@ -509,14 +509,6 @@ describe('les cinq textes du plafond du MOIS', () => {
       }
       expect(m.textes.fr.bouton?.libelle, cle).toBe(solo ? 'Voir les offres' : 'Passer en Solo');
     }
-  });
-
-  it('🔴 l’annonce, mot pour mot', () => {
-    const m = modeleDe('annonce_plafond_appels_mois')!;
-    const r = rendre(m, m.textes.fr, valeurs, 'fr');
-    expect(r.sujet).toBe('À partir du 1er janvier 2027, 10 000 appels par mois en offre Free');
-    expect(r.text).toContain('l’offre Free permet 10 000 appels à notre API par mois. Au-delà, les appels seront refusés jusqu’au 1er du mois suivant. Les limites par heure et par jour ne changent pas.');
-    expect(r.text).toMatch(/Pour continuer sans interruption, la formule Solo permet 50 000 appels par mois, pour 15\s€ HT par mois\. L’offre Pro en permet 1 000 par heure/);
   });
 
   it('🔴 le balayage passe à chaque modèle toutes ses variables, sauf les prix', async () => {

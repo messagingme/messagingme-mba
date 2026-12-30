@@ -7888,8 +7888,7 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   `quota_exceeded`, `limite: 'appelsMois'`, `x-monthly-*`, `Retry-After` jusqu'au 1er ; sur `/mcp`, `refuse: 'mois'` dans
   l'état du jour, qui porte aussi `maxMois` et `consommeMois` (une formule qui a un mois a un jour, `tests/offres.test.ts`).
   `API_PLAFOND_JOUR=0` l'éteint avec le jour. E-mails `limite_appels_mois_80` et `_100` et leurs jumeaux du Solo, un de
-  chaque par mois ; 🔴 le mois atteint, ceux du jour et de l'heure ne partent plus. `annonce_plafond_appels_mois` ne part
-  que d'un script.
+  chaque par mois ; 🔴 le mois atteint, ceux du jour et de l'heure ne partent plus.
 - 🔴 **Des outils répondent MÊME plafond atteint** (`OUTILS_OUVERTS_AU_PLAFOND`, `src/mcp/serveur.ts`) : `get_plan`,
   `subscribe_pro`, `get_billing` et `contact_support`, que l'heure, le jour ou le mois refuse. Ce sont les seuls gestes qui
   débloquent l'espace ; leur résultat redit le refus. La route et `tools/call` lisent la même règle (`plafondQuiRefuse`).

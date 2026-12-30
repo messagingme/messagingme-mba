@@ -1044,6 +1044,39 @@ export const CATALOGUE = [
     },
   },
   {
+    // L'ANNONCE DE PLUSIEURS NUMÉROS SOUS UNE FORMULE (demande de Julien du 2026-12-30, texte et liste validés par lui) : une seule
+    // fois, aux administrateurs des espaces en Free qui ont un numéro, par un script ponctuel, jamais par le produit. 🔴 Elle ne
+    // parle ni des appels d'API ni des suppressions de contacts. Ses chiffres sont ceux de la grille (`tests/emails-produit.test.ts`).
+    cle: 'annonce_plusieurs_numeros',
+    categorie: 'commercial',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Annonce de plusieurs numéros par formule',
+    quand: 'Une seule fois, aux administrateurs des espaces en Free qui ont un numéro WhatsApp, par un script lancé après l’accord de Julien sur le texte et la liste.',
+    variables: { prix_solo: PRIX_SOLO_MOIS, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Nouveau : deux numéros WhatsApp avec la formule Solo, quatre avec la Pro',
+        corps: 'Bonjour,\n\n'
+          + 'Vous avez un deuxième numéro WhatsApp, pour une autre ville ou une autre activité ? Il peut maintenant rejoindre le premier, sous '
+          + 'une seule formule et sans supplément.\n\n'
+          + 'La formule Solo couvre 2 numéros et 250 contacts en tout, pour {{prix_solo}} HT par mois. La formule Pro couvre 4 numéros et 1 000 '
+          + 'contacts en tout, pour {{prix_pro}} HT par mois. Chaque numéro garde ses conversations.\n\n'
+          + 'Choisissez votre formule, puis écrivez-nous depuis le Support : nous relions votre deuxième numéro pour vous.',
+        bouton: { libelle: 'Voir les formules', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'New: two WhatsApp numbers with Solo, four with Pro',
+        corps: 'Hello,\n\n'
+          + 'Do you have a second WhatsApp number, for another city or another business? It can now join the first one, under a single plan and '
+          + 'at no extra cost.\n\n'
+          + 'The Solo plan covers 2 numbers and 250 contacts in total, for {{prix_solo}} excl. VAT a month. The Pro plan covers 4 numbers and '
+          + '1,000 contacts in total, for {{prix_pro}} excl. VAT a month. Each number keeps its own conversations.\n\n'
+          + 'Choose your plan, then write to us from the Support page: we connect your second number for you.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
     // Le même moment HORS VENTE (décision de Julien du 2026-11-06, « dès maintenant, sur demande ») : l'option ne se prend pas
     // en ligne, elle se demande au Support. Le même prix et la même catégorie que l'e-mail de vente.
     cle: 'ligne_credit_sur_demande',
@@ -1388,37 +1421,7 @@ export const CATALOGUE = [
     },
   },
   // LE PLAFOND DU MOIS (décision de Julien du 2026-12-30, plan `docs/superpowers/plans/2026-12-30-plafond-appels-mois.md`) : les
-  // mêmes règles de texte que le jour et l'heure. L'annonce est la même pour tous et dit que les autres limites ne changent pas.
-  {
-    cle: 'annonce_plafond_appels_mois',
-    categorie: 'service',
-    aide: LIGNES_AIDE.offre,
-    nom: 'Annonce du plafond d’appels par mois',
-    quand: 'Une seule fois, aux administrateurs des espaces Free dont les appels dépassent le plafond du mois à leur rythme actuel, par un script lancé après l’accord de Julien sur le texte et la liste.',
-    variables: {
-      date: { description: 'Le jour où le plafond du mois s’applique', forme: 'date', exemple: '2027-01-01T10:00:00.000Z' },
-      limite_mois: LIMITE_APPELS_MOIS, limite_mois_solo: LIMITE_APPELS_MOIS_SOLO, prix_solo: PRIX_SOLO_MOIS,
-      limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE,
-    },
-    textes: {
-      fr: {
-        sujet: 'À partir du {{date}}, {{limite_mois}} appels par mois en offre Free',
-        corps: 'Bonjour,\n\n'
-          + 'À partir du {{date}}, l’offre Free permet {{limite_mois}} appels à notre API par mois. Au-delà, les appels seront refusés jusqu’au '
-          + '1er du mois suivant. Les limites par heure et par jour ne changent pas.\n\n'
-          + 'Pour continuer sans interruption, la formule Solo permet {{limite_mois_solo}} appels par mois, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour ni par mois, pour {{prix_pro}} HT par mois.',
-        bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
-      },
-      en: {
-        sujet: 'From {{date}}, {{limite_mois}} API calls a month on the Free plan',
-        corps: 'Hello,\n\n'
-          + 'From {{date}}, the Free plan allows {{limite_mois}} calls to our API a month. Beyond that, calls will be refused until the 1st of '
-          + 'the following month. The hourly and daily limits do not change.\n\n'
-          + 'To carry on without interruption, the Solo plan allows {{limite_mois_solo}} calls a month, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily or monthly limit, for {{prix_pro}} excl. VAT a month.',
-        bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
-      },
-    },
-  },
+  // mêmes règles de texte que le jour et l'heure. Aucune annonce : écartée par Julien le même jour.
   {
     cle: 'limite_appels_mois_80',
     categorie: 'service',

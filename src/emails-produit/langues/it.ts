@@ -289,6 +289,16 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Vedi il piano Solo',
     },
+    annonce_plusieurs_numeros: {
+      sujet: 'Novità: due numeri WhatsApp con il piano Solo, quattro con il Pro',
+      corps: [
+        'Buongiorno,',
+        'Ha un secondo numero WhatsApp, per un’altra città o un’altra attività? Ora può aggiungersi al primo, con un solo piano e senza costi aggiuntivi.',
+        'Il piano Solo comprende 2 numeri e 250 contatti in tutto, a {{prix_solo}} al mese, IVA esclusa. Il piano Pro comprende 4 numeri e 1.000 contatti in tutto, a {{prix_pro}} al mese, IVA esclusa. Ogni numero mantiene le sue conversazioni.',
+        'Scelga il suo piano, poi ci scriva dalla pagina Assistenza della console: colleghiamo noi il suo secondo numero.',
+      ].join('\n\n'),
+      bouton: 'Vedi i piani',
+    },
     ligne_credit_sur_demande: {
       sujet: 'I suoi messaggi WhatsApp, pagati presso Messaging Me',
       corps: [
@@ -405,15 +415,6 @@ export const IT: TraductionsEmails = {
         'Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero, a {{prix_pro}} al mese, IVA esclusa.',
       ].join('\n\n'),
       bouton: 'Vedi i piani',
-    },
-    annonce_plafond_appels_mois: {
-      sujet: 'Dal {{date}}, {{limite_mois}} chiamate al mese nel piano Free',
-      corps: [
-        'Buongiorno,',
-        'Dal {{date}}, il piano Free consente {{limite_mois}} chiamate alla nostra API al mese. Oltre questo limite, le chiamate saranno rifiutate fino al giorno 1 del mese successivo. I limiti orari e giornalieri non cambiano.',
-        'Per continuare senza interruzioni, il piano Solo consente {{limite_mois_solo}} chiamate al mese, a {{prix_solo}} al mese, IVA esclusa. Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero né mensile, a {{prix_pro}} al mese, IVA esclusa.',
-      ].join('\n\n'),
-      bouton: 'Passa a Solo',
     },
     limite_appels_mois_80: {
       sujet: 'Ha usato l’80 % delle chiamate del mese',

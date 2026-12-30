@@ -10,6 +10,9 @@ import { CLE_APPAREIL, FILMS, TELEPHONE } from '../src/emails-produit/films';
 import { creerTravailEmail, DELAIS_REESSAI_MS, reprendreLesEnvois, type DepsTravailEmail } from '../src/emails-produit/envoi';
 import type { EnvoiAFaire } from '../src/emails-produit/store.pg';
 import { ResendError } from '../src/support/resend';
+import { texteDOrigine } from '../src/emails-produit/traductions';
+import { DROITS } from '../src/offres/offres';
+import { LANGUES as LANGUES_DES_PERSONNES } from '../web/lib/partage/langues';
 
 /**
  * LES E-MAILS DU PRODUIT (lot 7, spec `docs/superpowers/specs/2026-10-14-emails-produit-design.md`) : le catalogue, le
@@ -187,6 +190,28 @@ describe('le rendu', () => {
         expect(`${r.sujet}${r.text}${r.html}`, `${mod.cle} ${l}`).not.toMatch(/\{\{|\}\}/);
       }
     }
+  });
+});
+
+describe('l’annonce de plusieurs numéros par formule', () => {
+  const m = modeleDe('annonce_plusieurs_numeros')!;
+
+  it('🔴 le texte validé par Julien, mot pour mot, et commercial (la désinscription est respectée)', () => {
+    const r = rendre(m, m.textes.fr, { espace: 'A', prix_solo: '15 €', prix_pro: '49 €', lien_offre: 'https://c/offre' }, 'fr');
+    expect(m.categorie).toBe('commercial');
+    expect(r.sujet).toBe('Nouveau : deux numéros WhatsApp avec la formule Solo, quatre avec la Pro');
+    expect(r.text).toContain('Il peut maintenant rejoindre le premier, sous une seule formule et sans supplément.');
+    expect(r.text).toMatch(/La formule Solo couvre 2 numéros et 250 contacts en tout, pour 15\s€ HT par mois\. La formule Pro couvre 4 numéros et 1 000 contacts en tout, pour 49\s€ HT par mois\. Chaque numéro garde ses conversations\./);
+    expect(r.text).toContain('Choisissez votre formule, puis écrivez-nous depuis le Support : nous relions votre deuxième numéro pour vous.');
+  });
+
+  it.each(LANGUES_DES_PERSONNES)('🔴 en %s : les numéros et les contacts de la grille, et rien sur les appels d’API ni sur les suppressions', (l) => {
+    const { texte } = texteDOrigine(m, l);
+    const nombres = (texte.corps.replace(/\{\{\w+\}\}/g, '').match(/\d+(?:[.,\s]\d{3})?/g) ?? []).map((n) => Number(n.replace(/\D/g, '')));
+    const { solo, pro } = DROITS;
+    // L'arabe écrit « deux numéros » au duel, sans chiffre.
+    expect(nombres).toEqual([...(l === 'ar' ? [] : [solo.limites.numeros]), solo.limites.contacts, pro.limites.numeros, pro.limites.contacts]);
+    expect(texte.corps).not.toMatch(/\bAPI\b|MCP|appels|supprim|calls|delet/i);
   });
 });
 

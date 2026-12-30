@@ -289,6 +289,16 @@ export const PT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Ver o plano Solo',
     },
+    annonce_plusieurs_numeros: {
+      sujet: 'Novidade: dois números de WhatsApp com o plano Solo, quatro com o Pro',
+      corps: [
+        'Olá,',
+        'Você tem um segundo número de WhatsApp, para outra cidade ou outra atividade? Agora ele pode se juntar ao primeiro, em um único plano e sem custo adicional.',
+        'O plano Solo cobre 2 números e 250 contatos no total, por {{prix_solo}} sem impostos por mês. O plano Pro cobre 4 números e 1.000 contatos no total, por {{prix_pro}} sem impostos por mês. Cada número mantém suas conversas.',
+        'Escolha seu plano e depois escreva para nós pelo Suporte do console: nós conectamos o seu segundo número para você.',
+      ].join('\n\n'),
+      bouton: 'Ver os planos',
+    },
     ligne_credit_sur_demande: {
       sujet: 'Suas mensagens do WhatsApp, pagas na Messaging Me',
       corps: [
@@ -405,15 +415,6 @@ export const PT: TraductionsEmails = {
         'O plano Pro permite {{limite_heure_pro}} por hora, sem limite diário, por {{prix_pro}} sem impostos por mês.',
       ].join('\n\n'),
       bouton: 'Ver os planos',
-    },
-    annonce_plafond_appels_mois: {
-      sujet: 'A partir de {{date}}, {{limite_mois}} chamadas por mês no plano Free',
-      corps: [
-        'Olá,',
-        'A partir de {{date}}, o plano Free permite {{limite_mois}} chamadas à nossa API por mês. Acima desse limite, as chamadas serão recusadas até o dia 1º do mês seguinte. Os limites por hora e por dia não mudam.',
-        'Para continuar sem interrupção, o plano Solo permite {{limite_mois_solo}} chamadas por mês, por {{prix_solo}} sem impostos por mês. O plano Pro permite {{limite_heure_pro}} por hora, sem limite diário nem mensal, por {{prix_pro}} sem impostos por mês.',
-      ].join('\n\n'),
-      bouton: 'Passar para o Solo',
     },
     limite_appels_mois_80: {
       sujet: 'Você usou 80 % das suas chamadas do mês',
