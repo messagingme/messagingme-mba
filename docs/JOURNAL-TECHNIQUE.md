@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le site en allemand (lot 4 des neuf langues)
+
+133 pages sous `/de/`, centre d'aide compris, générées depuis le français. L'Allemagne, l'Autriche et le Liechtenstein y arrivent par leur
+pays, la Suisse et le Luxembourg par la langue du navigateur.
+
+- **Même méthode que l'espagnol**, avec les dictionnaires espagnols et portugais réunis comme liste des textes à traduire : 7 603 entrées.
+- **Les graphies composées viennent de la console** (`WhatsApp Business-App`, `Meta Business-Konto`) et se posent à l'assemblage, pas à la relecture.
+- **Les prix de Meta donnés en exemple sont ceux de l'Allemagne**, plus élevés qu'en France (0,1131 € un message marketing, 0,0456 € une réponse).
+
 ## 2026-12-30 : le site en espagnol (lot 3 des neuf langues)
 
 133 pages sous `/es/`, centre d'aide compris, générées depuis le français ; l'Espagne et l'Amérique hispanophone y arrivent par leur pays.

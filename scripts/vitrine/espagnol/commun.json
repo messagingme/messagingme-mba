@@ -95,5 +95,8 @@
   {"fr":"Developers","es":"Desarrolladores"},
   {"fr":"Billing","es":"Facturación"},
   {"fr":"E-mail","es":"Correo"},
-  {"fr":"Contre&nbsp;:","es":"Inconveniente:"}
+  {"fr":"Contre&nbsp;:","es":"Inconveniente:"},
+  {"contexte":"data-vide=\"Message\"","es":"data-vide=\"Mensaje\""},
+  {"contexte":"data-compte=\"{n} situations sur {total}\"","es":"data-compte=\"{n} de {total} situaciones\""},
+  {"contexte":"<b>1 180</b>","es":"<b>1180</b>"}
 ]

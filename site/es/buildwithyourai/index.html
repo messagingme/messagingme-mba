@@ -13,6 +13,7 @@
 <link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/buildwithyourai/">
 <link rel="alternate" hreflang="pt-BR" href="https://app.messagingme.fr/pt/buildwithyourai/">
 <link rel="alternate" hreflang="es" href="https://app.messagingme.fr/es/buildwithyourai/">
+<link rel="alternate" hreflang="de" href="https://app.messagingme.fr/de/buildwithyourai/">
 <link rel="alternate" hreflang="x-default" href="https://app.messagingme.fr/buildwithyourai/">
 <meta property="og:url" content="https://app.messagingme.fr/es/buildwithyourai/">
 <meta property="og:type" content="website">
@@ -222,6 +223,7 @@
           <li><a class="langue" href="/en/buildwithyourai/" hreflang="en" lang="en"><svg aria-hidden="true"><use href="#drapeau-uk"/></svg>English</a></li>
           <li><a class="langue" href="/pt/buildwithyourai/" hreflang="pt-BR" lang="pt-BR"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>Português</a></li>
           <li><span class="langue" aria-current="true" lang="es"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#C60B1E"/><rect y="3.5" width="20" height="7" fill="#FFC400"/></svg>Español<span class="coche" aria-hidden="true">✓</span></span></li>
+          <li><a class="langue" href="/de/buildwithyourai/" hreflang="de" lang="de"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#000"/><rect y="4.67" width="20" height="4.67" fill="#D00"/><rect y="9.33" width="20" height="4.67" fill="#FFCE00"/></svg>Deutsch</a></li>
         </ul>
       </details>
       <a class="burger-ligne" href="https://console.messagingme.app/login?src=site-connexion&lang=es">Iniciar sesión</a>
@@ -328,6 +330,7 @@
           <li><a class="langue" href="/en/buildwithyourai/" hreflang="en" lang="en"><svg aria-hidden="true"><use href="#drapeau-uk"/></svg>English</a></li>
           <li><a class="langue" href="/pt/buildwithyourai/" hreflang="pt-BR" lang="pt-BR"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>Português</a></li>
           <li><span class="langue" aria-current="true" lang="es"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#C60B1E"/><rect y="3.5" width="20" height="7" fill="#FFC400"/></svg>Español<span class="coche" aria-hidden="true">✓</span></span></li>
+          <li><a class="langue" href="/de/buildwithyourai/" hreflang="de" lang="de"><svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#000"/><rect y="4.67" width="20" height="4.67" fill="#D00"/><rect y="9.33" width="20" height="4.67" fill="#FFCE00"/></svg>Deutsch</a></li>
         </ul>
       </details>
       <a class="bouton bouton-plein nav-demarrer" href="/es/empezar/">Empezar</a>
@@ -735,10 +738,10 @@ const envoi = await api.POST('/v1/sends', {
            src/stripe/abonnement.ts) : tests/vitrine-developpeurs.test.ts les compare. -->
       <ul class="dev-grille">
         <li><strong><span data-offre="base.envois-modeles-mois">1000</span> plantillas</strong> enviadas al mes</li>
-        <li><strong><span data-offre="base.contacts">100</span> contactos</strong>incluidos los que le escriben</li>
-        <li><strong><span data-offre="base.utilisateurs">1</span> usuario</strong>para construir su app</li>
-        <li><strong>Su número</strong>o un número proporcionado por <span data-offre="numero.prix-mois">3,50</span>&nbsp;€ al mes</li>
-        <li><strong>La IA, según el uso</strong>con un crédito de prepago, <span data-offre="credit.offert-euros">1</span>&nbsp;€ de regalo al conectar el primer número</li>
+        <li><strong><span data-offre="base.contacts">100</span> contactos</strong> incluidos los que le escriben</li>
+        <li><strong><span data-offre="base.utilisateurs">1</span> usuario</strong> para construir su app</li>
+        <li><strong>Su número</strong> o un número proporcionado por <span data-offre="numero.prix-mois">3,50</span>&nbsp;€ al mes</li>
+        <li><strong>La IA, según el uso</strong> con un crédito de prepago, <span data-offre="credit.offert-euros">1</span>&nbsp;€ de regalo al conectar el primer número</li>
       </ul>
       <p class="dev-pro"><strong>Pro, <span data-offre="pro.prix-mois">49</span>&nbsp;€ al mes</strong>: envíos ilimitados, <span data-offre="pro.contacts">1000</span> contactos, incluidos quienes le escriben, <span data-offre="pro.utilisateurs">3</span> usuarios, número proporcionado incluido.</p>
       <p class="f-note">Meta factura algunos mensajes directamente a su empresa, según <a href="https://developers.facebook.com/docs/whatsapp/pricing">sus tarifas</a>, salvo con la línea de crédito (plan Pro o Business), prepagada en Messaging Me.</p>

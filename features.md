@@ -26,7 +26,7 @@ répondre en parallèle, comme secours et pour toutes les adresses déjà distri
 webhook Meta, MCP). Rien de ce qui a été envoyé à un client ne cesse de fonctionner.
 
 ✅ **La vitrine existe en anglais** (2026-10-16) : chaque page a sa jumelle sous `app.messagingme.fr/en/`
-(`/en/features/…`, `/en/contact/`), et le menu des langues de l'en-tête (une planète, qui ouvre la liste Français, English, Português, Español,
+(`/en/features/…`, `/en/contact/`), et le menu des langues de l'en-tête (une planète, qui ouvre la liste Français, English, Português, Español, Deutsch,
 la langue courante cochée) mène à la jumelle de la page affichée. Les chiffres et les opérateurs restent ceux de la France. Le formulaire de contact anglais
 répond en anglais (ses erreurs, sa page de remerciement), et l'équipe reçoit la demande avec la mention de la langue.
 Les liens vers le site institutionnel, qui n'existe qu'en français, le disent (« in French »). Les films (ceux de
@@ -76,7 +76,7 @@ le clic de l'administrateur avant l'envoi. Les étapes commencent par « Votre I
 phrase à dire), avant Claude Code et Codex. Une section nouvelle, « Votre IA travaille seule ? Confiez-lui WhatsApp », nomme
 Hermes, Muse, OpenClaw et Manus, et dit ce que l'IA fait sans vous, ce qui attend un clic et ce que l'on garde. La liste
 « Ce que vous pouvez construire » dit « votre IA », sauf Shopify et la clé rangée dans le `.env`, qui passent par le
-terminal. En français, en anglais, en portugais et en espagnol.
+terminal. En français, en anglais, en portugais, en espagnol et en allemand.
 
 ✅ **La vitrine a ses pages de cas d'usage** (2026-10-20) : la page chapeau « SaaS et app builders »
 (`app.messagingme.fr/solutions/saas-et-app-builders/`, jumelle `/en/solutions/saas-and-app-builders/`) les rassemble.
@@ -166,8 +166,8 @@ réception y est annoncé avant d'exister (décision de Julien, « on anticipe �
 l'accueil, dont la grille garde six fonctionnalités.
 
 ✅ **La vitrine a ses outils gratuits** (2026-12-15), dans la cascade « Outils gratuits » de Ressources et sur leur page
-`/outils/` (`/en/tools/`, `/pt/ferramentas/`, `/es/herramientas/`), en français, en
-anglais, en portugais du Brésil et en espagnol, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
+`/outils/` (`/en/tools/`, `/pt/ferramentas/`, `/es/herramientas/`, `/de/tools/`), en français, en
+anglais, en portugais du Brésil, en espagnol et en allemand, sans inscription et calculés dans le navigateur. Le générateur de lien WhatsApp (`/outils/lien-whatsapp/`) donne
 le lien wa.me d'un numéro avec un message déjà écrit, son QR code en PNG ou SVG et le code d'une bulle à coller sur un
 site, au choix de six icônes, avec la mention « Propulsé par Messaging Me » qui ramène à l'outil ; deux pages le
 présentent sous d'autres recherches (QR code WhatsApp, widget WhatsApp). Le numéro se tape derrière une
@@ -282,7 +282,7 @@ posent les mêmes questions.
 Lauréat French Assurtech 2026, sur des pastilles blanches (gabarits `scripts/vitrine/pied.<langue>.html`).
 
 ✅ **Notre site s'ouvre dans la langue du pays du visiteur** (2026-12-29, plan `2026-12-29-vitrine-neuf-langues.md`) : français,
-anglais, portugais ou espagnol selon le pays ; en Belgique, en Suisse, au Luxembourg, au Canada et au Cameroun, le navigateur départage. La
+anglais, portugais, espagnol ou allemand selon le pays ; en Belgique, en Suisse, au Luxembourg, au Canada et au Cameroun, le navigateur départage. La
 planète change de langue, et ce choix est retenu un an. Une adresse déjà dans une autre langue que le français ne change jamais.
 
 ✅ **Free et Pro, sans article, sur toute la vitrine française** (2026-10-30, Julien : « c'est Free ou Pro, ou formule
@@ -341,6 +341,11 @@ compris (`/es/ayuda/`), dans un espagnol commun à l'Espagne et à l'Amérique l
 hispanophone y arrivent d'elles-mêmes. L'aide cite les écrans par leur nom dans la console espagnole ; les captures et les films
 restent ceux de l'anglais. Le formulaire, le livre blanc, les cookies et la page 404 répondent en espagnol, le simulateur de coûts
 s'ouvre sur l'Espagne, et les liens d'aide de la console et de nos e-mails en espagnol mènent à ces pages.
+
+✅ **Notre site parle allemand** (2026-12-30, même plan) : sous `/de/`, tout le site, centre d'aide compris (`/de/hilfe/`), au
+vouvoiement (« Sie »), comme la console. L'Allemagne, l'Autriche et le Liechtenstein y arrivent d'eux-mêmes ; en Suisse et au
+Luxembourg, la langue du navigateur décide. Les prix de Meta donnés en exemple sont ceux de l'Allemagne, le simulateur de coûts s'ouvre
+sur elle, et les liens d'aide de la console et de nos e-mails en allemand mènent à ces pages. Les captures et les films restent en anglais.
 
 ## Navigation (trois onglets en haut, barre latérale par onglet)
 

@@ -47,6 +47,11 @@ export function verifierLangue(cle: CleTraduite): void {
       expect(ENTREES.filter((e) => !servies.has(e)).map((e) => ('fr' in e ? e.fr : e.contexte))).toEqual([]);
     });
 
+    it('aucun mot n’est collé au gras ou au lien voisin : le français « l’<b>avis », lui, se passe d’espace (2026-12-30)', () => {
+      const colle = /\p{L}<(?:\/(?:strong|b|a|em)|(?:strong|b|a|em)(?: [^>]*)?)>\p{L}.{0,30}/u;
+      for (const p of siennes()) expect(lire(p).replace(/<(script|style|svg)\b[\s\S]*?<\/\1>/g, ' ').match(colle)?.[0], p).toBeUndefined();
+    });
+
     it('garde de la garde : une phrase française ajoutée sans son entrée est vue', () => {
       const fr = '/chatbot-whatsapp/';
       const retouchee = lire(fichier(fr)).replace('</main>', '<p>Une phrase neuve pour vos clients.</p></main>');

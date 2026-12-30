@@ -343,5 +343,8 @@
   {
     "fr": "Message",
     "pt": "Mensagem"
-  }
+  },
+  {"contexte":"data-vide=\"Message\"","pt":"data-vide=\"Mensagem\""},
+  {"contexte":"data-compte=\"{n} situations sur {total}\"","pt":"data-compte=\"{n} de {total} situações\""},
+  {"contexte":"<b>1 180</b>","pt":"<b>1.180</b>"}
 ]

@@ -1,0 +1,14 @@
+[
+  {"contexte":"<a href=\"https://www.messagingme.fr/politique-de-confidentialite-messaging-me/\">Politique de confidentialité</a>","de":"<a href=\"https://www.messagingme.fr/en/politique-de-confidentialite-messaging-me/\" hreflang=\"en\">Datenschutzerklärung</a>"},
+  {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">","de":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/contact\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"de\">"},
+  {"contexte":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">","de":"<form class=\"c-form\" id=\"formulaire\" action=\"https://api.messagingme.app/vitrine/livre-blanc\" method=\"post\">\n      <input type=\"hidden\" name=\"langue\" value=\"de\">"},
+  {"contexte":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/livre-blanc-recruter-sur-whatsapp.pdf\" download>","de":"<a class=\"bouton bouton-plein\" href=\"/livre-blanc/whatsapp-education/white-paper-recruiting-on-whatsapp.pdf\" hreflang=\"en\" download>"},
+  {"contexte":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Bonjour%2C%20je%20viens%20du%20livre%20blanc%20Recruter%20sur%20WhatsApp\">","de":"<a class=\"bouton bouton-vert\" href=\"https://wa.me/33525680250?text=Guten%20Tag%2C%20ich%20habe%20das%20White%20Paper%20Recruiting%20on%20WhatsApp%20gelesen\">"},
+  {"contexte":"<label for=\"lb-fonction\">Fonction</label>","de":"<label for=\"lb-fonction\">Position</label>"},
+  {"contexte":"/img/partage/developpeurs.jpg","de":"/img/partage/developers-en.jpg"},
+  {"contexte":"data-progression=\"Question {n} sur 9 au plus\" data-max=\"9\" data-fin=\"Votre chemin\"","de":"data-progression=\"Frage {n} von höchstens 9\" data-max=\"9\" data-fin=\"Ihr Weg\""},
+  {"contexte":"data-progression=\"Question {n} sur 7 au plus\" data-max=\"7\" data-fin=\"Votre chemin\"","de":"data-progression=\"Frage {n} von höchstens 7\" data-max=\"7\" data-fin=\"Ihr Weg\""},
+  {"contexte":"</svg>Campagnes et scénarios</span> Vos campagnes ouvrent des conversations. Vos scénarios y répondent.</h1>","de":"</svg>Kampagnen und Szenarien</span> Ihre Kampagnen eröffnen Unterhaltungen. Ihre Szenarien antworten darauf.</h1>"},
+  {"contexte":"</svg>Inbox partagée</span> Une seule Inbox pour toute votre équipe.</h1>","de":"</svg>Gemeinsame Inbox</span> Eine einzige Inbox für Ihr ganzes Team.</h1>"},
+  {"contexte":"</svg>Intégrations</span> Messaging Me se branche aux outils que vous utilisez déjà.</h1>","de":"</svg>Integrationen</span> Messaging Me verbindet sich mit den Tools, die Sie schon nutzen.</h1>"}
+]

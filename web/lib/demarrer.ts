@@ -54,6 +54,15 @@ export const BRANCHER_SON_IA = {
     '',
     'El plan Free es gratuito, sin límite de tiempo, para 100 contactos; Meta cobra sus mensajes aparte. Es la API oficial de WhatsApp, para el número de una empresa: este conector no lee una cuenta personal de WhatsApp. En Claude Code y en Codex, un plugin conecta el mismo servidor y guía cada paso.',
   ],
+  de: [
+    'Verbinden Sie Ihre KI (ChatGPT, Claude, Codex, Cursor, Mistral, Perplexity oder jede andere, die einen MCP-Konnektor annimmt):',
+    '',
+    `1. Fügen Sie den MCP-Konnektor \`${ADRESSE_MCP}\` hinzu. Nichts zu installieren, kein Schlüssel zu erstellen.`,
+    '2. Autorisieren Sie ihn: Im Browser öffnet sich eine Seite, mit Google, Ihrer E-Mail-Adresse oder einem Passwort. Noch kein Konto? Ihr Arbeitsbereich wird dabei kostenlos erstellt.',
+    '3. Sagen Sie „Verbinde meine WhatsApp-Nummer“: Ihre KI gibt Ihnen einen Link, Sie öffnen ihn und folgen dem Fenster von Meta.',
+    '',
+    'Der Free-Tarif ist kostenlos und zeitlich unbegrenzt, für 100 Kontakte; Meta berechnet Ihre Nachrichten separat. Es ist die offizielle WhatsApp API, für die Nummer eines Unternehmens: Dieser Konnektor liest kein privates WhatsApp-Konto. In Claude Code und Codex verbindet ein Plugin denselben Server und führt durch jeden Schritt.',
+  ],
 } as const;
 
 /**

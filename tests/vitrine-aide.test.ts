@@ -207,7 +207,8 @@ describe('le centre d’aide de la vitrine', () => {
       // Dans le menu, l'aide s'appelle « Comment utiliser Messaging Me » (2026-12-16) ; le pied de page garde « Aide ».
       const [adresse, nom, ressources, menuNom] = chemin.startsWith('en/') ? ['/en/help/', 'Help', 'Resources', 'How to use Messaging&nbsp;Me']
         : chemin.startsWith('pt/') ? ['/pt/ajuda/', 'Ajuda', 'Recursos', 'Como usar a Messaging&nbsp;Me']
-        : chemin.startsWith('es/') ? ['/es/ayuda/', 'Ayuda', 'Recursos', 'Cómo usar Messaging&nbsp;Me'] : ['/aide/', 'Aide', 'Ressources', 'Comment utiliser Messaging&nbsp;Me'];
+        : chemin.startsWith('es/') ? ['/es/ayuda/', 'Ayuda', 'Recursos', 'Cómo usar Messaging&nbsp;Me']
+        : chemin.startsWith('de/') ? ['/de/hilfe/', 'Hilfe', 'Ressourcen', 'So nutzen Sie Messaging&nbsp;Me'] : ['/aide/', 'Aide', 'Ressources', 'Comment utiliser Messaging&nbsp;Me'];
       const entete = html.match(/<header class="cadre entete">[\s\S]*?<\/header>/)?.[0] ?? '';
       const pied = html.match(/<footer class="pied">[\s\S]*?<\/footer>/)?.[0] ?? '';
       // Les menus portent des entrées en cascade, des `details` eux aussi (2026-11-18) : le menu se coupe à SA fermeture,

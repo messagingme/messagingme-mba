@@ -2672,3 +2672,6 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .csm-ecran{display:block;width:100%;height:auto;filter:drop-shadow(0 34px 48px rgb(0 2 20 / .6))}
 .agences-duo .csm-phrases{margin:0;flex-direction:column;align-items:flex-end}
 @media (max-width:960px){.agences-duo .csm-phrases{align-items:flex-start}}
+
+/* Les mots composés allemands (« Unterauftragsverarbeiter ») sont plus larges qu'un téléphone : un titre s'y coupe, avec la césure de la langue. */
+@media (max-width:640px){:lang(de) :is(h1,h2,h3){hyphens:auto;overflow-wrap:anywhere}}

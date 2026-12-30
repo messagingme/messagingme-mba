@@ -132,7 +132,31 @@ const TEXTES: Readonly<Record<LangueTableau, TextesTableau>> = {
       rest_of_latin_america: 'Otros países de América Latina (Ecuador, Costa Rica, Uruguay…)',
       other: 'Todos los demás países',
     },
+  },  de: {
+    titres: ['Land des Empfängers', 'Marketing', 'Utility, Authentifizierung, Antwort', 'Preis pro Nachricht in Euro, Basistarif von Meta, gültig ab dem'],
+    mois: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+    date: (j, mois, a) => `${j}. ${mois} ${a}`,
+    pays: {
+      AR: 'Argentinien', BD: 'Bangladesch', BR: 'Brasilien', CL: 'Chile', CO: 'Kolumbien',
+      EG: 'Ägypten', FR: 'Frankreich', DE: 'Deutschland', HK: 'Hongkong', HU: 'Ungarn',
+      IN: 'Indien', ID: 'Indonesien', IL: 'Israel', IQ: 'Irak', IT: 'Italien',
+      KZ: 'Kasachstan', KW: 'Kuwait', MY: 'Malaysia', MX: 'Mexiko', MA: 'Marokko',
+      NP: 'Nepal', NL: 'Niederlande', NG: 'Nigeria', OM: 'Oman', PK: 'Pakistan',
+      PE: 'Peru', PL: 'Polen', QA: 'Katar', RO: 'Rumänien', RU: 'Russland',
+      SA: 'Saudi-Arabien', SG: 'Singapur', LK: 'Sri Lanka', ZA: 'Südafrika', ES: 'Spanien',
+      TR: 'Türkei', UA: 'Ukraine', AE: 'Vereinigte Arabische Emirate', GB: 'Vereinigtes Königreich', north_america: 'USA und Kanada',
+    },
+    regions: {
+      rest_of_western_europe: 'Weitere Länder Westeuropas (Österreich, Schweiz, Belgien…)',
+      rest_of_central_eastern_europe: 'Weitere Länder Mittel- und Osteuropas (Griechenland, Bulgarien, Kroatien…)',
+      rest_of_africa: 'Weitere Länder Afrikas (Algerien, Tunesien, Kenia…)',
+      rest_of_middle_east: 'Weitere Länder des Nahen Ostens (Jordanien, Libanon, Bahrain, Jemen)',
+      rest_of_asia_pacific: 'Weitere Länder im Raum Asien-Pazifik (Japan, Australien, Philippinen…)',
+      rest_of_latin_america: 'Weitere Länder Lateinamerikas (Ecuador, Costa Rica, Uruguay…)',
+      other: 'Alle übrigen Länder',
+    },
   },
+
 };
 
 export function dateLongue(iso: string, l: LangueTableau): string {

@@ -1,0 +1,17 @@
+[
+  {"contexte":"img/partage/globe.jpg","de":"img/partage/globe-en.jpg"},
+  {"contexte":"data-compte=\"Nos clients répondent depuis {n} pays.\"","de":"data-compte=\"Unsere Kunden antworten aus {n} Ländern.\""},
+  {"contexte":"data-heure=\"Il y est {h}\" data-nouveau=\"Nouveau client, {n}\"","de":"data-heure=\"Ortszeit: {h}\" data-nouveau=\"Neuer Kunde, {n}\""},
+  {"contexte":"data-arreter=\"Arrêter la rotation\" data-reprendre=\"Reprendre la rotation\"","de":"data-arreter=\"Drehung anhalten\" data-reprendre=\"Drehung fortsetzen\""},
+  {"fr":"Où sont nos clients WhatsApp, en direct · Messaging Me","de":"Unsere WhatsApp-Kunden weltweit, live · Messaging Me"},
+  {"fr":"Un globe en direct, à faire tourner : chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging Me. Cherchez le vôtre, ou allumez-le.","de":"Live-Globus zum Drehen: Jedes Licht ist ein Land mit einem Unternehmen, das WhatsApp mit Messaging Me verbunden hat. Suchen Sie Ihres oder schalten Sie es ein."},
+  {"fr":"Nos clients dans le monde","de":"Unsere Kunden in aller Welt"},
+  {"fr":"Nos clients, en direct.","de":"Unsere Kunden, live."},
+  {"fr":"Chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging&nbsp;Me. Le côté clair est celui où il fait jour, en ce moment.","de":"Jedes Licht ist ein Land, in dem ein Unternehmen seine WhatsApp-Nummer mit Messaging&nbsp;Me verbunden hat. Auf der hellen Seite ist gerade Tag."},
+  {"fr":"Dernier arrivé&nbsp;:","de":"Zuletzt dazugekommen:"},
+  {"fr":"Les pays de nos clients","de":"Die Länder unserer Kunden"},
+  {"contexte":"data-europe=\"Europe\" data-ameriques=\"Amériques\" data-afrique=\"Afrique\" data-asie=\"Asie et Moyen-Orient\" data-oceanie=\"Océanie\"","de":"data-europe=\"Europa\" data-ameriques=\"Amerika\" data-afrique=\"Afrika\" data-asie=\"Asien und Naher Osten\" data-oceanie=\"Ozeanien\""},
+  {"fr":"Faites tourner la Terre","de":"Drehen Sie die Erde"},
+  {"fr":"Votre pays n’y est pas encore&nbsp;?","de":"Ihr Land ist noch nicht dabei?"},
+  {"fr":"Allumer mon pays","de":"Mein Land zum Leuchten bringen"}
+]
