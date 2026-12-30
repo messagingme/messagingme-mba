@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   choisirFils, lireMorceau, lireNoms, placesPourImport, PRESQUE_FINI, separerHistorique, type ResumeFil,
 } from '../src/historique-whatsapp/lecture';
+import { DROITS } from '../src/offres/offres';
+import { SEUILS_LIMITES, seuilAtteint } from '../src/emails-produit/alertes';
 
 /**
  * LA LECTURE DE L'HISTORIQUE WHATSAPP (plan `2026-12-22-import-historique-whatsapp-lot-1.md`, tâches 2 et 3), sur les
@@ -123,10 +125,19 @@ describe('le choix des conversations', () => {
   const jour = (n: number) => new Date(Date.UTC(2026, 11, 22) - n * 86_400_000);
   const fil = (waId: string, age: number): ResumeFil => ({ waId, dernierLe: jour(age), apercu: 'x', dernierRecu: null });
 
-  it('80 % de la limite, fiches existantes comprises', () => {
-    expect(placesPourImport(250, 10)).toBe(190);
+  it('90 % de la limite, fiches existantes comprises', () => {
+    expect(placesPourImport(100, 0)).toBe(90);
+    expect(placesPourImport(250, 10)).toBe(215);
     expect(placesPourImport(250, 230)).toBe(0);
     expect(placesPourImport(null, 9)).toBeNull();
+  });
+
+  it('🔴 un import qui remplit ses places fait partir l’e-mail « vous approchez de votre limite », jamais celui de l’espace plein', () => {
+    for (const { limites } of Object.values(DROITS)) {
+      if (limites.contacts === null) continue;
+      const importees = placesPourImport(limites.contacts, 0)!;
+      expect(SEUILS_LIMITES.find((s) => seuilAtteint(importees, limites.contacts!, s))).toBe(80);
+    }
   });
 
   it('les plus récentes d’abord, jusqu’au nombre de places', () => {

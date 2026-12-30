@@ -169,8 +169,11 @@ export interface ResumeFil {
   dernierRecu: string | null;
 }
 
-/** La part de la limite de contacts que l'import peut remplir : le reste accueille les nouveaux clients (décision). */
-const PART_DE_LA_LIMITE = 0.8;
+/**
+ * La part de la limite de contacts que l'import peut remplir (décision de Julien) : le reste accueille les nouveaux clients.
+ * 🔴 Au moins 80 % : l'import franchit ainsi le seuil de l'e-mail « vous approchez de votre limite » (`SEUILS_LIMITES`).
+ */
+const PART_DE_LA_LIMITE = 0.9;
 
 /** Les fiches que l'import peut encore créer ; `null` : l'offre n'a pas de limite. */
 export function placesPourImport(limite: number | null, comptees: number): number | null {

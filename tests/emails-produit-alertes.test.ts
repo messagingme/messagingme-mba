@@ -8,6 +8,7 @@ import { creerEmetteurEmails, type Emission, type JobEmail } from '../src/emails
 import { PgCreditStore } from '../src/agent/credits.pg';
 import { CLES_TRANSFERT, modeleDe } from '../src/emails-produit/catalogue';
 import { rendre } from '../src/emails-produit/rendu';
+import { texteDOrigine, TRADUCTIONS } from '../src/emails-produit/traductions';
 import { PgEmailsProduitStore } from '../src/emails-produit/store.pg';
 import type { Pool } from 'pg';
 import { CONTACTS_PAR_PACK, DROITS } from '../src/offres/offres';
@@ -433,7 +434,7 @@ describe('les limites de la Free et du Pro', () => {
       ['b100', 'limite_contacts_business_pack_100', '5000'],
     ]);
     expect(e.emissions[0]!.valeurs).toEqual({
-      limite: '7000', contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
+      contacts: '5600', limite: '7000', contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
       lien_pack: 'https://c/offre?pack=ajouter',
     });
     expect(telegrams).toEqual([]);
@@ -601,6 +602,25 @@ describe('les limites de la Free et du Pro', () => {
       ['limite_contacts_80', 'franchissement:2'],
       ['limite_contacts_100', 'franchissement:1'],
     ]);
+  });
+
+  it('🔴 l’alerte de 80 % dit le nombre de contacts, dans chaque langue : après un import, l’espace est à 90 %', async () => {
+    for (const packs of [true, false]) {
+      const { d, e } = banc(Object.fromEntries((['free', 'solo', 'pro', 'business', 'entreprise'] as const)
+        .map((offre) => [offre, { modelesMois: null, contacts: 5000, crees: 4517, offre }])), packs);
+      await balayerLimites(d);
+      expect(e.emissions).toHaveLength(5);
+      for (const x of e.emissions) {
+        const m = modeleDe(x.cle)!;
+        for (const l of ['fr', 'en', ...Object.keys(TRADUCTIONS) as Array<keyof typeof TRADUCTIONS>] as const) {
+          const { langue, texte } = texteDOrigine(m, l);
+          expect(langue).toBe(l);
+          const { text } = rendre(m, texte, { ...x.valeurs, espace: 'A' }, l);
+          expect(text, `${x.cle} ${l}`).toContain('4517');
+          expect(text, `${x.cle} ${l}`).not.toMatch(/80 ?%|%80/);
+        }
+      }
+    }
   });
 
   it('🔴 une émission ratée relâche les seuils franchis : le tour suivant reprend l’alerte, avec une génération neuve', async () => {

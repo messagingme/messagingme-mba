@@ -420,7 +420,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Free-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} der {{limite}} Kontakte erreicht, die der Free-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
         'Der Pro-Tarif erlaubt {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
@@ -429,7 +429,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Solo-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} der {{limite}} Kontakte erreicht, die der Solo-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
         'Der Pro-Tarif erlaubt {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
@@ -476,7 +476,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Pro-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} der {{limite}} Kontakte erreicht, die der Pro-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
         'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu ({{prix_pack_an}} zzgl. MwSt. pro Jahr bei jährlichem Pro), mit einem Klick auf der Seite „Tarif“. Mit dem Business-Tarif ist noch mehr möglich: Fragen Sie ihn auf derselben Seite an.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
@@ -494,7 +494,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Business-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} der {{limite}} Kontakte erreicht, die der Business-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
         'Der Enterprise-Tarif legt die Anzahl der Kontakte nach Ihrem Bedarf fest: Fragen Sie ihn auf der Seite „Tarif“ an.',
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
@@ -512,7 +512,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Sie nähern sich Ihrem Kontaktlimit',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die der Business-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} der {{limite}} Kontakte erreicht, die der Business-Tarif erlaubt, darunter auch die, die Ihnen von sich aus geschrieben haben. Darüber hinaus lassen sich keine Kontakte mehr erstellen oder importieren, und ein neuer Kunde, der Ihnen schreibt, wird nicht in Messaging Me aufgenommen.',
         'Fügen Sie {{contacts_pack}} Kontakte für {{prix_pack_mois}} zzgl. MwSt. pro Monat hinzu, mit einem Klick auf der Seite „Tarif“.',
       ].join('\n\n'),
       bouton: 'Kontakte hinzufügen',
@@ -550,7 +550,7 @@ export const DE: TraductionsEmails = {
       sujet: 'Sie nähern sich dem Kontaktlimit Ihres Vertrags',
       corps: [
         'Guten Tag,',
-        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite}} Kontakte erreicht, die Ihr Enterprise-Vertrag vorsieht, darunter auch die, die Ihnen von sich aus geschrieben haben.',
+        'Der Arbeitsbereich {{espace}} hat {{contacts}} der {{limite}} Kontakte erreicht, die Ihr Enterprise-Vertrag vorsieht, darunter auch die, die Ihnen von sich aus geschrieben haben.',
         'Um dieses Limit zu erhöhen, kontaktieren Sie uns über den Support in der Konsole: Wir passen es an Ihren Bedarf an.',
       ].join('\n\n'),
       bouton: 'An den Support schreiben',

@@ -123,6 +123,8 @@ export const VARIABLES_COMMUNES: Readonly<Record<string, Variable>> = {
 const LIEN_NUMERO: Variable = { description: 'La page « Connecter WhatsApp » de la console', forme: 'lien', exemple: 'https://console.messagingme.app/connecter-whatsapp' };
 const DATE_LIBERATION: Variable = { description: 'Le jour où le numéro sera libéré', forme: 'date', exemple: '2026-11-02T10:00:00.000Z' };
 const LIEN_OFFRE: Variable = { description: 'La page Offre de la console', forme: 'lien', exemple: 'https://console.messagingme.app/offre' };
+/** Le compte à la place de « 80 % » : l'import des anciennes conversations amène d'un coup au-delà du seuil (`PART_DE_LA_LIMITE`). */
+const CONTACTS: Variable = { description: 'Les contacts que compte l’espace, ceux qui lui ont écrit les premiers compris', forme: 'texte', exemple: '900' };
 const LIMITE: Variable = { description: 'La limite de l’offre de l’espace', forme: 'texte', exemple: '1000' };
 const LIMITE_APPELS: Variable = { description: 'Le plafond d’appels par jour de la formule de l’espace', forme: 'texte', exemple: '1 000' };
 const LIMITE_APPELS_SOLO: Variable = { description: 'Le plafond d’appels par jour de la formule Solo', forme: 'texte', exemple: '5 000' };
@@ -1427,18 +1429,18 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Free : 80 % des contacts',
     quand: 'Un espace Free atteint 80 % de sa limite de contacts, ceux qui lui ont écrit les premiers compris. Une fois à chaque franchissement.',
-    variables: { limite: LIMITE, limite_pro: LIMITE_PRO, lien_offre: LIEN_OFFRE },
+    variables: { contacts: CONTACTS, limite: LIMITE, limite_pro: LIMITE_PRO, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Vous approchez de votre limite de contacts',
-        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que l’offre Free permet, ceux qui vous ont '
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} des {{limite}} contacts que l’offre Free permet, ceux qui vous ont '
           + 'écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un nouveau client '
           + 'qui vous écrit n’entrera pas dans Messaging Me.\n\nL’offre Pro en permet {{limite_pro}}.',
         bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'You are close to your contact limit',
-        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Free plan allows, including those '
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} of the {{limite}} contacts the Free plan allows, including those '
           + 'who wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a new '
           + 'customer who writes to you will not get into Messaging Me.\n\nThe Pro plan allows {{limite_pro}}.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
@@ -1452,18 +1454,18 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Formule Solo : 80 % des contacts',
     quand: 'Un espace Solo atteint 80 % de sa limite de contacts, ceux qui lui ont écrit les premiers compris. Une fois à chaque franchissement.',
-    variables: { limite: LIMITE, limite_pro: LIMITE_PRO, lien_offre: LIEN_OFFRE },
+    variables: { contacts: CONTACTS, limite: LIMITE, limite_pro: LIMITE_PRO, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Vous approchez de votre limite de contacts',
-        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que la formule Solo permet, ceux qui vous ont '
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} des {{limite}} contacts que la formule Solo permet, ceux qui vous ont '
           + 'écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un nouveau client '
           + 'qui vous écrit n’entrera pas dans Messaging Me.\n\nL’offre Pro en permet {{limite_pro}}.',
         bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
       },
       en: {
         sujet: 'You are close to your contact limit',
-        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Solo plan allows, including those '
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} of the {{limite}} contacts the Solo plan allows, including those '
           + 'who wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a new '
           + 'customer who writes to you will not get into Messaging Me.\n\nThe Pro plan allows {{limite_pro}}.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
@@ -1613,13 +1615,13 @@ export const CATALOGUE = [
     nom: 'Offre Pro : 80 % des contacts',
     quand: 'Un espace Pro atteint 80 % de sa limite de contacts, ceux qui lui ont écrit les premiers compris. Une fois à chaque franchissement.',
     variables: {
-      limite: LIMITE, lien_offre: LIEN_OFFRE, contacts_pack: CONTACTS_PACK, prix_pack_mois: PRIX_PACK_MOIS, prix_pack_an: PRIX_PACK_AN,
+      contacts: CONTACTS, limite: LIMITE, lien_offre: LIEN_OFFRE, contacts_pack: CONTACTS_PACK, prix_pack_mois: PRIX_PACK_MOIS, prix_pack_an: PRIX_PACK_AN,
       lien_pack: LIEN_PACK,
     },
     textes: {
       fr: {
         sujet: 'Vous approchez de votre limite de contacts',
-        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que l’offre Pro permet, ceux qui vous ont '
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} des {{limite}} contacts que l’offre Pro permet, ceux qui vous ont '
           + 'écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un nouveau client '
           + 'qui vous écrit n’entrera pas dans Messaging Me.\n\nAjoutez {{contacts_pack}} contacts pour {{prix_pack_mois}} HT '
           + 'par mois ({{prix_pack_an}} HT par an avec la formule Pro annuelle), en un clic depuis la page Offre. L’offre '
@@ -1628,7 +1630,7 @@ export const CATALOGUE = [
       },
       en: {
         sujet: 'You are close to your contact limit',
-        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Pro plan allows, including those who '
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} of the {{limite}} contacts the Pro plan allows, including those who '
           + 'wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a new customer '
           + 'who writes to you will not get into Messaging Me.\n\nAdd {{contacts_pack}} contacts for {{prix_pack_mois}} excl. '
           + 'VAT a month ({{prix_pack_an}} excl. VAT a year with yearly Pro), in one click from the Plan page. The Business '
@@ -1678,11 +1680,11 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Business : 80 % des contacts',
     quand: 'Un espace Business atteint 80 % de sa limite de contacts, ceux qui lui ont écrit les premiers compris, quand les packs de contacts ne sont pas en vente. Une fois à chaque franchissement.',
-    variables: { limite: LIMITE, lien_offre: LIEN_OFFRE },
+    variables: { contacts: CONTACTS, limite: LIMITE, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
         sujet: 'Vous approchez de votre limite de contacts',
-        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que l’offre Business permet, ceux qui '
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} des {{limite}} contacts que l’offre Business permet, ceux qui '
           + 'vous ont écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un '
           + 'nouveau client qui vous écrit n’entrera pas dans Messaging Me.\n\nL’offre Entreprise fixe le nombre de '
           + 'contacts à votre mesure : demandez-la depuis la page Offre.',
@@ -1690,7 +1692,7 @@ export const CATALOGUE = [
       },
       en: {
         sujet: 'You are close to your contact limit',
-        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Business plan allows, including '
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} of the {{limite}} contacts the Business plan allows, including '
           + 'those who wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a '
           + 'new customer who writes to you will not get into Messaging Me.\n\nThe Enterprise plan sets the number of '
           + 'contacts to your needs: ask for it from the Plan page.',
@@ -1735,11 +1737,11 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Business : 80 % des contacts, le pack proposé',
     quand: 'Un espace Business atteint 80 % de sa limite de contacts, ceux qui lui ont écrit les premiers compris, quand les packs de contacts sont en vente. Une fois à chaque franchissement.',
-    variables: { limite: LIMITE, contacts_pack: CONTACTS_PACK, prix_pack_mois: PRIX_PACK_MOIS, lien_pack: LIEN_PACK },
+    variables: { contacts: CONTACTS, limite: LIMITE, contacts_pack: CONTACTS_PACK, prix_pack_mois: PRIX_PACK_MOIS, lien_pack: LIEN_PACK },
     textes: {
       fr: {
         sujet: 'Vous approchez de votre limite de contacts',
-        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que l’offre Business permet, ceux qui '
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} des {{limite}} contacts que l’offre Business permet, ceux qui '
           + 'vous ont écrit les premiers compris. Au-delà, il ne sera plus possible d’en créer ni d’en importer, et un '
           + 'nouveau client qui vous écrit n’entrera pas dans Messaging Me.\n\nAjoutez {{contacts_pack}} contacts pour '
           + '{{prix_pack_mois}} HT par mois, en un clic depuis la page Offre.',
@@ -1747,7 +1749,7 @@ export const CATALOGUE = [
       },
       en: {
         sujet: 'You are close to your contact limit',
-        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts the Business plan allows, including '
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} of the {{limite}} contacts the Business plan allows, including '
           + 'those who wrote to you first. Beyond that, creating or importing contacts will no longer be possible, and a '
           + 'new customer who writes to you will not get into Messaging Me.\n\nAdd {{contacts_pack}} contacts for '
           + '{{prix_pack_mois}} excl. VAT a month, in one click from the Plan page.',
@@ -1853,18 +1855,18 @@ export const CATALOGUE = [
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Entreprise : 80 % des contacts',
     quand: 'Un espace Entreprise atteint 80 % de la limite de contacts de son contrat. Une fois à chaque franchissement.',
-    variables: { limite: LIMITE, lien_support: LIEN_SUPPORT },
+    variables: { contacts: CONTACTS, limite: LIMITE, lien_support: LIEN_SUPPORT },
     textes: {
       fr: {
         sujet: 'Vous approchez de la limite de contacts de votre contrat',
-        corps: 'Bonjour,\n\nL’espace {{espace}} compte 80 % des {{limite}} contacts que prévoit votre contrat Entreprise, ceux '
+        corps: 'Bonjour,\n\nL’espace {{espace}} compte {{contacts}} des {{limite}} contacts que prévoit votre contrat Entreprise, ceux '
           + 'qui vous ont écrit les premiers compris.\n\nPour relever cette limite, contactez-nous depuis le Support de la '
           + 'console : nous l’ajustons à vos besoins.',
         bouton: { libelle: 'Écrire au Support', lien: '{{lien_support}}' },
       },
       en: {
         sujet: 'You are close to the contact limit of your contract',
-        corps: 'Hello,\n\nThe {{espace}} workspace has 80% of the {{limite}} contacts your Enterprise contract provides for, '
+        corps: 'Hello,\n\nThe {{espace}} workspace has {{contacts}} of the {{limite}} contacts your Enterprise contract provides for, '
           + 'including those who wrote to you first.\n\nTo raise this limit, contact us from the console Support: we adjust '
           + 'it to your needs.',
         bouton: { libelle: 'Write to Support', lien: '{{lien_support}}' },

@@ -420,7 +420,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Free permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
+        'O espaço {{espace}} tem {{contacts}} dos {{limite}} contatos que o plano Free permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
         'O plano Pro permite {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Ver os planos',
@@ -429,7 +429,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Solo permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
+        'O espaço {{espace}} tem {{contacts}} dos {{limite}} contatos que o plano Solo permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
         'O plano Pro permite {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Ver os planos',
@@ -476,7 +476,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Pro permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
+        'O espaço {{espace}} tem {{contacts}} dos {{limite}} contatos que o plano Pro permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
         'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês ({{prix_pack_an}} sem impostos por ano com o plano Pro anual), em um clique na página Plano. O plano Business vai além: peça-o na mesma página.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
@@ -494,7 +494,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Business permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
+        'O espaço {{espace}} tem {{contacts}} dos {{limite}} contatos que o plano Business permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
         'O plano Enterprise define o número de contatos conforme a sua necessidade: peça-o na página Plano.',
       ].join('\n\n'),
       bouton: 'Ver os planos',
@@ -512,7 +512,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Você está perto do seu limite de contatos',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem 80% dos {{limite}} contatos que o plano Business permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
+        'O espaço {{espace}} tem {{contacts}} dos {{limite}} contatos que o plano Business permite, incluindo os que escreveram para você primeiro. Acima desse limite, não será mais possível criar nem importar contatos, e um novo cliente que escrever para você não entrará na Messaging Me.',
         'Adicione {{contacts_pack}} contatos por {{prix_pack_mois}} sem impostos por mês, em um clique na página Plano.',
       ].join('\n\n'),
       bouton: 'Adicionar contatos',
@@ -550,7 +550,7 @@ export const PT: TraductionsEmails = {
       sujet: 'Você está perto do limite de contatos do seu contrato',
       corps: [
         'Olá,',
-        'O espaço {{espace}} tem 80% dos {{limite}} contatos previstos no seu contrato Enterprise, incluindo os que escreveram para você primeiro.',
+        'O espaço {{espace}} tem {{contacts}} dos {{limite}} contatos previstos no seu contrato Enterprise, incluindo os que escreveram para você primeiro.',
         'Para aumentar esse limite, fale conosco pelo Suporte do console: nós o ajustamos às suas necessidades.',
       ].join('\n\n'),
       bouton: 'Escrever para o Suporte',

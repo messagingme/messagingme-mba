@@ -8,6 +8,8 @@
 > l'import ; sans Inbox en Free, les messages repris se lisent aussi par Claude et par l'API, marqués `imported`. L'effacement au
 > retour en Free n'est pas construit, à rejuger par Julien. Le détail : `docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`.
 
+> 🔴 **Amendée le 2026-12-30 par Julien** : l'import remplit 90 % de la limite de contacts, plus 80 % (90 fiches en Free, 225 en Solo).
+
 ## Pourquoi
 
 Un client qui garde son application WhatsApp Business et relie son numéro trouve une Inbox vide. Ses conversations

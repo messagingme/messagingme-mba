@@ -420,7 +420,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Anda mendekati batas kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Free, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} dari {{limite}} kontak yang diizinkan paket Free, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
         'Paket Pro mengizinkan {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
@@ -429,7 +429,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Anda mendekati batas kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Solo, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} dari {{limite}} kontak yang diizinkan paket Solo, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
         'Paket Pro mengizinkan {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
@@ -476,7 +476,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Anda mendekati batas kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Pro, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} dari {{limite}} kontak yang diizinkan paket Pro, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
         'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan ({{prix_pack_an}} belum termasuk PPN per tahun dengan Pro tahunan), dalam satu klik dari halaman Paket. Paket Business menawarkan lebih banyak: mintalah dari halaman yang sama.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
@@ -494,7 +494,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Anda mendekati batas kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Business, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} dari {{limite}} kontak yang diizinkan paket Business, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
         'Paket Enterprise menyesuaikan jumlah kontak dengan kebutuhan Anda: mintalah dari halaman Paket.',
       ].join('\n\n'),
       bouton: 'Lihat paket',
@@ -512,7 +512,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Anda mendekati batas kontak',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang diizinkan paket Business, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} dari {{limite}} kontak yang diizinkan paket Business, termasuk yang lebih dulu menulis kepada Anda. Setelah itu, kontak tidak bisa lagi dibuat atau diimpor, dan pelanggan baru yang menulis kepada Anda tidak akan masuk ke Messaging Me.',
         'Tambahkan {{contacts_pack}} kontak seharga {{prix_pack_mois}} belum termasuk PPN per bulan, dalam satu klik dari halaman Paket.',
       ].join('\n\n'),
       bouton: 'Tambah kontak',
@@ -550,7 +550,7 @@ export const ID: TraductionsEmails = {
       sujet: 'Anda mendekati batas kontak dalam kontrak Anda',
       corps: [
         'Halo,',
-        'Ruang kerja {{espace}} memiliki 80% dari {{limite}} kontak yang ditetapkan kontrak Enterprise Anda, termasuk yang lebih dulu menulis kepada Anda.',
+        'Ruang kerja {{espace}} memiliki {{contacts}} dari {{limite}} kontak yang ditetapkan kontrak Enterprise Anda, termasuk yang lebih dulu menulis kepada Anda.',
         'Untuk menaikkan batas ini, hubungi kami dari Dukungan di konsol: kami menyesuaikannya dengan kebutuhan Anda.',
       ].join('\n\n'),
       bouton: 'Tulis ke Dukungan',

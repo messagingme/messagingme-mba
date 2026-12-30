@@ -399,21 +399,21 @@ function emissionContacts(tenantId: string, offre: LimitesAlertables['offre'], s
   if (offre === 'entreprise') {
     const cle = seuil !== 100 ? 'limite_contacts_entreprise_80'
       : remplacer ? 'limite_contacts_entreprise_remplacement' : 'limite_contacts_entreprise_100';
-    return { cle, tenantId, occasion, a: 'admins', valeurs: { limite: String(limite), lien_support: pages.support } };
+    return { cle, tenantId, occasion, a: 'admins', valeurs: { contacts: String(fiches), limite: String(limite), lien_support: pages.support } };
   }
   // Le Business propose son pack (2026-11-26) : sa taille et son prix MENSUEL lus dans la grille, et un lien qui ouvre l'achat.
   if (offre === 'business' && packsEnVente) {
     return {
       cle: seuil === 100 ? 'limite_contacts_business_pack_100' : 'limite_contacts_business_pack_80', tenantId, occasion, a: 'admins',
       valeurs: {
-        limite: String(limite), contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'), lien_pack: `${pageOffre}?pack=ajouter`,
+        contacts: String(fiches), limite: String(limite), contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'), lien_pack: `${pageOffre}?pack=ajouter`,
       },
     };
   }
   if (offre === 'business') {
     return {
       cle: seuil === 100 ? 'limite_contacts_business_100' : 'limite_contacts_business_80', tenantId, occasion, a: 'admins',
-      valeurs: { limite: String(limite), lien_offre: pageOffre },
+      valeurs: { contacts: String(fiches), limite: String(limite), lien_offre: pageOffre },
     };
   }
   // Le Pro propose son pack de contacts (2026-11-25) : sa taille et ses prix lus dans la grille, et un lien qui ouvre l'achat.
@@ -421,7 +421,7 @@ function emissionContacts(tenantId: string, offre: LimitesAlertables['offre'], s
     return {
       cle: seuil === 100 ? 'limite_contacts_pro_100' : 'limite_contacts_pro_80', tenantId, occasion, a: 'admins',
       valeurs: {
-        limite: String(limite), lien_offre: pageOffre, contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
+        contacts: String(fiches), limite: String(limite), lien_offre: pageOffre, contacts_pack: CONTACTS_PAR_PACK.toLocaleString('fr-FR'),
         lien_pack: `${pageOffre}?pack=ajouter`,
       },
     };
@@ -438,7 +438,7 @@ function emissionContacts(tenantId: string, offre: LimitesAlertables['offre'], s
   return {
     cle: solo ? (seuil === 100 ? 'limite_contacts_solo_100' : 'limite_contacts_solo_80') : seuil === 100 ? 'limite_contacts_100' : 'limite_contacts_80',
     tenantId, occasion, a: 'admins',
-    valeurs: { limite: String(limite), limite_pro: limitePro, lien_offre: pageOffre },
+    valeurs: { contacts: String(fiches), limite: String(limite), limite_pro: limitePro, lien_offre: pageOffre },
   };
 }
 

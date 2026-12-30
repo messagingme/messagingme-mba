@@ -124,17 +124,17 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     expect(await fil(t, '33600000022')).toMatchObject({ last_direction: null });
   });
 
-  it('🔴 1 000 conversations en Solo : 200 fiches, les plus récentes, et un inconnu qui écrit entre encore', async () => {
+  it('🔴 1 000 conversations en Solo : 225 fiches, les plus récentes, et un inconnu qui écrit entre encore', async () => {
     await enSolo();
     const threads = Array.from({ length: 1000 }, (_, i) => {
       const waId = `3361${String(i).padStart(7, '0')}`;
       return { id: waId, messages: [msg(`k${i}`, waId, `n${i}`, ilYA(1 + i / 100))] };
     });
     await store.ranger(morceau('pn-histo', threads, 100));
-    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 200, messages: 200, horsPlace: 800 });
+    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 225, messages: 225, horsPlace: 775 });
     const f = await fiches(t);
-    expect(f).toHaveLength(200);
-    expect(f.at(-1)!.phone_e164).toBe('+33610000199');
+    expect(f).toHaveLength(225);
+    expect(f.at(-1)!.phone_e164).toBe('+33610000224');
     expect(await contacts.inconnusRefuses(t, ['33699999999'])).toBeNull();
   });
 
@@ -163,9 +163,9 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     }) as never);
     await expect(store.finaliser('pn-histo')).rejects.toThrow('coupure');
     espion.mockRestore();
-    expect(await fiches(t)).toHaveLength(200);
-    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 200, messages: 200, horsPlace: 100 });
-    expect(await fiches(t)).toHaveLength(200);
+    expect(await fiches(t)).toHaveLength(225);
+    expect(await store.finaliser('pn-histo')).toMatchObject({ conversations: 225, messages: 225, horsPlace: 75 });
+    expect(await fiches(t)).toHaveLength(225);
   });
 
   it('🔴 un STOP en dernier message reçu désabonne la fiche créée, sans annonce ; une fiche connue garde son statut', async () => {
@@ -294,7 +294,7 @@ describe.skipIf(!url)('l’import de l’historique WhatsApp', () => {
     // Une liaison coupée puis relevée ne rouvre pas un import en cours ou fini : la question ne se repose pas.
     expect(await store.proposition(t)).toBeNull();
     await pool.query(`update whatsapp_historiques set etat = 'refusee' where phone_number_id = 'pn-histo'`);
-    expect(await store.proposition(t)).toEqual({ places: 200, jours: 30 });
+    expect(await store.proposition(t)).toEqual({ places: 225, jours: 30 });
     await pool.query(`update whatsapp_historiques set etat = 'demandee' where phone_number_id = 'pn-histo'`);
     expect(await store.etatDe(t)).toEqual({ etat: 'en_cours', conversations: 0, horsPlace: 0 });
     await store.ranger(morceau('pn-histo', [{ id: '33600000022', messages: [msg('m1', '33600000022', 'a', ilYA(2))] }], 100));

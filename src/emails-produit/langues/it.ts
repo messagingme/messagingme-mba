@@ -420,7 +420,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Free, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
+        'Lo spazio {{espace}} ha raggiunto {{contacts}} dei {{limite}} contatti consentiti dal piano Free, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
         'Il piano Pro ne consente {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Vedi i piani',
@@ -429,7 +429,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Solo, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
+        'Lo spazio {{espace}} ha raggiunto {{contacts}} dei {{limite}} contatti consentiti dal piano Solo, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
         'Il piano Pro ne consente {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Vedi i piani',
@@ -476,7 +476,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Pro, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
+        'Lo spazio {{espace}} ha raggiunto {{contacts}} dei {{limite}} contatti consentiti dal piano Pro, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
         'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa ({{prix_pack_an}} all’anno, IVA esclusa, con Pro annuale), con un clic dalla pagina Piano. Il piano Business va oltre: lo richieda dalla stessa pagina.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',
@@ -494,7 +494,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Business, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
+        'Lo spazio {{espace}} ha raggiunto {{contacts}} dei {{limite}} contatti consentiti dal piano Business, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
         'Il piano Enterprise fissa il numero di contatti in base alle sue esigenze: lo richieda dalla pagina Piano.',
       ].join('\n\n'),
       bouton: 'Vedi i piani',
@@ -512,7 +512,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Si sta avvicinando al suo limite di contatti',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti consentiti dal piano Business, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
+        'Lo spazio {{espace}} ha raggiunto {{contacts}} dei {{limite}} contatti consentiti dal piano Business, compresi quelli che le hanno scritto per primi. Oltre questo limite, non sarà più possibile crearne o importarne, e un nuovo cliente che le scrive non entrerà in Messaging Me.',
         'Aggiunga {{contacts_pack}} contatti a {{prix_pack_mois}} al mese, IVA esclusa, con un clic dalla pagina Piano.',
       ].join('\n\n'),
       bouton: 'Aggiungi contatti',
@@ -550,7 +550,7 @@ export const IT: TraductionsEmails = {
       sujet: 'Si sta avvicinando al limite di contatti del suo contratto',
       corps: [
         'Buongiorno,',
-        'Lo spazio {{espace}} ha raggiunto l’80% dei {{limite}} contatti previsti dal suo contratto Enterprise, compresi quelli che le hanno scritto per primi.',
+        'Lo spazio {{espace}} ha raggiunto {{contacts}} dei {{limite}} contatti previsti dal suo contratto Enterprise, compresi quelli che le hanno scritto per primi.',
         'Per aumentare questo limite, ci contatti dalla pagina Assistenza della console: lo adattiamo alle sue esigenze.',
       ].join('\n\n'),
       bouton: 'Scrivi all’assistenza',

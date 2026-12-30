@@ -334,7 +334,7 @@ réessaie). `POST /webhooks/meta` accepte 4 Mo (Meta en annonce 3), les autres r
 - **L'écriture** (`PgHistoriqueWhatsAppStore.finaliser`), sous un bail de quinze minutes : dix minutes de calme après 100 % sur la
   dernière phase de Meta, deux heures après 100 % sur une autre (Meta ne dit pas si `progress` vaut pour l'ensemble), six heures
   de silence sinon. Les conversations dont le dernier message tient dans la conservation de l'offre, les plus récentes
-  d'abord, jusqu'à 80 % de la limite de contacts : le reste accueille les nouveaux clients. Rejouable du début. Le tampon part
+  d'abord, jusqu'à 90 % de la limite de contacts : le reste accueille les nouveaux clients. Rejouable du début. Le tampon part
   à la fin, au refus du client (code 2593109), après 48 heures sans rien, ou trois jours d'écriture en échec. Un autre
   code d'erreur de Meta est gardé (`code_erreur`) et ne clôt rien.
 - 🔴 **Pendant l'écriture, l'espace vit** : chaque lot verrouille le numéro (parti, l'écriture échoue sans rien annoncer), relit

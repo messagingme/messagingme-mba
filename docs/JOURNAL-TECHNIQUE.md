@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : l'import des anciennes conversations remplit 90 % de la limite de contacts, plus 80 %
+
+**Décision de Julien**, pour toutes les formules : 90 fiches en Free, 225 en Solo. Le client arrive plus près du moment de changer de
+formule, et l'e-mail « Vous approchez de votre limite de contacts » part comme avant, au balayage qui suit l'import (toutes les 30 minutes).
+
+- **Cet e-mail disait « compte 80 % des 100 contacts »**, ce qui devenait faux à chaque import : il dit maintenant le nombre (« compte 90
+  des 100 contacts »), pour les six modèles de ce seuil et dans les neuf langues.
+- Un test lie les deux constantes : un import qui remplit ses places franchit 80 % et jamais 100 %, quelle que soit la formule.
+
 ## 2026-12-29 : la formation des agences, trois films, les captures, et un numéro que Claude reliait au mauvais endroit
 
 **Ce que Julien a demandé** : qu'une agence crée son espace puis ses clients sans nous. Les trois guides existaient (« Lancer mon

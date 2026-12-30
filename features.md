@@ -3537,9 +3537,9 @@ scénario, comment importer des contacts.
     la fenêtre de Meta le fera créer en chemin ; dans tous les cas, saisir son numéro dans « Saisir un nouveau numéro de
     téléphone », puis suivre les écrans.
   - **Reprendre ses conversations récentes** (2026-12-24, toutes les formules, Free comprise) : avant la fenêtre de Meta, « Reprendre vos
-    conversations WhatsApp récentes ? », avec le nombre de clients et de jours que sa formule permet (en Free, 80 clients des 30 derniers
+    conversations WhatsApp récentes ? », avec le nombre de clients et de jours que sa formule permet (en Free, 90 clients des 30 derniers
     jours). « Oui » : il accepte le partage sur son téléphone, et les conversations arrivent en quelques heures, avec leur vraie date.
-    Chaque client repris devient un contact et compte dans la formule ; 20 % des places restent pour les nouveaux. L'équipe les lit
+    Chaque client repris devient un contact et compte dans la formule ; 10 % des places restent pour les nouveaux. L'équipe les lit
     dans l'Inbox, au-dessus de « Depuis votre connexion », et Claude aussi ; ni l'agent IA, ni l'analyse, ni les automations ne les
     lisent, et rien ne part. L'Accueil dit où en est la reprise. La question ne se pose qu'à qui a déjà son numéro dans WhatsApp, et Meta ne
     le permet qu'à la connexion.

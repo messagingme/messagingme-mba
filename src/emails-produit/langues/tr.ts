@@ -420,7 +420,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Kişi sınırınıza yaklaştınız',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Free planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Free planının izin verdiği {{limite}} kişiden {{contacts}} kişiye ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
         'Pro planının izin verdiği kişi sayısı: {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
@@ -429,7 +429,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Kişi sınırınıza yaklaştınız',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Solo planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Solo planının izin verdiği {{limite}} kişiden {{contacts}} kişiye ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
         'Pro planının izin verdiği kişi sayısı: {{limite_pro}}.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
@@ -476,7 +476,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Kişi sınırınıza yaklaştınız',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Pro planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Pro planının izin verdiği {{limite}} kişiden {{contacts}} kişiye ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
         'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}} (yıllık Pro planında yıllık KDV hariç {{prix_pack_an}}). Business planı daha fazlasını sunar: aynı sayfadan talep edin.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
@@ -494,7 +494,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Kişi sınırınıza yaklaştınız',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişiden {{contacts}} kişiye ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
         'Enterprise planı kişi sayısını ihtiyacınıza göre belirler: Plan sayfasından talep edin.',
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
@@ -512,7 +512,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Kişi sınırınıza yaklaştınız',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişinin %80 kadarına ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Business planının izin verdiği {{limite}} kişiden {{contacts}} kişiye ulaştı. Bu sınır aşıldığında kişi oluşturmak ya da içe aktarmak mümkün olmaz ve size yazan yeni bir müşteri Messaging Me’ye girmez.',
         'Plan sayfasından tek tıkla {{contacts_pack}} kişi ekleyin: aylık KDV hariç {{prix_pack_mois}}.',
       ].join('\n\n'),
       bouton: 'Kişi ekle',
@@ -550,7 +550,7 @@ export const TR: TraductionsEmails = {
       sujet: 'Sözleşmenizdeki kişi sınırına yaklaştınız',
       corps: [
         'Merhaba,',
-        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Enterprise sözleşmenizde öngörülen {{limite}} kişinin %80 kadarına ulaştı.',
+        '{{espace}} çalışma alanı, size ilk yazanlar dahil, Enterprise sözleşmenizde öngörülen {{limite}} kişiden {{contacts}} kişiye ulaştı.',
         'Bu sınırı yükseltmek için konsolun Destek sayfasından bize ulaşın: ihtiyacınıza göre ayarlarız.',
       ].join('\n\n'),
       bouton: 'Desteğe yaz',
