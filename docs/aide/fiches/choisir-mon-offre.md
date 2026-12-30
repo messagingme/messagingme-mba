@@ -98,7 +98,8 @@ Batch, l'analyse dans les automations, le ciblage et les statistiques, et le Per
 écrivent les premiers compris. Quand votre espace est plein, créer ou importer un contact est refusé, et un nouveau
 client qui vous écrit n'entre pas dans Messaging Me : son message n'est pas enregistré et votre agent IA ne lui répond
 pas. Un e-mail vous prévient, une fois par jour au plus. Vos contacts déjà présents vous écrivent comme avant, et un
-contact supprimé libère sa place : demandez à votre IA de supprimer ceux dont vous n'avez plus besoin. En formule Pro et
+contact supprimé libère sa place : demandez à votre IA de supprimer ceux dont vous n'avez plus besoin. Quand une
+conversation arrive au bout de sa durée et s'efface, le contact reste et garde sa place. En formule Pro et
 en offre Business, des contacts de plus s'achètent par pack de 1 000 (plus bas) ; en Entreprise, leur nombre se règle avec vous, ou
 reste sans limite.
 

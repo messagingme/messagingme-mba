@@ -1044,8 +1044,8 @@
     "en": "Hosting in the European Union, at Scaleway, in Amsterdam."
   },
   {
-    "fr": "Le contenu des messages gardé par Meta en Allemagne, pour chaque numéro connecté.",
-    "en": "Message content kept by Meta in Germany, for each connected number."
+    "fr": "Le contenu des messages gardé par Meta en Allemagne, pour chaque numéro connecté par l’API.",
+    "en": "Message content kept by Meta in Germany, for each number connected through the API."
   },
   {
     "fr": "Messaging&nbsp;Me est votre sous-traitant au sens du RGPD (article&nbsp;28).",

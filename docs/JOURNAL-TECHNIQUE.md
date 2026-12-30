@@ -5,6 +5,23 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le Centre de confiance et le DPA promettaient l'Allemagne et 90 jours à tout le monde
+
+Un prospect a demandé ce que chaque durée valait pour LUI (formule Free, numéro gardé dans l'application WhatsApp
+Business). Trois lignes étaient fausses dans son cas, notées au backlog depuis le 2026-12-22 et jamais corrigées :
+
+- **« Le contenu gardé en Allemagne, pour chaque numéro connecté »** : la demande part juste avant `/register`, que la
+  coexistence n'appelle pas. Les pages disent désormais « connecté par l'API », et nomment l'exception.
+- **« 90 jours par défaut, réglable par l'espace »** : la durée suit la formule (`conservationJours`), et seul `/ops` la
+  règle, pour un espace Entreprise.
+- **DPA, « contenu brut : 7 jours »** : les événements de Meta restent 30 jours, texte des messages compris
+  (`WEBHOOK_EVENTS_RETENTION_DAYS`) ; les 7 jours ne valent que pour le dernier contenu reçu d'un outil tiers.
+
+Corrigé dans les pages Confiance, RGPD, Sous-traitants et API WhatsApp Business (trois langues) et dans le DPA, version 4.1
+(français et anglais, hors du dépôt). La fiche des formules dit aussi que l'effacement d'une conversation ne libère pas la
+place du contact. **La règle** : une promesse de conformité se relit avec le cas le plus défavorable en main (la formule
+gratuite, la coexistence), pas avec le cas qu'on avait en tête en l'écrivant.
+
 ## 2026-12-30 : plusieurs numéros sous une formule, lot 2, livraison A : les limites se comptent au compte
 
 Plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`. Les limites d'une formule sont partagées par les numéros d'un compte :

@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 62c455
+traduit_de: 15b700
 ---
 # Choose my plan
 
@@ -89,7 +89,8 @@ Performance Lab require Enterprise.
 first. When your workspace is full, creating or importing a contact is refused, and a new customer who writes to you
 does not get into Messaging Me: their message is not recorded and your AI agent does not reply to them. An email lets
 you know, at most once a day. Your existing contacts write to you as before, and a deleted contact frees its place: ask
-your AI to delete the ones you no longer need. On Pro and Business, more contacts are bought in packs of 1,000 (below); on
+your AI to delete the ones you no longer need. When a conversation reaches the end of its duration and is erased, the
+contact stays and keeps its place. On Pro and Business, more contacts are bought in packs of 1,000 (below); on
 Enterprise, their number is agreed with you, or stays unlimited.
 
 **On Business and Enterprise: delete the oldest instead of refusing.** In Settings, the box "When the workspace is full,

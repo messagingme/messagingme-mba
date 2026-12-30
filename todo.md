@@ -4466,12 +4466,6 @@ Relevés en écrivant les fiches depuis le code, aucun prouvé : à mesurer avan
   dit « aucun entraînement », pas « sans conservation », tant qu'il ne l'est pas.
 - **Les modèles hébergés en Europe « sur demande »** (Scaleway Generative APIs ou Mistral) : la route se construit au
   premier client Entreprise qui la demande (décision de Julien).
-- **« Pour chaque numéro connecté, le contenu gardé en Allemagne »** (relevé le 2026-12-22) : la demande ne part qu'avant
-  `/register`, donc jamais pour un numéro en coexistence. Ajouter l'exception aux pages du Centre et du
-  RGPD (français, anglais, portugais) et au DPA v4.0, français et anglais (article 8.2 et annexe A).
-- **« 90 jours par défaut, réglable par l'espace »** (relevé le 2026-12-22) : la durée suit la formule
-  (`conservationJours`, `src/offres/offres.ts`), 30 jours en Free et Solo, 60 en Pro, 90 au-delà, et seul `/ops` la règle,
-  pour un espace Entreprise. À corriger dans la page RGPD des trois langues et dans l'annexe A du DPA v4.0.
 
 ## 🟡 Le bloc « Envoyer au MBA » sans relais d'un message répondu : ce que la relecture laisse (plan `docs/superpowers/plans/2026-11-12-bloc-mba-sans-relais.md`)
 
@@ -4542,10 +4536,6 @@ Aucun rouge. À reprendre avec le prochain lot de fonctionnalité qui touche ce 
   ses arguments, jamais faux vert.
 - Proposer la migration aux numéros connectés avant le 2026-11-12 (désenregistrer, régler, réenregistrer, moins de
   cinq minutes de coupure chacun, sans nouveau code) : un script, numéro par numéro, si un client le demande.
-- **La vitrine dit « pour chaque numéro connecté »** (vu le 2026-12-22), alors que le réglage se pose juste avant
-  `/register`, que la coexistence n'appelle pas. Pages : confiance, RGPD, API WhatsApp Business, en trois
-  langues (la liste des sous-traitants dit aussi « stocké en Allemagne »). Vérifier d'abord dans la doc de Meta si le
-  réglage se pose sur un numéro en coexistence ; sinon, corriger le texte.
 
 ## 🟡 Les dates HubSpot sur la fiche : ce que la relecture laisse (plan `docs/superpowers/plans/2026-11-12-champs-hubspot-dates.md`, `ab6ca848`)
 
