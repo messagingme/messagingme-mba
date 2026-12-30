@@ -5,6 +5,31 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : plusieurs numéros sous une formule, lot 2, livraison B : les gardes du premier compte
+
+Plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`. Ce qu'un numéro ajouté à un compte ne fait pas, et ce qui ne se
+donne qu'une fois par compte (`documentation.md`, « Le compte »). Rien de visible : aucun compte n'existe encore. Commit `b1c2c36e9`,
+déployé sans migration par le run 52845947944, à 22 h 10 UTC ; il a emporté le CSM dans l'espace d'une agence et le plafond d'appels par
+mois, poussés par deux sessions voisines.
+
+- **Le numéro gelé a son code public**, `number_frozen` (409), par une seule table motif vers code (`CODE_DU_BLOCAGE`) ; l'envoi public le
+  refuse avant de créer l'envoi. La référence de l'API et le contrat du SDK le portent.
+- **Les accès tenus par le compte, les achats, l'essai, le crédit offert, le numéro inclus** : refusés ou donnés une seule fois, au magasin
+  et aux trois portes des achats (routes, outils, mise en ligne).
+- **La conservation date la descente sur le premier numéro.** Prouvé avant de pousser, puis après par le vrai code de l'image contre le
+  texte d'avant : 121 espaces, aucun écart sur la date de descente (Free et les quatre formules) ni sur la durée ; le calcul passe de
+  176 à 184 ms.
+- **La relecture indépendante : aucun rouge, et un verrou retiré.** La livraison prenait un verrou de la ligne `tenants` à chaque
+  changement d'équipe, pour fermer la course du premier numéro rattaché. La relecture a montré qu'il croisait le réglage d'une agence dans
+  `/ops` et la suppression d'un espace : un interblocage possible sur des espaces existants, pour une course qu'aucun geste ne pouvait
+  encore ouvrir. Il est parti de la livraison ; le geste de rattachement la ferme par un verrou consultatif.
+- **Trois fusions avant de pousser, et ce qu'elles ont coûté.** La suite entière a pris deux heures sur le poste chargé ; pendant ce temps
+  `origin` a reçu trois lots sur les fichiers de câblage. Chaque fusion, propre, a été retypée et rejouée sur les tests qui voient la zone
+  fusionnée (490 fichiers), et la doc d'API générée a été régénérée plutôt que fusionnée. Le script de publication a refusé deux fois de
+  pousser, à raison.
+- **Un déploiement en attente retient les suivants** (groupe de concurrence `deploiement-scaleway`) : le run d'un pair, épinglé sur un
+  commit plus ancien, attendait son approbation. Approuvé après le nôtre, il aurait remis une image d'avant en production. Prévenu, son
+  auteur l'a annulé. À retenir : avant de lancer un déploiement, lire les runs en attente et prévenir leur auteur.
 ## 2026-12-30 : le site en allemand (lot 4 des neuf langues)
 
 133 pages sous `/de/`, centre d'aide compris, générées depuis le français. L'Allemagne, l'Autriche et le Liechtenstein y arrivent par leur
