@@ -5,6 +5,25 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le tunnel du site finit sans paragraphe, et pose les questions de la console
+
+Julien, capture de téléphone à l'appui : la fin « console » expliquait ce que la console demande déjà, la fin « IA » faisait
+4 404 px de haut au téléphone, les deux façons de construire ne se lisaient pas comme deux boutons, et l'iPhone de WhatsApp
+Business n'était que dans la console.
+
+- **Les fins.** Console : le bouton, puis le tuto en images (349 px de haut au téléphone). IA : trois étapes (2 613 px). Les
+  textes des issues restent au guide du centre d'aide, qui, lui, explique.
+- **Les écarts avec la console**, comblés : l'iPhone, « Qu'est-ce qu'un compte Meta Business ? » et sa capture, « Voir » (ce que
+  les clients voient), les prix de Meta en fenêtre, « Votre numéro sert-il déjà dans WhatsApp ? » après « je fournis moi-même un
+  numéro », et les mots du numéro de la ligne de crédit. Laissée à la console : la reprise des conversations récentes, qui
+  dépend du compte relié.
+- Le guide du centre d'aide porte le même arbre : il passe de 6 à 7 questions, seul.
+
+**La leçon** : `tests/questions-numero-vitrine.test.ts` comparait les MOTS des questions du site et de la console, jamais les
+images ni les questions que la console avait en plus. Un miroir se tient aussi par ce qui MANQUE : le test exige maintenant
+l'iPhone, les fenêtres et leur place. Et le détecteur de français du portugais laissait passer un mot seul sans accent
+(« Installez », « Voir ») : la comparaison des fragments restés identiques entre les deux pages l'a montré.
+
 ## 2026-12-30 : l'IA prévient la personne à 80 % de l'heure, avant le refus
 
 **La question de Julien** : comment quelqu'un qui passe par ChatGPT ou Claude apprend-il les plafonds d'appels, arrivés après son

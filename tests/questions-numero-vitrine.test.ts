@@ -5,8 +5,8 @@ import { OFFRE_CREDIT_WHATSAPP, TEXTES_TUNNEL, type Voie } from '../scripts/vitr
 import { FAQ } from '../src/aide/faq';
 import {
   CARTES_MEME_NUMERO, CARTES_OFFRE, DEPLOIEMENT_SECOND, ISSUE_API, ISSUE_FOURNI, ISSUE_FOURNI_APPLICATION, ISSUE_INSTALLER, MAGASINS_APPLICATION, META_BUSINESS_URL,
-  NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, PRIX_NUMERO_FOURNI, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO,
-  QUESTION_NUMERO, QUESTION_OFFRE, QUESTION_PAIEMENT, RAPPEL_CARTE, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, SUR_DEVIS, WHATSAPP_ORDINAIRE, prixDeLaCarte,
+  NOTE_CARTE_APPLICATION, NOTE_INSTALLER_APPLICATION, QUESTION_APPLICATION, QUESTION_COMPTE, QUESTION_DEPLOIEMENT, QUESTION_FOURNIR, QUESTION_MEME_NUMERO,
+  QUESTION_LIGNE_NUMERO, QUESTION_NUMERO, QUESTION_OFFRE, QUESTION_PAIEMENT, QUESTION_SERT, RAPPEL_CARTE, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, SUR_DEVIS, WHATSAPP_ORDINAIRE, prixDeLaCarte,
   type CarteChoix,
 } from '../web/lib/questions-numero';
 import { AIDE_GARDER_APPLICATION, VITRINE_AIDE } from '../web/lib/partage/aide-connexion';
@@ -99,7 +99,8 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
 
     it(`${langue} : les voies qui gardent l’application disent qu’on y paie Meta avec sa carte, et elles seules`, () => {
       // Lot 3 du 2026-11-17 : garder la sienne, y mettre un numéro de chez nous, ou y installer le sien.
-      const gardent = ['garder', 'fourni-application', 'installer'];
+      // Et (2026-12-30) le numéro de WhatsApp ordinaire, passé d'abord dans WhatsApp Business.
+      const gardent = ['garder', 'ordinaire', 'fourni-application', 'installer'];
       for (const id of gardent) expect(issue(id).textes.map(texte), id).toContain(NOTE_CARTE_APPLICATION[langue]);
       for (const x of v.issues.filter((y) => !gardent.includes(y.id))) expect(x.textes.map(texte), x.id).not.toContain(NOTE_CARTE_APPLICATION[langue]);
       // La FAQ du plugin, sur la même question (lot C du Crédit WhatsApp) : la même phrase.
@@ -155,7 +156,7 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
         expect(voieEnCarte(app!), id).toEqual(carteEn(carte, langue));
         expect(voieEnCarte(api!), id).toEqual(carteEn(QUESTION_DEPLOIEMENT.api, langue));
         // La bulle « Ce que ça change » est partie : ses faits restent dans la fiche de l'application gardée.
-        expect(app!.liens?.map((l) => [l.href, l.bulle]), id).toEqual([[AIDE_GARDER_APPLICATION[langue].replace(VITRINE_AIDE, ''), undefined]]);
+        expect(app!.liens?.map((l) => [l.href, l.fenetre]), id).toEqual([[AIDE_GARDER_APPLICATION[langue].replace(VITRINE_AIDE, ''), undefined]]);
         expect(api!.liens, id).toBeUndefined();
       }
       // Sans l'application, la choisir, c'est d'abord l'installer : la même note sous la réponse.
@@ -180,10 +181,10 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
     });
 
     it(`${langue} : WhatsApp ordinaire, dit au mot près là où le numéro peut servir dans WhatsApp, avec les magasins (lot 3a)`, () => {
-      const garder = issue('garder');
-      expect(garder.textes.map(texte)).toContain(WHATSAPP_ORDINAIRE[langue]);
+      const ordinaire = issue('ordinaire');
+      expect(ordinaire.textes.map(texte)).toContain(WHATSAPP_ORDINAIRE[langue]);
       // WhatsApp Business s'installe sur le même téléphone : les deux magasins, mêmes libellés et mêmes adresses.
-      expect(MAGASINS_APPLICATION.map((m) => ({ libelle: m.libelle[langue], href: m.href }))).toEqual(garder.liens);
+      expect(MAGASINS_APPLICATION.map((m) => ({ libelle: m.libelle[langue], href: m.href }))).toEqual(ordinaire.liens);
     });
 
     it(`${langue} : sur l’API aussi, « Souhaitez-vous qu’on vous fournisse un numéro ? » : Oui, le nôtre ; Non merci, le sien seul (2026-12-17)`, () => {
@@ -192,29 +193,27 @@ describe('la console pose les questions du tunnel de la vitrine', () => {
       expect(QUESTION_NUMERO.precision[langue]).toBe(texte(q.precision!));
       expect(QUESTION_NUMERO.precision[langue]).not.toMatch(/application|\bapp\b/);
       expect([QUESTION_NUMERO.oui, QUESTION_NUMERO.non].map((r) => r[langue])).toEqual(q.reponses.map((r) => r.libelle));
-      expect(q.reponses.map((r) => r.vers)).toEqual(['fourni', 'api-mien']);
+      expect(q.reponses.map((r) => r.vers)).toEqual(['fourni', 'sert']);
       expect(QUESTION_NUMERO.texte).toEqual(QUESTION_FOURNIR.texte);
       expect([QUESTION_NUMERO.oui, QUESTION_NUMERO.non]).toEqual([QUESTION_FOURNIR.oui, QUESTION_FOURNIR.non]);
-      // Son numéro seul : la même tête que le numéro API de la console, et la ligne qui rappelle qu'on peut le garder.
-      const mien = issue('api-mien');
-      expect(ISSUE_API.titre[langue]).toBe(texte(mien.titre));
-      expect(ISSUE_API.garder[langue]).toBe(texte(mien.autre!.question));
-      expect(ISSUE_API.lien[langue]).toBe(texte(mien.autre!.lien));
+      // Son numéro seul : la même tête que le numéro API de la console.
+      expect(ISSUE_API.titre[langue]).toBe(texte(issue('api-mien').titre));
+    });
+
+    it(`${langue} : « Votre numéro sert-il déjà dans WhatsApp ? » et le numéro de la ligne de crédit, aux mots de la console (2026-12-30)`, () => {
+      const sert = question('sert');
+      expect(QUESTION_SERT.texte[langue]).toBe(texte(sert.texte));
+      expect(QUESTION_SERT.precision[langue]).toBe(texte(sert.precision!));
+      expect([QUESTION_SERT.libre, QUESTION_SERT.business, QUESTION_SERT.whatsapp].map((r) => r[langue])).toEqual(sert.reponses.map((r) => r.libelle));
+      const ligne = question('numero-ligne');
+      expect(QUESTION_LIGNE_NUMERO.texte[langue]).toBe(texte(ligne.texte));
+      expect([QUESTION_LIGNE_NUMERO.mien, QUESTION_LIGNE_NUMERO.notre].map((r) => r[langue])).toEqual(ligne.reponses.map((r) => r.libelle));
     });
 
     it(`${langue} : sans compte, ni application, ni numéro, un numéro de chez nous relié par la fenêtre de Meta (2026-11-12)`, () => {
       const x = issue('fourni');
       expect(ISSUE_FOURNI.titre[langue]).toBe(texte(x.titre));
       expect(ISSUE_FOURNI.texte[langue]).toBe(texte(x.textes[0]!));
-      // Son prix selon la formule (Julien, 2026-11-17, lot 5), les mêmes mots que la console, partout où la vitrine en
-      // propose un, ligne de crédit et console comprises (le Pro seul).
-      const { pro } = TARIFS_HT.eur;
-      const numero = enEuros(TARIFS_HT.eur.numero.mois, langue);
-      for (const id of ['fourni', 'fourni-application', 'ligne-fourni', 'console']) {
-        const p = issue(id).prix!;
-        expect(texte(p.pro), id).toBe(PRIX_NUMERO_FOURNI.pro(numero, enEuros(pro.mois, langue), enEuros(pro.an, langue))[langue]);
-        if (p.free !== undefined) expect(texte(p.free), id).toBe(PRIX_NUMERO_FOURNI.free(numero)[langue]);
-      }
       // L'issue du cas 4 par la fenêtre de Meta (`autre-numero`) a disparu le 2026-11-17 (lot 3).
       expect(v.issues.map((y) => y.id)).not.toContain('autre-numero');
     });

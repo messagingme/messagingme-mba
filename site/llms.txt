@@ -93,8 +93,8 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 
 - [Centre d’aide](https://app.messagingme.fr/aide/) : les modes opératoires de la console, pas à pas.
 - [Help center](https://app.messagingme.fr/en/help/) : the same pages in English.
-- [Connecter son numéro WhatsApp : le guide en 6 questions](https://app.messagingme.fr/aide/guide-du-numero-whatsapp/) : Répondez aux questions, une à la fois : le guide vous mène au pas-à-pas de votre situation, à la console, et à la phrase à dire à votre IA. Ce sont les questions de la page « Connecter WhatsApp ».
-- [Connect your WhatsApp number: the guide in 6 questions](https://app.messagingme.fr/en/help/whatsapp-number-guide/) : Answer the questions, one at a time: the guide leads you to the walkthrough for your situation, to the console, and to the sentence to tell your AI. They are the questions of the “Connect WhatsApp” page.
+- [Connecter son numéro WhatsApp : le guide en 7 questions](https://app.messagingme.fr/aide/guide-du-numero-whatsapp/) : Répondez aux questions, une à la fois : le guide vous mène au pas-à-pas de votre situation, à la console, et à la phrase à dire à votre IA. Ce sont les questions de la page « Connecter WhatsApp ».
+- [Connect your WhatsApp number: the guide in 7 questions](https://app.messagingme.fr/en/help/whatsapp-number-guide/) : Answer the questions, one at a time: the guide leads you to the walkthrough for your situation, to the console, and to the sentence to tell your AI. They are the questions of the “Connect WhatsApp” page.
 - [Dépanner la connexion de votre numéro WhatsApp](https://app.messagingme.fr/aide/depanner-la-connexion-du-numero/) : Ce qui bloque le plus souvent, sa cause et ce qu’il faut faire, que vous passiez par votre IA ou par la console.
 - [Troubleshoot your WhatsApp number connection](https://app.messagingme.fr/en/help/troubleshoot-the-number-connection/) : What most often gets stuck, why, and what to do, whether you go through your AI or the console.
 - [Payer Meta : poser votre carte](https://app.messagingme.fr/aide/payer-meta-poser-votre-carte/) : Ce que Meta facture selon votre numéro, et où poser votre carte chez Meta. Ou, sans carte, la ligne de crédit.
@@ -312,7 +312,7 @@ The Free plan costs nothing, with no time limit, for 100 contacts; Meta bills it
 
 ## Démarrer
 
-- [Démarrer](https://app.messagingme.fr/demarrer/) : votre numéro WhatsApp en six questions au plus (Free ou Pro, console ou Claude Code, qui paie Meta, compte Meta Business, application WhatsApp Business, numéro), puis la demande à coller dans Claude Code ou Codex.
+- [Démarrer](https://app.messagingme.fr/demarrer/) : votre numéro WhatsApp en quelques questions (Free ou Pro, console ou Claude Code, qui paie Meta, compte Meta Business, application WhatsApp Business, numéro), puis la demande à coller dans Claude Code ou Codex.
 - [Get started](https://app.messagingme.fr/en/get-started/) : the same page in English.
 
 ## Tarifs

@@ -553,8 +553,8 @@
 // (Julien, 2026-10-30 : « on garde le carré sélectionné et on passe à la question suivante plus bas ») ; une autre réponse
 // cliquée sur une question déjà répondue efface tout ce qui la suivait et ouvre son chemin ; la réponse qui choisit
 // l'offre (`data-offre`) ne laisse aux issues que les boutons de cette offre ; une réponse sans `data-vers` (« Je ne sais
-// pas ») déplie l'aide de sa question ; « Copier » met la demande à coller dans Claude Code dans le presse-papiers ; un lien d'issue
-// (`data-vers-chemin`) montre une autre issue ; `?offre=` dans l'adresse (free, pro, business, entreprise : les offres de la page Tarifs)
+// pas ») déplie l'aide de sa question ; « Copier » met la demande à coller dans Claude Code dans le presse-papiers ; une
+// explication (`data-fenetre`) s'ouvre en fenêtre, par-dessus le tunnel ; `?offre=` dans l'adresse (free, pro, business, entreprise : les offres de la page Tarifs)
 // répond à la première question à l'ouverture, sans prendre le focus. Depuis le 2026-11-13 (Julien : « quand le mec choisit
 // une option, les autres disparaissent et celle qu'il a choisie vient au milieu »), une question répondue ne garde que sa
 // réponse, au milieu et en blanc, reliée à la suivante par un fil ; recliquer cette réponse rouvre la question.
@@ -708,16 +708,12 @@
         aide.setAttribute('aria-expanded', String(Boolean(texte) && !texte.hidden));
         return;
       }
-      // Un lien à bulle (« Pourquoi un moyen de paiement ? », 2026-11-13) : le clic ouvre sa réponse sur place, sans
-      // quitter le tunnel ni choisir la carte ; la page reste à un clic, dans la bulle.
-      var info = e.target.closest && e.target.closest('.bt-info > a');
+      // Une explication (« Pourquoi un moyen de paiement ? », « Voir », 2026-12-30) : sa fenêtre s'ouvre sur place, sans
+      // quitter le tunnel ni choisir la carte ; un navigateur sans fenêtre native suit le lien.
+      var info = e.target.closest && e.target.closest('[data-fenetre]');
       if (info) {
-        e.preventDefault();
-        var bulle = info.parentNode;
-        var ouvrir = !bulle.classList.contains('ouverte');
-        [].slice.call(g.querySelectorAll('.bt-info.ouverte')).forEach(function (x) { x.classList.remove('ouverte'); x.firstChild.setAttribute('aria-expanded', 'false'); });
-        bulle.classList.toggle('ouverte', ouvrir);
-        info.setAttribute('aria-expanded', String(ouvrir));
+        var fenetre = document.getElementById('fenetre-' + info.getAttribute('data-fenetre'));
+        if (fenetre && fenetre.showModal) { e.preventDefault(); fenetre.showModal(); }
         return;
       }
       // Un lien de la carte s'ouvre dans un autre onglet sans la choisir (jaune 1 de la relecture du lot 3a) : sans ce
@@ -741,18 +737,6 @@
         repondre(b, q, true);
         return;
       }
-      // Un lien d'issue vers une autre (« Vous pouvez le garder ») : l'autre issue prend sa place, son titre le focus.
-      var lien = e.target.closest && e.target.closest('[data-vers-chemin]');
-      if (lien) {
-        e.preventDefault();
-        var cle = lien.getAttribute('data-vers-chemin');
-        montrer(cle);
-        var autre = g.querySelector('[data-chemin="' + cle + '"]');
-        var premier = premierArret(autre);
-        if (premier) premier.focus({ preventScroll: true });
-        if (autre) autre.scrollIntoView({ block: 'nearest' });
-        return;
-      }
       if (e.target.closest && e.target.closest('[data-recommencer]')) {
         couper(premiere);
         effacer(premiere);
@@ -761,6 +745,10 @@
         // « Recommencer » se cache : le focus revient à la première question plutôt que de se perdre.
         premiere.querySelector('[data-vers]').focus();
       }
+    });
+    // Un clic à côté d'une fenêtre d'explication la ferme, comme sa croix.
+    [].slice.call(document.querySelectorAll('.bt-fen')).forEach(function (f) {
+      f.addEventListener('click', function (e) { if (e.target === f) f.close(); });
     });
     var offre = (location.search.match(/[?&]offre=(free|solo|pro|business|entreprise)(?:&|$)/) || [])[1];
     var choisie = offre && premiere.querySelector('[data-vers][data-offre="' + offre + '"]');

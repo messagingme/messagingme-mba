@@ -247,9 +247,10 @@ récapitulatif « Votre chemin » à la fin. **La formule** : quatre cartes réd
 prix, l'essai de 14 jours sous le prix de la formule Pro, « Besoin d'un IDE ou de Claude Code / Codex » (leurs logos)
 sous Free ; côte à côte sur le bureau, en carrousel de cartes égales au téléphone ; « Pour comparer les formules » mène à
 Tarifs. Business et Entreprise mènent à « Parlons de votre projet », chacune ne parlant que d'elle-même. En Free (depuis
-le 2026-12-29), en Solo et en Pro, **« Où voulez-vous construire ? »** : la console (« Créer mon espace ») ou « Claude Code
-ou Codex » (leurs logos en grand, le nom en petit). En Free, la console crée l'espace et relie le numéro ; la suite se
-construit depuis son IA, ou dans la console avec l'essai de la formule Solo, et la fin du tunnel le dit. **« Quelle solution pour payer vos messages Meta ? »** (même question dans la console et
+le 2026-12-29), en Solo et en Pro, **« Où voulez-vous construire ? »** : deux grands boutons, la console ou « Claude Code, Codex
+ou une autre IA », leurs logos dedans et « ou » entre eux (2026-12-30). La console mène droit à la fin : le bouton
+« Créer mon espace » et le tuto en images juste dessous, sans un paragraphe, puisque la console pose elle-même les questions.
+En Free, la console crée l'espace et relie le numéro ; la suite se construit depuis son IA. **« Quelle solution pour payer vos messages Meta ? »** (même question dans la console et
 la skill `mise-en-service`) : le moyen de paiement chez Meta, avec le coche vert « Une étape à faire tout à la fin, une
 fois votre numéro connecté. », ou la ligne de crédit ; au téléphone, « Je mettrai un moyen de paiement » et « Je veux une
 ligne de crédit ». Depuis le 2026-12-17, Free n'a pas cette question : Free n'a que la carte chez Meta, la page passe
@@ -262,11 +263,13 @@ dans la bulle de « Ce que ça change », qui mène à la fiche « Garder mon ap
 mon numéro WhatsApp » ; posée sans l'application, la choisir étant d'abord l'installer, avec elle mais sans numéro
 dedans, et pour un autre numéro que le sien, où la carte devient « Un 2e compte dans l'application WhatsApp Business »,
 deux au plus) et **le numéro** (avec l'application, un numéro de chez nous qu'on y met ou un numéro à soi, puis on la
-garde ; par l'API, le sien seul, ou, sans numéro, un numéro de chez nous à 3,50 € par mois en Free, inclus en Pro,
-relié par la fenêtre de Meta, son code reçu par l'appel). Une réponse en lien (« Pourquoi un moyen de paiement ? »,
-« Ce que ça change ») s'ouvre en bulle au survol ou au clic, sans quitter le tunnel. En Free et en Pro par Claude Code
-ou Codex, la fin donne trois étapes numérotées, presque sans texte : installer le plugin (Claude Code puis Codex, leurs
-commandes), le relier à Messaging Me (`/mcp`, les trois écrans de la page d'autorisation), coller la demande, qui reprend
+garde ; par l'API, le sien, avec « Votre numéro sert-il déjà dans WhatsApp ? » (libre, dans WhatsApp Business, ou dans
+WhatsApp, d'où il passe d'abord dans WhatsApp Business), ou, sans numéro, un numéro de chez nous à 3,50 € par mois en Free, inclus en Pro,
+relié par la fenêtre de Meta, son code reçu par l'appel). Les explications sont celles de la console, images comprises (2026-12-30) : l'iPhone qui montre
+quelle icône est WhatsApp Business, et quatre fenêtres qui s'ouvrent au clic sans quitter le tunnel (« WhatsApp Business »,
+« Qu'est-ce qu'un compte Meta Business ? », « Pourquoi un moyen de paiement ? », et « Voir » pour ce que les clients voient).
+Par une IA, la fin est « Ajoutez Messaging Me à votre IA » et trois étapes, sans autre texte : installer le plugin (Claude
+Code, Codex, une autre IA), relier son espace (`/mcp`, les écrans de la page d'autorisation), coller la demande, qui reprend
 l'offre, les réponses et la page d'origine (« Démarrer », « Boutiques Shopify », « SaaS et app builders », qui portent le
 même tunnel). Sur Tarifs, « Démarrer gratuitement » et « Essayer Pro 14 jours » ouvrent le tunnel l'offre déjà choisie
 (`?offre=free`, `?offre=pro`). Aucun prix de la vitrine ni des fiches d'aide ne porte « HT » ni « excl. VAT » (Julien,

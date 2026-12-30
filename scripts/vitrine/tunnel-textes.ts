@@ -21,6 +21,7 @@ import { DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, PRIX_BUSINESS_HT_CENTIMES, P
 import { PRIX_OPTION_WA_HT_CENTIMES } from '../../src/stripe/option-credit-whatsapp';
 import { AIDE_COMPTE_META_BUSINESS, AIDE_PAYER_META } from '../../web/lib/partage/aide-connexion';
 import { ETAPES_NUMERO_FOURNI } from '../../web/lib/partage/etapes-numero-fourni';
+import { BULLE_WHATSAPP_BUSINESS, QUESTION_LIGNE_NUMERO, QUESTION_SERT } from '../../web/lib/questions-numero';
 import type { Langue } from './cas-textes';
 
 /** Le chemin d'une page de la vitrine, depuis son adresse partagée avec la console et Claude (lot 4b). */
@@ -50,8 +51,11 @@ export const PRIX_NUMERO_AFFICHE_HT_CENTIMES = 350;
 
 /** La ligne de crédit depuis Claude (plan 2026-11-13) : l'option payée d'abord, le lien ensuite. */
 const ligneDAbord = (langue: Langue): string => (langue === 'fr'
-  ? `Claude ouvre d’abord le paiement de l’option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois, payée dès sa prise, même pendant l’essai de la formule Pro. Une fois l’option payée, il vous donne le lien : la fenêtre de Meta relie votre numéro sans demander de moyen de paiement. Dans ChatGPT et Codex, prenez d’abord l’option dans la console, page Offre, onglet « Ligne de crédit ».`
-  : `Claude first opens the payment of the option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month, paid when taken, even during the Pro plan trial. Once the option is paid, it gives you the link: Meta’s window connects your number without asking for a payment method. In ChatGPT and Codex, take the option in the console first, on the Plan page, “Credit line” tab.`);
+  ? `Claude ouvre d’abord le paiement de l’option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois, payée dès sa prise, même pendant l’essai de la formule Pro. Une fois l’option payée, il vous donne le lien : la fenêtre de Meta relie votre numéro sans demander de moyen de paiement.`
+  : `Claude first opens the payment of the option, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month, paid when taken, even during the Pro plan trial. Once the option is paid, it gives you the link: Meta’s window connects your number without asking for a payment method.`);
+const optionDansLaConsole = (langue: Langue): string => (langue === 'fr'
+  ? 'Dans ChatGPT et Codex, prenez d’abord l’option dans la console, page Offre, onglet « Ligne de crédit ».'
+  : 'In ChatGPT and Codex, take the option in the console first, on the Plan page, “Credit line” tab.');
 /** 🔴 Rien ne se vend par ChatGPT ni Codex (`src/mcp/vente.ts`) : leur lien ne propose pas notre numéro, et la phrase à dire n'y suffit pas. */
 const numeroDansLaConsole = (langue: Langue): string => (langue === 'fr'
   ? 'Dans ChatGPT et Codex, ce numéro se prend dans la console, sur la page « Connecter WhatsApp ».'
@@ -75,8 +79,6 @@ export const limite = (offre: 'base' | 'pro', nom: 'contacts' | 'envoisModelesMo
 const memes = (p: string): Readonly<Record<OffreTunnel, string>> => ({ free: p, pro: p, solo: p });
 export const milliers = (n: number, langue: Langue): string =>
   (langue === 'fr' ? n.toLocaleString('fr-FR').replace(/\s/g, '&nbsp;') : n.toLocaleString('en-US'));
-/** L'icône de l'application WhatsApp Business (la bulle au « + »), à côté de la question qui la nomme. */
-const LOGO_APPLICATION = '/img/logos/whatsapp-business.png';
 /** Le logo de Meta, au-dessus de la question du compte Meta Business (Julien, 2026-11-13). */
 const LOGO_META = '/img/logos/meta.png';
 const META_BUSINESS = '<a href="https://business.facebook.com/" rel="noopener">business.facebook.com</a>';
@@ -95,11 +97,10 @@ export type Origine = 'generique' | 'shopify' | 'saas';
 export type OffreTunnel = 'free' | 'pro' | 'solo';
 export type FormuleTunnel = OffreTunnel | 'business' | 'entreprise';
 /** Un lien externe, sous un mot du lexique ou dans une issue (les magasins d'applications, le compte Meta Business). */
-/**
- * Un lien ; `bulle`, sa réponse courte, montrée sur place dans une bulle (survol ou clic) plutôt que de quitter le
- * tunnel (Julien, 2026-11-13), la page restant à un clic dans la bulle.
- */
-export interface Lien { readonly libelle: string; readonly href: string; readonly bulle?: string }
+/** Les fenêtres d'explication de la console, reprises ici (`fenetres-tunnel.ts`) : la réponse sur place, en image. */
+export type Fenetre = 'paiement' | 'compte' | 'nom' | 'whatsapp-business';
+/** Un lien ; `fenetre` : il ouvre l'explication sur place plutôt que de quitter le tunnel, la page restant à un clic dedans. */
+export interface Lien { readonly libelle: string; readonly href: string; readonly fenetre?: Fenetre }
 /** Les icônes des deux magasins (Simple Icons, CC0), devant leur libellé : Julien, 2026-10-31, « les 2 petites icônes ». */
 const ICONES: Readonly<Record<string, string>> = {
   [MAGASINS.appStore]: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>',
@@ -124,6 +125,10 @@ export interface Reponse {
 /** `voies` : des cartes côte à côte, et SOUS chacune la réponse de même rang (Julien, 2026-10-27 : sinon on ne sait
  * pas quel bouton va avec quelle carte) ; une réponse sans `vers` (« Je ne sais pas ») reste dessous. */
 export interface Question { readonly id: string; readonly texte: string; readonly precision?: string;
+  /** Un terme du titre qui ouvre sa fenêtre, et une explication à côté des réponses : aux mêmes endroits que la console. */
+  readonly terme?: { readonly mot: string; readonly fenetre: Fenetre }; readonly aCote?: { readonly libelle: string; readonly fenetre: Fenetre };
+  /** L'iPhone de la console, à droite de la question, dessous au téléphone. */
+  readonly iphone?: true;
   /** Une seconde ligne sous la précision, du même gris (« ce qui reste gratuit » sous la boutade du paiement, 2026-12-18). */
   readonly complement?: string; readonly aide?: string; readonly reponses: readonly Reponse[]; readonly voies?: readonly Voie[]; readonly logo?: string }
 /**
@@ -145,29 +150,24 @@ export interface Voie {
   readonly note?: string; readonly noteToutes?: string;
 }
 /**
- * Une issue : `situation` se lit sans script, quand toutes les issues s'affichent l'une sous l'autre. `autre` mène à une
- * autre issue (le numéro API rappelle qu'on peut garder son application) ; `liens` : des boutons vers l'extérieur (les
- * magasins d'applications). Une issue de branchement porte `numero`, ce que la demande à coller dit du numéro, par
- * formule (le numéro fourni n'a pas le même prix), et `pasAPas`, la fiche d'aide de ce chemin, pour Pro ; une issue
- * `contact` (Business et Entreprise) finit sur la démo et le contact, sans demande à coller.
+ * Une issue : `situation` se lit sans script, quand toutes les issues s'affichent l'une sous l'autre. Une issue de
+ * branchement porte `numero`, ce que la demande à coller dit du numéro, par formule (le numéro fourni n'a pas le même
+ * prix), `pasAPas`, la fiche d'aide de ce chemin, et `horsClaude`, ce qui se prend dans la console quand l'IA n'est pas
+ * Claude. 🔴 Son titre, ses `textes` et ses `liens` ne se lisent QUE dans le guide du centre d'aide : au bout de
+ * « Démarrer », le visiteur a déjà répondu, il ne lui faut que les étapes (Julien, 2026-12-30 : « contente-toi de donner les
+ * étapes »). De même, l'issue de la console n'a pas un mot : son bouton, et le tuto dessous. Une issue `contact` (Business et
+ * Entreprise) finit sur la démo et le contact, sans demande à coller.
  */
 export type Issue = {
   readonly id: string; readonly situation: string; readonly titre: string; readonly textes: readonly string[];
   /** Des textes propres à la formule choisie plus haut (`data-pour`, la règle de `site.css`), 2026-11-13. */
   readonly parOffre?: Readonly<Partial<Record<FormuleTunnel, readonly string[]>>>;
-  /**
-   * Le prix du numéro fourni selon la formule choisie plus haut (Julien, 2026-11-17, lot 5 : « quand tu as choisi le Pro,
-   * ne pas parler du Free »), placé après le texte de rang `apres` (`data-pour`, la règle de `site.css`). Sans formule
-   * choisie (le guide du centre d'aide), aucun prix, comme sa fin.
-   */
-  readonly prix?: { readonly apres: number; readonly free?: string; readonly pro: string; readonly solo?: string };
-  readonly autre?: { readonly question: string; readonly lien: string; readonly vers: string };
   readonly liens?: readonly Lien[];
 } & (
-  | { readonly contact?: undefined; readonly console?: undefined; readonly numero: Readonly<Record<OffreTunnel, string>>; readonly pasAPas: string }
-  | { readonly contact: true; readonly console?: undefined; readonly numero?: undefined; readonly pasAPas?: undefined }
-  // La console (lot 3c ; en Free aussi depuis le 2026-12-29) : la création de l'espace et le pas-à-pas, sans demande à coller.
-  | { readonly console: true; readonly contact?: undefined; readonly numero?: undefined; readonly pasAPas: string }
+  | { readonly contact?: undefined; readonly console?: undefined; readonly numero: Readonly<Record<OffreTunnel, string>>; readonly pasAPas: string; readonly horsClaude?: string }
+  | { readonly contact: true; readonly console?: undefined; readonly numero?: undefined; readonly pasAPas?: undefined; readonly horsClaude?: undefined }
+  // La console (lot 3c ; en Free aussi depuis le 2026-12-29) : la création de l'espace et le tuto, sans demande à coller.
+  | { readonly console: true; readonly contact?: undefined; readonly numero?: undefined; readonly pasAPas: string; readonly horsClaude?: undefined }
 );
 /** Un mot du lexique : le mot et sa phrase courte, visibles ; le détail et ses liens, au clic. */
 export interface Mot { readonly terme: string; readonly court: string; readonly detail: string; readonly liens?: readonly Lien[] }
@@ -179,23 +179,26 @@ export interface TexteTunnel {
   readonly lexique: { readonly titre: string; readonly termes: readonly Mot[] };
   readonly questions: readonly Question[]; readonly issues: readonly Issue[];
   readonly plus: string; readonly moins: string; readonly recommencer: string;
-  /** Dans la bulle d'un lien, ce qui mène à sa page. */
-  readonly lireFiche: string;
+  /** Le mot des puces qui ouvrent « Ce que vos clients voient », et celui qui ferme une fenêtre. */
+  readonly voir: string; readonly fermer: string;
   /** L'étape en cours (`{n}` son rang, `{max}` le plus long parcours de l'arbre, que `tunnel.ts` calcule), et le mot
    * de l'issue. */
   readonly progression: string; readonly fin: string;
   /** Les mots des boutons de bout de tunnel : le titre de chaque offre, ses boutons, la demande et sa copie. */
   readonly appels: {
-    readonly free: string; readonly pro: string; readonly solo: string; readonly plugin: string; readonly github: string;
-    /** Le titre de la demande en Pro : `lien` mène au pas-à-pas du plugin, dont les étapes sont dans le bloc Free, caché. */
-    /** Le titre du bloc Pro au bout de l'arbre : le Pro par Claude Code ou Codex (lot 3c), avec les trois étapes. */
-    readonly proAssistant: string;
-    /** Le même, en Solo. */
-    readonly soloAssistant: string;
-    /** Le titre du bloc Free au bout de la console (Julien, 2026-12-29). */
-    readonly freeConsole: string;
+    readonly free: string; readonly pro: string; readonly solo: string; readonly plugin: string;
+    /** Le titre des trois étapes, au bout de chaque chemin par l'assistant. */
+    readonly assistant: string;
+    /** Entre les deux façons de construire. */
+    readonly ou: string;
     readonly copier: string; readonly copie: string;
+    /**
+     * La fin de la console : son bouton et, juste dessous, le tuto : les captures de la fiche « Connecter mon numéro »
+     * (`site/img/aide/connecter-mon-numero-whatsapp/etape-<n>`), chacune sous le titre de son étape, puis la fiche.
+     * `horsFree` : l'étape que la Free n'a pas (qui paie Meta).
+     */
     readonly compte: string; readonly pasAPas: string;
+    readonly tuto: readonly { readonly legende: string; readonly horsFree?: true }[];
     /** La fin de Business et Entreprise : son titre, la démo et le contact. */
     readonly equipe: string; readonly demo: string; readonly contacter: string;
     /**
@@ -216,10 +219,8 @@ export interface TexteTunnel {
         readonly navigateur: string;
         /** Ce que Codex voit sur la page d'autorisation, que le tunnel annonce (jaune de 76a0e2b4). */
         readonly codexNote: string;
-        /** Le détour par e-mail, sa capture légendée (jaune de 76a0e2b4). */
-        readonly detour: { readonly titre: string; readonly legende: string; readonly alt: string };
         /**
-         * Les écrans de `/autoriser`, dans l'ordre : `site/img/demarrer/autoriser-<n>[-en].webp`, capturés sur la vraie
+         * Les écrans de `/autoriser`, dans l'ordre, le détour par e-mail en dernier : `site/img/demarrer/autoriser-<n>[-en].webp`, capturés sur la vraie
          * page par `web/e2e/captures/demarrer-autoriser.capture.ts` (`npm run aide:captures`).
          */
         readonly ecrans: readonly { readonly legende: string; readonly alt: string }[];
@@ -228,7 +229,7 @@ export interface TexteTunnel {
        * L'étape 3 (Julien, 2026-11-16 : « /messagingme:demarrer avant le texte à copier coller ») : dans Claude Code, la
        * commande de la mise en service puis la demande à sa suite ; dans Codex, qui n'a pas nos commandes, la demande seule.
        */
-      readonly lancer: { readonly titre: string; readonly claude: string; readonly codex: string; readonly codexTexte: string; readonly autre: string; readonly autreTexte: string };
+      readonly lancer: { readonly titre: string; readonly claude: string; readonly codexTexte: string; readonly autreTexte: string };
     };
   };
   /** La demande à coller : son début (la page d'origine et l'offre), la phrase du numéro de l'issue, puis sa fin. */
@@ -270,12 +271,10 @@ const fr = (): TexteTunnel => {
       moins: [],
       liens: [
         {
-          libelle: 'Pourquoi un moyen de paiement ?', href: chemin(AIDE_PAYER_META.fr),
-          bulle: 'Meta facture vos modèles, et les réponses au-delà de sa franchise mensuelle, sur ce moyen de paiement : sans lui, vos modèles ne partent pas. Il se pose chez Meta, juste après la connexion.',
+          libelle: 'Pourquoi un moyen de paiement ?', href: chemin(AIDE_PAYER_META.fr), fenetre: 'paiement',
         },
         {
-          libelle: 'Qu’est-ce qu’un compte Meta Business ?', href: chemin(AIDE_COMPTE_META_BUSINESS.fr),
-          bulle: 'Le compte de votre entreprise chez Meta, l’ancien Business Manager. Si vous faites de la publicité sur Facebook ou Instagram, vous en avez sans doute un. Sinon, rien à préparer : il est gratuit, et la fenêtre de Meta vous le fait créer en chemin, avec votre profil Facebook.',
+          libelle: 'Qu’est-ce qu’un compte Meta Business ?', href: chemin(AIDE_COMPTE_META_BUSINESS.fr), fenetre: 'compte',
         },
       ],
     },
@@ -293,10 +292,6 @@ const fr = (): TexteTunnel => {
   // `fourni` (2026-11-12) ; le cas 4 y ajoute ce que garde l'application.
   const deChezNous = 'Un numéro de chez nous, relié par Meta';
   const numeroDeChezNous = 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp, il envoie vos messages, et votre agent IA répond.';
-  // Le prix du numéro fourni, selon la formule (lot 5) : la console dit les mêmes mots (`PRIX_NUMERO_FOURNI`).
-  const prixEssai = `Pendant les ${ESSAI_PRO_JOURS}&nbsp;jours d’essai de la formule Pro, ce numéro se paie ${numero}, déduits de votre première facture de formule Pro (${euros(PRIX_PRO_HT_CENTIMES.mois, 'fr')} par mois, ou ${euros(PRIX_PRO_HT_CENTIMES.an, 'fr')} à l’année). Sans formule Pro au bout de l’essai, ces ${numero} ne vous sont pas remboursés.`;
-  const prixSolo = `Ce numéro coûte ${numero} par mois en formule Solo, et il est inclus en formule Pro.`;
-  const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `Ce numéro coûte ${numero} par mois en formule Free, et il est inclus en formule Pro.`, pro: prixEssai, solo: prixSolo });
   const metaFacture = 'Meta facture vos messages, et les réponses au-delà d’une franchise mensuelle : un moyen de paiement s’ajoute chez Meta.';
   // L'application gardée (Julien, 2026-11-17, lot 3) : la suite commune du numéro fourni mis dans l'application et du
   // numéro à soi qu'on y installe.
@@ -398,11 +393,12 @@ const fr = (): TexteTunnel => {
       {
         // La ligne de crédit choisie (Julien, 2026-11-13) : elle ne paie pas un numéro qui garde l'application, d'où la
         // précision ; puis le numéro, le sien ou le nôtre, chacun relié par la fenêtre du partenaire, sans carte.
-        id: 'numero-ligne', texte: 'Quel numéro ?', precision: 'Avec la ligne de crédit, votre numéro quitte l’application WhatsApp Business.',
-        reponses: [{ libelle: 'Un numéro à moi', vers: 'ligne-mien' }, { libelle: 'Un numéro de chez vous', vers: 'ligne-fourni' }],
+        id: 'numero-ligne', texte: QUESTION_LIGNE_NUMERO.texte.fr, precision: 'Avec la ligne de crédit, votre numéro quitte l’application WhatsApp Business.',
+        reponses: [{ libelle: QUESTION_LIGNE_NUMERO.mien.fr, vers: 'ligne-mien' }, { libelle: QUESTION_LIGNE_NUMERO.notre.fr, vers: 'ligne-fourni' }],
       },
       {
         id: 'compte', texte: 'Avez-vous un compte Meta Business ?', precision: 'L’ancien Business Manager : le compte de votre entreprise chez Meta.', logo: LOGO_META,
+        aCote: { libelle: 'Qu’est-ce qu’un compte Meta Business ?', fenetre: 'compte' },
         reponses: [
           { libelle: 'Oui', vers: 'application' },
           { libelle: 'Non', vers: 'application', note: 'Rien à préparer : la fenêtre de Meta vous le fera créer en chemin.' },
@@ -410,7 +406,8 @@ const fr = (): TexteTunnel => {
         ],
       },
       {
-        id: 'application', texte: 'Utilisez-vous l’application WhatsApp Business ?', precision: 'L’application des professionnels, distincte de WhatsApp.', logo: LOGO_APPLICATION,
+        id: 'application', texte: 'Utilisez-vous l’application WhatsApp Business ?', precision: 'L’application des professionnels, distincte de WhatsApp.',
+        terme: { mot: BULLE_WHATSAPP_BUSINESS.terme.fr, fenetre: 'whatsapp-business' }, iphone: true,
         // Qui l'utilise y a un numéro (Julien, 2026-12-17) : on demande si c'est celui-là. Sans elle (lot 4 du 2026-11-17) :
         // comment utiliser WhatsApp, l'application étant alors à installer.
         reponses: [{ libelle: 'Oui', vers: 'meme-numero' }, { libelle: 'Non', vers: 'deploiement' }],
@@ -438,7 +435,14 @@ const fr = (): TexteTunnel => {
         // (Julien : « on sait pas si vraiment on propose de fournir ou pas un numéro ») : Oui, un numéro de chez nous,
         // relié par la fenêtre de Meta ; Non, le sien, en numéro API.
         id: 'numero', texte: 'Souhaitez-vous qu’on vous fournisse un numéro ?', precision: 'Un numéro britannique dédié, relié à l’API officielle de WhatsApp.',
-        reponses: [{ libelle: 'Oui, Messaging Me fournit un numéro', vers: 'fourni' }, { libelle: 'Non merci, je fournis moi-même un numéro', vers: 'api-mien' }],
+        reponses: [{ libelle: 'Oui, Messaging Me fournit un numéro', vers: 'fourni' }, { libelle: 'Non merci, je fournis moi-même un numéro', vers: 'sert' }],
+      },
+      {
+        // Par l'API, un numéro à soi (2026-12-30, la question que la console posait et pas le site) : libre, il se relie
+        // tel quel ; dans WhatsApp Business, il y reste ; dans WhatsApp, l'application ordinaire, il passe d'abord dans
+        // WhatsApp Business.
+        id: 'sert', texte: QUESTION_SERT.texte.fr, precision: QUESTION_SERT.precision.fr,
+        reponses: [{ libelle: QUESTION_SERT.libre.fr, vers: 'api-mien' }, { libelle: QUESTION_SERT.business.fr, vers: 'garder' }, { libelle: QUESTION_SERT.whatsapp.fr, vers: 'ordinaire' }],
       },
     ],
     issues: [
@@ -447,25 +451,30 @@ const fr = (): TexteTunnel => {
         id: 'api-mien', situation: 'Par l’API, avec un numéro à vous', titre: 'Votre numéro API',
         textes: [
           'La fenêtre de Meta prend votre compte Meta Business, ou vous le fait créer en chemin, et relie votre numéro à l’API officielle de WhatsApp : il envoie vos messages, et votre agent IA répond.',
-          'Un numéro libre, qui ne sert dans aucune application WhatsApp, devient votre numéro API ; un numéro qui sert déjà dans WhatsApp ou dans l’application WhatsApp Business se garde dans l’application (ci-dessous).',
+          'Un numéro libre, qui ne sert dans aucune application WhatsApp, devient votre numéro API.',
           metaFacture,
         ],
-        autre: { question: 'Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?', lien: 'Vous pouvez le garder', vers: 'garder' },
         numero: memes('Relie mon numéro libre par Meta en numéro API ; s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.'),
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
       },
       {
-        // Les magasins sous WhatsApp ordinaire : on installe WhatsApp Business sur le même téléphone (2026-11-12).
         id: 'garder', situation: 'Avec l’application WhatsApp Business', titre: 'Gardez votre application WhatsApp Business',
         textes: [
           'Votre numéro reste dans l’application et envoie aussi depuis Messaging Me (Meta appelle cela la « coexistence ») : vous répondez toujours depuis votre téléphone, et vos confirmations, rappels et relances partent de Messaging Me.',
-          whatsappOrdinaire,
           `${garder} Meta facture les messages partis de Messaging Me, réponses comprises au-delà d’une franchise mensuelle ; ceux que vous tapez dans l’application restent gratuits.`,
           carteAvecApplication,
           'L’application garde son catalogue, ses étiquettes et son message d’absence, mais ses listes de diffusion passent en lecture seule, et il faut l’ouvrir au moins toutes les deux semaines. Ce que vous y tapez apparaît aussi dans Messaging Me, et votre agent IA se retire quand vous répondez.',
         ],
-        liens: magasins,
         numero: memes('Mon numéro est dans l’application WhatsApp Business et je veux la garder : relie-le par Meta pour qu’il envoie aussi depuis Messaging Me, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.'),
+        pasAPas: '/aide/garder-mon-application-whatsapp-business/',
+      },
+      {
+        // WhatsApp, l'application ordinaire (Julien, 2026-11-08) : le numéro passe dans WhatsApp Business, qui le reprend,
+        // puis se garde ; ses magasins, pour l'installer sur le même téléphone (2026-11-12).
+        id: 'ordinaire', situation: 'Avec un numéro qui sert dans WhatsApp, l’application ordinaire', titre: 'Passez votre numéro dans WhatsApp Business',
+        textes: [whatsappOrdinaire, `${garder} Vous gardez ensuite l’application, et Messaging Me envoie à côté.`, carteAvecApplication],
+        liens: magasins,
+        numero: memes('Mon numéro sert dans WhatsApp, l’application ordinaire : je le passe d’abord dans WhatsApp Business, sur le même téléphone, puis relie-le par Meta pour qu’il envoie aussi depuis Messaging Me, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.'),
         pasAPas: '/aide/garder-mon-application-whatsapp-business/',
       },
       {
@@ -477,9 +486,8 @@ const fr = (): TexteTunnel => {
           relierEnGardant,
           garder,
           carteAvecApplication,
-          numeroDansLaConsole('fr'),
         ],
-        prix: prixNumero(0),
+        horsClaude: numeroDansLaConsole('fr'),
         numero: {
           free: `Je choisis l’application WhatsApp Business : fournis-moi un numéro (${numero} par mois) que je mets dans l’application, installée d’abord s’il le faut, puis relie-la par Meta en la gardant, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.`,
           solo: `Je choisis l’application WhatsApp Business : fournis-moi un numéro (${numero} par mois) que je mets dans l’application, installée d’abord s’il le faut, puis relie-la par Meta en la gardant, et s’il me manque un compte Meta Business, guide-moi pour le créer en chemin.`,
@@ -505,8 +513,8 @@ const fr = (): TexteTunnel => {
         // numéro de chez nous, relié par la fenêtre de Meta (`fourni`), qui crée le compte en chemin ; son code se reçoit
         // par l'appel (lot 2c).
         id: 'fourni', situation: 'Par l’API, sans numéro', titre: deChezNous,
-        textes: [numeroDeChezNous, codeParLAppel('fr'), garder, metaFacture, numeroDansLaConsole('fr')],
-        prix: prixNumero(0),
+        textes: [numeroDeChezNous, codeParLAppel('fr'), garder, metaFacture],
+        horsClaude: numeroDansLaConsole('fr'),
         numero: {
           free: `Par l’API, sans numéro à moi : fournis-m’en un (${numero} par mois), relie-le par Meta en numéro API, et guide-moi pour créer mon compte Meta Business en chemin.`,
           solo: `Par l’API, sans numéro à moi : fournis-m’en un (${numero} par mois), relie-le par Meta en numéro API, et guide-moi pour créer mon compte Meta Business en chemin.`,
@@ -518,36 +526,21 @@ const fr = (): TexteTunnel => {
         // La ligne de crédit depuis Claude (plan 2026-11-13) : l'option d'abord, puis le lien, sans carte chez Meta.
         id: 'ligne-mien', situation: 'Avec la ligne de crédit, votre numéro', titre: 'Votre numéro, payé par la ligne de crédit',
         textes: [ligneDAbord('fr'), 'Votre numéro, avec le téléphone qui le porte, où Meta envoie un code. S’il sert dans l’application WhatsApp Business, il la quitte : vos clients vous écrivent dans Messaging Me.', 'Votre numéro est déjà connecté avec votre carte chez Meta ? La ligne de crédit ne peut pas le prendre en charge : écrivez au Support.', ligneRecharge('fr')],
+        horsClaude: optionDansLaConsole('fr'),
         numero: memes('Je veux payer mes messages par la ligne de crédit : ouvre-moi l’option, puis relie mon numéro par Meta en numéro API, sans carte chez Meta.'),
         pasAPas: '/aide/payer-ses-messages-sans-carte-chez-meta/',
       },
       {
         id: 'ligne-fourni', situation: 'Avec la ligne de crédit, un numéro de chez nous', titre: 'Un numéro de chez nous, payé par la ligne de crédit',
-        textes: [ligneDAbord('fr'), 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp.', codeParLAppel('fr'), ligneRecharge('fr'), numeroDansLaConsole('fr')],
-        prix: { apres: 1, pro: prixEssai },
+        textes: [ligneDAbord('fr'), 'Nous vous fournissons un numéro dédié : la fenêtre de Meta le relie à l’API officielle de WhatsApp.', codeParLAppel('fr'), ligneRecharge('fr')],
+        horsClaude: `${optionDansLaConsole('fr')} ${numeroDansLaConsole('fr')}`,
         numero: memes('Je veux payer mes messages par la ligne de crédit : ouvre-moi l’option, puis fournis-moi un numéro (inclus en formule Pro), relié par Meta en numéro API, sans carte chez Meta.'),
         pasAPas: '/aide/payer-ses-messages-sans-carte-chez-meta/',
       },
       {
-        // Le Pro par la console (lot 3c) : la console pose elle-même les questions du numéro.
-        id: 'console', situation: 'Depuis la console', titre: 'Créez votre espace : la console Messaging Me vous guide', console: true,
-        textes: [
-          'Suivez le parcours proposé. Si vous avez besoin d’un numéro, nous pourrons vous en fournir un.',
-        ],
-        parOffre: {
-          // 🔴 En Free, la console crée l'espace et relie le numéro ; ses écrans de construction s'ouvrent avec le Solo
-          // (`DROITS.base`, la fonction `console`) : le dire ici, jamais promettre de construire dans la console en Free.
-          free: ['Une fois votre espace créé, choisissez « Free » à « Quelle formule voulez-vous ? » : la console relie votre numéro pas à pas, gratuitement et sans limite de durée.',
-            `Vous construisez ensuite depuis votre IA. Pour construire aussi dans la console (scénarios, agent IA, Inbox), choisissez « Essayer Solo ${ESSAI_SOLO_JOURS}&nbsp;jours ». L’essai est gratuit, sans carte.`],
-          // L'essai sans carte (2026-12-17) : un clic dans la console, ni carte ni page de paiement.
-          pro: [`Une fois votre espace créé, choisissez « Essayer Pro ${ESSAI_PRO_JOURS}&nbsp;jours » : l’essai gratuit démarre tout de suite, sans carte ni page de paiement. Pour garder la formule ensuite, vous la payez depuis la page Offre, au mois ou à l’année.`,
-            // La ligne de crédit pendant l'essai (décisions de Julien du 2026-11-10 et du 2026-12-17, `fin-essai-option.ts`).
-            `Pendant l’essai, vous pouvez déjà prendre l’option Ligne de crédit, pour prépayer vos messages WhatsApp chez nous sans carte chez Meta : elle se paie dès sa prise, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'fr')} par numéro et par mois. Sans formule Pro au bout de l’essai, elle s’arrête, sans remboursement du mois entamé.`],
-          solo: [`Une fois votre espace créé, choisissez « Essayer Solo ${ESSAI_SOLO_JOURS}&nbsp;jours » à « Quelle formule voulez-vous ? » : l’essai gratuit démarre tout de suite, sans carte. Ensuite, ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'fr')} par mois.`],
-        },
-        // Le numéro fourni, dit comme une offre (Julien, 2026-12-18). Le prix du Pro reste mot pour mot celui de la
-        // console (`PRIX_NUMERO_FOURNI`, `tests/questions-numero-vitrine.test.ts`).
-        prix: { apres: 0, free: prixNumero(0).free, pro: prixEssai, solo: `Ce numéro coûte ${numero} HT par mois.` },
+        // 🔴 La console pose elle-même les questions, formule comprise : ici, le bouton et le tuto, pas une phrase (Julien,
+        // 2026-12-30 : « tu pousses juste le bouton et le tuto juste en dessous »).
+        id: 'console', situation: 'Depuis la console', titre: 'Créez votre espace', console: true, textes: [],
         pasAPas: '/aide/connecter-mon-numero-whatsapp/',
       },
       {
@@ -569,19 +562,18 @@ const fr = (): TexteTunnel => {
     ],
     plus: 'Pour :', moins: 'Contre :',
     recommencer: 'Recommencer',
-    lireFiche: 'Lire la fiche',
+    voir: 'Voir', fermer: 'Fermer',
     progression: 'Question {n} sur {max} au plus', fin: 'Votre chemin',
     appels: {
-      free: 'En formule Free, depuis votre IA', pro: 'En formule Pro',
-      plugin: 'L’installation pas à pas', github: 'Le dépôt GitHub',
-      proAssistant: 'En formule Pro, depuis votre IA',
-      solo: 'En formule Solo', soloAssistant: 'En formule Solo, depuis votre IA', freeConsole: 'En formule Free',
+      free: 'En formule Free', pro: 'En formule Pro', solo: 'En formule Solo',
+      plugin: 'L’installation pas à pas', assistant: 'Ajoutez Messaging Me à votre IA', ou: 'ou',
       copier: 'Copier', copie: 'Copié',
-      compte: 'Créer mon espace', pasAPas: 'Le pas-à-pas',
+      compte: 'Créer mon espace', pasAPas: 'Le tuto, pas à pas',
+      tuto: [{ legende: 'Choisissez votre formule' }, { legende: 'Choisissez comment payer Meta', horsFree: true }, { legende: 'Votre numéro, ou le nôtre' }, { legende: 'La fenêtre de Meta' }, { legende: 'C’est connecté' }],
       equipe: 'Avec notre équipe', demo: 'Demander une démo', contacter: 'Nous contacter',
       etapesFree: {
         installer: {
-          titre: 'Ajoutez Messaging Me à votre IA', claude: 'une par une', codex: 'dans un terminal',
+          titre: 'Installez', claude: 'une par une', codex: 'dans un terminal',
           autre: 'ChatGPT, Claude, Cursor…', autreNote: 'Dans ses réglages, ajoutez un connecteur personnalisé (MCP) avec cette adresse.', autreLien: 'Où, dans Claude et dans ChatGPT',
         },
         relier: {
@@ -590,11 +582,6 @@ const fr = (): TexteTunnel => {
           autre: 'dans ses réglages', autreTexte: 'Connectez-vous quand elle le demande.',
           navigateur: 'Puis, dans votre navigateur :',
           codexNote: 'La page dit « non vérifié » : c’est normal.',
-          detour: {
-            titre: 'Sans Google :',
-            legende: 'Le lien de l’e-mail : nommez votre espace, puis revenez ici',
-            alt: 'La page du lien reçu par e-mail : le nom de l’espace, votre nom et votre mot de passe, puis « Créer mon espace ».',
-          },
           ecrans: [
             {
               legende: 'Google, ou votre adresse e-mail',
@@ -602,14 +589,17 @@ const fr = (): TexteTunnel => {
             },
             { legende: 'Autorisez votre espace', alt: 'Le choix de l’espace : « Autoriser dans Mon entreprise ».' },
             { legende: 'C’est relié', alt: '« Autorisation accordée » : retour vers Claude Code.' },
+            {
+              legende: 'Sans Google : le lien de l’e-mail',
+              alt: 'La page du lien reçu par e-mail : le nom de l’espace, votre nom et votre mot de passe, puis « Créer mon espace ».',
+            },
           ],
         },
         lancer: {
-          titre: 'Lancez la mise en service, avec votre demande :',
+          titre: 'Collez votre demande',
           claude: 'la commande, puis la demande à la suite',
-          codex: 'la demande seule',
           codexTexte: 'Collez la demande telle quelle.',
-          autre: 'la demande seule', autreTexte: 'Activez le connecteur dans la conversation, puis collez la demande.',
+          autreTexte: 'Activez le connecteur dans la conversation, puis collez la demande.',
         },
       },
     },
@@ -664,12 +654,10 @@ const en = (): TexteTunnel => {
       moins: [],
       liens: [
         {
-          libelle: 'Why a payment method?', href: chemin(AIDE_PAYER_META.en),
-          bulle: 'Meta bills your templates, and replies beyond its monthly allowance, to this payment method: without it, your templates do not go out. You add it at Meta, right after the connection.',
+          libelle: 'Why a payment method?', href: chemin(AIDE_PAYER_META.en), fenetre: 'paiement',
         },
         {
-          libelle: 'What is a Meta Business account?', href: chemin(AIDE_COMPTE_META_BUSINESS.en),
-          bulle: 'Your business’s account at Meta, formerly Business Manager. If you advertise on Facebook or Instagram, you probably have one. Otherwise, nothing to prepare: it is free, and Meta’s window has you create it along the way, with your Facebook profile.',
+          libelle: 'What is a Meta Business account?', href: chemin(AIDE_COMPTE_META_BUSINESS.en), fenetre: 'compte',
         },
       ],
     },
@@ -684,9 +672,6 @@ const en = (): TexteTunnel => {
   const magasins: readonly Lien[] = [{ libelle: 'App Store (iPhone)', href: MAGASINS.appStore }, { libelle: 'Google Play (Android)', href: MAGASINS.googlePlay }];
   const deChezNous = 'A number from us, connected through Meta';
   const numeroDeChezNous = 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API, it sends your messages, and your AI agent answers.';
-  const prixEssai = `During the ${ESSAI_PRO_JOURS}-day Pro trial, this number costs ${numero}, deducted from your first Pro plan invoice (${euros(PRIX_PRO_HT_CENTIMES.mois, 'en')} a month, or ${euros(PRIX_PRO_HT_CENTIMES.an, 'en')} a year). Without the Pro plan at the end of the trial, these ${numero} are not refunded.`;
-  const prixSolo = `This number costs ${numero} a month with the Solo plan, and is included in Pro.`;
-  const prixNumero = (apres: number): NonNullable<Issue['prix']> => ({ apres, free: `This number costs ${numero} a month with the Free plan, and is included in Pro.`, pro: prixEssai, solo: prixSolo });
   const metaFacture = 'Meta bills your messages, and replies beyond a monthly allowance: a payment method is added at Meta.';
   const relierEnGardant = 'Then, once this is done, press the “Open the Meta window” button, which connects your app to Messaging Me. You keep your number: you reply from your phone, and your confirmations, reminders, follow-ups and all your automatic messages go out from Messaging Me.';
   const numeroVu = 'Your customers see your number, not your business name.';
@@ -772,11 +757,12 @@ const en = (): TexteTunnel => {
         ],
       },
       {
-        id: 'numero-ligne', texte: 'Which number?', precision: 'With the credit line, your number leaves the WhatsApp Business app.',
-        reponses: [{ libelle: 'A number of mine', vers: 'ligne-mien' }, { libelle: 'A number from you', vers: 'ligne-fourni' }],
+        id: 'numero-ligne', texte: QUESTION_LIGNE_NUMERO.texte.en, precision: 'With the credit line, your number leaves the WhatsApp Business app.',
+        reponses: [{ libelle: QUESTION_LIGNE_NUMERO.mien.en, vers: 'ligne-mien' }, { libelle: QUESTION_LIGNE_NUMERO.notre.en, vers: 'ligne-fourni' }],
       },
       {
         id: 'compte', texte: 'Do you have a Meta Business account?', precision: 'Formerly Business Manager: your business’s account at Meta.', logo: LOGO_META,
+        aCote: { libelle: 'What is a Meta Business account?', fenetre: 'compte' },
         reponses: [
           { libelle: 'Yes', vers: 'application' },
           { libelle: 'No', vers: 'application', note: 'Nothing to prepare: Meta’s window will have you create it along the way.' },
@@ -784,7 +770,8 @@ const en = (): TexteTunnel => {
         ],
       },
       {
-        id: 'application', texte: 'Do you use the WhatsApp Business app?', precision: 'The app for businesses, separate from WhatsApp.', logo: LOGO_APPLICATION,
+        id: 'application', texte: 'Do you use the WhatsApp Business app?', precision: 'The app for businesses, separate from WhatsApp.',
+        terme: { mot: BULLE_WHATSAPP_BUSINESS.terme.en, fenetre: 'whatsapp-business' }, iphone: true,
         reponses: [{ libelle: 'Yes', vers: 'meme-numero' }, { libelle: 'No', vers: 'deploiement' }],
       },
       {
@@ -800,7 +787,11 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'numero', texte: 'Would you like us to provide a number?', precision: 'A dedicated UK number, connected to the official WhatsApp API.',
-        reponses: [{ libelle: 'Yes, Messaging Me provides a number', vers: 'fourni' }, { libelle: 'No thanks, I provide my own number', vers: 'api-mien' }],
+        reponses: [{ libelle: 'Yes, Messaging Me provides a number', vers: 'fourni' }, { libelle: 'No thanks, I provide my own number', vers: 'sert' }],
+      },
+      {
+        id: 'sert', texte: QUESTION_SERT.texte.en, precision: QUESTION_SERT.precision.en,
+        reponses: [{ libelle: QUESTION_SERT.libre.en, vers: 'api-mien' }, { libelle: QUESTION_SERT.business.en, vers: 'garder' }, { libelle: QUESTION_SERT.whatsapp.en, vers: 'ordinaire' }],
       },
     ],
     issues: [
@@ -808,10 +799,9 @@ const en = (): TexteTunnel => {
         id: 'api-mien', situation: 'Through the API, with a number of yours', titre: 'Your API number',
         textes: [
           'Meta’s window takes your Meta Business account, or has you create it along the way, and connects your number to the official WhatsApp API: it sends your messages, and your AI agent answers.',
-          'An available number, not used in any WhatsApp app, becomes your API number; a number already used in WhatsApp or in the WhatsApp Business app is kept in the app (below).',
+          'An available number, not used in any WhatsApp app, becomes your API number.',
           metaFacture,
         ],
-        autre: { question: 'Is your number already used in WhatsApp or in the WhatsApp Business app?', lien: 'You can keep it', vers: 'garder' },
         numero: memes('Connect my available number through Meta as an API number; if I lack a Meta Business account, walk me through creating it along the way.'),
         pasAPas: '/en/help/connect-my-whatsapp-number/',
       },
@@ -819,13 +809,18 @@ const en = (): TexteTunnel => {
         id: 'garder', situation: 'With the WhatsApp Business app', titre: 'Keep your WhatsApp Business app',
         textes: [
           'Your number stays in the app and also sends from Messaging Me (Meta calls this “coexistence”): you still reply from your phone, and your confirmations, reminders and follow-ups go out from Messaging Me.',
-          whatsappOrdinaire,
           `${garder} Meta bills the messages sent from Messaging Me, replies included beyond a monthly allowance; those you type in the app stay free.`,
           carteAvecApplication,
           'The app keeps its catalog, labels and away message, but its broadcast lists become read-only, and you need to open the app at least every two weeks. What you type there also shows in Messaging Me, and your AI agent steps back when you reply.',
         ],
-        liens: magasins,
         numero: memes('My number is in the WhatsApp Business app and I want to keep it: connect it through Meta so it also sends from Messaging Me, and if I lack a Meta Business account, walk me through creating it along the way.'),
+        pasAPas: '/en/help/keep-my-whatsapp-business-app/',
+      },
+      {
+        id: 'ordinaire', situation: 'With a number used in WhatsApp, the regular app', titre: 'Move your number to WhatsApp Business',
+        textes: [whatsappOrdinaire, `${garder} You then keep the app, and Messaging Me sends alongside it.`, carteAvecApplication],
+        liens: magasins,
+        numero: memes('My number is used in WhatsApp, the regular app: I first move it to WhatsApp Business, on the same phone, then connect it through Meta so it also sends from Messaging Me, and if I lack a Meta Business account, walk me through creating it along the way.'),
         pasAPas: '/en/help/keep-my-whatsapp-business-app/',
       },
       {
@@ -835,9 +830,8 @@ const en = (): TexteTunnel => {
           relierEnGardant,
           garder,
           carteAvecApplication,
-          numeroDansLaConsole('en'),
         ],
-        prix: prixNumero(0),
+        horsClaude: numeroDansLaConsole('en'),
         numero: {
           free: `I choose the WhatsApp Business app: provide me a number (${numero} a month) that I put in the app, installed first if needed, then connect the app through Meta while keeping it, and if I lack a Meta Business account, walk me through creating it along the way.`,
           solo: `I choose the WhatsApp Business app: provide me a number (${numero} a month) that I put in the app, installed first if needed, then connect the app through Meta while keeping it, and if I lack a Meta Business account, walk me through creating it along the way.`,
@@ -857,8 +851,8 @@ const en = (): TexteTunnel => {
       },
       {
         id: 'fourni', situation: 'Through the API, without a number', titre: deChezNous,
-        textes: [numeroDeChezNous, codeParLAppel('en'), garder, metaFacture, numeroDansLaConsole('en')],
-        prix: prixNumero(0),
+        textes: [numeroDeChezNous, codeParLAppel('en'), garder, metaFacture],
+        horsClaude: numeroDansLaConsole('en'),
         numero: {
           free: `Through the API, without a number of mine: provide one (${numero} a month), connect it through Meta as an API number, and walk me through creating my Meta Business account along the way.`,
           solo: `Through the API, without a number of mine: provide one (${numero} a month), connect it through Meta as an API number, and walk me through creating my Meta Business account along the way.`,
@@ -869,29 +863,19 @@ const en = (): TexteTunnel => {
       {
         id: 'ligne-mien', situation: 'With the credit line, your number', titre: 'Your number, paid by the credit line',
         textes: [ligneDAbord('en'), 'Your number, with the phone that carries it, where Meta sends a code. If it is used in the WhatsApp Business app, it leaves it: your customers write to you in Messaging Me.', 'Your number is already connected with your card at Meta? The credit line cannot take it over: write to Support.', ligneRecharge('en')],
+        horsClaude: optionDansLaConsole('en'),
         numero: memes('I want my messages paid by the credit line: open the option for me, then connect my number through Meta as an API number, with no card at Meta.'),
         pasAPas: '/en/help/pay-for-your-messages-without-a-card-at-meta/',
       },
       {
         id: 'ligne-fourni', situation: 'With the credit line, a number from us', titre: 'A number from us, paid by the credit line',
-        textes: [ligneDAbord('en'), 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API.', codeParLAppel('en'), ligneRecharge('en'), numeroDansLaConsole('en')],
-        prix: { apres: 1, pro: prixEssai },
+        textes: [ligneDAbord('en'), 'We provide a dedicated number: Meta’s window connects it to the official WhatsApp API.', codeParLAppel('en'), ligneRecharge('en')],
+        horsClaude: `${optionDansLaConsole('en')} ${numeroDansLaConsole('en')}`,
         numero: memes('I want my messages paid by the credit line: open the option for me, then provide a number (included in Pro), connected through Meta as an API number, with no card at Meta.'),
         pasAPas: '/en/help/pay-for-your-messages-without-a-card-at-meta/',
       },
       {
-        id: 'console', situation: 'From the console', titre: 'Create your workspace: the Messaging Me console guides you', console: true,
-        textes: [
-          'Follow the steps it offers. If you need a number, we can provide one.',
-        ],
-        parOffre: {
-          free: ['Once your workspace is created, choose “Free” under “Which plan do you want?”: the console connects your number step by step, free of charge and with no time limit.',
-            `You then build from your AI. To build in the console too (scenarios, AI agent, Inbox), choose “Try Solo for ${ESSAI_SOLO_JOURS} days”. The trial is free, with no card.`],
-          pro: [`Once your workspace is created, choose “Try Pro for ${ESSAI_PRO_JOURS} days”: the free trial starts at once, with no card and no payment page. To keep the plan afterwards, you pay for it from the Plan page, monthly or yearly.`,
-            `During the trial, you can already take the Credit line option, to prepay your WhatsApp messages with us with no card at Meta: it is paid when taken, ${euros(PRIX_OPTION_WA_HT_CENTIMES, 'en')} per number per month. Without the Pro plan at the end of the trial, it stops, with no refund of the month started.`],
-          solo: [`Once your workspace is created, choose “Try Solo for ${ESSAI_SOLO_JOURS} days” under “Which plan do you want?”: the free trial starts at once, with no card. Then ${euros(PRIX_SOLO_HT_CENTIMES.mois, 'en')} a month.`],
-        },
-        prix: { apres: 0, free: prixNumero(0).free, pro: prixEssai, solo: `This number costs ${numero} a month, excluding VAT.` },
+        id: 'console', situation: 'From the console', titre: 'Create your workspace', console: true, textes: [],
         pasAPas: '/en/help/connect-my-whatsapp-number/',
       },
       {
@@ -911,19 +895,18 @@ const en = (): TexteTunnel => {
     ],
     plus: 'For:', moins: 'Against:',
     recommencer: 'Start again',
-    lireFiche: 'Read the page',
+    voir: 'See', fermer: 'Close',
     progression: 'Question {n} of {max} at most', fin: 'Your path',
     appels: {
-      free: 'With the Free plan, from your AI', pro: 'With the Pro plan',
-      plugin: 'Installation step by step', github: 'The GitHub repository',
-      proAssistant: 'With the Pro plan, from your AI',
-      solo: 'With the Solo plan', soloAssistant: 'With the Solo plan, from your AI', freeConsole: 'With the Free plan',
+      free: 'With the Free plan', pro: 'With the Pro plan', solo: 'With the Solo plan',
+      plugin: 'Installation step by step', assistant: 'Add Messaging Me to your AI', ou: 'or',
       copier: 'Copy', copie: 'Copied',
-      compte: 'Create my workspace', pasAPas: 'The step-by-step guide',
+      compte: 'Create my workspace', pasAPas: 'The tutorial, step by step',
+      tuto: [{ legende: 'Choose your plan' }, { legende: 'Choose how to pay Meta', horsFree: true }, { legende: 'Your number, or ours' }, { legende: 'Meta’s window' }, { legende: 'Connected' }],
       equipe: 'With our team', demo: 'Request a demo', contacter: 'Contact us',
       etapesFree: {
         installer: {
-          titre: 'Add Messaging Me to your AI', claude: 'one at a time', codex: 'in a terminal',
+          titre: 'Install', claude: 'one at a time', codex: 'in a terminal',
           autre: 'ChatGPT, Claude, Cursor…', autreNote: 'In its settings, add a custom connector (MCP) with this address.', autreLien: 'Where, in Claude and in ChatGPT',
         },
         relier: {
@@ -932,11 +915,6 @@ const en = (): TexteTunnel => {
           autre: 'in its settings', autreTexte: 'Sign in when it asks you to.',
           navigateur: 'Then, in your browser:',
           codexNote: 'The page says “unverified”: that is expected.',
-          detour: {
-            titre: 'Without Google:',
-            legende: 'The email link: name your workspace, then come back here',
-            alt: 'The page of the link received by email: the workspace name, your name and your password, then “Create my workspace”.',
-          },
           ecrans: [
             {
               legende: 'Google, or your email address',
@@ -944,14 +922,17 @@ const en = (): TexteTunnel => {
             },
             { legende: 'Authorize your workspace', alt: 'Choosing the workspace: “Authorize in My company”.' },
             { legende: 'Connected', alt: '“Authorization granted”: back to Claude Code.' },
+            {
+              legende: 'Without Google: the email link',
+              alt: 'The page of the link received by email: the workspace name, your name and your password, then “Create my workspace”.',
+            },
           ],
         },
         lancer: {
-          titre: 'Start the setup, with your request:',
+          titre: 'Paste your request',
           claude: 'the command, then the request after it',
-          codex: 'the request alone',
           codexTexte: 'Paste the request as is.',
-          autre: 'the request alone', autreTexte: 'Turn the connector on in the conversation, then paste the request.',
+          autreTexte: 'Turn the connector on in the conversation, then paste the request.',
         },
       },
     },

@@ -3,9 +3,11 @@
 // la page « Démarrer » (`pagesDemarrer`, ici), Boutiques Shopify (`boutique.ts`) et SaaS et app builders (`cas.ts`).
 // Textes dans `tunnel-textes.ts` ; `site.js` le rend interactif, et il reste lisible sans script (ses issues en liste).
 // Plan `docs/superpowers/plans/2026-10-30-tunnel-numero-generique.md`.
-import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../../web/lib/demarrer';
+import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDE_DEMARRAGE, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../../web/lib/demarrer';
+import { NOM_AFFICHE, NUMERO_VU } from '../../web/lib/questions-numero';
 import { ACCUEIL, fichierDe, fil, page } from './cas';
 import type { Langue } from './cas-textes';
+import { fenetres, iphone } from './fenetres-tunnel';
 import { echapper, insecables } from './guide-meta';
 import { dimensionsWebp, versionnee } from './images';
 import { LOGOS_ASSISTANTS } from './logos-assistants';
@@ -33,7 +35,7 @@ const AUTRE_IA: Readonly<Record<Langue, string>> = { fr: 'Une autre IA', en: 'An
 /** Les assistants des étapes de la Free : leur logo (`LOGOS_ASSISTANTS`, celui des tuiles de la page SaaS) et leur nom. */
 const ASSISTANTS = { claude: 'Claude Code', codex: 'Codex' } as const;
 type Assistant = keyof typeof ASSISTANTS;
-const logo = (cle: Assistant | 'chatgpt'): string =>
+const logo = (cle: Assistant | 'chatgpt' | 'messagingme'): string =>
   `<span class="bt-assist bt-assist-${cle}"><svg viewBox="${LOGOS_ASSISTANTS[cle].viewBox}" aria-hidden="true">${LOGOS_ASSISTANTS[cle].corps}</svg></span>`;
 
 /** La page qui porte le tunnel seul ; `?offre=` (free, pro, business, entreprise) y répond à la première question (`site.js`). */
@@ -103,7 +105,8 @@ export function profondeurTunnel(questions: readonly Question[]): number {
  * chaque offre ; avec `site.js`, chaque réponse montre la question suivante (`data-vers`) ou une issue (`data-chemin`)
  * plus bas, la question répondue reste affichée, sa réponse en évidence (Julien, 2026-10-30 : « on garde le carré
  * sélectionné et on passe à la question suivante plus bas »), et une autre réponse cliquée change le chemin ; l'offre
- * choisie (`data-offre`) ne laisse que ses boutons, et un lien d'issue (`data-vers-chemin`) en montre une autre.
+ * choisie (`data-offre`) ne laisse que ses boutons. Les explications s'ouvrent sur place (`data-fenetre`,
+ * `fenetres-tunnel.ts`), aux mêmes endroits que dans la console.
  * `niveau` est celui du titre des cartes : le niveau qui suit le titre de la section qui porte le tunnel (h2 sous le h1
  * de « Démarrer » et du guide, h3 sous le h2 de `sectionTunnel`), sans quoi la page saute un niveau de titre.
  */
@@ -121,8 +124,16 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   // Grisée pour certaines formules seulement (la ligne de crédit : grisée en Free, choisie en Pro depuis Claude, plan
   // 2026-11-13) : le bouton grisé pour ces formules (`data-pour`), le bouton qui mène ailleurs pour les autres (`data-sauf`),
   // la règle de `site.css` n'en montrant qu'un selon la formule choisie plus haut.
+  // Les deux façons de construire (Julien, 2026-12-30 : « on ne voit pas bien qu'on a deux boutons ») : deux cartes de même
+  // taille, leurs logos au-dessus, leur nom en gras et une flèche dessous, « ou » entre elles.
+  const outils = (r: Reponse): readonly (Assistant | 'chatgpt' | 'messagingme')[] | null =>
+    (r.assistants ? ['claude', 'codex', ...(touteIA ? ['chatgpt'] as const : [])] : r.vers === 'console' ? ['messagingme'] : null);
+  const contenu = (r: Reponse) => {
+    const o = outils(r);
+    return o ? `<span class="bt-logos">${o.map(logo).join('')}</span><span class="bt-logos-nom">${(touteIA && r.libelleToutes) || r.libelle} <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></span>` : r.libelle;
+  };
   const actif = (q: Question, r: Reponse, k: number, sauf = '') =>
-    `<button type="button" class="bouton bouton-trait" data-vers="${r.vers}"${sauf}${r.offre ? ` data-offre="${r.offre}"` : ''}${r.note ? ` data-note="note-${q.id}-${k}"` : ''} aria-pressed="false"${r.assistants ? ' data-assistants' : ''}>${r.assistants ? `<span class="bt-logos">${logo('claude')}${logo('codex')}${touteIA ? logo('chatgpt') : ''}</span><span class="bt-logos-nom">${(touteIA && r.libelleToutes) || r.libelle}</span>` : r.libelle}</button>`;
+    `<button type="button" class="bouton bouton-trait" data-vers="${r.vers}"${sauf}${r.offre ? ` data-offre="${r.offre}"` : ''}${r.note ? ` data-note="note-${q.id}-${k}"` : ''} aria-pressed="false"${r.assistants ? ' data-assistants' : ''}${outils(r) ? ' data-outils' : ''}>${contenu(r)}</button>`;
   const bouton = (q: Question, r: Reponse, k: number) => (r.grisee && r.vers
     ? Object.keys(r.grisee).map((o) => `<button type="button" class="bouton bouton-trait" data-pour="${o}" disabled>${r.libelle}</button>`).join('')
       + actif(q, r, k, ` data-sauf="${Object.keys(r.grisee).join(' ')}"`)
@@ -132,7 +143,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
     ? actif(q, r, k)
     : `<button type="button" class="bouton bouton-texte" data-aide aria-expanded="false">${r.libelle}</button>`);
   const ligne = (classe: string, icone: string, sr: string) => (x: string) =>
-    `                    <li class="${classe}"><svg class="ic" aria-hidden="true"><use href="#${icone}"/></svg><span class="bt-sr">${sr} </span>${x}</li>`;
+    `                    <li class="${classe}"><svg class="ic" aria-hidden="true"><use href="#${icone}"/></svg><span class="bt-sr">${sr} </span><span>${x}${x === NUMERO_VU[langue] || x === NOM_AFFICHE[langue] ? ` <button type="button" class="bt-voir" data-fenetre="nom">${n.voir}</button>` : ''}</span></li>`;
   // La raison d'une carte grisée, une par formule : seule celle de la formule choisie plus haut s'affiche (`data-pour`,
   // la règle de `site.css`).
   // Une carte de formule (2026-11-13) : son nom, son prix en grand et son unité, et au pied ce qu'il faut pour s'en servir
@@ -151,18 +162,20 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
       '                  </ul>',
     ] : []),
     ...(v.note ? [`                  <p class="bt-voie-note">${((touteIA && v.noteToutes) || v.note).replace('{claude}', assistant('claude')).replace('{codex}', assistant('codex'))}</p>`] : []),
-    // Un lien à bulle (2026-11-13) : sa réponse s'ouvre sur place (survol, ou clic qui ne quitte pas le tunnel, `site.js`),
-    // et la page reste à un clic, dans la bulle.
-    ...(v.liens ? [`                  <p class="bt-voie-liens">${v.liens.map((l) => (l.bulle
-      ? `<span class="bt-info"><a href="${l.href}" target="_blank" rel="noopener" aria-expanded="false">${l.libelle}</a><span class="bt-bulle" role="tooltip">${l.bulle} <a href="${l.href}" target="_blank" rel="noopener">${n.lireFiche}</a></span></span>`
-      : `<a href="${l.href}" target="_blank" rel="noopener">${l.libelle}</a>`)).join('')}</p>`] : []),
+    // Un lien à fenêtre : l'explication s'ouvre sur place (`site.js`), et la fiche reste à un clic, dedans.
+    ...(v.liens ? [`                  <p class="bt-voie-liens">${v.liens.map((l) => `<a href="${l.href}" target="_blank" rel="noopener"${l.fenetre ? ` data-fenetre="${l.fenetre}"` : ''}>${l.libelle}</a>`).join('')}</p>`] : []),
     ...Object.entries(r.grisee ?? {}).map(([offre, raison]) => `                  <p class="bt-grisee" data-pour="${offre}">${raison}</p>`),
     '                </section>',
   ];
   // Une question à cartes : sous chaque carte, la réponse de même rang ; ce qui reste (« Je ne sais pas ») vient dessous.
   const reponses = (q: Question): string[] => {
     const toutes = q.reponses.map((r, k) => ({ r, k }));
-    if (!q.voies) return [`            <div class="bt-reponses">${toutes.map(({ r, k }) => bouton(q, r, k)).join('')}</div>`];
+    const aCote = q.aCote ? `<button type="button" class="bt-a-cote" data-fenetre="${q.aCote.fenetre}">${q.aCote.libelle}</button>` : '';
+    if (!q.voies) {
+      const separe = toutes.some(({ r }) => outils(r)) ? `<span class="bt-ou">${a.ou}</span>` : '';
+      const boutons = `<div class="bt-reponses">${toutes.map(({ r, k }) => bouton(q, r, k)).join(separe)}${aCote}</div>`;
+      return [`            ${q.iphone ? `<div class="bt-illustree">${boutons}${iphone(langue)}</div>` : boutons}`];
+    }
     // Une réponse grisée a sa carte, comme une réponse qui mène quelque part.
     const menent = toutes.filter(({ r }) => r.vers || r.grisee);
     const autres = toutes.filter(({ r }) => !r.vers && !r.grisee);
@@ -179,7 +192,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   };
   const question = (q: Question, i: number) => [
     `          <fieldset class="bt-question" data-question="${q.id}"${q.voies ? ` aria-describedby="voies-${q.id}"` : ''}${i > 0 ? ' hidden' : ''}>`,
-    `            <legend${q.logo ? ' class="bt-avec-logo"' : ''}>${q.logo ? `<img class="bt-logo" src="${q.logo}" alt="" width="40" height="40">` : ''}${q.texte}${q.precision ? `<span class="bt-precision">${q.precision}</span>` : ''}${q.complement ? `<span class="bt-precision">${q.complement}</span>` : ''}</legend>`,
+    `            <legend${q.logo ? ' class="bt-avec-logo"' : ''}>${q.logo ? `<img class="bt-logo" src="${q.logo}" alt="" width="40" height="40">` : ''}${q.terme ? q.texte.replace(q.terme.mot, `<button type="button" class="bt-terme" data-fenetre="${q.terme.fenetre}">${q.terme.mot}</button>`) : q.texte}${q.precision ? `<span class="bt-precision">${q.precision}</span>` : ''}${q.complement ? `<span class="bt-precision">${q.complement}</span>` : ''}</legend>`,
     ...reponses(q),
     ...(q.aide ? [`            <p class="bt-aide" hidden>${q.aide}</p>`] : []),
     ...q.reponses.flatMap((r, k) => (r.note ? [`            <p class="bt-note-reponse" id="note-${q.id}-${k}" role="status" hidden>${r.note}</p>`] : [])),
@@ -199,36 +212,34 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
   const lignes = (cmds: readonly string[]) => `<p class="bt-cmds">\n${cmds.map((c) => `<code>${commandeHtml(c)}</code>`).join('\n')}\n</p>`;
   // Un assistant par ligne : son logo et son nom, un indice de deux ou trois mots, et en face ce qu'on y tape.
   const outil = (cle: Assistant | 'chatgpt', indice: string, contenu: string) =>
-    `<div class="bt-outil"><div class="bt-outil-tete">${logo(cle)}<span class="bt-outil-nom">${cle === 'chatgpt' ? AUTRE_IA[langue] : ASSISTANTS[cle]}<small>${indice}</small></span></div>${contenu}</div>`;
+    `<div class="bt-outil"><div class="bt-outil-tete">${logo(cle)}<span class="bt-outil-nom">${cle === 'chatgpt' ? AUTRE_IA[langue] : ASSISTANTS[cle]}${indice ? `<small>${indice}</small>` : ''}</span></div>${contenu}</div>`;
   // Toute autre IA (plan 2026-12-25, lot 4) : le connecteur à la place du plugin, sous le logo de la plus connue.
   const autreIA = (indice: string, contenu: string) => (touteIA ? outil('chatgpt', indice, contenu) : '');
   // Dans Claude Code, on TAPE `/mcp`, puis on CHOISIT le serveur et Authenticate dans ses listes : deux choix, pas des
   // commandes, d'où leur forme à part (`.bt-choix`).
   const suite = `<p class="bt-suite"><code>/mcp</code><span class="bt-puis" aria-hidden="true">›</span><span class="bt-choix">${commandeHtml(SERVEUR_PLUGIN_MCP)}</span><span class="bt-puis" aria-hidden="true">›</span><span class="bt-choix">Authenticate</span></p>`;
-  // Les écrans de la page d'autorisation qui s'ouvre ensuite, capturés sur la vraie page (`ecrans` des textes) : leur
-  // adresse porte l'empreinte du fichier, et leurs dimensions viennent de lui.
-  const ecrans = ef.relier.ecrans.map((e, i) => {
-    const adresse = `/img/demarrer/autoriser-${i + 1}${langue === 'en' ? '-en' : ''}.webp`;
+  // Des écrans l'un à côté de l'autre, légendés : leur adresse porte l'empreinte du fichier, et leurs dimensions viennent de
+  // lui. Au téléphone, ils défilent de côté.
+  const ecran = (chemin: string, legende: string, alt: string, attribut = '') => {
+    const adresse = `${chemin}${langue === 'en' ? '-en' : ''}.webp`;
     const { largeur, hauteur } = dimensionsWebp(adresse);
-    return `<li><figure class="bt-ecran"><span class="bt-fenetre"><img src="${versionnee(adresse)}" alt="${echapper(e.alt).replace(/"/g, '&quot;')}" width="${largeur}" height="${hauteur}" loading="lazy" decoding="async"></span><figcaption>${e.legende}</figcaption></figure></li>`;
-  }).join('');
-  // Le détour par e-mail : la page du lien reçu, où l'on nomme son espace (jaune de 76a0e2b4), capturée comme les autres.
-  const detour = (() => {
-    const adresse = `/img/demarrer/autoriser-4${langue === 'en' ? '-en' : ''}.webp`;
-    const { largeur, hauteur } = dimensionsWebp(adresse);
-    const d = ef.relier.detour;
-    return `<li><figure class="bt-ecran"><span class="bt-fenetre"><img src="${versionnee(adresse)}" alt="${echapper(d.alt).replace(/"/g, '&quot;')}" width="${largeur}" height="${hauteur}" loading="lazy" decoding="async"></span><figcaption>${d.legende}</figcaption></figure></li>`;
-  })();
+    return `<li${attribut}><figure class="bt-ecran"><span class="bt-fenetre"><img src="${versionnee(adresse)}" alt="${echapper(alt).replace(/"/g, '&quot;')}" width="${largeur}" height="${hauteur}" loading="lazy" decoding="async"></span><figcaption>${legende}</figcaption></figure></li>`;
+  };
+  // Ceux de la page d'autorisation, capturés sur la vraie page (`ecrans` des textes), le lien de l'e-mail en dernier.
+  const ecrans = ef.relier.ecrans.map((e, i) => ecran(`/img/demarrer/autoriser-${i + 1}`, e.legende, e.alt)).join('');
+  // Le tuto de la console : les captures de la fiche « Connecter mon numéro », étape par étape.
+  const tuto = a.tuto.map((e, i) => ecran(`/img/aide/connecter-mon-numero-whatsapp/etape-${i + 1}`, e.legende, '', e.horsFree ? ' data-hors-free' : '')).join('');
   // Les trois étapes, en Free comme en Pro par l'assistant (lot 3c) : UNE fois par issue (jaune 7 de la relecture des lots
   // 3b et 3c : deux copies, +54 Ko par page), seule la demande collée à l'étape 3 changeant selon l'offre (`data-offre`,
   // que `site.css` masque pour l'autre offre une fois la formule choisie ; sans script, les deux demandes se lisent).
   const etapes = (x: IssueBranchement) => [
     '            <ol class="bt-etapes bt-etapes-fin">',
     `              <li><span class="bt-num">1</span><div><h4>${ef.installer.titre}</h4><div class="bt-outils">${outil('claude', ef.installer.claude, lignes(COMMANDES_PLUGIN))}${outil('codex', ef.installer.codex, lignes(COMMANDES_CODEX))}${autreIA(ef.installer.autre, `${lignes([ADRESSE_MCP])}<p class="bt-outil-note">${ef.installer.autreNote} <a href="${INSTALLER_MCP[langue]}">${ef.installer.autreLien}</a></p>`)}</div>`,
-    `                <div class="bt-appels-boutons"><a class="bouton bouton-trait" href="${PLUGIN[langue]}">${a.plugin}</a><a class="bouton bouton-trait" href="${DEPOT_PLUGIN}" rel="noopener"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>${a.github}</a></div></div></li>`,
+    `                <p class="bt-fiche"><a href="${PLUGIN[langue]}">${a.plugin}</a></p></div></li>`,
     `              <li><span class="bt-num">2</span><div><h4>${ef.relier.titre} <span class="bt-oblig">${ef.relier.obligatoire}</span></h4><div class="bt-outils">${outil('claude', ef.relier.claude, suite)}${outil('codex', ef.relier.codex, `${lignes([AUTORISATION_CODEX])}<p class="bt-outil-note">${ef.relier.codexNote}</p>`)}${autreIA(ef.relier.autre, `<p class="bt-outil-texte">${ef.relier.autreTexte}</p>`)}</div>`,
-    `                <p class="bt-ecrans-titre">${ef.relier.navigateur}</p><ol class="bt-ecrans">${ecrans}</ol><p class="bt-ecrans-titre">${ef.relier.detour.titre}</p><ol class="bt-ecrans bt-ecrans-detour">${detour}</ol></div></li>`,
-    `              <li><span class="bt-num">3</span><div><h4>${ef.lancer.titre}</h4><div class="bt-outils">${outil('claude', ef.lancer.claude, lignes([COMMANDE_DEMARRAGE]))}${outil('codex', ef.lancer.codex, `<p class="bt-outil-texte">${ef.lancer.codexTexte}</p>`)}${autreIA(ef.lancer.autre, `<p class="bt-outil-texte">${ef.lancer.autreTexte}</p>`)}</div>`,
+    `                <p class="bt-ecrans-titre">${ef.relier.navigateur}</p><ol class="bt-ecrans bt-ecrans-quatre">${ecrans}</ol></div></li>`,
+    `              <li><span class="bt-num">3</span><div><h4>${ef.lancer.titre}</h4><div class="bt-outils">${outil('claude', ef.lancer.claude, lignes([COMMANDE_DEMARRAGE]))}${outil('codex', '', `<p class="bt-outil-texte">${ef.lancer.codexTexte}</p>`)}${autreIA('', `<p class="bt-outil-texte">${ef.lancer.autreTexte}</p>`)}</div>`,
+    ...(x.horsClaude ? [`                <p class="bt-hors-claude">${x.horsClaude}</p>`] : []),
     boite(x, 'free', '                '),
     boite(x, 'pro', '                '),
     boite(x, 'solo', '                '),
@@ -262,37 +273,29 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
       '          </div>',
     ]
     : x.console
-      // La console (lot 3c), un bloc par formule : l'espace, et le pas-à-pas ; la console pose la suite. Free et Solo y
-      // choisissent leur formule (2026-12-17), le lien du Solo dit seulement d'où il vient.
-      ? ([['free', a.freeConsole], ['pro', a.pro], ['solo', a.solo]] as const).flatMap(([offre, titre]) => [
-        `          <div class="bt-appels" data-offre="${offre}">`,
-        `            <p class="bt-appels-titre">${titre}</p>`,
-        `            <div class="bt-appels-boutons"><a class="bouton bouton-plein" href="${inscription(offre, langue, origine)}">${a.compte}</a><a class="bouton bouton-trait" href="${x.pasAPas}">${a.pasAPas}</a></div>`,
-        '          </div>',
-      ])
-      : [
+      // La console (lot 3c) : le bouton, un par formule, et le tuto juste dessous. Free et Solo y choisissent leur formule
+      // (2026-12-17), le lien du Solo dit seulement d'où il vient. Le nom de la formule ne se lit que sans script.
+      ? [
         '          <div class="bt-appels">',
-        `            <p class="bt-appels-titre" data-offre="free">${a.free}</p>`,
-        `            <p class="bt-appels-titre" data-offre="pro">${a.proAssistant}</p>`,
-        `            <p class="bt-appels-titre" data-offre="solo">${a.soloAssistant}</p>`,
-        ...etapes(x),
+        ...([['free', a.free], ['pro', a.pro], ['solo', a.solo]] as const).map(([offre, titre]) =>
+          `            <div class="bt-appels-boutons" data-offre="${offre}"><span class="bt-situation">${titre}</span><a class="bouton bouton-plein" href="${inscription(offre, langue, origine)}">${a.compte}</a></div>`),
+        `            <ol class="bt-ecrans bt-tuto">${tuto}</ol>`,
+        `            <p class="bt-fiche"><a href="${x.pasAPas}">${a.pasAPas}</a></p>`,
         '          </div>',
-      ]);
-  // Le prix du numéro fourni, un par formule (lot 5) : seul celui de la formule choisie s'affiche (`data-pour`, `site.css`).
-  const prixHtml = (p: NonNullable<Issue['prix']>) => [
-    ...(p.free ? [`          <p data-pour="free">${p.free}</p>`] : []),
-    `          <p data-pour="pro">${p.pro}</p>`,
-    ...(p.solo ? [`          <p data-pour="solo">${p.solo}</p>`] : []),
-  ];
+      ]
+      : ['          <div class="bt-appels">', ...etapes(x), '          </div>']);
+  // 🔴 Au bout de « Démarrer », aucun paragraphe (Julien, 2026-12-30) : la console a son bouton et son tuto, l'IA ses étapes ;
+  // les textes d'une issue ne se lisent que dans le guide du centre d'aide, et ceux de Business et d'Entreprise.
   const issue = (x: Issue) => [
     `        <article class="bt-chemin" data-chemin="${x.id}" id="numero-${x.id}">`,
     `          <p class="bt-situation">${x.situation}</p>`,
     // Le titre reçoit le focus en fin de tunnel (`site.js`) : un lecteur d'écran l'annonce et lit l'issue depuis le début.
-    `          <h3 tabindex="-1">${x.titre}</h3>`,
-    ...x.textes.flatMap((p, i) => [`          <p>${p}</p>`, ...(x.prix?.apres === i ? prixHtml(x.prix) : [])]),
-    ...Object.entries(x.parOffre ?? {}).flatMap(([offre, ps]) => ps.map((p) => `          <p data-pour="${offre}">${p}</p>`)),
-    ...(x.liens ? liens(x.liens, '          ') : []),
-    ...(x.autre ? [`          <p class="bt-autre">${x.autre.question} <a href="#numero-${x.autre.vers}" data-vers-chemin="${x.autre.vers}">${x.autre.lien}</a></p>`] : []),
+    `          <h3 tabindex="-1"${x.console ? ' class="bt-sr"' : ''}>${mode === 'demarrer' && x.numero ? a.assistant : x.titre}</h3>`,
+    ...(mode === 'guide' || x.contact ? [
+      ...[...x.textes, ...(x.numero && x.horsClaude ? [x.horsClaude] : [])].map((p) => `          <p>${p}</p>`),
+      ...Object.entries(x.parOffre ?? {}).flatMap(([offre, ps]) => ps.map((p) => `          <p data-pour="${offre}">${p}</p>`)),
+      ...(x.liens ? liens(x.liens, '          ') : []),
+    ] : []),
     ...fin(x),
     '        </article>',
   ];
@@ -329,6 +332,7 @@ export function tunnel(langue: Langue, origine: Origine, mode: 'demarrer' | 'gui
     '          </ul>',
     '        </details>',
     '      </div>',
+    ...fenetres(langue, n.fermer),
   ];
   // En français, la ponctuation haute et les guillemets gardent leur espace insécable (sans effet sur une page qui le
   // fait déjà pour tout son `<main>`).

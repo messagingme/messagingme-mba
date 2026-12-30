@@ -998,8 +998,6 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
   @keyframes bt-fil{from{transform:scaleY(0)}to{transform:none}}
   .bt-question.repondue::after{transform-origin:top;animation:bt-fil .45s .2s cubic-bezier(.2,.7,.2,1) both}
 }
-.bt-chemin .bt-autre{margin:14px 0 0;color:var(--ink);font-weight:600}
-.bt-autre a{color:var(--action-ink)}
 .bt-note-reponse a{color:var(--action-ink)}
 .bt-note-reponse .bt-liens{padding:12px 0 2px}
 .bt-question .bt-note-reponse .bouton-trait{min-width:0;padding:.5em 1em;background:transparent;color:var(--ink);font-size:.9rem;font-weight:600}
@@ -1012,13 +1010,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-grisee{margin:12px 0 0;color:var(--ink);font-size:.95rem;font-weight:600}
 .bt-question .bt-voie-choix > .bouton,.bt-question .bt-voie-choix > .bouton:is(:hover,[aria-pressed],:disabled,:disabled:hover){position:absolute;inset:0;z-index:1;width:auto;min-width:0;padding:0;border:0;border-radius:16px;background:transparent;color:transparent;font-size:0;opacity:1;box-shadow:none}
 .bt-voie-choix .bt-voie{position:relative;z-index:2;pointer-events:none}
-.bt-voie-choix .bt-voie :is(a,.bt-info){pointer-events:auto}
-/* Un lien à bulle (2026-11-13) : sa réponse au survol, ou au clic (`site.js`), sans quitter le tunnel. */
-.bt-info{position:relative;display:inline-block}
-.bt-info > a{cursor:help}
-.bt-bulle{position:absolute;left:0;bottom:calc(100% + 10px);z-index:6;width:min(360px,78vw);padding:14px 16px;border:1px solid rgb(255 255 255 / .22);border-radius:12px;background:#121940;color:#fff;box-shadow:0 22px 50px -20px rgb(0 0 0 / .8);font-size:.9rem;font-weight:400;line-height:1.5;text-align:left;opacity:0;visibility:hidden;transform:translateY(6px);transition:opacity .15s,transform .15s,visibility .15s}
-.bt-bulle a{color:#7CC4FF;font-weight:600}
-.bt-info:is(:hover,:focus-within,.ouverte) .bt-bulle{opacity:1;visibility:visible;transform:none}
+.bt-voie-choix .bt-voie :is(a,button){pointer-events:auto}
 .bt-grisee a{color:var(--action-ink)}
 .bt-voie-liens{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 0 0;font-size:.95rem}
 .bt-voie-liens a{color:var(--action-ink)}
@@ -1037,12 +1029,12 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .js .bt-guide[data-offre="solo"] .bt-voie-choix:has(> [data-pour="solo"]){cursor:not-allowed}
 /* Le guide du centre d'aide (lot 4a) ne pose pas la question de l'offre : chaque raison se lit. */
 .js .bt-guide[data-mode="guide"] .bt-grisee[data-pour]{display:block}
+.js .bt-guide[data-mode="guide"] .bt-grisee + .bt-grisee[data-pour]{display:none}
 /* Le même code couleur à chaque étage (Julien, 2026-11-14) : une réponse proposée en clair, la choisie en blanc ; la
    ligne de crédit, qui ne se choisit pas ici, bien grisée. */
 .bt-question .bt-voie-choix .bt-voie{background:#E3E8F3;border-color:#E3E8F3;color:#0B0E24}
 .bt-question .bt-voie-choix .bt-voie :is(li,.bt-tarif span,.bt-voie-note){color:#4A5068}
 .bt-question .bt-voie-choix .bt-voie-liens a{color:#0F5DB8}
-.bt-question .bt-voie-choix .bt-voie-liens .bt-bulle a{color:#7CC4FF}
 .bt-question .bt-voie-choix:hover .bt-voie{background:#F3F5FA;border-color:#F3F5FA}
 .bt-question .bt-voie-choix:has([aria-pressed="true"]) .bt-voie{background:#fff;border-color:#fff}
 .bt-question .bt-reponses .bouton-trait{background:#E3E8F3;border-color:#E3E8F3;color:#0B0E24}
@@ -1056,14 +1048,37 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .js .bt-guide[data-offre="free"] .bt-voie-choix:has(> [data-pour="free"]){cursor:not-allowed}
 .bt-titre-court{display:none}
 .bt-titre-court small{display:block;margin-top:4px;font-size:.78rem;font-weight:400;color:#4A5068}
-/* « Claude Code ou Codex » : les logos en grand, le nom en petit (2026-11-14). */
-.bt-question .bouton[data-assistants]{flex-direction:column;gap:8px;padding:.85em 1.1em;border-radius:22px}
+/* Les deux façons de construire (Julien, 2026-12-30 : « on ne voit pas bien qu'on a deux boutons ») : deux cartes de même
+   taille, logos au-dessus, nom en gras et flèche dessous, « ou » entre elles ; au téléphone, l'une sous l'autre. */
+.bt-reponses:has(> [data-outils]){align-items:stretch;gap:14px}
+.bt-question .bouton[data-outils]{flex:0 1 340px;flex-direction:column;gap:14px;padding:24px 18px;border-radius:20px;white-space:normal}
 .bt-logos{display:flex;gap:10px}
 .bt-logos .bt-assist{width:44px;height:44px;border-radius:12px;box-shadow:0 0 0 1px rgb(11 14 36 / .08)}
 .bt-logos .bt-assist svg{width:26px;height:26px}
-.bt-logos-nom{font-size:.72rem;font-weight:600;white-space:nowrap}
-/* Au téléphone, trois logos et leur légende ne tiennent pas dans une demi-largeur : les réponses se mettent l'une sous l'autre. */
-@media (max-width:520px){.bt-reponses:has([data-assistants]) > .bouton{flex-basis:100%}.bt-logos-nom{white-space:normal}}
+.bt-assist-messagingme{background:#0B0E24}
+.bt-logos-nom{font-size:1.05rem;font-weight:800;line-height:1.3;text-align:center;text-wrap:balance}
+.bt-logos-nom .ic{color:#0F5DB8;vertical-align:-.15em}
+.bt-ou{align-self:center;color:var(--muted);font-weight:700}
+.bt-question.repondue:not(.rouverte) .bt-ou,.bt-question.repondue:not(.rouverte) .bt-logos-nom .ic{display:none}
+.bt-question.repondue:not(.rouverte) .bouton[data-outils]{gap:10px;padding:16px 18px}
+@media (max-width:720px){.bt-reponses:has(> [data-outils]){flex-direction:column;flex-wrap:nowrap}.bt-question .bouton[data-outils]{flex:none;width:100%}}
+/* Une explication qui s'ouvre sur place (`fenetres-tunnel.ts`), aux mêmes endroits que dans la console. */
+.bt-guide :is(.bt-a-cote,.bt-voir,.bt-terme){margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:inherit;text-decoration:underline;text-underline-offset:.18em;cursor:pointer}
+.bt-guide .bt-terme{text-decoration-style:dotted;text-decoration-thickness:2px}
+.bt-guide .bt-a-cote{padding:8px 6px;text-align:center;color:var(--action-ink);font-weight:600}
+.bt-question .bt-voie-choix .bt-voir{color:#0F5DB8;font-weight:600}
+.bt-guide :is(.bt-a-cote,.bt-voir,.bt-terme):focus-visible{outline:3px solid var(--action-ink);outline-offset:3px;border-radius:4px}
+.bt-question.repondue:not(.rouverte) :is(.bt-a-cote,.bt-iphone){display:none}
+.bt-question.repondue:not(.rouverte) .bt-terme{text-decoration:none;text-transform:inherit}
+/* L'iPhone de « Utilisez-vous l'application WhatsApp Business ? » : à droite des réponses, dessous au téléphone. */
+.bt-illustree{clear:both;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:28px 64px}
+.bt-iphone{width:176px;margin:0}
+.bt-iphone svg:not(.ic){display:block;width:100%;height:auto}
+.bt-iphone figcaption{display:grid;gap:6px;margin-top:12px;font-size:.85rem;line-height:1.35}
+.bt-iphone figcaption span{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px}
+.bt-iphone .ic{margin-top:.15em}
+@media (max-width:720px){.bt-illustree{flex-direction:column}.bt-illustree > .bt-reponses{align-self:stretch}.bt-iphone{width:min(100%,250px);display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center}.bt-iphone figcaption{margin:0;gap:12px;font-size:.95rem}}
+@media (prefers-reduced-motion:no-preference){@keyframes bt-anneau{50%{opacity:.35}}.bt-iphone-anneau{animation:bt-anneau 2s ease-in-out infinite}}
 @media (max-width:520px){
   .bt-question:is(:not(.repondue),.rouverte) .bt-voie:has(.bt-titre-court) :is(.bt-titre-long,ul,.bt-voie-liens){display:none}
   .bt-question:is(:not(.repondue),.rouverte) .bt-voie .bt-titre-court{display:inline}
@@ -1119,7 +1134,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-outil-nom{display:flex;flex-direction:column;font-weight:700;color:var(--ink);line-height:1.25}
 .bt-outil-nom small{font-size:.75rem;font-weight:500;color:var(--muted)}
 /* Ce que Codex voit sur la page d'autorisation (« non vérifié »), annoncé sous sa ligne. */
-.bt-outil-texte{margin:0;color:var(--muted)}
+.bt-chemin .bt-etapes-fin .bt-outil-texte{margin:0;font-size:.95rem}
 .bt-etapes-fin .bt-outil .bt-outil-note{grid-column:-2;margin:-8px 0 0;font-size:.8rem;color:var(--muted)}
 /* Ce qu'on tape (`code`) et ce qu'on choisit ensuite dans une liste (`.bt-choix`), à la suite. */
 .bt-chemin .bt-etapes-fin .bt-suite{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0}
@@ -1128,8 +1143,6 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-choix{display:inline-block;max-width:100%;padding:.25em .7em;border:1px solid rgb(111 194 254 / .55);border-radius:999px;font-family:var(--mono);font-size:.85rem;color:var(--ink);overflow-wrap:anywhere}
 /* Les écrans de la page d'autorisation, chacun dans un cadre de navigateur ; au téléphone, ils défilent de côté. */
 .bt-chemin .bt-etapes-fin .bt-ecrans-titre{margin:0 0 8px;color:var(--ink);font-weight:600}
-/* Le détour par e-mail, sous les trois écrans de Google. */
-.bt-chemin .bt-etapes-fin .bt-ecrans + .bt-ecrans-titre{margin-top:16px}
 .bt-ecrans{list-style:none;margin:0 0 4px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:1080px;align-items:start}
 /* Ses éléments ne sont pas des étapes : ni la grille ni le numéro flottant de `.bt-etapes li` (téléphone compris). */
 .bt-etapes-fin .bt-ecrans > li{display:block;min-width:0}
@@ -1138,8 +1151,23 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-fenetre::before{content:"";display:block;height:18px;background:radial-gradient(circle at 12px 9px,#FF5F57 3.5px,transparent 4px),radial-gradient(circle at 24px 9px,#FEBC2E 3.5px,transparent 4px),radial-gradient(circle at 36px 9px,#28C840 3.5px,transparent 4px),#E9ECF3}
 .bt-fenetre img{display:block;width:100%;height:auto}
 .bt-ecran figcaption{margin-top:8px;font-size:.85rem;font-weight:600;color:var(--ink)}
-@media (max-width:720px){.bt-ecrans{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:88%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-bottom:10px}.bt-ecrans > li{scroll-snap-align:start}}
-@media (max-width:520px){.bt-outil{grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 12px}}
+.bt-ecrans-quatre{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* Le formulaire de l'e-mail est deux fois plus haut que ses voisins : entier, à leur hauteur. */
+.bt-ecrans-quatre .bt-fenetre img{max-height:200px;object-fit:contain}
+/* La fin de la console (Julien, 2026-12-30) : son bouton, et le tuto juste dessous, ses étapes numérotées. La Free n'a pas
+   l'étape du paiement de Meta (`data-hors-free`) : le numéro se compte sur les étapes montrées. */
+.bt-tuto{counter-reset:tuto;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:none;margin:22px 0 0}
+.bt-chemin:has(> h3.bt-sr) .bt-appels{margin:0;padding:0;border:0}
+.bt-tuto > li{counter-increment:tuto}
+.bt-tuto figcaption::before{content:counter(tuto) ". ";color:var(--action-ink)}
+.js .bt-guide[data-offre="free"] .bt-tuto > [data-hors-free]{display:none}
+.bt-chemin .bt-fiche{margin:10px 0 0;font-size:.92rem}
+.bt-chemin .bt-etapes-fin .bt-fiche{margin:0}
+.bt-fiche a{color:var(--action-ink);font-weight:600}
+.bt-chemin .bt-etapes-fin .bt-hors-claude{margin:0 0 10px;font-size:.88rem}
+@media (max-width:720px){.bt-ecrans-quatre .bt-fenetre img{max-height:140px}.bt-ecrans,.bt-ecrans-quatre,.bt-tuto{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:88%;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;padding-bottom:10px}.bt-ecrans > li{scroll-snap-align:start}}
+/* Au téléphone, chaque assistant se resserre : ses trois lignes tiennent dans un écran. */
+@media (max-width:520px){.bt-outils{gap:8px}.bt-outil{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px}.bt-outil .bt-assist{width:28px;height:28px;border-radius:8px}.bt-outil .bt-assist svg{width:17px;height:17px}.bt-outil-nom{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 8px}.bt-oblig{display:table;margin:4px 0 0 38px}.bt-chemin .bt-appels-boutons > .bouton-plein:only-of-type{flex:1;justify-content:center}.bt-etapes-fin .bt-outil .bt-outil-note{margin:-2px 0 0}}
 /* Le titre de l'issue reçoit le focus en fin de tunnel (`site.js`) : l'anneau des liens, au clavier seulement. */
 .bt-chemin h3[tabindex]:focus-visible{outline:2px solid var(--action);outline-offset:4px;border-radius:6px}
 /* Les commandes du plugin, une par ligne ; au téléphone, une commande trop longue passe à la ligne à ses espaces, puis
@@ -1186,7 +1214,7 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
   .js .bt-guide[data-pret] .bt-question:not(.repondue):not([hidden]),.js .bt-guide[data-pret] .bt-chemin.actif{animation:bt-entree .35s cubic-bezier(.2,.7,.2,1) both}
 }
 @media (prefers-reduced-motion:reduce){.bt-jauge{transition:none}}
-@media (max-width:520px){.bt-reponses .bouton-trait{flex:1 1 40%;min-width:0;padding:.95em 1em}.bt-progression{gap:12px;margin-bottom:22px}.bt-demande{flex-direction:column}}
+@media (max-width:520px){.bt-question legend{text-wrap:wrap}.bt-reponses .bouton-trait{flex:1 1 40%;min-width:0;padding:.95em 1em}.bt-progression{gap:12px;margin-bottom:22px}.bt-demande{flex-direction:column}}
 .bt-voies{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:12px 0 0}
 /* Les formules sur une rangée (elles ne disent plus que leur nom et leur prix, 2026-11-13), deux par deux au téléphone. */
 .bt-question .bt-voies{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
@@ -1205,6 +1233,38 @@ h1{grid-column:1 / -1;grid-row:1;position:relative;z-index:1;font-size:clamp(2.3
 .bt-plus .ic{color:#25d366}
 .bt-moins .ic{color:#ff8a7a}
 .bt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Les fenêtres d'explication, celles de la console : claires, l'image d'abord. */
+.bt-fen{width:min(calc(100vw - 32px),640px);max-height:calc(100dvh - 32px);margin:auto;padding:24px;border:0;border-radius:18px;background:#fff;color:#4A5068;font-size:.95rem;line-height:1.5;overflow:auto}
+.bt-fen::backdrop{background:rgb(1 6 48 / .72)}
+html:has(.bt-fen[open]){overflow:hidden}
+.bt-fen p{margin:0 0 12px}
+.bt-fen .bt-fen-titre{margin:0 44px 14px 0;color:#0B0E24;font-size:1.25rem;font-weight:800;line-height:1.25;letter-spacing:-.015em}
+.bt-fen-fermer{float:right;display:grid;place-items:center;width:36px;height:36px;margin:-6px -6px 0 0;border:0;border-radius:50%;background:#EEF1F7;color:#0B0E24;font-size:1.1rem;cursor:pointer}
+.bt-fen a:not(.bouton){color:#0F5DB8;font-weight:600}
+.bt-fen .bouton{border-color:#C9D0E0;color:#0B0E24}
+.bt-fen .bt-liens{padding:0}
+.bt-fen .bt-fen-inter{margin:18px 0 8px;color:#0B0E24;font-weight:700}
+.bt-fen-prix{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bt-fen-prix li{display:grid;padding:12px;border:1px solid #DDE3EF;border-radius:12px}
+.bt-fen-prix strong,.bt-fen-prix b{color:#0B0E24}
+.bt-fen-prix b{margin-top:8px;font-size:1.1rem}
+.bt-fen .bt-fen-franchise{padding:12px;border:1px solid #BFE8CF;border-radius:12px;background:#EEFAF2;color:#0B0E24;font-weight:600}
+.bt-fen .bt-fen-pied{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin:18px 0 0}
+.bt-fen-capture{position:relative;margin:0 0 16px;overflow:hidden;border:1px solid #DDE3EF;border-radius:12px}
+.bt-fen-capture img{display:block;width:100%;height:auto}
+.bt-fen-rond{position:absolute;left:12.6%;top:.5%;width:11.4%;height:10%;border:2px solid #E03131;border-radius:999px}
+.bt-fen-fleche{position:absolute;left:12.4%;top:52%;color:#E03131;font-size:1.5rem;line-height:1;transform:scaleX(-1)}
+.bt-fen-lignes{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.bt-fen-lignes li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px}
+.bt-fen-lignes .ic{margin-top:.2em}
+.bt-fen-tels{display:flex;justify-content:center;gap:24px}
+.bt-fen-tel{width:170px;margin:0}
+.bt-fen-tel svg{display:block;width:100%;height:auto}
+.bt-fen-tel figcaption{margin:0 0 8px;color:#0B0E24;font-weight:700;text-align:center}
+.bt-fen .bt-fen-legende{margin:16px 0 0;text-align:center}
+.bt-fen .bt-fen-logo{display:flex;align-items:flex-start;gap:14px}
+.bt-fen-logo img{flex:none}
+@media (max-width:520px){.bt-fen{padding:18px}.bt-fen-prix{grid-template-columns:minmax(0,1fr)}.bt-fen-prix li{grid-template-columns:minmax(0,1fr) auto}.bt-fen-prix small{grid-column:1}.bt-fen-prix b{grid-column:2;grid-row:1 / span 2;align-self:center;margin:0}.bt-fen-tels{gap:14px}}
 .bt-prix{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:900px}
 .bt-prix > li{padding:24px;border:1px solid var(--line);border-radius:18px;background:rgb(255 255 255 / .04)}
 .bt-prix h3{margin:0;font-size:1.2rem}

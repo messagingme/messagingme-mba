@@ -334,7 +334,7 @@ export const DEPLOIEMENT_SECOND: CarteChoix = {
 };
 
 /**
- * La bulle de « WhatsApp Business », au titre de `QUESTION_APPLICATION` (Julien, 2026-11-17, lot 4) : ce qu'est
+ * L'explication de « WhatsApp Business » (une fenêtre, dans la console comme sur la vitrine), au titre de `QUESTION_APPLICATION` (Julien, 2026-11-17, lot 4) : ce qu'est
  * l'application, avec son logo (`LOGO_WHATSAPP_BUSINESS`) et ses magasins.
  */
 export const BULLE_WHATSAPP_BUSINESS = {
@@ -414,19 +414,13 @@ export const ISSUE_FOURNI_APPLICATION = {
 } as const satisfies Record<string, Texte>;
 
 /**
- * LE PRIX DU NUMÉRO FOURNI, SELON LA FORMULE (Julien, 2026-11-17, lot 5 : « quand tu as choisi le Pro, ne pas parler du
- * Free »). La vitrine le montre sous la formule choisie (le `prix` de ses issues), la console selon l'espace : inclus,
- * en essai du Pro, ou Free. `free` et `pro`, les mêmes mots que la vitrine (`tests/questions-numero-vitrine.test.ts`).
- * Les prix arrivent écrits, dans la devise de l'espace : le numéro, puis la formule Pro au mois et à l'année.
+ * LE PRIX DU NUMÉRO FOURNI, SELON L'ESPACE (Julien, 2026-11-17, lot 5) : inclus, ou payé. La console seule le montre depuis
+ * le 2026-12-30 (la vitrine n'a plus de paragraphe à la fin de son tunnel). Le prix arrive écrit, dans la devise de l'espace.
  */
 export const PRIX_NUMERO_FOURNI = {
   free: (numero: string): Texte => ({
     fr: `Ce numéro coûte ${numero} par mois en formule Free, et il est inclus en formule Pro.`,
     en: `This number costs ${numero} a month with the Free plan, and is included in Pro.`,
-  }),
-  pro: (numero: string, mois: string, an: string): Texte => ({
-    fr: `Pendant les 14 jours d’essai de la formule Pro, ce numéro se paie ${numero}, déduits de votre première facture de formule Pro (${mois} par mois, ou ${an} à l’année). Sans formule Pro au bout de l’essai, ces ${numero} ne vous sont pas remboursés.`,
-    en: `During the 14-day Pro trial, this number costs ${numero}, deducted from your first Pro plan invoice (${mois} a month, or ${an} a year). Without the Pro plan at the end of the trial, these ${numero} are not refunded.`,
   }),
   inclus: { fr: 'Inclus dans votre offre : rien à payer.', en: 'Included in your plan: nothing to pay.' },
 } as const;
@@ -499,21 +493,17 @@ export const QUESTION_NUMERO = {
   non: FOURNIR_NON,
 } as const satisfies Record<string, Texte>;
 
-/**
- * Avec un compte Meta Business, ou sans l'application avec un numéro : le numéro API, et la ligne qui rappelle qu'on
- * peut garder son application (WhatsApp ordinaire y passe d'abord).
- */
+/** Avec un compte Meta Business, ou sans l'application avec un numéro : le numéro API. */
 export const ISSUE_API = {
   titre: { fr: 'Votre numéro API', en: 'Your API number' },
   garder: { fr: 'Votre numéro sert déjà dans WhatsApp ou dans l’application WhatsApp Business ?', en: 'Is your number already used in WhatsApp or in the WhatsApp Business app?' },
-  lien: { fr: 'Vous pouvez le garder', en: 'You can keep it' },
 } as const satisfies Record<string, Texte>;
 
 /**
  * Après « Non merci, je fournis moi-même un numéro » sur l'API, dans la console (Julien, 2026-12-17 : la question est
  * posée, jamais supposée, comme Claude la pose) : où sert déjà ce numéro ? Libre, la fenêtre de Meta en fait le numéro
  * API ; dans WhatsApp Business, on garde l'application ; dans WhatsApp, WhatsApp Business s'installe sur le même
- * téléphone, puis on la garde. La vitrine garde sa ligne « Vous pouvez le garder » (`ISSUE_API`).
+ * téléphone, puis on la garde. La vitrine la pose aussi depuis le 2026-12-30, avec les mêmes mots.
  */
 export const QUESTION_SERT = {
   texte: { fr: 'Votre numéro sert-il déjà dans WhatsApp ?', en: 'Is your number already used in WhatsApp?' },
@@ -577,8 +567,8 @@ export const SUITE_FOURNI_APPLICATION: Texte = {
 export const FENETRE_PAIEMENT = {
   titre: { fr: 'Pourquoi un moyen de paiement ?', en: 'Why a payment method?' },
   tete: {
-    fr: 'Meta facture les messages que votre entreprise envoie, sur la carte de votre compte Meta Business.',
-    en: 'Meta bills the messages your business sends, to the card on your Meta Business account.',
+    fr: 'Sans la ligne de crédit, Meta facture les messages que votre entreprise envoie, sur la carte de votre compte Meta Business.',
+    en: 'Without the credit line, Meta bills the messages your business sends, to the card on your Meta Business account.',
   },
   premier: { fr: 'Vous écrivez en premier : un modèle, validé par Meta', en: 'You write first: a template, approved by Meta' },
   categories: [

@@ -23,9 +23,10 @@ const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
 /**
  * Ce qui a encore l'air français dans un texte portugais. Pas d'accents communs aux deux langues (é, ê, à, ç, ô), pas
  * de « la » (« usá-la »), mais les lettres que le portugais n'a pas, les petits mots que le français seul emploie et ses
- * élisions (l’, d’, qu’). Les bornes de mot sont celles de l'Unicode : avec `\b`, « está » contiendrait « est ».
+ * élisions (l’, d’, qu’), plus les mots d'un bouton ou d'une étape, sans accent ni petit mot, qu'il laissait passer
+ * (« Installez », « Voir », vus sur le tunnel le 2026-12-30). Les bornes de mot sont celles de l'Unicode : avec `\b`, « está » contiendrait « est ».
  */
-export const FRANCAIS_PT = /[èùîûœë]|(?<!\p{L})(?:le|les|des|un|une|du|au|aux|il|ce|ni|ne|sur|faut|vous|votre|vos|pour|avec|sans|dans|chaque|qui|est|sont|et)(?!\p{L})|(?<!\p{L})(?:[ldjnmst]|qu)’/iu;
+export const FRANCAIS_PT = /[èùîûœë]|(?<!\p{L})(?:le|les|des|un|une|du|au|aux|il|ce|ni|ne|sur|faut|vous|votre|vos|pour|avec|sans|dans|chaque|qui|est|sont|et|voir|savoir|fermer|installez|choisissez|collez|ajoutez|reliez|utilitaire|relance|rappel|connexion)(?!\p{L})|(?<!\p{L})(?:[ldjnmst]|qu)’/iu;
 
 /**
  * La typographie portugaise sur le texte resté entre deux balises (2026-12-17) : une phrase coupée par un lien ou un gras

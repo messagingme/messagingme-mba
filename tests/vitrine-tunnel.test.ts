@@ -3,7 +3,7 @@ import { GUIDE_NUMERO } from '../scripts/vitrine/aide-pages';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRIX_NUMERO_HT_CENTIMES } from '../src/stripe/abonnement';
-import { DROITS, PRIX_BUSINESS_HT_CENTIMES } from '../src/offres/offres';
+import { PRIX_BUSINESS_HT_CENTIMES } from '../src/offres/offres';
 import { MAGASINS, PRIX_NUMERO_AFFICHE_HT_CENTIMES, TEXTES_TUNNEL, demandeDe, type Origine } from '../scripts/vitrine/tunnel-textes';
 import { DEMARRER, TEXTES_DEMARRER, profondeurTunnel } from '../scripts/vitrine/tunnel';
 import { TEXTES_CARREFOUR, type Langue } from '../scripts/vitrine/cas-textes';
@@ -11,7 +11,8 @@ import { JUMELLES } from '../scripts/vitrine/anglais';
 import { JUMELLES_PT } from '../scripts/vitrine/jumelles-pt';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { fichierDe } from '../scripts/vitrine/cas';
-import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, DEPOT_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
+import { ADRESSE_MCP, AUTORISATION_CODEX, COMMANDES_CODEX, COMMANDES_PLUGIN, SERVEUR_PLUGIN_MCP } from '../web/lib/demarrer';
+import { FENETRE_COMPTE_META, IPHONE_WHATSAPP_BUSINESS } from '../web/lib/questions-numero';
 import { commandeHtml } from '../scripts/vitrine/tunnel';
 import { FAQ } from '../src/aide/faq';
 import { ETAPES_NUMERO_FOURNI } from '../web/lib/partage/etapes-numero-fourni';
@@ -50,9 +51,13 @@ const affiche = (h: string): string => h.replace(/<[^>]+>/g, '').replace(/&nbsp;
 describe('le tunnel du numéro WhatsApp', () => {
   it('le numéro fourni cite le prix du code', () => {
     expect(PRIX_NUMERO_AFFICHE_HT_CENTIMES).toBe(PRIX_NUMERO_HT_CENTIMES);
-    // Sous la formule choisie (lot 5 du 2026-11-17) : en Free, le prix et le Pro qui l'inclut ; en Pro, l'essai.
-    expect(corps(lire(fichierDe(DEMARRER.fr)))).toContain('Ce numéro coûte 3,50 € par mois en formule Free, et il est inclus en formule Pro.');
-    expect(corps(lire(fichierDe(DEMARRER.en)))).toContain('This number costs €3.50 a month with the Free plan, and is included in Pro.');
+    // Dans la demande à coller (2026-12-30, plus de paragraphe de prix au bout du tunnel) : payé en Free et en Solo, inclus en Pro.
+    for (const [langue, prix, inclus] of [['fr', /3,50.€ par mois/, /inclus en formule Pro/], ['en', /€3\.50 a month/, /included in Pro/]] as const) {
+      const { free, pro, solo } = TEXTES_TUNNEL[langue].issues.find((x) => x.id === 'fourni')!.numero!;
+      for (const d of [free, solo]) expect(affiche(d!), langue).toMatch(prix);
+      expect(affiche(pro!), langue).toMatch(inclus);
+      expect(corps(lire(fichierDe(DEMARRER[langue]))), langue).toMatch(prix);
+    }
   });
 
   it('est posé, une seule fois, sur chaque page qui le porte, et nulle part ailleurs', () => {
@@ -94,12 +99,10 @@ describe('le tunnel du numéro WhatsApp', () => {
       };
       parcourir(qIds[0]!, []);
       expect([...atteints].sort(), `${langue} : une question ou une issue que rien n'atteint`).toEqual([...qIds, ...iIds].sort());
-      // Le lien d'une issue vers une autre mène à une issue.
-      for (const x of issues) if (x.autre) expect(iIds, `${langue} : ${x.id}`).toContain(x.autre.vers);
     }
     const forme = (l: Langue) => TEXTES_TUNNEL[l].questions.map((q) => `${q.id}:${q.reponses.map((r) => `${r.vers ?? '?'}${r.offre ?? ''}${r.note ? '+' : ''}${r.grisee ? '~' : ''}`).join(',')}`);
     expect(forme('en')).toEqual(forme('fr'));
-    expect(TEXTES_TUNNEL.en.issues.map((x) => `${x.id}>${x.autre?.vers ?? ''}`)).toEqual(TEXTES_TUNNEL.fr.issues.map((x) => `${x.id}>${x.autre?.vers ?? ''}`));
+    expect(TEXTES_TUNNEL.en.issues.map((x) => x.id)).toEqual(TEXTES_TUNNEL.fr.issues.map((x) => x.id));
   });
 
   it('🔴 suit l’arbre de Julien : l’offre, la console ou Claude Code (en Free aussi), qui paie Meta, le compte Meta Business, l’application WhatsApp Business, puis le numéro', () => {
@@ -107,7 +110,7 @@ describe('le tunnel du numéro WhatsApp', () => {
       const { questions } = TEXTES_TUNNEL[langue];
       const q = (id: string) => questions.find((x) => x.id === id)!;
       expect(questions.map((x) => x.id), langue).toEqual(['offre', 'pilote', 'pilote-free', 'paiement', 'numero-ligne', 'compte', 'application', 'meme-numero',
-        'deploiement', 'deploiement-second', 'fournir', 'numero']);
+        'deploiement', 'deploiement-second', 'fournir', 'numero', 'sert']);
       // Chaque formule qui se branche seule choisit d'abord « Console ou Claude Code ? » (lot 3c ; en Free aussi, Julien,
       // 2026-12-29) : la console finit sur son issue. Claude Code rejoint la question du paiement, sauf en Free, qui va au
       // compte Meta Business (Julien, 2026-12-17 : Free n'a que la carte chez Meta, la question n'apprend rien et peut faire fuir). Business et Entreprise mènent à la
@@ -149,35 +152,88 @@ describe('le tunnel du numéro WhatsApp', () => {
       for (const x of questions) expect(`${x.texte} ${x.precision ?? ''}`, `${langue} ${x.id}`).not.toMatch(/coexist/i);
       // 🔴 Un numéro à soi : le sien seul, en numéro API, sans proposer d'en fournir un (Julien, 2026-11-17, lot 4) ;
       // aucun : un numéro de chez nous, relié par la fenêtre de Meta.
-      expect(q('numero').reponses.map((r) => r.vers), langue).toEqual(['fourni', 'api-mien']);
+      // Le sien : où sert-il déjà (2026-12-30, la question de la console) ? Libre, en numéro API ; dans WhatsApp Business, il
+      // y reste ; dans WhatsApp, il passe d'abord dans WhatsApp Business.
+      expect(q('numero').reponses.map((r) => r.vers), langue).toEqual(['fourni', 'sert']);
+      expect(q('sert').reponses.map((r) => r.vers), langue).toEqual(['api-mien', 'garder', 'ordinaire']);
       const mien = TEXTES_TUNNEL[langue].issues.find((x) => x.id === 'api-mien')!;
       expect([...mien.textes, ...Object.values(mien.numero ?? {})].join(' '), langue).not.toMatch(/fourni|provide/i);
       expect(TEXTES_TUNNEL[langue].issues.map((x) => x.id), langue).not.toContain('telecharger');
     }
   });
 
-  it('🔴 en Pro, le numéro fourni ne parle pas de la Free : son prix sous la formule choisie, l’essai et ses 3,50 € déduits, non remboursés (Julien, 2026-11-17)', () => {
-    for (const langue of ['fr', 'en'] as const) {
-      for (const x of TEXTES_TUNNEL[langue].issues) {
-        // Aucun texte commun ne dit le prix du numéro par formule : il vit dans `prix`, sous la formule choisie.
-        expect(x.textes.join(' '), `${langue} ${x.id}`).not.toMatch(/en formule Free|with the Free plan/);
-        if (!x.prix) continue;
-        expect(x.prix.pro, `${langue} ${x.id}`).not.toMatch(/Free/);
-        // 🔴 La première facture vaut 49 € au mois, 490 € à l'année (relecture du lot 5) : les deux, jamais « de 49 € » seul.
-        expect(x.prix.pro, `${langue} ${x.id}`).toMatch(/déduits de votre première facture de formule Pro \(49.*par mois, ou 490.*à l’année\)|deducted from your first Pro plan invoice \(€49 a month, or €490 a year\)/);
-        expect(x.prix.pro, `${langue} ${x.id}`).toMatch(/ne vous sont pas remboursés|are not refunded/);
-        expect(x.prix.apres, `${langue} ${x.id}`).toBeLessThan(x.textes.length);
-      }
-    }
-    // Sur les pages : le prix de chaque formule, marqué pour elle, que `site.css` cache sous l'autre formule.
+  /**
+   * 🔴 AU BOUT DU TUNNEL, PLUS DE BARATIN (Julien, 2026-12-30). La console : « tu pousses juste le bouton Créer mon espace et le
+   * tuto juste en dessous » ; Claude Code et les autres : « contente-toi de donner les étapes ». Les textes d'une issue ne se
+   * lisent que dans le guide du centre d'aide, qui, lui, explique.
+   */
+  it('🔴 la fin de la console est un bouton et le tuto dessous, celle de l’IA ses étapes : aucun paragraphe (Julien, 2026-12-30)', () => {
     for (const p of PAGES) {
       const html = lire(fichierDe(p.adresse));
-      expect(html, p.adresse).toMatch(/<p data-pour="pro">(Pendant les|During the)/);
-      expect(html, p.adresse).toMatch(/<p data-pour="free">(Ce numéro coûte|This number costs)/);
+      const t = TEXTES_TUNNEL[p.langue];
+      for (const x of t.issues.filter((y) => !y.contact)) {
+        const ou = `${p.adresse} : ${x.id}`;
+        const article = html.match(new RegExp(`<article class="bt-chemin" data-chemin="${x.id}"[\\s\\S]*?</article>`))?.[0] ?? '';
+        const avant = article.slice(0, article.indexOf('<div class="bt-appels">'));
+        // Avant le bouton ou les étapes : la situation (sans script) et le titre, rien d'autre.
+        expect(avant.match(/<(p|ul|ol|div|a)\b[^>]*>/g), ou).toEqual(['<p class="bt-situation">']);
+        expect(affiche(avant), ou).toContain(x.console ? x.titre : t.appels.assistant);
+        for (const texteIssue of x.textes) expect(texte(article), ou).not.toContain(texte(texteIssue));
+        if (!x.console) continue;
+        expect(x.textes, ou).toEqual([]);
+        // Le bouton d'abord, le tuto ensuite, puis la fiche ; en Free, l'étape du paiement de Meta se masque.
+        expect(article.indexOf('bouton-plein'), ou).toBeLessThan(article.indexOf('<ol class="bt-ecrans bt-tuto">'));
+        const etapes = [...article.matchAll(/<li( data-hors-free)?><figure class="bt-ecran">[\s\S]*?<img src="([^"?]+)\?v=[0-9a-f]+"[\s\S]*?<figcaption>([^<]+)<\/figcaption>/g)];
+        const suffixe = p.langue === 'en' ? '-en' : '';
+        expect(etapes.map((m) => m[2]), ou).toEqual([1, 2, 3, 4, 5].map((n) => `/img/aide/connecter-mon-numero-whatsapp/etape-${n}${suffixe}.webp`));
+        expect(etapes.map((m) => Boolean(m[1])), ou).toEqual([false, true, false, false, false]);
+      }
     }
-    const css = lire('site.css');
-    expect(css).toContain('.js .bt-guide:not([data-offre="free"]) .bt-chemin p[data-pour="free"]');
-    expect(css).toContain('.js .bt-guide:not([data-offre="pro"]) .bt-chemin p[data-pour="pro"]');
+    expect(lire('site.css')).toContain('.js .bt-guide[data-offre="free"] .bt-tuto > [data-hors-free]{display:none}');
+  });
+
+  it('🔴 le tunnel montre ce que la console montre : l’iPhone, les fenêtres d’explication, aux mêmes endroits (Julien, 2026-12-30)', () => {
+    for (const p of PAGES) {
+      const html = lire(fichierDe(p.adresse));
+      const champ = (id: string) => html.match(new RegExp(`<fieldset class="bt-question" data-question="${id}"[\\s\\S]*?</fieldset>`))?.[0] ?? '';
+      // L'iPhone à côté de « Utilisez-vous l'application WhatsApp Business ? », et là seulement.
+      expect(html.split('<figure class="bt-iphone">').length - 1, p.adresse).toBe(1);
+      for (const x of [IPHONE_WHATSAPP_BUSINESS.oui, IPHONE_WHATSAPP_BUSINESS.non]) expect(texte(champ('application')), p.adresse).toContain(texte(x[p.langue]));
+      const fenetres = (id: string) => [...champ(id).matchAll(/data-fenetre="([a-z-]+)"/g)].map((m) => m[1]);
+      expect(fenetres('application'), p.adresse).toEqual(['whatsapp-business']);
+      expect(fenetres('compte'), p.adresse).toEqual(['compte']);
+      expect(fenetres('paiement'), p.adresse).toEqual(['paiement', 'compte']);
+      // « Voir » derrière chaque puce du numéro ou du nom que voient les clients.
+      expect([...'meme-numero deploiement deploiement-second'.split(' ')].map((id) => fenetres(id).join()), p.adresse).toEqual(['nom', 'nom,nom', 'nom,nom']);
+      // Chaque explication a sa fenêtre, une seule fois, avec un titre et une croix qui la ferme sans script ; hors du tunnel,
+      // donc hors de `data-prix` : les prix de Meta y restent en euros.
+      const ouvertes = new Set([...html.matchAll(/data-fenetre="([a-z-]+)"/g)].map((m) => m[1]!));
+      for (const cle of ouvertes) {
+        expect(html.split(`<dialog class="bt-fen" id="fenetre-${cle}" aria-labelledby="fenetre-${cle}-titre">`).length - 1, `${p.adresse} : ${cle}`).toBe(1);
+        expect(html.split(`id="fenetre-${cle}-titre"`).length - 1, `${p.adresse} : ${cle}`).toBe(1);
+      }
+      expect(html.split('<form method="dialog">').length - 1, p.adresse).toBe(ouvertes.size);
+      expect(guide(html), p.adresse).not.toContain('<dialog');
+    }
+    // La capture du compte Meta Business est celle de la console, octet pour octet.
+    expect(readFileSync(join(process.cwd(), 'site/img/demarrer/compte-meta-business.webp')).equals(readFileSync(join(process.cwd(), 'web/public', FENETRE_COMPTE_META.image)))).toBe(true);
+    // Le clic ouvre la fenêtre avant de pouvoir choisir la carte qui la porte.
+    const js = lire('site.js');
+    expect(js.indexOf("closest('[data-fenetre]')")).toBeGreaterThan(0);
+    expect(js.indexOf("closest('[data-fenetre]')")).toBeLessThan(js.indexOf("closest('.bt-voie-choix')", js.indexOf("g.addEventListener('click'")));
+  });
+
+  it('🔴 « Où voulez-vous construire ? » : deux boutons de même forme, leurs logos, « ou » entre eux (Julien, 2026-12-30)', () => {
+    for (const p of PAGES) {
+      const html = lire(fichierDe(p.adresse));
+      for (const id of ['pilote', 'pilote-free']) {
+        const champ = html.match(new RegExp(`<fieldset class="bt-question" data-question="${id}"[\\s\\S]*?</fieldset>`))?.[0] ?? '';
+        const boutons = [...champ.matchAll(/<button [^>]*data-vers="([^"]+)"[^>]*data-outils>([\s\S]*?)<\/button>/g)];
+        expect(boutons.map((m) => m[1]), `${p.adresse} : ${id}`).toEqual(['console', id === 'pilote' ? 'paiement' : 'compte']);
+        for (const b of boutons) expect(b[2], `${p.adresse} : ${id}`).toMatch(/^<span class="bt-logos"><span class="bt-assist [\s\S]*<span class="bt-logos-nom">/);
+        expect(champ.split('<span class="bt-ou">').length - 1, `${p.adresse} : ${id}`).toBe(1);
+      }
+    }
   });
 
   it('🔴 le cas 4, WhatsApp ordinaire et la carte chez Meta (aide à la connexion, lot 3a)', () => {
@@ -199,14 +255,13 @@ describe('le tunnel du numéro WhatsApp', () => {
       expect(TEXTES_TUNNEL[langue].issues.map((x) => x.id), langue).not.toContain('api');
       const api = issue('api-mien');
       expect(api.textes.join(' '), langue).not.toMatch(/Sans numéro libre|Without an available number/);
-      expect(api.autre!.question, langue).toMatch(/WhatsApp ou dans l’application|WhatsApp or in the WhatsApp Business app/);
       expect(Object.values(api.numero ?? {}).join(' '), langue).not.toMatch(/si je n’en ai pas|if I have none/);
       // 🔴 Le numéro API se rejoint aussi sans compte (2026-11-12) : ni sa demande ni ses textes ne disent qu'on en a un,
       // et le compte manquant se crée en chemin.
       expect(Object.values(api.numero ?? {}).join(' '), langue).not.toMatch(/J’ai un compte Meta Business|I have a Meta Business account/);
       for (const d of Object.values(api.numero ?? {})) expect(d, langue).toMatch(/s’il me manque un compte Meta Business|if I lack a Meta Business account/);
       expect(api.textes[0], langue).toMatch(/ou vous le fait créer en chemin|or has you create it along the way/);
-      expect(issue('garder').textes.join(' '), langue).toMatch(/reprendre ce numéro, avec vos conversations|take over that number, with your chats/);
+      expect(issue('ordinaire').textes.join(' '), langue).toMatch(/reprendre ce numéro, avec vos conversations|take over that number, with your chats/);
       // La carte chez Meta (Julien, 2026-11-09) : son libellé, et ses deux liens vers des fiches publiées.
       const carte = questions.find((x) => x.id === 'paiement')!.voies![0]!;
       expect(carte.titre, langue).toMatch(/Visa \/ Mastercard/);
@@ -218,7 +273,7 @@ describe('le tunnel du numéro WhatsApp', () => {
     // Un lien de la carte s'ouvre dans un autre onglet sans la choisir (jaune 1) : le clic ne vaut pas choix.
     expect(lire('site.js')).toContain("closest('.bt-voie-liens a[href]')");
     for (const adresse of [DEMARRER.fr, DEMARRER.en]) {
-      expect(lire(fichierDe(adresse)), adresse).toMatch(/<p class="bt-voie-liens">(<span class="bt-info">)?<a href="[^"]+" target="_blank" rel="noopener"/);
+      expect(lire(fichierDe(adresse)), adresse).toMatch(/<p class="bt-voie-liens"><a href="[^"]+" target="_blank" rel="noopener"/);
     }
   });
 
@@ -228,9 +283,14 @@ describe('le tunnel du numéro WhatsApp', () => {
         const demande = Object.values(x.numero ?? {}).join(' ');
         const notreNumero = /fournis-|\bprovide\b/.test(demande);
         const option = /ouvre-moi l’option|open the option/.test(demande);
-        const dit = (r: RegExp): boolean => x.textes.some((p) => r.test(p));
+        const dit = (r: RegExp): boolean => r.test(x.horsClaude ?? '');
         expect(dit(/Dans ChatGPT et Codex, ce numéro se prend dans la console|In ChatGPT and Codex, you get this number in the console/), `${langue} ${x.id}`).toBe(notreNumero);
         expect(dit(/Dans ChatGPT et Codex, prenez d’abord l’option dans la console|In ChatGPT and Codex, take the option in the console first/), `${langue} ${x.id}`).toBe(option);
+      }
+      // Et la phrase se lit à l'étape de la demande, sur chaque page.
+      for (const p of PAGES.filter((y) => y.langue === langue)) {
+        const html = lire(fichierDe(p.adresse));
+        expect(html.split('<p class="bt-hors-claude">').length - 1, p.adresse).toBe(TEXTES_TUNNEL[langue].issues.filter((x) => x.horsClaude).length);
       }
     }
   });
@@ -291,16 +351,17 @@ describe('le tunnel du numéro WhatsApp', () => {
     }
   });
 
-  it('🔴 le plus long parcours fait huit questions (Pro par Claude Code, avec l’application, un 2e compte) : l’étape le dit, les titres non (Julien, 2026-11-13 : « dis pas 6, tu décourages »)', () => {
+  it('🔴 le plus long parcours fait neuf questions (Pro par Claude Code, avec l’application, un autre numéro par l’API, le sien) : l’étape le dit, les titres non (Julien, 2026-11-13 : « dis pas 6, tu décourages »)', () => {
     for (const [langue, quelques] of [['fr', 'quelques questions'], ['en', 'a few questions']] as const) {
       const max = profondeurTunnel(TEXTES_TUNNEL[langue].questions);
       // Six jusqu'au lot 3 du 2026-11-17 (« un numéro y fonctionne-t-il ? », « faut-il en fournir un ? »), huit jusqu'au
       // lot 4 (« comment voulez-vous utiliser WhatsApp ? »), neuf ensuite, huit depuis le 2026-12-17 (« un numéro y
-      // fonctionne-t-il ? » retirée : qui utilise l'application y a un numéro).
-      expect(max).toBe(8);
+      // fonctionne-t-il ? » retirée : qui utilise l'application y a un numéro), neuf depuis le 2026-12-30 (« votre numéro
+      // sert-il déjà dans WhatsApp ? », que la console posait déjà).
+      expect(max).toBe(9);
       for (const x of [TEXTES_TUNNEL[langue].chapeau, TEXTES_DEMARRER[langue].h1.join(' '), TEXTES_DEMARRER[langue].titre]) {
         expect(x, langue).toContain(quelques);
-        expect(x, langue).not.toMatch(/\b(\d+|six|huit|eight) questions?\b/);
+        expect(x, langue).not.toMatch(/\b(\d+|six|huit|neuf|eight|nine) questions?\b/);
       }
       for (const p of PAGES.filter((x) => x.langue === langue)) {
         const html = lire(fichierDe(p.adresse));
@@ -352,8 +413,6 @@ describe('le tunnel du numéro WhatsApp', () => {
       for (const x of issues.filter((y) => y.id === 'garder' || y.id === 'fourni')) {
         expect([...x.textes, ...Object.values(x.numero ?? {})].join(' '), `${langue} : ${x.id}`).not.toMatch(/\d+\s*(jours?|days?|heures?|hours?|semaines?|weeks?)/i);
       }
-      // Le numéro API rappelle qu'on peut garder son application.
-      expect(issues.find((x) => x.id === 'api-mien')!.autre?.vers, langue).toBe('garder');
     }
   });
 
@@ -379,12 +438,9 @@ describe('le tunnel du numéro WhatsApp', () => {
       expect(html, p.adresse).toMatch(/<div class="bt-progression"[^>]*\shidden>/);
       for (const x of TEXTES_TUNNEL[p.langue].issues) {
         expect(html, p.adresse).toMatch(new RegExp(`data-chemin="${x.id}" id="numero-${x.id}">\\s*<p class="bt-situation">`));
-        // Le lien vers une autre issue est une ancre qui marche aussi sans script.
-        if (x.autre) expect(html, p.adresse).toContain(`<a href="#numero-${x.autre.vers}" data-vers-chemin="${x.autre.vers}">`);
       }
     }
     expect(lire('site.js')).toContain("querySelectorAll('[data-guide-numero]')");
-    expect(lire('site.js')).toContain('[data-vers-chemin]');
     expect(lire('site.css')).toContain('.bt-guide [hidden]{display:none}');
   });
 
@@ -450,12 +506,10 @@ describe('le tunnel du numéro WhatsApp', () => {
           // qu'une adresse laissée sans suite voulait le Solo. Un bloc par offre, chacun marqué, chacun avec SON lien.
           // La Free (2026-12-29) n'a pas de drapeau : c'est l'arrivée d'un espace neuf, qui choisit sa formule dans la console.
           for (const offre of ['free', 'pro', 'solo'] as const) {
-            const bloc = article.match(new RegExp(`<div class="bt-appels" data-offre="${offre}">[\\s\\S]*?</div>\\s*</div>`))?.[0] ?? '';
+            const bloc = article.match(new RegExp(`<div class="bt-appels-boutons" data-offre="${offre}">[\\s\\S]*?</div>`))?.[0] ?? '';
             const liens = [...bloc.matchAll(/href="(https:\/\/console\.messagingme\.app\/signup[^"]*)"/g)].map((m) => m[1]);
             expect(liens, `${p.adresse} : ${x.id}, ${offre}`).toEqual([`https://console.messagingme.app/signup?${offre === 'free' ? '' : `offre=${offre}&amp;`}src=${lue}${p.langue === 'en' ? '&amp;lang=en' : ''}`]);
           }
-          // 🔴 En Free, la console relie le numéro et n'ouvre pas ses écrans de construction : l'issue le dit, et mène au Solo.
-          expect(x.parOffre?.free?.join(' '), `${p.adresse} : ${x.id}`).toMatch(DROITS.base.fonctions.has('console') ? /^$/ : /depuis votre IA.*Essayer Solo|from your AI.*Try Solo/);
           expect(article, `${p.adresse} : ${x.id}`).toContain(`href="${x.pasAPas}"`);
           expect(article, `${p.adresse} : ${x.id}`).not.toContain('data-copier');
           expect(existsSync(join(process.cwd(), 'site', x.pasAPas, 'index.html')), x.pasAPas).toBe(true);
@@ -466,12 +520,9 @@ describe('le tunnel du numéro WhatsApp', () => {
         expect(article.split('<div class="bt-appels"').length - 1, `${p.adresse} : ${x.id}`).toBe(1);
         expect(article.split('class="bt-etapes bt-etapes-fin"').length - 1, `${p.adresse} : ${x.id}`).toBe(1);
         const bloc = article.slice(article.indexOf('<div class="bt-appels">'));
-        expect(bloc, `${p.adresse} : ${x.id}`).toContain('<p class="bt-appels-titre" data-offre="free">');
-        expect(bloc, `${p.adresse} : ${x.id}`).toContain('<p class="bt-appels-titre" data-offre="pro">');
-        // En Free comme en Pro par l'assistant (lot 3c) : le plugin et son dépôt, à l'étape 1 ; l'inscription à la console
+        // En Free comme en Pro par l'assistant (lot 3c) : le pas-à-pas du plugin, à l'étape 1 ; l'inscription à la console
         // n'est plus ici, elle est l'issue de la console.
         expect(bloc, `${p.adresse} : ${x.id}`).toContain(`href="${plugin}"`);
-        expect(bloc, `${p.adresse} : ${x.id}`).toContain(`href="${DEPOT_PLUGIN}"`);
         expect(bloc, `${p.adresse} : ${x.id}`).not.toContain('signup?offre=pro');
         expect(existsSync(join(process.cwd(), 'site', x.pasAPas, 'index.html')), x.pasAPas).toBe(true);
         for (const offre of ['free', 'pro'] as const) {
@@ -514,11 +565,10 @@ describe('le tunnel du numéro WhatsApp', () => {
         const touteIA = p.origine === 'generique';
         for (const e of etapes) expect(e.match(/bt-assist-(claude|codex|chatgpt)"/g), ou).toEqual(['bt-assist-claude"', 'bt-assist-codex"', ...(touteIA ? ['bt-assist-chatgpt"'] : [])]);
         if (touteIA) expect(etapes[0], ou).toContain(`href="${p.langue === 'fr' ? '/mcp-whatsapp/' : '/en/whatsapp-mcp/'}#installer"`);
-        // 1 : le plugin, dans Claude Code puis dans Codex, avec son pas-à-pas et son dépôt. Une commande se lit telle quelle,
+        // 1 : le plugin, dans Claude Code puis dans Codex, avec son pas-à-pas. Une commande se lit telle quelle,
         // ses coupures permises (`<wbr>`) retirées.
         expect(codes(etapes[0]!), ou).toEqual([...COMMANDES_PLUGIN, ...COMMANDES_CODEX, ...(touteIA ? [ADRESSE_MCP] : [])]);
         expect(etapes[0], ou).toContain(`href="${plugin}"`);
-        expect(etapes[0], ou).toContain(`href="${DEPOT_PLUGIN}"`);
         // 2 : la connexion MCP, obligatoire avant toute demande (jamais « la première étape », juste sous l'étape 1) : dans
         // Claude Code, `/mcp` puis deux CHOIX (le serveur, Authenticate) ; dans Codex, sa commande.
         expect(codes(etapes[1]!), ou).toEqual(['/mcp', AUTORISATION_CODEX]);
@@ -531,7 +581,7 @@ describe('le tunnel du numéro WhatsApp', () => {
         const ecrans = [...etapes[1]!.matchAll(/<img src="([^"?]+)\?v=[0-9a-f]+" alt="([^"]+)" width="(\d+)" height="(\d+)"/g)];
         // Les trois écrans de Google, puis le détour par e-mail (jaune de 76a0e2b4) : la page du lien reçu.
         expect(ecrans.map((m) => m[1]), ou).toEqual([1, 2, 3, 4].map((n) => `/img/demarrer/autoriser-${n}${p.langue === 'en' ? '-en' : ''}.webp`));
-        expect(relier, ou).toMatch(p.langue === 'fr' ? /Sans Google\s:\s*Le lien de l’e-mail/ : /Without Google:\s*The email link/);
+        expect(relier, ou).toMatch(p.langue === 'fr' ? /Sans Google\s:\s*le lien de l’e-mail/ : /Without Google:\s*the email link/);
         // Codex voit « non vérifié » sur la page d'autorisation : le tunnel l'annonce sous sa ligne (jaune de 76a0e2b4).
         expect(relier, ou).toMatch(p.langue === 'fr' ? /«\snon vérifié\s»\s:\sc’est normal/ : /“unverified”: that is expected/);
         for (const m of ecrans) expect(existsSync(join(process.cwd(), 'site', m[1]!)), m[1]).toBe(true);
@@ -557,13 +607,13 @@ describe('le tunnel du numéro WhatsApp', () => {
       const html = lire(fichierDe(p.adresse));
       for (const x of TEXTES_TUNNEL[p.langue].issues) {
         const article = html.match(new RegExp(`<article class="bt-chemin" data-chemin="${x.id}"[\\s\\S]*?</article>`))?.[0] ?? '';
-        expect(article.match(/<h3 tabindex="-1">/g), `${p.adresse} : ${x.id}`).toHaveLength(1);
+        expect(article.match(/<h3 tabindex="-1"(?: class="bt-sr")?>/g), `${p.adresse} : ${x.id}`).toHaveLength(1);
       }
       expect(guide(html), p.adresse).not.toContain('aria-live');
     }
     const js = lire('site.js');
     expect(js).toContain("var premierArret = function (issue) { return issue && issue.querySelector('h3[tabindex]'); };");
-    expect(js.match(/premierArret\(\w+\)/g)).toEqual(['premierArret(issue)', 'premierArret(autre)']);
+    expect(js.match(/premierArret\(\w+\)/g)).toEqual(['premierArret(issue)']);
     expect(js).not.toContain('"] a\')');
   });
 
@@ -688,8 +738,8 @@ describe('Business et Entreprise, et les mots du guide (Julien, 2026-10-30)', ()
       expect(liens, langue).toEqual(expect.arrayContaining([MAGASINS.metaBusiness, MAGASINS.appStore, MAGASINS.googlePlay]));
       // La voie qui garde l'application porte les mêmes magasins : WhatsApp ordinaire y installe WhatsApp Business.
       // Seule elle (2026-11-12) : on ne fait plus télécharger l'application à qui ne l'a pas.
-      expect(issues.filter((x) => x.liens).map((x) => x.id), langue).toEqual(['garder']);
-      expect(issues.find((x) => x.id === 'garder')!.liens?.map((l) => l.href), langue).toEqual([MAGASINS.appStore, MAGASINS.googlePlay]);
+      expect(issues.filter((x) => x.liens).map((x) => x.id), langue).toEqual(['ordinaire']);
+      expect(issues.find((x) => x.id === 'ordinaire')!.liens?.map((l) => l.href), langue).toEqual([MAGASINS.appStore, MAGASINS.googlePlay]);
     }
     for (const p of PAGES) {
       const html = lire(fichierDe(p.adresse));
