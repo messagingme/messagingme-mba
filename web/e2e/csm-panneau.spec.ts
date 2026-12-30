@@ -764,9 +764,12 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     const cadre = page.getByTestId('csm-cadre');
     await expect(cadre).toBeVisible();
     await expect(cadre).toHaveAttribute('data-cible', 'accueil-sans-numero');
-    const cible = await page.getByTestId('accueil-sans-numero').boundingBox();
-    const boite = await cadre.boundingBox();
-    expect(Math.abs((boite?.y ?? 0) - (cible?.y ?? 0))).toBeLessThan(2);
+    // La page défile en douceur jusqu'au bouton, et le cadre le suit à une image près : les deux se lisent au même instant,
+    // et l'écart se juge une fois le défilement fini (mesuré le 2026-12-30 : 42 px au départ, 0 au bout de 155 ms).
+    await expect.poll(() => page.evaluate(() => {
+      const haut = (t: string): number => document.querySelector(`[data-testid="${t}"]`)?.getBoundingClientRect().top ?? Number.NaN;
+      return Math.abs(haut('csm-cadre') - haut('accueil-sans-numero'));
+    })).toBeLessThan(2);
     await page.getByTestId('accueil-sans-numero').click({ position: { x: 3, y: 3 } });
     await expect(cadre).toHaveCount(0);
   });
