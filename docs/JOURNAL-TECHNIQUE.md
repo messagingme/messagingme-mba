@@ -5,6 +5,8 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le CSM virtuel mis en avant, sur le site et dans la console
+
 ## 2026-12-30 : l'outillage pour traduire le site dans toutes les langues de la console (lot 2 des neuf langues)
 
 Rien de visible pour un visiteur. Le générateur portugais, copié de l'anglais, devient un moteur commun : une langue est une configuration,
@@ -80,6 +82,9 @@ rien hors du centre d'aide.
 - **Le site** : une page « CSM virtuel » (`site/fonctionnalites/csm-virtuel/`, jumelles anglaise et portugaise), première de la cascade
   « Fonctionnalités », avec son film et trois écrans de la vraie console ; un bloc sur l'accueil, « Agences » et « Boutiques Shopify »
   (celle-ci se fabrique : `csm` de `boutique-textes.ts`) ; une ligne dans la formule Solo et chez le client Solo d'une agence.
+- **La console** (publiée après le site) : une carte de l'Accueil (« Que voulez-vous faire sur WhatsApp ? ») et un lien sur quatre écrans
+  encore vides ouvrent le panneau, la demande déjà écrite dans la saisie (`web/components/DemanderAuCsm.tsx`, événement `mm:csm-ouvrir`).
+  Elle n'est jamais envoyée à la place de la personne, et une autre proposition ne remplace pas ce qu'elle a écrit elle-même.
 - **Le nom** : « CSM virtuel », jamais « CSM » seul sur une page de vente, la formule Entreprise vendant des heures de CSM humain.
 - **Relevé avant de publier** : la relance de panier n'existe qu'avec Shopify, et la page Agences comme le guide « Lancer mon agence »,
   déjà en ligne, la promettaient aussi avec WooCommerce. Une ligne d'offre se vérifie dans le catalogue du CSM (`src/csm/besoins/`).

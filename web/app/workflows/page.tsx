@@ -19,6 +19,7 @@ import { erreurDeChargement } from '@/lib/http';
 import { BarreDossiers, comptesDesOnglets, DeplacerVers, dossierCommun, useDossiers, useElementMontre } from '@/components/BarreDossiers';
 import { ranger, SANS_DOSSIER } from '@/lib/api/dossiers';
 import type { Depart } from '@/lib/partage/fenetre-scenario';
+import { LienCsm } from '@/components/DemanderAuCsm';
 import { CHEMIN_CSM, TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /** Un champ de la page (hors du panneau du CSM) a-t-il le focus ? Une saisie dans l'éditeur ouvert ne se coupe jamais. */
@@ -347,7 +348,10 @@ function WorkflowsInner({ session }: { session: Session }) {
         {loading ? (
           <Squelette forme="lignes" className="px-5 py-6" />
         ) : workflows.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-ink-500">{t('Aucun scénario : créez-en un ci-dessus.', 'No scenarios yet: create one above.')}</p>
+          <div className="px-5 py-6">
+            <p className="text-sm text-ink-500">{t('Aucun scénario : créez-en un ci-dessus.', 'No scenarios yet: create one above.')}</p>
+            <LienCsm phrase={t('Je veux construire un scénario.', 'I want to build a scenario.')} />
+          </div>
         ) : visibles.length === 0 ? (
           <p className="px-5 py-6 text-sm text-ink-500" data-testid="workflows-dossier-vide">{dossiers.onglet === SANS_DOSSIER
             ? t('Tous vos scénarios sont rangés dans un dossier.', 'All your scenarios are in a folder.')

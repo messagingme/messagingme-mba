@@ -40,6 +40,7 @@ import { BoutonConfirme, useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
+import { LienCsm } from '@/components/DemanderAuCsm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
@@ -459,9 +460,10 @@ function CampaignsInner({ session }: { session: Session }) {
         <Squelette forme="lignes" />
       ) : campaigns.length === 0 ? (
         <div className="px-4 py-10 text-center text-sm text-ink-500">
-          {showArchived
+          <p>{showArchived
             ? t('Aucune campagne archivée.', 'No archived campaigns.')
-            : t('Aucune campagne : créez-en une avec « Ajouter une campagne ».', 'No campaigns: create one with “Add a campaign”.')}
+            : t('Aucune campagne : créez-en une avec « Ajouter une campagne ».', 'No campaigns: create one with “Add a campaign”.')}</p>
+          {!showArchived && <LienCsm phrase={t('Je veux lancer une campagne.', 'I want to launch a campaign.')} />}
         </div>
       ) : (
           // Une liste, des filets : chaque campagne était sa propre carte, et la page devenait une pile de cadres.

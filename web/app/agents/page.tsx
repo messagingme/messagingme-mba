@@ -36,6 +36,7 @@ import { Bouton } from '@/components/Bouton';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { useConfirmation } from '@/components/Confirmation';
 import { Squelette } from '@/components/Squelette';
+import { LienCsm } from '@/components/DemanderAuCsm';
 import { TESTID_CSM, type OngletAgentCsm } from '@/lib/partage/cibles-console';
 
 /**
@@ -626,7 +627,10 @@ function Ecran({ tenantId }: { tenantId: string }) {
         {agents?.length === 0 && (
           <div className="flex items-center gap-3">
             <Mascotte etat="ecoute" taille={64} suitLeCurseur />
-            <p className="text-sm text-ink-500">{t('Aucun agent pour le moment. Créons le premier ensemble.', 'No agent yet. Let’s create the first one together.')}</p>
+            <div>
+              <p className="text-sm text-ink-500">{t('Aucun agent pour le moment. Créons le premier ensemble.', 'No agent yet. Let’s create the first one together.')}</p>
+              <LienCsm phrase={t('Je veux un agent IA qui réponde à mes clients.', 'I want an AI agent that answers my customers.')} />
+            </div>
           </div>
         )}
         {/* Une LIGNE, pas un bouton : la suppression vit ici, et un bouton dans un bouton n'est pas du HTML

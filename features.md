@@ -3080,6 +3080,10 @@ phrase ce qu'elle veut faire sur WhatsApp ; le CSM regarde l'espace, propose des
 construit avec elle, écran par écran. Il le dit à l'ouverture d'une séance : c'est une IA, et ce qu'il propose se relit
 avant d'être mis en ligne.
 
+- **Proposé là où on en a besoin** (2026-12-30) : une carte de l'Accueil demande « Que voulez-vous faire sur WhatsApp ? »
+  et propose quatre besoins courants, ou autre chose ; un écran encore vide (campagnes, scénarios, automations, agents IA)
+  propose de le faire avec lui. Le panneau s'ouvre, la demande déjà écrite dans sa saisie : la personne la complète et
+  l'envoie, rien ne part sans elle. Une croix masque la carte.
 - **Qui y a droit** : les administrateurs d'un espace dont l'offre a les assistants de configuration (dès la formule Solo, essai
   compris). Free n'a pas la console, donc pas le panneau.
 - **Ce qu'il coûte** : Messaging Me offre 10 € d'accompagnement par espace, une fois pour toutes, essai compris. Au-delà,

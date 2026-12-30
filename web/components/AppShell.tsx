@@ -11,6 +11,7 @@ import { LocaleToggle } from './LocaleToggle';
 import { MenuAide } from './MenuAide';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
+import { CSM_OUVRIR_EVENT, CsmOuvrable } from './DemanderAuCsm';
 import { CSM_ECRAN_A_JOUR_EVENT } from '@/lib/api-csm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { AccueilBienvenue } from './AccueilBienvenue';
@@ -160,7 +161,17 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
   useEffect(() => { setCsmOuvert(lireCsmOuvert()); }, []);
   /** La bulle d'aide, ouverte par son bouton rond ou par le menu « Aide » ; le panneau du CSM prend sa place. */
   const [bulleOuverte, setBulleOuverte] = useState(false);
-  const basculerCsm = (ouvert: boolean): void => { ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); setBulleOuverte(false); };
+  const basculerCsm = (ouvert: boolean): void => {
+    ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); setBulleOuverte(false);
+    if (!ouvert) setAmorceCsm(null); // rouvert plus tard, le panneau ne réécrit pas une demande déjà envoyée
+  };
+  /** Une demande préparée hors du panneau (la carte de l'Accueil, un écran vide) : le panneau s'ouvre, sa saisie déjà écrite. */
+  const [amorceCsm, setAmorceCsm] = useState<{ phrase: string } | null>(null);
+  useEffect(() => {
+    const ouvrir = (e: Event): void => { setAmorceCsm({ phrase: (e as CustomEvent<string>).detail }); basculerCsm(true); };
+    window.addEventListener(CSM_OUVRIR_EVENT, ouvrir);
+    return () => window.removeEventListener(CSM_OUVRIR_EVENT, ouvrir);
+  }, []);
   /**
    * La version du contenu de la page : le panneau du CSM la fait monter quand il vient d'écrire l'objet que l'écran
    * affiche (4.4), et la page, remontée, relit ses données. La coquille et le panneau, eux, restent.
@@ -946,7 +957,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
             ? (essaiTerminePour(vueOffre, fonctionDeCettePage)
               ? <EssaiTermine tenantId={session.tenantId} vue={vueOffre} admin={session.role === 'admin'} />
               : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} tenantId={session.tenantId} />)
-            : children(session)}
+            : <CsmOuvrable.Provider value={csmPossible}>{children(session)}</CsmOuvrable.Provider>}
           </ZoneLangue>
         </main>
       </div>
@@ -962,7 +973,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
           // voile (`z-[60]`), dès 1024 px ; au téléphone, la feuille du panneau couvrirait la fenêtre.
           className="fixed bottom-0 right-0 top-14 z-40 w-full border-l border-ink-200 bg-white shadow-mm-lg lg:w-96 xl:sticky xl:bottom-auto xl:right-auto xl:z-auto xl:h-[calc(100vh-3.5rem)] xl:shrink-0 xl:self-start xl:shadow-none lg:[body[data-fenetre-du-csm]_&]:z-[65]"
         >
-          <PanneauCsm tenantId={session.tenantId} ecranCle={active} onFermer={() => basculerCsm(false)} />
+          <PanneauCsm tenantId={session.tenantId} ecranCle={active} amorce={amorceCsm} onFermer={() => basculerCsm(false)} />
         </aside>
       )}
       </div>

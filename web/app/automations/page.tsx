@@ -31,6 +31,7 @@ import { EditeurFiltreAnalyse, type FiltreAnalyseValide } from '@/components/Edi
 import { champsPourOperateurs, decrireFiltreAnalyse, filtreAnalyseParDefaut } from '@/lib/champs-fiche';
 import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
 import { OPERATEURS_CONVERSATION_ANALYSEE, OPERATEURS_DEVIENT } from '@/lib/api/integrations';
+import { LienCsm } from '@/components/DemanderAuCsm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 
 /**
@@ -1023,7 +1024,8 @@ function AutomationsInner({ session }: { session: Session }) {
         <Squelette forme="lignes" />
       ) : items.length === 0 ? (
         <div className="px-4 py-10 text-center text-sm text-ink-500">
-          {t('Aucune automation : ajoutez-en une pour qu’un scénario se lance tout seul.', 'No automation yet: add one so a scenario starts on its own.')}
+          <p>{t('Aucune automation : ajoutez-en une pour qu’un scénario se lance tout seul.', 'No automation yet: add one so a scenario starts on its own.')}</p>
+          <LienCsm phrase={t('Je veux qu’un scénario se lance tout seul.', 'I want a scenario to start on its own.')} />
         </div>
       ) : (
         <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">

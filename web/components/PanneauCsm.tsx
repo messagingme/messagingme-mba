@@ -395,7 +395,7 @@ const ECRASEMENT_DE_FICHES: readonly [string, string] = [
 const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
   // Parité des deux CSM, lot 10 : ce clic tient lieu de la page du oui des autres automations.
   allumage: [
-    'Avec ce réglage, ce message automatique est allumé : il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi. Un modèle donné remplace son premier message. Il attend votre accord :',
+    'Avec ce réglage, ce message automatique est allumé : il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi. Un modèle donné remplace son premier message. Il attend votre accord :',
     'With this setting, this automatic message is on: it then goes out by itself to your customers, at each event, and Meta charges for each send. A template given replaces its first message. It waits for your consent:',
   ],
   attestation: [
@@ -798,7 +798,13 @@ function estLEcranAffiche(adresse: string): boolean {
   }
 }
 
-export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string; ecranCle: string; onFermer: () => void }) {
+export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
+  tenantId: string;
+  ecranCle: string;
+  /** Une demande préparée par l'écran (`DemanderAuCsm`) : écrite dans la saisie, jamais envoyée à la place de la personne. */
+  amorce: { phrase: string } | null;
+  onFermer: () => void;
+}) {
   const t = useT();
   const router = useRouter();
   const devise = useOffre(tenantId)?.devise.code ?? 'eur';
@@ -812,6 +818,18 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
   const aRejoindre = useRef<string | null>(null);
   const [surligne, setSurligne] = useState<string | null>(null);
   const [texte, setTexte] = useState('');
+  const saisie = useRef<HTMLTextAreaElement>(null);
+  const derniereAmorce = useRef('');
+  useEffect(() => {
+    if (!amorce) return;
+    setHistoriqueOuvert(false);
+    // Une autre proposition remplace la précédente, jamais ce que la personne a écrit elle-même.
+    const precedente = derniereAmorce.current; // lue ici : React peut appeler la fonction après l'écriture d'en dessous
+    setTexte((v) => (v.trim() === '' || v === precedente ? amorce.phrase : v));
+    derniereAmorce.current = amorce.phrase;
+  }, [amorce]);
+  // La saisie ne prend le curseur qu'une fois la séance lue : avant, elle est fermée.
+  useEffect(() => { if (amorce && seance) saisie.current?.focus(); }, [amorce, seance?.id]);
   /** Une réponse d'accord en vol : ses deux boutons se désactivent (un second clic rendrait un 404 trompeur). */
   const [accordEnCours, setAccordEnCours] = useState(false);
   /**
@@ -1660,6 +1678,7 @@ export function PanneauCsm({ tenantId, ecranCle, onFermer }: { tenantId: string;
       </div>
       <form className="flex gap-2 px-4 pb-3 pt-2" onSubmit={(ev) => { ev.preventDefault(); void envoyer(); }}>
         <textarea
+          ref={saisie}
           value={texte}
           onChange={(ev) => setTexte(ev.target.value)}
           onKeyDown={(ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); void envoyer(); } }}

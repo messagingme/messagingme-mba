@@ -1,7 +1,7 @@
 ---
 description: Get guided by the console's AI assistant, which opens the right screens, highlights where to click and builds with you, from your need to going live.
 slug: get-guided-in-the-console
-traduit_de: 613fe5
+traduit_de: 8aa9f0
 ---
 # Get guided in the console
 
@@ -11,6 +11,9 @@ administrators, from the Solo plan up (trial included).
 
 **1. Open it.** Click "Help", at the top right of any screen, then "Get guided". The panel opens next to the screen, and stays there
 when you change page. Say in one sentence what you want: "I would like my customers to book appointments on WhatsApp".
+
+- It is also waiting for you on Home, where a card asks what you want to do, and on a screen that is still empty
+  (campaigns, scenarios, automations, AI agents): your request is already written, complete it and send it.
 
 **2. Follow it.** The assistant asks one question at a time. When it talks about a screen, it opens it next to the panel
 and highlights the exact place to act, with an arrow drawn from its sentence. Each of its actions shows where it happens,

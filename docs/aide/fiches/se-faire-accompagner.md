@@ -2,7 +2,7 @@
 description: Se faire accompagner par le CSM de la console, une IA qui ouvre les bons écrans, entoure où cliquer et construit avec vous, de votre besoin à la mise en ligne.
 ecran: accueil
 source_section: Le CSM de la console : « Me faire accompagner » (en haut à droite de chaque écran)
-source_empreinte: c945e7
+source_empreinte: c03a8f
 publique: oui
 rubrique: demarrer-console
 rang: 3
@@ -16,6 +16,9 @@ Réservé aux administrateurs, dès la formule Solo (essai compris).
 **1. L'ouvrir.** Cliquez « Aide », en haut à droite de n'importe quel écran, puis « Me faire accompagner ». Le panneau s'ouvre à côté de
 l'écran, et y reste quand vous changez de page. Dites en une phrase ce que vous voulez : « Je voudrais que mes clients
 prennent rendez-vous sur WhatsApp ».
+
+- Il vous attend aussi sur l'Accueil, où une carte demande ce que vous voulez faire, et sur un écran encore vide
+  (campagnes, scénarios, automations, agents IA) : votre demande est déjà écrite, complétez-la et envoyez-la.
 
 **2. Le suivre.** Le CSM pose une question à la fois. Quand il parle d'un écran, il l'ouvre à côté du panneau et entoure
 l'endroit exact où agir, une flèche tirée de sa phrase. Chacune de ses actions s'affiche là où elle se fait, et sa ligne

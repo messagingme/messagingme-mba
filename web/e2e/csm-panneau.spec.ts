@@ -243,6 +243,44 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     expect(vu.pas).toBe(5);
   });
 
+  test('🔴 la carte de l’Accueil ouvre le CSM, la demande écrite dans sa saisie et jamais envoyée ; un mot à soi n’est pas remplacé', async ({ page }) => {
+    const vu = await monter(page, {});
+    await page.goto('/accueil');
+    await page.getByTestId('carte-csm-panier').click();
+    await expect(page.getByTestId('colonne-csm')).toBeVisible();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('Je veux relancer les clients qui laissent leur panier.');
+    await expect(page.getByTestId('csm-saisie')).toBeFocused();
+    // Une autre proposition remplace la première ; ce que la personne a écrit, jamais.
+    await page.getByTestId('carte-csm-campagne').click();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('Je veux lancer une campagne.');
+    await page.getByTestId('csm-saisie').fill('Je veux vendre mes cours de yoga');
+    await page.getByTestId('carte-csm-soir').click();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('Je veux vendre mes cours de yoga');
+    expect(vu.messages).toEqual([]);
+    // Masquée, la carte ne revient pas au chargement suivant.
+    await page.getByTestId('carte-csm-masquer').click();
+    await page.reload();
+    await expect(page.getByTestId('csm-saisie')).toBeVisible();
+    await expect(page.getByTestId('carte-csm')).toHaveCount(0);
+  });
+
+  test('un écran encore vide propose de le faire avec le CSM ; en Free, ni carte ni lien', async ({ page }) => {
+    await monter(page, {});
+    await page.goto('/campaigns');
+    await page.getByTestId('lien-csm').click();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('Je veux lancer une campagne.');
+    // Fermé puis rouvert par le menu « Aide », il ne réécrit pas la demande d'avant.
+    await page.getByTestId('csm-fermer').click();
+    await page.getByTestId('menu-aide').click();
+    await page.getByTestId('bouton-csm').click();
+    await expect(page.getByTestId('csm-saisie')).toBeEnabled();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('');
+    await monter(page, { offre: 'free' });
+    await page.goto('/accueil');
+    await expect(page.getByTestId('menu-aide')).toBeVisible();
+    await expect(page.getByTestId('carte-csm')).toHaveCount(0);
+  });
+
   test('🔴 un 409 « occupée » se relit, puis la boucle reprend', async ({ page }) => {
     const c1 = client('c1', 'Continuez');
     const vu = await monter(page, {
