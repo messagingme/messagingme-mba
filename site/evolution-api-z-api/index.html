@@ -393,6 +393,29 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Une session WhatsApp Web.</strong> On scanne un QR code, comme pour ouvrir WhatsApp sur un ordinateur, et l’outil pilote le compte par cette session. C’est la voie de Z-API et du mode Baileys d’Evolution API, comme de WAHA, de whatsapp-web.js et de WPPConnect.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>L’API officielle de Meta.</strong> Le numéro est enregistré auprès de Meta au nom d’une entreprise, avec des modèles de messages validés et une facturation par message. Evolution API sait aussi s’y brancher, par son mode Cloud API&nbsp;; Messaging&nbsp;Me ne passe que par elle.</li>
       </ul>
+      <figure class="voies-schema">
+        <div class="voie">
+          <p class="voie-nom">Par une session WhatsApp Web</p>
+          <ol class="voie-chaine">
+            <li>Votre appli</li>
+            <li>Evolution API, Z-API,<br>WAHA, Baileys…</li>
+            <li>Une session WhatsApp Web, ouverte par un QR code</li>
+            <li>Vos clients, sur WhatsApp</li>
+          </ol>
+          <p class="voie-bilan"><span class="oui"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>L’application reste sur votre téléphone</span><span class="non"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Hors des conditions de WhatsApp pour un usage automatisé</span></p>
+        </div>
+        <div class="voie voie-officielle">
+          <p class="voie-nom">Par l’API officielle de Meta</p>
+          <ol class="voie-chaine">
+            <li>Votre appli</li>
+            <li>Messaging&nbsp;Me, ou un autre partenaire de Meta</li>
+            <li>L’API officielle de Meta</li>
+            <li>Vos clients, sur WhatsApp</li>
+          </ol>
+          <p class="voie-bilan"><span class="oui"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>L’application reste sur votre téléphone</span><span class="oui"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Prévue par Meta pour les entreprises</span></p>
+        </div>
+        <figcaption>Dans les deux cas, l’application reste sur votre téléphone. Ce qui change, c’est le chemin entre votre appli et vos clients.</figcaption>
+      </figure>
     </section>
 
     <section id="evolution" aria-labelledby="evolution-titre">
@@ -447,6 +470,11 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Gratuit pour démarrer.</strong> La formule Free n’a pas de limite de durée, et vous n’avez aucun serveur à tenir&nbsp;; Meta facture les messages selon sa grille.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Construisez depuis votre IA.</strong> Claude Code ou Codex créent vos scénarios et vos agents par le <a href="/mcp-whatsapp/">serveur MCP WhatsApp</a>.</li>
       </ul>
+      <div class="guide-captures">
+        <figure><a class="aide-capture" href="/img/aide/garder-mon-application-whatsapp-business/etape-1.webp?v=caea7345" title="Voir la capture en grand"><img src="/img/aide/garder-mon-application-whatsapp-business/etape-1.webp?v=caea7345" alt="L’écran où vous choisissez de garder le numéro de votre application WhatsApp Business" width="1280" height="800" loading="lazy"></a><figcaption>Vous dites que vous gardez le numéro de votre application.</figcaption></figure>
+        <figure><a class="aide-capture" href="/img/aide/garder-mon-application-whatsapp-business/etape-6.webp?v=72a9f06b" title="Voir la capture en grand"><img src="/img/aide/garder-mon-application-whatsapp-business/etape-6.webp?v=72a9f06b" alt="La fenêtre de Meta, qui demande de scanner un QR code avec l’application WhatsApp Business" width="1280" height="800" loading="lazy"></a><figcaption>Vous scannez un QR code avec l’application, dans la fenêtre de Meta.</figcaption></figure>
+      </div>
+      <p>Le pas-à-pas complet, avec son film&nbsp;: <a href="/aide/garder-mon-application-whatsapp-business/">Garder mon application WhatsApp Business</a>.</p>
       <p>Vous tenez à Evolution API&nbsp;? Son mode Cloud API vous met déjà sur la voie officielle. Messaging&nbsp;Me fait le même branchement, avec en plus la console, l’Inbox, l’agent IA et les campagnes, sans serveur à tenir.</p>
     </section>
   </div>

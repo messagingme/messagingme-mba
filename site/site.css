@@ -2426,6 +2426,32 @@ html[data-ou="console"] .aide-une .appels .bouton-trait[data-voie="console"]{bac
 .confiance-detail p{margin:0 0 12px;color:var(--muted);max-width:44em}
 .confiance-detail p strong{color:var(--ink)}
 .confiance-detail p a{color:var(--action-ink)}
+/* Le schéma des deux voies d'un guide, et ses captures (Julien, 2026-12-30 : « on a des copies d'écran, des trucs pour
+   illustrer ? »). Une ligne par voie, de l'appli du lecteur à ses clients ; sous 860 px, chaque voie se lit de haut en bas.
+   Les captures gardent leur cadrage entier, comme dans l'aide : leur version anglaise n'est pas cadrée pareil. */
+.voies-schema{display:grid;gap:14px;margin:24px 0 0}
+.voies-schema .voie{padding:16px 18px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.voies-schema .voie-officielle{border-color:var(--action-ink);box-shadow:0 16px 34px -26px var(--ombre)}
+.voies-schema .voie-nom{margin:0 0 12px;color:var(--ink);font-size:.95rem;font-weight:700}
+.voie-chaine{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+.voie-chaine li{position:relative;display:grid;place-items:center;min-height:68px;padding:10px 8px;border-radius:12px;background:var(--action-wash);color:var(--ink);font-size:.88rem;font-weight:600;line-height:1.3;text-align:center;text-wrap:balance}
+.voie-chaine li + li::before{content:"";position:absolute;left:-22px;top:50%;width:15px;height:2px;margin-top:-1px;background:var(--muted)}
+.voie-chaine li + li::after{content:"";position:absolute;left:-13px;top:50%;width:7px;height:7px;margin-top:-4.5px;border-top:2px solid var(--muted);border-right:2px solid var(--muted);transform:rotate(45deg)}
+.voies-schema .voie-bilan{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 0;max-width:none;font-size:.88rem}
+.voie-bilan span{display:inline-flex;align-items:center;gap:7px;color:var(--ink)}
+.voie-bilan .oui .ic{color:#12A150}
+.voie-bilan .non .ic{color:#E03131}
+.voies-schema figcaption,.guide-captures figcaption{margin-top:8px;color:var(--muted);font-size:.88rem;line-height:1.45}
+.guide-captures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0 16px}
+.guide-captures figure{margin:0}
+.guide-captures img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 30px -20px var(--ombre)}
+@media (max-width:860px){
+  .voie-chaine{grid-template-columns:minmax(0,1fr);gap:24px}
+  .voie-chaine li{min-height:52px}
+  .voie-chaine li + li::before{left:50%;top:-20px;width:2px;height:13px;margin:0 0 0 -1px}
+  .voie-chaine li + li::after{left:50%;top:-13px;margin:0 0 0 -4.5px;transform:rotate(135deg)}
+  .guide-captures{grid-template-columns:minmax(0,1fr)}
+}
 .confiance-tableau{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
 .confiance-tableau table{width:100%;min-width:520px;border-collapse:collapse;font-size:.93rem}
 .confiance-tableau caption{padding:14px 18px 0;color:var(--muted);font-size:.85rem;text-align:left}

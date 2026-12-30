@@ -221,5 +221,21 @@
   {"fr": "Peut-on garder l’application WhatsApp Business avec l’API officielle ?", "en": "Can I keep the WhatsApp Business app with the official API?"},
   {"fr": "Oui. L’application reste sur le même numéro, à côté de l’API : c’est la coexistence. Meta réserve ce branchement à ses partenaires. Messaging Me le fait dès la formule Free, gratuite et sans limite de durée.", "en": "Yes. The app stays on the same number, alongside the API: this is coexistence. Meta reserves this connection for its partners. Messaging Me sets it up from the Free plan, which is free with no time limit."},
   {"fr": "Evolution API et Z-API sont très utilisées pour automatiser WhatsApp, comme WAHA, Baileys, whatsapp-web.js ou WPPConnect. La vraie question n’est pas l’outil, mais la voie par laquelle il se connecte&nbsp;: une session WhatsApp Web, ou l’API officielle de Meta. Ce guide compare les deux, sources à l’appui.", "en": "Evolution API and Z-API are widely used to automate WhatsApp, as are WAHA, Baileys, whatsapp-web.js and WPPConnect. The real question is not the tool but the path it connects through: a WhatsApp Web session, or Meta’s official API. This guide compares the two, with sources."},
-  {"fr": "On scanne un QR code, comme pour ouvrir WhatsApp sur un ordinateur, et l’outil pilote le compte par cette session. C’est la voie de Z-API et du mode Baileys d’Evolution API, comme de WAHA, de whatsapp-web.js et de WPPConnect.", "en": "You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work, and WAHA, whatsapp-web.js and WPPConnect too."}
+  {"fr": "On scanne un QR code, comme pour ouvrir WhatsApp sur un ordinateur, et l’outil pilote le compte par cette session. C’est la voie de Z-API et du mode Baileys d’Evolution API, comme de WAHA, de whatsapp-web.js et de WPPConnect.", "en": "You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work, and WAHA, whatsapp-web.js and WPPConnect too."},
+  {"fr": "Par une session WhatsApp Web", "en": "Through a WhatsApp Web session"},
+  {"fr": "Votre appli", "en": "Your app"},
+  {"fr": "Une session WhatsApp Web, ouverte par un QR code", "en": "A WhatsApp Web session, opened with a QR code"},
+  {"fr": "Vos clients, sur WhatsApp", "en": "Your customers, on WhatsApp"},
+  {"fr": "L’application reste sur votre téléphone", "en": "The app stays on your phone"},
+  {"fr": "Par l’API officielle de Meta", "en": "Through Meta’s official API"},
+  {"fr": "Messaging&nbsp;Me, ou un autre partenaire de Meta", "en": "Messaging&nbsp;Me, or another Meta partner"},
+  {"fr": "L’API officielle de Meta", "en": "Meta’s official API"},
+  {"fr": "Dans les deux cas, l’application reste sur votre téléphone. Ce qui change, c’est le chemin entre votre appli et vos clients.", "en": "Either way, the app stays on your phone. What changes is the path between your app and your customers."},
+  {"fr": "L’écran où vous choisissez de garder le numéro de votre application WhatsApp Business", "en": "The screen where you choose to keep the number of your WhatsApp Business app"},
+  {"fr": "La fenêtre de Meta, qui demande de scanner un QR code avec l’application WhatsApp Business", "en": "Meta’s window, asking you to scan a QR code with the WhatsApp Business app"},
+  {"fr": "Vous dites que vous gardez le numéro de votre application.", "en": "You say you are keeping your app’s number."},
+  {"fr": "Vous scannez un QR code avec l’application, dans la fenêtre de Meta.", "en": "You scan a QR code with the app, in Meta’s window."},
+  {"fr": "Le pas-à-pas complet, avec son film&nbsp;:", "en": "The full step-by-step, with its video:"},
+  {"fr": "Voir la capture en grand", "en": "View the screenshot full size"},
+  {"fr": "Garder mon application WhatsApp Business", "en": "Keep my WhatsApp Business app"}
 ]

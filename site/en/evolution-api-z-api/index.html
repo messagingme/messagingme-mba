@@ -394,6 +394,29 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A WhatsApp Web session.</strong> You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work, and WAHA, whatsapp-web.js and WPPConnect too.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Meta’s official API.</strong> The number is registered with Meta in a business’s name, with approved message templates and per-message billing. Evolution API can connect to it too, through its Cloud API mode; Messaging&nbsp;Me only uses this path.</li>
       </ul>
+      <figure class="voies-schema">
+        <div class="voie">
+          <p class="voie-nom">Through a WhatsApp Web session</p>
+          <ol class="voie-chaine">
+            <li>Your app</li>
+            <li>Evolution API, Z-API,<br>WAHA, Baileys…</li>
+            <li>A WhatsApp Web session, opened with a QR code</li>
+            <li>Your customers, on WhatsApp</li>
+          </ol>
+          <p class="voie-bilan"><span class="oui"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>The app stays on your phone</span><span class="non"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>Outside WhatsApp’s terms for automated use</span></p>
+        </div>
+        <div class="voie voie-officielle">
+          <p class="voie-nom">Through Meta’s official API</p>
+          <ol class="voie-chaine">
+            <li>Your app</li>
+            <li>Messaging&nbsp;Me, or another Meta partner</li>
+            <li>Meta’s official API</li>
+            <li>Your customers, on WhatsApp</li>
+          </ol>
+          <p class="voie-bilan"><span class="oui"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>The app stays on your phone</span><span class="oui"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Designed by Meta for businesses</span></p>
+        </div>
+        <figcaption>Either way, the app stays on your phone. What changes is the path between your app and your customers.</figcaption>
+      </figure>
     </section>
 
     <section id="evolution" aria-labelledby="evolution-titre">
@@ -448,6 +471,11 @@
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Free to start.</strong> The Free plan has no time limit, and you have no server to run; Meta bills messages according to its rate card.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Build from your AI.</strong> Claude Code or Codex build your scenarios and agents through the <a href="/en/whatsapp-mcp/">WhatsApp MCP server</a>.</li>
       </ul>
+      <div class="guide-captures">
+        <figure><a class="aide-capture" href="/img/aide/garder-mon-application-whatsapp-business/etape-1-en.webp?v=a3f48772" title="View the screenshot full size"><img src="/img/aide/garder-mon-application-whatsapp-business/etape-1-en.webp?v=a3f48772" alt="The screen where you choose to keep the number of your WhatsApp Business app" width="1280" height="800" loading="lazy"></a><figcaption>You say you are keeping your app’s number.</figcaption></figure>
+        <figure><a class="aide-capture" href="/img/aide/garder-mon-application-whatsapp-business/etape-6-en.webp?v=72a9f06b" title="View the screenshot full size"><img src="/img/aide/garder-mon-application-whatsapp-business/etape-6-en.webp?v=72a9f06b" alt="Meta’s window, asking you to scan a QR code with the WhatsApp Business app" width="1280" height="800" loading="lazy"></a><figcaption>You scan a QR code with the app, in Meta’s window.</figcaption></figure>
+      </div>
+      <p>The full step-by-step, with its video: <a href="/en/help/keep-my-whatsapp-business-app/">Keep my WhatsApp Business app</a>.</p>
       <p>Attached to Evolution API? Its Cloud API mode already puts you on the official path. Messaging&nbsp;Me makes the same connection, plus the console, the Inbox, the AI agent and campaigns, with no server to run.</p>
     </section>
   </div>

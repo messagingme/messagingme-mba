@@ -5,6 +5,15 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le guide « Evolution API, Z-API » reçoit un schéma et deux captures
+
+**La demande.** Julien, devant le guide complété le matin : « c'est un guide ? on a des copies d'écran, des trucs pour illustrer ? ». Aucun des six guides
+n'avait d'image.
+
+**Ce qui change.** Un schéma des deux voies, écrit en HTML et en CSS (`.voies-schema`) : son texte se traduit donc par les dictionnaires, comme le reste, et
+il se lit de haut en bas sous 860 px. Deux captures de la fiche d'aide « Garder mon application WhatsApp Business » (`.guide-captures`), avec un lien vers
+le pas-à-pas. Les pages anglaise et portugaise prennent d'elles-mêmes les captures `-en`. ⚠️ Les captures restent entières, comme dans l'aide : les versions
+`-en` ne sont pas cadrées comme les françaises, un recadrage en CSS aurait coupé l'une ou l'autre.
 ## 2026-12-30 : le Centre de confiance et le DPA promettaient l'Allemagne et 90 jours à tout le monde
 
 Un prospect a demandé ce que chaque durée valait pour LUI (formule Free, numéro gardé dans l'application WhatsApp
