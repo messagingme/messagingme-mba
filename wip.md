@@ -70,15 +70,6 @@ de la vitrine ouvre celui de la SANDBOX : de vrais visiteurs peuvent y écrire, 
   numéro déjà client, puis entièrement depuis un iPhone et un Android ;
 - **le dernier lot**, la mise en vente : sa conception attend l'accord de Julien.
 
-## L'IMPORT DE L'HISTORIQUE WHATSAPP (LOT 2 : OUVERT À TOUTES LES OFFRES ; EN ATTENTE DE L'ESSAI RÉEL)
-
-Reprendre, à la connexion en coexistence, les conversations récentes de l'application (plan
-`docs/superpowers/plans/2026-12-24-import-historique-whatsapp-lot-2.md`). La console pose la question, le client répond Oui, et ses
-conversations entrent dans les limites de sa formule, Free comprise (Julien, 2026-12-24). Rien n'a encore tourné avec le vrai Meta.
-- **l'essai réel 405** : un numéro de l'application WhatsApp Business avec un vrai passé, relié en répondant Oui, le partage accepté
-  sur le téléphone ;
-- **puis le lot 3**, les textes publics, et ce que Julien tranche sur le retour en Free : `todo.md`.
-
 ## LE TUNNEL DU NUMÉRO ACCOMPAGNÉ (LOT 1 EN LIGNE LE 2026-12-17 ; LOTS 2 À 4 À FAIRE)
 
 La page « Connecter WhatsApp » reprise à la demande de Julien (conception

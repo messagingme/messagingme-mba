@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : l'import à 90 % en production, et l'import éprouvé sans nous
+
+`fe61be656` en production (run 52729717430, sans migration), relu sur la machine des workers : la part, le texte de l'e-mail, et
+aucun texte de ce seuil réécrit dans `/ops`.
+
+**La relecture a montré autre chose** : la doc disait que l'import n'avait jamais tourné avec le vrai Meta, alors que de vrais numéros
+l'avaient déjà fait depuis le 25 décembre. Tous finis, sans code d'erreur, tampon vidé, aucun message repris postérieur à la connexion.
+La plupart ont buté sur les 80 % d'alors, et leur e-mail est parti. Le relevé vit à l'essai 405 (`docs/prive/ESSAIS-REELS.md`).
+Aucun import n'a encore atteint les 90 %.
+
 ## 2026-12-30 : l'import des anciennes conversations remplit 90 % de la limite de contacts, plus 80 %
 
 **Décision de Julien**, pour toutes les formules : 90 fiches en Free, 225 en Solo. Le client arrive plus près du moment de changer de

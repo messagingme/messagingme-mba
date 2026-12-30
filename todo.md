@@ -419,12 +419,12 @@ notre journal le dit. Un client qui branche son CRM perd des messages sans compr
 
 ## L'import de l'historique WhatsApp : la suite (spec `docs/superpowers/specs/2026-12-22-import-historique-whatsapp-design.md`)
 
-Ouvert à toutes les offres, sur le « Oui » du client. Il n'a jamais tourné avec le vrai Meta (essai 405). Restent :
+Ouvert à toutes les offres, sur le « Oui » du client, et éprouvé sur de vrais numéros (relevé à l'essai 405). Restent :
 
 - **Lot 3, après l'essai** : l'aide, la vitrine et la skill disent encore « ne reprend pas vos anciennes conversations ».
 - **Le retour en Free** : l'effacement des fiches reprises et muettes (décidé le 2026-12-22) n'est pas construit. Depuis que la Free
   importe, une fin d'essai laisse un espace au-dessus de sa limite, comme n'importe quel espace plein. Julien tranche.
-- **À mesurer à l'essai** : `progress` vaut-il pour l'ensemble ou par phase (un morceau arrivé après la fin est jeté) ; la forme d'un
+- **À mesurer sur un prochain import, avant que le tampon parte** : `progress` vaut-il pour l'ensemble ou par phase (un morceau arrivé après la fin est jeté) ; la forme d'un
   fil sans numéro ; `threads[].id` face à `context.wa_id` (Brésil, Mexique).
 
 🟡 Le reste : l'export de l'historique d'un contact n'a pas ses messages repris ; un fil actif depuis la connexion mais dont
