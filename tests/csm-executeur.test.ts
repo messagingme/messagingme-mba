@@ -253,6 +253,26 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     }
   });
 
+  it('🔴 l’autre relance de panier : dite éteinte seulement si elle est allumée, dans l’espace de la séance, et pour une relance', async () => {
+    const lues: string[] = [];
+    // Une classe, comme le vrai magasin : une méthode détachée y perdrait son `this`.
+    class Magasin {
+      constructor(private readonly allumee: string | null) {}
+      async ligne(t: string, evenement: string) { lues.push(`${t} ${evenement}`); return this.allumee === null ? null : { actif: this.allumee === evenement }; }
+    }
+    const eteint = (allumee: string | null, nom: string, event: string) =>
+      creerExecuteurCsm({ shopify: { lignes: { store: new Magasin(allumee) } } } as unknown as DepsMcp).eteintLAutreRelance('esp', nom, { event });
+    expect(await eteint('checkout_abandoned_agent', 'set_shopify_message', 'checkout_abandoned')).toBe(true);
+    expect(await eteint('checkout_abandoned', 'set_shopify_message', 'checkout_abandoned_agent')).toBe(true);
+    expect(await eteint('checkout_abandoned', 'set_shopify_message', 'checkout_abandoned')).toBe(false);
+    expect(await eteint(null, 'set_shopify_message', 'checkout_abandoned')).toBe(false);
+    expect(lues).toEqual(['esp checkout_abandoned_agent', 'esp checkout_abandoned', 'esp checkout_abandoned_agent', 'esp checkout_abandoned_agent']);
+    lues.length = 0;
+    expect(await eteint('checkout_abandoned', 'set_shopify_message', 'order_paid')).toBe(false);
+    expect(await eteint('checkout_abandoned', 'set_woocommerce_automation', 'checkout_abandoned_agent')).toBe(false);
+    expect(lues).toEqual([]);
+  });
+
   it('une consigne, sans agent de Meta sur le numéro : aucun nom, et aucune consigne lue', async () => {
     agentConnu = null;
     expect(await ex.nomActuel('esp', 'update_meta_agent_skill', { skill_id: META })).toBeNull();

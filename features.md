@@ -3092,7 +3092,7 @@ avant d'être mis en ligne.
   propose de le faire avec lui. Le panneau s'ouvre, la demande déjà écrite dans sa saisie : la personne la complète et
   l'envoie, rien ne part sans elle. Une croix masque la carte.
 - **Qui y a droit** : les administrateurs d'un espace dont l'offre a les assistants de configuration (dès la formule Solo, essai
-  compris). Free n'a pas la console, donc pas le panneau.
+  compris). Free n'a pas la console, donc pas le panneau. Une agence a le sien, dans son espace, sans formule à prendre (§ Les agences).
 - **Ce qu'il coûte** : Messaging Me offre 10 € d'accompagnement par espace, une fois pour toutes, essai compris. Au-delà,
   la séance continue sur le crédit IA de l'espace, au prix client de l'offre, avec les mêmes gardes que l'agent IA. Les
   essais de l'agent IA et l'import de sa connaissance, qu'il lance pour vous, se paient sur ce crédit dès le départ,
@@ -3322,6 +3322,12 @@ espace d'agence est gratuit.
 - **Un client** : « Gérer » réunit sa formule, qui paie ses messages, son IA et son invitation ; « Ouvrir » mène dans sa console, où un bandeau ramène l'agence
   à ses clients. Lui ne le voit jamais. Les invitations qui partent au nom d'une agence sont plafonnées à 50 par jour, tous ses clients confondus
   (celles qu'un client envoie depuis son propre espace comptent aussi) : au-delà, l'écran le dit, et elles repartent à minuit, heure de Paris.
+- **Son CSM virtuel** (2026-12-30) : en tête de « Clients », une carte demande « Que voulez-vous faire ? » (mettre un client en route,
+  choisir une formule, mettre sa marque en ligne, comprendre sa facture, autre chose), et « Aide » ouvre le même panneau, qui suit d'un onglet à l'autre.
+  Il crée un client (en Free), règle son IA (après un accord qui dit le client et le budget), lit les clients, le compte et l'historique, prépare une formule ou une ligne de crédit : la
+  confirmation s'ouvre à côté, avec le prix, et rien ne change avant le clic, qu'il apprend tout seul. Il ne règle ni ne lit rien CHEZ un
+  client : un bouton « Ouvrir » y mène, et le CSM de ce client (Solo ou Pro) y attend avec la demande déjà écrite, à envoyer. En Free, qui n'a pas de CSM,
+  il dit les gestes avant, et le bouton mène à la connexion du numéro. 3 € d'accompagnement offerts par agence, puis son crédit. Une agence suspendue ne l'a pas.
 - **Gérer ses clients avec Claude** : l'agence branche Claude (ou ChatGPT, Cursor…) une fois, sur son propre espace, et y travaille pour tous ses
   clients, chaque demande nommant le sien : lister ses clients et leur état, en créer un, régler son IA, relire son crédit, ce qu'il paie et l'historique, et faire
   chez lui tout ce que Claude fait dans un espace (connecter le numéro, écrire un modèle, monter un scénario, répondre, inviter). Ce qui change la

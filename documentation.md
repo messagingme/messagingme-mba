@@ -8036,10 +8036,19 @@ Le magasin est `src/agences/store.pg.ts`, ses routes `src/http/clients-agence.ts
 
 - **L'offre** vient toujours de `offre_de_l_espace` : une Entreprise ou un Business posés à la main passent avant, puis la formule de
   l'agence. L'espace de l'agence elle-même a l'offre qu'il paie, le plus souvent la Free (0384) : `MODULES_OUVERTS_A_UNE_AGENCE`
-  (`src/server.ts`) lui rend son équipe et la lecture de son Crédit IA, et son équipe ne se compte pas. Elle n'achète ni formule ni
+  (`src/server.ts`) lui rend son équipe, la lecture de son Crédit IA et son CSM, et son équipe ne se compte pas. Elle n'achète ni formule ni
   essai : un espace qui a déjà son numéro ou sa formule ne devient donc pas une agence (`refusDevenirAgence`), rien n'en défaisant une.
   Agence suspendue : tous ses espaces sont en Free, et chacun retrouve sa formule à la reprise. Sa GESTION se fige, pas
   l'accès de ses gens à leurs clients (console, Claude, clé d'API) : la couper punirait la boutique. Pour tout fermer, on verrouille l'espace. `OffreEspace.agence` dit le rôle de l'espace, et il est requis.
+- 🔴 **Le CSM de l'agence** (`src/csm/console/agence.ts`) est celui de la console, politique `agence` : même séance, même budget, même
+  panneau, mais SA consigne et SA liste d'outils, la seule permise quel que soit le chemin (`jugerLAppel`, `tests/csm-agence.test.ts`) : les
+  outils d'agence de Claude (`NOMS_OUTILS_AGENCE`), les savoirs, le Support, `emmener` vers quatre écrans (`CHEMIN_AGENCE`) et
+  `ouvrir_client`. 🔴 Il n'agit JAMAIS dans l'espace d'un client : `ouvrir_client` pose un bouton, et la demande voyage dans l'onglet
+  (`deposerDemandeCsm`, `web/lib/use-panneau-csm.ts`), écrite dans la saisie du CSM du client, jamais envoyée. Un `confirm_url` devient la page
+  « Clients » ouverte à côté ; le clic de la personne lui est rendu comme un message d'elle (`CSM_CLIENT_REGLE_EVENT`), seulement s'il
+  l'avait préparé et ne le sait pas déjà, sans le nom du client (un client l'écrit). 🔴 Donner une IA à un client attend l'accord
+  (`donneUneIa`, raison `cout`, qui nomme le client). La politique se relit à CHAQUE requête (`estPour`) : suspendue, l'agence n'a plus de CSM. Enveloppe offerte :
+  `ENVELOPPE_AGENCE_EUROS`, jamais au-dessus de `CSM_ENVELOPPE_EUROS`.
 - 🔴 **La conservation des messages lit les dates de l'agence** (`DESCENTE_AGENCE_SQL`, `src/inbox/retention.ts`). Une nouvelle façon
   de faire descendre un espace y entre, sinon la purge efface sans grâce. La même formule redemandée n'écrit rien : sa date
   repousserait la grâce.
@@ -9781,7 +9790,10 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   part tout seul à de vrais clients attend toujours l'accord** (parité des deux CSM, lot 10 : `allumeUnMessage`,
   `src/csm/console/fil.ts`, raison `allumage`, qui passe avant les autres) : `set_shopify_message`, allumé par défaut quand
   `active` manque, `set_woocommerce_automation` et `set_hubspot_line` n'ont pas de page du oui, l'accord en tient lieu ;
-  éteindre est direct. Toute valeur illisible compte comme un allumage. Le bouton d'un lien de chaîne et la bulle d'un
+  éteindre est direct. Toute valeur illisible compte comme un allumage. La phrase de l'accord ne dit que ce qui est vrai de
+  cet appel : le nom de l'automation dans la langue de l'écran (`nomDeLAutomation`), le modèle seulement s'il est donné
+  (`ALLUMAGE_AVEC_MODELE`), l'autre relance de panier selon `autre_relance` (`eteintLAutreRelance`, lu en base ; illisible,
+  la phrase reste au conditionnel). Le bouton d'un lien de chaîne et la bulle d'un
   widget suivent la même règle (`set_channel_link`, `update_widget`, lot 11), avec leur phrase (`ALLUMAGES`), rien n'y étant
   facturé. Le remplacement d'un premier message, de la liste
   des champs HubSpot, de « Créer des tâches » (tout le portail) et le retrait d'une attestation relèvent d'`ecrasement` ; une

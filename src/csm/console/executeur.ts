@@ -7,7 +7,7 @@ import { listerOutilsMba } from '../../http/mba-outils';
 import type { ConfigRdv } from '../../hubspot/lignes';
 import type { MbaClient } from '../../mba/client';
 import { estUuid } from '../../http/scope';
-import { estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
+import { autreRelanceDuPanier, estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '../../../web/lib/partage/woocommerce-messages';
 import { outilsDuCsmConsole, sansAttenteDuPaiement } from './outils';
 
@@ -64,6 +64,8 @@ export interface ExecuteurOutilsCsm {
    * l'identifiant. `null` pour tout autre outil, ou un objet introuvable dans l'espace (l'outil le refusera).
    */
   nomActuel(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
+  /** Allumer cette relance de panier éteint-il l'autre, allumée aujourd'hui (elles sont exclusives) ? L'accord ne le dit que si c'est vrai. */
+  eteintLAutreRelance(tenantId: string, nom: string, args: Record<string, unknown>): Promise<boolean>;
 }
 
 /** L'adresse d'un système suivie d'un chemin, pour la lire : une seule barre entre les deux. */
@@ -259,6 +261,10 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
       const lire = Object.hasOwn(NOMS_ACTUELS, nom) ? NOMS_ACTUELS[nom] : undefined;
       return lire === undefined ? null : (await lire(deps, tenantId, args)) ?? null;
     },
+    async eteintLAutreRelance(tenantId, nom, args) {
+      const autre = nom === 'set_shopify_message' && estAutomationShopify(args.event) ? autreRelanceDuPanier(args.event) : null;
+      return autre !== null && (await deps.shopify.lignes.store.ligne(tenantId, autre))?.actif === true;
+    },
   };
 }
 
@@ -269,4 +275,5 @@ export const executeurSansOutils: ExecuteurOutilsCsm = {
   appeler: async () => ({ texte: 'Les outils de Messaging Me ne sont pas branchés sur ce serveur.', erreur: true, ecran: null }),
   destination: async () => null,
   nomActuel: async () => null,
+  eteintLAutreRelance: async () => false,
 };

@@ -48,6 +48,7 @@ import { registerMbaPublication } from './http/mba-publication';
 import { registerMbaOutils } from './http/mba-outils';
 import { registerMbaAssistant } from './http/mba-assistant';
 import { registerCsm, type CsmRouteDeps } from './http/csm';
+import { creerCsmDeLAgence } from './csm/console/agence';
 import { creerExecuteurCsm, executeurSansOutils, type ExecuteurOutilsCsm } from './csm/console/executeur';
 import { registerHistorique } from './http/historique';
 import type { HistoriqueRouteDeps } from './http/historique';
@@ -443,7 +444,7 @@ export interface ServerDeps {
    * du serveur MCP (`v1.mcp`) et son plafond coûteux, le MÊME que celui de Claude et de la console. Absent (le modèle
    * vide) : les routes n'existent pas.
    */
-  csm?: Omit<CsmRouteDeps, 'outils'>;
+  csm?: Omit<CsmRouteDeps, 'outils' | 'agence'>;
   /**
    * La correction du suivi après séance (CSM, lot 6, livraison 6.2) : reçoit, au montage, un exécuteur des outils du CSM
    * sur le MÊME câblage MCP et le MÊME plafond coûteux que la séance de la console. Sa minuterie vit dans `src/index.ts`,
@@ -794,13 +795,14 @@ export const MODULES_OUVERTS_AU_FREE: Readonly<Record<string, (route: RouteDeMod
 };
 
 /**
- * Ce qu'une agence garde de la console quand son propre espace est en Free (0384) : son équipe, et la lecture du Crédit IA qui paie
- * l'IA de ses clients. Suspendue, plus rien.
+ * Ce qu'une agence garde de la console quand son propre espace est en Free (0384) : son équipe, la lecture du Crédit IA qui paie
+ * l'IA de ses clients, et son CSM (`src/csm/console/agence.ts`). Suspendue, plus rien.
  */
 const LECTURES_DU_CREDIT = ['/tenants/:tenantId/agents/solde', '/tenants/:tenantId/agents/mouvements'];
 export const MODULES_OUVERTS_A_UNE_AGENCE: Readonly<Record<string, (route: RouteDeModule) => boolean>> = {
   admin: toutLeModule,
   agents: (r) => LECTURES_DU_CREDIT.includes(r.chemin),
+  csm: toutLeModule,
 };
 
 /**
@@ -848,7 +850,7 @@ function entree<D>(
         // La fonction propre de la route, sinon la console (spec offres v2), sauf pour une route que la Free garde.
         const apres = (r: RouteDeModule) => {
           const f = garde?.(r) ?? (ouvertAuFree(r) ? null : 'console');
-          const offre = f === null ? null : etapeOffre(f, gardes.offres, saufPour, f === 'console' && ouvertAUneAgence(r));
+          const offre = f === null ? null : etapeOffre(f, gardes.offres, saufPour, ouvertAUneAgence(r));
           const achat = achats === null ? null : etapeAchats(achats, gardes.offres, r);
           if (achat === null || offre === null) return achat ?? offre;
           // L'achat d'abord : à un marchand en Free, « voyez avec votre agence », jamais « passez en Pro ».
@@ -1119,10 +1121,12 @@ export function modulesDeRoutes(
     entree('agentSetup', 'tenant', deps.agentSetup, (app, d, g) => registerAgentSetup(app, d, g.admin), toutes('assistants')),
     // Le CSM de la console : ses outils sont ceux du serveur MCP, sur son câblage et sous le plafond coûteux de la console ;
     // sans câblage MCP (un serveur de test), chaque outil refuse au lieu de casser.
-    entree('csm', 'tenant', deps.csm, (app, d, g) => registerCsm(app, {
-      ...d,
-      outils: deps.v1?.mcp ? creerExecuteurCsm({ ...deps.v1.mcp, couteux: g.plafondCouteux }) : executeurSansOutils,
-    }, g.admin), toutes('assistants')),
+    // L'espace d'une agence en règle a le sien (`creerCsmDeLAgence`) : ses clients, sa facture, jamais un réglage chez un client.
+    entree('csm', 'tenant', deps.csm, (app, d, g) => {
+      const mcp = deps.v1?.mcp ? { ...deps.v1.mcp, couteux: g.plafondCouteux } : null;
+      const outils = mcp === null ? executeurSansOutils : creerExecuteurCsm(mcp);
+      registerCsm(app, { ...d, outils, agence: mcp === null ? null : creerCsmDeLAgence(mcp, mcp.agence, outils) }, g.admin);
+    }, toutes('assistants')),
     entree('agentTest', 'tenant', deps.agentTest, (app, d, g) => registerAgentTest(app, d, g.admin)),
     entree('media', 'tenant', deps.media, (app, d, g) => registerMedia(app, d, g.admin)),
     entree('tags', 'tenant', deps.tags, (app, d, g) => registerTags(app, d, g.admin)),

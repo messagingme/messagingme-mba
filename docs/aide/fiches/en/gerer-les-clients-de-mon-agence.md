@@ -1,7 +1,7 @@
 ---
 description: Manage your agency’s clients: their plan, their AI, their invitation, what the agency pays, its options, and what each client sees.
 slug: manage-my-agency-clients
-traduit_de: 5d27de
+traduit_de: ac1678
 ---
 # Manage my agency’s clients
 
@@ -54,6 +54,13 @@ stopped, it runs until the end of its month, then the number sends nothing.
 support (€100 excl. VAT per month). An option applies at once; once stopped, it stays until the end of its month.
 
 ## Going further
+
+**Your virtual CSM.** At the top of “Clients”, or in “Help”, “Get guided”: say what you want to do, “I want to create a client
+and get them started”. It creates the client, sets their AI, prepares their plan or their credit line, reads your account and
+opens the right screen. A plan or a credit line only changes when you click, with its price in front of you. For what is set
+at a client’s (their number, their store, their scenarios), it gives you the “Open” button: on the Solo or Pro plan, that
+client’s own CSM is waiting for you, your request already written. Messaging Me gives you €3 of guidance; after that, it is
+taken from your credit.
 
 **Work from Claude.** Connect Claude to your agency space, only once. Ask it for the list of your clients, then tell it
 which one it is working for: “For Marie’s shop, prepare a reminder message”. It only sees your clients. To change a plan or

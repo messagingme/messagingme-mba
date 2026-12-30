@@ -99,6 +99,24 @@ pour démarrer ». Trois langues. Le titre et la description ne bougent pas : c'
 
 **À mesurer.** Vers le 27 janvier 2027 : Search Console sur les trois adresses, et le suivi de positions (Brésil, France) sur « waha whatsapp », « baileys whatsapp », « wppconnect ».
 
+## 2026-12-30 : l'agence a son CSM virtuel, dans son espace
+
+**Demande de Julien.** Le CSM n'existait que chez les clients d'une agence. Elle dit maintenant « Je veux créer un client et le mettre en
+route » dans son propre espace, et il la guide.
+
+- **Une politique de plus, pas un second CSM** : même séance, même budget, même panneau (`src/csm/console/agence.ts`). Ses outils sont ceux que
+  Claude avait déjà pour une agence, plus deux : ouvrir un écran, et poser le bouton qui mène chez un client.
+- **Il ne règle rien chez un client.** La demande voyage dans l'onglet et attend, écrite, dans la saisie du CSM de ce client.
+- **Rien ne s'engage sans un clic**, ni la facture ni l'IA d'un client (son accord dit le client et le budget : un client écrit lui-même son nom,
+  que le CSM lit, et un nom bien tourné aurait pu lui souffler un budget). Pour la formule et la ligne de crédit : la confirmation qui existait pour Claude s'ouvre à côté du panneau. Le clic lui est rendu tout de
+  suite, comme un message de la personne : sans quoi il fallait lui écrire « c'est fait » pour qu'il continue.
+- **3 € offerts par agence**, au lieu de 10 € : ouvrir une agence ne coûte rien et ne demande aucun numéro, l'offre se récolterait.
+- **Trois défauts du CSM corrigés avec** : en anglais, l'accord nommait l'automation en français ; il parlait d'un modèle qu'on n'avait pas donné et
+  d'une relance de panier qui n'était pas allumée ; à 1 280 px, panneau ouvert, les cartes de l'Accueil se serraient à trois par ligne.
+
+**Règle** : une grille se compte sur la place qu'elle a, pas sur la largeur de la fenêtre. Un panneau qui s'ouvre à côté ne déclenche aucun
+point de rupture.
+
 ## 2026-12-30 : un appel de webhook entrant compte comme un appel d'API, et le plafond caché de 200 disparaît
 
 **Décision de Julien.** Un scénario branché sur un webhook entrant démarrait au plus 200 fois par heure, dans toutes les formules. Au-delà,

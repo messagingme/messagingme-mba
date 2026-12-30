@@ -268,7 +268,7 @@ export function chercherOutils(mots: string, catalogue: readonly OutilExpose[], 
  * Le JSON Schema d'arguments, sans sa version (`$schema`), comme la fiche (`SCHEMA_FICHE_BESOIN`). Celui de l'ENTRÉE (`io:
  * 'input'`) : ce que le modèle écrit, où un champ qui a sa valeur par défaut n'est pas requis (`appeler_outil.arguments`).
  */
-function schemaDe(args: z.ZodType): Record<string, unknown> {
+export function schemaDe(args: z.ZodType): Record<string, unknown> {
   const { $schema: _version, ...schema } = z.toJSONSchema(args, { io: 'input' });
   return schema;
 }

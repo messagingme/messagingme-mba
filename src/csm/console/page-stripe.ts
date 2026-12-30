@@ -21,7 +21,11 @@ export const LIGNE_PAGE_STRIPE = `Le panneau montre sous cette action le bouton 
 
 /** La page à ouvrir (`null` : rien à ouvrir) et le texte du modèle, sans son adresse. */
 export function pageStripeDeLEcriture(outil: string, valeur: unknown, texte: string): { page: string | null; texte: string } | null {
-  if (!ECRITURES_QUI_OUVRENT_STRIPE.has(outil)) return null;
+  return ECRITURES_QUI_OUVRENT_STRIPE.has(outil) ? pageStripeRendue(valeur, texte) : null;
+}
+
+/** La même lecture, pour un outil dont l'appelant sait qu'il rend une page de Stripe (la recharge d'un client d'agence). */
+export function pageStripeRendue(valeur: unknown, texte: string): { page: string | null; texte: string } | null {
   const url = lu(valeur, 'url');
   if (typeof url !== 'string' || url === '') return null;
   const page = pageDeStripe(url);

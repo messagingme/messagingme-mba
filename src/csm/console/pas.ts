@@ -37,6 +37,7 @@ import { dire, entreeServie, ficheServie, source, type Parole } from '../../agen
 import { reglesPourLaConsole } from '../../aide/regles-whatsapp';
 import { indexDesFiches, lireFicheAide, type FicheIndexee } from '../../aide/fiche-disque';
 import type { Devise } from '../../../web/lib/partage/devises';
+import type { ClientAOuvrir, CsmDeLAgence } from './agence';
 
 /**
  * UN PAS DU CSM DE LA CONSOLE (lot 4, livraison 4.2). Le navigateur mène la boucle, un pas par requête : un pas fait SOIT
@@ -63,9 +64,10 @@ import type { Devise } from '../../../web/lib/partage/devises';
  * Ce que la séance a le droit d'écrire (parité des deux CSM, lot 1), donné par l'appelant, jamais stocké. `console` : la
  * personne est là, toute écriture qui a son écran (`aSonEcran`) passe ; `suivi` : la séance sans personne du suivi après
  * séance (6.2) n'écrit que sa liste et le bouton du oui (`propose_go_live`), un scénario seulement en brouillon, et ne lit
- * ni ne sort jamais vers un tiers (`refusDeLaPolitique`) ; le reste attend la personne.
+ * ni ne sort jamais vers un tiers (`refusDeLaPolitique`) ; le reste attend la personne. `agence` : la séance dans l'espace d'une
+ * agence, sa consigne et ses outils à elle, et AUCUN autre (`agence.ts`).
  */
-export type PolitiqueCsm = { mode: 'console' } | { mode: 'suivi'; ecritures: ReadonlySet<string> };
+export type PolitiqueCsm = { mode: 'console' } | { mode: 'suivi'; ecritures: ReadonlySet<string> } | { mode: 'agence'; agence: CsmDeLAgence };
 
 export interface DepsPasCsm {
   seances: SeanceCsmStore;
@@ -380,7 +382,7 @@ async function executerLesAppels(
     const fait: EntreeOutil = {
       ...marque, etat: 'fait', resultat: tronquer(r.texte, borneDuResultat(marque.outil)), erreur: r.erreur, ecran: r.ecran,
       emmener: r.emmener ?? null, montrer: r.montrer ?? null, rendez_vous: r.rendezVous ?? null, go_live: r.goLive ?? null,
-      page_stripe: r.pageStripe ?? null, le: maintenantDe(deps).toISOString(),
+      page_stripe: r.pageStripe ?? null, client_a_ouvrir: r.clientAOuvrir ?? null, le: maintenantDe(deps).toISOString(),
     };
     fil = remplacer(fil, marque.id, fait);
     await ecrire(r.fiche !== undefined ? { fil, fiche: r.fiche } : { fil });
@@ -401,16 +403,18 @@ function entreeOutil(appel: AppelDuCsm, etat: EntreeOutil['etat'], le: string): 
  * Ce qu'un appel rend au pas : le résultat, et pour un outil de séance l'écran à ouvrir ou la fiche notée ; pour une demande
  * au Support partie, la page de réservation que le panneau montre (4.6 a).
  */
-type ResultatDuPas = ResultatOutilCsm & {
+export type ResultatDuPas = ResultatOutilCsm & {
   emmener?: string; montrer?: string; fiche?: unknown; rendezVous?: string; goLive?: string;
   /** La page de Stripe que le panneau ouvre par un bouton (lot 12). */
   pageStripe?: string;
+  /** Le client que l'agence ouvre par un bouton (`agence.ts`). */
+  clientAOuvrir?: ClientAOuvrir;
 };
 
 const refus = (texte: string): ResultatDuPas => ({ texte, erreur: true, ecran: null });
 
 /** Les premières erreurs d'une validation, dites au modèle pour qu'il corrige (jamais le schéma entier). */
-function erreursDe(issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>): string {
+export function erreursDe(issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>): string {
   return issues.slice(0, 5).map((i) => `${i.path.map(String).join('.') || '(racine)'} : ${i.message}`).join(' ; ');
 }
 
@@ -469,7 +473,7 @@ export const DEBUT_REFUS_DU_SUIVI = 'Refusé dans ce suivi, où personne ne rega
  * texte piégé reste entier, sans personne pour accorder quoi que ce soit. Un scénario ne s'y écrit qu'en brouillon, l'argument
  * vérifié ici, jamais supposé.
  */
-function refusDeLaPolitique(politique: PolitiqueCsm, nom: string, args: Record<string, unknown>): string | null {
+function refusDeLaPolitique(politique: Exclude<PolitiqueCsm, { mode: 'agence' }>, nom: string, args: Record<string, unknown>): string | null {
   if (politique.mode === 'console') {
     if (!ECRITURES_MCP.has(nom)) return null;
     return aSonEcran(nom) ? null : aFaireFaire(nom, 'écrit dans l’espace sans que la console sache encore le montrer');
@@ -533,6 +537,11 @@ export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogu
     return { refus: ARGUMENTS_ILLISIBLES };
   }
   let nom = appel.outil;
+  // 🔴 Chez une agence, sa liste et rien d'autre : ni recherche ni outil générique, donc aucun geste chez un client.
+  if (politique.mode === 'agence') {
+    return catalogue.has(nom) ? { refus: null, nom, args }
+      : { refus: `Pas un de vos outils : \`${nom}\`. Ce qui se règle chez un client se fait dans son espace : \`ouvrir_client\`.` };
+  }
   if (nom === APPELER_OUTIL) {
     // L'outil générique (tâche 1.3), dans cet ordre : un nom du catalogue, jamais une exclusion, puis la politique.
     const lu = ARGS_DE_SEANCE.appeler_outil.safeParse(args);
@@ -563,8 +572,9 @@ export function jugerLAppel(appel: AppelDuCsm, politique: PolitiqueCsm, catalogu
 const outilsVus = (outils: readonly OutilExpose[], parole: Parole | null): readonly OutilExpose[] =>
   (parole === null ? outils : outilsDuMarchand(outils, 'parameters', parole));
 
-/** Les noms du catalogue de `tools/list` (gardé par l'exécuteur pour la vie du processus). */
+/** Les noms du catalogue de `tools/list` (gardé par l'exécuteur pour la vie du processus) ; chez une agence, sa liste entière. */
 async function nomsDuCatalogue(deps: DepsPasCsm): Promise<ReadonlySet<string>> {
+  if (deps.politique.mode === 'agence') return new Set((await deps.politique.agence.outils()).map((o) => o.name));
   return new Set((await deps.outils.catalogue()).map((o) => o.name));
 }
 
@@ -576,6 +586,14 @@ async function executerUnAppel(deps: DepsPasCsm, qui: AppelantCsm, appel: AppelD
     return b === undefined ? refus(juge.refus) : { ...refus(juge.refus), emmener: b.chemin, ...(b.testid === null ? {} : { montrer: b.testid }) };
   }
   const { nom, args } = juge;
+  if (deps.politique.mode === 'agence' && deps.politique.agence.siens.has(nom)) {
+    try {
+      return await deps.politique.agence.appeler(qui, nom, args);
+    } catch (err) {
+      deps.journaliser('csm_outil_en_panne', { err, tenantId: qui.tenantId, outil: nom });
+      return refus('L’outil est en panne : réessayez plus tard, ou continuez sans lui.');
+    }
+  }
   if (estNomDeSeance(nom)) return await outilDeSeance(deps, qui, nom, args);
   const escalade = nom === OUTIL_DE_L_ESCALADE;
   // Une fiche notée mais illisible (une énumération du code a changé depuis) ne part pas : la demande part seule, et le
@@ -811,6 +829,13 @@ export function consigneDuPas(maintenant: Date, parole: Parole | null = null, de
     + ' celle d’UTC.';
 }
 
+/** La consigne de la séance : celle de la console, ou celle d'une agence ; dans les deux, seule la date change, une fois par jour. */
+function consigneDeLaSeance(deps: DepsPasCsm, parole: Parole | null, devise: Devise): string {
+  const maintenant = maintenantDe(deps);
+  return deps.politique.mode === 'agence' ? `${deps.politique.agence.consigne}\n\nNous sommes le ${maintenant.toISOString().slice(0, 10)}.`
+    : consigneDuPas(maintenant, parole, devise);
+}
+
 /** Un appel au modèle coupé par son délai : il a pu être facturé, on ne sait pas combien. */
 const estCoupe = (err: unknown): boolean => err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
 
@@ -824,7 +849,7 @@ async function appelerLeModele(
   }
   const [parole, devise] = await Promise.all([deps.paroleDe(seance.tenantId), deps.deviseDe(seance.tenantId)]);
   const messages: ChatMessage[] = [
-    { role: 'system', content: consigneDuPas(maintenantDe(deps), parole, devise), cache_control: { type: 'ephemeral' } },
+    { role: 'system', content: consigneDeLaSeance(deps, parole, devise), cache_control: { type: 'ephemeral' } },
     ...filVersMessages(seance.fil),
   ];
   const voie = await voieDuPas(deps.budget, seance.tenantId);
@@ -833,7 +858,8 @@ async function appelerLeModele(
   const debut = Date.now();
   let outils: OutilExpose[] = [];
   try {
-    outils = [...outilsVus([...await deps.outils.lister(), ...outilsDeSeanceExposes()], parole)];
+    outils = deps.politique.mode === 'agence' ? [...await deps.politique.agence.outils()]
+      : [...outilsVus([...await deps.outils.lister(), ...outilsDeSeanceExposes()], parole)];
     reponse = await deps.modele.completer({
       tenantId: AUCUN_ESPACE_PAYEUR,
       modele: deps.nomDuModele,
@@ -956,6 +982,8 @@ export interface VueSeanceCsm {
     attestation: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; `null` s'il ne se lit pas. */
     objet: string | null;
+    /** Allumer cette relance de panier éteint l’autre, allumée aujourd’hui ; `null` : illisible. */
+    autre_relance: boolean | null;
   } | null;
   budget: EtatBudgetCsm;
   /**
@@ -1000,23 +1028,30 @@ const NOM_MONTRE_MAX = 200;
 export const NOM_ATTENDU_MS = 3000;
 
 /**
- * Le nom actuel de l'objet qu'un appel remplacerait, lu par l'exécuteur en base ou chez Meta (lot 9) ; une lecture qui échoue
- * ou qui traîne ne cache pas l'accord : la vue ne s'ouvrirait plus, « Refuser » compris.
+ * Ce que l'accord lit d'un appel par l'exécuteur, en base ou chez Meta (lot 9) ; une lecture qui échoue ou qui traîne rend
+ * `null` et ne cache pas l'accord : la vue ne s'ouvrirait plus, « Refuser » compris.
  */
-async function nomDeLObjet(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<string | null> {
+async function luPourLAccord<T>(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm, lire: (nom: string, args: Record<string, unknown>) => Promise<T>): Promise<T | null> {
   let minuterie: ReturnType<typeof setTimeout> | undefined;
   try {
     const delai = new Promise<never>((_, rejeter) => {
       minuterie = setTimeout(() => rejeter(new Error(`pas de réponse en ${NOM_ATTENDU_MS} ms`)), NOM_ATTENDU_MS);
     });
-    const nom = (await Promise.race([deps.outils.nomActuel(tenantId, nomEffectif(appel), argumentsLus(appel)), delai]))?.trim() ?? '';
-    return nom === '' ? null : nom.slice(0, NOM_MONTRE_MAX);
+    return await Promise.race([lire(nomEffectif(appel), argumentsLus(appel)), delai]);
   } catch (err) {
     deps.journaliser('csm_nom_illisible', { err, tenantId, outil: nomEffectif(appel) });
     return null;
   } finally {
     clearTimeout(minuterie);
   }
+}
+
+/** Le nom actuel de l'objet qu'un appel remplacerait ; chez une agence, le client dont l'appel règle l'IA. */
+async function nomDeLObjet(deps: DepsPasCsm, tenantId: string, appel: AppelDuCsm): Promise<string | null> {
+  const { politique } = deps;
+  const nom = (await luPourLAccord(deps, tenantId, appel, (n, args) => (politique.mode === 'agence'
+    ? politique.agence.nomDuClient(tenantId, args) : deps.outils.nomActuel(tenantId, n, args))))?.trim() ?? '';
+  return nom === '' ? null : nom.slice(0, NOM_MONTRE_MAX);
 }
 
 /** Les arguments en JSON compact avant d'être coupés : des espaces de remplissage ne poussent pas l'adresse hors de la vue. */
@@ -1051,8 +1086,13 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
     : ESSAIS_DE_CONNECTEUR.has(nomEffectif(a.appel)) ? await destinationDuConnecteur(deps, seance.tenantId, a.appel)
       : destinationDe(a.appel);
   const raison: RaisonDAccord | null = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
-  const objet = a !== null && (raison === 'allumage' || (raison === 'ecrasement' && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel))))
-    ? await nomDeLObjet(deps, seance.tenantId, a.appel) : null;
+  const nomme = raison === 'allumage' || (raison === 'cout' && deps.politique.mode === 'agence')
+    || (raison === 'ecrasement' && a !== null && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel)));
+  // Illisible, `null` : le panneau dit l'autre relance au conditionnel, comme avec une API d'avant.
+  const [objet, autreRelance] = a === null ? [null, false] : await Promise.all([
+    nomme ? nomDeLObjet(deps, seance.tenantId, a.appel) : null,
+    raison !== 'allumage' ? false : luPourLAccord(deps, seance.tenantId, a.appel, (n, args) => deps.outils.eteintLAutreRelance(seance.tenantId, n, args)),
+  ]);
   return {
     id: seance.id,
     // La page de réservation se relit à l'affichage (relecture de la 4.6 a) : changée ou retirée sur le conteneur, les
@@ -1071,6 +1111,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
       raison: raison ?? 'ecriture_apres_lecture', objet,
+      autre_relance: autreRelance,
       // 🔴 L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé, elle seule) : l'accord le dit.
       attestation: atteste(argumentsLus(a.appel)),
       fiche_jointe: nomEffectif(a.appel) === OUTIL_DE_L_ESCALADE ? ficheJointe(argumentsEffectifs(a.appel), seance.fiche) : null,

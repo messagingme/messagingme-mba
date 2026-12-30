@@ -5,6 +5,7 @@ import { TEXTE_CLIENT_MAX, type EssaiConsole, type EtapeTunnel } from '../csm/co
 import {
   accorder, ecrireEssai, ecrireMessage, ecrireOui, ecrireTunnel, unPas, vueDeLaSeance, type DepsPasCsm, type IssueCsm,
 } from '../csm/console/pas';
+import { ENVELOPPE_AGENCE_EUROS, type CsmDeLAgence } from '../csm/console/agence';
 import { elementsHistorique, HISTORIQUE_MAX } from '../csm/console/historique';
 import { estNomDeSecret, VALEUR_MASQUEE } from '../mcp/outils-appels';
 import { ECRAN_MAX, ETAPES_DU_TUNNEL, ZONES_DU_TUNNEL } from '../../web/lib/partage/tunnel-csm';
@@ -17,7 +18,10 @@ import { espaceVerifie } from './scope';
  * l'espace ET la personne : un admin n'ouvre pas celle d'un autre. Le navigateur mène la boucle, un pas par requête
  * (`/pas`), tant que la suite est due ; le oui reste le clic de l'admin sur la page du oui, qu'aucune route d'ici ne fait.
  */
-export type CsmRouteDeps = DepsPasCsm;
+export type CsmRouteDeps = DepsPasCsm & {
+  /** Le CSM d'une agence (`agence.ts`), `null` sans câblage MCP. L'espace d'une agence en règle a le sien, tous les autres celui de la console. */
+  agence: CsmDeLAgence | null;
+};
 
 const idSchema = z.string().uuid();
 const ecranSchema = z.strictObject({
@@ -142,8 +146,15 @@ function refuser(reply: FastifyReply, issue: Exclude<IssueCsm, { issue: 'ok' }>)
   }
 }
 
-export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Guard): void {
+export function registerCsm(app: FastifyInstance, { agence, ...deps }: CsmRouteDeps, garde: Guard): void {
   const opts = { preHandler: garde };
+
+  /** 🔴 Relu à chaque requête : une agence suspendue en cours de séance perd ses outils au pas suivant. */
+  const pour = async (tenantId: string): Promise<DepsPasCsm> => (agence === null || !(await agence.estPour(tenantId)) ? deps : {
+    ...deps,
+    politique: { mode: 'agence', agence },
+    budget: { ...deps.budget, plafondEuros: Math.min(deps.budget.plafondEuros, ENVELOPPE_AGENCE_EUROS) },
+  });
 
   /** L'espace vérifié, la personne connectée et la séance de l'URL ; `null` quand la requête ne les porte pas. */
   const qui = (req: { params: unknown; auth?: { userId?: string } }): { tenantId: string; userId: string; seanceId: string } | null => {
@@ -156,7 +167,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
   const vue = async (reply: FastifyReply, q: { tenantId: string; userId: string; seanceId: string }, extra: Record<string, unknown> = {}) => {
     const s = await deps.seances.lire(q.tenantId, q.userId, q.seanceId);
     if (s === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
-    return reply.send({ seance: await vueDeLaSeance(deps, s), ...extra });
+    return reply.send({ seance: await vueDeLaSeance(await pour(s.tenantId), s), ...extra });
   };
 
   app.post('/tenants/:tenantId/csm/seance', opts, async (req, reply) => {
@@ -166,7 +177,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     const corps = corpsOuvrir.safeParse(req.body ?? undefined);
     if (!corps.success) return reply.code(400).send({ error: 'corps invalide' });
     const s = await deps.seances.ouvrirOuReprendre(tenantId, userId);
-    return reply.send({ seance: await vueDeLaSeance(deps, s) });
+    return reply.send({ seance: await vueDeLaSeance(await pour(s.tenantId), s) });
   });
 
   // L'historique de la personne connectée (plan 2026-12-21-csm-historique) : ses séances seulement, jamais celles d'un
@@ -194,7 +205,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
     const corps = corpsMessage.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: `un message de 1 à ${TEXTE_CLIENT_MAX} caractères est attendu` });
-    const r = await ecrireMessage(deps, q, corps.data.texte, corps.data.ecran ?? null);
+    const r = await ecrireMessage(await pour(q.tenantId), q, corps.data.texte, corps.data.ecran ?? null);
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 
@@ -204,7 +215,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
     const corps = corpsEssai.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'essai illisible' });
-    const r = await ecrireEssai(deps, q, essaiDuCorps(corps.data));
+    const r = await ecrireEssai(await pour(q.tenantId), q, essaiDuCorps(corps.data));
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 
@@ -214,7 +225,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
     const corps = corpsTunnel.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'étape illisible' });
-    const r = await ecrireTunnel(deps, q, etapeDuCorps(corps.data));
+    const r = await ecrireTunnel(await pour(q.tenantId), q, etapeDuCorps(corps.data));
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 
@@ -228,7 +239,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     const geste = 'go_live_id' in corps.data
       ? { go_live: corps.data.go_live_id, ...(corps.data.refus === undefined ? {} : { refus: corps.data.refus }) }
       : { scenario: corps.data.scenario_id };
-    const r = await ecrireOui(deps, q, geste);
+    const r = await ecrireOui(await pour(q.tenantId), q, geste);
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 
@@ -237,7 +248,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
     const corps = corpsPas.safeParse(req.body ?? undefined);
     if (!corps.success) return reply.code(400).send({ error: 'corps invalide' });
-    const r = await unPas(deps, q);
+    const r = await unPas(await pour(q.tenantId), q);
     return r.issue === 'ok' ? vue(reply, q, { suite: r.suite }) : refuser(reply, r);
   });
 
@@ -246,7 +257,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
     const corps = corpsAccord.safeParse(req.body);
     if (!corps.success) return reply.code(400).send({ error: 'appel_id et accorde attendus' });
-    const r = await accorder(deps, q, corps.data.appel_id, corps.data.accorde);
+    const r = await accorder(await pour(q.tenantId), q, corps.data.appel_id, corps.data.accorde);
     return r.issue === 'ok' ? vue(reply, q) : refuser(reply, r);
   });
 
@@ -256,7 +267,7 @@ export function registerCsm(app: FastifyInstance, deps: CsmRouteDeps, garde: Gua
     if (q === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
     const s = await deps.seances.rouvrir(q.tenantId, q.userId, q.seanceId);
     if (s === null) return reply.code(404).send({ error: 'séance introuvable', code: 'introuvable' });
-    return reply.send({ seance: await vueDeLaSeance(deps, s) });
+    return reply.send({ seance: await vueDeLaSeance(await pour(s.tenantId), s) });
   });
 
   app.post('/tenants/:tenantId/csm/seance/:id/fermer', opts, async (req, reply) => {

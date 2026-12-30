@@ -70,6 +70,13 @@ export const IMPORTS_AU_OUI: ReadonlySet<string> = new Set([
 export const ECRITURES_QUI_COUTENT: ReadonlySet<string> = new Set(['transcribe_message']);
 
 /**
+ * 🔴 DONNER UNE IA À UN CLIENT ENGAGE LE CRÉDIT DE L'AGENCE : même raison, même accord (relecture du 2026-12-30). Le nom d'un client est
+ * écrit par ce client, et le CSM le lit : sans ce clic, un nom bien tourné suffirait à lui souffler un budget. L'arrêter est direct.
+ */
+const REGLENT_L_IA_D_UN_CLIENT: ReadonlySet<string> = new Set(['create_client', 'set_client_ai']);
+export const donneUneIa = (outil: string, args: Readonly<Record<string, unknown>>): boolean => REGLENT_L_IA_D_UN_CLIENT.has(outil) && args.ai_mode !== 'none';
+
+/**
  * 🔴 LES ÉCRITURES DE L'ABONNEMENT QUI ATTENDENT TOUJOURS L'ACCORD (`'abonnement'`, parité des deux CSM, lot 12) : le numéro
  * fourni rendu ou gardé à la fin du Pro. Rendu, il est perdu ; gardé, il est facturé chaque mois. Les autres écritures qui
  * engagent une dépense ont déjà leur clic, `subscribe_pro` compris : la page de Stripe (`page-stripe.ts`) ou celle du oui, avec
@@ -371,6 +378,10 @@ const entreeSchema = z.discriminatedUnion('role', [
     // La page de Stripe que l'outil a rendue (parité des deux CSM, lot 12), ouverte par un bouton du panneau. ⚠️ Aucune règle de
     // forme, comme `rendez_vous` : le pas et le panneau la vérifient. Absente des fils d'avant.
     page_stripe: z.string().nullable().optional(),
+    // Le client que l'agence ouvre d'un bouton (le CSM d'une agence, 2026-12-30). Absent des fils d'avant.
+    client_a_ouvrir: z.object({
+      id: z.string(), nom: z.string(), csm: z.boolean(), demande: z.string().nullable(), vers: z.string().nullable(),
+    }).nullable().optional(),
     le: z.string(),
   }),
   // L'essai que la personne a fait dans la console (4.4 f) : son clic sur « Essayer », transmis par le panneau. Le texte
@@ -481,7 +492,7 @@ export function texteDeTiersEnContexte(fil: readonly EntreeFil[]): boolean {
  * Pourquoi cet appel attend l'accord de l'admin, ou `null` : il allume un message qui part à de vrais clients
  * (`allumeUnMessage`, sa phrase dit aussi le message qu'il pose), il remplace ou vide des valeurs sans retour arrière
  * (`ecraseDesValeurs`), il sort vers une adresse prise dans la conversation (`sortVersUneAdresse`), il importe des fiches
- * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`), il engage l'abonnement
+ * consentantes (`importeDesFiches`), il coûte au crédit IA (`ECRITURES_QUI_COUTENT`, `donneUneIa`), il engage l'abonnement
  * (`ECRITURES_DE_L_ABONNEMENT`), il enregistre l'attestation du
  * marchand (`atteste`), tous fil vide ou non, ou c'est une écriture (un outil MCP de portée `mcp:write`) alors qu'un texte de tiers est encore dans le contexte. Les outils de séance n'écrivent rien chez le client (la fiche de la séance, l'écran à ouvrir) : jamais.
  * Une seule raison par appel, dans l'ordre du code : l'allumage, puis le remplacement ; l'import d'une FAQ par son adresse remplace ET sort, sa phrase dit les
@@ -493,7 +504,7 @@ export function raisonDAccord(outil: string, fil: readonly EntreeFil[], args: Re
   if (ecraseDesValeurs(outil, args)) return 'ecrasement';
   if (sortVersUneAdresse(outil, args)) return 'sortie';
   if (importeDesFiches(outil, args)) return 'import';
-  if (ECRITURES_QUI_COUTENT.has(outil)) return 'cout';
+  if (ECRITURES_QUI_COUTENT.has(outil) || donneUneIa(outil, args)) return 'cout';
   if (ECRITURES_DE_L_ABONNEMENT.has(outil)) return 'abonnement';
   if (atteste(args)) return 'attestation';
   const fiche: { scope?: string } | undefined = Object.hasOwn(CATALOGUE_MCP, outil)
@@ -724,7 +735,8 @@ export type VueEntree =
   | { id: string; role: 'oui'; go_live: string | null; scenario: string | null; bouton: string; etat: string; le: string }
   | {
     id: string; role: 'outil'; outil: string; etat: EtatAppel; erreur: boolean; ecran: string | null; emmener: string | null;
-    montrer: string | null; rendez_vous: string | null; go_live: string | null; page_stripe: string | null; le: string;
+    montrer: string | null; rendez_vous: string | null; go_live: string | null; page_stripe: string | null;
+    client_a_ouvrir: NonNullable<EntreeOutil['client_a_ouvrir']> | null; le: string;
   };
 
 export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
@@ -736,7 +748,8 @@ export function vueDuFil(fil: readonly EntreeFil[]): VueEntree[] {
     if (e.role === 'oui') return [{ id: e.id, role: 'oui', go_live: e.go_live, scenario: e.scenario, bouton: e.bouton, etat: e.etat, le: e.le }];
     return [{
       id: e.id, role: 'outil', outil: e.outil, etat: e.etat, erreur: e.erreur, ecran: e.ecran, emmener: e.emmener, montrer: e.montrer,
-      rendez_vous: e.rendez_vous, go_live: e.go_live ?? null, page_stripe: e.page_stripe ?? null, le: e.le,
+      rendez_vous: e.rendez_vous, go_live: e.go_live ?? null, page_stripe: e.page_stripe ?? null,
+      client_a_ouvrir: e.client_a_ouvrir ?? null, le: e.le,
     }];
   });
 }

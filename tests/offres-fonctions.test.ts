@@ -239,7 +239,7 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     expect([...admin.values()].filter((s) => s !== 402)).toHaveLength(1);
   });
 
-  it('🔴 l’espace d’une agence en Free garde son équipe et la lecture de son Crédit IA, rien d’autre ; suspendue, plus rien', async () => {
+  it('🔴 l’espace d’une agence en Free garde son équipe, la lecture de son Crédit IA et son CSM, rien d’autre ; suspendue, plus rien', async () => {
     const chez = (suspendue: boolean): SourceOffres =>
       ({ offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: { role: 'agence', suspendue, supportPrioritaire: false } }) });
     const ouvertes = async (offres: SourceOffres): Promise<string[]> => {
@@ -249,9 +249,11 @@ describe('🔴 la console fermée en Free, par le serveur', () => {
     };
     const free = await ouvertes(source('base'));
     const enPlus = (await ouvertes(chez(false))).filter((r) => !free.includes(r));
-    const admin = (await appeler(modulesDEspace().find((m) => m.nom === 'admin')!, source('base'))).map((r) => `admin ${r.methode} ${r.chemin}`);
+    const routesDe = async (nom: string) => (await appeler(modulesDEspace().find((m) => m.nom === nom)!, source('base'))).map((r) => `${nom} ${r.methode} ${r.chemin}`);
+    const csm = await routesDe('csm');
+    expect(csm.length).toBeGreaterThan(0);
     expect(enPlus.sort()).toEqual([
-      ...admin.filter((r) => !free.includes(r)),
+      ...(await routesDe('admin')).filter((r) => !free.includes(r)), ...csm,
       'agents GET /tenants/:tenantId/agents/mouvements', 'agents GET /tenants/:tenantId/agents/solde',
     ].sort());
     expect(await ouvertes(chez(true))).toEqual(free);

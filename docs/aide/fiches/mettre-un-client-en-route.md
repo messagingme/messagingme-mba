@@ -1,7 +1,7 @@
 ---
 description: Les textes à copier pour mettre un client de votre agence en route sur WhatsApp : première connexion, numéro, carte, premières réponses.
 source_section: Les agences
-source_empreinte: e42f6d
+source_empreinte: 2ef11b
 publique: oui
 rubrique: agences
 rang: 3

@@ -1,7 +1,7 @@
 ---
 description: Ouvrir une agence en marque blanche sur Messaging Me, gratuitement : votre marque, votre premier client et son numéro WhatsApp, étape par étape.
 source_section: Les agences
-source_empreinte: e42f6d
+source_empreinte: 2ef11b
 publique: oui
 rubrique: agences
 rang: 1
@@ -12,6 +12,9 @@ video: oui
 
 Vous êtes une agence ? Donnez à chacun de vos clients un espace WhatsApp à votre nom. Vous ouvrez votre agence seul, et
 votre premier client est prêt en quelques minutes.
+
+**Vous préférez être guidé ?** Dès que votre agence est ouverte, votre CSM virtuel vous attend en tête de « Clients » :
+cliquez sur « Mettre un client en route ». Il crée votre client, prépare sa formule et vous guide jusqu'à son numéro.
 
 **1. Ouvrir votre agence.** Créez votre compte, puis, sur la page « Ouvrir mon agence », cliquez sur « Ouvrir mon agence,
 c'est gratuit ». Votre espace d'agence s'ouvre tout de suite, avec quatre onglets : « Clients », « Ma marque »,

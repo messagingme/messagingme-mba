@@ -1,12 +1,15 @@
 ---
 description: Open a white-label agency on Messaging Me, for free: your brand, your first client and their WhatsApp number, step by step.
 slug: launch-my-agency
-traduit_de: cdfbef
+traduit_de: 7e2b1a
 ---
 # Launch my agency
 
 Are you an agency? Give each of your clients a WhatsApp workspace under your name. You open your agency on your own, and
 your first client is ready in a few minutes.
+
+**Would you rather be guided?** As soon as your agency is open, your virtual CSM is waiting at the top of “Clients”: click
+“Get a client started”. It creates your client, prepares their plan and guides you to their number.
 
 **1. Open your agency.** Create your account, then, on the “Open my agency” page, click “Open my agency, it’s free”. Your
 agency space opens right away, with four tabs: “Clients”, “My brand”, “Billing” and “Team”. Your workspace already has

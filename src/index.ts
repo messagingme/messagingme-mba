@@ -2496,7 +2496,7 @@ async function main(): Promise<void> {
     emails: emetteurEmails,
     adresses: { appUrl: config.APP_URL, pageCredit: `${consoleDuSuivi}/parametres/credit`, pageAccueil: `${consoleDuSuivi}/accueil` },
   });
-  const depsCorrection = (outils: ExecuteurOutilsCsm, csm: Omit<CsmRouteDeps, 'outils'>): DepsCorrection => {
+  const depsCorrection = (outils: ExecuteurOutilsCsm, csm: Omit<CsmRouteDeps, 'outils' | 'agence'>): DepsCorrection => {
     // Ni la séance en base ni la politique de la console : le suivi pose les siennes.
     const { seances: _seances, politique: _politique, ...pas } = csm;
     return {
@@ -3693,7 +3693,7 @@ async function main(): Promise<void> {
    * clé de modèle ou avec un modèle vide : les routes n'existent pas, et le suivi ne corrige rien. La correction du suivi
    * (6.2) paie par ce MÊME budget et ce MÊME modèle, avec sa propre séance et sa propre politique (`runCorrectionSweep`).
    */
-  const depsCsm: Omit<CsmRouteDeps, 'outils'> | null = gatewayAide && config.CSM_MODELE !== '' ? {
+  const depsCsm: Omit<CsmRouteDeps, 'outils' | 'agence'> | null = gatewayAide && config.CSM_MODELE !== '' ? {
     seances: new PgSeanceCsmStore(pool),
     budget: {
       enveloppes: new PgEnveloppeCsmStore(pool),

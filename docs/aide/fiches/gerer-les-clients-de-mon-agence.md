@@ -1,7 +1,7 @@
 ---
 description: Gérer les clients de son agence : leur formule, leur IA, leur invitation, ce que l'agence paie, ses options, et ce que voit chaque client.
 source_section: Les agences
-source_empreinte: e42f6d
+source_empreinte: 2ef11b
 publique: oui
 rubrique: agences
 rang: 2
@@ -60,6 +60,13 @@ prévient avant. Arrêtée, elle marche jusqu'à la fin de son mois, puis le num
 support prioritaire (100 € HT par mois). Une option vaut tout de suite ; arrêtée, elle reste jusqu'à la fin de son mois.
 
 ## Aller plus loin
+
+**Votre CSM virtuel.** En tête de « Clients », ou dans « Aide », « Me faire accompagner » : dites ce que vous voulez faire,
+« Je veux créer un client et le mettre en route ». Il crée le client, règle son IA, prépare sa formule ou sa ligne de crédit,
+lit votre compte et ouvre l'écran qu'il faut. Une formule ou une ligne de crédit ne change qu'à votre clic, son prix sous les
+yeux. Pour ce qui se règle chez un client (son numéro, sa boutique, ses scénarios), il pose le bouton « Ouvrir » : en
+formule Solo ou Pro, le CSM de ce client vous y attend, votre demande déjà écrite. Messaging Me vous offre 3 €
+d'accompagnement ; ensuite, il se déduit de votre crédit.
 
 **Travailler depuis Claude.** Connectez Claude à votre espace d'agence, une seule fois. Demandez-lui la liste de vos
 clients, puis dites pour lequel il travaille : « Pour la boutique Marie, prépare un message de relance ». Il ne voit que
