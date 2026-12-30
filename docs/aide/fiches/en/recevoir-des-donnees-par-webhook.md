@@ -1,7 +1,7 @@
 ---
 description: Receive data from Make, n8n, Zapier or a form through an incoming webhook: the address, the test, where each value goes, the contact.
 slug: receive-data-by-webhook
-traduit_de: 22d27f
+traduit_de: aac0dd
 ---
 # Receive data by webhook
 
@@ -45,3 +45,5 @@ consent.
 - The contact has not necessarily written recently: the scenario must start with an approved template.
 - Your tool never receives an error for a refusal: the answer says what happened (contact created or found, fields
   written, scenario launched or not).
+- Every call counts towards your plan's calls per hour, together with the API's. Beyond it, your tool receives a 429
+  error: nothing was written, it can send the call again the next hour.

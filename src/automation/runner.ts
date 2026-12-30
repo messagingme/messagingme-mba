@@ -1,7 +1,7 @@
 import { besoinsDesClauses, evaluateConditionGroup } from '../workflow/conditions';
-import { estUnRefusNormalDeDepart, texteDuRefusDeDepart } from './refus-de-depart';
+import { estUnRefusNormalDeDepart, raisonDuPlafondHoraire, texteDuRefusDeDepart } from './refus-de-depart';
 import type { BesoinsContexte, EvalContext } from '../workflow/conditions';
-import { matchesTrigger, isInCooldown, typeDeLancementDe, antiRebondParDefaut, POSSESSEUR_LIEN_CHAINE, POSSESSEUR_PUBLICITE, POSSESSEUR_WIDGET } from './match';
+import { matchesTrigger, isInCooldown, typeDeLancementDe, antiRebondParDefaut, plafondHoraireDe, POSSESSEUR_LIEN_CHAINE, POSSESSEUR_PUBLICITE, POSSESSEUR_WIDGET } from './match';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { AutomationRow, AutomationEvent, AutomationTriggerKind } from './match';
 import type { DemandeAutomatisme } from '../workflow/lancements';
@@ -115,7 +115,7 @@ export interface AutomationRunnerDeps {
    * Plafond de déclenchements par automation et par heure, par défaut pour l'instance. L'anti-rebond est par
    * contact et ne borne rien à l'échelle d'une population : ce plafond est la seule chose qui borne la facture
    * d'un événement de masse. Le `maxFiresPerHour` propre d'une automation l'emporte, plus strict comme plus
-   * large.
+   * large, et un webhook entrant n'y est pas soumis (`plafondHoraireDe`).
    */
   maxFiresPerHour?: number;
   now?: () => number;
@@ -213,6 +213,18 @@ export async function automationsCandidates(
   return candidates.length === 0 ? [] : permisesParLOffre(tenantId, candidates, deps);
 }
 
+/** Consigne, au mieux, qu'une automation n'est pas partie (`journaliserRefusDeDepart`) : son échec n'arrête rien. */
+async function journaliserRefus(
+  deps: Pick<AutomationRunnerDeps, 'journaliserRefusDeDepart'>, a: AutomationRow, contact: { tenantId: string; waId: string }, raison: string,
+): Promise<void> {
+  try {
+    await deps.journaliserRefusDeDepart({ ...contact, workflowId: a.workflowId, erreur: texteDuRefusDeDepart(a.name, raison) });
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(`automation ${a.id} : refus de départ non journalisé :`, messageDe(err));
+  }
+}
+
 /**
  * Évalue les automations d'un tenant contre un événement et démarre celles qui passent les trois filtres ;
  * renvoie le nombre de scénarios démarrés. Isolation par automation : une automation qui échoue ne doit ni
@@ -269,14 +281,16 @@ export async function runAutomations(
       // 🔴 Plafond par automation, vérifié après l'anti-rebond (moins cher) et avant tout démarrage : il borne le
       // fan-out facturé d'un événement de masse. Celui de l'automation l'emporte sur celui de l'instance (un lien
       // de chaîne doit accueillir des milliers d'abonnés sans desserrer la garde des autres) ; `null` = celui de
-      // l'instance, `0` = aucun plafond, choix explicite.
-      const plafond = a.maxFiresPerHour ?? deps.maxFiresPerHour;
-      if (deps.automations.firedSince && plafond !== undefined && plafond > 0) {
+      // l'instance, `0` = aucun plafond, choix explicite. Un webhook entrant se compte à la porte (`plafondHoraireDe`).
+      const plafond = plafondHoraireDe(a, deps.maxFiresPerHour ?? 0);
+      if (deps.automations.firedSince && plafond > 0) {
         const depuis = new Date(now() - 3600_000);
         if ((await deps.automations.firedSince(a.id, depuis)) >= plafond) {
           // Le message porte le plafond réellement appliqué, pour qu'on cherche le réglage au bon endroit.
           // eslint-disable-next-line no-console
           console.error(`automation ${a.id} (${a.name}) : plafond de ${plafond} déclenchements/heure atteint, déclenchement ignoré`);
+          // Et au journal que le client lit : sans cette ligne, des contacts ne reçoivent rien et lui seul ne le sait pas.
+          await journaliserRefus(deps, a, { tenantId, waId: ev.waId }, raisonDuPlafondHoraire(plafond));
           continue;
         }
       }
@@ -346,12 +360,7 @@ export async function runAutomations(
           // Hors des refus normaux, la raison va aussi au journal des échecs de scénario : l'écran des erreurs de la console
           // la montre, le suivi après séance la compte (plan `2026-12-16-automations-non-parties.md`).
           if (!estUnRefusNormalDeDepart(issue)) {
-            await deps.journaliserRefusDeDepart({
-              tenantId, waId: ev.waId, workflowId: a.workflowId, erreur: texteDuRefusDeDepart(a.name, issue),
-            }).catch((err: unknown) => {
-              // eslint-disable-next-line no-console
-              console.error(`automation ${a.id} : refus de départ non journalisé :`, messageDe(err));
-            });
+            await journaliserRefus(deps, a, { tenantId, waId: ev.waId }, issue);
           }
         }
       }

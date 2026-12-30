@@ -125,6 +125,7 @@ export interface AutomationRow {
   /**
    * Plafond horaire de déclenchements propre à cette automation ; null = plafond global
    * (`AUTOMATION_MAX_FIRES_PER_HOUR`), 0 = aucun plafond. Requis pour la même raison que `possedePar`.
+   * 🔴 Un webhook entrant n'a pas le plafond global : le moteur lit celui qui s'applique par `plafondHoraireDe`.
    */
   maxFiresPerHour: number | null;
   /**
@@ -133,6 +134,16 @@ export interface AutomationRow {
    * une fabrique sans formulaire (chaîne, widget, publicité, webhook entrant) dit `null`, elle n'atteste jamais rien.
    */
   accordMarketing: AccordMarketing | null;
+}
+
+/**
+ * Le plafond horaire qui s'applique à une automation, 0 = aucun : le sien, sinon celui de l'instance. 🔴 Sauf un webhook
+ * entrant (décision de Julien du 2026-12-30) : ses appels se comptent À LA PORTE, avec ceux de l'API (`PlafondEspace`, famille
+ * `webhook`), et l'appelant y reçoit son refus. Le plafond de l'instance le refuserait ici une seconde fois, après lui avoir
+ * répondu « publié » : des envois perdus en silence, à 200 par heure dans une formule sans limite.
+ */
+export function plafondHoraireDe(a: Pick<AutomationRow, 'maxFiresPerHour' | 'triggerKind'>, defautInstance: number): number {
+  return a.maxFiresPerHour ?? (a.triggerKind === 'webhook' ? 0 : defautInstance);
 }
 
 /**

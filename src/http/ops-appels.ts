@@ -5,7 +5,7 @@ import { messageDe } from '../lib/erreur';
 import { lireLesAppels, type LecteurDesAppelsDeps } from '../ops/appels';
 
 /**
- * L'ONGLET « APPELS » DE `/ops` (demande de Julien du 2026-12-27) : par espace, les appels à l'API et au MCP d'aujourd'hui,
+ * L'ONGLET « APPELS » DE `/ops` (demande de Julien du 2026-12-27) : par espace, les appels à l'API, au MCP et aux webhooks entrants d'aujourd'hui,
  * leur moyenne par jour, leur pic sur une heure, et les jours et les heures où l'espace a atteint son plafond
  * (`src/ops/appels.ts`). Lecture seule, sous la garde d'exploitation nominative, dans un module à part : sans son lecteur
  * des noms, la route n'est pas montée et l'écran dit qu'elle n'existe pas encore (404).

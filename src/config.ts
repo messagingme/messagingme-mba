@@ -595,7 +595,8 @@ export const schema = z.object({
    *  (`src/automation/runner.ts` lit d'abord celui de l'automation). L'anti-rebond est par (automation,
    *  contact) et ne borne rien à l'échelle d'une population : une campagne qui rouvre l'analyse de tous ses
    *  destinataires peut produire des milliers d'événements. 200/h borne une erreur de configuration en
-   *  incident plutôt qu'en facture. 0 = pas de plafond. */
+   *  incident plutôt qu'en facture. 0 = pas de plafond. Un webhook entrant n'y est pas soumis : ses appels comptent dans
+   *  ceux de la formule (`plafondHoraireDe`, `src/automation/match.ts`). */
   AUTOMATION_MAX_FIRES_PER_HOUR: z.coerce.number().default(200),
   /** Clé API du provider LLM. Vide -> analyse non activable (fail-fast prod si ENABLED). */
   LLM_API_KEY: z.string().default(''),

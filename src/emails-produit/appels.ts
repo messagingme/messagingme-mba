@@ -111,8 +111,8 @@ export async function balayerAppels(d: DepsAppels): Promise<number> {
         });
         emissions += 1;
         if (atteint && r.reserves > 0) {
-          await d.alerterEquipe(`Appels du jour : l'espace ${tenantId} (${nom}) a atteint son plafond de ${plafondJour} appels par jour à l'API `
-            + 'et au MCP. Ses appels sont refusés jusqu\'à minuit, heure de Paris.');
+          await d.alerterEquipe(`Appels du jour : l'espace ${tenantId} (${nom}) a atteint son plafond de ${plafondJour} appels par jour (API, `
+            + 'MCP et webhooks entrants). Ses appels sont refusés jusqu\'à minuit, heure de Paris.');
         }
       }
 
@@ -135,8 +135,8 @@ export async function balayerAppels(d: DepsAppels): Promise<number> {
         });
         emissions += 1;
         if (r.reserves > 0) {
-          await d.alerterEquipe(`Appels de l'heure : l'espace ${tenantId} (${nom}) a atteint son plafond de ${plafondHeure} appels par heure à `
-            + 'l\'API et au MCP. Ses appels sont refusés jusqu\'à l\'heure suivante.');
+          await d.alerterEquipe(`Appels de l'heure : l'espace ${tenantId} (${nom}) a atteint son plafond de ${plafondHeure} appels par heure (API, `
+            + 'MCP et webhooks entrants). Ses appels sont refusés jusqu\'à l\'heure suivante.');
         }
         break;
       }

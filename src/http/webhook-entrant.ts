@@ -6,6 +6,7 @@ import { lireFormulaire } from '../webhook-entrant/formulaire';
 import { extraireDuPayload } from '../webhook-entrant/mapping';
 import type { WebhookPublic } from '../webhook-entrant/modele';
 import { ClesResolues, RateLimiter, avertissementBorne, consommerEnSilence } from '../auth/rate-limit';
+import type { PlafondEspace } from '../auth/plafond-espace';
 import { messageDe } from '../lib/erreur';
 import { routesDeFormulaire } from './contact-vitrine';
 
@@ -17,7 +18,8 @@ import { routesDeFormulaire } from './contact-vitrine';
  *  1. 🔴 L'espace vient du code, jamais du corps : cette URL est remise à un tiers quelconque.
  *  2. Aucune décision ici : ce sont les garde-fous de `runAutomations` qui décident si un scénario part.
  *  3. Toujours 200 sur un appel bien formé, même quand rien n'a été fait (un tiers qui reçoit une erreur réessaie
- *     en boucle ou désactive le webhook) : le détail passe dans le corps.
+ *     en boucle ou désactive le webhook) : le détail passe dans le corps. Seule exception, le 429 d'un plafond : l'appel
+ *     n'a pas été traité, et le réessayer plus tard est le bon geste.
  *  4. Jamais de 5xx vers le tiers (Cloudflare en remplacerait le corps), sauf panne de la file : laisser le
  *     tiers réessayer vaut mieux que perdre l'événement.
  */
@@ -114,7 +116,11 @@ interface Compte {
   champsRefuses?: string[];
 }
 
-export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntrantRouteDeps): void {
+/**
+ * `plafond` : les appels de l'espace, ceux de l'API et du MCP (`PlafondEspace`, famille `webhook`, décision de Julien du
+ * 2026-12-30). Requis, et passé par `buildServer` : un webhook monté sans lui enverrait sans compter, en silence.
+ */
+export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntrantRouteDeps, plafond: Pick<PlafondEspace, 'consommer'>): void {
   // Plafond de débit par webhook (pas par IP) : c'est le budget d'une intégration, et l'IP d'un Zapier n'a
   // aucune stabilité. Aucun plafond de clés : le limiteur n'est consulté que sur des webhooks existants et
   // actifs, donc sa table est bornée ; un plafond de clés rouvrirait l'éviction d'un vrai code par des inventés.
@@ -146,8 +152,8 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
     // Le plafond par webhook ne compte que des codes qui existent : avant la base pour un code déjà résolu par ce
     // process, après pour les autres, une fois par appel. Compté pour tous, sa clé serait choisie par l'appelant et
     // des codes inventés feraient refuser le vrai code d'un client. Il protège les écritures d'un code qui a fuité,
-    // et reste avant la vérification du secret (essayer des secrets en rafale est plafonné aussi). La réponse ne
-    // révèle ni le plafond ni l'espace.
+    // et reste avant la vérification du secret (essayer des secrets en rafale est plafonné aussi). Sa réponse ne révèle ni
+    // le plafond ni l'espace ; celle des appels de la formule, elle, dit la limite et ce qu'il en reste, comme sur l'API.
     const tropDAppels = (): unknown => reply.code(429).send({ error: 'trop d’appels, réessayez dans une minute' });
     if (connu && !limiter.take(normalise)) return tropDAppels();
 
@@ -171,6 +177,12 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
         return reply.code(401).send({ error: 'secret invalide' });
       }
     }
+
+    // 🔴 L'appel est celui du client : il compte dans les appels de sa formule. Après le secret, pour qu'une adresse qui a
+    // fuité sans lui ne vide pas les appels de l'espace (sans secret posé, l'adresse vaut une clé d'API : qui la détient peut
+    // les vider, et le geste est le même, l'éteindre) ; avant toute écriture, pour qu'un appel refusé n'ait rien fait et se
+    // rejoue sans risque.
+    if (!(await plafond.consommer(hook.tenantId, reply, 'webhook'))) return reply;
 
     if (estFormulaire(req.headers['content-type'])) {
       // Lu par le lecteur de cette seule route (`lireFormulaire`), qui ne lève jamais : un formulaire sans clé lisible
@@ -261,8 +273,8 @@ export function registerWebhookEntrant(app: FastifyInstance, deps: WebhookEntran
     compte.contact = res.statut === 'created' ? 'cree' : 'trouve';
     compte.champs = Object.keys(ex.champs).length - (res.champsRefuses?.length ?? 0);
     if (res.champsRefuses && res.champsRefuses.length > 0) compte.champsRefuses = res.champsRefuses;
-    // « publié », pas « lancé » : les garde-fous de `runAutomations` (contact bloqué, anti-rebond, condition,
-    // plafond horaire) s'appliquent ensuite. Un parcours en cours ne bloque rien : le suivant le clôt (`runFrom`).
+    // « publié », pas « lancé » : les garde-fous de `runAutomations` (contact bloqué, anti-rebond, condition)
+    // s'appliquent ensuite. Un parcours en cours ne bloque rien : le suivant le clôt (`runFrom`).
     if (hook.automationId !== null) compte.scenario = 'publie';
 
     // Le payload est enregistré avant la publication : si la file est indisponible, on veut quand même

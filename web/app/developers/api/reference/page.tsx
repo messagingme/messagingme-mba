@@ -90,7 +90,7 @@ function Reference() {
       <Section id="debit" titre={t('Débit', 'Rate limit')}>
         <Liste>
           <li>{t('Un plafond d’appels par minute et par heure, selon l’offre de l’espace.', 'A cap on calls per minute and per hour, set by the workspace’s plan.')}</li>
-          <li>{t('Partagé par toutes les clés de l’espace et le serveur MCP, où seul un appel d’outil compte.', 'Shared by all the workspace’s keys and the MCP server, where only a tool call counts.')}</li>
+          <li>{t('Partagé par toutes les clés de l’espace, le serveur MCP, où seul un appel d’outil compte, et les webhooks entrants.', 'Shared by all the workspace’s keys, the MCP server, where only a tool call counts, and the incoming webhooks.')}</li>
           <li>{t(`Un appel compte pour un, quel que soit son volume (${BORNES.contactsParLot} fiches en un lot : un appel).`, `A call counts as one whatever its size (${BORNES.contactsParLot} records at once: one call).`)}</li>
           <li>{t('En Pro, Business et Entreprise : plafond par minute et par heure relevé sur demande.', 'On Pro, Business and Enterprise: higher per-minute and per-hour limit on request.')}</li>
         </Liste>

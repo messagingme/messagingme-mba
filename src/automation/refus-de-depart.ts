@@ -45,6 +45,14 @@ export function estUnRefusNormalDeDepart(raison: string): boolean {
     || raison.startsWith(DEBUT_TOUR_PERDU);
 }
 
+/**
+ * La raison d'un déclenchement ignoré au plafond horaire d'une automation. 🔴 Sans le contact ni l'heure : le journal n'écrit
+ * une même raison qu'une fois par heure (`enregistrerRefusDeDepart`), un texte qui varie remplirait l'écran des erreurs.
+ */
+export function raisonDuPlafondHoraire(plafond: number): string {
+  return `plafond de ${plafond} démarrages par heure atteint, les contacts suivants ne reçoivent rien jusqu’à ce que le compte redescende`;
+}
+
 /** Le texte consigné : l'automation, puis la raison telle que le lanceur la rend. */
 export function texteDuRefusDeDepart(nomAutomation: string, raison: string): string {
   return `automation « ${nomAutomation} » : ${raison}`;

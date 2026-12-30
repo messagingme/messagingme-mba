@@ -356,6 +356,7 @@
  {"fr": "«&nbsp;5. Déclencher un scénario (facultatif)&nbsp;»&nbsp;: choisissez-le, puis «&nbsp;Enregistrer&nbsp;».", "pt": "“5. Trigger a scenario (optional)”: escolha o cenário e depois clique em “Save”."},
  {"fr": "Le contact n'a pas forcément écrit récemment&nbsp;: le scénario doit commencer par un modèle approuvé.", "pt": "O contato não necessariamente escreveu há pouco: o cenário precisa começar com um modelo aprovado."},
  {"fr": "Votre outil ne reçoit jamais d'erreur pour un refus&nbsp;: la réponse dit ce qui s'est passé (contact créé ou retrouvé, champs écrits, scénario lancé ou non).", "pt": "A sua ferramenta nunca recebe um erro por uma recusa: a resposta diz o que aconteceu (contato criado ou encontrado, campos gravados, cenário iniciado ou não)."},
+ {"fr": "Chaque appel compte dans les appels par heure de votre formule, avec ceux de l'API. Au-delà, votre outil reçoit une erreur 429&nbsp;: rien n'a été écrit, il peut renvoyer l'appel à l'heure suivante.", "pt": "Cada chamada conta nas chamadas por hora do seu plano, junto com as da API. Acima disso, a sua ferramenta recebe um erro 429: nada foi gravado, ela pode reenviar a chamada na hora seguinte."},
  {"fr": "Précédent&nbsp;: Brancher Make, n8n ou Zapier", "pt": "Anterior: Conectar o Make, o n8n ou o Zapier"},
  {"fr": "Suivant&nbsp;: Envoyer les événements à votre outil", "pt": "Próximo: Enviar os eventos para a sua ferramenta"}
 ]

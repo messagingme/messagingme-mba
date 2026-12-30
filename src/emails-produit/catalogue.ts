@@ -1240,7 +1240,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Free : 80 % des appels du jour',
-    quand: 'Une fois par mois, la première fois que l’espace atteint 80 % de son plafond d’appels du jour à l’API et au MCP.',
+    quand: 'Une fois par mois, la première fois que l’espace atteint 80 % de son plafond d’appels du jour (API, MCP et webhooks entrants).',
     variables: { limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
@@ -1264,7 +1264,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Free : plafond d’appels du jour atteint',
-    quand: 'Chaque jour où l’espace atteint son plafond d’appels du jour à l’API et au MCP, dans les cinq minutes. Une fois par jour.',
+    quand: 'Chaque jour où l’espace atteint son plafond d’appels du jour (API, MCP et webhooks entrants), dans les cinq minutes. Une fois par jour.',
     variables: { limite: LIMITE_APPELS, limite_solo: LIMITE_APPELS_SOLO, prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
@@ -1289,7 +1289,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Formule Solo : 80 % des appels du jour',
-    quand: 'Une fois par mois, la première fois que l’espace atteint 80 % de son plafond d’appels du jour à l’API et au MCP.',
+    quand: 'Une fois par mois, la première fois que l’espace atteint 80 % de son plafond d’appels du jour (API, MCP et webhooks entrants).',
     variables: { limite: LIMITE_APPELS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
@@ -1313,7 +1313,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Formule Solo : plafond d’appels du jour atteint',
-    quand: 'Chaque jour où l’espace atteint son plafond d’appels du jour à l’API et au MCP, dans les cinq minutes. Une fois par jour.',
+    quand: 'Chaque jour où l’espace atteint son plafond d’appels du jour (API, MCP et webhooks entrants), dans les cinq minutes. Une fois par jour.',
     variables: { limite: LIMITE_APPELS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {
@@ -1339,7 +1339,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Offre Free : plafond d’appels de l’heure atteint',
-    quand: 'Un espace Free atteint son plafond d’appels par heure à l’API et au MCP, dans les cinq minutes. Au plus une fois par jour, même si plusieurs heures se remplissent.',
+    quand: 'Un espace Free atteint son plafond d’appels par heure (API, MCP et webhooks entrants), dans les cinq minutes. Au plus une fois par jour, même si plusieurs heures se remplissent.',
     variables: {
       limite_heure: LIMITE_APPELS_HEURE, limite_heure_solo: LIMITE_APPELS_HEURE_SOLO, limite_jour_solo: LIMITE_APPELS_SOLO,
       prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE,
@@ -1366,7 +1366,7 @@ export const CATALOGUE = [
     categorie: 'service',
     aide: LIGNES_AIDE.offre,
     nom: 'Formule Solo : plafond d’appels de l’heure atteint',
-    quand: 'Un espace Solo atteint son plafond d’appels par heure à l’API et au MCP, dans les cinq minutes. Au plus une fois par jour, même si plusieurs heures se remplissent.',
+    quand: 'Un espace Solo atteint son plafond d’appels par heure (API, MCP et webhooks entrants), dans les cinq minutes. Au plus une fois par jour, même si plusieurs heures se remplissent.',
     variables: { limite_heure: LIMITE_APPELS_HEURE_DE_LA_FORMULE, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
     textes: {
       fr: {

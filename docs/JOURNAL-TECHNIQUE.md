@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : un appel de webhook entrant compte comme un appel d'API, et le plafond caché de 200 disparaît
+
+**Décision de Julien.** Un scénario branché sur un webhook entrant démarrait au plus 200 fois par heure, dans toutes les formules. Au-delà,
+l'outil du client recevait « publié » et rien ne partait. Mesuré sur 45 jours : un seul espace s'en approche (178 sur une heure, une
+Entreprise), parce qu'il espace ses appels lui-même. Aucun espace Free ni Solo n'a de webhook entrant.
+
+- **Le même compte que l'API et le MCP** : 250 par heure et 5 000 par jour en Solo, 1 000 par heure en Pro, 3 000 en Business. Les e-mails
+  de limite et `/ops` suivent sans rien ajouter, les clés étant les mêmes. Plan `docs/superpowers/plans/2026-12-30-webhooks-entrants-limites-de-formule.md`.
+- **L'Entreprise n'a aucun plafond.** Piège évité à l'écriture : son API en a un, celui de la configuration (1 000 par heure, 60 par minute),
+  et une clé partagée aurait fait refuser son API par ses propres webhooks. Ils ne se comptent donc qu'au jour.
+- **Un refus à la porte** (429, `retry-after`) à la place d'un succès sans suite, avant toute écriture.
+- **Les autres déclencheurs gardent les 200 par heure**, et l'écran des erreurs de la console le dit désormais, une ligne par heure.
+
+**Règle** : un plafond se pose là où quelqu'un peut lire le refus. Posé derrière une file, il ne parle qu'à notre journal.
+
 ## 2026-12-30 : l'aide et le site niaient encore la reprise des anciennes conversations
 
 La fiche « Garder mon application WhatsApp Business », la page de l'API gratuite et celle de la coexistence disaient « Messaging Me ne reprend

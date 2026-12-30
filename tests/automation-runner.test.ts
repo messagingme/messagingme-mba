@@ -527,6 +527,32 @@ describe('plafond par automation (borne le fan-out de masse)', () => {
     expect(await runAutomations('t1', MSG, deps)).toBe(1);
   });
 
+  it('🔴 un webhook entrant n’a pas le plafond de l’instance : ses appels se comptent à la porte (décision du 2026-12-30)', async () => {
+    const webhook = auto({ triggerKind: 'webhook', triggerConfig: { webhookId: 'wh1' }, maxFiresPerHour: null });
+    const EV = { kind: 'webhook', waId: '33611', webhookId: 'wh1' } as const;
+    const { deps } = make([webhook], { automations: { firedSince: async () => 10_000 }, maxFiresPerHour: 200 });
+    expect(await runAutomations('t1', EV, deps)).toBe(1);
+    // Le sien, posé à la main en base, reste une borne.
+    const borne = make([{ ...webhook, maxFiresPerHour: 5 }], { automations: { firedSince: async () => 5 }, maxFiresPerHour: 200 });
+    expect(await runAutomations('t1', EV, borne.deps)).toBe(0);
+  });
+
+  it('🔴 un déclenchement ignoré au plafond se dit au journal que le client lit, sans texte qui varie', async () => {
+    const lignes: unknown[] = [];
+    const { deps } = make([auto({ name: 'Relance devis', workflowId: 'wf9' })], {
+      automations: { firedSince: async () => 200 }, maxFiresPerHour: 200, journaliserRefusDeDepart: async (e) => { lignes.push(e); },
+    });
+    await runAutomations('t1', MSG, deps);
+    await runAutomations('t1', { ...MSG, waId: '33622' }, deps);
+    // Le texte est écrit ici en toutes lettres : ni l'heure ni le contact n'y entrent, la base n'écrit qu'une ligne par heure.
+    const erreur = 'automation « Relance devis » : plafond de 200 démarrages par heure atteint, les contacts suivants ne reçoivent rien '
+      + 'jusqu’à ce que le compte redescende';
+    expect(lignes).toEqual([
+      { tenantId: 't1', waId: '33611', workflowId: 'wf9', erreur },
+      { tenantId: 't1', waId: '33622', workflowId: 'wf9', erreur },
+    ]);
+  });
+
   it('le journal annonce le plafond REELLEMENT applique, pas celui de l instance', async () => {
     // Une automation n'a aucun ecran ou afficher la raison d'un saut : le log est le seul endroit ou elle
     // vit. Y annoncer 200 alors que 5 a tranche enverrait chercher le reglage au mauvais endroit.

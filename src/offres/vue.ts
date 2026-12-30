@@ -38,7 +38,7 @@ export interface UsageOffre {
   automations: number;
   membres: number;
   /**
-   * Les appels à l'API et au MCP comptés aujourd'hui (jour de Paris), bornés au plafond du jour (`limites.appelsJour`).
+   * Les appels à l'API, au MCP et aux webhooks entrants comptés aujourd'hui (jour de Paris), bornés au plafond du jour (`limites.appelsJour`).
    * `null` : une offre sans plafond du jour, un plafond qui ne s'applique pas encore, ou un compteur qui ne répond pas.
    */
   appelsJour: number | null;

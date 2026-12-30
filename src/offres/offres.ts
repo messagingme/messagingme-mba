@@ -114,14 +114,14 @@ export interface Limites {
    */
   clesApi: number | null;
   /**
-   * Les appels à l'API et au MCP par minute et par heure, une valeur par défaut de l'offre (spec offres v2, invisibles
+   * Les appels à l'API et au MCP (et aux webhooks entrants, sauf la minute) par minute et par heure, une valeur par défaut de l'offre (spec offres v2, invisibles
    * aussi). `null` = la configuration (`API_PLAFOND_MINUTE`, `_HEURE`) ; un réglage d'espace posé par `/ops` prime, et la
    * configuration à 0 éteint aussi l'offre, le levier d'urgence (`src/auth/plafond-espace.ts`, `valeurEffective`).
    */
   appelsMinute: number | null;
   appelsHeure: number | null;
   /**
-   * Les appels à l'API et au MCP par JOUR civil de Paris (décision de Julien du 2026-12-27, plan
+   * Les appels à l'API, au MCP et aux webhooks entrants par JOUR civil de Paris (décision de Julien du 2026-12-27, plan
    * `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`) : `/v1` et les appels d'outils de `/mcp` confondus, comptés
    * à part des messages de protocole (`src/auth/plafond-espace.ts`). 🔴 Ici `null` ne veut PAS dire « la configuration »,
    * comme pour la minute et l'heure : il veut dire AUCUN plafond par jour. Relire une liste une fois par minute fait 1 440

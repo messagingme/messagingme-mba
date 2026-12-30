@@ -3989,7 +3989,7 @@ scénario, comment importer des contacts.
   « inconnu », comme un import) ou se contente d'être enregistré. Le nombre de contacts créés par ce webhook
   est affiché à côté de la case.
 - ✅ **Déclencher un scénario**, facultatif. Un webhook peut lancer un scénario à chaque appel exploitable. Les
-  garde-fous habituels s'appliquent tels quels : contact bloqué, anti-rebond par contact, plafond horaire, un
+  garde-fous habituels s'appliquent tels quels : contact bloqué, anti-rebond par contact, un
   parcours en cours, qui est clos et remplacé. ⚠️ Le contact n'a pas forcément écrit récemment : le scénario doit donc **commencer
   par un template approuvé**, sinon il est refusé au démarrage.
 - ✅ **On voit la NATURE de chaque champ, et on peut en créer un sans quitter l'écran** (2026-08-23). Le menu
@@ -4022,6 +4022,12 @@ scénario, comment importer des contacts.
   dont le corps dit ce qui s'est passé : contact créé / retrouvé / absent, nombre de champs écrits, champs
   refusés, scénario lancé ou non, et les chemins du mapping qui n'ont rien rendu sur cet appel. Un outil tiers qui reçoit une
   erreur réessaie en boucle, et beaucoup désactivent le webhook après quelques échecs.
+- ✅ **Chaque appel compte dans les appels de la formule** (2026-12-30), avec ceux de l'API et du serveur MCP : 250 par
+  heure et 5 000 par jour en Solo, 1 000 par heure en Pro, 3 000 en Business, sans limite en Entreprise. Au-delà, l'outil
+  reçoit un refus (429) qui dit la limite et quand réessayer : rien n'a été écrit, l'appel peut être rejoué. Avant, un
+  scénario branché sur un webhook démarrait au plus 200 fois par heure dans toutes les formules, et les contacts suivants
+  ne recevaient rien sans que personne ne soit prévenu. S'y ajoute une limite de 120 appels par minute et par webhook,
+  pour toutes les formules.
 - **Ce qui est conservé** : seulement le **dernier** contenu reçu, jamais un historique, et il est effacé
   automatiquement après 7 jours sans appel. Un bouton « oublier ce contenu » l'efface tout de suite. Le JSON
   d'un tiers peut porter des données personnelles qu'on n'a pas demandées.
@@ -4823,7 +4829,8 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   propre compteur.
 - ✅ **Plafonds d'appels par heure et par jour, en Free et en Solo** (2026-12-27) : 100 appels par heure et 1 000 par
   jour en Free, 250 et 5 000 en Solo ; aucun plafond par jour en Pro, en Business et en Entreprise. Ils comptent chaque
-  appel de l'API et chaque appel d'outil du serveur MCP, toutes clés de l'espace confondues, et s'appliquent à partir du
+  appel de l'API, chaque appel d'outil du serveur MCP et, depuis le 2026-12-30, chaque appel reçu par un webhook
+  entrant, toutes clés de l'espace confondues, et s'appliquent à partir du
   29 décembre 2026. L'heure se remet à zéro à l'heure pleine, le jour à minuit (heure de Paris). Un espace créé depuis
   moins de 24 heures garde 500 appels par heure, le temps que son IA l'installe ; son plafond du jour vaut dès sa
   création. Ces plafonds sont publics : la documentation de l'API les dit, chaque réponse dit celui du jour
@@ -5651,7 +5658,7 @@ boîte par sous-menu.
   d'une route ou d'une tâche tient sur sa ligne et ses chiffres passent dessous (une route s'écrivait une lettre par
   ligne) ; dans **Réglages**, chaque e-mail est un bloc, son nom en entier, ses quatre chiffres nommés, puis ses boutons.
   Le titre d'une courbe ne se coupe plus : sa légende passe dessous quand la place manque.
-- ✅ **Les appels à l'API et au MCP, espace par espace** (onglet **Appels**, 2026-12-27). Pour chaque espace qui appelle :
+- ✅ **Les appels à l'API, au MCP et aux webhooks entrants, espace par espace** (onglet **Appels**, 2026-12-27). Pour chaque espace qui appelle :
   ses appels d'aujourd'hui, sa moyenne par jour sur les sept derniers jours pleins, son pic sur une heure et l'heure où il
   a eu lieu, les plafonds de sa formule, et le nombre de jours et d'heures où il les a atteints. Les espaces qui ont
   atteint un plafond ressortent en couleur, et la liste commence par ceux qui appellent le plus. Un espace neuf dit sur

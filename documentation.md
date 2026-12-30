@@ -7908,6 +7908,13 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   dans `/ops/usage` (seul le plafond d'appels les voit), et un envoi refusé coûte la pose et la libération de sa clé,
   bornées par le plafond d'appels de l'espace. Compteur en panne : l'appel passe, comme tout le garde, et une alerte
   Telegram (`ServerDeps.alerter`) dit, au plus toutes les 30 min, que les quotas ne sont plus tenus.
+- 🔴 **Un appel reçu par `/w/:code` est un appel de l'espace** (famille `webhook` de `PlafondEspace.consommer`, compté sous
+  les clés des appels : `api.heure|`, `api.jour|`). Une seule instance sert les trois portes (`plafondDeLEspace`,
+  `src/server.ts`). Trois différences avec l'API : aucune fenêtre à la minute (chaque webhook a la sienne,
+  `WEBHOOK_IN_RATE_LIMIT_*`), pas le plafond de la plateforme, et 🔴 une formule sans heure à elle (l'Entreprise) n'a aucun
+  plafond, là où son API retombe sur la configuration. Ses webhooks ne se comptent donc qu'au jour, jamais à l'heure :
+  `api.heure|` est la fenêtre dont vit son API. Le pic par heure de `/ops` ne les montre donc pas. L'appel se compte après
+  le secret (une adresse qui a fuité sans lui ne vide pas les appels du client) et avant toute écriture : un refus se rejoue.
 - La clé du relais du Meta Business Agent (droit `mba:relais`, attribué par la seule publication) n'entre PAS
   dans ce plafond : elle garde un compteur PAR CLÉ (`API_KEY_RATE_LIMIT_MAX`, sur l'empreinte), pour qu'un
   intégrateur qui charge l'API ne coupe pas les outils de l'agent de Meta en pleine conversation.
@@ -10307,7 +10314,7 @@ Tenu par `tests/ops-activation.test.ts`, `tests/integration/ops-activation.integ
 
 ### Le suivi des appels (onglet « Appels » de `/ops`)
 
-Par espace, les appels à l'API et au MCP : ceux d'aujourd'hui, leur moyenne par jour, leur pic sur une heure, et les
+Par espace, les appels à l'API, au MCP et aux webhooks entrants : ceux d'aujourd'hui, leur moyenne par jour, leur pic sur une heure, et les
 jours et les heures où l'espace a atteint son plafond. Une route `session-ops`, en lecture seule, dans un module à part
 (`src/http/ops-appels.ts`, entrée `opsAppels` du registre) : `GET /ops/appels`, sans paramètre ; une lecture en échec
 rend 503, jamais une liste vide (elle se lirait « personne n'appelle »). La forme de la vue est écrite une fois

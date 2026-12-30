@@ -16,7 +16,11 @@ import type { FastifyRequest } from 'fastify';
  * Seule la méthode compte : un `tools/call` mal formé (sans `jsonrpc`, sans `id`) reste un appel, pour qu'aucune forme ne
  * fasse passer un outil hors du plafond des appels.
  */
-export type FamilleAppel = 'appel' | 'protocole';
+/**
+ * `webhook` : un appel reçu par un webhook entrant (`src/http/webhook-entrant.ts`, décision de Julien du 2026-12-30). Il prend
+ * un appel à l'espace, sous les mêmes clés que l'API ; ses trois différences sont écrites sur `PlafondEspace.consommer`.
+ */
+export type FamilleAppel = 'appel' | 'protocole' | 'webhook';
 
 /** Le chemin du serveur MCP, tel que la route le déclare (`src/http/mcp.ts`). */
 const CHEMIN_MCP = '/mcp';

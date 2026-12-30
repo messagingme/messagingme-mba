@@ -47,8 +47,8 @@ export function OpsAppels({ jeton, onPerdue }: { jeton: string; onPerdue: () => 
     <div className="space-y-4">
       <p className="text-sm text-ink-700" data-testid="ops-appels-fenetre">
         {t(
-          `Appels à l’API et au MCP, par espace. La moyenne, le pic et les plafonds atteints portent sur les ${JOURS_PLEINS_APPELS} derniers jours pleins (du ${jour(vue.depuis, locale)} au ${jour(vue.jusqua, locale)}, heure de Paris) ; le pic et les plafonds atteints comptent aussi aujourd’hui.`,
-          `API and MCP calls, per workspace. The average, the peak and the limits reached cover the last ${JOURS_PLEINS_APPELS} full days (${jour(vue.depuis, locale)} to ${jour(vue.jusqua, locale)}, Paris time); the peak and the limits reached also count today.`,
+          `Appels à l’API, au MCP et aux webhooks entrants, par espace. Ceux qu’un webhook entrant d’une Entreprise reçoit comptent au jour, pas au pic par heure. La moyenne, le pic et les plafonds atteints portent sur les ${JOURS_PLEINS_APPELS} derniers jours pleins (du ${jour(vue.depuis, locale)} au ${jour(vue.jusqua, locale)}, heure de Paris) ; le pic et les plafonds atteints comptent aussi aujourd’hui.`,
+          `API, MCP and incoming webhook calls, per workspace. Those an Enterprise incoming webhook receives count in the day, not in the hourly peak. The average, the peak and the limits reached cover the last ${JOURS_PLEINS_APPELS} full days (${jour(vue.depuis, locale)} to ${jour(vue.jusqua, locale)}, Paris time); the peak and the limits reached also count today.`,
         )}
       </p>
 

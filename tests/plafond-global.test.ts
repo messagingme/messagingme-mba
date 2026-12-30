@@ -194,9 +194,10 @@ describe('🔴 le plafond global, Free d’abord', () => {
     // La fenêtre du JOUR (plan du 2026-12-27) y entre aussi : sa clé porte la date, après l'espace.
     const T = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
     // Celle du jour est celle que le plafond écrit (`comptageDuJour`), un jour d'un siècle lointain : la date ne change rien au tri.
-    const espace = Object.values(FAMILLES).flatMap((f) => [
+    // Un webhook entrant compte sous les clés des appels : les siennes ne s'ajoutent pas.
+    const espace = [...new Set(Object.values(FAMILLES).flatMap((f) => [
       ...['minute', 'heure'].map((w) => `${f.prefixe}${w}|${T}`), comptageDuJour(f.prefixe, T, Date.UTC(2099, 11, 31, 12)).comptage.cle,
-    ]);
+    ]))];
     expect(espace).toEqual([
       `api.minute|${T}`, `api.heure|${T}`, `api.jour|${T}|2099-12-31`,
       `api.protocole.minute|${T}`, `api.protocole.heure|${T}`, `api.protocole.jour|${T}|2099-12-31`,

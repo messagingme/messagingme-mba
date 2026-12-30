@@ -926,6 +926,18 @@ export function modulesDeRoutes(
   const chatPermis = (tenant: string): boolean => deps.widgets !== undefined && chatOuvertA(deps.widgets, tenant);
   // Une instance pour les deux portes de l'OAuth : sa borne vaut pour la copie entière, pas pour chaque module.
   const tracesOauth = creerTracesRefus();
+  /**
+   * Le plafond d'appels de l'espace, UNE instance pour `/v1`, `/mcp` et les webhooks entrants. Construite au premier montage qui
+   * s'en sert : lire `deps.offres` ici ferait entrer les offres parmi les clés que le registre lit (l'auto-attaque).
+   */
+  let plafondConstruit: PlafondEspace | null = null;
+  const plafondDeLEspace = (): PlafondEspace => (plafondConstruit ??= new PlafondEspace(
+    defautsPlafond(), reglagesPlafond, debit,
+    new PlafondGlobal(
+      { parFenetre: config.API_PLAFOND_GLOBAL_PAR_10S, partFreePct: config.API_PLAFOND_GLOBAL_PART_FREE }, deps.offres ?? toutOuvert, debit,
+    ),
+    limitesApiDesOffres(deps.offres ?? toutOuvert),
+  ));
   return [
     // La réception des webhooks Meta : autorité = la signature du corps, vérifiée dans le module.
     entree('receiver', 'signature-meta', deps.queue, (app, queue) => registerReceiver(app, queue, {
@@ -984,7 +996,7 @@ export function modulesDeRoutes(
     // Le chat que cette bulle ouvre : la page de son panneau, l'envoi, la relecture, les fichiers.
     entree('chatSite', 'code-url', deps.chatSite, (app, d) => registerChatSite(app, d, debit)),
     // Réception des webhooks entrants : publique aussi (l'appelant est un outil tiers), montée avant les gardes.
-    entree('webhookEntrant', 'code-url', deps.webhookEntrant, (app, d) => registerWebhookEntrant(app, d)),
+    entree('webhookEntrant', 'code-url', deps.webhookEntrant, (app, d) => registerWebhookEntrant(app, d, plafondDeLEspace())),
     // Rappels du fournisseur RCS : publique aussi (l'appelant est smsmode), autorisée par le code opaque de
     // l'URL. Son plafond par code ne compte que des codes existants (pris après la lecture en base), donc
     // aucun plafond de clés : il rouvrirait l'éviction d'un vrai code par des codes inventés.
@@ -1179,19 +1191,13 @@ export function modulesDeRoutes(
        * (clés résolues seulement). Le plafond de la plateforme (lot 14, Free d'abord) se compte dans la même
        * instruction que celui de l'espace.
        */
-      const plafondGlobal = new PlafondGlobal(
-        { parFenetre: config.API_PLAFOND_GLOBAL_PAR_10S, partFreePct: config.API_PLAFOND_GLOBAL_PART_FREE },
-        deps.offres ?? toutOuvert,
-        debit,
-      );
-      const plafondEspace = new PlafondEspace(defautsPlafond(), reglagesPlafond, debit, plafondGlobal, limitesApiDesOffres(deps.offres ?? toutOuvert));
       const apiLimiter = new RateLimiter(config.API_KEY_RATE_LIMIT_MAX, config.API_KEY_RATE_LIMIT_WINDOW_MS);
       /**
        * Le pré-filtre : budget global des lookups spéculatifs. Sa clé est une constante
        * (`CLE_BUDGET_SPECULATIF`), donc sa table ne porte qu'une entrée : pas de plafond de clés.
        */
       const apiPrefiltre = new RateLimiter(config.API_KEY_PREFILTRE_MAX, config.API_KEY_RATE_LIMIT_WINDOW_MS);
-      const requireApiKey = makeRequireApiKey(v1.apiKeys, { espace: plafondEspace, relais: apiLimiter }, apiPrefiltre, v1.oauth, v1.clients, v1.gelNumeros);
+      const requireApiKey = makeRequireApiKey(v1.apiKeys, { espace: plafondDeLEspace(), relais: apiLimiter }, apiPrefiltre, v1.oauth, v1.clients, v1.gelNumeros);
       // Deux droits, et une clé ne porte que ceux qu'on lui a donnés : lire une fiche (numéro, consentement,
       // joignabilité) n'est pas le droit d'en écrire une, ni l'inverse.
       registerV1Contacts(app, { ...v1.contacts, usage: usageApi }, {

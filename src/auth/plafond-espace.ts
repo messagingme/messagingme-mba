@@ -297,6 +297,8 @@ export class ReglagesPlafondEnCache implements LecteurReglagePlafond {
 export const FAMILLES: Readonly<Record<FamilleAppel, { prefixe: string; facteur: number }>> = {
   appel: { prefixe: PREFIXE_APPELS, facteur: 1 },
   protocole: { prefixe: 'api.protocole.', facteur: MESSAGES_DE_PROTOCOLE_PAR_APPEL },
+  // Les clés des appels : un webhook entrant et l'API se partagent l'heure et le jour de l'espace.
+  webhook: { prefixe: PREFIXE_APPELS, facteur: 1 },
 };
 
 /**
@@ -366,9 +368,17 @@ export class PlafondEspace {
    * `x-daily-remaining` et `x-daily-reset`, des noms à lui pour ne jamais se confondre avec la fenêtre la plus proche. Au
    * refus du jour, 429 `quota_exceeded` avec la formule qui en ouvre plus (`corpsRefusPlafondDuJour`), et `retry-after`
    * jusqu'à minuit de Paris ; `suivi` le reçoit à la place quand il rend le refus lui-même (`SuiviDuJour`).
+   *
+   * UN WEBHOOK ENTRANT (`webhook`) est un appel comme un autre, à trois différences près :
+   *  - pas de fenêtre à la MINUTE : un CRM poste par rafales, et chaque webhook a déjà la sienne (`WEBHOOK_IN_RATE_LIMIT_*`) ;
+   *  - 🔴 une formule sans heure à elle (l'Entreprise) n'a AUCUN plafond, là où l'API retombe sur la configuration ; ses
+   *    webhooks ne se comptent donc pas dans l'heure, dont l'API vit : ils lui prendraient ses appels ;
+   *  - pas le plafond de la plateforme, qui range la file de `/v1` et de `/mcp`.
    */
   async consommer(tenantId: string, reply: FastifyReply, famille: FamilleAppel, suivi?: SuiviDuJour): Promise<boolean> {
     const { prefixe, facteur } = FAMILLES[famille];
+    const protocole = famille === 'protocole';
+    const webhook = famille === 'webhook';
     const [reglage, offre] = await Promise.all([this.reglages.reglage(tenantId), this.limitesDeLOffre(tenantId)]);
     const instant = this.maintenant();
     // L'heure de l'offre, relevée à son plancher : les 500 appels d'avant la date d'application (transition), ceux des
@@ -378,16 +388,18 @@ export class PlafondEspace {
     const heureOffre = offre.appelsHeure === null ? null : Math.max(offre.appelsHeure, plancher);
     // LE SUIVI (`./plafond-jour.ts`) : l'heure et le jour de chaque espace se comptent sur chaque appel, plafonnés ou non, et
     // leurs lignes se gardent pour l'exploitation. Le levier d'urgence l'éteint avec le reste ; le protocole n'y entre pas.
-    const suivre = famille === 'appel' && this.defauts.jour !== 0;
+    const suivre = !protocole && this.defauts.jour !== 0;
+    const sansHeure = webhook && heureOffre === null;
     // `max: null` : une fenêtre comptée SANS plafond (l'heure d'un espace que rien ne plafonne). Elle ne refuse rien, ne
     // s'annonce dans aucun en-tête et n'entre pas dans le délai de réessai : seules les fenêtres plafonnées font `etats`.
     const fenetres: Array<{ nom: string; dureeMs: number; garderMs: number; max: number | null }> = [
       { nom: 'minute', dureeMs: FENETRE_MINUTE_MS, garderMs: 0, max: valeurEffective(reglage.minute, offre.appelsMinute, this.defauts.minute) },
       {
-        nom: 'heure', dureeMs: FENETRE_HEURE_MS, garderMs: famille === 'appel' ? GARDER_HEURE_MS : 0,
+        nom: 'heure', dureeMs: FENETRE_HEURE_MS, garderMs: protocole ? 0 : GARDER_HEURE_MS,
         max: valeurEffective(reglage.heure, heureOffre, this.defauts.heure),
       },
-    ].filter((f) => f.max > 0 || (suivre && f.nom === 'heure'))
+    ].filter((f) => !(webhook && f.nom === 'minute') && !(sansHeure && f.nom === 'heure'))
+      .filter((f) => f.max > 0 || (suivre && f.nom === 'heure'))
       .map((f) => ({ ...f, max: f.max > 0 ? Math.min(f.max * facteur, PLAFOND_COMPTABLE_MAX) : null }));
     // Le jour : celui de l'offre seule (`null` = aucun), que la configuration à 0 éteint pour tous (levier d'urgence), et
     // qui dort avant sa date d'application : ni compté, ni refusé.
@@ -396,18 +408,18 @@ export class PlafondEspace {
     const heureDeLaFormule = offre.appelsJour === null ? null : offre.appelsHeure;
     // L'heure se refuse avec la formule suivante quand c'est bien celle de la grille qui s'applique : ni un réglage de
     // l'espace, ni un plancher, ni un message de protocole (`corpsRefusPlafondDeLHeure` rend `null` pour tout autre plafond).
-    const heureVendue = famille === 'appel' && reglage.heure === null && heureOffre !== null && heureOffre === offre.appelsHeure;
+    const heureVendue = !protocole && reglage.heure === null && heureOffre !== null && heureOffre === offre.appelsHeure;
     // Le jour se compte dès qu'il est plafonné et en vigueur, ou suivi ; son plafond (`max`) ne vaut que dans le premier cas.
     const jourEnVigueur = maxJour !== null && plafondDuJourEnVigueur(instant);
     const jour = jourEnVigueur || suivre ? { max: jourEnVigueur ? maxJour : null, ...comptageDuJour(prefixe, tenantId, instant) } : null;
     /** L'appel passe sans que le jour soit plafonné : avant sa date, `suivi` apprend qu'il arrive, et à partir de quand. */
     const passer = (): true => {
-      if (famille === 'appel' && maxJour !== null && !jourEnVigueur) {
+      if (!protocole && maxJour !== null && !jourEnVigueur) {
         suivi?.noter({ max: maxJour, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: heureDeLaFormule, consommeHeure: null, refuse: null, attenteS: null });
       }
       return true;
     };
-    const plateforme = await this.global.fenetre(tenantId);
+    const plateforme = webhook ? null : await this.global.fenetre(tenantId);
     if (fenetres.length === 0 && jour === null && plateforme === null) return passer();
     // Une part Free arrondie à 0 refuse tout Free sans compter : le compteur refuse un plafond nul comme une faute d'appel.
     if (plateforme?.comptage.max === 0) {
@@ -453,7 +465,7 @@ export class PlafondEspace {
       const candidates = pleines.length > 0 ? pleines : etats;
       if (candidates.length === 0) return true;
       const bloquante = candidates.reduce((a, b) => (b.etat.finMs > a.etat.finMs ? b : a));
-      if (famille === 'appel') annoncer(reply, bloquante.max, 0, bloquante.etat.finMs);
+      if (!protocole) annoncer(reply, bloquante.max, 0, bloquante.etat.finMs);
       // L'HEURE d'une formule qui vend ses appels : le refus nomme la formule suivante, son prix et l'adresse de l'offre,
       // sous le même code de débit. Sur `/mcp`, il se rend en résultat d'outil, comme celui du jour.
       const vendue = heureVendue && bloquante.nom === 'heure' ? corpsRefusPlafondDeLHeure(bloquante.max) : null;
@@ -477,9 +489,9 @@ export class PlafondEspace {
       await refuserTropDeRequetes(
         reply,
         bloquante.etat.finMs - verdict.maintenantMs,
-        famille === 'appel'
-          ? `trop de requêtes : plafond de l’espace atteint, ${bloquante.max} appels par ${bloquante.nom}`
-          : `trop de messages de protocole MCP, ${bloquante.max} par ${bloquante.nom} au plus : gardez la session ouverte entre deux appels d’outils`,
+        protocole
+          ? `trop de messages de protocole MCP, ${bloquante.max} par ${bloquante.nom} au plus : gardez la session ouverte entre deux appels d’outils`
+          : `trop de requêtes : plafond de l’espace atteint, ${bloquante.max} appels par ${bloquante.nom}`,
         'rate_limited',
       );
       return false;
@@ -493,7 +505,7 @@ export class PlafondEspace {
     if (plafondDuJour !== null && etatJour && compteJour !== null) {
       const attenteS = Math.max(1, Math.ceil((etatJour.finMs - verdict.maintenantMs) / 1000));
       if (compteJour > plafondDuJour) {
-        if (famille === 'protocole') {
+        if (protocole) {
           await refuserTropDeRequetes(
             reply, etatJour.finMs - verdict.maintenantMs,
             `trop de messages de protocole MCP, ${plafondDuJour} par jour au plus : gardez la session ouverte entre deux appels d’outils`, 'rate_limited',
@@ -511,14 +523,14 @@ export class PlafondEspace {
         await reply.code(429).send(corpsRefusPlafondDuJour(plafondDuJour));
         return false;
       }
-      if (famille === 'appel') {
+      if (!protocole) {
         annoncerLeJour(reply, plafondDuJour, plafondDuJour - compteJour, etatJour.finMs);
         // Le compte de l'heure ne se compare à la limite de la formule que si c'est elle qui refusera (`heureVendue`).
         const consommeHeure = heureVendue ? etats.find((f) => f.nom === 'heure')?.etat.compte ?? null : null;
         suivi?.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, consommeHeure, refuse: null, attenteS });
       }
     }
-    if (famille === 'protocole') return true;
+    if (protocole) return true;
     // Aucune fenêtre de minute ni d'heure active : aucun `x-ratelimit-*`. Annoncer une limite de 0 sur un appel accepté serait faux.
     if (etats.length > 0) {
       const annoncee = etats.reduce((a, b) => (restantDe(b.etat) < restantDe(a.etat) ? b : a));
