@@ -1,8 +1,9 @@
 'use client';
 
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { EcrireSurWhatsApp } from '@/components/AideParWhatsApp';
 import { Icone } from '@/components/Icone';
+import { estTelephone } from '@/lib/conseil-ordinateur';
 import { TOUJOURS_LA } from '@/lib/fenetre-meta';
 import { useLocale, useT } from '@/lib/i18n';
 import { useChezNous } from '@/lib/marque-contexte';
@@ -34,6 +35,8 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
 }) {
   const t = useT();
   const chezNous = useChezNous();
+  // Une fenêtre passée derrière se retrouve dans la barre des tâches : un téléphone n'en a pas.
+  const [telephone] = useState(() => typeof window !== 'undefined' && estTelephone(window));
   const { locale } = useLocale();
   const l = locale === 'en' ? 'en' : 'fr';
   const ecrans = MODE_OPERATOIRE[cas];
@@ -57,12 +60,14 @@ export function ModeOperatoire({ cas, fenetreOuverte, toujoursLa = false, numero
             {t('Masquer', 'Hide')}
           </button>
         </div>
-        <p data-testid="mode-operatoire-derriere" className="mt-2 rounded-controle bg-alerte-50 px-2 py-1.5 text-xs text-ink-700">
-          {t(
-            'La fenêtre de Meta a disparu ? Elle est passée derrière : retrouvez-la dans la barre des tâches (ou Alt+Tab, Cmd+Tab sur Mac).',
-            'Meta’s window disappeared? It went behind: find it in the taskbar (or Alt+Tab, Cmd+Tab on a Mac).',
-          )}
-        </p>
+        {!telephone && (
+          <p data-testid="mode-operatoire-derriere" className="mt-2 rounded-controle bg-alerte-50 px-2 py-1.5 text-xs text-ink-700">
+            {t(
+              'La fenêtre de Meta a disparu ? Elle est passée derrière : retrouvez-la dans la barre des tâches (ou Alt+Tab, Cmd+Tab sur Mac).',
+              'Meta’s window disappeared? It went behind: find it in the taskbar (or Alt+Tab, Cmd+Tab on a Mac).',
+            )}
+          </p>
+        )}
         {toujoursLa && (qr || onEcrire) && (
           <div data-testid="toujours-la" role="status" className="mt-2 rounded-controle border-2 border-brand-500 bg-brand-50 px-3 py-2 text-xs text-ink-900">
             <p className="text-sm font-semibold">{t(TOUJOURS_LA.titre.fr, TOUJOURS_LA.titre.en)}</p>

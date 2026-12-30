@@ -579,6 +579,9 @@ test.describe('sur un téléphone', () => {
     // La page amène l'encadré à l'écran : son bouton se voit sans défiler.
     await expect(reprendre).toBeInViewport({ ratio: 1 });
     expect(await fond(reprendre)).toBe(ROUGE);
+    // Les étapes de Meta restent dessous, sans le conseil d'un ordinateur : un téléphone n'a pas de barre des tâches.
+    await expect(page.getByTestId('mode-operatoire')).toBeVisible();
+    await expect(page.getByTestId('mode-operatoire-derriere')).toHaveCount(0);
     // Aller et venir entre les applications ne le redit pas ; ce n'est pas un contact perdu, qui alerterait.
     await passer('hidden');
     await passer('visible');

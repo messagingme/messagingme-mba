@@ -1334,6 +1334,7 @@ test('🔴 la fenêtre de Meta accompagnée : bouton orange, panneau à gauche a
   const panneau = page.getByTestId('mode-operatoire');
   await expect(panneau).toBeVisible();
   await expect(panneau).toHaveAttribute('data-cas', 'fourni');
+  await expect(page.getByTestId('mode-operatoire-derriere')).toContainText('barre des tâches');
   // À gauche de l'écran, sur toute la hauteur.
   const boite = (await panneau.boundingBox())!;
   expect(boite.x).toBe(0);

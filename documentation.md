@@ -10478,7 +10478,8 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   celles des fiches d'aide (`web/public/mode-operatoire/`). La console anglaise montre `captureEn` (`captureDe`), l'écran
   de Meta en anglais avec SES repères ; à défaut (l'entreprise, le code QR, les écrans du numéro fourni), l'image
   française. `ParcoursNumero` l'ouvre quand `busy` passe à vrai, le
-  ferme à la connexion et le masque pendant `validation`, où il recouvrirait l'attente ; il est `fixed` à gauche à partir de `lg` fenêtre ouverte, dans la page sinon. Au contact
+  ferme à la connexion et le masque pendant `validation`, où il recouvrirait l'attente ; il est `fixed` à gauche à partir de `lg` fenêtre ouverte, dans la page sinon. Son conseil de
+  la fenêtre passée derrière (barre des tâches, Alt+Tab) ne se montre pas sur un téléphone (`estTelephone`). Au contact
   perdu, `BoutonFenetreMeta` s'efface : l'encadré `ContactPerdu` porte seul « Reprendre la connexion ». 🔴 Aucun clic n'y est
   nécessaire fenêtre ouverte (un clic ramène la page devant) : tout est déplié, et l'agrandissement d'une capture n'existe
   que fenêtre fermée. L'attente (`ValidationConnexion`) et l'annonce du numéro connecté (`AnnonceConnecte` et son

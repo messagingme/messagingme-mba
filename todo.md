@@ -622,16 +622,12 @@ clic très rapide peut donc se lire « restée sans issue » et alerter à tort.
   (`/connecter-whatsapp` ne relit plus le compte dès qu'un numéro y est). `/brancher` n'est pas touchée.
 - **Un numéro fourni mis dans l'application** (`fourni_application`) garde, au retour de Meta, son bouton en bas et son libellé du
   départ : seule l'issue `coexistence` passe en tête (`reprendreEnTete`, `ParcoursNumero`).
-- **Un conseil d'ordinateur au téléphone** : sous le parcours, `ModeOperatoire` dit de retrouver la fenêtre de Meta « dans la barre des
-  tâches (ou Alt+Tab) », même quand l'onglet part chez Meta par redirection.
 - **La page rechargée après le retour** reprend l'ordre du premier départ et repose la question des conversations récentes : l'issue n'est
   plus dans l'adresse.
 - **La console au téléphone garde son ordre au retour** : les étapes, puis le bouton. Julien n'a parlé que de la page du lien.
 - **Une page retrouvée se dit « contact perdu »** dans le message écrit au support (`web/lib/support-connexion.ts`).
 - **L'annulation dite à l'IA passe une heure avant une étape plus précise** (le numéro fourni attribué, le paiement reçu), comme le
   contact perdu avant elle (`suiteDe`, `src/mcp/connexion-numero.ts`).
-- **Le panneau « Dans la fenêtre de Meta » parle d'Alt+Tab et de barre des tâches sur un téléphone**, où il n'y en a pas : le conseil
-  de la fenêtre passée derrière ne vaut que sur ordinateur (vu sur la capture de la page retrouvée).
 
 ## 🟡 La connexion par redirection sur téléphone : ce que la relecture a laissé (2026-12-21, aucun rouge en production)
 
