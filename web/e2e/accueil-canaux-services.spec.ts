@@ -103,6 +103,31 @@ test.describe('Accueil : Canaux et services', () => {
     await expect(page.getByText(/^Bonjour/)).toBeVisible();
   });
 
+  test('🔴 à 1280 px, le panneau du CSM ouvert serre la grille : deux colonnes, jamais un titre contre son interrupteur', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockAccueil(page, { settings: { ...REGLAGES, hubspotActif: false }, canaux: { pubs: PUBS } });
+    const carte = page.getByTestId('canal-numero');
+    const colonnes = () => page.getByTestId('canaux-services').locator('ul').evaluate((ul) => getComputedStyle(ul).gridTemplateColumns.split(' ').length);
+    await expect(ligne(page, 'numero').etat).toBeVisible();
+    expect(await colonnes()).toBe(3);
+    // Le panneau ne se monte que dans une formule connue qui ouvre le CSM : ce support n'en rend aucune.
+    const limites = { utilisateurs: null, admins: null, contacts: null, envoisModelesMois: null, automations: null, suppressionsJour: null, adressesWebhook: 5, journalWebhooksJours: 30, conservationJours: 90, commissionPct: 20, badge: false, numeroInclus: true };
+    const fonctions = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistants'];
+    const ligneOffre = { fonctions, limites };
+    await page.route('**/api/backend/tenants/*/offre', (route) => route.fulfill({ json: {
+      offre: 'pro', ...ligneOffre, usage: { envoisModelesMois: 0, contacts: 0, automations: 0, membres: 1 },
+      grille: { free: ligneOffre, pro: ligneOffre, entreprise: ligneOffre }, upgradeUrl: 'https://console.e2e.test/offre',
+    } }));
+    await page.evaluate(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.reload();
+    await expect(page.getByTestId('panneau-csm')).toBeVisible();
+    await expect(ligne(page, 'numero').etat).toBeVisible();
+    expect(await colonnes()).toBe(2);
+    const [titre, bouton] = await Promise.all([carte.getByRole('heading', { level: 4 }).boundingBox(), ligne(page, 'numero').toggle.boundingBox()]);
+    expect(bouton!.x - (titre!.x + titre!.width)).toBeGreaterThanOrEqual(8);
+    expect(titre!.height, 'le titre tient sur une ligne').toBeLessThan(28);
+  });
+
   test('🔴 route des volumes pas encore déployée : ni chiffre ni zéro sur WhatsApp et RCS, le reste de la carte intact', async ({ page }) => {
     const lectures: string[] = [];
     await mockAccueil(page, {

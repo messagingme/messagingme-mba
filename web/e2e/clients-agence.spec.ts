@@ -518,3 +518,191 @@ test.describe('Chez le client d’une agence', () => {
     await expect(page.getByTestId('question-numero')).toHaveCount(0);
   });
 });
+
+/**
+ * LE CSM DANS L'ESPACE DE L'AGENCE (2026-12-30) : il crée ses clients et les met en route ; la facture ne change que sur son clic, et
+ * l'espace d'un client ne s'ouvre que sur son clic. Ce qu'il a le droit de faire est au serveur (`tests/csm-agence.test.ts`).
+ */
+test.describe('Le CSM de l’agence', () => {
+  type Entree = Record<string, unknown>;
+  const LE = '2026-12-30T10:00:00.000Z';
+  const outil = (id: string, nom: string, o: Entree = {}): Entree => ({ id, role: 'outil', outil: nom, etat: 'fait', erreur: false, ecran: null, emmener: null, le: LE, ...o });
+  const dit = (id: string, texte: string): Entree => ({ id, role: 'csm', texte, le: LE });
+  const PREPARE = outil('o1', 'set_client_plan', { emmener: '/clients?client=t-marie&formule=pro' });
+
+  /** La séance de l'agence, à côté de son écran : chaque message ajoute les entrées de `pas`, un lot par pas. */
+  async function poserSeance(page: Page, o: { fil?: Entree[]; pas?: Entree[][]; accord?: Entree } = {}): Promise<{ messages: string[]; espaces: string[] }> {
+    const vu = { messages: [] as string[], espaces: [] as string[] };
+    let fil = o.fil ?? [];
+    const pas = [...(o.pas ?? [])];
+    await page.route('**/csm/seance**', async (route) => {
+      const req = route.request();
+      const chemin = new URL(req.url()).pathname;
+      vu.espaces.push(/tenants\/([^/]+)/.exec(chemin)?.[1] ?? '');
+      let suite = false;
+      if (chemin.endsWith('/message')) {
+        const { texte } = req.postDataJSON() as { texte: string };
+        vu.messages.push(texte);
+        fil = [...fil, { id: `c${vu.messages.length}`, role: 'client', texte, le: LE }];
+        suite = pas.length > 0;
+      }
+      if (chemin.endsWith('/pas')) {
+        fil = [...fil, ...(pas.shift() ?? [])];
+        suite = false;
+      }
+      const seance = { id: 's1', fil: vu.espaces.at(-1) === 't-agence' ? fil : [], fiche: null, en_cours: false, suite_due: suite, accord: o.accord ?? null, budget: { offert_restant_eur: 3, sur_credit: false }, prochain_outil: null, ouverte: true };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(chemin.endsWith('/pas') ? { seance, suite } : { seance }) });
+    });
+    return vu;
+  }
+
+  test('🔴 « Mettre un client en route » : la demande s’écrit, rien ne part seul ; le client créé apparaît dans la liste, entouré', async ({ page }) => {
+    await monter(page);
+    let cree = false;
+    await page.route('**/tenants/t-agence/clients', (route) => (route.request().method() === 'GET' && cree
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: false }, clients: [boulangerie, { ...boulangerie, id: 't-lea', nom: 'Maison Léa', formule: 'base', numero: null }] }) })
+      : route.fallback()));
+    const vu = await poserSeance(page, { pas: [[outil('o1', 'create_client', { ecran: '/clients', emmener: '/clients', montrer: 'client-t-lea' }), dit('m1', 'Maison Léa est créée.')]] });
+    await page.goto('/clients');
+    await page.getByTestId('carte-csm').getByRole('button', { name: 'Mettre un client en route' }).click();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('Je veux créer un client et le mettre en route.');
+    expect(vu.messages).toEqual([]);
+    await expect(page.getByTestId('csm-budget')).toContainText('3,00 €');
+    await expect(page.getByTestId('csm-mediatheque')).toHaveCount(0);
+    cree = true;
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page.getByTestId('client-t-lea')).toBeVisible();
+    await expect(page.getByTestId('csm-outil')).toContainText('Je crée votre client');
+    await expect(page.getByTestId('csm-cadre')).toBeVisible();
+    // Il suit d'un onglet à l'autre.
+    await page.getByTestId('onglet-agence-facturation').click();
+    await page.waitForURL('**/agence');
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('Maison Léa est créée.');
+  });
+
+  test('🔴 la formule qu’il prépare s’ouvre à côté, avec son prix ; elle ne change qu’au clic, et ce clic lui est dit', async ({ page }) => {
+    const { ecritures } = await monter(page);
+    const vu = await poserSeance(page, { pas: [[PREPARE], [dit('m1', 'C’est en place.')]] });
+    await page.goto('/clients');
+    await page.getByTestId('menu-aide').click();
+    await page.getByTestId('bouton-csm').click();
+    await page.getByTestId('csm-saisie').fill('Passez Marie en Pro');
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page.getByTestId('confirmation')).toContainText('Passer Boutique Marie en Pro');
+    await expect(page.getByTestId('confirmation-message')).toContainText(/49\s€ HT par mois/);
+    expect(ecritures).toEqual([]);
+    // Le panneau reste utilisable, et une touche Entrée qui lui est destinée ne confirme rien.
+    await expect(page.getByTestId('confirmation-oui')).not.toBeFocused();
+    await page.getByTestId('csm-saisie').click();
+    await expect(page.getByTestId('confirmation')).toBeVisible();
+    await page.getByTestId('confirmation-oui').click();
+    await expect.poll(() => vu.messages).toEqual(['Passez Marie en Pro', 'C’est confirmé : ce client est maintenant en Pro.']);
+    expect(ecritures.map((e) => [e.methode, e.chemin])).toEqual([['PATCH', '/tenants/t-agence/clients/t-marie']]);
+    await expect(page.getByTestId('csm-message-csm')).toHaveText('C’est en place.');
+  });
+
+  test('🔴 le client créé ailleurs entre-temps : la liste se relit, et sa confirmation s’ouvre', async ({ page }) => {
+    await monter(page);
+    const lea = { ...boulangerie, id: 't-lea', nom: 'Maison Léa', formule: 'base', numero: null };
+    let lues = 0;
+    await page.route('**/tenants/t-agence/clients', (route) => (route.request().method() !== 'GET' ? route.fallback() : route.fulfill({
+      status: 200, contentType: 'application/json', body: JSON.stringify({ agence: { nom: 'Agence Paul', plafondFree: 20, suspendue: false }, clients: (lues += 1) === 1 ? [boulangerie] : [boulangerie, lea] }),
+    })));
+    await poserSeance(page, { pas: [[outil('o1', 'set_client_plan', { emmener: '/clients?client=t-lea&formule=solo' })]] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/clients');
+    await expect(page.getByTestId('client-t-marie')).toBeVisible();
+    await expect(page.getByTestId('client-t-lea')).toHaveCount(0);
+    await page.getByTestId('csm-saisie').fill('Passez Léa en Solo');
+    await page.getByTestId('csm-envoyer').click();
+    await expect(page.getByTestId('confirmation')).toContainText('Passer Maison Léa en Solo');
+  });
+
+  test('un client introuvable : la liste se relit une fois, puis la page renonce', async ({ page }) => {
+    await monter(page);
+    let lues = 0;
+    page.on('request', (r) => { if (r.method() === 'GET' && r.url().endsWith('/tenants/t-agence/clients')) lues += 1; });
+    await page.goto('/clients?client=t-parti&formule=pro');
+    await expect.poll(() => new URL(page.url()).search).toBe('');
+    await expect(page.getByTestId('confirmation')).toHaveCount(0);
+    expect(lues).toBe(2);
+  });
+
+  test('l’IA d’un client : l’accord dit son nom et son budget, ou qu’elle est sans limite', async ({ page }) => {
+    await monter(page);
+    const accord = { appel_id: 'a1', outil: 'set_client_ai', arguments: '{"client":"t-marie","ai_mode":"budget","ai_budget_eur":20}', destination: null, raison: 'cout', objet: 'Boutique Marie', autre_relance: false, attestation: false, fiche_jointe: null };
+    await poserSeance(page, { fil: [dit('m0', 'Je règle son IA.')], accord });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/clients');
+    await expect(page.getByTestId('csm-accord')).toContainText('avec 20 € de budget, pris sur votre crédit');
+    await expect(page.getByTestId('csm-accord-objet')).toHaveText('Client : « Boutique Marie »');
+    accord.arguments = '{"client":"t-marie","ai_mode":"unlimited"}';
+    await page.reload();
+    await expect(page.getByTestId('csm-accord')).toContainText('sans limite de budget');
+    await expect(page.getByTestId('csm-accord')).not.toContainText('vocal');
+  });
+
+  test('🔴 un changement qu’il n’a pas préparé, ou qu’il sait déjà, ne lui est pas raconté', async ({ page }) => {
+    await monter(page);
+    // Il avait préparé la formule Solo de ce client, et il sait qu'elle est faite : la formule Pro choisie ensuite à la main n'est pas la sienne.
+    const vu = await poserSeance(page, { fil: [dit('m0', 'Bonjour'), outil('o1', 'set_client_plan', { emmener: '/clients?client=t-marie&formule=solo' }),
+      { id: 'c0', role: 'client', texte: 'C’est confirmé : ce client est maintenant en Solo.', le: LE }, dit('m1', 'Parfait.')] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/clients?client=t-marie&formule=pro');
+    await page.getByTestId('confirmation-oui').click();
+    await expect(page.getByTestId('clients-fait')).toContainText('Boutique Marie est maintenant en Pro');
+    expect(vu.messages).toEqual([]);
+  });
+
+  test('🔴 « Ouvrir » mène chez le client, dont le CSM attend avec la demande écrite, jamais envoyée', async ({ page }) => {
+    await monter(page);
+    const DEMANDE = 'Je veux mettre mon WhatsApp en route.';
+    const vu = await poserSeance(page, { fil: [outil('o1', 'ouvrir_client', { client_a_ouvrir: { id: 't-marie', nom: 'Boutique Marie', csm: true, demande: DEMANDE, vers: null } }), dit('m1', 'Son CSM prend la suite.')] });
+    await page.addInitScript(() => { if (!window.sessionStorage.getItem('deja')) { window.sessionStorage.setItem('deja', '1'); window.sessionStorage.setItem('mm.csm.ouvert', '1'); } });
+    await page.goto('/clients');
+    await expect(page.getByTestId('csm-ouvrir-client')).toHaveText('Ouvrir Boutique Marie');
+    await expect.poll(() => espaceActuel(page)).toBe('t-agence');
+    await page.getByTestId('csm-ouvrir-client').click();
+    await expect.poll(() => espaceActuel(page)).toBe('t-marie');
+    await expect(page.getByTestId('bandeau-agence')).toContainText('l’espace de Boutique Marie');
+    await expect(page.getByTestId('csm-saisie')).toHaveValue(DEMANDE);
+    expect(vu.messages).toEqual([]);
+    expect(vu.espaces.at(-1)).toBe('t-marie');
+    // Lue une fois : la page suivante ne la réécrit pas.
+    await page.reload();
+    await expect(page.getByTestId('csm-saisie')).toBeEnabled();
+    await expect(page.getByTestId('csm-saisie')).toHaveValue('');
+  });
+
+  test('🔴 un client en Free n’a pas de CSM : le bouton mène à son numéro', async ({ page }) => {
+    await monter(page, { offreClient: 'free' });
+    await poserSeance(page, { fil: [outil('o1', 'ouvrir_client', { client_a_ouvrir: { id: 't-marie', nom: 'Boutique Marie', csm: false, demande: null, vers: '/connecter-whatsapp' } })] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/clients');
+    await page.getByTestId('csm-ouvrir-client').click();
+    await page.waitForURL('**/connecter-whatsapp**');
+    await expect(page.getByTestId('panneau-csm')).toHaveCount(0);
+  });
+
+  test('une agence suspendue n’en a pas', async ({ page }) => {
+    await monter(page, { suspendue: true });
+    await poserSeance(page);
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/clients');
+    await expect(page.getByTestId('client-t-marie')).toBeVisible();
+    await expect(page.getByTestId('carte-csm')).toHaveCount(0);
+    await expect(page.getByTestId('panneau-csm')).toHaveCount(0);
+  });
+
+  test('au téléphone, le panneau laisse les onglets et rien ne déborde', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await monter(page);
+    await poserSeance(page, { fil: [dit('m1', 'Bonjour')] });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/clients');
+    await expect(page.getByTestId('csm-message-csm')).toBeVisible();
+    const [onglets, panneau] = await Promise.all([page.getByTestId('onglets-agence').boundingBox(), page.getByTestId('colonne-csm').boundingBox()]);
+    expect(onglets!.y + onglets!.height).toBeLessThanOrEqual(panneau!.y + 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});

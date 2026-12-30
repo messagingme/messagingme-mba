@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Bouton, classesBouton } from '@/components/Bouton';
 import { useConfirmation } from '@/components/Confirmation';
 import { CoquilleAgence } from '@/components/CoquilleAgence';
+import { CarteCsm } from '@/components/DemanderAuCsm';
 import { DemarrageAgence } from '@/components/DemarrageAgence';
 import { LigneDuClient } from '@/components/LigneDuClient';
 import { MbaNotice } from '@/components/MbaNotice';
@@ -14,6 +16,7 @@ import { Squelette } from '@/components/Squelette';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
 import { eurosDepuisMicro } from '@/lib/agent-solde';
 import { getCreditIa, type CreditIaConsole } from '@/lib/api-agent';
+import { annoncerClientRegle } from '@/lib/api-csm';
 import { lireAgence, type VueAgence } from '@/lib/api/agence';
 import {
   BUDGET_IA_MAX_EUROS, FORMULES_AGENCE, MODES_IA, changerFormuleClient, creerClient, estPayant, inviterChezClient, lireClients, lireMarque,
@@ -32,6 +35,7 @@ import type { Session } from '@/lib/session';
 import { cardCls, inputCls } from '@/lib/ui';
 import { useChargement } from '@/lib/use-chargement';
 import { useOffre } from '@/lib/use-offre';
+import { csmOuvertIci } from '@/lib/use-panneau-csm';
 
 /**
  * L'ACCUEIL D'UNE AGENCE : ses clients (0367), ce qui l'attend chez eux, et la porte de chacun. Elle crée l'espace de chacun, choisit
@@ -39,7 +43,8 @@ import { useOffre } from '@/lib/use-offre';
  * création du client comme à l'arrivée d'un collègue. Suspendue, elle lit encore sa liste et rien ne se modifie.
  */
 export default function ClientsPage() {
-  return <CoquilleAgence onglet="clients">{(session) => <Clients session={session} />}</CoquilleAgence>;
+  // Suspense : `useSearchParams` l'exige au build (Next 15).
+  return <CoquilleAgence onglet="clients">{(session) => <Suspense fallback={null}><Clients session={session} /></Suspense>}</CoquilleAgence>;
 }
 
 type Traduire = ReturnType<typeof useT>;
@@ -91,15 +96,6 @@ function retourDeRecharge(): { client: string; issue: 'recu' | 'abandon' } | nul
   return client !== null && (issue === 'recu' || issue === 'abandon') ? { client, issue } : null;
 }
 
-/** Le changement de formule que Claude a préparé (`set_client_plan`, `src/mcp/outils-agence.ts`) : la page l'ouvre, la personne confirme. */
-function formulePreparee(): { client: string; formule: FormuleAgence } | null {
-  if (typeof window === 'undefined') return null;
-  const p = new URLSearchParams(window.location.search);
-  const formule = FORMULES_AGENCE.find((f) => f === p.get('formule'));
-  const client = p.get('client');
-  return client !== null && formule !== undefined ? { client, formule } : null;
-}
-
 /** Ce que la page lit. Seule la liste est exigée : une autre lecture ratée retire son chiffre, jamais la page. */
 interface Donnees extends ClientsAgence { marque: MarqueAgence | null; credit: CreditIaConsole | null; facture: VueAgence | null }
 
@@ -113,8 +109,12 @@ function Clients({ session }: { session: Session }) {
   const [reservee, setReservee] = useState(false);
   const [creer, setCreer] = useState(false);
   const [recharge] = useState(retourDeRecharge);
-  const [fiche, setFiche] = useState<string | null>(() => (
-    typeof window === 'undefined' || formulePreparee() !== null ? null : new URLSearchParams(window.location.search).get('client')));
+  const [fiche, setFiche] = useState<string | null>(null);
+  /** La fiche que le CSM a ouverte : son panneau reste au-dessus d'elle (`Modale`). */
+  const [ficheDuCsm, setFicheDuCsm] = useState(false);
+  const adresse = useSearchParams();
+  /** Le client demandé que la liste affichée n'a pas, et cette liste : relue une fois avant de renoncer. */
+  const relue = useRef<{ client: string; avant: Donnees } | null>(null);
   const [invite, setInvite] = useState<ClientAgence | null>(null);
   const [regleIa, setRegleIa] = useState<ClientAgence | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
@@ -148,7 +148,7 @@ function Clients({ session }: { session: Session }) {
 
   const clients = donnees?.clients ?? [];
 
-  async function changerFormule(c: ClientAgence, formule: FormuleAgence): Promise<void> {
+  async function changerFormule(c: ClientAgence, formule: FormuleAgence, duCsm = false): Promise<void> {
     const nom = nomDeLOffre(offreDeLaFormule(formule), t);
     if (!(await confirmer({
       titre: t(`Passer ${c.nom} en ${nom}`, `Move ${c.nom} to ${nom}`),
@@ -156,6 +156,7 @@ function Clients({ session }: { session: Session }) {
         'The month already paid is not refunded: they keep their current plan until the end of that month.')
         : prixDuClient(formule, c, donnees?.facture, euros, t)].filter(Boolean).join(' '),
       confirmer: t('Changer la formule', 'Change the plan'),
+      aCoteDuPanneau: duCsm,
     }))) return;
     setEnCours(c.id);
     setFait(null);
@@ -164,6 +165,7 @@ function Clients({ session }: { session: Session }) {
       await changerFormuleClient(tenantId, c.id, formule);
       await recharger();
       setFait(t(`${c.nom} est maintenant en ${nom}.`, `${c.nom} is now on ${nom}.`));
+      annoncerClientRegle({ client: c.id, formule, phrase: t(`C’est confirmé : ce client est maintenant en ${nom}.`, `Confirmed: this client is now on ${nom}.`) });
     } catch (err) {
       setRefuse(err);
     } finally {
@@ -185,15 +187,23 @@ function Clients({ session }: { session: Session }) {
     }
   }
 
-  // Une fois la liste lue, et une seule : l'adresse perd sa demande, recharger la page ne la repose pas.
+  // Le client que l'adresse désigne (Claude, ou le CSM à côté, sans que la page se recharge) : sa fiche, ou la formule préparée pour lui
+  // (`set_client_plan`, `src/mcp/outils-agence.ts`), que la personne confirme. L'adresse perd sa demande : recharger ne la repose pas.
   useEffect(() => {
-    const demande = donnees === null ? null : formulePreparee();
-    if (demande === null) return;
+    const client = adresse.get('client');
+    if (donnees === null || client === null) return;
+    const c = clients.find((x) => x.id === client);
+    // Créé ailleurs depuis (Claude, un collègue) : sans cette relecture, la confirmation annoncée ne s'ouvrait jamais.
+    if (c === undefined && relue.current?.client !== client) { relue.current = { client, avant: donnees }; void recharger(); return; }
+    if (c === undefined && relue.current?.avant === donnees) return;
+    relue.current = null;
     window.history.replaceState(null, '', window.location.pathname);
-    const c = clients.find((x) => x.id === demande.client);
-    if (c && c.formule !== demande.formule) void changerFormule(c, demande.formule);
+    if (c === undefined) return;
+    const formule = FORMULES_AGENCE.find((f) => f === adresse.get('formule'));
+    if (formule === undefined) { setFicheDuCsm(csmOuvertIci()); setFiche(c.id); }
+    else if (c.formule !== formule) { setFiche(null); void changerFormule(c, formule, csmOuvertIci()); }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- l'adresse vidée, seul le premier passage agit
-  }, [donnees]);
+  }, [donnees, adresse]);
 
   const euros = (montant: number): string =>
     new Intl.NumberFormat(balise(locale), { style: 'currency', currency: 'EUR', maximumFractionDigits: Number.isInteger(montant) ? 0 : 2 }).format(montant);
@@ -215,6 +225,7 @@ function Clients({ session }: { session: Session }) {
   const solde = donnees?.credit?.soldeMicroEur ?? null;
   const creditVide = donnees?.credit?.illimite !== true && solde !== null && solde <= 0;
   const ouvert = clients.find((c) => c.id === fiche) ?? null;
+  const gerer = (c: ClientAgence): void => { setFait(null); setFicheDuCsm(false); setFiche(c.id); };
   const ouvrirCreation = (): void => { setFait(null); setCreer(true); };
   const bloque = enCours !== null;
 
@@ -243,6 +254,7 @@ function Clients({ session }: { session: Session }) {
       {fait && <MbaNotice kind="success" testid="clients-fait">{fait}</MbaNotice>}
 
       {chargement && donnees === null && <Squelette forme="carte" />}
+      {donnees && <CarteCsm agence tenantId={tenantId} />}
       {donnees && !suspendue && donnees.marque && donnees.credit && (
         <DemarrageAgence clients={clients} marque={donnees.marque.validee !== null} credit={!creditVide && (solde !== null || donnees.credit.illimite)}
           prixPremier={donnees.facture?.prix?.premier ? euros(donnees.facture.prix.premier.solo / 100) : ''}
@@ -251,7 +263,7 @@ function Clients({ session }: { session: Session }) {
       {donnees && clients.length > 0 && (
         <>
           <Chiffres clients={clients} donnees={donnees} euros={euros} eurosMicro={eurosMicro} />
-          {!suspendue && <ARegler clients={clients} creditVide={creditVide} manque={donnees.facture?.compte?.manque ?? null} euros={euros} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} onGerer={(c) => { setFait(null); setFiche(c.id); }} bloque={bloque} />}
+          {!suspendue && <ARegler clients={clients} creditVide={creditVide} manque={donnees.facture?.compte?.manque ?? null} euros={euros} onEntrer={(c) => { void entrer(c); }} onIa={(c) => { setFait(null); setRegleIa(c); }} onGerer={gerer} bloque={bloque} />}
         </>
       )}
 
@@ -270,7 +282,7 @@ function Clients({ session }: { session: Session }) {
               <div className="w-28 text-sm text-ink-700">{nomDeLOffre(offreDeLaFormule(c.formule), t)}<FormulePayee client={c} /></div>
               <div className="w-40"><Etat etat={etatClient(c, creditVide)} /></div>
               <div className="flex gap-2">
-                <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => { setFait(null); setFiche(c.id); }} data-testid={`client-gerer-${c.id}`}>{t('Gérer', 'Manage')}</Bouton>
+                <Bouton variante="secondaire" taille="petite" disabled={bloque} onClick={() => gerer(c)} data-testid={`client-gerer-${c.id}`}>{t('Gérer', 'Manage')}</Bouton>
                 <Bouton taille="petite" disabled={bloque} enCours={enCours === c.id} onClick={() => { void entrer(c); }} data-testid={`client-entrer-${c.id}`}>{t('Ouvrir', 'Open')}</Bouton>
               </div>
             </li>
@@ -280,8 +292,8 @@ function Clients({ session }: { session: Session }) {
 
       {ouvert && (
         <FicheClient
-          tenantId={tenantId} client={ouvert} ligne={donnees?.ligne} retour={recharge?.client === ouvert.id ? recharge.issue : null} relire={recharger} euros={eurosMicro} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
-          onFormule={(f) => { void changerFormule(ouvert, f); }} onEntrer={() => { void entrer(ouvert); }}
+          aCoteDuPanneau={ficheDuCsm} tenantId={tenantId} client={ouvert} ligne={donnees?.ligne} retour={recharge?.client === ouvert.id ? recharge.issue : null} relire={recharger} euros={eurosMicro} lecture={suspendue} bloque={bloque} etat={etatClient(ouvert, creditVide)} onClose={() => setFiche(null)}
+          onFormule={(f) => { void changerFormule(ouvert, f, ficheDuCsm); }} onEntrer={() => { void entrer(ouvert); }}
           onIa={() => { setFiche(null); setRegleIa(ouvert); }} onInviter={() => { setFiche(null); setInvite(ouvert); }}
         />
       )}
@@ -456,14 +468,14 @@ function FormulePayee({ client: c }: { client: ClientAgence }) {
 }
 
 /** Tout ce qu'une agence règle chez un client, au même endroit. `lecture` : agence suspendue, rien ne se modifie. */
-function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire, euros, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
-  tenantId: string; client: ClientAgence; ligne: LigneAVendre | undefined; retour: 'recu' | 'abandon' | null; relire: () => Promise<void>; euros: (micro: number) => string; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
+function FicheClient({ aCoteDuPanneau, tenantId, client: c, ligne: ligneAVendre, retour, relire, euros, lecture, bloque, etat, onClose, onFormule, onEntrer, onIa, onInviter }: {
+  aCoteDuPanneau: boolean; tenantId: string; client: ClientAgence; ligne: LigneAVendre | undefined; retour: 'recu' | 'abandon' | null; relire: () => Promise<void>; euros: (micro: number) => string; lecture: boolean; bloque: boolean; etat: EtatClient; onClose: () => void;
   onFormule: (f: FormuleAgence) => void; onEntrer: () => void; onIa: () => void; onInviter: () => void;
 }) {
   const t = useT();
   const ligne = 'flex flex-wrap items-center justify-between gap-3 py-3';
   return (
-    <Modale titre={c.nom} onClose={onClose} testId="client-fiche">
+    <Modale titre={c.nom} onClose={onClose} testId="client-fiche" aCoteDuPanneau={aCoteDuPanneau}>
       <dl className="divide-y divide-ink-100 text-sm">
         <div className={ligne}>
           <div><dt className="text-xs text-ink-500">{t('Numéro WhatsApp', 'WhatsApp number')}</dt><dd className="text-ink-900">{c.numero === null ? t('Pas encore connecté', 'Not connected yet') : c.numero.numero ?? t('Connecté', 'Connected')}</dd></div>
@@ -485,7 +497,7 @@ function FicheClient({ tenantId, client: c, ligne: ligneAVendre, retour, relire,
             <FormulePayee client={c} />
           </dd>
         </div>
-        {ligneAVendre && <LigneDuClient tenantId={tenantId} client={c} ligne={ligneAVendre} retour={retour} lecture={lecture} bloque={bloque} euros={euros} relire={relire} />}
+        {ligneAVendre && <LigneDuClient tenantId={tenantId} client={c} ligne={ligneAVendre} retour={retour} lecture={lecture} bloque={bloque} aCoteDuPanneau={aCoteDuPanneau} euros={euros} relire={relire} />}
         <div className={ligne} data-testid={`client-ia-${c.id}`}>
           <div>
             <dt className="text-xs text-ink-500">{t('IA, payée par votre crédit', 'AI, paid from your credit')}</dt>

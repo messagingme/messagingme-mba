@@ -7,6 +7,7 @@ import { MbaNotice } from '@/components/MbaNotice';
 import { RefusAgence } from '@/components/RefusAgence';
 import { estPageDePaiement } from '@/lib/api-credit';
 import type { OffreWhatsapp } from '@/lib/api-credit-whatsapp';
+import { annoncerClientRegle } from '@/lib/api-csm';
 import { choisirLigneClient, rechargerLigneClient, type ClientAgence, type LigneAVendre } from '@/lib/api/clients';
 import { dayLabel } from '@/lib/day';
 import { useLocale, useT } from '@/lib/i18n';
@@ -16,7 +17,7 @@ import { useLocale, useT } from '@/lib/i18n';
  * lui (son mois se débite de son crédit) et dont elle recharge les messages avec sa carte. 🔴 Elle se prend AVANT de connecter le numéro : Meta refuse d'y passer un numéro déjà connecté avec une
  * carte. Arrêtée, elle finit le mois payé, puis ce numéro n'envoie plus rien : l'écran le dit avant le clic.
  */
-export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, bloque, euros, relire }: {
+export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, bloque, aCoteDuPanneau, euros, relire }: {
   tenantId: string;
   client: ClientAgence;
   ligne: LigneAVendre;
@@ -25,6 +26,8 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
   /** Agence suspendue ou geste en cours ailleurs : rien ne se modifie. */
   lecture: boolean;
   bloque: boolean;
+  /** La fiche ouverte par le CSM : sa confirmation laisse voir le panneau. */
+  aCoteDuPanneau: boolean;
   euros: (micro: number) => string;
   relire: () => Promise<void>;
 }) {
@@ -43,7 +46,7 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
   const avecSaCarte = connecte && !numeroDessus;
 
   async function choisir(prise: boolean): Promise<void> {
-    const oui = await confirmer(prise ? {
+    const oui = await confirmer({ ...(prise ? {
       titre: t(`Payer les messages de ${c.nom}`, `Pay for the messages of ${c.nom}`),
       message: t(`${prix} HT par mois, débités de votre crédit dès que son numéro est connecté, plus ses messages, que vous rechargez à part. Tout mois entamé est dû. Ce numéro ne pourra pas garder l’application WhatsApp Business.`,
         `${prix} per month, excl. VAT, taken from your credit once their number is connected, plus their messages, which you top up separately. Any month started is due. This number will not be able to keep the WhatsApp Business app.`),
@@ -56,13 +59,15 @@ export function LigneDuClient({ tenantId, client: c, ligne, retour, lecture, blo
         : connecte ? t('Son numéro ne passe pas par elle : elle s’arrête tout de suite, sans rien payer.', 'Their number does not go through it: it stops right away, with nothing to pay.')
         : t('Son numéro n’est pas encore connecté : elle s’arrête tout de suite, sans rien payer.', 'Their number is not connected yet: it stops right away, with nothing to pay.'),
       confirmer: t('Arrêter la ligne de crédit', 'Stop the credit line'),
-    });
+    }), aCoteDuPanneau });
     if (!oui) return;
     setEnCours('choix');
     setErreur(null);
     try {
       await choisirLigneClient(tenantId, c.id, prise);
       await relire();
+      annoncerClientRegle({ client: c.id, formule: null, phrase: prise ? t('C’est confirmé : la ligne de crédit de ce client est prise.', 'Confirmed: this client’s credit line is on.')
+        : t('C’est confirmé : la ligne de crédit de ce client est arrêtée.', 'Confirmed: this client’s credit line is stopped.') });
     } catch (err) {
       setErreur(err);
     } finally {

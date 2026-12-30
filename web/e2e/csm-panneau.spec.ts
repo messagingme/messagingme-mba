@@ -465,6 +465,39 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     });
   }
 
+  for (const [autre, args, relance, modele] of [
+    [true, '{"event":"checkout_abandoned","language":"fr","template":"panier"}', 'Votre autre relance de panier s’éteint', true],
+    [false, '{"event":"checkout_abandoned","language":"fr"}', null, false],
+    [null, '{"event":"checkout_abandoned","language":"fr"}', 'Si l’autre relance de panier est allumée', false],
+  ] as const) {
+    test(`🔴 l’accord d’une relance de panier ne dit que ce qui est vrai : autre relance ${autre}, modèle donné ${modele}`, async ({ page }) => {
+      await monter(page, {
+        depart: seance([client('c1', 'Allumez-la')], { accord: { appel_id: 'a1', outil: 'set_shopify_message', arguments: args, destination: null, raison: 'allumage', objet: 'Panier abandonné (Shopify)', autre_relance: autre } }),
+      });
+      await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+      await page.goto('/accueil');
+      await expect(page.getByTestId('csm-accord')).toContainText('Meta facture chaque envoi');
+      if (relance === null) await expect(page.getByTestId('csm-accord-relance')).toHaveCount(0);
+      else await expect(page.getByTestId('csm-accord-relance')).toContainText(relance);
+      if (modele) await expect(page.getByTestId('csm-accord')).toContainText('Le modèle donné remplace son premier message');
+      else await expect(page.getByTestId('csm-accord')).not.toContainText('modèle');
+    });
+  }
+
+  test('🔴 en anglais, l’accord nomme l’automation en anglais', async ({ page }) => {
+    const accord = (outil: string, objet: string) => ({ appel_id: 'a1', outil, arguments: '{}', destination: null, raison: 'allumage', objet });
+    await monter(page, {
+      depart: seance([client('c1', 'Turn it on')], { accord: accord('set_shopify_message', 'Commande payée (Shopify)') }),
+      apresAccord: seance([client('c1', 'Turn it on')], { accord: { ...accord('set_hubspot_line', 'Rendez-vous, 2 h avant'), appel_id: 'a2' } }),
+    });
+    await page.addInitScript(() => { window.sessionStorage.setItem('mm.csm.ouvert', '1'); window.localStorage.setItem('mba_locale', 'en'); });
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord-objet')).toHaveText('Automation: “Order paid (Shopify)”');
+    await page.getByTestId('csm-accorder').click();
+    // Le nom que l'équipe a écrit reste le sien.
+    await expect(page.getByTestId('csm-accord-objet')).toHaveText('Automation: “Rendez-vous, 2 h avant”');
+  });
+
   test('relecture du lot 8 : sans nom lisible, ou depuis une API d’avant, l’accord s’affiche sans nom', async ({ page }) => {
     const accord = { appel_id: 'a1', outil: 'update_rcs_message', arguments: '{"id":"x"}', destination: null, raison: 'ecrasement' };
     const vu = await monter(page, { depart: seance([client('c1', 'Changez-le')], { accord }), apresAccord: seance([client('c1', 'Changez-le')], { accord: { ...accord, appel_id: 'a2', objet: null } }) });

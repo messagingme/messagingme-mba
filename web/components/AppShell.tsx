@@ -11,8 +11,8 @@ import { LocaleToggle } from './LocaleToggle';
 import { MenuAide } from './MenuAide';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
-import { CSM_OUVRIR_EVENT, CsmOuvrable } from './DemanderAuCsm';
-import { CSM_ECRAN_A_JOUR_EVENT } from '@/lib/api-csm';
+import { CsmOuvrable } from './DemanderAuCsm';
+import { usePanneauCsm } from '@/lib/use-panneau-csm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
 import { AccueilBienvenue } from './AccueilBienvenue';
 import { VisiteConsole } from './VisiteConsole';
@@ -57,26 +57,6 @@ type Tab = 'accueil' | 'perf-synthese' | 'quanti-messages' | 'quanti-couts' | 'q
  * (la coquille se remonte à chaque navigation), mais revient au prochain chargement, puisque rien n'est marqué.
  */
 let bienvenueFermeeIci = false;
-
-/**
- * LE PANNEAU DU CSM OUVERT, d'un écran à l'autre (lot 4 du CSM virtuel) : la coquille se remonte à chaque page, l'état vit
- * dans l'onglet (`sessionStorage`, une commodité : illisible ou bloqué, le panneau reste fermé). La séance, elle, vit au
- * serveur.
- */
-const CLE_CSM_OUVERT = 'mm.csm.ouvert';
-
-function lireCsmOuvert(): boolean {
-  try { return window.sessionStorage.getItem(CLE_CSM_OUVERT) === '1'; } catch { return false; }
-}
-
-function ecrireCsmOuvert(ouvert: boolean): void {
-  try {
-    if (ouvert) window.sessionStorage.setItem(CLE_CSM_OUVERT, '1');
-    else window.sessionStorage.removeItem(CLE_CSM_OUVERT);
-  } catch {
-    // Stockage bloqué : le panneau ne suivra pas d'un écran à l'autre, rien d'autre ne change.
-  }
-}
 
 /** Intervalle de rafraîchissement de la pastille de non-lus. Assez court pour qu'un message vu sur le
  *  téléphone apparaisse vite, assez long pour ne pas marteler l'API depuis toutes les pages. */
@@ -157,32 +137,10 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
   const [bienvenue, setBienvenue] = useState(false);
   /** La visite de la console, lancée par la fenêtre ou par le panneau d'aide (`VISITE_EVENT`). */
   const [visite, setVisite] = useState(false);
-  /** Le panneau du CSM : fermé au premier rendu (le serveur ne lit pas l'onglet), relu dans l'onglet au montage. */
-  const [csmOuvert, setCsmOuvert] = useState(false);
-  useEffect(() => { setCsmOuvert(lireCsmOuvert()); }, []);
   /** La bulle d'aide, ouverte par son bouton rond ou par le menu « Aide » ; le panneau du CSM prend sa place. */
   const [bulleOuverte, setBulleOuverte] = useState(false);
-  const basculerCsm = (ouvert: boolean): void => {
-    ecrireCsmOuvert(ouvert); setCsmOuvert(ouvert); setBulleOuverte(false);
-    if (!ouvert) setAmorceCsm(null); // rouvert plus tard, le panneau ne réécrit pas une demande déjà envoyée
-  };
-  /** Une demande préparée hors du panneau (la carte de l'Accueil, un écran vide) : le panneau s'ouvre, sa saisie déjà écrite. */
-  const [amorceCsm, setAmorceCsm] = useState<{ phrase: string } | null>(null);
-  useEffect(() => {
-    const ouvrir = (e: Event): void => { setAmorceCsm({ phrase: (e as CustomEvent<string>).detail }); basculerCsm(true); };
-    window.addEventListener(CSM_OUVRIR_EVENT, ouvrir);
-    return () => window.removeEventListener(CSM_OUVRIR_EVENT, ouvrir);
-  }, []);
-  /**
-   * La version du contenu de la page : le panneau du CSM la fait monter quand il vient d'écrire l'objet que l'écran
-   * affiche (4.4), et la page, remontée, relit ses données. La coquille et le panneau, eux, restent.
-   */
-  const [versionContenu, setVersionContenu] = useState(0);
-  useEffect(() => {
-    const remonter = (): void => setVersionContenu((v) => v + 1);
-    window.addEventListener(CSM_ECRAN_A_JOUR_EVENT, remonter);
-    return () => window.removeEventListener(CSM_ECRAN_A_JOUR_EVENT, remonter);
-  }, []);
+  const { ouvert: csmOuvert, basculer: basculerCsm, amorce: amorceCsm, version: versionContenu } = usePanneauCsm(session?.tenantId ?? null);
+  useEffect(() => { setBulleOuverte(false); }, [csmOuvert]);
   /**
    * L'OFFRE DE L'ESPACE (lot 6) : `undefined` tant qu'elle n'est pas lue, `null` si elle est inconnue (API plus ancienne,
    * panne), et alors RIEN n'est grisé. Elle ne fait qu'éviter d'ouvrir un écran dont chaque geste serait refusé : la
@@ -444,10 +402,10 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
   // Un parcours « Bien démarrer » lancé (`lancerParcours`) ferme le panneau du CSM : sa carte, masquée sous le panneau,
   // doit se montrer au geste qui la lance. Un guide à la fois ; la séance du CSM reste au serveur.
   useEffect(() => {
-    const fermer = (): void => { ecrireCsmOuvert(false); setCsmOuvert(false); };
+    const fermer = (): void => basculerCsm(false);
     window.addEventListener(GUIDE_EVENT, fermer);
     return () => window.removeEventListener(GUIDE_EVENT, fermer);
-  }, []);
+  }, [basculerCsm]);
 
   // Une agence pilote ses clients depuis sa propre coquille : l'accueil de la console n'est que celui d'un marchand.
   const espaceAgence = enEspaceAgence(vueOffre, session);

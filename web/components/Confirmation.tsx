@@ -89,6 +89,8 @@ export interface DemandeConfirmation {
   message: string;
   /** Le libellé du bouton qui agit (« Supprimer », « Révoquer »…). Défaut : « Confirmer ». */
   confirmer?: string;
+  /** Une question que le CSM a ouverte à côté de son panneau (`Modale`) : son bouton ne prend pas le focus, une touche Entrée destinée au CSM la validerait. */
+  aCoteDuPanneau?: boolean;
 }
 
 type Demander = (d: DemandeConfirmation) => Promise<boolean>;
@@ -140,13 +142,14 @@ export function ConfirmationProvider({ children }: { children: React.ReactNode }
           titre={enCours.titre}
           taille="petite"
           testId="confirmation"
+          aCoteDuPanneau={enCours.aCoteDuPanneau === true}
           onClose={() => enCours.repondre(false)}
           pied={(
             <>
               <Bouton type="button" variante="secondaire" data-testid="confirmation-non" onClick={() => enCours.repondre(false)}>
                 {t('Annuler', 'Cancel')}
               </Bouton>
-              <Bouton type="button" data-testid="confirmation-oui" onClick={() => enCours.repondre(true)} autoFocus>
+              <Bouton type="button" data-testid="confirmation-oui" onClick={() => enCours.repondre(true)} autoFocus={enCours.aCoteDuPanneau !== true}>
                 {enCours.confirmer ?? t('Confirmer', 'Confirm')}
               </Bouton>
             </>

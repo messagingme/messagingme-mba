@@ -411,9 +411,9 @@ export function CanauxServices(p: {
         </Link>
       </div>
       {info && <p data-testid="canaux-info" className="mt-3 rounded-controle bg-succes-50 px-3 py-2 text-xs text-succes-700">{info}</p>}
-      {/* ⚠️ 3 colonnes à partir de `xl` et non de `lg` : la colonne latérale (240 px) apparaît à `lg`, et trois
-          cartes y tomberaient sous 230 px, trop étroites pour une phrase d'état et un interrupteur. */}
-      <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {/* Trois colonnes au plus, et jamais une carte sous 15rem : trop étroite pour un titre et son interrupteur. Compté sur la place
+          RÉELLE, pas sur la fenêtre : le panneau du CSM ouvert prend un tiers d'un écran de 1280 px. */}
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(max(15rem,(100%_-_1.5rem)/3),1fr))] gap-3">
         {rangees.map(({ service, titre, phrase, lien, chiffre, Logo, aTerminer }) => {
           const l = lignes[service];
           const erreur = erreurDe(service);

@@ -39,6 +39,8 @@ export type EntreeCsm =
     go_live?: string | null;
     /** La page de Stripe que l'outil a rendue (lot 12), tant qu'elle existe encore ; absente d'une API d'avant. */
     page_stripe?: string | null;
+    /** Le client que l'agence ouvre par un bouton (`src/csm/console/agence.ts`) ; `csm` : le sien l'attend, `demande` déjà écrite. */
+    client_a_ouvrir?: { id: string; nom: string; csm: boolean; demande: string | null; vers: string | null } | null;
     le: string;
   };
 
@@ -85,6 +87,8 @@ export interface SeanceCsm {
     attestation?: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; absent d'une API d'avant. */
     objet?: string | null;
+    /** La relance de panier que l'appel allume éteint l'autre, allumée aujourd'hui ; `null` illisible, absent d'une API d'avant. */
+    autre_relance?: boolean | null;
   } | null;
   budget: { offert_restant_eur: number; sur_credit: boolean };
   /** L'outil que le prochain pas exécutera, pour dire l'activité en clair ; `null` : le modèle réfléchit. */
@@ -133,6 +137,20 @@ export interface EssaiCsm {
 export const CSM_OUI_EVENT = 'mm:csm-oui';
 /** `refus` : la page du oui a refusé le clic (le code de son refus) ; le serveur relit que rien n'est parti. */
 export type GesteOuiCsm = { go_live_id: string; refus?: RefusDuOui } | { scenario_id: string };
+
+/**
+ * L'agence vient de confirmer ce que SON CSM avait préparé (la formule d'un client, sa ligne de crédit) : la page l'annonce, le panneau
+ * le dit à la séance, à la place de la personne qui l'aurait écrit (`phrase`). Rien n'est transmis pour un geste qu'il n'a pas préparé, ni
+ * une seconde fois. 🔴 La phrase ne porte pas le nom du client : ce client l'écrit, et le CSM la lirait comme une parole de l'agence.
+ */
+export const CSM_CLIENT_REGLE_EVENT = 'mm:csm-client-regle';
+export interface ClientRegleCsm {
+  client: string;
+  /** La formule confirmée ; `null`, sa ligne de crédit. */
+  formule: string | null;
+  phrase: string;
+}
+export const annoncerClientRegle = (g: ClientRegleCsm): void => { window.dispatchEvent(new CustomEvent<ClientRegleCsm>(CSM_CLIENT_REGLE_EVENT, { detail: g })); };
 
 /** Annonce le clic au panneau du CSM, qu'il soit ouvert ou non (il le garde et le transmet dès qu'il peut). */
 export function annoncerOuiAuCsm(geste: GesteOuiCsm): void {

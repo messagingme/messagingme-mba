@@ -21,9 +21,14 @@ import { relireOffre, useOffre } from '@/lib/use-offre';
 import { refusAvantEnvoi, typesAcceptes } from '@/lib/champ-fichier';
 import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
+import { LIBELLES_AUTOMATIONS } from '@/lib/partage/shopify-messages';
+import { LIBELLES_AUTOMATIONS_WOO } from '@/lib/partage/woocommerce-messages';
+import { basculerVers } from '@/lib/basculer';
+import { noterClientOuvert } from '@/lib/espace-agence';
+import { deposerDemandeCsm } from '@/lib/use-panneau-csm';
 import {
-  accorderAuCsm, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, NON_ENREGISTRE,
-  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
+  accorderAuCsm, CSM_CLIENT_REGLE_EVENT, CSM_ECRAN_A_JOUR_EVENT, CSM_ESSAI_EVENT, CSM_OUI_EVENT, ecrireAuCsm, essaiAuCsm, fermerSeanceCsm, lireSeanceCsm, NON_ENREGISTRE,
+  ouiAuCsm, ouvrirSeanceCsm, pasDuCsm, rouvrirSeanceCsm, tunnelAuCsm, type ClientRegleCsm, type EcranCsm, type ElementHistoriqueCsm, type EntreeCsm,
   type EssaiCsm, type EtatActionCsm, type GesteOuiCsm, type SeanceCsm,
 } from '@/lib/api-csm';
 import { Bouton, classesBouton } from '@/components/Bouton';
@@ -62,6 +67,16 @@ const VERBES: Readonly<Record<string, readonly [string, string]>> = {
   lire_faq: ['Je relis la FAQ de Messaging Me', 'Reading the Messaging Me FAQ'],
   lire_regles: ['Je relis les règles de WhatsApp', 'Reading the WhatsApp rules'],
   lire_fiche: ['Je relis la fiche d’aide', 'Reading the help article'],
+  // L'espace d'une agence (2026-12-30) : ses clients et son compte, jamais un réglage chez un client.
+  list_clients: ['Je regarde vos clients', 'Looking at your clients'],
+  create_client: ['Je crée votre client', 'Creating your client'],
+  set_client_ai: ['Je règle l’IA de ce client', 'Setting this client’s AI'],
+  set_client_plan: ['Je prépare le changement de formule', 'Preparing the plan change'],
+  set_client_credit_line: ['Je prépare la ligne de crédit de ce client', 'Preparing this client’s credit line'],
+  top_up_client_credit_line: ['Je prépare la recharge de sa ligne de crédit', 'Preparing the top-up of their credit line'],
+  get_agency_billing: ['Je lis votre compte d’agence', 'Reading your agency account'],
+  get_agency_history: ['Je relis l’historique de vos coûts', 'Reading your cost history'],
+  ouvrir_client: ['Je prépare l’ouverture de ce client', 'Getting this client ready to open'],
   create_scenario: ['Je crée le scénario', 'Creating the scenario'],
   update_scenario: ['Je règle le scénario', 'Adjusting the scenario'],
   simulate_scenario: ['Je teste le scénario', 'Testing the scenario'],
@@ -395,8 +410,8 @@ const ECRASEMENT_DE_FICHES: readonly [string, string] = [
 const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
   // Parité des deux CSM, lot 10 : ce clic tient lieu de la page du oui des autres automations.
   allumage: [
-    'Avec ce réglage, ce message automatique est allumé : il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi. Un modèle donné remplace son premier message. Il attend votre accord :',
-    'With this setting, this automatic message is on: it then goes out by itself to your customers, at each event, and Meta charges for each send. A template given replaces its first message. It waits for your consent:',
+    'Avec ce réglage, ce message automatique est allumé : il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi. Il attend votre accord :',
+    'With this setting, this automatic message is on: it then goes out by itself to your customers, at each event, and Meta charges for each send. It waits for your consent:',
   ],
   attestation: [
     'Ce réglage enregistre, en votre nom, l’attestation que les clients de votre boutique ont accepté vos messages WhatsApp, offres comprises, sans allumer de message. Pour WooCommerce, ses messages standard partent alors en validation chez Meta. Il attend votre accord :',
@@ -414,6 +429,11 @@ const PHRASES_DACCORD: Readonly<Record<string, readonly [string, string]>> = {
     'Transcribing this voice message is paid from your workspace’s AI credit, unless it is already transcribed (a translation into another language is paid on top). It waits for your consent:',
   ],
 };
+/** Le même allumage, quand l'appel donne un modèle : il remplace le premier message. */
+const ALLUMAGE_AVEC_MODELE: readonly [string, string] = [
+  'Avec ce réglage, ce message automatique est allumé : il part ensuite tout seul à vos clients, à chaque événement, et Meta facture chaque envoi. Le modèle donné remplace son premier message. Il attend votre accord :',
+  'With this setting, this automatic message is on: it then goes out by itself to your customers, at each event, and Meta charges for each send. The template given replaces its first message. It waits for your consent:',
+];
 /** Rendre le numéro fourni à la fin de la formule Pro (raison `abonnement`, lot 12) ; le garder se dit avec son prix (`numeroGarde`). */
 const NUMERO_RENDU: readonly [string, string] = [
   'Votre numéro fourni sera rendu à la fin de votre formule Pro : ses envois seront coupés, puis il sera libéré 7 jours après. Ce choix se change tant que la formule court. Il attend votre accord :',
@@ -432,13 +452,49 @@ const numeroGarde = (prix: string): readonly [string, string] => [
   `Your provided number will be kept when your Pro plan ends: it will then cost ${prix} excl. VAT a month, on the same card. This choice waits for your consent:`,
 ];
 
+/** L'IA que le CSM d'une agence donnerait à un client : son montant, ou sans limite. */
+function iaDuClient(args: string): readonly [string, string] {
+  let budget: unknown;
+  try { budget = (JSON.parse(args) as { ai_budget_eur?: unknown }).ai_budget_eur; } catch { /* des arguments coupés : le détail les montre */ }
+  return typeof budget === 'number' ? [
+    `Ce client aura une IA avec ${budget} € de budget, pris sur votre crédit à mesure qu’elle répond. Ce réglage attend votre accord :`,
+    `This client will have an AI with a budget of €${budget}, taken from your credit as it answers. This setting waits for your consent:`,
+  ] : [
+    'Ce client aura une IA sans limite de budget, payée par votre crédit à mesure qu’elle répond. Ce réglage attend votre accord :',
+    'This client will have an AI with no budget limit, paid from your credit as it answers. This setting waits for your consent:',
+  ];
+}
+
 /** La phrase d'un accord. */
 function phraseDAccord({ raison, outil, arguments: args }: NonNullable<SeanceCsm['accord']>, devise: Devise): readonly [string, string] {
   // Relecture du lot 7 : l'action en masse de la console fait cliquer ; le CSM n'écrase ni ne vide rien de lui-même.
   if (raison === 'ecrasement') return (Object.hasOwn(ECRASEMENTS, outil) ? ECRASEMENTS[outil] : undefined) ?? ECRASEMENT_DE_FICHES;
   if (raison === 'allumage' && Object.hasOwn(ALLUMAGES, outil)) return ALLUMAGES[outil]!;
+  if (raison === 'allumage' && args.includes('"template":')) return ALLUMAGE_AVEC_MODELE;
+  if (raison === 'cout' && REGLENT_L_IA_D_UN_CLIENT.has(outil)) return iaDuClient(args);
   if (raison === 'abonnement') return args.includes('"rendre":true') ? NUMERO_RENDU : numeroGarde(prixEn(TARIFS_HT[devise].numero.mois, devise));
   return (raison !== undefined && Object.hasOwn(PHRASES_DACCORD, raison) ? PHRASES_DACCORD[raison] : undefined) ?? ACCORD_APRES_LECTURE;
+}
+
+/** L'automation d'une boutique que l'accord nomme, dans la langue de l'écran : l'API en donne le libellé français (`NOMS_ACTUELS`, `src/csm/console/executeur.ts`). */
+function nomDeLAutomation(objet: string, t: (fr: string, en?: string) => string): string {
+  const [, fr, boutique] = /^(.+) \((Shopify|WooCommerce)\)$/.exec(objet) ?? [];
+  const libelle = Object.values<readonly [string, string]>(boutique === 'Shopify' ? LIBELLES_AUTOMATIONS : LIBELLES_AUTOMATIONS_WOO).find((l) => l[0] === fr);
+  return libelle === undefined ? objet : `${t(libelle[0], libelle[1])} (${boutique})`;
+}
+
+/** Chez une agence, l'accord d'un coût porte sur l'IA d'un client (`donneUneIa`, `src/csm/console/fil.ts`), qu'il nomme. */
+const REGLENT_L_IA_D_UN_CLIENT: ReadonlySet<string> = new Set(['create_client', 'set_client_ai']);
+/** Ce que le CSM d'une agence prépare sur la page « Clients » et que la personne confirme : son écran s'ouvre comme par `emmener`. */
+const A_CONFIRMER_CHEZ_L_AGENCE: ReadonlySet<string> = new Set(['set_client_plan', 'set_client_credit_line']);
+/** Le CSM a-t-il préparé ce que la personne vient de confirmer (ce client, cette formule ou sa ligne de crédit), sans le savoir déjà ? */
+function attendLaConfirmation(fil: readonly EntreeCsm[], g: ClientRegleCsm): boolean {
+  const i = fil.findLastIndex((x) => {
+    if (x.role !== 'outil' || !A_CONFIRMER_CHEZ_L_AGENCE.has(x.outil) || x.erreur || typeof x.emmener !== 'string') return false;
+    const p = new URL(x.emmener, window.location.origin).searchParams;
+    return p.get('client') === g.client && p.get('formule') === g.formule;
+  });
+  return i >= 0 && !fil.slice(i + 1).some((x) => x.role === 'client' && x.texte === g.phrase);
 }
 
 /**
@@ -709,7 +765,9 @@ const EN_ATTENTE: {
   essai: { e: EssaiCsm; le: number } | null; etape: EtapeAffichee | null; etapeTransmise: string | null; prevenir: (() => void) | null;
   /** Le dernier clic sur un bouton que le CSM a pu préparer (lot 6) : la page du oui, ou le « Publier » d'un scénario. */
   oui: { g: GesteOuiCsm; le: number } | null;
-} = { essai: null, etape: null, etapeTransmise: null, prevenir: null, oui: null };
+  /** Ce que l'agence vient de confirmer pour un client (`CSM_CLIENT_REGLE_EVENT`). */
+  regle: { g: ClientRegleCsm; le: number } | null;
+} = { essai: null, etape: null, etapeTransmise: null, prevenir: null, oui: null, regle: null };
 const ESSAI_ATTENTE_MAX_MS = 10 * 60_000;
 /**
  * Une étape ne part qu'une fois l'écran posé (essai 372) : sans annonce nouvelle pendant ce délai. Un bouton qui en
@@ -730,6 +788,10 @@ if (typeof window !== 'undefined') {
     const d = (ev as CustomEvent<GesteOuiCsm | undefined>).detail;
     if (d === undefined) return;
     EN_ATTENTE.oui = { g: d, le: Date.now() };
+    EN_ATTENTE.prevenir?.();
+  });
+  window.addEventListener(CSM_CLIENT_REGLE_EVENT, (ev) => {
+    EN_ATTENTE.regle = { g: (ev as CustomEvent<ClientRegleCsm>).detail, le: Date.now() };
     EN_ATTENTE.prevenir?.();
   });
   window.addEventListener(CSM_TUNNEL_EVENT, (ev) => {
@@ -798,8 +860,10 @@ function estLEcranAffiche(adresse: string): boolean {
   }
 }
 
-export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
+export function PanneauCsm({ tenantId, agence = false, ecranCle, amorce, onFermer }: {
   tenantId: string;
+  /** L'espace d'une agence : son CSM s'occupe de ses clients et de son compte (`src/csm/console/agence.ts`). */
+  agence?: boolean;
   ecranCle: string;
   /** Une demande préparée par l'écran (`DemanderAuCsm`) : écrite dans la saisie, jamais envoyée à la place de la personne. */
   amorce: { phrase: string } | null;
@@ -1050,7 +1114,7 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
       // s'entourait plus).
       // La page Offre et la barre gardent l'offre une minute : un essai ouvert ou un numéro rendu s'y lirait tel qu'avant (lot 12).
       if (!e.erreur && e.emmener?.startsWith(CHEMIN_CSM.offre)) void relireOffre(tenantId);
-      const demande = e.outil === 'emmener' || e.outil === 'montrer';
+      const demande = e.outil === 'emmener' || e.outil === 'montrer' || A_CONFIRMER_CHEZ_L_AGENCE.has(e.outil);
       const large = window.innerWidth >= LARGEUR_GUIDAGE_MIN;
       const montrable = demande || (large && !pageModifiee());
       const ailleurs = typeof e.emmener === 'string' && !memeAdresse(e.emmener);
@@ -1240,6 +1304,16 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
       });
       return;
     }
+    // La formule ou la ligne de crédit confirmée par l'agence : dite à la séance comme la personne l'aurait écrite, si le CSM l'attendait.
+    const regle = EN_ATTENTE.regle;
+    if (regle !== null && (Date.now() - regle.le > ESSAI_ATTENTE_MAX_MS || !attendLaConfirmation(s.fil, regle.g))) EN_ATTENTE.regle = null;
+    else if (regle !== null && s.accord === null) {
+      EN_ATTENTE.regle = null;
+      void aLaSeance(() => ecrireAuCsm(tenantId, s.id, regle.g.phrase, ecran()), false, (err) => {
+        if (codeDuRefus(err) === 'occupee' && EN_ATTENTE.regle === null) EN_ATTENTE.regle = regle;
+      });
+      return;
+    }
     // L'étape d'une page qu'on n'affiche plus est périmée (relecture de la 4.5 : la page parcourue seule, puis l'Inbox, et
     // l'écran du numéro retenu par une saisie, l'étape partait quand même) ; la page la réannonce à sa réouverture.
     if (EN_ATTENTE.etape !== null && window.location.pathname !== PAGE_DU_TUNNEL) EN_ATTENTE.etape = null;
@@ -1281,6 +1355,21 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
     EN_ATTENTE.prevenir = prevenir;
     return () => { if (EN_ATTENTE.prevenir === prevenir) EN_ATTENTE.prevenir = null; };
   }, []);
+
+  /** Le client dont l'espace s'ouvre : la session change, la page se recharge ; son CSM l'attend, la demande écrite. */
+  const [entree, setEntree] = useState<string | null>(null);
+  const ouvrirLeClient = async (c: NonNullable<Extract<EntreeCsm, { role: 'outil' }>['client_a_ouvrir']>) => {
+    setEntree(c.id);
+    noterClientOuvert({ agence: tenantId, client: c.id, nom: c.nom });
+    if (c.csm) deposerDemandeCsm(c.id, c.demande ?? '');
+    try {
+      await basculerVers(tenantId, c.id, c.vers === '/connecter-whatsapp' ? c.vers : undefined);
+    } catch (err) {
+      if (!vivant.current) return;
+      setEntree(null);
+      setErreur({ texte: err instanceof Error && err.message ? err.message : t('L’espace ne s’est pas ouvert : réessayez.', 'The workspace did not open: try again.'), action: null });
+    }
+  };
 
   const nouvelleSeance = async () => {
     try {
@@ -1410,7 +1499,7 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
           {seance && (
             <p className="text-xs text-ink-500" data-testid="csm-budget">
               {seance.budget.sur_credit
-                ? t('Sur votre crédit IA', 'On your AI credit')
+                ? agence ? t('Sur votre crédit', 'On your credit') : t('Sur votre crédit IA', 'On your AI credit')
                 : t(`Accompagnement offert : ${seance.budget.offert_restant_eur.toFixed(2).replace('.', ',')} € restants`,
                   `Free guidance: €${seance.budget.offert_restant_eur.toFixed(2)} left`)}
             </p>
@@ -1484,7 +1573,9 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 text-sm" data-testid="csm-fil">
         {seance && seance.fil.length === 0 && (
           <p className="text-ink-500">
-            {t('Dites en une phrase ce que vous voulez mettre en place sur WhatsApp : je regarde votre espace, je vous propose des solutions, puis je les construis avec vous. Je suis une IA : relisez ce que je propose avant de le mettre en ligne.',
+            {agence ? t('Dites en une phrase ce que vous voulez faire : je crée vos clients, je prépare leur formule et je vous guide jusqu’à leur premier message. Je suis une IA : relisez ce que je propose avant de confirmer.',
+              'Say in one sentence what you want to do: I create your clients, prepare their plan and guide you to their first message. I am an AI: review what I suggest before confirming.')
+              : t('Dites en une phrase ce que vous voulez mettre en place sur WhatsApp : je regarde votre espace, je vous propose des solutions, puis je les construis avec vous. Je suis une IA : relisez ce que je propose avant de le mettre en ligne.',
               'Say in one sentence what you want to set up on WhatsApp: I look at your workspace, suggest solutions, then build them with you. I am an AI: review what I suggest before putting it live.')}
           </p>
         )}
@@ -1554,7 +1645,7 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
                 <Icone nom={montreUnBouton(e) ? 'voir' : e.erreur ? 'attention' : e.etat === 'fait' ? 'valide' : 'chrono'} taille="petite" />
                 <span>{libelleDeLaLigne(e, t)}</span>
                 {e.etat === 'refuse' && <span>{t('(refusé)', '(refused)')}</span>}
-                {aJour.has(e.id) && <span data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
+                {aJour.has(e.id) && <span className="whitespace-nowrap" data-testid="csm-ecran-a-jour">{t('· écran à jour', '· screen updated')}</span>}
                 {lien && cible === null && <Link href={lien} className="text-brand-700 underline">{t('voir', 'view')}</Link>}
                 {/* « voir » y ramène, l'élément entouré et la flèche tirée de cette ligne, comme au moment de l'action. */}
                 {lien && cible !== null && (
@@ -1568,6 +1659,13 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
                 <a href={rendezVous} target="_blank" rel="noopener noreferrer" data-testid="csm-rendez-vous" className={`self-start ${classesBouton('principal', 'petite')}`}>
                   {t(LIBELLE_RENDEZ_VOUS.fr, LIBELLE_RENDEZ_VOUS.en)}
                 </a>
+              )}
+              {/* L'agence entre chez un client d'un clic, jamais seule. */}
+              {e.client_a_ouvrir && (
+                <Bouton taille="petite" enCours={entree === e.client_a_ouvrir.id} disabled={entree !== null}
+                  onClick={() => void ouvrirLeClient(e.client_a_ouvrir!)} data-testid="csm-ouvrir-client">
+                  {t(`Ouvrir ${e.client_a_ouvrir.nom}`, `Open ${e.client_a_ouvrir.nom}`)}
+                </Bouton>
               )}
               {/* Lot 12 : la page de Stripe que l'outil a rendue, en bouton : son adresse ne se recopie pas dans le texte. */}
               {pageStripe && (
@@ -1607,17 +1705,20 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
           {typeof seance.accord.objet === 'string' && (
             <p className="mt-1 break-words font-medium text-ink-900" data-testid="csm-accord-objet">
               {MESSAGES_AUTOMATIQUES.has(seance.accord.outil)
-                ? t(`Automation : « ${seance.accord.objet} »`, `Automation: “${seance.accord.objet}”`)
+                ? t(`Automation : « ${nomDeLAutomation(seance.accord.objet, t)} »`, `Automation: “${nomDeLAutomation(seance.accord.objet, t)}”`)
                 : seance.accord.outil === 'set_channel_link'
                   // Un lien de chaîne n'a pas de nom : sa phrase le désigne, à l'écran aussi (lot 11).
                   ? t(`Phrase du lien : « ${seance.accord.objet} »`, `Link phrase: “${seance.accord.objet}”`)
+                  : REGLENT_L_IA_D_UN_CLIENT.has(seance.accord.outil) ? t(`Client : « ${seance.accord.objet} »`, `Client: “${seance.accord.objet}”`)
                   : t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
             </p>
           )}
-          {/* Les deux relances du panier sont exclusives (Julien, 2026-11-20). */}
-          {seance.accord.outil === 'set_shopify_message' && seance.accord.raison === 'allumage' && seance.accord.arguments.includes('checkout_abandoned') && (
+          {/* Les deux relances du panier sont exclusives (Julien, 2026-11-20) : dit si l'autre est allumée, ou si on ne le sait pas. */}
+          {seance.accord.outil === 'set_shopify_message' && seance.accord.raison === 'allumage' && seance.accord.arguments.includes('checkout_abandoned')
+            && seance.accord.autre_relance !== false && (
             <p className="mt-1 text-ink-900" data-testid="csm-accord-relance">
-              {t('Si l’autre relance de panier est allumée, elle s’éteint.', 'If the other checkout reminder is on, it turns off.')}
+              {seance.accord.autre_relance === true ? t('Votre autre relance de panier s’éteint : une seule part à la fois.', 'Your other checkout reminder turns off: only one goes out at a time.')
+                : t('Si l’autre relance de panier est allumée, elle s’éteint.', 'If the other checkout reminder is on, it turns off.')}
             </p>
           )}
           {/* 🔴 L'attestation du marchand que l'appel enregistre EN PLUS de ce qu'il fait ; seule, la phrase d'accord la dit. */}
@@ -1651,7 +1752,9 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
       {erreur && (
         <div className="border-t border-danger-200 bg-danger-50 px-4 py-2 text-sm text-danger-700" data-testid="csm-erreur">
           <p>{erreur.texte}</p>
-          {erreur.action === 'credit' && <Link href="/offre?tab=credit" className="font-medium underline">{t('Recharger le crédit IA', 'Top up the AI credit')}</Link>}
+          {erreur.action === 'credit' && (agence
+            ? <Link href="/agence#credit" className="font-medium underline">{t('Recharger mon crédit', 'Top up my credit')}</Link>
+            : <Link href="/offre?tab=credit" className="font-medium underline">{t('Recharger le crédit IA', 'Top up the AI credit')}</Link>)}
           {erreur.action === 'reprendre' && seance && (
             <button type="button" className="font-medium underline" onClick={() => void avancer(seance.id)}>{t('Réessayer', 'Retry')}</button>
           )}
@@ -1661,7 +1764,8 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
         </div>
       )}
 
-      <div className="flex items-center border-t border-ink-200 px-4 pt-2">
+      {/* La médiathèque d'une agence ne sert aucun de ses clients : chacun a la sienne. */}
+      {!agence && <div className="flex items-center border-t border-ink-200 px-4 pt-2">
         <button type="button" onClick={() => fichierRef.current?.click()} disabled={!seance || travaille || !seance.ouverte || depot}
           className="inline-flex items-center gap-1 rounded-controle text-xs font-medium text-brand-700 hover:text-brand-800 disabled:cursor-default disabled:text-ink-400"
           data-testid="csm-mediatheque">
@@ -1675,8 +1779,8 @@ export function PanneauCsm({ tenantId, ecranCle, amorce, onFermer }: {
             ev.target.value = '';
             if (f) void deposer(f);
           }} />
-      </div>
-      <form className="flex gap-2 px-4 pb-3 pt-2" onSubmit={(ev) => { ev.preventDefault(); void envoyer(); }}>
+      </div>}
+      <form className={`flex gap-2 px-4 pb-3 pt-2${agence ? ' border-t border-ink-200' : ''}`} onSubmit={(ev) => { ev.preventDefault(); void envoyer(); }}>
         <textarea
           ref={saisie}
           value={texte}
