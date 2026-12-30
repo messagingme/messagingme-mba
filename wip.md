@@ -18,13 +18,18 @@
 | CI | lue job par job sur `gh run view <id> --json jobs`, jamais sur le code de sortie du watch ; un rouge `toomanyrequests` (Docker Hub) n'a rien vérifié ; un rouge `unauthorized` sur la connexion à Docker Hub = jeton expiré ou révoqué, ou secret absent (CLAUDE.md) |
 | Le récit | les lots déployés sont sortis de ce fichier le 2026-10-10, texte d'origine, vers [docs/JOURNAL-TECHNIQUE.md](docs/JOURNAL-TECHNIQUE.md) ; les essais dus vivent dans `docs/prive/ESSAIS-REELS.md`, les restes dans [todo.md](todo.md) |
 
-## PLUSIEURS NUMÉROS SOUS UNE FORMULE (LOT 1 EN PRODUCTION LE 2026-12-29 ; LOTS 2 À 6 À FAIRE)
+## PLUSIEURS NUMÉROS SOUS UNE FORMULE (LOT 1 EN PRODUCTION LE 2026-12-29 ; LOT 2 EN COURS)
 
 Solo 2 numéros, Pro 4, Business 10 : une connexion d'IA et une clé pour tous, un espace par numéro (spec
 `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, six lots). Le lot 1 pose le compte, sa formule, son équipe et le gel
 des numéros en trop, sans rien de visible : aucun geste ne compose encore de compte (`documentation.md`, « Le compte » ; récit au journal).
-Reste :
-- le lot 2 (les limites comptées au compte, le geste `/ops` qui réunit des espaces), avec ses préalables écrits dans `todo.md`.
+Le lot 2 part en trois livraisons (plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`) :
+- **A, les limites comptées au compte** : écrite et relue ; sans effet tant qu'aucun compte n'existe, chaque espace seul garde ses chiffres ;
+- **B, les gardes du premier compte** (le code public du numéro gelé, les accès tenus par le compte, l'essai et les achats une fois par
+  compte, la conservation) : à faire, ses points sont dans `todo.md` ;
+- **C, le geste `/ops`** qui rattache et détache un espace, son écran, puis l'essai réel sur deux espaces de test.
+
+Restent ensuite les lots 3 à 6 de la spec.
 
 ## UNE IA PRÉVENUE À CHAQUE MESSAGE REÇU (EN PRODUCTION, OUVERT À LA SANDBOX SEULE)
 

@@ -30,6 +30,7 @@ class FauxWidgets {
   async lister(tenantId: string): Promise<WidgetRow[]> {
     return tenantId === T ? [...this.lignes.values()].map((w) => structuredClone(w)) : [];
   }
+  async compter(tenantId: string): Promise<number> { return (await this.lister(tenantId)).length; }
   async creer(): Promise<WidgetRow> { throw new Error('creer : ne devrait pas être appelée'); }
   async modifier(): Promise<WidgetRow | null> { throw new Error('modifier : ne devrait pas être appelée'); }
   async supprimer(tenantId: string, id: string): Promise<boolean> {

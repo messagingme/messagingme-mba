@@ -8282,6 +8282,30 @@ sa formule. Aucune route ni aucun outil n'écrit `compte_id`.
   espace ajouté, un accès tenu par le compte (`users.membre_du_compte`), créé, désactivé et remis à son rôle dans la transaction qui
   change l'équipe du principal, sous un verrou `for no key update` de la ligne du principal. Ces accès n'occupent aucune place de
   l'offre (`OCCUPE_UNE_PLACE_SQL`).
+- 🔴 **LES LIMITES DE LA FORMULE SE COMPTENT AU COMPTE** (lot 2). Une limite est un stock, un flux ou un réglage, et
+  `tests/comptes-limites-inventaire.test.ts` classe chaque clé de `Limites` : une limite ajoutée à la grille sans classement, un
+  comptage remis par espace ou un refus posé dans un fichier de plus le rendent rouge.
+  - **Ce que compte un espace** : `ESPACES_COMPTES_SQL` (`src/comptes/sql.ts`), les numéros SERVIS de son compte
+    (`ESPACES_SERVIS_SQL`, la règle du gel dérivée de `DROITS`) et lui-même s'il est gelé. Un numéro gelé ne prend donc la place
+    d'aucun numéro servi. C'est un tableau d'uuid, toujours lu par `tenant_id = any(...)` : la forme `in (sous-requête)` fait
+    balayer la table entière (mesuré sur `contacts`). Les stocks additionnent sur lui : fiches, automations, adresses de webhook,
+    abonnements d'une IA, clés d'API, médiathèque, widgets, tableaux.
+  - **Les fiches** : le mur compte celles du compte (`FICHES_DU_COMPTE_SQL`, `src/crm/contact-store.pg.ts`), les packs et les
+    réglages de `/ops` se lisent sur le principal. « Connu ou nouveau », le remplacement du plus ancien et la purge restent dans le
+    numéro qui reçoit : une personne connue de deux numéros est deux fiches.
+  - **Les personnes** : `PERSONNES_COMPTEES_SQL` (`src/offres/membres.ts`). Une personne (son adresse, sans casse) compte une fois
+    dans le compte, celles du principal d'abord, puis par numéro dans l'ordre de son ajout ; la place à l'invitation
+    (`verifierPlaceMembre`) et le rang du gel (`PgUserStore.rangMembre`) lisent ce texte. Un accès tenu par le compte a le rang de
+    sa personne : au-delà de la formule dans le principal, elle l'est dans tous ses numéros.
+  - **Les flux** : la clé de chaque compteur de `compteurs_debit` d'une limite porte le principal (`compteDe`,
+    `src/comptes/compte.ts` ; `LimitesApiOffre.compte`) : modèles du mois, suppressions du jour, fenêtres d'appels, quotas du jour.
+    Le réglage de `/ops` (`api_plafond_*`, `api_quota_*`) est celui du principal, et `PUT /ops/plafond-api/:tenantId` refuse un
+    numéro ajouté. Le plancher des premières heures suit la création du principal. Restent par ESPACE les protections qui ne sont
+    pas des limites de formule (`usage-espace|`, `refus-rendus|`, les opérations lourdes).
+  - **Ce qui se dit une fois par compte se dit au principal** : l'alerte « espace plein » (`pourLeCompte`), les e-mails de limite
+    (`sansLesNumerosAjoutes`), l'usage de la vue de l'offre et de `get_plan` (`PgOffresStore.usage`), que lisent aussi le retrait
+    d'un siège et d'un pack.
+  - **Le cache des offres** oublie tout le compte d'un coup (`OffresEnCache.invalider`).
 
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 

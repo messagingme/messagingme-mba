@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { ESPACES_COMPTES_SQL } from '../comptes/sql';
 import type { SourceOffres } from '../offres/offre.pg';
 import type { Offre } from '../offres/offres';
 import { LimiteOffreError } from '../offres/refus';
@@ -70,7 +71,7 @@ export class PgWorkflowReportStore {
         : await this.pool.query<Ligne>(
             `insert into workflow_reports (tenant_id, workflow_id, name, mesures)
              select $1::uuid, $2::uuid, $3::text, $4::jsonb
-              where $5::int is null or (select count(*) from workflow_reports where tenant_id = $1::uuid) < $5::int
+              where $5::int is null or (select count(*) from workflow_reports where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')})) < $5::int
              returning id, workflow_id, name, mesures, updated_at`,
             [...params, limite?.max ?? null],
           );

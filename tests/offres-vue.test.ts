@@ -425,4 +425,23 @@ describe('le plafond d’appels du jour dans la vue (plan du 2026-12-27)', () =>
     const v = await avecAppels('pro', async () => { lus += 1; return 99; })('t1');
     expect([v.limites.appelsJour, v.usage.appelsJour, lus]).toEqual([null, null, 0]);
   });
+
+});
+
+describe('la vue de l’offre d’un numéro ajouté à un compte (lot 2 des comptes)', () => {
+  it('🔴 les appels du jour sont ceux du COMPTE : le compteur se lit sur le principal', async () => {
+    const lus: string[] = [];
+    const de = (compte?: { principalId: string; ajoute: boolean }) => creerVueOffre({
+      offres: { offreDe: async () => ({ offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null, ...(compte ? { compte } : {}) }) },
+      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), appelsDuJour: async (t) => { lus.push(t); return 7; },
+      modelesDuMois: { etatDuMois: async () => null }, proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: true,
+      packsContactsEnVente: true, abonnement: async () => null, ongletCreditWhatsapp: async () => false,
+      devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
+    });
+    expect((await de({ principalId: 'P', ajoute: true })('B')).usage.appelsJour).toBe(7);
+    // Un espace seul, ou une offre sans compte : son propre compteur, comme avant.
+    await de({ principalId: 'S', ajoute: false })('S');
+    await de()('X');
+    expect(lus).toEqual(['P', 'S', 'X']);
+  });
 });

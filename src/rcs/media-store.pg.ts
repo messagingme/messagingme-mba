@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { COMPTE_DE_SQL, ESPACES_COMPTES_SQL } from '../comptes/sql';
 import type { Readable } from 'node:stream';
 import type { Pool, PoolClient } from 'pg';
 import { EXTENSION, type MimeFichier } from '../medias/fichier';
@@ -98,8 +99,8 @@ export class PgRcsMediaStore {
     if (magasin === null) return this.inscrire(tenantId, input, quota, null, empreinte);
     if (quota !== null) {
       const { rows } = await this.pool.query<{ occupation: string; doublon: boolean | null }>(
-        `select coalesce(sum(taille), 0)::text as occupation, bool_or(empreinte = $2) as doublon
-           from rcs_media where tenant_id = $1 and supprime_le is null`,
+        `select coalesce(sum(taille), 0)::text as occupation, bool_or(tenant_id = $1 and empreinte = $2) as doublon
+           from rcs_media where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and supprime_le is null`,
         [tenantId, empreinte],
       );
       if (!rows[0]?.doublon && Number(rows[0]?.occupation ?? 0) + input.bytes.length > quota) {
@@ -135,7 +136,7 @@ export class PgRcsMediaStore {
     empreinte: string,
   ): Promise<{ media: RcsMediaResume; existant: boolean }> {
     return enTransaction(this.pool, async (client) => {
-      await client.query(`select pg_advisory_xact_lock(hashtext('rcs_media:' || $1))`, [tenantId]);
+      await client.query(`select pg_advisory_xact_lock(hashtext('rcs_media:' || ${COMPTE_DE_SQL('$1::uuid')}::text))`, [tenantId]);
       const deja = await client.query<Ligne>(
         `select id, code, mime, taille, nom, created_at from rcs_media
           where tenant_id = $1 and empreinte = $2 and supprime_le is null
@@ -145,7 +146,7 @@ export class PgRcsMediaStore {
       if (deja.rows[0]) return { media: resume(deja.rows[0]), existant: true };
       if (quota !== null) {
         const occ = await client.query<{ n: string }>(
-          'select coalesce(sum(taille), 0)::text as n from rcs_media where tenant_id = $1 and supprime_le is null',
+          `select coalesce(sum(taille), 0)::text as n from rcs_media where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and supprime_le is null`,
           [tenantId],
         );
         if (Number(occ.rows[0]!.n) + input.bytes.length > quota) throw new LimiteOffreError(tenantId, 'stockageOctets', quota);
@@ -170,10 +171,13 @@ export class PgRcsMediaStore {
     return rows.map(resume);
   }
 
-  /** Le poids des fichiers vivants de l'espace, en octets : ce que le quota compte. */
+  /**
+   * Le poids des fichiers vivants du COMPTE de l'espace, en octets : ce que le quota compte (lot 2 des comptes,
+   * `ESPACES_COMPTES_SQL`). Le dépôt et la suppression se font sous le verrou du principal, puisque le quota est le sien.
+   */
   async occupation(tenantId: string): Promise<number> {
     const { rows } = await this.pool.query<{ n: string }>(
-      'select coalesce(sum(taille), 0)::text as n from rcs_media where tenant_id = $1 and supprime_le is null',
+      `select coalesce(sum(taille), 0)::text as n from rcs_media where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and supprime_le is null`,
       [tenantId],
     );
     return Number(rows[0]!.n);
@@ -214,7 +218,7 @@ export class PgRcsMediaStore {
    */
   async supprimer(tenantId: string, code: string): Promise<IssueSuppression> {
     const issue = await enTransaction(this.pool, async (client): Promise<IssueSuppression> => {
-      await client.query(`select pg_advisory_xact_lock(hashtext('rcs_media:' || $1))`, [tenantId]);
+      await client.query(`select pg_advisory_xact_lock(hashtext('rcs_media:' || ${COMPTE_DE_SQL('$1::uuid')}::text))`, [tenantId]);
       const vivant = await client.query('select 1 from rcs_media where tenant_id = $1 and code = $2 and supprime_le is null', [tenantId, code]);
       if (vivant.rowCount === 0) return { issue: 'introuvable' } as const;
       const utilisations = await this.utilisations(tenantId, code, client);

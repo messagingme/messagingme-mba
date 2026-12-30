@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { COMPTE_DE_SQL, ESPACES_COMPTES_SQL } from '../comptes/sql';
 import { randomUUID } from 'node:crypto';
 import { prefixeE164 } from './phone';
 import { enTransaction } from '../db/transaction';
@@ -271,6 +272,15 @@ export function ficheActive(alias: string): string {
 const FICHE_ACTIVE = ficheActive('x');
 
 /**
+ * 🔴 LES FICHES QUE COMPTE LA LIMITE DE CONTACTS (lot 2 des comptes) : les fiches actives des numéros servis du compte de
+ * l'espace `$1`, et les siennes s'il est gelé (`ESPACES_COMPTES_SQL`). La limite est celle du compte : un numéro plein de
+ * fiches remplit le mur de tous les autres. Pour un espace seul, ce sont ses fiches, par le même index qu'avant
+ * (`tenant_id = any(...)`, mesuré le 2026-12-30). « Connu » et « nouveau », eux, se lisent dans le numéro : une personne
+ * connue de deux numéros compte deux fois (décision de Julien du 2026-12-29).
+ */
+const FICHES_DU_COMPTE_SQL = `(select count(*) from contacts x where x.tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and ${FICHE_ACTIVE})`;
+
+/**
  * 🔴 LES CONTACTS SANS MESSAGE DEPUIS X JOURS (décision de Julien du 2026-12-07, plan
  * `docs/superpowers/plans/2026-12-07-contacts-inactifs.md`) : les fiches actives de l'espace `$1`, créées il y a plus de X
  * jours, dont aucune conversation n'a de message (reçu ou envoyé : une campagne écrit dans la conversation) depuis X jours.
@@ -434,7 +444,7 @@ export class PgContactStore implements ContactStore {
     const limite = await this.limiteContacts(tenantId);
     if (limite === null) return;
     const r = await q.query<{ crees: number; nouveaux: number; remplacer: boolean | null }>(
-      `select (select count(*) from contacts x where x.tenant_id = $1 and ${FICHE_ACTIVE})::int as crees,
+      `select ${FICHES_DU_COMPTE_SQL}::int as crees,
               (select count(*) from unnest($2::text[]) as p(numero)
                 where not exists (select 1 from contacts x
                                   where x.tenant_id = $1 and x.phone_e164 = p.numero and ${FICHE_ACTIVE}))::int as nouveaux,
@@ -464,7 +474,7 @@ export class PgContactStore implements ContactStore {
   }> {
     const limite = this.limiteContacts ? await this.limiteContacts(tenantId) : null;
     const r = await this.pool.query<{ comptees: number; presents: string[] | null; remplacer: boolean | null }>(
-      `select (select count(*) from contacts x where x.tenant_id = $1 and ${FICHE_ACTIVE})::int as comptees,
+      `select ${FICHES_DU_COMPTE_SQL}::int as comptees,
               (select array_agg(x.phone_e164) from contacts x
                 where x.tenant_id = $1 and x.phone_e164 = any($2::text[]) and ${FICHE_ACTIVE}) as presents,
               ${REMPLACER_SQL}`,
@@ -488,6 +498,8 @@ export class PgContactStore implements ContactStore {
    * 🔴 UN BUSINESS OU UNE ENTREPRISE QUI A COCHÉ « LE PLUS ANCIEN LAISSE SA PLACE » (lot 2 du 2026-11-24) ne refuse personne : il purge
    * autant des plus anciens que d'inconnus refusés (`faireDeLaPlace`), et tous entrent. Un échec du remplacement les laisse
    * entrer aussi : une limite commerciale ne coupe jamais la réception.
+   * 🔴 AU COMPTE (lot 2 des comptes) : les fiches comptées sont celles du compte (`FICHES_DU_COMPTE_SQL`), l'option et ses
+   * purges restent au numéro qui reçoit. Quand ce numéro n'a pas assez de fiches à céder, l'inconnu est refusé.
    */
   async inconnusRefuses(tenantId: string, waIds: readonly string[]): Promise<{ waIds: ReadonlySet<string>; limite: number } | null> {
     const plein = await this.inconnusSansPlace(tenantId, waIds);
@@ -497,6 +509,9 @@ export class PgContactStore implements ContactStore {
       try {
         await this.faireDeLaPlace(tenantId, { max, offre }, { waIds: [...new Set(waIds)] }, 0, 'entrant');
       } catch (err) {
+        // Ce numéro n'a pas assez de fiches à céder (lot 2 des comptes : le compte est plein par ses AUTRES numéros, et
+        // l'option ne purge que dans le numéro qui reçoit) : l'inconnu est refusé, comme dans un compte sans l'option.
+        if (err instanceof LimiteOffreError) return { waIds: new Set(refuses), limite: max };
         journaliser('error', 'contacts_remplacement_entrant_impossible', { tenantId, inconnus: refuses.length, erreur: messageDe(err) });
       }
       return null;
@@ -545,17 +560,18 @@ export class PgContactStore implements ContactStore {
     }>(
       `select offre_de_l_espace($1::uuid) as offre,
               ${REMPLACER_SQL},
-              (select a.packs_contacts from abonnements_offre a where a.tenant_id = $1::uuid and a.fini_le is null) as packs,
-              ${PACKS_BUSINESS_VIVANTS_SQL('$1::uuid')} as packs_business,
-              (select t.business_contacts from tenants t where t.id = $1::uuid) as business_contacts,
-              (select t.entreprise_contacts from tenants t where t.id = $1::uuid) as entreprise_contacts,
-              (select count(*) from contacts x where x.tenant_id = $1 and ${FICHE_ACTIVE})::int as comptees,
+              (select a.packs_contacts from abonnements_offre a where a.tenant_id = ${COMPTE_DE_SQL('$1::uuid')} and a.fini_le is null) as packs,
+              ${PACKS_BUSINESS_VIVANTS_SQL(COMPTE_DE_SQL('$1::uuid'))} as packs_business,
+              (select t.business_contacts from tenants t where t.id = ${COMPTE_DE_SQL('$1::uuid')}) as business_contacts,
+              (select t.entreprise_contacts from tenants t where t.id = ${COMPTE_DE_SQL('$1::uuid')}) as entreprise_contacts,
+              ${FICHES_DU_COMPTE_SQL}::int as comptees,
               (select array_agg(w.wa_id) from unnest($2::text[]) as w(wa_id)
                 where exists (select 1 from contacts x
                                where x.tenant_id = $1 and ${FICHE_ACTIVE} and ${matchWaIdPredicat('x.', 'w.wa_id')})) as connus`,
       [tenantId, uniques],
     );
     const ligne = r.rows[0];
+    // Les contacts achetés en plus et les réglages de `/ops` se lisent sur le PRINCIPAL du compte (lot 2 des comptes), comme l'offre.
     // 🔴 L'offre relue EN BASE, dans la même requête (relecture du lot) : celle du cache peut retarder de 30 s sur un
     // paiement du Pro, le début d'un essai ou un passage en Business, et le client qui écrirait pendant ce temps serait
     // perdu pour de bon. Le cache ne sert qu'à ne rien lire d'une Entreprise sans limite ; une offre inconnue se lit comme
@@ -2609,6 +2625,8 @@ export class PgContactStore implements ContactStore {
    * peut encore créer en même temps qu'elle, et l'espace dépasser d'une fiche, comme sans l'option ; la création suivante
    * purge alors une fiche de plus. Les fiches visées par la création (`cibles`) ne sont jamais choisies : un import qui
    * met à jour un vieux contact ne le purge pas pour le recréer. Ce qui ne tient même pas une fois tout purgé est refusé.
+   * Dans un compte à plusieurs numéros, le compte se lit ensemble mais la purge ne touche que les fiches de CE numéro, et
+   * jamais pour le dépassement des autres : le verrou reste donc par espace.
    * Après le `commit`, la trace et le retrait chez Meta (`apresRemplacement`), sans jamais lever.
    */
   private async faireDeLaPlace(
@@ -2625,15 +2643,23 @@ export class PgContactStore implements ContactStore {
       : `not exists (select 1 from unnest($2::text[]) as w(wa_id) where ${matchWaIdPredicat('x.', 'w.wa_id')})`;
     const fait = await enTransaction(this.pool, async (client) => {
       await client.query(VERROU_PLACE_SQL, [tenantId]);
-      const r = await client.query<{ comptees: number; nouveaux: number }>(
-        `select (select count(*) from contacts x where x.tenant_id = $1 and ${FICHE_ACTIVE})::int as comptees,
+      const r = await client.query<{ comptees: number; du_numero: number; nouveaux: number }>(
+        `select ${FICHES_DU_COMPTE_SQL}::int as comptees,
+                (select count(*) from contacts x where x.tenant_id = $1 and ${FICHE_ACTIVE})::int as du_numero,
                 ${nouveaux} as nouveaux`,
         [tenantId, uniques],
       );
-      const { comptees, nouveaux: n } = r.rows[0] ?? { comptees: 0, nouveaux: 0 };
-      const exces = comptees + n + sansNumero - limite.max;
+      const { comptees, du_numero: duNumero, nouveaux: n } = r.rows[0] ?? { comptees: 0, du_numero: 0, nouveaux: 0 };
+      const entrants = n + sansNumero;
+      if (comptees + entrants <= limite.max) return { ids: [] as string[], listeAgent: [] as LigneDeLaListe[], effacement: null };
+      if (entrants > limite.max) throw new LimiteOffreError(tenantId, 'contacts', limite.max, { offre: limite.offre });
+      // 🔴 UN NUMÉRO NE PURGE JAMAIS POUR LE DÉPASSEMENT DES AUTRES NUMÉROS DE SON COMPTE (relecture du lot 2 des comptes).
+      // Le compte se compte ensemble, la purge ne joue que dans ce numéro : sans cette borne, un compte au-dessus de sa limite
+      // par la somme de ses numéros ferait purger tout l'écart dans le premier numéro qui reçoit un message. Ce numéro cède
+      // donc une fiche par entrant, ou ce qu'il céderait s'il était seul quand il dépasse à lui seul. Pour un espace seul,
+      // les deux comptes sont le même : la règle d'avant, au chiffre près.
+      const exces = Math.max(Math.min(comptees + entrants - limite.max, entrants), duNumero + entrants - limite.max);
       if (exces <= 0) return { ids: [] as string[], listeAgent: [] as LigneDeLaListe[], effacement: null };
-      if (n + sansNumero > limite.max) throw new LimiteOffreError(tenantId, 'contacts', limite.max, { offre: limite.offre });
       const choisies = await client.query<{ id: string }>(
         `select x.id from contacts x
           where x.tenant_id = $1 and ${FICHE_ACTIVE} and ${horsCibles}

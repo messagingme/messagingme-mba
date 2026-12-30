@@ -27,6 +27,12 @@ export interface AdresseDestinataire {
    * enverrait à l'IA le corps d'un webhook, et la compterait parmi les adresses.
    */
   ia: { filtre: FiltreIa; userId: string } | null;
+  /**
+   * Son rang parmi celles du même genre qui reçoivent dans le COMPTE de l'espace, la plus ancienne d'abord, à partir de 1
+   * (`RANG_SQL`). C'est lui que la limite de l'offre compare : dans un compte à plusieurs numéros, la première adresse
+   * d'un numéro peut être la troisième du compte.
+   */
+  rang: number;
 }
 
 export interface LigneEnvoi {
@@ -77,8 +83,9 @@ function prioriteDuType(type: string): number {
 /** Ce que la distribution d'un événement d'ESPACE lit et écrit : les mêmes adresses, le même gel, les mêmes lignes. */
 export type DepsDistributionEspace = Pick<DepsDistribution, 'adresses' | 'limiteAdresses' | 'espaceVerrouille' | 'creerEnvois' | 'enfiler'>;
 
-/** Les plus anciennes dans la limite : le gel, le même des deux côtés. */
-const dansLaLimite = <T>(lignes: readonly T[], limite: number | null): readonly T[] => (limite === null ? lignes : lignes.slice(0, limite));
+/** Les plus anciennes dans la limite, par leur rang dans le compte : le gel, le même à la distribution et à l'envoi. */
+const dansLaLimite = <T extends { rang: number }>(lignes: readonly T[], limite: number | null): readonly T[] =>
+  (limite === null ? lignes : lignes.filter((l) => l.rang <= limite));
 
 /**
  * Les adresses qu'un espace sert : aucune s'il est verrouillé, les actives sinon, les plus anciennes dans la limite de

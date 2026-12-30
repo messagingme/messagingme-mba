@@ -61,9 +61,11 @@ function fenetre(reglage: number | null, defaut: number): { reglage: number | nu
   return { reglage, defaut, effectif: effectif > 0 ? effectif : null };
 }
 
-function etat(tenantId: string, r: ReglagePlafondApi, defauts: PlafondsParDefaut, offre: LimitesApiOffre, aujourdhui: ConsommationDuJour | null) {
+function etat(tenantId: string, compte: string, r: ReglagePlafondApi, defauts: PlafondsParDefaut, offre: LimitesApiOffre, aujourdhui: ConsommationDuJour | null) {
   return {
     tenantId,
+    /** Le principal du compte de l'espace (lot 2 des comptes) : le réglage et la consommation rendus sont les siens. */
+    compte,
     /** `null` = le compteur n'a pas répondu : inconnue, surtout pas zéro. */
     aujourdhui,
     minute: fenetre(r.minute, valeurEffective(null, offre.appelsMinute, defauts.minute)),
@@ -104,9 +106,14 @@ export function registerOpsPlafondApi(app: FastifyInstance, deps: OpsPlafondApiD
     const tenantId = (req.params as { tenantId: string }).tenantId.toLowerCase();
     // Un identifiant mal formé partirait dans un `where id = $1` sur une colonne `uuid` : 22P02, donc 500.
     if (!estUuid(tenantId)) return reply.code(404).send({ error: 'espace inconnu' });
-    const reglage = await deps.store.lire(tenantId);
-    if (reglage === null) return reply.code(404).send({ error: 'espace inconnu' });
-    return reply.code(200).send(etat(tenantId, reglage, deps.defauts, await lireOffre(tenantId), await lireAujourdhui(tenantId)));
+    const duNumero = await deps.store.lire(tenantId);
+    if (duNumero === null) return reply.code(404).send({ error: 'espace inconnu' });
+    // 🔴 LE COMPTE (lot 2 des comptes) : ce qui s'applique à un numéro ajouté est le réglage et le compteur de son
+    // principal, ceux que le limiteur lit. La réponse dit lequel (`compte`).
+    const offre = await lireOffre(tenantId);
+    const compte = offre.compte ?? tenantId;
+    const reglage = compte === tenantId ? duNumero : await deps.store.lire(compte) ?? duNumero;
+    return reply.code(200).send(etat(tenantId, compte, reglage, deps.defauts, offre, await lireAujourdhui(compte)));
   });
 
   app.put('/ops/plafond-api/:tenantId', opts, async (req, reply) => {
@@ -124,6 +131,13 @@ export function registerOpsPlafondApi(app: FastifyInstance, deps: OpsPlafondApiD
 
     const avant = await deps.store.lire(tenantId);
     if (avant === null) return reply.code(404).send({ error: 'espace inconnu' });
+    // Un numéro ajouté n'a pas de réglage à lui : le limiteur lit celui du principal, un réglage posé ici ne ferait rien.
+    const { compte } = await lireOffre(tenantId);
+    if (compte !== undefined && compte !== tenantId) {
+      return reply.code(409).send({
+        error: 'cet espace est un numéro ajouté à un compte : ses limites sont celles du compte, à régler sur l’espace de son premier numéro', compte,
+      });
+    }
     const apres: ReglagePlafondApi = {
       minute: lu.data.minute, heure: lu.data.heure, modelesJour: lu.data.modelesJour, reponsesJour: lu.data.reponsesJour, fichesJour: lu.data.fichesJour,
     };
@@ -144,6 +158,7 @@ export function registerOpsPlafondApi(app: FastifyInstance, deps: OpsPlafondApiD
         journaliser('error', 'ops_plafond_api_audit_ignore', { tenantId, err });
       }
     }
-    return reply.code(200).send(etat(tenantId, apres, deps.defauts, await lireOffre(tenantId), await lireAujourdhui(tenantId)));
+    // Un réglage ne s'écrit que sur un espace seul ou principal : il est son propre compte.
+    return reply.code(200).send(etat(tenantId, tenantId, apres, deps.defauts, await lireOffre(tenantId), await lireAujourdhui(tenantId)));
   });
 }

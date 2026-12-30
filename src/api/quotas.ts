@@ -61,16 +61,17 @@ export function bornesDuJour(jour: string): { debutMs: number; finMs: number } {
 }
 
 /**
- * Le comptage du quota d'une famille, pour un espace et un instant. La clé porte le jour : chaque jour a sa ligne, et
- * la fenêtre (origine au minuit de Paris, durée de CE jour) finit pile au minuit suivant.
+ * Le comptage du quota d'une famille, pour un COMPTE et un instant (`compte` : le principal, que ses numéros partagent,
+ * `LimitesApiOffre.compte`). La clé porte le jour : chaque jour a sa ligne, et la fenêtre (origine au minuit de Paris,
+ * durée de CE jour) finit pile au minuit suivant.
  */
-export function comptageQuota(famille: FamilleQuota, tenantId: string, max: number, unites: number, instantMs: number): Comptage {
+export function comptageQuota(famille: FamilleQuota, compte: string, max: number, unites: number, instantMs: number): Comptage {
   const jour = jourDeParis(instantMs);
   const { debutMs, finMs } = bornesDuJour(jour);
-  return { cle: `quota.${famille}|${tenantId}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max, pas: unites };
+  return { cle: `quota.${famille}|${compte}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max, pas: unites };
 }
 
-/** Ce qu'un espace a consommé de ses quotas aujourd'hui, et quand ils repartent : ce que `/ops` montre. */
+/** Ce qu'un compte a consommé de ses quotas aujourd'hui, et quand ils repartent : ce que `/ops` montre. */
 export interface ConsommationDuJour {
   readonly jour: string;
   readonly modeles: number;
@@ -87,11 +88,11 @@ export interface ConsommationDuJour {
  */
 export async function consommationDuJour(
   compteur: Pick<CompteurDebit, 'lister'>,
-  tenantId: string,
+  compte: string,
   instantMs: number,
 ): Promise<ConsommationDuJour> {
   const lire = async (famille: FamilleQuota): Promise<{ n: number; c: Comptage }> => {
-    const c = comptageQuota(famille, tenantId, 1, 1, instantMs);
+    const c = comptageQuota(famille, compte, 1, 1, instantMs);
     // Une heure de marge sur la fenêtre : `lister` la compare à l'horloge de la base, pas à celle de la copie.
     const lignes = await compteur.lister(c.cle, c.dureeMs + 3_600_000);
     // `lister` cherche par PRÉFIXE : on ne garde que la clé exacte.

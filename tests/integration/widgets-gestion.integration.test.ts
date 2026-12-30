@@ -150,6 +150,7 @@ describe.skipIf(!url)('la gestion des widgets (Postgres réel)', () => {
       ...deps,
       widgets: {
         lister: async () => [],
+        compter: async () => 0,
         creer: (t, w) => deps.widgets.creer(t, w),
         modifier: (t, id, w) => deps.widgets.modifier(t, id, w),
         supprimer: (t, id) => deps.widgets.supprimer(t, id),

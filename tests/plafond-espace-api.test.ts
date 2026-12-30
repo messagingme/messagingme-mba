@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { makeRequireApiKey } from '../src/auth/api-key';
 import { RateLimiter } from '../src/auth/rate-limit';
 import {
-  PlafondEspace, ReglagesPlafondEnCache, SANS_REGLAGE, PLAFOND_API_DEFAUT, type ReglagePlafondApi, type SourceLimitesApi,
+  PlafondEspace, ReglagesPlafondEnCache, SANS_REGLAGE, PLAFOND_API_DEFAUT, limitesApiDesOffres, type ReglagePlafondApi, type SourceLimitesApi,
 } from '../src/auth/plafond-espace';
 import { DROIT_RELAIS } from '../web/lib/partage/droits-api';
 import { sha256Hex } from '../src/lib/signature';
@@ -244,6 +244,72 @@ describe('le plafond de l’offre (spec offres v2)', () => {
       { minute: 2, heure: 1000 }, sansReglage, new CompteurDebitMemoire(), plafondGlobalEteint(), { limitesApi: async () => { throw new Error('base'); } },
     );
     expect(await codes(p, 3)).toEqual([null, null, 429]);
+  });
+});
+
+describe('le COMPTE : ses numéros partagent les fenêtres (lot 2 des comptes)', () => {
+  /** P et B : deux numéros du même compte, B ajouté ; tout autre espace est seul. */
+  const duCompte: SourceLimitesApi = { limitesApi: async (t) => ({ ...DROITS.base.limites, compte: t === 'B' ? 'P' : t }) };
+
+  it('🔴 la minute, l’heure et le jour se comptent sur le principal : le 31e appel de la minute est refusé, d’où qu’il vienne', async () => {
+    const compteur = new CompteurDebitMemoire();
+    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte);
+    for (let i = 0; i < 20; i += 1) expect((await appel(p, 'P')).ok).toBe(true);
+    for (let i = 0; i < 10; i += 1) expect((await appel(p, 'B')).ok).toBe(true);
+    expect((await appel(p, 'B')).statusCode).toBe(429);
+    expect((await appel(p, 'P')).statusCode).toBe(429);
+    // Un espace seul garde ses clés, au caractère près.
+    expect((await appel(p, 'S')).ok).toBe(true);
+    const cles = (await compteur.lister('api.', 2 * 86_400_000)).map((l) => l.cle.replace(/\|\d{4}-\d{2}-\d{2}$/, '|JOUR')).sort();
+    expect(cles).toEqual(['api.heure|P', 'api.heure|S', 'api.jour|P|JOUR', 'api.jour|S|JOUR', 'api.minute|P', 'api.minute|S']);
+  });
+
+  it('🔴 les messages de protocole aussi', async () => {
+    const compteur = new CompteurDebitMemoire();
+    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte);
+    for (const t of ['P', 'B']) { const { reply } = fauxReply(); expect(await p.consommer(t, reply, 'protocole')).toBe(true); }
+    expect([...new Set((await compteur.lister('api.protocole.', 2 * 86_400_000)).map((l) => l.cle.split('|')[1]))]).toEqual(['P']);
+  });
+
+  it('🔴 un webhook entrant d’un numéro ajouté compte dans l’heure et le jour du COMPTE, sans la minute', async () => {
+    const compteur = new CompteurDebitMemoire();
+    const p = new PlafondEspace({ minute: 60, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), duCompte);
+    const { reply } = fauxReply();
+    expect(await p.consommer('B', reply, 'webhook')).toBe(true);
+    const cles = (await compteur.lister('api.', 2 * 86_400_000)).map((l) => l.cle.replace(/\|\d{4}-\d{2}-\d{2}$/, '|JOUR')).sort();
+    expect(cles).toEqual(['api.heure|P', 'api.jour|P|JOUR']);
+  });
+
+  it('🔴 le réglage de /ops se lit sur le principal', async () => {
+    const lus: string[] = [];
+    const reglages = { reglage: async (t: string) => { lus.push(t); return t === 'P' ? { ...SANS_REGLAGE, minute: 3 } : SANS_REGLAGE; } };
+    const p = new PlafondEspace({ minute: 60, heure: 1000 }, reglages, new CompteurDebitMemoire(), plafondGlobalEteint(), duCompte);
+    const codes: Array<number | null> = [];
+    for (const t of ['B', 'B', 'P', 'B']) codes.push((await appel(p, t)).statusCode);
+    expect(codes).toEqual([null, null, null, 429]);
+    expect([...new Set(lus)]).toEqual(['P']);
+  });
+
+  it('une offre illisible garde la clé de l’espace', async () => {
+    const compteur = new CompteurDebitMemoire();
+    const p = new PlafondEspace({ minute: 2, heure: 1000 }, sansReglage, compteur, plafondGlobalEteint(), { limitesApi: async () => { throw new Error('base'); } });
+    await appel(p, 'B');
+    expect((await compteur.lister('api.minute|', 60_000)).map((l) => l.cle)).toEqual(['api.minute|B']);
+  });
+
+  it('🔴 `limitesApiDesOffres` rend le principal avec les limites, et la création du PRINCIPAL pour un numéro ajouté', async () => {
+    const creation: Record<string, Date> = { P: new Date('2026-01-01T00:00:00Z'), B: new Date('2026-12-30T00:00:00Z'), S: new Date('2026-06-01T00:00:00Z') };
+    const source = limitesApiDesOffres({
+      offreDe: async (t) => ({
+        droits: DROITS.solo, agence: null, creeLe: creation[t] ?? null,
+        ...(t === 'X' ? {} : { compte: { principalId: t === 'B' ? 'P' : t, ajoute: t === 'B' } }),
+      }),
+    });
+    expect(await source.limitesApi('B')).toMatchObject({ compte: 'P', creeLe: creation.P, appelsHeure: DROITS.solo.limites.appelsHeure });
+    expect(await source.limitesApi('P')).toMatchObject({ compte: 'P', creeLe: creation.P });
+    expect(await source.limitesApi('S')).toMatchObject({ compte: 'S', creeLe: creation.S });
+    // Une offre sans compte (illisible, `OFFRE_ILLISIBLE`) : l'espace lui-même.
+    expect((await source.limitesApi('X')).compte).toBe('X');
   });
 });
 

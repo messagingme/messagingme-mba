@@ -845,7 +845,7 @@ export const envoisAuOuiInertes: DepsEnvoisAuOui = {
   // Les bulles (B10, livraison 7e-2).
   widgets: {
     widgets: {
-      lister: async () => [], creer: neDevraitPasEtreAppelee('envois.widgets.creer'),
+      lister: async () => [], compter: async () => 0, creer: neDevraitPasEtreAppelee('envois.widgets.creer'),
       modifier: neDevraitPasEtreAppelee('envois.widgets.modifier'), supprimer: neDevraitPasEtreAppelee('envois.widgets.supprimer'),
     },
   },
@@ -914,6 +914,7 @@ export const mcpWidgetsInertes: Pick<DepsMcp, 'widgets' | 'scenarios'> = {
     gestion: {
       widgets: {
         lister: async () => [],
+        compter: async () => 0,
         creer: neDevraitPasEtreAppelee('widgets.creer'),
         modifier: neDevraitPasEtreAppelee('widgets.modifier'),
         supprimer: neDevraitPasEtreAppelee('widgets.supprimer'),

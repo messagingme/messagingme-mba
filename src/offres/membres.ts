@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { ESPACES_COMPTES_SQL, RANG_DANS_LE_COMPTE_SQL } from '../comptes/sql';
 import { LimiteOffreError, type ContexteLimite } from './refus';
 import type { Offre } from './offres';
 import { TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
@@ -29,6 +30,30 @@ export function roleAdminEffectifSql(u: string): string {
  * `u` est l'alias de `users`.
  */
 export const OCCUPE_UNE_PLACE_SQL = (u: string): string => `${u}.disabled_at is null and not ${u}.membre_agence and not ${u}.membre_du_compte`;
+
+/**
+ * La personne derrière un accès : son adresse, sans casse. Deux accès de la même adresse dans deux numéros d'un compte sont
+ * la même personne, qu'elle y ait déjà son identité ou une invitation en attente (`MEME_PERSONNE`, `src/agences/membres.pg.ts`).
+ */
+export const PERSONNE_SQL = (u: string): string => `lower(${u}.email)`;
+
+/**
+ * 🔴 LES PERSONNES QUE COMPTE LA LIMITE DE MEMBRES (lot 2 des comptes) : une ligne par personne qui occupe une place dans
+ * les numéros comptés du compte de `espace` (`ESPACES_COMPTES_SQL`), administratrice si elle l'est dans un de ses accès,
+ * rangée par son PREMIER accès : le rang de l'espace dans le compte (le principal d'abord, puis les numéros ajoutés dans
+ * l'ordre de leur ajout), puis l'ancienneté. La limite à l'invitation et le rang du gel lisent ce texte, et lui seul : une
+ * personne compte une fois, et celle qui dépasse la formule la dépasse dans tous ses numéros. Pour un espace seul, ce sont
+ * ses comptes, dans l'ordre d'aujourd'hui. Une table dérivée (`cle`, `admin`, `rang`, `created_at`, `id`).
+ * `exclure` : l'accès qu'on modifie, qui ne se compte pas lui-même (une expression SQL d'uuid, nulle sinon).
+ */
+export const PERSONNES_COMPTEES_SQL = (espace: string, exclure = 'null::uuid'): string => `(
+    select distinct on (${PERSONNE_SQL('v')}) ${PERSONNE_SQL('v')} as cle,
+           bool_or(v.role = 'admin') over (partition by ${PERSONNE_SQL('v')}) as admin,
+           ${RANG_DANS_LE_COMPTE_SQL('e')} as rang, v.created_at, v.id
+      from users v join tenants e on e.id = v.tenant_id
+     where v.tenant_id = any(${ESPACES_COMPTES_SQL(espace)}) and ${OCCUPE_UNE_PLACE_SQL('v')}
+       and (${exclure} is null or v.id <> ${exclure})
+     order by ${PERSONNE_SQL('v')}, ${RANG_DANS_LE_COMPTE_SQL('e')}, v.created_at, v.id)`;
 
 /** Les limites de membres d'une offre (`droits.limites`) : `null` = sans limite. */
 export interface LimitesMembres {
@@ -121,6 +146,7 @@ export function creerGelMembres(d: {
  * passage en administrateur et à la réactivation d'un compte (`PgUserStore`).
  *
  * ⚠️ Lecture puis écriture, sans verrou : deux invitations simultanées à la dernière place peuvent passer toutes les deux.
+ * 🔴 Au COMPTE (lot 2 des comptes) : ce sont les personnes du compte de l'espace qui se comptent (`PERSONNES_COMPTEES_SQL`).
  */
 export async function verifierPlaceMembre(
   q: Pick<Pool, 'query'>,
@@ -133,9 +159,8 @@ export async function verifierPlaceMembre(
 ): Promise<void> {
   if (limites.utilisateurs === null && limites.admins === null) return;
   const r = await q.query<{ membres: number; admins: number }>(
-    `select count(*)::int as membres, (count(*) filter (where u.role = 'admin'))::int as admins
-       from users u
-      where u.tenant_id = $1 and ${OCCUPE_UNE_PLACE_SQL('u')} and ($2::uuid is null or u.id <> $2::uuid)`,
+    `select count(*)::int as membres, (count(*) filter (where p.admin))::int as admins
+       from ${PERSONNES_COMPTEES_SQL('$1::uuid', '$2::uuid')} p`,
     [tenantId, exclure],
   );
   const { membres, admins } = r.rows[0] ?? { membres: 0, admins: 0 };

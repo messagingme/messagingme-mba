@@ -116,25 +116,27 @@ export function lireCleDeLHeure(l: { cle: string; debutMs: number; n: number }):
 /**
  * Le comptage du jour d'un espace, sous un préfixe de famille (`api.` pour les appels, `api.protocole.` pour le protocole),
  * et la fin de sa fenêtre : le minuit de Paris suivant. La clé porte le jour, chaque jour a donc sa ligne.
+ * 🔴 `compte` est le PRINCIPAL du compte (lot 2 des comptes, `LimitesApiOffre.compte`) : les numéros d'un compte partagent
+ * la ligne, et qui la relit (`lireCleDuJour`, `lireCleDeLHeure`, `appelsDuJour`) y trouve le principal.
  *
  * 🔴 `max: null` : le compteur COMPTE sans refuser, et c'est `PlafondEspace.consommer` qui compare le compte au plafond.
  * Un appel refusé par le jour reste ainsi compté dans la minute et dans l'heure : une boucle qui bute sur son plafond du
  * jour retombe sous le plafond par minute, au lieu de frapper sans frein. Le compte du jour peut donc dépasser le plafond :
  * qui l'affiche le borne (`Math.min`).
  */
-export function comptageDuJour(prefixe: string, tenantId: string, instantMs: number): { comptage: Comptage; finMs: number } {
+export function comptageDuJour(prefixe: string, compte: string, instantMs: number): { comptage: Comptage; finMs: number } {
   const { jour, debutMs, finMs } = jourEtBornes(instantMs);
   // Le jour des APPELS se garde pour le suivi (`GARDER_JOUR_MS`) ; celui du protocole s'efface avec sa fenêtre.
   const garde = prefixe === PREFIXE_APPELS ? { garderMs: GARDER_JOUR_MS } : {};
-  return { comptage: { cle: `${prefixe}jour|${tenantId}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max: null, ...garde }, finMs };
+  return { comptage: { cle: `${prefixe}jour|${compte}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max: null, ...garde }, finMs };
 }
 
 /**
- * Les appels comptés aujourd'hui pour un espace, lus dans le compteur partagé sous la clé que le plafond écrit. Lit, ne
+ * Les appels comptés aujourd'hui pour un COMPTE (son principal), lus dans le compteur partagé sous la clé que le plafond écrit. Lit, ne
  * décide rien. Lève si le compteur ne répond pas : à l'appelant de dire « inconnu » plutôt que zéro.
  */
-export async function appelsDuJour(compteur: Pick<CompteurDebit, 'lister'>, tenantId: string, instantMs: number): Promise<number> {
-  const { comptage } = comptageDuJour(PREFIXE_APPELS, tenantId, instantMs);
+export async function appelsDuJour(compteur: Pick<CompteurDebit, 'lister'>, compte: string, instantMs: number): Promise<number> {
+  const { comptage } = comptageDuJour(PREFIXE_APPELS, compte, instantMs);
   // Une heure de marge sur la fenêtre : `lister` la compare à l'horloge de la base, pas à celle de la copie.
   const lignes = await compteur.lister(comptage.cle, comptage.dureeMs + 3_600_000);
   // `lister` cherche par PRÉFIXE : on ne garde que la clé exacte.
@@ -145,8 +147,8 @@ export async function appelsDuJour(compteur: Pick<CompteurDebit, 'lister'>, tena
  * Le compte du jour tel que le montrent la vue de l'offre et le balayage des e-mails de limite : `null` tant que le plafond
  * ne s'applique pas encore (rien n'est compté avant sa date).
  */
-export async function appelsDuJourEnVigueur(compteur: Pick<CompteurDebit, 'lister'>, tenantId: string, instantMs: number): Promise<number | null> {
-  return plafondDuJourEnVigueur(instantMs) ? appelsDuJour(compteur, tenantId, instantMs) : null;
+export async function appelsDuJourEnVigueur(compteur: Pick<CompteurDebit, 'lister'>, compte: string, instantMs: number): Promise<number | null> {
+  return plafondDuJourEnVigueur(instantMs) ? appelsDuJour(compteur, compte, instantMs) : null;
 }
 
 /**

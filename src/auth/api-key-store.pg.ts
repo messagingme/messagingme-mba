@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { COMPTE_DE_SQL, ESPACES_COMPTES_SQL } from '../comptes/sql';
 import type { Pool } from 'pg';
 import { sha256Hex } from '../lib/signature';
 import { enTransaction } from '../db/transaction';
@@ -95,9 +96,10 @@ export class PgApiKeyStore implements ApiKeyLookup {
     return enTransaction(this.pool, async (client) => {
       if (autorisationId !== null && !(await verrouillerAutorisationVivante(client, tenantId, autorisationId))) return AUTORISATION_REVOQUEE;
       if (max !== null) {
-        await client.query(`select pg_advisory_xact_lock(hashtext('api_keys:' || $1))`, [tenantId]);
+        // Comptées au COMPTE (lot 2 des comptes), sous le verrou de son principal : deux numéros d'un compte ne créent pas à la fois.
+        await client.query(`select pg_advisory_xact_lock(hashtext('api_keys:' || ${COMPTE_DE_SQL('$1::uuid')}::text))`, [tenantId]);
         const actives = await client.query<{ n: number }>(
-          `select count(*)::int as n from api_keys where tenant_id = $1 and revoked_at is null and not ($2 = any(scopes))`,
+          `select count(*)::int as n from api_keys where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and revoked_at is null and not ($2 = any(scopes))`,
           [tenantId, plafond.horsDroit],
         );
         if ((actives.rows[0]?.n ?? 0) >= max) return null;

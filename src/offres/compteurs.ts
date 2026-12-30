@@ -3,6 +3,7 @@ import { zonedMidnightEpochSec } from '../stats/range';
 import { bornesDuJour, jourDeParis } from '../api/quotas';
 import { journaliser as journaliserParDefaut } from '../lib/journal';
 import type { SourceOffres } from './offre.pg';
+import { compteDe } from '../comptes/compte';
 
 /**
  * LES MODÈLES DU MOIS (lot 6, spec § 4) : la limite des envois de modèles par mois civil de Paris (1 000 en Base). Un
@@ -11,6 +12,9 @@ import type { SourceOffres } from './offre.pg';
  * Le compteur est le compteur partagé des copies (`compteurs_debit`, `PgCompteurDebit`) : atomique et tout ou rien, donc
  * deux envois concurrents ne se disputent jamais la dernière place à deux. La fabrique d'envoi le consomme avant chaque
  * modèle (`src/meta/factory.ts`), ce qui couvre tous les chemins : console, API, MCP, automations, scénarios.
+ *
+ * 🔴 AU COMPTE (lot 2 des comptes) : la clé porte le PRINCIPAL du compte de l'espace (`compteDe`), pas l'espace. Les
+ * numéros d'un compte partagent le mois ; un espace seul garde la clé d'avant, au caractère près.
  */
 
 /** Le mois civil de Paris qui contient `instantMs` (`AAAA-MM`). */
@@ -38,13 +42,14 @@ export function bornesDuMois(mois: string): { debutMs: number; finMs: number } {
   return { debutMs: zonedMidnightEpochSec(`${mois}-01`) * 1000, finMs: zonedMidnightEpochSec(`${suivant}-01`) * 1000 };
 }
 
-const cleDuMois = (tenantId: string, mois: string): string => `offre.modeles|${tenantId}|${mois}`;
+/** `compte` : le principal du compte de l'espace (`compteDe`), jamais l'espace d'un numéro ajouté. */
+const cleDuMois = (compte: string, mois: string): string => `offre.modeles|${compte}|${mois}`;
 
 /** Le comptage d'un envoi de `n` modèles dans le mois de l'espace : la clé porte le mois, la fenêtre finit pile à sa fin. */
-export function comptageModelesDuMois(tenantId: string, max: number, n: number, instantMs: number): Comptage {
+export function comptageModelesDuMois(compte: string, max: number, n: number, instantMs: number): Comptage {
   const mois = moisDeParis(instantMs);
   const { debutMs, finMs } = bornesDuMois(mois);
-  return { cle: cleDuMois(tenantId, mois), dureeMs: finMs - debutMs, origineMs: debutMs, max, pas: n };
+  return { cle: cleDuMois(compte, mois), dureeMs: finMs - debutMs, origineMs: debutMs, max, pas: n };
 }
 
 export type VerdictModeles = { ok: true } | { ok: false; max: number };
@@ -72,9 +77,10 @@ export class QuotaModeles {
    */
   async consommer(tenantId: string, n = 1): Promise<VerdictModeles> {
     try {
-      const max = (await this.d.offres.offreDe(tenantId)).droits.limites.envoisModelesMois;
+      const offre = await this.d.offres.offreDe(tenantId);
+      const max = offre.droits.limites.envoisModelesMois;
       if (max === null) return { ok: true };
-      const v = await this.d.compteur.compter([comptageModelesDuMois(tenantId, max, n, this.maintenant())]);
+      const v = await this.d.compteur.compter([comptageModelesDuMois(compteDe(offre, tenantId), max, n, this.maintenant())]);
       return v.accepte ? { ok: true } : { ok: false, max };
     } catch (err) {
       this.journaliser('quota_modeles_injoignable', { tenantId, err });
@@ -89,16 +95,18 @@ export class QuotaModeles {
    */
   async etatDuMois(tenantId: string): Promise<{ max: number; reste: number } | null> {
     try {
-      const max = (await this.d.offres.offreDe(tenantId)).droits.limites.envoisModelesMois;
+      const offre = await this.d.offres.offreDe(tenantId);
+      const max = offre.droits.limites.envoisModelesMois;
       if (max === null) return null;
       const t = this.maintenant();
       const mois = moisDeParis(t);
+      const cle = cleDuMois(compteDe(offre, tenantId), mois);
       const { debutMs, finMs } = bornesDuMois(mois);
       // 🔴 Toute la durée du mois, plus une heure : la clé porte le mois, donc une seule fenêtre peut répondre. Lire
       // « depuis le début du mois » à la milliseconde près la faisait tomber dès que l'horloge de la base était en avance
       // sur celle de la copie, c'est-à-dire presque toujours (relecture finale du lot 6).
-      const lignes = await this.d.compteur.lister(cleDuMois(tenantId, mois), (finMs - debutMs) + 3_600_000);
-      const fait = lignes.find((l) => l.cle === cleDuMois(tenantId, mois))?.n ?? 0;
+      const lignes = await this.d.compteur.lister(cle, (finMs - debutMs) + 3_600_000);
+      const fait = lignes.find((l) => l.cle === cle)?.n ?? 0;
       return { max, reste: Math.max(0, max - fait) };
     } catch (err) {
       this.journaliser('quota_modeles_injoignable', { tenantId, err });
@@ -154,14 +162,15 @@ export class QuotaSuppressions {
 
   async consommer(tenantId: string, n: number): Promise<VerdictModeles> {
     try {
-      const max = (await this.d.offres.offreDe(tenantId)).droits.limites.suppressionsJour;
+      const offre = await this.d.offres.offreDe(tenantId);
+      const max = offre.droits.limites.suppressionsJour;
       if (max === null) return { ok: true };
       const places = await this.d.contacts.placesContacts(tenantId, []);
       if (places.limite !== null && places.comptees > places.limite) return { ok: true };
       const t = this.maintenant();
       const jour = jourDeParis(t);
       const { debutMs, finMs } = bornesDuJour(jour);
-      const v = await this.d.compteur.compter([{ cle: `offre.suppressions|${tenantId}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max, pas: n }]);
+      const v = await this.d.compteur.compter([{ cle: `offre.suppressions|${compteDe(offre, tenantId)}|${jour}`, dureeMs: finMs - debutMs, origineMs: debutMs, max, pas: n }]);
       return v.accepte ? { ok: true } : { ok: false, max };
     } catch (err) {
       this.journaliser('quota_suppressions_injoignable', { tenantId, err });

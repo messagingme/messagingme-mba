@@ -42,7 +42,13 @@ function banc(o: {
   let lecturesIa = 0;
   let lecturesOffre = 0;
   const deps: DepsDistribution = {
-    adresses: async () => (o.adresses ?? [{ id: A1, types: ['message.received'] }]).map((a) => ({ ...a, ia: a.ia ? { filtre: a.ia, userId: `u-${a.id}` } : null })),
+    // Le rang de chacune parmi celles de son genre, dans l'ordre de la liste : ce que rend le magasin pour un espace seul.
+    adresses: async () => {
+      const rangs = { adresse: 0, ia: 0 };
+      return (o.adresses ?? [{ id: A1, types: ['message.received'] }]).map((a) => ({
+        ...a, ia: a.ia ? { filtre: a.ia, userId: `u-${a.id}` } : null, rang: a.ia ? (rangs.ia += 1) : (rangs.adresse += 1),
+      }));
+    },
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
     limiteAbonnementsIa: async () => (o.limiteIa === undefined ? null : o.limiteIa),
     membreGele: async (t, u) => t === T && (o.geles ?? []).includes(u),
@@ -146,6 +152,21 @@ describe('la distribution des signaux en événements', () => {
     expect(await ferme(T)).toBe(true);
   });
 
+  it('🔴 le gel se lit sur le RANG de l’adresse dans le compte, pas sur sa place dans la liste de l’espace (comptes, lot 2)', async () => {
+    // La seule adresse de ce numéro est la troisième du compte (les deux premières sont à un autre numéro) : sous une
+    // limite de deux, elle ne reçoit pas ; sous une limite de trois, si.
+    const lignes: LigneEnvoi[] = [];
+    const deps = (limite: number) => ({
+      adresses: async () => [{ id: A1, types: ['template.status_changed'], ia: null, rang: 3 }],
+      limiteAdresses: async () => limite, espaceVerrouille: async () => false,
+      creerEnvois: async (ls: readonly LigneEnvoi[]) => { lignes.push(...ls); return ls.map((l) => ({ id: randomUUID(), type: l.type })); }, enfiler: async () => {},
+    });
+    const ev = { id: 'evt_rang', type: 'template.status_changed' as const, le: LE, data: {} };
+    expect(await distribuerEvenementEspace(deps(2), T, ev)).toBe(0);
+    expect(lignes).toEqual([]);
+    expect(await distribuerEvenementEspace(deps(3), T, ev)).toBe(1);
+  });
+
   it('un job hors contrat lève', async () => {
     await expect(banc().travail({ tenantId: T, signaux: [] })).rejects.toThrow(/payload invalide/);
   });
@@ -225,7 +246,7 @@ describe('la distribution à une IA abonnée', () => {
   it('🔴 un événement d’espace (un template, un agent) ne part jamais à une IA abonnée aux messages', async () => {
     const lignes: LigneEnvoi[] = [];
     const n = await distribuerEvenementEspace({
-      adresses: async () => [{ id: A1, types: ['template.status_changed'], ia: null }, { id: IA1, types: ['template.status_changed'], ia: { filtre: {}, userId: 'u1' } }],
+      adresses: async () => [{ id: A1, types: ['template.status_changed'], ia: null, rang: 1 }, { id: IA1, types: ['template.status_changed'], ia: { filtre: {}, userId: 'u1' }, rang: 1 }],
       limiteAdresses: async () => null, espaceVerrouille: async () => false,
       creerEnvois: async (ls) => { lignes.push(...ls); return ls.map((l) => ({ id: randomUUID(), type: l.type })); }, enfiler: async () => {},
     }, T, { id: 'evt_x', type: 'template.status_changed', le: LE, data: {} });

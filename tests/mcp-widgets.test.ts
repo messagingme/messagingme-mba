@@ -78,6 +78,7 @@ function monter(o: { widgets?: WidgetRow[]; liens?: string[]; scenarios?: Array<
   const gestion: DepsGestionWidgets = {
     widgets: {
       lister: async (t) => { cap.listes.push(t); return lignes.filter((w) => w.tenantId === t); },
+      compter: async (t) => lignes.filter((w) => w.tenantId === t).length,
       creer: async (t, w) => {
         cap.creations.push({ tenant: t, w });
         const cree = ligne({ ...w, tenantId: t });

@@ -153,8 +153,10 @@ describe.skipIf(!url)('les comptes : l’équipe du principal dans ses espaces a
     await rejoindre(p.tenantId, adresse('agent'), 'agent');
     const a = await ajouter(p.tenantId);
     const offres = new PgOffresStore(pool);
-    expect(await chez(a)).toHaveLength(2);
-    expect((await offres.usage(a)).membres).toBe(0);
+    // Deux accès dans l'espace ajouté, tous deux tenus par le compte.
+    expect((await chez(a)).map((u) => u.tenu)).toEqual([true, true]);
+    // L'usage est celui du COMPTE (lot 2), d'où qu'on le lise : deux personnes. Les deux accès tenus n'en ajoutent aucune.
+    expect((await offres.usage(a)).membres).toBe(2);
     expect((await offres.usage(p.tenantId)).membres).toBe(2);
   });
 });

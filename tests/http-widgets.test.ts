@@ -96,6 +96,8 @@ function monter(o: {
   const gestion: DepsGestionWidgets = {
     widgets: {
       lister: async (t) => lignes.filter((w) => w.tenantId === t),
+      // Un espace seul : son compte, c'est lui.
+      compter: async (t) => lignes.filter((w) => w.tenantId === t).length,
       creer: o.creer ?? (async (t, w) => {
         cap.creations.push(w);
         const cree = ligne({ ...w, tenantId: t });

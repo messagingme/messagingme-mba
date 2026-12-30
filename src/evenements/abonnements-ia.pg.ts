@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { verrouillerAutorisationVivante } from '../oauth/store.pg';
 import { serviSql } from './store.pg';
+import { ESPACES_COMPTES_SQL } from '../comptes/sql';
 
 /**
  * Les abonnements d'une IA connectée (`adresses_evenements`, colonnes de 0395). `tenant_id` sur chaque requête : c'est le seul
@@ -33,11 +34,11 @@ export class PgAbonnementsIaStore {
     return res.rows[0] ? { secretChiffre: res.rows[0].secret_chiffre } : null;
   }
 
-  /** Les abonnements servis de l'espace, `sauf` à part (celui qu'on renouvelle ne se compte pas lui-même). */
+  /** Les abonnements servis du COMPTE de l'espace (`ESPACES_COMPTES_SQL`), `sauf` à part (celui qu'on renouvelle ne se compte pas lui-même). */
   async compter(tenantId: string, sauf: string): Promise<number> {
     const res = await this.pool.query<{ n: number }>(
       `select count(*)::int as n from adresses_evenements a
-        where a.tenant_id = $1 and a.ia_evenement is not null and a.id <> $2 and ${serviSql('a')}`,
+        where a.tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and a.ia_evenement is not null and a.id <> $2 and ${serviSql('a')}`,
       [tenantId, sauf],
     );
     return res.rows[0]?.n ?? 0;

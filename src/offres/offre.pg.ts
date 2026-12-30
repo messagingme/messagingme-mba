@@ -3,8 +3,8 @@ import { enTransaction } from '../db/transaction';
 import { ficheActive } from '../crm/contact-store.pg';
 import { DROITS, appelsHorsVente, droitsDe, ORDRE_DES_OFFRES, type Droits, type Offre } from './offres';
 import { automationComptee } from './automations';
-import { OCCUPE_UNE_PLACE_SQL } from './membres';
-import { COMPTE_DE_SQL } from '../comptes/sql';
+import { PERSONNES_COMPTEES_SQL } from './membres';
+import { COMPTE_DE_SQL, ESPACES_COMPTES_SQL } from '../comptes/sql';
 import { PACKS_BUSINESS_VIVANTS_SQL } from './packs-business.pg';
 import { optionActiveSql } from '../agences/options';
 import { PUBLIQUES, marquePublique, type LignePublique, type MarquePublique } from '../agences/marque.pg';
@@ -155,12 +155,15 @@ export class PgOffresStore implements SourceOffres {
    * Les mêmes comptes que les gardes (`PgContactStore.verifierPlaceContacts` et `src/offres/automations.ts`, dont les
    * prédicats sont importés, `src/offres/membres.ts`) ; ce que voient la console et `get_plan`, et ce que lisent les courriels
    * de franchissement.
+   * 🔴 AU COMPTE (lot 2 des comptes) : ce sont les fiches, les automations et les PERSONNES des numéros que compte l'espace
+   * (`ESPACES_COMPTES_SQL`, `PERSONNES_COMPTEES_SQL`), les mêmes textes que les gardes. Le retrait d'un siège ou d'un pack
+   * se mesure donc à l'usage du compte.
    */
   async usage(tenantId: string): Promise<{ contacts: number; automations: number; membres: number }> {
     const r = await this.pool.query<{ contacts: number; automations: number; membres: number }>(
-      `select (select count(*) from contacts c where c.tenant_id = $1::uuid and ${ficheActive('c')})::int as contacts,
-              (select count(*) from automations a where a.tenant_id = $1::uuid and ${automationComptee('a')})::int as automations,
-              (select count(*) from users u where u.tenant_id = $1::uuid and ${OCCUPE_UNE_PLACE_SQL('u')})::int as membres`,
+      `select (select count(*) from contacts c where c.tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and ${ficheActive('c')})::int as contacts,
+              (select count(*) from automations a where a.tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and ${automationComptee('a')})::int as automations,
+              (select count(*) from ${PERSONNES_COMPTEES_SQL('$1::uuid')} p)::int as membres`,
       [tenantId],
     );
     const l = r.rows[0];

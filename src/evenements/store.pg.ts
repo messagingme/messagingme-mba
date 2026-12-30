@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { ESPACES_COMPTES_SQL } from '../comptes/sql';
 import { reponseFormulaireStockee, type MessageRecu, type PubDuMessage } from './types';
 import type { LigneEnvoi } from './distribution';
 import type { MajEnvoi } from './envoi';
@@ -59,7 +60,7 @@ export interface SecretsAdresse {
 }
 
 /** Une ligne servie, vue par la distribution : `ia` porte le filtre d'un abonnement et sa personne, `null` pour une adresse ordinaire. */
-export interface AdresseServie { id: string; types: string[]; ia: { filtre: FiltreIa; userId: string } | null }
+export interface AdresseServie { id: string; types: string[]; ia: { filtre: FiltreIa; userId: string } | null; rang: number }
 
 type LigneAdresse = {
   id: string; url: string; description: string; types: string[]; active: boolean; cree_le: Date;
@@ -101,12 +102,13 @@ export const serviSql = (a: string): string => `(${a}.active and (${a}.ia_evenem
     where o.id = ${a}.oauth_autorisation_id and o.tenant_id = ${a}.tenant_id and ${autorisationVivanteSql('o')} and ${accesDeLaPersonneSql('u')}))))`;
 
 /**
- * Le rang d'une ligne parmi celles qui reçoivent dans son espace, la plus ancienne d'abord, à égalité par identifiant : le même
- * ordre que `activesPourDistribution`, sinon la distribution et l'envoi ne gèleraient pas la même. Les abonnements d'IA se
- * rangent entre eux : ils ont leur propre limite, et ne gèlent jamais l'adresse d'un client.
+ * Le rang d'une ligne parmi celles qui reçoivent dans son COMPTE (lot 2 des comptes : les numéros servis du compte de son
+ * espace, et le sien s'il est gelé, `ESPACES_COMPTES_SQL`), la plus ancienne d'abord, à égalité par identifiant, à partir
+ * de 1. La distribution et l'envoi lisent CE rang, sinon ils ne gèleraient pas la même. Les abonnements d'IA se rangent
+ * entre eux : ils ont leur propre limite, et ne gèlent jamais l'adresse d'un client.
  */
 const RANG_SQL = `(select count(*)::int from adresses_evenements b
-   where b.tenant_id = a.tenant_id and (b.ia_evenement is null) = (a.ia_evenement is null) and ${serviSql('b')}
+   where b.tenant_id = any(${ESPACES_COMPTES_SQL('a.tenant_id')}) and (b.ia_evenement is null) = (a.ia_evenement is null) and ${serviSql('b')}
      and (b.cree_le, b.id) <= (a.cree_le, a.id))`;
 
 export class PgAdressesEvenementsStore {
@@ -134,11 +136,11 @@ export class PgAdressesEvenementsStore {
     return (res.rowCount ?? 0) > 0;
   }
 
-  /** Les adresses actives, `exclure` à part (celle qu'on réactive ne se compte pas elle-même). */
+  /** Les adresses actives du COMPTE de l'espace (`ESPACES_COMPTES_SQL`), `exclure` à part (celle qu'on réactive ne se compte pas elle-même). */
   async compterActives(tenantId: string, exclure: string | null = null): Promise<number> {
     const res = await this.pool.query<{ n: number }>(
       `select count(*)::int as n from adresses_evenements
-        where tenant_id = $1 and active and ia_evenement is null and ($2::uuid is null or id <> $2::uuid)`,
+        where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and active and ia_evenement is null and ($2::uuid is null or id <> $2::uuid)`,
       [tenantId, exclure],
     );
     return res.rows[0]?.n ?? 0;
@@ -208,14 +210,17 @@ export class PgAdressesEvenementsStore {
     return (res.rowCount ?? 0) > 0;
   }
 
-  /** Ce qui reçoit dans l'espace, adresses et abonnements d'IA, dans l'ordre du gel par l'offre : la plus ancienne d'abord. */
+  /**
+   * Ce qui reçoit dans l'espace, adresses et abonnements d'IA, la plus ancienne d'abord, chacune avec son rang dans le
+   * COMPTE (`RANG_SQL`) : c'est ce rang, pas la place dans cette liste, que la limite de l'offre compare.
+   */
   async activesPourDistribution(tenantId: string): Promise<AdresseServie[]> {
-    const res = await this.pool.query<{ id: string; types: string[]; ia_arguments: FiltreIa | null; ia_user: string }>(
-      `select a.id, a.types, a.ia_arguments, ${PERSONNE_IA_SQL} as ia_user from adresses_evenements a
+    const res = await this.pool.query<{ id: string; types: string[]; ia_arguments: FiltreIa | null; ia_user: string; rang: number }>(
+      `select a.id, a.types, a.ia_arguments, ${PERSONNE_IA_SQL} as ia_user, ${RANG_SQL} as rang from adresses_evenements a
         where a.tenant_id = $1 and ${serviSql('a')} order by a.cree_le, a.id`,
       [tenantId],
     );
-    return res.rows.map((r) => ({ id: r.id, types: r.types, ia: r.ia_arguments === null ? null : { filtre: r.ia_arguments, userId: r.ia_user } }));
+    return res.rows.map((r) => ({ id: r.id, types: r.types, ia: r.ia_arguments === null ? null : { filtre: r.ia_arguments, userId: r.ia_user }, rang: r.rang }));
   }
 
   async pourEnvoi(tenantId: string, id: string): Promise<SecretsAdresse | null> {

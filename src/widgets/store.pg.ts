@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { ESPACES_COMPTES_SQL } from '../comptes/sql';
 import { newTrackingCode } from '../ids/code';
 import { lireReglageDuChat, type OuvertureWidget, type PositionWidget, type ReglageDuChat } from '../../web/lib/partage/widgets';
 
@@ -159,6 +160,15 @@ export class PgWidgetStore {
       [code],
     );
     return rows[0] ? versWidget(rows[0]) : null;
+  }
+
+  /** Les widgets du COMPTE de l'espace (lot 2 des comptes, `ESPACES_COMPTES_SQL`) : ce que la limite de l'offre compte à la création. */
+  async compter(tenantId: string): Promise<number> {
+    const { rows } = await this.pool.query<{ n: number }>(
+      `select count(*)::int as n from widgets where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')})`,
+      [tenantId],
+    );
+    return rows[0]?.n ?? 0;
   }
 
   /** Les widgets de cet espace, du plus récent au plus ancien. */

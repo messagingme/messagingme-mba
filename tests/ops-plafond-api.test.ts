@@ -78,13 +78,17 @@ beforeAll(async () => {
   await s.close();
 });
 
-function monter(apiParMinute = 2, quotaFichesJour = 300, debit?: CompteurDebit, offre?: Offre) {
+/** `compte` : T2 est un numéro AJOUTÉ au compte de T1 (lot 2 des comptes). */
+function monter(apiParMinute = 2, quotaFichesJour = 300, debit?: CompteurDebit, offre?: Offre, compte = false) {
   const magasin = new MagasinMemoire();
   const server = buildServer({
     queue: new FakeQueue(),
     auth: acces.auth,
     ...(debit ? { debit } : {}),
-    ...(offre ? { offres: { offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null }) } } : {}),
+    ...(offre ? { offres: { offreDe: async (t: string) => ({
+      offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null,
+      ...(compte ? { compte: { principalId: t === T2 ? T1 : t, ajoute: t === T2 } } : {}),
+    }) } } : {}),
     plafonds: { apiParMinute, apiParHeure: 1000, quotaEnvoisJour: 30, quotaFichesJour },
     plafondApi: magasin,
     v1: { apiKeys: new Cles(), oauth: aucunJetonOauth, clients: aucunClient, gelNumeros: aucunNumeroGele, contacts: contactsV1Muets(), mcp: { paroleDe: async () => null } as never, mbaRelais: relaisMuet },
@@ -119,6 +123,28 @@ describe('le plafond de l’espace, par le vrai câblage', () => {
     expect((await contact(server, CLE_B)).statusCode).toBe(429);
     // L'espace voisin n'a rien payé.
     expect((await contact(server, CLE_T2)).statusCode).toBe(200);
+    await server.close();
+  });
+
+  it('🔴 deux numéros du même COMPTE partagent le plafond, et /ops le règle sur le principal (lot 2 des comptes)', async () => {
+    const { server, magasin } = monter(2, 300, undefined, 'entreprise', true);
+    expect((await contact(server, CLE_A)).statusCode).toBe(200);
+    expect((await contact(server, CLE_T2)).statusCode).toBe(200);
+    expect((await contact(server, CLE_T2)).statusCode).toBe(429);
+    expect((await contact(server, CLE_A)).statusCode).toBe(429);
+    // GET d'un numéro ajouté : ce qui s'applique est le réglage du compte, et la réponse dit lequel.
+    magasin.reglages.set(T1, { minute: 7, heure: null, modelesJour: null, reponsesJour: null, fichesJour: null });
+    const vu = await server.inject({ method: 'GET', url: `/ops/plafond-api/${T2}`, headers: ops });
+    expect(vu.json()).toMatchObject({ tenantId: T2, compte: T1, minute: { reglage: 7, effectif: 7 }, aujourdhui: { fiches: 2 } });
+    expect((await server.inject({ method: 'GET', url: `/ops/plafond-api/${T1}`, headers: ops })).json()).toMatchObject({ tenantId: T1, compte: T1, aujourdhui: { fiches: 2 } });
+    // PUT sur un numéro ajouté : refusé, rien n'est écrit, et le refus dit où régler.
+    const ecrit = await server.inject({
+      method: 'PUT', url: `/ops/plafond-api/${T2}`, headers: ops,
+      payload: { minute: 9, heure: null, modelesJour: null, reponsesJour: null, fichesJour: null, note: 'essai du compte' },
+    });
+    expect(ecrit.statusCode).toBe(409);
+    expect(ecrit.json()).toMatchObject({ compte: T1 });
+    expect(magasin.ecritures).toEqual([]);
     await server.close();
   });
 
@@ -237,6 +263,8 @@ describe('la route d’exploitation /ops/plafond-api/:tenantId', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       tenantId: T1,
+      // Un espace seul est son propre compte (lot 2 des comptes).
+      compte: T1,
       minute: { reglage: 10, defaut: 2, effectif: 10 },
       heure: { reglage: null, defaut: 1000, effectif: 1000 },
       modelesJour: { reglage: null, defaut: 30, effectif: 30 },

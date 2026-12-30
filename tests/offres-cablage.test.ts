@@ -52,7 +52,10 @@ describe('le câblage de l’offre', () => {
     const worker = lire('worker.ts');
     // Devant elle, le gel d'un numéro que la formule de son compte ne couvre plus (comptes, lot 1) : les inconnus n'entrent pas.
     expect(worker).toMatch(/refuses: creerRefusDesEntrants\(\{\s+gel: gelNumeros,\s+sansFiche: \(t, waIds\) => contactStore\.sansFicheActive\(t, waIds\),\s+plein: \(t, waIds\) => contactStore\.inconnusRefuses\(t, waIds\),\s+\}\),/);
-    expect(worker).toMatch(/prevenir: creerAlerteEspacePlein\(\{/);
+    // L'alerte part pour le PRINCIPAL du compte (lot 2 des comptes) : une par jour pour le compte, pas une par numéro.
+    expect(worker).toMatch(/prevenir: pourLeCompte\(offres, creerAlerteEspacePlein\(\{/);
+    // Les e-mails de limite (80 %, 100 %, dépassée) : un par compte, au principal. L'usage qu'ils lisent est celui du compte.
+    expect(worker).toMatch(/balayerLimites\(\{\s*espaces: async \(\) => sansLesNumerosAjoutes\(offres, await emailsProduit\.espaces\(\)\),/);
     for (const file of ["await queue.work('webhook',", "await queue.work('application-entrant',"]) {
       const bloc = worker.slice(worker.indexOf(file));
       expect(bloc.slice(0, bloc.indexOf('}, { concurrency')), file).toMatch(/^\s+espacesPleins,$/m);

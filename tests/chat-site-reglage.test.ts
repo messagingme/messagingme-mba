@@ -70,7 +70,7 @@ describe('le régler', () => {
     const ecrits: WidgetInput[] = [];
     const ecrire = async (_t: string, w: WidgetInput) => { ecrits.push(w); return ligne({ ...w }); };
     const gestion: DepsGestionWidgets = {
-      widgets: { lister: async () => widgets, creer: ecrire, modifier: async (t, _id, w) => ecrire(t, w), supprimer: async () => true },
+      widgets: { lister: async () => widgets, compter: async () => widgets.length, creer: ecrire, modifier: async (t, _id, w) => ecrire(t, w), supprimer: async () => true },
       offres: { offreDe: async () => ({ offre: 'pro', droits: DROITS.pro, retourEnBaseLe: null, agence: null }) },
       phrasesDesLiens: async () => [], messagesContenantLaPhrase: async () => 0, scenarioEtat: async () => 'ok',
     };

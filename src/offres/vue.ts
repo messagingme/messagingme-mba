@@ -1,6 +1,7 @@
 import {
   CONTACTS_PAR_PACK, DROITS, ESSAI_PRO_JOURS, ESSAI_SOLO_JOURS, FONCTIONS, ORDRE_DES_OFFRES, type Fonction, type FormulePayee, type Limites, type Offre,
 } from './offres';
+import { compteDe } from '../comptes/compte';
 import type { PgDevisesStore } from './devise.pg';
 import { TARIFS_HT, type Devise } from '../../web/lib/partage/devises';
 import type { AgenceDeLEspace, SourceOffres } from './offre.pg';
@@ -264,7 +265,7 @@ export function grilleDesOffres(soloEnVente = false): VueOffre['grille'] {
 
 export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<VueOffre> {
   return async (tenantId) => {
-    const [{ offre, droits, pro, business, agence }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai, { devise, figee }] = await Promise.all([
+    const [{ offre, droits, pro, business, agence, compte }, usage, mois, suite, abonnement, ongletCreditWhatsapp, essai, { devise, figee }] = await Promise.all([
       d.offres.offreDe(tenantId), d.usage(tenantId), d.modelesDuMois.etatDuMois(tenantId), d.suiteDuNumero(tenantId), d.abonnement(tenantId),
       d.ongletCreditWhatsapp(tenantId), d.essaiSansCarte(tenantId), d.devises.lire(tenantId),
     ]);
@@ -277,7 +278,9 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
     // Le compte du jour, pour une offre qui a un plafond du jour seulement, et borné à lui : le compteur compte aussi les
     // appels que le plafond refuse. Un compteur muet rend « inconnu », jamais zéro, et ne fait pas échouer la vue.
     const plafondJour = droits.limites.appelsJour;
-    const appelsJour = plafondJour === null ? null : await d.appelsDuJour(tenantId).then((n) => (n === null ? null : Math.min(n, plafondJour)), () => null);
+    // 🔴 Le compteur du jour est celui du COMPTE (lot 2 des comptes) : il se lit sur le principal, comme le limiteur l'écrit.
+    const appelsJour = plafondJour === null ? null
+      : await d.appelsDuJour(compteDe({ compte }, tenantId)).then((n) => (n === null ? null : Math.min(n, plafondJour)), () => null);
     return {
       offre: offrePublique(offre),
       agence,

@@ -108,6 +108,26 @@ describe('🔴 le garde d’usage applique les quotas', () => {
     return { g, alertes, avancer: (ms: number) => { t += ms; } };
   }
 
+  it('🔴 deux numéros du même COMPTE partagent le quota du jour, réglé sur le principal (lot 2 des comptes)', async () => {
+    const t = Date.parse('2026-10-05T09:00:00Z');
+    const compteur = new CompteurDebitMemoire(() => t);
+    const lus: string[] = [];
+    const g = new GardeUsage(compteur, {
+      // Le réglage de /ops du principal : 4 fiches par jour. Celui du numéro ajouté ne se lit pas.
+      reglages: { reglage: async (e) => { lus.push(e); return { modelesJour: null, reponsesJour: null, fichesJour: e === 'P' ? 4 : 1 }; } },
+      offres: { limitesApi: async (e) => ({ ...DROITS.base.limites, compte: e === 'B' ? 'P' : e }) },
+      defauts: { envois: 3, fiches: 100 }, alerter: () => {}, maintenant: () => t,
+    });
+    expect((await g.demander(demande('contacts.upsert', 2, 'P'))).accepte).toBe(true);
+    expect((await g.demander(demande('contacts.upsert', 2, 'B'))).accepte).toBe(true);
+    expect((await g.demander(demande('contacts.upsert', 1, 'B'))).accepte).toBe(false);
+    expect((await g.demander(demande('contacts.upsert', 1, 'P'))).accepte).toBe(false);
+    // Un espace seul garde sa clé, au caractère près.
+    expect((await g.demander(demande('contacts.upsert', 1, 'S'))).accepte).toBe(true);
+    expect((await compteur.lister('quota.', 2 * 86_400_000)).map((l) => l.cle).sort()).toEqual(['quota.fiches|P|2026-10-05', 'quota.fiches|S|2026-10-05']);
+    expect(lus).not.toContain('B');
+  });
+
   it('accepte jusqu’au quota, puis refuse avec l’attente jusqu’à minuit à Paris', async () => {
     const { g } = garde({ envois: 3 });
     for (let i = 0; i < 3; i += 1) expect((await g.demander(demande('messages.send'))).accepte).toBe(true);
@@ -253,9 +273,10 @@ describe('câblage des quotas', () => {
       offreDe: async () => ({ droits: DROITS.base, agence: role === null ? null : { role } }),
     }).limitesApi('t1');
     const { appelsMinute, appelsHeure, appelsJour } = DROITS.business.limites;
-    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure, appelsJour, creeLe: null });
-    expect(await lire('marchand')).toEqual({ ...DROITS.base.limites, creeLe: null });
-    expect(await lire(null)).toEqual({ ...DROITS.base.limites, creeLe: null });
+    // `compte` : un espace seul est son propre compte (lot 2 des comptes).
+    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure, appelsJour, creeLe: null, compte: 't1' });
+    expect(await lire('marchand')).toEqual({ ...DROITS.base.limites, creeLe: null, compte: 't1' });
+    expect(await lire(null)).toEqual({ ...DROITS.base.limites, creeLe: null, compte: 't1' });
   });
 
   it('🔴 le serveur de production donne une alerte Telegram aux quotas', () => {

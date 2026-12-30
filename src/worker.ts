@@ -191,6 +191,7 @@ import { tenter } from './lib/tenter';
 import { messageDe, texteDe } from './lib/erreur';
 import { balayerAbonnements } from './numero/balayage-abonnements';
 import { creerEspaceFerme, leverLesPausesDuGel } from './comptes/gel';
+import { pourLeCompte, sansLesNumerosAjoutes } from './comptes/compte';
 import { reprendreLesNumerosInutilises } from './numero/reprise-inutilises';
 import { servirLAttente } from './numero/reserve';
 import { PgAbonnementsNumeroStore } from './stripe/abonnements.pg';
@@ -891,7 +892,8 @@ export async function demarrerWorker(): Promise<void> {
       sansFiche: (t, waIds) => contactStore.sansFicheActive(t, waIds),
       plein: (t, waIds) => contactStore.inconnusRefuses(t, waIds),
     }),
-    prevenir: creerAlerteEspacePlein({
+    // Au principal du compte : la limite de contacts est la sienne, et l'alerte ne part qu'une fois par jour pour le compte.
+    prevenir: pourLeCompte(offres, creerAlerteEspacePlein({
       emettre: (e) => emetteurEmails.emettre(e),
       fuseau: async (t) => (await settingsStore.horairesEffectifs(t)).timezone,
       offre: async (t) => (await offres.offreDe(t)).offre,
@@ -900,7 +902,7 @@ export async function demarrerWorker(): Promise<void> {
       alerterEquipe: async (texte) => { alert(`contacts-entreprise:${texte}`, texte); },
       // Un Business plein se voit proposer le pack de contacts, quand il est en vente (2026-11-26).
       packsEnVente: packsContactsEnVente(),
-    }),
+    })),
   };
 
   // Un message déjà dans une conversation de l'espace : la filière application et les échos de la coexistence.
@@ -1662,8 +1664,9 @@ export async function demarrerWorker(): Promise<void> {
    * Les offres sans limite sont passées sans rien lire de plus.
    */
   const usageDesOffres = new PgOffresStore(pool);
+  // 🔴 Un e-mail par COMPTE, au principal (lot 2 des comptes) : l'usage lu est celui du compte, le même pour chaque numéro.
   taches.programmer('emails-produit-limites', 30 * 60_000, () => balayerLimites({
-    espaces: () => emailsProduit.espaces(),
+    espaces: async () => sansLesNumerosAjoutes(offres, await emailsProduit.espaces()),
     limites: async (t) => {
       const o = await offres.offreDe(t);
       return limitesAlertables(o.offre, o.droits.limites);

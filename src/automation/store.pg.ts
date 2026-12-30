@@ -3,6 +3,7 @@ import { coerceConditionGroup } from '../workflow/conditions';
 import { isAutomationTriggerKind } from './match';
 import type { AutomationRow, AutomationTriggerKind } from './match';
 import { automationComptee, verifierPlaceAutomation } from '../offres/automations';
+import { ESPACES_COMPTES_SQL } from '../comptes/sql';
 import { estRayon, type Rayon } from '../workflow/rayon';
 
 /** Ce qu'une route peut créer ou modifier. `enabled` par défaut false : une automation ne part jamais sans un
@@ -169,10 +170,11 @@ export class PgAutomationStore {
    * Les `n` automations du client les plus anciennes (lot 6 des offres, B2a) : la population que compte la limite de l'offre
    * (`automationComptee` : allumées, sans propriétaire, du rayon général, webhooks entrants compris), par date de création
    * puis identifiant. Sous une limite, seules elles tirent encore (le gel au retour en Base, `runAutomations`).
+   * Les plus anciennes DU COMPTE (lot 2 des comptes, `ESPACES_COMPTES_SQL`) : la limite est celle du compte, donc son gel aussi.
    */
   async plusAnciennes(tenantId: string, n: number): Promise<ReadonlySet<string>> {
     const res = await this.pool.query<{ id: string }>(
-      `select id from automations where tenant_id = $1 and ${automationComptee()}
+      `select id from automations where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and ${automationComptee()}
         order by created_at, id limit $2`,
       [tenantId, n],
     );

@@ -37,6 +37,33 @@ describe('OffresEnCache', () => {
     expect(s.lectures).toBe(2);
   });
 
+  it('🔴 invalider un espace oublie tout son COMPTE : le paiement du principal vaut tout de suite pour ses numéros ajoutés, et l’inverse', async () => {
+    const offres: Record<string, Offre> = { p: 'base', a: 'base', seul: 'base' };
+    let lectures = 0;
+    const s = {
+      async offreDe(tenantId: string): Promise<OffreEspace> {
+        lectures += 1;
+        const principalId = tenantId === 'a' ? 'p' : tenantId;
+        const offre = offres[principalId] ?? 'base';
+        return { offre, droits: DROITS[offre], retourEnBaseLe: null, agence: null, compte: { principalId, ajoute: tenantId === 'a' } };
+      },
+    };
+    const c = new OffresEnCache(s, () => 0);
+    await c.offreDe('p'); await c.offreDe('a'); await c.offreDe('seul');
+    offres.p = 'solo';
+    c.invalider('p');
+    expect((await c.offreDe('a')).offre).toBe('solo');
+    expect((await c.offreDe('p')).offre).toBe('solo');
+    // L'espace seul, lui, n'est pas relu : son entrée n'a rien à voir avec ce compte.
+    const avant = lectures;
+    await c.offreDe('seul');
+    expect(lectures).toBe(avant);
+    // Et depuis l'espace ajouté : son principal est relu aussi.
+    offres.p = 'pro';
+    c.invalider('a');
+    expect((await c.offreDe('p')).offre).toBe('pro');
+  });
+
   it('🔴 invalider fait relire tout de suite : l\'espace qui vient de payer passe en Pro', async () => {
     const offres: Record<string, Offre> = { t1: 'base' };
     const s = source(offres);
@@ -77,4 +104,5 @@ describe('OffresEnCache, sur une panne', () => {
     expect((await c.offreDe('t1')).offre).toBe('base');
     expect(lectures).toBe(2);
   });
+
 });

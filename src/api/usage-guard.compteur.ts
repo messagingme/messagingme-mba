@@ -135,43 +135,42 @@ export class GardeUsage implements ApiUsageGuard {
     await this.noterRefus(demande);
     const fenetreQuota = quota ? verdict.fenetres[comptages.length - 1] : undefined;
     if (quota && fenetreQuota?.pleine) {
-      this.annoncerQuotaAtteint(demande.tenantId, quota.famille, quota.max);
+      this.annoncerQuotaAtteint(quota.compte, quota.famille, quota.max);
       return { accepte: false, raison: raisonDuRefus(quota.famille, quota.max), quota: { attenteMs: Math.max(0, fenetreQuota.finMs - verdict.maintenantMs) } };
     }
     return { accepte: false, raison: 'quota d’usage de cet espace atteint pour cette minute' };
   }
 
   /** Le comptage du quota d'une demande, ou `null` : opération hors quota, quotas absents, ou quota à 0 (désactivé). */
-  private async quotaDe(demande: DemandeUsage): Promise<{ famille: FamilleQuota; max: number; comptage: Comptage } | null> {
+  private async quotaDe(demande: DemandeUsage): Promise<{ famille: FamilleQuota; max: number; comptage: Comptage; compte: string } | null> {
     const famille = familleDe(demande.operation);
     if (!famille || !this.quotas) return null;
-    const reglage = await this.quotas.reglages.reglage(demande.tenantId);
+    // 🔴 LE COMPTE (lot 2 des comptes) : le quota du jour et son réglage de `/ops` sont ceux du principal, que les numéros
+    // du compte partagent. L'offre le dit (`LimitesApiOffre.compte`) ; illisible, l'espace garde sa clé.
+    const offre = await this.limitesDe(this.quotas, demande.tenantId);
+    const compte = offre.compte ?? demande.tenantId;
+    const reglage = await this.quotas.reglages.reglage(compte);
     // Lecture ratée sans réglage connu : le quota laisse passer, comme sur un compteur muet (`REGLAGE_INCONNU`).
     if (estReglageInconnu(reglage)) return null;
-    const max = famille === 'fiches'
-      ? valeurEffective(reglage.fichesJour, null, this.quotas.defauts.fiches)
-      : await this.quotaDEnvoi(this.quotas, demande.tenantId, famille, reglage);
+    // Le quota d'une famille d'envoi : le réglage du compte, sinon son offre, sinon la configuration (`envois`, commune
+    // aux deux familles). Celui des fiches n'a pas de valeur d'offre.
+    const { defauts } = this.quotas;
+    const max = famille === 'fiches' ? valeurEffective(reglage.fichesJour, null, defauts.fiches)
+      : famille === 'modeles' ? valeurEffective(reglage.modelesJour, offre.modelesJour, defauts.envois)
+        : valeurEffective(reglage.reponsesJour, offre.reponsesJour, defauts.envois);
     if (max <= 0) return null;
     const maintenant = this.quotas.maintenant ?? Date.now;
-    return { famille, max, comptage: comptageQuota(famille, demande.tenantId, max, demande.unites, maintenant()) };
+    return { famille, max, compte, comptage: comptageQuota(famille, compte, max, demande.unites, maintenant()) };
   }
 
-  /**
-   * Le quota d'une famille d'envoi : le réglage de l'espace, sinon son offre, sinon la configuration (`envois`, commune
-   * aux deux familles). Une offre illisible ne coupe ni ne relève rien : la configuration s'applique.
-   */
-  private async quotaDEnvoi(
-    quotas: QuotasEspace, tenantId: string, famille: 'modeles' | 'reponses', reglage: Pick<ReglagePlafondApi, 'modelesJour' | 'reponsesJour'>,
-  ): Promise<number> {
-    let offre: LimitesApiOffre = SANS_LIMITE_D_OFFRE;
+  /** Les limites de l'offre de l'espace, et son compte. Une offre illisible ne coupe ni ne relève rien : la configuration s'applique. */
+  private async limitesDe(quotas: QuotasEspace, tenantId: string): Promise<LimitesApiOffre> {
     try {
-      offre = await quotas.offres.limitesApi(tenantId);
+      return await quotas.offres.limitesApi(tenantId);
     } catch (err) {
       this.avertir(err);
+      return SANS_LIMITE_D_OFFRE;
     }
-    return famille === 'modeles'
-      ? valeurEffective(reglage.modelesJour, offre.modelesJour, quotas.defauts.envois)
-      : valeurEffective(reglage.reponsesJour, offre.reponsesJour, quotas.defauts.envois);
   }
 
   /**

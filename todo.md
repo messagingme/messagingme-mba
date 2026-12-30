@@ -14,8 +14,6 @@ ceci ne peut arriver tant qu'aucun compte n'existe.
 - **Le premier espace ajouté et un changement d'équipe au même instant** : `alignerSiCompte` regarde sans verrou s'il existe un espace
   ajouté (`src/comptes/equipe.pg.ts`). Le geste qui ajoute le premier espace doit fermer la course, sinon une personne retirée du
   principal à cet instant garde un accès dans l'espace ajouté.
-- **Les limites partagées** (contacts, modèles du mois, places) se comptent encore par espace ; la porte d'un espace plein
-  (`inconnusSansPlace`) lit l'offre du principal mais les packs et les réglages de l'espace.
 - **Les accès tenus par le compte** (`users.membre_du_compte`) : les modifier, les désactiver ou les réinviter depuis l'espace ajouté
   n'est pas encore refusé ; un principal supprimé les laisse actifs dans ses anciens espaces ajoutés (à traiter avec « détacher »).
 - **Deux listes recopiées sans le troisième motif** : `REFUS_NORMAUX` du suivi du CSM (`src/csm/suivi/controle.ts`), qui compterait
@@ -24,6 +22,14 @@ ceci ne peut arriver tant qu'aucun compte n'existe.
 - **L'essai gratuit et le crédit offert**, une fois par compte ; **les achats** depuis un espace ajouté.
 - **Le chat du site** d'un espace gelé (`aUnePlace`) ne connaît pas le gel : le visiteur inconnu reçoit une réponse, puis son message
   est écarté à la porte.
+- **Au détachement**, relâcher les seuils de contacts franchis de l'espace (`emailsProduit.franchir`) : redevenu seul et plein, il doit
+  recevoir de nouveau son e-mail de limite.
+- **Le chat du site dans un compte** : `aUnePlace` répond oui quand l'option « le plus ancien laisse sa place » est cochée, même si CE numéro
+  n'a aucune fiche à céder (compte rempli par un autre numéro) : le visiteur reçoit une réponse, puis son message est écarté.
+- **Relecture de la livraison A, sans effet tant qu'aucun compte n'existe** : `ESPACES_DU_COMPTE_SQL` et `RANG_DANS_LE_COMPTE_SQL` capturent un
+  alias nommé `v` ou `w` passé par l'appelant (aucun ne le fait) ; une offre inconnue de la grille n'est gelée qu'en TypeScript ; le drapeau
+  administrateur d'une personne dépend du numéro qui pose la question quand un de ses accès est dans un numéro gelé ; une offre illisible se
+  journalise sous `usage_api_compteur_indisponible`.
 - **Mineurs** : la garde d'envoi du gel relit le numéro que la garde de suspension lit déjà (une lecture par numéro et par 5 s, à
   partager) ; le dégel saute son tour si le balayage des abonnements lève dans le même tour.
 

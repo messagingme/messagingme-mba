@@ -4,6 +4,7 @@ import { restantDe, type CompteurDebit, type EtatFenetre, type VerdictDebit } fr
 import { journaliser } from '../lib/journal';
 import { FENETRE_GLOBALE_MS, MESSAGE_PLATEFORME_SATUREE, type PlafondGlobal } from './plafond-global';
 import { DROITS, type Limites } from '../offres/offres';
+import { compteDe } from '../comptes/compte';
 import type { FamilleAppel } from './famille-appel';
 import {
   GARDER_HEURE_MS, PLAFOND_JOUR_DES_LE, PREFIXE_APPELS, comptageDuJour, plafondDuJourEnVigueur, plancherDeLHeure, type EtatDuJour,
@@ -155,9 +156,16 @@ export interface LecteurReglagePlafond {
 export type LimitesApiOffre = Readonly<Pick<Limites, 'appelsMinute' | 'appelsHeure' | 'appelsJour' | 'modelesJour' | 'reponsesJour'>> & {
   /**
    * La création de l'espace, lue avec son offre (`OffreEspace.creeLe`) : un espace de moins de 24 heures garde 500 appels
-   * par heure (`plancherDeLHeure`). Absente ou `null` : un espace ancien, sans cette marge.
+   * par heure (`plancherDeLHeure`). Absente ou `null` : un espace ancien, sans cette marge. Pour un numéro ajouté à un
+   * compte, celle de son PRINCIPAL : le compteur de l'heure est celui du compte, son plancher aussi.
    */
   readonly creeLe?: Date | null;
+  /**
+   * 🔴 LE COMPTE (lot 2 des comptes) : le principal du compte de l'espace, lu avec son offre. Les fenêtres d'appels, les
+   * quotas du jour et le réglage de `/ops` sont ceux du COMPTE, que ses numéros partagent. Absent : l'espace lui-même
+   * (une offre illisible garde la clé de son espace, et ne se mêle à aucun autre).
+   */
+  readonly compte?: string;
 };
 
 /**
@@ -194,7 +202,10 @@ export interface SourceLimitesApi {
   limitesApi(tenantId: string): Promise<LimitesApiOffre>;
 }
 
-type OffreLimitee = { readonly droits: { readonly limites: LimitesApiOffre }; readonly agence?: { readonly role: string } | null; readonly creeLe?: Date | null };
+type OffreLimitee = {
+  readonly droits: { readonly limites: LimitesApiOffre }; readonly agence?: { readonly role: string } | null; readonly creeLe?: Date | null;
+  readonly compte?: { readonly principalId: string; readonly ajoute: boolean };
+};
 /**
  * La source sur les offres du serveur : l'offre de l'espace et ses limites. Une agence, en Free, appelle pour TOUS ses clients
  * (`X-Client-Id`, et Claude) : son débit est celui d'une Business, à la minute, à l'heure et au jour.
@@ -203,10 +214,14 @@ export function limitesApiDesOffres(offres: { offreDe(tenantId: string): Promise
   const { appelsMinute, appelsHeure, appelsJour } = DROITS.business.limites;
   return {
     limitesApi: async (tenantId) => {
-      const { droits, agence, creeLe } = await offres.offreDe(tenantId);
+      const offre = await offres.offreDe(tenantId);
+      const { droits, agence } = offre;
+      const compte = compteDe(offre, tenantId);
       const limites = agence?.role === 'agence' ? { ...droits.limites, appelsMinute, appelsHeure, appelsJour } : droits.limites;
-      // La création de l'espace voyage avec ses limites : le plafond par heure de son premier jour la lit ici.
-      return { ...limites, creeLe: creeLe ?? null };
+      // La création voyage avec les limites : le plafond par heure du premier jour la lit ici. Celle du PRINCIPAL pour un
+      // numéro ajouté (une lecture de plus, en cache) : un compteur partagé ne peut pas avoir deux plafonds.
+      const { creeLe } = compte === tenantId ? offre : await offres.offreDe(compte);
+      return { ...limites, creeLe: creeLe ?? null, compte };
     },
   };
 }
@@ -379,7 +394,12 @@ export class PlafondEspace {
     const { prefixe, facteur } = FAMILLES[famille];
     const protocole = famille === 'protocole';
     const webhook = famille === 'webhook';
-    const [reglage, offre] = await Promise.all([this.reglages.reglage(tenantId), this.limitesDeLOffre(tenantId)]);
+    const offre = await this.limitesDeLOffre(tenantId);
+    // 🔴 LE COMPTE (lot 2 des comptes) : les fenêtres et le réglage de `/ops` sont ceux du principal, que les numéros du
+    // compte partagent. L'offre se lit donc AVANT le réglage (les deux en cache). Un espace seul est son propre compte.
+    // Un webhook entrant d'un numéro ajouté compte donc dans l'heure et le jour du compte, comme un appel.
+    const compte = offre.compte ?? tenantId;
+    const reglage = await this.reglages.reglage(compte);
     const instant = this.maintenant();
     // L'heure de l'offre, relevée à son plancher : les 500 appels d'avant la date d'application (transition), ceux des
     // 24 premières heures de l'espace, ou ceux que rend le levier d'urgence, qui éteint avec le jour l'heure de la Free
@@ -411,7 +431,7 @@ export class PlafondEspace {
     const heureVendue = !protocole && reglage.heure === null && heureOffre !== null && heureOffre === offre.appelsHeure;
     // Le jour se compte dès qu'il est plafonné et en vigueur, ou suivi ; son plafond (`max`) ne vaut que dans le premier cas.
     const jourEnVigueur = maxJour !== null && plafondDuJourEnVigueur(instant);
-    const jour = jourEnVigueur || suivre ? { max: jourEnVigueur ? maxJour : null, ...comptageDuJour(prefixe, tenantId, instant) } : null;
+    const jour = jourEnVigueur || suivre ? { max: jourEnVigueur ? maxJour : null, ...comptageDuJour(prefixe, compte, instant) } : null;
     /** L'appel passe sans que le jour soit plafonné : avant sa date, `suivi` apprend qu'il arrive, et à partir de quand. */
     const passer = (): true => {
       if (!protocole && maxJour !== null && !jourEnVigueur) {
@@ -432,7 +452,7 @@ export class PlafondEspace {
     try {
       // 🔴 L'ordre des comptages est celui où le verdict se relit : la minute et l'heure, le jour, la plateforme.
       verdict = await this.compteur.compter([
-        ...fenetres.map((f) => ({ cle: `${prefixe}${f.nom}|${tenantId}`, dureeMs: f.dureeMs, max: f.max, ...(f.garderMs > 0 ? { garderMs: f.garderMs } : {}) })),
+        ...fenetres.map((f) => ({ cle: `${prefixe}${f.nom}|${compte}`, dureeMs: f.dureeMs, max: f.max, ...(f.garderMs > 0 ? { garderMs: f.garderMs } : {}) })),
         ...(jour ? [jour.comptage] : []),
         ...(plateforme ? [plateforme.comptage] : []),
       ]);

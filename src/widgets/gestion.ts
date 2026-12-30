@@ -178,6 +178,8 @@ function refusLimiteWidgets(tenantId: string, max: number, offre: Offre) {
 export interface DepsGestionWidgets {
   widgets: {
     lister(tenantId: string): Promise<WidgetRow[]>;
+    /** Les widgets du compte de l'espace : ce que la limite de l'offre compte (un espace seul : les siens). */
+    compter(tenantId: string): Promise<number>;
     creer(tenantId: string, w: WidgetInput): Promise<WidgetRow>;
     modifier(tenantId: string, id: string, w: WidgetInput): Promise<WidgetRow | null>;
     supprimer(tenantId: string, id: string): Promise<boolean>;
@@ -360,12 +362,12 @@ function estPhraseDejaPrise(err: unknown): boolean {
 export async function creerWidget(deps: DepsGestionWidgets, tenantId: string, corps: unknown, chatDuSite = false): Promise<Issue<WidgetRow>> {
   const lu = (chatDuSite ? saisieDeCreationAvecChat : saisieDeCreation).safeParse(corps ?? {});
   if (!lu.success) return refus(400, messageDeSaisie(lu.error));
-  const [existants, { offre, droits }] = await Promise.all([deps.widgets.lister(tenantId), deps.offres.offreDe(tenantId)]);
+  const [existants, { offre, droits }, duCompte] = await Promise.all([deps.widgets.lister(tenantId), deps.offres.offreDe(tenantId), deps.widgets.compter(tenantId)]);
   // ⚠️ Deux créations simultanées peuvent passer à 4 et finir à 6 : un dépassement d'un widget, sans conséquence,
   // qui ne justifie pas un verrou. La limite borne un usage, pas une ressource. Un espace au-dessus (retour en Free)
   // garde les siens : seule la création est refusée.
   const max = droits.limites.widgets;
-  if (max !== null && existants.length >= max) return refusLimiteWidgets(tenantId, max, offre);
+  if (max !== null && duCompte >= max) return refusLimiteWidgets(tenantId, max, offre);
   const pret = await preparer(deps, tenantId, existants, null, lu.data);
   if (!pret.ok) return pret;
   try {

@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { ESPACES_COMPTES_SQL } from '../comptes/sql';
 import { LimiteOffreError } from './refus';
 
 /**
@@ -23,6 +24,8 @@ export function automationComptee(alias?: string): string {
  *
  * ⚠️ Lecture puis écriture, sans verrou : deux allumages simultanés à la dernière place peuvent passer tous les deux. Une
  * limite commerciale tolère ce dépassement.
+ * 🔴 Comptées au COMPTE (lot 2 des comptes) : celles des numéros servis du compte de l'espace, et les siennes s'il est gelé
+ * (`ESPACES_COMPTES_SQL`). Un espace seul ne compte que les siennes.
  */
 export async function verifierPlaceAutomation(
   q: Pick<Pool, 'query'>,
@@ -34,7 +37,7 @@ export async function verifierPlaceAutomation(
   if (limite === null) return;
   const r = await q.query<{ n: number }>(
     `select count(*)::int as n from automations
-      where tenant_id = $1 and ${automationComptee()} and ($2::uuid is null or id <> $2::uuid)`,
+      where tenant_id = any(${ESPACES_COMPTES_SQL('$1::uuid')}) and ${automationComptee()} and ($2::uuid is null or id <> $2::uuid)`,
     [tenantId, exclure],
   );
   if ((r.rows[0]?.n ?? 0) >= limite) throw new LimiteOffreError(tenantId, 'automations', limite);

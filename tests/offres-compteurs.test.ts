@@ -168,3 +168,46 @@ describe('QuotaSuppressions (10 suppressions de contacts par jour en Base)', () 
     expect(vus).toEqual(['quota_suppressions_injoignable']);
   });
 });
+
+describe('les compteurs de flux d’un COMPTE (lot 2 des comptes)', () => {
+  /** P et B : deux numéros du même compte, B ajouté ; `illisible` : une offre sans compte ; tout autre espace est seul. */
+  const duCompte: SourceOffres = {
+    offreDe: async (t) => ({
+      offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: null,
+      ...(t === 'illisible' ? {} : { compte: { principalId: t === 'B' ? 'P' : t, ajoute: t === 'B' } }),
+    }),
+  };
+
+  it('🔴 deux numéros du même compte partagent les modèles du mois ; un espace seul garde sa clé, au caractère près', async () => {
+    const compteur = new CompteurDebitMemoire(() => OCT);
+    const q = new QuotaModeles({ offres: duCompte, compteur, maintenant: () => OCT });
+    expect(await q.consommer('P', 600)).toEqual({ ok: true });
+    expect(await q.consommer('B', 400)).toEqual({ ok: true });
+    expect(await q.consommer('B')).toEqual({ ok: false, max: 1000 });
+    expect(await q.consommer('P')).toEqual({ ok: false, max: 1000 });
+    expect(await q.etatDuMois('B')).toEqual({ max: 1000, reste: 0 });
+    expect(await q.etatDuMois('P')).toEqual({ max: 1000, reste: 0 });
+    expect(await q.consommer('S')).toEqual({ ok: true });
+    expect(await q.consommer('illisible')).toEqual({ ok: true });
+    const cles = (await compteur.lister('offre.modeles|', 40 * 86_400_000)).map((l) => l.cle).sort();
+    expect(cles).toEqual(['offre.modeles|P|2026-10', 'offre.modeles|S|2026-10', 'offre.modeles|illisible|2026-10']);
+  });
+
+  it('l’état du mois lit l’horloge UNE fois : la clé et les bornes sont celles du même mois (relecture du lot 2)', async () => {
+    let lectures = 0;
+    const q = new QuotaModeles({ offres: duCompte, compteur: new CompteurDebitMemoire(() => OCT), maintenant: () => { lectures += 1; return OCT; } });
+    await q.etatDuMois('P');
+    expect(lectures).toBe(1);
+  });
+
+  it('🔴 et les suppressions du jour', async () => {
+    const compteur = new CompteurDebitMemoire(() => OCT);
+    const q = new QuotaSuppressions({ offres: duCompte, compteur, contacts: SOUS_LA_LIMITE, maintenant: () => OCT });
+    expect(await q.consommer('P', 6)).toEqual({ ok: true });
+    expect(await q.consommer('B', 4)).toEqual({ ok: true });
+    expect(await q.consommer('B', 1)).toEqual({ ok: false, max: 10 });
+    expect(await q.consommer('S', 1)).toEqual({ ok: true });
+    const cles = (await compteur.lister('offre.suppressions|', 2 * 86_400_000)).map((l) => l.cle).sort();
+    expect(cles).toEqual(['offre.suppressions|P|2026-10-15', 'offre.suppressions|S|2026-10-15']);
+  });
+});

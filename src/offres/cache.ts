@@ -20,6 +20,8 @@ const OFFRE_ILLISIBLE: OffreEspace = { offre: 'entreprise', droits: DROITS.entre
 
 export class OffresEnCache implements SourceOffres {
   private readonly cache: CacheCourt<OffreEspace>;
+  /** Le principal de chaque espace lu, pour invalider un COMPTE d'un coup. Un espace seul est son propre principal. */
+  private readonly principalDe = new Map<string, string>();
 
   constructor(
     private readonly source: SourceOffres,
@@ -31,14 +33,28 @@ export class OffresEnCache implements SourceOffres {
 
   async offreDe(tenantId: string): Promise<OffreEspace> {
     try {
-      return await this.cache.lire(tenantId, () => this.source.offreDe(tenantId));
+      const offre = await this.cache.lire(tenantId, () => this.source.offreDe(tenantId));
+      if (offre.compte) this.principalDe.set(tenantId, offre.compte.principalId);
+      return offre;
     } catch (err) {
       this.journaliser('offre_illisible', { tenantId, err });
       return OFFRE_ILLISIBLE;
     }
   }
 
+  /**
+   * Oublie l'offre de l'espace ET celle des autres numéros de son compte (lot 2 des comptes) : la formule est celle du
+   * compte, donc un paiement, un réglage de `/ops` ou un rattachement vaut tout de suite pour chacun de ses numéros sur
+   * cette copie. Le compte se lit dans ce que le cache a déjà vu ; un numéro jamais lu ici n'a rien à oublier.
+   */
   invalider(tenantId: string): void {
+    const principal = this.principalDe.get(tenantId) ?? tenantId;
     this.cache.invalider(tenantId);
+    this.cache.invalider(principal);
+    for (const [espace, p] of this.principalDe) {
+      if (p !== principal) continue;
+      this.cache.invalider(espace);
+      this.principalDe.delete(espace);
+    }
   }
 }

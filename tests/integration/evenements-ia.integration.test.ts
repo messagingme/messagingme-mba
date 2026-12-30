@@ -78,8 +78,9 @@ describe.skipIf(!url)('abonnements d’une IA aux messages reçus (Postgres)', (
     const a = abonnement(aut, { filtre: { conversation_id: conversationId } });
     expect(await ia.poser(tenantId, a)).toBe(true);
     expect(await adresses.activesPourDistribution(tenantId)).toEqual([
-      { id: sienne.id, types: ['message.received'], ia: null },
-      { id: a.id, types: ['message.received'], ia: { filtre: { conversation_id: conversationId }, userId: adminId } },
+      // Chacune au rang 1 de son genre : les abonnements d'IA se rangent entre eux, à part des adresses du client.
+      { id: sienne.id, types: ['message.received'], ia: null, rang: 1 },
+      { id: a.id, types: ['message.received'], ia: { filtre: { conversation_id: conversationId }, userId: adminId }, rang: 1 },
     ]);
     expect((await adresses.lister(tenantId)).map((x) => x.id)).toEqual([sienne.id]);
     expect(await adresses.lire(tenantId, a.id)).toBeNull();
