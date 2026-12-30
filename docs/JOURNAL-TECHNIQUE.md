@@ -109,6 +109,24 @@ images ni les questions que la console avait en plus. Un miroir se tient aussi p
 l'iPhone, les fenêtres et leur place. Et le détecteur de français du portugais laissait passer un mot seul sans accent
 (« Installez », « Voir ») : la comparaison des fragments restés identiques entre les deux pages l'a montré.
 
+## 2026-12-29 et 30 : « Démarrer » revient dans l'en-tête, et ce que la suite entière a rattrapé
+
+**L'en-tête** (`c9e509c27`, le 29 au soir). Le 24 décembre, « Créer mon espace » passé en vert avait sorti « Démarrer » de la
+barre et gardé « Se connecter » en lien. Julien : les gens ne se connectent jamais par ce bouton. « Démarrer » a repris sa place,
+la connexion ne reste qu'au menu du téléphone et au pied de page. Le 30, elle a aussi quitté la barre de www.messagingme.fr (le
+modèle Elementor 1571, écrit par l'API de WordPress, en ligne aussitôt ; la copie d'avant est dans `docs/prive/`).
+
+**« Où voulez-vous construire ? » en Free aussi** (même commit). En Free, la console crée l'espace et relie le numéro, elle n'ouvre
+pas la construction : ne jamais le promettre. Deux débordements au téléphone corrigés au passage (le bouton « Claude Code, Codex
+ou une autre IA », la bascule entreprise ou agence des tarifs).
+
+**Le tunnel sans paragraphe** (`ac782bcff`, l'entrée ci-dessus) est parti le 30 à 14 h 49, contrôles commencés vers 11 h : plusieurs
+sessions testaient sur le même poste, et `main` a avancé trois fois. La suite entière a trouvé une vraie faute que les tests de la
+vitrine jugés « proches » n'avaient pas vue (`tests/etapes-meta.test.ts`) : la fenêtre des prix disait « Meta facture les messages que
+votre entreprise envoie » sans l'exception de la ligne de crédit. Elle commence par « Sans la ligne de crédit », sur le site et dans
+la console, qui partagent la phrase. Les autres rouges ne venaient pas du lot : zod 4.4.3 installé dans l'arbre partagé quand le
+verrou demande 4.6.7, et un test au délai de 50 ms (`todo.md`). CI verte de bout en bout.
+
 ## 2026-12-30 : l'IA prévient la personne à 80 % de l'heure, avant le refus
 
 **La question de Julien** : comment quelqu'un qui passe par ChatGPT ou Claude apprend-il les plafonds d'appels, arrivés après son

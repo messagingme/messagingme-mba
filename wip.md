@@ -75,7 +75,7 @@ de la vitrine ouvre celui de la SANDBOX : de vrais visiteurs peuvent y écrire, 
   numéro déjà client, puis entièrement depuis un iPhone et un Android ;
 - **le dernier lot**, la mise en vente : sa conception attend l'accord de Julien.
 
-## LE TUNNEL DU NUMÉRO ACCOMPAGNÉ (LOT 1 EN LIGNE LE 2026-12-17 ; LOTS 2 À 4 À FAIRE)
+## LE TUNNEL DU NUMÉRO ACCOMPAGNÉ (LES QUATRE LOTS EN LIGNE DEPUIS LE 2026-12-18 ; RESTENT DES ESSAIS RÉELS ET UN PANNEAU)
 
 La page « Connecter WhatsApp » reprise à la demande de Julien (conception
 `docs/superpowers/specs/2026-12-17-tunnel-numero-accompagne-design.md`, quatre lots). Le lot 1 (le tunnel : Free sans

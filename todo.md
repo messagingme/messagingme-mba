@@ -1,5 +1,13 @@
 # todo.md : backlog
 
+## 🟡 Un test des fonctions JS qui rougit quand le poste est saturé (2026-12-30)
+
+`tests/workflow-fonction-js.test.ts`, « après un fil tué, la fonction suivante tourne dans un fil neuf » (ligne 136), suppose que 50 ms
+suffisent au fil pour ENTRER dans la fonction native, où seul le fil principal peut l'arrêter. Sur un processeur à 100 %, l'échéance
+tombe avant : le fil refuse de lui-même, proprement, il n'est pas tué, et aucun fil neuf ne démarre (« expected 2 to be 3 »). Le
+produit est juste dans les deux cas ; reproduit à volonté avec un délai de 1 ms. Correctif : un délai large (500 ms), ou n'exiger un
+fil neuf que si `compteursDuBacJs().tues` a monté. Vert en CI.
+
 ## 🟡 Plusieurs numéros sous une formule : ce que le lot 1 laisse au lot 2 (2026-12-29, aucun rouge)
 
 Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`. Le lot 1 pose le compte, sa formule, son équipe et le gel
