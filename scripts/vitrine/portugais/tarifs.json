@@ -28,6 +28,10 @@
     "pt": "<li><strong><span data-offre=\"base.conservation-jours\">30</span> dias</strong> de histórico de conversas</li>"
   },
   {
+    "contexte": "<li><strong>Gardez votre application WhatsApp Business et branchez son numéro à l’API</strong> (<a href=\"/coexistence-whatsapp/\">Coexistence Meta API</a>)</li>",
+    "pt": "<li><strong>Continue com o seu app WhatsApp Business e conecte o número dele à API</strong> (<a href=\"/coexistence-whatsapp/\">Coexistência Meta API</a>)</li>"
+  },
+  {
     "contexte": "<li>Votre numéro, ou un numéro fourni à <span data-offre=\"numero.prix-mois\">3,50</span>&nbsp;€ par mois</li>",
     "pt": "<li>Seu número, ou um número britânico (+44) fornecido por <span data-offre=\"numero.prix-mois\">3,50</span>&nbsp;€ por mês</li>"
   },
