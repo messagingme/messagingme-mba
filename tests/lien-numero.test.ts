@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
 import {
-  signLienNumero, verifyLienNumero, DUREE_LIEN_NUMERO_MS, type LienNumero,
+  signLienNumero, verifyLienNumero, prolongerLienNumero, DUREE_LIEN_NUMERO_MS, PROLONGATION_LIEN_MAX_MS, type LienNumero,
   signSession, verifySession, signChoice, verifyChoice, verifyMfa, verifySessionOps,
   signDemandeOauth, verifyDemandeOauth, signChoixOauth, verifyChoixOauth,
 } from '../src/auth/token';
@@ -92,5 +92,53 @@ describe('le jeton du lien de connexion du numéro', () => {
     const [, corps] = (await signLienNumero(lien, SECRET)).split('.');
     const { iat, exp } = JSON.parse(Buffer.from(corps!, 'base64url').toString('utf8')) as { iat: number; exp: number };
     expect(exp - iat).toBe(3600);
+  });
+
+  describe('en cours d’usage, il se prolonge (2026-12-30)', () => {
+    afterEach(() => { vi.useRealTimers(); });
+    const MINUTE = 60_000;
+    const T0 = Date.UTC(2026, 11, 30, 10, 0, 0);
+    const a = (minutes: number) => { vi.setSystemTime(T0 + minutes * MINUTE); };
+
+    it('🔴 ouvert tard, il vaut encore une heure, avec la même charge', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      for (const l of [lien, { tenantId: 't-1', userId: 'u-1', ia: 'Muse', sansVente: true }, { ...lien, mode: 'apporte', filiere: 'application' }] satisfies LienNumero[]) {
+        a(0);
+        const donne = await signLienNumero(l, SECRET);
+        a(59);
+        const prolonge = await prolongerLienNumero(donne, SECRET);
+        a(61);
+        expect(await verifyLienNumero(donne, SECRET)).toBeNull();
+        expect(await verifyLienNumero(prolonge!, SECRET)).toEqual({ ...l, emisLe: T0 / 1000 });
+      }
+    });
+
+    it('🔴 un plafond, compté depuis la création : relu sans arrêt, il finit par mourir', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      a(0);
+      let jeton = await signLienNumero(lien, SECRET);
+      let vecu = 0;
+      for (let m = 0; m < 24 * 60 && (await verifyLienNumero(jeton, SECRET)) !== null; m += 5) {
+        vecu = m;
+        jeton = (await prolongerLienNumero(jeton, SECRET)) ?? jeton;
+        a(m + 5);
+      }
+      expect(vecu).toBeGreaterThan(PROLONGATION_LIEN_MAX_MS / MINUTE);
+      expect(vecu).toBeLessThan((PROLONGATION_LIEN_MAX_MS + DUREE_LIEN_NUMERO_MS) / MINUTE);
+    });
+
+    it('🔴 rien pour un jeton neuf, un lien échu, ni une session', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      a(0);
+      const donne = await signLienNumero(lien, SECRET);
+      const session = await signSession({ userId: 'u-1', tenantId: 't-1', role: 'admin' }, SECRET);
+      a(0.5);
+      expect(await prolongerLienNumero(donne, SECRET)).toBeNull();
+      a(30);
+      expect(await prolongerLienNumero(session, SECRET)).toBeNull();
+      expect(await prolongerLienNumero(donne, randomBytes(32).toString('hex'))).toBeNull();
+      a(61);
+      expect(await prolongerLienNumero(donne, SECRET)).toBeNull();
+    });
   });
 });

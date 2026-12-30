@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
-import { signSession } from '../src/auth/token';
+import { signLienNumero, signSession, verifyLienNumero } from '../src/auth/token';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import { creerAlertesReserve, type NumeroFourniRouteDeps } from '../src/http/numero-fourni';
 import type { CleDemandee, Prise } from '../src/db/verrous-courts';
@@ -63,6 +63,8 @@ function monter(o: {
   compteApplication?: { numero: string; statut: 'en_attente' | 'relie' };
   /** Les offres de crédit servies (filière application). */
   offres?: string[];
+  /** Le lien de l'IA est accepté : son auteur est relu, et reste admin. */
+  lien?: true;
   /** L'application WhatsApp a appelé le numéro, hors de sa voie (lot 1 du 2026-11-17). */
   appelApplication?: boolean;
   /** Aucun code n'a pu être lu (plan du 2026-11-18) : « Remplacer » rend le numéro au lieu de le bloquer. */
@@ -169,7 +171,7 @@ function monter(o: {
       },
     } : aucunCompteApplication,
   };
-  return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET }, numeroFourni: deps }), cap, verrous };
+  return { server: buildServer({ queue: new FakeQueue(), auth: { users: noUsers, secret: SECRET, ...(o.lien ? { getUserState: async () => ({ role: 'admin', disabled: false, horsOffre: null, sessionsDepuis: null }) } : {}) }, numeroFourni: deps }), cap, verrous };
 }
 
 const URL = '/tenants/t1/numero-fourni';
@@ -518,6 +520,23 @@ describe('remplacer et abandonner', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().etat.connecte).toEqual({ chiffres: '441235619343', aActiver: false });
     expect(offres).toEqual(['t1']);
+    await server.close();
+  });
+
+  it('🔴 la lecture de l’état rend à la page du lien de quoi le prolonger ; rien à une session de la console', async () => {
+    const { server } = monter({ lien: true });
+    const demander = (jeton: string) => server.inject({ method: 'GET', url: '/tenants/t1/connexion-numero', ...h(jeton) });
+    const lire = async (jeton: string) => (await demander(jeton)).json() as { lien?: string; empreinte: string };
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 50 * 60_000 });
+    const donne = await signLienNumero({ tenantId: 't1', userId: 'u1' }, SECRET);
+    vi.useRealTimers();
+    const reponse = await demander(donne);
+    expect(reponse.headers['cache-control']).toBe('no-store');
+    const lu = reponse.json() as { lien?: string; empreinte: string };
+    expect(await verifyLienNumero(lu.lien!, SECRET)).toMatchObject({ tenantId: 't1', userId: 'u1' });
+    // Le jeton neuf sert à son tour, et ne se remplace pas aussitôt.
+    expect(await lire(lu.lien!)).toEqual({ etat: expect.any(Object), empreinte: lu.empreinte });
+    expect(await lire(adminTok)).not.toHaveProperty('lien');
     await server.close();
   });
 

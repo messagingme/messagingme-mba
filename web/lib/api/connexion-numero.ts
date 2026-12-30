@@ -38,7 +38,7 @@ export interface ApiConnexionNumero {
   /** `finProgrammee` (lot 4, B) : la fin de l'abonnement est programmée chez Stripe ; absent sur une API plus ancienne. */
   abandonner(): Promise<{ rendu: boolean; finProgrammee?: boolean }>;
   /** Où en est la connexion du numéro, abonnement compris (`GET /tenants/:tenantId/connexion-numero`). */
-  etat(): Promise<{ etat: EtatConnexion; empreinte: string }>;
+  etat(): Promise<{ etat: EtatConnexion; empreinte: string; lien?: string }>;
   /** Ouvrir le paiement de l'abonnement du numéro (lot 3c) : l'adresse de la page de Stripe. */
   payer(retour: 'brancher' | 'console'): Promise<{ url: string }>;
   /**
@@ -137,8 +137,11 @@ export const adresseDeReprise = (etat: string): string => `${BASE}/embedded-sign
 /**
  * Le jeton du lien. 🔴 Il ne lit JAMAIS la session de la console : un navigateur qui porte les deux (un admin qui teste)
  * enverrait sinon la session, et la page ne prouverait rien du lien. Un 401 n'efface aucune session non plus.
+ *
+ * La lecture de l'état prolonge le lien : le jeton neuf sert aux appels suivants, et `garder` le range pour le retour de Meta.
  */
-export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
+export function apiDuLien(tenantId: string, jetonDuLien: string, garder?: (jeton: string) => void): ApiConnexionNumero {
+  let jeton = jetonDuLien;
   async function appel<T>(chemin: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set('content-type', 'application/json');
@@ -160,7 +163,11 @@ export function apiDuLien(tenantId: string, jeton: string): ApiConnexionNumero {
     lire: () => appel('/numero-fourni'),
     remplacer: () => poster('/numero-fourni/remplacer'),
     abandonner: () => poster('/numero-fourni/abandonner'),
-    etat: () => appel('/connexion-numero'),
+    etat: async () => {
+      const lu = await appel<Awaited<ReturnType<ApiConnexionNumero['etat']>>>('/connexion-numero');
+      if (lu.lien) { jeton = lu.lien; garder?.(lu.lien); }
+      return lu;
+    },
     payer: (retour) => poster('/numero-fourni/abonnement', { retour }),
     retenirDestination: (destination) => poster('/numero-fourni/destination', { destination }),
     relierApplication: () => poster('/application/relier'),

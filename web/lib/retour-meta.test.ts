@@ -105,6 +105,20 @@ describe('le départ par redirection, la console et le lien', () => {
     }
   });
 
+  it('🔴 la lecture de l’état prolonge le lien : les appels suivants partent avec le jeton neuf, rangé pour le retour de Meta', async () => {
+    const gardes: string[] = [];
+    const lien = apiDuLien(T, 'JETON', (j) => gardes.push(j));
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      appels.push({ url, authorization: new Headers(init?.headers).get('authorization') });
+      return Response.json(url.endsWith('/connexion-numero') && appels.length === 1 ? { etat: {}, empreinte: 'e', lien: 'NEUF' } : { etat: {}, empreinte: 'e' });
+    });
+    await lien.etat();
+    await lien.etat();
+    await lien.lienRedirection({ coexistence: true, historique: false });
+    expect(appels.map((a) => a.authorization)).toEqual(['Bearer JETON', 'Bearer NEUF', 'Bearer NEUF']);
+    expect(gardes).toEqual(['NEUF']);
+  });
+
   it('une API d’avant refuse le départ au lien (401, 403) : `LienRefuse`, que le départ avale (e2e `brancher.spec.ts`)', async () => {
     for (statut of [401, 403]) await expect(apiDuLien(T, 'JETON').lienRedirection({ coexistence: true, historique: false })).rejects.toBeInstanceOf(LienRefuse);
   });

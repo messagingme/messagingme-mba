@@ -22,6 +22,8 @@ export interface Session {
   viaLien?: true;
   /** Posé par `adminOuLien` avec `viaLien` quand le lien est celui de la filière application (2026-10-22). */
   filiere?: 'application';
+  /** Posé par `adminOuLien` avec `viaLien` : le jeton qui prolonge ce lien (`prolongerLienNumero`), à rendre à sa page. */
+  lienProlonge?: string;
   /**
    * L'instant d'émission (`iat`, en secondes), rendu par `verifySession` et jamais signé à partir de ce champ : la garde
    * le compare à l'époque des sessions de l'identité (`identities.sessions_depuis`, migration 0277).
@@ -353,8 +355,13 @@ export function verifyChoixOauth(token: string, secret: string): Promise<ChoixOa
  * `verifySession` le refuse, donc aucune route d'espace ne s'ouvre avec lui. Seule la garde `adminOuLien`
  * (`src/auth/middleware.ts`) le lit, sur les seules routes de la page, et relit l'utilisateur en base à chaque appel.
  * Une heure, rouvrable : le temps de payer, de faire la fenêtre de Meta et d'attendre l'appel (décision de Julien).
+ * Sa page ouverte le prolonge (`prolongerLienNumero`).
  */
 export const DUREE_LIEN_NUMERO_MS = 3_600_000;
+/** Au-delà, depuis la CRÉATION du lien, il ne se prolonge plus : le dernier jeton finit son heure. */
+export const PROLONGATION_LIEN_MAX_MS = 3 * 3_600_000;
+/** Un jeton plus jeune ne se remplace pas : la page relit son état toutes les trois secondes. */
+const PROLONGER_APRES_S = 60;
 const lienNumero = z.object({
   tenantId: z.string().min(1),
   userId: z.string().min(1),
@@ -382,22 +389,38 @@ const lienNumero = z.object({
 });
 export type LienNumero = z.infer<typeof lienNumero>;
 
-export function signLienNumero(l: LienNumero, secret: string): Promise<string> {
+/** `debut` : la création du lien, en secondes, sur un jeton qui en prolonge un autre. */
+export function signLienNumero(l: LienNumero, secret: string, debut?: number): Promise<string> {
   return signerKind('lien_numero', {
     tenantId: l.tenantId, userId: l.userId, ...(l.mode ? { mode: l.mode } : {}), ...(l.filiere ? { filiere: l.filiere } : {}),
-    ...(l.ia !== undefined ? { ia: l.ia } : {}), ...(l.sansVente ? { sansVente: true } : {}),
+    ...(l.ia !== undefined ? { ia: l.ia } : {}), ...(l.sansVente ? { sansVente: true } : {}), ...(debut !== undefined ? { debut } : {}),
   }, secret, `${DUREE_LIEN_NUMERO_MS / 1000}s`);
 }
 /**
- * `emisLe` : l'`iat` du lien, en secondes (lot identité B, jaune de la relecture du lot A). La garde `adminOuLien` refuse
- * un lien émis avant l'époque des sessions de l'identité, comme une session : une réinitialisation du mot de passe coupe
- * aussi le lien qu'un tiers aurait gardé.
+ * UN LIEN EN COURS D'USAGE SE PROLONGE (2026-12-30) : son heure courait depuis que l'IA l'avait donné, et la page disait « ce
+ * lien a expiré » à une personne dont le numéro venait d'être relié. Le jeton neuf vaut une heure de plus, avec la même charge ;
+ * qui part chez Meta pendant ces trois heures a donc presque une heure devant lui. `null` : trop jeune, ou au bout de `PROLONGATION_LIEN_MAX_MS`.
+ * 🔴 Appelée par `adminOuLien` seule, APRÈS ses refus : un lien révoqué ne se prolonge pas.
+ */
+export async function prolongerLienNumero(token: string, secret: string): Promise<string | null> {
+  const lu = await verifierKind('lien_numero', lienNumero.extend({ iat: z.number(), debut: z.number().optional() }), token, secret);
+  if (!lu) return null;
+  const { iat, debut = iat, ...lien } = lu;
+  const maintenant = Date.now() / 1000;
+  if (maintenant - iat < PROLONGER_APRES_S || maintenant - debut >= PROLONGATION_LIEN_MAX_MS / 1000) return null;
+  return signLienNumero(lien, secret, debut);
+}
+/**
+ * `emisLe` : la CRÉATION du lien, en secondes (lot identité B, jaune de la relecture du lot A), jamais sa dernière
+ * prolongation. La garde `adminOuLien` refuse un lien émis avant l'époque des sessions de l'identité, comme une session : une
+ * réinitialisation du mot de passe coupe aussi le lien qu'un tiers aurait gardé. 🔴 Jugé sur l'`iat` d'un jeton prolongé, un
+ * lien interrogé en boucle passait la coupure et continuait de se prolonger.
  */
 export async function verifyLienNumero(token: string, secret: string): Promise<(LienNumero & { emisLe?: number }) | null> {
-  const lu = await verifierKind('lien_numero', lienNumero.extend({ iat: z.number().optional() }), token, secret);
+  const lu = await verifierKind('lien_numero', lienNumero.extend({ iat: z.number().optional(), debut: z.number().optional() }), token, secret);
   if (!lu) return null;
-  const { iat, ...lien } = lu;
-  return { ...lien, ...(typeof iat === 'number' ? { emisLe: iat } : {}) };
+  const { iat, debut = iat, ...lien } = lu;
+  return { ...lien, ...(debut !== undefined ? { emisLe: debut } : {}) };
 }
 
 /**

@@ -9243,7 +9243,11 @@ touche sert à l'appel de l'application WhatsApp, qui dit « appuyez sur 5 » av
   attribuable. Un numéro qu'on sait utilisé hors de nos écrans se sort donc de la réserve.
 - 🔴 **Le lien de connexion du numéro que donne une IA** (lot 3c, `start_whatsapp_connection`, page `/brancher`).
   Un JWT d'un genre à part (`kind: 'lien_numero'`, `signLienNumero`, une heure) : `verifySession` le refuse, donc
-  aucune route d'espace ne s'ouvre avec lui. Seule la garde `adminOuLien` (`makeRequireAdminOuLien`) l'accepte, et
+  aucune route d'espace ne s'ouvre avec lui. 🔴 Sa page ouverte le PROLONGE (`prolongerLienNumero`) : la lecture de l'état,
+  toutes les trois secondes, rend un jeton neuf d'une heure (`lien`) dès que le précédent a une minute, jusqu'à
+  `PROLONGATION_LIEN_MAX_MS` après la création (`debut`). Qui part chez Meta avant ce plafond a donc presque une heure
+  devant lui, comme l'état signé de son départ ; la page range le jeton neuf dans l'onglet. 🔴 Un changement de mot de passe se juge sur
+  `debut`, jamais sur la prolongation. Seule la garde `adminOuLien` (`makeRequireAdminOuLien`) l'accepte, et
   elle n'est posée que sur les modules `numeroFourni` et `embeddedSignup` : `tests/scope-tenant.test.ts` appelle
   chaque route d'espace avec ce jeton et exige un refus partout ailleurs. À chaque appel, l'utilisateur qui l'a
   demandé est relu (actif, admin), et sans chargeur d'état aucun lien n'est accepté ; une écriture est refusée (409
@@ -10413,8 +10417,9 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   expiré » ; le fragment `#_=_` que Facebook ajoute n'est pas un jeton. 🔴 Sur Android, Meta peut s'ouvrir HORS de l'onglet, et le retour
   arrive alors dans une page sans jeton : pour une issue qui se reprend (`ISSUES_REPRENABLES`, sauf `plusieurs_comptes`), le 303 rend
   l'état signé dans le fragment, et « Reprendre la connexion » suit `GET /embedded-signup/reprendre` (même module), qui refait les
-  relectures du retour, trace `fenetre_ouverte` et renvoie chez Meta avec le MÊME état, dont l'échéance ne bouge pas. Le jeton du lien n'est
-  ni rangé dans `localStorage`, ni refabriqué : il ouvre plus que l'état (le paiement du numéro). La page d'origine, elle, n'est
+  relectures du retour, trace `fenetre_ouverte` et renvoie chez Meta avec le MÊME état, dont l'échéance ne bouge pas (Meta repart de
+  son premier écran, sans redemander un code déjà validé : vu une fois, sur Android). Le jeton du lien n'est
+  ni rangé dans `localStorage`, ni refabriqué au retour : il ouvre plus que l'état (le paiement du numéro). La page d'origine, elle, n'est
   jamais partie, et c'est là que WhatsApp renvoie après le code, avant la fin : redevenue visible (`partirChezMeta`, une fois par
   départ), elle relit l'état et, si rien n'est relié, montre l'encadré de reprise (`pageRetrouvee`) et le signale (`page_retrouvee`). 🔴 Revenue de chez Meta, la page met le bouton AVANT
   les étapes, avec ou sans le jeton (`reprendreEnTete` de `ParcoursNumero`, `seReprend` ; la page d'origine, elle, amène son encadré à l'écran), il est

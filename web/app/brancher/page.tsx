@@ -14,7 +14,7 @@ import { MbaNotice } from '@/components/MbaNotice';
 import { MesureEntree } from '@/components/MesureEntree';
 import { noterEtape } from '@/lib/mesure';
 import { useT, ZoneLangue } from '@/lib/i18n';
-import { connexionFinie, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
+import { connexionFinie, garderJeton, lireLien, CLE_JETON_LIEN, type LienLu } from '@/lib/lien-numero';
 import { adresseDeReprise, apiDuLien, LienRefuse } from '@/lib/api/connexion-numero';
 import { etatDeReprise, lireRetourMeta, RETOUR_META, seReprend, suiteDuLien, type RetourMeta } from '@/lib/retour-meta';
 import { oublierTunnel } from '@/lib/tunnel-garde';
@@ -58,7 +58,7 @@ export default function BrancherPage() {
     if (issue !== null) { setRetour(issue); setReprise(etatDeReprise(issue, fragment)); }
     let jeton = window.location.hash.slice(1);
     if (jeton) {
-      try { window.sessionStorage.setItem(CLE_JETON_LIEN, jeton); } catch { /* onglet sans stockage : le jeton vit en mémoire */ }
+      garderJeton(jeton);
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     } else {
       try { jeton = window.sessionStorage.getItem(CLE_JETON_LIEN) ?? ''; } catch { jeton = ''; }
@@ -67,7 +67,7 @@ export default function BrancherPage() {
     setLien(lu ? { jeton, lu } : null);
   }, []);
 
-  const api = useMemo(() => (lien ? apiDuLien(lien.lu.tenantId, lien.jeton) : null), [lien]);
+  const api = useMemo(() => (lien ? apiDuLien(lien.lu.tenantId, lien.jeton, garderJeton) : null), [lien]);
   const filiere = lien?.lu.filiere ?? 'api';
   const tenantId = lien?.lu.tenantId;
   /** `null` : « votre IA ». */

@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : « ce lien a expiré », dit à quelqu'un qui venait de relier son numéro
+
+**L'essai réel (456).** Julien relie son numéro par le lien d'une IA, sur son Android : abandon, reprise par le bouton rouge, code, reprise
+encore, tout marche. La page du retour dit « connecté », mais la page d'origine, qu'il voit en premier, dit « Ce lien a expiré ». Le lien, donné à 10 h 53 min 40, valait une heure ; le numéro s'est
+relié à 11 h 53 min 46, et la page d'origine, relue entre les deux, a pris trois refus.
+
+**La cause.** L'heure courait depuis que l'IA avait donné le lien, pas depuis que la personne s'en servait. Ouvert quarante minutes plus tard,
+il ne lui en laissait que vingt.
+
+**Ce qui change.** La page ouverte prolonge son lien à chaque lecture de l'état, trois heures au plus après sa création (quatre heures de vie
+en tout). Les refus ne bougent pas : auteur révoqué, espace suspendu, mot de passe changé, numéro déjà relié. L'autre piste, accepter encore
+une heure la seule lecture d'un lien échu, réglait le message et pas la reprise.
+
+**Appris au passage.** L'onglet de Meta fermé code déjà validé, « Reprendre » repart de son PREMIER écran, sans redemander le code (vu une
+fois, sur Android). Et le client d'une agence, qui n'a pas de solde d'IA à lui, faisait dire à `get_setup_state` que son crédit était illisible.
+
 ## 2026-12-30 : le tunnel du site finit sans paragraphe, et pose les questions de la console
 
 Julien, capture de téléphone à l'appui : la fin « console » expliquait ce que la console demande déjà, la fin « IA » faisait

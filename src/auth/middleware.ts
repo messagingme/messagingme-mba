@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import { verifySession, verifySessionOps, verifyLienNumero } from './token';
+import { prolongerLienNumero, verifySession, verifySessionOps, verifyLienNumero } from './token';
 import type { Session } from './token';
 import type { MfaStore } from './mfa-store.pg';
 import { ipIndicative, type SurveillanceOps } from '../ops/tentatives';
@@ -234,6 +234,7 @@ export function makeRequireAuth(secret: string, loadState?: UserStateLoader, lim
  *    AUTRE numéro qui s'est connecté). Les lectures restent permises jusqu'à son échéance, pour que la page affiche
  *    « connecté », sauf `lecturesQuiRelient` : une lecture qui rend de quoi relier un numéro ensuite se juge comme une écriture.
  *  - 🔴 sans chargeur d'état, aucun lien n'est accepté : jamais de lien sans relecture de son auteur.
+ * Accepté, le lien se prolonge (`lienProlonge`) : la lecture de l'état rend le jeton neuf à sa page.
  * Elle pose `req.auth` sur l'espace DU JETON : l'étape d'espace, posée après elle au montage, compare ensuite l'URL,
  * comme pour une session. ⚠️ Elle n'est posée que sur les modules de la page (`src/server.ts`) : c'est la liste
  * qu'éprouve `tests/scope-tenant.test.ts`, un jeton de lien présenté ailleurs étant refusé par `verifySession`.
@@ -254,7 +255,7 @@ export function makeRequireAdminOuLien(o: {
     const header = req.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : null;
     const lien = token ? await verifyLienNumero(token, o.secret) : null;
-    if (!lien) {
+    if (!token || !lien) {
       // Pas un lien : la garde admin, maillon par maillon, comme Fastify l'aurait déroulée.
       for (const maillon of o.requireAdmin) {
         await maillon(req, reply);
@@ -295,7 +296,11 @@ export function makeRequireAdminOuLien(o: {
       await reply.code(409).send({ error: 'le numéro est connecté : ce lien ne sert plus', code: 'lien_termine' });
       return;
     }
-    req.auth = { userId: lien.userId, tenantId: lien.tenantId, role: 'admin', viaLien: true, ...(lien.filiere ? { filiere: lien.filiere } : {}) };
+    const lienProlonge = await prolongerLienNumero(token, o.secret);
+    req.auth = {
+      userId: lien.userId, tenantId: lien.tenantId, role: 'admin', viaLien: true,
+      ...(lien.filiere ? { filiere: lien.filiere } : {}), ...(lienProlonge ? { lienProlonge } : {}),
+    };
   };
 }
 

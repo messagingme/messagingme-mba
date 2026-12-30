@@ -298,12 +298,14 @@ export function registerNumeroFourni(
   });
 
   // Où en est la connexion du numéro (lot 3c) : la page `/brancher` la relit, et l'outil d'attente de Claude Code lit la
-  // MÊME chose (`lireEtatConnexion`). Lecture seule, hors plafond coûteux.
+  // MÊME chose (`lireEtatConnexion`). Lecture seule, hors plafond coûteux. `lien` : le jeton qui prolonge celui de la page.
   app.get('/tenants/:tenantId/connexion-numero', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
     // Le crédit offert d'un compte de l'application relié se sert ici, où la page passe forcément (essai réel).
     const etat = await servirLeCreditSiRelie(await lireEtatConnexion(deps, tenant), tenant, (t) => deps.application.offrirCredit(t));
-    return reply.code(200).send({ etat, empreinte: empreinteEtat(etat) });
+    const lien = req.auth?.lienProlonge;
+    if (lien) reply.header('cache-control', 'no-store');
+    return reply.code(200).send({ etat, empreinte: empreinteEtat(etat), ...(lien ? { lien } : {}) });
   });
 
   /**

@@ -107,7 +107,8 @@ export const AVERTISSEMENTS = [
 /** Ce que l'outil lit, une source par champ ; `null` = la lecture a échoué. */
 export interface LecturesMiseEnService {
   offre: Pick<VueOffre, 'offre' | 'fonctions'> | null;
-  soldeMicroEur: number | null;
+  /** `undefined` : le client d'une agence, qui n'a pas de solde ; ce n'est pas une lecture ratée. */
+  soldeMicroEur: number | null | undefined;
   numero: EtatConnexion | null;
   /** `nbManques` : pour un brouillon, ce qui bloque encore son activation (`null` = non lu). */
   agents: Array<Pick<AgentResume, 'id' | 'label' | 'status'> & { nbManques: number | null }> | null;
@@ -287,7 +288,8 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
   const bulles = l.widgets === null ? null : { actives: l.widgets.filter((w) => w.actif).length, total: l.widgets.length };
 
   const illimite = l.creditIa?.illimite === true;
-  if (!illimite && l.soldeMicroEur !== null && l.soldeMicroEur <= 0) avertissements.push('credit_epuise');
+  const solde = l.soldeMicroEur ?? null;
+  if (!illimite && solde !== null && solde <= 0) avertissements.push('credit_epuise');
   if (l.creditIa?.plafondAtteint === true) avertissements.push('plafond_ia_atteint');
   // Sous un euro, et pas seulement à zéro : la garde refuse un message dès que le solde ne couvre plus son prix, et une
   // campagne arrêtée faute de crédit ne repart qu'au-dessus d'un euro (relecture du lot 2 du Crédit WhatsApp).
@@ -310,7 +312,7 @@ export function etatMiseEnService(l: LecturesMiseEnService): EtatMiseEnService {
 
   return {
     offre: l.offre?.offre ?? null,
-    credit_eur: illimite || l.soldeMicroEur === null ? null : eurosDepuisMicro(l.soldeMicroEur),
+    credit_eur: illimite || solde === null ? null : eurosDepuisMicro(solde),
     ...(illimite ? { credit_illimite: true as const } : {}),
     numero,
     agents,
@@ -403,7 +405,7 @@ export async function lireMiseEnService(deps: DepsMiseEnService, tenantId: strin
   // 🔴 « Bien démarrer » reste hors d'`etatMiseEnService` : il ne la reçoit pas, l'étape suivante ne peut donc pas en dépendre.
   return { nom_espace: nomEspace, ...etatMiseEnService({
     // Un marchand n'a pas de solde (0373) : son IA vient de son agence, rien à recharger ni aucun montant.
-    offre, soldeMicroEur: creditIa === null || creditIa.agence !== null ? null : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
+    offre, soldeMicroEur: creditIa === null ? null : creditIa.agence !== null ? undefined : creditIa.soldeMicroEur, numero, agents, reglages, widgets,
     chatOuvert: deps.widgets.chatDuSite?.(tenantId) === true && (widgets ?? []).some((w) => w.actif && w.ouvre === 'site'),
     ...(soldeWhatsapp !== null ? { soldeWhatsappMicroEur: soldeWhatsapp } : {}),
     ...(creditIa !== null ? { creditIa: { illimite: creditIa.illimite, plafondAtteint: creditIa.acces === 'plafond' } } : {}),

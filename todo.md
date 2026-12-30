@@ -625,6 +625,10 @@ clic très rapide peut donc se lire « restée sans issue » et alerter à tort.
 - **La page rechargée après le retour** reprend l'ordre du premier départ et repose la question des conversations récentes : l'issue n'est
   plus dans l'adresse.
 - **La console au téléphone garde son ordre au retour** : les étapes, puis le bouton. Julien n'a parlé que de la page du lien.
+- **Une page endormie plus d'une heure dit encore « ce lien a expiré »**, même numéro relié entre-temps : le téléphone fige l'onglet, qui ne
+  peut plus prolonger son lien (`prolongerLienNumero`). Son départ chez Meta est alors échu lui aussi. De même pour un départ dans la quatrième heure
+  du lien, la dernière, où il ne se prolonge plus.
+- **`credit_eur: null` n'est pas expliqué au client d'une agence** : la description de `get_setup_state` ne le dit que pour l'Entreprise.
 - **Une page retrouvée se dit « contact perdu »** dans le message écrit au support (`web/lib/support-connexion.ts`).
 - **L'annulation dite à l'IA passe une heure avant une étape plus précise** (le numéro fourni attribué, le paiement reçu), comme le
   contact perdu avant elle (`suiteDe`, `src/mcp/connexion-numero.ts`).

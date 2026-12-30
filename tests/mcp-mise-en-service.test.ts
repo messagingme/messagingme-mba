@@ -476,6 +476,8 @@ describe('la lecture, sur des faux', () => {
     const marchand = await lireMiseEnService(deps({ creditIa: { ...ETAT_PREPAYE, acces: 'agence', soldeMicroEur: 0, agence: { nom: 'Agence', mode: 'aucune', pourcentUtilise: null } } }), 't1');
     expect(marchand.credit_eur).toBeNull();
     expect(marchand.avertissements).not.toContain('credit_epuise');
+    // Ni « illisible » : Claude relirait sans fin un solde qui n'existe pas (Julien, essai 456).
+    expect(marchand.avertissements).not.toContain('lecture_manquee:credit');
   });
 });
 

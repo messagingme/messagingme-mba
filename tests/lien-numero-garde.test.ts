@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { makeRequireAuth, makeRequireRole, makeRequireAdminOuLien, type UserStateLoader } from '../src/auth/middleware';
 import { signSession, signLienNumero } from '../src/auth/token';
@@ -99,6 +99,20 @@ describe('la garde adminOuLien', () => {
     expect((await appeler('GET', ancien)).statusCode).toBe(401);
     etats.set('u-repris', { role: 'admin', disabled: false, sessionsDepuis: new Date(Date.now() - 60_000) });
     expect((await appeler('GET', await lien('u-repris'))).statusCode).toBe(200);
+  });
+
+  it('🔴 un lien de plus d’une minute se prolonge pour sa page ; le mot de passe changé depuis sa création le coupe, prolongé ou non', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 50 * 60_000 });
+    const ancien = await lien('u-prolonge');
+    vi.useRealTimers();
+    etats.set('u-prolonge', { role: 'admin', disabled: false });
+    const { auth } = (await appeler('GET', ancien)).json() as { auth: { viaLien?: true; lienProlonge?: string } };
+    expect(auth.viaLien).toBe(true);
+    const prolonge = auth.lienProlonge!;
+    expect((await appeler('GET', prolonge)).statusCode).toBe(200);
+    // Le changement tombe APRÈS la création du lien, et AVANT sa prolongation : le jeton neuf, lui, est plus jeune.
+    etats.set('u-prolonge', { role: 'admin', disabled: false, sessionsDepuis: new Date(Date.now() - 10 * 60_000) });
+    for (const jeton of [ancien, prolonge]) expect((await appeler('GET', jeton)).statusCode).toBe(401);
   });
 
   it('🔴 une fois le numéro connecté, le lien n’écrit plus rien, mais se lit encore', async () => {

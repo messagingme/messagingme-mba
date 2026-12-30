@@ -15,6 +15,8 @@ function jeton(mode: 'fourni' | 'apporte' | 'fourni_application' | 'coexistence'
 
 /** Le serveur de la page : le numéro fourni, la fenêtre de Meta et l'état. Chaque en-tête Authorization est gardé. */
 async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; connecte?: boolean; aActiver?: boolean; lecturesAvantCode?: number; abonnement?: 'actif' | null; solution?: string; finiChezMeta?: boolean; historique?: { places: number; jours: number };
+  /** L'heure du lien passe : ce jeton-ci n'est accepté que jusqu'au départ chez Meta, `neuf` toujours. La lecture de l'état le donne. */
+  prolonge?: { ancien: string; neuf: string };
   /** Le statut du départ par redirection (`GET /embedded-signup/lien`) ; absent, la route n'existe pas (404). */
   depart?: 200 | 401 | 403 } = {}) {
   const s = {
@@ -33,7 +35,7 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     const req = route.request();
     const chemin = new URL(req.url()).pathname;
     s.autorisations.push(req.headers().authorization ?? '(aucune)');
-    if (o.refus401) return route.fulfill(json({ error: 'lien révoqué : redemandez-en un à votre IA' }, 401));
+    if (o.refus401 || (o.prolonge && s.departs.length > 0 && req.headers().authorization === `Bearer ${o.prolonge.ancien}`)) return route.fulfill(json({ error: 'lien révoqué : redemandez-en un à votre IA' }, 401));
     if (o.refus403) return route.fulfill(json({ error: 'réservé aux admins de l’espace' }, 403));
     // La solution du partenaire (lot 3v-2b) : la configuration ne la rend qu'à un espace qui a payé l'option, sans numéro.
     if (chemin.endsWith('/embedded-signup/config')) return route.fulfill(json({ enabled: true, appId: 'app-e2e', configId: 'cfg-e2e', graphVersion: 'v25.0', ...(o.solution ? { solutionId: o.solution } : {}), ...(o.historique ? { historique: o.historique } : {}) }));
@@ -55,7 +57,7 @@ async function simuler(page: Page, o: { refus401?: boolean; refus403?: boolean; 
     }
     if (chemin.endsWith('/connexion-numero')) {
       const relie = s.connecte || o.aActiver === true;
-      return route.fulfill(json({ etat: { fourni: s.numero, code: null, connecte: relie ? { chiffres: '441235619343', aActiver: o.aActiver === true } : null, abonnement, ...(o.finiChezMeta ? { finiChezMeta: '2026-12-26T10:00:00.000Z' } : {}) }, empreinte: '0123456789abcdef' }));
+      return route.fulfill(json({ etat: { fourni: s.numero, code: null, connecte: relie ? { chiffres: '441235619343', aActiver: o.aActiver === true } : null, abonnement, ...(o.finiChezMeta ? { finiChezMeta: '2026-12-26T10:00:00.000Z' } : {}) }, empreinte: '0123456789abcdef', ...(o.prolonge && req.headers().authorization === `Bearer ${o.prolonge.ancien}` ? { lien: o.prolonge.neuf } : {}) }));
     }
     if (req.method() === 'POST' && chemin.endsWith('/numero-fourni/abonnement')) {
       s.retours.push((req.postDataJSON() as { retour: string }).retour);
@@ -597,6 +599,25 @@ test.describe('sur un téléphone', () => {
     await expect.poll(retrouvees).toBe(2);
     expect(s.etapes.filter((e) => e.etape === 'fenetre_ouverte').map((e) => e.reprise)).toEqual([false, true]);
   });
+
+  for (const fin of ['la page restée ouverte', 'le même onglet, au retour'] as const) {
+    test(`🔴 l’heure du lien passe pendant la fenêtre de Meta (${fin}) : « connecté », jamais « ce lien a expiré »`, async ({ page }) => {
+      const ancien = jeton('coexistence', 'Muse');
+      const neuf = `${ancien}-neuf`;
+      const s = await simuler(page, { depart: 200, prolonge: { ancien, neuf } });
+      if (fin === 'la page restée ouverte') await page.route('https://www.facebook.com/**', (route) => route.fulfill({ status: 204, body: '' }));
+      await page.goto(`/brancher#${ancien}`);
+      if (fin === 'le même onglet, au retour') await metaRenvoie(page, '/brancher?connexion=annulee');
+      await expect.poll(() => s.autorisations).toContain(`Bearer ${neuf}`);
+      await page.getByTestId('ouvrir-fenetre-coexistence').click();
+      await expect.poll(() => s.departs.length).toBe(1);
+      // Pas allé au bout : il peut reprendre, avec le lien que la page a rangé dans l'onglet.
+      if (fin === 'le même onglet, au retour') await expect(page.getByTestId('retour-meta')).toHaveText('La connexion chez Meta n’est pas allée au bout. Reprenez la connexion ci-dessous.');
+      s.connecte = true;
+      await expect(page.getByTestId('brancher-connecte')).toContainText('retournez dans Muse.');
+      await expect(page.getByTestId('brancher-sans-lien')).toHaveCount(0);
+    });
+  }
 
   test('🔴 la page retrouvée, le numéro déjà relié : rien à reprendre, et rien à dire à l’IA', async ({ page }) => {
     const s = await simuler(page, { depart: 200, aActiver: true });

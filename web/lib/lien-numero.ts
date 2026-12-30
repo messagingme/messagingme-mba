@@ -88,5 +88,8 @@ export function repriseDuNumeroFourni(
 }
 
 /** Où la page garde le jeton : l'onglet (`sessionStorage`), qui survit au rechargement et au retour de Stripe, et meurt
- *  avec lui. Jamais `localStorage` : un lien d'une heure n'a pas à survivre à la fermeture de l'onglet. */
+ *  avec lui. Jamais `localStorage` : le lien n'a pas à survivre à la fermeture de l'onglet. */
 export const CLE_JETON_LIEN = 'mba.lien-numero';
+export function garderJeton(jeton: string): void {
+  try { window.sessionStorage.setItem(CLE_JETON_LIEN, jeton); } catch { /* onglet sans stockage : le jeton vit en mémoire */ }
+}

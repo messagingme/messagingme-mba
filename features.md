@@ -7864,7 +7864,8 @@ Entreprise) ne passera pas sur la ligne de crédit (2026-11-13) : Claude le dit 
 changer, et donne les étapes de la carte chez Meta.
 
 **Ce qu'il faut savoir.** Le lien vaut une heure, peut se rouvrir pendant ce temps, et cesse de servir dès que le
-numéro est connecté ; passé l'heure, Claude en donne un autre. Il n'ouvre que la connexion du numéro de cet espace,
+numéro est connecté ; passé l'heure, Claude en donne un autre. Tant que sa page reste ouverte, il se prolonge, jusqu'à quatre
+heures en tout. Il n'ouvre que la connexion du numéro de cet espace,
 rien d'autre de la console. Il est donné au nom de la personne connectée à Claude, qui doit être admin de l'espace :
 si elle cesse de l'être, le lien ne sert plus. Deux outils : `start_whatsapp_connection` (le lien, sans rien à
 choisir) et `watch_whatsapp_connection` (l'attente), invisibles derrière une clé d'API. Un numéro relié que Meta n'a pas encore
@@ -7880,8 +7881,8 @@ par un écran de Meta, 2026-12-15) : la page ne dit plus « annulée » mais « 
 Meta », aller au bout si elle est encore ouverte, puis « Reprendre la connexion » (Meta ne redemande que la
 confirmation), sans redémarrer le navigateur ; Claude, qui attend, le dit de lui-même dans la seconde (essai réel 382), comme d'une fenêtre fermée avant la fin ou d'un retour trop tôt sur la page (2026-12-29),
 et Julien est prévenu sur Telegram, une fois par espace et par demi-heure. ⚠️ Révoquer l'accès de Claude
-(« Applications autorisées ») ne coupe pas un lien déjà donné : il sert jusqu'à son heure, ou jusqu'à la connexion du
-numéro.
+(« Applications autorisées ») ne coupe pas un lien déjà donné : il sert jusqu'à son échéance (quatre heures au plus), ou
+jusqu'à la connexion du numéro.
 
 ### Relier l'application WhatsApp Business depuis Claude (filière application, 2026-10-22)
 
