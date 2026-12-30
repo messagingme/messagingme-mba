@@ -238,8 +238,8 @@ describe('le suivi du jour (un appel d’outil de `/mcp`)', () => {
     expect((await appel(p, 'appel', suivi)).ok).toBe(true);
     expect((await appel(p, 'appel', suivi)).ok).toBe(true);
     expect(notes).toEqual([
-      { max: 1000, consomme: 1, desLe: null, maxHeure: null, refuse: null, attenteS: 15 * 3600 },
-      { max: 1000, consomme: 2, desLe: null, maxHeure: null, refuse: null, attenteS: 15 * 3600 },
+      { max: 1000, consomme: 1, desLe: null, maxHeure: null, consommeHeure: null, refuse: null, attenteS: 15 * 3600 },
+      { max: 1000, consomme: 2, desLe: null, maxHeure: null, consommeHeure: null, refuse: null, attenteS: 15 * 3600 },
     ]);
   });
 
@@ -251,7 +251,7 @@ describe('le suivi du jour (un appel d’outil de `/mcp`)', () => {
     expect(r.ok).toBe(true);
     expect(r.statusCode).toBeNull();
     expect(r.body).toBeUndefined();
-    expect(notes).toEqual([{ max: 1000, consomme: 1001, desLe: null, maxHeure: null, refuse: 'jour', attenteS: 15 * 3600 }]);
+    expect(notes).toEqual([{ max: 1000, consomme: 1001, desLe: null, maxHeure: null, consommeHeure: null, refuse: 'jour', attenteS: 15 * 3600 }]);
     expect(r.headers).toMatchObject({ 'x-daily-limit': '1000', 'x-daily-remaining': '0' });
     expect(r.headers['retry-after']).toBeUndefined();
   });
@@ -268,7 +268,7 @@ describe('le suivi du jour (un appel d’outil de `/mcp`)', () => {
     const { p } = plafond({ depart: MINUIT_29 - 3 * 86_400_000 });
     const notes: EtatDuJour[] = [];
     expect((await appel(p, 'appel', { noter: (e) => { notes.push(e); }, rendLeRefus: true })).ok).toBe(true);
-    expect(notes).toEqual([{ max: 1000, consomme: null, desLe: '2026-12-29', maxHeure: null, refuse: null, attenteS: null }]);
+    expect(notes).toEqual([{ max: 1000, consomme: null, desLe: '2026-12-29', maxHeure: null, consommeHeure: null, refuse: null, attenteS: null }]);
   });
 
   it('🔴 quand la MINUTE refuse, le suivi n’est pas appelé et le 429 part : le jour ne masque pas un autre refus', async () => {
@@ -569,12 +569,25 @@ describe('le plafond par HEURE qui se vend avec le jour : 100 en Free, 250 en So
     const r = await appel(p, 'appel', suivi);
     expect(r.ok).toBe(true);
     expect(r.statusCode).toBeNull();
-    expect(notes).toEqual([{ max: 1000, consomme: null, desLe: null, maxHeure: 100, refuse: 'heure', attenteS: 3600 }]);
+    expect(notes).toEqual([{ max: 1000, consomme: null, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'heure', attenteS: 3600 }]);
     // Un appel accepté dit l'heure de la formule avec le jour.
     const autre = plafondHeure();
     const vues: EtatDuJour[] = [];
     await appel(autre.p, 'appel', { noter: (e) => { vues.push(e); }, rendLeRefus: true });
-    expect(vues).toEqual([{ max: 1000, consomme: 1, desLe: null, maxHeure: 100, refuse: null, attenteS: 15 * 3600 }]);
+    expect(vues).toEqual([{ max: 1000, consomme: 1, desLe: null, maxHeure: 100, consommeHeure: 1, refuse: null, attenteS: 15 * 3600 }]);
+  });
+
+  it('🔴 le compte de l’heure n’est remis que si c’est la grille qui borne l’heure : ni un réglage de /ops, ni les 24 premières heures', async () => {
+    const compteApres = async (p: PlafondEspace, n: number): Promise<number | null> => {
+      await passer(p, n - 1);
+      const vues: EtatDuJour[] = [];
+      await appel(p, 'appel', { noter: (e) => { vues.push(e); }, rendLeRefus: true });
+      return vues[0]!.consommeHeure;
+    };
+    expect(await compteApres(plafondHeure().p, 80)).toBe(80);
+    // Leur heure n'est pas celle de la formule : la comparer à 100 annoncerait un refus qui ne viendra pas.
+    expect(await compteApres(plafondHeure({ reglage: { heure: 400 } }).p, 80)).toBeNull();
+    expect(await compteApres(plafondHeure({ creeLe: new Date(MINUIT_29) }).p, 80)).toBeNull();
   });
 
   it('🔴 les refus de l’heure RENDUS sont bornés par minute : au-delà, le 429 d’avant, sans traverser la garde', async () => {
@@ -637,6 +650,7 @@ describe('ce que le plafond du jour DIT', () => {
         lignePlafondDuJour({ max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE }),
         phrasePlafondDeLHeure(100)!, phrasePlafondDeLHeure(250)!,
         lignePlafondDuJour({ max: 1000, consomme: 812, desLe: null, maxHeure: 100 }), lignePlafondDuJour({ max: 5000, consomme: 10, desLe: null, maxHeure: 250 }),
+        lignePlafondDuJour({ max: 1000, consomme: 90, desLe: null, maxHeure: 100, consommeHeure: 85 }),
         lignePlafondDuJour({ max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100 }),
       ];
       for (const t of textes) {
@@ -649,10 +663,10 @@ describe('ce que le plafond du jour DIT', () => {
   it('🔴 la ligne des outils : le plafond, le consommé du jour, la remise à zéro, et la SEULE formule qui en ouvre plus', async () => {
     await avecSolo(true, () => {
       expect(lignePlafondDuJour({ max: 1000, consomme: 812, desLe: null })).toMatch(
-        /^Plafond du jour : 1.000 appels à l’API et au MCP par jour en offre Free, 812 utilisés aujourd’hui, remise à zéro à minuit \(heure de Paris\)\. Seule la formule Solo \(15 € HT par mois\) en ouvre 5.000 : https?:\/\/.*\/offre$/,
+        /^Plafond du jour : 1.000 appels à l’API et au MCP par jour en offre Free, 812 utilisés aujourd’hui, remise à zéro à minuit \(heure de Paris\)\. Dis-le à la personne si ce n’est pas déjà fait : à 1.000 appels dans la journée, les suivants sont refusés jusqu’à minuit \(heure de Paris\)\. Seule la formule Solo \(15 € HT par mois\) en ouvre 5.000 : https?:\/\/.*\/offre$/,
       );
       expect(lignePlafondDuJour({ max: 5000, consomme: 4999, desLe: null })).toMatch(
-        /^Plafond du jour : 5.000 appels à l’API et au MCP par jour en formule Solo, 4.999 utilisés aujourd’hui, remise à zéro à minuit \(heure de Paris\)\. Seule l’offre Pro n’a pas de plafond par jour : https?:\/\/.*\/offre$/,
+        /^Plafond du jour : 5.000 appels à l’API et au MCP par jour en formule Solo, 4.999 utilisés aujourd’hui, remise à zéro à minuit \(heure de Paris\)\. Dis-le à la personne [^.]*\. Seule l’offre Pro n’a pas de plafond par jour : https?:\/\/.*\/offre$/,
       );
       // Le compteur compte aussi les appels refusés : la ligne ne dit jamais plus que le plafond.
       expect(lignePlafondDuJour({ max: 1000, consomme: 1375, desLe: null })).toMatch(/, 1.000 utilisés aujourd’hui,/);
@@ -670,7 +684,7 @@ describe('ce que le plafond du jour DIT', () => {
   it('🔴 la ligne des outils dit les DEUX limites de la formule, et la seule qui en ouvre plus', async () => {
     await avecSolo(true, () => {
       expect(lignePlafondDuJour({ max: 1000, consomme: 812, desLe: null, maxHeure: 100 })).toMatch(
-        /^Plafonds : 100 appels à l’API et au MCP par heure et 1.000 par jour en offre Free, 812 utilisés aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/.*\/offre$/,
+        /^Plafonds : 100 appels à l’API et au MCP par heure et 1.000 par jour en offre Free, 812 utilisés aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Dis-le à la personne [^.]*\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/.*\/offre$/,
       );
       expect(lignePlafondDuJour({ max: 5000, consomme: 40, desLe: null, maxHeure: 250 })).toMatch(
         /^Plafonds : 250 appels à l’API et au MCP par heure et 5.000 par jour en formule Solo, 40 utilisés aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Seule l’offre Pro en ouvre 1.000 par heure, sans plafond par jour : https?:\/\/.*\/offre$/,

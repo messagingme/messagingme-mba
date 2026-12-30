@@ -42,12 +42,12 @@ async function avecSolo<T>(enVente: boolean, f: () => T | Promise<T>): Promise<T
   }
 }
 
-const FREE: EtatDuJour = { max: 1000, consomme: 412, desLe: null, maxHeure: 100, refuse: null, attenteS: 54_000 };
-const SOLO: EtatDuJour = { max: 5000, consomme: 40, desLe: null, maxHeure: 250, refuse: null, attenteS: 54_000 };
-const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, refuse: null, attenteS: null };
+const FREE: EtatDuJour = { max: 1000, consomme: 412, desLe: null, maxHeure: 100, consommeHeure: null, refuse: null, attenteS: 54_000 };
+const SOLO: EtatDuJour = { max: 5000, consomme: 40, desLe: null, maxHeure: 250, consommeHeure: null, refuse: null, attenteS: 54_000 };
+const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, consommeHeure: null, refuse: null, attenteS: null };
 /** `attenteS` : un nombre qui ne ressemble à aucune limite d'une autre formule, que les cas sans offre cherchent dans la réponse entière. */
-const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, refuse: 'jour', attenteS: 43_200 };
-const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, refuse: 'heure', attenteS: 1_800 };
+const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'jour', attenteS: 43_200 };
+const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'heure', attenteS: 1_800 };
 const CLE: ContexteMcp = { tenantId: 't1', scopes: ['mcp:read', 'mcp:write'], personne: null, acces: 'cle:k1' };
 
 /** Deux outils d'essai, hors du catalogue : une lecture quelconque, et une lecture qui rend des blocs (une image). */
@@ -230,9 +230,39 @@ describe('chaque appel d’outil réussi d’un espace plafonné dit ses plafond
       const etat = { ...FREE, consomme: seuil };
       const au = await appeler({ ...CLE, plafondDuJour: etat }, 'lecture_quelconque');
       expect(textes(au)[1]).toBe(lignePlafondDuJour(etat));
-      expect(textes(au)[1]).toMatch(/800 utilisés aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/.*\/offre$/);
+      expect(textes(au)[1]).toMatch(/800 utilisés aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Dis-le à la personne [^.]*\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/.*\/offre$/);
       expect(textes(au)[1]).not.toMatch(SORTIE_GRATUITE);
     });
+  });
+
+  it('🔴 à partir de 80 % de l’HEURE : la ligne complète, ce qui est fait de l’heure, et la consigne de prévenir la personne', async () => {
+    await avecSolo(true, async () => {
+      const juste = await appeler({ ...CLE, plafondDuJour: { ...FREE, consommeHeure: 79 } }, 'lecture_quelconque');
+      expect(textes(juste)[1]).toBe(lignePlafondDuJour(FREE, { courteAvantLeSeuil: true }));
+      expect(textes(juste)[1]).not.toMatch(/Dis-le/);
+      const au = textes(await appeler({ ...CLE, plafondDuJour: { ...FREE, consommeHeure: 80 } }, 'lecture_quelconque'))[1]!;
+      expect(au).toMatch(/par jour en offre Free, 80 utilisés depuis le début de l’heure et 412 aujourd’hui, remise à zéro du jour à minuit \(heure de Paris\)\. Dis-le à la personne si ce n’est pas déjà fait : à 100 appels dans l’heure, les suivants sont refusés jusqu’à l’heure suivante\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250 et 5.000 : https?:\/\/\S*\/offre$/);
+      expect(au).not.toMatch(SORTIE_GRATUITE);
+      // Le Solo a son seuil à lui : 200 sur 250.
+      const solo = async (n: number): Promise<string> => textes(await appeler({ ...CLE, plafondDuJour: { ...SOLO, consommeHeure: n } }, 'lecture_quelconque'))[1]!;
+      expect(await solo(199)).not.toMatch(/Dis-le/);
+      expect(await solo(200)).toMatch(/Dis-le à la personne.*à 250 appels dans l’heure/);
+    });
+  });
+
+  it('🔴 à partir de 80 % du JOUR : la même consigne, avec minuit', async () => {
+    const sous = textes(await appeler({ ...CLE, plafondDuJour: { ...FREE, consomme: 799, consommeHeure: 10 } }, 'get_plan'))[1]!;
+    expect(sous).toMatch(/10 utilisés depuis le début de l’heure et 799 aujourd’hui/);
+    expect(sous).not.toMatch(/Dis-le/);
+    const au = textes(await appeler({ ...CLE, plafondDuJour: { ...FREE, consomme: 800, consommeHeure: 10 } }, 'lecture_quelconque'))[1]!;
+    expect(au).toMatch(/Dis-le à la personne si ce n’est pas déjà fait : à 1.000 appels dans la journée, les suivants sont refusés jusqu’à minuit \(heure de Paris\)\. Seule /);
+  });
+
+  it('🔴 les deux seuils passés : la limite qui refusera la PREMIÈRE, et le jour à égalité (il coupe plus longtemps)', () => {
+    const dite = (consomme: number, consommeHeure: number): string => /fait : à ([^.]*), les suivants/.exec(lignePlafondDuJour({ ...FREE, consomme, consommeHeure }))![1]!;
+    expect(dite(850, 95)).toBe('100 appels dans l’heure');
+    expect(dite(990, 85)).toMatch(/appels dans la journée$/);
+    expect(dite(990, 90)).toMatch(/appels dans la journée$/);
   });
 
   it('🔴 avant le 29 décembre 2026 : la ligne courte dit à partir de quand', async () => {
@@ -284,9 +314,9 @@ describe('à un client à qui aucune offre ne se dit (ceux d’OpenAI)', () => {
 
   it('🔴 la ligne complète dit qu’une autre formule relève ces limites, sans la nommer, avec la page des tarifs', async () => {
     await avecSolo(true, async () => {
-      for (const [nom, etat] of [['get_account_status', FREE], ['lecture_quelconque', { ...FREE, consomme: 900 }]] as const) {
+      for (const [nom, etat] of [['get_account_status', FREE], ['lecture_quelconque', { ...FREE, consomme: 900 }], ['lecture_quelconque', { ...FREE, consommeHeure: 85 }]] as const) {
         const ligne = textes(await appeler({ ...CLE, sansVente: true, plafondDuJour: etat }, nom))[1]!;
-        expect(ligne, nom).toMatch(new RegExp(`utilisés aujourd’hui, remise à zéro du jour à minuit \\(heure de Paris\\)\\. Une autre formule relève ces limites : ${PAGE_TARIFS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
+        expect(ligne, nom).toMatch(new RegExp(`aujourd’hui, remise à zéro du jour à minuit \\(heure de Paris\\)\\. (?:Dis-le à la personne [^.]*\\. )?Une autre formule relève ces limites : ${PAGE_TARIFS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`));
         expect(ligne, nom).not.toMatch(SANS_OFFRE);
         expect(ligne, nom).not.toMatch(SORTIE_GRATUITE);
         // Pour tout autre client, rien ne change : la formule et l'adresse de l'Offre.

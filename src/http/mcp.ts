@@ -72,7 +72,7 @@ export function registerMcp(
     const ctx: ContexteMcp = {
       tenantId, scopes: req.apiScopes ?? [], personne: req.apiPersonne ?? null, acces: cleIdDe(req),
       sansVente: client !== null && estClientOpenai(client), ia: iaDuClient(client),
-      // Le plafond du jour que la garde vient de compter pour cet appel d'outil (`SuiviDuJour`) : trois lectures le redisent.
+      // Le plafond du jour que la garde vient de compter pour cet appel d'outil (`SuiviDuJour`) : son résultat le redit.
       plafondDuJour: req.plafondDuJour ?? null,
     };
 

@@ -151,7 +151,7 @@ export async function appelsDuJourEnVigueur(compteur: Pick<CompteurDebit, 'liste
 
 /**
  * L'état du plafond du jour d'un espace au moment d'un appel, tel que `PlafondEspace.consommer` le remet à qui le suit
- * (`SuiviDuJour`) : la route `/mcp` en tire le refus en résultat d'outil, et la ligne que trois outils redisent.
+ * (`SuiviDuJour`) : la route `/mcp` en tire le refus en résultat d'outil, et la ligne que chaque appel réussi porte.
  */
 export interface EtatDuJour {
   /** Le plafond d'appels du jour de la formule de l'espace. */
@@ -165,6 +165,11 @@ export interface EtatDuJour {
    * jour. Pendant ses 24 premières heures, l'espace en a davantage : la ligne dit la limite de sa formule.
    */
   readonly maxHeure: number | null;
+  /**
+   * Les appels comptés dans l'heure en cours, celui-ci compris, quand c'est bien `maxHeure` qui borne cette heure ; `null`
+   * sinon (un réglage de `/ops`, les 24 premières heures, un compte inconnu, un refus). La ligne des outils prévient dessus.
+   */
+  readonly consommeHeure: number | null;
   /** Ce qui refuse cet appel : le plafond du jour, celui de l'heure, ou rien (`null`). */
   readonly refuse: 'jour' | 'heure' | null;
   /**

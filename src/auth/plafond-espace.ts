@@ -403,7 +403,7 @@ export class PlafondEspace {
     /** L'appel passe sans que le jour soit plafonné : avant sa date, `suivi` apprend qu'il arrive, et à partir de quand. */
     const passer = (): true => {
       if (famille === 'appel' && maxJour !== null && !jourEnVigueur) {
-        suivi?.noter({ max: maxJour, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: heureDeLaFormule, refuse: null, attenteS: null });
+        suivi?.noter({ max: maxJour, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: heureDeLaFormule, consommeHeure: null, refuse: null, attenteS: null });
       }
       return true;
     };
@@ -465,7 +465,8 @@ export class PlafondEspace {
         const attenteMs = bloquante.etat.finMs - verdict.maintenantMs;
         if (rendu) {
           suivi?.noter({
-            max: maxJour, consomme: null, desLe: null, maxHeure: bloquante.max, refuse: 'heure', attenteS: Math.max(1, Math.ceil(attenteMs / 1000)),
+            max: maxJour, consomme: null, desLe: null, maxHeure: bloquante.max, consommeHeure: null, refuse: 'heure',
+            attenteS: Math.max(1, Math.ceil(attenteMs / 1000)),
           });
           return true;
         }
@@ -503,7 +504,7 @@ export class PlafondEspace {
         annoncer(reply, plafondDuJour, 0, etatJour.finMs);
         annoncerLeJour(reply, plafondDuJour, 0, etatJour.finMs);
         if (suivi?.rendLeRefus === true) {
-          suivi.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, refuse: 'jour', attenteS });
+          suivi.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, consommeHeure: null, refuse: 'jour', attenteS });
           return true;
         }
         reply.header('retry-after', String(attenteS));
@@ -512,7 +513,9 @@ export class PlafondEspace {
       }
       if (famille === 'appel') {
         annoncerLeJour(reply, plafondDuJour, plafondDuJour - compteJour, etatJour.finMs);
-        suivi?.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, refuse: null, attenteS });
+        // Le compte de l'heure ne se compare à la limite de la formule que si c'est elle qui refusera (`heureVendue`).
+        const consommeHeure = heureVendue ? etats.find((f) => f.nom === 'heure')?.etat.compte ?? null : null;
+        suivi?.noter({ max: plafondDuJour, consomme: compteJour, desLe: null, maxHeure: heureDeLaFormule, consommeHeure, refuse: null, attenteS });
       }
     }
     if (famille === 'protocole') return true;

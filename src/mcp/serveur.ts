@@ -120,7 +120,7 @@ export interface ContexteMcp {
 /**
  * Les lectures qui redisent TOUJOURS la ligne complète des plafonds (décision de Julien du 2026-12-27) : qui pilote par une
  * IA doit SAVOIR sa limite, et la seule formule qui en ouvre plus, avant de buter dessus. Ce sont celles qu'un assistant
- * relit pour savoir où en est l'espace. Tout autre appel réussi porte la ligne courte, puis la complète dès 80 % du jour
+ * relit pour savoir où en est l'espace. Tout autre appel réussi porte la ligne courte, puis la complète dès 80 % du jour ou de l'heure
  * (`lignePlafondDuJour`).
  */
 export const OUTILS_QUI_DISENT_LE_PLAFOND: ReadonlySet<string> = new Set(['get_account_status', 'get_plan', 'get_setup_state']);
@@ -396,7 +396,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         // Des blocs (une image, B10 livraison 2c) partent tels quels ; tout autre résultat, sérialisé comme toujours.
         const contenu = resultat instanceof BlocsMcp ? [...resultat.blocs] : [{ type: 'text', text: JSON.stringify(resultat, null, 2) }];
         // Les plafonds d'appels, redits à la suite de CHAQUE résultat d'un espace qui en a : la ligne complète pour les
-        // lectures qui disent où en est l'espace (`OUTILS_QUI_DISENT_LE_PLAFOND`), la courte ailleurs, jusqu'à 80 % du jour.
+        // lectures qui disent où en est l'espace (`OUTILS_QUI_DISENT_LE_PLAFOND`), la courte ailleurs, jusqu'à 80 % du jour ou de l'heure.
         // Comptés avant l'appel : après l'attente d'un paiement qui vient d'ouvrir une formule, ils diraient ceux de l'ancienne.
         const duJour = (resultat as { formule_ouverte?: unknown } | null)?.formule_ouverte === true ? null : ctx.plafondDuJour;
         const blocPlafond = duJour == null ? [] : [{

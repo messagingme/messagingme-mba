@@ -4817,8 +4817,9 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   création. Ces plafonds sont publics : la documentation de l'API les dit, chaque réponse dit celui du jour
   (`x-daily-limit`, `x-daily-remaining`, `x-daily-reset`), et le serveur MCP les dit à l'assistant dès l'ouverture de
   sa session (ses instructions), puis à la suite de chaque résultat d'outil, avec ce qui est déjà consommé du jour ;
-  `get_account_status`, `get_plan` et `get_setup_state`, et tout appel à partir de 80 % du jour, y ajoutent la remise
-  à zéro et la formule qui en ouvre plus. La FAQ et la mise en service du plugin les disent aussi. Atteints :
+  `get_account_status`, `get_plan` et `get_setup_state`, et tout appel à partir de 80 % du jour ou de l'heure, y ajoutent
+  la remise à zéro et la formule qui en ouvre plus. À 80 % de l'une ou l'autre, l'assistant est prié de prévenir la
+  personne avant le refus (2026-12-30). La FAQ et la mise en service du plugin les disent aussi. Atteints :
   l'API répond 429 (`rate_limited` pour l'heure, `quota_exceeded` pour le jour), le serveur MCP un refus que
   l'assistant redit, avec la formule qui en ouvre plus (le Solo pour une Free, le Pro pour un Solo) et l'adresse de la
   page Offre. Les administrateurs reçoivent un e-mail dans les cinq minutes : quand le plafond du jour est

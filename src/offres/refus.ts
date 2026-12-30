@@ -230,7 +230,7 @@ export function corpsRefusLimite(e: LimiteOffreError): {
 /**
  * LES PLAFONDS D'APPELS QUI SE VENDENT (`Limites.appelsJour` et, pour les mêmes formules, `appelsHeure` ;
  * `src/auth/plafond-jour.ts`), tels qu'ils se DISENT : au refus (le 429 de `/v1`, le résultat d'outil de `/mcp`) et dans
- * la ligne que trois outils redisent à chaque lecture.
+ * la ligne que chaque appel d'outil réussi porte (`lignePlafondDuJour`).
  *
  * 🔴 CES TEXTES NE NOMMENT QU'UNE SORTIE, LA FORMULE PAYANTE ET SON ADRESSE (décision de Julien du 2026-12-27). Aucun ne dit
  * comment rester sous un plafond ni le relever autrement : la limite, quand elle repart, la formule qui en ouvre plus.
@@ -323,7 +323,7 @@ export function corpsRefusPlafondDeLHeure(max: number): { error: string; code: '
 const jourLisible = (jour: string): string =>
   new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** À partir de quelle part du plafond du jour la ligne d'un appel quelconque devient la ligne complète. */
+/** À partir de quelle part du plafond du jour, ou de celui de l'heure, la ligne d'un appel devient complète et fait prévenir la personne. */
 export const SEUIL_LIGNE_COMPLETE_PCT = 80;
 
 /**
@@ -335,20 +335,28 @@ export const SEUIL_LIGNE_COMPLETE_PCT = 80;
  * Deux formes, un seul constructeur :
  *  - la ligne COMPLÈTE, avec la remise à zéro et la seule formule qui en ouvre plus : celle des trois lectures d'état
  *    (`get_account_status`, `get_plan`, `get_setup_state`), toujours, et celle de tout appel dès `SEUIL_LIGNE_COMPLETE_PCT`
- *    % du plafond du jour ;
+ *    % du plafond du jour ou de celui de l'heure (`consommeHeure`). À ce seuil, elle demande en plus à l'assistant de le
+ *    dire à la personne (décision de Julien du 2026-12-30) : elle seule peut changer de formule, et elle ne lit pas cette ligne ;
  *  - la ligne COURTE (`courteAvantLeSeuil`), les limites et le consommé, sur tout autre appel sous ce seuil.
  * `sansOffre` (`DireLePlafond`) : la ligne complète dit qu'une autre formule relève ces limites, sans la nommer ; la
  * courte ne change pas, elle ne dit que les limites de l'espace.
  */
 export function lignePlafondDuJour(
-  etat: { max: number; consomme: number | null; desLe: string | null; maxHeure?: number | null },
+  etat: { max: number; consomme: number | null; desLe: string | null; maxHeure?: number | null; consommeHeure?: number | null },
   dire: DireLePlafond & { courteAvantLeSeuil?: boolean } = {},
 ): string {
   const de = offreDuPlafondDuJour(etat.max);
   const o = de === null ? undefined : formuleQuiOuvrePlus(de, 'appelsJour');
   const heure = etat.maxHeure ?? null;
-  const auSeuil = etat.consomme !== null && etat.consomme >= Math.ceil((etat.max * SEUIL_LIGNE_COMPLETE_PCT) / 100);
-  if (dire.courteAvantLeSeuil === true && !auSeuil) {
+  const cetteHeure = heure === null ? null : etat.consommeHeure ?? null;
+  /** Ce qu'il reste d'appels une fois le seuil passé, l'infini avant. */
+  const reste = (n: number | null, max: number): number => n !== null && n >= Math.ceil((max * SEUIL_LIGNE_COMPLETE_PCT) / 100) ? max - n : Infinity;
+  const resteJour = reste(etat.consomme, etat.max);
+  // Les deux seuils passés : la limite qui refusera la première ; à égalité le jour, dont le refus dure le plus longtemps.
+  const seuil = heure !== null && reste(cetteHeure, heure) < resteJour ? `${nb(heure)} appels dans l’heure, les suivants sont refusés jusqu’à l’heure suivante`
+    : resteJour < Infinity ? `${nb(etat.max)} appels dans la journée, les suivants sont refusés jusqu’à minuit (heure de Paris)`
+      : null;
+  if (dire.courteAvantLeSeuil === true && seuil === null) {
     const courtes = heure === null ? `${nb(etat.max)} appels par jour` : `${nb(heure)} appels par heure et ${nb(etat.max)} par jour`;
     if (etat.desLe !== null || etat.consomme === null) {
       return `${etat.desLe === null ? '' : `À partir du ${jourLisible(etat.desLe)} : `}${courtes}${enFormule(de)}.`;
@@ -372,7 +380,10 @@ export function lignePlafondDuJour(
     const quand = etat.desLe === null ? '' : `À partir du ${jourLisible(etat.desLe)} : `;
     return `${quand}${limites}${enFormule(de)}, ${remise}.${seule}`;
   }
-  return `${titre} : ${limites}${enFormule(de)}, ${nb(Math.min(etat.consomme, etat.max))} utilisés aujourd’hui, ${remise}.${seule}`;
+  const duJour = nb(Math.min(etat.consomme, etat.max));
+  const utilises = cetteHeure === null ? `${duJour} utilisés aujourd’hui` : `${nb(cetteHeure)} utilisés depuis le début de l’heure et ${duJour} aujourd’hui`;
+  const prevenir = seuil === null ? '' : ` Dis-le à la personne si ce n’est pas déjà fait : à ${seuil}.`;
+  return `${titre} : ${limites}${enFormule(de)}, ${utilises}, ${remise}.${prevenir}${seule}`;
 }
 
 /** Un jour `AAAA-MM-JJ` en anglais : « 29 December 2026 ». */

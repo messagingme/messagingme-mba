@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : l'IA prévient la personne à 80 % de l'heure, avant le refus
+
+**La question de Julien** : comment quelqu'un qui passe par ChatGPT ou Claude apprend-il les plafonds d'appels, arrivés après son
+installation ? Sa réponse d'outil les disait déjà, sans plugin à mettre à jour. Deux trous : la ligne ne devenait complète qu'à 80 % du
+JOUR, alors qu'en Free les 100 appels de l'heure tombent bien avant les 800 du jour ; et c'est l'assistant qui la lit, sans que rien
+ne lui demande d'en parler.
+
+**Le choix.** Le compteur comptait déjà l'heure dans la même instruction : elle voyage maintenant avec l'état du jour
+(`EtatDuJour.consommeHeure`), et le même seuil de 80 % vaut pour les deux. À ce seuil, la ligne demande à l'assistant de le dire à la
+personne, et annonce des deux la limite qui refusera la première (relevé par la relecture : le jour passait toujours devant, et à 850
+appels dans la journée l'heure pouvait couper sans avoir été dite). Aucune requête de plus, aucune migration.
+
+**Le piège évité.** Un espace de moins de 24 heures a 500 appels par heure, un espace réglé dans `/ops` a les siens : comparer leur
+compte aux 100 de la formule annoncerait un refus qui ne viendra pas. Leur compte de l'heure reste donc `null`, sous la même
+condition (`heureVendue`) que le refus lui-même.
+
 ## 2026-12-30 : le CSM virtuel mis en avant sur le site
 
 **Ce que Julien a demandé** : le valoriser à fond. Il existait depuis trois semaines, ne s'ouvrait que par « Aide », et le site n'en disait

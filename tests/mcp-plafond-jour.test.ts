@@ -18,11 +18,11 @@ import { mcpAgenceInerte } from './routes-inertes';
 type Resultat = { content: Array<{ type: string; text: string }>; structuredContent?: Record<string, unknown>; isError: boolean };
 const resultatDe = (r: unknown): Resultat => (r as { result: Resultat }).result;
 
-const EN_COURS: EtatDuJour = { max: 1000, consomme: 812, desLe: null, maxHeure: 100, refuse: null, attenteS: 54_000 };
-const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, refuse: 'jour', attenteS: 54_000 };
+const EN_COURS: EtatDuJour = { max: 1000, consomme: 812, desLe: null, maxHeure: 100, consommeHeure: null, refuse: null, attenteS: 54_000 };
+const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'jour', attenteS: 54_000 };
 /** L'heure de la Free pleine : la garde n'a rien compté (`consomme` inconnu), et l'attente va à la fin de l'heure. */
-const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, refuse: 'heure', attenteS: 1_800 };
-const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, refuse: null, attenteS: null };
+const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'heure', attenteS: 1_800 };
+const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, consommeHeure: null, refuse: null, attenteS: null };
 const PERSONNE: ContexteMcp = { tenantId: 't1', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u1', autorisationId: 'a1' }, acces: 'oauth:a1' };
 const CLE: ContexteMcp = { ...PERSONNE, personne: null, acces: 'cle:k1' };
 
@@ -114,7 +114,7 @@ describe('la ligne complète du plafond du jour, toujours redite par trois lectu
 
   it('🔴 en Solo : son plafond de 5 000, et le Pro sans plafond par jour', async () => {
     const { deps } = monter('solo');
-    const etat: EtatDuJour = { max: 5000, consomme: 40, desLe: null, maxHeure: 250, refuse: null, attenteS: 100 };
+    const etat: EtatDuJour = { max: 5000, consomme: 40, desLe: null, maxHeure: 250, consommeHeure: null, refuse: null, attenteS: 100 };
     const textes = (await appeler(deps, { ...CLE, plafondDuJour: etat }, 'get_plan')).content.map((b) => b.text);
     expect(textes).toContain(lignePlafondDuJour(etat));
     expect(textes.join('\n')).toMatch(/250 appels à l’API et au MCP par heure et 5.000 par jour en formule Solo, 40 utilisés aujourd’hui.*Seule l’offre Pro en ouvre 1.000 par heure, sans plafond par jour/);
