@@ -14,6 +14,17 @@ formule, et l'e-mail « Vous approchez de votre limite de contacts » part comme
   des 100 contacts »), pour les six modèles de ce seuil et dans les neuf langues.
 - Un test lie les deux constantes : un import qui remplit ses places franchit 80 % et jamais 100 %, quelle que soit la formule.
 
+## 2026-12-29 : l'attente après la fenêtre de Meta, et le numéro connecté, se voient enfin
+
+**Ce que Julien a vu** en reliant un numéro sur ordinateur : la fenêtre de Meta fermée, un petit encart bleu en bas de page demandait
+d'attendre, et « Votre numéro WhatsApp est connecté » tenait dans une carte ordinaire. Le fond était bon, la forme passait inaperçue.
+
+- **L'attente** est un grand bloc bleu plein, amené au milieu de l'écran ; **le numéro connecté** s'annonce en grand, avec 🎉, sur les deux
+  pages de connexion. Aucun texte n'a changé, donc aucune traduction (`da2232893`, console seule).
+- **Vu sur une capture, par aucun test** : sur ordinateur, le panneau « Dans la fenêtre de Meta », resté ouvert, recouvrait le début du
+  message d'attente. Il est masqué pendant la validation, et l'essai de `/brancher` exige l'attente ENTIÈRE à l'écran, sans le panneau.
+- Vérifié sur une connexion simulée. L'essai réel est le 467.
+
 ## 2026-12-29 : la formation des agences, trois films, les captures, et un numéro que Claude reliait au mauvais endroit
 
 **Ce que Julien a demandé** : qu'une agence crée son espace puis ses clients sans nous. Les trois guides existaient (« Lancer mon

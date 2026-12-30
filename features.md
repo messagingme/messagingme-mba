@@ -3566,7 +3566,9 @@ scénario, comment importer des contacts.
     dépliés pour se lire à la molette sans cliquer (un clic dans la page ferait passer la fenêtre de Meta derrière, ce
     que le panneau dit en tête). Au numéro fourni, le code s'y affiche en direct. Le panneau reste après un échec, se
     ferme à la connexion ou par « Masquer » ; « Revoir les étapes de Meta » le rouvre ; « Bloqué ? Écrivez-nous » en
-    pied. Si la fenêtre de Meta est encore ouverte au bout de dix minutes (2026-12-22), le panneau le dit en tête, sans un
+    pied. La fenêtre fermée sur un succès (2026-12-29), le panneau s'efface et un grand bloc bleu, amené au milieu de
+    l'écran, demande d'attendre la fin de la connexion ; le numéro connecté s'annonce ensuite en grand, avec 🎉, dans la
+    console comme sur la page du lien. Si la fenêtre de Meta est encore ouverte au bout de dix minutes (2026-12-22), le panneau le dit en tête, sans un
     clic : quoi faire au code QR, sa sortie par le code d'accès, et « Écrivez-nous » ; masqué, il revient. Et sur un
     ordinateur, avant d'ouvrir la fenêtre, la carte dit de garder à portée de main son téléphone et son accès Facebook. Trois cas : le numéro fourni, son propre numéro, l'application gardée (le numéro fourni mis dans l'application
     compris). Pas de panneau pour la ligne de crédit, dont la fenêtre diffère.

@@ -10475,10 +10475,12 @@ lui. Le vocabulaire s'écrit une fois, dans `web/lib/partage/parcours-connexion.
   celles des fiches d'aide (`web/public/mode-operatoire/`). La console anglaise montre `captureEn` (`captureDe`), l'écran
   de Meta en anglais avec SES repères ; à défaut (l'entreprise, le code QR, les écrans du numéro fourni), l'image
   française. `ParcoursNumero` l'ouvre quand `busy` passe à vrai, le
-  ferme à la connexion ; il est `fixed` à gauche à partir de `lg` fenêtre ouverte, dans la page sinon. Au contact
+  ferme à la connexion et le masque pendant `validation`, où il recouvrirait l'attente ; il est `fixed` à gauche à partir de `lg` fenêtre ouverte, dans la page sinon. Au contact
   perdu, `BoutonFenetreMeta` s'efface : l'encadré `ContactPerdu` porte seul « Reprendre la connexion ». 🔴 Aucun clic n'y est
   nécessaire fenêtre ouverte (un clic ramène la page devant) : tout est déplié, et l'agrandissement d'une capture n'existe
-  que fenêtre fermée.
+  que fenêtre fermée. L'attente (`ValidationConnexion`) et l'annonce du numéro connecté (`AnnonceConnecte` et son
+  `CADRE_CONNECTE`, communs à `/connecter-whatsapp` et `/brancher`) viennent d'elles-mêmes au milieu de l'écran, par
+  `amenerALEcran` (`web/lib/amener-a-l-ecran.ts`, qui respecte le mouvement réduit) : un bloc à amener à l'écran l'importe.
 - **« Écrivez-nous » pendant la connexion** (`POST /tenants/:tenantId/support/connexion`, dans `src/http/support.ts` à
   côté du formulaire de support, sous sa garde et son plafond de cinq demandes par minute et par personne ; le corps et
   les fonctions pures dans `src/http/support-connexion.ts`, spec du tunnel § 10). Le client envoie un message, zéro à
