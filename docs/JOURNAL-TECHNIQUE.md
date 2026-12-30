@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : le guide « Evolution API, Z-API » parle aussi de WAHA, Baileys, whatsapp-web.js et WPPConnect
+
+**La demande.** Julien, après la recherche du 29 décembre : ceux qui veulent brancher leur appli en gardant l'application WhatsApp Business ne tapent pas
+« coexistence », ils tapent le nom d'un outil non officiel, surtout au Brésil. « Oui pour le 8 », et « c'est surtout au Brésil que ça marche ».
+
+**Ce qui change.** Une partie « WAHA, Baileys, whatsapp-web.js et WPPConnect » (licence et mode de connexion lus sur leurs pages GitHub le jour même), la
+ligne « L'application sur le téléphone » au tableau, deux questions, et « Passer à l'API officielle » qui s'ouvre sur « Gardez l'application » puis « Gratuit
+pour démarrer ». Trois langues. Le titre et la description ne bougent pas : c'est avec eux que la page française sort vers la 8e place sur « evolution api whatsapp ».
+
+**À mesurer.** Vers le 27 janvier 2027 : Search Console sur les trois adresses, et le suivi de positions (Brésil, France) sur « waha whatsapp », « baileys whatsapp », « wppconnect ».
+
 ## 2026-12-30 : un appel de webhook entrant compte comme un appel d'API, et le plafond caché de 200 disparaît
 
 **Décision de Julien.** Un scénario branché sur un webhook entrant démarrait au plus 200 fois par heure, dans toutes les formules. Au-delà,

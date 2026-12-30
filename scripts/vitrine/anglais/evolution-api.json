@@ -48,10 +48,6 @@
     "en": "Evolution API, Z-API or the official WhatsApp API?"
   },
   {
-    "fr": "Evolution API et Z-API sont très utilisées pour automatiser WhatsApp. La vraie question n’est pas l’outil, mais la voie par laquelle il se connecte&nbsp;: une session WhatsApp Web, ou l’API officielle de Meta. Ce guide compare les deux, sources à l’appui.",
-    "en": "Evolution API and Z-API are widely used to automate WhatsApp. The real question is not the tool but the path it connects through: a WhatsApp Web session, or Meta’s official API. This guide compares the two, with sources."
-  },
-  {
     "fr": "Voir l’API officielle",
     "en": "See the official API"
   },
@@ -62,10 +58,6 @@
   {
     "fr": "Une session WhatsApp Web.",
     "en": "A WhatsApp Web session."
-  },
-  {
-    "fr": "On scanne un QR code, comme pour ouvrir WhatsApp sur un ordinateur, et l’outil pilote le compte par cette session. C’est la voie de Z-API et du mode Baileys d’Evolution API.",
-    "en": "You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work."
   },
   {
     "fr": "L’API officielle de Meta.",
@@ -118,10 +110,6 @@
   {
     "fr": "Qui l’utilise",
     "en": "Who uses it"
-  },
-  {
-    "fr": "Z-API, Evolution API en mode Baileys",
-    "en": "Z-API, Evolution API in Baileys mode"
   },
   {
     "fr": "Evolution API en mode Cloud API, Messaging&nbsp;Me",
@@ -192,14 +180,6 @@
     "en": "Move to the official API with Messaging&nbsp;Me"
   },
   {
-    "fr": "Gardez votre numéro.",
-    "en": "Keep your number."
-  },
-  {
-    "fr": "L’application WhatsApp Business reste sur le même numéro&nbsp;: c’est la",
-    "en": "The WhatsApp Business app stays on the same number: that is"
-  },
-  {
     "fr": "Construisez depuis votre IA.",
     "en": "Build from your AI."
   },
@@ -212,19 +192,34 @@
     "en": "WhatsApp MCP server"
   },
   {
-    "fr": "Sans serveur à tenir.",
-    "en": "No server to run."
-  },
-  {
-    "fr": "La formule Free est gratuite, sans limite de durée&nbsp;; Meta facture les messages selon sa grille.",
-    "en": "The Free plan is free, with no time limit; Meta bills messages according to its rate card."
-  },
-  {
     "fr": "Vous tenez à Evolution API&nbsp;? Son mode Cloud API vous met déjà sur la voie officielle. Messaging&nbsp;Me fait le même branchement, avec en plus la console, l’Inbox, l’agent IA et les campagnes, sans serveur à tenir.",
     "en": "Attached to Evolution API? Its Cloud API mode already puts you on the official path. Messaging&nbsp;Me makes the same connection, plus the console, the Inbox, the AI agent and campaigns, with no server to run."
   },
   {
     "fr": "Session WhatsApp Web ou API officielle de Meta&nbsp;: ce que change chaque voie, sources à l’appui.",
     "en": "WhatsApp Web session or Meta’s official API: what each path changes, with sources."
-  }
+  },
+  {"fr": "Mis à jour le 30&nbsp;décembre&nbsp;2026", "en": "Updated on December&nbsp;30, 2026"},
+  {"fr": "WAHA, Baileys, whatsapp-web.js et WPPConnect", "en": "WAHA, Baileys, whatsapp-web.js and WPPConnect"},
+  {"fr": "Quatre outils libres passent par la même voie. Ce qui suit vient de leurs pages GitHub, lues le 30&nbsp;décembre&nbsp;2026.", "en": "Four open-source tools take the same path. What follows comes from their GitHub pages, read on December&nbsp;30, 2026."},
+  {"fr": "Une API REST que vous installez sur votre serveur, sous licence Apache 2.0. Vous scannez un QR code avec l’application WhatsApp du téléphone, comme l’indique sa documentation.", "en": "A REST API you install on your own server, under the Apache 2.0 license. You scan a QR code with the WhatsApp app on the phone, as its documentation says."},
+  {"fr": "Une bibliothèque sous licence MIT, que sa page présente comme une API pour WhatsApp Web. C’est elle qui porte le mode Baileys d’Evolution API.", "en": "A library under the MIT license, which its page describes as an API for WhatsApp Web. It is what powers the Baileys mode of Evolution API."},
+  {"fr": "Une bibliothèque Node.js, sous licence Apache 2.0, qui se connecte par WhatsApp Web ouvert dans un navigateur. Sa page précise qu’elle n’est liée en rien à WhatsApp, et qu’elle ne garantit pas que vous ne serez pas bloqué.", "en": "A Node.js library, under the Apache 2.0 license, that connects through WhatsApp Web running in a browser. Its page states that it is in no way affiliated with WhatsApp, and that it does not guarantee you will not be blocked."},
+  {"fr": "Une bibliothèque sous licence LGPL, qui automatise WhatsApp Web dans un navigateur, après un QR code scanné. Sa page rappelle qu’elle est indépendante de WhatsApp et de Meta, et demande de respecter les conditions applicables.", "en": "A library under the LGPL license that automates WhatsApp Web in a browser, after a QR code is scanned. Its page notes that it is independent of WhatsApp and Meta, and asks you to follow the applicable terms."},
+  {"fr": "Tous laissent l’application sur votre téléphone&nbsp;: ils s’y ajoutent comme un appareil connecté. La contrepartie est celle de Z-API&nbsp;: un usage automatisé par cette voie sort des conditions de WhatsApp.", "en": "All of them leave the app on your phone: they are added to it as a linked device. The trade-off is the same as with Z-API: automated use through this path falls outside WhatsApp’s terms."},
+  {"fr": "Z-API, Evolution API en mode Baileys, WAHA, Baileys, whatsapp-web.js, WPPConnect", "en": "Z-API, Evolution API in Baileys mode, WAHA, Baileys, whatsapp-web.js, WPPConnect"},
+  {"fr": "L’application sur le téléphone", "en": "The app on the phone"},
+  {"fr": "Gardée&nbsp;: l’outil s’y ajoute comme un appareil connecté", "en": "Kept: the tool is added to it as a linked device"},
+  {"fr": "Gardée si vous passez par un partenaire de Meta, comme Messaging&nbsp;Me", "en": "Kept if you go through a Meta partner, such as Messaging&nbsp;Me"},
+  {"fr": "Gardez l’application.", "en": "Keep the app."},
+  {"fr": "Elle reste sur le même numéro, et vous la reliez en scannant un QR code&nbsp;: c’est la", "en": "It stays on the same number, and you link it by scanning a QR code: that is"},
+  {"fr": ", un branchement prévu par Meta et réservé à ses partenaires. Messaging&nbsp;Me le fait pour vous.", "en": ", a connection designed by Meta and reserved for its partners. Messaging&nbsp;Me sets it up for you."},
+  {"fr": "Gratuit pour démarrer.", "en": "Free to start."},
+  {"fr": "La formule Free n’a pas de limite de durée, et vous n’avez aucun serveur à tenir&nbsp;; Meta facture les messages selon sa grille.", "en": "The Free plan has no time limit, and you have no server to run; Meta bills messages according to its rate card."},
+  {"fr": "WAHA, Baileys, whatsapp-web.js et WPPConnect sont-ils officiels ?", "en": "Are WAHA, Baileys, whatsapp-web.js and WPPConnect official?"},
+  {"fr": "Non. Ces outils libres se connectent par WhatsApp Web, après un QR code scanné. whatsapp-web.js et WPPConnect précisent sur leur page qu’ils ne sont pas liés à WhatsApp.", "en": "No. These open-source tools connect through WhatsApp Web, after a QR code is scanned. whatsapp-web.js and WPPConnect state on their pages that they are not affiliated with WhatsApp."},
+  {"fr": "Peut-on garder l’application WhatsApp Business avec l’API officielle ?", "en": "Can I keep the WhatsApp Business app with the official API?"},
+  {"fr": "Oui. L’application reste sur le même numéro, à côté de l’API : c’est la coexistence. Meta réserve ce branchement à ses partenaires. Messaging Me le fait dès la formule Free, gratuite et sans limite de durée.", "en": "Yes. The app stays on the same number, alongside the API: this is coexistence. Meta reserves this connection for its partners. Messaging Me sets it up from the Free plan, which is free with no time limit."},
+  {"fr": "Evolution API et Z-API sont très utilisées pour automatiser WhatsApp, comme WAHA, Baileys, whatsapp-web.js ou WPPConnect. La vraie question n’est pas l’outil, mais la voie par laquelle il se connecte&nbsp;: une session WhatsApp Web, ou l’API officielle de Meta. Ce guide compare les deux, sources à l’appui.", "en": "Evolution API and Z-API are widely used to automate WhatsApp, as are WAHA, Baileys, whatsapp-web.js and WPPConnect. The real question is not the tool but the path it connects through: a WhatsApp Web session, or Meta’s official API. This guide compares the two, with sources."},
+  {"fr": "On scanne un QR code, comme pour ouvrir WhatsApp sur un ordinateur, et l’outil pilote le compte par cette session. C’est la voie de Z-API et du mode Baileys d’Evolution API, comme de WAHA, de whatsapp-web.js et de WPPConnect.", "en": "You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work, and WAHA, whatsapp-web.js and WPPConnect too."}
 ]

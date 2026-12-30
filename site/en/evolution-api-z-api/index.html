@@ -78,6 +78,22 @@
     },
     {
      "@type": "Question",
+     "name": "Are WAHA, Baileys, whatsapp-web.js and WPPConnect official?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "No. These open-source tools connect through WhatsApp Web, after a QR code is scanned. whatsapp-web.js and WPPConnect state on their pages that they are not affiliated with WhatsApp."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I keep the WhatsApp Business app with the official API?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. The app stays on the same number, alongside the API: this is coexistence. Meta reserves this connection for its partners. Messaging Me sets it up from the Free plan, which is free with no time limit."
+     }
+    },
+    {
+     "@type": "Question",
      "name": "Can an unofficial API get my number banned?",
      "acceptedAnswer": {
       "@type": "Answer",
@@ -361,8 +377,8 @@
   <section class="cadre f-une-large confiance-une">
     <div>
       <h1><a class="f-surtitre confiance-retour" href="/en/guides/"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg>Guides</a> Evolution API, Z-API or the official WhatsApp API?</h1>
-      <p class="chapeau">Evolution API and Z-API are widely used to automate WhatsApp. The real question is not the tool but the path it connects through: a WhatsApp Web session, or Meta’s official API. This guide compares the two, with sources.</p>
-      <p class="guide-date">Updated on December&nbsp;16, 2026</p>
+      <p class="chapeau">Evolution API and Z-API are widely used to automate WhatsApp, as are WAHA, Baileys, whatsapp-web.js and WPPConnect. The real question is not the tool but the path it connects through: a WhatsApp Web session, or Meta’s official API. This guide compares the two, with sources.</p>
+      <p class="guide-date">Updated on December&nbsp;30, 2026</p>
       <div class="appels">
         <a class="bouton bouton-plein" href="/en/whatsapp-business-api/">See the official API</a>
         <a class="bouton bouton-texte" href="/en/get-started/">Get started for free <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
@@ -375,7 +391,7 @@
     <section id="voies" aria-labelledby="voies-titre">
       <h2 id="voies-titre">Two ways to connect WhatsApp</h2>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A WhatsApp Web session.</strong> You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>A WhatsApp Web session.</strong> You scan a QR code, as when opening WhatsApp on a computer, and the tool drives the account through that session. This is how Z-API and the Baileys mode of Evolution API work, and WAHA, whatsapp-web.js and WPPConnect too.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Meta’s official API.</strong> The number is registered with Meta in a business’s name, with approved message templates and per-message billing. Evolution API can connect to it too, through its Cloud API mode; Messaging&nbsp;Me only uses this path.</li>
       </ul>
     </section>
@@ -392,6 +408,16 @@
       <p>Its price, checked on December&nbsp;16, 2026: R$&nbsp;99.99 per month per channel, R$&nbsp;89.99 from ten channels. Its documentation reminds you it is not meant for sending unsolicited messages, and points to WhatsApp’s terms.</p>
     </section>
 
+    <section id="autres" aria-labelledby="autres-titre">
+      <h2 id="autres-titre">WAHA, Baileys, whatsapp-web.js and WPPConnect</h2>
+      <p>Four open-source tools take the same path. What follows comes from their GitHub pages, read on December&nbsp;30, 2026.</p>
+      <p><strong>WAHA.</strong> A REST API you install on your own server, under the Apache 2.0 license. You scan a QR code with the WhatsApp app on the phone, as its documentation says.</p>
+      <p><strong>Baileys.</strong> A library under the MIT license, which its page describes as an API for WhatsApp Web. It is what powers the Baileys mode of Evolution API.</p>
+      <p><strong>whatsapp-web.js.</strong> A Node.js library, under the Apache 2.0 license, that connects through WhatsApp Web running in a browser. Its page states that it is in no way affiliated with WhatsApp, and that it does not guarantee you will not be blocked.</p>
+      <p><strong>WPPConnect.</strong> A library under the LGPL license that automates WhatsApp Web in a browser, after a QR code is scanned. Its page notes that it is independent of WhatsApp and Meta, and asks you to follow the applicable terms.</p>
+      <p>All of them leave the app on your phone: they are added to it as a linked device. The trade-off is the same as with Z-API: automated use through this path falls outside WhatsApp’s terms.</p>
+    </section>
+
     <section id="conditions" aria-labelledby="conditions-titre">
       <h2 id="conditions-titre">What WhatsApp’s terms say</h2>
       <p><a href="https://www.whatsapp.com/legal/terms-of-service">WhatsApp’s terms of service</a> forbid bulk or automated messaging, and accessing the service through unauthorized or automated means. If they are broken, WhatsApp may suspend or disable the account. A number driven through a WhatsApp Web session is exposed to that; a number on the official API follows the rules Meta wrote for businesses.</p>
@@ -403,8 +429,9 @@
         <table>
           <thead><tr><th scope="col">Criterion</th><th scope="col">WhatsApp Web session</th><th scope="col">Meta’s official API</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Who uses it</th><td>Z-API, Evolution API in Baileys mode</td><td>Evolution API in Cloud API mode, Messaging&nbsp;Me</td></tr>
+            <tr><th scope="row">Who uses it</th><td>Z-API, Evolution API in Baileys mode, WAHA, Baileys, whatsapp-web.js, WPPConnect</td><td>Evolution API in Cloud API mode, Messaging&nbsp;Me</td></tr>
             <tr><th scope="row">Connecting the number</th><td>A scanned QR code, like WhatsApp Web</td><td>The number registered with Meta for the business</td></tr>
+            <tr><th scope="row">The app on the phone</th><td>Kept: the tool is added to it as a linked device</td><td>Kept if you go through a Meta partner, such as Messaging&nbsp;Me</td></tr>
             <tr><th scope="row">The rules</th><td>Outside WhatsApp’s terms for automated use</td><td>Designed by Meta for businesses</td></tr>
             <tr><th scope="row">First message to a customer</th><td>No specific rule, with the risk of a ban</td><td>A Meta-approved template, outside the 24-hour window</td></tr>
             <tr><th scope="row">Message cost</th><td>No bill from Meta</td><td>Billed by Meta by country and category</td></tr>
@@ -417,9 +444,9 @@
     <section id="passer" aria-labelledby="passer-titre">
       <h2 id="passer-titre">Move to the official API with Messaging&nbsp;Me</h2>
       <ul class="confiance-liste">
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Keep your number.</strong> The WhatsApp Business app stays on the same number: that is <a href="/en/whatsapp-coexistence/">coexistence</a>.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Keep the app.</strong> It stays on the same number, and you link it by scanning a QR code: that is <a href="/en/whatsapp-coexistence/">coexistence</a>, a connection designed by Meta and reserved for its partners. Messaging&nbsp;Me sets it up for you.</li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Free to start.</strong> The Free plan has no time limit, and you have no server to run; Meta bills messages according to its rate card.</li>
         <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>Build from your AI.</strong> Claude Code or Codex build your scenarios and agents through the <a href="/en/whatsapp-mcp/">WhatsApp MCP server</a>.</li>
-        <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><strong>No server to run.</strong> The Free plan is free, with no time limit; Meta bills messages according to its rate card.</li>
       </ul>
       <p>Attached to Evolution API? Its Cloud API mode already puts you on the official path. Messaging&nbsp;Me makes the same connection, plus the console, the Inbox, the AI agent and campaigns, with no server to run.</p>
     </section>
@@ -432,6 +459,8 @@
       <div class="dev-faq">
         <details><summary>Is Evolution API official?</summary><p>Evolution API is open-source software, not a Meta product. It offers two modes: Baileys, based on WhatsApp Web, and the WhatsApp Cloud API, which is Meta’s official API.</p></details>
         <details><summary>Is Z-API an official WhatsApp API?</summary><p>No. Z-API connects a number with a QR code and uses a session of WhatsApp’s web version, according to its documentation. The official API goes through Meta.</p></details>
+        <details><summary>Are WAHA, Baileys, whatsapp-web.js and WPPConnect official?</summary><p>No. These open-source tools connect through WhatsApp Web, after a QR code is scanned. whatsapp-web.js and WPPConnect state on their pages that they are not affiliated with WhatsApp.</p></details>
+        <details><summary>Can I keep the WhatsApp Business app with the official API?</summary><p>Yes. The app stays on the same number, alongside the API: this is coexistence. Meta reserves this connection for its partners. Messaging Me sets it up from the Free plan, which is free with no time limit.</p></details>
         <details><summary>Can an unofficial API get my number banned?</summary><p>WhatsApp’s terms forbid automated messages and access through unauthorized means, and provide for suspending the account if they are broken. A number driven through a WhatsApp Web session is exposed to that.</p></details>
         <details><summary>How much does the official API cost?</summary><p>Meta bills each message by country and category. With Messaging Me, the Free plan is free, with no time limit.</p></details>
       </div>

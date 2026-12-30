@@ -314,7 +314,8 @@ ChatGPT, sur l'API officielle), le chatbot WhatsApp (`/chatbot-whatsapp/`, le m�
 (`/serveur-mcp/`, depuis le 2026-12-16 : ce qu'est un serveur MCP, la différence avec une API, local ou distant, avec
 le serveur WhatsApp pour exemple ; cible « mcp server » et « serveur mcp » en France), et le comparatif « Evolution API,
 Z-API ou API officielle » (`/evolution-api-z-api/`, le même jour : session WhatsApp Web ou API officielle de Meta, ce
-que disent les conditions de WhatsApp, sources à l'appui), hors du menu, dans le hub.
+que disent les conditions de WhatsApp, sources à l'appui ; depuis le 2026-12-30 il présente aussi WAHA, Baileys, whatsapp-web.js
+et WPPConnect, et dit que l'application WhatsApp Business se garde avec l'API officielle), hors du menu, dans le hub.
 Un guide
 explique et aide à choisir ; le pas-à-pas reste dans la fiche d'aide, vers laquelle il renvoie. Dans Ressources aussi,
 sous la documentation développeurs, la page « API WhatsApp Business » (`/api-whatsapp-business/`) : l'API officielle,
