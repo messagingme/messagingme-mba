@@ -10,6 +10,7 @@ import { Logo, LogoComplet } from '@/components/Logo';
 import { MenuAide } from '@/components/MenuAide';
 import { ecrirePreferencesEmails } from '@/lib/api';
 import { revenueALAgence } from '@/lib/espace-agence';
+import { connexionPuisIci } from '@/lib/lien-espace';
 import { useT } from '@/lib/i18n';
 import { useChezNous } from '@/lib/marque-contexte';
 import { clearSession, getSession, type Session } from '@/lib/session';
@@ -31,7 +32,7 @@ export function CoquilleAgence({ onglet, children }: { onglet: OngletAgence | 'a
   const [session, setSession] = useState<Session | null>(null);
   useEffect(() => {
     const s = getSession();
-    if (!s) router.replace('/login');
+    if (!s) router.replace(connexionPuisIci());
     else if (s.role !== 'admin') router.replace('/inbox');
     else { revenueALAgence(); setSession(s); }
   }, [router]);
@@ -77,7 +78,7 @@ export function CoquilleAgence({ onglet, children }: { onglet: OngletAgence | 'a
           </div>
         </div>
       </header>
-      <BandeauSessionExpiree onReconnecter={sortir} />
+      <BandeauSessionExpiree espace={session.tenantId} />
       <main className="mx-auto w-full max-w-liste flex-1 px-4 py-8 sm:px-6">{children(session)}</main>
     </div>
   );

@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : un lien vers la console, ouvert sans session, menait à l'accueil
+
+**Relevé par Julien** la veille, en suivant un lien donné par une IA vers « Déconnecter le numéro » d'un espace d'agence : pas connecté,
+il s'est connecté, et la console l'a déposé sur l'accueil, où ce numéro n'apparaît pas.
+
+- **La page demandée se perdait à quatre endroits** : `/ouvrir`, toute page de la console sans session, le bouton « Reconnecter » d'une session
+  expirée, et l'entrée par Google. Elle voyage maintenant dans `vers`, et son espace dans `e` (`connexionPuisIci`), relus par la connexion.
+- **`/ouvrir` avec une session expirée disait « Votre compte ne peut pas ouvrir cet espace »** : le 401 passait pour un refus.
+- **Une adresse à plusieurs espaces ne choisit plus** quand elle vient d'une page de l'un d'eux. C'est toujours le cas d'une agence chez un client.
+- **Trouvé en relecture** : une demande d'autorisation (`demande`) ignore `vers` et `e`, sinon l'auteur d'un lien forgé y choisissait l'espace proposé
+  à l'accord. Et sans `e`, « Reconnecter » pouvait rouvrir la même page dans un autre espace que celui quitté.
+- **L'essai d'écran a d'abord tourné sur le vrai site**, encore sur l'ancien code, l'API simulée dans le navigateur : cinq rouges, la page allant à
+  `/accueil`. Rien à construire sur un poste chargé, et c'est ce que voit le client.
+
 ## 2026-12-30 : le CSM virtuel mis en avant, sur le site et dans la console
 
 ## 2026-12-30 : l'outillage pour traduire le site dans toutes les langues de la console (lot 2 des neuf langues)

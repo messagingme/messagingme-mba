@@ -41,6 +41,7 @@ import { KLAVIYO_BRANCHEMENT_EVENT, lireKlaviyo, type BranchementKlaviyo } from 
 import { lireWoo } from '@/lib/api-woocommerce';
 import { useOffre } from '@/lib/use-offre';
 import { enEspaceAgence, clientOuvert } from '@/lib/espace-agence';
+import { connexionPuisIci } from '@/lib/lien-espace';
 import { ACCES_SUSPENDU_EVENT, MARQUE_ESPACE_EVENT, OFFRE_REFUSEE_EVENT, agenceDuMarchand, constatDuRefus, essaiTerminePour, phraseInclusDans, phraseSansAdresse, type FonctionOffre, type RefusOffre } from '@/lib/offre';
 
 /** Les pages de la console qu'une agence lit dans SA coquille, et l'onglet qu'elles y allument. */
@@ -255,7 +256,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
   useEffect(() => {
     const s = getSession();
     if (!s) {
-      router.replace('/login');
+      router.replace(connexionPuisIci());
       return;
     }
     if (!accesAutorise(active, s.role)) {
@@ -885,7 +886,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* La bannière vit ICI, sous le header et hors du `<main>` : le mode pleine largeur y applique `lg:overflow-hidden`, donc
             une bannière posée dedans aurait pu être coupée. */}
-        <BandeauSessionExpiree onReconnecter={logout} />
+        <BandeauSessionExpiree espace={session.tenantId} />
         {/* Un refus de l'offre (402, lot 6) : la phrase du serveur et le chemin vers l'offre.
             🔴 FIXE ET AU-DESSUS DES FENÊTRES (`z-[70]`, les modales sont à `z-[60]`) : la plupart des gestes refusés partent
             d'une fenêtre (ajouter un contact, inviter un membre), et un bandeau dans le flux de la page restait dessous,

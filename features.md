@@ -615,6 +615,10 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   espaces de travail. Un seul mot de passe pour tous, comme chez Slack ou Notion. À la connexion, si l'adresse
   n'en dessert qu'un (le cas courant), **rien ne change** : on entre directement. Si elle en dessert plusieurs,
   un écran demande lequel ouvrir. Le rôle peut différer d'un espace à l'autre : admin ici, agent là.
+- ✅ **Un lien ouvert sans être connecté mène à sa page** (2026-12-30) : un lien vers la console, donné par une IA ou reçu
+  par e-mail, demande de se connecter s'il le faut, puis ouvre **la page demandée**, au lieu de l'Accueil. Pareil après
+  « Reconnecter », quand la session a expiré : on revient à la même page, dans le même espace. Et un lien vers l'espace d'un
+  client y entre directement, sans demander lequel ouvrir.
 - ✅ **Changer d'espace sans se déconnecter** (2026-10-06) : dans le menu du compte, en haut à droite, juste
   au-dessus de « Déconnexion », **« Changer d'espace »** liste les autres espaces de l'adresse (leur nom, le rôle en
   petit). En choisir un y fait entrer directement, **sans redemander le mot de passe ni le code**, avec le rôle qu'on

@@ -63,7 +63,8 @@ function loadGis(): Promise<void> {
  * de consentement l'éteint quand Google est la seule façon offerte.
  *
  * `offre` (inscription venue du choix du Pro ou des agences, `?offre=`) : un espace que Google vient de créer va la souscrire
- * au lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude.
+ * au lieu du tunnel de la Free (`arriveeDUnNouvelEspace`) ; un compte qui existait déjà arrive comme d'habitude, à la page de son
+ * rôle, ou à celle que dit `arrivee` (la page demandée avant la connexion).
  *
  * L'ACCORD (pixel Meta, lot 3) part avec le jeton (`accordSiEspaceNeuf`) et ne se garde qu'au retour, si l'espace vient de
  * naître. 🔴 Une page sans `surJeton` porte donc toujours `MentionConditions`, qui le dit : à côté, ou par `mention`, sous le
@@ -75,6 +76,7 @@ interface PropsGoogle {
   surJeton?: (idToken: string) => void;
   separateur?: boolean;
   offre?: OffreVoulue | null;
+  arrivee?: (role: string) => string;
   mention?: ReactNode;
 }
 
@@ -83,7 +85,7 @@ export function GoogleButton(props: PropsGoogle) {
   return useChezNous() ? <BoutonGoogle {...props} /> : null;
 }
 
-function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, offre = null, mention }: PropsGoogle) {
+function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, offre = null, arrivee = pageDArrivee, mention }: PropsGoogle) {
   const router = useRouter();
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -97,6 +99,8 @@ function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, offre = n
   // Lu par le rappel de Google, installé une fois : la page le pose après son montage, une ref le voit à jour.
   const offreRef = useRef(offre);
   offreRef.current = offre;
+  const arriveeRef = useRef(arrivee);
+  arriveeRef.current = arrivee;
   // null = pas encore su ; '' = Google désactivé -> pas de bouton ; sinon le client_id.
   const [clientId, setClientId] = useState<string | null>(null);
 
@@ -148,7 +152,7 @@ function BoutonGoogle({ onError, onChoix, surJeton, separateur = true, offre = n
                 }
                 // Nouvel espace -> le tunnel de la Base (lot 19), ou la souscription du Pro s'il l'a choisi, comme le signup
                 // email ; sinon inbox (agent) / accueil (admin).
-                router.replace(res.isNew ? arriveeDUnNouvelEspace(offreRef.current) : pageDArrivee(res.user.role));
+                router.replace(res.isNew ? arriveeDUnNouvelEspace(offreRef.current) : arriveeRef.current(res.user.role));
               })
               .catch((err) => onErrorRef.current?.(err instanceof Error ? err.message : t('Connexion Google impossible', 'Google sign-in failed')));
           },

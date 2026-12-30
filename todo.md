@@ -1119,8 +1119,6 @@ Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-
 
 - **Le J+7 tait un défaut dont l'e-mail du J+1 n'est jamais parti** : la règle lit la fin du constat J+1, jamais sa ligne
   d'envoi (`csm_suivi:<J+1>`, `emails_produit_envois`) ; un J+1 conclu avant la 6.3, ou dont l'envoi a échoué, tait son J+7.
-- **Le lien de l'e-mail ne survit pas à une connexion** : sans session, `/login` mène à `/accueil` et la page du oui est
-  perdue ; recliquer l'e-mail suffit.
 - **L'e-mail anglais montre les défauts en français** : leur texte (`quoi`) est celui du contrôle de la 6.1.
 - **L'état de la correction n'est pas relu avant l'e-mail** : une correction remplacée entre-temps annonce une heure déjà
   passée, et `p.illisible` finit `interrompue`, sans e-mail, alors qu'un bouton existe sur la page du oui.
@@ -2488,8 +2486,6 @@ Ce qui suit part avec le prochain lot de fonctionnalité des contacts ou de l'In
 - **Deux définitions voisines** : `{{lien_conversation}}` désigne le fil du `wa_id` de l'envoi, les autres lectures le
   fil le plus RÉCENT de la fiche. Elles ne diffèrent que pour une fiche à deux fils (numéro et BSUID). Voulu (la
   variable vise la conversation en cours), à garder dit dans `documentation.md`.
-- **Déconnecté, le lien se perd** (préexistant) : `AppShell` renvoie vers `/login` sans adresse de retour, donc un lien de
-  conversation ouvert sans session atterrit sur la page d'arrivée.
 
 ## Les jaunes de la relecture du statut des vignettes de l'Inbox (2026-12-01)
 

@@ -1,15 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { SESSION_EXPIRED_EVENT } from '@/lib/api';
 import { useT } from '@/lib/i18n';
+import { connexionPuisIci } from '@/lib/lien-espace';
 
 /**
  * Session tombée, apprise par l'événement émis au premier 401 (`lib/http.ts`). Un message rouge dans un coin d'écran ne suffisait
- * pas : le reste de l'interface restait actif et rien ne disait comment revenir.
+ * pas : le reste de l'interface restait actif et rien ne disait comment revenir. « Reconnecter » ramène à la même page, dans le même `espace`.
  */
-export function BandeauSessionExpiree({ onReconnecter }: { onReconnecter: () => void }) {
+export function BandeauSessionExpiree({ espace }: { espace: string }) {
   const t = useT();
+  const router = useRouter();
   const [tombee, setTombee] = useState(false);
   useEffect(() => {
     const dire = (): void => setTombee(true);
@@ -24,7 +27,7 @@ export function BandeauSessionExpiree({ onReconnecter }: { onReconnecter: () => 
         <span>{t('Votre session a expiré. Reconnectez-vous pour continuer : rien n’est perdu, mais vos actions ne sont plus enregistrées.', 'Your session has expired. Sign in again to continue: nothing is lost, but your actions are no longer being saved.')}</span>
         <button
           type="button"
-          onClick={onReconnecter}
+          onClick={() => router.replace(connexionPuisIci(espace))}
           data-testid="session-expiree-reconnecter"
           className="ml-auto rounded-controle bg-danger-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-danger-700"
         >

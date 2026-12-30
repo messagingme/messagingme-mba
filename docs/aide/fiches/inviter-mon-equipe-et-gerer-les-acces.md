@@ -1,6 +1,6 @@
 ---
 source_section: Comptes & authentification
-source_empreinte: a1a318
+source_empreinte: c77719
 ---
 # Inviter mon équipe, et gérer les accès
 

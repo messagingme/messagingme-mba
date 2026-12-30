@@ -6,7 +6,7 @@ import { Logo } from '@/components/Logo';
 import { changerEspace, getEspaces } from '@/lib/api/compte';
 import { noterClientOuvert } from '@/lib/espace-agence';
 import { useT } from '@/lib/i18n';
-import { lireLienEspace, noterMonWhatsApp, type LienEspace } from '@/lib/lien-espace';
+import { connexionPuisIci, lireLienEspace, noterMonWhatsApp, type LienEspace } from '@/lib/lien-espace';
 import { getSession, saveSession, type Session } from '@/lib/session';
 
 /**
@@ -24,8 +24,9 @@ export default function OuvrirPage() {
     const lien = lireLienEspace(window.location.search, window.location.origin);
     const session = getSession();
     if (lien === null) setRefuse(true);
-    else if (session === null) window.location.replace('/login');
-    else entrer(session, lien).catch(() => setRefuse(true));
+    else if (session === null) window.location.replace(connexionPuisIci());
+    // Une session expirée a été vidée par le 401 : ce n'est pas un refus, il faut se reconnecter.
+    else entrer(session, lien).catch(() => (getSession() === null ? window.location.replace(connexionPuisIci()) : setRefuse(true)));
   }, []);
 
   return (

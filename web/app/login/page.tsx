@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { login, chooseWorkspace, isLoginChoice, estEtapeSecondFacteur, type LoginChoice, type EtapeSecondFacteur, type SuiteConnexion } from '@/lib/api';
 import { saveSession, pageDArrivee } from '@/lib/session';
 import { avecDemande, demandeDeLAdresse } from '@/lib/oauth';
+import { cheminDeLaConsole } from '@/lib/lien-espace';
 import { LogoComplet } from '@/components/Logo';
 import { GoogleButton, RetourGoogle } from '@/components/GoogleButton';
 import { MesureEntree } from '@/components/MesureEntree';
@@ -42,19 +43,33 @@ export default function LoginPage() {
   const [etape, setEtape] = useState<EtapeSecondFacteur | null>(null);
   /** Venue de la page d'autorisation d'une application (Claude Code), sans Google : on y retourne une fois entré. */
   const [demande, setDemande] = useState<string | null>(null);
+  /** La page demandée sans session, et son espace (`connexionPuisIci`) : on y retourne une fois entré. */
+  const [vers, setVers] = useState<string | null>(null);
+  const [espace, setEspace] = useState<string | null>(null);
   /** Le défi anti-robot, quand l'API l'exige après beaucoup d'essais sur l'adresse. */
   const defi = useDefiALaDemande();
 
   // Lu ici et pas au rendu : l'adresse n'existe pas côté serveur.
-  useEffect(() => { setDemande(demandeDeLAdresse(window.location.search)); }, []);
+  useEffect(() => {
+    const { search, origin } = window.location;
+    const d = demandeDeLAdresse(search);
+    setDemande(d);
+    if (d !== null) return; // la page d'autorisation a sa propre suite, et son propre choix d'espace
+    const p = new URLSearchParams(search);
+    setVers(cheminDeLaConsole(p.get('vers'), origin));
+    setEspace(p.get('e'));
+  }, []);
 
-  const arrivee = (role: string): string => (demande !== null ? avecDemande('/autoriser', demande) : pageDArrivee(role));
+  const arrivee = (role: string): string => (demande !== null ? avecDemande('/autoriser', demande) : vers ?? pageDArrivee(role));
 
   /** Ce qui suit le mot de passe (ou le second facteur) : une session, ou le choix d'un espace. */
-  function continuer(res: SuiteConnexion): void {
+  async function continuer(res: SuiteConnexion): Promise<void> {
     // Adresse donnant accès à PLUSIEURS espaces : on ne choisit pas à la place de l'utilisateur, on
     // affiche la liste. Aucune session n'existe à ce stade, seulement un jeton de choix.
     if (isLoginChoice(res)) {
+      // Sauf si la page demandée est déjà dans l'un d'eux : la personne l'a choisi en l'ouvrant.
+      if (espace !== null && res.workspaces.some((w) => w.tenantId === espace)) return entrer(res.choiceToken, espace);
+      setEtape(null);
       setChoix({ choiceToken: res.choiceToken, workspaces: res.workspaces });
       return;
     }
@@ -73,7 +88,7 @@ export default function LoginPage() {
         setEtape(res);
         return;
       }
-      continuer(res);
+      await continuer(res);
     } catch (err) {
       setError(defi.lireRefus(err) ?? (err instanceof Error ? err.message : t('Connexion impossible', 'Unable to sign in')));
     } finally {
@@ -83,18 +98,18 @@ export default function LoginPage() {
   }
 
   /** L'utilisateur a désigné son espace : on échange le jeton de choix contre une vraie session. */
-  async function entrer(tenantId: string): Promise<void> {
-    if (!choix) return;
+  async function entrer(choiceToken: string, tenantId: string): Promise<void> {
     setError(null);
     setLoading(true);
     try {
-      const res = await chooseWorkspace(choix.choiceToken, tenantId);
+      const res = await chooseWorkspace(choiceToken, tenantId);
       saveSession({ token: res.token, email: res.user.email, role: res.user.role, tenantId: res.user.tenantId });
       router.replace(arrivee(res.user.role));
     } catch (err) {
       // Le jeton de choix est court (5 min) : le plus probable est qu'il ait expiré. On le dit, et on ramène
       // au formulaire plutôt que de laisser une liste morte à l'écran.
       setChoix(null);
+      setEtape(null);
       setError(err instanceof Error ? err.message : t('Connexion impossible', 'Unable to sign in'));
     } finally {
       setLoading(false);
@@ -118,7 +133,7 @@ export default function LoginPage() {
           <EtapesSecondFacteur
             etape={etape}
             // Une session : l'étape reste affichée jusqu'au changement de page, sans repasser par le formulaire.
-            onSuite={(suite) => { if (isLoginChoice(suite)) setEtape(null); continuer(suite); }}
+            onSuite={(suite) => { void continuer(suite); }}
             onRetour={(message) => { setEtape(null); setError(message); }}
             abandon={{ libelle: t('Revenir à la connexion', 'Back to sign in'), action: () => { setEtape(null); setError(null); } }}
           />
@@ -133,7 +148,7 @@ export default function LoginPage() {
                 <li key={w.tenantId}>
                   <button
                     type="button"
-                    onClick={() => { void entrer(w.tenantId); }}
+                    onClick={() => { void entrer(choix.choiceToken, w.tenantId); }}
                     disabled={loading}
                     data-testid={`espace-${w.tenantId}`}
                     className="flex w-full items-center justify-between rounded-carte border border-ink-200 px-4 py-3 text-start transition-colors duration-150 hover:border-brand-500 hover:bg-brand-50 disabled:opacity-50"
@@ -199,7 +214,7 @@ export default function LoginPage() {
 
           {/* Venu d'une application, Google est sur la page d'autorisation : ici il ouvrirait la console et perdrait la
               demande. On y renvoie. */}
-          {demande === null ? <GoogleButton onError={setError} onChoix={setChoix} mention={<MentionConditions espaceNeuf />} /> : <RetourGoogle demande={demande} />}
+          {demande === null ? <GoogleButton onError={setError} onChoix={(c) => { void continuer(c); }} arrivee={arrivee} mention={<MentionConditions espaceNeuf />} /> : <RetourGoogle demande={demande} />}
         </form>
         )}
       </div>
