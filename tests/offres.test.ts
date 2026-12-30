@@ -13,12 +13,12 @@ const MO = 1024 * 1024;
  */
 const GRILLE: Record<Offre, Limites> = {
   base: {
-    utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+    utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 5,
     adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
     stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000, numeros: 1,
   },
   // Le Solo (spec du 2026-12-16) : les limites de la Free, sauf 250 contacts, 50 % de commission, sans badge, 25 Mo, et
-  // depuis le 2026-12-27 ses appels par heure et par jour (250 et 5 000).
+  // depuis le 2026-12-27 ses appels par heure et par jour (250 et 5 000) ; depuis le 2026-12-30, 10 suppressions du jour pour 5.
   solo: {
     utilisateurs: 1, admins: 1, contacts: 250, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
     adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 50, badge: false, numeroInclus: false,

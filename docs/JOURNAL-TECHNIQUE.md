@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : la Free supprime 5 contacts par jour, le Solo en garde 10
+
+Décision de Julien : le plafond des suppressions de contacts du jour passe de 10 à 5 en Free ; le Solo, qui avait le même, reste à 10. Une valeur
+de la grille (`src/offres/offres.ts`), sans migration : la console, `DELETE /v1/contacts/{id}` et Claude passent par le même compteur.
+
+- **Le refus change de formule sans qu'on touche à sa phrase.** Il nomme la moins chère qui va plus haut : à 10 partout, un client Free lisait
+  « Passez en Pro » ; à 5 contre 10, il lit « Passez en Solo ».
+- **La description de `delete_contacts` ne citait que la Free**, alors que le Solo a toujours eu un plafond : elle dit maintenant les deux.
+- **L'exception tient** : un espace au-dessus de sa limite de contacts supprime sans plafond du jour (décision du 2026-10-26).
+
 ## 2026-12-30 : sur une page traduite, une capture est en anglais, jamais en français
 
 **La demande.** Julien, devant le guide illustré : « pour le portugais et les langues suivantes qu'on développe, il faut mettre les captures en anglais ».

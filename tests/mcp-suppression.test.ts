@@ -325,10 +325,10 @@ describe('l’effacement par Claude (2026-12-17 : plus de clic dans la console)'
     expect(traces.purges).toHaveLength(1);
   });
 
-  it('🔴 par la VRAIE limite du jour : une Free au-delà de sa limite supprime 50 contacts d’un coup ; sous elle, 11 sont refusés', async () => {
+  it('🔴 par la VRAIE limite du jour : une Free au-delà de sa limite supprime 50 contacts d’un coup ; sous elle, 6 sont refusés', async () => {
     const fiches = [
       ...Array.from({ length: 50 }, (_, i) => fiche(i + 1, { tags: ['vieux'] })),
-      ...Array.from({ length: 11 }, (_, i) => fiche(i + 100, { tags: ['autre'] })),
+      ...Array.from({ length: 6 }, (_, i) => fiche(i + 100, { tags: ['autre'] })),
     ];
     const etat = { comptees: 3000, limite: 100 as number | null };
     const { d, traces, effacement } = monter(fiches);
@@ -338,11 +338,11 @@ describe('l’effacement par Claude (2026-12-17 : plus de clic dans la console)'
       compteur: new CompteurDebitMemoire(), contacts: { placesContacts: async () => ({ ...etat }) },
     });
     expect(await effacer(d, { tags: ['vieux'] })).toMatchObject({ deleted: 50 });
-    // Revenue sous sa limite : le plafond de dix par jour reprend, et une purge qui le dépasserait est refusée en entier.
+    // Revenue sous sa limite : le plafond de cinq par jour reprend, et une purge qui le dépasserait est refusée en entier.
     etat.comptees = 42;
-    await expect(effacer(d, { tags: ['autre'] })).rejects.toThrow(/10/);
-    expect(await effacer(d, { tags: ['autre'], oldest: 10 })).toMatchObject({ deleted: 10 });
+    await expect(effacer(d, { tags: ['autre'] })).rejects.toThrow(/5 suppressions de contacts par jour/);
+    expect(await effacer(d, { tags: ['autre'], oldest: 5 })).toMatchObject({ deleted: 5 });
     expect(traces.purges).toHaveLength(2);
-    expect(fiches.filter((f) => f.supprimee)).toHaveLength(60);
+    expect(fiches.filter((f) => f.supprimee)).toHaveLength(55);
   });
 });

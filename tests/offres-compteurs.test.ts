@@ -118,16 +118,22 @@ describe('creerModelesDuLancement', () => {
 const places = (etat: { comptees: number; limite: number | null }) => ({ placesContacts: async () => ({ ...etat }) });
 const SOUS_LA_LIMITE = places({ comptees: 42, limite: 100 });
 
-describe('QuotaSuppressions (10 suppressions de contacts par jour en Base)', () => {
-  it('🔴 la 11e suppression du jour est refusée, une purge qui dépasserait l’est en entier, le lendemain repart à zéro', async () => {
+describe('QuotaSuppressions (5 suppressions de contacts par jour en Free, 10 en Solo)', () => {
+  it('🔴 en Free, la 6e suppression du jour est refusée, une purge qui dépasserait l’est en entier, le lendemain repart à zéro', async () => {
     let t = OCT;
     const q = new QuotaSuppressions({ offres: offres({}), compteur: new CompteurDebitMemoire(() => t), contacts: SOUS_LA_LIMITE, maintenant: () => t });
-    expect(await q.consommer('t1', 8)).toEqual({ ok: true });
-    expect(await q.consommer('t1', 3)).toEqual({ ok: false, max: 10 });
+    expect(await q.consommer('t1', 3)).toEqual({ ok: true });
+    expect(await q.consommer('t1', 3)).toEqual({ ok: false, max: 5 });
     expect(await q.consommer('t1', 2)).toEqual({ ok: true });
-    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 10 });
+    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 5 });
     t = OCT + 24 * 3_600_000;
+    expect(await q.consommer('t1', 5)).toEqual({ ok: true });
+  });
+
+  it('en Solo, dix par jour : la 11e est refusée', async () => {
+    const q = new QuotaSuppressions({ offres: offres({ t1: 'solo' }), compteur: new CompteurDebitMemoire(() => OCT), contacts: SOUS_LA_LIMITE, maintenant: () => OCT });
     expect(await q.consommer('t1', 10)).toEqual({ ok: true });
+    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 10 });
   });
 
   it('sans limite (Pro) : rien n’est compté, ni les fiches lues', async () => {
@@ -140,22 +146,22 @@ describe('QuotaSuppressions (10 suppressions de contacts par jour en Base)', () 
 
   /**
    * 🔴 PLUS DE PLAFOND TANT QUE L'ESPACE DÉPASSE SA LIMITE DE CONTACTS (décision de Julien du 2026-10-26) : un espace revenu
-   * en Free avec 3 000 contacts ne mettrait pas 290 jours à revenir sous les 100. Rien n'est compté pendant ce temps :
-   * revenu à la limite, il a ses dix suppressions du jour entières.
+   * en Free avec 3 000 contacts ne mettrait pas 580 jours à revenir sous les 100. Rien n'est compté pendant ce temps :
+   * revenu à la limite, il a ses cinq suppressions du jour entières.
    */
   it('🔴 au-delà de la limite, 50 suppressions d’un coup passent en Free, sans rien compter ; pile à la limite, le plafond reprend', async () => {
     const etat = { comptees: 3000, limite: 100 as number | null };
     const q = new QuotaSuppressions({ offres: offres({}), compteur: new CompteurDebitMemoire(() => OCT), contacts: places(etat), maintenant: () => OCT });
     expect(await q.consommer('t1', 50)).toEqual({ ok: true });
     expect(await q.consommer('t1', 2850)).toEqual({ ok: true });
-    // Pile à la limite : l'espace ne la dépasse plus, les dix du jour sont là, entières, et la onzième est refusée.
+    // Pile à la limite : l'espace ne la dépasse plus, les cinq du jour sont là, entières, et la sixième est refusée.
     etat.comptees = 100;
-    expect(await q.consommer('t1', 10)).toEqual({ ok: true });
-    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 10 });
+    expect(await q.consommer('t1', 5)).toEqual({ ok: true });
+    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 5 });
     // Une offre au plafond du jour mais sans limite de contacts n'est jamais « au-delà » : son plafond tient.
     etat.limite = null;
     etat.comptees = 3000;
-    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 10 });
+    expect(await q.consommer('t1', 1)).toEqual({ ok: false, max: 5 });
   });
 
   it('une lecture des fiches en panne laisse passer et se journalise, comme un compteur qui ne répond pas', async () => {
@@ -203,9 +209,9 @@ describe('les compteurs de flux d’un COMPTE (lot 2 des comptes)', () => {
   it('🔴 et les suppressions du jour', async () => {
     const compteur = new CompteurDebitMemoire(() => OCT);
     const q = new QuotaSuppressions({ offres: duCompte, compteur, contacts: SOUS_LA_LIMITE, maintenant: () => OCT });
-    expect(await q.consommer('P', 6)).toEqual({ ok: true });
-    expect(await q.consommer('B', 4)).toEqual({ ok: true });
-    expect(await q.consommer('B', 1)).toEqual({ ok: false, max: 10 });
+    expect(await q.consommer('P', 3)).toEqual({ ok: true });
+    expect(await q.consommer('B', 2)).toEqual({ ok: true });
+    expect(await q.consommer('B', 1)).toEqual({ ok: false, max: 5 });
     expect(await q.consommer('S', 1)).toEqual({ ok: true });
     const cles = (await compteur.lister('offre.suppressions|', 2 * 86_400_000)).map((l) => l.cle).sort();
     expect(cles).toEqual(['offre.suppressions|P|2026-10-15', 'offre.suppressions|S|2026-10-15']);

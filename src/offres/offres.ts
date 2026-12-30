@@ -181,7 +181,7 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
   base: {
     fonctions: new Set<Fonction>(),
     limites: {
-      utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+      utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 5,
       adressesWebhook: 1, abonnementsIa: 0, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
       stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000, numeros: 1,
     },
@@ -192,7 +192,8 @@ export const DROITS: Readonly<Record<Offre, Droits>> = {
    * collègue, des contacts), jamais pour un cadenas. Ni siège, ni pack, ni option Ligne de crédit, ni numéro inclus.
    * Les limites invisibles (clés, appels par minute, quotas du jour) sont celles de la Free : un choix de Claude relu dans
    * la spec. Depuis le 2026-12-27 (décision de Julien), ses appels par heure et par jour sont au-dessus de ceux de la Free
-   * (250 et 5 000, pour 100 et 1 000) : c'est la marche que franchit un espace qui intègre l'API.
+   * (250 et 5 000, pour 100 et 1 000) : c'est la marche que franchit un espace qui intègre l'API. Ses suppressions de
+   * contacts du jour aussi, depuis le 2026-12-30 (10, pour 5 en Free).
    */
   solo: {
     fonctions: new Set<Fonction>(FONCTIONS_PRO),

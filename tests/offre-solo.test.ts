@@ -58,6 +58,9 @@ describe('les refus proposent le Solo seulement quand il est en vente', () => {
     expect(phraseLimite('contacts', DROITS.base.limites.contacts!)).toMatch(/Passez en Solo \(15 € HT par mois\) pour la lever/);
     // Le numéro de la Free (comptes, lot 1) : le Solo en couvre deux.
     expect(phraseLimite('numeros', DROITS.base.limites.numeros!)).toMatch(/1 numéro WhatsApp\. Passez en Solo \(15 € HT par mois\) pour la lever/);
+    // Les suppressions de contacts du jour (2026-12-30) : 5 en Free, 10 en Solo, sans plafond au Pro.
+    expect(phraseLimite('suppressionsJour', DROITS.base.limites.suppressionsJour!)).toMatch(/: 5 suppressions de contacts par jour\. Passez en Solo \(15 € HT par mois\) pour la lever/);
+    expect(phraseLimite('suppressionsJour', DROITS.solo.limites.suppressionsJour!)).toMatch(/: 10 suppressions de contacts par jour\. Passez en Pro pour la lever/);
   });
 
   it('🔴 un numéro gelé se voit proposer la formule la moins chère qui le COUVRE, pas la première au-dessus de la sienne', () => {

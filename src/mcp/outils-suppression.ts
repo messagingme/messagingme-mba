@@ -36,8 +36,8 @@ import { LISTES } from './ecran';
 
 // Les fiches au plus par appel (`MAX_FICHES_PAR_SUPPRESSION`) et celles de l'aperçu (`FICHES_DE_L_APERCU`) viennent du
 // catalogue partagé : la documentation publique les cite.
-/** La limite du jour de la Free, lue dans la grille, que les descriptions citent. */
-const SUPPRESSIONS_DU_JOUR = DROITS.base.limites.suppressionsJour ?? 0;
+/** Les limites du jour de la Free et du Solo, lues dans la grille, que les descriptions citent. */
+const SUPPRESSIONS_DU_JOUR = { free: DROITS.base.limites.suppressionsJour ?? 0, solo: DROITS.solo.limites.suppressionsJour ?? 0 };
 
 export interface DepsSuppressionMcp {
   /** Les fiches vivantes d'une sélection, DANS l'espace, les plus anciennes d'abord (`PgContactStore.selectionAEffacer`). */
@@ -113,7 +113,7 @@ async function resoudreSelection(deps: DepsMcp, tenantId: string, s: SelectionLu
   return fiches;
 }
 
-const PLAFOND_DU_JOUR = `In Free, deletions are capped at ${SUPPRESSIONS_DU_JOUR} a day while the workspace is within its contact `
+const PLAFOND_DU_JOUR = `Deletions are capped at ${SUPPRESSIONS_DU_JOUR.free} a day in Free and ${SUPPRESSIONS_DU_JOUR.solo} in Solo while the workspace is within its contact `
   + 'limit, and not capped while it is above it (get_plan: contactsEnTrop, the contacts above the limit).';
 
 export const OUTILS_SUPPRESSION: OutilMcp[] = [

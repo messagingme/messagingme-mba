@@ -5691,7 +5691,7 @@ levait sans rien prouver, et le mot « coexistence » de la doc publique d'un ou
    rejeu d'un job, le STOP d'un inconnu est devenu un contact connu, qui entre et crée une conversation ; un écart
    d'identité (le `@lid` de la filière application, les numéros brésiliens ou mexicains) est refusé dans une Free
    pleine, là où une seconde fiche naissait ; **à trancher par Julien** : à la fin d'un essai Pro avec plus de 100
-   contacts, l'espace est plein d'un coup, et la Free ne supprime que 10 contacts par jour (`suppressionsJour`).
+   contacts, l'espace est plein d'un coup, et la Free ne supprime que 5 contacts par jour (`suppressionsJour`).
 
 ## 🟡 Le consentement déclaré par Claude : ce que la relecture laisse (2026-10-25)
 

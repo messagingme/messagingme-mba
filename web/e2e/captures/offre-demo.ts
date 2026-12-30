@@ -18,7 +18,7 @@ const PRO = ['inbox', 'scenarios', 'statistiques', 'email', 'console', 'assistan
 const BUSINESS = [...PRO, 'agent_meta', 'aide', 'widget_personnalise', 'groupes', 'hubspot', 'analyse', 'tableaux', 'email_aller_retour'];
 export const LIMITES_DEMO = {
   free: {
-    utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 10,
+    utilisateurs: 1, admins: 1, contacts: 100, widgets: 1, tableaux: 0, envoisModelesMois: 1000, automations: 10, suppressionsJour: 5,
     adressesWebhook: 1, journalWebhooksJours: 3, conservationJours: 30, commissionPct: 100, badge: true, numeroInclus: false,
     stockageOctets: 0, clesApi: 2, appelsMinute: 30, appelsHeure: 100, appelsJour: 1000, modelesJour: 500, reponsesJour: 2000,
   },

@@ -8214,7 +8214,8 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   console) : l'effacement de la console, fiches, conversations, messages et analyses, journalisé au nom de la personne
   connectée. Une sélection sans critère, ou de plus de 1 000 contacts, est refusée, comme un critère que l'outil ne
   connaît pas (l'inactivité, par exemple, voir « Offres »). L'aperçu et l'effacement comptent dans les opérations lourdes ;
-  l'effacement, dans la limite du jour de la Free, levée tant que l'espace dépasse sa limite de contacts (voir « Offres »).
+  l'effacement, dans la limite du jour (5 contacts en Free, 10 en Solo), levée tant que l'espace dépasse sa limite de
+  contacts (voir « Offres »).
 - **Les freins d'une campagne** (`control_campaign`, offre Pro) : mettre en pause une campagne qui envoie, déprogrammer
   une campagne programmée, ou préparer la reprise d'une campagne en pause : un récapitulatif des destinataires
   restants, son motif, et le lien du bouton qui la reprend, sur le clic d'un administrateur comme un lancement ;

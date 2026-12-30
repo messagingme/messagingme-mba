@@ -140,16 +140,16 @@ export interface DepsQuotaSuppressions extends DepsQuotaModeles {
 }
 
 /**
- * LES SUPPRESSIONS DE CONTACTS DU JOUR (lot 6, spec § 4) : 10 par jour civil de Paris en Base, un garde-fou contre la
+ * LES SUPPRESSIONS DE CONTACTS DU JOUR (lot 6, spec § 4) : 5 par jour civil de Paris en Free, 10 en Solo, un garde-fou contre la
  * rotation (supprimer pour recréer sous la limite de contacts), pas un argument commercial. Tout ou rien : une purge qui
  * dépasserait est refusée en entier. Même compteur partagé, même conduite qu'une panne que les modèles du mois.
  *
  * 🔴 SANS PLAFOND TANT QUE L'ESPACE DÉPASSE SA LIMITE DE CONTACTS (décision de Julien du 2026-10-26, plan
  * `docs/superpowers/plans/2026-10-26-free-au-dela-de-100-contacts.md`) : un espace revenu en Free avec 3 000 contacts
- * mettrait 290 jours à revenir sous les 100 à dix par jour, et tant qu'il dépasse il ne crée rien, donc il ne peut pas
+ * mettrait 580 jours à revenir sous les 100 à cinq par jour, et tant qu'il dépasse il ne crée rien, donc il ne peut pas
  * faire tourner ses fiches. Rien n'est alors compté : revenu sous la limite, ou pile à elle, le plafond reprend entier.
  * Ici, et pas dans chaque appelant : la purge de la console, `DELETE /v1/contacts/{id}` et Claude passent tous par
- * `effacerContacts`, qui consomme ce quota. Le compte n'est lu que pour une offre qui a un plafond du jour (la Free).
+ * `effacerContacts`, qui consomme ce quota. Le compte n'est lu que pour une offre qui a un plafond du jour (la Free et le Solo).
  */
 export class QuotaSuppressions {
   private readonly maintenant: () => number;
