@@ -157,7 +157,7 @@ describe('la grille d’un espace déjà Solo', () => {
   it('🟡 il voit sa colonne même quand le Solo n’est plus en vente', async () => {
     const v = await creerVueOffre({
       offres: { offreDe: async () => ({ offre: 'solo' as const, droits: DROITS.solo, retourEnBaseLe: null, agence: null }) },
-      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), appelsDuJour: async () => null, modelesDuMois: { etatDuMois: async () => null },
+      usage: async () => ({ contacts: 0, automations: 0, membres: 1 }), appelsDuJour: async () => null, appelsDuMois: async () => null, modelesDuMois: { etatDuMois: async () => null },
       proEnVente: true, soloEnVente: false, suiteDuNumero: async () => null, siegesEnVente: false, packsContactsEnVente: false,
       abonnement: async () => null, ongletCreditWhatsapp: async () => false, devises: { enVente: ['eur'], lire: async () => ({ devise: 'eur', figee: false }) }, essaiSansCarte: async () => null,
     })('t1');

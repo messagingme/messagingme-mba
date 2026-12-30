@@ -721,11 +721,11 @@ describe('la semaine de Paris, l’occasion de l’e-mail du plafond atteint', (
 describe('dans une relation d’agence, les plafonds vendus ne valent pas', () => {
   it('🔴 la règle : aucun plafond du jour, 500 appels par heure au moins, quelle que soit la formule', () => {
     expect(APPELS_HEURE_D_AGENCE).toBe(500);
-    expect(appelsHorsVente(DROITS.base.limites)).toEqual({ appelsJour: null, appelsHeure: 500 });
-    expect(appelsHorsVente(DROITS.solo.limites)).toEqual({ appelsJour: null, appelsHeure: 500 });
+    expect(appelsHorsVente(DROITS.base.limites)).toEqual({ appelsMois: null, appelsJour: null, appelsHeure: 500 });
+    expect(appelsHorsVente(DROITS.solo.limites)).toEqual({ appelsMois: null, appelsJour: null, appelsHeure: 500 });
     // Une formule plus large garde son heure ; « sans plafond » reste sans plafond.
-    expect(appelsHorsVente(DROITS.pro.limites)).toEqual({ appelsJour: null, appelsHeure: DROITS.pro.limites.appelsHeure });
-    expect(appelsHorsVente({ appelsHeure: null })).toEqual({ appelsJour: null, appelsHeure: null });
+    expect(appelsHorsVente(DROITS.pro.limites)).toEqual({ appelsMois: null, appelsJour: null, appelsHeure: DROITS.pro.limites.appelsHeure });
+    expect(appelsHorsVente({ appelsHeure: null })).toEqual({ appelsMois: null, appelsJour: null, appelsHeure: null });
   });
 
   it('🔴 elle se pose sur les DROITS de l’espace, pour l’agence (suspendue ou non) comme pour son marchand', () => {

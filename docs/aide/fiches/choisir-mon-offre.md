@@ -141,7 +141,7 @@ Entreprise, la durée réglée avec vous. Une durée plus courte ne s'applique q
 la création de l'espace, à la fin de votre Pro, au départ du Business ou de l'Entreprise) : changer d'offre n'efface
 rien sur le coup.
 
-**Les appels à l'API et au serveur MCP.** Leur nombre par heure et par jour dépend de l'offre. Le détail est dans
+**Les appels à l'API et au serveur MCP.** Leur nombre par heure, par jour et par mois dépend de l'offre. Le détail est dans
 Developers > Documentation API, à la page « Authentification, limites et erreurs ».
 
 ## Si votre espace revient en formule Free

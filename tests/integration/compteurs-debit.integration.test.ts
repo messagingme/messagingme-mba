@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgCompteurDebit } from '../../src/db/debit.pg';
 import { PREFIXE_APPELS, appelsDuJour, comptageDuJour } from '../../src/auth/plafond-jour';
+import { comptageDuMois, lireCleDuMois, PREFIXE_MOIS_D_APPELS } from '../../src/auth/plafond-mois';
 import { attendreQueLaPurgeAttende, verrouillerPuisPurger } from './aide-verrous-ordonnes';
 
 /**
@@ -155,6 +156,22 @@ describe.skipIf(!url)('les compteurs de débit, en base', () => {
       expect(await appelsDuJour(copieA, randomUUID(), instant)).toBe(0);
     } finally {
       await poolA.query(`delete from compteurs_debit where cle = $1`, [comptage.cle]).catch(() => {});
+    }
+  });
+
+  it('🔴 le MOIS d’un compte (plafond d’appels du mois) : une seule ligne pour le mois civil de Paris, finie le 1er, relue par son préfixe', async () => {
+    const tenant = randomUUID();
+    const comptage = comptageDuMois(tenant, Date.now());
+    const finMs = comptage.origineMs! + comptage.dureeMs;
+    try {
+      await copieA.compter([comptage]);
+      const deux = await copieB.compter([comptage]);
+      // Deux copies, une ligne : la fenêtre part du 1er à minuit, heure de Paris, et finit au 1er suivant.
+      expect(deux.fenetres[0]).toMatchObject({ pleine: false, compte: 2, finMs });
+      const lignes = (await copieA.lister(PREFIXE_MOIS_D_APPELS, comptage.dureeMs)).map(lireCleDuMois).filter((l) => l?.tenantId === tenant);
+      expect(lignes.map((l) => l!.n)).toEqual([2]);
+    } finally {
+      await poolA.query('delete from compteurs_debit where cle = $1', [comptage.cle]).catch(() => {});
     }
   });
 

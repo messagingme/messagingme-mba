@@ -130,10 +130,15 @@ export function dateLisible(iso: string, langue: Langue, fuseau: string): string
   if (Number.isNaN(d.getTime())) return iso;
   const o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
   const locale = BALISES[langue];
+  // Le premier du mois s'écrit « 1er » en français ; `Intl` rend « 1 ».
+  const dire = (timeZone: string): string => {
+    const s = d.toLocaleDateString(locale, { ...o, timeZone });
+    return langue === 'fr' ? s.replace(/^1 /, '1er ') : s;
+  };
   try {
-    return d.toLocaleDateString(locale, { ...o, timeZone: fuseau });
+    return dire(fuseau);
   } catch {
-    return d.toLocaleDateString(locale, { ...o, timeZone: DEFAULT_TIMEZONE });
+    return dire(DEFAULT_TIMEZONE);
   }
 }
 

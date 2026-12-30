@@ -121,7 +121,7 @@ curl -X POST https://api.messagingme.app/v1/sends \
 - [Meta pitfalls](https://console.messagingme.app/developers/api/guides/meta-pitfalls.en.md): what Meta imposes, before your first bulk send.
 - [The Next.js recipe](https://console.messagingme.app/developers/api/guides/nextjs.en.md): the same steps in a project, with a prompt to paste.
 - [The error catalog](https://console.messagingme.app/developers/api/errors.en.md): every code and what to do.
-- [Rate limits](https://console.messagingme.app/developers/api/reference.en.md#debit): calls per hour and per day, and the headers that say how many are left.
+- [Rate limits](https://console.messagingme.app/developers/api/reference.en.md#debit): calls per hour, per day and per month, and the headers that say how many are left.
 
 > **Note**
 >

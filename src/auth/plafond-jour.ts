@@ -172,11 +172,17 @@ export interface EtatDuJour {
    * sinon (un réglage de `/ops`, les 24 premières heures, un compte inconnu, un refus). La ligne des outils prévient dessus.
    */
   readonly consommeHeure: number | null;
-  /** Ce qui refuse cet appel : le plafond du jour, celui de l'heure, ou rien (`null`). */
-  readonly refuse: 'jour' | 'heure' | null;
   /**
-   * L'attente en secondes (au moins 1) : jusqu'à la fin de l'heure pour un refus de l'heure, sinon jusqu'à la remise à zéro
-   * du jour ; `null` tant que le plafond ne s'applique pas encore.
+   * Le plafond du MOIS de la formule (`./plafond-mois.ts`) et les appels comptés ce mois-ci, celui-ci compris. Absent ou
+   * `null` : il ne s'applique pas encore, ou l'appel a été refusé avant lui (par le jour ou l'heure), ou son compte est inconnu.
+   */
+  readonly maxMois?: number | null;
+  readonly consommeMois?: number | null;
+  /** Ce qui refuse cet appel : le plafond du mois, celui du jour, celui de l'heure, ou rien (`null`). */
+  readonly refuse: 'mois' | 'jour' | 'heure' | null;
+  /**
+   * L'attente en secondes (au moins 1) : jusqu'à la fin de l'heure pour un refus de l'heure, jusqu'au 1er pour un refus du
+   * mois, sinon jusqu'à la remise à zéro du jour ; `null` tant que le plafond ne s'applique pas encore.
    */
   readonly attenteS: number | null;
 }

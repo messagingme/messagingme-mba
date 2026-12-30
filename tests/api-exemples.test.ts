@@ -37,7 +37,8 @@ import { PLAFOND_DOCUMENT_API } from '../src/documents/recopie';
 import { STATUT_PAR_CODE, type CodeApi } from '../src/api/erreurs';
 import { PLAFOND_API_DEFAUT } from '../src/auth/plafond-espace';
 import { QUOTAS_API_DEFAUT } from '../src/api/quotas';
-import { APPELS_HEURE_PREMIER_JOUR, PLAFOND_JOUR_DES_LE } from '../src/auth/plafond-jour';
+import { APPELS_HEURE_PREMIER_JOUR } from '../src/auth/plafond-jour';
+import { PLAFOND_MOIS_DES_LE } from '../src/auth/plafond-mois';
 import { DROITS } from '../src/offres/offres';
 import { CODES_ECART } from '../src/api/sends-build';
 import type { FicheApi, LastAnalysis, ResultatFiche } from '../src/api/contacts-v1';
@@ -268,11 +269,14 @@ describe('les bornes affichées sont celles des routes', () => {
     expect(BORNES.appelsHeureSolo).toBe(DROITS.solo.limites.appelsHeure);
     expect(BORNES.appelsHeurePro).toBe(DROITS.pro.limites.appelsHeure);
     expect(BORNES.appelsHeurePremierJour).toBe(APPELS_HEURE_PREMIER_JOUR);
-    expect(BORNES.plafondJourDesLe).toBe(PLAFOND_JOUR_DES_LE);
-    for (const o of ['pro', 'business', 'entreprise'] as const) expect(DROITS[o].limites.appelsJour, o).toBeNull();
+    // Le mois (2026-12-30) : public comme le jour, avec sa date.
+    expect([BORNES.appelsMoisFree, BORNES.appelsMoisSolo]).toEqual([DROITS.base.limites.appelsMois, DROITS.solo.limites.appelsMois]);
+    expect(BORNES.plafondMoisDesLe).toBe(PLAFOND_MOIS_DES_LE);
+    for (const o of ['pro', 'business', 'entreprise'] as const) expect([DROITS[o].limites.appelsJour, DROITS[o].limites.appelsMois], o).toEqual([null, null]);
     const page = readFileSync('web/app/developers/api/reference/page.tsx', 'utf8');
     for (const morceau of [
       'x-daily-limit', 'x-daily-remaining', 'x-daily-reset', 'BORNES.appelsJourFree', 'BORNES.appelsJourSolo', 'BORNES.appelsHeureFree',
+      'x-monthly-limit', 'x-monthly-remaining', 'x-monthly-reset', 'BORNES.appelsMoisFree', 'BORNES.appelsMoisSolo',
       'BORNES.appelsHeureSolo', 'BORNES.appelsHeurePro', 'BORNES.appelsHeurePremierJour', 'https://console.messagingme.app/offre',
     ]) {
       expect(page, morceau).toContain(morceau);

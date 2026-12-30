@@ -105,7 +105,7 @@ function Demarrer() {
           <li><LienDoc page="meta-pitfalls">{t('Les pièges de Meta', 'Meta pitfalls')}</LienDoc>{t(' : ce que Meta impose, avant votre premier envoi en nombre.', ': what Meta imposes, before your first bulk send.')}</li>
           <li><LienDoc page="nextjs">{t('La recette Next.js', 'The Next.js recipe')}</LienDoc>{t(' : les mêmes étapes dans un projet, avec un prompt à coller.', ': the same steps in a project, with a prompt to paste.')}</li>
           <li><LienDoc page="errors">{t('Le catalogue des erreurs', 'The error catalog')}</LienDoc>{t(' : chaque code et quoi faire.', ': every code and what to do.')}</li>
-          <li><LienDoc page="reference" ancre="debit">{t('Le débit', 'Rate limits')}</LienDoc>{t(' : les appels par heure et par jour, et les en-têtes qui disent ce qu’il en reste.', ': calls per hour and per day, and the headers that say how many are left.')}</li>
+          <li><LienDoc page="reference" ancre="debit">{t('Le débit', 'Rate limits')}</LienDoc>{t(' : les appels par heure, par jour et par mois, et les en-têtes qui disent ce qu’il en reste.', ': calls per hour, per day and per month, and the headers that say how many are left.')}</li>
         </Liste>
         <Encadre sorte="note">
           <p>

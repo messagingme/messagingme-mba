@@ -14,7 +14,7 @@ import { PRIX_NUMERO_HT_CENTIMES } from '../stripe/abonnement';
 import { ETAPES_CARTE_META, PREREQUIS_META, WHATSAPP_ORDINAIRE } from '../../web/lib/partage/etapes-meta';
 import { AIDE_GARDER_APPLICATION, AIDE_NUMERO_FOURNI, VITRINE_AIDE, type AdresseAide } from '../../web/lib/partage/aide-connexion';
 import { NOMS_DU_RECAPITULATIF } from '../mcp/outils-campagnes';
-import { PLAFOND_JOUR_DES_LE } from '../auth/plafond-jour';
+import { PLAFOND_MOIS_DES_LE } from '../auth/plafond-mois';
 
 export interface EntreeFaq {
   /** L'ancre, stable : la vitrine et la skill la portent. */
@@ -59,15 +59,16 @@ const ESSAI_EN = DROITS.pro.limites.numeroInclus
   ? ` During the Pro trial, it costs ${prix(PRIX_NUMERO_HT_CENTIMES, 'en')}, deducted from your first Pro plan invoice, and not refunded if you do not keep it at the end of the trial.` : '';
 /**
  * Les plafonds d'appels à l'API et au MCP, par heure et par jour (plan du 2026-12-27), lus dans la grille : ceux de la Free
- * et du Solo, l'heure du Pro, qui n'a pas de plafond par jour, et le jour où ils commencent à s'appliquer.
+ * et du Solo, l'heure du Pro, qui n'a de plafond ni par jour ni par mois, et le jour où celui du mois commence à s'appliquer.
  */
 const APPELS = {
-  free: { heure: DROITS.base.limites.appelsHeure!, jour: DROITS.base.limites.appelsJour! },
-  solo: { heure: DROITS.solo.limites.appelsHeure!, jour: DROITS.solo.limites.appelsJour! },
+  free: { heure: DROITS.base.limites.appelsHeure!, jour: DROITS.base.limites.appelsJour!, mois: DROITS.base.limites.appelsMois! },
+  solo: { heure: DROITS.solo.limites.appelsHeure!, jour: DROITS.solo.limites.appelsJour!, mois: DROITS.solo.limites.appelsMois! },
   proHeure: DROITS.pro.limites.appelsHeure!,
 };
-const jourDesPlafonds = (langue: 'fr' | 'en'): string => new Date(`${PLAFOND_JOUR_DES_LE}T12:00:00Z`)
-  .toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const jourDuPlafondDuMois = (langue: 'fr' | 'en'): string => new Date(`${PLAFOND_MOIS_DES_LE}T12:00:00Z`)
+  .toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  .replace(/^1 /, langue === 'fr' ? '1er ' : '1 ');
 /** La grille officielle de Meta : la FAQ la cite, les pages du centre composées de sources en font un bouton. */
 export const GRILLE_META = 'https://developers.facebook.com/docs/whatsapp/pricing';
 /** Les pays que Meta exclut de sa plateforme, à la section « Country restrictions » de sa page support. */
@@ -364,10 +365,10 @@ export const FAQ: readonly EntreeFaq[] = [
     id: 'limites-d-appels',
     question: { fr: 'Combien d’appels à l’API et au MCP ma formule permet-elle ?', en: 'How many API and MCP calls does my plan allow?' },
     reponse: {
-      fr: `En formule Free, ${nombre(APPELS.free.heure, 'fr')} appels par heure et ${nombre(APPELS.free.jour, 'fr')} par jour ; en formule Solo, ${nombre(APPELS.solo.heure, 'fr')} par heure et ${nombre(APPELS.solo.jour, 'fr')} par jour ; en formule Pro, ${nombre(APPELS.proHeure, 'fr')} par heure, sans plafond par jour. Ces limites s’appliquent à partir du ${jourDesPlafonds('fr')}. Le compte est celui de l’espace : les appels à l’API et au MCP s’y additionnent, toutes clés confondues. Au-delà, les appels sont refusés jusqu’à l’heure suivante, ou jusqu’à minuit (heure de Paris) pour le plafond du jour. En formule Free et en formule Solo, chaque réponse de l’API dit ce qu’il reste du jour (en-têtes x-daily-limit, x-daily-remaining et x-daily-reset), chaque résultat d’outil réussi redit vos limites, et get_plan donne vos limites et ce que vous en avez utilisé. Seule une formule plus haute relève ces limites : elle se prend sur la page Offre de la console.`,
-      en: `On Free, ${nombre(APPELS.free.heure, 'en')} calls an hour and ${nombre(APPELS.free.jour, 'en')} a day; on Solo, ${nombre(APPELS.solo.heure, 'en')} an hour and ${nombre(APPELS.solo.jour, 'en')} a day; on Pro, ${nombre(APPELS.proHeure, 'en')} an hour, with no daily limit. These limits apply from ${jourDesPlafonds('en')}. The count is the workspace’s: API and MCP calls add up, across all keys. Beyond a limit, calls are refused until the next hour, or until midnight (Paris time) for the daily limit. On Free and on Solo, every API response tells what is left of the day (the x-daily-limit, x-daily-remaining and x-daily-reset headers), every successful tool result repeats your limits, and get_plan gives your limits and what you have used of them. Only a higher plan raises these limits: it is taken on the Plan page of the console.`,
+      fr: `En formule Free, ${nombre(APPELS.free.heure, 'fr')} appels par heure, ${nombre(APPELS.free.jour, 'fr')} par jour et ${nombre(APPELS.free.mois, 'fr')} par mois ; en formule Solo, ${nombre(APPELS.solo.heure, 'fr')} par heure, ${nombre(APPELS.solo.jour, 'fr')} par jour et ${nombre(APPELS.solo.mois, 'fr')} par mois ; en formule Pro, ${nombre(APPELS.proHeure, 'fr')} par heure, sans plafond par jour ni par mois. Le plafond par mois s’applique à partir du ${jourDuPlafondDuMois('fr')}. Le compte est celui de l’espace : les appels à l’API et au MCP s’y additionnent, toutes clés confondues. Au-delà, les appels sont refusés jusqu’à l’heure suivante, jusqu’à minuit (heure de Paris) pour le plafond du jour, ou jusqu’au 1er du mois suivant pour celui du mois. En formule Free et en formule Solo, chaque réponse de l’API dit ce qu’il reste du jour et du mois (en-têtes x-daily-remaining et x-monthly-remaining), chaque résultat d’outil réussi redit vos limites, et get_plan donne vos limites et ce que vous en avez utilisé. Seule une formule plus haute relève ces limites : elle se prend sur la page Offre de la console.`,
+      en: `On Free, ${nombre(APPELS.free.heure, 'en')} calls an hour, ${nombre(APPELS.free.jour, 'en')} a day and ${nombre(APPELS.free.mois, 'en')} a month; on Solo, ${nombre(APPELS.solo.heure, 'en')} an hour, ${nombre(APPELS.solo.jour, 'en')} a day and ${nombre(APPELS.solo.mois, 'en')} a month; on Pro, ${nombre(APPELS.proHeure, 'en')} an hour, with no daily or monthly limit. The monthly limit applies from ${jourDuPlafondDuMois('en')}. The count is the workspace’s: API and MCP calls add up, across all keys. Beyond a limit, calls are refused until the next hour, until midnight (Paris time) for the daily limit, or until the 1st of the following month for the monthly one. On Free and on Solo, every API response tells what is left of the day and of the month (the x-daily-remaining and x-monthly-remaining headers), every successful tool result repeats your limits, and get_plan gives your limits and what you have used of them. Only a higher plan raises these limits: it is taken on the Plan page of the console.`,
     },
-    source: 'src/offres/offres.ts (DROITS : appelsHeure, appelsJour) ; src/auth/plafond-jour.ts (la date) ; src/offres/refus.ts (ce que disent les refus et la ligne des outils)',
+    source: 'src/offres/offres.ts (DROITS : appelsHeure, appelsJour, appelsMois) ; src/auth/plafond-mois.ts (la date) ; src/offres/refus.ts (ce que disent les refus et la ligne des outils)',
   },
   {
     id: 'monnaie-des-prix',

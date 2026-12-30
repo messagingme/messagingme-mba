@@ -17,6 +17,9 @@ export interface LigneAppels {
   /** Les plafonds d'appels que le limiteur applique à l'espace à cet instant ; `null` = aucun plafond. */
   plafondHeure: number | null;
   plafondJour: number | null;
+  /** Le plafond du mois, et les appels comptés ce mois-ci (mois de Paris). Absents : une API d'avant le plafond du mois. */
+  plafondMois?: number | null;
+  ceMois?: number | null;
   /** Les appels comptés aujourd'hui (jour civil de Paris). */
   aujourdhui: number;
   /**
@@ -57,5 +60,9 @@ export interface VueAppels {
   espaces: LigneAppels[];
 }
 
-/** L'espace a-t-il atteint un de ses plafonds sur la fenêtre ? La ligne que l'écran fait ressortir. */
-export const aAtteintUnPlafond = (l: Pick<LigneAppels, 'joursAuPlafond' | 'heuresAuPlafond'>): boolean => l.joursAuPlafond > 0 || l.heuresAuPlafond > 0;
+/** Le mois en cours a-t-il atteint son plafond ? Les appels de l'espace sont alors refusés jusqu'au 1er. */
+export const moisAuPlafond = (l: Pick<LigneAppels, 'plafondMois' | 'ceMois'>): boolean => l.plafondMois != null && l.ceMois != null && l.ceMois >= l.plafondMois;
+
+/** L'espace a-t-il atteint un de ses plafonds, sur la fenêtre ou ce mois-ci ? La ligne que l'écran fait ressortir. */
+export const aAtteintUnPlafond = (l: Pick<LigneAppels, 'joursAuPlafond' | 'heuresAuPlafond' | 'plafondMois' | 'ceMois'>): boolean => (
+  l.joursAuPlafond > 0 || l.heuresAuPlafond > 0 || moisAuPlafond(l));

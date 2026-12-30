@@ -5,6 +5,7 @@ import {
 } from './offres';
 import { refus, type Refus } from '../lib/issue';
 import { PLAFOND_JOUR_DES_LE, plafondDuJourEnVigueur } from '../auth/plafond-jour';
+import { plafondDuMoisEnVigueur } from '../auth/plafond-mois';
 import { prixLisible, type Devise } from '../../web/lib/partage/devises';
 
 /**
@@ -267,7 +268,7 @@ const enFormule = (o: Offre | null): string => (o === null ? '' : o === 'solo' ?
 const laFormule = (o: Offre): string => (o === 'solo' ? `la formule ${nomPropose(o)}` : `l’offre ${nomPropose(o)}`);
 
 /** La première formule proposable, après `de`, qui ouvre plus de `limite` (ou n'en a pas) ; le Solo seulement en vente. */
-function formuleQuiOuvrePlus(de: Offre, limite: 'appelsJour' | 'appelsHeure'): Offre | undefined {
+function formuleQuiOuvrePlus(de: Offre, limite: 'appelsMois' | 'appelsJour' | 'appelsHeure'): Offre | undefined {
   const rang = ORDRE_DES_OFFRES.indexOf(de);
   const max = DROITS[de].limites[limite];
   return offresProposables().filter((x) => ORDRE_DES_OFFRES.indexOf(x) > rang).find((x) => {
@@ -299,6 +300,26 @@ export function corpsRefusPlafondDuJour(max: number): { error: string; code: 'qu
 }
 
 /**
+ * La phrase du refus du MOIS (`Limites.appelsMois`, `src/auth/plafond-mois.ts`) : les mêmes règles que celle du jour, dont une
+ * formule, une seule sortie. Un plafond qui n'est celui d'aucune formule ne propose rien.
+ */
+export function phrasePlafondDuMois(max: number, dire: DireLePlafond = {}): string {
+  const de = ORDRE_DES_OFFRES.find((o) => DROITS[o].limites.appelsMois === max) ?? null;
+  const o = de === null ? undefined : formuleQuiOuvrePlus(de, 'appelsMois');
+  const v = o === undefined ? null : DROITS[o].limites.appelsMois;
+  const suite = o === undefined ? null
+    : dire.sansOffre === true ? 'une autre formule relève cette limite'
+      : v === null ? `${laFormule(o)} n’a pas de plafond par mois` : `${laFormule(o)} en permet ${nb(v)}`;
+  return `Limite du mois atteinte : ${nb(max)} appels par mois${enFormule(de)}, remise à zéro le 1er du mois prochain (heure de Paris).`
+    + (suite === null ? '' : ` ${majuscule(suite)} : ${adresseOffre()}`);
+}
+
+/** Le corps du 429 de `/v1` quand le plafond du mois refuse : le même code que le jour, sa limite à lui. */
+export function corpsRefusPlafondDuMois(max: number): { error: string; code: 'quota_exceeded'; limite: 'appelsMois'; max: number; upgradeUrl: string } {
+  return { error: phrasePlafondDuMois(max), code: 'quota_exceeded', limite: 'appelsMois', max, upgradeUrl: adresseOffre() };
+}
+
+/**
  * La phrase du refus de l'HEURE, quand c'est celle d'une formule qui vend ses appels et qu'une formule plus haute en ouvre
  * davantage : « Limite de l’heure atteinte : 100 appels par heure en offre Free. La formule Solo (15 € HT par mois) en
  * permet 250 : <adresse> ». `null` sinon : le refus garde alors son texte de débit.
@@ -323,65 +344,80 @@ export function corpsRefusPlafondDeLHeure(max: number): { error: string; code: '
 const jourLisible = (jour: string): string =>
   new Date(`${jour}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-/** À partir de quelle part du plafond du jour, ou de celui de l'heure, la ligne d'un appel devient complète et fait prévenir la personne. */
+/** À partir de quelle part du plafond du mois, du jour ou de l'heure, la ligne d'un appel devient complète et fait prévenir la personne. */
 export const SEUIL_LIGNE_COMPLETE_PCT = 80;
 
 /**
  * LA LIGNE DES PLAFONDS, que chaque appel d'outil réussi par `/mcp` porte à la suite de son résultat (décision de Julien du
  * 2026-12-27 : « dès que quelqu'un fait des appels, préciser les limites ») : qui pilote par une IA doit SAVOIR ses
- * plafonds avant de buter dessus, celui de l'heure (`maxHeure`, celui de sa formule) et celui du jour. `desLe` : ils ne
- * s'appliquent pas encore, la ligne dit leur date.
+ * plafonds avant de buter dessus, celui de l'heure (`maxHeure`, celui de sa formule), celui du jour, et celui du mois
+ * (`maxMois`) une fois qu'il s'applique. `desLe` : ils ne s'appliquent pas encore, la ligne dit leur date.
  *
  * Deux formes, un seul constructeur :
  *  - la ligne COMPLÈTE, avec la remise à zéro et la seule formule qui en ouvre plus : celle des trois lectures d'état
  *    (`get_account_status`, `get_plan`, `get_setup_state`), toujours, et celle de tout appel dès `SEUIL_LIGNE_COMPLETE_PCT`
- *    % du plafond du jour ou de celui de l'heure (`consommeHeure`). À ce seuil, elle demande en plus à l'assistant de le
+ *    % du plafond du mois, du jour ou de l'heure (`consommeHeure`). À ce seuil, elle demande en plus à l'assistant de le
  *    dire à la personne (décision de Julien du 2026-12-30) : elle seule peut changer de formule, et elle ne lit pas cette ligne ;
  *  - la ligne COURTE (`courteAvantLeSeuil`), les limites et le consommé, sur tout autre appel sous ce seuil.
  * `sansOffre` (`DireLePlafond`) : la ligne complète dit qu'une autre formule relève ces limites, sans la nommer ; la
  * courte ne change pas, elle ne dit que les limites de l'espace.
  */
 export function lignePlafondDuJour(
-  etat: { max: number; consomme: number | null; desLe: string | null; maxHeure?: number | null; consommeHeure?: number | null },
+  etat: {
+    max: number; consomme: number | null; desLe: string | null; maxHeure?: number | null; consommeHeure?: number | null;
+    maxMois?: number | null; consommeMois?: number | null;
+  },
   dire: DireLePlafond & { courteAvantLeSeuil?: boolean } = {},
 ): string {
   const de = offreDuPlafondDuJour(etat.max);
   const o = de === null ? undefined : formuleQuiOuvrePlus(de, 'appelsJour');
   const heure = etat.maxHeure ?? null;
   const cetteHeure = heure === null ? null : etat.consommeHeure ?? null;
+  const mois = etat.maxMois ?? null;
+  const ceMois = mois === null ? null : etat.consommeMois ?? null;
   /** Ce qu'il reste d'appels une fois le seuil passé, l'infini avant. */
   const reste = (n: number | null, max: number): number => n !== null && n >= Math.ceil((max * SEUIL_LIGNE_COMPLETE_PCT) / 100) ? max - n : Infinity;
-  const resteJour = reste(etat.consomme, etat.max);
-  // Les deux seuils passés : la limite qui refusera la première ; à égalité le jour, dont le refus dure le plus longtemps.
-  const seuil = heure !== null && reste(cetteHeure, heure) < resteJour ? `${nb(heure)} appels dans l’heure, les suivants sont refusés jusqu’à l’heure suivante`
-    : resteJour < Infinity ? `${nb(etat.max)} appels dans la journée, les suivants sont refusés jusqu’à minuit (heure de Paris)`
-      : null;
+  // Plusieurs seuils passés : la limite qui refusera la première ; à égalité celle dont le refus dure le plus longtemps (l'ordre
+  // de la liste, que le tri garde).
+  const seuil = [
+    ...(mois === null ? [] : [{ reste: reste(ceMois, mois), dit: `${nb(mois)} appels dans le mois, les suivants sont refusés jusqu’au 1er du mois prochain (heure de Paris)` }]),
+    { reste: reste(etat.consomme, etat.max), dit: `${nb(etat.max)} appels dans la journée, les suivants sont refusés jusqu’à minuit (heure de Paris)` },
+    ...(heure === null ? [] : [{ reste: reste(cetteHeure, heure), dit: `${nb(heure)} appels dans l’heure, les suivants sont refusés jusqu’à l’heure suivante` }]),
+  ].filter((s) => s.reste < Infinity).sort((a, b) => a.reste - b.reste)[0]?.dit ?? null;
+  const parMois = mois === null ? '' : ` et ${nb(mois)} par mois`;
+  const etOuVirgule = mois === null ? ' et' : ',';
   if (dire.courteAvantLeSeuil === true && seuil === null) {
-    const courtes = heure === null ? `${nb(etat.max)} appels par jour` : `${nb(heure)} appels par heure et ${nb(etat.max)} par jour`;
+    const courtes = `${heure === null ? `${nb(etat.max)} appels par jour` : `${nb(heure)} appels par heure${etOuVirgule} ${nb(etat.max)} par jour`}${parMois}`;
     if (etat.desLe !== null || etat.consomme === null) {
       return `${etat.desLe === null ? '' : `À partir du ${jourLisible(etat.desLe)} : `}${courtes}${enFormule(de)}.`;
     }
-    return `${heure === null ? 'Plafond du jour' : 'Plafonds'} : ${courtes}${enFormule(de)}, ${nb(Math.min(etat.consomme, etat.max))} utilisés aujourd’hui.`;
+    return `${heure === null ? 'Plafond du jour' : 'Plafonds'} : ${courtes}${enFormule(de)}, ${nb(Math.min(etat.consomme, etat.max))} utilisés aujourd’hui`
+      + `${mois === null || ceMois === null ? '' : ` et ${nb(Math.min(ceMois, mois))} ce mois-ci`}.`;
   }
-  const limites = heure === null
+  const limites = (heure === null
     ? `${nb(etat.max)} appels à l’API et au MCP par jour`
-    : `${nb(heure)} appels à l’API et au MCP par heure et ${nb(etat.max)} par jour`;
+    : `${nb(heure)} appels à l’API et au MCP par heure${etOuVirgule} ${nb(etat.max)} par jour`) + parMois;
   let suite: string | null = null;
   if (o !== undefined) {
-    const [h, j] = [DROITS[o].limites.appelsHeure, DROITS[o].limites.appelsJour];
+    const [h, j, m] = [DROITS[o].limites.appelsHeure, DROITS[o].limites.appelsJour, mois === null ? undefined : DROITS[o].limites.appelsMois];
+    const niMois = m === null ? ' ni par mois' : '';
+    const etMois = m == null ? '' : ` et ${nb(m)}`;
     suite = heure === null || h === null
-      ? (j === null ? `${laFormule(o)} n’a pas de plafond par jour` : `${laFormule(o)} en ouvre ${nb(j)}`)
-      : (j === null ? `${laFormule(o)} en ouvre ${nb(h)} par heure, sans plafond par jour` : `${laFormule(o)} en ouvre ${nb(h)} et ${nb(j)}`);
+      ? (j === null ? `${laFormule(o)} n’a pas de plafond par jour${niMois}` : `${laFormule(o)} en ouvre ${nb(j)}${etMois}`)
+      : (j === null ? `${laFormule(o)} en ouvre ${nb(h)} par heure, sans plafond par jour${niMois}`
+        : `${laFormule(o)} en ouvre ${nb(h)}${etMois === '' ? ' et' : ','} ${nb(j)}${etMois}`);
   }
   const seule = suite === null ? '' : dire.sansOffre === true ? ` Une autre formule relève ces limites : ${adresseOffre()}` : ` Seule ${suite} : ${adresseOffre()}`;
   const titre = heure === null ? 'Plafond du jour' : 'Plafonds';
-  const remise = heure === null ? 'remise à zéro à minuit (heure de Paris)' : 'remise à zéro du jour à minuit (heure de Paris)';
+  const remise = `${heure === null && mois === null ? 'remise à zéro à minuit' : 'remise à zéro du jour à minuit'}${mois === null ? '' : ' et du mois le 1er'} (heure de Paris)`;
   if (etat.desLe !== null || etat.consomme === null) {
     const quand = etat.desLe === null ? '' : `À partir du ${jourLisible(etat.desLe)} : `;
     return `${quand}${limites}${enFormule(de)}, ${remise}.${seule}`;
   }
   const duJour = nb(Math.min(etat.consomme, etat.max));
-  const utilises = cetteHeure === null ? `${duJour} utilisés aujourd’hui` : `${nb(cetteHeure)} utilisés depuis le début de l’heure et ${duJour} aujourd’hui`;
+  const duMois = mois === null || ceMois === null ? '' : ` et ${nb(Math.min(ceMois, mois))} ce mois-ci`;
+  const utilises = (cetteHeure === null ? `${duJour} utilisés aujourd’hui`
+    : `${nb(cetteHeure)} utilisés depuis le début de l’heure${duMois === '' ? ' et' : ','} ${duJour} aujourd’hui`) + duMois;
   const prevenir = seuil === null ? '' : ` Dis-le à la personne si ce n’est pas déjà fait : à ${seuil}.`;
   return `${titre} : ${limites}${enFormule(de)}, ${utilises}, ${remise}.${prevenir}${seule}`;
 }
@@ -392,8 +428,8 @@ const jourLisibleEnAnglais = (jour: string): string =>
 
 /**
  * LA PHRASE DES PLAFONDS QUE TOUTE IA LIT EN OUVRANT SA SESSION (`instructions` de `initialize`, `src/mcp/serveur.ts`), en
- * anglais comme le reste des instructions : les appels sont limités par la formule, par heure et par jour, avec les
- * valeurs des formules plafonnées LUES DANS LA GRILLE, la première formule sans plafond par jour, où l'espace lit ses
+ * anglais comme le reste des instructions : les appels sont limités par la formule, par heure, par jour et, dès
+ * `PLAFOND_MOIS_DES_LE`, par mois, avec les valeurs des formules plafonnées LUES DANS LA GRILLE, la première formule sans plafond par jour, où l'espace lit ses
  * limites, et ce qui arrive au-delà. Tant que `PLAFOND_JOUR_DES_LE` n'est pas atteint, elle dit à partir de quand.
  *
  * 🔴 LA MÊME POUR TOUS LES CLIENTS, ceux d'OpenAI compris : elle ne porte NI prix NI lien, et pour la suite elle dit
@@ -403,22 +439,27 @@ const jourLisibleEnAnglais = (jour: string): string =>
 export function phraseDesPlafondsPourUneIa(instantMs: number, dire: DireLePlafond = {}): string | null {
   if (config.API_PLAFOND_JOUR === 0) return null;
   const en = (n: number): string => n.toLocaleString('en-US');
+  const auMois = plafondDuMoisEnVigueur(instantMs);
   const plafonnees = offresProposables().flatMap((o) => {
-    const { appelsHeure: h, appelsJour: j } = DROITS[o].limites;
-    return h === null || j === null ? [] : [`${NOM_OFFRE[o]} allows ${en(h)} calls an hour and ${en(j)} a day`];
+    const { appelsHeure: h, appelsJour: j, appelsMois: m } = DROITS[o].limites;
+    if (h === null || j === null) return [];
+    return [`${NOM_OFFRE[o]} allows ${en(h)} calls an hour${auMois && m !== null ? `, ${en(j)} a day and ${en(m)} a month` : ` and ${en(j)} a day`}`];
   });
+  const fenetres = auMois ? 'per hour, per day and per month' : 'per hour and per day';
   if (plafonnees.length === 0) return null;
   const sans = ORDRE_DES_OFFRES.find((o) => DROITS[o].limites.appelsJour === null);
-  const auDela = sans === undefined ? '' : `, and from ${NOM_OFFRE[sans]} up there is no daily limit`;
+  const auDela = sans === undefined ? '' : `, and from ${NOM_OFFRE[sans]} up there is no daily${auMois ? ' or monthly' : ''} limit`;
   const debut = plafondDuJourEnVigueur(instantMs) ? 'Calls' : `From ${jourLisibleEnAnglais(PLAFOND_JOUR_DES_LE)}, calls`;
-  const refus = 'A call beyond a limit is refused until the next hour, or until midnight Paris time for the daily limit';
+  const refus = auMois
+    ? 'A call beyond a limit is refused until the next hour, until midnight Paris time for the daily limit, or until the 1st of the next month for the monthly limit'
+    : 'A call beyond a limit is refused until the next hour, or until midnight Paris time for the daily limit';
   // `sansOffre` (un client d'OpenAI) : ni les valeurs d'une formule, ni `get_plan`, qu'il ne voit pas ; seulement que les
   // appels sont limités, où l'espace lit ses limites, et qu'une autre formule les relève.
   if (dire.sansOffre === true) {
-    return `${debut} to this server and to the API are limited by the workspace plan, per hour and per day. `
+    return `${debut} to this server and to the API are limited by the workspace plan, ${fenetres}. `
       + `The workspace reads its limits at the end of each successful tool result. ${refus}, and another plan raises these limits.`;
   }
-  return `${debut} to this server and to the API are limited by the workspace plan, per hour and per day: ${plafonnees.join(', ')}${auDela}. `
+  return `${debut} to this server and to the API are limited by the workspace plan, ${fenetres}: ${plafonnees.join(auMois ? '; ' : ', ')}${auDela}. `
     + 'A workspace on these plans reads its limits at the end of each successful tool result, and get_plan gives them in full. '
     + `${refus}, and only a higher plan raises these limits.`;
 }

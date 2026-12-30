@@ -640,7 +640,7 @@ export const BORNES = {
    * par heure d'un espace de moins de 24 heures, et le jour de Paris où ils s'appliquent. 🔴 Eux sont PUBLICS, à l'inverse des
    * plafonds par minute et de l'heure du Business (décision de Julien du 2026-12-27) : qui utilise l'API doit
    * savoir ses limites, et que seule la formule suivante en ouvre plus. Tenus égaux à la grille (`DROITS`), à
-   * `APPELS_HEURE_PREMIER_JOUR` et à `PLAFOND_JOUR_DES_LE` par `tests/api-exemples.test.ts`.
+   * `APPELS_HEURE_PREMIER_JOUR` et à `PLAFOND_MOIS_DES_LE` par `tests/api-exemples.test.ts`.
    *
    * 🔴 DANS LA DOC, JAMAIS EN VITRINE (décision de Julien du 2026-12-28) : ni la page des tarifs, ni les cartes de la page
    * Offre ne montrent ces limites. Une page de vente dit ce que la formule ouvre.
@@ -651,7 +651,10 @@ export const BORNES = {
   appelsHeurePremierJour: 500,
   appelsJourFree: 1000,
   appelsJourSolo: 5000,
-  plafondJourDesLe: '2026-12-29',
+  appelsMoisFree: 10_000,
+  appelsMoisSolo: 50_000,
+  /** Le jour où le plafond du MOIS s'applique ; ceux de l'heure et du jour s'appliquent depuis le 29 décembre 2026. */
+  plafondMoisDesLe: '2027-01-01',
   /** Les tableaux de champs (`api-champs.ts`) : la source du consentement, et les variables d'un destinataire. */
   consentSource: 100,
   cleIdempotence: 255,

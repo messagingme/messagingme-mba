@@ -14,10 +14,12 @@ const BASE = { genereLe: '2026-12-30T11:00:00.000Z', jour: '2026-12-30', depuis:
 const GROS = {
   code: 'gros01', nom: 'Transferts du Nord', offre: 'base', plafondHeure: 100, plafondJour: 1000,
   aujourdhui: 1000, moyenneJour: 4300, joursComptes: 7, picHeure: 100, picHeureLe: '2026-12-29T08:00:00.000Z', joursAuPlafond: 2, heuresAuPlafond: 31,
+  plafondMois: 10_000, ceMois: 10_420,
 };
 const SAGE = {
   code: 'sage02', nom: 'Atelier Céramique', offre: 'solo', plafondHeure: 250, plafondJour: 5000,
   aujourdhui: 12, moyenneJour: 40, joursComptes: 3, picHeure: 18, picHeureLe: '2026-12-28T14:00:00.000Z', joursAuPlafond: 0, heuresAuPlafond: 0,
+  plafondMois: 50_000, ceMois: 310,
 };
 const NEUF = {
   code: 'neuf03', nom: 'Espace du jour', offre: 'pro', plafondHeure: 1000, plafondJour: null,
@@ -50,8 +52,12 @@ test.describe('Ops : l’onglet Appels', () => {
     await expect(gros).toContainText(/4\s300/);
     await expect(gros).toContainText(/100 par heure/);
     await expect(gros).toContainText(/1\s000 par jour/);
+    // Le mois (2026-12-30) : son compte, son plafond, et le mois atteint qui ressort avec les jours et les heures.
+    await expect(gros).toContainText(/10\s000 par mois/);
+    await expect(page.getByTestId('ops-appels-mois-gros01')).toHaveText(/10\s420/);
+    await expect(page.getByTestId('ops-appels-mois-sage02')).toHaveText('310');
     await expect(gros).toHaveAttribute('data-au-plafond', 'oui');
-    await expect(gros.getByTestId('ops-appels-atteint')).toHaveText('2 jour(s) · 31 heure(s)');
+    await expect(gros.getByTestId('ops-appels-atteint')).toHaveText('le mois · 2 jour(s) · 31 heure(s)');
     // Un espace sous ses plafonds ne ressort pas, et sa moyenne dit sur combien de jours elle porte.
     const sage = page.getByTestId('ops-appels-ligne-sage02');
     await expect(sage).toHaveAttribute('data-au-plafond', 'non');
@@ -66,6 +72,8 @@ test.describe('Ops : l’onglet Appels', () => {
     const neuf = page.getByTestId('ops-appels-ligne-neuf03');
     await expect(neuf).toContainText('pas encore de jour plein');
     await expect(neuf).toContainText('aucun par jour');
+    // Une API d'avant le plafond du mois ne rend pas ces deux champs : la ligne tient quand même.
+    await expect(page.getByTestId('ops-appels-mois-neuf03')).toHaveText('sans plafond');
     await expect(neuf).toContainText(/1\s000 par heure/);
   });
 

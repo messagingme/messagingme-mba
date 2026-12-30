@@ -25,6 +25,8 @@ const resultatDe = (r: unknown): Resultat => (r as { result: Resultat }).result;
 /** Minuit de Paris du 29 décembre 2026 : le premier instant où les plafonds s'appliquent. */
 const APRES = Date.UTC(2026, 11, 28, 23, 0, 0) + 9 * 3_600_000;
 const AVANT = Date.UTC(2026, 11, 27, 12, 0, 0);
+/** Janvier 2027 : le plafond du mois s'applique aussi. */
+const JANVIER = Date.UTC(2027, 0, 10, 9, 0, 0);
 const en = (n: number): string => n.toLocaleString('en-US');
 /** Rien, dans un texte de plafond, ne dit comment y rester sans payer. */
 const SORTIE_GRATUITE = /webhook|wait_for_messages|list_conversations|moins souvent|less often|écrivez|contact us|support|boucle|loop/i;
@@ -96,6 +98,20 @@ describe('les instructions du serveur disent les plafonds à toute IA qui ouvre 
       expect(p).toContain('and from Pro up there is no daily limit');
       expect(p).toMatch(/^Calls to this server and to the API are limited by the workspace plan, per hour and per day: /);
       expect(p).toMatch(/refused until the next hour, or until midnight Paris time for the daily limit, and only a higher plan raises these limits\.$/);
+    });
+  });
+
+  it('🔴 dès le 1er janvier 2027, le MOIS aussi, et sa remise à zéro ; avant, pas un mot de lui', async () => {
+    await avecSolo(true, () => {
+      expect(phraseDesPlafondsPourUneIa(APRES)).not.toMatch(/month/);
+      const p = phraseDesPlafondsPourUneIa(JANVIER)!;
+      expect(p).toMatch(/^Calls to this server and to the API are limited by the workspace plan, per hour, per day and per month: /);
+      expect(p).toContain('Free allows 100 calls an hour, 1,000 a day and 10,000 a month; Solo allows 250 calls an hour, 5,000 a day and 50,000 a month, and from Pro up there is no daily or monthly limit');
+      expect(p).toMatch(/until midnight Paris time for the daily limit, or until the 1st of the next month for the monthly limit, and only a higher plan raises these limits\.$/);
+      expect(p).not.toMatch(SORTIE_GRATUITE);
+      const sans = phraseDesPlafondsPourUneIa(JANVIER, { sansOffre: true })!;
+      expect(sans).toContain('are limited by the workspace plan, per hour, per day and per month.');
+      expect(sans).not.toMatch(/Free|Solo|Pro\b|get_plan|\b(100|250|1,000|5,000|10,000|50,000)\b|higher plan/);
     });
   });
 
@@ -263,6 +279,21 @@ describe('chaque appel d’outil réussi d’un espace plafonné dit ses plafond
     expect(dite(850, 95)).toBe('100 appels dans l’heure');
     expect(dite(990, 85)).toMatch(/appels dans la journée$/);
     expect(dite(990, 90)).toMatch(/appels dans la journée$/);
+  });
+
+  it('🔴 le MOIS, une fois appliqué : dans la ligne courte, dans la complète, et sa consigne à 80 %', async () => {
+    await avecSolo(true, () => {
+      const etat = (consommeMois: number, consomme = 412): EtatDuJour => ({ ...FREE, consomme, maxMois: 10_000, consommeMois });
+      expect(lignePlafondDuJour(etat(7999), { courteAvantLeSeuil: true })).toMatch(/^Plafonds : 100 appels par heure, 1.000 par jour et 10.000 par mois en offre Free, 412 utilisés aujourd’hui et 7.999 ce mois-ci\.$/);
+      const pleine = lignePlafondDuJour(etat(8000), { courteAvantLeSeuil: true });
+      expect(pleine).toMatch(/^Plafonds : 100 appels à l’API et au MCP par heure, 1.000 par jour et 10.000 par mois en offre Free, 412 utilisés aujourd’hui et 8.000 ce mois-ci, remise à zéro du jour à minuit et du mois le 1er \(heure de Paris\)\. Dis-le à la personne si ce n’est pas déjà fait : à 10.000 appels dans le mois, les suivants sont refusés jusqu’au 1er du mois prochain \(heure de Paris\)\. Seule la formule Solo \(15 € HT par mois\) en ouvre 250, 5.000 et 50.000 : https?:\/\/\S*\/offre$/);
+      expect(pleine).not.toMatch(SORTIE_GRATUITE);
+      // Le jour refusera avant le mois : c'est lui qui est nommé. À égalité, le mois, qui coupe le plus longtemps.
+      expect(lignePlafondDuJour(etat(8000, 950))).toMatch(/fait : à 1.000 appels dans la journée/);
+      expect(lignePlafondDuJour(etat(9900, 900))).toMatch(/fait : à 10.000 appels dans le mois/);
+      // Le Solo : la première formule au-dessus n'a ni jour ni mois.
+      expect(lignePlafondDuJour({ ...SOLO, maxMois: 50_000, consommeMois: 40_000 })).toMatch(/Seule l’offre Pro en ouvre 1.000 par heure, sans plafond par jour ni par mois : /);
+    });
   });
 
   it('🔴 avant le 29 décembre 2026 : la ligne courte dit à partir de quand', async () => {

@@ -128,6 +128,8 @@ const CONTACTS: Variable = { description: 'Les contacts que compte l’espace, c
 const LIMITE: Variable = { description: 'La limite de l’offre de l’espace', forme: 'texte', exemple: '1000' };
 const LIMITE_APPELS: Variable = { description: 'Le plafond d’appels par jour de la formule de l’espace', forme: 'texte', exemple: '1 000' };
 const LIMITE_APPELS_SOLO: Variable = { description: 'Le plafond d’appels par jour de la formule Solo', forme: 'texte', exemple: '5 000' };
+const LIMITE_APPELS_MOIS: Variable = { description: 'Le plafond d’appels par mois de la formule de l’espace', forme: 'texte', exemple: '10 000' };
+const LIMITE_APPELS_MOIS_SOLO: Variable = { description: 'Le plafond d’appels par mois de la formule Solo', forme: 'texte', exemple: '50 000' };
 const LIMITE_APPELS_HEURE: Variable = { description: 'Le plafond d’appels par heure de l’offre Free', forme: 'texte', exemple: '100' };
 const LIMITE_APPELS_HEURE_SOLO: Variable = { description: 'Le plafond d’appels par heure de la formule Solo', forme: 'texte', exemple: '250' };
 const LIMITE_APPELS_HEURE_DE_LA_FORMULE: Variable = { description: 'Le plafond d’appels par heure de la formule de l’espace', forme: 'texte', exemple: '250' };
@@ -1381,6 +1383,134 @@ export const CATALOGUE = [
         corps: 'Hello,\n\n'
           + 'The {{espace}} workspace has reached the {{limite_heure}} API calls the Solo plan allows per hour. Calls are refused until the next hour.\n\n'
           + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  // LE PLAFOND DU MOIS (décision de Julien du 2026-12-30, plan `docs/superpowers/plans/2026-12-30-plafond-appels-mois.md`) : les
+  // mêmes règles de texte que le jour et l'heure. L'annonce est la même pour tous et dit que les autres limites ne changent pas.
+  {
+    cle: 'annonce_plafond_appels_mois',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Annonce du plafond d’appels par mois',
+    quand: 'Une seule fois, aux administrateurs des espaces Free dont les appels dépassent le plafond du mois à leur rythme actuel, par un script lancé après l’accord de Julien sur le texte et la liste.',
+    variables: {
+      date: { description: 'Le jour où le plafond du mois s’applique', forme: 'date', exemple: '2027-01-01T10:00:00.000Z' },
+      limite_mois: LIMITE_APPELS_MOIS, limite_mois_solo: LIMITE_APPELS_MOIS_SOLO, prix_solo: PRIX_SOLO_MOIS,
+      limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE,
+    },
+    textes: {
+      fr: {
+        sujet: 'À partir du {{date}}, {{limite_mois}} appels par mois en offre Free',
+        corps: 'Bonjour,\n\n'
+          + 'À partir du {{date}}, l’offre Free permet {{limite_mois}} appels à notre API par mois. Au-delà, les appels seront refusés jusqu’au '
+          + '1er du mois suivant. Les limites par heure et par jour ne changent pas.\n\n'
+          + 'Pour continuer sans interruption, la formule Solo permet {{limite_mois_solo}} appels par mois, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour ni par mois, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'From {{date}}, {{limite_mois}} API calls a month on the Free plan',
+        corps: 'Hello,\n\n'
+          + 'From {{date}}, the Free plan allows {{limite_mois}} calls to our API a month. Beyond that, calls will be refused until the 1st of '
+          + 'the following month. The hourly and daily limits do not change.\n\n'
+          + 'To carry on without interruption, the Solo plan allows {{limite_mois_solo}} calls a month, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily or monthly limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'limite_appels_mois_80',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Offre Free : 80 % des appels du mois',
+    quand: 'Une fois par mois, dans les cinq minutes, quand l’espace atteint 80 % de son plafond d’appels du mois (API, MCP et webhooks entrants).',
+    variables: { limite_mois: LIMITE_APPELS_MOIS, limite_mois_solo: LIMITE_APPELS_MOIS_SOLO, prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Vous avez utilisé 80 % de vos appels du mois',
+        corps: 'Bonjour,\n\n'
+          + 'L’espace {{espace}} a utilisé 80 % des {{limite_mois}} appels à l’API que l’offre Free permet par mois. Au-delà, les appels seront refusés jusqu’au 1er du mois prochain.\n\n'
+          + 'La formule Solo en permet {{limite_mois_solo}} par mois, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour ni par mois, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'You have used 80% of this month’s API calls',
+        corps: 'Hello,\n\n'
+          + 'The {{espace}} workspace has used 80% of the {{limite_mois}} API calls the Free plan allows per month. Beyond that, calls will be refused until the 1st of next month.\n\n'
+          + 'The Solo plan allows {{limite_mois_solo}} a month, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily or monthly limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'limite_appels_mois_100',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Offre Free : plafond d’appels du mois atteint',
+    quand: 'Une fois par mois, dans les cinq minutes, quand l’espace atteint son plafond d’appels du mois (API, MCP et webhooks entrants).',
+    variables: { limite_mois: LIMITE_APPELS_MOIS, limite_mois_solo: LIMITE_APPELS_MOIS_SOLO, prix_solo: PRIX_SOLO_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Votre espace a atteint sa limite d’appels du mois',
+        corps: 'Bonjour,\n\n'
+          + 'L’espace {{espace}} a atteint les {{limite_mois}} appels à l’API que l’offre Free permet par mois. Les appels sont refusés jusqu’au 1er du mois prochain.\n\n'
+          + 'La formule Solo en permet {{limite_mois_solo}} par mois, pour {{prix_solo}} HT par mois. L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour ni par mois, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Passer en Solo', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your workspace has reached its monthly API call limit',
+        corps: 'Hello,\n\n'
+          + 'The {{espace}} workspace has reached the {{limite_mois}} API calls the Free plan allows per month. Calls are refused until the 1st of next month.\n\n'
+          + 'The Solo plan allows {{limite_mois_solo}} a month, for {{prix_solo}} excl. VAT a month. The Pro plan allows {{limite_heure_pro}} an hour, with no daily or monthly limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'Upgrade to Solo', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'limite_appels_mois_solo_80',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : 80 % des appels du mois',
+    quand: 'Une fois par mois, dans les cinq minutes, quand l’espace atteint 80 % de son plafond d’appels du mois (API, MCP et webhooks entrants).',
+    variables: { limite_mois: LIMITE_APPELS_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Vous avez utilisé 80 % de vos appels du mois',
+        corps: 'Bonjour,\n\n'
+          + 'L’espace {{espace}} a utilisé 80 % des {{limite_mois}} appels à l’API que la formule Solo permet par mois. Au-delà, les appels seront refusés jusqu’au 1er du mois prochain.\n\n'
+          + 'L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour ni par mois, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'You have used 80% of this month’s API calls',
+        corps: 'Hello,\n\n'
+          + 'The {{espace}} workspace has used 80% of the {{limite_mois}} API calls the Solo plan allows per month. Beyond that, calls will be refused until the 1st of next month.\n\n'
+          + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily or monthly limit, for {{prix_pro}} excl. VAT a month.',
+        bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
+      },
+    },
+  },
+  {
+    cle: 'limite_appels_mois_solo_100',
+    categorie: 'service',
+    aide: LIGNES_AIDE.offre,
+    nom: 'Formule Solo : plafond d’appels du mois atteint',
+    quand: 'Une fois par mois, dans les cinq minutes, quand l’espace atteint son plafond d’appels du mois (API, MCP et webhooks entrants).',
+    variables: { limite_mois: LIMITE_APPELS_MOIS, limite_heure_pro: LIMITE_APPELS_HEURE_PRO, prix_pro: PRIX_PRO_MOIS, lien_offre: LIEN_OFFRE },
+    textes: {
+      fr: {
+        sujet: 'Votre espace a atteint sa limite d’appels du mois',
+        corps: 'Bonjour,\n\n'
+          + 'L’espace {{espace}} a atteint les {{limite_mois}} appels à l’API que la formule Solo permet par mois. Les appels sont refusés jusqu’au 1er du mois prochain.\n\n'
+          + 'L’offre Pro en permet {{limite_heure_pro}} par heure, sans plafond par jour ni par mois, pour {{prix_pro}} HT par mois.',
+        bouton: { libelle: 'Voir les offres', lien: '{{lien_offre}}' },
+      },
+      en: {
+        sujet: 'Your workspace has reached its monthly API call limit',
+        corps: 'Hello,\n\n'
+          + 'The {{espace}} workspace has reached the {{limite_mois}} API calls the Solo plan allows per month. Calls are refused until the 1st of next month.\n\n'
+          + 'The Pro plan allows {{limite_heure_pro}} an hour, with no daily or monthly limit, for {{prix_pro}} excl. VAT a month.',
         bouton: { libelle: 'See plans', lien: '{{lien_offre}}' },
       },
     },

@@ -406,6 +406,51 @@ export const TR: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Planları görüntüle',
     },
+    annonce_plafond_appels_mois: {
+      sujet: '{{date}} tarihinden itibaren Free planında ayda {{limite_mois}} çağrı',
+      corps: [
+        'Merhaba,',
+        '{{date}} tarihinden itibaren Free planı, API’mize ayda {{limite_mois}} çağrıya izin verir. Bu sınırın üzerindeki çağrılar bir sonraki ayın 1’ine kadar reddedilecektir. Saatlik ve günlük sınırlar değişmiyor.',
+        'Kesintisiz devam etmek için Solo planı ayda {{limite_mois_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir, günlük ve aylık sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Solo planına geç',
+    },
+    limite_appels_mois_80: {
+      sujet: 'Bu ayki çağrılarınızın %80’ini kullandınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Free planının ayda izin verdiği {{limite_mois}} API çağrısının %80’ini kullandı. Bu sınırın üzerindeki çağrılar gelecek ayın 1’ine kadar reddedilecektir.',
+        'Solo planı ayda {{limite_mois_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir, günlük ve aylık sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Solo planına geç',
+    },
+    limite_appels_mois_100: {
+      sujet: 'Çalışma alanınız bu ayki çağrı sınırına ulaştı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Free planının ayda izin verdiği {{limite_mois}} API çağrısına ulaştı. Çağrılar gelecek ayın 1’ine kadar reddediliyor.',
+        'Solo planı ayda {{limite_mois_solo}} çağrıya izin verir; aylık KDV hariç {{prix_solo}}. Pro planı saatte {{limite_heure_pro}} çağrıya izin verir, günlük ve aylık sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Solo planına geç',
+    },
+    limite_appels_mois_solo_80: {
+      sujet: 'Bu ayki çağrılarınızın %80’ini kullandınız',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Solo planının ayda izin verdiği {{limite_mois}} API çağrısının %80’ini kullandı. Bu sınırın üzerindeki çağrılar gelecek ayın 1’ine kadar reddedilecektir.',
+        'Pro planı saatte {{limite_heure_pro}} çağrıya izin verir, günlük ve aylık sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
+    limite_appels_mois_solo_100: {
+      sujet: 'Çalışma alanınız bu ayki çağrı sınırına ulaştı',
+      corps: [
+        'Merhaba,',
+        '{{espace}} çalışma alanı, Solo planının ayda izin verdiği {{limite_mois}} API çağrısına ulaştı. Çağrılar gelecek ayın 1’ine kadar reddediliyor.',
+        'Pro planı saatte {{limite_heure_pro}} çağrıya izin verir, günlük ve aylık sınırı yoktur; aylık KDV hariç {{prix_pro}}.',
+      ].join('\n\n'),
+      bouton: 'Planları görüntüle',
+    },
     conversations_bientot_effacees: {
       sujet: '{{conversations}} konuşma {{horizon}} gün içinde Messaging Me’den silinecek',
       corps: [

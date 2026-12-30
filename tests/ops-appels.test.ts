@@ -14,13 +14,14 @@ import {
   APPELS_HEURE_PREMIER_JOUR, GARDER_HEURE_MS, PLAFOND_JOUR_DES_LE, PREFIXE_APPELS, PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS, comptageDuJour,
   plafondDuJourEnVigueur,
 } from '../src/auth/plafond-jour';
+import { PREFIXE_MOIS_D_APPELS, comptageDuMois } from '../src/auth/plafond-mois';
 import { APPELS_HEURE_D_AGENCE, DROITS, appelsHorsVente, type Offre } from '../src/offres/offres';
 import type { OffreEspace, SourceOffres } from '../src/offres/offre.pg';
 import { espacesDeLaFenetre, fenetreDesAppels, lireLesAppels, vueDesAppels, type EspaceDesAppels, type LecteurDesAppelsDeps } from '../src/ops/appels';
 import { PgEspacesDesAppels } from '../src/ops/appels.pg';
 import { bornesDuJour } from '../src/api/quotas';
 import { plafondGlobalEteint } from './aide/plafonds';
-import { JOURS_PLEINS_APPELS, aAtteintUnPlafond, type VueAppels } from '../web/lib/partage/appels';
+import { JOURS_PLEINS_APPELS, aAtteintUnPlafond, moisAuPlafond, type VueAppels } from '../web/lib/partage/appels';
 
 /**
  * L'ONGLET « APPELS » DE /ops (demande de Julien du 2026-12-27) : par espace, la moyenne d'appels par jour et le pic sur
@@ -56,7 +57,7 @@ function espace(id: string, code: string, o: { offre?: Offre; creeLe?: Date; reg
   const limites: LimitesApiOffre = { ...DROITS[offre].limites, creeLe: o.creeLe ?? VIEUX };
   const plafondsLe = (instantMs: number) => plafondsDAppelsEffectifs(o.reglage ?? SANS_REGLAGE, limites, o.defauts ?? DEFAUTS, instantMs);
   const maintenant = plafondsLe(MIDI_30);
-  return { id, code, nom: `Espace ${code}`, offre, plafondHeure: maintenant.heure, plafondJour: maintenant.jour, plafondsLe };
+  return { id, code, nom: `Espace ${code}`, offre, plafondHeure: maintenant.heure, plafondJour: maintenant.jour, plafondMois: maintenant.mois, plafondsLe };
 }
 
 describe('la fenêtre de la vue', () => {
@@ -103,7 +104,7 @@ describe('la vue des appels, sur un jeu de lignes connu', () => {
     espace(A, 'aaaaaa'), espace(B, 'bbbbbb', { offre: 'solo' }), espace(C, 'cccccc', { creeLe: new Date(MIDI_30 - 2 * FENETRE_HEURE_MS) }),
     espace(E, 'eeeeee'), espace(F, 'ffffff', { creeLe: new Date(bornesDuJour('2026-12-29').debutMs + 9 * FENETRE_HEURE_MS) }),
   ];
-  const vue = vueDesAppels({ jours, heures, espaces, maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
+  const vue = vueDesAppels({ jours, heures, mois: [], espaces, maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
   const de = (code: string) => vue.espaces.find((e) => e.code === code)!;
 
   it('🔴 la moyenne d’un espace ancien porte sur les sept jours pleins, le jour sans appel compté pour zéro', () => {
@@ -149,7 +150,7 @@ describe('la vue des appels, sur un jeu de lignes connu', () => {
   it('sans plafond, rien ne se compte « au plafond »', () => {
     const libre = espace(A, 'aaaaaa', { offre: 'entreprise', defauts: { minute: 0, heure: 0 } });
     expect(libre).toMatchObject({ plafondHeure: null, plafondJour: null });
-    const v = vueDesAppels({ jours, heures, espaces: [libre], maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
+    const v = vueDesAppels({ jours, heures, mois: [], espaces: [libre], maintenantMs: MIDI_30, plafondsDesLe: null, suiviEteint: false });
     expect(v.espaces[0]).toMatchObject({ joursAuPlafond: 0, heuresAuPlafond: 0, moyenneJour: 700, picHeure: 180 });
   });
 
@@ -218,7 +219,7 @@ describe('la vue relit ce que le VRAI plafond écrit', () => {
   }
   const free: LimitesApiOffre = { ...SANS_LIMITE_D_OFFRE, appelsHeure: DROITS.base.limites.appelsHeure, appelsJour: DROITS.base.limites.appelsJour, creeLe: new Date(Date.UTC(2026, 0, 1)) };
 
-  it('🔴 sept appels et trois messages de protocole : la ligne dit sept, sous les clés du plafond, en DEUX lectures du compteur', async () => {
+  it('🔴 sept appels et trois messages de protocole : la ligne dit sept, sous les clés du plafond, en TROIS lectures du compteur', async () => {
     const h = horloge(MIDI_30);
     const compteur = new CompteurDebitMemoire(h.now);
     const p = plafond(h.now, compteur, free);
@@ -228,11 +229,11 @@ describe('la vue relit ce que le VRAI plafond écrit', () => {
     const d = lecteur({ compteur: { lister: (pre, depuis) => { prefixes.push(pre); return compteur.lister(pre, depuis); } }, now: h.now });
     const vue = await lireLesAppels(d);
     expect(vue.espaces).toEqual([{
-      code: A.slice(0, 6), nom: `Espace ${A.slice(0, 6)}`, offre: 'base', plafondHeure: 100, plafondJour: 1000,
-      aujourdhui: 7, moyenneJour: null, joursComptes: 0, picHeure: 7, picHeureLe: new Date(MIDI_30).toISOString(), joursAuPlafond: 0, heuresAuPlafond: 0,
+      code: A.slice(0, 6), nom: `Espace ${A.slice(0, 6)}`, offre: 'base', plafondHeure: 100, plafondJour: 1000, plafondMois: null,
+      aujourdhui: 7, ceMois: null, moyenneJour: null, joursComptes: 0, picHeure: 7, picHeureLe: new Date(MIDI_30).toISOString(), joursAuPlafond: 0, heuresAuPlafond: 0,
     }]);
     // Une lecture par préfixe, jamais une par espace ; et les noms en une demande.
-    expect(prefixes.sort()).toEqual([PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS].sort());
+    expect(prefixes.sort()).toEqual([PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS, PREFIXE_MOIS_D_APPELS].sort());
     expect(d.demandes).toEqual([[A]]);
   });
 
@@ -327,7 +328,12 @@ describe('les plafonds de la vue sont ceux du limiteur, formule par formule', ()
   const vieux = new Date(Date.UTC(2026, 0, 1));
   /** Les limites d'une formule, sa minute mise hors de portée (celle de la configuration) : `x-ratelimit-limit` annonce alors l'heure. */
   const de = (offre: Offre, creeLe: Date = vieux): LimitesApiOffre => ({ ...DROITS[offre].limites, appelsMinute: null, creeLe });
-  const cas: Array<{ nom: string; instant: number; limites: LimitesApiOffre; defauts?: PlafondsAppelsParDefaut; reglage?: ReglagePlafondApi; attendu: { heure: number | null; jour: number | null } }> = [
+  const cas: Array<{ nom: string; instant: number; limites: LimitesApiOffre; defauts?: PlafondsAppelsParDefaut; reglage?: ReglagePlafondApi; attendu: { heure: number | null; jour: number | null; mois?: number | null } }> = [
+    { nom: 'une Free en janvier 2027 : le mois s’applique', instant: Date.UTC(2027, 0, 5, 11, 0, 0), limites: de('base'), attendu: { heure: 100, jour: 1000, mois: 10_000 } },
+    { nom: 'un Solo en janvier 2027', instant: Date.UTC(2027, 0, 5, 11, 0, 0), limites: de('solo'), attendu: { heure: 250, jour: 5000, mois: 50_000 } },
+    { nom: 'un Pro en janvier 2027 : aucun mois', instant: Date.UTC(2027, 0, 5, 11, 0, 0), limites: de('pro'), attendu: { heure: DROITS.pro.limites.appelsHeure, jour: null } },
+    { nom: 'une agence en janvier 2027 : aucun mois', instant: Date.UTC(2027, 0, 5, 11, 0, 0), limites: { ...de('base'), ...appelsHorsVente(DROITS.base.limites) }, attendu: { heure: APPELS_HEURE_D_AGENCE, jour: null } },
+    { nom: 'une Free en janvier 2027, le levier d’urgence tiré', instant: Date.UTC(2027, 0, 5, 11, 0, 0), limites: de('base'), defauts: { ...DEFAUTS, jour: 0 }, attendu: { heure: 500, jour: null } },
     { nom: 'une Free ancienne', instant: MIDI_30, limites: de('base'), attendu: { heure: 100, jour: 1000 } },
     { nom: 'une Free de moins de 24 heures', instant: MIDI_30, limites: de('base', new Date(MIDI_30 - 3_600_000)), attendu: { heure: 500, jour: 1000 } },
     { nom: 'un Solo', instant: MIDI_30, limites: de('solo'), attendu: { heure: 250, jour: 5000 } },
@@ -344,18 +350,40 @@ describe('les plafonds de la vue sont ceux du limiteur, formule par formule', ()
       const defauts = c.defauts ?? DEFAUTS;
       const reglage = c.reglage ?? SANS_REGLAGE;
       const calcule = plafondsDAppelsEffectifs(reglage, c.limites, defauts, c.instant);
-      expect(calcule).toEqual(c.attendu);
+      expect(calcule).toEqual({ mois: null, ...c.attendu });
       // Le limiteur, sur les mêmes entrées : ce qu'il annonce au premier appel.
       const p = new PlafondEspace(defauts, { reglage: async () => reglage }, new CompteurDebitMemoire(() => c.instant), plafondGlobalEteint(), { limitesApi: async () => c.limites }, () => c.instant);
       const { reply, headers } = fauxReply();
       expect(await p.consommer(A, reply, 'appel')).toBe(true);
       expect(headers['x-ratelimit-limit']).toBe(String(calcule.heure));
       expect(headers['x-daily-limit']).toBe(calcule.jour === null ? undefined : String(calcule.jour));
+      expect(headers['x-monthly-limit']).toBe(calcule.mois === null ? undefined : String(calcule.mois));
     });
   }
 
   it('aucun plafond d’heure nulle part (configuration à 0, offre sans valeur) : `null`, jamais 0', () => {
-    expect(plafondsDAppelsEffectifs(SANS_REGLAGE, de('entreprise'), { minute: 0, heure: 0 }, MIDI_30)).toEqual({ heure: null, jour: null });
+    expect(plafondsDAppelsEffectifs(SANS_REGLAGE, de('entreprise'), { minute: 0, heure: 0 }, MIDI_30)).toEqual({ heure: null, jour: null, mois: null });
+  });
+
+  it('🔴 le mois en cours, relu sous la clé du limiteur : son compte, son plafond, et la ligne qui ressort quand il est atteint', async () => {
+    const h = horloge(Date.UTC(2027, 0, 20, 11, 0, 0));
+    const compteur = new CompteurDebitMemoire(h.now);
+    for (const id of [A, B, C]) await compteur.compter([{ ...comptageDuJour(PREFIXE_APPELS, id, h.now()).comptage, pas: 5 }]);
+    await compteur.compter([{ ...comptageDuMois(A, h.now()), pas: 10_003 }]);
+    await compteur.compter([{ ...comptageDuMois(B, h.now()), pas: 9_000 }]);
+    const vue = await lireLesAppels(lecteur({ compteur, now: h.now, offres: { [C]: offreDe('pro') } }));
+    const de = (id: string) => vue.espaces.find((e) => e.code === id.slice(0, 6))!;
+    expect(de(A)).toMatchObject({ plafondMois: 10_000, ceMois: 10_003, joursAuPlafond: 0, heuresAuPlafond: 0 });
+    expect([moisAuPlafond(de(A)), aAtteintUnPlafond(de(A))]).toEqual([true, true]);
+    expect(de(B)).toMatchObject({ plafondMois: 10_000, ceMois: 9_000 });
+    expect(aAtteintUnPlafond(de(B))).toBe(false);
+    expect(de(C)).toMatchObject({ plafondMois: null, ceMois: null });
+    // Le mois suivant : la ligne de janvier, encore gardée, ne compte pas pour février.
+    h.avancer(14 * 86_400_000);
+    await compteur.compter([{ ...comptageDuJour(PREFIXE_APPELS, A, h.now()).comptage, pas: 1 }]);
+    expect((await lireLesAppels(lecteur({ compteur, now: h.now }))).espaces[0]).toMatchObject({ code: A.slice(0, 6), ceMois: 0 });
+    // Une API d'avant (les deux champs absents) : rien ne ressort.
+    expect(moisAuPlafond({})).toBe(false);
   });
 
   it('🔴 la vue montre ces plafonds : une agence en Free garde 500 par heure sans plafond du jour, un espace neuf 500 et son jour', async () => {
@@ -426,7 +454,7 @@ describe('GET /ops/appels', () => {
     expect(vue.plafondsDesLe).toBe(plafondDuJourEnVigueur(maintenant) ? null : PLAFOND_JOUR_DES_LE);
     expect(vue.espaces).toHaveLength(1);
     expect(Object.keys(vue.espaces[0]!).sort()).toEqual([
-      'aujourdhui', 'code', 'heuresAuPlafond', 'joursAuPlafond', 'joursComptes', 'moyenneJour', 'nom', 'offre', 'picHeure', 'picHeureLe', 'plafondHeure', 'plafondJour',
+      'aujourdhui', 'ceMois', 'code', 'heuresAuPlafond', 'joursAuPlafond', 'joursComptes', 'moyenneJour', 'nom', 'offre', 'picHeure', 'picHeureLe', 'plafondHeure', 'plafondJour', 'plafondMois',
     ]);
     expect(vue.espaces[0]).toMatchObject({ code: 'abc123', nom: 'Premier', offre: 'base', aujourdhui: 42, moyenneJour: null, joursComptes: 0, picHeure: 42 });
     // Aucune donnée de contact, aucun identifiant d'espace : le code public seul.

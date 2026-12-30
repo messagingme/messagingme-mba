@@ -4038,7 +4038,7 @@ scénario, comment importer des contacts.
   refusés, scénario lancé ou non, et les chemins du mapping qui n'ont rien rendu sur cet appel. Un outil tiers qui reçoit une
   erreur réessaie en boucle, et beaucoup désactivent le webhook après quelques échecs.
 - ✅ **Chaque appel compte dans les appels de la formule** (2026-12-30), avec ceux de l'API et du serveur MCP : 250 par
-  heure et 5 000 par jour en Solo, 1 000 par heure en Pro, 3 000 en Business, sans limite en Entreprise. Au-delà, l'outil
+  heure, 5 000 par jour et 50 000 par mois en Solo, 1 000 par heure en Pro, 3 000 en Business, sans limite en Entreprise. Au-delà, l'outil
   reçoit un refus (429) qui dit la limite et quand réessayer : rien n'a été écrit, l'appel peut être rejoué. Avant, un
   scénario branché sur un webhook démarrait au plus 200 fois par heure dans toutes les formules, et les contacts suivants
   ne recevaient rien sans que personne ne soit prévenu. S'y ajoute une limite de 120 appels par minute et par webhook,
@@ -4859,6 +4859,15 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   page Offre. Les administrateurs reçoivent un e-mail dans les cinq minutes : quand le plafond du jour est
   atteint (chaque jour où il l'est), quand celui de l'heure est atteint (au plus une fois par jour), et à 80 % du jour
   (une fois par mois), chacun avec son bouton vers la page Offre.
+- ✅ **Plafond d'appels par mois, en Free et en Solo** (décision du 2026-12-30, à partir du 1er janvier 2027) : 10 000 appels
+  par mois en Free, 50 000 en Solo, aucun au-delà. Le mois est le mois civil, remis à zéro le 1er à minuit (heure de
+  Paris) ; un appel refusé n'y compte pas. Il se dit aux mêmes endroits que celui du
+  jour : la documentation de l'API, trois en-têtes par réponse (`x-monthly-limit`, `x-monthly-remaining`,
+  `x-monthly-reset`), les instructions et les résultats du serveur MCP, `get_plan` et la FAQ. À 80 %, l'assistant est prié
+  de prévenir la personne et les administrateurs reçoivent un e-mail ; au plafond, un second e-mail, et l'API répond 429
+  `quota_exceeded` jusqu'au 1er, avec la formule qui en ouvre plus. **Même bloqué, un espace peut toujours lire ses
+  offres, en prendre une et nous écrire depuis son assistant** : ces outils-là répondent quel que soit le plafond
+  atteint. L'onglet « Appels » de `/ops` montre le compte du mois de chaque espace.
 - ✅ **Plafond de toute la plateforme, Free d'abord** (lot 14, 2026-10-12) : un plafond commun à tous les espaces sur
   l'API publique et le serveur MCP, 105 appels par seconde pour l'instant (valeur provisoire, mesurée sur
   l'infrastructure actuelle et à remesurer sur Scaleway). Quand la

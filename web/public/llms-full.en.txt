@@ -329,7 +329,7 @@ curl -X POST https://api.messagingme.app/v1/sends \
 - [Meta pitfalls](https://console.messagingme.app/developers/api/guides/meta-pitfalls.en.md): what Meta imposes, before your first bulk send.
 - [The Next.js recipe](https://console.messagingme.app/developers/api/guides/nextjs.en.md): the same steps in a project, with a prompt to paste.
 - [The error catalog](https://console.messagingme.app/developers/api/errors.en.md): every code and what to do.
-- [Rate limits](https://console.messagingme.app/developers/api/reference.en.md#debit): calls per hour and per day, and the headers that say how many are left.
+- [Rate limits](https://console.messagingme.app/developers/api/reference.en.md#debit): calls per hour, per day and per month, and the headers that say how many are left.
 
 > **Note**
 >
@@ -4731,29 +4731,34 @@ Every counted response carries, in headers, the minute or hour counter closest t
 
 <a id="plafond-du-jour"></a>
 
-From 29 December 2026, the Free and Solo plans have an hourly cap and a DAILY cap on calls:
+The Free and Solo plans have an hourly cap, a DAILY cap and, from 1 January 2027, a MONTHLY cap on calls:
 
-| Plan | Calls per hour | Calls per day |
-| --- | --- | --- |
-| Free | 100 | 1000 |
-| Solo | 250 | 5000 |
-| Pro | 1000 | No daily cap |
-| Business, Enterprise | Set by the plan | No daily cap |
+| Plan | Calls per hour | Calls per day | Calls per month |
+| --- | --- | --- | --- |
+| Free | 100 | 1000 | 10000 |
+| Solo | 250 | 5000 | 50000 |
+| Pro | 1000 | No daily cap | No monthly cap |
+| Business, Enterprise | Set by the plan | No daily cap | No monthly cap |
 
 - They count every /v1 call and every MCP server tool call, across all the workspace’s keys.
-- The hour resets on the hour, the day at midnight, Paris time.
+- The hour resets on the hour, the day at midnight and the month at midnight on the 1st, Paris time.
+- A refused call does not count towards the month.
 - A workspace created less than 24 hours ago keeps 500 calls per hour; its daily cap applies from its creation.
 
-Every counted response of a plan with a daily cap says it in three headers of its own:
+Every counted response of a plan with these caps says them, three headers for the day and three for the month:
 
 | Header | Meaning |
 | --- | --- |
 | `x-daily-limit` | The plan’s daily call cap. |
 | `x-daily-remaining` | The calls left today. |
 | `x-daily-reset` | The next Paris midnight, in seconds since 1970. |
+| `x-monthly-limit` | The plan’s monthly call cap. |
+| `x-monthly-remaining` | The calls left this month. |
+| `x-monthly-reset` | Midnight on the 1st of the next month, Paris time, in seconds since 1970. |
 
 - Hourly cap reached: 429 `rate_limited`, with retry-after until the end of the hour and upgradeUrl, the address of the Plan page.
-- Daily cap reached: 429 `quota_exceeded`, with retry-after until midnight and upgradeUrl. Through the MCP server, both refusals are the tool’s result.
+- Daily cap reached: 429 `quota_exceeded`, with retry-after until midnight and upgradeUrl.
+- Monthly cap reached: 429 `quota_exceeded`, with limite “appelsMois”, retry-after until the 1st of the next month and upgradeUrl. Through the MCP server, these three refusals are the tool’s result.
 - These caps are only raised by changing plan, on the console’s Plan page: `https://console.messagingme.app/offre`
 
 <a id="quotas"></a>

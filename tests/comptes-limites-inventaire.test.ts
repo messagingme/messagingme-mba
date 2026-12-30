@@ -51,6 +51,7 @@ const CLASSEMENT: Record<keyof Limites, Classe> = {
   appelsMinute: { sorte: 'flux', cle: /^\$\{prefixe\}\$\{f\.nom\}\|/, refus: [] },
   appelsHeure: { sorte: 'flux', cle: /^\$\{prefixe\}\$\{f\.nom\}\|/, refus: [] },
   appelsJour: { sorte: 'flux', cle: /^\$\{prefixe\}jour\|/, refus: [] },
+  appelsMois: { sorte: 'flux', cle: /^\$\{PREFIXE_APPELS\}mois\|./, refus: [] },
   modelesJour: { sorte: 'flux', cle: /^quota\.\$\{famille\}\|/, refus: [] },
   reponsesJour: { sorte: 'flux', cle: /^quota\.\$\{famille\}\|/, refus: [] },
 

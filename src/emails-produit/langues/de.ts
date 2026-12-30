@@ -406,6 +406,51 @@ export const DE: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Tarife ansehen',
     },
+    annonce_plafond_appels_mois: {
+      sujet: 'Ab dem {{date}}: {{limite_mois}} Aufrufe pro Monat im Free-Tarif',
+      corps: [
+        'Guten Tag,',
+        'Ab dem {{date}} erlaubt der Free-Tarif {{limite_mois}} Aufrufe unserer API pro Monat. Darüber hinaus werden Aufrufe bis zum 1. des Folgemonats abgelehnt. Die Limits pro Stunde und pro Tag ändern sich nicht.',
+        'Um ohne Unterbrechung weiterzuarbeiten, erlaubt der Solo-Tarif {{limite_mois_solo}} Aufrufe pro Monat, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tages- oder Monatslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_mois_80: {
+      sujet: 'Sie haben 80 % Ihrer Aufrufe in diesem Monat verbraucht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite_mois}} API-Aufrufe verbraucht, die der Free-Tarif pro Monat erlaubt. Darüber hinaus werden Aufrufe bis zum 1. des nächsten Monats abgelehnt.',
+        'Der Solo-Tarif erlaubt {{limite_mois_solo}} pro Monat, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tages- oder Monatslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_mois_100: {
+      sujet: 'Ihr Arbeitsbereich hat sein Monatslimit für Aufrufe erreicht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat die {{limite_mois}} API-Aufrufe erreicht, die der Free-Tarif pro Monat erlaubt. Aufrufe werden bis zum 1. des nächsten Monats abgelehnt.',
+        'Der Solo-Tarif erlaubt {{limite_mois_solo}} pro Monat, für {{prix_solo}} zzgl. MwSt. pro Monat. Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tages- oder Monatslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Zu Solo wechseln',
+    },
+    limite_appels_mois_solo_80: {
+      sujet: 'Sie haben 80 % Ihrer Aufrufe in diesem Monat verbraucht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat 80 % der {{limite_mois}} API-Aufrufe verbraucht, die der Solo-Tarif pro Monat erlaubt. Darüber hinaus werden Aufrufe bis zum 1. des nächsten Monats abgelehnt.',
+        'Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tages- oder Monatslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Tarife ansehen',
+    },
+    limite_appels_mois_solo_100: {
+      sujet: 'Ihr Arbeitsbereich hat sein Monatslimit für Aufrufe erreicht',
+      corps: [
+        'Guten Tag,',
+        'Der Arbeitsbereich {{espace}} hat die {{limite_mois}} API-Aufrufe erreicht, die der Solo-Tarif pro Monat erlaubt. Aufrufe werden bis zum 1. des nächsten Monats abgelehnt.',
+        'Der Pro-Tarif erlaubt {{limite_heure_pro}} pro Stunde, ohne Tages- oder Monatslimit, für {{prix_pro}} zzgl. MwSt. pro Monat.',
+      ].join('\n\n'),
+      bouton: 'Tarife ansehen',
+    },
     conversations_bientot_effacees: {
       sujet: '{{conversations}} Unterhaltungen werden innerhalb von {{horizon}} Tagen aus Messaging Me gelöscht',
       corps: [

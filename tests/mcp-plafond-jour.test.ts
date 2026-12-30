@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import Fastify, { type FastifyRequest } from 'fastify';
 import { registerMcp } from '../src/http/mcp';
 import { OUTILS, type DepsMcp } from '../src/mcp/outils';
-import { OUTILS_QUI_DISENT_LE_PLAFOND, refusDuPlafondDuJour, traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
+import { OUTILS_OUVERTS_AU_PLAFOND, OUTILS_QUI_DISENT_LE_PLAFOND, refusDuPlafondDuJour, traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
 import { PAGE_TARIFS } from '../src/mcp/vente';
 import { PLAFOND_JOUR_DES_LE, type EtatDuJour } from '../src/auth/plafond-jour';
-import { adresseOffre, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour } from '../src/offres/refus';
+import { adresseOffre, lignePlafondDuJour, phrasePlafondDeLHeure, phrasePlafondDuJour, phrasePlafondDuMois } from '../src/offres/refus';
 import { DROITS } from '../src/offres/offres';
 import { GardeUsageMemoire } from './aide/usage';
 import { mcpAgenceInerte } from './routes-inertes';
@@ -21,6 +21,7 @@ const resultatDe = (r: unknown): Resultat => (r as { result: Resultat }).result;
 const EN_COURS: EtatDuJour = { max: 1000, consomme: 812, desLe: null, maxHeure: 100, consommeHeure: null, refuse: null, attenteS: 54_000 };
 const ATTEINT: EtatDuJour = { max: 1000, consomme: 1001, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'jour', attenteS: 54_000 };
 /** L'heure de la Free pleine : la garde n'a rien compté (`consomme` inconnu), et l'attente va à la fin de l'heure. */
+const MOIS_PLEIN: EtatDuJour = { max: 1000, consomme: 40, desLe: null, maxHeure: 100, consommeHeure: null, maxMois: 10_000, consommeMois: 10_001, refuse: 'mois', attenteS: 864_000 };
 const HEURE_PLEINE: EtatDuJour = { max: 1000, consomme: null, desLe: null, maxHeure: 100, consommeHeure: null, refuse: 'heure', attenteS: 1_800 };
 const A_VENIR: EtatDuJour = { max: 1000, consomme: null, desLe: PLAFOND_JOUR_DES_LE, maxHeure: 100, consommeHeure: null, refuse: null, attenteS: null };
 const PERSONNE: ContexteMcp = { tenantId: 't1', scopes: ['mcp:read', 'mcp:write'], personne: { userId: 'u1', autorisationId: 'a1' }, acces: 'oauth:a1' };
@@ -77,6 +78,15 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
     expect(JSON.stringify(sans)).not.toMatch(/Solo|Pro\b/);
   });
 
+  it('🔴 le refus du MOIS : sa phrase, le même code que le jour, l’attente jusqu’au 1er', () => {
+    const r = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 8, method: 'tools/call' }, MOIS_PLEIN, false));
+    expect(r.content[0]!.text).toBe(phrasePlafondDuMois(10_000));
+    expect(r.structuredContent).toEqual({ code: 'plan_limit', message: phrasePlafondDuMois(10_000), retry_after_s: 864_000, action: adresseOffre(), cause: 'quota_exceeded' });
+    const sans = resultatDe(refusDuPlafondDuJour({ jsonrpc: '2.0', id: 8, method: 'tools/call' }, MOIS_PLEIN, true));
+    expect(sans.content[0]!.text).toBe(phrasePlafondDuMois(10_000, { sansOffre: true }).replace(adresseOffre(), PAGE_TARIFS));
+    expect(JSON.stringify(sans)).not.toMatch(/Solo|Pro\b/);
+  });
+
   it('un message sans identifiant ne reçoit rien : il n’y a personne à qui répondre', () => {
     expect(refusDuPlafondDuJour({ jsonrpc: '2.0', method: 'tools/call' }, ATTEINT, false)).toBeNull();
     expect(refusDuPlafondDuJour('pas un message', ATTEINT, false)).toBeNull();
@@ -84,14 +94,29 @@ describe('le refus du plafond du jour, en résultat d’outil', () => {
 
   it('🔴 un contexte qui porte le refus n’exécute AUCUN outil, même hors de la route', async () => {
     const { deps, lus } = monter();
-    const r = await appeler(deps, { ...CLE, plafondDuJour: ATTEINT }, 'get_plan');
+    const r = await appeler(deps, { ...PERSONNE, plafondDuJour: ATTEINT }, 'get_account_status');
     expect(r.isError).toBe(true);
     expect(r.content[0]!.text).toBe(phrasePlafondDuJour(1000));
     // Le refus de l'heure aussi.
-    const heure = await appeler(deps, { ...CLE, plafondDuJour: HEURE_PLEINE }, 'get_plan');
+    const heure = await appeler(deps, { ...PERSONNE, plafondDuJour: HEURE_PLEINE }, 'get_account_status');
     expect(heure.isError).toBe(true);
     expect(heure.content[0]!.text).toBe(phrasePlafondDeLHeure(100));
+    // Et celui du mois.
+    expect((await appeler(deps, { ...PERSONNE, plafondDuJour: MOIS_PLEIN }, 'get_account_status')).content[0]!.text).toBe(phrasePlafondDuMois(10_000));
     expect(lus).toEqual([]);
+  });
+
+  it('🔴 les outils qui en font SORTIR répondent quand même (lire et prendre une formule, la facturation, nous écrire), et redisent le refus', async () => {
+    expect([...OUTILS_OUVERTS_AU_PLAFOND].sort()).toEqual(['contact_support', 'get_billing', 'get_plan', 'subscribe_pro']);
+    for (const nom of OUTILS_OUVERTS_AU_PLAFOND) expect(OUTILS.some((o) => o.nom === nom), nom).toBe(true);
+    for (const [etat, phrase] of [[ATTEINT, phrasePlafondDuJour(1000)], [HEURE_PLEINE, phrasePlafondDeLHeure(100)], [MOIS_PLEIN, phrasePlafondDuMois(10_000)]] as const) {
+      const { deps, lus } = monter();
+      const r = await appeler(deps, { ...CLE, plafondDuJour: etat }, 'get_plan');
+      expect(r.isError).toBe(false);
+      expect(JSON.parse(r.content[0]!.text)).toEqual({ offre: 'free' });
+      expect(r.content[1]!.text).toBe(phrase);
+      expect(lus).toEqual(['vue']);
+    }
   });
 });
 
@@ -174,7 +199,7 @@ describe('par la route `/mcp`, avec l’état que la garde a compté', () => {
     registerMcp(app, deps, [garde], new GardeUsageMemoire(), null, async () => o.parole ?? null, mcpAgenceInerte);
     const r = await app.inject({
       method: 'POST', url: '/mcp',
-      payload: o.corps ?? { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: o.nom ?? 'get_plan', arguments: {} } },
+      payload: o.corps ?? { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: o.nom ?? 'get_account_status', arguments: {} } },
     });
     await app.close();
     return { r, lus };
@@ -198,6 +223,16 @@ describe('par la route `/mcp`, avec l’état que la garde a compté', () => {
     expect(res.content[0]!.text).toBe(phrasePlafondDeLHeure(100));
     expect(res.structuredContent).toMatchObject({ code: 'plan_limit', cause: 'rate_limited', retry_after_s: 1_800 });
     expect(lus).toEqual([]);
+  });
+
+  it('🔴 le MOIS plein : un outil quelconque est refusé, `get_plan` répond et redit le refus', async () => {
+    const refuse = await parLaRoute({ etat: MOIS_PLEIN });
+    expect(resultatDe(refuse.r.json()).content[0]!.text).toBe(phrasePlafondDuMois(10_000));
+    expect(refuse.lus).toEqual([]);
+    const ouvert = await parLaRoute({ etat: MOIS_PLEIN, nom: 'get_plan' });
+    expect(resultatDe(ouvert.r.json()).isError).toBe(false);
+    expect(resultatDe(ouvert.r.json()).content[1]!.text).toBe(phrasePlafondDuMois(10_000));
+    expect(ouvert.lus).toEqual(['vue']);
   });
 
   it('🔴 un client d’OpenAI au plafond : la page des tarifs, jamais l’Offre de la console', async () => {
@@ -229,7 +264,7 @@ describe('par la route `/mcp`, avec l’état que la garde a compté', () => {
   });
 
   it('🔴 un appel accepté : l’outil s’exécute, et la ligne du jour suit son résultat', async () => {
-    const { r, lus } = await parLaRoute({ etat: EN_COURS });
+    const { r, lus } = await parLaRoute({ etat: EN_COURS, nom: 'get_plan' });
     const res = resultatDe(r.json());
     expect(res.isError).toBe(false);
     expect(lus).toEqual(['vue']);
@@ -237,12 +272,12 @@ describe('par la route `/mcp`, avec l’état que la garde a compté', () => {
   });
 
   it('sans état du jour (une offre sans plafond), la route répond comme avant', async () => {
-    const { r } = await parLaRoute({});
+    const { r } = await parLaRoute({ nom: 'get_plan' });
     expect(resultatDe(r.json()).content).toHaveLength(1);
   });
 
   it('un `tools/call` sans identifiant au plafond : rien à répondre (202), et rien n’est exécuté', async () => {
-    const { r, lus } = await parLaRoute({ etat: ATTEINT, corps: { jsonrpc: '2.0', method: 'tools/call', params: { name: 'get_plan', arguments: {} } } });
+    const { r, lus } = await parLaRoute({ etat: ATTEINT, corps: { jsonrpc: '2.0', method: 'tools/call', params: { name: 'get_account_status', arguments: {} } } });
     expect(r.statusCode).toBe(202);
     expect(lus).toEqual([]);
   });

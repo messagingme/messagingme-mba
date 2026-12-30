@@ -2,7 +2,8 @@ import { outilsPour, RefusOutil, type DepsMcp, type OutilMcp, type PersonneMcp, 
 import { messageDe } from '../lib/erreur';
 import { rappelDeLAbonnement, rappelDeLaSuiteDuPro } from './outils-numero';
 import {
-  adresseOffre, corpsRefusFonction, lignePlafondDuJour, phraseDesPlafondsPourUneIa, phrasePlafondDeLHeure, phrasePlafondDuJour, soloEnVente,
+  adresseOffre, corpsRefusFonction, lignePlafondDuJour, phraseDesPlafondsPourUneIa, phrasePlafondDeLHeure, phrasePlafondDuJour, phrasePlafondDuMois,
+  soloEnVente,
 } from '../offres/refus';
 import type { EtatDuJour } from '../auth/plafond-jour';
 import { fonctionAnnoncee, offreAnnonceeDeLaFonction, phraseDOffre } from '../offres/offre-des-outils';
@@ -126,6 +127,28 @@ export interface ContexteMcp {
 export const OUTILS_QUI_DISENT_LE_PLAFOND: ReadonlySet<string> = new Set(['get_account_status', 'get_plan', 'get_setup_state']);
 
 /**
+ * 🔴 LES OUTILS QUI RÉPONDENT MÊME PLAFOND ATTEINT (l'heure, le jour ou le mois ; accord de Julien du 2026-12-30) : lire sa
+ * formule, en prendre une plus haute, nous écrire. Sans eux, l'assistant d'un espace bloqué jusqu'au 1er ne pourrait plus
+ * faire la seule chose qui le débloque. Ils restent comptés dans la minute (ou, l'heure pleine, dans `REFUS_RENDUS_PAR_MINUTE`) :
+ * une boucle dessus s'arrête là.
+ */
+export const OUTILS_OUVERTS_AU_PLAFOND: ReadonlySet<string> = new Set(['get_plan', 'get_billing', 'subscribe_pro', 'contact_support']);
+
+/** L'état du plafond qui refuse cet appel d'outil, ou `null` : il passe. */
+export function plafondQuiRefuse(etat: EtatDuJour | null | undefined, outil: string | null): EtatDuJour | null {
+  return etat == null || etat.refuse === null || (outil !== null && OUTILS_OUVERTS_AU_PLAFOND.has(outil)) ? null : etat;
+}
+
+/** La phrase du plafond qui refuse : du mois, du jour, ou de l'heure. */
+function phraseDuRefus(etat: EtatDuJour, sansOffre: boolean): string {
+  if (etat.refuse === 'mois' && etat.maxMois != null) return phrasePlafondDuMois(etat.maxMois, { sansOffre });
+  if (etat.refuse === 'heure' && etat.maxHeure !== null) {
+    return phrasePlafondDeLHeure(etat.maxHeure, { sansOffre }) ?? `trop de requêtes : plafond de l’espace atteint, ${etat.maxHeure} appels par heure`;
+  }
+  return phrasePlafondDuJour(etat.max, { sansOffre });
+}
+
+/**
  * LE DÉMARRAGE EN TÊTE DE `tools/list` (décision de Julien du 2026-12-28) : le catalogue pèse plusieurs centaines d'outils, et
  * une IA qui n'en lit que le début doit y trouver de quoi mettre l'espace en service. Lu dans les étapes de la mise en
  * service (`OUTILS_DE_L_ETAPE`), dans leur ordre : un outil ajouté à une étape remonte de lui-même. Le reste garde l'ordre du
@@ -229,17 +252,14 @@ export async function traiterMessage(deps: DepsMcp, ctx: ContexteMcp, message: u
 }
 
 /**
- * Le refus du plafond du jour, ou de l'heure, d'un appel d'outil : un résultat d'outil en erreur, que l'assistant redit à
+ * Le refus du plafond du mois, du jour ou de l'heure d'un appel d'outil : un résultat d'outil en erreur, que l'assistant redit à
  * la personne (un 429 nu, son client l'avalerait). La famille `plan_limit` lui dit de proposer la formule, dont l'adresse
- * est dans `action` ; `retry_after_s` dit l'attente jusqu'à minuit de Paris, ou jusqu'à la fin de l'heure ; `cause` porte
- * le code que l'API publique rend pour le même refus (`quota_exceeded` pour le jour, `rate_limited` pour l'heure).
+ * est dans `action` ; `retry_after_s` dit l'attente jusqu'à minuit de Paris, au 1er, ou à la fin de l'heure ; `cause` porte
+ * le code que l'API publique rend pour le même refus (`quota_exceeded` pour le jour et le mois, `rate_limited` pour l'heure).
  */
 function refusBrutDuPlafondDuJour(id: string | number, etat: EtatDuJour, sansOffre: boolean): ReponseRpc {
   const deLHeure = etat.refuse === 'heure' && etat.maxHeure !== null;
-  const phrase = deLHeure
-    ? phrasePlafondDeLHeure(etat.maxHeure!, { sansOffre }) ?? `trop de requêtes : plafond de l’espace atteint, ${etat.maxHeure} appels par heure`
-    : phrasePlafondDuJour(etat.max, { sansOffre });
-  const r = rendreRefus(phrase, 'plan_limit', {
+  const r = rendreRefus(phraseDuRefus(etat, sansOffre), 'plan_limit', {
     ...(etat.attenteS === null ? {} : { reessayerDansS: etat.attenteS }), action: adresseOffre(), cause: deLHeure ? 'rate_limited' : 'quota_exceeded',
   });
   return ok(id, { content: r.content, structuredContent: r.structuredContent, isError: true });
@@ -309,9 +329,10 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
     case 'tools/call': {
       // 🔴 Le plafond du jour, avant tout : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en résultat d'outil.
       // La route le rend déjà (`refusDuPlafondDuJour`) ; cette ligne tient pour tout autre appelant de ce contexte.
-      if (ctx.plafondDuJour != null && ctx.plafondDuJour.refuse !== null) return refusBrutDuPlafondDuJour(id, ctx.plafondDuJour, ctx.sansVente === true);
       const params = (m.params ?? {}) as { name?: unknown; arguments?: unknown };
       const nom = typeof params.name === 'string' ? params.name : '';
+      const plein = plafondQuiRefuse(ctx.plafondDuJour, nom);
+      if (plein !== null) return refusBrutDuPlafondDuJour(id, plein, ctx.sansVente === true);
       const visibles = outilsPour(ctx);
       const outil = visibles.find((o) => o.nom === nom);
       if (!outil) {
@@ -401,7 +422,8 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
         const duJour = (resultat as { formule_ouverte?: unknown } | null)?.formule_ouverte === true ? null : ctx.plafondDuJour;
         const blocPlafond = duJour == null ? [] : [{
           type: 'text',
-          text: lignePlafondDuJour(duJour, { courteAvantLeSeuil: !OUTILS_QUI_DISENT_LE_PLAFOND.has(outil.nom), sansOffre: ctx.sansVente === true }),
+          // Un outil ouvert plafond atteint (`OUTILS_OUVERTS_AU_PLAFOND`) redit le refus : les autres appels, eux, ne passent pas.
+          text: duJour.refuse !== null ? phraseDuRefus(duJour, ctx.sansVente === true) : lignePlafondDuJour(duJour, { courteAvantLeSeuil: !OUTILS_QUI_DISENT_LE_PLAFOND.has(outil.nom), sansOffre: ctx.sansVente === true }),
         }];
         return ok(id, { content: [...contenu, ...blocEcran, ...blocPlafond, ...blocsRappels], isError: false });
       } catch (err) {

@@ -7693,7 +7693,7 @@ construction) :
 
 | Plafond | Où il compte | Base muette |
 |---|---|---|
-| API publique par espace (`/v1` et `/mcp`, minute, heure et jour), et ses `x-ratelimit-*` et `x-daily-*` | compteur partagé | l'appel PASSE, sans en-têtes (refuser tous les intégrateurs sur une panne passagère déclencherait leurs rejeux au retour de la base, et la route a de toute façon besoin de la base) |
+| API publique par espace (`/v1` et `/mcp`, minute, heure et jour), et ses `x-ratelimit-*`, `x-daily-*` et `x-monthly-*` | compteur partagé | l'appel PASSE, sans en-têtes (refuser tous les intégrateurs sur une panne passagère déclencherait leurs rejeux au retour de la base, et la route a de toute façon besoin de la base) |
 | opérations coûteuses d'un espace (`RATE_LIMIT_COUTEUX_PAR_MINUTE`), routes de la console et outils MCP coûteux confondus | compteur partagé | l'opération PASSE (même raison) |
 | usage de l'API publique (`/ops/usage`, et le quota par espace le jour où il existera) | compteur partagé | l'appel PASSE (le garde observe, il ne devient pas la panne) |
 | connexion : un essai de mot de passe (`login` et l'inscription d'une adresse connue : le réseau du client et l'adresse, plus le filet de l'adresse), `signup` (réseau et adresse), `forgot-password` (le réseau, puis l'adresse seule, par jour), le choix d'espace, `reset-password`, `invitations/accept` et `google` (clé sur leur jeton) ; clé = l’EMPREINTE de `source::discriminant` (jamais l’adresse ni le jeton en clair : la clé vit en base, donc dans ses sauvegardes) | compteur partagé | la tentative est REFUSÉE (429, « vérification momentanément impossible ») : une panne n'ouvre jamais un essai de plus |
@@ -7864,8 +7864,8 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   🔴 Aucun de ces textes, ni les sept e-mails des plafonds, ne dit comment rester sous un plafond sans payer : la limite,
   quand elle repart, la formule qui en ouvre plus et l'adresse de l'offre, rien d'autre. La vue de l'offre porte
   `limites.appelsJour` et `usage.appelsJour`. Les e-mails partent d'un balayage à part,
-  `emails-produit-appels` (`src/emails-produit/appels.ts`), toutes les CINQ minutes : il lit le compteur en deux lectures
-  pour tous les espaces (les lignes du jour, celles des deux dernières heures), puis l'offre et le réglage des seuls
+  `emails-produit-appels` (`src/emails-produit/appels.ts`), toutes les CINQ minutes : il lit le compteur en trois lectures
+  pour tous les espaces (les lignes du mois, du jour, et des deux dernières heures), puis l'offre et le réglage des seuls
   espaces qui approchent un seuil de la grille. Le jour atteint envoie `limite_appels_100` chaque jour où il l'est
   (occasion : le jour de Paris) ; l'heure atteinte, `limite_appels_heure`, au plus un par espace et par jour, même quand
   dix heures se remplissent ; 80 % du jour, `limite_appels_80`, une fois par mois ; chacun a son jumeau du Solo. Une
@@ -7876,7 +7876,25 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   `annonce_plafond_appels`, la même pour tous (elle ne cite ni l'espace ni ses appels), ne part que d'un script. Les
   sept textes disent aussi ce que le Pro ouvre : sa limite par heure, lue dans la grille (`limite_heure_pro`), et son
   prix dans la devise de l'espace (`prix_pro`) ; ceux de la Free nomment le Solo d'abord, et leur bouton y mène.
-  ⚠️ `PLAFOND_API_DEFAUT` vit dans `src/auth/plafond-defauts.ts`, sans import : la configuration le lit, et
+- 🔴 **Une quatrième fenêtre, le MOIS, pour la Free et le Solo** (`Limites.appelsMois`, `src/auth/plafond-mois.ts`) : 10 000
+  appels par mois civil de Paris en Free, 50 000 en Solo, aucun au-delà ni dans une relation d'agence. Elle s'applique à
+  partir de `PLAFOND_MOIS_DES_LE` (1er janvier 2027) ; avant, rien n'est compté ni refusé. 🔴 Elle ne compte QUE les appels
+  que la minute, l'heure et le jour ont laissés passer, donc dans une SECONDE instruction du compteur, après leur verdict :
+  comptée avec eux, une boucle refusée chaque jour viderait son mois sans rien obtenir. Cette seconde écriture n'a lieu que
+  pour un espace qui a un plafond du mois (`api.mois|<compte>|<AAAA-MM>`, gardée 35 jours de plus) ; un compteur muet laisse
+  passer. 🔴 Et, à la différence du jour, il se compte AVEC son plafond : un appel que le mois refuse n'y entre pas, sinon une
+  Free bloquée qui passe en Solo paierait ses refus. Le compteur plein rend un compte inconnu, donc le refus se lit sur
+  `accepte`. Refus :
+  `quota_exceeded`, `limite: 'appelsMois'`, `x-monthly-*`, `Retry-After` jusqu'au 1er ; sur `/mcp`, `refuse: 'mois'` dans
+  l'état du jour, qui porte aussi `maxMois` et `consommeMois` (une formule qui a un mois a un jour, `tests/offres.test.ts`).
+  `API_PLAFOND_JOUR=0` l'éteint avec le jour. E-mails `limite_appels_mois_80` et `_100` et leurs jumeaux du Solo, un de
+  chaque par mois ; 🔴 le mois atteint, ceux du jour et de l'heure ne partent plus. `annonce_plafond_appels_mois` ne part
+  que d'un script.
+- 🔴 **Des outils répondent MÊME plafond atteint** (`OUTILS_OUVERTS_AU_PLAFOND`, `src/mcp/serveur.ts`) : `get_plan`,
+  `subscribe_pro`, `get_billing` et `contact_support`, que l'heure, le jour ou le mois refuse. Ce sont les seuls gestes qui
+  débloquent l'espace ; leur résultat redit le refus. La route et `tools/call` lisent la même règle (`plafondQuiRefuse`).
+  Ils restent comptés dans la minute, donc une boucle dessus s'arrête à elle.
+- ⚠️ `PLAFOND_API_DEFAUT` vit dans `src/auth/plafond-defauts.ts`, sans import : la configuration le lit, et
   `plafond-espace.ts` dépend par ce refus d'un module qui lit la configuration.
 - 🔴 **Le plafond de TOUTE la plateforme** (`src/auth/plafond-global.ts`, lot 14) : un compteur partagé par fenêtre de
   10 secondes, tous espaces, clés et jetons OAuth confondus (`api.zz-plateforme`, triée après celles de l'espace), compté dans la MÊME instruction

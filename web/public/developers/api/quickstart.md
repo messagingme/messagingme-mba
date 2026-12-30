@@ -121,7 +121,7 @@ curl -X POST https://api.messagingme.app/v1/sends \
 - [Les pièges de Meta](https://console.messagingme.app/developers/api/guides/meta-pitfalls.md) : ce que Meta impose, avant votre premier envoi en nombre.
 - [La recette Next.js](https://console.messagingme.app/developers/api/guides/nextjs.md) : les mêmes étapes dans un projet, avec un prompt à coller.
 - [Le catalogue des erreurs](https://console.messagingme.app/developers/api/errors.md) : chaque code et quoi faire.
-- [Le débit](https://console.messagingme.app/developers/api/reference.md#debit) : les appels par heure et par jour, et les en-têtes qui disent ce qu’il en reste.
+- [Le débit](https://console.messagingme.app/developers/api/reference.md#debit) : les appels par heure, par jour et par mois, et les en-têtes qui disent ce qu’il en reste.
 
 > **Note**
 >

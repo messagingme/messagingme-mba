@@ -43,6 +43,8 @@ export interface UsageOffre {
    * `null` : une offre sans plafond du jour, un plafond qui ne s'applique pas encore, ou un compteur qui ne répond pas.
    */
   appelsJour: number | null;
+  /** Les mêmes, comptés ce mois-ci (mois de Paris) et bornés au plafond du mois (`limites.appelsMois`) ; `null` dans les mêmes cas. */
+  appelsMois: number | null;
 }
 
 /**
@@ -220,12 +222,14 @@ function abonnementProVue(a: ResumePro, maintenant: number): AbonnementProVue {
 export interface DepsVueOffre {
   offres: SourceOffres;
   /** Les fiches créées actives, les automations allumées du client, les membres actifs (`PgOffresStore.usage`). */
-  usage(tenantId: string): Promise<Omit<UsageOffre, 'envoisModelesMois' | 'appelsJour'>>;
+  usage(tenantId: string): Promise<Omit<UsageOffre, 'envoisModelesMois' | 'appelsJour' | 'appelsMois'>>;
   /**
    * Les appels du jour de l'espace (`appelsDuJourEnVigueur`, `src/auth/plafond-jour.ts`) : `null` tant que le plafond du
    * jour ne s'applique pas encore. Lu seulement pour une offre qui en a un.
    */
   appelsDuJour(tenantId: string): Promise<number | null>;
+  /** Les appels du mois, mêmes règles (`appelsDuMoisEnVigueur`, `src/auth/plafond-mois.ts`). */
+  appelsDuMois(tenantId: string): Promise<number | null>;
   /** Les modèles du mois (`QuotaModeles.etatDuMois`) : `null` sans limite. */
   modelesDuMois: { etatDuMois(tenantId: string): Promise<{ max: number; reste: number } | null> };
   /** Le Pro se paie-t-il en ligne ? (Stripe câblé et `STRIPE_PRIX_PRO_MOIS` et `_AN` posés). */
@@ -275,18 +279,21 @@ export function creerVueOffre(d: DepsVueOffre): (tenantId: string) => Promise<Vu
     const essaiEnCours = essai !== null && (essai.finLe === null || essai.finLe.getTime() > Date.now()) ? essai : null;
     const enAttente = essaiEnCours !== null && essaiEnCours.finLe === null;
     const vueAbonnement = abonnement === null ? null : abonnementProVue(abonnement, Date.now());
-    // Le compte du jour, pour une offre qui a un plafond du jour seulement, et borné à lui : le compteur compte aussi les
-    // appels que le plafond refuse. Un compteur muet rend « inconnu », jamais zéro, et ne fait pas échouer la vue.
-    const plafondJour = droits.limites.appelsJour;
-    // 🔴 Le compteur du jour est celui du COMPTE (lot 2 des comptes) : il se lit sur le principal, comme le limiteur l'écrit.
-    const appelsJour = plafondJour === null ? null
-      : await d.appelsDuJour(compteDe({ compte }, tenantId)).then((n) => (n === null ? null : Math.min(n, plafondJour)), () => null);
+    // Le compte du jour et celui du mois, pour une offre qui a ce plafond seulement, et borné à lui : le compteur compte aussi
+    // les appels que le plafond refuse. Un compteur muet rend « inconnu », jamais zéro, et ne fait pas échouer la vue.
+    // 🔴 Le compteur est celui du COMPTE (lot 2 des comptes) : il se lit sur le principal, comme le limiteur l'écrit.
+    const principal = compteDe({ compte }, tenantId);
+    const compter = async (plafond: number | null, lire: (compte: string) => Promise<number | null>): Promise<number | null> => (plafond === null ? null
+      : lire(principal).then((n) => (n === null ? null : Math.min(n, plafond)), () => null));
+    const [appelsJour, appelsMois] = await Promise.all([
+      compter(droits.limites.appelsJour, (c) => d.appelsDuJour(c)), compter(droits.limites.appelsMois, (c) => d.appelsDuMois(c)),
+    ]);
     return {
       offre: offrePublique(offre),
       agence,
       fonctions: FONCTIONS.filter((f) => droits.fonctions.has(f)),
       limites: limitesVue(droits.limites),
-      usage: { envoisModelesMois: mois === null ? null : mois.max - mois.reste, ...usage, appelsJour },
+      usage: { envoisModelesMois: mois === null ? null : mois.max - mois.reste, ...usage, appelsJour, appelsMois },
       contactsToutesOrigines: true,
       // L'usage compte comme la limite (`PgOffresStore.usage`, sur `ficheActive`) : l'écart est celui de la porte.
       contactsEnTrop: droits.limites.contacts === null ? 0 : Math.max(0, usage.contacts - droits.limites.contacts),

@@ -64,29 +64,34 @@ Chaque réponse comptée porte, en en-têtes, le compteur de minute ou d’heure
 
 <a id="plafond-du-jour"></a>
 
-À partir du 29 décembre 2026, les formules Free et Solo ont un plafond d’appels par heure et un plafond par JOUR :
+Les formules Free et Solo ont un plafond d’appels par heure, un par JOUR et, à partir du 1er janvier 2027, un par MOIS :
 
-| Formule | Appels par heure | Appels par jour |
-| --- | --- | --- |
-| Free | 100 | 1000 |
-| Solo | 250 | 5000 |
-| Pro | 1000 | Aucun plafond par jour |
-| Business, Entreprise | Selon l’offre | Aucun plafond par jour |
+| Formule | Appels par heure | Appels par jour | Appels par mois |
+| --- | --- | --- | --- |
+| Free | 100 | 1000 | 10000 |
+| Solo | 250 | 5000 | 50000 |
+| Pro | 1000 | Aucun plafond par jour | Aucun plafond par mois |
+| Business, Entreprise | Selon l’offre | Aucun plafond par jour | Aucun plafond par mois |
 
 - Ils comptent chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.
-- L’heure se remet à zéro à l’heure pleine, le jour à minuit, heure de Paris.
+- L’heure se remet à zéro à l’heure pleine, le jour à minuit et le mois le 1er à minuit, heure de Paris.
+- Un appel refusé ne compte pas dans le mois.
 - Un espace créé depuis moins de 24 heures garde 500 appels par heure ; son plafond du jour s’applique dès sa création.
 
-Chaque réponse comptée d’une formule qui a un plafond du jour le dit dans trois en-têtes à lui :
+Chaque réponse comptée d’une formule qui a ces plafonds les dit, trois en-têtes pour le jour et trois pour le mois :
 
 | En-tête | Sens |
 | --- | --- |
 | `x-daily-limit` | Le plafond d’appels du jour de la formule. |
 | `x-daily-remaining` | Les appels qui restent aujourd’hui. |
 | `x-daily-reset` | Le minuit de Paris suivant, en secondes depuis 1970. |
+| `x-monthly-limit` | Le plafond d’appels du mois de la formule. |
+| `x-monthly-remaining` | Les appels qui restent ce mois-ci. |
+| `x-monthly-reset` | Le 1er du mois suivant à minuit, heure de Paris, en secondes depuis 1970. |
 
 - Heure atteinte : 429 `rate_limited`, avec retry-after jusqu’à la fin de l’heure et upgradeUrl, l’adresse de la page Offre.
-- Jour atteint : 429 `quota_exceeded`, avec retry-after jusqu’à minuit et upgradeUrl. Par le serveur MCP, ces deux refus sont le résultat de l’outil.
+- Jour atteint : 429 `quota_exceeded`, avec retry-after jusqu’à minuit et upgradeUrl.
+- Mois atteint : 429 `quota_exceeded`, avec limite « appelsMois », retry-after jusqu’au 1er du mois suivant et upgradeUrl. Par le serveur MCP, ces trois refus sont le résultat de l’outil.
 - Ces plafonds ne se relèvent qu’en changeant de formule, sur la page Offre de la console : `https://console.messagingme.app/offre`
 
 <a id="quotas"></a>

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { estClientOpenai, iaDuClient } from '../oauth/clients';
 import type { PreHandler } from '../auth/middleware';
-import { traiterMessage, erreurDeParsing, lotRefuse, refusDuPlafondDuJour, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
+import { traiterMessage, erreurDeParsing, lotRefuse, refusDuPlafondDuJour, plafondQuiRefuse, VERSION_PROTOCOLE, type ContexteMcp } from '../mcp/serveur';
 import { OUTILS, type DepsMcp } from '../mcp/outils';
 import { cleIdDe, compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { adresseDeLHote, enTeteWwwAuthenticate, type AdressesOauth } from '../oauth/metadonnees';
@@ -108,12 +108,12 @@ export function registerMcp(
     const parole = await paroleDe(tenantId);
     const { personne } = ctx;
     const dUneAgence = personne !== null && (await deps.offres.offreDe(tenantId)).agence?.role === 'agence';
-    // 🔴 Le plafond du jour, ou de l'heure, atteint : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en
+    // 🔴 Le plafond du mois, du jour ou de l'heure atteint : la garde a laissé passer l'appel pour qu'il soit refusé ICI, en
     // résultat d'outil que l'assistant redit, avant tout outil et avant le détour d'une agence. La parole d'un marchand
-    // s'y applique ensuite.
-    const duJour = req.plafondDuJour;
-    const brute = duJour != null && duJour.refuse !== null
-      ? refusDuPlafondDuJour(corps, duJour, ctx.sansVente === true)
+    // s'y applique ensuite. Seuls passent les outils qui servent à en sortir (`OUTILS_OUVERTS_AU_PLAFOND`).
+    const plein = plafondQuiRefuse(req.plafondDuJour, outil);
+    const brute = plein !== null
+      ? refusDuPlafondDuJour(corps, plein, ctx.sansVente === true)
       : dUneAgence ? await traiterPourUneAgence(deps, agence, { ...ctx, personne }, corps) : await traiterMessage(deps, ctx, corps);
     const reponse = parole === null ? brute : reponseDuMarchand(corps, brute, parole);
     // Notification : rien à répondre. 202 avec un corps vide, pas un 200 avec `null`, qu'un client lirait

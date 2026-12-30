@@ -21,7 +21,8 @@ import { ENDPOINTS, type Droit } from '@/lib/api-doc-endpoints';
  */
 /** Le jour où le plafond d'appels du jour s'applique, écrit dans la langue lue : « 29 décembre 2026 », « 29 December 2026 ». */
 const jourLisible = (jour: string, langue: 'fr' | 'en'): string =>
-  new Date(`${jour}T12:00:00Z`).toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  new Date(`${jour}T12:00:00Z`).toLocaleDateString(langue === 'fr' ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .replace(/^1 /, langue === 'fr' ? '1er ' : '1 ');
 
 export default function ApiReferencePage() {
   return <CadreDoc page="reference">{() => <Reference />}</CadreDoc>;
@@ -108,33 +109,38 @@ function Reference() {
           <li>{t('Au dépassement :', 'On overflow:')}{' '}<Refus c="rate_limited" />{t('. Un appel refusé ne compte pas.', '. A refused call does not count.')}</li>
           <li>{t('Clé inconnue (401) : aucun de ces en-têtes.', 'Unknown key (401): none of these headers.')}</li>
         </Liste>
-        <p id="plafond-du-jour">{t(`À partir du ${jourLisible(BORNES.plafondJourDesLe, 'fr')}, les formules Free et Solo ont un plafond d’appels par heure et un plafond par JOUR :`, `From ${jourLisible(BORNES.plafondJourDesLe, 'en')}, the Free and Solo plans have an hourly cap and a DAILY cap on calls:`)}</p>
+        <p id="plafond-du-jour">{t(`Les formules Free et Solo ont un plafond d’appels par heure, un par JOUR et, à partir du ${jourLisible(BORNES.plafondMoisDesLe, 'fr')}, un par MOIS :`, `The Free and Solo plans have an hourly cap, a DAILY cap and, from ${jourLisible(BORNES.plafondMoisDesLe, 'en')}, a MONTHLY cap on calls:`)}</p>
         <Tableau
-          entetes={[t('Formule', 'Plan'), t('Appels par heure', 'Calls per hour'), t('Appels par jour', 'Calls per day')]}
+          entetes={[t('Formule', 'Plan'), t('Appels par heure', 'Calls per hour'), t('Appels par jour', 'Calls per day'), t('Appels par mois', 'Calls per month')]}
           lignes={[
-            { cle: 'free', cellules: ['Free', String(BORNES.appelsHeureFree), String(BORNES.appelsJourFree)] },
-            { cle: 'solo', cellules: ['Solo', String(BORNES.appelsHeureSolo), String(BORNES.appelsJourSolo)] },
-            { cle: 'pro', cellules: ['Pro', String(BORNES.appelsHeurePro), t('Aucun plafond par jour', 'No daily cap')] },
-            { cle: 'business', cellules: [t('Business, Entreprise', 'Business, Enterprise'), t('Selon l’offre', 'Set by the plan'), t('Aucun plafond par jour', 'No daily cap')] },
+            { cle: 'free', cellules: ['Free', String(BORNES.appelsHeureFree), String(BORNES.appelsJourFree), String(BORNES.appelsMoisFree)] },
+            { cle: 'solo', cellules: ['Solo', String(BORNES.appelsHeureSolo), String(BORNES.appelsJourSolo), String(BORNES.appelsMoisSolo)] },
+            { cle: 'pro', cellules: ['Pro', String(BORNES.appelsHeurePro), t('Aucun plafond par jour', 'No daily cap'), t('Aucun plafond par mois', 'No monthly cap')] },
+            { cle: 'business', cellules: [t('Business, Entreprise', 'Business, Enterprise'), t('Selon l’offre', 'Set by the plan'), t('Aucun plafond par jour', 'No daily cap'), t('Aucun plafond par mois', 'No monthly cap')] },
           ]}
         />
         <Liste>
           <li>{t('Ils comptent chaque appel de /v1 et chaque appel d’outil du serveur MCP, toutes clés de l’espace confondues.', 'They count every /v1 call and every MCP server tool call, across all the workspace’s keys.')}</li>
-          <li>{t('L’heure se remet à zéro à l’heure pleine, le jour à minuit, heure de Paris.', 'The hour resets on the hour, the day at midnight, Paris time.')}</li>
+          <li>{t('L’heure se remet à zéro à l’heure pleine, le jour à minuit et le mois le 1er à minuit, heure de Paris.', 'The hour resets on the hour, the day at midnight and the month at midnight on the 1st, Paris time.')}</li>
+          <li>{t('Un appel refusé ne compte pas dans le mois.', 'A refused call does not count towards the month.')}</li>
           <li>{t(`Un espace créé depuis moins de 24 heures garde ${BORNES.appelsHeurePremierJour} appels par heure ; son plafond du jour s’applique dès sa création.`, `A workspace created less than 24 hours ago keeps ${BORNES.appelsHeurePremierJour} calls per hour; its daily cap applies from its creation.`)}</li>
         </Liste>
-        <p>{t('Chaque réponse comptée d’une formule qui a un plafond du jour le dit dans trois en-têtes à lui :', 'Every counted response of a plan with a daily cap says it in three headers of its own:')}</p>
+        <p>{t('Chaque réponse comptée d’une formule qui a ces plafonds les dit, trois en-têtes pour le jour et trois pour le mois :', 'Every counted response of a plan with these caps says them, three headers for the day and three for the month:')}</p>
         <Tableau
           entetes={[t('En-tête', 'Header'), t('Sens', 'Meaning')]}
           lignes={[
             { cle: 'limit', cellules: [<C key="c">x-daily-limit</C>, t('Le plafond d’appels du jour de la formule.', 'The plan’s daily call cap.')] },
             { cle: 'remaining', cellules: [<C key="c">x-daily-remaining</C>, t('Les appels qui restent aujourd’hui.', 'The calls left today.')] },
             { cle: 'reset', cellules: [<C key="c">x-daily-reset</C>, t('Le minuit de Paris suivant, en secondes depuis 1970.', 'The next Paris midnight, in seconds since 1970.')] },
+            { cle: 'mois-limit', cellules: [<C key="c">x-monthly-limit</C>, t('Le plafond d’appels du mois de la formule.', 'The plan’s monthly call cap.')] },
+            { cle: 'mois-remaining', cellules: [<C key="c">x-monthly-remaining</C>, t('Les appels qui restent ce mois-ci.', 'The calls left this month.')] },
+            { cle: 'mois-reset', cellules: [<C key="c">x-monthly-reset</C>, t('Le 1er du mois suivant à minuit, heure de Paris, en secondes depuis 1970.', 'Midnight on the 1st of the next month, Paris time, in seconds since 1970.')] },
           ]}
         />
         <Liste>
           <li>{t('Heure atteinte :', 'Hourly cap reached:')}{' '}<Refus c="rate_limited" />{t(', avec retry-after jusqu’à la fin de l’heure et upgradeUrl, l’adresse de la page Offre.', ', with retry-after until the end of the hour and upgradeUrl, the address of the Plan page.')}</li>
-          <li>{t('Jour atteint :', 'Daily cap reached:')}{' '}<Refus c="quota_exceeded" />{t(', avec retry-after jusqu’à minuit et upgradeUrl. Par le serveur MCP, ces deux refus sont le résultat de l’outil.', ', with retry-after until midnight and upgradeUrl. Through the MCP server, both refusals are the tool’s result.')}</li>
+          <li>{t('Jour atteint :', 'Daily cap reached:')}{' '}<Refus c="quota_exceeded" />{t(', avec retry-after jusqu’à minuit et upgradeUrl.', ', with retry-after until midnight and upgradeUrl.')}</li>
+          <li>{t('Mois atteint :', 'Monthly cap reached:')}{' '}<Refus c="quota_exceeded" />{t(', avec limite « appelsMois », retry-after jusqu’au 1er du mois suivant et upgradeUrl. Par le serveur MCP, ces trois refus sont le résultat de l’outil.', ', with limite “appelsMois”, retry-after until the 1st of the next month and upgradeUrl. Through the MCP server, these three refusals are the tool’s result.')}</li>
           <li>{t('Ces plafonds ne se relèvent qu’en changeant de formule, sur la page Offre de la console :', 'These caps are only raised by changing plan, on the console’s Plan page:')}{' '}<C>https://console.messagingme.app/offre</C></li>
         </Liste>
         <p id="quotas">{t('En plus du débit, des quotas QUOTIDIENS par espace comptent le travail DEMANDÉ (un destinataire écarté ensuite compte quand même), en trois familles qui se comptent à part :', 'On top of the rate limit, DAILY quotas per workspace count the work REQUESTED (a recipient skipped later still counts), in three families counted separately:')}</p>

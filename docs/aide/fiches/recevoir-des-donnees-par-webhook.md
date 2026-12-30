@@ -2,7 +2,7 @@
 description: Recevoir les données de Make, n8n, Zapier ou d’un formulaire par un webhook entrant : l’adresse, l’essai, où va chaque valeur, le contact.
 ecran: webhooks
 source_section: Webhooks entrants (menu Tools)
-source_empreinte: d96492
+source_empreinte: f78431
 publique: oui
 comment_faire: oui
 rubrique: parler-aux-clients
@@ -51,5 +51,5 @@ contacts est créée, et « Si vous créez des contacts via webhook, sont-ils op
 - Le contact n'a pas forcément écrit récemment : le scénario doit commencer par un modèle approuvé.
 - Votre outil ne reçoit jamais d'erreur pour un refus : la réponse dit ce qui s'est passé (contact créé ou retrouvé,
   champs écrits, scénario lancé ou non).
-- Chaque appel compte dans les appels par heure de votre formule, avec ceux de l'API. Au-delà, votre outil reçoit une
-  erreur 429 : rien n'a été écrit, il peut renvoyer l'appel à l'heure suivante.
+- Chaque appel compte dans les limites d'appels de votre formule, avec ceux de l'API. Au-delà, votre outil reçoit une
+  erreur 429 : rien n'a été écrit, et la réponse dit quand renvoyer l'appel (en-tête Retry-After).

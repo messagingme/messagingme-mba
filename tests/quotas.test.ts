@@ -272,9 +272,9 @@ describe('câblage des quotas', () => {
     const lire = (role: string | null) => limitesApiDesOffres({
       offreDe: async () => ({ droits: DROITS.base, agence: role === null ? null : { role } }),
     }).limitesApi('t1');
-    const { appelsMinute, appelsHeure, appelsJour } = DROITS.business.limites;
+    const { appelsMinute, appelsHeure, appelsJour, appelsMois } = DROITS.business.limites;
     // `compte` : un espace seul est son propre compte (lot 2 des comptes).
-    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure, appelsJour, creeLe: null, compte: 't1' });
+    expect(await lire('agence')).toEqual({ ...DROITS.base.limites, appelsMinute, appelsHeure, appelsJour, appelsMois, creeLe: null, compte: 't1' });
     expect(await lire('marchand')).toEqual({ ...DROITS.base.limites, creeLe: null, compte: 't1' });
     expect(await lire(null)).toEqual({ ...DROITS.base.limites, creeLe: null, compte: 't1' });
   });

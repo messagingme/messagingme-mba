@@ -59,15 +59,15 @@ describe('la source', () => {
     const fr = (n: number) => n.toLocaleString('fr-FR').replace(/\u202f/g, ' ');
     const en = (n: number) => n.toLocaleString('en-US');
     const { base, solo, pro } = DROITS;
-    expect(e.reponse.fr).toContain(`En formule Free, ${fr(base.limites.appelsHeure!)} appels par heure et ${fr(base.limites.appelsJour!)} par jour`);
-    expect(e.reponse.fr).toContain(`en formule Solo, ${fr(solo.limites.appelsHeure!)} par heure et ${fr(solo.limites.appelsJour!)} par jour`);
-    expect(e.reponse.fr).toContain(`en formule Pro, ${fr(pro.limites.appelsHeure!)} par heure, sans plafond par jour`);
-    expect(e.reponse.en).toContain(`On Free, ${en(base.limites.appelsHeure!)} calls an hour and ${en(base.limites.appelsJour!)} a day`);
-    expect(e.reponse.en).toContain(`on Solo, ${en(solo.limites.appelsHeure!)} an hour and ${en(solo.limites.appelsJour!)} a day`);
+    expect(e.reponse.fr).toContain(`En formule Free, ${fr(base.limites.appelsHeure!)} appels par heure, ${fr(base.limites.appelsJour!)} par jour et ${fr(base.limites.appelsMois!)} par mois`);
+    expect(e.reponse.fr).toContain(`en formule Solo, ${fr(solo.limites.appelsHeure!)} par heure, ${fr(solo.limites.appelsJour!)} par jour et ${fr(solo.limites.appelsMois!)} par mois`);
+    expect(e.reponse.fr).toContain(`en formule Pro, ${fr(pro.limites.appelsHeure!)} par heure, sans plafond par jour ni par mois`);
+    expect(e.reponse.en).toContain(`On Free, ${en(base.limites.appelsHeure!)} calls an hour, ${en(base.limites.appelsJour!)} a day and ${en(base.limites.appelsMois!)} a month`);
+    expect(e.reponse.en).toContain(`on Solo, ${en(solo.limites.appelsHeure!)} an hour, ${en(solo.limites.appelsJour!)} a day and ${en(solo.limites.appelsMois!)} a month`);
     // « Sans plafond par jour » ne se dit du Pro que si la grille n'en pose aucun.
-    expect(pro.limites.appelsJour).toBeNull();
-    expect(e.reponse.fr).toMatch(/à partir du 29 décembre 2026/);
-    expect(e.reponse.en).toMatch(/from 29 December 2026/);
+    expect([pro.limites.appelsJour, pro.limites.appelsMois]).toEqual([null, null]);
+    expect(e.reponse.fr).toContain('Le plafond par mois s’applique à partir du 1er janvier 2027.');
+    expect(e.reponse.en).toContain('The monthly limit applies from 1 January 2027.');
     // 🔴 Décision de Julien du 2026-12-27 : la limite, quand elle repart, la formule payante. Rien qui aide à s'en passer.
     for (const texte of [e.reponse.fr, e.reponse.en]) {
       expect(texte).not.toMatch(/webhook|wait_for_messages|list_conversations|moins souvent|less often|écrivez|contact us|sur demande|on request|boucle|loop/i);

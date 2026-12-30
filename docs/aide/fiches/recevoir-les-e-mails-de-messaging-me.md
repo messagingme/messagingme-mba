@@ -26,7 +26,9 @@ avant sa libération, sa libération, et la suite du numéro quand votre offre P
 de passer en Pro. Au-delà de votre limite de contacts (au retour en formule Free après la formule Pro, par exemple), une alerte vous
 dit combien en supprimer pour y revenir, en le demandant à Claude. Toujours en offre Free, quand au moins cinq conversations s'effacent dans
 les sept jours, un e-mail vous le dit avant, une fois tous les trente jours au plus : l'offre Pro les garde 60 jours, et rien
-n'est effacé dans l'application WhatsApp de votre téléphone. Quand votre espace Free, Pro ou Business est plein
+n'est effacé dans l'application WhatsApp de votre téléphone. En offres Free et Solo, 80 % puis 100 % de vos appels (l'API
+et votre assistant IA), pour la limite du jour et pour celle du mois : l'e-mail dit quand elle repart et quelle offre la
+relève. Quand votre espace Free, Pro ou Business est plein
 et qu'un nouveau client vous écrit, un e-mail vous dit que son message n'est pas entré, une fois par jour au plus. En
 offres Pro et Business, 80 % puis 100 % de vos contacts, ceux qui vous ont écrit les premiers compris : l'alerte du Pro
 renvoie au Business ; celle du Business, comme l'e-mail de son espace plein, propose d'ajouter 1 000 contacts pour 20 € HT

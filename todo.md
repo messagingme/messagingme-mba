@@ -124,8 +124,19 @@ Plan `docs/superpowers/plans/2026-12-27-plafond-appels-jour.md`, lot 1.
 - **Du code de transition, à retirer après le 2026-12-29** : `APPELS_HEURE_AVANT_LA_DATE` et sa branche dans
   `plancherDeLHeure`, `plafondDuJourEnVigueur` et `PLAFOND_JOUR_DES_LE`, les branches « avant la date » de
   `PlafondEspace.consommer` (l'état `desLe`) et de `lignePlafondDuJour` (« À partir du… »), `appelsDuJourEnVigueur`
-  (qui redevient `appelsDuJour`), les tests « avant la date », et dans la doc publique `BORNES.plafondJourDesLe` et la
-  phrase « À partir du 29 décembre 2026 » (`web/app/developers/api/reference/page.tsx`, puis `npm run doc:md`).
+  (qui redevient `appelsDuJour`), et les tests « avant la date ».
+- **La même transition pour le MOIS, à retirer après le 2027-01-01** (2026-12-30) : `plafondDuMoisEnVigueur`,
+  `PLAFOND_MOIS_DES_LE` et `appelsDuMoisEnVigueur` (`src/auth/plafond-mois.ts`), les phrases « à partir du 1er janvier
+  2027 » de la FAQ (`src/aide/faq.ts`, puis `plugin:generer`, `vitrine:aide`, `vitrine:cas`, `vitrine:langues`) et de la doc
+  (`BORNES.plafondMoisDesLe`, puis `npm run doc:md`), et le modèle `annonce_plafond_appels_mois` une fois envoyé.
+- 🟡 **Le plafond du mois, les jaunes de sa relecture** (2026-12-30) : mois plein, l'heure et le jour se remplissent encore des
+  appels refusés, donc une boucle finit par lire « l'heure » ou « minuit » alors que tout attend le 1er ; le 1er juste après
+  minuit, un espace au mois clos plein peut recevoir l'e-mail de l'heure pour celle de 23 h ; `retry-after` du mois dépasse ce
+  qu'un `setTimeout` de Node accepte (`sdk/README.md` conseille d'attendre `retryAfter` sans le dire) ; `exposedHeaders` du
+  CORS ne liste ni `x-daily-*` ni `x-monthly-*` ; l'exemple « rappels de rendez-vous » (`web/lib/exemples-code.ts`) commente
+  `quota_exceeded` comme le seul quota du jour.
+- 🟡 **Un Solo qui redescend en Free au milieu du mois, au-dessus de 10 000 appels, attend le 1er** (2026-12-30) : la règle
+  du quota de modèles du mois. À revoir si un client la rencontre.
 - **L'onglet « Appels » de `/ops`, les jaunes de sa relecture** (2026-12-27, `src/ops/appels.ts`) :
   - l'historique se juge avec l'offre et le réglage d'AUJOURD'HUI : après un changement d'offre, les jours et les heures
     d'avant se lisent contre les plafonds de la nouvelle ;

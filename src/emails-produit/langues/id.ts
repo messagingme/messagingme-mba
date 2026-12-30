@@ -406,6 +406,51 @@ export const ID: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Lihat paket',
     },
+    annonce_plafond_appels_mois: {
+      sujet: 'Mulai {{date}}, {{limite_mois}} panggilan per bulan di paket Free',
+      corps: [
+        'Halo,',
+        'Mulai {{date}}, paket Free mengizinkan {{limite_mois}} panggilan ke API kami per bulan. Di atas batas itu, panggilan akan ditolak sampai tanggal 1 bulan berikutnya. Batas per jam dan per hari tidak berubah.',
+        'Agar tetap berjalan tanpa gangguan, paket Solo mengizinkan {{limite_mois_solo}} panggilan per bulan, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian maupun bulanan, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_mois_80: {
+      sujet: 'Anda telah memakai 80 % panggilan bulan ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah memakai 80 % dari {{limite_mois}} panggilan API yang diizinkan paket Free per bulan. Di atas batas itu, panggilan akan ditolak sampai tanggal 1 bulan depan.',
+        'Paket Solo mengizinkan {{limite_mois_solo}} panggilan per bulan, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian maupun bulanan, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_mois_100: {
+      sujet: 'Ruang kerja Anda telah mencapai batas panggilan bulan ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah mencapai {{limite_mois}} panggilan API yang diizinkan paket Free per bulan. Panggilan ditolak sampai tanggal 1 bulan depan.',
+        'Paket Solo mengizinkan {{limite_mois_solo}} panggilan per bulan, seharga {{prix_solo}} belum termasuk PPN per bulan. Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian maupun bulanan, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Beralih ke Solo',
+    },
+    limite_appels_mois_solo_80: {
+      sujet: 'Anda telah memakai 80 % panggilan bulan ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah memakai 80 % dari {{limite_mois}} panggilan API yang diizinkan paket Solo per bulan. Di atas batas itu, panggilan akan ditolak sampai tanggal 1 bulan depan.',
+        'Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian maupun bulanan, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Lihat paket',
+    },
+    limite_appels_mois_solo_100: {
+      sujet: 'Ruang kerja Anda telah mencapai batas panggilan bulan ini',
+      corps: [
+        'Halo,',
+        'Ruang kerja {{espace}} telah mencapai {{limite_mois}} panggilan API yang diizinkan paket Solo per bulan. Panggilan ditolak sampai tanggal 1 bulan depan.',
+        'Paket Pro mengizinkan {{limite_heure_pro}} panggilan per jam, tanpa batas harian maupun bulanan, seharga {{prix_pro}} belum termasuk PPN per bulan.',
+      ].join('\n\n'),
+      bouton: 'Lihat paket',
+    },
     conversations_bientot_effacees: {
       sujet: '{{conversations}} percakapan akan dihapus dari Messaging Me dalam {{horizon}} hari',
       corps: [

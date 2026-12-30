@@ -130,7 +130,7 @@ async function monter(page: Page, locale: Locale): Promise<{ laisser: () => void
   const { grille } = OFFRE_PRO;
   const offre = {
     ...OFFRE_PRO, offre: 'solo', usage: { envoisModelesMois: 86, contacts: 214, automations: 2, membres: 1 },
-    limites: { ...grille.free.limites, contacts: 250, commissionPct: 50, badge: false, appelsHeure: 250, appelsJour: 5000, numeros: 2 },
+    limites: { ...grille.free.limites, contacts: 250, commissionPct: 50, badge: false, appelsHeure: 250, appelsJour: 5000, appelsMois: 50_000, numeros: 2 },
   };
 
   await langue(page, locale);

@@ -8,7 +8,7 @@ import type { Locale } from '@/lib/locale';
 import { Squelette } from '@/components/Squelette';
 import { MbaNotice } from '@/components/MbaNotice';
 import { nomOffreLue } from '@/lib/ops-offre';
-import { JOURS_PLEINS_APPELS, aAtteintUnPlafond, type LigneAppels, type VueAppels } from '@/lib/partage/appels';
+import { JOURS_PLEINS_APPELS, aAtteintUnPlafond, moisAuPlafond, type LigneAppels, type VueAppels } from '@/lib/partage/appels';
 
 /**
  * L'ONGLET « APPELS » DE `/ops` (demande de Julien du 2026-12-27, plan
@@ -70,11 +70,12 @@ export function OpsAppels({ jeton, onPerdue }: { jeton: string; onPerdue: () => 
       )}
 
       <div className="overflow-x-auto rounded-carte border border-ink-200 bg-white">
-        <table className="w-full min-w-[980px] text-sm" data-testid="ops-appels-table">
+        <table className="w-full min-w-[1080px] text-sm" data-testid="ops-appels-table">
           <thead>
             <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
               <th className="px-4 py-3 font-medium">{t('Espace', 'Workspace')}</th>
               <th className="px-3 py-3 text-right font-medium">{t('Aujourd’hui', 'Today')}</th>
+              <th className="px-3 py-3 text-right font-medium">{t('Ce mois-ci', 'This month')}</th>
               <th className="px-3 py-3 text-right font-medium">{t('Moyenne par jour', 'Daily average')}</th>
               <th className="px-3 py-3 text-right font-medium">{t('Pic sur une heure', 'Hourly peak')}</th>
               <th className="px-3 py-3 font-medium">{t('Plafonds', 'Limits')}</th>
@@ -83,7 +84,7 @@ export function OpsAppels({ jeton, onPerdue }: { jeton: string; onPerdue: () => 
           </thead>
           <tbody className="divide-y divide-ink-100">
             {vue.espaces.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-xs text-ink-500" data-testid="ops-appels-vide">
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-xs text-ink-500" data-testid="ops-appels-vide">
                 {t(
                   'Aucun appel compté sur cette fenêtre. Les chiffres s’accumulent depuis le déploiement du suivi.',
                   'No call counted in this window. The figures build up from the day tracking was deployed.',
@@ -118,6 +119,9 @@ function Ligne({ l }: { l: LigneAppels }) {
         <div className="text-xs text-ink-500">{l.code} · {nomOffreLue(l.offre, t)}</div>
       </td>
       <td className="px-3 py-3 text-right tabular-nums text-ink-900">{nombre(l.aujourdhui, locale)}</td>
+      <td className="px-3 py-3 text-right tabular-nums text-ink-900" data-testid={`ops-appels-mois-${l.code}`}>
+        {l.ceMois == null ? <span className="text-xs text-ink-500">{t('sans plafond', 'no limit')}</span> : nombre(l.ceMois, locale)}
+      </td>
       <td className="px-3 py-3 text-right tabular-nums text-ink-900">
         {l.moyenneJour === null ? <span className="text-xs text-ink-500">{t('pas encore de jour plein', 'no full day yet')}</span> : (
           <>
@@ -133,11 +137,13 @@ function Ligne({ l }: { l: LigneAppels }) {
       <td className="px-3 py-3 text-xs text-ink-700">
         <div>{l.plafondHeure === null ? t('aucun par heure', 'none per hour') : t(`${nombre(l.plafondHeure, locale)} par heure`, `${nombre(l.plafondHeure, locale)} an hour`)}</div>
         <div>{l.plafondJour === null ? t('aucun par jour', 'none per day') : t(`${nombre(l.plafondJour, locale)} par jour`, `${nombre(l.plafondJour, locale)} a day`)}</div>
+        {l.plafondMois != null && <div>{t(`${nombre(l.plafondMois, locale)} par mois`, `${nombre(l.plafondMois, locale)} a month`)}</div>}
       </td>
       <td className="px-3 py-3 text-xs">
         {atteint ? (
           <span className="font-semibold text-alerte-800" data-testid="ops-appels-atteint">
             {[
+              moisAuPlafond(l) ? t('le mois', 'the month') : null,
               l.joursAuPlafond > 0 ? t(`${l.joursAuPlafond} jour(s)`, `${l.joursAuPlafond} day(s)`) : null,
               l.heuresAuPlafond > 0 ? t(`${l.heuresAuPlafond} heure(s)`, `${l.heuresAuPlafond} hour(s)`) : null,
             ].filter((x) => x !== null).join(' · ')}

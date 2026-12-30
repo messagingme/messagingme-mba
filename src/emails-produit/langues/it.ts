@@ -406,6 +406,51 @@ export const IT: TraductionsEmails = {
       ].join('\n\n'),
       bouton: 'Vedi i piani',
     },
+    annonce_plafond_appels_mois: {
+      sujet: 'Dal {{date}}, {{limite_mois}} chiamate al mese nel piano Free',
+      corps: [
+        'Buongiorno,',
+        'Dal {{date}}, il piano Free consente {{limite_mois}} chiamate alla nostra API al mese. Oltre questo limite, le chiamate saranno rifiutate fino al giorno 1 del mese successivo. I limiti orari e giornalieri non cambiano.',
+        'Per continuare senza interruzioni, il piano Solo consente {{limite_mois_solo}} chiamate al mese, a {{prix_solo}} al mese, IVA esclusa. Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero né mensile, a {{prix_pro}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Passa a Solo',
+    },
+    limite_appels_mois_80: {
+      sujet: 'Ha usato l’80 % delle chiamate del mese',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha usato l’80 % delle {{limite_mois}} chiamate all’API consentite ogni mese dal piano Free. Oltre questo limite, le chiamate saranno rifiutate fino al giorno 1 del mese prossimo.',
+        'Il piano Solo ne consente {{limite_mois_solo}} al mese, a {{prix_solo}} al mese, IVA esclusa. Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero né mensile, a {{prix_pro}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Passa a Solo',
+    },
+    limite_appels_mois_100: {
+      sujet: 'Il suo spazio ha raggiunto il limite di chiamate del mese',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha raggiunto le {{limite_mois}} chiamate all’API consentite ogni mese dal piano Free. Le chiamate vengono rifiutate fino al giorno 1 del mese prossimo.',
+        'Il piano Solo ne consente {{limite_mois_solo}} al mese, a {{prix_solo}} al mese, IVA esclusa. Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero né mensile, a {{prix_pro}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Passa a Solo',
+    },
+    limite_appels_mois_solo_80: {
+      sujet: 'Ha usato l’80 % delle chiamate del mese',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha usato l’80 % delle {{limite_mois}} chiamate all’API consentite ogni mese dal piano Solo. Oltre questo limite, le chiamate saranno rifiutate fino al giorno 1 del mese prossimo.',
+        'Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero né mensile, a {{prix_pro}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Vedi i piani',
+    },
+    limite_appels_mois_solo_100: {
+      sujet: 'Il suo spazio ha raggiunto il limite di chiamate del mese',
+      corps: [
+        'Buongiorno,',
+        'Lo spazio {{espace}} ha raggiunto le {{limite_mois}} chiamate all’API consentite ogni mese dal piano Solo. Le chiamate vengono rifiutate fino al giorno 1 del mese prossimo.',
+        'Il piano Pro ne consente {{limite_heure_pro}} all’ora, senza limite giornaliero né mensile, a {{prix_pro}} al mese, IVA esclusa.',
+      ].join('\n\n'),
+      bouton: 'Vedi i piani',
+    },
     conversations_bientot_effacees: {
       sujet: '{{conversations}} conversazioni verranno cancellate da Messaging Me entro {{horizon}} giorni',
       corps: [

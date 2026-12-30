@@ -6,9 +6,10 @@ import { CompteurDebitMemoire } from '../src/db/debit.memoire';
 import type { CompteurDebit } from '../src/db/debit';
 import { FENETRE_HEURE_MS, PlafondEspace, SANS_REGLAGE, type PlafondsAppelsParDefaut, type ReglagePlafondApi } from '../src/auth/plafond-espace';
 import { GARDER_HEURE_MS, PREFIXE_APPELS, PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS, comptageDuJour } from '../src/auth/plafond-jour';
+import { PREFIXE_MOIS_D_APPELS, comptageDuMois } from '../src/auth/plafond-mois';
 import { DROITS, appelsHorsVente, type Offre } from '../src/offres/offres';
 import type { OffreEspace } from '../src/offres/offre.pg';
-import { PERIODE_BALAYAGE_APPELS_MS, SEUIL_HEURE_A_LIRE, SEUIL_JOUR_A_LIRE, balayerAppels, type DepsAppels } from '../src/emails-produit/appels';
+import { PERIODE_BALAYAGE_APPELS_MS, SEUIL_HEURE_A_LIRE, SEUIL_JOUR_A_LIRE, SEUIL_MOIS_A_LIRE, balayerAppels, type DepsAppels } from '../src/emails-produit/appels';
 import type { Emission } from '../src/emails-produit/emission';
 import { modeleDe } from '../src/emails-produit/catalogue';
 import { rendre } from '../src/emails-produit/rendu';
@@ -79,7 +80,9 @@ function banc(o: { depart?: number; offres?: Record<string, OffreEspace>; reglag
   const jour = (t: string, n: number) => compteur.compter([{ ...comptageDuJour(PREFIXE_APPELS, t, h.now()).comptage, pas: n }]);
   /** Pose `n` appels dans l'heure en cours de l'espace, sous la clé que le plafond écrit. */
   const heure = (t: string, n: number) => compteur.compter([{ cle: `${PREFIXE_HEURES_D_APPELS}${t}`, dureeMs: FENETRE_HEURE_MS, max: null, pas: n, garderMs: GARDER_HEURE_MS }]);
-  return { d, h, compteur, emissions, reservees, telegrams, offresLues, prefixes, jour, heure };
+  /** Pose `n` appels dans le mois de l'espace, sous la clé que le plafond écrit. */
+  const mois = (t: string, n: number) => compteur.compter([{ ...comptageDuMois(t, h.now()), pas: n }]);
+  return { d, h, compteur, emissions, reservees, telegrams, offresLues, prefixes, jour, heure, mois };
 }
 
 function fauxReply(): FastifyReply {
@@ -225,6 +228,74 @@ describe('le jour atteint, et ses 80 %', () => {
   });
 });
 
+describe('le MOIS (décision du 2026-12-30)', () => {
+  const JANVIER = Date.UTC(2027, 0, 10, 11, 0, 0);
+
+  it('🔴 80 % puis atteint : un e-mail chacun par mois, le Telegram au second seulement, et tout repart au mois suivant', async () => {
+    const b = banc({ depart: JANVIER });
+    await b.mois(A, 7_999);
+    await balayerAppels(b.d);
+    expect(b.emissions).toEqual([]);
+    await b.mois(A, 1);
+    await balayerAppels(b.d);
+    const valeurs = { limite_mois: '10\u202f000', limite_mois_solo: '50\u202f000', limite_heure_pro: '1\u202f000', lien_offre: PAGE };
+    expect(b.emissions).toEqual([{ cle: 'limite_appels_mois_80', tenantId: A, occasion: 'mois:2027-01', a: 'admins', valeurs }]);
+    expect(b.telegrams).toEqual([]);
+    await b.mois(A, 2_400);
+    await balayerAppels(b.d);
+    await balayerAppels(b.d);
+    expect(b.reservees).toEqual([`limite_appels_mois_80|${A}|mois:2027-01`, `limite_appels_mois_100|${A}|mois:2027-01`]);
+    expect(b.emissions[1]).toMatchObject({ cle: 'limite_appels_mois_100', valeurs });
+    expect(b.telegrams).toHaveLength(1);
+    expect(b.telegrams[0]).toContain('(Free) a atteint son plafond de 10000 appels par mois');
+    // Février : la ligne de janvier, encore gardée, ne compte plus.
+    b.h.avancer(25 * JOUR_MS);
+    await b.mois(A, 10);
+    await balayerAppels(b.d);
+    expect(b.reservees).toHaveLength(2);
+    await b.mois(A, 9_990);
+    await balayerAppels(b.d);
+    expect(b.reservees.at(-1)).toBe(`limite_appels_mois_100|${A}|mois:2027-02`);
+  });
+
+  it('🔴 le mois atteint fait taire le jour et l’heure : « jusqu’à minuit » serait faux ; à 80 % du mois, ils partent encore', async () => {
+    const b = banc({ depart: JANVIER });
+    await b.mois(A, 10_000);
+    await b.jour(A, 1_000);
+    await b.heure(A, 100);
+    await b.mois(B, 8_500);
+    await b.jour(B, 1_000);
+    await balayerAppels(b.d);
+    expect(b.reservees.sort()).toEqual([
+      `limite_appels_100|${B}|jour:2027-01-10`, `limite_appels_mois_100|${A}|mois:2027-01`, `limite_appels_mois_80|${B}|mois:2027-01`,
+    ]);
+  });
+
+  it('🔴 le Solo : ses 50 000, avec son texte qui propose le Pro', async () => {
+    const b = banc({ depart: JANVIER, offres: { [A]: offreDe('solo'), [B]: offreDe('solo') } });
+    await b.mois(A, 50_000);
+    await b.mois(B, 40_000);
+    await balayerAppels(b.d);
+    const valeurs = { limite_mois: '50\u202f000', limite_heure_pro: '1\u202f000', lien_offre: PAGE };
+    expect(b.emissions.map((e) => [e.tenantId, e.cle, e.valeurs]).sort()).toEqual([[A, 'limite_appels_mois_solo_100', valeurs], [B, 'limite_appels_mois_solo_80', valeurs]]);
+  });
+
+  it('🔴 rien avant le 1er janvier 2027, rien pour un Pro ni une agence, rien avec le levier d’urgence', async () => {
+    const avant = banc();
+    await avant.mois(A, 20_000);
+    await balayerAppels(avant.d);
+    expect(avant.emissions).toEqual([]);
+    const libres = banc({ depart: JANVIER, offres: { [A]: offreDe('pro'), [B]: offreDe('base', { agence: true }) } });
+    await libres.mois(A, 60_000);
+    await libres.mois(B, 60_000);
+    await balayerAppels(libres.d);
+    expect(libres.emissions).toEqual([]);
+    const eteint = banc({ depart: JANVIER, defauts: { ...DEFAUTS, jour: 0 } });
+    await eteint.mois(A, 10_000);
+    expect(await balayerAppels(eteint.d)).toBe(0);
+  });
+});
+
 describe('ceux qui ne reçoivent rien', () => {
   it('🔴 un espace de moins de 24 heures : 500 par heure, même atteints, ne sont pas « les 100 de la Free »', async () => {
     const b = banc({ offres: { [A]: offreDe('base', { creeLe: new Date(MIDI_30 - 2 * FENETRE_HEURE_MS) }) } });
@@ -281,15 +352,16 @@ describe('ceux qui ne reçoivent rien', () => {
 });
 
 describe('ce que le balayage lit', () => {
-  it('🔴 DEUX lectures du compteur pour tous les espaces, et l’offre des seuls espaces qui approchent un seuil', async () => {
+  it('🔴 TROIS lectures du compteur pour tous les espaces, et l’offre des seuls espaces qui approchent un seuil', async () => {
     const b = banc();
     await b.jour(A, SEUIL_JOUR_A_LIRE - 1);
     await b.heure(A, SEUIL_HEURE_A_LIRE - 1);
+    await b.mois(A, SEUIL_MOIS_A_LIRE - 1);
     await b.jour(B, SEUIL_JOUR_A_LIRE);
     expect(await balayerAppels(b.d)).toBe(1);
-    expect(b.prefixes.sort()).toEqual([PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS].sort());
+    expect(b.prefixes.sort()).toEqual([PREFIXE_HEURES_D_APPELS, PREFIXE_JOURS_D_APPELS, PREFIXE_MOIS_D_APPELS].sort());
     expect(b.offresLues).toEqual([B]);
-    expect([SEUIL_JOUR_A_LIRE, SEUIL_HEURE_A_LIRE]).toEqual([800, 100]);
+    expect([SEUIL_MOIS_A_LIRE, SEUIL_JOUR_A_LIRE, SEUIL_HEURE_A_LIRE]).toEqual([8000, 800, 100]);
   });
 
   it('un espace en échec n’arrête pas les autres ; un compteur muet LÈVE, pour que la tâche le dise', async () => {
@@ -411,5 +483,53 @@ describe('les sept textes des plafonds d’appels', () => {
     expect(variables('limite_appels_solo_heure')).toEqual(['lien_offre', 'limite_heure', 'limite_heure_pro', 'prix_pro']);
     for (const cle of ['limite_appels_80', 'limite_appels_100'] as const) expect(variables(cle), cle).toEqual(['lien_offre', 'limite', 'limite_heure_pro', 'limite_solo', 'prix_pro', 'prix_solo']);
     for (const cle of ['limite_appels_solo_80', 'limite_appels_solo_100'] as const) expect(variables(cle), cle).toEqual(['lien_offre', 'limite', 'limite_heure_pro', 'prix_pro']);
+  });
+});
+
+describe('les cinq textes du plafond du MOIS', () => {
+  const valeurs = {
+    espace: 'A', date: '2027-01-01T10:00:00.000Z', limite_mois: '10 000', limite_mois_solo: '50 000', limite_heure_pro: '1 000', prix_solo: '15 €', prix_pro: '49 €', lien_offre: PAGE,
+  };
+  const CLES = ['annonce_plafond_appels_mois', 'limite_appels_mois_80', 'limite_appels_mois_100', 'limite_appels_mois_solo_80', 'limite_appels_mois_solo_100'] as const;
+
+  it('🔴 la limite, le 1er du mois, la formule suivante et son bouton, et AUCUN moyen de rester gratuit', () => {
+    for (const cle of CLES) {
+      const m = modeleDe(cle)!;
+      const solo = cle.includes('solo');
+      expect(m.categorie, cle).toBe('service');
+      for (const l of ['fr', 'en'] as const) {
+        const texte = JSON.stringify(rendre(m, m.textes[l], valeurs, l));
+        expect(texte, `${cle} ${l}`).not.toMatch(/webhook|relis|relire|re-read|polling|poll |moins souvent|less often|écrivez-nous|contact us|continuent|keep arriving|minuit|midnight/i);
+        expect(texte, `${cle} ${l}`).toMatch(/1er du mois (prochain|suivant)|1st of (next|the following) month/);
+        expect(texte, `${cle} ${l}`).not.toMatch(/\{\{|\}\}/);
+        expect(texte, `${cle} ${l}`).toContain(PAGE);
+        expect(texte, `${cle} ${l}`).toMatch(l === 'fr' ? /L’offre Pro en permet 1 000 par heure, sans plafond par jour ni par mois, pour 49\s€ HT par mois\./ : /The Pro plan allows 1 000 an hour, with no daily or monthly limit, for €49 excl\. VAT a month\./);
+        if (solo) expect(texte, `${cle} ${l}`).not.toMatch(/Free/);
+        else expect(texte, `${cle} ${l}`).toMatch(/Solo/);
+      }
+      expect(m.textes.fr.bouton?.libelle, cle).toBe(solo ? 'Voir les offres' : 'Passer en Solo');
+    }
+  });
+
+  it('🔴 l’annonce, mot pour mot', () => {
+    const m = modeleDe('annonce_plafond_appels_mois')!;
+    const r = rendre(m, m.textes.fr, valeurs, 'fr');
+    expect(r.sujet).toBe('À partir du 1er janvier 2027, 10 000 appels par mois en offre Free');
+    expect(r.text).toContain('l’offre Free permet 10 000 appels à notre API par mois. Au-delà, les appels seront refusés jusqu’au 1er du mois suivant. Les limites par heure et par jour ne changent pas.');
+    expect(r.text).toMatch(/Pour continuer sans interruption, la formule Solo permet 50 000 appels par mois, pour 15\s€ HT par mois\. L’offre Pro en permet 1 000 par heure/);
+  });
+
+  it('🔴 le balayage passe à chaque modèle toutes ses variables, sauf les prix', async () => {
+    for (const [offre, plein] of [['base', 10_000], ['solo', 50_000]] as const) {
+      const b = banc({ depart: Date.UTC(2027, 0, 10, 11, 0, 0), offres: { [A]: offreDe(offre), [B]: offreDe(offre) } });
+      await b.mois(A, plein);
+      await b.mois(B, plein * 0.8);
+      await balayerAppels(b.d);
+      expect(b.emissions).toHaveLength(2);
+      for (const e of b.emissions) {
+        const m = modeleDe(e.cle)!;
+        expect(Object.keys(e.valeurs).sort(), e.cle).toEqual(Object.entries(m.variables).filter(([, v]) => !v.prix).map(([k]) => k).sort());
+      }
+    }
   });
 });

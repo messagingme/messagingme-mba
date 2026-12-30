@@ -7,6 +7,8 @@ import {
 import {
   plafondsDAppelsEffectifs, type LecteurReglagePlafond, type PlafondsAppelsParDefaut,
 } from '../auth/plafond-espace';
+import { GARDER_MOIS_MS, PREFIXE_MOIS_D_APPELS, lireCleDuMois } from '../auth/plafond-mois';
+import { moisDeParis } from '../offres/compteurs';
 import type { SourceOffres } from '../offres/offre.pg';
 import { JOURS_PLEINS_APPELS, type LigneAppels, type VueAppels } from '../../web/lib/partage/appels';
 
@@ -14,7 +16,7 @@ import { JOURS_PLEINS_APPELS, type LigneAppels, type VueAppels } from '../../web
  * LE SUIVI DES APPELS DANS `/ops` (demande de Julien du 2026-12-27) : par espace, la moyenne par jour et le pic sur une
  * heure des appels à l'API et au MCP, lus dans les lignes que le plafond écrit et garde (`src/auth/plafond-jour.ts`).
  *
- * 🔴 DEUX LECTURES DU COMPTEUR EN TOUT, une par préfixe, jamais une par espace. Les clés se lisent sous les préfixes que
+ * 🔴 TROIS LECTURES DU COMPTEUR EN TOUT, une par préfixe, jamais une par espace. Les clés se lisent sous les préfixes que
  * le plafond exporte, jamais recopiées : `tests/ops-appels.test.ts` écrit par le vrai plafond et relit par ici.
  *
  * Lecture d'exploitation cross-espace, sans filtre `tenant_id` : sa seule autorité est la session d'exploitation.
@@ -27,6 +29,7 @@ const HEURE_MS = 3_600_000;
 export interface PlafondsDUnInstant {
   heure: number | null;
   jour: number | null;
+  mois: number | null;
 }
 
 /** Ce que la vue sait d'un espace avant de compter : qui il est, et les plafonds que le limiteur lui applique. */
@@ -38,6 +41,7 @@ export interface EspaceDesAppels {
   /** Les plafonds à l'instant de la lecture : ceux que l'écran montre. */
   plafondHeure: number | null;
   plafondJour: number | null;
+  plafondMois: number | null;
   /**
    * Les plafonds qui s'appliquaient à un instant PASSÉ de la fenêtre (`plafondsDAppelsEffectifs`, donc le plancher de
    * l'heure et la date d'application du jour). 🔴 Un jour ou une heure n'est « au plafond » que contre le plafond de CE
@@ -80,7 +84,7 @@ export function espacesDeLaFenetre(jours: readonly LigneCompteur[], heures: read
  * Un espace absent de `espaces` (supprimé depuis ses appels) n'a pas de ligne.
  */
 export function vueDesAppels(o: {
-  jours: readonly LigneCompteur[]; heures: readonly LigneCompteur[]; espaces: readonly EspaceDesAppels[]; maintenantMs: number;
+  jours: readonly LigneCompteur[]; heures: readonly LigneCompteur[]; mois: readonly LigneCompteur[]; espaces: readonly EspaceDesAppels[]; maintenantMs: number;
   plafondsDesLe: string | null; suiviEteint: boolean;
 }): VueAppels {
   const { jour, pleins, debutMs } = fenetreDesAppels(o.maintenantMs);
@@ -91,6 +95,12 @@ export function vueDesAppels(o: {
     const m = parJour.get(j.id) ?? new Map<string, number>();
     m.set(j.jour, (m.get(j.jour) ?? 0) + j.n);
     parJour.set(j.id, m);
+  }
+  const ceMois = moisDeParis(o.maintenantMs);
+  const duMois = new Map<string, number>();
+  for (const l of o.mois) {
+    const m = lireCleDuMois(l);
+    if (m && m.mois === ceMois) duMois.set(m.tenantId, (duMois.get(m.tenantId) ?? 0) + m.n);
   }
   const parHeure = new Map<string, Array<{ debutMs: number; n: number }>>();
   for (const l of o.heures) {
@@ -111,8 +121,10 @@ export function vueDesAppels(o: {
     const pic = heures.reduce<{ debutMs: number; n: number } | null>((a, b) => (a === null || b.n > a.n ? b : a), null);
     const aujourdhui = jours.get(jour) ?? 0;
     return {
-      code: e.code, nom: e.nom, offre: e.offre, plafondHeure: e.plafondHeure, plafondJour: e.plafondJour,
+      code: e.code, nom: e.nom, offre: e.offre, plafondHeure: e.plafondHeure, plafondJour: e.plafondJour, plafondMois: e.plafondMois,
       aujourdhui,
+      // Le mois n'est compté que pour un espace plafonné, dès l'application du plafond : ailleurs, inconnu plutôt que zéro.
+      ceMois: e.plafondMois === null ? null : duMois.get(e.id) ?? 0,
       moyenneJour: comptes.length === 0 ? null : Math.round(somme / comptes.length),
       joursComptes: comptes.length,
       picHeure: pic?.n ?? 0,
@@ -165,7 +177,8 @@ const EN_VOL = 4;
 export async function lireLesAppels(d: LecteurDesAppelsDeps): Promise<VueAppels> {
   const maintenantMs = (d.maintenant ?? Date.now)();
   // Un jour de marge sur ce que le compteur garde : `lister` compare à l'horloge de la base, pas à celle de la copie.
-  const [jours, heures] = await Promise.all([
+  const [mois, jours, heures] = await Promise.all([
+    d.compteur.lister(PREFIXE_MOIS_D_APPELS, GARDER_MOIS_MS),
     d.compteur.lister(PREFIXE_JOURS_D_APPELS, GARDER_JOUR_MS + 2 * JOUR_MS),
     d.compteur.lister(PREFIXE_HEURES_D_APPELS, (JOURS_PLEINS_APPELS + 1) * JOUR_MS + 2 * HEURE_MS),
   ]);
@@ -180,11 +193,11 @@ export async function lireLesAppels(d: LecteurDesAppelsDeps): Promise<VueAppels>
       // chaque heure pour dire s'ils ont atteint leur plafond.
       const plafondsLe = (instantMs: number): PlafondsDUnInstant => plafondsDAppelsEffectifs(reglage, limites, d.defauts, instantMs);
       const plafonds = plafondsLe(maintenantMs);
-      return { id: e.id.toLowerCase(), code: e.code, nom: e.nom, offre: offre.offre, plafondHeure: plafonds.heure, plafondJour: plafonds.jour, plafondsLe };
+      return { id: e.id.toLowerCase(), code: e.code, nom: e.nom, offre: offre.offre, plafondHeure: plafonds.heure, plafondJour: plafonds.jour, plafondMois: plafonds.mois, plafondsLe };
     })));
   }
   return vueDesAppels({
-    jours, heures, espaces, maintenantMs,
+    jours, heures, mois, espaces, maintenantMs,
     plafondsDesLe: plafondDuJourEnVigueur(maintenantMs) ? null : PLAFOND_JOUR_DES_LE,
     suiviEteint: d.defauts.jour === 0,
   });

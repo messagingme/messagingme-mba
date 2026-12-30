@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 15b700
+traduit_de: 36ffb8
 ---
 # Choose my plan
 
@@ -128,7 +128,7 @@ page. If an action is refused because a limit is reached, a message tells you so
 duration agreed with you. A shorter duration only applies 30 days after entering the plan (when the workspace is
 created, when your Pro ends, when you leave Business or Enterprise): changing plan deletes nothing on the spot.
 
-**Calls to the API and the MCP server.** How many you can make per hour and per day depends on the plan. The details are
+**Calls to the API and the MCP server.** How many you can make per hour, per day and per month depends on the plan. The details are
 in Developers > API documentation, on the “Authentication, limits and errors” page.
 
 ## If your workspace goes back to Free

@@ -87,9 +87,9 @@ straight to the link, which resumes where the person stopped.
    Pro trial, that number is paid, 3.50 EUR excl. tax, then deducted from the first Pro plan invoice, and not refunded
    without the Pro plan at the end of the trial). Solo is the Pro console for a single user, its number paid apart like
    on Free and with no credit line (`get_plan` gives its price; it exists only when on sale). Each plan also sets how
-   many calls to the API and to this server the workspace may make per hour and per day: when you present a plan, say
-   both figures as `get_plan` gives them for that plan (`grille.<plan>.limites.appelsHeure` and `appelsJour`, `null`
-   meaning no daily limit; `limites` alone is the current plan), never from memory. Ask only if
+   many calls to the API and to this server the workspace may make per hour, per day and per month: when you present a
+   plan, say these figures as `get_plan` gives them for that plan (`grille.<plan>.limites.appelsHeure`, `appelsJour` and
+   `appelsMois`, `null` meaning no such limit; `limites` alone is the current plan), never from memory. Ask only if
    the user has not said and the workspace is on Free. If they want Pro, call `subscribe_pro`; for Solo, the same tool
    with `formule: "solo"` (a request from the website says "Solo plan"). A workspace that never had a trial or a paid
    plan gets its free trial at once (`essai: true`): 14 days for Pro, 7 days for Solo, with no card and no payment

@@ -31,6 +31,19 @@ reçoit donnent ce prix, aucune ne disait que le sien est gratuit. La première 
 
 **Ce qui reste.** Il ne cite toujours pas la coexistence de lui-même. Interrogé dessus (un essai, avant la FAQ), il répond juste en la nommant.
 
+## 2026-12-30 : 10 000 appels par mois en Free, 50 000 en Solo, à partir du 1er janvier
+
+Décision de Julien, plan `docs/superpowers/plans/2026-12-30-plafond-appels-mois.md`. Sans migration : le compteur des débits porte une clé de plus.
+
+- **Compté après, pas avec.** Une boucle refusée 5 000 fois par jour par l'heure aurait vidé son mois en deux jours sans avoir rien obtenu : le mois ne
+  compte que les appels que les autres fenêtres laissent passer, donc dans une seconde instruction.
+- **Le rouge de la relecture : le mois comptait ses propres refus.** Une Free bloquée dix jours, puis passée en Solo, aurait lu 20 000 appels faits pour
+  10 000 servis. Borner à l'affichage ne suffisait pas, le plafond changeant avec la formule : le mois se compte désormais sous son plafond, et le
+  refus se lit sur `accepte` (plein, le compteur rend un compte inconnu, que le code prenait pour une panne).
+- **Bloqué jusqu'au 1er, il faut pouvoir payer.** Au plafond, `/mcp` refusait TOUS les outils, `subscribe_pro` compris : acceptable jusqu'à minuit, absurde
+  pour trois semaines. Quatre outils répondent désormais quel que soit le plafond (`get_plan`, `subscribe_pro`, `get_billing`, `contact_support`).
+- **Mesuré avant de poser le chiffre** : à leur rythme des 28 et 29 décembre, 12 espaces Free sur 42 passeraient les 10 000, aucun les 50 000.
+
 ## 2026-12-30 : la Free supprime 5 contacts par jour, le Solo en garde 10
 
 Décision de Julien : le plafond des suppressions de contacts du jour passe de 10 à 5 en Free ; le Solo, qui avait le même, reste à 10. Une valeur
