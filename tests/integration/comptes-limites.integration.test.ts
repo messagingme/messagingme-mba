@@ -301,6 +301,8 @@ describe.skipIf(!url)('les comptes : ce que compte un espace', () => {
     // Le principal remplit maintenant le compte à lui seul : A n'a plus rien à céder, l'inconnu est refusé (ni levée, ni entrée en trop).
     await fiches(principal, '+3361700', 1);
     expect(await business.inconnusRefuses(A, ['33699990005'])).toEqual({ waIds: new Set(['33699990005']), limite: 3 });
+    // Le chat du site ne promet donc aucune place à ce visiteur ; dans le principal, qui a de quoi céder, il en a une.
+    expect(await business.aUnePlace(A, '33699990005')).toBe(false);
     expect(await actives(principal)).toBe(3);
   });
 

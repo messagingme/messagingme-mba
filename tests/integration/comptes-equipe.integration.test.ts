@@ -7,7 +7,8 @@ import { PgAuthTokenStore } from '../../src/auth/token-store.pg';
 import { alignerEquipeDuCompte } from '../../src/comptes/equipe.pg';
 import { enTransaction } from '../../src/db/transaction';
 import { PgOffresStore } from '../../src/offres/offre.pg';
-import { PgUserStore } from '../../src/user/store.pg';
+import { EspaceAjouteError, PgUserStore } from '../../src/user/store.pg';
+import { PgMfaStore } from '../../src/auth/mfa-store.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 const JOUR = 24 * 60 * 60 * 1000;
@@ -158,5 +159,28 @@ describe.skipIf(!url)('les comptes : l’équipe du principal dans ses espaces a
     // L'usage est celui du COMPTE (lot 2), d'où qu'on le lise : deux personnes. Les deux accès tenus n'en ajoutent aucune.
     expect((await offres.usage(a)).membres).toBe(2);
     expect((await offres.usage(p.tenantId)).membres).toBe(2);
+  });
+
+  it('🔴 un numéro ajouté ne touche à aucun accès tenu par le compte, et n’invite personne : tout se fait depuis le premier numéro', async () => {
+    const p = await principal();
+    const a = await ajouter(p.tenantId);
+    const tenu = (await pool.query<{ id: string }>('select id from users where tenant_id = $1 and membre_du_compte', [a])).rows[0]!.id;
+    expect(await users.setName(a, tenu, 'Autre')).toBe('acces_du_compte');
+    expect(await users.setRole(a, tenu, 'agent')).toBe('acces_du_compte');
+    expect(await users.setDisabled(a, tenu, true)).toBe('acces_du_compte');
+    expect(await users.setDisabled(a, tenu, false)).toBe('acces_du_compte');
+    expect(await users.deleteUser(a, tenu)).toBe('acces_du_compte');
+    expect(await jetons.remplacerInvitation(a, tenu, JOUR)).toEqual({ refus: 'acces_du_compte' });
+    const mfa = new PgMfaStore(pool, randomBytes(32).toString('hex'));
+    expect(await mfa.reinitialiserDansEspace(a, tenu, [])).toBe('acces_du_compte');
+    // La liste de l'espace ajouté le marque, pour l'écran et pour l'IA.
+    expect((await users.list(a)).map((u) => u.duCompte)).toEqual([true]);
+    expect((await users.list(p.tenantId)).map((u) => u.duCompte)).toEqual([false]);
+    // Inviter depuis l'espace ajouté : refusé, rien n'est écrit. Depuis le principal : permis, et l'invité y naît.
+    await expect(users.createPending(a, adresse('invite'), 'agent')).rejects.toBeInstanceOf(EspaceAjouteError);
+    expect(await chez(a)).toHaveLength(1);
+    // 🔴 Le second facteur du chef se réinitialise depuis le PRINCIPAL : ses accès tenus dans les numéros ajoutés ne sont
+    // pas « d'autres espaces » (sinon le premier numéro ajouté enverrait toute l'équipe au support pour un téléphone perdu).
+    expect(await mfa.reinitialiserDansEspace(p.tenantId, p.userId, [])).toBe('ok');
   });
 });

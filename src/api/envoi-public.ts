@@ -26,7 +26,7 @@ import { PREFIXE_ENVOI_API, resoudreCibleRcs, schemaCibleRcs, type DepsCibleRcs 
 import { destinataireAvecVariablesInterdites, schemaVariables, type TypeDeCible } from './variables';
 import { waIdOfTarget } from '../crm/identity';
 import { recopierDocumentDonne, type DepsRecopie } from '../documents/recopie';
-import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../meta/numero-delie';
+import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU, MESSAGE_NUMERO_GELE } from '../meta/numero-delie';
 import { messageDe } from '../lib/erreur';
 import { LimiteOffreError, STATUT_REFUS_OFFRE, corpsRefusFonction, corpsRefusLimite } from '../offres/refus';
 import type { SourceOffres } from '../offres/offre.pg';
@@ -93,6 +93,11 @@ export interface DepsEnvoiPublic {
   numerosDelies: { estDelie(phoneNumberId: string): Promise<boolean> };
   /** Le numéro est-il suspendu (lot 4, l'abonnement du numéro fourni) ? La garde du point d'envoi. Requise aussi. */
   numerosSuspendus: { estSuspendu(phoneNumberId: string): Promise<boolean> };
+  /**
+   * Le gel d'un numéro (comptes à plusieurs numéros) : l'espace ajouté que la formule de son compte ne couvre plus. Requis,
+   * comme les deux gardes ci-dessus : sans lui, l'envoi d'un connecteur serait accepté, mis en pause, et partirait au dégel.
+   */
+  numerosGeles: { estGele(phoneNumberId: string): Promise<boolean> };
   /**
    * Le Crédit WhatsApp du numéro (plan du Crédit WhatsApp, lot 2) : épuisé ou inactif, aucun message ne partirait. La
    * garde de la fabrique dit pourquoi sans rien provisionner (`refusAvantEffets`). Requise, comme les deux gardes du numéro.
@@ -728,6 +733,9 @@ export async function lancerEnvoiPublic(
     }
     if (cible.ouverture !== 'rcs' && await deps.numerosSuspendus.estSuspendu(numero.phoneNumberId)) {
       return await libererEtRefuser({ statut: 409, code: 'number_suspended', message: MESSAGE_NUMERO_SUSPENDU });
+    }
+    if (cible.ouverture !== 'rcs' && await deps.numerosGeles.estGele(numero.phoneNumberId)) {
+      return await libererEtRefuser({ statut: 409, code: 'number_frozen', message: MESSAGE_NUMERO_GELE });
     }
     /**
      * Le Crédit WhatsApp épuisé ou inactif sur ce numéro : 402 `whatsapp_credit_exhausted` ou 409

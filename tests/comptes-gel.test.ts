@@ -58,3 +58,27 @@ describe('creerGelNumeros', () => {
     expect(await gelDe(offreDe('base'), 9).gel.horsOffre('e')).toBeNull();
   });
 });
+
+describe('les restes du gel et du compte (lot 2, livraison B)', () => {
+  it('🔴 le chat du site d’un espace gelé : un visiteur inconnu n’a pas de place, un contact connu garde la sienne', async () => {
+    const { creerPlaceDuVisiteur } = await import('../src/comptes/gel');
+    const lus: string[] = [];
+    const place = creerPlaceDuVisiteur({
+      gel: { horsOffre: async (t: string) => (t === 'gele' ? { limite: 'numeros' as const, max: 1, offre: 'base' as const, rang: 1 } : null) },
+      contacts: {
+        aUnePlace: async (t: string) => { lus.push(`place:${t}`); return true; },
+        sansFicheActive: async (_t: string, waIds: readonly string[]) => waIds.filter((w) => w !== 'connu'),
+      },
+    });
+    expect(await place('gele', 'inconnu')).toBe(false);
+    expect(await place('gele', 'connu')).toBe(true);
+    // Un espace servi : la règle d'avant, lue une fois.
+    expect(await place('servi', 'inconnu')).toBe(true);
+    expect(lus).toEqual(['place:servi']);
+  });
+
+  it('🔴 le serveur donne au chat du site la place qui connaît le gel', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('src/index.ts', 'utf8')).toMatch(/aUnePlace: creerPlaceDuVisiteur\(\{ gel: gelNumeros, contacts: contactStore \}\)/);
+  });
+});

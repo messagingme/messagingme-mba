@@ -3,6 +3,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgOffresStore } from '../../src/offres/offre.pg';
+import { PgEssaisStore } from '../../src/offres/essai.pg';
+import { PgAbonnementsOffreStore } from '../../src/offres/abonnements-offre.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -42,6 +44,7 @@ describe.skipIf(!url)('les comptes : l’offre d’un espace ajouté est celle d
 
   beforeAll(() => { pool = new Pool({ connectionString: url, ssl: pgSsl() }); });
   afterAll(async () => {
+    await pool.query('delete from abonnements_offre where tenant_id = any($1::uuid[])', [espaces]);
     await pool.query('delete from tenants where id = any($1::uuid[])', [espaces]);
     await pool.end();
   });
@@ -166,5 +169,30 @@ describe.skipIf(!url)('les comptes : l’offre d’un espace ajouté est celle d
     const def = (await pool.query<{ indexdef: string }>(`select indexdef from pg_indexes where indexname = 'tenants_compte_idx'`)).rows[0]?.indexdef ?? '';
     expect(def).toContain('(compte_id, compte_ajoute_le, id)');
     expect(def).toContain('WHERE (compte_id IS NOT NULL)');
+  });
+
+  it('🔴 une fois par compte : le numéro inclus est celui du principal, l’essai ne se pose pas dans un numéro ajouté, et « a déjà eu un abonnement » se lit sur le compte', async () => {
+    const principal = await espace();
+    const ajoute = await espace();
+    await abonner(principal, 'pro');
+    await ajouter(principal, ajoute);
+    const offres = new PgOffresStore(pool);
+    expect((await offres.offreDe(principal)).droits.limites.numeroInclus).toBe(true);
+    expect((await offres.offreDe(ajoute)).droits.limites.numeroInclus).toBe(false);
+    // L'essai : rien ne se pose dans le numéro ajouté (la route et l'outil l'ont refusé avant, ce qui arriverait ici lève).
+    await expect(new PgEssaisStore(pool).demarrer(ajoute, 'solo', 7)).rejects.toThrow();
+    expect((await pool.query<{ essai_formule: string | null }>('select essai_formule from tenants where id = $1', [ajoute])).rows[0]!.essai_formule).toBeNull();
+    // Un espace seul démarre le sien comme avant.
+    const seul = await espace();
+    expect((await new PgEssaisStore(pool).demarrer(seul, 'solo', 7)).pose).toBe(true);
+    // « A déjà eu un abonnement » : celui d'un numéro du compte vaut pour tout le compte, même fini.
+    const abonnements = new PgAbonnementsOffreStore(pool);
+    expect(await abonnements.dejaDansLeCompte(principal)).toBe(true);
+    expect(await abonnements.dejaDansLeCompte(ajoute)).toBe(true);
+    expect(await abonnements.dejaDansLeCompte(await espace())).toBe(false);
+    const [p2, a2] = [await espace(), await espace()];
+    await abonner(a2, 'solo', new Date('2026-01-01T00:00:00Z'));
+    await ajouter(p2, a2);
+    expect(await abonnements.dejaDansLeCompte(p2)).toBe(true);
   });
 });

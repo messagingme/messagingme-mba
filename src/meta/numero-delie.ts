@@ -1,4 +1,5 @@
 import { cacheCourt } from '../lib/cache-court';
+import type { CodeApi } from '../api/erreurs';
 
 /**
  * Le numéro délié, vu du point de passage des envois. Délier ne touche à rien chez Meta, qui accepterait nos
@@ -40,6 +41,16 @@ export const MESSAGE_NUMERO_GELE =
 
 /** Pourquoi le point d'envoi refuse un numéro : les mêmes codes que les motifs de pause d'une campagne. */
 export type MotifBlocage = 'numero_delie' | 'numero_suspendu' | 'numero_gele';
+
+/**
+ * Le code public de chaque motif (`STATUT_PAR_CODE`, 409 pour les trois), lu par les trois surfaces qui traduisent
+ * elles-mêmes un `NumeroBloqueError` (`POST /v1/messages/whatsapp`, les routes HubSpot, le gestionnaire d'erreurs de
+ * `/v1`). Tenu par le compilateur comme le texte : un motif de plus ne répond jamais avec le code d'un autre (un numéro
+ * gelé a répondu `number_suspended` tant que chaque surface écrivait sa ternaire, lot 1 des comptes).
+ */
+export const CODE_DU_BLOCAGE: Record<MotifBlocage, CodeApi> = {
+  numero_delie: 'number_unlinked', numero_suspendu: 'number_suspended', numero_gele: 'number_frozen',
+};
 
 /** Ce que l'opérateur lit, par motif : tenu par le compilateur, un motif de plus ne part jamais avec le texte d'un autre. */
 const MESSAGE_DU_BLOCAGE: Record<MotifBlocage, string> = {

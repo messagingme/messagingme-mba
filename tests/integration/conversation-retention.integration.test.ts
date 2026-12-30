@@ -208,6 +208,28 @@ describe.skipIf(!url)('rétention des conversations : la Base (Postgres)', () =>
     expect(await existe(entreprise)).toBe(true);
   });
 
+  it('🔴 comptes : un numéro ajouté ancien garde la grâce de son PRINCIPAL quand celui-ci redescend, et la sienne à son rattachement', async () => {
+    const dernier = () => espaces[espaces.length - 1]!;
+    // Le principal redescend : son Pro a fini il y a 10 jours. Son numéro ajouté, vieux de 400 jours, n'a aucune date à lui.
+    const duPrincipal = await espace('itest-ret-compte-principal', { creeIlYa: 400, proFiniIlYa: 10 });
+    const principal = dernier();
+    const duNumeroAjoute = await espace('itest-ret-compte-ajoute', { creeIlYa: 400 });
+    await pool.query("update tenants set compte_id = $1, compte_ajoute_le = now() - interval '200 days' where id = $2", [principal, dernier()]);
+    // Le témoin : un espace seul de 400 jours, en Free depuis toujours.
+    const duTemoin = await espace('itest-ret-compte-temoin', { creeIlYa: 400 });
+    // Un espace rattaché il y a 5 jours à un compte en Free depuis longtemps : 30 jours de grâce depuis son rattachement.
+    const duVieuxCompte = await espace('itest-ret-compte-vieux', { creeIlYa: 400 });
+    const vieux = dernier();
+    const duRattacheRecent = await espace('itest-ret-compte-recent', { creeIlYa: 400 });
+    await pool.query("update tenants set compte_id = $1, compte_ajoute_le = now() - interval '5 days' where id = $2", [vieux, dernier()]);
+    await new PgInboxStore(pool).purgeConversationsOlderThan(365, 100_000);
+    expect(await existe(duPrincipal)).toBe(true);
+    expect(await existe(duNumeroAjoute)).toBe(true);
+    expect(await existe(duRattacheRecent)).toBe(true);
+    expect(await existe(duTemoin)).toBe(false);
+    expect(await existe(duVieuxCompte)).toBe(false);
+  });
+
   it('🔴 spec Business : un Business purge à la durée de sa grille même quand l’instance garde 365 jours ; descendu depuis moins de 30 jours, rien ne part', async () => {
     const dernier = () => espaces[espaces.length - 1]!;
     const business = await espace('itest-ret-business', { creeIlYa: 400 });

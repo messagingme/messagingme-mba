@@ -101,6 +101,7 @@ import type { AdresseParEspace } from '../agences/adresses';
 import { waIdOfTarget } from '../crm/identity';
 import {
   changerEtatMembre, changerRoleMembre, inviterMembre, lireInvitation, retirerMembre, type MembresDep, type UsersRouteDeps,
+  REFUS_ACCES_DU_COMPTE,
   REFUS_COMPTE_AGENCE,
 } from '../http/users';
 
@@ -1575,6 +1576,7 @@ async function releverMembre(
   const u = (await deps.equipe.users.list(tenant)).find((x) => x.id === membre);
   if (!u) return refus(404, MEMBRE_INCONNU);
   if (u.agence) return REFUS_COMPTE_AGENCE;
+  if (u.duCompte === true) return REFUS_ACCES_DU_COMPTE;
   // Le rôle que le membre a VRAIMENT : en formule Pro, tout membre est administrateur (`roleEffectif`), et les rôles se
   // règlent en Business, comme la console le refuse.
   // La vue dit l'offre sous son nom public (« free » pour la `base`), que `roleEffectif` prend sous son nom interne.

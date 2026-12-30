@@ -22,6 +22,8 @@ export interface CompteFaux {
   disabled?: boolean;
   /** Un compte tenu par l'agence de l'espace (0367). */
   membreAgence?: boolean;
+  /** Un accès tenu par le compte dans un numéro ajouté (comptes à plusieurs numéros). */
+  membreDuCompte?: boolean;
 }
 
 interface EtatFaux {
@@ -142,6 +144,7 @@ export class MfaEnMemoire implements MfaStore {
     const c = this.liste.find((x) => x.userId === userId && x.tenantId === tenantId);
     if (!c) return 'not_found';
     if (c.membreAgence) return 'compte_agence';
+    if (c.membreDuCompte) return 'acces_du_compte';
     const id = identiteDe(c.email);
     if (this.comptesDe(id).some((x) => x.tenantId !== tenantId)) return 'autres_espaces';
     if (opsEmails.some((a) => a.trim().toLowerCase() === c.email.toLowerCase())) return 'exploitation';

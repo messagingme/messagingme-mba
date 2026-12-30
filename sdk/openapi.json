@@ -1621,6 +1621,7 @@
                                   "field_exists",
                                   "number_unlinked",
                                   "number_suspended",
+                                  "number_frozen",
                                   "whatsapp_credit_exhausted",
                                   "whatsapp_credit_line_inactive",
                                   "whatsapp_budget_reached",
@@ -4191,7 +4192,7 @@
             }
           },
           "409": {
-            "description": "Error: identity_conflict, blocked_contact, opted_out, no_whatsapp_number, number_unlinked, number_suspended, whatsapp_credit_line_inactive, meta_auth_failed.",
+            "description": "Error: identity_conflict, blocked_contact, opted_out, no_whatsapp_number, number_unlinked, number_suspended, number_frozen, whatsapp_credit_line_inactive, meta_auth_failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4451,7 +4452,7 @@
             }
           },
           "409": {
-            "description": "Error: identity_conflict, blocked_contact, opted_out, no_whatsapp_number, number_unlinked, number_suspended, whatsapp_credit_line_inactive, meta_auth_failed.",
+            "description": "Error: identity_conflict, blocked_contact, opted_out, no_whatsapp_number, number_unlinked, number_suspended, number_frozen, whatsapp_credit_line_inactive, meta_auth_failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5153,7 +5154,7 @@
             }
           },
           "409": {
-            "description": "Error: idempotency_in_progress, no_whatsapp_number, number_unlinked, number_suspended, whatsapp_credit_line_inactive, scenario_ambiguous, rcs_not_enabled.",
+            "description": "Error: idempotency_in_progress, no_whatsapp_number, number_unlinked, number_suspended, number_frozen, whatsapp_credit_line_inactive, scenario_ambiguous, rcs_not_enabled.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15645,6 +15646,7 @@
               "field_exists",
               "number_unlinked",
               "number_suspended",
+              "number_frozen",
               "whatsapp_credit_exhausted",
               "whatsapp_credit_line_inactive",
               "whatsapp_budget_reached",

@@ -543,7 +543,12 @@ export class PgContactStore implements ContactStore {
    */
   async aUnePlace(tenantId: string, waId: string): Promise<boolean> {
     const plein = await this.inconnusSansPlace(tenantId, [waId]);
-    return plein === null || plein.remplace;
+    if (plein === null) return true;
+    if (!plein.remplace) return false;
+    // « Le plus ancien laisse sa place » ne joue que dans CE numéro : dans un compte rempli par un autre numéro, celui qui
+    // n'a aucune fiche à céder refusera l'entrant (`inconnusRefuses`). Un espace seul et plein en a toujours une.
+    const r = await this.pool.query(`select 1 from contacts x where x.tenant_id = $1 and ${FICHE_ACTIVE} limit 1`, [tenantId]);
+    return (r.rowCount ?? 0) > 0;
   }
 
   /** Les inconnus pour qui il ne reste pas de place, et la limite ; null : tous entrent. `remplace` : le plus ancien peut laisser la sienne. */

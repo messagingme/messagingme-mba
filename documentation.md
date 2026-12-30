@@ -8335,6 +8335,24 @@ sa formule. Aucune route ni aucun outil n'écrit `compte_id`.
     (`sansLesNumerosAjoutes`), l'usage de la vue de l'offre et de `get_plan` (`PgOffresStore.usage`), que lisent aussi le retrait
     d'un siège et d'un pack.
   - **Le cache des offres** oublie tout le compte d'un coup (`OffresEnCache.invalider`).
+- 🔴 **CE QU'UN NUMÉRO AJOUTÉ NE FAIT PAS, ET CE QUI NE SE DONNE QU'UNE FOIS PAR COMPTE** (lot 2).
+  - **Son équipe est celle du principal.** Un accès tenu par le compte (`users.membre_du_compte`) ne se renomme, ne change de rôle,
+    ne se désactive, ne se supprime ni ne se réinvite depuis le numéro ajouté, et son second facteur s'y réinitialise encore moins :
+    `PgUserStore.tenuPar`, `remplacerInvitation`, `reinitialiserDansEspace` rendent `acces_du_compte`, que la console, l'API et
+    l'IA disent par le même refus (`REFUS_ACCES_DU_COMPTE`, 409). Inviter depuis un numéro ajouté lève `EspaceAjouteError`, au
+    magasin. Les accès tenus ne font pas « d'autres espaces » pour le second facteur du principal.
+  - **Sa formule se règle depuis le principal** (`src/comptes/achats.ts`, 409 `gere_par_le_compte`), par les trois portes des
+    achats : les routes (`ajouteRefuse` du registre, lu par `etapeAchats` : toutes les écritures de l'offre, le numéro fourni, la
+    ligne de crédit), les outils (`ACHATS_DU_COMPTE`) et le « oui » d'une mise en ligne. Son crédit d'IA, son crédit de messages et
+    l'abonnement de son propre numéro lui restent.
+  - **Une fois par compte** : l'essai gratuit (`PgEssaisStore.demarrer` ne pose rien dans un numéro ajouté, et « a déjà eu un
+    abonnement » se lit sur le compte, `dejaDansLeCompte`), le crédit offert au premier numéro (`SANS_AGENCE_SQL`), le numéro
+    inclus dans la formule (faux pour un numéro ajouté, `PgOffresStore.offreDe`).
+  - **La conservation des conversations** date la descente sur le PRINCIPAL (`surLePrincipal`, `src/inbox/retention.ts`) : un
+    numéro ajouté garde la grâce de son principal quand celui-ci redescend, et son rattachement en ouvre une.
+  - **Le numéro gelé a son code public**, `number_frozen` (409) : `CODE_DU_BLOCAGE` (`src/meta/numero-delie.ts`) est la seule
+    traduction d'un motif en code, et `lancerEnvoiPublic` le refuse avant de créer l'envoi. Le chat du site d'un espace gelé ne
+    répond pas à un visiteur inconnu (`creerPlaceDuVisiteur`), et le suivi du CSM tient ce refus pour normal.
 
 ### Le Crédit WhatsApp : payer ses messages sur un solde chez nous
 

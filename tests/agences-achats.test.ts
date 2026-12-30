@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import Fastify, { type FastifyRequest } from 'fastify';
 import { creerExecuteurCsm } from '../src/csm/console/executeur';
 import type { DepsMcp } from '../src/mcp/outils';
 import { traiterMessage } from '../src/mcp/serveur';
@@ -10,9 +9,7 @@ import { ACTIONS_D_ACHAT } from '../src/mise-en-ligne/envois';
 import { accepter, proposer } from '../src/mise-en-ligne/mise-en-ligne';
 import type { AgenceDeLEspace, SourceOffres } from '../src/offres/offre.pg';
 import { DROITS, type Offre } from '../src/offres/offres';
-import { modulesDeRoutes } from '../src/server';
-import { GardeUsageMemoire } from './aide/usage';
-import { gardesOuvertes } from './gardes';
+import { bouchon, releverLesRefus } from './aide/routes-refusees';
 import { ADMIN, CSM, T, monter } from './mise-en-ligne-fixtures';
 
 /**
@@ -25,13 +22,6 @@ const PHRASE = 'C’est votre agence qui gère les achats de cet espace. Voyez a
 const source = (agence: AgenceDeLEspace, offre: Offre = 'pro'): SourceOffres =>
   ({ offreDe: async () => ({ offre, droits: DROITS[offre], retourEnBaseLe: null, agence }) });
 
-const bouchon = (): unknown => new Proxy(function () {} as never, {
-  get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : bouchon()),
-  apply: () => bouchon(),
-});
-const toutBouchonne = new Proxy({}, { get: (_c, p) => (typeof p === 'symbol' ? undefined : bouchon()) }) as never;
-const session = async (req: FastifyRequest): Promise<void> => { (req as { auth?: unknown }).auth = { tenantId: 't1', userId: 'u1', role: 'admin' }; };
-
 /** Les modules qui vendent, et ce que l'espace marchand y garde : toute autre écriture lui est refusée. */
 const MODULES_QUI_VENDENT: Record<string, readonly string[]> = {
   creditPaiement: [], creditWhatsapp: [], abonnementNumero: [], offrePaiement: [], agence: [],
@@ -41,32 +31,8 @@ const MODULES_QUI_VENDENT: Record<string, readonly string[]> = {
 /** Les seules lectures qu'un marchand n'a pas : la facture d'une recharge est au nom de son agence. */
 const LECTURES_REFUSEES = ['creditPaiement GET /credit/factures/:sessionId'];
 
-/** Chaque route de chaque module d'espace, et celles que l'étape d'achat refuse à cet espace. */
-async function relever(offres: SourceOffres) {
-  const routes: string[] = [];
-  const refusees: string[] = [];
-  const phrases = new Set<string>();
-  for (const m of modulesDeRoutes(toutBouchonne, new GardeUsageMemoire(120, 0, () => Date.now(), 0))) {
-    if (m.acces !== 'tenant') continue;
-    const app = Fastify({ logger: false });
-    const duModule: Array<{ methode: string; chemin: string }> = [];
-    app.addHook('onRoute', (r) => { for (const methode of [r.method].flat()) if (methode !== 'HEAD' && r.path.includes(':tenantId')) duModule.push({ methode, chemin: r.path }); });
-    m.monte(app, { ...gardesOuvertes, auth: session, admin: session, encadrement: session, adminOuLien: session, offres });
-    await app.ready();
-    for (const r of duModule) {
-      const cle = `${m.nom} ${r.methode} ${r.chemin.replace('/tenants/:tenantId', '')}`;
-      routes.push(cle);
-      const res = await app.inject({
-        method: r.methode as never, url: r.chemin.replace(':tenantId', 't1').replace(/:[A-Za-z_]+/g, 'x').replace('*', 'x'),
-        ...(r.methode === 'GET' || r.methode === 'DELETE' ? {} : { payload: {} }),
-      });
-      const corps = res.headers['content-type']?.toString().includes('json') ? res.json<{ code?: string; error?: string } | null>() : null;
-      if (res.statusCode === 409 && corps?.code === 'gere_par_agence') { refusees.push(cle); phrases.add(corps.error!); }
-    }
-    await app.close();
-  }
-  return { routes, refusees, phrases: [...phrases] };
-}
+/** Chaque route du registre, et celles que l'étape d'achat refuse à cet espace (`tests/aide/routes-refusees.ts`). */
+const relever = (offres: SourceOffres) => releverLesRefus(offres, 'gere_par_agence');
 
 describe('les routes', () => {
   it('🔴 chez un marchand, toutes les écritures des modules qui vendent sont refusées, et rien d’autre dans le registre', async () => {

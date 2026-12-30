@@ -40,7 +40,7 @@ export interface EtatMfa {
  * `autres_espaces` : l'identité a un compte dans un autre espace, un admin d'ici n'a pas à y toucher. `exploitation` :
  * l'adresse est dans `OPS_EMAILS`, seule l'exploitation réinitialise son facteur (audit du 2026-11-04).
  */
-export type IssueReinitialisation = 'ok' | 'not_found' | 'autres_espaces' | 'exploitation' | 'compte_agence';
+export type IssueReinitialisation = 'ok' | 'not_found' | 'autres_espaces' | 'exploitation' | 'compte_agence' | 'acces_du_compte';
 
 export interface MfaStore {
   lire(identityId: string): Promise<EtatMfa | null>;
@@ -201,13 +201,14 @@ export class PgMfaStore implements MfaStore {
   async reinitialiserDansEspace(tenantId: string, userId: string, opsEmails: readonly string[]): Promise<IssueReinitialisation> {
     if (!estUuid(userId)) return 'not_found';
     return enTransaction(this.pool, async (client) => {
-      const res = await client.query<{ identity_id: string | null; email: string | null; membre_agence: boolean; ailleurs: boolean }>(
+      const res = await client.query<{ identity_id: string | null; email: string | null; membre_agence: boolean; membre_du_compte: boolean; ailleurs: boolean }>(
         // `ailleurs` ne compte pas une invitation en attente (lot identité C) : celle qu'un tiers enverrait à la personne
         // empêcherait sinon l'admin de son espace de lui réinitialiser son facteur. Ni les comptes que l'agence tient chez ses
         // marchands (0367) : le premier client ouvert enverrait sinon toute son équipe au support pour un téléphone perdu.
-        `select u.identity_id, i.email, u.membre_agence,
+        // Ni les accès que le compte tient dans ses numéros ajoutés (0396), pour la même raison : le premier numéro ajouté.
+        `select u.identity_id, i.email, u.membre_agence, u.membre_du_compte,
                 exists (select 1 from users o where o.identity_id = u.identity_id and o.tenant_id <> u.tenant_id
-                                                and not o.invitation_en_attente and not o.membre_agence) as ailleurs
+                                                and not o.invitation_en_attente and not o.membre_agence and not o.membre_du_compte) as ailleurs
            from users u
            left join identities i on i.id = u.identity_id
           where u.id = $1 and u.tenant_id = $2`,
@@ -215,6 +216,8 @@ export class PgMfaStore implements MfaStore {
       );
       const r = res.rows[0];
       if (r?.membre_agence === true) return 'compte_agence';
+      // L'accès tenu par le compte : le facteur se réinitialise depuis le principal, où la personne a son vrai accès.
+      if (r?.membre_du_compte === true) return 'acces_du_compte';
       if (!r || r.identity_id === null) return 'not_found';
       if (r.ailleurs) return 'autres_espaces';
       // L'adresse de l'IDENTITÉ, relue ici : c'est elle que la garde de `/ops` compare à la liste.

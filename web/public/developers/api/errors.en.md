@@ -191,6 +191,14 @@ The subscription of the provided WhatsApp number is 7 days overdue, or ended: no
 
 What to do: Settle the number subscription in the console: sends resume on payment.
 
+<a id="number_frozen"></a>
+
+### `number_frozen` 409
+
+This WhatsApp number is no longer covered by its account’s plan: nothing goes out over WhatsApp from this number until the plan covers it. Returned by POST /v1/messages/whatsapp, and by POST /v1/sends when the first message goes out over WhatsApp.
+
+What to do: Move to the plan that covers this number (Settings > Plan): sends resume at once.
+
 <a id="whatsapp_credit_exhausted"></a>
 
 ### `whatsapp_credit_exhausted` 402

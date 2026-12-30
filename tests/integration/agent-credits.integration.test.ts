@@ -297,6 +297,16 @@ describe.skipIf(!url)('solde prépayé d un workspace (Postgres)', () => {
       expect(await new PgEmbeddedSignupStore(pool, CINQ).offrirCredit(t, r.numero)).toBe(5_000_000);
     });
 
+    it('🔴 comptes : le numéro ajouté à un compte se relie et n’ouvre aucun crédit ; son principal, lui, reçoit le sien', async () => {
+      const [p, a] = [await espace('itest-offre-compte-principal'), await espace('itest-offre-compte-ajoute')];
+      await pool.query('update tenants set compte_id = $1, compte_ajoute_le = now() where id = $2', [p, a]);
+      const r = await relier(a);
+      expect(r.offert).toBe(0);
+      expect((await pool.query('select 1 from phone_numbers where id = $1 and tenant_id = $2', [r.numero, a])).rowCount).toBe(1);
+      expect((await pool.query('select 1 from credits_offerts where tenant_id = $1', [a])).rowCount).toBe(0);
+      expect((await relier(p)).offert).toBe(5_000_000);
+    });
+
     it('🔴 la création d un espace n offre RIEN', async () => {
       const email = `credit.offert.${suffixe()}@exemple.fr`;
       const { tenantId: t } = await new PgUserStore(pool).createTenantWithAdmin('Espace itest crédit', { email, name: null, passwordHash: null });

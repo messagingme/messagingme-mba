@@ -91,6 +91,7 @@ describe.skipIf(!url)('la libération d’un numéro fourni (lot 4, B)', () => {
     await connecter('+44 999 0000031');
     const enCours = await campagne('running');
     const suspendue = await campagne('paused', 'numero_suspendu');
+    const gelee = await campagne('paused', 'numero_gele');
     const rcs = await campagne('running', null, 'rcs');
     const resilies: string[] = [];
     expect(await liberation.liberer(t, 'sub_liba', { resilier: async (d) => { resilies.push(d); }, retirerApplication: aucunRetrait }, MAINTENANT))
@@ -103,6 +104,8 @@ describe.skipIf(!url)('la libération d’un numéro fourni (lot 4, B)', () => {
     expect(await numerosDeLEspace()).toBe(0);
     expect(await pause(enCours)).toEqual({ status: 'paused', pause_reason: 'numero_delie' });
     expect(await pause(suspendue)).toEqual({ status: 'paused', pause_reason: 'numero_delie' });
+    // La pause du gel aussi : le dégel relancerait sinon une campagne dont l'espace n'a plus de numéro.
+    expect(await pause(gelee)).toEqual({ status: 'paused', pause_reason: 'numero_delie' });
     expect(await pause(rcs)).toEqual({ status: 'running', pause_reason: null });
     expect(await abonnements.etatDeLEspace(t)).toMatchObject({ etat: 'libere' });
     // Une seconde fois : rien à faire, rien d'appelé.

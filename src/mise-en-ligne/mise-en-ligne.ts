@@ -13,6 +13,7 @@ import type { Fonction } from '../offres/offres';
 import { choisirRepondeur, type DepsReglageRepondeur } from '../repondeur/reglage';
 import type { WorkflowGraph, WorkflowNode } from '../workflow/graph';
 import { refusDAchat } from '../agences/achats';
+import { refusDAchatDuCompte } from '../comptes/achats';
 import { modelesDuGraphe, type DepsPublication } from '../workflow/modeles-de-bloc';
 import { blocsQuiRetiennentPerdus } from '../workflow/recette-graphe';
 import { ceQuiPart, type DepsCeQuiPart } from './ce-qui-part';
@@ -181,7 +182,8 @@ async function relever(deps: DepsMisesEnLigne, tenant: string, demandes: readonl
     const offre = await deps.repondeur.offres.offreDe(tenant);
     // Un achat chez un marchand (0367) : refusé à la préparation et relu au clic. Une formule se refuse aussi à l'espace d'une
     // agence, comme par l'outil (`achatDeLOutil`).
-    const achat = ACTIONS_D_ACHAT.has(seule.type) ? refusDAchat(offre.agence, seule.type === 'changer_formule') : null;
+    // Et depuis un numéro ajouté à un compte : ces quatre actions touchent la formule, qui se règle depuis le principal.
+    const achat = ACTIONS_D_ACHAT.has(seule.type) ? refusDAchat(offre.agence, seule.type === 'changer_formule') ?? refusDAchatDuCompte(offre.compte) : null;
     if (achat !== null) return achat;
     // Ce que le scénario d'une campagne, ou le scénario répondeur, fait partir hors de WhatsApp (B10, livraison 9c) : nommé
     // par les MÊMES dépôts que la page d'une publication (`tiers`).

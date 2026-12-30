@@ -18,6 +18,14 @@ export const OUTILS_QUI_VENDENT: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Ce qu'un numéro AJOUTÉ à un compte ne fait pas par un outil (`src/comptes/achats.ts`) : tout ce qui touche à la formule,
+ * qui est celle de son principal, et la ligne de crédit, prise pour le compte. Acheter du crédit (`buy_credit`) et gérer
+ * l'abonnement de son propre numéro lui restent.
+ */
+export const ACHATS_DU_COMPTE: ReadonlySet<string> = new Set([
+  'subscribe_pro', 'start_pro_now', 'change_plan_quantity', 'set_pro_cancellation', 'return_number_at_plan_end', 'take_credit_line',
+]);
+/**
  * Les lectures qui affichent la grille des offres et leurs prix, les factures et leurs liens de paiement, le prix de
  * l'abonnement du numéro. Une skill qui en nomme une reste juste dans ChatGPT : l'outil y est seulement absent.
  */

@@ -27,7 +27,7 @@ Le lot 2 part en trois livraisons (plan `docs/superpowers/plans/2026-12-30-plusi
 - **A, les limites comptées au compte** : en production le 2026-12-30, sans effet tant qu'aucun compte n'existe (aucun écart relevé sur les
   espaces en place ; récit au journal) ;
 - **B, les gardes du premier compte** (le code public du numéro gelé, les accès tenus par le compte, l'essai et les achats une fois par
-  compte, la conservation) : à faire, ses points sont dans `todo.md` ;
+  compte, la conservation) : écrite, en cours de contrôle et de relecture ;
 - **C, le geste `/ops`** qui rattache et détache un espace, son écran, puis l'essai réel sur deux espaces de test.
 
 Restent ensuite les lots 3 à 6 de la spec.

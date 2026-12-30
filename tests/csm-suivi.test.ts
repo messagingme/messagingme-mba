@@ -9,7 +9,7 @@ import {
 import type { ActionGardee } from '../src/mise-en-ligne/mise-en-ligne';
 import { MESSAGE_PLACE_MANQUANTE, MESSAGE_REFUS_CREDIT } from '../src/credit-whatsapp/refus';
 import { RAISON_BUDGET_CAMPAGNE } from '../src/campaign/engine';
-import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
+import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_GELE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
 import { LimiteOffreError } from '../src/offres/refus';
 import { refusDeModeleIllisible } from '../src/campaign/guardrails';
 import { REFUS_MBA_HORS_WHATSAPP, REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../src/workflow/executor';
@@ -86,6 +86,8 @@ describe('ce qui n’est pas un défaut', () => {
     expect(estUnRefusNormal(RAISON_BUDGET_CAMPAGNE)).toBe(true);
     expect(estUnRefusNormal(MESSAGE_NUMERO_DELIE)).toBe(true);
     expect(estUnRefusNormal(MESSAGE_NUMERO_SUSPENDU)).toBe(true);
+    // Le numéro gelé d'un compte (comptes à plusieurs numéros) : la formule, pas ce qui a été mis en ligne.
+    expect(estUnRefusNormal(MESSAGE_NUMERO_GELE)).toBe(true);
     // Une limite d'offre, composée par le bloc derrière le nom de son modèle (`envois-bloc.ts`).
     expect(estUnRefusNormal(`template « relance » : ${new LimiteOffreError(T, 'envoisModelesMois', 5).message}`)).toBe(true);
     expect(estUnRefusNormal(REFUS_SANS_NUMERO)).toBe(true);

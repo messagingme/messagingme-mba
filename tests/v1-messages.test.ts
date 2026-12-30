@@ -11,7 +11,7 @@ import type { OrigineMessage } from '../src/inbox/origine';
 import type { ClesFiche, ModeCreation } from '../src/api/fiche';
 import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
-import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
+import { NumeroDelieError, MESSAGE_NUMERO_DELIE, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU, NumeroGeleError, MESSAGE_NUMERO_GELE } from '../src/meta/numero-delie';
 import { MetaApiError } from '../src/meta/errors';
 import { filiereApiSeule, aucunPremierMessage } from './gardes';
 import { porteEnMemoire } from './aide/porte-premier';
@@ -64,6 +64,8 @@ interface Monde {
   numeroDelie: boolean;
   /** L'abonnement du numéro fourni est suspendu (lot 4) : le point de passage lève `NumeroSuspenduError`. */
   numeroSuspendu?: boolean;
+  /** Le numéro d'un espace ajouté que la formule de son compte ne couvre plus (comptes) : `NumeroGeleError`. */
+  numeroGele?: boolean;
   /** Meta refuse le contenu d'un message au format de Meta (lot 13, domaine 2). */
   metaRefuse?: boolean;
   journalEchecs?: number;
@@ -112,6 +114,7 @@ function app(over: Partial<Monde> = {}) {
     sendReply: async (_t, pn, to, text) => {
       if (m.numeroDelie) throw new NumeroDelieError(pn);
       if (m.numeroSuspendu) throw new NumeroSuspenduError(pn);
+      if (m.numeroGele) throw new NumeroGeleError(pn);
       envois.push({ to, text });
       return 'wamid.envoye';
     },
@@ -322,6 +325,16 @@ describe('POST /v1/messages/whatsapp', () => {
     const res = await post(server, { contactId: C1, text: 'x' });
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ error: MESSAGE_NUMERO_SUSPENDU, code: 'number_suspended' });
+    expect(envois).toEqual([]);
+    expect(enregistres).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 numéro gelé (comptes, lot 2) -> 409 number_frozen, la phrase dans `error`, et rien n’est enregistré', async () => {
+    const { server, envois, enregistres } = app({ numeroGele: true });
+    const res = await post(server, { contactId: C1, text: 'x' });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ error: MESSAGE_NUMERO_GELE, code: 'number_frozen' });
     expect(envois).toEqual([]);
     expect(enregistres).toEqual([]);
     await server.close();

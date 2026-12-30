@@ -135,6 +135,9 @@ export class PgOffresStore implements SourceOffres {
       : l?.agence_suspendue != null ? { role: 'agence', suspendue: l.agence_suspendue, supportPrioritaire: l.agence_support === true } : null;
     // L'équipe d'une agence pilote ses clients (0384) : elle ne se compte pas, quelle que soit la formule de son propre espace.
     if (agence?.role === 'agence' && !agence.suspendue) Object.assign(droits.limites, { utilisateurs: null, admins: null });
+    // Le numéro inclus dans la formule est celui du PRINCIPAL (comptes à plusieurs numéros) : un numéro ajouté ne l'est pas,
+    // sinon un Pro à quatre numéros aurait quatre numéros fournis offerts.
+    if (l?.ajoute === true) Object.assign(droits.limites, { numeroInclus: false });
     // Une agence, suspendue ou non, et ses marchands n'achètent aucune formule : les plafonds d'appels vendus ne valent pas pour eux.
     if (agence !== null) Object.assign(droits.limites, appelsHorsVente(droits.limites));
     return {

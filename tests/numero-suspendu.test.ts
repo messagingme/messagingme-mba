@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { MetaClientFactory } from '../src/meta/factory';
 import { sansLigneDeCredit } from './credit-whatsapp-fixtures';
 import { MetaCredentialsResolver } from '../src/meta/credentials';
 import type { HttpTransport, HttpResponse } from '../src/meta/http';
 import {
-  NumeroBloqueError, NumeroDelieError, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU, creerGardeNumeroSuspendu,
+  NumeroBloqueError, NumeroDelieError, NumeroSuspenduError, MESSAGE_NUMERO_SUSPENDU, creerGardeNumeroSuspendu, CODE_DU_BLOCAGE,
 } from '../src/meta/numero-delie';
 import { creerLectureSuspension, creerNumeroBloqueDeLEspace } from '../src/numero/suspension';
 import { campaignRunJob, type RunJobDeps } from '../src/campaign/run-job';
@@ -325,5 +326,19 @@ describe('le répondeur et un numéro bloqué', () => {
     const libre = bancDuFil({ repondeurAgentId: 'ag1', mbaEnabled: false });
     await libre.fil.remettreSiPersonneNeSuit('t1', 'w', 'Bonjour', { rouverte: false });
     expect(libre.demarrages).toHaveLength(1);
+  });
+});
+
+describe('le code public d’un numéro bloqué (comptes, lot 2)', () => {
+  it('🔴 chaque motif a SON code : un numéro gelé ne répond plus comme un numéro suspendu', () => {
+    expect(CODE_DU_BLOCAGE).toEqual({ numero_delie: 'number_unlinked', numero_suspendu: 'number_suspended', numero_gele: 'number_frozen' });
+  });
+
+  it('🔴 aucune traduction à la main du motif en code dans src/ : toutes lisent CODE_DU_BLOCAGE', () => {
+    const fichiers = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? fichiers(join(d, e.name)) : e.name.endsWith('.ts') ? [join(d, e.name)] : []));
+    const fautifs = fichiers('src').filter((f) => /motif === 'numero_(delie|suspendu|gele)' \? 'number_/.test(readFileSync(f, 'utf8')));
+    expect(fautifs).toEqual([]);
+    const lecteurs = fichiers('src').filter((f) => /CODE_DU_BLOCAGE\[/.test(readFileSync(f, 'utf8'))).map((f) => f.replace(/\\/g, '/')).sort();
+    expect(lecteurs).toEqual(['src/http/hubspot-modeles.ts', 'src/http/v1-messages.ts', 'src/server.ts']);
   });
 });

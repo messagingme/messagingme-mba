@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
 import { signSession } from '../src/auth/token';
-import { DuplicateEmailError } from '../src/user/store.pg';
+import { DuplicateEmailError, EspaceAjouteError } from '../src/user/store.pg';
 import type { UserRow } from '../src/user/store.pg';
 import type { UserAuthStore, EmailIdentity } from '../src/auth/store';
 import type { MembresDep, UsersRouteDeps } from '../src/http/users';
@@ -174,6 +174,43 @@ describe('users route — changement de rôle', () => {
     const { server } = app({ users: { setRole: async () => 'last_admin' } });
     const res = await server.inject({ method: 'PATCH', url: '/tenants/t1/users/known/role', ...h(adminTok), payload: { role: 'agent' } });
     expect(res.statusCode).toBe(409);
+    await server.close();
+  });
+
+  it('🔴 comptes : chaque geste sur un accès tenu par le COMPTE rend 409 et dit où le faire, sans rien au journal ; la liste le marque', async () => {
+    const TENU = '88888888-8888-4888-8888-888888888888';
+    const journal: string[] = [];
+    const tenu = async () => 'acces_du_compte' as const;
+    const { server } = app({
+      users: { list: async () => [EXISTING, { ...EXISTING, id: TENU, duCompte: true }], setName: tenu, setRole: tenu, setDisabled: tenu, deleteUser: tenu },
+      lienInvitation: async () => ({ refus: 'acces_du_compte' }),
+      audit: async (_t, _a, action) => { journal.push(action); },
+    });
+    const gestes: Array<['PATCH' | 'DELETE' | 'POST', string, Record<string, unknown> | undefined]> = [
+      ['PATCH', 'name', { name: 'Autre' }], ['PATCH', 'role', { role: 'agent' }], ['PATCH', 'disabled', { disabled: true }],
+      ['PATCH', 'disabled', { disabled: false }], ['DELETE', '', undefined], ['POST', 'lien-invitation', undefined],
+    ];
+    for (const [method, geste, payload] of gestes) {
+      const res = await server.inject({ method, url: `/tenants/t1/users/${TENU}${geste ? `/${geste}` : ''}`, ...h(adminTok), ...(payload ? { payload } : { headers: { authorization: `Bearer ${adminTok}` } }) });
+      expect(res.statusCode, `${method} ${geste}`).toBe(409);
+      expect(res.json(), `${method} ${geste}`).toEqual({ code: 'acces_du_compte', error: 'Ce compte se gère depuis l’espace de votre premier numéro.' });
+    }
+    expect(journal).toEqual([]);
+    const liste = await server.inject({ method: 'GET', url: '/tenants/t1/users', ...h(adminTok) });
+    expect(liste.json<{ users: UserRow[] }>().users.map((u) => u.duCompte)).toEqual([undefined, true]);
+    await server.close();
+  });
+
+  it('🔴 comptes : inviter depuis un numéro ajouté est refusé, l’équipe est celle du premier numéro', async () => {
+    const journal: string[] = [];
+    const { server } = app({
+      users: { createPending: async () => { throw new EspaceAjouteError(); } },
+      audit: async (_t, _a, action) => { journal.push(action); },
+    });
+    const res = await server.inject({ method: 'POST', url: '/tenants/t1/invitations', ...h(adminTok), payload: { email: 'neuf@demo.test', role: 'agent' } });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ code: 'acces_du_compte', error: 'Ce compte se gère depuis l’espace de votre premier numéro.' });
+    expect(journal).toEqual([]);
     await server.close();
   });
 

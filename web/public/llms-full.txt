@@ -1104,6 +1104,7 @@ Dans l’ordre où elles sont vérifiées :
 | 409 | `no_whatsapp_number` | Espace sans numéro WhatsApp. |
 | 409 | `number_unlinked` | Numéro délié depuis l’Accueil. |
 | 409 | `number_suspended` | Abonnement du numéro fourni impayé ou terminé. |
+| 409 | `number_frozen` | Numéro que la formule de son compte ne couvre plus. |
 | 402 | `whatsapp_credit_exhausted` | Ligne de crédit épuisée : rien ne part avant une recharge. |
 | 409 | `whatsapp_credit_line_inactive` | Ligne de crédit inactive sur ce numéro. |
 | 422 | `no_phone` | Numéro relié par QR code : réponse hors des 24 h à une personne sans numéro connu. |
@@ -1730,6 +1731,7 @@ Motifs d’écart : `invalid_recipient` , `invalid_phone` , `unknown_contact` , 
 | 409 | `no_whatsapp_number` | Aucun numéro WhatsApp sur l’espace (sauf message RCS). |
 | 409 | `number_unlinked` | Numéro WhatsApp délié depuis l’Accueil, et premier message en WhatsApp. Rien n’est créé. Une cible qui ouvre en RCS part. |
 | 409 | `number_suspended` | Abonnement du numéro fourni impayé ou terminé, et premier message en WhatsApp. Rien n’est créé. |
+| 409 | `number_frozen` | Numéro que la formule de son compte ne couvre plus, et premier message en WhatsApp. Rien n’est créé. |
 | 402 | `whatsapp_credit_exhausted` | Ligne de crédit épuisée, et premier message en WhatsApp. Rien n’est créé. |
 | 409 | `whatsapp_credit_line_inactive` | Ligne de crédit inactive sur ce numéro, et premier message en WhatsApp. Rien n’est créé. |
 | 402 | `whatsapp_budget_reached` | Budget mensuel des messages WhatsApp atteint, et premier message en WhatsApp facturé. Rien n’est créé. |
@@ -5011,6 +5013,14 @@ Que faire : Un admin relie le numéro depuis l’Accueil de la console.
 L’abonnement du numéro WhatsApp fourni est impayé depuis 7 jours, ou terminé : rien ne part par WhatsApp tant qu’il n’est pas renouvelé. Rendu par POST /v1/messages/whatsapp, et par POST /v1/sends quand le premier message part en WhatsApp.
 
 Que faire : Régler l’abonnement du numéro dans la console : les envois repartent au paiement.
+
+<a id="number_frozen"></a>
+
+### `number_frozen` 409
+
+Ce numéro WhatsApp n’est plus couvert par la formule de son compte : rien ne part de ce numéro par WhatsApp tant qu’elle ne le couvre pas. Rendu par POST /v1/messages/whatsapp, et par POST /v1/sends quand le premier message part en WhatsApp.
+
+Que faire : Passer à la formule qui couvre ce numéro (Paramètres > Offre) : les envois repartent aussitôt.
 
 <a id="whatsapp_credit_exhausted"></a>
 

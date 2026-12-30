@@ -40,14 +40,15 @@ export class PgEssaisStore {
    * simultanés n'en posent qu'un, et un essai lancé n'est jamais repoussé. Lancé tout de suite si l'espace a déjà un
    * canal (`A_UN_CANAL`) ; sinon en attente (fin `'infinity'`), lancé par le worker (`lancerEnAttente`). Rend l'essai de
    * l'espace, posé ou existant ; un espace inconnu lève. 🔴 Jamais dans l'espace d'un marchand, dont l'agence tient la formule
-   * (0367) : la route et l'outil l'ont déjà refusé, celui qui arriverait ici lève.
+   * (0367), ni dans un numéro ajouté à un compte, dont la formule est celle du principal (0396) : la route et l'outil l'ont
+   * déjà refusé, celui qui arriverait ici lève.
    */
   async demarrer(tenantId: string, formule: FormulePayee, jours: number): Promise<{ pose: boolean; essai: EssaiEspace; ligne?: true }> {
     const pose = await this.pool.query<LigneEssai>(
       `update tenants set essai_formule = $2, essai_debut_le = now(),
               essai_fin_le = case when ${A_UN_CANAL} then now() + make_interval(days => $3::int) else 'infinity'::timestamptz end,
               essai_rappel_le = null, essai_fin_traitee_le = null
-        where id = $1::uuid and agence_id is null
+        where id = $1::uuid and agence_id is null and compte_id is null
           and (essai_formule is null or (essai_fin_le = 'infinity' and essai_formule <> $2 and ${SANS_LIGNE}))
         returning ${COLONNES}`,
       [tenantId, formule, jours],

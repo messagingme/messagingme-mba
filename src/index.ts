@@ -29,6 +29,7 @@ import { PgBossQueue } from './queue/pgboss';
 import { pool, mesureAttentePool, creerPoolReception, mesureAttenteReception } from './db/pool';
 import { PgCspRapportsStore } from './csp/store.pg';
 import { construireSocle } from './socle';
+import { creerPlaceDuVisiteur } from './comptes/gel';
 import { fixerBudget, lireBudget } from './budget-meta/reglage';
 import { PgContactHistoryStore } from './crm/contact-history.pg';
 import { PgTagStore } from './crm/tag-store.pg';
@@ -505,7 +506,7 @@ async function main(): Promise<void> {
     httpLatencesStore, httpEspacesStore, mesuresTachesStore, mesuresFilesStore, santeStore, memoireWorkersStore, seuilsStore, nodeEventStore, trackedLinkStore, webhookStore, verrousCourts, compteurDebit, phoneStatusStore, opsStore, heartbeatStore, workflowStore,
     automationStore, agentStore, knowledgeStore, connaissanceDesAgents, rechercheSemantique, toolCatalog, journalAppels, credits, reglagesCreditWhatsapp,
     reglageBudgetMeta, lignesCreditWhatsapp, optionsCreditWhatsapp, estimerCreditCampagne, creditWhatsapp, conditionsCreditWhatsapp, agentSources, agentRequetes, essaisStore, essaisMbaStore, depotAide, emailAccounts, emailTemplates, emailResolver, wabaDeLEspace,
-    numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gelNumeros, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
+    numeroDelieStore, gardeNumeroDelie, gardeNumeroSuspendu, gardeNumeroGele, gelNumeros, gardeCreditWhatsapp, esCredentialsStore, metaCredentials, metaFactory, connexionsPub, connexionPub, publicites,
     clientPubs, clientCreationPubs, workflowRuntime, suitesDuSite, clesGateway, provisionCle, accesCreditIa, fil, listeDeLAgent, offres, quotaModeles,
     emailsProduit, envoisResend, paiementRefuse, optionSansDroit, optionArretee, emetteurEmails, envoiApplication, comptesApplication, clientApplication,
     lienConversation,
@@ -1547,7 +1548,8 @@ async function main(): Promise<void> {
       ? proDeLaConsole.prixSoloMois !== '' && proDeLaConsole.prixSoloAn !== ''
       : proDeLaConsole.prixProMois !== '' && proDeLaConsole.prixProAn !== ''),
     offreDe: async (tenant) => (await offresSansCache.offreDe(tenant)).offre,
-    dejaEuUnAbonnement: async (tenant) => (await abonnementsOffre.deLEspace(tenant)) !== null,
+    // Sur le COMPTE : l'essai se donne une fois, l'abonnement passé d'un numéro rattaché vaut pour tous.
+    dejaEuUnAbonnement: (tenant) => abonnementsOffre.dejaDansLeCompte(tenant),
     filiereDe: (tenant) => comptesApplication.filiereDe(tenant),
     demarrer: (tenant, formule, jours) => essais.demarrer(tenant, formule, jours),
     abandonner: (tenant) => essais.abandonner(tenant),
@@ -2125,6 +2127,7 @@ async function main(): Promise<void> {
     // La garde de ce process, celle dont « Délier » et « Relier » vident le cache.
     numerosDelies: gardeNumeroDelie,
     numerosSuspendus: gardeNumeroSuspendu,
+    numerosGeles: gardeNumeroGele,
     // Le Crédit WhatsApp (lot 2) : épuisé ou inactif sur le numéro, refusé avant toute campagne. La garde de la fabrique.
     creditWhatsapp: gardeCreditWhatsapp,
     // Les modèles du mois (lot 6) : un envoi qui ouvre par un modèle et ne tient pas dans ce qu'il reste est refusé.
@@ -3969,7 +3972,8 @@ async function main(): Promise<void> {
       lecture: new PgLectureDuSite(pool),
       reprise: creerRepriseDeLEquipe(settingsStore),
       formulaire: (tenant, flowId) => flowStore.getById(flowId, tenant),
-      contacts: contactStore,
+      // La place d'un visiteur connaît le gel d'un numéro (`creerPlaceDuVisiteur`) ; le magasin, appelé sur son objet.
+      contacts: { aUnePlace: creerPlaceDuVisiteur({ gel: gelNumeros, contacts: contactStore }), findIdByWaId: (tenant, waId) => contactStore.findIdByWaId(tenant, waId) },
       suites: suitesDuSite,
       rangerPiece: magasinObjets !== null && config.CHAT_SITE_FICHIERS_MO > 0
         ? (piece) => documentsContact.deposerPiece(piece, config.CHAT_SITE_FICHIERS_MO * 1024 * 1024)

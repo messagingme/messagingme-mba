@@ -97,6 +97,7 @@ In the order they are checked:
 | 409 | `no_whatsapp_number` | Workspace without a WhatsApp number. |
 | 409 | `number_unlinked` | Number unlinked from the Home page. |
 | 409 | `number_suspended` | Provided number subscription overdue or ended. |
+| 409 | `number_frozen` | Number no longer covered by its account’s plan. |
 | 402 | `whatsapp_credit_exhausted` | Credit line used up: nothing goes out until a top-up. |
 | 409 | `whatsapp_credit_line_inactive` | Credit line inactive on this number. |
 | 422 | `no_phone` | Number linked by QR code: a reply outside the 24 h window to someone with no known number. |

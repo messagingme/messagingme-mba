@@ -158,6 +158,24 @@ describe('les outils de l’équipe (CSM, B10, livraison 6c)', () => {
     expect(journal).toEqual([]);
   });
 
+  it('🔴 comptes : aucun outil ne touche à un accès tenu par le compte, et le refus dit où le faire', async () => {
+    const { deps, membres, journal } = monterOutils();
+    membres.lignes[0]!.duCompte = true;
+    membres.lignes[0]!.disabled = true;
+    const tenu = async (): Promise<UserMutation> => 'acces_du_compte';
+    membres.setName = tenu;
+    membres.setRole = tenu;
+    membres.setDisabled = tenu;
+    for (const [nom, args] of [
+      ['rename_member', { name: 'X' }], ['set_member_role', { role: 'agent' }], ['set_member_role', { role: 'admin' }],
+      ['set_member_disabled', { disabled: true }], ['set_member_disabled', { disabled: false }], ['remove_member', {}],
+    ] as const) {
+      await expect(outil(nom).executer(deps, T, { member_id: LEA, ...args }, PERSONNE), `${nom} ${JSON.stringify(args)}`)
+        .rejects.toMatchObject({ message: expect.stringMatching(/premier numéro/) });
+    }
+    expect(journal).toEqual([]);
+  });
+
   it('🔴 list_members dit l’état de chaque membre et le rôle qu’il a VRAIMENT (en formule Pro, administrateur), comme Compte & équipe', async () => {
     const ligne = { id: LEA, name: 'Léa Martin', email: 'lea@client.fr', role: 'manager', disabled: true, pending: false, agence: false, lastLoginAt: '2026-11-20T10:00:00.000Z' };
     const attendu = { id: LEA, name: 'Léa Martin', email: 'lea@client.fr', disabled: true, pending: false, agence: false, last_login_at: '2026-11-20T10:00:00.000Z' };

@@ -7,7 +7,7 @@ import type { LectureModele } from '../api/modele-envoi';
 import type { DepsEnvoiModeleDansLeFil } from '../inbox/envoi-operateur';
 import type { PlafondPartage } from '../auth/plafond-partage';
 import { MetaApiError } from '../meta/errors';
-import { NumeroBloqueError } from '../meta/numero-delie';
+import { CODE_DU_BLOCAGE, NumeroBloqueError } from '../meta/numero-delie';
 import { CreditWhatsappRefus } from '../credit-whatsapp/refus';
 import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
 import { journaliser } from '../lib/journal';
@@ -166,7 +166,7 @@ export function refusAvantEnvoi(err: unknown): RefusModele | null {
     return { statut: 422, corps: { error: `Meta a refusé le message : ${detail}`, code: 'meta_rejected' } };
   }
   if (err instanceof NumeroBloqueError) {
-    return { statut: 409, corps: { error: err.message, code: err.motif === 'numero_delie' ? 'number_unlinked' : 'number_suspended' } };
+    return { statut: 409, corps: { error: err.message, code: CODE_DU_BLOCAGE[err.motif] } };
   }
   if (err instanceof LimiteOffreError) return { statut: 402, corps: corpsRefusLimite(err) };
   // Le Crédit WhatsApp a refusé avant tout appel à Meta : rien n'est parti, la clé se rend.

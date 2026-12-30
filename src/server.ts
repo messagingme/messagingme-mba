@@ -182,7 +182,7 @@ import { registerIncidentsDecision, type IncidentsDecisionRouteDeps } from './ht
 import { MetaApiError } from './meta/errors';
 import type { CodeApi } from './api/erreurs';
 import { classerErreurMeta } from './api/refus-meta';
-import { NumeroBloqueError } from './meta/numero-delie';
+import { CODE_DU_BLOCAGE, NumeroBloqueError } from './meta/numero-delie';
 import { CreditWhatsappRefus } from './credit-whatsapp/refus';
 import { FlowJsonInvalidError } from './meta/flows';
 import type { AuthRouteDeps } from './auth/routes';
@@ -1097,7 +1097,10 @@ export function modulesDeRoutes(
       // La recharge d'une ligne de crédit est au nom de l'agence : sa facture ne s'ouvre pas chez son client.
       marchandNeLitPas: ['GET /credit/factures/:sessionId'],
     }),
-    entree('creditWhatsapp', 'tenant', deps.creditWhatsapp, (app, d, g) => registerCreditWhatsapp(app, d, g.auth, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {}),
+    entree('creditWhatsapp', 'tenant', deps.creditWhatsapp, (app, d, g) => registerCreditWhatsapp(app, d, g.auth, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {
+      // La ligne de crédit se prend pour le compte, depuis son principal ; acheter du crédit de messages reste permis.
+      ajouteRefuse: ['POST /credit-whatsapp/option'],
+    }),
     entree('agentKnowledge', 'tenant', deps.agentKnowledge, (app, d, g) => registerAgentKnowledge(app, d, g.admin, g.limiteCouteuse)),
     entree('agentTools', 'tenant', deps.agentTools, (app, d, g) => registerAgentTools(app, d, g.admin)),
     entree('agentCatalogue', 'tenant', deps.agentCatalogue, (app, d, g) => registerAgentCatalogue(app, d, g.admin)),
@@ -1159,6 +1162,8 @@ export function modulesDeRoutes(
       marchandGarde: ['POST /application/relier'],
       // « Remplacer » attribue aussi un numéro neuf, au titre du Pro.
       agenceRefuse: ['POST /numero-fourni', 'POST /numero-fourni/remplacer'],
+      // Un numéro ajouté à un compte a déjà son numéro ; le numéro inclus dans la formule est celui du principal.
+      ajouteRefuse: ['POST /numero-fourni', 'POST /numero-fourni/remplacer'],
     }),
     // `auth` et non `admin` : un agent de l'Inbox doit savoir pourquoi ses réponses ne partent plus (lot 4).
     entree('abonnementNumero', 'tenant', deps.abonnementNumero, (app, d, g) => registerAbonnementNumero(app, d, g.auth), null, {}),
@@ -1166,6 +1171,8 @@ export function modulesDeRoutes(
     entree('offre', 'tenant', deps.offre, (app, d, g) => registerOffre(app, d, g.auth)),
     entree('offrePaiement', 'tenant', deps.offrePaiement, (app, d, g) => registerOffrePaiement(app, d, g.admin, g.limiteCouteuse ?? SANS_PLAFOND), null, {
       agenceRefuse: ['POST /offre/paiement', 'POST /offre/essai'],
+      // La formule est celle du compte : essai, paiement, sièges, packs, devise, résiliation, tout se fait depuis le principal.
+      ajouteRefuse: 'ecritures',
     }),
     entree('hubspotImport', 'tenant', deps.hubspotImport, (app, d, g) => registerHubspotImport(app, d, g.admin), toutes('hubspot')),
     entree('hubspotInstall', 'tenant', deps.hubspotInstall, (app, d, g) => registerHubspotInstall(app, d, g.admin), toutes('hubspot')),
@@ -1475,10 +1482,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (c.reessayerDansS !== undefined) reply.header('retry-after', String(c.reessayerDansS));
       return reply.code(c.statut).send(c.code === 'meta_rejected' ? { error, code: c.code, metaCode: c.metaCode } : { error, code: c.code });
     }
-    // Un numéro délié ou suspendu qui échapperait à une route de `/v1` : son code, pas un `invalid_body` (409 par
+    // Un numéro délié, suspendu ou gelé qui échapperait à une route de `/v1` : son code, pas un `invalid_body` (409 par
     // `statusCode`). Hors `/v1`, inchangé.
     if (surV1 && err instanceof NumeroBloqueError) {
-      return reply.code(409).send({ error: err.message, code: (err.motif === 'numero_delie' ? 'number_unlinked' : 'number_suspended') satisfies CodeApi });
+      return reply.code(409).send({ error: err.message, code: CODE_DU_BLOCAGE[err.motif] });
     }
     // Un refus du Crédit WhatsApp (la fabrique d'envoi, avant tout appel à Meta) : 402 pour le solde, 409 pour une ligne
     // inactive, sur TOUTE route, jamais un 500, avec son code (`whatsapp_credit_*`, au contrat de `/v1` depuis le lot 2).

@@ -81,6 +81,7 @@ function Messages() {
             ['no_whatsapp_number', t('Espace sans numéro WhatsApp.', 'Workspace without a WhatsApp number.')],
             ['number_unlinked', t('Numéro délié depuis l’Accueil.', 'Number unlinked from the Home page.')],
             ['number_suspended', t('Abonnement du numéro fourni impayé ou terminé.', 'Provided number subscription overdue or ended.')],
+            ['number_frozen', t('Numéro que la formule de son compte ne couvre plus.', 'Number no longer covered by its account’s plan.')],
             ['whatsapp_credit_exhausted', t('Ligne de crédit épuisée : rien ne part avant une recharge.', 'Credit line used up: nothing goes out until a top-up.')],
             ['whatsapp_credit_line_inactive', t('Ligne de crédit inactive sur ce numéro.', 'Credit line inactive on this number.')],
             ['no_phone', t('Numéro relié par QR code : réponse hors des 24 h à une personne sans numéro connu.', 'Number linked by QR code: a reply outside the 24 h window to someone with no known number.')],

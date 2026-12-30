@@ -145,7 +145,11 @@ describe('la purge porte la MEME regle que retentionEffective', () => {
     // Spec Solo (2026-12-16) : le Solo y entre avec sa propre branche.
     expect(RETENTION).toContain("in ('base', 'solo', 'pro', 'business')");
     expect(RETENTION).toContain('${BASE_DEPUIS_SQL}');
-    expect(RETENTION).toContain('greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le');
+    // Les dates de la descente : un seul texte, pour la Free, le Pro et le Solo, lu sur le PRINCIPAL du compte (lot 2 des
+    // comptes). Pour un espace seul, le principal est lui-même : la même date qu'avant.
+    expect(RETENTION).toContain('const DATES_DE_DESCENTE_SQL = `t.created_at, t.entreprise_quittee_le, t.business_quitte_le');
+    expect(BASE_DEPUIS_SQL).toContain('greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le');
+    expect(BASE_DEPUIS_SQL).toContain('from tenants t where t.id = aj.principal');
   });
 
   it('🔴 relecture de B : la descente du Pro compte la fin de son dernier Pro, sinon un Pro qui revient d une Free en grace est purge sans grace', () => {

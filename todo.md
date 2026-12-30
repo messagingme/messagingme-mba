@@ -23,36 +23,38 @@ tombe avant : le fil refuse de lui-même, proprement, il n'est pas tué, et aucu
 produit est juste dans les deux cas ; reproduit à volonté avec un délai de 1 ms. Correctif : un délai large (500 ms), ou n'exiger un
 fil neuf que si `compteursDuBacJs().tues` a monté. Vert en CI.
 
-## 🟡 Plusieurs numéros sous une formule : ce que le lot 1 laisse au lot 2 (2026-12-29, aucun rouge)
+## 🟡 Plusieurs numéros sous une formule : ce qui reste avant et après le geste `/ops` (2026-12-30, aucun rouge)
 
-Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`. Le lot 1 pose le compte, sa formule, son équipe et le gel
-(`documentation.md`, « Le compte ») ; aucun geste ne compose encore de compte. À faire AVANT d'ouvrir le geste `/ops` du lot 2 : rien de
-ceci ne peut arriver tant qu'aucun compte n'existe.
+Spec `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`.
+Les limites se comptent au compte et les gardes du premier compte sont en place (`documentation.md`, « Le compte ») ; aucun geste ne
+compose encore de compte. Reste, pour le geste `/ops` (livraison C) :
 
-- **Un code public pour le numéro gelé.** Trois traductions du motif d'un blocage (`src/http/hubspot-modeles.ts`,
-  `src/http/v1-messages.ts`, `src/server.ts`) ne connaissent que deux motifs : un numéro gelé y répond `number_suspended`, avec le bon
-  message. Il faut `number_frozen` : la table des codes, l'OpenAPI, les exemples et les gestes de la console.
-- **`lancerEnvoiPublic` ne pré-refuse pas le gel**, alors qu'il le fait pour « délié » et « suspendu » : l'envoi d'un connecteur serait
-  accepté, mis en pause, et partirait au dégel.
-- **Le premier espace ajouté et un changement d'équipe au même instant** : `alignerSiCompte` regarde sans verrou s'il existe un espace
-  ajouté (`src/comptes/equipe.pg.ts`). Le geste qui ajoute le premier espace doit fermer la course, sinon une personne retirée du
-  principal à cet instant garde un accès dans l'espace ajouté.
-- **Les accès tenus par le compte** (`users.membre_du_compte`) : les modifier, les désactiver ou les réinviter depuis l'espace ajouté
-  n'est pas encore refusé ; un principal supprimé les laisse actifs dans ses anciens espaces ajoutés (à traiter avec « détacher »).
-- **Deux listes recopiées sans le troisième motif** : `REFUS_NORMAUX` du suivi du CSM (`src/csm/suivi/controle.ts`), qui compterait
-  le refus d'un numéro gelé comme un défaut, et les motifs de pause de `src/numero/liberation.pg.ts`.
-- **Le geste `/ops`** refuse un espace client d'une agence, un espace déjà principal et un espace déjà ajouté.
-- **L'essai gratuit et le crédit offert**, une fois par compte ; **les achats** depuis un espace ajouté.
-- **Le chat du site** d'un espace gelé (`aUnePlace`) ne connaît pas le gel : le visiteur inconnu reçoit une réponse, puis son message
-  est écarté à la porte.
+- **Le geste `/ops`** refuse un espace client d'une agence, un espace déjà principal, un espace déjà ajouté, un abonnement vivant et un
+  essai en cours.
+- **Le premier numéro rattaché et un changement d'équipe au même instant** : `alignerSiCompte` regarde sans verrou s'il existe un numéro
+  ajouté (`src/comptes/equipe.pg.ts`). À fermer AVEC le geste, prouvé par un essai à deux connexions, sinon une personne retirée du
+  principal à cet instant garde un accès dans l'espace ajouté. 🔴 Pas par un verrou de la ligne `tenants` pris à chaque changement
+  d'équipe (écrit puis retiré de la livraison B) : il croiserait le réglage d'une agence par `/ops` (`tenants` puis `agences`, quand
+  l'invitation d'une agence tient `agences` puis attendrait `tenants`) et la suppression d'un espace (`tenants` puis la cascade sur
+  `users`). Piste : un verrou consultatif de transaction par espace, que le geste prend en premier.
+- **Ce que la relecture de la livraison B laisse, sans effet tant qu'aucun compte n'existe** : `releverInvitation`
+  (`src/mise-en-ligne/envois.ts`) prépare l'invitation d'un numéro ajouté, refusée seulement au clic ; `POST /offre/devise` est refusé à
+  un numéro ajouté (`ajouteRefuse: 'ecritures'`), qui garde pourtant l'achat de crédit et ne peut plus choisir sa devise ;
+  `PATCH /credit-whatsapp/option` (ajouter des places) reste permis à un numéro ajouté qui avait l'option avant son rattachement ; l'essai
+  refusé dans un numéro ajouté se journalise « espace inconnu » (`src/offres/essai.pg.ts`) ; le geste proposé pour `number_frozen`
+  (`web/lib/erreurs-gestes.ts`) ne dit pas que la formule se change depuis le premier numéro ; un numéro fourni au titre d'une formule
+  propre, dans un espace qui devient numéro ajouté (`numeroInclus` y est faux) : suivre les balayages de suspension et de libération.
+  Tests : au banc, la date de descente d'un espace seul n'a de témoin qu'en Free (la sonde de production a comparé les quatre formules
+  de chaque espace, aucun écart) ; trois câblages sont prouvés par le texte source.
+- **Un principal supprimé** laisse actifs, dans ses anciens espaces ajoutés, les accès que le compte y tenait : à traiter avec « détacher ».
 - **Au détachement**, relâcher les seuils de contacts franchis de l'espace (`emailsProduit.franchir`) : redevenu seul et plein, il doit
   recevoir de nouveau son e-mail de limite.
-- **Le chat du site dans un compte** : `aUnePlace` répond oui quand l'option « le plus ancien laisse sa place » est cochée, même si CE numéro
-  n'a aucune fiche à céder (compte rempli par un autre numéro) : le visiteur reçoit une réponse, puis son message est écarté.
 - **Relecture de la livraison A, sans effet tant qu'aucun compte n'existe** : `ESPACES_DU_COMPTE_SQL` et `RANG_DANS_LE_COMPTE_SQL` capturent un
   alias nommé `v` ou `w` passé par l'appelant (aucun ne le fait) ; une offre inconnue de la grille n'est gelée qu'en TypeScript ; le drapeau
   administrateur d'une personne dépend du numéro qui pose la question quand un de ses accès est dans un numéro gelé ; une offre illisible se
   journalise sous `usage_api_compteur_indisponible`.
+- **La console d'un numéro ajouté** ne montre pas encore qu'un accès est tenu par le compte (`duCompte`), ni que la formule se règle depuis
+  le principal : elle reçoit le refus du serveur et l'affiche. À dessiner avec l'écran du lot 3.
 - **Mineurs** : la garde d'envoi du gel relit le numéro que la garde de suspension lit déjà (une lecture par numéro et par 5 s, à
   partager) ; le dégel saute son tour si le balayage des abonnements lève dans le même tour.
 

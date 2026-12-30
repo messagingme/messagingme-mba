@@ -28,6 +28,24 @@ export const FIN_ESSAI_SQL = '(select t.essai_fin_le where t.essai_fin_le <= now
 const DESCENTE_AGENCE_SQL = `t.formule_agence_le,
   (select max(g.suspendue_le) from agences g where g.id = t.agence_id or g.tenant_id = t.id)`;
 
+/** Les dates qui datent une descente de l'espace `t` : sa création, ses sorties, la fin de son essai, de son agence, de son dernier abonnement. */
+const DATES_DE_DESCENTE_SQL = `t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
+  (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id)`;
+
+/**
+ * 🔴 LA DESCENTE SE LIT SUR LE PRINCIPAL DU COMPTE (comptes à plusieurs numéros, lot 2). L'offre d'un numéro ajouté est
+ * celle de son principal : quand le principal redescend, c'est SA date qui ouvre la grâce de chacun de ses numéros. Lues
+ * sur le numéro ajouté, ces dates seraient les siennes, anciennes, et il serait purgé sans grâce le jour où son principal
+ * perd sa formule. Le rattachement lui-même ouvre une grâce (`compte_ajoute_le`) : l'espace qui rejoint un compte à la
+ * conservation plus courte garde trente jours pour exporter.
+ * `dates` est écrit pour l'alias `t` ; ici `t` devient la ligne du PRINCIPAL, et `aj` porte ce que l'espace d'origine a
+ * en propre. Pour un espace seul, le principal est lui-même et `aj.le` est nul, que `greatest` ignore : la même date qu'avant.
+ */
+function surLePrincipal(dates: string): string {
+  return `(select (select greatest(${dates}, aj.le) from tenants t where t.id = aj.principal)
+     from (select coalesce(t.compte_id, t.id) as principal, t.compte_ajoute_le as le) aj)`;
+}
+
 /**
  * Depuis quand l'espace `t` (alias de `tenants`) est en Base, en SQL : sa création, la fin de son dernier Pro, ou sa
  * sortie de l'Entreprise (migration 0221) ou du Business (0257), ou la descente due à son agence (0367), la plus récente.
@@ -35,8 +53,7 @@ const DESCENTE_AGENCE_SQL = `t.formule_agence_le,
  * (`src/stats/conversation-stats.pg.ts`) : les deux disent la même durée.
  * 🔴 Une sortie oubliée ici fait purger sans grâce l'espace qui descend par elle (rouge 1 de la relecture du sous-lot A).
  */
-export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
-  (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))`;
+export const BASE_DEPUIS_SQL = surLePrincipal(DATES_DE_DESCENTE_SQL);
 
 /**
  * Depuis quand l'espace `t` est dans son offre « par le haut », en SQL (spec Business, 2026-10-27) : la date d'où court la
@@ -55,11 +72,9 @@ export const BASE_DEPUIS_SQL = `greatest(t.created_at, t.entreprise_quittee_le, 
  */
 export const descenteDepuisSql = (offre: string): string => `case ${offre}
       when 'base' then ${BASE_DEPUIS_SQL}
-      when 'pro' then greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
-        (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
-      when 'business' then t.entreprise_quittee_le
-      when 'solo' then greatest(t.created_at, t.entreprise_quittee_le, t.business_quitte_le, ${FIN_ESSAI_SQL}, ${DESCENTE_AGENCE_SQL},
-        (select max(a.fini_le) from abonnements_offre a where a.tenant_id = t.id))
+      when 'pro' then ${surLePrincipal(DATES_DE_DESCENTE_SQL)}
+      when 'business' then ${surLePrincipal('t.entreprise_quittee_le')}
+      when 'solo' then ${surLePrincipal(DATES_DE_DESCENTE_SQL)}
     end`;
 
 /**

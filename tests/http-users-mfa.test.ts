@@ -28,6 +28,7 @@ const INCONNU = '44444444-4444-4444-8444-444444444444';
 const EXPLOITANT_ICI = '66666666-6666-4666-8666-666666666666';
 /** Un compte que l'agence de `t1` y tient. */
 const DE_L_AGENCE = '77777777-7777-4777-8777-777777777777';
+const DU_COMPTE = 'c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0';
 const h = (t: string) => ({ headers: { ...MDP, authorization: `Bearer ${t}` } });
 /** L'exploitant, et sa session gagnée une fois par le vrai parcours (`tests/acces-ops.ts`), au même secret. */
 const acces = accesOps({ auth: { secret: SECRET } });
@@ -46,6 +47,7 @@ function app() {
     { userId: 'ailleurs', tenantId: 't2', role: 'admin', email: 'multi@x.fr' },
     { userId: EXPLOITANT_ICI, tenantId: 't1', role: 'admin', email: ADRESSE_OPS },
     { userId: DE_L_AGENCE, tenantId: 't1', role: 'admin', email: 'agence@x.fr', membreAgence: true },
+    { userId: DU_COMPTE, tenantId: 't1', role: 'admin', email: 'compte@x.fr', membreDuCompte: true },
   ]);
   mfa.poserFacteur('membre@x.fr');
   mfa.poserFacteur('multi@x.fr');
@@ -115,6 +117,15 @@ describe('DELETE /tenants/:tenantId/users/:userId/mfa', () => {
     const res = await server.inject({ method: 'DELETE', url: `/tenants/t1/users/${EXPLOITANT_ICI}/mfa`, ...h(await jeton(ADMIN, 'admin')), ...avecMdp() });
     expect(res.statusCode).toBe(409);
     expect(mfa.estActif(ADRESSE_OPS)).toBe(true);
+    expect(journal).toEqual([]);
+    await server.close();
+  });
+
+  it('🔴 comptes : refusé (409) pour un accès tenu par le compte, facteur intact, et le refus dit où le faire', async () => {
+    const { server, journal } = app();
+    const res = await server.inject({ method: 'DELETE', url: `/tenants/t1/users/${DU_COMPTE}/mfa`, ...h(await jeton(ADMIN, 'admin')), ...avecMdp() });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ code: 'acces_du_compte', error: 'Ce compte se gère depuis l’espace de votre premier numéro.' });
     expect(journal).toEqual([]);
     await server.close();
   });

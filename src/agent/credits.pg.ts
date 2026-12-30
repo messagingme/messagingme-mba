@@ -275,8 +275,12 @@ export const NUMERO_AFFICHE_SQL = `'+' || regexp_replace(pn.display_phone_number
 /** Un numéro affiché qu'on sait normaliser : présent, et au moins huit chiffres (indicatif compris). */
 export const NUMERO_AFFICHE_VALIDE_SQL = `pn.display_phone_number is not null and length(regexp_replace(pn.display_phone_number, '[^0-9]', '', 'g')) >= 8`;
 
-/** 0367 : l'espace `$1` n'est pas celui d'un marchand. Rien ne s'y offre, son agence tient ses crédits. */
-const SANS_AGENCE_SQL = 'exists (select 1 from tenants t where t.id = $1 and t.agence_id is null)';
+/**
+ * 0367 : l'espace `$1` n'est pas celui d'un marchand. Rien ne s'y offre, son agence tient ses crédits. Ni un numéro ajouté à
+ * un compte (0396) : le crédit offert se donne une fois par compte, à son principal, sinon chaque numéro rattaché en
+ * rouvrirait un.
+ */
+const SANS_AGENCE_SQL = 'exists (select 1 from tenants t where t.id = $1 and t.agence_id is null and t.compte_id is null)';
 
 /**
  * Le crédit offert au premier numéro WhatsApp d'un espace, pour un numéro que Meta dit VÉRIFIÉ, ou dans l'application

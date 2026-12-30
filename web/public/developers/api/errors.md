@@ -191,6 +191,14 @@ L’abonnement du numéro WhatsApp fourni est impayé depuis 7 jours, ou termin�
 
 Que faire : Régler l’abonnement du numéro dans la console : les envois repartent au paiement.
 
+<a id="number_frozen"></a>
+
+### `number_frozen` 409
+
+Ce numéro WhatsApp n’est plus couvert par la formule de son compte : rien ne part de ce numéro par WhatsApp tant qu’elle ne le couvre pas. Rendu par POST /v1/messages/whatsapp, et par POST /v1/sends quand le premier message part en WhatsApp.
+
+Que faire : Passer à la formule qui couvre ce numéro (Paramètres > Offre) : les envois repartent aussitôt.
+
 <a id="whatsapp_credit_exhausted"></a>
 
 ### `whatsapp_credit_exhausted` 402

@@ -33,7 +33,7 @@ import { lienTraceAvecJeton } from '../src/links/rewrite';
 import type { WorkflowGraph, WorkflowNode } from '../src/workflow/graph';
 import { cleApiDeTest, aucunJetonOauth, aucunClient, aucunNumeroGele } from './aide/cle-api';
 import { contactsV1Muets } from './aide/contacts-v1';
-import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../src/meta/numero-delie';
+import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU, MESSAGE_NUMERO_GELE } from '../src/meta/numero-delie';
 import { CreditWhatsappRefus, MESSAGE_REFUS_CREDIT } from '../src/credit-whatsapp/refus';
 import { offresToutOuvert } from './gardes';
 import { DROITS } from '../src/offres/offres';
@@ -222,6 +222,7 @@ function app(over: Surcharges = {}, monde: Partial<Monde> = {}) {
       estDelie: async () => false,
     },
     numerosSuspendus: { estSuspendu: async () => false },
+    numerosGeles: { estGele: async () => false },
     // Aucun numéro sur le Crédit WhatsApp : la garde ne refuse rien (l'hypothèse des cas qui n'en parlent pas).
     creditWhatsapp: { refusAvantEffets: async () => null, refusPourMessage: async () => null },
     // Les modèles du mois sans limite (lot 6) : un espace Pro, l'hypothèse des cas qui ne parlent pas d'offre.
@@ -1617,6 +1618,17 @@ describe('POST /v1/sends : forme, numéro, débit, droits', () => {
     expect(cap.enqueued).toEqual([]);
     expect(cap.resolutions, 'aucune fiche ne doit être créée pour un envoi refusé').toEqual([]);
     expect(idem.has('i-delie'), 'la clé doit être rendue : le même appel repartira une fois le numéro relié').toBe(false);
+    await server.close();
+  });
+
+  it('🔴 numéro gelé (comptes, lot 2), cible template -> 409 number_frozen, rien n’est créé, la clé est LIBÉRÉE', async () => {
+    const { server, cap, idem } = app({ numerosGeles: { estGele: async () => true } });
+    const res = await envoyer(server, { ...TPL, recipients: [{ contactId: C1 }] }, 'i-gele');
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual({ error: MESSAGE_NUMERO_GELE, code: 'number_frozen' });
+    expect(cap.sends).toEqual([]);
+    expect(cap.resolutions).toEqual([]);
+    expect(idem.has('i-gele')).toBe(false);
     await server.close();
   });
 

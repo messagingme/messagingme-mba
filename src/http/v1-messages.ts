@@ -14,7 +14,7 @@ import { schemaMessageSite, schemaMessageWhatsapp } from '../api/contrat-public'
 import { compterOuRefuser, type ApiUsageGuard } from '../api/usage-guard';
 import { STATUT_PAR_CODE, refuser, type CodeApi } from '../api/erreurs';
 import { STATUT_REFUS_OFFRE, adresseOffre } from '../offres/refus';
-import { NumeroBloqueError } from '../meta/numero-delie';
+import { CODE_DU_BLOCAGE, NumeroBloqueError } from '../meta/numero-delie';
 import { FichierNonPrepare } from '../inbox/fichier-joint';
 import { MetaApiError } from '../meta/errors';
 import { MESSAGE_RESOLUTION, normaliserCles, type ClesFiche, type ModeCreation, type ResolutionFiche } from '../api/fiche';
@@ -170,7 +170,7 @@ export function registerV1Messages(app: FastifyInstance, deps: V1MessagesRouteDe
       res = await envoi();
     } catch (err) {
       if (err instanceof NumeroBloqueError) {
-        return refuser(reply, 409, err.motif === 'numero_delie' ? 'number_unlinked' : 'number_suspended', err.message);
+        return refuser(reply, 409, CODE_DU_BLOCAGE[err.motif], err.message);
       }
       // Un fichier de la médiathèque (son adresse en `link`) qui n'a pas pu être déposé chez Meta : rien n'est parti.
       if (err instanceof FichierNonPrepare) return refuser(reply, 400, 'invalid_body', err.message);

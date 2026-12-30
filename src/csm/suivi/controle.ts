@@ -1,7 +1,7 @@
 import type { ActionGardee } from '../../mise-en-ligne/mise-en-ligne';
 import { MESSAGE_GRILLE_ABSENTE, MESSAGE_PLACE_MANQUANTE, MESSAGE_REFUS_CREDIT } from '../../credit-whatsapp/refus';
 import { RAISON_BUDGET_CAMPAGNE } from '../../campaign/engine';
-import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_SUSPENDU } from '../../meta/numero-delie';
+import { MESSAGE_NUMERO_DELIE, MESSAGE_NUMERO_GELE, MESSAGE_NUMERO_SUSPENDU } from '../../meta/numero-delie';
 import { REFUS_MBA_HORS_WHATSAPP, REFUS_MBA_NON_RETIRE, REFUS_RCS_INJOIGNABLE } from '../../workflow/executor';
 import { texteDe } from '../../lib/erreur';
 
@@ -133,6 +133,7 @@ export const REFUS_NORMAUX: ReadonlyArray<{ texte: string; raison: string }> = [
   { texte: RAISON_BUDGET_CAMPAGNE, raison: 'le budget des messages arrête la campagne : un réglage de l’espace' },
   { texte: MESSAGE_NUMERO_DELIE, raison: 'le numéro de l’espace délié : un geste d’administrateur à l’Accueil' },
   { texte: MESSAGE_NUMERO_SUSPENDU, raison: 'l’abonnement du numéro impayé ou terminé : l’offre, pas ce qui a été mis en ligne' },
+  { texte: MESSAGE_NUMERO_GELE, raison: 'le numéro d’un compte que sa formule ne couvre plus : l’offre, pas ce qui a été mis en ligne' },
   { texte: DEBUT_LIMITE_OFFRE, raison: 'une limite de l’offre : elle se lève en changeant d’offre, pas en corrigeant' },
   { texte: REFUS_SANS_NUMERO, raison: 'aucun numéro rattaché à l’espace : un réglage de l’espace' },
   { texte: DEBUT_MBA_NON_CONFIE, raison: 'un STOP, un contact bloqué ou un refus de Meta, que le texte ne distingue pas' },

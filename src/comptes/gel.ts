@@ -85,3 +85,19 @@ export async function leverLesPausesDuGel(d: { espacesEnPause(): Promise<string[
 export function creerEspaceFerme(d: { verrouille(tenantId: string): Promise<boolean>; gel: GelNumeros }): (tenantId: string) => Promise<boolean> {
   return async (tenantId) => (await d.verrouille(tenantId)) || (await d.gel.horsOffre(tenantId)) !== null;
 }
+
+/**
+ * LA PLACE D'UN VISITEUR DU CHAT DU SITE, GEL COMPRIS (lot 2 des comptes). Le chat répond à un visiteur qui est devant son
+ * écran : il demande d'abord s'il a une place (`PgContactStore.aUnePlace`). Dans un espace gelé, la réception n'accepte
+ * aucun inconnu (`creerRefusDesEntrants`) : le chat ne lui répond donc pas non plus, sinon son message serait écarté juste
+ * après. Un contact déjà connu de l'espace garde sa place, comme sur WhatsApp.
+ */
+export function creerPlaceDuVisiteur(d: {
+  gel: Pick<GelNumeros, 'horsOffre'>;
+  contacts: { aUnePlace(tenantId: string, waId: string): Promise<boolean>; sansFicheActive(tenantId: string, waIds: readonly string[]): Promise<string[]> };
+}): (tenantId: string, waId: string) => Promise<boolean> {
+  return async (tenantId, waId) => {
+    if ((await d.gel.horsOffre(tenantId)) === null) return d.contacts.aUnePlace(tenantId, waId);
+    return (await d.contacts.sansFicheActive(tenantId, [waId])).length === 0;
+  };
+}

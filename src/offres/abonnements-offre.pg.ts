@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import { enTransaction } from '../db/transaction';
 import { VERROU_NUMERO_PRO_SQL } from '../numero/verrou-numero-pro';
 import type { FormulePayee } from './offres';
+import { ESPACES_DU_COMPTE_SQL } from '../comptes/sql';
 
 /**
  * L'ABONNEMENT PRO D'UN ESPACE (lot 6, livraison B1, tâche 11, migration 0218). Écrit par le seul webhook signé de Stripe ;
@@ -399,6 +400,19 @@ export class PgAbonnementsOffreStore {
     );
     const l = res.rows[0];
     return l ? { abonnementId: l.stripe_subscription_id, livemode: l.livemode } : null;
+  }
+
+  /**
+   * Le COMPTE de l'espace a-t-il déjà eu une formule payée, dans l'un de ses numéros, même finie ? L'essai gratuit se
+   * donne une fois par compte (comptes à plusieurs numéros) : l'abonnement passé d'un numéro rattaché vaut pour tous. Pour
+   * un espace seul, c'est « a-t-il déjà eu un abonnement ».
+   */
+  async dejaDansLeCompte(tenantId: string): Promise<boolean> {
+    const res = await this.pool.query<{ deja: boolean }>(
+      `select exists (select 1 from abonnements_offre a where a.tenant_id = any(${ESPACES_DU_COMPTE_SQL('$1::uuid')})) as deja`,
+      [tenantId],
+    );
+    return res.rows[0]?.deja === true;
   }
 
   /** Le Pro de l'espace : le vivant s'il y en a un, sinon le dernier fini ; `null` s'il n'en a jamais eu. */

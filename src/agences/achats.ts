@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { scopeTenant, type EtapeApresEspace } from '../http/scope';
 import { corpsDuRefus, refus, type Refus } from '../lib/issue';
 import type { AgenceDeLEspace, SourceOffres } from '../offres/offre.pg';
+import { refusDAchatDuCompte } from '../comptes/achats';
 
 /**
  * RIEN NE S'ACHÈTE CHEZ UN MARCHAND (0367) : son agence tient sa formule et ses crédits. Trois portes, une règle : les
@@ -30,6 +31,11 @@ export interface AchatsDuModule {
   readonly marchandNeLitPas?: readonly string[];
   /** Celles que l'espace d'une agence ne fait pas non plus. */
   readonly agenceRefuse?: readonly string[];
+  /**
+   * Celles qu'un numéro AJOUTÉ à un compte ne fait pas (`src/comptes/achats.ts`) : sa formule, son numéro fourni et sa ligne
+   * de crédit se règlent depuis le principal. `'ecritures'` : toutes les écritures du module.
+   */
+  readonly ajouteRefuse?: readonly string[] | 'ecritures';
 }
 
 /** L'étape d'achat d'une route, ou `null` si elle ne vend rien. Comme `etapeOffre`, elle suit `etapeEspace`. */
@@ -37,13 +43,17 @@ export function etapeAchats(achats: AchatsDuModule, offres: SourceOffres, route:
   const ecritures = route.methodes.filter((m) => m !== 'GET' && m !== 'HEAD');
   const dans = (liste: readonly string[] = []): boolean =>
     route.methodes.some((m) => liste.includes(`${m} ${route.chemin.replace(/^\/tenants\/:tenantId/, '')}`));
-  if ((ecritures.length === 0 && !dans(achats.marchandNeLitPas)) || dans(achats.marchandGarde)) return null;
+  // Ce qu'un marchand ne fait pas : toute écriture du module sauf celles qu'il garde, et les lectures déclarées.
+  const pourLeMarchand = !((ecritures.length === 0 && !dans(achats.marchandNeLitPas)) || dans(achats.marchandGarde));
+  const pourLAjoute = achats.ajouteRefuse === 'ecritures' ? ecritures.length > 0 : dans(achats.ajouteRefuse);
+  if (!pourLeMarchand && !pourLAjoute) return null;
   const aussiPourLAgence = dans(achats.agenceRefuse);
   return async function etapeAchatsDuModule(req: FastifyRequest, reply: FastifyReply) {
     if (reply.sent) return;
     const tenant = scopeTenant(req);
     if (tenant === null) return;
-    const r = refusDAchat((await offres.offreDe(tenant)).agence, aussiPourLAgence);
+    const offre = await offres.offreDe(tenant);
+    const r = (pourLeMarchand ? refusDAchat(offre.agence, aussiPourLAgence) : null) ?? (pourLAjoute ? refusDAchatDuCompte(offre.compte) : null);
     if (r !== null) await reply.code(r.statut).send(corpsDuRefus(r));
   };
 }

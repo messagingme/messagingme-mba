@@ -228,6 +228,7 @@ Skip reasons: `invalid_recipient` , `invalid_phone` , `unknown_contact` , `dupli
 | 409 | `no_whatsapp_number` | No WhatsApp number on the workspace (except RCS message). |
 | 409 | `number_unlinked` | WhatsApp number unlinked from the Home page, and first message over WhatsApp. Nothing is created. A target opening with RCS goes out. |
 | 409 | `number_suspended` | Provided number subscription overdue or ended, and first message over WhatsApp. Nothing is created. |
+| 409 | `number_frozen` | Number no longer covered by its account’s plan, and first message over WhatsApp. Nothing is created. |
 | 402 | `whatsapp_credit_exhausted` | Credit line used up, and first message over WhatsApp. Nothing is created. |
 | 409 | `whatsapp_credit_line_inactive` | Credit line inactive on this number, and first message over WhatsApp. Nothing is created. |
 | 402 | `whatsapp_budget_reached` | Monthly WhatsApp message budget reached, and a charged first message over WhatsApp. Nothing is created. |

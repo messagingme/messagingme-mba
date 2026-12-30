@@ -12,7 +12,8 @@ import { FiltreContactInvalide } from '../crm/contact-filters';
 import { BlocsMcp, familleDuRefus, type CodeRefus, type PrecisionsRefus } from './saisie';
 import { adresseEcran } from './ecran';
 import { tenter } from '../lib/tenter';
-import { achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
+import { ACHATS_DU_COMPTE, achatDeLOutil, sansLienDeVente, varianteSansVente } from './vente';
+import { refusDAchatDuCompte } from '../comptes/achats';
 import { INDICES_OPENAI, instructionsOpenai, reponseOpenai, varianteOpenai } from './openai';
 import { refusDAchat } from '../agences/achats';
 import { OUTILS_DE_L_ETAPE } from './mise-en-service';
@@ -364,7 +365,9 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       // 🔴 Un achat dans l'espace d'un marchand (0367), avant l'offre, dont la phrase inviterait à payer. Ici parce que tout
       // appel d'outil passe par cette ligne : `/mcp` et le CSM de la console.
       const achat = achatDeLOutil(outil.nom);
-      const refusAgence = achat === null ? null : refusDAchat((await deps.offres.offreDe(ctx.tenantId)).agence, achat === 'tous');
+      // Puis la formule d'un compte, qui ne se règle pas depuis un numéro ajouté (`ACHATS_DU_COMPTE`).
+      const refusAgence = (achat === null ? null : refusDAchat((await deps.offres.offreDe(ctx.tenantId)).agence, achat === 'tous'))
+        ?? (ACHATS_DU_COMPTE.has(outil.nom) ? refusDAchatDuCompte((await deps.offres.offreDe(ctx.tenantId)).compte) : null);
       if (refusAgence !== null) return refuser(refusAgence.erreur, familleDuRefus(refusAgence.statut), { cause: String(refusAgence.details?.code) });
       // Le gel de l'offre (lot 6, B2a) : l'outil reste listé, et refuse avec la phrase et le lien de l'offre.
       if (outil.fonction !== null && !(await deps.offres.offreDe(ctx.tenantId)).droits.fonctions.has(outil.fonction)) {
