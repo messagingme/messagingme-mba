@@ -65,7 +65,7 @@ describe('les données structurées de la vitrine', () => {
 
   // La réponse balisée est le texte affiché, mot pour mot, sur toute page à FAQ. Sauf les deux pages développeurs :
   // leur FAQ affiche une adresse sans `https://` que son balisage écrit en entier, et c'est voulu.
-  const ADRESSE_ENTIERE = new Set(['buildwithyourai/index.html', 'en/buildwithyourai/index.html', 'pt/buildwithyourai/index.html', 'es/buildwithyourai/index.html', 'de/buildwithyourai/index.html']);
+  const ADRESSE_ENTIERE = new Set(['buildwithyourai/index.html', 'en/buildwithyourai/index.html', 'pt/buildwithyourai/index.html', 'es/buildwithyourai/index.html', 'de/buildwithyourai/index.html', 'it/buildwithyourai/index.html']);
   it('les réponses d’une FAQ balisée sont aussi celles qui s’affichent', () => {
     const verifiees = PAGES.filter((p) => !ADRESSE_ENTIERE.has(p) && noeuds(lire(p)).some((n) => n['@type'] === 'FAQPage'));
     // L'accueil et les six fonctionnalités, dans les deux langues, au moins.
@@ -133,12 +133,13 @@ describe('la tête de llms.txt : l’adresse du connecteur et les trois gestes, 
     expect(lire('llms.txt').split('\n## Em português\n')[1]).toContain(BRANCHER_SON_IA.pt.join('\n'));
     expect(lire('llms.txt').split('\n## En español\n')[1]).toContain(BRANCHER_SON_IA.es.join('\n'));
     expect(lire('llms.txt').split('\n## Auf Deutsch\n')[1]).toContain(BRANCHER_SON_IA.de.join('\n'));
+    expect(lire('llms.txt').split('\n## In italiano\n')[1]).toContain(BRANCHER_SON_IA.it.join('\n'));
   });
 
   it('le nombre de contacts annoncé est celui de la formule Free', () => {
     const n = DROITS.base.limites.contacts;
-    const mot = { fr: 'contacts', en: 'contacts', pt: 'contatos', es: 'contactos', de: 'Kontakte' } as const;
-    for (const l of ['fr', 'en', 'pt', 'es', 'de'] as const) expect(BRANCHER_SON_IA[l].join('\n'), l).toContain(`${n} ${mot[l]}`);
+    const mot = { fr: 'contacts', en: 'contacts', pt: 'contatos', es: 'contactos', de: 'Kontakte', it: 'contatti' } as const;
+    for (const l of ['fr', 'en', 'pt', 'es', 'de', 'it'] as const) expect(BRANCHER_SON_IA[l].join('\n'), l).toContain(`${n} ${mot[l]}`);
   });
 });
 

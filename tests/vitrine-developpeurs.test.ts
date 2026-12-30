@@ -241,7 +241,7 @@ describe('les liens entre les pages', () => {
   });
 
   it('chaque page française qui porte le menu mène à `/buildwithyourai/` (« Avec votre IA »), sur ordinateur et sur téléphone', () => {
-    const avecMenu = pagesHtml().filter((p) => lire(p).includes('aria-label="Principale"'));
+    const avecMenu = pagesHtml().filter((p) => lire(p).includes('<html lang="fr"') && lire(p).includes('aria-label="Principale"'));
     expect(avecMenu.length).toBeGreaterThanOrEqual(12);
     for (const page of avecMenu) {
       const html = lire(page);

@@ -95,6 +95,7 @@ describe('les règles de Vercel', () => {
     expect(accueil({ pays: 'US', choix: 'pt' })).toBe('/pt/');
     expect(accueil({ pays: 'BR', choix: 'es' })).toBe('/es/');
     expect(accueil({ pays: 'BR', choix: 'de' })).toBe('/de/');
+    expect(accueil({ pays: 'BR', choix: 'it' })).toBe('/it/');
   });
 
   it('🔴 un lien qui dit sa langue (`?langue=fr`, nos e-mails) la garde à l’étranger ; un autre paramètre, non', () => {
@@ -209,7 +210,7 @@ describe('le bloc de site.js, sur les vraies pages', () => {
     // Le lien d'un e-mail écrit en français.
     expect(await ouvrir('aide/index.html', { reponse: 'en', recherche: '?langue=fr' })).toMatchObject({ va: null, demande: null });
     expect((await ouvrir('contact/index.html', { reponse: 'en' })).va).toBe('/en/contact/?depuis=direct');
-    for (const p of ['en/pricing/index.html', 'pt/precos/index.html', 'es/precios/index.html', 'de/preise/index.html']) expect(await ouvrir(p, { reponse: 'en' })).toMatchObject({ va: null, demande: null });
+    for (const p of ['en/pricing/index.html', 'pt/precos/index.html', 'es/precios/index.html', 'de/preise/index.html', 'it/prezzi/index.html']) expect(await ouvrir(p, { reponse: 'en' })).toMatchObject({ va: null, demande: null });
   });
 
   it('🔴 la planète : le clic retient la langue, et le choix gardé décide sans demander le pays', async () => {

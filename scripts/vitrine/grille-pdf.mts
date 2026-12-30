@@ -34,6 +34,8 @@ const TEXTES: Record<LangueTableau, { lang: string; fichier: string; titre: stri
     note: 'Según la tarifa publicada por Meta. Cada mes, las 1000 primeras respuestas de cada número son gratuitas. Calcule su presupuesto:', page: '/es/herramientas/calculadora-de-precios-whatsapp/' },
   de: { lang: 'de', fichier: `whatsapp-preise-nach-land-${an}.pdf`, titre: `Preise der WhatsApp Business API nach Land, ${an}`,
     note: 'Nach der von Meta veröffentlichten Preisliste. Jeden Monat sind die ersten 1.000 Antworten jeder Nummer kostenlos. Berechnen Sie Ihr Budget:', page: '/de/tools/whatsapp-kostenrechner/' },
+  it: { lang: 'it', fichier: `prezzi-whatsapp-per-paese-${an}.pdf`, titre: `Prezzi dell’API WhatsApp Business per paese, ${an}`,
+    note: 'Secondo il listino pubblicato da Meta. Ogni mese le prime 1.000 risposte di ogni numero sono gratuite. Calcoli il suo budget:', page: '/it/strumenti/calcolatore-costi-whatsapp/' },
 };
 const navigateur = await chromium.launch();
 for (const [l, t] of Object.entries(TEXTES) as Array<[LangueTableau, (typeof TEXTES)[LangueTableau]]>) {

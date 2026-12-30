@@ -30,6 +30,18 @@ mois, poussés par deux sessions voisines.
 - **Un déploiement en attente retient les suivants** (groupe de concurrence `deploiement-scaleway`) : le run d'un pair, épinglé sur un
   commit plus ancien, attendait son approbation. Approuvé après le nôtre, il aurait remis une image d'avant en production. Prévenu, son
   auteur l'a annulé. À retenir : avant de lancer un déploiement, lire les runs en attente et prévenir leur auteur.
+
+## 2026-12-30 : le site en italien (lot 5 des neuf langues)
+
+133 pages sous `/it/`, centre d'aide compris, générées depuis le français. L'Italie, Saint-Marin et le Vatican y arrivent par leur pays, la
+Suisse par la langue du navigateur.
+
+- **Même méthode que l'allemand** : 7 606 textes, tirés des dictionnaires espagnols et portugais réunis.
+- **Le détecteur de français s'appuie sur l'accent** : l'italien n'accentue que la dernière lettre d'un mot, donc « é » ou « è » suivi d'une
+  lettre est du français oublié, sans liste de mots à tenir.
+- **Un essai de navigateur de la console suppose une langue SANS site** (`web/e2e/langue-navigateur.spec.ts`) : ouvrir l'allemand l'a rendu
+  rouge en CI. Il parle turc désormais ; ouvrir le turc demandera de prendre la langue suivante.
+
 ## 2026-12-30 : le site en allemand (lot 4 des neuf langues)
 
 133 pages sous `/de/`, centre d'aide compris, générées depuis le français. L'Allemagne, l'Autriche et le Liechtenstein y arrivent par leur

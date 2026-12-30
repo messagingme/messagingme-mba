@@ -51,7 +51,7 @@ describe('la copie de la grille de Meta', () => {
 describe('le tableau des prix par pays', () => {
   const PAGES: Array<[LangueTableau, string]> = [['fr', 'site/outils/simulateur-couts-whatsapp/index.html'], ['en', 'site/en/tools/whatsapp-cost-calculator/index.html'],
     ['pt', 'site/pt/ferramentas/calculadora-de-custos-whatsapp/index.html'], ['es', 'site/es/herramientas/calculadora-de-precios-whatsapp/index.html'],
-    ['de', 'site/de/tools/whatsapp-kostenrechner/index.html']];
+    ['de', 'site/de/tools/whatsapp-kostenrechner/index.html'], ['it', 'site/it/strumenti/calcolatore-costi-whatsapp/index.html']];
 
   it.each(PAGES)('%s : c’est celui de la grille', (l, page) => {
     expect(TABLEAU_GRILLE.exec(lire(page))?.[0], 'npm run vitrine:grille, puis vitrine:anglais et vitrine:langues').toBe(tableauGrille(grille, l));

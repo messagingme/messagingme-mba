@@ -1,0 +1,17 @@
+[
+  {"contexte":"img/partage/globe.jpg","it":"img/partage/globe-en.jpg"},
+  {"contexte":"data-compte=\"Nos clients répondent depuis {n} pays.\"","it":"data-compte=\"I nostri clienti rispondono da {n} paesi.\""},
+  {"contexte":"data-heure=\"Il y est {h}\" data-nouveau=\"Nouveau client, {n}\"","it":"data-heure=\"Ora locale: {h}\" data-nouveau=\"Nuovo cliente, {n}\""},
+  {"contexte":"data-arreter=\"Arrêter la rotation\" data-reprendre=\"Reprendre la rotation\"","it":"data-arreter=\"Ferma la rotazione\" data-reprendre=\"Riprendi la rotazione\""},
+  {"fr":"Où sont nos clients WhatsApp, en direct · Messaging Me","it":"Clienti WhatsApp nel mondo, in diretta · Messaging Me"},
+  {"fr":"Un globe en direct, à faire tourner : chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging Me. Cherchez le vôtre, ou allumez-le.","it":"Un globo in diretta, da far girare: ogni luce è un paese in cui un’azienda ha collegato il proprio numero WhatsApp a Messaging Me. Cerchi il suo, o lo accenda."},
+  {"fr":"Nos clients dans le monde","it":"I nostri clienti nel mondo"},
+  {"fr":"Nos clients, en direct.","it":"I nostri clienti, in diretta."},
+  {"fr":"Chaque lumière est un pays où une entreprise a relié son numéro WhatsApp à Messaging&nbsp;Me. Le côté clair est celui où il fait jour, en ce moment.","it":"Ogni luce è un paese in cui un’azienda ha collegato il proprio numero WhatsApp a Messaging&nbsp;Me. Il lato chiaro è quello in cui è giorno, in questo momento."},
+  {"fr":"Dernier arrivé&nbsp;:","it":"Ultimo arrivato:"},
+  {"fr":"Les pays de nos clients","it":"I paesi dei nostri clienti"},
+  {"contexte":"data-europe=\"Europe\" data-ameriques=\"Amériques\" data-afrique=\"Afrique\" data-asie=\"Asie et Moyen-Orient\" data-oceanie=\"Océanie\"","it":"data-europe=\"Europa\" data-ameriques=\"Americhe\" data-afrique=\"Africa\" data-asie=\"Asia e Medio Oriente\" data-oceanie=\"Oceania\""},
+  {"fr":"Faites tourner la Terre","it":"Faccia girare la Terra"},
+  {"fr":"Votre pays n’y est pas encore&nbsp;?","it":"Il suo paese non c’è ancora?"},
+  {"fr":"Allumer mon pays","it":"Accendi il mio paese"}
+]

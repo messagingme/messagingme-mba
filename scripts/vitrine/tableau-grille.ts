@@ -132,7 +132,8 @@ const TEXTES: Readonly<Record<LangueTableau, TextesTableau>> = {
       rest_of_latin_america: 'Otros países de América Latina (Ecuador, Costa Rica, Uruguay…)',
       other: 'Todos los demás países',
     },
-  },  de: {
+  },
+  de: {
     titres: ['Land des Empfängers', 'Marketing', 'Utility, Authentifizierung, Antwort', 'Preis pro Nachricht in Euro, Basistarif von Meta, gültig ab dem'],
     mois: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
     date: (j, mois, a) => `${j}. ${mois} ${a}`,
@@ -154,6 +155,30 @@ const TEXTES: Readonly<Record<LangueTableau, TextesTableau>> = {
       rest_of_asia_pacific: 'Weitere Länder im Raum Asien-Pazifik (Japan, Australien, Philippinen…)',
       rest_of_latin_america: 'Weitere Länder Lateinamerikas (Ecuador, Costa Rica, Uruguay…)',
       other: 'Alle übrigen Länder',
+    },
+  },
+  it: {
+    titres: ['Paese del destinatario', 'Marketing', 'Utility, autenticazione, risposta', 'Prezzo per messaggio in euro, tariffa base di Meta, in vigore dal'],
+    mois: ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
+    date: (j, mois, a) => `${j === 1 ? '1°' : j} ${mois} ${a}`,
+    pays: {
+      AR: 'Argentina', BD: 'Bangladesh', BR: 'Brasile', CL: 'Cile', CO: 'Colombia',
+      EG: 'Egitto', FR: 'Francia', DE: 'Germania', HK: 'Hong Kong', HU: 'Ungheria',
+      IN: 'India', ID: 'Indonesia', IL: 'Israele', IQ: 'Iraq', IT: 'Italia',
+      KZ: 'Kazakistan', KW: 'Kuwait', MY: 'Malaysia', MX: 'Messico', MA: 'Marocco',
+      NP: 'Nepal', NL: 'Paesi Bassi', NG: 'Nigeria', OM: 'Oman', PK: 'Pakistan',
+      PE: 'Perù', PL: 'Polonia', QA: 'Qatar', RO: 'Romania', RU: 'Russia',
+      SA: 'Arabia Saudita', SG: 'Singapore', LK: 'Sri Lanka', ZA: 'Sudafrica', ES: 'Spagna',
+      TR: 'Turchia', UA: 'Ucraina', AE: 'Emirati Arabi Uniti', GB: 'Regno Unito', north_america: 'Stati Uniti e Canada',
+    },
+    regions: {
+      rest_of_western_europe: 'Altri paesi dell’Europa occidentale (Svizzera, Austria, Belgio…)',
+      rest_of_central_eastern_europe: 'Altri paesi dell’Europa centrale e orientale (Grecia, Bulgaria, Croazia…)',
+      rest_of_africa: 'Altri paesi dell’Africa (Algeria, Tunisia, Kenya…)',
+      rest_of_middle_east: 'Altri paesi del Medio Oriente (Giordania, Libano, Bahrein, Yemen)',
+      rest_of_asia_pacific: 'Altri paesi dell’Asia e del Pacifico (Giappone, Australia, Filippine…)',
+      rest_of_latin_america: 'Altri paesi dell’America latina (Ecuador, Costa Rica, Uruguay…)',
+      other: 'Tutti gli altri paesi',
     },
   },
 

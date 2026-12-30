@@ -83,10 +83,11 @@ describe('la langue d’un e-mail', () => {
         const { url } = ligneAide(ligne, l);
         const page = join(__dirname, '..', 'site', new URL(url).pathname, 'index.html');
         expect(existsSync(page), `${l} ${cle} : ${url}`).toBe(true);
-        // La vitrine a son centre d'aide en portugais, en espagnol et en allemand ; les autres langues neuves ouvrent la page anglaise.
+        // La vitrine a son centre d'aide en portugais, en espagnol, en allemand et en italien ; les autres langues neuves ouvrent la page anglaise.
         if (l === 'pt') expect(url).toContain('/pt/ajuda/');
         else if (l === 'es') expect(url).toContain('/es/ayuda/');
         else if (l === 'de') expect(url).toContain('/de/hilfe/');
+        else if (l === 'it') expect(url).toContain('/it/aiuto/');
         else expect(url).toBe(ligne.page.en);
       }
     }
@@ -94,7 +95,8 @@ describe('la langue d’un e-mail', () => {
     const relance = modeleDe('relance_numero')!;
     expect(texteDOrigine(relance, 'pt').texte.bouton?.lien).toBe(ligneAide(LIGNES_AIDE.guide, 'pt').url);
     expect(texteDOrigine(relance, 'de').texte.bouton?.lien).toBe(ligneAide(LIGNES_AIDE.guide, 'de').url);
-    expect(texteDOrigine(relance, 'it').texte.bouton?.lien).toBe(LIGNES_AIDE.guide.page.en);
+    expect(texteDOrigine(relance, 'it').texte.bouton?.lien).toBe(ligneAide(LIGNES_AIDE.guide, 'it').url);
+    expect(texteDOrigine(relance, 'tr').texte.bouton?.lien).toBe(LIGNES_AIDE.guide.page.en);
   });
 
   it('🔴 un e-mail sans traduction part en anglais, cadre et dates compris', () => {
