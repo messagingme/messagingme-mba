@@ -92,12 +92,11 @@ une page qui appelle une route pas encore déployée aussi : l'API se déploie A
 
 ⚠️ **L'en-tête et le pied de page de la vitrine ne se retouchent plus dans les pages** (2026-10-16) : ils se changent
 dans leurs gabarits (`scripts/vitrine/entete.<langue>.html`, `pied.<langue>.html`), puis `npm run vitrine:entete`
-réécrit chaque page ; `tests/vitrine-entete.test.ts` refuse une page qui diffère de sa génération. **Les pages
-anglaises non plus** (sauf `en/developers/`, écrite à la main) : elles se GÉNÈRENT depuis leur jumelle. Une phrase
-française changée entre dans un dictionnaire de `scripts/vitrine/anglais/`, puis `npm run vitrine:anglais` (qui écrit
-aussi leur en-tête) ; `tests/vitrine-anglais.test.ts` refuse une page retouchée, du français resté, une entrée morte.
-**Les pages portugaises (`/pt/`) de même** : la phrase entre dans un dictionnaire de `scripts/vitrine/portugais/`, puis
-`npm run vitrine:portugais` ; `tests/vitrine-portugais.test.ts` refuse une page retouchée ou du français resté.
+réécrit chaque page ; `tests/vitrine-entete.test.ts` refuse une page qui diffère de sa génération.
+🔴 **Les pages des autres langues non plus : une phrase française changée se retraduit dans CHACUNE** (2026-12-30), sinon
+la CI est rouge. Elle entre dans un dictionnaire de l'anglais (`scripts/vitrine/anglais/`, puis `npm run vitrine:anglais` ;
+`en/developers/` reste écrite à la main) et de chaque langue traduite (`portugais/`…, puis `npm run vitrine:langues`, qui
+dit d'une passe ce qui manque partout). Leurs tests refusent une page retouchée, du français resté, une entrée morte.
 
 ⚠️ **Les images et les films de la vitrine restent un jour en cache chez le visiteur** (2026-10-08) :
 `max-age=86400` plus une semaine de `stale-while-revalidate` sur `/img/` et `/films/` (`site/vercel.json`). Un

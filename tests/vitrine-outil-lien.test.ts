@@ -189,6 +189,9 @@ describe('le numéro et le lien', () => {
     [['en'], 'en', 'GB'],
     [['xx-ZZ', 'de-CH'], 'fr', 'CH'],
     [[], 'fr', 'FR'],
+    [['es'], 'es', 'ES'],
+    [['tr'], 'tr', 'TR'],
+    [[], 'pt-BR', 'BR'],
   ])('les langues %j sur une page %s proposent %s', (langues, page, pays) => expect(outils.paysParDefaut(langues, page)).toBe(pays));
 
   // Les drapeaux (2026-12-16) : ceux de flag-icons (MIT), un par pays de la liste, servis par la vitrine elle-même.

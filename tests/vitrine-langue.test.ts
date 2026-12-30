@@ -13,15 +13,15 @@ import { SITE, lire } from './vitrine-lecture';
 
 const config = JSON.parse(lire('vercel.json')) as { redirects: Redirection[]; rewrites: Regle[] };
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
-type Visite = { pays?: string | null; navigateur?: string; choix?: string; avant?: string; agent?: string };
+type Visite = { pays?: string | null; navigateur?: string; choix?: string; avant?: string; agent?: string; recherche?: string };
 
 const motifs = new Map<string, RegExp>();
 const motif = (v: string): RegExp => motifs.get(v) ?? motifs.set(v, new RegExp(`^(?:${v})$`)).get(v)!;
 /** Vercel : toutes les conditions de `has` tiennent, aucune de `missing` ; une valeur se compare en entier. */
 function tient(r: Regle, v: Visite): boolean {
-  const lu: Record<string, string | null | undefined> = { 'x-vercel-ip-country': v.pays, 'accept-language': v.navigateur, referer: v.avant, 'user-agent': v.agent ?? CHROME, [COOKIE]: v.choix };
+  const lu: Record<string, string | null | undefined> = { 'x-vercel-ip-country': v.pays, 'accept-language': v.navigateur, referer: v.avant, 'user-agent': v.agent ?? CHROME, [COOKIE]: v.choix, langue: new URLSearchParams(v.recherche).get('langue') };
   const la = (c: Condition) => {
-    if (c.type !== (c.key === COOKIE ? 'cookie' : 'header')) throw new Error(`condition ${c.key} de type ${c.type}`);
+    if (c.type !== (c.key === COOKIE ? 'cookie' : c.key === 'langue' ? 'query' : 'header')) throw new Error(`condition ${c.key} de type ${c.type}`);
     const x = lu[c.key];
     return x != null && (c.value === undefined || motif(c.value).test(x));
   };
@@ -93,6 +93,11 @@ describe('les règles de Vercel', () => {
     expect(accueil({ pays: 'US', choix: 'fr' })).toBe('/');
     expect(accueil({ pays: 'FR', choix: 'en' })).toBe('/en/');
     expect(accueil({ pays: 'US', choix: 'pt' })).toBe('/pt/');
+  });
+
+  it('🔴 un lien qui dit sa langue (`?langue=fr`, nos e-mails) la garde à l’étranger ; un autre paramètre, non', () => {
+    expect(accueil({ pays: 'AE', recherche: '?langue=fr' })).toBe('/');
+    expect(accueil({ pays: 'AE', recherche: '?utm_source=x' })).toBe('/en/');
   });
 
   it('🔴 jamais en venant du site ou de la console ; depuis ailleurs, si', () => {
@@ -199,6 +204,8 @@ describe('le bloc de site.js, sur les vraies pages', () => {
     // Le retour du formulaire de contact, envoyé ou refusé, que l'API renvoie sans page d'avant.
     expect((await ouvrir('contact/merci/index.html', { reponse: 'en' })).va).toBeNull();
     expect((await ouvrir('contact/index.html', { reponse: 'en', recherche: '?erreur=champs' })).va).toBeNull();
+    // Le lien d'un e-mail écrit en français.
+    expect(await ouvrir('aide/index.html', { reponse: 'en', recherche: '?langue=fr' })).toMatchObject({ va: null, demande: null });
     expect((await ouvrir('contact/index.html', { reponse: 'en' })).va).toBe('/en/contact/?depuis=direct');
     for (const p of ['en/pricing/index.html', 'pt/precos/index.html']) expect(await ouvrir(p, { reponse: 'en' })).toMatchObject({ va: null, demande: null });
   });

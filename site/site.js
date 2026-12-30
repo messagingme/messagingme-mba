@@ -94,15 +94,15 @@
   document.documentElement.addEventListener('pointerleave', function () { tels.forEach(function (t) { t.style.rotate = ''; }); });
 })();
 
-// La 404 sert toutes les adresses : sous /en/, elle montre son texte anglais (qui porte son propre lang="en" : l'en-tête
-// et le pied, eux, restent français) et son titre anglais ; sous /pt/, son texte portugais (2026-12-17).
+// La 404 sert toutes les adresses : sous /en/, elle montre son texte anglais (qui porte son propre lang="en" : l'en-tête et le
+// pied, eux, restent français) et son titre anglais (`data-titre`) ; de même sous le préfixe de chaque langue du site.
 (function () {
   var fr = document.querySelector('[data-langue="fr"]');
-  var langue = location.pathname.indexOf('/en/') === 0 ? 'en' : location.pathname.indexOf('/pt/') === 0 ? 'pt' : '';
+  var langue = (/^\/([a-z]{2})\//.exec(location.pathname) || [])[1];
   var autre = langue && document.querySelector('[data-langue="' + langue + '"]');
-  if (!fr || !autre) return;
+  if (!fr || !autre || autre === fr) return;
   fr.hidden = true; autre.hidden = false;
-  document.title = langue === 'en' ? 'Page not found · Messaging Me' : 'Página não encontrada · Messaging Me';
+  document.title = autre.getAttribute('data-titre');
 })();
 
 // Chacun arrive dans sa langue (2026-12-29, `scripts/vitrine/langue.ts`). Vercel redirige l'accueil ; ici, les autres pages
@@ -115,7 +115,8 @@
     });
   });
   // Le retour d'un formulaire arrive sans page d'avant (l'API n'en envoie pas) : il reste dans la langue du formulaire.
-  if (document.querySelector('.c-merci') || /[?&]erreur=/.test(location.search)) return;
+  // Un lien de nos e-mails dit sa langue (`?langue=fr`) : écrit à quelqu'un qui lit le français, il la garde où qu'il soit.
+  if (document.querySelector('.c-merci') || /[?&](erreur|langue)=/.test(location.search)) return;
   if (document.documentElement.lang !== 'fr' || /^https:\/\/(app\.messagingme\.fr|console\.messagingme\.app)\//.test(document.referrer)) return;
   var aller = function (langue) {
     var jumelle = langue !== 'fr' && document.querySelector('link[rel="alternate"][hreflang^="' + langue + '"]');
@@ -313,9 +314,11 @@
   // écrit. Seules les pages connues : aucun texte n'est recopié de l'adresse. La page anglaise
   // (`<html lang="en">`) a ses phrases, la portugaise aussi (`pt-BR`, 2026-12-17) ; les clés restent les adresses
   // françaises, que leurs liens gardent.
+  // Les langues d'après portent leurs textes dans leur propre fichier (`/textes/<langue>.js`), chargé par leurs seules pages.
+  var L = window.MM_TEXTES;
   var EN = document.documentElement.lang === 'en';
   var PT = document.documentElement.lang === 'pt-BR';
-  var DEMOS = PT ? {
+  var DEMOS = L ? L.demos : PT ? {
     'csm-virtuel': 'CSM virtual',
     'campagnes-et-scenarios': 'Campanhas e cenários',
     'publicites-click-to-whatsapp': 'Anúncios Click-to-WhatsApp',
@@ -360,15 +363,17 @@
   var message = form.querySelector('textarea[name="message"]');
   // La démo Shopify dure 15 minutes et commence par la boutique (Julien, 2026-12-04) : le message le dit, et laisse
   // l'adresse de la boutique à écrire.
-  if (cle === 'shopify' && message && !message.value) message.value = PT ? 'Olá, gostaria de uma demonstração de 15 minutos da Messaging Me para Shopify. Minha loja: ' : EN ? 'Hello, I would like a 15-minute Shopify demo of Messaging Me. My store: ' : 'Bonjour, je souhaite une démo Shopify de Messaging Me, de 15 minutes. Ma boutique : ';
-  else if (demo && message && !message.value) message.value = PT ? 'Olá, gostaria de uma demonstração da Messaging Me: ' + demo + '.'
+  if (cle === 'shopify' && message && !message.value) message.value = L ? L.demoShopify : PT ? 'Olá, gostaria de uma demonstração de 15 minutos da Messaging Me para Shopify. Minha loja: ' : EN ? 'Hello, I would like a 15-minute Shopify demo of Messaging Me. My store: ' : 'Bonjour, je souhaite une démo Shopify de Messaging Me, de 15 minutes. Ma boutique : ';
+  else if (demo && message && !message.value) message.value = L ? L.demo.replace('{demo}', demo) : PT ? 'Olá, gostaria de uma demonstração da Messaging Me: ' + demo + '.'
     : EN ? 'Hello, I would like a demo of Messaging Me: ' + demo + '.' : 'Bonjour, je souhaite une démo de Messaging Me : ' + demo + '.';
   // Venu du centre d'aide (« Une question sans réponse ? ») : le message cite l'adresse de la page. Seul un NOM de page
   // passe (lettres, chiffres, tirets), jamais un texte libre recopié de l'adresse, comme pour les démos.
   var aide = new URLSearchParams(location.search).get('aide');
   if (aide && /^[a-z0-9-]{1,80}$/.test(aide) && message && !message.value) {
-    // Le nom est celui de la page française : sous /pt/, le message cite donc son adresse française, qui existe.
-    message.value = PT
+    // Le nom est celui de la page française : hors de l'anglais, le message cite donc son adresse française, qui existe.
+    message.value = L
+      ? L.aide.replace('{page}', location.origin + '/aide/' + aide + '/')
+      : PT
       ? 'Olá, tenho uma pergunta sobre a página de ajuda ' + location.origin + '/aide/' + aide + '/: '
       : EN
       ? 'Hello, I have a question about the help page ' + location.origin + '/en/help/' + aide + '/: '
@@ -380,7 +385,7 @@
     try { sessionStorage.setItem(CLE, JSON.stringify(b)); } catch (e) {}
   });
 
-  var MESSAGES = PT ? {
+  var MESSAGES = L ? L.erreurs : PT ? {
     champs: 'Um campo está faltando ou não é válido. Confira o formulário e envie de novo.',
     trop: 'Muitas mensagens neste momento: tente de novo em alguns minutos, ou escreva para ',
     envoi: 'Não foi possível enviar sua mensagem. Tente de novo, ou escreva para '
@@ -819,10 +824,12 @@
   var PIXEL = '430064039366684', GA = 'G-F4KVJ1Z8MR';
   var pied = document.querySelector('[data-cookies]');
   var CLE = 'mm-consentement', DUREE = 183 * 864e5, CONSOLE = 'console.messagingme.app';
-  var EN = document.documentElement.lang === 'en' || location.pathname.indexOf('/en/') === 0;
+  // La 404 traduite dans une langue sans textes ici (elle ne charge que ce fichier) parle anglais.
+  var francais = document.querySelector('[data-langue="fr"]');
+  var EN = document.documentElement.lang === 'en' || location.pathname.indexOf('/en/') === 0 || !!(francais && francais.hidden);
   // Le pilote portugais du Brésil (2026-12-16) : ses pages sous /pt/, en `lang="pt-BR"`, et la politique en anglais.
   var PT = document.documentElement.lang === 'pt-BR' || location.pathname.indexOf('/pt/') === 0;
-  var T = PT ? {
+  var T = window.MM_TEXTES ? window.MM_TEXTES.cookies : PT ? {
     texte: 'Cookies do Google e da Meta: audiência, cadastro e anúncios direcionados.',
     avis: 'Você pode mudar de ideia a qualquer momento em “Gerenciar cookies”, no rodapé.',
     politique: 'Política de cookies (em inglês)', lien: 'https://www.messagingme.fr/en/politique-de-cookies-ue-messaging-me/',

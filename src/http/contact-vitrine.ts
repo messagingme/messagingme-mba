@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { RateLimiter } from '../auth/rate-limit';
 import { texteDe } from '../lib/erreur';
+import { LANGUES, type Langue } from '../../web/lib/partage/langues';
 
 /**
  * Le formulaire de contact de la vitrine (app.messagingme.fr, HTML statique, `site/contact/`). Même chemin
@@ -25,28 +26,45 @@ export interface ContactVitrineDeps {
 export const VITRINE = 'https://app.messagingme.fr';
 
 /**
- * Les pages où renvoyer, par langue de la page qui a posté (`site/contact/`, `site/en/contact/`, et depuis le
- * 2026-12-17 `site/pt/contato/`). Le champ caché
- * `langue` ne CHOISIT qu'entre ces chemins écrits ici : il n'en compose aucun. Toute autre valeur, ou son absence,
- * renvoie en français, comme avant que la vitrine ait une version anglaise.
+ * Les pages où renvoyer, par langue de la page qui a posté. Le champ caché `langue` ne CHOISIT qu'entre ces chemins écrits
+ * ici : il n'en compose aucun. Toute autre valeur, ou son absence, renvoie en français.
+ *
+ * 🔴 Une langue est connue ICI AVANT que le site ne l'ouvre : l'API se déploie à la main, le site à chaque push, et un
+ * formulaire publié avant elle renverrait son visiteur sur la page française. Ses adresses sont donc fixées d'avance, et la
+ * page générée les prend telles quelles (`tests/vitrine-langues.test.ts` exige qu'elles existent pour chaque langue ouverte).
  */
 export const PAGES = {
   fr: { formulaire: '/contact/', merci: '/contact/merci/' },
   en: { formulaire: '/en/contact/', merci: '/en/contact/thanks/' },
   pt: { formulaire: '/pt/contato/', merci: '/pt/contato/obrigado/' },
-} as const;
-export type Langue = keyof typeof PAGES;
+  es: { formulaire: '/es/contacto/', merci: '/es/contacto/gracias/' },
+  de: { formulaire: '/de/kontakt/', merci: '/de/kontakt/danke/' },
+  it: { formulaire: '/it/contatti/', merci: '/it/contatti/grazie/' },
+  tr: { formulaire: '/tr/iletisim/', merci: '/tr/iletisim/tesekkurler/' },
+  id: { formulaire: '/id/kontak/', merci: '/id/kontak/terima-kasih/' },
+  ar: { formulaire: '/ar/contact/', merci: '/ar/contact/thanks/' },
+} as const satisfies Record<Langue, { formulaire: string; merci: string }>;
+export type { Langue };
 
-/** Lu à part de la demande : un formulaire anglais ou portugais refusé doit revenir sur sa page, avec son erreur. */
-const LangueDuFormulaire = z.object({ langue: z.enum(['en', 'pt']) });
+/** Lu à part de la demande : un formulaire refusé doit revenir sur la page de sa langue, avec son erreur. */
+const LangueDuFormulaire = z.object({ langue: z.enum(LANGUES) });
 export const langueDe = (corps: unknown): Langue => {
   const lu = LangueDuFormulaire.safeParse(corps);
   return lu.success ? lu.data.langue : 'fr';
 };
 
+const NOMS: Readonly<Record<Exclude<Langue, 'fr'>, string>> = {
+  en: 'anglais (page anglaise de la vitrine)',
+  pt: 'portugais du Brésil (page portugaise de la vitrine)',
+  es: 'espagnol (page espagnole de la vitrine)',
+  de: 'allemand (page allemande de la vitrine)',
+  it: 'italien (page italienne de la vitrine)',
+  tr: 'turc (page turque de la vitrine)',
+  id: 'indonésien (page indonésienne de la vitrine)',
+  ar: 'arabe (page arabe de la vitrine)',
+};
 /** La ligne du courriel qui dit la langue du visiteur, pour lui répondre dans la sienne ; rien pour le français. */
-export const ligneDeLangue = (langue: Langue): string[] => (langue === 'en' ? ['Langue : anglais (page anglaise de la vitrine)']
-  : langue === 'pt' ? ['Langue : portugais du Brésil (page portugaise de la vitrine)'] : []);
+export const ligneDeLangue = (langue: Langue): string[] => (langue === 'fr' ? [] : [`Langue : ${NOMS[langue]}`]);
 
 /** Un champ d'une ligne : les retours à la ligne et les blancs répétés deviennent une espace (il finit dans un sujet). */
 export const uneLigne = (s: string): string => s.replace(/\s+/g, ' ').trim();
@@ -93,7 +111,7 @@ export function courrielDeContact(d: DemandeContact, langue: Langue = 'fr'): { s
       `Société : ${d.societe || 'non renseignée'}`,
       `E-mail : ${d.email} (saisi par le visiteur, non vérifié)`,
       `Téléphone : ${d.telephone || 'non renseigné'}`,
-      // Pour répondre dans sa langue : les pages anglaise et portugaise le disent.
+      // Pour répondre dans sa langue : chaque page traduite dit la sienne.
       ...ligneDeLangue(langue),
       '',
       d.message,

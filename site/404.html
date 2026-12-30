@@ -302,7 +302,7 @@
 
 <main>
   <section class="c-merci">
-    <!-- Vercel ne sert qu'une 404 pour toutes les adresses : site.js montre l'anglais sous /en/. -->
+    <!-- Vercel ne sert qu'une 404 pour toutes les adresses : site.js montre l'anglais sous /en/, et de même chaque langue du site, dont `data-titre` est le titre. -->
     <div class="cadre" data-langue="fr">
       <p class="f-surtitre">Erreur 404</p>
       <h1>Cette page n’existe pas.</h1>
@@ -312,7 +312,7 @@
         <a class="bouton bouton-texte" href="/contact/">Nous écrire <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
       </div>
     </div>
-    <div class="cadre" data-langue="en" lang="en" hidden>
+    <div class="cadre" data-langue="en" data-titre="Page not found · Messaging Me" lang="en" hidden>
       <p class="f-surtitre">Error 404</p>
       <h1>This page does not exist.</h1>
       <p class="f-texte">It may have moved. Start again from the English home page, or write to us.</p>
@@ -321,7 +321,7 @@
         <a class="bouton bouton-texte" href="/en/contact/" hreflang="en">Write to us <svg class="ic" aria-hidden="true"><use href="#i-fleche"/></svg></a>
       </div>
     </div>
-    <div class="cadre" data-langue="pt" lang="pt-BR" hidden>
+    <div class="cadre" data-langue="pt" data-titre="Página não encontrada · Messaging Me" lang="pt-BR" hidden>
       <p class="f-surtitre">Erro 404</p>
       <h1>Esta página não existe.</h1>
       <p class="f-texte">Ela pode ter mudado de endereço. Recomece pela página inicial em português, ou escreva para nós.</p>

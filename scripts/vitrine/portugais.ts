@@ -5,20 +5,13 @@
 // Chaque entrée de `portugais/` est `{ fr, pt }` (un fragment entier) ou `{ contexte, pt }` (un extrait exact). Une page
 // portugaise garde les images, les films et la bulle de la vitrine anglaise, ouvre la console en portugais (`?lang=pt`,
 // 2026-12-22), et un lien vers une page française sans jumelle portugaise mène à sa jumelle anglaise.
-// `npm run vitrine:portugais` réécrit les pages et dit ce qui reste de français ; `tests/vitrine-portugais.test.ts`
-// exige que chaque page soit égale à sa génération.
+// Ce fichier est la CONFIGURATION de la langue ; `traduire.ts` génère (`npm run vitrine:portugais` réécrit les pages et dit ce
+// qui reste de français). `tests/vitrine-portugais.test.ts` exige que chaque page soit égale à sa génération.
 //
 // 🔴 Une page française retouchée se retraduit ICI aussi : le texte neuf entre dans un dictionnaire, puis on régénère.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { JUMELLES, pageTraduite, type Cible, type EntreeDe, type Traduction } from './anglais';
+import type { LangueTraduite } from './langues-traduites';
+import { JUMELLES } from './jumelles-en';
 import { JUMELLES_PT } from './jumelles-pt';
-
-export { JUMELLES_PT };
-export type EntreePt = EntreeDe<'pt'>;
-
-const SITE = fileURLToPath(new URL('../../site/', import.meta.url));
 
 /**
  * Ce qui a encore l'air français dans un texte portugais. Pas d'accents communs aux deux langues (é, ê, à, ç, ô), pas
@@ -40,37 +33,6 @@ export const typographiePt = (h: string): string => h.replace(/(<script\b[\s\S]*
     .replace(/(?:&nbsp;|\u00a0|\u202f| )?»/g, '”')}<`));
 
 /**
- * Les mots de la recherche du centre d'aide (`data-mots`, 2026-12-17) : en français, `aide.ts` les tire du titre, du
- * chapeau ou de la réponse ; en portugais, ils se recalculent sur le texte que l'élément montre, déjà traduit, avec la
- * normalisation du filtre de `site.js` (minuscules, sans accents, mots séparés par une espace).
- */
-export function motsPt(h: string): string {
-  const normaliser = (t: string): string => t.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;|&#\d+;/g, ' ').toLowerCase().normalize('NFD')
-    .replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const ouvrant = /<(a|li|details)\b([^>]*?)\sdata-mots="[^"]*"([^>]*)>/g;
-  let sortie = '';
-  let curseur = 0;
-  for (let m = ouvrant.exec(h); m; m = ouvrant.exec(h)) {
-    const [tout, balise, avant, apres] = m as unknown as [string, string, string, string];
-    const debut = m.index + tout.length;
-    // La fermeture de CET élément : une carte de l'accueil de l'aide (`li`) contient la liste de ses étapes (relecture
-    // du lot A, 2026-12-17) ; on compte les balises du même nom, jamais la première fermeture venue.
-    const balises = new RegExp(`<${balise}\\b|</${balise}>`, 'g');
-    balises.lastIndex = debut;
-    let profondeur = 1;
-    let fin = -1;
-    for (let b = balises.exec(h); b; b = balises.exec(h)) {
-      profondeur += b[0].startsWith('</') ? -1 : 1;
-      if (profondeur === 0) { fin = b.index; break; }
-    }
-    if (fin < 0) continue;
-    sortie += `${h.slice(curseur, m.index)}<${balise}${avant} data-mots="${normaliser(h.slice(debut, fin))}"${apres}>`;
-    curseur = debut;
-  }
-  return sortie + h.slice(curseur);
-}
-
-/**
  * Le français que l'aide portugaise cite EXPRÈS, entre guillemets (2026-12-17) : des écrans de la console encore en
  * français (l'assistant de campagne), les messages Shopify que l'application écrit en français, les champs Calendly que le
  * produit remplit en français. L'aide anglaise les cite de même. Avec leurs guillemets, pour ne rien masquer d'autre.
@@ -83,41 +45,31 @@ export const FRANCAIS_CITE_PT: readonly string[] = [
   '“RDV pris (Calendly)”', '“Pièce reçue le …”',
 ];
 
-export const PORTUGAIS: Cible<'pt'> = {
-  cle: 'pt', jumelles: JUMELLES_PT, repli: JUMELLES, lang: 'pt-BR', locale: 'pt_BR', inLanguage: 'pt-BR', francais: FRANCAIS_PT,
-  finition: (h) => motsPt(typographiePt(h)),
-  voulu: FRANCAIS_CITE_PT,
+/**
+ * Les lignes de Secteurs et d'Intégrations du menu (2026-12-17) : le titre et la phrase de chaque page, par son adresse
+ * française. Un secteur ou une intégration mis en ligne sans sa ligne ici est refusé à la génération.
+ */
+const MENU_PT: Readonly<Record<string, readonly [string, string]>> = {
+  '/solutions/transport-et-mobilites/': ['Transporte e mobilidade', 'Informação aos passageiros no WhatsApp'],
+  '/solutions/enseignement-superieur/': ['Ensino superior', 'A captação de candidatos no WhatsApp'],
+  '/solutions/assurance/': ['Seguros', 'Falar com os segurados no WhatsApp'],
+  '/solutions/voyage-et-tourisme/': ['Viagens e turismo', 'Acompanhar cada viagem no WhatsApp'],
+  '/solutions/saas-et-app-builders/': ['SaaS e app builders', 'O início e todos os casos'],
+  '/solutions/shopify/': ['Lojas Shopify', 'Recuperar carrinhos no WhatsApp'],
+  '/solutions/deep-hubspot-integration/': ['Integração profunda com HubSpot', 'O WhatsApp no centro do seu HubSpot'],
+  '/solutions/salesforce/': ['Salesforce', 'WhatsApp em todo o seu Salesforce'],
+  '/solutions/dynamics-365/': ['Dynamics 365', 'WhatsApp nas suas jornadas do Dynamics'],
+  '/solutions/klaviyo/': ['Klaviyo', 'WhatsApp nos seus flows do Klaviyo'],
+  '/solutions/woocommerce-prestashop/': ['WooCommerce e PrestaShop', 'Pedidos e envios no WhatsApp'],
 };
 
-/** Les pages que l'outil traduit en portugais : toutes celles du pilote. */
-export const GENEREES_PT: readonly string[] = Object.keys(JUMELLES_PT);
-
-/** Les dictionnaires de `portugais/`, dans l'ordre de leurs noms. */
-export function dictionnairesPt(): EntreePt[] {
-  const dossier = fileURLToPath(new URL('portugais/', import.meta.url));
-  return readdirSync(dossier).filter((f) => f.endsWith('.json')).sort()
-    .flatMap((f) => JSON.parse(readFileSync(dossier + f, 'utf8')) as EntreePt[]);
-}
-
-/** La page portugaise de la page française `fr` (son adresse, `/tarifs/`), depuis son HTML. */
-export const pagePortugaise = (html: string, fr: string, entrees: readonly EntreePt[]): Traduction<'pt'> =>
-  pageTraduite(html, fr, entrees, PORTUGAIS);
-
-function main(): void {
-  const entrees = dictionnairesPt();
-  const servies = new Set<EntreePt>();
-  let reecrites = 0;
-  for (const fr of GENEREES_PT) {
-    const t = pagePortugaise(readFileSync(`${SITE}${fr.slice(1)}index.html`, 'utf8'), fr, entrees);
-    const sortie = `${SITE}${JUMELLES_PT[fr]!.slice(1)}index.html`;
-    let avant = '';
-    try { avant = readFileSync(sortie, 'utf8'); } catch { /* page neuve */ }
-    if (t.html !== avant) { mkdirSync(dirname(sortie), { recursive: true }); writeFileSync(sortie, t.html); reecrites++; }
-    t.servies.forEach((e) => servies.add(e));
-    for (const r of t.restes) console.log(`${fr} : reste en français : ${r}`);
-  }
-  for (const e of entrees.filter((x) => !servies.has(x))) console.log(`entrée qui ne sert plus : ${'fr' in e ? e.fr : e.contexte}`);
-  console.log(`${GENEREES_PT.length} pages générées, ${reecrites} réécrites`);
-}
-
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();
+export const PORTUGAIS: LangueTraduite<'pt'> = {
+  nom: 'Português',
+  hreflang: 'pt-BR',
+  drapeau: '<svg viewBox="0 0 20 14" aria-hidden="true"><rect width="20" height="14" fill="#009C3B"/><path d="M10 1.6 18.4 7 10 12.4 1.6 7z" fill="#FFDF00"/><circle cx="10" cy="7" r="3.1" fill="#002776"/></svg>',
+  dictionnaires: 'portugais',
+  menu: MENU_PT,
+  cle: 'pt', jumelles: JUMELLES_PT, repli: JUMELLES, lang: 'pt-BR', locale: 'pt_BR', inLanguage: 'pt-BR', francais: FRANCAIS_PT,
+  finition: typographiePt,
+  voulu: FRANCAIS_CITE_PT,
+};

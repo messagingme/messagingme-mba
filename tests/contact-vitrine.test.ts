@@ -2,7 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import Fastify from 'fastify';
 import { buildServer } from '../src/server';
 import { FakeQueue } from './fake-queue';
-import { registerContactVitrine, VITRINE } from '../src/http/contact-vitrine';
+import { LANGUES } from '../web/lib/partage/langues';
+import { PAGES, VITRINE, ligneDeLangue, registerContactVitrine } from '../src/http/contact-vitrine';
 import type { ContactVitrineDeps } from '../src/http/contact-vitrine';
 
 type Courriel = Parameters<ContactVitrineDeps['envoyer']>[0];
@@ -121,7 +122,16 @@ describe('POST /vitrine/contact (formulaire de la vitrine)', () => {
       expect(res.headers.location).toBe(`${VITRINE}/contact/?erreur=champs#formulaire`);
     });
 
-    it.each(['de', 'EN', '/en/', 'https://ailleurs.example'])('une autre valeur (%s) renvoie en français, sans ligne de langue', async (langue) => {
+    it('🔴 chaque langue de la console est connue AVANT que le site ne l’ouvre : sa page de retour, et sa ligne dans le courriel', async () => {
+      for (const l of LANGUES.filter((x) => x !== 'fr')) {
+        const { app, envois } = monter();
+        expect((await poster(app, champs({ langue: l }))).headers.location).toBe(`${VITRINE}${PAGES[l].merci}`);
+        expect(PAGES[l].merci.startsWith(`/${l}/`) && PAGES[l].merci.startsWith(PAGES[l].formulaire)).toBe(true);
+        expect(envois[0]!.texte, l).toContain(ligneDeLangue(l)[0]);
+      }
+    });
+
+    it.each(['nl', 'EN', '/en/', 'https://ailleurs.example'])('une autre valeur (%s) renvoie en français, sans ligne de langue', async (langue) => {
       const { app, envois } = monter();
       expect((await poster(app, champs({ langue }))).headers.location).toBe(`${VITRINE}/contact/merci/`);
       expect(envois[0]!.texte).not.toContain('Langue');

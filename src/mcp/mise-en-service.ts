@@ -1,6 +1,6 @@
 import type { NomOutilMcp } from '../../web/lib/partage/catalogue-mcp';
 import { ETAPES_CARTE_META } from '../../web/lib/partage/etapes-meta';
-import { AIDE_COMPTE_META_BUSINESS, AIDE_DEPANNAGE, AIDE_GUIDE, AIDE_NUMERO_FOURNI, AIDE_PAYER_META } from '../../web/lib/partage/aide-connexion';
+import { AIDE_COMPTE_META_BUSINESS, AIDE_DEPANNAGE, AIDE_GUIDE, AIDE_NUMERO_FOURNI, AIDE_PAYER_META, enFrancais, type AdresseAide } from '../../web/lib/partage/aide-connexion';
 import { modeEffectif, sousLOffre, type ModeRepondeur, type ReglageDuRepondeur } from '../repondeur/mode';
 import { manquesDeLAgent, type DepsGestionAgents } from '../agent/gestion';
 import { eurosDepuisMicro } from '../agent/devise';
@@ -81,12 +81,13 @@ export function selonCeQuIlVoit(e: EtatMiseEnService, voit: (nom: string) => boo
  * convient quand la personne hésite ou bloque, à l'adresse de sa langue, et la skill n'en tape aucune. Elles viennent de
  * la constante que la console et la vitrine lisent aussi, vérifiée sur le site par `tests/aide-connexion-adresses.test.ts`.
  */
+const aLire = ({ fr, en }: AdresseAide): AdresseAide => ({ fr: enFrancais(fr), en });
 export const AIDE_NUMERO = {
-  guide: AIDE_GUIDE,
-  depannage: AIDE_DEPANNAGE,
-  payer_meta: AIDE_PAYER_META,
-  compte_meta_business: AIDE_COMPTE_META_BUSINESS,
-  numero_fourni: AIDE_NUMERO_FOURNI,
+  guide: aLire(AIDE_GUIDE),
+  depannage: aLire(AIDE_DEPANNAGE),
+  payer_meta: aLire(AIDE_PAYER_META),
+  compte_meta_business: aLire(AIDE_COMPTE_META_BUSINESS),
+  numero_fourni: aLire(AIDE_NUMERO_FOURNI),
 } as const;
 
 /** Les avertissements que l'outil peut rendre ; `lecture_manquee` porte la source après un deux-points. */

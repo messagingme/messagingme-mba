@@ -5,6 +5,22 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : l'outillage pour traduire le site dans toutes les langues de la console (lot 2 des neuf langues)
+
+Rien de visible pour un visiteur. Le générateur portugais, copié de l'anglais, devient un moteur commun : une langue est une configuration,
+un dossier de dictionnaires et une table d'adresses (`scripts/vitrine/langues-traduites.ts`).
+
+- **La preuve de non-régression est la page elle-même** : un script a régénéré les 45 pages anglaises, les 132 portugaises et les 397
+  en-têtes avec l'ancien et le nouveau code, et comparé à l'octet près. Aucune différence, après la réécriture de l'en-tête, des
+  `hreflang` et de la planète.
+- **La lenteur venait du produit entrées × pages** : chaque page essayait chaque entrée du dictionnaire par une expression régulière. Un index
+  par texte exact, les expressions gardées aux seuls fragments à balises : 17 s au lieu de plus de 170 pour le portugais. À huit langues, l'ancien
+  code aurait rendu la génération impraticable.
+- **L'API connaît les neuf langues avant le site.** Elle se déploie à la main, lui à chaque push : une page de contact publiée la première
+  aurait renvoyé son visiteur sur la page française. Les adresses de retour sont donc fixées d'avance, et un test exige que la page générée les prenne.
+- **Un e-mail en français garde ses liens en français** (`?langue=fr`), défaut du lot 1 vu par sa relecture : la redirection par pays
+  envoyait un client francophone de Dubaï sur l'aide anglaise.
+
 ## 2026-12-30 : « ce lien a expiré », dit à quelqu'un qui venait de relier son numéro
 
 **L'essai réel (456).** Julien relie son numéro par le lien d'une IA, sur son Android : abandon, reprise par le bouton rouge, code, reprise

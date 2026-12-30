@@ -28,6 +28,12 @@ export const PAGES_LIVRE_BLANC = {
   fr: { formulaire: '/livre-blanc/whatsapp-education/', merci: '/livre-blanc/whatsapp-education/merci/' },
   en: { formulaire: '/en/white-paper/whatsapp-education/', merci: '/en/white-paper/whatsapp-education/thanks/' },
   pt: { formulaire: '/pt/white-paper/whatsapp-educacao/', merci: '/pt/white-paper/whatsapp-educacao/obrigado/' },
+  es: { formulaire: '/es/white-paper/whatsapp-educacion/', merci: '/es/white-paper/whatsapp-educacion/gracias/' },
+  de: { formulaire: '/de/white-paper/whatsapp-bildung/', merci: '/de/white-paper/whatsapp-bildung/danke/' },
+  it: { formulaire: '/it/white-paper/whatsapp-istruzione/', merci: '/it/white-paper/whatsapp-istruzione/grazie/' },
+  tr: { formulaire: '/tr/white-paper/whatsapp-egitim/', merci: '/tr/white-paper/whatsapp-egitim/tesekkurler/' },
+  id: { formulaire: '/id/white-paper/whatsapp-pendidikan/', merci: '/id/white-paper/whatsapp-pendidikan/terima-kasih/' },
+  ar: { formulaire: '/ar/white-paper/whatsapp-education/', merci: '/ar/white-paper/whatsapp-education/thanks/' },
 } as const satisfies Record<Langue, { formulaire: string; merci: string }>;
 
 /** Le tag sur lequel Julien lance ses scénarios de relance, dans SANDBOX. */

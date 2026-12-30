@@ -2,6 +2,7 @@ import { causeDeCoupure } from '../meta/raison-coupure';
 import { escapeHtml } from '../crm/render';
 import { DEFAULT_TIMEZONE } from '../settings/store.pg';
 import { renderBrandedEmail, type FilmDansEmail } from '../support/email-templates';
+import { enFrancais } from '../../web/lib/partage/aide-connexion';
 import { BALISES, sensDe, type Langue } from '../../web/lib/partage/langues';
 import { estDevise, prixLisible, TARIFS_HT } from '../../web/lib/partage/devises';
 import { assistantEcrit, CLE_ASSISTANT, NUMERO_EXEMPLE } from './assistant';
@@ -204,9 +205,11 @@ export function rendre(m: ModeleEmail, texte: TexteEmail, valeurs: Valeurs, lang
   const bouton = texte.bouton
     ? { libelle: uneLigne(remplir(texte.bouton.libelle, ecrites)), lien: remplir(texte.bouton.lien, ecrites).trim() }
     : null;
-  const boutonUtile = bouton && bouton.libelle !== '' && /^https?:\/\//i.test(bouton.lien) ? bouton : null;
+  const lisible = (lien: string): string => (langue === 'fr' ? enFrancais(lien) : lien);
+  const boutonUtile = bouton && bouton.libelle !== '' && /^https?:\/\//i.test(bouton.lien) ? { ...bouton, lien: lisible(bouton.lien) } : null;
   // La ligne sous le bouton (lot 5 de l'aide à la connexion) : du modèle, jamais du texte de `/ops`.
-  const aide = m.aide ? ligneAide(m.aide, langue) : null;
+  const ligne = m.aide ? ligneAide(m.aide, langue) : null;
+  const aide = ligne ? { ...ligne, url: lisible(ligne.url) } : null;
   const film = m.film ? filmEcrit(m.film, langue, valeurs) : null;
   const assistant = m.assistant ? assistantEcrit(valeurs[CLE_ASSISTANT], langue) : null;
 

@@ -3,88 +3,120 @@
 //
 // Le calculateur remplit ses prix dans le navigateur : un moteur ou une IA qui lit la page sans exécuter son script n'y
 // voyait aucun prix. Ce tableau les écrit dans la page. Il se dérive de `site/outils/grille-whatsapp.json` :
-// `npm run vitrine:grille` le réécrit en français avec la grille, et les outils anglais et portugais posent le leur à la
-// place (`pageTraduite`), donc aucun nom de pays ni aucun prix ne passe par un dictionnaire.
+// `npm run vitrine:grille` le réécrit en français avec la grille, et chaque langue traduite pose le sien à la place
+// (`pageTraduite`), donc aucun nom de pays ni aucun prix ne passe par un dictionnaire.
 // `tests/vitrine-outil-couts.test.ts` refuse un tableau qui n'est pas celui de la grille.
 //
 // Les noms de pays sont écrits ici et non demandés à `Intl` : ses noms changent d'une version de Node à l'autre, et la CI
 // n'a pas celle du poste.
 import type { GrilleVitrine } from './grille-whatsapp';
+import type { LangueDuSite } from './prix';
 
-export type LangueTableau = 'fr' | 'en' | 'pt';
+export type LangueTableau = LangueDuSite;
 export const TABLEAU_GRILLE = /<table data-grille>[\s\S]*?<\/table>/;
 
-const PAYS: Readonly<Record<string, readonly [string, string, string]>> = {
-  AR: ['Argentine', 'Argentina', 'Argentina'],
-  BD: ['Bangladesh', 'Bangladesh', 'Bangladesh'],
-  BR: ['Brésil', 'Brazil', 'Brasil'],
-  CL: ['Chili', 'Chile', 'Chile'],
-  CO: ['Colombie', 'Colombia', 'Colômbia'],
-  EG: ['Égypte', 'Egypt', 'Egito'],
-  FR: ['France', 'France', 'França'],
-  DE: ['Allemagne', 'Germany', 'Alemanha'],
-  HK: ['Hong Kong', 'Hong Kong', 'Hong Kong'],
-  HU: ['Hongrie', 'Hungary', 'Hungria'],
-  IN: ['Inde', 'India', 'Índia'],
-  ID: ['Indonésie', 'Indonesia', 'Indonésia'],
-  IL: ['Israël', 'Israel', 'Israel'],
-  IQ: ['Irak', 'Iraq', 'Iraque'],
-  IT: ['Italie', 'Italy', 'Itália'],
-  KZ: ['Kazakhstan', 'Kazakhstan', 'Cazaquistão'],
-  KW: ['Koweït', 'Kuwait', 'Kuwait'],
-  MY: ['Malaisie', 'Malaysia', 'Malásia'],
-  MX: ['Mexique', 'Mexico', 'México'],
-  MA: ['Maroc', 'Morocco', 'Marrocos'],
-  NP: ['Népal', 'Nepal', 'Nepal'],
-  NL: ['Pays-Bas', 'Netherlands', 'Países Baixos'],
-  NG: ['Nigeria', 'Nigeria', 'Nigéria'],
-  OM: ['Oman', 'Oman', 'Omã'],
-  PK: ['Pakistan', 'Pakistan', 'Paquistão'],
-  PE: ['Pérou', 'Peru', 'Peru'],
-  PL: ['Pologne', 'Poland', 'Polônia'],
-  QA: ['Qatar', 'Qatar', 'Catar'],
-  RO: ['Roumanie', 'Romania', 'Romênia'],
-  RU: ['Russie', 'Russia', 'Rússia'],
-  SA: ['Arabie saoudite', 'Saudi Arabia', 'Arábia Saudita'],
-  SG: ['Singapour', 'Singapore', 'Singapura'],
-  LK: ['Sri Lanka', 'Sri Lanka', 'Sri Lanka'],
-  ZA: ['Afrique du Sud', 'South Africa', 'África do Sul'],
-  ES: ['Espagne', 'Spain', 'Espanha'],
-  TR: ['Turquie', 'Turkey', 'Turquia'],
-  UA: ['Ukraine', 'Ukraine', 'Ucrânia'],
-  AE: ['Émirats arabes unis', 'United Arab Emirates', 'Emirados Árabes Unidos'],
-  GB: ['Royaume-Uni', 'United Kingdom', 'Reino Unido'],
-  north_america: ['États-Unis et Canada', 'United States and Canada', 'Estados Unidos e Canadá'],
-};
-/** Les régions de Meta, en bas du tableau, dans cet ordre, avec des exemples de leurs pays. */
-const REGIONS: Readonly<Record<string, readonly [string, string, string]>> = {
-  rest_of_western_europe: ['Autres pays d’Europe de l’Ouest (Belgique, Suisse, Portugal…)', 'Rest of Western Europe (Belgium, Switzerland, Ireland…)', 'Outros países da Europa Ocidental (Portugal, Bélgica, Suíça…)'],
-  rest_of_central_eastern_europe: ['Autres pays d’Europe centrale et de l’Est (Grèce, Bulgarie, Croatie…)', 'Rest of Central and Eastern Europe (Greece, Bulgaria, Croatia…)', 'Outros países da Europa Central e Oriental (Grécia, Bulgária, Croácia…)'],
-  rest_of_africa: ['Autres pays d’Afrique (Algérie, Tunisie, Sénégal, Côte d’Ivoire…)', 'Rest of Africa (Kenya, Ghana, Algeria, Tunisia…)', 'Outros países da África (Angola, Moçambique, Quênia…)'],
-  rest_of_middle_east: ['Autres pays du Moyen-Orient (Jordanie, Liban, Bahreïn, Yémen)', 'Rest of the Middle East (Jordan, Lebanon, Bahrain, Yemen)', 'Outros países do Oriente Médio (Jordânia, Líbano, Bahrein, Iêmen)'],
-  rest_of_asia_pacific: ['Autres pays d’Asie et du Pacifique (Japon, Australie, Viêt Nam…)', 'Rest of Asia Pacific (Japan, Australia, Philippines…)', 'Outros países da Ásia e do Pacífico (Japão, Austrália, Filipinas…)'],
-  rest_of_latin_america: ['Autres pays d’Amérique latine (Équateur, Costa Rica, Uruguay…)', 'Rest of Latin America (Ecuador, Costa Rica, Uruguay…)', 'Outros países da América Latina (Equador, Paraguai, Uruguai…)'],
-  other: ['Tous les autres pays', 'All other countries', 'Todos os outros países'],
-};
-const TITRES: Readonly<Record<LangueTableau, readonly [string, string, string, string]>> = {
-  fr: ['Pays du destinataire', 'Marketing', 'Utility, authentification, réponse', 'Prix par message en euros, tarif de base de Meta, en vigueur depuis le'],
-  en: ['Recipient’s country', 'Marketing', 'Utility, authentication, reply', 'Price per message in euros, Meta’s base rate, effective since'],
-  pt: ['País do destinatário', 'Marketing', 'Utility, autenticação, resposta', 'Preço por mensagem em euros, tarifa básica da Meta, em vigor desde'],
-};
-const MOIS: Readonly<Record<LangueTableau, readonly string[]>> = {
-  fr: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
-  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
-  pt: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+/** Les pays de la grille, puis les régions de Meta, en bas du tableau, dans cet ordre. */
+const PAYS = [
+  'AR', 'BD', 'BR', 'CL', 'CO', 'EG', 'FR', 'DE', 'HK', 'HU', 'IN', 'ID', 'IL', 'IQ', 'IT', 'KZ',
+  'KW', 'MY', 'MX', 'MA', 'NP', 'NL', 'NG', 'OM', 'PK', 'PE', 'PL', 'QA', 'RO', 'RU', 'SA', 'SG',
+  'LK', 'ZA', 'ES', 'TR', 'UA', 'AE', 'GB', 'north_america',
+] as const;
+const REGIONS = [
+  'rest_of_western_europe', 'rest_of_central_eastern_europe', 'rest_of_africa', 'rest_of_middle_east',
+  'rest_of_asia_pacific', 'rest_of_latin_america', 'other',
+] as const;
+
+interface TextesTableau {
+  /** Les trois colonnes, puis la légende, que suit la date. */
+  titres: readonly [string, string, string, string];
+  mois: readonly string[];
+  date: (jour: number, mois: string, annee: number) => string;
+  pays: Readonly<Record<(typeof PAYS)[number], string>>;
+  /** Avec des exemples de leurs pays, ceux que le lecteur de cette langue cherche. */
+  regions: Readonly<Record<(typeof REGIONS)[number], string>>;
+}
+/** Ouvrir une langue du site, c'est écrire son bloc ici : la compilation refuse une langue, un pays ou une région qui manque. */
+const TEXTES: Readonly<Record<LangueTableau, TextesTableau>> = {
+  fr: {
+    titres: ['Pays du destinataire', 'Marketing', 'Utility, authentification, réponse', 'Prix par message en euros, tarif de base de Meta, en vigueur depuis le'],
+    mois: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+    date: (j, mois, a) => `${j}${j === 1 ? 'er' : ''} ${mois} ${a}`,
+    pays: {
+      AR: 'Argentine', BD: 'Bangladesh', BR: 'Brésil', CL: 'Chili', CO: 'Colombie',
+      EG: 'Égypte', FR: 'France', DE: 'Allemagne', HK: 'Hong Kong', HU: 'Hongrie',
+      IN: 'Inde', ID: 'Indonésie', IL: 'Israël', IQ: 'Irak', IT: 'Italie',
+      KZ: 'Kazakhstan', KW: 'Koweït', MY: 'Malaisie', MX: 'Mexique', MA: 'Maroc',
+      NP: 'Népal', NL: 'Pays-Bas', NG: 'Nigeria', OM: 'Oman', PK: 'Pakistan',
+      PE: 'Pérou', PL: 'Pologne', QA: 'Qatar', RO: 'Roumanie', RU: 'Russie',
+      SA: 'Arabie saoudite', SG: 'Singapour', LK: 'Sri Lanka', ZA: 'Afrique du Sud', ES: 'Espagne',
+      TR: 'Turquie', UA: 'Ukraine', AE: 'Émirats arabes unis', GB: 'Royaume-Uni', north_america: 'États-Unis et Canada',
+    },
+    regions: {
+      rest_of_western_europe: 'Autres pays d’Europe de l’Ouest (Belgique, Suisse, Portugal…)',
+      rest_of_central_eastern_europe: 'Autres pays d’Europe centrale et de l’Est (Grèce, Bulgarie, Croatie…)',
+      rest_of_africa: 'Autres pays d’Afrique (Algérie, Tunisie, Sénégal, Côte d’Ivoire…)',
+      rest_of_middle_east: 'Autres pays du Moyen-Orient (Jordanie, Liban, Bahreïn, Yémen)',
+      rest_of_asia_pacific: 'Autres pays d’Asie et du Pacifique (Japon, Australie, Viêt Nam…)',
+      rest_of_latin_america: 'Autres pays d’Amérique latine (Équateur, Costa Rica, Uruguay…)',
+      other: 'Tous les autres pays',
+    },
+  },
+  en: {
+    titres: ['Recipient’s country', 'Marketing', 'Utility, authentication, reply', 'Price per message in euros, Meta’s base rate, effective since'],
+    mois: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    date: (j, mois, a) => `${mois} ${j}, ${a}`,
+    pays: {
+      AR: 'Argentina', BD: 'Bangladesh', BR: 'Brazil', CL: 'Chile', CO: 'Colombia',
+      EG: 'Egypt', FR: 'France', DE: 'Germany', HK: 'Hong Kong', HU: 'Hungary',
+      IN: 'India', ID: 'Indonesia', IL: 'Israel', IQ: 'Iraq', IT: 'Italy',
+      KZ: 'Kazakhstan', KW: 'Kuwait', MY: 'Malaysia', MX: 'Mexico', MA: 'Morocco',
+      NP: 'Nepal', NL: 'Netherlands', NG: 'Nigeria', OM: 'Oman', PK: 'Pakistan',
+      PE: 'Peru', PL: 'Poland', QA: 'Qatar', RO: 'Romania', RU: 'Russia',
+      SA: 'Saudi Arabia', SG: 'Singapore', LK: 'Sri Lanka', ZA: 'South Africa', ES: 'Spain',
+      TR: 'Turkey', UA: 'Ukraine', AE: 'United Arab Emirates', GB: 'United Kingdom', north_america: 'United States and Canada',
+    },
+    regions: {
+      rest_of_western_europe: 'Rest of Western Europe (Belgium, Switzerland, Ireland…)',
+      rest_of_central_eastern_europe: 'Rest of Central and Eastern Europe (Greece, Bulgaria, Croatia…)',
+      rest_of_africa: 'Rest of Africa (Kenya, Ghana, Algeria, Tunisia…)',
+      rest_of_middle_east: 'Rest of the Middle East (Jordan, Lebanon, Bahrain, Yemen)',
+      rest_of_asia_pacific: 'Rest of Asia Pacific (Japan, Australia, Philippines…)',
+      rest_of_latin_america: 'Rest of Latin America (Ecuador, Costa Rica, Uruguay…)',
+      other: 'All other countries',
+    },
+  },
+  pt: {
+    titres: ['País do destinatário', 'Marketing', 'Utility, autenticação, resposta', 'Preço por mensagem em euros, tarifa básica da Meta, em vigor desde'],
+    mois: ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+    date: (j, mois, a) => `${j}${j === 1 ? 'º' : ''} de ${mois} de ${a}`,
+    pays: {
+      AR: 'Argentina', BD: 'Bangladesh', BR: 'Brasil', CL: 'Chile', CO: 'Colômbia',
+      EG: 'Egito', FR: 'França', DE: 'Alemanha', HK: 'Hong Kong', HU: 'Hungria',
+      IN: 'Índia', ID: 'Indonésia', IL: 'Israel', IQ: 'Iraque', IT: 'Itália',
+      KZ: 'Cazaquistão', KW: 'Kuwait', MY: 'Malásia', MX: 'México', MA: 'Marrocos',
+      NP: 'Nepal', NL: 'Países Baixos', NG: 'Nigéria', OM: 'Omã', PK: 'Paquistão',
+      PE: 'Peru', PL: 'Polônia', QA: 'Catar', RO: 'Romênia', RU: 'Rússia',
+      SA: 'Arábia Saudita', SG: 'Singapura', LK: 'Sri Lanka', ZA: 'África do Sul', ES: 'Espanha',
+      TR: 'Turquia', UA: 'Ucrânia', AE: 'Emirados Árabes Unidos', GB: 'Reino Unido', north_america: 'Estados Unidos e Canadá',
+    },
+    regions: {
+      rest_of_western_europe: 'Outros países da Europa Ocidental (Portugal, Bélgica, Suíça…)',
+      rest_of_central_eastern_europe: 'Outros países da Europa Central e Oriental (Grécia, Bulgária, Croácia…)',
+      rest_of_africa: 'Outros países da África (Angola, Moçambique, Quênia…)',
+      rest_of_middle_east: 'Outros países do Oriente Médio (Jordânia, Líbano, Bahrein, Iêmen)',
+      rest_of_asia_pacific: 'Outros países da Ásia e do Pacífico (Japão, Austrália, Filipinas…)',
+      rest_of_latin_america: 'Outros países da América Latina (Equador, Paraguai, Uruguai…)',
+      other: 'Todos os outros países',
+    },
+  },
 };
 
 export function dateLongue(iso: string, l: LangueTableau): string {
   const [a, m, j] = iso.split('-').map(Number) as [number, number, number];
-  const mois = MOIS[l][m - 1]!;
-  if (l === 'en') return `${mois} ${j}, ${a}`;
-  return l === 'pt' ? `${j}${j === 1 ? 'º' : ''} de ${mois} de ${a}` : `${j}${j === 1 ? 'er' : ''} ${mois} ${a}`;
+  return TEXTES[l].date(j, TEXTES[l].mois[m - 1]!, a);
 }
 
-/** Quatre décimales, comme la grille de Meta : `0,0712 €` en français et en portugais, `€0.0712` en anglais. */
+/** Quatre décimales, comme la grille de Meta : `0,0712 €` dans toutes les langues, `€0.0712` en anglais. */
 export function prixUnitaire(microEuros: number, l: LangueTableau): string {
   const n = (microEuros / 1e6).toFixed(4);
   return l === 'en' ? `€${n}` : `${n.replace('.', ',')}&nbsp;€`;
@@ -92,8 +124,8 @@ export function prixUnitaire(microEuros: number, l: LangueTableau): string {
 
 /** Les lignes du tableau, dans la langue : les pays par ordre alphabétique, puis les régions de Meta. */
 export function lignesGrille(g: GrilleVitrine, l: LangueTableau): Array<{ nom: string; marketing: string; autres: string }> {
-  const i = { fr: 0, en: 1, pt: 2 }[l];
-  const oublies = Object.keys(g.marches).filter((c) => !PAYS[c] && !REGIONS[c]);
+  const { pays, regions } = TEXTES[l];
+  const oublies = Object.keys(g.marches).filter((c) => !(c in pays) && !(c in regions));
   if (oublies.length > 0) throw new Error(`marché sans nom dans tableau-grille.ts : ${oublies.join(', ')}`);
   const ligne = (cle: string, nom: string): { nom: string; marketing: string; autres: string } => {
     const p = g.marches[cle]!.prix;
@@ -103,13 +135,13 @@ export function lignesGrille(g: GrilleVitrine, l: LangueTableau): Array<{ nom: s
     return { nom, marketing: prixUnitaire(p.marketing, l), autres: prixUnitaire(p.utility, l) };
   };
   return [
-    ...Object.entries(PAYS).filter(([c]) => g.marches[c]).map(([c, n]) => ligne(c, n[i]!)).sort((a, b) => a.nom.localeCompare(b.nom, l)),
-    ...Object.entries(REGIONS).filter(([c]) => g.marches[c]).map(([c, n]) => ligne(c, n[i]!)),
+    ...PAYS.filter((c) => g.marches[c]).map((c) => ligne(c, pays[c])).sort((a, b) => a.nom.localeCompare(b.nom, l)),
+    ...REGIONS.filter((c) => g.marches[c]).map((c) => ligne(c, regions[c])),
   ];
 }
 
 export function tableauGrille(g: GrilleVitrine, l: LangueTableau): string {
-  const [pays, marketing, autres, legende] = TITRES[l];
+  const [pays, marketing, autres, legende] = TEXTES[l].titres;
   return `<table data-grille>
           <caption>${legende} ${dateLongue(g.enVigueurLe, l)}</caption>
           <thead><tr><th scope="col">${pays}</th><th scope="col">${marketing}</th><th scope="col">${autres}</th></tr></thead>

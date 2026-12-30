@@ -10,6 +10,19 @@ export const VITRINE_AIDE = 'https://app.messagingme.fr';
 /** Une page d'aide, dans les deux langues de la vitrine. */
 export interface AdresseAide { readonly fr: string; readonly en: string }
 
+/**
+ * Le même lien pour quelqu'un dont on SAIT qu'il lit le français (un e-mail, la réponse d'un outil). Sans `langue`, le site
+ * rangerait la page française dans la langue du pays : un client de Dubaï lirait l'anglais (`site/site.js`, `scripts/vitrine/langue.ts`).
+ * Seules les pages françaises en ont besoin, le site ne redirige pas les autres.
+ */
+export function enFrancais(adresse: string): string {
+  if (!adresse.startsWith(`${VITRINE_AIDE}/`)) return adresse;
+  const u = new URL(adresse);
+  if (/^\/[a-z]{2}\/|\.\w+$/.test(u.pathname)) return adresse;
+  u.searchParams.set('langue', 'fr');
+  return u.href;
+}
+
 /** Le mode op « garder mon application WhatsApp Business » (fiche `garder-mon-application-whatsapp-business`). */
 export const AIDE_GARDER_APPLICATION: AdresseAide = {
   fr: `${VITRINE_AIDE}/aide/garder-mon-application-whatsapp-business/`,

@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { CATALOGUE, type ModeleEmail } from '../src/emails-produit/catalogue';
 import { PAGES } from '../src/http/contact-vitrine';
+import { PAGES_LIVRE_BLANC } from '../src/http/livre-blanc-vitrine';
 import { JUMELLES as PAIRES } from '../scripts/vitrine/anglais';
+import { LANGUES, jumelleEn } from '../scripts/vitrine/langues-traduites';
+import { LANGUES_DU_SITE } from '../scripts/vitrine/prix';
 import { ORIGINE_VITRINE, SITE, adresseDe, lire, pagesHtml } from './vitrine-lecture';
 
 /**
@@ -77,8 +81,8 @@ describe('les liens et les fichiers', () => {
   it('une page anglaise ne mène à une page française que par un lien qui le dit (`hreflang="fr"`)', () => {
     for (const page of anglaises()) {
       for (const [balise, c] of lire(page).matchAll(/<a\s[^>]*href="(\/[^"#?]*)[^"]*"[^>]*>/g)) {
-        // Le drapeau du Brésil mène à la jumelle portugaise du pilote (sous /pt/), qui le dit par `hreflang="pt-BR"`.
-        if (c!.startsWith('/en/') || (c!.startsWith('/pt/') && balise!.includes('hreflang="pt-BR"')) || /\.\w+$/.test(c!)) continue;
+        // La planète, dont chaque lien porte la langue où il mène, est tenue par le contrôle des jumelles.
+        if (balise.startsWith('<a class="langue"') || c!.startsWith('/en/') || /\.\w+$/.test(c!)) continue;
         expect(balise, `${page} -> ${c}`).toContain('hreflang="fr"');
       }
     }
@@ -99,16 +103,24 @@ describe('les liens et les fichiers', () => {
     expect(lire('contact/index.html')).not.toContain('name="langue"');
   });
 
-  it('chaque page où l’API renvoie le visiteur existe (`PAGES`, src/http/contact-vitrine.ts)', () => {
+  it('🔴 chaque page où l’API renvoie le visiteur existe, pour chaque langue du site, et c’est la jumelle de la française', () => {
     // Écrites en dur chez l'API : une page renommée ferait aboutir une demande bien envoyée sur la 404.
-    for (const pages of Object.values(PAGES)) {
-      for (const c of Object.values(pages)) expect(existsSync(join(SITE, c, 'index.html')), c).toBe(true);
+    for (const pages of [PAGES, PAGES_LIVRE_BLANC]) {
+      for (const l of LANGUES_DU_SITE) for (const quoi of ['formulaire', 'merci'] as const) {
+        expect(existsSync(join(SITE, pages[l][quoi], 'index.html')), pages[l][quoi]).toBe(true);
+        expect(jumelleEn(l, pages.fr[quoi]), quoi).toBe(pages[l][quoi]);
+      }
     }
   });
 
-  it('les trois accueils chargent la bulle qui ouvre le Live Chat', () => {
-    // Un seul widget de l'espace de la vitrine pour les trois langues : ses textes se règlent dans la console, pas dans la page.
-    for (const page of ['index.html', 'en/index.html', 'pt/index.html']) {
+  it('la console connaît les langues du site : son `?lang=en` venu d’une page anglaise ne vaut pas un choix pour les autres', () => {
+    const dit = /const VITRINE: readonly Langue\[\] = \[([^\]]*)\]/.exec(lire('../web/lib/locale.ts'))![1]!;
+    expect(dit.split(', ')).toEqual(LANGUES_DU_SITE.map((l) => `'${l}'`));
+  });
+
+  it('l’accueil de chaque langue charge la bulle qui ouvre le Live Chat', () => {
+    // Un seul widget de l'espace de la vitrine pour toutes les langues : ses textes se règlent dans la console, pas dans la page.
+    for (const page of LANGUES_DU_SITE.map((l) => `${jumelleEn(l, '/')!.slice(1)}index.html`)) {
       expect(lire(page).match(/<script src="https:\/\/api\.messagingme\.app\/widget\/[^"]*"[^>]*>/g), page)
         .toEqual(['<script src="https://api.messagingme.app/widget/5541jnsq53f6.js" async>']);
     }
@@ -142,12 +154,20 @@ describe('les liens et les fichiers', () => {
     }
   });
 
-  it('la 404 porte ses trois langues, l’anglaise et la portugaise cachées, et site.js montre la bonne sous /en/ et /pt/', () => {
+  it('la 404 porte toutes les langues du site, seule la française visible, et site.js montre celle de l’adresse avec son titre', () => {
     const page = lire('404.html');
-    expect(page.match(/data-langue="fr"/g)).toHaveLength(1);
-    expect(page).toMatch(/<div class="cadre" data-langue="en" lang="en" hidden>/);
-    expect(page).toMatch(/<div class="cadre" data-langue="pt" lang="pt-BR" hidden>/);
-    expect(lire('site.js')).toContain("location.pathname.indexOf('/en/') === 0 ? 'en' : location.pathname.indexOf('/pt/') === 0 ? 'pt' : ''");
+    const blocs = [...page.matchAll(/<div class="cadre" data-langue="(\w+)"(?: data-titre="([^"]+)" lang="([^"]+)" (hidden))?>/g)];
+    expect(blocs.map((b) => b[1])).toEqual([...LANGUES_DU_SITE]);
+    expect(blocs.slice(1).map((b) => b[3])).toEqual(LANGUES.slice(1).map((l) => l.hreflang));
+    const js = lire('site.js'), debut = js.indexOf('// La 404 sert toutes les adresses');
+    const montrer = (pathname: string) => {
+      const vus = new Map(blocs.map((b) => [b[1]!, { hidden: b[4] === 'hidden', getAttribute: () => b[2] ?? null }]));
+      const document = { title: 'français', querySelector: (q: string) => vus.get(/="(\w+)"/.exec(q)![1]!) ?? null };
+      runInNewContext(js.slice(debut, js.indexOf('\n})();', debut) + 6), { document, location: { pathname } });
+      return { titre: document.title, visibles: [...vus].filter(([, v]) => !v.hidden).map(([l]) => l) };
+    };
+    for (const p of ['/perdue/', '/fr/perdue/', '/xx/perdue/']) expect(montrer(p), p).toEqual({ titre: 'français', visibles: ['fr'] });
+    for (const b of blocs.slice(1)) expect(montrer(`/${b[1]}/perdue/`)).toEqual({ titre: b[2], visibles: [b[1]] });
   });
 
   it('aucun tiret long, ni cadratin ni demi-cadratin, dans aucune page', () => {
@@ -161,6 +181,10 @@ describe('ce que lisent les moteurs', () => {
     const cites = [...lire('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
     expect(new Set(cites)).toEqual(new Set(indexables.map(adresseDe)));
     expect(cites.length).toBe(new Set(cites).size);
+  });
+
+  it('🔴 `llms.txt` cite l’accueil de chaque langue', () => {
+    for (const l of LANGUES_DU_SITE) expect(lire('llms.txt'), l).toContain(`(${ORIGINE_VITRINE}${jumelleEn(l, '/')})`);
   });
 
   it('chaque page anglaise qui a une carte de partage s’y déclare en anglais', () => {

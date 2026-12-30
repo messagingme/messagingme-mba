@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  ADRESSES_AIDE_CONNEXION, AIDE_DEPANNAGE, AIDE_GUIDE, AIDE_NUMERO_FOURNI, AIDE_PAYER_META, VITRINE_AIDE,
+  ADRESSES_AIDE_CONNEXION, AIDE_DEPANNAGE, AIDE_GUIDE, AIDE_NUMERO_FOURNI, AIDE_PAYER_META, VITRINE_AIDE, enFrancais,
 } from '../web/lib/partage/aide-connexion';
 import { GUIDE_NUMERO, pagesDuCentre } from '../scripts/vitrine/aide-pages';
 import { DEPANNAGE } from '../scripts/vitrine/depannage-textes';
@@ -87,4 +87,15 @@ describe('les pages d’aide citées pendant la connexion du numéro', () => {
       expect(plan, a).toContain(`<loc>${a}</loc>`);
     }
   });
+});
+
+describe('un lien pour quelqu’un qui lit le français', () => {
+  it.each([
+    [`${VITRINE_AIDE}/aide/x/`, `${VITRINE_AIDE}/aide/x/?langue=fr`],
+    [`${VITRINE_AIDE}/tarifs/?a=1#solo`, `${VITRINE_AIDE}/tarifs/?a=1&langue=fr#solo`],
+    [`${VITRINE_AIDE}/en/help/x/`, `${VITRINE_AIDE}/en/help/x/`],
+    [`${VITRINE_AIDE}/films/x.mp4`, `${VITRINE_AIDE}/films/x.mp4`],
+    ['https://console.messagingme.app/offre', 'https://console.messagingme.app/offre'],
+    [`${VITRINE_AIDE}.example/aide/x/`, `${VITRINE_AIDE}.example/aide/x/`],
+  ])('%s -> %s', (lien, attendu) => expect(enFrancais(lien)).toBe(attendu));
 });

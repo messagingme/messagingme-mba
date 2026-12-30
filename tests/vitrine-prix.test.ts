@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { DEVISES, TARIFS_HT, deviseDuPays, prixLisible, type Devise } from '../web/lib/partage/devises';
-import { regles, table, type Regle } from '../scripts/vitrine/prix';
+import { LANGUES_DU_SITE, regles, table, type LangueDuSite, type Regle } from '../scripts/vitrine/prix';
+import { jumelleEn } from '../scripts/vitrine/langues-traduites';
 import { SITE, lire, pagesHtml } from './vitrine-lecture';
 
 /**
@@ -100,14 +101,13 @@ describe('les tables et les règles de Vercel', () => {
 });
 
 describe('le bloc des prix de site.js, sur les vraies pages', () => {
-  it('les pages de prix sont là, dans les trois langues', () => {
-    for (const p of ['tarifs', 'en/pricing', 'pt/precos', 'demarrer', 'en/get-started', 'pt/comecar', 'buildwithyourai', 'solutions/shopify', 'solutions/saas-et-app-builders']) {
-      expect(PAGES_DE_PRIX).toContain(`${p}/index.html`);
+  it('les pages de prix sont là, dans chaque langue du site', () => {
+    for (const fr of ['/', '/tarifs/', '/demarrer/', '/buildwithyourai/', '/solutions/shopify/', '/solutions/saas-et-app-builders/']) {
+      for (const l of LANGUES_DU_SITE) expect(PAGES_DE_PRIX, `${l} ${fr}`).toContain(`${jumelleEn(l, fr)!.slice(1)}index.html`);
     }
-    for (const p of ['index.html', 'en/index.html', 'pt/index.html']) expect(PAGES_DE_PRIX).toContain(p);
   });
 
-  it.each([['tarifs/index.html', 'fr'], ['en/pricing/index.html', 'en'], ['pt/precos/index.html', 'pt']] as const)('🔴 %s : les cartes disent la grille de chaque devise', async (fichier, langue) => {
+  it.each(LANGUES_DU_SITE.map((l) => [`${jumelleEn(l, '/tarifs/')!.slice(1)}index.html`, l] as const))('🔴 %s : les cartes disent la grille de chaque devise', async (fichier, langue) => {
     for (const d of AILLEURS) {
       const { page } = await jouer(lire(fichier), table(d));
       const cartes = tous(page).filter((n) => /class="tarif-prix"/.test(n.attributs ?? '')).map(texteDe);
@@ -127,7 +127,7 @@ describe('le bloc des prix de site.js, sur les vraies pages', () => {
     const lira = table('try');
     for (const fichier of PAGES_DE_PRIX) {
       const html = lire(fichier);
-      const langue = /<html lang="(\w\w)/.exec(html)![1] as 'fr' | 'en' | 'pt';
+      const langue = /<html lang="(\w\w)/.exec(html)![1] as LangueDuSite;
       const { page } = await jouer(html, lira);
       const zones = tous(page).filter((n) => /\sdata-prix(?=[\s=]|$)/.test(n.attributs ?? ''));
       for (const z of zones) for (const [m] of texteDe(z).matchAll(MONTANT)) expect(Object.keys(lira[langue]!), `${fichier} : ${m}`).not.toContain(m.replace(/[€\s]|[.,]$/g, ''));

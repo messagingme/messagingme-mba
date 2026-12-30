@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SITE, lire, pagesHtml } from './vitrine-lecture';
-import { enteteVitrine, jumelleDe, normaliserGabarit, pageAvecEntete, piedVitrine } from '../scripts/vitrine/entete';
+import { enteteVitrine, jumellesDe, normaliserGabarit, pageAvecEntete, piedVitrine } from '../scripts/vitrine/entete';
 import { ENTREES } from '../web/lib/registre-vitrine';
 import { TEXTES_CARREFOUR } from '../scripts/vitrine/cas-textes';
 import { SOLUTIONS_CRM } from '../scripts/vitrine/hubspot-textes';
@@ -41,7 +41,7 @@ describe('chaque page porte l’en-tête et le pied de page générés', () => {
 describe('le menu', () => {
   for (const langue of ['fr', 'en', 'pt'] as const) {
     it(`${langue} : le burger porte les mêmes adresses que le menu de bureau, plus la connexion`, () => {
-      const entete = enteteVitrine(langue, '/nulle-part/', '/jumelle/', { francaise: '/jumelle-fr/', portugaise: '/jumelle-pt/' });
+      const entete = enteteVitrine(langue, '/nulle-part/', { fr: '/jumelle-fr/', en: '/jumelle/', pt: '/jumelle-pt/' });
       const coupe = entete.indexOf('<nav class="nav"');
       expect(coupe).toBeGreaterThan(0);
       // La connexion ne vit que dans le burger (et au pied de page) : la barre de bureau met « Démarrer » en avant (Julien, 2026-12-29).
@@ -54,23 +54,23 @@ describe('le menu', () => {
   }
 
   it('marque la page active, ouvre son groupe dans le burger, et ne marque jamais le logo ni le drapeau', () => {
-    const entete = enteteVitrine('fr', '/fonctionnalites/whatsapp-et-rcs/', '/en/features/whatsapp-and-rcs/');
+    const entete = enteteVitrine('fr', '/fonctionnalites/whatsapp-et-rcs/', { en: '/en/features/whatsapp-and-rcs/' });
     expect(entete.match(/href="\/fonctionnalites\/whatsapp-et-rcs\/" aria-current="page"/g)).toHaveLength(2);
     // Solutions, puis son sous-groupe Fonctionnalités : les deux s'ouvrent, et eux seuls.
     expect(entete.match(/<details class="burger-groupe" open>/g)).toHaveLength(1);
     expect(entete.match(/<details class="burger-sous-groupe" open>/g)).toHaveLength(1);
     // Une page rangée directement dans un groupe (Aide, dans Ressources) n'ouvre aucun sous-groupe.
-    const aide = enteteVitrine('fr', '/aide/', '/en/help/');
+    const aide = enteteVitrine('fr', '/aide/', { en: '/en/help/' });
     expect(aide.match(/<details class="burger-groupe" open>/g)).toHaveLength(1);
     expect(aide).not.toContain('<details class="burger-sous-groupe" open>');
-    for (const accueil of [enteteVitrine('fr', '/', '/en/'), enteteVitrine('en', '/en/', '/')]) {
+    for (const accueil of [enteteVitrine('fr', '/', { en: '/en/' }), enteteVitrine('en', '/en/', { fr: '/' })]) {
       expect(accueil).not.toContain('aria-current="page"');
       expect(accueil).not.toMatch(/<details class="burger-(sous-)?groupe" open>/);
     }
   });
 
   it('insère la jumelle telle quelle, même avec un `$`', () => {
-    expect(enteteVitrine('fr', '/', '/en/$&/')).toContain('href="/en/$&/"');
+    expect(enteteVitrine('fr', '/', { en: '/en/$&/' })).toContain('href="/en/$&/"');
   });
 });
 
@@ -100,7 +100,7 @@ describe('le menu en cascade', () => {
 
   for (const langue of ['fr', 'en'] as const) {
     const L = LIBELLES[langue];
-    const entete = enteteVitrine(langue, '/nulle-part/', '/jumelle/');
+    const entete = enteteVitrine(langue, '/nulle-part/', { fr: '/jumelle/', en: '/jumelle/' });
 
     it(`${langue} : le premier niveau est ${L.premier.join(', ')}, sans aucun cas d’usage`, () => {
       const nav = bureau(entete);
@@ -193,9 +193,16 @@ describe('la ligne de retour vers messagingme.fr (2026-11-06)', () => {
 describe('la page jumelle', () => {
   it('se lit dans la page ; sans jumelle déclarée, le générateur refuse, sauf pour la page 404', () => {
     const page = '<link rel="alternate" hreflang="en" href="https://app.messagingme.fr/en/contact/">';
-    expect(jumelleDe(page, 'contact/index.html')).toBe('/en/contact/');
-    expect(() => jumelleDe('<html></html>', 'contact/index.html')).toThrow(/jumelle/);
-    expect(jumelleDe('<html></html>', '404.html')).toBe('/en/');
+    expect(jumellesDe(page, 'contact/index.html')).toEqual({ en: '/en/contact/' });
+    expect(() => jumellesDe('<html></html>', 'contact/index.html')).toThrow(/jumelle/);
+    expect(() => jumellesDe(page, 'pt/contato/index.html')).toThrow(/hreflang="fr"/);
+    expect(jumellesDe('<html></html>', '404.html')).toEqual({ fr: '/', en: '/en/' });
+  });
+
+  it('🔴 le bloc hreflang d’une page écrite à la main vient du registre : une langue ouverte s’y ajoute seule', () => {
+    const page = 'contact/index.html', sans = lire(page).replace(/<link rel="alternate" hreflang="pt-BR"[^>]*>\n/, '');
+    expect(sans).not.toBe(lire(page));
+    expect(pageAvecEntete(sans, page)).toBe(lire(page));
   });
 
   it('un gabarit enregistré en CRLF est ramené en LF', () => {

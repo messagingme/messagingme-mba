@@ -55,7 +55,7 @@ class El {
 type Garde = Record<string, unknown> | undefined;
 
 /** Exécute le bloc sur un faux document : `garde` est le choix déjà gardé dans le navigateur, s'il y en a un. */
-function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lang?: string; stockageRefuse?: boolean; page?: string; recherche?: string; referent?: string; onglet?: Map<string, string> } = {}) {
+function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lang?: string; stockageRefuse?: boolean; page?: string; recherche?: string; referent?: string; onglet?: Map<string, string>; textes?: object; page404Traduite?: boolean } = {}) {
   const etat = { actif: null as El | null };
   const tete = new El('head', etat);
   const corps = new El('body', etat);
@@ -70,14 +70,14 @@ function monter(options: { garde?: Garde; merci?: boolean; cookies?: string; lan
   pied.hidden = true;
   pied.appendChild(gerer);
   const liens: Array<{ href: string }> = [];
-  const fenetre: Record<string, any> = {};
+  const fenetre: Record<string, any> = options.textes ? { MM_TEXTES: options.textes } : {};
   const document = {
     documentElement: { lang: options.lang ?? 'fr' },
     head: tete,
     body: corps,
     createElement: (balise: string) => new El(balise, etat),
     createTextNode: (texte: string) => Object.assign(new El('#texte', etat), { textContent: texte }),
-    querySelector: (sel: string) => (sel === '[data-cookies]' ? pied : sel === '.c-merci' && options.merci ? {} : null),
+    querySelector: (sel: string) => (sel === '[data-cookies]' ? pied : sel === '.c-merci' && options.merci ? {} : sel === '[data-langue="fr"]' && options.page404Traduite ? { hidden: true } : null),
     querySelectorAll: (sel: string) => (sel.startsWith('a[href^=') ? liens : []),
     addEventListener: (_t: string, f: (e: unknown) => void) => ecouteurs.push(f),
     referrer: options.referent ?? '',
@@ -133,6 +133,14 @@ describe('aucune page ne charge Google ni Meta en direct', () => {
 });
 
 describe('le bloc « Les cookies de la vitrine » de site.js', () => {
+  it('une langue d’après le portugais lit ses textes dans son fichier (`/textes/<langue>.js`) ; sa 404, qui ne le charge pas, parle anglais', () => {
+    const cookies = { texte: 'Cookies.', avis: 'a', politique: 'p', lien: '/l', refuser: 'Rechazar todo', accepter: 'Aceptar todo', personnaliser: 'x', enregistrer: 'y', usages: [['mesure', 'm', 'm'], ['pub', 'p', 'p']] };
+    expect(monter({ lang: 'es', page: '/es/precios/', textes: { cookies } }).bouton('Rechazar todo')).toBeTruthy();
+    expect(monter({ lang: 'fr', page: '/es/perdue/', page404Traduite: true }).bouton('Decline all')).toBeTruthy();
+    for (const page of ['/perdue/', '/xx/perdue/']) expect(monter({ lang: 'fr', page }).bouton('Tout refuser'), page).toBeTruthy();
+    expect(monter({ lang: 'fr', page: '/pt/perdue/', page404Traduite: true }).bouton('Recusar tudo')).toBeTruthy();
+  });
+
   it('sans choix gardé : la bannière s’ouvre, rien ne part ni chez Google ni chez Meta', () => {
     const v = monter();
     expect(v.banniere()).not.toBeNull();

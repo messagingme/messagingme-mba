@@ -317,14 +317,15 @@
 
   /**
    * Le pays proposé d'abord : celui de la première langue du navigateur qui en nomme un de la liste (« fr-BE »), sinon
-   * celui de la page (la France en français, le Royaume-Uni en anglais, le Brésil en portugais).
+   * celui de la page.
    */
+  var PAYS_DE_LA_PAGE = { en: 'GB', pt: 'BR', es: 'ES', de: 'DE', it: 'IT', id: 'ID', tr: 'TR', ar: 'SA' };
   function paysParDefaut(langues, languePage) {
     for (var i = 0; i < (langues || []).length; i++) {
       var region = (/^[a-z]{2,3}-([A-Z]{2})\b/i.exec(langues[i]) || [])[1];
       if (region && PAYS.some(function (p) { return p[0] === region.toUpperCase(); })) return region.toUpperCase();
     }
-    return /^en/i.test(languePage || '') ? 'GB' : /^pt/i.test(languePage || '') ? 'BR' : 'FR';
+    return PAYS_DE_LA_PAGE[(languePage || '').slice(0, 2).toLowerCase()] || 'FR';
   }
   function lienWhatsApp(numero, message) {
     var texte = String(message || '').trim();
@@ -416,8 +417,9 @@
    * d'office ; la page porte la France pour un navigateur sans script.
    */
   var langue = document.documentElement.lang || 'fr';
-  // L'exemple montré tant que rien n'est tapé : un portable de São Paulo sur les pages portugaises, français ailleurs.
-  var EXEMPLE = /^pt/i.test(langue) ? '5511912345678' : '33612345678';
+  // L'exemple montré tant que rien n'est tapé : un portable du pays de la page, français en français et en anglais.
+  var EXEMPLES = { pt: '5511912345678', es: '34612345678', de: '4915123456789', it: '393123456789', id: '6281234567890', tr: '905321234567', ar: '966512345678' };
+  var EXEMPLE = EXEMPLES[langue.slice(0, 2)] || '33612345678';
   var noms = typeof Intl === 'object' && Intl.DisplayNames ? new Intl.DisplayNames([langue], { type: 'region' }) : null;
   var liste = $('indicatif-liste'), drapeauChoisi = $('indicatif-drapeau'), codeChoisi = $('indicatif-code');
   var libelleListe = liste.getAttribute('aria-label');

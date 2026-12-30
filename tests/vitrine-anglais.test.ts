@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { lire } from './vitrine-lecture';
-import { GENEREES, JUMELLES, dictionnaires, pageAnglaise, type Entree } from '../scripts/vitrine/anglais';
+import { GENEREES, JUMELLES, dictionnaires, ecrireAnglais, pageAnglaise, type Entree } from '../scripts/vitrine/anglais';
 
 /**
  * LA VITRINE ANGLAISE EST GÉNÉRÉE DEPUIS LA FRANÇAISE (2026-10-16, `scripts/vitrine/anglais.ts`).
@@ -25,6 +25,16 @@ describe('chaque page anglaise est la traduction de sa jumelle', () => {
     it(`${fr} -> ${JUMELLES[fr]}`, () => expect(t.html, 'npm run vitrine:anglais').toBe(lire(fichier(JUMELLES[fr]!))));
     it(`${fr} : rien ne reste en français`, () => expect(t.restes).toEqual([]));
   }
+
+  it('🔴 la commande écrit ce que ces tests comparent : sur un site à jour, elle ne réécrit aucune page et ne signale rien', () => {
+    const dit = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const reecrites: string[] = [];
+    ecrireAnglais((f) => { reecrites.push(f); });
+    const lignes = dit.mock.calls.map((c) => String(c[0]));
+    dit.mockRestore();
+    expect(reecrites).toEqual([]);
+    expect(lignes).toEqual([`en : ${GENEREES.length} pages générées, 0 réécrites`]);
+  });
 
   it('chaque entrée des dictionnaires sert sur au moins une page', () => {
     const servies = new Set<Entree>(traductions.flatMap(({ t }) => [...t.servies]));

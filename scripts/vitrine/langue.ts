@@ -64,6 +64,8 @@ const ROBOTS = ['[Bb]ot', '[Cc]rawl', '[Ss]pider', '[Pp]review', 'externalhit', 
 const ROBOT: Condition = { type: 'header', key: 'user-agent', value: `.*(?:${ROBOTS.join('|')}).*` };
 /** On ne redirige qu'à l'arrivée : ni dans le site, ni depuis la console, qui sait déjà dans quelle langue elle l'ouvre. */
 const DE_CHEZ_NOUS: Condition = { type: 'header', key: 'referer', value: 'https://(?:app\\.messagingme\\.fr|console\\.messagingme\\.app)/.*' };
+/** Un lien qui dit sa langue (`?langue=fr`, nos e-mails en français) la garde : `src/emails-produit/rendu.ts`, et `site/site.js`. */
+const DIT_SA_LANGUE: Condition = { type: 'query', key: 'langue' };
 /** Le choix fait par la planète, posé par `site/site.js` au clic. */
 export const COOKIE = 'mm-langue';
 
@@ -86,7 +88,7 @@ export type Redirection = Regle & { permanent: boolean };
 
 /** L'accueil français : le choix gardé d'abord, puis le pays. Vercel garde les paramètres de l'adresse (`utm_*`, `fbclid`). */
 export function redirections(): Redirection[] {
-  const jamais = [DE_CHEZ_NOUS, ROBOT];
+  const jamais = [DE_CHEZ_NOUS, ROBOT, DIT_SA_LANGUE];
   return [
     ...LANGUES_DU_SITE.map((langue): Decision => ({ langue, has: [{ type: 'cookie', key: COOKIE, value: langue }] })),
     ...decisions().map((d) => ({ ...d, missing: [...(d.missing ?? []), { type: 'cookie', key: COOKIE }] })),

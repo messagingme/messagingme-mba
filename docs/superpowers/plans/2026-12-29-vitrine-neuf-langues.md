@@ -79,17 +79,16 @@ Rien à traduire, et l'effet est immédiat pour tous les pays anglophones et le 
   langues ; chaque code dans une ligne et une seule ; les pages `/en/` et `/pt/` jamais redirigées ; paramètres gardés.
 - **Vérifié en ligne** : France et États-Unis, avec et sans agent de robot, paramètres compris.
 
-## Lot 2 : l'outillage pour N langues
+## Lot 2 : l'outillage pour N langues (écrit le 2026-12-30)
 
-- `portugais.ts` devient un générateur commun : une langue = une ligne de configuration, un dossier de dictionnaires, une table d'adresses.
-- À généraliser : `entete.ts` (la planète passe à huit langues, puis neuf), `anglais.ts` (`blocHreflang`), `prix.ts`, `tableau-grille.ts`, `grille-pdf.mts`, `cas.ts`,
-  `aide.ts`, `tunnel.ts`, la 404, les textes de `site.js` et de `site/outils/` (un fichier par langue, chargé par ses seules pages).
-- **Vitesse** : la génération portugaise n'a pas fini en 100 s sur le poste. La mesurer, puis l'accélérer avant d'ajouter des langues.
-- `npm run vitrine:langues` : ce qui manque, toutes langues confondues, en une passe.
-- **Critère** : les pages anglaises et portugaises ressortent identiques à l'octet près, hors planète et `hreflang`.
-- **Les liens de nos e-mails, du CSM et du plugin vers une page française** gardent le français à l'étranger (relecture du lot 1) : aujourd'hui, un e-mail
-  français ouvert à Dubaï mène à l'aide anglaise. Un paramètre de langue posé sur ces liens, que la redirection respecte.
-- API (`contact-vitrine.ts`, `livre-blanc-vitrine.ts`) : les nouvelles langues et leurs pages de retour. **Déployée avant la première langue.**
+- Le registre `langues-traduites.ts` : une langue = une configuration, un dossier de dictionnaires, une table d'adresses. La compilation et les tests
+  disent ce qui lui manque ; la marche à suivre est dans `documentation.md` (« Ajouter une langue au site »).
+- La planète et les `hreflang` se génèrent partout, l'en-tête d'une langue neuve aussi, depuis le français.
+- **Vitesse** : 132 pages portugaises en 17 s au lieu de plus de 170, hors chargement des modules (payé une fois pour toutes les langues).
+- **Critère tenu** : les 45 pages anglaises, les 132 portugaises et les 397 en-têtes ressortent identiques à l'octet près.
+- **Liens français** : ceux de nos e-mails et de `get_setup_state` portent `?langue=fr`. Pas ceux du CSM ni du plugin, contrairement à ce qui était prévu :
+  ils donnent la même adresse française à quelqu'un qui parle anglais ou turc, et la redirection le sert mieux.
+- API : les neuf langues et leurs pages de retour sont connues. **À déployer avant la première langue.** Les adresses `/es/contacto/`, `/de/kontakt/`… y sont fixées.
 
 ## Lots 3 à 7 : espagnol, allemand, italien, indonésien, turc
 

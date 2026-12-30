@@ -139,6 +139,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -168,6 +172,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/pt/",
@@ -200,6 +208,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -233,6 +245,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -266,6 +282,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/pt/",
@@ -304,6 +324,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -342,6 +366,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -380,6 +408,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -418,6 +450,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -456,6 +492,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",
@@ -494,6 +534,10 @@
           "type": "header",
           "key": "user-agent",
           "value": ".*(?:[Bb]ot|[Cc]rawl|[Ss]pider|[Pp]review|externalhit|meta-external|Google-|-Google|GoogleOther|Lighthouse|-User|Slurp|Embedly|archiver|[Vv]alidator).*"
+        },
+        {
+          "type": "query",
+          "key": "langue"
         }
       ],
       "destination": "/en/",

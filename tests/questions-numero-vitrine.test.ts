@@ -9,7 +9,7 @@ import {
   QUESTION_LIGNE_NUMERO, QUESTION_NUMERO, QUESTION_OFFRE, QUESTION_PAIEMENT, QUESTION_SERT, RAPPEL_CARTE, RELIER_EN_GARDANT, SUITE_FOURNI_APPLICATION, SUR_DEVIS, WHATSAPP_ORDINAIRE, prixDeLaCarte,
   type CarteChoix,
 } from '../web/lib/questions-numero';
-import { AIDE_GARDER_APPLICATION, VITRINE_AIDE } from '../web/lib/partage/aide-connexion';
+import { AIDE_GARDER_APPLICATION, VITRINE_AIDE, enFrancais } from '../web/lib/partage/aide-connexion';
 import { AIDE_NUMERO } from '../src/mcp/mise-en-service';
 import { prixLisible, TARIFS_HT } from '../web/lib/partage/devises';
 
@@ -263,7 +263,7 @@ describe('le plugin pose la formule et le paiement avec les mots de la vitrine, 
     // les mêmes pages que les deux liens de la carte, dans le même ordre.
     expect(skill).toContain('`aide.payer_meta`');
     expect(skill).toContain('`aide.compte_meta_business`');
-    expect(QUESTION_PAIEMENT.carte.liens.map((l) => l.href)).toEqual([AIDE_NUMERO.payer_meta, AIDE_NUMERO.compte_meta_business]);
+    expect(QUESTION_PAIEMENT.carte.liens.map(({ href }) => ({ fr: enFrancais(href.fr), en: href.en }))).toEqual([AIDE_NUMERO.payer_meta, AIDE_NUMERO.compte_meta_business]);
   });
 
   it('🔴 ni le README ni la FAQ ne proposent le QR code ou l’appareil lié', () => {

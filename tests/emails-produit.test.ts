@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   CATALOGUE, LANGUES, modeleDe, variablesCitees, variablesDe, variablesInconnues, type ModeleEmail, type TexteEmail,
 } from '../src/emails-produit/catalogue';
-import { ADRESSES_AIDE_CONNEXION, AIDE_DEPANNAGE, AIDE_GUIDE } from '../web/lib/partage/aide-connexion';
+import { ADRESSES_AIDE_CONNEXION, AIDE_DEPANNAGE, AIDE_GUIDE, enFrancais } from '../web/lib/partage/aide-connexion';
 import { dateLisible, rendre, valeursExemple } from '../src/emails-produit/rendu';
 import { jetonDesinscription, lienDesinscription, lireJetonDesinscription } from '../src/emails-produit/desinscription';
 import { creerEmetteurEmails, type JobEmail } from '../src/emails-produit/emission';
@@ -124,21 +124,25 @@ describe('le rendu', () => {
     const v = { ...valeursExemple(relance), espace: 'Atelier' };
     for (const l of LANGUES) {
       const r = rendre(relance, relance.textes[l], v, l);
-      const { libelle, page } = { libelle: relance.aide!.libelle[l], page: relance.aide!.page[l] };
+      const { libelle, page } = { libelle: relance.aide!.libelle[l], page: enFrancais(relance.aide!.page[l]) };
+      // 🔴 Un e-mail en français mène à une page qui le reste, où qu'il soit lu (le site range les autres par pays).
+      expect(page.endsWith('?langue=fr'), l).toBe(l === 'fr');
+      const bouton = enFrancais(AIDE_GUIDE[l]);
       expect(r.html, l).toContain(`href="${page}"`);
       expect(r.html, l).toContain(libelle);
       // Sous le bouton : son lien vient avant celui de la page d'aide.
-      expect(r.html.indexOf(`href="${page}"`), l).toBeGreaterThan(r.html.indexOf(`href="${AIDE_GUIDE[l]}"`));
+      expect(r.html.indexOf(`href="${page}"`), l).toBeGreaterThan(r.html.indexOf(`href="${bouton}"`));
       expect(r.text, l).toContain(`${libelle} : ${page}`);
-      expect(r.text.indexOf(page), l).toBeGreaterThan(r.text.indexOf(AIDE_GUIDE[l]));
+      expect(r.text.indexOf(page), l).toBeGreaterThan(r.text.indexOf(bouton));
     }
     // Un texte réécrit dans /ops ne porte que sujet, corps et bouton : le film et la ligne viennent du modèle et restent.
     const reecrit = rendre(relance, { sujet: 'Modifié', corps: 'Corps', bouton: null }, v, 'fr');
     const { ordinateur, telephone } = relance.film!;
+    const page = enFrancais(relance.aide!.page.fr);
     expect(reecrit.text.split('\n\n').map((p) => p.replace(/^.* : (?=https)/, ''))).toEqual(
-      ['Corps', ordinateur.video.fr, telephone!.video.fr, relance.aide!.page.fr]);
-    expect(reecrit.text.endsWith(`${relance.aide!.libelle.fr} : ${relance.aide!.page.fr}`)).toBe(true);
-    expect(reecrit.html).toContain(`href="${relance.aide!.page.fr}"`);
+      ['Corps', ordinateur.video.fr, telephone!.video.fr, page]);
+    expect(reecrit.text.endsWith(`${relance.aide!.libelle.fr} : ${page}`)).toBe(true);
+    expect(reecrit.html).toContain(`href="${page}"`);
   });
 
   it('🔴 un modèle sans page d’aide ne porte aucune ligne d’aide', () => {
