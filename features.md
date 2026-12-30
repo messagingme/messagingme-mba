@@ -3890,8 +3890,9 @@ scénario, comment importer des contacts.
   sans mode depuis le 2026-12-25). Ses questions mènent au bouton « Ouvrir la fenêtre de Meta ». La fenêtre de Meta demande le numéro et sa vérification, montre le profil de
   l'application, fait choisir ou créer le portefeuille business (nom de l'entreprise, e-mail, pays, site), fait relier
   l'application (un code QR à scanner, ou un code d'accès), confirme le compte WhatsApp Business et le partage avec
-  Messaging Me, puis propose d'ajouter un moyen de paiement chez Meta. Messaging Me ne reprend ni les contacts ni les
-  anciennes conversations de l'application.
+  Messaging Me, puis propose d'ajouter un moyen de paiement chez Meta. Les conversations récentes de l'application
+  viennent aussi quand le client a répondu « Oui » à « Reprendre vos conversations WhatsApp récentes ? » avant la fenêtre ; sinon, tout
+  reste dans l'application.
 - ✅ **Tout depuis le téléphone** (2026-12-22 dans la console, 2026-12-28 depuis le lien donné par une IA) : plus besoin d'un ordinateur. Meta s'ouvre dans le même
   onglet et donne un code d'accès à copier, au lieu d'un code QR ; le client le colle dans WhatsApp Business (le message de
   « Facebook Business », « Connect »). WhatsApp lui dit alors de finir dans Messaging Me : il revient d'abord sur la fenêtre de Meta,

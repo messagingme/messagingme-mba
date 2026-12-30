@@ -712,8 +712,8 @@
     "en": "What you type in the app also shows in Messaging&nbsp;Me: as soon as you reply from the app, an AI agent that was answering this customer steps back."
   },
   {
-    "fr": "Vos contacts et vos anciennes conversations restent dans l’application&nbsp;: Messaging&nbsp;Me ne les reprend pas.",
-    "en": "Your contacts and past conversations stay in the app: Messaging&nbsp;Me doesn’t import them."
+    "fr": "Vos conversations récentes peuvent vous suivre&nbsp;: à la connexion, un «&nbsp;Oui&nbsp;» les fait venir dans Messaging&nbsp;Me, même en formule Free.",
+    "en": "Your recent conversations can come with you: when you connect, a “Yes” brings them into Messaging&nbsp;Me, even on the Free plan."
   },
   {
     "fr": "Le nom et la photo du numéro se règlent dans l’application, sur votre téléphone.",
@@ -828,8 +828,8 @@
     "en": "Are my past conversations imported?"
   },
   {
-    "fr": "Non. Vos contacts et vos anciennes conversations restent dans l’application : Messaging Me ne les reprend pas.",
-    "en": "No. Your contacts and past conversations stay in the app: Messaging Me doesn’t import them."
+    "fr": "Oui, si vous le voulez, même en formule Free. À la connexion, répondez « Oui, les reprendre », puis acceptez le partage sur votre téléphone : vos conversations des 30 derniers jours arrivent dans Messaging Me, et celles des 60 derniers jours en formule Pro. Chaque client repris devient un contact de votre formule. Sinon, tout reste dans l’application.",
+    "en": "Yes, if you want, even on the Free plan. When you connect, answer “Yes, bring them in”, then accept the sharing on your phone: your conversations from the last 30 days come into Messaging Me, and from the last 60 days on the Pro plan. Each customer brought in becomes a contact in your plan. Otherwise, everything stays in the app."
   },
   {
     "fr": "Puis-je payer Meta avec la ligne de crédit en coexistence ?",

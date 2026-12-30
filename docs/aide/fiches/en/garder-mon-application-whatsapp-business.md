@@ -1,7 +1,7 @@
 ---
 description: Keep your WhatsApp Business app and connect the same number to Messaging Me, screen by screen, with the Meta Business account created along the way if needed.
 slug: keep-my-whatsapp-business-app
-traduit_de: 98ef5e
+traduit_de: 8c2406
 bouton_claude: Keep my app from Claude Code, for free
 bouton_console: Keep my app in the console
 ---
@@ -15,12 +15,12 @@ software or your store.
 a link to the “Connect WhatsApp” page. Answer its questions, with “Yes” to “Do you use the WhatsApp Business app?” and
 “Yes” to “Do you want to use that number?”, then click “Open the Meta window”, where you sign in with your Facebook profile.
 
-The link is valid for one hour: after that, your AI gives you another one. In the video, Claude still asks these
+The page also asks whether to bring in your recent conversations: see step 6. The link is valid for one hour: after that, your AI gives you another one. In the video, Claude still asks these
 questions itself; your answers are the same.
 
 **1. [console] Open the Meta window.** On the “Connect WhatsApp” page, with or without a Meta Business account, answer
-“Yes” to “Do you use the WhatsApp Business app?”, then “Yes” to “Do you want to use that number?”, and click “Open the
-Meta window”: it opens, and you sign in with your Facebook profile.
+“Yes” to “Do you use the WhatsApp Business app?”, then “Yes” to “Do you want to use that number?”, say whether to
+bring in your recent conversations, and click “Open the Meta window”: it opens, and you sign in with your Facebook profile.
 
 Went through “Through the API” with your number? “You can keep it” leads to the same button. Otherwise, answer “With the app” to
 “How do you want to use WhatsApp?”, then “No” to “Would you like us to provide a number?”: you install a number of yours
@@ -45,8 +45,13 @@ and services”.
 
 Confirm sharing your chat history, then scan the QR code the window shows. If scanning does
 not work, choose on the phone to enter the access code instead, and type the code the window shows. WhatsApp will then tell you
-to finish in Messaging Me: go back to Meta’s window first and go through to the end. Messaging Me does not take
-over your contacts or past conversations: they stay in the app.
+to finish in Messaging Me: go back to Meta’s window first and go through to the end.
+
+Did you answer “Yes, bring them in” to “Bring in your recent WhatsApp conversations?”? This sharing is what brings them
+into Messaging Me, within a few hours and with their real dates: the last 30 days on the Free and Solo plans, the last
+60 on Pro, the last 90 on Business. The most recent come first, and each customer brought in becomes a contact in your
+plan. You read them in the Inbox; on the Free plan, your AI (Claude, ChatGPT, Codex…) reads them for you. Nothing is
+sent to your customers. Meta only allows this when the number is connected. With “No thanks”, everything stays in the app.
 
 Doing everything from your phone? Meta opens in the same tab and shows a code to copy, not a QR code. Tap
 “Copy”, open the message from “Facebook Business” in WhatsApp Business, tap “Connect” and paste the code. WhatsApp will

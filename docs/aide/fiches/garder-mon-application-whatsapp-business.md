@@ -1,7 +1,7 @@
 ---
 description: Garder votre application WhatsApp Business et relier le même numéro à Messaging Me, écran par écran, avec le compte Meta Business créé en chemin s'il manque.
 source_section: Garder son application WhatsApp Business (2026-10-25)
-source_empreinte: 33f0a2
+source_empreinte: 6dc8c5
 publique: oui
 video: oui
 video_voie: claude
@@ -23,12 +23,13 @@ WhatsApp » : elle vous donne un lien vers la page « Connecter WhatsApp ». Ré
 « Utilisez-vous l'application WhatsApp Business ? » et « Oui » à « Voulez-vous utiliser ce numéro-là ? », puis cliquez sur
 « Ouvrir la fenêtre de Meta », où vous vous connectez avec votre profil Facebook.
 
-Le lien vaut une heure : passé ce délai, votre IA vous en donne un autre. Dans la vidéo, Claude pose encore ces
+La page vous demande aussi si vous reprenez vos conversations récentes : voir l'étape 6. Le lien vaut une heure : passé
+ce délai, votre IA vous en donne un autre. Dans la vidéo, Claude pose encore ces
 questions lui-même ; vos réponses sont les mêmes.
 
 **1. [console] Ouvrir la fenêtre de Meta.** Sur la page « Connecter WhatsApp », avec ou sans compte Meta Business,
 répondez « Oui » à « Utilisez-vous l'application WhatsApp Business ? », puis « Oui » à « Voulez-vous utiliser ce
-numéro-là ? », et cliquez sur « Ouvrir la fenêtre de Meta » : elle s'ouvre, et vous vous y connectez avec votre profil
+numéro-là ? », dites si vous reprenez vos conversations récentes, et cliquez sur « Ouvrir la fenêtre de Meta » : elle s'ouvre, et vous vous y connectez avec votre profil
 Facebook.
 
 Passé par « Par l'API » avec votre numéro ? « Vous pouvez le garder » mène au même bouton. Sinon, répondez « Avec
@@ -55,8 +56,14 @@ dans le message du compte Facebook officiel, ou passez par le menu ⋮ : « Para
 
 Confirmez le partage de l'historique, puis scannez le code QR que montre la fenêtre. Si le scan ne passe pas, « Saisir plutôt le code d'accès » sur le téléphone, et tapez le code
 que la fenêtre affiche. WhatsApp vous dira ensuite de finir dans Messaging Me : revenez d'abord sur la fenêtre de Meta et allez
-jusqu'au bout. Messaging Me ne reprend ni vos contacts ni vos anciennes conversations : ils restent dans
-l'application.
+jusqu'au bout.
+
+Vous avez répondu « Oui, les reprendre » à « Reprendre vos conversations WhatsApp récentes ? » ? C'est ce partage qui
+les amène dans Messaging Me, en quelques heures et avec leur vraie date : celles des 30 derniers jours en formules Free
+et Solo, des 60 derniers en formule Pro, des 90 derniers en formule Business. Les plus récentes arrivent d'abord, et chaque client
+repris devient un contact de votre formule. Vous les lisez dans l'Inbox ; en formule Free, votre IA (Claude, ChatGPT,
+Codex…) les lit pour vous. Rien ne part à vos clients. Meta ne permet cette reprise qu'à la connexion. Avec « Non merci »,
+tout reste dans l'application.
 
 Vous faites tout depuis votre téléphone ? Meta s'ouvre dans le même onglet et affiche un code à copier,
 pas un code QR. Touchez « Copier », ouvrez dans WhatsApp Business le message de « Facebook Business », touchez

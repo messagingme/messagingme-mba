@@ -64,8 +64,8 @@
     "en": "Group chats stay in the app, but the API does not see them."
   },
   {
-    "fr": "Vos contacts et vos anciennes conversations restent dans l’application&nbsp;: Messaging&nbsp;Me ne les importe pas, vous n’avez rien à reprendre.",
-    "en": "Your contacts and past conversations stay in the app: Messaging&nbsp;Me does not import them, so there is nothing to bring over."
+    "fr": "Vos conversations récentes peuvent vous suivre&nbsp;: à la connexion de votre numéro, un «&nbsp;Oui&nbsp;» les fait venir dans Messaging&nbsp;Me. Sinon, tout reste dans l’application.",
+    "en": "Your recent conversations can come with you: when you connect your number, a “Yes” brings them into Messaging&nbsp;Me. Otherwise, everything stays in the app."
   },
   {
     "fr": "Ce que fait Messaging&nbsp;Me en formule Free",
@@ -104,8 +104,8 @@
     "en": "Do I have to import my chat history?"
   },
   {
-    "fr": "Non. Messaging Me ne reprend ni vos contacts ni vos anciennes conversations : ils restent dans l’application.",
-    "en": "No. Messaging Me does not bring over your contacts or past conversations: they stay in the app."
+    "fr": "Non, c’est vous qui choisissez. À la connexion de votre numéro, répondez « Oui, les reprendre » : vos conversations des 30 derniers jours arrivent dans Messaging Me, sans rien payer. Chaque client repris devient un contact de votre formule. Sinon, tout reste dans l’application.",
+    "en": "No, it is your choice. When you connect your number, answer “Yes, bring them in”: your conversations from the last 30 days come into Messaging Me, at no cost. Each customer brought in becomes a contact in your plan. Otherwise, everything stays in the app."
   },
   {
     "fr": "Que perd-on dans l’application WhatsApp Business ?",

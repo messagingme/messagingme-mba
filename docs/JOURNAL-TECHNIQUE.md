@@ -5,6 +5,16 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : l'aide et le site niaient encore la reprise des anciennes conversations
+
+La fiche « Garder mon application WhatsApp Business », la page de l'API gratuite et celle de la coexistence disaient « Messaging Me ne reprend
+ni vos contacts ni vos anciennes conversations », six jours après la mise en service de cette reprise, déjà utilisée par des clients. Vu en
+préparant la réponse à un prospect. Corrigé en français, en anglais et en portugais, avec la question à laquelle répondre, le partage à
+accepter sur le téléphone et la durée par formule.
+
+- **La règle** : « on corrigera l'aide après l'essai » n'a pas de déclencheur. L'essai a été fait par des clients, personne ne l'a su, et la
+  promesse périmée est restée. Une correction de texte qui attend un fait se relie à une lecture de ce fait, ou part avec la fonction.
+
 ## 2026-12-30 : « BLOCKED » pour une carte manquante faisait croire la réception coupée
 
 Un client a écrit au Support, en urgence, pour savoir si ses nouveaux clients pouvaient encore lui écrire : son IA avait lu dans

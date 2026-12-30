@@ -421,7 +421,6 @@ notre journal le dit. Un client qui branche son CRM perd des messages sans compr
 
 Ouvert à toutes les offres, sur le « Oui » du client, et éprouvé sur de vrais numéros (relevé à l'essai 405). Restent :
 
-- **Lot 3, après l'essai** : l'aide, la vitrine et la skill disent encore « ne reprend pas vos anciennes conversations ».
 - **Le retour en Free** : l'effacement des fiches reprises et muettes (décidé le 2026-12-22) n'est pas construit. Depuis que la Free
   importe, une fin d'essai laisse un espace au-dessus de sa limite, comme n'importe quel espace plein. Julien tranche.
 - **À mesurer sur un prochain import, avant que le tampon parte** : `progress` vaut-il pour l'ensemble ou par phase (un morceau arrivé après la fin est jeté) ; la forme d'un
