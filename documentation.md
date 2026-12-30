@@ -2723,6 +2723,8 @@ l'ajoutons à `CHAT_SITE_ESPACES`. `web/e2e/live-chat.spec.ts` compare le tunnel
 🔴 **La bulle des trois accueils de la vitrine est un widget de la SANDBOX, et l'agent IA qui y répond garde une COPIE de pages du site.** Une
 page de prix ou d'offre changée ne l'atteint qu'une fois relue (`import_site` sur cette page seule, après sa mise en ligne), sur l'accord de
 Julien. Il ne connaît que des pages choisies : une page de plus dispute les places de sa recherche à celle des tarifs.
+Pour dire ce que comprend la Free, il reprend la PREMIÈRE réponse de la FAQ de `/tarifs/`, pas toute la fiche qu'il a lue. La phrase « Vous reliez
+votre propre numéro sans rien payer » y reste donc : sans elle, il annonce à tout le monde les 3,50 € par mois du numéro fourni.
 
 🔴 **Le canal se lit sur l'ADRESSE, jamais sur un réglage ni sur la fiche.** L'identifiant d'un visiteur (`site_` et
 trente-deux caractères au hasard) est aussi le `wa_id` de son fil et de ses parcours : chaque chemin qui reçoit une adresse

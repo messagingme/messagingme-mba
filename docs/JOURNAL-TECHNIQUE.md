@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : la coexistence se lit dans la carte Free des tarifs, et l'agent du site ne fait plus payer le numéro à tous
+
+**La demande.** Julien : ceux qui viennent pour la Free gardent presque tous leur application WhatsApp Business, et la page des tarifs ne le disait pas.
+
+**Ce qui change**, en français, anglais et portugais. La carte Free s'ouvre sur « Gardez votre application WhatsApp Business et branchez son numéro à
+l'API (Coexistence Meta API) » (`f25dcd434`). La FAQ reçoit la question « Puis-je garder mon application WhatsApp Business avec la formule Free ? », en
+troisième place (`58b3d3ec7`). L'agent IA du site a relu la page après chaque mise en ligne, douze fiches pour douze.
+
+**Ce que les essais ont montré.** À « Qu'est-ce qui est inclus dans la formule Free ? », posée trois fois, il recevait la nouvelle réponse dans la première
+fiche et ne la citait jamais. Et il annonçait trois fois sur trois « le numéro coûte 3,50 € par mois », le prix du seul numéro fourni : plusieurs des fiches qu'il
+reçoit donnent ce prix, aucune ne disait que le sien est gratuit. La première réponse de la FAQ, celle qu'il paraphrase, le dit maintenant
+(`ae95d77b8`) : rejoué, le prix est juste trois fois sur trois.
+
+**Ce qui reste.** Il ne cite toujours pas la coexistence de lui-même. Interrogé dessus (un essai, avant la FAQ), il répond juste en la nommant.
+
 ## 2026-12-30 : la Free supprime 5 contacts par jour, le Solo en garde 10
 
 Décision de Julien : le plafond des suppressions de contacts du jour passe de 10 à 5 en Free ; le Solo, qui avait le même, reste à 10. Une valeur

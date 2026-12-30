@@ -205,7 +205,9 @@ Salesforce. Ces deux apps sont à la formule Entreprise (la page Tarifs : « Sal
 formule Business. Après « Ils nous font confiance », l'accueil porte la rangée « Se branche à vos
 outils », dont chaque logo mène à sa carte, Dynamics 365 compris ; les tarifs citent Shopify, par Claude Code avec Free et depuis la console
 avec la formule Pro. Shopify n'y apparaît qu'en compatibilité (Messaging Me n'est pas Partner) : son logo noir, jamais
-« partenaire », « officiel » ni « certifié ».
+« partenaire », « officiel » ni « certifié ». La carte Free des tarifs s'ouvre sur « Gardez votre application WhatsApp
+Business et branchez son numéro à l'API (Coexistence Meta API) », qui mène à la page de la coexistence, et la FAQ de la page répond à « Puis-je
+garder mon application WhatsApp Business avec la formule Free ? » (2026-12-30).
 
 ✅ **L'en-tête, le retour vers messagingme.fr et la carte des coûts de l'accueil** (2026-11-06, demande de Julien). Le
 menu met côte à côte ses trois menus dépliants, puis ses deux liens : Fonctionnalités, Solutions, Ressources, Tarifs,

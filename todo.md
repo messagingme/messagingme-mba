@@ -368,6 +368,8 @@ Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 3
 - **Des formules titrées d'un seul mot restent sur trois pages que l'agent du site connaît** (`/demarrer/`, `/solutions/saas-et-app-builders/` et
   `/solutions/shopify/`, huit fiches) : la carte « Pro » de Shopify sort encore cinquième sur une question qui porte sur Business, sans effet vu
   à ce jour. Même remède que sur `/tarifs/` (« Formule » masqué dans le titre), puis il relit ces pages.
+- **L'agent du site a dit « 10 outils d'intégration » pour les 10 adresses de webhook de la formule Business** (2026-12-30, un seul essai) : le reste de
+  la réponse était juste. À rejouer trois fois avant de toucher à la page.
 - **L'aide ne dit pas qu'un titre de section doit se comprendre seul** (`docs/aide/fiches/agent-ia-base-de-connaissance.md`, étapes 1 et 3) : un
   client dont les cartes de prix s'appellent « Basic » et « Pro » aura des réponses à côté, sans savoir pourquoi.
 
