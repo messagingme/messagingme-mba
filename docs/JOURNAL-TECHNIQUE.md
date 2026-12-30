@@ -5,6 +5,29 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-30 : plusieurs numéros sous une formule, lot 2, livraison A : les limites se comptent au compte
+
+Plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`. Les limites d'une formule sont partagées par les numéros d'un compte :
+cette livraison fait compter chacune au compte, stocks, personnes et compteurs (`documentation.md`, « Le compte »). Rien de visible : aucun
+compte n'existe encore. Commit `71c3c3393`, déployé sans migration par le run 52791086869, à 16 h 32 UTC.
+
+- **Une seule définition de ce que compte un espace** (`src/comptes/sql.ts`), lue par `= any(tableau)`. Mesuré en production avant d'écrire :
+  `tenant_id in (sous-requête)` faisait balayer toute la table `contacts` (34 ms), `= any(array(...))` garde le parcours d'index de
+  `tenant_id = $1` (7 à 13 ms sur l'espace de 10 000 fiches).
+- **Prouvé sur les vrais chiffres, avant puis après.** Avant de pousser, le texte SQL neuf (des `select` seulement) contre l'ancien comptage
+  par espace : 114 espaces, aucun écart sur les fiches, les automations, les membres, les administrateurs, les clés et la médiathèque, ni sur
+  le rang de 157 accès. Après le déploiement, le vrai code de l'image : dix comptages par espace, aucun écart, et les clés de compteur
+  écrites dans l'heure portent toutes un espace qui existe.
+- **La relecture indépendante : aucun rouge, et un défaut à venir.** Avec l'option « le plus ancien laisse sa place », un compte au-dessus de
+  sa limite aurait purgé tout l'écart dans le premier numéro qui reçoit un message (trois fiches perdues pour un entrant, reproduit au banc).
+  Un numéro cède désormais une fiche par entrant, ou ce qu'il céderait s'il était seul.
+- **Trois fusions avant de pousser.** Pendant les contrôles, `origin` a reçu trois lots sur les fichiers des plafonds d'appels. Le dernier (les
+  webhooks entrants comptés dans les appels) passait par la même porte : un webhook entrant d'un numéro ajouté compte dans l'heure du compte.
+- **Le banc ne montre pas un verrou.** Trois tests de verrou ou de course y sont rouges avec ou sans le lot (mesuré sur l'arbre d'origin) ;
+  ils se lisent sur le job `integration`, vert.
+
+**Règle** : une limite qu'on change de périmètre se prouve sur les vrais chiffres avant de partir, la requête neuve contre l'ancienne, espace
+par espace et en lecture seule. Un test ne connaît que les espaces qu'on lui a inventés.
 ## 2026-12-30 : le guide « Evolution API, Z-API » parle aussi de WAHA, Baileys, whatsapp-web.js et WPPConnect
 
 **La demande.** Julien, après la recherche du 29 décembre : ceux qui veulent brancher leur appli en gardant l'application WhatsApp Business ne tapent pas

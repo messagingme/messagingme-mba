@@ -24,7 +24,8 @@ Solo 2 numéros, Pro 4, Business 10 : une connexion d'IA et une clé pour tous, 
 `docs/superpowers/specs/2026-12-29-plusieurs-numeros-design.md`, six lots). Le lot 1 pose le compte, sa formule, son équipe et le gel
 des numéros en trop, sans rien de visible : aucun geste ne compose encore de compte (`documentation.md`, « Le compte » ; récit au journal).
 Le lot 2 part en trois livraisons (plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`) :
-- **A, les limites comptées au compte** : écrite et relue ; sans effet tant qu'aucun compte n'existe, chaque espace seul garde ses chiffres ;
+- **A, les limites comptées au compte** : en production le 2026-12-30, sans effet tant qu'aucun compte n'existe (aucun écart relevé sur les
+  espaces en place ; récit au journal) ;
 - **B, les gardes du premier compte** (le code public du numéro gelé, les accès tenus par le compte, l'essai et les achats une fois par
   compte, la conservation) : à faire, ses points sont dans `todo.md` ;
 - **C, le geste `/ops`** qui rattache et détache un espace, son écran, puis l'essai réel sur deux espaces de test.
