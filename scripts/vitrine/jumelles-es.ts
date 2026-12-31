@@ -119,6 +119,7 @@ export const JUMELLES_ES: Readonly<Record<string, string>> = {
   '/aide/envoyer-les-evenements-whatsapp-a-klaviyo/': '/es/ayuda/enviar-los-eventos-de-whatsapp-a-klaviyo/',
   '/aide/ecrire-dans-google-sheets/': '/es/ayuda/escribir-en-google-sheets/',
   '/aide/brancher-ma-boutique-woocommerce/': '/es/ayuda/conectar-mi-tienda-woocommerce/',
+  '/aide/suivre-la-performance-de-mon-equipe/': '/es/ayuda/seguir-el-rendimiento-de-mi-equipo/',
   '/aide/creer-un-scenario/': '/es/ayuda/crear-un-escenario/',
   '/aide/bloc-envoi-template/': '/es/ayuda/bloque-envio-de-plantilla/',
   '/aide/bloc-message-rapide/': '/es/ayuda/bloque-mensaje-rapido/',

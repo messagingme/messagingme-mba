@@ -46,8 +46,8 @@ describe('le centre d’aide de la vitrine', () => {
     // « Envoyer les événements WhatsApp à Klaviyo » (lot C de Klaviyo, le même jour) ; 53 avec « Écrire dans Google Sheets »
     // (intégration Google Sheets, 2026-12-05) ; 54 avec « Brancher ma boutique WooCommerce » (2026-12-07) ; 55 avec
     // « Se faire accompagner dans la console » (CSM de la console, 2026-12-10) ; 58 avec les trois guides d'une agence (2026-12-24) ;
-    // 59 avec « Brancher Messaging Me dans ChatGPT » (2026-12-28).
-    expect(centre.length).toBe(59);
+    // 59 avec « Brancher Messaging Me dans ChatGPT » (2026-12-28) ; 60 avec « Suivre la performance de mon équipe » (2026-12-31).
+    expect(centre.length).toBe(60);
     // L’accueil, le guide du numéro et le dépannage (lot 4a), les pages composées de sources (4a-2), une page par fiche,
     // une par page Claude Code : dans chaque langue.
     expect(generees.length).toBe(2 * (1 + 2 + PAGES_SOURCES.length + centre.length + PAGES_CLAUDE.length));
@@ -194,7 +194,8 @@ describe('le centre d’aide de la vitrine', () => {
     // 486 avec les quatre du mode Simple de « Construire un agent IA » (étapes 13 à 16), dans les deux langues (2026-12-22) ;
     // 492 avec les six de « Brancher Messaging Me dans ChatGPT », cinq en français et une en anglais (`SANS_CAPTURE`, 2026-12-28) ;
     // 522 avec les trente des trois guides d'une agence, dans les deux langues (lancer 6, gérer 6, mettre en route 3, 2026-12-29).
-    expect(vues).toBe(522);
+    // 532 avec les cinq de « Suivre la performance de mon équipe », dans les deux langues (2026-12-31).
+    expect(vues).toBe(532);
   });
 
   it('chaque page de la vitrine mène au centre d’aide et au blog par « Ressources », au bureau et dans le burger, et à l’aide en pied de page', () => {
