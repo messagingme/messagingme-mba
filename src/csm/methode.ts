@@ -64,9 +64,10 @@ export type CibleCsm = 'claude_code' | 'console' | 'ia';
 
 /**
  * La méthode, en Markdown : le texte que la consigne du CSM porte avant la fiche de besoin et le catalogue. `vend` à faux : l'espace
- * d'un client d'agence, qui n'achète rien ici.
+ * d'un client d'agence, qui n'achète rien ici. `sansFormule` : une IA d'OpenAI (ChatGPT, Codex), à qui rien ne se vend et devant
+ * qui aucune formule ni aucun prix ne se nomme (règle 5.1 de son annuaire) ; elle n'a de sens qu'avec la cible `ia`.
  */
-export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
+export function methode(cible: CibleCsm = 'claude_code', vend = true, sansFormule = false): string {
   const M = NOMS_DES_MODES;
   const cc = cible === 'claude_code';
   const ia = cible === 'ia';
@@ -276,7 +277,11 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     '  chiffres.',
     // Lot 2 bis : ce qui engage son identité, son argent ou sa responsabilité est dit dans l'ouverture, que Claude Code
     // garde attachée après une compaction ; ici, sa liste.
-    '- La personne fait, guidée par vous : un paiement (son abonnement, une recharge de crédit, sa carte chez Meta), une',
+    ...(sansFormule ? [
+      '- La personne fait, guidée par vous : ce qui se paie (dans la console Messaging Me, ou chez Meta pour sa carte), une',
+    ] : [
+      '- La personne fait, guidée par vous : un paiement (son abonnement, une recharge de crédit, sa carte chez Meta), une',
+    ]),
     '  connexion OAuth (la fenêtre de Meta, une boutique), la saisie d’un secret, la réponse à un contact qui a dit STOP,',
     '  et le oui, le clic du bouton.',
     '- Un secret (une clé d’API, un mot de passe, le jeton d’un tiers) ne passe jamais par la conversation, pas même dans',
@@ -332,7 +337,7 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
       '  sur la page que l’outil prépare.'] : []),
     ]),
     // Claude Code attend le paiement sans rendre la main (`vueApresPaiement`) ; dans la console, une lecture quand elle revient.
-    ...(vend ? horsConsole ? ['- Un paiement se confirme par le serveur, pas par la parole : `get_plan` avec `attendre_formule`, qui l’attend,',
+    ...(vend && !sansFormule ? horsConsole ? ['- Un paiement se confirme par le serveur, pas par la parole : `get_plan` avec `attendre_formule`, qui l’attend,',
       '  ou `get_credit`, avant de dire « c’est fait ».'] : [
       '- Un paiement se confirme par le serveur, pas par la parole : quand la personne revient, relisez `get_plan` ou',
       '  `get_credit` avant de dire « c’est fait ».'] : []),
@@ -341,7 +346,13 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     '',
     // L'offre et ses limites d'abord (parité des deux CSM, décision 16) : la plus petite offre qui ouvre la demande, même deux
     // crans au-dessus ; une offre au plus au-dessus ne borne plus que ce qu'une recette propose d'elle-même.
-    ...(vend ? ['- **L’offre et ses limites d’abord**, avant de concevoir : l’offre de l’espace (`offre` de `get_setup_state`) et',
+    ...(sansFormule ? [
+      '- **Ce que l’espace ouvre d’abord**, avant de concevoir : chaque niveau du catalogue dit s’il est compris dans la',
+      '  formule de cet espace.',
+      '- Un niveau ou une demande au-dessus : dites que la formule de l’espace ne l’inclut pas, sans nommer de formule ni de',
+      '  prix ; la page des tarifs de Messaging Me dit ce qui l’ouvre, et un changement de formule se fait dans la console.',
+      '  Ne construisez rien au-dessus avant.',
+    ] : vend ? ['- **L’offre et ses limites d’abord**, avant de concevoir : l’offre de l’espace (`offre` de `get_setup_state`) et',
       '  ses limites (`get_plan`). Chaque niveau du catalogue porte son offre et son prix.',
 '- Une demande au-dessus de l’offre de l’espace se répond par la plus petite offre qui l’ouvre, même deux crans au-dessus,',
     '  avec son prix ou « sur devis » ; ce qu’une recette propose d’elle-même reste à une offre au plus au-dessus, celle qui',
@@ -355,7 +366,7 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
       '  porte la sienne.',
       '- Une demande au-dessus de l’offre de l’espace : c’est son agence qui l’ouvre. Dites-le, proposez de le lui demander',
       '  (`contact_support`, la demande lui arrive), et ne construisez rien au-dessus avant.']),
-    vend ? '- Un prix de Messaging Me ne se dit que si le catalogue le donne. Un prix de Meta se dit lu dans l’outil'
+    vend && !sansFormule ? '- Un prix de Messaging Me ne se dit que si le catalogue le donne. Un prix de Meta se dit lu dans l’outil'
       : '- Le seul prix que vous dites est celui de Meta, lu dans l’outil',
     '  (`list_templates`, ou `create_template` pour sa catégorie), comme le prix de Meta et non le nôtre, avec la date de',
     '  sa grille, et pour la catégorie que Meta a gardée : avant son verdict, « s’il reste en utilitaire » ; s’il le',

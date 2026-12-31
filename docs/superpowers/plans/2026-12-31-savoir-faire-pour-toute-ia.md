@@ -28,7 +28,8 @@ les outils (une clé d'API, une portée de lecture seule) se propose sans se con
 ## Interfaces
 
 - `methode(cible)` : une troisième cible, `ia`. Le texte de `claude_code` et celui de `console` ne bougent pas d'un octet.
-- `src/csm/consigne.ts` : `SUJETS_DU_GUIDE`, et `guidePourUneIa(sujet, { voit, vend, devise })`, qui rend le texte ou `null`.
+- `src/csm/consigne.ts` : `sujetsDuGuide()`, et `guidePourUneIa(sujet, { voit, devise, formule })`, qui rend le texte ou `null` ; `formule` (ce
+  que la formule de l'espace comprend) fait la variante sans vente.
 - `src/mcp/guide.ts` : l'outil, et `avecLeGuide(deps, ctx)`, qui l'ajoute au catalogue d'un appel quand l'espace est ouvert.
 - `DepsMcp.guide.ouvertA(tenantId)`.
 

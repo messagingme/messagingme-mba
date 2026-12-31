@@ -5,7 +5,10 @@
 Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`.
 
 - **L'espace d'une agence et celui de ses marchands ne reçoivent pas `get_playbook`** : les recettes nomment nos formules. La variante sans vente
-  du lot 2 les servira, avec la phrase « son agence l'ouvre » que la console emploie déjà (`methode(cible, false)`).
+  (celle de ChatGPT) les servirait, avec la phrase « son agence l'ouvre » que la console emploie déjà (`methode(cible, false)`).
+- **La variante sans vente garde deux mots de la vente dans son texte libre** : « Depuis Claude comme depuis la console » dans les règles de
+  WhatsApp, et « son offre » à l'étape 3 de la méthode, alors que ses niveaux ne portent plus d'offre. Sans effet sur la règle d'OpenAI (ni
+  formule ni prix), à lisser si l'essai avec ChatGPT montre qu'il s'y perd.
 - **La FAQ n'est pas un sujet du guide** (45 000 caractères, des prix partout) : une IA sans le plugin répond encore de mémoire sur une offre
   ou un numéro. À voir à l'ouverture, par entrée et non en bloc.
 - **Un niveau qu'une compétence du plugin mène** (la boutique Shopify, le code des rappels) se propose sans se monter : une IA qui a un terminal

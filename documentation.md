@@ -7459,9 +7459,13 @@ l'activer, et d'ouvrir une recharge du crédit.
   méthode et l'index ; avec, une recette, la fiche de besoin, une famille d'outils du client ou les règles de WhatsApp. Le troisième lecteur a le
   texte de Claude Code sans compétence ni fichier (`methode('ia')`), et un niveau dont SA connexion ne porte pas les outils (`AppelantMcp.voit` :
   une clé d'API, une lecture seule) se propose sans se construire. 🔴 **L'outil est FERMÉ et HORS DU CATALOGUE** : il ne s'ajoute au catalogue d'un
-  appel (`avecLeGuide`) que pour un espace de `MCP_EVENEMENTS_ESPACES`, jamais pour un client d'OpenAI (les recettes nomment nos formules et leurs
-  prix), le CSM de la console, une agence ou un de ses marchands. Fermé, `tools/list`, `initialize` et son appel sont ceux d'avant
-  (`tests/mcp-guide.test.ts`). Son ouverture le fera entrer dans `OUTILS` et `CATALOGUE_MCP`, avec ce qu'un outil ajouté entraîne.
+  appel (`avecLeGuide`) que pour un espace de `MCP_EVENEMENTS_ESPACES`, jamais pour le CSM de la console, une agence ou un de ses marchands.
+  Fermé, `tools/list`, `initialize` et son appel sont ceux d'avant (`tests/mcp-guide.test.ts`). Son ouverture le fera entrer dans `OUTILS` et
+  `CATALOGUE_MCP`, avec ce qu'un outil ajouté entraîne. 🔴 **UN CLIENT D'OPENAI LIT LA VARIANTE SANS VENTE** (`OptionsDuGuide.formule`) : aucune de
+  nos formules, aucun prix, aucun outil qui vend, comme tout ce que ChatGPT et Codex reçoivent (règle 5.1 de leur annuaire). À la place, chaque
+  niveau dit s'il est compris dans la formule de l'espace, par la MÊME règle que le refus d'offre du serveur (la fonction de chacun de ses outils
+  est dans les droits) ; un niveau au-dessus se propose sans se construire. Le texte libre des recettes passe par un filtre (`sansNosFormules`),
+  et le test relit CHAQUE sujet rendu par le vrai serveur : une tournure neuve qui nomme une formule y échoue.
 - 🔴 **UNE IA S'ABONNE AUX MESSAGES REÇUS** (`events/list`, `events/subscribe`, `events/unsubscribe`, `src/mcp/evenements.ts`,
   migration 0395) : la forme est celle que ChatGPT lit (`developers.openai.com/plugins/build/mcp-events`), un seul événement,
   `message.received`, WhatsApp et RCS. **Trois portes, toutes requises** (`evenementsDe`, `src/mcp/serveur.ts`) : une personne derrière un jeton

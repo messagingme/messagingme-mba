@@ -63,8 +63,8 @@ export const INSTRUCTIONS_MCP =
 export function instructionsMcp(instantMs: number, o: { sansPlafonds?: boolean; sansOffre?: boolean; evenements?: boolean; guide?: boolean } = {}): string {
   // Un client d'OpenAI lit ses propres instructions (`./openai.ts`), et la phrase des plafonds sans aucune autre formule.
   const texte = o.evenements === true ? INSTRUCTIONS_MCP.replace(ATTENTE_SEULE_INSTRUCTION, ABONNEMENT_DABORD_INSTRUCTION) : INSTRUCTIONS_MCP;
-  // Le guide ne s'ouvre jamais à un client d'OpenAI (`guideOuvert`) : sa phrase ne passe pas par ses instructions.
-  const base = o.sansOffre === true ? instructionsOpenai(texte) : o.guide === true ? `${texte} ${INSTRUCTION_DU_GUIDE}` : texte;
+  const avecGuide = o.guide === true ? `${texte} ${INSTRUCTION_DU_GUIDE}` : texte;
+  const base = o.sansOffre === true ? instructionsOpenai(avecGuide) : avecGuide;
   const plafonds = o.sansPlafonds === true ? null : phraseDesPlafondsPourUneIa(instantMs, { sansOffre: o.sansOffre === true });
   return plafonds === null ? base : `${base} ${plafonds}`;
 }

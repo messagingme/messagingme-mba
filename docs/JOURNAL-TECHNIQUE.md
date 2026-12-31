@@ -5,7 +5,7 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
-## 2026-12-31 : le savoir-faire du CSM pour toute IA, lot 1 (construit, fermé)
+## 2026-12-31 : le savoir-faire du CSM pour toute IA, lots 1 et 2 (construits, fermés)
 
 Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`. Relevé du jour, en lecture seule : 112 séances du CSM de la console depuis
 le 9 décembre, dont 100 sur nos deux espaces d'essai ; trois espaces lui ont écrit, cinq l'ont ouvert sans rien écrire ; 90 espaces sur 121
@@ -15,8 +15,13 @@ sont en Free, sans console ni CSM, et travaillent par leur IA. Ses recettes ne s
   et celui de la console sont restés identiques octet pour octet (48 empreintes comparées avant et après).
 - **Ce que la compétence ne pouvait pas faire** : un niveau dont la connexion ne porte pas les outils (une clé d'API, une lecture seule) se
   propose sans se construire, au lieu d'envoyer l'IA vers un outil absent.
-- **Fermé, et hors du catalogue** : la relecture du plugin par OpenAI court. Seuls les espaces de `MCP_EVENEMENTS_ESPACES` le reçoivent, et jamais
-  un client d'OpenAI : les recettes nomment nos formules et leurs prix. Sans migration.
+- **Fermé, et hors du catalogue** : la relecture du plugin par OpenAI court. Seuls les espaces de `MCP_EVENEMENTS_ESPACES` le reçoivent. Sans
+  migration.
+- **Lot 2, la variante sans vente de ChatGPT et Codex.** Les recettes nomment nos formules et leurs prix, que la règle 5.1 de l'annuaire d'OpenAI
+  interdit : la compétence `accompagner` est hors de leur plugin pour cette raison, et les clients venus par une IA y sont les plus nombreux. Leur
+  variante ne nomme ni formule ni prix ni outil qui vend ; chaque niveau dit s'il est compris dans la formule de l'espace, et un niveau au-dessus
+  se propose sans se construire. Relevé en l'écrivant : treize prérequis se vérifient par `get_credit`, que ChatGPT n'a pas ; ils se demandent
+  alors à la personne.
 
 ## 2026-12-31 : la mention d'IA et les mots du refus dans les neuf langues
 

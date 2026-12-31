@@ -3,6 +3,8 @@ import { besoinsDe, fichiersDuCsm, guidePourUneIa, SUJET_METHODE, sujetsDuGuide 
 import { methode } from '../src/csm/methode';
 import { GLOSES_DES_BESOINS, INSTRUCTION_DU_GUIDE, NOM_DU_GUIDE, OUTIL_GUIDE } from '../src/mcp/guide';
 import { OUTILS, type DepsMcp, type OutilMcp } from '../src/mcp/outils';
+import { OUTILS_HORS_OPENAI } from '../src/mcp/openai';
+import { OUTILS_DE_VENTE } from '../src/mcp/vente';
 import { traiterMessage, type ContexteMcp } from '../src/mcp/serveur';
 import { DROITS } from '../src/offres/offres';
 
@@ -17,11 +19,11 @@ const bouchon = (): unknown => new Proxy(function () {} as never, {
   get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : p === 'ouvertA' ? () => false : bouchon()),
   apply: () => bouchon(),
 });
-interface Cas { ouvert?: boolean; agence?: unknown; panne?: boolean }
+interface Cas { ouvert?: boolean; agence?: unknown; panne?: boolean; offre?: 'base' | 'entreprise' }
 /** Les dépendances que le chemin d'une lecture touche, pour de vrai ; le reste, un bouchon. */
 const deps = (o: Cas = {}): DepsMcp => new Proxy({}, {
   get: (_c, p) => (p === 'guide' ? { ouvertA: (t: string) => t === T && (o.ouvert ?? true) }
-    : p === 'offres' ? { offreDe: async () => { if (o.panne) throw new Error('base muette'); return { offre: 'base', droits: DROITS.base, retourEnBaseLe: null, agence: o.agence ?? null }; } }
+    : p === 'offres' ? { offreDe: async () => { if (o.panne) throw new Error('base muette'); return { offre: o.offre ?? 'base', droits: DROITS[o.offre ?? 'base'], retourEnBaseLe: null, agence: o.agence ?? null }; } }
     : p === 'offre' ? { vue: async () => ({ devise: { code: 'eur' } }) }
     : p === 'numero' ? { abonnement: async () => null, suiteDuPro: async () => null }
     : bouchon()),
@@ -39,7 +41,6 @@ const lire = async (d: DepsMcp, ctx: ContexteMcp, args: Record<string, unknown> 
 const FERMES: ReadonlyArray<readonly [string, Cas, ContexteMcp]> = [
   ['un espace hors de l’interrupteur', { ouvert: false }, ia],
   ['un autre espace', {}, { ...ia, tenantId: '22222222-2222-4222-8222-222222222222' }],
-  ['un client d’OpenAI, à qui rien ne se vend', {}, { ...ia, sansVente: true }],
   ['le CSM de la console', {}, { ...ia, via: 'csm' }],
   ['le catalogue d’une agence', {}, { ...ia, outils: OUTILS }],
   ['l’espace d’une agence ou d’un de ses marchands', { agence: { id: 'a' } }, ia],
@@ -188,5 +189,89 @@ describe('le texte qu’une IA lit', () => {
       expect(t).not.toMatch(/[àâçéèêëîïôùûœ]/i);
       expect(t).not.toMatch(/tell the (user|person)|ask the (user|person)|you must|you should|make sure to|do not forget|always call|never call|first call|always pass|your last message/i);
     }
+  });
+});
+
+/**
+ * CE QUE CHATGPT ET CODEX LISENT (lot 2) : la variante sans vente, rendue par le VRAI serveur, donc après ses filtres
+ * (`reponseOpenai`, `sansLienDeVente`). Règle 5.1 de l'annuaire d'OpenAI : rien ne se vend dans ChatGPT, aucune formule
+ * ni aucun prix ne s'y nomme ; la compétence `accompagner` est hors de leur plugin pour cette raison.
+ */
+describe('get_playbook pour un client d’OpenAI : ni formule, ni prix, rien à vendre', () => {
+  const openai: ContexteMcp = { ...ia, sansVente: true };
+  const rendu = async (sujet: string, cas: Cas = {}): Promise<string> => {
+    const r = await lire(deps(cas), openai, { topic: sujet });
+    expect(r.result?.isError, sujet).toBe(false);
+    return r.result!.content.map((c) => c.text).join('\n');
+  };
+
+  it('il le reçoit, et ses instructions le disent', async () => {
+    expect((await lister(deps(), openai)).slice(0, 2).map((o) => o.name)).toEqual(['get_setup_state', NOM_DU_GUIDE]);
+    expect(await instructions(deps(), openai)).toContain(INSTRUCTION_DU_GUIDE);
+    expect(await instructions(deps({ ouvert: false }), openai)).not.toContain(NOM_DU_GUIDE);
+  });
+
+  it('🔴 aucun sujet ne nomme une de nos formules, un prix, une page de paiement ni un outil qui vend', async () => {
+    const vend = [...OUTILS_DE_VENTE, 'get_credit'];
+    for (const sujet of sujetsDuGuide()) {
+      const texte = await rendu(sujet);
+      expect(texte, sujet).not.toMatch(/€|Stripe|HT par mois|sur devis|top-up|essai (gratuit|sans carte|de \d+ jours)|attendre_formule/i);
+      for (const n of vend) expect(new RegExp(`\\b${n}\\b`).test(texte), `${sujet} nomme ${n}`).toBe(false);
+      // Les outils du client nomment les offres des AUTRES (« HubSpot, offre Free ») : nos formules se cherchent ailleurs.
+      if (!sujet.startsWith('outils-du-client')) {
+        expect(texte, sujet).not.toMatch(/\b(?:offre|formule|Offre|Formule) (?:Free|Solo|Pro|Business|Entreprise)\b|\b(?:Solo|Entreprise)\b/);
+      }
+    }
+  });
+
+  it('le garde-fou mord : la variante avec vente, elle, nomme des formules, des prix et des outils qui vendent', () => {
+    const avecVente = sujetsDuGuide().map((s) => guidePourUneIa(s, { soloEnVente: true }) ?? '').join('\n');
+    expect(avecVente).toMatch(/Offre Solo \(/);
+    expect(avecVente).toMatch(/€ HT par mois/);
+    expect(avecVente).toMatch(/`subscribe_pro`/);
+    expect(avecVente).toMatch(/`get_credit`/);
+    expect(avecVente).toMatch(/ en offre Pro/);
+  });
+
+  it('🔴 un niveau au-dessus de la formule de l’espace se propose sans se construire ; compris, il garde sa recette', async () => {
+    const base = await rendu('besoins/rappel_rendez_vous');
+    expect(base).toContain('n’est pas compris dans la formule de cet espace');
+    const entreprise = await rendu('besoins/rappel_rendez_vous', { offre: 'entreprise' });
+    expect(entreprise).not.toContain('n’est pas compris dans la formule de cet espace');
+    expect(entreprise).toContain('- Compris dans la formule de cet espace.');
+    expect(entreprise).toContain('```json');
+    // Les mêmes niveaux, dans le même ordre, sans leur offre : seul ce qui les construit change.
+    const titres = (t: string) => t.split('\n').filter((l) => l.startsWith('#### Niveau'));
+    expect(titres(base)).toEqual(titres(entreprise));
+    for (const t of titres(base)) expect(t).not.toMatch(/Offre/);
+    // Un niveau fermé ne livre ni sa recette ni ses outils.
+    const ferme = base.split('#### Niveau').find((n) => n.includes('n’est pas compris dans la formule'))!;
+    expect(ferme).not.toContain('```json');
+    expect(ferme).not.toContain('Ce que vous faites, dans l’ordre');
+  });
+
+  it('une lecture que sa connexion ne porte pas se demande à la personne', async () => {
+    // Un niveau que ChatGPT construit (aucun de ses outils ne lui est masqué), mais dont un prérequis se vérifie par `get_credit`.
+    const avecCredit = besoinsDe().find((b) => b.niveaux.some((n) => n.competence === undefined
+      && n.outils.every((o) => !OUTILS_HORS_OPENAI.has(o)) && n.prerequis.some((p) => p.verifiePar === 'get_credit')))!;
+    const texte = await rendu(`besoins/${avecCredit.id}`, { offre: 'entreprise' });
+    expect(texte).toContain('cette connexion n’en a pas la lecture');
+    // Claude, lui, garde la lecture.
+    expect(guidePourUneIa(`besoins/${avecCredit.id}`, { voit: () => true })).toContain('(`get_credit`)');
+  });
+
+  it('la méthode garde ses étapes, sans la vente', async () => {
+    const sans = await rendu(SUJET_METHODE);
+    const avec = guidePourUneIa(SUJET_METHODE, { soloEnVente: true })!;
+    const etapes = (t: string) => t.split('\n').filter((l) => /^\d+\. \*\*/.test(l)).map((l) => l.slice(0, 20));
+    expect(etapes(sans)).toEqual(etapes(avec));
+    expect(etapes(sans).length).toBeGreaterThanOrEqual(11);
+    expect(sans).toContain('sans nommer de formule ni de');
+    expect(sans).not.toContain('Les offres, dans l’ordre');
+    // La fiche de besoin perd la liste fermée de nos formules, pas l'offre du client chez son éditeur.
+    const fiche = await rendu('fiche-besoin');
+    expect(fiche).not.toMatch(/"solo"|"entreprise"/);
+    expect(fiche).toContain('Calendly Free');
+    expect(guidePourUneIa('fiche-besoin')).toMatch(/"solo"/);
   });
 });

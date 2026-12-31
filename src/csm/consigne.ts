@@ -48,6 +48,12 @@ export interface OptionsConsigne {
   vend?: boolean;
 }
 
+/**
+ * Ce que la formule de l'espace comprend, pour le guide d'une IA d'OpenAI (`guidePourUneIa`) : ses recettes ne nomment ni
+ * formule ni prix, et disent à la place, niveau par niveau, s'il est compris dans la formule de l'espace.
+ */
+export interface FormuleDeLEspace { comprend(outils: readonly string[]): boolean }
+
 /** Le prix de chaque offre, tiré de la grille : une offre neuve ne compile pas sans le sien. */
 function prixDesOffres(devise: Devise): Record<Offre, string> {
   // Les espaces insécables d'`Intl` deviennent des espaces simples : ce texte est lu par un modèle, et relu dans un diff.
@@ -152,9 +158,24 @@ const NOM_ENTIER = '- La variable remplie par `name` est le nom de la fiche en e
 /** Un niveau qu'une compétence de Claude Code mène, hors la mise en service, que la console mène elle-même. */
 const parClaudeCode = (n: Niveau): boolean => n.competence !== undefined && n.competence !== 'mise-en-service';
 
-function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean, devise?: Devise, voit?: OutilsVus): string[] {
+function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean, devise?: Devise, voit?: OutilsVus, formule?: FormuleDeLEspace): string[] {
   const ce = [...poses('l’étiquette', 'lue', n.etiquettes), ...poses('le champ', 'lu', n.champs)];
-  const titre = `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }), devise)}`;
+  // Sans vente (`formule`) : ni offre ni prix dans le titre, et la ligne qui dit si l'espace l'a.
+  const titre = formule === undefined
+    ? `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }), devise)}`
+    : `#### Niveau ${rang} : ${n.titre}.`;
+  if (formule !== undefined && !formule.comprend(n.outils)) {
+    return [
+      titre,
+      '',
+      `- La solution : ${finie(n.solution)}`,
+      '- Ce niveau n’est pas compris dans la formule de cet espace : dites-le en le proposant, sans nommer de formule ni de',
+      '  prix, et ne le construisez pas (la méthode dit comment).',
+      ...listeOu('Ses limites', n.limites, 'aucune'),
+      '',
+    ];
+  }
+  const comprise = formule === undefined ? [] : ['- Compris dans la formule de cet espace.'];
   // La console propose un niveau monté avec Claude Code sans le construire : ce qu'il fait, ce qu'il demande, ses limites,
   // jamais ses outils ni sa recette, qui feraient entrer dans sa liste des outils qu'elle ne doit pas tenir (un secret).
   // Une IA par le serveur le propose de même. Et un niveau dont sa connexion ne porte pas les outils se dit sans se
@@ -163,6 +184,7 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
     return [
       titre,
       '',
+      ...comprise,
       `- La solution : ${finie(n.solution)}`,
       '- Ce niveau ne se construit pas depuis cette connexion, qui ne porte pas tous ses outils : il se règle dans la console',
       '  Messaging Me. Dites-le en le proposant.',
@@ -188,7 +210,10 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
     titre,
     '',
     `- La solution : ${finie(n.solution)}`,
-    ...listeOu('Les prérequis, chacun vérifié par sa lecture', n.prerequis.map((p) => `${p.quoi} (\`${p.verifiePar}\`)`), 'aucun'),
+    ...listeOu('Les prérequis, chacun vérifié par sa lecture', n.prerequis.map((p) => (voit === undefined || voit(p.verifiePar)
+      ? `${p.quoi} (\`${p.verifiePar}\`)`
+      // Une lecture que la connexion ne porte pas (le crédit, pour une IA d'OpenAI) : la personne le dit, ou la console.
+      : `${p.quoi} (cette connexion n’en a pas la lecture : demandez-le à la personne, qui le lit dans la console)`)), 'aucun'),
     `- Ce que vous faites, dans l’ordre : ${enCode(n.outils)}.`,
     ...listeOu('Ce que la personne fait', n.gestesDeLaPersonne, 'rien d’autre que le oui'),
     `- Ce qui part au oui : ${n.auOui.length === 0 ? 'rien, aucun bouton' : enCode(n.auOui)}.`,
@@ -226,7 +251,7 @@ const TABLE_DES_OUTILS = {
  */
 export type SupportDeLaConsigne = keyof typeof TABLE_DES_OUTILS;
 
-function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true, devise?: Devise, voit?: OutilsVus): string[] {
+function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true, devise?: Devise, voit?: OutilsVus, formule?: FormuleDeLEspace): string[] {
   const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
@@ -245,7 +270,7 @@ function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = tr
         + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
-    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend, devise, voit)),
+    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend, devise, voit, formule)),
     'Les deux cas types, à jouer par le test du niveau choisi :',
     '',
     ...b.casTypes.map((c, i) =>
@@ -376,13 +401,31 @@ export function besoinsDe(options: OptionsConsigne = {}): BesoinEcrit[] {
 }
 
 /** Le format de la fiche de besoin, et ce qu'on en fait. */
-const sectionDeLaFiche = (): string[] => [
+const sectionDeLaFiche = (schema: unknown = SCHEMA_FICHE_BESOIN): string[] => [
   'Tenez-la au fil de l’entretien, à ce format ; montrez-la au récapitulatif, et joignez-la à une demande au Support.',
   '',
   '```json',
-  JSON.stringify(SCHEMA_FICHE_BESOIN, null, 2),
+  JSON.stringify(schema, null, 2),
   '```',
 ];
+
+/**
+ * Le format de la fiche sans ses champs `offre` à liste fermée (l'offre de l'espace, celle d'un niveau proposé), pour une
+ * IA devant qui aucune formule ne se nomme : la liste de nos formules est leur énumération. L'offre du client chez SON
+ * éditeur (« Calendly Free »), un texte libre, reste.
+ */
+function sansLesOffres(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(sansLesOffres);
+  if (schema === null || typeof schema !== 'object') return schema;
+  const objet = schema as Record<string, unknown>;
+  const proprietes = objet.properties as Record<string, unknown> | undefined;
+  const fermee = proprietes !== undefined && JSON.stringify(proprietes.offre ?? null).includes('"enum"');
+  return Object.fromEntries(Object.entries(objet).map(([cle, v]) => {
+    if (fermee && cle === 'properties') return [cle, sansLesOffres(Object.fromEntries(Object.entries(proprietes).filter(([c]) => c !== 'offre')))];
+    if (fermee && cle === 'required' && Array.isArray(v)) return [cle, v.filter((c) => c !== 'offre')];
+    return [cle, sansLesOffres(v)];
+  }));
+}
 
 /**
  * La description de la compétence : ses déclencheurs, les besoins qu'elle porte (ceux de son corps), sans « : » ni « # »
@@ -681,8 +724,28 @@ export function sujetsDuGuide(options: OptionsConsigne = {}): string[] {
   ];
 }
 
-/** Ce que le guide sait de qui le lit, en plus de la consigne : les outils que sa connexion porte. */
-export interface OptionsDuGuide extends OptionsConsigne { voit?: OutilsVus }
+/**
+ * Ce que le guide sait de qui le lit, en plus de la consigne : les outils que sa connexion porte, et, pour une IA d'OpenAI,
+ * ce que la formule de l'espace comprend (`formule` : le texte ne nomme alors ni formule ni prix).
+ */
+export interface OptionsDuGuide extends OptionsConsigne { voit?: OutilsVus; formule?: FormuleDeLEspace }
+
+/**
+ * Nos formules, là où le texte libre d'une recette les nomme : le client d'un cas type (« une ostéopathe, en offre Pro »),
+ * un geste (« à partir de l'offre Solo »). Les titres des niveaux, eux, ne les portent pas dans cette variante.
+ * 🔴 `tests/mcp-guide.test.ts` relit chaque sujet rendu : une tournure neuve y échoue, et s'ajoute ici.
+ */
+const NOS_FORMULES = '(?:Free|Solo|Pro|Business|Entreprise)';
+function sansNosFormules(texte: string): string {
+  return texte
+    // Ce qu'une formule ouvre se dit sans la nommer, plutôt que de laisser croire que tout espace l'a.
+    .replace(new RegExp(`, en ${NOS_FORMULES}(?: et ${NOS_FORMULES})?(?=[.;,])`, 'g'), ', quand la formule de l’espace les comprend')
+    // L'outil qui lit l'offre n'est pas dans la liste d'une IA d'OpenAI (`OUTILS_DES_OFFRES`).
+    .replaceAll(' (`get_plan`)', '')
+    .replace(new RegExp(` \\(à partir de l’offre ${NOS_FORMULES}\\)`, 'g'), '')
+    .replace(new RegExp(`,? en offre ${NOS_FORMULES}\\b`, 'g'), '')
+    .replace(new RegExp(`, offre ${NOS_FORMULES}(?=[,. :])`, 'g'), '');
+}
 
 /** La méthode, puis où lire le reste : la fiche, l'index des besoins, les outils du client. */
 function methodeDuGuide(options: OptionsDuGuide): string {
@@ -695,9 +758,10 @@ function methodeDuGuide(options: OptionsDuGuide): string {
     'texte est en français ; parlez à la personne dans sa langue. Le reste se lit par `get_playbook`, sujet par sujet',
     '(`topic`), au moment où la méthode le demande. Une « compétence » qu’une recette nomme (`shopify`, `woocommerce`,',
     '`rappels`) est un guide du plugin Messaging Me, qui se suit dans un outil de code : d’ici, son niveau se propose, il ne',
-    'se mène pas.',
+    'se mène pas. Un outil que ces textes nomment et que votre liste ne porte pas ne s’appelle pas : son geste se fait dans la',
+    'console Messaging Me, dites-le.',
     '',
-    methode('ia', options.vend ?? true),
+    methode('ia', options.vend ?? true, options.formule !== undefined),
     '',
     '## La fiche de besoin',
     '',
@@ -705,8 +769,7 @@ function methodeDuGuide(options: OptionsDuGuide): string {
     '',
     '## Le catalogue de solutions',
     '',
-    `Les offres, dans l’ordre : ${offres}.`,
-    '',
+    ...(options.formule === undefined ? [`Les offres, dans l’ordre : ${offres}.`, ''] : []),
     ...(besoins.length === 0
       ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
       : [
@@ -750,12 +813,20 @@ function reglesDuGuide(): string {
 
 /** Un sujet du guide, tel qu'une IA le lit ; `null` pour un sujet qu'il ne porte pas. */
 export function guidePourUneIa(sujet: string, options: OptionsDuGuide = {}): string | null {
+  const texte = sujetDuGuide(sujet, options);
+  // Sans vente : chaque sujet passe par le même filtre, la méthode et les règles comprises.
+  return texte === null || options.formule === undefined ? texte : sansNosFormules(texte);
+}
+
+function sujetDuGuide(sujet: string, options: OptionsDuGuide): string | null {
   if (sujet === SUJET_METHODE) return methodeDuGuide(options);
-  if (sujet === SUJET_FICHE) return ['# La fiche de besoin', '', ...sectionDeLaFiche(), ''].join('\n');
+  if (sujet === SUJET_FICHE) {
+    return ['# La fiche de besoin', '', ...sectionDeLaFiche(options.formule === undefined ? SCHEMA_FICHE_BESOIN : sansLesOffres(SCHEMA_FICHE_BESOIN)), ''].join('\n');
+  }
   if (sujet === SUJET_OUTILS) return outilsDuGuide();
   if (sujet === SUJET_REGLES) return reglesDuGuide();
   const famille = FAMILLES_LISIBLES.find((f) => sujetDeLaFamille(f) === sujet);
   if (famille !== undefined) return famillePourLaConsole(famille);
   const b = besoinsDe(options).find((x) => sujetDuBesoin(x.id) === sujet);
-  return b === undefined ? null : sectionDuBesoin(b, 'outil', options.vend ?? true, options.devise, options.voit).join('\n');
+  return b === undefined ? null : sectionDuBesoin(b, 'outil', options.vend ?? true, options.devise, options.voit, options.formule).join('\n');
 }

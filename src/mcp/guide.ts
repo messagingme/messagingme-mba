@@ -12,6 +12,10 @@ import type { ContexteMcp } from './serveur';
  * 🔴 FERMÉ, ET HORS DU CATALOGUE TANT QU'IL L'EST. La relecture du plugin par OpenAI court : pour un espace hors de
  * l'interrupteur, `/mcp` répond exactement comme avant (`avecLeGuide` rend alors le contexte tel quel). Il n'entre donc ni
  * dans `OUTILS` ni dans `CATALOGUE_MCP`, que la documentation, les tarifs et le plugin lisent ; son ouverture l'y mettra.
+ *
+ * 🔴 UN CLIENT D'OPENAI LIT LA VARIANTE SANS VENTE (lot 2) : ni formule, ni prix, aucun outil qui vend, comme tout ce que
+ * ChatGPT et Codex reçoivent (`./openai.ts`, règle 5.1 de leur annuaire). À la place, chaque niveau dit s'il est compris dans
+ * la formule de l'espace. `tests/mcp-guide.test.ts` relit chaque sujet rendu.
  */
 export const NOM_DU_GUIDE = 'get_playbook';
 
@@ -35,6 +39,8 @@ export const GLOSES_DES_BESOINS: Readonly<Record<string, string>> = {
 };
 
 const SUJETS = sujetsDuGuide();
+/** La fonction de l'offre que chaque outil exige, pour dire si un niveau est compris dans la formule d'un espace. */
+const FONCTION_DE = new Map(OUTILS.map((o) => [o.nom, o.fonction]));
 
 const DESCRIPTION = 'Returns the playbook of the Messaging Me Customer Success team, written for an AI that drives this workspace: '
   + 'how to turn what a business asks for into something that runs on WhatsApp. Without topic, the method (reading the '
@@ -71,7 +77,13 @@ export const OUTIL_GUIDE: OutilMcp = {
     }
     // Les prix se lisent dans la devise de l'espace ; illisible, l'euro, comme le plugin.
     const vue = await deps.offre.vue(tenantId).catch(() => null);
-    const texte = guidePourUneIa(sujet, { devise: vue?.devise.code, voit: appelant?.voit });
+    // Un client d'OpenAI : la variante sans vente, et ce que la formule de l'espace comprend, par la MÊME règle que le refus
+    // d'offre du serveur (`traiterMessage`) : la fonction de l'outil est dans les droits, ou l'outil n'en exige pas.
+    const droits = appelant?.sansVente === true ? (await deps.offres.offreDe(tenantId)).droits : null;
+    const formule = droits === null ? undefined : {
+      comprend: (outils: readonly string[]) => outils.every((nom) => { const f = FONCTION_DE.get(nom) ?? null; return f === null || droits.fonctions.has(f); }),
+    };
+    const texte = guidePourUneIa(sujet, { devise: vue?.devise.code, voit: appelant?.voit, formule });
     if (texte === null) throw new RefusOutil(`sujet sans texte : ${sujet}`, 'invalid_args');
     // Du texte, tel quel : sérialisé en JSON, ses 20 000 caractères arriveraient sur une ligne, guillemets échappés.
     return new BlocsMcp([{ type: 'text', text: texte }]);
@@ -85,12 +97,12 @@ export const INSTRUCTION_DU_GUIDE = `To build something for a need of the busine
 
 /**
  * Le guide est-il servi à cet appel ? Jamais au CSM de la console (il a ses propres lectures), ni dans le catalogue d'une
- * agence, ni à un client d'OpenAI (les recettes nomment nos formules et leurs prix, que sa règle 5.1 interdit : lot 2), ni
- * à l'espace d'une agence ou d'un de ses marchands, dont la marque ne doit pas lire nos formules. Une offre illisible le
- * tait : l'ouverture d'une session ne tient pas à lui.
+ * agence, ni à l'espace d'une agence ou d'un de ses marchands, dont la marque ne doit pas lire nos formules. Un client
+ * d'OpenAI le reçoit, dans sa variante sans vente (`executer`). Une offre illisible le tait : l'ouverture d'une session
+ * ne tient pas à lui.
  */
 export async function guideOuvert(deps: Pick<DepsMcp, 'guide' | 'offres'>, ctx: ContexteMcp): Promise<boolean> {
-  if (ctx.outils !== undefined || ctx.via === 'csm' || ctx.sansVente === true) return false;
+  if (ctx.outils !== undefined || ctx.via === 'csm') return false;
   if (!deps.guide.ouvertA(ctx.tenantId)) return false;
   return Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.agence == null).catch(() => false);
 }
