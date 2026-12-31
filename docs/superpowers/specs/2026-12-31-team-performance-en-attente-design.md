@@ -130,9 +130,15 @@ Proposé par Claude, à corriger à la relecture :
 - Partout où une clause est décrite ou validée : moteur, recette des scénarios de Claude (dans les deux
   sens), liste blanche de ce que Claude relit d'un graphe, éditeur, documentation de l'API.
 - ⚠️ À dire dans l'aide : dans un scénario qu'un message du client démarre, « Traité » et « En attente »
-  sont déjà effacés par ce message. Et un scénario ordinaire n'agit pas sur un fil que l'équipe tient :
-  « est En attente » sert donc surtout à écarter (parcours d'une boutique ou de HubSpot, filtre d'une
-  automation), en attendant le lot de la relance.
+  sont déjà effacés par ce message.
+- 🔴 **Corrigé le 2026-12-31, après relecture.** Ce cadrage disait que les parcours d'une boutique ou de HubSpot
+  lisent « En attente » : c'est faux. Un scénario ordinaire (automation) n'agit pas sur une conversation que l'équipe
+  tient, et ces parcours s'arrêtent aussi dans ce cas, avant toute condition. « En attente » et « À traiter » ne se
+  lisent donc utilement qu'au démarrage d'un scénario lancé exprès (campagne à scénario, Inbox, lien), sur le statut que
+  la conversation avait juste avant le lancement. Usage type : « cette campagne n'écrit pas aux conversations en attente ou à
+  traiter ». « Traité », « Urgent », « Signalé » et « Archivé » se lisent dans tout scénario. Et une campagne à
+  scénario reprend le fil de toute conversation qu'elle touche : une conversation « En attente » que la condition écarte
+  perd quand même son statut.
 
 ### 3. Team performance
 

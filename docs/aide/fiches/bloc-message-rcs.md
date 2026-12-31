@@ -2,7 +2,7 @@
 description: Le bloc Message RCS d'un scénario : le contenu, l'image, les boutons, et les sorties Envoyé, Non joignable et par bouton.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: d11379
+source_empreinte: a8df17
 publique: oui
 rubrique: construire-un-scenario
 rang: 13

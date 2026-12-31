@@ -1,7 +1,7 @@
 ---
 ecran: inbox
 source_section: Inbox
-source_empreinte: ed3e67
+source_empreinte: b8d64c
 publique: oui
 rubrique: parler-aux-clients
 rang: 1
@@ -14,8 +14,8 @@ L'Inbox se lit comme une boîte mail : une colonne de dossiers à gauche, la lis
 conversation ouverte à droite.
 
 La liste est rangée par jour du dernier message, avec en face le nombre de conversations du jour ; un clic sur
-un jour le replie. Chaque conversation affiche son statut à côté du nom : « À traiter », « Urgent », « Traité »,
-« Signalé » ou « Archivé ». La
+un jour le replie. Chaque conversation affiche son statut à côté du nom : « À traiter », « Urgent », « En attente »,
+« Traité », « Signalé » ou « Archivé ». La
 loupe au-dessus retrouve une conversation par nom, numéro ou mot du dernier message ; la croix rend toute la liste.
 
 **Sur un téléphone**, l'Inbox s'ouvre sur la liste, et le bouton à gauche du titre ouvre les dossiers. Une conversation
@@ -40,8 +40,8 @@ son historique.
 
 Le détail dit le nom, le téléphone, l'e-mail, les tags de la personne, si elle s'est désabonnée ou si elle est
 bloquée. L'historique va du plus récent au plus ancien : les assignations (à qui, par qui), les prises et les
-rendus à l'agent de Meta, « Traité », « Archivé », « Signalé », « Urgent », et quand le client l'a rouverte en
-écrivant. Un changement fait par un scénario ou une campagne dit sa cause (« automatique : campagne Rentrée »)
+rendus à l'agent de Meta, « Mise en attente », « Traité », « Archivé », « Signalé », « Urgent », et quand le client l'a
+rouverte en écrivant. Un changement fait par un scénario ou une campagne dit sa cause (« automatique : campagne Rentrée »)
 au lieu d'un nom, et un geste fait par une clé d'API le dit aussi. Quand un collègue prend une conversation pour
 lui, la ligne dit « Prise en charge », par lui. Le panneau ne sert qu'à lire : les gestes restent en haut de la
 conversation, et il se met à jour après chacun d'eux, comme après un rangement de plusieurs conversations qui
@@ -97,8 +97,8 @@ en cause, réessayez un peu plus tard. La toute première traduction de votre es
 plus : le fil s'affiche d'abord dans sa langue d'origine, puis revient traduit en entier, sans que vous ayez à
 rouvrir la conversation.
 
-**4. Ranger ou confier.** Le menu « Ranger dans… », en haut de la conversation ouverte, la marque « Traité »,
-l'archive ou la marque urgente ; le menu d'affectation la confie à quelqu'un. À côté du nom du client, un badge
+**4. Ranger ou confier.** Le menu « Ranger dans… », en haut de la conversation ouverte, la met « En attente », la marque
+« Traité », l'archive ou la marque urgente ; le menu d'affectation la confie à quelqu'un. À côté du nom du client, un badge
 dit à qui elle est : le prénom de la personne, « Groupe Support » quand un groupe la garde, ou « Non affectée ».
 
 « Ranger dans… » propose les destinations qui auront un effet visible depuis l'endroit où vous êtes. C'est
@@ -125,6 +125,12 @@ place de la zone de réponse.
   « Tout », ses réponses ne s'y perdent plus. Une réaction emoji (👍) compte aussi.
 - **À traiter** : celles où la balle est dans votre camp. Une conversation en sort dès que quelqu'un de
   chez vous, ou le robot, a répondu : on attend alors le client, il n'y a plus rien à faire.
+- **En attente** : celles où vous avez répondu et attendez quelque chose du client (un document, une date, un accord).
+  Votre équipe garde la conversation, même pendant des jours : aucun robot ne la reprend. Dès que le client écrit, le
+  statut saute et elle revient dans « À traiter », chez la même personne, sans qu'un robot réponde à sa place. Une réaction
+  emoji ne suffit pas. Elle reste aussi dans « Tout », avec une pastille. Pour retirer le statut à la main, choisissez
+  « Ne plus mettre en attente » : le délai au bout duquel le robot reprend la conversation repart de là. « En attente » et
+  « Traité » ne vont pas ensemble, choisir l'un retire l'autre, et archiver retire « En attente ». Une urgence, elle, reste.
 - **Traité** : celles que vous avez marquées « Traité » parce qu'il n'y a plus rien à répondre, même si le
   client a écrit en dernier (« merci, bonne journée »). Elles restent aussi dans « Tout », avec une petite
   pastille. Dès que le client réécrit, le statut saute et la conversation revient dans « À traiter » : c'est une
@@ -169,6 +175,16 @@ Il arrive que Meta refuse de sortir ce contact de la liste de son agent : l'écr
 le dit, et écrire au client le prend à coup sûr.
 
 ## Les autres cas
+
+**Quand la console refuse « En attente »**, elle vous dit pourquoi. « Le contact vient d'écrire » : un message est arrivé
+que votre écran ne montrait pas encore, lisez-le d'abord. La conversation est archivée : sortez-la des archives avant. Ou un
+robot la tient encore : réessayez dans un instant. Sur plusieurs conversations cochées, les autres sont rangées, et l'écran
+dit combien ont été laissées de côté.
+
+**Quand « En attente » disparaît sans que le client ait écrit**, un scénario a repris la conversation : quelqu'un l'a lancé
+depuis l'Inbox, une campagne à scénario est partie vers ce contact, le client a suivi un lien qui en démarre un, ou un
+collègue a cliqué « Rendre la main ». Une campagne à scénario retire le statut même si sa condition écarte ensuite ce
+contact.
 
 **Pour ouvrir la conversation d'un contact qui n'a jamais écrit**, passez par sa fiche dans Contacts : le
 bouton « Ouvrir la conversation » crée le fil et vous y emmène. Un fil ouvert ainsi n'apparaît pas dans

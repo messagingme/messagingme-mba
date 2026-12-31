@@ -322,6 +322,13 @@ l'ancien. Le webhook reconnaît la formule en comparant le prix de l'abonnement 
 packs de contacts payés en plus se reconnaissent de la même façon. D'abord le code qui accepte plusieurs prix (`todo.md`, « Avant la
 première révision d'un prix d'abonnement »), ensuite la variable.
 
+## 🔴 Retour arrière d'une image d'avant « En attente » (migrations 0398 à 0400, plan 2026-12-31-team-performance-en-attente)
+
+Une image d'avant ce lot ignore `conversations.en_attente_le` : elle ne lève plus le statut quand le client écrit, et ne le
+montre pas. Revenu ensuite à l'image neuve, le message d'un client resterait caché dans « En attente », hors d'« À traiter ». Vider
+la colonne AVANT de redéployer l'ancienne image : `update conversations set en_attente_le = null where en_attente_le is not null`.
+La rejouer une fois l'ancienne image en place, pour les statuts posés entre-temps. Les migrations elles-mêmes n'ont rien à défaire.
+
 ## ⚠️ Retour arrière d'une image d'avant « écrire en premier » (migration 0252, lot B de 2026-10-23-shopify-numero-qr)
 
 Une fois des messages Shopify réglés en TEXTE (`shopify_messages.texte`, filière application), une image d'avant ce lot

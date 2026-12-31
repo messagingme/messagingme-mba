@@ -2,7 +2,7 @@
 description: Le bloc Attente d'un scénario WhatsApp : un délai, une date précise ou les heures ouvrées, et ce qui peut encore partir au réveil.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: d11379
+source_empreinte: a8df17
 publique: oui
 rubrique: construire-un-scenario
 rang: 8

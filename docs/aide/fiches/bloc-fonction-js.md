@@ -2,7 +2,7 @@
 description: Le bloc Fonction JS d'un scénario WhatsApp : transformer un champ par quelques lignes de JavaScript, l'essayer, et ranger le résultat.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: d11379
+source_empreinte: a8df17
 publique: oui
 rubrique: construire-un-scenario
 rang: 12

@@ -1,6 +1,6 @@
 ---
 slug: reply-in-the-inbox
-traduit_de: 2c8bf3
+traduit_de: 37473f
 ---
 # Reply to a customer in the Inbox
 
@@ -8,8 +8,8 @@ The Inbox reads like a mailbox: a column of folders on the left, the list of con
 conversation on the right.
 
 The list is grouped by day of the last message, with the number of that day's conversations next to it; click a
-day to fold it. Each conversation shows its status next to the name: "To handle", "Urgent", "Done", "Flagged" or
-"Archived". The magnifying
+day to fold it. Each conversation shows its status next to the name: "To handle", "Urgent", "Pending", "Done", "Flagged"
+or "Archived". The magnifying
 glass above it finds a conversation by name, number or a word of the last message; the cross brings the whole list
 back.
 
@@ -33,8 +33,8 @@ more to do.
 the person is, the analysis summary once it has run, who the conversation is assigned to, and its history.
 
 The details give the person’s name, phone, email and tags, whether they unsubscribed or are blocked. The history
-runs from most recent to oldest: assignments (to whom, by whom), takeovers from and returns to Meta’s agent, “Done”,
-“Archived”, “Flagged”, “Urgent”, and when the customer reopened it by writing. A change made by a scenario or a
+runs from most recent to oldest: assignments (to whom, by whom), takeovers from and returns to Meta’s agent, “Marked as
+pending”, “Done”, “Archived”, “Flagged”, “Urgent”, and when the customer reopened it by writing. A change made by a scenario or a
 campaign states its cause instead of a name, in French for now (“automatique : campagne Rentrée”, meaning
 automatic: the Rentrée campaign), and an action made through an
 API key says so too. When a colleague takes a conversation for themselves, the line says “Taken on”, by them. The
@@ -87,8 +87,8 @@ says translation is temporarily unavailable, your credit is not the cause, try a
 workspace’s very first translation takes a few more seconds: the thread first shows in its original language, then
 comes back fully translated, without you having to reopen the conversation.
 
-**4. File or assign.** The “File in…” menu, at the top of the open conversation, marks it “Done”, archives it or
-marks it urgent; the assignment menu hands it to someone. Next to the customer’s name, a badge says whose it is:
+**4. File or assign.** The “File in…” menu, at the top of the open conversation, sets it to “Pending”, marks it “Done”,
+archives it or marks it urgent; the assignment menu hands it to someone. Next to the customer’s name, a badge says whose it is:
 the person’s first name, “Group Support” when a group keeps it, or “Unassigned”.
 
 “File in…” offers the destinations that will have a visible effect from where you are. It is also where you mark it
@@ -113,6 +113,12 @@ keeps; an agent outside the group who sees them finds the group’s name in plac
   replies no longer get lost there. An emoji reaction (👍) counts too.
 - **To handle**: those where the ball is in your court. A conversation leaves it as soon as someone on your side,
   or the bot, has replied: you are then waiting for the customer, there is nothing more to do.
+- **Pending**: those where you have replied and are waiting for something from the customer (a document, a date, an
+  approval). Your team keeps the conversation, even for days: no bot takes it back. As soon as the customer writes, the
+  status drops and it comes back to “To handle”, with the same person, and no bot replies in their place. An emoji reaction
+  is not enough. It also stays in “All”, with a badge. To remove the status by hand, choose “No longer pending”: the delay
+  after which the bot takes the conversation back starts again from there. “Pending” and “Done” do not go together, choosing
+  one removes the other, and archiving removes “Pending”. An urgency stays.
 - **Done**: those you marked “Done” because there is nothing left to reply, even if the customer wrote last
   (“thanks, have a nice day”). They also stay in “All”, with a small badge. As soon as the customer writes again,
   the status drops and the conversation comes back to “To handle”: it is a new request for your team, and as long
@@ -155,6 +161,16 @@ refuses to remove this contact from its agent’s list: the screen retries once,
 customer takes it for sure.
 
 ## Other cases
+
+**When the console refuses “Pending”**, it tells you why. The contact has just written: a message arrived that your screen
+did not show yet, read it first. The conversation is archived: take it out of the archive first. Or a bot is still holding
+it: try again in a moment. With several conversations ticked, the others are filed, and the screen says how many were left
+out.
+
+**When “Pending” disappears although the customer has not written**, a scenario has taken the conversation back: someone
+launched it from the Inbox, a campaign with a scenario went out to this contact, the customer followed a link that starts
+one, or a colleague clicked “Hand back”. A campaign with a scenario removes the status even if its condition then
+sets this contact aside.
 
 **To open the conversation of a contact who has never written**, go through their record in Contacts: the “Open
 conversation” button creates the thread and takes you there. A thread opened this way does not appear in “To

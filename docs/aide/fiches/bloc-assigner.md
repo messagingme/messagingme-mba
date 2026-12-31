@@ -2,7 +2,7 @@
 description: Le bloc Assigner à un groupe/agent d'un scénario WhatsApp : arrêter le parcours et passer la conversation à un membre de l'équipe, à un groupe ou au pot commun.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: d11379
+source_empreinte: a8df17
 publique: oui
 rubrique: construire-un-scenario
 rang: 9

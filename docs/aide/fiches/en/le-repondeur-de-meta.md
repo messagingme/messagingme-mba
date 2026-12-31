@@ -1,6 +1,6 @@
 ---
 slug: meta-business-agent
-traduit_de: 788ba2
+traduit_de: 3cce18
 description: The Meta Business Agent, WhatsApp’s responder: when it answers, how to set it up, its cap, and how to take back control.
 ---
 # Meta’s responder: what it is for, and how to set it up
@@ -81,8 +81,9 @@ number. The terms are signed in WhatsApp Manager: once signed, “Check again”
 when the customer asks for a human or when it refuses to handle the request: it hands over and the conversation
 moves up to “To handle”; or only during your opening hours, outside which it keeps the conversation rather than
 announce an absent advisor; or never. Then, how long a human keeps control after replying, the countdown starting
-again at **every** reply from the team and at every “Handled” (the delay runs from the more recent of the two):
-marking “Handled” does not hand back control. Once that delay is over, a customer who writes is handed to the
+again at **every** reply from the team and at every “Done” (the delay runs from the more recent of the two):
+marking “Done” does not hand back control. A “Pending” conversation stays with your team, whatever the delay. Otherwise,
+once that delay is over, a customer who writes is handed to the
 agent right away, and it answers that message.
 
 **The message the customer reads when the agent hands over** is chosen in the “Overview” tab: written by the

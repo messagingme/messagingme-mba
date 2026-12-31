@@ -94,7 +94,8 @@ conversation remonte dans « À traiter » ; ou seulement pendant vos heures d'o
 il garde la conversation plutôt que d'annoncer un conseiller absent ; ou jamais. Ensuite, combien de temps
 un humain garde la main après avoir répondu, le compte à rebours repartant à **chaque** réponse de l'équipe et à
 chaque « Traité » (le délai court depuis le plus récent des deux) : marquer « Traité » ne rend pas la main. Passé
-ce délai, un client qui écrit est confié tout de suite à l'agent, qui répond à ce message.
+ce délai, un client qui écrit est confié tout de suite à l'agent, qui répond à ce message. Une conversation « En attente »
+reste à votre équipe, quel que soit le délai.
 
 **Le message que lit le client quand l'agent passe la main** se choisit dans l'onglet « Vue d'ensemble » : rédigé par
 l'agent, dans la langue du client ; votre propre texte ; ou le texte standard de Meta, qui est en anglais.

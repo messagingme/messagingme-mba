@@ -5,6 +5,44 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : « En attente », le statut comme critère d'un scénario, et Team performance
+
+Cadrage `docs/superpowers/specs/2026-12-31-team-performance-en-attente-design.md`, plan
+`docs/superpowers/plans/2026-12-31-team-performance-en-attente.md`. Un responsable veut savoir comment chaque personne traite ce
+qu'on lui affecte, et une personne qui attend le client doit pouvoir le dire. Un implémenteur par lot, une relecture indépendante par
+lot.
+
+- **Les migrations 0398, 0399 et 0400, seules d'abord** (`fde912232`), parce que le chemin de chaque message reçu nomme la colonne
+  neuve. Déployées par le run 52970213120 (`migration=avant`), appliquées à 13:19:58 UTC. Avant : dernière appliquée 0397,
+  24 384 conversations, 3 012 événements, aucun verrou. Relu ensuite par sonde : `en_attente_le` en `timestamp with time zone`, nulle,
+  sans défaut ni index ; CHECK `conversation_evenements_type_check` validé, 22 types ; 12 conversations écrites après 0400 sans
+  erreur ; santé 200.
+- **Quatre rouges trouvés par les relectures, corrigés avant la production.** Supprimer un membre ne s'écrivait pas au journal, donc ses
+  prises en charge n'avaient jamais de fin. Le lancement d'une campagne effaçait le statut avant que la condition ne le lise : un modèle
+  serait parti vers un contact à écarter. Dans l'Inbox, « En attente » partait sans dire jusqu'où l'écran avait lu ; et une régression de
+  la garde laissait passer un message en cours d'écriture. Le serveur de « En attente » : aucun rouge, six jaunes corrigés.
+- **Le cadrage se trompait sur la portée du critère** : il annonçait que les parcours d'une boutique ou de HubSpot liraient « En
+  attente ». Ils s'arrêtent avant, comme toute automation, sur une conversation que l'équipe tient. Corrigé dans le cadrage, et dit tel
+  quel dans l'aide.
+- **`main` rouge treize minutes** (`dafe59951`, de 21 h 30 à 21 h 43, corrigé par `16b979f09`). Un test lisait les 800 premiers
+  caractères de la requête de `listHeldControl`, que deux lots avaient allongée chacun de son côté. Règle : après un conflit résolu à la
+  main, jouer tous les tests qui lisent le TEXTE du fichier fusionné.
+- **Le poste** : suite entière en 80 minutes le soir du 31, 31 échecs dus à la charge (délais de 5 s, lecture de fichier « hors
+  boucle »), aucun en les rejouant fichier par fichier.
+- **Ce que l'écran montrera d'abord** : le journal de production portait ce jour-là 21 affectations et 83 « Traité ». Team performance
+  démarre presque vide, et les attentes ne se mesurent que depuis ce lot.
+- **Le code serveur en production le soir même** : poussé en `dafe59951`, puis `16b979f09` (le correctif du test), déployé par le run
+  53037284381 (`migration=aucune`), épinglé sur `16b979f09`, fini à 22 h 11 (heure de Paris). Le même run a emporté le correctif d'une
+  autre session sur le balayage (`f18cb30be`), avec son accord écrit, après la fin de son propre déploiement.
+- **Relu en production par le vrai code, en lecture seule** : workers en `16b979f09`, santé 200 ; les routes neuves répondent 401 sans
+  session ; le balayage rend 68 lignes, aucune en attente ; la lecture des statuts rend des noms de statuts, et rien pour un contact sans
+  conversation. Sur l'espace qui porte le plus d'affectations, Team performance sur trente jours rend 5 personnes, 10 affectations,
+  18 prises en charge dont 12 revenues, une close sans réponse, 17 finies sans clôture, et AUCUN temps : aucune des demandes n'a reçu de
+  réponse de la personne affectée depuis la console. L'écran dira donc « non disponible » tant que les équipes ne répondent pas depuis la
+  console et ne cliquent pas « Traité ».
+- **Le plugin est publié en 0.3.173** (run 53039169981). La console est poussée ensuite, en `829ea5724`.
+- **Reste l'essai réel** sur l'espace d'essai.
+
 ## 2026-12-31 : le savoir-faire du CSM pour toute IA, lots 1 et 2 (construits, fermés)
 
 Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`. Relevé du jour, en lecture seule : 112 séances du CSM de la console depuis

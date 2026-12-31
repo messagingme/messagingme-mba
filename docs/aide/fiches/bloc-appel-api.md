@@ -2,7 +2,7 @@
 description: Le bloc Appel API d'un scénario WhatsApp : jouer un appel de Tools > Connecteurs API, ranger sa réponse dans un champ, traiter l'échec.
 ecran: workflows
 source_section: Automatisations (menu « Scénario », ex-« Flow »)
-source_empreinte: d11379
+source_empreinte: a8df17
 publique: oui
 rubrique: construire-un-scenario
 rang: 16

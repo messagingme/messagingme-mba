@@ -407,8 +407,8 @@ ils le règlent, comme Developers. Aucune adresse n'a changé.
   mènent à l'offre Pro ; ouverts par une adresse, ils montrent un encart qui renvoie vers l'accueil. Le serveur ferme
   aussi leurs routes : la Free fait tout le reste depuis le MCP ou l'API, la recharge du crédit IA comprise.
 
-**Performance Lab** : **Quantitatif (Messages & contacts / Coûts / Funnel) · Analyse des conversations ·
-Mes tableaux**. C'est l'ancien groupe « Analytics », remonté d'un cran : dans cet onglet, il EST le menu.
+**Performance Lab** : **Quantitatif (Messages & contacts / Coûts / Funnel / Performance / Team performance, et la
+boutique quand elle est branchée) · Analyse des conversations · Mes tableaux**. C'est l'ancien groupe « Analytics », remonté d'un cran : dans cet onglet, il EST le menu.
 ⚠️ **« Qualitatif » s'appelle « Analyse des conversations » depuis le 2026-09-17**, et le sous-onglet
 **Erreurs** a quitté le Quantitatif le même jour pour rejoindre le journal dans **Console > Sécurité >
 Journal des erreurs**, où sa carte d'agrégat par code Meta vit désormais à côté du journal ligne à ligne.
@@ -1645,6 +1645,20 @@ l'Inbox, où l'équipe lui répond par e-mail (Business et Entreprise).
   message-là, donc « maintenant » : ce champ ne trie vraiment que dans une campagne, un envoi par l'API, ou un rappel
   avant une date. Et le pays est celui de l'indicatif : la Réunion, la Guadeloupe, la Guyane et la Martinique ont le
   leur, et ne sont pas comptées dans « France ».
+- **Le statut de la conversation dans une condition** (2026-12-31) : sous **« Système »**, « Statut de la conversation »,
+  « est » ou « n'est pas », parmi **À traiter, En attente, Traité, Urgent, Signalé, Archivé**. Les statuts ne s'excluent
+  pas tous (une conversation peut être urgente et à traiter) : « est » veut dire « porte ce statut ». Un contact sans
+  conversation n'en porte aucun : « est » est faux, « n'est pas » est vrai. Si le statut ne peut pas être lu, la condition
+  est fausse dans les deux sens.
+  - **Quand il se lit** : au démarrage d'un scénario lancé par une campagne, depuis l'Inbox ou par un lien, le statut que la
+    conversation avait **juste avant le lancement** ; après une attente ou une réponse, celui du moment.
+  - 🔴 **Sa portée** : « Traité », « Urgent », « Signalé » et « Archivé » se lisent dans tout scénario. **« En attente » et
+    « À traiter » ne servent qu'au démarrage d'un scénario lancé exprès** (campagne à scénario, Inbox, lien), typiquement
+    « cette campagne n'écrit pas aux conversations en attente ou à traiter » : une automation, un parcours de boutique ou
+    de HubSpot n'agit pas sur une conversation que l'équipe tient. Et dans un scénario qu'un message du client démarre,
+    « Traité » et « En attente » sont déjà effacés par ce message, et une conversation archivée est déjà désarchivée.
+  - ⚠️ Une campagne à scénario reprend la conversation de tous ses destinataires, avant que la condition n'écarte : une
+    conversation « En attente » écartée ne reçoit rien, mais perd son statut.
 - ✅ **Bloc « Aller à »** (2026-10-07) : le contact continue sur **n'importe quel bloc de n'importe quel scénario** de
   l'espace, par exemple revenir au menu après une réponse, ou passer à la question d'un autre scénario. La cible se
   choisit dans le panneau (le scénario, puis le bloc, par son nom et son type) ou en **collant le code** d'un bloc. Le
@@ -2342,9 +2356,9 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   conversations urgentes forment un premier groupe « Urgentes », avant les jours. En face de chaque jour, le nombre
   de ses conversations (2026-12-01, en ligne) ; tant que la liste n'est pas chargée en entier, le dernier jour
   affiché porte un « + », ce nombre est alors un minimum.
-  Chaque conversation de la liste porte son **statut** à côté du nom : « À traiter », « Urgent », « Traité »,
-  « Signalé » (à la main ou par l'analyse), « Archivé », même dans son propre dossier (2026-12-01, demande de Julien,
-  en ligne).
+  Chaque conversation de la liste porte son **statut** à côté du nom : « À traiter », « Urgent », « En attente »,
+  « Traité », « Signalé » (à la main ou par l'analyse), « Archivé », même dans son propre dossier (2026-12-01, demande de
+  Julien, en ligne).
 
 - 🟡 **LE PANNEAU DÉTAIL D'UNE CONVERSATION** (2026-09-29, écrit, pas encore déployé ; migration 0192). Quand
   une conversation est choisie, la colonne des conversations se partage : la liste en haut, le détail en bas,
@@ -2352,8 +2366,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   un badge « désabonné » ou « bloqué », le lien « Ouvrir la fiche »), **le résumé de l'analyse** (« pas encore
   analysée » tant qu'elle n'est pas passée), **à qui elle est assignée**, et **ce qui lui est arrivé** : une frise,
   du plus récent au plus ancien, des assignations (assignée, réassignée, désassignée : à qui, par qui), des prises
-  et des rendus à l'agent de Meta, de « Traité », « Archivé », « Signalé », « Urgent » et de leurs inverses, et de
-  la rouverture par un message du contact.
+  et des rendus à l'agent de Meta, de « Traité », « Archivé », « Signalé », « Urgent » et de leurs inverses, de
+  « Mise en attente » et « Plus en attente », et de la rouverture par un message du contact.
   - **Un changement automatique porte sa cause** au lieu d'un nom : « automatique : campagne Rentrée »,
     « automatique : scénario Bienvenue », « automatique : délai de reprise écoulé ». Un geste fait par une clé
     d'API porte « par une clé d'API ». Seul un collaborateur supprimé depuis s'affiche « ancien collaborateur ».
@@ -2455,8 +2469,30 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   Traité la laisse visible dans « Tout ». Un message du client sort des deux (une réaction, elle, sort
   seulement d'Archivé). « Ne plus marquer traité » rend la conversation au dossier que son dernier message
   désigne : si c'est vous qui avez écrit en dernier, elle ne revient donc pas dans « À traiter ».
+- **LE STATUT « EN ATTENTE »** (2026-12-31, demande de Julien ; migrations 0398 à 0400). Pour les conversations où
+  l'équipe a répondu et attend le client. Le menu « Ranger dans… » propose **« En attente »**, et **« Ne plus mettre en
+  attente »** pour le retirer, sur la conversation ouverte comme sur une sélection. La conversation **sort d'« À
+  traiter »**, reste dans « Tout », porte une pastille « En attente » et a son dossier, avec son nombre, juste avant
+  « Traité ».
+  - 🔴 **L'équipe garde la conversation** : tant qu'elle est « En attente », aucun robot (agent IA, agent de Meta,
+    scénario répondeur) ne la reprend, même passé le délai de reprise. Poser le statut prend la conversation pour
+    l'équipe si un robot la tenait, comme « À traiter ».
+  - **Dès que le client écrit** (un vrai message, pas une réaction), le statut saute : la conversation revient dans
+    « À traiter », chez la personne à qui elle est affectée, et reste à l'équipe quel que soit le temps écoulé. Une
+    demande s'ouvre dans Quantitatif > Performance s'il n'y en a pas déjà une.
+  - **« En attente » et « Traité » s'excluent** : poser l'un retire l'autre. Archiver lève « En attente ». L'urgence, elle,
+    reste : la conversation revient urgente quand le client répond.
+  - **Trois refus, dits à l'écran** : le contact vient d'écrire et l'écran ne l'a pas encore montré (« relisez la
+    conversation avant de la mettre en attente ») ; la conversation est archivée ; un robot la tient encore et n'a pas pu
+    être écarté. En lot, les autres conversations sont rangées et l'écran dit combien ont été laissées de côté.
+  - ⚠️ **Un lancement exprès lève le statut** : un scénario lancé depuis l'Inbox, une campagne à scénario, un lien qui
+    démarre un scénario, ou « Rendre la main ». Une campagne à scénario le lève même quand sa condition écarte ensuite le contact.
+  - La frise du panneau Détail dit « Mise en attente » et « Plus en attente ». Claude pose, retire et filtre ce statut
+    (`update_conversation` et `list_conversations`, `pending`), et peut dire jusqu'où il a lu la conversation
+    (`seen_until`) : si le client a écrit depuis, le geste est refusé. Dans l'API publique, une conversation « En
+    attente » n'attend pas de réponse (`needsReply` à faux).
 - ✅ **LE STATUT SE VOIT DANS L'EN-TÊTE DE LA CONVERSATION** (2026-11-10). Une pastille par statut, à côté du nom du
-  contact : **Traité**, **Urgent**, **Signalé** (posé à la main), **Archivé**. Elle apparaît dès le geste, même quand
+  contact : **À traiter**, **En attente**, **Traité**, **Urgent**, **Signalé**, **Archivé**. Elle apparaît dès le geste, même quand
   la conversation quitte le dossier affiché (« Traité » depuis « À traiter »), et le menu « Ranger dans… » propose
   aussitôt le geste inverse. Avant, rien ne bougeait à l'écran : on croyait qu'il ne s'était rien passé.
 - ✅ **LES PHOTOS ET FICHIERS REÇUS S'AFFICHENT** (2026-09-19, déployé le jour même, essai réel à faire). Une
@@ -2497,6 +2533,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
     pas** : on ne reprenait un fil qu'en ENVOYANT un message, donc il fallait écrire au client pour un
     rangement interne. Le geste inverse (« Rendre la main » au scénario) est le bouton juste à côté, et les
     deux ne s'affichent jamais ensemble : c'est une bascule, pas deux réglages.
+  - **En attente / Ne plus mettre en attente** (2026-12-31, voir « Le statut En attente » ci-dessus). Absent
+    depuis « Archivé ».
   - **Marquer urgent / Plus urgent** (2026-10-06, voir « Le statut urgent » ci-dessus). Absent depuis
     « Archivé ».
   - **Signalé / Ne plus signaler** : un signalement À LA MAIN. ⚠️ Il s'ajoute au constat de l'analyse (qui
@@ -2523,7 +2561,7 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   conclure que l'écran est cassé.
 - ✅ **UN MENU DE DOSSIERS, FAÇON BOÎTE MAIL** (2026-09-08, **réellement à gauche depuis le 2026-09-09**).
   Dans sa propre colonne, à gauche de la liste : **Tout**, **À traiter**, **Urgent** (depuis le 2026-10-06),
-  **Traité** (depuis le 2026-09-19), **Signalé**, **Archivé**, chacun
+  **En attente** (depuis le 2026-12-31), **Traité** (depuis le 2026-09-19), **Signalé**, **Archivé**, chacun
   avec son nombre entre parenthèses. Il remplace les trois boutons de filtre d'avant, qui ne portaient qu'un
   compteur sur trois.
   🔴 **Cette ligne annonçait « à gauche de la liste » et c'était FAUX** : le menu vivait AU-DESSUS d'elle,
@@ -2692,7 +2730,8 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   opérateur parti ne bloquent jamais un client indéfiniment. Vide = 2 heures. `0` = jamais de reprise
   automatique, la main reste à l’opérateur jusqu’à ce qu’il la rende. Le délai court depuis la **dernière**
   réponse de l’équipe **ou son dernier « Traité »** (le plus tardif des deux, 2026-09-30) : « Traité » ne rend pas
-  la main, il relance le délai. Passé ce délai, un client qui écrit dans la conversation est **confié tout de suite
+  la main, il relance le délai. Une conversation « En attente » n'est jamais reprise ; retirer ce statut relance le délai.
+  Passé ce délai, un client qui écrit dans la conversation est **confié tout de suite
   à l’agent de Meta** (s’il est allumé), qui répond à ce message, même après plus de 24 heures de silence ; une
   escalade que personne n’a encore répondue reste à l’équipe, et une réouverture aussi (voir plus bas). ⚠️ **Ce réglage vivait sur l’Accueil
   jusqu’au 2026-08-18** : l’Accueil n’y renvoie plus que par un lien « Régler qui répond au client ».
@@ -2871,6 +2910,31 @@ scénario : le formulaire est celui de Contenu > Templates, sans le nom, que le 
   réponse, et ne mesure pas le délai.
   ⚠️ **La mesure démarre à sa mise en service**, que l'écran date (« mesuré depuis le ... ») : rien ne datait
   avant elle le passage d'un scénario à l'équipe, et l'historique n'est pas reconstruit.
+
+- **Quantitatif > Team performance : comment chaque personne traite les conversations qu'on lui affecte** (2026-12-31,
+  `/dashboard/equipe`, réservé aux administrateurs, à partir du Pro comme Performance). Performance mesure l'équipe demande
+  par demande ; Team performance mesure la **personne affectée**. Un sélecteur montre toute l'équipe ou une seule
+  personne, sur la période choisie, et un tableau met les personnes côte à côte.
+  - **Affectées** : les affectations reçues sur la période, que le client attende ou non. Un compte à part, qui ne se recoupe
+    pas avec les demandes.
+  - **Demandes** : les conversations qu'un robot a passées à l'équipe, ou que le client a relancées alors que l'équipe les
+    tenait, pendant qu'elles étaient à la personne ; dont **revenues**, celles qui étaient déjà à elle. Elles se partagent
+    entre **closes**, **closes sans réponse**, **sans clôture** (réaffectée, libérée, passée à un groupe, rendue à un
+    robot) et **en cours**.
+  - **Prise en charge** (moyenne et médiane) : du moment où le client attend la personne à la première réponse qu'elle écrit
+    **elle-même**. Le chrono part à l'affectation si le client a déjà écrit, sinon à son prochain message : réaffectée
+    après la réponse d'un collègue, la conversation ne fait rien courir tant que le client n'a pas réécrit.
+  - **Clôture** (moyenne et médiane) : du même départ au premier « Traité » ou archivage pendant que la conversation est à
+    elle, quel que soit l'auteur du clic. La case **« Déduire le temps « En attente » »**, cochée au départ, retire le
+    temps passé dans ce statut.
+  - **En ce moment, toutes dates** : les demandes en cours et les conversations en attente.
+  - ⚠️ **Ce qui ne compte pas** : une conversation que la personne lance elle-même (elle est dans « Affectées », jamais
+    dans les temps) ; une réponse écrite depuis l'application WhatsApp Business ou par e-mail ; la réponse d'un collègue ;
+    une clôture sans réponse de la personne, comptée à part et hors du temps de clôture.
+  - Durées en heures d'ouverture de l'espace, en temps brut s'il n'en a pas, et mesurées depuis la même date que
+    Performance ; les attentes ne se mesurent que depuis la mise en service du statut « En attente ». Un temps inconnu
+    s'écrit « non disponible », jamais 0. Claude lit les mêmes chiffres, avec les deux temps de clôture
+    (`get_assignment_performance`).
 
 - ✅ **Contacts : cumulés ou actifs** (2026-09-23), une bascule sur la carte Contacts de Quantitatif >
   Messages & contacts. **Cumulés** = tout ce que vous avez collecté depuis le début, la courbe historique,
@@ -4759,7 +4823,7 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   au journal au nom de la personne. Il dit enfin quel appel de connecteur est prévenu à chaque désabonnement, et en
   choisit un autre ou n'en prévient plus aucun (`get_optout_push`, `set_optout_push`) : comme un envoi, ce choix passe
   par le bouton qu'un administrateur clique dans la console, parce que des données de contact partent chez ce tiers.
-  Dans l'Inbox (fonction de l'Inbox, comme ses boutons), il archive, signale, marque urgente, traitée ou lue une
+  Dans l'Inbox (fonction de l'Inbox, comme ses boutons), il archive, signale, marque urgente, en attente, traitée ou lue une
   conversation (`update_conversation`, seules les marques données changent), transcrit un vocal et le traduit au besoin
   (`transcribe_message`, au nom d'une personne, payé sur le crédit IA de l'espace : la transcription une seule fois, une
   traduction dans une autre langue que la dernière à nouveau), regarde la photo qu'un contact a envoyée
@@ -8437,7 +8501,7 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   un scénario qui aiguille le contact selon ses familles de conditions, comme le bloc Condition de l'écran (jusqu'à dix
   familles nommées, testées de haut en bas, la première vraie gagne, sinon « Sinon » ; dans chacune, des conditions toutes
   vraies ou au moins une, sur un champ de l'espace avec les opérateurs de son type, la date du dernier message reçu, la
-  langue détectée, le pays du numéro, la dernière analyse, une étiquette, le jour, les heures ouvrées, l'heure ou les
+  langue détectée, le pays du numéro, le statut de la conversation, la dernière analyse, une étiquette, le jour, les heures ouvrées, l'heure ou les
   coordonnées), et qui enchaîne après un agent IA sur chacune de ses sorties (une règle d'arrêt, le transfert à un humain,
   pas de réponse, aucune source, le plafond, l'échec technique). Il relit de même un scénario de la console fait de ces
   blocs, et le réécrit en brouillon. Une sortie d'agent laissée sans suite dans la console le reste : la conversation
@@ -8490,7 +8554,8 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   envoyés sur une période et ce que Meta a facturé, avec la marge de l'espace (`get_template_stats`) ; les erreurs de Meta
   sur les campagnes, par code, par modèle et par campagne (`get_error_stats`), et les contacts touchés par un code
   (`list_error_contacts`, une liste bornée qui dit quand elle est coupée) ; le temps de réponse et de résolution de
-  l'équipe, par jour et par membre (`get_team_performance`) ; ce que les envois WhatsApp ont coûté en face du chiffre
+  l'équipe, par jour et par membre (`get_team_performance`) ; le traitement des conversations affectées, par personne
+  (`get_assignment_performance`) ; ce que les envois WhatsApp ont coûté en face du chiffre
   qu'ils ont ramené sur la boutique Shopify, source par source, avec les deux courbes cumulées (`get_roi_stats`) ; la
   joignabilité WhatsApp des commandes expédiées (`get_reachability_stats`) ; le journal d'audit de l'espace, filtré comme
   dans Sécurité > Audit trails (`get_audit_log`), au nom d'une personne connectée, jamais par une clé d'API : il garde les
@@ -8527,7 +8592,7 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   posé en masse ne se lève plus en masse : il se lève depuis la fiche du contact, par la personne elle-même, par un import
   CSV case cochée ou par un scénario. Le clic est tracé au journal au nom de l'administrateur, avec le oui qui l'a porté.
 - **Ce que les écrans filtrent, les lectures de Claude le filtrent aussi** (2026-12-02, chaque outil dans son offre
-  d'avant) : `list_conversations` lit les dossiers de l'Inbox (urgentes, signalées, traitées, archivées : sans ce
+  d'avant) : `list_conversations` lit les dossiers de l'Inbox (urgentes, en attente, signalées, traitées, archivées : sans ce
   dernier, les archivées restent hors de la liste, comme dans l'Inbox), les conversations d'un membre ou celles de
   personne, et cherche comme la loupe dans le nom, le numéro et le dernier message ; chaque conversation donne son
   membre par son nom et par l'identifiant que ce filtre prend. `get_messages` traduit dans l'une des langues de la console les

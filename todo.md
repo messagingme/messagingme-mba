@@ -1,5 +1,50 @@
 # todo.md : backlog
 
+## 🟡 « En attente », le critère de statut et Team performance : ce que les lots ont laissé (2026-12-31, aucun rouge)
+
+Cadrage `docs/superpowers/specs/2026-12-31-team-performance-en-attente-design.md`, plan
+`docs/superpowers/plans/2026-12-31-team-performance-en-attente.md`.
+
+**Reporté par Julien le 2026-12-31**
+- **Relancer par un scénario une conversation « En attente »** : il faut un déclencheur d'automation « conversation mise en
+  attente », et une exception à la règle « un scénario n'écrit jamais dans un fil que l'équipe tient ».
+
+**Le statut « En attente »**
+- **Un e-mail reçu lève l'attente et relance le délai de reprise sans poser l'escalade**, qui ferait entrer l'e-mail dans la page
+  HubSpot et l'API publique. Passé le délai, le fil WhatsApp peut donc revenir au robot ; l'e-mail reste dans « À traiter ».
+  Piste : poser l'escalade dans l'écriture qui lève, e-mail et Live Chat compris.
+- **Un message redélivré par Meta, un message modifié ou un changement de numéro lèvent le statut sans ouvrir de demande** : ils
+  passent par la même écriture qu'un vrai message, sans en être un pour la remise.
+- **Une course d'une seconde** : si la pose tombe pendant qu'un robot reprend le fil chez Meta, le contact peut rester sur la
+  liste de l'agent de Meta. À faire : défaire la reprise quand l'écriture est refusée.
+- **Réunir un fil du Live Chat « En attente » dans un fil WhatsApp ne reporte pas l'attente**, et son événement reste sans fin
+  au journal (« Traité » n'est pas reporté non plus).
+- **En lot, « En attente » peut se poser sur des lignes non lues** : l'instant envoyé est celui de la liste, qui annonce le
+  message sans que personne l'ait ouvert. Piste : écarter les lignes non lues, et le dire.
+- **La tolérance d'une seconde de la garde** (le message que l'instant de la liste annonce) laisse passer un vrai message
+  arrivé dans la même seconde ; et un e-mail que nous envoyons peut faire refuser à tort pendant cinq secondes.
+- **Une conversation « En attente » dont le dernier message est entrant reçoit encore la relance HubSpot**, qui ne lit pas ce
+  statut.
+- **« Traité » n'a pas la garde « le client vient d'écrire »** : la même course y existe.
+- **`archived: false` avec `pending: true` refusé laisse la conversation désarchivée** (`update_conversation`) : les deux
+  marques s'écrivent l'une après l'autre.
+
+**Le critère du bloc Condition**
+- **Un « Aller à » franchi dès le lancement relit le statut après la reprise** : la conversation n'est alors plus « En
+  attente » ni « À traiter ».
+- **La phrase de l'éditeur ne dit pas que l'archivage est effacé lui aussi** par le message du client qui démarre un scénario ;
+  l'aide le dit.
+
+**Team performance**
+- **Un membre supprimé AVANT ce lot** : une demande rouverte puis close depuis reste comptée chez les anciens collaborateurs,
+  faute d'événement à la date de sa suppression.
+- **La réunion d'un fil du Live Chat et d'un fil WhatsApp** mêle deux journaux et peut attribuer une demande à la mauvaise
+  personne.
+- **La parité de la règle du début et de la fin avec Performance n'est tenue par aucun test** (celle de l'ouverture l'est) : les
+  deux lectures peuvent diverger en silence.
+- **L'écran ne mène pas à sa fiche d'aide** (« Suivre la performance de mon équipe ») par « Le guide pas à pas », comme d'autres
+  écrans : la fiche a été écrite une fois l'écran relu et figé.
+
 ## 🟡 Le savoir-faire du CSM pour toute IA : ce que le lot 1 a laissé (2026-12-31)
 
 Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`.

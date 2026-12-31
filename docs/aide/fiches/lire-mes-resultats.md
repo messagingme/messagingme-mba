@@ -1,7 +1,7 @@
 ---
 ecran: perf-synthese
 source_section: Analytics (menu Analytics)
-source_empreinte: c2434a
+source_empreinte: 88a535
 ---
 # Lire mes résultats dans le Performance Lab
 
@@ -75,6 +75,10 @@ demande arrivée vendredi soir et répondue lundi matin n'a pas attendu tout le 
 pas encore s'écrit « non disponible », jamais zéro ; les demandes closes sans aucune réponse sont comptées à part ;
 « encore ouvertes » compte toutes les demandes ouvertes en ce moment, quelle que soit la période choisie ; et la
 mesure démarre à sa mise en service, que la page date.
+
+Juste à côté, **Quantitatif > Team performance** regarde les mêmes demandes par **personne affectée** : combien de
+conversations chacun reçoit, en combien de temps il y répond lui-même, en combien de temps il les clôt. La fiche « Suivre la
+performance de mon équipe » explique chaque chiffre, et ce que l'écran ne compte pas.
 
 Le **funnel par campagne** va de l'envoi à la réponse. Il ne suit pas le sélecteur de période, il porte
 toujours sur la totalité de la campagne choisie. « Délivrés » et « lus » affichent un tiret quand Meta n'a

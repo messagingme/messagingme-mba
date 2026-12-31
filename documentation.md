@@ -1103,7 +1103,7 @@ aucune autre. Une famille vraie mais non reliée arrête le parcours, comme une 
   que les blocs « Aller à » (ci-dessous). Au-delà de dix, le surplus est ignoré ; un code invalide, en double ou égal à `false` écarte sa
   famille (`famillesDeCondition`). Même doctrine que `MAX_DESTINATAIRES_EMAIL` : un refus à l'enregistrement
   automatique bloquerait tout le scénario pour un bloc, et l'écran ne produit ni l'un ni l'autre.
-- **Les champs SYSTÈME** : trois clauses que la plateforme sait sans saisie. `dernier_message_recu` (les opérateurs
+- **Les champs SYSTÈME** : des clauses que la plateforme sait sans saisie. `dernier_message_recu` (les opérateurs
   d'une date, sur le dernier message ENTRANT, tous canaux, réaction exclue : `PgInboxStore.dateDernierMessageRecu`),
   `langue_detectee` (`contacts.langue_detectee`, comparée sur la langue principale sans casse :
   `PgContactStore.langueDetecteeParWaId`), `pays` (« est l'un de », déduit du numéro par `paysDuNumero`,
@@ -1112,6 +1112,19 @@ aucune autre. Une famille vraie mais non reliée arrête le parcours, comme une 
   se lit sur le numéro déjà dans le contexte. Absent veut dire VIDE, jamais une valeur inventée : un contact qui n'a
   jamais écrit n'est ni « plus vieux » ni « plus récent » que sept jours, une langue jamais apprise n'est pas
   « français », un contact sans numéro n'a aucun pays.
+- 🔴 **`statut_conversation`, le statut de la conversation** (`is` / `is_not`, valeurs de `STATUTS_CONVERSATION`,
+  `web/lib/partage/statuts-conversation.ts` ; `systeme:statut_conversation` dans la recette de Claude et de l'API). « est » veut
+  dire « porte ce statut » : les statuts ne s'excluent pas tous. Lu par `PgInboxStore.statutsDeLaConversation`, avec les
+  fragments des dossiers de l'Inbox (`STATUT_SQL`), et seulement si un bloc le teste. Un contact sans conversation n'en porte
+  aucun ; 🔴 une lecture en échec ou une valeur hors liste rend la clause fausse DANS LES DEUX SENS, parce que « n'est pas »
+  sert à écarter et laisserait passer tout le monde.
+  - **Il se lit AVANT la reprise du fil** (`contexteAvantReprise`, `WorkflowExecutor`) : un lancement qui reprend la
+    conversation (campagne à scénario, Inbox, lien) lève « En attente » et la sort d'« À traiter » ; lu après, le critère
+    n'écarterait personne, et un modèle facturé partirait. Après une pause, il se lit au moment du bloc.
+  - **« En attente » et « À traiter » ne se testent donc utilement qu'à ces lancements** : un démarrage ordinaire
+    (automation, boutique, HubSpot) s'arrête à `mayAct` sur un fil que l'équipe tient, avant toute condition. Et un message
+    du client a déjà effacé « Traité », « En attente » et l'archivage quand il démarre un scénario.
+  - ⚠️ La reprise a lieu même si la condition écarte ensuite le contact : sa conversation perd « En attente ».
 
 🔴 **Le bloc « Aller à »** (RC5, `aller_a`, `src/workflow/aller-a.ts`). `data.cible` porte le code public d'un bloc
 (`nod_<client>_<ULID>`, `data.code`) de n'importe quel scénario de l'espace, `data.cibleLibelle` le nom que l'écran a
@@ -3585,7 +3598,7 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
 
 **Conversations**
 
-- `conversations` (`control_owner`, `assigned_to`, `archived_at`, `traitee_le`, `last_direction`,
+- `conversations` (`control_owner`, `assigned_to`, `archived_at`, `traitee_le`, `en_attente_le`, `last_direction`,
   `escaladee_le`, `urgente_le` et `urgente_par`), `conversation_messages` (`media_id`, `media_mime`, `media_nom`), `conversation_evenements`
   (migration 0192, le journal que lit le panneau Détail de l'Inbox).
 - 🔴 **LA CLOCHE DE L'INBOX** sonne et notifie quand une conversation entre dans « À traiter », quel que soit le canal, sur toutes les pages
@@ -3603,7 +3616,7 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   (`repeterHorsPage`) : le minuteur d'une page cachée est ralenti à une minute. Le titre de l'onglet porte le nombre de non-lus, cloche allumée ou
   non (`MarqueProvider`). Console fermée, rien ne sonne, il reste l'e-mail à l'équipe.
 - 🔴 **LE JOURNAL DES ÉVÉNEMENTS D'UNE CONVERSATION** (`conversation_evenements`, `src/inbox/evenements.ts`) :
-  assignée, désassignée, prise à l'agent de Meta, rendue à l'agent, passée à l'équipe par l'agent, traitée,
+  assignée, désassignée, prise à l'agent de Meta, rendue à l'agent, passée à l'équipe par l'agent, traitée, mise en attente,
   archivée, signalée, urgente et leurs inverses, rouverte par un message du contact, et terminée par un agent IA
   (`sortie_agent`, sa règle d'arrêt dans la cause, écrit par `sortirDuBlocAgent`), et le bloc « Envoyer au MBA »
   qui a trouvé l'agent de Meta éteint (`mba_indisponible`, 0217, `noterMbaIndisponible`, le scénario dans la cause). Lu par
@@ -3621,6 +3634,9 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
     que si `archived_at` ou `traitee_le` était posé avant et ne l'est plus : un message ordinaire n'écrit rien,
     une réaction sur une conversation seulement traitée non plus (elle ne retire pas ce statut), une réaction
     sur une conversation archivée écrit `rouverte` (elle la sort d'Archivé).
+  - **supprimer un membre libère ses conversations, et l'écrit** : un `desassignee` par conversation, dans la transaction de
+    la suppression. Sans lui, l'affectation resterait ouverte au journal et Team performance compterait une prise en charge
+    sans fin.
   ⚠️ **Une ligne porte un acteur OU une cause.** Les écritures reçoivent un `AuteurDuChangement` REQUIS
   (`{ collaborateur }` ou `{ cause }`) : les gestes de la console passent la session, les chemins automatiques
   leur cause (« automatique : campagne Rentrée », « automatique : scénario Bienvenue », celles de `CAUSES` dans
@@ -3720,6 +3736,25 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
     ouvertes n'ont pas de borne de date). Le début, qui coûte deux lectures de messages, n'est calculé que pour les
     demandes encore ouvertes ou qui peuvent commencer dans la période. À surveiller le jour où un espace porte des
     dizaines de milliers d'événements (`todo.md`).
+- 🔴 **TEAM PERFORMANCE : LES MÊMES DEMANDES, DÉCOUPÉES PAR PERSONNE AFFECTÉE** (`GET /tenants/:tenantId/stats/equipe`, mêmes
+  garde, période et offre que Performance ; outil `get_assignment_performance`). Rien n'est stocké : `PgEquipeStore.lire`
+  (`src/stats/equipe.pg.ts`) reconstruit les prises en charge du journal, `calculerEquipe` (`src/stats/equipe.ts`, pur) en tire
+  les durées, en heures d'ouverture comme Performance.
+  - **Une prise en charge** est la part d'une demande pendant laquelle la conversation est affectée à une personne :
+    `affectee` (la demande lui arrive) ou `revenue` (la demande s'ouvre sur une conversation déjà à elle). 🔴 Adossée aux
+    demandes, jamais à toute affectation : le journal ne dit pas qui tenait le fil, et le travail d'un robot entrerait dans
+    le temps de la personne.
+  - **Début** : la règle du début d'une demande, appliquée à l'instant où la personne reçoit la conversation. **Réponse** : le
+    premier message de l'équipe dont ELLE est l'auteur. **Clôture** : `traitee` ou `archivee` pendant qu'elle l'a, quel que
+    soit l'auteur du clic ; sans réponse d'elle, comptée à part. **Fin sans clôture** : réaffectée, libérée, passée à un
+    groupe, rendue à un robot.
+  - **Le temps de clôture est rendu deux fois**, attente comprise et attente déduite, l'attente étant mesurée elle aussi en
+    heures d'ouverture : la retirer en temps brut d'un temps ouvré le rendrait négatif. L'écran choisit sans second appel.
+  - ⚠️ **`affectees` est un compte à part** (les `assignee` de la période, que le client attende ou non). `enCours` et
+    `enAttente` portent sur MAINTENANT, toutes dates.
+  - ⚠️ L'ouverture et la fin d'une demande sont écrites dans les deux lectures, qui n'ont pas les mêmes besoins :
+    `tests/stats-equipe.test.ts` compare la définition de l'ouverture. Les attentes n'existent que depuis la colonne
+    `en_attente_le`.
 - 🔴 **UNE ESCALADE EST « À TRAITER » TOUT DE SUITE** (`escaladee_le`, migration 0164), et TROIS chemins la
   posent : l'agent de Meta qui nous passe le fil (`control_passed`, sauf sur un fil qu'un parcours tient : Meta envoie
   aussi ce signal quand nous retirons le contact de la liste de son agent, et au clic sur un template routé vers nous,
@@ -3765,9 +3800,9 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   serveur et reprend le parcours plus tard. Un refus au DÉMARRAGE n'y entre pas : sa raison remonte à l'appelant (la
   campagne l'écrit sur son destinataire), sauf quand un autre message de l'étape est parti, où elle se perd encore.
 - 🔴 **LES DOSSIERS N'ONT PAS LA MÊME NATURE, et c'est ce qui décide de ce qu'on peut y ranger.**
-  « Archivé » (`archived_at`), « Traité » (`traitee_le`) et l'affectation (`assigned_to`) sont des ÉTATS
-  ÉCRITS ; « À traiter » est DÉRIVÉ (`A_TRAITER_SQL`, `src/inbox/store.pg.ts` : scénario qui ne tient pas le
-  fil, dernier message qui n'est pas de nous OU escalade de l'agent de Meta en cours, pas marquée traitée),
+  « Archivé » (`archived_at`), « Traité » (`traitee_le`), « En attente » (`en_attente_le`) et l'affectation (`assigned_to`)
+  sont des ÉTATS ÉCRITS ; « À traiter » est DÉRIVÉ (`A_TRAITER_SQL`, `src/inbox/store.pg.ts` : scénario qui ne tient pas le
+  fil, dernier message qui n'est pas de nous OU escalade de l'agent de Meta en cours, ni traitée ni en attente),
   donc y ranger une conversation veut dire PRENDRE le fil ; et
   « Signalé » réunit DEUX sources, le constat de l'analyse (`conversation_analysis.abusive`) et un
   signalement humain (`signalee_le`, migration 0123). ⚠️ Les deux sources restent SÉPARÉES : `abusive` est
@@ -3796,6 +3831,27 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   `urgence_levee` au nom du même auteur, un seul `insert` pour les deux événements) ; les retirer ne la remet pas.
   Le dossier « Urgent » lit `urgente_le is not null`, le prédicat exact de `conversations_urgentes_idx`, hors
   archivées.
+- 🔴 **« EN ATTENTE » N'EXISTE QUE SUR UN FIL QUE L'ÉQUIPE TIENT** (`en_attente_le`, événements `mise_en_attente` et
+  `attente_levee`) : l'équipe a répondu et attend le client, et la réponse du client doit lui revenir, jamais à un robot.
+  - **L'invariant est dans les écritures.** La pose exige `control_owner = 'app_human'` dans son `where`
+    (`PgInboxStore.mettreEnAttente`), et toute bascule du fil hors de l'équipe lève le statut dans sa propre requête
+    (`setControlOwner`) : lancement exprès d'un scénario, campagne à scénario, « Rendre la main ».
+  - **Un seul point d'entrée**, `poserEnAttente` (`src/inbox/en-attente.ts`), pour la route `mettre-en-attente` et pour
+    `update_conversation` (`pending`) : il prend d'abord le fil, chez Meta compris, même si la colonne dit déjà « équipe »,
+    puis écrit. Un refus de Meta ne pose rien.
+  - 🔴 **La garde « le client vient d'écrire »** (`refusEnAttenteSql`) : l'appelant dit jusqu'où il a lu (`vuJusqua`,
+    `seen_until` pour Claude), et la pose est refusée s'il existe un message entrant plus récent (`ENTRANT_SQL`,
+    `src/inbox/origine.ts`, réaction exclue), un e-mail reçu plus récent, ou un message en cours d'écriture : une dernière
+    activité entrante toute fraîche qu'aucun message ne porte encore (`ENTRANT_EN_COURS_S`). Jugée avant la prise, puis de
+    nouveau dans l'écriture. Elle se lit sur les MESSAGES, jamais sur `last_message_at`, qu'une réaction ou une redélivrance
+    avance. Sans `vuJusqua`, aucune précondition.
+  - **Exclusif de « Traité »** : poser l'un retire l'autre dans la même requête ; archiver le lève. L'urgence, l'escalade et
+    l'e-mail sans réponse ne bougent pas. Le retirer relance le délai de reprise.
+  - **Le message du client le lève dans l'écriture qui l'enregistre** (`recordInbound` rend `attenteLevee`) : le fil reste à
+    l'équipe quel que soit le temps écoulé, et la remise pose l'escalade et ouvre une demande s'il n'y en a pas
+    (`ouvrirUneDemande`). Une réaction ne lève rien. Un e-mail reçu le lève aussi, sans poser l'escalade.
+  - Les lecteurs d'« À traiter » en héritent par le prédicat commun : la cloche, `needsReply` de l'API publique, la page
+    HubSpot et le Live Chat. ⚠️ La console ne montre le dossier et les gestes que si l'API rend le compteur et le champ.
 - 🔴 **« À TRAITER » MET LES URGENTES EN TÊTE, ET C'EST LE SEUL DOSSIER QUI CHANGE D'ORDRE** : `order by
   (urgente_le is not null) desc, last_message_at desc, id desc`, quand tous les autres gardent
   `last_message_at desc, id desc`. Le curseur de ce dossier porte donc le RANG d'urgence en tête de son tuple
@@ -3803,7 +3859,7 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   jamais relu en base : sans lui, une page qui s'arrête à la frontière entre urgentes et non urgentes reprend au
   mauvais endroit (des doublons d'un côté, un trou de l'autre), sans erreur. Absent, il vaut « non urgent ».
 - 🔴 **UN MESSAGE DU CONTACT ROUVRE, DANS L'ÉCRITURE QUI L'ENREGISTRE** (`upsertConversationByWaId`) : il
-  sort d'Archivé et retire « Traité ». Le chemin appelant décide (`rouvre: { archive, traite }`), jamais la
+  sort d'Archivé et retire « Traité » et « En attente ». Le chemin appelant décide (`rouvre: { archive, traite }`), jamais la
   dépendance partagée : un envoi automatisé ne rouvre rien. ⚠️ Une RÉACTION emoji sort d'Archivé mais ne
   retire pas « Traité » ni ne change `last_direction` (arbitrage du 2026-09-19) ; `last_direction` n'est lu
   QUE par « À traiter ». « Traité » n'est pas exclusif : la conversation reste dans « Tout ».
@@ -4025,8 +4081,8 @@ Les colonnes citées sont celles dont le comportement dépend. La forme complèt
   l'IA, ou le parcours était gelé à la réponse suivante ou au réveil de son Attente, sans une ligne au journal des
   échecs.
 - 🔴 **LE DÉLAI DE REPRISE EST UNE SEULE RÈGLE, À DEUX LECTEURS** (`repriseDue`, `src/inbox/delai-reprise.ts`) : le
-  balayage (`runControlSweep`) et la remise « personne ne suit ». Une escalade sans réponse n'est jamais échue, un
-  délai absent ou nul garde la main, un fil non daté est échu. Le délai de l'espace
+  balayage (`runControlSweep`) et la remise « personne ne suit ». Une escalade sans réponse n'est jamais échue, une
+  conversation « En attente » non plus, un délai absent ou nul garde la main, un fil non daté est échu. Le délai de l'espace
   (`tenant_settings.control_handback_seconds`) prime sur `CONTROL_HUMAN_TIMEOUT_MS`. La fenêtre de service n'en fait
   pas partie : le balayage saute une fenêtre fermée, la remise part d'un message du client, qui vient de l'ouvrir.
   Délai échu, un client qui écrit dans un fil `app_human` est donc confié TOUT DE SUITE à l'agent de Meta (s'il est
@@ -12031,7 +12087,7 @@ avec elle) garde son test de parité.
 | `src/lib/http-get.ts` | une lecture GET injectable, testable sans réseau |
 | `src/lib/heures-ouvrees.ts` -> `prochaineOuverture` | « quand est le prochain créneau ouvert ? », pour le bloc Attente et les campagnes |
 | `src/lib/heures-ouvrees.ts` -> `fenetreDeRattrapageOuverte` | « a-t-on le droit de RATTRAPER maintenant ? ». 🔴 Autre question que `business_hours_only` (l'envoi initial, côté moteur), et une semaine entièrement fermée y rend `true` : sinon ses rattrapages gèlent pour toujours |
-| `src/lib/heures-ouvrees.ts` -> `tempsOuvre`, `mesureurDeTempsOuvre`, `horairesExploitables` | « combien de temps OUVRÉ entre deux instants ? », pour le Quantitatif > Performance. Temps brut quand l'espace n'a aucun créneau exploitable, et l'appelant le dit |
+| `src/lib/heures-ouvrees.ts` -> `tempsOuvre`, `mesureurDeTempsOuvre`, `horairesExploitables` | « combien de temps OUVRÉ entre deux instants ? », pour le Quantitatif > Performance et Team performance. Temps brut quand l'espace n'a aucun créneau exploitable, et l'appelant le dit |
 | `src/lib/adresses-publiques.ts` | les adresses que le produit DISTRIBUE (`/r/`, `/m/`, `/w/`) |
 | `src/lib/lien-conversation.ts` -> `lienConversationConsole`, `cheminConversation` | l'adresse d'une conversation dans l'Inbox quand elle SORT de la console : le champ `lien_conversation` de la fiche (variables, MCP `conversation_url`, API `conversationUrl`, webhooks, export, résumé de la fiche), l'e-mail de passage à l'équipe, la tâche HubSpot, l'analyse poussée. Sur `APP_URL` (une page du FRONT, comme un lien d'e-mail ; jamais `adressesPubliques`, qui sert les adresses de l'API). 🔴 Elle porte l'espace (`&e=`) : `EspaceDuLien` (`web/components/EspaceDuLien.tsx`) bascule par `/changer-espace` avant que l'Inbox ne lise quoi que ce soit, une seule fois, et dit le refus sans recharger. `tests/lien-conversation.test.ts` refuse toute autre fabrique de `/inbox?c=` dans `src/`, hors des écrans relatifs de la console qu'il nomme |
 | `src/lib/lien-mise-en-ligne.ts` -> `lienMiseEnLigne`, `cheminMiseEnLigne` | l'adresse d'une page du oui quand elle SORT de la console : le bouton de l'e-mail du suivi après séance (`lien_correction`, `src/csm/suivi/email.ts`). Sur `APP_URL`, comme une conversation, et elle porte l'espace (`&e=`) : `EspaceDuLien` bascule avant que la page ne lise la mise en ligne. L'écran d'un outil (`ECRANS.miseEnLigne`, `src/mcp/ecran.ts`) reste relatif et sans `e` : il s'ouvre dans la session qui l'affiche |
@@ -12081,7 +12137,7 @@ avec elle) garde son test de parité.
 | `web/lib/partage/segments.ts`, `src/crm/segments.ts` -> `clauseSegment` | 🔴 les critères de segment (commandes, dépense, dernière commande, activité, pays) : clés réservées `segment_*` et opérateur `segment` dans `fieldFilters`, bornes communes à la console, au serveur et au schéma MCP, la clause SQL de chacun ; leur validation est `lireSegment` (`src/crm/contact-filters.ts`) |
 | `src/api/modele-envoi.ts` -> `modeleEnvoyable`, `numeroDEnvoi` | un modèle jugé envoyable chez Meta (et sa catégorie), et le numéro d'envoi de l'espace : `POST /v1/sends` et `prepare_campaign` |
 | `src/inbox/fil.ts` -> `creerControleDuFil` | 🔴 le contrôle du fil : les gestes qui confient, reprennent ou passent une conversation (agent de Meta, scénario, équipe), l'ordre « Meta d'abord, la colonne ensuite », les gardes (agent allumé, `only`, fil de test, parcours en attente, détenteur relu avant Meta, opérateur épargné par un démarrage du client), l'événement `message_sans_suite` et la marque d'escalade. Seul appelant de `setControlOwner`, `demanderReleaseMba`, `consommerReleaseMba` et du `release` de Meta ; `tests/fil.test.ts` exécute sa table |
-| `src/inbox/delai-reprise.ts` -> `repriseDue`, `delaiHumainMs` | 🔴 le délai de reprise d'un fil tenu, une seule règle pour le balayage (`runControlSweep`) et la remise « personne ne suit » (`remettreSiPersonneNeSuit`) : escalade sans réponse jamais échue, délai nul ou absent = jamais, fil non daté échu ; le réglage de l'espace prime sur `CONTROL_HUMAN_TIMEOUT_MS`. Sans la fenêtre de service, que seul le balayage lit ; `tests/fil-delai-reprise.test.ts` |
+| `src/inbox/delai-reprise.ts` -> `repriseDue`, `delaiHumainMs` | 🔴 le délai de reprise d'un fil tenu, une seule règle pour le balayage (`runControlSweep`) et la remise « personne ne suit » (`remettreSiPersonneNeSuit`) : escalade sans réponse et conversation « En attente » jamais échues, délai nul ou absent = jamais, fil non daté échu ; le réglage de l'espace prime sur `CONTROL_HUMAN_TIMEOUT_MS`. Sans la fenêtre de service, que seul le balayage lit ; `tests/fil-delai-reprise.test.ts` |
 | `src/mba/liste.ts` -> `creerListeDeLAgent` | 🔴 la liste de l'agent de Meta (`mba_liste`, migration 0195) : ajouter (Meta puis la ligne, défait si la ligne échoue), retirer (Meta puis la ligne, un rejeu, un 404 vaut retrait, une panne de la table lève), retirer avant un modèle sous les deux formes du numéro (`formesDuNumero`, `RetraitDeLaListeRefuse`), lire qui y est, faire sortir le moins actif quand la liste du numéro atteint le plafond de Meta (`PLAFOND_LISTE`, 20). Seul appelant des routes `allowlist` de Meta ; `tests/mba-liste.test.ts` |
 | `src/socle.ts` -> `construireSocle` | 🔴 ce que l'API et le worker doivent construire À L'IDENTIQUE : les dépôts communs, le dépôt de contacts décoré (un opt-out écrit par l'un ou l'autre processus est annoncé et signalé), la pile d'envoi Meta et ses freins, la clé de modèle par espace (avec son signalement d'échec de déchiffrement), le résolveur e-mail, le numéro de l'espace en cache, le contrôle du fil, le runtime de scénario. Il reçoit le pool, la file et la configuration : chaque processus garde son pool, sa file et ses caches. `tests/socle.test.ts` le construit contre un faux pool et une fausse file |
 | `src/stats/cost.ts` -> `chiffrer`, `chiffrerVolume`, `round2` | « chiffrable ou pourquoi pas », pour une catégorie ou un volume ; `round2`, l'arrondi au centime des coûts |
