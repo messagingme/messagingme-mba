@@ -135,6 +135,12 @@ export function libelleEvenement(e: EvenementConversation, t: T): string {
       return t('Marquée urgente', 'Marked as urgent');
     case 'urgence_levee':
       return t('Urgence levée', 'No longer urgent');
+    // « En attente » (0399). L'origine dit qui, ou la cause quand personne ne l'a fait (« message du contact », le
+    // scénario qui a repris le fil) ; une attente levée par « Traité » ou l'archivage porte l'auteur de ce geste.
+    case 'mise_en_attente':
+      return t('Mise en attente', 'Marked as pending');
+    case 'attente_levee':
+      return t('Plus en attente', 'No longer pending');
     // RC6 : le bloc « Envoyer au MBA » a trouvé l'agent de Meta éteint ; la cause nomme le scénario, la bascule vers
     // l'équipe suit sur sa propre ligne.
     case 'mba_indisponible':

@@ -3,6 +3,7 @@ import {
   CAUSE_AMORCAGE, CLE_REPLI_DETAIL, ecrireRepliDetail, libelleEvenement, lireDetail, lireRepliDetail,
   origineEvenement, type EvenementConversation,
 } from './inbox-detail';
+import { TYPES_EVENEMENT } from './partage/evenements-conversation';
 
 const fr = (f: string): string => f;
 
@@ -81,11 +82,21 @@ describe('les phrases de la frise', () => {
 
   it('chaque type a sa phrase, dans les deux langues', () => {
     const en = (_f: string, e?: string): string => e ?? '';
-    for (const type of ['assignee', 'desassignee', 'prise_mba', 'rendue_mba', 'passee_par_mba', 'traitee', 'non_traitee',
-      'archivee', 'desarchivee', 'signalee', 'designalee', 'rouverte', 'escaladee', 'rendue_scenario', 'sortie_agent',
-      'urgente', 'urgence_levee', 'mba_indisponible'] as const) {
+    // La liste PARTAGÉE elle-même, jamais une copie : celle qui était écrite ici avait deux types de retard.
+    for (const type of TYPES_EVENEMENT) {
       expect(libelleEvenement(ev({ type }), fr), type).not.toBe('');
       expect(libelleEvenement(ev({ type }), en), type).not.toBe('');
+    }
+  });
+
+  it('« En attente » (0399) : mise en attente par un collaborateur, levée par lui ou par le message du contact', () => {
+    expect(libelleEvenement(ev({ type: 'mise_en_attente', acteur: { nom: 'Marie' } }), fr)).toBe('Mise en attente');
+    expect(libelleEvenement(ev({ type: 'attente_levee' }), fr)).toBe('Plus en attente');
+    // Levée par le client : personne ne l'a fait, la cause le dit, et surtout pas « ancien collaborateur ».
+    expect(origineEvenement(ev({ type: 'attente_levee', acteur: null, cause: 'message du contact' }), fr)).toBe('message du contact');
+    // Les deux types passent la validation : sinon la frise les perdrait sans rien dire.
+    for (const type of ['mise_en_attente', 'attente_levee'] as const) {
+      expect(lireDetail({ ...DETAIL, historique: [{ ...DETAIL.historique[0]!, type }] })?.historique).toHaveLength(1);
     }
   });
 

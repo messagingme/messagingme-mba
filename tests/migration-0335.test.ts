@@ -19,13 +19,13 @@ describe('migration 0335', () => {
     expect(instructions[0]).toBe("set local lock_timeout = '5s'");
   });
 
-  it('🔴 le CHECK de la frise reposé sous son nom, NOT VALID, avec affectee_groupe en dernier : le miroir EXACT de TYPES_EVENEMENT', () => {
+  it('🔴 le CHECK de la frise reposé sous son nom, NOT VALID, avec affectee_groupe en dernier : le miroir de TYPES_EVENEMENT moins ce que 0399 a ajouté', () => {
     expect(instructions).toContain('alter table conversation_evenements drop constraint if exists conversation_evenements_type_check');
     const pose = instructions.find((i) => i.startsWith('alter table conversation_evenements add constraint conversation_evenements_type_check'));
     expect(pose).toBeDefined();
     expect(pose).toMatch(/not valid$/);
     const types = [...(pose ?? '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect(types).toEqual([...TYPES_EVENEMENT]);
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => t !== 'mise_en_attente' && t !== 'attente_levee'));
     expect(types.at(-1)).toBe('affectee_groupe');
   });
 

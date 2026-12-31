@@ -92,7 +92,7 @@ describe('migration 0217', () => {
     const types = [...pose.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
     // 0232 le repose avec `action_agent` en dernier (`tests/migration-0232.test.ts`), puis 0335 avec `affectee_groupe` :
     // 0217 garde la liste d'alors.
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => t !== 'action_agent' && t !== 'affectee_groupe'));
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['action_agent', 'affectee_groupe', 'mise_en_attente', 'attente_levee'].includes(t)));
     expect(types.at(-1)).toBe('mba_indisponible');
   });
 

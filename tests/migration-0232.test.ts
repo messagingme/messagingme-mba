@@ -34,13 +34,13 @@ describe('migration 0232', () => {
     }
   });
 
-  it('🔴 le CHECK de la frise reposé sous son nom, avec action_agent en dernier : le miroir de TYPES_EVENEMENT moins ce que 0335 a ajouté', () => {
+  it('🔴 le CHECK de la frise reposé sous son nom, avec action_agent en dernier : le miroir de TYPES_EVENEMENT moins ce que 0335 et 0399 ont ajouté', () => {
     expect(instructions).toContain('alter table conversation_evenements drop constraint if exists conversation_evenements_type_check');
     const pose = instructions.find((i) => i.startsWith('alter table conversation_evenements add constraint conversation_evenements_type_check'));
     expect(pose).toBeDefined();
     const types = [...(pose ?? '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
     // 0335 (groupes de l'Inbox) le repose avec `affectee_groupe` en dernier (`tests/migration-0335.test.ts`).
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => t !== 'affectee_groupe'));
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['affectee_groupe', 'mise_en_attente', 'attente_levee'].includes(t)));
     expect(types.at(-1)).toBe('action_agent');
   });
 });

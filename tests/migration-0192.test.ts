@@ -31,7 +31,7 @@ describe('migration 0192', () => {
     const m = /check \(type in \(([^)]*)\)\)/.exec(code);
     expect(m, 'le CHECK des types est introuvable').not.toBeNull();
     const types = [...(m?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((x) => x[1]);
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['escaladee', 'rendue_scenario', 'sortie_agent', 'urgente', 'urgence_levee', 'mba_indisponible', 'action_agent', 'affectee_groupe'].includes(t)));
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['escaladee', 'rendue_scenario', 'sortie_agent', 'urgente', 'urgence_levee', 'mba_indisponible', 'action_agent', 'affectee_groupe', 'mise_en_attente', 'attente_levee'].includes(t)));
   });
 
   it('l’index sert la seule lecture : une conversation, du plus récent au plus ancien', () => {

@@ -50,7 +50,7 @@ describe('migration 0216', () => {
     const pose = instructions[i + 1] ?? '';
     expect(pose).toMatch(/^alter table conversation_evenements add constraint conversation_evenements_type_check check \(type in \(/);
     const types = [...pose.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['mba_indisponible', 'action_agent', 'affectee_groupe'].includes(t)));
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['mba_indisponible', 'action_agent', 'affectee_groupe', 'mise_en_attente', 'attente_levee'].includes(t)));
     // Et 0209 en reste le préfixe : rien n'a été retiré.
     expect(types.slice(-2)).toEqual(['urgente', 'urgence_levee']);
   });

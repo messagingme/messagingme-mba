@@ -26,7 +26,7 @@ describe('migration 0194', () => {
     const pose = instructions.find((i) => i.includes('add constraint conversation_evenements_type_check'));
     expect(pose, 'la pose du CHECK est introuvable').toBeDefined();
     const types = [...(pose ?? '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['sortie_agent', 'urgente', 'urgence_levee', 'mba_indisponible', 'action_agent', 'affectee_groupe'].includes(t)));
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['sortie_agent', 'urgente', 'urgence_levee', 'mba_indisponible', 'action_agent', 'affectee_groupe', 'mise_en_attente', 'attente_levee'].includes(t)));
   });
 
   it('🔴 elle retire le CHECK sous le nom que 0192 a posé, juste avant de reposer le sien, et rien d’autre', () => {

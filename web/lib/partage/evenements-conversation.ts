@@ -6,8 +6,8 @@
  */
 
 /**
- * Les types, dans l'ordre du cadrage. Miroir du CHECK en vigueur, celui de 0232, tenu par
- * `tests/migration-0232.test.ts` ; les douze premiers sont ceux de 0192, les deux suivants ceux de 0194.
+ * Les types, dans l'ordre du cadrage. Miroir du CHECK en vigueur, celui de 0399, tenu par
+ * `tests/migration-0399.test.ts` ; les douze premiers sont ceux de 0192, les deux suivants ceux de 0194.
  *
  * Les deux derniers (0194) datent ce que le Quantitatif > Performance mesure : `escaladee`, une demande s'ouvre pour
  * l'équipe, soit qu'un robot lui passe la main (un scénario ou un agent IA, drapeau d'escalade ou non, et la réponse à
@@ -37,6 +37,10 @@ export const TYPES_EVENEMENT = [
   // 0335 (groupes, lot 2) : la conversation envoyée à un groupe, qui la garde (règle « aucune », ou aucun agent éligible).
   // Une distribution à un agent écrit l'`assignee` habituel, son groupe dans `groupe`.
   'affectee_groupe',
+  // 0399 (« En attente ») : un collaborateur met la conversation en attente, et elle en sort (le contact a écrit, elle
+  // est marquée « Traité » ou archivée, quelqu'un retire le statut, ou le fil quitte l'équipe). Aucun des deux n'ouvre ni
+  // ne ferme de demande : Quantitatif > Team performance en tire les attentes d'une prise en charge.
+  'mise_en_attente', 'attente_levee',
 ] as const;
 export type TypeEvenement = (typeof TYPES_EVENEMENT)[number];
 

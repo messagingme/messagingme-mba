@@ -64,7 +64,7 @@ describe('migration 0209', () => {
     const pose = instructions[i + 1] ?? '';
     expect(pose).toMatch(/^alter table conversation_evenements add constraint conversation_evenements_type_check check \(type in \(/);
     const types = [...pose.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
-    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['urgente', 'urgence_levee', 'mba_indisponible', 'action_agent', 'affectee_groupe'].includes(t)));
+    expect(types).toEqual(TYPES_EVENEMENT.filter((t) => !['urgente', 'urgence_levee', 'mba_indisponible', 'action_agent', 'affectee_groupe', 'mise_en_attente', 'attente_levee'].includes(t)));
   });
 
   it('la table des alertes : une ligne par espace et par jour, la clé primaire EST la garde du « une par jour »', () => {
