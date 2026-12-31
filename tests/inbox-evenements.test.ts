@@ -83,6 +83,17 @@ describe('chaque écriture de l’Inbox porte son événement dans sa propre req
     expect(compte(c, 'insert into conversation_evenements'), 'un événement par requête, dans la requête').toBe(requetes);
   });
 
+  it('🔴 la suppression d’un membre libère ses conversations et le dit, dans une seule requête de SA transaction', () => {
+    const c = corps('async libererDuCompteSupprime(');
+    expect(compte(c, 'q.query')).toBe(1);
+    expect(compte(c, 'insert into conversation_evenements')).toBe(1);
+    // Jamais par une autre connexion : l'annulation d'une suppression refusée doit tout annuler.
+    expect(c.slice(0, c.indexOf('\n  }\n'))).not.toContain('this.pool');
+    const suppression = readFileSync(resolve(__dirname, '../src/user/store.pg.ts'), 'utf8');
+    expect(suppression.indexOf('.libererDuCompteSupprime(client,')).toBeGreaterThan(-1);
+    expect(suppression.indexOf('.libererDuCompteSupprime(client,')).toBeLessThan(suppression.indexOf('delete from users'));
+  });
+
   it('« Archivé » et « Traité » passent par le même rangement, qui écrit l’événement', () => {
     expect(corps('async archiverConversation(')).toContain('this.basculerRangement(');
     expect(corps('async marquerTraitee(')).toContain('this.basculerRangement(');

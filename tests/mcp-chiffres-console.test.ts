@@ -11,14 +11,15 @@ import type { ErrorBreakdownRow, TemplateBreakdownRow } from '../src/stats/store
 import type { PricingSummary } from '../src/meta/pricing';
 import type { ErreurLivraison } from '../src/ops/erreurs-livraison.pg';
 import type { Performance } from '../src/stats/performance';
+import type { ChiffresEquipe, PerformanceEquipe } from '../src/stats/equipe';
 import type { RoiVentes } from '../src/shopify/roi';
 import type { JoignabiliteShopify } from '../web/lib/partage/joignabilite-shopify';
 import type { AuditEntry } from '../src/audit/store.pg';
 
 /**
  * LES CHIFFRES DU RESTE DE LA CONSOLE DEPUIS CLAUDE (lot 1 du CSM virtuel, B10, livraison 7f-1) : les statistiques par
- * modèle, les échecs par code et leurs contacts, la performance de l'équipe, le ROI, la joignabilité des commandes, le
- * journal d'audit. Sept lectures, par les MÊMES fonctions que leurs routes (`statistiquesDesModeles`, `contactsDuCode`,
+ * modèle, les échecs par code et leurs contacts, la performance de l'équipe, celle de chaque personne affectée, le ROI, la joignabilité
+ * des commandes, le journal d'audit. Huit lectures, par les MÊMES fonctions que leurs routes (`statistiquesDesModeles`, `contactsDuCode`,
  * `lireJournalAudit`, et les lectures du câblage), sur le MÊME câblage (`chiffres.route`, `compte.journal`). Les routes
  * elles-mêmes ont leurs tests, inchangés : `tests/http-stats-settings.test.ts` et `tests/contacts-purge-audit.test.ts`.
  * 🔴 Le journal d'audit, au nom d'une personne seulement (rouge de la relecture) : ses détails gardent l'adresse entière
@@ -35,8 +36,8 @@ const DU = '2026-09-28';
 const AU = '2026-10-11';
 const PERIODE = { du: DU, au: AU };
 const NOMS = [
-  'get_template_stats', 'get_error_stats', 'list_error_contacts', 'get_team_performance', 'get_roi_stats',
-  'get_reachability_stats', 'get_audit_log',
+  'get_template_stats', 'get_error_stats', 'list_error_contacts', 'get_team_performance', 'get_assignment_performance',
+  'get_roi_stats', 'get_reachability_stats', 'get_audit_log',
 ];
 const outil = (nom: string) => OUTILS.find((o) => o.nom === nom)!;
 
@@ -75,6 +76,23 @@ const PERF: Performance = {
 const PERF_VIDE: Performance = {
   ...PERF, mesureDepuis: null, mode: 'brut', reponse: { mediane: null, p90: null, n: 0 }, resolution: { mediane: null, p90: null, n: 0 },
   demandes: 0, resolues: 0, resoluesSansReponse: 0, ouvertes: 0, plusAncienneOuverte: null, parJour: [], parCollaborateur: [],
+};
+const MESURE_VIDE = { moyenne: null, mediane: null, n: 0 };
+const CHIFFRES: ChiffresEquipe = {
+  affectees: 9, prises: 8, revenues: 2, closes: 3, closesSansReponse: 1, sansCloture: 2, enCoursDeLaPeriode: 2, enCours: 4, enAttente: 1,
+  reponse: { moyenne: 90_000, mediane: 60_000, n: 6 }, clotureBrute: { moyenne: 7_200_000, mediane: 3_600_000, n: 3 },
+  clotureHorsAttente: { moyenne: 3_600_000, mediane: 1_800_000, n: 3 },
+};
+const CHIFFRES_VIDES: ChiffresEquipe = {
+  affectees: 0, prises: 0, revenues: 0, closes: 0, closesSansReponse: 0, sansCloture: 0, enCoursDeLaPeriode: 0, enCours: 0, enAttente: 0,
+  reponse: MESURE_VIDE, clotureBrute: MESURE_VIDE, clotureHorsAttente: MESURE_VIDE,
+};
+const EQUIPE: PerformanceEquipe = {
+  mesureDepuis: '2026-09-29T00:00:00.000Z', mode: 'ouvre', fuseau: 'Europe/Paris', total: CHIFFRES,
+  parPersonne: [
+    { qui: { genre: 'collaborateur', userId: 'u1', nom: 'Camille' }, ...CHIFFRES },
+    { qui: { genre: 'ancien' }, ...CHIFFRES_VIDES, affectees: 1 },
+  ],
 };
 /** Le ROI d'une période : une série dense, le chiffre cumulé de 10 en 10 (du texte), le coût de 1 en 1. */
 function roi(range: DateRange, vide: boolean): RoiVentes {
@@ -155,6 +173,10 @@ function monter(o: { contacts?: number; erreurs?: ErrorBreakdownRow[]; entrees?:
       appels.push({ quoi: 'performance', tenant, range });
       return dans(tenant, PERF, PERF_VIDE);
     },
+    getEquipe: async (tenant: string, range: DateRange) => {
+      appels.push({ quoi: 'equipe', tenant, range });
+      return dans(tenant, EQUIPE, { ...EQUIPE, total: CHIFFRES_VIDES, parPersonne: [] });
+    },
     getRoiVentes: async (tenant: string, range: DateRange) => {
       appels.push({ quoi: 'roi', tenant, range });
       return roi(range, tenant !== T);
@@ -168,12 +190,12 @@ function monter(o: { contacts?: number; erreurs?: ErrorBreakdownRow[]; entrees?:
   return { deps, appels };
 }
 
-/** Un appel d'outil, au nom d'une personne : les six chiffres l'ignorent, le journal d'audit l'exige. */
+/** Un appel d'outil, au nom d'une personne : les sept chiffres l'ignorent, le journal d'audit l'exige. */
 const appeler = (deps: DepsMcp, nom: string, args: Record<string, unknown> = {}, tenant = T) =>
   outil(nom).executer(deps, tenant, args, PERSONNE) as Promise<Record<string, any>>;
 
 describe('les chiffres du reste de la console depuis Claude (CSM, B10, livraison 7f-1)', () => {
-  it('🔴 sept lectures : six sans personne exigée, qu’une clé mcp:read voit ; le journal d’audit, au nom d’une personne seulement', () => {
+  it('🔴 huit lectures : sept sans personne exigée, qu’une clé mcp:read voit ; le journal d’audit, au nom d’une personne seulement', () => {
     const parCle = outilsPour({ scopes: ['mcp:read'], personne: null }).map((o) => o.nom);
     const parPersonne = outilsPour({ scopes: ['mcp:read'], personne: PERSONNE }).map((o) => o.nom);
     for (const nom of NOMS) {
@@ -190,7 +212,7 @@ describe('les chiffres du reste de la console depuis Claude (CSM, B10, livraison
     expect(parCle).not.toContain('get_audit_log');
     expect(Object.fromEntries(NOMS.map((n) => [n, outil(n).fonction]))).toEqual({
       get_template_stats: 'console', get_error_stats: 'console', list_error_contacts: 'console', get_team_performance: 'statistiques',
-      get_roi_stats: 'statistiques', get_reachability_stats: 'statistiques', get_audit_log: 'console',
+      get_assignment_performance: 'statistiques', get_roi_stats: 'statistiques', get_reachability_stats: 'statistiques', get_audit_log: 'console',
     });
   });
 
@@ -383,7 +405,7 @@ describe('list_error_contacts : les contacts touchés par un code', () => {
   });
 });
 
-describe('get_team_performance, get_roi_stats et get_reachability_stats', () => {
+describe('get_team_performance, get_assignment_performance, get_roi_stats et get_reachability_stats', () => {
   it('🔴 la performance de l’équipe : les chiffres de la route, en millisecondes, par jour et par membre', async () => {
     const { deps, appels } = monter();
     expect(await appeler(deps, 'get_team_performance', PERIODE)).toMatchObject({
@@ -399,6 +421,33 @@ describe('get_team_performance, get_roi_stats et get_reachability_stats', () => 
       ],
     });
     expect(appels).toEqual([{ quoi: 'performance', tenant: T, range: { from: DU, to: AU } }]);
+  });
+
+  it('🔴 la performance par personne affectée : les chiffres de la route, les deux temps de clôture, l’inconnu à null', async () => {
+    const { deps, appels } = monter();
+    const vide = { moyenne_ms: null, mediane_ms: null, mesures: 0 };
+    const chiffres = {
+      affectees: 9, prises: 8, revenues: 2, closes: 3, closes_sans_reponse: 1, sans_cloture: 2, en_cours_de_la_periode: 2, en_cours: 4, en_attente: 1,
+      reponse: { moyenne_ms: 90_000, mediane_ms: 60_000, mesures: 6 },
+      cloture_brute: { moyenne_ms: 7_200_000, mediane_ms: 3_600_000, mesures: 3 },
+      cloture_hors_attente: { moyenne_ms: 3_600_000, mediane_ms: 1_800_000, mesures: 3 },
+    };
+    const { a_savoir, ...r } = await appeler(deps, 'get_assignment_performance', PERIODE);
+    expect(r).toEqual({
+      periode: { du: DU, au: AU, fuseau: 'Europe/Paris' }, mode: 'ouvre', fuseau_de_l_espace: 'Europe/Paris',
+      mesure_depuis: '2026-09-29T00:00:00.000Z', total: chiffres,
+      par_personne: [
+        { genre: 'collaborateur', user_id: 'u1', nom: 'Camille', ...chiffres },
+        {
+          genre: 'ancien', affectees: 1, prises: 0, revenues: 0, closes: 0, closes_sans_reponse: 0, sans_cloture: 0,
+          en_cours_de_la_periode: 0, en_cours: 0, en_attente: 0, reponse: vide, cloture_brute: vide, cloture_hors_attente: vide,
+        },
+      ],
+    });
+    // Comment on compte : les deux temps de clôture, et ce que « affectées » ne recoupe pas.
+    expect(a_savoir.join(' ')).toMatch(/cloture_hors_attente/);
+    expect(a_savoir.join(' ')).toMatch(/affectees/);
+    expect(appels).toEqual([{ quoi: 'equipe', tenant: T, range: { from: DU, to: AU } }]);
   });
 
   it('🔴 le ROI : les montants de la route, les sources avec leur automation, et la série au dernier jour de chaque maille', async () => {

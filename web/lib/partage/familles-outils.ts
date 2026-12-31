@@ -66,8 +66,8 @@ export const FAMILLES_OUTILS: ReadonlyArray<{ readonly titre: { readonly fr: str
     outils: [
       'get_message_stats', 'get_campaign_stats', 'get_ai_stats', 'get_revenue_stats',
       // Les chiffres du reste de la console (B10, livraison 7f-1), le journal d'audit compris.
-      'get_template_stats', 'get_error_stats', 'list_error_contacts', 'get_team_performance', 'get_roi_stats',
-      'get_reachability_stats', 'get_audit_log',
+      'get_template_stats', 'get_error_stats', 'list_error_contacts', 'get_team_performance', 'get_assignment_performance',
+      'get_roi_stats', 'get_reachability_stats', 'get_audit_log',
       // Les compteurs d'un scénario et Mes tableaux (lot 7 du CSM, livraison 7.12).
       'get_scenario_stats', 'list_scenario_reports', 'create_scenario_report', 'update_scenario_report', 'delete_scenario_report',
     ],

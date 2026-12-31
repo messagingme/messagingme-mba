@@ -7,6 +7,7 @@ import { resolveTenantCode } from '../ids/tenant-code';
 import { sha256Hex } from '../lib/signature';
 import { alignerSiAgence } from '../agences/membres.pg';
 import { alignerSiCompte } from '../comptes/equipe.pg';
+import { PgInboxStore } from '../inbox/store.pg';
 import { OCCUPE_UNE_PLACE_SQL, PERSONNE_SQL, PERSONNES_COMPTEES_SQL, verifierPlaceMembre, type LimitesMembres, type RangMembre } from '../offres/membres';
 import type { ConfirmationInscription, DemandeInscription, EspaceAConfirmer } from './inscriptions';
 import type { AcceptationInvitation, ApercuInvitation } from './invitations';
@@ -864,7 +865,8 @@ export class PgUserStore {
    * `on delete set null` ne suffit pas quand la table porte un CHECK sur la colonne mise à null : le consentement
    * d'un outil (`agent_tool_consommateurs`) exige `actif = false or active_par is not null`, et le `set null`
    * ferait échouer tout le delete en 23514. Les consentements de ce compte sont donc éteints d'abord, dans la même
-   * transaction ; un admin les réactive depuis l'onglet Outils.
+   * transaction ; un admin les réactive depuis l'onglet Outils. Ses conversations aussi sont libérées d'abord : le
+   * `set null` ne le dirait pas à leur journal.
    */
   async deleteUser(tenantId: string, userId: string): Promise<UserMutation> {
     const tenu = await this.tenuPar(tenantId, userId);
@@ -885,6 +887,7 @@ export class PgUserStore {
           where tenant_id = $2 and autonome_par = $1 and autonome`,
         [userId, tenantId],
       );
+      await new PgInboxStore(this.pool).libererDuCompteSupprime(client, tenantId, userId);
       const del = await client.query(
         `delete from users
            where id = $1 and tenant_id = $2

@@ -319,6 +319,30 @@ describe('stats route', () => {
     await a.close();
   });
 
+  it('GET /stats/equipe : la plage de la requête, l’espace du jeton, et les gardes de Performance', async () => {
+    const vus: Array<[string, unknown]> = [];
+    const rien = { moyenne: null, mediane: null, n: 0 };
+    const chiffres = {
+      affectees: 3, prises: 2, revenues: 1, closes: 0, closesSansReponse: 0, sansCloture: 0, enCoursDeLaPeriode: 2, enCours: 2, enAttente: 0,
+      reponse: { moyenne: 90_000, mediane: 60_000, n: 2 }, clotureBrute: rien, clotureHorsAttente: rien,
+    };
+    const equipe = {
+      mesureDepuis: '2026-09-30T08:00:00.000Z', mode: 'ouvre' as const, fuseau: 'Europe/Paris', total: chiffres,
+      parPersonne: [{ qui: { genre: 'collaborateur' as const, userId: 'u1', nom: 'Marie' }, ...chiffres }],
+    };
+    const a = app({ stats: { getEquipe: async (t, r) => { vus.push([t, r]); return equipe; } } });
+    const ok = await a.inject({ method: 'GET', url: '/tenants/t1/stats/equipe?from=2026-09-01&to=2026-09-10', ...h(adminTok) });
+    expect(ok.statusCode).toBe(200);
+    expect(vus).toEqual([['t1', { from: '2026-09-01', to: '2026-09-10' }]]);
+    // Un chiffre inconnu voyage en `null`, jamais en zéro.
+    expect(ok.json()).toEqual(equipe);
+    expect((await a.inject({ method: 'GET', url: '/tenants/t1/stats/equipe?days=30', ...h(agentTok) })).statusCode).toBe(403);
+    expect((await a.inject({ method: 'GET', url: '/tenants/AUTRE/stats/equipe?days=30', ...h(adminTok) })).statusCode).toBe(403);
+    expect((await a.inject({ method: 'GET', url: '/tenants/t1/stats/equipe?from=2026-01-10&to=2026-01-01', ...h(adminTok) })).statusCode).toBe(400);
+    expect(vus).toHaveLength(1);
+    await a.close();
+  });
+
   it('GET /stats/ventes : le chiffre d’affaires attribué de la période, tel que la lecture le rend (plan 2026-10-30)', async () => {
     const vus: Array<[string, unknown]> = [];
     const chiffre = {

@@ -508,6 +508,7 @@ export const ADRESSES: Readonly<Record<string, Decision>> = {
   'GET /stats/cost/messages': outil('get_message_stats'),
   'GET /stats/cost/ia': outil('get_ai_stats'),
   'GET /stats/performance': outil('get_team_performance'),
+  'GET /stats/equipe': outil('get_assignment_performance'),
   'GET /stats/ventes': outil('get_revenue_stats'),
   'GET /stats/roi': outil('get_roi_stats'),
   'GET /stats/joignabilite': outil('get_reachability_stats'),

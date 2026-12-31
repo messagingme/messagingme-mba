@@ -311,6 +311,8 @@ const PARTAGE_DES_STATISTIQUES: Record<string, Fonction | null> = {
   // Le Pro, le quantitatif : l'entonnoir, la page Performance (temps de réponse de l'équipe), les coûts détaillés.
   '/stats/campaign-funnel': 'statistiques',
   '/stats/performance': 'statistiques',
+  // Team performance (cadrage du 2026-12-31) : le traitement des conversations affectées, comme Performance.
+  '/stats/equipe': 'statistiques',
   // Quantitatif > Shopify, le chiffre d'affaires attribué (plan 2026-10-30) : formule Pro, comme ses voisines. En Free,
   // l'outil MCP `get_revenue_stats`, ouvert à toutes les offres, le lit.
   '/stats/ventes': 'statistiques',

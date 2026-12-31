@@ -171,14 +171,19 @@ export function centile(valeurs: readonly number[], p: number): number | null {
 
 const centiles = (valeurs: readonly number[]): Centiles => ({ mediane: centile(valeurs, 0.5), p90: centile(valeurs, 0.9), n: valeurs.length });
 
-/** La clé d'une ligne du tableau par collaborateur. */
-function cleDe(q: Qui): string {
+/** La clé d'une ligne du tableau par collaborateur (Team performance, `src/stats/equipe.ts`, range ses lignes pareil). */
+export function cleDe(q: Qui): string {
   return q.genre === 'collaborateur' ? `u:${q.userId}` : q.genre;
 }
 
 /** Les collaborateurs par nom, puis les anciens, puis l'automatique : ce qu'un responsable cherche d'abord. */
 function rang(q: Qui): number {
   return q.genre === 'collaborateur' ? 0 : q.genre === 'ancien' ? 1 : 2;
+}
+
+/** L'ordre des lignes : `rang`, puis le nom. */
+export function comparerQui(a: Qui, b: Qui): number {
+  return rang(a) - rang(b) || (a.genre === 'collaborateur' && b.genre === 'collaborateur' ? a.nom.localeCompare(b.nom, 'fr') : 0);
 }
 
 /**
@@ -264,8 +269,7 @@ export function calculerPerformance(
         jour, demandes: v.demandes, reponseMediane: centile(v.reponses, 0.5), resolutionMediane: centile(v.resolutions, 0.5),
       })),
     parCollaborateur: [...parQui.values()]
-      .sort((a, b) => rang(a.qui) - rang(b.qui)
-        || (a.qui.genre === 'collaborateur' && b.qui.genre === 'collaborateur' ? a.qui.nom.localeCompare(b.qui.nom, 'fr') : 0))
+      .sort((a, b) => comparerQui(a.qui, b.qui))
       .map((l) => ({
         qui: l.qui,
         reponses: l.reponses.length,

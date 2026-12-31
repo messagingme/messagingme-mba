@@ -15,7 +15,7 @@ export const MIGRATION_DES_DEMANDES = '0194_evenements_demandes.sql';
  * n'appelle pas de réponse, et lancerait le chrono d'une équipe que personne n'a sollicitée). `is distinct from` :
  * un type nul reste un message.
  */
-const ENTRANT_SQL = `(m.direction = 'in' and m.type is distinct from 'reaction')`;
+export const ENTRANT_SQL = `(m.direction = 'in' and m.type is distinct from 'reaction')`;
 
 /**
  * Un message qui dit à qui est la balle, alias `m` : un entrant (`ENTRANT_SQL`), un modèle sortant, une réponse de
@@ -24,7 +24,7 @@ const ENTRANT_SQL = `(m.direction = 'in' and m.type is distinct from 'reaction')
  * client. Les réponses d'un robot (scénario, agent IA, agent de Meta), modèles à part, ne comptent pas : un robot qui
  * répond ne rend pas la balle au client. Le début d'une demande se lit dessus (`src/stats/performance.ts`).
  */
-const MESSAGE_SIGNIFICATIF_SQL = `(${ENTRANT_SQL} or (m.direction = 'out' and (m.type = 'template' or m.origin = 'campagne' or ${REPONSE_DE_L_EQUIPE_SQL})))`;
+export const MESSAGE_SIGNIFICATIF_SQL = `(${ENTRANT_SQL} or (m.direction = 'out' and (m.type = 'template' or m.origin = 'campagne' or ${REPONSE_DE_L_EQUIPE_SQL})))`;
 
 interface LigneDemande {
   conversation_id: string;

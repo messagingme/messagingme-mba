@@ -2027,6 +2027,27 @@ export class PgInboxStore implements InboxStore {
   }
 
   /**
+   * Libère toutes les conversations d'un membre dont le compte va être supprimé, avec leur `desassignee`, dans la
+   * transaction de l'appelant (`PgUserStore.deleteUser`) : une suppression refusée annule tout.
+   *
+   * 🔴 AVANT le `delete` : la clé étrangère viderait `assigned_to` sans rien écrire au journal, et l'intervalle
+   * d'affectation resterait ouvert au nom d'un ancien collaborateur (Team performance, `src/stats/equipe.pg.ts`). Les
+   * verrous se prennent dans l'ordre d'une affectation, la conversation puis le membre.
+   */
+  async libererDuCompteSupprime(q: Pick<PoolClient, 'query'>, tenantId: string, userId: string): Promise<void> {
+    await q.query(
+      `with maj as (
+         update conversations set assigned_to = null, assigned_group = null, assigned_at = null, assigned_by = null
+          where tenant_id = $1 and assigned_to = $2::uuid
+         returning id
+       )
+       insert into conversation_evenements (tenant_id, conversation_id, type, cible_id, cause)
+       select $1, maj.id, 'desassignee', $2::uuid, $3::text from maj`,
+      [tenantId, userId, automatique('compte supprimé')],
+    );
+  }
+
+  /**
    * Prend une conversation du pot commun : l'affecte à `userId` seulement si elle n'est à personne.
    * `assigned_to is null` est dans le `where` : deux agents qui cliquent ensemble ne peuvent pas se la prendre
    * l'un à l'autre. `assigned_by` vaut l'agent lui-même (prise), distinct d'une distribution ou d'un routage

@@ -29,6 +29,7 @@ export const CATALOGUE_MCP = {
   get_error_stats: { scope: 'mcp:read' },
   list_error_contacts: { scope: 'mcp:read' },
   get_team_performance: { scope: 'mcp:read' },
+  get_assignment_performance: { scope: 'mcp:read' },
   get_roi_stats: { scope: 'mcp:read' },
   get_reachability_stats: { scope: 'mcp:read' },
   get_audit_log: { scope: 'mcp:read', exigePersonne: true },

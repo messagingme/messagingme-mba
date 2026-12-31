@@ -1491,7 +1491,7 @@ const FONCTION_DES_OUTILS: Readonly<Record<string, string>> = {
   // statistiques par modèle, les échecs par code et le journal d'audit, la console (fermée en Free) ; la performance, le ROI
   // et la joignabilité, les statistiques.
   get_template_stats: 'console', get_error_stats: 'console', list_error_contacts: 'console', get_audit_log: 'console',
-  get_team_performance: 'statistiques', get_roi_stats: 'statistiques', get_reachability_stats: 'statistiques',
+  get_team_performance: 'statistiques', get_assignment_performance: 'statistiques', get_roi_stats: 'statistiques', get_reachability_stats: 'statistiques',
   // Les campagnes depuis l'assistant (2026-10-20) : la fonction qui garde les campagnes de la console.
   find_contacts: 'console', tag_contacts: 'console', prepare_campaign: 'console', launch_campaign: 'console',
   // Les freins et la reprise (2026-10-22) : la même offre que le lancement, comme dans la console.

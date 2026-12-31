@@ -9,6 +9,7 @@ import type { CoutMessages } from '../stats/cout-messages';
 import type { CoutIa } from '../stats/cout-ia';
 import type { CoutParPub } from '../pubs/publicites.pg';
 import type { Performance } from '../stats/performance';
+import type { PerformanceEquipe } from '../stats/equipe';
 import type { ChiffreVentes } from '../shopify/chiffre';
 import type { RoiVentes } from '../shopify/roi';
 import type { JoignabiliteShopify } from '../../web/lib/partage/joignabilite-shopify';
@@ -87,6 +88,11 @@ export interface StatsRouteDeps {
    * (`src/stats/performance.ts`), qui dit ce qu'est une demande et comment ses durées se comptent.
    */
   getPerformance(tenantId: string, range: DateRange): Promise<Performance>;
+  /**
+   * Comment chaque personne traite les conversations qu'on lui affecte (Quantitatif > Team performance) : `lireEquipe`
+   * (`src/stats/equipe.ts`), la MÊME lecture que l'outil MCP `get_assignment_performance`.
+   */
+  getEquipe(tenantId: string, range: DateRange): Promise<PerformanceEquipe>;
   /**
    * Le chiffre d'affaires attribué (Quantitatif > Shopify, plan 2026-10-30) : `chiffreVentes` (`src/shopify/chiffre.ts`),
    * la MÊME lecture que l'outil MCP `get_revenue_stats` et les récupérés de la page Shopify.
@@ -376,6 +382,18 @@ export function registerStats(app: FastifyInstance, deps: StatsRouteDeps, garde:
     const r = parseRange(req.query as Record<string, unknown>);
     if ('error' in r) return reply.code(400).send({ error: r.error });
     return reply.code(200).send(await deps.getPerformance(tenant, r.range));
+  });
+
+  /**
+   * Quantitatif > Team performance : les prises en charge de la période, pour l'équipe et par personne affectée, mêmes
+   * plage et durées que Performance. Le temps de clôture part deux fois, attente comprise et déduite : l'écran choisit
+   * sans rappeler la route.
+   */
+  app.get('/tenants/:tenantId/stats/equipe', opts, async (req, reply) => {
+    const tenant = espaceVerifie(req);
+    const r = parseRange(req.query as Record<string, unknown>);
+    if ('error' in r) return reply.code(400).send({ error: r.error });
+    return reply.code(200).send(await deps.getEquipe(tenant, r.range));
   });
 
   /**

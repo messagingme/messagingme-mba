@@ -52,6 +52,8 @@ import { PgStatsStore } from './stats/store.pg';
 import { PgConversationStatsStore } from './stats/conversation-stats.pg';
 import { PgPerformanceStore } from './stats/performance.pg';
 import { lirePerformance } from './stats/performance';
+import { PgEquipeStore } from './stats/equipe.pg';
+import { lireEquipe } from './stats/equipe';
 import { creerChiffrage } from './stats/chiffrage';
 
 import { cacheCourt } from './lib/cache-court';
@@ -597,6 +599,7 @@ async function main(): Promise<void> {
   };
   const statsStore = new PgStatsStore(pool);
   const performanceStore = new PgPerformanceStore(pool);
+  const equipeStore = new PgEquipeStore(pool);
   // Agrégats d'analyse de conversation. `enabled` = état de la feature côté serveur (empty-state différencié).
   // La rétention vient de la même variable que la purge du worker (`CONVERSATION_RETENTION_DAYS`) : l'écran
   // annonce le nombre réellement appliqué. Hors du socle : le worker construit le sien pour écrire les agrégats,
@@ -2870,6 +2873,11 @@ async function main(): Promise<void> {
     // réglages, défauts du serveur compris, ceux que l'écran Paramètres lui montre).
     getPerformance: (tenant, range) => lirePerformance(
       { demandes: (t, r) => performanceStore.lire(t, r), reglages: (t) => settingsStore.horairesEffectifs(t) },
+      tenant, range,
+    ),
+    // Quantitatif > Team performance : les mêmes demandes, découpées par personne affectée, aux mêmes horaires.
+    getEquipe: (tenant, range) => lireEquipe(
+      { prises: (t, r) => equipeStore.lire(t, r), reglages: (t) => settingsStore.horairesEffectifs(t) },
       tenant, range,
     ),
     // Quantitatif > Shopify : la lecture partagée avec l'outil MCP et la page Shopify (plan 2026-10-30).

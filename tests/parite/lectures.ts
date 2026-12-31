@@ -179,6 +179,7 @@ export const LECTURES: Readonly<Record<string, Readonly<Record<string, DecisionL
   'GET /stats/cost/messages': periode('get_message_stats'),
   'GET /stats/cost/ia': periode('get_ai_stats'),
   'GET /stats/performance': periode('get_team_performance'),
+  'GET /stats/equipe': periode('get_assignment_performance'),
   'GET /stats/ventes': periode('get_revenue_stats'),
   'GET /stats/roi': periode('get_roi_stats'),
   'GET /stats/joignabilite': periode('get_reachability_stats'),

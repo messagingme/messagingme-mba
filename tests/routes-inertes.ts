@@ -570,7 +570,7 @@ export const reglagesDepInertes: Pick<ReglagesDep,
 
 export const statsInertes: Pick<StatsRouteDeps,
   'getErrorContacts' | 'getCoutParCampagne' | 'getCoutParPub' | 'getCoutMessages' | 'getCoutIa' | 'getDetailCoutCampagne'
-  | 'getWorkflowNodeCounts' | 'getPerformance' | 'getVentes' | 'getRoiVentes' | 'getJoignabilite'> = {
+  | 'getWorkflowNodeCounts' | 'getPerformance' | 'getEquipe' | 'getVentes' | 'getRoiVentes' | 'getJoignabilite'> = {
   getVentes: neDevraitPasEtreAppelee('getVentes'),
   getRoiVentes: neDevraitPasEtreAppelee('getRoiVentes'),
   getJoignabilite: neDevraitPasEtreAppelee('getJoignabilite'),
@@ -580,6 +580,7 @@ export const statsInertes: Pick<StatsRouteDeps,
   getCoutMessages: neDevraitPasEtreAppelee('getCoutMessages'),
   getCoutIa: neDevraitPasEtreAppelee('getCoutIa'),
   getPerformance: neDevraitPasEtreAppelee('getPerformance'),
+  getEquipe: neDevraitPasEtreAppelee('getEquipe'),
   getDetailCoutCampagne: async () => null,
   getWorkflowNodeCounts: async () => [],
 };
@@ -1315,6 +1316,7 @@ export const mcpChiffresInertes: Pick<DepsMcp, 'chiffres'> = {
       getDetailCoutCampagne: neDevraitPasEtreAppelee('chiffres.route.getDetailCoutCampagne'),
       getWorkflowNodeCounts: neDevraitPasEtreAppelee('chiffres.route.getWorkflowNodeCounts'),
       getPerformance: neDevraitPasEtreAppelee('chiffres.route.getPerformance'),
+      getEquipe: neDevraitPasEtreAppelee('chiffres.route.getEquipe'),
       getVentes: neDevraitPasEtreAppelee('chiffres.route.getVentes'),
       getRoiVentes: neDevraitPasEtreAppelee('chiffres.route.getRoiVentes'),
       getJoignabilite: neDevraitPasEtreAppelee('chiffres.route.getJoignabilite'),

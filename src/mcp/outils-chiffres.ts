@@ -19,6 +19,7 @@ import type { SourceVente } from '../shopify/attribution';
 import { NOM_DU_SCENARIO } from '../shopify/lignes';
 import { LISTE_FILTRE_MAX, filtreDesListes, statistiquesDesModeles, type StatsRouteDeps } from '../http/stats';
 import type { Centiles, Qui } from '../stats/performance';
+import type { ChiffresEquipe, Mesure } from '../stats/equipe';
 import { PLAFOND_SOURCES_ROI, type PointRoi } from '../shopify/roi';
 import { BORNES_MODELE } from '../api/modele-meta';
 
@@ -40,7 +41,7 @@ const AUTOMATION_DE_LA_SOURCE: Partial<Record<SourceVente, string>> = {
  * (décision de Julien du 2026-10-13) : `get_conversation_insights` demande `analyse_avancee`, donc l'Entreprise (spec offres v2).
  * Les chiffres de la livraison 7f-1 (lot 1 du CSM virtuel, B10) prennent la fonction que l'offre applique à leur route
  * (`fonctionDesStatistiques`, puis la console fermée en Free) : `console` pour les statistiques par modèle et les échecs
- * par code, `statistiques` pour la performance, le ROI et la joignabilité. Ils lisent le câblage de la route (`route`).
+ * par code, `statistiques` pour la performance (l'équipe, et chaque personne affectée), le ROI et la joignabilité. Ils lisent le câblage de la route (`route`).
  */
 
 export interface DepsChiffresMcp {
@@ -226,6 +227,19 @@ function nomDeModeleFacultatif(args: Record<string, unknown>): string | undefine
 /** Une médiane, un 90e centile et leur nombre de mesures, en millisecondes, comme la route les rend. */
 function centilesMs(c: Centiles) {
   return { mediane_ms: c.mediane, p90_ms: c.p90, mesures: c.n };
+}
+
+function mesureMs(m: Mesure) {
+  return { moyenne_ms: m.moyenne, mediane_ms: m.mediane, mesures: m.n };
+}
+
+/** Les chiffres de Team performance, pour l'équipe comme pour une personne. */
+function chiffresEquipe(c: ChiffresEquipe) {
+  return {
+    affectees: c.affectees, prises: c.prises, revenues: c.revenues, closes: c.closes, closes_sans_reponse: c.closesSansReponse,
+    sans_cloture: c.sansCloture, en_cours_de_la_periode: c.enCoursDeLaPeriode, en_cours: c.enCours, en_attente: c.enAttente,
+    reponse: mesureMs(c.reponse), cloture_brute: mesureMs(c.clotureBrute), cloture_hors_attente: mesureMs(c.clotureHorsAttente),
+  };
 }
 
 /** Qui a répondu ou clos : un membre nommé, un membre supprimé depuis (`ancien`) ou un geste sans auteur (`automatique`). */
@@ -802,6 +816,49 @@ export const OUTILS_CHIFFRES: OutilMcp[] = [
             + 'répondues en premier et closes), ancien (un membre supprimé depuis) ou automatique (un geste sans auteur : délai '
             + 'de reprise, scénario, API).',
           'mesure_depuis : aucune demande antérieure n’est comptée.',
+        ],
+      };
+    },
+  },
+  {
+    ...ficheOutilMcp('get_assignment_performance'),
+    fonction: 'statistiques',
+    description:
+      'How each team member handles the conversations assigned to them over the period (default: the last 30 days), as the '
+      + 'console\'s Team performance screen shows it, for the whole team (total) and per person (par_personne): the '
+      + 'assignments received, the requests taken in charge and how they ended, the time to the first reply of the assigned '
+      + 'person and the time to closing (mean and median, in milliseconds), the latter twice: with the time spent on hold '
+      + '(cloture_brute) and without it (cloture_hors_attente). Also, right now and whatever the period, what is in progress '
+      + 'and what is on hold. In the opening hours of the workspace (mode ouvre) or in plain time when it has none (mode '
+      + 'brut). Use get_team_performance for the response times of the team as a whole, whoever the conversation is assigned to.',
+    annotations: { title: 'Read the performance per assignee', readOnlyHint: true, openWorldHint: false },
+    entree: { type: 'object', properties: { du: ENTREE_PERIODE.du!, au: ENTREE_PERIODE.au! }, additionalProperties: false },
+    async executer(deps, tenantId, args) {
+      const { range } = lirePeriode({ du: args.du, au: args.au });
+      const p = await deps.chiffres.route.getEquipe(tenantId, range);
+      return {
+        periode: { du: range.from, au: range.to, fuseau: STATS_TZ },
+        mode: p.mode,
+        fuseau_de_l_espace: p.fuseau,
+        mesure_depuis: p.mesureDepuis,
+        total: chiffresEquipe(p.total),
+        par_personne: p.parPersonne.map((l) => ({ ...quiDuMembre(l.qui), ...chiffresEquipe(l) })),
+        a_savoir: [
+          'Une prise en charge : le temps qu’une demande (un robot a passé la main à l’équipe, ou le contact a rouvert une '
+            + 'conversation que l’équipe tient encore) passe affectée à une personne. Son chrono part quand le contact attend '
+            + 'cette personne : à l’affectation s’il a écrit en dernier, sinon à son prochain message.',
+          'reponse : jusqu’au premier message de la personne elle-même ; celui d’un collègue ne compte pas pour elle, ni un '
+            + 'message écrit dans l’application WhatsApp Business, qui n’est signé de personne. Clôture : Traité ou archivée '
+            + 'pendant que la conversation est à elle, quel que soit l’auteur du clic. cloture_brute comprend le temps « En '
+            + 'attente », cloture_hors_attente le déduit.',
+          'prises : celles commencées dans la période, dont revenues (la demande s’est ouverte sur une conversation déjà à la '
+            + 'personne). Elles se partagent entre closes, closes_sans_reponse (hors des temps de clôture), sans_cloture '
+            + '(réaffectée, libérée, passée à un groupe ou rendue à un robot) et en_cours_de_la_periode.',
+          'affectees : les affectations reçues dans la période, que le contact attende ou non ; un compte à part, qui ne se '
+            + 'recoupe pas avec prises. en_cours et en_attente : en ce moment, quelle que soit la période.',
+          'Durées en millisecondes ; null : aucune mesure. mode ouvre : en heures d’ouverture de l’espace (fuseau_de_l_espace) ; '
+            + 'mode brut : l’espace n’en a aucune d’exploitable, en temps continu. genre ancien : les membres supprimés depuis, '
+            + 'ensemble. mesure_depuis : rien d’antérieur n’est compté.',
         ],
       };
     },
