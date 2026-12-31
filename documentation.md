@@ -9125,7 +9125,7 @@ donc désarmerait le plafond en silence.
 
 🔴 **QUI PAIE QUOI, ET À QUEL PRIX.** Sur le **crédit prépayé du client**, au **prix client** : le coût du
 Gateway au taux `EUR_PER_USD`, majoré de la commission de l'OFFRE de l'espace (`commissionPour`,
-`src/offres/commission.ts` : 100 % en Base, 20 % en Pro, 10 % en Entreprise, lue dans la grille par `OffresEnCache`),
+`src/offres/commission.ts`, lue par `OffresEnCache` dans la grille, `commissionPct` de `src/offres/offres.ts`, seule source des taux),
 calculé par `prixClientMicroEur` (`src/agent/devise.ts`), seul point de calcul du montant débité. Ses appelants : le
 cerveau de l'agent (donc le tour de production et l'essai du bac à sable, qui y ajoutent le coût de la recherche dans
 la connaissance, rendu par l'outil : `SortieResolveur.coutDollars`), la traduction des conversations, la vectorisation
@@ -9166,7 +9166,9 @@ sans quoi une clé créée chez Vercel ne s'enregistrait pas chez nous. Quand la
 le fil ENTIER au tour suivant (`tourDuFil`, `web/lib/fil-synchro.ts`) : le delta seul laissait
 l'historique en VO.
 ⚠️ **Le plafond de la clé Vercel reste le cumul crédité au COÛT BRUT** : notre solde, décompté au prix client,
-s'épuise avant lui. Il n'est qu'un filet pour un bug de comptage. Il suit les TROIS portes d'entrée du crédit
+s'épuise avant lui. Il n'est qu'un filet pour un bug de comptage, posé en dollars ENTIERS arrondis au-dessus
+(`dollarsDepuisMicroEuros`, `src/agent/devise.ts`) : 1 € offert se lit 2 $ chez Vercel, et la limite de l'espace reste
+son solde, 1 €. Il suit les TROIS portes d'entrée du crédit
 (achat Stripe, recharge `/ops`, crédit offert), chacune appelant `remonterPlafondApresRecharge` après sa
 transaction (l'achat et l'offre en arrière-plan, suivis par `travauxEnVol`), et l'ouverture de la clé elle-même.
 🔴 **La cible se RECALCULE, elle ne s'incrémente pas** (`PgCleGatewayStore.ajusterPlafond`) : le solde, plus tout
@@ -10226,8 +10228,8 @@ puis sa conclusion part par e-mail à l'administrateur (ci-dessous). Plan :
   sans correction ne part pas quand chacun de ses défauts (source, objet, texte) était déjà parmi les trois premiers du J+1
   de la même mise en ligne (ceux que son e-mail a nommés ; un défaut seulement compté dans `(+N)` se dit au J+7), fini sans
   correction par une cause qui se dit (`constatDuJ1`, la clé unique `csm_suivis_un_par_jalon`).
-- 🔴 **La clé maison a son propre plafond chez Vercel** (`AI_GATEWAY_API_KEY`, 30 $ par mois, décision de Julien du
-  2026-12-17), sous le budget d'équipe : à sec, le CSM, sa correction, l'aide et les assistants de tous les clients se
+- 🔴 **La clé maison a son propre plafond chez Vercel** (`AI_GATEWAY_API_KEY`, un montant par mois que Julien
+  règle à la main et qui se lit chez Vercel), sous le budget d'équipe : à sec, le CSM, sa correction, l'aide et les assistants de tous les clients se
   taisent. Deux alertes. La veille horaire du worker (`creerVeilleVercel`) juge chaque budget de clé actif dont la période
   n'est pas `none` (celles des espaces sont prépayées) contre SON plafond, à 80 puis 95 %, une fois par mois, par clé et par
   plafond, même sans budget d'équipe, et sans dépendre de lui : l'équipe et les clés se jugent l'une sans l'autre, la
@@ -11027,7 +11029,7 @@ sans jamais rendre la lecture illisible ; les clés `none` des espaces sont pré
 veille alerte pour chacun à 80 puis 95 % de son plafond, le plus haut seuil franchi seul, une fois par mois, par clé et par
 plafond (relever le plafond réarme), avec le même « une fois », même sans budget d'équipe. L'équipe et les clés se jugent
 l'une sans l'autre : la panne de l'une ne tait pas l'autre, et la première erreur repart à la fin, pour que la tâche
-alerte (`vercel:lecture`). C'est la clé maison (`AI_GATEWAY_API_KEY`, 30 $ par mois, décision de Julien du 2026-12-17)
+alerte (`vercel:lecture`). C'est la clé maison (`AI_GATEWAY_API_KEY`, au plafond que Julien règle à la main chez Vercel)
 qu'elle surveille d'abord : à sec, le CSM de la console, sa correction du suivi, l'aide et les assistants de tous les
 clients se taisent, loin du budget d'équipe. L'API prévient en plus au premier refus : `gatewayAide` est enveloppé
 (`alerterAuPlafondDeLaCleMaison`, `src/agent/llm/alerte-cle-maison.ts`), un `PlafondModeleAtteint` alerte sur Telegram

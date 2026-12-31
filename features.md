@@ -6119,7 +6119,7 @@ réponse qui part, un outil qui s'exécute, une sortie qui reprend le scénario,
   INVENTE), et ils parlent correctement français. Un modèle retiré du catalogue disparaît tout seul de la
   liste. Les prix, eux, sont lus en direct chez le fournisseur : ils ne peuvent pas être périmés.
   ✅ **Le tarif affiché est le tarif payé** (2026-09-28) : il inclut notre commission, celle de l'offre de l'espace
-  (100 % en Free depuis le 2026-10-22, 20 % en Pro et 10 % en Entreprise, spec offres v2), et le crédit est décompté au
+  (100 % en Free depuis le 2026-10-22, 50 % en Solo, 20 % en Pro, 15 % en Business et 10 % en Entreprise), et le crédit est décompté au
   même tarif, commission
   comprise. La consommation de l'encadré du dessous est donc au prix de
   la liste. ⚠️ Avant cette date, le crédit était décompté au coût brut (environ 10 % sous le tarif
@@ -7043,7 +7043,8 @@ du 2026-10-27.
   Les espaces qui existaient avant le lot 6 sont tous en Entreprise, sans aucune limite.
 - ✅ **Les coûts suivent l'offre** (livraison C) :
   - la **commission sur le crédit IA** : 100 % en Free (10 € de crédit y paient 5 € de consommation des modèles,
-    décision de Julien du 2026-10-22), 20 % en Pro, 10 % en Entreprise (ou celle négociée au devis),
+    décision de Julien du 2026-10-22), 50 % en Solo, 20 % en Pro, 15 % en Business, 10 % en Entreprise (ou celle négociée
+    au devis),
     au tarif affiché comme au montant décompté ;
   - l'**analyse des conversations** tourne en Business et en Entreprise : ailleurs, la fiche d'un contact dit « analyse
     disponible en Business ». En Business, chaque analyse se paie sur le **Crédit IA** (la carte des coûts la montre à part) ;
