@@ -68,7 +68,7 @@ import {
   sendTemplateToConversation,
   resolveTemplateParamsForConversation,
   markConversationRead,
-  listWorkflows, estEnLigne, parRayon,
+  listWorkflows, estEnLigne, parRayon, nomDuScenario,
   startWorkflowInConversation,
   type Conversation,
   type InboxMessage,
@@ -2530,7 +2530,7 @@ function ScenarioSendPanel({
             {parRayon(workflows).map((g) => (
               <optgroup key={g.rayon} label={g.nom}>
                 {g.scenarios.map((w) => (
-                  <option key={w.id} value={w.id}>{estEnLigne(w) ? w.name : `${w.name} (${t('non publié', 'not published')})`}</option>
+                  <option key={w.id} value={w.id}>{estEnLigne(w) ? nomDuScenario(w, t) : `${nomDuScenario(w, t)} (${t('non publié', 'not published')})`}</option>
                 ))}
               </optgroup>
             ))}

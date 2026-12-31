@@ -8,7 +8,7 @@ import { sourceDeLaLigne } from '../src/shopify/perimetre-leviers';
 import { NOM_DU_SCENARIO } from '../src/shopify/lignes';
 import { blocVerrouille } from '../src/shopify/premier-bloc';
 import {
-  AUTOMATIONS_SHOPIFY, BOUTON_QUESTION, LIGNE_PANIER_AGENT, LIGNES_DU_PANIER, autreRelanceDuPanier, evenementDe, lignesDe,
+  AUTOMATIONS_SHOPIFY, BOUTON_QUESTION, LIBELLES_AUTOMATIONS, LIGNE_PANIER_AGENT, LIGNES_DU_PANIER, autreRelanceDuPanier, evenementDe, lignesDe,
 } from '../web/lib/partage/shopify-messages';
 import { SORTIE_ECHEC, SORTIE_HUMAIN, SORTIE_PLAFOND, SORTIE_SANS_SOURCE, SORTIE_TIMEOUT } from '../web/lib/partage/sorties-agent';
 import type { AgentResume } from '../src/agent/agent-store';
@@ -48,6 +48,10 @@ describe('les automations Shopify', () => {
     expect(autreRelanceDuPanier(LIGNE_PANIER_AGENT)).toBe('checkout_abandoned');
     expect(autreRelanceDuPanier('order_fulfilled')).toBeNull();
     expect(NOM_DU_SCENARIO[LIGNE_PANIER_AGENT]).toBe('Panier abandonné avec agent IA');
+  });
+
+  it('🔴 le scénario d’une ligne naît sous le libellé FRANÇAIS de son automation : la console le reconnaît par lui pour le traduire (`nomDuScenario`)', () => {
+    for (const a of AUTOMATIONS_SHOPIFY) expect(NOM_DU_SCENARIO[a]).toBe(LIBELLES_AUTOMATIONS[a][0]);
   });
 
   it('🔴 la réclamation des paniers et sa reprise lisent les DEUX relances du panier, mot pour mot `LIGNES_DU_PANIER`', () => {

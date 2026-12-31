@@ -12,6 +12,8 @@ import { request } from '../http';
 import type { WorkflowNodeType } from '../partage/blocs';
 import type { Depart } from '../partage/fenetre-scenario';
 import type { VueMiseEnLigne } from '../partage/mise-en-ligne';
+import { LIBELLES_AUTOMATIONS } from '../partage/shopify-messages';
+import { LIBELLES_AUTOMATIONS_WOO } from '../partage/woocommerce-messages';
 
 // --- Flows (constructeur de formulaire RICHE : texte / image / champ) ---
 
@@ -285,6 +287,17 @@ export function parRayon(workflows: WorkflowSummary[]): Array<{ rayon: string; n
   return ([['general', 'Builder'], ['shopify', 'Shopify'], ['hubspot', 'HubSpot'], ['woocommerce', 'WooCommerce']] as const)
     .map(([rayon, nom]) => ({ rayon, nom, scenarios: workflows.filter((w) => (w.rayon ?? 'general') === rayon) }))
     .filter((g) => g.scenarios.length > 0);
+}
+/**
+ * Le nom d'un scénario, dans la langue de la console. Le scénario d'une automation Shopify ou WooCommerce naît sous le
+ * libellé FRANÇAIS de son automation (`NOM_DU_SCENARIO`, `NOM_DU_SCENARIO_WOO`, constantes du serveur) : c'est ce libellé
+ * que la console traduit. Tout autre nom est une saisie (un scénario du Builder, une copie, une ligne HubSpot) et reste
+ * tel quel, même s'il se trouve dans un dictionnaire.
+ */
+export function nomDuScenario(w: Pick<WorkflowSummary, 'name' | 'rayon'>, t: (fr: string, en: string) => string): string {
+  const libelles = w.rayon === 'shopify' ? Object.values(LIBELLES_AUTOMATIONS) : w.rayon === 'woocommerce' ? Object.values(LIBELLES_AUTOMATIONS_WOO) : [];
+  const libelle = libelles.find(([fr]) => fr === w.name);
+  return libelle ? t(...libelle) : w.name;
 }
 export function createWorkflow(tenantId: string, name: string, graph?: WorkflowGraph): Promise<{ id: string; name: string; graph: WorkflowGraph }> {
   return request(`/tenants/${tenantId}/workflows`, { method: 'POST', body: JSON.stringify({ name, ...(graph ? { graph } : {}) }) });

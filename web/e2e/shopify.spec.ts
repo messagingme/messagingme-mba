@@ -95,6 +95,8 @@ async function monter(page: Page, o: {
     /** La liste que rend le serveur une fois « Synchroniser maintenant » parti (la synchronisation lit la liste). */
     apresSynchro?: Array<Record<string, unknown>>;
   };
+  /** Le nom en base d'un scénario, par identifiant ; absent, « Scénario <id> ». */
+  nomsDesScenarios?: Record<string, string>;
 }): Promise<Trace> {
   const trace: Trace = {
     branchements: [], pauses: [], coupures: 0, lignes: [], attestations: [], posts: [], rattrapages: 0, reglagesEtiquettes: [], synchrosEtiquettes: 0, segmentsSuivis: [],
@@ -202,7 +204,7 @@ async function monter(page: Page, o: {
     if (lectureScenario && req.method() === 'GET') {
       const id = decodeURIComponent(lectureScenario[1]!);
       return json({ workflow: {
-        id, name: `Scénario ${id}`, rayon: 'shopify', createdAt: '', updatedAt: '',
+        id, name: o.nomsDesScenarios?.[id] ?? `Scénario ${id}`, rayon: 'shopify', createdAt: '', updatedAt: '',
         graph: { nodes: [{ id: 'depart', type: 'template', position: { x: 0, y: 0 }, data: {} }], edges: [] },
       } });
     }
@@ -666,6 +668,20 @@ test.describe('Scénario > Automation > Shopify : les automations de la boutique
     await lien.click();
     await expect(cadre).toHaveCount(0);
     await expect(page).toHaveURL(/\/automations\/shopify$/);
+  });
+
+  test('🔴 console en anglais : le scénario déplié porte le libellé de son automation, pas le nom français sous lequel le serveur l’a créé', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('mba_locale', 'en'));
+    await monter(page, {
+      ecran: PAGE, etat: { ...RELANCE_ACTIVE, attestation: ATTESTEE },
+      nomsDesScenarios: { 'wf-order_paid': 'Commande payée', 'wf-checkout_abandoned': 'Mon panier à moi' },
+    });
+    const section = page.getByTestId('automations-shopify');
+    await section.getByTestId('automations-shopify-ouvrir-order_paid').click();
+    await expect(page.getByTestId('scenario-ouvert-nom')).toHaveText('Order paid');
+    // Un nom que le serveur n'a pas posé est une saisie : il reste tel quel.
+    await section.getByTestId('automations-shopify-ouvrir-checkout_abandoned').click();
+    await expect(page.getByTestId('scenario-ouvert-nom')).toHaveText('Mon panier à moi');
   });
 
   test('sur grand écran, le scénario déplié prend toute la largeur, pas celle des listes (Julien, 2026-11-21)', async ({ page }) => {

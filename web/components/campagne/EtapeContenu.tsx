@@ -19,7 +19,7 @@ import { champEmailEffectif } from '@/lib/campagne-repartition';
 import { groupeDuModele, groupeDuScenario, scenariosPourEtage } from '@/lib/campagne-scenario';
 import { CreationScenarioEnLigne } from '@/components/campagne/CreationScenarioEnLigne';
 import { modeleDeLEtage } from '@/lib/campagne-creation';
-import type { WorkflowSummary } from '@/lib/api';
+import { nomDuScenario, type WorkflowSummary } from '@/lib/api';
 import { varCountOf } from '@/lib/fields';
 import { fmtNum } from '@/lib/format';
 import { firstTemplateOf } from '@/lib/campaign-eligibility';
@@ -1276,7 +1276,7 @@ function SelecteurScenario({
       {...(testId ? { testId } : {})}
       valeur={contenu.workflowId ?? ''}
       onChange={onChange}
-      options={scenariosPourEtage(references.workflows, canal).map((w) => ({ valeur: w.id, libelle: w.name, groupe: groupeDuScenario(w.rayon) }))}
+      options={scenariosPourEtage(references.workflows, canal).map((w) => ({ valeur: w.id, libelle: nomDuScenario(w, t), groupe: groupeDuScenario(w.rayon) }))}
       ordreDesGroupes={[t('Scénarios', 'Scenarios'), t('Automations Shopify', 'Shopify automations'), t('Automations HubSpot', 'HubSpot automations'), t('Automations WooCommerce', 'WooCommerce automations')]}
       vide={t('Aucun scénario ne peut ouvrir cet étage.', 'No scenario can open this stage.')}
     />

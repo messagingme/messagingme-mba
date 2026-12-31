@@ -6,7 +6,7 @@ import { AppShell } from '@/components/AppShell';
 import { ScenarioOuvert } from '@/components/ScenarioOuvert';
 import { useTestDeScenario } from '@/components/TestDeScenario';
 import type { Session } from '@/lib/session';
-import { listWorkflows, createWorkflow, getWorkflow, deleteWorkflow, updateWorkflow, duplicateWorkflow, grapheEditable, type WorkflowSummary } from '@/lib/api';
+import { listWorkflows, createWorkflow, getWorkflow, deleteWorkflow, updateWorkflow, duplicateWorkflow, grapheEditable, nomDuScenario, type WorkflowSummary } from '@/lib/api';
 import { Modale } from '@/components/Modale';
 import { useT, useLocale } from '@/lib/i18n';
 import { formatDate, hourMin } from '@/lib/day';
@@ -294,7 +294,7 @@ function WorkflowsInner({ session }: { session: Session }) {
               ) : (
                 <button onClick={() => { setEditing(null); void load(); }} className="text-sm text-brand-600 hover:underline" data-testid="workflow-retour">← {t('Retour aux scénarios', 'Back to scenarios')}</button>
               )}
-              <TitrePage>{editing.name}</TitrePage>
+              <TitrePage>{nomDuScenario(editing, t)}</TitrePage>
             </div>
             {error && <p className="rounded-controle bg-danger-50 px-3 py-2 text-sm text-danger-700">{error}</p>}
           </>

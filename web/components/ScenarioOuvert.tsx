@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowBuilder } from '@/components/WorkflowBuilder';
-import { getSettings, getWorkflow, grapheEditable, listEmailAccounts, type WorkflowSummary } from '@/lib/api';
+import { getSettings, getWorkflow, grapheEditable, listEmailAccounts, nomDuScenario, type WorkflowSummary } from '@/lib/api';
 import { listAgents, type AgentResume } from '@/lib/api-agent';
 import { listUsers, type AdminUser } from '@/lib/api/compte';
 import { listGroupes } from '@/lib/api/groupes';
@@ -157,7 +157,7 @@ export function ScenarioDeLAutomation({ tenantId, workflowId, onFermer }: {
   return (
     <AccordeonDeLigne
       prefixe="scenario-ouvert" refTitre={titre} onFermer={onFermer}
-      titre={typeof lu === 'object' ? lu.workflow.name : t('Scénario', 'Scenario')}
+      titre={typeof lu === 'object' ? nomDuScenario(lu.workflow, t) : t('Scénario', 'Scenario')}
     >
       {lu === 'lecture' ? <Squelette forme="lignes" />
         : typeof lu === 'string' ? (

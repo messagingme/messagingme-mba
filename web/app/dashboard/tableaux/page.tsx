@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { RangeBar } from '@/components/RangeBar';
 import {
-  listWorkflows, parRayon, getWorkflow, getWorkflowNodeCounts, listWorkflowReports, saveWorkflowReport, deleteWorkflowReport,
+  listWorkflows, parRayon, nomDuScenario, getWorkflow, getWorkflowNodeCounts, listWorkflowReports, saveWorkflowReport, deleteWorkflowReport,
   type StatsRange, type WorkflowSummary, type TableauEnregistre,
 } from '@/lib/api';
 import type { Session } from '@/lib/session';
@@ -258,7 +258,7 @@ function TableauxInner({ session }: { session: Session }) {
           <option value="">{t('Choisir un scénario…', 'Choose a scenario…')}</option>
           {parRayon(scenarios).map((g) => (
             <optgroup key={g.rayon} label={g.nom}>
-              {g.scenarios.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              {g.scenarios.map((w) => <option key={w.id} value={w.id}>{nomDuScenario(w, t)}</option>)}
             </optgroup>
           ))}
         </select>
