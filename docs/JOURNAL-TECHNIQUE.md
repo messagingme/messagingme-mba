@@ -12,13 +12,17 @@ PDF), causes relues sur les séances gardées en production, sans migration.
 
 - **L'accord montrait du code.** Créer ou allumer une automation après avoir lu une conversation attend l'accord de l'admin (une lecture de
   tiers), et l'accord ne disait que « Je règle l'automation » au-dessus du JSON. Il dit maintenant le nom, le déclencheur, le scénario, le
-  champ et sa valeur, tirés des arguments. `enabled: true` se lit « rien ne part avant votre clic sur son bouton », ce que fait l'outil. La
+  champ et sa valeur, tirés des arguments. `enabled: true` se lit « ne s'allume qu'à votre clic sur son bouton », ce que fait l'outil. La
   règle qui fait attendre n'a pas bougé.
 - **La fiche n'était pas à l'écran.** `create_contact` complète aussi un contact déjà là, et la liste ne montre que les plus récents : la
   cible est la fiche, par son identifiant.
 - **« Bonjour [prénom] », l'essai sur un téléphone qui vient d'écrire, « moi-même » qui change de niveau** : dits dans la recette du devis,
   et, pour le nom, dans toute recette dont un message le porte. La compétence du plugin est à 10 caractères de son plafond de 20 000 : la
   phrase sur le changement de niveau n'est que dans la méthode de la console, et dans la recette du devis pour le plugin.
+- **Relecture : 2 rouges, corrigés avant de pousser.** Les arguments montrés sont ceux que le modèle a écrits, avant toute validation : un
+  score donné en nombre faisait lever le rendu, donc tomber la console entière, « Refuser » compris, à chaque rechargement. Et l'accord
+  d'une fiche créée taisait `opt_in`, l'accord marketing déclaré au nom de l'admin. Corrigé avec : ce qu'aucune ligne ne dit est annoncé,
+  et l'heure voyage avec chaque message (la consigne ne donne que le jour, et le CSM devinait celle d'un essai à date proche).
 
 ## 2026-12-31 : plusieurs numéros sous une formule, lot 2, livraison C : réunir deux espaces depuis `/ops`
 

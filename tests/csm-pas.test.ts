@@ -35,7 +35,7 @@ describe('un tour du CSM, à faux modèle', () => {
     expect(appel.modele).toBe('anthropic/claude-sonnet-5.5');
     expect(appel.messages[0]).toMatchObject({ role: 'system', cache_control: { type: 'ephemeral' } });
     // L'écran voyage avec le message de la personne, jamais dans la consigne (qui doit rester identique d'un pas à l'autre).
-    expect(appel.messages[1]).toEqual({ role: 'user', content: 'Je veux un agenda\n\n(Écran affiché quand la personne a écrit : /accueil)' });
+    expect(appel.messages[1]).toEqual({ role: 'user', content: expect.stringMatching(/^Je veux un agenda\n\n\(Message écrit le \d{4}-\d\d-\d\d à \d\d:\d\d UTC\)\n\(Écran affiché quand la personne a écrit : \/accueil\)$/) });
     expect(appel.messages[0]?.content).not.toContain('/accueil');
     expect(appel.outils?.map((o) => o.name)).toEqual([
       'get_setup_state', 'noter_besoin', 'lire_besoin', 'lire_outils_du_client', 'emmener', 'montrer',
@@ -318,15 +318,20 @@ describe('l’accord de l’admin avant une sortie', () => {
 
   it('🔴 essai du 2026-12-27 : un réglage après une lecture de tiers nomme ce qu’il change et ce qu’il cite, dans l’espace de la séance', async () => {
     const REGLAGE = { automation_id: 'auto', enabled: true, scenario_id: 'scn' };
-    const attendre = async (o: Partial<Pick<Monte['deps']['outils'], 'nomActuel' | 'nomsCites'>>, politique?: Monte['deps']['politique']) => {
+    const attendre = async (o: Partial<Pick<Monte['deps']['outils'], 'nomActuel' | 'nomsCites'>>, agence = false) => {
       const m = monter();
       const qui = await ouvrir(m);
       Object.assign(m.deps.outils, o);
       m.reponses.push(reponse(null, [appel('get_conversation', { conversation_id: 'c' })]), reponse(null, [appel('update_automation', REGLAGE)]));
       await ecrireMessage(m.deps, qui, 'Lisez son message puis allumez la relance', null);
-      while ((await tour(m, qui)).suite);
+      for (let r = await tour(m, qui); r.issue === 'ok' && r.suite; r = await tour(m, qui));
       expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_conversation']);
-      if (politique !== undefined) m.deps.politique = politique;
+      if (agence) {
+        m.deps.politique = {
+          mode: 'agence',
+          agence: { estPour: async () => true, consigne: '', outils: async () => [], siens: new Set(), appeler: async () => { throw new Error('jamais'); }, nomDuClient: async () => 'x' },
+        };
+      }
       return { m, accord: (await vue(m, qui.seanceId)).accord };
     };
     const lus: unknown[] = [];
@@ -340,6 +345,11 @@ describe('l’accord de l’admin avant une sortie', () => {
     const panne = await attendre({ nomsCites: async () => { throw new Error('base'); } });
     expect(panne.accord).toMatchObject({ outil: 'update_automation', objet: null, noms: {} });
     expect(panne.m.journal).toContain('csm_nom_illisible');
+    // Une agence ne règle rien dans un espace : rien ne se lit pour elle.
+    const jamais: string[] = [];
+    const agence = await attendre({ nomActuel: async () => { jamais.push('nom'); return 'x'; }, nomsCites: async () => { jamais.push('noms'); return { scn: 'x' }; } }, true);
+    expect(agence.accord).toMatchObject({ objet: null, noms: {} });
+    expect(jamais).toEqual([]);
   });
 
   it('🔴 lot 9 : une FAQ importée par son adresse, un document attendent l’accord, l’adresse montrée ; sans adresse, aucune destination', async () => {

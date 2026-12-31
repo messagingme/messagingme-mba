@@ -19,6 +19,9 @@ export function declencheurEnMots(kind: string, config: Record<string, unknown>,
   const unite = (u: unknown): string => (u === 'minutes' ? t('minutes', 'minutes') : u === 'jours' ? t('jours', 'days') : t('heures', 'hours'));
   // Les guillemets suivent la langue eux aussi : « … » en français, “…” en anglais.
   const cite = (w: string): string => t(`« ${w} »`, `“${w}”`);
+  // La valeur peut être un nombre ou une liste : l'accord du CSM montre ce que le modèle a écrit, avant toute validation.
+  const filtreEnMots = (f: Record<string, unknown>): string => decrireFiltreAnalyse(
+    { cle: String(f.cle ?? ''), op: String(f.op ?? ''), valeur: f.valeur === undefined || f.valeur === null ? undefined : String(f.valeur) }, noms.champsAnalyse, t);
   if (kind === 'keyword') {
     const words = Array.isArray(config.keywords) ? (config.keywords as unknown[]).map(String) : [];
     const m = config.mode === 'equals' ? t('message exactement égal à', 'message exactly equals') : t('message contenant', 'message containing');
@@ -35,16 +38,15 @@ export function declencheurEnMots(kind: string, config: Record<string, unknown>,
   if (kind === 'conversation_analyzed') {
     const s = String(config.sentiment ?? '');
     const ressenti = s === 'negatif' ? t('négatif', 'negative') : s === 'neutre' ? t('neutre', 'neutral') : s === 'positif' ? t('positif', 'positive') : s;
-    const filtres = Array.isArray(config.filtres) ? (config.filtres as Array<{ cle: string; op: string; valeur?: string }>) : [];
+    const filtres = (Array.isArray(config.filtres) ? config.filtres as unknown[] : []).filter((f): f is Record<string, unknown> => typeof f === 'object' && f !== null);
     return [
       s !== '' ? `${t('ressenti ', 'sentiment ')}${ressenti}` : t('toute conversation analysée', 'any analyzed conversation'),
       config.unresolvedOnly === true ? t('non résolue', 'unresolved') : '',
-      ...filtres.map((f) => decrireFiltreAnalyse(f, noms.champsAnalyse, t)),
+      ...filtres.map(filtreEnMots),
     ].filter((x) => x !== '').join(', ');
   }
   if (kind === 'analyse_devient') {
-    const c = config as { cle?: string; op?: string; valeur?: string };
-    return `${t('la dernière analyse devient : ', 'the latest analysis becomes: ')}${decrireFiltreAnalyse({ cle: String(c.cle ?? ''), op: String(c.op ?? ''), valeur: c.valeur }, noms.champsAnalyse, t)}`;
+    return `${t('la dernière analyse devient : ', 'the latest analysis becomes: ')}${filtreEnMots(config)}`;
   }
   if (kind === 'avant_date') {
     const cle = String(config.fieldKey ?? '');

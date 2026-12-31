@@ -585,6 +585,12 @@ export function mettreEnPause(fil: readonly EntreeFil[], le: string): EntreeFil[
  */
 export const ligneDEcran = (chemin: string): string => `(Écran affiché quand la personne a écrit : ${chemin})`;
 
+/**
+ * L'heure du message, au même endroit et pour la même raison : la consigne ne donne que le jour. Sans elle, le CSM devine
+ * l'heure d'un essai à date proche, et une échéance passée de plus d'une heure ne part pas, sans un mot.
+ */
+const ligneDHeure = (le: string): string => `(Message écrit le ${le.slice(0, 10)} à ${le.slice(11, 16)} UTC)`;
+
 /** L'aperçu de la réponse qu'un essai transmet au modèle (4.4 f) : la console en reçoit jusqu'à 20 000 caractères. */
 export const APERCU_ESSAI_MAX = 6000;
 /** Le texte entier d'un essai, chemins et aperçu compris. */
@@ -709,7 +715,9 @@ export const OUI_MAX = 6000;
  */
 export function filVersMessages(fil: readonly EntreeFil[]): ChatMessage[] {
   return fil.flatMap((e): ChatMessage[] => {
-    if (e.role === 'client') return [{ role: 'user', content: e.ecran === null ? e.texte : `${e.texte}\n\n${ligneDEcran(e.ecran)}` }];
+    if (e.role === 'client') {
+      return [{ role: 'user', content: `${e.texte}\n\n${ligneDHeure(e.le)}${e.ecran === null ? '' : `\n${ligneDEcran(e.ecran)}`}` }];
+    }
     if (e.role === 'essai') return [{ role: 'user', content: `${INTRO_ESSAI}\n${blocResultatOutil(e.resultat)}` }];
     if (e.role === 'tunnel') return [{ role: 'user', content: `${INTRO_TUNNEL}\n${blocResultatOutil(e.resultat)}` }];
     if (e.role === 'oui') return [{ role: 'user', content: `${INTRO_OUI}\n${blocResultatOutil(e.resultat)}` }];

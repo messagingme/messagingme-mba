@@ -360,6 +360,20 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-accorder')).toBeVisible();
   });
 
+  test('🔴 relecture du lot : un réglage que le modèle a mal écrit ne fait pas tomber la console, « Refuser » reste', async ({ page }) => {
+    // Un nombre et un filtre vide, là où l'outil attend des textes : aucun serveur ne les a encore refusés.
+    const args = JSON.stringify({ name: 'Mécontents', trigger_kind: 'conversation_analyzed', trigger_config: { filtres: [null, { cle: 'satisfaction', op: 'lte', valeur: 3 }] } });
+    await monter(page, {
+      depart: seance([client('c1', 'Prévenez-moi des mécontents')], {
+        accord: { appel_id: 'a1', outil: 'create_automation', arguments: args, destination: null, raison: 'ecriture_apres_lecture', objet: null, noms: {} },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-accord-lignes').locator('dt')).toHaveText(['Nom', 'Déclencheur', 'État']);
+    await expect(page.getByTestId('csm-refuser')).toBeVisible();
+  });
+
   test('🔴 parité, lot 7 : l’accord d’une transcription dit son coût, sur le crédit IA, avant de partir', async ({ page }) => {
     const c1 = client('c1', 'Transcrivez mon dernier vocal');
     await monter(page, {

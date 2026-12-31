@@ -9850,11 +9850,14 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   corps d'un appel de connecteur (une clé saisie à la main s'y lit masquée : une liste rendue sans elle l'efface) ; raison
   `ecrasement`, dont la phrase dépend de l'outil, `ECRASEMENTS` dans `PanneauCsm.tsx`, et dont l'accord nomme l'objet,
   `objet`, que `nomActuel` lit dans l'espace (en base, ou chez Meta pour une question, une consigne ou un message de son
-  agent), l'appel n'en portant que l'identifiant). **Tout accord se lit sans ouvrir « Le détail »** (`lignesDeLAccord`,
+  agent), l'appel n'en portant que l'identifiant). **L'accord dit en clair ce qu'il autorise** (`lignesDeLAccord`,
   `web/lib/accord-csm.ts`) : le nom, le déclencheur, le scénario, le champ et sa valeur se tirent des arguments de l'appel,
   jamais des mots du modèle, et les noms que l'appel ne porte que par identifiant viennent du serveur (`noms`, `nomsCites` de
   l'exécuteur : lus dans l'espace, chacun à part, jamais le nom d'un contact) ; un réglage qui attend l'accord après une
-  lecture de tiers porte aussi `objet`. Des arguments coupés (`ARGUMENTS_MONTRES_MAX`) ne donnent aucune ligne. La phrase
+  lecture de tiers porte aussi `objet`. Ce qu'aucune ligne ne dit est annoncé (« Autres réglages : dans « Le détail » »), et des
+  arguments coupés (`ARGUMENTS_MONTRES_MAX`) ne donnent aucune ligne. 🔴 Ces arguments sont ceux que le modèle a écrits, avant
+  toute validation, et la console n'a pas de garde de rendu : ce module ne lève jamais, sinon un nombre à la place d'un texte
+  ferait tomber l'écran entier, « Refuser » compris. La phrase
   d'un déclencheur est celle de l'écran Automation (`web/lib/declencheur-en-mots.ts`). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
   que rend `update_contact`, la réponse d'une application à `send_test_event`, les noms d'outils d'un serveur MCP) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
@@ -9934,8 +9937,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   en base (l'adresse du système, `destination` de l'exécuteur), jamais dans ses arguments. Un message de la personne
   annule ce qui n'a pas commencé (l'ordre que le modèle exige : un résultat par appel, avant tout message).
 - 🔴 **La consigne reste identique d'un pas à l'autre** (le texte de la console et la date), une marque de cache posée
-  après elle (`cache_control`) : les outils et elle se relisent au dixième du prix. L'écran affiché voyage avec le
-  message de la personne, vérifié (`cheminDeLaConsole`) ; le budget reste au panneau ; le fil ne se réduit qu'à un
+  après elle (`cache_control`) : les outils et elle se relisent au dixième du prix. L'heure et l'écran affiché
+  voyagent avec le message de la personne, l'écran vérifié (`cheminDeLaConsole`) ; le budget reste au panneau ; le fil ne se réduit qu'à un
   message neuf. Chaque appel au modèle garde sa mesure dans le fil (`usage` : jetons lus, servis du cache, coût).
 - **Qui paie** (`src/csm/console/budget.ts`) : l'enveloppe offerte par espace, une fois (`CSM_ENVELOPPE_EUROS`, 10 €,
   `csm_enveloppes`), réservée avant l'appel et soldée au coût brut ; épuisée, le crédit IA de l'espace, gardé par

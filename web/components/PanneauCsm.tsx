@@ -539,7 +539,7 @@ function LignesDeLAccord({ accord, tenantId }: { accord: NonNullable<SeanceCsm['
   const lignes = lignesDeLAccord(accord, useChampsFiltrables(tenantId), t);
   if (lignes.length === 0) return null;
   return (
-    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5" data-testid="csm-accord-lignes">
+    <dl className="mt-1 grid max-h-48 grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 overflow-auto" data-testid="csm-accord-lignes">
       {lignes.map(([libelle, valeur], i) => (
         <Fragment key={i}>
           <dt className="text-ink-700">{libelle}</dt>
@@ -1719,7 +1719,7 @@ export function PanneauCsm({ tenantId, agence = false, ecranCle, amorce, onFerme
             {t(...phraseDAccord(seance.accord, devise))}
           </p>
           <p className="mt-1 text-ink-900">{libelleOutil(seance.accord.outil, t)}</p>
-          {seance.accord.destination && <p className="mt-1 break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
+          {seance.accord.destination && <p className="mt-1 max-h-24 overflow-auto break-all font-medium text-ink-900" data-testid="csm-accord-destination">{seance.accord.destination}</p>}
           {/* Lot 8 : l'objet dont le contenu serait remplacé, par son nom ; l'appel n'en porte que l'identifiant. Absent d'une API d'avant. */}
           {typeof seance.accord.objet === 'string' && (
             <p className="mt-1 break-words font-medium text-ink-900" data-testid="csm-accord-objet">
