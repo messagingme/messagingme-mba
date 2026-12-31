@@ -5487,7 +5487,7 @@
  "This scenario starts with an email: the lead would get nothing on WhatsApp.": "Skenario ini dimulai dengan email: prospek tidak akan menerima apa pun di WhatsApp.",
  "This scenario starts with an unnamed template: nothing would be sent.": "Skenario ini dimulai dengan template tanpa nama: tidak ada yang akan dikirim.",
  "This scenario starts with the “{0}” template. Its text lives approved at Meta and cannot be read here.": "Skenario ini dimulai dengan template “{0}”. Teksnya disetujui di Meta dan tidak dapat dibaca di sini.",
- "This screen could not be displayed. Reload the page; if it happens again, contact Support.": "Layar ini tidak dapat ditampilkan. Muat ulang halaman; jika terjadi lagi, hubungi Dukungan.",
+ "This screen could not be displayed.": "Layar ini tidak dapat ditampilkan.",
  "This screen is empty: add at least one element (the server would refuse it).": "Layar ini kosong: tambahkan setidaknya satu elemen (server akan menolaknya).",
  "This screen is not part of your plan, {0}. Ask {1}.": "Layar ini tidak termasuk dalam paket Anda, {0}. Tanyakan kepada {1}.",
  "This screen is not part of your plan.": "Layar ini tidak termasuk dalam paket Anda.",

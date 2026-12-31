@@ -5485,7 +5485,7 @@
  "This scenario starts with an email: the lead would get nothing on WhatsApp.": "Bu senaryo bir e-postayla başlıyor: potansiyel müşteri WhatsApp’ta hiçbir şey almaz.",
  "This scenario starts with an unnamed template: nothing would be sent.": "Bu senaryo adsız bir şablonla başlıyor: hiçbir şey gönderilmez.",
  "This scenario starts with the “{0}” template. Its text lives approved at Meta and cannot be read here.": "Bu senaryo “{0}” şablonuyla başlıyor. Onaylı metni Meta’da bulunur ve buradan okunamaz.",
- "This screen could not be displayed. Reload the page; if it happens again, contact Support.": "Bu ekran gösterilemedi. Sayfayı yeniden yükleyin; tekrar olursa Destek’e yazın.",
+ "This screen could not be displayed.": "Bu ekran gösterilemedi.",
  "This screen is empty: add at least one element (the server would refuse it).": "Bu ekran boş: en az bir öğe ekleyin (sunucu bunu reddeder).",
  "This screen is not part of your plan, {0}. Ask {1}.": "Bu ekran planınıza ({0}) dahil değil. {1} ile görüşün.",
  "This screen is not part of your plan.": "Bu ekran planınıza dahil değil.",

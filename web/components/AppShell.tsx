@@ -11,7 +11,7 @@ import { LocaleToggle } from './LocaleToggle';
 import { MenuAide } from './MenuAide';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
-import { ContenuGarde } from './GardeDeRendu';
+import { ContenuGarde, GardeDeRendu } from './GardeDeRendu';
 import { CsmOuvrable } from './DemanderAuCsm';
 import { usePanneauCsm } from '@/lib/use-panneau-csm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -913,11 +913,16 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
           <ZoneLangue>
           {/* La page fermée : après un essai sans carte terminé, l'écran qui le dit et fait payer (2026-12-18) ; sinon le
               verrou ordinaire. */}
-          {pageEnAttente ? null : pageFermee && vueOffre && fonctionDeCettePage
-            ? (essaiTerminePour(vueOffre, fonctionDeCettePage)
-              ? <EssaiTermine tenantId={session.tenantId} vue={vueOffre} admin={session.role === 'admin'} />
-              : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} tenantId={session.tenantId} />)
-            : <CsmOuvrable.Provider value={csmPossible}><ContenuGarde session={session} rendre={children} /></CsmOuvrable.Provider>}
+          {pageEnAttente ? null : (
+            <CsmOuvrable.Provider value={csmPossible}>
+              <ContenuGarde session={session} sansMarge={fullBleed} rendre={(s) => (pageFermee && vueOffre && fonctionDeCettePage
+                ? (essaiTerminePour(vueOffre, fonctionDeCettePage)
+                  ? <EssaiTermine tenantId={s.tenantId} vue={vueOffre} admin={s.role === 'admin'} />
+                  : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} tenantId={s.tenantId} />)
+                : children(s))}
+              />
+            </CsmOuvrable.Provider>
+          )}
           </ZoneLangue>
         </main>
       </div>
@@ -942,8 +947,11 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
           sur les écrans de connexion, qui ne passent pas par cette coquille et où il n'aurait rien à dire.
           `active` est la clé de nav de la page : c'est ce qui rend l'aide contextuelle sans rien demander. */}
       {/* Sur l'Inbox et à côté du CSM, sans bouton rond (`aideDansEntete`) : en bas à droite, il couvrait « Envoyer ». */}
-      <BoutonAide tenantId={session.tenantId} ecranCourant={active} role={session.role} bienDemarrer={bienDemarrerOuvert} dansEntete={aideDansEntete}
-        ouvert={bulleOuverte} setOuvert={setBulleOuverte} />
+      {/* Ses réponses viennent d'un modèle et d'un fil gardé dans l'onglet : si elle tombe, elle disparaît seule. */}
+      <GardeDeRendu repli={() => null}>
+        <BoutonAide tenantId={session.tenantId} ecranCourant={active} role={session.role} bienDemarrer={bienDemarrerOuvert} dansEntete={aideDansEntete}
+          ouvert={bulleOuverte} setOuvert={setBulleOuverte} />
+      </GardeDeRendu>
       {/* L'accueil d'un nouveau membre : jamais en Free (sans console) ni pour une session d'observation. */}
       {bienvenue && bienDemarrerOuvert && (
         <ZoneLangue partout>

@@ -5485,7 +5485,7 @@
  "This scenario starts with an email: the lead would get nothing on WhatsApp.": "Dieses Szenario beginnt mit einer E-Mail: Der Interessent erhielte nichts auf WhatsApp.",
  "This scenario starts with an unnamed template: nothing would be sent.": "Dieses Szenario beginnt mit einer Vorlage ohne Namen: Es würde nichts gesendet.",
  "This scenario starts with the “{0}” template. Its text lives approved at Meta and cannot be read here.": "Dieses Szenario beginnt mit der Vorlage „{0}“. Ihr Text liegt genehmigt bei Meta und kann hier nicht gelesen werden.",
- "This screen could not be displayed. Reload the page; if it happens again, contact Support.": "Dieser Bildschirm konnte nicht angezeigt werden. Laden Sie die Seite neu; wenn es erneut passiert, schreiben Sie dem Support.",
+ "This screen could not be displayed.": "Dieser Bildschirm konnte nicht angezeigt werden.",
  "This screen is empty: add at least one element (the server would refuse it).": "Dieser Bildschirm ist leer: Fügen Sie mindestens ein Element hinzu (der Server würde ihn ablehnen).",
  "This screen is not part of your plan, {0}. Ask {1}.": "Dieser Bildschirm gehört nicht zu Ihrem Tarif, {0}. Wenden Sie sich an {1}.",
  "This screen is not part of your plan.": "Dieser Bildschirm ist nicht in Ihrem Tarif enthalten.",
