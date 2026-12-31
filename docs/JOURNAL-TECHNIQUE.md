@@ -5,6 +5,30 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : plusieurs numéros sous une formule, lot 2, livraison C : réunir deux espaces depuis `/ops`
+
+Plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`. Le geste d'exploitation qui compose un compte à plusieurs numéros, et
+son écran, l'onglet « Comptes » (`documentation.md`, « Le compte »). Commits `dd8444acc` puis `b1a61d50f`, déployés sans migration par le
+run 52937657146, à 9 h 50 UTC. Aucun compte n'existe encore : le premier sera composé à la main, à l'essai réel.
+
+- **L'aperçu joue le vrai rattachement dans une transaction annulée**, et compte par les fragments du compte : il ne peut pas annoncer
+  autre chose que ce que le geste fera. Les refus se lisent avant la première écriture, les deux lignes verrouillées d'abord.
+- **La relecture indépendante : deux défauts après un détachement, aucun pour un espace seul.** Détacher pouvait laisser un espace sans
+  personne pour y entrer, quand une personne du premier numéro avait désactivé son administrateur d'origine : le détachement est refusé
+  dans ce cas. Et un accès venu du compte, réactivé après le détachement, n'occupait aucune place : réactivé, il devient un accès de
+  l'espace. La suppression d'un premier numéro est refusée tant qu'il a des numéros rattachés, plutôt que de les rendre seuls : la purge
+  ne touche ainsi jamais un autre espace.
+- **Le verrou du compte est consultatif.** Il ferme la course du premier numéro rattaché pendant un changement d'équipe, sans croiser les
+  verrous des agences ni de la suppression. Son test demande deux connexions : il passe sur le job `integration`, et son sens rouge
+  (sans le verrou) n'a été vu nulle part, le banc local n'ayant qu'une connexion.
+- **L'essai de bout en bout a attrapé ce qu'aucun test unitaire ne voyait** : l'onglet neuf faisait planter la page `/ops`, faute d'être
+  nommé dans la liste des onglets qui lisent leur propre route. Joué sur le composant sain (vert) puis altéré (rouge).
+- **Un rouge de sécurité qui ne venait de personne.** À la CI de la livraison, le job `securite` a refusé `main` : deux failles hautes
+  publiées dans la nuit sur `ws`, embarqué par le transport de l'application. Corrigé à part, par le verrou des dépendances seul
+  (8.23.1 vers 8.23.4), et le déploiement s'est épinglé sur ce commit plutôt que de partir sur un rouge.
+- **Sondé après le déploiement, par le vrai code de l'image** : 121 espaces, aucun dans un compte, aucun accès tenu, la liste des membres
+  de chaque espace égale à la lecture directe, aucun bilan de suppression ne nomme de numéro rattaché ; la route répond 401 sans session.
+
 ## 2026-12-30 : plusieurs numéros sous une formule, lot 2, livraison B : les gardes du premier compte
 
 Plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`. Ce qu'un numéro ajouté à un compte ne fait pas, et ce qui ne se

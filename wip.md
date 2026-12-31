@@ -28,7 +28,7 @@ Le lot 2 part en trois livraisons (plan `docs/superpowers/plans/2026-12-30-plusi
   espaces en place ; récit au journal) ;
 - **B, les gardes du premier compte** (le code public du numéro gelé, les accès tenus par le compte, l'essai et les achats une fois par
   compte, la conservation) : en production le 30 décembre (`b1c2c36e9`, run 52845947944), sonde d'après déploiement sans écart ;
-- **C, le geste `/ops`** qui rattache et détache un espace, son écran, puis l'essai réel sur deux espaces de test.
+- **C, le geste `/ops`** qui rattache et détache un espace, et son écran : en production le 31 décembre (`b1a61d50f`, run 52937657146) ; reste l'essai réel sur deux espaces de test.
 
 Restent ensuite les lots 3 à 6 de la spec.
 
