@@ -116,7 +116,6 @@ import { creerAlerteCreditBas, creerAlertesAgence, creerAlertesCreditWhatsapp, c
 import { PgAgencesStore } from './agences/store.pg';
 import { PgBudgetMetaStore } from './budget-meta/budget.pg';
 import { creerAlertesBudgetMeta } from './budget-meta/alertes';
-import { creerDernierEntrant } from './budget-meta/fenetre';
 import type { DepsReglageBudget } from './budget-meta/reglage';
 import { composerPassageEquipe } from './analysis/push-handoff';
 import { PgOffresStore } from './offres/offre.pg';
@@ -605,15 +604,10 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
   });
   /**
    * Le budget mensuel des messages WhatsApp (plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md, lot 2) : son
-   * magasin, ses deux e-mails aux admins, et le dernier message entrant d'un contact, d'où la garde tire la fenêtre gratuite
-   * d'un utilitaire (`creerDernierEntrant` : le wa_id de la conversation, un seul numéro dans l'espace, panne = fermée).
+   * magasin et ses deux e-mails aux admins.
    */
   const budgetsMeta = new PgBudgetMetaStore(pool);
   const alertesBudgetMeta = creerAlertesBudgetMeta({ emettre: (e) => emetteurEmails.emettre(e) });
-  const dernierEntrantDuContact = creerDernierEntrant({
-    numerosDeLEspace: (t) => repo.listPhoneNumbers(t),
-    dernierEntrantWhatsapp: (t, waId) => inboxStore.dernierEntrantWhatsapp(t, waId),
-  });
   /**
    * L'espace d'un numéro qui a un budget, gardé 60 s par processus : l'ajustement le lit à CHAQUE accusé de chaque numéro
    * hors de la ligne. Ce n'est pas une décision d'envoi (la garde relit le budget à chaque envoi) : un budget posé dans la
@@ -630,7 +624,6 @@ export function construireSocle({ pool, queue, config }: DepsSocle) {
     credit: creditWhatsapp,
     alertes: alertesCreditWhatsapp,
     budget: budgetsMeta,
-    dernierEntrant: dernierEntrantDuContact,
     alertesBudget: alertesBudgetMeta,
   });
   /** L'ajustement à l'accusé (tâche 7), branché par le worker sur les deux files qui voient des accusés. */

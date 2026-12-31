@@ -6808,8 +6808,8 @@ pose. Sans budget, rien ne change.
   Chaque changement entre au journal d'audit.
 - ✅ **Au plafond, tout message facturé est refusé avant Meta** (402 `whatsapp_budget_reached`, la phrase dit qui relève
   le budget) : modèles, campagnes, scénarios, automations, agent IA, Inbox, API. Ce que Meta ne facture pas part
-  toujours : une réponse dans la fenêtre de 24 h tant que la franchise de service n'est pas épuisée, et un modèle
-  utilitaire envoyé à un client qui vient d'écrire, dans un espace à un seul numéro.
+  toujours : une réponse dans la fenêtre de 24 h tant que la franchise de service n'est pas épuisée. Un modèle compte
+  toujours, même envoyé à un client qui vient d'écrire : Meta le facture.
 - ✅ **Une campagne part jusqu'au budget** : ses destinataires suivants sur WhatsApp sont écartés avec ce motif, sans
   pause ; un étage RCS continue. Un destinataire écarté ne se renvoie pas par `retry_campaign_recipient` : il faut un
   nouvel envoi.
@@ -6853,9 +6853,9 @@ du 2026-10-27.
   gardés, 2026-12-24) et à l'Entreprise (sans limite) ; la Synthèse et l'écran d'analyse des conversations sont à l'Entreprise.
 - ✅ **Le Solo** (en vente depuis le 2026-12-16, spec `2026-12-16-offre-solo-design.md`) ouvre la console comme le Pro,
   pour un seul utilisateur : l'Inbox, les scénarios, les statistiques, l'e-mail et l'assistant qui construit l'agent IA,
-  avec les limites de la Free, sauf trois : 250 contacts, une médiathèque, et un widget sans la mention Messaging Me. Le
-  numéro fourni n'y est pas inclus (il se paie à part), et il n'a ni essai, ni utilisateur payé en plus, ni pack de
-  contacts, ni ligne de crédit. Une Free le paie sur la page Offre (mensuel ou annuel, page de Stripe), ou depuis Claude.
+  avec 250 contacts, une médiathèque, un widget sans la mention Messaging Me et plus d'appels d'API que la Free (`DROITS`,
+  `src/offres/offres.ts`). Il s'essaie 7 jours sans carte (un seul essai par espace, Solo ou Pro). Le numéro fourni n'y
+  est pas inclus (il se paie à part), et il n'a ni utilisateur payé en plus, ni pack de contacts, ni ligne de crédit. Une Free le paie sur la page Offre (mensuel ou annuel, page de Stripe), ou depuis Claude.
   Un Solo passe en Pro tout de suite, au prorata, sur la même carte (s'il était résilié, la résiliation est annulée, et la
   confirmation le dit) ; un Pro peut choisir de passer en Solo à l'échéance :
   sa formule Pro est résiliée, puis un Solo de la même période démarre sur sa carte, et « Garder le Pro » l'annule

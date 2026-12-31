@@ -808,9 +808,9 @@ What to do: Ask the person to send it again.
 
 #### `131053`
 
-Uploading a file to Meta failed: type or size refused.
+Meta could not take the file: its link does not open, or its type or size is refused.
 
-What to do: Check the file type and size, then send again.
+What to do: Check that the link opens without a login, then the file type and size, and send again.
 
 ### Throughput and quality
 

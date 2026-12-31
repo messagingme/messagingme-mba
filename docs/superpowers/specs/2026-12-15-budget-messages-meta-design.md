@@ -61,7 +61,8 @@ maximal de Meta, atteindraient votre budget. Le mois où vous le fixez, il compt
   régularisation ne couvre que les jours entiers qui suivent la pose (sinon tout le volume de la veille passerait pour
   « envoyé hors de nous »). Même règle pour un numéro qui quitte la ligne de crédit pour la carte : son budget compte
   depuis l'instant où il est à carte.
-- **La garde lit la fenêtre de 24 h du contact, dans les deux régimes** (décision, après la relecture). Avant un modèle,
+- **RETIRÉ LE 2026-12-31 (l'hypothèse était fausse : Meta facture l'utilitaire en fenêtre depuis le 1er octobre 2026).**
+  La garde lit la fenêtre de 24 h du contact, dans les deux régimes (décision, après la relecture). Avant un modèle,
   si la fenêtre du contact est ouverte, un utilitaire est réservé à 0 € et passe, même budget atteint ou solde nul. Cela
   corrige aussi la ligne de crédit, qui refuse aujourd'hui ce rappel à solde nul (« accepté en v1 » dans sa spec). Une
   réservation à 0 € doit donc passer même à solde nul ou budget atteint (aujourd'hui `provisionner` exige

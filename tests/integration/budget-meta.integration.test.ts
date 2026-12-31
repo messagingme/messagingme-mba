@@ -3,7 +3,6 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { Pool } from 'pg';
 import { pgSsl } from '../../src/db/ssl';
 import { PgBudgetMetaStore } from '../../src/budget-meta/budget.pg';
-import { PgInboxStore } from '../../src/inbox/store.pg';
 
 const url = process.env.DATABASE_URL ?? '';
 
@@ -224,24 +223,6 @@ describe.skipIf(!url)('budget mensuel des messages WhatsApp (Postgres)', () => {
     await budgets.rendre(avant.reservationId);
     await budgets.corrigerParWamid(t, 'wamid.avant.pose', 'marketing', 900_000);
     expect((await budgets.lire(t))!.consommeMicroEur).toBe(200_000);
-  });
-
-  it('le dernier message ENTRANT WhatsApp d’un contact, dans son espace seulement (la fenêtre gratuite de la garde)', async () => {
-    const inbox = new PgInboxStore(pool);
-    const conv = (await pool.query<{ id: string }>(
-      `insert into conversations (tenant_id, wa_id) values ($1, '4915112345678') returning id`, [t],
-    )).rows[0]!.id;
-    expect(await inbox.dernierEntrantWhatsapp(t, '4915112345678')).toBeNull();
-    await pool.query(
-      `insert into conversation_messages (conversation_id, direction, type, body, created_at, channel) values
-         ($1, 'in', 'text', 'x', '2026-12-15T08:00:00Z', 'whatsapp'),
-         ($1, 'in', 'text', 'x', '2026-12-15T09:00:00Z', 'rcs'),
-         ($1, 'out', 'text', 'x', '2026-12-15T10:00:00Z', 'whatsapp')`,
-      [conv],
-    );
-    expect((await inbox.dernierEntrantWhatsapp(t, '4915112345678'))?.toISOString()).toBe('2026-12-15T08:00:00.000Z');
-    expect(await inbox.dernierEntrantWhatsapp(autre, '4915112345678')).toBeNull();
-    expect(await inbox.dernierEntrantWhatsapp(t, '33600000000')).toBeNull();
   });
 
   it('marquer la livraison date la réservation une fois', async () => {

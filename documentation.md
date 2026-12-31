@@ -8831,15 +8831,12 @@ Un espace dont un numéro est payé par carte chez Meta fixe un budget mensuel e
   récent), un montant nul passe toujours, et rendre ou corriger une réservation ne touche le compteur que si elle est de
   son mois ET postérieure à la pose (un budget retiré puis reposé repart de zéro).
 - **Le prix** : `prixMessage` de la grille de `/ops`, commission 0, premier palier ; catégorie illisible au plus cher des
-  modèles, pays inconnu au plus cher. Gratuit (0, sans lire la grille) : un utilitaire en fenêtre ouverte, un service
+  modèles, pays inconnu au plus cher. Gratuit (0, sans lire la grille) : un service
   dans la franchise du numéro (`serviceDuMois`, son index partiel est un contrat avec sa requête). Sans grille, seul un
   message facturé est refusé (`grille_absente`).
-- **La fenêtre gratuite** (`creerDernierEntrant`, `src/budget-meta/fenetre.ts`), dans les DEUX régimes : le dernier message
-  entrant WhatsApp du contact (`dernierEntrantWhatsapp`, par le wa_id de sa conversation), ouverte jusqu'à 23 h 50
-  (`FENETRE_GRATUITE_MS`). 🔴 Seulement dans un espace à UN numéro : Meta ouvre la fenêtre par numéro, nos conversations
-  ne disent pas lequel. Une panne de lecture vaut fenêtre fermée. Sur la ligne, l'utilitaire en fenêtre part SANS
-  provision, même à solde nul ; un service de la franchise reste refusé à solde nul, et `refusAvantEffets` / `bloque`,
-  qui jugent le numéro et non un message, refusent toujours à solde nul.
+- 🔴 **Un modèle compte toujours, fenêtre de 24 h ouverte ou non**, dans les DEUX régimes : Meta facture l'utilitaire envoyé
+  dans la fenêtre depuis le 1er octobre 2026. À solde nul, rien ne part de la ligne, un service de la franchise compris ;
+  `refusAvantEffets` et `bloque` jugent le numéro et non un message.
 - **Le jeton** d'une réservation commence par `b:` : la fabrique le traite en opaque, `apres` et `surEchec` aiguillent
   dessus. **L'ajustement à l'accusé** cherche d'abord la provision de la ligne, puis, s'il n'y en a pas, la réservation du
   budget dans l'espace du numéro (`espaceDuNumero`, en cache 60 s) : un numéro qui change de régime garde ses messages

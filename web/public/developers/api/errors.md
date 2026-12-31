@@ -808,9 +808,9 @@ Que faire : Demander à la personne de le renvoyer.
 
 #### `131053`
 
-Le dépôt d’un fichier chez Meta a échoué : type ou taille refusés.
+Meta n’a pas pu prendre le fichier : son lien ne s’ouvre pas, ou son type ou sa taille sont refusés.
 
-Que faire : Vérifier le type et la taille du fichier, puis renvoyer.
+Que faire : Vérifier que le lien s’ouvre sans connexion, puis le type et la taille du fichier, et renvoyer.
 
 ### Le débit et la qualité
 

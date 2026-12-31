@@ -155,8 +155,8 @@ export const ERREURS_META = [
   },
   {
     code: 131053, groupe: 'contenu',
-    sens: ['Le dépôt d’un fichier chez Meta a échoué : type ou taille refusés.', 'Uploading a file to Meta failed: type or size refused.'],
-    geste: ['Vérifier le type et la taille du fichier, puis renvoyer.', 'Check the file type and size, then send again.'],
+    sens: ['Meta n’a pas pu prendre le fichier : son lien ne s’ouvre pas, ou son type ou sa taille sont refusés.', 'Meta could not take the file: its link does not open, or its type or size is refused.'],
+    geste: ['Vérifier que le lien s’ouvre sans connexion, puis le type et la taille du fichier, et renvoyer.', 'Check that the link opens without a login, then the file type and size, and send again.'],
   },
   // Le débit et la qualité.
   {

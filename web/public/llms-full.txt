@@ -1127,7 +1127,9 @@ Le corps de Meta tel quel, dans la fenêtre de 24 h : un exemple de la documenta
 
 - Types : text, image, video, audio, document, location, reaction, interactive (button, list, cta_url, flow).
 - Un formulaire WhatsApp (flow) s’ouvre par son flow_id ou son flow_name, publié, avec flow_message_version "3" et l’action navigate : ses réponses reviennent dans conversation.needs_reply (form_response).
-- Un média passe par une URL https publique (link) : Meta va chercher le fichier.
+- Un média passe par une URL https (link) que Meta va chercher : l’API ne reçoit ni fichier ni identifiant de média. Un lien signé qui expire convient, s’il s’ouvre sans connexion et reste valable quelques minutes (2 048 caractères au plus). Meta garde dix minutes le fichier d’un même lien : si le fichier change, changez le lien.
+- Sans lien à fabriquer : dans l’Inbox de la console, à partir de la formule Solo, un PDF, une image ou une vidéo MP4 s’envoie depuis votre ordinateur.
+- Meta va chercher le fichier après la réponse 200. S’il n’y arrive pas, le message passe en failed, code 131053.
 - Les bornes sont celles de Meta (3 boutons, titre de 20 caractères, 10 lignes de liste) ; un champ inconnu est refusé en invalid_body, avec le champ fautif.
 - Le contact qui touche un bouton revient dans l’événement message.received, avec son id.
 
@@ -1941,7 +1943,7 @@ Lit le budget mensuel des messages WhatsApp (HT) et ce que le mois en a consomm�
 
 Droit : `sends:create`
 
-Le budget mensuel des messages WhatsApp de l’espace, pour un numéro payé par carte chez Meta, en euros hors taxes. Messaging Me n’envoie plus aucun message que Meta facture dès que les messages du mois, comptés au tarif le plus élevé de Meta pour le pays du destinataire, l’atteindraient. Ce que Meta ne facture pas part : une réponse dans la fenêtre de 24 h, dans la franchise de service du numéro, et un modèle utilitaire envoyé pendant que la fenêtre du client est ouverte, dans un espace à un seul numéro. Le mois est celui de Paris, et le mois où le budget est posé compte à partir de sa pose. Ses limites : le budget est hors taxes ; les messages envoyés hors de Messaging Me (l’application WhatsApp Business, une autre application sur le même compte WhatsApp) et les réponses du Meta Business Agent ne sont ni stoppés ni comptés ; un changement de prix de Meta pas encore chargé peut fausser le compte ; un compte WhatsApp facturé dans une autre devise que l’euro ajoute le change. Ce n’est pas une garantie sur la facture de Meta.
+Le budget mensuel des messages WhatsApp de l’espace, pour un numéro payé par carte chez Meta, en euros hors taxes. Messaging Me n’envoie plus aucun message que Meta facture dès que les messages du mois, comptés au tarif le plus élevé de Meta pour le pays du destinataire, l’atteindraient. Ce que Meta ne facture pas part : une réponse dans la fenêtre de 24 h, dans la franchise de service du numéro. Un modèle compte toujours, même envoyé dans la fenêtre. Le mois est celui de Paris, et le mois où le budget est posé compte à partir de sa pose. Ses limites : le budget est hors taxes ; les messages envoyés hors de Messaging Me (l’application WhatsApp Business, une autre application sur le même compte WhatsApp) et les réponses du Meta Business Agent ne sont ni stoppés ni comptés ; un changement de prix de Meta pas encore chargé peut fausser le compte ; un compte WhatsApp facturé dans une autre devise que l’euro ajoute le change. Ce n’est pas une garantie sur la facture de Meta.
 
 ### Requête
 
@@ -5634,9 +5636,9 @@ Que faire : Demander à la personne de le renvoyer.
 
 #### `131053`
 
-Le dépôt d’un fichier chez Meta a échoué : type ou taille refusés.
+Meta n’a pas pu prendre le fichier : son lien ne s’ouvre pas, ou son type ou sa taille sont refusés.
 
-Que faire : Vérifier le type et la taille du fichier, puis renvoyer.
+Que faire : Vérifier que le lien s’ouvre sans connexion, puis le type et la taille du fichier, et renvoyer.
 
 ### Le débit et la qualité
 

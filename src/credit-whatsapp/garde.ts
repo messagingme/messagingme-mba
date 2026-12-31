@@ -6,7 +6,7 @@ import type { IssueProvision, ProvisionDemandee } from './credit';
 import type { LigneCredit } from './lignes.pg';
 import type { PlacesOption } from './places';
 import { CreditWhatsappRefus } from './refus';
-import { fenetreOuverte, franchitLeSeuil, moisDeParis, restantDuMois, type BudgetMeta } from '../budget-meta/budget';
+import { franchitLeSeuil, moisDeParis, restantDuMois, type BudgetMeta } from '../budget-meta/budget';
 import type { PgBudgetMetaStore } from '../budget-meta/budget.pg';
 import type { AlertesBudgetMeta } from '../budget-meta/alertes';
 
@@ -28,10 +28,9 @@ import type { AlertesBudgetMeta } from '../budget-meta/alertes';
  * `CreditWhatsappRefus('budget')` quand le budget ne le couvre pas. L'open bar de l'Entreprise n'y est jamais lue. Le
  * jeton d'une réservation commence par `b:` : `apres` et `surEchec` aiguillent dessus.
  *
- * LA FENÊTRE GRATUITE, dans les deux régimes : un utilitaire envoyé à un contact dont la fenêtre de service est ouverte
- * (marge comprise, `fenetreOuverte`) n'est pas facturé par Meta. Sur la ligne, il part sans provision, même à solde nul
- * (seule exception à « tout s'arrête à zéro », qui vaut toujours pour les réponses de la franchise) ; dans le régime
- * budget, il se réserve à 0 €, ce qui passe toujours.
+ * 🔴 UN MODÈLE SE COMPTE TOUJOURS, fenêtre de 24 h ouverte ou non : Meta facture de nouveau l'utilitaire envoyé dans la
+ * fenêtre depuis le 1er octobre 2026 (sa page de prix, confirmée par nos accusés). Seul un message de service encore dans
+ * la franchise vaut zéro.
  */
 
 /** La franchise de Meta : 1 000 messages de service livrés par numéro et par mois, sans report. */
@@ -53,8 +52,8 @@ export interface EnvoiAGarder {
 
 export interface GardeCreditWhatsapp {
   /**
-   * `provisionId: null` : rien à faire après l'envoi (un numéro ni sur la ligne ni dans un espace à budget, un utilitaire
-   * gratuit sur la ligne, un budget retiré à l'instant). Un jeton `b:` est une réservation du budget. Lève `CreditWhatsappRefus`.
+   * `provisionId: null` : rien à faire après l'envoi (un numéro ni sur la ligne ni dans un espace à budget, un budget
+   * retiré à l'instant). Un jeton `b:` est une réservation du budget. Lève `CreditWhatsappRefus`.
    */
   avant(e: EnvoiAGarder): Promise<{ provisionId: string | null }>;
   apres(provisionId: string, wamid: string): Promise<void>;
@@ -125,11 +124,6 @@ export interface DepsGardeCredit {
    */
   budget: Pick<PgBudgetMetaStore, 'lire' | 'reserver' | 'rattacher' | 'rendre' | 'serviceDuMois'>;
   /**
-   * Le dernier message entrant WhatsApp du contact (`null` sans aucun, ou pour un identifiant Meta sans numéro) : un
-   * utilitaire envoyé dans la fenêtre de service de Meta n'est pas facturé (`fenetreOuverte`, marge comprise).
-   */
-  dernierEntrant(tenantId: string, destinataire: string): Promise<Date | null>;
-  /**
    * Les e-mails du budget aux admins (`creerAlertesBudgetMeta`) : 80 % atteints, puis un message refusé, une fois par mois
    * et par montant de budget. Jamais attendus par l'envoi. Requises.
    */
@@ -187,7 +181,7 @@ export function creerGardeCreditWhatsapp(d: DepsGardeCredit): GardeCreditWhatsap
    */
   const chiffrer = async (
     tenantId: string, phoneNumberId: string, destinataire: string, ligne: LigneCredit, categorieDe: () => Promise<CategorieMeta | null>,
-  ): Promise<{ refus: CreditWhatsappRefus } | { refus: null; openBar: boolean; commissionPct: number; categorie: CategorieMeta | null; pays: string | null; montant: number; gratuitFenetre: boolean }> => {
+  ): Promise<{ refus: CreditWhatsappRefus } | { refus: null; openBar: boolean; commissionPct: number; categorie: CategorieMeta | null; pays: string | null; montant: number }> => {
     if (ligne.tenantId !== tenantId) {
       // Un numéro n'appartient qu'à un espace : une ligne d'un autre espace est une incohérence, on refuse fermé.
       journaliser('error', 'credit_whatsapp_ligne_autre_espace', { tenantId, ligneTenantId: ligne.tenantId });
@@ -203,26 +197,22 @@ export function creerGardeCreditWhatsapp(d: DepsGardeCredit): GardeCreditWhatsap
     if (!openBar && !(await dansLesPlaces(tenantId, phoneNumberId, ligne))) return { refus: new CreditWhatsappRefus('ligne_inactive', null, null, 'place_manquante') };
     const categorie = await categorieDe();
     const pays = paysDuDestinataire(destinataire);
-    const gratuitFenetre = await utilitaireEnFenetre(tenantId, destinataire, categorie);
     const dansLaFranchise = categorie === 'service'
       && await d.credit.serviceDuMois(phoneNumberId, maintenant().toISOString().slice(0, 7), FRANCHISE_SERVICE_PAR_NUMERO) < FRANCHISE_SERVICE_PAR_NUMERO;
-    const montant = gratuitFenetre || dansLaFranchise ? 0 : prixMessage(grille, pays, categorie, commissionPct);
+    const montant = dansLaFranchise ? 0 : prixMessage(grille, pays, categorie, commissionPct);
     if (montant === null) {
       journaliser('error', 'credit_whatsapp_sans_tarif', { tenantId, pays, categorie });
       return { refus: new CreditWhatsappRefus('ligne_inactive') };
     }
-    return { refus: null, openBar, commissionPct, categorie, pays, montant, gratuitFenetre };
+    return { refus: null, openBar, commissionPct, categorie, pays, montant };
   };
-  /** Un utilitaire envoyé dans la fenêtre de service du contact, que Meta ne facture pas ? La fenêtre n'est lue que pour lui. */
-  const utilitaireEnFenetre = async (tenantId: string, destinataire: string, categorie: CategorieMeta | null): Promise<boolean> =>
-    categorie === 'utility' && fenetreOuverte(await d.dernierEntrant(tenantId, destinataire), maintenant());
   const signalerBudgetAtteint = (tenantId: string, budget: BudgetMeta): void => {
     d.alertesBudget.surAtteint(tenantId, moisDeParis(maintenant()), budget.montantMicroEur).catch(() => undefined);
   };
   /**
    * Ce que coûtera un message d'un numéro hors de la ligne : `null` sans budget (rien à faire, la grille n'est pas lue),
    * sinon le refus d'une grille ou d'un tarif absent, ou le budget, la catégorie, le pays et le prix de la grille SANS
-   * commission, zéro pour un utilitaire en fenêtre ouverte et pour un service dans la franchise. Partagé par `avant` et
+   * commission, zéro pour un service dans la franchise. Partagé par `avant` et
    * `refusPourMessage`, comme `chiffrer`.
    */
   const chiffrerBudget = async (
@@ -232,8 +222,8 @@ export function creerGardeCreditWhatsapp(d: DepsGardeCredit): GardeCreditWhatsap
     if (budget === null) return null;
     const categorie = await categorieDe();
     const pays = paysDuDestinataire(destinataire);
-    const gratuit = await utilitaireEnFenetre(tenantId, destinataire, categorie) || (categorie === 'service'
-      && await d.budget.serviceDuMois(phoneNumberId, maintenant().toISOString().slice(0, 7), FRANCHISE_SERVICE_PAR_NUMERO) < FRANCHISE_SERVICE_PAR_NUMERO);
+    const gratuit = categorie === 'service'
+      && await d.budget.serviceDuMois(phoneNumberId, maintenant().toISOString().slice(0, 7), FRANCHISE_SERVICE_PAR_NUMERO) < FRANCHISE_SERVICE_PAR_NUMERO;
     // Un message que Meta ne facture pas part toujours, même sans grille (la promesse du budget) : la grille ne chiffre
     // que ce qui est facturé, et son absence ne refuse que lui.
     if (gratuit) return { refus: null, budget, categorie, pays, montant: 0 };
@@ -261,7 +251,7 @@ export function creerGardeCreditWhatsapp(d: DepsGardeCredit): GardeCreditWhatsap
       }
       const c = await chiffrer(tenantId, phoneNumberId, destinataire, ligne, async () => categorie);
       if (c.refus !== null) return c.refus;
-      if (c.openBar || c.gratuitFenetre) return null;
+      if (c.openBar) return null;
       const solde = await d.credit.solde(tenantId);
       // La condition même de la provision (`provisionner`) : un solde positif, qui couvre ce message.
       if (solde > 0 && solde - c.montant >= 0) return null;
@@ -276,8 +266,6 @@ export function creerGardeCreditWhatsapp(d: DepsGardeCredit): GardeCreditWhatsap
       if (ligne === null) return reserverSurLeBudget(e, categorieDe);
       const c = await chiffrer(e.tenantId, e.phoneNumberId, e.destinataire, ligne, categorieDe);
       if (c.refus !== null) throw c.refus;
-      // Un utilitaire que Meta ne facture pas part sans provision, même à solde nul : rien à payer, rien à réserver.
-      if (c.gratuitFenetre) return { provisionId: null };
       const { openBar, commissionPct, categorie, pays, montant } = c;
       const issue = await d.credit.provisionner({
         tenantId: e.tenantId,

@@ -1111,12 +1111,6 @@ Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-
   Code » et la question de la FAQ du plugin sont faites (2026-12-15).
 - Lot 0 puis lot 6 : mesurer `pricing_analytics` sur un compte à carte, puis compter les envois partis sans nous.
 - `get_setup_state` ne mentionne pas encore le budget quand le numéro est à carte.
-- La fiche publique « payer-ses-messages-sans-carte-chez-meta » dit « à zéro, plus aucun message ne part » : un modèle
-  utilitaire envoyé à un client qui vient d'écrire (espace à un numéro) passe désormais à solde nul.
-- Sur la ligne de crédit à solde nul, `refusAvantEffets` refuse encore un scénario dont le premier envoi serait un
-  utilitaire gratuit (il juge le numéro, pas le message).
-- La fenêtre gratuite se mesure sur notre heure d'enregistrement du message entrant, et une réaction compte comme entrant
-  (à confirmer chez Meta).
 - `grille_absente` sort en 402 `whatsapp_budget_reached` : un code à part serait plus juste pour une panne de notre côté.
 - Le service au-delà de la franchise est chiffré au tarif `service` de la grille : vérifier ce que la grille en vigueur y
   porte.
@@ -1125,7 +1119,7 @@ Plans `docs/superpowers/plans/2026-12-22-console-six-langues.md` et `2026-12-25-
   « statut skipped »). Et Claude ne voit pas les écartés : `get_campaign` et `list_campaign_failures` ne lisent que les échecs.
 - À trancher avec Julien : un destinataire écarté par le budget ne bascule pas vers le repli RCS ou e-mail d'une campagne
   (le RCS n'est pas facturé par Meta), et après le premier refus une campagne écarte aussi les messages que Meta ne
-  facturerait pas (un utilitaire en fenêtre ouverte).
+  facturerait pas (une réponse dans la franchise de service).
 - Renvoyer un destinataire écarté après un budget relevé : `retry_campaign_recipient` n'accepte qu'un échec à trois codes
   de Meta.
 - Une clé peut relever le budget par concurrence avec un administrateur (lecture puis écriture) : décider dans la requête,

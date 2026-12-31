@@ -1127,7 +1127,9 @@ Meta’s body as is, within the 24-hour window: an example from Meta’s documen
 
 - Types: text, image, video, audio, document, location, reaction, interactive (button, list, cta_url, flow).
 - A WhatsApp form (flow) opens by its published flow_id or flow_name, with flow_message_version "3" and the navigate action: its answers come back in conversation.needs_reply (form_response).
-- A media goes through a public https URL (link): Meta fetches the file.
+- A media goes through an https URL (link) that Meta fetches: the API takes no file upload and no media ID. A signed link that expires works, as long as it opens without a login and stays valid for a few minutes (2,048 characters at most). Meta keeps the file of a given link for ten minutes: if the file changes, change the link.
+- With no link to build: in the console Inbox, from the Solo plan, you send a PDF, an image or an MP4 video straight from your computer.
+- Meta fetches the file after the 200 response. If it cannot, the message becomes failed, code 131053.
 - The bounds are Meta’s (3 buttons, 20-character title, 10 list rows); an unknown field is refused as invalid_body, naming the field.
 - The contact who taps a button comes back in the message.received event, with its id.
 
@@ -1941,7 +1943,7 @@ Reads the monthly WhatsApp message budget (excluding VAT) and what this month ha
 
 Scope: `sends:create`
 
-The monthly WhatsApp message budget of the workspace, for a number paid by card at Meta, in euros excluding VAT. Messaging Me stops sending any message Meta charges for once the month’s messages, counted at Meta’s highest rate for the recipient’s country, would reach it. What Meta does not charge for still goes out: a reply within the 24-hour window, within the free service allowance of the number, and a utility template sent while the customer’s window is open, in a workspace with one number. The month is Paris time, and the month the budget is set counts from that moment. Its limits: the budget excludes VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. It is not a guarantee on Meta’s invoice.
+The monthly WhatsApp message budget of the workspace, for a number paid by card at Meta, in euros excluding VAT. Messaging Me stops sending any message Meta charges for once the month’s messages, counted at Meta’s highest rate for the recipient’s country, would reach it. What Meta does not charge for still goes out: a reply within the 24-hour window, within the free service allowance of the number. A template always counts, even inside the window. The month is Paris time, and the month the budget is set counts from that moment. Its limits: the budget excludes VAT; messages sent outside Messaging Me (the WhatsApp Business app, another app on the same WhatsApp account) and the replies of the Meta Business Agent are neither stopped nor counted; a Meta price change not yet loaded can skew the count; a WhatsApp account billed in another currency than euros adds the exchange rate. It is not a guarantee on Meta’s invoice.
 
 ### Request
 
@@ -5633,9 +5635,9 @@ What to do: Ask the person to send it again.
 
 #### `131053`
 
-Uploading a file to Meta failed: type or size refused.
+Meta could not take the file: its link does not open, or its type or size is refused.
 
-What to do: Check the file type and size, then send again.
+What to do: Check that the link opens without a login, then the file type and size, and send again.
 
 ### Throughput and quality
 

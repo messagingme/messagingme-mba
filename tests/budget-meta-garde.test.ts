@@ -9,8 +9,7 @@ import type { IssueReservationBudget, ReservationBudget } from '../src/budget-me
 /**
  * LE RÉGIME BUDGET DE LA GARDE (plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md, lot 2) : un numéro qui
  * n'est pas sur la ligne de crédit, dans un espace qui a un budget mensuel, réserve chaque message au prix de la grille de
- * Meta SANS commission, et rien de facturé ne part au-delà. Plus la fenêtre gratuite des utilitaires, dans les deux
- * régimes.
+ * Meta SANS commission, et rien de facturé ne part au-delà. Plus l'utilitaire, compté à son prix dans les deux régimes.
  */
 const GRILLE: GrilleMeta = {
   id: 'g', enVigueurLe: '2026-10-01',
@@ -63,7 +62,6 @@ interface Options {
   solde?: number;
   openBar?: boolean;
   categorie?: CategorieMeta | null;
-  dernierEntrant?: Date | null;
   services?: number;
   grille?: GrilleMeta | null;
 }
@@ -73,7 +71,7 @@ function garde(o: Options = {}) {
   b.etat.services = o.services ?? 0;
   const solde = { valeur: o.solde ?? 0 };
   const provisions: number[] = [];
-  const lectures = { grille: 0, fenetre: 0 };
+  const lectures = { grille: 0 };
   const alertes: string[] = [];
   const argumentsAlertes: Array<[string, string, string, number]> = [];
   const g = creerGardeCreditWhatsapp({
@@ -97,7 +95,6 @@ function garde(o: Options = {}) {
     },
     alertes: { surDebit: async () => {}, surEpuise: async (t) => { alertes.push(`epuise:${t}`); } },
     budget: b.budget,
-    dernierEntrant: async () => { lectures.fenetre += 1; return o.dernierEntrant ?? null; },
     alertesBudget: {
       surSeuil: async (t, mois, montant) => { alertes.push(`seuil:${t}`); argumentsAlertes.push(['seuil', t, mois, montant]); },
       surAtteint: async (t, mois, montant) => { alertes.push(`atteint:${t}`); argumentsAlertes.push(['atteint', t, mois, montant]); },
@@ -110,9 +107,6 @@ function garde(o: Options = {}) {
 const modele = (destinataire = ALLEMAND) => ({
   tenantId: 't1', phoneNumberId: 'pn1', destinataire, nature: { type: 'modele' as const, name: 'rappel', language: 'de' },
 });
-const ilYa = (ms: number) => new Date(MAINTENANT.getTime() - ms);
-const H = 3_600_000;
-const MIN = 60_000;
 
 describe('le régime budget de la garde', () => {
   it('un numéro à carte sans budget ne réserve rien et ne lit pas la grille (comportement d’avant)', async () => {
@@ -139,19 +133,14 @@ describe('le régime budget de la garde', () => {
     expect(x.alertes).toContain('atteint:t1');
   });
 
-  it('un utilitaire à un contact entré il y a 23 h 49 passe à 0, budget atteint ; à 23 h 51 il est refusé', async () => {
-    const ouvert = garde({ budget: 100_000, consomme: 100_000, categorie: 'utility', dernierEntrant: ilYa(23 * H + 49 * MIN) });
-    expect((await ouvert.g.avant(modele())).provisionId).toMatch(/^b:/);
-    expect([...ouvert.b.etat.reservations.values()][0]!.montantMicroEur).toBe(0);
-    const ferme = garde({ budget: 100_000, consomme: 100_000, categorie: 'utility', dernierEntrant: ilYa(23 * H + 51 * MIN) });
-    await expect(ferme.g.avant(modele())).rejects.toMatchObject({ motif: 'budget' });
-  });
-
-  it('la fenêtre n’est lue que pour un utilitaire', async () => {
-    const x = garde({ categorie: 'marketing', dernierEntrant: ilYa(H) });
+  it('🔴 un utilitaire est réservé à son prix, et refusé budget atteint : Meta le facture même dans la fenêtre de 24 h', async () => {
+    const x = garde({ categorie: 'utility' });
     await x.g.avant(modele());
-    expect(x.lectures.fenetre).toBe(0);
-    expect([...x.b.etat.reservations.values()][0]!.montantMicroEur).toBe(113_100);
+    const [reservation] = [...x.b.etat.reservations.values()];
+    expect(reservation!.categorie).toBe('utility');
+    expect(reservation!.montantMicroEur).toBeGreaterThan(0);
+    const atteint = garde({ budget: 100_000, consomme: 100_000, categorie: 'utility' });
+    await expect(atteint.g.avant(modele())).rejects.toMatchObject({ motif: 'budget' });
   });
 
   it('une catégorie illisible est réservée au plus cher des modèles, enregistrée en marketing', async () => {
@@ -216,23 +205,24 @@ describe('le régime budget de la garde', () => {
   });
 });
 
-describe('la fenêtre gratuite sur la ligne de crédit', () => {
-  it('🔴 à solde nul, un utilitaire à un contact dont la fenêtre est ouverte passe, sans provision', async () => {
-    const x = garde({ ligne: LIGNE, solde: 0, categorie: 'utility', dernierEntrant: ilYa(2 * H) });
-    expect(await x.g.avant(modele('+33612345678'))).toEqual({ provisionId: null });
+describe('l’utilitaire sur la ligne de crédit', () => {
+  it('🔴 à solde nul il est refusé, à l’envoi comme avant une campagne : Meta le facture même dans la fenêtre de 24 h', async () => {
+    const x = garde({ ligne: LIGNE, solde: 0, categorie: 'utility' });
+    await expect(x.g.avant(modele('+33612345678'))).rejects.toMatchObject({ motif: 'solde', prixMicroEur: 29_760 });
+    expect(await x.g.refusPourMessage('t1', 'pn1', '+33612345678', 'utility')).toMatchObject({ motif: 'solde', prixMicroEur: 29_760 });
     expect(x.provisions).toEqual([]);
   });
 
-  it('🔴 à solde nul, une réponse dans la franchise de service reste refusée (décision du 2026-10-30)', async () => {
-    const x = garde({ ligne: LIGNE, solde: 0, dernierEntrant: ilYa(2 * H) });
-    const libre = { tenantId: 't1', phoneNumberId: 'pn1', destinataire: '+33612345678', nature: { type: 'libre' as const } };
-    await expect(x.g.avant(libre)).rejects.toMatchObject({ motif: 'solde' });
-  });
-
-  it('fenêtre fermée, l’utilitaire de la ligne est provisionné comme avant, commission comprise', async () => {
-    const x = garde({ ligne: LIGNE, solde: 1_000_000, categorie: 'utility', dernierEntrant: null });
+  it('il est provisionné à son prix, commission comprise', async () => {
+    const x = garde({ ligne: LIGNE, solde: 1_000_000, categorie: 'utility' });
     await x.g.avant(modele('+33612345678'));
     expect(x.provisions).toEqual([29_760]);
+  });
+
+  it('🔴 à solde nul, une réponse dans la franchise de service reste refusée (décision du 2026-10-30)', async () => {
+    const x = garde({ ligne: LIGNE, solde: 0 });
+    const libre = { tenantId: 't1', phoneNumberId: 'pn1', destinataire: '+33612345678', nature: { type: 'libre' as const } };
+    await expect(x.g.avant(libre)).rejects.toMatchObject({ motif: 'solde' });
   });
 });
 
@@ -252,19 +242,14 @@ describe('relecture du lot 2 du budget', () => {
     const facture = garde({ grille: null });
     const err = await facture.g.avant(modele()).catch((e: unknown) => e);
     expect(err).toMatchObject({ motif: 'budget', detail: 'grille_absente', message: MESSAGE_GRILLE_ABSENTE });
-    const gratuit = garde({ grille: null, categorie: 'utility', dernierEntrant: ilYa(H) });
-    expect((await gratuit.g.avant(modele())).provisionId).toMatch(/^b:/);
+    const gratuit = garde({ grille: null });
+    const libre = { tenantId: 't1', phoneNumberId: 'pn1', destinataire: ALLEMAND, nature: { type: 'libre' as const } };
+    expect((await gratuit.g.avant(libre)).provisionId).toMatch(/^b:/);
     expect([...gratuit.b.etat.reservations.values()][0]!.montantMicroEur).toBe(0);
   });
 
-  it('sur la ligne à solde nul, refusPourMessage laisse passer un utilitaire en fenêtre ouverte', async () => {
-    const x = garde({ ligne: LIGNE, solde: 0, dernierEntrant: ilYa(H) });
-    expect(await x.g.refusPourMessage('t1', 'pn1', '+33612345678', 'utility')).toBeNull();
-    expect(await x.g.refusPourMessage('t1', 'pn1', '+33612345678', 'marketing')).toMatchObject({ motif: 'solde' });
-  });
-
   it('🔴 sur la ligne à solde nul, refusAvantEffets refuse toujours (décision : elle juge le numéro, pas un message)', async () => {
-    const x = garde({ ligne: LIGNE, solde: 0, dernierEntrant: ilYa(H) });
+    const x = garde({ ligne: LIGNE, solde: 0 });
     expect(await x.g.refusAvantEffets('t1', 'pn1')).toMatchObject({ motif: 'solde' });
     expect(await x.g.bloque('t1', 'pn1')).toBe(true);
   });

@@ -105,7 +105,19 @@ function Messages() {
         <Liste>
           <li>{t('Types : text, image, video, audio, document, location, reaction, interactive (button, list, cta_url, flow).', 'Types: text, image, video, audio, document, location, reaction, interactive (button, list, cta_url, flow).')}</li>
           <li>{t('Un formulaire WhatsApp (flow) s’ouvre par son flow_id ou son flow_name, publié, avec flow_message_version "3" et l’action navigate : ses réponses reviennent dans conversation.needs_reply (form_response).', 'A WhatsApp form (flow) opens by its published flow_id or flow_name, with flow_message_version "3" and the navigate action: its answers come back in conversation.needs_reply (form_response).')}</li>
-          <li>{t('Un média passe par une URL https publique (link) : Meta va chercher le fichier.', 'A media goes through a public https URL (link): Meta fetches the file.')}</li>
+          <li>
+            {t(
+              'Un média passe par une URL https (link) que Meta va chercher : l’API ne reçoit ni fichier ni identifiant de média. Un lien signé qui expire convient, s’il s’ouvre sans connexion et reste valable quelques minutes (2 048 caractères au plus). Meta garde dix minutes le fichier d’un même lien : si le fichier change, changez le lien.',
+              'A media goes through an https URL (link) that Meta fetches: the API takes no file upload and no media ID. A signed link that expires works, as long as it opens without a login and stays valid for a few minutes (2,048 characters at most). Meta keeps the file of a given link for ten minutes: if the file changes, change the link.',
+            )}
+          </li>
+          <li>{t('Sans lien à fabriquer : dans l’Inbox de la console, à partir de la formule Solo, un PDF, une image ou une vidéo MP4 s’envoie depuis votre ordinateur.', 'With no link to build: in the console Inbox, from the Solo plan, you send a PDF, an image or an MP4 video straight from your computer.')}</li>
+          <li>
+            {t(
+              'Meta va chercher le fichier après la réponse 200. S’il n’y arrive pas, le message passe en failed, code 131053.',
+              'Meta fetches the file after the 200 response. If it cannot, the message becomes failed, code 131053.',
+            )}
+          </li>
           <li>{t('Les bornes sont celles de Meta (3 boutons, titre de 20 caractères, 10 lignes de liste) ; un champ inconnu est refusé en invalid_body, avec le champ fautif.', 'The bounds are Meta’s (3 buttons, 20-character title, 10 list rows); an unknown field is refused as invalid_body, naming the field.')}</li>
           <li>{t('Le contact qui touche un bouton revient dans l’événement message.received, avec son id.', 'The contact who taps a button comes back in the message.received event, with its id.')}</li>
         </Liste>

@@ -7,16 +7,6 @@
  * mois de PARIS, et refuse ce qui le dépasserait. Les montants sont en micro-euros entiers.
  */
 
-/**
- * La marge prise sur la fenêtre de service de Meta : un utilitaire n'est compté gratuit que jusqu'à 23 h 50 après le dernier
- * message entrant. Elle couvre l'écart entre notre horloge (l'instant où le message entrant a été enregistré) et celle de
- * Meta ; au-delà, le message est compté au prix plein, et l'accusé rendra la réservation s'il était gratuit.
- */
-export const MARGE_FENETRE_MS = 10 * 60_000;
-
-/** La fenêtre de service de Meta (24 h, `FENETRE_SERVICE_MS` de `src/workflow/engine.ts`, tenu par un test) moins la marge. */
-export const FENETRE_GRATUITE_MS = 24 * 3_600_000 - MARGE_FENETRE_MS;
-
 /** L'e-mail du seuil part quand le consommé du mois atteint 80 % du budget. */
 export const SEUIL_ALERTE = 0.8;
 
@@ -38,11 +28,6 @@ export function moisDeParis(d: Date): string {
   const annee = parts.find((p) => p.type === 'year')?.value ?? '';
   const mois = parts.find((p) => p.type === 'month')?.value ?? '';
   return `${annee}-${mois}`;
-}
-
-/** La fenêtre est-elle ouverte, marge comprise ? Sans aucun message entrant, jamais. */
-export function fenetreOuverte(dernierEntrant: Date | null, maintenant: Date): boolean {
-  return dernierEntrant !== null && maintenant.getTime() - dernierEntrant.getTime() < FENETRE_GRATUITE_MS;
 }
 
 /**

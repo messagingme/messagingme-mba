@@ -82,10 +82,9 @@ function garde(o: {
       surDebit: async (t, avant, apres) => { alertes.push(`debit:${t}:${avant}:${apres}`); },
       surEpuise: async (t) => { alertes.push(`epuise:${t}`); },
     },
-    // Le budget mensuel (lot 2 du budget, tests/budget-meta-garde.test.ts) : aucun espace n'en a ici, et aucun contact
-    // n'a écrit, donc aucune fenêtre gratuite. Le comportement de la ligne reste celui d'avant le budget.
+    // Le budget mensuel (lot 2 du budget, tests/budget-meta-garde.test.ts) : aucun espace n'en a ici. Le comportement de
+    // la ligne reste celui d'avant le budget.
     budget: sansBudgetMeta,
-    dernierEntrant: async () => null,
     alertesBudget: { surSeuil: async () => {}, surAtteint: async () => {} },
     maintenant: () => new Date('2026-10-30T12:00:00Z'),
   });

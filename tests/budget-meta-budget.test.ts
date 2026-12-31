@@ -1,12 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
-  FENETRE_GRATUITE_MS, MARGE_FENETRE_MS, fenetreOuverte, franchitLeSeuil, moisDeParis, restantDuMois, type BudgetMeta,
+  franchitLeSeuil, moisDeParis, restantDuMois, type BudgetMeta,
 } from '../src/budget-meta/budget';
-import { FENETRE_SERVICE_MS } from '../src/workflow/engine';
 
 /**
  * Le module pur du budget mensuel des messages WhatsApp (plan docs/superpowers/plans/2026-12-15-budget-messages-meta.md,
- * lot 2) : le mois de Paris du compteur, la fenêtre gratuite avec sa marge, le restant, le seuil de l'alerte.
+ * lot 2) : le mois de Paris du compteur, le restant, le seuil de l'alerte.
  */
 const budget = (p: Partial<BudgetMeta> = {}): BudgetMeta => ({
   tenantId: 't1', montantMicroEur: 5_000_000, poseLe: new Date('2026-12-10T08:00:00Z'), mois: '2026-12', consommeMicroEur: 0, ...p,
@@ -21,25 +20,6 @@ describe('le mois du compteur', () => {
   it('suit l’heure d’été : le 31 mars à 22 h 30 UTC est le 1er avril à Paris', () => {
     expect(moisDeParis(new Date('2027-03-31T22:30:00Z'))).toBe('2027-04');
     expect(moisDeParis(new Date('2027-03-31T21:59:59Z'))).toBe('2027-03');
-  });
-});
-
-describe('la fenêtre gratuite', () => {
-  const maintenant = new Date('2026-12-15T12:00:00Z');
-  const ilYa = (ms: number): Date => new Date(maintenant.getTime() - ms);
-
-  it('est la fenêtre de service de Meta, moins une marge de dix minutes', () => {
-    expect(MARGE_FENETRE_MS).toBe(10 * 60_000);
-    expect(FENETRE_GRATUITE_MS).toBe(FENETRE_SERVICE_MS - MARGE_FENETRE_MS);
-  });
-
-  it('est ouverte 23 h 49 après le dernier message entrant, fermée à 23 h 51', () => {
-    expect(fenetreOuverte(ilYa(23 * 3_600_000 + 49 * 60_000), maintenant)).toBe(true);
-    expect(fenetreOuverte(ilYa(23 * 3_600_000 + 51 * 60_000), maintenant)).toBe(false);
-  });
-
-  it('est fermée sans aucun message entrant', () => {
-    expect(fenetreOuverte(null, maintenant)).toBe(false);
   });
 });
 

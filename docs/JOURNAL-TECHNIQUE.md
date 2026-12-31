@@ -16,6 +16,23 @@ Règle : la liste des mots du refus vaut pour tous les espaces à la fois. Un mo
 autres langues (« dur », stop en turc ; « baja », acier en indonésien) et s'il ne sert pas aussi à annuler ou résilier autre chose (« iptal »,
 « Darme de baja », « abbestellen »). La relecture en a sorti sept que j'avais mis : ils remontent à confirmer.
 
+## 2026-12-31 : un modèle utilitaire se compte toujours, même dans la fenêtre de 24 h
+
+La garde du crédit WhatsApp et du budget mensuel laissait partir à 0 € un modèle utilitaire envoyé à un client qui venait
+d'écrire. C'était vrai jusqu'au 30 septembre 2026 ; depuis le 1er octobre, Meta le facture de nouveau. L'hypothèse datait du
+lot 2 du budget (15 décembre), donc elle était déjà fausse en l'écrivant : la spec s'appuyait sur l'ancienne règle, sans
+relire la page de prix du jour. Trouvé en essayant la méthode de réponse aux clients, qui rouvre chaque source.
+
+- **La preuve** : la page de prix de Meta, et les accusés de la production, tous facturables.
+- **L'effet** : à solde nul, ces messages partaient encore ; la régularisation du lendemain, sur les volumes de Meta,
+  rattrapait l'écart. Aucun budget client n'était touché.
+- **Le correctif retire du code** : la lecture du dernier message entrant, sa marge de dix minutes et leurs tests. Une
+  lecture en base de moins sur chaque modèle.
+- **La doc de l'API** dit en plus ce qu'un intégrateur a demandé deux fois : un média ne passe que par un lien, un lien signé
+  qui expire convient, et le code 131053 veut souvent dire que ce lien ne s'est pas ouvert.
+
+**La règle** : une règle de prix de Meta se relit sur sa page le jour où l'on code dessus, jamais dans une note.
+
 ## 2026-12-31 : le CSM virtuel dit ce qu'il va faire, et montre ce qu'il a fait
 
 Plan `docs/superpowers/plans/2026-12-31-csm-accord-lisible.md`. Cinq défauts de l'essai réel du 27 décembre (la relance de devis avec son
