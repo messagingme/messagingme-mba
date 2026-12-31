@@ -124,6 +124,14 @@ function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne, v
       + ' proposant ; la console ne le mène pas.';
 }
 
+/**
+ * La source `name` d'une recette est le nom ENTIER de la fiche : le CSM l'annonçait comme un prénom, et le client recevait
+ * « Bonjour Claire Martin » (essai du 2026-12-27).
+ */
+const NOM_ENTIER = '- La variable remplie par `name` est le nom de la fiche en entier : montrez le message avec un nom entier '
+  + '(« Bonjour Claire Martin »), jamais « Bonjour [prénom] ». Pour le prénom seul, sa source devient `{ "champ": "prenom" }`, et '
+  + 'chaque fiche doit le porter : sans lui, le message ne part pas.';
+
 /** Un niveau qu'une compétence de Claude Code mène, hors la mise en service, que la console mène elle-même. */
 const parClaudeCode = (n: Niveau): boolean => n.competence !== undefined && n.competence !== 'mise-en-service';
 
@@ -160,6 +168,7 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
     ...(ce.length === 0 ? [] : ['- Ce qu’il pose :', ...sousListe(ce)]),
     ...(n.construction === undefined ? [] : ['- Pour le construire juste :', ...sousListe(n.construction)]),
     ...(n.recette === undefined ? [] : [
+      ...(JSON.stringify(n.recette).includes('{"attribut":"name"}') ? [NOM_ENTIER] : []),
       '- Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :',
       '',
       '```json',

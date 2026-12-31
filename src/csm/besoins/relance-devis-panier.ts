@@ -35,6 +35,11 @@ const CONSTRUCTION_DU_DELAI = [
     + '(un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.',
 ] as const;
 
+/** Qui essaie vient presque toujours d'écrire au numéro : sa relance ne partait pas, sans que rien l'annonce (essai du 2026-12-27). */
+const ESSAI_AU_TELEPHONE = `L’essai sur un téléphone : la relance ne part pas vers quelqu’un qui a écrit à ce numéro depuis moins de `
+  + `${DELAI_JOURS} jours. Dites-le avant de proposer l’essai, et prenez un téléphone qui n’a pas écrit (celui d’un collègue). Pour ne `
+  + `pas attendre, notez sur sa fiche une date de devis d’il y a ${DELAI_JOURS} jours, un quart d’heure plus tard que l’heure actuelle.`;
+
 /** Le niveau branché seul : c'est un logiciel ou une passerelle qui appelle le webhook (essai 353). */
 const DELAI_DANS_L_AUTOMATION = 'Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel '
   + '(ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (un Make réglé pour n’envoyer '
@@ -190,6 +195,8 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
       ],
       fiche: 'faire-approuver-un-modele',
       construction: [
+        'Si la personne y passe en cours de route (« je relancerai moi-même »), dites-le avant de continuer : plus aucune relance '
+          + 'ne part seule, et le PDF se donne à chaque envoi au lieu d’être lu sur la fiche. Elle choisit en le sachant.',
         `Avec le PDF du devis : un modèle à en-tête DOCUMENT, header_url étant ${EXEMPLE_TEMOIN}, et per_recipient_document à `
           + 'true ; puis, à chaque relance, l’adresse du PDF du client dans document_url et un nom lisible dans '
           + 'document_filename.',
@@ -240,7 +247,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
         ...LIMITES_DU_PDF,
       ],
       fiche: 'declencher-un-scenario-automatiquement',
-      construction: [...CONSTRUCTION_DU_DELAI, PDF_SUR_LA_FICHE, PDF_ENSEMBLE],
+      construction: [...CONSTRUCTION_DU_DELAI, ESSAI_AU_TELEPHONE, PDF_SUR_LA_FICHE, PDF_ENSEMBLE],
       recette: relanceDeDevis('Relance de devis', 'relance_devis', { 1: { attribut: 'name' } }),
       etiquettes: [DEVIS_ACCEPTE],
       champs: [DEVIS_ENVOYE_LE, PDF_DU_DEVIS],
@@ -291,7 +298,7 @@ export const RELANCE_DEVIS_PANIER: Besoin = {
           + 'donne au modèle.',
       ],
       fiche: 'recevoir-des-donnees-par-webhook',
-      construction: [...CONSTRUCTION_DU_DELAI, DELAI_DANS_L_AUTOMATION],
+      construction: [...CONSTRUCTION_DU_DELAI, ESSAI_AU_TELEPHONE, DELAI_DANS_L_AUTOMATION],
       recette: relanceDeDevis('Relance de devis avec son lien', 'relance_devis_lien', {
         1: { attribut: 'name' }, 2: { champ: 'numero_du_devis' }, 3: { champ: 'lien_du_devis' },
       }),

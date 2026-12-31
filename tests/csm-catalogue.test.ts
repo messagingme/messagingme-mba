@@ -410,6 +410,15 @@ describe('la table des outils du client', () => {
     expect(besoin.niveaux[1]!.limites.join(' ')).toMatch(/nouvelle date notée sans changer le PDF ferait repartir celui du devis précédent/);
   });
 
+  it('🔴 la relance d’un devis prévient avant l’essai au téléphone, et dit ce que « moi-même » change (essai du 2026-12-27)', () => {
+    const besoin = CATALOGUE.find((b) => b.id === 'relance_devis_panier') as BesoinEcrit;
+    const [simple, programmee, branchee] = besoin.niveaux.map((n) => (n.construction ?? []).join(' '));
+    // Le délai de la condition de la recette, dit tel quel : qui a écrit depuis moins de trois jours ne reçoit rien.
+    const duree = JSON.stringify(besoin.niveaux[1]!.recette).match(/"valeur":(\d+),"unite":"days"/)![1];
+    for (const n of [programmee, branchee]) expect(n).toContain(`ne part pas vers quelqu’un qui a écrit à ce numéro depuis moins de ${duree} jours. Dites-le avant de proposer l’essai`);
+    expect(simple).toMatch(/« je relancerai moi-même »\), dites-le avant de continuer : plus aucune relance ne part seule/);
+  });
+
   it('🔴 un besoin qui dépend d’un outil du client trouve sa famille dans la table', () => {
     const familles = new Set(OUTILS_DU_CLIENT.map((o) => o.famille));
     for (const b of CATALOGUE) {

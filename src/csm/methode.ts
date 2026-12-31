@@ -161,6 +161,11 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     '   qui ne s’applique pas à elle (un prérequis manquant, un outil qu’elle n’a pas, un refus qu’elle a dit) se dit avec',
     '   sa raison quand c’est lui qui aurait répondu.',
     '4. **Faire choisir** quand plusieurs niveaux lui sont présentés : elle choisit, pas vous. Sinon, son oui porte sur le plan.',
+    // Essai du 2026-12-27 : « moi-même » a fait passer d'une relance automatique à des envois un par un, sans un mot. La
+    // compétence, au plafond de ses 20 000 caractères, le lit dans la recette du besoin.
+    ...(cc ? [] : [
+      '   Une réponse qui vous fait changer de niveau en route se dit avant de continuer : ce qui change, ce qu’elle y perd.',
+    ]),
     '5. **Annoncer le plan**, en clair : ce que vous créerez, les étiquettes et les champs que vous poserez, et',
     '   ce que cessera de faire un objet existant que vous reprenez ; sinon,',
     '   créez-en un second. Un « oui » suffit pour construire en brouillon ; aucun outil qui écrit avant ce oui.',

@@ -28,7 +28,8 @@ import { Squelette } from '@/components/Squelette';
 import { erreurDeChargement } from '@/lib/http';
 import { Icone } from '@/components/Icone';
 import { EditeurFiltreAnalyse, type FiltreAnalyseValide } from '@/components/EditeurFiltreAnalyse';
-import { champsPourOperateurs, decrireFiltreAnalyse, filtreAnalyseParDefaut } from '@/lib/champs-fiche';
+import { champsPourOperateurs, filtreAnalyseParDefaut } from '@/lib/champs-fiche';
+import { declencheurEnMots } from '@/lib/declencheur-en-mots';
 import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
 import { OPERATEURS_CONVERSATION_ANALYSEE, OPERATEURS_DEVIENT } from '@/lib/api/integrations';
 import { LienCsm } from '@/components/DemanderAuCsm';
@@ -390,77 +391,12 @@ function AutomationsInner({ session }: { session: Session }) {
     }
   }
 
-  // Libellé affiché = EXACTEMENT celui du sélecteur : l'admin doit relire ce qu'il a choisi, pas la valeur brute.
-  const sentimentLabel = (s: string): string =>
-    s === 'negatif' ? t('négatif', 'negative') : s === 'neutre' ? t('neutre', 'neutral') : s === 'positif' ? t('positif', 'positive') : s;
-
-  const describeTrigger = (a: Automation): string => {
-    if (a.triggerKind === 'keyword') {
-      const words = Array.isArray(a.triggerConfig.keywords) ? (a.triggerConfig.keywords as unknown[]).map(String) : [];
-      const m = a.triggerConfig.mode === 'equals' ? t('message exactement égal à', 'message exactly equals') : t('message contenant', 'message containing');
-      // Les guillemets suivent la langue eux aussi : « … » en français, “…” en anglais.
-      const cite = (w: string): string => t(`« ${w} »`, `“${w}”`);
-      return `${m} ${words.map(cite).join(t(' ou ', ' or '))}`;
-    }
-    if (a.triggerKind === 'new_contact') return t('1er message d’un nouveau contact', 'first message from a new contact');
-    if (a.triggerKind === 'ctwa_ad') {
-      const pub = String(a.triggerConfig.adId ?? '').trim();
-      return pub === ''
-        ? t('le contact arrive d’une publicité WhatsApp', 'the contact comes from a WhatsApp ad')
-        : t(`le contact arrive de la publicité ${pub}`, `the contact comes from ad ${pub}`);
-    }
-    if (a.triggerKind === 'tag_added') return `${t('étiquette « ', 'tag "')}${String(a.triggerConfig.tag ?? '')}${t(' » ajoutée', '" added')}`;
-    if (a.triggerKind === 'conversation_analyzed') {
-      const s = String(a.triggerConfig.sentiment ?? '');
-      const filtres = Array.isArray(a.triggerConfig.filtres) ? (a.triggerConfig.filtres as Array<{ cle: string; op: string; valeur?: string }>) : [];
-      const parts = [
-        s !== '' ? `${t('ressenti ', 'sentiment ')}${sentimentLabel(s)}` : t('toute conversation analysée', 'any analyzed conversation'),
-        a.triggerConfig.unresolvedOnly === true ? t('non résolue', 'unresolved') : '',
-        ...filtres.map((f) => decrireFiltreAnalyse(f, champsAnalyse, t)),
-      ].filter((x) => x !== '');
-      return parts.join(', ');
-    }
-    if (a.triggerKind === 'analyse_devient') {
-      const c = a.triggerConfig as { cle?: string; op?: string; valeur?: string };
-      return `${t('la dernière analyse devient : ', 'the latest analysis becomes: ')}${decrireFiltreAnalyse({ cle: String(c.cle ?? ''), op: String(c.op ?? ''), valeur: c.valeur }, champsAnalyse, t)}`;
-    }
-    if (a.triggerKind === 'avant_date') {
-      const c = a.triggerConfig as { fieldKey?: string; delai?: number; unite?: string; sens?: string };
-      const champ = champsDate.find((f) => f.key === c.fieldKey)?.label ?? String(c.fieldKey ?? '');
-      // Une automation d'avant le 2026-09-08 n'a pas de `sens` : elle se lit « avant », ce qu'elle fait.
-      const sens = c.sens === 'apres' ? t('après', 'after') : t('avant', 'before');
-      return `${String(c.delai ?? '')} ${String(c.unite ?? '')} ${sens} « ${champ} »`;
-    }
-    if (a.triggerKind === 'risque_eleve') return t('le risque de désengagement d’un contact devient élevé', 'a contact’s disengagement risk becomes high');
-    if (a.triggerKind === 'calendly_rdv_pris') return t('un rendez-vous Calendly est pris', 'a Calendly meeting is booked');
-    if (a.triggerKind === 'calendly_rdv_deplace') return t('un rendez-vous Calendly est déplacé', 'a Calendly meeting is rescheduled');
-    if (a.triggerKind === 'calendly_rdv_annule') return t('un rendez-vous Calendly est annulé', 'a Calendly meeting is canceled');
-    if (a.triggerKind === 'calendly_sans_rdv') {
-      const c = a.triggerConfig as { invitationWorkflowId?: string; delai?: number; unite?: string };
-      const invitation = workflows.find((w) => w.id === c.invitationWorkflowId)?.name;
-      const unite = c.unite === 'minutes' ? t('minutes', 'minutes') : c.unite === 'jours' ? t('jours', 'days') : t('heures', 'hours');
-      return t(
-        `aucun rendez-vous Calendly ${String(c.delai ?? '')} ${unite} après l’invitation du scénario « ${invitation ?? t('supprimé', 'deleted')} »`,
-        `no Calendly meeting ${String(c.delai ?? '')} ${unite} after the invitation of scenario "${invitation ?? t('supprimé', 'deleted')}"`,
-      );
-    }
-    if (a.triggerKind === 'agent_action') {
-      const action = actionsAgent.find((x) => x.id === a.triggerConfig.actionId);
-      if (action) return t(`l’agent IA ${action.agent} déclenche l’action « ${action.nom} »`, `AI agent ${action.agent} triggers the action “${action.nom}”`);
-      return actionsIllisibles
-        ? t('un agent IA déclenche une action', 'an AI agent triggers an action')
-        : t('une action d’agent IA supprimée', 'a deleted AI agent action');
-    }
-    if (a.triggerKind === 'hubspot_deal_stage') {
-      // Le libellé n'est qu'un souvenir de ce qui a été choisi : s'il manque (automation créée par API), on
-      // le dit plutôt que d'afficher un identifiant opaque qui ne parlerait à personne.
-      const etape = String(a.triggerConfig.stageLabel ?? '').trim();
-      return etape !== ''
-        ? t(`un deal HubSpot atteint « ${etape} »`, `a HubSpot deal reaches "${etape}"`)
-        : t('un deal HubSpot atteint l’étape configurée', 'a HubSpot deal reaches the configured stage');
-    }
-    return a.triggerKind;
-  };
+  const describeTrigger = (a: Automation): string => declencheurEnMots(a.triggerKind, a.triggerConfig, {
+    champsAnalyse,
+    champ: (cle) => champsDate.find((f) => f.key === cle)?.label,
+    scenario: (id) => workflows.find((w) => w.id === id)?.name,
+    action: (id) => actionsAgent.find((x) => x.id === id) ?? (actionsIllisibles ? undefined : null),
+  }, t);
 
   const canSubmit = name.trim() !== '' && workflowId !== ''
     && (triggerKind !== 'keyword' || keywords.trim() !== '')

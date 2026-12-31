@@ -6,7 +6,9 @@ import { agentIdDe } from '../../http/mba';
 import { listerOutilsMba } from '../../http/mba-outils';
 import type { ConfigRdv } from '../../hubspot/lignes';
 import type { MbaClient } from '../../mba/client';
+import { RAYON_DE_L_ECRAN } from '../../http/automations';
 import { estUuid } from '../../http/scope';
+import { SOCLE_FIELDS } from '../../../web/lib/partage/champs';
 import { autreRelanceDuPanier, estAutomationShopify, LIBELLES_AUTOMATIONS } from '../../../web/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '../../../web/lib/partage/woocommerce-messages';
 import { outilsDuCsmConsole, sansAttenteDuPaiement } from './outils';
@@ -59,11 +61,18 @@ export interface ExecuteurOutilsCsm {
    */
   destination(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
   /**
-   * Le nom ACTUEL de l'objet dont une écriture remplace le contenu (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, parité des deux
-   * CSM, lot 8), lu en base et filtré par l'espace : l'accord nomme le formulaire ou le modèle, dont l'appel ne porte que
-   * l'identifiant. `null` pour tout autre outil, ou un objet introuvable dans l'espace (l'outil le refusera).
+   * Le nom ACTUEL de l'objet qu'une écriture change (`ECRITURES_QUI_REMPLACENT_UN_CONTENU`, parité des deux CSM, lot 8, et
+   * les réglages qui attendent l'accord après une lecture de tiers), lu en base et filtré par l'espace : l'accord nomme le
+   * formulaire ou le modèle, dont l'appel ne porte que l'identifiant. `null` pour tout autre outil, ou un objet introuvable
+   * dans l'espace (l'outil le refusera).
    */
   nomActuel(tenantId: string, nom: string, args: Record<string, unknown>): Promise<string | null>;
+  /**
+   * Les noms de ce qu'un appel cite par identifiant (un scénario, un agent IA, un champ, une action), sous l'identifiant tel
+   * que l'appel l'écrit : l'accord dit « Relance de devis », pas un uuid. Lus dans l'espace, chacun à part : une lecture en
+   * panne n'efface que le sien. 🔴 Jamais le nom d'un contact, que le contact écrit lui-même.
+   */
+  nomsCites(tenantId: string, args: Record<string, unknown>): Promise<Record<string, string>>;
   /** Allumer cette relance de panier éteint-il l'autre, allumée aujourd'hui (elles sont exclusives) ? L'accord ne le dit que si c'est vrai. */
   eteintLAutreRelance(tenantId: string, nom: string, args: Record<string, unknown>): Promise<boolean>;
 }
@@ -146,7 +155,27 @@ const NOMS_ACTUELS: Readonly<Record<string, LecteurDeNom>> = {
     return adresse === null ? null : adresse.description || adresse.url;
   },
   update_widget: async (d, t, a) => (await d.widgets.gestion.widgets.lister(t)).find((w) => w.id === uuidDe(a.widget_id))?.nom,
+  // Ce que le CSM règle d'ordinaire sans accord, et qui l'attend une fois qu'il a lu des messages ou des fiches (essai du 2026-12-27).
+  update_scenario: async (d, t, a) => nomDuScenario(d, t, a.scenario),
+  rename_scenario: async (d, t, a) => nomDuScenario(d, t, a.scenario),
+  update_automation: async (d, t, a) => (uuidDe(a.automation_id) === '' ? null
+    : (await d.automations.automations.getById(uuidDe(a.automation_id), t, RAYON_DE_L_ECRAN))?.name),
+  update_agent: async (d, t, a) => nomDeLAgent(d, t, a.agent_id),
+  update_agent_tool: async (d, t, a) => (uuidDe(a.agent_id) === '' ? null
+    : (await d.agentIa.outils.listToutes(t, uuidDe(a.agent_id))).find((o) => o.id === uuidDe(a.tool_id))?.title),
+  update_field: async (d, t, a) => (await d.champs.list(t)).find((c) => c.key === a.key)?.label,
 };
+
+/** Un scénario du Builder, par son identifiant ou son code `scn_`, comme les outils le désignent. */
+const nomDuScenario = async (d: DepsMcp, t: string, ref: unknown): Promise<string | null | undefined> =>
+  (typeof ref !== 'string' || ref === '' ? null : (await d.scenariosApi.scenarios.lireParApi(t, estUuid(ref) ? ref.toLowerCase() : ref))?.name);
+const nomDeLAgent = async (d: DepsMcp, t: string, id: unknown): Promise<string | null | undefined> =>
+  (uuidDe(id) === '' ? null : (await d.agentIa.gestion.agents.listToutes(t)).find((x) => x.id === uuidDe(id))?.label);
+
+/** Les textes d'un argument : une valeur, ou celles d'une liste, bornées (un appel ne fait pas lire cent scénarios). */
+const CITES_MAX = 20;
+const textesDe = (...vs: unknown[]): string[] => [...new Set(vs.flat().filter((v): v is string => typeof v === 'string' && v !== ''))].slice(0, CITES_MAX);
+const objetDe = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {});
 
 const SCOPES: string[] = ['mcp:read', 'mcp:write'];
 
@@ -261,6 +290,25 @@ export function creerExecuteurCsm(deps: DepsMcp): ExecuteurOutilsCsm {
       const lire = Object.hasOwn(NOMS_ACTUELS, nom) ? NOMS_ACTUELS[nom] : undefined;
       return lire === undefined ? null : (await lire(deps, tenantId, args)) ?? null;
     },
+    async nomsCites(tenantId, args) {
+      const declencheur = objetDe(args.trigger_config);
+      const champs = textesDe(args.key, declencheur.fieldKey, args.clear_fields, (Array.isArray(args.fields) ? args.fields : []).map((f) => objetDe(f).key));
+      const actions = textesDe(declencheur.actionId);
+      const lectures: Array<Promise<ReadonlyArray<readonly [string, string | null | undefined]>>> = [
+        ...textesDe(args.scenario_id, args.scenario, declencheur.invitationWorkflowId).map(async (id) => [[id, await nomDuScenario(deps, tenantId, id)] as const]),
+        ...textesDe(args.agent_id).map(async (id) => [[id, await nomDeLAgent(deps, tenantId, id)] as const]),
+        ...(champs.length === 0 ? [] : [(async () => {
+          const connus = new Map([...SOCLE_FIELDS, ...await deps.champs.list(tenantId)].map((c) => [c.key, c.label] as const));
+          return champs.map((c) => [c, connus.get(c)] as const);
+        })()]),
+        ...(actions.length === 0 ? [] : [(async () => {
+          const connues = await deps.automations.actionsDeLEspace(tenantId);
+          return actions.map((id) => { const x = connues.find((y) => y.id === id); return [id, x && `${x.agent} : ${x.nom}`] as const; });
+        })()]),
+      ];
+      const lus = (await Promise.allSettled(lectures)).flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      return Object.fromEntries(lus.filter((x): x is readonly [string, string] => typeof x[1] === 'string' && x[1].trim() !== ''));
+    },
     async eteintLAutreRelance(tenantId, nom, args) {
       const autre = nom === 'set_shopify_message' && estAutomationShopify(args.event) ? autreRelanceDuPanier(args.event) : null;
       return autre !== null && (await deps.shopify.lignes.store.ligne(tenantId, autre))?.actif === true;
@@ -275,5 +323,6 @@ export const executeurSansOutils: ExecuteurOutilsCsm = {
   appeler: async () => ({ texte: 'Les outils de Messaging Me ne sont pas branchés sur ce serveur.', erreur: true, ecran: null }),
   destination: async () => null,
   nomActuel: async () => null,
+  nomsCites: async () => ({}),
   eteintLAutreRelance: async () => false,
 };

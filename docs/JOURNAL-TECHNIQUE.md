@@ -5,6 +5,21 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : le CSM virtuel dit ce qu'il va faire, et montre ce qu'il a fait
+
+Plan `docs/superpowers/plans/2026-12-31-csm-accord-lisible.md`. Cinq défauts de l'essai réel du 27 décembre (la relance de devis avec son
+PDF), causes relues sur les séances gardées en production, sans migration.
+
+- **L'accord montrait du code.** Créer ou allumer une automation après avoir lu une conversation attend l'accord de l'admin (une lecture de
+  tiers), et l'accord ne disait que « Je règle l'automation » au-dessus du JSON. Il dit maintenant le nom, le déclencheur, le scénario, le
+  champ et sa valeur, tirés des arguments. `enabled: true` se lit « rien ne part avant votre clic sur son bouton », ce que fait l'outil. La
+  règle qui fait attendre n'a pas bougé.
+- **La fiche n'était pas à l'écran.** `create_contact` complète aussi un contact déjà là, et la liste ne montre que les plus récents : la
+  cible est la fiche, par son identifiant.
+- **« Bonjour [prénom] », l'essai sur un téléphone qui vient d'écrire, « moi-même » qui change de niveau** : dits dans la recette du devis,
+  et, pour le nom, dans toute recette dont un message le porte. La compétence du plugin est à 10 caractères de son plafond de 20 000 : la
+  phrase sur le changement de niveau n'est que dans la méthode de la console, et dans la recette du devis pour le plugin.
+
 ## 2026-12-31 : plusieurs numéros sous une formule, lot 2, livraison C : réunir deux espaces depuis `/ops`
 
 Plan `docs/superpowers/plans/2026-12-30-plusieurs-numeros-lot-2.md`. Le geste d'exploitation qui compose un compte à plusieurs numéros, et

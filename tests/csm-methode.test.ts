@@ -637,6 +637,24 @@ describe('ce que la relecture du code du lot 2 a sorti des commentaires', () => 
     }
   });
 
+  it('🔴 une recette dont un message porte le nom de la fiche le dit entier, dans le fichier du besoin et à la console ; une autre, non', () => {
+    const NOM = 'La variable remplie par `name` est le nom de la fiche en entier';
+    const fois = (t: string, m: string) => t.split(m).length - 1;
+    let avec = 0;
+    for (const b of besoinsDe()) {
+      const attendu = b.niveaux.filter((n) => JSON.stringify(n.recette ?? null).includes('"attribut":"name"')).length;
+      avec += attendu;
+      expect(fois(fichiersDuCsm().find((f) => f.chemin === `besoins/${b.id}.md`)!.contenu, NOM), b.id).toBe(attendu);
+      if (b.niveaux.every((n) => n.competence === undefined)) expect(fois(besoinPourLaConsole(b.id)!, NOM), b.id).toBe(attendu);
+    }
+    expect(avec).toBeGreaterThan(0);
+  });
+
+  it('🔴 la console dit un changement de niveau en route ; la compétence, à son plafond, le lit dans la recette du devis', () => {
+    expect(methode('console')).toContain('Une réponse qui vous fait changer de niveau en route se dit avant de continuer');
+    expect(fichiersDuCsm().find((f) => f.chemin === 'besoins/relance_devis_panier.md')!.contenu).toContain('Si la personne y passe en cours de route');
+  });
+
   it('🔴 la méthode dit la borne du message au Support, celle que contact_support applique', () => {
     expect(methode()).toContain(`${MESSAGE_MAX} caractères`);
   });

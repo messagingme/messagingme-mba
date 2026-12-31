@@ -506,6 +506,12 @@ describe('🔴 les contacts, les champs et l’Inbox (parité des deux CSM, lot 
   it('🔴 une fiche s’ouvre par son identifiant, la section écrite entourée ; sans identifiant lisible, la liste', () => {
     const fiche = (section: string) => ({ chemin: `/contacts?contact=${ID}`, testid: `fiche-${section}-${ID}` });
     expect(cibleDeLEcriture('update_contact', { contact_id: ID, name: 'Anna' }, { contact_id: ID, name: 'Anna', fields: {} })).toEqual(fiche('base'));
+    // Essai du 2026-12-27 : `create_contact` complète aussi un contact déjà là, que la liste ne montre pas ; jamais sa ligne.
+    const devis = { phone: '+33612345678', name: 'Anna', opt_in: true, fields: [{ key: 'email', value: 'x' }, { key: 'devis_envoye_le', value: 'x' }] };
+    expect(cibleDeLEcriture('create_contact', devis, { contact_id: ID, created: false })).toEqual(fiche('champs'));
+    expect(cibleDeLEcriture('create_contact', { ...devis, fields: [{ key: 'email', value: 'x' }] }, { contact_id: ID })).toEqual(fiche('base'));
+    expect(cibleDeLEcriture('create_contact', { phone: '+33612345678', opt_in: true }, { contact_id: ID })).toEqual(fiche('base'));
+    expect(cibleDeLEcriture('create_contact', devis, {})).toEqual({ chemin: '/contacts', testid: null });
     // Désignée par son numéro : l'identifiant que rend l'outil.
     expect(cibleDeLEcriture('update_contact', { phone: '+33612345678', clear_fields: ['ville'] }, { contact_id: ID })).toEqual(fiche('champs'));
     // Essai 406 : un champ créé POSÉ entoure SA ligne ; une clé que le sélecteur n'accepterait pas, le bloc des champs créés.

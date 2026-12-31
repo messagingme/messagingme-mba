@@ -268,8 +268,12 @@ export const CIBLES_DES_ECRITURES: Readonly<Record<string, LecteurDeCible>> = {
   update_connector_system: (args, v) => systeme(uuid(args.system_id, lu(v, 'systeme', 'id'))),
   create_connector_call: (args, v) => systeme(uuid(args.system_id, lu(v, 'appel', 'sourceId'), lu(v, 'appel', 'source_id'))),
 
-  // Les contacts : la ligne du contact créé ; la liste, après un import.
-  create_contact: (_args, v) => ligne(CHEMIN_CSM.contacts, TESTID_CSM.contactLigne, uuid(lu(v, 'contact_id'))),
+  // Les contacts : la fiche, ouverte par son identifiant ; la liste, après un import. L'outil complète aussi un contact déjà
+  // là, que la liste (les plus récents d'abord) ne montre pas (essai du 2026-12-27) : ses champs créés quand il en a rempli un.
+  create_contact: (args, v) => {
+    const cles = (Array.isArray(args.fields) ? args.fields : []).map((f) => lu(f, 'key')).filter((k) => typeof k === 'string');
+    return fiche(uuid(lu(v, 'contact_id')), !cles.some((k) => !CLES_DE_BASE.has(k)));
+  },
   import_contacts: () => ({ chemin: CHEMIN_CSM.contacts, testid: TESTID_CSM.contactsListe }),
   // Le consentement déclaré en masse (lot 4 de la parité) rend son bouton du oui, « Passer N contacts en opt-in » : la règle
   // commune l'ouvre d'abord ; sans lui, la liste des contacts.

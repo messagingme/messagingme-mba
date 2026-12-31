@@ -250,7 +250,7 @@ describe('l’accord de l’admin avant une sortie', () => {
     const m = monter();
     const qui = await ouvrir(m);
     // Un remplissage de mise en forme, puis une longue valeur AVANT l'adresse : ni l'un ni l'autre ne la cache.
-    const brut = `{${' '.repeat(3000)}"note": "${'x'.repeat(1500)}", "url": "https://exemple.fr"}`;
+    const brut = `{${' '.repeat(3000)}"note": "${'x'.repeat(4500)}", "url": "https://exemple.fr"}`;
     // Hors du socle (parité des deux CSM, lot 1) : par `appeler_outil`, ses arguments bruts dedans, remplissage compris.
     m.reponses.push(reponse(null, [{ nom: 'appeler_outil', brut: `{"nom":"preview_site","arguments":${brut}}` }]));
     m.reponses.push(reponse('Voici votre site.'));
@@ -316,6 +316,32 @@ describe('l’accord de l’admin avant une sortie', () => {
     expect(jamais).toEqual([]);
   });
 
+  it('🔴 essai du 2026-12-27 : un réglage après une lecture de tiers nomme ce qu’il change et ce qu’il cite, dans l’espace de la séance', async () => {
+    const REGLAGE = { automation_id: 'auto', enabled: true, scenario_id: 'scn' };
+    const attendre = async (o: Partial<Pick<Monte['deps']['outils'], 'nomActuel' | 'nomsCites'>>, politique?: Monte['deps']['politique']) => {
+      const m = monter();
+      const qui = await ouvrir(m);
+      Object.assign(m.deps.outils, o);
+      m.reponses.push(reponse(null, [appel('get_conversation', { conversation_id: 'c' })]), reponse(null, [appel('update_automation', REGLAGE)]));
+      await ecrireMessage(m.deps, qui, 'Lisez son message puis allumez la relance', null);
+      while ((await tour(m, qui)).suite);
+      expect(m.appelsOutils.map((a) => a.nom)).toEqual(['get_conversation']);
+      if (politique !== undefined) m.deps.politique = politique;
+      return { m, accord: (await vue(m, qui.seanceId)).accord };
+    };
+    const lus: unknown[] = [];
+    const lu = await attendre({
+      nomActuel: async (t, nom) => { lus.push([t, nom]); return 'Relance de devis'; },
+      nomsCites: async (t, args) => { lus.push([t, args]); return { scn: 'Relance avec PDF' }; },
+    });
+    expect(lu.accord).toMatchObject({ outil: 'update_automation', raison: 'ecriture_apres_lecture', objet: 'Relance de devis', noms: { scn: 'Relance avec PDF' } });
+    expect(lus).toEqual([[T, 'update_automation'], [T, REGLAGE]]);
+    // En panne, ou sans rien à nommer : l'accord reste, sans noms, et « Refuser » avec lui.
+    const panne = await attendre({ nomsCites: async () => { throw new Error('base'); } });
+    expect(panne.accord).toMatchObject({ outil: 'update_automation', objet: null, noms: {} });
+    expect(panne.m.journal).toContain('csm_nom_illisible');
+  });
+
   it('🔴 lot 9 : une FAQ importée par son adresse, un document attendent l’accord, l’adresse montrée ; sans adresse, aucune destination', async () => {
     const attendre = async (nom: string, args: unknown) => {
       const m = monter();
@@ -339,7 +365,7 @@ describe('l’accord de l’admin avant une sortie', () => {
     const qui = await ouvrir(m);
     const vue1 = 'https://exemple.fr/visible.jpg';
     const cachees = ['https://exemple.fr/promo.jpg', 'https://ailleurs.example/x.jpg?d=1'];
-    m.reponses.push(reponse(null, [appel('update_rcs_message', { id: 'x', a: vue1, note: 'x'.repeat(1500), b: cachees, c: cachees[0] })]));
+    m.reponses.push(reponse(null, [appel('update_rcs_message', { id: 'x', a: vue1, note: 'x'.repeat(4500), b: cachees, c: cachees[0] })]));
     await ecrireMessage(m.deps, qui, 'Changez-le', null);
     await tour(m, qui);
     const montres = (await vue(m, qui.seanceId)).accord!.arguments;

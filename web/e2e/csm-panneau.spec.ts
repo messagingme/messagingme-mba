@@ -336,6 +336,30 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-accord-attestation')).toContainText('l’attestation que les clients de votre boutique ont accepté');
   });
 
+  test('🔴 essai du 2026-12-27 : l’accord d’une automation se lit sans ouvrir le détail, noms compris ; le détail garde l’appel', async ({ page }) => {
+    const scenario = '3e1f0c52-0000-4000-8000-000000000001';
+    const args = JSON.stringify({
+      name: 'Relance <b>de</b> devis', trigger_kind: 'avant_date', trigger_config: { fieldKey: 'devis_envoye_le', delai: 3, unite: 'jours', sens: 'apres' }, scenario_id: scenario,
+    });
+    await monter(page, {
+      depart: seance([client('c1', 'Relancez mes devis')], {
+        accord: {
+          appel_id: 'a1', outil: 'create_automation', arguments: args, destination: null, raison: 'ecriture_apres_lecture', objet: null,
+          noms: { [scenario]: 'Relance avec le PDF', devis_envoye_le: 'Devis envoyé le' },
+        },
+      }),
+    });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    const lignes = page.getByTestId('csm-accord-lignes');
+    await expect(lignes.locator('dt')).toHaveText(['Nom', 'Déclencheur', 'Scénario', 'État']);
+    await expect(lignes.locator('dd')).toHaveText(['Relance <b>de</b> devis', '3 jours après « Devis envoyé le »', 'Relance avec le PDF', 'éteinte, rien ne part']);
+    // Repliés, les arguments restent là, entiers : l'admin accorde ce qu'il peut vérifier.
+    await expect(page.getByTestId('csm-accord-arguments')).toBeHidden();
+    await expect(page.getByTestId('csm-accord-arguments')).toHaveText(args);
+    await expect(page.getByTestId('csm-accorder')).toBeVisible();
+  });
+
   test('🔴 parité, lot 7 : l’accord d’une transcription dit son coût, sur le crédit IA, avant de partir', async ({ page }) => {
     const c1 = client('c1', 'Transcrivez mon dernier vocal');
     await monter(page, {

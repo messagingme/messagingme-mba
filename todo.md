@@ -232,19 +232,6 @@ Plan `docs/superpowers/plans/2026-12-27-email-aller-retour.md`.
   feraient rappeler sans fin, ce qu'aucune écriture ne produit ; le plan réel de la lecture avec un `since` de 24 heures sur
   un espace très actif n'a pas été lu en production.
 
-## 🟡 Le CSM et la relance de devis avec son PDF : ce que l'essai réel a montré (2026-12-27, aucun rouge)
-
-- Le détail de la garde « le CSM a lu des fiches, il demande votre accord » montre le JSON de l'appel (`trigger_kind`,
-  `fieldKey`, `enabled: true`) : une personne n'y lit pas ce qu'elle autorise. À dire en une phrase, comme le récapitulatif
-  d'une mise en ligne.
-- Après avoir rempli une fiche, le CSM ouvre le mini-CRM et dit « Ce que je voulais vous montrer n'est pas affiché sur cet
-  écran » : la fiche n'est pas à l'écran, la flèche ne pointe rien.
-- Le CSM annonce « Bonjour [prénom] », la recette remplit la variable par l'attribut `name`, le nom entier.
-- En préparant l'essai sur le téléphone de la personne, le CSM ne dit pas que la relance ne part pas si elle a écrit au
-  numéro depuis moins de trois jours : celui qui essaie vient presque toujours d'écrire.
-- À la question « automatique, ou vous déclenchez vous-même ? », répondre « moi-même » mène à l'envoi PDF par PDF et quitte
-  le PDF lu sur la fiche, sans que le CSM dise qu'il change de chemin.
-
 ## 🟡 « Votre IA » à la place de « Claude » : ce que la relecture a laissé (2026-12-25, aucun rouge)
 
 Plan `docs/superpowers/plans/2026-12-25-tunnel-numero-tous-assistants.md`, lot 2.

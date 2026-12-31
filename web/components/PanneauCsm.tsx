@@ -23,6 +23,8 @@ import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import { LIBELLES_AUTOMATIONS } from '@/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '@/lib/partage/woocommerce-messages';
+import { lignesDeLAccord } from '@/lib/accord-csm';
+import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
 import { basculerVers } from '@/lib/basculer';
 import { noterClientOuvert } from '@/lib/espace-agence';
 import { deposerDemandeCsm } from '@/lib/use-panneau-csm';
@@ -529,6 +531,23 @@ function libelleOutil(outil: string, t: (fr: string, en?: string) => string): st
   const fiche = Object.hasOwn(CATALOGUE_MCP, outil) ? (CATALOGUE_MCP as Record<string, { scope?: string }>)[outil] : undefined;
   return fiche?.scope === 'mcp:write' ? t('Je fais un réglage dans votre espace', 'Making a change in your workspace')
     : t('Je consulte votre espace', 'Looking at your workspace');
+}
+
+/** Ce que l'admin autorise, en clair (`lignesDeLAccord`) ; rien quand l'appel ne porte rien de lisible, « Le détail » reste. */
+function LignesDeLAccord({ accord, tenantId }: { accord: NonNullable<SeanceCsm['accord']>; tenantId: string | null }) {
+  const t = useT();
+  const lignes = lignesDeLAccord(accord, useChampsFiltrables(tenantId), t);
+  if (lignes.length === 0) return null;
+  return (
+    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5" data-testid="csm-accord-lignes">
+      {lignes.map(([libelle, valeur], i) => (
+        <Fragment key={i}>
+          <dt className="text-ink-700">{libelle}</dt>
+          <dd className="min-w-0 break-words font-medium text-ink-900">{valeur}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
 }
 
 const ETAT_ACTION: Readonly<Record<EtatActionCsm, readonly [string, string]>> = {
@@ -1713,6 +1732,7 @@ export function PanneauCsm({ tenantId, agence = false, ecranCle, amorce, onFerme
                   : t(`Nom actuel : « ${seance.accord.objet} »`, `Current name: “${seance.accord.objet}”`)}
             </p>
           )}
+          <LignesDeLAccord accord={seance.accord} tenantId={agence ? null : tenantId} />
           {/* Les deux relances du panier sont exclusives (Julien, 2026-11-20) : dit si l'autre est allumée, ou si on ne le sait pas. */}
           {seance.accord.outil === 'set_shopify_message' && seance.accord.raison === 'allumage' && seance.accord.arguments.includes('checkout_abandoned')
             && seance.accord.autre_relance !== false && (

@@ -51,6 +51,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - l’étiquette `rdv_annulation_demandee`, lue par le filtre de la liste des contacts où l’équipe retrouve les créneaux à reproposer.
   - le champ `date_rdv`, lu par le déclencheur « avant une date » de l’automation de rappel.
   - le champ `date_rdv_lisible`, lu par la variable du modèle de rappel, qui dit le jour et l’heure (« vendredi 4 décembre à 10 h 30 »).
+- La variable remplie par `name` est le nom de la fiche en entier : montrez le message avec un nom entier (« Bonjour Claire Martin »), jamais « Bonjour [prénom] ». Pour le prénom seul, sa source devient `{ "champ": "prenom" }`, et chaque fiche doit le porter : sans lui, le message ne part pas.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json
@@ -162,6 +163,7 @@ Son outil : quand le besoin passe par son agenda, demandez quel outil la personn
   - le champ `date_rdv`, lu par le déclencheur « avant une date » de l’automation de rappel.
   - le champ `date_rdv_lisible`, lu par la variable du modèle de rappel, qui dit le jour et l’heure (« vendredi 4 décembre à 10 h 30 »).
   - le champ `statut_rdv`, lu par la condition en tête du scénario de rappel, qui n’écrit pas à un rendez-vous annulé.
+- La variable remplie par `name` est le nom de la fiche en entier : montrez le message avec un nom entier (« Bonjour Claire Martin »), jamais « Bonjour [prénom] ». Pour le prénom seul, sa source devient `{ "champ": "prenom" }`, et chaque fiche doit le porter : sans lui, le message ne part pas.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json

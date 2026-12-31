@@ -298,6 +298,62 @@ describe('le nom actuel de l’objet dont une écriture remplace le contenu, lu 
     expect(await nomme({ famille: 'etape', config: {}, nom: 'Étape Devis envoyé' })).toBe('Étape Devis envoyé');
   });
 
+  describe('🔴 ce qu’un accord nomme après une lecture de tiers (essai du 2026-12-27)', () => {
+    const SCENARIO = '3e1f0c52-0000-4000-8000-0000000000a1';
+    const ACTION = '3e1f0c52-0000-4000-8000-0000000000a2';
+    const vus: string[] = [];
+    const chez = <T,>(t: string, quoi: string, v: T): T[] => { vus.push(`${t} ${quoi}`); return t === 'esp' ? [v] : []; };
+    // Des classes, comme les vrais magasins : une méthode détachée y perdrait son `this`.
+    class Scenarios { private readonly nom = 'Relance de devis'; async lireParApi(t: string, ref: string) { return chez(t, 'scenario', { name: this.nom }).filter(() => ref === SCENARIO || ref === 'scn_abc')[0] ?? null; } }
+    class Champs { private readonly cles = [{ key: 'devis_envoye_le', label: 'Devis envoyé le', type: 'datetime' }]; async list(t: string) { return chez(t, 'champs', this.cles).flat(); } }
+    const cable = (plus: Record<string, unknown> = {}) => creerExecuteurCsm({
+      scenariosApi: { scenarios: new Scenarios() }, champs: new Champs(),
+      automations: {
+        automations: { getById: async (id: string, t: string, rayon: string) => { expect(rayon).toBe('general'); return chez(t, 'automation', { id: OBJET, name: 'Relance J+3' }).find((a) => a.id === id) ?? null; } },
+        actionsDeLEspace: async (t: string) => chez(t, 'actions', { id: ACTION, nom: 'Devis demandé', agentId: AGENT, agent: 'Accueil' }),
+      },
+      agentIa: {
+        gestion: { agents: { listToutes: async (t: string) => chez(t, 'agents', { id: AGENT, label: 'Accueil' }) } },
+        outils: { listToutes: async (t: string, agent: string) => (agent === AGENT ? chez(t, 'outils', { id: OBJET, title: 'Poser une étiquette' }) : []) },
+      },
+      ...plus,
+    } as unknown as DepsMcp);
+
+    it('l’objet réglé : le scénario par son identifiant ou son code, l’automation, l’agent IA, son outil, le champ ; rien d’un autre espace', async () => {
+      const x = cable();
+      for (const [nom, args, attendu] of [
+        ['update_scenario', { scenario: SCENARIO.toUpperCase() }, 'Relance de devis'], ['rename_scenario', { scenario: 'scn_abc' }, 'Relance de devis'],
+        ['update_automation', { automation_id: OBJET }, 'Relance J+3'], ['update_agent', { agent_id: AGENT }, 'Accueil'],
+        ['update_agent_tool', { agent_id: AGENT, tool_id: OBJET }, 'Poser une étiquette'], ['update_field', { key: 'devis_envoye_le' }, 'Devis envoyé le'],
+      ] as ReadonlyArray<readonly [string, Record<string, unknown>, string]>) {
+        expect(await x.nomActuel('esp', nom, args), nom).toBe(attendu);
+        expect(await x.nomActuel('autre', nom, args), nom).toBeNull();
+        expect(await x.nomActuel('esp', nom, {}), nom).toBeNull();
+      }
+    });
+
+    it('les noms cités, sous l’identifiant tel que l’appel l’écrit, un champ de base compris ; un identifiant inconnu n’y est pas', async () => {
+      const x = cable();
+      const args = {
+        scenario_id: SCENARIO, agent_id: AGENT, key: 'prenom', clear_fields: ['devis_envoye_le', 'inconnu'], fields: [{ key: 'email', value: 'x' }, null],
+        trigger_config: { fieldKey: 'devis_envoye_le', actionId: ACTION, invitationWorkflowId: 'absent' }, contact_id: OBJET, name: 'Anna',
+      };
+      expect(await x.nomsCites('esp', args)).toEqual({
+        [SCENARIO]: 'Relance de devis', [AGENT]: 'Accueil', prenom: 'Prénom', devis_envoye_le: 'Devis envoyé le', email: 'Email', [ACTION]: 'Accueil : Devis demandé',
+      });
+      // Un autre espace : les champs de base seuls, les mêmes partout.
+      expect(await x.nomsCites('autre', args)).toEqual({ prenom: 'Prénom', email: 'Email' });
+    });
+
+    it('🔴 un appel qui ne cite rien ne lit rien, un contact compris ; une lecture en panne n’efface que le sien', async () => {
+      vus.length = 0;
+      expect(await cable().nomsCites('esp', { contact_id: OBJET, name: 'Anna', phone: '+33600000000', trigger_config: 'x', fields: 'x' })).toEqual({});
+      expect(vus).toEqual([]);
+      const panne = cable({ champs: { list: async () => { throw new Error('base'); } } });
+      expect(await panne.nomsCites('esp', { scenario_id: SCENARIO, key: 'devis_envoye_le' })).toEqual({ [SCENARIO]: 'Relance de devis' });
+    });
+  });
+
   it('un tableau désigné par son nom, un uuid en majuscules, un autre outil', async () => {
     expect(await ex.nomActuel('esp', 'update_scenario_report', { report: ' Entonnoir ' })).toBe('Entonnoir');
     expect(await ex.nomActuel('esp', 'update_email_template', { template_id: OBJET.toUpperCase() })).toBe('Bienvenue');

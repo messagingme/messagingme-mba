@@ -366,6 +366,7 @@ function outilsDuSuivi(deps: DepsCorrection, c: ConstatReclame, p: Proposition):
     catalogue: () => base.catalogue(),
     destination: (t, nom, args) => base.destination(t, nom, args),
     nomActuel: (t, nom, args) => base.nomActuel(t, nom, args),
+    nomsCites: (t, args) => base.nomsCites(t, args),
     eteintLAutreRelance: (t, nom, args) => base.eteintLAutreRelance(t, nom, args),
     appeler: async (qui, nom, args) => {
       if (nom === 'update_scenario') {

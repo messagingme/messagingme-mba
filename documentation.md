@@ -9850,7 +9850,12 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   corps d'un appel de connecteur (une clé saisie à la main s'y lit masquée : une liste rendue sans elle l'efface) ; raison
   `ecrasement`, dont la phrase dépend de l'outil, `ECRASEMENTS` dans `PanneauCsm.tsx`, et dont l'accord nomme l'objet,
   `objet`, que `nomActuel` lit dans l'espace (en base, ou chez Meta pour une question, une consigne ou un message de son
-  agent), l'appel n'en portant que l'identifiant). Et
+  agent), l'appel n'en portant que l'identifiant). **Tout accord se lit sans ouvrir « Le détail »** (`lignesDeLAccord`,
+  `web/lib/accord-csm.ts`) : le nom, le déclencheur, le scénario, le champ et sa valeur se tirent des arguments de l'appel,
+  jamais des mots du modèle, et les noms que l'appel ne porte que par identifiant viennent du serveur (`noms`, `nomsCites` de
+  l'exécuteur : lus dans l'espace, chacun à part, jamais le nom d'un contact) ; un réglage qui attend l'accord après une
+  lecture de tiers porte aussi `objet`. Des arguments coupés (`ARGUMENTS_MONTRES_MAX`) ne donnent aucune ligne. La phrase
+  d'un déclencheur est celle de l'écran Automation (`web/lib/declencheur-en-mots.ts`). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
   que rend `update_contact`, la réponse d'une application à `send_test_event`, les noms d'outils d'un serveur MCP) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
   réduction des anciens résultats laisserait ce texte entier sans plus rien faire attendre. 🔴 **Allumer un message qui

@@ -43,6 +43,7 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
   - Avec le PDF du devis, 5 Mo au plus, la relance ne part que par le CSM : l’Inbox refuse ce modèle.
 - Pour le retoucher seul : la fiche d’aide « Créer un modèle et le faire approuver » (https://app.messagingme.fr/aide/faire-approuver-un-modele/).
 - Pour le construire juste :
+  - Si la personne y passe en cours de route (« je relancerai moi-même »), dites-le avant de continuer : plus aucune relance ne part seule, et le PDF se donne à chaque envoi au lieu d’être lu sur la fiche. Elle choisit en le sachant.
   - Avec le PDF du devis : un modèle à en-tête DOCUMENT, header_url étant l’adresse d’un devis témoin sans nom de client (celle que donne un dépôt dans la médiathèque suffit), que personne ne reçoit, et per_recipient_document à true ; puis, à chaque relance, l’adresse du PDF du client dans document_url et un nom lisible dans document_filename.
 
 #### Niveau 2 : Programmée. Offre Solo (15 € HT par mois, essai de 7 jours sans carte)
@@ -76,8 +77,10 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 - Pour le construire juste :
   - La condition « a écrit depuis le devis » compte 3 jours, le délai de l’automation qui lance la relance (« 3 jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.
   - Dites l’heure de la relance : elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end (un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.
+  - L’essai sur un téléphone : la relance ne part pas vers quelqu’un qui a écrit à ce numéro depuis moins de 3 jours. Dites-le avant de proposer l’essai, et prenez un téléphone qui n’a pas écrit (celui d’un collègue). Pour ne pas attendre, notez sur sa fiche une date de devis d’il y a 3 jours, un quart d’heure plus tard que l’heure actuelle.
   - Avec le PDF du devis : créez le champ pdf_du_devis, de type lien, puis le modèle avec un en-tête DOCUMENT, header_url étant l’adresse d’un devis témoin sans nom de client (celle que donne un dépôt dans la médiathèque suffit), que personne ne reçoit, et document_from_field à « pdf_du_devis » ; la recette ne change que par le nom du modèle. La simulation ne montre pas le PDF : l’essai sur le téléphone de la personne, si.
   - À chaque devis dont la personne vous parle, écrivez son nom, la date et l’adresse du PDF en une fois (create_contact, qui met à jour la fiche déjà là). Un devis sans PDF pour un client déjà relancé : videz d’abord pdf_du_devis (update_contact, clear_fields), sinon celui du devis précédent repartirait.
+- La variable remplie par `name` est le nom de la fiche en entier : montrez le message avec un nom entier (« Bonjour Claire Martin »), jamais « Bonjour [prénom] ». Pour le prénom seul, sa source devient `{ "champ": "prenom" }`, et chaque fiche doit le porter : sans lui, le message ne part pas.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json
@@ -181,7 +184,9 @@ Son outil : quand le besoin passe par son logiciel de devis ou sa boutique en li
 - Pour le construire juste :
   - La condition « a écrit depuis le devis » compte 3 jours, le délai de l’automation qui lance la relance (« 3 jours après » la date du devis). Un autre délai, celui que la personne a dit, se change aux deux endroits : sinon un client qui a répondu serait relancé, ou un client muet ne le serait pas.
   - Dites l’heure de la relance : elle part à l’heure notée pour le devis, plus le délai, même le soir ou le week-end (un devis noté à 21 h est relancé à 21 h). Une heure notée à la main peut être celle où relancer, 10 h par exemple.
+  - L’essai sur un téléphone : la relance ne part pas vers quelqu’un qui a écrit à ce numéro depuis moins de 3 jours. Dites-le avant de proposer l’essai, et prenez un téléphone qui n’a pas écrit (celui d’un collègue). Pour ne pas attendre, notez sur sa fiche une date de devis d’il y a 3 jours, un quart d’heure plus tard que l’heure actuelle.
   - Le délai vit dans l’automation de Messaging Me, jamais dans une passerelle : le logiciel (ou Make) appelle à chaque devis envoyé, sans attendre ni relire les devis en attente (un Make réglé pour n’envoyer que les devis de trois jours doublerait le délai).
+- La variable remplie par `name` est le nom de la fiche en entier : montrez le message avec un nom entier (« Bonjour Claire Martin »), jamais « Bonjour [prénom] ». Pour le prénom seul, sa source devient `{ "champ": "prenom" }`, et chaque fiche doit le porter : sans lui, le message ne part pas.
 - Sa recette type, pour `create_scenario` en brouillon, à adapter à l’espace :
 
 ```json

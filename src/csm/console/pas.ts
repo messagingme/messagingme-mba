@@ -982,6 +982,8 @@ export interface VueSeanceCsm {
     attestation: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; `null` s'il ne se lit pas. */
     objet: string | null;
+    /** Les noms de ce que l'appel cite par identifiant (`nomsCites`), pour que l'accord se lise ; vide si rien ne se lit. */
+    noms: Record<string, string>;
     /** Allumer cette relance de panier éteint l’autre, allumée aujourd’hui ; `null` : illisible. */
     autre_relance: boolean | null;
   } | null;
@@ -996,7 +998,7 @@ export interface VueSeanceCsm {
 }
 
 /** Les arguments montrés à l'admin pour un accord : bornés (le modèle les a écrits). */
-const ARGUMENTS_MONTRES_MAX = 1000;
+const ARGUMENTS_MONTRES_MAX = 4000;
 
 /** L'adresse qu'un appel qui sort ouvrirait, lue dans ses arguments ; `null` sans `url` lisible. */
 function destinationDe(appel: AppelDuCsm): string | null {
@@ -1087,10 +1089,13 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       : destinationDe(a.appel);
   const raison: RaisonDAccord | null = a === null ? null : raisonDAccord(nomEffectif(a.appel), seance.fil, argumentsLus(a.appel));
   const nomme = raison === 'allumage' || (raison === 'cout' && deps.politique.mode === 'agence')
-    || (raison === 'ecrasement' && a !== null && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel)));
+    || (raison === 'ecrasement' && a !== null && ECRITURES_QUI_REMPLACENT_UN_CONTENU.has(nomEffectif(a.appel)))
+    || ((raison === null || raison === 'ecriture_apres_lecture') && deps.politique.mode !== 'agence');
   // Illisible, `null` : le panneau dit l'autre relance au conditionnel, comme avec une API d'avant.
-  const [objet, autreRelance] = a === null ? [null, false] : await Promise.all([
+  const [objet, noms, autreRelance] = a === null ? [null, null, false] : await Promise.all([
     nomme ? nomDeLObjet(deps, seance.tenantId, a.appel) : null,
+    // Une agence ne règle rien dans un espace : ses appels ne citent que ses clients.
+    deps.politique.mode === 'agence' ? null : luPourLAccord(deps, seance.tenantId, a.appel, (_n, args) => deps.outils.nomsCites(seance.tenantId, args)),
     raison !== 'allumage' ? false : luPourLAccord(deps, seance.tenantId, a.appel, (n, args) => deps.outils.eteintLAutreRelance(seance.tenantId, n, args)),
   ]);
   return {
@@ -1110,7 +1115,7 @@ export async function vueDeLaSeance(deps: DepsPasCsm, seance: SeanceCsm): Promis
       // L'administrateur accorde ce qui partira vraiment : sous `appeler_outil`, l'outil appelé et ses arguments (tâche 1.1).
       appel_id: a.appel.id, outil: nomEffectif(a.appel), arguments: argumentsMontres(argumentsEffectifs(a.appel)), destination,
       // Un appel en attente d'accord qui ne sort pas et n'importe rien est une écriture après une lecture de tiers.
-      raison: raison ?? 'ecriture_apres_lecture', objet,
+      raison: raison ?? 'ecriture_apres_lecture', objet, noms: noms ?? {},
       autre_relance: autreRelance,
       // 🔴 L'appel enregistre l'attestation du marchand (un rattrapage, un message allumé, elle seule) : l'accord le dit.
       attestation: atteste(argumentsLus(a.appel)),

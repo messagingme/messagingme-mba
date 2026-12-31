@@ -87,6 +87,8 @@ export interface SeanceCsm {
     attestation?: boolean;
     /** Le nom actuel de l'objet dont le contenu serait remplacé (lot 8), que l'équipe écrit ; absent d'une API d'avant. */
     objet?: string | null;
+    /** Les noms de ce que l'appel cite par identifiant (un scénario, un champ), pour `lignesDeLAccord` ; absent d'une API d'avant. */
+    noms?: Record<string, string>;
     /** La relance de panier que l'appel allume éteint l'autre, allumée aujourd'hui ; `null` illisible, absent d'une API d'avant. */
     autre_relance?: boolean | null;
   } | null;
