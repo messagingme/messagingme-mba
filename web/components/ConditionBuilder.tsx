@@ -10,6 +10,7 @@ import { EditeurFiltreAnalyse } from '@/components/EditeurFiltreAnalyse';
 import { estFiltreAnalyse, filtreAnalyseParDefaut, type ChampFiltrable } from '@/lib/champs-fiche';
 import { useChampsFiltrables, useVisiteursDuSite } from '@/lib/use-champs-filtrables';
 import { nomDeLangue } from '@/lib/langue-nom';
+import { STATUTS_CONVERSATION, type StatutConversation } from '@/lib/partage/statuts-conversation';
 import {
   MAX_FAMILLES, ecrireFamilles, famillesDeCondition, nomDeFamille, nouveauCodeDeFamille, poigneeDeFamille,
   type FamilleLike,
@@ -30,26 +31,39 @@ export type Clause =
   // Les champs SYSTÈME (RC5) : proposés dans la liste des champs, sous l'intitulé « Système ».
   | { kind: 'dernier_message_recu'; op: string; value?: string; amount?: number; unit?: TimeUnit }
   | { kind: 'langue_detectee'; op: 'is' | 'is_not' | 'empty' | 'not_empty'; value?: string }
-  | { kind: 'pays'; op: 'is_one_of'; values: string[] };
+  | { kind: 'pays'; op: 'is_one_of'; values: string[] }
+  | { kind: 'statut_conversation'; op: 'is' | 'is_not'; value: StatutConversation };
 export interface ConditionGroup { match: 'all' | 'any'; clauses: Clause[] }
 
 /**
  * Les champs que la PLATEFORME connaît sans que le contact les ait saisis. Ils sont dans la liste des champs, sous
  * « Système », avec une valeur `systeme:<kind>` qu'aucune clé de champ ne peut porter (une clé n'a pas de « : »).
  */
-const CHAMPS_SYSTEME: Array<{ kind: 'dernier_message_recu' | 'langue_detectee' | 'pays'; label: [string, string] }> = [
+type KindSysteme = 'dernier_message_recu' | 'langue_detectee' | 'pays' | 'statut_conversation';
+const CHAMPS_SYSTEME: Array<{ kind: KindSysteme; label: [string, string] }> = [
   { kind: 'dernier_message_recu', label: ['Dernier message reçu', 'Last message received'] },
   { kind: 'langue_detectee', label: ['Langue détectée', 'Detected language'] },
   { kind: 'pays', label: ['Pays de l’indicatif', 'Country of the dialling code'] },
+  { kind: 'statut_conversation', label: ['Statut de la conversation', 'Conversation status'] },
 ];
+/** Les libellés des statuts, ceux des dossiers de l'Inbox (`InboxDossiers`). */
+const LIBELLES_STATUT: Record<StatutConversation, [string, string]> = {
+  a_traiter: ['À traiter', 'To handle'],
+  en_attente: ['En attente', 'Pending'],
+  traitee: ['Traité', 'Done'],
+  urgente: ['Urgent', 'Urgent'],
+  signalee: ['Signalé', 'Flagged'],
+  archivee: ['Archivé', 'Archived'],
+};
 const PREFIXE_SYSTEME = 'systeme:';
-const estClauseSysteme = (c: Clause): c is Extract<Clause, { kind: 'dernier_message_recu' | 'langue_detectee' | 'pays' }> =>
-  c.kind === 'dernier_message_recu' || c.kind === 'langue_detectee' || c.kind === 'pays';
+const estClauseSysteme = (c: Clause): c is Extract<Clause, { kind: KindSysteme }> =>
+  CHAMPS_SYSTEME.some((s) => s.kind === c.kind);
 
 /** La clause par défaut d'un champ système, choisie dans la liste des champs. */
-function defaultSystemClause(kind: (typeof CHAMPS_SYSTEME)[number]['kind']): Clause {
+function defaultSystemClause(kind: KindSysteme): Clause {
   if (kind === 'dernier_message_recu') return { kind, op: 'older_than', amount: 7, unit: 'days' };
   if (kind === 'langue_detectee') return { kind, op: 'is', value: 'en' };
+  if (kind === 'statut_conversation') return { kind, op: 'is', value: 'a_traiter' };
   return { kind: 'pays', op: 'is_one_of', values: ['FR'] };
 }
 
@@ -286,6 +300,29 @@ function ClauseOperands({ c, i, patch, allFields, changeField, tags, visiteursDu
       <>
         {fieldSelect}
         <SaisiePays valeurs={c.values} onChange={(values) => patch(i, { ...c, values })} inp={inp} />
+      </>
+    );
+  }
+  if (c.kind === 'statut_conversation') {
+    return (
+      <>
+        {fieldSelect}
+        <select data-testid="condition-statut-operateur" value={c.op} onChange={(e) => patch(i, { ...c, op: e.target.value as 'is' | 'is_not' })} className={sel}>
+          <option value="is">{t('est', 'is')}</option>
+          <option value="is_not">{t('n’est pas', 'is not')}</option>
+        </select>
+        <select data-testid="condition-statut" value={c.value} onChange={(e) => patch(i, { ...c, value: e.target.value as StatutConversation })} className={sel}>
+          {/* Une valeur hors liste (un graphe posé brut) : le moteur la tient pour fausse, elle se montre telle quelle au lieu
+              de passer pour le premier statut de la liste. */}
+          {!STATUTS_CONVERSATION.includes(c.value) && <option value={c.value}>{t(`Statut inconnu : ${c.value}`, `Unknown status: ${c.value}`)}</option>}
+          {STATUTS_CONVERSATION.map((s) => <option key={s} value={s}>{t(...LIBELLES_STATUT[s])}</option>)}
+        </select>
+        <p className="text-xs text-ink-500">
+          {t(
+            'Au démarrage d’un scénario lancé par une campagne, depuis l’Inbox ou par un lien, la condition lit le statut que la conversation avait juste avant le lancement ; après une attente ou une réponse, celui du moment. Dans un scénario qu’un message du client démarre, « Traité » et « En attente » sont déjà effacés par ce message, et un scénario n’agit pas sur une conversation que l’équipe tient.',
+            'At the start of a scenario launched by a campaign, from the Inbox or by a link, the condition reads the status the conversation had just before the launch; after a wait or a reply, the status at that moment. In a scenario started by a customer’s message, “Done” and “Pending” have already been cleared by that message, and a scenario does not act on a conversation your team is holding.',
+          )}
+        </p>
       </>
     );
   }

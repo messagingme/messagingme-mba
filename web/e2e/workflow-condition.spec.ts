@@ -13,6 +13,8 @@ type Graph = { nodes: Array<Record<string, unknown>>; edges: Array<Record<string
 /** Intercepte les appels du builder ; renvoie le graphe `initial`, et pousse chaque graphe PATCHé dans `saved`. */
 async function mockBuilder(page: import('@playwright/test').Page, initial: Graph, saved: Graph[]) {
   await page.addInitScript((s) => window.localStorage.setItem('mba.session', JSON.stringify(s)), SESSION);
+  // Le dernier graphe enregistré : c'est lui qu'une réouverture du scénario relit.
+  const courant = () => saved[saved.length - 1] ?? initial;
   const wf = { id: 'wf1', name: 'Scénario E2E', graph: initial, createdAt: '', updatedAt: '' };
   await page.route('**/api/backend/**', async (route) => {
     const req = route.request();
@@ -23,8 +25,8 @@ async function mockBuilder(page: import('@playwright/test').Page, initial: Graph
       if (body.graph) saved.push(body.graph);
       return json({ ok: true });
     }
-    if (/\/workflows\/wf1$/.test(url)) return json({ workflow: wf });
-    if (url.endsWith('/workflows')) return json({ workflows: [{ id: 'wf1', name: 'Scénario E2E', graph: initial }] });
+    if (/\/workflows\/wf1$/.test(url)) return json({ workflow: { ...wf, graph: courant() } });
+    if (url.endsWith('/workflows')) return json({ workflows: [{ id: 'wf1', name: 'Scénario E2E', graph: courant() }] });
     if (url.includes('/templates')) return json({ templates: [] });
     if (url.includes('/flows')) return json({ flows: [] });
     if (url.includes('/tags')) return json({ tags: [] });
@@ -93,5 +95,54 @@ test.describe('Builder : node Condition', () => {
       const handles = g.edges.filter((e) => e.source === 'c').map((e) => e.sourceHandle).sort();
       return handles;
     }, { timeout: 10_000 }).toEqual(['false', 'true']);
+  });
+
+  test('« Statut de la conversation » : choisi sous « Système », enregistré, et relu à la réouverture', async ({ page }) => {
+    const saved: Graph[] = [];
+    await mockBuilder(page, {
+      nodes: [
+        { id: 'tpl', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'promo' } },
+        { id: 'c', type: 'condition', position: { x: 0, y: 160 }, data: { match: 'all', clauses: [{ kind: 'field', key: 'name', op: 'contains', value: '' }] } },
+      ],
+      edges: [{ id: 'e0', source: 'tpl', target: 'c' }],
+    }, saved);
+    await page.goto('/workflows?open=wf1');
+    await page.locator('.react-flow__node[data-id="c"]').click();
+
+    const champ = page.getByTestId('condition-champ');
+    await expect(champ.locator('optgroup[label="Système"] option[value="systeme:statut_conversation"]')).toHaveText('Statut de la conversation');
+    await champ.selectOption('systeme:statut_conversation');
+    const operateur = page.getByTestId('condition-statut-operateur');
+    const statut = page.getByTestId('condition-statut');
+    await expect(operateur.locator('option')).toHaveText(['est', 'n’est pas']);
+    await expect(statut.locator('option')).toHaveText(['À traiter', 'En attente', 'Traité', 'Urgent', 'Signalé', 'Archivé']);
+    await statut.selectOption({ label: 'En attente' });
+    await expect(page.getByText('sont déjà effacés par ce message')).toBeVisible();
+
+    await expect.poll(() => {
+      const c = saved[saved.length - 1]?.nodes.find((x) => x.id === 'c');
+      return (c?.data as { clauses?: unknown } | undefined)?.clauses ?? null;
+    }, { timeout: 10_000 }).toEqual([{ kind: 'statut_conversation', op: 'is', value: 'en_attente' }]);
+
+    // Rouvert, le bloc montre ce qui a été enregistré, pas un autre champ.
+    await page.goto('/workflows?open=wf1');
+    await page.locator('.react-flow__node[data-id="c"]').click();
+    await expect(page.getByTestId('condition-champ')).toHaveValue('systeme:statut_conversation');
+    await expect(page.getByTestId('condition-statut-operateur')).toHaveValue('is');
+    await expect(page.getByTestId('condition-statut')).toHaveValue('en_attente');
+  });
+
+  test('un statut hors liste, posé par un graphe brut, ne s’affiche pas « À traiter »', async ({ page }) => {
+    await mockBuilder(page, {
+      nodes: [
+        { id: 'tpl', type: 'template', position: { x: 0, y: 0 }, data: { templateName: 'promo' } },
+        { id: 'c', type: 'condition', position: { x: 0, y: 160 }, data: { match: 'all', clauses: [{ kind: 'statut_conversation', op: 'is', value: 'perdue' }] } },
+      ],
+      edges: [{ id: 'e0', source: 'tpl', target: 'c' }],
+    }, []);
+    await page.goto('/workflows?open=wf1');
+    await page.locator('.react-flow__node[data-id="c"]').click();
+    await expect(page.getByTestId('condition-statut')).toHaveValue('perdue');
+    await expect(page.getByTestId('condition-statut').locator('option:checked')).toHaveText('Statut inconnu : perdue');
   });
 });
