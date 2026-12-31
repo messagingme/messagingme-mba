@@ -27,6 +27,15 @@ sont en Free, sans console ni CSM, et travaillent par leur IA. Ses recettes ne s
   Pro » : il refuse maintenant tout nom de formule nu, sur un espace en Free et sur un espace en Entreprise, et les tournures sont une liste
   exacte (`TOURNURES_SANS_FORMULE`). L'auto-attaque a vu que le serveur lisait la dépendance du guide à chaque appel, même fermé : son
   montage, qui ne la déclarait pas, rendait une erreur 500 à 250 sondes. Le lint a refusé une méthode passée détachée de son objet.
+- **La suite entière a trouvé le reste : 44 rouges sur 15 fichiers, une seule cause.** La porte lisait son interrupteur hors de son
+  filet, et une quinzaine de suites montent un `DepsMcp` partiel par cast : chaque ouverture de session y tombait en 500. La production,
+  câblée, n'aurait rien vu. La porte ferme désormais sur tout ce qui lève, lecture de l'interrupteur comprise, comme celle des événements ;
+  le cas est entré dans les « fermés » du test, vérifié dans les deux sens. Règle : une porte franchie à chaque message de `/mcp`, pour tous
+  les espaces, ne fait jamais tomber un appel qui ne la concerne pas. Et les familles de tests qui montent le vrai serveur se lancent avant
+  la suite entière : elles montrent en vingt minutes ce qu'elle a mis cent minutes à dire.
+- **En production le 31 décembre au soir**, commits `a26e6db47` à `a27783cf6`, sans migration, derrière le déploiement de la migration
+  0401 d'un autre lot. Relu : santé de l'API, `/mcp` sans jeton en 401, workers sur le commit, aucune erreur aux journaux. L'outil n'a pas
+  encore été lu par une vraie connexion : une session ouverte garde la liste d'outils d'avant le déploiement.
 
 ## 2026-12-31 : la mention d'IA et les mots du refus dans les neuf langues
 

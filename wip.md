@@ -43,7 +43,7 @@ WhatsApp. Reste :
   l'offre (`limitesVue`), et « Applications autorisées », qui appelle encore l'abonnement « un webhook » (`web/lib/oauth.ts`). La fiche dit deux choses
   vues à l'essai : demander de prévenir ET de répondre dans la même phrase, et qu'un répondeur automatique qui tient le fil répond avant l'IA.
 
-## LE SAVOIR-FAIRE DU CSM POUR TOUTE IA (CONSTRUIT, FERMÉ SAUF LA SANDBOX ; RESTENT L'ESSAI RÉEL ET L'OUVERTURE)
+## LE SAVOIR-FAIRE DU CSM POUR TOUTE IA (EN PRODUCTION LE 2026-12-31, FERMÉ SAUF LA SANDBOX ; RESTENT L'ESSAI RÉEL ET L'OUVERTURE)
 
 Une IA branchée au serveur MCP sans le plugin a les outils, pas la méthode ; c'est par elle que les espaces Free travaillent. `get_playbook` lui rend
 la méthode du CSM, ses neuf recettes, la table des outils du client et les règles de WhatsApp (plan
