@@ -374,6 +374,29 @@ test.describe(`Le panneau du CSM (${AG})`, () => {
     await expect(page.getByTestId('csm-refuser')).toBeVisible();
   });
 
+  test('🔴 un panneau qui ne peut pas s’afficher laisse l’écran d’à côté, et se ferme', async ({ page }) => {
+    // Un message sans texte : ce que rend un serveur qui se trompe.
+    await monter(page, { depart: seance([{ ...client('c1', 'x'), role: 'csm', texte: null } as never]) });
+    await page.addInitScript(() => window.sessionStorage.setItem('mm.csm.ouvert', '1'));
+    await page.goto('/accueil');
+    await expect(page.getByTestId('csm-tombe')).toBeVisible();
+    await expect(page.getByTestId('ecran-tombe')).toHaveCount(0);
+    await page.getByTestId('csm-tombe-fermer').click();
+    await expect(page.getByTestId('colonne-csm')).toHaveCount(0);
+    await expect(page.locator('main')).toBeVisible();
+  });
+
+  test('🔴 un écran qui ne peut pas s’afficher le dit, et le menu reste', async ({ page }) => {
+    // Une ligne vide dans la liste.
+    await monter(page, { ouvrir: 'absente', contacts: [null] });
+    await page.goto('/contacts');
+    await expect(page.getByTestId('ecran-tombe')).toBeVisible();
+    await expect(page.getByTestId('ecran-tombe-recharger')).toBeEnabled();
+    await page.locator('a[href="/accueil"]').first().click();
+    await expect(page).toHaveURL(/\/accueil/);
+    await expect(page.getByTestId('ecran-tombe')).toHaveCount(0);
+  });
+
   test('🔴 parité, lot 7 : l’accord d’une transcription dit son coût, sur le crédit IA, avant de partir', async ({ page }) => {
     const c1 = client('c1', 'Transcrivez mon dernier vocal');
     await monter(page, {

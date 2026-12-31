@@ -23,6 +23,7 @@ import { deposerDansLaMediatheque } from '@/lib/depot-mediatheque';
 import { CATALOGUE_MCP } from '@/lib/partage/catalogue-mcp';
 import { LIBELLES_AUTOMATIONS } from '@/lib/partage/shopify-messages';
 import { LIBELLES_AUTOMATIONS_WOO } from '@/lib/partage/woocommerce-messages';
+import { GardeDeRendu } from './GardeDeRendu';
 import { lignesDeLAccord } from '@/lib/accord-csm';
 import { useChampsFiltrables } from '@/lib/use-champs-filtrables';
 import { basculerVers } from '@/lib/basculer';
@@ -879,7 +880,7 @@ function estLEcranAffiche(adresse: string): boolean {
   }
 }
 
-export function PanneauCsm({ tenantId, agence = false, ecranCle, amorce, onFermer }: {
+interface PropsPanneauCsm {
   tenantId: string;
   /** L'espace d'une agence : son CSM s'occupe de ses clients et de son compte (`src/csm/console/agence.ts`). */
   agence?: boolean;
@@ -887,7 +888,27 @@ export function PanneauCsm({ tenantId, agence = false, ecranCle, amorce, onFerme
   /** Une demande préparée par l'écran (`DemanderAuCsm`) : écrite dans la saisie, jamais envoyée à la place de la personne. */
   amorce: { phrase: string } | null;
   onFermer: () => void;
-}) {
+}
+
+/** Le panneau sous sa garde : ce qu'il montre vient en partie du modèle, et l'écran d'à côté ne tombe pas avec lui. */
+export function PanneauCsm(props: PropsPanneauCsm) {
+  const t = useT();
+  return (
+    <GardeDeRendu repli={(reessayer) => (
+      <div role="alert" data-testid="csm-tombe" className="flex flex-col items-start gap-3 px-4 py-4 text-sm text-danger-800">
+        <p>{t('Le CSM n’a pas pu s’afficher. Le reste de la console fonctionne.', 'The assistant could not be displayed. The rest of the console works.')}</p>
+        <div className="flex gap-2">
+          <Bouton taille="petite" onClick={reessayer}>{t('Réessayer', 'Retry')}</Bouton>
+          <Bouton taille="petite" variante="secondaire" onClick={props.onFermer} data-testid="csm-tombe-fermer">{t('Fermer', 'Close')}</Bouton>
+        </div>
+      </div>
+    )}>
+      <Panneau {...props} />
+    </GardeDeRendu>
+  );
+}
+
+function Panneau({ tenantId, agence = false, ecranCle, amorce, onFermer }: PropsPanneauCsm) {
   const t = useT();
   const router = useRouter();
   const devise = useOffre(tenantId)?.devise.code ?? 'eur';

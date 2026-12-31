@@ -11,6 +11,7 @@ import { LocaleToggle } from './LocaleToggle';
 import { MenuAide } from './MenuAide';
 import { BoutonAide } from './BoutonAide';
 import { PanneauCsm } from './PanneauCsm';
+import { ContenuGarde } from './GardeDeRendu';
 import { CsmOuvrable } from './DemanderAuCsm';
 import { usePanneauCsm } from '@/lib/use-panneau-csm';
 import { TESTID_CSM } from '@/lib/partage/cibles-console';
@@ -916,7 +917,7 @@ function Coquille({ active, fullBleed = false, pleineLargeur = false, fonction, 
             ? (essaiTerminePour(vueOffre, fonctionDeCettePage)
               ? <EssaiTermine tenantId={session.tenantId} vue={vueOffre} admin={session.role === 'admin'} />
               : <EncartOffre fonction={fonctionDeCettePage} vue={vueOffre} tenantId={session.tenantId} />)
-            : <CsmOuvrable.Provider value={csmPossible}>{children(session)}</CsmOuvrable.Provider>}
+            : <CsmOuvrable.Provider value={csmPossible}><ContenuGarde session={session} rendre={children} /></CsmOuvrable.Provider>}
           </ZoneLangue>
         </main>
       </div>

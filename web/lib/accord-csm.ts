@@ -26,8 +26,8 @@ interface AccordALire { outil: string; arguments: string; objet?: string | null;
  * mots du CSM : un texte de tiers qui l'influence ne raconte pas ici autre chose que ce qui partira. Ce qu'aucune ligne ne dit
  * est annoncé (« Autres réglages »), et « Le détail » garde l'appel entier dans tous les cas.
  *
- * 🔴 RIEN NE LÈVE : ces arguments sont ceux que le modèle a écrits, aucun serveur ne les a encore validés, et la console n'a
- * pas de garde de rendu. Une exception ici la ferait tomber entière, « Refuser » compris, à chaque rechargement (relecture du lot).
+ * 🔴 RIEN NE LÈVE : ces arguments sont ceux que le modèle a écrits, aucun serveur ne les a encore validés. Une exception ici
+ * ferait tomber le panneau, « Refuser » compris, à chaque rechargement (relecture du lot).
  */
 export function lignesDeLAccord(accord: AccordALire, champsAnalyse: readonly ChampFiltrable[], t: Tr): LigneDAccord[] {
   try { return lire(accord, champsAnalyse, t); } catch { return []; }

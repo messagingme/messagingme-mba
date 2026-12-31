@@ -23,6 +23,9 @@ PDF), causes relues sur les séances gardées en production, sans migration.
   score donné en nombre faisait lever le rendu, donc tomber la console entière, « Refuser » compris, à chaque rechargement. Et l'accord
   d'une fiche créée taisait `opt_in`, l'accord marketing déclaré au nom de l'admin. Corrigé avec : ce qu'aucune ligne ne dit est annoncé,
   et l'heure voyage avec chaque message (la consigne ne donne que le jour, et le CSM devinait celle d'un essai à date proche).
+- **La console a un filet de rendu** (`web/components/GardeDeRendu.tsx`), ce que le premier rouge a montré absent : un écran qui lève
+  donnait la page d'erreur anglaise de Next, menu compris. Le contenu d'une page et le panneau du CSM ont chacun leur garde (l'un tombe
+  sans l'autre, et le menu reste) ; `web/app/error.tsx` couvre ce qui n'a pas de coquille.
 
 ## 2026-12-31 : plusieurs numéros sous une formule, lot 2, livraison C : réunir deux espaces depuis `/ops`
 

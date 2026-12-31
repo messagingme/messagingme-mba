@@ -10,6 +10,7 @@ import { LocaleToggle } from '@/components/LocaleToggle';
 import { Logo, LogoComplet } from '@/components/Logo';
 import { MenuAide } from '@/components/MenuAide';
 import { PanneauCsm } from '@/components/PanneauCsm';
+import { ContenuGarde } from './GardeDeRendu';
 import { ecrirePreferencesEmails } from '@/lib/api';
 import { revenueALAgence } from '@/lib/espace-agence';
 import { connexionPuisIci } from '@/lib/lien-espace';
@@ -88,7 +89,7 @@ export function CoquilleAgence({ onglet, children }: { onglet: OngletAgence | 'a
         <div className="flex min-w-0 flex-1 flex-col">
           <BandeauSessionExpiree espace={session.tenantId} />
           <main key={csm.version} className="mx-auto w-full max-w-liste flex-1 px-4 py-8 sm:px-6">
-            <CsmOuvrable.Provider value={ouverte}>{children(session)}</CsmOuvrable.Provider>
+            <CsmOuvrable.Provider value={ouverte}><ContenuGarde session={session} rendre={children} /></CsmOuvrable.Provider>
           </main>
         </div>
         {/* Les largeurs de la console (`AppShell`) ; sous 1024 px, l'entête a sa seconde ligne d'onglets, d'où `top-24`. */}

@@ -9856,8 +9856,8 @@ unique sur les séances ouvertes), lue par l'espace ET la personne à chaque req
   l'exécuteur : lus dans l'espace, chacun à part, jamais le nom d'un contact) ; un réglage qui attend l'accord après une
   lecture de tiers porte aussi `objet`. Ce qu'aucune ligne ne dit est annoncé (« Autres réglages : dans « Le détail » »), et des
   arguments coupés (`ARGUMENTS_MONTRES_MAX`) ne donnent aucune ligne. 🔴 Ces arguments sont ceux que le modèle a écrits, avant
-  toute validation, et la console n'a pas de garde de rendu : ce module ne lève jamais, sinon un nombre à la place d'un texte
-  ferait tomber l'écran entier, « Refuser » compris. La phrase
+  toute validation : ce module ne lève jamais, sinon un nombre à la place d'un texte ferait tomber le panneau, « Refuser »
+  compris. La phrase
   d'un déclencheur est celle de l'écran Automation (`web/lib/declencheur-en-mots.ts`). Et
   une écriture dont le RÉSULTAT porte du texte de tiers (`ECRITURES_QUI_RENDENT_DU_TIERS` : la transcription, la fiche
   que rend `update_contact`, la réponse d'une application à `send_test_event`, les noms d'outils d'un serveur MCP) compte comme une lecture de tiers pour l'accord des écritures suivantes : sans quoi la
@@ -12088,6 +12088,7 @@ avec elle) garde son test de parité.
 | `web/lib/use-tiroir-retour.ts` -> `useTiroirRetour` | l'ouverture du menu burger (`AppShell`), que le retour du téléphone ferme sans quitter la page. 🔴 Un tiroir pose son entrée d'historique à l'OUVERTURE, sous le doigt, jamais dans `popstate` (Chrome sur Android saute une entrée née sans geste), et se ferme en la consommant. Un lien ajouté au tiroir ou à la barre prend `replace={tiroir.ouvert}` et `onClick={(e) => tiroir.suivre(e, href)}`, comme ses voisins : sans eux, il faudrait deux retours pour quitter l'écran choisi. L'Inbox tient ses propres entrées (`web/app/inbox/page.tsx`) |
 | `web/components/CaptureAuSurvol.tsx` | « Voir l'écran » à côté d'une étape faite chez un tiers : la capture annotée s'ouvre au survol ou au focus (un appui sur téléphone), en CSS seul, sans état ni voile. 🔴 Centrée à l'écran et bornée en hauteur (sous son lien, elle sortait de l'écran) et `pointer-events-none` (ouverte, elle recouvrait le lien suivant et restait ouverte). Les captures vivent dans `web/public/aide/`, réduites et en WebP, données de compte masquées. Premier usage : la carte Shopify de Tools > Intégrations (`ShopifyBrancher.tsx`) |
 | `web/components/Confirmation.tsx` | `BoutonConfirme` (sur place, pour un geste de ligne) et `useConfirmation()` (fenêtre, pour un geste lourd : promesse, à la place de `window.confirm`). Le fournisseur est posé une fois dans `app/layout.tsx` ; sans lui la réponse est « non ». Repères e2e : `confirmation-oui`, `confirmation-non` (`e2e/aide/confirmation.ts`) |
+| `web/components/GardeDeRendu.tsx` | le filet d'un rendu qui lève : `ContenuGarde` autour du contenu de chaque page (posé par `AppShell` et `CoquilleAgence`, le menu reste), `GardeDeRendu` autour du panneau du CSM, `EcranTombe` dans `web/app/error.tsx` pour les pages sans coquille. 🔴 Une fonction de rendu s'appelle DANS un composant sous la garde, sinon elle lève au-dessus |
 | `web/components/Squelette.tsx` | l'attente d'un contenu (`lignes`, `carte`, `fil`), à la place de « Chargement… ». Un état d'attente DANS un contrôle reste un mot |
 | `web/components/Nd.tsx` | `Nd` : une valeur absente, « n/d » en gris, jamais un zéro ni un tiret. `ErreursRegroupees` et `useErreurRegroupee` : une seule phrase d'erreur par écran (Performance), les cartes en panne n'affichent plus que « n/d » |
 | `web/lib/ui.ts` -> `cadreCls` | la carte sans rembourrage, pour une carte découpée en bandes par des filets |
