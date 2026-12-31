@@ -5,6 +5,17 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : la mention d'IA et les mots du refus dans les neuf langues
+
+Le site ouvert en allemand et en italien amène des clients dont nous ne parlions pas toute la langue. Deux endroits touchaient leurs
+propres clients. La mention d'IA d'un agent neuf naissait en français, sauf anglais demandé par Claude : elle suit désormais la langue
+de la personne qui crée l'agent, une phrase relue par langue, et `create_agent` choisit parmi les neuf. Les agents déjà créés gardent la
+leur. STOP désabonnait déjà partout ; il manquait « Stopp » et le mot de chaque pays envoyé seul (« Abmelden », « Disiscrivimi », « RET »).
+
+Règle : la liste des mots du refus vaut pour tous les espaces à la fois. Un mot n'y entre que s'il ne veut rien dire d'ordinaire dans les
+autres langues (« dur », stop en turc ; « baja », acier en indonésien) et s'il ne sert pas aussi à annuler ou résilier autre chose (« iptal »,
+« Darme de baja », « abbestellen »). La relecture en a sorti sept que j'avais mis : ils remontent à confirmer.
+
 ## 2026-12-31 : le CSM virtuel dit ce qu'il va faire, et montre ce qu'il a fait
 
 Plan `docs/superpowers/plans/2026-12-31-csm-accord-lisible.md`. Cinq défauts de l'essai réel du 27 décembre (la relance de devis avec son

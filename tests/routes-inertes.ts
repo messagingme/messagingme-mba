@@ -213,7 +213,7 @@ export const creditIaPrepaye = (soldeMicroEur: number): AgentsRouteDeps['creditI
   acces: async () => (soldeMicroEur > 0 ? 'ok' : 'epuise'),
 });
 
-export const agentsInertes: Pick<AgentsRouteDeps, 'credits' | 'creditIa' | 'sessions' | 'etatPourLint' | 'modelesProposes' | 'historique' | 'oublierRepondeur' | 'repondeur' | 'audit'> = {
+export const agentsInertes: Pick<AgentsRouteDeps, 'credits' | 'creditIa' | 'sessions' | 'etatPourLint' | 'modelesProposes' | 'historique' | 'oublierRepondeur' | 'langueDeLaPersonne' | 'repondeur' | 'audit'> = {
   audit: journalMuet,
   credits: { historique: async () => [], serie: async () => [] },
   creditIa: creditIaPrepaye(0),
@@ -229,6 +229,8 @@ export const agentsInertes: Pick<AgentsRouteDeps, 'credits' | 'creditIa' | 'sess
   historique: { ecrire: async () => {} },
   // Avant le lot 5, rien n'était désigné répondeur : désactiver un agent n'en retirait aucun.
   oublierRepondeur: async () => false,
+  // Une personne sans langue : le français, comme en base.
+  langueDeLaPersonne: async () => 'fr',
   repondeur: repondeurInerte,
 };
 
@@ -1110,6 +1112,7 @@ export const mcpAgentInerte: Pick<DepsMcp, 'agentIa'> = {
       etatPourLint: async () => null,
       historique: { ecrire: neDevraitPasEtreAppelee('historique.ecrire') },
       oublierRepondeur: neDevraitPasEtreAppelee('oublierRepondeur'),
+      langueDeLaPersonne: neDevraitPasEtreAppelee('langueDeLaPersonne'),
       credits: { historique: async () => [] },
       creditIa: creditIaPrepaye(0),
       modelesProposes: async () => [],

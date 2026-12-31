@@ -121,6 +121,6 @@ describe('un e-mail reçu', () => {
   });
 });
 
-it.each([['STOP', true], ['stop.', true], ['Désabonner', true], ['STOP\n\nLéa Martin', true], ['Stop à la livraison du mardi', false], ['Merci\nSTOP', false], ['', false]])('le mot STOP seul : « %s » -> %s', (texte, attendu) => {
+it.each([['STOP', true], ['stop.', true], ['Désabonner', true], ['STOP\n\nLéa Martin', true], ['Stop à la livraison du mardi', false], ['Stopp', true], ['Abmelden!', true], ['Berhenti', true], ['ABONELİKTEN ÇIK', true], ['إيقاف', true], ['Cancelar\n\nAna', false], ['Baja', false], ['Merci\nSTOP', false], ['', false]])('le mot STOP seul : « %s » -> %s', (texte, attendu) => {
   expect(estUnStopParEmail(texte)).toBe(attendu);
 });

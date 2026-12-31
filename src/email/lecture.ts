@@ -1,5 +1,6 @@
 import PostalMime, { type Attachment, type Email } from 'postal-mime';
 import { decoder } from '../agent/scrape';
+import { estMotDArretSeul } from '../crm/consentement';
 
 /**
  * CE QU'ON LIT D'UN E-MAIL REÇU. 🔴 Son HTML ne s'affiche jamais : on en tire du texte. Rien de ce qu'il porte ne décide de quoi que ce
@@ -143,7 +144,9 @@ export async function lireEmail(brut: Buffer): Promise<EmailLu> {
   };
 }
 
-/** Le mot STOP, seul sur la première ligne : « Stop à la livraison du mardi » est une demande, pas un refus. */
+/** 🔴 CANCELAR n'y vaut pas refus : en tête d'une réponse, il annule plutôt un rendez-vous ou une commande.
+ *  Le mot STOP, ou celui d'une langue de la console, seul sur la première ligne : « Stop à la livraison du mardi » est une demande, pas un refus. */
 export function estUnStopParEmail(texte: string): boolean {
-  return /^(stop|unsubscribe|d[ée]sabonner|arr[êe]t|sair|parar)[\s.!]*$/i.test(texte.split('\n')[0]!.trim());
+  const ligne = texte.split('\n')[0]!.trim();
+  return /^(stopp?|unsubscribe|d[ée]sabonner|arr[êe]t)[\s.!]*$/i.test(ligne) || (estMotDArretSeul(ligne) && !/^cancelar/i.test(ligne));
 }

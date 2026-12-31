@@ -7552,7 +7552,8 @@ l'activer, et d'ouvrir une recharge du crédit.
   `tests/mcp-agent.test.ts`.
 - **`update_agent` filtre ses arguments** : objectif, ton, personnalité, règles de transfert, règles d'arrêt, modèle
   (liste fermée), `fiche_version` et `mention_ia_langue`, une des phrases relues de `MENTIONS_IA` (`src/agent/gestion.ts`,
-  français et anglais), que `create_agent` accepte aussi. Toute autre clé est REFUSÉE, pas ignorée : `modifierAgent` est
+  une par langue de la console), que `create_agent` accepte aussi ; sans elle, `creerAgent` prend la langue de la personne
+  (`identities.langue`), console et mode Simple compris. Toute autre clé est REFUSÉE, pas ignorée : `modifierAgent` est
   la porte de l'administrateur et accepte aussi les plafonds, une mention d'IA en texte libre, le libellé et le
   statut. Claude ne lit pas le texte de la mention : `get_agent` rend seulement sa langue (`personnalisee` pour un
   texte écrit dans la console), même si `test_agent` rend la phrase en tête de la réponse, comme le contact la lira.

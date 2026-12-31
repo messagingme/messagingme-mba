@@ -1,4 +1,5 @@
 import { ficheOutilMcp } from '../../web/lib/partage/catalogue-mcp';
+import { LANGUES, estLangue, type Langue } from '../../web/lib/partage/langues';
 import type { BusinessHours } from '../workflow/conditions';
 import type { AnnotationsMcp, DepsMcp, OutilMcp, PersonneMcp, ProprieteEntree } from './outils';
 import { z } from 'zod';
@@ -8,7 +9,7 @@ import type { AgentComplet, AgentResume } from '../agent/agent-store';
 import {
   AGENT_INTROUVABLE, BUDGET_CONVERSATION_MAX_MICRO_EUR, MAX_APPELS_OUTILS_AGENT, MAX_INACTIVITE_MINUTES, MAX_LABEL_AGENT,
   MAX_TOURS_AGENT, MENTIONS_IA, changerStatut, creerAgent, langueDeLaMention, manquesDeLAgent, modifierAgent,
-  type DepsGestionAgents, type LangueMentionIa,
+  type DepsGestionAgents,
 } from '../agent/gestion';
 import {
   MAX_FICHES_PAR_AJOUT, MAX_SUPPRESSIONS, MAX_URL_SITE, PORTEES, ajouterFiches, apercuSite, importerSite,
@@ -311,23 +312,21 @@ function vueAgent(a: AgentComplet): Record<string, unknown> {
   };
 }
 
-/** Les langues des phrases de mention relues, que `create_agent` et `update_agent` annoncent. */
-const LANGUES_MENTION = Object.keys(MENTIONS_IA) as LangueMentionIa[];
 const MENTION_IA_LANGUE: ProprieteEntree = {
-  type: 'string', enum: LANGUES_MENTION,
+  type: 'string', enum: [...LANGUES],
   description: 'The language of the AI disclosure the platform puts before the agent\'s messages, one reviewed phrase per '
-    + `language (${LANGUES_MENTION.join(', ')}; en: "${MENTIONS_IA.en}"): the language of the agent's customers. A free text `
+    + `language (${LANGUES.join(', ')}; en: "${MENTIONS_IA.en}"): the language of the agent's customers. A free text `
     + 'is set in the console.',
 };
 
 /** La langue de mention saisie, ou `undefined` si absente ; une autre valeur est refusée. */
-function langueSaisie(args: Record<string, unknown>): LangueMentionIa | undefined {
+function langueSaisie(args: Record<string, unknown>): Langue | undefined {
   const l = args.mention_ia_langue;
   if (l === undefined) return undefined;
-  if (typeof l !== 'string' || !(LANGUES_MENTION as string[]).includes(l)) {
-    throw new RefusOutil(`mention_ia_langue : ${LANGUES_MENTION.join(' ou ')} ; un autre texte se règle dans la console`, 'invalid_args');
+  if (!estLangue(l)) {
+    throw new RefusOutil(`mention_ia_langue : ${LANGUES.join(', ')} ; un autre texte se règle dans la console`, 'invalid_args');
   }
-  return l as LangueMentionIa;
+  return l;
 }
 
 /**
@@ -529,8 +528,8 @@ export const OUTILS_AGENT: OutilMcp[] = [
       + 'set_agent_tools gives it its tools, the knowledge comes from preview_site and import_site or from '
       + 'add_knowledge). A workspace\'s first agent opens for it a model key billed to its credit: it takes at least '
       + `the equivalent of $${PLAFOND_GATEWAY_MIN_DOLLARS} of credit (less than one euro), otherwise the creation is `
-      + 'refused and buy_credit opens a top-up (get_credit gives the balance). The AI disclosure is in French unless '
-      + 'mention_ia_langue says otherwise. ' + SANS_SCENARIO_MUET,
+      + 'refused and buy_credit opens a top-up (get_credit gives the balance). The AI disclosure is in the signed-in '
+      + 'person\'s language unless mention_ia_langue gives the language of the agent\'s customers. ' + SANS_SCENARIO_MUET,
     // Monde ouvert : le premier agent ouvre une clé chez Vercel. Non idempotente : un agent de plus à chaque appel.
     annotations: ecriture('Create an AI agent', false, true),
     entree: {
@@ -545,11 +544,11 @@ export const OUTILS_AGENT: OutilMcp[] = [
       required: ['label'],
     },
     ecran: (_args, r) => ECRANS.agent(lire(r, 'agent', 'id')),
-    async executer(deps, tenantId, args) {
+    async executer(deps, tenantId, args, personne) {
       const langue = langueSaisie(args);
       // Le modèle des agents de Claude Code, pas le défaut du serveur que garde la console (`MODELE_AGENT_CLAUDE_CODE`).
       const gestion = { ...deps.agentIa.gestion, modeleParDefaut: MODELE_AGENT_CLAUDE_CODE };
-      const cree = await creerAgent(gestion, tenantId, { label: args.label }, langue === undefined ? undefined : MENTIONS_IA[langue]);
+      const cree = await creerAgent(gestion, tenantId, { label: args.label }, signataire(personne), langue);
       return { agent: vueAgent(valeurOuRefus(cree)) };
     },
   },

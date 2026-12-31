@@ -813,6 +813,10 @@ Agent : **Inbox** seule. Menu **Compte** en haut à droite (Compte & équipe, **
   **Au Brésil** (2026-12-16, pilote portugais) : SAIR, PARAR ou CANCELAR désabonnent aussi, mais **envoyés seuls**,
   comme dans « Responda SAIR » : « Cancelar o pedido » est une commande à annuler, pas un refus. Une phrase de refus
   en portugais (« quero me descadastrar ») remonte dans l'écran Consentement, à confirmer.
+  **Dans les autres langues de la console** (2026-12-31), même règle : STOP vaut partout, « Stopp » en allemand comme
+  STOP, et le mot du pays **envoyé seul** désabonne (« Abmelden » en allemand, « Disiscrivimi » en italien, « RET » en turc,
+  « Berhenti » en indonésien, « إيقاف » en arabe). Une phrase de refus, ou un mot à deux sens (« BAJA », « Darme de baja », qui
+  résilie aussi un contrat), remonte dans l'écran Consentement, à confirmer.
 
 - ✅ **Contacts / opt-in** : opt-in tracé, tags. **Identité = numéro OU BSUID** (compte WhatsApp d'un client qui
   n'a pas partagé son numéro, post-octobre) : le tableau porte **une colonne par identité** (Téléphone, BSUID,
@@ -6622,8 +6626,9 @@ minutes », 30 minutes par défaut, 24 heures au maximum). Passé ce délai, le 
 
 ### La mention d'IA (obligation légale)
 
-- ✅ **Chaque agent porte une phrase qui annonce au contact qu'il parle à une IA.** Pré-remplie
-  (« Vous échangez avec un assistant automatique. »), modifiable, mais **elle ne peut jamais être vide**.
+- ✅ **Chaque agent porte une phrase qui annonce au contact qu'il parle à une IA.** Pré-remplie dans la langue de la
+  personne qui crée l'agent, une phrase relue par langue de la console depuis le 2026-12-31 (« Vous échangez avec un
+  assistant automatique. »), modifiable, mais **elle ne peut jamais être vide**.
 - 🔴 **C'est la plateforme qui l'écrit, pas le modèle** (2026-10-05) : elle part en tête du message de l'agent,
   suivie d'une ligne vide, dans la même bulle, au moment que le réglage prévoit. Avant, on demandait au modèle de
   l'écrire, et il l'oubliait dès qu'il consultait sa base de connaissance avant de répondre : mesuré sur un agent en
@@ -8532,9 +8537,9 @@ chemin pour elle. Chacun devient un outil, qui appelle la fonction du bouton de 
   l'actuelle restent un réglage de la console, dont Claude donne l'onglet (en Free, où la console est fermée, il dit que
   la formule Pro l'ouvre). Un administrateur qui le change pendant que Claude écrit fait refuser l'écriture de Claude.
   `get_agent` les rend. Claude ne les change qu'à la demande de la personne, et le changement est signé de son nom.
-- **La mention d'IA en anglais** : `create_agent` et `update_agent` choisissent entre deux phrases relues, « Vous
-  échangez avec un assistant automatique. » et « You are chatting with an automated assistant. ». `get_agent` dit
-  laquelle ; un texte libre se règle toujours dans la console.
+- **La mention d'IA dans la langue des clients** : `create_agent` et `update_agent` choisissent une phrase relue parmi les
+  neuf langues de la console (`mention_ia_langue`) ; sans choix, un agent neuf prend la langue de la personne connectée.
+  `get_agent` dit laquelle ; un texte libre se règle toujours dans la console.
 - **Les réglages d'un agent IA** (2026-11-27, toutes les offres, comme ses onglets) : la bibliothèque d'outils de
   l'espace et ce qu'un agent peut encore recevoir (`list_agent_tool_library`) ; rattacher, activer ou désactiver un de
   ses outils (`update_agent_tool`, au nom de la personne, seul ce qui est donné change ; le détachement, qui peut

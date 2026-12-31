@@ -91,7 +91,7 @@ export async function creerAgentSimple(
   const gestion: DepsGestionAgents = { ...deps, modeleParDefaut: MODELE_AGENT_SIMPLE };
   let cree: AgentComplet | null = null;
   for (let n = 1; n <= ESSAIS_NOM_MAX && cree === null; n++) {
-    const r = await creerAgent(gestion, tenantId, { label: saisi ?? nomCandidat(espace, n) });
+    const r = await creerAgent(gestion, tenantId, { label: saisi ?? nomCandidat(espace, n) }, auteur.userId);
     if (r.ok) cree = r.valeur;
     // 409 = nom pris (`LabelAgentDejaPris`) : le suivant. Tout autre refus (crédit, clé) part tel quel au client.
     // Un nom CHOISI n'est jamais suffixé dans le dos du client : il en choisit un autre.

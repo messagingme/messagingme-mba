@@ -71,6 +71,7 @@ function monter(o: Options = {}) {
     historique: { ecrire: async () => undefined },
     audit: async () => undefined,
     oublierRepondeur: async () => { cap.repondeur++; return false; },
+    langueDeLaPersonne: async (_t, userId) => (userId === USER ? 'de' : 'fr'),
     nomDeLEspace: async () => ESPACE,
     boutique: async () => {
       if (o.boutiqueCasse) throw new Error('shopify indisponible');
@@ -120,6 +121,8 @@ describe('mode Simple : créer l’agent au premier clic', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.valeur.agent.modele).toBe(HAIKU);
+    // La langue de la personne qui crée, et non celle par défaut.
+    expect(r.valeur.agent.mentionIa).toBe('Sie schreiben mit einem automatischen Assistenten.');
     expect(r.valeur.agent.status).toBe('draft');
     expect(m.cap.creations[0]?.modele).toBe(HAIKU);
   });

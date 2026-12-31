@@ -207,7 +207,7 @@ export function registerAgents(app: FastifyInstance, deps: AgentsRouteDeps, gard
 
   app.post('/tenants/:tenantId/agents', opts, async (req, reply) => {
     const tenant = espaceVerifie(req);
-    const r = await creerAgent(deps, tenant, req.body);
+    const r = await creerAgent(deps, tenant, req.body, req.auth?.userId ?? null);
     if (!r.ok) return reply.code(r.statut).send(corpsDuRefus(r));
     await journal(tenant, req, 'agent.cree', { kind: 'agent', id: r.valeur.id }, { libelle: r.valeur.label });
     return reply.code(201).send({ agent: r.valeur });

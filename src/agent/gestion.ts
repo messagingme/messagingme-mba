@@ -12,6 +12,7 @@ import { refus, type Issue, type Refus } from '../lib/issue';
 import type { HistoriqueStore, Origine } from '../reglages/historique';
 import type { AuditSink } from '../audit/journal';
 import { tenter } from '../lib/tenter';
+import { LANGUES, type Langue } from '../../web/lib/partage/langues';
 
 /**
  * LA GESTION D'UN AGENT IA : le créer, le modifier, l'activer (lot 8a, `docs/superpowers/plans/2026-10-03-mcp-agent-ia.md`).
@@ -35,17 +36,19 @@ export const AGENT_INTROUVABLE = 'agent introuvable';
 export const MENTIONS_IA = {
   fr: 'Vous échangez avec un assistant automatique.',
   en: 'You are chatting with an automated assistant.',
-} as const;
-export type LangueMentionIa = keyof typeof MENTIONS_IA;
+  es: 'Está hablando con un asistente automático.',
+  pt: 'Você está conversando com um assistente automático.',
+  de: 'Sie schreiben mit einem automatischen Assistenten.',
+  it: 'Sta parlando con un assistente automatico.',
+  tr: 'Otomatik bir asistanla yazışıyorsunuz.',
+  id: 'Anda sedang mengobrol dengan asisten otomatis.',
+  ar: 'أنت تتحدث مع مساعد آلي.',
+} as const satisfies Record<Langue, string>;
 
 /** La langue d'une phrase de mention, `personnalisee` pour un texte écrit dans la console. */
-export function langueDeLaMention(phrase: string): LangueMentionIa | 'personnalisee' {
-  return (Object.keys(MENTIONS_IA) as LangueMentionIa[]).find((l) => MENTIONS_IA[l] === phrase.trim()) ?? 'personnalisee';
+export function langueDeLaMention(phrase: string): Langue | 'personnalisee' {
+  return LANGUES.find((l) => MENTIONS_IA[l] === phrase.trim()) ?? 'personnalisee';
 }
-
-/** Mention d'IA par défaut. Obligatoire en base (`not null`), donc il en faut une dès la création : la laisser
- *  vide reviendrait à créer un agent hors-la-loi que personne ne penserait à compléter. */
-const MENTION_IA_DEFAUT = MENTIONS_IA.fr;
 
 /**
  * Bornes des champs. Cinq rejouent un `check` en base (`max_tours`, `max_appels_outils`, `inactivite_minutes`,
@@ -104,6 +107,8 @@ export interface DepsGestionAgents {
    * provisionnement éteint. Câblée, elle est impérative et appelée avant `create` : son échec refuse la création.
    */
   assurerCleModele?(tenantId: string): Promise<unknown>;
+  /** La langue de qui crée l'agent (`identities.langue`, français à défaut) : celle de la mention d'IA de départ. */
+  langueDeLaPersonne(tenantId: string, userId: string | null): Promise<Langue>;
   /** L'accès au Crédit IA (`PgAccesCreditIaStore`) : le refus d'une clé dit à un marchand de voir avec son agence (0373). */
   creditIa: { acces(tenantId: string): Promise<AccesCreditIa> };
   /**
@@ -141,11 +146,12 @@ const AGENT_ACTIF_INCOMPLET =
   'agent actif : cette modification le rendrait incomplet. Complétez-la, ou désactivez l’agent avant de le remanier.';
 
 /**
- * `mentionIa` : une des phrases relues (`MENTIONS_IA`), que l'outil `create_agent` choisit par langue ; la console n'en
- * passe pas et garde le défaut français.
+ * La mention d'IA est obligatoire en base, donc posée dès la création : une des phrases relues (`MENTIONS_IA`), dans
+ * `langue` si l'appelant la donne (`create_agent`), sinon dans celle de la personne qui crée. Une langue illisible ne
+ * retient pas la création : le français, le défaut d'une personne sans langue.
  */
 export async function creerAgent(
-  deps: DepsGestionAgents, tenantId: string, corps: unknown, mentionIa: (typeof MENTIONS_IA)[LangueMentionIa] = MENTION_IA_DEFAUT,
+  deps: DepsGestionAgents, tenantId: string, corps: unknown, userId: string | null, langue?: Langue,
 ): Promise<Issue<AgentComplet>> {
   const lu = saisieDeCreation.safeParse(corps ?? {});
   // Même règle qu'à la modification : un label trop long est refusé, pas tronqué en silence. Deux comportements
@@ -169,9 +175,10 @@ export async function creerAgent(
       return refus(422, 'la clé de modèle de cet espace n’a pas pu être créée. Réessayez dans un instant.');
     }
   }
+  const mention = MENTIONS_IA[langue ?? await deps.langueDeLaPersonne(tenantId, userId).catch((): Langue => 'fr')];
   try {
     // Créé en brouillon par le store, jamais actif : le corps ne peut pas en décider.
-    return { ok: true, valeur: await deps.agents.create(tenantId, lu.data.label, mentionIa, deps.modeleParDefaut) };
+    return { ok: true, valeur: await deps.agents.create(tenantId, lu.data.label, mention, deps.modeleParDefaut) };
   } catch (err) {
     if (err instanceof LabelAgentDejaPris) return refus(409, err.message);
     throw err;

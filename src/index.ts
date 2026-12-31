@@ -367,6 +367,7 @@ import { fetchGoogle } from './google/http';
 import { creerJetonsGoogle, revoquerGoogle, type ConfigOauthGoogle } from './google/oauth';
 import type { ReponsesEmailDep, RevocationGmail } from './http/email';
 import { PgFilsEmail } from './email/fils.pg';
+import { langueDeLaPersonne } from './email/langue-personne.pg';
 import { codeDePiece } from './chat-site/pieces';
 import { SOURCE_STOP_EMAIL } from './crm/consentement';
 import { FILE_RETRAIT_STOP, creerOptOutEntrant } from './mba/retrait-stop';
@@ -1162,6 +1163,7 @@ async function main(): Promise<void> {
     audit: auditSink,
     // Un agent qui quitte le statut actif cesse d'être le répondeur de l'espace (lot 5).
     oublierRepondeur: (tenant, agentId) => settingsStore.oublierRepondeurSi(tenant, agentId),
+    langueDeLaPersonne: (tenant, userId) => langueDeLaPersonne(pool, tenant, userId),
     repondeur: repondeurDeLaConsole,
     sessions: agentSessions,
     // Le blocage dur avant activation (un agent activé finira par écrire à de vrais clients) : il lit la

@@ -170,6 +170,17 @@ describe('routes agents : création', () => {
     expect(cap.crees[0]).toMatchObject({ tenant: 't1', label: 'Conseiller' });
   });
 
+  it('🔴 la mention d’IA part dans la langue de la personne connectée ; illisible, le français, et l’agent est créé', async () => {
+    const vus: Array<[string, string | null]> = [];
+    const turc = app(undefined, { langueDeLaPersonne: async (t: string, u: string | null) => { vus.push([t, u]); return 'tr' as const; } });
+    expect((await turc.srv.inject({ method: 'POST', url: '/tenants/t1/agents', ...h(adminTok), payload: { label: 'X' } })).statusCode).toBe(201);
+    expect(turc.cap.crees[0]?.mention).toBe('Otomatik bir asistanla yazışıyorsunuz.');
+    expect(vus).toEqual([['t1', expect.any(String)]]);
+    const panne = app(undefined, { langueDeLaPersonne: async () => { throw new Error('base'); } });
+    expect((await panne.srv.inject({ method: 'POST', url: '/tenants/t1/agents', ...h(adminTok), payload: { label: 'X' } })).statusCode).toBe(201);
+    expect(panne.cap.crees[0]?.mention).toBe('Vous échangez avec un assistant automatique.');
+  });
+
   it('la mention d IA et le modèle viennent du SERVEUR, pas du corps', async () => {
     // La mention est une obligation légale (AI Act, article 50) : la laisser au client créerait des agents
     // muets sur leur nature que personne ne penserait à compléter.

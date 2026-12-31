@@ -45,6 +45,7 @@ import type { AgentComplet, AgentResume, PatchAgent } from '../src/agent/agent-s
 import { ContactInconnuChange, LabelAgentDejaPris } from '../src/agent/agent-store';
 import type { OutilsAgentDep } from '../src/http/agent-tools';
 import { ficheVide, fichePatchSchema } from '../src/agent/fiche';
+import { LANGUES, type Langue } from '../web/lib/partage/langues';
 import { MENTIONS_IA, langueDeLaMention, saisieDeCreation, saisieDeModification } from '../src/agent/gestion';
 import { CreditInsuffisantPourCle } from '../src/agent/provisionner-cle';
 import {
@@ -198,6 +199,8 @@ interface Options {
   fichesConnaissance?: number;
   solde?: number;
   creditInsuffisant?: boolean;
+  /** La langue de la personne connectée. */
+  langue?: Langue;
   payeurAutorise?: boolean;
   /** Les offres de recharge sans prix sur l'instance (`STRIPE_PRIX_REFILL_*` vide). */
   prixVides?: OffreRecharge[];
@@ -298,6 +301,7 @@ function monter(o: Options & { usage?: GardeUsageMemoire } = {}) {
     } : null),
     ...(o.creditInsuffisant ? { assurerCleModele: async () => { throw new CreditInsuffisantPourCle(100); } } : {}),
     historique: { ecrire: async (_t, l) => { cap.historique.push(l); } },
+    langueDeLaPersonne: async (t, userId) => (t === 't1' && userId !== null ? o.langue ?? 'fr' : 'fr'),
     oublierRepondeur: async (_t, id) => {
       cap.oublis.push(id);
       if (reglagesRepondeur.repondeurAgentId !== id) return false;
@@ -801,13 +805,27 @@ describe('les outils de l’agent appellent les fonctions de la console, dans l�
     expect(r.isError, r.texte).toBe(false);
     expect(cap.patches).toEqual([{ tenant: 't1', patch: { mentionIa: 'You are chatting with an automated assistant.' } }]);
     expect(r.json().agent).toMatchObject({ mention_ia: 'en' });
-    for (const langue of ['de', 'Vous parlez à un robot.', 42]) {
+    for (const langue of ['nl', 'Vous parlez à un robot.', 42]) {
       const refus = await appeler(server, JETON.brut, 'update_agent', { agent_id: AG, mention_ia_langue: langue });
       expect(refus.isError, String(langue)).toBe(true);
       expect(refus.texte, String(langue)).toMatch(/^mention_ia_langue/);
     }
     expect(cap.patches).toHaveLength(1);
     await server.close();
+  });
+
+  it('🔴 sans langue donnée, la mention part dans celle de la personne qui crée ; la langue donnée l’emporte (2026-12-31)', async () => {
+    const { server } = monter({ langue: 'de' });
+    const sienne = await appeler(server, JETON.brut, 'create_agent', { label: 'Empfang' });
+    expect(sienne.json().agent).toMatchObject({ mention_ia: 'de' });
+    const choisie = await appeler(server, JETON.brut, 'create_agent', { label: 'Accoglienza', mention_ia_langue: 'it' });
+    expect(choisie.json().agent).toMatchObject({ mention_ia: 'it' });
+    await server.close();
+  });
+
+  it('🔴 une phrase relue par langue de la console, toutes différentes, chacune relue dans sa langue', () => {
+    expect(Object.keys(MENTIONS_IA).sort()).toEqual([...LANGUES].sort());
+    for (const l of LANGUES) expect(langueDeLaMention(MENTIONS_IA[l]), l).toBe(l);
   });
 
   it('🔴 une mention d’IA écrite dans la console se lit « personnalisee », et une autre modification la garde telle quelle', async () => {

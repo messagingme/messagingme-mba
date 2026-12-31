@@ -20,10 +20,10 @@ const titreDe = z.object({ title: z.string() });
  */
 export const CONSIGNE_STOP: Skill = {
   title: 'arret-des-messages',
-  description: 'Quand la personne demande à ne plus recevoir de messages : STOP, stop, arrêt, désabonnement, « ne me contactez plus ». '
+  description: 'Quand la personne demande à ne plus recevoir de messages : STOP, stop, arrêt, désabonnement, « ne me contactez plus », ou l’équivalent dans une autre langue. '
     + 'Cette consigne passe avant toutes les autres.',
   skill: 'La personne demande à ne plus recevoir de messages (STOP, arrêt, désabonnement, « ne me contactez plus »).\n'
-    + '1. Réponds uniquement, mot pour mot : « Votre demande de ne plus recevoir de messages sur WhatsApp est bien prise en compte. '
+    + '1. Réponds uniquement, mot pour mot, traduit dans la langue de la personne si elle n’écrit pas en français : « Votre demande de ne plus recevoir de messages sur WhatsApp est bien prise en compte. '
     + 'Vous ne recevrez plus de communications de notre part. »\n'
     + '2. N’ajoute rien d’autre : pas de proposition de conseiller ni de rendez-vous, pas de question, pas de lien, pas de message '
     + 'à boutons, et ne passe pas la main.\n'

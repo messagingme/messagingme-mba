@@ -76,6 +76,63 @@ describe('les mots du refus au Brésil', () => {
   });
 });
 
+/** Les autres langues de la console (2026-12-31) : le site attire ces pays, leurs clients répondent avec leurs mots. */
+describe('les mots du refus des autres langues', () => {
+  it('🔴 STOP désabonne dans toutes les langues, et « Stopp » est son écriture allemande', () => {
+    for (const texte of ['STOP', 'Stopp', 'STOPP!', 'Stopp bitte', 'Stop lütfen', 'STOP por favor']) {
+      expect(classerDemandeArret(texte), texte).toBe('arret');
+    }
+    for (const texte of ['Stoppschild', 'Stoppuhr kaufen']) expect(estDemandeArret(texte), texte).toBe(false);
+  });
+
+  it('🔴 le mot du pays, envoyé seul, désabonne', () => {
+    for (const texte of [
+      'Abmelden', 'ABMELDEN!', 'disiscrivimi', 'Disiscrizione.', 'RET', 'Abonelikten çık', 'ABONELİKTEN ÇIK', 'Berhenti', 'UNREG',
+      'إيقاف', 'ايقاف', 'أوقف',
+    ]) {
+      expect(classerDemandeArret(texte), texte).toBe('arret');
+    }
+  });
+
+  it('🔴 ...et ni en tête d’une phrase ordinaire, ni quand il annule une commande ou dit autre chose ailleurs', () => {
+    for (const texte of [
+      'Baja el precio y lo compro', 'Abmelden vom Kurs am Freitag', 'Cancella il mio ordine', 'annulla', 'iptal', 'Dur !', 'retour', 'Ret mig',
+      'berhenti di depan toko', 'batal', 'إلغاء', 'إلغاء الطلب', 'توقف الجهاز عن العمل', 'basta',
+    ]) {
+      expect(estDemandeArret(texte), texte).toBe(false);
+    }
+  });
+
+  it('🔴 un mot à deux sens, ou une phrase de refus, remonte en « à confirmer », sans désabonner', () => {
+    for (const texte of [
+      // « baja » est l'acier en indonésien ; les suivants résilient aussi un contrat, annulent un rendez-vous, ou disent une panne.
+      'BAJA', '¡BAJA!', 'baja por favor', 'Darme de baja', 'Dame de baja', 'Cancelar suscripción', 'abbestellen', 'Abmeldung', 'Cancellami',
+      'berhenti langganan', 'إلغاء الاشتراك', 'إلغاء الإشتراك', 'توقف',
+      'quiero darme de baja', 'No quiero recibir más mensajes', 'no me escriban más', 'Ich möchte mich abmelden', 'Bitte keine Werbung mehr',
+      'Melden Sie mich bitte ab', 'Bitte nicht mehr kontaktieren', 'vorrei disiscrivermi', 'Non voglio più ricevere messaggi',
+      'non mi scrivete più', 'annulla l’iscrizione', 'Artık mesaj almak istemiyorum', 'SMS GÖNDERMEYİN', 'ABONELİKTEN çıkmak istiyorum',
+      'jangan kirim pesan lagi', 'saya tidak mau menerima pesan', 'لا أريد استلام رسائل', 'أريد إلغاء اشتراكي', 'لا ترسلوا لي رسائل',
+    ]) {
+      expect(classerDemandeArret(texte), texte).toBe('peut_etre');
+    }
+  });
+
+  it('🔴 un très long blanc ne gèle pas la règle, que la réponse à un e-mail lit dans l’API', () => {
+    const depart = performance.now();
+    expect(estDemandeArret(`abmelden${' '.repeat(50_000)}x`)).toBe(false);
+    expect(performance.now() - depart).toBeLessThan(500);
+  });
+
+  it('un message ordinaire de ces langues n’est ni l’un ni l’autre', () => {
+    for (const texte of [
+      'Ich habe keine Nachrichten bekommen', '¿cuál es el precio?', 'Quanto costa la spedizione?', 'Siparişim nerede?', 'Pesanan saya di mana?',
+      'أين طلبي؟', 'mesaj atmak istiyorum',
+    ]) {
+      expect(classerDemandeArret(texte), texte).toBe('non');
+    }
+  });
+});
+
 describe('la règle ÉLARGIE reconnaît, et ne désabonne personne', () => {
   const refusNonAncres = [
     'je voudrais me désabonner s’il vous plaît',

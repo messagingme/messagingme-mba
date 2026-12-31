@@ -18,18 +18,32 @@ import { estAdresseDeVisiteur } from './identity';
  */
 export function estDemandeArret(texte: string | null): boolean {
   if (!texte) return false;
-  // « optout », « opt-out », « opt out » : le mot imprimé dans les modèles anglais.
-  return /^\s*(stop|stopper|unsubscribe|opt[\s-]?out|desabonner|désabonner|arret|arrêt)\b/i.test(texte.trim())
-    || ARRET_SEUL.test(texte);
+  // « optout », « opt-out », « opt out » : le mot imprimé dans les modèles anglais. « Stopp » : stop, en allemand.
+  return /^\s*(stopp?|stopper|unsubscribe|opt[\s-]?out|desabonner|désabonner|arret|arrêt)\b/i.test(texte.trim())
+    || estMotDArretSeul(texte);
 }
 
 /**
- * Les mots du refus au Brésil (pilote portugais, décision de Julien du 2026-12-16) : SAIR, PARAR, CANCELAR, ceux que
- * les modèles brésiliens impriment (« Responda SAIR »). SEULS, ponctuation permise, jamais en tête de phrase comme
- * les mots ci-dessus : « Cancelar o pedido » ou « Sair às 15h » sont des messages ordinaires d'un client, qu'un
- * ancrage en début de message désabonnerait en silence. Les phrases de refus remontent par `estPeutEtreUnArret`.
+ * Les mots du refus des autres langues de la console, ceux que les modèles de chaque pays impriment (« Responda SAIR »).
+ * SEULS, ponctuation permise, jamais en tête de phrase comme les mots ci-dessus : « Cancelar o pedido » ou « Sair às
+ * 15h » sont des messages ordinaires d'un client, qu'un ancrage en début de message désabonnerait en silence. Les
+ * phrases de refus remontent par `estPeutEtreUnArret`.
+ * 🔴 La liste vaut pour TOUS les espaces, quelle que soit leur langue. N'y entre ni un mot ordinaire ailleurs (« dur », stop
+ * en turc ; « baja », acier en indonésien), ni un mot qui annule ou résilie autre chose que des messages (« iptal »,
+ * « Darme de baja », « abbestellen ») : ceux-là remontent à confirmer. CANCELAR date du pilote brésilien (Julien, 2026-12-16).
  */
-const ARRET_SEUL = /^\s*(sair|parar|cancelar)\s*[.!]*\s*$/i;
+const ARRET_SEUL = new RegExp(`^\\s*(${[
+  'sair|parar|cancelar',
+  'abmelden',
+  'disiscrivi(mi|ti)?|disiscrivermi|disiscrizione',
+  // İ et ı, que `i` ne rapproche pas de « i ».
+  'ret|durdur|abonel[iİ]kten [çc][ıi]k',
+  'berhenti|unreg',
+  '[إا]يقاف|[أا]وقف',
+  // Une seule classe à la fin : deux `\s*` autour de la ponctuation gèlent l'API sur un long blanc.
+].join('|')})[\\s.!]*$`, 'i');
+/** Partagée avec la réponse à un e-mail (`estUnStopParEmail`), qui n'admet aussi que le mot seul. */
+export const estMotDArretSeul = (texte: string): boolean => ARRET_SEUL.test(texte);
 
 /**
  * La règle élargie, qui ne désabonne personne : une observation, pas une décision. Elle remonte dans l'écran
@@ -39,7 +53,8 @@ const ARRET_SEUL = /^\s*(sair|parar|cancelar)\s*[.!]*\s*$/i;
  */
 export function estPeutEtreUnArret(texte: string | null): boolean {
   if (!texte) return false;
-  const t = texte.trim().toLowerCase();
+  // « İ » en minuscule laisse un point combinant, qui couperait les mots turcs.
+  const t = texte.trim().toLowerCase().replace(/\u0307/g, '');
   if (t === '') return false;
   return [
     /d[eé]sabonn/,
@@ -58,6 +73,30 @@ export function estPeutEtreUnArret(texte: string | null): boolean {
     /descadastr/,
     /n[aã]o (quero|desejo) (mais )?receber/,
     /^(sair|parar)\b.*\b(lista|receber|mensage)/,
+    // Les autres langues de la console (2026-12-31), même principe.
+    /no (quiero|deseo) (recibir|m[aá]s mensajes)/,
+    /^[¡\s]*baja(?:[\s,.!]|por favor|gracias)*$/,
+    /\b(dar(me|se|nos)?|da(d)?me|den?me) de baja/,
+    /no me (escrib|env[ií]|contact|mand)\w* m[aá]s/,
+    /no m[aá]s mensajes|desuscri|cancelar (la |mi )?suscripci[oó]n/,
+    /abmeld|abbestell/,
+    /melden sie mich .{0,30}\bab\b/,
+    /keine (weiteren nachrichten|nachrichten mehr|(weitere )?werbung)/,
+    /nicht mehr (kontaktier|anschreib|schreib)/,
+    /disiscri|cancella(te)?mi\b|rimuov(i|ete)mi/,
+    /(annull|cancell)\w* (la mia |l['’])?iscrizione/,
+    /non (voglio|desidero|vorrei) (pi[uù] )?ricevere/,
+    /non (mi |ci )?(scriv|contatt|mand|invi)\w* pi[uù]/,
+    /abonelikten|aboneli[gğ]imi iptal|listeden [çc][ıi]k|^ret l[uü]tfen/,
+    /mesajlar[ıi] durdur|(mesaj|sms)[^\s]{0,20} (almak )?istemiyorum/,
+    /(mesaj|sms)[^\s]{0,20} (atma|gönderme|yazma)y[ıi]n/,
+    /berhenti (ya\b|kirim|mengirim|berlangganan|langganan)|batalkan langganan/,
+    /jangan (kirim|hubungi|chat)/,
+    /(tidak|nggak|gak) (mau|ingin) (lagi )?(menerima|terima|dapat)/,
+    /[إا]لغاء (ال)?[إا]شتراك/,
+    /^توقف[\s.!]*$|توقف من فضلك|([إا]يقاف|[أا]وقفوا?) الرسائل/,
+    /لا [أا](ريد|رغب).{0,20}(رسائل|رسالة|[إا]علانات)/,
+    /لا ترسل/,
   ].some((r) => r.test(t));
 }
 
