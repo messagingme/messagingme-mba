@@ -7454,6 +7454,14 @@ l'activer, et d'ouvrir une recharge du crédit.
   au-delà, l'outil lit une fois et rend `retry_after_seconds`. L'attente est construite UNE fois au câblage
   (`DepsMcp.attente`), sinon elle ne compterait rien. `since` ne remonte pas au-delà de `DEPUIS_MAX_MS`. Le CSM de la
   console ne l'a pas (`NOMS_JAMAIS`), et `list_conversations` appelé avec `since` la signale à une IA, pas à lui.
+- 🔴 **LE SAVOIR-FAIRE DU CSM A TROIS LECTEURS, ET UNE SEULE SOURCE** (`src/csm/`) : la compétence `accompagner` du plugin (des fichiers), le CSM
+  de la console (le panneau), et toute IA branchée au serveur, par l'outil `get_playbook` (`src/mcp/guide.ts`, `guidePourUneIa`) : sans sujet, la
+  méthode et l'index ; avec, une recette, la fiche de besoin, une famille d'outils du client ou les règles de WhatsApp. Le troisième lecteur a le
+  texte de Claude Code sans compétence ni fichier (`methode('ia')`), et un niveau dont SA connexion ne porte pas les outils (`AppelantMcp.voit` :
+  une clé d'API, une lecture seule) se propose sans se construire. 🔴 **L'outil est FERMÉ et HORS DU CATALOGUE** : il ne s'ajoute au catalogue d'un
+  appel (`avecLeGuide`) que pour un espace de `MCP_EVENEMENTS_ESPACES`, jamais pour un client d'OpenAI (les recettes nomment nos formules et leurs
+  prix), le CSM de la console, une agence ou un de ses marchands. Fermé, `tools/list`, `initialize` et son appel sont ceux d'avant
+  (`tests/mcp-guide.test.ts`). Son ouverture le fera entrer dans `OUTILS` et `CATALOGUE_MCP`, avec ce qu'un outil ajouté entraîne.
 - 🔴 **UNE IA S'ABONNE AUX MESSAGES REÇUS** (`events/list`, `events/subscribe`, `events/unsubscribe`, `src/mcp/evenements.ts`,
   migration 0395) : la forme est celle que ChatGPT lit (`developers.openai.com/plugins/build/mcp-events`), un seul événement,
   `message.received`, WhatsApp et RCS. **Trois portes, toutes requises** (`evenementsDe`, `src/mcp/serveur.ts`) : une personne derrière un jeton

@@ -1,5 +1,18 @@
 # todo.md : backlog
 
+## 🟡 Le savoir-faire du CSM pour toute IA : ce que le lot 1 a laissé (2026-12-31)
+
+Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`.
+
+- **L'espace d'une agence et celui de ses marchands ne reçoivent pas `get_playbook`** : les recettes nomment nos formules. La variante sans vente
+  du lot 2 les servira, avec la phrase « son agence l'ouvre » que la console emploie déjà (`methode(cible, false)`).
+- **La FAQ n'est pas un sujet du guide** (45 000 caractères, des prix partout) : une IA sans le plugin répond encore de mémoire sur une offre
+  ou un numéro. À voir à l'ouverture, par entrée et non en bloc.
+- **Un niveau qu'une compétence du plugin mène** (la boutique Shopify, le code des rappels) se propose sans se monter : une IA qui a un terminal
+  pourrait le faire, si la compétence lui était servie aussi.
+- **À l'ouverture** : l'outil entre dans `OUTILS` et `CATALOGUE_MCP`, donc dans la documentation des développeurs, le compte d'outils des tarifs,
+  les familles du plugin, la page d'autorisation (`tests/consentement-outils.test.ts`) et les fiches d'aide ; `get_setup_state` peut alors y renvoyer.
+
 ## 🟡 Douze captures « anglaises » de l'aide sont des copies de la française (2026-12-30)
 
 Décision de Julien : « pour le portugais et les langues suivantes qu'on développe, il faut mettre les captures en anglais ». Les pages traduites prennent

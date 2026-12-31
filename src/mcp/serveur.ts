@@ -20,6 +20,7 @@ import { OUTILS_DE_L_ETAPE } from './mise-en-service';
 import {
   ABONNEMENT_DABORD_INSTRUCTION, ABONNEMENT_DABORD_OUTIL, ATTENTE_SEULE_INSTRUCTION, RefusEvenement, traiterEvenements, type DemandeEvenements,
 } from './evenements';
+import { avecLeGuide, guideOuvert, INSTRUCTION_DU_GUIDE, NOM_DU_GUIDE } from './guide';
 
 /**
  * Le transport MCP : du JSON-RPC 2.0 sur un seul POST, sans état.
@@ -57,12 +58,13 @@ export const INSTRUCTIONS_MCP =
  * Les instructions d'un `initialize` : le texte commun, puis la phrase des plafonds d'appels (`phraseDesPlafondsPourUneIa`),
  * que toute IA lit en ouvrant sa session (décision de Julien du 2026-12-27). `sansPlafonds` : l'espace d'une agence ou d'un
  * de ses marchands, que ces plafonds ne concernent pas (`appelsHorsVente`) et dont la marque ne doit pas lire nos formules.
- * `evenements` : l'appelant peut s'abonner aux messages reçus (`evenementsDe`).
+ * `evenements` : l'appelant peut s'abonner aux messages reçus (`evenementsDe`). `guide` : il reçoit `get_playbook` (`guideOuvert`).
  */
-export function instructionsMcp(instantMs: number, o: { sansPlafonds?: boolean; sansOffre?: boolean; evenements?: boolean } = {}): string {
+export function instructionsMcp(instantMs: number, o: { sansPlafonds?: boolean; sansOffre?: boolean; evenements?: boolean; guide?: boolean } = {}): string {
   // Un client d'OpenAI lit ses propres instructions (`./openai.ts`), et la phrase des plafonds sans aucune autre formule.
   const texte = o.evenements === true ? INSTRUCTIONS_MCP.replace(ATTENTE_SEULE_INSTRUCTION, ABONNEMENT_DABORD_INSTRUCTION) : INSTRUCTIONS_MCP;
-  const base = o.sansOffre === true ? instructionsOpenai(texte) : texte;
+  // Le guide ne s'ouvre jamais à un client d'OpenAI (`guideOuvert`) : sa phrase ne passe pas par ses instructions.
+  const base = o.sansOffre === true ? instructionsOpenai(texte) : o.guide === true ? `${texte} ${INSTRUCTION_DU_GUIDE}` : texte;
   const plafonds = o.sansPlafonds === true ? null : phraseDesPlafondsPourUneIa(instantMs, { sansOffre: o.sansOffre === true });
   return plafonds === null ? base : `${base} ${plafonds}`;
 }
@@ -155,7 +157,8 @@ function phraseDuRefus(etat: EtatDuJour, sansOffre: boolean): string {
  * service (`OUTILS_DE_L_ETAPE`), dans leur ordre : un outil ajouté à une étape remonte de lui-même. Le reste garde l'ordre du
  * catalogue. Seule la liste rendue change : aucun nom, aucune description, aucun droit.
  */
-const EN_TETE: readonly string[] = ['get_setup_state', ...Object.values(OUTILS_DE_L_ETAPE).flat()];
+// Le guide juste après : fermé, il n'est pas dans la liste, et l'ordre des autres ne bouge pas.
+const EN_TETE: readonly string[] = ['get_setup_state', NOM_DU_GUIDE, ...Object.values(OUTILS_DE_L_ETAPE).flat()];
 function demarrageEnTete(outils: readonly OutilMcp[]): OutilMcp[] {
   const rang = (o: OutilMcp) => { const i = EN_TETE.indexOf(o.nom); return i === -1 ? EN_TETE.length : i; };
   return [...outils].sort((a, b) => rang(a) - rang(b));
@@ -305,13 +308,14 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       // l'ouverture de la session échouerait pour une phrase d'information. Tout échec se tait.
       const horsVente = await Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.droits.limites.appelsJour === null).catch(() => true);
       const evenements = await evenementsOuverts(deps, ctx);
+      const guide = await guideOuvert(deps, ctx);
       return ok(id, {
         protocolVersion: version,
         // `listChanged: false` : le catalogue est figé dans le code, `true` ferait attendre une notification qui ne
         // viendra jamais. `events` seulement où l'on peut s'abonner ; une panne de lecture le tait, comme les plafonds.
         capabilities: { tools: { listChanged: false }, ...(evenements ? { events: {} } : {}) },
         serverInfo: SERVEUR_INFO,
-        instructions: instructionsMcp(Date.now(), { sansPlafonds: horsVente, sansOffre: ctx.sansVente === true, evenements }),
+        instructions: instructionsMcp(Date.now(), { sansPlafonds: horsVente, sansOffre: ctx.sansVente === true, evenements, guide }),
       });
     }
     case 'ping':
@@ -321,7 +325,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       // la liste dit exactement ce que cet appel permet.
       const evenements = await evenementsOuverts(deps, ctx);
       return ok(id, {
-        tools: demarrageEnTete(outilsPour(ctx)).map((o) => {
+        tools: demarrageEnTete(outilsPour(await avecLeGuide(deps, ctx))).map((o) => {
           const d = descriptionOutil(o, deps, ctx.sansVente === true);
           return evenements && o.nom === 'wait_for_messages' ? { ...d, description: `${ABONNEMENT_DABORD_OUTIL}${d.description}` } : d;
         }),
@@ -334,7 +338,7 @@ async function traiterMessageBrut(deps: DepsMcp, ctx: ContexteMcp, message: unkn
       const nom = typeof params.name === 'string' ? params.name : '';
       const plein = plafondQuiRefuse(ctx.plafondDuJour, nom);
       if (plein !== null) return refusBrutDuPlafondDuJour(id, plein, ctx.sansVente === true);
-      const visibles = outilsPour(ctx);
+      const visibles = outilsPour(await avecLeGuide(deps, ctx));
       const outil = visibles.find((o) => o.nom === nom);
       if (!outil) {
         // Même message pour « n'existe pas », « pas autorisé » et « exige une personne » : ne pas renseigner sur des

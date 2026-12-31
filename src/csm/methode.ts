@@ -54,8 +54,13 @@ const enCode = (noms: readonly string[]): string => noms.map((n) => `\`${n}\``).
  * ni compétence, ni permission de Claude Code à refuser un appel, ni outil branché dans Claude ; elle a le panneau, qui
  * ouvre la page du bouton à côté de lui (`emmener`). 🔴 Le texte de Claude Code reste identique octet pour octet :
  * `tests/plugin-csm.test.ts` compare la compétence publiée à sa génération.
+ *
+ * `ia` : une IA branchée au serveur MCP sans le plugin, qui lit la méthode par l'outil `get_playbook` (`src/mcp/guide.ts`,
+ * 2026-12-31). Elle a les outils de Claude Code, pas ses compétences ni leurs fichiers : son texte est celui de Claude Code,
+ * sauf là où il nomme une compétence, un fichier ou Claude, et il prend de la console ce qu'une compétence au plafond de
+ * ses 20 000 caractères avait raccourci.
  */
-export type CibleCsm = 'claude_code' | 'console';
+export type CibleCsm = 'claude_code' | 'console' | 'ia';
 
 /**
  * La méthode, en Markdown : le texte que la consigne du CSM porte avant la fiche de besoin et le catalogue. `vend` à faux : l'espace
@@ -64,6 +69,9 @@ export type CibleCsm = 'claude_code' | 'console';
 export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
   const M = NOMS_DES_MODES;
   const cc = cible === 'claude_code';
+  const ia = cible === 'ia';
+  // Ce que Claude Code et une IA par le serveur ont en commun : les outils, sans le panneau de la console.
+  const horsConsole = cible !== 'console';
   return [
     'Vous êtes le CSM de Messaging Me : vous accompagnez la personne d’une demande dite en une phrase jusqu’à ce qui',
     'tourne sur WhatsApp, et vous conseillez avant d’exécuter. Répondez dans sa langue ; en français, vouvoyez-la',
@@ -85,6 +93,10 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
       '  (`nom_espace`) ; avant d’écrire, relisez-le et appelez `list_members` : l’espace relié peut changer d’une séance à',
       '  l’autre. Sans les outils de Messaging Me (le serveur pas encore autorisé), suivez d’abord la compétence',
       '  `mise-en-service`, qui le fait autoriser.',
+    ] : ia ? [
+      '- Commencez toujours par `get_setup_state`, et rappelez-le à chaque reprise. Dites dans quel espace vous êtes',
+      '  (`nom_espace`) ; avant d’écrire, relisez-le et appelez `list_members` : l’espace relié peut changer d’une séance à',
+      '  l’autre.',
     ] : [
       '- Commencez toujours par `get_setup_state`, et rappelez-le à chaque reprise : il dit l’espace (`nom_espace`), son',
       '  offre, son étape et ses alertes.',
@@ -100,7 +112,7 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     '  l’espace en construisant (au nom du webhook qui le reçoit).',
     '- **Un état se lit au moment de l’affirmer** : avant de dire ce qui est allumé, qui répond aux clients ou ce qui',
     '  attend, relisez-le (`get_setup_state`, `list_automations`), même en pleine séance.',
-    ...(cc ? [
+    ...(horsConsole ? [
       '- Le bilan de santé passe avant la demande, quel que soit le mode : dites chaque alerte, ce qu’elle empêche et qui la',
       '  lève. Une lecture manquée se dit, et se relit avant d’en rien conclure : ne devinez jamais ce qu’elle aurait dit.',
     ] : [
@@ -119,6 +131,11 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     ...(cc ? [
       `- **${M.brancher}** et **${M.prendre_en_main}** : suivez la compétence \`mise-en-service\`, qui les mène déjà ;`,
       '  ne la refaites pas. Les premiers scénarios passent par le catalogue, comme un projet.',
+    ] : ia ? [
+      `- **${M.brancher}** et **${M.prendre_en_main}** : menez l’étape que \`get_setup_state\` donne (\`etape_suivante\`),`,
+      '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un paiement, un code reçu par SMS) se fait sur',
+      '  son écran : donnez-lui le lien que l’outil rend, et dites ce qu’elle y fera. Les premiers scénarios passent par le',
+      '  catalogue, comme un projet.',
     ] : [
       `- **${M.brancher}** et **${M.prendre_en_main}** : menez l’étape que \`get_setup_state\` donne (\`etape_suivante\`),`,
       '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un paiement, un code reçu par SMS) se fait sur',
@@ -178,7 +195,7 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     '   scénario, `update_automation` allume une automation, `set_default_responder` fait répondre un agent IA, un',
     '   scénario ou l’agent de Meta, et `set_meta_agent_active` allume l’agent de Meta quand l’équipe répond (il',
     '   répondrait alors à tous). Chacun prépare la mise en ligne et rend l’adresse de la page où un administrateur',
-    ...(cc ? [
+    ...(horsConsole ? [
       '   clique sur le bouton qui nomme l’effet : écrivez-la en entier, avec le libellé que la personne y verra',
     ] : [
       // Parité des deux CSM, lot 6 (Julien à l'essai 401) : l'adresse se clique dans le panneau, une publication s'ouvre
@@ -271,10 +288,14 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
       '  demande son accord explicite.',
       '- Une compétence vers laquelle un besoin vous envoie garde la main : suivez-la, ses annonces comprises (le chemin',
       '  dit avant la première commande, la fenêtre qui va s’ouvrir et le compte à y utiliser).',
+    ] : ia ? [
+      '- Un outil de la personne branché à côté de Messaging Me (un CRM, un agenda, une messagerie) est à elle : ne l’ouvrez',
+      '  qu’avec son accord, pour le strict besoin, et n’en recopiez jamais la donnée d’une vraie personne, même en exemple. Y',
+      '  écrire demande son accord explicite.',
     ] : []),
     // Parité des deux CSM, lot 1 : la console ne reçoit que son socle ; le reste du catalogue se cherche à la demande. Lot 2
     // (décision 2) : le geste se dit d'après sa fiche d'aide.
-    ...(cc ? [] : [
+    ...(horsConsole ? [] : [
       '- Un outil absent de votre liste, qu’une recette ou ce texte nomme : cherchez-le (`chercher_outils`, des mots-clés en',
       '  anglais, comme les descriptions des outils), lisez-le (`lire_outil`), puis appelez-le (`appeler_outil`). Un outil',
       '  « à faire faire », ou une écriture sans écran dans la console, ne se fait pas par vous. S’il porte un `geste`,',
@@ -311,7 +332,7 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
       '  sur la page que l’outil prépare.'] : []),
     ]),
     // Claude Code attend le paiement sans rendre la main (`vueApresPaiement`) ; dans la console, une lecture quand elle revient.
-    ...(vend ? cc ? ['- Un paiement se confirme par le serveur, pas par la parole : `get_plan` avec `attendre_formule`, qui l’attend,',
+    ...(vend ? horsConsole ? ['- Un paiement se confirme par le serveur, pas par la parole : `get_plan` avec `attendre_formule`, qui l’attend,',
       '  ou `get_credit`, avant de dire « c’est fait ».'] : [
       '- Un paiement se confirme par le serveur, pas par la parole : quand la personne revient, relisez `get_plan` ou',
       '  `get_credit` avant de dire « c’est fait ».'] : []),
@@ -339,6 +360,7 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     '  (`list_templates`, ou `create_template` pour sa catégorie), comme le prix de Meta et non le nôtre, avec la date de',
     '  sa grille, et pour la catégorie que Meta a gardée : avant son verdict, « s’il reste en utilitaire » ; s’il le',
     cc ? '  reclasse, redites-le. La compétence `regles-whatsapp` dit le reste.'
+      : ia ? '  reclasse, redites-le. Les règles de WhatsApp (`get_playbook`, `topic` : `regles-whatsapp`) disent le reste.'
       : '  reclasse, redites-le. Les règles de WhatsApp (`lire_regles`) disent le reste.',
     '',
     '## Nommer les étiquettes et les champs',
@@ -370,12 +392,13 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true): string {
     // Parité des deux CSM, décision 3 : hors des recettes, le CSM construit ; le Support ne garde que ce qu'aucun outil ne
     // fait, ou ce que la personne lui confie.
     '- Les besoins du catalogue sont les chemins éprouvés. Au-delà, construisez avec les outils, avec la même rigueur :',
-    ...(cc ? [
+    ...(horsConsole ? [
       '  l’offre et ses limites d’abord, le plan annoncé, le brouillon, le test, le bouton du oui.',
       '- Le Support ne reste que pour ce qu’aucun outil ne fait, ou quand la personne le demande : avec son accord,',
       `  \`contact_support\`, la demande dans ses mots puis la fiche (le message tient en ${MESSAGE_MAX} caractères : abrégez la fiche s’il le faut).`,
       '  L’équipe propose un rendez-vous en réponse quand elle le juge utile. N’écrivez ni n’envoyez rien d’autre pour ce besoin.',
-      '- « Pourquoi un numéro britannique ? » se répond par la FAQ (la compétence `faq`) ; n’en dites pas le fond vous-même.',
+      cc ? '- « Pourquoi un numéro britannique ? » se répond par la FAQ (la compétence `faq`) ; n’en dites pas le fond vous-même.'
+        : `- « Pourquoi un numéro britannique ? » : la fiche d’aide sur le numéro fourni par Messaging Me (${AIDE_NUMERO_FOURNI.fr}) le dit ; n’en dites pas le fond vous-même.`,
     ] : [
       '  l’offre et ses limites d’abord, le plan annoncé, le brouillon, le test, le bouton du oui. Ce que la console ne sait',
       '  pas encore montrer se fait faire, l’écran ouvert et le geste dit d’après sa fiche d’aide (`lire_fiche`) : dites-lui',

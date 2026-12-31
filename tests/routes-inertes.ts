@@ -1426,7 +1426,9 @@ function mediasInertes(nom: string): DepsMediasMcp {
   };
 }
 
-export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations' | 'editeurScenarios' | 'medias'> = {
+export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrants' | 'email' | 'formulaires' | 'automations' | 'editeurScenarios' | 'medias' | 'guide'> = {
+  // Le savoir-faire du CSM pour toute IA (`get_playbook`), fermé : le cas de tout espace hors de l'interrupteur.
+  guide: { ouvertA: () => false },
   // La médiathèque (B10, livraison 7e-2), étalée avec l'éditeur dans les cinq montages.
   medias: mediasInertes('medias'),
   // L'éditeur de scénario (B10, livraison 7e-1), étalé avec les automations dans les cinq montages.

@@ -19,6 +19,7 @@ import { CATALOGUE } from './catalogue';
 import { objetsPourLaConsigne } from './console/cibles';
 import { SCHEMA_FICHE_BESOIN } from './fiche-besoin';
 import { methode } from './methode';
+import { REGLES_WHATSAPP } from '../aide/regles-whatsapp';
 import {
   FAMILLES_OUTIL, LIBELLE_DES_DONNEES, MOT_DE_LA_FAMILLE, OUTILS_DU_CLIENT, PASSERELLES, PLURIEL_DE_LA_FAMILLE,
   type ApiDuClient, type ModeApi, type OutilDuClient, type Passerelle, type Source, type Voie,
@@ -116,13 +117,29 @@ const listeOu = (titre: string, elements: readonly string[], siVide: string): st
  * écrire le code des rappels) se monte avec Claude Code, et le CSM de la console le dit en le proposant.
  */
 function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne, vend: boolean): string {
-  if (support !== 'console') return `- Ce niveau, la compétence \`${competence}\` le mène déjà : suivez-la.`;
-  return competence === 'mise-en-service'
-    ? '- Ce niveau est la mise en service de l’espace : menez-la comme la méthode le dit (plus haut).'
-    : !vend ? '- Ce niveau ne se monte pas depuis la console : dites en le proposant que son agence s’en charge.'
+  if (support === 'competence') return `- Ce niveau, la compétence \`${competence}\` le mène déjà : suivez-la.`;
+  if (competence === 'mise-en-service') return '- Ce niveau est la mise en service de l’espace : menez-la comme la méthode le dit (plus haut).';
+  // Une IA sans le plugin n'a ni la compétence ni, souvent, de terminal : elle le propose, sans le mener.
+  if (support === 'outil') {
+    return `- Ce niveau se monte avec le plugin Messaging Me, dans un outil de code qui a un terminal (son guide « ${competence} ») :`
+      + ' dites-le en le proposant ; il ne se mène pas d’ici.';
+  }
+  return !vend ? '- Ce niveau ne se monte pas depuis la console : dites en le proposant que son agence s’en charge.'
     : `- Ce niveau se monte avec Claude Code et le plugin Messaging Me (son guide « ${competence} ») : dites-le en le`
       + ' proposant ; la console ne le mène pas.';
 }
+
+/**
+ * Ce que la connexion d'une IA porte (`AppelantMcp.voit`, `src/mcp/outils.ts`) : une clé d'API ne liste pas les outils qui
+ * exigent une personne, une portée de lecture seule n'en écrit aucun. Absent : tout le catalogue.
+ */
+export type OutilsVus = (nom: string) => boolean;
+
+/**
+ * Un niveau que la connexion ne peut pas construire : un de ses outils lui manque. Ce qui part au oui (`auOui`) nomme des
+ * actions de la page du oui, pas des outils : c'est l'outil qui les prépare qui compte, et il est dans `outils`.
+ */
+const horsDePortee = (n: Niveau, voit: OutilsVus | undefined): boolean => voit !== undefined && n.outils.some((o) => !voit(o));
 
 /**
  * La source `name` d'une recette est le nom ENTIER de la fiche : le CSM l'annonçait comme un prénom, et le client recevait
@@ -135,12 +152,26 @@ const NOM_ENTIER = '- La variable remplie par `name` est le nom de la fiche en e
 /** Un niveau qu'une compétence de Claude Code mène, hors la mise en service, que la console mène elle-même. */
 const parClaudeCode = (n: Niveau): boolean => n.competence !== undefined && n.competence !== 'mise-en-service';
 
-function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean, devise?: Devise): string[] {
+function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, vend: boolean, devise?: Devise, voit?: OutilsVus): string[] {
   const ce = [...poses('l’étiquette', 'lue', n.etiquettes), ...poses('le champ', 'lu', n.champs)];
   const titre = `#### Niveau ${rang} : ${n.titre}. Offre ${offreEtPrix(offreDeLaCarte({ outils: n.outils }), devise)}`;
   // La console propose un niveau monté avec Claude Code sans le construire : ce qu'il fait, ce qu'il demande, ses limites,
   // jamais ses outils ni sa recette, qui feraient entrer dans sa liste des outils qu'elle ne doit pas tenir (un secret).
-  if (support === 'console' && parClaudeCode(n)) {
+  // Une IA par le serveur le propose de même. Et un niveau dont sa connexion ne porte pas les outils se dit sans se
+  // construire : la recette l'enverrait vers un outil qu'elle n'a pas.
+  if (support === 'outil' && !parClaudeCode(n) && horsDePortee(n, voit)) {
+    return [
+      titre,
+      '',
+      `- La solution : ${finie(n.solution)}`,
+      '- Ce niveau ne se construit pas depuis cette connexion, qui ne porte pas tous ses outils : il se règle dans la console',
+      '  Messaging Me. Dites-le en le proposant.',
+      ...listeOu('Ses limites', n.limites, 'aucune'),
+      `- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`,
+      '',
+    ];
+  }
+  if (support !== 'competence' && parClaudeCode(n)) {
     return [
       titre,
       '',
@@ -186,12 +217,16 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
 const TABLE_DES_OUTILS = {
   competence: '`outils-du-client.md`, dans le dossier de cette compétence,',
   console: 'sa famille, par `lire_outils_du_client`,',
+  outil: 'sa famille, par `get_playbook` (`topic` : `outils-du-client/<famille>`),',
 } as const;
 
-/** Le support d'une consigne : en fichiers (la compétence), ou l'agent de la console. */
+/**
+ * Le support d'une consigne : en fichiers (la compétence), l'agent de la console, ou l'outil `get_playbook` du serveur MCP,
+ * qu'une IA sans le plugin lit (`guidePourUneIa`).
+ */
 export type SupportDeLaConsigne = keyof typeof TABLE_DES_OUTILS;
 
-function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true, devise?: Devise): string[] {
+function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = true, devise?: Devise, voit?: OutilsVus): string[] {
   const familles = b.outilsDuClient ?? [];
   return [
     `### ${b.titre} (\`${b.id}\`)${b.etat === 'premier_jet' ? ', premier jet' : ''}`,
@@ -210,7 +245,7 @@ function sectionDuBesoin(b: BesoinEcrit, support: SupportDeLaConsigne, vend = tr
         + 'avant de proposer un niveau : elle dit comment le brancher, et ce qu’il ne sait pas faire.',
       '',
     ]),
-    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend, devise)),
+    ...b.niveaux.flatMap((n, i) => sectionDuNiveau(n, i + 1, support, vend, devise, voit)),
     'Les deux cas types, à jouer par le test du niveau choisi :',
     '',
     ...b.casTypes.map((c, i) =>
@@ -625,3 +660,102 @@ export function famillePourLaConsole(famille: FamilleLisible): string {
   return (famille === 'passerelles' ? passerellesDesOutils() : familleDesOutils(famille)).join('\n');
 }
 
+/**
+ * LE GUIDE D'UNE IA BRANCHÉE AU SERVEUR MCP SANS LE PLUGIN (2026-12-31, plan `2026-12-31-savoir-faire-pour-toute-ia`) : ce
+ * que la compétence `accompagner` porte en fichiers, rendu sujet par sujet par l'outil `get_playbook` (`src/mcp/guide.ts`).
+ * Les sujets ont le chemin des fichiers de la compétence, sans leur extension : un texte qui dit « `besoins/campagne` »
+ * désigne la même recette partout.
+ */
+export const SUJET_METHODE = 'methode';
+const SUJET_FICHE = 'fiche-besoin';
+const SUJET_OUTILS = 'outils-du-client';
+const SUJET_REGLES = 'regles-whatsapp';
+const sujetDuBesoin = (id: string): string => `besoins/${id}`;
+const sujetDeLaFamille = (f: string): string => `${SUJET_OUTILS}/${f}`;
+
+/** Les sujets que le guide rend, la méthode en tête : la liste fermée que l'outil annonce. */
+export function sujetsDuGuide(options: OptionsConsigne = {}): string[] {
+  return [
+    SUJET_METHODE, SUJET_FICHE, ...besoinsDe(options).map((b) => sujetDuBesoin(b.id)),
+    SUJET_OUTILS, ...FAMILLES_LISIBLES.map(sujetDeLaFamille), SUJET_REGLES,
+  ];
+}
+
+/** Ce que le guide sait de qui le lit, en plus de la consigne : les outils que sa connexion porte. */
+export interface OptionsDuGuide extends OptionsConsigne { voit?: OutilsVus }
+
+/** La méthode, puis où lire le reste : la fiche, l'index des besoins, les outils du client. */
+function methodeDuGuide(options: OptionsDuGuide): string {
+  const besoins = besoinsDe(options);
+  const offres = offresAnnoncees(options).map((o) => offreEtPrix(o, options.devise)).join(', ');
+  return [
+    '# Le CSM de Messaging Me',
+    '',
+    'La méthode qu’un Customer Success Manager de Messaging Me suit, à suivre vous-même avec les outils de ce serveur. Ce',
+    'texte est en français ; parlez à la personne dans sa langue. Le reste se lit par `get_playbook`, sujet par sujet',
+    '(`topic`), au moment où la méthode le demande. Une « compétence » qu’une recette nomme (`shopify`, `woocommerce`,',
+    '`rappels`) est un guide du plugin Messaging Me, qui se suit dans un outil de code : d’ici, son niveau se propose, il ne',
+    'se mène pas.',
+    '',
+    methode('ia', options.vend ?? true),
+    '',
+    '## La fiche de besoin',
+    '',
+    `Tenez-la au fil de l’entretien, au format que rend \`get_playbook\` (\`topic\` : \`${SUJET_FICHE}\`) : lisez-le avant de la remplir.`,
+    '',
+    '## Le catalogue de solutions',
+    '',
+    `Les offres, dans l’ordre : ${offres}.`,
+    '',
+    ...(besoins.length === 0
+      ? ['Aucun besoin n’y est encore écrit : toute demande se conduit hors du catalogue (plus haut).', '']
+      : [
+        'Chaque besoin a sa recette, que `get_playbook` rend par son `topic`. Quand la demande de la personne en rejoint un',
+        '(ce qu’elle dit ressemble à ce qu’il cite), lisez-la EN ENTIER avant de poser ses questions.',
+        '',
+        ...besoins.map((b) => `- ${b.titre} (\`${sujetDuBesoin(b.id)}\`) : « ${b.declencheurs[0]} »`),
+        '',
+      ]),
+    '## Les outils du client',
+    '',
+    `La table des outils que la personne a déjà (${FAMILLES_OUTIL.map((f) => MOT_DE_LA_FAMILLE[f]).join(', ')}) se lit par`,
+    `\`get_playbook\` : ses règles (\`topic\` : \`${SUJET_OUTILS}\`), puis la famille de l’outil.`,
+    '',
+  ].join('\n');
+}
+
+/** Les règles de la table des outils du client, puis ses familles, chacune sous son sujet. */
+function outilsDuGuide(): string {
+  return [
+    ...reglesDesOutils(),
+    '## Les familles',
+    '',
+    'Lisez ces règles, puis la famille de l’outil, par `get_playbook` :',
+    ...FAMILLES_OUTIL.map((f) => `- les ${PLURIEL_DE_LA_FAMILLE[f]} : \`${sujetDeLaFamille(f)}\` ;`),
+    `- les passerelles (Make, n8n, Zapier, Power Automate) : \`${sujetDeLaFamille('passerelles')}\`.`,
+    '',
+  ].join('\n');
+}
+
+/** Les règles de WhatsApp, en français et en entier : six thèmes courts, qu'une IA lit d'un coup. */
+function reglesDuGuide(): string {
+  return [
+    '# Les règles de WhatsApp',
+    '',
+    REGLES_WHATSAPP.introduction.fr,
+    '',
+    ...REGLES_WHATSAPP.themes.flatMap((t) => [`## ${t.titre.fr}`, '', t.texte.fr, '']),
+  ].join('\n');
+}
+
+/** Un sujet du guide, tel qu'une IA le lit ; `null` pour un sujet qu'il ne porte pas. */
+export function guidePourUneIa(sujet: string, options: OptionsDuGuide = {}): string | null {
+  if (sujet === SUJET_METHODE) return methodeDuGuide(options);
+  if (sujet === SUJET_FICHE) return ['# La fiche de besoin', '', ...sectionDeLaFiche(), ''].join('\n');
+  if (sujet === SUJET_OUTILS) return outilsDuGuide();
+  if (sujet === SUJET_REGLES) return reglesDuGuide();
+  const famille = FAMILLES_LISIBLES.find((f) => sujetDeLaFamille(f) === sujet);
+  if (famille !== undefined) return famillePourLaConsole(famille);
+  const b = besoinsDe(options).find((x) => sujetDuBesoin(x.id) === sujet);
+  return b === undefined ? null : sectionDuBesoin(b, 'outil', options.vend ?? true, options.devise, options.voit).join('\n');
+}

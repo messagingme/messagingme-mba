@@ -5,6 +5,19 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : le savoir-faire du CSM pour toute IA, lot 1 (construit, fermé)
+
+Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`. Relevé du jour, en lecture seule : 112 séances du CSM de la console depuis
+le 9 décembre, dont 100 sur nos deux espaces d'essai ; trois espaces lui ont écrit, cinq l'ont ouvert sans rien écrire ; 90 espaces sur 121
+sont en Free, sans console ni CSM, et travaillent par leur IA. Ses recettes ne se lisaient que dans la console et dans le plugin de Claude Code.
+
+- **Un troisième lecteur de la même source** : `methode('ia')` et `guidePourUneIa`, servis par l'outil `get_playbook`. Le texte de Claude Code
+  et celui de la console sont restés identiques octet pour octet (48 empreintes comparées avant et après).
+- **Ce que la compétence ne pouvait pas faire** : un niveau dont la connexion ne porte pas les outils (une clé d'API, une lecture seule) se
+  propose sans se construire, au lieu d'envoyer l'IA vers un outil absent.
+- **Fermé, et hors du catalogue** : la relecture du plugin par OpenAI court. Seuls les espaces de `MCP_EVENEMENTS_ESPACES` le reçoivent, et jamais
+  un client d'OpenAI : les recettes nomment nos formules et leurs prix. Sans migration.
+
 ## 2026-12-31 : la mention d'IA et les mots du refus dans les neuf langues
 
 Le site ouvert en allemand et en italien amène des clients dont nous ne parlions pas toute la langue. Deux endroits touchaient leurs

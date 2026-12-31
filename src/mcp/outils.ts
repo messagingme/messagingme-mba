@@ -38,6 +38,7 @@ import {
 import type { WorkflowResumeRow } from '../workflow/store.pg';
 import type { PlafondPartage } from '../auth/plafond-partage';
 import { RefusOutil, booleen, dateAvecFuseau, entierBorne, texteObligatoire, valeurOuRefus } from './saisie';
+import type { DepsGuideMcp } from './guide';
 import { decoderCurseur, encoderCurseur, idPublic, type DepotConversationsV1 } from '../api/conversations-v1';
 import { AgentDeMetaGardeLeFil, type ControleDuFil, type IssueRendreLaMain } from '../inbox/fil';
 import { modeEffectif, reglagesSousLOffre } from '../repondeur/mode';
@@ -264,6 +265,8 @@ export interface DepsMcp extends DepsRepondre, DepsChampsMcp, DepsFichesMcp, Dep
   demarrage: DepsMiseEnService['demarrage'];
   /** Les webhooks sortants (lot 12) : la MÊME gestion que la route de la console (`src/index.ts`), et son audit. */
   evenements: DepsEvenementsMcp;
+  /** Le savoir-faire du CSM pour toute IA (`get_playbook`, `./guide.ts`) : son interrupteur, espace par espace. */
+  guide: DepsGuideMcp;
   /** Les webhooks entrants (B10, livraison 7a) : le MÊME dépôt, la MÊME base des adresses et le MÊME journal que l'écran Webhooks. */
   webhooksEntrants: DepsWebhooksEntrantsMcp;
   /** L'e-mail (B10, livraison 7b) : les MÊMES dépôts, le MÊME résolveur et le MÊME journal que les écrans E-mail SMTP et Modèles. */

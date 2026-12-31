@@ -29,6 +29,8 @@ déployée (étape « Charger les fiches d'aide de cette version »).
   `platform.openai.com/plugins` (MCPs, Connect), posé par Julien sur le conteneur `mba-api` SEULEMENT, en clair (il est
   public : `GET /.well-known/openai-apps-challenge` le rend seul, en texte brut). Vide, la route n'existe pas (404).
   Le dossier : `docs/OPENAI-ANNUAIRE-PLUGINS-2026-12-15.md`.
+- **Le savoir-faire du CSM pour toute IA** (`get_playbook` sur `/mcp`, `src/mcp/guide.ts`) : ouvert aux espaces de `MCP_EVENEMENTS_ESPACES`
+  (ci-dessous), et à eux seuls. Aucune variable de plus : son ouverture à tous sera un changement de code, pas de réglage.
 - **Une IA prévenue à chaque message reçu** (`events/*` sur `/mcp`, `src/mcp/evenements.ts`) : `MCP_EVENEMENTS_ESPACES`, les identifiants des
   espaces ouverts, séparés par des virgules, posé par Julien sur le conteneur `mba-api` SEULEMENT. Vide : fermé à tous, et `/mcp` n'en dit
   rien. Un identifiant illisible empêche l'API de démarrer. L'espace doit aussi avoir une offre qui l'inclut (`limites.abonnementsIa`, à partir

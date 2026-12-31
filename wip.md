@@ -43,6 +43,16 @@ WhatsApp. Reste :
   l'offre (`limitesVue`), et « Applications autorisées », qui appelle encore l'abonnement « un webhook » (`web/lib/oauth.ts`). La fiche dit deux choses
   vues à l'essai : demander de prévenir ET de répondre dans la même phrase, et qu'un répondeur automatique qui tient le fil répond avant l'IA.
 
+## LE SAVOIR-FAIRE DU CSM POUR TOUTE IA (LOT 1 CONSTRUIT, FERMÉ SAUF LA SANDBOX ; RESTENT LE LOT 2, L'ESSAI RÉEL ET L'OUVERTURE)
+
+Une IA branchée au serveur MCP sans le plugin a les outils, pas la méthode ; c'est par elle que les espaces Free travaillent. `get_playbook` lui rend
+la méthode du CSM, ses neuf recettes, la table des outils du client et les règles de WhatsApp (plan
+`docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`). Reste :
+- le lot 2, la variante sans vente pour ChatGPT et Codex (aucune formule, aucun prix, et pour chaque niveau s'il est compris dans la formule de
+  l'espace) : sans elle, les clients d'OpenAI, les plus nombreux, ne reçoivent pas l'outil ;
+- l'essai réel sur la SANDBOX (`docs/prive/ESSAIS-REELS.md`) : une IA sans plugin doit lire la recette d'elle-même avant de construire ;
+- l'ouverture, sur un mot de Julien après la réponse d'OpenAI : l'outil au catalogue, la documentation, les tarifs, le plugin, les fiches d'aide.
+
 ## L'ENVIE DE SOLO À L'INSCRIPTION (EN PRODUCTION LE 2026-12-27 ; RESTENT LA RELECTURE EN BASE ET L'ESSAI RÉEL)
 
 Une adresse venue du chemin Solo du tunnel de la vitrine se lit « voulait le Solo » dans `/ops`, onglet Activation (migration 0393,

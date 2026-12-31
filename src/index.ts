@@ -5631,6 +5631,9 @@ async function main(): Promise<void> {
         demarrage: demarrageStore,
         // Les webhooks sortants : la MÊME gestion que la route, et le même audit. À côté, les abonnements d'une IA (`events/*`).
         evenements: { gestion: gestionEvenements, audit: auditSink, abonnementsIa },
+        // Le savoir-faire du CSM pour toute IA (`get_playbook`) : fermé à tous, sauf les espaces d'essai des fonctions MCP
+        // pas encore ouvertes, le MÊME interrupteur que les événements (`MCP_EVENEMENTS_ESPACES`).
+        guide: { ouvertA: (tenant) => espacesDesAbonnementsIa.has(tenant.toLowerCase()) },
         // Les chiffres de l'espace (2026-10-13) : les MÊMES fonctions que la route des statistiques de la console.
         chiffres: {
           stats: statsStore, conversationStats: conversationStatsStore,
