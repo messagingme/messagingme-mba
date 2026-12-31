@@ -124,7 +124,7 @@ describe('la plage « seulement quand vous êtes fermés » de l’agent répond
 describe('🔴 un parcours d’événement tient le fil (décisions 34 et 35), agent « seulement quand vous êtes fermés »', () => {
   /** Une relance Shopify dort dans son Attente : son parcours tient le fil, et rend le message du client à la remise. */
   const tenu = { conversations: { w: { owner: 'app_workflow' as const } }, enAttente: true };
-  const CLIC = { rouverte: false, redelivre: false };
+  const CLIC = { rouverte: false, attenteLevee: false, redelivre: false };
 
   it('🔴 ouvert : la voie est l’équipe, qui ne coexiste pas avec le parcours ; rien n’est « confié » à un agent qui ne partirait pas', async () => {
     // Relecture du 2026-12-31 : « confié », la remise passait le fil à l'équipe, ce que le magasin refuse tant que le
