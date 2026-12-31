@@ -148,6 +148,20 @@ function Contenu() {
         </Liste>
       </Section>
 
+      <Section id="telephone" titre={t('La réponse tapée sur le téléphone', 'A reply typed on the phone')}>
+        <p>
+          {t('Quand votre numéro reste dans l’application WhatsApp Business, quelqu’un peut répondre à un client depuis son téléphone. ', 'When your number stays in the WhatsApp Business app, someone can reply to a customer from their phone. ')}
+          <C>message.sent_from_phone</C>
+          {t(' le dit aussitôt à votre application, à partir de la formule Solo : elle sait que le client a eu sa réponse, et n’en envoie pas une deuxième.', ' tells your app right away, from the Solo plan: it knows the customer has been answered, and does not reply a second time.')}
+        </p>
+        <Liste>
+          <li>{t('Ce type se coche exprès, à la création de l’adresse ou plus tard : il n’est jamais envoyé sans avoir été demandé.', 'Pick this type on purpose, when creating the address or later: it is never sent unless asked for.')}</li>
+          <li>{t('text porte le texte, ou la légende d’un média ; le fichier lui-même n’est pas envoyé. Une modification ou une suppression faite sur le téléphone ne produit pas d’événement.', 'text carries the text, or the caption of a media; the file itself is not sent. An edit or a deletion made on the phone produces no event.')}</li>
+          <li>{t('Les messages automatiques de l’application WhatsApp Business (accueil, absence) arrivent sous la même forme : Meta ne les distingue pas d’une réponse tapée.', 'Automatic messages of the WhatsApp Business app (greeting, away) arrive in the same form: Meta does not tell them apart from a typed reply.')}</li>
+          <li>{t('Les messages envoyés par la console, l’API, une campagne ou un agent IA n’en produisent pas non plus.', 'Messages sent by the console, the API, a campaign or an AI agent do not produce one either.')}</li>
+        </Liste>
+      </Section>
+
       <Section id="repondre" titre={t('Mon application répond', 'My app answers')}>
         <p>
           {t(

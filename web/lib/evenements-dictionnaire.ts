@@ -28,6 +28,15 @@ export const TYPES_DOCUMENTES: readonly TypeDocumente[] = [
     champs: ['contact', 'channel', 'message_id', 'message_type', 'text', 'transcription', 'button', 'referral'],
   },
   {
+    type: 'message.sent_from_phone',
+    quand: [
+      'Vous, ou quelqu’un de votre équipe, répondez à un client depuis l’application WhatsApp Business du téléphone (numéro gardé dans l’application). À partir de la formule Solo.',
+      'You, or someone on your team, reply to a customer from the WhatsApp Business app on the phone (number kept in the app). From the Solo plan.',
+    ],
+    champs: ['contact', 'conversation_id', 'channel', 'message_id', 'message_type', 'text'],
+    decocheParDefaut: true,
+  },
+  {
     type: 'message.delivered',
     quand: ['Meta confirme la livraison d’un de vos messages.', 'Meta confirms one of your messages was delivered.'],
     champs: ['contact', 'channel', 'message_id', 'origin', 'send_id'],

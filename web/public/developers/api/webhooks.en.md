@@ -95,6 +95,7 @@ Each address picks its types. Delivery receipts are unchecked by default: a camp
 | Type | When | data fields |
 | --- | --- | --- |
 | `message.received` | A contact writes to you (text, tapped button, media, form reply). | contact, channel, message_id, message_type, text, transcription, button, referral |
+| `message.sent_from_phone` | You, or someone on your team, reply to a customer from the WhatsApp Business app on the phone (number kept in the app). From the Solo plan. (unchecked by default) | contact, conversation_id, channel, message_id, message_type, text |
 | `message.delivered` | Meta confirms one of your messages was delivered. (unchecked by default) | contact, channel, message_id, origin, send_id |
 | `message.read` | The contact read one of your messages. (unchecked by default) | contact, channel, message_id, origin, send_id |
 | `message.failed` | One of your messages could not be delivered. (unchecked by default) | contact, channel, message_id, origin, send_id, reason, meta_code |
@@ -133,6 +134,17 @@ _data.referral_
 - source_id is the ID of the ad at Meta (or of the post, when source_type is post), headline its title, source_url its link.
 - ctwa_clid identifies the click, to send a conversion back to Meta. It is null when Meta does not send it, which is common, especially on European numbers: to attribute a lead, rely on source_id.
 - Meta attaches the ad only to the first message after the click: store it then. referral is null on every other message, and always on Free.
+
+<a id="telephone"></a>
+
+## A reply typed on the phone
+
+When your number stays in the WhatsApp Business app, someone can reply to a customer from their phone. `message.sent_from_phone` tells your app right away, from the Solo plan: it knows the customer has been answered, and does not reply a second time.
+
+- Pick this type on purpose, when creating the address or later: it is never sent unless asked for.
+- text carries the text, or the caption of a media; the file itself is not sent. An edit or a deletion made on the phone produces no event.
+- Automatic messages of the WhatsApp Business app (greeting, away) arrive in the same form: Meta does not tell them apart from a typed reply.
+- Messages sent by the console, the API, a campaign or an AI agent do not produce one either.
 
 <a id="repondre"></a>
 

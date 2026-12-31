@@ -52,6 +52,14 @@ const DONNEES: Readonly<Record<TypeEvenement, { resume: string; donnees: z.ZodOb
       }).nullable().describe('The Click-to-WhatsApp ad this message comes from, on the first message after the click only. From the Solo plan; always null on Free.'),
     }),
   },
+  'message.sent_from_phone': {
+    resume: 'Someone on your side replied from the WhatsApp Business app on their phone (numbers kept in the app, also called coexistence). The app’s automatic greeting and away messages come in the same form. From the Solo plan; subscribe to it explicitly.',
+    donnees: z.object({
+      contact: contactPublic, conversation_id: z.string().nullable(), channel: z.literal('whatsapp'), message_id: z.string(),
+      message_type: z.string().describe('Meta’s message type: text, image, audio, document…'),
+      text: z.string().nullable().describe('The text, or the caption of a media; null otherwise. The media itself is not sent.'),
+    }),
+  },
   'message.delivered': { resume: 'A message we sent was delivered.', donnees: statutMessage },
   'message.read': { resume: 'A message we sent was read.', donnees: statutMessage },
   'message.failed': {

@@ -95,6 +95,7 @@ Chaque adresse choisit ses types. Les accusés de livraison sont décochés par 
 | Type | Quand | Champs de data |
 | --- | --- | --- |
 | `message.received` | Un contact vous écrit (texte, bouton tapé, média, réponse de formulaire). | contact, channel, message_id, message_type, text, transcription, button, referral |
+| `message.sent_from_phone` | Vous, ou quelqu’un de votre équipe, répondez à un client depuis l’application WhatsApp Business du téléphone (numéro gardé dans l’application). À partir de la formule Solo. (décoché par défaut) | contact, conversation_id, channel, message_id, message_type, text |
 | `message.delivered` | Meta confirme la livraison d’un de vos messages. (décoché par défaut) | contact, channel, message_id, origin, send_id |
 | `message.read` | Le contact a lu un de vos messages. (décoché par défaut) | contact, channel, message_id, origin, send_id |
 | `message.failed` | Un de vos messages n’a pas pu être livré. (décoché par défaut) | contact, channel, message_id, origin, send_id, reason, meta_code |
@@ -133,6 +134,17 @@ _data.referral_
 - source_id est l’identifiant de la publicité chez Meta (ou de la publication, quand source_type vaut post), headline son titre, source_url son lien.
 - ctwa_clid identifie le clic, pour renvoyer une conversion à Meta. Il vaut null quand Meta ne l’envoie pas, ce qui est courant, surtout sur les numéros européens : pour attribuer un prospect, appuyez-vous sur source_id.
 - Meta ne joint la publicité qu’au premier message après le clic : gardez-la à ce moment-là. referral vaut null sur tous les autres messages, et toujours en Free.
+
+<a id="telephone"></a>
+
+## La réponse tapée sur le téléphone
+
+Quand votre numéro reste dans l’application WhatsApp Business, quelqu’un peut répondre à un client depuis son téléphone. `message.sent_from_phone` le dit aussitôt à votre application, à partir de la formule Solo : elle sait que le client a eu sa réponse, et n’en envoie pas une deuxième.
+
+- Ce type se coche exprès, à la création de l’adresse ou plus tard : il n’est jamais envoyé sans avoir été demandé.
+- text porte le texte, ou la légende d’un média ; le fichier lui-même n’est pas envoyé. Une modification ou une suppression faite sur le téléphone ne produit pas d’événement.
+- Les messages automatiques de l’application WhatsApp Business (accueil, absence) arrivent sous la même forme : Meta ne les distingue pas d’une réponse tapée.
+- Les messages envoyés par la console, l’API, une campagne ou un agent IA n’en produisent pas non plus.
 
 <a id="repondre"></a>
 

@@ -113,6 +113,7 @@ function reception() {
       ficheDuDestinataire: async () => 'existe',
       inbox: { recordOutboundByWaId: async (_t, waId, m) => { vu.sortants.push(`${waId}:${m.origine}:${m.body}`); }, corrigerMessageEnvoye: async () => false },
       reprendreLaMain: async (_t, waId) => { vu.reprises.push(waId); return 'pris'; },
+      prevenirApplication: async () => 0,
     },
     // Les deux comptes des payloads de Meta (`waba_info.waba_id` de la coupure, `entry.id` de la désinscription) : t1.
     coupuresCoexistence: {

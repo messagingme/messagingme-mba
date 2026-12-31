@@ -5,12 +5,12 @@ import { mockAccueil } from './support/accueil';
  * DÉVELOPPEURS > WEBHOOKS SORTANTS (lot 12, livraison A) : créer une adresse (le secret montré une seule fois), l'essai,
  * le journal, et la limite d'adresses de l'offre. Le serveur est simulé.
  */
-const TYPES = ['message.received', 'message.delivered', 'message.read', 'message.failed', 'link.clicked', 'contact.opted_out', 'conversation.analyzed', 'contact.risk_changed', 'template.status_changed'];
-const PAR_DEFAUT = TYPES.filter((t) => !['message.delivered', 'message.read', 'message.failed'].includes(t));
+const TYPES = ['message.received', 'message.sent_from_phone', 'message.delivered', 'message.read', 'message.failed', 'link.clicked', 'contact.opted_out', 'conversation.analyzed', 'contact.risk_changed', 'template.status_changed'];
+const PAR_DEFAUT = TYPES.filter((t) => !['message.sent_from_phone', 'message.delivered', 'message.read', 'message.failed'].includes(t));
 const SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
 
 async function simuler(page: Page, o: { limite?: number | null } = {}) {
-  const etat = { adresses: [] as Array<Record<string, unknown>>, corpsCreation: null as unknown, essais: 0, lecturesJournal: 0 };
+  const etat = { adresses: [] as Array<Record<string, unknown>>, corpsCreation: null as unknown, corpsModifs: [] as unknown[], refusModif: false, essais: 0, lecturesJournal: 0 };
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
   await page.route('**/api/backend/tenants/*/evenements/**', async (route) => {
     const req = route.request();
@@ -27,6 +27,13 @@ async function simuler(page: Page, o: { limite?: number | null } = {}) {
       };
       etat.adresses.push(adresse);
       return route.fulfill(json({ adresse, secret: SECRET }, 201));
+    }
+    if (req.method() === 'PATCH') {
+      const m = req.postDataJSON() as { types: string[] };
+      etat.corpsModifs.push(m);
+      if (etat.refusModif) return route.fulfill(json({ error: 'Adresse introuvable.' }, 404));
+      Object.assign(etat.adresses[0]!, m);
+      return route.fulfill(json(etat.adresses[0]));
     }
     if (req.method() === 'POST' && chemin.endsWith('/essai')) {
       etat.essais += 1;
@@ -75,6 +82,32 @@ test('l’essai dit ce que l’application a répondu, et le journal montre l’
   // lecture), assez pour faire répondre 429 à toute la console de l'admin en moins d'une minute.
   await page.waitForTimeout(1500);
   expect(etat.lecturesJournal).toBe(1);
+});
+
+test('🔴 une adresse existante change ses événements sans changer de secret : la réponse du téléphone s’y ajoute', async ({ page }) => {
+  await mockAccueil(page);
+  const etat = await simuler(page, { limite: 1 });
+  etat.adresses.push({
+    id: 'c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f', url: 'https://app.client.fr/hook', description: '', types: ['message.received'], active: true,
+    creeLe: '2026-10-08T10:00:00.000Z', ancienSecretJusqua: null, derniereLivraisonLe: null, enReessai: 0, echecs: 0,
+  });
+  await page.goto('/developers/evenements');
+  await page.getByTestId('evt-modifier-types').click();
+  const grille = page.getByTestId('evt-grille-types');
+  await expect(grille.getByTestId('evt-modif-message.received')).toBeChecked();
+  await expect(grille.getByTestId('evt-modif-message.sent_from_phone')).not.toBeChecked();
+  // Refusée, la grille reste ouverte sur ce qui a été coché.
+  etat.refusModif = true;
+  await grille.getByTestId('evt-modif-message.sent_from_phone').click();
+  await page.getByTestId('evt-enregistrer-types').click();
+  await expect(page.getByTestId('evt-erreur')).toBeVisible();
+  await expect(grille.getByTestId('evt-modif-message.sent_from_phone')).toBeChecked();
+  etat.refusModif = false;
+  await page.getByTestId('evt-enregistrer-types').click();
+  await expect(grille).toHaveCount(0);
+  expect(etat.corpsModifs.at(-1)).toEqual({ types: ['message.received', 'message.sent_from_phone'] });
+  await expect(page.getByTestId('evt-adresse')).toContainText(/Réponse depuis votre téléphone|Reply from your phone/);
+  await expect(page.getByTestId('evt-secret')).toHaveCount(0);
 });
 
 test('🔴 en Base, une adresse active atteint la limite : la création est fermée et l’offre est proposée', async ({ page }) => {

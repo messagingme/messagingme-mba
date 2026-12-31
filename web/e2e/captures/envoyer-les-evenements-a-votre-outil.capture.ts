@@ -8,9 +8,9 @@ import { NAVIGATEUR, capturer, communs, langue, type Locale } from './donnees-de
  */
 const CLE = 'envoyer-les-evenements-a-votre-outil';
 const URL_OUTIL = 'https://hook.eu1.make.com/abc123exemple';
-const TYPES = ['message.received', 'message.delivered', 'message.read', 'message.failed', 'link.clicked', 'contact.opted_out',
+const TYPES = ['message.received', 'message.sent_from_phone', 'message.delivered', 'message.read', 'message.failed', 'link.clicked', 'contact.opted_out',
   'conversation.analyzed', 'contact.risk_changed', 'template.status_changed', 'agent.action'];
-const PAR_DEFAUT = TYPES.filter((t) => !['message.delivered', 'message.read', 'message.failed', 'agent.action'].includes(t));
+const PAR_DEFAUT = TYPES.filter((t) => !['message.sent_from_phone', 'message.delivered', 'message.read', 'message.failed', 'agent.action'].includes(t));
 const SECRET = 'whsec_demoInventePourLaCaptureXXXXXXXXXX';
 
 for (const locale of ['fr', 'en'] as Locale[]) {

@@ -1,7 +1,7 @@
 ---
 description: Send the console’s events (message received, link clicked, unsubscribe…) to your tool through an outgoing webhook: the address, the test, the log.
 slug: send-events-to-your-tool
-traduit_de: aee2c4
+traduit_de: a077d4
 ---
 # Send events to your tool
 
@@ -17,6 +17,8 @@ the whole workspace, with no scenario to build: each send carries the contact's 
 - The delivery receipts are unticked by default: a campaign produces up to three per recipient.
 - From the Solo plan, a message that comes from a Click-to-WhatsApp ad also carries that ad (its ID, its headline, its
   link), so your tool knows which one brings you this customer.
+- From the Solo plan, tick "Reply from your phone": when you reply to a customer from the WhatsApp Business app, your
+  tool knows right away and does not reply a second time.
 - Your plan limits the number of active addresses: 5 with the Pro plan, unlimited with the Enterprise plan.
 
 **2. Keep the secret.** The signing secret is shown only once: copy it, then "I copied the secret".
@@ -36,3 +38,4 @@ answer. "Replay" sends one again, "Replay failures since" a batch.
 - An address that does not answer within 10 seconds is retried for 24 hours; the same event keeps its identifier, so
   your tool can ignore a duplicate.
 - "Pause" stops the sends without deleting anything; "Delete the address" also erases its log.
+- "Edit events" adds or removes some on an existing address, without changing its secret.

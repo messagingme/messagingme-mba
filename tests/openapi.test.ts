@@ -10,7 +10,7 @@ import { STATUT_PAR_CODE } from '../src/api/erreurs';
 import { modulesDeRoutes } from '../src/server';
 import {
   CHAMPS_DU_TYPE, TYPES_ABONNABLES, TYPE_BESOIN_REPONSE, TYPE_DU_SIGNAL, TYPE_ESSAI, donneesDuSignal, donneesEssai,
-  donneesActionAgent, donneesStatutModele, enveloppe, type TypeEvenement,
+  donneesActionAgent, donneesReponseTelephone, donneesStatutModele, enveloppe, type TypeEvenement,
 } from '../src/evenements/types';
 import { creerDemandeALApplication } from '../src/evenements/besoin-reponse';
 import { RAISONS_RISQUE } from '../src/engagement/risque';
@@ -247,6 +247,13 @@ describe('🔴 les événements du contrat sont ceux que le serveur envoie', () 
         data: donneesActionAgent({
           contact: { id: ID, phone: '+33612345678', name: 'Camille', external_id: null, opted_out: { whatsapp: false, rcs: false }, conversation_url: null },
           conversationId: ID, agentId: ID, actionId: ID, nom: 'résiliation', champs: { contrat: '12345', mois: 3 }, canal: 'whatsapp',
+        }),
+      },
+      {
+        type: 'message.sent_from_phone',
+        data: donneesReponseTelephone({
+          contact: { id: ID, phone: '+33612345678', name: 'Camille', external_id: null, opted_out: { whatsapp: false, rcs: false }, conversation_url: null },
+          conversationId: ID, messageId: 'wamid.x', type: 'text', texte: 'Bonjour',
         }),
       },
       { type: TYPE_BESOIN_REPONSE, data: await donneesDeLaDemande() },

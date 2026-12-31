@@ -51,6 +51,7 @@ function monter(o: { limite?: number | null } = {}) {
     },
     envois: { noterEssai: async () => {}, journal: async () => [], rejouer: async () => null, rejouerEchecs: async () => [] },
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
+    typesDuSoloOuverts: async () => true,
     chiffrementPret: true,
     chiffrer: (c) => `chiffre:${c}`,
     dechiffrer: (c) => c.replace(/^chiffre:/, ''),

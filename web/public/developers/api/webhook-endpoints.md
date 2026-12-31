@@ -125,7 +125,7 @@ _JSON_
 > Le secret n’est montré qu’ici : rangez-le dans une variable d’environnement de votre application.
 
 - url : https, joignable depuis Internet. Elle ne se modifie pas ensuite : supprimez et recréez.
-- types : absents, tous sauf les trois accusés de livraison.
+- types : absents, tous sauf les trois accusés de livraison, agent.action et message.sent_from_phone, qui se demandent exprès.
 
 ### Erreurs
 
@@ -133,6 +133,7 @@ _JSON_
 | --- | --- | --- |
 | 400 | `invalid_body` | Corps hors du format, ou adresse refusée (http, hôte interne). |
 | 402 | `plan_limit_reached` | Limite d’adresses actives de l’offre atteinte. |
+| 402 | `plan_feature_unavailable` | message.sent_from_phone demandé en Free : ce type s’ouvre à partir de la formule Solo. |
 
 <a id="lire"></a>
 
@@ -195,6 +196,7 @@ L’adresse, comme GET /v1/webhooks/{webhookId}.
 | 400 | `invalid_body` | Corps hors du format. |
 | 404 | `webhook_not_found` | Adresse inconnue de cet espace. |
 | 402 | `plan_limit_reached` | Réactivation au-delà de la limite de l’offre. |
+| 402 | `plan_feature_unavailable` | message.sent_from_phone demandé en Free : ce type s’ouvre à partir de la formule Solo. |
 
 <a id="rotation"></a>
 

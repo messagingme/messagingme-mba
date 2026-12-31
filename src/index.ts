@@ -558,6 +558,7 @@ async function main(): Promise<void> {
     adresses: adressesEvenements,
     envois: envoisEvenements,
     limiteAdresses: async (tenant) => (await offres.offreDe(tenant)).droits.limites.adressesWebhook,
+    typesDuSoloOuverts: async (tenant) => (await offres.offreDe(tenant)).droits.fonctions.has('console'),
     chiffrementPret,
     chiffrer: (clair) => encryptSecret(clair, config.ENCRYPTION_KEY),
     dechiffrer: (chiffre) => decryptSecret(chiffre, config.ENCRYPTION_KEY),

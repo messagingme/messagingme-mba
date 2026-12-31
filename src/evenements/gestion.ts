@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { estUuid } from '../http/scope';
-import { refus, type Issue } from '../lib/issue';
+import { refus, type Issue, type Refus } from '../lib/issue';
 import { urlRecuperable } from '../lib/page-distante';
 import type { VerdictResolution } from '../lib/adresse-privee';
-import { LimiteOffreError, corpsRefusLimite } from '../offres/refus';
+import { LimiteOffreError, corpsRefusLimite, refusFonction } from '../offres/refus';
 import { enTetesSignes, genererSecret, secretsQuiSignent } from './signature';
 import { horodatageIso } from '../lib/horodatage-iso';
 import { AUTORISATION_REVOQUEE } from '../oauth/store.pg';
 import {
-  TYPES_ABONNABLES, TYPES_DECOCHES_PAR_DEFAUT, TYPE_ESSAI, donneesEssai, enveloppe, idEssai, type TypeAbonnable,
+  TYPES_ABONNABLES, TYPES_DECOCHES_PAR_DEFAUT, TYPES_DU_SOLO, TYPE_ESSAI, donneesEssai, enveloppe, idEssai, type TypeAbonnable,
 } from './types';
 import type { IssueAppel, JobEnvoi } from './envoi';
 import type { AdresseVue, EnvoiVue, PgAdressesEvenementsStore, PgEnvoisEvenementsStore } from './store.pg';
@@ -23,12 +23,15 @@ import type { AdresseVue, EnvoiVue, PgAdressesEvenementsStore, PgEnvoisEvenement
  *  - l'adresse : HTTPS, un hôte qui n'est pas interne (texte), et un nom qui résout vers des adresses publiques
  *    (refus lisible tout de suite ; l'envoi revérifie à chaque tentative) ;
  *  - la limite d'adresses ACTIVES de l'offre, à la création et à la réactivation (402 `plan_limit_reached`) ;
+ *  - les événements réservés au Solo, à la création et quand on les ajoute (402 `plan_feature_unavailable`) ;
  *  - le secret : généré ici, chiffré avant d'être écrit, rendu UNE seule fois, jamais journalisé.
  */
 export interface DepsGestionEvenements {
   adresses: Pick<PgAdressesEvenementsStore, 'lister' | 'lire' | 'existe' | 'compterActives' | 'creer' | 'modifier' | 'tourner' | 'supprimer' | 'pourEnvoi'>;
   envois: Pick<PgEnvoisEvenementsStore, 'noterEssai' | 'journal' | 'rejouer' | 'rejouerEchecs'>;
   limiteAdresses(tenantId: string): Promise<number | null>;
+  /** L'offre comprend-elle les événements de `TYPES_DU_SOLO` ? Lue seulement quand une saisie en ajoute un. */
+  typesDuSoloOuverts(tenantId: string): Promise<boolean>;
   /** L'instance sait-elle chiffrer ? `ENCRYPTION_KEY` peut être vide : on refuse alors en 503 lisible, pas en 500. */
   chiffrementPret: boolean;
   chiffrer(clair: string): string;
@@ -50,7 +53,7 @@ export const REJEU_ECHECS_MAX = 500;
 /** Une page du journal. */
 export const JOURNAL_PAGE_MAX = 100;
 
-/** Les types d'une adresse créée sans les préciser (l'outil MCP) : tous, sauf les accusés de livraison et `agent.action`. */
+/** Les types d'une adresse créée sans les préciser (l'outil MCP) : tous, sauf ceux de `TYPES_DECOCHES_PAR_DEFAUT`. */
 export const TYPES_PAR_DEFAUT: readonly TypeAbonnable[] = TYPES_ABONNABLES.filter((t) => !TYPES_DECOCHES_PAR_DEFAUT.has(t));
 
 const types = z.array(z.enum(TYPES_ABONNABLES)).min(1).max(TYPES_ABONNABLES.length)
@@ -82,6 +85,12 @@ function refusLimite(tenantId: string, max: number) {
   return refus(402, c.error, { code: c.code, limite: c.limite, max: c.max, upgradeUrl: c.upgradeUrl });
 }
 
+/** Le refus d'un événement réservé au Solo, `null` si l'offre le comprend ou si la saisie n'en ajoute aucun. */
+async function refusDesTypes(deps: DepsGestionEvenements, tenantId: string, ajoutes: readonly TypeAbonnable[]): Promise<Refus | null> {
+  if (!ajoutes.some((t) => TYPES_DU_SOLO.has(t)) || (await deps.typesDuSoloOuverts(tenantId))) return null;
+  return refusFonction('console', 'l’envoi à votre application des réponses que vous écrivez depuis votre téléphone (message.sent_from_phone)');
+}
+
 /** L'adresse saisie : HTTPS, un hôte qui n'est pas interne, et un nom qui résout vers des adresses publiques. */
 async function adresseAcceptable(deps: DepsGestionEvenements, url: string): Promise<string | null> {
   if (!url.startsWith('https://')) return 'L’adresse doit commencer par https:// : les événements portent des données de vos contacts.';
@@ -104,6 +113,8 @@ export async function creerAdresse(
   if (!deps.chiffrementPret) return refus(503, 'Le chiffrement des secrets n’est pas configuré sur cette instance : impossible de créer une adresse.');
   const probleme = await adresseAcceptable(deps, lu.data.url);
   if (probleme !== null) return refus(400, probleme);
+  const horsOffre = await refusDesTypes(deps, tenantId, lu.data.types ?? []);
+  if (horsOffre !== null) return horsOffre;
   const limite = await deps.limiteAdresses(tenantId);
   if (limite !== null && (await deps.adresses.compterActives(tenantId)) >= limite) return refusLimite(tenantId, limite);
   const secret = genererSecret();
@@ -129,6 +140,9 @@ export async function modifierAdresse(
   if (!lu.success) return refus(400, premiereFaute(lu.error));
   const avant = await deps.adresses.lire(tenantId, id);
   if (avant === null) return refus(404, 'Adresse introuvable.');
+  // Seulement ceux qu'on AJOUTE : un espace revenu en Free modifie encore son adresse, dont le type coché ne part plus.
+  const horsOffre = await refusDesTypes(deps, tenantId, (lu.data.types ?? []).filter((t) => !avant.types.includes(t)));
+  if (horsOffre !== null) return horsOffre;
   if (lu.data.active === true && !avant.active) {
     const limite = await deps.limiteAdresses(tenantId);
     if (limite !== null && (await deps.adresses.compterActives(tenantId, id)) >= limite) return refusLimite(tenantId, limite);

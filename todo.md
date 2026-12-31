@@ -1,5 +1,17 @@
 # todo.md : backlog
 
+## 🟡 La réponse du téléphone dans les webhooks : ce que le lot a laissé (2026-12-31)
+
+Plan `docs/superpowers/plans/2026-12-31-reponse-du-telephone-dans-les-webhooks.md`.
+
+- **Les messages automatiques de l'application WhatsApp Business (accueil, absence) nous arrivent comme une réponse tapée** (relevé en production
+  le 2026-12-31), donc `reprendreLaMain` donne le fil à l'équipe : un agent IA ou un scénario se tairait dès le premier message du client.
+  Aucun espace n'est dans ce cas aujourd'hui (ceux qui ont ces messages n'ont pas de répondeur). Parade à étudier : un même texte parti chez
+  plusieurs clients en moins de trois secondes ne reprend pas le fil, ou dire à la connexion d'éteindre ces messages.
+- **Un envoi perdu si la remise du fil échoue** : le message est déjà inscrit, une redélivrance s'arrête à `dejaRecu`, l'application n'est pas prévenue.
+- **« Modifier les événements » envoie la liste entière** : elle écrase un changement fait entre-temps par un autre administrateur ou une IA.
+- **Un retour arrière de l'API** refuserait (400) de modifier les événements d'une adresse qui porte déjà `message.sent_from_phone`.
+
 ## 🟡 « En attente », le critère de statut et Team performance : ce que les lots ont laissé (2026-12-31, aucun rouge)
 
 Cadrage `docs/superpowers/specs/2026-12-31-team-performance-en-attente-design.md`, plan

@@ -5111,6 +5111,14 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   l'identifiant du clic (`ctwa_clid`), pour attribuer un prospect ou renvoyer une conversion à Meta. Meta ne la joint qu'au premier message
   après le clic : `referral` vaut `null` sur tous les autres, et toujours en Free. ⚠️ Meta n'envoie pas toujours `ctwa_clid` : sur les numéros
   européens, jamais à ce jour (0 sur 77 en décembre 2026), alors que l'identifiant, le titre et le lien de la publicité sont toujours là.
+- ✅ **La réponse tapée sur le téléphone, à partir du Solo** (2026-12-31) : quand quelqu'un répond à un client depuis l'application WhatsApp
+  Business (numéro gardé dans l'application), `message.sent_from_phone` part vers l'application du client, avec la fiche, la conversation, le
+  type et le texte. Son outil sait que le client a eu sa réponse, et ne lui en envoie pas une deuxième. Le type se coche exprès, jamais par
+  défaut ; en Free, le demander par l'API ou par une IA est refusé avec le lien des offres. Un média part sans son fichier ; une modification
+  ou une suppression faite sur le téléphone ne produit rien. ⚠️ Les messages automatiques de l'application (accueil, absence) arrivent sous
+  la même forme : Meta ne les distingue pas d'une réponse tapée.
+- ✅ **Changer les événements d'une adresse depuis la console** (2026-12-31) : « Modifier les événements », sur la carte de l'adresse. Il fallait
+  avant la supprimer et changer de secret, l'API et les IA étant les seules à savoir le faire.
 - ✅ **La validation de vos modèles** (lot 13, domaine 3, livraison C, 2026-10-09) : `template.status_changed` part
   quand Meta tranche sur un modèle de l'espace (approuvé, refusé avec son motif, en pause, désactivé), sans donnée de
   contact. Coché par défaut sur une adresse neuve ; une adresse existante le coche elle-même. L'application Meta est

@@ -125,7 +125,7 @@ _JSON_
 > The secret is only shown here: store it in an environment variable of your app.
 
 - url: https, reachable from the Internet. It cannot be changed later: delete and recreate.
-- types: absent, all except the three delivery receipts.
+- types: absent, all except the three delivery receipts, agent.action and message.sent_from_phone, which you ask for explicitly.
 
 ### Errors
 
@@ -133,6 +133,7 @@ _JSON_
 | --- | --- | --- |
 | 400 | `invalid_body` | Body outside the format, or address refused (http, internal host). |
 | 402 | `plan_limit_reached` | The plan’s active endpoint limit is reached. |
+| 402 | `plan_feature_unavailable` | message.sent_from_phone requested on Free: this type opens from the Solo plan. |
 
 <a id="lire"></a>
 
@@ -195,6 +196,7 @@ The endpoint, as GET /v1/webhooks/{webhookId}.
 | 400 | `invalid_body` | Body outside the format. |
 | 404 | `webhook_not_found` | Endpoint unknown to this workspace. |
 | 402 | `plan_limit_reached` | Reactivation beyond the plan limit. |
+| 402 | `plan_feature_unavailable` | message.sent_from_phone requested on Free: this type opens from the Solo plan. |
 
 <a id="rotation"></a>
 

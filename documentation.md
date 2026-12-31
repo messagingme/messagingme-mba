@@ -6239,7 +6239,11 @@ limite, et trois réessais en un quart d'heure (`FENETRE_REESSAIS_IA_MS`), jamai
 chose serait pire que se taire. Le premier essai part toujours, même en retard : le corps porte l'heure du message.
 `message.received` porte la publicité d'un message (`referral`, les noms de Meta, relue dans `arrivees_pub` par
 `PgEnvoisEvenementsStore.messageRecu`) à partir du Solo : `pubOuverte` (`src/worker.ts`) lit la fonction `console` de l'offre, seulement
-quand le message en porte une, et la Free reçoit `null`. Purges : le journal par l'offre (balayage de rétention
+quand le message en porte une, et la Free reçoit `null`. `message.sent_from_phone` (la réponse tapée sur le téléphone, coexistence) n'est pas un
+signal : il part de l'écho de Meta, en dernier (`echos-coexistence.ts`), par `distribuerEvenementEspace`, avec un
+identifiant dérivé de celui du message. 🔴 Il est réservé au Solo (`TYPES_DU_SOLO`, la même fonction `console`), et la porte est posée deux
+fois : à l'abonnement (`gestion.ts`, 402, seulement pour un type qu'on AJOUTE) et à l'envoi (`reponse-telephone.ts`), pour un espace revenu en
+Free qui garde le type coché. Purges : le journal par l'offre (balayage de rétention
 générale) et les envois d'un contact par `PgContactStore.purgeMany`. Le mode « Application » du répondeur écrit ses
 lignes `conversation.needs_reply` hors du bus (sans abonnement, vers l'adresse désignée seule) et les enfile en priorité 2,
 devant les autres envois (§ 4.4). Une action de l'agent IA (`agent.action`, décochée par défaut) passe aussi par

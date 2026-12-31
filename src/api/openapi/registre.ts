@@ -244,7 +244,7 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
     methode: 'POST', chemin: '/v1/webhooks', droit: 'webhooks:write', groupe: W, operationId: 'createWebhook',
     resume: 'Registers an endpoint and returns its secret, only once.', corps: saisieCreation,
     succes: { statut: 201, schema: webhookCree },
-    erreurs: ['invalid_body', 'plan_limit_reached', 'webhooks_unavailable'],
+    erreurs: ['invalid_body', 'plan_limit_reached', 'plan_feature_unavailable', 'webhooks_unavailable'],
   },
   {
     methode: 'GET', chemin: '/v1/webhooks/{webhookId}', droit: 'webhooks:write', groupe: W, operationId: 'getWebhook',
@@ -253,7 +253,7 @@ export const ROUTES_V1: readonly RouteOpenapi[] = [
   {
     methode: 'PATCH', chemin: '/v1/webhooks/{webhookId}', droit: 'webhooks:write', groupe: W, operationId: 'updateWebhook',
     resume: 'Changes the types, the description, or pauses the endpoint.', corps: saisieModification,
-    succes: { statut: 200, schema: webhookV1 }, erreurs: ['invalid_body', 'webhook_not_found', 'plan_limit_reached'],
+    succes: { statut: 200, schema: webhookV1 }, erreurs: ['invalid_body', 'webhook_not_found', 'plan_limit_reached', 'plan_feature_unavailable'],
   },
   {
     methode: 'POST', chemin: '/v1/webhooks/{webhookId}/rotate-secret', droit: 'webhooks:write', groupe: W, operationId: 'rotateWebhookSecret',

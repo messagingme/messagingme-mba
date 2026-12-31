@@ -723,6 +723,84 @@ export interface webhooks {
         patch?: never;
         trace?: never;
     };
+    "message.sent_from_phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Someone on your side replied from the WhatsApp Business app on their phone (numbers kept in the app, also called coexistence). The app’s automatic greeting and away messages come in the same form. From the Solo plan; subscribe to it explicitly.
+         * @description Sent to every webhook endpoint subscribed to this type. Signed per Standard Webhooks.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The event id (evt_…), stable across retries. */
+                    "webhook-id": string;
+                    /** @description Unix time in seconds; reject a timestamp more than 5 minutes away. */
+                    "webhook-timestamp": string;
+                    /** @description v1,<base64 HMAC-SHA256 of id.timestamp.body>, keyed with the base64-decoded part of the secret after whsec_; during a rotation, two signatures separated by a space. */
+                    "webhook-signature": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description evt_ followed by 32 hex characters; stable across retries and replays. Also sent in webhook-id. */
+                        id: string;
+                        /** @constant */
+                        type: "message.sent_from_phone";
+                        /** @description ISO 8601 date-time */
+                        created_at: string;
+                        /** @description The workspace (tenant) ID. */
+                        workspace_id: string;
+                        data: {
+                            contact: {
+                                id: string;
+                                phone: string | null;
+                                name: string | null;
+                                external_id: string | null;
+                                opted_out: {
+                                    whatsapp: boolean;
+                                    rcs: boolean;
+                                };
+                                conversation_url: string | null;
+                            };
+                            conversation_id: string | null;
+                            /** @constant */
+                            channel: "whatsapp";
+                            message_id: string;
+                            /** @description Meta’s message type: text, image, audio, document… */
+                            message_type: string;
+                            /** @description The text, or the caption of a media; null otherwise. The media itself is not sent. */
+                            text: string | null;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Acknowledged. Anything else is retried for 24 hours. */
+                "2XX": {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "message.delivered": {
         parameters: {
             query?: never;
@@ -6057,8 +6135,8 @@ export interface operations {
                         }[];
                         /** @description The plan’s maximum number of endpoints; null: unlimited. */
                         limit: number | null;
-                        types: ("message.received" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
-                        defaultTypes: ("message.received" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
+                        types: ("message.received" | "message.sent_from_phone" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
+                        defaultTypes: ("message.received" | "message.sent_from_phone" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
                     };
                 };
             };
@@ -6126,7 +6204,7 @@ export interface operations {
                 "application/json": {
                     url: string;
                     description?: string;
-                    types?: ("message.received" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
+                    types?: ("message.received" | "message.sent_from_phone" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
                 };
             };
         };
@@ -6174,7 +6252,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: plan_limit_reached. */
+            /** @description Error: plan_limit_reached, plan_feature_unavailable. */
             402: {
                 headers: {
                     [name: string]: unknown;
@@ -6402,7 +6480,7 @@ export interface operations {
             content: {
                 "application/json": {
                     description?: string;
-                    types?: ("message.received" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
+                    types?: ("message.received" | "message.sent_from_phone" | "message.delivered" | "message.read" | "message.failed" | "link.clicked" | "contact.opted_out" | "conversation.analyzed" | "contact.risk_changed" | "template.status_changed" | "agent.action")[];
                     active?: boolean;
                 };
             };
@@ -6447,7 +6525,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Error: plan_limit_reached. */
+            /** @description Error: plan_limit_reached, plan_feature_unavailable. */
             402: {
                 headers: {
                     [name: string]: unknown;

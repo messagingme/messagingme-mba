@@ -1,7 +1,7 @@
 ---
 description: Free, Solo, Pro, Business or Enterprise: what each Messaging Me plan opens, its limits, and how to change plan or manage the subscription.
 slug: choose-my-plan
-traduit_de: 36ffb8
+traduit_de: 7df35b
 ---
 # Choose my plan
 
@@ -73,7 +73,7 @@ customers within 24 hours, send your templates and build your AI agent. In the c
 your AI agent), for a single user, with the caps of Free except three: 250 contacts, a media library, and more calls
 to the API and the MCP server. Your widget
 does not carry the Messaging Me mention, and your outgoing webhooks tell which Click-to-WhatsApp ad brings you a
-customer. The provided number is not included, and there is no extra user, no contact
+customer, and notify your tool when you reply from your phone. The provided number is not included, and there is no extra user, no contact
 pack and no credit line: for these, move to Pro.
 
 **What Pro, Business and Enterprise add.** Pro opens the console: the Inbox, scenarios, statistics, email and the

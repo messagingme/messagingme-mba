@@ -2,7 +2,7 @@
 description: Envoyer les événements de la console (message reçu, lien cliqué, désabonnement…) à votre outil par un webhook sortant : l’adresse, l’essai, le journal.
 ecran: webhooks-sortants
 source_section: API publique `/v1` (intégrateurs externes)
-source_empreinte: fc346d
+source_empreinte: 05bf78
 publique: oui
 comment_faire: oui
 rubrique: parler-aux-clients
@@ -22,6 +22,8 @@ cochez les événements, puis « Créer l'adresse ».
 - Les accusés de livraison sont décochés par défaut : une campagne en produit jusqu'à trois par destinataire.
 - À partir de la formule Solo, un message venu d'une publicité Click-to-WhatsApp porte aussi cette publicité (son
   identifiant, son titre, son lien), pour savoir dans votre outil laquelle vous amène ce client.
+- À partir de la formule Solo, cochez « Réponse depuis votre téléphone » : quand vous répondez à un client depuis
+  l'application WhatsApp Business, votre outil le sait aussitôt et ne lui répond pas une deuxième fois.
 - L'offre limite le nombre d'adresses actives : 5 avec la formule Pro, sans limite avec l'offre Entreprise.
 
 **2. Garder le secret.** Le secret de signature s'affiche une seule fois : copiez-le, puis « J'ai copié le secret ».
@@ -41,3 +43,4 @@ la dernière réponse. « Rejouer » relance un envoi, « Rejouer les échecs de
 - Une adresse qui ne répond pas en 10 secondes est réessayée pendant 24 heures ; un même événement garde son
   identifiant, pour que votre outil puisse ignorer un doublon.
 - « Mettre en pause » arrête les envois sans rien supprimer ; « Supprimer l'adresse » efface aussi son journal.
+- « Modifier les événements » en ajoute ou en retire sur une adresse existante, sans changer son secret.

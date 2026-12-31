@@ -76,6 +76,7 @@ function monter(o: { limite?: number | null; couteux?: number } = {}) {
       rejouerEchecs: async (t, _id, depuis) => { appels.push({ quoi: `rejouerEchecs:${depuis.toISOString()}`, tenantId: t }); return [{ id: ENVOI.id, tentative: 4 }]; },
     },
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
+    typesDuSoloOuverts: async () => true,
     chiffrementPret: true,
     chiffrer: (c) => `chiffre:${c}`,
     dechiffrer: (c) => c.replace(/^chiffre:/, ''),

@@ -21,6 +21,7 @@ function Gestion() {
   const reponse = t('Réponse', 'Response');
   const erreurs = t('Erreurs', 'Errors');
   const inconnue = t('Adresse inconnue de cet espace.', 'Endpoint unknown to this workspace.');
+  const soloSeulement = t('message.sent_from_phone demandé en Free : ce type s’ouvre à partir de la formule Solo.', 'message.sent_from_phone requested on Free: this type opens from the Solo plan.');
 
   return (
     <>
@@ -51,13 +52,14 @@ function Gestion() {
         </Encadre>
         <Liste>
           <li>{t('url : https, joignable depuis Internet. Elle ne se modifie pas ensuite : supprimez et recréez.', 'url: https, reachable from the Internet. It cannot be changed later: delete and recreate.')}</li>
-          <li>{t('types : absents, tous sauf les trois accusés de livraison.', 'types: absent, all except the three delivery receipts.')}</li>
+          <li>{t('types : absents, tous sauf les trois accusés de livraison, agent.action et message.sent_from_phone, qui se demandent exprès.', 'types: absent, all except the three delivery receipts, agent.action and message.sent_from_phone, which you ask for explicitly.')}</li>
         </Liste>
         <Sous>{erreurs}</Sous>
         <Erreurs
           lignes={[
             ['invalid_body', t('Corps hors du format, ou adresse refusée (http, hôte interne).', 'Body outside the format, or address refused (http, internal host).')],
             ['plan_limit_reached', t('Limite d’adresses actives de l’offre atteinte.', 'The plan’s active endpoint limit is reached.')],
+            ['plan_feature_unavailable', soloSeulement],
           ]}
         />
       </Route>
@@ -73,7 +75,7 @@ function Gestion() {
         <Bloc legende={t('Corps', 'Body')}>{json(EXEMPLES_CORPS.webhookEnPause.corps)}</Bloc>
         <Sous>{reponse}</Sous>
         <p>{t('L’adresse, comme GET /v1/webhooks/{webhookId}.', 'The endpoint, as GET /v1/webhooks/{webhookId}.')}</p>
-        <Erreurs lignes={[['invalid_body', t('Corps hors du format.', 'Body outside the format.')], ['webhook_not_found', inconnue], ['plan_limit_reached', t('Réactivation au-delà de la limite de l’offre.', 'Reactivation beyond the plan limit.')]]} />
+        <Erreurs lignes={[['invalid_body', t('Corps hors du format.', 'Body outside the format.')], ['webhook_not_found', inconnue], ['plan_limit_reached', t('Réactivation au-delà de la limite de l’offre.', 'Reactivation beyond the plan limit.')], ['plan_feature_unavailable', soloSeulement]]} />
       </Route>
 
       <Route ep="POST /v1/webhooks/{webhookId}/rotate-secret">

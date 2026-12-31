@@ -5,6 +5,20 @@
 > [documentation.md](../documentation.md) ; en cas de contradiction, c'est lui, le code, ou la base qui
 > tranchent, jamais ce fichier.
 
+## 2026-12-31 : l'outil du client sait qu'on a répondu depuis le téléphone (Solo)
+
+Plan `docs/superpowers/plans/2026-12-31-reponse-du-telephone-dans-les-webhooks.md`. Demandé par plusieurs clients : leur numéro reste dans
+l'application WhatsApp Business, quelqu'un y répond, et leur outil, qui n'en sait rien, interroge l'API en boucle ou répond une deuxième
+fois. Meta nous envoyait déjà cette réponse, et nous l'écrivions dans la conversation : il manquait de la transmettre. Un événement de plus
+aux webhooks sortants, `message.sent_from_phone`, à partir du Solo, sans migration.
+
+- **Coché exprès** : une application écrite avant lui ne doit pas recevoir un type qu'elle ne connaît pas.
+- **Deux portes, pas une** : l'abonnement est refusé en Free, et l'envoi relit l'offre, parce qu'un Solo qui s'arrête garde ses adresses.
+- **Un manque de la console trouvé en chemin** : une adresse existante ne pouvait pas changer ses événements. Avec une seule adresse
+  permise, un Solo aurait dû la supprimer et changer de secret pour cocher celui-ci.
+
+Reste l'essai réel : une réponse tapée sur un vrai téléphone relié, l'espace d'essai n'étant pas en coexistence.
+
 ## 2026-12-31 : « En attente », le statut comme critère d'un scénario, et Team performance
 
 Cadrage `docs/superpowers/specs/2026-12-31-team-performance-en-attente-design.md`, plan

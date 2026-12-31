@@ -11364,6 +11364,7 @@
                         "type": "string",
                         "enum": [
                           "message.received",
+                          "message.sent_from_phone",
                           "message.delivered",
                           "message.read",
                           "message.failed",
@@ -11382,6 +11383,7 @@
                         "type": "string",
                         "enum": [
                           "message.received",
+                          "message.sent_from_phone",
                           "message.delivered",
                           "message.read",
                           "message.failed",
@@ -11508,12 +11510,13 @@
                   },
                   "types": {
                     "minItems": 1,
-                    "maxItems": 10,
+                    "maxItems": 11,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "message.received",
+                        "message.sent_from_phone",
                         "message.delivered",
                         "message.read",
                         "message.failed",
@@ -11644,7 +11647,7 @@
             }
           },
           "402": {
-            "description": "Error: plan_limit_reached.",
+            "description": "Error: plan_limit_reached, plan_feature_unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11929,12 +11932,13 @@
                   },
                   "types": {
                     "minItems": 1,
-                    "maxItems": 10,
+                    "maxItems": 11,
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
                         "message.received",
+                        "message.sent_from_phone",
                         "message.delivered",
                         "message.read",
                         "message.failed",
@@ -12052,7 +12056,7 @@
             }
           },
           "402": {
-            "description": "Error: plan_limit_reached.",
+            "description": "Error: plan_limit_reached, plan_feature_unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13733,6 +13737,174 @@
                       "transcription",
                       "button",
                       "referral"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "created_at",
+                  "workspace_id",
+                  "data"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "description": "Acknowledged. Anything else is retried for 24 hours."
+          }
+        }
+      }
+    },
+    "message.sent_from_phone": {
+      "post": {
+        "summary": "Someone on your side replied from the WhatsApp Business app on their phone (numbers kept in the app, also called coexistence). The app’s automatic greeting and away messages come in the same form. From the Solo plan; subscribe to it explicitly.",
+        "description": "Sent to every webhook endpoint subscribed to this type. Signed per Standard Webhooks.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "webhook-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The event id (evt_…), stable across retries."
+          },
+          {
+            "name": "webhook-timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Unix time in seconds; reject a timestamp more than 5 minutes away."
+          },
+          {
+            "name": "webhook-signature",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "v1,<base64 HMAC-SHA256 of id.timestamp.body>, keyed with the base64-decoded part of the secret after whsec_; during a rotation, two signatures separated by a space."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "evt_ followed by 32 hex characters; stable across retries and replays. Also sent in webhook-id."
+                  },
+                  "type": {
+                    "type": "string",
+                    "const": "message.sent_from_phone"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "ISO 8601 date-time"
+                  },
+                  "workspace_id": {
+                    "type": "string",
+                    "description": "The workspace (tenant) ID."
+                  },
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "contact": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "external_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "opted_out": {
+                            "type": "object",
+                            "properties": {
+                              "whatsapp": {
+                                "type": "boolean"
+                              },
+                              "rcs": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "whatsapp",
+                              "rcs"
+                            ]
+                          },
+                          "conversation_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "phone",
+                          "name",
+                          "external_id",
+                          "opted_out",
+                          "conversation_url"
+                        ]
+                      },
+                      "conversation_id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "channel": {
+                        "type": "string",
+                        "const": "whatsapp"
+                      },
+                      "message_id": {
+                        "type": "string"
+                      },
+                      "message_type": {
+                        "type": "string",
+                        "description": "Meta’s message type: text, image, audio, document…"
+                      },
+                      "text": {
+                        "description": "The text, or the caption of a media; null otherwise. The media itself is not sent.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "contact",
+                      "conversation_id",
+                      "channel",
+                      "message_id",
+                      "message_type",
+                      "text"
                     ]
                   }
                 },

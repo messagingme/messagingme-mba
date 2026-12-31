@@ -17,6 +17,9 @@ import type { Canal } from '../../web/lib/partage/canaux';
 /** Les types qu'une adresse peut cocher : un par signal déjà câblé. */
 export const TYPES_ABONNABLES = [
   'message.received',
+  // La réponse que la personne tape sur son téléphone (coexistence), à partir du Solo. Pas un signal : elle naît de l'écho
+  // de Meta (`src/webhooks/echos-coexistence.ts`) et part à la distribution d'espace (`./reponse-telephone.ts`).
+  'message.sent_from_phone',
   'message.delivered',
   'message.read',
   'message.failed',
@@ -35,6 +38,15 @@ export type TypeAbonnable = (typeof TYPES_ABONNABLES)[number];
 
 /** Une action de l'agent IA vers l'application du client : décochée par défaut, on s'y abonne exprès. */
 export const TYPE_ACTION_AGENT = 'agent.action' satisfies TypeAbonnable;
+
+/** La réponse tapée sur le téléphone, dans l'application WhatsApp Business. */
+export const TYPE_REPONSE_TELEPHONE = 'message.sent_from_phone' satisfies TypeAbonnable;
+
+/**
+ * Les types qu'une adresse ne peut cocher qu'à partir du Solo (décision de Julien du 2026-12-31). La porte est la fonction
+ * `console` de la grille, comme la publicité d'un message (`pubOuverte`).
+ */
+export const TYPES_DU_SOLO: ReadonlySet<TypeAbonnable> = new Set([TYPE_REPONSE_TELEPHONE]);
 
 /** Le statut d'un modèle tranché par Meta : un événement d'ESPACE, sans contact. */
 export const TYPE_STATUT_MODELE = 'template.status_changed' satisfies TypeAbonnable;
@@ -72,8 +84,8 @@ export const TYPE_DU_SIGNAL: Readonly<Record<NomEvenement, TypeAbonnable>> = {
  */
 export const TYPES_DECOCHES_PAR_DEFAUT: ReadonlySet<TypeAbonnable> = new Set([
   'message.delivered', 'message.read', 'message.failed',
-  // Une application qui ne connaît pas les actions de l'agent ne doit pas en recevoir sans les avoir demandées.
-  'agent.action',
+  // Une application qui ne les connaît pas ne doit pas en recevoir sans les avoir demandées.
+  'agent.action', 'message.sent_from_phone',
 ]);
 
 /** Le préfixe d'un identifiant d'événement : `evt_` puis l'identifiant stable du signal (32 caractères hexadécimaux). */
@@ -220,6 +232,7 @@ export function enveloppe(o: { id: string; type: TypeEvenement; le: string; tena
 /** Les champs de `data`, par type : la documentation publique les liste, et un test tient la parité. */
 export const CHAMPS_DU_TYPE: Readonly<Record<TypeEvenement, readonly string[]>> = {
   'message.received': ['contact', 'channel', 'message_id', 'message_type', 'text', 'transcription', 'button', 'referral'],
+  'message.sent_from_phone': ['contact', 'conversation_id', 'channel', 'message_id', 'message_type', 'text'],
   'message.delivered': ['contact', 'channel', 'message_id', 'origin', 'send_id'],
   'message.read': ['contact', 'channel', 'message_id', 'origin', 'send_id'],
   'message.failed': ['contact', 'channel', 'message_id', 'origin', 'send_id', 'reason', 'meta_code'],
@@ -257,6 +270,15 @@ export function donneesStatutModele(s: StatutModeleRecu): Record<string, unknown
 /** Le contenu de l'événement d'essai : aucune donnée de contact. */
 export function donneesEssai(): Record<string, unknown> {
   return { message: 'Événement d’essai envoyé depuis Messaging Me.' };
+}
+
+/** Le contenu de `message.sent_from_phone`. Le seul constructeur, comme pour les actions : le contrat OpenAPI le relit. */
+export function donneesReponseTelephone(
+  m: { contact: ContactPublic; conversationId: string | null; messageId: string; type: string; texte: string | null },
+): Record<string, unknown> {
+  return {
+    contact: m.contact, conversation_id: m.conversationId, channel: 'whatsapp', message_id: m.messageId, message_type: m.type, text: m.texte,
+  };
 }
 
 /** Ce qu'une action de l'agent fait partir (`src/agent/actions.ts`), avant d'être figé dans l'enveloppe. */

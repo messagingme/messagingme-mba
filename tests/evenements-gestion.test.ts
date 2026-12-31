@@ -25,6 +25,8 @@ function banc(o: {
   revoquee?: boolean;
   /** La ligne est un abonnement d'IA (0395). */
   ia?: boolean;
+  /** L'offre comprend-elle les événements du Solo ? */
+  solo?: boolean;
 } = {}) {
   const ecrits: Array<{ secretChiffre: string; types: readonly string[]; autorisation: string | null }> = [];
   /** L'autorisation que chaque modification passe au magasin (lot D de l'audit). */
@@ -32,6 +34,7 @@ function banc(o: {
   const essais: unknown[] = [];
   const jobs: unknown[] = [];
   let invalide = 0;
+  let lecturesOffre = 0;
   const deps: DepsGestionEvenements = {
     adresses: {
       lister: async () => [],
@@ -59,6 +62,7 @@ function banc(o: {
       rejouerEchecs: async () => [],
     },
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
+    typesDuSoloOuverts: async () => { lecturesOffre += 1; return o.solo ?? false; },
     chiffrementPret: true,
     chiffrer: (c) => `chiffre:${c}`,
     dechiffrer: (c) => c.replace(/^chiffre:/, ''),
@@ -67,7 +71,7 @@ function banc(o: {
     enfiler: async (j) => { jobs.push(j); },
     invaliderCache: () => { invalide += 1; },
   };
-  return { deps, ecrits, modifs, essais, jobs, invalide: () => invalide };
+  return { deps, ecrits, modifs, essais, jobs, invalide: () => invalide, lecturesOffre: () => lecturesOffre };
 }
 
 describe('créer une adresse', () => {
@@ -124,6 +128,25 @@ describe('créer une adresse', () => {
     expect((await creerAdresse(banc({ actives: 7, limite: null }).deps, T, { url: URL_OK }, null)).ok).toBe(true);
   });
 
+  it('🔴 la réponse du téléphone est réservée au Solo : 402 qui dit ce qui manque et où changer d’offre, rien d’écrit ; un Solo l’obtient', async () => {
+    const types = ['message.received', 'message.sent_from_phone'];
+    const free = banc();
+    const r = await creerAdresse(free.deps, T, { url: URL_OK, types }, null);
+    expect(r).toMatchObject({ ok: false, statut: 402, details: { code: 'plan_feature_unavailable', upgradeUrl: expect.stringContaining('/offre') } });
+    if (!r.ok) expect(r.erreur).toMatch(/message\.sent_from_phone\)\. Passez en /);
+    expect(free.ecrits).toEqual([]);
+    const solo = banc({ solo: true });
+    expect((await creerAdresse(solo.deps, T, { url: URL_OK, types }, null)).ok).toBe(true);
+    expect(solo.ecrits[0]!.types).toEqual(types);
+  });
+
+  it('sans ce type, l’offre n’est pas relue, et il n’est jamais coché d’office', async () => {
+    const b = banc();
+    await creerAdresse(b.deps, T, { url: URL_OK }, null);
+    expect(b.lecturesOffre()).toBe(0);
+    expect(TYPES_PAR_DEFAUT).not.toContain('message.sent_from_phone');
+  });
+
   it('une saisie hors contrat est refusée (clé inconnue, type inconnu, doublon)', async () => {
     for (const s of [{ url: URL_OK, tenantId: T }, { url: URL_OK, types: ['message.sent'] }, { url: URL_OK, types: ['link.clicked', 'link.clicked'] }]) {
       expect(await creerAdresse(banc().deps, T, s, null)).toMatchObject({ ok: false, statut: 400 });
@@ -136,6 +159,15 @@ describe('modifier, faire tourner, essayer, rejouer', () => {
     const b = banc({ adresse: vue({ active: false }), actives: 1, limite: 1 });
     expect(await modifierAdresse(b.deps, T, A, { active: true }, null)).toMatchObject({ ok: false, statut: 402 });
     expect((await modifierAdresse(banc({ actives: 1, limite: 1 }).deps, T, A, { types: ['link.clicked'] }, null)).ok).toBe(true);
+  });
+
+  it('🔴 ajouter la réponse du téléphone en Free : 402 ; revenu en Free, on modifie encore l’adresse qui la porte', async () => {
+    const types = ['message.received', 'message.sent_from_phone'];
+    expect(await modifierAdresse(banc().deps, T, A, { types }, null)).toMatchObject({ ok: false, statut: 402, details: { code: 'plan_feature_unavailable' } });
+    expect((await modifierAdresse(banc({ solo: true }).deps, T, A, { types }, null)).ok).toBe(true);
+    const portee = banc({ adresse: vue({ types }) });
+    expect((await modifierAdresse(portee.deps, T, A, { types: ['message.sent_from_phone'] }, null)).ok).toBe(true);
+    expect((await modifierAdresse(portee.deps, T, A, { description: 'Mon CRM' }, null)).ok).toBe(true);
   });
 
   it('🔴 lot D de l’audit : une réactivation passe l’autorisation au magasin, et refuse en 403 si l’application vient d’être révoquée', async () => {

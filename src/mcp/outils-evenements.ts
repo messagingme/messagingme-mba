@@ -42,8 +42,11 @@ export const OUTILS_EVENEMENTS: OutilMcp[] = [
       + 'by POST, signed in the Standard Webhooks format (message received, link clicked, unsubscribe, conversation '
       + 'analyzed...), and will retry them for 24 hours as long as it does not answer 2xx. Returns the endpoint and its '
       + 'secret (whsec_...), shown ONLY ONCE: it belongs in an environment variable of the application (never in the '
-      + 'code), to verify the webhook-signature header. Without types given: all, except delivery receipts and AI agent '
-      + 'actions (agent.action). From the Solo plan, message.received also carries the Click-to-WhatsApp ad that brought '
+      + 'code), to verify the webhook-signature header. Without types given: all, except delivery receipts, AI agent '
+      + 'actions (agent.action) and message.sent_from_phone. The latter tells the application that a person on the team '
+      + 'replied to a customer from the WhatsApp Business app on their phone, so that it does not answer a second time; it '
+      + 'must be asked for explicitly and starts with the Solo plan (refusal plan_feature_unavailable). From the Solo plan, '
+      + 'message.received also carries the Click-to-WhatsApp ad that brought '
       + 'the message (data.referral, null otherwise). The limit of active endpoints depends on the plan (refusal plan_limit_reached). The '
       + 'endpoint stays tied to this connection of the assistant: an administrator who revokes this connection in the '
       + 'console (Authorized applications) pauses it, and the application stops receiving events.',

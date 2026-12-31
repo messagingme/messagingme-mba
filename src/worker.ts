@@ -131,6 +131,7 @@ import { PgSignauxStore } from './signaux/store.pg';
 import { TOUTES_POUSSABLES, completerSignal } from './signaux/completer';
 import { creerPuitsSignauxMeta, signalAnalyse } from './signaux/emetteur';
 import { FILE_SIGNAUX_BATCH, POUSSABLE_BATCH, pousserVersBatch } from './signaux/batch';
+import { creerEnvoiReponseTelephone } from './evenements/reponse-telephone';
 import { FILE_EVENEMENTS_DISTRIBUTION, creerTravailDistribution, distribuerEvenementEspace, type DepsDistributionEspace } from './evenements/distribution';
 import { FILE_EVENEMENTS_ENVOI, appelProduction, creerTravailEnvoi } from './evenements/envoi';
 import { PgAbonnementsIaStore } from './evenements/abonnements-ia.pg';
@@ -373,6 +374,20 @@ export async function demarrerWorker(): Promise<void> {
     creerEnvois: (lignes) => envoisEvenements.creer(lignes),
     enfiler: (job, priority) => queue.enqueue(FILE_EVENEMENTS_ENVOI, job, { groupId: job.tenantId, priority }),
   };
+  // Ce que les webhooks ouvrent au Solo (la publicité d'un message, la réponse tapée sur le téléphone) suit la console, qui s'y
+  // ouvre aussi : pas de fonction à elles, comme Klaviyo et Calendly.
+  const webhooksDuSolo = async (t: string) => (await offres.offreDe(t)).droits.fonctions.has('console');
+  const signauxStore = new PgSignauxStore(pool);
+  // La réponse que la personne tape sur son téléphone (coexistence), vers l'application du client : `message.sent_from_phone`.
+  const envoyerReponseTelephone = creerEnvoiReponseTelephone({
+    distribution: depsDistributionEspace,
+    ouverte: webhooksDuSolo,
+    fiche: async (t, waId) => {
+      const f = await signauxStore.ficheParWaId(t, waId);
+      return f === null ? null : contactPublic(f);
+    },
+    conversationId: (t, waId) => envoisEvenements.conversationDuContact(t, waId),
+  });
   // Les appels captés par le pont du code (lot 3a) : le worker ne fait que les purger (balayage de rétention).
   const numerosFournisStore = new PgNumerosFournisStore(pool);
   // La médiathèque : le worker n'en fait que purger les fichiers supprimés (rétention générale), objet au bucket compris.
@@ -1059,6 +1074,7 @@ export async function demarrerWorker(): Promise<void> {
         ficheDuDestinataire: (t, w) => contactStore.upsertFromInbound(t, w, null),
         inbox: inboxStore,
         reprendreLaMain: (t, w, par) => fil.reprendreLaMain(t, w, par),
+        prevenirApplication: envoyerReponseTelephone,
       },
       /**
        * Meta coupe la coexistence d'un numéro (`account_update`, `src/webhooks/coupures-coexistence.ts`) : le numéro délié et
@@ -1501,7 +1517,6 @@ export async function demarrerWorker(): Promise<void> {
    * Les deux options de concurrence vont ensemble ; deux en vol restent loin des 300 mises à jour par seconde
    * que Batch accepte.
    */
-  const signauxStore = new PgSignauxStore(pool);
   await queue.work(FILE_SIGNAUX_BATCH, creerTravailSignauxBatch({
     reglage: async (t) => {
       const s = await integrationBatch.secrets(t);
@@ -1566,7 +1581,7 @@ export async function demarrerWorker(): Promise<void> {
     completer: (t, s) => completerSignal(signauxStore, t, s, TOUTES_POUSSABLES),
     messageRecu: (t, m) => envoisEvenements.messageRecu(t, m),
     // La console s'ouvre au Solo : la publicité d'un message n'a pas de fonction à elle, comme Klaviyo et Calendly.
-    pubOuverte: async (t) => (await offres.offreDe(t)).droits.fonctions.has('console'),
+    pubOuverte: webhooksDuSolo,
     limiteAbonnementsIa,
     membreGele,
     messagePourIa: (t, m) => envoisEvenements.messagePourIa(t, m),

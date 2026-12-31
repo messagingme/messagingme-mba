@@ -188,12 +188,12 @@ export function phraseLimite(limite: NomLimite, max: number, contexte: ContexteL
   return `Limite de votre offre atteinte : ${LIBELLE_LIMITE[limite](max, contexte)}. ${suite} : ${adresseOffre()}`;
 }
 
-export function corpsRefusFonction(fonction: Fonction): { error: string; code: 'plan_feature_unavailable'; fonction: Fonction; upgradeUrl: string } {
+export function corpsRefusFonction(fonction: Fonction, quoi: string = LIBELLE_FONCTION[fonction]): { error: string; code: 'plan_feature_unavailable'; fonction: Fonction; upgradeUrl: string } {
   // L'offre la moins chère qui ouvre la fonction : le CRM n'est qu'en Entreprise, « passez en Pro » y serait faux.
   // La console et l'Inbox s'ouvrent au Solo quand il est en vente (spec du 2026-12-16), au Pro sinon.
   const o = offresProposables().find((x) => DROITS[x].fonctions.has(fonction)) ?? 'pro';
   return {
-    error: `Votre offre ne comprend pas ${LIBELLE_FONCTION[fonction]}. Passez en ${nomPropose(o)} : ${adresseOffre()}`,
+    error: `Votre offre ne comprend pas ${quoi}. Passez en ${nomPropose(o)} : ${adresseOffre()}`,
     code: 'plan_feature_unavailable',
     fonction,
     upgradeUrl: adresseOffre(),
@@ -202,10 +202,11 @@ export function corpsRefusFonction(fonction: Fonction): { error: string; code: '
 
 /**
  * Le même refus, en `Refus` d'une fonction partagée entre la route et l'outil MCP (`src/lib/issue.ts`) : la route le
- * traduit en 402 avec le corps de `corpsRefusFonction`, l'outil en refus lisible avec la même phrase (lot 6, B2a).
+ * traduit en 402 avec le corps de `corpsRefusFonction`, l'outil en refus lisible avec la même phrase (lot 6, B2a). `quoi`
+ * nomme ce qui est refusé quand la fonction de la grille en couvre plusieurs : « la console complète » n'y dirait rien.
  */
-export function refusFonction(fonction: Fonction): Refus {
-  const c = corpsRefusFonction(fonction);
+export function refusFonction(fonction: Fonction, quoi?: string): Refus {
+  const c = corpsRefusFonction(fonction, quoi);
   return refus(STATUT_REFUS_OFFRE, c.error, { code: c.code, fonction: c.fonction, upgradeUrl: c.upgradeUrl });
 }
 

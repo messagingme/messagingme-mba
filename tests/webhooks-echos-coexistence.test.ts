@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { lireLesEchosCoexistence, traiterEchosCoexistence, type DepsEchosCoexistence } from '../src/webhooks/echos-coexistence';
 import { lireLesBascules } from '../src/webhooks/handover';
 import { ecarterLesNumerosDelies } from '../src/webhooks/numeros-delies';
+import type { ReponseTelephone } from '../src/evenements/reponse-telephone';
 
 /**
  * CE QUE LE MARCHAND TAPE DANS SON APPLICATION WHATSAPP BUSINESS (coexistence, lot 2, tâche 5 du plan
@@ -27,8 +28,10 @@ const payload = (...echos: Array<Record<string, unknown>>) => ({
 });
 const texte = (id: string, body: string) => ({ id, type: 'text', text: { body } });
 
-function banc(o: { dejaRecus?: string[]; inscrits?: string[]; plein?: boolean; gele?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string } = {}) {
+function banc(o: { dejaRecus?: string[]; inscrits?: string[]; plein?: boolean; gele?: boolean; reprise?: 'pris' | 'refuse'; ecritureEnPanne?: string; envoiEnPanne?: boolean } = {}) {
   const vu: string[] = [];
+  /** Ce qui part vers l'application du client, à part : les cas d'avant décrivent l'Inbox. */
+  const envoyes: ReponseTelephone[] = [];
   const deps: DepsEchosCoexistence = {
     dejaRecu: async (_t, id) => (o.dejaRecus ?? []).includes(id),
     espacesPleins: {
@@ -48,8 +51,12 @@ function banc(o: { dejaRecus?: string[]; inscrits?: string[]; plein?: boolean; g
       },
     },
     reprendreLaMain: async (t, w, par) => { vu.push(`reprise:${t}:${w}:${JSON.stringify(par)}`); return o.reprise ?? 'pris'; },
+    prevenirApplication: async (_t, m) => {
+      envoyes.push(m);
+      if (o.envoiEnPanne) throw new Error('base indisponible');
+    },
   };
-  return { deps, vu };
+  return { deps, vu, envoyes };
 }
 const espaceDe = async (pn: string) => (pn === NUMERO ? 't1' : null);
 const traiter = async (p: unknown, deps: DepsEchosCoexistence) => traiterEchosCoexistence(await lireLesEchosCoexistence(p, espaceDe), deps);
@@ -131,6 +138,43 @@ describe('les échos de l’application WhatsApp Business', () => {
     const { deps, vu } = banc({ reprise: 'refuse' });
     await expect(traiter(payload(texte('wamid.A', 'Bonjour')), deps)).resolves.toBeUndefined();
     expect(vu.some((l) => l.startsWith('sortant'))).toBe(true);
+  });
+
+  it('🔴 la réponse part vers l’application du client, avec son texte et l’heure du téléphone', async () => {
+    const { deps, envoyes } = banc();
+    await traiter(payload(
+      texte('wamid.A', 'Votre chauffeur arrive'),
+      { id: 'wamid.I', type: 'image', image: { caption: 'Votre reçu', id: '1' } },
+      { id: 'wamid.D', type: 'document', document: { id: '2', filename: 'facture.pdf' } },
+    ), deps);
+    const le = '2025-02-12T00:43:44.000Z';
+    expect(envoyes).toEqual([
+      { waId: CLIENT, messageId: 'wamid.A', type: 'text', texte: 'Votre chauffeur arrive', le },
+      { waId: CLIENT, messageId: 'wamid.I', type: 'image', texte: 'Votre reçu', le },
+      // Jamais nos mentions entre crochets : l'application lit `message_type`.
+      { waId: CLIENT, messageId: 'wamid.D', type: 'document', texte: null, le },
+    ]);
+  });
+
+  it('🔴 rien ne part pour un écho déjà reçu, un espace plein, une modification, un retrait ou une réaction', async () => {
+    const deja = banc({ dejaRecus: ['wamid.A'] });
+    await traiter(payload(texte('wamid.A', 'x')), deja.deps);
+    const plein = banc({ plein: true });
+    await traiter(payload(texte('wamid.A', 'x')), plein.deps);
+    const autres = banc({ inscrits: ['wamid.X'] });
+    await traiter(payload(
+      { id: 'wamid.R', type: 'revoke', revoke: { original_message_id: 'wamid.X' } },
+      { id: 'wamid.E', type: 'edit', edit: { original_message_id: 'wamid.X', message: { type: 'text', text: { body: 'corrigé' } } } },
+      { id: 'wamid.Q', type: 'reaction', reaction: { message_id: 'wamid.X', emoji: '👍' } },
+    ), autres.deps);
+    expect([...deja.envoyes, ...plein.envoyes, ...autres.envoyes]).toEqual([]);
+  });
+
+  it('🔴 un envoi en panne ne retient ni le message, ni la remise du fil, ni l’écho suivant', async () => {
+    const { deps, vu } = banc({ envoiEnPanne: true });
+    await traiter(payload(texte('wamid.A', 'un'), texte('wamid.B', 'deux')), deps);
+    expect(vu.filter((l) => l.startsWith('sortant'))).toHaveLength(2);
+    expect(vu.filter((l) => l.startsWith('reprise'))).toHaveLength(2);
   });
 
   it('un écho en échec n’emporte pas les suivants du même payload', async () => {

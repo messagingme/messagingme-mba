@@ -25,6 +25,7 @@ function deps(o: { limite?: number | null; couteuxAccepte?: boolean; revoquee?: 
   const gestion: DepsGestionEvenements = {
     ...mcpEvenementsInertes.evenements.gestion,
     limiteAdresses: async () => (o.limite === undefined ? null : o.limite),
+    typesDuSoloOuverts: async () => true,
   };
   gestion.adresses = {
     ...mcpEvenementsInertes.evenements.gestion.adresses,

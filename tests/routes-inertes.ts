@@ -1458,6 +1458,7 @@ export const mcpEvenementsInertes: Pick<DepsMcp, 'evenements' | 'webhooksEntrant
         rejouer: async () => null, rejouerEchecs: async () => [],
       },
       limiteAdresses: async () => null,
+      typesDuSoloOuverts: async () => true,
       chiffrementPret: true,
       chiffrer: neDevraitPasEtreAppelee('evenements.chiffrer'),
       dechiffrer: neDevraitPasEtreAppelee('evenements.dechiffrer'),

@@ -43,6 +43,7 @@ function useLibelles() {
   const t = useT();
   return {
     'message.received': t('Message reçu', 'Message received'),
+    'message.sent_from_phone': t('Réponse depuis votre téléphone', 'Reply from your phone'),
     'message.delivered': t('Message livré', 'Message delivered'),
     'message.read': t('Message lu', 'Message read'),
     'message.failed': t('Message en échec', 'Message failed'),
@@ -106,13 +107,16 @@ function WebhooksSortants({ session }: { session: Session }) {
     }
   }
 
-  async function agir(geste: () => Promise<unknown>) {
+  /** Rend `false` quand le geste a échoué, son erreur affichée. */
+  async function agir(geste: () => Promise<unknown>): Promise<boolean> {
     setErreur(null);
     try {
       await geste();
       await charger();
+      return true;
     } catch (err) {
       setErreur(err instanceof Error ? err.message : t('Une erreur est survenue', 'Something went wrong'));
+      return false;
     }
   }
 
@@ -140,18 +144,7 @@ function WebhooksSortants({ session }: { session: Session }) {
         <div className="mb-3 text-sm font-medium text-ink-900">{t('Nouvelle adresse', 'New address')}</div>
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://app.exemple.fr/webhooks/whatsapp" className={inputCls} data-testid="evt-url" />
         <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('Description (facultative)', 'Description (optional)')} className={`${inputCls} mt-2`} maxLength={200} />
-        <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
-          {(liste?.types ?? []).map((ty) => (
-            <label key={ty} className="flex items-center gap-2 text-sm text-ink-900">
-              <input
-                type="checkbox" checked={types.has(ty)} className="h-4 w-4 rounded-controle border-ink-300" data-testid={`evt-type-${ty}`}
-                onChange={() => setTypes((avant) => { const s = new Set(avant); if (s.has(ty)) s.delete(ty); else s.add(ty); return s; })}
-              />
-              <span>{libelles[ty] ?? ty}</span>
-              <span className="font-mono text-xs text-ink-500">{ty}</span>
-            </label>
-          ))}
-        </div>
+        <GrilleTypes types={liste?.types ?? []} coches={types} libelles={libelles} changer={setTypes} testid="evt-type" />
         <Bouton enCours={occupe} className="mt-3" data-testid="evt-creer"
           disabled={occupe || plafond || !url.trim().startsWith('https://') || types.size === 0 || liste?.chiffrementPret === false}
           onClick={() => { void creer(); }}
@@ -178,7 +171,7 @@ function WebhooksSortants({ session }: { session: Session }) {
           {liste.adresses.map((a) => (
             <div key={a.id} data-testid={TESTID_CSM.adresseSortante(a.id)}>
               <CarteAdresse
-                adresse={a} tenantId={session.tenantId} ouvert={ouvert === a.id} libelles={libelles}
+                adresse={a} tenantId={session.tenantId} ouvert={ouvert === a.id} libelles={libelles} typesDisponibles={liste.types}
                 basculer={() => setOuvert((o) => (o === a.id ? null : a.id))}
                 agir={agir}
                 montrerSecret={(valeur) => setSecret({ titre: t('Nouveau secret', 'New secret'), valeur })}
@@ -208,13 +201,34 @@ function WebhooksSortants({ session }: { session: Session }) {
   );
 }
 
-function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, montrerSecret, confirmer }: {
+/** Les événements à cocher, à la création d'une adresse comme sur sa carte. */
+function GrilleTypes({ types, coches, libelles, changer, testid }: {
+  types: readonly string[]; coches: ReadonlySet<string>; libelles: Record<string, string>; changer: (s: Set<string>) => void; testid: string;
+}) {
+  return (
+    <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+      {types.map((ty) => (
+        <label key={ty} className="flex items-center gap-2 text-sm text-ink-900">
+          <input
+            type="checkbox" checked={coches.has(ty)} className="h-4 w-4 rounded-controle border-ink-300" data-testid={`${testid}-${ty}`}
+            onChange={() => { const s = new Set(coches); if (s.has(ty)) s.delete(ty); else s.add(ty); changer(s); }}
+          />
+          <span>{libelles[ty] ?? ty}</span>
+          <span className="font-mono text-xs text-ink-500">{ty}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, typesDisponibles, basculer, agir, montrerSecret, confirmer }: {
   adresse: AdresseEvenements;
   tenantId: string;
   ouvert: boolean;
   libelles: Record<string, string>;
+  typesDisponibles: readonly string[];
   basculer: () => void;
-  agir: (geste: () => Promise<unknown>) => Promise<void>;
+  agir: (geste: () => Promise<unknown>) => Promise<boolean>;
   montrerSecret: (valeur: string) => void;
   confirmer: ReturnType<typeof useConfirmation>;
 }) {
@@ -222,6 +236,9 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
   const { locale } = useLocale();
   const [essai, setEssai] = useState<{ livre: boolean; code: number | null; reponse: string } | null>(null);
   const [essaiEnCours, setEssaiEnCours] = useState(false);
+  // Les événements en cours de modification, `null` quand la grille est fermée.
+  const [typesModifies, setTypesModifies] = useState<Set<string> | null>(null);
+  const [enregistre, setEnregistre] = useState(false);
   const fmt = (iso: string) => `${formatDate(iso, locale, { day: '2-digit', month: '2-digit', year: '2-digit' })} ${hourMin(iso, locale)}`;
 
   async function essayer() {
@@ -229,6 +246,14 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
     setEssai(null);
     await agir(async () => setEssai(await essaiAdresseEvenements(tenantId, a.id)));
     setEssaiEnCours(false);
+  }
+
+  // Une offre à une seule adresse ne pourrait sinon changer ses événements qu'en la supprimant, donc en changeant de secret.
+  async function enregistrerTypes(choix: ReadonlySet<string>) {
+    setEnregistre(true);
+    // Refusée par le serveur, la grille reste ouverte sur ce qui a été coché.
+    if (await agir(() => modifierAdresseEvenements(tenantId, a.id, { types: [...choix] }))) setTypesModifies(null);
+    setEnregistre(false);
   }
 
   async function tourner() {
@@ -279,6 +304,9 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
           <Bouton variante="secondaire" taille="petite" enCours={essaiEnCours} data-testid="evt-essai" onClick={() => { void essayer(); }}>
             {t('Envoyer un essai', 'Send a test')}
           </Bouton>
+          <Bouton variante="secondaire" taille="petite" data-testid="evt-modifier-types" onClick={() => setTypesModifies((m) => (m === null ? new Set(a.types) : null))}>
+            {t('Modifier les événements', 'Edit events')}
+          </Bouton>
           <Bouton variante="secondaire" taille="petite" onClick={() => { void agir(() => modifierAdresseEvenements(tenantId, a.id, { active: !a.active })); }}>
             {a.active ? t('Mettre en pause', 'Pause') : t('Réactiver', 'Resume')}
           </Bouton>
@@ -287,6 +315,17 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
           <Bouton variante="discret" taille="petite" data-testid={TESTID_CSM.adresseSortanteSupprimer(a.id)} onClick={() => { void supprimer(); }}>{t('Supprimer', 'Delete')}</Bouton>
         </div>
       </div>
+      {typesModifies !== null && (
+        <div className="border-t border-ink-100 px-5 pb-4" data-testid="evt-grille-types" {...{ [NON_ENREGISTRE]: 'oui' }}>
+          <GrilleTypes types={typesDisponibles} coches={typesModifies} libelles={libelles} changer={setTypesModifies} testid="evt-modif" />
+          <div className="mt-3 flex gap-2">
+            <Bouton taille="petite" enCours={enregistre} disabled={enregistre || typesModifies.size === 0} data-testid="evt-enregistrer-types" onClick={() => { void enregistrerTypes(typesModifies); }}>
+              {t('Enregistrer', 'Save')}
+            </Bouton>
+            <Bouton variante="discret" taille="petite" disabled={enregistre} onClick={() => setTypesModifies(null)}>{t('Annuler', 'Cancel')}</Bouton>
+          </div>
+        </div>
+      )}
       {essai && (
         <p className={`border-t border-ink-100 px-5 py-2 text-sm ${essai.livre ? 'text-succes-700' : 'text-danger-700'}`} data-testid="evt-essai-issue">
           {essai.livre
@@ -300,7 +339,7 @@ function CarteAdresse({ adresse: a, tenantId, ouvert, libelles, basculer, agir, 
 }
 
 function Journal({ tenantId, adresseId, libelles, agir }: {
-  tenantId: string; adresseId: string; libelles: Record<string, string>; agir: (geste: () => Promise<unknown>) => Promise<void>;
+  tenantId: string; adresseId: string; libelles: Record<string, string>; agir: (geste: () => Promise<unknown>) => Promise<boolean>;
 }) {
   const t = useT();
   const { locale } = useLocale();

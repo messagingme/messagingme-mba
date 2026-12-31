@@ -6,6 +6,7 @@ import type { EspacesPleins } from './espace-plein';
 import { journaliser } from '../lib/journal';
 import { auteurDeLEnvoi, type AuteurDuChangement } from '../inbox/evenements';
 import type { OrigineMessage } from '../inbox/origine';
+import type { ReponseTelephone } from '../evenements/reponse-telephone';
 
 /**
  * CE QUE LE MARCHAND TAPE DANS SON APPLICATION WHATSAPP BUSINESS (coexistence, lot 2, tâche 5 du plan
@@ -18,6 +19,9 @@ import type { OrigineMessage } from '../inbox/origine';
  * le texte du message déjà inscrit ; un retrait (`revoke`) ou une réaction sont journalisés, rien d'autre. Un inconnu devient une fiche qui compte dans la
  * limite de l'offre ; à la limite (la même porte que les entrants, `./espace-plein.ts`), rien n'est enregistré et les
  * administrateurs sont prévenus. Un média est enregistré sous sa légende ou son type entre crochets, sans téléchargement.
+ *
+ * Un message inscrit part enfin vers l'application du client qui s'y est abonnée (`message.sent_from_phone`, à partir du Solo) :
+ * 🔴 en DERNIER, pour qu'un échec, que la boucle capture message par message, ne retienne ni l'écriture ni la remise du fil.
  */
 
 /** Un écho du payload, avec l'espace de son numéro (`null` : numéro inconnu, ou aucun numéro lisible). */
@@ -44,6 +48,14 @@ export interface DepsEchosCoexistence {
   };
   /** Le fil à l'équipe, le contact retiré de la liste de l'agent de Meta s'il y est (`ControleDuFil.reprendreLaMain`). */
   reprendreLaMain(tenantId: string, waId: string, par: AuteurDuChangement): Promise<'pris' | 'refuse'>;
+  /** Le webhook `message.sent_from_phone` vers l'application du client (`creerEnvoiReponseTelephone`). */
+  prevenirApplication(tenantId: string, m: ReponseTelephone): Promise<unknown>;
+}
+
+/** L'instant de l'écho (`timestamp`, en secondes) ; à défaut, celui du traitement. */
+function instantDeLEcho(echo: Record<string, unknown>): string {
+  const s = Number(echo['timestamp']);
+  return new Date(Number.isInteger(s) && s > 0 && s < 1e11 ? s * 1000 : Date.now()).toISOString();
 }
 
 /** Les échos de l'application dans un payload, rattachés à leur espace par la lecture unique du job. */
@@ -123,10 +135,13 @@ async function traiterUnEcho({ tenantId, phoneNumberId, echo }: EchoCoexistence,
 
   await deps.ficheDuDestinataire(tenantId, waId);
   // Le texte simple, sinon la légende d'une image, un lieu, un message interactif ; sinon le type entre crochets.
-  const body = texteNonVide(asRecord(echo['text'])['body']) ?? texteDeLEcho(echo) ?? `[${type}]`;
-  await deps.inbox.recordOutboundByWaId(tenantId, waId, { body, messageId, type, origine: 'humain' });
+  const texte = texteNonVide(asRecord(echo['text'])['body']);
+  await deps.inbox.recordOutboundByWaId(tenantId, waId, { body: texte ?? texteDeLEcho(echo) ?? `[${type}]`, messageId, type, origine: 'humain' });
   // Après l'écriture : le message reste inscrit même si Meta refuse de retirer le contact de la liste de son agent.
   if ((await deps.reprendreLaMain(tenantId, waId, auteurDeLEnvoi('humain', null))) === 'refuse') {
     journaliser('warn', 'echo_application_reprise_refusee', { tenantId, messageId });
   }
+  // Le texte ou la légende du média, jamais nos mentions entre crochets : l'application du client lit `message_type`.
+  const texteEnvoye = texte ?? texteNonVide(asRecord(echo[type])['caption']) ?? null;
+  await deps.prevenirApplication(tenantId, { waId, messageId, type, texte: texteEnvoye, le: instantDeLEcho(echo) });
 }
