@@ -3951,6 +3951,11 @@ scénario, comment importer des contacts.
   console ou avec Claude), ce qui fait reprendre les campagnes (2026-12-15), sauf si Meta crée un nouveau compte : le client les relance alors lui-même. Le nom et la photo du numéro se règlent dans l'application, et Meta se paie par
   la carte : pas de ligne de crédit avec l'application. La bulle « Ce que ça change » de la carte de l'application
   (« Comment voulez-vous utiliser WhatsApp ? », 2026-11-17) le résume.
+- ⚠️ **Un client d'un pays que Meta exclut n'arrive pas dans Messaging Me** (2026-12-28) : Cuba, Iran, Corée du Nord, Syrie, et trois
+  régions d'Ukraine (Crimée, Donetsk, Louhansk). Son message reste dans l'application ; ni un agent IA, ni un scénario, ni un modèle,
+  ni une campagne ne l'atteint. On lui répond depuis l'application, et cette réponse s'affiche dans Messaging Me, sauf si l'espace a
+  atteint sa limite de contacts. Meta écrit que ces personnes ne reçoivent rien de sa plateforme ; que leurs messages n'arrivent pas a
+  été constaté sur des numéros syriens. La fiche d'aide et la FAQ le disent au client.
 - 📖 **Le guide pas à pas**, avec les écrans réels de la fenêtre de Meta (données masquées) : la fiche publique
   « Garder mon application WhatsApp Business » du centre d'aide.
 
