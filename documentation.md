@@ -7846,8 +7846,8 @@ n'est forgeable que par qui détient ce jeton. Si cette garde tombait, le filet 
   le détour d'une agence ; la parole d'un marchand et le catalogue sans vente s'y appliquent comme à tout refus d'offre.
   Chaque appel d'outil réussi d'un espace qui a un plafond du jour porte, à la suite de son résultat, la ligne des
   plafonds (`lignePlafondDuJour`) : la courte (les limites de la formule et le consommé du jour), puis la complète (avec
-  la remise à zéro et la formule qui en ouvre plus) dès 80 % du jour OU de l'heure (`SEUIL_LIGNE_COMPLETE_PCT`),
-  en annonçant, des deux, la limite qui refusera la première ; `get_account_status`,
+  la remise à zéro et la formule qui en ouvre plus) dès 80 % de l'heure, du jour OU du mois
+  (`SEUIL_LIGNE_COMPLETE_PCT`), en annonçant, des trois, la limite qui refusera la première ; `get_account_status`,
   `get_plan` et `get_setup_state` portent toujours la complète. À ce seuil, et là seulement, la complète demande à
   l'assistant de le dire à la personne, avec ce qui arrive à la limite. L'heure n'y entre (`EtatDuJour.consommeHeure`) que
   si c'est la limite de la grille qui borne l'espace : ni un réglage de `/ops`, ni ses 24 premières heures. Un refus garde sa propre phrase, sans cette ligne. Les
