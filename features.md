@@ -3633,7 +3633,14 @@ scénario, comment importer des contacts.
 - ✅ **« Qui répond au client »** (RC6, admins) : UN réglage décide qui répond à un nouveau contact, et à tout message
   que ni un scénario, ni un mot-clé, ni un membre de l'équipe ne tient. Cinq positions :
   - **L'agent de Meta (MBA)** : il répond, et lui seul reçoit ces contacts. Le choisir l'allume s'il est éteint.
-  - **Un agent IA** (on choisit lequel parmi les agents actifs) : il répond comme le ferait l'agent de Meta.
+  - **Un agent IA** (on choisit lequel parmi les agents actifs) : il répond comme le ferait l'agent de Meta. On choisit
+    aussi QUAND (2026-12-31) : « à toute heure », ou « seulement quand vous êtes fermés ». Dans ce second cas, pendant
+    les heures d'ouverture de l'espace (celles de Paramètres, qu'on voit et qu'on change sur place), les messages vont à
+    l'équipe, dans « À traiter », et y restent tant qu'elle n'a pas répondu (le délai de reprise ne les en sort pas) ;
+    fermé, l'agent répond. Un client que l'équipe n'a pas repris retrouve l'agent s'il réécrit une fois l'espace fermé,
+    passé le délai de reprise. L'agent qu'une campagne désigne pour ses réponses répond à toute
+    heure. Depuis Claude (`set_default_responder`), un agent garde le choix d'heures en vigueur ; il se règle dans la
+    console.
   - **Un scénario** (on choisit un scénario publié, et un délai en heures, 24 h par défaut, de 1 h à 30 jours) : il
     démarre au premier message, puis **au plus une fois par délai pour un même contact** ; entre-temps, les messages
     vont à l'équipe. Deux messages envoyés au même instant ne le font partir qu'une fois.
@@ -4373,16 +4380,31 @@ aussi tout faire depuis la console, sans Claude Code (2026-10-22, voir la carte 
   allumer, à compléter, en validation chez Meta, refusée ou bloquée par Meta, active, active avec une nouvelle version
   en validation), le délai du panier et « Ouvrir le scénario ». Au survol ou au focus d'une ligne, une bulle WhatsApp
   montre son message, les données remplacées par des exemples (Camille, #1002…) ; un clic sur la ligne ou sur
-  « Ouvrir le scénario » DÉPLIE son scénario sous la liste, sur la même page (2026-11-20 ; un seul à la fois, « Fermer »
-  le replie, Ctrl ou Cmd + clic l'ouvre dans un autre onglet, d'où l'éditeur ramène ici par « ← Retour aux
-  automations Shopify » ; de même sur la page HubSpot). Une automation qui n'a pas encore de ligne la reçoit à son
-  premier allumage, qui déplie son scénario sous la liste ; éteindre arrête ses parcours en cours. Le premier bloc, marqué « premier message », ne se supprime pas et
+  « Ouvrir le scénario » DÉPLIE son scénario en accordéon, juste sous sa ligne, sur la même page (sous la liste entière
+  du 2026-11-20 au 2026-12-31 ; un seul à la fois). Les lignes suivantes sont repoussées plus bas, et le cadre se
+  referme de trois endroits : le bouton « Fermer » de son bandeau, qui reste collé en haut pendant qu'on défile dans le
+  scénario, celui de son pied, et le lien de la ligne, devenu « Fermer le scénario ». Ctrl ou Cmd + clic l'ouvre dans un
+  autre onglet, d'où l'éditeur ramène ici par « ← Retour aux automations Shopify » ; de même sur les pages HubSpot et
+  WooCommerce. Une automation qui n'a pas encore de ligne la reçoit à son
+  premier allumage, qui déplie son scénario sous sa ligne ; éteindre arrête ses parcours en cours. Le premier bloc, marqué « premier message », ne se supprime pas et
   rien ne mène à lui ; il porte le message standard, que « Modifier ce template » (ou « Modifier », en bas à droite du message dans le
   bloc sur le canevas) retouche en gardant ses données Shopify, ou un autre template choisi ou écrit sur place (« Écrire un nouveau template »), et chaque variable se relie
   à une donnée Shopify dans le panneau du bloc. Un nouveau
   template publié prend la place de l'ancien à l'approbation de Meta, et l'ancien part jusque-là. Le template remplacé,
   s'il a été écrit depuis un bloc d'une automation, est supprimé chez Meta un quart d'heure après (plus tard si une
   campagne active s'en sert) ; jamais un template né au Builder général, qui peut servir ailleurs.
+  - **L'agent IA se crée sur place** (2026-12-31) : sur « Panier abandonné avec agent IA », « Créer un agent IA » (ou
+    « Créer un autre agent IA ») ouvre le dialogue « Simple » d'Agent IA dans l'accordéon de la ligne, sans quitter la
+    page ; « Toutes les options » y mène toujours. Dès que l'agent est actif, la relance qui n'avait pas encore de
+    scénario le reçoit, prêt et ÉTEINT (son message standard, le bouton « Vous avez une question ? » relié à cet agent),
+    et il s'affiche sous le dialogue : on le relit, puis on allume. Rien ne s'allume par ce geste, et une relance qui a
+    déjà son agent n'est pas touchée : le nouvel agent y est seulement proposé, « Changer d'agent » le pose.
+  - **« Agent IA sur les messages entrants »** (2026-12-31), la cinquième ligne : un interrupteur qui fait répondre un
+    agent IA aux messages que personne ne tient. Ce n'est pas une automation de la boutique : c'est le réglage « Qui
+    répond au client » de l'Accueil, lu et écrit d'ici, avec le même choix d'heures (« à toute heure » ou « seulement
+    quand vous êtes fermés »). Changer l'un change l'autre. Si un autre répondeur est en place (l'agent de Meta, un
+    scénario, votre application), la ligne le dit et allumer demande confirmation ; l'éteindre rend les messages à
+    l'équipe. Elle ne dépend ni de l'attestation ni de la pause de la boutique : elle répond à qui écrit.
   - En Free, sans console, tout passe par Claude Code (`get_shopify_state`, qui cherche aussi un produit, une collection
     ou une étiquette par son texte depuis le 2026-12-01, `disconnect_shopify`). Les deux chemins
     appliquent les mêmes règles ; le dernier geste gagne.
