@@ -55,6 +55,12 @@ lot.
   réponse de la personne affectée depuis la console. L'écran dira donc « non disponible » tant que les équipes ne répondent pas depuis la
   console et ne cliquent pas « Traité ».
 - **Le plugin est publié en 0.3.173** (run 53039169981). La console est poussée ensuite, en `829ea5724`.
+- **La documentation, puis un second déploiement pour l'aide** : fiches, pages d'aide du site et dictionnaires de la console poussés en
+  `5bb9e2664`, déployés par le run 53046647088 (`migration=aucune`), fini à 23 h 36. Un écran neuf régénère `src/aide/carte-console.ts`,
+  et le script qui charge les fiches sans déployer refuse dès que `src/aide` a bougé : restait le montage à la main ou un déploiement,
+  qui met aussi la carte en service. Le run a chargé 484 lignes d'aide, 0 retirée, et emporté le correctif d'une autre session
+  (`c30a7707b`), avec son accord écrit. Relu : workers en `5bb9e2664`, santé 200, 484 morceaux tous vectorisés, et le bot d'aide rend
+  la fiche neuve au premier rang sur « Comment suivre la performance de mon équipe ? ».
 - **Reste l'essai réel** sur l'espace d'essai.
 
 ## 2026-12-31 : le savoir-faire du CSM pour toute IA, lots 1 et 2 (construits, fermés)
