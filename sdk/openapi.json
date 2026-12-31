@@ -8122,14 +8122,14 @@
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 64,
-                                            "description": "A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays."
+                                            "description": "A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays, systeme:statut_conversation."
                                           },
                                           "operateur": {
                                             "type": "string",
-                                            "description": "By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of."
+                                            "description": "By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of; systeme:statut_conversation is, is_not (is: the conversation carries this status, among others)."
                                           },
                                           "valeur": {
-                                            "description": "The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false.",
+                                            "description": "The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code; for the conversation status, one of a_traiter, en_attente, traitee, urgente, signalee, archivee. Absent for empty, not_empty, is_true, is_false.",
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 1000
@@ -10428,14 +10428,14 @@
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 64,
-                                            "description": "A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays."
+                                            "description": "A field of the workspace, name, phone or bsuid, or a system field: systeme:dernier_message_recu, systeme:langue_detectee, systeme:pays, systeme:statut_conversation."
                                           },
                                           "operateur": {
                                             "type": "string",
-                                            "description": "By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of."
+                                            "description": "By field type, as in the console: text contains, not_contains, eq, not_empty, empty; number eq, neq, lt, lte, gt, gte, not_empty, empty; yes/no is_true, is_false; JSON not_empty, empty, contains; date and systeme:dernier_message_recu after, before, older_than, newer_than, not_empty, empty; systeme:langue_detectee is, is_not, not_empty, empty; systeme:pays is_one_of; systeme:statut_conversation is, is_not (is: the conversation carries this status, among others)."
                                           },
                                           "valeur": {
-                                            "description": "The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code. Absent for empty, not_empty, is_true, is_false.",
+                                            "description": "The value compared as written (a number for a number comparison); for before and after, now or YYYY-MM-DDTHH:MM in the workspace time zone; for a language, its two-letter code; for the conversation status, one of a_traiter, en_attente, traitee, urgente, signalee, archivee. Absent for empty, not_empty, is_true, is_false.",
                                             "type": "string",
                                             "minLength": 1,
                                             "maxLength": 1000

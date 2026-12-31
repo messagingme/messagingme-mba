@@ -115,7 +115,7 @@ An MCP tool is something Claude Code, Codex or ChatGPT does for you. An API endp
 
 |  | Free | Solo | Pro | Business | Enterprise |
 | --- | --- | --- | --- | --- | --- |
-| MCP tools | 148 | 252 | 252 | 317 | 347 |
+| MCP tools | 148 | 253 | 253 | 318 | 348 |
 | Setup and plan | 27 | 27 | 27 | 31 | 31 |
 | WhatsApp number | 12 | 12 | 12 | 12 | 12 |
 | AI agent | 23 | 42 | 42 | 42 | 42 |
@@ -138,7 +138,7 @@ An MCP tool is something Claude Code, Codex or ChatGPT does for you. An API endp
 | Email | 0 | 8 | 8 | 8 | 8 |
 | WhatsApp forms | 0 | 8 | 8 | 8 | 8 |
 | Automations | 0 | 4 | 4 | 4 | 4 |
-| Statistics | 2 | 11 | 11 | 16 | 16 |
+| Statistics | 2 | 12 | 12 | 17 | 17 |
 | API endpoints | 34 | 38 | 38 | 38 | 40 |
 | Contacts | 8 | 8 | 8 | 8 | 8 |
 | Messages | 2 | 2 | 2 | 2 | 3 |
@@ -317,7 +317,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, archived), by member, by group or by search, with each one’s contact. |
+| list_conversations | mcp:read | Conversations, most recently active first, over a period if needed, by folder (urgent, flagged, done, pending, archived), by member, by group or by search, with each one’s contact. |
 | get_conversation | mcp:read | Thread details, the member or group it is assigned to, and whether the 24 h window is open. |
 | get_messages | mcp:read | The last 50 messages of a thread, oldest first, and before to go further back, the emails of the conversation included; the received messages translated into any of the console languages on request, from the AI credit. |
 | wait_for_messages | mcp:read | Wait for the next customer message, 25 seconds at most, and get the new incoming messages with their conversation, without calling the list in a loop; the returned cursor is passed back unchanged, nothing lost and nothing twice. |
@@ -326,7 +326,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | control_conversation | mcp:write | Take over a thread, or hand it back to the automatic responder, which answers the next message. |
 | tag_conversation | mcp:write | Add tags to a thread’s contact. |
 | assign_conversation | mcp:write | Assign a thread to a member or a group, or release it. |
-| update_conversation | mcp:write | Archive, flag, mark urgent, done or read a conversation, as its buttons do. |
+| update_conversation | mcp:write | Archive, flag, mark urgent, done, pending or read a conversation, as its buttons do. |
 | transcribe_message | mcp:write OAuth connection required | Transcribe the voice message of a message, and translate it if needed; paid from the AI credit, once. |
 | get_message_media | mcp:read | See the photo a contact sent; any other file opens in the console. |
 | get_inbox_settings | mcp:read | Who can take a conversation from the shared pool, the delay before the automation takes it back, who can reassign, and what each role sees. |
@@ -608,6 +608,7 @@ Tools marked "OAuth connection required" act on behalf of a person: an API key d
 | get_error_stats | mcp:read | Meta errors on the campaign sends of the period, by code, with their breakdown by template and campaign. |
 | list_error_contacts | mcp:read | The contacts reached by one Meta error code on the period’s campaigns: the number, the campaign and Meta’s answer. |
 | get_team_performance | mcp:read | The team’s response and resolution times: median and 90th percentile, requests resolved and still open, per day and per member. |
+| get_assignment_performance | mcp:read | How each person handles the conversations assigned to them: assignments received, response and closing times, with and without the time on hold, what is in progress and on hold. |
 | get_roi_stats | mcp:read | The return of WhatsApp sends on the Shopify store: what the levers cost against the revenue they brought in, the ROI per source and the two cumulative curves. |
 | get_reachability_stats | mcp:read | The WhatsApp reachability of shipped Shopify orders: delivered, contact deleted, no number, invalid number, pending or no deliverable message. |
 | get_audit_log | mcp:read OAuth connection required | The workspace audit log: who did what and when, filterable by target, text, author or number. |

@@ -110,6 +110,7 @@ export const FORMULE_DES_OUTILS: Readonly<Record<NomOutilMcp, FormuleChoisie>> =
   "get_agent_usage": 'free',
   "get_ai_disclosure": 'free',
   "get_ai_stats": 'solo',
+  "get_assignment_performance": 'solo',
   "get_audit_log": 'solo',
   "get_billing": 'free',
   "get_business_hours": 'free',
