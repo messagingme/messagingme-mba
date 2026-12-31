@@ -61,6 +61,8 @@ for (const locale of ['fr', 'en'] as Locale[]) {
         return json({});
       });
       await communs(page);
+      // Le jour des chiffres de démo (`STATS_DEMO`) : la période de trente jours part d'aujourd'hui, et sans lui l'écran est vide.
+      await page.clock.setFixedTime(new Date('2026-10-21T10:00:00Z'));
       await page.goto('/dashboard');
       // 3. Le Performance Lab, pour lire les résultats.
       await capturer(page, CLE, 3, locale, undefined, 'haut', page.getByRole('link', { name: 'Performance Lab', exact: true }));

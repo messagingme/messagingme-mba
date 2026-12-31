@@ -14,14 +14,15 @@ const L = {
 const conv = (id: string, nom: string, apercu: string, heure: string, autres: Record<string, unknown> = {}) => ({
   id, waId: `336399801${id.slice(1).padStart(2, '0')}`, profileName: nom, lastPreview: apercu,
   lastMessageAt: `2026-10-21T${heure}:00Z`, controlOwner: 'app_human', unread: false, curseur: `2026-10-21T${heure}:00Z`,
-  signaleeMain: false, ...autres,
+  signaleeMain: false, enAttente: false, ...autres,
 });
 const CONVERSATIONS = [
   conv('c1', 'Léa Martin', 'La veste camel existe en 38 ?', '08:42', { unread: true }),
   conv('c3', 'Inès Petit', 'Je peux passer la retirer samedi ?', '08:15', { unread: true }),
   conv('c2', 'Hugo Bernard', 'Merci pour l’info, bonne journée !', '07:58'),
   conv('c5', 'Chloé Garnier', 'Le code AUTOMNE20 marche en boutique ?', '07:31'),
-  conv('c6', 'Nathan Roux', 'Parfait, à demain alors.', '06:50'),
+  // L'équipe a écrit en dernier et attend le client : la pastille et le dossier « En attente ».
+  conv('c6', 'Nathan Roux', 'Pouvez-vous nous envoyer une photo du ticket ?', '06:50', { enAttente: true }),
 ];
 const MESSAGES = [
   { id: 'm1', direction: 'out', type: 'template', body: 'Bonjour Léa 🍂 La collection d’automne est arrivée : -20 % avec le code AUTOMNE20.', buttonPayload: null, createdAt: '2026-10-20T09:00:00Z', status: 'read' },
@@ -54,7 +55,7 @@ for (const locale of ['fr', 'en'] as Locale[]) {
         // La charge, comme dans un vrai espace : les collaborateurs (y compris à zéro) et un groupe, sous « Non affecté ».
         if (/\/conversations\/counts/.test(url)) {
           return json({
-            tout: 5, aTraiter: 2, signalees: 0, archivees: 0, traitees: 3, nonAffectees: 2,
+            tout: 5, aTraiter: 2, urgentes: 0, enAttente: 1, signalees: 0, archivees: 0, traitees: 2, nonAffectees: 2,
             parMembre: [{ userId: 'u1', nom: 'Léa Martin', n: 2, nonLues: 0 }, { userId: 'u2', nom: 'Tom Lefèvre', n: 1, nonLues: 0 }],
             parGroupe: [{ groupeId: 'g1', nom: 'Support', n: 0, nonLues: 0 }],
           });
