@@ -158,7 +158,10 @@ describe('la requête qui alimente le balayage ramène bien ces fils', () => {
   /** La REQUÊTE seule, sans le commentaire qui la précède : un test qui lirait une phrase ne prouverait rien. */
   const bloc = (() => {
     const i = sql.indexOf('select tenant_id, wa_id, control_owner, control_changed_at');
-    return sql.slice(i, i + 800);
+    // Jusqu'à la FIN de la requête, pas une fenêtre de caractères : deux lots qui l'allongeaient chacun de son côté
+    // (l'agent « seulement quand vous êtes fermés », puis « En attente ») ont fait sortir `make_interval` des 800
+    // premiers caractères, et ce test a rougi sur une requête juste (2026-12-31).
+    return sql.slice(i, sql.indexOf('limit $1`', i));
   })();
 
   it('🔴 n’exclut plus inconditionnellement les fils de scénario', () => {
