@@ -122,10 +122,12 @@ const listeOu = (titre: string, elements: readonly string[], siVide: string): st
  * la mène elle-même (la méthode le dit) ; un niveau qui demande un terminal (créer l'application d'une boutique Shopify,
  * écrire le code des rappels) se monte avec Claude Code, et le CSM de la console le dit en le proposant.
  */
-function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne, vend: boolean): string {
+function ligneDeLaCompetence(competence: string, support: SupportDeLaConsigne, vend: boolean, sansPlugin = false): string {
   if (support === 'competence') return `- Ce niveau, la compétence \`${competence}\` le mène déjà : suivez-la.`;
   if (competence === 'mise-en-service') return '- Ce niveau est la mise en service de l’espace : menez-la comme la méthode le dit (plus haut).';
   // Une IA sans le plugin n'a ni la compétence ni, souvent, de terminal : elle le propose, sans le mener.
+  // Le plugin d'OpenAI n'embarque pas ces guides (`scripts/plugin/zip-openai.ts`) : la console, seule voie à dire.
+  if (support === 'outil' && sansPlugin) return '- Ce niveau ne se mène pas d’ici : il se monte dans la console Messaging Me. Dites-le en le proposant.';
   if (support === 'outil') {
     return `- Ce niveau se monte avec le plugin Messaging Me, dans un outil de code qui a un terminal (son guide « ${competence} ») :`
       + ' dites-le en le proposant ; il ne se mène pas d’ici.';
@@ -197,8 +199,9 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
     return [
       titre,
       '',
+      ...comprise,
       `- La solution : ${finie(n.solution)}`,
-      ligneDeLaCompetence(n.competence ?? '', support, vend),
+      ligneDeLaCompetence(n.competence ?? '', support, vend, formule !== undefined),
       // Son agence s'en charge : les gestes d'un terminal ne regardent pas la personne.
       ...(vend ? listeOu('Ce que la personne fait', n.gestesDeLaPersonne, 'rien d’autre que le oui') : []),
       ...listeOu('Ses limites', n.limites, 'aucune'),
@@ -209,6 +212,7 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
   return [
     titre,
     '',
+    ...comprise,
     `- La solution : ${finie(n.solution)}`,
     ...listeOu('Les prérequis, chacun vérifié par sa lecture', n.prerequis.map((p) => (voit === undefined || voit(p.verifiePar)
       ? `${p.quoi} (\`${p.verifiePar}\`)`
@@ -220,7 +224,7 @@ function sectionDuNiveau(n: Niveau, rang: number, support: SupportDeLaConsigne, 
     `- Le test : ${finie(n.test.comment)} Ses outils : ${enCode(n.test.outils)}.`,
     ...listeOu('Ses limites', n.limites, 'aucune'),
     `- Pour le retoucher seul : la fiche d’aide ${ficheDAide(n.fiche)}.`,
-    ...(n.competence === undefined ? [] : [ligneDeLaCompetence(n.competence, support, vend)]),
+    ...(n.competence === undefined ? [] : [ligneDeLaCompetence(n.competence, support, vend, formule !== undefined)]),
     ...(ce.length === 0 ? [] : ['- Ce qu’il pose :', ...sousListe(ce)]),
     ...(n.construction === undefined ? [] : ['- Pour le construire juste :', ...sousListe(n.construction)]),
     ...(n.recette === undefined ? [] : [
@@ -731,20 +735,32 @@ export function sujetsDuGuide(options: OptionsConsigne = {}): string[] {
 export interface OptionsDuGuide extends OptionsConsigne { voit?: OutilsVus; formule?: FormuleDeLEspace }
 
 /**
- * Nos formules, là où le texte libre d'une recette les nomme : le client d'un cas type (« une ostéopathe, en offre Pro »),
- * un geste (« à partir de l'offre Solo »). Les titres des niveaux, eux, ne les portent pas dans cette variante.
- * 🔴 `tests/mcp-guide.test.ts` relit chaque sujet rendu : une tournure neuve y échoue, et s'ajoute ici.
+ * Nos formules et nos mots de vente, là où le texte LIBRE d'une recette ou des règles les dit : chaque tournure, et ce
+ * qu'une IA d'OpenAI lit à sa place. Ce qu'une formule ouvre se dit sans la nommer, plutôt que de laisser croire que tout
+ * espace l'a. Les titres des niveaux, eux, ne portent pas d'offre dans cette variante.
+ * 🔴 `tests/mcp-guide.test.ts` relit chaque sujet rendu par le vrai serveur et refuse tout nom de formule nu : une
+ * tournure neuve y échoue, et s'ajoute ICI. Il refuse aussi une tournure de cette liste que plus aucun texte ne porte.
  */
+export const TOURNURES_SANS_FORMULE: ReadonlyArray<readonly [avant: string, apres: string]> = [
+  ['(en Pro, la carte Shopify de la console', '(quand la formule de l’espace ouvre la console, sa carte Shopify'],
+  ['se construit dans la console, en Pro ; en Free, seul le premier', 'se construit dans la console, quand la formule de l’espace l’ouvre ; sinon, seul le premier'],
+  ['remonte plus loin en Pro quand', 'remonte plus loin selon la formule de l’espace, quand'],
+  [', en Business et Entreprise.', ', quand la formule de l’espace les comprend.'],
+  [' (à partir de l’offre Solo)', ''],
+  ['Messaging Me, Free comprise, n’inclut ces frais', 'Messaging Me n’inclut ces frais'],
+  // § 5.1 : aucune invitation à recharger (`src/mcp/openai.ts`).
+  ['Recharger le crédit IA si le solde ne suffit pas : c’est un paiement, fait par la personne.', 'Si le crédit IA ne suffit pas, la personne le règle dans la console Messaging Me.'],
+  // L'outil qui lit l'offre n'est pas dans la liste d'une IA d'OpenAI (`OUTILS_DES_OFFRES`).
+  [' (`get_plan`)', ''],
+];
+
+/** Le client d'un cas type : « une ostéopathe, en offre Pro, », « un garage en Pro, », « une boutique, offre Pro, ». */
 const NOS_FORMULES = '(?:Free|Solo|Pro|Business|Entreprise)';
 function sansNosFormules(texte: string): string {
-  return texte
-    // Ce qu'une formule ouvre se dit sans la nommer, plutôt que de laisser croire que tout espace l'a.
-    .replace(new RegExp(`, en ${NOS_FORMULES}(?: et ${NOS_FORMULES})?(?=[.;,])`, 'g'), ', quand la formule de l’espace les comprend')
-    // L'outil qui lit l'offre n'est pas dans la liste d'une IA d'OpenAI (`OUTILS_DES_OFFRES`).
-    .replaceAll(' (`get_plan`)', '')
-    .replace(new RegExp(` \\(à partir de l’offre ${NOS_FORMULES}\\)`, 'g'), '')
+  return TOURNURES_SANS_FORMULE.reduce((t, [avant, apres]) => t.replaceAll(avant, apres), texte)
     .replace(new RegExp(`,? en offre ${NOS_FORMULES}\\b`, 'g'), '')
-    .replace(new RegExp(`, offre ${NOS_FORMULES}(?=[,. :])`, 'g'), '');
+    .replace(new RegExp(`, offre ${NOS_FORMULES}(?=[,. :])`, 'g'), '')
+    .replace(new RegExp(` en ${NOS_FORMULES}(?=,)`, 'g'), '');
 }
 
 /** La méthode, puis où lire le reste : la fiche, l'index des besoins, les outils du client. */
@@ -814,8 +830,9 @@ function reglesDuGuide(): string {
 /** Un sujet du guide, tel qu'une IA le lit ; `null` pour un sujet qu'il ne porte pas. */
 export function guidePourUneIa(sujet: string, options: OptionsDuGuide = {}): string | null {
   const texte = sujetDuGuide(sujet, options);
-  // Sans vente : chaque sujet passe par le même filtre, la méthode et les règles comprises.
-  return texte === null || options.formule === undefined ? texte : sansNosFormules(texte);
+  // Sans vente : chaque sujet passe par le même filtre, la méthode et les règles comprises. Sauf les tables des outils du
+  // client, qui nomment les offres des AUTRES éditeurs (« HubSpot, offre Free ») et aucune des nôtres.
+  return texte === null || options.formule === undefined || sujet.startsWith(SUJET_OUTILS) ? texte : sansNosFormules(texte);
 }
 
 function sujetDuGuide(sujet: string, options: OptionsDuGuide): string | null {

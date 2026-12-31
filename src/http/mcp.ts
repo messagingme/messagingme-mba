@@ -12,11 +12,12 @@ import type { Parole } from '../agences/parole';
 import { traiterPourUneAgence } from '../mcp/agence';
 import { METHODES_EVENEMENTS } from '../mcp/evenements';
 import { reponseDuMarchand } from '../mcp/marchand';
+import { NOM_DU_GUIDE } from '../mcp/guide';
 import { NOMS_OUTILS_AGENCE, type DepsAgenceMcp } from '../mcp/outils-agence';
 import { familleDeLaRequete } from '../auth/famille-appel';
 
 /** Les noms du catalogue, figé dans le code : seuls eux deviennent un motif de mesure. */
-const NOMS_OUTILS: ReadonlySet<string> = new Set([...OUTILS.map((o) => o.nom), ...NOMS_OUTILS_AGENCE]);
+const NOMS_OUTILS: ReadonlySet<string> = new Set([...OUTILS.map((o) => o.nom), NOM_DU_GUIDE, ...NOMS_OUTILS_AGENCE]);
 
 /** L'outil qu'appelle un message `tools/call`, s'il est du catalogue ; `null` pour tout autre message ou nom. */
 export function outilAppele(message: object): string | null {

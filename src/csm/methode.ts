@@ -134,9 +134,16 @@ export function methode(cible: CibleCsm = 'claude_code', vend = true, sansFormul
       '  ne la refaites pas. Les premiers scénarios passent par le catalogue, comme un projet.',
     ] : ia ? [
       `- **${M.brancher}** et **${M.prendre_en_main}** : menez l’étape que \`get_setup_state\` donne (\`etape_suivante\`),`,
-      '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un paiement, un code reçu par SMS) se fait sur',
-      '  son écran : donnez-lui le lien que l’outil rend, et dites ce qu’elle y fera. Les premiers scénarios passent par le',
-      '  catalogue, comme un projet.',
+      // Sans vente : les outils du paiement et du code ne sont pas dans la liste d'une IA d'OpenAI (`src/mcp/openai.ts`).
+      ...(sansFormule ? [
+        '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un code reçu par SMS, ce qui se paie) se fait sur',
+        '  son écran : donnez-lui le lien quand l’outil en rend un, sinon dites que cela se fait dans la console Messaging Me.',
+        '  Les premiers scénarios passent par le catalogue, comme un projet.',
+      ] : [
+        '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un paiement, un code reçu par SMS) se fait sur',
+        '  son écran : donnez-lui le lien que l’outil rend, et dites ce qu’elle y fera. Les premiers scénarios passent par le',
+        '  catalogue, comme un projet.',
+      ]),
     ] : [
       `- **${M.brancher}** et **${M.prendre_en_main}** : menez l’étape que \`get_setup_state\` donne (\`etape_suivante\`),`,
       '  une à la fois. Ce qui revient à la personne (la fenêtre de Meta, un paiement, un code reçu par SMS) se fait sur',

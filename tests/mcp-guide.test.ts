@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { besoinsDe, fichiersDuCsm, guidePourUneIa, SUJET_METHODE, sujetsDuGuide } from '../src/csm/consigne';
+import { besoinsDe, fichiersDuCsm, guidePourUneIa, SUJET_METHODE, sujetsDuGuide, TOURNURES_SANS_FORMULE } from '../src/csm/consigne';
 import { methode } from '../src/csm/methode';
 import { GLOSES_DES_BESOINS, INSTRUCTION_DU_GUIDE, NOM_DU_GUIDE, OUTIL_GUIDE } from '../src/mcp/guide';
 import { OUTILS, type DepsMcp, type OutilMcp } from '../src/mcp/outils';
@@ -211,16 +211,35 @@ describe('get_playbook pour un client d’OpenAI : ni formule, ni prix, rien à 
     expect(await instructions(deps({ ouvert: false }), openai)).not.toContain(NOM_DU_GUIDE);
   });
 
-  it('🔴 aucun sujet ne nomme une de nos formules, un prix, une page de paiement ni un outil qui vend', async () => {
+  /**
+   * Un nom de formule NU, quelle que soit la tournure : « en Pro », « Free comprise », « le Business ». Le mot « Business »
+   * reste dans le nom des produits de Meta et de Google, et dans un libellé de WhatsApp Manager (« Business Support Home »). Les tables des outils du client nomment les offres des AUTRES
+   * (« HubSpot, offre Free »), et la fiche de besoin en donne un exemple (« Calendly Free ») : nos formules se cherchent ailleurs.
+   */
+  const FORMULE_NUE = /\b(?:Free|Solo|Pro|Entreprise)\b|(?<!WhatsApp |Meta |Google )\bBusiness\b(?! Agent| Platform| Manager| Support)/;
+  const VENTE = /€|Stripe|HT par mois|sur devis|top-up|\brecharg|essai (gratuit|sans carte|de \d+ jours)|attendre_formule/i;
+
+  // Les deux bouts : en Free, presque tout niveau se propose sans se construire ; en Entreprise, chacun sort en entier,
+  // prérequis, gestes, construction, test et recette compris.
+  it.each(['base', 'entreprise'] as const)('🔴 espace en %s : aucun sujet ne nomme une de nos formules, un prix, une page de paiement ni un outil qui vend', async (offre) => {
     const vend = [...OUTILS_DE_VENTE, 'get_credit'];
     for (const sujet of sujetsDuGuide()) {
-      const texte = await rendu(sujet);
-      expect(texte, sujet).not.toMatch(/€|Stripe|HT par mois|sur devis|top-up|essai (gratuit|sans carte|de \d+ jours)|attendre_formule/i);
+      const texte = await rendu(sujet, { offre });
+      expect(texte, sujet).not.toMatch(VENTE);
       for (const n of vend) expect(new RegExp(`\\b${n}\\b`).test(texte), `${sujet} nomme ${n}`).toBe(false);
-      // Les outils du client nomment les offres des AUTRES (« HubSpot, offre Free ») : nos formules se cherchent ailleurs.
       if (!sujet.startsWith('outils-du-client')) {
-        expect(texte, sujet).not.toMatch(/\b(?:offre|formule|Offre|Formule) (?:Free|Solo|Pro|Business|Entreprise)\b|\b(?:Solo|Entreprise)\b/);
+        const fuite = FORMULE_NUE.exec(texte.replaceAll('Calendly Free', ''));
+        expect(fuite === null ? null : texte.slice(Math.max(0, fuite.index - 60), fuite.index + 40), sujet).toBeNull();
       }
+    }
+  });
+
+  it('chaque tournure remplacée existe encore dans le texte avec vente, et son remplacement ne nomme rien', () => {
+    const avecVente = sujetsDuGuide().map((s) => guidePourUneIa(s, { soloEnVente: true }) ?? '').join('\n');
+    for (const [avant, apres] of TOURNURES_SANS_FORMULE) {
+      expect(avecVente.includes(avant), avant).toBe(true);
+      expect(apres, avant).not.toMatch(FORMULE_NUE);
+      expect(apres, avant).not.toMatch(VENTE);
     }
   });
 
@@ -231,6 +250,11 @@ describe('get_playbook pour un client d’OpenAI : ni formule, ni prix, rien à 
     expect(avecVente).toMatch(/`subscribe_pro`/);
     expect(avecVente).toMatch(/`get_credit`/);
     expect(avecVente).toMatch(/ en offre Pro/);
+    // Les tournures que la première version du filtre laissait passer (relecture du lot) : le garde-fou strict les voit.
+    for (const nue of ['dans la console, en Pro ; en Free', '(en Pro, la carte Shopify', 'Un garage automobile en Pro,', 'Free comprise', 'Recharger le crédit IA']) {
+      expect(avecVente, nue).toContain(nue);
+      expect(FORMULE_NUE.test(nue) || VENTE.test(nue), nue).toBe(true);
+    }
   });
 
   it('🔴 un niveau au-dessus de la formule de l’espace se propose sans se construire ; compris, il garde sa recette', async () => {
@@ -240,6 +264,19 @@ describe('get_playbook pour un client d’OpenAI : ni formule, ni prix, rien à 
     expect(entreprise).not.toContain('n’est pas compris dans la formule de cet espace');
     expect(entreprise).toContain('- Compris dans la formule de cet espace.');
     expect(entreprise).toContain('```json');
+    // Chaque niveau dit l'un ou l'autre, celui qu'une compétence du plugin mène compris ; et ce plugin-là n'est pas cité.
+    for (const b of besoinsDe()) {
+      for (const offre of ['base', 'entreprise'] as const) {
+        const niveaux = (await rendu(`besoins/${b.id}`, { offre })).split('#### Niveau').slice(1);
+        expect(niveaux).toHaveLength(b.niveaux.length);
+        for (const n of niveaux) {
+          // Le dernier niveau porte aussi les cas types du besoin : on ne lit que jusqu'à eux.
+          const corps = n.split('Les deux cas types')[0]!;
+          expect(/Compris dans la formule de cet espace|n’est pas compris dans la formule de cet espace/.test(corps), `${b.id} ${offre} : ${n.slice(0, 50)}`).toBe(true);
+          expect(corps, b.id).not.toMatch(/plugin Messaging Me/);
+        }
+      }
+    }
     // Les mêmes niveaux, dans le même ordre, sans leur offre : seul ce qui les construit change.
     const titres = (t: string) => t.split('\n').filter((l) => l.startsWith('#### Niveau'));
     expect(titres(base)).toEqual(titres(entreprise));
@@ -268,6 +305,10 @@ describe('get_playbook pour un client d’OpenAI : ni formule, ni prix, rien à 
     expect(etapes(sans).length).toBeGreaterThanOrEqual(11);
     expect(sans).toContain('sans nommer de formule ni de');
     expect(sans).not.toContain('Les offres, dans l’ordre');
+    // Les outils du paiement et du code lui sont masqués : la méthode ne promet pas un lien que l'outil ne rendra pas.
+    expect(avec).toContain('un paiement, un code reçu par SMS');
+    expect(sans).not.toContain('un paiement, un code reçu par SMS');
+    expect(sans).toContain('sinon dites que cela se fait dans la console Messaging Me');
     // La fiche de besoin perd la liste fermée de nos formules, pas l'offre du client chez son éditeur.
     const fiche = await rendu('fiche-besoin');
     expect(fiche).not.toMatch(/"solo"|"entreprise"/);

@@ -1297,7 +1297,8 @@ async function main(): Promise<void> {
         // Aucun numéro gelé (comptes à plusieurs numéros) : la garde des clés lit cette règle pour toute clé résolue.
         gelNumeros: { horsOffre: async () => null },
         contacts: bidon(),
-        mcp: { agentIa: inconnu('mcp.agentIa'), paroleDe: async () => null, agence: inconnu('mcp.agence') },
+        // `guide` fermé, comme pour tout espace hors de l'interrupteur : le serveur le lit à chaque liste et à chaque appel.
+        mcp: { agentIa: inconnu('mcp.agentIa'), paroleDe: async () => null, agence: inconnu('mcp.agence'), guide: { ouvertA: () => false } },
       },
     };
     const serveurMcp = buildServer(d);

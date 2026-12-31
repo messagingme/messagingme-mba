@@ -6,13 +6,25 @@ Plan `docs/superpowers/plans/2026-12-31-savoir-faire-pour-toute-ia.md`.
 
 - **L'espace d'une agence et celui de ses marchands ne reçoivent pas `get_playbook`** : les recettes nomment nos formules. La variante sans vente
   (celle de ChatGPT) les servirait, avec la phrase « son agence l'ouvre » que la console emploie déjà (`methode(cible, false)`).
-- **La variante sans vente garde deux mots de la vente dans son texte libre** : « Depuis Claude comme depuis la console » dans les règles de
-  WhatsApp, et « son offre » à l'étape 3 de la méthode, alors que ses niveaux ne portent plus d'offre. Sans effet sur la règle d'OpenAI (ni
-  formule ni prix), à lisser si l'essai avec ChatGPT montre qu'il s'y perd.
+- **La variante sans vente dit encore « son offre » à l'étape 3 de la méthode**, alors que ses niveaux n'en portent plus (ils disent s'ils sont
+  compris dans la formule de l'espace). Aucune formule ni aucun prix n'y est nommé ; à lisser si l'essai avec ChatGPT montre qu'il s'y perd.
 - **La FAQ n'est pas un sujet du guide** (45 000 caractères, des prix partout) : une IA sans le plugin répond encore de mémoire sur une offre
   ou un numéro. À voir à l'ouverture, par entrée et non en bloc.
 - **Un niveau qu'une compétence du plugin mène** (la boutique Shopify, le code des rappels) se propose sans se monter : une IA qui a un terminal
   pourrait le faire, si la compétence lui était servie aussi.
+- **Une offre illisible ouvre le guide à l'espace d'une agence** : en production `OffresEnCache.offreDe` ne lève pas, il rend une offre sans
+  agence (`src/offres/cache.ts`), donc `guideOuvert` ne voit plus l'agence le temps de la panne, et ChatGPT lirait « Compris dans la formule »
+  partout. Sans effet tant que l'interrupteur ne contient aucun espace d'agence ; à fermer AVANT l'ouverture (dire « illisible » par le cache).
+- **Le texte servi nomme encore des choses que son lecteur n'a pas** (relecture du lot, aucun rouge) : pour ChatGPT, les outils des connecteurs
+  (`create_connector_call` et ses voisins, masqués par `OUTILS_EXECUTEURS`), que l'en-tête du guide dit de ne pas appeler ; pour toute IA,
+  « Claude Code », « /messagingme:rappels » et « la compétence shopify » dans le texte libre de quatre recettes ; et les règles de WhatsApp
+  renvoient à « la FAQ (ce-que-meta-facture) », que le guide ne porte pas.
+- **Une méthode lue en entier pèse sur les 100 appels par heure d'un Free** : quatre à six sujets par besoin. À regarder à l'essai 476, avant
+  de décider si un sujet peut en embarquer un autre.
+- **Le worker charge le guide à son démarrage** (`worker.ts` → `mcp/client.ts` → `serveur.ts` → `guide.ts` → `consigne.ts`) : une exception au
+  chargement de la consigne l'arrêterait aussi. Rien à corriger aujourd'hui, à savoir si la consigne lit un jour un fichier à son chargement.
+- **Rien ne tient le texte de la console octet pour octet** : seule la compétence du plugin est comparée à sa génération
+  (`tests/plugin-csm.test.ts`). Les 48 empreintes du 31 décembre étaient un relevé, pas un test.
 - **À l'ouverture** : l'outil entre dans `OUTILS` et `CATALOGUE_MCP`, donc dans la documentation des développeurs, le compte d'outils des tarifs,
   les familles du plugin, la page d'autorisation (`tests/consentement-outils.test.ts`) et les fiches d'aide ; `get_setup_state` peut alors y renvoyer.
 

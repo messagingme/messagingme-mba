@@ -22,6 +22,11 @@ sont en Free, sans console ni CSM, et travaillent par leur IA. Ses recettes ne s
   variante ne nomme ni formule ni prix ni outil qui vend ; chaque niveau dit s'il est compris dans la formule de l'espace, et un niveau au-dessus
   se propose sans se construire. Relevé en l'écrivant : treize prérequis se vérifient par `get_credit`, que ChatGPT n'a pas ; ils se demandent
   alors à la personne.
+- **La relecture du lot a trouvé un rouge, et deux contrôles en ont trouvé deux autres.** Le filtre de la variante sans vente laissait
+  passer « en Pro », « en Free » et « Free comprise » dans le texte libre de trois recettes et des règles, et le test ne cherchait que « offre
+  Pro » : il refuse maintenant tout nom de formule nu, sur un espace en Free et sur un espace en Entreprise, et les tournures sont une liste
+  exacte (`TOURNURES_SANS_FORMULE`). L'auto-attaque a vu que le serveur lisait la dépendance du guide à chaque appel, même fermé : son
+  montage, qui ne la déclarait pas, rendait une erreur 500 à 250 sondes. Le lint a refusé une méthode passée détachée de son objet.
 
 ## 2026-12-31 : la mention d'IA et les mots du refus dans les neuf langues
 

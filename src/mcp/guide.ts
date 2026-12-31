@@ -75,15 +75,17 @@ export const OUTIL_GUIDE: OutilMcp = {
     if (typeof sujet !== 'string' || !SUJETS.includes(sujet)) {
       throw new RefusOutil(`paramètre « topic » inconnu : un des sujets annoncés (${SUJETS.join(', ')})`, 'invalid_args');
     }
-    // Les prix se lisent dans la devise de l'espace ; illisible, l'euro, comme le plugin.
-    const vue = await deps.offre.vue(tenantId).catch(() => null);
     // Un client d'OpenAI : la variante sans vente, et ce que la formule de l'espace comprend, par la MÊME règle que le refus
     // d'offre du serveur (`traiterMessage`) : la fonction de l'outil est dans les droits, ou l'outil n'en exige pas.
     const droits = appelant?.sansVente === true ? (await deps.offres.offreDe(tenantId)).droits : null;
     const formule = droits === null ? undefined : {
       comprend: (outils: readonly string[]) => outils.every((nom) => { const f = FONCTION_DE.get(nom) ?? null; return f === null || droits.fonctions.has(f); }),
     };
-    const texte = guidePourUneIa(sujet, { devise: vue?.devise.code, voit: appelant?.voit, formule });
+    // Les prix se lisent dans la devise de l'espace ; illisible, l'euro, comme le plugin. Seuls la méthode et les recettes en
+    // portent, et jamais la variante sans vente : la vue de l'offre (plusieurs lectures) ne se paie que pour eux.
+    const avecPrix = formule === undefined && (sujet === SUJET_METHODE || sujet.startsWith('besoins/'));
+    const devise = avecPrix ? (await deps.offre.vue(tenantId).catch(() => null))?.devise.code : undefined;
+    const texte = guidePourUneIa(sujet, { devise, voit: appelant === undefined ? undefined : (nom) => appelant.voit(nom), formule });
     if (texte === null) throw new RefusOutil(`sujet sans texte : ${sujet}`, 'invalid_args');
     // Du texte, tel quel : sérialisé en JSON, ses 20 000 caractères arriveraient sur une ligne, guillemets échappés.
     return new BlocsMcp([{ type: 'text', text: texte }]);
@@ -98,8 +100,10 @@ export const INSTRUCTION_DU_GUIDE = `To build something for a need of the busine
 /**
  * Le guide est-il servi à cet appel ? Jamais au CSM de la console (il a ses propres lectures), ni dans le catalogue d'une
  * agence, ni à l'espace d'une agence ou d'un de ses marchands, dont la marque ne doit pas lire nos formules. Un client
- * d'OpenAI le reçoit, dans sa variante sans vente (`executer`). Une offre illisible le tait : l'ouverture d'une session
- * ne tient pas à lui.
+ * d'OpenAI le reçoit, dans sa variante sans vente (`executer`). Une lecture d'offre qui lève le tait : l'ouverture d'une
+ * session ne tient pas à lui. ⚠️ En production, `OffresEnCache` ne lève pas : une offre illisible y revient sans agence,
+ * donc l'espace d'une agence recevrait le guide le temps de la panne. Sans effet tant que l'interrupteur n'en contient
+ * aucun (`todo.md`) ; à fermer avant l'ouverture.
  */
 export async function guideOuvert(deps: Pick<DepsMcp, 'guide' | 'offres'>, ctx: ContexteMcp): Promise<boolean> {
   if (ctx.outils !== undefined || ctx.via === 'csm') return false;
