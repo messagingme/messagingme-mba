@@ -43,7 +43,8 @@ la consigne de la console sortent inchangées. Chaque garde vérifiée dans les 
 ## Méthode de livraison
 
 En direct, une relecture indépendante en fin de lot : un outil de lecture, fermé par un interrupteur, sans migration ni envoi ; ce qui compte
-(le texte servi, et rien de changé quand c'est fermé) se vérifie par des tests.
+(le texte servi, et rien de changé quand c'est fermé) se vérifie par des tests. L'essai réel qui clôt la feature se joue sur la SANDBOX, après
+le déploiement (dernière section).
 
 ## Déploiement
 

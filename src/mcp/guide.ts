@@ -100,15 +100,18 @@ export const INSTRUCTION_DU_GUIDE = `To build something for a need of the busine
 /**
  * Le guide est-il servi à cet appel ? Jamais au CSM de la console (il a ses propres lectures), ni dans le catalogue d'une
  * agence, ni à l'espace d'une agence ou d'un de ses marchands, dont la marque ne doit pas lire nos formules. Un client
- * d'OpenAI le reçoit, dans sa variante sans vente (`executer`). Une lecture d'offre qui lève le tait : l'ouverture d'une
- * session ne tient pas à lui. ⚠️ En production, `OffresEnCache` ne lève pas : une offre illisible y revient sans agence,
+ * d'OpenAI le reçoit, dans sa variante sans vente (`executer`). Une lecture qui lève (l'offre, ou l'interrupteur d'un montage
+ * qui ne le porte pas) le tait : l'ouverture d'une session ne tient pas à lui. ⚠️ En production, `OffresEnCache` ne lève pas : une offre illisible y revient sans agence,
  * donc l'espace d'une agence recevrait le guide le temps de la panne. Sans effet tant que l'interrupteur n'en contient
  * aucun (`todo.md`) ; à fermer avant l'ouverture.
  */
 export async function guideOuvert(deps: Pick<DepsMcp, 'guide' | 'offres'>, ctx: ContexteMcp): Promise<boolean> {
   if (ctx.outils !== undefined || ctx.via === 'csm') return false;
-  if (!deps.guide.ouvertA(ctx.tenantId)) return false;
-  return Promise.resolve().then(() => deps.offres.offreDe(ctx.tenantId)).then((o) => o.agence == null).catch(() => false);
+  // Tout ce qui lève ferme, lecture de l'interrupteur comprise : cette porte est franchie à chaque message de `/mcp`, pour
+  // tous les espaces, et elle ne doit jamais faire tomber un appel qui ne la concerne pas.
+  return Promise.resolve()
+    .then(async () => deps.guide.ouvertA(ctx.tenantId) && (await deps.offres.offreDe(ctx.tenantId)).agence == null)
+    .catch(() => false);
 }
 
 /** Le contexte de l'appel, avec le guide dans son catalogue quand il lui est ouvert ; sinon, tel quel. */

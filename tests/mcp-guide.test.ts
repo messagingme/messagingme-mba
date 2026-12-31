@@ -19,10 +19,10 @@ const bouchon = (): unknown => new Proxy(function () {} as never, {
   get: (_c, p) => (typeof p === 'symbol' || p === 'then' ? undefined : p === 'ouvertA' ? () => false : bouchon()),
   apply: () => bouchon(),
 });
-interface Cas { ouvert?: boolean; agence?: unknown; panne?: boolean; offre?: 'base' | 'entreprise' }
+interface Cas { ouvert?: boolean; agence?: unknown; panne?: boolean; offre?: 'base' | 'entreprise'; sansInterrupteur?: boolean }
 /** Les dépendances que le chemin d'une lecture touche, pour de vrai ; le reste, un bouchon. */
 const deps = (o: Cas = {}): DepsMcp => new Proxy({}, {
-  get: (_c, p) => (p === 'guide' ? { ouvertA: (t: string) => t === T && (o.ouvert ?? true) }
+  get: (_c, p) => (p === 'guide' ? (o.sansInterrupteur ? undefined : { ouvertA: (t: string) => t === T && (o.ouvert ?? true) })
     : p === 'offres' ? { offreDe: async () => { if (o.panne) throw new Error('base muette'); return { offre: o.offre ?? 'base', droits: DROITS[o.offre ?? 'base'], retourEnBaseLe: null, agence: o.agence ?? null }; } }
     : p === 'offre' ? { vue: async () => ({ devise: { code: 'eur' } }) }
     : p === 'numero' ? { abonnement: async () => null, suiteDuPro: async () => null }
@@ -45,6 +45,8 @@ const FERMES: ReadonlyArray<readonly [string, Cas, ContexteMcp]> = [
   ['le catalogue d’une agence', {}, { ...ia, outils: OUTILS }],
   ['l’espace d’une agence ou d’un de ses marchands', { agence: { id: 'a' } }, ia],
   ['une offre illisible', { panne: true }, ia],
+  // Les montages partiels des autres suites (`as unknown as DepsMcp`) : la porte ferme, elle ne fait pas tomber l'appel.
+  ['un montage qui ne porte pas l’interrupteur', { sansInterrupteur: true }, ia],
 ];
 
 describe('get_playbook : fermé, /mcp répond comme avant', () => {

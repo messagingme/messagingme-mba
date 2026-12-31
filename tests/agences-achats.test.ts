@@ -124,7 +124,7 @@ describe('les outils de Claude et du CSM', () => {
   });
 });
 /** Qui lit le catalogue des outils, et n'en exécute aucun hors de `serveur.ts`. */
-const CATALOGUE = ['src/csm/banc.ts', 'src/csm/console/outils.ts', 'src/csm/console/pas.ts', 'src/http/mcp.ts', 'src/offres/offre-des-outils.ts'];
+const CATALOGUE = ['src/csm/banc.ts', 'src/csm/console/outils.ts', 'src/csm/console/pas.ts', 'src/http/mcp.ts', 'src/mcp/guide.ts', 'src/offres/offre-des-outils.ts'];
 
 describe('le « oui » d’une mise en ligne', () => {
   type Demande = Parameters<typeof proposer>[3][number];
