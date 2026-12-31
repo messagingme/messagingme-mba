@@ -582,6 +582,8 @@ export function arbresNav(t: Traducteur, badgeInbox = 0): ListesNav {
        * à `/dashboard/performance`, comme ses voisines.
        */
       { key: 'quanti-performance', href: '/dashboard/performance', label: t('Performance', 'Performance'), fonction: 'statistiques' },
+      // Le traitement des conversations AFFECTÉES, par personne (cadrage du 2026-12-31) : Performance mesure les demandes de l'équipe.
+      { key: 'quanti-equipe', href: '/dashboard/equipe', label: t('Team performance', 'Team performance'), fonction: 'statistiques' },
       /**
        * Le chiffre d'affaires attribué aux envois WhatsApp (plan 2026-10-30, lot 2). 🔴 PRÉSENT SEULEMENT QUAND L'ESPACE A
        * UNE BOUTIQUE (décision de Julien) : `navSansShopify` le retire sinon, sur ce que `AppShell` lit de la boutique.

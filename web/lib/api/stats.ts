@@ -611,6 +611,14 @@ export function getPerformance(tenantId: string, range?: StatsRange): Promise<un
 }
 
 /**
+ * Quantitatif > Team performance : le traitement des conversations affectées, par personne. `unknown` comme `getPerformance` :
+ * la réponse ne se lit que par `lireEquipe` (`@/lib/equipe`), et un 404 (console publiée avant l'API) remonte en `ApiError`.
+ */
+export function getEquipe(tenantId: string, range?: StatsRange): Promise<unknown> {
+  return request<unknown>(`/tenants/${tenantId}/stats/equipe${rangeQuery(range)}`);
+}
+
+/**
  * Quantitatif > Shopify : le chiffre d'affaires attribué (plan 2026-10-30, lot 2). `unknown` comme `getPerformance` : la
  * réponse ne se lit que par `lireVentes` (`@/lib/ventes`), et un 404 (console publiée avant l'API) remonte en `ApiError`.
  */

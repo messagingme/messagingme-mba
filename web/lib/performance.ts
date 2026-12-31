@@ -55,11 +55,11 @@ export interface Performance {
   parCollaborateur: LigneCollaborateur[];
 }
 
-const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const entier = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+export const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const entier = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 /** Une durée ou `null`. `undefined` = mal formé (un nombre négatif, une chaîne). */
-const duree = (v: unknown): number | null | undefined => (v === null ? null : typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
-const texteOuNul = (v: unknown): v is string | null => v === null || typeof v === 'string';
+export const duree = (v: unknown): number | null | undefined => (v === null ? null : typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined);
+export const texteOuNul = (v: unknown): v is string | null => v === null || typeof v === 'string';
 
 function lireCentiles(v: unknown): Centiles | null {
   if (!estObjet(v) || !entier(v.n)) return null;
@@ -69,7 +69,7 @@ function lireCentiles(v: unknown): Centiles | null {
   return { mediane, p90, n: v.n };
 }
 
-function lireQui(v: unknown): Qui | null {
+export function lireQui(v: unknown): Qui | null {
   if (!estObjet(v)) return null;
   if (v.genre === 'automatique' || v.genre === 'ancien') return { genre: v.genre };
   if (v.genre === 'collaborateur' && typeof v.userId === 'string' && typeof v.nom === 'string') {
@@ -155,6 +155,9 @@ export function fmtDuree(ms: number | null, locale: Locale, mode: Performance['m
   const jours = dire(locale, `${j} j`, `${j} d`);
   return h === 0 ? jours : `${jours} ${h} h`;
 }
+
+/** Ce qui distingue une ligne d'une autre : il n'y en a qu'une par genre, sauf les collaborateurs. */
+export const cleDe = (q: Qui): string => (q.genre === 'collaborateur' ? q.userId : q.genre);
 
 /** Le nom d'une ligne du tableau par collaborateur. */
 export function nomDeQui(q: Qui, t: (fr: string, en?: string) => string): string {

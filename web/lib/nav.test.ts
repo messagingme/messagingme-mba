@@ -152,6 +152,7 @@ describe('Quantitatif > Performance', () => {
       ['quanti-couts', '/dashboard/couts', 'Coûts'],
       ['quanti-funnel', '/dashboard/funnel', 'Funnel'],
       ['quanti-performance', '/dashboard/performance', 'Performance'],
+      ['quanti-equipe', '/dashboard/equipe', 'Team performance'],
       ['quanti-shopify', '/dashboard/shopify', 'Shopify'],
     ]);
   });
@@ -164,6 +165,11 @@ describe('Quantitatif > Performance', () => {
     expect(accesAutorise('quanti-performance', 'admin')).toBe(true);
     expect(accesAutorise('quanti-performance', 'manager')).toBe(false);
     expect(accesAutorise('quanti-performance', 'agent')).toBe(false);
+  });
+
+  it('🔴 Team performance juge des personnes : même groupe, et les administrateurs seuls', () => {
+    expect(cheminDeNav(arbresNav(t).perf, 'quanti-equipe')).toEqual(['quantitatif']);
+    expect(['admin', 'manager', 'agent'].map((role) => accesAutorise('quanti-equipe', role))).toEqual([true, false, false]);
   });
 });
 
@@ -197,7 +203,7 @@ describe('Quantitatif > Shopify', () => {
     expect(cles(navSansShopify(perf, false))).toEqual(cles(perf).filter((k) => k !== 'quanti-shopify'));
     // Le reste de l'arbre est rendu tel quel : mêmes entrées, mêmes adresses.
     const quanti = navSansShopify(perf, false).find((e) => e.key === 'quantitatif');
-    expect(quanti?.children?.map((e) => e.href)).toEqual(['/dashboard', '/dashboard/couts', '/dashboard/funnel', '/dashboard/performance']);
+    expect(quanti?.children?.map((e) => e.href)).toEqual(['/dashboard', '/dashboard/couts', '/dashboard/funnel', '/dashboard/performance', '/dashboard/equipe']);
   });
 
   it('🔴 lot 3 de WooCommerce : Quantitatif sert la boutique de l’espace sous le nom de sa plateforme ; sans boutique, rien', () => {
@@ -537,6 +543,7 @@ describe('la barre selon l’offre', () => {
       inbox: 'inbox', workflows: 'scenarios', flows: 'scenarios', 'mba-settings': 'agent_meta', publicites: 'publicites',
       'email-templates': 'email', 'email-accounts': 'email', chaine: 'chaines', 'rcs-messages': 'rcs',
       'quanti-messages': 'statistiques', 'quanti-couts': 'statistiques', 'quanti-funnel': 'statistiques', 'quanti-performance': 'statistiques',
+      'quanti-equipe': 'statistiques',
       'perf-synthese': 'performance_lab', 'dashboard-quali': 'performance_lab', 'dashboard-tableaux': 'tableaux',
     };
     for (const [cle, f] of Object.entries(attendu)) expect(fonctionDeLaPage(toutes(), cle), cle).toBe(f);

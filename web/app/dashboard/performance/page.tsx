@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AppShell } from '@/components/AppShell';
 import { RangeBar } from '@/components/RangeBar';
 import { IntroPage, TitrePage } from '@/components/TitrePage';
+import { Chiffre, CommentOnCompte, Compteur } from '@/components/analytics/Chiffres';
 import { PerformanceCourbe } from '@/components/analytics/PerformanceCourbe';
 import type { Session } from '@/lib/session';
 import { getPerformance, type StatsRange } from '@/lib/api';
@@ -13,7 +14,7 @@ import { presetRange } from '@/lib/range';
 import { fmtNum } from '@/lib/format';
 import type { Locale } from '@/lib/locale';
 import { dateHeure } from '@/lib/day';
-import { fmtDuree, lirePerformance, nomDeQui, type Performance, type Qui } from '@/lib/performance';
+import { cleDe, fmtDuree, lirePerformance, nomDeQui, type Performance } from '@/lib/performance';
 
 /**
  * Analytics > Quantitatif > **Performance** : le temps de réponse et le temps de résolution de l'équipe, sur les
@@ -95,26 +96,7 @@ function Tableau({ perf, range, locale, t }: { perf: Performance; range: StatsRa
   const duree = (ms: number | null): string => fmtDuree(ms, locale, perf.mode);
   return (
     <>
-      {/* Comment on compte, et depuis quand : dit AVANT les chiffres, pas dans une infobulle. */}
-      <div className="space-y-1 text-xs text-ink-500">
-        <p data-testid="perf-mode">
-          {perf.mode === 'ouvre'
-            ? t(
-              `Durées comptées en heures d’ouverture de votre espace (Paramètres, fuseau ${perf.fuseau}) : les nuits, les week-ends et les jours fermés ne comptent pas.`,
-              `Times are counted in your workspace’s opening hours (Settings, ${perf.fuseau} time zone): nights, weekends and closed days do not count.`,
-            )
-            : t(
-              'Votre espace n’a pas d’heures d’ouverture exploitables : les durées sont comptées en temps brut, nuits et week-ends compris.',
-              'Your workspace has no usable opening hours: times are counted in raw time, nights and weekends included.',
-            )}
-        </p>
-        <p data-testid="perf-mesure-depuis">
-          {perf.mesureDepuis
-            ? t(`Mesuré depuis le ${dateHeure(perf.mesureDepuis, locale)}. Rien avant cette date n’est compté.`,
-              `Measured since ${dateHeure(perf.mesureDepuis, locale)}. Nothing before that date is counted.`)
-            : t('Début de la mesure : non disponible.', 'Measurement start: not available.')}
-        </p>
-      </div>
+      <CommentOnCompte prefixe="perf" mesure={perf} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Chiffre testid="perf-kpi-reponse-mediane" libelle={t('Réponse, médiane', 'Response, median')} valeur={duree(perf.reponse.mediane)} vide={perf.reponse.mediane === null} />
@@ -192,27 +174,5 @@ function Tableau({ perf, range, locale, t }: { perf: Performance; range: StatsRa
         </p>
       </div>
     </>
-  );
-}
-
-const cleDe = (q: Qui): string => (q.genre === 'collaborateur' ? q.userId : q.genre);
-
-function Chiffre({ testid, libelle, valeur, vide }: { testid: string; libelle: string; valeur: string; vide: boolean }) {
-  return (
-    <div className="rounded-carte border border-ink-200 bg-white p-5">
-      <div className="text-xs font-medium text-ink-500">{libelle}</div>
-      <div data-testid={testid} className={`mt-1.5 font-semibold tabular-nums ${vide ? 'text-base text-ink-400' : 'text-3xl tracking-tight text-ink-900'}`}>
-        {valeur}
-      </div>
-    </div>
-  );
-}
-
-function Compteur({ testid, libelle, valeur }: { testid: string; libelle: string; valeur: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-ink-500">{libelle}</dt>
-      <dd data-testid={testid} className="text-xl font-semibold tabular-nums text-ink-900">{valeur}</dd>
-    </div>
   );
 }
